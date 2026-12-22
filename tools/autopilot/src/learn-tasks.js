@@ -29,6 +29,7 @@ const credentialsIo = require('./credentials-io');
 const J = require('./judgment-ledger');
 const judgmentIo = require('./judgment-ledger-io');
 const SEO = require('./seo-monthly');
+const WX = require('./weekly-x-post');
 const R = require('./recheck');
 
 const execFileP = promisify(execFile);
@@ -405,6 +406,7 @@ async function runBuiltinTask(def, cfg, prevState, log, deps = {}, state = {}) {
     if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
     if (def.builtin === 'judgment-check') return runJudgmentCheck(cfg, prevState, log, deps);
     if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
+    if (def.builtin === 'weekly-x-post') return runWeeklyXPost(def, cfg, prevState, log, deps);
     if (def.builtin === 'recheck') return runRecheck(def, cfg, state, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
 }
@@ -589,6 +591,73 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
         log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.month}）`);
     }
     return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number), record: { seoMonthly: record } };
+}
+
+/**
+ * その週の「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（#4420）。判断は weekly-x-post.js の
+ * `weeklyXPostPlan`。週ごとの Issue の番号はタスクの記録の `weeklyXPost` に持つ。記録が無いときは、SEO の月次と同じく
+ * 開いた人間待ちの一覧と題の search の両方で、Bot が作ったその週の Issue を探す（担当で絞らない）。
+ * 作るときだけ、先週 develop にマージした PR を読み（読み取りのトークン）、材料と文案を本文に入れる。
+ * PR を読めなくても、決まった文案で作る（週 1 回なので逃さない）。Issue を作る・Project に入れるのは daemon（単一ライター）。
+ * @param {object} def タスクの定義（ログの名前に使う）
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
+ * @param {object} prevState このタスクの前の記録
+ * @param {function} log
+ * @param {object} [deps] テスト用（io）
+ * @returns {Promise<{signal: string, summary: string, record: {weeklyXPost: object}}>}
+ */
+async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const name = `task ${def.id}`;
+    const prev = (prevState && prevState.weeklyXPost) || null;
+    const nowMs = cfg.now();
+    let plan = WX.weeklyXPostPlan(nowMs, prev);
+    if (plan.action === 'create') {
+        const candidates = [];
+        const lookups = [
+            ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken())],
+            ['題が「今週のスモウルビー」の Issue', async () => io.searchIssuesByTitle(cfg.repo, WX.WEEKLY_X_POST_SEARCH_PHRASE, await io.readToken())],
+        ];
+        let failed = 0;
+        for (const [what, fn] of lookups) {
+            try {
+                candidates.push(...((await fn()) || []));
+            } catch (e) {
+                failed += 1;
+                log(`${name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
+            }
+        }
+        if (failed === lookups.length) log(`${name}: その週の Issue を探せませんでした（作ります）`);
+        plan = WX.weeklyXPostPlan(nowMs, prev, { issue: WX.findWeeklyXPostIssue(candidates, plan.week) });
+    }
+    let record = plan.record;
+    let number = plan.issue;
+    if (plan.action === 'create') {
+        let material = null;
+        let materialError = false;
+        try {
+            const prs = await io.listMergedPullRequests(cfg.repo,
+                { base: 'develop', from: plan.range.from, to: plan.range.to }, await io.readToken());
+            material = WX.selectWeeklyMaterial(prs);
+        } catch (e) {
+            materialError = true;
+            log(`${name}: 先週の PR を取れませんでした（決まった文案で作ります）: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        const { title, body } = WX.renderWeeklyXPostIssue(plan.week, { material, materialError, repo: cfg.repo });
+        const token = await io.botToken();
+        number = await io.createIssue(cfg.repo, {
+            title, body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
+        }, token);
+        record = WX.recordWeeklyXPostIssue(plan.record, plan.week, number);
+        try {
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, WX.weeklyXPostIntents(), token);
+        } catch (e) {
+            log(`${name}: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.week} の週）`);
+    }
+    return { signal: 'done', summary: WX.weeklyXPostSummary(plan, number), record: { weeklyXPost: record } };
 }
 
 /**

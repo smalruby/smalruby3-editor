@@ -477,6 +477,97 @@ test('確かめ直し: worker が続けて失敗したら 3 回目で人間に�
     assert.deepEqual(ctx.io.at(-1), ['labels', 4266, ['🙋 HITL']]);
 });
 
+// ---------------------------------------------------------------- 今週のスモウルビー（#4420）
+
+test('タスク: 組み込みの weekly-x-post は worker を起こさず、先週の PR から文案を作って、その週の人間待ちの Issue を 1 度だけ作る', async () => {
+    const { root, cfg, deps, calls } = setup();
+    const W = require('../src/weekly-x-post');
+    const P = require('../src/phases');
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'weekly-x-post', title: '今週のスモウルビー', builtin: 'weekly-x-post', schedule: { type: 'once' } },
+    ] }));
+    cfg.now = () => Date.parse('2026-12-21T00:00:00Z'); // 月曜 9:00 JST
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const io = [];
+    let listed = [];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.title, issue.labels, issue.assignees, issue.body]); return 4500; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        listOpenIssuesByLabel: async () => { io.push(['list']); return listed; },
+        searchIssuesByTitle: async (repo, phrase) => { io.push(['search', phrase]); return []; },
+        listMergedPullRequests: async (repo, q, token) => {
+            io.push(['prs', q.base, q.from, q.to, token]);
+            return [
+                { number: 4490, title: 'feat(lessons): レッスンを足す', url: 'u', mergedAt: 'm',
+                    files: [{ path: 'packages/scratch-gui/src/lib/lessons/a.js', changeType: 'ADDED' }] },
+                { number: 4491, title: 'chore(autopilot): x', url: 'u', mergedAt: 'm',
+                    files: [{ path: 'tools/autopilot/src/a.js', changeType: 'MODIFIED' }] },
+            ];
+        },
+    };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io.map((x) => x.slice(0, 5)), [
+        ['list'],
+        ['search', W.WEEKLY_X_POST_SEARCH_PHRASE],
+        ['prs', 'develop', '2026-12-14T00:00:00+09:00', '2026-12-20T23:59:59+09:00', 'read'],
+        ['create', 'chore(sns): 今週のスモウルビー（2026-12-21）', ['🙋 HITL'], ['alice'], io[3][4]],
+        ['addIssue', 4500],
+        ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
+    ]);
+    assert.match(io[3][4], /^<!-- autopilot-weekly-x-post week=2026-12-21 -->/);
+    assert.match(io[3][4], /- #4490 /);
+    assert.ok(!/#4491/.test(io[3][4]));
+    let st = LT.loadTaskState(root)['weekly-x-post'];
+    assert.equal(st.lastOutcome, 'done');
+    assert.deepEqual(st.weeklyXPost, { issues: { '2026-12-21': 4500 } });
+
+    // 同じ週にもう一度動いても作らない
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, {}, log, deps); };
+    io.length = 0;
+    await run();
+    assert.deepEqual(io, []);
+
+    // 記録が消えても、Bot が作ったその週の Issue があれば作らない（ほかの開発者の daemon が作ったもの）
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    listed = [{ number: 4501, firstLine: W.weeklyXPostMarker('2026-12-21'), title: W.weeklyXPostTitle('2026-12-21'), user: bot }];
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'search']);
+    st = LT.loadTaskState(root)['weekly-x-post'];
+    assert.deepEqual(st.weeklyXPost, { issues: { '2026-12-21': 4501 } });
+});
+
+test('タスク: weekly-x-post は先週の PR を取れなくても、決まった文案で Issue を作る（週 1 回なので逃さない）', async () => {
+    const { root, cfg, deps } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'weekly-x-post', title: '今週のスモウルビー', builtin: 'weekly-x-post', schedule: { type: 'once' } },
+    ] }));
+    cfg.now = () => Date.parse('2026-12-21T00:00:00Z');
+    const bodies = [];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { bodies.push(issue.body); return 9; },
+        addIssue: async () => 'ITEM', applyIntents: async () => {},
+        listOpenIssuesByLabel: async () => { throw new Error('rate limited'); },
+        searchIssuesByTitle: async () => { throw new Error('rate limited'); },
+        listMergedPullRequests: async () => { throw new Error('rate limited'); },
+    };
+    const lines = [];
+    await LT.applyDueTasks(cfg, {}, (l) => lines.push(l), deps);
+    assert.equal(bodies.length, 1);
+    assert.match(bodies[0], /先週の PR を取れませんでした/);
+    assert.match(bodies[0], /```text\n授業で使う基本の画面と使い心地は変えていません。/);
+    assert.ok(lines.some((l) => /PR を取れませんでした/.test(l)), lines.join('\n'));
+    assert.deepEqual(LT.loadTaskState(root)['weekly-x-post'].weeklyXPost, { issues: { '2026-12-21': 9 } });
+});
+
 test('確かめ直し: 確かめ直しを待つ Issue と次の日をタスクの記録に残し、/tasks で返す（#4299）', async () => {
     const ctx = recheckSetup();
     ctx.deps.io.searchOpenIssuesByText = async () => [
