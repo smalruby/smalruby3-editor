@@ -100,7 +100,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | DNCL mode notice | DnclModeNotice コンポーネントの import・配置・`onRequestExitDnclMode` prop |
 | `src/components/gui/gui.jsx` | lesson mode | レッスンモードのコンテナ `LessonMode`（課題バー + チャレンジを開く流れ）と GA 計測のコンテナ `LessonAnalytics`（描画しない）、クラスの課題へ進み具合を送るコンテナ `LessonProgressSync`（本人の確認のダイアログだけ描画する）の import と、メニューバーと本体（`flexWrapper`）のあいだへの常時マウント（課題バーを画面の幅いっぱいに出す）。`lessonTaskBarVisible` の destructure・propType と、本体に `bodyWrapperWithLessonTaskBar` を付ける classNames（`docs/lessons/README.md`） |
 | `src/containers/gui.jsx` | lesson mode | `getCurrentChallenge` の import と、`lessonTaskBarVisible`（チャレンジを開いているか）の state マッピング |
-| `src/components/gui/gui.css` | lesson mode | `.body-wrapper-with-lesson-task-bar`: 課題バー（2.5rem）が出ているあいだ本体の高さをその分縮める（narrow-height・メニューバーなしの組み合わせも） |
+| `src/components/gui/gui.css` | lesson mode | `.body-wrapper-with-lesson-task-bar`: 課題バー（2.5rem）が出ているあいだ本体の高さをその分縮める（narrow-height・メニューバーなしの組み合わせも）。`--lesson-task-bar-height` は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ（`update-notification.css` が読む） |
 | `src/components/gui/gui.jsx` | classroom teacher work bar | 先生がクラス管理から作品を開いている間の「戻る帯」`ClassroomTeacherWorkBar` の import（classroom modal の import の中）と、レッスンの課題バーの下への常時マウント。本体に `bodyWrapperWithTeacherWorkBar` を付ける classNames（`docs/classroom/ui-ux.md`） |
 | `src/containers/gui.jsx` | classroom teacher work bar | `isTeacherWorkBarVisible` の import と、classroom modal のマッピングの中の `teacherWorkBarVisible` |
 | `src/components/gui/gui.css` | classroom teacher work bar | `.body-wrapper-with-teacher-work-bar`: 戻る帯（2.25rem）が出ているあいだ本体の高さをその分縮める（課題バー・narrow-height・メニューバーなしの組み合わせも） |

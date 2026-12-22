@@ -44,4 +44,21 @@ describe('the place of the notice of a new version', () => {
         const zIndex = declarationsOf('components/update-notification/update-notification.css', '.slot')['z-index'];
         expect(Number(zIndex)).toBe(1);
     });
+
+    // iPad portrait: the notice is above the tabs. In a lesson the task bar is there, and its buttons
+    // (guide, hint) must stay pressable, so the notice goes up by the height of the task bar.
+    test('the notice goes up by the height of the lesson task bar on iPad portrait', () => {
+        const bar = declarationsOf('components/lesson-task-bar/lesson-task-bar.css', '.bar');
+        const body = declarationsOf('components/gui/gui.css', '.body-wrapper-with-lesson-task-bar');
+        expect(body['--lesson-task-bar-height']).toBe(bar.height);
+
+        const margins = [];
+        postcss
+            .parse(read('components/update-notification/update-notification.css'))
+            .walkAtRules('media', (media) => {
+                if (media.params !== '(max-width: 1023px)') return;
+                media.walkDecls('margin-top', (decl) => margins.push(decl.value));
+            });
+        expect(margins).toEqual(['calc(-1.125rem - var(--lesson-task-bar-height, 0rem))']);
+    });
 });

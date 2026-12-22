@@ -78,7 +78,9 @@
 
 /* iPad portrait: the tabs fill the row, so it is above the tabs, over the lower edge of the menu bar.
    The body cuts what goes over its top (overflow), so the label is fixed. It has no top or left:
-   it stays where the slot puts it (the end of the row), moved up by the margin. */
+   it stays where the slot puts it (the end of the row), moved up by the margin.
+   In a lesson the task bar is between the menu bar and the tabs (gui.css sets its height): go over it
+   too, so the hint and the guide buttons stay pressable. */
 @media (max-width: 1023px) {
     .slot {
         z-index: $z-index-menu-bar-balloon;
@@ -91,7 +93,7 @@
         position: fixed;
         inset: auto;
         max-width: none;
-        margin-top: -1.125rem;
+        margin-top: calc(-1.125rem - var(--lesson-task-bar-height, 0rem));
         white-space: nowrap;
     }
 }

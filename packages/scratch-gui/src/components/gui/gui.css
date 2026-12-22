@@ -390,8 +390,11 @@ body .alerts-container {
     レッスンモードの課題バー（components/lesson-task-bar/。1 行・2.5rem 固定）は、メニューバーと本体の
     あいだに画面の幅いっぱいで出す。本体（エディタの列 + ステージの列）はその高さの分だけ縮める。
     上の narrow-height（メニューバー 2.5rem）より後ろに置いて上書きする。
+    --lesson-task-bar-height は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ
+    （update-notification.css。課題バーの「ヒント」などをふさがないように）。
 */
 .body-wrapper-with-lesson-task-bar {
+    --lesson-task-bar-height: 2.5rem;
     height: calc(100% - $menu-bar-height - 2.5rem);
 }
 
