@@ -61,7 +61,8 @@ const ExitButton = ({ intl, onExitDnclMode }) => {
             <ConfirmationPrompt
                 isOpen={isPromptOpen}
                 title={intl.formatMessage(messages.exitButton)}
-                message={intl.formatMessage(messages.exitConfirm)}
+                // The page has no lang: without it the browser cannot break the Japanese between phrases
+                message={<span lang={intl.locale}>{intl.formatMessage(messages.exitConfirm)}</span>}
                 relativeElementRef={buttonRef}
                 side={PopupSide.DOWN}
                 align={PopupAlign.LEFT}

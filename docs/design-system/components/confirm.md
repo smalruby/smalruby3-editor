@@ -29,6 +29,7 @@
 - 紫の地の上のボタンは、決める方を白い地・紫の文字、やめる方を白い枠・白い文字にする（共通の `confirmation-prompt.css` の形）。削除の確認のように同じ見た目にはしない。
 - フォーカスは紫の地の上なので、白い線 `outline: 2px solid $color-surface; outline-offset: 2px;` を `:focus-visible` で引く（白は紫に対して 4.7:1。上流のプロジェクトの題名の欄の白 25% の輪は 1.56:1 で足りないので使わない。[`README.md`](README.md) の「フォーカス」）。
 - 手本は、コードタブの通知の「すべてのブロックを使う」（`dncl-mode-notice/dncl-mode-notice.jsx`。[`0116-exit-prompt-1280x800.png`](../../dncl/screenshots/0116-exit-prompt-1280x800.png)）。幅は 300px。`ConfirmationPrompt` は最初のフォーカスを選べないので、やめる方の `label` に渡した要素の `ref` から、その `button` にフォーカスを移す（上流の部品は変えない）。
+- 日本語の文は、語の途中で折れないように、文を `lang` の付いた要素で包み（ページの `<html>` に `lang` が無いため）、`text-wrap: balance; word-break: auto-phrase;` を付ける（手本と同じ。対応しないブラウザでは、語の途中で折れることがある）。
 
 ## クラス管理の確認
 

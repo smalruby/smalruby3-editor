@@ -82,6 +82,8 @@
 .promptMessage {
     white-space: pre-line;
     text-wrap: balance;
+    /* Break the Japanese between phrases, not in the middle of a word (ignored where not supported) */
+    word-break: auto-phrase;
 }
 
 .prompt .promptButton {
