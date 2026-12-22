@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 落ちた CI を、コンテナの中で読める情報（check-run の output・注釈・落ちた段の名前）だけでまとめて Markdown で出す（#4258）。
+// ログの本文はコンテナから取れないので読まない（.claude/rules/ci-failure-logs.md）。worker もセッションの AI も同じ道具を使う。
+//   tools/autopilot/bin/ci-failures <PR> [--repo owner/name] [--out <file>]
+//     出力: Markdown（--out があればファイルに書き、パスだけを出す）。落ちた check が無ければ「ありません」と出す。
+// gh は Bot のトークンで読む（worker には個人のトークンが無い・#2908）。
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const { collectCiFailures } = require('../src/ci-failures-io');
+const { renderCiFailuresMarkdown } = require('../src/ci-failures');
+
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const BOT_GH = path.join(ROOT, 'bin', 'bot-gh');
+
+function arg(name) {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : null;
+}
+
+async function main() {
+    const pr = Number(process.argv[2]);
+    if (!Number.isInteger(pr) || pr <= 0) {
+        process.stderr.write('usage: tools/autopilot/bin/ci-failures <PR> [--repo owner/name] [--out <file>]\n');
+        process.exit(2);
+    }
+    const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+    const ghJson = async (args) => JSON.parse(execFileSync(BOT_GH, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }) || 'null');
+    const facts = await collectCiFailures(repo, pr, { ghJson });
+    const md = renderCiFailuresMarkdown(facts);
+    const out = arg('--out');
+    if (out) {
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, md);
+        process.stdout.write(`${out}\n`);
+    } else {
+        process.stdout.write(md);
+    }
+}
+
+main().catch((e) => {
+    process.stderr.write(`ci-failures: ${String(e && e.message || e).split('\n')[0]}\n`);
+    process.exit(1);
+});

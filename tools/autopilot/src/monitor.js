@@ -675,6 +675,9 @@ ${TOKEN_META_EMPTY}
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
   footer .upd-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border: 1px solid var(--ap-update-line); background: var(--ap-update);
                       color: var(--ap-on-solid); font-weight: 600; border-radius: .3rem; }
+  /* 共有の node_modules と develop の lock のずれ（#4088）。人間待ちではないので、更新の札より控えめにする */
+  footer .deps-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn);
+                       background: transparent; color: var(--ap-usage-warn-ink); white-space: nowrap; cursor: pointer; }
   /* 読み取りのトークンを使い切って Bot で読んでいるあいだの帯（#2690） */
   footer .readfb { padding: .05rem .55rem; border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn); color: var(--ap-usage-warn-ink); white-space: nowrap; }
   /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
@@ -824,6 +827,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <footer id="footer">
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
+  <button type="button" id="depsbadge" class="deps-badge" style="display:none" title="共有の node_modules が develop の lock と違う版です">📦 依存のずれ</button>
   <span id="readfb" class="readfb" data-testid="read-fallback" role="status" hidden></span>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
   <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> Issues <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
@@ -853,7 +857,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
   </div>
 </div></div>
 <div id="updmodal"><div class="mbox">
-  <div class="mbox-h"><h3>⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
+  <div class="mbox-h"><h3 id="updtitle">⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
   <div class="body" id="updbody"></div>
 </div></div>
 <div id="apimodal" data-testid="api-usage-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="apititle">
@@ -1504,6 +1508,7 @@ function setApiPop(open) {
 
 // 稼働バージョン（起動時の branch @ shortCommit）+ 更新バッジ（#885）
 let lastUpdate = null;
+let lastDeps = null;
 function renderVersion(d) {
   const v = d.version || {};
   const el = document.getElementById('version');
@@ -1523,6 +1528,16 @@ function renderVersion(d) {
     badge.textContent = '⬆️ 更新あり（' + (lastUpdate.behind || 0) + ' 件）';
   } else {
     badge.style.display = 'none';
+  }
+  // 共有の node_modules と develop の lock のずれ（#4088）。直すのは人間（自動で npm ci しない）
+  lastDeps = d.depsDrift || null;
+  const deps = document.getElementById('depsbadge');
+  if (lastDeps && lastDeps.drift) {
+    deps.style.display = '';
+    deps.textContent = lastDeps.label || '📦 依存のずれ';
+    deps.title = lastDeps.title || '';
+  } else {
+    deps.style.display = 'none';
   }
 }
 
@@ -1581,6 +1596,7 @@ function openUpdateModal() {
   const errBlock = u.error
     ? '<p class="muted">⚠️ 直近の更新チェックはエラーでした（前回値を表示）: ' + esc(u.error) + '</p>'
     : '';
+  document.getElementById('updtitle').textContent = '⬆️ autopilot の更新';
   document.getElementById('updbody').innerHTML =
     '<h3>autopilot の更新手順</h3>'
     + '<p><b>おすすめ:</b> Claude の autopilot セッションで次を指示してください:</p>'
@@ -1593,6 +1609,28 @@ function openUpdateModal() {
     + '<li>再起動する:<span class="cmd">bash tmp/autopilot_up.sh</span></li>'
     + '</ol>'
     + commitBlock + errBlock;
+  document.getElementById('updmodal').classList.add('open');
+}
+// 依存のずれの直し方（#4088）。更新手順と同じモーダルに出す。実行はせず手順だけ
+function openDepsModal() {
+  const g = lastDeps || {};
+  const reasons = (g.reasons || []).map((r) => '<li><code>' + esc(r) + '</code></li>').join('');
+  const more = (g.count || 0) > (g.reasons || []).length
+    ? '<p class="muted">ほか ' + ((g.count || 0) - (g.reasons || []).length) + ' 件</p>' : '';
+  const steps = (g.steps || []).map((t) => '<li>' + esc(t) + '</li>').join('');
+  const errBlock = g.error
+    ? '<p class="muted">⚠️ 直近の確認はエラーでした（前回の結果を表示）: ' + esc(g.error) + '</p>'
+    : '';
+  // 更新のモーダルを借りるので、見出しも依存のずれに替える（開き直したとき openUpdateModal が戻す）
+  document.getElementById('updtitle').textContent = '📦 依存のずれ';
+  document.getElementById('updbody').innerHTML =
+    '<h3>共有の node_modules と ' + esc(g.ref || 'origin/develop') + ' の lock のずれ（' + (g.count || 0) + ' 件）</h3>'
+    + '<p>このままテストを流すと、lock と違う版の結果になります。autopilot は自動では直しません（install を同時に走らせないため）。</p>'
+    + '<h3 style="margin-top:1rem">直し方</h3><ol>' + steps + '</ol>'
+    + '<span class="cmd">cd /app &amp;&amp; npm ci</span>'
+    + '<button class="primary" onclick="copyText(&quot;cd /app &amp;&amp; npm ci&quot;)">📋 コピー</button>'
+    + '<div class="commits"><b>違う版（先頭）</b><ul>' + reasons + '</ul>' + more + '</div>'
+    + errBlock;
   document.getElementById('updmodal').classList.add('open');
 }
 function closeUpdateModal() { document.getElementById('updmodal').classList.remove('open'); }
@@ -1803,6 +1841,9 @@ function questionCard(entry, open) {
     + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
       + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')
+      // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+      + (o.recheck && o.recheck.days ? '<span class="desc" data-testid="inbox-option-recheck">🔁 選ぶと Icebox に置き、' + esc(o.recheck.days) + ' 日後に AI が確かめ直す'
+        + (o.recheck.what ? '（' + esc(o.recheck.what) + '）' : '') + '</span>' : '')
       + '</span></button>').join('')
     + '</div><textarea data-act="note" data-issue="' + issue + '" data-q="' + esc(q.id) + '" placeholder="メモ（任意）。答えと一緒に Issue に残ります">'
     + esc(notes[q.id] || '') + '</textarea></div>').join('');
@@ -1828,29 +1869,36 @@ function assistCard(entry, idx) {
   const title = it ? it.title : '#' + issue;
   const open = asOpen[issue] != null ? asOpen[issue] : idx === 0;
   const session = a.kind === 'session';
+  const host = a.kind === 'host';   // ホストの Claude に頼む（#4239）: プロンプトを見せてコピー → ホストで済んだら「済んだ」
+  const doneBtn = '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
   const main = session
     ? '<button type="button" class="vbtn a-check" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-session">セッションで一緒にやる</button>'
-    : '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
+    : host ? '<button type="button" class="vbtn a-hand" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-host">ホストに頼む</button>' + doneBtn
+      : doneBtn;
   const fb = a.fallback ? goBtn('AI のおすすめで進めて', 'data-act="as-fb" data-issue="' + issue + '" data-testid="inbox-assist-fallback"') : '';
   const happens = session ? '押すと: セッションに貼る引き継ぎの文を見せる（GitHub には書かない）'
-    : '押すと: 済んだことを Issue に書き、🙋 を外す。worker が続きから進める';
+    : host ? '押すと: 「ホストに頼む」はホストの Claude に貼るプロンプトを見せる（GitHub には書かない）。ホストで RESULT.md ができたら「済んだ」で worker が結果を確かめて続ける'
+      : '押すと: 済んだことを Issue に書き、🙋 を外す。worker が続きから進める';
   const detail = open ? '<dl class="as-detail" data-testid="inbox-assist-detail">'
     + ((a.steps || []).length ? '<dt>してほしいこと</dt><dd><ol>' + a.steps.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></dd>' : '')
+    + (host ? '<dt>指示書</dt><dd><code>' + esc(a.instructions || '') + '</code></dd><dt>sha256</dt><dd><code>' + esc(a.sha256 || '') + '</code></dd>' : '')
     + (a.verify ? '<dt>確かめ方</dt><dd>' + esc(a.verify) + '</dd>' : '')
     + (a.doneSay ? '<dt>済んだら</dt><dd>' + esc(a.doneSay) + '</dd>' : '')
     + (a.fallback ? '<dt>頼まずに進める案（AI のおすすめ）</dt><dd>' + esc(a.fallback) + '</dd>' : '')
     + (entry.reason ? '<dt>理由</dt><dd>' + esc(entry.reason) + '</dd>' : '') + '</dl>' : '';
   const c = asConfirm && asConfirm.issue === issue ? asConfirm.key : null;
   const confirm = c ? '<div class="fy-confirm" role="status" data-testid="inbox-assist-confirm"><span>これを行います: '
-    + (c === 'done' ? '#' + issue + ' に「人間が済ませた」と書き、🙋 を外します。worker が続きから進めます'
+    + (c === 'done' ? (host ? '#' + issue + ' に「ホストで済んだ」と書き、🙋 を外します。worker が RESULT.md を確かめて続きから進めます'
+      : '#' + issue + ' に「人間が済ませた」と書き、🙋 を外します。worker が続きから進めます')
       : '「' + esc(a.fallback) + '」を答えとして #' + issue + ' に書き、🙋 を外します。頼みは取り下げます')
     + '</span><span class="cbtns">'
     + (c === 'done' ? '<button type="button" class="vbtn a-hand" data-act="as-do" data-k="done" data-issue="' + issue + '" data-testid="inbox-assist-do">行う</button>'
       : goBtn('行う', 'data-act="as-do" data-k="fallback" data-issue="' + issue + '" data-testid="inbox-assist-do"'))
     + '<button type="button" class="ibtn" data-act="as-cancel" data-testid="inbox-assist-cancel">やめる</button></span></div>' : '';
-  const handoff = asHandoff === issue ? '<div class="fy-confirm" role="dialog" aria-label="セッションに渡す引き継ぎの文" data-testid="inbox-assist-handoff">'
-    + '<span>この文を Claude のセッションに貼ると、セッションの AI が引き取ります。押しても GitHub には何も書きません。</span>'
-    + '<pre class="as-pre">' + esc(assistHandoffText({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
+  const handoff = asHandoff === issue ? '<div class="fy-confirm" role="dialog" aria-label="' + (host ? 'ホストの Claude に渡すプロンプト' : 'セッションに渡す引き継ぎの文') + '" data-testid="inbox-assist-handoff">'
+    + (host ? '<span>この文をホスト用の clone の Claude に貼ってください。ホストの Claude は sha256 を照らし、指示書の全文と行うコマンドを見せてから、承認を得て行います。押しても GitHub には何も書きません。</span>'
+      : '<span>この文を Claude のセッションに貼ると、セッションの AI が引き取ります。押しても GitHub には何も書きません。</span>')
+    + '<pre class="as-pre">' + esc((host ? hostHandoffText : assistHandoffText)({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
     + '<button type="button" class="vbtn a-check" data-act="as-copy" data-issue="' + issue + '" data-testid="inbox-assist-copy">コピーする</button>'
     + '<button type="button" class="ibtn" data-act="as-close" data-testid="inbox-assist-close">閉じる</button></span></div>' : '';
   return '<div class="fy-row a-' + sm.tone + '" style="border-left:3px solid var(--c)" data-testid="inbox-assist" data-issue="' + issue + '" data-assist-kind="' + esc(a.kind || '') + '">'
@@ -1876,7 +1924,8 @@ async function assistAction(act, issue, t) {
   else if (act === 'as-sess') { asHandoff = issue; }
   else if (act === 'as-copy') {
     const it = findItem(issue);
-    if (await copyText(assistHandoffText({ issue, title: it ? it.title : '', assist: entry.assist }))) toast('#' + issue + ' の引き継ぎの文をコピーしました');
+    const textFn = entry.assist && entry.assist.kind === 'host' ? hostHandoffText : assistHandoffText;
+    if (await copyText(textFn({ issue, title: it ? it.title : '', assist: entry.assist }))) toast('#' + issue + ' の引き継ぎの文をコピーしました');
     asHandoff = null;
   } else if (act === 'as-do') {
     asConfirm = null;
@@ -2980,6 +3029,7 @@ document.getElementById('failcopy').onclick = copyFailureRequest;
 document.getElementById('mreload').onclick = loadLog;
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('updbadge').onclick = openUpdateModal;
+document.getElementById('depsbadge').onclick = openDepsModal;
 document.getElementById('updclose').onclick = closeUpdateModal;
 document.getElementById('apiusage').onclick = openApiUsage;
 document.getElementById('apiclose').onclick = closeApiUsage;

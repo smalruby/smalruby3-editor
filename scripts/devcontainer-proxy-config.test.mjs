@@ -409,6 +409,53 @@ test('post-create.sh seeds the writable Claude settings from the read-only host 
     );
 });
 
+test('post-create.sh points a status line whose script is not in the container to .devcontainer/statusline.sh', () => {
+    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
+    assert.match(post, /CLAUDE_STATUSLINE="\/app\/\.devcontainer\/statusline\.sh"/);
+    // Only when the copied command names a script the container does not have (a host path) or there is none.
+    assert.match(post, /\[\[ -n "\$\{statusline_script\}" && -f "\$\{statusline_script\}" \]\]/);
+});
+
+const runStatusLine = (input) => {
+    const result = spawnSync('bash', [path.join(ROOT, '.devcontainer', 'statusline.sh')], {
+        input: JSON.stringify(input),
+        encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    // Leave out the colors.
+    return result.stdout.replace(/\x1b\[[0-9;]*m/g, '');
+};
+
+test('statusline.sh shows the repo, the branch, the context use and the rate limits', () => {
+    const line = runStatusLine({
+        workspace: {current_dir: ROOT},
+        context_window: {used_percentage: 73},
+        rate_limits: {five_hour: {used_percentage: 42.4}, seven_day: {used_percentage: 18}},
+    });
+    assert.match(line, /^[^|]+ \| [^|]+ \| ctx:73% \| 5h:42% 週:18%$/);
+});
+
+test('statusline.sh works out the context use from current_usage when no percentage is given', () => {
+    const line = runStatusLine({
+        workspace: {current_dir: ROOT},
+        context_window: {
+            context_window_size: 200000,
+            current_usage: {input_tokens: 1000, cache_creation_input_tokens: 9000, cache_read_input_tokens: 90000},
+        },
+    });
+    assert.match(line, / \| ctx:50%$/);
+});
+
+test('statusline.sh colors the context use from 70% (yellow) and 85% (red)', () => {
+    const color = (pct) => spawnSync('bash', [path.join(ROOT, '.devcontainer', 'statusline.sh')], {
+        input: JSON.stringify({workspace: {current_dir: ROOT}, context_window: {used_percentage: pct}}),
+        encoding: 'utf8',
+    }).stdout;
+    assert.doesNotMatch(color(69), /\x1b\[3\dm/);
+    assert.match(color(70), /\x1b\[33mctx:70%/);
+    assert.match(color(85), /\x1b\[31mctx:85%/);
+});
+
 test('compose.mounts.yml.example mounts every host file read-only except the Claude memory', () => {
     const text = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
     const entries = text.split('\n').filter(line => /type: bind/.test(line));
