@@ -408,8 +408,10 @@ function recheckSetup(opts = {}) {
         resolvePermissions: async () => ({ alice: 'admin' }),
         postIssueComment: async (repo, n, b) => { io.push(['comment', n, b]); },
         applyIntents: async (ctx2, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
-        editLabels: async (repo, n, type, diff) => { io.push(['labels', n, diff.add]); },
+        editLabels: async (repo, n, type, diff) => { io.push(type === 'pr' ? ['labels', n, diff.add, 'pr'] : ['labels', n, diff.add]); },
+        findPrForIssue: async (repo, n) => { ctx.prLookups.push(n); if (opts.prError) throw new Error(opts.prError); return opts.pr ? { number: opts.pr, labels: [] } : null; },
     };
+    ctx.prLookups = [];
     ctx.deps.result = { issue: 4266, phase: 'recheck', signal: 'done', summary: 's', hitl: false,
         recheck: { outcome: opts.outcome || 'not-yet', findings: 'npm 11.7 のまま' } };
     ctx.state = { itemsCache: { items: [
@@ -439,11 +441,42 @@ test('確かめ直し: 進められるなら Sprint Backlog に戻す', async ()
     ]);
 });
 
+test('確かめ直し: 開いた PR がある Issue は、進められるとき Blocked（AI Status 空）に戻す（#4313）', async () => {
+    const ctx = recheckSetup({ outcome: 'ready', pr: 4320 });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.deepEqual(ctx.prLookups, [4266]);
+    assert.deepEqual(ctx.io.find((x) => x[0] === 'intents'), ['intents', 'I4266', ['Status=Blocked', 'AI Status=null']]);
+    assert.match(ctx.io.find((x) => x[0] === 'comment')[2], /PR #4320/);
+    assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /#4266 進められる（PR #4320 の続きへ）/);
+});
+
+test('確かめ直し: まだのときは PR を調べない（#4313）', async () => {
+    const ctx = recheckSetup({ outcome: 'not-yet', pr: 4320 });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.deepEqual(ctx.prLookups, []);
+});
+
+test('確かめ直し: PR を調べられなければ書かずに次の回へ回す（#4313）', async () => {
+    const ctx = recheckSetup({ outcome: 'ready', prError: 'rate limit' });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.ok(!ctx.io.some((x) => x[0] === 'comment' || x[0] === 'intents'));
+    assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /#4266 確かめられなかった/);
+});
+
 test('確かめ直し: 確かめられなければ 🙋 を付け、Icebox なら Backlog へ移す', async () => {
     const { cfg, deps, io, state } = recheckSetup({ outcome: 'unknown' });
     await LT.applyDueTasks(cfg, state, log, deps);
+    assert.deepEqual(io.slice(2).map((x) => x[0]), ['comment', 'labels', 'intents']); // 🙋 を先に付けてから動かす
     assert.deepEqual(io.find((x) => x[0] === 'intents'), ['intents', 'I4266', ['Status=Backlog', 'AI Status=null']]);
-    assert.deepEqual(io.at(-1), ['labels', 4266, ['🙋 HITL']]);
+    assert.deepEqual(io.find((x) => x[0] === 'labels'), ['labels', 4266, ['🙋 HITL']]);
+});
+
+test('確かめ直し: 開いた PR がある Issue を人間に返すときは、Issue と PR の両方に 🙋 を付けてから Blocked へ移す（#4313）', async () => {
+    const ctx = recheckSetup({ outcome: 'unknown', pr: 4320 });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    assert.deepEqual(ctx.io.slice(2).map((x) => x.slice(0, 2)), [['comment', 4266], ['labels', 4266], ['labels', 4320], ['intents', 'I4266']]);
+    assert.deepEqual(ctx.io.find((x) => x[0] === 'labels' && x[3] === 'pr'), ['labels', 4320, ['🙋 HITL'], 'pr']);
+    assert.deepEqual(ctx.io.find((x) => x[0] === 'intents'), ['intents', 'I4266', ['Status=Blocked', 'AI Status=null']]);
 });
 
 test('確かめ直し: Bot の目印の次の日がまだ来ていなければ worker を起こさない', async () => {
@@ -474,5 +507,207 @@ test('確かめ直し: worker が続けて失敗したら 3 回目で人間に�
     assert.match(LT.loadTaskState(ctx.root).recheck.lastSummary, /#4266 確かめられなかった/);
     await run();
     assert.match(ctx.io.find((x) => x[0] === 'comment')[2], /state=unknown/);
-    assert.deepEqual(ctx.io.at(-1), ['labels', 4266, ['🙋 HITL']]);
+    assert.deepEqual(ctx.io.find((x) => x[0] === 'labels'), ['labels', 4266, ['🙋 HITL']]);
+});
+
+test('学びの見直し（#4488）: Issue を作ってページを作らせ、答えで見直し、合意したら PR、マージで片づける', async () => {
+    const { root, cfg, deps, calls } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice', learningsThreshold: 2 });
+    LT.addLearning(root, { kind: 'intent', areas: ['autopilot'], text: 'A #3139' }, cfg.now(), 'a');
+    LT.addLearning(root, { kind: 'persona', areas: ['general'], text: 'B' }, cfg.now(), 'b');
+    const ids = LT.listLearnings(root).map((e) => e.id);
+    const did = [];
+    let issueState = 'OPEN';
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'r',
+        createIssue: async (repo, issue) => { did.push(['createIssue', issue.title, issue.labels.join(','), issue.assignees.join(',')]); return 501; },
+        addIssue: async () => 'ITEM',
+        applyIntents: async (_c, itemId, intents) => { did.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`).join(',')]); },
+        postIssueComment: async (_r, n, body) => { did.push(['comment', n, body.split('\n')[0]]); },
+        editLabels: async (_r, n, _t, diff) => { did.push(['labels', n, diff.add.join(',')]); },
+        getIssueMeta: async () => ({ state: issueState }),
+        closeIssue: async (_r, n) => { did.push(['close', n]); },
+    };
+    const state = {};
+    deps.result = { issue: 0, phase: 'learnings-review', signal: 'done', summary: 's', hitl: false, next: 'drafted', artifactUrl: 'https://claude.ai/artifact/abc' };
+    const r = await LT.startLearningsReview(cfg, state, log, deps);
+    assert.equal(r.started, true);
+    assert.deepEqual(did[0], ['createIssue', 'docs(autopilot): ためた学び 2 件を見直す', '🤖 autopilot,🙋 HITL', 'alice']);
+    assert.deepEqual(did[1], ['intents', 'ITEM', 'Status=Backlog,Kind=Issue']);
+    assert.ok(calls.some((c) => c[0] === 'runPhase' && c[1] === 'autopilot-learnings-review-501' && c[2] === 'autopilot-learnings-review'));
+    assert.ok(did.some((d) => d[0] === 'comment' && /round=1/.test(d[2])));
+    let rec = LT.readReviewRecord(root);
+    assert.equal(rec.stage, 'waiting');
+    assert.equal(rec.url, 'https://claude.ai/artifact/abc');
+    assert.deepEqual(rec.ids, ids);
+    const resp = LT.learningsResponse(cfg, state);
+    assert.equal(resp.action.action, 'review-continue');
+    assert.equal(resp.plan.ready, false);
+
+    // 「考え直して」があった: 同じページを直して 2 回目
+    deps.result = { ...deps.result, next: 'revise', round: 2 };
+    await LT.continueLearningsReview(cfg, state, log, deps);
+    rec = LT.readReviewRecord(root);
+    assert.equal(rec.round, 2);
+    assert.equal(rec.url, 'https://claude.ai/artifact/abc');
+
+    // 全部決まった: 合意した文だけで PR を作る
+    deps.result = { ...deps.result, next: 'pr', agreed: [{ row: 'L1', learningId: ids[0], target: 'docs/autopilot/learned/autopilot.md', text: '合意した文' }], pr: 88 };
+    await LT.continueLearningsReview(cfg, state, log, deps);
+    assert.equal(LT.readPrRecord(root).number, 88);
+    assert.equal(LT.readPrRecord(root).review, 501);
+    const wf = require('fs').readdirSync(root, { recursive: true }).find((f) => String(f).endsWith('autopilot-learnings-work.md'));
+    assert.ok(wf);
+    const work = fs.readFileSync(path.join(root, wf), 'utf8');
+    assert.match(work, /合意した文/);
+    assert.match(work, /Closes #501/);
+    assert.equal(LT.learningsResponse(cfg, state).action.action, 'merge');
+
+    // マージで、捨てた学びも含めて片づける
+    deps.project = { readToken: async () => 'r', getPrMergeStatus: async () => ({ state: 'closed', merged: true }) };
+    await LT.checkLearningsPr(cfg, state, log, deps);
+    assert.equal(LT.listLearnings(root).length, 0);
+    assert.equal(LT.readReviewRecord(root), null);
+});
+
+test('学びの見直し: 人間が Issue を閉じていたら記録を消し、学びは残す', async () => {
+    const { root, cfg, deps } = setup();
+    LT.addLearning(root, { kind: 'intent', areas: ['autopilot'], text: 'A' }, cfg.now(), 'a');
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-learnings/.review.json'), JSON.stringify({ issue: 7, ids: ['x'], key: 'k', stage: 'waiting', round: 1, url: 'https://claude.ai/artifact/a' }));
+    deps.io = { readToken: async () => 'r', getIssueMeta: async () => ({ state: 'CLOSED' }) };
+    const r = await LT.continueLearningsReview(cfg, {}, log, deps);
+    assert.equal(r.started, false);
+    assert.equal(LT.readReviewRecord(root), null);
+    assert.equal(LT.listLearnings(root).length, 1);
+});
+
+test('学びの見直し: Issue を読むあいだに続きをもう一度押しても、worker は 1 つだけ', async () => {
+    const { root, cfg, deps, calls } = setup();
+    LT.addLearning(root, { kind: 'intent', areas: ['autopilot'], text: 'A' }, cfg.now(), 'a');
+    const id = LT.listLearnings(root)[0].id;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-learnings/.review.json'),
+        JSON.stringify({ issue: 7, ids: [id], key: 'learnings-review-7', stage: 'waiting', round: 1, url: 'https://claude.ai/artifact/a' }));
+    let release;
+    deps.io = {
+        readToken: async () => 'r', botToken: async () => 'bot',
+        getIssueMeta: () => new Promise((r) => { release = () => r({ state: 'OPEN' }); }),
+        postIssueComment: async () => {}, editLabels: async () => {},
+    };
+    deps.result = { issue: 0, phase: 'learnings-review', signal: 'done', summary: 's', hitl: false, next: 'wait' };
+    const state = {};
+    const first = LT.continueLearningsReview(cfg, state, log, { ...deps, await: true });
+    await new Promise((r) => setImmediate(r));
+    const second = await LT.continueLearningsReview(cfg, state, log, deps);
+    assert.equal(second.error, 'busy');
+    release();
+    await first;
+    assert.equal(calls.filter((c) => c[0] === 'runPhase').length, 1);
+    assert.equal(LT.readReviewRecord(root).stage, 'waiting');
+});
+
+// ---------------------------------------------------------------- 今週のスモウルビー（#4420）
+
+test('タスク: 組み込みの weekly-x-post は worker を起こさず、先週の PR から文案を作って、その週の人間待ちの Issue を 1 度だけ作る', async () => {
+    const { root, cfg, deps, calls } = setup();
+    const W = require('../src/weekly-x-post');
+    const P = require('../src/phases');
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'weekly-x-post', title: '今週のスモウルビー', builtin: 'weekly-x-post', schedule: { type: 'once' } },
+    ] }));
+    cfg.now = () => Date.parse('2026-12-21T00:00:00Z'); // 月曜 9:00 JST
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const io = [];
+    let listed = [];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.title, issue.labels, issue.assignees, issue.body]); return 4500; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        listOpenIssuesByLabel: async () => { io.push(['list']); return listed; },
+        searchIssuesByTitle: async (repo, phrase) => { io.push(['search', phrase]); return []; },
+        listMergedPullRequests: async (repo, q, token) => {
+            io.push(['prs', q.base, q.from, q.to, token]);
+            return [
+                { number: 4490, title: 'feat(lessons): レッスンを足す', url: 'u', mergedAt: 'm',
+                    files: [{ path: 'packages/scratch-gui/src/lib/lessons/a.js', changeType: 'ADDED' }] },
+                { number: 4491, title: 'chore(autopilot): x', url: 'u', mergedAt: 'm',
+                    files: [{ path: 'tools/autopilot/src/a.js', changeType: 'MODIFIED' }] },
+            ];
+        },
+    };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io.map((x) => x.slice(0, 5)), [
+        ['list'],
+        ['search', W.WEEKLY_X_POST_SEARCH_PHRASE],
+        ['prs', 'develop', '2026-12-14T00:00:00+09:00', '2026-12-20T23:59:59+09:00', 'read'],
+        ['create', 'chore(sns): 今週のスモウルビー（2026-12-21）', ['🙋 HITL'], ['alice'], io[3][4]],
+        ['addIssue', 4500],
+        ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
+    ]);
+    assert.match(io[3][4], /^<!-- autopilot-weekly-x-post week=2026-12-21 -->/);
+    assert.match(io[3][4], /- #4490 /);
+    assert.ok(!/#4491/.test(io[3][4]));
+    let st = LT.loadTaskState(root)['weekly-x-post'];
+    assert.equal(st.lastOutcome, 'done');
+    assert.deepEqual(st.weeklyXPost, { issues: { '2026-12-21': 4500 } });
+
+    // 同じ週にもう一度動いても作らない
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, {}, log, deps); };
+    io.length = 0;
+    await run();
+    assert.deepEqual(io, []);
+
+    // 記録が消えても、Bot が作ったその週の Issue があれば作らない（ほかの開発者の daemon が作ったもの）
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), '{}');
+    listed = [{ number: 4501, firstLine: W.weeklyXPostMarker('2026-12-21'), title: W.weeklyXPostTitle('2026-12-21'), user: bot }];
+    await run();
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'search']);
+    st = LT.loadTaskState(root)['weekly-x-post'];
+    assert.deepEqual(st.weeklyXPost, { issues: { '2026-12-21': 4501 } });
+});
+
+test('タスク: weekly-x-post は先週の PR を取れなくても、決まった文案で Issue を作る（週 1 回なので逃さない）', async () => {
+    const { root, cfg, deps } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'weekly-x-post', title: '今週のスモウルビー', builtin: 'weekly-x-post', schedule: { type: 'once' } },
+    ] }));
+    cfg.now = () => Date.parse('2026-12-21T00:00:00Z');
+    const bodies = [];
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { bodies.push(issue.body); return 9; },
+        addIssue: async () => 'ITEM', applyIntents: async () => {},
+        listOpenIssuesByLabel: async () => { throw new Error('rate limited'); },
+        searchIssuesByTitle: async () => { throw new Error('rate limited'); },
+        listMergedPullRequests: async () => { throw new Error('rate limited'); },
+    };
+    const lines = [];
+    await LT.applyDueTasks(cfg, {}, (l) => lines.push(l), deps);
+    assert.equal(bodies.length, 1);
+    assert.match(bodies[0], /先週の PR を取れませんでした/);
+    assert.match(bodies[0], /```text\n授業で使う基本の画面と使い心地は変えていません。/);
+    assert.ok(lines.some((l) => /PR を取れませんでした/.test(l)), lines.join('\n'));
+    assert.deepEqual(LT.loadTaskState(root)['weekly-x-post'].weeklyXPost, { issues: { '2026-12-21': 9 } });
+});
+
+test('確かめ直し: 確かめ直しを待つ Issue と次の日をタスクの記録に残し、/tasks で返す（#4299）', async () => {
+    const ctx = recheckSetup();
+    ctx.deps.io.searchOpenIssuesByText = async () => [
+        { number: 4266, title: 'tar', body: 'autopilot-recheck: 2026-12-23\nautopilot-recheck-what: npm' },
+        { number: 4269, title: '先のもの', body: 'autopilot-recheck: 2027-01-10' },
+    ];
+    ctx.state.itemsCache.items.push({ issue: 4269, itemId: 'I4269', status: 'Backlog', assignees: ['alice'] });
+    await LT.applyDueTasks(ctx.cfg, ctx.state, log, ctx.deps);
+    const waiting = LT.loadTaskState(ctx.root).recheck.recheckWaiting;
+    assert.deepEqual(waiting, [
+        { issue: 4266, title: 'tar', status: 'Icebox', at: '2026-12-26', attempt: 1, what: 'npm' },
+        { issue: 4269, title: '先のもの', status: 'Backlog', at: '2027-01-10', attempt: 0, what: null },
+    ]);
+    assert.deepEqual(LT.tasksResponse(ctx.cfg, ctx.state).rechecks, waiting);
 });

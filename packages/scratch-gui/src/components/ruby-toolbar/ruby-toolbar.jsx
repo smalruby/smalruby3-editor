@@ -17,66 +17,81 @@ import iconUndo from './icon--undo.svg';
 import messages from './messages.js';
 import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
-import { nextRulesInMenu } from './toolbar-fit.js';
+import { nextFitLevel } from './toolbar-fit.js';
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
     const [showMoreMenu, setShowMoreMenu] = useState(false);
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const moreMenuRef = useRef(null);
+    const moreMenuButtonRef = useRef(null);
     const toolbarRef = useRef(null);
 
-    // Issue #3556: when the toolbar of the Japanese tab is wider than its column (a middle or large stage on
-    // a 1024px screen), the rules of the problem leave it. The green band shows them as letters and the ⋯ menu
-    // changes them (docs/dncl/README.md の「設定（冒頭の説明文）」).
-    const [rulesInMenu, setRulesInMenu] = useState(false);
-    const rulesInMenuRef = useRef(false);
-    const rulesFullWidthRef = useRef(0);
+    // Parts of the toolbar leave it one by one when the toolbar is wider than its column (toolbar-fit.js):
+    // 1. The middle part.
+    //    - Issue #3556: the rules of the problem of the Japanese tab (a middle or large stage on a 1024px
+    //      screen). The green band shows them as letters and the ⋯ menu changes them
+    //      (docs/dncl/README.md の「設定（冒頭の説明文）」).
+    //    - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
+    //      chosen from the sprite pane beside the stage.
+    // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
+    //    upright). It is a switch item of the ⋯ menu then.
+    const [fitLevel, setFitLevel] = useState(0);
+    const fitLevelRef = useRef(0);
+    const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
+    const maxFitLevel = dnclMode ? 2 : 1;
+    const middleOutOfToolbar = fitLevel >= 1;
+    const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
+    // Parts that change the width of the toolbar of the Ruby tab
+    const hasCommandList = !!props.onToggleCommandList;
 
-    const placeRules = useCallback((inMenu) => {
-        if (rulesInMenuRef.current === inMenu) return;
-        rulesInMenuRef.current = inMenu;
-        setRulesInMenu(inMenu);
+    const placeParts = useCallback((level) => {
+        if (fitLevelRef.current === level) return;
+        fitLevelRef.current = level;
+        setFitLevel(level);
     }, []);
 
-    const measureRules = useCallback(() => {
+    const measureMiddle = useCallback(() => {
         const toolbar = toolbarRef.current;
         if (!toolbar) return;
-        const next = nextRulesInMenu({
-            inMenu: rulesInMenuRef.current,
+        const next = nextFitLevel({
+            level: fitLevelRef.current,
+            max: maxFitLevel,
             scrollWidth: toolbar.scrollWidth,
             clientWidth: toolbar.clientWidth,
-            fullWidth: rulesFullWidthRef.current,
+            fullWidths: fullWidthsRef.current,
         });
-        rulesFullWidthRef.current = next.fullWidth;
-        placeRules(next.inMenu);
-    }, [placeRules]);
+        fullWidthsRef.current = next.fullWidths;
+        placeParts(next.level);
+    }, [placeParts, maxFitLevel]);
 
-    // Measure again with the rules in the toolbar when they or the locale change: their width changes.
+    // Measure again with every part in the toolbar when they or the locale change: their widths change.
     useLayoutEffect(() => {
-        rulesFullWidthRef.current = 0;
-        placeRules(false);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, placeRules]);
+        fullWidthsRef.current = [];
+        placeParts(0);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeParts]);
 
-    // Before the paint, so that the toolbar is never seen too wide; again after the rules have moved, and when
-    // the letters change (the pattern is read from the editor text while the student writes, and the locale).
-    // The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not see it.
+    // Before the paint, so that the toolbar is never seen too wide; again after the middle part has moved, and
+    // when the letters change (the pattern is read from the editor text while the student writes, and the
+    // locale). The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not
+    // see it.
     useLayoutEffect(() => {
-        if (dnclMode) measureRules();
-    }, [dnclMode, rulesInMenu, problemSettingsPatternId, intl.locale, measureRules]);
+        measureMiddle();
+    }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;
-        if (!dnclMode || !toolbar || typeof ResizeObserver === 'undefined') return () => {};
-        const observer = new ResizeObserver(() => measureRules());
+        if (!toolbar || typeof ResizeObserver === 'undefined') return () => {};
+        const observer = new ResizeObserver(() => measureMiddle());
         observer.observe(toolbar);
         return () => observer.disconnect();
-    }, [dnclMode, measureRules]);
+    }, [measureMiddle]);
 
+    // Only the rules of the problem of the Japanese tab go to the green band
     useEffect(() => {
-        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(rulesInMenu);
-    }, [rulesInMenu, onProblemSettingsPlaceChange]);
+        if (onProblemSettingsPlaceChange) onProblemSettingsPlaceChange(!!dnclMode && middleOutOfToolbar);
+    }, [dnclMode, middleOutOfToolbar, onProblemSettingsPlaceChange]);
 
     // Track Monaco focus so the keyboard toggle button reflects whether the
     // software keyboard is shown (editor focused) on touch devices.
@@ -271,6 +286,49 @@ const RubyToolbar = (props) => {
         if (props.onToggleReadMode) props.onToggleReadMode();
     }, [props]);
 
+    const handleToggleReadModeFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        if (props.onToggleReadMode) props.onToggleReadMode();
+    }, [props]);
+
+    // Issue #4445, #4472: the items of the menu are divs, so that Tab reaches them and Enter / Space press them
+    // as on a button. Enter presses at keydown and Space at keyup, as a button does: if Space pressed at
+    // keydown, its keyup would go to ⋯ (the focus has moved there) and could open the menu again
+    const menuItemKeyProps = (press) => ({
+        role: 'menuitem',
+        tabIndex: 0,
+        onKeyDown: (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                press();
+            } else if (e.key === ' ') {
+                // Do not scroll the page
+                e.preventDefault();
+            }
+        },
+        onKeyUp: (e) => {
+            if (e.key !== ' ') return;
+            e.preventDefault();
+            press();
+        },
+    });
+
+    // The focus goes back to ⋯ before the item is pressed, so that it is not lost when the menu closes and a
+    // dialog the item opens can take it
+    const pressMenuItemByKey = (press) => () => {
+        if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+        press();
+    };
+
+    // Turning the read mode off (the write mode) leaves the focus in the editor, where the toggle puts it:
+    // the focus on ⋯ would blur the editor and bring the read mode back (Issue #4472). Turning it on puts
+    // the focus back on ⋯
+    const toggleReadModeFromMenuByKey = () => {
+        const turnsOn = !props.readMode;
+        handleToggleReadModeFromMenu();
+        if (turnsOn && moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+    };
+
     // Keep the focus where it is: a press that blurred the editor would show
     // the read mode before the click toggles it away again.
     const handleReadModeMouseDown = useCallback((e) => {
@@ -290,6 +348,7 @@ const RubyToolbar = (props) => {
             className={styles.moreMenuItem}
             data-testid="ruby-toolbar-menu-auto-correct-settings"
             onClick={handleOpenAutoCorrectSettings}
+            {...menuItemKeyProps(pressMenuItemByKey(handleOpenAutoCorrectSettings))}
         >
             <img className={styles.moreMenuIconImg} src={iconAutoCorrect} alt="" />
             {intl.formatMessage(messages.autoCorrectSettings)}
@@ -298,11 +357,7 @@ const RubyToolbar = (props) => {
 
     return (
         // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
-        <div
-            className={props.dnclMode ? `${styles.toolbar} ${styles.toolbarJapanese}` : styles.toolbar}
-            data-testid="ruby-toolbar"
-            ref={toolbarRef}
-        >
+        <div className={styles.toolbar} data-testid="ruby-toolbar" ref={toolbarRef}>
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button
@@ -414,7 +469,7 @@ const RubyToolbar = (props) => {
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
-            {!(props.dnclMode && rulesInMenu) && (
+            {!middleOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
                     {props.dnclMode ? (
                         props.onOpenProblemSettings && (
@@ -473,7 +528,7 @@ const RubyToolbar = (props) => {
             )}
             {/* The switch of the line numbers and the rules: the read mode / the write mode of
                 the Japanese tab (Issue #2380, #2453. docs/design-system/components/buttons.md の「スイッチ」) */}
-            {props.dnclMode && (
+            {props.dnclMode && !rulesOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                     <button
                         className={styles.switch}
@@ -500,6 +555,7 @@ const RubyToolbar = (props) => {
                     <button
                         className={styles.iconButton}
                         data-testid="ruby-toolbar-more-menu"
+                        ref={moreMenuButtonRef}
                         onClick={handleToggleMoreMenu}
                         aria-label={intl.formatMessage(messages.moreOptions)}
                         title={intl.formatMessage(messages.moreOptions)}
@@ -507,11 +563,12 @@ const RubyToolbar = (props) => {
                         <span className={styles.moreIcon}>{'⋯'}</span>
                     </button>
                     {showMoreMenu && !props.dnclMode && (
-                        <div className={styles.moreMenu}>
+                        <div className={styles.moreMenu} role="menu">
                             <div
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-download"
                                 onClick={handleDownload}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleDownload))}
                             >
                                 <img className={styles.moreMenuIconImg} src={iconDownload} alt="" />
                                 {intl.formatMessage(messages.saveRubyScript)}
@@ -520,6 +577,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-insert-class"
                                 onClick={handleInsertClass}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleInsertClass))}
                             >
                                 <span className={styles.moreMenuIcon}>{'{ }'}</span>
                                 {intl.formatMessage(messages.insertClass)}
@@ -528,6 +586,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-preview"
                                 onClick={handlePreviewRubyScript}
+                                {...menuItemKeyProps(pressMenuItemByKey(handlePreviewRubyScript))}
                             >
                                 <span className={styles.moreMenuIcon}>{'</>'}</span>
                                 {intl.formatMessage(messages.previewRubyScript)}
@@ -537,24 +596,45 @@ const RubyToolbar = (props) => {
                     )}
                     {/* The menu of the Japanese tab: the items for the Japanese program only (Issue #2453) */}
                     {showMoreMenu && props.dnclMode && (
-                        <div className={styles.moreMenu}>
-                            {rulesInMenu && props.onOpenProblemSettings && (
-                                <>
-                                    <div
-                                        className={styles.moreMenuItem}
-                                        data-testid="ruby-toolbar-menu-problem-settings"
-                                        onClick={handleChangeProblemSettings}
-                                    >
-                                        <span className={styles.moreMenuIcon}>{'✎'}</span>
-                                        {intl.formatMessage(messages.changeProblemSettings)}
-                                    </div>
-                                    <div className={styles.moreMenuSeparator} role="separator" />
-                                </>
+                        <div className={styles.moreMenu} role="menu">
+                            {middleOutOfToolbar && props.onOpenProblemSettings && (
+                                <div
+                                    className={styles.moreMenuItem}
+                                    data-testid="ruby-toolbar-menu-problem-settings"
+                                    onClick={handleChangeProblemSettings}
+                                    {...menuItemKeyProps(pressMenuItemByKey(handleChangeProblemSettings))}
+                                >
+                                    <span className={styles.moreMenuIcon}>{'✎'}</span>
+                                    {intl.formatMessage(messages.changeProblemSettings)}
+                                </div>
+                            )}
+                            {/* Issue #4345: the switch of the line numbers and the rules, when it is out of the
+                                toolbar. The same track as the switch, so that ON / OFF can be seen */}
+                            {rulesOutOfToolbar && (
+                                <div
+                                    className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
+                                    data-testid="ruby-toolbar-menu-rules"
+                                    aria-checked={!!props.readMode}
+                                    {...menuItemKeyProps(toggleReadModeFromMenuByKey)}
+                                    role="switch"
+                                    onClick={handleToggleReadModeFromMenu}
+                                    onMouseDown={handleReadModeMouseDown}
+                                    title={intl.formatMessage(messages.rulesSwitchTitle)}
+                                >
+                                    <span className={styles.switchTrack} aria-hidden="true">
+                                        <span className={styles.switchThumb} />
+                                    </span>
+                                    {intl.formatMessage(messages.rulesSwitch)}
+                                </div>
+                            )}
+                            {(rulesOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
+                                <div className={styles.moreMenuSeparator} role="separator" />
                             )}
                             <div
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-copy-problem-form"
                                 onClick={handleCopyProblemForm}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleCopyProblemForm))}
                             >
                                 <span className={styles.moreMenuIcon}>{'(01)'}</span>
                                 {intl.formatMessage(messages.copyProblemForm)}
@@ -563,6 +643,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-preview"
                                 onClick={handlePreviewRubyScript}
+                                {...menuItemKeyProps(pressMenuItemByKey(handlePreviewRubyScript))}
                             >
                                 <span className={styles.moreMenuIcon}>{'</>'}</span>
                                 {intl.formatMessage(messages.previewRubyOfJapanese)}
@@ -571,6 +652,7 @@ const RubyToolbar = (props) => {
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-download-japanese"
                                 onClick={handleDownloadJapanese}
+                                {...menuItemKeyProps(pressMenuItemByKey(handleDownloadJapanese))}
                             >
                                 <img className={styles.moreMenuIconImg} src={iconDownload} alt="" />
                                 {intl.formatMessage(messages.saveJapaneseProgram)}

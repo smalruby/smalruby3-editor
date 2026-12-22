@@ -16,6 +16,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { qrSvg } from './qrcode.mjs';
+import { seoMeta } from '../../../scripts/seo/meta.mjs';
+import { entranceText, fileLabel, jsonLdScript, learningResource, schoolText, teacherText } from '../search.mjs';
+import gtm from '../../../school/src/gtm.cjs';
+
+// GTM の置き場。ビルドのコピー（webpack.config.js のマーカー `standard assignments`）が GTM のスニペットに置きかえる
+const GTM_PLACEHOLDER = gtm.PLACEHOLDER;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../..');
@@ -34,16 +40,6 @@ export const EXT =
 
 export const extLink = (href, text, cls = '') =>
     `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}${EXT}</a>`;
-
-// Labels of the files by kind and audience
-const FILE_LABELS = {
-    worksheet: { student: 'ワークシート', teacher: '記入例' },
-    map: { student: 'スモウルビーの地図', teacher: 'スモウルビーの地図' },
-    script: { student: '台本', teacher: '最初の5分の台本' },
-    'lesson-plan': { student: '指導案', teacher: '指導案' },
-    rubric: { student: '評価規準とルーブリック', teacher: '評価規準とルーブリック' },
-};
-const fileLabel = (f) => (FILE_LABELS[f.kind] || {})[f.audience] || f.file;
 
 export const STYLE = `
 :root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
@@ -101,7 +97,8 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
 `;
 
-const page = ({ depth, title, description, canonical, crumbs, body, script = '' }) => {
+// title and description come from ../search.mjs (the words teachers search with); head is extra tags such as JSON-LD
+const page = ({ depth, title, description, canonical, crumbs, body, script = '', head = '' }) => {
     const up = '../'.repeat(depth);
     const crumbHtml = crumbs
         .map((c, i) => (i === crumbs.length - 1 ? `<b>${esc(c.text)}</b>` : `<a href="${c.href}">${esc(c.text)}</a>`))
@@ -110,12 +107,14 @@ const page = ({ depth, title, description, canonical, crumbs, body, script = '' 
 <!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
 <html lang="ja">
 <head>
+${GTM_PLACEHOLDER}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
-<link rel="shortcut icon" href="${up}../static/favicon.ico">
+${seoMeta({ title, description, url: canonical })}
+${head}<link rel="shortcut icon" href="${up}../static/favicon.ico">
 <style>${STYLE}</style>
 </head>
 <body>
@@ -131,6 +130,17 @@ ${script}</body>
 
 const gradeLabel = (school, grade) => `${school.gradePrefix}${grade}`;
 const curriculumLabel = (curriculum) => curriculum.map((c) => c.item).join('・');
+
+// The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
+// part of the unit's versioned contents, so they live in site.json, not in unit.json.
+const unitNotes = (site, u) => (site.notes || []).filter((n) => n.unit === u.name);
+const renderNote = (n) =>
+    `<div class="info" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><span>${esc(n.text)} ${extLink(
+        n.link.href,
+        n.link.text,
+    )}</span></div>`;
+const renderShortNote = (n) =>
+    `<p class="lbl" data-note="${esc(n.id)}">${esc(n.short)} ${extLink(n.link.href, n.link.text)}</p>`;
 
 const loadCatalog = (root) => {
     const index = readJson(root, 'index.json');
@@ -172,9 +182,7 @@ ${cards}
 <div class="info"><b>スモウルビーでできること</b>${features}</div>`;
     return page({
         depth: 0,
-        title: 'スモウルビー標準課題',
-        description:
-            'スモウルビーの標準課題。小学校・中学校・高校の授業でそのまま使えるワークシート・記入例・評価規準を CC0 で公開しています。',
+        ...entranceText(site),
         canonical: site.baseUrl,
         crumbs: [{ text: '標準課題' }],
         body,
@@ -234,7 +242,9 @@ const renderSchool = ({ index, site, others, units }, school) => {
                     u.hours
                 }時間</span></div><div class="card-body"><p>${esc(u.description)}</p><p class="lbl">学習指導要領: ${esc(
                     curriculumLabel(u.curriculum),
-                )}</p></div><div class="card-foot"><a class="btn text" href="../${
+                )}</p>${unitNotes(site, u)
+                    .map(renderShortNote)
+                    .join('')}</div><div class="card-foot"><a class="btn text" href="../${
                     u.name
                 }/teacher/">単元のページ</a><a class="btn text" href="../${
                     u.name
@@ -259,8 +269,7 @@ ${soon}
 ${renderComparison(others, school.type)}`;
     return page({
         depth: 1,
-        title: `${school.name} | スモウルビー標準課題`,
-        description: `スモウルビーの標準課題（${school.name}）。${school.lead}`,
+        ...schoolText(school, own, upcoming),
         canonical: `${site.baseUrl}${school.type}/`,
         crumbs: [{ text: '標準課題', href: '../' }, { text: school.name }],
         body,
@@ -322,7 +331,9 @@ const renderTeacher = ({ site }, school, u) => {
         u.version,
     )}</p></div><a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div>
 <p class="lead">${esc(u.description)}</p>
-<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
+${unitNotes(site, u)
+    .map((n) => `${renderNote(n)}\n`)
+    .join('')}<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
 <tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用</th><th scope="col">先生用</th></tr>
@@ -343,11 +354,13 @@ ${rubricBody}
 <div class="note">先生用の資料も公開の資料です。生徒の入口には出しません。版を固定したURL: <code>${esc(site.baseUrl)}${esc(
         u.name,
     )}/v${esc(u.version)}/</code></div>`;
+    const text = teacherText(school, u);
+    const canonical = `${site.baseUrl}${u.name}/teacher/`;
     return page({
         depth: 2,
-        title: `${u.title}（先生用） | スモウルビー標準課題`,
-        description: `スモウルビーの標準課題「${u.title}」の先生用のページ。時間ごとのワークシートと記入例・評価規準・生徒に配るURL。`,
-        canonical: `${site.baseUrl}${u.name}/teacher/`,
+        ...text,
+        canonical,
+        head: `${jsonLdScript(learningResource(school, u, { url: canonical, description: text.description }))}\n`,
         crumbs: [
             { text: '標準課題', href: '../../' },
             { text: school.name, href: `../../${school.type}/` },

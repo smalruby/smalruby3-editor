@@ -85,6 +85,21 @@ test('resolveRunOutcome: checkpoint は 🙋 なしで続ける', () => {
     assert.equal(phaseForItem({ status: 'In Progress', aiStatus: 'Awaiting Continuation', hitlLabel: false, kind: 'Issue', labels: [] }), 'implement');
 });
 
+test('resolveRunOutcome: トラッカーのリリース確認の checkpoint は、EPIC の流れの base でなくても 🙋 なしで続ける（#4353）', () => {
+    const r = { issue: 1, phase: 'release-check', signal: 'hitl', summary: 's', reason: 'checkpoint', nextAiStatus: 'Awaiting Continuation' };
+    // トラッカー自身の base は develop（autopilot-base: が無い）なので epicFlow は false
+    const o = ef.resolveRunOutcome(r, { epicFlow: false, priorStatus: 'In Progress', priorAiStatus: 'Release Check' });
+    assert.equal(o.hitl, false);
+    assert.equal(o.plan, 'continue');
+    assert.equal(fields(o.intents)['AI Status'], 'Awaiting Continuation');
+    // ほかのフェーズの checkpoint は、EPIC の流れでなければ今までどおり 🙋
+    const i = ef.resolveRunOutcome({ ...r, phase: 'implement' }, { epicFlow: false });
+    assert.equal(i.hitl, true);
+    // release-check の checkpoint でない 🙋（人間の確認の番）は今までどおり
+    const h = ef.resolveRunOutcome({ issue: 1, phase: 'release-check', signal: 'hitl', summary: 's', reason: '人間の確認' }, { epicFlow: false });
+    assert.equal(h.hitl, true);
+});
+
 test('resolveRunOutcome: EPIC の子の想定外の 🙋 は残して警告する。diverge / environment は警告しない', () => {
     const r = { issue: 1, phase: 'triage', signal: 'hitl', summary: 's', reason: 'どちらにしますか' };
     const o = ef.resolveRunOutcome(r, { epicFlow: true });

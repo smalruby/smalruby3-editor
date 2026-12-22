@@ -17,6 +17,14 @@
     color: $color-language-japanese !important;
 }
 
+/* The Japanese tab goes under the Ruby tab (docs/design-system/textbook-layout.md「重なりの順」).
+   The later tab in the DOM is painted on top, and the Ruby tab has no z-index, so the Japanese tab is
+   lowered instead of raising the Ruby tab (raising it would put it over the Sounds tab). When selected,
+   `.tab.is-selected` (z-index 4) still brings it to the top. */
+.japanese-tab {
+    z-index: -1;
+}
+
 /* Japanese is offered in the Japanese locales only */
 .japanese-tab-hidden {
     display: none !important;

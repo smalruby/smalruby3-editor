@@ -51,6 +51,7 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,
+    'test/integration/dncl-leave-untouched.test.js': 45,
     'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,

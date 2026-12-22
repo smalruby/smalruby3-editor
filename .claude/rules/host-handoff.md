@@ -46,6 +46,10 @@
 
 - なぜ: autopilot の worker は公開リポジトリの文を読み、root で動く。操られたときに届く範囲を、コンテナの中（Bot の権限）に閉じこめる。
   本番のデータ（不具合の報告・利用のログ）と admin の権限は、autopilot の届かないホストにだけ置く。
+- **smalruby.jp（`smalruby/smalruby.github.com`）の作業はホストで行う**（2026-12-18 に人間が決めた）。ホストの smalruby.github.com の
+  clone で、ホストの Claude と人間が進める。コンテナにはマウントしない・コンテナの Bot では push しない。
+  smalruby.jp は GitHub Pages で `master` からそのまま公開されるので、乗っ取られうるコンテナ（autopilot の worker）から書けないようにする。
+  書けるマウントは `/app` と memory だけのまま保つ（`bin/devcontainer-verify-egress`）。
 
 ## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
 

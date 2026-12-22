@@ -1,0 +1,232 @@
+// Build the guides for teachers and learners (smalruby.app/guide/) from their sources in docs/.
+//
+//   node guide/src/build.mjs           write the pages
+//   node guide/src/build.mjs --check   fail when a page on disk differs from the sources
+//
+// Pages (relative to guide/):
+//   index.html                  the list of the guides
+//   <dir>/index.html            one guide, made from its Markdown in docs/ (GUIDES below)
+//
+// The Markdown in docs/ stays the only source: fix the text there and run this script.
+// The pages share the CSS and the header of the pages for schools and the teachers' pages of the standard
+// assignments (assignments/src/pages/build.mjs), so readers see one site. See docs/docs-site/README.md.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { marked } from 'marked';
+import { esc, EXT, STYLE } from '../../assignments/src/pages/build.mjs';
+import gtm from '../../school/src/gtm.cjs';
+import { sourceStamp } from '../../scripts/check-guide-sources.mjs';
+import { seoMeta } from '../../scripts/seo/meta.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT = path.resolve(HERE, '..');
+const REPO = path.resolve(ROOT, '..');
+
+const BASE_URL = 'https://smalruby.app/guide/';
+const GITHUB_BLOB = 'https://github.com/smalruby/smalruby3-editor/blob/develop/';
+
+// The guides. dir is the URL (smalruby.app/guide/<dir>/): do not change it once published.
+// The h1 of the Markdown is replaced by title (the Markdown's says "for teachers and learners", which the site does not need).
+export const GUIDES = [
+    {
+        dir: 'blocks-and-ruby',
+        source: 'docs/ruby-editor/blocks-and-ruby.ja.md',
+        title: 'ブロックと Ruby の対応',
+        description:
+            'スモウルビーで、ブロックのプログラムと Ruby のプログラムを行き来するしかたと、よく使うブロックの Ruby の書き方を、カテゴリごとの表でまとめたページです。',
+        band: '#3373CC',
+        summary: 'ブロックと Ruby の行き来のしかたと、よく使うブロックの Ruby の書き方。',
+    },
+    {
+        dir: 'artec-robo',
+        source: 'docs/extension-smalrubot-s1/guide.ja.md',
+        title: 'アーテックロボの使い方',
+        description:
+            'スモウルビーの拡張機能「アーテックロボ」で、Studuino をブロックや Ruby で動かすための準備・ブロックの意味・プログラムの例（ライントレーサーなど）を、先生と学習者向けにまとめたページです。',
+        band: '#0FBD8C',
+        summary: 'Studuino を準備して、ブロックや Ruby で動かす。計測・制御の授業で使えます。',
+    },
+];
+
+// The parts the other pages do not have: the parts of a Markdown page (code, quotes, lists, small headings)
+const GUIDE_STYLE = `
+section>p,section>ul,section>ol,main>p,main>ul,main>ol{max-width:52em}
+h3{font-size:15px;font-weight:700;margin:20px 0 4px}
+code{background:var(--bg);border-radius:3px;padding:0 3px}
+pre{background:var(--bg);border:1px solid var(--border);border-radius:.5rem;padding:10px 14px;overflow-x:auto;max-width:52em;margin:8px 0}
+pre code{background:none;padding:0;font-size:13px;line-height:1.6}
+blockquote.aside{border-left:4px solid #855CD6;background:var(--bg);border-radius:0 .5rem .5rem 0;margin:16px 0;padding:6px 14px;max-width:52em;font-size:13px}
+blockquote.aside p{margin:4px 0}
+.scroll{margin:8px 0}
+td code{white-space:nowrap}
+@media print{.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}pre{white-space:pre-wrap}}
+`;
+
+const extAnchor = (href, html) => `<a href="${esc(href)}" target="_blank" rel="noopener">${html}${EXT}</a>`;
+
+/**
+ * Where a link of a guide goes on the site.
+ * A link to another guide goes to its page, a link to another file of the repository goes to GitHub,
+ * and a link out of the repository opens in a new tab. A relative link to a file that does not exist fails the build.
+ * @param {string} href - The link in the Markdown.
+ * @param {string} source - The Markdown file (relative to the repository).
+ * @param {string} fromDir - The dir of the page that holds the link ('' for the list).
+ * @returns {{href: string, external: boolean}} The link on the page.
+ */
+export const resolveLink = (href, source, fromDir) => {
+    if (/^[a-z]+:/i.test(href)) return { href, external: !href.startsWith('https://smalruby.app/') };
+    if (href.startsWith('#')) return { href, external: false };
+    const [file, hash] = href.split('#');
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(source), decodeURI(file)));
+    if (!fs.existsSync(path.join(REPO, target))) throw new Error(`${source}: the link ${href} goes to no file`);
+    const guide = GUIDES.find((g) => g.source === target);
+    if (guide) return { href: `${fromDir ? '../' : ''}${guide.dir}/`, external: false };
+    return { href: `${GITHUB_BLOB}${encodeURI(target)}${hash ? `#${hash}` : ''}`, external: true };
+};
+
+const renderer = (source, dir) => {
+    const r = new marked.Renderer();
+    r.heading = (text, level, raw, slugger) => `<h${level} id="${esc(slugger.slug(raw))}">${text}</h${level}>\n`;
+    r.link = (href, title, text) => {
+        const link = resolveLink(href, source, dir);
+        return link.external ? extAnchor(link.href, text) : `<a href="${esc(link.href)}">${text}</a>`;
+    };
+    r.table = (header, body) =>
+        `<div class="scroll"><table>\n<thead>\n${header}</thead>\n${body ? `<tbody>${body}</tbody>` : ''}</table></div>\n`;
+    r.blockquote = (quote) => `<blockquote class="aside">\n${quote}</blockquote>\n`;
+    return r;
+};
+
+/**
+ * The HTML of a guide's Markdown, without its h1.
+ * @param {string} markdown - The Markdown.
+ * @param {string} source - The Markdown file (relative to the repository).
+ * @param {string} dir - The dir of the page.
+ * @returns {string} The HTML.
+ */
+export const renderMarkdown = (markdown, source, dir) =>
+    marked.parse(markdown.replace(/^# .*\n+/, ''), {
+        renderer: renderer(source, dir),
+        gfm: true,
+        mangle: false,
+        headerIds: true,
+    });
+
+const page = ({ depth, title, description, canonical, crumbs, body, footer, stamp }) => {
+    const up = '../'.repeat(depth);
+    const crumbHtml = crumbs
+        .map((c, i) => (i === crumbs.length - 1 ? `<b>${esc(c.text)}</b>` : `<a href="${c.href}">${esc(c.text)}</a>`))
+        .join(' › ');
+    return `<!DOCTYPE html>
+${stamp || '<!-- Built by guide/src/build.mjs. Do not edit by hand. -->'}
+<html lang="ja">
+<head>
+${gtm.PLACEHOLDER}
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${esc(title)} | スモウルビー</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${esc(canonical)}">
+${seoMeta({ title, description, url: canonical, type: depth ? 'article' : 'website' })}
+<link rel="shortcut icon" href="${up}../static/favicon.ico">
+<style>${STYLE}${GUIDE_STYLE}</style>
+</head>
+<body>
+<header class="head"><a class="back" href="${up}../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト">${crumbHtml}</nav></header>
+<main>
+${body}
+</main>
+<footer>${footer}</footer>
+</body>
+</html>
+`;
+};
+
+const renderGuide = (guide) => {
+    const markdown = fs.readFileSync(path.join(REPO, guide.source), 'utf8');
+    return page({
+        depth: 1,
+        title: guide.title,
+        description: guide.description,
+        canonical: `${BASE_URL}${guide.dir}/`,
+        crumbs: [{ text: '使い方', href: '../' }, { text: guide.title }],
+        body: `<div class="title"><h1>${esc(guide.title)}</h1></div>\n${renderMarkdown(markdown, guide.source, guide.dir)}`,
+        // scripts/check-guide-sources.mjs compares it with the source, with node only (the commit hook)
+        stamp: sourceStamp(guide.source, markdown),
+        footer: `このページは、スモウルビーのいまの作りに合わせて更新します。原本は ${extAnchor(
+            `${GITHUB_BLOB}${guide.source}`,
+            'GitHub の docs/',
+        )} にあります。`,
+    });
+};
+
+const renderList = () => {
+    const cards = GUIDES.map(
+        (g) =>
+            `<div class="card"><div class="band" style="background:${g.band}"><b>${esc(g.title)}</b></div><div class="card-body"><p>${esc(
+                g.summary,
+            )}</p></div><div class="card-foot"><a class="btn text" href="${g.dir}/">ページを見る</a></div></div>`,
+    ).join('\n');
+    const spec = (file, text) => extAnchor(`${GITHUB_BLOB}docs/${file}`, esc(text));
+    const body = `<div class="title"><h1>使い方</h1></div>
+<p class="lead">スモウルビーを使う先生と学習者に向けて、使い方をまとめたページです。</p>
+<div class="cards">
+${cards}
+</div>
+<h2 id="more">もっとくわしく</h2>
+<ul>
+<li>${spec('smalruby-language-spec.ja.md', 'Smalruby 言語仕様')} — 使える Ruby の書き方と、すべての命令の一覧</li>
+<li>${spec('smalruby-language-spec-extensions.ja.md', 'Smalruby 言語仕様 — 拡張機能')} — 拡張機能の命令の一覧</li>
+<li><a href="../school/">学校で導入する</a> — 学校のネットワーク・Google の管理コンソールの設定</li>
+<li><a href="../assignments/">標準課題</a> — 授業で使えるワークシート・指導案・評価規準</li>
+</ul>`;
+    return page({
+        depth: 0,
+        title: '使い方',
+        description:
+            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方を、先生と学習者向けにまとめています。',
+        canonical: BASE_URL,
+        crumbs: [{ text: '使い方' }],
+        body,
+        footer: 'このページの内容は、スモウルビーのいまの作りに合わせて更新します。',
+    });
+};
+
+/**
+ * All the pages, by path relative to guide/.
+ * @returns {Map<string, string>} path → HTML
+ */
+export const buildPages = () => {
+    const pages = new Map();
+    pages.set('index.html', renderList());
+    GUIDES.forEach((g) => pages.set(`${g.dir}/index.html`, renderGuide(g)));
+    return pages;
+};
+
+const main = () => {
+    const check = process.argv.includes('--check');
+    const stale = [];
+    buildPages().forEach((html, rel) => {
+        const file = path.join(ROOT, rel);
+        const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+        if (current === html) return;
+        if (check) {
+            stale.push(rel);
+        } else {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, html);
+            console.log(`wrote guide/${rel}`);
+        }
+    });
+    if (stale.length) {
+        console.error(
+            `These pages differ from their sources in docs/. Run: node guide/src/build.mjs\n${stale
+                .map((s) => `  guide/${s}`)
+                .join('\n')}`,
+        );
+        process.exit(1);
+    }
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
