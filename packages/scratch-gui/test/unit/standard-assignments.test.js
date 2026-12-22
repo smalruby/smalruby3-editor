@@ -496,6 +496,32 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        test('the tables of the unit pages fit a phone width', () => {
+            // スマホの幅（375px）で、先生用のページの表が横にはみ出さないように（EPIC #4603 の R8）
+            units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+                const rule = (selector, css = style) =>
+                    (css.match(new RegExp(`(?:^|[{}\\n])${selector.replace(/\./g, '\\.')}\\{([^}]*)\\}`)) || [])[1] ||
+                    '';
+                // 狭い幅では、時間ごとの資料の表を行ごとに積む（時間と題の下に、生徒用・先生用のリンクを並べる）。
+                // リンクの名前の長さで列が広がらず、題の列が 1 文字ずつに潰れない。PC の幅は表のまま
+                const start = style.indexOf('@media (max-width:620px){#times');
+                expect(start).toBeGreaterThan(-1);
+                const narrow = style.slice(start);
+                expect(narrow).toMatch(/#times table,#times tbody,#times tr,#times td\{display:block\}/);
+                expect(narrow).toMatch(/#times tr:first-child\{display:none\}/);
+                expect(rule('#times tr', narrow)).toContain('display:grid');
+                expect(narrow).toContain('#times td:nth-child(3)::before{content:"生徒用 "');
+                expect(narrow).toContain('#times td:nth-child(4)::before{content:"先生用 "');
+                // 表の箱は位置の基準になる。リンクの中の読み上げ用の文字（.vh、position:absolute）が
+                // 箱の外で位置を決めて、ページ全体を横に広げないように
+                expect(rule('.scroll')).toContain('position:relative');
+                expect(rule('.scroll')).toContain('overflow-x:auto');
+                expect(html).toMatch(/<div class="scroll"><table>/);
+            });
+        });
+
         // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
         describe('the notes of a unit (site.json notes)', () => {
             const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));
