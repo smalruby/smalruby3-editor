@@ -548,6 +548,39 @@ describe('standard assignments (assignments/)', () => {
                     RENTAL_URL,
                 );
             });
+
+            // 開隆堂出版の教材の紹介（id はレッスンの「関連する教材」と同じ）。文は開隆堂出版に見せたものなので変えない
+            describe('the textbook material of the chat unit', () => {
+                const KAIRYUDO_URL = 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/';
+
+                test('the chat unit tells teachers about the material', () => {
+                    const html = readPage('chat', TEACHER_PAGE);
+                    expect(html).toContain('data-note="kairyudo-twoway-web"');
+                    expect(html).toContain('教科書の実習とあわせて使う');
+                    expect(html).toContain('開隆堂「やってみよう！プログラミング」（開隆堂出版）');
+                    const link = externalLinks(html).find((l) => l.href === KAIRYUDO_URL);
+                    expect(link).toBeDefined();
+                    expect(link.attrs).toContain('rel="noopener"');
+                    expect(link.attrs).toContain('target="_blank"');
+                    expect(readPage('sensor-control', TEACHER_PAGE)).not.toContain(KAIRYUDO_URL);
+                });
+
+                test('the junior high school page has a one-line note on the chat card', () => {
+                    const html = readPage('jhs', 'index.html');
+                    const card = html.match(/<div class="card" data-unit="chat">.*?<\/div><\/div>/s)[0];
+                    expect(card).toContain('data-note="kairyudo-twoway-web"');
+                    const link = externalLinks(card).find((l) => l.href === KAIRYUDO_URL);
+                    expect(link).toBeDefined();
+                    expect(link.attrs).toContain('rel="noopener"');
+                    expect(link.attrs).toContain('target="_blank"');
+                });
+
+                test('the student entrance of the chat unit does not show the note', () => {
+                    expect(fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8')).not.toContain(
+                        KAIRYUDO_URL,
+                    );
+                });
+            });
         });
     });
 
