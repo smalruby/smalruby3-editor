@@ -3,19 +3,25 @@ import { HELP_MENU_SECTIONS, arrangeHelpMenu, shortVersion } from '../../../src/
 const item = (id) => ({ id, title: id, onClick: () => {} });
 
 describe('HELP_MENU_SECTIONS', () => {
-    test('puts help first, then the bug report, then the things about Smalruby', () => {
-        expect(HELP_MENU_SECTIONS).toEqual([['tutorials', 'debug'], ['bugReport'], ['welcome', 'about', 'version']]);
+    test('puts help first, then the bug report and feedback, then the things about Smalruby', () => {
+        expect(HELP_MENU_SECTIONS).toEqual([
+            ['tutorials', 'debug'],
+            ['bugReport', 'feedback'],
+            ['welcome', 'about', 'privacy', 'version'],
+        ]);
     });
 });
 
 describe('arrangeHelpMenu', () => {
     test('orders the items by the sections, whatever order they come in', () => {
-        const items = ['version', 'about', 'welcome', 'bugReport', 'debug', 'tutorials'].map(item);
+        const items = ['version', 'privacy', 'feedback', 'about', 'welcome', 'bugReport', 'debug', 'tutorials'].map(
+            item,
+        );
         const sections = arrangeHelpMenu(items);
         expect(sections.map((section) => section.map((i) => i.id))).toEqual([
             ['tutorials', 'debug'],
-            ['bugReport'],
-            ['welcome', 'about', 'version'],
+            ['bugReport', 'feedback'],
+            ['welcome', 'about', 'privacy', 'version'],
         ]);
     });
 

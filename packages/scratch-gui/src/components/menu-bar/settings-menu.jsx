@@ -42,6 +42,9 @@ import {isClassroomConfigured} from '../../lib/classroom-api';
 import {openTeacherModal} from '../../reducers/classroom';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 // === Smalruby: End of classroom management menu ===
+// === Smalruby: Start of textbook layout ===
+import TextbookSettingsItems, {TextbookJoinItem} from './textbook-settings-items.jsx';
+// === Smalruby: End of textbook layout ===
 // === Smalruby: Start of v1 switch prevention ===
 import {isRubyV2Comment} from '../../lib/ruby-markers.js';
 // === Smalruby: End of v1 switch prevention ===
@@ -189,6 +192,9 @@ const SettingsMenu = ({
                             open={isThemeMenuOpen}
                             itemsMap={availableThemesMap}
                             onChange={onChangeTheme}
+                            // === Smalruby: Start of menu item analytics ===
+                            analyticsId="settings_theme"
+                            // === Smalruby: End of menu item analytics ===
                             defaultMenuIconSrc={themeIcon}
                             submenuLabel={{
                                 defaultMessage: 'Theme',
@@ -204,6 +210,9 @@ const SettingsMenu = ({
                         open={isColorModeMenuOpen}
                         itemsMap={enabledColorModesMap}
                         onChange={onChangeColorMode}
+                        // === Smalruby: Start of menu item analytics ===
+                        analyticsId="settings_color_mode"
+                        // === Smalruby: End of menu item analytics ===
                         submenuLabel={{
                             defaultMessage: 'Color Mode',
                             description: 'Color mode sub-menu',
@@ -214,19 +223,6 @@ const SettingsMenu = ({
                         onRequestCloseSettings={onRequestClose}
                         onRequestOpen={onRequestOpenColorMode}
                     />}
-                    {/* === Smalruby: Start of ruby version menu === */}
-                    <PreferenceMenu
-                        open={isRubyVersionMenuOpen}
-                        itemsMap={rubyVersionMap}
-                        onChange={handleChangeRubyVersion}
-                        defaultMenuIconSrc={rubyIcon}
-                        submenuLabel={rubyVersionMessages.rubyMenu}
-                        selectedItemKey={activeRubyVersion}
-                        isRtl={isRtl}
-                        onRequestCloseSettings={onRequestClose}
-                        onRequestOpen={onRequestOpenRubyVersion}
-                    />
-                    {/* === Smalruby: End of ruby version menu === */}
                     {/* === Smalruby: Start of display mode menu === */}
                     {/*
                      * 表示モード切替 (Issue #865)。auto / PC / スマホ を選べる。
@@ -238,6 +234,7 @@ const SettingsMenu = ({
                         open={isDisplayModeMenuOpen}
                         itemsMap={displayModeMap}
                         onChange={handleChangeDisplayMode}
+                        analyticsId="settings_display_mode"
                         defaultMenuIconSrc={displayModeIcon}
                         submenuLabel={displayModeMessages.displayModeMenu}
                         selectedItemKey={activeDisplayMode}
@@ -246,9 +243,40 @@ const SettingsMenu = ({
                         onRequestOpen={onRequestOpenDisplayMode}
                     />
                     {/* === Smalruby: End of display mode menu === */}
+                    {/* === Smalruby: Start of settings menu order === */}
+                    {/*
+                     * 使う人で分けて並べる（docs/design-system/textbook-layout.md の「設定のメニューの並び」）:
+                     * 生徒が使うもの → 便利な機能 → いま使っていないもの → クラス管理（いちばん下）。
+                     */}
+                    <TextbookJoinItem onRequestClose={onRequestClose} />
+                </MenuSection>
+                <MenuSection>
+                    <TextbookSettingsItems onRequestClose={onRequestClose} />
+                </MenuSection>
+                <MenuSection>
+                    {/* === Smalruby: Start of ruby version menu === */}
+                    <PreferenceMenu
+                        open={isRubyVersionMenuOpen}
+                        itemsMap={rubyVersionMap}
+                        onChange={handleChangeRubyVersion}
+                        analyticsId="settings_ruby_version"
+                        defaultMenuIconSrc={rubyIcon}
+                        submenuLabel={rubyVersionMessages.rubyMenu}
+                        selectedItemKey={activeRubyVersion}
+                        isRtl={isRtl}
+                        onRequestCloseSettings={onRequestClose}
+                        onRequestOpen={onRequestOpenRubyVersion}
+                    />
+                    {/* === Smalruby: End of ruby version menu === */}
                     {/* === Smalruby: Start of block display menu === */}
-                    <MenuItem onClick={onOpenBlockDisplayModal}>
-                        <div className={styles.option}>
+                    <MenuItem
+                        analyticsId="settings_block_display"
+                        onClick={onOpenBlockDisplayModal}
+                    >
+                        <div
+                            className={styles.option}
+                            data-testid="settings-block-display"
+                        >
                             <img
                                 className={styles.icon}
                                 src={blockDisplayIcon}
@@ -261,9 +289,18 @@ const SettingsMenu = ({
                         </div>
                     </MenuItem>
                     {/* === Smalruby: End of block display menu === */}
-                    {/* === Smalruby: Start of classroom management menu === */}
-                    {isClassroomConfigured() && (
-                        <MenuItem onClick={onOpenTeacherModal}>
+                </MenuSection>
+                {/*
+                 * クラス管理... は先生がいちばんよく使う項目なので、メニューの途中ではなく、いつも同じ所（いちばん下）に置く。
+                 * クラス管理が使えない環境では、区切りの線ごと出さない。
+                 */}
+                {/* === Smalruby: Start of classroom management menu === */}
+                {isClassroomConfigured() && (
+                    <MenuSection>
+                        <MenuItem
+                            analyticsId="settings_classroom_management"
+                            onClick={onOpenTeacherModal}
+                        >
                             <div
                                 className={styles.option}
                                 data-testid="settings-classroom-management"
@@ -279,9 +316,10 @@ const SettingsMenu = ({
                                 />
                             </div>
                         </MenuItem>
-                    )}
-                    {/* === Smalruby: End of classroom management menu === */}
-                </MenuSection>
+                    </MenuSection>
+                )}
+                {/* === Smalruby: End of classroom management menu === */}
+                {/* === Smalruby: End of settings menu order === */}
             </MenuBarMenu>
         </div>
     );
