@@ -152,7 +152,7 @@ test('project.resolvePermissions: login ごとに覚え、同じ人に何度も�
     };
     const cache = new Map();
     let now = 1000;
-    const deps = { gh, cache, now: () => now };
+    const deps = { gh, cache, now: () => now, botToken: async () => 't' };
     const users = [HUMAN, OUTSIDER, BOT, HUMAN, { login: 'bad/login', type: 'User' }];
     assert.deepEqual(await project.resolvePermissions('o/r', users, 't', deps),
         { takaokouji: 'write', outsider: null, 'bad/login': null });
@@ -163,6 +163,74 @@ test('project.resolvePermissions: login ごとに覚え、同じ人に何度も�
     now += PERMISSION_FAILURE_TTL_MS;
     await project.resolvePermissions('o/r', users, 't', deps);
     assert.deepEqual(asked, ['takaokouji', 'outsider', 'outsider'], '失敗は短い時間で取り直す');
+});
+
+// 読むだけの PAT（コンテナの GH_TOKEN）では collaborators/{login}/permission が 403 になる（#4624）。
+// 403 を返す読み取りのトークンと、権限を返す Bot のトークンを見分ける gh の差し替え
+const READ_TOK = 'read-pat';
+const BOT_TOK = 'bot-tok';
+function permissionGh(asked) {
+    return async (args, opts) => {
+        if (args[1] && args[1].includes('/collaborators/')) {
+            const login = args[1].split('/')[4];
+            asked.push([login, opts.token]);
+            if (opts.token !== BOT_TOK) throw new Error('gh: Resource not accessible by personal access token (HTTP 403)');
+            return login === 'takaokouji' ? 'admin\n' : 'read\n';
+        }
+        throw new Error(`unexpected gh ${args.join(' ')}`);
+    };
+}
+
+test('project.getRepoPermission: 渡されたトークンによらず Bot のトークンで引く（読むだけの PAT は 403・#4624）', async () => {
+    const asked = [];
+    const p = await project.getRepoPermission('o/r', 'takaokouji', READ_TOK,
+        { gh: permissionGh(asked), botToken: async () => BOT_TOK });
+    assert.equal(p, 'admin');
+    assert.deepEqual(asked, [['takaokouji', BOT_TOK]]);
+});
+
+test('project.getRepoPermission: Bot のトークンが取れなければ、渡されたトークンで引く（#4624）', async () => {
+    const asked = [];
+    const gh = async (args, opts) => { asked.push(opts.token); return 'write\n'; };
+    const p = await project.getRepoPermission('o/r', 'takaokouji', READ_TOK,
+        { gh, botToken: async () => { throw new Error('no key'); } });
+    assert.equal(p, 'write');
+    assert.deepEqual(asked, [READ_TOK]);
+});
+
+test('project.listIssueComments: 読み取りのトークンが読むだけの PAT でも、人間のコメントを残す（#4624）', async () => {
+    const b64 = (s) => Buffer.from(s).toString('base64');
+    const asked = [];
+    const permGh = permissionGh(asked);
+    const gh = async (args, opts) => {
+        if (args.includes('--paginate')) {
+            return `2\ttakaokouji\tUser\t${b64('この分解案で進めて')}\t42\t2026-12-19T10:00:00Z\n`;
+        }
+        return permGh(args, opts);
+    };
+    const logs = [];
+    const out = await project.listIssueComments('o/r', 3886, READ_TOK, {
+        gh, log: (m) => logs.push(m), botToken: async () => BOT_TOK, cache: new Map(), now: () => 1000,
+    });
+    assert.deepEqual(out.map((c) => [c.user.login, c.body]), [['takaokouji', 'この分解案で進めて']]);
+    assert.deepEqual(logs, [], '人間を「信用しない書き手」としてログに出さない');
+});
+
+test('project.resolvePermissions: 404 でない失敗（403・5xx）は覚えず、次で取り直す（#4624）', async () => {
+    const asked = [];
+    let fail = true;
+    const gh = async (args) => {
+        asked.push(args[1].split('/')[4]);
+        if (fail) throw new Error('HTTP 403: Resource not accessible');
+        return 'admin\n';
+    };
+    const cache = new Map();
+    const deps = { gh, cache, now: () => 1000, botToken: async () => BOT_TOK };
+    assert.deepEqual(await project.resolvePermissions('o/r', [HUMAN], READ_TOK, deps), { takaokouji: null });
+    fail = false;
+    assert.deepEqual(await project.resolvePermissions('o/r', [HUMAN], READ_TOK, deps), { takaokouji: 'admin' },
+        '一時の失敗を「信用しない」と覚えない');
+    assert.deepEqual(asked, ['takaokouji', 'takaokouji']);
 });
 
 test('isAutopilotMarkerComment: 目印は autopilot の Bot のものだけ。書いた人の欄が無い形も信じない', () => {
