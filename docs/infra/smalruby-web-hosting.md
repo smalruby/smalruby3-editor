@@ -83,7 +83,7 @@ stg ステージに、プレビューの配信基盤（S3 + CloudFront + ACM 証
   `static/smalruby-assets/<md5>.*`）は `Cache-Control: public, max-age=31536000, immutable` を付ける。
   ブロックのアイコン（`static/blocks-media/**`）は `public, max-age=86400, stale-while-revalidate=604800`。
   判定は `scripts/cache-policy.mjs` の 1 か所（表と理由は `docs/hosting/README.md` の「キャッシュ」）。
-- 置き直したら `/<slug>/*` を invalidation する（すぐに反映させたいとき）。
+- 置き直しても invalidation しない（費用を抑えるため）。名前の変わらないファイルは `s-maxage=60` なので、およそ 1 分で届く（`scripts/cache-policy.mjs` の `PREVIEW_CACHE_CONTROL`）。
 - gui の JS（プレビューは `gui.js`、本番は `gui.<hash>.js`）は、事前に圧縮した `.br`（brotli q11）と
   `.gz`（gzip -9）も隣に置く。CloudFront は 10,000,000 バイトを超えるファイルを圧縮しないため。
   `Content-Type: text/javascript`・`Content-Encoding: br` / `gzip`・元と同じ `Cache-Control` を
@@ -329,14 +329,33 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
    間隔）は repo の値をそのまま使う。値の一覧は `docs/infra/stg-prod-differences.md` の「GUI のビルド値」。
 4. `PUBLIC_PATH=/<slug>/` で `postbuild.mjs` を走らせ、fetch-worker のパスを絶対パスにする
    （ビルド自体は相対パスなので、置き場所を選ばない）。
-5. GitHub OIDC で `PreviewDeployRoleArn` を AssumeRole し、`s3://<bucket>/<slug>/` に置く。上の
-   「CI がアップロードするときの約束」どおり、ハッシュ付きのファイルとそれ以外で `Cache-Control` を
-   分けて 2 回 sync し（その間に `gui.js.br` / `gui.js.gz` を `aws s3 cp` で置く）、最後に
-   本番と同じ決まり（`scripts/prune-old-assets.mjs`）で新しいビルドに無いものを片付ける。その前に `postbuild.mjs` のあとで
+5. GitHub OIDC で `PreviewDeployRoleArn` を AssumeRole し、`s3://<bucket>/<slug>/` に置く。S3 の一覧（`ETag`）と
+   手元の MD5 を比べて、**中身の変わったファイルだけ**を置く（`scripts/preview-upload-plan.mjs`）。上の
+   「CI がアップロードするときの約束」どおり、キャッシュの長さごとに `Cache-Control` を分けて `aws s3 cp --recursive` で置き
+   （その間に `gui.js.br` / `gui.js.gz` を `aws s3 cp` で置く）、最後に本番と同じ決まり（`scripts/prune-old-assets.mjs`）で
+   新しいビルドに無いものを片付ける。置き直さないファイルの「最後にビルドにあった時刻」は `<slug>/.deploy-history.json` に残す
+   （`docs/hosting/README.md` の「前のビルドのファイルを残す」）。その前に `postbuild.mjs` のあとで
    `scripts/precompress-assets.mjs packages/scratch-gui/build` が `.br` / `.gz` を作る。
 6. **develop のときだけ**、バケットのルートに `auth-redirect.html` / `auth-redirect.js` を置く
    （全プレビューが共有するので、ブランチからは上書きしない）。
-7. `/<slug>/*` を invalidation し、PR なら 1 回だけ URL をコメントする。
+7. invalidation はしない（名前の変わらないファイルは `s-maxage=60`）。PR なら 1 回だけ URL をコメントする。
+
+- プレビューを出すかは `scripts/preview-decision.mjs` が決める（ほかの CI は、飛ばしてもふつうに流れる）。
+  - 起動したコミットのメッセージに **`[skip preview]` だけの行**があれば出さない（文の中で触れただけでは出す）。push はイベントのメッセージを、PR は
+    ジョブのトークンで head のコミットのメッセージを API から読む。autopilot の worker は、次に AI のレビューだけが読む
+    push にこの印を付ける（`docs/autopilot/autonomous-contract.md` の §5）。
+  - **PR の変えたファイルが、エディタのビルドに関わらないものだけ**なら出さない（テスト・`docs/` などの md・lint の設定・
+    ほかの workflow・プレビューのジョブが使わないルートの `scripts/`・`.devcontainer/` など。一覧は `isNonBuildPath`）。
+    迷うものは出す側に倒す（一覧に無いファイル・ファイルの一覧が読めない・3,000 件を超える PR）。`assignments/`・`school/`・
+    `guide/`・`packages/*/static/` などビルドに写る所の md は出す側。
+  - develop への push は印が無ければいつも出す。
+  - 飛ばしたプレビューは前に出したコミットのまま残る。ジョブは「成功」で終わるので、リリース確認などで最新かを確かめるときは
+    `tools/autopilot/bin/preview-status --pr <PR>`（プレビューの `version.json` の `commitId` と PR の head を比べ、
+    古ければ `stale`）を使う。`commitId` は PR の head の commit を書く（マージ用の commit ではない）。
+- **手でプレビューを出す**: Actions の **CI/CD** を開き、**Run workflow** でブランチを選んで流す。入力の `preview_only`
+  （既定は入）のままなら、テストと本番のデプロイ（`build-and-deploy`）は流れず、プレビューだけを必ず作る（印も
+  ファイルの判定も見ない）。`preview_only` を切にすると、push と同じく全部のジョブが流れる（develop では本番にも出るので注意）。
+  CLI では `gh workflow run ci-cd.yml --ref <branch>`（人間のトークンで。Bot は workflow_dispatch ができない）。
 
 GitHub Pages へのプレビュー（`smalruby.jp/smalruby3-editor/<branch>/`・prod の API）と develop 版
 （`smalruby.jp/smalruby3-editor/`）の出力はやめた。gh-pages ブランチに残っている内容は消さずに置いてあり、
@@ -351,7 +370,10 @@ GitHub Pages へのプレビュー（`smalruby.jp/smalruby3-editor/<branch>/`・
 
 片付け（`preview-cleanup.yml`）:
 
-- PR を閉じたら、その head ブランチの `<slug>/` を消して invalidation する。
+- PR を閉じたら、その head ブランチの `<slug>/` を消す。
+- 片付けでは invalidation しない。消したプレビューがしばらくキャッシュに残っても、閉じた PR のプレビューなので困らない。
+  PR を閉じるたびに invalidation すると、月に 3,000 パスほどになり、無料の枠（月 1,000 パス）を超える。
+  ロールの `cloudfront:CreateInvalidation` は残してある（使わないだけ）。
 - 週 1 回（月曜 03:00 JST）、`git ls-remote --heads` に無いブランチのプレフィックスを消す。
   `develop` とルートのファイル（`auth-redirect.*`）は消さない。消し漏れの保険は上のライフサイクル（365 日）。
 

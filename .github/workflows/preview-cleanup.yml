@@ -6,6 +6,8 @@ name: Preview Cleanup
 #   pushed without a PR, or a PR closed while its deploy was still running).
 # `develop` and the shared files at the bucket root (/auth-redirect.html) are never removed.
 # ci-cd.yml (preview-deploy) is the job that uploads; docs/infra/smalruby-web-hosting.md.
+# No CloudFront invalidation: a removed preview may stay in the cache for a while, which does no
+# harm for a closed PR, and invalidating on every closed PR cost about 3,000 paths a month.
 on:
   pull_request:
     types: [closed]
@@ -41,11 +43,10 @@ jobs:
         env:
           ROLE_ARN: ${{ vars.PREVIEW_DEPLOY_ROLE_ARN }}
           BUCKET: ${{ vars.PREVIEW_BUCKET_NAME }}
-          DISTRIBUTION_ID: ${{ vars.PREVIEW_DISTRIBUTION_ID }}
         run: |
           set -euo pipefail
-          if [ -z "${ROLE_ARN}" ] || [ -z "${BUCKET}" ] || [ -z "${DISTRIBUTION_ID}" ]; then
-            echo "::warning::Environment stg の Variables（PREVIEW_DEPLOY_ROLE_ARN / PREVIEW_BUCKET_NAME / PREVIEW_DISTRIBUTION_ID）が未設定のため、片付けをしません。"
+          if [ -z "${ROLE_ARN}" ] || [ -z "${BUCKET}" ]; then
+            echo "::warning::Environment stg の Variables（PREVIEW_DEPLOY_ROLE_ARN / PREVIEW_BUCKET_NAME）が未設定のため、片付けをしません。"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -59,7 +60,6 @@ jobs:
         if: steps.check.outputs.enabled == 'true' && github.event_name == 'pull_request'
         env:
           BUCKET: ${{ vars.PREVIEW_BUCKET_NAME }}
-          DISTRIBUTION_ID: ${{ vars.PREVIEW_DISTRIBUTION_ID }}
           BRANCH_NAME: ${{ github.head_ref }}
         run: |
           set -euo pipefail
@@ -70,13 +70,10 @@ jobs:
           fi
           echo "Removing s3://${BUCKET}/${slug}/"
           aws s3 rm "s3://${BUCKET}/${slug}/" --recursive --only-show-errors
-          aws cloudfront create-invalidation --distribution-id "${DISTRIBUTION_ID}" \
-            --paths "/${slug}/*" "/${slug}" --query 'Invalidation.Id' --output text
       - name: Remove previews of branches that no longer exist
         if: steps.check.outputs.enabled == 'true' && github.event_name != 'pull_request'
         env:
           BUCKET: ${{ vars.PREVIEW_BUCKET_NAME }}
-          DISTRIBUTION_ID: ${{ vars.PREVIEW_DISTRIBUTION_ID }}
         run: |
           set -euo pipefail
           # Read the branches first: a failure inside `< <(...)` would not stop the script, and an
@@ -92,7 +89,7 @@ jobs:
           done <<< "${heads}"
           prefixes="$(aws s3api list-objects-v2 --bucket "${BUCKET}" --delimiter / \
             --query 'CommonPrefixes[].Prefix' --output text)"
-          paths=()
+          removed=0
           for prefix in ${prefixes}; do
             [ "${prefix}" = "None" ] && continue
             slug="${prefix%/}"
@@ -101,12 +98,8 @@ jobs:
             fi
             echo "Removing s3://${BUCKET}/${slug}/ (no branch on the remote)"
             aws s3 rm "s3://${BUCKET}/${slug}/" --recursive --only-show-errors
-            paths+=("/${slug}/*" "/${slug}")
+            removed=$((removed + 1))
           done
-          if [ "${#paths[@]}" -eq 0 ]; then
+          if [ "${removed}" -eq 0 ]; then
             echo "消すプレビューはありません。"
-            exit 0
           fi
-          # One invalidation holds at most 3000 paths; previews are far fewer than that.
-          aws cloudfront create-invalidation --distribution-id "${DISTRIBUTION_ID}" \
-            --paths "${paths[@]}" --query 'Invalidation.Id' --output text
