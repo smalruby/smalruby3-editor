@@ -31,4 +31,28 @@ const rubyInScriptOrder = (target, code, version, blocksRuby = null) => {
     return RubyGenerator.targetToCode(target, { version, keepScriptOrder: true });
 };
 
-export { rubyInScriptOrder };
+/**
+ * The Ruby to show in the editor after a run, which made the blocks from `code` and may have changed
+ * them (a module brought in from another sprite). Null when the editor shows it already: setting the
+ * text again would lose the undo history and the place of the cursor.
+ *
+ * The Ruby run in the Japanese tab has two forms in a work with the console extension (issue #2378):
+ * `puts` when it was generated from the blocks (`rubyInScriptOrder`), and `console.puts` when it was
+ * made from the Japanese the user wrote (`dnclToRuby`).
+ * @param {object} target - The target that was run.
+ * @param {string} code - The Ruby that was run.
+ * @param {object} options - The options.
+ * @param {string|number} options.version - The Ruby version.
+ * @param {boolean} options.isJapanese - Whether the editor shows Japanese.
+ * @returns {?string} The Ruby, or null.
+ */
+const rubyAfterRun = (target, code, { version, isJapanese }) => {
+    const generate = (explicitConsole) =>
+        RubyGenerator.targetToCode(target, { version, keepScriptOrder: isJapanese, explicitConsole });
+    const ruby = generate(isJapanese);
+    if (ruby === code) return null;
+    if (isJapanese && isSmalrubyConsoleLoaded(target.runtime) && generate(false) === code) return null;
+    return ruby;
+};
+
+export { rubyAfterRun, rubyInScriptOrder };

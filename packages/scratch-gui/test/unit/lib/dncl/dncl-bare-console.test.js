@@ -1,5 +1,5 @@
 // Issue #2378: in a work with the console extension, the Ruby tab writes `puts` / `gets` for the console.
-import { rubyInScriptOrder } from '../../../../src/lib/dncl/dncl-script-order';
+import { rubyAfterRun, rubyInScriptOrder } from '../../../../src/lib/dncl/dncl-script-order';
 import { dnclToRuby, rubyForLeavingDncl } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
@@ -86,5 +86,38 @@ describe('the console of the Japanese in the Ruby tab', () => {
         const options = { version: '2', keepScriptOrder: true };
         expect(RubyGenerator.targetToCode(target, { ...options, explicitConsole: true }).trim()).toBe(code);
         expect(RubyGenerator.targetToCode(target, options).trim()).toBe('puts(1)\n@x = gets');
+    });
+
+    describe('the text of the editor after a run', () => {
+        const options = { version: '2', isJapanese: true };
+        const convert = async (code) => {
+            loadConsole(runtime);
+            await rubyToBlocksToRuby(makeConverter(target, runtime, { version: '2' }), target, code);
+        };
+
+        test('stays when the Japanese tab runs the Ruby of the blocks (puts)', async () => {
+            await convert('puts(1)\n@x = gets');
+            const code = rubyInScriptOrder(target, RubyGenerator.targetToCode(target, { version: '2' }), '2');
+            expect(code).toContain('puts(1)');
+            expect(rubyAfterRun(target, code, options)).toBeNull();
+        });
+
+        test('stays when the Japanese tab runs the Ruby of the Japanese (console.puts)', async () => {
+            await convert('puts(1)\n@x = gets');
+            const code = RubyGenerator.targetToCode(target, {
+                version: '2',
+                keepScriptOrder: true,
+                explicitConsole: true,
+            });
+            expect(code).toContain('console.puts(1)');
+            expect(rubyAfterRun(target, code, options)).toBeNull();
+        });
+
+        test('is the Ruby of the blocks when they give another Ruby', async () => {
+            await convert('puts(1)');
+            expect(rubyAfterRun(target, 'console.puts( 1 )', options)).toBe('console.puts(1)\n');
+            expect(rubyAfterRun(target, 'console.puts(1)\n', { version: '2', isJapanese: false })).toBe('puts(1)\n');
+            expect(rubyAfterRun(target, 'puts(1)\n', { version: '2', isJapanese: false })).toBeNull();
+        });
     });
 });

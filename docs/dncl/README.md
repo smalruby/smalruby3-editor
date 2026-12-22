@@ -955,7 +955,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-paste-tidy.test.js` — 貼り付け時の整形（行番号の削除と字下げの保持・`//` コメント → `#`・整数除算と文字列の `//` は不変）
   - `dncl-index-note.test.js` — 貼り付けたテキストの「添字は 1 から始まる」の注釈の検出と表記の揺れ
   - `dncl-settings.test.js` — 設定のパターン（いまのパターンの判定・パターンでの表し直し・Ruby にできないときは冒頭の文だけ・貼り付けの設定）、`dncl-settings-project.test.js` — 設定が作品の保存と開き直しで残ること
-  - `dncl-bare-console.test.js` — コンソールの拡張機能が入った作品の `puts` / `gets` ⇔ 日本語
+  - `dncl-bare-console.test.js` — コンソールの拡張機能が入った作品の `puts` / `gets` ⇔ 日本語と、実行のあとにエディタの文を置き直さないこと
   - `dncl-display-multi-arg.test.js` — `表示する` 多引数 / `puts(... + ...)` round-trip
   - `dncl-to-ruby.test.js` — DNCL → Ruby 変換ユニットテスト
   - `dncl-japanese-quotes-in-string.test.js` — `"..."` / `'...'` の中の `「」` はそのまま残し、`「...」` の文字列だけを `"..."` に直すこと（round-trip を含む）
