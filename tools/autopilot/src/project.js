@@ -762,7 +762,7 @@ async function listIssueComments(repo, number, token, deps = {}) {
     });
     // 信用する書き手（autopilot の Bot・書きこみの権限がある人）のものだけを返す（#2900）。
     // 目印は Bot のものだけを信じるので、ここを通ったものを読む関数は書いた人を気にしなくてよい
-    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, comments.map((c) => c.user), token);
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, comments.map((c) => c.user), token, deps);
     const { kept, dropped } = screenComments(comments, permissions);
     const line = untrustedLogLine(`#${number} comments`, dropped);
     if (line) (deps.log || trustLog)(line);
@@ -787,30 +787,44 @@ function setTrustLog(fn) {
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /**
- * 1 人のリポジトリの権限（REST `collaborators/{login}/permission`・#2900）。
- * `admin` / `maintain` / `write` / `triage` / `read` / `none` のどれか。取れなければ null（信用しない側）。
+ * 1 人のリポジトリの権限を引く（REST `collaborators/{login}/permission`・#2900）。
+ * 渡されたトークンによらず **Bot のトークン**で引く（#4624）。コンテナの読み取りのトークンは公開リポジトリを読むだけの
+ * PAT で、この API は 403 になるため。Bot のトークンが取れなければ渡されたトークンで引く。
+ * 404（協力者でない）は「権限が無い」と分かったもの、ほかの失敗（403・5xx・通信）は分からない（`transient`）として返す。
+ * @returns {Promise<{permission:(string|null), transient:boolean}>}
  */
-async function getRepoPermission(repo, login, token, deps = {}) {
-    if (!LOGIN_RE.test(String(login || ''))) return null;
+async function fetchRepoPermission(repo, login, token, deps = {}) {
+    if (!LOGIN_RE.test(String(login || ''))) return { permission: null, transient: false };
     const ghFn = deps.gh || gh;
+    const bot = await (deps.botToken || botToken)().catch(() => null);
     try {
         const out = await ghFn(['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission'],
-            { token, caller: 'getRepoPermission' });
+            { token: bot || token, caller: 'getRepoPermission' });
         const p = String(out || '').trim().toLowerCase();
-        return p || null;
-    } catch {
+        return { permission: p || null, transient: false };
+    } catch (e) {
         // 協力者でない人は 404 になる。権限が無いとみなす（信用しない）
-        return null;
+        const text = `${(e && e.message) || ''} ${(e && e.stderr) || ''}`;
+        return { permission: null, transient: !/HTTP 404|Not Found/i.test(text) };
     }
+}
+
+/**
+ * 1 人のリポジトリの権限（#2900）。`admin` / `maintain` / `write` / `triage` / `read` / `none` のどれか。
+ * 取れなければ null（信用しない側）。Bot のトークンで引く（{@link fetchRepoPermission}・#4624）。
+ */
+async function getRepoPermission(repo, login, token, deps = {}) {
+    return (await fetchRepoPermission(repo, login, token, deps)).permission;
 }
 
 /**
  * 書いた人たちの権限を、覚えを使って引く（#2900）。判断は phases.js（`permissionLoginsFor` /
  * `permissionCachePlan`）、ここは問い合わせと覚えだけ。
+ * 一時の失敗（403・5xx・通信）は覚えない。覚えると、人間を「信用しない」まま 5 分読み捨てる（#4624）。
  * @param {string} repo
  * @param {Array<{login?:string}|null>} users
- * @param {string} token 読み取りのトークン
- * @param {{gh?:Function, now?:Function, cache?:Map}} [deps]
+ * @param {string} token 呼び出し元のトークン（問い合わせは Bot で行う・{@link fetchRepoPermission}）
+ * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function}} [deps]
  * @returns {Promise<Object<string,(string|null)>>} login → 権限
  */
 async function resolvePermissions(repo, users, token, deps = {}) {
@@ -818,8 +832,8 @@ async function resolvePermissions(repo, users, token, deps = {}) {
     const now = (deps.now || Date.now)();
     const { known, fetch } = permissionCachePlan(permissionLoginsFor(users), cache, now);
     for (const login of fetch) {
-        const permission = await getRepoPermission(repo, login, token, deps);
-        cache.set(loginKey(login), { permission, at: now });
+        const { permission, transient } = await fetchRepoPermission(repo, login, token, deps);
+        if (!transient) cache.set(loginKey(login), { permission, at: now });
         known[login] = permission;
     }
     return known;

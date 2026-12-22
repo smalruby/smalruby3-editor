@@ -392,7 +392,8 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   プロンプトの `node -e` も同じ Bot を信じる。App の slug が違うリポジトリで動かしても、Bot の目印が信用されないことは起きない。
   `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。協力の開発者も、権限が `read` なら信用しない。
 - **権限の問い合わせ**: `GET /repos/{owner}/{repo}/collaborators/{login}/permission`（`project.js` の `resolvePermissions`）。
-  login ごとに daemon のメモリに 1 時間覚え（失敗は 5 分）、同じ人に何度も問わない。取れなかった人は信用しない。
+  問い合わせは **Bot のトークン**で行う（読むだけの PAT では 403 になる）。login ごとに daemon のメモリに 1 時間覚え（404 は 5 分。
+  403・5xx などの一時の失敗は覚えない）、同じ人に何度も問わない。取れなかった人は信用しない。
 - **目印**（`<!-- autopilot... -->` のコメント）は **autopilot の Bot が書いたものだけ**を信じる。権限がある人が目印を写しても目印にしない。
 - **どこで効くか**:
   - コメント一覧（`listIssueComments`）は書いた人を残し、`screenComments` で信用しないもの（外部の人・ほかの bot・書いた人の無いもの・
