@@ -5038,7 +5038,9 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
         for (const o of q.options || []) {
             const desc = o.desc ? ` — ${sanitizeForSurface(o.desc, 300)}` : '';
             const rec = q.recommended === o.key ? ' **（おすすめ）**' : '';
-            lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${rec}`);
+            // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+            const recheck = o.recheck && o.recheck.days ? `（🔁 選ぶと Icebox に置き、${Number(o.recheck.days)} 日後に AI が確かめ直す）` : '';
+            lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${recheck}${rec}`);
         }
     }
     return lines.join('\n');
