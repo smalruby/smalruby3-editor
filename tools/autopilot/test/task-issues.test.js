@@ -300,3 +300,61 @@ test('taskPromptText: 長いコメントを切ったら、切ったと書く', (
     assert.ok(!text(10).includes('長いので'));
     assert.match(text(5000), /長いので/);
 });
+
+// ---- モニターから作る・ゴーサインを出す（#4647） ----
+
+test('taskIssueFromInput: 題とさせることと予定から、予定を先頭に書いた本文を作る', () => {
+    const once = T.taskIssueFromInput({ title: ' 数を見る ', prompt: ' 数を読む\n書く ', at: '2026-12-27T09:00', where: 'host' });
+    assert.deepStrictEqual(once, { ok: true, errors: [], title: '数を見る',
+        body: 'autopilot-task-at: 2026-12-27 09:00\nautopilot-task-where: host\n\n数を読む\n書く\n' });
+    assert.strictEqual(T.parseTaskDirectives(once.body).task.at, jst('2026-12-27T09:00'));
+    const cron = T.taskIssueFromInput({ title: 't', prompt: 'p', cron: '0 9 * * 1' });
+    assert.strictEqual(T.parseTaskDirectives(cron.body).task.cron, '0 9 * * 1');
+});
+
+test('taskIssueFromInput: 足りない・読めない入力は、人間に見せる文で断る', () => {
+    const errs = (i) => { const r = T.taskIssueFromInput(i); assert.strictEqual(r.ok, false); return r.errors.join(' '); };
+    assert.match(errs({ title: '', prompt: 'p', at: '2026-12-27T09:00' }), /題/);
+    assert.match(errs({ title: 't', prompt: ' ', at: '2026-12-27T09:00' }), /させること/);
+    assert.match(errs({ title: 't', prompt: 'p' }), /いつ/);
+    assert.match(errs({ title: 't', prompt: 'p', cron: '0 9 * *' }), /cron/);
+    // 予定の欄に改行を入れて、ほかの行を足せない
+    assert.match(errs({ title: 't', prompt: 'p', cron: '0 9 * * 1\nautopilot-base: x' }), /改行/);
+    // 本文に予定を重ねて書いた・組みこみのタスクにしようとした
+    assert.match(errs({ title: 't', prompt: 'autopilot-task-cron: 0 9 * * 1', at: '2026-12-27T09:00' }), /どちらか 1 つ/);
+    assert.match(errs({ title: 't', prompt: 'autopilot-task-builtin: seo-monthly', at: '2026-12-27T09:00' }), /組みこみ/);
+    assert.match(errs(null), /題/);
+});
+
+test('taskApprovePlan: 見せた回・見せた本文のゴーサインを待っているときだけ 🙋 を外す', () => {
+    const rec = { run: 3, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
+    const ok = { state: 'OPEN', hitl: true, sha: SHA_A };
+    const want = { run: 3, sha: SHA_A };
+    assert.strictEqual(T.taskApprovePlan(rec, ok, want).action, 'release');
+    assert.strictEqual(T.taskApprovePlan(rec, { ...ok, hitl: false }, want).action, 'already');
+    for (const [r, now, w] of [
+        [rec, { ...ok, sha: SHA_B }, want], // 聞いたあとに本文が変わった
+        [{ ...rec, sha: SHA_B }, { ...ok, sha: SHA_B }, want], // 画面が古い本文を見せている
+        [{ ...rec, run: 4 }, ok, want], // 画面が前の回を見せている
+        [{ ...rec, state: 'asked' }, ok, want], // 質問の答え待ちの 🙋 を外さない
+        [{ ...rec, state: 'running' }, { ...ok, hitl: false }, want],
+        [null, ok, want],
+        [rec, { ...ok, state: 'CLOSED' }, want],
+        [rec, ok, {}],
+    ]) {
+        const p = T.taskApprovePlan(r, now, w);
+        assert.strictEqual(p.action, 'refuse');
+        assert.ok(p.message);
+    }
+});
+
+test('taskIssueRow: ゴーサイン待ちのときだけ、これから行うことと本文の sha256 を出す', () => {
+    const task = taskOf(MONDAY);
+    const record = { run: 1, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
+    const f = { issue: 5, title: 't', status: 'Backlog', task, record, sha: SHA_A, what: T.taskWhatText(`${MONDAY}\n\n数を読む`), step: 'waiting' };
+    const row = T.taskIssueRow(f, { running: false });
+    assert.deepStrictEqual(row.ask, { run: 1, sha: SHA_A, text: '数を読む', cut: false });
+    assert.strictEqual(T.taskIssueRow({ ...f, step: 'idle' }, { running: false }).ask, null);
+    assert.strictEqual(T.taskIssueRow({ ...f, held: 'untrusted' }, { running: false }).ask, null);
+    assert.deepStrictEqual(T.taskWhatText('あ'.repeat(2001)), { text: 'あ'.repeat(2000), cut: true });
+});

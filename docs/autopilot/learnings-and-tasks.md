@@ -57,6 +57,8 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 
 Issue 1 つがタスク 1 つ。人間が GitHub だけで足す・直す・止めることができ、autopilot が動かなくても、本文を読めば人間が行える。
 
+作り方は 2 つ。モニターの「🗓 タスク」の「＋ タスクを作る」は、下の 1〜2 をまとめて行う（Status は Backlog・🙋 なし）。GitHub で作るときは:
+
 1. Issue を作り、本文の**行頭**に予定を書く。残りの本文が「させること」になる。
 2. Project #4 に入れて **Kind=Task** にし、担当を、動かす daemon の担当にする（Status は Icebox・Close・Done のほかなら何でもよい）。
 
@@ -68,6 +70,8 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 ```
 
 - **予定が来たら**、daemon が「これから行うこと・予定・前回の結果」をコメントし、🙋 を付ける。**🙋 を外すと実行する**（毎回聞く）。
+  モニターの「🗓 タスク」の「実行してよい」でも外せる。モニターに見せた回と本文（sha256）を daemon が GitHub で読み直して比べ、
+  違っていれば外さずに断る。質問・頼みの答え待ち（`asked`）の 🙋 は、このボタンでは外さない。
   外したあとに本文が変わっていたら、実行せずにもう一度聞く（コメントの目印の sha256 で見る）。
 - **結果**は daemon が同じ Issue にコメントする。一度きりは済んだら閉じる。定期は開いたまま次の予定を待つ。
 - **質問・頼みが返ったら** 🙋 を付けて開いたまま残す。答えて 🙋 を外すと、同じ回の続きを行う。
@@ -94,7 +98,10 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 | `type` | `once` / `cron`。予定を読めていないとき（`held`・`invalid`）は null |
 | `at` / `cron` / `where` / `weight` / `builtin` | 本文の値（`at` は ms epoch）。無ければ null |
 | `run` / `nextRunAt` | 次に実行する回（待っている・実行中はその回）/ その予定（ms epoch。無ければ null） |
+| `ask` | ゴーサイン待ちのときだけ `{run, sha, text, cut}`。`text` はこれから行うこと、`cut` は長くて切ったか。「実行してよい」は `run` と `sha` を送り返す |
 | `last` | 前回の結果 `{run, at, outcome: "done"\|"asked"\|"failed", summary}`。無ければ null |
+
+応答の `issuesReady` は、起動してから 1 回でも読めたか（false なら「まだ読んでいない」、true で空なら「タスクが無い」）。
 
 実行中の pane は `GET /tasks/log?id=issue:<番号>`。
 
@@ -107,7 +114,7 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 | 置き場 | 中身 |
 |---|---|
 | `tools/autopilot/tasks.json` | repo 共通（コミットする）。例として既定で止めてある「不具合報告の確認」を置いている |
-| `tmp/autopilot-tasks.local.json` | 手元だけ（gitignore）。モニターの「＋ タスクを作る」もここに足す。同じ id は項目ごとに上書きし、`{"id": "...", "enabled": false}` だけで repo のタスクを自分だけ止められる |
+| `tmp/autopilot-tasks.local.json` | 手元だけ（gitignore）。同じ id は項目ごとに上書きし、`{"id": "...", "enabled": false}` だけで repo のタスクを自分だけ止められる |
 
 ```json
 { "tasks": [
@@ -141,13 +148,13 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 - worktree は `bin/autopilot-worktree create task-<id>`（`.autopilot-worktrees/issue-task-<id>`）。毎回、変更が
   残っていなければ `origin/develop` にそろえてから始める。tmux のセッションは `autopilot-task-<id>`。
 - 実行の記録（前回の時刻・結果・要約）は `tmp/autopilot-tasks-state.json`。
-- モニターの「🗓 タスク」で、予定・次の実行・前回の結果を見て、「▶ いま実行」で予定を待たずに実行できる。
+- モニターの「🗓 タスク」の「古い定義のタスク」（たたんである）で、予定・次の実行・前回の結果を見て、「▶ いま実行」で予定を待たずに実行できる。
   手で実行しても定期の予定は動かない（1 回のタスクは済んだことになる）。
 
 ### 組み込みのタスク（`builtin`）
 
 worker を起こさず、daemon が自分で行うタスク。定義に `prompt` の代わりに `"builtin": "<名前>"` を書く
-（知らない名前は正しくない定義になる。モニターの「＋ タスクを作る」からは作れない）。
+（知らない名前は正しくない定義になる）。
 
 | `builtin` | すること |
 |---|---|
@@ -243,7 +250,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | 古い定義のタスクの一覧（`tasks`）と正しくない定義（`invalid`）、タスクの Issue（`issues`。形は上の「タスクの Issue」） |
-| `POST /tasks` | 手元にタスクを足す（body: `{title, prompt, at?, cron?, tz?, id?}`） |
+| `POST /tasks` | タスクの Issue を作り、Project に Kind=Task・Status=Backlog・担当つきで入れる（body: `{title, prompt, at?, cron?, where?}`。`at` と `cron` はどちらか 1 つ・日本時間）。次の tick で一覧に出る |
+| `POST /tasks/go` | 「実行してよい」（body: `{issue, run, sha}`）。🙋 を外し、続けて tick を流す。回・本文が変わっていれば 409 |
 | `POST /tasks/run?id=<id>` | いま実行する |
 | `GET /tasks/log?id=<id>` | 実行中のタスクの pane |
 
@@ -257,10 +265,11 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 | `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録・組み込みのタスクの名前 |
 | `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組み込みのタスクの実行・HTTP） |
 | `tools/autopilot/src/task-issues.js` | タスクの Issue の判断（純粋関数）: 本文の予定・目印・次にすること・コメントの文・`GET /tasks` の行 |
-| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす・結果を書く） |
+| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす・結果を書く・`POST /tasks`・`POST /tasks/go`） |
 | `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
-| `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄 |
+| `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄（HTML・見た目・操作） |
+| `tools/autopilot/src/monitor-task-issues.js` | 「🗓 タスク」の一覧の判断と HTML・フォームの値の直し方（純粋関数） |
 | `tools/autopilot/bin/autopilot-learn` | 学びを 1 件ためる CLI |
 | `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-learnings-review.md` / `autopilot-task.md` | worker のプロンプト |
 | `tools/autopilot/templates/learnings-review/template.html` / `bin/learnings-review-page.js` | 学びの見直しのページの形と、データの確かめ・HTML・答えから次の段を決める道具 |

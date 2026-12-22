@@ -413,3 +413,98 @@ test('もう動かさない Issue の worktree は消す。コミットしてい
         assert.equal(c.count('remove'), want, JSON.stringify(over));
     }
 });
+
+// ---- モニターの「実行してよい」と「＋ タスクを作る」（#4647） ----
+
+test('実行してよい: 🙋 を外し、次の tick で worker が動く。二度押しても同じ', async () => {
+    const c = setup(ONCE);
+    await c.tick();
+    const { run, sha } = c.row().ask;
+    c.state.board = { items: [{ issue: 5, hitl: true, hitlLabel: true, labels: [HITL] }] };
+    c.ops.length = 0;
+    assert.deepEqual(await IO.approveTaskIssue({ issue: 5, run, sha }, c.cfg, c.state, () => {}, c.deps), { status: 200, body: { ok: true, issue: 5 } });
+    assert.ok(!c.gh.labels.includes(HITL));
+    assert.equal(c.row().state, 'queued');
+    assert.equal(c.state.board.items[0].hitl, false); // 作業机の行もすぐ消える
+    assert.equal((await IO.approveTaskIssue({ issue: 5, run, sha }, c.cfg, c.state, () => {}, c.deps)).status, 200);
+    assert.equal(c.count('labels'), 1);
+    assert.equal(c.count('worker'), 0);
+    await c.tick();
+    assert.equal(c.count('worker'), 1);
+});
+
+test('実行してよい: 本文が変わった・待っていない・知らない Issue は、🙋 を外さずに断る', async () => {
+    const c = setup(ONCE);
+    await c.tick();
+    const want = { issue: 5, run: 1, sha: c.row().ask.sha };
+    c.gh.body = `${ONCE}\n足した`;
+    const changed = await IO.approveTaskIssue(want, c.cfg, c.state, () => {}, c.deps);
+    assert.equal(changed.status, 409);
+    assert.equal(changed.body.notNow, true);
+    assert.match(changed.body.error, /本文が変わ/);
+    assert.ok(c.gh.labels.includes(HITL));
+    c.ops.length = 0;
+    for (const bad of [{ ...want, issue: 6 }, { ...want, issue: '5; rm' }, null]) {
+        assert.ok((await IO.approveTaskIssue(bad, c.cfg, c.state, () => {}, c.deps)).status >= 400);
+    }
+    assert.deepEqual(c.ops, []); // 担当のタスクでなければ GitHub も読まない
+});
+
+/** Issue を作る口の偽物 */
+function createSetup(over = {}) {
+    const calls = [];
+    const io = {
+        botToken: async () => 'b',
+        createIssue: async (_r, issue, token) => { calls.push(['create', issue, token]); return 77; },
+        addIssue: async (...a) => { calls.push(['add', a[3]]); return 'ITEM'; },
+        applyIntents: async (_c, id, intents) => { calls.push(['intents', id, intents.map((i) => `${i.field}=${i.value}`)]); },
+        ...over,
+    };
+    const cfg = { repo: 'o/r', owner: 'o', project: 4, projectId: 'P', assignee: 'alice', fields: { Kind: { options: { Task: 'x' } } } };
+    return { calls, cfg, deps: { io }, input: { title: '数を見る', prompt: '数を読む', at: '2026-12-27T09:00' } };
+}
+
+test('タスクを作る: Kind=Task の Issue を担当つき・🙋 なしで作り、先に Kind を書く', async () => {
+    const c = createSetup();
+    assert.deepEqual(await IO.createTaskIssue(c.input, c.cfg, () => {}, c.deps), { status: 200, body: { ok: true, issue: 77 } });
+    const [, issue, token] = c.calls[0];
+    assert.equal(token, 'b');
+    assert.deepEqual(issue.assignees, ['alice']);
+    assert.ok(!issue.labels.includes(HITL));
+    assert.match(issue.body, /^autopilot-task-at: 2026-12-27 09:00\n/);
+    assert.deepEqual(c.calls.slice(1), [['add', 77], ['intents', 'ITEM', ['Kind=Task', 'Status=Backlog']]]);
+});
+
+test('タスクを作る: 入力の誤り・Project の Kind に Task が無いときは、Issue を作らない', async () => {
+    const c = createSetup();
+    assert.equal((await IO.createTaskIssue({ ...c.input, title: '' }, c.cfg, () => {}, c.deps)).status, 400);
+    const r = await IO.createTaskIssue(c.input, { ...c.cfg, fields: { Kind: { options: { Issue: 'x' } } } }, () => {}, c.deps);
+    assert.equal(r.status, 500);
+    assert.match(r.body.error, /Kind/);
+    assert.deepEqual(c.calls, []);
+});
+
+test('タスクを作る: Project に入れられなければ、作った Issue の番号と直し方を返す（もう一度作らせない）', async () => {
+    const c = createSetup({ addIssue: async () => { throw new Error('5xx'); } });
+    const r = await IO.createTaskIssue(c.input, c.cfg, () => {}, c.deps);
+    assert.equal(r.status, 502);
+    assert.match(r.body.error, /#77/);
+    assert.match(r.body.error, /もう一度作らず/);
+});
+
+test('handleTaskIssuesHttp: POST /tasks と /tasks/go だけを受け、起動待ち・読めない中身は GitHub に触らずに断る（#4647）', async () => {
+    const c = setup(WEEKLY);
+    const call = (method, p, body, state = c.state) => new Promise((resolve) => {
+        const req = Object.assign(require('node:stream').Readable.from(body === undefined ? [] : [body]), { method });
+        const res = { writeHead: (code) => { res.code = code; }, end: (s) => resolve({ code: res.code, body: JSON.parse(s) }) };
+        const took = IO.handleTaskIssuesHttp(req, res, new URL(p, 'http://x'), { cfg: c.cfg, state, log: () => {}, afterRelease: () => c.ops.push(['tick']) }, c.deps);
+        if (!took) resolve(null);
+    });
+    assert.strictEqual(await call('GET', '/tasks'), null);
+    assert.strictEqual(await call('POST', '/tasks/run?id=x'), null);
+    const boot = await call('POST', '/tasks/go', '{}', { booting: true });
+    assert.deepStrictEqual([boot.code, boot.body.notNow], [503, true]);
+    assert.strictEqual((await call('POST', '/tasks', '{')).code, 400);
+    assert.notStrictEqual((await call('POST', '/tasks/go', '{"issue":99,"run":1,"sha":"x"}')).code, 200);
+    assert.strictEqual(c.ops.filter((o) => ['labels', 'tick', 'post'].includes(o[0])).length, 0);
+});

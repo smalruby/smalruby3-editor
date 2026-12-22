@@ -3963,6 +3963,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // タスクの Issue を作る・ゴーサインを出す（POST /tasks・POST /tasks/go・#4647）。ゴーサインのあとは tick をすぐ走らせる
+        if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
         if (learnTasks.handleLearnTasksHttp(req, res, url, { cfg, state, log, send, capture, deps: { workerCommand } })) return;
         if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {

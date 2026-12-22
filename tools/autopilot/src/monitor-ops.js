@@ -47,6 +47,7 @@ const MONITOR_OPERATIONS = [
     { op: 'blocked/answer', label: '止まっている worker に答える', background: false },
     { op: 'tasks/run', label: 'タスクをいま実行する', background: false },
     { op: 'tasks', label: 'タスクを作る', background: false },
+    { op: 'tasks/go', label: 'タスクを実行してよいと答える', background: false },
     { op: 'learnings/pr', label: '学びの PR を作る', background: false },
     { op: 'learnings/check', label: '学びの PR を確かめる', background: false },
     { op: 'failures/dismiss', label: '失敗を片づける', background: false },

@@ -109,10 +109,10 @@ function humanAction(it, ctx) {
         const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
         return r('idle', null, null, '⏳ 先に済ませる Issue（' + (on || 'autopilot-after') + '）を待っている');
     }
-    // Kind=Task（#4642・#4644）: 「AI に任せる」では進まない。ゴーサインは GitHub で 🙋 を外す（モニターのボタンはまだ無い）
+    // Kind=Task（#4642・#4644）: 「AI に任せる」では進まない。ゴーサインは「🗓 タスク」の「実行してよい」か、GitHub で 🙋 を外す（#4647）
     if (it.kind === 'Task') {
         return it.hitl || it.hitlLabel
-            ? r('hand', 'Issue を開く', 'Issue を開く。Bot のコメントを読み、実行してよければ GitHub で 🙋 を外す（AI が行う）。やめるなら閉じる', 'タスク（Kind=Task）。人間の返事を待っている', 'open', issueUrl)
+            ? r('hand', 'Issue を開く', 'Issue を開く。Bot のコメントを読み、実行してよければ「🗓 タスク」の「実行してよい」を押すか、GitHub で 🙋 を外す（AI が行う）。やめるなら閉じる', 'タスク（Kind=Task）。人間の返事を待っている', 'open', issueUrl)
             : r('idle', null, null, 'タスク（Kind=Task）。予定が来たら AI が聞く');
     }
     // EPIC の「いま」（#2475）: 最後の確認 / 途中の相談 / 任せる前 / 自律で進行中 のどれか 1 つ。行に epicPhase を付ける

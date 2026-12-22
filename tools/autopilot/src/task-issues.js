@@ -379,16 +379,25 @@ const ASK_EXCERPT_MAX = 2000;
 const PROMPT_COMMENT_MAX = 4000;
 
 /**
+ * 人間に見せる「これから行うこと」（純粋関数）。本文からディレクティブの行を除いたもの。長ければ切り、切ったことを返す。
+ * 見えていないものにゴーサインを出させないよう、コードブロックの中（流すコマンドなど）も落とさない。
+ * @param {string|null} body
+ * @returns {{text: string, cut: boolean}}
+ */
+function taskWhatText(body) {
+    const what = String(body || '').split(/\r\n|\r|\n/)
+        .filter((l) => !/^(?:<!--\s*)?autopilot-[a-z-]+:/i.test(l)).join('\n').trim();
+    return { text: what.slice(0, ASK_EXCERPT_MAX), cut: what.length > ASK_EXCERPT_MAX };
+}
+
+/**
  * 予定が来たときのゴーサインを聞くコメント（純粋関数）。
  * @param {object} rec 目印（state は `waiting`）
  * @param {{task: object, body: string, changed?: boolean, last?: (object|null)}} o last は {@link latestTaskResult}
  * @returns {string}
  */
 function renderTaskAskComment(rec, o) {
-    // 見えていないものにゴーサインを出させないよう、コードブロックの中（流すコマンドなど）も落とさない
-    const what = String(o.body || '').split(/\r\n|\r|\n/)
-        .filter((l) => !/^(?:<!--\s*)?autopilot-[a-z-]+:/i.test(l)).join('\n').trim();
-    const cut = what.length > ASK_EXCERPT_MAX;
+    const { text, cut } = taskWhatText(o.body);
     return [
         taskMarker(rec),
         o.changed
@@ -397,7 +406,7 @@ function renderTaskAskComment(rec, o) {
         '',
         '**これから行うこと**（この Issue の本文のとおり）',
         '',
-        quote(safeText(cut ? what.slice(0, ASK_EXCERPT_MAX) : what, Infinity)),
+        quote(safeText(text, Infinity)),
         ...(cut ? ['', '⚠️ 長いので途中までです。続きは、この Issue の本文を読んでから決めてください。'] : []),
         '',
         `- 予定: ${jstLabel(rec.next)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
@@ -522,6 +531,59 @@ function taskPromptText(o) {
     ].join('\n');
 }
 
+const TITLE_MAX = 200;
+const PROMPT_MAX = 20000;
+
+/**
+ * モニターの「＋ タスクを作る」の入力から、タスクの Issue の題と本文を作る（純粋関数・#4647）。
+ * 作った本文を {@link parseTaskDirectives} で読み戻し、動かない Issue は作らせない。
+ * @param {{title: string, prompt: string, at?: string, cron?: string, where?: string, weight?: string}|null} input
+ * @returns {{ok: boolean, errors: string[], title?: string, body?: string}}
+ */
+function taskIssueFromInput(input) {
+    const i = input && typeof input === 'object' ? input : {};
+    const text = (v) => (v == null ? '' : String(v).trim());
+    const title = text(i.title);
+    const prompt = text(i.prompt);
+    const errors = [];
+    if (!title) errors.push('題を書いてください。');
+    if (title.length > TITLE_MAX) errors.push(`題は ${TITLE_MAX} 字までです。`);
+    if (!prompt) errors.push('AI にさせることを書いてください。');
+    if (prompt.length > PROMPT_MAX) errors.push(`させることは ${PROMPT_MAX} 字までです。`);
+    // builtin は受けない（組みこみのタスクは決まったコードを動かすもの）
+    const values = ['at', 'cron', 'where', 'weight'].map((k) => [k, text(i[k])]).filter(([, v]) => v);
+    if (!values.some(([k]) => k === 'at' || k === 'cron')) errors.push('いつ行うか（日時・時刻）を選んでください。');
+    // 改行を通すと、予定の欄からほかのディレクティブの行を足せる
+    if ([title, ...values.map(([, v]) => v)].some((v) => /[\r\n]/.test(v))) errors.push('題と予定に改行は入れられません。');
+    if (errors.length) return { ok: false, errors };
+    const lines = values.map(([k, v]) => `autopilot-task-${k}: ${k === 'at' ? v.replace('T', ' ') : v}`);
+    const body = `${lines.join('\n')}\n\n${prompt}\n`;
+    const parsed = parseTaskDirectives(body);
+    if (!parsed.ok) return { ok: false, errors: parsed.errors };
+    if (parsed.task.builtin) return { ok: false, errors: ['組みこみのタスク（`autopilot-task-builtin:`）は、ここからは作れません。'] };
+    return { ok: true, errors: [], title, body };
+}
+
+/**
+ * モニターの「実行してよい」で 🙋 を外してよいか（純粋関数・#4647）。
+ * 人間が見た回・見た本文のゴーサインを待っているときだけ外す（画面が古いまま、質問の答え待ちなど別の 🙋 を外さないため）。
+ * @param {object|null} record いま読んだ {@link latestTaskRecord}
+ * @param {{state: string, hitl: boolean, sha: string}} now いま読んだ Issue（sha は本文の {@link taskBodySha}）
+ * @param {{run: number, sha: string}} want 画面に見せた回と本文
+ * @returns {{action: ('release'|'already'|'refuse'), message?: string}}
+ */
+function taskApprovePlan(record, now, want) {
+    const refuse = (message) => ({ action: 'refuse', message });
+    if (now.state === 'CLOSED') return refuse('この Issue は閉じられています');
+    if (!record || record.state !== 'waiting' || record.run !== want.run) {
+        return refuse('この回のゴーサインは、もう待っていません。画面が新しくなってから確かめてください');
+    }
+    if (now.sha !== want.sha || record.sha !== want.sha) {
+        return refuse('見せていた本文が変わっています。AI がもう一度聞くので、新しい中身を確かめてください');
+    }
+    return { action: now.hitl ? 'release' : 'already' };
+}
+
 /** 実行中の worker の表（`taskRuns`）と `GET /tasks/log?id=` で使う名前。古い定義の id（英数字と -）とぶつからない */
 function taskRunKey(issue) {
     return `issue:${issue}`;
@@ -530,7 +592,8 @@ function taskRunKey(issue) {
 /**
  * `GET /tasks` の `issues` の 1 行（純粋関数・#4644）。形の説明は docs/autopilot/learnings-and-tasks.md。
  * 信用できない・まだ読めていない Issue は、本文から読んだものを出さない（`type` などは null）。
- * @param {object} f daemon の控え { issue, title, status, held, waitingOn, errors, task, record, sha, sinceMs, last, step }
+ * `ask` はゴーサイン待ちのときだけ: 人間に見せる「これから行うこと」と、押したときに送り返す回・本文の sha256（#4647）。
+ * @param {object} f daemon の控え { issue, title, status, held, waitingOn, errors, task, record, sha, sinceMs, last, step, what }
  * @param {{running: boolean}} o
  * @returns {object}
  */
@@ -562,6 +625,7 @@ function taskIssueRow(f, o) {
         run: schedule ? schedule.run : null,
         nextRunAt,
         last: f.last || null,
+        ask: state === 'waiting' && f.record && f.what ? { run: f.record.run, sha: f.record.sha, ...f.what } : null,
     };
 }
 
@@ -583,6 +647,7 @@ module.exports = {
     taskStepPlan,
     blockedTaskHold,
     taskOutcome,
+    taskWhatText,
     renderTaskAskComment,
     renderTaskStartedComment,
     renderTaskResultComment,
@@ -591,6 +656,8 @@ module.exports = {
     renderTaskInvalidComment,
     hasTaskInvalidComment,
     taskPromptText,
+    taskIssueFromInput,
+    taskApprovePlan,
     taskRunKey,
     taskIssueRow,
 };

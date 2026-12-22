@@ -487,6 +487,8 @@ function tasksResponse(cfg, state) {
         // Kind=Task の Issue（#4644）。task-issues-io.js が tick で読んだ控えから作る（ここでは GitHub に触らない）
         issues: [...((s.taskIssues && s.taskIssues.facts.values()) || [])]
             .map((f) => TI.taskIssueRow(f, { running: s.taskRuns.has(TI.taskRunKey(f.issue)) })),
+        // 起動して最初の tick が済むまで、`issues` の空は「無い」を意味しない（#4647）
+        issuesReady: Boolean(s.taskIssues && s.taskIssues.ready),
     };
 }
 
@@ -1001,6 +1003,7 @@ function readBody(req, cb) {
 
 /**
  * `/learnings*` と `/tasks*` を受ける。受けたら true（daemon の startHttp は先頭でこれを呼ぶ）。
+ * タスクの Issue の操作（`POST /tasks`・`POST /tasks/go`）は、先に task-issues-io.js が受ける（#4647）。
  * @param {object} ctx { cfg, state, log, send, capture, deps }
  */
 function handleLearnTasksHttp(req, res, url, ctx) {
@@ -1034,17 +1037,6 @@ function handleLearnTasksHttp(req, res, url, ctx) {
         return true;
     }
     if (req.method === 'GET' && p === '/tasks') { send(200, tasksResponse(cfg, state)); return true; }
-    if (req.method === 'POST' && p === '/tasks') {
-        readBody(req, (body) => {
-            if (!body) return send(400, { error: 'invalid json' });
-            const r = T.taskFromInput(body, cfg.now());
-            if (!r.ok) return send(400, { error: r.errors.join('; ') });
-            addLocalTask(root, r.task);
-            log(`task ${r.task.id}: 手元の定義に足しました（${T.scheduleLabel(r.task)}）`);
-            return send(200, { ok: true, task: r.task });
-        });
-        return true;
-    }
     if (req.method === 'POST' && p === '/tasks/run') {
         const id = url.searchParams.get('id') || '';
         const { tasks } = loadTasks(root);
@@ -1094,6 +1086,7 @@ module.exports = {
     runDetachedWorker,
     alignToDevelop,
     learnTasksState: lt,
+    readBody,
     DEFAULT_TASK_CONCURRENCY,
     runningWorkers,
     handleLearnTasksHttp,

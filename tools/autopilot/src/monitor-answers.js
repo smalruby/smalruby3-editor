@@ -387,15 +387,22 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
     }
     if (!state.monitorReleases) state.monitorReleases = {};
     state.monitorReleases[issue] = { at: (ctx.now || Date.now)(), seenGone: false };
-    // モニターの表示もすぐ追従させる（GraphQL は増やさない）
+    const it = markBoardReleased(state, issue);
+    if (it) {
+        for (const { field, value } of intents) if (field === 'Status') it.status = value;
+    }
+    return { ok: true };
+}
+
+/** 🙋 を外したことを、モニターの表示にもすぐ追従させる（GraphQL は増やさない）。board item（無ければ null）を返す */
+function markBoardReleased(state, issue) {
     const it = boardItem(state, issue);
     if (it) {
         it.hitlLabel = false;
         it.hitl = false;
         if (Array.isArray(it.labels)) it.labels = it.labels.filter((l) => l !== HITL_LABEL);
-        for (const { field, value } of intents) if (field === 'Status') it.status = value;
     }
-    return { ok: true };
+    return it;
 }
 
 function boardItem(state, issue) {
@@ -566,5 +573,5 @@ function deliverMonitorAnswers(issue, cwd, state, deps = {}) {
 
 module.exports = {
     writeQuestionsComment, registerQuestionsOnce, handleQuestionsHttp,
-    releaseHumanGate, delegateOnce, findingsOnce, handleDelegateHttp,
+    releaseHumanGate, markBoardReleased, surfaceError, delegateOnce, findingsOnce, handleDelegateHttp,
     recordHitlQuestions, proceedMonitorAnswer, deliverMonitorAnswers, createAnswerStore, handleAnswerHttp, answerOnce, MAX_BODY_BYTES };
