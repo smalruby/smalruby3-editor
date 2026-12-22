@@ -175,6 +175,27 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         expect(partsIn(container)).toEqual(ids.slice(1));
     });
 
+    // Turning the run counts on brings 「1 行進める」, and the switch that was pressed leaves the toolbar (1024px)
+    test('the focus goes to ⋯ when the switch that has it leaves the toolbar', () => {
+        clientWidth = 644;
+        const props = baseProps();
+        const { container, rerender } = render(toolbarElement(props));
+        const runCounts = byTestId(container, 'ruby-toolbar-run-counts');
+        runCounts.focus();
+        rerender(toolbarElement({ ...props, runCountsShown: true, onStepLine: jest.fn() }));
+        expect(byTestId(container, 'ruby-toolbar-run-counts')).toBeNull();
+        expect(document.activeElement).toBe(byTestId(container, 'ruby-toolbar-more-menu'));
+    });
+
+    test('the focus outside the toolbar stays there when a switch leaves the toolbar', () => {
+        clientWidth = 644;
+        const props = baseProps();
+        const { container, rerender } = render(toolbarElement(props));
+        rerender(toolbarElement({ ...props, onStepLine: jest.fn() }));
+        expect(byTestId(container, 'ruby-toolbar-run-counts')).toBeNull();
+        expect(document.activeElement).toBe(document.body);
+    });
+
     test('on a phone, the switches of the run counts and the auto-correct stay in the toolbar', () => {
         window.matchMedia = () => ({
             matches: true,

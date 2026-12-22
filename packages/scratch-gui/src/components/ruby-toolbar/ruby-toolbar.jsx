@@ -50,6 +50,8 @@ const RubyToolbar = (props) => {
     const autoCorrectOutOfToolbar = !!dnclMode && fitLevel >= 4;
     // The level the toolbar on the screen was rendered with: the measures are of that toolbar
     const renderedLevelRef = useRef(0);
+    // What had the focus in the toolbar before the parts moved: a part that leaves would take the focus with it
+    const focusBeforeMoveRef = useRef(null);
     // Parts that change the width of the toolbar: the switch of the list of the commands, and 「1 行進める」 of the
     // Japanese tab, which comes and goes with the switch of the run counts and the trace
     const hasCommandList = !!props.onToggleCommandList;
@@ -57,6 +59,8 @@ const RubyToolbar = (props) => {
 
     const placeParts = useCallback((level) => {
         if (fitLevelRef.current === level) return;
+        const focused = document.activeElement;
+        focusBeforeMoveRef.current = toolbarRef.current && toolbarRef.current.contains(focused) ? focused : null;
         fitLevelRef.current = level;
         setFitLevel(level);
     }, []);
@@ -77,10 +81,16 @@ const RubyToolbar = (props) => {
         placeParts(next.level);
     }, [placeParts, maxLevel]);
 
-    // Measure again with every part in the toolbar when they or the locale change: their widths change.
     useLayoutEffect(() => {
         renderedLevelRef.current = fitLevel;
+        // The focus goes to ⋯, where the part has gone (the switch of the run counts leaves when it is pressed
+        // on a 1024px screen, because 「1 行進める」 comes)
+        const focused = focusBeforeMoveRef.current;
+        focusBeforeMoveRef.current = null;
+        if (focused && !focused.isConnected && moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
     }, [fitLevel]);
+
+    // Measure again with every part in the toolbar when they or the locale change: their widths change.
     useLayoutEffect(() => {
         fullWidthsRef.current = [];
         placeParts(0);
