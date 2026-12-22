@@ -15,6 +15,8 @@
  *  - `done` / `asked` / `failed`: その回を実行した（at = 実行を始めた時刻・next = 次の予定）
  * 次の予定と回数は、Bot が書いた最後の目印が正。daemon の手元のファイルに持たない
  * （再起動・開発者ごとの daemon に左右されないため。手本は recheck.js）。
+ * 実行を始めたことは目印に残らない。実行の途中で daemon が落ちると、最後の目印は `waiting` のままで
+ * {@link taskGoState} がもう一度 `go` を返すので、二重の実行は呼び出し側（daemon）が防ぐ。
  *
  * I/O・時計・乱数は持ち込まない（時刻は ms epoch を引数で受ける。sha256 は計算だけ）。
  */
@@ -98,17 +100,20 @@ function parseTaskDirectives(body) {
     const values = {};
     const errors = [];
     for (const line of linesOutsideCode(body)) {
-        const m = /^(?:<!--\s*)?autopilot-task-([a-z0-9-]+):(.*)$/i.exec(line);
+        const m = /^(?:<!--\s*)?autopilot-task-([a-z0-9-]+)([ \t]*[:：])(.*)$/i.exec(line);
         if (!m) continue;
         const name = m[1].toLowerCase();
-        const value = m[2].replace(/-->\s*$/, '').replace(/\s#.*$/, '').trim().replace(/^`(.*)`$/, '$1').trim();
+        const value = m[3].replace(/-->\s*$/, '').replace(/\s#.*$/, '').trim().replace(/^`(.*)`$/, '$1').trim();
         if (!TASK_DIRECTIVES.includes(name)) {
             errors.push(`\`autopilot-task-${name.slice(0, 40)}:\` という項目はありません（使えるのは ${TASK_DIRECTIVES.join(' / ')}）。`);
         } else if (name in values) {
             errors.push(`\`autopilot-task-${name}:\` が 2 回以上書いてあります。1 つにしてください。`);
         } else {
-            values[name] = value;
-            if (!value) errors.push(`\`autopilot-task-${name}:\` の値が空です。`);
+            // 黙って無視すると、`where：host` のような行が効かないまま動く
+            const badColon = m[2] !== ':';
+            values[name] = badColon ? '' : value;
+            if (badColon) errors.push(`\`autopilot-task-${name}:\` のコロンは、項目の名前のすぐ後ろに半角で書いてください。`);
+            else if (!value) errors.push(`\`autopilot-task-${name}:\` の値が空です。`);
         }
     }
 
@@ -168,12 +173,16 @@ function taskBodySha(body) {
 
 /**
  * 目印（コメントの 1 行目）を作る（純粋関数）。時刻は分までで、秒は切り捨てる。
+ * 読み戻せない目印を書くと、聞いた・実行した記録が無いのと同じになって同じ回をくり返すので、作らずに投げる。
  * @param {{run: number, at: number, next: (number|null), state: string, sha: string}} rec 時刻は ms epoch
  * @returns {string}
  */
 function taskMarker(rec) {
+    if (!Number.isFinite(rec.at) || !(rec.next == null || Number.isFinite(rec.next))) throw new Error('taskMarker: 時刻が数でない');
     const next = rec.next == null ? 'none' : formatJstMinute(rec.next);
-    return `${TASK_MARKER_PREFIX}run=${rec.run} at=${formatJstMinute(rec.at)} next=${next} state=${rec.state} sha=${rec.sha} -->`;
+    const marker = `${TASK_MARKER_PREFIX}run=${rec.run} at=${formatJstMinute(rec.at)} next=${next} state=${rec.state} sha=${rec.sha} -->`;
+    if (!parseTaskMarker(marker)) throw new Error(`taskMarker: 読み戻せない目印（run=${rec.run} state=${rec.state} sha=${rec.sha}）`);
+    return marker;
 }
 
 /**

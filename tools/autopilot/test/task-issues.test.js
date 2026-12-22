@@ -84,6 +84,18 @@ test('parseTaskDirectives: 形の誤りは、項目の名前と書いた値の�
     assert.strictEqual(T.parseTaskDirectives(null).ok, false);
 });
 
+test('parseTaskDirectives: 全角のコロン・コロンの前の空白は、黙って無視せずに誤りにする', () => {
+    for (const line of ['autopilot-task-where：host', 'autopilot-task-where : host', '<!-- autopilot-task-where ：host -->']) {
+        const r = T.parseTaskDirectives(`${MONDAY}\n${line}`);
+        assert.strictEqual(r.task, null, line);
+        assert.match(r.errors.join(), /autopilot-task-where.*半角/, line);
+    }
+    // 予定の行だけがその形なら、「予定がありません」を重ねない
+    assert.strictEqual(T.parseTaskDirectives('autopilot-task-at：2026-12-27 09:00').errors.length, 1);
+    // 行頭に項目の名前がある説明の文は読まない
+    assert.strictEqual(taskOf(MONDAY, 'autopilot-task-where は任意です: 例').where, null);
+});
+
 test('parseTaskDirectives: 誤りが 2 つあれば両方を返す・値で文が崩れない', () => {
     const r = T.parseTaskDirectives(`autopilot-task-cron: x\nautopilot-task-where: a\`b${'c'.repeat(500)}`);
     assert.strictEqual(r.errors.length, 2);
@@ -113,6 +125,13 @@ test('parseTaskMarker: 1 行目の頭になければ読まない・壊れた目�
     assert.strictEqual(T.parseTaskMarker(m.replace('state=done', 'state=other')), null);
     assert.strictEqual(T.parseTaskMarker(m.replace('1970-01-01', '1970-13-01')), null);
     assert.strictEqual(T.parseTaskMarker(null), null);
+});
+
+test('taskMarker: 読み戻せない目印は作らない（書くと、聞いた・実行した記録が無いのと同じになる）', () => {
+    const rec = { run: 1, at: 0, next: null, state: 'done', sha: SHA_A };
+    for (const bad of [{ state: 'running' }, { sha: undefined }, { run: undefined }, { run: 1.5 }, { at: null }, { at: NaN }]) {
+        assert.throws(() => T.taskMarker({ ...rec, ...bad }), /taskMarker/, JSON.stringify(bad));
+    }
 });
 
 test('latestTaskRecord: Bot が書いた最後の目印だけを信じる', () => {
