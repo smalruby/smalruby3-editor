@@ -39,6 +39,24 @@ describe('StudentSubmitConfirm', () => {
         }
     });
 
+    test('確かめ中に出たエラーも、確かめが終わって文が出たら見える所へ寄せる (#4630)', () => {
+        const scrollIntoView = jest.fn();
+        const original = window.HTMLElement.prototype.scrollIntoView;
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { rerender } = withIntl(<StudentSubmitConfirm {...props({ checking: true, error: 'Oops.' })} />);
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            rerender(
+                <IntlProvider locale="en">
+                    <StudentSubmitConfirm {...props({ checking: false, error: 'Oops.' })} />
+                </IntlProvider>,
+            );
+            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        } finally {
+            window.HTMLElement.prototype.scrollIntoView = original;
+        }
+    });
+
     test('はじめての提出は「作品を提出します」と主ボタン「提出する」', () => {
         const p = props();
         const { getByTestId } = withIntl(<StudentSubmitConfirm {...p} />);

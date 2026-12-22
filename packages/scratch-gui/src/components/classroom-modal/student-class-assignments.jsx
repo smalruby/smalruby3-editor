@@ -13,6 +13,7 @@ import {
     formatStudentClassName,
 } from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
+import useIsMobileGui from '../../lib/use-is-mobile-gui.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
@@ -119,6 +120,8 @@ const StudentClassAssignments = ({
     onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
+    // The phone screen has no [Save to your computer]: name the menu of that screen (#4630).
+    const isMobileGui = useIsMobileGui();
     // 同じ授業日の課題は、先生の［授業］と同じく標準課題の第何時で並べる（#3874）。第何時は目録（index.json）で
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
     const assignmentItems =
@@ -184,7 +187,14 @@ const StudentClassAssignments = ({
                 <p className={styles.confirmBody} data-testid="class-assignment-switch-confirm-body">
                     {/* 保存期限の切れた課題には提出できないので、提出を勧めず、手元に残す道を案内する（#3877）。
                         提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
-                    {fromExpired ? (
+                    {fromExpired && isMobileGui ? (
+                        <FormattedMessage
+                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed."
+                            description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period, on the phone screen; [File] → [Save As...] are the menu names of the phone screen"
+                            id="gui.classroom.classAssignments.confirm.bodyExpiredMobile"
+                            values={{ name: switchConfirm.fromName || '' }}
+                        />
+                    ) : fromExpired ? (
                         <FormattedMessage
                             defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period"

@@ -84,7 +84,8 @@ const StudentSubmitConfirm = ({
         if (error && node && typeof node.scrollIntoView === 'function') {
             node.scrollIntoView({ block: 'nearest' });
         }
-    }, [error]);
+        // `checking` too: an error set while checking is shown only when the check ends.
+    }, [error, checking]);
     return checking ? (
         <div data-testid="classroom-phase-submit-confirm">
             <div className={partStyles.submitChecking} data-testid="classroom-submit-checking" role="status">

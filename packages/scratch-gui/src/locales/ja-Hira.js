@@ -3135,6 +3135,8 @@ export default {
         '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodyExpired':
         '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［なまえをつけてほぞん...］で ほぞんしてください。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.move': 'うつる',
     'gui.classroom.classAssignments.currentExpired':
         'いまの かだい「{name}」は ほぞんきげんが すぎました。ほかの かだいを えらんでください。',

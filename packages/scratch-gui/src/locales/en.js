@@ -2699,6 +2699,8 @@ export default {
         'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
     'gui.classroom.classAssignments.confirm.bodyExpired':
         'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed.',
     'gui.classroom.classAssignments.confirm.move': 'Move',
     'gui.classroom.classAssignments.currentExpired':
         'The storage period of your current assignment “{name}” has ended. Choose another assignment.',
