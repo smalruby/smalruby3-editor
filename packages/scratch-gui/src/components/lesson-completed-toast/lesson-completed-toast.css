@@ -26,6 +26,9 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     max-width: min(92vw, 560px);
     /* 下の padding は、固定したボタンの行（.with-quiz .actions）が帯の下端まで地を敷くのにも使う */
     --toast-padding-bottom: 16px;
+    /* ボタンの高さと、固定したボタンの行の上の余白。行と .with-quiz の scroll-padding-bottom で使う */
+    --toast-button-height: 44px;
+    --toast-actions-gap: 12px;
     padding: 14px 20px var(--toast-padding-bottom) 16px;
     /* 地の色。固定したボタンの行（.with-quiz .actions）も同じ地を敷く */
     --toast-bg: rgba(255, 255, 255, 0.98);
@@ -71,6 +74,11 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     width: min(92vw, 560px);
     max-height: calc(100vh - 3rem - 2.5rem - 1rem);
     overflow-y: auto;
+    /* Tab のフォーカスが、固定したボタンの行（.with-quiz .actions）の後ろに隠れないように、行の高さ（ボタン 1 段）を
+       空けてスクロールする（#4730）。最後の 4px はフォーカスの枠（太さ 2px + すき間 2px）のぶん */
+    scroll-padding-bottom: calc(
+        var(--toast-actions-gap) + var(--toast-button-height) + var(--toast-padding-bottom) + 4px
+    );
     box-sizing: border-box;
 }
 
@@ -170,13 +178,13 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     bottom: calc(-1 * var(--toast-padding-bottom));
     margin-top: 0;
     margin-bottom: calc(-1 * var(--toast-padding-bottom));
-    padding: 12px 0 var(--toast-padding-bottom);
+    padding: var(--toast-actions-gap) 0 var(--toast-padding-bottom);
     background-color: var(--toast-bg);
 }
 
 .next,
 .close {
-    min-height: 44px;
+    min-height: var(--toast-button-height);
     padding: 8px 20px;
     border-radius: 22px;
     font-size: 15px;

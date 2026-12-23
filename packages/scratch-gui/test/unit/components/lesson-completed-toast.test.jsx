@@ -481,6 +481,26 @@ describe('LessonCompletedToast: the readiness check result', () => {
         expect(rule[1]).toMatch(/background-color:/);
     });
 
+    // Tab のフォーカスが、固定したボタンの行の後ろに隠れない（#4730）。jsdom はスクロールを測れないので CSS を確かめる
+    test('the scrolling toast keeps the height of the pinned buttons free for the focus (CSS)', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\n\.with-quiz\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        const padding = rule[1].match(/scroll-padding-bottom:\s*calc\(([^;]*)\);/);
+        expect(padding).not.toBeNull();
+        // 行の高さ = 行の上の余白 + ボタンの高さ + 帯の下の padding。行と同じ変数から作る
+        const actions = css.match(/\.with-quiz \.actions\s*\{([^}]*)\}/)[1];
+        const buttons = css.match(/\n\.next,\s*\.close\s*\{([^}]*)\}/)[1];
+        expect(actions).toMatch(/padding:\s*var\(--toast-actions-gap\) 0 var\(--toast-padding-bottom\)/);
+        expect(buttons).toMatch(/min-height:\s*var\(--toast-button-height\)/);
+        expect(padding[1]).toContain('var(--toast-actions-gap)');
+        expect(padding[1]).toContain('var(--toast-button-height)');
+        expect(padding[1]).toContain('var(--toast-padding-bottom)');
+    });
+
     test('all right keeps "Lesson 0 complete!" with the trophy', () => {
         const { getByTestId } = readinessDone({ allCorrect: true, correctCount: 4, total: 4, recommended: [] });
         const toast = getByTestId('lesson-completed-toast');
