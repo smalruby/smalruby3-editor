@@ -550,6 +550,20 @@ test('C3 judge: dividing by 0', (t) => {
     t.end();
 });
 
+// The block reads NaN as 0, but NaN is not 0, and `7.5 / Float::NAN` of Ruby does not stop (#4708).
+test('C3 judge: dividing by NaN is not dividing by 0', (t) => {
+    for (const operation of ['divide', 'mod']) {
+        for (const left of [7, 7.5, '7', 'abc', Infinity, NaN]) {
+            t.equal(judgeDivisionByZero({ operation, left, right: NaN }, NaN), null, `${left} ${operation} NaN`);
+        }
+        for (const right of [0, -0, '0', '0.0', '', 'abc', false]) {
+            t.ok(judgeDivisionByZero({ operation, left: 7, right }, NaN), `7 ${operation} ${JSON.stringify(right)}`);
+        }
+        t.ok(judgeDivisionByZero({ operation, left: NaN, right: 0 }, NaN), 'NaN divided by 0 is');
+    }
+    t.end();
+});
+
 test('C4 judge: a text that is not a number in a calculation', (t) => {
     const facts = (left, right, operation = 'subtract') => ({ operation, left, right });
     t.equal(judgeTextInCalculation(facts(5, 1), 4), null);
