@@ -140,6 +140,8 @@ export default {
     'gui.studuinoWrite.ready': 'Connect Studuino with the USB cable and press Write.',
     'gui.studuinoWrite.noWebSerial': 'This browser can not write to Studuino. Use Chrome or Edge.',
     'gui.studuinoWrite.writeFailed': 'Could not write to Studuino. Check the USB cable and try again.',
+    'gui.studuinoWrite.portBusy':
+        'Studuino is in use somewhere else. Unplug the USB cable, plug it in again, and write again.',
     'gui.studuinoWrite.aborted':
         'Stopped. Write again, or write back the firmware to use Studuino from the computer.',
     'gui.studuinoWrite.done': 'Done! Unplug the USB cable and connect the battery to run the program.',
