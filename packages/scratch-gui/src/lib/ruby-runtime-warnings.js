@@ -790,6 +790,17 @@ const inputBlockOf = (blocks, block, name) => {
 const PLAIN_SYMBOL = /^:[\p{L}_][\p{L}\p{N}_]*[?!]?$/u;
 
 /**
+ * The text of a key in the lists of a hash as Ruby writes it: `:x`, `:"a b"` or `"x"`.
+ * @param {string} key - The text (`:x` for a symbol).
+ * @param {boolean} symbol - Whether it is a symbol.
+ * @returns {string} The key.
+ */
+const rubyHashKeyText = (key, symbol) => {
+    if (!symbol) return rubyQuote(key);
+    return PLAIN_SYMBOL.test(key) || !key.startsWith(':') ? key : `:${rubyQuote(key.slice(1))}`;
+};
+
+/**
  * A key of a hash as Ruby writes it: `:x` for a symbol (the lists keep it as the text `:x`; `:"a b"` when it
  * needs quotes), `"x"` for a string.
  * @param {?object} block - The `text` block of the key.
@@ -800,9 +811,7 @@ const rubyHashKey = (block, isSymbol) => {
     const field = block && block.opcode === 'text' && block.fields && block.fields.TEXT;
     if (!field) return null;
     const key = String(field.value);
-    const symbol = isSymbol === null ? PLAIN_SYMBOL.test(key) : isSymbol;
-    if (!symbol) return rubyQuote(key);
-    return PLAIN_SYMBOL.test(key) || !key.startsWith(':') ? key : `:${rubyQuote(key.slice(1))}`;
+    return rubyHashKeyText(key, isSymbol === null ? PLAIN_SYMBOL.test(key) : isSymbol);
 };
 
 /**
@@ -884,6 +893,30 @@ const isHashMade = (owner, keysId) => {
             block.fields.LIST &&
             block.fields.LIST.id === keysId,
     );
+};
+
+/**
+ * The hash a list of the snapshot of the VM belongs to. Both of its lists must be there: a list the student
+ * named `@_hash_h_keys_` is not one of a hash.
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {object} list - The list (`id` and `name`).
+ * @returns {?object} The Ruby name of the hash (`name`), `part` (`keys` or `values`), `keysId`, `valuesId`, and
+ *     `made`: whether a hash is put in it (`@a = 5` then `@a[:x]` is not). Null when it is not one of a hash.
+ */
+const rubyHashOfList = (targets, list) => {
+    const names = /^(__?hash_.+_)(keys|values)(__\d+_|_)$/.exec(list.name);
+    const hash = names && hashOfList(targets, { id: list.id, value: list.name }, []);
+    if (!hash) return null;
+    const [, head, part, tail] = names;
+    const idOf = (wanted) => {
+        const variables = Object.values((hash.owner && hash.owner.variables) || {});
+        const variable = variables.find((v) => v.type === 'list' && v.name === `${head}${wanted}${tail}`);
+        return variable ? variable.id : null;
+    };
+    const keysId = idOf('keys');
+    const valuesId = idOf('values');
+    if (!keysId || !valuesId) return null;
+    return { name: hash.name, part, keysId, valuesId, made: hash.local || isHashMade(hash.owner, keysId) };
 };
 
 /**
@@ -1108,6 +1141,8 @@ export {
     describeRubyViolation,
     rubyArgumentName,
     rubyExceptionOf,
+    rubyHashKeyText,
+    rubyHashOfList,
     rubyRuntimeWarningText,
     rubyToI,
     rubyValue,
