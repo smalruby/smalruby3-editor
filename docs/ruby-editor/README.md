@@ -327,6 +327,9 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   `7 / (1 > 2)` は `7 / false` で `TypeError`）ので、この一言を入れずに「Ruby では true に / は無く、NoMethodError で止まります。」・
   「Ruby では数を false で割れず、TypeError で止まります。」を続ける。ブロックが受け取った数の Infinity・NaN
   （`(7.5 / 0) / 0`）は Ruby の小数なので、小数の 0 割りと同じ文（「0 で割ったので、結果は Infinity です。…Ruby でも、小数が入っていれば…」）にする。
+  大きすぎる数（`@q = 1e400`）はブロックに文字 `Infinity` で入るが、これも文字列ではなく小数として扱う（文字列の `"Infinity"` と見分けられず、Ruby タブも `Infinity` と書くため）。
+  割る数が NaN の割り算（`7.5 / @nan`・`7 % @nan`）は 0 で割る計算ではなく、Ruby も止まらないので、知らせず止めない
+  （ブロックは NaN を 0 として読むので、`/` の結果は Infinity になる。Ruby では NaN）。
   行の下に挟む帯・警告の欄の行・行の波線のヒントの 3 か所で同じ文を出す。文の型（`gui.rubyRuntimeWarning.*`）が
   `stopped` の選択を持ち、`rubyRuntimeWarningText(described, intl, { stopped: true })` で作る。
 - **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ

@@ -562,6 +562,15 @@ const isRubyNumber = (value) =>
         ? Number.isFinite(value)
         : /^\s*[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?\s*$/i.test(String(value));
 
+/**
+ * Whether a value is a text of Infinity. A number too big for a Float (`1e400`) is kept in the block and in
+ * the variable as the text "Infinity", and the Ruby tab writes that text as the number Infinity, so it is
+ * told as a number and not as a string.
+ * @param {*} value - The value a block got.
+ * @returns {boolean} true if it is a text of Infinity or -Infinity.
+ */
+const isInfinityText = (value) => typeof value === 'string' && /^\s*[+-]?Infinity\s*$/.test(value);
+
 DESCRIBERS.divisionByZero = (event) => {
     const { left, right } = event.values;
     const operation = event.values.operation === 'mod' ? 'mod' : 'divide';
@@ -571,9 +580,9 @@ DESCRIBERS.divisionByZero = (event) => {
     // the stop mode stopped before the block gave it: `/` and `%` of JavaScript give the same.
     // A number the block got that is not finite (Infinity, -Infinity, NaN: `(7.5 / 0) / 0`, `@inf = 7.5 / 0` then
     // `@inf / 0`) is a Float of Ruby, which divides by 0 as a decimal does: `Float::INFINITY / 0` is Infinity
-    // (issues #4174, #4175). Only on the left: NaN on the right (`7 / (0.0 / 0)`) is read as 0 by the block,
-    // which goes on with Infinity, while Ruby gives NaN, so it is not told as the same result.
-    const isFloat = (value) => isRubyNumber(value) || typeof value === 'number';
+    // (issues #4174, #4175), and so is the text of Infinity (`@q = 1e400`). Only on the left: the check does not
+    // tell a division by NaN or by Infinity.
+    const isFloat = (value) => isRubyNumber(value) || typeof value === 'number' || isInfinityText(value);
     const decimal = !stops && isFloat(left) && isRubyNumber(right);
     const result = decimal
         ? String(operation === 'mod' ? Number(left) % Number(right) : Number(left) / Number(right))
@@ -582,7 +591,7 @@ DESCRIBERS.divisionByZero = (event) => {
     let rubyStops = stops;
     // The side that is a string not a number (`"abc" / 0`): Ruby does not divide it by 0 at all (issue #4129).
     // Only a string: a number the block got is a Float of Ruby, also Infinity and NaN (`(7.5 / 0) / 0`).
-    const isText = (value) => typeof value === 'string' && !isRubyNumber(value);
+    const isText = (value) => typeof value === 'string' && !isRubyNumber(value) && !isInfinityText(value);
     // true and false (`(1 < 2) / 0`) are not numbers in Ruby either, and have neither / nor % (issue #4175).
     const isBoolean = (value) => typeof value === 'boolean';
     let notNumber = null;

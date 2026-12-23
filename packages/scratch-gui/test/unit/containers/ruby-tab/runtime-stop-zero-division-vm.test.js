@@ -224,6 +224,29 @@ describe('an integer divided by 0 stops a run of the Ruby and Japanese tabs (#44
         );
     }, 20000);
 
+    // The block reads NaN as 0, but NaN is not 0: Ruby gives NaN and does not stop (#4708).
+    test.each(['7.5 / @nan', '7 / @nan', '7 % @nan', '7.5 % @nan'])(
+        'the Ruby tab does not stop at %s, which is not a division by 0',
+        async (expression) => {
+            const { sprite, rows } = await runOnRubyTab(
+                program(`${AFTER} = 0`, '@big = 1e308 * 10', '@nan = @big - @big', `@result = ${expression}`),
+            );
+            expect(variable(sprite, 'nan')).toBe('NaN');
+            expect(rows).toEqual([]);
+            expect(variable(sprite, 'after')).toBe('1');
+        },
+        20000,
+    );
+
+    test('1e400 divided by 0 is told as a decimal, not as a string (#4708)', async () => {
+        const { rows } = await runOnRubyTab(program('@q = 1e400', '@result = @q / 0'));
+        expect(rows).toHaveLength(1);
+        expect(rows[0].exception.name).toBe('RuntimeError');
+        expect(rows[0].text).toBe(
+            'Infinity / 0: 0 で割ったので、結果は Infinity です。ここで止めました。止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
+        );
+    }, 20000);
+
     describe('the Japanese tab', () => {
         // A run of the Japanese tab: the warnings watch it and stop at a violation they tell.
         const runOnJapaneseTab = async (japanese, { stopOnViolation }) => {
@@ -264,5 +287,17 @@ describe('an integer divided by 0 stops a run of the Ruby and Japanese tabs (#44
             expect(variable(sprite, '後')).toBe('1');
             expect(told[0].text).toBe('7 / 0: 0 で割ることはできません。結果を Infinity として続けます。');
         }, 20000);
+
+        test.each(['/', '％'])(
+            'a division (%s) by NaN is not told as a division by 0 (#4708)',
+            async (operator) => {
+                const japanese = ['後 = 0', '根 = 平方根(-4)', `結果 = 7 ${operator} 根`, '後 = 1'].join('\n');
+                const { sprite, told } = await runOnJapaneseTab(japanese, { stopOnViolation: false });
+                expect(variable(sprite, '後')).toBe('1');
+                // Only the square root is told.
+                expect(told.map(({ line }) => line)).toEqual([2]);
+            },
+            20000,
+        );
     });
 });
