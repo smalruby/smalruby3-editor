@@ -633,3 +633,150 @@ test('aiReleaseRedoFrom: Bot 以外が書いた目印は無視する（#3944）'
     assert.deepEqual(rc.releaseCheckMode(list), { mode: 'collect', round: 3 });
     assert.deepEqual(rc.planReleaseAiRedo(list), { action: 'post', from: 4 });
 });
+
+// ---- 前の人間の回の答えを読む・解決済み（#4564） ----
+test('carryOverLine: 解決済みの観点は印を足し、isResolvedCarryOver で読む（#4564）', () => {
+    assert.equal(rc.carryOverLine(4, { resolved: true }), '- 引き継ぎ: round 4 で OK（解決済み・次から聞かない）');
+    assert.equal(rc.parseCarryOver(rc.carryOverLine(4, { resolved: true })), 4);
+    assert.equal(rc.isResolvedCarryOver(rc.carryOverLine(4, { resolved: true })), true);
+    assert.equal(rc.isResolvedCarryOver(rc.carryOverLine(4)), false);
+    assert.equal(rc.isResolvedCarryOver('- OK: 解決済み'), false);
+});
+
+test('normalizeReleaseReviewBody: resolved は OK の観点だけに付けられる（#4564）', () => {
+    const ok = rc.normalizeReleaseReviewBody({ issue: 1, round: 3, results: [{ id: 'R1', verdict: 'ok', resolved: true }, { id: 'R2', verdict: 'ok', resolved: false }] });
+    assert.equal(ok.ok, true);
+    assert.deepEqual(ok.results, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ok', note: '' }]);
+    assert.equal(rc.normalizeReleaseReviewBody({ issue: 1, round: 3, results: [{ id: 'R1', verdict: 'ng', resolved: true }] }).ok, false);
+    assert.equal(rc.normalizeReleaseReviewBody({ issue: 1, round: 3, results: [{ id: 'R1', verdict: 'ok', resolved: 'yes' }] }).ok, false);
+    const body = rc.renderReleaseReviewComment({ round: 3, results: ok.results, comment: '', source: 'page' });
+    assert.match(body, /R1\*\*: ✅ OK.*解決済み/);
+    assert.equal(rc.parseReleaseReview(body).results[0].resolved, true);
+});
+
+test('previousHumanAnswers: 前の人間の回の観点の答え・決定待ちの答え・解決済みの観点を読む（#4564）', () => {
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const ai = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai' });
+    const check = (n, titles) => [rc.releaseCheckMarker(n), ...titles.map((t, i) => `### R${i + 1}. ${t}\n- OK: x`)].join('\n');
+    const review = (n, results, decisions) => rc.renderReleaseReviewComment({ round: n, results, decisions, comment: '', source: 'page' });
+    const comments = [
+        rc.releaseCheckMarker(1), ai, rc.releaseResultMarker(1),
+        check(2, ['例題', '行番号']),
+        review(2, [{ id: 'R1', verdict: 'ok', note: '小問 3 つとも OK', resolved: true }, { id: 'R2', verdict: 'ng', note: 'ずれる' }],
+            [{ id: 'D1', title: 'a', choice: 'comment', alternative: '', note: 'メモ' }, { id: 'D2', title: 'b', choice: 'recommended', alternative: '', note: '' }]),
+        rc.releaseResultMarker(2),
+        check(3, ['行番号の直し']),
+        review(3, [{ id: 'R1', verdict: 'ok', note: '' }], [{ id: 'D2', title: 'b', choice: 'alternative', alternative: 'B 案', note: '' }]),
+        rc.releaseResultMarker(3),
+        check(4, ['通し']),
+    ].map((body, i) => ({ id: i + 1, body, user: bot }));
+    const p = rc.previousHumanAnswers(comments, 4);
+    assert.equal(p.lastRound, 3);
+    assert.deepEqual(p.rounds, [2, 3]);
+    assert.deepEqual(p.decisions.D1, { round: 2, title: 'a', choice: 'comment', alternative: '', note: 'メモ' });
+    assert.deepEqual(p.decisions.D2, { round: 3, title: 'b', choice: 'alternative', alternative: 'B 案', note: '' }, '新しい round の答えが勝つ');
+    assert.deepEqual(p.resolved, [{ round: 2, id: 'R1', title: '例題', note: '小問 3 つとも OK' }]);
+    assert.deepEqual(p.points.map((x) => [x.round, x.id, x.title, x.verdict]), [[2, 'R1', '例題', 'ok'], [2, 'R2', '行番号', 'ng'], [3, 'R1', '行番号の直し', 'ok']]);
+    // AI の回の答えは入れない。いまの round とそれより後も入れない
+    assert.deepEqual(rc.previousHumanAnswers(comments, 2).rounds, []);
+    assert.equal(rc.previousHumanAnswers(comments, 2).lastRound, null);
+    assert.deepEqual(rc.previousHumanAnswers(comments, 3).rounds, [2]);
+});
+
+test('previousHumanAnswers: あとの人間の回で解決済みを外した観点は、解決済みに入れない（#4564）', () => {
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const ai = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai' });
+    const check = (n, titles) => [rc.releaseCheckMarker(n), ...titles.map((t, i) => `### R${i + 1}. ${t}\n- OK: x`)].join('\n');
+    const review = (n, results) => rc.renderReleaseReviewComment({ round: n, results, comment: '', source: 'page' });
+    const comments = [
+        rc.releaseCheckMarker(1), ai, rc.releaseResultMarker(1),
+        check(2, ['例題', '行番号']),
+        review(2, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ok', note: '', resolved: true }]),
+        rc.releaseResultMarker(2),
+        // round 3 では観点の番号が入れかわり、人間は「例題」の解決済みを外した（OK のまま）
+        check(3, ['行番号', '例題']),
+        review(3, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ok', note: 'もう一度見たい' }]),
+        rc.releaseResultMarker(3),
+        check(4, ['通し']),
+    ].map((body, i) => ({ id: i + 1, body, user: bot }));
+    const p = rc.previousHumanAnswers(comments, 4);
+    assert.deepEqual(p.resolved.map((x) => [x.round, x.id, x.title]), [[3, 'R1', '行番号']], 'いちばん新しい答えが勝つ（題で見る）');
+});
+
+test('carryOverProblems: 解決済みの観点を引き継いでいない・答え済みの決定待ちを観点で聞き直している（#4564）', () => {
+    const prev = {
+        lastRound: 5,
+        resolved: [{ round: 5, id: 'R4', title: 'メニューの項目', note: '' }],
+        decisions: { D89: { round: 5, title: 'a', choice: 'recommended', alternative: '', note: '' } },
+    };
+    const points = rc.parseReleaseCheckPoints([
+        '### R1. メニューの項目',
+        '- OK: 並ぶ',
+        '- 人間の判断: D89 を決めてください',
+        '',
+        '### R2. 行番号',
+        '- OK: 残る',
+        '- 人間の判断: D12 を決めてください',
+    ].join('\n'));
+    assert.deepEqual(rc.carryOverProblems(points, prev), {
+        resolvedNotCarried: [{ id: 'R1', title: 'メニューの項目', round: 5 }],
+        reaskedDecisions: [{ id: 'R1', decision: 'D89', round: 5 }],
+    });
+    const fixed = rc.parseReleaseCheckPoints([
+        '### R1. メニューの項目', '- OK: 並ぶ', rc.carryOverLine(5, { resolved: true }), '- 決まったこと: D89 は round 5 で推奨のまま',
+        '', '### R2. 行番号', '- OK: 残る', '- 人間の判断: D12 を決めてください',
+    ].join('\n'));
+    assert.deepEqual(rc.carryOverProblems(fixed, prev), { resolvedNotCarried: [], reaskedDecisions: [] });
+    assert.deepEqual(rc.carryOverProblems(points, null), { resolvedNotCarried: [], reaskedDecisions: [] });
+});
+
+test('normalizeReleaseReviewBody: 出ていた決定待ちの題の一覧（shownDecisions）を検証する（#4569）', () => {
+    const base = { issue: 1, round: 2, results: [{ id: 'R1', verdict: 'ok' }] };
+    assert.equal('shownDecisions' in rc.normalizeReleaseReviewBody(base), false, '無ければ入れない（古い答え・モニター）');
+    const ok = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [' 添字の\n始まり ', '色', '色', ''] });
+    assert.equal(ok.ok, true);
+    assert.deepEqual(ok.shownDecisions, ['添字の 始まり', '色'], '空白をそろえ、空と重なりを除く');
+    assert.deepEqual(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [] }).shownDecisions, []);
+    assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: '色' }).ok, false);
+    assert.equal(rc.normalizeReleaseReviewBody({ ...base, shownDecisions: [1] }).ok, false);
+});
+
+test('normalizeReleaseReviewBody: 長い題・多すぎる一覧でも答えを断らず、上限を超えた分を一覧に入れない（#4569）', () => {
+    // 決定待ちの題には上限が無いので、長い題が 1 つあるだけで人間の答え全体が書かれなくならないようにする
+    const base = { issue: 1, round: 2, results: [{ id: 'R1', verdict: 'ok' }] };
+    const long = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: ['x'.repeat(rc.MAX_DECISION_TITLE + 1), '色'] });
+    assert.equal(long.ok, true, '長い題があっても答えは通す');
+    assert.deepEqual(long.shownDecisions, ['色'], '長すぎる題は一覧に入れない');
+    const many = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: Array.from({ length: rc.MAX_SHOWN_DECISIONS + 5 }, (_, i) => `t${i}`) });
+    assert.equal(many.ok, true, '多すぎても答えは通す');
+    assert.equal(many.shownDecisions.length, rc.MAX_SHOWN_DECISIONS, '上限までを入れる');
+    const big = Array.from({ length: rc.MAX_SHOWN_DECISIONS }, (_, i) => `${i}`.padEnd(rc.MAX_DECISION_TITLE, 'あ'));
+    const chars = rc.normalizeReleaseReviewBody({ ...base, shownDecisions: big });
+    assert.equal(chars.ok, true);
+    assert.ok(chars.shownDecisions.join('').length <= rc.MAX_SHOWN_DECISIONS_CHARS, '字数の合計の上限を超えない（結果のコメントに収める）');
+    assert.ok(rc.renderReleaseReviewComment({ round: 2, results: [], comment: 'x', source: 'page', shownDecisions: chars.shownDecisions }).length < 65536);
+});
+
+test('renderReleaseReviewComment / parseReleaseReview / previousHumanAnswers: 出ていた決定待ちの題を残して読む（#4569）', () => {
+    const body = rc.renderReleaseReviewComment({ round: 2, source: 'page', comment: 'x', results: [], shownDecisions: ['添字の始まり'] });
+    assert.deepEqual(rc.parseReleaseReview(body).shownDecisions, ['添字の始まり']);
+    const none = rc.renderReleaseReviewComment({ round: 2, source: 'page', comment: 'x', results: [] });
+    assert.equal(rc.parseReleaseReview(none).shownDecisions, undefined, '無いときは今までと同じ形');
+    assert.equal(rc.parseReleaseReview(rc.renderReleaseReviewComment({ round: 2, comment: 'x', results: [], shownDecisions: [] })).shownDecisions.length, 0,
+        '空の一覧（決定待ちが無かった回）も残す');
+});
+
+test('previousHumanAnswers: 前の人間の回に出ていた決定待ちの題を返す。一覧の無い回は null（#4569）', () => {
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const ai = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'ai' });
+    const review = (n, shownDecisions) => rc.renderReleaseReviewComment({ round: n, results: [{ id: 'R1', verdict: 'ok' }], comment: '', source: 'page', shownDecisions });
+    const comments = [
+        rc.releaseCheckMarker(1), ai, rc.releaseResultMarker(1),
+        rc.releaseCheckMarker(2), review(2, ['a', 'b']), rc.releaseResultMarker(2),
+        rc.releaseCheckMarker(3), review(3), rc.releaseResultMarker(3),
+        rc.releaseCheckMarker(4),
+    ].map((body, i) => ({ id: i + 1, body, user: bot }));
+    assert.deepEqual(rc.previousHumanAnswers(comments, 3).shownDecisions, ['a', 'b']);
+    assert.equal(rc.previousHumanAnswers(comments, 4).shownDecisions, null, 'いちばん新しい回（round 3）に一覧が無い');
+    assert.equal(rc.previousHumanAnswers(comments, 2).shownDecisions, null, '前の人間の回が無い');
+});

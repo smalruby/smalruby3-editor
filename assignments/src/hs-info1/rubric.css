@@ -1,0 +1,27 @@
+/* スモウルビー標準課題 高校「情報I」の評価規準・ルーブリック・指導計画の共通の見た目。
+   公開するので、テストの問題・学校の内部の資料への参照は入れない。 */
+@page { size: A4 portrait; margin: 0; }
+*{ box-sizing:border-box; }
+body{ margin:0; color:#1a1a1a;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.4pt; line-height:1.45; }
+.sheet{ position:relative; width:210mm; min-height:297mm; padding:9mm 10mm 16mm;
+  page-break-after:always; break-after:page; }
+.sheet:last-child{ page-break-after:auto; break-after:auto; }
+.banner{ display:flex; justify-content:space-between; align-items:center;
+  border-bottom:2px solid #333; padding-bottom:1.5mm; margin-bottom:3mm; }
+.banner .unit{ background:#222; color:#fff; padding:0.6mm 2.5mm; font-size:8.5pt; }
+.banner .series{ font-weight:bold; font-size:9pt; }
+h1{ font-size:14pt; margin:1mm 0 2mm; }
+h2{ font-size:11pt; margin:4mm 0 1.5mm; border-left:4px solid #333; padding-left:2mm; }
+p{ margin:1mm 0; }
+table{ width:100%; border-collapse:collapse; margin:1mm 0 2mm; }
+th, td{ border:1px solid #555; padding:1.2mm 1.6mm; vertical-align:top; }
+th{ background:#eee; font-weight:bold; }
+td.g{ text-align:center; font-weight:bold; font-size:11pt; width:9mm; vertical-align:middle; }
+.note{ background:#f5f5f5; border:1px solid #bbb; padding:1.5mm 2.5mm; margin:1.5mm 0; font-size:8.8pt; }
+code{ font-size:8.6pt; }
+.foot{ position:absolute; left:10mm; right:10mm; bottom:6mm; border-top:1px solid #888;
+  padding-top:1mm; font-size:7.6pt; color:#444; }
+.plan td:first-child, .mat td:nth-child(2){ white-space:nowrap; }
+.plan td:first-child{ text-align:center; }
