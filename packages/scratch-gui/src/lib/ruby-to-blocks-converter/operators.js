@@ -28,6 +28,26 @@ const OPERATORS_SENDS = [
 ];
 
 /**
+ * Whether a value is a symbol of the code that is not a block yet (`:a`).
+ * @param {object} converter - The converter.
+ * @param {*} value - A receiver or an argument.
+ * @returns {boolean} true for a symbol.
+ */
+const isSymbolLiteral = (converter, value) => Boolean(converter._isPrimitive(value)) && value.type === 'sym';
+
+/**
+ * A side of a comparison (`==`, `!=`) as something an input takes. A symbol becomes its block: put as
+ * it is, the input lost it and `@s == :a` came back as `@s == 0` (issue #4721).
+ * @param {object} converter - The converter.
+ * @param {*} value - A receiver or an argument.
+ * @returns {*} The value to put in the input.
+ */
+const comparisonOperand = (converter, value) => {
+    if (isSymbolLiteral(converter, value)) return converter._symbolToBlock(value.value, value.node);
+    return converter._isNumber(value) ? value.toString() : value;
+};
+
+/**
  * Operators converter
  */
 const OperatorsConverter = {
@@ -105,12 +125,20 @@ const OperatorsConverter = {
             return block;
         });
 
-        converter.registerOnSend('any', '!=', 1, (params) => {
+        converter.registerOnSend(['any', 'symbol'], '!=', 1, (params) => {
             const { receiver, args, name } = params;
             let rh = args[0];
             if (_.isArray(rh)) {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
+            }
+            // `:a != nil`: nil has no block, and would become 0
+            if (
+                isSymbolLiteral(converter, receiver) &&
+                !isSymbolLiteral(converter, rh) &&
+                !converter._isNumberOrStringOrBlock(rh)
+            ) {
+                return null;
             }
 
             const index = (converter._context.methodCallIndices[name] || 0) + 1;
@@ -119,13 +147,8 @@ const OperatorsConverter = {
             const commentText = `@ruby:operator:${name}:${index}`;
 
             const equalsBlock = converter._createBlock('operator_equals', 'value_boolean');
-            converter._addTextInput(
-                equalsBlock,
-                'OPERAND1',
-                converter._isNumber(receiver) ? receiver.toString() : receiver,
-                '',
-            );
-            converter._addTextInput(equalsBlock, 'OPERAND2', converter._isNumber(rh) ? rh.toString() : rh, '50');
+            converter._addTextInput(equalsBlock, 'OPERAND1', comparisonOperand(converter, receiver), '');
+            converter._addTextInput(equalsBlock, 'OPERAND2', comparisonOperand(converter, rh), '50');
             equalsBlock.comment = converter._createComment(commentText, equalsBlock.id);
 
             const block = converter._createBlock('operator_not', 'value_boolean');
@@ -142,6 +165,8 @@ const OperatorsConverter = {
                     if (rh.length !== 1) return null;
                     rh = rh[0];
                 }
+                // `@s >= :a`: an error, as `@s > :a`
+                if (isSymbolLiteral(converter, rh)) return null;
 
                 const index = (converter._context.methodCallIndices[name] || 0) + 1;
                 converter._context.methodCallIndices[name] = index;
@@ -173,6 +198,8 @@ const OperatorsConverter = {
         // === Smalruby: Start of regex match operators ===
         converter.registerOnSend('any', '=~', 1, (params) => {
             const { receiver, args, name } = params;
+            // A symbol is not a text to match: the error tells to write `.to_s`
+            if (isSymbolLiteral(converter, args[0])) return null;
 
             const index = (converter._context.methodCallIndices[name] || 0) + 1;
             converter._context.methodCallIndices[name] = index;
@@ -205,6 +232,8 @@ const OperatorsConverter = {
 
         converter.registerOnSend('any', '!~', 1, (params) => {
             const { receiver, args, name } = params;
+            // A symbol is not a text to match: the error tells to write `.to_s`
+            if (isSymbolLiteral(converter, args[0])) return null;
 
             const index = (converter._context.methodCallIndices[name] || 0) + 1;
             converter._context.methodCallIndices[name] = index;
@@ -255,7 +284,7 @@ const OperatorsConverter = {
                 }
 
                 // For >, <: reject symbol args (Ruby raises ArgumentError for mixed types)
-                if (operator !== '==' && converter._isPrimitive(rh) && rh.type === 'sym') {
+                if (operator !== '==' && isSymbolLiteral(converter, rh)) {
                     const source = converter._truncateSource(converter._getSource(node));
                     throw new RubyToBlocksConverterError(
                         node,
@@ -279,7 +308,7 @@ const OperatorsConverter = {
                     converter._isNumber(receiver) ? receiver.toString() : receiver,
                     '',
                 );
-                converter._addTextInput(block, 'OPERAND2', converter._isNumber(rh) ? rh.toString() : rh, '50');
+                converter._addTextInput(block, 'OPERAND2', comparisonOperand(converter, rh), '50');
                 return block;
             });
         });
@@ -293,7 +322,7 @@ const OperatorsConverter = {
                     rh = rh[0];
                 }
 
-                const rhIsSymbol = converter._isPrimitive(rh) && rh.type === 'sym';
+                const rhIsSymbol = isSymbolLiteral(converter, rh);
 
                 // For >, <: both sides must be symbols (Ruby raises ArgumentError for mixed types)
                 if (operator !== '==' && !rhIsSymbol) {
