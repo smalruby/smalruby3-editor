@@ -244,6 +244,30 @@ function validateFollowUps(obj, errors) {
     });
 }
 
+/** `learningDrafts[].ref` の形（learnings.js の LEARNING_DRAFT_REF_RE と同じ） */
+const LEARNING_DRAFT_REF_RE = /^(?:review|comment):\d{1,20}$/;
+
+/**
+ * 任意項目 `learningDrafts`（address-review が扱った人間の指摘を、下書きの学びとしてためる・#4512）を検証する。
+ * 形: `[{ref:'review:<id>'|'comment:<id>', text, areas?, reason?}]`。daemon が出どころ `address-review` でためる。
+ * @param {object} obj
+ * @param {string[]} errors
+ */
+function validateLearningDrafts(obj, errors) {
+    if (obj.learningDrafts == null) return;
+    if (!Array.isArray(obj.learningDrafts)) { errors.push('learningDrafts must be an array'); return; }
+    obj.learningDrafts.forEach((d, i) => {
+        const at = `learningDrafts[${i}]`;
+        if (typeof d !== 'object' || d === null || Array.isArray(d)) { errors.push(`${at} must be an object`); return; }
+        if (typeof d.ref !== 'string' || !LEARNING_DRAFT_REF_RE.test(d.ref)) errors.push(`${at}.ref must be like review:<id> or comment:<id>`);
+        if (typeof d.text !== 'string' || !d.text.trim()) errors.push(`${at}.text must be a non-empty string`);
+        if (d.reason != null && typeof d.reason !== 'string') errors.push(`${at}.reason must be a string`);
+        if (d.areas != null && !(Array.isArray(d.areas) && d.areas.every((a) => typeof a === 'string'))) {
+            errors.push(`${at}.areas must be an array of strings`);
+        }
+    });
+}
+
 /**
  * 結果ペイロード（AUTOPILOT_RESULT_FILE の中身）を検証する。
  * @param {object} obj パース済み JSON
@@ -292,6 +316,7 @@ function validateResult(obj) {
     validateQuestions(obj, errors);
     validateAssist(obj, errors);
     validateFollowUps(obj, errors);
+    validateLearningDrafts(obj, errors);
     return { ok: errors.length === 0, errors };
 }
 
