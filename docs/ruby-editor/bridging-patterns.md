@@ -380,6 +380,8 @@ end
 
 - `say(:hello)` のような引数は、文字列 `hello` にしてブロックに `@ruby:symbol:hello` を付ける。
 - 値としてのシンボル（`@s = :abc`）は、ステージのリスト `_symbols_` の「`abc` の位置」ブロック（`data_itemnumoflist`）にし、`@ruby:symbol:abc` を付ける。変数がシンボルを持つときの読み出しは `_symbols_` の項目ブロックにして `@ruby:symbol:var` を付ける。
+- `_symbols_` には、ブロックをプロジェクトに入れるとき（`target-applier.js` の `_applySymbolNames`）に、コードで使ったシンボルの名前（コロンなし）を足す。シンボルの値は名前の位置なので、もう有る名前は動かさず、後ろに足すだけにする（ほかのスプライトのブロックと、シンボルの入った変数が同じ位置を使う）。名前が無いと、どのシンボルも `0` になり、`@s = :a` のあとの `@s == :b` が真になる。
+- 比べる式（`==`・`!=`）は、シンボルが左でも右でも「位置」ブロックを入力に入れる（`@s == :a`、`:a != @s`、`1 == :a`）。シンボルどうしは位置の数で比べる。
 - 生成器は、文字列がまだ注釈の名前のときだけ `:hello` に戻す。引用符が要る名前は `:"a b"` と書く（`symbolToCode`・P5）。
 
 **往復の例**:
@@ -392,9 +394,11 @@ say(@s)
 
 - 同じコードに戻る。ステージにリスト `_symbols_` ができる。
 
-**できないこと**（エラーになる形）: シンボルの計算（`:a + 1`、`symbolCannotArithmetic`）・比べる（`symbolCannotCompare`）・文字列として使う（`symbolNeedsToS`。`:a.to_s` と書く）、シンボルだけの行（命令ではない）。同じ呼び出しのほかの相手や引数が値でない（`(@a = 1)`）、またはブロックにできない（`@x.bar`）ときは、シンボルの案内ではなく、その行の「命令がまちがっています」のエラー（P17）。案内が変わる境目は次のとおり。`say(:a, (@a = 1))`・`@h[:a] = @x.bar`・`say(foo.bar(:a))`・`say((1..3).include?(:a))`・`say(:a + foo(1))` は「命令がまちがっています」。ブロック引数がある呼び出し（`mesh.when_receive(:a) do |x|`・`self.when(:key_pressed, "a") do |x|`）も、引数とブロック引数を両方受ける変換器が無く `.to_s` にしても変換できないので、P17 の「命令がまちがっています」（「ブロック引数の数」）。拡張機能やほかのスプライトの受け手（`text2speech.speak(:hello)`・`koshien.move_to(:a)`・`say(mesh.sensor_value(:a))`・`microbit_more.display_text(:a)`・`say(sprite("Cat").foo(:a))`・`say(stage.foo(:a))`）は、変換器が受け手として作る `ruby_expression` なので「変換できなかった値」とみなさず、シンボルの案内（`symbolNeedsToS`）のまま（`_isUnconvertedValue`）。
+**できないこと**（エラーになる形）: シンボルの計算（`:a + 1`、`symbolCannotArithmetic`）・大小を比べる（`:a > 1`・`@s >= :a`、`symbolCannotCompare`）・`=~` / `!~` の引数（`@s =~ :a`、`symbolNeedsToS`）・文字列として使う（`symbolNeedsToS`。`:a.to_s` と書く）、シンボルだけの行（命令ではない）。同じ呼び出しのほかの相手や引数が値でない（`(@a = 1)`）、またはブロックにできない（`@x.bar`）ときは、シンボルの案内ではなく、その行の「命令がまちがっています」のエラー（P17）。案内が変わる境目は次のとおり。`say(:a, (@a = 1))`・`@h[:a] = @x.bar`・`say(foo.bar(:a))`・`say((1..3).include?(:a))`・`say(:a + foo(1))` は「命令がまちがっています」。ブロック引数がある呼び出し（`mesh.when_receive(:a) do |x|`・`self.when(:key_pressed, "a") do |x|`）も、引数とブロック引数を両方受ける変換器が無く `.to_s` にしても変換できないので、P17 の「命令がまちがっています」（「ブロック引数の数」）。拡張機能やほかのスプライトの受け手（`text2speech.speak(:hello)`・`koshien.move_to(:a)`・`say(mesh.sensor_value(:a))`・`microbit_more.display_text(:a)`・`say(sprite("Cat").foo(:a))`・`say(stage.foo(:a))`）は、変換器が受け手として作る `ruby_expression` なので「変換できなかった値」とみなさず、シンボルの案内（`symbolNeedsToS`）のまま（`_isUnconvertedValue`）。
 
-**テスト**: `ruby-to-blocks-converter/looks/symbol-implicit.test.js`、`operators/symbol-arithmetic.test.js`、`operators/symbol-error.test.js`、`operators/symbol-to-s.test.js`、`symbol-with-command-argument.test.js`、`variables/variables-symbol-list.test.js`、`variables-symbol-ref.test.js`、`variables-symbol-var-say.test.js`、`ruby-generator/symbol-generator.test.js`。
+**Ruby と動きが違うところ**: シンボルは動くときには数（位置）なので、同じ数と比べると真になる（1 番目のシンボルの `1 == :a`）。英字の大文字と小文字は区別しない（`:a == :A` は真。リストの「位置」ブロックが区別しないため）。メソッドの戻り値のシンボルは文字列で返る（P2）ので、`def bar` が `:a` を返しても `bar == :a` は偽になる。
+
+**テスト**: `ruby-to-blocks-converter/looks/symbol-implicit.test.js`、`operators/symbol-arithmetic.test.js`、`operators/symbol-error.test.js`、`operators/symbol-to-s.test.js`、`symbol-with-command-argument.test.js`、`variables/variables-symbol-list.test.js`、`variables-symbol-ref.test.js`、`variables-symbol-var-say.test.js`、`ruby-generator/symbol-generator.test.js`、`ruby-roundtrip/symbol-comparison-vm.test.js`（VM で動かす）。
 
 ### P8. 正規表現
 
