@@ -257,6 +257,7 @@ src/containers/*
 !src/containers/block-display-modal.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
+!src/containers/dncl-project-mode-sync.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
@@ -842,6 +843,7 @@ test/unit/components/*
 # Level 3: test/unit/containers/*
 test/unit/containers/*
 !test/unit/containers/studuino-japanese-guard.test.jsx
+!test/unit/containers/dncl-project-mode-sync.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
 !test/unit/containers/studuino-load-guard-loaders.test.jsx
 !test/unit/containers/studuino-mode-switch-dialog.test.jsx
