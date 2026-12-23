@@ -6,6 +6,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 > **クラス管理の data-testid はこの一覧だけに書く。** 画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない（`.claude/rules/scratch-gui/e2e-test.md` もここを参照する）。testid を追加・変更したら、この一覧だけを更新する。
 
+> **はじめて開いた端末には、メニューバーの「クラス」が無い。** 生徒は `?classcode=` か参加の記録（`smalruby:classroom`）を入れて開き、先生は設定の「クラス管理...」から入る。
+> 入り方の正は [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」。
+
 ### フェーズ検出
 
 各フェーズのルート要素に付与されます。現在表示中のフェーズを判定するのに使います。
@@ -34,7 +37,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 |------------|------|------|
 | `settings-menu` | div | 設定メニュー（⚙ アイコン） |
 | `settings-classroom-management` | MenuItem | 設定 → クラス管理 |
-| `classroom-menu-button` | div | メニューバーのクラスボタン |
+| `classroom-menu-button` | div | メニューバーのクラスボタン（その端末がクラスを一度使ってから出る。はじめての端末での入り方は下の注） |
+| `settings-join-classroom` | MenuItem | 設定 → クラスに参加...（クラスを使ったことが無い端末だけ） |
 | `classroom-google-login` | button | Google ログイン（Google のボタンが出るまでの代わり。出たあとは消える） |
 | `google-signin-slot` | div | GIS が描画するサインインボタンのホスト（不具合報告モーダルにも同 testid で存在） |
 | `google-signin-button` | div | 上記スロット内に GIS 用に生成されるノード |

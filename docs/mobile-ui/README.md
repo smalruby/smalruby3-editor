@@ -79,7 +79,7 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-hei
 |---|---|
 | `src/playground/index.css` | iPad portrait min-width relax (744〜1023px で `min-width: 1024px` を解除) |
 | `src/components/gui/gui.css` | iPad portrait narrow desktop layout (`editor-wrapper` の `flex-basis` 緩和) |
-| `src/components/gui/gui.css` | iPad portrait legal links cleanup (フィードバックリンク非表示) |
+| `src/components/gui/gui.css` | iPad portrait legal links cleanup (コードの上のリンク〔いまは「不具合を報告」だけ〕を非表示) |
 | `src/components/gui/gui.jsx` | iPad portrait narrow desktop stage size (`stageSize` を `'small'` に強制) |
 | `src/components/gui/gui.css` | narrow-height vertical chrome compression (`max-height: 800px` で body-wrapper / tab-list 圧縮) |
 | `src/components/menu-bar/menu-bar.css` | narrow-height menu bar compression (`max-height: 800px` で menu-bar 48→40px) |

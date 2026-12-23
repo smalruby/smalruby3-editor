@@ -14,9 +14,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { teacherEmailFromToken } from '../lib/classroom-class-label.js';
-
 // localStorage: 日次取得ガード + キャッシュ（smalruby: プレフィックス規約）。
-const STORAGE_KEY = 'smalruby:classroomNotifications';
+import { TEACHER_NOTIFICATIONS_STORAGE_KEY as STORAGE_KEY } from '../lib/classroom-teacher-storage-keys.js';
 
 /** ローカル日付 YYYY-MM-DD（日次ガードのキー）。 */
 const todayStr = () => {
@@ -150,5 +149,5 @@ const useTeacherNotifications = ({ idToken, handleTeacher401 }) => {
     };
 };
 
-export { loadDailyNotifications };
+export { loadDailyNotifications, STORAGE_KEY as TEACHER_NOTIFICATIONS_STORAGE_KEY };
 export default useTeacherNotifications;

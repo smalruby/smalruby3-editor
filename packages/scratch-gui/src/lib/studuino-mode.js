@@ -108,7 +108,8 @@ const setStuduinoMode = (vm, studuino) => {
 /**
  * 日本語モードと Studuino モードが重なっているか（#3084）。最初のリリースでは、Studuino モードの間は日本語モード
  * （日本語タブと、コードタブでも日本語で書いている状態）を使わない。基板には画面が無く、日本語モードのコンソールが使えないため。
- * 止めるのは Studuino モードだけで、通常モード（つないで動かす）は日本語モードでも使える。
+ * この重なりのガードで止めるのは Studuino モードだけ。通常モード（つないで動かす）でも、アーテックロボを足すと
+ * しばらく日本語のタブを押せなくなるが、それは別の決まり（docs/design-system/textbook-layout.md の「日本語のタブを押せなくする」）。
  * @param {object} state - いまの状態。
  * @param {boolean} state.studuinoMode - Studuino モードか。
  * @param {boolean} state.dnclMode - 日本語モード（プログラムを日本語で書いている）か。

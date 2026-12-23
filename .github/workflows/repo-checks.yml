@@ -26,7 +26,10 @@ jobs:
           node-version-file: '.nvmrc'
       # DEV_BYPASS_TOKEN の値・試験と採点の教材
       - name: Check secrets and education content
-        run: npm run lint:secrets
+        run: node scripts/ci-annotate-failure.mjs --title 'lint:secrets' -- npm run lint:secrets
       # .claude/rules の paths の読み込み
       - name: Check rule paths
-        run: npm run lint:rules
+        run: node scripts/ci-annotate-failure.mjs --title 'lint:rules' -- npm run lint:rules
+      # 使い方のページ（guide/）と docs/ の原本のずれ（docs/docs-site/README.md）
+      - name: Check guide pages against their sources
+        run: node scripts/ci-annotate-failure.mjs --title 'lint:guide' -- npm run lint:guide

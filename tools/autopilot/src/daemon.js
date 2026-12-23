@@ -119,6 +119,7 @@ const {
     parseContinuationFile,
     DEFAULT_MAX_CHECKPOINT_ITERATIONS,
     checkpointIterationDecision,
+    checkpointEscalationAction,
     CHECKPOINT_CONTINUATION_COMMENT_MARKER,
     continuationCommentBody,
     usagePausePlan,
@@ -127,6 +128,7 @@ const {
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
+    needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
@@ -141,6 +143,7 @@ const { readClaudeUsage } = require('./usage');
 const { teeDaemonLog, daemonLogSince } = require('./daemon-log');
 const scheduler = require('./scheduler');
 const { readVersion, checkAutopilotUpdate } = require('./version');
+const { depsDriftKey, depsDriftStatus } = require('./deps-drift');
 const project = require('./project');
 const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
@@ -308,6 +311,12 @@ async function unmergedFiles(cwd, exec) {
  * env AUTOPILOT_CLAUDE_CMD が最優先（従来互換・その場合は worktree 内のプロンプトを使う）。無ければ
  * settings からフェーズ別に組み立て、スナップショットのプロンプトを --add-dir で許可して使う
  * （checkout のブランチ切り替えに非依存）。
+ * ホストへの頼み（`assist.kind:"host"`・#4239）の指示書の置き場（共有の checkout の `notes/host-handoff/`）は、
+ * worktree の外だが `--add-dir` に足さない。`--permission-mode auto` の worker で、Write ツール・Bash の
+ * リダイレクトでの書きこみと `rm -rf` でのディレクトリごとの削除が、確認なしで通ることを確かめた（#4245）。
+ * ただし auto の classifier の判断は文脈で変わりうる（確かめたのは「確かめる」Issue の worker）。本物の頼みで
+ * 確認が出たら（worker は blocked になり人間を待つ）、そのときに `extraDirs` へ足す。
+ * すべての worker に共有の checkout の一部を足すと書ける範囲が広がるので、止まると分かるまでは足さない。
  * @returns {{command: string, promptDir: string|undefined}}
  */
 function workerCommand(cfg, phase, cwd) {
@@ -1065,6 +1074,27 @@ function checkpointEscalationBody(item, iteration, maxIterations) {
 }
 
 /**
+ * 🧭 トラッカーの連続チェックポイントが反復上限を超えたときのコメント本文（#4451）。
+ * トラッカーは Blocked にすると 🙋 を外しても再開しないので、Awaiting Continuation のまま 🙋 で止める。
+ * 案内も、その出口（🙋 を外すとリリース確認を続きから再開する）に合わせる。
+ * @param {object} item { issue }
+ * @param {number} iteration 今回の checkpoint の回数
+ * @param {number} maxIterations 反復上限
+ * @returns {string}
+ */
+function trackerCheckpointEscalationBody(item, iteration, maxIterations) {
+    return (
+        `🤖 autopilot: リリース確認の連続チェックポイントが ${iteration} 回に達し、反復上限（${maxIterations} 回）を` +
+        '超えました。無限ループ防止のため、続きを始めずに `🙋 HITL` を付けて止めました' +
+        '（worker 自身がエラーを報告したわけではありません）。\n\n' +
+        `**人間の対応**: このスレッドの \`autopilot-continuation\` コメント（残タスク・次の一手）と` +
+        `ログ（\`/log?issue=${item.issue}\`）を確認してください。` +
+        '`🙋 HITL` を外す（モニターの「続きを始めてもらう」でもよい）と、release-check が続きから再開します。' +
+        'このあとも区切るたびに、同じように 🙋 で止まります。'
+    );
+}
+
+/**
  * In Progress + AI 作業中のまま run が無く、一定時間動かない item を検知して Blocked にする（#816）。
  * 観測した時刻を state.stuckSince に記録し、DEFAULT_STUCK_MS を超えたら markBlocked。
  * 候補でなくなった（status が進んだ等）issue は追跡から外す。
@@ -1199,6 +1229,7 @@ function rememberHandOff(state, issue, intents) {
  * `state.running` を失う一方、tmux の worker セッションは別プロセスなので生き残りうる。
  * この関数は起動時に 1 度だけ呼ばれ、items を fetch してから
  * {@link recoverStalledInFlightWorkers}（定常 tick と共通の core）に委譲する。
+ * 一時停止中（`state.paused`）は何もしない（#4158）。
  * @param {object} cfg
  * @param {object} state daemon の可変状態
  * @param {function} log
@@ -1206,6 +1237,12 @@ function rememberHandOff(state, issue, intents) {
  * @returns {Promise<{issue:number, phase:string}[]>} 再ディスパッチした孤児
  */
 async function recoverOrphanedWorkers(cfg, state, log, deps = {}) {
+    // 一時停止中（human / auth / usage）は worker を起こさない（#4158）。tick の `if (state.paused) return` と同じ形。
+    // 再開のあとの tick の recoverStalledInFlightWorkers が拾うので、取りこぼしは無い。
+    if (state.paused) {
+        log(`orphan recovery: paused (${state.pausedBy || 'human'}) — 再ディスパッチしない（再開のあとの tick で拾う）`);
+        return [];
+    }
     const listItemsFn = deps.listItems || project.listItems;
     const readToken = deps.readToken || project.readToken;
     let items;
@@ -1354,17 +1391,65 @@ async function checkForUpdate(cfg, state, log, deps = {}) {
 }
 
 /**
+ * 共有の node_modules（`<repoRoot>/node_modules/.package-lock.json`）と、origin の既定ブランチの
+ * `package-lock.json` を比べ、state.depsDrift に反映する（#4088）。判断は deps-drift.js の純粋関数。
+ * 更新の確認（checkForUpdate）が fetch したあとに呼ぶので、ここでは fetch しない。
+ * lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残し、
+ * error だけ載せる（一時的な失敗で札を消さない）。直すこと（npm ci）は自動で流さない。
+ * @param {object} cfg
+ * @param {object} state daemon の可変状態（state.depsDrift を書き換える）
+ * @param {function} log
+ * @param {object} [deps] { lockBlobId, readLock, installedMtime, readInstalled }（テスト用）
+ */
+async function checkDepsDrift(cfg, state, log, deps = {}) {
+    const ref = `origin/${cfg.updateBranch || DEFAULT_BASE_BRANCH}`;
+    const installedPath = path.join(cfg.repoRoot, 'node_modules', '.package-lock.json');
+    const git = (args) => execFileP('git', ['-C', cfg.repoRoot, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const lockBlobId = deps.lockBlobId || (async (r) => (await git(['rev-parse', `${r}:package-lock.json`])).stdout.trim());
+    const readLock = deps.readLock || (async (r) => JSON.parse((await git(['show', `${r}:package-lock.json`])).stdout));
+    const installedMtime = deps.installedMtime || (() => {
+        try { return fs.statSync(installedPath).mtimeMs; } catch { return null; }
+    });
+    const readInstalled = deps.readInstalled || (() => {
+        try { return JSON.parse(fs.readFileSync(installedPath, 'utf8')); } catch { return null; }
+    });
+    const prev = state.depsDrift || null;
+    const checkedAt = nowOf(cfg);
+    try {
+        const key = depsDriftKey(await lockBlobId(ref), installedMtime());
+        if (key && prev && !prev.error && prev.key === key) {
+            state.depsDrift = { ...prev, checkedAt };
+            return;
+        }
+        const status = depsDriftStatus({ installed: readInstalled(), lock: await readLock(ref), checkedAt, ref });
+        state.depsDrift = { ...status, key };
+        if (status.drift && !(prev && prev.drift)) {
+            log(`deps drift: shared node_modules differs from ${ref} package-lock.json (${status.count} entries)`);
+        }
+    } catch (e) {
+        const error = sanitizeForSurface(e.message || String(e), 200);
+        state.depsDrift = prev
+            ? { ...prev, checkedAt, error }
+            : { ...depsDriftStatus({ installed: null, lock: null, checkedAt, ref, error }), key: null };
+    }
+}
+
+/**
  * 起動直後に 1 回 + 以降 UPDATE_CHECK_INTERVAL_MS 間隔で更新検知を回す（#885）。
  * タイマーは unref して daemon の終了を妨げない。deps はテスト用に差し替え可能。
  * @returns {Promise<object|undefined>} 生成したタイマー（テスト用）
  */
 async function startUpdateChecks(cfg, state, log, deps = {}) {
-    await checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
+    // 更新の確認が fetch した origin の lock で、共有の node_modules のずれも見る（#4088）
+    const checkDeps = deps.checkDeps || checkDepsDrift;
+    const once = async () => {
+        await checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
+        await checkDeps(cfg, state, log).catch((e) => log(`deps drift check error: ${e.message}`));
+    };
+    await once();
     const interval = cfg.updateCheckMs || UPDATE_CHECK_INTERVAL_MS;
     const setIntervalFn = deps.setInterval || setInterval;
-    const t = setIntervalFn(() => {
-        checkForUpdate(cfg, state, log, deps).catch((e) => log(`update check error: ${e.message}`));
-    }, interval);
+    const t = setIntervalFn(() => { once(); }, interval);
     if (t && t.unref) t.unref();
     return t;
 }
@@ -1454,13 +1539,23 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
             log(`#${item.issue}: continuation comment failed: ${e.message}`);
         }
     } else {
-        log(`#${item.issue}: continuation file が見つからないため implement へフォールバックします`);
+        log(`#${item.issue}: continuation file が見つからないため、既定のフェーズ（トラッカーは release-check・ほかは implement）で再開します`);
     }
 
     const iteration = (parsedContinuation && parsedContinuation.iteration) || 1;
     const maxIterations = cfg.maxCheckpointIterations || DEFAULT_MAX_CHECKPOINT_ITERATIONS;
     const decision = checkpointIterationDecision(iteration, maxIterations);
-    if (decision.action === 'escalate') {
+    if (decision.action === 'escalate' && checkpointEscalationAction(item) === 'tracker-hitl') {
+        // 🧭 トラッカーは Blocked に出口が無い（#4451）。継続待ちのまま 🙋 を付け、🙋 を外すと release-check へ戻す
+        log(`#${item.issue}: ${decision.reason} -> 🙋 (tracker)`);
+        const postIssueComment = deps.postIssueComment || project.postIssueComment;
+        const syncFaces = deps.syncFaces || ((it) => syncFacesAfterIntents(it, [], cfg, log));
+        try {
+            await postIssueComment(cfg.repo, item.issue, trackerCheckpointEscalationBody(item, iteration, maxIterations),
+                deps.token || await project.botToken());
+        } catch (e) { log(`#${item.issue}: checkpoint escalation comment failed: ${e.message}`); }
+        await syncFaces({ ...item, status: 'In Progress', aiStatus: AWAITING_CONTINUATION_STATUS, hitlLabel: true });
+    } else if (decision.action === 'escalate') {
         log(`#${item.issue}: ${decision.reason} -> Blocked`);
         const markBlockedFn = deps.markBlocked || markBlocked;
         await markBlockedFn(item, checkpointEscalationBody(item, iteration, maxIterations), cfg, log, deps, state);
@@ -1536,6 +1631,51 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
     return 'block';
 }
 
+/**
+ * 作業を始める前の門（#4410）: Issue に、まだ答えの無い質問のコメント（`bin/autopilot-ask`・worker の結果・follow-up の
+ * `mode:"ask"` が書く形）が残っていないか確かめる。残っていれば worker を起こさず、Status は変えずに 🙋 を付け、
+ * 説明を round ごとに 1 度だけ書く（Sprint Backlog + 🙋 など、出口のある人間待ちの形になる）。
+ * どの道で作られた Issue でも止まるよう、Issue に手をつける段を New Item / Sprint Backlog から始めるとき
+ * （`needsPendingQuestionsCheck`）に毎回確かめる。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
+ * timeline（🙋 を外した記録）は、答えの無い質問が見つかったときだけ読む。判断は phases.js の
+ * `pendingMonitorQuestions` / `questionsHoldPlan`。読めなかったときは Status に触らずこの回を見送る（fail-closed）。
+ * @returns {Promise<('ok'|'unavailable'|'hold')>}
+ */
+async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
+    if (!needsPendingQuestionsCheck(item)) return 'ok';
+    const io = {
+        readToken: project.readToken, botToken: project.botToken, listIssueComments: project.listIssueComments,
+        getIssueHitlUnlabels: project.getIssueHitlUnlabels, postIssueComment: project.postIssueComment,
+        editLabels: project.editLabels,
+        ...deps,
+    };
+    let comments;
+    let plan;
+    let token;
+    try {
+        const readToken = await io.readToken();
+        comments = await io.listIssueComments(cfg.repo, item.issue, readToken);
+        const pending = pendingMonitorQuestions(comments, item.issue);
+        if (!pending) return 'ok';
+        const unlabels = await io.getIssueHitlUnlabels(cfg.repo, item.issue, readToken);
+        plan = questionsHoldPlan(pending, unlabels, comments, item.issue);
+        // 止めるときだけ Bot のトークンを使う。取れなければ 🙋 を付けられないので、着手もせずにこの回を見送る
+        if (plan.action !== 'ok') token = await io.botToken();
+    } catch (e) {
+        log(`#${item.issue}: 答えの無い質問を確かめられないため ${item.phase} の dispatch を見送り: ${sanitizeForSurface(e.message || '')}`);
+        return 'unavailable';
+    }
+    if (plan.action === 'ok') return 'ok';
+    log(`#${item.issue}: 答えの無い質問（round ${plan.round}）があるので ${item.phase} に着手せず 🙋`);
+    if (plan.body) {
+        try { await io.postIssueComment(cfg.repo, item.issue, plan.body, token); }
+        catch (e) { log(`#${item.issue}: 質問待ちの説明を書けない: ${e.message}`); }
+    }
+    try { await io.editLabels(cfg.repo, item.issue, 'issue', { add: [HITL_LABEL] }, token); }
+    catch (e) { log(`#${item.issue}: 質問待ちの 🙋 を付けられない: ${e.message}`); }
+    return 'hold';
+}
+
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
@@ -1591,6 +1731,12 @@ async function dispatchInScope(item, cfg, state, log) {
         const trust = await checkIssueTrust(item, cfg, state, log);
         if (trust !== 'ok') {
             if (trust === 'block') record('untrusted-issue', '信用しない書き手の Issue のため Blocked');
+            return;
+        }
+        // 答えの無い質問がある Issue には着手しない（#4410）。読めなかった回は履歴に残さない（trust と同じ）
+        const questions = await checkPendingQuestions(item, cfg, state, log);
+        if (questions !== 'ok') {
+            if (questions === 'hold') record('questions-hold', '答えの無い質問があるので 🙋 で人間の番にした');
             return;
         }
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
@@ -1687,6 +1833,18 @@ async function dispatchInScope(item, cfg, state, log) {
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
+        // address-review には、落ちた CI のまとめ（check-run の output・注釈・落ちた段）を渡す（#4258）。
+        // worker はログの本文を取れないので、daemon が読める情報を先に集めて置く。失敗しても worker は起こす
+        let ciFailuresFile = null;
+        if (phase === 'address-review' && pr) {
+            try {
+                ciFailuresFile = await project.deliverCiFailures(cfg.repo, pr, cwd, item.issue, await project.readToken());
+            } catch (e) {
+                log(`#${item.issue}: 落ちた CI のまとめに失敗（続ける）: ${sanitizeForSurface(e.message || '')}`);
+            }
+        }
+        env.AUTOPILOT_CI_FAILURES_FILE = ciFailuresFile || '';
+        if (ciFailuresFile) log(`#${item.issue}: CI failures -> ${ciFailuresFile}`);
         const { command, promptDir } = workerCommand(cfg, phase, cwd);
         log(`#${item.issue}: run ${phase} (${meta.skill})`);
         const res = await runPhase({
@@ -3603,6 +3761,7 @@ function boardResponse(cfg, state) {
         usageOverrides: state.usageOverrides || {},
         version: state.version || null,
         autopilotUpdate: state.autopilotUpdate || null,
+        depsDrift: state.depsDrift || null,
         items: state.board ? state.board.items : [],
         history: state.history || [],
         // EPIC ごとのまとめと現在地（#2388）
@@ -3697,6 +3856,7 @@ function statusResponse(cfg, state) {
         usageOverrides: state.usageOverrides || {},
         version: state.version || null,
         autopilotUpdate: state.autopilotUpdate || null,
+        depsDrift: state.depsDrift || null,
         running: [...state.running.entries()].map(([issue, v]) => ({ issue, phase: v.phase })),
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
     };
@@ -4028,7 +4188,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         }
         send(404, { error: 'not found' });
     }
-    // コンテナの 127.0.0.1 だけで待つ（devpod のポート転送はコンテナ内の localhost へつなぐ）。
+    // コンテナの 127.0.0.1 だけで待つ（bin/devc のトンネルはコンテナ内の localhost へつなぐ）。
     // 必要なら cfg.httpHost（env AUTOPILOT_HTTP_HOST）で変える。
     const host = cfg.httpHost || DEFAULT_HTTP_HOST;
     // 待ち受けに失敗したら（同じポートで別の daemon が動いているなど）、合言葉のファイルを書かずに呼び手へ返す（#2940）
@@ -4184,7 +4344,7 @@ async function main(opts = {}) {
         // issue → この daemon が直前に反映した結果の実作業系 AI Status（受け渡しと stalled の区別・#2582）
         handOffs: new Map(),
         usagePause: null, usageOverrides: {},
-        version: null, autopilotUpdate: null,
+        version: null, autopilotUpdate: null, depsDrift: null,
         daemonLog: logHolder.daemonLog,
     };
     // モニターの操作の失敗（#2873。直近の 50 件は再起動しても残し、daemon のログの該当の行を添える・#2875）と、
@@ -4301,7 +4461,7 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
@@ -4318,9 +4478,9 @@ module.exports = {
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile, removeOwnedFile, portInUse,
     statusMaterialResponse,
-    checkForUpdate, startUpdateChecks,
+    checkForUpdate, startUpdateChecks, checkDepsDrift,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
-    collectContinuationContexts, checkpointEscalationBody,
+    collectContinuationContexts, checkpointEscalationBody, trackerCheckpointEscalationBody,
     followBaseBranch,
     runConflictResolver,
     resolveInline,

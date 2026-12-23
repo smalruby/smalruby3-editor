@@ -4,8 +4,8 @@
 //   bin/devcontainer-verify-egress   … ホストで動き、コンテナを探して上を流す
 // 本物の iptables・curl・dig・docker の代わりに、PATH の先頭に置いた偽のコマンドで試す。
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {spawn, spawnSync} from 'node:child_process';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -205,7 +205,7 @@ case "$1" in
   inspect)
     case "$*" in
       *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
-      *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/devpod/build.yml}"; else echo /ws/.devcontainer/compose.yml,/devpod/build.yml; fi ;;
+      *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/features/build.yml}"; else echo /ws/.devcontainer/compose.yml,/features/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
       *Privileged*) echo "\${FAKE_PRIVILEGED:-false} [\${FAKE_CAPADD:-}]" ;;
@@ -303,7 +303,7 @@ test('devcontainer-verify-egress checks that the proxy runs the current allowlis
 });
 
 test('devcontainer-verify-egress fails when the proxy was made from another compose file', () => {
-    // ホスト用の clone の compose.yml で作り直したプロキシ。次の devpod up が app の `..` を取りちがえる
+    // ホスト用の clone の compose.yml で作り直したプロキシ。次の bin/devc up が app の `..` を取りちがえる
     const r = runHost({FAKE_PROXY_FILES: '/host-clone/.devcontainer/compose.yml'});
     assert.equal(r.status, 1);
     assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);
@@ -468,4 +468,398 @@ test('devc check --ref refuses a commit that is not on develop', (t) => {
     const r2 = check('--ref', 'no-such-ref');
     assert.equal(r2.status, 1);
     assert.match(r2.stderr, /--ref の commit が無い/);
+});
+
+// --- bin/devc exec（偽の docker） ---------------------------------------------------
+
+// 偽の docker。ps は FAKE_APP を返し、exec は受けた引数を FAKE_LOG に書いてから、手元でコマンドを流す。
+// 本物の docker exec と同じく、ホストの環境は -e NAME で名前を渡したものだけがコンテナに届く。
+const FAKE_DOCKER_EXEC = `
+case "$1" in
+  ps)
+    case "$*" in
+      *"devcontainer.local_folder=$FAKE_WS "*) if [ -n "$FAKE_APP" ]; then echo "$FAKE_APP"; fi ;;
+    esac ;;
+  exec)
+    echo "$*" >> "$FAKE_LOG"
+    shift
+    pass=""; wd=""
+    while :; do
+      case "$1" in
+        -e) pass="$pass $2"; shift 2 ;;
+        -w) wd="$2"; shift 2 ;;
+        -i|-t|-it) shift ;;
+        *) break ;;
+      esac
+    done
+    [ "$1" = "$FAKE_APP" ] || { echo "no such container: $1" >&2; exit 125; }
+    shift
+    envs=""
+    for n in $pass; do eval "v=\\\${$n-}"; envs="$envs $n=$v"; done
+    cd "$FAKE_CWD" && exec env -i PATH=/usr/bin:/bin FAKE_WD="$wd" $envs "$@" ;;
+esac
+`;
+
+const setupExec = (t, {app = 'c-app', token = 'dummy-read-token'} = {}) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-exec-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const bin = path.join(dir, 'bin');
+    const ws = path.join(dir, 'smalruby3-editor');
+    const home = path.join(dir, 'home');
+    const log = path.join(dir, 'docker.log');
+    mkdirSync(bin);
+    mkdirSync(path.join(ws, '.devcontainer'), {recursive: true});
+    mkdirSync(path.join(home, '.config', 'smalruby-gh'), {recursive: true});
+    if (token !== null) writeFileSync(path.join(home, '.config', 'smalruby-gh', 'container-token'), `${token}\n`);
+    writeExec(bin, 'docker', FAKE_DOCKER_EXEC);
+    const exec = (...args) =>
+        spawnSync(DEVC, ['exec', '--workspace', ws, ...args], {
+            encoding: 'utf8',
+            input: '',
+            env: {
+                PATH: `${bin}:/usr/bin:/bin`,
+                HOME: home,
+                FAKE_APP: app,
+                FAKE_WS: realpathSync(ws),
+                FAKE_LOG: log,
+                FAKE_CWD: dir,
+            },
+        });
+    const dockerLog = () => {
+        try {
+            return readFileSync(log, 'utf8');
+        } catch {
+            return '';
+        }
+    };
+    return {exec, dockerLog};
+};
+
+test('devc exec runs the command in /app of the app container and passes GH_TOKEN by name only', (t) => {
+    const {exec, dockerLog} = setupExec(t);
+    const r = exec('--', 'sh', '-c', 'echo "wd=$FAKE_WD"; printf %s "$GH_TOKEN" | wc -c');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /wd=\/app/);
+    assert.match(r.stdout, /^\s*16\s*$/m, 'GH_TOKEN reaches the command');
+    const log = dockerLog();
+    assert.match(log, /^exec -i -e GH_TOKEN -w \/app c-app sh -c /m);
+    assert.doesNotMatch(log, /dummy-read-token/, 'the value is not on the docker command line');
+    assert.doesNotMatch(log, /-t\b/, 'no -t without a terminal');
+    assert.doesNotMatch(r.stdout + r.stderr, /dummy-read-token/);
+});
+
+test('devc exec returns the exit code of the command', (t) => {
+    const {exec} = setupExec(t);
+    const r = exec('--', 'sh', '-c', 'echo out; echo err >&2; exit 7');
+    assert.equal(r.status, 7);
+    assert.equal(r.stdout, 'out\n');
+    assert.equal(r.stderr, 'err\n');
+});
+
+test('devc exec stops with a reason when the container is not running (it does not start it)', (t) => {
+    const {exec, dockerLog} = setupExec(t, {app: ''});
+    const r = exec('--', 'true');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /コンテナが動いていない（bin\/devc up）/);
+    assert.equal(dockerLog(), '', 'docker exec is not called');
+});
+
+test('devc exec needs a command after --', (t) => {
+    const {exec, dockerLog} = setupExec(t);
+    for (const args of [[], ['--'], ['true']]) {
+        const r = exec(...args);
+        assert.equal(r.status, 2, `args: ${args.join(' ')}`);
+        assert.match(r.stderr, /bin\/devc exec \[--workspace <dir>\] -- <cmd/);
+    }
+    assert.equal(dockerLog(), '');
+});
+
+test('devc exec stops when the read-only token is missing', (t) => {
+    const {exec, dockerLog} = setupExec(t, {token: null});
+    const r = exec('--', 'true');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /読むだけのトークンが無い/);
+    assert.equal(dockerLog(), '');
+});
+
+test('devc rejects -- <cmd...> on subcommands other than exec', (t) => {
+    const {dockerLog} = setupExec(t);
+    for (const cmd of ['up', 'enter', 'status', 'stop']) {
+        const r = spawnSync(DEVC, [cmd, '--', 'true'], {encoding: 'utf8', input: '', env: {PATH: '/usr/bin:/bin'}});
+        assert.equal(r.status, 2, `cmd: ${cmd}`);
+        assert.match(r.stderr, /知らない引数: -- true（-- <cmd\.\.\.> は bin\/devc exec だけ）/);
+    }
+    assert.equal(dockerLog(), '');
+});
+
+// --- プロキシを待つ・つながらないときを「拒んだ」と数えない（#4676） ----------------------
+
+// example.com への curl の回数を数え、最初の n 回は「プロキシにつながらない」（rc=7）にする偽の curl。
+const lateProxyCurl = (countFile, n) => `
+case " $* " in
+  *" --noproxy "*|*" -6 "*) ;;
+  *example.com*)
+    c=$(cat "${countFile}" 2>/dev/null || echo 0); c=$((c + 1)); echo "$c" > "${countFile}"
+    if [ "$c" -le ${n} ]; then printf '000 000'; echo "curl: (7) Failed to connect to proxy port 3128" >&2; exit 7; fi
+    printf '000 000'; echo "curl: (56) Recv failure: Connection reset by peer" >&2; exit 56 ;;
+esac
+${GOOD.curl}`;
+
+test('verify-egress.sh waits for the proxy to open, then checks (#4676)', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-late-'));
+    try {
+        const r = runInner({curl: lateProxyCurl(path.join(dir, 'count'), 2)}, ['--proxy-wait', '10']);
+        assert.equal(r.status, 0, r.stdout);
+        assert.match(r.stdout, /プロキシが答えるまで \d+ 秒待った/);
+        assert.match(r.stdout, /^ok: プロキシ経由の https:\/\/example\.com を拒む（プロキシが切った/m);
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test('verify-egress.sh gives up after --proxy-wait and fails when the proxy never opens (#4676)', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-never-'));
+    try {
+        const started = Date.now();
+        const r = runInner({curl: lateProxyCurl(path.join(dir, 'count'), 1000)}, ['--proxy-wait', '2']);
+        assert.equal(r.status, 1, r.stdout);
+        assert.ok(Date.now() - started < 10000, 'it stops waiting');
+        assert.match(r.stdout, /^NG: プロキシにつながらず、https:\/\/example\.com を拒むかを確かめられない/m);
+        assert.doesNotMatch(r.stdout, /^ok: プロキシ経由の https:\/\/example\.com を拒む/m);
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test('verify-egress.sh does not count "cannot reach the proxy" as a refusal (#4676)', () => {
+    for (const rc of [5, 7, 28]) {
+        const r = runInner(
+            {
+                curl: `case " $* " in *" --noproxy "*|*" -6 "*) ;; *example.com*) printf '000 000'; exit ${rc} ;; esac
+${GOOD.curl}`,
+            },
+            ['--proxy-wait', '0'],
+        );
+        assert.equal(r.status, 1, `rc=${rc}: ${r.stdout}`);
+        assert.match(r.stdout, /^NG: プロキシにつながらず/m, `rc=${rc}`);
+    }
+});
+
+test('verify-egress.sh accepts the proxy cutting the CONNECT (curl rc=56), as squid does', () => {
+    const r = runInner({
+        curl: `case " $* " in *" --noproxy "*|*" -6 "*) ;; *example.com*) printf '000 000'; exit 56 ;; esac
+${GOOD.curl}`,
+    });
+    assert.equal(r.status, 0, r.stdout);
+});
+
+// --- 設定の指紋（#4676） -------------------------------------------------------------
+
+// bin/devc の関数だけを取り出して流す（bin/devc は全体を動かすと docker と devcontainer CLI が要る）。
+const devcFunctions = (from, to) => {
+    const s = readFileSync(DEVC, 'utf8');
+    const a = s.indexOf(`${from}() {`);
+    const b = s.indexOf(`${to}() {`, a);
+    assert.ok(a >= 0 && b > a, `${from}..${to}`);
+    return s.slice(a, b);
+};
+const fpStrip = (kind, input) => {
+    const r = spawnSync('bash', ['-c', `${devcFunctions('fp_strip', 'load_extra_compose_files')}\nfp_strip ${kind}`], {
+        input,
+        encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+};
+
+test('the fingerprint ignores comment lines and blank lines (#4676)', () => {
+    const compose = 'services:\n  app:\n    image: x\n';
+    assert.equal(fpStrip('yaml', `# head\n${compose}\n    # note\n`), fpStrip('yaml', compose));
+    assert.notEqual(fpStrip('yaml', compose), fpStrip('yaml', compose.replace('image: x', 'image: y')));
+    const docker = 'FROM x\nRUN a\n';
+    assert.equal(fpStrip('dockerfile', `# what\n\n${docker}# end\n`), fpStrip('dockerfile', docker));
+    assert.equal(fpStrip('jsonc', '{\n  // c\n  "a": 1\n}\n'), fpStrip('jsonc', '{\n  "a": 1\n}\n'));
+});
+
+test('the fingerprint keeps the "#" that has meaning (#4676)', () => {
+    assert.match(fpStrip('dockerfile', '# syntax=docker/dockerfile:1\nFROM x\n'), /^# syntax=docker\/dockerfile:1$/m);
+    const here = 'FROM x\nCOPY <<EOF /etc/conf\n# a setting\nEOF\nRUN <<-SH\n\t# in a script\n\tSH\n# gone\n';
+    const out = fpStrip('dockerfile', here);
+    assert.match(out, /^# a setting$/m);
+    assert.match(out, /^\t# in a script$/m);
+    assert.doesNotMatch(out, /^# gone$/m);
+    const block = 'x:\n  command: |\n    # kept in the string\n\n    run\n  # gone\n  y: 1\n';
+    const outYaml = fpStrip('yaml', block);
+    assert.match(outYaml, /^ {4}# kept in the string$/m);
+    assert.doesNotMatch(outYaml, /# gone/);
+});
+
+// 一時の git（ホスト用の clone）と控えで、bin/devc の指紋の関数を流す。
+const setupFingerprint = (t) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-fp-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const origin = path.join(dir, 'origin.git');
+    const seed = path.join(dir, 'seed');
+    const host = path.join(dir, 'host');
+    const conf = path.join(dir, 'conf');
+    mkdirSync(conf);
+    git(dir, 'init', '-q', '--bare', origin);
+    git(dir, 'init', '-q', '-b', 'develop', seed);
+    mkdirSync(path.join(seed, '.devcontainer'));
+    const commit = (compose, dockerfile) => {
+        writeFileSync(path.join(seed, '.devcontainer', 'compose.yml'), compose);
+        writeFileSync(path.join(seed, 'Dockerfile'), dockerfile);
+        git(seed, 'add', '.');
+        git(seed, 'commit', '-q', '-m', 'c');
+        git(seed, 'push', '-q', origin, 'develop');
+    };
+    commit('# v1\nservices:\n  app: {}\n', 'FROM x\n');
+    git(dir, 'clone', '-q', '-b', 'develop', origin, host);
+    const mounts = path.join(conf, 'compose.mounts.yml');
+    writeFileSync(mounts, 'services:\n  app: {}\n');
+    writeFileSync(path.join(conf, 'devcontainer.json'), '{"dockerComposeFile": ["x"]}\n');
+    const cli = path.join(dir, 'devcontainer');
+    writeFileSync(
+        cli,
+        `#!/bin/sh\necho '${JSON.stringify({configuration: {dockerComposeFile: ['/ws/.devcontainer/compose.yml', mounts]}})}'\n`,
+    );
+    chmodSync(cli, 0o755);
+    const lock = path.join(conf, 'devcontainer-lock.json');
+    const fns = devcFunctions('fp_strip', 'shared_diffs');
+    const run = (script) => {
+        git(host, 'fetch', '-q', 'origin');
+        const r = spawnSync(
+            'bash',
+            [
+                '-c',
+                `set -euo pipefail
+HOST_CLONE='${host}'; WS_REAL=/ws; TRUSTED_JSON='${conf}/devcontainer.json'; LOCKFILE='${lock}'; DEVC_CLI='${cli}'
+${fns}
+load_extra_compose_files
+${script}`,
+            ],
+            {encoding: 'utf8', env: gitEnv},
+        );
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.trim();
+    };
+    return {commit, run, lock};
+};
+
+test('a container made with the old fingerprint is not asked to rebuild for a comment-only change (#4676)', (t) => {
+    const {commit, run, lock} = setupFingerprint(t);
+    // 前の計算で、最初の up（lockfile ができる前）に保存した指紋
+    const oldStamp = run('config_fingerprint legacy origin/develop nolock');
+    writeFileSync(lock, '{"features":{}}\n');
+    commit('# v2: only the comment changed\nservices:\n  app: {}\n', '# a comment\nFROM x\n');
+    const fp = run('config_fingerprint');
+    assert.notEqual(oldStamp, fp);
+    assert.equal(run(`legacy_stamp_ok '${oldStamp}' '${fp}' && echo yes || echo no`), 'yes');
+    // 効き目のある変更なら、これまでどおり作り直しを求める
+    commit('# v3\nservices:\n  app: {cap_add: [NET_ADMIN]}\n', 'FROM x\n');
+    const fp3 = run('config_fingerprint');
+    assert.equal(run(`legacy_stamp_ok '${oldStamp}' '${fp3}' && echo yes || echo no`), 'no');
+    // 知らない指紋も受けつけない
+    assert.equal(run(`legacy_stamp_ok deadbeef '${fp}' && echo yes || echo no`), 'no');
+});
+
+test('the fingerprint after a comment-only change is the same (no --rebuild) (#4676)', (t) => {
+    const {commit, run} = setupFingerprint(t);
+    const before = run('config_fingerprint');
+    commit('# changed comment\n\nservices:\n  app: {}\n# tail\n', '# hi\nFROM x\n');
+    assert.equal(run('config_fingerprint'), before);
+    commit('services:\n  app: {image: y}\n', 'FROM x\n');
+    assert.notEqual(run('config_fingerprint'), before);
+});
+
+test('devc saves the fingerprint computed after devcontainer up (the first up makes the lockfile) (#4676)', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
+    const save = body.indexOf('config_fingerprint >"${STAMP_FILE}"');
+    assert.ok(up > 0 && save > up, 'the fingerprint is computed again after up');
+    assert.doesNotMatch(body, /echo "\$\{fp\}" >"\$\{STAMP_FILE\}"\n\s*fi\n\n\s*echo "devc: 起動した/);
+});
+
+// --- トンネルを見失わない（#4676） ----------------------------------------------------
+
+const setupTunnel = (t) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-tunnel-'));
+    const procs = [];
+    t.after(() => {
+        for (const p of procs) {
+            try {
+                process.kill(p.pid);
+            } catch {
+                // もう止まっている
+            }
+        }
+        rmSync(dir, {recursive: true, force: true});
+    });
+    const bin = path.join(dir, 'bin');
+    const ws = path.join(dir, 'smalruby3-editor');
+    const home = path.join(dir, 'home');
+    mkdirSync(bin);
+    mkdirSync(path.join(ws, '.devcontainer'), {recursive: true});
+    mkdirSync(home);
+    writeExec(bin, 'docker', 'exit 0');
+    const fakeTunnel = path.join(dir, 'devc-tunnel.mjs');
+    writeFileSync(fakeTunnel, 'setInterval(() => {}, 1000);\n');
+    const wsReal = realpathSync(ws);
+    const spawnTunnel = (...args) => {
+        const p = spawn(process.execPath, [fakeTunnel, '--workspace-folder', wsReal, ...args], {stdio: 'ignore'});
+        procs.push(p);
+        return p;
+    };
+    const devc = (...args) =>
+        spawnSync(DEVC, [...args, '--workspace', ws], {
+            encoding: 'utf8',
+            input: '',
+            env: {PATH: `${bin}:/usr/bin:/bin`, HOME: home},
+        });
+    const pidFile = path.join(home, '.config', 'smalruby-devcontainer', 'state', 'devc-tunnel-smalruby3-editor_devcontainer.pid');
+    const alive = (p) => {
+        try {
+            process.kill(p.pid, 0);
+            return true;
+        } catch {
+            return false;
+        }
+    };
+    return {spawnTunnel, devc, pidFile, alive};
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('devc finds a running tunnel when its pid file is gone, and keeps the pid where it is not cleaned (#4676)', async (t) => {
+    const {spawnTunnel, devc, pidFile, alive} = setupTunnel(t);
+    const playwright = spawnTunnel('-R', '8931');
+    const tunnel = spawnTunnel('-L', '8601', '-L', '8787');
+    await sleep(300);
+    const st = devc('status');
+    assert.match(st.stdout, new RegExp(`^tunnel\\trunning\\tpid ${tunnel.pid}$`, 'm'), st.stdout + st.stderr);
+    assert.equal(readFileSync(pidFile, 'utf8').trim(), String(tunnel.pid));
+    const stop = devc('stop');
+    assert.equal(stop.status, 0, stop.stderr);
+    await sleep(300);
+    assert.equal(alive(tunnel), false, 'the tunnel is stopped');
+    assert.equal(alive(playwright), true, 'the -R tunnel of tools/host-playwright-mcp.sh is not stopped');
+    assert.match(devc('status').stdout, /^tunnel\tstopped$/m);
+});
+
+test('devc does not trust a pid file that points to another process (#4676)', async (t) => {
+    const {spawnTunnel, devc, pidFile, alive} = setupTunnel(t);
+    const other = spawnTunnel('-R', '8931');
+    await sleep(300);
+    mkdirSync(path.dirname(pidFile), {recursive: true});
+    writeFileSync(pidFile, `${other.pid}\n`);
+    assert.match(devc('status').stdout, /^tunnel\tstopped$/m);
+    devc('stop');
+    await sleep(300);
+    assert.equal(alive(other), true, 'a process that is not our tunnel is not stopped');
+});
+
+test('devc enter goes in even when the tunnel does not start (#4676)', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    assert.match(s, /enter\)\n\s*start_tunnel_if_needed soft/);
+    assert.match(s, /トンネル無しで入る/);
 });

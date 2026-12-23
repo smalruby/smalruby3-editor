@@ -4,7 +4,15 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 
-import {CACHE_CONTROL, cacheClassFor, isExcluded, split} from './cache-policy.mjs';
+import {
+    CACHE_CONTROL,
+    PREVIEW_CACHE_CONTROL,
+    cacheClassFor,
+    cacheControlTable,
+    isExcluded,
+    readPathList,
+    split,
+} from './cache-policy.mjs';
 
 test('cacheClassFor makes file names with a hash immutable', () => {
     assert.equal(cacheClassFor('gui.6edcb0b762080afd68f0.js'), 'immutable');
@@ -105,6 +113,43 @@ test('split copies files into one directory per class', async () => {
         for (const name of Object.keys(CACHE_CONTROL)) {
             assert.equal((await stat(path.join(out, name))).isDirectory(), true);
         }
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+test('PREVIEW_CACHE_CONTROL leaves the CloudFront cache within 60 s for names without a version', () => {
+    // The preview deploy does not invalidate, so every class that keeps its name must have a short s-maxage.
+    assert.deepEqual(Object.keys(PREVIEW_CACHE_CONTROL), Object.keys(CACHE_CONTROL));
+    assert.match(PREVIEW_CACHE_CONTROL.short, /s-maxage=60\b/);
+    assert.match(PREVIEW_CACHE_CONTROL.revalidate, /s-maxage=60\b/);
+    assert.equal(PREVIEW_CACHE_CONTROL.immutable, CACHE_CONTROL.immutable);
+    // Production keeps its headers (it still invalidates /* once).
+    assert.doesNotMatch(CACHE_CONTROL.short, /s-maxage/);
+});
+
+test('cacheControlTable picks the preview table only for the preview', () => {
+    assert.equal(cacheControlTable('preview'), PREVIEW_CACHE_CONTROL);
+    assert.equal(cacheControlTable(''), CACHE_CONTROL);
+    assert.equal(cacheControlTable(undefined), CACHE_CONTROL);
+});
+
+test('split --only copies just the listed files', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'cache-policy-'));
+    try {
+        const src = path.join(root, 'src');
+        const out = path.join(root, 'out');
+        for (const rel of ['index.html', 'chunks/1.0123abcd.js', 'chunks/2.4567cdef.js']) {
+            await mkdir(path.dirname(path.join(src, rel)), {recursive: true});
+            await writeFile(path.join(src, rel), rel);
+        }
+        await writeFile(path.join(root, 'list.txt'), 'index.html\n\nchunks/2.4567cdef.js\n');
+        const only = await readPathList(path.join(root, 'list.txt'));
+        assert.deepEqual([...only], ['index.html', 'chunks/2.4567cdef.js']);
+        const counts = await split(src, out, {only});
+        assert.deepEqual(counts, {immutable: 1, short: 0, revalidate: 1});
+        await assert.rejects(stat(path.join(out, 'immutable/chunks/1.0123abcd.js')));
+        assert.equal(await readFile(path.join(out, 'immutable/chunks/2.4567cdef.js'), 'utf8'), 'chunks/2.4567cdef.js');
     } finally {
         await rm(root, {recursive: true, force: true});
     }

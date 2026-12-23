@@ -810,4 +810,7 @@ export {
     setStudentSeatDraft,
     selectRubyteeAvailable,
     selectStudentLesson,
+    STORAGE_KEY as CLASSROOM_SESSION_STORAGE_KEY,
+    SET_SESSION as CLASSROOM_SET_SESSION,
+    SET_TEACHER_LOGGED_IN as CLASSROOM_SET_TEACHER_LOGGED_IN,
 };
