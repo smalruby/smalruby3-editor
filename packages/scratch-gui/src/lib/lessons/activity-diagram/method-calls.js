@@ -2,7 +2,7 @@
 // 純粋関数。値を返すメソッドの呼び出しは、変換すると「メソッドのブロック（命令）→ 次のブロックの穴に 戻り値」と
 // いくつかのブロックに分かれる。図では 1 つの文にまとめて書くので、どの「戻り値」がどのメソッドの値かと、
 // 図に出さないメソッドのブロックを求める（#4726）。
-// 「戻り値」は最後に動いたメソッドの値なので、すぐ次のブロックが読むときだけまとめる。
+// 「戻り値」は最後に動いたメソッドの値なので、すぐ次のブロックだけが読むときにまとめる。
 
 const METHOD_OPCODES = ['smalrubyRuby_stringMethod', 'smalrubyRuby_arrayMethod', 'smalrubyRuby_hashMethod'];
 const RETURN_VALUE_OPCODES = ['smalrubyRuby_returnValue', 'smalrubyRuby_returnValueTruthy'];
@@ -34,12 +34,34 @@ const valueInputIds = (block) =>
         .filter((name) => !name.startsWith('SUBSTACK'))
         .map((name) => block.inputs[name].block || block.inputs[name].shadow);
 
-// ブロックの値の穴にある「戻り値」（穴の中の穴も見る）
-const returnValueIdsIn = (blocks, block) =>
+// 中に入れるブロックの穴（SUBSTACK）の、はじめのブロックの id
+const substackIds = (block) =>
+    Object.keys(block.inputs || {})
+        .filter((name) => name.startsWith('SUBSTACK'))
+        .map((name) => block.inputs[name].block);
+
+/**
+ * ブロックの値の穴にある「戻り値」（穴の中の穴も見る）。
+ * @param {object} blocks - id → VM 形式のブロック。
+ * @param {object} block - 見るブロック。
+ * @returns {Array<string>} 「戻り値」の id。
+ */
+export const returnValueIdsIn = (blocks, block) =>
     valueInputIds(block).flatMap((id) => {
         if (!blocks[id]) return [];
         return isReturnValueBlock(blocks[id]) ? [id] : returnValueIdsIn(blocks, blocks[id]);
     });
+
+// 並びの中で、次のメソッドが動く前に「戻り値」を読むブロックがあるか（中に入れたブロックも見る）
+const readsReturnValue = (blocks, firstId, seen = new Set()) => {
+    for (let id = firstId; id && blocks[id] && !seen.has(id); id = blocks[id].next) {
+        seen.add(id);
+        if (returnValueIdsIn(blocks, blocks[id]).length > 0) return true;
+        if (isMethodBlock(blocks[id])) return false;
+        if (substackIds(blocks[id]).some((one) => readsReturnValue(blocks, one, seen))) return true;
+    }
+    return false;
+};
 
 const lastOf = (blocks, firstId) => {
     const seen = new Set();
@@ -70,6 +92,10 @@ export const methodCallsOf = (blocks) => {
         if (readers.length === 0) return;
         // 待つあいだメソッドは動きなおさないので、「〜まで待つ」の条件にはまとめない
         if (reader.opcode === 'control_wait_until') return;
+        // あとのブロックも同じ「戻り値」を読むなら、箱を消すと何の値か分からなくなるので、まとめない
+        // （読むのがメソッドなら、あとの「戻り値」はそのメソッドの値）
+        const later = isMethodBlock(reader) ? [] : [...substackIds(reader), reader.next];
+        if (later.some((one) => readsReturnValue(all, one))) return;
         if (reader.opcode === 'control_repeat_until') {
             loops.push({ id, reader, readers });
             return;

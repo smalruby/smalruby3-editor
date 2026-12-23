@@ -77,6 +77,31 @@ describe('buildActivityModel', () => {
             expect(body[0].yesGuard).toBe('[「3:4」を「:」で分けた0番目を数にした値 = 3]');
         });
 
+        test('to_i of any item of split is written as a number, not as the floor', async () => {
+            expect((await bodyOf('say("3:4".split(":").first.to_i)')).map((node) => node.label)).toEqual([
+                '「3:4」を「:」で分けたもの.firstを数にした値と言う',
+            ]);
+        });
+
+        test('a method whose value is read again by a later block keeps its block', async () => {
+            // パレットのブロックで組むと、1 つの「戻り値」をいくつものブロックが読める
+            const blocks = await toBlocks('when_flag_clicked do\n  say("ab".reverse)\n  say("cd")\nend\n');
+            const [first, second] = Object.values(blocks).filter((block) => block.opcode === 'looks_say');
+            const reader = first.next === second.id ? first : second;
+            const later = reader === first ? second : first;
+            blocks.again = { ...blocks[reader.inputs.MESSAGE.block], id: 'again', parent: later.id };
+            later.inputs.MESSAGE = { ...later.inputs.MESSAGE, block: 'again' };
+            const model = buildActivityModel(
+                { lanes: [{ id: 'own', label: null, targets: [{ name: null, blocks }] }] },
+                { format: formatJa },
+            );
+            expect(model.lanes[0].targets[0].scripts[0].body.map((node) => node.label)).toEqual([
+                '「ab」.reverse',
+                '戻り値と言う',
+                '戻り値と言う',
+            ]);
+        });
+
         test('the floor of a number is still written as the floor', async () => {
             expect((await bodyOf('say(3.7.floor)')).map((node) => node.label)).toEqual(['3.7の切り下げと言う']);
         });

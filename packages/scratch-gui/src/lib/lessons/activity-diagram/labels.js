@@ -4,7 +4,7 @@
 // テンプレート「%1 歩動かす」など）に穴の値を入れる。拡張機能のブロックは Msg に無いので、VM が読みこんだ拡張機能の
 // ブロックの JSON（`extensionBlock(opcode)`・extension-blocks.js）から文を作る。どれも無ければ opcode を書く。
 import { dropdownText, extensionBlockText } from './extension-blocks';
-import { isMethodBlock, isReturnValueBlock, methodCallsOf, methodNameOf } from './method-calls';
+import { isMethodBlock, isReturnValueBlock, methodCallsOf, methodNameOf, returnValueIdsIn } from './method-calls';
 
 const P = 'gui.lessons.activityDiagram.';
 
@@ -138,6 +138,12 @@ export const createBlockLabeler = ({
         return callsCache.get(blocks);
     };
 
+    // ワークスペースに出ている文。まとめたメソッドを読むブロックの文には「戻り値」としか出ず、何の値か分からないので使わない
+    const workspaceText = (blocks, block) => {
+        if (!blockText || returnValueIdsIn(blocks, block).some((id) => callsOf(blocks).sources.has(id))) return null;
+        return blockText(block);
+    };
+
     // 値の穴（ブロック・シャドウ）の文
     const value = (blocks, id) => {
         const block = id ? blocks[id] : null;
@@ -211,9 +217,8 @@ export const createBlockLabeler = ({
         return generic(blocks, block);
     };
 
-    // `"10:3".split(":")[0]` の `[0]` なら、`split` のブロック。ほかは null
-    const splitOfItem = (blocks, block) => {
-        if (!isMethodBlock(block) || methodNameOf(block) !== '[]') return null;
+    // `"10:3".split(":")[0]` の `[0]` のように、`split` で分けたもののメソッドなら、`split` のブロック。ほかは null
+    const splitOfReceiver = (blocks, block) => {
         const receiver = block.inputs && block.inputs.RECEIVER;
         const split = receiver ? blocks[callsOf(blocks).sources.get(receiver.block)] : null;
         return split && methodNameOf(split) === 'split' ? split : null;
@@ -224,13 +229,13 @@ export const createBlockLabeler = ({
         if (fieldValue(block, 'OPERATOR') !== 'floor' || !block.inputs || !block.inputs.NUM) return false;
         const source = blocks[callsOf(blocks).sources.get(block.inputs.NUM.block)];
         if (!source) return false;
-        return source.opcode === 'smalrubyRuby_stringMethod' || splitOfItem(blocks, source) !== null;
+        return source.opcode === 'smalrubyRuby_stringMethod' || splitOfReceiver(blocks, source) !== null;
     };
 
     // メソッドのブロックの文。`split` と、分けたものの `[n]` は言葉で、ほかは Ruby の書き方（「〜.reverse」）で書く
     const methodText = (blocks, block) => {
         const method = methodNameOf(block);
-        const split = splitOfItem(blocks, block);
+        const split = method === '[]' ? splitOfReceiver(blocks, block) : null;
         if (split) {
             return f('splitItem', {
                 string: inputValue(blocks, split, 'RECEIVER'),
@@ -314,7 +319,7 @@ export const createBlockLabeler = ({
 
     // 効果のブロック（「ピッチ の効果を 50 にする」）
     const effectText = (blocks, block) => {
-        const text = blockText ? blockText(block) : null;
+        const text = workspaceText(blocks, block);
         if (text) return text;
         const [msgName, valueInput] = EFFECT_BLOCKS[block.opcode];
         const template = msgText(msgName, null);
@@ -331,7 +336,7 @@ export const createBlockLabeler = ({
     // 対応していないブロック: ブロックの文（blockText）があればそれを、無ければテンプレートの %n に
     // 穴（入力 → フィールドの順）の値を入れる
     const generic = (blocks, block) => {
-        const text = blockText ? blockText(block) : null;
+        const text = workspaceText(blocks, block);
         if (text) return text;
         const extension = extensionBlock ? extensionBlock(block.opcode) : null;
         if (extension) {
@@ -343,7 +348,7 @@ export const createBlockLabeler = ({
             });
         }
         const template = blockName ? blockName(MSG_NAMES[block.opcode] || block.opcode) : null;
-        if (!template) return block.opcode;
+        if (!template) return (blockText && blockText(block)) || block.opcode;
         const args = [
             ...Object.keys(block.inputs || {})
                 .filter((name) => !/^SUBSTACK/.test(name))
@@ -447,7 +452,7 @@ export const createBlockLabeler = ({
                 });
             default:
                 if (EFFECT_BLOCKS[block.opcode]) return effectText(blocks, block);
-                if (isMethodBlock(block)) return (blockText && blockText(block)) || methodText(blocks, block);
+                if (isMethodBlock(block)) return workspaceText(blocks, block) || methodText(blocks, block);
                 return generic(blocks, block);
         }
     };
