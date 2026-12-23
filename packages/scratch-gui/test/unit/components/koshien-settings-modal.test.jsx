@@ -1,4 +1,5 @@
 /* eslint-env jest */
+import KoshienBlocks from '@smalruby/scratch-vm/src/extensions/koshien/index.js';
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
@@ -6,7 +7,9 @@ import { IntlProvider } from 'react-intl';
 // eslint-disable-next-line import/first
 import KoshienSettingsModal from '../../../src/components/koshien-settings-modal/koshien-settings-modal.jsx';
 // eslint-disable-next-line import/first
-import { loadKoshienMockConfig } from '../../../src/lib/koshien-mock-config.js';
+import { RIVAL_STRATEGIES, loadKoshienMockConfig } from '../../../src/lib/koshien-mock-config.js';
+// eslint-disable-next-line import/first
+import ja from '../../../src/locales/ja';
 
 // Avoid react-modal portal/store complexity: render the modal body inline.
 jest.mock('../../../src/containers/modal.jsx', () => {
@@ -71,4 +74,29 @@ describe('KoshienSettingsModal', () => {
         expect(getByTestId('koshien-settings-rival')).toHaveValue('random');
         expect(getByTestId('koshien-settings-turn-interval')).toHaveValue(2);
     });
+
+    // The log is written by the VM (RIVAL_LABELS in extensions/koshien/index.js) and the names on the
+    // screen come from ja.js, so nothing but this test notices when only one of them is changed.
+    test.each(RIVAL_STRATEGIES)(
+        'the game log names the rival AI "%s" as the Japanese settings screen shows it',
+        (rival) => {
+            const vm = { runtime: { on: jest.fn(), emit: jest.fn() } };
+            const { getByTestId } = render(
+                <IntlProvider locale="ja" messages={ja}>
+                    <KoshienSettingsModal vm={vm} onRequestClose={jest.fn()} />
+                </IntlProvider>,
+            );
+            const select = getByTestId('koshien-settings-rival');
+            fireEvent.change(select, { target: { value: rival } });
+            const shownName = select.selectedOptions[0].textContent;
+            fireEvent.click(getByTestId('koshien-settings-save'));
+
+            new KoshienBlocks(vm.runtime).connectGame({ NAME: 'player1' });
+
+            const { strategy, journal } = vm.runtime.koshienMockState;
+            expect(strategy).toBe(rival);
+            expect(shownName).toBe(ja[`gui.koshienSettingsModal.rival${rival[0].toUpperCase()}${rival.slice(1)}`]);
+            expect(journal[0].text.split('相手AI: ')[1]).toBe(shownName);
+        },
+    );
 });
