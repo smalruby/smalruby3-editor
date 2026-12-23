@@ -24,7 +24,7 @@ const VALID_KINDS = ['EPIC', 'Issue'];
  * EPIC の流れ（#2385）の任意項目の値。epic-flow.js の HITL_KINDS / DECISION_KINDS と同じ
  * （contract.js は判断ロジックを持たないので、ここでは検証のために値の一覧だけを持つ）。
  */
-const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist'];
+const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
 const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
 
 /**
@@ -70,6 +70,31 @@ const OPTION_KEY_RE = /^[A-Za-z0-9_-]{1,16}$/;
 /** 1 回の hitl で出せる質問の数・1 問の選択肢の数の上限（モニターの 1 画面に収まる量） */
 const MAX_QUESTIONS = 10;
 const MAX_OPTIONS = 10;
+/**
+ * 選択肢の `recheck`（「Icebox に置き、N 日後に確かめ直す」・#4299）の日数の上限と、確かめ方の長さの上限。
+ * 長さは本文の `autopilot-recheck-what:` を読む側（recheck.js の parseRecheckDirective）と同じ 500 字。
+ */
+const RECHECK_OPTION_MAX_DAYS = 90;
+const RECHECK_OPTION_MAX_WHAT = 500;
+
+/**
+ * 選択肢の任意項目 `recheck: {days, what?}` を検証する（#4299）。選ぶと daemon が本文に
+ * `autopilot-recheck:`（今日から days 日後・JST）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にする。
+ * what は本文の 1 行になるので改行を許さない。
+ * @param {*} r
+ * @param {string} at
+ * @param {string[]} errors
+ */
+function recheckOptionErrors(r, at, errors) {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) { errors.push(`${at} must be an object {days, what?}`); return; }
+    if (!Number.isInteger(r.days) || r.days < 1 || r.days > RECHECK_OPTION_MAX_DAYS) {
+        errors.push(`${at}.days must be an integer 1..${RECHECK_OPTION_MAX_DAYS}`);
+    }
+    if (r.what != null && (typeof r.what !== 'string' || !r.what.trim() || /[\r\n]/.test(r.what)
+        || r.what.length > RECHECK_OPTION_MAX_WHAT)) {
+        errors.push(`${at}.what must be a non-empty single-line string (max ${RECHECK_OPTION_MAX_WHAT})`);
+    }
+}
 
 /**
  * `signal=hitl` の任意項目 `questions`（モニターで人間が選んで答える質問）を検証する。
@@ -109,6 +134,7 @@ function questionListErrors(qs) {
             return;
         }
         const keys = new Set();
+        let rechecks = 0;
         q.options.forEach((o, j) => {
             const oat = `${at}.options[${j}]`;
             if (typeof o !== 'object' || o === null) { errors.push(`${oat} must be an object`); return; }
@@ -117,21 +143,33 @@ function questionListErrors(qs) {
             else keys.add(o.key);
             if (typeof o.label !== 'string' || !o.label.trim()) errors.push(`${oat}.label must be a non-empty string`);
             if (o.desc != null && typeof o.desc !== 'string') errors.push(`${oat}.desc must be a string`);
+            if (o.recheck != null) { rechecks += 1; recheckOptionErrors(o.recheck, `${oat}.recheck`, errors); }
         });
+        if (rechecks > 1) errors.push(`${at}.options: at most one option may have recheck`);
         if (q.recommended != null && !keys.has(q.recommended)) errors.push(`${at}.recommended must be one of the option keys`);
     });
     return errors;
 }
 
-/** 頼み（`assist`）の種類: human = 人間にしかできない短い操作 / session = 人間と対話するセッションの AI と一緒に（#3821） */
-const VALID_ASSIST_KINDS = ['human', 'session'];
+/**
+ * 頼み（`assist`）の種類: human = 人間にしかできない短い操作 / session = 人間と対話するセッションの AI と一緒に（#3821）/
+ * host = コンテナだけではやらないほうがよい作業を、指示書でホストの Claude に頼む（#4239・`.claude/rules/host-handoff.md`）
+ */
+const VALID_ASSIST_KINDS = ['human', 'session', 'host'];
+/**
+ * ホストへの指示書のパス（共有の checkout の中・git の外の `notes/`）。名前は推測できない 16 進（`openssl rand -hex 8` 以上）。
+ * 決まった形だけを通すのは、Issue のコメントとホストへのプロンプトに worker の書いたパスをそのまま出すため。
+ */
+const HOST_INSTRUCTIONS_RE = /^notes\/host-handoff\/[0-9a-f]{16,64}\/INSTRUCTIONS\.md$/;
+const SHA256_RE = /^[0-9a-f]{64}$/;
 /** 頼みの文の上限（モニターの 1 行と Issue のコメントに出す量） */
 const MAX_ASSIST_TEXT = 1000;
 const MAX_ASSIST_STEPS = 10;
 
 /**
  * `signal=hitl` の任意項目 `assist`（worker が人間のサポートやセッションでの共同作業を頼む・#3821）を検証する。
- * 形: `{kind:'human'|'session', what, steps?:string[], verify?, doneSay?, estimateMin?, aheadDone?, fallback?}`。
+ * 形: `{kind:'human'|'session'|'host', what, steps?:string[], verify?, doneSay?, estimateMin?, aheadDone?, fallback?,
+ *   instructions?, sha256?}`。`instructions`（指示書のパス）と `sha256` は `kind:'host'` のときだけ書け、そのときは必須。
  * 状態は増やさない（Blocked + 🙋 のまま）ので、`hitlKind:"assist"` と対で書く（片方だけは不正）。
  * 質問（`questions`）とは一緒に出さない（モニターの札が 1 つに決まるように）。
  * @param {object} obj
@@ -161,6 +199,15 @@ function validateAssist(obj, errors) {
     }
     if (a.estimateMin != null && !(Number.isInteger(a.estimateMin) && a.estimateMin > 0)) {
         errors.push('assist.estimateMin must be a positive integer');
+    }
+    if (a.kind === 'host') {
+        if (typeof a.instructions !== 'string' || !HOST_INSTRUCTIONS_RE.test(a.instructions)) {
+            errors.push(`assist.instructions must match ${HOST_INSTRUCTIONS_RE} when kind=host`);
+        }
+        if (typeof a.sha256 !== 'string' || !SHA256_RE.test(a.sha256)) errors.push('assist.sha256 must be 64 lowercase hex chars when kind=host');
+    } else {
+        if (a.instructions != null) errors.push('assist.instructions is allowed only when kind=host');
+        if (a.sha256 != null) errors.push('assist.sha256 is allowed only when kind=host');
     }
 }
 
@@ -193,6 +240,30 @@ function validateFollowUps(obj, errors) {
             else errors.push(...questionListErrors(f.questions).map((e) => `${at}.${e}`));
         } else if (f.questions != null) {
             errors.push(`${at}.questions is allowed only when mode=ask`);
+        }
+    });
+}
+
+/** `learningDrafts[].ref` の形（learnings.js の LEARNING_DRAFT_REF_RE と同じ） */
+const LEARNING_DRAFT_REF_RE = /^(?:review|comment):\d{1,20}$/;
+
+/**
+ * 任意項目 `learningDrafts`（address-review が扱った人間の指摘を、下書きの学びとしてためる・#4512）を検証する。
+ * 形: `[{ref:'review:<id>'|'comment:<id>', text, areas?, reason?}]`。daemon が出どころ `address-review` でためる。
+ * @param {object} obj
+ * @param {string[]} errors
+ */
+function validateLearningDrafts(obj, errors) {
+    if (obj.learningDrafts == null) return;
+    if (!Array.isArray(obj.learningDrafts)) { errors.push('learningDrafts must be an array'); return; }
+    obj.learningDrafts.forEach((d, i) => {
+        const at = `learningDrafts[${i}]`;
+        if (typeof d !== 'object' || d === null || Array.isArray(d)) { errors.push(`${at} must be an object`); return; }
+        if (typeof d.ref !== 'string' || !LEARNING_DRAFT_REF_RE.test(d.ref)) errors.push(`${at}.ref must be like review:<id> or comment:<id>`);
+        if (typeof d.text !== 'string' || !d.text.trim()) errors.push(`${at}.text must be a non-empty string`);
+        if (d.reason != null && typeof d.reason !== 'string') errors.push(`${at}.reason must be a string`);
+        if (d.areas != null && !(Array.isArray(d.areas) && d.areas.every((a) => typeof a === 'string'))) {
+            errors.push(`${at}.areas must be an array of strings`);
         }
     });
 }
@@ -245,6 +316,7 @@ function validateResult(obj) {
     validateQuestions(obj, errors);
     validateAssist(obj, errors);
     validateFollowUps(obj, errors);
+    validateLearningDrafts(obj, errors);
     return { ok: errors.length === 0, errors };
 }
 
@@ -311,5 +383,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, RECHECK_OPTION_MAX_DAYS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

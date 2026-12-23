@@ -40,6 +40,7 @@ import ClassroomStatusIcon, {
     getPresenceStatus,
     getSubmissionStatus,
 } from './classroom-status-icon.jsx';
+import ClassroomStudentIntl from './classroom-student-intl.jsx';
 import ClassroomTab from './classroom-tab.jsx';
 import ErrorDisplay from './error-display.jsx';
 import LessonSeatTile, { lessonSeatMessages } from './lesson-seat-tile.jsx';
@@ -1395,10 +1396,14 @@ const TeacherClassDetail = ({
                                                 className={styles.assignmentPreviewStart}
                                                 data-testid="classroom-description-preview-lesson"
                                             >
-                                                <StudentAssignmentGoal
-                                                    dataTestId="classroom-description-preview-goal"
-                                                    lesson={descEditor.lessonDraft}
-                                                />
+                                                {/* #4211: in the student's own language (ja-Hira stays
+                                                    ja-Hira even though the teacher's screen is ja). */}
+                                                <ClassroomStudentIntl>
+                                                    <StudentAssignmentGoal
+                                                        dataTestId="classroom-description-preview-goal"
+                                                        lesson={descEditor.lessonDraft}
+                                                    />
+                                                </ClassroomStudentIntl>
                                             </div>
                                         ) : null}
                                     </React.Fragment>

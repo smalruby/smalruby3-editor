@@ -60,7 +60,8 @@
 ![「スプライトと背景を見る」を押したあと（コンソールを隠し、ステージとスプライト・背景の一覧を出す）](screenshots/0109-right-column-targets-1024x768.png)
 
 - **ルビータブを開くと**: いつも Ruby で見える（日本語タブで書いたプログラムは Ruby になる）。ふりがなは、ルビータブの設定（`smalruby:furiganaEnabled`）のまま。
-- **日本語タブからコード・コスチューム・音のタブに移っても**、日本語で書いている続きとして扱い、コードタブのブロックは日本語で書けるものだけに絞る（下の「ブロック制限の通知」）。ルビータブを開くか、コードタブの通知の「すべてのブロックを使う」を押すと戻る。日本語タブを開くと、また絞る。日本語タブを開くとプログラムを日本語に直せるかを確かめるが、確かめ終わる前にコードタブへ移っても日本語で書いている続きとして扱う（通知と絞り込みは消えない。直せなかったときだけ外す）。日本語タブの `表示する` / `入力する` でコンソール拡張機能が足されても、通知と絞り込みはそのまま。
+- **日本語タブを開いて何もせずに戻ったら**（開いたときの文を一度も書きかえず、実行もしていない）、ルビー・コード・コスチューム・音のどのタブへ移っても、ふつうのモードに戻す。コードタブのパレットは、日本語タブを開く前のカテゴリとスクロールの位置に戻り、右の列はコンソールを隠してステージに戻る。足されたコンソール拡張機能は残る。ページを日本語タブで開いたとき（`?tab=japanese`）とレッスンのあいだは、何もしなくても日本語のまま（決まりの正は [`../design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「何もせずに戻ったら日本語モードを抜ける」）。
+- **日本語タブで書きかえた・実行したあと、コード・コスチューム・音のタブに移っても**、日本語で書いている続きとして扱い、コードタブのブロックは日本語で書けるものだけに絞る（下の「ブロック制限の通知」）。ルビータブを開くか、コードタブの通知の「すべてのブロックを使う」を押すと戻る。日本語タブを開くと、また絞る。日本語タブを開くとプログラムを日本語に直せるかを確かめるが、確かめ終わる前にコードタブへ移っても日本語で書いている続きとして扱う（通知と絞り込みは消えない。直せなかったときだけ外す）。日本語タブの `表示する` / `入力する` でコンソール拡張機能が足されても、通知と絞り込みはそのまま。
 - 日本語タブは**日本語の表示（`ja` / `ja-Hira`）のときだけ**出す。ほかの言葉の表示では隠し、日本語タブにいたらルビータブに移る。
 - **レッスン**: レッスンの `allowDnclMode`（既定 false）が false のあいだは、日本語タブを押せない（薄く出し、ツールチップで「このレッスンでは日本語タブを使えません」）。日本語タブにいるときにそういうレッスンが始まったら、ルビータブに移る。DNCL のコースのチャレンジは日本語タブで始まる（`setupForChallenge` の既定が `tab: 'japanese'`。前の形の setup `tab: 'ruby', rubyMode: 'dncl'` も日本語タブを開く）。
 - **スマホ（MobileGui）**: 左のサイドレールのルビーの次に「日本語」を出す（日本語の表示のときだけ。レッスンで使えないときは押せない）。中身は PC と同じ。
@@ -132,14 +133,21 @@
 | 項目 | data-testid | 動き |
 |---|---|---|
 | 問題の約束を変える…（ツールバーが欄に入りきらないときだけ。下の区切りの上） | `ruby-toolbar-menu-problem-settings` | ツールバーの「変える」と同じポップアップを開く（下の「設定（冒頭の説明文）」） |
+| 行番号と罫線（約束を外しても、まだツールバーが入りきらないときだけ。区切りの上） | `ruby-toolbar-menu-rules`（`role="switch"`・読むモードのあいだは `aria-checked="true"`） | ツールバーの「行番号と罫線」のスイッチと同じ。つまみもツールバーのスイッチと同じ形で、入 / 切が分かる。押すとメニューを閉じる。キーボードでも、`⋯` を開いたあと Tab で届き、Enter / Space で切りかえられる（メニューを閉じる。読むモードを切ったときはフォーカスがエディタに入り、書くモードのまま続けて打てる。読むモードにしたときはフォーカスが `⋯` に戻る） |
 | 行番号と罫線つきでコピー | `ruby-toolbar-menu-copy-problem-form` | 上の「コピー」 |
 | ルビーに直したものを確認 | `ruby-toolbar-menu-preview` | ルビータブの「ルビースクリプトを確認」と同じ画面。画面の題はメニューと同じ「ルビーに直したものを確認」 |
 | 日本語のプログラムを保存（.txt） | `ruby-toolbar-menu-download-japanese` | エディタのテキスト（行番号と罫線を付けない形）を、**UTF-8** のテキストファイル `<作品の名前>_<スプライトの名前>_japanese.txt` に保存する。読み込みなおせるように、行番号と罫線は付けない |
 | 自動置換設定 | `ruby-toolbar-menu-auto-correct-settings` | ルビータブと同じ |
 
+どの項目も、キーボードで `⋯` を開いたあと Tab で届き（`role="menuitem"`）、Enter（押したとき）か Space（離したとき）で押せる。押すとメニューを閉じ、フォーカスは `⋯` に戻る（開いた画面があれば、その画面に移る）。ルビータブのメニューの項目も同じ。
+
 「ルビースクリプトを保存」と「クラスを挿入」は Ruby のための項目なので、日本語タブには出さない。ルビータブのメニューは変わらない。
 「問題の約束」はメニューに置かず、ツールバーの「自動置換」と「行番号と罫線」のあいだ（ルビータブではスプライトを選ぶ部品がある場所）から開く（下の「設定（冒頭の説明文）」）。メニューの中の見出しと項目では、とても大事な設定なのに何のことか分からなかったため。緑の帯（高さ 28px）ではなくツールバー（48px）に置くのは、「変える」を押せる高さを 44px 以上にするため。
 ツールバーが欄に入りきらないとき（1024×768 の iPad の横持ちで、ステージが中・大のときなど）だけは、いまの約束を緑の帯に文字で出し、変えるのはメニューの先頭の「問題の約束を変える…」から行う（帯に「変える」を置くと押せる高さが 28px になるため。メニューの項目は押せる高さを保てる）。
+
+**iPad の縦持ち（768×1024）**では、約束を外してもツールバーがまだ欄に入りきらない（「行番号と罫線」の文字が切れ、`⋯` が舞台の欄の下に隠れる）。そのときは「行番号と罫線」のスイッチもツールバーから外し、`⋯` メニューの「問題の約束を変える…」の下にスイッチの項目として出す。外す順は「問題の約束」→「行番号と罫線」で、欄が広がると逆の順に戻る（`toolbar-fit.js` の `nextFitLevel`。それぞれ外したときの中身の幅を覚えておき、欄がその幅に戻るとツールバーに戻す）。これで `⋯` はいつもツールバーの中に見え、日本語のプログラムの保存やコピーにも届く。834×1112・1024×768・1300×600 では「行番号と罫線」はツールバーに残る。ルビータブは外すのがスプライト切替だけで、変わらない。
+
+![iPad の縦持ちの日本語タブの ⋯ メニュー（「行番号と罫線」のスイッチの項目）](screenshots/0113-more-menu-rules-768x1024.png)
 
 ### ブロック制限の通知と、すべてのブロックに戻す導線
 
@@ -204,6 +212,27 @@
 | `dncl-code-tab-problem-heading` | span | 見出し（`⚠` + 数と i / N） |
 | `dncl-code-tab-problem-detail` | span | 何がいけないかと直し方 |
 | `dncl-code-tab-problem-next` | button | 「次へ」（2 つ以上のときだけ） |
+
+### 日本語のタブを押せなくする（日本語で書けない命令を使ったあと）
+
+日本語で書けない命令を使ったあとは、しばらく日本語のタブを押せなくする。押すとお知らせを出し、生徒が自分で選んで切りかえられるようにする。
+決まりの正は [`../design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「日本語のタブを押せなくする」（時刻の書き方・判定・読み書きする所の表）。ここでは画面での振る舞いだけを書く。
+
+![日本語のタブを押せないときのお知らせ（PC）](screenshots/0114-japanese-tab-locked-1280x800.png)
+
+![日本語のタブを押せないときのお知らせ（スマホのサイドレール）](screenshots/0115-japanese-tab-locked-mobile-844x390.png)
+
+- **押せなくなるとき**: 日本語モードで使えない拡張機能を足した、使えないブロックを置いた・クリックして実行した（パレットのブロックのクリックも数える）、ルビーのタブで使えない命令（例 `self.x = 3`）を書いてブロックになった、そのようなブロックの入った作品を開いた（日本語モードで作った作品は除く）。甲子園とコンソールは使えない拡張機能に数えない。
+- **押せるとき**: 使えない時刻が無いとき・その時刻から `JAPANESE_TAB_LOCK_MINUTES` 分たったとき（端末の時計を戻して未来になった時刻も数えない）。日本語のタブで文を書きかえた・実行したあと（開いただけでは数えない）。`?tab=japanese` で開いたとき・日本語モードを使うレッスンを開いたとき。日本語モードで作った作品（`extensionStorage.smalrubyJapaneseMode` の印）を開いたとき。お知らせの「それでも使う」を押したあと。使える時刻は使えない時刻より優先する。
+- **長さ**: 最後の操作から `JAPANESE_TAB_LOCK_MINUTES` 分（ビルドの値。既定 35）。`?japanese_tab_lock_minutes=0` で押せなくしない。
+- **お知らせ**: アラートの「お知らせ」（青）。文は「今は日本語タブは使えません」。ボタン「それでも使う」を押すと日本語のタブへ移り、使える時刻を書く（そのあとは押せる）。閉じるボタンがあり、10 秒で消える。ひらがなの表示（`ja-Hira`）でも同じ文をひらがなで出す。
+- **同じ関門を通る所**: PC のタブのクリックと矢印キー（ルビーのタブから → キー）、スマホのサイドレールとボトムタブ。日本語のタブにいるあいだにもう一度押したときは止めない。
+- レッスンが日本語を許さないときと Studuino モードは、これとは別に日本語のタブを押せなくする（`japaneseTabLocked`）。
+
+| data-testid | 要素 | 説明 |
+|---|---|---|
+| `japanese-tab-locked-alert` | span | お知らせの文 |
+| `japanese-tab-locked-switch-button` | button | 「それでも使う」 |
 
 ### 生成AI に相談
 
@@ -446,7 +475,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
 - `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、ツールバーのいまの約束と「変える」（`problem-settings-band-item.jsx`。ツールバーが欄に入りきらないときは、緑の帯に文字だけで出す）。下の「設定（冒頭の説明文）」
-- `packages/scratch-gui/src/components/ruby-toolbar/toolbar-fit.js` — 日本語タブのツールバーが欄に入りきるかを決める（`nextRulesInMenu`）。入りきらないときは「問題の約束」を緑の帯と `⋯` メニューへ移す
+- `packages/scratch-gui/src/components/ruby-toolbar/toolbar-fit.js` — 日本語タブのツールバーが欄に入りきるかを決める（`nextFitLevel`）。入りきらないときは「問題の約束」を緑の帯と `⋯` メニューへ移し、それでも入りきらないときは「行番号と罫線」のスイッチも `⋯` メニューへ移す（ルビーのタブも、真ん中のスプライト切替を外すのに同じしくみを使う。`docs/ruby-editor/README.md`）
 - `packages/scratch-gui/src/lib/dncl/dncl-download.js` — 「日本語のプログラムを保存（.txt）」のファイル名（`dnclTextFilename`）と中身（`dnclTextBlob`。UTF-8 のテキスト）
 
 #### UI / 状態管理
@@ -459,7 +488,10 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/editor-themes.js` — 日本語タブの紙の色の Monaco テーマ（色は `constants.js` の `JAPANESE_PAPER_COLOR` = トークン `$color-japanese-paper`）
 - `packages/scratch-gui/src/components/mobile-side-rail/mobile-side-rail.jsx` — スマホのサイドレールの「日本語」
 - `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）、コードタブで示す日本語にできないブロック（`codeTabProblems`）
+- `packages/scratch-gui/src/lib/dncl/dncl-project-mark.js` / `src/containers/dncl-project-mode-sync.jsx` — 日本語モードで作った作品の印（下の「作品の印」）。印を読み書きする純粋関数と、印を日本語で書いているかに合わせて書き、印のある作品を開いたら日本語のタブへ移すコンテナ（`gui.jsx` に Smalruby マーカー付きで置く）
 - `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
+- `packages/scratch-gui/src/lib/dncl/dncl-japanese-visit.js` — 日本語タブを開いてから何かしたか（書きかえ・実行）の記録と、離れるときに日本語モードを抜けるかの判定
+- `packages/scratch-gui/src/lib/dncl/dncl-palette-restore.js` — 日本語タブを開く前のパレットの場所（カテゴリと、その中のスクロール）を覚えて戻す計算（`containers/blocks.jsx` が使う）
 - `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナー（下に日本語にできないブロックの段を続ける）
 - `packages/scratch-gui/src/components/dncl-code-tab-problem/` / `src/containers/dncl-code-tab-problem.jsx` — 日本語にできないブロックの段（見出し・文・「次へ」）と、ブロックへ動かして光らせること・ブロックを消したら段を消すこと
 - `packages/scratch-gui/src/lib/dncl/dncl-code-tab-problems.js` — Ruby の誤りの行からスクリプトとブロックを探す・文言を選ぶ純粋関数（`scriptLines` / `codeTabProblems` / `findCulprit` / `problemWords`）
@@ -672,12 +704,39 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   - 日本語タブができる前は「ルビータブを日本語モードで開くか」の意味だった。同じ「最後に日本語で書いていた」の意味として読み続ける（移しかえはしない）。ただしルビータブはいつも Ruby で開く
 - `smalruby:furiganaEnabled` — ルビータブのふりがな（日本語タブを開いても変えない）
 - `smalruby:commandListOpen` — 命令一覧が開いているか（`'false'` のときだけ閉じて出す。はじめは開いている）
+- `smalruby:japaneseUsableAt` / `smalruby:japaneseUnusableAt` — 日本語のタブを押せるかを決める、使える時刻と使えない時刻（ミリ秒）。上の「日本語のタブを押せなくする」
+
+### 作品の印（日本語モードで作った作品）
+
+日本語モードで作った作品は、開くと日本語モードになり日本語のタブに移る（Studuino モードの作品が Studuino モードで開くのと同じ）。
+
+- **置き場**: 作品の `project.json` の `extensionStorage.smalrubyJapaneseMode`（値は `{"written": true}`）。Studuino モードの設定（`extensionStorage.smalrubotS1`）と同じ置き場。
+  - VM は `extensionStorage` を中身を問わずそのまま保存・読みこみする（scratch-vm の `sb3.js`。`test/unit/sb3_extension_storage.js` が確かめる）。作品の meta は保存のたびに VM が作り直すので、置けない。
+  - Scratch の読みこみ（scratch-parser の schema）は知らない上の段のキーを拒まないので、Scratch でも開ける。Scratch で保存し直すと印は消え、ふつうの作品になる。
+  - スモウルビーの Ruby の gem（`ruby/smalruby3`）は `project.json` を読まない。
+  - キーは拡張機能の ID ではない（日本語モードはコンソールを使わない作品もある）。ほかの拡張機能の ID とぶつからない名前にした。
+- **書く時**: 日本語で書いているあいだ（redux の `dnclMode` が true。日本語タブを開いたとき）。日本語で書いたまま印の無い作品（新しい作品・古い作品）を開いたときも、その作品に書く。保存のどの入口（コンピューター・Google ドライブ・クラスの提出）でも、VM の `extensionStorage` がそのまま保存される。
+- **消す時**: 日本語で書くのをやめたとき（`dnclMode` が false になる: ルビータブを開く・コードタブの「すべてのブロックを使う」・日本語にできなかった）。
+- **開く時**: 作品を VM に読みこんだとき（`PROJECT_LOADED`）。入口（コンピューターのファイル・Google ドライブ・URL・クラスの課題）はどれも VM に読みこむので、1 か所で見る。日本語のタブへ移るのは、コードタブから日本語のタブを押したときと同じ道で、日本語にできないブロックがあればコードタブ（ルビータブから開いたときはルビータブ）に留めて段で示す。そのとき日本語で書いていなければ印を消す（ふつうのモードで直して保存したあと、開くたびに段を出さないため）。日本語で書いたまま（コードタブの通知が残る）なら、日本語モードも印も残す。
+- **開かない時**（印は残す）: 日本語でない表示のとき・日本語を使わないレッスンの途中・Studuino モードの作品・もう日本語のタブにいるとき。
+  - レッスンの途中は、Studuino モードのような確かめのダイアログを出さず、ふつうに開く。日本語の作品はふつうのモードでも動き、レッスンを閉じる理由が無いため（日本語を使わないレッスンでは、もともと日本語のタブを押せない）。
+- 印の無い作品は、これまでどおりに開く（最後に日本語で書いていたか `smalruby:dnclMode` に従う）。
+
+| 場所 | 読む / 書く | 何をするか |
+|---|---|---|
+| `containers/dncl-project-mode-sync.jsx`（`dnclMode` が変わったとき） | 書く・消す | `dnclMode` に合わせる |
+| `containers/dncl-project-mode-sync.jsx`（`PROJECT_LOADED`） | 読む・書く | 印があれば日本語のタブへ移る。無ければ、日本語で書いているときだけ書く |
+| `containers/dncl-project-mode-sync.jsx`（日本語のタブへ移ろうとしたあと） | 消す | 日本語にできずに日本語のタブを離れ、日本語で書いていなければ消す |
+| scratch-vm の `serialization/sb3.js` | 読む・書く | `extensionStorage` をまるごと保存・読みこみ |
+| scratch-vm の `engine/runtime.js`（`dispose`） | 消す | 新しい作品で `extensionStorage` を空にする |
+| `lib/studuino-load-guard.js` | 読む（`smalrubotS1` だけ） | 影響しない |
 
 ### URL パラメータ
 
 - `?tab=japanese`（`ja` / `dncl` も同じ）— 日本語タブで開く
 - `?rubyMode=dncl`（`dnclv2` / `ja` / `japanese` も同じ）— 日本語で書いている状態で始める。`?tab=ruby&rubyMode=dncl`（日本語タブができる前のリンク）は日本語タブで開く。`tab` が無いときはコードタブでブロックを絞って始める
 - `?rubyMode=furigana` / `?rubyMode=ruby`、`?tab=ruby` — Ruby で始める（ふりがなはルビータブの表し方）
+- `?japanese_tab_lock_minutes=<分>` — 日本語のタブを押せなくする長さ（その画面のあいだだけ。`0` で押せなくしない）
 
 ## Block ↔ Ruby ↔ DNCL の変換マトリクス
 
@@ -948,7 +1007,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
-- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
 
 ## 関連ドキュメント

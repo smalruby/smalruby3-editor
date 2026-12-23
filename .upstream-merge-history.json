@@ -78,6 +78,18 @@
           "detail": "copy-webpack-plugin 6.4.1 -> 14.0.0 (4 packages), postcss-import 12 -> 17 / autoprefixer 9 -> 10 / postcss-simple-vars 5 -> 7 (postcss 7 -> 8), root npm 10 -> 12, scratch-svg-renderer jsdom 13 -> 30. Root overrides force the postcss plugins because scratch-webpack-configuration 3.1.2 still declares the old peer ranges. The gui webpack.config.js replaces the removed flatten option (marked)."
         }
       ]
+    },
+    {
+      "date": "2026-12-19",
+      "trackingIssue": "#4264",
+      "reason": "Security: clear Dependabot critical/high advisories in dev dependencies. Keep the newer versions and the overrides when merging upstream unless upstream has moved past them.",
+      "affectedAreas": [
+        {
+          "category": "INTENTIONAL KEEP: newer dev tool versions and format-message-cli overrides",
+          "files": ["package.json", "package-lock.json"],
+          "detail": "root npm 12.2.1 -> 12.2.3 (bundled undici 6.29.1), vite (vitest peer) 8.3.5 -> 8.4.4, hoisted tar 7.5.22 -> 7.5.24. Root overrides force flatted 3.4.4 and tmp 0.2.7 under format-message-cli 6.2.4 (its eslint 6 pulls flat-cache 2 -> flatted 2 and inquirer 7 -> external-editor -> tmp 0.0.33). Remove those overrides when format-message-cli no longer depends on eslint 6."
+        }
+      ]
     }
   ],
   "previousMerges": [

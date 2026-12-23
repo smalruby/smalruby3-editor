@@ -63,7 +63,10 @@ const MATERIAL = buildStatusMaterial({
 
 test('draftDataFromMaterial: テンプレートの形', () => {
     const d = draftDataFromMaterial(MATERIAL);
-    assert.equal(d.schema, 1);
+    assert.equal(d.schema, 2);
+    // 本文の番号のリンクの先（テンプレートの REPO_URL・#4485）
+    assert.equal(d.repoUrl, 'https://github.com/o/r');
+    assert.equal(draftDataFromMaterial({}).repoUrl, null);
     assert.equal(d.waits[0].label, '#11');
     assert.equal(d.epics[0].n, 10);
     assert.equal(d.epics[0].stageLabel, '実装');

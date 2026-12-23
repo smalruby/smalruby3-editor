@@ -1,6 +1,14 @@
 <!DOCTYPE html>
-<html>
+<!-- === Smalruby: Start of page language === -->
+<html lang="<%= htmlWebpackPlugin.options.editorPage.lang %>">
+<!-- === Smalruby: End of page language === -->
   <head>
+    <!-- === Smalruby: Start of base URL of the English editor === -->
+    <!-- /en/ は / と同じエディター。相対の URL（gui.js・static/ など）を一つ上のフォルダから読む（scripts/editor-head.cjs） -->
+    <% if (htmlWebpackPlugin.options.editorPage.baseHref) { %>
+    <base href="<%= htmlWebpackPlugin.options.editorPage.baseHref %>">
+    <% } %>
+    <!-- === Smalruby: End of base URL of the English editor === -->
     <% if (htmlWebpackPlugin.options.gtm_id) { %>
     <!-- Google Tag Manager -->
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
@@ -24,6 +32,10 @@
     <meta name="google" value="notranslate">
     <link rel="shortcut icon" href="static/favicon.ico">
     <title><%= htmlWebpackPlugin.options.title %></title>
+    <!-- === Smalruby: Start of search and share meta === -->
+    <!-- 検索とリンクの共有のための説明・canonical・hreflang・OGP・JSON-LD（scripts/editor-head.cjs）。決まりの正は docs/seo/README.md -->
+    <%= htmlWebpackPlugin.options.editorSearchHead %>
+    <!-- === Smalruby: End of search and share meta === -->
     <style type="text/css">
         <!--
         .ruby-error {

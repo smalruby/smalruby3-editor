@@ -10,7 +10,11 @@ import {manualUpdateProject} from '../reducers/project-state';
 // === Smalruby: Start of classroom session expired ===
 import {openClassroomModal, openTeacherModal, requestRelogin} from '../reducers/classroom';
 import {closeAlertsWithId} from '../reducers/alerts';
+import ClassroomTeacherIntl from './classroom-teacher-intl.jsx';
 // === Smalruby: End of classroom session expired ===
+// === Smalruby: Start of Japanese tab lock ===
+import {switchToJapaneseAnyway} from '../lib/japanese-tab-lock-guard.js';
+// === Smalruby: End of Japanese tab lock ===
 
 class Alert extends React.Component {
     constructor (props) {
@@ -18,7 +22,8 @@ class Alert extends React.Component {
         bindAll(this, [
             'handleOnCloseAlert',
             'handleOnReconnect',
-            'handleOnRejoin' // === Smalruby: classroom session expired ===
+            'handleOnRejoin', // === Smalruby: classroom session expired ===
+            'handleOnSwitchToJapanese' // === Smalruby: Japanese tab lock ===
         ]);
     }
     handleOnCloseAlert () {
@@ -34,6 +39,12 @@ class Alert extends React.Component {
         this.handleOnCloseAlert();
     }
     // === Smalruby: End of classroom session expired ===
+    // === Smalruby: Start of Japanese tab lock ===
+    handleOnSwitchToJapanese () {
+        // switchToJapaneseAnyway closes this notice with its id
+        this.props.onSwitchToJapanese();
+    }
+    // === Smalruby: End of Japanese tab lock ===
     render () {
         const {
             closeButton,
@@ -48,8 +59,23 @@ class Alert extends React.Component {
             showDownload,
             showReconnect,
             showRejoin, // === Smalruby: classroom session expired ===
-            showSaveNow
+            showSaveNow,
+            showSwitchToJapanese // === Smalruby: Japanese tab lock ===
         } = this.props;
+        // === Smalruby: Start of classroom session expired ===
+        // The teacher's login-expired alert is part of the teacher screen: shown in ja even when the
+        // editor is ja-Hira, like the other teacher screens (ClassroomTeacherIntl, #3750).
+        if (showRejoin === 'teacher' && !this.props.inTeacherIntl) {
+            return (
+                <ClassroomTeacherIntl>
+                    <Alert
+                        {...this.props}
+                        inTeacherIntl
+                    />
+                </ClassroomTeacherIntl>
+            );
+        }
+        // === Smalruby: End of classroom session expired ===
         return (
             <SB3Downloader>{(_, downloadProject) => (
                 <AlertComponent
@@ -64,6 +90,10 @@ class Alert extends React.Component {
                     showReconnect={showReconnect}
                     showRejoin={showRejoin}
                     showSaveNow={showSaveNow}
+                    /* === Smalruby: Start of Japanese tab lock === */
+                    showSwitchToJapanese={showSwitchToJapanese}
+                    onSwitchToJapanese={this.handleOnSwitchToJapanese}
+                    /* === Smalruby: End of Japanese tab lock === */
                     onCloseAlert={this.handleOnCloseAlert}
                     onDownload={downloadProject}
                     onReconnect={this.handleOnReconnect}
@@ -95,8 +125,11 @@ const mapDispatchToProps = dispatch => ({
         } else {
             dispatch(openClassroomModal());
         }
-    }
+    },
     // === Smalruby: End of classroom session expired ===
+    // === Smalruby: Start of Japanese tab lock ===
+    onSwitchToJapanese: () => switchToJapaneseAnyway(dispatch)
+    // === Smalruby: End of Japanese tab lock ===
 });
 
 Alert.propTypes = {
@@ -106,6 +139,7 @@ Alert.propTypes = {
     extensionName: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
     iconSpinner: PropTypes.bool,
     iconURL: PropTypes.string,
+    inTeacherIntl: PropTypes.bool, // === Smalruby: classroom session expired === (already in ClassroomTeacherIntl)
     index: PropTypes.number,
     level: PropTypes.string.isRequired,
     message: PropTypes.string,
@@ -116,7 +150,11 @@ Alert.propTypes = {
     showDownload: PropTypes.bool,
     showReconnect: PropTypes.bool,
     showRejoin: PropTypes.string, // === Smalruby: classroom session expired === ('student' | 'teacher')
-    showSaveNow: PropTypes.bool
+    showSaveNow: PropTypes.bool,
+    // === Smalruby: Start of Japanese tab lock ===
+    onSwitchToJapanese: PropTypes.func,
+    showSwitchToJapanese: PropTypes.bool
+    // === Smalruby: End of Japanese tab lock ===
 };
 
 export default connect(
