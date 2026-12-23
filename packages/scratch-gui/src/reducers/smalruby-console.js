@@ -58,8 +58,9 @@ const reducer = function (state, action) {
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
         case ADD_WARNING: {
-            // The same warning (the same check on the same line) is one row in a run: it is
-            // counted again instead of added (D3). The lines are cleared when a run starts.
+            // The same warning (the same check on the same line, stopped there or gone on) is one
+            // row in a run: it is counted again instead of added (D3). The lines are cleared when
+            // a run starts.
             const index = state.lines.findIndex(
                 (line) => line.kind === CONSOLE_LINE_KINDS.warning && line.key === action.warning.key,
             );
@@ -124,7 +125,7 @@ const addSmalrubyConsoleLine = (text, kind = CONSOLE_LINE_KINDS.output) => ({
 /**
  * Add a runtime warning of the Japanese mode, or count it again when its row is there.
  * @param {object} warning - The warning.
- * @param {string} warning.key - The key of the row (the check and the line).
+ * @param {string} warning.key - The key of the row (the check, the line and whether it stopped there).
  * @param {string} warning.text - The words.
  * @param {?number} [warning.line] - The line of the editor (null when not known).
  * @param {?string} [warning.label] - The line number as the editor shows it, like `(4)`.
