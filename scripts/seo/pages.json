@@ -6,6 +6,7 @@
     ],
     "pages": [
         { "path": "/", "source": "packages/scratch-gui/src/playground/index.ejs" },
+        { "path": "/en/", "source": "packages/scratch-gui/src/playground/index.ejs" },
         { "path": "/about.html", "source": "packages/scratch-gui/pages/about.html" },
         { "path": "/assignments/", "source": "assignments/index.html" },
         { "path": "/assignments/es/", "source": "assignments/es/index.html" },

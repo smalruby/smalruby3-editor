@@ -16,6 +16,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | URL | ページ | 狙う語（日本語） | 狙う語（英語） | 着地の考え方 |
 |---|---|---|---|---|
 | `/` | エディター | スモウルビー、Smalruby、Ruby プログラミング 無料 ブラウザ | Smalruby, Ruby block programming | 名前で探した人。すぐ使えるエディターへ |
+| `/en/` | エディター（英語の入口） | — | Smalruby, Ruby block programming, blocks to Ruby | 英語圏で名前を探した人。中身は `/` と同じエディターで、画面は英語が既定 |
 | `/about.html` | スモウルビーの紹介 | 中学校 プログラミング 教材、技術科 プログラミング ソフト、Ruby ふりがな、DNCL 練習 | Ruby for kids, block to text programming | 道具を比べている先生。特長と使い方の紹介 |
 | `/assignments/` | 標準課題（先生向けの入口） | プログラミング 授業 指導案、プログラミング ワークシート 無料、評価規準 プログラミング | free programming lesson plans | 授業の素材を探している先生 |
 | `/assignments/es/` | 標準課題（小学校） | 小学校 プログラミング 授業 指導案、小学校 プログラミング ワークシート | elementary programming lessons | 小学校の先生 |
@@ -31,7 +32,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | `/guide/artec-robo/` | アーテックロボの使い方 | アーテックロボ プログラミング、Studuino Ruby、Studuino ブラウザ、計測・制御 ライントレーサー | Studuino Ruby | アーテックロボを授業で使う技術科の先生 |
 | `/mesh-self-sensor.html` | メッシュの変更のお知らせ | スモウルビー メッシュ センサーの値 | — | 使っている先生への知らせ |
 
-- 英語の語は、いまは英語のページが無いので、GitHub の英語の README（`docs/github-presence/`）が受ける。英語のページを作るときに、この表を直す。
+- 英語の語は、エディターの英語の入口（`/en/`）と、smalruby.jp/en/（英語の紹介のページ）・GitHub の英語の README（`docs/github-presence/`）が受ける。smalruby.app に英語の紹介のページは作らない。
 - 語は「先生が検索の箱に打つ言葉」で選ぶ。学習指導要領の項目名（D(2)・D(3)・情報I）と、教材の種類（指導案・ワークシート・評価規準）を組み合わせる。
 
 ### 載せないページ
@@ -57,7 +58,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 
 | もの | 決まり |
 |---|---|
-| `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`）はタブの名前を兼ねるので `Smalruby` のまま（説明と OGP で日本語の名前を出す）、`/about.html` はサイトの名前を前に置く |
+| `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`・`/en/`）は下の「エディターの日本語と英語のページ」の題名、`/about.html` はサイトの名前を前に置く |
 | `meta description` | 120 字くらいまで。「誰の・何のページか」と「何ができるか」を 1〜2 文で。検索の結果の説明に出る |
 | `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように） |
 | OGP | `og:title`・`og:description`・`og:type`（`website` か `article`）・`og:url`（canonical と同じ）・`og:image`・`og:site_name`（`スモウルビー`）・`og:locale`（`ja_JP`）。`twitter:card` は `summary` |
@@ -67,7 +68,34 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 - OGP の tag は **`scripts/seo/meta.mjs` の `seoMeta`** が作る。標準課題（`assignments/src/pages/build.mjs`・`assignments/src/unit-page.mjs`）と
   学校で導入する（`school/src/build.mjs`）・使い方（`guide/src/build.mjs`）の生成スクリプトが使う。共有のときの画像は `https://smalruby.app/assets/hatti-greeting.png`（`about.html` と同じ）。
 - 標準課題の題名・説明と、先生用の単元のページの構造化データ（schema.org の `LearningResource`・JSON-LD）は `assignments/src/search.mjs` が目録から作る（決まりは [`docs/standard-assignments/README.md`](../standard-assignments/README.md) の「題名と説明（検索の語）」）。
-- 手で書いたページ（`packages/scratch-gui/pages/about.html`・`mesh-self-sensor.html`）とエディター（`src/playground/index.ejs`・マーカー `search and share meta`）は、同じ tag を手で書く。
+- 手で書いたページ（`packages/scratch-gui/pages/about.html`・`mesh-self-sensor.html`）は、同じ tag を手で書く。
+  エディターは `packages/scratch-gui/scripts/editor-head.cjs` が作る（下の「エディターの日本語と英語のページ」）。
+
+### エディターの日本語と英語のページ
+
+smalruby.app を検索するのは、ほぼ日本の子ども・先生。そこで、エディターの検索の結果は日本語にし、英語圏の人には英語の結果を出す。
+日本語のページと英語のページを別の URL にして `hreflang` で結ぶ（Google が言語ごとに出し分ける決まった方法）。
+
+| | 日本語のページ | 英語のページ |
+|---|---|---|
+| URL | `https://smalruby.app/`（`index.html`） | `https://smalruby.app/en/`（`en/index.html`） |
+| `<html lang>` | `ja` | `en` |
+| `<title>` | `スモウルビー（Smalruby）｜学校の授業で使える無料のプログラミング`。日本語の名前を前に置き、タブでも「スモウルビー」が見える | smalruby.jp/en/ の題名と同じ |
+| `meta description` | 授業で使うこと・無料・インストールとログインが要らないこと・作っている団体 | smalruby.jp/en/ の説明と同じ |
+| OGP | `og:locale` は `ja_JP`、`og:locale:alternate` は `en_US`。`og:site_name` は `スモウルビー` | `og:locale` は `en_US`、`og:locale:alternate` は `ja_JP`。`og:site_name` は `Smalruby` |
+| 構造化データ（JSON-LD） | `WebSite`（`name` が `スモウルビー`・`alternateName` が `Smalruby`）・`WebApplication`・`Organization`（NPO 法人 Ruby プログラミング少年団・`https://smalruby.jp/`） | `WebSite`（`name` が `Smalruby`）・`WebApplication`・`Organization`（`url` は `https://smalruby.jp/en/`。詳しい英語の紹介はそこにある） |
+| 画面の言語 | ブラウザの言語か `?locale=`（これまでどおり） | `?locale=` が無ければ英語（ブラウザが日本語でも）。`src/lib/detect-locale.js` |
+
+- **hreflang** は両方のページに同じものを書く: `ja` → `/`、`en` → `/en/`、`x-default` → `/en/`（日本語でも英語でもない人には英語）。
+- **英語の題名と説明文の正は smalruby.jp/en/**（英語の紹介のページ。smalruby.jp はホストの作業）。そちらの文を変えたら、`editor-head.cjs` の英語の文もそろえる。
+  `smalruby.app/en/` には紹介の文を書かない（エディターの入口だけ）。
+- `WebApplication` は `applicationCategory` が `EducationalApplication`・`isAccessibleForFree` が true・`offers` が 0 円。
+- 他社の商標（ブロックのエディターの元になった製品の名前）は、どちらの言語の題名・説明・構造化データにも出さない。
+- 作り: 同じテンプレート（`src/playground/index.ejs`）から HtmlWebpackPlugin で 2 つのページを出す（`webpack.config.js` のマーカー `Japanese and English editor pages`）。
+  題名・説明・hreflang・OGP・JSON-LD は `packages/scratch-gui/scripts/editor-head.cjs` が作り、`index.ejs` のマーカー `search and share meta` に入る。
+  `/en/` のページは `<base href="../">` を持ち、`gui.js`・`static/`・`chunks/` などの相対の URL を一つ上のフォルダ（本番は直下、プレビューは `preview.smalruby.app/<slug>/`）から読む。
+  ビルドの id の `<meta>` は `scripts/build-id.mjs` が両方のページに書く。
+- 本番の配信は、フォルダの URL（`/en/`）で `en/index.html` を返すので、配信（infra）は変えない。
 
 ## sitemap と robots.txt
 
@@ -122,4 +150,6 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 | `scripts/seo/sitemap.mjs` | `sitemap.xml`・`robots.txt` を作る（`--check` で確かめる） |
 | `scripts/seo/meta.mjs` | OGP と Twitter のカードの tag を作る `seoMeta` |
 | `packages/scratch-gui/pages/sitemap.xml`・`robots.txt` | 作ったもの。smalruby.app の直下に出る |
+| `packages/scratch-gui/scripts/editor-head.cjs` | エディターの日本語と英語のページの題名・説明・hreflang・OGP・JSON-LD |
 | `packages/scratch-gui/test/unit/seo-pages.test.js` | 一覧・sitemap・robots.txt・各ページの `<head>`・GTM の置き場・この README の表を確かめる |
+| `packages/scratch-gui/test/unit/editor-head.test.js` | エディターの 2 つのページの head と、テンプレート・webpack の組み立てを確かめる |
