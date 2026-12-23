@@ -738,6 +738,8 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 コース id は `kotoba-yosou-ai`、文言は `lm.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。
 いまはレッスン 0（じゅんびチェック）とレッスン 1〜5 が入っている（全部・17 のチャレンジ。レッスン 0 は数えない）。
 
+![レッスン表の「アプリ・ゲーム」に並んだ「ことばを予想する AI をつくろう」（教科・学年の印「情報・中学 3 年生〜」。このコースだけ開いたところ・1300×600）](screenshots/1110-lm-lessons-library-1300x600.png)
+
 レッスン 0「始める前に」（`lm-l0`・`warmup`。ja-Hira「はじめる まえに」、en "Before You Start"）は、チャレンジ
 `lm-l0-readiness`「じゅんびチェック」1 つ（下の「じゅんびチェック」。このコースだけをやる学校もあるため付ける）。コースの土台
 （`baseChallenges`）は「きょうからプログラマー」の 4 つで、問いのプログラムはそのチャレンジの答えと同じネコ（ステージ）のプログラム。
@@ -3229,6 +3231,7 @@ partner: {
 | `screenshots/1107-lm-readiness-check-wrong-1300x600.png` | ことばを予想する AI のじゅんびチェック（くり返しの問いをまちがえて、正しい答えと解説が出たところ） |
 | `screenshots/1108-lm-readiness-result-recommended-1300x600.png` | ことばを予想する AI のじゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ） |
 | `screenshots/1109-lm-readiness-offer-1300x600.png` | ことばを予想する AI 1-1 をはじめて開いたときの「先にじゅんびチェックをする？」 |
+| `screenshots/1110-lm-lessons-library-1300x600.png` | レッスン表の「アプリ・ゲーム」に並んだ「ことばを予想する AI をつくろう」（教科・学年の印つき。このコースだけ開き、ほかはたたんである） |
 
 ### チャレンジ 9〜11 のメモ
 
