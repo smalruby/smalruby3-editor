@@ -26,7 +26,8 @@ const findBlockId = (args, util) => {
 /**
  * The Ruby markers in a comment. A comment of the student can be on the same block, so
  * only the lines that start with `@ruby:` are read; markers on one line are joined with
- * `,` or a space (the same reading as `ruby-markers.js` of scratch-gui).
+ * `,` or a space. `ruby-markers.js` of scratch-gui reads them the same way, except that it
+ * does not split a marker whose value is program text (`@ruby:symbol:...`): none is looked up here.
  * @param {?object} comment - The comment.
  * @returns {Array<string>} The markers.
  */

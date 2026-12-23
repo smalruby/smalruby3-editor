@@ -96,8 +96,8 @@ const describe = (value, kind) => `${kind === RubyKind.STRING ? '文字' : '数'
 const checkJoin = (args) => {
     const left = args.STRING1;
     const right = args.STRING2;
-    // `x.to_s` is made into "join (x) ()" with a marker the runtime cannot see:
-    // never stop a join with a blank side.
+    // `x.to_s` is made into "join (x) ()", which Ruby runs fine, and a student builds
+    // the same blocks without a marker: never stop a join with a blank side.
     if (left === '' || right === '') {
         return null;
     }
