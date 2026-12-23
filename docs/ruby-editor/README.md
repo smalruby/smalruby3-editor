@@ -317,7 +317,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   入れてから Ruby ではどうなるかを続ける（例: 「@list[5]: 添字 5 は範囲の外です。…ここで止めました。止めたのはルビーのタブで
   実行したからで、Ruby ではここで止まりません。Ruby では nil になります。IndexError は、Ruby の fetch で範囲の外を指したときの例外です。」）。
   配列の範囲の外の `IndexError` は、Ruby の `[]` ではなく `fetch` の例外なので、そのことを一言添える。
-  Ruby でも止まるもの（整数を 0 で割る・配列の添字が文字列・計算に文字列・`.floor`・負の数の平方根・配列の先頭より前への置きかえと挿入）
+  Ruby でも止まるもの（整数を 0 で割る・配列の添字が文字列・計算に文字列（`"abc" - 1`・`1 + "abc"` など。`"abc" * 2`・`"abc" % 2`・`"abc" + "x"` は止まらないので、一言と Ruby の結果を入れる）・`.floor`・負の数の平方根・配列の先頭より前への置きかえと挿入）
   には、この一言を入れない（`describeRubyViolation` の `rubyStops`）。
   数として読めない文字列の 0 割りも Ruby で止まる（`"abc" / 0` は文字列に `/` が無いので `NoMethodError`、`7 / "abc"` は `TypeError`）ので、
   この一言を入れずに「Ruby では文字列に / は無く、NoMethodError で止まります。」などを続ける。`"abc" % 0` は Ruby では文字列の書式（`format`）になって
@@ -337,7 +337,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   | C1 ハッシュの無いキー（`@h[:x]`） | `KeyError`（Ruby の `fetch` の例外。止めたときの文に「KeyError は、Ruby の fetch で無いキーを指したときの例外です。」を添える）。ハッシュを一度も入れていない変数は、値を入れるブロック（`@a = 5`）があれば `TypeError`、無ければ（nil）`NoMethodError` | `key not found: :x`。nil は `undefined method '[]' for nil` |
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
   | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity）。割られる数が数でない文字列の `/` は `NoMethodError`（`%` は `RuntimeError`。Ruby の `"abc" % 0` は書式で `"abc"`）、割る数が数でない文字列は `TypeError`。割られる数が真偽値は `/`・`%` とも `NoMethodError`、割る数が真偽値（false）は `TypeError`。Infinity・NaN の数は小数と同じ `RuntimeError` | `divided by 0`。文字列の `/` は `undefined method '/' for an instance of String`、割る数が文字列は `String can't be coerced into Integer`（割られる数が小数なら `Float`）。真偽値は `undefined method '/' for true`・`false can't be coerced into Integer` |
-  | C4 計算に数でない文字列 | `TypeError` | — |
+  | C4 計算に数でない文字列 | 演算子と文字列の側で違う。左が文字列の `-`・`/` は `NoMethodError`。右だけが文字列（`1 + "abc"`・`2 * "abc"`）、`"abc" + 1`、`"abc" * "x"` は `TypeError`。`"abc" * 2`（くり返し）・`"abc" % 2`（書式）・`"abc" + "x"`（つなぐ）は Ruby では止まらないので `RuntimeError`。`"abc" * -1` は `ArgumentError`、Infinity・NaN 回は `FloatDomainError`。`%` の入った文字列の `"50%" % 2` は止まるかが中身で変わるので、止まるとも止まらないとも書かず `RuntimeError` | `undefined method '-' for an instance of String`、`String can't be coerced into Integer`（左が小数なら `Float`）、`"abc" + 1` は `no implicit conversion of Integer into String`、`"abc" * "x"` は `no implicit conversion of String into Integer`、`"abc" * -1` は `negative argument` |
   | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
   | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
   | C7 `rand(n)` の n が 1 以上の整数でない | `RuntimeError`（Ruby の `rand(n)` は止まらない） | — |

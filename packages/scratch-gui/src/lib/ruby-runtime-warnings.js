@@ -197,6 +197,27 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode: Ruby does not read a string as a number in a calculation (check C3, C4)',
     },
+    rubyTextNoMethodError: {
+        id: 'gui.rubyRuntimeWarning.rubyTextNoMethodError',
+        defaultMessage:
+            'In Ruby, a string has no {method}, and it stops with NoMethodError. To calculate, make it a number with .to_i or .to_f.',
+        description:
+            'Added to a runtime warning of the Ruby mode: a string of Ruby has no - and /, such as "abc" - 1 (check C4)',
+    },
+    rubyTextResult: {
+        id: 'gui.rubyRuntimeWarning.rubyTextResult',
+        defaultMessage:
+            'In Ruby, {operation, select, multiply {* repeats a string} mod {% puts a value into a string} other {+ joins strings}}{known, select, yes {, so it is {ruby}} other {}}. To calculate, make it a number with .to_i or .to_f.',
+        description:
+            'Added to a runtime warning of the Ruby mode: what Ruby gives for "abc" * 2, "abc" % 2 (format) and "abc" + "x", where it does not stop. known is no when the string has a % in it, so the result is not told (check C4)',
+    },
+    rubyTextRepeatError: {
+        id: 'gui.rubyRuntimeWarning.rubyTextRepeatError',
+        defaultMessage:
+            'In Ruby, a string cannot be repeated {count} times, and it stops with {exception}. To calculate, make it a number with .to_i or .to_f.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby stops when a string is repeated a negative or endless number of times, such as "abc" * -1 (check C4). exception is the name of the exception',
+    },
     rubyToI: {
         id: 'gui.rubyRuntimeWarning.rubyToI',
         defaultMessage: 'In Ruby, it reads the digits at the start and gives {ruby}.',
@@ -523,6 +544,9 @@ DESCRIBERS.listLimit = (event, { targets, version }) => {
     };
 };
 
+/** What Ruby says when the program stops at a check that Ruby does not stop at (`raise "..."`). */
+const RUNTIME_ERROR = { name: 'RuntimeError', message: null };
+
 /** The operators of the calculation blocks, as Ruby writes them. */
 const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '%' };
 
@@ -621,6 +645,85 @@ DESCRIBERS.divisionByZero = (event) => {
     };
 };
 
+/** The most characters of a string that a warning shows as what Ruby gives (`"abc" * 1000`). */
+const RUBY_TEXT_LIMIT = 30;
+
+/**
+ * A string Ruby gives, in quotes and cut when it is long.
+ * @param {string} text - The string (its start is enough when it is long).
+ * @returns {string} The string to show.
+ */
+const shownRubyText = (text) =>
+    text.length > RUBY_TEXT_LIMIT ? rubyQuote(`${text.slice(0, RUBY_TEXT_LIMIT)}…`) : rubyQuote(text);
+
+/**
+ * What Ruby does with a calculation that has a string which is not a number (C4). It differs by the
+ * operator and the side: a string has no `-` and `/`, but `*` repeats it, `%` is format and `+` joins strings.
+ * @param {object} values - The values of the violation.
+ * @param {string} values.operation - The calculation (`add`, `subtract`, `multiply`, `divide`, `mod`).
+ * @param {*} values.left - The value on the left.
+ * @param {*} values.right - The value on the right.
+ * @param {Array<string>} values.notNumber - The sides that are a string not a number (`left`, `right`).
+ * @returns {object} The `note`, `rubyStops` and `exception` (what the run of the Ruby tab tells).
+ */
+const rubyTextCalculation = ({ operation, left, right, notNumber }) => {
+    const stops = (name, message, note = { message: messages.rubyTextNotNumber, values: {} }) => ({
+        note,
+        rubyStops: true,
+        exception: { name, message },
+    });
+    const goesOn = (ruby) => ({
+        note: { message: messages.rubyTextResult, values: { operation, known: 'yes', ruby: shownRubyText(ruby) } },
+        rubyStops: false,
+        exception: RUNTIME_ERROR,
+    });
+    // The class of a value in the words of Ruby (true and false are told by themselves).
+    const kindOf = (value) => {
+        if (typeof value === 'boolean') return String(value);
+        return isRubyInteger(value) ? 'Integer' : 'Float';
+    };
+    const isRightText = notNumber.includes('right');
+    if (!notNumber.includes('left')) {
+        // true and false on the left are not told apart yet (issue #4187).
+        if (typeof left === 'boolean') return stops('TypeError', null);
+        return stops('TypeError', `String can't be coerced into ${kindOf(left)}`);
+    }
+    if (operation === 'add') {
+        if (isRightText) return goesOn(`${left}${right}`);
+        return stops('TypeError', `no implicit conversion of ${kindOf(right)} into String`);
+    }
+    if (operation === 'mod') {
+        if (!left.includes('%')) return goesOn(left);
+        // `"%d" % 2` is "2" but `"50%" % 2` stops: `rubyStops` keeps the words from saying that Ruby goes on.
+        return {
+            note: { message: messages.rubyTextResult, values: { operation, known: 'no', ruby: '' } },
+            rubyStops: true,
+            exception: RUNTIME_ERROR,
+        };
+    }
+    if (operation === 'multiply') {
+        if (isRightText || typeof right === 'boolean') {
+            return stops('TypeError', `no implicit conversion of ${isRightText ? 'String' : right} into Integer`);
+        }
+        const count = Math.trunc(Number(right));
+        if (count < 0 || !Number.isFinite(count)) {
+            const isFinite = Number.isFinite(count);
+            const name = isFinite ? 'ArgumentError' : 'FloatDomainError';
+            return stops(name, isFinite ? 'negative argument' : String(count), {
+                message: messages.rubyTextRepeatError,
+                values: { count: String(right), exception: name },
+            });
+        }
+        // Only as many as are shown: the count can be very large.
+        return goesOn(left.repeat(Math.min(count, RUBY_TEXT_LIMIT + 1)));
+    }
+    const method = OPERATORS[operation];
+    return stops('NoMethodError', `undefined method '${method}' for an instance of String`, {
+        message: messages.rubyTextNoMethodError,
+        values: { method },
+    });
+};
+
 DESCRIBERS.textInCalculation = (event, { targets, version }) => {
     const { left, right, notNumber } = event.values;
     const target = targets.target;
@@ -639,8 +742,7 @@ DESCRIBERS.textInCalculation = (event, { targets, version }) => {
         message: messages.textInCalculation,
         values: { count: shown.length === 2 ? 'two' : 'one', first: shown[0], second: shown[1] || '' },
         expression: calculationText(event.values),
-        note: { message: messages.rubyTextNotNumber, values: {} },
-        rubyStops: true,
+        ...rubyTextCalculation(event.values),
     };
 };
 
@@ -1054,9 +1156,6 @@ const rubyRuntimeWarningText = (described, intl, { stopped = false } = {}) => {
     return text;
 };
 
-/** What Ruby says when the program stops at a check that Ruby does not stop at (`raise "..."`). */
-const RUNTIME_ERROR = { name: 'RuntimeError', message: null };
-
 /**
  * The exception a run of the Ruby tab tells when it stops at a warning: the exception of Ruby for the same
  * kind of mistake (`ZeroDivisionError`, `IndexError`, ...) and what Ruby says with it, so that the
@@ -1122,7 +1221,7 @@ const rubyExceptionOf = (described) => {
             // A decimal does not stop: `7.5 / 0` of Ruby is Infinity.
             return described.rubyStops ? { name: 'ZeroDivisionError', message: 'divided by 0' } : RUNTIME_ERROR;
         case 'C4':
-            return { name: 'TypeError', message: null };
+            return described.exception;
         case 'C5':
             if (described.expression && described.expression.endsWith('.floor')) {
                 return { name: 'NoMethodError', message: "undefined method 'floor' for an instance of String" };
