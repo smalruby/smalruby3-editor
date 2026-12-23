@@ -326,6 +326,59 @@ describe('standard assignments (assignments/)', () => {
 
     // ワークシートには、Google スライドに直せる PowerPoint（.pptx）も添える。Google Classroom の「生徒ごとにコピーを作成」で
     // 配り、生徒が Chromebook で書きこめるように。1 ページ = 1 枚のスライド（assignments/src/worksheet-slides.mjs）
+    // 生徒用の .pptx の欄は、原本の書く所と合わせる。Google スライドで開いて見つけたもの:
+    // 枠の中の罫線に行間がそろわない・表の案内文に文字が重なる・全角の空きに欄が無い
+    test('the writing boxes of the student PowerPoint follow the worksheet', async () => {
+        const slideXml = async (id, page) => {
+            const t = times.find((x) => x.id === id);
+            const file = path.join(ROOT, t.unit, t.name, 'student/worksheet.pptx');
+            const zip = await JSZip.loadAsync(fs.readFileSync(file));
+            return zip.file(`ppt/slides/slide${page}.xml`).async('string');
+        };
+        const boxes = (xml) =>
+            (xml.match(/<p:sp>.*?<\/p:sp>/g) || []).map((b) => {
+                const [, x, y] = b.match(/<a:off x="(\d+)" y="(\d+)"/);
+                const [, w, h] = b.match(/<a:ext cx="(\d+)" cy="(\d+)"/);
+                return { ruled: b.includes('<a:lnSpc>'), ...mm({ x, y, w, h }) };
+            });
+        const mm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v) / 36000]));
+
+        // 罫線のある欄は、枠の中のものも全部、行の間を罫線にそろえる
+        for (const [unit, dir] of [
+            ['chat', 'd2-bidirectional-content-8h'],
+            ['sensor-control', 'd3-keisoku-seigyo-10h'],
+        ]) {
+            const html = fs.readFileSync(path.join(ROOT, 'src', dir, 'worksheet.html'), 'utf8');
+            const ruled = [];
+            for (const t of times.filter((x) => x.unit === unit)) {
+                for (let i = 1; i <= t.worksheetPages.length; i++) {
+                    ruled.push(...boxes(await slideXml(t.id, i)).filter((b) => b.ruled));
+                }
+            }
+            expect({ unit, ruled: ruled.length }).toEqual({ unit, ruled: html.match(/class="rules/g).length });
+        }
+
+        // 「相手の班（　班／　さん）　自分が使ったチャットの名前（　）」の 3 か所
+        const review = boxes(await slideXml('chat-evaluate-improve', 1));
+        expect(review.filter((b) => b.y > 182 && b.y < 187 && b.h < 8)).toHaveLength(3);
+        // 「□ そのほか」も、ほかの条件と同じく ✓ を付けられる
+        const design = boxes(await slideXml('chat-design', 1));
+        expect(design.filter((b) => b.w < 4 && b.y > 90 && b.y < 110)).toHaveLength(4);
+        // 「どのセンサーで何をはかる？」の 2 行の案内（下の端 ≒ 118mm）の下から書く
+        const spec = boxes(await slideXml('sensor-control-problem-solving', 2));
+        expect(spec.filter((b) => b.y > 117 && b.y < 121 && b.h > 8)).toHaveLength(3);
+        // 欄どうしは重ならない
+        [review, design, spec].forEach((list) =>
+            list.forEach((a, i) =>
+                list.slice(i + 1).forEach((b) => {
+                    const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+                    const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+                    expect(Math.min(dx, dy)).toBeLessThan(0.5);
+                }),
+            ),
+        );
+    });
+
     test('each worksheet has the PowerPoint with one slide per worksheet page', async () => {
         const worksheets = times.flatMap((t) => t.files.filter((f) => f.kind === 'worksheet').map((f) => [t, f]));
         expect(worksheets.length).toBeGreaterThan(0);

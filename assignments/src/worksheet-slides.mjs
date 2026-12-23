@@ -26,7 +26,8 @@ body{ padding:0 !important; margin:0 !important; }
 
 /**
  * ブラウザの中で、紙面ごとの記入欄を測る（紙面の左上からの mm）。page.evaluate に渡す。
- * @returns {Array<{fields: Array<object>, overflow: boolean}>} 紙面ごとの記入欄
+ * @returns {Array<{fields: Array<object>, overflow: boolean, covered: Array<string>}>} 紙面ごとの記入欄。
+ *   covered は、欄がかぶさっている印刷の文字（空でなければ、書いた文字が重なって読めない）
  */
 const measureFields = () => {
     const PX_PER_MM = 96 / 25.4;
@@ -38,30 +39,70 @@ const measureFields = () => {
         const base = sheet.getBoundingClientRect();
         const fields = [];
         const taken = [];
-        const add = (el, kind, extra = {}) => {
-            if (!shown(el) || taken.some((t) => t.contains(el) || el.contains(t))) return;
-            const r = el.getBoundingClientRect();
-            taken.push(el);
+        const push = (r, kind, extra = {}) =>
             fields.push({
                 kind,
                 x: (r.left - base.left) / PX_PER_MM,
                 y: (r.top - base.top) / PX_PER_MM,
-                w: r.width / PX_PER_MM,
-                h: r.height / PX_PER_MM,
+                w: (r.right - r.left) / PX_PER_MM,
+                h: (r.bottom - r.top) / PX_PER_MM,
                 ...extra,
             });
+        const add = (el, kind, extra = {}, rect = el.getBoundingClientRect()) => {
+            if (!shown(el) || taken.some((t) => t.contains(el) || el.contains(t))) return;
+            taken.push(el);
+            push(rect, kind, extra);
         };
-        // 枠（中に罫線があっても枠ごと 1 つ）
-        sheet.querySelectorAll('.write').forEach((el) => add(el, 'box'));
-        // 罫線（行の間かくを文字の行の間にする）
-        sheet.querySelectorAll('.rules').forEach((el) => {
+        // 見えている文字（正規表現に合う所）の、紙面での位置
+        const textRects = (root, pattern) => {
+            const found = [];
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                for (const m of node.data.matchAll(pattern)) {
+                    const range = document.createRange();
+                    range.setStart(node, m.index);
+                    range.setEnd(node, m.index + m[0].length);
+                    for (const r of range.getClientRects()) {
+                        if (r.width > 0 && r.height > 0) found.push({ node, text: m[0], r });
+                    }
+                }
+            }
+            return found;
+        };
+        const ruleMm = (el) => {
             const row = el.querySelector('div');
-            add(el, 'rules', row ? { lineMm: row.getBoundingClientRect().height / PX_PER_MM } : {});
+            return row ? { lineMm: row.getBoundingClientRect().height / PX_PER_MM } : {};
+        };
+        // 枠。中に罫線があれば、1 本目の行の上から枠の下までを罫線の欄にする（行の間を罫線にそろえるため）
+        sheet.querySelectorAll('.write').forEach((el) => {
+            const rules = [...el.querySelectorAll('.rules')].find(shown);
+            if (!rules) {
+                add(el, 'box');
+                return;
+            }
+            const r = rules.getBoundingClientRect();
+            add(el, 'rules', ruleMm(rules), {
+                left: r.left,
+                right: r.right,
+                top: r.top,
+                bottom: el.getBoundingClientRect().bottom,
+            });
         });
+        // 罫線（行の間かくを文字の行の間にする）
+        sheet.querySelectorAll('.rules').forEach((el) => add(el, 'rules', ruleMm(el)));
         // 文の中の空欄・名前の欄・答えの欄
         sheet.querySelectorAll('.blank, .name-line span, .ans-in').forEach((el) => add(el, 'line'));
+        // 文字だけで空けた空欄（「（　　　班／　　　さん）」のように、かっこか ／ のすぐあとの 3 つ以上の全角の空き）
+        textRects(sheet, /(?<=[（／])　{3,}/g).forEach(({ r }) => push(r, 'line'));
         // 「終わった □」
         sheet.querySelectorAll('.chk-box').forEach((el) => add(el, 'check'));
+        // 表の中に文字だけで書いた □（「□ そのほか」）。見出しの「できたら □ に✓」は外す
+        sheet.querySelectorAll('td').forEach((td) =>
+            textRects(td, /□/g)
+                .filter(({ node }) => !node.parentElement.closest('.chk-box'))
+                .forEach(({ r }) => push(r, 'check')),
+        );
         // 表のセルの記入欄: 空のセル（地の色を塗ったセル・図の入ったセルは外す）と、先生用の記入例（.ans）が入るのに
         // 生徒用では手がかり（.note）しか見えないセル（「どのセンサーで何をはかる？」など）。先生の確認の欄は外す
         const squash = (s) => s.replace(/\s+/g, '');
@@ -74,11 +115,27 @@ const measureFields = () => {
             if (!example && (text !== '' || td.style.background || td.style.backgroundColor)) return;
             const r = td.getBoundingClientRect();
             if (r.width / PX_PER_MM < 8 || r.height / PX_PER_MM < 4) return;
-            add(td, 'cell');
+            // 手がかりがあれば、その下から書く（上から書くと、手がかりの文字に重なって読めない）
+            const hintBottom = Math.max(r.top, ...textRects(td, /\S+/g).map((t) => t.r.bottom));
+            add(td, 'cell', {}, { left: r.left, right: r.right, top: hintBottom, bottom: r.bottom });
         });
         fields.sort((a, b) => a.y - b.y || a.x - b.x);
+        // 欄が印刷の文字にかぶさっていないか（□ は、その上に ✓ を書くので外す）。0.5mm までの重なりは行の高さの分
+        const covered = textRects(sheet, /[^\s□]+/g)
+            .filter(({ node, r }) => {
+                if (!shown(node.parentElement)) return false;
+                const x = (r.left - base.left) / PX_PER_MM;
+                const y = (r.top - base.top) / PX_PER_MM;
+                return fields.some(
+                    (f) =>
+                        Math.min(f.x + f.w, x + r.width / PX_PER_MM) - Math.max(f.x, x) > 0.5 &&
+                        Math.min(f.y + f.h, y + r.height / PX_PER_MM) - Math.max(f.y, y) > 0.5,
+                );
+            })
+            .map(({ text }) => text);
         return {
             fields,
+            covered,
             overflow: sheet.scrollHeight > sheet.clientHeight + 1,
         };
     });
@@ -108,6 +165,9 @@ export const captureSheets = async (browser, html, teacher) => {
         const result = [];
         for (let i = 0; i < measured.length; i++) {
             if (measured[i].overflow) console.warn(`warning: sheet ${i} is taller than A4; the slide cuts it off`);
+            if (!teacher && measured[i].covered.length) {
+                console.warn(`warning: sheet ${i} has fields over the printed text: ${measured[i].covered.join(' / ')}`);
+            }
             const data = await sheets.nth(i).screenshot({ type: 'jpeg', quality: JPEG_QUALITY });
             result.push({
                 image: { data, type: 'jpeg' },

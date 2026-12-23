@@ -331,7 +331,7 @@ const renderTeacher = ({ site }, school, u) => {
         })
         .join('\n');
     const slidesHowTo = u.times.some((t) => t.files.some((f) => (f.alternates || []).some((a) => a.format === 'pptx')))
-        ? '<p class="lbl">スライド（.pptx）は Google スライドに直せます。Google ドライブに上げて開き、「ファイル」→「Google スライドとして保存」を選びます。生徒用のスライドを Google Classroom の「生徒ごとにコピーを作成」で配ると、生徒は色の付いた欄をクリックして書きこめます。</p>\n'
+        ? '<p class="lbl">スライド（.pptx）は Google スライドに直せます。Google ドライブに上げて開き、「ファイル」→「Google スライドとして保存」を選びます。生徒用のスライドを Google Classroom の「生徒ごとにコピーを作成」で配ると、生徒は色の付いた欄をクリックして書きこめます。○を付ける所は、「挿入」→「図形」の円を重ねます。</p>\n'
         : '';
     const rubrics = u.files.filter((f) => f.kind === 'rubric');
     const rubricBody = rubrics.length

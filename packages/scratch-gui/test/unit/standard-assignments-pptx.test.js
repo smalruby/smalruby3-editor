@@ -77,6 +77,15 @@ describe('assignments/src/pptx.mjs', () => {
         expect(slide2).not.toContain('<p:sp>');
     });
 
+    test('a check box (about 3 mm) has no side margins, so that the check mark stays in the middle', async () => {
+        const check = { image: { data: PNG, type: 'png' }, fields: [{ kind: 'check', x: 5, y: 5, w: 3, h: 4.3 }] };
+        const z = await load(buildPptx({ title: 't', slides: [check] }));
+        const slide1 = await z.file('ppt/slides/slide1.xml').async('string');
+        expect(slide1).toMatch(/lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/);
+        // 文字の大きさは欄の幅に収まる（3mm ≒ 8.5pt）
+        expect(Number(slide1.match(/ sz="(\d+)"/)[1])).toBeLessThanOrEqual(850);
+    });
+
     test('escapes the title', async () => {
         const z = await load(buildPptx({ title: 'a & <b>', slides }));
         expect(await z.file('docProps/core.xml').async('string')).toContain('<dc:title>a &amp; &lt;b&gt;</dc:title>');

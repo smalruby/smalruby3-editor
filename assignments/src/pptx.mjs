@@ -107,7 +107,8 @@ const KINDS = {
     rules: { pt: 11, anchor: 't' },
     cell: { pt: 10, anchor: 't' },
     line: { pt: 10, anchor: 'b' },
-    check: { pt: 11, anchor: 'ctr' },
+    // 「□」は約 3mm 角。余白を無くし、文字を欄の幅に収める（余白があると ✓ が右下へずれる）
+    check: { pt: 8.5, anchor: 'ctr', noMargin: true },
 };
 
 const ptToMm = (pt) => (pt * 25.4) / 72;
@@ -117,15 +118,16 @@ const textBox = (f, id) => {
     // 罫線の欄は、行の間を罫線の間かくにそろえる（1/100 pt）
     const lnSpc = f.lineMm ? `<a:lnSpc><a:spcPts val="${Math.round((f.lineMm * 7200) / 25.4)}"/></a:lnSpc>` : '';
     // 罫線の欄は、1 行目の文字が 1 本目の罫線の上に乗るよう、上の余白を詰める
-    const tIns = f.lineMm ? mmToEmu(Math.max(0, f.lineMm - ptToMm(kind.pt) * 1.45)) : mmToEmu(0.6);
+    const tIns = f.lineMm ? mmToEmu(Math.max(0, f.lineMm - ptToMm(kind.pt) * 1.45)) : mmToEmu(kind.noMargin ? 0 : 0.6);
+    const side = mmToEmu(kind.noMargin ? 0 : 0.8);
     return (
         `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="記入欄 ${id - 1}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
         `<p:spPr><a:xfrm><a:off x="${mmToEmu(f.x)}" y="${mmToEmu(f.y)}"/><a:ext cx="${mmToEmu(f.w)}" cy="${mmToEmu(
             f.h,
         )}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${FIELD_FILL}<a:ln><a:noFill/></a:ln></p:spPr>` +
-        `<p:txBody><a:bodyPr wrap="square" lIns="${mmToEmu(0.8)}" tIns="${tIns}" rIns="${mmToEmu(
-            0.8,
-        )}" bIns="${mmToEmu(0.3)}" anchor="${kind.anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>` +
+        `<p:txBody><a:bodyPr wrap="square" lIns="${side}" tIns="${tIns}" rIns="${side}" bIns="${mmToEmu(
+            kind.noMargin ? 0 : 0.3,
+        )}" anchor="${kind.anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>` +
         `<a:p><a:pPr${kind.anchor === 'ctr' ? ' algn="ctr"' : ''}>${lnSpc}</a:pPr><a:endParaRPr lang="ja-JP" sz="${Math.round(
             kind.pt * 100,
         )}"><a:solidFill><a:srgbClr val="${INK}"/></a:solidFill><a:latin typeface="${FONT}"/><a:ea typeface="${FONT}"/></a:endParaRPr></a:p>` +
