@@ -294,7 +294,7 @@ describe('TeacherClassDetail — レッスンの課題の案内と「参加し�
         };
         const ALL_GONE = {
             ja: 'このままでは保存できないので、チャレンジを選び直してください。',
-            en: 'choose challenges again before you save',
+            en: 'You cannot save until you choose challenges again',
         };
         const SOME_GONE = '個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。';
 

@@ -185,7 +185,7 @@ const bothSay = (t, part) => t.hint.includes(part) && t.start.includes(part) && 
 // and「参加したとき」must be inside every frame that clips them, and in the window.
 const GONE_TEXTS = {
     ja: ['レッスンを進めて、ゴールを目指そう', 'チャレンジを選び直してください'],
-    en: ['Go through the lessons and meet the goal', 'choose challenges again before you save'],
+    en: ['Go through the lessons and meet the goal', 'You cannot save until you choose challenges again'],
 };
 const goneCard = async (locale) => {
     const card = await text('classroom-description-preview-lesson');

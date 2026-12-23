@@ -347,7 +347,7 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
                     {/* With nothing chosen the save stops, so do not say「保存すると外れます」(#4697). */}
                     {needsChallengeReselection(draft, saved) ? (
                         <FormattedMessage
-                            defaultMessage="None of the saved challenges are in this version of Smalruby. Please choose challenges again before you save."
+                            defaultMessage="None of the saved challenges are in this version of Smalruby. You cannot save until you choose challenges again."
                             description="Assignment editor: warning when the course no longer has any of the saved challenges and none is chosen again (saving is not possible)"
                             id="gui.classroom.lessonSettings.allChallengesMissing"
                         />
