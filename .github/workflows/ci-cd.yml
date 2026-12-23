@@ -83,7 +83,7 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
       - name: Lint
-        run: npm run lint
+        run: node scripts/ci-annotate-failure.mjs --title lint -- npm run lint
 
   unit-test-vm:
     runs-on: ubuntu-26.04
@@ -107,7 +107,7 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
       - name: Run scratch-vm Unit Tests
-        run: npm run test:unit --workspace=packages/scratch-vm
+        run: node scripts/ci-annotate-failure.mjs --title 'scratch-vm unit tests' -- npm run test:unit --workspace=packages/scratch-vm
 
   unit-test-ja-notation:
     runs-on: ubuntu-26.04
@@ -128,7 +128,7 @@ jobs:
         uses: ./.github/actions/install-dependencies
       # ja-notation は依存なしの ESM なので、ほかのパッケージのビルドは要らない
       - name: Run ja-notation Unit Tests
-        run: npm run test:unit --workspace=packages/ja-notation
+        run: node scripts/ci-annotate-failure.mjs --title 'ja-notation unit tests' -- npm run test:unit --workspace=packages/ja-notation
 
   unit-test-gui:
     runs-on: ubuntu-26.04
@@ -258,7 +258,7 @@ jobs:
 
           echo "Shard ${{ matrix.shard }}/$total files: running $(echo "$selected" | wc -l) files"
           echo "$selected"
-          echo "$selected" | xargs npx tap
+          echo "$selected" | xargs node ../../scripts/ci-annotate-failure.mjs --title 'scratch-vm integration tests' -- npx tap
       - name: Store Test Results
         if: always() # Even if tests fail
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -446,7 +446,7 @@ jobs:
         # `npm run build` of the other workspaces, in the order of package.json (the dependency
         # packages above are left out).
         run: >-
-          npm run build $(node -p "require('./package.json').workspaces
+          node scripts/ci-annotate-failure.mjs --title build -- npm run build $(node -p "require('./package.json').workspaces
           .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
           .map(w => '--workspace=' + w).join(' ')")
       # version.json and the <meta> tags of index.html get the build id, a hash of the build's
@@ -787,7 +787,7 @@ jobs:
           JAPANESE_TAB_LOCK_MINUTES: ${{ vars.JAPANESE_TAB_LOCK_MINUTES }}
           GTM_ID: ''
           GTM_ENV_AUTH: ''
-        run: npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui
+        run: node scripts/ci-annotate-failure.mjs --title 'build (stg)' -- bash -c 'npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui'
       # The build uses relative paths, and postbuild.mjs makes the fetch-worker paths absolute
       # for the subdirectory.
       - name: Fix the worker paths for /<slug>/
