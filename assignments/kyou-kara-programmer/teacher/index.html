@@ -68,7 +68,6 @@ td a{font-weight:700;white-space:nowrap}
 .tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
 .panel>h2:first-child{margin-top:0}
-.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
 .share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
 .share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
 .qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
@@ -81,6 +80,10 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 #times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
 #times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
 #times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
+
+.use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
+.about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
+@media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
 </style>
 </head>
 <body>
@@ -104,9 +107,20 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <p class="lbl">その日の時間を開かせるときは、URLの後ろに <code>#時間の名前</code> を付けます（例: <code>https://smalruby.app/assignments/kyou-kara-programmer/#first-step</code>）。</p></div>
 <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" width="160" height="160" shape-rendering="crispEdges" role="img" aria-label="https://smalruby.app/assignments/kyou-kara-programmer/ のQRコード"><rect width="41" height="41" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h4v1h-4zM18 4h3v1h-3zM22 4h1v1h-1zM26 4h2v1h-2zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM15 5h2v1h-2zM20 5h4v1h-4zM25 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM21 6h1v1h-1zM23 6h4v1h-4zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM18 7h2v1h-2zM23 7h2v1h-2zM27 7h2v1h-2zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h5v1h-5zM18 8h1v1h-1zM22 8h1v1h-1zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h3v1h-3zM20 9h1v1h-1zM22 9h2v1h-2zM26 9h1v1h-1zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM19 11h4v1h-4zM24 11h2v1h-2zM27 11h1v1h-1zM4 12h1v1h-1zM8 12h1v1h-1zM10 12h4v1h-4zM15 12h2v1h-2zM21 12h1v1h-1zM23 12h4v1h-4zM29 12h5v1h-5zM36 12h1v1h-1zM4 13h2v1h-2zM7 13h1v1h-1zM11 13h1v1h-1zM13 13h2v1h-2zM17 13h1v1h-1zM19 13h3v1h-3zM24 13h2v1h-2zM27 13h1v1h-1zM29 13h1v1h-1zM33 13h3v1h-3zM7 14h1v1h-1zM10 14h1v1h-1zM16 14h1v1h-1zM19 14h1v1h-1zM22 14h1v1h-1zM27 14h1v1h-1zM30 14h1v1h-1zM33 14h1v1h-1zM35 14h1v1h-1zM4 15h4v1h-4zM11 15h1v1h-1zM13 15h1v1h-1zM16 15h1v1h-1zM18 15h2v1h-2zM21 15h2v1h-2zM25 15h1v1h-1zM27 15h4v1h-4zM35 15h2v1h-2zM4 16h4v1h-4zM9 16h2v1h-2zM13 16h1v1h-1zM15 16h5v1h-5zM22 16h6v1h-6zM30 16h1v1h-1zM32 16h2v1h-2zM4 17h1v1h-1zM6 17h2v1h-2zM9 17h1v1h-1zM12 17h1v1h-1zM14 17h2v1h-2zM20 17h1v1h-1zM22 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM4 18h3v1h-3zM10 18h1v1h-1zM16 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM26 18h5v1h-5zM32 18h1v1h-1zM34 18h2v1h-2zM7 19h1v1h-1zM13 19h1v1h-1zM15 19h4v1h-4zM21 19h2v1h-2zM24 19h7v1h-7zM7 20h4v1h-4zM12 20h2v1h-2zM17 20h3v1h-3zM21 20h1v1h-1zM25 20h4v1h-4zM30 20h1v1h-1zM32 20h2v1h-2zM35 20h1v1h-1zM5 21h2v1h-2zM9 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h4v1h-4zM26 21h2v1h-2zM33 21h3v1h-3zM5 22h1v1h-1zM7 22h1v1h-1zM9 22h6v1h-6zM16 22h5v1h-5zM22 22h1v1h-1zM27 22h2v1h-2zM31 22h1v1h-1zM33 22h1v1h-1zM4 23h1v1h-1zM7 23h1v1h-1zM14 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM29 23h1v1h-1zM31 23h1v1h-1zM35 23h2v1h-2zM4 24h1v1h-1zM7 24h1v1h-1zM9 24h2v1h-2zM12 24h1v1h-1zM17 24h4v1h-4zM23 24h4v1h-4zM28 24h1v1h-1zM30 24h1v1h-1zM32 24h2v1h-2zM35 24h2v1h-2zM4 25h2v1h-2zM7 25h1v1h-1zM11 25h1v1h-1zM14 25h1v1h-1zM18 25h1v1h-1zM22 25h1v1h-1zM25 25h4v1h-4zM35 25h1v1h-1zM7 26h1v1h-1zM10 26h1v1h-1zM13 26h5v1h-5zM19 26h1v1h-1zM24 26h5v1h-5zM32 26h1v1h-1zM35 26h1v1h-1zM7 27h2v1h-2zM12 27h3v1h-3zM16 27h2v1h-2zM19 27h4v1h-4zM24 27h2v1h-2zM27 27h1v1h-1zM29 27h2v1h-2zM32 27h1v1h-1zM36 27h1v1h-1zM4 28h3v1h-3zM8 28h4v1h-4zM13 28h4v1h-4zM18 28h1v1h-1zM21 28h1v1h-1zM25 28h1v1h-1zM28 28h5v1h-5zM36 28h1v1h-1zM12 29h1v1h-1zM17 29h4v1h-4zM22 29h1v1h-1zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM4 30h7v1h-7zM12 30h1v1h-1zM14 30h1v1h-1zM17 30h3v1h-3zM21 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h2v1h-2zM35 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM15 31h4v1h-4zM21 31h2v1h-2zM25 31h2v1h-2zM28 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h1v1h-1zM16 32h1v1h-1zM22 32h5v1h-5zM28 32h6v1h-6zM36 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h2v1h-2zM16 33h2v1h-2zM20 33h2v1h-2zM25 33h1v1h-1zM27 33h2v1h-2zM30 33h4v1h-4zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h1v1h-1zM15 34h2v1h-2zM18 34h1v1h-1zM20 34h2v1h-2zM24 34h1v1h-1zM28 34h1v1h-1zM30 34h3v1h-3zM34 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM15 35h4v1h-4zM21 35h2v1h-2zM25 35h4v1h-4zM4 36h7v1h-7zM12 36h5v1h-5zM18 36h2v1h-2zM21 36h1v1h-1zM23 36h7v1h-7zM33 36h1v1h-1zM36 36h1v1h-1z"/></svg></div></div>
 </section>
-<div class="note">先生用の資料も公開の資料です。生徒の入口には出しません。版を固定したURL: <code>https://smalruby.app/assignments/kyou-kara-programmer/v1.0.0/</code></div>
+<section class="use" id="use"><h2>この資料の使い方</h2>
+<dl><dt>自由に使えます</dt><dd>ワークシート・記入例・評価規準は、無料で自由に使えます（CC0 1.0）。印刷して配る、学校や生徒に合わせて作り変える、研修で使う、のどれにも届け出や許可は要りません。</dd>
+<dt>版を固定したリンク</dt><dd>資料は直すことがあります。年度の途中で直しても、版の入ったリンクなら、いまの版（1.0.0）のまま開けます。年間の指導計画や学校のページに載せるときは、PDFのURLの <code>/kyou-kara-programmer/</code> の後ろに <code>v1.0.0/</code> を足して使ってください。<br>例: <a href="../v1.0.0/first-step/student/map.pdf" target="_blank" rel="noopener">https://smalruby.app/assignments/kyou-kara-programmer/v1.0.0/first-step/student/map.pdf<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></dd>
+<dt>生徒に見せるもの</dt><dd>生徒には「生徒に配る」の URL を見せてください。生徒の入口には、記入例と評価規準は出ません。</dd></dl>
+</section>
+<section class="about" id="about"><h2>スモウルビーについて</h2>
+<p>スモウルビーは、ブロックでも Ruby でもプログラミングできる、ブラウザで動く無料のプログラミング環境です。インストールは要りません。NPO 法人 Rubyプログラミング少年団が開発しています。</p>
+<ul class="facts"><li class="pill">ブラウザで動く・無料</li><li class="pill">ブロックと Ruby</li><li class="pill">メッシュで通信・計測と制御</li></ul>
+<p>松江市内の中学校でプログラミングの授業をし、中学校の先生との共同研究は 7 年目になります。その授業の実践を、日本教育工学協会（JAET）の全国大会で発表し続けています。</p>
+<p>全国どこからでも、オンラインの研修とメールでのご相談を受け付けています。</p>
+<p><a class="btn secondary" href="https://smalruby.jp/teachers/#support">研修とご相談（smalruby.jp）</a> <a class="btn text" href="../../../">スモウルビーを開く</a></p>
+</section>
 </main>
-<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
+<footer>標準課題の資料は CC0 1.0 で公開しています。作っているのは NPO 法人 Rubyプログラミング少年団（<a href="https://smalruby.jp/">smalruby.jp</a>）です。</footer>
 <script>
 (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));

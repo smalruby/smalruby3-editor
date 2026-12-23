@@ -491,12 +491,130 @@ describe('standard assignments (assignments/)', () => {
                 expect(html).toMatch(/<a href="\.\.\/" data-student-entrance>/);
                 expect(html).toContain(`https://smalruby.app/assignments/${u.name}/`);
                 expect(html).toContain(`aria-label="https://smalruby.app/assignments/${u.name}/ のQRコード"`);
-                // 版を固定した URL と、先生用の資料が公開の資料であること
-                expect(html).toContain(`/assignments/${u.name}/v${u.version}/`);
-                expect(html).toContain('先生用の資料も公開の資料です。生徒の入口には出しません。');
                 ['時間ごとの資料', '評価規準', '生徒に配る'].forEach((tab) => expect(html).toContain(`>${tab}</a>`));
                 // 主ボタンは 1 画面に 1 つ
                 expect(html.match(/class="btn primary"/g)).toHaveLength(1);
+            });
+        });
+
+        // ほかのサイトから来た先生に、使い方・ほかの単元・作り手を伝える枠（タブの下）
+        describe('the sections for teachers from other sites', () => {
+            const section = (html, id) =>
+                (html.match(new RegExp(`<section[^>]* id="${id}">[\\s\\S]*?</section>`)) || [''])[0];
+            const cardOf = (html, unit) =>
+                (html.match(new RegExp(`<div class="card" data-unit="${unit}">.*`)) || [''])[0];
+
+            test('each unit page tells how to use the materials', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const use = section(html, 'use');
+                    [
+                        'この資料の使い方',
+                        '自由に使えます',
+                        'CC0 1.0',
+                        '版を固定したリンク',
+                        '生徒に見せるもの',
+                    ].forEach((w) =>
+                        expect({ unit: u.name, w, has: use.includes(w) }).toEqual({ unit: u.name, w, has: true }),
+                    );
+                    expect(use).toContain(`/assignments/${u.name}/v${u.version}/`);
+                    // 作り手の決まりの文は、先生に見せない
+                    expect(html).not.toContain('先生用の資料も公開の資料です');
+                });
+            });
+
+            test('the link to the fixed version opens a file of that version', () => {
+                // 版のフォルダ（v<版>/）には index.html が無く、フォルダの URL は 404 になる。資料の URL を案内する
+                units.forEach((u) => {
+                    const use = section(readPage(u.name, TEACHER_PAGE), 'use');
+                    const links = hrefs(use).filter((h) => h.startsWith(`../v${u.version}/`));
+                    expect(links).toHaveLength(1);
+                    expect(exists(u.name, 'teacher', links[0])).toBe(true);
+                    expect(links[0]).toMatch(/\.pdf$/);
+                    expect(use).toContain(`https://smalruby.app/assignments/${u.name}/${links[0].slice(3)}`);
+                    // ページの URL（<単元>/teacher/ など）に版を足しても開けないので、PDF の URL に足すと書く
+                    expect(use).toContain(`PDFのURLの <code>/${u.name}/</code> の後ろに`);
+                });
+            });
+
+            test('each unit page lists the other units of the same school type with the cards of that page', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const others = index.units.filter((o) => o.schoolType === u.schoolType && o.name !== u.name);
+                    const shown = [...html.matchAll(/data-unit="([^"]*)"/g)].map((m) => m[1]);
+                    expect({ unit: u.name, shown }).toEqual({ unit: u.name, shown: others.map((o) => o.name) });
+                    const frame = section(html, 'other-units');
+                    if (!others.length) {
+                        // ほかの単元が無い学校の種類では、枠を出さない
+                        expect(frame).toBe('');
+                        return;
+                    }
+                    expect(frame).toContain(`${SCHOOL_NAMES[u.schoolType]}のほかの単元`);
+                    expect(hrefs(frame)).toContain(`../../${u.schoolType}/`);
+                    // 学校の種類のページと同じカード（ページの深さの分だけリンクが違う）
+                    const school = readPage(u.schoolType, 'index.html');
+                    others.forEach((o) => {
+                        expect(cardOf(frame, o.name)).not.toBe('');
+                        expect(cardOf(frame, o.name).replaceAll('href="../', 'href="')).toBe(cardOf(school, o.name));
+                    });
+                });
+                // いまの単元: 中学校の 2 つは互いに出し、小学校は 1 つなので枠が無い
+                expect(section(readPage('chat', TEACHER_PAGE), 'other-units')).toContain(
+                    'data-unit="sensor-control"',
+                );
+                expect(section(readPage('sensor-control', TEACHER_PAGE), 'other-units')).toContain(
+                    'data-unit="chat"',
+                );
+                expect(section(readPage('kyou-kara-programmer', TEACHER_PAGE), 'other-units')).toBe('');
+            });
+
+            test('each unit page tells what Smalruby is with the words of the catalog', () => {
+                const { about } = site;
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const frame = section(html, 'about');
+                    expect(frame).toContain('スモウルビーについて');
+                    [about.text, ...about.facts, about.record, about.support].forEach((w) =>
+                        expect(frame).toContain(w),
+                    );
+                    expect(hrefs(frame)).toEqual(['https://smalruby.jp/teachers/#support', '../../../']);
+                    // 並び: タブの中身 → 使い方 → ほかの単元 → スモウルビーについて → footer
+                    const order = ['id="share"', 'id="use"', 'id="other-units"', 'id="about"', '<footer>']
+                        .map((w) => html.indexOf(w))
+                        .filter((i) => i !== -1);
+                    expect(order).toEqual([...order].sort((a, b) => a - b));
+                });
+                // 実績の年数は 1 か所だけで直せる
+                expect(JSON.stringify(site).match(/年目/g)).toHaveLength(1);
+            });
+
+            test('the footer of every page for teachers tells the license and who makes the materials', () => {
+                [
+                    ['index.html'],
+                    ...SCHOOL_TYPES.map((type) => [type, 'index.html']),
+                    ...units.map((u) => [u.name, TEACHER_PAGE]),
+                ].forEach((p) => {
+                    const footer = readPage(...p).match(/<footer>.*<\/footer>/)[0];
+                    expect(footer).toContain('CC0 1.0');
+                    expect(footer).toContain('NPO 法人 Rubyプログラミング少年団');
+                    expect(hrefs(footer)).toEqual(['https://smalruby.jp/']);
+                    expect(footer).not.toContain('生徒の入口');
+                });
+            });
+
+            test('the student entrance shows neither the fixed version nor the frame about Smalruby', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, 'index.html');
+                    expect(html).not.toContain(`/v${u.version}/`);
+                    expect(html).not.toContain('版を固定');
+                    expect(html).not.toContain('スモウルビーについて');
+                    expect(html).not.toContain('smalruby.jp');
+                });
+            });
+
+            test('the list of how to use stacks on a phone width', () => {
+                const style = readPage('chat', TEACHER_PAGE).match(/<style>([\s\S]*?)<\/style>/)[1];
+                expect(style).toContain('@media (max-width:620px){.use dl{grid-template-columns:1fr}');
             });
         });
 
@@ -592,8 +710,8 @@ describe('standard assignments (assignments/)', () => {
                 expect(link).toBeDefined();
                 expect(link.attrs).toContain('rel="noopener"');
                 expect(link.attrs).toContain('target="_blank"');
-                // ほかの単元のページには出さない
-                expect(readPage('chat', TEACHER_PAGE)).not.toContain(RENTAL_URL);
+                // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
+                expect(readPage('chat', TEACHER_PAGE)).not.toContain('<div class="info" data-note="robot-rental">');
             });
 
             test('the junior high school page has a one-line note on the unit card', () => {
@@ -625,7 +743,10 @@ describe('standard assignments (assignments/)', () => {
                     expect(link).toBeDefined();
                     expect(link.attrs).toContain('rel="noopener"');
                     expect(link.attrs).toContain('target="_blank"');
-                    expect(readPage('sensor-control', TEACHER_PAGE)).not.toContain(KAIRYUDO_URL);
+                    // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
+                    expect(readPage('sensor-control', TEACHER_PAGE)).not.toContain(
+                        '<div class="info" data-note="kairyudo-twoway-web">',
+                    );
                 });
 
                 test('the junior high school page has a one-line note on the chat card', () => {
