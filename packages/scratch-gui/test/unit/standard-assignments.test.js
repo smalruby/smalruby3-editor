@@ -1072,6 +1072,17 @@ describe('standard assignments (assignments/)', () => {
         expect(second.submit.project.endsWith('.rb')).toBe(true);
     });
 
+    // 座標の方眼（2 ページ）は、地形・経路・アイテムを鉛筆で書き込む。マスが 6mm より小さいと書き込めない
+    test('the cells of the koshien grid to write in are 6mm or larger', () => {
+        const html = readPage('src', 'hs-koshien-2h', 'worksheet.html');
+        const [, width, height] = html.match(/\.grid\.big td\{ width:([\d.]+)mm; height:([\d.]+)mm;/);
+        expect(Number(width)).toBeGreaterThanOrEqual(6);
+        expect(Number(height)).toBe(Number(width));
+        // そうげんと白紙の両方が、この大きさで描かれる
+        expect(html).toContain("draw(document.getElementById('map-meadow'), find('meadow'), 'big', ROUTE);");
+        expect(html).toContain("draw(document.getElementById('map-blank'), null, 'big');");
+    });
+
     test('the koshien courses link to the worksheet of the special class', () => {
         ['koshien-ni-chousen', 'koshien-ni-chousen-ruby'].forEach((id) => {
             const course = COURSES.find((c) => c.id === id);

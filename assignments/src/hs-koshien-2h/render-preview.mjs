@@ -49,9 +49,16 @@ for (const m of MODES) {
             (bb.height > 1124 ? '  <= A4 1 枚を超過' : ''));
         await s.screenshot({ path: `${m.pages}/page-${String(i).padStart(2, '0')}.png` });
     }
+    // 方眼の左右の余白（.side）は position:absolute なので、文があふれてもページの高さに出ない。枠と比べて確かめる
+    const sideOver = await p.evaluate(() =>
+        [...document.querySelectorAll('.big-box .side')]
+            .filter((s) => s.getBoundingClientRect().bottom > s.parentElement.getBoundingClientRect().bottom ||
+                s.scrollWidth > s.clientWidth)
+            .map((s) => s.textContent.trim().slice(0, 20)));
     await p.pdf({ path: m.pdf, format: 'A4', printBackground: true });
     console.log(`  → ${m.pdf}`);
     if (over.length) console.log(`  ⚠️ あふれているページ: ${over.join(', ')}`);
+    if (sideOver.length) console.log(`  ⚠️ 方眼の枠からあふれている余白の文: ${sideOver.join(' / ')}`);
     await p.close();
 }
 
