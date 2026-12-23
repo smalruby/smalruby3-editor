@@ -8,7 +8,8 @@
 // and the modal body do not scroll, only the challenge list frame scrolls), and
 // that the hint above the pages and「参加したとき」say how students of a lesson
 // assignment start, with and without a starter, in ja / ja-Hira / en (#4685), also
-// while every saved challenge has left the course (#4690).
+// while every saved challenge has left the course (#4690), where the goal card and the
+// warning also match the student screen and the save (#4697).
 //
 //   node verify-classroom-lesson-settings.mjs                 # headless, asserts
 //   DOCS_SHOTS=1 node verify-classroom-lesson-settings.mjs    # + docs/classroom/screenshots
@@ -103,6 +104,8 @@ const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
+// Without this the call reaches the real API on a branch preview (BASE=...), and its 401 signs the teacher out.
+await page.route('**/classroom-groups/g1/presence', (r) => r.fulfill({ json: { seats: [] } }));
 await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>
     r.fulfill({
@@ -179,6 +182,32 @@ const startTexts = async () => ({
     }),
 });
 const bothSay = (t, part) => t.hint.includes(part) && t.start.includes(part) && t.hintLines === 1;
+
+// #4697: the goal card and the warning while every saved challenge has left the course. The card
+// and「参加したとき」must be inside every frame that clips them, and in the window.
+const GONE_TEXTS = {
+    ja: ['レッスンを進めて、ゴールを目指そう', 'チャレンジを選び直してください'],
+    en: ['Go through the lessons and meet the goal', 'You cannot save until you choose challenges again'],
+};
+const goneCard = async (locale) => {
+    const card = await text('classroom-description-preview-lesson');
+    const warning = await text('classroom-lesson-missing-challenges');
+    const cut = await page.evaluate(() =>
+        ['classroom-description-preview-lesson', 'classroom-description-preview-start'].filter((id) => {
+            const el = document.querySelector(`[data-testid="${id}"]`);
+            const { top, bottom } = el.getBoundingClientRect();
+            if (bottom > window.innerHeight + 1) return true;
+            for (let p = el.parentElement; p; p = p.parentElement) {
+                if (getComputedStyle(p).overflowY === 'visible') continue;
+                const r = p.getBoundingClientRect();
+                if (top < r.top - 1 || bottom > r.bottom + 1) return true;
+            }
+            return false;
+        }),
+    );
+    const ok = card.includes(GONE_TEXTS[locale][0]) && warning.includes(GONE_TEXTS[locale][1]) && cut.length === 0;
+    return [ok, `${card} / ${warning} / cut: ${cut.join(',') || 'none'}`];
+};
 
 const openDescription = async (id) => {
     await page.locator(tid(`classroom-board-row-toggle-${id}`)).click();
@@ -440,15 +469,29 @@ try {
             bothSay(t, LESSON_START.ja) && t.start.includes(STARTER_PLACE.ja) === (id === 'c6') && r6(m),
             `${JSON.stringify(t)} ${describe(m)}`,
         );
+        record(`challenges gone (${id}): goal card and warning, not cut off`, ...(await goneCard('ja')));
         await shot(`challenges-gone-${id}`);
         await page.locator(tid('classroom-lesson-toggle')).click();
         await page.waitForTimeout(300);
         await shot(`challenges-gone-${id}-panel`);
-        await page.locator('[data-testid^="classroom-lesson-challenge-"]').first().click();
+        const firstChallenge = page.locator('[data-testid^="classroom-lesson-challenge-"]').first();
+        await firstChallenge.click();
+        const chosen = await text('classroom-description-preview-lesson');
+        const chosenWarning = await text('classroom-lesson-missing-challenges');
+        record(
+            `challenges gone (${id}), one chosen again: the card counts it, the usual warning`,
+            chosen.includes('チャレンジを 1 こクリア') && chosenWarning.includes('保存すると設定から外れます'),
+            `${chosen} / ${chosenWarning}`,
+        );
+        await firstChallenge.click();
+        record(`challenges gone (${id}), back to none: as opened`, ...(await goneCard('ja')));
+        await firstChallenge.click();
         t = await startTexts();
         record(`challenges gone (${id}), one chosen again: still the lesson list`, bothSay(t, LESSON_START.ja), JSON.stringify(t));
         await page.locator(tid('classroom-lesson-course-none')).click();
         t = await startTexts();
+        const cardGone = !(await page.$(tid('classroom-description-preview-lesson')));
+        record(`challenges gone (${id}), no lesson chosen: no goal card`, cardGone);
         const without = id === 'c6' ? 'スターター' : OPEN_PROJECT.ja;
         record(
             `challenges gone (${id}), no lesson chosen: both sentences follow`,
@@ -456,6 +499,15 @@ try {
             JSON.stringify(t),
         );
         await page.keyboard.press('Escape');
+        await backToBoard();
+    }
+    await openClasswork('en');
+    for (const id of ['c5', 'c6']) {
+        await openDescription(id);
+        m = await measure();
+        const [ok, detail] = await goneCard('en');
+        record(`en: challenges gone (${id}): goal card and warning, not cut off, R6`, ok && r6(m), `${detail} ${describe(m)}`);
+        await shot(`challenges-gone-en-${id}`);
         await backToBoard();
     }
 } catch (e) {

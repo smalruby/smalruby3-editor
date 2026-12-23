@@ -17,7 +17,7 @@ import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-
 import ClassroomTeacherIntl from '../../../src/containers/classroom-teacher-intl.jsx';
 import { lessonDraftFromSaved } from '../../../src/lib/classroom-lesson-settings.js';
 import ConnectedIntlProvider from '../../../src/lib/connected-intl-provider.jsx';
-import { findCourse } from '../../../src/lib/lessons/courses.js';
+import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
@@ -40,6 +40,7 @@ const editor = (over = {}) => ({
     lessonDraft: LESSON,
     onAddPage: jest.fn(),
     onAttachPageImage: jest.fn(),
+    onChangeLesson: jest.fn(),
     onChangePageText: jest.fn(),
     onMovePage: jest.fn(),
     onRemovePage: jest.fn(),
@@ -280,6 +281,78 @@ describe('TeacherClassDetail — レッスンの課題の案内と「参加し�
             renderIn('ja', { lessonDraft: opened(partlyGone), savedLesson: partlyGone });
             expect(hint()).toHaveTextContent(LESSON_START.ja);
             expect(start()).toHaveTextContent(LESSON_START.ja);
+        });
+
+        // ゴールのカードと注意の文 (#4697)
+        const card = () => byTestId('classroom-description-preview-lesson');
+        const count = () => byTestId('classroom-description-preview-goal-count');
+        const next = () => byTestId('classroom-description-preview-goal-next');
+        const warning = () => byTestId('classroom-lesson-missing-challenges');
+        const GOAL = {
+            ja: ['レッスンを進めて、ゴールを目指そう', 'クリアしたら課題クリア！'],
+            en: ['Go through the lessons and meet the goal', 'Then the assignment is cleared!'],
+        };
+        const ALL_GONE = {
+            ja: 'このままでは保存できないので、チャレンジを選び直してください。',
+            en: 'You cannot save until you choose challenges again',
+        };
+        const SOME_GONE = '個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。';
+
+        test.each([
+            ['ja', 'none'],
+            ['ja', 'keep'],
+            ['en', 'none'],
+        ])(
+            '%s: スターターが %s でも、生徒と同じ文のカードを出し、注意は選び直しが要ると言う',
+            (locale, starterMode) => {
+                renderIn(locale, { starterMode, lessonDraft: opened(GONE), savedLesson: GONE });
+                expect(count()).toHaveTextContent(GOAL[locale][0]);
+                expect(next()).toHaveTextContent(GOAL[locale][1]);
+                expect(warning()).toHaveTextContent(ALL_GONE[locale]);
+            },
+        );
+
+        test('選び直す・0 こに戻す・「レッスンを使わない」が、保存しなくてもカードと注意に出る', () => {
+            const store = createLocaleStore('ja');
+            const { rerender } = render(tree(store, { lessonDraft: opened(GONE), savedLesson: GONE }));
+
+            rerender(tree(store, { lessonDraft: LESSON, savedLesson: GONE }));
+            expect(count()).toHaveTextContent('チャレンジを 2 こクリア');
+            expect(warning()).toHaveTextContent(`2 ${SOME_GONE}`);
+
+            const emptied = { ...LESSON, challengeIds: [], requiredChallengeIds: [] };
+            rerender(tree(store, { lessonDraft: emptied, savedLesson: GONE }));
+            expect(count()).toHaveTextContent(GOAL.ja[0]);
+            expect(warning()).toHaveTextContent(ALL_GONE.ja);
+
+            rerender(tree(store, { lessonDraft: null, savedLesson: GONE }));
+            expect(card()).toBeNull();
+            expect(warning()).toBeNull();
+        });
+
+        test('「作品の提出」を変えると、選び直す前でもカードに出る', () => {
+            const m = renderIn('ja', { lessonDraft: { ...opened(GONE), submitWork: true }, savedLesson: GONE });
+            expect(next()).toHaveTextContent(m.ja['gui.classroom.assignmentGoal.submit']);
+        });
+
+        test('一部だけが無い課題は、カードも注意もいままでどおり', () => {
+            const partlyGone = { ...LESSON, challengeIds: [...LESSON.challengeIds, 'gone-1'] };
+            renderIn('ja', { lessonDraft: opened(partlyGone), savedLesson: partlyGone });
+            expect(count()).toHaveTextContent('チャレンジを 2 こクリア');
+            expect(warning()).toHaveTextContent(`1 ${SOME_GONE}`);
+        });
+
+        test('未保存の課題・別のコースでチャレンジを 0 こにしたときは、カードも注意も出さない', () => {
+            const empty = { ...LESSON, challengeIds: [], requiredChallengeIds: [] };
+            const store = createLocaleStore('ja');
+            const { rerender } = render(tree(store, { lessonDraft: empty, savedLesson: null }));
+            expect(card()).toBeNull();
+            expect(warning()).toBeNull();
+
+            const otherCourse = COURSES.find((c) => c.id !== GONE.courseId).id;
+            rerender(tree(store, { lessonDraft: { ...empty, courseId: otherCourse }, savedLesson: GONE }));
+            expect(card()).toBeNull();
+            expect(warning()).toBeNull();
         });
     });
 });

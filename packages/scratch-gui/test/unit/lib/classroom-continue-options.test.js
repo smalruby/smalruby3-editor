@@ -6,6 +6,8 @@ import {
     CONTINUE_KINDS,
     assignmentStartKind,
     decideStartMethod,
+    lessonForStart,
+    needsChallengeReselection,
     normalizeContinueOptions,
 } from '../../../src/lib/classroom-continue-options.js';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
@@ -150,6 +152,23 @@ describe('assignmentStartKind — 先生に見せる「参加したとき」の�
         test('コースがこのスモウルビーに無ければ、下書きに残る保存済みのチャレンジで決める', () => {
             const unknown = { courseId: 'no-such-course', challengeIds: ['x'] };
             expect(assignmentStartKind({ lesson: unknown, savedLesson: unknown })).toBe('lesson');
+        });
+
+        test('カードに渡す設定は、チャレンジだけ保存済みのもので、ほかは下書きの値 (#4697)', () => {
+            const draft = { ...emptyDraft, submitWork: true };
+            expect(needsChallengeReselection(draft, gone)).toBe(true);
+            expect(lessonForStart(draft, gone)).toEqual({ ...draft, challengeIds: gone.challengeIds });
+        });
+
+        test('選び直したあと・「レッスンを使わない」・未保存の課題では、下書きをそのまま渡す (#4697)', () => {
+            for (const [draft, saved] of [
+                [lesson, gone],
+                [null, gone],
+                [emptyDraft, null],
+            ]) {
+                expect(needsChallengeReselection(draft, saved)).toBe(false);
+                expect(lessonForStart(draft, saved)).toBe(draft);
+            }
         });
     });
 });

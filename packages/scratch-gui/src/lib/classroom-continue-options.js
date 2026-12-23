@@ -66,18 +66,29 @@ export const decideStartMethod = ({ options, hasStarter = false, lesson = false 
 };
 
 /**
- * 始め方を決めるときに見るレッスンの設定（#4690）。ふだんは編集中の下書き。
- * 保存済みのチャレンジがいまのコースから全部無くなった課題は、開いただけで下書きのチャレンジが 0 こになるが、
- * 生徒の画面は保存済みの設定を見てレッスン表から始まる。先生が選び直すまでは、保存済みの設定で決める。
+ * 保存済みのチャレンジがいまのコースに 1 つも無く、先生がまだ選び直していない（下書きも 0 こ）か（#4697）。
+ * このままでは保存できない。
  * @param {?object} draft - 編集中の下書き
  * @param {?object} saved - 保存済みの設定
- * @returns {?object} 始め方を決める設定
+ * @returns {boolean} 選び直しが要れば true
  */
-const lessonForStart = (draft, saved) => {
-    if (!draft || !saved || draft.courseId !== saved.courseId || draft.challengeIds.length > 0) return draft;
+export const needsChallengeReselection = (draft, saved) => {
+    if (!draft || !saved || draft.courseId !== saved.courseId || draft.challengeIds.length > 0) return false;
     const missing = missingChallengeIds(saved, findCourse(saved.courseId));
-    return missing.length > 0 && missing.length === saved.challengeIds.length ? saved : draft;
+    return missing.length > 0 && missing.length === saved.challengeIds.length;
 };
+
+/**
+ * 生徒の画面と同じ始め方・ゴールのカードを決めるときに見るレッスンの設定（#4690・#4697）。ふだんは編集中の下書き。
+ * 保存済みのチャレンジがいまのコースから全部無くなった課題は、開いただけで下書きのチャレンジが 0 こになるが、
+ * 生徒の画面は保存済みの設定を見てレッスン表から始まる。先生が選び直すまでは、保存済みのチャレンジで決める。
+ * ほかの設定（作品の提出など）は下書きのままにし、変えたら保存を待たずに出るようにする。
+ * @param {?object} draft - 編集中の下書き
+ * @param {?object} saved - 保存済みの設定
+ * @returns {?object} 見る設定
+ */
+export const lessonForStart = (draft, saved) =>
+    needsChallengeReselection(draft, saved) ? { ...draft, challengeIds: saved.challengeIds } : draft;
 
 /**
  * 先生の［説明］タブで「生徒はどう始まるか」を言う 2 つの文（欄の上の案内・プレビューの下の「参加したとき」）の
