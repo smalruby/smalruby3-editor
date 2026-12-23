@@ -129,13 +129,15 @@ describe('the Ruby course of koshien, played in the practice game (#4724)', () =
             .map((s) => s.ruby)
             .filter((ruby) => ruby && ruby !== challenge.setup.code);
 
-        const pressRun = async (commands, commandLine = 1) => {
+        // 接続のプログラムのあとに空の行を 1 つはさんだ、命令の 1 行目
+        const COMMAND_LINE = challenge.setup.code.split('\n').length + 1;
+
+        const pressRun = async (commands, line = COMMAND_LINE) => {
             const target = vm.runtime.getTargetForStage();
             const code = `${challenge.setup.code}\n${commands}`;
             const converter = await targetCodeToBlocks(vm, target, code, null, { version: '2' });
             expect(converter.errors).toEqual([]);
             await converter.apply();
-            const line = challenge.setup.code.split('\n').length + commandLine;
             const topBlockId = target.blocks.getTopLevelScript(converter.getBlockIdForLine(line));
             const ran = [];
             for (let id = topBlockId; id; id = target.blocks.getNextBlock(id)) {
@@ -158,10 +160,10 @@ describe('the Ruby course of koshien, played in the practice game (#4724)', () =
                 const detach = attachGoalMonitor(vm, challenge.goal, () => {
                     done = true;
                 });
-                await writeRuby(challenge.setup.code);
                 vm.start();
-                vm.greenFlag();
-                await sleep(200);
+
+                // ヒント 2 のとおり、接続も緑の旗ではなく、接続のプログラムの行で ▶ を押す
+                expect(await pressRun('', 1)).toEqual(['koshien_connectGame']);
 
                 expect(await pressRun(oneLine)).toEqual(['koshien_getMapArea']);
                 expect(await pressRun(`koshien.move_to("${ROUTE[0]}")\n`)).toEqual(['koshien_moveTo']);
@@ -171,7 +173,7 @@ describe('the Ruby course of koshien, played in the practice game (#4724)', () =
                 expect(oneTurn).toContain(`"${ROUTE[1]}"`);
                 for (const [i, position] of ROUTE.slice(1).entries()) {
                     expect(done).toBe(false);
-                    expect(await pressRun(oneTurn.replace(ROUTE[1], position), (i % 3) + 1)).toEqual([
+                    expect(await pressRun(oneTurn.replace(ROUTE[1], position), COMMAND_LINE + (i % 3))).toEqual([
                         'koshien_getMapArea',
                         'koshien_moveTo',
                         'koshien_turnOver',

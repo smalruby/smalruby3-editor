@@ -34,7 +34,7 @@ const SLOW_TESTS = {
     // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
     'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
-    'test/unit/lib/lessons/koshien-ruby-play.test.js': 11,
+    'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,
