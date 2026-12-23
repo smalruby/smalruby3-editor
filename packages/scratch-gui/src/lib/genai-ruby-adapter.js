@@ -202,6 +202,7 @@ export const makeRubyTabAdapterFactory =
                       answer: text,
                       editingName: name,
                       convert: (n, ruby) => toBlocks(targets[n], ruby),
+                      intl,
                   })
                 : await checkAnswer({
                       answer: text,
