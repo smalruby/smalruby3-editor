@@ -9,6 +9,7 @@
 import { jaCodeOfLine } from './dncl-source-map';
 import { dnclToRuby } from './dncl-to-ruby';
 import { codeOfLine, stringEndAt } from './dncl-trailing-comment';
+import { rubyVariable } from './ja-notation-table';
 import { isNameChar, isWholeWordAt, NAME_PATTERN } from './paren-utils';
 
 /**
@@ -125,11 +126,12 @@ const MULTIPLE_ASSIGNMENT_RE = new RegExp(
 );
 
 /**
- * The expressions separated by the commas of an expression that are not in brackets or strings.
+ * The parts of an expression between the separators that are not in brackets or strings.
  * @param {string} code - The expression.
- * @returns {Array<string>} The trimmed expressions.
+ * @param {string} separators - The characters that separate the parts.
+ * @returns {Array<string>} The trimmed parts.
  */
-const splitTopLevelCommas = (code) => {
+const splitTopLevel = (code, separators) => {
     const parts = [];
     let depth = 0;
     let start = 0;
@@ -143,7 +145,7 @@ const splitTopLevelCommas = (code) => {
         const ch = code[i];
         if (ch === '(' || ch === '[') depth++;
         else if (ch === ')' || ch === ']') depth--;
-        else if ((ch === ',' || ch === '，') && depth === 0) {
+        else if (separators.includes(ch) && depth === 0) {
             parts.push(code.substring(start, i).trim());
             start = i + 1;
         }
@@ -152,6 +154,8 @@ const splitTopLevelCommas = (code) => {
     parts.push(code.substring(start).trim());
     return parts;
 };
+
+const splitTopLevelCommas = (code) => splitTopLevel(code, ',，');
 
 const NAME_AT_START_RE = new RegExp(`^${NAME_PATTERN}`, 'u');
 
@@ -295,6 +299,117 @@ const listPlusAssignExample = (line) => {
 };
 
 /**
+ * The ids of the errors of one name used as an array and as a variable (issue #4705). The converter
+ * tells it in the words of Ruby, with the name of the Ruby (`@_array_A_`); the Japanese tab tells how to
+ * add an element (`A = A + [3]` → `A に 3 を追加する`) when the line adds to the array, and that one name
+ * cannot be both (`A = 3`) otherwise.
+ */
+const ARRAY_ADD_ERROR_ID = 'arrayAdd';
+const VARIABLE_AND_ARRAY_ERROR_ID = 'variableAndArray';
+
+/**
+ * The id of the error for a change of a parameter of a function. The words are those of the converter,
+ * with the name as the student wrote it (`A`, not the `_A` of the Ruby).
+ */
+const ARGUMENT_CHANGE_ERROR_ID = 'argumentChange';
+
+/**
+ * The Japanese name of a variable, an array or a parameter of the Ruby: `@_array_A_` and `_A` are `A`
+ * (a parameter in capitals gets a `_` in the Ruby: parameter-name.js of ja-notation).
+ * @param {string} name - The Ruby name.
+ * @returns {string} The Japanese name.
+ */
+const japaneseNameOf = (name) => rubyVariable(name) || name.replace(/^_(?=[A-Z])/, '');
+
+const HALF_WIDTH_SIGNS = { '＋': '+', '＝': '=', '（': '(', '）': ')', '［': '[', '］': ']', '，': ',' };
+
+/**
+ * The code with the full-width signs, letters and digits outside the strings made half-width, as
+ * ja-notation reads them.
+ * @param {string} code - The code.
+ * @returns {string} The code.
+ */
+const withHalfWidth = (code) => {
+    let result = '';
+    let i = 0;
+    while (i < code.length) {
+        const end = stringEndAt(code, i);
+        if (end === -1) {
+            result += /[０-９Ａ-Ｚａ-ｚ]/.test(code[i])
+                ? String.fromCharCode(code.charCodeAt(i) - 0xfee0)
+                : HALF_WIDTH_SIGNS[code[i]] || code[i];
+            i++;
+        } else {
+            result += code.substring(i, end);
+            i = end;
+        }
+    }
+    return result;
+};
+
+const ASSIGNMENT_RE = new RegExp(`^(${NAME_PATTERN})\\s*(←|\\+=|=(?!=))\\s*(.+)$`, 'u');
+
+/**
+ * How to add to an array what a line adds to it with `+` or `+=`, as the converter does not make a
+ * block of it: `A = A + 3` and `A = A + [3, 4]` → `A に 3 を追加する`, `A = A + B` with an array B →
+ * `A に B[i] を追加する` (the elements are added one by one; `i` does not depend on whether the index
+ * starts with 0 or 1). A chain with an array in it (`A = A + 3 + [4]`) is told with its first term.
+ * @param {string} line - A line of the Japanese.
+ * @param {string} name - The Japanese name of the array.
+ * @param {Array<string>} arrayNames - The Japanese names of the arrays of the program.
+ * @returns {?{example: string, addsArray: boolean}} The example, and whether the line adds an array;
+ *     null when the line does not add to the array, or adds an array with no element to show (`[]`,
+ *     and an array in an array, which has no block).
+ */
+const arrayAddExample = (line, name, arrayNames) => {
+    const match = withHalfWidth(jaCodeOfLine(line)).match(ASSIGNMENT_RE);
+    if (!match || match[1] !== name) return null;
+    const terms = splitTopLevel(match[3], '+');
+    if (match[2] !== '+=' && terms.shift() !== name) return null;
+    if (terms.length === 0 || terms.includes('')) return null;
+    const example = (value) => `${name} に ${value} を追加する`;
+    if (!terms.some((term) => term.startsWith('[') || arrayNames.includes(term))) {
+        return { example: example(terms.join(' + ')), addsArray: false };
+    }
+    const [first] = terms;
+    if (arrayNames.includes(first)) return { example: example(`${first}[i]`), addsArray: true };
+    if (first.startsWith('[')) {
+        const elements = arrayLiteralElements(first);
+        if (!elements || elements.length === 0 || elements[0].startsWith('[')) return null;
+        return { example: example(elements[0]), addsArray: true };
+    }
+    return { example: example(first), addsArray: true };
+};
+
+/**
+ * Give an error of the converter with a `detail` the id and the values of the words the Japanese tab
+ * tells it in (`ARRAY_ADD_ERROR_ID`, `VARIABLE_AND_ARRAY_ERROR_ID`, `ARGUMENT_CHANGE_ERROR_ID`).
+ * @param {object} err - The error, with the `detail` on the Japanese lines.
+ * @param {string} line - The Japanese line of the error.
+ * @returns {object} The error.
+ */
+const withDetailId = (err, line) => {
+    const { kind, listNames, parameters, list, listLine, variableLine } = err.detail;
+    const name = japaneseNameOf(err.detail.name);
+    // A parameter `x` hides the `x` outside of the function (the Ruby has two names: `x` and `@x`).
+    const hidden = parameters.map(japaneseNameOf);
+    const arrayNames = listNames
+        .filter((rubyName) => parameters.includes(rubyName) || !hidden.includes(japaneseNameOf(rubyName)))
+        .map(japaneseNameOf);
+    const add = arrayAddExample(line, name, arrayNames);
+    if (kind === 'argumentChange') {
+        return list && add
+            ? { ...err, id: ARRAY_ADD_ERROR_ID, name, example: add.example }
+            : { ...err, id: ARGUMENT_CHANGE_ERROR_ID, name };
+    }
+    // `a = a + 1` before the first use of the name as an array may be a counter: do not tell to add to it.
+    if (add && (add.addsArray || listLine < variableLine)) {
+        return { ...err, id: ARRAY_ADD_ERROR_ID, name, example: add.example };
+    }
+    return { ...err, id: VARIABLE_AND_ARRAY_ERROR_ID, name, arrayLine: listLine, variableLine };
+};
+
+/**
  * Give the id `stringPlusNumber` to the errors on a line that joins a string
  * literal and a number literal with `+`, and the `example` of how to write it
  * (`stringPlusNumberExample`), so the editor says how to write it.
@@ -315,8 +430,9 @@ const withStringPlusNumberIds = (errors, lines) =>
  * string and a number literal (`stringPlusNumber`) and several variables assigned at once
  * (`multipleAssignment`), with the `example` of how to write it, `乱数(n)` with a number n that
  * is not an integer of 1 or more (`randomLiteral`, with `random` of `randomLiteralOf`) and an array
- * added to an array with `+=` (`listPlusAssign`, with the `example` of `を追加する`). The other
- * errors keep the words of the converter.
+ * added to an array with `+=` (`listPlusAssign`, with the `example` of `を追加する`). An error with a
+ * `detail` of the converter gets the id of `withDetailId`. The other errors keep the words of the
+ * converter.
  * @param {Array<object>} errors - Errors with `row` from 0 on the Japanese lines.
  * @param {Array<string>} lines - The lines of the Japanese.
  * @returns {Array<object>} The errors, with the ids on such lines.
@@ -330,7 +446,8 @@ const withJapaneseErrorIds = (errors, lines) =>
         const random = randomLiteralOf(line);
         if (random) return { ...err, id: RANDOM_LITERAL_ERROR_ID, random };
         const listPlus = listPlusAssignExample(line);
-        return listPlus ? { ...err, id: LIST_PLUS_ASSIGN_ERROR_ID, example: listPlus.example } : err;
+        if (listPlus) return { ...err, id: LIST_PLUS_ASSIGN_ERROR_ID, example: listPlus.example };
+        return err.detail ? withDetailId(err, line) : err;
     });
 
 /**
@@ -357,6 +474,8 @@ const japaneseBlockErrors = async (dncl, convert) => {
 };
 
 export {
+    ARGUMENT_CHANGE_ERROR_ID,
+    ARRAY_ADD_ERROR_ID,
     japaneseBlockErrors,
     joinsStringAndNumber,
     LIST_PLUS_ASSIGN_ERROR_ID,
@@ -367,6 +486,7 @@ export {
     randomLiteralOf,
     STRING_PLUS_NUMBER_ERROR_ID,
     stringPlusNumberExample,
+    VARIABLE_AND_ARRAY_ERROR_ID,
     withJapaneseErrorIds,
     withStringPlusNumberIds,
 };

@@ -2676,6 +2676,10 @@ export default {
         '乱数({n}) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。{decimal, select, yes {しょうすうが ほしい ときは 乱数() と かきます。} other {}}',
     'gui.rubyTab.dnclListPlusAssignError':
         '「+=」では、はいれつにはいれつをたせません。ようそをたすときは、「を追加する」で 1 つずつたしてください（れい: {example}）。',
+    'gui.rubyTab.dnclArrayAddError':
+        '「{name}」ははいれつなので、「+」や「+=」ではようそをたせません。「を追加する」で 1 つずつたしてください（れい: {example}）。',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '「{name}」は {arrayLine} ぎょうめでははいれつ、{variableLine} ぎょうめではへんすうとしてつかわれています。\nおなじなまえをはいれつとへんすうのりょうほうにはつかえません。どちらかのなまえをかえてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
