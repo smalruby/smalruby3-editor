@@ -1,5 +1,5 @@
 // Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600),
-// and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109).
+// and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109, a course in the lesson table: 1110).
 // Only the dev server is needed: each shot opens a fresh page (empty lesson record), opens the
 // challenge and marks challenges done through the debug hook `window.smalruby.lessonGoal`.
 //
@@ -106,6 +106,13 @@ const SHOTS = [
         offer: true,
         library: 'kotoba-yosou-ai/lm-l1',
     },
+    // Not a toast: the lesson table opened from the menu bar, scrolled to the genre of the course. The other courses
+    // are closed and this one is open, so the genre heading, the subject and grade marks and the lessons show.
+    {
+        id: '1110',
+        file: '1110-lm-lessons-library-1300x600.png',
+        table: { course: 'kotoba-yosou-ai', category: 'apps-and-games' },
+    },
     // Not a toast: the lesson table opened from a class lesson assignment (チャットをつくろう レッスン 1, all 4,
     // 1-1 done) with its「おさらい（課題の外）」. The じゅんびチェック missed 数えよう and なかまに合図しよう.
     { id: '0737', file: '0737-chat-assignment-review-1300x600.png', assignment: true },
@@ -187,6 +194,23 @@ const openAssignmentLibrary = async (page) => {
     await page.waitForTimeout(300);
 };
 
+// Open the lesson table from the menu bar with only the given course open, at the genre of the course.
+const openLibraryAtCourse = async (page, { course, category }) => {
+    await page.locator('[data-testid="menu-bar-lessons"]').waitFor({ timeout: 60000 });
+    await page.$eval('[data-testid="menu-bar-lessons"]', (el) => el.click());
+    await page.locator(`[data-testid="lessons-library-course-${course}"]`).waitFor({ timeout: 10000 });
+    const courses = page.locator('section[data-testid^="lessons-library-course-"][data-expanded]');
+    for (let i = 0; i < (await courses.count()); i++) {
+        const section = courses.nth(i);
+        const isTarget = (await section.getAttribute('data-testid')) === `lessons-library-course-${course}`;
+        const expanded = (await section.getAttribute('data-expanded')) === 'true';
+        if (expanded !== isTarget) await section.locator('[data-testid^="lessons-library-course-toggle-"]').click();
+    }
+    await page.locator(`[data-testid="lessons-library-category-nav-${category}"]`).click();
+    await page.mouse.move(1290, 590);
+    await page.waitForTimeout(800);
+};
+
 // Answer the じゅんびチェック with the given choices, pressing「次へ」after each.
 const answerReadiness = async (page, choices) => {
     const panel = page.locator('[data-testid="lesson-readiness-check"]');
@@ -232,6 +256,12 @@ const answerPartQuiz = async (page) => {
     await page.locator('[data-testid="lesson-part-quiz-done"]').waitFor({ timeout: 5000 });
 };
 
+// Save the screen to SHOT_DIR, and to the docs too with DOCS_SHOTS=1.
+const takeShot = async (page, file) => {
+    await page.screenshot({ path: resolve(SHOT_DIR, file) });
+    if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, file) });
+};
+
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
 let failed = 0;
 for (const shot of SHOTS) {
@@ -245,8 +275,16 @@ for (const shot of SHOTS) {
             await openAssignmentLibrary(page);
             const band = (await page.locator('[data-testid="lesson-assignment-band"]').innerText()).replace(/\s+/g, ' ');
             console.log(`${shot.id}: ${band}`);
-            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await takeShot(page, shot.file);
+            await ctx.close();
+            continue;
+        }
+        if (shot.table) {
+            await page.goto(`${BASE}/?no_beforeunload=1&locale=ja`, { waitUntil: 'load' });
+            await openLibraryAtCourse(page, shot.table);
+            const section = page.locator(`[data-testid="lessons-library-course-${shot.table.course}"]`);
+            console.log(`${shot.id}: ${(await section.innerText()).replace(/\s+/g, ' ')}`);
+            await takeShot(page, shot.file);
             await ctx.close();
             continue;
         }
@@ -292,8 +330,7 @@ for (const shot of SHOTS) {
             const selector = shot.offer ? 'lesson-readiness-offer' : 'lesson-readiness-check';
             const text = (await page.locator(`[data-testid="${selector}"]`).innerText()).replace(/\s+/g, ' ');
             console.log(`${shot.id}: ${text}`);
-            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await takeShot(page, shot.file);
             await ctx.close();
             continue;
         }
@@ -324,8 +361,7 @@ for (const shot of SHOTS) {
         await page.waitForTimeout(300);
         const text = (await toast.innerText()).replace(/\s+/g, ' ');
         console.log(`${shot.id}: ${text}`);
-        await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-        if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+        await takeShot(page, shot.file);
     } catch (e) {
         failed++;
         console.log(`FAIL ${shot.id}: ${e.message}`);
