@@ -208,6 +208,18 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(text('koshien-ruby-l7-nearest.step4')).toContain('each do |item|');
     });
 
+    test('lesson 2 does not tell that an empty line makes a separate script (#4727)', () => {
+        // ルビータブでは、空の行をはさんでも、続けて書いた命令は 1 つのスクリプトになる
+        const { id, steps } = challenge('koshien-ruby-l2-by-hand');
+        [ja, jaHira, en].forEach((locale) => {
+            const texts = Object.keys(locale)
+                .filter((key) => key.startsWith(`gui.lessons.challenge.${id}.`))
+                .map((key) => locale[key]);
+            expect(texts.filter((text) => /空の行|からの ぎょう|empty line/.test(text))).toEqual([]);
+        });
+        expect(steps.filter((s) => s.ruby && /\n\n/.test(s.ruby))).toEqual([]);
+    });
+
     test('every name, task, hint and debug tip of the course has a message in en / ja / ja-Hira', () => {
         const ids = [course().name.id, course().description.id];
         courseLessons(course()).forEach((lesson) => {
