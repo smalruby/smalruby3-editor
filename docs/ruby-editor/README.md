@@ -113,6 +113,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   |---|---|---|---|
   | 無いキーを読む（`@h[:x]`・`h["x"]`） | 空の値で続ける（C1） | `@h[:x]: @h に :x のキーはありません。空の値として続けます。Ruby では nil になります。` | nil（止まらない） |
   | ハッシュを一度も入れていない変数のキーを読む（`@h = {}` を書き忘れた `@h[:x]`、`@a = 5` のあとの `@a[:x]`） | 空の値で続ける（C1） | `@a[:x]: @a にはハッシュが入っていません（@a = {} のように入れます）。空の値として続けます。Ruby では、ハッシュでない値（配列・数・nil など）にキーを使うと、TypeError か NoMethodError で止まります。` | 止まる（何も入れていなければ nil なので `NoMethodError`、数・文字列を入れていれば `TypeError`） |
+  | 文字列を入れた変数に、文字列のキーを使う（`@a = "abc"` のあとの `@a["x"]`） | 空の値で続ける（C1） | `@a["x"]: @a にはハッシュが入っていません（@a = {} のように入れます）。空の値として続けます。Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。` | 止まらない（`"abc"["x"]` は nil、`"abc"["b"]` は `"b"`）。`@a[:x]` は `TypeError` のまま。いろいろな値を入れる変数は、いま入っている値で見分ける |
   | 無いキーに入れる（`@h[:x] = 1`） | キーを足す | 知らせない（古い組を消すブロックが 0 番目を指すが、Ruby も同じくキーを足す） | キーを足す |
   | キーが上限（200000 個）まであるハッシュに新しいキーを入れる | 足さずに続ける（C8） | `@h[:y] = …: ハッシュのキーは 200000 個までです。@h はもう 200000 個なので、:y を足さずに続けます。Ruby のハッシュには、この上限はありません。`（キーの追加で 1 回だけ。値の追加では知らせない） | 足す |
 
@@ -148,7 +149,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   ローカル変数が `@` 付きになる）。警告の行・波線・「N 行」・行の光は、書き直したあとの行で求めるので、エディタの行と合う。
   コメント・空行・並びを書き直さないようにする見直しは、この機能のフォローアップで扱う（まだ直していない）。
 - **欄を消す時**: 次の実行をほかのタブ・日本語モードで始めたとき（緑の旗・実行ボタン）と、ルビータブの実行が
-  変換の誤りで始まらなかったとき（実行ボタン・緑の旗）と、カーソルの行に動かせるスクリプトが無くて始まらなかったとき
+  変換の誤りで始まらなかったとき（実行ボタン・緑の旗。スマホの ▶ と甲子園の練習パネルの緑の旗も同じ）と、カーソルの行に動かせるスクリプトが無くて始まらなかったとき
   （コメントだけの行など。「この行は実行できません。」を出す）は、欄と波線を消す。残すと、前の実行の警告を
   いまの実行のものと取りちがえる（`RubyRuntimeWarnings.forgetRun`）。日本語モードに入ったときも消す（日本語モードには自分の欄がある）。
   ほかのタブを開いただけなら欄は残る。
@@ -326,6 +327,9 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   `7 / (1 > 2)` は `7 / false` で `TypeError`）ので、この一言を入れずに「Ruby では true に / は無く、NoMethodError で止まります。」・
   「Ruby では数を false で割れず、TypeError で止まります。」を続ける。ブロックが受け取った数の Infinity・NaN
   （`(7.5 / 0) / 0`）は Ruby の小数なので、小数の 0 割りと同じ文（「0 で割ったので、結果は Infinity です。…Ruby でも、小数が入っていれば…」）にする。
+  大きすぎる数（`@q = 1e400`）はブロックに文字 `Infinity` で入るが、これも文字列ではなく小数として扱う（文字列の `"Infinity"` と見分けられず、Ruby タブも `Infinity` と書くため）。
+  割る数が NaN の割り算（`7.5 / @nan`・`7 % @nan`）は 0 で割る計算ではなく、Ruby も止まらないので、知らせず止めない
+  （ブロックは NaN を 0 として読むので、`/` の結果は Infinity になる。Ruby では NaN）。
   行の下に挟む帯・警告の欄の行・行の波線のヒントの 3 か所で同じ文を出す。文の型（`gui.rubyRuntimeWarning.*`）が
   `stopped` の選択を持ち、`rubyRuntimeWarningText(described, intl, { stopped: true })` で作る。
 - **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ
@@ -334,7 +338,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   | チェック | 例外の名前 | Ruby のメッセージ |
   |---|---|---|
   | C1 添字が範囲の外 | 配列は `IndexError`（`fetch` の例外）。先頭より前への置きかえ・挿入（`a[-4] = x`）は Ruby でも止まる `IndexError`。Ruby が後ろから数えて配列の中に入る負の添字（3 個の `a[-1]`。`fetch(-1)` も止まらない）と文字列は `RuntimeError`（Ruby の `"abc"[5]` は nil） | `index 5 outside of array bounds: -3...3`。先頭より前は `index -4 too small for array; minimum: -3`（空の配列への置きかえは `minimum: -0`） |
-  | C1 ハッシュの無いキー（`@h[:x]`） | `KeyError`（Ruby の `fetch` の例外。止めたときの文に「KeyError は、Ruby の fetch で無いキーを指したときの例外です。」を添える）。ハッシュを一度も入れていない変数は、値を入れるブロック（`@a = 5`）があれば `TypeError`、無ければ（nil）`NoMethodError` | `key not found: :x`。nil は `undefined method '[]' for nil` |
+  | C1 ハッシュの無いキー（`@h[:x]`） | `KeyError`（Ruby の `fetch` の例外。止めたときの文に「KeyError は、Ruby の fetch で無いキーを指したときの例外です。」を添える）。ハッシュを一度も入れていない変数は、値を入れるブロック（`@a = 5`）があれば `TypeError`、無ければ（nil）`NoMethodError`。文字列に文字列のキーを使ったとき（`@a = "abc"` のあとの `@a["x"]`）は、Ruby では止まらないので `RuntimeError` | `key not found: :x`。nil は `undefined method '[]' for nil` |
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
   | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity）。割られる数が数でない文字列の `/` は `NoMethodError`（`%` は `RuntimeError`。Ruby の `"abc" % 0` は書式で `"abc"`）、割る数が数でない文字列は `TypeError`。割られる数が真偽値は `/`・`%` とも `NoMethodError`、割る数が真偽値（false）は `TypeError`。Infinity・NaN の数は小数と同じ `RuntimeError` | `divided by 0`。文字列の `/` は `undefined method '/' for an instance of String`、割る数が文字列は `String can't be coerced into Integer`（割られる数が小数なら `Float`）。真偽値は `undefined method '/' for true`・`false can't be coerced into Integer` |
   | C4 計算に数でない文字列 | 演算子と文字列の側で違う。左が文字列の `-`・`/` は `NoMethodError`。右だけが文字列（`1 + "abc"`・`2 * "abc"`）、`"abc" + 1`、`"abc" * "x"` は `TypeError`。`"abc" * 2`（くり返し）・`"abc" % 2`（書式）・`"abc" + "x"`（つなぐ）は Ruby では止まらないので `RuntimeError`。`"abc" * -1` は `ArgumentError`、Infinity・NaN 回は `FloatDomainError`。`%` の入った文字列の `"50%" % 2` は止まるかが中身で変わるので、止まるとも止まらないとも書かず `RuntimeError` | `undefined method '-' for an instance of String`、`String can't be coerced into Integer`（左が小数なら `Float`）、`"abc" + 1` は `no implicit conversion of Integer into String`、`"abc" * "x"` は `no implicit conversion of String into Integer`、`"abc" * -1` は `negative argument` |

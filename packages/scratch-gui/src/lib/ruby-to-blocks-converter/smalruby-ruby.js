@@ -22,8 +22,21 @@ const HASH_METHODS = new Set(Object.keys(hashMethodArgs));
  */
 const SmalrubyRubyConverter = {
     register: function (converter) {
+        // --- Helper: whether a symbol is given to a method whose block has no input for one ---
+        // The symbol was dropped, and `@h.delete(:a)` came back as `@h.delete("")` (issue #4707). The line is
+        // left to the error of a symbol, which tells to write `:a.to_s`. That does not help a hash (it has no
+        // `delete` block: `@h.delete("a")` takes no key away), so there it is the wrong instruction.
+        const hasSymbolArgument = (receiver, args) => {
+            if (!args.some((arg) => converter._isPrimitive(arg) && arg.type === 'sym')) return false;
+            if (hashListsOfReceiver(converter, receiver)) {
+                throw converter._wrongInstructionError(converter._context.currentNode);
+            }
+            return true;
+        };
+
         // --- Helper: create a class method COMMAND block ---
         const createMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            if (hasSymbolArgument(receiver, args)) return null;
             const mutation = buildMutation(
                 method,
                 `${opcode.replace('smalrubyRuby_', '').replace('Method', '')}MethodMenu`,
@@ -54,6 +67,7 @@ const SmalrubyRubyConverter = {
 
         // --- Helper: create a bang method COMMAND block ---
         const createBangMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            if (hasSymbolArgument(receiver, args)) return null;
             const varInfo = converter.lookupVariableFromVariableBlock(receiver);
             if (!varInfo) return null;
             const mutation = buildMutation(

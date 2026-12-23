@@ -246,4 +246,26 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
             await expectRoundTrip(converter, target, inFlag([line]));
         },
     );
+
+    // `delete` is a method of String here: the symbol was dropped and `@h.delete("")` came back (issue #4707).
+    // The error must not tell to write `@h.delete(:a.to_s)`: that runs and takes no key away.
+    test.each([
+        ['@h = {a: 1}', '@h.delete(:a)'],
+        ['@h = {a: 1}', '@h.delete(:"a b")'],
+        ['@h = {a: 1}', 'say(@h.delete(:a))'],
+        ['@h = {a: 1}', '@h.delete!(:a)'],
+        ['h = {a: 1}', 'h.delete(:a)'],
+        ['$h = {a: 1}', '$h.delete(:a)'],
+    ])('%s then %s is a wrong instruction on its line, not a silent delete("")', async (hash, line) => {
+        const error = await rubyToBlocksToRuby(converter, target, inFlag([hash, line])).catch((e) => e);
+        expect(error).toBeInstanceOf(Error);
+        expect(error.message).toMatch(/"row":2/);
+        expect(error.message).toMatch(/is the wrong instruction/);
+        expect(error.message).not.toMatch(/to_s/);
+    });
+
+    test('a symbol given to delete of a string still tells to write .to_s', async () => {
+        const lines = ['@s = "abc"', '@s.delete(:a)'];
+        await expect(rubyToBlocksToRuby(converter, target, inFlag(lines))).rejects.toThrow(/@s\.delete\(:a\.to_s\)/);
+    });
 });

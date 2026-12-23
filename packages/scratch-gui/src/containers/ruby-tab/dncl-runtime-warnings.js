@@ -9,7 +9,7 @@
 // docs/dncl/README.md has the whole flow.
 import { settingsOfSource } from '@smalruby/ja-notation';
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
-import { GO_TO_LINE_EVENT, WARNING_EVENT } from '../../components/smalruby-console/smalruby-console.jsx';
+import { CLEAR_EVENT, GO_TO_LINE_EVENT, WARNING_EVENT } from '../../components/smalruby-console/smalruby-console.jsx';
 import { numberedLineCount, problemFormLabel } from '../../lib/dncl/dncl-problem-form';
 import {
     blockLineResolver,
@@ -129,6 +129,17 @@ class DnclRuntimeWarnings {
         this._dropPending();
         // The checks are shared with the Ruby tab (Issue #2915): keep the ones its run turned on.
         if (watching) RuntimeChecks.of(this.vm.runtime).disable();
+    }
+
+    /**
+     * Forget the last run when a run does not start (an error of the program, or nothing to run): its
+     * warnings on the console would be taken for those of this run (Issue #4704). The whole console is
+     * cleared, as when a run starts.
+     */
+    forgetRun() {
+        this.stopChecks();
+        this.clearMarkers();
+        this.vm.runtime.emit(CLEAR_EVENT);
     }
 
     /**

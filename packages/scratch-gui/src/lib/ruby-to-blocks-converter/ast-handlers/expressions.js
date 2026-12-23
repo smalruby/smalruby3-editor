@@ -310,11 +310,17 @@ const ExpressionHandlers = {
                 ? null
                 : args.find((a) => this._isPrimitive(a) && a.type === 'sym');
 
+            // As the symbol is written: `:"a b"` has quotes (issue #4707).
+            const withToS = (source, sym) => {
+                const written = this._getSource(sym.node);
+                return source.replace(written, () => `${written}.to_s`);
+            };
+
             // Symbol in arithmetic → specific error
             if (arithmeticOps.indexOf(name) >= 0 && (isSymReceiver || symbolArg)) {
                 const source = this._truncateSource(this._getSource(node));
                 const sym = isSymReceiver ? receiver : symbolArg;
-                const suggestion = source.replace(`:${sym.value}`, `:${sym.value}.to_s`);
+                const suggestion = withToS(source, sym);
                 throw new RubyToBlocksConverterError(
                     node,
                     this._translator(this._symbolCannotArithmeticMessage(), {
@@ -336,7 +342,7 @@ const ExpressionHandlers = {
             // Symbol in other contexts → needs .to_s
             if (symbolArg) {
                 const source = this._truncateSource(this._getSource(node));
-                const suggestion = source.replace(`:${symbolArg.value}`, `:${symbolArg.value}.to_s`);
+                const suggestion = withToS(source, symbolArg);
                 throw new RubyToBlocksConverterError(
                     node,
                     this._translator(this._symbolNeedsToSMessage(), {
