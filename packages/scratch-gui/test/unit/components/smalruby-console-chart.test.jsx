@@ -76,6 +76,55 @@ describe('ConsoleChart', () => {
         expect(chart).toHaveTextContent('Bar chart of kion (3 values)');
     });
 
+    describe('a bar chart with negative values', () => {
+        // Where each bar is drawn, and the horizontal axis (the line of 0) and the numbers on the left.
+        const drawBars = (values) => {
+            renderChart({ type: 'bar', name: 'kion', values, count: values.length, skipped: 0, step: 1 });
+            const chart = screen.getByTestId('smalruby-console-chart');
+            const axis = Array.from(chart.querySelectorAll('line')).find(
+                (line) => line.getAttribute('y1') === line.getAttribute('y2'),
+            );
+            return {
+                axisY: Number(axis.getAttribute('y1')),
+                bars: Array.from(chart.querySelectorAll('rect[data-count]')).map((rect) => {
+                    const top = Number(rect.getAttribute('y'));
+                    const height = Number(rect.getAttribute('height'));
+                    return { top, height, bottom: top + height };
+                }),
+                numbers: Array.from(chart.querySelectorAll('text[text-anchor="end"]')).map((t) => t.textContent),
+            };
+        };
+
+        test('draws the negative bars down from 0, and the others up from it', () => {
+            const { axisY, bars, numbers } = drawBars([-3, 2, 5]);
+            expect(bars[0].top).toBeCloseTo(axisY);
+            expect(bars[1].bottom).toBeCloseTo(axisY);
+            expect(bars[2].bottom).toBeCloseTo(axisY);
+            // The heights are in the same scale on both sides of 0.
+            expect(bars[0].height / 3).toBeCloseTo(bars[1].height / 2);
+            expect(bars[0].height / 3).toBeCloseTo(bars[2].height / 5);
+            expect(numbers).toEqual(['5', '-3', '0']);
+        });
+
+        test('hangs all the bars from 0 at the top when every value is negative', () => {
+            const { axisY, bars, numbers } = drawBars([-3, -6]);
+            bars.forEach((bar) => expect(bar.top).toBeCloseTo(axisY));
+            expect(bars[1].height).toBeCloseTo(bars[0].height * 2);
+            expect(numbers).toEqual(['0', '-6']);
+        });
+
+        test('does not write the 0 over the least or greatest number', () => {
+            expect(drawBars([-1, 100]).numbers).toEqual(['100', '-1']);
+        });
+
+        test('keeps 0 at the bottom when no value is negative', () => {
+            const { axisY, bars, numbers } = drawBars([0, 5]);
+            expect(bars[0].height).toBe(0);
+            expect(bars[1].bottom).toBeCloseTo(axisY);
+            expect(numbers).toEqual(['5', '0']);
+        });
+    });
+
     test('tells how many values are not numbers, and when there is nothing to draw', () => {
         renderChart({ ...HISTOGRAM, bins: [], count: 0, skipped: 2 });
         const chart = screen.getByTestId('smalruby-console-chart');
