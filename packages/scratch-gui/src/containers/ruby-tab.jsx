@@ -468,6 +468,8 @@ const RubyTab = (props) => {
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
     const [narrowEditor, setNarrowEditor] = useState(false);
     const narrowScreen = useIsNarrowScreen();
+    const narrowScreenRef = useRef(narrowScreen);
+    narrowScreenRef.current = narrowScreen;
     const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
     const blankTabRef = useRef(null);
     const containerRef = useRef(null);
@@ -2211,6 +2213,7 @@ const RubyTab = (props) => {
             getIntl: () => intlRef.current,
             getVersion: () => rubyVersionRef.current,
             onChange: setRubyWarningRows,
+            isPhone: () => narrowScreenRef.current,
             selectTarget: (targetId) => vm.setEditingTarget(targetId),
         });
 

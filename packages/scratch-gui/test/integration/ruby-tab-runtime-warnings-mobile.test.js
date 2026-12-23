@@ -211,9 +211,19 @@ describe('Runtime warnings of the Ruby tab on a phone held sideways (Issue #4703
         },
     );
 
-    test('the panel keeps its height on a PC', async () => {
-        await stopAtViolation({ width: 1300, height: 600, notice: false });
+    test('the panel keeps its height and the editor does not scroll on a PC', async () => {
+        await stopAtViolation({
+            width: 1300,
+            height: 600,
+            notice: false,
+            program: LONG_PROGRAM,
+            cursorLine: LINES_ABOVE + 6,
+        });
+        const scrollTop = () => driver.executeScript('return window.monacoEditor.getScrollTop();');
+        const before = await scrollTop();
+        expect(before).toBeGreaterThan(0);
         await openValues();
+        expect(await scrollTop()).toBe(before);
         const opened = await measure();
         expect(opened.panel.height).toBe(PANEL_MAX_PX);
         expectZoomButtonsInEditor(opened, 3);

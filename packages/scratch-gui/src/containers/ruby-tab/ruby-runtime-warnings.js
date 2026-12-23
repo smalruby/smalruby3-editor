@@ -132,10 +132,12 @@ class RubyRuntimeWarnings {
      * @param {function(?Array<object>): void} options.onChange - Gets the rows when they change (null
      *     when the run is forgotten, `forgetRun`: no panel until the next run).
      * @param {function(string): void} options.selectTarget - Selects a target in the editor.
+     * @param {function(): boolean} [options.isPhone] - Whether the screen is a phone's: only there
+     *     the editor scrolls to keep the line it stopped at in view (`keepStopInView`).
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
      */
-    constructor({ vm, getEditor, getMonaco, getIntl, getVersion, onChange, selectTarget, resolveLines }) {
+    constructor({ vm, getEditor, getMonaco, getIntl, getVersion, onChange, selectTarget, isPhone, resolveLines }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.getMonaco = getMonaco;
@@ -143,6 +145,7 @@ class RubyRuntimeWarnings {
         this.getVersion = getVersion;
         this.onChange = onChange;
         this.selectTarget = selectTarget;
+        this.isPhone = isPhone || (() => false);
         this.resolveLines = resolveLines || lineResolverFromBlocks;
         this._run = null;
         // The row the program stopped at (the stop mode), and the view zone that shows it.
@@ -532,11 +535,12 @@ class RubyRuntimeWarnings {
      * Fit the editor to the height the panel leaves, and keep the line the program stopped at and the
      * exception under it in view when the line was in view before (Issue #4703). Call it as soon as
      * the panel changes its height: until the editor is laid out, it still has the height from before,
-     * also for `revealLineInCenter`. A line the user scrolled away from is left alone.
+     * also for `revealLineInCenter`. A line the user scrolled away from is left alone, and so is the
+     * editor of a PC or an iPad, which has room for the line under the panel.
      */
     keepStopInView() {
         const editor = this.getEditor();
-        if (!editor || typeof editor.layout !== 'function') return;
+        if (!this.isPhone() || !editor || typeof editor.layout !== 'function') return;
         const monaco = this.getMonaco();
         if (!this._stopZone || !monaco) {
             editor.layout();

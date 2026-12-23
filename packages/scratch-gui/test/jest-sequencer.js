@@ -46,6 +46,9 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,
     'test/integration/dncl-leave-untouched.test.js': 45,
+    // Estimated from runs on a development machine: the two of the runtime warnings.
+    'test/integration/ruby-tab-runtime-warnings.test.js': 45,
+    'test/integration/ruby-tab-runtime-warnings-mobile.test.js': 30,
     'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,
