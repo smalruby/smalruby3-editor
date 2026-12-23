@@ -130,6 +130,60 @@ const messages = {
             'Unexpected variable or method found where the code should have ended.\nCheck for missing `end` or extra statements.',
         id: 'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod',
     },
+    invalidSymbol: {
+        defaultMessage: '`:` is not used correctly.\nTo use `:` as a string, put `"` around it, like `":"`.',
+        id: 'gui.smalruby3.prismError.invalidSymbol',
+    },
+    unterminatedSymbol: {
+        defaultMessage:
+            'The string after `:` is not closed.\nTo use `:` as a string, put `"` before and after it, like `":"`.',
+        id: 'gui.smalruby3.prismError.unterminatedSymbol',
+    },
+    unterminatedInterpolatedString: {
+        defaultMessage:
+            'The string is not closed.\nPut `"` around the string, and close `{ OPEN }` in it with `}` (e.g. `{ EXAMPLE }`).',
+        id: 'gui.smalruby3.prismError.unterminatedInterpolatedString',
+    },
+    unclosedInterpolation: {
+        defaultMessage: '`}` is missing.\nClose `{ OPEN }` in the string with `}` (e.g. `{ EXAMPLE }`).',
+        id: 'gui.smalruby3.prismError.unclosedInterpolation',
+    },
+    unexpectedToken: {
+        defaultMessage:
+            '`{ TOKEN }` cannot be here.\nCheck for a missing `}`, `"` or `(` before it, or an extra `{ TOKEN }`.',
+        id: 'gui.smalruby3.prismError.unexpectedToken',
+    },
+    unexpectedValue: {
+        defaultMessage: 'This cannot follow what is before it.\nCheck for a missing `}`, `"` or `+` before it.',
+        id: 'gui.smalruby3.prismError.unexpectedValue',
+    },
+    missingValue: {
+        defaultMessage:
+            'A value (a number, a string and so on) is missing here.\nTo use a symbol as a string, put `"` around it, like `","`.',
+        id: 'gui.smalruby3.prismError.missingValue',
+    },
+    missingMethodName: {
+        defaultMessage:
+            'There is no command after `.`.\nWrite a command after `.`. To use `.` as a string, put `"` around it, like `"."`.',
+        id: 'gui.smalruby3.prismError.missingMethodName',
+    },
+    cannotAssign: {
+        defaultMessage:
+            'A value cannot be put in a variable this way.\nTo use `=` or `,` as a string, put `"` around it, like `"="`.',
+        id: 'gui.smalruby3.prismError.cannotAssign',
+    },
+    expectedCloseBracket: {
+        defaultMessage: '`{ CLOSE }` is missing.\nClose `{ OPEN }` with `{ CLOSE }`.',
+        id: 'gui.smalruby3.prismError.expectedCloseBracket',
+    },
+    unterminatedRegexp: {
+        defaultMessage: '`/` is not closed.\nTo use `/` as a string, put `"` around it, like `"/"`.',
+        id: 'gui.smalruby3.prismError.unterminatedRegexp',
+    },
+    unfinishedBefore: {
+        defaultMessage: 'What is before `{ TOKEN }` is not finished.\nCheck for a missing `}`, `"` or `)`.',
+        id: 'gui.smalruby3.prismError.unfinishedBefore',
+    },
 };
 
 /** Map from prism's `expected an 'end' to close the 'X' statement` keyword to message key */
@@ -144,7 +198,23 @@ const endStatementMap = {
 };
 
 /**
- * Translation rules: each rule has a pattern (regex) and a message key.
+ * `#{` cannot be written in a message (`{` begins a placeholder of ICU), so it is given as a value.
+ * @returns {object} The values of the messages of the interpolation.
+ */
+const interpolationValues = () => ({ OPEN: '#{', EXAMPLE: '"#{x}"' });
+
+/**
+ * The values of the messages that name the token prism stopped at.
+ * @param {Array<string>} match - The match of the pattern of the rule, with the token in its first group.
+ * @returns {object} The values.
+ */
+const tokenValues = (match) => ({ TOKEN: match[1] });
+
+const OPENERS = { ')': '(', ']': '[' };
+
+/**
+ * Translation rules: each rule has a pattern (regex) and a message key, and may have
+ * `values(match)` for the placeholders of the message. The first rule that matches is used.
  */
 const rules = [
     {
@@ -233,6 +303,97 @@ const rules = [
         pattern: /^unexpected local variable or method, expecting end-of-input$/,
         key: 'unexpectedLocalVariableOrMethod',
     },
+    // The typos of `split(":")` and `"#{x}"` (issue #4725).
+    {
+        pattern: /^invalid symbol$/,
+        key: 'invalidSymbol',
+    },
+    {
+        pattern:
+            /^unterminated (?:symbol|quoted string); expected a closing delimiter for the (?:interpolated|dynamic) symbol$/,
+        key: 'unterminatedSymbol',
+    },
+    {
+        pattern: /^unterminated string; expected a closing delimiter for the interpolated string$/,
+        key: 'unterminatedInterpolatedString',
+        values: interpolationValues,
+    },
+    {
+        pattern: /^cannot parse the string part$/,
+        key: 'unterminatedInterpolatedString',
+        values: interpolationValues,
+    },
+    {
+        pattern: /^expected a `\}` to close the embedded expression$/,
+        key: 'unclosedInterpolation',
+        values: interpolationValues,
+    },
+    {
+        pattern: /^expected a matching `([)\]])`$/,
+        key: 'expectedCloseBracket',
+        values: (match) => ({ OPEN: OPENERS[match[1]], CLOSE: match[1] }),
+    },
+    {
+        pattern: /^unterminated regexp meets end of file/,
+        key: 'unterminatedRegexp',
+    },
+    // The message goes on with the source of the regexp, which may have newlines.
+    {
+        pattern: /^unmatched close parenthesis: \//,
+        key: 'unterminatedRegexp',
+    },
+    {
+        pattern: /; expecting a message to send to the receiver$/,
+        key: 'missingMethodName',
+    },
+    {
+        pattern: /^unexpected write target$/,
+        key: 'cannotAssign',
+    },
+    // A separator without its quotes (`split(,)`, `split(-)`…), or a value that is not written yet.
+    {
+        pattern: /; expected (?:an argument|an expression after the operator|a value in the hash literal)$/,
+        key: 'missingValue',
+    },
+    {
+        pattern: /^expected (?:an element for the array|an expression after `=`|a constant after the `::` operator)$/,
+        key: 'missingValue',
+    },
+    {
+        pattern: /, expected a receiver for unary `.+`$/,
+        key: 'missingValue',
+    },
+    {
+        pattern: /^unexpected `[*&]`; no anonymous (?:rest|block) parameter$/,
+        key: 'missingValue',
+    },
+    {
+        pattern: /^'(?:@@?' without identifiers|\$\W?' is not allowed as a global variable name)/,
+        key: 'missingValue',
+    },
+    {
+        pattern: /^expected a closing delimiter for the `%x` or backtick string$/,
+        key: 'missingValue',
+    },
+    // The end of the input is above, as `unexpectedEndOfInput`.
+    {
+        pattern: /^unexpected '(.+?)', assuming it is closing the parent /,
+        key: 'unfinishedBefore',
+        values: tokenValues,
+    },
+    {
+        pattern: /^unexpected 'end', expecting end-of-input$/,
+        key: 'unexpectedEnd',
+    },
+    {
+        pattern: /^unexpected '(.+)', (?:expecting end-of-input|ignoring it)$/,
+        key: 'unexpectedToken',
+        values: tokenValues,
+    },
+    {
+        pattern: /^unexpected .+, (?:expecting end-of-input|ignoring it)$/,
+        key: 'unexpectedValue',
+    },
 ];
 
 // The messages of prism that say an `end` (of a `do`, an `if`, a `def`…) is missing.
@@ -267,7 +428,7 @@ const defaultTranslator = (message, values = {}) =>
 class PrismErrorTranslator {
     /**
      * @param {Function} [translatorFn] - Optional i18n translator function
-     *   with signature (message) => string.
+     *   with signature (message, values) => string.
      *   If not provided, uses defaultMessage directly.
      */
     constructor(translatorFn) {
@@ -292,7 +453,7 @@ class PrismErrorTranslator {
                     // Unknown keyword - fall through to return original
                     return errorMessage;
                 }
-                return this._translator(messages[rule.key]);
+                return this._translator(messages[rule.key], rule.values && rule.values(match));
             }
         }
         return errorMessage;

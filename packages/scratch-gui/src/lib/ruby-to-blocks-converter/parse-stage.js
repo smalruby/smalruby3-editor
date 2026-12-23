@@ -49,7 +49,13 @@ const ParseStage = {
                 // Prism error locations have startOffset (byte-based) but not startLine/startColumn.
                 // Compute line/column from the byte offset using our byte→char mapping.
                 const loc = this._getLoc({ location: e.location });
-                this._context.errors.push(this._toErrorAnnotation(loc.line, loc.column, translatedMessage));
+                const error = this._toErrorAnnotation(loc.line, loc.column, translatedMessage);
+                // Two messages of prism at one place (`unexpected ')', expecting end-of-input` and
+                // `unexpected ')', ignoring it`) may be translated to the same one. Say it once.
+                const isSaid = this._context.errors.some(
+                    ({ row, column, text }) => row === error.row && column === error.column && text === error.text,
+                );
+                if (!isSaid) this._context.errors.push(error);
             });
             return null;
         }

@@ -890,6 +890,30 @@ export default {
         '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードがおわるべきばしょに、へんすうやメソッドがあります。\n`end` のふそくや、よぶんなめいれいがないかかくにんしてください。',
+    'gui.smalruby3.prismError.invalidSymbol':
+        '`:` のつかいかたがただしくありません。\n`:` をもじれつとしてつかうときは、`":"` のように `"` でかこんでください。',
+    'gui.smalruby3.prismError.unterminatedSymbol':
+        '`:` のあとのもじれつがとじられていません。\n`:` をもじれつとしてつかうときは、`":"` のように `:` のまえとあとに `"` をかいてください。',
+    'gui.smalruby3.prismError.unterminatedInterpolatedString':
+        'もじれつがとじられていません。\nもじれつは `"` でかこんで、なかの `{ OPEN }` は `}` でとじてください（れい: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unclosedInterpolation':
+        '`}` がたりません。\nもじれつのなかの `{ OPEN }` は `}` でとじてください（れい: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unexpectedToken':
+        'ここに `{ TOKEN }` をかくことはできません。\nそのまえに `}`、`"`、`(` などのかきわすれがないか、よぶんな `{ TOKEN }` がないかかくにんしてください。',
+    'gui.smalruby3.prismError.unexpectedValue':
+        'ここにつづけてかくことはできません。\nそのまえに `}`、`"`、`+` などのかきわすれがないかかくにんしてください。',
+    'gui.smalruby3.prismError.missingValue':
+        'ここにはいるあたい（かずやもじれつなど）がありません。\nきごうをもじれつとしてつかうときは、`","` のように `"` でかこんでください。',
+    'gui.smalruby3.prismError.missingMethodName':
+        '`.` のあとにめいれいがありません。\n`.` のあとにめいれいをかいてください。`.` をもじれつとしてつかうときは、`"."` のように `"` でかこんでください。',
+    'gui.smalruby3.prismError.cannotAssign':
+        'へんすうにあたいをいれるかきかたがただしくありません。\n`=` や `,` をもじれつとしてつかうときは、`"="` のように `"` でかこんでください。',
+    'gui.smalruby3.prismError.expectedCloseBracket':
+        '`{ CLOSE }` がたりません。\n`{ OPEN }` を `{ CLOSE }` でとじてください。',
+    'gui.smalruby3.prismError.unterminatedRegexp':
+        '`/` がとじられていません。\n`/` をもじれつとしてつかうときは、`"/"` のように `"` でかこんでください。',
+    'gui.smalruby3.prismError.unfinishedBefore':
+        '`{ TOKEN }` のまえが、かきかけになっています。\n`}`、`"`、`)` などのかきわすれがないかかくにんしてください。',
     'gui.smalruby3.prismError.invalidBreak':
         '`break` はくりかえしのなかでしかつかえません。また、break にあたるブロックはありません。\nくりかえしは「〜までくりかえす」のじょうけんでとめてください（れい: until x > 3 ... end）。',
     'gui.smalruby3.prismError.invalidNext':
