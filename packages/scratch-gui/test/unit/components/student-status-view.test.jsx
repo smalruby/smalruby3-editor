@@ -413,7 +413,7 @@ describe('StudentStatusView の GA (#1831)', () => {
         // 確かめが終わっても、成功していなければ（セッションが切れていたなど）送らない
         expect(onTrack).not.toHaveBeenCalled();
         rerender({ statusCheckedSeq: 1 });
-        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue' });
+        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue', via: 'menu' });
         rerender({ statusCheckedSeq: 2 });
         expect(onTrack.mock.calls.filter(([a]) => a === 'welcome_view')).toHaveLength(1);
     });
@@ -424,7 +424,7 @@ describe('StudentStatusView の GA (#1831)', () => {
         rerender({ statusCheckedSeq: 1, isLoading: true });
         expect(onTrack).not.toHaveBeenCalled();
         rerender({ statusCheckedSeq: 1, isLoading: false });
-        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue' });
+        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue', via: 'menu' });
     });
 
     test('マウントし直しても（PC とスマホの切りかえ）もう一度は送らない', () => {
@@ -453,7 +453,7 @@ describe('StudentStatusView の GA (#1831)', () => {
         const onTrack = jest.fn();
         const onLoadStarter = jest.fn();
         renderWithTrack({ onTrack, onLoadStarter, hasStarter: true, offerStarter: true, now: () => 0 });
-        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'starter' });
+        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'starter', via: 'menu' });
         fireEvent.click(screen.getByTestId('classroom-status-start-starter'));
         expect(onTrack).toHaveBeenLastCalledWith(
             'welcome_action',

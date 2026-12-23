@@ -1302,7 +1302,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `kick_request` | 退室依頼 | `result`（`sent` / `error` / `canceled`（ダイアログの「やめる」）/ `approved` / `rejected`（却下・1 時間の期限切れ））・`seconds`（`sent` は番号選びを出してから。`approved` / `rejected` は送ってから。リロードをまたぐと無し） |
 | `start_view` | 始め方（参加完了・課題パネルの最後のページ）を出した | `main`（`current` / `previous` / `starter` / `keep` / `lesson`）・`others_count`（ほかの始め方の数） |
 | `start_choose` | 始め方を選んだ | `kind`（選んだ始め方）・`via`（`main` / `others`）・`others_opened`（「ほかの始め方」を開いたか）・`seconds`（始め方を出してから） |
-| `welcome_view` | おかえりなさいを出した（出したあとの状態の確かめが**成功してから** 1 回。主ボタンが決まってから。セッションが切れていた・退室させられていた・URL で入り直したときは送らない）。クラスのストリームに置きかわったおかえりなさい（今日の課題がいまの課題でないとき）も同じ決まりで送る | `main`（`continue` / `this_submission` / `starter` / `lesson`。ストリームのときは `today`＝今日の課題の［はじめる］） |
+| `welcome_view` | おかえりなさいを出した（出したあとの状態の確かめが**成功してから** 1 回。主ボタンが決まってから。セッションが切れていた・退室させられていた・URL で入り直したときは送らない）。クラスのストリームに置きかわったおかえりなさい（今日の課題がいまの課題でないとき）も同じ決まりで送る | `main`（`continue` / `this_submission` / `starter` / `lesson`。ストリームのときは `today`＝今日の課題の［はじめる］）・`via`（`auto` = リロードしたあとに自動で出した / `menu` = それ以外。自分で「クラス」を押した・URL で開いたなど） |
 | `welcome_action` | おかえりなさいで押した（ストリームのおかえりなさいもふくむ） | `button`（`continue` / `continue_as_is` / `this_submission` / `starter` / `lesson` / `assignment` / `peer` / `wrong_seat` / `reload` / `leave`。今日の課題がいまの課題のとき（ストリームに置きかわらない）は、見出しの下に出る `submit_previous`（「前回の作品を出す」）/ `class_list`（「課題の一覧」）も。ストリームのときは `today`（今日の課題の［はじめる］）/ `continue_as_is`・`lesson`（「いまの課題」の行の「このまま つづける」「レッスンを続ける」）/ `submit_current`（「この作品を出す」）/ `submit_previous`（「前回の作品を出す」）/ `class_list`（「課題の一覧」）/ `wrong_seat` / `leave`）・`kind`（`reload` のとき開いたもの）・`main`・`seconds`（おかえりなさいを出してから） |
 | `leave_class` | 「クラスから出る」の確認 | `result`（`confirm` / `cancel`） |
 | `submit_open` | 提出の確認を開いた | `from`（`menu_bar` / `drawer` / `lessons_library` / `lesson_clear`）・`state`（`first` / `resubmit` / `returned`） |
@@ -1789,6 +1789,18 @@ GTM のタグが、dataLayer の `event`（= `classroom_student`）を GA4 の�
 - スターターの有無は課題の問い合わせでわかる。答えが来るまでは主ボタンを押せない（「つづける」で出てから「スターターから始める」に変わると、その間に押して空の作品のまま閉じてしまうため）。問い合わせに失敗したときは、スターターが無いものとして進む。
 
 ![おかえりなさい（リロードしたあと・スターターから始める）](screenshots/0337-student-welcome-start-starter.png)
+
+### リロードしたあとに自動で出す
+
+作品が新しい作品に戻っても、「クラス」を押せば戻せることに生徒は気づけません。そこで、参加したままページを開いた（読み直した・翌日に新しいタブで開いた）とき、主ボタンが上の「**この課題で出した作品から続ける**」か「**スターターから始める**」になるなら、この画面を自動で出します。画面の形と文は、自分で開いたときと同じです。
+
+- **確かめが終わってから出す**。エディタが出たあと、うらでセッション・出した作品・課題・クラスの課題の一覧を確かめ、主ボタンが決まってから出す。画面はその答えを使うので、出たらすぐ押せる（↻ を押すと問い合わせ直す）。セッションの確かめは、ページを開いたときに送ったもの（`use-student-class-settings-refresh.js`）の答えを使い、2 回送らない。
+- **ページを開いたあと 1 回だけ**。✕ か「このまま つづける」で閉じたら、そのページのあいだは出さない。もう一度読み直すと、作品がまた新しい作品に戻るので、また出す。
+- 待つあいだに、生徒が作品を変えた（Ruby タブに打っただけでも）・作品を開いた・ほかの画面（ライブラリ・レッスン・全画面表示など）を開いたときは出さない。ほかの画面は、閉じたあとでも出さない。
+- 次のときも出さない: まだ出していなくてスターターも無い・レッスンの課題・今日の課題が別の課題（画面が今日の課題のストリームに置きかわる）・`?classcode=` の URL で開いた（その流れでクラスの画面が開く）。
+- 通信に失敗したとき・セッションが切れていたときは、何も出さず、セッションも変えない。生徒が「クラス」を押したときに、これまでどおり知らせる。
+- 出しているあいだは、自分で開いたときと同じく「提出しよう」の吹き出しなどを出さない。
+- 決めるのは `src/lib/classroom-welcome-back.js` の `shouldAutoOpenWelcomeBack`（純粋関数）、確かめて開くのは `src/containers/classroom-welcome-back-auto-open.jsx`。1 回だけの印（`welcomeBackPending`）と確かめた答え（`welcomeBackPrecheck`）は Redux のメモリだけに置き、保存しない。
 
 ### 未提出の状態
 

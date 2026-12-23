@@ -716,7 +716,7 @@ describe('ClassroomModal with the class stream', () => {
             const { onTrack, rerender } = renderChecked({ isLoading: true });
             expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(0);
             rerender({ isLoading: false, statusCheckedSeq: 1 });
-            expect(welcomeCalls(onTrack, 'welcome_view')).toEqual([['welcome_view', { main: 'today' }]]);
+            expect(welcomeCalls(onTrack, 'welcome_view')).toEqual([['welcome_view', { main: 'today', via: 'menu' }]]);
             // Another check on the same screen does not send it again.
             rerender({ isLoading: false, statusCheckedSeq: 2 });
             expect(welcomeCalls(onTrack, 'welcome_view')).toHaveLength(1);

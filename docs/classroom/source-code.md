@@ -98,6 +98,7 @@ smalruby3-editor/
 │   │   │   ├── use-switch-kick-request-polling.js ← 課題を移るときの退室依頼の承認待ちポーリング（依頼中・タブ表示中・参加中のみ）
 │   │   │   ├── use-document-visible.js ← タブが表示されているか（ポーリングを止めるため）
 │   │   │   ├── classroom-kick-request-watcher.jsx ← モーダルを閉じている間の承認待ち見張り（参加前の依頼・課題を移るときの依頼）
+│   │   │   ├── classroom-welcome-back-auto-open.jsx ← ページを開いたあと、出した作品かスターターから続けられる生徒に「おかえりなさい」を自動で出す（ページを開いたあと 1 回だけ）
 │   │   │   ├── classroom-mesh-connect-prompt.jsx ← メッシュ作品の読み込み後、クラスのモーダルが閉じたら接続モーダルを開く #1251
 │   │   │   ├── classroom-submit-reminder.jsx ← 「提出しよう」の吹き出しを出す・しまう時を決める（時計は sessionStorage・GUI 全体で 1 つ）#1835
 │   │   │   ├── use-menu-submit-kind.js ← メニューバーの「提出する」の種類（ボタンと吹き出しで共有）

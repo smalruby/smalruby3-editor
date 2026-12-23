@@ -89,7 +89,7 @@ const CLASSROOM_STUDENT_PARAM_VALUES = {
     main: ['current', 'previous', 'starter', 'keep', 'lesson', 'continue', 'this_submission', 'today'],
     others_count: NUMBER,
     kind: ['current', 'previous', 'starter', 'keep', 'lesson'],
-    via: ['main', 'others', 'grid', 'kick_approved'],
+    via: ['main', 'others', 'grid', 'kick_approved', 'auto', 'menu'],
     others_opened: BOOLEAN,
     button: [
         'continue',
@@ -232,6 +232,13 @@ const welcomeMain = ({ mainIsLesson = false, mainIsCurrent = false, mainIsStarte
     if (mainIsStarter) return 'starter';
     return 'continue';
 };
+
+/**
+ * おかえりなさいの出し方（welcome_view の via・#4531）。
+ * @param {?object} classroomState - Redux の classroom
+ * @returns {string} auto（ページを読み直したあとに自動で出した）/ menu（それ以外。自分で開いた・URL で開いた）
+ */
+const welcomeVia = (classroomState) => (classroomState?.modalOpenedAutomatically ? 'auto' : 'menu');
 
 // ストリームのおかえりなさい（#3917）の主ボタン: 今日の課題の［はじめる］。
 const STREAM_WELCOME_MAIN = 'today';
@@ -376,5 +383,6 @@ export {
     submitOpenState,
     submitReminderGaEvent,
     welcomeMain,
+    welcomeVia,
     withWelcomeAction,
 };

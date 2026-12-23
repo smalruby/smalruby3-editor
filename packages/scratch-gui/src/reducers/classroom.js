@@ -44,6 +44,8 @@ const SET_STUDENT_SUBMITTING = 'scratch-gui/classroom/SET_STUDENT_SUBMITTING';
 const MARK_STUDENT_PROJECT_LOADED = 'scratch-gui/classroom/MARK_STUDENT_PROJECT_LOADED';
 const SET_SUBMIT_REMINDER_VISIBLE = 'scratch-gui/classroom/SET_SUBMIT_REMINDER_VISIBLE';
 const DISMISS_SUBMIT_REMINDER = 'scratch-gui/classroom/DISMISS_SUBMIT_REMINDER';
+const SETTLE_WELCOME_BACK = 'scratch-gui/classroom/SETTLE_WELCOME_BACK';
+const CLEAR_WELCOME_BACK_PRECHECK = 'scratch-gui/classroom/CLEAR_WELCOME_BACK_PRECHECK';
 const SET_STUDENT_JOIN_CODE_DRAFT = 'scratch-gui/classroom/SET_STUDENT_JOIN_CODE_DRAFT';
 const SET_STUDENT_SEAT_DRAFT = 'scratch-gui/classroom/SET_STUDENT_SEAT_DRAFT';
 
@@ -133,6 +135,11 @@ const saveSession = (session) => {
         // Kept in this tab only (#1825): a reload must forget them.
         delete persistable.studentLoadedSubmission;
         delete persistable.projectFromOutside;
+        // The answers of the checks (#4531) hold download URLs and the teacher's comment.
+        delete persistable.welcomeBackPrecheck;
+        // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
+        delete persistable.welcomeBackPending;
+        delete persistable.modalOpenedAutomatically;
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
     } catch {
         // Ignore storage errors
@@ -273,6 +280,15 @@ const initialState = {
     // The open project was opened from outside instead of being the new
     // default project (#1825). Memory only.
     projectFromOutside: false,
+    // The page opened with a held session, and whether to show the welcome back screen by itself is
+    // not decided yet (#4531, ClassroomWelcomeBackAutoOpen). Once per page: decided, or the student
+    // opened the classroom screen first, it never comes back until a reload. Memory only.
+    welcomeBackPending: !!storedSession,
+    // The student modal shown now was opened by itself (GA: welcome_view `via`). Memory only.
+    modalOpenedAutomatically: false,
+    // What was read before opening it, so the modal does not ask again and its main button can be
+    // pressed at once ({sessionToken, session, continuable, assignment, classAssignments}). Used once.
+    welcomeBackPrecheck: null,
     // The 「提出しよう」 balloon under the menu bar's submit button is due (#1835).
     // Decided by ClassroomSubmitReminder (lib/classroom-submit-reminder.js);
     // the balloon, the drawer and the dot on ☰ only read it. Memory only.
@@ -289,9 +305,25 @@ const reducer = (state, action) => {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
         case OPEN_MODAL:
-            return { ...state, modalVisible: true };
+            return {
+                ...state,
+                modalVisible: true,
+                welcomeBackPending: false,
+                modalOpenedAutomatically: !!action.automatic,
+                welcomeBackPrecheck: action.precheck || null,
+            };
         case CLOSE_MODAL:
-            return { ...state, modalVisible: false, ...NO_STUDENT_DRAFTS };
+            return {
+                ...state,
+                modalVisible: false,
+                modalOpenedAutomatically: false,
+                welcomeBackPrecheck: null,
+                ...NO_STUDENT_DRAFTS,
+            };
+        case SETTLE_WELCOME_BACK:
+            return state.welcomeBackPending ? { ...state, welcomeBackPending: false } : state;
+        case CLEAR_WELCOME_BACK_PRECHECK:
+            return state.welcomeBackPrecheck ? { ...state, welcomeBackPrecheck: null } : state;
         case OPEN_TEACHER_MODAL:
             // Back in class management: the bar to go back has done its job (#1990).
             return { ...state, teacherModalVisible: true, teacherModalOpened: true, teacherOpenedWork: null };
@@ -371,6 +403,8 @@ const reducer = (state, action) => {
                 studentSubmitFrom: null,
                 studentSubmitting: false,
                 studentLoadedSubmission: null,
+                welcomeBackPending: false,
+                welcomeBackPrecheck: null,
                 submitReminderVisible: false,
             };
         case SET_SUBMISSION_THUMBNAIL:
@@ -506,6 +540,7 @@ const reducer = (state, action) => {
             return {
                 ...state,
                 modalVisible: true,
+                welcomeBackPending: false,
                 studentSubmitRequested: true,
                 studentSubmitFrom: action.from || null,
             };
@@ -551,6 +586,19 @@ const reducer = (state, action) => {
 
 const openClassroomModal = () => ({ type: OPEN_MODAL });
 const closeClassroomModal = () => ({ type: CLOSE_MODAL });
+/**
+ * Show the welcome back screen by itself after the page opened (#4531).
+ * @param {object} precheck - the answers read before opening ({sessionToken, session,
+ *   continuable, assignment, classAssignments})
+ * @returns {object} action
+ */
+const openWelcomeBackAutomatically = (precheck) => ({ type: OPEN_MODAL, automatic: true, precheck });
+/**
+ * Decided not to show the welcome back screen by itself (#4531): not again on this page.
+ * @returns {object} action
+ */
+const settleWelcomeBack = () => ({ type: SETTLE_WELCOME_BACK });
+const clearWelcomeBackPrecheck = () => ({ type: CLEAR_WELCOME_BACK_PRECHECK });
 const openTeacherModal = () => ({ type: OPEN_TEACHER_MODAL });
 const closeTeacherModal = () => ({ type: CLOSE_TEACHER_MODAL });
 
@@ -808,6 +856,9 @@ export {
     dismissSubmitReminder,
     setStudentJoinCodeDraft,
     setStudentSeatDraft,
+    openWelcomeBackAutomatically,
+    settleWelcomeBack,
+    clearWelcomeBackPrecheck,
     selectRubyteeAvailable,
     selectStudentLesson,
     STORAGE_KEY as CLASSROOM_SESSION_STORAGE_KEY,
