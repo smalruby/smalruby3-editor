@@ -725,7 +725,8 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 | 場所 | 読む / 書く | 何をするか |
 |---|---|---|
 | `containers/dncl-project-mode-sync.jsx`（`dnclMode` が変わったとき） | 書く・消す | `dnclMode` に合わせる |
-| `containers/dncl-project-mode-sync.jsx`（`PROJECT_LOADED`） | 読む・書く | 印があれば日本語のタブへ移る。無ければ、日本語で書いているときだけ書く |
+| `containers/dncl-project-mode-sync.jsx`（`PROJECT_LOADED`） | 読む・書く | 印があれば日本語のタブへ移る。無ければ、日本語で書いているときだけ書く（書くのは、下の `ruby-tab.jsx` など、同じ読みこみを見る処理が印を読み終わってから） |
+| `containers/ruby-tab.jsx`（`PROJECT_LOADED`。`lib/japanese-tab-lock.js` の `noteJapaneseProjectLoaded`） | 読む | 印のある作品なら、日本語タブで何もせずに戻っても日本語モードを保つ。印の無い作品なら抜ける |
 | `containers/dncl-project-mode-sync.jsx`（日本語のタブへ移ろうとしたあと） | 消す | 日本語にできずに日本語のタブを離れ、日本語で書いていなければ消す |
 | scratch-vm の `serialization/sb3.js` | 読む・書く | `extensionStorage` をまるごと保存・読みこみ |
 | scratch-vm の `engine/runtime.js`（`dispose`） | 消す | 新しい作品で `extensionStorage` を空にする |
