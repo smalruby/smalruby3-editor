@@ -30,4 +30,4 @@ jobs:
       # 依存パッケージは無い（Node 標準の node:test のみ）。install しない。
       - name: Run unit tests
         working-directory: tools/autopilot
-        run: node --test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'autopilot unit tests' -- node --test

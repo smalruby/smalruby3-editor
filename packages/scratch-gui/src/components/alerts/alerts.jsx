@@ -32,6 +32,9 @@ const AlertsComponent = ({
                     showReconnect={a.showReconnect}
                     showRejoin={a.showRejoin}
                     showSaveNow={a.showSaveNow}
+                    /* === Smalruby: Start of Japanese tab lock === */
+                    showSwitchToJapanese={a.showSwitchToJapanese}
+                    /* === Smalruby: End of Japanese tab lock === */
                     onCloseAlert={onCloseAlert}
                 />
             ))}

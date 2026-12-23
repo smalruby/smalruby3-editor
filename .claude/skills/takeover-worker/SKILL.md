@@ -23,7 +23,8 @@ autopilot が正しく拾える「人間のレビュー待ち」の形に戻す�
 - **合言葉・秘密の値を出さない**。daemon の合言葉は `$(cat /tmp/autopilot-http-token-8787)` の形でヘッダに渡すだけにし、
   `cat` の結果を画面・ログ・コメント・コミットに出さない。`DEV_BYPASS_TOKEN` などもキー名で書く。
 - **`/app` のブランチを切りかえない**（`.claude/rules/working-practices.md`）。作業は worker の worktree
-  （`.autopilot-worktrees/issue-<N>`）か、新しく `.autopilot-worktrees/` に作った worktree で行う。
+  （`.autopilot-worktrees/issue-<N>`）か、`bin/autopilot-worktree create --name <名前>` で新しく作った worktree で行う
+  （素の `git worktree add` は node_modules が無く、テストを流せない）。
 - 書きこみは Bot で行う（`bin/bot-git` / `bin/bot-gh`。`.claude/rules/github-app-bot.md`）。
 - 人間に言われていない Issue を引き取らない。止める・Status を変える前に、何をするかを人間に見せる。
 - daemon を起動・再起動しない（人間が動かしている daemon と取り合いになる）。
@@ -191,6 +192,7 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --add-label "🙋 HITL"
       topic 宛て → OK なら 🙋 を外す（daemon が topic へ自動でマージ）
 ```
 
-- develop へのマージは時間の決まりがある（`.claude/rules/merge-and-release.md`）。
+- develop へのマージの時間は問わない（本番へ出す時間はデプロイの側が守る。メッシュを除く）。頼むときはリリースの分類を添える
+  （`.claude/rules/merge-and-release.md` の「リリースの分類」）。
 - 引き取りに使った新しい worktree・残ったブラウザや dev server を片づける（`.claude/rules/parallel-work.md` の「後片付け」）。
   worker の worktree は daemon が使うので消さない。

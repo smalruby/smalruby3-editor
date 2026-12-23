@@ -264,6 +264,23 @@ test('postReleasePageAnswer: 確認ページで送った答えから結果のコ
     assert.equal(posted.length, 1);
 });
 
+test('postReleasePageAnswer: 確認ページに出ていた決定待ちの題を、結果のコメントのデータに残す（#4569）', async () => {
+    const posted = [];
+    const comments = [{ id: 7, body: CHECK, user: bot }];
+    const deps = {
+        readToken: async () => 'r', botToken: async () => 'b',
+        listIssueComments: async () => comments,
+        postIssueComment: async (repo, n, body) => { posted.push(body); comments.push({ id: 8, body, user: bot }); },
+    };
+    const answer = {
+        status: 'submitted', round: 1, results: [{ id: 'R1', verdict: 'ok', note: '' }],
+        decisions: [{ id: 'D1', title: '添字', choice: 'recommended' }], shownDecisions: ['添字', '色'], comment: '',
+    };
+    assert.equal((await postReleasePageAnswer({ cfg }, { issue: 10, answer }, deps)).action, 'post');
+    assert.deepEqual(rc.parseReleaseReview(posted[0]).shownDecisions, ['添字', '色'], '答えていない「色」も残す');
+    assert.doesNotMatch(posted[0].split(/<!--[\s\S]*?-->/).join('\n'), /色/, '人間向けの本文には出さない');
+});
+
 test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは書かない', async () => {
     const posted = [];
     const deps = {

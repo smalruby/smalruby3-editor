@@ -10,6 +10,7 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherModalHost from '../../../src/containers/classroom-teacher-modal-host.jsx';
@@ -42,7 +43,9 @@ let mockThrow = false;
 jest.mock('../../../src/containers/classroom-teacher-modal.jsx', () => {
     const { useState } = jest.requireActual('react');
     const PropTypes = jest.requireActual('prop-types');
+    const { useIntl } = jest.requireActual('react-intl');
     const MockModal = ({ visible }) => {
+        const intl = useIntl();
         // 先生の画面の state（開いていたクラスとタブ）の代わり。
         const [screenState, setScreenState] = useState(() => {
             mockMounts += 1;
@@ -53,6 +56,7 @@ jest.mock('../../../src/containers/classroom-teacher-modal.jsx', () => {
         return (
             <div>
                 <span data-testid="screen">{screenState}</span>
+                <span data-testid="screen-locale">{intl.locale}</span>
                 <button data-testid="open-class" onClick={() => setScreenState('1年1組・授業')} />
             </div>
         );
@@ -71,10 +75,10 @@ jest.mock('../../../src/lib/use-display-mode.js', () => ({
     default: () => 'auto',
 }));
 
-const makeStore = () =>
+const makeStore = (locales = { locale: 'ja', messages: {} }) =>
     createStore(
         combineReducers({
-            locales: () => ({ locale: 'ja', messages: {} }),
+            locales: () => locales,
             scratchGui: combineReducers({ classroom: classroomReducer }),
         }),
     );
@@ -165,12 +169,33 @@ describe('ResponsiveGui catches an error of the teacher class management (#3878)
     });
 });
 
+describe('ResponsiveGui shows the teacher class management in ja on ja-Hira (#3750)', () => {
+    test.each([
+        ['ja-Hira', 'ja'],
+        ['en', 'en'],
+    ])('エディタの言語が %s なら、<GUI> の外の先生の画面は %s で出す', (locale, expected) => {
+        mockUseIsNarrowScreen.mockReturnValue(false);
+        const store = makeStore({ locale, messages: {}, messagesByLocale: { ja: {} } });
+        render(
+            <Provider store={store}>
+                <ResponsiveGui />
+            </Provider>,
+        );
+        act(() => {
+            store.dispatch(openTeacherModal());
+        });
+        expect(screen.getByTestId('screen-locale')).toHaveTextContent(new RegExp(`^${expected}$`));
+    });
+});
+
 describe('ClassroomTeacherModalHost inside <GUI> alone', () => {
     test('ResponsiveGui の外（<GUI> だけの入口）では、これまでどおり <GUI> の中に出す', () => {
         const store = makeStore();
         render(
             <Provider store={store}>
-                <ClassroomTeacherModalHost />
+                <IntlProvider locale="ja">
+                    <ClassroomTeacherModalHost />
+                </IntlProvider>
             </Provider>,
         );
         act(() => {

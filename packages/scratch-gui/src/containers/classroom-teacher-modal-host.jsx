@@ -6,6 +6,7 @@ import CrashMessage from '../components/crash-message/crash-message.jsx';
 import { shouldMountTeacherModal } from '../lib/classroom-teacher-work.js';
 import ConnectedIntlProvider from '../lib/connected-intl-provider.jsx';
 import log from '../lib/log.js';
+import ClassroomTeacherIntl from './classroom-teacher-intl.jsx';
 import ClassroomTeacherModal from './classroom-teacher-modal.jsx';
 
 /**
@@ -105,7 +106,8 @@ ClassroomTeacherModalHost.propTypes = {
  * management would be made again too, and the teacher would land on the class
  * list instead of the class and tab that were open. Here, at the same place in
  * both layouts, it stays as it was. <GUI> brings its own IntlProvider and error
- * boundary, so this one brings them too.
+ * boundary, so this one brings them too. Like the one in <GUI>, it is shown in
+ * ja on ja-Hira (ClassroomTeacherIntl, #3750).
  * @param {object} props - component props
  * @param {React.ReactNode} props.children - <GUI> or <MobileGui>
  * @returns {React.ReactElement} the children and class management
@@ -115,7 +117,9 @@ const ClassroomTeacherModalAboveGui = ({ children }) => (
         {children}
         <ConnectedIntlProvider>
             <AboveGuiErrorBoundary>
-                <ClassroomTeacherModalHost aboveGui />
+                <ClassroomTeacherIntl>
+                    <ClassroomTeacherModalHost aboveGui />
+                </ClassroomTeacherIntl>
             </AboveGuiErrorBoundary>
         </ConnectedIntlProvider>
     </HostedAboveGuiContext.Provider>

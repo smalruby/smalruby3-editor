@@ -44,7 +44,7 @@ runs:
     - if: steps.restore.outputs.cache-hit != 'true'
       name: Build packages
       shell: bash
-      run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+      run: node scripts/ci-annotate-failure.mjs --title 'build dependency packages' -- npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
     - if: steps.restore.outputs.cache-hit == 'true'
       name: Build packages (restored from the cache)
       shell: bash
