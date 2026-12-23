@@ -52,7 +52,8 @@ Smalruby is a Ruby subset with methods corresponding to MIT Scratch 3.0 visual p
 
 The "Warning" column is the check (C1 to C8) that tells it when the program runs (C9 and C10, which are not in the table, are in the table of the words below). In the Japanese mode, an operation that silently gives a wrong result, such as an index out of range, a division by zero or a calculation with a string that is not a number, is told on the console and with a wavy line in the editor when the program runs (see "実行時の警告" in [`docs/smalruby-dncl-spec.ja.md`](smalruby-dncl-spec.ja.md)).
 In the Ruby mode, a program run from the Ruby tab uses the same checks: the warning writes the expression in Ruby (`@list[5]`, `7 / 0`, `"12abc".to_i`; indexes start at 0, but Ruby v1 writes an array as `list("$list")` with its indexes from 1) and adds what the "Ruby" column of the table above says ("In Ruby, it is nil.", "In Ruby, it reads the digits at the start and gives 12.", ...).
-A project of blocks only, or one run from another tab, is not told (it works as in the table above).
+A run started on the Ruby tab or the Japanese tab stops at the first one it tells, and "It goes on ..." in the words of the table below is then "It stopped here." (the table of which runs stop is in "違反で止める" of [`docs/ruby-editor/README.md`](ruby-editor/README.md)).
+A project of blocks only, or one written in Ruby and run from another tab, is neither told nor stopped (it works as in the table above).
 Reading or adding a key that is not in a hash (`@h[:x]`, `@h[:x] = 1`) uses an index out of range of the lists inside, but it is not a mistake in Ruby (it gives `nil`, or adds the key), so it is not told.
 The words are made by `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` (the message keys are `gui.rubyRuntimeWarning.*`).
 
