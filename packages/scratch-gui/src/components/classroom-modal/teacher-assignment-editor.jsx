@@ -729,12 +729,21 @@ const TeacherAssignmentEditor = ({
         <div className={styles.assignmentEditor} data-testid="classroom-description-editor">
             {/* E1 (#1303): the save button sits at the top (like Google
                 Classroom's "Assign"), in the「✕ ＋ 課題名」row above the tabs (#2089). */}
-            <p className={styles.assignmentEditorHint}>
-                <FormattedMessage
-                    defaultMessage="Students see these pages when they join with the class code, and start from the starter project with a button."
-                    description="Assignment editor explanation"
-                    id="gui.classroom.assignmentEditor.hint"
-                />
+            <p className={styles.assignmentEditorHint} data-testid="classroom-assignment-editor-hint">
+                {/* Says the same start as "On join: …" under the student-view preview (#4360). */}
+                {hasStarter ? (
+                    <FormattedMessage
+                        defaultMessage="Students see these pages when they join with the class code, and start from the starter project with a button."
+                        description="Assignment editor explanation: the assignment has a starter"
+                        id="gui.classroom.assignmentEditor.hint"
+                    />
+                ) : (
+                    <FormattedMessage
+                        defaultMessage="Students see these pages when they join with the class code, and start with the open project."
+                        description="Assignment editor explanation: the assignment has no starter"
+                        id="gui.classroom.assignmentEditor.hintNoStarter"
+                    />
+                )}
             </p>
 
             <ErrorDisplay error={error} errorTitle={errorTitle} />

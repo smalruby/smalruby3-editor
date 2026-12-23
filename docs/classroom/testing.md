@@ -704,6 +704,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-reuse-copy-{classroomId}` | button | このクラスに複製 |
 | `classroom-tab-description` | button | 課題詳細の「説明」タブ（新しく作った課題の初回のみアクティブ。それ以外は `classroom-tab-members` が既定） |
 | `classroom-description-editor` | div | 説明タブの課題編集フォーム（埋め込み） |
+| `classroom-assignment-editor-hint` | p | フォームの最上段の案内 1 行（スターターの有無で文言が変わる） |
 | `classroom-description-preview` | div | 右ペインの生徒視点プレビュー |
 | `classroom-description-preview-body` | div | プレビュー本文（テキスト+画像） |
 | `classroom-description-preview-text` | div | プレビューのページ本文（生徒の課題パネルと同じ書式） |

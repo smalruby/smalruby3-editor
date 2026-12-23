@@ -4,6 +4,8 @@
  *
  * 先生の画面は ja-Hira でも ja（漢字）で出す（ClassroomTeacherIntl・#3750）。ゴールの欄は生徒に見える部分なので、
  * エディタ本来の言語（ja-Hira ならひらがな）で出す。先生向けの注記（参加したとき: …）は漢字のまま。
+ *
+ * 説明の欄の上の案内は、プレビューの「参加したとき」と同じく、スターターの有無で文を分ける（#4360）。
  */
 import '@testing-library/jest-dom';
 import { render } from '@testing-library/react';
@@ -13,6 +15,7 @@ import { combineReducers, createStore } from 'redux';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
 import ClassroomTeacherIntl from '../../../src/containers/classroom-teacher-intl.jsx';
 import ConnectedIntlProvider from '../../../src/lib/connected-intl-provider.jsx';
+import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 import localesReducer, { selectLocale, setLocales } from '../../../src/reducers/locales.js';
@@ -74,7 +77,7 @@ const props = (over) => ({
 
 const renderIn = (locale, over) => {
     const store = createStore(combineReducers({ locales: localesReducer }));
-    store.dispatch(setLocales({ en: {}, ja, 'ja-Hira': jaHira }));
+    store.dispatch(setLocales({ en, ja, 'ja-Hira': jaHira }));
     store.dispatch(selectLocale(locale));
     render(
         <Provider store={store}>
@@ -130,5 +133,45 @@ describe('TeacherClassDetail — プレビューのゴールの欄の言語 (#42
         expect(byTestId('classroom-description-preview-goal-next')).toHaveTextContent(
             'Then the assignment is cleared!',
         );
+    });
+});
+
+describe('TeacherClassDetail — 説明の欄の上の案内と「参加したとき」の文 (#4360)', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    const NO_STARTER = { ja: 'いまの作品のまま始めます', en: 'start with the open project' };
+    const STARTER = {
+        ja: 'ボタンでスタータープロジェクトから始めます',
+        en: 'start from the starter project with a button',
+    };
+
+    // ja-Hira でも先生の画面は ja の文で出る
+    test.each([
+        ['ja', 'ja'],
+        ['ja-Hira', 'ja'],
+        ['en', 'en'],
+    ])('%s: スターターが無ければ、案内も「参加したとき」も、いまの作品のまま始めると出す', (locale, shown) => {
+        renderIn(locale, { starterMode: 'none' });
+        const hint = byTestId('classroom-assignment-editor-hint');
+        expect(hint).toHaveTextContent(NO_STARTER[shown]);
+        expect(hint).not.toHaveTextContent(STARTER[shown]);
+        expect(byTestId('classroom-description-preview-start')).toHaveTextContent(NO_STARTER[shown]);
+    });
+
+    test.each([
+        ['ja', 'keep', 'ja'],
+        ['ja', 'new', 'ja'],
+        ['ja-Hira', 'keep', 'ja'],
+        ['ja-Hira', 'new', 'ja'],
+        ['en', 'keep', 'en'],
+        ['en', 'new', 'en'],
+    ])('%s: スターターがあれば（%s）、案内はボタンでスターターから始めると出す', (locale, starterMode, shown) => {
+        renderIn(locale, { starterMode });
+        const hint = byTestId('classroom-assignment-editor-hint');
+        expect(hint).toHaveTextContent(STARTER[shown]);
+        expect(hint).not.toHaveTextContent(NO_STARTER[shown]);
+        expect(byTestId('classroom-description-preview-start')).not.toHaveTextContent(NO_STARTER[shown]);
     });
 });

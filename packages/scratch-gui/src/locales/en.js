@@ -809,6 +809,8 @@ export default {
     'gui.classroom.assignmentEditor.openButton': 'Edit Assignment',
     'gui.classroom.assignmentEditor.hint':
         'Students see these pages when they join with the class code, and start from the starter project with a button.',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        'Students see these pages when they join with the class code, and start with the open project.',
     'gui.classroom.assignmentEditor.pageNumber': 'Page {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'Write instructions for this page (a few lines)',
     'gui.classroom.assignmentEditor.formatHint':
