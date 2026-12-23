@@ -7,7 +7,9 @@
  * also carries the old assignment setting `startFromPrevious` (#1202), which
  * the GUI no longer reads (#1825).
  */
+import { missingChallengeIds } from './classroom-lesson-settings.js';
 import { normalizeAssignmentLesson } from './lessons/assignment-progress.js';
+import { findCourse } from './lessons/courses.js';
 
 /** Choice kinds other than the starter, in display order. */
 export const CONTINUE_KINDS = ['previous', 'current'];
@@ -64,19 +66,34 @@ export const decideStartMethod = ({ options, hasStarter = false, lesson = false 
 };
 
 /**
+ * 始め方を決めるときに見るレッスンの設定（#4690）。ふだんは編集中の下書き。
+ * 保存済みのチャレンジがいまのコースから全部無くなった課題は、開いただけで下書きのチャレンジが 0 こになるが、
+ * 生徒の画面は保存済みの設定を見てレッスン表から始まる。先生が選び直すまでは、保存済みの設定で決める。
+ * @param {?object} draft - 編集中の下書き
+ * @param {?object} saved - 保存済みの設定
+ * @returns {?object} 始め方を決める設定
+ */
+const lessonForStart = (draft, saved) => {
+    if (!draft || !saved || draft.courseId !== saved.courseId || draft.challengeIds.length > 0) return draft;
+    const missing = missingChallengeIds(saved, findCourse(saved.courseId));
+    return missing.length > 0 && missing.length === saved.challengeIds.length ? saved : draft;
+};
+
+/**
  * 先生の［説明］タブで「生徒はどう始まるか」を言う 2 つの文（欄の上の案内・プレビューの下の「参加したとき」）の
  * 種類（#4685）。生徒の画面と同じ判定（`normalizeAssignmentLesson`・`decideStartMethod`）から決め、
  * 2 つの文が食い違わないよう、どちらもこの関数を使う。
  * @param {object} input - 課題の編集中の値
  * @param {boolean} [input.hasStarter] - 課題にスターターがある
  * @param {?object} [input.lesson] - レッスンの設定（編集中の下書き。無ければ null）
+ * @param {?object} [input.savedLesson] - 保存済みのレッスンの設定（無ければ null）
  * @returns {string} 'lesson' | 'lessonWithStarter' | 'starter' | 'keep'
  */
-export const assignmentStartKind = ({ hasStarter = false, lesson = null }) => {
+export const assignmentStartKind = ({ hasStarter = false, lesson = null, savedLesson = null }) => {
     const { main, others } = decideStartMethod({
         options: null,
         hasStarter,
-        lesson: !!normalizeAssignmentLesson(lesson),
+        lesson: !!normalizeAssignmentLesson(lessonForStart(lesson, savedLesson)),
     });
     return main === 'lesson' && others.includes('starter') ? 'lessonWithStarter' : main;
 };

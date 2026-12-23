@@ -15,7 +15,9 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
 import ClassroomTeacherIntl from '../../../src/containers/classroom-teacher-intl.jsx';
+import { lessonDraftFromSaved } from '../../../src/lib/classroom-lesson-settings.js';
 import ConnectedIntlProvider from '../../../src/lib/connected-intl-provider.jsx';
+import { findCourse } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
@@ -241,5 +243,43 @@ describe('TeacherClassDetail — レッスンの課題の案内と「参加し�
         renderIn('ja', { lessonDraft: { ...LESSON, challengeIds: [], requiredChallengeIds: [] } });
         expect(hint()).toHaveTextContent('いまの作品のまま始めます');
         expect(start()).toHaveTextContent('いまの作品のまま始めます');
+    });
+
+    describe('保存済みのチャレンジが、いまのコースに 1 つも無い課題 (#4690)', () => {
+        const GONE = { ...LESSON, challengeIds: ['gone-1', 'gone-2'], requiredChallengeIds: [] };
+        // 課題を開いたときと同じ作り方の下書き（無いチャレンジは外れて 0 こになる）
+        const opened = (saved) => lessonDraftFromSaved(saved, findCourse(saved.courseId));
+
+        test.each(['none', 'keep'])(
+            'スターターが %s でも、両方の文が「はじめる」でレッスン表を開くと出す',
+            (starterMode) => {
+                renderIn('ja', { starterMode, lessonDraft: opened(GONE), savedLesson: GONE });
+                for (const el of [hint(), start()]) {
+                    expect(el).toHaveTextContent(LESSON_START.ja);
+                    expect(el).not.toHaveTextContent(WITHOUT_LESSON.ja);
+                }
+                expect(start().textContent.includes(OTHER_WAYS.ja)).toBe(starterMode !== 'none');
+            },
+        );
+
+        test('選び直す・「レッスンを使わない」にすると、保存しなくても両方の文が下書きに合う', () => {
+            const store = createLocaleStore('ja');
+            const { rerender } = render(tree(store, { lessonDraft: opened(GONE), savedLesson: GONE }));
+
+            rerender(tree(store, { lessonDraft: LESSON, savedLesson: GONE }));
+            expect(hint()).toHaveTextContent(LESSON_START.ja);
+            expect(start()).toHaveTextContent(LESSON_START.ja);
+
+            rerender(tree(store, { lessonDraft: null, savedLesson: GONE }));
+            expect(hint()).toHaveTextContent('いまの作品のまま始めます');
+            expect(start()).toHaveTextContent('いまの作品のまま始めます');
+        });
+
+        test('一部だけが無い課題は、残ったチャレンジの下書きで決める', () => {
+            const partlyGone = { ...LESSON, challengeIds: [...LESSON.challengeIds, 'gone-1'] };
+            renderIn('ja', { lessonDraft: opened(partlyGone), savedLesson: partlyGone });
+            expect(hint()).toHaveTextContent(LESSON_START.ja);
+            expect(start()).toHaveTextContent(LESSON_START.ja);
+        });
     });
 });

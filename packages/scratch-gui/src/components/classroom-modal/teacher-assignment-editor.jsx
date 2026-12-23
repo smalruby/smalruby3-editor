@@ -670,7 +670,7 @@ const TeacherAssignmentEditor = ({
     const describeStatus = (starterDescribe && starterDescribe.status) || 'idle';
     const describeRunning = describeStatus === 'running';
     const hasStarter = canDescribeFromStarter(starterMode);
-    const startKind = assignmentStartKind({ hasStarter, lesson: lessonDraft });
+    const startKind = assignmentStartKind({ hasStarter, lesson: lessonDraft, savedLesson });
     const handleDescribeFromStarter = useCallback(
         () => onDescribeFromStarter && onDescribeFromStarter(),
         [onDescribeFromStarter],
