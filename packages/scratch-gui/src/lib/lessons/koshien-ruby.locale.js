@@ -86,13 +86,15 @@ export const ja = {
     [`${C}koshien-ruby-l2-by-hand.step2`]:
         '接続のプログラムの行にカーソルを置いて、ツールバーの ▶ を押そう。▶ は、カーソルのある行のスクリプトを動かすよ。',
     [`${C}koshien-ruby-l2-by-hand.step3`]:
-        'end の下に、1 行ずつ空の行で分けて命令を書こう。空の行で分けると、別のスクリプト（ブロックの固まり）になるよ。',
+        'end の下に、まず調べる命令を 1 行だけ書いて、その行で ▶ を押そう。動いたら、その行を koshien.move_to("4:2")（移動の予約）、koshien.turn_over（ターンを終了する）に書きかえて、1 つずつ ▶ で確かめるよ。',
     [`${C}koshien-ruby-l2-by-hand.step4`]:
-        '命令の行にカーソルを置いて ▶。調べる → 移動の予約 → ターンを終了する、の順に押そう。座標を書きかえながら、ゴールまでくり返すよ。',
+        '慣れたら、1 ターン分の 3 行をならべよう。続けて書いた命令は 1 つのスクリプト（ブロックの固まり）になって、どの行で ▶ を押しても、上から順に全部動くよ。',
+    [`${C}koshien-ruby-l2-by-hand.step5`]:
+        'koshien.move_to の座標をとなりのマスに書きかえて ▶。1 回押すと 1 ターン進むよ。ゴールの 8:9 まで、全部で 12 ターン。',
     [`${C}koshien-ruby-l2-by-hand.debug1`]:
-        '▶ を押しても動かないときは、カーソルが命令の行にあるかを見よう。前の行とくっついていると、いっしょに動くよ。',
+        '▶ を押しても動かないときは、カーソルが命令の行にあるかを見よう。動いているあいだに押すと止まるので、ターンが進んでから押そう。1 つだけ動かしたいときは、命令を 1 行だけにするよ。',
     [`${C}koshien-ruby-l2-by-hand.debug2`]:
-        'ログに「このターンではもう行動できません」が出たら、koshien.turn_over の行で ▶ を押してターンを終えよう。',
+        'ログに「このターンではもう行動できません」が出たら、命令を koshien.turn_over の 1 行だけにして ▶ を押し、ターンを終えよう。',
 
     // レッスン 3「座標は文字列」
     'gui.lessons.lesson.koshien-ruby-l3.name': '座標は文字列',
@@ -374,13 +376,15 @@ export const jaHira = {
     [`${C}koshien-ruby-l2-by-hand.step2`]:
         'せつぞくの プログラムの ぎょうに カーソルを おいて、ツールバーの ▶ を おそう。▶ は、カーソルの ある ぎょうの スクリプトを うごかすよ。',
     [`${C}koshien-ruby-l2-by-hand.step3`]:
-        'end の したに、1 ぎょうずつ からの ぎょうで わけて めいれいを かこう。からの ぎょうで わけると、べつの スクリプト（ブロックの かたまり）に なるよ。',
+        'end の したに、まず しらべる めいれいを 1 ぎょうだけ かいて、その ぎょうで ▶ を おそう。うごいたら、その ぎょうを koshien.move_to("4:2")（いどうの よやく）、koshien.turn_over（ターンを しゅうりょうする）に かきかえて、1 つずつ ▶ で たしかめるよ。',
     [`${C}koshien-ruby-l2-by-hand.step4`]:
-        'めいれいの ぎょうに カーソルを おいて ▶。しらべる → いどうの よやく → ターンを しゅうりょうする、の じゅんに おそう。ざひょうを かきかえながら、ゴールまで くりかえすよ。',
+        'なれたら、1 ターンぶんの 3 ぎょうを ならべよう。つづけて かいた めいれいは 1 つの スクリプト（ブロックの かたまり）に なって、どの ぎょうで ▶ を おしても、うえから じゅんに ぜんぶ うごくよ。',
+    [`${C}koshien-ruby-l2-by-hand.step5`]:
+        'koshien.move_to の ざひょうを となりの マスに かきかえて ▶。1 かい おすと 1 ターン すすむよ。ゴールの 8:9 まで、ぜんぶで 12 ターン。',
     [`${C}koshien-ruby-l2-by-hand.debug1`]:
-        '▶ を おしても うごかない ときは、カーソルが めいれいの ぎょうに あるかを みよう。まえの ぎょうと くっついて いると、いっしょに うごくよ。',
+        '▶ を おしても うごかない ときは、カーソルが めいれいの ぎょうに あるかを みよう。うごいて いる あいだに おすと とまるので、ターンが すすんでから おそう。1 つだけ うごかしたい ときは、めいれいを 1 ぎょうだけに するよ。',
     [`${C}koshien-ruby-l2-by-hand.debug2`]:
-        'ログに「この ターンでは もう こうどうできません」が でたら、koshien.turn_over の ぎょうで ▶ を おして ターンを おえよう。',
+        'ログに「この ターンでは もう こうどうできません」が でたら、めいれいを koshien.turn_over の 1 ぎょうだけに して ▶ を おし、ターンを おえよう。',
 
     'gui.lessons.lesson.koshien-ruby-l3.name': 'ざひょうは もじれつ',
     [`${C}koshien-ruby-l3-join.name`]: 'ざひょうを つないで つくろう',
@@ -658,13 +662,15 @@ export const en = {
     [`${C}koshien-ruby-l2-by-hand.step2`]:
         'Put the cursor on the line of the connect program and click ▶ in the toolbar. ▶ runs the script on the line of the cursor.',
     [`${C}koshien-ruby-l2-by-hand.step3`]:
-        'Below end, write the commands one a line, with empty lines between them. An empty line makes a separate script (a stack of blocks).',
+        'Below end, write only the command to look around and click ▶ on that line. When it works, change the line to koshien.move_to("4:2") (book a move), then to koshien.turn_over (end the turn), and check each one with ▶.',
     [`${C}koshien-ruby-l2-by-hand.step4`]:
-        'Put the cursor on a command and click ▶: look around, book a move, then end the turn. Change the position and repeat to the goal.',
+        'Then line up the 3 lines of a turn. Commands written one after another make one script (a stack of blocks): click ▶ on any of the lines and all of them run from the top.',
+    [`${C}koshien-ruby-l2-by-hand.step5`]:
+        'Change the position of koshien.move_to to the next cell and click ▶. One click is one turn. It is 12 turns in all to the goal at 8:9.',
     [`${C}koshien-ruby-l2-by-hand.debug1`]:
-        'If ▶ does nothing, check that the cursor is on a command. Lines without an empty line between them run together.',
+        'If ▶ does nothing, check that the cursor is on a command. A click while it is running stops it, so wait for the turn to go on. To run only one command, leave only that line.',
     [`${C}koshien-ruby-l2-by-hand.debug2`]:
-        'If the log says you cannot act this turn, click ▶ on the koshien.turn_over line to end the turn.',
+        'If the log says you cannot act this turn, leave only the line koshien.turn_over and click ▶ to end the turn.',
 
     'gui.lessons.lesson.koshien-ruby-l3.name': 'A position is text',
     [`${C}koshien-ruby-l3-join.name`]: 'Join a position',

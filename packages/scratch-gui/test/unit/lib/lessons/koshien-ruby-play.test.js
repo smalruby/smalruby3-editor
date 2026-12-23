@@ -119,6 +119,74 @@ describe('the Ruby course of koshien, played in the practice game (#4724)', () =
         TIMEOUT,
     );
 
+    // レッスン 2 は、ヒントのとおりに書いて ▶ で進める。▶（ruby-tab.jsx の handleExecuteLine）は、書いた Ruby をブロックにし、
+    // カーソルの行のスクリプトを動かす
+    describe('lesson 2, played with the run button as the hints say (#4727)', () => {
+        const { challenge } = findChallenge('koshien-ruby-l2-by-hand');
+        const ROUTE = ['4:2', '5:2', '6:2', '7:2', '8:2', '8:3', '8:4', '8:5', '8:6', '8:7', '8:8', '8:9'];
+        // ヒントの Ruby。接続のプログラムのほかは、1 行だけのページと、1 ターン分を並べたページ
+        const [oneLine, oneTurn] = challenge.steps
+            .map((s) => s.ruby)
+            .filter((ruby) => ruby && ruby !== challenge.setup.code);
+
+        const pressRun = async (commands, commandLine = 1) => {
+            const target = vm.runtime.getTargetForStage();
+            const code = `${challenge.setup.code}\n${commands}`;
+            const converter = await targetCodeToBlocks(vm, target, code, null, { version: '2' });
+            expect(converter.errors).toEqual([]);
+            await converter.apply();
+            const line = challenge.setup.code.split('\n').length + commandLine;
+            const topBlockId = target.blocks.getTopLevelScript(converter.getBlockIdForLine(line));
+            const ran = [];
+            for (let id = topBlockId; id; id = target.blocks.getNextBlock(id)) {
+                ran.push(target.blocks.getBlock(id).opcode);
+            }
+            emitRubyEditApplied(vm);
+            vm.runtime.toggleScript(topBlockId, { target, stackClick: true });
+            const deadline = Date.now() + PLAY_TIMEOUT;
+            while (vm.runtime.threads.some((t) => t.topBlock === topBlockId) && Date.now() < deadline)
+                await sleep(20);
+            return ran;
+        };
+
+        test(
+            'one command at a time for a turn, then the 3 lines of a turn, reaches the goal in 12 turns',
+            async () => {
+                const { koshien } = setupForChallenge(course, challenge);
+                vm.runtime.getKoshienMockConfig = () => ({ ...koshien, turnInterval: 0, seed: 1 });
+                let done = false;
+                const detach = attachGoalMonitor(vm, challenge.goal, () => {
+                    done = true;
+                });
+                await writeRuby(challenge.setup.code);
+                vm.start();
+                vm.greenFlag();
+                await sleep(200);
+
+                expect(await pressRun(oneLine)).toEqual(['koshien_getMapArea']);
+                expect(await pressRun(`koshien.move_to("${ROUTE[0]}")\n`)).toEqual(['koshien_moveTo']);
+                expect(await pressRun('koshien.turn_over\n')).toEqual(['koshien_turnOver']);
+
+                // 並べた 3 行は、どの行で ▶ を押しても全部動く。ヒントの座標は 2 ターン目のもの
+                expect(oneTurn).toContain(`"${ROUTE[1]}"`);
+                for (const [i, position] of ROUTE.slice(1).entries()) {
+                    expect(done).toBe(false);
+                    expect(await pressRun(oneTurn.replace(ROUTE[1], position), (i % 3) + 1)).toEqual([
+                        'koshien_getMapArea',
+                        'koshien_moveTo',
+                        'koshien_turnOver',
+                    ]);
+                }
+                await sleep(300);
+                detach();
+                const { journal } = vm.runtime.koshienMockState;
+                expect(journal.filter((j) => j.kind === 'error').map((j) => j.text)).toEqual([]);
+                expect(done).toBe(true);
+            },
+            TIMEOUT,
+        );
+    });
+
     // 答えと違う書き方でも、本物の Ruby で動くものは止めない
     const RIGHT = 'koshien.move_to("#{koshien.player_x + 1}:#{koshien.player_y}")\nkoshien.turn_over';
     const DOWN = 'koshien.move_to("#{koshien.player_x}:#{koshien.player_y + 1}")\nkoshien.turn_over';

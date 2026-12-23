@@ -8333,8 +8333,12 @@ const koshienRubyLesson1 = defineLesson({
     ],
 });
 
-// レッスン 2「手でゴールまで進めよう」: 空の行で分けた 1 行のスクリプトに、カーソルを置いて ▶ で 1 つずつ動かす
-const KR_BY_HAND_LINES = 'koshien.get_map_area(koshien.player)\n\nkoshien.move_to("4:2")\n\nkoshien.turn_over\n';
+// レッスン 2「手でゴールまで進めよう」: 命令を 1 行だけ書いて ▶ で動かし、次の命令に書きかえて 1 つずつ確かめる。慣れたら
+// 1 ターン分の 3 行をならべ、座標を書きかえながら ▶ で 1 ターンずつ進める。ルビータブでは、空の行をはさんでも、続けて書いた
+// 命令は 1 つのスクリプトになって ▶ でまとめて動くので、「空の行で分ける」とは教えない（#4727）
+const KR_LOOK_AROUND = 'koshien.get_map_area(koshien.player)\n';
+// 1 行ずつ確かめたターンで 4:2 に着いているので、ならべる 3 行は次の 5:2 から
+const KR_BY_HAND_TURN = `${KR_LOOK_AROUND}${koshienStep('5:2')}`;
 const koshienRubyLesson2 = defineLesson({
     id: 'koshien-ruby-l2',
     challenges: [
@@ -8347,7 +8351,8 @@ const koshienRubyLesson2 = defineLesson({
                 krRuby(koshienConnect()),
                 // 接続のプログラムの行にカーソルを置き、▶ で動かす（試す操作は最後のページだけ）
                 KR_PANEL,
-                krRuby(KR_BY_HAND_LINES),
+                krRuby(KR_LOOK_AROUND),
+                krRuby(KR_BY_HAND_TURN),
                 R1_RUN,
             ]),
             debug: debugTips('koshien-ruby-l2-by-hand', 2),
