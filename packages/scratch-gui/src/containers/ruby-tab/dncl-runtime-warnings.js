@@ -23,6 +23,9 @@ import { DNCL_RUNTIME_WARNING_OWNER } from './constants';
 /** How long the warnings wait to be told together: a loop can break a check many times a frame. */
 const FLUSH_MS = 50;
 
+/** The end of the keys of the violation the run stopped at. */
+const STOPPED_KEY = ':stopped';
+
 class DnclRuntimeWarnings {
     /**
      * @param {object} options - The options.
@@ -39,7 +42,7 @@ class DnclRuntimeWarnings {
         this.getIntl = getIntl;
         this.isActive = isActive;
         this._run = null;
-        // key -> {line, message}: the wavy lines in the editor.
+        // markerKey (the check and the line) -> {line, message}: the wavy lines in the editor.
         this._markers = new Map();
         // key -> {warning, count}: the warnings waiting to be told.
         this._pending = new Map();
@@ -89,9 +92,9 @@ class DnclRuntimeWarnings {
                 if (!cache.has(id)) cache.set(id, lineOfBlock(id));
                 return cache.get(id);
             },
-            // key of a block and a check -> the key of its row (null when not told).
+            // key of a block, a check and whether it stopped -> the key of its row (null when not told).
             keys: new Map(),
-            // key of a row -> {key, text, line, label}.
+            // key of a row -> {key, markerKey, text, stopped, line, label}.
             warnings: new Map(),
         };
         const checks = RuntimeChecks.of(this.vm.runtime);
@@ -151,7 +154,8 @@ class DnclRuntimeWarnings {
         const pending = [...this._pending.values()];
         this._pending.clear();
         for (const { warning, count } of pending) {
-            this.vm.runtime.emit(WARNING_EVENT, { ...warning, count });
+            const { markerKey: _markerKey, ...row } = warning;
+            this.vm.runtime.emit(WARNING_EVENT, { ...row, count });
         }
     }
 
@@ -164,7 +168,9 @@ class DnclRuntimeWarnings {
     _handleViolation(event) {
         const run = this._run;
         if (!run || !this.isActive() || !event) return;
-        const blockKey = `${event.checkId}:${event.blockId}`;
+        // The run stopped at one violation, and the same block can go on at the next ones (pressed on the
+        // Code tab after the stop): they say different things, so they are different rows (Issue #4711).
+        const blockKey = `${event.checkId}:${event.blockId}${event.stopped ? STOPPED_KEY : ''}`;
         let key = run.keys.get(blockKey);
         if (typeof key === 'undefined') {
             key = this._newWarning(run, event);
@@ -178,11 +184,12 @@ class DnclRuntimeWarnings {
             this._pending.set(key, { warning: run.warnings.get(key), count: 1 });
         }
         const warning = run.warnings.get(key);
-        if (warning.line && !this._markers.has(key)) {
+        // The rows of the stop and of going on share one wavy line, with the words of the first.
+        if (warning.line && !this._markers.has(warning.markerKey)) {
             // The program may be edited while it runs: the wavy line goes on the line of the code now.
             const line = this._lineInEditor(run, event.blockId);
             if (line) {
-                this._markers.set(key, { line, message: warning.text });
+                this._markers.set(warning.markerKey, { line, message: warning.text });
                 this._setMarkers();
             }
         }
@@ -200,10 +207,12 @@ class DnclRuntimeWarnings {
         if (!described) return null;
         const current = this._editorText(run);
         const line = this._lineInEditor(run, event.blockId, current);
-        const key = runtimeWarningKey({ checkId: described.checkId, line, blockId: event.blockId });
+        const markerKey = runtimeWarningKey({ checkId: described.checkId, line, blockId: event.blockId });
+        const key = event.stopped ? `${markerKey}${STOPPED_KEY}` : markerKey;
         if (!run.warnings.has(key)) {
             run.warnings.set(key, {
                 key,
+                markerKey,
                 text: runtimeWarningText(described, this.getIntl(), { stopped: Boolean(event.stopped) }),
                 // The console tells the row it stopped at (Issue #4432).
                 ...(event.stopped ? { stopped: true } : {}),
