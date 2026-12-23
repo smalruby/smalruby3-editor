@@ -35,6 +35,17 @@ describe('RubyToBlocksConverter/Operators/SymbolError', () => {
         });
     });
 
+    // The code to write was the same as the wrong one for a symbol in quotes (issue #4707).
+    test.each([
+        ['move(:foo)', 'move(:foo.to_s)'],
+        ['move(:"a b")', 'move(:"a b".to_s)'],
+        ['say(:"a b" + 1)', ':"a b".to_s + 1'],
+    ])('the error of %s tells to write %s', async (code, suggestion) => {
+        await converter.targetCodeToBlocks(target, code);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].text).toContain(suggestion);
+    });
+
     describe('symbol in valid contexts does not error', () => {
         test('say(:foo) does not error', async () => {
             const code = 'say(:foo)';
