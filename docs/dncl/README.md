@@ -510,7 +510,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
 - **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
-- **違反で止める**: 日本語タブを開いているときに実行ボタンか緑の旗で始めた実行は、コンソールに出す違反の最初の 1 つで全部のスクリプトを止める（`startRun` の `stopOnViolation`。ルビータブと同じ VM の `setStopOnViolation`）。止めた警告は、続け方を「ここで止めました。」に替える（`runtimeWarningText` の `stopped`）。ほかのタブの緑の旗で動かす日本語のプログラムは止めない。決まりと実行の経路の表は [`docs/ruby-editor/README.md`](../ruby-editor/README.md) の「違反で止める」。
+- **違反で止める**: 日本語タブを開いているときに実行ボタンか緑の旗で始めた実行は、コンソールに出す違反の最初の 1 つで全部のスクリプトを止める（`startRun` の `stopOnViolation`。ルビータブと同じ VM の `setStopOnViolation`）。止めた警告は、続け方を「ここで止めました。」に替える（`runtimeWarningText` の `stopped`）。ほかのタブの緑の旗で動かす日本語のプログラムは、警告をコンソールに出して止めずに続ける。決まりと実行の経路の表は [`docs/ruby-editor/README.md`](../ruby-editor/README.md) の「違反で止める」。
   緑の旗では、編集中のスプライトに動かす日本語のプログラムが無くても（空のとき・ハットのスクリプトだけのとき）チェックを入れる。
   緑の旗はほかのスプライトの「緑の旗が押されたとき」も動かすので、そこでの違反（無いスプライトへの `create_clone`・
   受け手の無いメッセージなど）を、どのタブでも、編集中のスプライトのプログラムのあるなしによらず行番号なしで出す
@@ -529,7 +529,8 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
 - **添字の番号（D8）**: VM の添字（1 から）を、プログラムの数え方に直して出す（`VM の添字 - 1 + 添字の始まり`）。
   添字の始まりは日本語の冒頭の説明文（`settingsOfSource`）で決まり、配列も文字列も同じ。
-- **ルビーモードでは出さない**: チェックはルビータブの実行では切り、違反を聞いても日本語モードでなければ何もしない。
+- **ルビーモードではコンソールに出さない**: この部品のチェックはルビータブの実行では切り、違反を聞いても日本語モードでなければ何もしない
+  （ルビータブの実行は、`ruby-runtime-warnings.js` が同じ VM のチェックを入れ、エディタの下の欄に出す）。
 
 **新しいチェックの足し方**（表の 1 行・文・テスト）:
 
@@ -545,7 +546,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 
 #### 実行時の境界チェック（VM 側）
 
-日本語モードで実行しているあいだだけ、黙って結果がずれるブロックを見張る。upstream の VM のファイルは変えず、
+日本語モードで実行したときと、ルビータブで実行したときだけ、黙って結果がずれるブロックを見張る。upstream の VM のファイルは変えず、
 `runtime._primitives` の関数を包む（コンソール拡張が「聞いて待つ」を使うのと同じやり方）。
 
 | ファイル | 役割 |
@@ -555,7 +556,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | `packages/scratch-vm/src/smalruby/runtime-checks/snapshot.js` | 違反したときの値の写し `takeSnapshot`（ブロックが読んだ変数・リスト・引数と、呼び出し元のカスタムブロック）。違反のイベントの `snapshot()` が呼ばれたときだけ集める（ルビータブの「そのときの値」。日本語モードは使わない） |
 | `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
 
-- **入り切り**: 切れているときは元の関数のまま（Ruby モード・ブロックだけの作品の動きと速さは変わらない）。
+- **入り切り**: 切れているときは元の関数のまま（ルビーで書いているときにコードのタブで始めた実行・ブロックだけの作品の動きと速さは変わらない）。
   入り切りのたびに、ブロックが覚えている関数を捨てる（`blocks.resetCache()`）。
 - **流れ**: ブロックが動く前に `facts`（例: 削除する前の要素数）を読み、元の処理を動かしてから `judge(facts, 結果)` で判定する。
   動いたあとでないと分からないもの（`【整数を入力】` に入れた答え）は、opcode の値を `{before, after}` にし、
@@ -589,7 +590,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | C9 | クローンの上限（300 個。`Runtime.MAX_CLONES`）を超えて作ろうとした。ブロックは何も作らない。名前のスプライトが無いときは C10。ステージはもともと自分のクローンを作らない | `control_create_clone_of` | `name`（クローンにするもの。自分なら `_myself_`）・`limit` |
 | C10 | 無い名前を指した。コスチューム・背景・音・スプライトが無い、またはメッセージを受け取るスクリプトが無い。ブロックは何もしない（「〜に触れた」は false、「〜までの距離」は 10000、「〜の x 座標」などは 0）。名前の探し方はそれぞれのブロックと同じ（番号・数として読める文字・「次のコスチューム」「マウスのポインター」などメニューのことばは知らせない。メッセージの名前は大文字・小文字を区別しない）。「〜して待つ」のブロックは、待っているあいだは判定しない。メッシュを読み込んだ作品では、メッセージはほかのコンピューターにも送られて、そこで受け取られることがあるので、メッセージは知らせない | `looks_switchcostumeto`・`looks_switchbackdropto`・`looks_switchbackdroptoandwait`・`sound_play`・`sound_playuntildone`・`event_broadcast`・`event_broadcastandwait`・`motion_goto`・`motion_glideto`・`motion_pointtowards`・`control_create_clone_of`・`sensing_touchingobject`・`sensing_distanceto`・`sensing_of` | `kind`（`costume` / `backdrop` / `sound` / `sprite` / `message`）・`name`・`result`（値のブロックのとき） |
 
-GUI の文（`gui.dnclRuntimeWarning.*`）:
+GUI の文（`gui.dnclRuntimeWarning.*`。例は止めないとき（コードのタブの緑の旗など）の文。日本語タブで動かして止まったときは、続け方が「ここで止めました。」になる）:
 
 | id | 文の id | 例（`ja`） |
 |---|---|---|
