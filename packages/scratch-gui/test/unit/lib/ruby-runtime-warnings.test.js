@@ -778,7 +778,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(36);
+        expect(keys(en)).toHaveLength(37);
     });
 });
 

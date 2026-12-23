@@ -113,6 +113,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   |---|---|---|---|
   | 無いキーを読む（`@h[:x]`・`h["x"]`） | 空の値で続ける（C1） | `@h[:x]: @h に :x のキーはありません。空の値として続けます。Ruby では nil になります。` | nil（止まらない） |
   | ハッシュを一度も入れていない変数のキーを読む（`@h = {}` を書き忘れた `@h[:x]`、`@a = 5` のあとの `@a[:x]`） | 空の値で続ける（C1） | `@a[:x]: @a にはハッシュが入っていません（@a = {} のように入れます）。空の値として続けます。Ruby では、ハッシュでない値（配列・数・nil など）にキーを使うと、TypeError か NoMethodError で止まります。` | 止まる（何も入れていなければ nil なので `NoMethodError`、数・文字列を入れていれば `TypeError`） |
+  | 文字列を入れた変数に、文字列のキーを使う（`@a = "abc"` のあとの `@a["x"]`） | 空の値で続ける（C1） | `@a["x"]: @a にはハッシュが入っていません（@a = {} のように入れます）。空の値として続けます。Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。` | 止まらない（`"abc"["x"]` は nil、`"abc"["b"]` は `"b"`）。`@a[:x]` は `TypeError` のまま。いろいろな値を入れる変数は、いま入っている値で見分ける |
   | 無いキーに入れる（`@h[:x] = 1`） | キーを足す | 知らせない（古い組を消すブロックが 0 番目を指すが、Ruby も同じくキーを足す） | キーを足す |
   | キーが上限（200000 個）まであるハッシュに新しいキーを入れる | 足さずに続ける（C8） | `@h[:y] = …: ハッシュのキーは 200000 個までです。@h はもう 200000 個なので、:y を足さずに続けます。Ruby のハッシュには、この上限はありません。`（キーの追加で 1 回だけ。値の追加では知らせない） | 足す |
 
@@ -332,7 +333,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   | チェック | 例外の名前 | Ruby のメッセージ |
   |---|---|---|
   | C1 添字が範囲の外 | 配列は `IndexError`（`fetch` の例外）。先頭より前への置きかえ・挿入（`a[-4] = x`）は Ruby でも止まる `IndexError`。Ruby が後ろから数えて配列の中に入る負の添字（3 個の `a[-1]`。`fetch(-1)` も止まらない）と文字列は `RuntimeError`（Ruby の `"abc"[5]` は nil） | `index 5 outside of array bounds: -3...3`。先頭より前は `index -4 too small for array; minimum: -3`（空の配列への置きかえは `minimum: -0`） |
-  | C1 ハッシュの無いキー（`@h[:x]`） | `KeyError`（Ruby の `fetch` の例外。止めたときの文に「KeyError は、Ruby の fetch で無いキーを指したときの例外です。」を添える）。ハッシュを一度も入れていない変数は、値を入れるブロック（`@a = 5`）があれば `TypeError`、無ければ（nil）`NoMethodError` | `key not found: :x`。nil は `undefined method '[]' for nil` |
+  | C1 ハッシュの無いキー（`@h[:x]`） | `KeyError`（Ruby の `fetch` の例外。止めたときの文に「KeyError は、Ruby の fetch で無いキーを指したときの例外です。」を添える）。ハッシュを一度も入れていない変数は、値を入れるブロック（`@a = 5`）があれば `TypeError`、無ければ（nil）`NoMethodError`。文字列に文字列のキーを使ったとき（`@a = "abc"` のあとの `@a["x"]`）は、Ruby では止まらないので `RuntimeError` | `key not found: :x`。nil は `undefined method '[]' for nil` |
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
   | C3 0 で割る | 整数どうしは `ZeroDivisionError`。小数は `RuntimeError`（Ruby の `7.5 / 0` は Infinity）。割られる数が数でない文字列の `/` は `NoMethodError`（`%` は `RuntimeError`。Ruby の `"abc" % 0` は書式で `"abc"`）、割る数が数でない文字列は `TypeError`。割られる数が真偽値は `/`・`%` とも `NoMethodError`、割る数が真偽値（false）は `TypeError`。Infinity・NaN の数は小数と同じ `RuntimeError` | `divided by 0`。文字列の `/` は `undefined method '/' for an instance of String`、割る数が文字列は `String can't be coerced into Integer`（割られる数が小数なら `Float`）。真偽値は `undefined method '/' for true`・`false can't be coerced into Integer` |
   | C4 計算に数でない文字列 | `TypeError` | — |

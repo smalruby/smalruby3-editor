@@ -2589,6 +2589,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
     'gui.rubyRuntimeWarning.rubyNotAHash':
         'In Ruby, a key used on a value that is not a hash (an array, a number, nil, ...) stops with TypeError or NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'In Ruby, a string key used on a string gives that text when the string has it, and nil when it does not.',
     'gui.rubyRuntimeWarning.rubyHashNoLimit': 'In Ruby, a hash has no such limit.',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',

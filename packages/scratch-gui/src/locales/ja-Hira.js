@@ -3025,6 +3025,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyNotAHash':
         'Ruby では、ハッシュで ない あたい（はいれつ・かず・nil など）に キーを つかうと、TypeError か NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'Ruby では、もじれつに もじれつの キーを つかうと、その もじが はいって いれば その もじに、なければ nil に なります。',
     'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby の ハッシュには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',

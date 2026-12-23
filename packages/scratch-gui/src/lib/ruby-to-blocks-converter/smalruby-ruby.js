@@ -24,6 +24,9 @@ const SmalrubyRubyConverter = {
     register: function (converter) {
         // --- Helper: create a class method COMMAND block ---
         const createMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            // No input of these blocks takes a symbol: it was dropped, and `@h.delete(:a)` came back as
+            // `@h.delete("")` (issue #4707). Leave the line to the error of a symbol.
+            if (args.some((arg) => converter._isPrimitive(arg) && arg.type === 'sym')) return null;
             const mutation = buildMutation(
                 method,
                 `${opcode.replace('smalrubyRuby_', '').replace('Method', '')}MethodMenu`,
@@ -54,6 +57,7 @@ const SmalrubyRubyConverter = {
 
         // --- Helper: create a bang method COMMAND block ---
         const createBangMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            if (args.some((arg) => converter._isPrimitive(arg) && arg.type === 'sym')) return null;
             const varInfo = converter.lookupVariableFromVariableBlock(receiver);
             if (!varInfo) return null;
             const mutation = buildMutation(

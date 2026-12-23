@@ -276,6 +276,8 @@ say(@_a_list_[0])
 | `@h.key?(:a)` | キーのリストに `:a` があるか | `@ruby:hash:key?:sym` / `key?:str` / `key?` |
 | `@h.each do |k, v|` | `smalrubyRuby_hashMethodWithBlock` | `@ruby:list_ref:KEYS:...` / `VALUES:...`、`@ruby:block_param` |
 
+キーの書き出しは、Ruby が引用符なしで書けない記号だけを引用符で囲む（`@h[:"a b"]`、`{"a-b": 1}`）。`:ok?`・`:名前`・`:+`・`:a=` は囲まないが、リテラルの `{"a=": 1}`・`{"+": 1}` は囲む（`{a=: 1}` は Ruby ではない）。生成器の `symbolToCode`（`:x`）と `symbolKeyToCode`（`x:`）が決め、実行時の警告の文も同じものを使う。文字列のキーは `quote_` で書く（`"` と `\` をエスケープする）。
+
 ローカル変数のハッシュは注釈の前に `@ruby:lvar:<名前>:<番号>,` が付く。使われないハッシュの変数（`h`）は最後に消す（`_dropUnusedHashVariables`）。
 
 **往復の例**:
@@ -289,9 +291,9 @@ say(@h.length)
 
 - 同じコードに戻る。
 
-**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や値を返すメソッドの呼び出し（`{a: foo(1)}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
+**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や値を返すメソッドの呼び出し（`{a: foo(1)}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。ハッシュの `delete` は無い。`@h.delete(:a)` はシンボルのエラー（`symbolNeedsToS`）で止める（文字列の `delete` のブロックになって、キーが消えないように）。
 
-**テスト**: `ruby-to-blocks-converter/variables/variables-hash-global.test.js`、`ruby-roundtrip/variables-v2-hash.test.js`、`variables-v2-hash-methods.test.js`、`variables-v2-hash-methods-vm.test.js`、`variables-v2-hash-unused-variable.test.js`。
+**テスト**: `ruby-to-blocks-converter/variables/variables-hash-global.test.js`、`ruby-roundtrip/variables-v2-hash.test.js`、`variables-v2-hash-methods.test.js`、`variables-v2-hash-methods-vm.test.js`、`variables-v2-hash-unused-variable.test.js`、`containers/ruby-tab/runtime-stop-hash-key-vm.test.js`（実行をくり返してもコードが変わらない）。
 
 ### P6. class / module / initialize / super
 
@@ -378,7 +380,7 @@ end
 
 - `say(:hello)` のような引数は、文字列 `hello` にしてブロックに `@ruby:symbol:hello` を付ける。
 - 値としてのシンボル（`@s = :abc`）は、ステージのリスト `_symbols_` の「`abc` の位置」ブロック（`data_itemnumoflist`）にし、`@ruby:symbol:abc` を付ける。変数がシンボルを持つときの読み出しは `_symbols_` の項目ブロックにして `@ruby:symbol:var` を付ける。
-- 生成器は、文字列がまだ注釈の名前のときだけ `:hello` に戻す。
+- 生成器は、文字列がまだ注釈の名前のときだけ `:hello` に戻す。引用符が要る名前は `:"a b"` と書く（`symbolToCode`・P5）。
 
 **往復の例**:
 

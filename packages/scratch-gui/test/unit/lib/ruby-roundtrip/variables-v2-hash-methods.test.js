@@ -246,4 +246,14 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
             await expectRoundTrip(converter, target, inFlag([line]));
         },
     );
+
+    // `delete` is a method of String here: the symbol was dropped and `@h.delete("")` came back (issue #4707).
+    test.each(['@h.delete(:a)', '@h.delete(:"a b")', 'say(@h.delete(:a))'])(
+        '%s is an error on its line, not a silent delete("")',
+        async (line) => {
+            await expect(rubyToBlocksToRuby(converter, target, inFlag(['@h = {a: 1}', line]))).rejects.toThrow(
+                /"row":2/,
+            );
+        },
+    );
 });
