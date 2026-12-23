@@ -394,7 +394,9 @@ Ruby タブの **Ruby モード・ふりがなモード・日本語 (DNCL) モ�
 - **確かめる**: 答えから DNCL を取り出し（印のあいだのコード枠。コード枠の言語名は問わない）、エディタに
   貼りつけたときと同じ整形（行番号を消す・`//` のコメントを `#` に）をしてから、エディタと同じ変換（ja-notation）で
   Ruby に直し、Ruby モードと同じ判定（変換器のエラー・「Ruby のまま」のブロックが無ければ ✔）。エラーは
-  source map（`dncl-source-map.js`）で **DNCL の行** に戻して見せる。`//` のある行のエラーには「// は
+  source map（`dncl-source-map.js`）で **DNCL の行** に戻し、同じ行を日本語タブに書いたときと同じ文
+  （`dncl-block-error-words.js` の `withJapaneseErrorWords`）で見せる。変換器の文のままだと、生徒が書いていない名前
+  （`@_array_A_`）が見え、AI にも Ruby の直し方（`push` など）を伝えてしまうため。`//` のある行のエラーには「// は
   コメントではない」を添える。閉じ忘れ・閉じすぎ（`を実行する` などが足りない・多い）は変換器の「`end` が
   足りません」ではなく DNCL のことば（「「もし〜ならば」を「を実行する」で閉じてください」など）で言う
   （AI に `end` を書き足させないため。[`docs/dncl/README.md`](../dncl/README.md) の「閉じ忘れのエラー」）。
@@ -457,7 +459,7 @@ Ruby タブの **Ruby モード・ふりがなモード・日本語 (DNCL) モ�
 | `packages/scratch-gui/src/lib/genai-code-adapter.js` | コードタブ用のアダプタ。パネルがタブごとに差し替える点（質問文を作る・答えを確かめる・入れる／切りかえる／印を付ける・増える／変わるものの見せ方・顔の置き場所の測り方）をまとめる。差し替え点の説明はファイル冒頭 |
 | `packages/scratch-gui/src/lib/genai-ruby-adapter.js` | Ruby タブ（Ruby・ふりがな・日本語 (DNCL) モード）用のアダプタ。エディタのコードで質問文とルビティーに送る文（Ruby・ふりがなモード）を作る・今のスプライトだけを確かめる・エディタに入れる・エディタのエラーから困りごとを始める・行の差分の表示（Monaco）・入れたあとの行の印（decoration） |
 | `packages/scratch-gui/src/lib/genai-dncl-prompt.js` | 日本語 (DNCL) モードの質問文・困りごとの種類・命令の例・書き直しのお願い・答えからの DNCL 取り出し（純粋関数） |
-| `packages/scratch-gui/src/lib/genai-dncl-answer.js` | 日本語 (DNCL) モードの答えを調べる（DNCL → Ruby → 変換。エラーを DNCL の行に戻す。変換器は引数で受ける） |
+| `packages/scratch-gui/src/lib/genai-dncl-answer.js` | 日本語 (DNCL) モードの答えを調べる（DNCL → Ruby → 変換。エラーを DNCL の行に戻し、日本語タブと同じ文にする。変換器と intl は引数で受ける） |
 | `packages/scratch-gui/src/lib/genai-line-diff.js` | Ruby タブの行の差分（増える・変わる・なくなる行）と、その数・印を付ける行（純粋関数） |
 | `packages/scratch-gui/src/lib/genai-answer.js` | 貼った答えを調べる（✔ / ✗ の判定）・書き直しのお願いの文・切りかえ（純粋関数。変換器は引数で受ける） |
 | `packages/scratch-gui/src/reducers/classroom.js` | `studentGenai` と `setStudentGenai` |

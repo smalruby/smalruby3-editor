@@ -1,11 +1,14 @@
 // Checking a DNCL answer of "生成AI に相談" in the Ruby tab's Japanese (DNCL) mode
 // (#1402): the DNCL is turned into Ruby first (ja-notation reads the standard form of
 // 共通テスト with line numbers, ｜ / ⎿ and colons too), and then judged as
-// the Ruby modes are. Errors are moved back to DNCL lines with the source map.
+// the Ruby modes are. Errors are moved back to DNCL lines with the source map, and told in the words
+// of the Japanese tab (#4719): the words of the converter have names the student did not write
+// (`@_array_A_`) and would lead the AI to write Ruby (`push`).
 // The converter is passed in, so this file stays free of the VM.
 // An answer counting its indexes from 1 still turns into blocks, so it stays ✔, but the
 // accesses past the end of an array are noted as the editor warns about them (#1420).
 import { findArrayIndexHints } from './dncl/dncl-array-index-hint';
+import { withJapaneseErrorWords } from './dncl/dncl-block-error-words';
 import { slashCommentRows, tidyPastedDncl } from './dncl/dncl-paste-tidy';
 import { dnclToRuby } from './dncl/dncl-to-ruby';
 import { extractDncl } from './genai-dncl-prompt.js';
@@ -29,11 +32,12 @@ const errorText = (error) =>
  * @param {string} params.editingName - the sprite in the editor (the answer is for it).
  * @param {function(string, string): Promise<object>} params.convert - converts the Ruby of
  *     the sprite; resolves to a converter with `result`, `errors` and `blocks`.
+ * @param {object} params.intl - react-intl: the errors are in the words of the Japanese tab.
  * @returns {Promise<object>} checkAnswer's shape `{ok, code, parts, fixes, problems}`: the
  *     one part's `code` is the DNCL (what goes into the editor), errors are on DNCL rows.
  *     `indexHints` are findArrayIndexHints of that DNCL (notes; they don't make it ✗).
  */
-const checkDnclAnswer = async ({ answer, editingName, convert }) => {
+const checkDnclAnswer = async ({ answer, editingName, convert, intl }) => {
     const extracted = extractDncl(answer);
     if (!extracted) {
         return { ok: false, code: '', parts: [], fixes: [], problems: [{ type: 'noProgram' }], indexHints: [] };
@@ -54,7 +58,8 @@ const checkDnclAnswer = async ({ answer, editingName, convert }) => {
         });
     // A `//` comment (`a = 1 // 生徒番号`) converts, as the quotient, so it is found by
     // how the line looks, and the AI is told to use `#` there (#1192, #1711).
-    toProblems(slashCommentRows(lines).map((row) => ({ row, text: DOUBLE_SLASH_HINT })));
+    const slashRows = slashCommentRows(lines);
+    toProblems(slashRows.map((row) => ({ row, text: DOUBLE_SLASH_HINT })));
     const transpiled = dnclToRuby(code);
     if (transpiled.ruby === null) {
         // A missing or extra closer is among these errors, said in the words of DNCL, not as
@@ -69,7 +74,9 @@ const checkDnclAnswer = async ({ answer, editingName, convert }) => {
                 ).length;
                 if (count > 0) problems.push({ type: 'raw', sprite: null, count });
             } else {
+                // The `detail` of an error has the names and the lines for the Japanese words.
                 const errors = part.converter.errors.map((error) => ({
+                    ...(typeof error === 'string' ? {} : error),
                     row: typeof error.row === 'number' ? error.row : null,
                     text: errorText(error),
                 }));
@@ -78,7 +85,7 @@ const checkDnclAnswer = async ({ answer, editingName, convert }) => {
                 errors
                     .filter((error) => error.row === null)
                     .forEach((error) => problems.push({ type: 'error', sprite: null, row: null, text: error.text }));
-                toProblems(moved);
+                toProblems(withJapaneseErrorWords(moved, lines, intl, { hintedRows: slashRows }));
             }
         } catch (e) {
             problems.push({ type: 'exception', sprite: null, text: e.message || String(e) });

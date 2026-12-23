@@ -118,6 +118,7 @@ const dnclEditorErrors = async (scenario) => {
         answer: `\`\`\`\n${scenario.code}\`\`\``,
         editingName: scenario.editingName,
         convert,
+        intl: jaIntl,
     });
     return result.problems
         .filter((problem) => problem.type === 'error')
@@ -150,7 +151,7 @@ const promptFor = async (scenario) =>
  */
 const grade = async (scenario, answer) => {
     const result = scenario.dncl
-        ? await checkDnclAnswer({ answer, editingName: scenario.editingName, convert })
+        ? await checkDnclAnswer({ answer, editingName: scenario.editingName, convert, intl: jaIntl })
         : await checkAnswer({
               answer,
               sprites: scenario.sprites,

@@ -1,17 +1,22 @@
+import { createIntl } from 'react-intl';
 import { checkDnclAnswer } from '../../../src/lib/genai-dncl-answer.js';
 import { COPY_END, COPY_START } from '../../../src/lib/genai-prompt.js';
 import RubyToBlocksConverter from '../../../src/lib/ruby-to-blocks-converter';
+import ja from '../../../src/locales/ja';
+
+const intl = createIntl({ locale: 'ja', messages: ja });
 
 // The converter as the Ruby tab uses it (without a VM).
 const convert = async (name, code) => {
     const converter = new RubyToBlocksConverter(null, { version: '2' });
+    converter.setTranslatorFunction(intl.formatMessage);
     const result = await converter.targetCodeToBlocks(null, code);
     return { result, errors: converter.errors, blocks: converter.blocks };
 };
 
 const pasted = (code) => `答えです。\n${COPY_START}\n\`\`\`\n${code}\n\`\`\`\n${COPY_END}\n動かしてみてね。`;
 
-const check = (code) => checkDnclAnswer({ answer: pasted(code), editingName: 'Abby', convert });
+const check = (code) => checkDnclAnswer({ answer: pasted(code), editingName: 'Abby', convert, intl });
 
 describe('checkDnclAnswer', () => {
     test('an answer in Smalruby DNCL is ✔, and the DNCL is what goes into the editor', async () => {
@@ -112,6 +117,76 @@ describe('checkDnclAnswer', () => {
         ]);
     });
 
+    // The words of the Japanese tab for the same line, not those of the converter, which have the
+    // names of the Ruby (`@_array_A_`) and tell the AI to write Ruby (issue #4719).
+    test.each([
+        [
+            'A = [1, 2]\nA = A + [3]',
+            1,
+            '「A」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: A に 3 を追加する）。',
+        ],
+        [
+            'A = [1, 2]\nA = 3',
+            1,
+            '「A」は 1 行目では配列、2 行目では変数として使われています。\n同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。',
+        ],
+        [
+            'a = 乱数(0)',
+            0,
+            '乱数(0) は使えません。乱数(n) の n は 1 以上の整数にします。小数がほしいときは 乱数() と書きます。',
+        ],
+        [
+            'A = [1, 2]\nA += [3]',
+            1,
+            '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: A に 3 を追加する）。',
+        ],
+        [
+            '関数 f(A):\n    A = 3\nf(1)',
+            1,
+            '「A」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = A）。',
+        ],
+        [
+            '表示する("残り" + 3)',
+            0,
+            '文字列と数を「+」でつなぐときは、数を「文字列(3)」のように文字列にしてください（例: "残り" + 文字列(3)）。数を「"残り3"」のように文字列の中に書いてもかまいません。',
+        ],
+        [
+            'a = 1\nb = 2\na, b = b, a',
+            2,
+            '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: t = a、a = b、b = t）。',
+        ],
+    ])('%j is told in the words of the Japanese tab', async (code, row, text) => {
+        const result = await check(code);
+        expect(result.ok).toBe(false);
+        expect(result.problems).toEqual([{ type: 'error', sprite: null, row, text }]);
+    });
+
+    test('the lines in the words are those of the tidied DNCL, after a loop too', async () => {
+        const result = await check(
+            '(1) A = [1]\n(2) i を 0 から 2 まで 1 ずつ増やしながら繰り返す:\n(3) ｜ もし i > 1 ならば:\n(4) ⎿ ⎿ A = i',
+        );
+        expect(result.problems).toHaveLength(1);
+        expect(result.problems[0].row).toBe(3);
+        expect(result.problems[0].text).toContain('「A」は 1 行目では配列、4 行目では変数');
+    });
+
+    test('an error on a line with a quotient `//` tells to use #, as the Japanese tab does', async () => {
+        const result = await check('n = 7\nA = [1, 2]\nA = A + [n // 2]');
+        expect(result.problems).toHaveLength(1);
+        expect(result.problems[0].row).toBe(2);
+        expect(result.problems[0].text).toMatch(
+            /^スモウルビーでは \/\/ はコメントではありません.*\n「A」は配列なので/,
+        );
+    });
+
+    test('an error on a line with a `//` comment does not say the hint twice', async () => {
+        const result = await check('A = [1, 2]\nA = 3 // 生徒番号');
+        const text = result.problems.map((problem) => problem.text).join('\n');
+        expect(result.problems.every((problem) => problem.row === 1)).toBe(true);
+        expect(text.match(/コメントではありません/g)).toHaveLength(1);
+        expect(text).toContain('「A」は 1 行目では配列、2 行目では変数');
+    });
+
     test('a quotient with Japanese names is ✔ (Issue #1711)', async () => {
         const result = await check('合計 = 7\n個数 = 2\na = 合計 ÷ 個数\nb = 合計 // 個数\n表示する(a, b)');
         expect(result.problems).toEqual([]);
@@ -150,6 +225,7 @@ describe('checkDnclAnswer', () => {
             answer: 'ごめんなさい、わかりません。',
             editingName: 'Abby',
             convert,
+            intl,
         });
         expect(result.ok).toBe(false);
         expect(result.problems).toEqual([{ type: 'noProgram' }]);
