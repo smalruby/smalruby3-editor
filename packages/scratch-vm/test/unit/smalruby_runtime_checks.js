@@ -556,6 +556,32 @@ test('enabled: C3 to C7 are reported and the blocks keep their results', (t) => 
     t.end();
 });
 
+test('enabled: the marker is found for a clone and next to another marker (#4724)', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const args = { OPERATOR: 'floor', NUM: 'abc' };
+    const util = utilWithBlock(args, 'floor-block', '@ruby:method:to_i,@ruby:return:foo');
+    runtime._primitives.operator_mathop(args, util);
+    // A clone shares the blocks of its sprite, but has no comments of its own.
+    const original = Object.assign({ isOriginal: true }, util.target);
+    util.target = { id: 'clone', blocks: original.blocks, comments: {}, isOriginal: false };
+    util.target.sprite = { clones: [original, util.target] };
+    runtime._primitives.operator_mathop(args, util);
+
+    t.same(
+        events.map((e) => [e.checkId, e.targetId, e.values.source]),
+        [
+            ['C5', 'sprite', 'to_i'],
+            ['C5', 'clone', 'to_i'],
+        ],
+    );
+    checks.disable();
+    t.end();
+});
+
 test('enabled: C5 reads the answer of 【整数を入力】 after it is typed in', async (t) => {
     const runtime = new Runtime();
     const events = [];
