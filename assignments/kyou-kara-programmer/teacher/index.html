@@ -81,6 +81,11 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 #times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
 #times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
 
+.textbooks{border:1px solid var(--border);border-radius:.5rem;padding:12px 16px;margin:16px 0}.textbooks p{margin:4px 0 10px}
+.textbooks th,.textbooks td{padding:8px 12px 8px 0;border:0;border-top:1px solid var(--border);background:none;vertical-align:top;font-size:inherit}
+.textbooks thead th{font-size:.75rem;border-top:0;padding-top:0;padding-bottom:6px}.textbooks tbody th{white-space:nowrap}
+@media (max-width:640px){.textbooks thead{display:none}.textbooks table,.textbooks tbody,.textbooks tr,.textbooks tbody th,.textbooks td{display:block}
+.textbooks tr{border-top:1px solid var(--border);padding:8px 0}.textbooks tbody th,.textbooks td{border:0;padding:1px 0}.textbooks td a{white-space:normal}}
 .use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
 .about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}

@@ -87,7 +87,7 @@
 | `/assignments/<学校の種類>/`   | 説明と学習指導要領（告示の年と教科）、単元のカード（学年・教科・時間数・説明・学習指導要領の項目。下に［単元のページ］［生徒に配るURL］）、準備中の単元の 1 行（リンクなし）、「レッスンですぐ試す」（その学校の学年のコースのカード。高校など合うコースが無いときは「スモウルビーを開く」のエディタのボタン）、ほかの教材との比べの表 |
 | `/assignments/<単元>/teacher/` | 単元の名前・学年・教科・学習指導要領・時間数・版、主ボタン「＋ クラス管理でこの単元を課題にする」（エディタを開く。すぐ下に見える添え書き「エディタを開き、設定の「クラス管理」から課題を作ります。」。タッチでも読めるよう `title` にしない）、下線のタブ［時間ごとの資料］［評価規準］［生徒に配る］（生徒の入口の URL と QR コード）、「この資料の使い方」、同じ学校の種類のほかの単元、「スモウルビーについて」 |
 
-画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)。
+画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)・[教科書の表（スマホの幅）](screenshots/0310-teacher-unit-chat-phone.png)。
 
 - **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
   共有の CSS（`STYLE`）は使い方（`guide/`）と学校で導入する（`school/`）のページも読むので、`STYLE` を変えたら `node guide/src/build.mjs` と `node school/src/build.mjs` でそれらも作り直す（作り直さないと CI の `guide-pages.test.js`・`school-pages.test.js` が落ちる）。
@@ -106,15 +106,23 @@
 - **学校の種類の説明**は `assignments/src/pages/site.json`（名前・帯の色・説明・学習指導要領の告示と教科・「スモウルビーでできること」）。
 - **単元の案内**（`site.json` の `notes`）: 単元のページと学校の種類のページに出す、版の中身ではない案内。
   版を固定した `unit.json` に入れると公開済みの版と中身がずれるので、ページだけが読む `site.json` に置く。
-  1 つは `id`・`unit`（単元の名前）・`title`・`text`（単元のページの案内の枠）・`short`（学校の種類のページの単元のカードの 1 行）・`link`（`href`・`text`）。
+  1 つは `id`・`unit`（単元の名前）・`title`・`text`（単元のページの案内の枠）・`short`（学校の種類のページの単元のカードの 1 行）と、`link`（`href`・`text`）か `textbooks`（教科書会社ごとの表。1 行は `publisher`・`topic`・`link`）のどちらか。
   リンクは新しいタブで開く外部リンク（`target="_blank" rel="noopener"`・外部リンクのアイコン）。生徒向けの単元の入口には出さない（生徒用の資料のほかへリンクしない決まり）。
     - いまある案内: `robot-rental` — 計測・制御（`sensor-control`）の「ロボットが学校に無いとき」。アーテックロボの学校向けのレンタル
       （アーテック社の [学校教育機関向けプログラミング事業](https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php)）へ案内する。
       置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
-    - いまある案内: `kairyudo-twoway-web` — チャット（`chat`）の「教科書の実習とあわせて使う」。開隆堂出版の
-      [やってみよう！プログラミング](https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/)（教科書の実習例「チャットアプリを制作しよう」をブラウザで進める教材）へ案内する。
-      id はレッスンの「関連する教材」と同じ。文は開隆堂出版に見せて了承を得たものなので、変えるときは先方に確かめる。
-      置き場は `/assignments/chat/teacher/` の説明の下の枠と、`/assignments/jhs/` のチャットのカードの 1 行。
+    - いまある案内: `chat-textbooks` — チャット（`chat`）の「教科書とあわせて使う」。この単元と同じスモウルビーで進められる題材のある教科書を、教科書会社ごとに 1 行の表で紹介する。
+
+      | 教科書     | 題材                                 | 教科書会社のページ                                                                                                     |
+      | ---------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+      | 開隆堂出版 | チャットアプリを制作しよう           | [やってみよう！プログラミング](https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/)                       |
+      | 教育図書   | PTAバザーの案内マップ                | [D編のプログラム](https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html)                 |
+      | 東京書籍   | 学校図書館問い合わせチャットシステム | [双方向性のあるコンテンツの資料](https://tsho.jp/07j/gi/m/)                                                            |
+
+      並びは五十音順。どの会社も同じ大きさ・太さ・色にして、どれかを目立たせない（ロゴや教科書の画像も使わない）。幅 640px 以下では見出しの行を隠し、1 社ずつ縦に積む。
+      置き場は `/assignments/chat/teacher/` の説明の下の枠。学校の種類のページと、ほかの単元のページに出るチャットのカードには、教科書を単元のページで紹介していることだけを 1 行で書く（会社の名前とリンクは並べない）。
+      レッスンの「関連する教材」（`courses.js` の `kairyudo-twoway-web`）とは別のデータ。
+      会社を足す・文や題材を変えるときは、先方に知らせ、差し支えがあれば外す（`.claude/rules/education-content.md`）。
     - 外部の教材を紹介する案内では、その教材を出している会社の名前（教科書の出版社を含む）を書いてよい。ワークシートなどの原本には出版社の名前を書かない（`assignments/src/check-public.mjs` が `notes` のある `site.json` だけを外して検査する・`.claude/rules/education-content.md`）。
     - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。拡張計測の離脱クリックが有効であることが前提（`docs/analytics/README.md` の「いまの設定」）。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
 - **単元のレッスン**（`site.json` の `lessons`。1 つは `unit`（単元の名前）・`course`（コース id））: 単元のページから、その単元のレッスンを開くリンクを出す。

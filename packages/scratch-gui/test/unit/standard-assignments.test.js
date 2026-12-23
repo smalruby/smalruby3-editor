@@ -744,9 +744,20 @@ describe('standard assignments (assignments/)', () => {
                 expect(site.notes.length).toBeGreaterThan(0);
                 site.notes.forEach((n) => {
                     expect(index.units.map((u) => u.name)).toContain(n.unit);
-                    expect(n.link.href).toMatch(/^https:\/\//);
+                    // リンクは 1 つ（link）か、教科書会社ごとの表（textbooks）のどちらか
+                    expect(Boolean(n.link)).toBe(!n.textbooks);
+                    const links = n.textbooks ? n.textbooks.map((t) => t.link) : [n.link];
+                    expect(links.length).toBeGreaterThan(0);
+                    links.forEach((l) => expect(l.href).toMatch(/^https:\/\//));
                     // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
-                    [n.id, n.title, n.text, n.short, n.link.text].forEach((v) => {
+                    [
+                        n.id,
+                        n.title,
+                        n.text,
+                        n.short,
+                        ...links.map((l) => l.text),
+                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.topic]),
+                    ].forEach((v) => {
                         expect(typeof v).toBe('string');
                         expect(v.trim()).not.toBe('');
                     });
@@ -783,39 +794,63 @@ describe('standard assignments (assignments/)', () => {
                 );
             });
 
-            // 開隆堂出版の教材の紹介（id はレッスンの「関連する教材」と同じ）。文は開隆堂出版に見せたものなので変えない
-            describe('the textbook material of the chat unit', () => {
-                const KAIRYUDO_URL = 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/';
+            // 教科書会社 3 社の紹介（1 つの表に五十音順。どれも同じ見た目にする）
+            describe('the textbooks of the chat unit', () => {
+                const TEXTBOOKS = [
+                    [
+                        '開隆堂出版',
+                        'チャットアプリを制作しよう',
+                        'やってみよう！プログラミング',
+                        'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+                    ],
+                    [
+                        '教育図書',
+                        'PTAバザーの案内マップ',
+                        'D編のプログラム',
+                        'https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html',
+                    ],
+                    [
+                        '東京書籍',
+                        '学校図書館問い合わせチャットシステム',
+                        '双方向性のあるコンテンツの資料',
+                        'https://tsho.jp/07j/gi/m/',
+                    ],
+                ];
+                const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
+                const cardOf = (html) => html.match(/<div class="card" data-unit="chat">.*?<\/div><\/div>/s)[0];
 
-                test('the chat unit tells teachers about the material', () => {
-                    const html = readPage('chat', TEACHER_PAGE);
-                    expect(html).toContain('data-note="kairyudo-twoway-web"');
-                    expect(html).toContain('教科書の実習とあわせて使う');
-                    expect(html).toContain('開隆堂「やってみよう！プログラミング」（開隆堂出版）');
-                    const link = externalLinks(html).find((l) => l.href === KAIRYUDO_URL);
-                    expect(link).toBeDefined();
-                    expect(link.attrs).toContain('rel="noopener"');
-                    expect(link.attrs).toContain('target="_blank"');
-                    // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
-                    expect(readPage('sensor-control', TEACHER_PAGE)).not.toContain(
-                        '<div class="info" data-note="kairyudo-twoway-web">',
-                    );
+                test('the chat unit lists the three textbooks in one table, in the same form', () => {
+                    const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
+                    expect(box).toContain('<b>教科書とあわせて使う</b>');
+                    expect(box).toContain('次の教科書の題材は、この単元と同じスモウルビーで進められます。');
+                    const rows = [
+                        ...box.matchAll(
+                            /<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td><td><a href="([^"]*)" target="_blank" rel="noopener">([^<]*)</g,
+                        ),
+                    ].map(([, publisher, topic, href, text]) => [publisher, topic, text, href]);
+                    expect(rows).toEqual(TEXTBOOKS);
                 });
 
-                test('the junior high school page has a one-line note on the chat card', () => {
-                    const html = readPage('jhs', 'index.html');
-                    const card = html.match(/<div class="card" data-unit="chat">.*?<\/div><\/div>/s)[0];
-                    expect(card).toContain('data-note="kairyudo-twoway-web"');
-                    const link = externalLinks(card).find((l) => l.href === KAIRYUDO_URL);
-                    expect(link).toBeDefined();
-                    expect(link.attrs).toContain('rel="noopener"');
-                    expect(link.attrs).toContain('target="_blank"');
+                test('the table is only on the page of the chat unit', () => {
+                    expect(readPage('sensor-control', TEACHER_PAGE)).not.toMatch(BOX);
+                    expect(readPage('jhs', 'index.html')).not.toMatch(BOX);
                 });
 
-                test('the student entrance of the chat unit does not show the note', () => {
-                    expect(fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8')).not.toContain(
-                        KAIRYUDO_URL,
+                test.each([
+                    ['the junior high school page', ['jhs', 'index.html']],
+                    ['the page of another unit', ['sensor-control', TEACHER_PAGE]],
+                ])('the chat card on %s does not point at one publisher', (_name, page) => {
+                    const card = cardOf(readPage(...page));
+                    expect(card).toContain(
+                        '<p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p>',
                     );
+                    expect(externalLinks(card)).toEqual([]);
+                    TEXTBOOKS.forEach(([publisher]) => expect(card).not.toContain(publisher));
+                });
+
+                test('the student entrance of the chat unit does not show the textbooks', () => {
+                    const html = fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8');
+                    TEXTBOOKS.forEach(([, , , href]) => expect(html).not.toContain(href));
                 });
             });
         });

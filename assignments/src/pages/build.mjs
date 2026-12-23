@@ -144,14 +144,33 @@ const curriculumLabel = (curriculum) => curriculum.map((c) => c.item).join('・'
 
 // The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
 // part of the unit's versioned contents, so they live in site.json, not in unit.json.
+// A note has one link, or a table of textbooks (textbooks: one row for each publisher, all in the same form).
 const unitNotes = (site, u) => (site.notes || []).filter((n) => n.unit === u.name);
-const renderNote = (n) =>
+const renderTextbooks = (n) =>
+    `<div class="textbooks" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><p>${esc(n.text)}</p><table>
+<thead><tr><th scope="col">教科書</th><th scope="col">題材</th><th scope="col">教科書会社のページ</th></tr></thead>
+<tbody>
+${n.textbooks
+    .map(
+        (t) =>
+            `<tr><th scope="row">${esc(t.publisher)}</th><td>${esc(t.topic)}</td><td>${extLink(
+                t.link.href,
+                t.link.text,
+            )}</td></tr>`,
+    )
+    .join('\n')}
+</tbody></table></div>`;
+const renderLinkNote = (n) =>
     `<div class="info" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><span>${esc(n.text)} ${extLink(
         n.link.href,
         n.link.text,
     )}</span></div>`;
+const renderNote = (n) => (n.textbooks ? renderTextbooks(n) : renderLinkNote(n));
+// The card does not link to the publishers: it only tells that the unit page has the table.
 const renderShortNote = (n) =>
-    `<p class="lbl" data-note="${esc(n.id)}">${esc(n.short)} ${extLink(n.link.href, n.link.text)}</p>`;
+    `<p class="lbl" data-note="${esc(n.id)}">${esc(n.short)}${
+        n.link ? ` ${extLink(n.link.href, n.link.text)}` : ''
+    }</p>`;
 
 // The lesson course of a unit (site.json lessons). The link opens the editor with the stable URL
 // ?lesson=<course id> (docs/lessons/README.md "レッスンを URL で開く"). A unit without a course shows no link.
@@ -377,8 +396,14 @@ const TAB_SCRIPT = `<script>
 </script>
 `;
 
-// The styles of the sections below the tabs. They are not in STYLE, which the use guide and the school setup pages share.
+// The styles of the textbooks table and the sections below the tabs. They are not in STYLE, which the use guide
+// and the school setup pages share.
 const TEACHER_STYLE = `
+.textbooks{border:1px solid var(--border);border-radius:.5rem;padding:12px 16px;margin:16px 0}.textbooks p{margin:4px 0 10px}
+.textbooks th,.textbooks td{padding:8px 12px 8px 0;border:0;border-top:1px solid var(--border);background:none;vertical-align:top;font-size:inherit}
+.textbooks thead th{font-size:.75rem;border-top:0;padding-top:0;padding-bottom:6px}.textbooks tbody th{white-space:nowrap}
+@media (max-width:640px){.textbooks thead{display:none}.textbooks table,.textbooks tbody,.textbooks tr,.textbooks tbody th,.textbooks td{display:block}
+.textbooks tr{border-top:1px solid var(--border);padding:8px 0}.textbooks tbody th,.textbooks td{border:0;padding:1px 0}.textbooks td a{white-space:normal}}
 .use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
 .about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
