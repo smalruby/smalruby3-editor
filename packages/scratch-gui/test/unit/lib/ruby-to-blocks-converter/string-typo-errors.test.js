@@ -29,6 +29,7 @@ const TYPOS = [
     ...[',', ';', '/', '-', '.', '|', '=', '+', '*', '&', '<', '!', '~', '^', '@', '$', '\\', '`'].map(
         (separator) => `@a = @x.split(${separator})`,
     ),
+    ...['**', '=>', '[', ']', '{', '}'].map((separator) => `@a = @x.split(${separator})`),
     // The `}` and the quotes of "#{x}"
     'say("#{@x)',
     'say("#{@x")',
@@ -132,5 +133,20 @@ describe('RubyToBlocksConverter/typos of split and of the interpolation', () => 
             expect(jaHira[id]).toBeTruthy();
             expect(en[id]).toBeTruthy();
         }
+    });
+
+    // A `{` or a `<` that ICU cannot read leaves the raw message, with an error of react-intl.
+    test.each([
+        ['en', en],
+        ['ja', ja],
+        ['ja-Hira', jaHira],
+    ])('ICU can format the messages of %s', (_locale, messages) => {
+        const problems = [];
+        const intl = createIntl({ locale: 'en', messages, onError: (error) => problems.push(error.message) });
+        const values = { OPEN: '#{', CLOSE: ')', EXAMPLE: '"#{x}"', TOKEN: ')' };
+        for (const name of MESSAGE_NAMES) {
+            expect(intl.formatMessage({ id: `gui.smalruby3.prismError.${name}` }, values)).not.toMatch(/\{ \w+ \}/);
+        }
+        expect(problems).toEqual([]);
     });
 });

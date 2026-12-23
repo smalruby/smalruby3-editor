@@ -360,11 +360,19 @@ const rules = [
         key: 'missingValue',
     },
     {
+        pattern: /^expected (?:an expression for the array element|a pattern expression after `=>`)$/,
+        key: 'missingValue',
+    },
+    {
+        pattern: /^unexpected '\{', expecting '\}' or a key in the hash literal$/,
+        key: 'missingValue',
+    },
+    {
         pattern: /, expected a receiver for unary `.+`$/,
         key: 'missingValue',
     },
     {
-        pattern: /^unexpected `[*&]`; no anonymous (?:rest|block) parameter$/,
+        pattern: /^unexpected `(?:\*\*?|&)`; no anonymous (?:rest|keyword rest|block) parameter$/,
         key: 'missingValue',
     },
     {
