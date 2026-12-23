@@ -15,6 +15,7 @@ import { combineReducers, createStore } from 'redux';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
 import ClassroomTeacherIntl from '../../../src/containers/classroom-teacher-intl.jsx';
 import ConnectedIntlProvider from '../../../src/lib/connected-intl-provider.jsx';
+import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 import localesReducer, { selectLocale, setLocales } from '../../../src/reducers/locales.js';
@@ -76,7 +77,7 @@ const props = (over) => ({
 
 const renderIn = (locale, over) => {
     const store = createStore(combineReducers({ locales: localesReducer }));
-    store.dispatch(setLocales({ en: {}, ja, 'ja-Hira': jaHira }));
+    store.dispatch(setLocales({ en, ja, 'ja-Hira': jaHira }));
     store.dispatch(selectLocale(locale));
     render(
         <Provider store={store}>
