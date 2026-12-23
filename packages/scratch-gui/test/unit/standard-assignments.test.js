@@ -700,6 +700,28 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        test('生徒向けの単元の入口: スマホではボタンを題名と同じ段に置き、横向きでは時間を 2 列に並べる', () => {
+            units.forEach((u) => {
+                const page = readPage(u.name, 'index.html');
+                const phone = page.slice(page.indexOf('@media (max-width: 43.75rem), (max-height: 30rem)'));
+                // 「第 N 時」を題の上に置く（題の下にボタンだけの段を作らない）
+                expect(phone).toMatch(/\.row-link \{[^}]*flex-direction: column;/);
+                expect(page).not.toMatch(/\.row \{[^}]*flex-wrap: wrap;/);
+                const landscape = phone.slice(
+                    phone.indexOf('@media (max-height: 30rem) and (min-width: 35rem) and (orientation: landscape)'),
+                );
+                expect(landscape).toMatch(
+                    /^@media[^@]*\.hours \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
+                );
+            });
+        });
+
+        test('生徒向けの単元の入口: 行の右のボタンは、文言が違っても幅をそろえて同じ位置に並べる', () => {
+            units.forEach((u) => {
+                expect(readPage(u.name, 'index.html')).toMatch(/ \.open \{[^}]*width: 10rem;/);
+            });
+        });
+
         // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
         describe('the notes of a unit (site.json notes)', () => {
             const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));
@@ -1130,7 +1152,7 @@ describe('standard assignments (assignments/)', () => {
             // 主ボタンはレッスン（新しいタブ）、副ボタンはワークシート
             const lesson = today.querySelector('a.primary');
             expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
-            expect(lesson.textContent).toBe('レッスンを開く');
+            expect(lesson.textContent).toBe('やってみる');
             expect(lesson.getAttribute('target')).toBe('_blank');
             expect(lesson.getAttribute('rel')).toBe('noopener');
             expect(today.querySelector('.today-lesson').textContent).toBe(
@@ -1173,18 +1195,18 @@ describe('standard assignments (assignments/)', () => {
             const row = (name) => w.document.querySelector(`[data-time="${name}"]`);
             const ws = row('message').querySelector('a.open.ws');
             expect(ws.getAttribute('href')).toBe('message/student/worksheet.pdf');
-            expect(ws.textContent).toBe('ワークシート');
+            expect(ws.textContent).toBe('ワークシートを開く');
             // 行の左と同じ所なので、Tab と読み上げでは飛ばす
             expect(ws.getAttribute('tabindex')).toBe('-1');
             expect(ws.getAttribute('aria-hidden')).toBe('true');
             const lesson = row('message').querySelector('a.open.lesson');
             expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
-            expect(lesson.textContent).toBe('レッスン');
+            expect(lesson.textContent).toBe('やってみる');
             expect(lesson.getAttribute('target')).toBe('_blank');
             // レッスンの無い時間（設計）は、エディタだけを開く
             const editor = row('design').querySelector('a.open.lesson');
             expect(editor.getAttribute('href')).toBe('../../');
-            expect(editor.textContent).toBe('スモウルビー');
+            expect(editor.textContent).toBe('やってみる');
             expect(editor.getAttribute('target')).toBe('_blank');
             // レッスンが 2 つ以上なら最初のレッスン（チャレンジが無ければレッスンまで）
             expect(row('intro').querySelector('a.open.lesson').getAttribute('href')).toBe(
@@ -1197,7 +1219,7 @@ describe('standard assignments (assignments/)', () => {
             const today = w.document.getElementById('today');
             const main = today.querySelector('a.primary');
             expect(main.getAttribute('href')).toBe('../../');
-            expect(main.textContent).toBe('スモウルビーを開く');
+            expect(main.textContent).toBe('やってみる');
             expect(main.getAttribute('target')).toBe('_blank');
             expect(today.querySelector('.today-lesson').hidden).toBe(true);
             expect(today.querySelector('a.secondary').getAttribute('href')).toBe('design/student/worksheet.pdf');

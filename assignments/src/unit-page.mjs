@@ -4,8 +4,8 @@
 //
 // - 目録の単元ごとに 1 ページ。単元を足せば、ページも増える。
 // - ページには、その単元の生徒用の資料（student/）だけを並べる。先生用・ほかの単元・先生向けの入口へはリンクしない。
-// - 時間の行を押すと、その時間の生徒用の資料（ワークシートの PDF）が開く。行の右の［レッスン］は、その時間の
-//   assignment.json の lessons から開くレッスンを、新しいタブのエディタで開く（レッスンの無い時間は［スモウルビー］）。
+// - 時間の行を押すと、その時間の生徒用の資料（ワークシートの PDF）が開く。行の右の［やってみる］は、その時間の
+//   assignment.json の lessons から開くレッスンを、新しいタブのエディタで開く（レッスンの無い時間はエディタだけを開く）。
 // - URL に `#<時間>`（例: /assignments/chat/#message）が付いていたら、その時間を「今日」として上に出す。
 // - 見た目はエディタ本体のデザインシステム（docs/design-system/）の部品と値で作る。
 // 決まりの正は docs/standard-assignments/README.md の「生徒向けの単元の入口」。
@@ -35,11 +35,15 @@ const OPEN_LABELS = {
     map: 'スモウルビーの地図を開く',
 };
 const DEFAULT_OPEN_LABEL = '資料を開く';
+// 行の右のボタンの文言（[名前, すること]）。押すと何が起きるかが分かるよう、動詞まで書く。スマホでは 2 行に分けて出す
 const SHORT_LABELS = {
-    worksheet: 'ワークシート',
-    map: '地図',
+    worksheet: ['ワークシート', 'を開く'],
+    map: ['地図', 'を開く'],
 };
-const DEFAULT_SHORT_LABEL = '資料';
+const DEFAULT_SHORT_LABEL = ['資料', 'を開く'];
+// レッスンのある時間も無い時間も同じ文言。生徒に見せるのは道具の名前ではなく、「やってみるかどうか」
+const TRY_LABEL = 'やってみる';
+const labelHtml = (parts) => parts.map((part) => `<span>${part}</span>`).join('');
 
 // エディタ（単元の入口から見た smalruby.app の / ）。相対にして、ブランチのプレビューでも同じ所を開く
 const EDITOR_HREF = '../../';
@@ -149,10 +153,13 @@ const STYLE = `
         /* 副ボタン（docs/design-system/components/buttons.md） */
         .open {
             flex: none;
+            /* 文言が違っても幅をそろえ、どの行でも同じ位置に並べる */
+            width: 10rem;
+            text-align: center;
             background: var(--ui-white);
             border: 1px solid var(--ui-black-transparent);
             border-radius: 0.25rem;
-            padding: 0.25rem 1rem;
+            padding: 0.25rem 0.5rem;
             font-size: 0.875rem;
             font-weight: 600;
             white-space: nowrap;
@@ -207,8 +214,9 @@ const STYLE = `
         }
         .has-today .layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
+        .has-today .row, .has-today .row-link { gap: 0.625rem; font-size: 0.875rem; }
         .has-today .open.ws { display: none; }
-        .has-today .open { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+        .has-today .open { width: 8.5rem; padding: 0.125rem 0.25rem; font-size: 0.8125rem; }
         .has-today .intro { display: none; }
         /* 今日の箱に「レッスンを開く」があるので、単元のレッスンのボタンは重ねて出さない */
         .has-today .lesson-unit { display: none; }
@@ -218,17 +226,48 @@ const STYLE = `
         .preview a { color: var(--ui-white); }
         /* スマホ（縦は幅 700px 未満・横は高さ 480px 未満）: 見本を出さず 1 列 */
         @media (max-width: 43.75rem), (max-height: 30rem) {
-            main { padding: 1rem; }
+            main { padding: 0.75rem; }
+            h1 { font-size: 1.25rem; }
             .has-today .layout { grid-template-columns: minmax(0, 1fr); }
             .preview { display: none !important; }
+            /* 「第 N 時」を題の上に置き、ボタンは同じ段の右に置く（題の下にボタンだけの段を作らない） */
+            .row, .has-today .row { height: 100%; gap: var(--space); padding: 0.25rem 0.375rem 0.25rem 0.75rem; }
+            .row-link, .has-today .row-link { flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; }
+            .number { min-width: 0; font-size: 0.75rem; line-height: 1.4; }
+            .title { flex: none; max-width: 100%; font-size: 0.875rem; line-height: 1.35; text-wrap: pretty; }
+            .buttons { gap: 0.375rem; }
             /* 指で押せる高さ（44px）にする */
-            .open, .has-today .open { display: inline-flex; align-items: center; min-height: 2.75rem; }
+            .open, .has-today .open { display: inline-flex; flex-direction: column; justify-content: center; align-items: center; width: 5.5rem; min-height: 2.75rem; padding: 0; font-size: 0.75rem; line-height: 1.3; }
+            .has-today .open.ws { display: none; }
+            .today { gap: var(--space); padding: 0.625rem 0.75rem; margin: 0.25rem 0 0.75rem; }
+            .today-title { font-size: 1.125rem; line-height: 1.35; }
+            .today-lesson { font-size: 0.75rem; text-wrap: pretty; }
+            .primary, .secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; font-size: 0.875rem; }
         }
         @media (max-width: 43.75rem) {
             .menu-bar .label { display: none; }
-            .row { flex-wrap: wrap; row-gap: 0.25rem; padding-top: 0.375rem; padding-bottom: 0.375rem; }
-            .row-link { flex-basis: 100%; }
-            .buttons { margin-left: auto; }
+        }
+        /* スマホの縦向き: 「今日」の 2 つのボタンを横に並べる */
+        @media (max-width: 35rem) {
+            .today-buttons { width: 100%; flex-wrap: nowrap; }
+            .primary, .secondary { flex: 1 1 auto; padding: 0 0.25rem; }
+        }
+        /* スマホの横向き: 高さが足りないので、時間を 2 列に並べ、題名とボタンを 1 段にする */
+        @media (max-height: 30rem) and (min-width: 35rem) and (orientation: landscape) {
+            .menu-bar { height: 2.25rem; }
+            main { padding: 0.5rem 0.75rem; }
+            .hours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
+            .row, .has-today .row { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+            .title { font-size: 0.8125rem; line-height: 1.3; }
+            .head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.375rem; }
+            /* 単元の名前は上の帯に出ているので、題名は読み上げにだけ残す */
+            h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+            .sub { font-size: 0.75rem; margin: 0; }
+            .head .lesson-unit { flex: none; flex-flow: row-reverse; gap: var(--space); margin: 0; }
+            .head .lesson-unit small { max-width: 14em; line-height: 1.3; }
+            .today { padding: 0.375rem 0.75rem; margin: 0.25rem 0 0.5rem; }
+            .today-text small { display: inline; margin-right: 0.5em; }
+            .others-label { font-size: 0.875rem; margin-bottom: 0.125rem; }
         }`;
 
 // 今日の時間を出す。# の値は、ページにある時間の名前と同じときだけ使う（文字はページに書き込まない）
@@ -268,7 +307,6 @@ const SCRIPT = `
                 var lesson = hit.querySelector('a.lesson');
                 var lessonName = hit.getAttribute('data-lesson-name');
                 todayMain.setAttribute('href', lesson.getAttribute('href'));
-                todayMain.textContent = hit.hasAttribute('data-lesson') ? 'レッスンを開く' : 'スモウルビーを開く';
                 todayLesson.textContent = lessonName ? 'レッスン: ' + lessonName : '';
                 todayLesson.hidden = !lessonName;
                 todayOpen.hidden = !link;
@@ -304,9 +342,9 @@ const renderTime = (time, first, target, name) => {
     const buttons = [
         // 行の左と同じ所へ行くので、Tab と読み上げでは飛ばす（行の左で開ける）
         file
-            ? `<a class="open ws" href="${href}" tabindex="-1" aria-hidden="true">${SHORT_LABELS[file.kind] || DEFAULT_SHORT_LABEL}</a>`
+            ? `<a class="open ws" href="${href}" tabindex="-1" aria-hidden="true">${labelHtml(SHORT_LABELS[file.kind] || DEFAULT_SHORT_LABEL)}</a>`
             : '',
-        `<a class="open lesson" href="${lessonHref}" target="_blank" rel="noopener">${target ? 'レッスン' : 'スモウルビー'}</a>`,
+        `<a class="open lesson" href="${lessonHref}" target="_blank" rel="noopener" aria-label="${TRY_LABEL}: ${numberLabel(first, time.hours)} ${escapeHtml(time.title)}">${TRY_LABEL}</a>`,
     ].join('');
     const attrs = [
         `data-time="${escapeHtml(time.name)}"`,
@@ -378,14 +416,14 @@ ${seoMeta({ title: pageTitle, description, url }).replace(/^/gm, '    ')}
         <section class="today item selected" id="today" hidden>
             <div class="today-text"><small>今日</small><span class="today-title"></span><span class="today-lesson" hidden></span></div>
             <div class="today-buttons">
-                <a class="primary" target="_blank" rel="noopener"></a>
+                <a class="primary" target="_blank" rel="noopener">${TRY_LABEL}</a>
                 <a class="secondary"></a>
             </div>
         </section>
         <div class="head">
         <div class="intro">
             <h1>${title}</h1>
-            <p class="sub">時間を押すとワークシート、［レッスン］を押すとスモウルビーのレッスンが開きます。</p>
+            <p class="sub">今日の時間の［やってみる］を押しましょう。スモウルビーが新しいタブで開きます。</p>
         </div>${renderLesson(unit, site)}
         </div>
         <div class="layout">
