@@ -101,6 +101,19 @@ describe('scriptActivityDiagram', () => {
         expect(diagram.model.lanes[0].targets[0].scripts[0].body[0].label).toBe('(10) 歩動かす');
     });
 
+    test('a block that reads a Ruby method is not written with the text on the workspace (#4726)', async () => {
+        const blocks = await toBlocks('when_flag_clicked do\n  move("3:4".split(":")[0].to_i)\nend\n');
+        const diagram = scriptActivityDiagram(blocks, idOf(blocks, 'motion_movesteps'), {
+            format,
+            blockName: (opcode) => ({ motion_movesteps: '%1 歩動かす' })[opcode],
+            // ワークスペースの文は、どのメソッドの値かを書かない
+            blockText: () => '((戻り値) の 切り下げ) 歩動かす',
+        });
+        expect(diagram.model.lanes[0].targets[0].scripts[0].body.map((node) => node.label)).toEqual([
+            '「3:4」を「:」で分けた0番目を数にした値 歩動かす',
+        ]);
+    });
+
     test('a hat the opcode does not tell (an extension hat) becomes the start with isHat', async () => {
         const blocks = await toBlocks('when_flag_clicked do\n  move(10)\nend\n');
         const hat = idOf(blocks, 'event_whenflagclicked');

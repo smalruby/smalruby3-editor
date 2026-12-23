@@ -170,6 +170,61 @@ describe('the activity diagram of the koshien courses (#3610)', () => {
         ScratchBlocks.ScratchMsgs.setLocale('en');
     });
 
+    test('Ruby lesson 3-2 writes split and to_i in one condition, in ja / ja-Hira / en (#4726)', async () => {
+        const { challenge } = findChallenge('koshien-ruby-l3-split');
+        const expected = {
+            ja: [
+                '[プレイヤー の x座標 = ゴール の 座標を「:」で分けた0番目を数にした値]',
+                '[プレイヤー の y座標 = ゴール の 座標を「:」で分けた1番目を数にした値]',
+            ],
+            'ja-Hira': [
+                '[プレイヤー の xざひょう = ゴール の ざひょうを「:」でわけた0ばんめをかずにしたあたい]',
+                '[プレイヤー の yざひょう = ゴール の ざひょうを「:」でわけた1ばんめをかずにしたあたい]',
+            ],
+            en: [
+                '[player of x = item 0 of goal of position split by ":" as a number]',
+                '[player of y = item 1 of goal of position split by ":" as a number]',
+            ],
+        };
+        for (const one of LOCALES) {
+            const { model } = await diagramOf(challenge, one);
+            const { body } = model.lanes[0].targets[0].scripts[0];
+            // メソッドのブロックだけの行は出ない（くり返しの前にも、本体の終わりにも）
+            expect(body.map((node) => node.kind)).toEqual(['loop', 'loop']);
+            expect(body.map((node) => node.body.length)).toEqual([2, 2]);
+            expect(body.map((node) => node.exitGuard)).toEqual(expected[one.locale]);
+        }
+    });
+
+    test('no diagram of the 2 koshien courses has any opcode of its answer, in any locale (#4726)', async () => {
+        for (const one of LOCALES) {
+            ScratchBlocks.ScratchMsgs.setLocale(one.locale);
+            const msg = ScratchBlocks.Msg;
+            const found = [];
+            for (const challenge of koshienChallenges()) {
+                const opcodes = new Set();
+                const diagram = await challengeActivityDiagram(challenge, {
+                    locale: one.locale,
+                    format: one.format,
+                    toBlocks: async (source) => {
+                        const blocks = await toBlocks(source);
+                        Object.values(blocks).forEach((block) => opcodes.add(block.opcode));
+                        return blocks;
+                    },
+                    blockName: (opcode) => msg[opcode.toUpperCase()] || null,
+                    extensionBlock: extensionBlocks[one.locale].lookup,
+                });
+                const texts = textsOf(diagram);
+                // 「text」のような 1 語の opcode は、ふつうの文にも出るので見ない
+                [...opcodes]
+                    .filter((opcode) => opcode.includes('_') && texts.includes(opcode))
+                    .forEach((opcode) => found.push(`${challenge.id}: ${opcode}`));
+            }
+            expect({ locale: one.locale, found }).toEqual({ locale: one.locale, found: [] });
+        }
+        ScratchBlocks.ScratchMsgs.setLocale('en');
+    });
+
     test('without the extension blocks, the diagram falls back to the opcode as before', async () => {
         const { challenge } = findChallenge('koshien-l1-walk');
         const diagram = await challengeActivityDiagram(challenge, {
