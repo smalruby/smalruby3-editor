@@ -39,7 +39,8 @@ const SLOW_TESTS = {
     'test/integration/sounds.test.js': 92,
     'test/integration/costumes.test.js': 86,
     'test/integration/dncl-code-tab-script-order.test.js': 81,
-    'test/integration/dncl-mode-validation.test.js': 95,
+    // Estimated: 95 s before the 5 cases of #4704, which open the page and run the program (about 5 s each).
+    'test/integration/dncl-mode-validation.test.js': 120,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
