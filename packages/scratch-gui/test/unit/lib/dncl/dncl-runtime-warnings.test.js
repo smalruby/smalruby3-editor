@@ -496,6 +496,48 @@ describe('describeViolation (C7)', () => {
     });
 });
 
+describe('describeViolation (C9)', () => {
+    const tableEvent = (values) => ({
+        checkId: 'C9',
+        message: 'tableOutOfRange',
+        opcode: 'smalrubyConsole_tableItem',
+        blockId: 'item',
+        values: { operation: 'read', row: 4, column: 2, rows: 2, columns: 3, name: '_array_Tokuten_', ...values },
+    });
+    const text = (values, indexBase = 0, intl = jaIntl) =>
+        runtimeWarningText(describeViolation(tableEvent(values), { indexBase }), intl);
+
+    test('tells the row and the column as the program writes them', () => {
+        expect(text({})).toBe(
+            'Tokuten[3,1]: 表の範囲の外です。Tokuten の行は 0 から 1 まで、列は 0 から 2 までです。空の値として続けます。',
+        );
+    });
+
+    test('counts the row and the column from 1 with the setting', () => {
+        expect(text({ operation: 'replace' }, 1)).toBe(
+            'Tokuten[4,2]: 表の範囲の外です。Tokuten の行は 1 から 2 まで、列は 1 から 3 までです。何もせずに続けます。',
+        );
+    });
+
+    test('tells an array that is not a table yet, and a table without a row', () => {
+        expect(text({ rows: 0, columns: 0 })).toBe(
+            'Tokuten[3,1]: 表の範囲の外です。Tokuten はまだ表になっていません。空の値として続けます。',
+        );
+        expect(text({ rows: 0 })).toBe(
+            'Tokuten[3,1]: 表の範囲の外です。Tokuten には行がありません。空の値として続けます。',
+        );
+    });
+
+    test('has the words in en and ja-Hira too', () => {
+        expect(text({}, 0, intlOf('en', en))).toBe(
+            'Tokuten[3,1]: it is out of the table. The rows of Tokuten go from 0 to 1, and the columns from 0 to 2. It goes on with an empty value.',
+        );
+        expect(text({}, 0, intlOf('ja-Hira', jaHira))).toBe(
+            'Tokuten[3,1]: ひょうの はんいの そとです。Tokuten の ぎょうは 0 から 1 まで、れつは 0 から 2 までです。からの あたいとして つづけます。',
+        );
+    });
+});
+
 describe('runtimeWarningKey', () => {
     test('groups by the line and the check (D3)', () => {
         expect(runtimeWarningKey({ checkId: 'C1', line: 4, blockId: 'a' })).toBe(

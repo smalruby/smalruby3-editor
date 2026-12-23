@@ -2522,6 +2522,8 @@ export default {
         '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+    'gui.dnclRuntimeWarning.tableOutOfRange':
+        '{expression}: it is out of the table. {state, select, notTable {{name} is not a table yet.} empty {{name} has no rows.} other {The rows of {name} go from {first} to {lastRow}, and the columns from {first} to {lastColumn}.}} {operation, select, read {It goes on with an empty value.} other {It goes on without doing anything.}}',
     'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',

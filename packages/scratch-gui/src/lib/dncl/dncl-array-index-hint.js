@@ -77,7 +77,10 @@ const collectFixedValues = (program) => {
         for (const { name, value } of assignmentsOf(s)) {
             assignCounts.set(name, (assignCounts.get(name) || 0) + 1);
             if (!value) continue;
-            if (value.type === 'ArrayLiteral') lengths.set(name, value.elements.length);
+            // A table (`T = [[0, 0, 0]]`, Issue #3676) is one list of all its rows, so its length is not the
+            // number of elements written here; its indexes are told when the program runs (check C9).
+            const isTable = value.type === 'ArrayLiteral' && value.elements.some((e) => e.type === 'ArrayLiteral');
+            if (value.type === 'ArrayLiteral' && !isTable) lengths.set(name, value.elements.length);
             const integer = integerOf(value);
             if (integer !== null) constants.set(name, integer);
         }
