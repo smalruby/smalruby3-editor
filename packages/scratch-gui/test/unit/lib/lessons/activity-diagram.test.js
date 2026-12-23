@@ -56,6 +56,51 @@ const onlyScript = (model) => {
 };
 
 describe('buildActivityModel', () => {
+    describe('Ruby method blocks and their return value (#4726)', () => {
+        const bodyOf = async (code) => onlyScript(await modelOf(`when_flag_clicked do\n${code}\nend\n`)).body;
+
+        test('a method block goes into the block that reads its return value', async () => {
+            expect((await bodyOf('say("a:b".split(":")[1])')).map((node) => node.label)).toEqual([
+                '「a:b」を「:」で分けた1番目と言う',
+            ]);
+            expect((await bodyOf('say("cd".reverse.upcase)')).map((node) => node.label)).toEqual([
+                '「cd」.reverse.upcaseと言う',
+            ]);
+            expect((await bodyOf('say("cd".gsub("c", "d"))')).map((node) => node.label)).toEqual([
+                '「cd」.gsub(「c」, 「d」)と言う',
+            ]);
+        });
+
+        test('it goes into the condition of an if, too', async () => {
+            const body = await bodyOf('if "3:4".split(":")[0].to_i == 3\n  move(10)\nend');
+            expect(body).toHaveLength(1);
+            expect(body[0].yesGuard).toBe('[「3:4」を「:」で分けた0番目を数にした値 = 3]');
+        });
+
+        test('the floor of a number is still written as the floor', async () => {
+            expect((await bodyOf('say(3.7.floor)')).map((node) => node.label)).toEqual(['3.7の切り下げと言う']);
+        });
+
+        test('a loop whose body does not call the method again keeps the method block', async () => {
+            const blocks = await toBlocks(
+                'when_flag_clicked do\n  until "ab".reverse == "x"\n    move(10)\n  end\nend\n',
+            );
+            const loop = Object.values(blocks).find((block) => block.opcode === 'control_repeat_until');
+            const first = blocks[loop.inputs.SUBSTACK.block];
+            // 本体の終わりの、もう一度の呼び出しを外す
+            expect(blocks[first.next].opcode).toBe('smalrubyRuby_stringMethod');
+            first.next = null;
+            const model = buildActivityModel(
+                { lanes: [{ id: 'own', label: null, targets: [{ name: null, blocks }] }] },
+                { format: formatJa },
+            );
+            // 外したブロックは親だけが残るので、帽子のスクリプトだけを見る
+            const { body } = model.lanes[0].targets[0].scripts[0];
+            expect(body[0].label).toBe('「ab」.reverse');
+            expect(body[1].exitGuard).toBe('[戻り値 = 「x」]');
+        });
+    });
+
     test('the ArtecRobo blocks read like the textbook diagram (LED をつける, the sensor name) (#2170)', async () => {
         const code =
             'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:light) < 500\n' +

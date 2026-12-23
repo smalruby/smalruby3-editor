@@ -2775,6 +2775,12 @@ partner: {
   「プレイヤー名を〜にして、ゲームサーバへ接続する」など）は開始の文にする。拡張機能はチャレンジを始めるときに
   読みこむので、読みこんだ・言語が変わったら図を描き直す（覚えておくキーに拡張機能の文を入れる）。
   文言が引けないときは opcode を書く。
+- **Ruby のメソッド**（`"10:3".split(":")[0]` など。`method-calls.js`）: 値を返すメソッドは、変換すると「メソッドのブロック」と、
+  次のブロックの穴の「戻り値」に分かれる。図では 1 つの文にまとめ、メソッドのブロックだけの箱は出さない。
+  - `split` は「〜を「:」で分けたもの」、その `[0]` は「〜を「:」で分けた0番目」（Ruby と同じく 0 から数える）、文字列を返すメソッドの値の `to_i` は
+    「〜を数にした値」（ブロックは「切り下げ」だが、数にすることが伝わらないため）。ほかのメソッドは Ruby の書き方（「〜.reverse」）で書く。
+  - 「戻り値」は最後に動いたメソッドの値なので、まとめるのは**すぐ次のブロックが読むときだけ**。「〜までくり返す」の条件は、変換が
+    本体の終わりにも同じ呼び出しを置くので、同じものがあるときだけ両方をまとめる。まとめられないときは、メソッドの箱と「戻り値」を書く。
 - **折り返し**: 箱の文は幅に合わせて折り返す（英語はできるだけ空白で切る）。画面の行（SVG の `tspan`）には、
   折り返しで落とした空白を行の終わりに残す。行の文字をつなげて読む道具（選択・コピー・読み上げ）で、英語の語が
   くっつかない（「the」「player」→「theplayer」）ようにするため（`layout.js` の `linesWithBreakSpaces`）。
@@ -3387,7 +3393,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/test/unit/lib/lessons/read-diagram.test.js` | 読んで作るチャレンジの unit テスト |
 | `packages/scratch-gui/src/lib/lessons/hint-blocks.js` / `blocks-xml.js` | Ruby → ブロック → Blockly の XML |
 | `packages/scratch-gui/src/lib/command-list/ruby-commands.js` | ルビータブの命令一覧の Ruby（version 2）の命令の表（命令ごとの `opcodes`）と、レッスンのあいだにチャレンジの `allowedBlocks` で絞る `rubyLessonCommandLanguage`（純粋関数。[`design.md`](design.md) の「ルビータブの命令一覧（レッスンのあいだ）」） |
-| `packages/scratch-gui/src/lib/lessons/activity-diagram/` | アクティビティ図。`labels.js`（ブロックの文）・`model.js`（ブロック → 記号の木・練習相手のレーン）・`layout.js`（置き方）は純粋関数。`challenge-diagram.js` がチャレンジの定義から図を作り、`use-challenge-activity-diagram.js` がいまのチャレンジの図を返す hook（変換の結果を覚える）。`extension-blocks.js` は、VM が読みこんだ拡張機能の情報から拡張機能のブロックの文（パレットの文）を引く。文言は `activity-diagram.locale.js`（`src/locales/*.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/activity-diagram/` | アクティビティ図。`labels.js`（ブロックの文）・`model.js`（ブロック → 記号の木・練習相手のレーン）・`layout.js`（置き方）は純粋関数。`challenge-diagram.js` がチャレンジの定義から図を作り、`use-challenge-activity-diagram.js` がいまのチャレンジの図を返す hook（変換の結果を覚える）。`extension-blocks.js` は、VM が読みこんだ拡張機能の情報から拡張機能のブロックの文（パレットの文）を引く。`method-calls.js` は、Ruby のメソッドのブロックと「戻り値」の組を求める（図で 1 つの文にまとめるため）。文言は `activity-diagram.locale.js`（`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/components/lesson-activity-diagram/` | 置き方を SVG に描く部品（課題の全文・ヒントの 1 ページ目・右クリックのパネル） |
 | `packages/scratch-gui/src/lib/lessons/activity-diagram/script-diagram.js` | 右クリックしたブロックのスクリプトだけを取り出して図にする（`scriptRootId` / `scriptBlocksOf` / `scriptActivityDiagram`。純粋関数） |
 | `packages/scratch-gui/src/containers/block-activity-diagram.jsx` | ブロックのメニューに「アクティビティ図」を登録し、パネルを開く・描き直す・閉じる。`gui.jsx` に常時マウント（Smalruby マーカー `block activity diagram`） |

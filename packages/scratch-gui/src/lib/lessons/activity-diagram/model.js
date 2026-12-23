@@ -101,7 +101,8 @@ const sequence = (l, blocks, firstId, seen) => {
     let id = firstId;
     while (id && blocks[id] && !seen.has(id)) {
         seen.add(id);
-        nodes.push(nodeOf(l, blocks, id, seen));
+        // 次のブロックの文にまとめたメソッドのブロックは描かない（#4726）
+        if (!l.isFolded(blocks, id)) nodes.push(nodeOf(l, blocks, id, seen));
         id = blocks[id].next;
     }
     return nodes;

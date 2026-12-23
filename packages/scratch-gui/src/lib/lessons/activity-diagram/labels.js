@@ -4,6 +4,7 @@
 // テンプレート「%1 歩動かす」など）に穴の値を入れる。拡張機能のブロックは Msg に無いので、VM が読みこんだ拡張機能の
 // ブロックの JSON（`extensionBlock(opcode)`・extension-blocks.js）から文を作る。どれも無ければ opcode を書く。
 import { dropdownText, extensionBlockText } from './extension-blocks';
+import { isMethodBlock, isReturnValueBlock, methodCallsOf, methodNameOf } from './method-calls';
 
 const P = 'gui.lessons.activityDiagram.';
 
@@ -116,7 +117,8 @@ const firstFieldValue = (block) => {
  *   「〜とき」など）を帽子として扱うか（右クリックで描く図では、上につながらないブロックを帽子とみなす）。
  * @param {?function(string): ?{json: object, hat: boolean}} [options.extensionBlock] - 拡張機能のブロックの JSON
  *   （`extensionBlocksOf` の戻り値）。あれば Msg のテンプレートより先に使い、`hat` のブロックは帽子として扱う。
- * @returns {object} `{hat, statement, value, condition}`。どれも `(blocks, id)` を受ける。
+ * @returns {object} `{hat, statement, value, condition, isFolded}`。どれも `(blocks, id)` を受ける。`isFolded` は、
+ *   次のブロックの文にまとめたので図に出さないブロック（値を返すメソッドのブロック）か。
  */
 export const createBlockLabeler = ({
     format,
@@ -128,6 +130,13 @@ export const createBlockLabeler = ({
     const f = (key, values) => format(`${P}${key}`, values);
     const empty = () => f('empty');
     const literal = (text) => f('literal', { text });
+
+    // メソッドのブロックと「戻り値」の組（ブロックの集合ごとに 1 回だけ調べる）
+    const callsCache = new WeakMap();
+    const callsOf = (blocks) => {
+        if (!callsCache.has(blocks)) callsCache.set(blocks, methodCallsOf(blocks));
+        return callsCache.get(blocks);
+    };
 
     // 値の穴（ブロック・シャドウ）の文
     const value = (blocks, id) => {
@@ -142,6 +151,11 @@ export const createBlockLabeler = ({
             return /^-?\d+(\.\d+)?$/.test(text) ? text : literal(text);
         }
         const input = (name) => inputValue(blocks, block, name);
+        if (isReturnValueBlock(block)) {
+            const source = callsOf(blocks).sources.get(id);
+            if (source) return methodText(blocks, blocks[source]);
+            return (blockText && blockText(block)) || f('returnValue');
+        }
         if (SYMBOL_OPERATORS[opcode]) {
             const [symbol, left, right] = SYMBOL_OPERATORS[opcode];
             return `${input(left)} ${symbol} ${input(right)}`;
@@ -170,6 +184,7 @@ export const createBlockLabeler = ({
                 return f('random', { from: input('FROM'), to: input('TO') });
             // opcode と scratch-blocks の Msg の名前が違うので、Msg のテンプレートでは引けない（#3620）
             case 'operator_mathop':
+                if (isTextToNumber(blocks, block)) return f('toNumber', { value: input('NUM') });
                 return f('mathop', { num: grouped(input('NUM')), op: mathopName(fieldValue(block, 'OPERATOR')) });
             case 'operator_letter_of':
                 return f('letterOf', { letter: grouped(input('LETTER')), string: grouped(input('STRING')) });
@@ -194,6 +209,44 @@ export const createBlockLabeler = ({
             return text === null ? menuValue(opcode, raw) : text;
         }
         return generic(blocks, block);
+    };
+
+    // `"10:3".split(":")[0]` の `[0]` なら、`split` のブロック。ほかは null
+    const splitOfItem = (blocks, block) => {
+        if (!isMethodBlock(block) || methodNameOf(block) !== '[]') return null;
+        const receiver = block.inputs && block.inputs.RECEIVER;
+        const split = receiver ? blocks[callsOf(blocks).sources.get(receiver.block)] : null;
+        return split && methodNameOf(split) === 'split' ? split : null;
+    };
+
+    // 文字列を返すメソッドの値の「切り下げ」は `.to_i`（Ruby の文字列に floor は無い）なので、数にすると書く
+    const isTextToNumber = (blocks, block) => {
+        if (fieldValue(block, 'OPERATOR') !== 'floor' || !block.inputs || !block.inputs.NUM) return false;
+        const source = blocks[callsOf(blocks).sources.get(block.inputs.NUM.block)];
+        if (!source) return false;
+        return source.opcode === 'smalrubyRuby_stringMethod' || splitOfItem(blocks, source) !== null;
+    };
+
+    // メソッドのブロックの文。`split` と、分けたものの `[n]` は言葉で、ほかは Ruby の書き方（「〜.reverse」）で書く
+    const methodText = (blocks, block) => {
+        const method = methodNameOf(block);
+        const split = splitOfItem(blocks, block);
+        if (split) {
+            return f('splitItem', {
+                string: inputValue(blocks, split, 'RECEIVER'),
+                separator: inputValue(blocks, split, 'ARG1'),
+                index: inputValue(blocks, block, 'ARG1'),
+            });
+        }
+        // `reverse!` のように変数を変えるメソッドは、変数の名前をフィールドに持つ
+        const receiver = fieldValue(block, 'RECEIVER') || inputValue(blocks, block, 'RECEIVER');
+        if (method === 'split') return f('split', { string: receiver, separator: inputValue(blocks, block, 'ARG1') });
+        const args = ['ARG1', 'ARG2']
+            .filter((name) => block.inputs && block.inputs[name])
+            .map((name) => inputValue(blocks, block, name));
+        if (method === '[]') return `${receiver}[${args.join(', ')}]`;
+        if (method === '*') return `${receiver} × ${args.join(', ')}`;
+        return `${receiver}.${method}${args.length > 0 ? `(${args.join(', ')})` : ''}`;
     };
 
     // ▼のメニューのシャドウの値（メッセージ・キー・触れる相手など）
@@ -394,6 +447,7 @@ export const createBlockLabeler = ({
                 });
             default:
                 if (EFFECT_BLOCKS[block.opcode]) return effectText(blocks, block);
+                if (isMethodBlock(block)) return (blockText && blockText(block)) || methodText(blocks, block);
                 return generic(blocks, block);
         }
     };
@@ -401,5 +455,7 @@ export const createBlockLabeler = ({
     // 分岐・くり返しの条件の文
     const condition = (blocks, id) => inputValue(blocks, blocks[id], 'CONDITION');
 
-    return { hat, statement, value, condition, format: f };
+    const isFolded = (blocks, id) => callsOf(blocks).folded.has(id);
+
+    return { hat, statement, value, condition, isFolded, format: f };
 };
