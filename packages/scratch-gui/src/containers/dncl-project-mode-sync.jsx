@@ -79,8 +79,14 @@ const DnclProjectModeSync = ({
                 state.onOpenJapanese();
                 return;
             }
-            // 日本語で書いたまま印のない作品（古い作品・新しい作品）を開いたら、その作品も日本語で書いている
-            if (!marked && state.dnclMode) setJapaneseModeMark(runtime, true);
+            // 日本語で書いたまま印のない作品（古い作品・新しい作品）を開いたら、その作品も日本語で書いている。
+            // ただし書くのは、この読みこみを見ているほかの処理が終わってから。ruby-tab も同じ読みこみで印を読み、
+            // 日本語で作った作品だけ日本語モードを保つ（#4521）ので、先に書くと印のない作品と見分けられない
+            if (!marked && state.dnclMode) {
+                Promise.resolve().then(() => {
+                    if (stateRef.current.dnclMode) setJapaneseModeMark(runtime, true);
+                });
+            }
         };
         runtime.on(PROJECT_LOADED, handleLoaded);
         return () => runtime.removeListener(PROJECT_LOADED, handleLoaded);
