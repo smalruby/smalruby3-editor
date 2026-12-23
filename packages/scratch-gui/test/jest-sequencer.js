@@ -32,6 +32,10 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
+    'test/unit/lib/dncl/dncl-python-table.test.js': 6,
+    // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.
+    'test/unit/lib/dncl/dncl-kyotsu-practice.test.js': 6,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,

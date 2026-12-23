@@ -1,11 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import SmalrubotFirmwareModalComponent from '../components/smalrubot-firmware-modal/smalrubot-firmware-modal.jsx';
 import { FirmwareFlasher, isMacOS } from '../lib/smalrubot-firmware-flasher';
+import { closeNormalModePort } from '../lib/studuino-mode';
 import { closeSmalrubotFirmwareModal } from '../reducers/smalrubot-firmware';
 
 const SmalrubotFirmwareModal = () => {
     const dispatch = useDispatch();
+    const vm = useSelector((state) => state.scratchGui.vm);
     const [phase, setPhase] = useState(isMacOS() ? 'macSetup' : 'ready');
     const [progressPercent, setProgressPercent] = useState(0);
     const [statusMessage, setStatusMessage] = useState(null);
@@ -27,6 +29,8 @@ const SmalrubotFirmwareModal = () => {
                 (msg) => {
                     setStatusMessage(msg);
                 },
+                // 通常モードがポートを開いたままなら、選んだあと・開く前に閉じる（#4539。書きこみと同じポートのため）
+                { beforeOpen: () => closeNormalModePort(vm) },
             )
             .then(() => {
                 setPhase('success');
@@ -35,7 +39,7 @@ const SmalrubotFirmwareModal = () => {
                 setPhase('error');
                 setErrorMessage(err.message || String(err));
             });
-    }, []);
+    }, [vm]);
 
     const handleClose = useCallback(() => {
         setPhase(isMacOS() ? 'macSetup' : 'ready');

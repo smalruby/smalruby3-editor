@@ -29,6 +29,10 @@ node assignments/src/check-public.mjs
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
+| [`hs-info1/`](hs-info1/) | 高校 情報I の 2 単元（まだ公開していない）: `algorithm/`（アルゴリズムとプログラミング・8 時間）・`network/`（ネットワークとデータ・6 時間） | 各単元の `worksheet.html`（「先生用」で記入例と指導メモ）・`rubric.html`（評価規準・ルーブリック・指導計画）。見た目は `worksheet.css`・`rubric.css` を共有 | 下の「高校の単元」 |
+| [`hs-info1-worksheet/`](hs-info1-worksheet/) | 高校 情報Ⅰ のプログラミング以外の単元のワークシート（まだ公開していない） | `template.html`（雛形）・`w01-binary.html`〜`w05-random-simulation.html`（見本）・`correspondence.html`（研修用教材との対応表）・`worksheet.css`・`worksheet.js` | 下の「高校 情報Ⅰ のワークシート」 |
+| [`hs-ja-python/`](hs-ja-python/) | 高校 情報I のワークシートの資料（日本語の表記と Python の対応表。まだ公開していない） | `table.json`（表のデータ）→ `table.html`（`build.mjs` が作る） | 下の「日本語の表記と Python の対応表」 |
+| [`hs-kyotsu-practice/`](hs-kyotsu-practice/) | 高校 情報I の練習問題（共通テストの形の自作の練習問題。まだ公開していない） | `problems.json`（問題のデータ）→ `practice.html`・`answers.html`（`build.mjs` が作る） | 下の「共通テストの形の練習問題」 |
 
 ## 小学生向けの指導案
 
@@ -43,6 +47,78 @@ node assignments/src/check-public.mjs
 - 書籍の指導案の文は写しません（項目の形だけを参考にします）。参考には書名と章名だけを書きます。
 - PDF は `node assignments/src/es-lesson-plan/render.mjs`（ファイル名を渡すとそれだけ）で `es-lesson-plan/out/` にできます。
   公開（`assignments/<単元>/` に置く）は、コースができてレッスンの ID が決まってから、そのコースの Issue で行います。それまでは目録の `upcoming`（準備中）に載せます。
+
+## 高校の単元
+
+高校「情報I」の標準課題は、2 単元を [`hs-info1/`](hs-info1/) に置いています。1 時間 = 1 ページのワークシート（0 ページは単元の見通し）と、
+評価規準・ルーブリック・指導計画（先生用・3 ページ）です。
+
+- `algorithm/`: アルゴリズムとプログラミング（情報I (3) ア(イ)・イ(イ)・8 時間）。プログラムは日本語タブの**共通テスト用プログラム表記**に合わせた書き方で、
+  すべて自作のもの（大学入試センターの問題は写さない）。毎時「予想 → 実行 → 照らし合わせ → 直す」の順で、トレース表を実行の前に書く。
+  配列は添字が 1 から始まる約束（冒頭の 1 行目のコメント）で書く。
+- `network/`: ネットワークとデータ（情報I (4) と (3) ア(イ)・6 時間）。メッシュでつながりを設計してクラスのデータを集め、表計算ソフトで整理・分析して伝える。
+  例のデータは作った数で、実在の人の記録ではない。送る値には個人を特定する情報を入れない設計にしている。
+- ワークシートの「レッスン」の枠は、情報I のコースの名前で書いています。コースができてレッスンの ID が決まったら、名前を合わせて公開します
+  （公開のスクリプトを足し、目録の `upcoming` から `units` へ移す）。それまでは目録の `upcoming`（準備中）のままです。
+- 確かめ方: `node assignments/src/hs-info1/render-preview.mjs [algorithm|network]` で、`<単元>/out/preview/` に生徒用・先生用・評価規準の PDF と
+  ページの PNG ができます。A4 1 枚を超えたページがあると知らせて、終了コード 1 で終わります（先に `check-public.mjs` の検査もします）。
+
+## 高校 情報Ⅰ のワークシート（プログラミング以外の単元）
+
+高校の情報Ⅰでは、プログラミング（いまの学習指導要領の (3) のプログラミング）は日本語モードのレッスンのコースが受け持ち、
+それ以外の単元（いまの (1)(2)(4) と、(3) のコンピュータの仕組み・モデル化とシミュレーション）は紙と表計算のワークシートで扱います。
+教科書の章立ては会社ごとに違うので、文部科学省の「高等学校情報科『情報Ⅰ』教員研修用教材」の章と学習で対応をとります。
+
+- 雛形 [`hs-info1-worksheet/template.html`](hs-info1-worksheet/template.html): A4 縦・1 枚 = 1 つの題・50 分。項目は めあて・1. 確かめよう・2. やってみよう（手で・表計算で）・
+  3. 考えよう（「手で解く → 空欄をうめる → 条件を変えて広げる」）・ふりかえり・教員用メモ・フッタ（研修用教材の章と学習・いまの学習指導要領・次の情報Ⅰ（仮称）・情報処理学会のテーマ）。
+- 見本: `w01-binary.html`（2 進・16 進・ビットの演算・誤り検出）・`w02-data-analysis.html`（尺度・グラフの選び方・相関と因果・回帰と残差・欠けている値）・
+  `w03-open-data.html`（オープンデータ）・`w04-information-system.html`（情報システムの流れの図）・`w05-random-simulation.html`（表計算での乱数のシミュレーション）。
+- 対応表 [`hs-info1-worksheet/correspondence.html`](hs-info1-worksheet/correspondence.html): 研修用教材の第 1〜4 章と、ワークシート・コースの対応。ワークシートを足したら、ここにもリンクを足します。
+- 生徒用と先生用は 1 つのファイルです。答えは `.ans`、記入例は `.ex`、丸を付ける正解は `.pick`、教員用メモは `.teacher-note` に書き、先生用だけに出ます（画面の上の切りかえか、URL の `?teacher`）。
+- 表計算の関数は、Google スプレッドシートと Microsoft Excel のどちらでも同じに動くものだけを使います。数値の例は自作し、教科書・共通テストの問題は写しません。
+- PDF は `node assignments/src/hs-info1-worksheet/render.mjs`（ファイル名を渡すとそれだけ）で `hs-info1-worksheet/out/` に生徒用と先生用ができます。紙面からはみ出すと止まります。
+- 形の検査: `node --test assignments/src/hs-info1-worksheet/check.test.mjs`（ワークシートの一覧・フッタの 3 つの項目・対応表のリンク・公開してはいけない語）。
+- 公開（`assignments/<単元>/` に置く）は、高校の標準課題の単元を決めるときに行います。それまでは原本だけです。
+
+## 日本語の表記と Python の対応表
+
+高校の情報I で、スモウルビーの日本語モード（共通テスト用プログラム表記）で書いたプログラムを、Python ではどう書くかを
+並べた表です（A4 縦・2 枚）。高校の単元のワークシートに資料として載せます。
+
+- 表のデータは [`hs-ja-python/table.json`](hs-ja-python/table.json)。1 行は、項目・日本語のプログラム・Python のプログラム・出力・
+  気をつけること（Python とのちがい）の組です。`page` で、その表を何枚目に載せるかを決めます。
+- 原本の [`table.html`](hs-ja-python/table.html) は `build.mjs` が `table.json` から作ります。手で直さず、`table.json` を直して作り直します。
+- どの行も、日本語のプログラムを日本語モードで動かしたときと、Python のプログラムを python3 で動かしたときに「出力」を表示することを、
+  `packages/scratch-gui/test/unit/lib/dncl/dncl-python-table.test.js` が確かめます（`table.html` が作り直しと同じかも確かめます）。
+  入力のある行（`stdin`）は、日本語のほうは Ruby への変換だけを確かめます。
+- 日本語のプログラムは、日本語モードが書き出す標準の形（字下げと行末の `:`）で書きます。ただし「比べる・組み合わせる」の行だけは、共通テストの問題文に出る `≧` を見せるために全角の記号で書きます（日本語モードは `≧` も `>=` も読み、書き出すときは `>=` にそろえます）。共通テストの問題は写しません（記法をまねた自作の例だけ）。
+
+```bash
+node assignments/src/hs-ja-python/build.mjs    # table.json → table.html
+node assignments/src/hs-ja-python/render.mjs   # out/hs-ja-python.pdf と out/preview/page-<N>.png（2 枚に収まらなければ止まる）
+
+## 共通テストの形の練習問題
+
+高校の情報I で、大学入学共通テストのプログラミングの問題と同じ表記（共通テスト用プログラム表記）で書いた、自作の練習問題です。
+大学入試センターの問題は写さず、表記と問い方の形（行番号・空欄・解答群・問題の約束）だけをまねています。
+
+- 1 セットは A4 縦 1 枚で、「1 手で解く（トレース表・実行回数・出力）→ 2 空欄を埋める → 3 広げる」の 3 段です。
+  実行回数は、トレースの機能を使わずに「手で数える」問いにしています。
+- 問題のデータは [`hs-kyotsu-practice/problems.json`](hs-kyotsu-practice/problems.json)。セットごとに、問題文・問題の約束・
+  用意された関数・プログラム（空欄は `【ア】`）・空欄の解答群と答え・3 段の問い・解説を書きます。問いの種類（`kind`）は
+  `trace`（その行を実行する直前の値の表）・`count`（その行の実行回数）・`output`（データを変えたときの出力）・`blanks`・
+  `extend`（プログラムを足す・替える・用意された関数を自分で定義する）・`count-formula`（実行回数を表す式）です。
+- 生徒用の [`practice.html`](hs-kyotsu-practice/practice.html) と先生用の [`answers.html`](hs-kyotsu-practice/answers.html) は
+  `build.mjs` が `problems.json` から作ります。手で直さず、`problems.json` を直して作り直します。
+- `packages/scratch-gui/test/unit/lib/dncl/dncl-kyotsu-practice.test.js` が、日本語モードと同じ道で VM で動かして、
+  答えを入れたプログラムが問題の出力を表示すること・**ほかの選択肢では同じ出力にならない（答えが 1 つに決まる）**こと・
+  トレース表と実行回数の答えが実際と同じことを確かめます。問題を足したら、このテストで答えを確かめます
+  （ほかの選択肢がたまたま同じ出力になることがあるので、そのときは選択肢かデータを替えます）。
+
+```bash
+node assignments/src/hs-kyotsu-practice/build.mjs    # problems.json → practice.html・answers.html
+node assignments/src/hs-kyotsu-practice/render.mjs   # out/ に PDF 2 つと out/preview/ に PNG（1 枚に収まらなければ止まる）
+```
 
 ## 生徒向けの単元の入口
 

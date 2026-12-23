@@ -19,6 +19,8 @@
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、ワークシートではなく**指導案**にする（小学校ではワークシートをほとんど使わず、先生はコンピュータだけで授業を進めるため）。原本と雛形は `assignments/src/es-lesson-plan/`（`assignments/src/README.md` の「小学生向けの指導案」）。公開するときの資料の種類（`files` の `kind`）は `lesson-plan`（`audience` は `teacher`）にする。公開するまでは、目録の `upcoming`（準備中）に載せる。
 
+高校の情報Ⅰの、プログラミング以外の単元（いまの学習指導要領の (1)(2)(4) など）は、日本語モードのコースではなく紙と表計算のワークシートで扱う。原本・雛形と、文部科学省の教員研修用教材との対応表は `assignments/src/hs-info1-worksheet/`（`assignments/src/README.md` の「高校 情報Ⅰ のワークシート」）。まだ公開していない（目録に載せていない）。
+
 「はじめの一歩」は単元ではないが、レッスン「きょうからプログラマー」を使う小学校の授業の 1 時間めなので、そのレッスンに合わせた単元 `kyou-kara-programmer` の 1 つめの時間にした（あとの時間を同じ単元に足せる）。
 
 ## URL の骨組み
@@ -134,7 +136,7 @@
 | `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                         |
 | `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                   |
 | `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ |
-| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校は資料ができるまで全部ここに書く                                                                                              |
+| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校は資料ができるまで全部ここに書く（高校の 2 単元の原本は `assignments/src/hs-info1/` にあり、コースのレッスンができたら公開する）                                                                                              |
 | `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                             |
 
 URL の引き方: 時間の id から、`units[].times[]` を探して単元の `name`・`version` と時間の `name` を得る。資料の URL は

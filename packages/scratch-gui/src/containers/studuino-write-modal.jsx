@@ -12,6 +12,7 @@ import { FirmwareFlasher, isWebSerialSupported } from '../lib/smalrubot-firmware
 import { jumpToBlock } from '../lib/studuino-block-marks';
 import { compileStuduinoIr, studuinoCompileErrorMessageId } from '../lib/studuino-compile';
 import { buildStuduinoIrFromVm } from '../lib/studuino-ir/build-studuino-ir';
+import { closeNormalModePort } from '../lib/studuino-mode';
 import { STEP, stepAfterCheck, writePercent } from '../lib/studuino-write-steps';
 import { closeStuduinoWrite, getStuduinoWriteState } from '../reducers/studuino-mode';
 
@@ -73,8 +74,10 @@ const StuduinoWriteModalContainer = ({ visible, vm, onClose }) => {
             if (abortedRef.current || run !== runRef.current) throw new WriteAborted('aborted');
             setState({ step: STEP.WRITING, compiled, percent: writePercent(written, total) });
         };
+        // 通常モードがまだポートを開いていれば、選んだあと・開く前に閉じる（#4539）。選ぶ前に待つと、
+        // 押した操作が切れて requestPort() が断られることがあるため
         new FirmwareFlasher()
-            .flashHexText(compiled.hex, onProgress)
+            .flashHexText(compiled.hex, onProgress, null, { beforeOpen: () => closeNormalModePort(vm) })
             .then(() => {
                 if (run === runRef.current) setState({ step: STEP.DONE, compiled });
             })
@@ -88,9 +91,15 @@ const StuduinoWriteModalContainer = ({ visible, vm, onClose }) => {
                 log.error('Studuino write failed:', e);
                 // ポートを選ばずに閉じたとき（NotFoundError）は、書きこむ前にもどす
                 if (e && e.name === 'NotFoundError') setState({ step: STEP.READY, compiled });
-                else setState({ step: STEP.WRITE_FAILED, compiled });
+                // ほかでポートを開いたまま（InvalidStateError）のときは、USB の抜き差しで直ると伝える（#4539）
+                else
+                    setState({
+                        step: STEP.WRITE_FAILED,
+                        compiled,
+                        portBusy: Boolean(e && e.name === 'InvalidStateError'),
+                    });
             });
-    }, [state]);
+    }, [state, vm]);
 
     const handleShowBlocks = useCallback(() => {
         const first = state.blocks && state.blocks[0];
