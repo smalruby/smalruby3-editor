@@ -396,7 +396,8 @@ const TAB_SCRIPT = `<script>
 </script>
 `;
 
-// The styles of the textbooks table and the sections below the tabs. They are not in STYLE, which the use guide and the school setup pages share.
+// The styles of the textbooks table and the sections below the tabs. They are not in STYLE, which the use guide
+// and the school setup pages share.
 const TEACHER_STYLE = `
 .textbooks{border:1px solid var(--border);border-radius:.5rem;padding:12px 16px;margin:16px 0}.textbooks p{margin:4px 0 10px}
 .textbooks th,.textbooks td{padding:8px 12px 8px 0;border:0;border-top:1px solid var(--border);background:none;vertical-align:top;font-size:inherit}
