@@ -21,14 +21,25 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 1. **ためる**: 指揮役（autopilot スキルで動く Claude のセッション）が、決定ページの答えを反映したあと
    `tools/autopilot/bin/autopilot-learn`（daemon が止まっていても使える）か `POST /learnings` で 1 件ずつためる。
    置き場は gitignore された `tmp/autopilot-learnings/<id>.json`（1 件 1 ファイル）。毎回コミットしない。
-2. **PR にする**: 5 件たまるか、いちばん古いものが 14 日たつと、モニターの「📚 学び」に
-   「📝 学び N 件を PR にする」が出る。押すと worker（`prompts/autopilot-learnings.md`）が develop から切った
-   ブランチで `docs/autopilot/learned/<area>.md` を分野ごとに書き直し、develop 宛ての PR を作る。
-3. **人間が GitHub で Approve してマージする**（#3259）: 同じボタンが「👀 PR #N を開く（GitHub で Approve してマージ）」になる。
+2. **見直す**（#4488）: 5 件たまるか、いちばん古いものが 14 日たつと、モニターの「📚 学び」に
+   「📝 学び N 件を見直して PR にする」が出る。押すと daemon が**学びの見直しの Issue**を 1 つ作る
+   （題 `docs(autopilot): ためた学び N 件を見直す`・本文に学びの一覧ともとの場面へのリンク・id の印
+   `<!-- autopilot-learnings-review ids=… -->`・Kind=Issue・Status=Backlog・🙋・担当は daemon の担当）。
+   続けて worker（`prompts/autopilot-learnings-review.md`）が、学び 1 件ごとに**関係する PR の全体像**（元の EPIC・topic → develop の PR・
+   問いと答えに出てくる Issue と PR・そのあとの人間の答え・すでにある決まり）を読み、なぜずれたか・本当の学びの候補・書く先・
+   すでにある決まりとの重なりや食い違いを、ページ（artifact・テンプレートは `tools/autopilot/templates/learnings-review/`）にまとめる。
+   直したほうがよい学びが上、ずれの無いものは短く、最後に全部を通して見た学び（G1）。daemon が Issue に URL を書き、🙋 で人間に渡す。
+3. **人間と話す**: 人間はページで学びごとに「採る・直して採る・考え直して・捨てる」を選んで「答えを送る」を押し、
+   モニターの「📨 答えを送った」を押す。worker が答え（db の `answers/round-N`）を読み、`bin/learnings-review-page.js --answer` で次の段を決める:
+   「考え直して」か答えていない行があれば、**同じ URL のページ**を直して次の回にする（前の答えとコメントは残す）。全部が決まったら次へ。
+   すでにある決まりを直す案は、PR に入れずに Issue を作る（PR は `docs/` だけのまま）。全部「捨てる」なら学びを片づけて Issue を閉じる。
+4. **PR にする**: daemon が合意した文だけを作業メモにして、worker（`prompts/autopilot-learnings.md`）に書かせる。PR の題は日本語、本文に
+   学びごとのもとの場面・見直しの Issue・ページへのリンクと `Closes #<見直しの Issue>` を入れる。
+5. **人間が GitHub で Approve してマージする**（#3259）: 同じボタンが「👀 PR #N を開く（GitHub で Approve してマージ）」になる。
    develop のルールセットは人間の Approve を 1 つ必須にしているので、Bot はマージしない。押すと PR を新しいタブで開き、
    daemon が CI と変えたファイルを確かめて欄に出す（読むだけ）。PR が変えてよいのは `docs/` と `.claude/` だけで、
    それ以外が入っていたら「マージしてよい」とは出さない。人間が GitHub で Approve してマージしたあと、もう一度押すと、
-   daemon がマージを見て PR に入れた学びを置き場から消す。PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
+   daemon がマージを見て PR に入れた学び（「捨てる」にしたものも）と見直しの記録を置き場から消す。PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
 
 ### 読むとき
 
@@ -93,6 +104,8 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 |---|---|
 | `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
 | `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
+| `weekly-x-post` | 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（下） |
+| `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
 #### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
 
@@ -130,9 +143,47 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
   - 検索の数は公開の Issue に書いてよい。**個人を特定する値は書かない**（どちらも人間の答え・2026-12-19）。
 - 同じ月の Issue は 1 つだけ。月ごとの Issue の番号は `tmp/autopilot-tasks-state.json` のこのタスクの `seoMonthly.issues` に持つ
   （13 か月分。先月の Issue へのリンクにも使う）。その月の記録があれば、閉じられていても作り直さない。記録が無いときは、
-  Bot が作った開いた人間待ちの Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し、あれば作らない。
-  開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。探せなかったときは作る（逃すと次は来月）。
+  Bot が作ったその月の Issue を、本文の 1 行目の目印 `<!-- autopilot-seo-monthly month=YYYY-MM -->` か題で探し、あれば作らない。
+  探す相手は、開いた人間待ちの一覧（`listOpenIssuesByLabel`）と、題の search（`searchIssuesByTitle`。句「SEO の月次」・閉じたもの・
+  🙋 を外したものも入る）の 2 つ。search の索引は作ってからしばらく遅れるので、作ったばかりの Issue は開いた一覧で拾う。
+  これで、ほかの開発者の daemon が作ったその月の Issue が閉じられた・🙋 を外されたあとに、予定を逃した daemon が月の半ばに動いても二重にしない。
+  開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。片方が落ちてももう片方で探し、
+  両方とも探せなかったときは作る（逃すと次は来月）。2 つの daemon が同じ分に動いて重なるときの二重はまれなので受け入れる（人間が片方を閉じる）。
 - 判断は `seo-monthly.js` の `seoMonthlyPlan`（純粋関数）。
+
+#### 今週のスモウルビー（`weekly-x-post`）
+
+- `tools/autopilot/tasks.json` の `weekly-x-post`。毎週月曜 9:00（JST）・軽い。人間の個人の X のアカウントで毎週 1 回
+  「今週のスモウルビー」を出す（人間の決定・2026-12-20）。その文案を入れた人間待ちの Issue を作る。**投稿は人間が行う**（AI は投稿しない）。
+- 題は `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`（その週の月曜日）。Project #4 に入れて「人間がする作業」の形
+  （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。
+- 材料は、先週（月曜 0:00〜日曜 23:59:59・JST）develop にマージした PR（GraphQL の search を 1 ページ 50 件・4 ページまで。
+  変えたファイルつき・`listMergedPullRequests`）。変えたファイルのパスで分け、どれにも当たらない PR は外す:
+
+  | 分け先 | パス |
+  |---|---|
+  | レッスン | `packages/` の中で、パスに `lesson` を含む |
+  | クラス管理 | `packages/` の中で、パスに `classroom` を含む・`infra/smalruby-classroom/` |
+  | 標準課題 | `assignments/` |
+  | エディタ | そのほかの `packages/` |
+
+  外すもの: `tools/`・`bin/`・`docs/`・`.github/`・`.claude/`・`scripts/`・ほかの `infra/`、テスト（`test/`・`*.test.*`）、
+  `package.json`・`package-lock.json`、`.` で始まる設定のファイル。
+- 文案は worker に書かせず、決まった文で組み立てる（毎週の決まりをテストで必ず守るため。人間が Issue で直してから投稿する）:
+  - 先に「授業で使う基本の画面と使い心地は変えていません。」と書く。
+  - 分け先ごとに「今週は、レッスンを充実させ、クラス管理を使いやすくしました。生徒の使い方はそのままで、授業がしやすくなります。」
+    （3 つ以上は「レッスン・クラス管理・標準課題を改善しました」に縮める）。見える PR が無い週は「裏側の仕組みを整えました」。
+  - 「スモウルビーは、いまも更新を続けています。」で結び、UTM 付きのリンク
+    `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly` を付ける。
+  - です・ます調、X の数え方（URL は 23 字）で 140 字以内。Scratch の名前を使わない。
+- 本文には、文案・添える画像の候補（材料の PR で足した・変えた `docs/**/screenshots/` の画像を 3 つまで）・材料の PR の一覧
+  （題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリスト（文案の「基本の画面と使い心地は変えていません」が本当か、
+  材料の PR を見て確かめる項目を含む）を書く。
+  PR を読めなかったときも、決まった文案で作り、そのことを書く（週 1 回なので逃さない）。
+- 同じ週の Issue は 1 つだけ。週ごとの番号は `tmp/autopilot-tasks-state.json` のこのタスクの `weeklyXPost.issues` に持つ（8 週分）。
+  記録が無いときは SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で、
+  開いた人間待ちの一覧と題の search（句「今週のスモウルビー」）から Bot が作ったものを探し、あれば作らない（担当で絞らない）。
+- 判断は `weekly-x-post.js` の `weeklyXPostPlan`・`selectWeeklyMaterial`・`renderWeeklyXPostIssue`（純粋関数）。
 
 ## HTTP
 
@@ -140,7 +191,7 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 |---|---|
 | `GET /learnings` | ためた学びの数・PR にできるか・ボタンの状態 |
 | `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer}}`） |
-| `POST /learnings/pr` | 学びを PR にする worker を起こす（`?force=1` で件数が少なくても） |
+| `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの一覧と、正しくない定義 |
 | `POST /tasks` | 手元にタスクを足す（body: `{title, prompt, at?, cron?, tz?, id?}`） |
@@ -153,14 +204,16 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 
 | ファイル | 役目 |
 |---|---|
-| `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか |
+| `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか・見直しの Issue とページの行・答えから次の段 |
 | `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録・組み込みのタスクの名前 |
 | `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組み込みのタスクの実行・HTTP） |
 | `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄 |
 | `tools/autopilot/bin/autopilot-learn` | 学びを 1 件ためる CLI |
-| `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-task.md` | worker のプロンプト |
+| `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-learnings-review.md` / `autopilot-task.md` | worker のプロンプト |
+| `tools/autopilot/templates/learnings-review/template.html` / `bin/learnings-review-page.js` | 学びの見直しのページの形と、データの確かめ・HTML・答えから次の段を決める道具 |
+| `tools/autopilot/test/fixtures/learnings-review-benchmark.json` | 見直しのベンチマーク（はじめての学びの PR の 5 件と、期待する見立て）。`learnings-review` のプロンプトを変える PR では、AI がこの 5 件で 1 回流して見立てが合うかを PR に書く |
 
 ---
 

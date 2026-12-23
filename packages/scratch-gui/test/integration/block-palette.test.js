@@ -20,6 +20,9 @@ const {
 } = new SeleniumHelper();
 
 const uri = path.resolve(__dirname, '../../build/index.html');
+// Folding the palette shows only with the handy features on (textbook layout).
+// The URL turns them on for the screen without writing them to localStorage.
+const handyUri = `${uri}?features=handy`;
 
 let driver;
 
@@ -34,7 +37,7 @@ describe('Block palette', () => {
 
     describe('Palette toggle', () => {
         test('◀ button is visible when palette is open', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await findByXpath('//button[@title="ブロックパレットを隠す"]');
             const logs = await getLogs();
@@ -42,7 +45,7 @@ describe('Block palette', () => {
         });
 
         test('clicking ◀ hides the palette and shows ▶', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await clickXpath('//button[@title="ブロックパレットを隠す"]');
             await findByXpath('//button[@title="ブロックパレットを表示する"]');
@@ -59,7 +62,7 @@ describe('Block palette', () => {
         });
 
         test('clicking ▶ shows the palette again', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await clickXpath('//button[@title="ブロックパレットを隠す"]');
             await findByXpath('//button[@title="ブロックパレットを表示する"]');
@@ -74,7 +77,7 @@ describe('Block palette', () => {
         });
 
         test('palette toggle works after switching sprite', async () => {
-            await loadUri(uri);
+            await loadUri(handyUri);
             await clickText('Code');
             await clickXpath('//button[@title="ブロックパレットを隠す"]');
             await findByXpath('//button[@title="ブロックパレットを表示する"]');
@@ -85,6 +88,37 @@ describe('Block palette', () => {
             await findByXpath('//button[@title="ブロックパレットを隠す"]');
             const logs = await getLogs();
             expect(logs).toEqual([]);
+        });
+    });
+
+    describe('Handy features (textbook layout)', () => {
+        test('?features=handy shows the palette toggle without remembering it on the device', async () => {
+            await loadUri(uri);
+            await driver.executeScript("localStorage.removeItem('smalruby:handyFeatures')");
+            await loadUri(handyUri);
+            await clickText('Code');
+            await findByXpath('//button[@title="ブロックパレットを隠す"]');
+            expect(await driver.executeScript("return localStorage.getItem('smalruby:handyFeatures')")).toBeNull();
+            expect(await getLogs()).toEqual([]);
+        });
+
+        test('the settings menu shows and hides the palette toggle and the camera', async () => {
+            await driver.executeScript("localStorage.removeItem('smalruby:handyFeatures')");
+            await loadUri(uri);
+            await clickText('Code');
+            const count = (testId) =>
+                driver.executeScript(`return document.querySelectorAll('[data-testid="${testId}"]').length`);
+            expect(await count('palette-toggle-button')).toBe(0);
+
+            await clickXpath('//div[@data-testid="settings-menu"]');
+            await clickXpath('//*[@data-testid="settings-handy-features"]');
+            await findByXpath('//button[@title="ブロックパレットを隠す"]');
+            expect(await count('palette-toggle-button')).toBe(1);
+
+            await clickXpath('//div[@data-testid="settings-menu"]');
+            await clickXpath('//*[@data-testid="settings-handy-features"]');
+            await driver.wait(async () => (await count('palette-toggle-button')) === 0, 5000);
+            expect(await getLogs()).toEqual([]);
         });
     });
 

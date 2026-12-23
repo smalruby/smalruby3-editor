@@ -17,7 +17,7 @@
 
 接続方式は **BLE (Bluetooth Low Energy)** と **Web Serial** の両対応。
 
-カスタムファームウェア (microbit-more 公式) を micro:bit に書き込んだ上で利用する。ファームウェア書き込みは別ツールまたは本拡張内のフラッシャから実行できる。
+カスタムファームウェア (microbit-more 公式) を micro:bit に書き込んだ上で利用する。使い方（ファームウェアの入れ方・ブロックの説明）は、公式のサイト [microbit-more.github.io](https://microbit-more.github.io/) にある。ファームウェア書き込みは別ツールまたは本拡張内のフラッシャから実行できる。
 
 ## ユーザーストーリー
 

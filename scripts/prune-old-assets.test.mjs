@@ -5,8 +5,11 @@ import path from 'node:path';
 import {test} from 'node:test';
 
 import {
+    HISTORY_FILE,
     RETENTION_DAYS,
     isRetained,
+    nextHistory,
+    parseHistory,
     listLocalFiles,
     planPrune,
     toDeleteBatches,
@@ -144,4 +147,88 @@ test('writeDeleteBatches writes one JSON file per batch', async () => {
     } finally {
         await rm(dir, {recursive: true, force: true});
     }
+});
+
+const at = days => NOW - days * 24 * 60 * 60 * 1000;
+
+test('planPrune with a history keeps a file the build just replaced had, even with an old LastModified', () => {
+    // The preview uploads only changed files, so chunks/1 kept the LastModified of its first upload
+    // (30 days ago) although the build just replaced (2 days ago) still had it.
+    const plan = planPrune({
+        objects: [
+            {Key: 'chunks/1.0123abcd.js', LastModified: daysAgo(30)},
+            {Key: 'chunks/2.4567cdef.js', LastModified: daysAgo(30)},
+        ],
+        localFiles: new Set(['index.html']),
+        now: NOW,
+        history: {files: {'chunks/1.0123abcd.js': at(2), 'chunks/2.4567cdef.js': at(20)}},
+    });
+    assert.deepEqual(plan.retained, ['chunks/1.0123abcd.js']);
+    assert.deepEqual(plan.delete, ['chunks/2.4567cdef.js']);
+});
+
+test('planPrune without a history still reads LastModified alone (production)', () => {
+    const plan = planPrune({
+        objects: [{Key: 'chunks/1.0123abcd.js', LastModified: daysAgo(30)}, {Key: 'x.89abcdef.js', LastModified: daysAgo(1)}],
+        localFiles: new Set(),
+        now: NOW,
+    });
+    assert.deepEqual(plan.delete, ['chunks/1.0123abcd.js']);
+});
+
+test('planPrune never removes the deploy history', () => {
+    const plan = planPrune({
+        objects: [{Key: `slug/${HISTORY_FILE}`, LastModified: daysAgo(100)}],
+        localFiles: new Set(['index.html']),
+        prefix: 'slug/',
+        now: NOW,
+        history: {files: {}},
+    });
+    assert.deepEqual(plan.delete, []);
+});
+
+test('parseHistory reads a history and treats anything else as empty', () => {
+    assert.deepEqual(parseHistory(''), {schema: 1, fingerprint: '', files: {}});
+    assert.deepEqual(parseHistory('{broken'), {schema: 1, fingerprint: '', files: {}});
+    assert.deepEqual(parseHistory('{"schema":2,"files":{}}'), {schema: 1, fingerprint: '', files: {}});
+    assert.deepEqual(parseHistory('{"schema":1,"fingerprint":"ab","files":{"a.js":5,"b.js":"x"}}'), {
+        schema: 1,
+        fingerprint: 'ab',
+        files: {'a.js': 5},
+    });
+});
+
+test('nextHistory marks the new build as seen now and keeps what the prune may still keep', () => {
+    const next = nextHistory({
+        history: {
+            files: {
+                'index.html': at(2),
+                'chunks/prev.0123abcd.js': at(2),
+                'chunks/recent.4567cdef.js': at(10),
+                'chunks/old.89abcdef.js': at(20),
+            },
+        },
+        localFiles: new Set(['index.html', 'chunks/new.fedcba98.js', '.DS_Store']),
+        now: NOW,
+        fingerprint: 'fp',
+    });
+    assert.deepEqual(next, {
+        schema: 1,
+        fingerprint: 'fp',
+        files: {
+            'chunks/prev.0123abcd.js': at(2),
+            'chunks/recent.4567cdef.js': at(10),
+            'chunks/new.fedcba98.js': NOW,
+            'index.html': NOW,
+        },
+    });
+});
+
+test('nextHistory keeps the build just replaced after a long break without deploys', () => {
+    const next = nextHistory({
+        history: {files: {'chunks/prev.0123abcd.js': at(40), 'chunks/older.4567cdef.js': at(60)}},
+        localFiles: new Set(['index.html']),
+        now: NOW,
+    });
+    assert.deepEqual(Object.keys(next.files).sort(), ['chunks/prev.0123abcd.js', 'index.html']);
 });

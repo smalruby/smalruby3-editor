@@ -74,9 +74,9 @@ test('seoMonthlyPlan: 記録もその月の開いた Issue も無ければ作る
     assert.deepEqual(plan.record, { issues: { '2026-12': 4300 } });
 });
 
-test('seoMonthlyPlan: 先月の記録が無ければ、開いた先月の Issue を使う', () => {
+test('seoMonthlyPlan: 先月の記録が無ければ、見つけた先月の Issue（閉じていても）を使う', () => {
     const now = Date.parse('2027-01-01T00:00:00Z');
-    const plan = S.seoMonthlyPlan(now, null, { prevOpenIssue: 4301 });
+    const plan = S.seoMonthlyPlan(now, null, { prevIssue: 4301 });
     assert.equal(plan.action, 'create');
     assert.equal(plan.prevIssue, 4301);
 });
@@ -89,9 +89,9 @@ test('seoMonthlyPlan: その月にもう作っていれば（閉じていても�
     assert.deepEqual(plan.record, { issues: { '2027-01': 4400 } });
 });
 
-test('seoMonthlyPlan: 記録が無くても、その月の開いた Issue があれば作らず記録する', () => {
+test('seoMonthlyPlan: 記録が無くても、その月の Issue（閉じた・🙋 を外したものも）があれば作らず記録する', () => {
     const now = Date.parse('2027-01-10T00:00:00Z');
-    const plan = S.seoMonthlyPlan(now, {}, { openIssue: 4401 });
+    const plan = S.seoMonthlyPlan(now, {}, { issue: 4401 });
     assert.equal(plan.action, 'none');
     assert.equal(plan.issue, 4401);
     assert.deepEqual(plan.record, { issues: { '2027-01': 4401 } });
@@ -109,4 +109,9 @@ test('recordSeoMonthlyIssue: 月ごとに足し、古いものは 13 か月で�
 
 test('seoMonthlyIntents: 人間がする作業の形（Backlog・Issue）', () => {
     assert.deepEqual(S.seoMonthlyIntents(), [{ field: 'Status', value: 'Backlog' }, { field: 'Kind', value: 'Issue' }]);
+});
+
+test('SEO_MONTHLY_SEARCH_PHRASE: どの月の題にも入る句（search API で閉じた Issue も探す）', () => {
+    assert.ok(S.seoMonthlyTitle('2027-01').includes(S.SEO_MONTHLY_SEARCH_PHRASE));
+    assert.ok(S.seoMonthlyTitle('2027-12').includes(S.SEO_MONTHLY_SEARCH_PHRASE));
 });

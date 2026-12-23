@@ -74,6 +74,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-insert-class` | div | クラス挿入（ルビータブのみ） |
 | `ruby-toolbar-menu-preview` | div | プレビュー（日本語タブでは「ルビーに直したものを確認」） |
 | `ruby-toolbar-menu-download-japanese` | div | 日本語のプログラムを保存（.txt）。日本語タブのときだけ |
+| `ruby-toolbar-menu-rules` | div | 「行番号と罫線」のスイッチの項目（日本語タブで、問題の約束を外してもツールバーが入りきらないときだけ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
@@ -221,7 +222,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 | `tab` | `ruby`, `japanese` | Ruby タブ / 日本語タブを初期表示 |
 | `ruby_version` | `2` | Ruby バージョン |
 | `rubyMode` | `ruby`, `furigana` | Ruby タブの初期モード（前からの `?tab=ruby&rubyMode=dncl` は日本語タブで開く） |
-| `features` | カンマ区切り | 隠し機能の有効化（現在は未使用） |
+| `features` | カンマ区切り（`handy` など） | 機能の旗。`handy` は便利な機能（◀・カメラ・バックパック）をその画面のあいだだけ入にする（localStorage に書かない） |
 
 ### ✅ `?tab=sounds` で直接アクセスしてよい（issue #633 で crash 修正済み）
 
@@ -251,6 +252,23 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 ### クラスルーム機能
 
 クラスルーム機能は `CLASSROOM_API_ENDPOINT` 環境変数が設定されていれば常に有効です（`?features=classroom` は不要）。
+
+## 教科書にそろえた最初の画面での入り方
+
+はじめて開いた端末（Playwright の新しい context・Selenium の新しいプロファイル）は、教科書と同じ画面になる
+（決まりの正は [`docs/design-system/textbook-layout.md`](../../../docs/design-system/textbook-layout.md)）。
+確かめの手順・道具・テストは、次の前提で書く。**手順の docs はここを参照し、同じことを書き写さない。**
+
+| 最初の画面に無いもの | 確かめで入る・出す方法 |
+|---|---|
+| メニューバーの「クラス」（`classroom-menu-button`） | 生徒は `?classcode=<参加コード>` で開く、または localStorage に参加の記録（`smalruby:classroom`）を入れてから開く（どちらもクラスの跡なので「クラス」が出る）。跡の無い端末で参加の画面を開くときは、設定のメニュー（`settings-menu`）の「クラスに参加...」（`settings-join-classroom`）。メニューバーに出したいだけなら `smalruby:classroomUsed` に `'true'` |
+| 先生のログインの入り口 | 設定のメニュー（`settings-menu`）→「クラス管理...」（`settings-classroom-management`）。`?devlogin=<DEV_BYPASS_TOKEN>` でログインしたあとは、メニューバーに「クラス」と「クラス管理」（`classroom-teacher-menu-button`）が出る |
+| パレットをたたむ ◀（`palette-toggle-button`）・コードの場所とルビー・日本語のタブのカメラ・バックパック | URL に `?features=handy`（その画面のあいだだけ。localStorage に書かない）。端末に覚えさせるときだけ `smalruby:handyFeatures` に `'true'`。スマホの画面（`MobileGui`）では ◀ だけがいつも出る（カメラとバックパック・`mobile-side-rail-backpack` は同じく入のときだけ） |
+| コードの上の「不具合を報告」（`bug-report-link`） | ルビー・日本語のタブのときだけ出る。`?tab=ruby`（または `?tab=japanese`）で開く。フィードバックとプライバシーポリシーは「?」のメニュー（`menu-bar-about`）の中 |
+| ようこその吹き出し・新しい版の知らせ | 授業の時間（既定 平日 8:00〜17:00。端末のローカルの時刻で読む）には出ない。吹き出しを確かめるときは、URL に `?class_hours=off` を付ける（端末に覚えない）か、開く前に localStorage の `smalruby:classHours` に `'off'`（授業の時間を無くす）。出したくないときは、`smalruby:classHours` にいまを含む時間（例 `'sun-sat 00:00-24:00'`）を書く。曜日・時刻で結果が変わらないようにする |
+
+- localStorage は、ページを開く**前に**入れる（Playwright は `context.addInitScript`。状態は開いたときに決まる）。
+- 授業の時間・「クラス」・便利な機能に関係しない確かめは、何も入れずに開いてよい（それがはじめての人の画面）。
 
 ### ブロックパレットの文字化け回避
 
