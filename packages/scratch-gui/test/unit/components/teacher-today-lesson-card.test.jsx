@@ -7,12 +7,19 @@ import TeacherTodayLessonCard from '../../../src/components/classroom-modal/teac
 import enMessages from '../../../src/locales/en.js';
 import jaHiraMessages from '../../../src/locales/ja-Hira.js';
 import jaMessages from '../../../src/locales/ja.js';
+import { teacherIntlOverride } from '../../../src/lib/classroom-teacher-intl.js';
 import { TODAY_LESSON_REASON } from '../../../src/lib/classroom-today-lesson.js';
 import useEscapeLayer from '../../../src/components/classroom-modal/use-escape-layer.js';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 // 2026-12-14 の 8:40（利用者の時間帯）。
 const NOW = new Date(2026, 11, 14, 8, 40).getTime();
+
+// 先生の画面は、エディタが ja-Hira でも ja の文言で出す（ClassroomTeacherIntl・#3750）。
+const HIRA_TEACHER_INTL = teacherIntlOverride({
+    locale: 'ja-Hira',
+    messagesByLocale: { ja: jaMessages, 'ja-Hira': jaHiraMessages },
+});
 
 const lesson = (id, over = {}) => ({
     classroomId: id,
@@ -114,10 +121,10 @@ describe('TeacherTodayLessonCard', () => {
         expect(reason).toHaveAttribute('title', 'Next to teach — Last time 12/7 第1時');
     });
 
-    test('keeps the phrase and the last lesson apart in Japanese and hiragana too (#4349)', () => {
-        renderCard({}, jest.fn(), { locale: 'ja-Hira', messages: jaHiraMessages });
-        expect(byTestId('classroom-today-lesson-reason-phrase').textContent).toBe('つぎのじかん');
-        expect(byTestId('classroom-today-lesson-reason-previous').textContent).toBe(' ・ ぜんかい 12/7 第1時');
+    test('keeps the phrase and the last lesson apart in Japanese too (#4349)', () => {
+        renderCard({}, jest.fn(), { locale: 'ja', messages: jaMessages });
+        expect(byTestId('classroom-today-lesson-reason-phrase').textContent).toBe('まだ授業をしていない最初の時間');
+        expect(byTestId('classroom-today-lesson-reason-previous').textContent).toBe(' ・ 前回 12/7 第1時');
     });
 
     test('a reason without the last lesson is the phrase alone (#4349)', () => {
@@ -134,36 +141,34 @@ describe('TeacherTodayLessonCard', () => {
         );
     });
 
-    test('the reason line in hiragana keeps the Japanese separator (R16)', () => {
-        renderCard({}, jest.fn(), { locale: 'ja-Hira', messages: jaHiraMessages });
+    test('the reason line is in kanji when the editor is ja-Hira, like the other teacher screens (#3750)', () => {
+        renderCard({}, jest.fn(), HIRA_TEACHER_INTL);
         expect(byTestId('classroom-today-lesson-reason')).toHaveTextContent(
-            'つぎのじかん ・ ぜんかい 12/7 第1時',
+            'まだ授業をしていない最初の時間 ・ 前回 12/7 第1時',
         );
     });
 
-    // 英語とひらがなは理由の欄が狭い（ボタンの言葉が長い）ので、844×390 でも切れない短い句にする（R16・#4334）。
+    // 英語は理由の欄が狭い（ボタンの言葉が長い）ので、844×390 でも切れない短い句にする（R16・#4334）。
     // 日本語の文は変えない。
     const SHORT_REASONS = [
-        [TODAY_LESSON_REASON.NEXT_UNTAUGHT, 'Next to teach', 'つぎのじかん', 'まだ授業をしていない最初の時間'],
-        [TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT, 'No one yesterday', 'きのうは0にん', '昨日は生徒0人（授業なし）'],
-        [TODAY_LESSON_REASON.UNDECIDED_FIRST, 'Earliest undated', 'みていのさいしょ', '授業日が未定の最初の時間'],
+        [TODAY_LESSON_REASON.NEXT_UNTAUGHT, 'Next to teach', 'まだ授業をしていない最初の時間'],
+        [TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT, 'No one yesterday', '昨日は生徒0人（授業なし）'],
+        [TODAY_LESSON_REASON.UNDECIDED_FIRST, 'Earliest undated', '授業日が未定の最初の時間'],
         [
             TODAY_LESSON_REASON.CONTINUE_LAST,
             'Continue last time',
-            'ぜんかいのつづき',
             '前回のつづきです（最後に授業をした課題）。',
         ],
         // #4334 で替えていなかった句も、844×390 の欄に収まる長さにする（#4349）。
-        [TODAY_LESSON_REASON.PINNED, 'Pinned for today', '📌 できめたかだい', '📌 で決めた今日の課題です。'],
-        [TODAY_LESSON_REASON.CHOSEN, 'You chose this', 'えらんだかだい', '選んだ課題です。'],
-        [TODAY_LESSON_REASON.TODAY, 'Lesson date today', 'じゅぎょうびがきょう', '授業日が今日の課題です。'],
+        [TODAY_LESSON_REASON.PINNED, 'Pinned for today', '📌 で決めた今日の課題です。'],
+        [TODAY_LESSON_REASON.CHOSEN, 'You chose this', '選んだ課題です。'],
+        [TODAY_LESSON_REASON.TODAY, 'Lesson date today', '授業日が今日の課題です。'],
     ];
-    test.each(SHORT_REASONS)('the reason %s is a short phrase in English and hiragana (#4334)', (reason, en, hira, ja) => {
+    test.each(SHORT_REASONS)('the reason %s is a short phrase in English (#4334)', (reason, en, ja) => {
         const suggestion = { classroom: lesson('2', { sortDate: '2026-12-15' }), reason, previous: null };
         const cases = [
             [enMessages, 'en', en],
             [undefined, 'en', en],
-            [jaHiraMessages, 'ja-Hira', hira],
             [jaMessages, 'ja', ja],
         ];
         for (const [messages, locale, text] of cases) {

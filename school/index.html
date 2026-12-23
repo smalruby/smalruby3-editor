@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<!-- Built by school/src/build.mjs. Do not edit by hand. -->
+<html lang="ja">
+<head>
+<!--__SMALRUBY_GTM__-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学校で導入する | スモウルビー</title>
+<meta name="description" content="学校でスモウルビーを使うときの設定。通信を許可する宛先・Google の管理コンソール・Chromebook のポリシー・Microsoft のアカウント。使う機能を選ぶと、管理者へのメールの本文ができます。">
+<link rel="canonical" href="https://smalruby.app/school/">
+<meta property="og:title" content="学校で導入する | スモウルビー">
+<meta property="og:description" content="学校でスモウルビーを使うときの設定。通信を許可する宛先・Google の管理コンソール・Chromebook のポリシー・Microsoft のアカウント。使う機能を選ぶと、管理者へのメールの本文ができます。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://smalruby.app/school/">
+<meta property="og:image" content="https://smalruby.app/assets/hatti-greeting.png">
+<meta property="og:site_name" content="スモウルビー">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<link rel="shortcut icon" href="../static/favicon.ico">
+<style>
+:root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+a{color:var(--action)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
+.head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
+.head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
+.head .crumb{font-size:15px}.head .crumb b{font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:24px 48px 32px}
+h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:700;margin:24px 0 8px}
+.lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
+.secondary{background:#fff;border:1px solid var(--border);color:var(--action)}
+.secondary:hover,.text:hover{background:var(--bg);color:var(--action-dark)}
+.text{color:var(--action);padding:0 .625rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.875rem;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:.5rem;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.band{min-height:4rem;padding:.5rem .875rem;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.band b{font-size:17px;font-weight:700;line-height:1.3}.band span{font-size:12px}
+.card.big .band{min-height:5.5rem}.card.big .band b{font-size:22px}
+.card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
+.card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
+.card-foot .btn{min-height:32px}
+.info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
+.info b{font-weight:700}.info .name{color:var(--action)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
+.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:#fff}
+th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c{text-align:center}.nowrap{white-space:nowrap}.detail{display:block;font-size:12px}tr.self td{background:#F0F4FB;font-weight:700}
+td a{font-weight:700;white-space:nowrap}
+.flow{font-size:12px;margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);margin:16px 0}
+.tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
+.panel>h2:first-child{margin-top:0}
+.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
+.share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
+.qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
+code{font-family:Menlo,Consolas,monospace}
+.sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
+footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
+@media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+
+h3{font-size:14px;font-weight:700;margin:16px 0 4px}
+section>p,section>ul{max-width:52em}
+.entry{border:1px solid var(--border);border-left:4px solid #855CD6;border-radius:.5rem;padding:10px 16px;margin:16px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.entry b{font-size:15px}
+.toc{display:flex;gap:4px 14px;overflow-x:auto;white-space:nowrap;padding:6px 0;border-bottom:1px solid var(--border);margin:12px 0 0;font-size:13px}
+.toc a{flex:none}
+.blocks{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-start;margin:8px 0}
+.blocks img{display:block;max-width:100%;height:auto}
+.shot{display:block;width:420px;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
+code{background:var(--bg);border-radius:3px;padding:0 3px}
+.hosts{min-width:560px}.hosts code{white-space:nowrap}.hosts th{white-space:nowrap}
+.hosts code.wrap{display:inline-block;white-space:normal;padding:0 3px 0 calc(1.5em + 3px);text-indent:-1.5em}.host span{white-space:nowrap}
+.hosts .use{min-width:12em}
+.nowrap{white-space:nowrap}
+@media screen{.hosts td.nowrap wbr{display:none}}
+.pill{white-space:nowrap}
+.swipe{margin:8px 0 4px}
+table.net{min-width:780px}
+ul.settings{padding-left:1.2em;max-width:60em}ul.settings li{margin:0 0 8px}
+.pill.opt{background:var(--bg);color:var(--text);border:1px solid var(--border);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;width:1px;height:1px}
+.chip span{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--border);border-radius:4px;font-weight:700;cursor:pointer;background:#fff}
+.chip span::before{content:"";flex:none;width:14px;height:14px;border:1.5px solid currentColor;border-radius:3px}
+.chip input:checked+span{border-color:var(--action-dark);background:#E9F1FC;color:var(--action-dark)}
+.chip input:checked+span::before{background:var(--action);border-color:var(--action);box-shadow:inset 0 0 0 2px #fff}
+.chip input:disabled+span{cursor:default}
+.chip input:focus-visible+span{outline:2px solid var(--action);outline-offset:2px}
+.mail{border:1px solid var(--border);border-radius:.5rem;overflow:hidden;max-width:60em}
+.mail-head{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--bg);border-bottom:1px solid var(--border)}
+.mail-btns{display:flex;flex-wrap:wrap;gap:6px}
+button.btn{font-family:inherit;cursor:pointer}
+.copied{font-size:12px;font-weight:700;color:#0A8562;margin:0;padding:0 10px}.copied:empty{display:none}
+.copied.warn{background:#FEF3E5;color:#7A4D1F;font-weight:400;padding:6px 10px;overflow-wrap:anywhere}
+.mail pre{margin:0;padding:12px 14px;font:13px/1.6 Menlo,Consolas,"Noto Sans JP",monospace;white-space:pre-wrap;max-height:360px;overflow:auto}
+@media print{button,a.btn,.mail-btns,.copied,.entry,.card-foot,.swipe{display:none}.mail pre{max-height:none}.chip input:not(:checked)+span{display:none}.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.toc{display:none}.cards{display:block}.card{break-inside:avoid;margin:0 0 8px}.scroll{overflow:visible}table.net,.hosts{min-width:0}.hosts{font-size:11px}.hosts th{font-size:11px}.hosts code{font-size:10px}.hosts th,.hosts td{padding:5px 4px}.hosts .use{min-width:8em}.hosts .pill{font-size:10px;padding:1px 6px}.hosts td.nowrap:has(.word){white-space:normal}.hosts .word{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header class="head"><a class="back" href="../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><b>学校で導入する</b></nav></header>
+<main>
+<div class="title"><h1>学校で導入する</h1><a class="btn secondary" href="mesh/">メッシュの説明</a></div>
+<p class="lead">スモウルビーは、ブラウザーで開くだけで使えます。インストールは要りません。学校のネットワークや Google の管理コンソールで制限をかけているときは、このページの設定を管理者（情報担当の先生・管理業者）に伝えてください。使う機能を選ぶと、伝える内容がそろいます。</p>
+
+<section>
+<h2 id="s-pick">1. 使う機能を選ぶ</h2>
+<p class="lbl">選んだ機能の設定だけが、下の表とメールの本文に入ります。</p>
+<div class="chips" id="features" role="group" aria-label="使う機能"><label class="chip"><input type="checkbox" name="feature" value="base" checked disabled><span>エディター（必須）</span></label><label class="chip"><input type="checkbox" name="feature" value="mesh" checked><span>メッシュ</span></label><label class="chip"><input type="checkbox" name="feature" value="drive"><span>Google ドライブに保存</span></label><label class="chip"><input type="checkbox" name="feature" value="classroom"><span>クラス管理</span></label><label class="chip"><input type="checkbox" name="feature" value="rubytee"><span>ルビティー（AI に相談）</span></label><label class="chip"><input type="checkbox" name="feature" value="device"><span>micro:bit などの機器</span></label><label class="chip"><input type="checkbox" name="feature" value="camera"><span>カメラ・マイク</span></label><label class="chip"><input type="checkbox" name="feature" value="other"><span>そのほか（チュートリアルの動画・不具合の報告など）</span></label></div>
+</section>
+
+<section data-group="net">
+<h2 id="s-net">2. ネットワーク（通信を許可する宛先）</h2>
+<p class="lbl">外への通信は、どれも TCP の 443 番（HTTPS）です。WebSocket（wss）と書いたものは、同じ 443 番で WebSocket も通してください。通さないと、メッシュは 2 秒ごとに取りに行く遅い方式でつながります。ワイルドカード（<code>*.smalruby.app</code> など）で許可できるなら、それがいちばん漏れがありません。</p>
+<p class="lbl swipe" hidden>表は横に動かせます →</p>
+<div class="scroll"><table class="hosts net">
+<tr><th scope="col">宛先（ホスト名）</th><th scope="col">方式</th><th scope="col">ポート</th><th scope="col">何に使うか</th><th scope="col">要るとき</th></tr>
+<tr data-f="base"><td><code class="host">smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">エディターそのもの</td><td><span class="pill">必須</span></td></tr>
+<tr data-f="base"><td><code class="host">api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">共通の API（メッシュのドメインの決定・翻訳と音声合成の中継・Scratch の作品の読み込み・Studuino の書きこみ）</td><td><span class="pill">必須</span></td></tr>
+<tr data-f="base"><td><code class="host">assets.scratch.mit.edu</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Scratch のライブラリのコスチューム・背景・音</td><td><span class="pill">必須</span></td></tr>
+<tr data-f="base"><td><code class="host">cdn.assets.scratch.mit.edu</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Scratch のライブラリの一覧の小さな画像</td><td><span class="pill">必須</span></td></tr>
+<tr data-f="mesh"><td><code class="host">graphql.api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS・</span><wbr><span class="word">WebSocket</span><wbr><span class="word">（wss）</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">メッシュの通信</td><td><span class="pill opt">メッシュ</span></td></tr>
+<tr data-f="drive classroom" hidden><td><code class="host">accounts.google.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Google のログイン</td><td><span class="pill opt">Google ドライブに保存</span> <span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="drive" hidden><td><code class="host">apis.google.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Google の API の読み込み</td><td><span class="pill opt">Google ドライブに保存</span></td></tr>
+<tr data-f="drive" hidden><td><code class="host">www.googleapis.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Google ドライブのファイルの保存・読み込み</td><td><span class="pill opt">Google ドライブに保存</span></td></tr>
+<tr data-f="drive other" hidden><td><code class="host">docs.google.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Google ドライブのファイルを選ぶ画面・意見と問い合わせの Google フォーム</td><td><span class="pill opt">Google ドライブに保存</span> <span class="pill opt">そのほか</span></td></tr>
+<tr data-f="drive classroom" hidden><td><code class="host">content.googleapis.com</code><br><code class="host">*.gstatic.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Google の API とログインのボタンが裏で読むもの</td><td><span class="pill opt">Google ドライブに保存</span> <span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="classroom" hidden><td><code class="host">classroom.api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">クラス管理（クラス・課題・提出・返却）</td><td><span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="classroom" hidden><td><code class="host wrap"><span>smalruby-classroom-submissions.</span><wbr><span>s3.</span><wbr><span>ap-northeast-1.</span><wbr><span>amazonaws.</span><wbr><span>com</span></code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">提出した作品と画面の画像・課題の最初の作品</td><td><span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="classroom" hidden><td><code class="host wrap"><span>smalruby-shared-assignments.</span><wbr><span>s3.</span><wbr><span>ap-northeast-1.</span><wbr><span>amazonaws.</span><wbr><span>com</span></code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">先生どうしで共有する課題（みんなの課題）</td><td><span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="classroom" hidden><td><code class="host">login.microsoftonline.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">先生の Microsoft のログイン</td><td><span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="classroom" hidden><td><code class="host">gemini.google.com</code><br><code class="host">chatgpt.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">学校の生成 AI に相談（生徒が別のタブで開く。先生が URL を決めたときはその宛先。「使わない」にすれば要らない）</td><td><span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="rubytee" hidden><td><code class="host">rubytee.api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">ルビティー（AI に相談）の中継</td><td><span class="pill opt">ルビティー（AI に相談）</span></td></tr>
+<tr data-f="device" hidden><td><code class="host">127.0.0.1</code><br><code class="host">device-manager.scratch.mit.edu</code></td><td class="nowrap"><span class="word">WebSocket</span><wbr><span class="word">（パソコンの中だけ）</span></td><td class="nowrap"><span class="word">20110・</span><wbr><span class="word">20111</span></td><td class="use">Scratch Link（micro:bit・EV3・BOOST・WeDo 2.0・Go Direct）。外へは出ない。プロキシを通さない（例外）にし、DNS でこの名前が引けるようにする</td><td><span class="pill opt">micro:bit などの機器</span></td></tr>
+<tr data-f="camera" hidden><td><code class="host">cdn.jsdelivr.net</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">顔認識のモデル（smalruby.app から読めないときだけ）</td><td><span class="pill opt">カメラ・マイク</span></td></tr>
+<tr data-f="camera" hidden><td><code class="host">teachablemachine.withgoogle.com</code><br><code class="host">storage.googleapis.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Teachable Machine で作ったモデルの読み込み</td><td><span class="pill opt">カメラ・マイク</span></td></tr>
+<tr data-f="other" hidden><td><code class="host">fast.wistia.com</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">チュートリアル（「?」メニュー）の動画</td><td><span class="pill opt">そのほか</span></td></tr>
+<tr data-f="other" hidden><td><code class="host">bug-report.api.smalruby.app</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">プログラムの不具合の報告</td><td><span class="pill opt">そのほか</span></td></tr>
+<tr data-f="other" hidden><td><code class="host wrap"><span>smalruby-bug-report.</span><wbr><span>s3.</span><wbr><span>ap-northeast-1.</span><wbr><span>amazonaws.</span><wbr><span>com</span></code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">不具合の報告に付ける作品と画像</td><td><span class="pill opt">そのほか</span></td></tr>
+<tr data-f="other" hidden><td><code class="host">projects.scratch.mit.edu</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">Scratch の作品を URL で読みこむ</td><td><span class="pill opt">そのほか</span></td></tr>
+<tr data-f="other" hidden><td><code class="host">smalruby-koshien-web.netlab.jp</code></td><td class="nowrap"><span class="word">HTTPS</span></td><td class="nowrap"><span class="word">443</span></td><td class="use">スモウルビー甲子園のテストのページ</td><td><span class="pill opt">そのほか</span></td></tr>
+</table></div>
+<p class="lbl">使われ方の計測（<code>www.googletagmanager.com</code>・<code>www.google-analytics.com</code>）は、止めてもエディターは動きます。Google Classroom の API・Scratch の翻訳と音声合成のサービスへは、スモウルビーのサーバーが通信するので、学校から許可する必要はありません。</p>
+</section>
+
+<section data-group="google">
+<h2 id="s-google">3. Google の管理コンソール（Google Workspace for Education）</h2>
+<p>学校の Google アカウントでログインする機能は、管理コンソールで許可されていないと「学校の管理者に、スモウルビーを許可してもらってください」と出て使えません。</p>
+<ul class="settings">
+<li data-f="drive classroom" hidden>スモウルビー（OAuth のクライアント）を「信頼できる」にする（または「制限付き」にして、下の権限を許可する）。18 歳未満に指定したユーザー（生徒）は、この設定が無いとログインできません。<br><span class="lbl">場所: セキュリティ › アクセスとデータ管理 › API の制御 › アプリのアクセス制御 › サードパーティ製アプリのアクセスを管理</span><br><span class="lbl">クライアント ID: <code data-cid="google">__SMALRUBY_GOOGLE_CLIENT_ID__</code></span></li>
+<li data-f="drive" hidden>Drive SDK（Drive API）を使えるようにする<br><span class="lbl">場所: アプリ › Google Workspace › ドライブとドキュメント › 機能とアプリケーション › Drive SDK</span></li>
+<li data-f="classroom" hidden>Classroom API を使えるようにする（Google Classroom に課題を出す先生がいるときだけ）<br><span class="lbl">場所: アプリ › Google Workspace › Classroom › データアクセス › Classroom API</span></li>
+</ul>
+<p class="lbl swipe" hidden>表は横に動かせます →</p>
+<div class="scroll" data-f="drive classroom" hidden><table class="hosts scopes">
+<tr><th scope="col">スモウルビーが求める権限</th><th scope="col">スコープ</th></tr>
+<tr data-f="drive" hidden><td class="nowrap">Google ドライブに保存・読み込み</td><td>drive.file（スモウルビーで作った・開いたファイルだけ）</td></tr>
+<tr data-f="classroom" hidden><td class="nowrap">クラス管理の先生のログイン</td><td>ログインだけ（ID トークン）</td></tr>
+<tr data-f="classroom" hidden><td class="nowrap">Google Classroom に課題を出す（先生だけ）</td><td>classroom.courses.readonly・classroom.rosters.readonly・classroom.coursework.students</td></tr>
+</table></div>
+<p class="lbl" data-none="google">選んだ機能では、設定は要りません。</p>
+</section>
+
+<section data-group="chrome">
+<h2 id="s-chrome">4. Chromebook・Chrome のポリシー</h2>
+<p>どれも既定では「使うたびに聞く」なので、学校が止めていなければ設定は要りません。止めているときだけ、<code>https://smalruby.app</code> を許可の一覧に入れてください。</p>
+<p class="lbl">場所（管理コンソール）: デバイス › Chrome › 設定 › ユーザーとブラウザ</p>
+<p class="lbl swipe" hidden>表は横に動かせます →</p>
+<div class="scroll"><table class="hosts">
+<tr><th scope="col">ブラウザの機能</th><th scope="col">ポリシー</th><th scope="col">要るとき</th></tr>
+<tr data-f="drive classroom" hidden><td>ポップアップ（Google・Microsoft のログイン）</td><td><code>PopupsAllowedForUrls</code></td><td><span class="pill opt">Google ドライブに保存</span> <span class="pill opt">クラス管理</span></td></tr>
+<tr data-f="device" hidden><td>Web Bluetooth（micro:bit More を Bluetooth でつなぐ）</td><td><code>DefaultWebBluetoothGuardSetting</code></td><td><span class="pill opt">micro:bit などの機器</span></td></tr>
+<tr data-f="device" hidden><td>Web Serial（micro:bit More の USB・スモウルボット S1・Studuino モード・G2S）</td><td><code>DefaultSerialGuardSetting</code><br><code>SerialAskForUrls</code></td><td><span class="pill opt">micro:bit などの機器</span></td></tr>
+<tr data-f="device" hidden><td>WebUSB（micro:bit・micro:bit More のプログラムの書きこみ）</td><td><code>DefaultWebUsbGuardSetting</code><br><code>WebUsbAskForUrls</code></td><td><span class="pill opt">micro:bit などの機器</span></td></tr>
+<tr data-f="camera" hidden><td>カメラ（ビデオモーション・顔認識・Teachable Machine の画像）</td><td><code>VideoCaptureAllowed</code><br><code>VideoCaptureAllowedUrls</code></td><td><span class="pill opt">カメラ・マイク</span></td></tr>
+<tr data-f="camera" hidden><td>マイク（音の録音・Teachable Machine の音）</td><td><code>AudioCaptureAllowed</code><br><code>AudioCaptureAllowedUrls</code></td><td><span class="pill opt">カメラ・マイク</span></td></tr>
+<tr data-f="base"><td>クリップボードの読み取り（Ruby タブ・日本語タブの右クリックの「貼り付け」。Ctrl+V は止めても使えます）</td><td><code>DefaultClipboardSetting</code><br><code>ClipboardAllowedForUrls</code></td><td><span class="pill">必須</span></td></tr>
+</table></div>
+<p class="lbl" data-f="device" hidden>micro:bit（標準）・EV3・BOOST・WeDo 2.0・Go Direct は、パソコンに入れる Scratch Link を使うので、Chromebook では使えません。Chromebook では micro:bit More を使ってください。</p>
+</section>
+
+<section data-group="ms">
+<h2 id="s-ms">5. Microsoft のアカウント</h2>
+<div data-f="classroom" hidden>
+<p>クラス管理の先生が Microsoft のアカウントでログインします。求める権限は openid・profile（サインインとプロフィールの読み取り）だけです。ユーザーがアプリに同意できない設定のときは、スモウルビーに管理者の同意を与えてください。</p>
+<p class="lbl">場所: Microsoft Entra 管理センター › エンタープライズ アプリケーション › 同意とアクセス許可 › ユーザーの同意設定（または、アプリケーションの「アクセス許可」で「管理者の同意を与えます」）<br>アプリケーション（クライアント）ID: <code data-cid="microsoft">__SMALRUBY_MICROSOFT_CLIENT_ID__</code></p>
+</div>
+<p class="lbl" data-none="ms">選んだ機能では、設定は要りません。</p>
+</section>
+
+<section>
+<h2 id="s-mail">6. 管理者へ伝える</h2>
+<p class="lbl">下の文をコピーして、メールに貼ってください。宛先と、学校の名前・あなたの名前を書き足してください。</p>
+<div class="mail">
+<div class="mail-head"><span class="lbl"><b>件名</b> スモウルビーを使うための設定のお願い</span><span class="mail-btns"><button class="btn primary" id="copy" type="button">本文をコピー</button><a class="btn secondary" id="mailto" href="mailto:?subject=%E3%82%B9%E3%83%A2%E3%82%A6%E3%83%AB%E3%83%93%E3%83%BC%E3%82%92%E4%BD%BF%E3%81%86%E3%81%9F%E3%82%81%E3%81%AE%E8%A8%AD%E5%AE%9A%E3%81%AE%E3%81%8A%E9%A1%98%E3%81%84&amp;body=%E3%81%94%E6%8B%85%E5%BD%93%E8%80%85%E6%A7%98%0A%0A%E6%8E%88%E6%A5%AD%E3%81%A7%E3%80%81%E3%83%97%E3%83%AD%E3%82%B0%E3%83%A9%E3%83%9F%E3%83%B3%E3%82%B0%E3%81%AE%E6%95%99%E6%9D%90%E3%80%8C%E3%82%B9%E3%83%A2%E3%82%A6%E3%83%AB%E3%83%93%E3%83%BC%E3%80%8D%EF%BC%88https%3A%2F%2Fsmalruby.app%2F%EF%BC%89%E3%82%92%E4%BD%BF%E3%81%84%E3%81%BE%E3%81%99%E3%80%82%0A%E4%BD%BF%E3%81%86%E6%A9%9F%E8%83%BD%3A%20%E3%82%A8%E3%83%87%E3%82%A3%E3%82%BF%E3%83%BC%E3%83%BB%E3%83%A1%E3%83%83%E3%82%B7%E3%83%A5%0A%0A%E5%AD%A6%E6%A0%A1%E3%81%AE%E3%83%8D%E3%83%83%E3%83%88%E3%83%AF%E3%83%BC%E3%82%AF%E3%82%84%E7%AB%AF%E6%9C%AB%E3%81%AE%E7%AE%A1%E7%90%86%E3%81%A7%E5%88%B6%E9%99%90%E3%82%92%E3%81%8B%E3%81%91%E3%81%A6%E3%81%84%E3%82%8B%E3%81%A8%E3%81%8D%E3%81%AF%E3%80%81%E6%AC%A1%E3%81%AE%E8%A8%AD%E5%AE%9A%E3%82%92%E3%81%8A%E9%A1%98%E3%81%84%E3%81%97%E3%81%BE%E3%81%99%E3%80%82%0A%0A%E2%96%A0%20%E9%80%9A%E4%BF%A1%E3%81%AE%E8%A8%B1%E5%8F%AF%0A%E3%83%BBsmalruby.app%EF%BC%88HTTPS%E3%83%BB443%EF%BC%89%E2%80%A6%20%E3%82%A8%E3%83%87%E3%82%A3%E3%82%BF%E3%83%BC%E3%81%9D%E3%81%AE%E3%82%82%E3%81%AE%0A%E3%83%BBapi.smalruby.app%EF%BC%88HTTPS%E3%83%BB443%EF%BC%89%E2%80%A6%20%E5%85%B1%E9%80%9A%E3%81%AE%20API%EF%BC%88%E3%83%A1%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AE%E3%83%89%E3%83%A1%E3%82%A4%E3%83%B3%E3%81%AE%E6%B1%BA%E5%AE%9A%E3%83%BB%E7%BF%BB%E8%A8%B3%E3%81%A8%E9%9F%B3%E5%A3%B0%E5%90%88%E6%88%90%E3%81%AE%E4%B8%AD%E7%B6%99%E3%83%BBScratch%20%E3%81%AE%E4%BD%9C%E5%93%81%E3%81%AE%E8%AA%AD%E3%81%BF%E8%BE%BC%E3%81%BF%E3%83%BBStuduino%20%E3%81%AE%E6%9B%B8%E3%81%8D%E3%81%93%E3%81%BF%EF%BC%89%0A%E3%83%BBassets.scratch.mit.edu%EF%BC%88HTTPS%E3%83%BB443%EF%BC%89%E2%80%A6%20Scratch%20%E3%81%AE%E3%83%A9%E3%82%A4%E3%83%96%E3%83%A9%E3%83%AA%E3%81%AE%E3%82%B3%E3%82%B9%E3%83%81%E3%83%A5%E3%83%BC%E3%83%A0%E3%83%BB%E8%83%8C%E6%99%AF%E3%83%BB%E9%9F%B3%0A%E3%83%BBcdn.assets.scratch.mit.edu%EF%BC%88HTTPS%E3%83%BB443%EF%BC%89%E2%80%A6%20Scratch%20%E3%81%AE%E3%83%A9%E3%82%A4%E3%83%96%E3%83%A9%E3%83%AA%E3%81%AE%E4%B8%80%E8%A6%A7%E3%81%AE%E5%B0%8F%E3%81%95%E3%81%AA%E7%94%BB%E5%83%8F%0A%E3%83%BBgraphql.api.smalruby.app%EF%BC%88HTTPS%E3%83%BBWebSocket%EF%BC%88wss%EF%BC%89%E3%83%BB443%EF%BC%89%E2%80%A6%20%E3%83%A1%E3%83%83%E3%82%B7%E3%83%A5%E3%81%AE%E9%80%9A%E4%BF%A1%0AWebSocket%EF%BC%88wss%EF%BC%89%E3%81%A8%E6%9B%B8%E3%81%84%E3%81%9F%E3%82%82%E3%81%AE%E3%81%AF%E3%80%81%E5%90%8C%E3%81%98%20443%20%E7%95%AA%E3%81%A7%20WebSocket%20%E3%82%82%E9%80%9A%E3%81%97%E3%81%A6%E3%81%8F%E3%81%A0%E3%81%95%E3%81%84%E3%80%82%0A%0A%E2%96%A0%20Chromebook%E3%83%BBChrome%20%E3%81%AE%E3%83%9D%E3%83%AA%E3%82%B7%E3%83%BC%EF%BC%88%E6%AD%A2%E3%82%81%E3%81%A6%E3%81%84%E3%82%8B%E3%81%A8%E3%81%8D%E3%81%A0%E3%81%91%E3%80%81https%3A%2F%2Fsmalruby.app%20%E3%82%92%E8%A8%B1%E5%8F%AF%E3%81%97%E3%81%A6%E3%81%8F%E3%81%A0%E3%81%95%E3%81%84%EF%BC%89%0A%E3%83%BB%E3%82%AF%E3%83%AA%E3%83%83%E3%83%97%E3%83%9C%E3%83%BC%E3%83%89%E3%81%AE%E8%AA%AD%E3%81%BF%E5%8F%96%E3%82%8A%EF%BC%88Ruby%20%E3%82%BF%E3%83%96%E3%83%BB%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%82%BF%E3%83%96%E3%81%AE%E5%8F%B3%E3%82%AF%E3%83%AA%E3%83%83%E3%82%AF%E3%81%AE%E3%80%8C%E8%B2%BC%E3%82%8A%E4%BB%98%E3%81%91%E3%80%8D%E3%80%82Ctrl%2BV%20%E3%81%AF%E6%AD%A2%E3%82%81%E3%81%A6%E3%82%82%E4%BD%BF%E3%81%88%E3%81%BE%E3%81%99%EF%BC%89%20%E2%80%A6%20DefaultClipboardSetting%E3%83%BBClipboardAllowedForUrls%0A%20%20%E5%A0%B4%E6%89%80%3A%20%E3%83%87%E3%83%90%E3%82%A4%E3%82%B9%20%E2%80%BA%20Chrome%20%E2%80%BA%20%E8%A8%AD%E5%AE%9A%20%E2%80%BA%20%E3%83%A6%E3%83%BC%E3%82%B6%E3%83%BC%E3%81%A8%E3%83%96%E3%83%A9%E3%82%A6%E3%82%B6%0A%0A%E8%A9%B3%E3%81%97%E3%81%8F%E3%81%AF%E6%AC%A1%E3%81%AE%E3%83%9A%E3%83%BC%E3%82%B8%E3%81%AB%E3%81%BE%E3%81%A8%E3%82%81%E3%81%A6%E3%81%84%E3%81%BE%E3%81%99%E3%80%82%0Ahttps%3A%2F%2Fsmalruby.app%2Fschool%2F%0A%0A%E3%82%88%E3%82%8D%E3%81%97%E3%81%8F%E3%81%8A%E9%A1%98%E3%81%84%E3%81%84%E3%81%9F%E3%81%97%E3%81%BE%E3%81%99%E3%80%82">メールを開く</a></span></div>
+<p class="copied" id="copied" aria-live="polite"></p>
+<pre id="mailbody">ご担当者様
+
+授業で、プログラミングの教材「スモウルビー」（https://smalruby.app/）を使います。
+使う機能: エディター・メッシュ
+
+学校のネットワークや端末の管理で制限をかけているときは、次の設定をお願いします。
+
+■ 通信の許可
+・smalruby.app（HTTPS・443）… エディターそのもの
+・api.smalruby.app（HTTPS・443）… 共通の API（メッシュのドメインの決定・翻訳と音声合成の中継・Scratch の作品の読み込み・Studuino の書きこみ）
+・assets.scratch.mit.edu（HTTPS・443）… Scratch のライブラリのコスチューム・背景・音
+・cdn.assets.scratch.mit.edu（HTTPS・443）… Scratch のライブラリの一覧の小さな画像
+・graphql.api.smalruby.app（HTTPS・WebSocket（wss）・443）… メッシュの通信
+WebSocket（wss）と書いたものは、同じ 443 番で WebSocket も通してください。
+
+■ Chromebook・Chrome のポリシー（止めているときだけ、https://smalruby.app を許可してください）
+・クリップボードの読み取り（Ruby タブ・日本語タブの右クリックの「貼り付け」。Ctrl+V は止めても使えます） … DefaultClipboardSetting・ClipboardAllowedForUrls
+  場所: デバイス › Chrome › 設定 › ユーザーとブラウザ
+
+詳しくは次のページにまとめています。
+https://smalruby.app/school/
+
+よろしくお願いいたします。</pre>
+</div>
+</section>
+
+<section>
+<h2 id="s-ask">7. 導入について問い合わせる</h2>
+<div class="info"><span>分からないこと・うまくつながらないときは、フォームから問い合わせてください。</span><a data-ga="ask" class="btn secondary" href="https://docs.google.com/forms/d/e/1FAIpQLSemSOgv8TlJXF6vmFzVm5yUdcNZVMEKBcBcsKHnbW0RFmU3sg/viewform" target="_blank" rel="noopener">導入について問い合わせる<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></div>
+</section>
+</main>
+<footer>このページの内容は、スモウルビーのいまの作りに合わせて更新します。</footer>
+<script>
+(function () {
+var GA_DATA = {"category":"school_setup","actions":["open","scroll","feature","copy","mailto","ask","to_setup"],"pages":["setup","mesh"],"depths":[25,50,75,100],"features":["base","mesh","drive","classroom","rubytee","device","camera","other"],"froms":["entry","network","crumb"],"results":["ok","error"]};
+var gaEvent = (action, fields, data = GA_DATA) => {
+    if (data.actions.indexOf(action) === -1) return null;
+    const f = fields || {};
+    const pick = (list, value) => (list.indexOf(value) !== -1 ? value : undefined);
+    // The picked features in the order of the page, without the editor (it is always picked)
+    const picked = Array.isArray(f.features)
+        ? data.features.filter((id) => id !== 'base' && f.features.indexOf(id) !== -1)
+        : null;
+    return {
+        event: data.category,
+        action,
+        school_page: pick(data.pages, f.school_page),
+        depth: pick(data.depths, f.depth),
+        feature: pick(data.features, f.feature),
+        checked: typeof f.checked === 'boolean' ? f.checked : undefined,
+        features: picked ? picked.join('-') || 'base' : undefined,
+        from: pick(data.froms, f.from),
+        result: pick(data.results, f.result),
+    };
+};
+var FIXED = {"school_page":"setup"};
+var track = function (action, fields) {
+    try {
+        var f = Object.assign({}, fields || {}, FIXED);
+        var ev = gaEvent(action, f, GA_DATA);
+        if (!ev) return;
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push(ev);
+    } catch (e) {
+        // A failure of the measurement must not stop the page
+    }
+};
+window.smalrubySchoolTrack = track;
+track('open');
+var sent = {};
+var depth = function () {
+    var doc = document.documentElement;
+    var seen = ((window.scrollY + window.innerHeight) / Math.max(doc.scrollHeight, 1)) * 100;
+    GA_DATA.depths.forEach(function (d) {
+        if (sent[d] || seen < d - 1) return;
+        sent[d] = true;
+        track('scroll', { depth: d });
+    });
+};
+var waiting = false;
+window.addEventListener('scroll', function () {
+    if (waiting) return;
+    waiting = true;
+    window.requestAnimationFrame(function () { waiting = false; depth(); });
+}, { passive: true });
+window.addEventListener('load', depth);
+document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('[data-ga]');
+    if (a) track(a.dataset.ga, { from: a.dataset.gaFrom });
+});
+})();
+</script>
+<script>
+(function () {
+var MAIL_DATA = {"features":[{"id":"base","name":"エディター","note":"必須"},{"id":"mesh","name":"メッシュ"},{"id":"drive","name":"Google ドライブに保存"},{"id":"classroom","name":"クラス管理"},{"id":"rubytee","name":"ルビティー（AI に相談）"},{"id":"device","name":"micro:bit などの機器"},{"id":"camera","name":"カメラ・マイク"},{"id":"other","name":"そのほか（チュートリアルの動画・不具合の報告など）","label":"そのほか"}],"hosts":[{"hosts":["smalruby.app"],"method":"HTTPS","port":"443","use":"エディターそのもの","f":["base"]},{"hosts":["api.smalruby.app"],"method":"HTTPS","port":"443","use":"共通の API（メッシュのドメインの決定・翻訳と音声合成の中継・Scratch の作品の読み込み・Studuino の書きこみ）","f":["base"]},{"hosts":["assets.scratch.mit.edu"],"method":"HTTPS","port":"443","use":"Scratch のライブラリのコスチューム・背景・音","f":["base"]},{"hosts":["cdn.assets.scratch.mit.edu"],"method":"HTTPS","port":"443","use":"Scratch のライブラリの一覧の小さな画像","f":["base"]},{"hosts":["graphql.api.smalruby.app"],"method":"HTTPS・WebSocket（wss）","port":"443","use":"メッシュの通信","f":["mesh"]},{"hosts":["accounts.google.com"],"method":"HTTPS","port":"443","use":"Google のログイン","f":["drive","classroom"]},{"hosts":["apis.google.com"],"method":"HTTPS","port":"443","use":"Google の API の読み込み","f":["drive"]},{"hosts":["www.googleapis.com"],"method":"HTTPS","port":"443","use":"Google ドライブのファイルの保存・読み込み","f":["drive"]},{"hosts":["docs.google.com"],"method":"HTTPS","port":"443","use":"Google ドライブのファイルを選ぶ画面・意見と問い合わせの Google フォーム","f":["drive","other"]},{"hosts":["content.googleapis.com","*.gstatic.com"],"method":"HTTPS","port":"443","use":"Google の API とログインのボタンが裏で読むもの","f":["drive","classroom"]},{"hosts":["classroom.api.smalruby.app"],"method":"HTTPS","port":"443","use":"クラス管理（クラス・課題・提出・返却）","f":["classroom"]},{"hosts":["smalruby-classroom-submissions.s3.ap-northeast-1.amazonaws.com"],"method":"HTTPS","port":"443","use":"提出した作品と画面の画像・課題の最初の作品","f":["classroom"]},{"hosts":["smalruby-shared-assignments.s3.ap-northeast-1.amazonaws.com"],"method":"HTTPS","port":"443","use":"先生どうしで共有する課題（みんなの課題）","f":["classroom"]},{"hosts":["login.microsoftonline.com"],"method":"HTTPS","port":"443","use":"先生の Microsoft のログイン","f":["classroom"]},{"hosts":["gemini.google.com","chatgpt.com"],"method":"HTTPS","port":"443","use":"学校の生成 AI に相談（生徒が別のタブで開く。先生が URL を決めたときはその宛先。「使わない」にすれば要らない）","f":["classroom"]},{"hosts":["rubytee.api.smalruby.app"],"method":"HTTPS","port":"443","use":"ルビティー（AI に相談）の中継","f":["rubytee"]},{"hosts":["127.0.0.1","device-manager.scratch.mit.edu"],"method":"WebSocket（パソコンの中だけ）","port":"20110・20111","use":"Scratch Link（micro:bit・EV3・BOOST・WeDo 2.0・Go Direct）。外へは出ない。プロキシを通さない（例外）にし、DNS でこの名前が引けるようにする","f":["device"]},{"hosts":["cdn.jsdelivr.net"],"method":"HTTPS","port":"443","use":"顔認識のモデル（smalruby.app から読めないときだけ）","f":["camera"]},{"hosts":["teachablemachine.withgoogle.com","storage.googleapis.com"],"method":"HTTPS","port":"443","use":"Teachable Machine で作ったモデルの読み込み","f":["camera"]},{"hosts":["fast.wistia.com"],"method":"HTTPS","port":"443","use":"チュートリアル（「?」メニュー）の動画","f":["other"]},{"hosts":["bug-report.api.smalruby.app"],"method":"HTTPS","port":"443","use":"プログラムの不具合の報告","f":["other"]},{"hosts":["smalruby-bug-report.s3.ap-northeast-1.amazonaws.com"],"method":"HTTPS","port":"443","use":"不具合の報告に付ける作品と画像","f":["other"]},{"hosts":["projects.scratch.mit.edu"],"method":"HTTPS","port":"443","use":"Scratch の作品を URL で読みこむ","f":["other"]},{"hosts":["smalruby-koshien-web.netlab.jp"],"method":"HTTPS","port":"443","use":"スモウルビー甲子園のテストのページ","f":["other"]}],"google":[{"f":["drive","classroom"],"text":"スモウルビー（OAuth のクライアント）を「信頼できる」にする（または「制限付き」にして、下の権限を許可する）。18 歳未満に指定したユーザー（生徒）は、この設定が無いとログインできません。","where":"セキュリティ › アクセスとデータ管理 › API の制御 › アプリのアクセス制御 › サードパーティ製アプリのアクセスを管理","cid":"google"},{"f":["drive"],"text":"Drive SDK（Drive API）を使えるようにする","where":"アプリ › Google Workspace › ドライブとドキュメント › 機能とアプリケーション › Drive SDK"},{"f":["classroom"],"text":"Classroom API を使えるようにする（Google Classroom に課題を出す先生がいるときだけ）","where":"アプリ › Google Workspace › Classroom › データアクセス › Classroom API"}],"scopes":[{"f":["drive"],"use":"Google ドライブに保存・読み込み","scope":"drive.file（スモウルビーで作った・開いたファイルだけ）"},{"f":["classroom"],"use":"クラス管理の先生のログイン","scope":"ログインだけ（ID トークン）"},{"f":["classroom"],"use":"Google Classroom に課題を出す（先生だけ）","scope":"classroom.courses.readonly・classroom.rosters.readonly・classroom.coursework.students"}],"chrome":[{"f":["drive","classroom"],"text":"ポップアップ（Google・Microsoft のログイン）","policy":"PopupsAllowedForUrls"},{"f":["device"],"text":"Web Bluetooth（micro:bit More を Bluetooth でつなぐ）","policy":"DefaultWebBluetoothGuardSetting"},{"f":["device"],"text":"Web Serial（micro:bit More の USB・スモウルボット S1・Studuino モード・G2S）","policy":"DefaultSerialGuardSetting・SerialAskForUrls"},{"f":["device"],"text":"WebUSB（micro:bit・micro:bit More のプログラムの書きこみ）","policy":"DefaultWebUsbGuardSetting・WebUsbAskForUrls"},{"f":["camera"],"text":"カメラ（ビデオモーション・顔認識・Teachable Machine の画像）","policy":"VideoCaptureAllowed・VideoCaptureAllowedUrls"},{"f":["camera"],"text":"マイク（音の録音・Teachable Machine の音）","policy":"AudioCaptureAllowed・AudioCaptureAllowedUrls"},{"f":["base"],"text":"クリップボードの読み取り（Ruby タブ・日本語タブの右クリックの「貼り付け」。Ctrl+V は止めても使えます）","policy":"DefaultClipboardSetting・ClipboardAllowedForUrls"}],"chromeWhere":"デバイス › Chrome › 設定 › ユーザーとブラウザ","microsoft":{"f":["classroom"],"text":"クラス管理の先生が Microsoft のアカウントでログインします。求める権限は openid・profile（サインインとプロフィールの読み取り）だけです。ユーザーがアプリに同意できない設定のときは、スモウルビーに管理者の同意を与えてください。","where":"Microsoft Entra 管理センター › エンタープライズ アプリケーション › 同意とアクセス許可 › ユーザーの同意設定"},"url":"https://smalruby.app/school/","ask":"「導入について問い合わせる」"};
+var mailBody = (picked, ids, data = MAIL_DATA) => {
+    const on = (item) => item.f.some((f) => picked.indexOf(f) !== -1);
+    const cid = (id) => (id ? id : `${data.url} の${data.ask}からお尋ねください`);
+    const names = data.features.filter((f) => picked.indexOf(f.id) !== -1).map((f) => f.name);
+    const out = [
+        'ご担当者様',
+        '',
+        '授業で、プログラミングの教材「スモウルビー」（https://smalruby.app/）を使います。',
+        `使う機能: ${names.join('・')}`,
+        '',
+        '学校のネットワークや端末の管理で制限をかけているときは、次の設定をお願いします。',
+        '',
+        '■ 通信の許可',
+    ];
+    const seen = {};
+    data.hosts.filter(on).forEach((row) => {
+        row.hosts.forEach((host) => {
+            if (seen[host]) return;
+            seen[host] = true;
+            out.push(`・${host}（${row.method}・${row.port}）… ${row.use}`);
+        });
+    });
+    if (data.hosts.filter(on).some((row) => row.method.indexOf('wss') !== -1)) {
+        out.push('WebSocket（wss）と書いたものは、同じ 443 番で WebSocket も通してください。');
+    }
+    const google = data.google.filter(on);
+    if (google.length) {
+        out.push('', '■ Google の管理コンソール');
+        google.forEach((g) => {
+            out.push(`・${g.text}`, `  場所: ${g.where}`);
+            if (g.cid) {
+                out.push(`  クライアント ID: ${cid(ids.google)}`);
+                const scopes = data.scopes.filter(on).map((s) => `${s.use}: ${s.scope}`);
+                if (scopes.length) out.push(`  求める権限: ${scopes.join(' / ')}`);
+            }
+        });
+    }
+    const chrome = data.chrome.filter(on);
+    if (chrome.length) {
+        out.push('', '■ Chromebook・Chrome のポリシー（止めているときだけ、https://smalruby.app を許可してください）');
+        chrome.forEach((c) => out.push(`・${c.text} … ${c.policy}`));
+        out.push(`  場所: ${data.chromeWhere}`);
+    }
+    if (on(data.microsoft)) {
+        out.push(
+            '',
+            '■ Microsoft のアカウント',
+            `・${data.microsoft.text}`,
+            `  場所: ${data.microsoft.where}`,
+            `  アプリケーション（クライアント）ID: ${cid(ids.microsoft)}`,
+        );
+    }
+    out.push('', '詳しくは次のページにまとめています。', data.url, '', 'よろしくお願いいたします。');
+    return out.join('\n');
+};
+var mailtoUrl = (subject, body) =>
+    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+var noticeClass = (kind) => (kind === 'warn' ? 'copied warn' : 'copied');
+var SUBJECT = "スモウルビーを使うための設定のお願い";
+var all = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+var ids = {};
+all('[data-cid]').forEach(function (el) {
+    var v = el.textContent.trim();
+    if (/^__SMALRUBY_/.test(v)) v = '';
+    ids[el.dataset.cid] = v;
+    if (!v) el.replaceWith("ページの最後の「導入について問い合わせる」からお尋ねください");
+});
+var track = window.smalrubySchoolTrack || function () {};
+var pickedNow = function () { return all('input[name="feature"]:checked').map(function (i) { return i.value; }); };
+var status = document.getElementById('copied');
+var say = function (text, kind) {
+    status.className = noticeClass(kind);
+    status.textContent = text;
+};
+var render = function () {
+    say('');
+    var picked = pickedNow();
+    all('[data-f]').forEach(function (el) {
+        el.hidden = !el.dataset.f.split(' ').some(function (f) { return picked.indexOf(f) !== -1; });
+    });
+    all('[data-none]').forEach(function (el) {
+        el.hidden = all('[data-group="' + el.dataset.none + '"] [data-f]').some(function (r) { return !r.hidden; });
+    });
+    var body = mailBody(picked, ids, MAIL_DATA);
+    document.getElementById('mailbody').textContent = body;
+    document.getElementById('mailto').href = mailtoUrl(SUBJECT, body);
+};
+document.getElementById('features').addEventListener('change', function (e) {
+    var input = e.target;
+    if (input && input.name === 'feature') track('feature', { feature: input.value, checked: input.checked });
+    render();
+});
+document.getElementById('copy').addEventListener('click', function () {
+    var text = document.getElementById('mailbody').textContent;
+    var features = pickedNow();
+    var failed = function () {
+        say('コピーできませんでした。本文を選んでコピーしてください。', 'warn');
+        track('copy', { features: features, result: 'error' });
+    };
+    var copied = navigator.clipboard && navigator.clipboard.writeText(text);
+    if (!copied) return failed();
+    copied.then(function () {
+        say('コピーしました', 'ok');
+        track('copy', { features: features, result: 'ok' });
+    }, failed);
+});
+document.getElementById('mailto').addEventListener('click', function () {
+    say('メールの本文が最後（「よろしくお願いいたします。」）まで入っているかを確かめてください。開かないとき・途中で切れているときは、「本文をコピー」を押して、メールに貼りつけてください。', 'warn');
+    track('mailto', { features: pickedNow() });
+});
+render();
+})();
+</script>
+<script>
+(function () {
+var swipeHintHidden = (scrollWidth, clientWidth) => scrollWidth <= clientWidth;
+var boxes = [].slice.call(document.querySelectorAll('.swipe + .scroll'));
+var fit = function (box) { box.previousElementSibling.hidden = swipeHintHidden(box.scrollWidth, box.clientWidth); };
+boxes.forEach(fit);
+if (!window.ResizeObserver) return;
+var observer = new ResizeObserver(function (entries) {
+    entries.forEach(function (e) { fit(e.target.closest('.scroll')); });
+});
+boxes.forEach(function (box) {
+    observer.observe(box);
+    observer.observe(box.firstElementChild);
+});
+})();
+</script>
+</body>
+</html>

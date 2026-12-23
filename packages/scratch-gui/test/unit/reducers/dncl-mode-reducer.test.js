@@ -5,6 +5,8 @@ import reducer, {
     clearExternalExitDnclModeRequest,
     setJapaneseEditError,
     setCodeTabProblems,
+    requestPaletteRestore,
+    clearPaletteRestoreRequest,
 } from '../../../src/reducers/dncl-mode';
 
 describe('dncl-mode reducer', () => {
@@ -97,6 +99,19 @@ describe('dncl-mode reducer', () => {
         test('should not affect dnclMode', () => {
             const state = reducer({ ...dnclModeInitialState, dnclMode: true }, setCodeTabProblems([]));
             expect(state.dnclMode).toBe(true);
+        });
+    });
+
+    // The Japanese tab left without making anything puts the palette back (textbook-layout.md).
+    describe('requestPaletteRestore', () => {
+        test('should not ask by default', () => {
+            expect(dnclModeInitialState.paletteRestoreRequested).toBe(false);
+        });
+
+        test('should ask and clear the asking', () => {
+            const state = reducer(dnclModeInitialState, requestPaletteRestore());
+            expect(state.paletteRestoreRequested).toBe(true);
+            expect(reducer(state, clearPaletteRestoreRequest()).paletteRestoreRequested).toBe(false);
         });
     });
 

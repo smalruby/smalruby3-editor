@@ -158,6 +158,27 @@ describe('latestPresenceBySeat', () => {
   });
 });
 
+describe('latestPresenceBySeat の movedAt（#4030）', () => {
+  const now = Date.parse('2026-12-10T10:00:00.000Z');
+
+  test('movedAt のある行（一覧から別の課題へ移った前の課題の行）は数えない', () => {
+    expect(latestPresenceBySeat([
+      { classroomId: 'c1', memberId: 'seat-03', lastActiveAt: '2026-12-10T09:30:00.000Z', movedAt: '2026-12-10T09:20:00.000Z' },
+    ], now)).toEqual([]);
+  });
+
+  test('移ったあとに前の行の lastActiveAt が新しくなっても、移った先を返す', () => {
+    expect(latestPresenceBySeat([
+      // 移った先
+      { classroomId: 'c2', memberId: 'seat-03', lastActiveAt: '2026-12-10T09:20:00.000Z' },
+      // 前の課題の画面が verify-session を呼んで lastActiveAt が新しくなった
+      { classroomId: 'c1', memberId: 'seat-03', lastActiveAt: '2026-12-10T09:55:00.000Z', movedAt: '2026-12-10T09:20:00.000Z' },
+    ], now)).toEqual([
+      { seatNumber: 3, classroomId: 'c2', lastActiveAt: '2026-12-10T09:20:00.000Z' },
+    ]);
+  });
+});
+
 describe('todayLessonSortDate（今日の授業にする・#3812）', () => {
   // 2026-12-15 09:00 JST = 2026-12-15T00:00:00Z
   const now = Date.parse('2026-12-15T00:00:00.000Z');
