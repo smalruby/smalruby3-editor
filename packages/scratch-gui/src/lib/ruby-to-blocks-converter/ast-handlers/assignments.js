@@ -121,7 +121,7 @@ const AssignmentHandlers = {
                     kind: 'argumentChange',
                     name: String(name),
                     list: this._listOfParameterRead(varName) !== null,
-                    listNames: this._rubyNamesOfLists(),
+                    ...this._rubyNamesAt(node),
                 },
             );
         }

@@ -339,6 +339,19 @@ describe('an array that gets a value as a variable does', () => {
             4,
             'A に B[i] を追加する',
         ],
+        // Full-width letters and digits, as ja-notation reads them.
+        ['Ａ ＝ [1, 2]\nＡ ＝ Ａ ＋ ［３］', 1, 'A に 3 を追加する'],
+        // An array after the first `+`: the elements are added one by one, not `3 + [4]`.
+        ['A = [1, 2]\nA = A + 3 + [4]', 1, 'A に 3 を追加する'],
+        ['B = [1]\nA = [1, 2]\nA = A + 3 + B', 2, 'A に 3 を追加する'],
+        // `x` is not an array in this function: another function has an array parameter `x`,
+        [
+            '関数 f(x):\n    表示する(x[0])\n関数 g(x):\n    A = [2]\n    A = A + x\nC = [1]\nf(C)\ng(1)',
+            4,
+            'A に x を追加する',
+        ],
+        // or the array `x` is outside of the function.
+        ['関数 f(x):\n    A = [1]\n    A = A + x\nx = [1]\nf(2)', 2, 'A に x を追加する'],
     ])('%j says how to add to the array', async (dncl, row, example) => {
         const errors = await errorsOf(dncl);
         expect(errors).toHaveLength(1);

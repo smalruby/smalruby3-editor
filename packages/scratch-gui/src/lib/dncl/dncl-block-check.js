@@ -126,11 +126,12 @@ const MULTIPLE_ASSIGNMENT_RE = new RegExp(
 );
 
 /**
- * The expressions separated by the commas of an expression that are not in brackets or strings.
+ * The parts of an expression between the separators that are not in brackets or strings.
  * @param {string} code - The expression.
- * @returns {Array<string>} The trimmed expressions.
+ * @param {string} separators - The characters that separate the parts.
+ * @returns {Array<string>} The trimmed parts.
  */
-const splitTopLevelCommas = (code) => {
+const splitTopLevel = (code, separators) => {
     const parts = [];
     let depth = 0;
     let start = 0;
@@ -144,7 +145,7 @@ const splitTopLevelCommas = (code) => {
         const ch = code[i];
         if (ch === '(' || ch === '[') depth++;
         else if (ch === ')' || ch === ']') depth--;
-        else if ((ch === ',' || ch === '，') && depth === 0) {
+        else if (separators.includes(ch) && depth === 0) {
             parts.push(code.substring(start, i).trim());
             start = i + 1;
         }
@@ -153,6 +154,8 @@ const splitTopLevelCommas = (code) => {
     parts.push(code.substring(start).trim());
     return parts;
 };
+
+const splitTopLevelCommas = (code) => splitTopLevel(code, ',，');
 
 const NAME_AT_START_RE = new RegExp(`^${NAME_PATTERN}`, 'u');
 
@@ -321,17 +324,20 @@ const japaneseNameOf = (name) => rubyVariable(name) || name.replace(/^_(?=[A-Z])
 const HALF_WIDTH_SIGNS = { '＋': '+', '＝': '=', '（': '(', '）': ')', '［': '[', '］': ']', '，': ',' };
 
 /**
- * The code with the full-width signs outside the strings made half-width, as ja-notation reads them.
+ * The code with the full-width signs, letters and digits outside the strings made half-width, as
+ * ja-notation reads them.
  * @param {string} code - The code.
  * @returns {string} The code.
  */
-const withHalfWidthSigns = (code) => {
+const withHalfWidth = (code) => {
     let result = '';
     let i = 0;
     while (i < code.length) {
         const end = stringEndAt(code, i);
         if (end === -1) {
-            result += HALF_WIDTH_SIGNS[code[i]] || code[i];
+            result += /[０-９Ａ-Ｚａ-ｚ]/.test(code[i])
+                ? String.fromCharCode(code.charCodeAt(i) - 0xfee0)
+                : HALF_WIDTH_SIGNS[code[i]] || code[i];
             i++;
         } else {
             result += code.substring(i, end);
@@ -341,38 +347,13 @@ const withHalfWidthSigns = (code) => {
     return result;
 };
 
-/**
- * The first term of a `+` chain, and what is after its `+`.
- * @param {string} code - The expression.
- * @returns {{first: string, rest: ?string}} The trimmed code (`rest` is null without a `+`).
- */
-const splitFirstPlus = (code) => {
-    let depth = 0;
-    let i = 0;
-    while (i < code.length) {
-        const end = stringEndAt(code, i);
-        if (end !== -1) {
-            i = end;
-            continue;
-        }
-        const ch = code[i];
-        if (ch === '(' || ch === '[') depth++;
-        else if (ch === ')' || ch === ']') depth--;
-        else if (ch === '+' && depth === 0) {
-            return { first: code.substring(0, i).trim(), rest: code.substring(i + 1).trim() };
-        }
-        i++;
-    }
-    return { first: code.trim(), rest: null };
-};
-
 const ASSIGNMENT_RE = new RegExp(`^(${NAME_PATTERN})\\s*(←|\\+=|=(?!=))\\s*(.+)$`, 'u');
 
 /**
  * How to add to an array what a line adds to it with `+` or `+=`, as the converter does not make a
  * block of it: `A = A + 3` and `A = A + [3, 4]` → `A に 3 を追加する`, `A = A + B` with an array B →
  * `A に B[i] を追加する` (the elements are added one by one; `i` does not depend on whether the index
- * starts with 0 or 1).
+ * starts with 0 or 1). A chain with an array in it (`A = A + 3 + [4]`) is told with its first term.
  * @param {string} line - A line of the Japanese.
  * @param {string} name - The Japanese name of the array.
  * @param {Array<string>} arrayNames - The Japanese names of the arrays of the program.
@@ -381,24 +362,23 @@ const ASSIGNMENT_RE = new RegExp(`^(${NAME_PATTERN})\\s*(←|\\+=|=(?!=))\\s*(.+
  *     and an array in an array, which has no block).
  */
 const arrayAddExample = (line, name, arrayNames) => {
-    const match = withHalfWidthSigns(jaCodeOfLine(line)).match(ASSIGNMENT_RE);
+    const match = withHalfWidth(jaCodeOfLine(line)).match(ASSIGNMENT_RE);
     if (!match || match[1] !== name) return null;
-    let added = match[3];
-    if (match[2] !== '+=') {
-        const { first, rest } = splitFirstPlus(added);
-        if (first !== name) return null;
-        added = rest;
-    }
-    if (!added) return null;
-    const { first } = splitFirstPlus(added);
+    const terms = splitTopLevel(match[3], '+');
+    if (match[2] !== '+=' && terms.shift() !== name) return null;
+    if (terms.length === 0 || terms.includes('')) return null;
     const example = (value) => `${name} に ${value} を追加する`;
+    if (!terms.some((term) => term.startsWith('[') || arrayNames.includes(term))) {
+        return { example: example(terms.join(' + ')), addsArray: false };
+    }
+    const [first] = terms;
     if (arrayNames.includes(first)) return { example: example(`${first}[i]`), addsArray: true };
     if (first.startsWith('[')) {
         const elements = arrayLiteralElements(first);
         if (!elements || elements.length === 0 || elements[0].startsWith('[')) return null;
         return { example: example(elements[0]), addsArray: true };
     }
-    return { example: example(added), addsArray: false };
+    return { example: example(first), addsArray: true };
 };
 
 /**
@@ -409,9 +389,14 @@ const arrayAddExample = (line, name, arrayNames) => {
  * @returns {object} The error.
  */
 const withDetailId = (err, line) => {
-    const { kind, listNames, list, listLine, variableLine } = err.detail;
+    const { kind, listNames, parameters, list, listLine, variableLine } = err.detail;
     const name = japaneseNameOf(err.detail.name);
-    const add = arrayAddExample(line, name, listNames.map(japaneseNameOf));
+    // A parameter `x` hides the `x` outside of the function (the Ruby has two names: `x` and `@x`).
+    const hidden = parameters.map(japaneseNameOf);
+    const arrayNames = listNames
+        .filter((rubyName) => parameters.includes(rubyName) || !hidden.includes(japaneseNameOf(rubyName)))
+        .map(japaneseNameOf);
+    const add = arrayAddExample(line, name, arrayNames);
     if (kind === 'argumentChange') {
         return list && add
             ? { ...err, id: ARRAY_ADD_ERROR_ID, name, example: add.example }

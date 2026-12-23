@@ -640,26 +640,35 @@ const VariableUtils = {
                 LIST_LINE: listLine,
                 VARIABLE_LINE: variableLine,
             }),
-            { kind: 'variableAndList', name, listLine, variableLine, listNames: this._rubyNamesOfLists() },
+            { kind: 'variableAndList', name, listLine, variableLine, ...this._rubyNamesAt(node) },
         );
     },
 
     /**
-     * The Ruby names the code uses as lists, for the `detail` of an error: `@a` / `$a`, and the
-     * parameters of the methods that get an array.
-     * @returns {Array<string>} The names.
+     * The Ruby names at a node, for the `detail` of an error: the lists (`@a` / `$a` the code uses as
+     * lists, and the parameters of the method around the node that get an array), and all the parameters
+     * of that method. The parameters of the other methods are other variables, even with the same name.
+     * @param {?object} node - The prism node of the error.
+     * @returns {{listNames: Array<string>, parameters: Array<string>}} The names.
      */
-    _rubyNamesOfLists() {
+    _rubyNamesAt(node) {
         const analysis = this._variableAnalysis();
-        if (!analysis) return [];
+        if (!analysis) return { listNames: [], parameters: [] };
         const { uses } = analysis.variables;
-        const names = Object.keys(uses).filter((name) => uses[name].list);
-        analysis.procedures.definitions.forEach(({ name, requireds }) => {
-            this._listParameterIndexes(name).forEach((index) => {
-                if (index < requireds.length) names.push(String(requireds[index]));
-            });
+        const listNames = Object.keys(uses).filter((name) => uses[name].list);
+        const startOf = ({ location }) => location.startOffset;
+        const definition =
+            node &&
+            analysis.procedures.definitions.find(
+                ({ node: def }) =>
+                    startOf(def) <= startOf(node) && startOf(node) < startOf(def) + def.location.length,
+            );
+        if (!definition) return { listNames, parameters: [] };
+        const { name, requireds, optionals } = definition;
+        this._listParameterIndexes(name).forEach((index) => {
+            if (index < requireds.length) listNames.push(requireds[index]);
         });
-        return names;
+        return { listNames, parameters: [...requireds, ...optionals] };
     },
 
     /**
