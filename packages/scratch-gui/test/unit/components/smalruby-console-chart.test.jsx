@@ -125,6 +125,49 @@ describe('ConsoleChart', () => {
         });
     });
 
+    describe('the room on the left for the numbers of the axis', () => {
+        // jsdom does not lay out text: a digit is about 6.2 wide at the 11px of `.chart-picture text`.
+        const DIGIT_WIDTH = 6.2;
+        const drawAxis = (chart) => {
+            renderChart({ name: 'kion', skipped: 0, step: 1, ...chart });
+            const picture = screen.getByTestId('smalruby-console-chart').querySelector('svg');
+            const lines = Array.from(picture.querySelectorAll('line'));
+            const vertical = lines.find((line) => line.getAttribute('x1') === line.getAttribute('x2'));
+            const axisX = Number(vertical.getAttribute('x1'));
+            const numbers = Array.from(picture.querySelectorAll('text[text-anchor="end"]')).filter(
+                (t) => Number(t.getAttribute('x')) < axisX,
+            );
+            return { axisX, numbers, picture };
+        };
+
+        test.each([
+            ['a bar chart', { type: 'bar', values: [-10000, 5000], count: 2 }, '-10000'],
+            ['a bar chart with decimals', { type: 'bar', values: [-12.34, 3.5], count: 2 }, '-12.34'],
+            ['a line chart', { type: 'line', values: [-10000, 5000], count: 2 }, '-10000'],
+            [
+                'a frequency distribution',
+                { type: 'histogram', bins: [{ from: 1, to: 2, count: 200000 }], binWidth: 1, count: 200000 },
+                '200000',
+            ],
+        ])('is wide enough not to cut off a long number of %s', (_name, chart, longest) => {
+            const { numbers } = drawAxis(chart);
+            const number = numbers.find((t) => t.textContent === longest);
+            expect(Number(number.getAttribute('x')) - longest.length * DIGIT_WIDTH).toBeGreaterThanOrEqual(0);
+        });
+
+        test('moves the bars with the axis, up to the same right end', () => {
+            const { axisX, picture } = drawAxis({ type: 'bar', values: [-10000, 5000], count: 2 });
+            const bars = Array.from(picture.querySelectorAll('rect[data-count]'));
+            const last = bars[1];
+            expect(Number(bars[0].getAttribute('x'))).toBeCloseTo(axisX + 1);
+            expect(Number(last.getAttribute('x')) + Number(last.getAttribute('width'))).toBeCloseTo(353);
+        });
+
+        test('stays the same for short numbers', () => {
+            expect(drawAxis({ type: 'bar', values: [-3, 2, 5], count: 3 }).axisX).toBe(32);
+        });
+    });
+
     test('tells how many values are not numbers, and when there is nothing to draw', () => {
         renderChart({ ...HISTOGRAM, bins: [], count: 0, skipped: 2 });
         const chart = screen.getByTestId('smalruby-console-chart');

@@ -11,12 +11,15 @@ import styles from './smalruby-console.css';
 
 const WIDTH = 360;
 const HEIGHT = 200;
-// The room on the left for the numbers of the axis, and below for the labels.
+// The least room on the left for the numbers of the axis (see leftFor), and the room below for the labels.
 const LEFT = 32;
+// The room between the numbers of the axis and the axis.
+const NUMBER_GAP = 4;
+// The width of a digit of the numbers (11px), a little wide as the font differs by the computer.
+const DIGIT_WIDTH = 6.5;
 const BOTTOM = 24;
 const TOP = 10;
 const RIGHT = 6;
-const PLOT_WIDTH = WIDTH - LEFT - RIGHT;
 const PLOT_HEIGHT = HEIGHT - BOTTOM - TOP;
 // Up to this many labels under the bars (more would overlap): every n-th is written.
 const MAX_LABELS = 16;
@@ -74,6 +77,15 @@ const chartListName = (name) => japaneseName(String(name));
 const label = (n) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
 
 /**
+ * The room on the left that the numbers of the axis need: a long one would lose its first letters,
+ * and `-12.34` without its sign reads as another number.
+ * @param {...string} numbers - The numbers on the left.
+ * @returns {number} The x of the vertical axis.
+ */
+const leftFor = (...numbers) =>
+    Math.max(LEFT, Math.max(...numbers.map((number) => number.length)) * DIGIT_WIDTH + NUMBER_GAP);
+
+/**
  * Where a value is drawn, from the top of the picture.
  * @param {number} value - The value.
  * @param {number} min - The value at the bottom.
@@ -85,27 +97,28 @@ const valueY = (value, min, max) => TOP + PLOT_HEIGHT - (PLOT_HEIGHT * (value - 
 /**
  * The axes and the least and greatest numbers on the left.
  * @param {object} props - The props.
+ * @param {number} props.left - The x of the vertical axis.
  * @param {string} props.max - The label at the top.
  * @param {string} props.min - The label at the bottom.
  * @param {number} [props.zeroY] - Where 0 is, when the horizontal axis is drawn there and not at the bottom.
  * @returns {React.ReactElement} The axes.
  */
-const Axes = ({ max, min, zeroY = TOP + PLOT_HEIGHT }) => {
+const Axes = ({ left, max, min, zeroY = TOP + PLOT_HEIGHT }) => {
     const maxY = TOP + 8;
     const minY = TOP + PLOT_HEIGHT;
     const zeroTextY = zeroY + 4;
     return (
         <g className={styles.chartAxis}>
-            <line x1={LEFT} x2={WIDTH} y1={zeroY} y2={zeroY} />
-            <line x1={LEFT} x2={LEFT} y1={TOP} y2={TOP + PLOT_HEIGHT} />
-            <text textAnchor="end" x={LEFT - 4} y={maxY}>
+            <line x1={left} x2={WIDTH} y1={zeroY} y2={zeroY} />
+            <line x1={left} x2={left} y1={TOP} y2={TOP + PLOT_HEIGHT} />
+            <text textAnchor="end" x={left - NUMBER_GAP} y={maxY}>
                 {max}
             </text>
-            <text textAnchor="end" x={LEFT - 4} y={minY}>
+            <text textAnchor="end" x={left - NUMBER_GAP} y={minY}>
                 {min}
             </text>
             {zeroTextY - maxY >= NUMBER_HEIGHT && minY - zeroTextY >= NUMBER_HEIGHT ? (
-                <text textAnchor="end" x={LEFT - 4} y={zeroTextY}>
+                <text textAnchor="end" x={left - NUMBER_GAP} y={zeroTextY}>
                     {'0'}
                 </text>
             ) : null}
@@ -114,6 +127,7 @@ const Axes = ({ max, min, zeroY = TOP + PLOT_HEIGHT }) => {
 };
 
 Axes.propTypes = {
+    left: PropTypes.number.isRequired,
     max: PropTypes.string.isRequired,
     min: PropTypes.string.isRequired,
     zeroY: PropTypes.number,
@@ -123,19 +137,20 @@ Axes.propTypes = {
  * Bars from 0 (up, or down for a negative value), one for each value, with a label under some.
  * @param {object} props - The props.
  * @param {Array<{value: number, label: string}>} props.bars - The bars.
+ * @param {number} props.left - The x of the vertical axis.
  * @param {number} props.max - The value at the top (0 or more).
  * @param {number} [props.min] - The value at the bottom (0 or less).
  * @returns {React.ReactElement} The bars.
  */
-const Bars = ({ bars, max, min = 0 }) => {
-    const width = PLOT_WIDTH / Math.max(1, bars.length);
+const Bars = ({ bars, left, max, min = 0 }) => {
+    const width = (WIDTH - left - RIGHT) / Math.max(1, bars.length);
     const every = Math.ceil(bars.length / MAX_LABELS);
     return (
         <g>
             {bars.map((bar, i) => {
                 const top = valueY(Math.max(0, bar.value), min, max);
                 const bottom = valueY(Math.min(0, bar.value), min, max);
-                const x = LEFT + i * width;
+                const x = left + i * width;
                 return (
                     // The bars are in the order of the data, which does not change.
                     <g key={i}>
@@ -168,6 +183,7 @@ const Bars = ({ bars, max, min = 0 }) => {
 
 Bars.propTypes = {
     bars: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.number, label: PropTypes.string })).isRequired,
+    left: PropTypes.number.isRequired,
     max: PropTypes.number.isRequired,
     min: PropTypes.number,
 };
@@ -186,10 +202,11 @@ const ChartPicture = ({ chart, title }) => {
             value: b.count,
             label: chart.binWidth === 1 && Number.isInteger(b.from) ? label(b.from) : `${label(b.from)}〜`,
         }));
+        const left = leftFor(String(max));
         return (
             <svg aria-label={title} className={styles.chartPicture} role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-                <Axes max={String(max)} min="0" />
-                <Bars bars={bars} max={max} />
+                <Axes left={left} max={String(max)} min="0" />
+                <Bars bars={bars} left={left} max={max} />
             </svg>
         );
     }
@@ -199,23 +216,25 @@ const ChartPicture = ({ chart, title }) => {
         const max = Math.max(0, ...values);
         const min = Math.min(0, ...values);
         const bars = values.map((value, i) => ({ value, label: String(i * step + 1) }));
+        const left = leftFor(label(max), label(min));
         return (
             <svg aria-label={title} className={styles.chartPicture} role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-                <Axes max={label(max)} min={label(min)} zeroY={valueY(0, min, max)} />
-                <Bars bars={bars} max={max} min={min} />
+                <Axes left={left} max={label(max)} min={label(min)} zeroY={valueY(0, min, max)} />
+                <Bars bars={bars} left={left} max={max} min={min} />
             </svg>
         );
     }
     const max = Math.max(...values);
     const min = Math.min(0, ...values);
-    const sx = PLOT_WIDTH / Math.max(1, values.length - 1);
-    const xOf = (i) => LEFT + i * sx;
+    const left = leftFor(label(max), label(min));
+    const sx = (WIDTH - left - RIGHT) / Math.max(1, values.length - 1);
+    const xOf = (i) => left + i * sx;
     const yOf = (v) => valueY(v, min, max);
     const points = values.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
     return (
         <svg aria-label={title} className={styles.chartPicture} role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-            <Axes max={label(max)} min={label(min)} />
-            <text className={styles.chartLabel} x={LEFT} y={TOP + PLOT_HEIGHT + 14}>
+            <Axes left={left} max={label(max)} min={label(min)} />
+            <text className={styles.chartLabel} x={left} y={TOP + PLOT_HEIGHT + 14}>
                 {'1'}
             </text>
             <text className={styles.chartLabel} textAnchor="end" x={WIDTH - RIGHT} y={TOP + PLOT_HEIGHT + 14}>
