@@ -164,7 +164,7 @@ module は、本体の行（`structure.statements`）だけを分析で決め、
 - 素のリテラルの行を代入に変える（P18。`_convertBareLiterals`）、トップレベルの印（`_markTopLevelBlocks`。残ったシンボル・値はここで断る）、`ruby_*` ブロックを断る（P17）と拡張機能の ID を集める（`_rejectRubyBlocksAndCollectExtensions`）
 - 使われなかったハッシュの変数を消す、同じ名前の変数とリストを断る、`$_symbols_` リストを作る（P7）
 - ソースのコメントをブロックに結びつける（P14）
-- `target-applier.js` でスプライト（ステージ）へ書きこむのは仕上げのあと、呼び出し側が `apply()`（`applyTargetBlocks`）を呼んだとき（書きこみの途中で失敗したら戻す）
+- `target-applier.js` でスプライト（ステージ）へ書きこむのは仕上げのあと、呼び出し側が `apply()`（`applyTargetBlocks`）を呼んだとき（書きこみの途中で失敗したら戻す）。`$_symbols_` リストにシンボルの名前を入れるのもこのとき（P7。`_applySymbolNames`）
 
 ## 段ごとの部品
 
