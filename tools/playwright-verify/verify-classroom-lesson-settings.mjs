@@ -104,6 +104,8 @@ const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
+// Without this the call reaches the real API on a branch preview (BASE=...), and its 401 signs the teacher out.
+await page.route('**/classroom-groups/g1/presence', (r) => r.fulfill({ json: { seats: [] } }));
 await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>
     r.fulfill({
