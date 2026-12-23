@@ -3,7 +3,6 @@ import {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
-    hideSmalrubyConsoleOfUntouchedVisit,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
@@ -176,20 +175,20 @@ describe('hideSmalrubyConsole', () => {
         expect(dispatch).toHaveBeenCalledWith(resetSmalrubyConsole());
     });
 
-    test('with the koshien practice game, keeps that the user hid the console (#4435)', () => {
+    test('with the koshien practice game, hides only the console the Japanese tab showed (#4732)', () => {
         const dispatch = jest.fn();
-        hideSmalrubyConsole(dispatch, { keepHiddenByUser: true });
-        expect(dispatch).toHaveBeenCalledWith(resetSmalrubyConsole({ keepHiddenByUser: true }));
-        expect(dispatch.mock.calls[0][0]).toMatchObject({ keepHiddenByUser: true });
+        hideSmalrubyConsole(dispatch, { koshienGame: true });
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(hideDefaultSmalrubyConsole());
     });
 });
 
 // The Japanese tab left without making anything (docs/design-system/textbook-layout.md) gives the usual mode back.
 // With the koshien practice game, the console the person showed or closed is kept (docs/design-system/code-tab.md).
-describe('hideSmalrubyConsoleOfUntouchedVisit', () => {
+describe('hideSmalrubyConsole when the Japanese tab is left without making anything', () => {
     const leave = (state, options) => {
         let next = state;
-        hideSmalrubyConsoleOfUntouchedVisit((action) => {
+        hideSmalrubyConsole((action) => {
             next = smalrubyConsoleReducer(next, action);
         }, options);
         return next;
@@ -215,6 +214,72 @@ describe('hideSmalrubyConsoleOfUntouchedVisit', () => {
     test('keeps the console the person closed closed in the next Japanese tab, with the practice game (#4435)', () => {
         const state = leave(closedByPerson(), { koshienGame: true });
         expect(smalrubyConsoleReducer(state, showSmalrubyConsoleByDefault()).visible).toBe(false);
+    });
+});
+
+// The console while the person moves between the tabs, as containers/ruby-tab.jsx does it: the console shown by
+// default follows the tab, and the Ruby tab hides the console (docs/design-system/code-tab.md「タブを移ったとき」).
+describe('the console when the person moves between the tabs', () => {
+    const makeEditor = ({ koshienGame }) => {
+        let state = smalrubyConsoleInitialState;
+        let shownBefore = false;
+        let dnclMode = false;
+        const dispatch = (action) => {
+            state = smalrubyConsoleReducer(state, action);
+        };
+        return {
+            pressButton: () => dispatch(toggleSmalrubyConsole()),
+            openTab: (activeTabIndex) => {
+                if (activeTabIndex === JAPANESE_TAB_INDEX) dnclMode = true;
+                if (activeTabIndex === RUBY_TAB_INDEX) dnclMode = false;
+                const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({
+                    dnclMode,
+                    activeTabIndex,
+                    koshienGame,
+                });
+                const action = defaultSmalrubyConsoleAction({ showsConsoleByDefault, shownBefore, koshienGame });
+                shownBefore = showsConsoleByDefault;
+                if (action === 'show') showSmalrubyConsole(dispatch);
+                if (action === 'hideDefault') hideDefaultSmalrubyConsoleForKoshien(dispatch);
+                if (activeTabIndex === RUBY_TAB_INDEX) hideSmalrubyConsole(dispatch, { koshienGame });
+                return state.visible;
+            },
+        };
+    };
+
+    test('with the practice game, the console opened with `>_` stays in every tab (#4732)', () => {
+        const editor = makeEditor({ koshienGame: true });
+        editor.openTab(BLOCKS_TAB_INDEX);
+        editor.pressButton();
+        const tabs = [RUBY_TAB_INDEX, BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX, COSTUMES_TAB_INDEX];
+        expect(tabs.map(editor.openTab)).toEqual([true, true, true, true, true]);
+    });
+
+    test('with the practice game, the Ruby tab hides the console the Japanese tab showed', () => {
+        const editor = makeEditor({ koshienGame: true });
+        const tabs = [JAPANESE_TAB_INDEX, RUBY_TAB_INDEX, JAPANESE_TAB_INDEX];
+        expect(tabs.map(editor.openTab)).toEqual([true, false, true]);
+    });
+
+    test('with the practice game, the console the person closed stays closed through the Ruby tab (#4435)', () => {
+        const editor = makeEditor({ koshienGame: true });
+        editor.openTab(JAPANESE_TAB_INDEX);
+        editor.pressButton();
+        const tabs = [RUBY_TAB_INDEX, BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX];
+        expect(tabs.map(editor.openTab)).toEqual([false, false, false]);
+    });
+
+    test('without the practice game, the Ruby tab gives the stage back and forgets what the person did', () => {
+        const editor = makeEditor({ koshienGame: false });
+        editor.openTab(BLOCKS_TAB_INDEX);
+        editor.pressButton();
+        expect([RUBY_TAB_INDEX, BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX].map(editor.openTab)).toEqual([
+            false,
+            false,
+            true,
+        ]);
+        editor.pressButton();
+        expect([RUBY_TAB_INDEX, JAPANESE_TAB_INDEX].map(editor.openTab)).toEqual([false, true]);
     });
 });
 

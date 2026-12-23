@@ -93,17 +93,6 @@ const loadSmalrubyConsoleExtension = (vm) => {
 };
 
 /**
- * Show the stage again in place of the console (the Ruby tab). The next Japanese tab
- * shows the console again, even if the user hid it, except with the koshien practice game (#4435).
- * @param {Function} dispatch - The Redux dispatch.
- * @param {object} [options] - The options.
- * @param {boolean} [options.keepHiddenByUser] - Keep that the user hid the console (`resetSmalrubyConsole`).
- */
-const hideSmalrubyConsole = (dispatch, options) => {
-    dispatch(resetSmalrubyConsole(options));
-};
-
-/**
  * Hide the console the Japanese tab showed, so that the koshien practice game (or the stage the person chose,
  * or the console opened with `>_`) is back when the Japanese tab is left (#3741).
  * @param {Function} dispatch - The Redux dispatch.
@@ -113,20 +102,22 @@ const hideDefaultSmalrubyConsoleForKoshien = (dispatch) => {
 };
 
 /**
- * The console when the Japanese tab was left without making anything and the usual mode comes back
- * (docs/design-system/textbook-layout.md): the stage is shown again, as the Ruby tab does. With the koshien practice
- * game, only the console the Japanese tab showed is hidden: the console the person opened with `>_` stays, and the
- * console the person closed stays closed (#3741, #4435, docs/design-system/code-tab.md「タブを移ったとき」).
+ * Show the stage again in place of the console: the Ruby tab, and the Japanese tab left without making anything
+ * (the usual mode comes back, docs/design-system/textbook-layout.md). The next Japanese tab shows the console
+ * again, even if the user hid it. With the koshien practice game, the Ruby tab is one of the tabs of the game and
+ * the right column follows what the person did: only the console the Japanese tab showed is hidden, the console the
+ * person opened with `>_` stays, and the console the person closed stays closed (#3741, #4435, #4732,
+ * docs/design-system/code-tab.md「タブを移ったとき」).
  * @param {Function} dispatch - The Redux dispatch.
  * @param {object} [options] - The options.
  * @param {boolean} [options.koshienGame] - Whether the koshien practice game can be the right column (the
  *     extension is loaded, not in the Studuino mode).
  */
-const hideSmalrubyConsoleOfUntouchedVisit = (dispatch, { koshienGame = false } = {}) => {
+const hideSmalrubyConsole = (dispatch, { koshienGame = false } = {}) => {
     if (koshienGame) {
         hideDefaultSmalrubyConsoleForKoshien(dispatch);
     } else {
-        hideSmalrubyConsole(dispatch);
+        dispatch(resetSmalrubyConsole());
     }
 };
 
@@ -149,7 +140,6 @@ export {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
-    hideSmalrubyConsoleOfUntouchedVisit,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
