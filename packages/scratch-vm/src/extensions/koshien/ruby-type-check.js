@@ -37,6 +37,14 @@ const RubyKind = {
 const NUMBER_FIELD_ZERO = /^[\s+\-.]*$/;
 
 /**
+ * The marker the conversion puts on each "join" made from a string interpolation
+ * (`"#{x}:#{y}"`). The generated Ruby is the interpolation again, and `#{ }` makes text
+ * of any value, so Ruby never stops there.
+ * @type {string}
+ */
+const INTERPOLATION_MARKER = '@ruby:interpolation';
+
+/**
  * Tell the kind a value has in the generated Ruby.
  * @param {*} value - the value Scratch passes to the block.
  * @param {string} slot - 'text' (an input of "join") or 'number' (an input of "+ - * /").
@@ -163,10 +171,11 @@ const checkArithmetic = (op, args) => {
 
 /**
  * The Scratch blocks checked while the practice game runs, with their checks.
- * @type {Array<{opcode: string, check: function(object): ?string}>}
+ * A block that has the `exemptMarker` in its comment is not stopped.
+ * @type {Array<{opcode: string, check: function(object): ?string, exemptMarker: ?string}>}
  */
 const CHECKED_OPERATORS = [
-    { opcode: 'operator_join', check: checkJoin },
+    { opcode: 'operator_join', check: checkJoin, exemptMarker: INTERPOLATION_MARKER },
     { opcode: 'operator_add', check: (args) => checkArithmetic('+', args) },
     { opcode: 'operator_subtract', check: (args) => checkArithmetic('-', args) },
     { opcode: 'operator_multiply', check: (args) => checkArithmetic('*', args) },
