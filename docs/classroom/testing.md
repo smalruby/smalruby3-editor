@@ -704,13 +704,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-reuse-copy-{classroomId}` | button | このクラスに複製 |
 | `classroom-tab-description` | button | 課題詳細の「説明」タブ（新しく作った課題の初回のみアクティブ。それ以外は `classroom-tab-members` が既定） |
 | `classroom-description-editor` | div | 説明タブの課題編集フォーム（埋め込み） |
-| `classroom-assignment-editor-hint` | p | フォームの最上段の案内 1 行（スターターの有無で文言が変わる） |
+| `classroom-assignment-editor-hint` | p | フォームの最上段の案内 1 行（レッスン・スターターの有無で文言が変わる） |
 | `classroom-description-preview` | div | 右ペインの生徒視点プレビュー |
 | `classroom-description-preview-body` | div | プレビュー本文（テキスト+画像） |
 | `classroom-description-preview-text` | div | プレビューのページ本文（生徒の課題パネルと同じ書式） |
 | `classroom-description-preview-empty` | p | どのページも空のときの 1 行「ページを書くとここに出ます」（本文・ページ送り・「参加したとき」の代わり） |
 | `classroom-description-preview-prev` / `-next` | button | プレビューのページ送り |
-| `classroom-description-preview-start` | div | プレビュー下の「参加したとき: …」（スターターの有無で文言が変わる） |
+| `classroom-description-preview-start` | div | プレビュー下の「参加したとき: …」（レッスン・スターターの有無で文言が変わる） |
 | `classroom-description-preview-lesson` | div | プレビュー下のゴールのカードの入れ物（レッスンを紐付けたときだけ） |
 | `classroom-description-preview-goal` | section | 生徒に出るのと同じゴールのカード（中は `-count` / `-lessons` / `-next`。保存前の設定で出す） |
 | `classroom-avatar-email` | span | アカウントメニュー内のユーザーメール（OIDC トークンに email がある場合のみ。旧 `classroom-teacher-email` は廃止） |

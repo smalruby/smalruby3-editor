@@ -840,6 +840,9 @@ export default {
         '参加したとき: ボタンでスターターから始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
     'gui.classroom.teacherDetail.previewStartNone':
         '参加したとき: いまの作品のまま始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
+    'gui.classroom.teacherDetail.previewStartLesson': '参加したとき: 「はじめる」ボタンでレッスン表を開きます',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        '参加したとき: 「はじめる」ボタンでレッスン表を開きます（スターターは「ほかの始め方」から開けます）',
     'gui.classroom.continueChoice.starterDetail': '先生が用意した作品から作る',
     'gui.classroom.continueChoice.keep': 'いまの作品のまま始める',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -851,6 +854,8 @@ export default {
         '生徒が参加コードで参加すると、このページが表示され、ボタンでスタータープロジェクトから始めます。',
     'gui.classroom.assignmentEditor.hintNoStarter':
         '生徒が参加コードで参加すると、このページが表示され、いまの作品のまま始めます。',
+    'gui.classroom.assignmentEditor.hintLesson':
+        '生徒が参加コードで参加すると、このページが表示され、「はじめる」ボタンでレッスン表を開きます。',
     'gui.classroom.assignmentEditor.pageNumber': 'ページ {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'このページの説明を書きます（数行程度）',
     'gui.classroom.assignmentEditor.formatHint':
