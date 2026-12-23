@@ -1,5 +1,7 @@
 import FuriganaAnnotator from '../../../src/lib/furigana-annotator';
+import { courseLessons, findCourse, localizeCode } from '../../../src/lib/lessons/courses';
 import { loadPrism } from '../../../src/lib/prism-parser';
+import KoshienConverter from '../../../src/lib/ruby-to-blocks-converter/koshien';
 
 describe('FuriganaAnnotator', () => {
     let prism;
@@ -1404,6 +1406,14 @@ describe('FuriganaAnnotator', () => {
         });
     });
 
+    describe('split', () => {
+        test.each(['"8:9".split(":")', '$goal.split(":")', 'koshien.goal.split(":")'])('%s → 分ける', (code) => {
+            const labels = labelsAt(annotate(code), 1);
+            expect(labels).toContain('分ける');
+            expect(labels).toContain('文字列「:」');
+        });
+    });
+
     describe('koshien extension (predefined receiver)', () => {
         test('koshien receiver → スモウルビー甲子園', () => {
             expect(labelsAt(annotate('koshien.turn_over'), 1)).toContain('スモウルビー甲子園');
@@ -1435,6 +1445,89 @@ describe('FuriganaAnnotator', () => {
             expect(labels).toContain('マップエリア');
             expect(labels).toContain('x:-1,y:3');
         });
+
+        // The labels say what the block says: "[TARGET] の [COORDINATE]" and so on
+        test.each([
+            ['koshien.player', 'プレイヤーの座標'],
+            ['koshien.player_x', 'プレイヤーのx座標'],
+            ['koshien.player_y', 'プレイヤーのy座標'],
+            ['koshien.goal', 'ゴールの座標'],
+            ['koshien.goal_x', 'ゴールのx座標'],
+            ['koshien.goal_y', 'ゴールのy座標'],
+            ['koshien.other_player', '対戦キャラクターの座標'],
+            ['koshien.other_player_x', '対戦キャラクターのx座標'],
+            ['koshien.other_player_y', '対戦キャラクターのy座標'],
+            ['koshien.enemy', '妨害キャラクターの座標'],
+            ['koshien.enemy_x', '妨害キャラクターのx座標'],
+            ['koshien.enemy_y', '妨害キャラクターのy座標'],
+        ])('%s → %s', (code, label) => {
+            expect(labelsAt(annotate(code), 1)).toEqual(['スモウルビー甲子園', label]);
+        });
+
+        test('koshien.when_connect_game(name: "player1") do → ゲームサーバへ接続する', () => {
+            const labels = labelsAt(annotate('koshien.when_connect_game(name: "player1") do\nend'), 1);
+            expect(labels).toContain('ゲームサーバへ接続する');
+        });
+
+        test.each([
+            ['koshien.set_dynamite("1:2")', 'ダイナマイトを置く'],
+            ['koshien.set_bomb("1:2")', '爆弾を置く'],
+        ])('%s → %s + x:1,y:2', (code, label) => {
+            expect(labelsAt(annotate(code), 1)).toEqual(['スモウルビー甲子園', label, 'x:1,y:2']);
+        });
+
+        test('the line of the lesson 3-2 says which value each part is', () => {
+            const code = 'until koshien.player_x == koshien.goal.split(":")[0].to_i\nend';
+            expect(labelsAt(annotate(code), 1)).toEqual([
+                'まで繰り返す',
+                'スモウルビー甲子園',
+                'プレイヤーのx座標',
+                '等しい',
+                'スモウルビー甲子園',
+                'ゴールの座標',
+                '分ける',
+                '文字列「:」',
+                '数値0',
+                '整数化',
+            ]);
+        });
+
+        // The commands `koshien.xxx` of a code that have no label of their own
+        const commandsWithoutLabel = (code) => {
+            const annotations = annotate(code);
+            const missing = [];
+            code.split('\n').forEach((line, i) => {
+                for (const match of line.matchAll(/koshien\.([a-z_]+)/g)) {
+                    const column = match.index + 'koshien.'.length;
+                    const labels = annotations.get(i + 1) || [];
+                    if (!labels.some((a) => a.startColumn === column)) missing.push(match[1]);
+                }
+            });
+            return missing;
+        };
+
+        test('every command that the converter reads has a label', () => {
+            const names = [];
+            const collect = (receiver, name) => {
+                if (receiver === 'koshien') names.push(name);
+            };
+            KoshienConverter.register({ registerOnSend: collect, registerOnSendWithBlock: collect });
+            expect(names).toEqual(expect.arrayContaining(['player_x', 'when_connect_game', 'calc_route']));
+            expect(names.filter((name) => commandsWithoutLabel(`koshien.${name}`).length > 0)).toEqual([]);
+        });
+
+        test.each(['koshien-ni-chousen', 'koshien-ni-chousen-ruby'])(
+            'every command in the answers and the hints of the course %s has a label',
+            (courseId) => {
+                const codes = courseLessons(findCourse(courseId))
+                    .flatMap((lesson) => lesson.challenges)
+                    .flatMap((c) => [c.code, ...(c.steps || []).flatMap((step) => [step.ruby, step.blocks])])
+                    .map((code) => localizeCode(code, 'ja'))
+                    .filter((code) => code && code.includes('koshien.'));
+                expect(codes.length).toBeGreaterThan(10);
+                expect([...new Set(codes.flatMap(commandsWithoutLabel))]).toEqual([]);
+            },
+        );
     });
 
     describe('symbol literals', () => {

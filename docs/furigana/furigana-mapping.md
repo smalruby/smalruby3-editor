@@ -114,6 +114,7 @@ Ruby tab のふりがな機能（「ふ」ボタン）で表示されるふり�
 | `.to_i` | `整数化` |
 | `.to_f` | `浮動小数点数化` |
 | `.to_s` | `文字列化` |
+| `.split(":")` | `分ける` |
 
 ## 算術演算子
 
@@ -650,6 +651,7 @@ Studuino モードの部品の呼び出し（`docs/studuino-mode/README.md` の�
 | ------ | --------- | ------ |
 | `koshien`（レシーバー） | `スモウルビー甲子園` | — |
 | `koshien.connect_game(name: "player1")` | `スモウルビー甲子園` `ゲームに接続` | 「ゲームに接続する」 |
+| `koshien.when_connect_game(name: "player1") do` | `スモウルビー甲子園` `ゲームサーバへ接続する` | 「プレイヤー名を player1 にして、ゲームサーバへ接続する」 |
 | `koshien.move_to("0:0")` | `スモウルビー甲子園` `移動する` `x:0,y:0` | 「移動する」 |
 | `koshien.turn_over` | `スモウルビー甲子園` `ターン終了` | 「ターン終了」 |
 | `koshien.calc_route(result: ...)` | `スモウルビー甲子園` `ルート計算` | 「ルート計算」 |
@@ -657,3 +659,9 @@ Studuino モードの部品の呼び出し（`docs/studuino-mode/README.md` の�
 | `koshien.map_all` | `スモウルビー甲子園` `全マップ` | 「全マップ」 |
 | `koshien.position(x, y)` | `スモウルビー甲子園` `座標` | 「座標」 |
 | `koshien.set_message("hello")` | `スモウルビー甲子園` `メッセージ設定` | 「メッセージ設定」 |
+| `koshien.set_dynamite("1:2")` | `スモウルビー甲子園` `ダイナマイトを置く` `x:1,y:2` | 「ダイナマイト を座標 1:2 に置く」 |
+| `koshien.set_bomb("1:2")` | `スモウルビー甲子園` `爆弾を置く` `x:1,y:2` | 「爆弾 を座標 1:2 に置く」 |
+| `koshien.player` / `koshien.player_x` / `koshien.player_y` | `スモウルビー甲子園` `プレイヤーの座標` / `プレイヤーのx座標` / `プレイヤーのy座標` | 「プレイヤー の 座標」（x座標・y座標） |
+| `koshien.goal` / `koshien.goal_x` / `koshien.goal_y` | `スモウルビー甲子園` `ゴールの座標` / `ゴールのx座標` / `ゴールのy座標` | 「ゴール の 座標」（x座標・y座標） |
+| `koshien.other_player` / `koshien.other_player_x` / `koshien.other_player_y` | `スモウルビー甲子園` `対戦キャラクターの座標` / `対戦キャラクターのx座標` / `対戦キャラクターのy座標` | 「対戦キャラクター の 座標」（x座標・y座標） |
+| `koshien.enemy` / `koshien.enemy_x` / `koshien.enemy_y` | `スモウルビー甲子園` `妨害キャラクターの座標` / `妨害キャラクターのx座標` / `妨害キャラクターのy座標` | 「妨害キャラクター の 座標」（x座標・y座標） |

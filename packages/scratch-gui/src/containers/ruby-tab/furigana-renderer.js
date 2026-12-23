@@ -35,13 +35,19 @@ class FuriganaRenderer {
         const zoneHeight = Math.max(12, Math.floor(lineHeight * 0.55));
         const fontSize = Math.max(9, Math.floor(zoneHeight * 0.75 * 1.25));
 
+        // The vertical scrollbar covers the right end of the zones. Monaco adds its width to the width
+        // of the code, but not to `minWidthInPx`
+        const { verticalScrollbarWidth } = editor.getLayoutInfo();
+
         editor.changeViewZones((accessor) => {
             for (const [lineNumber, anns] of annotations) {
-                const domNode = this._createZoneDom(anns, charWidth, zoneHeight, fontSize);
+                const { domNode, width } = this._createZoneDom(anns, charWidth, zoneHeight, fontSize);
 
                 const zoneId = accessor.addZone({
                     afterLineNumber: lineNumber - 1, // insert above this line
                     heightInPx: zoneHeight,
+                    // The labels can end to the right of the code: let the editor scroll as far as them
+                    minWidthInPx: Math.ceil(width + verticalScrollbarWidth),
                     domNode,
                 });
                 this._viewZoneIds.push(zoneId);
@@ -111,7 +117,7 @@ class FuriganaRenderer {
             prevRight = left + this._measureTextWidth(ann.label, fontSize) + GAP;
         }
 
-        return div;
+        return { domNode: div, width: prevRight };
     }
 
     /**

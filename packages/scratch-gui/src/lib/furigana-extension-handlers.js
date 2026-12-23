@@ -268,6 +268,8 @@ const EXTENSION_STRING_MAPS = {
         map_from: KOSHIEN_POSITION_LABEL_FN,
         position_of_x: KOSHIEN_POSITION_LABEL_FN,
         position_of_y: KOSHIEN_POSITION_LABEL_FN,
+        set_dynamite: KOSHIEN_POSITION_LABEL_FN,
+        set_bomb: KOSHIEN_POSITION_LABEL_FN,
     },
 };
 
@@ -450,6 +452,7 @@ const extensionHandlers = {
     _annotateKoshienMethod(node, name) {
         const labels = {
             connect_game: 'ゲームに接続',
+            when_connect_game: 'ゲームサーバへ接続する',
             move_to: '移動する',
             turn_over: 'ターン終了',
             calc_route: 'ルート計算',
@@ -463,6 +466,21 @@ const extensionHandlers = {
             position_of_y: 'Y座標取得',
             object: 'オブジェクト',
             set_message: 'メッセージ設定',
+            set_dynamite: 'ダイナマイトを置く',
+            set_bomb: '爆弾を置く',
+            // The values: "[TARGET] の [COORDINATE]" of the block
+            player: 'プレイヤーの座標',
+            player_x: 'プレイヤーのx座標',
+            player_y: 'プレイヤーのy座標',
+            goal: 'ゴールの座標',
+            goal_x: 'ゴールのx座標',
+            goal_y: 'ゴールのy座標',
+            other_player: '対戦キャラクターの座標',
+            other_player_x: '対戦キャラクターのx座標',
+            other_player_y: '対戦キャラクターのy座標',
+            enemy: '妨害キャラクターの座標',
+            enemy_x: '妨害キャラクターのx座標',
+            enemy_y: '妨害キャラクターのy座標',
         };
         const label = labels[name];
         if (label) this._addAnnotation(node.messageLoc, label);
