@@ -168,7 +168,7 @@ body.noscroll { overflow: hidden; }
 const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 番号のリンクの先（release-page.js の repoUrl。古いデータには無いので、無ければ既定のリポジトリ）
 const REPO_URL = (DATA && DATA.repoUrl) || null;
-// 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, comment, updatedAt, submittedAt}
+// 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, shownDecisions, comment, updatedAt, submittedAt}
 // 前の人間の回の OK を引き継いだ観点は、初めから OK で埋める（release-page.js の carriedOverAnswers・#3888）。
 // db に答えがあれば、そちらが正（人間が外した OK を埋め直さない）
 function initialAnswers(d) { const out = {}; const src = d && d.prefill && d.prefill.results && typeof d.prefill.results === 'object' ? d.prefill.results : {}; for (const [id, r] of Object.entries(src)) if (/^R\d{1,3}$/.test(id) && r && r.verdict === 'ok') out[id] = { verdict: 'ok', note: typeof r.note === 'string' ? r.note : '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined, resolved: r.resolved === true ? true : undefined }; return out; }
@@ -237,7 +237,9 @@ function payload(status) {
   for (const r of results) { const as = ans.results[r.id].aspects; if (as && Object.keys(as).length) r.aspects = Object.assign({}, as); }
   // 「解決済み・次から聞かない」は OK の観点だけ（#4564）
   for (const r of results) if (ans.results[r.id].resolved && r.verdict === 'ok') r.resolved = true;
-  return { schema: 1, round: d.round, status, results, decisions: decs, comment: ans.comment || '', updatedAt: Date.now() };
+  // この回に出ていた決定待ちの題（答えていないものも）。次の round で「🆕 新しい」を、ここに無かったものだけに付ける（#4569）
+  const shownDecisions = decisions().map((x) => x.title || '').filter(Boolean);
+  return { schema: 1, round: d.round, status, results, decisions: decs, shownDecisions, comment: ans.comment || '', updatedAt: Date.now() };
 }
 // 決定待ちの答えに足りないもの: 別の案は案かメモ、コメントはメモが要る（'alternative' | 'comment' | null）
 function needOf(x) {

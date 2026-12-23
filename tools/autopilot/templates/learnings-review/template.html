@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 学びの見直しのページ（#4488）。形はこのテンプレートが正。worker はデータ（learnings.js の normalizeLearningsReviewPage）だけを足す。
+     答えは artifact の db の answers/round-N に {schema, round, status:'draft'|'submitted', items:{L1:{choice,cand,text,note}}, comment} で入れる。
+     License: MIT (tools/autopilot/LICENSE) -->
+<title>学びの見直し</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#161514);--panel:light-dark(#fff,#211f1d);--ink:light-dark(#1b1a18,#ebe7e2);--muted:light-dark(#5d5851,#a7a098);--line:light-dark(#d2ccc4,#3a3531);--acc:light-dark(#7a3fb8,#b98ae8);--sel:light-dark(#efe6fa,#2f2440);--warn:light-dark(#9a4a00,#f0a55a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:960px;margin:auto;padding:24px 16px 80px}
+h1{font-size:clamp(22px,4.2vw,32px);line-height:1.3;margin:0 0 8px}
+h3{font-size:18px;margin:0 0 8px;line-height:1.4}
+a{color:var(--acc)}
+.lead{color:var(--muted);margin:0 0 6px}
+#status{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.card.done{border-color:var(--acc)}
+.card.short .more{display:none}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);margin-left:6px;vertical-align:middle}
+.fix{border-color:var(--warn);color:var(--warn)}
+.draft{border-left:3px solid var(--line);padding:4px 10px;color:var(--muted);margin:6px 0}
+.gap{border-left:3px solid var(--warn);padding:4px 10px;margin:8px 0}
+.prev{border-left:3px solid var(--acc);padding:4px 10px;margin:8px 0;font-size:14px;color:var(--muted)}
+dl{margin:8px 0;display:grid;grid-template-columns:8em 1fr;gap:4px 12px}dt{color:var(--muted);font-size:14px}dd{margin:0}
+@media (max-width:560px){dl{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0}
+td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}td:first-child{white-space:nowrap;width:1%}
+@media (max-width:560px){td:first-child{white-space:normal}}
+.cands label{display:block;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer}
+.cands input{margin-right:8px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:4px 14px;cursor:pointer;min-height:36px}
+button[aria-pressed=true]{background:var(--sel);border-color:var(--acc);color:var(--acc);font-weight:700}
+button.primary{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#161514);font-weight:700}
+button:disabled{opacity:.5;cursor:not-allowed}
+textarea{width:100%;min-height:56px;font:inherit;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px}
+textarea:disabled{opacity:.6}
+summary{cursor:pointer;color:var(--acc)}
+</style></head><body><main>
+<h1 id="title">学びの見直し</h1>
+<p class="lead">AI が、学び 1 件ごとに関係する Issue と PR の全体像を読み直しました。学びごとに「採る・直して採る・考え直して・捨てる」を選び、最後に「答えを送る」を押してください。「考え直して」が 1 つでもあれば、AI がこのページを直します。</p>
+<div id="status">読み込み中…</div>
+<div id="root"></div>
+<section class="card"><h3>全体へのコメント（任意）</h3><textarea id="comment" placeholder="全体へのコメント"></textarea>
+<div class="choices"><button type="button" class="primary" id="send">答えを送る</button><span id="sent"></span></div></section>
+<script>
+{
+const DATA=/*__LEARNINGS_REVIEW_DATA__*/null;
+const LC=[['take','採る'],['edit','直して採る'],['rethink','考え直して'],['drop','捨てる']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const repo=/^[\w.-]+\/[\w.-]+$/.test(DATA&&DATA.repo||'')?DATA.repo:'smalruby/smalruby3-editor';
+const link=s=>s.replace(/(?<![&\w])(PR )?#(\d{1,6})\b/g,(m,p,n)=>`<a target="_blank" rel="noopener" href="https://github.com/${repo}/issues/${n}">${m}</a>`);
+const T=s=>link(esc(s)).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const root=document.getElementById('root');
+if(!DATA){root.textContent='データがありません';}
+const rows=(DATA&&DATA.learnings)||[];
+document.getElementById('title').textContent=(DATA&&DATA.title)||'学びの見直し';
+document.title=document.getElementById('title').textContent;
+const prevOf=id=>((DATA&&DATA.previous)||[]).map(p=>({round:p.round,a:p.items&&p.items[id]})).filter(x=>x.a);
+let h='';
+for(const L of rows){
+ const short=!L.needsFix&&L.id!=='G1';
+ h+=`<section class="card${short?' short':''}" id="${esc(L.id)}"><h3>${esc(L.id)} ${L.id==='G1'?'全部を通して':''}<span class="tag">${esc(L.area)}</span>${L.src?`<span class="tag">${T(L.src)}</span>`:''}${L.needsFix?'<span class="tag fix">直したほうがよい</span>':''}</h3>`;
+ if(L.draft)h+=`<div class="draft">ためた学び（下書き）: ${T(L.draft)}</div>`;
+ if(L.qa&&L.qa.length)h+=`<details class="more"><summary>もとの問いと答え</summary><dl>${L.qa.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${T(v)}</dd>`).join('')}</dl></details>`;
+ if(L.picture&&L.picture.length)h+=`<details${L.needsFix?' open':''}><summary>AI が読んだ全体像</summary><table>${L.picture.map(([k,v])=>`<tr><td>${T(k)}</td><td>${T(v)}</td></tr>`).join('')}</table></details>`;
+ if(L.gap)h+=`<div class="gap"><b>何がずれたか:</b> ${T(L.gap)}</div>`;
+ for(const p of prevOf(L.id))h+=`<div class="prev">${esc(p.round)} 回目の答え: ${esc((LC.find(c=>c[0]===p.a.choice)||[])[1]||p.a.choice)}${p.a.text?`「${esc(p.a.text)}」`:''}${p.a.note?` — ${esc(p.a.note)}`:''}</div>`;
+ h+=`<p style="margin:10px 0 0"><b>本当の学び（候補）</b></p><div class="cands">${L.cands.map((c,i)=>`<label><input type="radio" name="c-${esc(L.id)}" value="${i}" data-cand="${esc(L.id)}"${i===L.recommended?' data-rec="1"':''}>${esc(c.label)}: ${T(c.text)}<br><small>書く先: ${c.target?esc(c.target):'書かない'}</small></label>`).join('')}</div>`;
+ if(L.issues&&L.issues.length)h+=`<p style="font-size:14px">決まりを直す Issue の案: ${L.issues.map(i=>esc(i.title)).join(' / ')}</p>`;
+ h+=`<div class="choices">${LC.map(([v,l])=>`<button type="button" data-id="${esc(L.id)}" data-v="${v}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>`;
+ h+=`<textarea data-id="${esc(L.id)}" data-f="text" placeholder="「直して採る」のときの文"></textarea><textarea data-id="${esc(L.id)}" data-f="note" placeholder="コメント（任意）"></textarea></section>`;
+}
+root.innerHTML=h;
+const ans={};let db=null,ref=null,submitted=false,timer=null;
+for(const L of rows)ans[L.id]={choice:null,cand:L.recommended||0,text:'',note:''};
+function paint(){for(const L of rows){const a=ans[L.id];
+ document.querySelectorAll(`button[data-id="${L.id}"]`).forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v===a.choice));b.disabled=submitted});
+ document.querySelectorAll(`input[data-cand="${L.id}"]`).forEach(r=>{r.checked=String(a.cand)===r.value;r.disabled=submitted});
+ document.querySelectorAll(`textarea[data-id="${L.id}"]`).forEach(t=>{if(document.activeElement!==t)t.value=a[t.dataset.f]||'';t.disabled=submitted});
+ document.getElementById(L.id).classList.toggle('done',!!a.choice)}
+ const n=rows.filter(L=>ans[L.id].choice).length;
+ const st=document.getElementById('status');
+ st.textContent=!db?'保存できません（サインインしてから開き直してください）':submitted?`送りました（${DATA.round} 回目）。AI が読みます。`:`答えた ${n} / ${rows.length}`;
+ document.getElementById('send').disabled=!db||submitted||n<rows.length;
+ document.getElementById('comment').disabled=submitted}
+function payload(status){return {schema:1,round:DATA.round,status,items:ans,comment:document.getElementById('comment').value||'',updatedAt:Date.now()}}
+function save(){if(!ref||submitted)return;clearTimeout(timer);timer=setTimeout(()=>{ref.set(payload('draft')).catch(()=>{})},600)}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b||submitted)return;ans[b.dataset.id].choice=b.dataset.v;paint();save()});
+document.addEventListener('change',e=>{const r=e.target.closest('input[data-cand]');if(!r||submitted)return;ans[r.dataset.cand].cand=Number(r.value);save()});
+document.addEventListener('input',e=>{const t=e.target;if(t.tagName!=='TEXTAREA'||submitted)return;if(t.dataset.id)ans[t.dataset.id][t.dataset.f]=t.value;save()});
+document.getElementById('send').onclick=async()=>{if(!ref||submitted)return;
+ const bad=rows.filter(L=>ans[L.id].choice==='edit'&&!ans[L.id].text.trim()).map(L=>L.id);
+ if(bad.length){document.getElementById('sent').textContent=`「直して採る」の文を書いてください: ${bad.join(', ')}`;return}
+ try{const p=payload('submitted');p.submittedAt=Date.now();await ref.set(p);submitted=true;document.getElementById('sent').textContent='送りました。モニターの「📨 答えを送った」を押してください。';paint()}
+ catch(e){document.getElementById('sent').textContent='送れませんでした'}};
+paint();
+(async()=>{try{db=await window.claude?.use?.('db');ref=db.doc(DATA.answerDoc)}catch(e){db=null}
+ if(!db){paint();return}
+ ref.onSnapshot(snap=>{if(snap.exists){const v=snap.data()||{};if(v.items)for(const L of rows)if(v.items[L.id])ans[L.id]={...ans[L.id],...v.items[L.id]};
+  if(typeof v.comment==='string'&&document.activeElement!==document.getElementById('comment'))document.getElementById('comment').value=v.comment;submitted=v.status==='submitted'}paint()},()=>paint())})();
+addEventListener('claude:export',e=>e.detail.setRows('#root',rows.map(L=>({'番号':L.id,'答え':ans[L.id].choice||'','候補':ans[L.id].cand,'直した文':ans[L.id].text,'コメント':ans[L.id].note}))));
+}
+</script></main></body></html>

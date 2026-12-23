@@ -1378,7 +1378,7 @@ function permissionLoginsFor(users) {
     return [...out.values()];
 }
 
-/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。権限が無いと分かった失敗（404）は 5 分で取り直す（403・5xx などの一時の失敗は覚えない・#4624） */
 const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
 const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
 
@@ -3512,6 +3512,19 @@ function checkpointIterationDecision(iteration, maxIterations = DEFAULT_MAX_CHEC
 }
 
 /**
+ * 連続 checkpoint が反復上限を超えたとき、どの形で人間へ渡すかを決める（純粋関数・#4451）。
+ * ふつうの item は Blocked + 🙋（🙋 を外すと address-review / triage）。🧭 トラッカーは
+ * `phaseForItem` が Blocked で null を返し、🙋 を外しても出口が無いので Blocked にしない。
+ * 代わりに AI Status を Awaiting Continuation のまま 🙋 を付ける（#22b。🙋 を外すと release-check が続きから再開する）。
+ * @param {object} item { status, aiStatus, labels }
+ * @returns {'tracker-hitl'|'blocked'}
+ */
+function checkpointEscalationAction(item) {
+    if (hasTrackingLabel(item) && item.status === 'In Progress') return 'tracker-hitl';
+    return 'blocked';
+}
+
+/**
  * 1 回の run の絶対上限（watchdog `tMaxMs`）の既定値: 60 分。
  * 当初の 30 分では大きな実装が 1 回に収まらず、checkpoint を繰り返して上限（3 回）で
  * Blocked に近づいた（#1258）。settings.json の `watchdog.maxMinutes` で変えられる。
@@ -5038,7 +5051,9 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
         for (const o of q.options || []) {
             const desc = o.desc ? ` — ${sanitizeForSurface(o.desc, 300)}` : '';
             const rec = q.recommended === o.key ? ' **（おすすめ）**' : '';
-            lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${rec}`);
+            // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+            const recheck = o.recheck && o.recheck.days ? `（🔁 選ぶと Icebox に置き、${Number(o.recheck.days)} 日後に AI が確かめ直す）` : '';
+            lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${recheck}${rec}`);
         }
     }
     return lines.join('\n');
@@ -5931,16 +5946,13 @@ function humanWaitRows(items, opts = {}) {
  */
 function containerGuard(input = {}) {
     const env = input.env || {};
-    // devpod は compose の形で起動したコンテナに DEVPOD=true を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）
-    const inside =
-        input.dockerenvExists === true ||
-        (typeof env.DEVPOD_COMPOSE_PROJECT_NAME === 'string' && env.DEVPOD_COMPOSE_PROJECT_NAME.trim() !== '') ||
-        env.REMOTE_CONTAINERS === 'true';
+    // 印は /.dockerenv と REMOTE_CONTAINERS=true だけ（#4013）
+    const inside = input.dockerenvExists === true || env.REMOTE_CONTAINERS === 'true';
     if (inside) return { inside: true, reason: null };
     return {
         inside: false,
         reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
-            '（/.dockerenv も DEVPOD_COMPOSE_PROJECT_NAME も REMOTE_CONTAINERS=true もありません）。' +
+            '（/.dockerenv も REMOTE_CONTAINERS=true もありません）。' +
             'ホスト用の clone の bin/devc enter でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
     };
 }
@@ -6226,6 +6238,7 @@ module.exports = {
     parseContinuationMarker,
     parseContinuationFile,
     DEFAULT_MAX_CHECKPOINT_ITERATIONS,
+    checkpointEscalationAction,
     checkpointIterationDecision,
     DEFAULT_CHECKPOINT_SOFT_LIMIT_MS,
     shouldSignalCheckpoint,
