@@ -196,14 +196,29 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         expect(document.activeElement).toBe(document.body);
     });
 
-    test('on a phone, the switches of the run counts and the auto-correct stay in the toolbar', () => {
-        window.matchMedia = () => ({
-            matches: true,
-            addEventListener: () => {},
-            removeEventListener: () => {},
+    // Issue #4671: a small phone held sideways (667x375) has a column of 609px
+    describe('on a phone', () => {
+        beforeEach(() => {
+            window.matchMedia = () => ({
+                matches: true,
+                addEventListener: () => {},
+                removeEventListener: () => {},
+            });
         });
-        const { container } = render(toolbarElement({ ...baseProps(), onStepLine: jest.fn() }));
-        expect(partsIn(container)).toEqual(['ruby-toolbar-run-counts', 'ruby-toolbar-auto-correct']);
+
+        test('the switch of the run counts goes to the menu too when the toolbar does not fit', () => {
+            clientWidth = 609;
+            const { container } = render(toolbarElement({ ...baseProps(), onStepLine: jest.fn() }));
+            expect(partsIn(container)).toEqual(['ruby-toolbar-auto-correct']);
+            fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
+            expect(byTestId(container, 'ruby-toolbar-menu-run-counts')).toBeInTheDocument();
+        });
+
+        test('the switches stay in the toolbar when it fits', () => {
+            clientWidth = 786;
+            const { container } = render(toolbarElement({ ...baseProps(), onStepLine: jest.fn() }));
+            expect(partsIn(container)).toEqual(['ruby-toolbar-run-counts', 'ruby-toolbar-auto-correct']);
+        });
     });
 
     test('in the Ruby tab, the switch of the auto-correct stays in the toolbar', () => {

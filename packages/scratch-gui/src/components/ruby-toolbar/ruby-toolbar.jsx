@@ -5,7 +5,6 @@ import { useIntl } from 'react-intl';
 import analytics from '../../lib/analytics';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
-import useIsNarrowScreen from '../../lib/use-is-narrow-screen.js';
 import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
 import iconAutoCorrect from './icon--auto-correct.svg';
 import iconDownload from './icon--download.svg';
@@ -38,12 +37,12 @@ const RubyToolbar = (props) => {
     // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
     //    upright). It is a switch item of the ⋯ menu then.
     // 3, 4. Issue #4651: the switches of the run counts and of the auto-correct of the Japanese tab, switch items
-    //    of the ⋯ menu as well (the iPads, but not the phones).
+    //    of the ⋯ menu as well (the iPads, and the small phones by Issue #4671).
     const [fitLevel, setFitLevel] = useState(0);
     const fitLevelRef = useRef(0);
     const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
-    const maxLevel = maxFitLevel({ dnclMode: !!dnclMode, isPhone: useIsNarrowScreen() });
+    const maxLevel = maxFitLevel({ dnclMode: !!dnclMode });
     const middleOutOfToolbar = fitLevel >= 1;
     const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
     const runCountsOutOfToolbar = !!dnclMode && fitLevel >= 3;

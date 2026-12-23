@@ -475,6 +475,17 @@
  */
 /* use-is-narrow-screen.js の NARROW_SCREEN_QUERY と同じ条件（スマホの縦・横） */
 @media (max-width: 743px), (max-width: 950px) and (max-height: 500px) {
+    /*
+     * ⋯ メニュー: ツールバーから移したスイッチで項目が増える（toolbar-fit.js）。背の低いスマホ（568×320）でも
+     * 最後の項目に届くよう、画面の下で止めてスクロールする。48px はツールバーの下の端まで。
+     */
+    .moreMenu {
+        max-height: calc(100vh - 48px);
+        max-height: calc(100dvh - 48px);
+        overflow-y: auto;
+        box-sizing: border-box;
+    }
+
     .commandListSwitch {
         height: auto;
         min-height: $size-touch-target;
