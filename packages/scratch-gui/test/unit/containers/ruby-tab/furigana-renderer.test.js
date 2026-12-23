@@ -2,6 +2,7 @@ import FuriganaRenderer from '../../../../src/containers/ruby-tab/furigana-rende
 
 const CHAR_WIDTH = 10;
 const LABEL_WIDTH = 100;
+const SCROLLBAR_WIDTH = 14;
 
 const monaco = { editor: { EditorOption: { fontInfo: 'fontInfo', lineHeight: 'lineHeight' } } };
 
@@ -9,6 +10,7 @@ const renderZones = (annotations) => {
     const zones = [];
     const editor = {
         getOption: (option) => (option === 'fontInfo' ? { typicalHalfwidthCharacterWidth: CHAR_WIDTH } : 20),
+        getLayoutInfo: () => ({ verticalScrollbarWidth: SCROLLBAR_WIDTH }),
         changeViewZones: (change) => change({ addZone: (zone) => zones.push(zone), removeZone: () => {} }),
     };
     const renderer = new FuriganaRenderer();
@@ -35,7 +37,8 @@ describe('FuriganaRenderer', () => {
     });
 
     test('asks the editor to scroll as far as the end of the last label', () => {
-        // The labels are longer than the code, so the last one can end to the right of the code
+        // The labels are longer than the code, so the last one can end to the right of the code.
+        // The vertical scrollbar covers the right end of the zone, so its width is needed too.
         const [zone] = renderZones(
             new Map([
                 [
@@ -48,6 +51,6 @@ describe('FuriganaRenderer', () => {
             ]),
         );
         const lastLeft = parseFloat(zone.domNode.lastChild.style.left);
-        expect(zone.minWidthInPx).toBeGreaterThanOrEqual(lastLeft + LABEL_WIDTH);
+        expect(zone.minWidthInPx).toBeGreaterThanOrEqual(lastLeft + LABEL_WIDTH + SCROLLBAR_WIDTH);
     });
 });
