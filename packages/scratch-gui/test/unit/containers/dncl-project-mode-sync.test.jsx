@@ -94,14 +94,38 @@ describe('DnclProjectModeSync', () => {
         expect(hasJapaneseModeMark(vm.runtime)).toBe(true);
     });
 
-    test('日本語で書いているときに印のない作品を読みこむと、その作品にも印を書く', () => {
+    test('日本語で書いているときに印のない作品を読みこむと、その作品にも印を書く', async () => {
         const vm = makeVm();
         const p = props({ dnclMode: true });
         render(<DnclProjectModeSync vm={vm} {...p} />);
         vm.runtime.extensionStorage = {};
         vm.runtime.emit('PROJECT_LOADED');
+        await Promise.resolve();
         expect(hasJapaneseModeMark(vm.runtime)).toBe(true);
         expect(p.onOpenJapanese).not.toHaveBeenCalled();
+    });
+
+    // ruby-tab も同じ読みこみで印を読み、日本語で作った作品なら日本語モードを保つ（#4521）。先に書くと取り違える
+    test('印のない作品に印を書くのは、同じ読みこみを見ているほかの処理のあと', async () => {
+        const vm = makeVm();
+        render(<DnclProjectModeSync vm={vm} {...props({ dnclMode: true })} />);
+        const seen = [];
+        vm.runtime.on('PROJECT_LOADED', () => seen.push(hasJapaneseModeMark(vm.runtime)));
+        vm.runtime.extensionStorage = {};
+        vm.runtime.emit('PROJECT_LOADED');
+        expect(seen).toEqual([false]);
+        await Promise.resolve();
+        expect(hasJapaneseModeMark(vm.runtime)).toBe(true);
+    });
+
+    test('印を書く前に日本語モードを出たら、印を書かない', async () => {
+        const vm = makeVm();
+        const { rerender } = render(<DnclProjectModeSync vm={vm} {...props({ dnclMode: true })} />);
+        vm.runtime.extensionStorage = {};
+        vm.runtime.emit('PROJECT_LOADED');
+        rerender(<DnclProjectModeSync vm={vm} {...props({ dnclMode: false })} />);
+        await Promise.resolve();
+        expect(hasJapaneseModeMark(vm.runtime)).toBe(false);
     });
 
     test('印のある作品を開こうとして日本語にできなかったら（日本語で書いていない）、印を消す', () => {
