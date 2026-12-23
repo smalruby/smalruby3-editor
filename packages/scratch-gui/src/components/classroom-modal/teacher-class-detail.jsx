@@ -2,7 +2,9 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { canDescribeFromStarter } from '../../lib/classroom-assignment-utils.js';
 import { isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
+import { assignmentStartKind } from '../../lib/classroom-continue-options.js';
 import { sanitizeEntryName } from '../../lib/classroom-download-utils.js';
 import {
     canVerifyGoogleShare,
@@ -1356,7 +1358,34 @@ const TeacherClassDetail = ({
                                             data-testid="classroom-description-preview-start"
                                         >
                                             {(() => {
-                                                if (descEditor.starterMode && descEditor.starterMode !== 'none') {
+                                                // Same decision as the hint above the pages (#4685).
+                                                const startKind = assignmentStartKind({
+                                                    hasStarter: canDescribeFromStarter(descEditor.starterMode),
+                                                    lesson: descEditor.lessonDraft,
+                                                });
+                                                if (startKind === 'lessonWithStarter') {
+                                                    return (
+                                                        <FormattedMessage
+                                                            defaultMessage={
+                                                                'On join: students open the lesson list with the "Start" button (the starter is under "Other ways to start")'
+                                                            }
+                                                            description="Student-view preview: the assignment has a lesson and a starter"
+                                                            id="gui.classroom.teacherDetail.previewStartLessonStarter"
+                                                        />
+                                                    );
+                                                }
+                                                if (startKind === 'lesson') {
+                                                    return (
+                                                        <FormattedMessage
+                                                            defaultMessage={
+                                                                'On join: students open the lesson list with the "Start" button'
+                                                            }
+                                                            description="Student-view preview: the assignment has a lesson"
+                                                            id="gui.classroom.teacherDetail.previewStartLesson"
+                                                        />
+                                                    );
+                                                }
+                                                if (startKind === 'starter') {
                                                     return (
                                                         <FormattedMessage
                                                             defaultMessage="On join: students start from the starter with a button (students with an earlier submission choose where to start)"

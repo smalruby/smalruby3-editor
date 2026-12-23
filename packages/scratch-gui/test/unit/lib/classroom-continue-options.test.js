@@ -4,6 +4,7 @@
  */
 import {
     CONTINUE_KINDS,
+    assignmentStartKind,
     decideStartMethod,
     normalizeContinueOptions,
 } from '../../../src/lib/classroom-continue-options.js';
@@ -98,5 +99,23 @@ describe('decideStartMethod (#1793 始め方を 1 つに決める)', () => {
             });
             expect(decide(none, { lesson: true, hasStarter: true }).others).toEqual(['starter']);
         });
+    });
+});
+
+describe('assignmentStartKind — 先生に見せる「参加したとき」の始め方 (#4685)', () => {
+    const lesson = { courseId: 'kyou-kara-programmer', challengeIds: ['blocks-l1-key-sound'] };
+
+    test('レッスンが無ければ、スターターの有無で決める', () => {
+        expect(assignmentStartKind({ hasStarter: false, lesson: null })).toBe('keep');
+        expect(assignmentStartKind({ hasStarter: true, lesson: null })).toBe('starter');
+    });
+
+    test('レッスンがあれば、スターターがあってもレッスン表から始まる', () => {
+        expect(assignmentStartKind({ hasStarter: false, lesson })).toBe('lesson');
+        expect(assignmentStartKind({ hasStarter: true, lesson })).toBe('lessonWithStarter');
+    });
+
+    test('チャレンジが 0 このレッスンは、レッスンの課題とみなさない', () => {
+        expect(assignmentStartKind({ hasStarter: true, lesson: { ...lesson, challengeIds: [] } })).toBe('starter');
     });
 });

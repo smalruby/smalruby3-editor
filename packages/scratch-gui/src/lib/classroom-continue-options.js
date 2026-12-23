@@ -7,6 +7,7 @@
  * also carries the old assignment setting `startFromPrevious` (#1202), which
  * the GUI no longer reads (#1825).
  */
+import { normalizeAssignmentLesson } from './lessons/assignment-progress.js';
 
 /** Choice kinds other than the starter, in display order. */
 export const CONTINUE_KINDS = ['previous', 'current'];
@@ -60,4 +61,22 @@ export const decideStartMethod = ({ options, hasStarter = false, lesson = false 
     const main = usableKinds[0] || 'keep';
     const others = main === 'keep' ? [] : [...usableKinds.slice(1), 'keep'];
     return { main, others };
+};
+
+/**
+ * 先生の［説明］タブで「生徒はどう始まるか」を言う 2 つの文（欄の上の案内・プレビューの下の「参加したとき」）の
+ * 種類（#4685）。生徒の画面と同じ判定（`normalizeAssignmentLesson`・`decideStartMethod`）から決め、
+ * 2 つの文が食い違わないよう、どちらもこの関数を使う。
+ * @param {object} input - 課題の編集中の値
+ * @param {boolean} [input.hasStarter] - 課題にスターターがある
+ * @param {?object} [input.lesson] - レッスンの設定（編集中の下書き。無ければ null）
+ * @returns {string} 'lesson' | 'lessonWithStarter' | 'starter' | 'keep'
+ */
+export const assignmentStartKind = ({ hasStarter = false, lesson = null }) => {
+    const { main, others } = decideStartMethod({
+        options: null,
+        hasStarter,
+        lesson: !!normalizeAssignmentLesson(lesson),
+    });
+    return main === 'lesson' && others.includes('starter') ? 'lessonWithStarter' : main;
 };

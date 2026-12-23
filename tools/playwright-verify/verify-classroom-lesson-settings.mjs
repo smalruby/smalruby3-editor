@@ -5,7 +5,9 @@
 // Checks: the ✕ of the open panels (#1770), the red retention banner (#1774), choosing a course / lessons / challenges / ★ / completion / submit /
 // scoring, the PUT payload's `lesson`, the unsaved marks, the dropped-progress
 // notice, an unknown course, and R6 (the save button bottom ≤ 600, the page
-// and the modal body do not scroll, only the challenge list frame scrolls).
+// and the modal body do not scroll, only the challenge list frame scrolls), and
+// that the hint above the pages and「参加したとき」say how students of a lesson
+// assignment start, with and without a starter, in ja / ja-Hira / en (#4685).
 //
 //   node verify-classroom-lesson-settings.mjs                 # headless, asserts
 //   DOCS_SHOTS=1 node verify-classroom-lesson-settings.mjs    # + docs/classroom/screenshots
@@ -47,6 +49,8 @@ const classrooms = [
     assignment({ classroomId: 'c2', assignmentName: '取り込んだ課題', joinCode: 'kx7p2m' }),
     // #1774: the deadline is within 7 days, so the red retention banner is shown (R4).
     assignment({ classroomId: 'c3', assignmentName: '期限の近い課題', joinCode: 'pq3r8s', expiresAt: iso(now + 5 * DAY) }),
+    // #4685: a lesson and a starter.
+    assignment({ classroomId: 'c4', assignmentName: 'スターターもある課題', joinCode: 'st4rt4' }),
 ];
 const savedLessons = {
     c1: null,
@@ -59,7 +63,16 @@ const savedLessons = {
         scoring: null,
     },
     c3: null,
+    c4: {
+        courseId: 'kyou-kara-programmer',
+        challengeIds: ['blocks-l1-key-sound', 'blocks-l1-arrow-move'],
+        requiredChallengeIds: ['blocks-l1-key-sound'],
+        completion: { type: 'all' },
+        submitWork: true,
+        scoring: null,
+    },
 };
+const starters = { c4: { starterKey: 'starters/c4.sb3', starterUrl: 'https://example.com/c4.sb3' } };
 const puts = [];
 
 const results = [];
@@ -99,7 +112,7 @@ await page.route(/\/classrooms\/c\d\/assignment$/, (r) => {
         return r.fulfill({ json: { imageUploadUrls: [], starterUploadUrl: null, lesson: savedLessons[id] } });
     }
     return r.fulfill({
-        json: { assignment: { pages: [{ text: 'レッスンを進めよう。' }] }, lesson: savedLessons[id] },
+        json: { assignment: { pages: [{ text: 'レッスンを進めよう。' }], ...starters[id] }, lesson: savedLessons[id] },
     });
 });
 
@@ -135,6 +148,21 @@ const describe = (m) =>
 const r6 = (m) => m.bottom !== null && m.bottom <= m.vh && m.pageOk && m.bodyOk;
 const text = (id) => page.$eval(tid(id), (el) => el.textContent);
 
+// #4685: the two sentences on how students start, and whether the hint stays on one line.
+const LESSON_START = { ja: '「はじめる」ボタンでレッスン表を開きます', en: 'open the lesson list with the "Start" button' };
+const OPEN_PROJECT = { ja: 'いまの作品のまま始めます', en: 'start with the open project' };
+const STARTER_PLACE = { ja: '「ほかの始め方」から開けます', en: 'under "Other ways to start"' };
+const startTexts = async () => ({
+    hint: await text('classroom-assignment-editor-hint'),
+    start: await text('classroom-description-preview-start'),
+    hintLines: await page.$eval(tid('classroom-assignment-editor-hint'), (el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    }),
+});
+const bothSay = (t, part) => t.hint.includes(part) && t.start.includes(part) && t.hintLines === 1;
+
 const openDescription = async (id) => {
     await page.locator(tid(`classroom-board-row-toggle-${id}`)).click();
     await page.locator(tid(`classroom-board-open-${id}`)).click();
@@ -151,8 +179,8 @@ const backToBoard = async () => {
     await page.waitForTimeout(500);
 };
 
-try {
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&devlogin=stub-token`, { waitUntil: 'load' });
+const openClasswork = async (locale) => {
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
     await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
@@ -162,12 +190,18 @@ try {
     await page.waitForSelector(tid('classroom-board'), { timeout: 20000 });
     await page.locator(tid('classroom-board-tab-classwork')).click();
     await page.waitForTimeout(500);
+};
+
+try {
+    await openClasswork('ja');
 
     // 1. No lesson yet: folded, 1-line summary.
     await openDescription('c1');
     let m = await measure();
     record('folded: レッスンを使わない', (await text('classroom-lesson-summary')).includes('レッスンを使わない') && r6(m), describe(m));
     await shot('folded-none');
+    let t = await startTexts();
+    record('no lesson: starts with the open project', bothSay(t, OPEN_PROJECT.ja), JSON.stringify(t));
 
     // 2. Open, choose the course from the list (#2794): every challenge comes in
     // with the lesson's default marks, and only the course list frame scrolls.
@@ -197,6 +231,8 @@ try {
         `course-list=${courseList.size} ${describe(m)}`,
     );
     await shot('course-picked');
+    t = await startTexts();
+    record('lesson chosen, not saved: both sentences follow', bothSay(t, LESSON_START.ja) && puts.length === 0, JSON.stringify(t));
     // The steps below build the choice from none: uncheck every lesson first.
     const lessonBoxes = await page.$$('[data-testid^="classroom-lesson-lesson-"]');
     for (const box of lessonBoxes) if (await box.isChecked()) await box.click();
@@ -356,6 +392,23 @@ try {
     record('near deadline, panel open: R6', r6(m) && m.panelBottom <= m.vh, describe(m));
     await shot('near-deadline-panel-open');
     await page.keyboard.press('Escape');
+
+    // 9. #4685: with a starter too, and in every language (the teacher's screen is ja in ja-Hira).
+    for (const [locale, shown] of [['ja', 'ja'], ['ja-Hira', 'ja'], ['en', 'en']]) {
+        await openClasswork(locale);
+        for (const id of ['c1', 'c4']) {
+            await openDescription(id);
+            t = await startTexts();
+            m = await measure();
+            record(
+                `${locale} ${id === 'c4' ? 'lesson and starter' : 'lesson only'}: starts in the lesson list, one line, R6`,
+                bothSay(t, LESSON_START[shown]) && t.start.includes(STARTER_PLACE[shown]) === (id === 'c4') && r6(m),
+                `${JSON.stringify(t)} ${describe(m)}`,
+            );
+            await shot(`start-${locale}-${id}`);
+            await backToBoard();
+        }
+    }
 } catch (e) {
     record('script', false, e.stack);
     await shot('error');

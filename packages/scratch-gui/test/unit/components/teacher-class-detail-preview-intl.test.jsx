@@ -5,7 +5,8 @@
  * 先生の画面は ja-Hira でも ja（漢字）で出す（ClassroomTeacherIntl・#3750）。ゴールの欄は生徒に見える部分なので、
  * エディタ本来の言語（ja-Hira ならひらがな）で出す。先生向けの注記（参加したとき: …）は漢字のまま。
  *
- * 説明の欄の上の案内は、プレビューの「参加したとき」と同じく、スターターの有無で文を分ける（#4360）。
+ * 説明の欄の上の案内は、プレビューの「参加したとき」と同じく、スターターの有無（#4360）とレッスンの有無（#4685）で
+ * 文を分ける。
  */
 import '@testing-library/jest-dom';
 import { render } from '@testing-library/react';
@@ -75,19 +76,26 @@ const props = (over) => ({
     detailEntry: { tab: 'description', seq: 1 },
 });
 
-const renderIn = (locale, over) => {
+const createLocaleStore = (locale) => {
     const store = createStore(combineReducers({ locales: localesReducer }));
     store.dispatch(setLocales({ en, ja, 'ja-Hira': jaHira }));
     store.dispatch(selectLocale(locale));
-    render(
-        <Provider store={store}>
-            <ConnectedIntlProvider>
-                <ClassroomTeacherIntl>
-                    <TeacherClassDetail {...props(over)} />
-                </ClassroomTeacherIntl>
-            </ConnectedIntlProvider>
-        </Provider>,
-    );
+    return store;
+};
+
+const tree = (store, over) => (
+    <Provider store={store}>
+        <ConnectedIntlProvider>
+            <ClassroomTeacherIntl>
+                <TeacherClassDetail {...props(over)} />
+            </ClassroomTeacherIntl>
+        </ConnectedIntlProvider>
+    </Provider>
+);
+
+const renderIn = (locale, over) => {
+    const store = createLocaleStore(locale);
+    render(tree(store, over));
     return store.getState().locales.messagesByLocale;
 };
 
@@ -109,8 +117,9 @@ describe('TeacherClassDetail — プレビューのゴールの欄の言語 (#42
 
     test('ja-Hira でも、先生向けの注記（参加したとき）は漢字のまま', () => {
         const m = renderIn('ja-Hira');
-        const start = m.ja['gui.classroom.teacherDetail.previewStartNone'];
-        expect(start).not.toBe(m['ja-Hira']['gui.classroom.teacherDetail.previewStartNone']);
+        const start = m.ja['gui.classroom.teacherDetail.previewStartLesson'];
+        expect(start).toBeTruthy();
+        expect(start).not.toBe(m['ja-Hira']['gui.classroom.teacherDetail.previewStartLesson']);
         expect(byTestId('classroom-description-preview-start')).toHaveTextContent(start);
     });
 
@@ -153,7 +162,7 @@ describe('TeacherClassDetail — 説明の欄の上の案内と「参加した�
         ['ja-Hira', 'ja'],
         ['en', 'en'],
     ])('%s: スターターが無ければ、案内も「参加したとき」も、いまの作品のまま始めると出す', (locale, shown) => {
-        renderIn(locale, { starterMode: 'none' });
+        renderIn(locale, { starterMode: 'none', lessonDraft: null });
         const hint = byTestId('classroom-assignment-editor-hint');
         expect(hint).toHaveTextContent(NO_STARTER[shown]);
         expect(hint).not.toHaveTextContent(STARTER[shown]);
@@ -168,10 +177,69 @@ describe('TeacherClassDetail — 説明の欄の上の案内と「参加した�
         ['en', 'keep', 'en'],
         ['en', 'new', 'en'],
     ])('%s: スターターがあれば（%s）、案内はボタンでスターターから始めると出す', (locale, starterMode, shown) => {
-        renderIn(locale, { starterMode });
+        renderIn(locale, { starterMode, lessonDraft: null });
         const hint = byTestId('classroom-assignment-editor-hint');
         expect(hint).toHaveTextContent(STARTER[shown]);
         expect(hint).not.toHaveTextContent(NO_STARTER[shown]);
         expect(byTestId('classroom-description-preview-start')).not.toHaveTextContent(NO_STARTER[shown]);
+    });
+});
+
+describe('TeacherClassDetail — レッスンの課題の案内と「参加したとき」の文 (#4685)', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    const LESSON_START = {
+        ja: '「はじめる」ボタンでレッスン表を開きます',
+        en: 'open the lesson list with the "Start" button',
+    };
+    const OTHER_WAYS = { ja: 'スターターは「ほかの始め方」から', en: 'the starter is under "Other ways to start"' };
+    // レッスンの無い課題の文。レッスンの課題では、どちらの欄にも出さない
+    const WITHOUT_LESSON = {
+        ja: /いまの作品のまま始めます|スターター(プロジェクト)?から始めます/,
+        en: /start with the open project|start from the starter/,
+    };
+    const hint = () => byTestId('classroom-assignment-editor-hint');
+    const start = () => byTestId('classroom-description-preview-start');
+
+    // ja-Hira でも先生の画面は ja の文で出る
+    test.each([
+        ['ja', 'none', 'ja'],
+        ['ja', 'keep', 'ja'],
+        ['ja', 'new', 'ja'],
+        ['ja-Hira', 'none', 'ja'],
+        ['ja-Hira', 'keep', 'ja'],
+        ['en', 'none', 'en'],
+        ['en', 'keep', 'en'],
+    ])('%s: スターターが %s でも、両方の文が「はじめる」でレッスン表を開くと出す', (locale, starterMode, shown) => {
+        renderIn(locale, { starterMode });
+        for (const el of [hint(), start()]) {
+            expect(el).toHaveTextContent(LESSON_START[shown]);
+            expect(el).not.toHaveTextContent(WITHOUT_LESSON[shown]);
+        }
+        // スターターがあるときだけ、どこから開けるかを添える
+        expect(start().textContent.includes(OTHER_WAYS[shown])).toBe(starterMode !== 'none');
+    });
+
+    test('レッスンを付ける・外すと、保存しなくても両方の文が一緒に変わる', () => {
+        const store = createLocaleStore('ja');
+        const { rerender } = render(tree(store, { lessonDraft: null }));
+        expect(hint()).toHaveTextContent('いまの作品のまま始めます');
+        expect(start()).toHaveTextContent('いまの作品のまま始めます');
+
+        rerender(tree(store, { lessonDraft: LESSON }));
+        expect(hint()).toHaveTextContent(LESSON_START.ja);
+        expect(start()).toHaveTextContent(LESSON_START.ja);
+
+        rerender(tree(store, { lessonDraft: null }));
+        expect(hint()).toHaveTextContent('いまの作品のまま始めます');
+        expect(start()).toHaveTextContent('いまの作品のまま始めます');
+    });
+
+    test('コースを選んでもチャレンジが 0 こなら、生徒の側と同じくレッスンの課題とみなさない', () => {
+        renderIn('ja', { lessonDraft: { ...LESSON, challengeIds: [], requiredChallengeIds: [] } });
+        expect(hint()).toHaveTextContent('いまの作品のまま始めます');
+        expect(start()).toHaveTextContent('いまの作品のまま始めます');
     });
 });

@@ -800,6 +800,10 @@ export default {
         'On join: students start from the starter with a button (students with an earlier submission choose where to start)',
     'gui.classroom.teacherDetail.previewStartNone':
         'On join: students start with the open project (students with an earlier submission choose where to start)',
+    'gui.classroom.teacherDetail.previewStartLesson':
+        'On join: students open the lesson list with the "Start" button',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        'On join: students open the lesson list with the "Start" button (the starter is under "Other ways to start")',
     'gui.classroom.continueChoice.starterDetail': 'Make it from the project your teacher prepared',
     'gui.classroom.continueChoice.keep': 'Start with the project as it is',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -811,6 +815,8 @@ export default {
         'Students see these pages when they join with the class code, and start from the starter project with a button.',
     'gui.classroom.assignmentEditor.hintNoStarter':
         'Students see these pages when they join with the class code, and start with the open project.',
+    'gui.classroom.assignmentEditor.hintLesson':
+        'Students see these pages when they join with the class code, and open the lesson list with the "Start" button.',
     'gui.classroom.assignmentEditor.pageNumber': 'Page {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'Write instructions for this page (a few lines)',
     'gui.classroom.assignmentEditor.formatHint':
