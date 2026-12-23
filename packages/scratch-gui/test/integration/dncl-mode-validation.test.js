@@ -546,6 +546,91 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         });
     });
 
+    // A run that does not start says nothing about the program: the warnings of the last run left on
+    // the console would be taken for those of this one, as on the Ruby tab (Issue #4704).
+    describe('a run of the Japanese tab that does not start clears the console (Issue #4704)', () => {
+        const DIVISION = 'B = 0\n表示する("はじめ")\nA = 7 / B\n';
+        const consoleTexts = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-lines"] [data-kind]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        const waitForWarning = (label) =>
+            driver.wait(
+                async () => (await consoleTexts()).some((text) => text.includes('⚠') && text.includes(label)),
+                10000,
+                `The warning of line ${label} was not told`,
+            );
+        const waitForClearedConsole = (message) =>
+            driver.wait(async () => (await consoleTexts()).length === 0, 10000, message);
+        const waitForAlert = (text) =>
+            driver.wait(
+                () => driver.executeScript('return document.body.innerText.includes(arguments[0])', text),
+                10000,
+                `The alert "${text}" was not shown`,
+            );
+        const pressRunButton = () => clickByTestId(driver, 'ruby-toolbar-execute');
+        // The flag of the stage controls converts the program before the VM starts it.
+        const pressGreenFlag = () =>
+            driver.executeScript('document.querySelector(\'[class*="green-flag_green-flag"]\').click()');
+        const writeProgram = async (program, shown) => {
+            await fillInRubyProgram(program);
+            await waitForEditorValue(driver, shown);
+        };
+        const runToWarning = async () => {
+            await loadUri(`${uri}?locale=ja&tab=japanese`);
+            await waitForMonacoLanguage(driver, 'dncl');
+            await writeProgram(DIVISION, 'A = 7 / B');
+            await pressRunButton();
+            await waitForWarning('(03)');
+            await waitForThreadsDone(driver);
+        };
+        const waitForErrors = () =>
+            driver.wait(async () => (await getErrors()).length > 0, 10000, 'The error was not shown');
+
+        test.each([
+            ['the run button', pressRunButton],
+            ['the green flag', pressGreenFlag],
+        ])('%s with an error of the program, and the next run tells only its own warnings', async (_name, press) => {
+            await runToWarning();
+            await writeProgram('A = 乱数(0)\n', 'A = 乱数(0)');
+            await waitForErrors();
+            await press();
+            await waitForClearedConsole('The warning of the last run stayed after the run that did not start');
+
+            await writeProgram('B = 0\nA = 5 / B\n', 'A = 5 / B');
+            await press();
+            await waitForWarning('(02)');
+            const texts = await consoleTexts();
+            expect(texts).toHaveLength(1);
+            expect(texts[0]).toContain('5 / 0');
+        });
+
+        test.each([
+            ['an empty program', '\n', ''],
+            ['a comment only', '# メモ\n', '# メモ'],
+        ])('the run button with %s', async (_name, program, shown) => {
+            await runToWarning();
+            await writeProgram(program, shown);
+            await driver.wait(
+                async () =>
+                    !(await driver.executeScript('return window.monacoEditor.getValue()')).includes('A = 7 / B'),
+                10000,
+                'The program was not written again',
+            );
+            await pressRunButton();
+            await waitForAlert('この行は実行できません');
+            await waitForClearedConsole('The warning of the last run stayed after the run that did not start');
+        });
+
+        test('the green flag with an empty program', async () => {
+            await runToWarning();
+            await writeProgram('\n', '');
+            await pressGreenFlag();
+            await waitForClearedConsole('The warning of the last run stayed after the green flag');
+        });
+    });
+
     // A function definition splits the program into scripts: they run one by one, in the written
     // order, or the later script without a loop would end first (Issue #2647).
     test('the Japanese program runs its scripts in the written order', async () => {

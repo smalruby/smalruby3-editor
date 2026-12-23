@@ -37,7 +37,8 @@ class Controls extends React.Component {
         // Upstream runs the shift (turbo) / green flag branch right away, without converting Ruby.
         const converter = await this.props.targetCodeToBlocks(this.props.intl);
         if (!converter.result) {
-            // The program did not start: the Ruby tab forgets the warnings of the last run (Issue #4049).
+            // The program did not start: the Ruby tab (Issue #4049) and the Japanese tab (Issue #4704)
+            // forget the warnings of the last run.
             this.props.vm.emit(GREEN_FLAG_NOT_STARTED);
             return;
         }
