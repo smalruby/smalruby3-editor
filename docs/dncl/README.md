@@ -935,7 +935,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 - 字下げに直さなかった罫線の `│`（罫線素片）と `└` は、読み込み（ja-notation）が `｜` と `⎿` と同じに読むので直さない。`|`（半角）も同じ
 - Ruby モード・ふりがなモードでは整形しない
 
-`//` をコメントのつもりで書いた行（行番号なしで貼った例題など）は、`//` が商なのでエラーにならずに別のプログラムになる（`n = 1 // 生徒番号` は `(1 / @生徒番号).to_i`）。そこで日本語モードのエディタは、`//` がコメントに見える行（上の整形でコメントとみなす条件と同じ。`dncl-paste-tidy.js` の `slashCommentRows`）に「スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。」（`gui.rubyTab.dnclDoubleSlashHint`）の警告マーカーを出す。警告は変換を止めない。マーカーの owner は `smalruby-dncl-slash-comment`（`ruby-tab/constants.js` の `DNCL_SLASH_COMMENT_OWNER`）。`//` のある行が変換エラーになったときは、エラーマーカーの先頭にも同じ文を添える（`ruby-tab.jsx` の `showErrors` が `withDoubleSlashHint` を呼ぶ）。生成AI に相談の答えの確認では、`slashCommentRows` の行を問題として返し、AI に `#` を使うよう伝える（`genai-dncl-answer.js`）。
+`//` をコメントのつもりで書いた行（行番号なしで貼った例題など）は、`//` が商なのでエラーにならずに別のプログラムになる（`n = 1 // 生徒番号` は `(1 / @生徒番号).to_i`）。そこで日本語モードのエディタは、`//` がコメントに見える行（上の整形でコメントとみなす条件と同じ。`dncl-paste-tidy.js` の `slashCommentRows`）に「スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。」（`gui.rubyTab.dnclDoubleSlashHint`）の警告マーカーを出す。警告は変換を止めない。マーカーの owner は `smalruby-dncl-slash-comment`（`ruby-tab/constants.js` の `DNCL_SLASH_COMMENT_OWNER`）。`//` のある行が変換エラーになったときは、エラーマーカーの先頭にも同じ文を添える（`dncl-block-error-words.js` の `withJapaneseErrorWords` が `withDoubleSlashHint` を呼ぶ）。生成AI に相談の答えの確認では、`slashCommentRows` の行を問題として返し、AI に `#` を使うよう伝える（`genai-dncl-answer.js`。その行のほかのエラーには、同じ案内を重ねて添えない）。
 
 ### 文字列と数の計算
 
