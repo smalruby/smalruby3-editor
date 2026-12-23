@@ -30,6 +30,13 @@ const GIT_HOOKS_TESTS = ['scripts/githooks.test.mjs'];
 // 重なり順（z-index）の直書きの検査（#3781）。scratch-gui の CSS・トークン・検査・ホワイトリストを
 // 変えたときだけ、scratch-gui の `lint:z-index`（検査のテストと検査）を流す
 const Z_INDEX_CHECK_RE = /^packages\/scratch-gui\/(src\/.*\.css|scripts\/check-z-index|\.prettierignore$)/;
+// 教材の単元（assignments/src/<単元>/）の形の検査（#4307）。単元のディレクトリの直下の *.test.mjs を、
+// その単元のファイルを変えたときだけ node --test で流す（公開してはいけない語の検査は lint:secrets が流す）
+const ASSIGNMENT_UNIT_RE = /^(assignments\/src\/[^/]+)\//;
+// assignments/src/ の直下の共有のファイル（check-public.mjs など）。単元の検査が import するので、
+// 変えたときは全部の単元の検査を流す
+const ASSIGNMENT_SHARED_RE = /^assignments\/src\/[^/]+$/;
+const ASSIGNMENT_TEST_RE = /\.test\.mjs$/;
 
 /**
  * ファイルが属するパッケージのディレクトリ。パッケージの外なら null。
@@ -173,13 +180,33 @@ function packageCommands(dir, files, info) {
 }
 
 /**
+ * 変えたファイルが属する教材の単元のディレクトリ（`assignments/src/<単元>`）。重複を除いて並べる。
+ * `assignments/src/` の直下のファイル（check-public.mjs など）は単元に属さないが、単元の検査が import するので、
+ * 変えたときは全部の単元（`allUnits`）を返す。
+ * @param {string[]} files リポジトリ root からの相対パス
+ * @param {string[]} [allUnits] いまある単元のディレクトリ（root からの相対パス）
+ * @returns {string[]}
+ */
+function assignmentUnitDirs(files, allUnits = []) {
+    const dirs = new Set();
+    for (const file of files || []) {
+        const m = ASSIGNMENT_UNIT_RE.exec(file);
+        if (m) dirs.add(m[1]);
+        else if (ASSIGNMENT_SHARED_RE.test(file)) for (const dir of allUnits || []) dirs.add(dir);
+    }
+    return [...dirs].sort();
+}
+
+/**
  * リポジトリ root で流すコマンド（z-index の検査だけは scratch-gui で流す）。秘密の検査と `.claude/rules` の paths の検査は軽いのでいつも流す
  * （paths の検査は、ルールの見本にしたファイルを動かしたときにも落ちる）。hosting のテストと、
  * コミットのフックのテストは、その対象を変えたときだけ流す。
+ * 教材の単元の検査のテスト（`assignmentTests`）は、変えた単元のディレクトリにあるものだけを渡す（#4307）。
  * @param {string[]} files 変えたファイル（root からの相対パス・全部）
+ * @param {string[]} [assignmentTests] 流す単元の検査のテスト（root からの相対パス）
  * @returns {{cwd:string, args:string[]}[]}
  */
-function rootCommands(files) {
+function rootCommands(files, assignmentTests = []) {
     const cmds = [
         { cwd: '.', args: ['npm', 'run', 'lint:secrets'] },
         { cwd: '.', args: ['npm', 'run', 'lint:rules'] },
@@ -193,6 +220,9 @@ function rootCommands(files) {
     if (files.some(f => Z_INDEX_CHECK_RE.test(f))) {
         cmds.push({ cwd: 'packages/scratch-gui', args: ['npm', 'run', 'lint:z-index'] });
     }
+    if (assignmentTests && assignmentTests.length > 0) {
+        cmds.push({ cwd: '.', args: ['node', '--test', ...assignmentTests] });
+    }
     return cmds;
 }
 
@@ -200,12 +230,13 @@ function rootCommands(files) {
  * 変えたファイルから、流すコマンドの一覧を作る。変えたファイルが無ければ空。
  * @param {string[]} files 変えたファイル
  * @param {Object<string, {hasEslintConfig:boolean, lintScript:string}>} infos パッケージの情報
+ * @param {string[]} [assignmentTests] 流す単元の検査のテスト（`rootCommands` を見る）
  * @returns {{cwd:string, args:string[]}[]}
  */
-function planCommands(files, infos) {
+function planCommands(files, infos, assignmentTests = []) {
     if (!files || files.length === 0) return [];
     const { packages } = groupByPackage(files);
-    const cmds = rootCommands(files);
+    const cmds = rootCommands(files, assignmentTests);
     for (const dir of Object.keys(packages).sort()) {
         cmds.push(...packageCommands(dir, packages[dir], (infos || {})[dir]));
     }
@@ -308,8 +339,45 @@ function readPackageInfo(repoRoot, dir) {
 }
 
 /**
+ * 教材の単元のディレクトリの直下にある検査のテスト（`*.test.mjs`）。ディレクトリが無ければ空。
+ * @param {string} repoRoot
+ * @param {string} dir `assignments/src/<単元>`
+ * @returns {string[]} root からの相対パス
+ */
+function readAssignmentTestFiles(repoRoot, dir) {
+    let names;
+    try {
+        names = fs.readdirSync(path.join(repoRoot, dir));
+    } catch {
+        return [];
+    }
+    return names
+        .filter(n => ASSIGNMENT_TEST_RE.test(n))
+        .sort()
+        .map(n => `${dir}/${n}`);
+}
+
+/**
+ * いまある教材の単元のディレクトリ（`assignments/src/` の直下のディレクトリ）。無ければ空。
+ * @param {string} repoRoot
+ * @returns {string[]} root からの相対パス
+ */
+function readAssignmentUnits(repoRoot) {
+    let entries;
+    try {
+        entries = fs.readdirSync(path.join(repoRoot, 'assignments/src'), { withFileTypes: true });
+    } catch {
+        return [];
+    }
+    return entries
+        .filter(e => e.isDirectory())
+        .map(e => `assignments/src/${e.name}`)
+        .sort();
+}
+
+/**
  * @param {string[]} argv
- * @param {object} [deps] テスト用の差し替え（changedFiles / packageInfo / run / log）
+ * @param {object} [deps] テスト用の差し替え（changedFiles / packageInfo / assignmentUnits / assignmentTestFiles / run / log）
  * @returns {number} 終了コード
  */
 function main(argv, deps = {}) {
@@ -330,6 +398,8 @@ function main(argv, deps = {}) {
         (deps.changedFiles ? '.' : execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
     const changedFiles = deps.changedFiles || (() => gitChangedFiles(repoRoot, baseCandidates(opts.base, process.env)));
     const packageInfo = deps.packageInfo || (dir => readPackageInfo(repoRoot, dir));
+    const assignmentUnits = deps.assignmentUnits || (() => readAssignmentUnits(repoRoot));
+    const assignmentTestFiles = deps.assignmentTestFiles || (dir => readAssignmentTestFiles(repoRoot, dir));
     const run =
         deps.run ||
         (cmd => {
@@ -350,7 +420,11 @@ function main(argv, deps = {}) {
     }
     const infos = {};
     for (const dir of Object.keys(groupByPackage(files).packages)) infos[dir] = packageInfo(dir);
-    const cmds = planCommands(files, infos);
+    const sharedChanged = files.some(f => ASSIGNMENT_SHARED_RE.test(f));
+    const assignmentTests = assignmentUnitDirs(files, sharedChanged ? assignmentUnits() : []).flatMap(dir =>
+        assignmentTestFiles(dir),
+    );
+    const cmds = planCommands(files, infos, assignmentTests);
     if (opts.dryRun) {
         for (const cmd of cmds) log(formatCommand(cmd));
         return 0;
@@ -382,6 +456,7 @@ module.exports = {
     shGlobMatch,
     eslintMaxWarnings,
     packageCommands,
+    assignmentUnitDirs,
     rootCommands,
     planCommands,
     formatCommand,
@@ -389,5 +464,7 @@ module.exports = {
     baseCandidates,
     gitChangedFiles,
     readPackageInfo,
+    readAssignmentTestFiles,
+    readAssignmentUnits,
     main,
 };

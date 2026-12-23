@@ -182,4 +182,32 @@ describe('update-notification', () => {
             ).toEqual({ shown: false, pending: false });
         });
     });
+
+    describe('class hours (textbook layout)', () => {
+        test('holds a found update during class hours', () => {
+            expect(
+                updateNotificationOnFound({
+                    shown: false,
+                    pending: false,
+                    projectChanged: false,
+                    studentInClass: false,
+                    classHours: true,
+                }),
+            ).toEqual({ shown: false, pending: true });
+        });
+
+        test('hides a shown notification when class hours begin, and shows it after them', () => {
+            const held = nextUpdateNotification({
+                shown: true,
+                pending: false,
+                projectChanged: false,
+                studentInClass: false,
+                classHours: true,
+            });
+            expect(held).toEqual({ shown: false, pending: true });
+            expect(
+                nextUpdateNotification({ ...held, projectChanged: false, studentInClass: false, classHours: false }),
+            ).toEqual({ shown: true, pending: false });
+        });
+    });
 });

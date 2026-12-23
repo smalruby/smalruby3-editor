@@ -104,6 +104,8 @@ export default {
     'gui.studuinoWrite.noWebSerial': 'このブラウザでは Studuino に書きこめません。Chrome か Edge を使ってください。',
     'gui.studuinoWrite.writeFailed':
         'Studuino に書きこめませんでした。USB ケーブルを確かめて、もう一度ためしてください。',
+    'gui.studuinoWrite.portBusy':
+        'Studuinoをほかで使っています。USBケーブルを抜いて差しなおしてから、もう一度書きこんでください。',
     'gui.studuinoWrite.aborted':
         '止めました。もう一度書きこむか、パソコンから動かすときはファームウェアを書きもどしてください。',
     'gui.studuinoWrite.done': 'できました！ USB ケーブルを抜いて電池をつなぐと、プログラムが動きます。',
@@ -235,6 +237,15 @@ export default {
     'gui.classroomTeacherPanel.kickCount': '退室依頼 {count}',
     'gui.menuBar.classroomJoined': 'クラス:出席番号{seatNumber}',
     'gui.menuBar.classroomManagement': 'クラス管理...',
+    'gui.textbookLayout.handyFeatures': '便利な機能を使ってみる',
+    'gui.textbookLayout.handyFeaturesLocked': 'バックパックに中身があるあいだは切にできません。',
+    'gui.japaneseTabLock.locked': '今は日本語タブは使えません',
+    'gui.japaneseTabLock.switchAnyway': 'それでも使う',
+    'gui.textbookLayout.joinClassroom': 'クラスに参加...',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
+    'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
+    'gui.textbookLayout.resetConfirm':
+        '表示を最初の画面に戻しますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',
@@ -243,7 +254,7 @@ export default {
     'gui.classroom.submitReminder.text': 'そろそろ作品を提出してみよう（途中でも出し直せるよ）',
     'gui.classroom.submitReminder.close': '閉じる',
     'gui.menuBar.aboutSmalruby': 'スモウルビーについて',
-    'gui.menuBar.reportBug': '不具合を知らせる',
+    'gui.menuBar.reportBug': '不具合を報告',
     'gui.menuBar.version': 'バージョン: {version}',
     'gui.menuBar.versionDevelopment': '開発版',
     'gui.menuBar.debug': 'デバッグ',

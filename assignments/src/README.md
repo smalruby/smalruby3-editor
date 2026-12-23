@@ -29,6 +29,7 @@ node assignments/src/check-public.mjs
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
+| [`hs-info1/`](hs-info1/) | 高校 情報I の 2 単元（まだ公開していない）: `algorithm/`（アルゴリズムとプログラミング・8 時間）・`network/`（ネットワークとデータ・6 時間） | 各単元の `worksheet.html`（「先生用」で記入例と指導メモ）・`rubric.html`（評価規準・ルーブリック・指導計画）。見た目は `worksheet.css`・`rubric.css` を共有 | 下の「高校の単元」 |
 | [`hs-info1-worksheet/`](hs-info1-worksheet/) | 高校 情報Ⅰ のプログラミング以外の単元のワークシート（まだ公開していない） | `template.html`（雛形）・`w01-binary.html`〜`w05-random-simulation.html`（見本）・`correspondence.html`（研修用教材との対応表）・`worksheet.css`・`worksheet.js` | 下の「高校 情報Ⅰ のワークシート」 |
 
 ## 小学生向けの指導案
@@ -44,6 +45,21 @@ node assignments/src/check-public.mjs
 - 書籍の指導案の文は写しません（項目の形だけを参考にします）。参考には書名と章名だけを書きます。
 - PDF は `node assignments/src/es-lesson-plan/render.mjs`（ファイル名を渡すとそれだけ）で `es-lesson-plan/out/` にできます。
   公開（`assignments/<単元>/` に置く）は、コースができてレッスンの ID が決まってから、そのコースの Issue で行います。それまでは目録の `upcoming`（準備中）に載せます。
+
+## 高校の単元
+
+高校「情報I」の標準課題は、2 単元を [`hs-info1/`](hs-info1/) に置いています。1 時間 = 1 ページのワークシート（0 ページは単元の見通し）と、
+評価規準・ルーブリック・指導計画（先生用・3 ページ）です。
+
+- `algorithm/`: アルゴリズムとプログラミング（情報I (3) ア(イ)・イ(イ)・8 時間）。プログラムは日本語タブの**共通テスト用プログラム表記**に合わせた書き方で、
+  すべて自作のもの（大学入試センターの問題は写さない）。毎時「予想 → 実行 → 照らし合わせ → 直す」の順で、トレース表を実行の前に書く。
+  配列は添字が 1 から始まる約束（冒頭の 1 行目のコメント）で書く。
+- `network/`: ネットワークとデータ（情報I (4) と (3) ア(イ)・6 時間）。メッシュでつながりを設計してクラスのデータを集め、表計算ソフトで整理・分析して伝える。
+  例のデータは作った数で、実在の人の記録ではない。送る値には個人を特定する情報を入れない設計にしている。
+- ワークシートの「レッスン」の枠は、情報I のコースの名前で書いています。コースができてレッスンの ID が決まったら、名前を合わせて公開します
+  （公開のスクリプトを足し、目録の `upcoming` から `units` へ移す）。それまでは目録の `upcoming`（準備中）のままです。
+- 確かめ方: `node assignments/src/hs-info1/render-preview.mjs [algorithm|network]` で、`<単元>/out/preview/` に生徒用・先生用・評価規準の PDF と
+  ページの PNG ができます。A4 1 枚を超えたページがあると知らせて、終了コード 1 で終わります（先に `check-public.mjs` の検査もします）。
 
 ## 高校 情報Ⅰ のワークシート（プログラミング以外の単元）
 

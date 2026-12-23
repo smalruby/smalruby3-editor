@@ -103,7 +103,7 @@ git branch -d <type>/<branch-name>  # if branch is merged
 
 - フックは **`.githooks/`** にある（共有の `core.hooksPath=.githooks`）。node だけで動き、husky も `node_modules` も要らない。
   `npm install` をしていない worktree でも検査が通る。
-  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・`.claude/rules` の paths の検査。
+  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・使い方のページ（`guide/`）と `docs/` の原本のずれ・`.claude/rules` の paths の検査。
   - コミットメッセージの形は検査しない（`commit-msg` のフックも CI の commitlint も無い。理由は ADR 0009）。
 - node が無いと、理由を出してコミットを止める（検査は必須）。`--no-verify` で検査を飛ばさない。
 - `bin/sync-worktree-env`・`bin/autopilot-worktree`・`.devcontainer/post-create.sh` が、`core.hooksPath` が
@@ -111,7 +111,7 @@ git branch -d <type>/<branch-name>  # if branch is merged
   `.husky` に戻さない。戻っても `.husky/pre-commit` は `.githooks/pre-commit` への中継なので、pre-commit の検査は抜けない。
 - `.githooks/` がまだ入っていない古いブランチでは、フックが動かない（`HUSKY=0` のコンテナでは `.husky/` のフックも飛ぶ）。
   develop を取りこめば動く。そのあいだは CI が同じ検査をする。
-- CI の `repo-checks.yml` は、どの PR でも（paths で絞らず）`lint:secrets`・`lint:rules` を流す。
+- CI の `repo-checks.yml` は、どの PR でも（paths で絞らず）`lint:secrets`・`lint:rules`・`lint:guide` を流す。
   フックを `--no-verify` で飛ばしたコミットも、ここで捕まえる。
 - upstream の husky 一式（`package.json` の `prepare`・依存・`.husky/commit-msg`・`commitlint.config.js`）は残して使っていない
   （upstream を取りこむときの扱いは `.claude/skills/upstream-merge/phase2-conflicts.md` の「コミットのフック」）。

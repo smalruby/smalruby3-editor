@@ -36,7 +36,7 @@ Bot は自分の PR に Request changes を出せないので、レビューで�
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 4 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 5 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
@@ -44,6 +44,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
 | `assist` | 人間のサポート・セッションでの共同作業が要る（下の「頼み」・`assist` と対で書く）。先に進められる部分は進めてから頼む。その sub-issue だけ止まる |
+| `behavior` | 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える（下の「振る舞いを変える直し」）。入れずに止まり、質問で聞く。その sub-issue だけ止まる |
 
 それ以外の判断（仕様の小さな選択・命名・見送り）は **AI のおすすめで決めて進め**、結果ファイルの
 `decisions` に書く。daemon が EPIC の Issue の「決定待ち」まとめコメント
@@ -67,6 +68,35 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
    （daemon がもう一度 review を起動する。直した回数は review の round で数える）。
 
 人間ゲート（Review / DoD / Blocked）から来たときは従来どおり。どちらでも、見送ったものは 🙋 にせず `decisions` に書く。
+
+### 迷った判断の台帳・人間の判断の手本・振る舞いを変える直し（#4281）
+
+人間の決め（2026-12-19）: `ai-decision` はリリース確認の確認ページに出さない。そのかわり、AI が**迷った判断**と**見送りの判断**を
+台帳にため、たまったら daemon が人間に確かめ、人間の答えを**人間の判断の手本**（`docs/autopilot/judgment-persona.md`）に書く。
+
+- **判断の前に手本を読む**: `docs/autopilot/judgment-persona.md` を読み、似た場面の「次からはこう考える」に沿って選ぶ。
+  手本と違う案を選ぶときは、迷った判断として台帳に書く。
+- **迷った判断を台帳に書く**: おすすめを選んだが、人間なら別の案を選ぶかもしれないもの（`decisions` の `ai-decision` のうち迷ったもの）と、
+  **見送り（`not-adopted`）の判断そのもの**（見送った Question・FYI。情報共有だけの FYI は除く）を、1 件ずつ書く:
+
+  ```bash
+  tools/autopilot/bin/autopilot-judgment add --kind unsure|not-adopted --area <分野> --category <種類> \
+    --title "<何を決めたか・1 行>" --chosen "<AI が選んだ案>" --alternatives "<ほかの案>|<ほかの案>" \
+    --reason "<迷った理由・見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> [--ref Q<n>|FYI<n>] [--epic <親の EPIC>]
+  ```
+
+  - 鍵は `<分野>/<種類>`。分野は `.claude/rules/<area>/` と同じ名前（無ければ `general`）、種類は FYI の台帳の種類に
+    `spec`（仕様の選択）・`behavior`（振る舞い）を足した一覧（正は `tools/autopilot/src/judgment-ledger.js` の `JUDGMENT_CATEGORIES`）。
+  - 同じ PR の同じ指摘（`--pr` と `--ref`）は二重に数えない。書けなかったときも作業は止めない。
+  - 迷わなかった `ai-decision`（手本や docs で決まっていたもの）は書かない。`decisions` には今までどおり書く（記録は PR と EPIC のまとめコメント）。
+- **振る舞いを変える直しは、入れる前に必ず人間に聞く**（利用者が多くなったので、振る舞いは AI の判断で変えない）:
+  - 「振る舞いを変える」とは、利用者（先生・生徒・API の利用者）から見える動き — 画面の表示・言葉・操作の流れ・既定値・
+    保存されるデータ・出力 — が、**いまの develop / topic の動きから変わり、しかも Issue・docs・設計の承認で決まっていない**もの。
+  - 当たらないもの: Issue・docs・観点が決めている動きに合わせる直し（不具合の修正）、テスト・docs・内部の作りだけの変更、
+    見た目が変わらない直し。迷うものは「変える」側に倒す。
+  - 当たるときは、**入れずに止まる**（topic に入れてから観点で見せる形にしない）: コミットしていなければ入れない。
+    結果は `signal:"hitl"` + `"hitlKind":"behavior"` + `questions`（いまの動き・変えた後の動き・AI のおすすめを選択肢に）で返す。
+    ほかの直しは先に入れてよい。
 
 ### CI が落ちていれば（#4258）
 
@@ -273,16 +303,25 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ### 3. 対応する
 
 - **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
+- **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答える
+  push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`。次も AI のレビューで、プレビューを
+  見ないため・`docs/autopilot/autonomous-contract.md` §5）。**人間のレビュー・コメントに答える push には付けない**
+  （人間がプレビューで確かめる）。迷ったら付けない。
 - **質問 / `action:"reply"`**: PR に bot で返信。コード変更を伴うならあわせて push。
 - **`action:"no-change"`**: 何もしない（既存のコメントを消さない）。
 - **人間が「直して」と言った指摘を、よほど大変・効果が小さいなどの理由でこの PR では直せないとき**は、
   黙って見送らず、review フェーズと同じ手順（`autopilot-review.md` ステップ 5 の
-  「follow-up の sub-issue の作り方」。EPIC の子の PR なら「<EPIC> のフォローアップ」の EPIC の子にする手順も同じ）で
+  「follow-up の sub-issue の作り方」。EPIC の子の PR なら、フォローアップの EPIC には入れず、同じ EPIC の sub-issue にするかやめる・#4281）で
   follow-up を作り、まとめコメントにその番号を書く。
   人間の指示に反するので、出口は (c)（人間に確認）にする。
 - **作った follow-up は、どの出口でも結果ファイルの `followUps` に入れる**（形と `mode` の選び方は `autopilot-review.md`
   ステップ 5 と同じ）。daemon が人間の操作なしで Project #4 に入れて autopilot に乗せる（#3785）。worker は Project・🙋・
   担当・`🤖 autopilot` を書かない。
+- **人間のレビュー・行コメントを扱ったら、結果ファイルの `learningDrafts` に入れる**（#4512・どの出口でも）。daemon が下書きの学び
+  （出どころ `address-review`）としてためる。人間の指摘と直した内容（または返信・見送りの理由）を 1〜2 文で書く。理由を推して書かない。
+  autopilot の AI のレビュー（`autopilot-review-findings`）への対応は入れない（人間の判断ではない）。
+  形: `[{"ref":"review:<レビューの id>"|"comment:<行コメント・コメントの id>","text":"人間の指摘: … / 直した: …","areas":["<分野>"],"reason":"<人間が書いた理由（あれば）>"}]`。
+  同じ ref は daemon が 2 度ためない。秘密・個人の名前・本番のデータは書かない。
 - 対応の有無が辿れるよう、**まとめコメントを 1 件**残す（「指摘 N 件: 対応 a 件 / 返信 b 件 / 対応不要 c 件」）。
   **先頭に、手順 2 で選んだレビューの ID と指示コメントの ID を `addressReviewMarker(reviewIds, instructionIds)` で埋める**
   （例 `<!-- autopilot-address-review handled-reviews=3409123456 handled-instructions=3612345678 -->`）。
@@ -318,7 +357,7 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"指摘 <N> 件対応（修正 <a>/返信 <b>）。再レビューへ。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -329,7 +368,7 @@ echo AUTOPILOT_DONE
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"対応することなし（未対応の Request changes なし）。人間のマージ待ち。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -341,7 +380,7 @@ follow-up の番号を明示する）:
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"hitl","summary":"指摘の意図が不明。確認待ち。",
-"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[]}
+"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_HITL
 ```
@@ -394,6 +433,12 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
+  **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
+  `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。
+  人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
+  その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
+  （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
 - **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",

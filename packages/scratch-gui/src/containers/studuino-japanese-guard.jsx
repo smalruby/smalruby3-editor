@@ -3,7 +3,9 @@
 // 日本語モードのコンソールが使えない）。重なったとき（日本語タブで「書きこんで動かす」を選んだ・日本語タブや
 // 日本語モードのまま Studuino モードの作品を開いた・URL の tab=japanese で Studuino モードの作品を開いた）に、
 // 1 回だけ知らせて日本語モードをやめる。日本語タブからコードタブへ移すのは ruby-tab（日本語モードの錠と同じ道）。
-// 止めるのは Studuino モードだけで、通常モード（つないで動かす）は日本語モードでも使える。設計は docs/studuino-mode/README.md。
+// この重なりのガードで止めるのは Studuino モードだけ。通常モード（つないで動かす）でも、アーテックロボを足すと
+// しばらく日本語のタブを押せなくなるが、それは別の決まり（docs/design-system/textbook-layout.md の
+// 「日本語のタブを押せなくする」）。設計は docs/studuino-mode/README.md。
 import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
 import { connect } from 'react-redux';
