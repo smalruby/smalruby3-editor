@@ -1843,6 +1843,9 @@ function questionCard(entry, open) {
     + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
       + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')
+      // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+      + (o.recheck && o.recheck.days ? '<span class="desc" data-testid="inbox-option-recheck">🔁 選ぶと Icebox に置き、' + esc(o.recheck.days) + ' 日後に AI が確かめ直す'
+        + (o.recheck.what ? '（' + esc(o.recheck.what) + '）' : '') + '</span>' : '')
       + '</span></button>').join('')
     + '</div><textarea data-act="note" data-issue="' + issue + '" data-q="' + esc(q.id) + '" placeholder="メモ（任意）。答えと一緒に Issue に残ります">'
     + esc(notes[q.id] || '') + '</textarea></div>').join('');

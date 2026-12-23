@@ -348,7 +348,7 @@ test('the proxy is locked down and gets the personal list read-only', () => {
 });
 
 test('the dev container image stops before the stage that copies repository files', () => {
-    // devpod は features を足すとき、build の context を devcontainer.json のあるディレクトリ（.devcontainer/）に
+    // 起動の道具によっては features を足すとき、build の context を devcontainer.json のあるディレクトリ（.devcontainer/）に
     // するので、リポジトリのファイルを COPY する段まで作ると "not found" で落ちる。
     assert.match(composeBlock('services', 'app'), /\n {6}target: base$/m);
     const dockerfile = read(path.join(ROOT, 'Dockerfile'));

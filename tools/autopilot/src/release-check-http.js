@@ -172,6 +172,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
             if (post.action === 'post') {
                 const text = renderReleaseReviewComment({
                     round: n.round, results: n.results, comment: n.comment, login: cfg.assignee || null, decisions: n.decisions, source: n.source,
+                    shownDecisions: n.shownDecisions,
                 });
                 await io.postIssueComment(cfg.repo, n.issue, text, await io.botToken());
             }
@@ -722,6 +723,7 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
     if (post.action === 'post') {
         const text = renderReleaseReviewComment({
             round, results: n.results, comment: n.comment, decisions: n.decisions, source: n.source, login: ai ? null : cfg.assignee || null,
+            shownDecisions: n.shownDecisions,
         });
         await io.postIssueComment(cfg.repo, p.issue, text, await io.botToken());
     }

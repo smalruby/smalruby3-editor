@@ -105,10 +105,15 @@ const studentPage = async ({ viewport, locale, status, lesson = null, verifyDela
                 uploadUrl: 'https://upload.invalid/project',
                 thumbnailUploadUrl: 'https://upload.invalid/thumb',
                 screenshotUploadUrls: Array.from({ length: 10 }, (_, i) => `https://upload.invalid/shot${i}`),
+                submissionId: 'sub-1',
                 submittedAt: new Date().toISOString(),
             },
         });
     });
+    // 送ったあとの確定（ファイルが届いたかをサーバーが確かめて、席の提出を置きかえる）
+    await page.route('**/classrooms/c1/submissions/*/complete', (r) =>
+        r.fulfill({ json: { submissionId: 'sub-1', status: 'submitted', submittedAt: new Date().toISOString() } }),
+    );
     await page.route('https://upload.invalid/**', (r) => r.fulfill({ status: 200, body: '' }));
     const stored = { ...session(status), ...(lesson ? { studentLesson: lesson } : {}) };
     await page.addInitScript((s) => {

@@ -16,7 +16,7 @@
  *    (コンテナ・CI) では読み込みの数秒後に `console.error` で出る。Drive 連携を使わない
  *    テストには関係が無い。
  * 4. Google のスクリプト・画像 (`apis.google.com/js/api.js`・`www.google.com/images/cleardot.gif`)
- *    `csi.gstatic.com/csi`（gapi の計測ビーコン）の取得失敗と、それを受けた「Failed to load Google scripts」。devpod の egress firewall が
+ *    `csi.gstatic.com/csi`（gapi の計測ビーコン）の取得失敗と、それを受けた「Failed to load Google scripts」。devcontainer の egress firewall が
  *    Google を通さないため `ERR_CONNECTION_REFUSED` などになる（環境由来で、アプリの不具合ではない。
  *    Drive 連携を使わないテストには関係が無い）。
  * 5. 翻訳の無い文言の `MISSING_TRANSLATION`（react-intl が default message へ fallback した通知）。

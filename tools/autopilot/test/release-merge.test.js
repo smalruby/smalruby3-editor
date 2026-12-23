@@ -113,6 +113,7 @@ test('planReleaseMerge: Release Gate のラベルから、リリースの分類�
     assert.deepEqual(after.map((n) => n.code), ['release-after-school']);
     assert.match(after[0].text, /授業の時間には本番へ出さない/);
     assert.match(after[0].text, /授業の時間の外に出る/, 'いまマージしてよいこと（出すのはデプロイの側）を書く');
+    assert.match(after[0].text, /ファイルを全部読めなかった PR/, '一覧が切れて after-school になった理由も読めるようにする（#4575）');
     const any = notesOf([{ name: '🕘 release: anytime' }, { name: 'docs' }]);
     assert.deepEqual(any.map((n) => n.code), ['release-anytime']);
     assert.match(any[0].text, /いつでも/);

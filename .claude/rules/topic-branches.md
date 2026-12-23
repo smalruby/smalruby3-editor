@@ -28,15 +28,21 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 - develop へ出す前に、**決定ページ（artifact）を作って人間にまとめて確認する**。載せるのは、
   採用しなかった指摘と人間の判断が要るものだけ（採用したものは載せない）。選択肢・AI の推奨・コメント欄を付ける
   （作り方は既存の設計ページにならう）。
+- 決定ページの中の Issue / PR の番号は、いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。
+  `#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。自分で書いた HTML は `tools/autopilot/bin/linkify-issue-refs` を通す。
 - 人間の答えを反映してから、draft を外して develop へマージする。develop へのマージは本番に出るが、
   出す時間はデプロイの側が守るので、マージの時間は問わない（メッシュを除く）。頼むときはリリースの分類を添える
   （`.claude/rules/merge-and-release.md` の「本番へ出す時間」「リリースの分類」）。
 
 ## EPIC のフォローアップ（後回しの直しをまとめる）
 
-- リリース確認で**後回し**にした直し（観点は OK だが気になる点を後で直す・スキルの `Rn: ok (a)`）と、EPIC の子の PR のレビューで
-  **見送った follow-up** は、EPIC の外の develop 宛ての単発の Issue にしない。**「<EPIC> のフォローアップ」の EPIC の子**にする
-  （人間の決め・2026-12-17。手本は #3904）。NG（(b)）の直しは、これまでどおり同じ EPIC の sub-issue。
+- リリース確認で**後回し**にした直し（観点は OK だが気になる点を後で直す・スキルの `Rn: ok (a)`）は、EPIC の外の develop 宛ての
+  単発の Issue にしない。**「<EPIC> のフォローアップ」の EPIC の子**にする（人間の決め・2026-12-17。手本は #3904）。
+  NG（(b)）の直しは、これまでどおり同じ EPIC の sub-issue。
+- EPIC の子の PR の**レビューで見送った FYI・Q は、フォローアップの EPIC に入れない**（人間の決め・2026-12-19）。
+  **同じ EPIC で直す**（同じ EPIC の sub-issue にする）か、**やめる**（理由を記録するだけ）にする。
+  どちらでも、見送りの判断は迷った判断の台帳（`tools/autopilot/bin/autopilot-judgment`）に書き、見送りの是非は台帳で人間に確かめる
+  （`docs/autopilot/README.md` の「迷った判断の台帳」）。
 - フォローアップの EPIC は元の EPIC 1 つにつき 1 つ。**`tools/autopilot/bin/epic-followup add <EPIC> <Issue>`** で、探す・無ければ作る・
   子を足すをまとめて行う（人間・セッションの AI・autopilot の worker のどれも同じ道具を使う。手で作らない）。
   - 題 `feat(<範囲>): <元の題>（#N）のフォローアップ`、本文の印 `<!-- autopilot-followup-epic of=#N -->`。
