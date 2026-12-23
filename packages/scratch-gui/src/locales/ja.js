@@ -849,6 +849,8 @@ export default {
     'gui.classroom.assignmentEditor.openButton': '課題を編集',
     'gui.classroom.assignmentEditor.hint':
         '生徒が参加コードで参加すると、このページが表示され、ボタンでスタータープロジェクトから始めます。',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        '生徒が参加コードで参加すると、このページが表示され、いまの作品のまま始めます。',
     'gui.classroom.assignmentEditor.pageNumber': 'ページ {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'このページの説明を書きます（数行程度）',
     'gui.classroom.assignmentEditor.formatHint':
