@@ -6,6 +6,7 @@ import { IntlProvider } from 'react-intl';
 import { KoshienMockPanel } from '../../../src/containers/koshien-mock-panel.jsx';
 
 const makeVm = (order = []) => ({
+    emit: jest.fn(),
     runtime: { on: jest.fn(), removeListener: jest.fn() },
     start: jest.fn(() => order.push('start')),
     greenFlag: jest.fn(() => order.push('greenFlag')),

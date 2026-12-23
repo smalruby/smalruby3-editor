@@ -1925,8 +1925,20 @@ const RubyTab = (props) => {
             // In DNCL mode, execute all top-level scripts from top to bottom
             // instead of just the cursor line.
             const isDncl = dnclModeRef.current;
+            // Nothing starts: the warnings of the last run are not of this one, on the panel of the
+            // Ruby tab (Issues #4049, #4106) or on the console of the Japanese tab (Issue #4704).
+            // The green flag has cleared the console already (PROJECT_START), and the scripts it
+            // started in the other sprites may have printed on it.
+            const forgetLastRun = () => {
+                if (!isDncl) {
+                    if (rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                } else if (!greenFlag && runtimeWarningsRef.current) {
+                    runtimeWarningsRef.current.forgetRun();
+                }
+            };
             // The Ruby lacks the Japanese lines with an error: stop as the green flag does (Issue #2560).
             if (isDncl && dnclEditErrorRef.current) {
+                forgetLastRun();
                 onShowAlert('convertJapaneseError');
                 return;
             }
@@ -1945,10 +1957,9 @@ const RubyTab = (props) => {
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
-            // The cursor line has no script to run, and nothing starts: the warnings of the last run
-            // of the Ruby tab are not of this run, as when the conversion fails (Issue #4106).
+            // The cursor line has no script to run (or the Japanese program is empty).
             const cannotExecute = () => {
-                if (!isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                forgetLastRun();
                 onShowAlert('cannotExecuteLine');
             };
 
@@ -1963,9 +1974,7 @@ const RubyTab = (props) => {
             if (isStartedOver()) return;
 
             if (!converter.result) {
-                // The run did not start: the warnings of the last run of the Ruby tab are not of this
-                // program (Issue #4049).
-                if (!isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                forgetLastRun();
                 onShowAlert('convertRubyToBlocksError');
                 updateRubyCodeErrorsState(converter.errors);
                 showErrors(converter.errors);
@@ -2056,7 +2065,7 @@ const RubyTab = (props) => {
                             restartKoshien,
                         });
                         if (start === 'cannot') {
-                            onShowAlert('cannotExecuteLine');
+                            cannotExecute();
                             return;
                         }
 
@@ -2141,6 +2150,7 @@ const RubyTab = (props) => {
                 .catch((error) => {
                     // eslint-disable-next-line no-console
                     console.error('[handleExecuteLine] Apply error:', error);
+                    if (isDncl) forgetLastRun();
                     onShowAlert('convertRubyToBlocksError');
                 });
         },
@@ -2571,11 +2581,12 @@ const RubyTab = (props) => {
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
     }, [vm]);
 
-    // The green flag did not start the program (the Ruby could not be converted): the warnings of
-    // the last run would be taken for those of this one (Issue #4049).
+    // The green flag did not start the program (the Ruby or the Japanese could not be converted): the
+    // warnings of the last run would be taken for those of this one (Issues #4049, #4704).
     useEffect(() => {
         const handleGreenFlagNotStarted = () => {
-            if (rubyWarningsRef.current && !dnclModeRef.current) rubyWarningsRef.current.forgetRun();
+            const warnings = dnclModeRef.current ? runtimeWarningsRef.current : rubyWarningsRef.current;
+            if (warnings) warnings.forgetRun();
         };
         vm.addListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);
         return () => vm.removeListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);

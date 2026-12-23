@@ -506,7 +506,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 |---|---|
 | `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
 | `packages/scratch-gui/src/lib/runtime-warnings.js` | 日本語モードとルビーモード（`ruby-runtime-warnings.js`）で共通の純粋関数。添字・値の見せ方（`shownIndex` / `shownValue`）・添字の `+ 1` に届いた文字列を添字として言いなおす（`indexedByAddBlock` / `indexEventOf`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
-| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。実行が始まらないときは、前の実行を忘れてコンソールを消す（`forgetRun`）。違反を聞いてコンソールへ知らせ、波線を付ける |
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
 - **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
@@ -523,7 +523,10 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   同じコードの行を探す）。ソースマップが実行した Ruby のものでない（関数の定義を書いた順に並べ直した）ときは、行番号なしで出す。
 - **まとめ（D3）**: 鍵は「チェック + 行」（行が無ければ「チェック + ブロック」）。日本語タブは 50 ms ごとに
   回数をまとめてコンソールへ知らせ（`SMALRUBY_CONSOLE_WARNING`）、コンソールが鍵ごとに 1 行にして回数を足す。
-  コンソールの行は実行の始めに消える。
+  コンソールの行は実行の始めに消える。実行が始まらないとき（日本語の誤り・変換の誤り・空やコメントだけのプログラム）に
+  実行ボタンを押したときと、緑の旗を押して変換の誤りで始まらなかったときも、`表示する` の行ごと消す（`forgetRun`）。残すと、前の実行の警告を
+  いまの実行のものと取りちがえる（ルビータブの欄と同じ・[`docs/ruby-editor/README.md`](../ruby-editor/README.md) の「欄を消す時」）。このときチェックも切り、
+  次に実行ボタンか緑の旗で動かすとまた入れる。
 - **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。
   エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。コンソールの行番号を押すと
   `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
