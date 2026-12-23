@@ -143,7 +143,7 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
     expect(res.body.assignments).toEqual([
       {
         classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false,
-        status: 'returned',
+        status: 'returned', description: null,
         submission: {
           submittedAt: '2026-10-03T00:00:00.000Z',
           thumbnailUrl: 'https://signed.example/c1/new/thumbnail.png',
@@ -157,11 +157,11 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
       },
       {
         classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false,
-        status: 'inProgress', submission: null,
+        status: 'inProgress', description: null, submission: null,
       },
       {
         classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false,
-        status: 'submitted',
+        status: 'submitted', description: null,
         submission: {
           submittedAt: '2026-10-02T00:00:00.000Z',
           thumbnailUrl: 'https://signed.example/c3/s3/thumbnail.png',
@@ -175,6 +175,32 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
         },
       },
     ]);
+  });
+
+  test('課題ごとに説明（生徒が課題の画面で読む、最初の空でないページの文）を返す（#4438）', async () => {
+    const find = (id: string) => tables.Classrooms.find(c => c.classroomId === id)!;
+    find('c1').assignment = {
+      pages: [{ text: '', imageKey: 'c1/assignment/a.png' }, { text: '  ねこを動かそう\n2 行目  ' }],
+    };
+    find('c2').assignment = { pages: [{ text: 'くり返しを使おう' }], starterKey: 'c2/assignment/starter.sb3' };
+    find('c3').assignment = { starterKey: 'c3/assignment/starter.sb3' };
+    const res = await list();
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.assignments.map((a: Row) => [a.classroomId, a.description]));
+    expect(byId).toEqual({ c1: 'ねこを動かそう\n2 行目', c2: 'くり返しを使おう', c3: null });
+  });
+
+  test('説明のほかに課題の項目（先生だけの標準課題の元・画像やスターターのキー・レッスンの設定）を含めない（#4438）', async () => {
+    const c1 = tables.Classrooms.find(c => c.classroomId === 'c1')!;
+    c1.assignment = { pages: [{ text: 'ねこを動かそう', imageKey: 'c1/assignment/secret-image.png' }], starterKey: 'c1/assignment/starter.sb3' };
+    c1.standardSource = { id: 'std-1', version: 3 };
+    c1.lesson = { enabled: true, scoring: 'teacher-only-note' };
+    const text = JSON.stringify((await list()).body);
+    expect(text).toContain('ねこを動かそう');
+    expect(text).not.toContain('secret-image');
+    expect(text).not.toContain('starter.sb3');
+    expect(text).not.toContain('std-1');
+    expect(text).not.toContain('teacher-only-note');
   });
 
   test('ほかの席の提出・ほかのクラスの課題は返さない', async () => {

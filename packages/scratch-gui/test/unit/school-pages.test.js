@@ -24,6 +24,13 @@ const callBuild = (expr) =>
         ),
     );
 
+// HTML の文字だけを取り出す（タグを正規表現で消すと、CodeQL が不完全な取りのぞきと見るので DOM に読ませる）
+const textOf = (html) => {
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    return el.textContent;
+};
+
 // 印刷の CSS（@media print{...} の中身）を取り出す
 const printCss = (html) => {
     const start = html.indexOf('@media print{');
@@ -400,6 +407,63 @@ describe('school pages (school/src/build.mjs)', () => {
                 expect(hidden).not.toContain(sel),
             );
             expect(printCss(html)).toContain('.mail pre{max-height:none}');
+        });
+
+        // 印刷では表を横に動かせないので、紙の幅（A4 縦で約 620px）に収める。宛先の表は min-width:780px で、
+        // 全部の機能を選ぶと約 973px あり、右の列（「何に使うか」「要るとき」）が切れていた
+        test.each(pages)('%s fits the wide tables in the width of the paper', (_name, html) => {
+            const css = printCss(html);
+            expect(css).toContain('.scroll{overflow:visible}');
+            expect(css).toContain('table.net,.hosts{min-width:0}');
+            expect(css).not.toContain('@page');
+        });
+
+        test.each(pages)('%s lets the method and the port wrap only between words in print', (_name, html) => {
+            const css = printCss(html);
+            // 折り返してよいのは wordsHtml で語を包んだセルだけ。Google の権限の表の 1 列目（td.nowrap）は印刷でも
+            // 折り返さない（「（先生だ／け）」と割れないように）
+            expect(css).toContain('.hosts td.nowrap:has(.word){white-space:normal}');
+            expect(css).not.toContain('.hosts td.nowrap{white-space:normal}');
+            expect(css).toContain('.hosts .word{white-space:nowrap}');
+            // 画面では 1 行のまま（印刷の CSS の外で .nowrap を外さない）
+            expect(html).toContain('.nowrap{white-space:nowrap}');
+            const rows = [...html.matchAll(/<tr[^>]*><td><code class="host[^"]*">[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+            expect(rows.length).toBeGreaterThan(0);
+            rows.forEach((row) => {
+                const cells = [...row.matchAll(/<td class="nowrap">(.*?)<\/td>/g)].map((m) => m[1]);
+                expect(cells).toHaveLength(2);
+                cells.forEach((inner) =>
+                    expect(inner).toMatch(
+                        /^<span class="word">[^<]+<\/span>(<wbr><span class="word">[^<]+<\/span>)*$/,
+                    ),
+                );
+            });
+        });
+
+        // Chromium は white-space:nowrap の中でも <wbr> で折り返すので、画面では「方式」「ポート」のセルの <wbr> を消す。
+        // 長いホスト名（code.wrap）の <wbr> は画面でも効かせるので、td.nowrap の中だけにする
+        test.each(pages)('%s does not let the <wbr> in the method and the port wrap on the screen', (_name, html) => {
+            expect(html).toContain('@media screen{.hosts td.nowrap wbr{display:none}}');
+            expect(html).not.toMatch(/\.hosts code[^{]*wbr\{display:none\}/);
+            expect(printCss(html)).not.toContain('wbr{display:none}');
+        });
+
+        test('the method and the port are split after a 「・」 and before a 「（」, keeping the letters', () => {
+            const out = callBuild(
+                "['HTTPS', 'HTTPS・WebSocket（wss）', '20110・20111', 'WebSocket（パソコンの中だけ）'].map(b.wordsHtml)",
+            );
+            expect(out).toEqual([
+                '<span class="word">HTTPS</span>',
+                '<span class="word">HTTPS・</span><wbr><span class="word">WebSocket</span><wbr><span class="word">（wss）</span>',
+                '<span class="word">20110・</span><wbr><span class="word">20111</span>',
+                '<span class="word">WebSocket</span><wbr><span class="word">（パソコンの中だけ）</span>',
+            ]);
+            expect(out.map(textOf)).toEqual([
+                'HTTPS',
+                'HTTPS・WebSocket（wss）',
+                '20110・20111',
+                'WebSocket（パソコンの中だけ）',
+            ]);
         });
 
         test('the setup page keeps the words of the inquiry when the button is not printed', () => {

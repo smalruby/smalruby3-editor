@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import GUI from '../../containers/gui.jsx';
 import { saveBackpackObject } from '../../lib/backpack-api.js';
@@ -8,6 +8,7 @@ import ConnectedIntlProvider from '../../lib/connected-intl-provider.jsx';
 import { COSTUMES_TAB_INDEX, JAPANESE_TAB_INDEX } from '../../reducers/editor-tab.js';
 import { isLessonMode } from '../../reducers/lesson-mode.js';
 import { setFullScreen } from '../../reducers/mode.js';
+import { leaveMobileGuiActions, setMobileGui } from '../../reducers/textbook-layout.js';
 import MobileDrawer from '../mobile-drawer/mobile-drawer.jsx';
 import MobileModeNotice from '../mobile-mode-notice/mobile-mode-notice.jsx';
 import MobileOrientationGate from '../mobile-orientation-gate/mobile-orientation-gate.jsx';
@@ -38,12 +39,25 @@ const MOBILE_BACKPACK_OPEN_CLASS = 'smalruby-mobile-backpack-open';
 const MobileGui = ({
     activeTabIndex,
     consoleVisible,
+    handyFeaturesOn,
     isFullScreen,
     lessonModeActive,
+    onLeaveMobileGui,
     onOpenPlayView,
+    onSetMobileGui,
     vm,
     ...props
 }) => {
+    // スマホの画面でも、カメラとバックパックは便利な機能の入・切に従う（切りかえはドロワー）。
+    // パレットをたたむ ◀ だけは、コードの場所を空けるためにいつも出す（selectPaletteToggleShown・
+    // docs/design-system/textbook-layout.md）。
+    // 抜けるときは、PC の画面で開けなくならないよう、たたんだパレットを開く（leaveMobileGuiActions）。
+    const handyFeaturesRef = useRef(handyFeaturesOn);
+    handyFeaturesRef.current = handyFeaturesOn;
+    useEffect(() => {
+        onSetMobileGui(true);
+        return () => onLeaveMobileGui(handyFeaturesRef.current);
+    }, [onLeaveMobileGui, onSetMobileGui]);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [spriteTabActive, setSpriteTabActive] = useState(false);
     const [paintToolbarCollapsed, setPaintToolbarCollapsed] = useState(false);
@@ -53,6 +67,10 @@ const MobileGui = ({
     const handleSpriteTabActiveChange = useCallback((active) => setSpriteTabActive(active), []);
     const handleTogglePaintToolbar = useCallback(() => setPaintToolbarCollapsed((v) => !v), []);
     const handleToggleBackpack = useCallback(() => setBackpackOpen((v) => !v), []);
+    // 便利な機能を切にしたら、開いていたバックパックも閉じる（ボタンが消えて閉じられなくなるため）
+    useEffect(() => {
+        if (!handyFeaturesOn) setBackpackOpen(false);
+    }, [handyFeaturesOn]);
 
     // 日本語タブのコンソールは、編集中はステージごと隠れて見えない。プログラムが表示したり
     // 答えを待ったりしたら、再生の画面に移してコンソールと入力欄を見せる (#2551)。
@@ -346,15 +364,19 @@ const MobileGui = ({
 MobileGui.propTypes = {
     activeTabIndex: PropTypes.number.isRequired,
     consoleVisible: PropTypes.bool,
+    handyFeaturesOn: PropTypes.bool,
     isFullScreen: PropTypes.bool.isRequired,
     lessonModeActive: PropTypes.bool,
+    onLeaveMobileGui: PropTypes.func.isRequired,
     onOpenPlayView: PropTypes.func.isRequired,
+    onSetMobileGui: PropTypes.func.isRequired,
     vm: PropTypes.object,
 };
 
 const mapStateToProps = (state) => ({
     activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
     consoleVisible: state.scratchGui.smalrubyConsole.visible,
+    handyFeaturesOn: !!(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.handyFeatures),
     isFullScreen: state.scratchGui.mode.isFullScreen,
     lessonModeActive: isLessonMode(state),
     vm: state.scratchGui.vm,
@@ -362,6 +384,8 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onOpenPlayView: () => dispatch(setFullScreen(true)),
+    onLeaveMobileGui: (handyFeatures) => leaveMobileGuiActions(handyFeatures).forEach(dispatch),
+    onSetMobileGui: (on) => dispatch(setMobileGui(on)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(MobileGui);

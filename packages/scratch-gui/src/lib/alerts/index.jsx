@@ -437,8 +437,28 @@ const alerts = [
         ),
         level: AlertLevels.INFO_BLUE,
         maxDisplaySecs: 10
-    }
+    },
     // === Smalruby: End of studuino mode japanese alert ===
+    // === Smalruby: Start of Japanese tab lock alert ===
+    {
+        // 日本語で書けない命令を使ったあと、しばらく日本語のタブを押せない（lib/japanese-tab-lock.js）
+        alertId: 'japaneseTabLocked',
+        clearList: ['japaneseTabLocked'],
+        closeButton: true,
+        content: (
+            <span data-testid="japanese-tab-locked-alert">
+                <FormattedMessage
+                    defaultMessage="You cannot use the Japanese tab now"
+                    description="Notice when the Japanese tab cannot be pressed after a command the Japanese cannot write"
+                    id="gui.japaneseTabLock.locked"
+                />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10,
+        showSwitchToJapanese: true
+    }
+    // === Smalruby: End of Japanese tab lock alert ===
 ];
 
 export {
