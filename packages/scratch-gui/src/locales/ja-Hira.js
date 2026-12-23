@@ -108,6 +108,8 @@ export default {
         'このブラウザではスタディーノにかきこめません。Chrome か Edge をつかってください。',
     'gui.studuinoWrite.writeFailed':
         'スタディーノにかきこめませんでした。USB ケーブルをたしかめて、もういちどためしてください。',
+    'gui.studuinoWrite.portBusy':
+        'スタディーノをほかでつかっています。USBケーブルをぬいてさしなおしてから、もういちどかきこんでください。',
     'gui.studuinoWrite.aborted':
         'とめました。もういちどかきこむか、パソコンからうごかすときはファームウェアをかきもどしてください。',
     'gui.studuinoWrite.done': 'できました！ USB ケーブルをぬいてでんちをつなぐと、プログラムがうごきます。',
