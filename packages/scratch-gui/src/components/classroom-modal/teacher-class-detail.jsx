@@ -1362,6 +1362,7 @@ const TeacherClassDetail = ({
                                                 const startKind = assignmentStartKind({
                                                     hasStarter: canDescribeFromStarter(descEditor.starterMode),
                                                     lesson: descEditor.lessonDraft,
+                                                    savedLesson: descEditor.savedLesson,
                                                 });
                                                 if (startKind === 'lessonWithStarter') {
                                                     return (

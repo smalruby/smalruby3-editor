@@ -8,6 +8,7 @@ import {
     decideStartMethod,
     normalizeContinueOptions,
 } from '../../../src/lib/classroom-continue-options.js';
+import { COURSES } from '../../../src/lib/lessons/courses.js';
 
 const item = (over = {}) => ({
     classroomId: 'c1',
@@ -117,5 +118,38 @@ describe('assignmentStartKind — 先生に見せる「参加したとき」の�
 
     test('チャレンジが 0 このレッスンは、レッスンの課題とみなさない', () => {
         expect(assignmentStartKind({ hasStarter: true, lesson: { ...lesson, challengeIds: [] } })).toBe('starter');
+    });
+
+    describe('保存済みのチャレンジが、いまのコースから無くなった課題 (#4690)', () => {
+        const gone = { ...lesson, challengeIds: ['gone-1', 'gone-2'] };
+        const emptyDraft = { ...lesson, challengeIds: [] };
+
+        test('全部無くなり、まだ選び直していなければ、保存済みの設定で決める（生徒はレッスン表から始まる）', () => {
+            expect(assignmentStartKind({ lesson: emptyDraft, savedLesson: gone })).toBe('lesson');
+            expect(assignmentStartKind({ hasStarter: true, lesson: emptyDraft, savedLesson: gone })).toBe(
+                'lessonWithStarter',
+            );
+        });
+
+        test('「レッスンを使わない」にしたら、レッスンなしとして決める', () => {
+            expect(assignmentStartKind({ lesson: null, savedLesson: gone })).toBe('keep');
+            expect(assignmentStartKind({ hasStarter: true, lesson: null, savedLesson: gone })).toBe('starter');
+        });
+
+        test('別のコースにしてチャレンジを 0 こにしたら、レッスンの課題とみなさない', () => {
+            const otherCourse = { ...emptyDraft, courseId: COURSES.find((c) => c.id !== lesson.courseId).id };
+            expect(assignmentStartKind({ lesson: otherCourse, savedLesson: gone })).toBe('keep');
+        });
+
+        test('一部だけが無い課題・全部ある課題でチャレンジを 0 こにしたら、レッスンの課題とみなさない', () => {
+            const partlyGone = { ...lesson, challengeIds: [...lesson.challengeIds, 'gone-1'] };
+            expect(assignmentStartKind({ lesson: emptyDraft, savedLesson: partlyGone })).toBe('keep');
+            expect(assignmentStartKind({ lesson: emptyDraft, savedLesson: lesson })).toBe('keep');
+        });
+
+        test('コースがこのスモウルビーに無ければ、下書きに残る保存済みのチャレンジで決める', () => {
+            const unknown = { courseId: 'no-such-course', challengeIds: ['x'] };
+            expect(assignmentStartKind({ lesson: unknown, savedLesson: unknown })).toBe('lesson');
+        });
     });
 });
