@@ -532,6 +532,8 @@ describe('standard assignments (assignments/)', () => {
                     expect(exists(u.name, 'teacher', links[0])).toBe(true);
                     expect(links[0]).toMatch(/\.pdf$/);
                     expect(use).toContain(`https://smalruby.app/assignments/${u.name}/${links[0].slice(3)}`);
+                    // ページの URL（<単元>/teacher/ など）に版を足しても開けないので、PDF の URL に足すと書く
+                    expect(use).toContain(`PDFのURLの <code>/${u.name}/</code> の後ろに`);
                 });
             });
 

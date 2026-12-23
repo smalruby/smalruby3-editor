@@ -94,7 +94,6 @@ td a{font-weight:700;white-space:nowrap}
 .tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
 .panel>h2:first-child{margin-top:0}
-.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
 .share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
 .share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
 .qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
@@ -385,7 +384,8 @@ const TEACHER_STYLE = `
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
 `;
 
-// How to use the materials. The folder of a version has no index.html (its URL is a 404), so the example is a file in it.
+// How to use the materials. A version has files only: its folder and its pages have no index.html (their URLs are a 404).
+// So the text tells to put the version into the URL of a PDF, and the example is a file in the version.
 const renderUse = (site, u) => {
     const unitUrl = `${site.baseUrl}${u.name}/`;
     const fixed = `v${u.version}/`;
@@ -397,7 +397,7 @@ const renderUse = (site, u) => {
 <dl><dt>自由に使えます</dt><dd>ワークシート・記入例・評価規準は、無料で自由に使えます（CC0 1.0）。印刷して配る、学校や生徒に合わせて作り変える、研修で使う、のどれにも届け出や許可は要りません。</dd>
 <dt>版を固定したリンク</dt><dd>資料は直すことがあります。年度の途中で直しても、版の入ったリンクなら、いまの版（${esc(
         u.version,
-    )}）のまま開けます。年間の指導計画や学校のページに載せるときは、資料のURLの <code>/${esc(
+    )}）のまま開けます。年間の指導計画や学校のページに載せるときは、PDFのURLの <code>/${esc(
         u.name,
     )}/</code> の後ろに <code>${esc(fixed)}</code> を足して使ってください。<br>例: ${extLink(
         `../${example}`,
