@@ -9,28 +9,30 @@
 |---|---|
 | star | 53 |
 | fork | 2 |
-| 訪問（views） | 1312（訪問者 187） |
-| clone | 55761（clone した人 3955） |
-| 訪問を記録した日 | 21 / 31 日 |
+| 訪問（views） | 1336（訪問者 194） |
+| clone | 57975（clone した人 4383） |
+| 訪問を記録した日 | 22 / 31 日 |
 
-### 参照元（2026-12-16 までの 14 日）
+### 参照元（2026-12-23 までの 14 日）
 
 | 参照元 | 訪問 | 訪問者 |
 |---|---|---|
-| github.com | 12 | 8 |
+| github.com | 8 | 7 |
 | Google | 1 | 1 |
+| smalruby.jp | 1 | 1 |
+| t.co | 1 | 1 |
 
-### よく見られるページ（2026-12-16 までの 14 日）
+### よく見られるページ（2026-12-23 までの 14 日）
 
 | ページ | 訪問 | 訪問者 |
 |---|---|---|
-| /smalruby/smalruby3-editor/pulls | 69 | 4 |
-| /smalruby/smalruby3-editor/actions/workflows/deploy-infra-stg.yml | 42 | 1 |
-| /smalruby/smalruby3-editor/actions | 32 | 1 |
-| /smalruby/smalruby3-editor | 21 | 9 |
-| /smalruby/smalruby3-editor/issues | 17 | 4 |
-| /smalruby/smalruby3-editor/issues/2730 | 7 | 1 |
+| /smalruby/smalruby3-editor/pulls | 40 | 4 |
+| /smalruby/smalruby3-editor/actions/workflows/deploy-infra-stg.yml | 36 | 1 |
+| /smalruby/smalruby3-editor/actions | 23 | 1 |
+| /smalruby/smalruby3-editor | 16 | 10 |
 | /smalruby/smalruby3-editor/issues/3388 | 7 | 1 |
-| /smalruby/smalruby3-editor/pull/2788 | 6 | 2 |
-| /smalruby/smalruby3-editor/issues/2765 | 5 | 3 |
-| /smalruby/smalruby3-editor/tree/develop/.devcontainer | 5 | 3 |
+| /smalruby/smalruby3-editor/tree/develop/docs/dncl | 5 | 3 |
+| /smalruby/smalruby3-editor/actions/runs/49045742298 | 5 | 1 |
+| /smalruby/smalruby3-editor/blob/develop/docs/smalruby-language-spec.ja.md | 4 | 4 |
+| /smalruby/smalruby3-editor/pull/3331 | 4 | 2 |
+| /smalruby/smalruby3-editor/actions/runs/49037764967 | 4 | 1 |
