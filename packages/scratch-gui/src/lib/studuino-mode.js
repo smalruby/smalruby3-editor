@@ -108,7 +108,8 @@ const setStuduinoMode = (vm, studuino) => {
 /**
  * 日本語モードと Studuino モードが重なっているか（#3084）。最初のリリースでは、Studuino モードの間は日本語モード
  * （日本語タブと、コードタブでも日本語で書いている状態）を使わない。基板には画面が無く、日本語モードのコンソールが使えないため。
- * 止めるのは Studuino モードだけで、通常モード（つないで動かす）は日本語モードでも使える。
+ * この重なりのガードで止めるのは Studuino モードだけ。通常モード（つないで動かす）でも、アーテックロボを足すと
+ * しばらく日本語のタブを押せなくなるが、それは別の決まり（docs/design-system/textbook-layout.md の「日本語のタブを押せなくする」）。
  * @param {object} state - いまの状態。
  * @param {boolean} state.studuinoMode - Studuino モードか。
  * @param {boolean} state.dnclMode - 日本語モード（プログラムを日本語で書いている）か。
@@ -205,7 +206,21 @@ const registerStuduinoPaletteButtons = (workspace, onOpen) => {
     });
 };
 
+/**
+ * 通常モード（つないで動かす）が Web Serial のポートを開いていれば閉じる（#4539）。Studuino への書きこみは
+ * 同じポートを開くので、開いたままだと書きこめない。拡張機能を読みこんでいなければ何もしない。
+ * @param {object} vm - VM。
+ * @returns {Promise} ポートを閉じ終えたら（閉じなくてよいときはすぐ）解決する。
+ */
+const closeNormalModePort = (vm) => {
+    const extensions = vm && vm.runtime && vm.runtime.peripheralExtensions;
+    const ext = extensions && extensions[STUDUINO_EXTENSION_ID];
+    if (!ext || typeof ext.isPortOpen !== 'function' || !ext.isPortOpen()) return Promise.resolve();
+    return Promise.resolve(ext.closePort());
+};
+
 export {
+    closeNormalModePort,
     conflictsWithJapanese,
     makeStuduinoPartBlocksXml,
     STUDUINO_ALLOWED_BLOCKS,

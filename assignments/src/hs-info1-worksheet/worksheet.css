@@ -1,0 +1,421 @@
+/*
+ * 高校の情報Ⅰのワークシート（プログラミング以外の単元）の共通の見た目。A4 縦・1 枚 = 1 つの題。
+ * 既定は生徒用。body に teacher を付けると先生用になり、答え（.ans）・記入例（.ex）・教員用メモが出る。
+ * 中学校の標準ワークシート（d2・d3）の紙面の形（ページ全体の枠・右上のシリーズ名・記名欄・フッタ）にならう。
+ */
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+:root {
+    --ink: #1a1a1a;
+    --line: #333;
+    --thin: #888;
+    --accent: #855cd6;
+    --ask: #e8f4fb;
+    --hl: #fff59d;
+    --teach: #eef7ee;
+    --guide: #2f7d32;
+    --red: #d32f2f;
+}
+* {
+    box-sizing: border-box;
+}
+html {
+    background: #e9e9ec;
+}
+body {
+    margin: 0;
+    color: var(--ink);
+    font-family: 'Noto Sans CJK JP', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+@media print {
+    html {
+        background: #fff;
+    }
+}
+
+/* ---------- 画面の上の切りかえ（印刷には出ない） ---------- */
+.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px;
+    background: #fff;
+    border-bottom: 1px solid #ccc;
+    font-size: 10pt;
+}
+.toolbar button {
+    padding: 2px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--accent);
+    cursor: pointer;
+}
+.toolbar button[aria-pressed='true'] {
+    background: var(--accent);
+    color: #fff;
+}
+
+@media print {
+    .toolbar {
+        display: none;
+    }
+}
+
+/* ---------- 1 枚のワークシート ---------- */
+.sheet {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    overflow: hidden;
+    margin: 8mm auto;
+    padding: 7mm 7mm 16mm;
+    background: #fff;
+    border: 1px solid #bbb;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    break-after: page;
+}
+.sheet:last-of-type {
+    break-after: auto;
+}
+@media print {
+    .sheet {
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+    }
+}
+.sheet::before {
+    content: '';
+    position: absolute;
+    inset: 4mm;
+    border: 1.2pt solid var(--line);
+    pointer-events: none;
+}
+.sheet > * {
+    position: relative;
+}
+.sheet-inner {
+    padding: 1mm 3mm 0;
+}
+
+/* ---------- 見出し ---------- */
+.banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6mm 2mm 0;
+    font-size: 8.4pt;
+    font-weight: 700;
+    line-height: 1.1;
+}
+.banner .unit {
+    padding: 0.4mm 2.4mm;
+    border-radius: 1mm;
+    background: var(--line);
+    color: #fff;
+}
+.head {
+    display: flex;
+    align-items: flex-end;
+    gap: 3mm;
+    margin: 1mm 2mm 0;
+}
+.num {
+    flex: 0 0 auto;
+    min-width: 11mm;
+    height: 11mm;
+    padding: 0 1.5mm;
+    border-radius: 1.5mm;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13pt;
+    font-weight: 700;
+    line-height: 11mm;
+    text-align: center;
+}
+.title {
+    flex: 1 1 auto;
+    font-size: 13.5pt;
+    font-weight: 700;
+    border-bottom: 1.2pt solid var(--line);
+}
+.hour {
+    margin-left: 2mm;
+    font-size: 9pt;
+    font-weight: 400;
+    white-space: nowrap;
+}
+.name-line {
+    margin: 1.5mm 2mm 1.2mm;
+    font-size: 10pt;
+    line-height: 1;
+    text-align: right;
+}
+.name-line span {
+    display: inline-block;
+    min-width: 9mm;
+    border-bottom: 1pt solid var(--line);
+}
+.name-line .nm {
+    min-width: 42mm;
+}
+.goal {
+    margin: 0 0 1.6mm;
+    padding: 1mm 2mm;
+    border-left: 4pt solid var(--accent);
+    background: #f3f0fb;
+}
+h2.sec {
+    margin: 2.4mm 0 1mm;
+    font-size: 10.6pt;
+}
+p {
+    margin: 0.6mm 0;
+}
+ol,
+ul {
+    margin: 0.6mm 0;
+    padding-left: 5mm;
+}
+.note {
+    color: #555;
+    font-size: 8.4pt;
+}
+code {
+    font-family: 'Noto Sans Mono CJK JP', Menlo, Consolas, monospace;
+    font-size: 9pt;
+}
+
+/* ---------- 表・記入欄 ---------- */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.8mm 0 1.2mm;
+}
+th,
+td {
+    border: 1pt solid var(--line);
+    padding: 0.8mm 1.6mm;
+    vertical-align: top;
+}
+th {
+    background: #f0f0f0;
+    font-weight: 700;
+    text-align: center;
+}
+td.c {
+    text-align: center;
+}
+td.fill {
+    height: 8mm;
+}
+.write {
+    min-height: 16mm;
+    padding: 1.2mm 2mm;
+    border: 1pt solid var(--line);
+}
+.write.sm {
+    min-height: 11mm;
+}
+.write.lg {
+    min-height: 26mm;
+}
+.write.xl {
+    min-height: 44mm;
+}
+.rules div {
+    height: 7.4mm;
+    border-bottom: 1pt dotted var(--thin);
+}
+.blank {
+    display: inline-block;
+    min-width: 20mm;
+    border-bottom: 1pt solid var(--line);
+    text-align: center;
+}
+.blank.w1 {
+    min-width: 13mm;
+}
+.blank.w3 {
+    min-width: 40mm;
+}
+.ask {
+    margin: 1.2mm 0;
+    padding: 1.2mm 2.4mm;
+    border: 1.2pt solid #4d9fd0;
+    border-radius: 2.5mm;
+    background: var(--ask);
+}
+.ask .q {
+    font-weight: 700;
+}
+.two {
+    display: flex;
+    gap: 3mm;
+}
+.two > * {
+    flex: 1 1 0;
+}
+.box {
+    border: 1.2pt solid var(--line);
+    border-radius: 1.5mm;
+    padding: 1mm 1.6mm;
+    min-height: 15mm;
+    text-align: center;
+}
+.flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin: 1mm 0;
+}
+.flow .box {
+    flex: 1 1 0;
+}
+.flow .ar {
+    flex: 0 0 7mm;
+    align-self: center;
+    font-size: 14pt;
+    text-align: center;
+}
+
+/* ---------- ふりかえり・教員用メモ ---------- */
+.foot-eval {
+    display: flex;
+    gap: 2mm;
+    margin-top: 1.6mm;
+}
+.foot-eval .self {
+    flex: 1 1 auto;
+}
+.check {
+    font-size: 9pt;
+    line-height: 1.7;
+}
+.teacher-note {
+    display: none;
+    margin-top: 1.6mm;
+    padding: 1.2mm 2.4mm;
+    border: 1.2pt solid #6fae6c;
+    border-radius: 1.5mm;
+    background: var(--teach);
+    font-size: 8.8pt;
+}
+.teacher-note b {
+    color: #2f6b2d;
+}
+.foot {
+    position: absolute;
+    left: 7mm;
+    right: 7mm;
+    bottom: 6mm;
+    color: #444;
+    font-size: 7.4pt;
+    line-height: 1.35;
+    text-align: center;
+}
+
+/* ---------- 先生用 ---------- */
+.ans,
+.ex {
+    display: none;
+}
+body.teacher .teacher-note {
+    display: block;
+}
+body.teacher .foot-eval {
+    display: none;
+}
+body.teacher .ans {
+    display: inline;
+    color: var(--red);
+    font-weight: 700;
+}
+body.teacher .ex {
+    display: block;
+    color: var(--red);
+    font-weight: 600;
+    line-height: 1.35;
+}
+body.teacher .ex + .rules {
+    display: none;
+}
+body.teacher .pick {
+    border: 1.2pt solid var(--red);
+    border-radius: 3mm;
+    padding: 0 1mm;
+    color: var(--red);
+    font-weight: 700;
+}
+body.teacher .rules div {
+    height: 5mm;
+}
+
+/* ---------- 雛形の説明（template.html だけ。各ワークシートでは消す） ---------- */
+.guide {
+    margin: 1mm 0;
+    padding: 1mm 2mm;
+    border: 1pt dashed var(--guide);
+    border-radius: 1mm;
+    background: #eef7ee;
+    color: var(--guide);
+    font-size: 8.4pt;
+}
+.slot {
+    color: var(--guide);
+}
+
+/* ---------- 対応表（correspondence.html） ---------- */
+.doc {
+    max-width: 277mm;
+    margin: 0 auto;
+    padding: 6mm 8mm 10mm;
+    background: #fff;
+}
+.doc h1 {
+    margin: 0 0 1mm;
+    font-size: 15pt;
+}
+.doc h2 {
+    margin: 4mm 0 1.4mm;
+    padding-left: 2mm;
+    border-left: 4pt solid var(--accent);
+    font-size: 11.5pt;
+}
+.doc table {
+    font-size: 8.6pt;
+}
+.doc td.ch {
+    background: #f3f0fb;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.doc .tag {
+    display: inline-block;
+    margin: 0 0.8mm 0.4mm 0;
+    padding: 0 1.4mm;
+    border-radius: 1mm;
+    background: #ece6fa;
+    font-size: 8pt;
+    white-space: nowrap;
+}
+.doc .tag.ws {
+    background: #dce8f6;
+}
+.doc .tag.course {
+    background: #e3f2d9;
+}
+.doc .tag.none {
+    background: #f0f0f0;
+    color: #555;
+}

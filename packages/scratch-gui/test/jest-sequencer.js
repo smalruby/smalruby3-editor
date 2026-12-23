@@ -32,6 +32,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
+    'test/unit/lib/dncl/dncl-python-table.test.js': 6,
     // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.
     'test/unit/lib/dncl/dncl-kyotsu-practice.test.js': 6,
     // Integration tests (Selenium), measured with 4 workers per shard.
@@ -47,6 +49,7 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,
+    'test/integration/dncl-leave-untouched.test.js': 45,
     'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,

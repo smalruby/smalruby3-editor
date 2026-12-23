@@ -17,6 +17,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - AI が確かめたあとに観点と結果をまとめて出すと、AI が画面を動かしているあいだ、人間は何を見ればよいか分からない。
   **画面を動かす前に、何を見るかを短く伝える**。
 - 会話が要約されても続けられるよう、**答えは決まるたびに確認ページへ下書きとして書く**。
+- 確認ページ・観点・AI の見立てに書く Issue / PR の番号は、いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。
+  テンプレートの確認ページは、本文の `#N`・`PR #N` を自分でリンクにする。テンプレートの外で HTML を書くときは
+  `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す。
 
 ## 回ごとの進め方（人間の決め・2026-12-13・2026-12-17 #3911）
 
@@ -34,6 +37,11 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
   「↩ round R から引き継ぎ」。答えは初めから OK で埋めてある・#3888）。**引き継いだ観点は組に入れず、確かめ直さない・画面も撮らない**。
   予告の初めに「round R の OK を引き継いだ観点: R1, R4 …（確認ページで初めから OK。変えたいときだけ変えてください）」と伝える。
   直しが画面に触れた観点は変わった条件だけを、NG だった観点は直しが効いたかだけを確かめる（観点のコメントのとおり）。
+- 引き継いだ観点（解決済みを含む）は、確認ページの「引き継ぎ・解決済み」の欄に畳んである。前の回で答えた決定待ちは
+  答え済みの値で埋まり「↩ round R で答え済み」の札が付く。**組で見せるのは、確かめる観点と「🆕 新しい」決定待ちだけ**にし、
+  答え済みのものは「変えたいものだけ言ってください」と一言で済ませる（#4564）。
+- 人間が「もう聞かなくてよい」と言った観点は、確認ページで OK にしたうえで「🗂 解決済みにする（次から聞かない）」を押してもらう
+  （チャットの答えを AI が写すときは、その観点の答えに `resolved: true` を入れる）。次の round では引き継ぎとして畳まれる。
 - **このスキルを使うのは人間の回から**。モニターで EPIC が Release Check・🙋 あり・AI の回が終わったあとの round になったら始める。
   AI の回のあいだに人間から頼まれたら、autopilot の進み具合（トラッカーの観点・AI の結果・作った直し）をまとめて伝えるだけにし、
   AI の回の答えをセッションで書かない（worker と二重になる）。autopilot が止まっている・使えないときだけ、セッションの AI が
@@ -50,9 +58,13 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      送りたい答えがあれば、2. の前に送ってもらう。
   4. あとは autopilot が AI の回を NG が 0 になるまで（上限は N から 4 回）進め、人間の回の観点を 3 つにまとめ直して 🙋 で返す。
      そのあいだ、このスキルで AI の回の答えを書かない。
-- 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして、ペルソナの学びとしてためる
-  （`tools/autopilot/bin/autopilot-learn --root /app --kind persona ...`。たまったらモニターの「📚 学び」で
-  `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す・#3911 の Q6）。
+- 人間の回の NG（AI の回を通った観点を人間が NG にしたもの）と、決定待ちでおすすめと違う答えは、確認ページの答え
+  （`bin/release-page-answer.js`）とモニターの「確認の結果を書く」が、理由が無くても下書きの学びとして**自動でためる**（#4512）。
+  このスキルで同じ答えを `autopilot-learn` でためない（2 件になる）。
+- それ以外で人間の判断が AI のおすすめと違ったもの（組の途中の会話で分かったことなど）は、理由が無くても下書きとしてためる
+  （`tools/autopilot/bin/autopilot-learn --root /app --kind persona --draft --origin release-check --ref "#<EPIC>/r<round>/<Rn>-session" ...`。
+  理由が分かれば `--reason` に入れる）。たまったら、モニターの「📚 学び」の見直し（#4488）で
+  `docs/personas/README.md` の「人間の判断から分かったこと」などに PR で足す（#3911 の Q6）。
 
 ### autopilot を使えないとき（AI の回をセッションで行う）
 
@@ -90,7 +102,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    - モニターの行が Release Check の人間待ちか: `curl -s localhost:8787/board`。
 3. 手元の進み具合のファイルを作る: `$CLAUDE_JOB_DIR/tmp/release-check-<EPIC>/progress.json`（無ければ `tmp/` の下）。
    round・SHA・まとまりの計画・決まった答えを書く。要約のあとはこれと db の下書きから再開する。
-4. 画面の確認の決まりを読む: `.claude/rules/scratch-gui/e2e-test.md`（Playwright MCP・data-testid）。
+4. 画面の確認の決まりを読む: `.claude/rules/scratch-gui/e2e-test.md`（Playwright MCP・data-testid。はじめての端末での入り方は
+   「教科書にそろえた最初の画面での入り方」）。
    ログインが要る画面は `.claude/rules/infra/development.md` の「ブランチプレビューで確かめる（stg の API）」。
 
 ## 1. 全体を伝えて、まとまりを決める
@@ -197,7 +210,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
    全部 OK なら、release-check の worker が確かめたあと、topic → develop の PR を人間が GitHub で Approve してマージする
-   （`.claude/rules/merge-and-release.md` の時間に注意）。NG があれば、worker が直しの sub-issue を作るのを待つ。
+   （マージの時間は問わない。本番へ出す時間はデプロイの側が守る。頼むときはリリースの分類を添える・
+   `.claude/rules/merge-and-release.md` の「リリースの分類」）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
 
 ## 画面を撮って確認ページに載せる（人間の回）

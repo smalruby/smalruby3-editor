@@ -85,6 +85,11 @@ const isJapaneseErrorAlertShown = () =>
         "return document.body.innerText.includes('日本語のプログラムに読めない行があります。印のある行を直してください！')",
     );
 
+// ArtecRobo is an extension the Japanese cannot write: adding it keeps the Japanese tab from being
+// pressed for a while (lib/japanese-tab-lock.js), in the tests after it too. These tests are of the
+// Studuino mode, not of that lock (`japanese_tab_lock_minutes=0`).
+const START_URI = `${uri}?locale=ja&no_beforeunload=1&japanese_tab_lock_minutes=0`;
+
 describe('Studuino mode and the Japanese mode (#3084)', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -95,7 +100,7 @@ describe('Studuino mode and the Japanese mode (#3084)', () => {
     });
 
     test('the normal mode keeps the Japanese tab; "Write and run" leaves it for the Code tab', async () => {
-        await loadUri(`${uri}?locale=ja&no_beforeunload=1`);
+        await loadUri(START_URI);
         await addArtecRobo();
 
         // 通常モード（つないで動かす）では日本語タブを使える
@@ -127,7 +132,7 @@ describe('Studuino mode and the Japanese mode (#3084)', () => {
     });
 
     test('opening a project in the Studuino mode from the Japanese tab leaves it for the Code tab', async () => {
-        await loadUri(`${uri}?locale=ja&no_beforeunload=1`);
+        await loadUri(START_URI);
         await addArtecRobo();
         await chooseMode(true);
         await closePortSettings();
@@ -152,7 +157,7 @@ describe('Studuino mode and the Japanese mode (#3084)', () => {
     // 読めない行のある日本語は、コードタブを選んだときと同じく日本語タブに残す（黙って捨てない・#2546）
     test('Japanese with a line that cannot be read stays in the Japanese tab until it is fixed', async () => {
         const withError = 'a = 1\nb = ☆ + 2\n';
-        await loadUri(`${uri}?locale=ja&no_beforeunload=1`);
+        await loadUri(START_URI);
         await addArtecRobo();
         await clickByTestId('gui-tab-japanese');
         await waitForJapaneseTab();
