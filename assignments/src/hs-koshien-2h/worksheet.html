@@ -115,12 +115,20 @@ code, .rb{ font-family:"SFMono-Regular",Menlo,Consolas,monospace; font-size:8pt;
 .grid td.st{ outline:1.6pt solid #1565c0; outline-offset:-1.6pt; color:#1565c0; }
 .grid td.route{ }
 body.teacher .grid td.route{ background:#ffd6d6; }
-.grid.big td{ width:5.2mm; height:5.2mm; }
+/* 書き込む方眼は 6mm 以上。縦を方眼に使うため、見出し・記入例・指導メモは方眼の左右の余白（.side）に置く */
+.grid.big td{ width:6mm; height:6mm; font-size:7.6pt; }
 .grid.big th{ width:4mm; height:4mm; }
 .grid.small td{ width:4.4mm; height:4.4mm; font-size:5.6pt; }
 .grid.small th{ width:3.2mm; height:3.2mm; font-size:5.2pt; }
 .map-box{ border:1pt solid var(--line); padding:1mm 1.4mm 1.2mm; }
 .map-box h3{ margin:0 0 .6mm; font-size:9.6pt; }
+.big-box{ position:relative; }
+.big-box .side{ position:absolute; top:1mm; width:37mm; }
+.big-box .side.l{ left:1.4mm; }
+.map-box .nb{ display:inline-block; }
+.big-box .side.r{ right:1.4mm; }
+.big-box .teacher-note{ margin:4mm 0 0; padding:1.1mm 1.6mm; }
+.big-box .teacher-note li{ margin:.8mm 0; }
 .map-box .meta{ font-size:7.6pt; color:#333; margin:0 0 .8mm; line-height:1.3; }
 .maps{ display:grid; grid-template-columns:1fr 1fr; gap:2.2mm; }
 .legend{ display:flex; flex-wrap:wrap; gap:.6mm 3mm; font-size:7.8pt; margin:.8mm 0; align-items:center; }
@@ -305,28 +313,30 @@ document.getElementById('tg').addEventListener('change', function(){
       上は練習マップ「<b>そうげん</b>」（1 時間目に使う）。下の白紙には、調べた地形・考えた経路・アイテムの座標を書き込みます。</p>
     <div class="legend" id="legend0"></div>
 
-    <div class="cols" style="align-items:flex-start">
-      <div>
-        <div class="map-box">
-          <h3>そうげん <span class="note" id="meadow-meta"></span></h3>
-          <div id="map-meadow"></div>
+    <div class="map-box big-box">
+      <div class="side l">
+        <h3>そうげん</h3>
+        <div class="note" id="meadow-meta"></div>
+      </div>
+      <div id="map-meadow"></div>
+      <div class="side r">
+        <div class="teacher-note">
+          <b>指導メモ（方眼）</b>：先生用では、そうげんの <b>player1（3:2）からゴール（8:9）までの 12 歩の道</b>（レッスン 1・2 の決まった道）を赤くぬってある。
+          <ul>
+            <li><b>つまずきやすい</b>：X と Y の向き（Y は下へふえる）。<code>"8:9"</code> は「右へ 8、下へ 9」。方眼に指をあてて数えさせる。</li>
+            <li>レッスン 3（座標は文字列）で、<code>"3:2"</code> の右どなりが <code>"4:2"</code> になることを、方眼と「つなぐ」ブロックで行き来させる。</li>
+            <li>「じぶん」に切りかえ、白紙に<b>自分の AI が知っているマス</b>だけを書き写させると、get_map_area が 5×5 しか調べないことが分かる。</li>
+          </ul>
         </div>
       </div>
     </div>
 
-    <h2 class="sec" style="margin-top:2.4mm">白紙の方眼（調べたこと・経路を書き込もう）</h2>
-    <div class="map-box" style="position:relative">
+    <h2 class="sec" style="margin-top:2mm">白紙の方眼（調べたこと・経路を書き込もう）</h2>
+    <div class="map-box big-box">
       <div id="map-blank"></div>
-      <p class="ex" style="margin-top:.6mm"><span class="ans s">例：レッスン 6 で毎ターン調べた 5×5 を鉛筆でぬり、calc_route の経路を矢印で書く。リストの 1 番目（今いる座標）に ○、2 番目（次の 1 歩）に ◎。</span></p>
-    </div>
-
-    <div class="teacher-note">
-      <b>指導メモ（方眼）</b>：先生用では、そうげんの <b>player1（3:2）からゴール（8:9）までの 12 歩の道</b>（レッスン 1・2 の決まった道）を赤くぬってある。
-      <ul>
-        <li><b>つまずきやすい</b>：X と Y の向き（Y は下へふえる）。<code>"8:9"</code> は「右へ 8、下へ 9」。方眼に指をあてて数えさせる。</li>
-        <li>レッスン 3（座標は文字列）で、<code>"3:2"</code> の右どなりが <code>"4:2"</code> になることを、方眼と「つなぐ」ブロックで行き来させる。</li>
-        <li>「じぶん」に切りかえ、白紙に<b>自分の AI が知っているマス</b>だけを書き写させると、get_map_area が 5×5 しか調べないことが分かる。</li>
-      </ul>
+      <div class="side r">
+        <p class="ex" style="margin-top:4mm"><span class="ans s">例：レッスン 6 で毎ターン調べた 5×5 を鉛筆でぬり、calc_route の経路を矢印で書く。リストの 1 番目（今いる座標）に ○、2 番目（次の 1 歩）に ◎。</span></p>
+      </div>
     </div>
   </div>
 
@@ -526,7 +536,8 @@ document.getElementById('tg').addEventListener('change', function(){
     if (!m || !el) return;
     var g = null;
     m.rows.forEach(function(r, y){ var x = r.indexOf('3'); if (x >= 0) g = x + ':' + y; });
-    el.textContent = '（P1 ' + m.starts[0].join(':') + '・P2 ' + m.starts[1].join(':') + '・ゴール ' + g + '）';
+    // 幅のせまい所でも「ゴール」と座標のあいだで折り返さない（.nb）
+    el.innerHTML = '（P1 ' + m.starts[0].join(':') + '・P2 ' + m.starts[1].join(':') + '・<span class="nb">ゴール ' + g + '）</span>';
   };
   draw(document.getElementById('map-meadow'), find('meadow'), 'big', ROUTE);
   draw(document.getElementById('map-blank'), null, 'big');
