@@ -170,9 +170,13 @@ AI 機能はクラス管理で先生が有効にしたクラスの生徒だけ�
   欠けたら未完成）。`en.js` は `defaultMessage` と同じ文言でよいが省略しない — 「`defaultMessage`
   があるから en は不要」と判断して漏らす事故が繰り返し起きたため必須にした。
   - 実装時: キーを足したら `git diff -U0 -- src/locales/` で 3 ファイルに同じキーが入ったか確かめる。
-  - レビュー時: diff で追加された翻訳キーが 3 ファイルに揃っていなければ **[Must]**。
+  - レビュー時: diff で追加された翻訳キーが 3 ファイルに揃っていなければ **[Must]**（下の例外を除く）。
   - 既存キーには `en.js` に無いものが残っている（過去に任意扱いだった分）。既存分の穴埋めは
     この規約の対象外で、新しく足すキーだけ 3 ファイル揃える。
+  - **例外: クラス管理の先生の画面だけが使う `gui.classroom*` のキーは `en.js` / `ja.js` の 2 ファイル**に置き、
+    `ja-Hira.js` には置かない（先生の画面は ja-Hira でも ja の文言で出すため。`docs/classroom/README.md` の
+    「「にほんご」（ひらがな）の設定のときの言語」）。生徒の画面が使う `gui.classroom*` のキーは 3 ファイルに置く。
+    `test/unit/lib/classroom-ja-hira-catalog.test.js` が過不足を見張る（先生の画面のキーを ja-Hira に足すと落ちる）。
 - `defineMessages` の id 名前空間は **`gui.<featureCamel>.<key>`**（`gui.rubyToolbar.*` /
   `gui.classroom.*` 等）。id は ja.js / ja-Hira.js のキーと一致させる。
 

@@ -9,7 +9,7 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 - sub-issue の PR は topic 宛てに作る。sub-issue の本文の行頭に `autopilot-base: <topic>` を書く（🧱 infra と 🚀 after-release は除く）。
   topic は `tools/autopilot/bin/epic-topic ensure <EPIC>` で決め（無ければ develop から作る）、作ったら
   `tools/autopilot/bin/epic-topic check <EPIC>` で確かめる。書き忘れると develop 宛ての PR になり、人間が 1 つずつマージすることになる。**topic へのマージは AI が行う**（人間の承認を待たない）。
-  時間帯の決まり（develop へのマージの時間）も topic には当てはまらない。
+  topic へのマージは時間を問わない（メッシュの平日の日中の決まりも topic には当てはまらない・`.claude/rules/merge-and-release.md` の「メッシュ」）。
 - マージの前に、AI がインラインでレビューする（正確性・方針の docs への準拠・テストと docs・`.claude/rules` の準拠）。
 - **レビューの指摘への対応は、AI の推奨を採用する。** 採用したものは、人間への報告は要らない。
 - 推奨を**採用しなかったもの**と、**人間の判断が要るもの**（仕様の選択など）も、いったん topic にマージして先へ進む。
@@ -30,8 +30,9 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
   （作り方は既存の設計ページにならう）。
 - 決定ページの中の Issue / PR の番号は、いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。
   `#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。自分で書いた HTML は `tools/autopilot/bin/linkify-issue-refs` を通す。
-- 人間の答えを反映してから、draft を外して develop へマージする。develop へのマージは本番に出るので、
-  平日は決まった時間（`.claude/rules/merge-and-release.md` の「develop へマージしてよい時間」）に行う。
+- 人間の答えを反映してから、draft を外して develop へマージする。develop へのマージは本番に出るが、
+  出す時間はデプロイの側が守るので、マージの時間は問わない（メッシュを除く）。頼むときはリリースの分類を添える
+  （`.claude/rules/merge-and-release.md` の「本番へ出す時間」「リリースの分類」）。
 
 ## EPIC のフォローアップ（後回しの直しをまとめる）
 
@@ -54,7 +55,7 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 
 ## 例外
 
-- `.claude/` と `docs/` だけを変える PR は、時間帯の決まりがない。develop は人間の Approve が必須なので、CI が通ったら
+- `.claude/` と `docs/` だけを変える PR は、本番へ出ない（リリースの分類 A）。develop は人間の Approve が必須なので、CI が通ったら
   AI は人間に GitHub で Approve してマージするよう頼む（Bot はマージしない・`.claude/rules/merge-and-release.md`）。
   ただし EPIC の docs は topic に入れる（上）。
 - 小さな直し（EPIC に属さない不具合の修正など）は、これまでどおり develop 宛ての PR にする。
