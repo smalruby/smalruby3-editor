@@ -8,6 +8,7 @@ import React from 'react';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomWelcomeBackAutoOpen from '../../../src/containers/classroom-welcome-back-auto-open.jsx';
+import useStudentClassSettingsRefresh from '../../../src/containers/use-student-class-settings-refresh.js';
 import classroomReducer, {
     classroomInitialState,
     closeClassroomModal,
@@ -28,6 +29,11 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         getAssignment: (...args) => mockGetAssignment(...args),
         listClassAssignments: (...args) => mockListClassAssignments(...args),
     },
+}));
+const mockWarn = jest.fn();
+jest.mock('../../../src/lib/log.js', () => ({
+    __esModule: true,
+    default: { warn: (...args) => mockWarn(...args) },
 }));
 let mockUrlParams = {};
 jest.mock('../../../src/lib/url-params.js', () => ({ getUrlParams: () => mockUrlParams }));
@@ -89,6 +95,7 @@ describe('ClassroomWelcomeBackAutoOpen (#4531)', () => {
         window.localStorage.clear();
         mockConfigured = true;
         mockUrlParams = {};
+        mockWarn.mockReset();
         [mockVerifySession, mockGetContinuable, mockGetAssignment, mockListClassAssignments].forEach((m) =>
             m.mockReset(),
         );
@@ -186,6 +193,8 @@ describe('ClassroomWelcomeBackAutoOpen (#4531)', () => {
             welcomeBackPending: false,
             sessionToken: 'tok',
         });
+        // Nothing is shown, so the reason is left in the log.
+        expect(mockWarn).toHaveBeenCalledTimes(1);
     });
 
     test.each([
@@ -219,6 +228,24 @@ describe('ClassroomWelcomeBackAutoOpen (#4531)', () => {
         continuable.resolve(SUBMITTED);
         await flush();
         expect(classroomOf(store).modalVisible).toBe(false);
+    });
+
+    test('uses the session check already sent when the page opened, once', async () => {
+        const PageLoadCheck = () => {
+            useStudentClassSettingsRefresh({ role: 'student', sessionToken: 'tok', dispatch: jest.fn() });
+            return null;
+        };
+        render(<PageLoadCheck />);
+        const store = makeStore();
+        const { unmount } = mount(store);
+        await flush();
+        expect(classroomOf(store).modalVisible).toBe(true);
+        expect(mockVerifySession).toHaveBeenCalledTimes(1);
+        unmount();
+        // Not kept for later: another check asks the server.
+        mount(makeStore());
+        await flush();
+        expect(mockVerifySession).toHaveBeenCalledTimes(2);
     });
 
     test('waits for the new project to show, and for the loading to settle projectChanged', async () => {

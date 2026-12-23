@@ -987,5 +987,13 @@ describe('classroom reducer', () => {
             reducer(opened, setSubmissionStatus('submitted', '2026-12-23T01:00:00Z'));
             expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('welcomeBackPrecheck');
         });
+
+        test('the marks of this page are never persisted', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            reducer(opened, setSubmissionStatus('submitted', '2026-12-23T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(stored).not.toHaveProperty('welcomeBackPending');
+            expect(stored).not.toHaveProperty('modalOpenedAutomatically');
+        });
     });
 });

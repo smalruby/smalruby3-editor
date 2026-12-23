@@ -7,10 +7,12 @@ import {
     projectHasBlocks,
     shouldAutoOpenWelcomeBack,
 } from '../lib/classroom-welcome-back.js';
+import log from '../lib/log.js';
 import { getUrlParams } from '../lib/url-params.js';
 import { openWelcomeBackAutomatically, settleWelcomeBack } from '../reducers/classroom.js';
 import { getIsShowingProject } from '../reducers/project-state.js';
 import { loadStandardIndex } from './use-standard-source.js';
+import { takePageLoadSessionCheck } from './use-student-class-settings-refresh.js';
 
 /**
  * Read what the welcome back screen reads when it opens. Any failure rejects: nothing is shown by
@@ -20,8 +22,8 @@ import { loadStandardIndex } from './use-standard-source.js';
  */
 const readPrecheck = async (classroom) => {
     const { sessionToken, classroomId, groupId } = classroom;
-    // The session first: a dead one (401 / 410) asks nothing more.
-    const session = await classroomAPI.verifySession(sessionToken);
+    // The session first: a dead one (401 / 410) asks nothing more. Already asked when the page opened.
+    const session = await (takePageLoadSessionCheck(sessionToken) || classroomAPI.verifySession(sessionToken));
     const [continuable, assignment, classAssignments] = await Promise.all([
         classroomAPI.getContinuableSubmissions(sessionToken, classroomId),
         classroomAPI.getAssignment(sessionToken, classroomId),
@@ -89,7 +91,10 @@ const ClassroomWelcomeBackAutoOpen = () => {
                 });
             dispatch(open ? openWelcomeBackAutomatically(answers.precheck) : settleWelcomeBack());
         };
-        readPrecheck(classroom).then(decide, () => decide(null));
+        readPrecheck(classroom).then(decide, (err) => {
+            log.warn('[classroom] welcome back is not shown by itself: the checks failed', err);
+            decide(null);
+        });
     }, [dispatch, ready, store]);
 
     return null;

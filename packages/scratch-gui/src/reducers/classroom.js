@@ -137,6 +137,9 @@ const saveSession = (session) => {
         delete persistable.projectFromOutside;
         // The answers of the checks (#4531) hold download URLs and the teacher's comment.
         delete persistable.welcomeBackPrecheck;
+        // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
+        delete persistable.welcomeBackPending;
+        delete persistable.modalOpenedAutomatically;
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
     } catch {
         // Ignore storage errors
