@@ -206,7 +206,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
    全部 OK なら、release-check の worker が確かめたあと、topic → develop の PR を人間が GitHub で Approve してマージする
-   （`.claude/rules/merge-and-release.md` の時間に注意）。NG があれば、worker が直しの sub-issue を作るのを待つ。
+   （マージの時間は問わない。本番へ出す時間はデプロイの側が守る。頼むときはリリースの分類を添える・
+   `.claude/rules/merge-and-release.md` の「リリースの分類」）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
 
 ## 画面を撮って確認ページに載せる（人間の回）

@@ -175,6 +175,7 @@ import {isClassHours} from '../../lib/class-hours.js'; // === Smalruby: textbook
 import ClassroomMenuStatus from '../classroom-modal/classroom-menu-status.jsx';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import ClassroomTeacherMenu from '../../containers/classroom-teacher-menu.jsx';
+import ClassroomTeacherIntl from '../../containers/classroom-teacher-intl.jsx';
 // === Smalruby: End of classroom button ===
 import collectMetadata from '../../lib/collect-metadata';
 import {PLATFORM} from '../../lib/platform';
@@ -2004,12 +2005,14 @@ class MenuBar extends React.Component {
                 {/* Kept apart from the student "クラス" menu, at the right end just
                     left of "?" (#1299). */}
                 {isClassroomConfigured() && (
-                    <ClassroomTeacherMenu
-                        activeClassName={styles.active}
-                        className={classNames(styles.menuBarItem, styles.hoverable, styles.teacherMenu)}
-                        menuClassName={classNames(styles.menuBarMenu)}
-                        place={this.props.isRtl ? 'right' : 'left'}
-                    />
+                    <ClassroomTeacherIntl>
+                        <ClassroomTeacherMenu
+                            activeClassName={styles.active}
+                            className={classNames(styles.menuBarItem, styles.hoverable, styles.teacherMenu)}
+                            menuClassName={classNames(styles.menuBarMenu)}
+                            place={this.props.isRtl ? 'right' : 'left'}
+                        />
+                    </ClassroomTeacherIntl>
                 )}
                 {/* === Smalruby: End of classroom teacher menu === */}
                 {aboutButton}
