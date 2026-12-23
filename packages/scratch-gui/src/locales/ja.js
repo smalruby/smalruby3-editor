@@ -2970,6 +2970,12 @@ export default {
         'Ruby でも、小数が入っていれば、0 で{operation, select, mod {割った余り（%）は} other {割る（/）と}} {result} になります。',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
+    'gui.rubyRuntimeWarning.rubyTextNoMethodError':
+        'Ruby では文字列に {method} は無く、NoMethodError で止まります。計算するときは .to_i や .to_f で数にします。',
+    'gui.rubyRuntimeWarning.rubyTextResult':
+        'Ruby では文字列の {operation, select, multiply {* は文字列をくり返すので、{ruby} になります。} mod {% は文字列に値をはめこ{known, select, yes {むので、{ruby} になります。} other {みます。}}} other {+ は文字列をつなぐので、{ruby} になります。}}計算するときは .to_i や .to_f で数にします。',
+    'gui.rubyRuntimeWarning.rubyTextRepeatError':
+        'Ruby では文字列を {count} 回くり返せず、{exception} で止まります。計算するときは .to_i や .to_f で数にします。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
     'gui.rubyRuntimeWarning.rubyNoMethodError': 'Ruby では文字列に {method} は無く、NoMethodError で止まります。',
     'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':

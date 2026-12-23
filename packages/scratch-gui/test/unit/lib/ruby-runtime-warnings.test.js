@@ -493,6 +493,12 @@ describe('describeRubyViolation (C3, C4)', () => {
         expect(format.rubyStops).toBe(false);
         expect(stopped(event('abc', 0, 'mod'))).toContain('Ruby ではここで止まりません。');
         expect(stopped(event('abc', 0, 'mod'))).not.toMatch(/Ruby でも|ZeroDivisionError/);
+        // `"50%" % 0` of Ruby stops (ArgumentError) but `"%d" % 0` is "0": say neither, as C4 does (issue #4709).
+        for (const intl of [jaIntl, enIntl]) {
+            const words = stopped(event('50%', 0, 'mod'), intl);
+            expect(words).not.toMatch(/Ruby ではここで止まりません|Ruby does not stop here|Error/);
+        }
+        expect(stopped(event('50%', 0, 'mod'))).toContain('0 で割った余りは求められません。ここで止めました。');
         // A number the block got is a Float of Ruby, not a string: `Float::INFINITY / 0` goes on.
         for (const left of [Infinity, NaN]) {
             const described = describeRubyViolation(event(left, 0), targets);
@@ -581,8 +587,139 @@ describe('describeRubyViolation (C3, C4)', () => {
         };
         expect(text(event)).toBe(
             '"abc" - 1: "abc" is not a number. It goes on, calculating with 0. ' +
-                'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
+                'In Ruby, a string has no -, and it stops with NoMethodError. ' +
+                'To calculate, make it a number with .to_i or .to_f.',
         );
+    });
+
+    // Ruby does not do the same for each operator and side (issue #4709): a string has no `-` and `/`, but
+    // `*` repeats it, `%` is format and `+` joins two strings.
+    describe('tells what Ruby does by the operator and the side of the string', () => {
+        const calculation = (operation, left, right, notNumber) => ({
+            checkId: 'C4',
+            message: 'textInCalculation',
+            blockId: 'calculation',
+            values: { operation, left, right, notNumber, result: '0' },
+        });
+        const stopped = (event, intl = jaIntl) =>
+            rubyRuntimeWarningText(describeRubyViolation(event, targets), intl, { stopped: true });
+        const exceptionOf = (event) => rubyExceptionOf(describeRubyViolation(event, targets));
+        const GOES_ON = '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。';
+
+        test.each([
+            ['subtract', '-'],
+            ['divide', '/'],
+        ])('a string on the left of %s is NoMethodError', (operation, operator) => {
+            for (const [right, notNumber] of [
+                ['2', ['left']],
+                ['x', ['left', 'right']],
+            ]) {
+                const event = calculation(operation, 'abc', right, notNumber);
+                expect(stopped(event)).toMatch(
+                    /ここで止めました。Ruby では文字列に . は無く、NoMethodError で止まります。/,
+                );
+                expect(stopped(event)).toContain('.to_i や .to_f で数にします。');
+                expect(stopped(event)).not.toContain(GOES_ON);
+                expect(exceptionOf(event)).toEqual({
+                    name: 'NoMethodError',
+                    message: `undefined method '${operator}' for an instance of String`,
+                });
+            }
+        });
+
+        test.each([
+            ['add', '1', 'Integer'],
+            ['subtract', '1', 'Integer'],
+            ['multiply', '2', 'Integer'],
+            ['divide', '7.5', 'Float'],
+            ['mod', '2', 'Integer'],
+            ['multiply', Infinity, 'Float'],
+        ])('a string on the right of %s of the number %s is TypeError', (operation, left, kind) => {
+            const event = calculation(operation, left, 'abc', ['right']);
+            expect(stopped(event)).toContain('ここで止めました。Ruby では文字列を数として読みません。');
+            expect(stopped(event)).not.toContain(GOES_ON);
+            expect(exceptionOf(event)).toEqual({
+                name: 'TypeError',
+                message: `String can't be coerced into ${kind}`,
+            });
+        });
+
+        test.each([
+            ['add', 'abc', '1', ['left'], 'no implicit conversion of Integer into String'],
+            ['add', 'abc', '1.5', ['left'], 'no implicit conversion of Float into String'],
+            ['add', 'abc', true, ['left'], 'no implicit conversion of true into String'],
+            ['multiply', 'abc', 'x', ['left', 'right'], 'no implicit conversion of String into Integer'],
+            ['multiply', 'abc', true, ['left'], 'no implicit conversion of true into Integer'],
+        ])('%s of the string %s and %s is TypeError', (operation, left, right, notNumber, message) => {
+            const event = calculation(operation, left, right, notNumber);
+            expect(stopped(event)).toContain('ここで止めました。Ruby では文字列を数として読みません。');
+            expect(stopped(event)).not.toContain(GOES_ON);
+            expect(exceptionOf(event)).toEqual({ name: 'TypeError', message });
+        });
+
+        test.each([
+            ['multiply', 'abc', '2', ['left'], '* は文字列をくり返すので、"abcabc" になります。'],
+            ['multiply', 'abc', '2.9', ['left'], '* は文字列をくり返すので、"abcabc" になります。'],
+            ['multiply', 'abc', 0, ['left'], '* は文字列をくり返すので、"" になります。'],
+            ['multiply', 'abc', '-0.5', ['left'], '* は文字列をくり返すので、"" になります。'],
+            ['multiply', '', '1000000000000', ['left'], '* は文字列をくり返すので、"" になります。'],
+            ['mod', 'abc', '2', ['left'], '% は文字列に値をはめこむので、"abc" になります。'],
+            ['mod', 'abc', 'x', ['left', 'right'], '% は文字列に値をはめこむので、"abc" になります。'],
+            ['add', 'abc', 'x', ['left', 'right'], '+ は文字列をつなぐので、"abcx" になります。'],
+        ])('%s of the string "%s" and %s goes on in Ruby', (operation, left, right, notNumber, words) => {
+            const event = calculation(operation, left, right, notNumber);
+            expect(stopped(event)).toContain(`ここで止めました。${GOES_ON}Ruby では文字列の ${words}`);
+            expect(stopped(event)).not.toMatch(/Error/);
+            expect(exceptionOf(event)).toEqual({ name: 'RuntimeError', message: null });
+        });
+
+        test('the result of a long repeat is cut', () => {
+            const event = calculation('multiply', 'abc', '1000000000000', ['left']);
+            const words = stopped(event);
+            expect(words).toContain('"abcabcabc');
+            expect(words).toContain('…');
+            expect(words.length).toBeLessThan(250);
+        });
+
+        test('a long result is not cut in the middle of an emoji', () => {
+            // The 30th character of the string is the first half of the emoji.
+            const words = stopped(calculation('multiply', 'ab😀', '20', ['left']));
+            expect(words).toContain('😀ab…"');
+            const half = stopped(calculation('add', `${'a'.repeat(29)}😀`, 'x', ['left', 'right']));
+            expect(half).toContain(`"${'a'.repeat(29)}…"`);
+        });
+
+        test('a string is not repeated a negative or endless number of times', () => {
+            const negative = calculation('multiply', 'abc', '-1', ['left']);
+            expect(stopped(negative)).toContain(
+                'ここで止めました。Ruby では文字列を -1 回くり返せず、ArgumentError で止まります。',
+            );
+            expect(stopped(negative)).not.toContain(GOES_ON);
+            expect(exceptionOf(negative)).toEqual({ name: 'ArgumentError', message: 'negative argument' });
+            const endless = calculation('multiply', 'abc', Infinity, ['left']);
+            expect(stopped(endless)).toContain('FloatDomainError で止まります。');
+            expect(exceptionOf(endless)).toEqual({ name: 'FloatDomainError', message: 'Infinity' });
+        });
+
+        // `"%d" % 2` is "2" but `"50%" % 2` stops with ArgumentError: say neither.
+        test('a string with % in it does not say whether Ruby stops', () => {
+            const event = calculation('mod', '50%', '2', ['left']);
+            expect(stopped(event)).toContain('ここで止めました。Ruby では文字列の % は文字列に値をはめこみます。');
+            expect(stopped(event)).not.toContain(GOES_ON);
+            expect(exceptionOf(event)).toEqual({ name: 'RuntimeError', message: null });
+        });
+
+        test('says the same in English and in hiragana', () => {
+            const event = calculation('multiply', 'abc', '2', ['left']);
+            expect(stopped(event, enIntl)).toBe(
+                '"abc" * 2: "abc" is not a number. It stopped here. ' +
+                    'It stopped because it was run on the Ruby tab: Ruby does not stop here. ' +
+                    'In Ruby, * repeats a string, so it is "abcabc". ' +
+                    'To calculate, make it a number with .to_i or .to_f.',
+            );
+            expect(stopped(event, jaHiraIntl)).toContain('Ruby では ここで とまりません。');
+            expect(stopped(event, jaHiraIntl)).toContain('* は もじれつを くりかえすので、"abcabc" に なります。');
+        });
     });
 });
 
@@ -806,7 +943,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(37);
+        expect(keys(en)).toHaveLength(40);
     });
 });
 
@@ -1072,6 +1209,7 @@ describe('rubyExceptionOf (the stop mode)', () => {
             message: "String can't be coerced into Float",
         });
         expect(exceptionOf(event('mod', 'abc', 0))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(event('mod', '50%', 0))).toEqual({ name: 'RuntimeError', message: null });
         // A number Infinity (`(7.5 / 0) / 0`) is not a string: Ruby gives Infinity and goes on.
         expect(exceptionOf(event('divide', Infinity, 0))).toEqual({ name: 'RuntimeError', message: null });
         expect(exceptionOf(event('divide', Infinity, 'abc'))).toEqual({
@@ -1113,16 +1251,6 @@ describe('rubyExceptionOf (the stop mode)', () => {
             values: { operation: 'divide', left: 7, right: 0, result: 'Infinity' },
         };
         expect(exceptionOf(event)).toEqual({ name: 'ZeroDivisionError', message: 'divided by 0' });
-    });
-
-    test('a calculation with a string is TypeError', () => {
-        const event = {
-            checkId: 'C4',
-            message: 'textInCalculation',
-            blockId: 'minus',
-            values: { operation: 'subtract', left: 'abc', right: '1', notNumber: ['left'], result: '-1' },
-        };
-        expect(exceptionOf(event)).toEqual({ name: 'TypeError', message: null });
     });
 
     test('a string made an integer is RuntimeError (to_i does not stop), and floor of a string NoMethodError', () => {

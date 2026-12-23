@@ -2602,6 +2602,12 @@ export default {
         'In Ruby as well, {operation, select, mod {%} other {/}} by 0 gives {result} when a decimal is in it.',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
+    'gui.rubyRuntimeWarning.rubyTextNoMethodError':
+        'In Ruby, a string has no {method}, and it stops with NoMethodError. To calculate, make it a number with .to_i or .to_f.',
+    'gui.rubyRuntimeWarning.rubyTextResult':
+        'In Ruby, {operation, select, multiply {* repeats a string} mod {% puts a value into a string} other {+ joins strings}}{known, select, yes {, so it is {ruby}} other {}}. To calculate, make it a number with .to_i or .to_f.',
+    'gui.rubyRuntimeWarning.rubyTextRepeatError':
+        'In Ruby, a string cannot be repeated {count} times, and it stops with {exception}. To calculate, make it a number with .to_i or .to_f.',
     'gui.rubyRuntimeWarning.rubyToI': 'In Ruby, it reads the digits at the start and gives {ruby}.',
     'gui.rubyRuntimeWarning.rubyNoMethodError': 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
     'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':

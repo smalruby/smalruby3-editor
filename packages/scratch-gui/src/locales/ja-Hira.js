@@ -3038,6 +3038,12 @@ export default {
         'Ruby でも、しょうすうが はいって いれば、0 で {operation, select, mod {わった あまり（%）は} other {わる（/）と}} {result} に なります。',
     'gui.rubyRuntimeWarning.rubyTextNotNumber':
         'Ruby では もじれつを かずとして よみません。.to_i や .to_f で かずに してから けいさんします。',
+    'gui.rubyRuntimeWarning.rubyTextNoMethodError':
+        'Ruby では もじれつに {method} は なく、NoMethodError で とまります。けいさんする ときは .to_i や .to_f で かずに します。',
+    'gui.rubyRuntimeWarning.rubyTextResult':
+        'Ruby では もじれつの {operation, select, multiply {* は もじれつを くりかえすので、{ruby} に なります。} mod {% は もじれつに あたいを {known, select, yes {はめこむので、{ruby} に なります。} other {はめこみます。}}} other {+ は もじれつを つなぐので、{ruby} に なります。}}けいさんする ときは .to_i や .to_f で かずに します。',
+    'gui.rubyRuntimeWarning.rubyTextRepeatError':
+        'Ruby では もじれつを {count} かい くりかえせず、{exception} で とまります。けいさんする ときは .to_i や .to_f で かずに します。',
     'gui.rubyRuntimeWarning.rubyToI': 'Ruby では せんとうの すうじを よんで {ruby} に なります。',
     'gui.rubyRuntimeWarning.rubyNoMethodError':
         'Ruby では もじれつに {method} は なく、NoMethodError で とまります。',
