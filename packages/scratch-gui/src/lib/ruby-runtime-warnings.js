@@ -629,6 +629,9 @@ DESCRIBERS.divisionByZero = (event) => {
         // `7 / "abc"` of Ruby stops with TypeError: a number is not divided by a string.
         note = { message: messages.rubyTextNotNumber, values: {} };
         rubyStops = true;
+    } else if (notNumber === 'left' && left.includes('%')) {
+        // `"%d" % 0` of Ruby is "0" but `"50%" % 0` stops: do not say that Ruby goes on (as C4, issue #4709).
+        rubyStops = true;
     }
     // `"abc" % 0` of Ruby is format, which gives "abc" and goes on: it has no word of how Ruby does it.
     return {
@@ -653,8 +656,12 @@ const RUBY_TEXT_LIMIT = 30;
  * @param {string} text - The string (its start is enough when it is long).
  * @returns {string} The string to show.
  */
-const shownRubyText = (text) =>
-    text.length > RUBY_TEXT_LIMIT ? rubyQuote(`${text.slice(0, RUBY_TEXT_LIMIT)}…`) : rubyQuote(text);
+const shownRubyText = (text) => {
+    if (text.length <= RUBY_TEXT_LIMIT) return rubyQuote(text);
+    // Do not leave the first half of a character of two code units (an emoji) at the end.
+    const start = text.slice(0, RUBY_TEXT_LIMIT).replace(/[\uD800-\uDBFF]$/, '');
+    return rubyQuote(`${start}…`);
+};
 
 /**
  * What Ruby does with a calculation that has a string which is not a number (C4). It differs by the
@@ -1211,7 +1218,9 @@ const rubyExceptionOf = (described) => {
                 const kind = described.leftInteger ? 'Integer' : 'Float';
                 return { name: 'TypeError', message: `${value} can't be coerced into ${kind}` };
             }
-            if (described.notNumber === 'left' && described.rubyStops) {
+            if (described.notNumber === 'left') {
+                // `%` of a string is format: it goes on, or it depends on the string (`"50%" % 0`).
+                if (described.operator !== '/') return RUNTIME_ERROR;
                 return { name: 'NoMethodError', message: "undefined method '/' for an instance of String" };
             }
             if (described.notNumber === 'right') {

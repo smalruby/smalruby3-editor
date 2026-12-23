@@ -461,6 +461,12 @@ describe('describeRubyViolation (C3, C4)', () => {
         expect(format.rubyStops).toBe(false);
         expect(stopped(event('abc', 0, 'mod'))).toContain('Ruby ではここで止まりません。');
         expect(stopped(event('abc', 0, 'mod'))).not.toMatch(/Ruby でも|ZeroDivisionError/);
+        // `"50%" % 0` of Ruby stops (ArgumentError) but `"%d" % 0` is "0": say neither, as C4 does (issue #4709).
+        for (const intl of [jaIntl, enIntl]) {
+            const words = stopped(event('50%', 0, 'mod'), intl);
+            expect(words).not.toMatch(/Ruby ではここで止まりません|Ruby does not stop here|Error/);
+        }
+        expect(stopped(event('50%', 0, 'mod'))).toContain('0 で割った余りは求められません。ここで止めました。');
         // A number the block got is a Float of Ruby, not a string: `Float::INFINITY / 0` goes on.
         for (const left of [Infinity, NaN]) {
             const described = describeRubyViolation(event(left, 0), targets);
@@ -645,6 +651,14 @@ describe('describeRubyViolation (C3, C4)', () => {
             expect(words).toContain('"abcabcabc');
             expect(words).toContain('…');
             expect(words.length).toBeLessThan(250);
+        });
+
+        test('a long result is not cut in the middle of an emoji', () => {
+            // The 30th character of the string is the first half of the emoji.
+            const words = stopped(calculation('multiply', 'ab😀', '20', ['left']));
+            expect(words).toContain('😀ab…"');
+            const half = stopped(calculation('add', `${'a'.repeat(29)}😀`, 'x', ['left', 'right']));
+            expect(half).toContain(`"${'a'.repeat(29)}…"`);
         });
 
         test('a string is not repeated a negative or endless number of times', () => {
@@ -1167,6 +1181,7 @@ describe('rubyExceptionOf (the stop mode)', () => {
             message: "String can't be coerced into Float",
         });
         expect(exceptionOf(event('mod', 'abc', 0))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(event('mod', '50%', 0))).toEqual({ name: 'RuntimeError', message: null });
         // A number Infinity (`(7.5 / 0) / 0`) is not a string: Ruby gives Infinity and goes on.
         expect(exceptionOf(event('divide', Infinity, 0))).toEqual({ name: 'RuntimeError', message: null });
         expect(exceptionOf(event('divide', Infinity, 'abc'))).toEqual({

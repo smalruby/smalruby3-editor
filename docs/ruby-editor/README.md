@@ -321,7 +321,7 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
   には、この一言を入れない（`describeRubyViolation` の `rubyStops`）。
   数として読めない文字列の 0 割りも Ruby で止まる（`"abc" / 0` は文字列に `/` が無いので `NoMethodError`、`7 / "abc"` は `TypeError`）ので、
   この一言を入れずに「Ruby では文字列に / は無く、NoMethodError で止まります。」などを続ける。`"abc" % 0` は Ruby では文字列の書式（`format`）になって
-  止まらないので、一言を入れる。
+  止まらないので、一言を入れる。`"50%" % 0` のように `%` の入った文字列は、Ruby で止まるかが中身で変わるので、一言を入れない（C4 の `"50%" % 2` と同じ）。
   真偽値の 0 割りも Ruby で止まる（`(1 < 2) / 0` は Ruby の `true / 0` で、true に `/`・`%` が無いので `NoMethodError`、
   `7 / (1 > 2)` は `7 / false` で `TypeError`）ので、この一言を入れずに「Ruby では true に / は無く、NoMethodError で止まります。」・
   「Ruby では数を false で割れず、TypeError で止まります。」を続ける。ブロックが受け取った数の Infinity・NaN
