@@ -108,15 +108,37 @@
             }
         },
         {
-            "id": "kairyudo-twoway-web",
+            "id": "chat-textbooks",
             "unit": "chat",
-            "title": "教科書の実習とあわせて使う",
-            "text": "開隆堂出版の技術分野の教科書の実習例「チャットアプリを制作しよう」を、ブラウザで進められる教材があります。この単元と同じスモウルビーで動き、ワークシートと組み合わせて使えます。",
-            "short": "教科書の実習例を、ブラウザで進められる教材があります。",
-            "link": {
-                "href": "https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/",
-                "text": "開隆堂「やってみよう！プログラミング」（開隆堂出版）"
-            }
+            "title": "教科書とあわせて使う",
+            "text": "次の教科書の題材は、この単元と同じスモウルビーで進められます。お使いの教科書に合わせて、ワークシートと組み合わせてください（五十音順）。",
+            "short": "この単元の題材がある教科書を、単元のページで紹介しています。",
+            "textbooks": [
+                {
+                    "publisher": "開隆堂出版",
+                    "topic": "チャットアプリを制作しよう",
+                    "link": {
+                        "href": "https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/",
+                        "text": "やってみよう！プログラミング"
+                    }
+                },
+                {
+                    "publisher": "教育図書",
+                    "topic": "PTAバザーの案内マップ",
+                    "link": {
+                        "href": "https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html",
+                        "text": "D編のプログラム"
+                    }
+                },
+                {
+                    "publisher": "東京書籍",
+                    "topic": "学校図書館問い合わせチャットシステム",
+                    "link": {
+                        "href": "https://tsho.jp/07j/gi/m/",
+                        "text": "双方向性のあるコンテンツの資料"
+                    }
+                }
+            ]
         }
     ]
 }
