@@ -31,11 +31,14 @@ import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command
 import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
+    ARGUMENT_CHANGE_ERROR_ID,
+    ARRAY_ADD_ERROR_ID,
     japaneseBlockErrors,
     LIST_PLUS_ASSIGN_ERROR_ID,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     RANDOM_LITERAL_ERROR_ID,
     STRING_PLUS_NUMBER_ERROR_ID,
+    VARIABLE_AND_ARRAY_ERROR_ID,
     withJapaneseErrorIds,
 } from '../lib/dncl/dncl-block-check';
 import {
@@ -582,7 +585,7 @@ const RubyTab = (props) => {
 
     // The words of the errors on the Japanese lines. A `+` of a string and a number literal
     // (Issue #2547), several variables assigned at once (B21 of #1731), `乱数(0)` (issue #4105) and
-    // an array added to an array with `+=` (issue #4107) say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
+    // an array added to an array with `+=` (issue #4107) or `+` (issue #4705) say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
     // the words of the converter. The conversion of the Code tab and the check of the blocks while writing both
     // use it, so they say the same words.
     const withJapaneseErrorWords = (errors) => {
@@ -633,6 +636,35 @@ const RubyTab = (props) => {
                 },
                 { example },
             );
+        // `A = A + [3]` too, not with the `@_array_A_` of the converter (issue #4705).
+        const arrayAdd = ({ name, example }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.rubyTab.dnclArrayAddError',
+                    defaultMessage:
+                        '"{name}" is an array, so "+" and "+=" cannot add an element to it. Add the elements one by one with "を追加する" (e.g. {example}).',
+                },
+                { name, example },
+            );
+        const variableAndArray = ({ name, arrayLine, variableLine }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.rubyTab.dnclVariableAndArrayError',
+                    defaultMessage:
+                        '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
+                },
+                { name, arrayLine, variableLine },
+            );
+        // The words of the converter, with the name as written (`A`, not `_A`).
+        const argumentChange = ({ name }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument',
+                    defaultMessage:
+                        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+                },
+                { NAME: name },
+            );
         const hint = intlRef.current.formatMessage({
             id: 'gui.rubyTab.dnclDoubleSlashHint',
             defaultMessage: 'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
@@ -642,6 +674,9 @@ const RubyTab = (props) => {
             if (err.id === MULTIPLE_ASSIGNMENT_ERROR_ID) return { ...err, text: multipleAssignment(err.example) };
             if (err.id === RANDOM_LITERAL_ERROR_ID) return { ...err, text: randomLiteral(err.random) };
             if (err.id === LIST_PLUS_ASSIGN_ERROR_ID) return { ...err, text: listPlusAssign(err.example) };
+            if (err.id === ARRAY_ADD_ERROR_ID) return { ...err, text: arrayAdd(err) };
+            if (err.id === VARIABLE_AND_ARRAY_ERROR_ID) return { ...err, text: variableAndArray(err) };
+            if (err.id === ARGUMENT_CHANGE_ERROR_ID) return { ...err, text: argumentChange(err) };
             return err;
         });
         return withDoubleSlashHint(worded, lines, hint);

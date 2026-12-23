@@ -2611,6 +2611,10 @@ export default {
         '乱数({n}) は使えません。乱数(n) の n は 1 以上の整数にします。{decimal, select, yes {小数がほしいときは 乱数() と書きます。} other {}}',
     'gui.rubyTab.dnclListPlusAssignError':
         '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: {example}）。',
+    'gui.rubyTab.dnclArrayAddError':
+        '「{name}」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: {example}）。',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '「{name}」は {arrayLine} 行目では配列、{variableLine} 行目では変数として使われています。\n同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

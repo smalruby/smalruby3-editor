@@ -5,6 +5,8 @@
  */
 import { createIntl } from 'react-intl';
 import {
+    ARGUMENT_CHANGE_ERROR_ID,
+    ARRAY_ADD_ERROR_ID,
     japaneseBlockErrors,
     joinsStringAndNumber,
     LIST_PLUS_ASSIGN_ERROR_ID,
@@ -15,6 +17,7 @@ import {
     randomLiteralOf,
     stringPlusNumberExample,
     STRING_PLUS_NUMBER_ERROR_ID,
+    VARIABLE_AND_ARRAY_ERROR_ID,
     withStringPlusNumberIds,
 } from '../../../../src/lib/dncl/dncl-block-check';
 import { loadPrism } from '../../../../src/lib/prism-parser';
@@ -82,6 +85,7 @@ describe('japaneseBlockErrors', () => {
         expect(errors).toHaveLength(1);
         expect(errors[0].row).toBe(1);
         expect(errors[0].text).toMatch(/^「a」は引数なので、値を変えられません。/);
+        expect(errors[0]).toMatchObject({ id: ARGUMENT_CHANGE_ERROR_ID, name: 'a' });
     });
 
     test('the line number and the ruled lines of the problem form stay on their line', async () => {
@@ -303,5 +307,120 @@ describe('listPlusAssignExample', () => {
         expect(
             createIntl({ locale: 'ja', messages }).formatMessage({ id }, { example: 'Data に 3 を追加する' }),
         ).toBe(words);
+    });
+});
+
+// One name used as an array and as a variable is told with the Japanese name and `を追加する`, not with
+// the `@_array_A_` and "In Ruby" of the converter (issue #4705).
+describe('an array that gets a value as a variable does', () => {
+    test.each([
+        ['A = [1, 2]\nA = A + [3]', 1, 'A に 3 を追加する'],
+        ['A = [1, 2]\nA = A + [3, 4]', 1, 'A に 3 を追加する'],
+        ['A = [1, 2]\nA = A + 3', 1, 'A に 3 を追加する'],
+        ['A = [1, 2]\nA ← A ＋ 3', 1, 'A に 3 を追加する'],
+        ['A = [1, 2]\nA ＝ A ＋ ［3］', 1, 'A に 3 を追加する'],
+        ['A = [1, 2]\nA += 3', 1, 'A に 3 を追加する'],
+        ['A = [1, 2]\nA = A + 1 + 2', 1, 'A に 1 + 2 を追加する'],
+        ['A = [1, 2]\nA = A + [1] + [2]', 1, 'A に 1 を追加する'],
+        ['A = [1, 2]\nA = A + "a+b"', 1, 'A に "a+b" を追加する'],
+        ['i = 0\nA = [1]\nB = [3]\nA = A + B', 3, 'A に B[i] を追加する'],
+        ['i = 0\nA = [1]\nB = [3]\nA += B', 3, 'A に B[i] を追加する'],
+        ['i = 0\na = [1]\nb = [3]\na = a + b', 3, 'a に b[i] を追加する'],
+        ['配列 = [1]\n\n# 足す\n配列 = 配列 + [3, 4]', 3, '配列 に 3 を追加する'],
+        ['(01) A = [1, 2]\n(02) A = A + [3]  # 足す', 1, 'A に 3 を追加する'],
+        ['関数 f(x):\n    A = [1]\n    A = A + [x]\n    表示する(A)\nf(1)', 2, 'A に x を追加する'],
+        // The added value is an array, so the line order does not matter.
+        ['関数 f():\n    A = A + [3]\nA = [1]\nf()', 1, 'A に 3 を追加する'],
+        // The array is a parameter.
+        ['関数 f(A):\n    A = A + [3]\n    表示する(A)\nB = [1]\nf(B)', 1, 'A に 3 を追加する'],
+        ['関数 f(A):\n    A += 3\n    表示する(A)\nB = [1]\nf(B)', 1, 'A に 3 を追加する'],
+        [
+            'i = 0\n関数 f(B):\n    A = [1]\n    表示する(B[0])\n    A = A + B\nC = [1]\nf(C)',
+            4,
+            'A に B[i] を追加する',
+        ],
+    ])('%j says how to add to the array', async (dncl, row, example) => {
+        const errors = await errorsOf(dncl);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row, id: ARRAY_ADD_ERROR_ID, example });
+        expect(errors[0].name).toBe(example.split(' ')[0]);
+        // What the words say to write becomes blocks.
+        const lines = dncl.split('\n');
+        lines[row] = lines[row].replace(/[^\s()\d].*$/u, example);
+        expect(await errorsOf(lines.join('\n'))).toEqual([]);
+    });
+
+    test.each([
+        ['A = [1, 2]\nA = 3', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nA = "x"', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nA = [3] + A', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nA = A + []', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nA = A + [[3, 4]]', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nA = A * 2 + 1', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nB = [3]\nA = B', 2, { name: 'A', arrayLine: 1, variableLine: 3 }],
+        ['A = 3\nA に 3 を追加する', 0, { name: 'A', arrayLine: 2, variableLine: 1 }],
+        // A counter whose name is an array only later is not told to add to the array.
+        ['kazu = kazu + 1\nkazu = [1]', 0, { name: 'kazu', arrayLine: 2, variableLine: 1 }],
+        [
+            '関数 f(x):\n    a = [1]\n    a = 3\n    表示する(a)\nf(1)',
+            2,
+            { name: 'a', arrayLine: 2, variableLine: 3 },
+        ],
+        // The lines are the Japanese ones: a counting loop is 2 lines of Ruby.
+        [
+            'A = [1]\ni を 0 から 2 まで 1 ずつ増やしながら繰り返す:\n｜ もし i > 1 ならば:\n⎿ ⎿ A = i',
+            3,
+            { name: 'A', arrayLine: 1, variableLine: 4 },
+        ],
+    ])('%j says that one name cannot be both', async (dncl, row, words) => {
+        const errors = await errorsOf(dncl);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row, id: VARIABLE_AND_ARRAY_ERROR_ID, ...words });
+    });
+
+    test.each([
+        ['関数 f(A):\n    A = 3\nf(1)', 'A'],
+        ['関数 f(A):\n    A = A + [3]\nf(1)', 'A'],
+        ['関数 f(kouKa):\n    kouKa = 1\nf(1)', 'kouKa'],
+    ])('%j says the name of the parameter as written', async (dncl, name) => {
+        const errors = await errorsOf(dncl);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row: 1, id: ARGUMENT_CHANGE_ERROR_ID, name });
+    });
+
+    test('the words of the converter (the Ruby tab) stay', async () => {
+        const { errors } = await convert('@_array_A_ = [1, 2]\n@_array_A_ = @_array_A_ + [3]');
+        expect(errors[0].text).toBe(
+            '「@_array_A_」は 1 行目ではリスト、2 行目では変数として使われています。\nRuby では同じ名前を変数とリストの両方には使えません。どちらかの名前を変えてください。',
+        );
+    });
+
+    test.each([
+        [
+            ja,
+            '「A」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: A に 3 を追加する）。',
+            '「A」は 1 行目では配列、2 行目では変数として使われています。\n同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。',
+        ],
+        [
+            jaHira,
+            '「A」ははいれつなので、「+」や「+=」ではようそをたせません。「を追加する」で 1 つずつたしてください（れい: A に 3 を追加する）。',
+            '「A」は 1 ぎょうめでははいれつ、2 ぎょうめではへんすうとしてつかわれています。\nおなじなまえをはいれつとへんすうのりょうほうにはつかえません。どちらかのなまえをかえてください。',
+        ],
+        [
+            en,
+            '"A" is an array, so "+" and "+=" cannot add an element to it. Add the elements one by one with "を追加する" (e.g. A に 3 を追加する).',
+            '"A" is used as an array on line 1 and as a variable on line 2.\nOne name cannot be both an array and a variable. Rename one of them.',
+        ],
+    ])('the words of the Japanese tab (%#)', (messages, add, both) => {
+        const { formatMessage } = createIntl({ locale: 'ja', messages });
+        expect(
+            formatMessage({ id: 'gui.rubyTab.dnclArrayAddError' }, { name: 'A', example: 'A に 3 を追加する' }),
+        ).toBe(add);
+        expect(
+            formatMessage(
+                { id: 'gui.rubyTab.dnclVariableAndArrayError' },
+                { name: 'A', arrayLine: 1, variableLine: 2 },
+            ),
+        ).toBe(both);
     });
 });

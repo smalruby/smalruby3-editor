@@ -117,6 +117,12 @@ const AssignmentHandlers = {
             throw new RubyToBlocksConverterError(
                 node,
                 this._translator(messages.cannotChangeArgument, { NAME: varName }),
+                {
+                    kind: 'argumentChange',
+                    name: String(name),
+                    list: this._listOfParameterRead(varName) !== null,
+                    listNames: this._rubyNamesOfLists(),
+                },
             );
         }
     },

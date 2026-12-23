@@ -621,14 +621,45 @@ const VariableUtils = {
         const analysis = this._variableAnalysis();
         const conflict = analysis && analysis.errors.find((error) => error.kind === 'variableAndList');
         if (!conflict) return;
-        throw new RubyToBlocksConverterError(
-            conflict.node,
+        throw this._variableAndListError(conflict.node, conflict.name, conflict.listLine, conflict.variableLine);
+    },
+
+    /**
+     * The error of one Ruby name used as both a variable and a list.
+     * @param {object} node - The prism node that uses the name as a variable.
+     * @param {string} name - The Ruby name (`@a`).
+     * @param {number|string} listLine - The Ruby line that uses it as a list (`?` when not known).
+     * @param {number|string} variableLine - The Ruby line that uses it as a variable (`?` when not known).
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _variableAndListError(node, name, listLine, variableLine) {
+        return new RubyToBlocksConverterError(
+            node,
             this._translator(messages.variableAndListSameName, {
-                NAME: conflict.name,
-                LIST_LINE: conflict.listLine,
-                VARIABLE_LINE: conflict.variableLine,
+                NAME: name,
+                LIST_LINE: listLine,
+                VARIABLE_LINE: variableLine,
             }),
+            { kind: 'variableAndList', name, listLine, variableLine, listNames: this._rubyNamesOfLists() },
         );
+    },
+
+    /**
+     * The Ruby names the code uses as lists, for the `detail` of an error: `@a` / `$a`, and the
+     * parameters of the methods that get an array.
+     * @returns {Array<string>} The names.
+     */
+    _rubyNamesOfLists() {
+        const analysis = this._variableAnalysis();
+        if (!analysis) return [];
+        const { uses } = analysis.variables;
+        const names = Object.keys(uses).filter((name) => uses[name].list);
+        analysis.procedures.definitions.forEach(({ name, requireds }) => {
+            this._listParameterIndexes(name).forEach((index) => {
+                if (index < requireds.length) names.push(String(requireds[index]));
+            });
+        });
+        return names;
     },
 
     /**
@@ -893,18 +924,11 @@ const VariableUtils = {
         } else if (variable.originalName) {
             name = variable.originalName;
         }
-        throw new RubyToBlocksConverterError(
-            node,
-            this._translator(messages.variableAndListSameName, {
-                NAME: name,
-                LIST_LINE: lineText(
-                    typeof firstListOnlyLine[keyOf(variable)] === 'undefined'
-                        ? firstListLine[keyOf(variable)]
-                        : firstListOnlyLine[keyOf(variable)],
-                ),
-                VARIABLE_LINE: lineText(line),
-            }),
-        );
+        const listLine =
+            typeof firstListOnlyLine[keyOf(variable)] === 'undefined'
+                ? firstListLine[keyOf(variable)]
+                : firstListOnlyLine[keyOf(variable)];
+        throw this._variableAndListError(node, name, lineText(listLine), lineText(line));
     },
 };
 
