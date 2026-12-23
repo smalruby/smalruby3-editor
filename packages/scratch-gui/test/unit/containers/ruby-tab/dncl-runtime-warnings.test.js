@@ -13,6 +13,10 @@ import { DNCL_RUNTIME_WARNING_OWNER } from '../../../../src/containers/ruby-tab/
 import { DnclRuntimeWarnings, FLUSH_MS } from '../../../../src/containers/ruby-tab/dncl-runtime-warnings';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import ja from '../../../../src/locales/ja';
+import smalrubyConsoleReducer, {
+    addSmalrubyConsoleWarning,
+    smalrubyConsoleInitialState,
+} from '../../../../src/reducers/smalruby-console';
 
 const PROGRAM = [
     '回数 = 0',
@@ -318,6 +322,59 @@ describe('DnclRuntimeWarnings', () => {
                 '言う内容[-1]: 添字 -1 は範囲の外です。言う内容 は 3 文字なので、添字は 0 から 2 までです。ここで止めました。',
             );
             expect(told[0].stopped).toBe(true);
+            warnings.dispose();
+        });
+
+        test('the violations after the stop mode ended are told on a row that says it goes on (#4711)', () => {
+            const { converter, monaco, ruby, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            violate(0, 'letter', true);
+            warnings.flush();
+            // The user moves to the Code tab and presses the same block twice.
+            warnings.endStopMode();
+            violate(0);
+            warnings.flush();
+            violate(0);
+            warnings.flush();
+
+            const rows = told.reduce(
+                (state, warning) => smalrubyConsoleReducer(state, addSmalrubyConsoleWarning(warning)),
+                smalrubyConsoleInitialState,
+            ).lines;
+            expect(rows).toEqual([
+                expect.objectContaining({
+                    text: expect.stringMatching(/ここで止めました。$/),
+                    label: '(04)',
+                    count: 1,
+                }),
+                expect.objectContaining({
+                    text: expect.stringMatching(/空の文字として続けます。$/),
+                    label: '(04)',
+                    count: 2,
+                }),
+            ]);
+            expect(told.map(({ stopped }) => Boolean(stopped))).toEqual([true, false, false]);
+            // One wavy line on the line, still saying it stopped there.
+            expect(lastMarkers(monaco)).toEqual([
+                expect.objectContaining({
+                    startLineNumber: 4,
+                    message: expect.stringMatching(/ここで止めました。$/),
+                }),
+            ]);
+            warnings.dispose();
+        });
+
+        test('tells the stop and a violation going on before the flush apart (#4711)', () => {
+            const { converter, ruby, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            violate(0, 'letter', true);
+            warnings.endStopMode();
+            violate(0);
+            warnings.flush();
+            expect(told.map(({ stopped, count }) => [Boolean(stopped), count])).toEqual([
+                [true, 1],
+                [false, 1],
+            ]);
             warnings.dispose();
         });
     });
