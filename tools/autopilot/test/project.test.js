@@ -327,7 +327,7 @@ test('getIssueMeta: REST 1 回で body/labels/state を返す', async () => {
         return JSON.stringify({ body: 'b', labels: [{ name: '🤖 autopilot' }], state: 'open' });
     };
     const meta = await getIssueMeta('o/r', 5, 't', { gh: fakeGh });
-    assert.deepEqual(meta, { body: 'b', labels: ['🤖 autopilot'], state: 'OPEN', parent: null });
+    assert.deepEqual(meta, { body: 'b', labels: ['🤖 autopilot'], state: 'OPEN', assignees: [], parent: null });
     assert.deepEqual(captured, ['api', 'repos/o/r/issues/5']);
 });
 
@@ -357,4 +357,87 @@ test('closeIssue: runs `gh issue close` for the given issue (#843)', async () =>
     let captured;
     await closeIssue('o/r', 839, 'tok', { gh: (args) => { captured = args; return ''; } });
     assert.deepEqual(captured, ['issue', 'close', '839', '--repo', 'o/r']);
+});
+
+test('searchOpenIssuesByText: 🤖 autopilot の開いた Issue の本文を検索の API 1 回で探す（#4287）', async () => {
+    const { searchOpenIssuesByText } = require('../src/project');
+    const calls = [];
+    const gh = async (args, opts) => {
+        calls.push({ args, opts });
+        return `${JSON.stringify({ number: 4266, title: 't', body: 'autopilot-recheck: 2026-12-23' })}\n`;
+    };
+    const out = await searchOpenIssuesByText('o/r', 'autopilot-"recheck', 'read', { gh });
+    assert.deepStrictEqual(out, [{ number: 4266, title: 't', body: 'autopilot-recheck: 2026-12-23' }]);
+    assert.strictEqual(calls.length, 1);
+    const q = calls[0].args.find((a) => a.startsWith('q='));
+    assert.strictEqual(q, `q=repo:o/r is:issue is:open label:"${AUTOPILOT_LABEL}" in:body "autopilot-recheck"`);
+    assert.strictEqual(calls[0].opts.caller, 'searchOpenIssuesByText');
+    assert.strictEqual(calls[0].opts.token, 'read');
+    // search の別枠の上限で、読み取りのトークン全体を「使い切り」にしない
+    assert.strictEqual(calls[0].opts.exactToken, true);
+});
+
+test('searchIssuesByTitle: 開いた・閉じた Issue を題の句で search API から探す（PR を除く・本文は 1 行目だけ）', async () => {
+    const { searchIssuesByTitle } = require('../src/project');
+    let captured = null;
+    const fakeGh = (args, opts) => {
+        captured = { args, opts };
+        return [
+            JSON.stringify({ number: 10, title: 'chore(seo): SEO の月次（2027-01）', state: 'closed', firstLine: '<!-- x -->',
+                user: { login: 'b[bot]', type: 'Bot', id: 1 } }),
+            '',
+        ].join('\n');
+    };
+    const out = await searchIssuesByTitle('o/r', 'SEO の月次', 'tok', { gh: fakeGh });
+    assert.deepEqual(out.map((i) => [i.number, i.state, i.firstLine]), [[10, 'closed', '<!-- x -->']]);
+    assert.equal(captured.opts.caller, 'searchIssuesByTitle');
+    assert.equal(captured.opts.token, 'tok');
+    // search の別枠の上限で、読み取りのトークン全体を「使い切り」にしない
+    assert.equal(captured.opts.exactToken, true);
+    const a = captured.args;
+    assert.deepEqual(a.slice(0, 4), ['api', '-X', 'GET', 'search/issues']);
+    assert.ok(a.includes('q=repo:o/r is:issue in:title "SEO の月次"'));
+    assert.ok(a.includes('sort=created') && a.includes('order=desc'));
+    assert.match(a[a.indexOf('--jq') + 1], /pull_request \| not/);
+    assert.deepEqual(await searchIssuesByTitle('o/r', 'x', 't', { gh: () => '' }), []);
+});
+
+test('listMergedPullRequests: 期間に base へマージした PR を GraphQL の search でページ送りして取る（変えたファイルつき・#4420）', async () => {
+    const { listMergedPullRequests } = require('../src/project');
+    const calls = [];
+    const pages = [
+        { data: { search: { pageInfo: { hasNextPage: true, endCursor: 'C1' }, nodes: [
+            { number: 1, title: 'a', url: 'u1', mergedAt: 'm1', files: { nodes: [{ path: 'p1', changeType: 'ADDED' }] } },
+            {},
+        ] } } },
+        { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [
+            { number: 2, title: 'b', url: 'u2', mergedAt: 'm2', files: null },
+        ] } } },
+    ];
+    const fakeGh = (args, opts) => { calls.push({ args, opts }); return JSON.stringify(pages[calls.length - 1]); };
+    const out = await listMergedPullRequests('o/r', { base: 'develop', from: '2026-12-14T00:00:00+09:00', to: '2026-12-20T23:59:59+09:00' },
+        'tok', { gh: fakeGh });
+    assert.deepEqual(out, [
+        { number: 1, title: 'a', url: 'u1', mergedAt: 'm1', files: [{ path: 'p1', changeType: 'ADDED' }] },
+        { number: 2, title: 'b', url: 'u2', mergedAt: 'm2', files: [] },
+    ]);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].opts.caller, 'listMergedPullRequests');
+    assert.equal(calls[0].opts.token, 'tok');
+    assert.equal(calls[0].opts.exactToken, true);
+    const a0 = calls[0].args;
+    assert.deepEqual(a0.slice(0, 2), ['api', 'graphql']);
+    assert.ok(a0.includes('q=repo:o/r is:pr is:merged base:develop merged:2026-12-14T00:00:00+09:00..2026-12-20T23:59:59+09:00'), a0.join(' '));
+    assert.ok(!calls[0].args.some((x) => /^after=/.test(x)));
+    assert.ok(calls[1].args.includes('after=C1'));
+});
+
+test('listMergedPullRequests: ページの上限で止める', async () => {
+    const { listMergedPullRequests } = require('../src/project');
+    let n = 0;
+    const fakeGh = () => { n += 1; return JSON.stringify({ data: { search: { pageInfo: { hasNextPage: true, endCursor: `C${n}` },
+        nodes: [{ number: n, title: 't', url: 'u', mergedAt: 'm', files: { nodes: [] } }] } } }); };
+    const out = await listMergedPullRequests('o/r', { base: 'develop', from: 'a', to: 'b', maxPages: 3 }, 'tok', { gh: fakeGh });
+    assert.equal(n, 3);
+    assert.equal(out.length, 3);
 });

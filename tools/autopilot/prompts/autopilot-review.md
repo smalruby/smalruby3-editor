@@ -24,13 +24,15 @@
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 3 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 5 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
 | `diverge` | **3 案以上**に分かれる判断（実装が発散する）。その sub-issue だけ止まる |
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
+| `assist` | 人間のサポート・セッションでの共同作業が要る（下の「頼み」・`assist` と対で書く）。先に進められる部分は進めてから頼む。その sub-issue だけ止まる |
+| `behavior` | 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える（下の「振る舞いを変える直し」）。入れずに止まり、質問で聞く。その sub-issue だけ止まる |
 
 それ以外の判断（仕様の小さな選択・命名・見送り）は **AI のおすすめで決めて進め**、結果ファイルの
 `decisions` に書く。daemon が EPIC の Issue の「決定待ち」まとめコメント
@@ -52,6 +54,35 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 - `hitl` は `false`。Question の「人間の判断に委ねる」もの、見送った Question / FYI は 🙋 にせず `decisions` に
   書く（`question` / `not-adopted`。`ref` に `Q1` などの ID）。直したものは載せない。
 - Must 級の設計判断が 3 案以上に割れるときだけ `signal:"hitl"` + `"hitlKind":"diverge"`。
+
+### 迷った判断の台帳・人間の判断の手本・振る舞いを変える直し（#4281）
+
+人間の決め（2026-12-19）: `ai-decision` はリリース確認の確認ページに出さない。そのかわり、AI が**迷った判断**と**見送りの判断**を
+台帳にため、たまったら daemon が人間に確かめ、人間の答えを**人間の判断の手本**（`docs/autopilot/judgment-persona.md`）に書く。
+
+- **判断の前に手本を読む**: `docs/autopilot/judgment-persona.md` を読み、似た場面の「次からはこう考える」に沿って選ぶ。
+  手本と違う案を選ぶときは、迷った判断として台帳に書く。
+- **迷った判断を台帳に書く**: おすすめを選んだが、人間なら別の案を選ぶかもしれないもの（`decisions` の `ai-decision` のうち迷ったもの）と、
+  **見送り（`not-adopted`）の判断そのもの**（見送った Question・FYI。情報共有だけの FYI は除く）を、1 件ずつ書く:
+
+  ```bash
+  tools/autopilot/bin/autopilot-judgment add --kind unsure|not-adopted --area <分野> --category <種類> \
+    --title "<何を決めたか・1 行>" --chosen "<AI が選んだ案>" --alternatives "<ほかの案>|<ほかの案>" \
+    --reason "<迷った理由・見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> [--ref Q<n>|FYI<n>] [--epic <親の EPIC>]
+  ```
+
+  - 鍵は `<分野>/<種類>`。分野は `.claude/rules/<area>/` と同じ名前（無ければ `general`）、種類は FYI の台帳の種類に
+    `spec`（仕様の選択）・`behavior`（振る舞い）を足した一覧（正は `tools/autopilot/src/judgment-ledger.js` の `JUDGMENT_CATEGORIES`）。
+  - 同じ PR の同じ指摘（`--pr` と `--ref`）は二重に数えない。書けなかったときも作業は止めない。
+  - 迷わなかった `ai-decision`（手本や docs で決まっていたもの）は書かない。`decisions` には今までどおり書く（記録は PR と EPIC のまとめコメント）。
+- **振る舞いを変える直しは、入れる前に必ず人間に聞く**（利用者が多くなったので、振る舞いは AI の判断で変えない）:
+  - 「振る舞いを変える」とは、利用者（先生・生徒・API の利用者）から見える動き — 画面の表示・言葉・操作の流れ・既定値・
+    保存されるデータ・出力 — が、**いまの develop / topic の動きから変わり、しかも Issue・docs・設計の承認で決まっていない**もの。
+  - 当たらないもの: Issue・docs・観点が決めている動きに合わせる直し（不具合の修正）、テスト・docs・内部の作りだけの変更、
+    見た目が変わらない直し。迷うものは「変える」側に倒す。
+  - 当たるときは、**入れずに止まる**（topic に入れてから観点で見せる形にしない）: コミットしていなければ入れない。
+    結果は `signal:"hitl"` + `"hitlKind":"behavior"` + `questions`（いまの動き・変えた後の動き・AI のおすすめを選択肢に）で返す。
+    ほかの直しは先に入れてよい。
 
 ## 手順
 
@@ -142,18 +173,32 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 - **セキュリティ** — 情報漏洩・認可/入力検証・秘密のログ出力。diff・PR 本文・コメントに `DEV_BYPASS_TOKEN` などの**実際の値**が入っていたら [Must]（手順は `?devlogin=<DEV_BYPASS_TOKEN>` のようにキー名で書く・#1393）
 - **再利用/簡潔性/効率** — 重複・不要な複雑さ・明らかな非効率
 - テスト不足（直接の関連テストがあるか）、ドキュメント/DoD の整合、prettier 対象一覧の更新漏れ
+- **テストの期待値を実装に合わせて変えていないか（#4084）**: diff が既にあるテストの期待値（`assert` / `expect` の値・
+  消したテスト・`skip` にしたテスト）を変えているのに、PR 本文の「## 期待値を変えたテスト」に理由が無ければ **[Must]**。
+  理由があっても、実装の誤りをテストのほうで隠していると読めるなら **[Must]**。新しいテストを足した PR で、
+  PR 本文に「## RED の確認」（実装の前に落ちたテストの名前）が無ければ **[Question]**。
 - 「動くが脆い/将来壊れる」設計の指摘
 - **upstream の方針変更の ADR**: diff が upstream のしくみ・ファイル・依存・設定を替える・外す・使わなくするのに、
   同じ PR に `- Upstream:` の行の付いた ADR（`docs/adr/`）が無ければ **[Must]**
   （`.claude/rules/working-practices.md`。マーカーで囲んで機能を足すだけのものは対象外）。
 - **翻訳カタログの揃い**: diff で追加された翻訳キー（`packages/scratch-gui/src/locales/`）が
   `en.js` / `ja.js` / `ja-Hira.js` の **3 ファイルすべて**にあるか。1 つでも欠けていれば **[Must]**
-  （特に `en.js` は「`defaultMessage` があるから不要」と漏れやすい）。
+  （特に `en.js` は「`defaultMessage` があるから不要」と漏れやすい）。例外: クラス管理の先生の画面だけが使う
+  `gui.classroom*` のキーは `en.js` / `ja.js` だけで揃い、`ja-Hira.js` にあれば逆に **[Must]**
+  （`.claude/rules/scratch-gui/development.md` の i18n 節）。
 - **infra-first**（`.claude/rules/infra/development.md`）。次はどれも **[Must]**:
   - Issue が `🧱 infra` なのに、`infra/**`（と関連 docs）以外を変えている／PR 本文に
     `Closes #` / `Fixes #` がある（`Refs #` にする）／**非互換な変更**（ルート・フィールド・
     リソースの削除や改名、必須化、レスポンス形の変更、既存リソースの置き換え）を含む
   - Issue が `🧱 infra` でないのに `infra/**` を変えている（infra の sub-issue に分ける）
+- **設定で、利用者が作ったものを見えなくしない**（`.claude/rules/user-content-settings.md`）: diff が設定の入・切・既定の値・
+  まとめて戻す操作で何かを隠す・出さないようにしているのに、利用者が作ったもの（作品・バックパックの中身など）が残っているときに
+  切にできないようにする扱い（押せない形とツールチップ。スマホ（タッチ）は見た目の非活性だけでよい）が無ければ **[Must]**。
+- **状態をその場で書き換える変更の影響**（`.claude/rules/state-change-impact.md`）: diff が既にある状態
+  （DynamoDB の行・属性、localStorage、Redux など）に印を足す・書きかえる・消すなら、その状態を読み書きする所を
+  自分でも grep し、PR 本文（か Issue）に**影響の表**（場所・読む / 書く属性・変わるか）と、値がいつ消えるか・残るかがあるかを見る。
+  同じ状態を別の経路で見ている画面・API があるのに**片方の経路だけ**を直していて、もう片方の扱い（別の Issue・受け入れる）が
+  書かれていなければ **[Must]**。表が無いだけなら **[Question]**。
 
 ### 4. 指摘を Must / Question / FYI に分類する
 
@@ -191,11 +236,27 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
 | **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
 
-**follow-up の sub-issue の作り方**（Question を見送るとき。人間が enroll するかを決められる形にする）:
+**見送った FYI は台帳に書く**（#3911 の P6。情報共有だけのものは除く）。大きめの FYI の見送りは人間に確かめてもらわず、
+リリース確認で同じような見送りが 2 回・3 回とくり返したときだけ人間の確認に載せる。そのために EPIC をまたいで数える。
+`FYI<n>` の ID はステップ 6 で振られるので、台帳には **ステップ 6 でまとめコメントの本文を作ったあと**（ID が決まってから）、
+その本文の ID で書く:
+
+```bash
+tools/autopilot/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
+  --reason "<見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> --ref FYI<n> [--epic <親の EPIC の番号>]
+```
+
+- 鍵は `<分野>/<種類>`（似たものをまとめる鍵）。分野は `.claude/rules/<area>/` と同じ名前（`scratch-gui` など。無ければ `general`）、
+  種類は `wording`・`layout`・`state`・`consistency`・`a11y`・`performance`・`error-handling`・`naming`・`refactor`・`test`・
+  `docs`・`security`・`other` から選ぶ（一覧の正は `tools/autopilot/src/fyi-skips.js` の `FYI_CATEGORIES`）。
+- 同じ PR の同じ指摘は二重に数えない（`--pr` と `--ref` で見分ける）ので、再レビューで書き直しても重ならない。
+- 書けなかった（コマンドが失敗した）ときもレビューは止めない。まとめコメントの `handling` はそのまま書く。
+
+**follow-up の sub-issue の作り方**（Question を見送るとき。**人間の操作なしで autopilot に乗る形にする**・#3785）:
 
 ```bash
 REPO="${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"
-# 冪等: 同じ内容の follow-up が既にあれば作り直さない
+# 冪等: 同じ内容の follow-up が既にあれば作り直さない（あればその番号を followUps に入れる）
 bin/bot-gh issue list --repo "$REPO" --state open --search "<要点> in:title" --json number,title
 url=$(bin/bot-gh issue create --repo "$REPO" --title "<type>(<scope>): <日本語の要約>" \
   --body "<何が問題か・どう直すか・なぜこの PR で見送ったか>"$'\n\n'"Follow-up of #$AUTOPILOT_ISSUE (PR #$PR のレビュー指摘)")
@@ -204,10 +265,43 @@ dbid=$(bin/bot-gh api "repos/$REPO/issues/$num" --jq .id)
 bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
 ```
 
-- **assignee と `🤖 autopilot` ラベルは付けない**（autopilot に乗せるかは人間が決める）。Project にも
-  追加しない（単一ライター。結果ファイルの `createdSubIssues` にも入れない — それは decompose 専用）。
-- infra の変更が要る follow-up は `--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
-  「PR は `Refs #<番号>`」を書く（infra-first）。
+- **EPIC の子の PR（base が `topic/...`・`AUTOPILOT_EPIC_FLOW=1`）のとき**は、見送った Question・FYI を
+  **「<EPIC> のフォローアップ」の EPIC に入れない**（人間の決め・#4281。フォローアップの EPIC はリリース確認で後回しにしたもの
+  `Rn: ok (a)` だけの置き場）。次のどちらかにする:
+  1. **同じ EPIC で直す**: 上の最後の行のかわりに、follow-up を**元の EPIC（この Issue の親）の sub-issue**にする。daemon が
+     本文の行頭に `autopilot-base: <EPIC の topic>` を足し、同じ EPIC の topic に入る（元の EPIC のリリース確認でまとめて見る）:
+
+     ```bash
+     EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number 2>/dev/null || true)
+     # 親が取れないときは、これまでどおりこの Issue の sub-issue にする
+     bin/bot-gh api --method POST "repos/$REPO/issues/${EPIC:-$AUTOPILOT_ISSUE}/sub_issues" -F sub_issue_id="$dbid"
+     ```
+  2. **やめる**: Issue を作らず、`handling` に `見送り: やめる。<理由>` と書き、理由を記録するだけにする
+     （効果が小さい・EPIC の目的の外・振る舞いが変わるので人間に聞く必要があるが急がない、など）。
+  - どちらでも、見送りの判断は台帳に書く（上の「迷った判断の台帳」・`--kind not-adopted`）。見送りの是非は台帳で人間に確かめる。
+  - 振る舞いを変える直しは、同じ EPIC の sub-issue にするときも `followUps` の `mode` を `ask` にして、人間に先に聞く。
+  - 🧱 infra の follow-up は、これまでどおりこの Issue の sub-issue にする（develop 宛て・infra-first）。
+- **作った follow-up は、結果ファイルの `followUps` に必ず入れる**（`createdSubIssues` は decompose 専用なので使わない）。
+  daemon が Project #4 に入れ、Status・Kind=Issue・Size・`🤖 autopilot`・担当（daemon の担当）・必要なら 🙋 を付け、
+  本文の行頭に `autopilot-base:`（親が topic 宛てで topic がまだあるとき）と `autopilot-after: #<親>`（親の PR が開いていて
+  同じコードに触るとき）を足す（`phases.js` の `followUpEnrollPlan`。形は `docs/autopilot/autonomous-contract.md` §2）。
+  **worker は Project・🙋・担当・`🤖 autopilot` を書かない**（daemon が書く）。
+  ```json
+  "followUps":[{"number":<num>,"size":"small","sameCode":true,"mode":"autopilot"}]
+  ```
+  - `size`: 見立て（`small` / `middle` / `large`）。書かなければ small。
+  - `sameCode`: 親の PR と同じファイル・同じコードに触るなら `true`（既定）。親のマージを待たずに着手してよいなら `false`。
+  - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える
+    （`epic` は `tools/autopilot/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
+    - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
+      `questions`（`bin/autopilot-ask` と同じ形。選択肢と `recommended` を必ず書く）と `reason` を付ける。daemon が 🙋 を付けて
+      Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。
+    - `human-task`: 人間しかできない作業（実機での確認・admin の操作など）。Backlog + 🙋（「人間がする作業」の形）で入る。
+- `🧱 infra` の変更が要る follow-up も乗せる。`--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
+  「PR は `Refs #<番号>`」を書く（infra-first。daemon は infra を topic 宛てにしない）。
+- **乗せない例外**（よほどのこと）: upstream（Scratch など）への報告だけで、このリポジトリで直すものが無いとき。
+  その場合はこのリポジトリに Issue を作らず、`handling` に `見送り: upstream への報告のみ（<宛先>）` と書く。
+  それ以外は、Issue を作ったら必ず `followUps` に入れる（入れずにたまって誰も見なくなった・#3785）。
 
 - 修正は worktree 内で行い `bin/bot-git` でコミット・push（メッセージは Conventional Commits の形）。
 - 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
@@ -261,10 +355,13 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"review","signal":"done","summary":"敵対的レビュー完了(Must <a>件修正/Question <b>件/FYI <c>件)。人間レビューへ。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>"}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>",
+"followUps":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
+
+`followUps` には、ステップ 5 で作った follow-up を全部入れる（作らなかったら空の配列）。
 
 判断に迷う重大指摘（Must 級の設計判断）で人間の意見が要る場合は、コメント + `AUTOPILOT_HITL` で確認する。
 
@@ -275,7 +372,7 @@ echo AUTOPILOT_DONE
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"review","signal":"done","summary":"敵対的レビュー完了(Must <a>件修正・残り <m>件/Question <b>件/FYI <c>件)。",
 "nextStatus":"Review","nextAiStatus":null,"hitl":false,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>",
-"mustCount":<m>,"round":<N>,
+"mustCount":<m>,"round":<N>,"followUps":[],
 "decisions":[{"kind":"question","ref":"Q1","title":"<何を>","recommendation":"<AI の案>","alternatives":["<ほかの案>"],"adopted":"<入れたもの>"}]}
 EOF
 echo AUTOPILOT_DONE
@@ -301,6 +398,10 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **その場で状態を書き換える案（移る・切りかえる・行に印を足す・値を書きかえる）を出すときは、先に影響の範囲を調べて案に添える**
+  （`.claude/rules/state-change-impact.md`）: その状態を読み書きする所を grep で洗い出した表（場所・読む / 書く属性・案で変わるか）、
+  書いた値がいつ消えるか・残るか、同じ状態を別の経路で見ている画面（片方だけを直す案になっていないか）、受け入れる振る舞い。
+  選択肢の `desc` にも影響の要約を入れる（例: `"desc":"前の行に印を足す。影響: presence とメンバー一覧の 2 経路。印は戻る移動の Put で消える"`）。
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
@@ -309,6 +410,26 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
+  **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
+  `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。
+  人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
+  その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
+  （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+  権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
+  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
+  "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
+  "aheadDone":"<先に進めたこと>","fallback":"<頼まずに進める代わりの案（あれば）>"}`（`questions` とは一緒に書かない）。
+  daemon がモニターの「🤝 手伝ってほしい」に出し、人間の「済んだ」・「AI のおすすめで進めて」は答えのファイルで届く。
+  形は `docs/autopilot/autonomous-contract.md` §2.3.1。
+- **コンテナだけではやらないほうがよい作業は、ホストの Claude に頼む**（`"kind":"host"`・#4239）: 本番のデータの確認
+  （`/bug-report`・`/rubytee-monitor`）・Search Console や GA4 を読む・admin の操作（repo の secrets・Variables・ルールセット）・
+  `cdk deploy`・workflow のファイルの push など。手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」:
+  共有の checkout の `notes/host-handoff/<openssl rand -hex 8>/INSTRUCTIONS.md` に指示書を書き（**秘密の値を書かない**・
+  共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`）、`sha256sum` の値と一緒に
+  `"assist":{"kind":"host","what":"…","instructions":"notes/host-handoff/<名前>/INSTRUCTIONS.md","sha256":"<64 字>",…}` で返す。
+  その Issue は止まり、ホストで済んで人間が「済んだ」を押すと、次の worker が `RESULT.md` を確かめてから続き、ディレクトリを消す。
 - 起動の指示に「人間がモニターで質問に答えています。先に … を Read し」とあれば、そのファイル（`AUTOPILOT_ANSWERS_FILE`）を
   最初に読み、答え（質問 ID・選んだ選択肢・メモ）に従って続ける。同じことをもう一度質問しない。Issue の
   `<!-- autopilot-monitor-answer ... -->` のコメントも同じ答え。

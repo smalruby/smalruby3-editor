@@ -526,6 +526,8 @@ test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を
     assert.match(MONITOR_HTML, /wait\.release \? openRelease\(issue\)/);
     assert.match(MONITOR_HTML, /else if \(w\.act === 'release'\) \{ if \(wurl !== '#'\) window\.open\(wurl, '_blank', 'noopener'\); openRelease\(issue\); \}/);
     assert.match(MONITOR_HTML, /fetch\('\/release-check\?issue=' \+ issue\)/);
+    // 前の人間の回の OK を引き継いだ観点は初めから OK（#3888）
+    assert.ok(MONITOR_HTML.includes("if (!j.reviewed) for (const p of j.check.points) if (Number.isInteger(p.carriedFrom)) setRelVerdict(p.id, 'ok');"));
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'release-check\/review', issue, btn: document\.getElementById\('relsend'\), background: true/);
     for (const id of ['release-modal', 'release-points', 'release-note', 'release-send', 'release-cancel']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);
@@ -745,4 +747,10 @@ test('MONITOR_HTML: 行の ⋯ の「AI に始めてもらう」と、作業机�
     assert.doesNotMatch(MONITOR_HTML, /\bconfirm\(/);
     // 探す欄で行が隠れているときは、探す欄を空にするよう伝える
     assert.ok(MONITOR_HTML.includes('探す欄を空にしてから、もう一度押してください'));
+});
+
+test('タスクの欄に、確かめ直しを待つ Issue の表がある（#4299）', () => {
+    assert.ok(MONITOR_HTML.includes('data-testid="rechecks-panel"'));
+    assert.ok(MONITOR_HTML.includes("t.rechecks || []"));
+    assert.ok(MONITOR_HTML.includes('data-testid="inbox-option-recheck"'));
 });

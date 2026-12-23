@@ -156,7 +156,7 @@ built-monorepo
 /tmp/
 
 # autopilot worktrees（bin/autopilot-worktree の既定置き場）。リポジトリ直下に置くのは
-# /app が devpod の bind mount で永続するため（/root 配下 = ephemeral は rebuild で消える）。
+# /app がホストからの bind mount で永続するため（/root 配下 = ephemeral は rebuild で消える）。
 /.autopilot-worktrees/
 
 # CDK (infra/)
@@ -171,3 +171,7 @@ infra/**/cdk-out-*/
 
 # Generated PDFs and previews of the standard assignment sources (assignments/src/<unit>/out/)
 /assignments/src/*/out/
+
+# Python bytecode caches (made by the tools under assignments/src/ and elsewhere)
+__pycache__/
+*.pyc

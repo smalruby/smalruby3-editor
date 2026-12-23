@@ -71,7 +71,7 @@ describe('MobileBottomTabs', () => {
             <MobileBottomTabsComponent {...baseProps({ onActivateTab: onActivate })} />,
         );
         fireEvent.click(getByTestId(`mobile-bottom-tabs-${key}`));
-        expect(onActivate).toHaveBeenCalledWith(expectedIndex);
+        expect(onActivate).toHaveBeenCalledWith(expectedIndex, BLOCKS_TAB_INDEX);
     });
 
     test('block tab dispatches activateTab(BLOCKS_TAB_INDEX)', () => {
@@ -82,7 +82,7 @@ describe('MobileBottomTabs', () => {
             />,
         );
         fireEvent.click(getByTestId('mobile-bottom-tabs-code'));
-        expect(onActivate).toHaveBeenCalledWith(BLOCKS_TAB_INDEX);
+        expect(onActivate).toHaveBeenCalledWith(BLOCKS_TAB_INDEX, RUBY_TAB_INDEX);
     });
 
     test('clicking sprite tab calls onSpriteTabActiveChange(true) and does NOT dispatch activateTab', () => {
@@ -110,7 +110,7 @@ describe('MobileBottomTabs', () => {
         );
         fireEvent.click(getByTestId('mobile-bottom-tabs-ruby'));
         expect(onSpriteTabActiveChange).toHaveBeenCalledWith(false);
-        expect(onActivate).toHaveBeenCalledWith(RUBY_TAB_INDEX);
+        expect(onActivate).toHaveBeenCalledWith(RUBY_TAB_INDEX, BLOCKS_TAB_INDEX);
     });
 
     test('sprite tab is data-active=true when spriteTabActive prop is true', () => {

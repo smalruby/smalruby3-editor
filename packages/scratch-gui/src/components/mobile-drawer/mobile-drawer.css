@@ -1,3 +1,5 @@
+@import '../../css/smalruby-z-index.css';
+
 .backdrop {
     position: fixed;
     inset: 0;
@@ -6,7 +8,7 @@
      * MobileTopBar / MobileBottomTabs (z-index: 9000) より上に乗せて、
      * メニューを開いたときに下のレイヤーを完全に隠す。
      */
-    z-index: 9500;
+    z-index: $z-index-mobile-drawer-backdrop;
     opacity: 0;
     pointer-events: none;
     transition: opacity 200ms ease;
@@ -25,7 +27,7 @@
     width: min(80vw, 320px);
     background-color: #ffffff;
     box-shadow: 2px 0 10px rgba(0, 0, 0, 0.2);
-    z-index: 9501;
+    z-index: $z-index-mobile-drawer;
     transform: translateX(-100%);
     transition: transform 200ms ease;
     display: flex;
@@ -182,6 +184,19 @@
 .toggle-on {
     color: #855cd6;
     font-weight: bold;
+}
+
+/*
+ * 押せない項目（バックパックに中身があるあいだの「便利な機能を使ってみる」）。
+ * PC のメニューの押せないものと同じく、不透明度 0.5 にする（docs/design-system/components/menus.md）。
+ */
+.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.disabled:active {
+    background-color: transparent;
 }
 
 /*

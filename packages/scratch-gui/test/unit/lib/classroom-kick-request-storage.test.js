@@ -89,3 +89,46 @@ describe('classroom-kick-request-storage', () => {
         expect(window.localStorage.getItem(KICK_REQUEST_STORAGE_KEY)).toBeNull();
     });
 });
+
+describe('kick request to the assignment to move to (EPIC #2704)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('keeps toClassroomId instead of joinCode', () => {
+        const {
+            loadPendingKickRequest: load,
+            savePendingKickRequest: save,
+        } = require('../../../src/lib/classroom-kick-request-storage.js');
+        save({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
+        expect(load()).toMatchObject({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
+        expect(load().joinCode).toBeUndefined();
+    });
+});
+
+describe('the answer seen while the classroom modal is closed (#3580)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('answerPendingKickRequest keeps the answer with the same request', () => {
+        const {
+            answerPendingKickRequest: answer,
+            loadPendingKickRequest: load,
+            savePendingKickRequest: save,
+        } = require('../../../src/lib/classroom-kick-request-storage.js');
+        save({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
+        expect(answer('r1', 'approved')).toBe(true);
+        expect(load()).toMatchObject({ requestId: 'r1', toClassroomId: 'c2', answer: 'approved' });
+        answer('r1', 'rejected');
+        expect(load().answer).toBe('rejected');
+    });
+
+    test('answerPendingKickRequest ignores another request and unknown answers', () => {
+        const {
+            answerPendingKickRequest: answer,
+            loadPendingKickRequest: load,
+            savePendingKickRequest: save,
+        } = require('../../../src/lib/classroom-kick-request-storage.js');
+        save({ requestId: 'r1', toClassroomId: 'c2', seatNumber: 3 });
+        expect(answer('r2', 'approved')).toBe(false);
+        expect(answer('r1', 'waiting')).toBe(false);
+        expect(load().answer).toBeUndefined();
+    });
+});

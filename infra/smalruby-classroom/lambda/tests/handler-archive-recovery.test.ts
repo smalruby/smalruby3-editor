@@ -71,6 +71,8 @@ const makeEvent = (
     body: body === undefined ? undefined : JSON.stringify(body),
 });
 
+const CLASSROOM_TTL = 4102444800; // 2100-01-01
+
 const activeClassroom = {
     classroomId: 'c1',
     status: 'active',
@@ -80,7 +82,8 @@ const activeClassroom = {
     joinCode: 'abc234',
     studentCount: 30,
     createdAt: '2026-07-01T00:00:00.000Z',
-    ttl: 1790000000,
+    // 保存期限の内（提出は TTL の切れた課題を断る・#3876）。遠い先の固定値にする。
+    ttl: CLASSROOM_TTL,
 };
 
 const archivedClassroom = { ...activeClassroom, status: 'archived' };
@@ -228,7 +231,7 @@ describe('archive recoverability (issue #1050)', () => {
             expect(classrooms).toHaveLength(2);
             const archived = classrooms.find((c: { classroomId: string }) => c.classroomId === 'c2');
             expect(archived.status).toBe('archived');
-            expect(archived.expiresAt).toBe(new Date(1790000000 * 1000).toISOString());
+            expect(archived.expiresAt).toBe(new Date(CLASSROOM_TTL * 1000).toISOString());
         });
     });
 

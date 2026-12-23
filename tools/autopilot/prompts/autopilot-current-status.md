@@ -63,6 +63,7 @@ node "$AUTOPILOT_RENDER" --data data.json --out "$AUTOPILOT_ARTIFACT_HTML"
 - 空なら新しく作る（`icon: "chart"`、`description` は「autopilot の現在地（EPIC ごとの進み具合と次の確認の見込み）」）。
 - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
   design の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**（形の改善は次の `templateNotes` へ）。
+- ことばの中の Issue / PR の番号は `#N`・`PR #N` の形で書く。テンプレートが GitHub へのリンクにする（人間が番号を調べ直さなくて済むように・#4485）。
 
 ## 4. 結果を書く
 

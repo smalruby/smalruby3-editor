@@ -79,6 +79,13 @@ import {downloadBlocksAsImage} from '../lib/blocks-screenshot';
 // === Smalruby: Start of DNCL block filtering ===
 import {DNCL_ALLOWED_BLOCKS} from '../lib/dncl/dncl-block-filter';
 import {getDnclVariablesCategory} from '../lib/dncl/dncl-variables-category';
+import {
+    paletteCategoryToKeep,
+    paletteScrollYOf,
+    paletteSnapshotOf,
+    scrollsToAddedExtension
+} from '../lib/dncl/dncl-palette-restore';
+import {clearPaletteRestoreRequest} from '../reducers/dncl-mode';
 // === Smalruby: End of DNCL block filtering ===
 // === Smalruby: Start of studuino mode palette ===
 import {
@@ -90,9 +97,15 @@ import {
 } from '../lib/studuino-mode';
 import {getStuduinoModeSettings, isStuduinoMode, openStuduinoPortSettings} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino mode palette ===
+// === Smalruby: Start of textbook layout ===
+import {selectHandyFeaturesShown, selectPaletteToggleShown} from '../reducers/textbook-layout.js';
+// === Smalruby: End of textbook layout ===
 // === Smalruby: Start of stale block delete event guard ===
 import {createStaleBlockDeleteGuard} from '../lib/stale-block-delete-guard';
 // === Smalruby: End of stale block delete event guard ===
+// === Smalruby: Start of Japanese tab lock ===
+import {createJapaneseUnusableBlockListener} from '../lib/japanese-tab-lock.js';
+// === Smalruby: End of Japanese tab lock ===
 
 const addFunctionListener = (object, property, callback) => {
     const oldFn = object[property];
@@ -358,7 +371,10 @@ class Blocks extends React.Component {
             this.props.selectedBlocks !== nextProps.selectedBlocks ||
             this.props.tutorialAllowedBlocks !== nextProps.tutorialAllowedBlocks ||
             this.props.paletteVisible !== nextProps.paletteVisible ||
+            this.props.handyFeatures !== nextProps.handyFeatures || // === Smalruby: textbook layout ===
+            this.props.paletteToggleShown !== nextProps.paletteToggleShown || // === Smalruby: textbook layout ===
             this.props.dnclMode !== nextProps.dnclMode || // === Smalruby: DNCL block filtering ===
+            this.props.paletteRestoreRequested !== nextProps.paletteRestoreRequested ||
             this.props.studuinoMode !== nextProps.studuinoMode ||
             this.props.studuinoSettings !== nextProps.studuinoSettings // === Smalruby: studuino mode palette ===
             // === Smalruby: End of toolbox filters and palette toggle ===
@@ -404,11 +420,27 @@ class Blocks extends React.Component {
         }
         // === Smalruby: End of palette toggle ===
 
+        // === Smalruby: Start of DNCL palette restore ===
+        // The Japanese tab was left without making anything while the Code tab is shown: put the
+        // palette back now (otherwise the next rebuild of the toolbox does it).
+        if (this.props.isVisible && this.props.paletteRestoreRequested && !prevProps.paletteRestoreRequested) {
+            this.requestToolboxUpdate();
+        }
+        // === Smalruby: End of DNCL palette restore ===
+
         if (this.props.isVisible === prevProps.isVisible) {
             if (this.props.stageSize !== prevProps.stageSize) {
                 // force workspace to redraw for the new stage size
                 window.dispatchEvent(new Event('resize'));
             }
+            // === Smalruby: Start of textbook layout ===
+            // The backpack under the blocks comes and goes with the handy features, so the
+            // workspace gets shorter or taller: redraw it, or the zoom buttons stay where
+            // they were and run into the backpack.
+            if (this.props.handyFeatures !== prevProps.handyFeatures) {
+                window.dispatchEvent(new Event('resize'));
+            }
+            // === Smalruby: End of textbook layout ===
             return;
         }
         // @todo hack to resize blockly manually in case resize happened while hidden
@@ -459,6 +491,9 @@ class Blocks extends React.Component {
             // === Smalruby: End of Ruby-converted block positioning ===
             }
         } else {
+            // === Smalruby: Start of DNCL palette restore ===
+            this._keepPaletteBeforeHide();
+            // === Smalruby: End of DNCL palette restore ===
             this.workspace.setVisible(false);
         }
     }
@@ -531,6 +566,66 @@ class Blocks extends React.Component {
         this.forceUpdate();
     }
     // === Smalruby: End of palette toggle ===
+    // === Smalruby: Start of DNCL palette restore ===
+    // Keep where the palette is when the Code tab is left, to put it back when the student comes
+    // back from the Japanese tab without making anything (docs/design-system/textbook-layout.md).
+    _keepPaletteBeforeHide () {
+        // While a restore is asked for, the Code tab has not been shown since the Japanese tab: the
+        // tab is only passing (leaving the Ruby tab with changed code shows it for a moment), and
+        // the hidden flyout does not tell the place. Keep the place of before the Japanese tab.
+        if (this.props.paletteRestoreRequested) return;
+        try {
+            const flyout = this.workspace.getFlyout();
+            const toolbox = this.workspace.getToolbox();
+            const selectedItem = toolbox?.getSelectedItem?.();
+            // Just opened, reloaded or with the display reset, nothing is selected yet (Issue #4501).
+            const firstItem = (toolbox?.getToolboxItems?.() || []).find(item => typeof item.getName === 'function');
+            const categoryName = paletteCategoryToKeep({
+                selectedName: selectedItem ? selectedItem.getName() : null,
+                firstName: firstItem ? firstItem.getName() : null
+            });
+            this._paletteBeforeHide = paletteSnapshotOf({
+                categoryName,
+                categoryTop: categoryName ? flyout.getCategoryScrollPosition(categoryName) : 0,
+                viewTop: flyout.getWorkspace().getMetrics().viewTop,
+                scale: flyout.getWorkspace().scale
+            });
+        } catch (_e) {
+            // Keeping the place only helps; it must never stop the tab switch.
+            this._paletteBeforeHide = null;
+        }
+    }
+    // Put the palette back where it was kept, once the usual toolbox is shown again.
+    // @returns {boolean} Whether it was put back (the pending scroll to a new extension is dropped).
+    _restorePaletteIfRequested () {
+        if (!this.props.paletteRestoreRequested || !this.props.isVisible) return false;
+        // Shown in the Japanese mode, the request is of no use any more: drop it.
+        this.props.onClearPaletteRestoreRequest();
+        if (this.props.dnclMode) return false;
+        const snapshot = this._paletteBeforeHide;
+        if (!snapshot) return false;
+        try {
+            const toolbox = this.workspace.getToolbox();
+            const flyout = this.workspace.getFlyout();
+            const items = toolbox?.getToolboxItems?.() || [];
+            const found = items.some(item => item.getName?.() === snapshot.categoryName);
+            const y = paletteScrollYOf(snapshot, {
+                categoryTop: found ? flyout.getCategoryScrollPosition(snapshot.categoryName) : null,
+                scale: flyout.getWorkspace().scale
+            });
+            if (y === null) return false;
+            // The rebuild selects the category again, which starts an animated scroll to its top
+            // (continuous-toolbox `scrollTarget`): stop it, or it pulls the palette off the place.
+            // The selection follows the scroll by itself.
+            flyout.scrollTarget = undefined; // eslint-disable-line no-undefined
+            flyout.getWorkspace().scrollbar.setY(y);
+            return true;
+        } catch (err) {
+            log.warn('Failed to put the palette back:', err);
+            return false;
+        }
+    }
+    // === Smalruby: End of DNCL palette restore ===
     requestToolboxUpdate () {
         clearTimeout(this.toolboxUpdateTimeout);
         this.toolboxUpdateTimeout = setTimeout(() => {
@@ -645,6 +740,9 @@ class Blocks extends React.Component {
         // === Smalruby: scroll the flyout to a newly added extension category.
         // `handleExtensionAdded` flags the extension id; once the toolbox has
         // been rebuilt (now), look the category up and scroll to it.
+        // The place of before the Japanese tab (DNCL palette restore) wins over the scroll to the
+        // console extension the Japanese mode added.
+        if (this._restorePaletteIfRequested()) this._pendingScrollToCategoryId = null;
         const pendingId = this._pendingScrollToCategoryId;
         if (pendingId) {
             this._pendingScrollToCategoryId = null;
@@ -693,6 +791,11 @@ class Blocks extends React.Component {
             .getWorkspace();
         this.flyoutWorkspace.addChangeListener(this.props.vm.flyoutBlockListener);
         this.flyoutWorkspace.addChangeListener(this.props.vm.monitorBlockListener);
+        // === Smalruby: Start of Japanese tab lock ===
+        // Putting or clicking a block the Japanese cannot write locks the Japanese tab for a while
+        this.workspace.addChangeListener(createJapaneseUnusableBlockListener(this.workspace));
+        this.flyoutWorkspace.addChangeListener(createJapaneseUnusableBlockListener(this.flyoutWorkspace, {clicksOnly: true}));
+        // === Smalruby: End of Japanese tab lock ===
         this.props.vm.addListener('SCRIPT_GLOW_ON', this.onScriptGlowOn);
         this.props.vm.addListener('SCRIPT_GLOW_OFF', this.onScriptGlowOff);
         this.props.vm.addListener('BLOCK_GLOW_ON', this.onBlockGlowOn);
@@ -1230,7 +1333,10 @@ class Blocks extends React.Component {
         // `workspace.updateToolbox(...)` rebuild happens later from
         // `componentDidUpdate` -> `requestToolboxUpdate` (setTimeout 0). Mark
         // the pending category and let the post-rebuild path scroll to it.
-        this._pendingScrollToCategoryId = categoryInfo.id;
+        // The console the Japanese mode adds by itself does not move the palette (Issue #4501).
+        if (scrollsToAddedExtension({extensionId: categoryInfo.id, dnclMode: this.props.dnclMode})) {
+            this._pendingScrollToCategoryId = categoryInfo.id;
+        }
         // === Smalruby: End of extension category flyout scroll ===
     }
     handleBlocksInfoUpdate (categoryInfo) {
@@ -1400,6 +1506,10 @@ class Blocks extends React.Component {
             paletteVisible,
             onTogglePalette: _onTogglePalette,
             // === Smalruby: End of palette toggle ===
+            // === Smalruby: Start of textbook layout ===
+            handyFeatures,
+            paletteToggleShown,
+            // === Smalruby: End of textbook layout ===
             // === Smalruby: Start of blocks screenshot ===
             projectTitle: _projectTitle,
             // === Smalruby: End of blocks screenshot ===
@@ -1409,6 +1519,10 @@ class Blocks extends React.Component {
             studuinoSettings: _studuinoSettings,
             onOpenStuduinoPortSettings: _onOpenStuduinoPortSettings,
             // === Smalruby: End of studuino mode palette ===
+            // === Smalruby: Start of DNCL palette restore ===
+            paletteRestoreRequested: _paletteRestoreRequested,
+            onClearPaletteRestoreRequest: _onClearPaletteRestoreRequest,
+            // === Smalruby: End of DNCL palette restore ===
             ...props
         } = this.props;
 
@@ -1432,7 +1546,10 @@ class Blocks extends React.Component {
                     {...props}
                 />
                 {/* === Smalruby: Start of palette toggle === */}
-                {toolbox ? (
+                {/* Folding the palette and the camera show only with the handy features
+                    on, so the screen matches the textbook (textbook layout). The phone
+                    screen always shows the fold, to make room for the code. */}
+                {toolbox && paletteToggleShown ? (
                     <PaletteToggle
                         paletteVisible={paletteVisible}
                         style={{left: `${toggleButtonLeft}px`}}
@@ -1441,7 +1558,7 @@ class Blocks extends React.Component {
                 ) : null}
                 {/* === Smalruby: End of palette toggle === */}
                 {/* === Smalruby: Start of blocks screenshot === */}
-                {toolbox ? (
+                {toolbox && handyFeatures ? (
                     <BlocksScreenshotButton
                         onClick={this.handleDownloadBlocksImage}
                     />
@@ -1525,6 +1642,10 @@ Blocks.propTypes = {
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)).isRequired,
     colorMode: PropTypes.oneOf(Object.keys(colorModeMap)),
     dnclMode: PropTypes.bool, // === Smalruby: DNCL block filtering ===
+    // === Smalruby: Start of DNCL palette restore ===
+    paletteRestoreRequested: PropTypes.bool,
+    onClearPaletteRestoreRequest: PropTypes.func,
+    // === Smalruby: End of DNCL palette restore ===
     // === Smalruby: Start of studuino mode palette ===
     studuinoMode: PropTypes.bool,
     studuinoSettings: PropTypes.shape({ports: PropTypes.object}),
@@ -1543,6 +1664,8 @@ Blocks.propTypes = {
     }),
     // === Smalruby: Start of palette toggle ===
     paletteVisible: PropTypes.bool,
+    handyFeatures: PropTypes.bool, // === Smalruby: textbook layout ===
+    paletteToggleShown: PropTypes.bool, // === Smalruby: textbook layout ===
     onTogglePalette: PropTypes.func,
     // === Smalruby: End of palette toggle ===
     // === Smalruby: Start of blocks screenshot ===
@@ -1588,6 +1711,9 @@ const mapStateToProps = state => ({
     locale: state.locales.locale,
     messages: state.locales.messages,
     dnclMode: state.scratchGui.dnclMode.dnclMode, // === Smalruby: DNCL block filtering ===
+    // === Smalruby: Start of DNCL palette restore ===
+    paletteRestoreRequested: state.scratchGui.dnclMode.paletteRestoreRequested,
+    // === Smalruby: End of DNCL palette restore ===
     // === Smalruby: Start of studuino mode palette ===
     studuinoMode: isStuduinoMode(state),
     studuinoSettings: getStuduinoModeSettings(state),
@@ -1609,6 +1735,10 @@ const mapStateToProps = state => ({
     // === Smalruby: Start of palette toggle ===
     paletteVisible: state.scratchGui.paletteVisibility.paletteVisible,
     // === Smalruby: End of palette toggle ===
+    // === Smalruby: Start of textbook layout ===
+    handyFeatures: selectHandyFeaturesShown(state),
+    paletteToggleShown: selectPaletteToggleShown(state),
+    // === Smalruby: End of textbook layout ===
     // === Smalruby: Start of blocks screenshot ===
     projectTitle: state.scratchGui.projectTitle
     // === Smalruby: End of blocks screenshot ===
@@ -1616,6 +1746,9 @@ const mapStateToProps = state => ({
 
 const mapDispatchToProps = dispatch => ({
     onActivateColorPicker: callback => dispatch(activateColorPicker(callback)),
+    // === Smalruby: Start of DNCL palette restore ===
+    onClearPaletteRestoreRequest: () => dispatch(clearPaletteRestoreRequest()),
+    // === Smalruby: End of DNCL palette restore ===
     // === Smalruby: Start of studuino mode palette ===
     onOpenStuduinoPortSettings: () => dispatch(openStuduinoPortSettings()),
     // === Smalruby: End of studuino mode palette ===

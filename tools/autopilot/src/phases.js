@@ -147,6 +147,51 @@ function resolveConflictFailureBody(baseRef, files, reason) {
 }
 
 /**
+ * worktree の `git status --porcelain` を、消してよい生成物とそれ以外に分ける（純粋関数・#3841）。
+ * 消してよいのは**未追跡**（`??`）の Python のキャッシュ（`__pycache__/` の下と `*.pyc`）だけ。
+ * 追跡しているファイルの変更・ほかの未追跡・引用符の付く名前・上へ出るパスは消さない（blocking）。
+ * 生成物が残ると base への追従が `skipped-dirty` で止まり、resolve-conflict が空回りした。
+ * @param {string} porcelain `git status --porcelain` の出力
+ * @returns {{disposable: string[], blocking: string[]}} どちらもパス（porcelain のまま）
+ */
+function classifyDirtyWorktree(porcelain) {
+    const disposable = [];
+    const blocking = [];
+    for (const line of String(porcelain || '').split('\n')) {
+        if (!line.trim()) continue;
+        const code = line.slice(0, 2);
+        const file = line.slice(3);
+        const segments = file.replace(/\/$/, '').split('/');
+        const generated = segments.includes('__pycache__') || /\.pyc$/.test(file);
+        const safe = !file.startsWith('"') && !segments.includes('..') && !file.startsWith('/');
+        if (code === '??' && generated && safe) disposable.push(file);
+        else blocking.push(file);
+    }
+    return { disposable, blocking };
+}
+
+/**
+ * worktree が汚れていて base へ追従できないときの Blocked コメント本文（純粋関数・#3841）。
+ * resolve-conflict を頼んでも汚れは消えないので、同じ頼みを繰り返さずに人間へ渡す。
+ * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
+ * @param {string[]} files 汚れているファイル（消してよい生成物を除いたもの）
+ * @returns {string} コメント本文
+ */
+function dirtyWorktreeBlockBody(baseRef, files) {
+    const all = files || [];
+    const shown = all.slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
+    const rest = all.length > 20 ? `\n- ほか ${all.length - 20} 件` : '';
+    return (
+        `🤖 autopilot: PR のコンフリクトを解消するため、作業ブランチを最新の base（\`${baseRef}\`）へ ` +
+        'merge しようとしましたが、**worktree にコミットしていない変更や未追跡のファイルがある**ため、' +
+        'merge を始められませんでした。AI に頼んでも変わらないので、繰り返さずに **Blocked** にしました。\n\n' +
+        `**汚れているファイル**:\n${shown}${rest}\n\n` +
+        '**人間の対応**: worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。' +
+        '要らない生成物なら `.gitignore` に足すと、次から止まりません。'
+    );
+}
+
+/**
  * 連携 PR のコンフリクト状態（クライアント共有・自己完結・#1348）。OPEN の PR だけを見る。
  * GitHub の `mergeable` は非同期に計算されるので、未確定（UNKNOWN / 未取得）は `unknown` とする。
  * @param {Array<{state:string, mergeable?:string|null}>} prs board item の prs
@@ -295,8 +340,10 @@ function directivesBlockDispatch(entry) {
  */
 function directiveIssuesToForget(issue, result) {
     const created = Array.isArray(result && result.createdSubIssues) ? result.createdSubIssues : [];
+    // follow-up（#3785）は daemon が本文にディレクティブを書き足すので、これも取り直す
+    const followUps = normalizeFollowUps(result).map((f) => f.number);
     const out = [issue];
-    for (const n of created.map(Number)) {
+    for (const n of [...created, ...followUps].map(Number)) {
         if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
     }
     return out;
@@ -613,6 +660,45 @@ function phasePromptCommand(skill, issue, promptDir = PROMPT_DIR, opts = {}) {
 }
 
 /**
+ * Blocked を人間が開いたときに、元の実作業系フェーズへ戻すか（純粋関数・#3596）。
+ * 実作業系フェーズ（implement など）の hitl は Status=Blocked にし、AI Status を実作業のまま残す
+ * （{@link applyResult}・#1310）。人間がモニターの「答えて先へ進める」「AI に任せる」で開いた
+ * （`ctx.monitorReleased`）ときは、答えを受けて元のフェーズを続ける。ラベルを外しただけのとき
+ * （run の失敗・stall の Blocked と見分けられない）は null を返し、従来どおり triage / address-review に回す。
+ * @param {object} item { status, aiStatus }
+ * @param {object} [ctx] { monitorReleased }
+ * @returns {string|null} 戻るフェーズ。戻さないときは null
+ */
+function blockedResumePhase(item, ctx = {}) {
+    if (!item || item.status !== 'Blocked' || !ctx.monitorReleased) return null;
+    return IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus] || null;
+}
+
+/**
+ * Sprint Backlog より先へ進んでいた（実作業の AI Status が残る）AI Status。understand は Sprint Backlog の
+ * 前の段なので入れない（{@link keepSprintBacklogIntents}）。
+ */
+const POST_SPRINT_BACKLOG_AI_STATUSES = new Set(
+    Object.keys(IN_FLIGHT_WORK_PHASE_BY_AI_STATUS).filter((s) => s !== 'Understanding'),
+);
+
+/**
+ * 実作業の Blocked から戻った triage が、Status を Backlog へ下げるのを Sprint Backlog に留める
+ * （純粋関数・#3596）。Blocked の前に implement などが走っていた Issue は、人間が Sprint Backlog に置いたもの。
+ * triage は元の Status を知らないので、ここで AI が下げないようにする（人間が置いた Sprint Backlog を AI が下げない）。
+ * 対象外（triage 以外・Blocked 以外・実作業でない AI Status・Backlog 以外の Status）は intents をそのまま返す。
+ * @param {Array<{field:string, value:(string|null)}>} intents
+ * @param {{phase?:string, priorStatus?:(string|null), priorAiStatus?:(string|null)}} ctx 着手前の item の値
+ * @returns {Array<{field:string, value:(string|null)}>}
+ */
+function keepSprintBacklogIntents(intents, ctx = {}) {
+    if (!Array.isArray(intents)) return intents;
+    if (ctx.phase !== 'triage' || ctx.priorStatus !== 'Blocked') return intents;
+    if (!POST_SPRINT_BACKLOG_AI_STATUSES.has(ctx.priorAiStatus)) return intents;
+    return intents.map((i) => (i.field === 'Status' && i.value === 'Backlog' ? { field: 'Status', value: 'Sprint Backlog' } : i));
+}
+
+/**
  * 結果ペイロードを Project フィールドの設定意図に変換する。
  * 値が null のものは「クリア」を意味する。単一ライター原則: 実際の書き込みは
  * daemon/CLI が行う（スキルは書かない）。
@@ -671,6 +757,129 @@ function subIssueSetupIntents(size, existing = {}) {
     if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
     if (size && !existing.size) intents.push({ field: 'Size', value: size });
     return intents;
+}
+
+/**
+ * follow-up の Issue（レビューで見送った指摘などから worker が作った Issue）の扱い（#3785）。
+ * - `autopilot`: 既定。Sprint Backlog・🙋 なし（autopilot がそのまま着手する）
+ * - `ask`: 仕様・方針の選択や画面のモックアップが要る。Sprint Backlog + 🙋 + 質問（モニターで答えると着手）
+ * - `human-task`: 人間しかできない作業。Backlog + 🙋（human-wait.md の「人間がする作業」）
+ * - `epic`: 「<EPIC> のフォローアップ」の EPIC そのもの（`tools/autopilot/bin/epic-followup` が作る・#3905）。
+ *   Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋（human-wait.md の「分解済みの EPIC」）
+ * どれも Project #4 には入れる（入れずにたまって誰も見なくなった・#3785）。
+ */
+const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic']);
+/** follow-up の Size の既定（worker の見立てが無いとき） */
+const DEFAULT_FOLLOW_UP_SIZE = 'small';
+
+/**
+ * 結果の `followUps` を取りこむ形にそろえる（純粋関数・#3785）。正の整数の番号だけを残し、
+ * 同じ番号は先のものを残す。親（結果の issue）自身は除く。mode が無ければ `autopilot`。
+ * 形の検証は contract.js が済ませている前提だが、壊れた要素は黙って捨てる（取りこみを止めない）。
+ * @param {object|null} result 結果ファイルの中身
+ * @returns {Array<{number:number, mode:string, size:(string|null), sameCode:(boolean|null),
+ *   questions:(Array|null), reason:(string|null)}>}
+ */
+function normalizeFollowUps(result) {
+    const list = Array.isArray(result && result.followUps) ? result.followUps : [];
+    const parent = Number(result && result.issue);
+    const out = [];
+    for (const f of list) {
+        if (!f || typeof f !== 'object') continue;
+        const number = Number(f.number);
+        if (!Number.isInteger(number) || number <= 0 || number === parent) continue;
+        if (out.some((o) => o.number === number)) continue;
+        out.push({
+            number,
+            mode: FOLLOW_UP_MODES.includes(f.mode) ? f.mode : 'autopilot',
+            size: typeof f.size === 'string' ? f.size : null,
+            sameCode: typeof f.sameCode === 'boolean' ? f.sameCode : null,
+            questions: Array.isArray(f.questions) && f.questions.length ? f.questions : null,
+            reason: typeof f.reason === 'string' && f.reason.trim() ? f.reason : null,
+        });
+    }
+    return out;
+}
+
+/**
+ * follow-up の Issue を Project に入れる計画（純粋関数・#3785）。daemon が Project のフィールド・ラベル・
+ * 担当・本文のディレクティブを書く（Project と 🙋 の単一ライターは daemon）。
+ *
+ * - フィールド: Status = Sprint Backlog（`human-task` は Backlog）・Kind = Issue・Size = worker の見立て（無ければ small）。
+ *   既に値が入っているフィールドは上書きしない（人間が動かしたものを戻さない）。
+ * - base: 親の base が topic（`topic/...`）で、その topic がまだあれば（`topicExists` が false でなければ）
+ *   同じ `autopilot-base:` を書く。消えていれば develop 宛て（書かない）。🧱 infra は topic 宛てにしない（infra-first）。
+ * - after: 親の PR がまだ開いていて、同じコードに触る（`sameCode` が false でない）なら `autopilot-after: #<親>`。
+ *   `human-task` は人間がする作業なので書かない。
+ * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。`autopilot-after:` は、親でない
+ *   番号でも 1 つあれば足さない（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。
+ * - `epic`（フォローアップの EPIC そのもの）: In Progress・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
+ * - 🙋: `ask` と `human-task` だけ。🤖 autopilot はいつも付ける。担当は誰も付いていなければ daemon の担当。
+ * @param {object} followUp {@link normalizeFollowUps} の 1 件
+ * @param {object} ctx { parentIssue, parentBase, defaultBase, topicExists (true|false|null=分からない),
+ *   parentPrOpen, body, labels, assignees, existing: {status, kind, size}, assignee }
+ * @returns {{intents:Array, addLabels:string[], addAssignees:string[], bodyPrefix:(string|null),
+ *   base:(string|null), after:(number|null), hitl:boolean, questions:(Array|null), reason:(string|null)}}
+ */
+function followUpEnrollPlan(followUp, ctx = {}) {
+    const mode = FOLLOW_UP_MODES.includes(followUp.mode) ? followUp.mode : 'autopilot';
+    const existing = ctx.existing || {};
+    const labels = Array.isArray(ctx.labels) ? ctx.labels : [];
+    const assignees = Array.isArray(ctx.assignees) ? ctx.assignees : [];
+    const body = typeof ctx.body === 'string' ? ctx.body : '';
+    const defaultBase = ctx.defaultBase || DEFAULT_BASE_BRANCH;
+
+    const intents = [];
+    if (mode === 'epic') {
+        // フォローアップの EPIC（#3905）。子は道具が sub-issue にするので、分解済みの EPIC の形で入れる
+        if (!existing.status) intents.push({ field: 'Status', value: 'In Progress' });
+        if (!existing.kind) intents.push({ field: 'Kind', value: 'EPIC' });
+        if (!existing.status && !existing.aiStatus) intents.push({ field: 'AI Status', value: 'EPIC Decomposed' });
+    } else {
+        if (!existing.status) intents.push({ field: 'Status', value: mode === 'human-task' ? 'Backlog' : 'Sprint Backlog' });
+        if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
+        if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
+    }
+
+    const hitl = mode !== 'autopilot';
+    const addLabels = [];
+    if (!labels.includes(AUTOPILOT_LABEL)) addLabels.push(AUTOPILOT_LABEL);
+    if (hitl && !labels.includes(HITL_LABEL)) addLabels.push(HITL_LABEL);
+    const addAssignees = !assignees.length && ctx.assignee ? [ctx.assignee] : [];
+
+    const lines = [];
+    let base = parseBaseBranch(body);
+    if (!base && mode !== 'epic') {
+        const parentBase = ctx.parentBase;
+        const topicParent = typeof parentBase === 'string' && parentBase.startsWith('topic/') && parentBase !== defaultBase;
+        if (topicParent && ctx.topicExists !== false && !labels.includes(INFRA_LABEL)) {
+            base = parentBase;
+            lines.push(`autopilot-base: ${base}`);
+        }
+    }
+    let after = null;
+    const parentIssue = Number(ctx.parentIssue);
+    const declaredAfter = parseAfterIssues(body);
+    if (declaredAfter.includes(parentIssue)) {
+        after = parentIssue;
+    } else if (declaredAfter.length) {
+        // 本文に別の待ち先がある（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。worker が決めたものを残す
+    } else if (mode !== 'human-task' && mode !== 'epic' && ctx.parentPrOpen && followUp.sameCode !== false
+        && Number.isInteger(parentIssue) && parentIssue > 0) {
+        after = parentIssue;
+        lines.push(`autopilot-after: #${parentIssue}`);
+    }
+    return {
+        intents,
+        addLabels,
+        addAssignees,
+        bodyPrefix: lines.length ? lines.join('\n') : null,
+        base: base || null,
+        after,
+        hitl,
+        questions: mode === 'ask' ? (followUp.questions || null) : null,
+        reason: followUp.reason || null,
+    };
 }
 
 /**
@@ -1169,7 +1378,7 @@ function permissionLoginsFor(users) {
     return [...out.values()];
 }
 
-/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。権限が無いと分かった失敗（404）は 5 分で取り直す（403・5xx などの一時の失敗は覚えない・#4624） */
 const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
 const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
 
@@ -1578,6 +1787,14 @@ function phaseForItem(item, ctx = {}) {
     if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
         return isGateReleased(item, ctx) ? 'release-check' : null;
     }
+    // リリース確認の区切り（#4353・#4446）: トラッカーで走る段は release-check だけなので、トラッカーの
+    // Awaiting Continuation は、continuation ファイルの元のフェーズによらず release-check の続きにする。
+    // 🙋 が外れたら続きから再開する。続きのファイルが読めないときも、分解の前の decompose などが残した
+    // 古い continuation ファイルの phase のときも release-check（トラッカーで implement を起こさず、
+    // null にして出口の無い状態にもしない）
+    if (hasTrackingLabel(item) && item.status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
+        return isGateReleased(item, ctx) ? 'release-check' : null;
+    }
     // 🧭 tracking ラベル付き = 分解済みの親トラッカー。作業 item ではないので何もしない
     // （完了は closed-reconcile が拾う）。Kind=EPIC でも未分解なら decompose 対象なので
     // ここではラベルだけを見る。
@@ -1599,8 +1816,13 @@ function phaseForItem(item, ctx = {}) {
     // 「🙋 を外すと再開」と案内する。解除されたら PR があれば address-review（スレッドを読んで
     // 対応）、無ければ triage（再トリアージして Backlog/Sprint Backlog へ再ルート）で再開する。
     // 以前は Blocked に出口が無く、ラベルを外しても何も起きない固着状態だった。
+    // ただし実作業系フェーズの判断待ち（hitl → Blocked・#1310。AI Status は実作業のまま残る）に
+    // 人間がモニターで答えて開いたときは、元のフェーズへ戻す（#3596。triage に回すと Sprint Backlog
+    // にあった Issue を Backlog へ下げて止めることがある）。
     if (status === 'Blocked') {
         if (!isGateReleased(item, ctx)) return null;
+        const resume = blockedResumePhase(item, ctx);
+        if (resume) return resume;
         return ctx.pr ? 'address-review' : 'triage';
     }
     // 協調的チェックポイント（EPIC #906）: soft-limit で worker が安全に中断し継続待ちになった
@@ -3290,6 +3512,19 @@ function checkpointIterationDecision(iteration, maxIterations = DEFAULT_MAX_CHEC
 }
 
 /**
+ * 連続 checkpoint が反復上限を超えたとき、どの形で人間へ渡すかを決める（純粋関数・#4451）。
+ * ふつうの item は Blocked + 🙋（🙋 を外すと address-review / triage）。🧭 トラッカーは
+ * `phaseForItem` が Blocked で null を返し、🙋 を外しても出口が無いので Blocked にしない。
+ * 代わりに AI Status を Awaiting Continuation のまま 🙋 を付ける（#22b。🙋 を外すと release-check が続きから再開する）。
+ * @param {object} item { status, aiStatus, labels }
+ * @returns {'tracker-hitl'|'blocked'}
+ */
+function checkpointEscalationAction(item) {
+    if (hasTrackingLabel(item) && item.status === 'In Progress') return 'tracker-hitl';
+    return 'blocked';
+}
+
+/**
  * 1 回の run の絶対上限（watchdog `tMaxMs`）の既定値: 60 分。
  * 当初の 30 分では大きな実装が 1 回に収まらず、checkpoint を繰り返して上限（3 回）で
  * Blocked に近づいた（#1258）。settings.json の `watchdog.maxMinutes` で変えられる。
@@ -4803,6 +5038,7 @@ function findMonitorQuestionsComments(comments, issue) {
  */
 function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
     const qs = questions || [];
+    if (opts.assist) return renderAssistComment(issue, round, qs, opts);
     const lines = [
         monitorQuestionsMarker(issue, round),
         `**🙋 autopilot からの質問**（${sanitizeForSurface(opts.phase || '', 40) || '-'}・${qs.length} 問）`,
@@ -4815,7 +5051,95 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
         for (const o of q.options || []) {
             const desc = o.desc ? ` — ${sanitizeForSurface(o.desc, 300)}` : '';
             const rec = q.recommended === o.key ? ' **（おすすめ）**' : '';
-            lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${rec}`);
+            // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+            const recheck = o.recheck && o.recheck.days ? `（🔁 選ぶと Icebox に置き、${Number(o.recheck.days)} 日後に AI が確かめ直す）` : '';
+            lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${recheck}${rec}`);
+        }
+    }
+    return lines.join('\n');
+}
+
+/** 頼み（assist）を質問の置き場に載せるときの質問 ID（#3821） */
+const ASSIST_QUESTION_ID = 'assist';
+
+/** 頼みの種類の名前（Issue のコメント・モニター・答えのファイルで同じ言い方にする） */
+const ASSIST_KIND_LABELS = { human: '人間の手が要る', session: 'セッションで一緒に', host: 'ホストに頼む' };
+
+/**
+ * ホストから見た共有の checkout の置き場（`.claude/rules/host-handoff.md`）。人間の環境のパスは書かず、
+ * `path/to/` のまま出して人間が読みかえる（monitor-assist.js の hostHandoffText も同じ書き方）。
+ */
+const HOST_CHECKOUT_PREFIX = 'path/to/smalruby3-editor/';
+
+/**
+ * worker の頼み（結果の `assist`）を、質問の置き場に載せる 1 問の質問にする（純粋関数・#3821）。
+ * 状態を増やさず、「済んだ」「AI のおすすめで進めて」をいまの答えの道（POST /answer → 🙋 を外す →
+ * 次の worker に AUTOPILOT_ANSWERS_FILE）でそのまま通すため。推奨は付けない（人間が済ませる前に
+ * 「AI の推奨で進める」で進まないように）。
+ * @param {object} assist 検証済みの assist
+ * @returns {object[]} questions
+ */
+function assistToQuestions(assist) {
+    const a = assist || {};
+    const options = [{
+        key: 'done',
+        label: a.kind === 'session' ? 'セッションで済ませた'
+            : a.kind === 'host' ? 'ホストで済んだ（RESULT.md を書いた）' : '済んだ（人間が済ませた）',
+        ...(a.doneSay ? { desc: a.doneSay } : {}),
+    }];
+    if (a.fallback) options.push({ key: 'fallback', label: 'AI のおすすめで進めて', desc: a.fallback });
+    return [{ id: ASSIST_QUESTION_ID, text: a.what || '', options }];
+}
+
+/**
+ * 頼みのまとめコメントの本文（純粋関数・#3821）。マーカーは質問と同じ（round の数え方と冪等をそろえる）。
+ * worker が書いた文字列は {@link sanitizeForSurface} を通す。
+ * @param {number} issue
+ * @param {number} round
+ * @param {object[]} qs {@link assistToQuestions} の結果
+ * @param {object} opts { phase, reason, assist }
+ * @returns {string}
+ */
+function renderAssistComment(issue, round, qs, opts) {
+    const a = opts.assist;
+    const s = (t, n) => sanitizeForSurface(t || '', n);
+    const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
+    const est = a.estimateMin ? `・約 ${a.estimateMin} 分` : '';
+    const host = a.kind === 'host';
+    const lines = [
+        monitorQuestionsMarker(issue, round),
+        host ? `**🖥 autopilot からホストへの頼み**（${s(opts.phase, 40) || '-'}・${kind}${est}）`
+            : `**🤝 autopilot から手伝いの頼み**（${s(opts.phase, 40) || '-'}・${kind}${est}）`,
+        '',
+        a.kind === 'session'
+            ? 'モニターの「セッションで一緒にやる」で引き継ぎの文をコピーし、Claude のセッションに貼ってください。セッションの AI が済ませたら、Issue を Sprint Backlog・🙋 なしに戻します。'
+            : host
+                ? 'コンテナだけではやらないほうがよい作業を、ホストの Claude に頼みます。モニターの「ホストに頼む」で引き継ぎのプロンプトをコピーし、ホスト用の clone の Claude に貼ってください（`.claude/rules/host-handoff.md`）。ホストの Claude が RESULT.md を書いたら、モニターの「済んだ」で worker が結果を確かめて続けます。それまでこの Issue は止まります。'
+                : 'モニターの「済んだ」で、worker が続きから進めます。GitHub で済ませたときは、済んだことをコメントしてから 🙋 を外してください。',
+        '',
+        `頼み: ${s(a.what)}`,
+    ];
+    if (opts.reason) lines.push(`理由: ${s(opts.reason)}`);
+    if (host) {
+        // sha256 はこのコメント（Bot だけが書き、書き換えると履歴が残る）が正。ホストの Claude は指示書と照らし、
+        // 一致しても、手順を行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得る（#4239 の q2）
+        lines.push('', `指示書: \`${HOST_CHECKOUT_PREFIX}${s(a.instructions, 200)}\``, `sha256: \`${s(a.sha256, 64)}\``, '',
+            'ホストの Claude は、sha256 がこのコメントの値と一致しなければ何もせずに止まり、一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せて承認を得ます。'
+            + '終わったら同じディレクトリに RESULT.md を書きます。RESULT.md はコンテナから読めるので、秘密の値・本番のデータ・個人情報（報告の本文・生徒の名前や作品など）を写さず、'
+            + '件数・成否・作った Issue の番号のような要約だけを書きます。');
+    }
+    if (a.aheadDone) lines.push(`先に進めたこと: ${s(a.aheadDone)}`);
+    if (Array.isArray(a.steps) && a.steps.length) {
+        lines.push('', '### してほしいこと');
+        a.steps.forEach((t, i) => lines.push(`${i + 1}. ${s(t, 300)}`));
+    }
+    if (a.verify) lines.push('', `確かめ方: ${s(a.verify)}`);
+    if (a.doneSay) lines.push(`済んだら: ${s(a.doneSay)}`);
+    for (const q of qs) {
+        lines.push('', `### ${q.id}. 答え方`);
+        for (const o of q.options || []) {
+            const desc = o.desc ? ` — ${s(o.desc, 300)}` : '';
+            lines.push(`- \`${o.key}\` ${s(o.label, 200)}${desc}`);
         }
     }
     return lines.join('\n');
@@ -4839,6 +5163,103 @@ function planMonitorQuestionsComment(comments, issue, questions, opts = {}) {
     }
     const round = last ? last.round + 1 : 1;
     return { action: 'post', round, body: renderMonitorQuestionsComment(issue, round, questions, opts) };
+}
+
+// ---- 答えの無い質問がある Issue に着手しない（#4410）----
+//
+// リリース確認の worker が作った相談の子は、`bin/autopilot-ask` で質問を出しても 🙋 が付かず、daemon が
+// ふつうの子として着手して、答えを待たずに実装まで進んだ。どの道（release-check・decompose・review の
+// follow-up・人間）で作られた Issue でも止まるよう、Issue に手をつける段を始める前に daemon が確かめる。
+
+/** 確かめる段（Issue に手をつける段）。ほかの段は 🙋 の解除（人間の合図）から始まるので確かめない */
+const QUESTIONS_HOLD_PHASES = new Set(['triage', 'implement', 'decompose']);
+
+/**
+ * 確かめる Status（🙋 の解除ではなく、Status だけで着手する形）。Blocked・In Progress（Triaging・Decomposing・
+ * Awaiting Continuation）から来る段は、人間が 🙋 を外したこと（答えた・答えずに進める）が合図なので確かめない。
+ * また、そこは面の同期（PR_SYNC_STATUSES）の対象で、止めて付けた 🙋 を同じ tick の古い item が外してしまい、
+ * その「外した記録」で次の tick に進んでしまう（#4410 のレビュー）。
+ */
+const QUESTIONS_HOLD_STATUSES = new Set(['New Item', 'Sprint Backlog']);
+
+/**
+ * 答えの無い質問を確かめる item か（純粋関数・#4410）。段が {@link QUESTIONS_HOLD_PHASES} で、
+ * Status が {@link QUESTIONS_HOLD_STATUSES}（空は New Item）のときだけ。
+ * @param {{phase?:string, status?:string}|null} item
+ * @returns {boolean}
+ */
+function needsPendingQuestionsCheck(item) {
+    if (!item || !QUESTIONS_HOLD_PHASES.has(item.phase)) return false;
+    return QUESTIONS_HOLD_STATUSES.has(item.status || 'New Item');
+}
+
+/**
+ * 答えを待つために止めたときの説明コメントのマーカー（round ごとに 1 つ・#4410）。
+ * @param {number} issue
+ * @param {number} round
+ * @returns {string}
+ */
+function questionsHoldMarker(issue, round) {
+    return `<!-- autopilot-questions-hold issue=${issue} round=${round} -->`;
+}
+
+/**
+ * まだ答えの無い質問（いちばん新しい round）を返す（純粋関数・#4410）。目印は Bot が書いたものだけを信じる。
+ * 次のどれかがあれば答えたとみなして null を返す:
+ * - その round の答えのコメント（モニターの「答えて先へ進める」で daemon が Bot で書く）
+ * - 質問より後の、Bot でない人（信用する書き手）のコメント（GitHub で答えた・質問のコメントの案内どおり）
+ * 前後は時刻で比べ、時刻が無いものは一覧の順（GitHub は古い順に返す）で比べる。
+ * @param {Array<{id:*, body:string, user?:object, createdAt?:string}>} comments 信用する書き手のコメント（listIssueComments）
+ * @param {number} issue
+ * @returns {{round:number, at:(number|null), id:*}|null}
+ */
+function pendingMonitorQuestions(comments, issue) {
+    const list = Array.isArray(comments) ? comments : [];
+    const re = new RegExp(`<!-- autopilot-monitor-questions issue=${Number(issue)} round=(\\d+) -->`);
+    let latest = null;
+    list.forEach((c, index) => {
+        if (!isAutopilotMarkerComment(c)) return;
+        const m = typeof c.body === 'string' && c.body.match(re);
+        if (m && (!latest || Number(m[1]) >= latest.round)) latest = { round: Number(m[1]), index, at: toMs(c.createdAt) || null, id: c.id };
+    });
+    if (!latest) return null;
+    const answerPrefix = `<!-- autopilot-monitor-answer issue=${Number(issue)} round=${latest.round} q=`;
+    const after = (c, index) => {
+        const at = toMs(c.createdAt);
+        return latest.at && at ? at > latest.at : index > latest.index;
+    };
+    const answered = list.some((c, index) => {
+        if (!c) return false;
+        if (isAutopilotMarkerComment(c)) return String(c.body || '').includes(answerPrefix);
+        return Boolean(c.user) && !isBotUser(c.user) && after(c, index);
+    });
+    return answered ? null : { round: latest.round, at: latest.at, id: latest.id };
+}
+
+/**
+ * 答えの無い質問がある Issue を止めるかの計画（純粋関数・#4410）。
+ * 質問より後に Issue の 🙋 が外れていれば、人間が答えずに進めると決めたので止めない（出口を残す・I1。
+ * 止めたあとに人間が 🙋 を外したときもここで進む）。止めるときは Status を変えず 🙋 だけを付け、
+ * 説明を round ごとに 1 度だけ書く（同じ round の Bot の目印があれば body は null）。
+ * @param {object|null} pending {@link pendingMonitorQuestions} の結果
+ * @param {Array<{at:number}>} unlabels Issue の 🙋 を外した記録（normalizeHitlUnlabels）
+ * @param {Array<{body:string, user?:object}>} comments
+ * @param {number} issue
+ * @returns {{action:'ok'}|{action:'hold', round:number, body:(string|null)}}
+ */
+function questionsHoldPlan(pending, unlabels, comments, issue) {
+    if (!pending) return { action: 'ok' };
+    if (pending.at && (unlabels || []).some((u) => u && Number(u.at) > pending.at)) return { action: 'ok' };
+    const marker = questionsHoldMarker(issue, pending.round);
+    const written = (comments || []).some((c) => isAutopilotMarkerComment(c) && String(c.body || '').includes(marker));
+    const body = written ? null : [
+        marker,
+        `🤖 autopilot: この Issue には、まだ答えの無い質問（round ${pending.round}）があるので、着手せずに 🙋 で人間の番にしました。`,
+        '',
+        '**人間の対応**: モニターの「答える」で答えるか、GitHub で答えのコメントを書いてから `🙋 HITL` を外してください。'
+            + '答えずに AI のおすすめで進めてよいときは、`🙋 HITL` を外すだけで着手します。',
+    ].join('\n');
+    return { action: 'hold', round: pending.round, body };
 }
 
 /** 質問の理由の上限（GitHub のコメントに出すときは sanitizeForSurface がさらに切る） */
@@ -5133,6 +5554,7 @@ function renderMonitorAnswersForPrompt(issue, entry) {
         '人間がモニターの「答えて先へ進める」で答えました（Issue にも同じ答えのコメントがあります）。',
         'この答えに従って続けてください。もう一度同じことを質問しないでください。',
     ];
+    if (entry.assist) lines.push('', ...assistAnswerLines(entry));
     for (const r of entry.records || []) {
         const q = byId.get(r.q) || { text: '' };
         lines.push('', `## ${r.q}. ${q.text}`);
@@ -5140,6 +5562,34 @@ function renderMonitorAnswersForPrompt(issue, entry) {
         if (r.note) lines.push(`- メモ: ${r.note.replace(/\n/g, '\n  ')}`);
     }
     return `${lines.join('\n')}\n`;
+}
+
+/**
+ * 頼み（assist）への答えを worker に伝える文（純粋関数・#3821）。
+ * @param {object} entry { assist, records }
+ * @returns {string[]}
+ */
+function assistAnswerLines(entry) {
+    const a = entry.assist;
+    const r = (entry.records || []).find((x) => x.q === ASSIST_QUESTION_ID) || {};
+    const kind = ASSIST_KIND_LABELS[a.kind] || a.kind;
+    // ホストへの頼み（#4239）の指示書は、共有の checkout（worktree の外）の notes/ にある。済んでも取り下げても消す
+    const hostDir = a.kind === 'host' ? String(a.instructions || '').replace(/\/INSTRUCTIONS\.md$/, '') : '';
+    const hostWhere = '共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`';
+    if (r.key === 'fallback') {
+        const lines = [`頼み（${kind}）は取り下げになりました。頼まずに、AI のおすすめの案で進めてください: ${a.fallback || ''}`];
+        if (hostDir) lines.push(`指示書を残さないよう、共有の checkout の ${hostDir}/ をディレクトリごと消してください（${hostWhere}）。`);
+        return lines;
+    }
+    if (a.kind === 'host') {
+        const dir = hostDir;
+        return [`ホストの Claude が頼み（${kind}）を済ませました: ${a.what}`,
+            `共有の checkout の ${dir}/RESULT.md を読み（${hostWhere}）、${a.verify ? `確かめ方（${a.verify}）と、` : ''}API などで確かめられるものを確かめてから続きを進めてください。`
+            + 'RESULT.md が無い・頼んだことが済んでいないときは、続けずに人間へ返してください。',
+            `確かめたら、指示書を残さないよう ${dir}/ をディレクトリごと消してください（.claude/rules/host-handoff.md の「流れ」の 4）。`];
+    }
+    return [`人間が頼み（${kind}）を済ませました: ${a.what}`,
+        a.verify ? `確かめ方（${a.verify}）で、済んでいるかを先に確かめてから続きを進めてください。` : '済んでいるかを先に確かめてから続きを進めてください。'];
 }
 
 /**
@@ -5152,7 +5602,7 @@ function monitorQuestionsView(entries) {
     return Object.values(entries || {}).filter((e) => e && Array.isArray(e.questions)).map((e) => {
         const answers = e.status === 'answered' ? (e.records || []) : Object.entries(e.drafts || {}).map(([q, d]) => ({ q, ...d }));
         return {
-            issue: e.issue, phase: e.phase || null, round: e.round, reason: e.reason || null,
+            issue: e.issue, phase: e.phase || null, round: e.round, reason: e.reason || null, assist: e.assist || null,
             askedAt: e.askedAt || null, status: e.status || 'open', answeredAt: e.answeredAt || null,
             questions: e.questions, answers,
             answered: answers.length, total: e.questions.length,
@@ -5161,20 +5611,50 @@ function monitorQuestionsView(entries) {
 }
 
 /**
- * モニターで外した 🙋 の覚え（issue 番号 → 外した時刻）を、新しい Project の一覧に合わせて減らす
- * （純粋関数）。一覧で 🙋 が外れて見えている・一覧に無いものは、もう覚えておかなくてよい。
- * @param {object} releases issue 番号 → ms
+ * モニターで外した 🙋 の覚え（issue 番号 → `{ at, seenGone }`）を、新しい Project の一覧に合わせて減らす
+ * （純粋関数）。`at` は外した時刻、`seenGone` は「外したあと、一覧で 🙋 が外れて見えたことがある」。
+ * - 一覧に無いもの・一覧で 🙋 が外れて見えて Blocked でもないものは、もう覚えておかなくてよい。
+ * - Blocked のままの item は、🙋 が外れて見えても残す（#3596）。daemon は先に GitHub の 🙋 を外すので、
+ *   次の tick の一覧はふつう 🙋 が無い。ここで消すと、モニターで答えた実作業の判断待ちと、ラベルを外しただけの
+ *   Blocked を {@link blockedResumePhase} が見分けられず、triage に回ってしまう。
+ * - 一度外れて見えたあとに 🙋 が見えたら、人間が考え直して付け直したとみなして消す（#3601）。
+ *   外れて見える前に 🙋 が見えるのは、一覧の読み直しが遅れているだけなので残す。
+ * 覚えは worker を起こすときに monitor-answers.js の `deliverMonitorAnswers` が消し、Status が Blocked から
+ * 動けばここで消える。古い形（数だけ = 外した時刻）は、まだ外れて見えていないものとして読む
+ * （覚えはメモリだけで daemon の起動で空になるので、ふだんは来ない。手で作った state への備え）。
+ * @param {object} releases issue 番号 → `{ at, seenGone }`
  * @param {object[]} items listItems の結果
  * @returns {object}
  */
 function pruneMonitorReleases(releases, items) {
     const byIssue = new Map((items || []).map((it) => [it.issue, it]));
     const out = {};
-    for (const [k, at] of Object.entries(releases || {})) {
+    for (const [k, v] of Object.entries(releases || {})) {
         const it = byIssue.get(Number(k));
-        if (it && it.hitlLabel) out[k] = at;
+        if (!it) continue;
+        const rec = v && typeof v === 'object' ? { at: v.at, seenGone: Boolean(v.seenGone) } : { at: v, seenGone: false };
+        if (it.hitlLabel) {
+            if (!rec.seenGone) out[k] = rec;
+        } else if (it.status === 'Blocked') {
+            out[k] = { ...rec, seenGone: true };
+        }
     }
     return out;
+}
+
+/**
+ * モニターの答えの置き場から片づける Issue を選ぶ（純粋関数・#3786）。置き場の項目は、worker を起こすときの
+ * `take` でだけ消えるので、worker が二度と起きない Issue（閉じた・PR がマージされた・セッションが引き取った）では
+ * 答えた質問が残り続ける。Project の Status が終端（{@link TERMINAL_STATUSES}）の Issue を選ぶ。
+ * GitHub で閉じた Issue は、tick の closed 整合（`applyClosedReconcile`）が Close にそろえるので、ここでは Status だけを見る。
+ * 開いている Issue（答え済みで worker を待っているもの）と、Project に見つからない Issue は残す。
+ * @param {Array<number|string>} storeIssues 置き場にある Issue の番号
+ * @param {object[]} items listItems の結果
+ * @returns {number[]} 片づける Issue の番号
+ */
+function selectClosedAnswerIssues(storeIssues, items) {
+    const statusByIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it.status]));
+    return (storeIssues || []).map(Number).filter((n) => TERMINAL_STATUSES.has(statusByIssue.get(n)));
 }
 
 /**
@@ -5338,6 +5818,7 @@ function hitlAnsweredAfter(activity) {
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
+ * - 分解済みの EPIC のリリース確認（🧭 tracking・In Progress / Release Check か Awaiting Continuation）→ 🙋 を外す（release-check へ）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
  * - Backlog の Issue（Kind=EPIC 以外。Discussing でない）→ Status を Sprint Backlog にして 🙋 を外す（start・#3167）。
@@ -5361,6 +5842,10 @@ function planDelegate(item, opts = {}) {
     if (TERMINAL_STATUSES.has(status) || status === 'Icebox') return no(409, 'resting', `status is ${status}`);
     // リリース確認（#2430）の 🙋 を外すと、release-check が結果を受ける（結果が無ければ観点をまとめ直す）
     if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === RELEASE_CHECK_AI_STATUS) {
+        return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
+    }
+    // リリース確認の区切りのあと（#4353・#4446）: 🙋 を外すと release-check が続きから再開する（phaseForItem と同じ条件）
+    if (hasTrackingLabel(item) && status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
         return { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' };
     }
     if (hasTrackingLabel(item) || (status === 'In Progress' && item.aiStatus === 'EPIC Decomposed')) {
@@ -5461,17 +5946,14 @@ function humanWaitRows(items, opts = {}) {
  */
 function containerGuard(input = {}) {
     const env = input.env || {};
-    // devpod は compose の形で起動したコンテナに DEVPOD=true を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）
-    const inside =
-        input.dockerenvExists === true ||
-        (typeof env.DEVPOD_COMPOSE_PROJECT_NAME === 'string' && env.DEVPOD_COMPOSE_PROJECT_NAME.trim() !== '') ||
-        env.REMOTE_CONTAINERS === 'true';
+    // 印は /.dockerenv と REMOTE_CONTAINERS=true だけ（#4013）
+    const inside = input.dockerenvExists === true || env.REMOTE_CONTAINERS === 'true';
     if (inside) return { inside: true, reason: null };
     return {
         inside: false,
         reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
-            '（/.dockerenv も DEVPOD_COMPOSE_PROJECT_NAME も REMOTE_CONTAINERS=true もありません）。' +
-            'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
+            '（/.dockerenv も REMOTE_CONTAINERS=true もありません）。' +
+            'ホスト用の clone の bin/devc enter でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
     };
 }
 
@@ -5485,7 +5967,13 @@ module.exports = {
     monitorQuestionsMarker,
     monitorAnswerMarker,
     findMonitorQuestionsComments,
-    renderMonitorQuestionsComment,
+    QUESTIONS_HOLD_PHASES,
+    QUESTIONS_HOLD_STATUSES,
+    needsPendingQuestionsCheck,
+    questionsHoldMarker,
+    pendingMonitorQuestions,
+    questionsHoldPlan,
+    renderMonitorQuestionsComment, assistToQuestions, ASSIST_QUESTION_ID, ASSIST_KIND_LABELS,
     planMonitorQuestionsComment,
     normalizeAskInput,
     normalizeQuestionsRegistration,
@@ -5498,6 +5986,7 @@ module.exports = {
     renderMonitorAnswersForPrompt,
     monitorQuestionsView,
     pruneMonitorReleases,
+    selectClosedAnswerIssues,
     withMonitorReleases,
     normalizeDelegateBody,
     itemHasHitl,
@@ -5546,11 +6035,19 @@ module.exports = {
     selectLeftoversToStop,
     baseFollowConflictBody,
     resolveConflictFailureBody,
+    classifyDirtyWorktree,
+    dirtyWorktreeBlockBody,
     prConflictState,
     canResolveConflict,
     shouldPushAfterFollow,
     applyResult,
+    blockedResumePhase,
+    keepSprintBacklogIntents,
     subIssueSetupIntents,
+    FOLLOW_UP_MODES,
+    DEFAULT_FOLLOW_UP_SIZE,
+    normalizeFollowUps,
+    followUpEnrollPlan,
     hitlDesireFromResult,
     isHitlReleased,
     isGateReleased,
@@ -5741,6 +6238,7 @@ module.exports = {
     parseContinuationMarker,
     parseContinuationFile,
     DEFAULT_MAX_CHECKPOINT_ITERATIONS,
+    checkpointEscalationAction,
     checkpointIterationDecision,
     DEFAULT_CHECKPOINT_SOFT_LIMIT_MS,
     shouldSignalCheckpoint,

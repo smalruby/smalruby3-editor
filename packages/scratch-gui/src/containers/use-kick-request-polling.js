@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { loadPendingKickRequest } from '../lib/classroom-kick-request-storage.js';
 import {
@@ -6,24 +6,7 @@ import {
     evaluateKickRequestPoll,
     shouldPollKickRequest,
 } from '../lib/classroom-seat-selection.js';
-
-const isDocumentVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
-
-/**
- * Track `document.visibilityState` so polling can pause while the tab is
- * hidden (#1198).
- * @returns {boolean} true while the page is visible.
- */
-const useDocumentVisible = () => {
-    const [visible, setVisible] = useState(isDocumentVisible);
-    useEffect(() => {
-        if (typeof document === 'undefined') return () => {};
-        const handleChange = () => setVisible(isDocumentVisible());
-        document.addEventListener('visibilitychange', handleChange);
-        return () => document.removeEventListener('visibilitychange', handleChange);
-    }, []);
-    return visible;
-};
+import useDocumentVisible from './use-document-visible.js';
 
 /**
  * Poll the classroom lookup while a kick request is pending and report the

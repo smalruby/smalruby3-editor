@@ -6,6 +6,15 @@ import ClassroomModalComponent from '../components/classroom-modal/classroom-mod
 import analytics from '../lib/analytics';
 import classroomAPI from '../lib/classroom-api.js';
 import {
+    classAssignmentsBackPhaseOf,
+    classStreamOf,
+    isClassStreamPhase,
+    isJoinedOn,
+    switchConfirmNeeded,
+    switchFromSubmitted,
+} from '../lib/classroom-class-assignments.js';
+import { clearClassSeatId, loadClassSeatId, saveClassSeatId } from '../lib/classroom-class-seat-ids-storage.js';
+import {
     loadPendingKickRequest,
     savePendingKickRequest,
     clearPendingKickRequest,
@@ -23,7 +32,12 @@ import {
     sendClassroomStudentEvent,
     submitOpenState,
 } from '../lib/classroom-student-analytics.js';
-import { projectHasBlocks, shouldOfferCurrentSubmission, shouldOfferStarter } from '../lib/classroom-welcome-back.js';
+import {
+    projectHasBlocks,
+    shouldOfferCurrentSubmission,
+    shouldOfferStarter,
+    verifiedJoinCodeFrom,
+} from '../lib/classroom-welcome-back.js';
 import { loadHistory, addToHistory } from '../lib/join-code-history.js';
 import { assignmentProgress } from '../lib/lessons/assignment-progress.js';
 import { activeNow, installVisibilityTracking } from '../lib/lessons/lesson-analytics.js';
@@ -43,15 +57,22 @@ import {
 } from '../reducers/classroom.js';
 import { reloadProgress, requestProgressSend } from '../reducers/lesson-mode.js';
 import { setProjectTitle } from '../reducers/project-title.js';
-import { decideClasscodeAction, initialStudentPhase, resolveAutoJoinCode } from './classroom-classcode-utils.js';
+import {
+    decideClasscodeAction,
+    decideUrlLookupAction,
+    initialStudentPhase,
+    resolveAutoJoinCode,
+} from './classroom-classcode-utils.js';
 import translateError, {
     extractKickReason,
     joinErrorTitle as formatJoinErrorTitle,
     switchSeatErrorTitle,
+    switchSeatNoJoinCodeError,
 } from './classroom-error-utils.js';
 import useKickRequestPolling from './use-kick-request-polling.js';
 import useStudentAssignment from './use-student-assignment.js';
 import useStudentSubmit from './use-student-submit.js';
+import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
 
 const ClassroomModal = ({ targetCodeToBlocks }) => {
     const dispatch = useDispatch();
@@ -231,7 +252,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // Once submitted, polling watches the seat grid and clears the pending
     // state when the teacher acts (approve or reject + TTL).
     const [kickRequestDialogSeat, setKickRequestDialogSeat] = useState(null);
-    const [kickRequestPending, setKickRequestPending] = useState(() => loadPendingKickRequest());
+    const [kickRequestPending, setKickRequestPending] = useState(() => {
+        const pending = loadPendingKickRequest();
+        return pending && pending.joinCode ? pending : null;
+    });
     const [kickRequestError, setKickRequestError] = useState(null);
     // Set when polling detects that a previously-pending request has
     // disappeared from the server's activeKickRequestIds *and* the target
@@ -286,8 +310,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // The class (group) from the lookup lets the seat screen recall
             // the number this PC joined the same class with (#1796).
             const seatKey = lastSeatKeyFor(data);
-            if (options && options.forgetSeat) clearLastSeat(seatKey, options.forgetSeat);
+            if (options && options.forgetSeat) {
+                clearLastSeat(seatKey, options.forgetSeat);
+                // The freed seat was not this student's: do not hand its class seat mark on (EPIC #2704).
+                clearClassSeatId(data.groupId, options.forgetSeat);
+            }
             setPendingClassroomInfo({
+                groupId: data.groupId || null,
                 className: data.className || '',
                 assignmentName: data.assignmentName || '',
                 expiresAt: data.expiresAt || null,
@@ -308,7 +337,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // Reopened while a request for this class is pending: the
             // answer may already be in this lookup.
             const pending = loadPendingKickRequest();
-            if (pending && pending.joinCode === joinCode) {
+            if (pending && pending.joinCode && pending.joinCode === joinCode) {
                 applyKickRequestOutcome(evaluateKickRequestPoll(pending, data), data, pending);
             }
         },
@@ -421,6 +450,364 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         onResult: handlePollResult,
     });
 
+    // --- Class assignments (EPIC #2704, docs/classroom/ui-ux.md 「クラスの課題を選ぶ」) ---
+
+    // GET /classrooms/{id}/class-assignments (read when the list opens, never periodically).
+    const [classAssignments, setClassAssignments] = useState(null);
+    // Where 「もどる」 of the list goes.
+    const [classAssignmentsBackPhase, setClassAssignmentsBackPhase] = useState('student-status');
+    const [classAssignmentsNotice, setClassAssignmentsNotice] = useState(null);
+    const [switchConfirm, setSwitchConfirm] = useState(null);
+    const [switchKickDialog, setSwitchKickDialog] = useState(null);
+    const [switchKickError, setSwitchKickError] = useState(null);
+    const [switchKickPending, setSwitchKickPending] = useState(() => {
+        const pending = loadPendingKickRequest();
+        return pending && pending.toClassroomId ? pending : null;
+    });
+    // 「提出してから移る」: the assignment to move to once the submission is done.
+    const switchAfterSubmitRef = useRef(null);
+    // The screen the move was asked from (the list or the class stream): 「やめる」 of the
+    // submission started by 「提出してから移る」 goes back there (#3848).
+    const switchFromPhaseRef = useRef('student-class-assignments');
+    // The phase now, for a move started from the class stream (#3810): its outcome is shown in the list.
+    const phaseRef = useRef(phase);
+    phaseRef.current = phase;
+    const assignmentReopenedRef = useRef(assignmentReopened);
+    assignmentReopenedRef.current = assignmentReopened;
+    // A move from the class stream that did not happen (seat taken, no seat, an error): the stream
+    // replaces the joined / welcome back screen, which shows nothing of it. Open the list, which
+    // shows the request to free the seat, the notice and the error (as the confirmation before moving).
+    const showSwitchOutcomeInList = useCallback(() => {
+        const from = phaseRef.current;
+        if (!isClassStreamPhase(from, assignmentReopenedRef.current)) return;
+        setClassAssignmentsBackPhase(from);
+        setPhase('student-class-assignments');
+    }, []);
+
+    // Read the class's assignments for the class stream (#3810) on the joined / welcome back screens.
+    // Best-effort: the stream is extra, so a failure keeps the screen as before (no stream).
+    const refreshClassStream = useCallback(async (token, classroomId) => {
+        try {
+            const data = await classroomAPI.listClassAssignments(token, classroomId);
+            if (token !== sessionTokenRef.current) return;
+            setClassAssignments(data);
+        } catch {
+            if (token !== sessionTokenRef.current) return;
+            setClassAssignments(null);
+        }
+    }, []);
+
+    const loadClassAssignments = useCallback(async () => {
+        const token = classroomState.sessionToken;
+        if (!token || !classroomState.classroomId) return;
+        setIsLoading(true);
+        try {
+            const data = await classroomAPI.listClassAssignments(token, classroomState.classroomId);
+            if (token !== sessionTokenRef.current) return;
+            setClassAssignments(data);
+        } catch (err) {
+            if (token !== sessionTokenRef.current) return;
+            showError(translateError(intl, err));
+        } finally {
+            setIsLoading(false);
+        }
+    }, [classroomState.sessionToken, classroomState.classroomId, intl, showError]);
+
+    const handleOpenClassAssignments = useCallback(() => {
+        clearError();
+        setClassAssignmentsNotice(null);
+        setSwitchConfirm(null);
+        setClassAssignmentsBackPhase(classAssignmentsBackPhaseOf(phase, assignmentReopened));
+        setPhase('student-class-assignments');
+        loadClassAssignments();
+    }, [clearError, loadClassAssignments, phase, assignmentReopened]);
+
+    const handleBackFromClassAssignments = useCallback(() => {
+        clearError();
+        setPhase(classAssignmentsBackPhase);
+    }, [clearError, classAssignmentsBackPhase]);
+
+    // A `?classcode=` URL of another assignment of the class moves with the same seat (#3607).
+    // When the held session is no longer alive (kicked or expired: 401 / 410), it cannot move:
+    // go on to the seat selection of the URL's assignment, as before the move existed. Holds
+    // `{toClassroomId, code, data}` of the URL's lookup until the move to that assignment is tried.
+    const urlSwitchFallbackRef = useRef(null);
+
+    // Move to another assignment of the class with the same seat (POST /classrooms/{id}/switch).
+    // `confirmed`: the student already agreed that the open work is closed (the confirmation
+    // before moving), so the start screen does not ask about replacing it again.
+    const switchTo = useCallback(
+        async (to, { confirmed = false } = {}) => {
+            const { sessionToken, classroomId, groupId, seatNumber } = classroomState;
+            if (!sessionToken || !classroomId || !to) return;
+            clearError();
+            setClassAssignmentsNotice(null);
+            setIsLoading(true);
+            let switched = false;
+            const urlFallback =
+                urlSwitchFallbackRef.current && urlSwitchFallbackRef.current.toClassroomId === to.classroomId
+                    ? urlSwitchFallbackRef.current
+                    : null;
+            if (urlFallback) urlSwitchFallbackRef.current = null;
+            try {
+                const data = await classroomAPI.switchClassroom(sessionToken, classroomId, to.classroomId);
+                switched = true;
+                saveClassSeatId(groupId, data.seatNumber, data.classSeatId);
+                // A kick request for this very assignment is answered by the move itself.
+                const storedKick = loadPendingKickRequest();
+                if (storedKick && storedKick.toClassroomId === data.classroomId) clearPendingKickRequest();
+                setSwitchKickPending((pending) =>
+                    pending && pending.toClassroomId === data.classroomId ? null : pending,
+                );
+                dispatch(
+                    setClassroomSession({
+                        role: 'student',
+                        classroomId: data.classroomId,
+                        className: data.className,
+                        classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                        groupId,
+                        assignmentName: data.assignmentName || null,
+                        // The student never learns the join code of the assignment moved to.
+                        joinCode: null,
+                        seatNumber: data.seatNumber,
+                        memberId: data.memberId,
+                        sessionToken: data.sessionToken,
+                        joinedAt: new Date().toISOString(),
+                        // Worked on before this move (the list's status of it, or the server's answer):
+                        // the class stream (#3810) keeps 「前回のつづき」 although the move sets joinedAt to now.
+                        startedBefore: data.startedBefore === true || (!!to.status && to.status !== 'todo'),
+                        rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
+                    }),
+                );
+                dispatch(setStudentGenai(data.genai));
+                if (data.assignmentName) dispatch(setProjectTitle(data.assignmentName));
+                setJoinedInfo({
+                    className: data.className,
+                    classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                    assignmentName: data.assignmentName || null,
+                    seatNumber: data.seatNumber,
+                    // The switch answers like a join, so from the list or the class stream its
+                    // previousComment is often the comment on the assignment just left (the same
+                    // lesson). Shown as 「前回の課題」 it is taken for this assignment's comment, so only
+                    // a join code shows it: a join, or a `?classcode=` URL that moves (the next
+                    // lesson's URL opened with last week's session) (#3847).
+                    previousComment: urlFallback ? data.previousComment || null : null,
+                });
+                setSwitchConfirm(null);
+                setAssignmentReopened(false);
+                const nextPhase = await studentAssignment.handleJoined(
+                    data.sessionToken,
+                    data.classroomId,
+                    !!data.hasAssignment,
+                    { overwriteConfirmed: confirmed },
+                );
+                // The stream of the assignment moved to (its status and today's card change).
+                if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
+                setPhase(nextPhase || 'student-joined');
+            } catch (err) {
+                if (switched) {
+                    showError(translateError(intl, err));
+                } else if (urlFallback && (err.status === 401 || err.status === 410)) {
+                    // The URL's assignment, but the held session is dead: nothing to leave.
+                    setSwitchConfirm(null);
+                    dispatch(clearClassroomSession());
+                    showSeatSelection(urlFallback.code, urlFallback.data);
+                } else if (err.status === 409) {
+                    setSwitchConfirm(null);
+                    setSwitchKickError(null);
+                    setSwitchKickDialog({ seatNumber: (err.body && err.body.seatNumber) || seatNumber, to });
+                    showSwitchOutcomeInList();
+                } else if (err.status === 400) {
+                    setSwitchConfirm(null);
+                    setClassAssignmentsNotice(
+                        intl.formatMessage(
+                            {
+                                defaultMessage: 'This assignment has no seat No.{seat}. Please tell your teacher.',
+                                description:
+                                    'Notice when the assignment to move to has fewer seats than the student’s seat number',
+                                id: 'gui.classroom.classAssignments.noSeat',
+                            },
+                            { seat: String(seatNumber).padStart(2, '0') },
+                        ),
+                    );
+                    showSwitchOutcomeInList();
+                } else {
+                    setSwitchConfirm(null);
+                    showError(translateError(intl, err));
+                    showSwitchOutcomeInList();
+                }
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [
+            classroomState,
+            clearError,
+            dispatch,
+            intl,
+            showError,
+            showSeatSelection,
+            studentAssignment,
+            refreshClassStream,
+            showSwitchOutcomeInList,
+        ],
+    );
+
+    // A row, today's main button or the notice's 「開く」: ask first when the work has unsent changes.
+    const handleSelectClassAssignment = useCallback(
+        (to) => {
+            if (!to || to.classroomId === classroomState.classroomId) return;
+            if (switchConfirmNeeded({ projectChanged })) {
+                setSwitchConfirm({
+                    to,
+                    fromName: classroomState.assignmentName || '',
+                    // A submitted (or returned) work only has the changes since submitting unsent (#3869).
+                    fromSubmitted: switchFromSubmitted({
+                        submissionStatus: classroomState.submissionStatus,
+                        classAssignments,
+                        classroomId: classroomState.classroomId,
+                    }),
+                    // The current assignment is past its storage period (#3877): it cannot be submitted,
+                    // so the confirmation does not offer 「提出してから移る」.
+                    fromExpired: !!(classAssignments && classAssignments.currentExpired),
+                });
+                if (phase === 'student-class-assignments') {
+                    switchFromPhaseRef.current = phase;
+                } else {
+                    const from = classAssignmentsBackPhaseOf(phase, assignmentReopened);
+                    switchFromPhaseRef.current = from;
+                    setClassAssignmentsBackPhase(from);
+                    setPhase('student-class-assignments');
+                }
+                return;
+            }
+            switchTo(to);
+        },
+        [
+            classroomState.classroomId,
+            classroomState.assignmentName,
+            classroomState.submissionStatus,
+            classAssignments,
+            projectChanged,
+            phase,
+            assignmentReopened,
+            switchTo,
+        ],
+    );
+
+    const handleCancelSwitch = useCallback(() => setSwitchConfirm(null), []);
+    const handleSwitchWithoutSubmit = useCallback(() => {
+        if (switchConfirm) switchTo(switchConfirm.to, { confirmed: true });
+    }, [switchConfirm, switchTo]);
+
+    // Defined after `submit` is available (see below): 「提出してから移る」.
+    const startSubmitRef = useRef(null);
+    const handleSubmitThenSwitch = useCallback(() => {
+        // An expired assignment cannot be submitted to (#3877): the confirmation offers only the move.
+        // The list may have said so only after the confirmation was made (a move from a URL).
+        if (!switchConfirm || switchConfirm.fromExpired || (classAssignments && classAssignments.currentExpired)) {
+            return;
+        }
+        switchAfterSubmitRef.current = switchConfirm.to;
+        setSwitchConfirm(null);
+        if (startSubmitRef.current) startSubmitRef.current({ cancelTo: switchFromPhaseRef.current });
+    }, [switchConfirm, classAssignments]);
+
+    // Seat taken on the assignment to move to: ask the teacher to free it (switch/kick-request).
+    const handleCancelSwitchKick = useCallback(() => {
+        setSwitchKickDialog(null);
+        setSwitchKickError(null);
+    }, []);
+    const handleConfirmSwitchKick = useCallback(
+        async (reason) => {
+            const { sessionToken, classroomId } = classroomState;
+            if (!switchKickDialog || !sessionToken || !classroomId) return;
+            setSwitchKickError(null);
+            setIsLoading(true);
+            try {
+                const { to } = switchKickDialog;
+                const result = await classroomAPI.createSwitchKickRequest(
+                    sessionToken,
+                    classroomId,
+                    to.classroomId,
+                    reason,
+                );
+                const record = {
+                    requestId: result.requestId,
+                    toClassroomId: to.classroomId,
+                    toName: to.name || '',
+                    seatNumber: switchKickDialog.seatNumber,
+                    reason: reason || null,
+                    createdAt: new Date().toISOString(),
+                };
+                savePendingKickRequest(record);
+                setSwitchKickPending(record);
+                setSwitchKickDialog(null);
+            } catch (err) {
+                setSwitchKickError(translateError(intl, err));
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [classroomState, switchKickDialog, intl],
+    );
+
+    // Without a session (left the class, kicked, expired) the request to move cannot be followed:
+    // drop it, so that a later session does not keep watching it.
+    useEffect(() => {
+        if (classroomState.sessionToken) return;
+        const stored = loadPendingKickRequest();
+        if (stored && stored.toClassroomId) clearPendingKickRequest();
+        setSwitchKickPending(null);
+    }, [classroomState.sessionToken]);
+
+    // The teacher's answer to the request to move (EPIC #2704, #3580). Approved: move, but ask
+    // first when the work has unsaved changes (the same confirmation as before moving, so the open
+    // work is never closed without asking; asked again even if it was asked before the request,
+    // since the student may have gone on working while waiting). Rejected: stay, and show the 1-line notice on the
+    // list (the notice lives there).
+    const applySwitchKickAnswerRef = useRef(null);
+    applySwitchKickAnswerRef.current = (pending, outcome) => {
+        clearPendingKickRequest();
+        setSwitchKickPending(null);
+        if (outcome === 'approved') {
+            handleSelectClassAssignment({ classroomId: pending.toClassroomId, name: pending.toName || '' });
+            if (switchConfirmNeeded({ projectChanged })) loadClassAssignments();
+            return;
+        }
+        setClassAssignmentsNotice(
+            intl.formatMessage(
+                {
+                    defaultMessage: 'Your request for seat {seat} was not accepted.',
+                    description: 'Notice when the kick request for the assignment to move to was rejected or expired',
+                    id: 'gui.classroom.classAssignments.kickRejected',
+                },
+                { seat: String(pending.seatNumber).padStart(2, '0') },
+            ),
+        );
+        if (isClassStreamPhase(phase, assignmentReopened)) {
+            setSwitchConfirm(null);
+            setClassAssignmentsBackPhase(phase);
+            setPhase('student-class-assignments');
+            loadClassAssignments();
+        }
+    };
+
+    // Watch the request every 5 seconds while it is alive and the tab is visible. The student
+    // stays joined to the current assignment meanwhile (no "only before joining" condition).
+    const handleSwitchKickResult = useCallback(
+        (outcome) => {
+            if (switchKickPending) applySwitchKickAnswerRef.current(switchKickPending, outcome);
+        },
+        [switchKickPending],
+    );
+    useSwitchKickRequestPolling({
+        pending: switchKickPending,
+        sessionToken: classroomState.sessionToken,
+        classroomId: classroomState.classroomId,
+        onResult: handleSwitchKickResult,
+    });
+
     // --- Confirm join ---
 
     // `via`: 'grid' when the student pressed 「参加する」, 'kick_approved' when the seat freed by
@@ -440,8 +827,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 });
             let joined = false;
             try {
-                const data = await classroomAPI.joinClassroom(pendingJoinCode, seatNumber);
+                const groupId = (pendingClassroomInfo && pendingClassroomInfo.groupId) || null;
+                const data = await classroomAPI.joinClassroom(
+                    pendingJoinCode,
+                    seatNumber,
+                    null,
+                    loadClassSeatId(groupId, seatNumber),
+                );
                 joined = true;
+                saveClassSeatId(groupId, data.seatNumber, data.classSeatId);
                 seatSelect('ok');
                 dispatch(
                     setClassroomSession({
@@ -449,12 +843,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         classroomId: data.classroomId,
                         className: data.className,
                         classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                        groupId,
                         assignmentName: data.assignmentName || null,
                         joinCode: pendingJoinCode,
                         seatNumber: data.seatNumber,
                         memberId: data.memberId,
                         sessionToken: data.sessionToken,
                         joinedAt: new Date().toISOString(),
+                        // The seat had joined or submitted here before this join (#3838): a student
+                        // back with the join code after losing the session sees 「前回のつづき」.
+                        startedBefore: data.startedBefore === true,
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
                     }),
                 );
@@ -500,6 +898,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     data.classroomId,
                     !!data.hasAssignment,
                 );
+                // Read the stream before showing the joined screen, so that its main button is
+                // today's assignment from the start (#3810).
+                if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
                 setPhase(nextPhase || 'student-joined');
             } catch (err) {
                 // Only the join itself: once joined, later failures are not the seat's.
@@ -524,6 +925,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             joinErrorTitle,
             studentAssignment,
             track,
+            refreshClassStream,
         ],
     );
 
@@ -562,6 +964,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // must neither clear the new session nor alert about the old one.
     const sessionTokenRef = useRef(classroomState.sessionToken);
     sessionTokenRef.current = classroomState.sessionToken;
+    // The session as of now, for keeping the join code the check answers (#3871) without
+    // putting back fields changed while the check was on.
+    const classroomStateRef = useRef(classroomState);
+    classroomStateRef.current = classroomState;
     // Set when a `?classcode=` URL brought the student back to the class they
     // hold a session for: if that session turns out dead, join the URL's
     // class again quietly instead of alerting (the URL says where to go).
@@ -578,6 +984,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (token !== sessionTokenRef.current) return;
             urlRejoinCodeRef.current = null;
             setSessionVerified(true);
+            // A session moved by the list, the stream or a URL holds no join code; the check
+            // answers the assignment's current one, which 「出席番号がちがう」 needs (#3871).
+            // Put in before the settings below: the session is set whole from the state as of the
+            // last render, so after them it would set their old values back (Rubytee).
+            const verifiedJoinCode = verifiedJoinCodeFrom(result);
+            const current = classroomStateRef.current;
+            if (verifiedJoinCode && verifiedJoinCode !== current.joinCode) {
+                dispatch(setClassroomSession({ ...current, joinCode: verifiedJoinCode }));
+            }
             // The teacher may turn the class's generative AI on or off after the student joined.
             dispatch(setStudentGenai(result.genai));
             // The teacher may turn Rubytee on or off after the student joined (#1278).
@@ -593,7 +1008,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // (#1825 review M1): the main button may turn into 「この課題で出した作品から続ける」
             // or 「スターターから始める」, so 「つづける」 must not be pressable before we know.
             // Both are best-effort: a failure goes on as before (no submission, no starter).
-            await Promise.all([studentAssignment.refreshContinueOptions(), studentAssignment.refreshLesson()]);
+            // The class stream (#3810) is read meanwhile too: its card may replace 「つづける」.
+            await Promise.all([
+                studentAssignment.refreshContinueOptions(),
+                studentAssignment.refreshLesson(),
+                classroomState.groupId ? refreshClassStream(token, classroomState.classroomId) : Promise.resolve(),
+            ]);
             if (token !== sessionTokenRef.current) return;
             setStatusCheckedSeq((n) => n + 1);
             // The lesson progress row is built from the device's lesson records
@@ -647,6 +1067,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         handleJoinWithCode,
         studentAssignment,
         track,
+        classroomState.classroomId,
+        classroomState.groupId,
+        refreshClassStream,
     ]);
 
     useEffect(() => {
@@ -654,6 +1077,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             refreshStudentStatus();
         }
     }, [phase]); // Only on phase change
+
+    // The answer seen by the watcher while the modal was closed (#3580): act on it once the modal
+    // opens, after the status check of the welcome back screen. That check reads the submissions to
+    // continue from with the current session; moving in the middle of it could let the old
+    // assignment's answer land on the start screen of the assignment moved to.
+    useEffect(() => {
+        if (!switchKickPending || !switchKickPending.answer || !classroomState.sessionToken || statusChecking) return;
+        applySwitchKickAnswerRef.current(switchKickPending, switchKickPending.answer);
+    }, [switchKickPending, classroomState.sessionToken, statusChecking]);
 
     // 「課題を提出する」 on the lesson screens (#1599): go straight to the submit
     // confirmation once the status view (the joined student's start) is up.
@@ -677,6 +1109,65 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         submit,
         track,
     ]);
+
+    // 「提出してから移る」(EPIC #2704): open the submit confirmation, and move once it is done.
+    // Cancelling the submission goes back to where the move was asked (#3848), which drops the move.
+    startSubmitRef.current = submit.handleStartSubmit;
+
+    // クラスのストリーム（#3810）: どの課題の参加コードで入っても、いちばん上に今日の課題。
+    const classStream = useMemo(() => {
+        if (!classAssignments || !classroomState.groupId) return null;
+        const now = Date.now();
+        return classStreamOf(classAssignments, {
+            currentClassroomId: classroomState.classroomId,
+            // A move sets joinedAt to now: an assignment worked on before the move is not new.
+            joinedToday: isJoinedOn(classroomState.joinedAt, now) && !classroomState.startedBefore,
+            now,
+        });
+    }, [
+        classAssignments,
+        classroomState.groupId,
+        classroomState.classroomId,
+        classroomState.joinedAt,
+        classroomState.startedBefore,
+    ]);
+    // 「前回の作品を出す」「この作品を出す」（#3864）: 前回の課題を開く。いま開いているのが前回の課題（か、いまの課題）なら、
+    // その場で提出を始める。出したら、提出できましたの主ボタンを「今日の課題にもどる」にする（今日の課題が別の課題のとき）。
+    // 提出の確認で［やめる］を押したら、モーダルを閉じずに、開く前のストリームの画面へ戻す（#3870。#3848 にそろえる）。
+    const [backToToday, setBackToToday] = useState(null);
+    const handleSubmitPrevious = useCallback(
+        (previous) => {
+            if (!previous) return;
+            if (previous.isCurrent) {
+                setBackToToday(classStream && !classStream.today.isCurrent ? classStream.today.assignment : null);
+                if (startSubmitRef.current) startSubmitRef.current({ cancelTo: phase });
+                return;
+            }
+            handleSelectClassAssignment(previous.assignment);
+        },
+        [classStream, handleSelectClassAssignment, phase],
+    );
+    // 提出の確認・提出できましたを離れたら（やめた・ほかの画面へ）、もどる先を忘れる。
+    useEffect(() => {
+        if (phase !== 'student-submit-confirm' && phase !== 'student-submit-done') setBackToToday(null);
+    }, [phase]);
+    const handleBackToToday = useCallback(
+        (assignment) => {
+            setBackToToday(null);
+            handleSelectClassAssignment(assignment);
+        },
+        [handleSelectClassAssignment],
+    );
+    useEffect(() => {
+        if (!switchAfterSubmitRef.current) return;
+        if (phase === 'student-submit-done') {
+            const to = switchAfterSubmitRef.current;
+            switchAfterSubmitRef.current = null;
+            switchTo(to, { confirmed: true });
+        } else if (phase !== 'student-submit-confirm') {
+            switchAfterSubmitRef.current = null;
+        }
+    }, [phase, switchTo]);
 
     // --- Leave classroom ---
 
@@ -703,9 +1194,26 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // with the session gone). Busy for the whole flow: the other links, the
     // main button and closing the modal wait.
     const handleWrongSeat = useCallback(() => {
-        const { joinCode, seatNumber, sessionToken, classroomId } = classroomState;
-        if (!joinCode || switchingSeatRef.current) return Promise.resolve();
+        const { seatNumber, sessionToken, classroomId } = classroomState;
+        if (switchingSeatRef.current) return Promise.resolve();
+        if (!classroomState.joinCode && !sessionToken) return Promise.resolve();
         const switchSeat = async () => {
+            // A session moved to another assignment (the list, the stream or a URL) holds no join
+            // code: ask the server for the current assignment's (#3871). Without one, say why
+            // and what to do instead of doing nothing.
+            let joinCode = classroomState.joinCode;
+            if (!joinCode) {
+                try {
+                    joinCode = verifiedJoinCodeFrom(await classroomAPI.verifySession(sessionToken));
+                } catch (err) {
+                    showError(translateError(intl, err, 'session'), switchSeatTitle());
+                    return;
+                }
+                if (!joinCode) {
+                    showError(switchSeatNoJoinCodeError(intl), switchSeatTitle());
+                    return;
+                }
+            }
             let data;
             try {
                 data = await classroomAPI.lookupClassroom(joinCode);
@@ -733,6 +1241,66 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         });
     }, [classroomState, clearError, showError, intl, switchSeatTitle, dispatch, showSeatSelection]);
 
+    // The latest callbacks for the URL flow below: it is started once on mount and goes on after
+    // the lookup answers, when the mount render's callbacks (and the state they read) are old.
+    const urlFlowRef = useRef(null);
+    urlFlowRef.current = { handleSelectClassAssignment, loadClassAssignments };
+
+    // A `?classcode=` URL of another assignment than the joined code, opened while holding a
+    // session (#3603, #3607). Look the URL's assignment up first:
+    // - the assignment the student is in now (a session that moved has no join code): go back to
+    //   the welcome back screen;
+    // - another assignment of the same class: move with the same seat, as the list does (the
+    //   confirmation for the open work, 409 and 400 are shown on the list); when the held session
+    //   is dead (401 / 410), pick a seat on the URL's assignment instead (urlSwitchFallbackRef);
+    // - otherwise: leave the seat and pick one on the URL's assignment.
+    const joinFromUrlWithSession = async (action) => {
+        const { code, leaveSessionToken, leaveClassroomId } = action;
+        clearError();
+        setIsLoading(true);
+        let data = null;
+        let lookupError = null;
+        try {
+            data = await classroomAPI.lookupClassroom(code);
+        } catch (err) {
+            // Not found or failed: go on as a switch to another class did (leave, then the error).
+            lookupError = err;
+        } finally {
+            setIsLoading(false);
+        }
+        if (leaveSessionToken !== sessionTokenRef.current) return;
+        const next = decideUrlLookupAction(classroomState, data);
+        if (next.type === 'return') {
+            // Keep the code so the next open of the same URL needs no lookup.
+            dispatch(setClassroomSession({ ...classroomState, joinCode: code }));
+            urlRejoinCodeRef.current = code;
+            setPhase('student-status');
+            return;
+        }
+        if (next.type === 'switch') {
+            // The list is where the move asks and reports (confirmation, 409, 400);
+            // 「もどる」 goes to the welcome back screen of the assignment the student is in.
+            // The list is read first: read together, its end would end the loading while the
+            // move is still on, and the rows could be pressed meanwhile.
+            setClassAssignmentsBackPhase('student-status');
+            setPhase('student-class-assignments');
+            await urlFlowRef.current.loadClassAssignments();
+            if (leaveSessionToken !== sessionTokenRef.current) return;
+            urlSwitchFallbackRef.current = { toClassroomId: next.to.classroomId, code, data };
+            urlFlowRef.current.handleSelectClassAssignment(next.to);
+            return;
+        }
+        classroomAPI.leaveClassroom(leaveSessionToken, leaveClassroomId).catch(() => {
+            // Ignore — the new join takes precedence either way.
+        });
+        dispatch(clearClassroomSession());
+        if (lookupError) {
+            showError(translateError(intl, lookupError, 'join'), joinErrorTitle());
+        } else {
+            showSeatSelection(code, data);
+        }
+    };
+
     // --- Auto-join: classcode URL parameter / teacher's selected assignment ---
     useEffect(() => {
         const classcodeParams = getUrlParams();
@@ -745,7 +1313,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // A kick request is still pending (the student closed the modal
             // while waiting): go straight back to that class's seat screen.
             const pending = loadPendingKickRequest();
-            if (pending && !classroomState.sessionToken) {
+            if (pending && pending.joinCode && !classroomState.sessionToken) {
                 handleJoinWithCode(pending.joinCode);
             }
             return;
@@ -771,20 +1339,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             setPhase('student-status');
             return;
         }
-        if (action.type === 'switch_class') {
-            // Best-effort release of the old seat before switching. We do not
-            // await this so the new lookup UI is not blocked by a slow API
-            // call (or by a 401 in case the old session already expired on
-            // the server). Without this call, opening a new classcode URL
-            // while still holding an old session would leave the previous
-            // seat occupied until TTL.
-            classroomAPI.leaveClassroom(action.leaveSessionToken, action.leaveClassroomId).catch(() => {
-                // Ignore — we have no UI to surface this to and the new
-                // join takes precedence either way.
-            });
-            dispatch(clearClassroomSession());
+        if (action.type === 'maybe_same_class' || action.type === 'switch_class') {
+            // Another assignment than the joined code, or a session that moved and holds no join
+            // code (#3603): look the URL's code up first. The one the student is in now goes back
+            // to the welcome back screen; another assignment of the same class is moved to with
+            // the same seat (#3607); only another class leaves the seat. Leaving is best effort
+            // and not awaited, so a slow or 401 answer for the old session never blocks the join.
+            joinFromUrlWithSession(action);
+            return;
         }
-        // 'fresh_join' and 'switch_class' both fall through to a join lookup.
+        // 'fresh_join' falls through to a join lookup.
         handleJoinWithCode(code);
     }, []); // Run once on mount
 
@@ -837,7 +1401,25 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             assignment={studentAssignment.assignment}
             assignmentReopened={assignmentReopened}
             assignmentPageIndex={studentAssignment.assignmentPageIndex}
+            classAssignments={classAssignments}
+            classAssignmentsNotice={classAssignmentsNotice}
             classroomState={classroomState}
+            switchConfirm={switchConfirm}
+            switchKickDialog={switchKickDialog}
+            switchKickError={switchKickError}
+            switchKickPending={switchKickPending}
+            classStream={classStream}
+            onBackFromClassAssignments={handleBackFromClassAssignments}
+            onCancelSwitch={handleCancelSwitch}
+            onCancelSwitchKick={handleCancelSwitchKick}
+            onConfirmSwitchKick={handleConfirmSwitchKick}
+            onOpenClassAssignments={handleOpenClassAssignments}
+            onSelectClassAssignment={handleSelectClassAssignment}
+            onSubmitPrevious={handleSubmitPrevious}
+            backToToday={backToToday}
+            onBackToToday={handleBackToToday}
+            onSubmitThenSwitch={handleSubmitThenSwitch}
+            onSwitchWithoutSubmit={handleSwitchWithoutSubmit}
             continueOptions={studentAssignment.continueOptions}
             error={error}
             hasAssignment={studentAssignment.hasAssignment}

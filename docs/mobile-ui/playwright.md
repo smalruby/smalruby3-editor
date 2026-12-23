@@ -8,6 +8,11 @@
 2. **viewport プリセットを共有**: 「iPad mini」「iPhone 14 横」など実機サイズの代表値を一箇所にまとめる。
 3. **MobileGui / desktop GUI どちらが出るかを事前に判断できる**: ui-ux.md §1 の切替表とセットで使う。
 
+> **はじめて開いた端末の画面（メニューバーの「クラス」・◀・カメラ・バックパック・コードの上のリンク・吹き出しが無い）での入り方**は、
+> [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」が正。
+> スマホの画面（`MobileGui`）では ◀ がいつも出る。カメラとバックパック（`mobile-side-rail-backpack`）は PC と同じく便利な機能が入のときだけ出る
+> （`?features=handy` か、ドロワーの「設定」の `mobile-drawer-handy-features`）。
+
 ---
 
 ## 1. URL パラメータ
@@ -79,7 +84,7 @@ await mcp.browser_resize({ width: 844, height: 390 });
 | `mobile-side-rail-sound`             | button | 音タブに切替                                    |
 | `mobile-side-rail-ruby`              | button | ルビータブに切替                                |
 | `mobile-side-rail-sprite`            | button | スプライトパネル overlay の開閉                 |
-| `mobile-side-rail-backpack`          | button | バックパックの開閉                              |
+| `mobile-side-rail-backpack`          | button | バックパックの開閉（便利な機能が入のときだけ）  |
 
 active 状態は `[data-active="true"]` 属性で表現される。
 
@@ -101,6 +106,8 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-mesh`                       | button   | Mesh v2 接続                                             |
 | `mobile-drawer-mesh-status`                | button   | メッシュの状態と履歴のウィンドウを開く (meshV2 ロード時) |
 | `mobile-drawer-classroom-management`       | button   | クラス管理 (教師モード)                                 |
+| `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-pressed`。バックパックに中身があるあいだは `aria-disabled`) |
+| `mobile-drawer-reset-display`              | button   | 表示を最初に戻す (確かめてから。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
 | `mobile-drawer-toggle-${key}`              | button   | アコーディオン開閉 (`language` / `ruby-version` など)    |
 | `mobile-drawer-locale-${code}`             | button   | locale 選択 (`ja` / `ja-Hira` / `en` ほか)               |
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |
@@ -177,9 +184,15 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `ruby-toolbar-menu-insert-class`              | div    | クラス挿入                 |
 | `ruby-toolbar-menu-preview`                   | div    | プレビュー                 |
 | `ruby-toolbar-menu-auto-correct-settings`     | div    | 自動置換設定               |
+| `ruby-toolbar-rules`                          | button | 行番号と罫線のスイッチ（日本語タブ） |
+| `ruby-toolbar-menu-rules`                     | div    | 行番号と罫線のスイッチの項目（日本語タブ・⋯ メニュー） |
 | `ruby-toolbar-prev-sprite`                    | button | 前のスプライト             |
 | `ruby-toolbar-next-sprite`                    | button | 次のスプライト             |
 | `ruby-toolbar-sprite-search`                  | input  | スプライト検索 (SP 非表示) |
+
+`ruby-toolbar-prev-sprite` / `ruby-toolbar-next-sprite` / `ruby-toolbar-sprite-search` は、ツールバーが欄に入りきらないとき（768×1024 の iPad の縦持ちで、日本語の表示のときなど）は DOM から外れる（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。
+
+768×1024 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる（`docs/dncl/README.md` の「日本語タブのツールバーとメニュー」）。
 
 ### 3.10 PaletteToggle (`palette-toggle.jsx`)
 
@@ -281,28 +294,23 @@ await page.waitForTimeout(500);
 
 ## 6. Monaco Editor の操作
 
-ルビータブの Monaco エディタを操作する場合:
+ルビータブにプログラムを入れる手順は、`.claude/rules/scratch-gui/e2e-test.md` の「Monaco Editor の操作（Ruby タブにプログラムを入れる）」が正。要点:
+
+- `?tab=ruby&ruby_version=2&no_beforeunload=1` で開き、`window.monacoEditor` が出るまで待つ。
+- 入れるのは今の書き方（`when_flag_clicked do`）のプログラムだけ。
+- 書きこみは `window.monacoEditor.setValue(...)`。`monaco.editor.getEditors()[0]` は使わない。
+- タブを切りかえたあとは、毎回 8 秒ほどで区切って応答を確かめ、止まったらタブを閉じて報告する。
 
 ```js
+await page.waitForFunction(() => typeof window.monacoEditor !== "undefined");
+
 // 値を設定
 await page.evaluate(() => {
-    monaco.editor.getEditors()[0].setValue('move(10)\n');
+    window.monacoEditor.setValue("when_flag_clicked do\n  move(10)\nend\n");
 });
 
 // 値を取得
-const code = await page.evaluate(() =>
-    monaco.editor.getEditors()[0].getValue()
-);
-
-// エラーマーカーを取得
-const markers = await page.evaluate(() => {
-    const model = monaco.editor.getEditors()[0].getModel();
-    return monaco.editor.getModelMarkers({ resource: model.uri }).map(m => ({
-        line: m.startLineNumber,
-        message: m.message,
-        severity: m.severity,
-    }));
-});
+const code = await page.evaluate(() => window.monacoEditor.getValue());
 ```
 
 ---

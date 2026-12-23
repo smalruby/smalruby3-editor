@@ -287,6 +287,17 @@ describe('classroom reducer', () => {
             expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull();
         });
 
+        test('keeps startedBefore of a move with the session (#3810)', () => {
+            const state = reducer(
+                classroomInitialState,
+                setClassroomSession({ ...baseSession, startedBefore: true }),
+            );
+            expect(state.startedBefore).toBe(true);
+            expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).startedBefore).toBe(true);
+            expect(reducer(state, setClassroomSession(baseSession)).startedBefore).toBe(false);
+            expect(reducer(state, clearClassroomSession()).startedBefore).toBe(false);
+        });
+
         test('removes session from localStorage on CLEAR_SESSION', () => {
             reducer(classroomInitialState, setClassroomSession(baseSession));
             expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull();
@@ -791,10 +802,11 @@ describe('classroom reducer', () => {
             expect(classroomInitialState.studentLoadedSubmission).toBeNull();
         });
 
-        test('ファイル・ID・Google ドライブから開くと「外から開いた」、新しい作品で元に戻る', () => {
+        test('ファイル・ID・Scratch の URL・Google ドライブから開くと「外から開いた」、新しい作品で元に戻る', () => {
             for (const type of [
                 'scratch-gui/project-state/START_LOADING_VM_FILE_UPLOAD',
                 'scratch-gui/project-state/DONE_FETCHING_WITH_ID',
+                'scratch-gui/project-state/DONE_LOADING_URL_PROJECT',
                 'googleDriveFile/SET_GOOGLE_DRIVE_FILE',
             ]) {
                 const opened = reducer(classroomInitialState, { type });

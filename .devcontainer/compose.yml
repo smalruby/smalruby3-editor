@@ -1,4 +1,4 @@
-# .devcontainer/compose.yml — devcontainer（devpod / VS Code Dev Containers）の compose の形
+# .devcontainer/compose.yml — devcontainer（bin/devc = devcontainer CLI / VS Code Dev Containers）の compose の形
 #
 # 開発用のコンテナ（app）は、外へ出られないネットワーク（internal）だけに置く。
 # 外へ出られるのはプロキシ（proxy。.devcontainer/proxy/ の squid）だけで、名前で絞る。
@@ -11,7 +11,7 @@
 #
 # このファイルはホストの Docker が読む。privileged・docker.sock・cap_add を足すと、
 # コンテナの中からホストへ抜けられる（T14）。書きかえたら、ホスト用の clone の
-# bin/devpod-up-checked が origin/develop と比べて止める。
+# bin/devc が origin/develop と比べて止める。
 #
 # 字下げは 2 つの空白（scripts/devcontainer-proxy-config.test.mjs が字下げで読む）。
 
@@ -20,8 +20,8 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-      # Dockerfile の base の段で止める（entrypoint.sh を COPY する app の段は使わない）。devpod は features を
-      # 足すとき、build の context をリポジトリ直下ではなく .devcontainer/ にするので、リポジトリのファイルを
+      # Dockerfile の base の段で止める（entrypoint.sh を COPY する app の段は使わない）。起動の道具によっては
+      # features を足すとき、build の context をリポジトリ直下ではなく .devcontainer/ にするので、リポジトリのファイルを
       # COPY すると "not found" で落ちる。entrypoint は下で上書きするので、entrypoint.sh は要らない。
       target: base
     # イメージの ENTRYPOINT（/app/entrypoint.sh。ビルドして dev server を起動する）は使わず、
