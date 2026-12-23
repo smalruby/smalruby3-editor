@@ -35,6 +35,8 @@ export { getCachedTeacherIdToken, setCachedTeacherIdToken };
  *   work is open in the editor (#1990); the members refresh waits meanwhile
  * @param {boolean} [params.projectChanged] - the editor has changes not saved: opening a
  *   student's work asks first (#1983)
+ * @param {string} [params.editorLocale] - the editor's own locale (Redux `locales.locale`): the
+ *   lesson description follows it, not the ja the teacher screen is shown in (#3750)
  * @returns {object} merged teacher state and handler functions
  */
 const useTeacherClassroom = ({
@@ -50,6 +52,7 @@ const useTeacherClassroom = ({
     vm,
     visible = true,
     projectChanged = false,
+    editorLocale,
 }) => {
     // --- Sub-hooks ---
 
@@ -119,6 +122,7 @@ const useTeacherClassroom = ({
         vm,
         setSelectedClassroom: classrooms.setSelectedClassroom,
         setClassrooms: classrooms.setClassrooms,
+        editorLocale,
     });
 
     const groups = useTeacherGroups({

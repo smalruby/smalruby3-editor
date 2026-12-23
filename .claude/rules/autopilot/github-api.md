@@ -33,6 +33,11 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   切りかえるのは読み取りだけ（書き込みは初めから Bot）。判断は `phases.js` の純粋関数
   （`shouldRetryReadWithBot` / `readExhaustionFromError` / `isReadExhausted`）に置き、gh の呼び出しごとに
   自前で流し直しを書かない。
+- **例外: 書いた人の権限の問い合わせ**（`collaborators/{login}/permission`・#4624）= `project.js` の
+  `getRepoPermission`（`fetchRepoPermission`）が、渡されたトークンによらず **Bot トークン**で引く。
+  コンテナの読み取りのトークンは公開リポジトリを読むだけの PAT で、この API は 403 になる（人間を信用せずにコメントを読み捨てる）。
+  Bot が取れなければ渡されたトークンで引く。覚え（1 時間）があるので Bot の予算への影響は小さい。404 でない失敗
+  （403・5xx・通信）は覚えない（人間を「信用しない」まま覚えない）。呼び出し元は `resolvePermissions` に読み取りのトークンを渡したままでよい。
 - 上記の例外以外で、新しい読み取りを Bot トークンで書く / 新しい書き込みを個人トークンで書くのは
   逸脱（前者は予算の一点集中の逆・名義の混同、後者は名義の混在）。
 

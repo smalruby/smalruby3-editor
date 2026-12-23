@@ -4,12 +4,15 @@
 
 撮るときは、上流の値が見えるように 1366×1024 で開き、スモウルビーの吹き出しなどを隠すか、部品だけを切り抜く。
 
-見本は `tools/playwright-verify/capture-design-system.mjs` で撮る（`DOCS_SHOTS=1` で下の画像を撮り直す。使い方は [`../README.md`](../README.md) の「撮影スクリプトで値と見本を取る」）。ただし `06xx`（ブロック）は撮影スクリプトでは撮らない（色のモードを切りかえて撮る。撮り方は [`../blocks.md`](../blocks.md) の「見本の撮り方」）。`0303`・`0304`・`0508`・`0509`・`0901`・`0902` もまだ撮影スクリプトの `DOC_SHOT_NAMES` に無い（同じ条件の 1366×1024 で撮った。`0303`・`0304`・`0508`・`0901` はスモウルビーの吹き出しを隠して撮った）。撮り直すときは、撮影スクリプトの拡張機能・接続・デバッグの画面に切り抜きを足して撮る。
+見本は `tools/playwright-verify/capture-design-system.mjs` で撮る（`DOCS_SHOTS=1` で下の画像を撮り直す。使い方は [`../README.md`](../README.md) の「撮影スクリプトで値と見本を取る」）。ただし `06xx`（ブロック）は撮影スクリプトでは撮らない（色のモードを切りかえて撮る。撮り方は [`../blocks.md`](../blocks.md) の「見本の撮り方」）。`0303`・`0304`・`0508`・`0509`・`0901`・`0902` もまだ撮影スクリプトの `DOC_SHOT_NAMES` に無い（同じ条件の 1366×1024 で撮った。`0303`・`0304`・`0508`・`0901` はスモウルビーの吹き出しを隠して撮った）。撮り直すときは、撮影スクリプトの拡張機能・接続・デバッグの画面に切り抜きを足して撮る。`0103`・`0105`・`0106` も `DOC_SHOT_NAMES` に無い（`0103` は 1300×600、`0105`・`0106` は 844×390 で開いて撮った。`0103`・`0106` はバックパックに中身があるときの画面なので、localStorage の `smalrubyBackpack` に項目を入れてから開く）。
 
 | ファイル | 中身 |
 |---|---|
 | `0101-menu-bar.png` | メニューバー（「レッスン」「クラス」はスモウルビーの追加。「設定」の中身もスモウルビーで変えている。[`../menu-bar.md`](../menu-bar.md)） |
 | `0102-menu-file.png` | ファイルのメニュー（[`../components/menus.md`](../components/menus.md)） |
+| `0103-settings-handy-features-locked.png` | 設定のメニュー（バックパックに中身があるあいだ。「便利な機能を使ってみる」と「表示を最初に戻す」は非活性で、ホバーのツールチップで理由を出す。1300×600 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
+| `0105-mobile-drawer-handy-features.png` | スマホのドロワーの設定（便利な機能が入。844×390 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
+| `0106-mobile-drawer-handy-features-locked.png` | スマホのドロワーの設定（バックパックに中身があるあいだ。「便利な機能を使ってみる」と「表示を最初に戻す」は非活性。844×390 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
 | `0201-code-tab-1366x1024.png` | コードタブの画面全体（Ruby タブはスモウルビーの追加） |
 | `0202-stage-header.png` | ステージの上の段（「大」のステージ。大きさのボタンの真ん中「中」はスモウルビーの追加。[`../code-tab.md`](../code-tab.md)） |
 | `0203-target-pane.png` | スプライトの情報・スプライトの一覧・ステージの欄（「大」のステージ。[`../code-tab.md`](../code-tab.md)） |
@@ -34,6 +37,7 @@
 | `0509-pager-tutorial.png` | チュートリアルのカードの「次へ」と、後ろののぞき札（上の緑の帯から写る。[`../components/pager.md`](../components/pager.md)） |
 | `0510-inner-stepper.png` | 縦のステッパー（独自。2-1 が済み・2-2 がいまここで開いている。[`../components/inner-stepper.md`](../components/inner-stepper.md)） |
 | `0511-ask-ai.png` | 「AI に相談」（独自。押せる・一度実行した・動いている。[`../components/ask-ai.md`](../components/ask-ai.md)） |
+| `0513-tabs-japanese.png` | エディターの 5 つのタブ（4 つめのルビー・5 つめの日本語はスモウルビーの追加。日本語のタブはルビーのタブの下に重なる。[`../textbook-layout.md`](../textbook-layout.md) の「重なりの順」） |
 | `0601-blocks-default.png` | ブロック: オリジナルの色のモード（カテゴリの欄とブロックパレットの切り抜き。[`../blocks.md`](../blocks.md)） |
 | `0602-blocks-high-contrast.png` | ブロック: 高コントラスト |
 | `0603-blocks-dark.png` | ブロック: ダーク（画面からは選べない。Redux で切りかえて撮った） |

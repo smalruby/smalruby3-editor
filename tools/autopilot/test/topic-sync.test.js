@@ -31,6 +31,26 @@ test('previewStatus: 競合・CI なし・作っている・落ちた・でき�
     assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [ok('lint')] }).state, 'missing');
 });
 
+test('previewStatus: プレビューが head より古い commit なら stale（CI がプレビューを飛ばした）', () => {
+    const pr = { mergeable: 'MERGEABLE', statusCheckRollup: [ok('preview-deploy')] };
+    const head = 'abcdef1234567890abcdef1234567890abcdef12';
+    assert.deepEqual(ep.previewStatus(pr, { httpStatus: 200, deployedCommit: '1111111111111111111111111111111111111111', headSha: head }),
+        { ready: false, state: 'stale' });
+    assert.equal(ep.previewStatus(pr, { httpStatus: 200, deployedCommit: head, headSha: head }).state, 'ready');
+    // 短い sha は頭で比べる
+    assert.equal(ep.previewStatus(pr, { httpStatus: 200, deployedCommit: 'abcdef1', headSha: head }).state, 'ready');
+    // 読めないときは今までどおり
+    assert.equal(ep.previewStatus(pr, { httpStatus: 200, deployedCommit: null, headSha: head }).state, 'ready');
+    assert.equal(ep.previewStatus(pr, { httpStatus: 200, deployedCommit: '', headSha: null }).state, 'ready');
+    // 作っている・落ちたが先
+    assert.equal(ep.previewStatus({ ...pr, statusCheckRollup: [{ ...ok('preview-deploy'), conclusion: 'FAILURE' }] },
+        { deployedCommit: '1111111', headSha: head }).state, 'failed');
+    assert.match(ep.previewStatusText({ state: 'stale' }), /古いまま/);
+    assert.match(rc.releasePreviewLine({ ready: false, state: 'stale' }, 'https://preview.smalruby.app/x/'), /まだありません — プレビューが最新の commit より古い/);
+    assert.match(rc.releaseVerifyBlockedMarker({ round: 2, state: 'stale' }), /state=stale/);
+    assert.match(rc.renderReleaseVerifyBlockedComment({ round: 2, state: 'stale', text: '' }), /Run workflow/);
+});
+
 test('previewStatusText: 競合しているときの文', () => {
     assert.match(ep.previewStatusText({ state: 'conflict' }), /^develop と競合しています。プレビューはまだありません/);
     assert.match(ep.previewStatusText({ state: 'building' }), /プレビューはまだできていません/);

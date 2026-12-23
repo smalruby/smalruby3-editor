@@ -52,7 +52,7 @@
         // 勝手に書き換えるのを防ぐ。host との version drift 防止。
         "DISABLE_AUTOUPDATER": "1",
 
-        // devpod ssh・docker exec などの端末だと Claude Code の
+        // docker exec などの端末だと Claude Code の
         // fullscreen レンダラが差分描画で全角セルを消し残し、行頭に前フレームの
         // 全角文字 (例: "こ") が残るアーティファクトが出る。毎フレーム全画面を
         // 描き直すことで解消する (Ctrl+L 相当を常時適用)。
@@ -63,8 +63,6 @@
         // エラーの報告) は許可の一覧に残している。
         "DISABLE_TELEMETRY": "1",
         "GH_TELEMETRY": "0",
-        // devpod でコンテナを動かす人向け: コンテナの中の devpod の agent の計測 (analytics.loft.rocks) を止める。
-        "DEVPOD_DISABLE_TELEMETRY": "true",
         // infra の worker が cdk synth を流すときの CDK の CLI の計測 (cdk-cli-telemetry)。
         // お知らせの取得 (cli.cdk.dev-tools.aws.dev) は post-create.sh の ~/.cdk.json で止める。
         "CDK_DISABLE_CLI_TELEMETRY": "true"

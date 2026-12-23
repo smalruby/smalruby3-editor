@@ -43,13 +43,13 @@ describe('isIgnorableSevereLog (environment noise)', () => {
         expect(isIgnorableSevereLog(message)).toBe(true);
     });
 
-    test('ignores cleardot.gif blocked by the devpod firewall', () => {
+    test('ignores cleardot.gif blocked by the devcontainer firewall', () => {
         const message =
             'https://www.google.com/images/cleardot.gif - Failed to load resource: net::ERR_CONNECTION_REFUSED';
         expect(isIgnorableSevereLog(message)).toBe(true);
     });
 
-    test('ignores the Google api.js script blocked by the devpod firewall', () => {
+    test('ignores the Google api.js script blocked by the devcontainer firewall', () => {
         const messages = [
             'https://apis.google.com/js/api.js - Failed to load resource: net::ERR_CONNECTION_REFUSED',
             'file:///app/packages/scratch-gui/build/gui.js 113040:16 "Failed to load Google scripts:" Error: ' +

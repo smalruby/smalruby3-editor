@@ -210,6 +210,8 @@ disable-model-invocation: true
 
 1. 保存したファイルパスをユーザーに伝える
 2. 「画像をアップロードしてURLが取得できたら、コメント部分をURLに差し替えてから GitHub Discussions に投稿してください。」と案内する
+   - 投稿先は **smalruby/smalruby3-editor** の Announcements カテゴリ（https://github.com/smalruby/smalruby3-editor/discussions/new?category=announcements ）。
+     旧リポジトリ smalruby3-develop の Discussions には投稿しない（`docs/discussions/README.md`）。
 
 ---
 
@@ -225,5 +227,5 @@ disable-model-invocation: true
 
 ## 参考: 過去のアナウンス文
 
-- [Rubyタブがもっと便利に！ローカル変数とgetsメソッドに対応しました 🎉](https://github.com/smalruby/smalruby3-develop/discussions/53)
-- [Rubyタブがさらに進化！ツールバーと「カーソル行の実行」が登場 🚀](https://github.com/smalruby/smalruby3-develop/discussions/54)
+- [Rubyタブがもっと便利に！ローカル変数とgetsメソッドに対応しました 🎉](https://github.com/smalruby/smalruby3-editor/discussions/3960)
+- [Rubyタブがさらに進化！ツールバーと「カーソル行の実行」が登場 🚀](https://github.com/smalruby/smalruby3-editor/discussions/3961)

@@ -88,3 +88,57 @@ describe('url-params lesson', () => {
         expect(loadFresh().getUrlParams().lesson).toBeNull();
     });
 });
+
+describe('url-params handy features', () => {
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('is off without the features param', () => {
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().handyFeatures).toBe(false);
+    });
+
+    test('turns on with ?features=handy, next to other features', () => {
+        window.history.replaceState(null, '', '/?features=classroom,Handy');
+        const { parseUrlParams } = loadFresh();
+        const params = parseUrlParams();
+        expect(params.handyFeatures).toBe(true);
+        expect(params.features).toEqual(['classroom', 'handy']);
+    });
+
+    test('stays off with other features only', () => {
+        window.history.replaceState(null, '', '/?features=classroom');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().handyFeatures).toBe(false);
+    });
+});
+
+describe('url-params class hours', () => {
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('is null without the class_hours param', () => {
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBeNull();
+    });
+
+    test('reads the class hours as written, like smalruby:classHours', () => {
+        window.history.replaceState(null, '', '/?class_hours=sat%2009:00-12:00');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBe('sat 09:00-12:00');
+    });
+
+    test('reads off', () => {
+        window.history.replaceState(null, '', '/?class_hours=off');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBe('off');
+    });
+
+    test('is null with an empty value', () => {
+        window.history.replaceState(null, '', '/?class_hours=');
+        const { parseUrlParams } = loadFresh();
+        expect(parseUrlParams().classHours).toBeNull();
+    });
+});
