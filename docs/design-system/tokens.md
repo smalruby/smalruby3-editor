@@ -304,7 +304,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$size-skeleton-text` / `$size-loading-ring` / `$size-loading-ring-line` | `0.8em` / `1.75rem`（28px）/ `3px` | 一部の文字の棒の高さ、全体の形の輪の大きさと線の太さ |
 | `$duration-skeleton` / `$delay-loading-show` | `1.4s` / `0.2s` | 光が 1 回流れる時間と、読みこみ中の形を出すまでの待ち（すぐ終わる読みこみでちらつかない） |
 | `$size-touch-target` | `2.75rem`（44px） | 指で押す所の最小の大きさ（スマホ・引き出しの行とボタン。WCAG 2.5.5） |
-| `$size-runtime-panel-min` / `$size-runtime-panel-max` | `7.5rem`（120px）/ `14.375rem`（230px） | ルビータブの実行時の警告の欄の高さの下限と上限（警告が 4 件以上で上限。欄の中でスクロール） |
+| `$size-runtime-panel-min` / `$size-runtime-panel-max` | `7.5rem`（120px）/ `14.375rem`（230px） | ルビータブの実行時の警告の欄の高さの下限と上限（警告が 4 件以上か、「そのときの値」を開くと上限。欄の中でスクロール）。スマホではツールバーの下の半分を超えない |
 | `$font-size-xsmall` | `0.625rem` | 入力欄のラベル・バッジ |
 | `$font-size-small` | `$menu-bar-standard-font-size` | メニューバー・タブ |
 | `$font-size-dialog` | `0.85rem` | ダイアログの本文・ボタン |

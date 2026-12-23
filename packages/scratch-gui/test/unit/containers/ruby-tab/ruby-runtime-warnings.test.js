@@ -546,6 +546,80 @@ describe('RubyRuntimeWarnings', () => {
             expect(editor.revealLineInCenter).toHaveBeenCalledTimes(1);
         });
 
+        describe('the panel changes the height of the editor (Issue #4703)', () => {
+            const LINE_HEIGHT = 20;
+            // Line 3 is at 40, and the exception under it ends at 120.
+            const stopAtLine3 = async ({ height, nextHeight, scrollTop }) => {
+                const result = setup();
+                const { divideByZero, editor, monaco, warnings } = result;
+                monaco.editor.EditorOption = { lineHeight: 'lineHeight' };
+                let current = height;
+                let next = height;
+                Object.assign(editor, {
+                    getOption: () => LINE_HEIGHT,
+                    getTopForLineNumber: (line) => (line - 1) * LINE_HEIGHT,
+                    getLayoutInfo: () => ({ height: current }),
+                    getScrollTop: () => scrollTop,
+                    setScrollTop: jest.fn(),
+                    layout: jest.fn(() => {
+                        current = next;
+                    }),
+                });
+                warnings.startRun();
+                divideByZero('cat', true);
+                await settle();
+                await settle();
+                next = nextHeight;
+                return result;
+            };
+
+            test('stopping in a low editor shows the exception under the line too', async () => {
+                const { editor } = await stopAtLine3({ height: 100, nextHeight: 100, scrollTop: 0 });
+                expect(editor.revealLineInCenter).toHaveBeenCalledWith(3);
+                expect(editor.setScrollTop).toHaveBeenCalledWith(30);
+            });
+
+            test('stopping in an editor with room only centers the line', async () => {
+                const { editor } = await stopAtLine3({ height: 200, nextHeight: 200, scrollTop: 0 });
+                expect(editor.setScrollTop).not.toHaveBeenCalled();
+            });
+
+            test('the line it stopped at and its exception stay in view in a lower editor', async () => {
+                const { editor, warnings } = await stopAtLine3({ height: 200, nextHeight: 100, scrollTop: 0 });
+                warnings.keepStopInView();
+                expect(editor.layout).toHaveBeenCalled();
+                // The 80px of the two are in the middle of the 100px.
+                expect(editor.setScrollTop).toHaveBeenCalledWith(30);
+            });
+
+            test('the line comes first in an editor too low for both', async () => {
+                const { editor, warnings } = await stopAtLine3({ height: 200, nextHeight: 50, scrollTop: 0 });
+                warnings.keepStopInView();
+                expect(editor.setScrollTop).toHaveBeenCalledWith(40);
+            });
+
+            test('does not scroll while both are in view', async () => {
+                const { editor, warnings } = await stopAtLine3({ height: 200, nextHeight: 120, scrollTop: 0 });
+                warnings.keepStopInView();
+                expect(editor.setScrollTop).not.toHaveBeenCalled();
+            });
+
+            test('does not bring back a line the user scrolled away from', async () => {
+                const { editor, warnings } = await stopAtLine3({ height: 200, nextHeight: 100, scrollTop: 300 });
+                warnings.keepStopInView();
+                expect(editor.layout).toHaveBeenCalled();
+                expect(editor.setScrollTop).not.toHaveBeenCalled();
+            });
+
+            test('only fits the editor when no program stopped', () => {
+                const { editor, warnings } = setup();
+                Object.assign(editor, { layout: jest.fn(), setScrollTop: jest.fn() });
+                warnings.keepStopInView();
+                expect(editor.layout).toHaveBeenCalled();
+                expect(editor.setScrollTop).not.toHaveBeenCalled();
+            });
+        });
+
         test('a new run, editing and loading a project take the exception away', async () => {
             const { divideByZero, editor, runtime, warnings } = setup();
             const stopOnce = async () => {

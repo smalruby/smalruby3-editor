@@ -1,3 +1,4 @@
+@import '../../css/smalruby-tokens.css';
 @import '../../css/smalruby-z-index.css';
 
 /*
@@ -163,6 +164,63 @@
 :global(body.smalruby-mobile-mode.smalruby-mobile-notice-open [class*='ruby-tab_editorContainer']) {
     margin-top: var(--smalruby-mobile-notice-offset, 0px);
     height: calc(100% - var(--smalruby-mobile-notice-offset, 0px));
+}
+
+/*
+ * 3-ruby-warnings. ルビータブの実行時の警告の欄は、ツールバーの下の半分まで (Issue #4703)。
+ *
+ * 横向き（844×390）では、「そのときの値」を開いた欄（$size-runtime-panel-max）がエディタを
+ * 1 行ほどまで縮め、欄の上に浮く拡大・縮小のボタンがツールバーに重なっていた。
+ * 半分までにすると、止まった行と、その下に挟む例外（3 行）が残る。欄の続きは中でスクロールする。
+ * 高さに余裕があるときは、もとの高さ（min の左）のまま。3rem はツールバーの高さ（ruby-tab.css）。
+ */
+:global(body.smalruby-mobile-mode [class*='ruby-tab_runtimePanelSlot']) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc((100% - 3rem) / 2);
+}
+
+:global(body.smalruby-mobile-mode [class*='ruby-runtime-warnings_panel']) {
+    min-height: 0;
+}
+
+:global(body.smalruby-mobile-mode [class*='ruby-tab_editorWrapperWithRuntimePanel']) {
+    bottom: min($size-runtime-panel-min, calc((100% - 3rem) / 2));
+}
+
+:global(body.smalruby-mobile-mode [class*='ruby-tab_editorWrapperWithTallRuntimePanel']) {
+    bottom: min($size-runtime-panel-max, calc((100% - 3rem) / 2));
+}
+
+/*
+ * 拡大・縮小のボタン（とカメラ）は、エディタの高さに入る数だけ縦に並べ、入らない分は左の列へ折り返す。
+ * ボタンの置き場はエディタの欄の外側なので、お知らせの分（3-ruby-notice）も引く。
+ */
+:global(body.smalruby-mobile-mode [class*='ruby-tab_zoomControlsWrapper']) {
+    --smalruby-ruby-editor-area: calc(100% - 3rem);
+    --smalruby-runtime-panel-height: 0px;
+    bottom: calc(31px + var(--smalruby-runtime-panel-height));
+    max-height: calc(var(--smalruby-ruby-editor-area) - var(--smalruby-runtime-panel-height) - 31px);
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    align-content: flex-start;
+    gap: 8px;
+}
+
+:global(body.smalruby-mobile-mode.smalruby-mobile-notice-open [class*='ruby-tab_zoomControlsWrapper']) {
+    --smalruby-ruby-editor-area: calc(100% - 3rem - var(--smalruby-mobile-notice-offset, 0px));
+}
+
+:global(body.smalruby-mobile-mode [class*='ruby-tab_zoomControlsOverRuntimePanel']) {
+    --smalruby-runtime-panel-height: min($size-runtime-panel-min, calc(var(--smalruby-ruby-editor-area) / 2));
+}
+
+:global(body.smalruby-mobile-mode [class*='ruby-tab_zoomControlsOverTallRuntimePanel']) {
+    --smalruby-runtime-panel-height: min($size-runtime-panel-max, calc(var(--smalruby-ruby-editor-area) / 2));
+}
+
+:global(body.smalruby-mobile-mode [class*='ruby-tab_zoomButton']) {
+    margin-bottom: 0;
 }
 
 /* ------------------------------------------------------------ */

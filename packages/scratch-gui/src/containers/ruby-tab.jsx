@@ -4,7 +4,7 @@ import { settingsOfSource } from '@smalruby/ja-notation';
 import VM from '@smalruby/scratch-vm';
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
@@ -3157,6 +3157,13 @@ const RubyTab = (props) => {
 
     // The panel of the runtime warnings shows after the first run of the Ruby tab (Issue #2915).
     const showsRubyWarnings = !dnclMode && rubyWarningRows !== null;
+    const showsTallRubyWarnings = showsRubyWarnings && isTallPanel(rubyWarningRows, openRubyWarningKeys);
+
+    // Before the editor lays itself out for the new height, so that it can tell what was in view
+    // (Issue #4703). A hidden tab has no height to fit.
+    useLayoutEffect(() => {
+        if (showsRubyWarnings && isVisible) rubyWarningsRef.current?.keepStopInView();
+    }, [showsRubyWarnings, showsTallRubyWarnings]);
 
     return (
         <>
@@ -3244,8 +3251,7 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
                         [styles.editorWrapperWithRuntimePanel]: showsRubyWarnings,
-                        [styles.editorWrapperWithTallRuntimePanel]:
-                            showsRubyWarnings && isTallPanel(rubyWarningRows, openRubyWarningKeys),
+                        [styles.editorWrapperWithTallRuntimePanel]: showsTallRubyWarnings,
                     })}
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
@@ -3318,8 +3324,7 @@ const RubyTab = (props) => {
             <div
                 className={classNames(styles.zoomControlsWrapper, {
                     [styles.zoomControlsOverRuntimePanel]: showsRubyWarnings,
-                    [styles.zoomControlsOverTallRuntimePanel]:
-                        showsRubyWarnings && isTallPanel(rubyWarningRows, openRubyWarningKeys),
+                    [styles.zoomControlsOverTallRuntimePanel]: showsTallRubyWarnings,
                 })}
             >
                 {handyFeatures && (
