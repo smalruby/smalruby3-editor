@@ -238,6 +238,8 @@ const studentPage = async ({ storage = {}, routes, locale = LOCALE } = {}) => {
     await page.addInitScript((s) => {
         if (window.sessionStorage.getItem('__seeded')) return;
         window.sessionStorage.setItem('__seeded', '1');
+        // メニューバーの「クラス」は、クラスを使ったことのある端末にだけ出る。
+        window.localStorage.setItem('smalruby:classroomUsed', 'true');
         for (const [k, v] of Object.entries(s)) window.localStorage.setItem(k, JSON.stringify(v));
     }, storage);
     await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}`, { waitUntil: 'load' });
