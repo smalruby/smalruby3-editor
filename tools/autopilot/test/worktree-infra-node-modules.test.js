@@ -472,7 +472,7 @@ test('prune_infra_store is a no-op without a store', () => {
     }
 });
 
-// Run from the host, worktrees made in devpod (/app/...) are registered but not visible.
+// Run from the host, worktrees made in the devcontainer (/app/...) are registered but not visible.
 test('prune_infra_store removes nothing while a registered worktree is not accessible', () => {
     const env = makeEnv();
     try {

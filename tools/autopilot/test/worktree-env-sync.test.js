@@ -150,7 +150,7 @@ test('is idempotent: a second run keeps existing files unless --force', (t) => {
     assert.strictEqual(fs.readFileSync(path.join(worktree, rel), 'utf8'), `${rel}\n`);
 });
 
-// Issue #1226: on the devpod bind mount, GNU cp occasionally reports
+// Issue #1226: on the /app bind mount, GNU cp occasionally reports
 //   cp: skipping file '...', as it was replaced while being copied
 // for a file nobody touched. A `cp` shim on PATH fails the first copy of one
 // file (or every copy) to pin the retry behaviour.

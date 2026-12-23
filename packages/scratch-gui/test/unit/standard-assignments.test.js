@@ -660,6 +660,63 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // 高校の 2 単元の原本（ワークシート・記入例・評価規準・指導計画）。コースのレッスンができるまでは
+    // 目録の upcoming に置いたまま、原本だけを assignments/src/hs-info1/ に置く（#3690）
+    describe('the sources of the high school units (assignments/src/hs-info1/)', () => {
+        const SRC = path.join(ROOT, 'src', 'hs-info1');
+        const HS_UNITS = [
+            { dir: 'algorithm', upcoming: 'アルゴリズムとプログラミング（日本語の表記とRuby）', hours: 8 },
+            { dir: 'network', upcoming: 'ネットワークとデータ（メッシュ）', hours: 6 },
+        ];
+        const read = (...p) => fs.readFileSync(path.join(SRC, ...p), 'utf8');
+
+        test('the two units are the two upcoming high school units', () => {
+            expect(index.upcoming.filter((u) => u.schoolType === 'hs').map((u) => u.title)).toEqual(
+                HS_UNITS.map((u) => u.upcoming),
+            );
+        });
+
+        HS_UNITS.forEach((u) => {
+            describe(u.dir, () => {
+                test('has a worksheet and a rubric with the title of the unit', () => {
+                    expect(read(u.dir, 'worksheet.html')).toContain(`<title>${u.upcoming}`);
+                    expect(read(u.dir, 'rubric.html')).toContain(`<title>${u.upcoming}`);
+                });
+
+                test('the worksheet turns into the teacher copy with the filled-in examples', () => {
+                    const html = read(u.dir, 'worksheet.html');
+                    expect(html).toContain('id="tg"');
+                    expect(html).toContain('href="../worksheet.css"');
+                    expect((html.match(/class="ans/g) || []).length).toBeGreaterThan(10);
+                    expect(html).toContain('class="teacher-note"');
+                });
+
+                test('the worksheet has one page for each hour and a page for the plan of the unit', () => {
+                    const html = read(u.dir, 'worksheet.html');
+                    const pages = (html.match(/<section class="sheet/g) || []).length;
+                    expect(pages).toBe(u.hours + 1);
+                    for (let h = 1; h <= u.hours; h++) expect(html).toContain(`第 ${h} 時`);
+                });
+
+                test('the rubric has the three viewpoints, the rubric and the teaching plan for every hour', () => {
+                    const html = read(u.dir, 'rubric.html');
+                    [
+                        '知識・技能',
+                        '思考・判断・表現',
+                        '主体的に学習に取り組む態度',
+                        'ルーブリック',
+                        '指導計画',
+                    ].forEach((w) => expect(html).toContain(w));
+                    expect((html.match(/<tr class="plan">/g) || []).length).toBe(u.hours);
+                });
+
+                test('the sources call the exam notation 共通テスト用プログラム表記, not DNCL', () => {
+                    ['worksheet.html', 'rubric.html'].forEach((f) => expect(read(u.dir, f)).not.toMatch(/DNCL/));
+                });
+            });
+        });
+    });
+
     // 先生が検索の箱に打つ言葉（学校の種類・教科・学習指導要領の項目・ワークシート・無料）を題名と説明に入れる（#4577）
     describe('search words and structured data (assignments/src/search.mjs)', () => {
         const metaContent = (html, name) => {
