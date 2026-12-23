@@ -27,11 +27,11 @@ test('taskTime: ブラウザの時間帯によらず日本時間。年が違え�
 });
 
 test('taskIssueView: /tasks のどの state にも札と、することの説明がある', () => {
-    for (const state of ['scheduled', 'waiting', 'queued', 'running', 'asked', 'finished', 'invalid', 'builtin']) {
+    for (const state of ['scheduled', 'waiting', 'queued', 'running', 'asked', 'finished', 'invalid']) {
         assert.ok(V.taskIssueView(row({ state })).chip, state);
     }
     const held = (heldBy, o) => V.taskIssueView(row({ state: 'held', heldBy, ...o }));
-    const chips = ['after', 'after-release', 'blocked', 'untrusted', 'unavailable'].map((h) => { assert.ok(held(h).note, h); return held(h).chip; });
+    const chips = ['hitl', 'after', 'after-release', 'blocked', 'untrusted', 'unavailable'].map((h) => { assert.ok(held(h).note, h); return held(h).chip; });
     assert.ok(new Set(chips).size >= 4);
     assert.match(held('after', { waitingOn: [7, 8] }).note, /#7・#8/);
     assert.match(V.taskIssueView(row({ state: 'invalid', errors: ['予定がありません。'] })).note, /予定がありません。/);
@@ -81,7 +81,7 @@ test('taskInputFrom: 「いつ」の選び方を at / cron にする', () => {
 
 test('taskBadge: 数はタスクの Issue。人間の番・直すものがあれば目立たせる', () => {
     assert.deepStrictEqual(V.taskBadge({ issues: [row(), row({ state: 'waiting' })] }), { count: 2, attention: 1 });
-    assert.deepStrictEqual(V.taskBadge({ issues: [row()], invalid: [{ id: 'x', errors: [] }] }), { count: 1, attention: 1 });
+    assert.deepStrictEqual(V.taskBadge({ issues: [row({ state: 'invalid' }), row({ state: 'held', heldBy: 'hitl' })] }), { count: 2, attention: 1 });
     assert.deepStrictEqual(V.taskBadge(null), { count: 0, attention: 0 });
 });
 

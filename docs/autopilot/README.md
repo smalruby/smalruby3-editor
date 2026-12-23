@@ -291,10 +291,9 @@ merge 検知）は**一切変わらない**。label healing は外さない・�
   PR を作り、CI が通ったらモニターの操作でマージする。worker は触る分野のものだけ読む。
 - **タスクの Issue**（Kind=Task）: 1 回・定期の仕事を Issue の本文に書く。予定が来たら daemon が聞き、人間のゴーサインで worker が行う。
   モニターの「🗓 タスク」で一覧を見る・作る・「実行してよい」を押せる。
-- **古い定義のタスク**: `tools/autopilot/tasks.json` と `tmp/autopilot-tasks.local.json` に定義し、daemon が時刻に worker で実行する。
-  モニターからいま実行できる。新しく足すものは、タスクの Issue にする。
-- **組み込みのタスク**（worker を起こさず daemon が行う）:
-  - `credential-expiry-check`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
+- **組みこみのタスク**（本文に `autopilot-task-builtin:`。worker に文を渡さず daemon が行う）: ゴーサインは作ったときと本文を変えたときだけ。
+  Issue は `tools/autopilot/bin/autopilot-tasks-to-issues` で作る。
+  - `credential-expiry`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
   - `seo-monthly`: 毎月 1 日 9:00（JST）に「SEO の月次」の人間待ちの Issue（題 `chore(seo): SEO の月次（YYYY-MM）`）を作る。
     Project #4 で Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`。同じ月の Issue があれば作らない。
   - `weekly-x-post`: 毎週月曜 9:00（JST）に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue
@@ -319,7 +318,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 ```
 
 - **対象**: Status が **Icebox か Backlog** で、自分の daemon の担当（`ownsItem`）の開いた Issue。ほかの Status では確かめない。
-- **いつ**: 組み込みのタスク `recheck`（`tools/autopilot/tasks.json`・毎時 20 分）が、JST の今日がその日以後のものを選ぶ
+- **いつ**: 組みこみのタスク `recheck`（タスクの Issue・毎時 20 分）が、JST の今日がその日以後のものを選ぶ
   （1 回に 3 件まで・日の古い順）。本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue を検索の API で 1 回だけ探し、tick の Project の一覧と重ねる。
 - **確かめる**: Issue ごとに軽い worker（`tools/autopilot/prompts/autopilot-recheck.md`・worktree は `recheck-<N>`）が、読むだけの操作
   （`npm view` など）で条件を確かめ、`ready`（進められる）/ `not-yet`（まだ）/ `unknown`（確かめられない）を結果で返す。
@@ -342,7 +341,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
   目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、
   人間が本文の日を書きかえるまで確かめない。
 - **次に確かめる日を見る**: Issue の最後の目印のコメント。モニターのタスクの欄の `recheck` の結果（「#4266 まだ（次は 2026-12-26）」）と、
-  その下の「🔁 確かめ直しを待つ Issue」の表（Issue・Status・次の日・回数。タスク `recheck` の前の回が残した一覧で、`GET /tasks` の `rechecks`・#4299）。
+  その下の「🔁 確かめ直しを待つ Issue」の表（Issue・Status・次の日・回数。タスク `recheck` の前の回の結果で、daemon の再起動のあとは次の回まで空。`GET /tasks` の `rechecks`・#4299）。
 - **モニターの答えから置く**（#4299）: worker が「外のものを待つので進められない」と質問するときは、選択肢に
   「Icebox に置き、N 日後に確かめ直す」（`recheck: {days, what}`・形は `autonomous-contract.md` §2.3）を添える。
   人間がそれを選んで「答えて先へ進める」を押すと、daemon が ① 答えのコメント ② 本文の `autopilot-recheck:`（JST の今日から N 日後）と
@@ -943,8 +942,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     `fyi-skip`・`question-skip`（過去の EPIC から取り込んだ見送り）を足した `JUDGMENT_CATEGORIES`。同じ PR の同じ指摘は 1 回に数える。
   - **しきい値**: 1 つの鍵でまだ聞いていない判断が **3 件**（`DEFAULT_JUDGMENT_ASK_THRESHOLD`）、または台帳の合計が **10 件**
     （`DEFAULT_JUDGMENT_TOTAL_THRESHOLD`）に達したら聞く。1 回に聞く鍵は 5 つまで、1 問に並べる具体例は 3 件まで。
-  - **聞き方**: daemon の組み込みのタスク `judgment-check`（`tools/autopilot/tasks.json`・平日 16:30 JST）が、確かめの Issue
-    （本文の 1 行目 `<!-- autopilot-judgment-check keys=... -->`・Sprint Backlog・🙋）を作り、鍵ごとの質問（「AI の判断で合っている /
+  - **聞き方**: daemon の組みこみのタスク `judgment-check`（タスクの Issue・平日 16:30 JST）が、確かめの Issue
+    （本文の 1 行目 `<!-- autopilot-judgment-check assignee=<担当> keys=... -->`・Sprint Backlog・🙋）を作り、鍵ごとの質問（「AI の判断で合っている /
     人間なら別の案 / 場合による」）をモニターの「答える」に出す。聞いた判断は台帳に `type:"asked"` の印を足して、次から数えない。
     前の確かめの Issue が開いているあいだは、次を出さない。
   - **人間の答え → 手本**: 人間が答えて 🙋 を外すと、その Issue の worker が答えを `docs/autopilot/judgment-persona.md`
@@ -1580,7 +1579,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | アラートの帯 | 認証（Bot のトークンが取れない）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
 | 左「作業机」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。下の「することごとの欄」） |
 | 右「Issues」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。並列の計画は上の帯の worker の札へ移した |
-| 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR、タスクの Issue の一覧（`monitor-task-issues.js`）・作成・「実行してよい」、古い定義のタスクのいま実行） |
+| 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR、タスクの Issue の一覧（`monitor-task-issues.js`）・作成・「実行してよい」） |
 | 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（下の「下の帯の動作ログ」） |
 
 - **チップの絞り込み**（`monitor-inbox.js` の `boardRows`）: 「人間の番」「AI が作業中」「止まった」は、画面に出ている

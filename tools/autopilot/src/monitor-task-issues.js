@@ -63,10 +63,10 @@ function taskIssueView(r) {
     if (r.state === 'running') return v(2, 'c-ai', '実行中');
     if (r.state === 'queued') return v(2, 'c-ai', 'まもなく実行', 'ゴーサインが出ています。枠が空いたら始めます');
     if (r.state === 'scheduled') return v(3, 'c-idle', '予定を待つ');
-    if (r.state === 'builtin') return v(4, 'c-idle', '組みこみ', '組みこみのタスクは、いまは下の「古い定義のタスク」で動きます');
     if (r.state === 'finished') return v(5, 'c-idle', '予定なし', 'もう予定がありません。もう一度行うなら本文の日時を先に書きかえ、要らなければ Issue を閉じてください');
     if (r.heldBy === 'untrusted') return v(1, 'c-stop', '止めている', '信用する書き手が書いた本文ではないので、読まずに止めています。Issue を確かめてください');
     if (r.heldBy === 'blocked') return v(1, 'c-stop', '止めている', 'Blocked です。Issue を確かめて、続けてよければ 🙋 を外してください');
+    if (r.heldBy === 'hitl') return v(4, 'c-idle', '止めてある', '🙋 を付けて止めています。Issue の 🙋 を外すと、次の予定から動きます');
     if (r.heldBy === 'after') return v(4, 'c-idle', '先の Issue を待つ', (on || '先の Issue') + ' が済むのを待っています');
     if (r.heldBy === 'after-release') return v(4, 'c-idle', 'リリースを待つ', '🚀 after-release が外れるのを待っています');
     return v(4, 'c-idle', '確かめ直す', '書いた人を確かめられませんでした。次の tick で確かめ直します');
@@ -126,13 +126,13 @@ function taskInputFrom(f) {
 }
 
 /**
- * 上の帯の小さなボタンの数。attention は人間の番のもの・直すもの（読めない古い定義も含む）。
+ * 上の帯の小さなボタンの数。attention は人間の番のもの・直すもの。
  * @param {object|null} t `GET /tasks` の応答
  * @returns {{count: number, attention: number}}
  */
 function taskBadge(t) {
     const rows = (t && t.issues) || [];
-    return { count: rows.length, attention: rows.filter((r) => taskIssueView(r).rank < 2).length + ((t && t.invalid) || []).length };
+    return { count: rows.length, attention: rows.filter((r) => taskIssueView(r).rank < 2).length };
 }
 
 const TASK_ISSUE_CLIENT_FNS = [taskEsc, taskTime, taskCronLabel, taskIssueView, renderTaskIssuesHtml, taskInputFrom, taskBadge];

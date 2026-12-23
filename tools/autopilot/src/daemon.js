@@ -3148,11 +3148,8 @@ async function tickInScope(cfg, state, log) {
     // topic → develop の PR が develop と競合していたら、develop を topic に取り込む（#2485）
     await applyEpicTopicSync(syncTargets, cfg, state, log, topicSyncDeps(cfg, state, log, items))
         .catch((e) => log(`epic topic sync error: ${e.message}`));
-    // 時刻が来たタスク（1 回・定期）を worker で実行する（fire-and-forget）。Issue の worker を先に計画し、
-    // 残りの枠（全体・重い・空きメモリ）でタスクを始める（planExtraSlots）
-    learnTasks.applyDueTasks(cfg, state, log, { workerCommand, planSlots: (cands) => planExtraSlots(cands, cfg, state) })
-        .catch((e) => log(`task error: ${e.message}`));
-    // タスクの Issue（Kind=Task）: 予定が来たら聞き、ゴーサインが出ていれば実行する（#4644）
+    // タスクの Issue（Kind=Task）: 予定が来たら聞き、ゴーサインが出ていれば実行する（#4644・組みこみも #4646）。
+    // Issue の worker を先に計画し、残りの枠（全体・重い・空きメモリ）で始める（planExtraSlots）
     await taskIssuesIo.applyTaskIssues(openItems, cfg, state, log, {
         workerCommand,
         planSlots: (cands) => planExtraSlots(cands, cfg, state),

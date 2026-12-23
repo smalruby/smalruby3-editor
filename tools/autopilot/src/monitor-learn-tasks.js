@@ -3,7 +3,7 @@
  * monitor-learn-tasks.js — モニターの「学び」と「タスク」の欄（EPIC #2384 の M6 / R1 / E1）。
  *
  * monitor.js の HTML に埋め込む部品だけを持つ（自己完結・外部リソースなし）。
- * `/learnings` と `/tasks` は daemon の手元のファイルを読むだけで GitHub に触らないので、
+ * `/learnings` と `/tasks` は daemon の手元のファイルとメモリの控えを読むだけで GitHub に触らないので、
  * ボードと同じ 5 秒の poll で読んでよい。GitHub に触るのはボタンを押したときだけ
  * （PR を作る worker の起動・CI を確かめてマージ・タスクの Issue を作る・ゴーサインを出す）。
  * タスクの Issue の一覧の判断と HTML は `monitor-task-issues.js`（#4647）。
@@ -68,12 +68,6 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
         <div id="lt-task-msg" class="lt-err" role="alert"></div>
       </form>
     </details>
-    <details id="lt-old-tasks" class="tk-sub" data-testid="old-tasks-panel"><summary>古い定義のタスク <span id="lt-old-count"></span></summary>
-      <div class="muted">tasks.json と手元のファイルに書いたタスク。Issue に移すまで、ここから動く</div>
-      <table><thead><tr><th>タスク</th><th>予定</th><th>次</th><th>前回</th><th></th></tr></thead>
-        <tbody id="lt-task-rows"></tbody></table>
-      <div id="lt-old-msg" class="lt-err"></div>
-    </details>
   </details>
 </div>`;
 
@@ -106,22 +100,12 @@ async function ltRefresh() {
       || '<tr><td class="muted">（ためた学びはありません）</td></tr>';
     const t = await fetch('/tasks').then((r) => r.json());
     ltRenderIssues(t);
-    document.getElementById('lt-old-count').textContent = '(' + (t.tasks || []).length + ')';
-    document.getElementById('lt-task-rows').innerHTML = (t.tasks || []).map((r) =>
-      '<tr data-testid="task-row" data-task="' + ltEsc(r.id) + '"><td title="' + ltEsc(r.id) + '">' + ltEsc(r.title) + (r.source === 'local' ? ' <span class="muted">(手元)</span>' : '') + '</td>'
-      + '<td>' + ltEsc(r.schedule) + (r.enabled ? '' : ' ⏸') + '</td>'
-      + '<td>' + (r.running ? '▶ 実行中 <a href="#" onclick="ltOpenLog(\\'' + ltEsc(r.id) + '\\');return false">log</a>' : r.queued ? '⏳ 待ち' : ltTime(r.nextRunAt)) + '</td>'
-      + '<td title="' + ltEsc(r.lastSummary || '') + '">' + (r.lastOutcome ? ltEsc(r.lastOutcome) + ' ' + ltTime(r.lastRunAt) : '—') + '</td>'
-      + '<td><button data-testid="task-run-now" onclick="ltRunNow(\\'' + ltEsc(r.id) + '\\', this)"' + (r.running || r.queued ? ' disabled' : '') + '>▶ いま実行</button></td></tr>').join('')
-      || '<tr><td colspan="5" class="muted">（古い定義のタスクはありません）</td></tr>';
     const rc = t.rechecks || [];
     document.getElementById('lt-recheck-count').textContent = '(' + rc.length + ')';
     document.getElementById('lt-recheck-rows').innerHTML = rc.map((r) =>
       '<tr data-testid="recheck-row" data-issue="' + Number(r.issue) + '"><td title="' + ltEsc(r.what || '') + '"><a href="' + repoUrl + '/issues/' + Number(r.issue) + '" target="_blank" rel="noopener">#'
       + Number(r.issue) + '</a> ' + ltEsc(r.title) + '</td><td>' + ltEsc(r.status) + '</td><td>' + ltEsc(r.at) + '</td><td>' + Number(r.attempt || 0) + '</td></tr>').join('')
       || '<tr><td colspan="4" class="muted">（確かめ直しを待つ Issue はありません）</td></tr>';
-    document.getElementById('lt-old-msg').textContent = (t.invalid || []).length
-      ? '正しくない定義: ' + t.invalid.map((x) => x.id + '（' + x.errors.join('; ') + '）').join(' / ') : '';
   } catch (e) { /* daemon が落ちているときはボードの側で表示する */ }
 }
 // タスクの Issue の一覧（#4647）。中身が変わったときだけ描き直す（行うことを読んでいる途中のスクロールと、開いた結果を保つ）
@@ -147,18 +131,13 @@ document.getElementById('lt-issue-rows').onclick = async (ev) => {
     ok: () => '#' + n + ' のゴーサインを出しました。AI が始めます', err: (m) => '#' + n + ' のゴーサインを出せませんでした: ' + m });
   ltRefresh();
 };
-// 操作はモニターの部品（runOp・monitor.js）を通す: 押した直後に回る印、済んだらトースト（#2874）
-async function ltRunNow(id, btn) {
-  await runOp({ op: 'tasks/run', key: 'tasks/run:' + id, btn, query: { id },
-    ok: () => 'タスク ' + id + ' を始めました', err: (m) => 'タスク ' + id + ' を始められませんでした: ' + m });
-  ltRefresh();
-}
 async function ltOpenLog(id) {
   const t = await fetch('/tasks/log?id=' + encodeURIComponent(id)).then((r) => r.text()).catch(() => '');
   document.getElementById('mtitle').textContent = 'task ' + id;
   document.getElementById('mlog').textContent = t;
   document.getElementById('modal').classList.add('open');
 }
+// 操作はモニターの部品（runOp・monitor.js）を通す: 押した直後に回る印、済んだらトースト（#2874）
 document.getElementById('lt-learn-btn').onclick = async (ev) => {
   const msg = document.getElementById('lt-learn-msg');
   msg.textContent = '';

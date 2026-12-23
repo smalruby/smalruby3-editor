@@ -2,16 +2,16 @@
 /**
  * learn-tasks.js — 学び（M6 / R1）とタスク（E1）の I/O（EPIC #2384）。
  *
- * 判断は純粋関数（`learnings.js` / `tasks.js`）に置き、ここは置き場の読み書き・worker の起動・
- * GitHub（project.js 経由）・HTTP の口だけを持つ。daemon.js からは次の 3 か所だけでつなぐ:
- *  - tick の中で {@link applyDueTasks}（時刻が来たタスクを worker で実行）
+ * 判断は純粋関数（`learnings.js`・`credentials.js` など）に置き、ここは置き場の読み書き・worker の起動・
+ * GitHub（project.js 経由）・HTTP の口だけを持つ。次の 3 か所だけでつなぐ:
+ *  - task-issues-io.js が、予定の来た組みこみのタスクを {@link runBuiltinTask} で動かす（#4646）
  *  - startHttp の先頭で {@link handleLearnTasksHttp}（`/learnings*` と `/tasks*`）
  *  - モニターは `monitor-learn-tasks.js` の HTML / JS を埋め込む
  *
- * 状態はメモリ（`state.learnTasks`）と、gitignore された tmp/ のファイルに持つ:
+ * 学びはメモリ（`state.learnTasks`）と、gitignore された tmp/ のファイルに持つ:
  *  - 学び: `tmp/autopilot-learnings/<id>.json`（1 件 1 ファイル）と `.pr.json`（作った PR）・`.review.json`（学びの見直し・#4488）
- *  - タスクの定義: `tools/autopilot/tasks.json`（repo 共通）+ `tmp/autopilot-tasks.local.json`（手元）
- *  - タスクの実行の記録: `tmp/autopilot-tasks-state.json`
+ * タスクの定義と記録は Issue（Kind=Task）が正で、手元のファイルに持たない（#4646）。組みこみのタスクも、前に作った Issue を
+ * 毎回 Bot の目印から見つけ直す。
  */
 
 const fs = require('fs');
@@ -24,7 +24,6 @@ const { readResultFile } = require('./contract');
 const { sanitizeForSurface, HITL_LABEL, AUTOPILOT_LABEL, ownsItem, isTaskItem, issueTrustPlan, issueTrustLogins } = require('./phases');
 const { isArtifactUrl } = require('./current-status');
 const L = require('./learnings');
-const T = require('./tasks');
 const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
 const J = require('./judgment-ledger');
@@ -35,10 +34,6 @@ const R = require('./recheck');
 const TI = require('./task-issues');
 
 const execFileP = promisify(execFile);
-
-const TASKS_REPO_FILE = 'tools/autopilot/tasks.json';
-const TASKS_LOCAL_FILE = 'tmp/autopilot-tasks.local.json';
-const TASKS_STATE_FILE = 'tmp/autopilot-tasks-state.json';
 
 /** タスクを同時にいくつ走らせるか（Issue の worker とは別に数える） */
 const DEFAULT_TASK_CONCURRENCY = 1;
@@ -61,7 +56,7 @@ function writeJson(file, obj) {
 function lt(state) {
     if (!state.learnTasks) {
         state.learnTasks = {
-            taskRuns: new Map(), forced: [], learningsBusy: null, lastLearningsError: null,
+            taskRuns: new Map(), recheckWaiting: [], learningsBusy: null, lastLearningsError: null,
         };
     }
     return state.learnTasks;
@@ -451,91 +446,17 @@ async function continueLearningsReview(cfg, state, log, deps = {}) {
 
 // ---------------------------------------------------------------- タスク
 
-function loadTasks(root) {
-    const repo = readJson(path.join(root, TASKS_REPO_FILE), { tasks: [] });
-    const local = readJson(path.join(root, TASKS_LOCAL_FILE), { tasks: [] });
-    return T.mergeTaskDefs((repo && repo.tasks) || [], (local && local.tasks) || []);
-}
-
-/** モニターで作ったタスクを手元の定義に足す（同じ id は置きかえ） */
-function addLocalTask(root, task) {
-    const file = path.join(root, TASKS_LOCAL_FILE);
-    const cur = readJson(file, { tasks: [] }) || { tasks: [] };
-    const tasks = (cur.tasks || []).filter((t) => t.id !== task.id);
-    tasks.push(task);
-    writeJson(file, { ...cur, tasks });
-}
-
-function loadTaskState(root) {
-    return readJson(path.join(root, TASKS_STATE_FILE), {}) || {};
-}
-
-function saveTaskState(root, st) {
-    writeJson(path.join(root, TASKS_STATE_FILE), st);
-}
-
 function tasksResponse(cfg, state) {
-    const root = rootOf(cfg);
-    const { tasks, invalid } = loadTasks(root);
     const s = lt(state);
     return {
-        // まだ tick が見ていない新しい定義も「次の実行」を出せるよう、記録には書かずに種を足して見せる
-        tasks: T.taskRows(tasks, T.seedTaskState(tasks, loadTaskState(root), cfg.now()).state, { running: [...s.taskRuns.keys()], forced: s.forced }),
-        invalid,
-        // 確かめ直しを待つ Issue と次の日（組み込みのタスク recheck が前の回に残したもの・#4299）
-        rechecks: rechecksFromTaskState(tasks, loadTaskState(root)),
+        // 確かめ直しを待つ Issue と次の日（組みこみのタスク recheck の前の回の結果・#4299）。再起動のあとは次の回まで空
+        rechecks: s.recheckWaiting,
         // Kind=Task の Issue（#4644）。task-issues-io.js が tick で読んだ控えから作る（ここでは GitHub に触らない）
         issues: [...((s.taskIssues && s.taskIssues.facts.values()) || [])]
             .map((f) => TI.taskIssueRow(f, { running: s.taskRuns.has(TI.taskRunKey(f.issue)) })),
         // 起動して最初の tick が済むまで、`issues` の空は「無い」を意味しない（#4647）
         issuesReady: Boolean(s.taskIssues && s.taskIssues.ready),
     };
-}
-
-/**
- * タスクの記録から、確かめ直しを待つ一覧を取り出す。組み込みの recheck のタスクが無ければ空。
- * @returns {object[]}
- */
-function rechecksFromTaskState(tasks, st) {
-    const def = (tasks || []).find((t) => t && t.builtin === 'recheck');
-    const rows = def && st && st[def.id] && st[def.id].recheckWaiting;
-    return Array.isArray(rows) ? rows : [];
-}
-
-/**
- * 時刻が来たタスク・「いま実行」を押されたタスクを worker で実行する（tick から呼ぶ・fire-and-forget）。
- * pause 中は tick が先に return するので呼ばれない。
- */
-async function applyDueTasks(cfg, state, log, deps = {}) {
-    const root = rootOf(cfg);
-    const s = lt(state);
-    const { tasks, invalid } = loadTasks(root);
-    for (const bad of invalid) log(`task ${bad.id}: 定義が正しくないので飛ばします（${bad.errors.join('; ')}）`);
-    const seeded = T.seedTaskState(tasks, loadTaskState(root), cfg.now());
-    if (seeded.changed) saveTaskState(root, seeded.state);
-    const picks = T.dueTasks(tasks, seeded.state, {
-        nowMs: cfg.now(), running: [...s.taskRuns.keys()], forced: s.forced,
-        limit: cfg.taskConcurrency || DEFAULT_TASK_CONCURRENCY,
-    });
-    // 並列の計画（scheduler.js）: Issue の worker と同じ上限（全体・重い・空きメモリ）に数える。
-    // 枠が無ければ始めない（「いま実行」は forced に残り、次の tick で試す）
-    let allowed = picks;
-    if (deps.planSlots && picks.length) {
-        const ok = new Set(deps.planSlots(picks.map((pk) => ({
-            issue: `task:${pk.id}`, weight: T.taskWeight(tasks.find((t) => t.id === pk.id)),
-        }))));
-        allowed = picks.filter((pk) => ok.has(`task:${pk.id}`));
-    }
-    const started = [];
-    for (const pick of allowed) {
-        const def = tasks.find((t) => t.id === pick.id);
-        s.forced = s.forced.filter((id) => id !== pick.id);
-        const p = runTask(def, pick.reason, cfg, state, log, deps);
-        s.taskRuns.set(def.id, { since: cfg.now(), reason: pick.reason, session: `autopilot-task-${def.id}`, weight: T.taskWeight(def), promise: p });
-        started.push(pick.id);
-        if (deps.await) await p;
-    }
-    return started;
 }
 
 /** 何度も使う worktree は、変更が残っていなければ最新の develop にそろえて始める */
@@ -550,155 +471,123 @@ async function alignToDevelop(cwd, name, log, deps = {}) {
     } catch (e) { log(`${name}: develop へそろえられませんでした（続けます）: ${e.message}`); }
 }
 
-async function runTask(def, reason, cfg, state, log, deps = {}) {
-    const root = rootOf(cfg);
-    const s = lt(state);
-    const startedAt = cfg.now();
-    let outcome = 'failed';
-    let summary = null;
-    log(`task ${def.id}: 実行します（${reason === 'forced' ? 'いま実行' : '予定の時刻'}）`);
-    let extra = null;
-    try {
-        if (def.builtin) {
-            // 組み込みのタスクは worker を起こさずに daemon が行う（#3355）
-            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, { daemonState: state, ...deps }, state);
-            outcome = r.signal;
-            summary = r.summary;
-            extra = r.record;
-            return;
-        }
-        const promptRel = `tmp/autopilot-task-${def.id}.md`;
-        const r = await runDetachedWorker({
-            key: `task-${def.id}`, phase: 'task', skill: 'autopilot-task', cfg, log, state,
-            env: { AUTOPILOT_TASK_ID: def.id, AUTOPILOT_TASK_PROMPT_FILE: promptRel },
-            prepare: async (cwd) => {
-                await alignToDevelop(cwd, `task ${def.id}`, log, deps);
-                const text = def.prompt
-                    ? def.prompt
-                    : fs.readFileSync(path.join(cwd, def.promptFile), 'utf8');
-                fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
-                fs.writeFileSync(path.join(cwd, promptRel), `# タスク: ${def.title}\n\n${text}\n`);
-            },
-        }, deps);
-        if (!r.ok) throw new Error(r.reason);
-        outcome = r.result.signal;
-        summary = r.result.summary || r.result.reason || r.result.error || null;
-    } catch (e) {
-        summary = sanitizeForSurface(e.message || String(e), 300);
-    } finally {
-        const st = loadTaskState(root);
-        st[def.id] = T.recordTaskRun(st[def.id], { def, reason, startedAt, endedAt: cfg.now(), outcome, summary });
-        if (extra) st[def.id] = { ...st[def.id], ...extra };
-        saveTaskState(root, st);
-        s.taskRuns.delete(def.id);
-        log(`task ${def.id}: ${outcome}${summary ? ` — ${summary}` : ''}`);
-    }
+/**
+ * 組みこみのタスクを daemon の中で行う（#3355）。どれも何度動かしても同じ結果になる（その月・その週の Issue があれば作らない など）。
+ * @param {string} name tasks.js の BUILTIN_TASKS
+ * @param {object} cfg
+ * @param {object} state daemon の状態
+ * @param {function} log
+ * @param {object} [deps]
+ * @returns {Promise<{signal: string, summary: string}>}
+ */
+async function runBuiltinTask(name, cfg, state, log, deps = {}) {
+    if (name === 'credential-expiry') return runCredentialExpiryCheck(cfg, log, deps);
+    if (name === 'judgment-check') return runJudgmentCheck(cfg, log, deps);
+    if (name === 'seo-monthly') return runSeoMonthly(cfg, log, deps);
+    if (name === 'weekly-x-post') return runWeeklyXPost(cfg, log, deps);
+    if (name === 'recheck') return runRecheck(cfg, state, log, deps);
+    return { signal: 'error', summary: `unknown builtin: ${name}` };
 }
 
 /**
- * 組み込みのタスクを daemon の中で行う（#3355）。
- * @returns {Promise<{signal: string, summary: string, record?: object}>} record はタスクの記録に足す値
+ * 組みこみのタスクが前に作った Issue の候補を探す（#4646）。開いた人間待ちの一覧（search の索引の遅れを補う）と、
+ * 題の search（閉じた・🙋 を外したものも含む）の両方を使い、片方が落ちてももう片方で探す。
+ * @param {object} io
+ * @param {object} cfg
+ * @param {{name: string, phrase: string, assignee?: string}} q phrase はその種類のどの題にも入る句。assignee は一覧を絞る担当
+ * @param {function} log
+ * @returns {Promise<object[]|null>} 両方とも落ちたら null（作るか・やめるかは呼び出し側が決める）
  */
-async function runBuiltinTask(def, cfg, prevState, log, deps = {}, state = {}) {
-    if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
-    if (def.builtin === 'judgment-check') return runJudgmentCheck(cfg, prevState, log, deps);
-    if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
-    if (def.builtin === 'weekly-x-post') return runWeeklyXPost(def, cfg, prevState, log, deps);
-    if (def.builtin === 'recheck') return runRecheck(def, cfg, state, log, deps);
-    return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
+async function findCandidates(io, cfg, q, log) {
+    const lookups = [
+        ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL, assignee: q.assignee }, await io.readToken())],
+        [`題が「${q.phrase}」の Issue`, async () => io.searchIssuesByTitle(cfg.repo, q.phrase, await io.readToken())],
+    ];
+    const out = [];
+    let failed = 0;
+    for (const [what, fn] of lookups) {
+        try {
+            out.push(...((await fn()) || []));
+        } catch (e) {
+            failed += 1;
+            log(`task ${q.name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+    }
+    return failed === lookups.length ? null : out;
 }
 
 /**
  * 鍵と読むだけの PAT の期限を確かめ、残りが 14 日を切ったら人間待ちの Issue を出す（#3355）。
- * 判断は credentials.js の `credentialAlertPlan`。Issue を作る・Project に入れる・🙋 を付けるのは daemon
- * （単一ライター）。前の知らせの記録はタスクの記録（`tmp/autopilot-tasks-state.json`）の `credentialAlert` に持つ。
+ * 判断は credentials.js の `credentialAlertPlan`。Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。
+ * 前の知らせは、Bot が作った開いた Issue と、その中の目印（どの対象をどの段まで知らせたか）から読み戻す（#4646）。
  * 開発者ごとに daemon が動くので、それぞれが自分の環境の鍵と PAT だけを見る。
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
- * @param {object} prevState このタスクの前の記録
  * @param {function} log
  * @param {object} [deps] テスト用（collect / io）
  */
-async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
+async function runCredentialExpiryCheck(cfg, log, deps = {}) {
     const io = { ...project, ...(deps.io || {}) };
+    const name = 'task credential-expiry';
     const collect = deps.collectCredentialExpiry || credentialsIo.collectCredentialExpiry;
     const report = await collect({ env: process.env, nowMs: cfg.now() }, { gh: deps.credentialGh || credentialsIo.projectGh });
-    const prev = (prevState && prevState.credentialAlert) || null;
-    let issueOpen = false;
-    if (prev && Number.isInteger(prev.issue)) {
-        try {
-            issueOpen = (await io.getIssueMeta(cfg.repo, prev.issue, await io.readToken())).state === 'OPEN';
-        } catch (e) {
-            // 確かめられないときは開いているとみなす（二重に Issue を作らない側に倒す）
-            issueOpen = true;
-            log(`task credential-expiry-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
-        }
-    }
-    let plan = C.credentialAlertPlan(report, prev, { issueOpen, assignee: cfg.assignee });
+    const opts = { assignee: cfg.assignee };
+    let plan = C.credentialAlertPlan(report, null, opts);
     if (plan.action === 'create') {
-        // 記録が消えた・前の Issue が閉じたときも、同じ担当の開いた人間待ちの Issue があれば作らない（二重にしない）
-        let found = null;
-        try {
-            found = C.pickCredentialAlertIssue(await io.listOpenIssuesByLabel(cfg.repo,
-                { label: HITL_LABEL, assignee: cfg.assignee || undefined }, await io.readToken()), cfg.assignee);
-        } catch (e) {
-            // 探せなくても知らせは止めない（週 1 回なので、逃すと次は 7 日後になる）
-            log(`task credential-expiry-check: 開いた Issue を探せませんでした（作ります）: ${sanitizeForSurface(e.message, 200)}`);
-        }
-        if (found != null) {
-            plan = C.credentialAlertPlan(report, { issue: found, stage: plan.stage, ids: plan.record.ids },
-                { issueOpen: true, assignee: cfg.assignee });
-            log(`task credential-expiry-check: 開いた人間待ちの Issue #${found} があるので作りません`);
+        const candidates = await findCandidates(io, cfg,
+            { name: 'credential-expiry', phrase: C.CREDENTIAL_ALERT_SEARCH_PHRASE, assignee: cfg.assignee || undefined }, log);
+        // 探せなくても知らせは止めない（週 1 回なので、逃すと次は 7 日後になる）
+        if (!candidates) log(`${name}: 開いた Issue を探せませんでした（作ります）`);
+        const issue = C.pickCredentialAlertIssue(candidates, cfg.assignee);
+        if (issue != null) {
+            const token = await io.readToken();
+            const [meta, comments] = [await io.getIssueMeta(cfg.repo, issue, token), await io.listIssueComments(cfg.repo, issue, token)];
+            plan = C.credentialAlertPlan(report, { issue, notices: C.credentialNotices(meta.body, comments) }, opts);
         }
     }
-    let record = plan.record;
     if (plan.action === 'create') {
         const token = await io.botToken();
         const number = await io.createIssue(cfg.repo, {
             title: plan.title, body: plan.body, labels: [HITL_LABEL],
             assignees: cfg.assignee ? [cfg.assignee] : [],
         }, token);
-        record = { ...plan.record, issue: number };
         try {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
             await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, C.credentialAlertIntents(), token);
         } catch (e) {
-            log(`task credential-expiry-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+            log(`${name}: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
         }
-        log(`task credential-expiry-check: 人間待ちの Issue #${number} を作りました`);
+        log(`${name}: 人間待ちの Issue #${number} を作りました`);
     } else if (plan.action === 'comment') {
         await io.postIssueComment(cfg.repo, plan.issue, plan.comment, await io.botToken());
-        log(`task credential-expiry-check: #${plan.issue} にコメントを足しました（${plan.stage}）`);
+        log(`${name}: #${plan.issue} にコメントを足しました（${plan.stage}）`);
     }
     const summary = C.credentialSummary(report, plan);
-    return { signal: 'done', summary, record: { credentialAlert: record } };
+    return { signal: 'done', summary };
 }
 
 /**
  * AI の迷った判断・見送りの台帳（main checkout の `tmp/autopilot-judgments.jsonl`）がたまったら、確かめの Issue を作り、
  * 鍵ごとの質問をモニターの「答える」に出す（#4281）。判断は judgment-ledger.js の `judgmentCheckPlan`。
- * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。前の確かめは記録の `judgmentCheck` に持ち、
- * その Issue が開いているあいだは次を出さない（人間に同じことを重ねて聞かない）。聞いた判断は台帳に印（`asked`）を足して数えない。
+ * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。前の確かめの Issue は Bot の目印から見つけ直し、
+ * 開いているあいだは次を出さない（人間に同じことを重ねて聞かない）。聞いた判断は台帳に印（`asked`）を足して数えない。
  * 人間が答えて 🙋 を外すと、worker が答えを手本の文書（`JUDGMENT_PERSONA_DOC`）に書いて PR にする（Issue の本文の手順）。
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now, repoRoot }
- * @param {object} prevState このタスクの前の記録
  * @param {function} log
- * @param {object} [deps] テスト用（io / recordQuestions）。daemonState は runTask が渡す daemon の状態（質問の置き場）
+ * @param {object} [deps] テスト用（io / recordQuestions）。daemonState は task-issues-io.js が渡す daemon の状態（質問の置き場）
  */
-async function runJudgmentCheck(cfg, prevState, log, deps = {}) {
+async function runJudgmentCheck(cfg, log, deps = {}) {
     const io = { ...project, ...(deps.io || {}) };
     const root = rootOf(cfg);
     const entries = judgmentIo.readJudgments(root);
-    const prev = (prevState && prevState.judgmentCheck) || null;
-    let issueOpen = false;
-    if (prev && Number.isInteger(prev.issue)) {
-        try {
-            issueOpen = (await io.getIssueMeta(cfg.repo, prev.issue, await io.readToken())).state === 'OPEN';
-        } catch (e) {
-            issueOpen = true; // 確かめられないときは開いているとみなす（二重に聞かない側に倒す）
-            log(`task judgment-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
-        }
+    const opts = { assignee: cfg.assignee };
+    let plan = J.judgmentCheckPlan(entries, opts);
+    if (plan.action === 'create') {
+        const candidates = await findCandidates(io, cfg,
+            { name: 'judgment-check', phrase: J.JUDGMENT_CHECK_SEARCH_PHRASE, assignee: cfg.assignee || undefined }, log);
+        // 平日は毎日動くので、探せないときは聞かずに次の回へ（二重に聞かない側に倒す）
+        if (!candidates) return { signal: 'error', summary: '前の確かめの Issue を探せなかったので、聞かずに次の回に回す' };
+        plan = J.judgmentCheckPlan(entries, { ...opts, openIssue: J.pickJudgmentCheckIssue(candidates, cfg.assignee) });
     }
-    const plan = J.judgmentCheckPlan(entries, prev, { issueOpen });
     if (plan.action === 'wait') return { signal: 'done', summary: `確かめの #${plan.issue} の答え待ち（まだ聞いていない判断 ${plan.pending} 件）` };
     if (plan.action === 'none') return { signal: 'done', summary: `まだ聞くほどたまっていない（まだ聞いていない判断 ${plan.pending} 件）` };
     const token = await io.botToken();
@@ -725,52 +614,29 @@ async function runJudgmentCheck(cfg, prevState, log, deps = {}) {
         log(`task judgment-check: #${number} に質問を出せませんでした: ${sanitizeForSurface(e.message, 200)}`);
     }
     log(`task judgment-check: 確かめの Issue #${number} を作りました（${plan.keys.join(', ')}）`);
-    return { signal: 'done', summary: `確かめの Issue #${number} を作った（${plan.keys.join('・')}）`, record: { judgmentCheck: { issue: number, keys: plan.keys } } };
+    return { signal: 'done', summary: `確かめの Issue #${number} を作った（${plan.keys.join('・')}）` };
 }
 
 /**
  * その月の「SEO の月次」の人間待ちの Issue を作る（#4238）。判断は seo-monthly.js の `seoMonthlyPlan`。
- * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。月ごとの Issue の番号は
- * タスクの記録（`tmp/autopilot-tasks-state.json`）の `seoMonthly` に持つ。記録が無いときは、Bot が作った
- * その月の Issue を目印か題で探す。開いた人間待ちの一覧に加えて、題の search で閉じた・🙋 を外したものも探す
- * （開発者ごとに daemon が動いても、月に 1 つにするため担当で絞らない・#4244）。
- * @param {object} def タスクの定義（ログの名前に使う）
+ * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。手元に記録は持たず、Bot が作ったその月の Issue を
+ * 目印か題で探す（閉じた・🙋 を外したものも。月に 1 つにするため担当で絞らない・#4244・#4646）。
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
- * @param {object} prevState このタスクの前の記録
  * @param {function} log
  * @param {object} [deps] テスト用（io）
- * @returns {Promise<{signal: string, summary: string, record: {seoMonthly: object}}>}
+ * @returns {Promise<{signal: string, summary: string}>}
  */
-async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
+async function runSeoMonthly(cfg, log, deps = {}) {
     const io = { ...project, ...(deps.io || {}) };
-    const name = `task ${def.id}`;
-    const prev = (prevState && prevState.seoMonthly) || null;
+    const name = 'task seo-monthly';
     const nowMs = cfg.now();
-    let plan = SEO.seoMonthlyPlan(nowMs, prev);
-    if (plan.action === 'create') {
-        // 開いた人間待ちの一覧（search の索引の遅れを補う）と、閉じた・🙋 を外したものも含む search の両方で探す（#4244）。
-        // どちらかが落ちても、もう片方で探す。両方とも落ちたら作る（月 1 回なので、逃すと次は来月になる）
-        const candidates = [];
-        const lookups = [
-            ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken())],
-            ['題が月次の Issue', async () => io.searchIssuesByTitle(cfg.repo, SEO.SEO_MONTHLY_SEARCH_PHRASE, await io.readToken())],
-        ];
-        let failed = 0;
-        for (const [what, fn] of lookups) {
-            try {
-                candidates.push(...((await fn()) || []));
-            } catch (e) {
-                failed += 1;
-                log(`${name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
-            }
-        }
-        if (failed === lookups.length) log(`${name}: その月の Issue を探せませんでした（作ります）`);
-        plan = SEO.seoMonthlyPlan(nowMs, prev, {
-            issue: SEO.findSeoMonthlyIssue(candidates, plan.month),
-            prevIssue: SEO.findSeoMonthlyIssue(candidates, SEO.previousMonthKey(plan.month)),
-        });
-    }
-    let record = plan.record;
+    const month = SEO.seoMonthKey(nowMs);
+    const candidates = await findCandidates(io, cfg, { name: 'seo-monthly', phrase: SEO.SEO_MONTHLY_SEARCH_PHRASE }, log);
+    if (!candidates) log(`${name}: その月の Issue を探せませんでした（作ります）`); // 月 1 回なので、逃すと次は来月になる
+    const plan = SEO.seoMonthlyPlan(nowMs, {
+        issue: SEO.findSeoMonthlyIssue(candidates, month),
+        prevIssue: SEO.findSeoMonthlyIssue(candidates, SEO.previousMonthKey(month)),
+    });
     let number = plan.issue;
     if (plan.action === 'create') {
         const token = await io.botToken();
@@ -778,7 +644,6 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
             title: plan.title, body: plan.body, labels: [HITL_LABEL],
             assignees: cfg.assignee ? [cfg.assignee] : [],
         }, token);
-        record = SEO.recordSeoMonthlyIssue(plan.record, plan.month, number);
         try {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
             await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, SEO.seoMonthlyIntents(), token);
@@ -787,47 +652,26 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
         }
         log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.month}）`);
     }
-    return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number), record: { seoMonthly: record } };
+    return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number) };
 }
 
 /**
  * その週の「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（#4420）。判断は weekly-x-post.js の
- * `weeklyXPostPlan`。週ごとの Issue の番号はタスクの記録の `weeklyXPost` に持つ。記録が無いときは、SEO の月次と同じく
- * 開いた人間待ちの一覧と題の search の両方で、Bot が作ったその週の Issue を探す（担当で絞らない）。
+ * `weeklyXPostPlan`。その週の Issue の探し方は SEO の月次と同じ（手元に記録は持たない・担当で絞らない）。
  * 作るときだけ、先週 develop にマージした PR を読み（読み取りのトークン）、材料と文案を本文に入れる。
  * PR を読めなくても、決まった文案で作る（週 1 回なので逃さない）。Issue を作る・Project に入れるのは daemon（単一ライター）。
- * @param {object} def タスクの定義（ログの名前に使う）
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
- * @param {object} prevState このタスクの前の記録
  * @param {function} log
  * @param {object} [deps] テスト用（io）
- * @returns {Promise<{signal: string, summary: string, record: {weeklyXPost: object}}>}
+ * @returns {Promise<{signal: string, summary: string}>}
  */
-async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
+async function runWeeklyXPost(cfg, log, deps = {}) {
     const io = { ...project, ...(deps.io || {}) };
-    const name = `task ${def.id}`;
-    const prev = (prevState && prevState.weeklyXPost) || null;
+    const name = 'task weekly-x-post';
     const nowMs = cfg.now();
-    let plan = WX.weeklyXPostPlan(nowMs, prev);
-    if (plan.action === 'create') {
-        const candidates = [];
-        const lookups = [
-            ['開いた人間待ちの Issue', async () => io.listOpenIssuesByLabel(cfg.repo, { label: HITL_LABEL }, await io.readToken())],
-            ['題が「今週のスモウルビー」の Issue', async () => io.searchIssuesByTitle(cfg.repo, WX.WEEKLY_X_POST_SEARCH_PHRASE, await io.readToken())],
-        ];
-        let failed = 0;
-        for (const [what, fn] of lookups) {
-            try {
-                candidates.push(...((await fn()) || []));
-            } catch (e) {
-                failed += 1;
-                log(`${name}: ${what}を探せませんでした: ${sanitizeForSurface(e.message, 200)}`);
-            }
-        }
-        if (failed === lookups.length) log(`${name}: その週の Issue を探せませんでした（作ります）`);
-        plan = WX.weeklyXPostPlan(nowMs, prev, { issue: WX.findWeeklyXPostIssue(candidates, plan.week) });
-    }
-    let record = plan.record;
+    const candidates = await findCandidates(io, cfg, { name: 'weekly-x-post', phrase: WX.WEEKLY_X_POST_SEARCH_PHRASE }, log);
+    if (!candidates) log(`${name}: その週の Issue を探せませんでした（作ります）`);
+    const plan = WX.weeklyXPostPlan(nowMs, { issue: WX.findWeeklyXPostIssue(candidates, WX.weeklyXPostWeekKey(nowMs)) });
     let number = plan.issue;
     if (plan.action === 'create') {
         let material = null;
@@ -845,7 +689,6 @@ async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
         number = await io.createIssue(cfg.repo, {
             title, body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
         }, token);
-        record = WX.recordWeeklyXPostIssue(plan.record, plan.week, number);
         try {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
             await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, WX.weeklyXPostIntents(), token);
@@ -854,7 +697,7 @@ async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
         }
         log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.week} の週）`);
     }
-    return { signal: 'done', summary: WX.weeklyXPostSummary(plan, number), record: { weeklyXPost: record } };
+    return { signal: 'done', summary: WX.weeklyXPostSummary(plan, number) };
 }
 
 /**
@@ -863,16 +706,15 @@ async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
  * 本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue（検索の API 1 回）の重なり。コメント（目印）は本文の日が来たものだけ読む。
  * 書くのは daemon（単一ライター）: 目印付きのコメント・Status（Sprint Backlog へ。開いた PR があれば Blocked へ・#4313）・🙋。worker は結果を返すだけ。
  * 信用しない書き手の Issue は、本文の条件を worker に渡さずに飛ばす（#2901）。
- * @param {object} def タスクの定義
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
  * @param {object} state daemon の状態（`itemsCache` と、続けて失敗した回数 `learnTasks.recheckFailures`）
  * @param {function} log
  * @param {object} [deps] テスト用（io・runWorker）と worker の起動（workerCommand）
  * @returns {Promise<{signal: string, summary: string}>}
  */
-async function runRecheck(def, cfg, state, log, deps = {}) {
+async function runRecheck(cfg, state, log, deps = {}) {
     const io = { ...project, ...(deps.io || {}) };
-    const name = `task ${def.id}`;
+    const name = 'task recheck';
     const nowMs = cfg.now();
     const s = lt(state);
     if (!s.recheckFailures) s.recheckFailures = new Map();
@@ -882,8 +724,7 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
     const byIssue = new Map(items
         .filter((it) => it && !isTaskItem(it) && R.RECHECK_STATUSES.includes(it.status) && ownsItem(it, cfg.assignee))
         .map((it) => [it.issue, it]));
-    // 確かめ直しを待つ Issue と次の日（モニターのタスクの欄に出す・#4299）。タスクの記録に残す
-    if (!byIssue.size) return { signal: 'done', summary: R.recheckSummary([]), record: { recheckWaiting: [] } };
+    if (!byIssue.size) { s.recheckWaiting = []; return { signal: 'done', summary: R.recheckSummary([]) }; }
     const readTok = await io.readToken();
     const found = await io.searchOpenIssuesByText(cfg.repo, 'autopilot-recheck', readTok);
     const candidates = [];
@@ -958,7 +799,9 @@ async function runRecheck(def, cfg, state, log, deps = {}) {
                 : { ...c.schedule, active: false };
         }
     }
-    return { signal: 'done', summary: R.recheckSummary(results), record: { recheckWaiting: R.recheckWaitingList(waiting) } };
+    // 確かめ直しを待つ Issue と次の日（モニターのタスクの欄に出す・#4299）。次の回に作り直せるので、メモリにだけ控える（#4646）
+    s.recheckWaiting = R.recheckWaitingList(waiting);
+    return { signal: 'done', summary: R.recheckSummary(results) };
 }
 
 /**
@@ -1037,31 +880,19 @@ function handleLearnTasksHttp(req, res, url, ctx) {
         return true;
     }
     if (req.method === 'GET' && p === '/tasks') { send(200, tasksResponse(cfg, state)); return true; }
-    if (req.method === 'POST' && p === '/tasks/run') {
-        const id = url.searchParams.get('id') || '';
-        const { tasks } = loadTasks(root);
-        if (!tasks.some((t) => t.id === id)) { send(404, { error: 'no such task', id }); return true; }
-        const s = lt(state);
-        if (!s.forced.includes(id)) s.forced.push(id);
-        // tick を待たずにすぐ始める（pause 中は積むだけで、再開したら走る）
-        if (!state.paused && !state.booting) applyDueTasks(cfg, state, log, deps).catch((e) => log(`task run error: ${e.message}`));
-        send(200, { queued: id });
-        return true;
-    }
     if (req.method === 'GET' && p === '/tasks/log') {
         const id = url.searchParams.get('id') || '';
         const r = lt(state).taskRuns.get(id);
         res.writeHead(r ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8' });
-        res.end(r && ctx.capture ? ctx.capture(r.session) : `タスク ${id} は実行中ではありません`);
+        // 組みこみのタスクは daemon の中で動くので、見せる画面が無い
+        if (r && !r.session) res.end('組みこみのタスクは autopilot の中で動くので、worker の画面はありません。daemon のログを見てください。');
+        else res.end(r && ctx.capture ? ctx.capture(r.session) : `タスク ${id} は実行中ではありません`);
         return true;
     }
     return false;
 }
 
 module.exports = {
-    TASKS_REPO_FILE,
-    TASKS_LOCAL_FILE,
-    TASKS_STATE_FILE,
     listLearnings,
     addLearning,
     readPrRecord,
@@ -1072,17 +903,8 @@ module.exports = {
     runLearningsReviewRound,
     startLearningsPr,
     checkLearningsPr,
-    loadTasks,
-    addLocalTask,
-    loadTaskState,
     tasksResponse,
-    applyDueTasks,
-    runTask,
     runBuiltinTask,
-    runCredentialExpiryCheck,
-    runJudgmentCheck,
-    runSeoMonthly,
-    runRecheck,
     runDetachedWorker,
     alignToDevelop,
     learnTasksState: lt,

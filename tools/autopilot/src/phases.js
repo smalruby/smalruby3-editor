@@ -6012,7 +6012,7 @@ module.exports = {
     questionsHoldMarker,
     pendingMonitorQuestions,
     questionsHoldPlan,
-    renderMonitorQuestionsComment, assistToQuestions, ASSIST_QUESTION_ID, ASSIST_KIND_LABELS,
+    renderMonitorQuestionsComment, assistToQuestions, ASSIST_QUESTION_ID, ASSIST_KIND_LABELS, HOST_CHECKOUT_PREFIX,
     planMonitorQuestionsComment,
     normalizeAskInput,
     normalizeQuestionsRegistration,

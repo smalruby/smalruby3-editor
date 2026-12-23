@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT (see tools/autopilot/LICENSE)
+'use strict';
+/**
+ * autopilot-tasks-to-issues — 組みこみのタスクと手元の古い定義を、Issue（Kind=Task）へ移す（#4646）。
+ *
+ *   tools/autopilot/bin/autopilot-tasks-to-issues [--assignee <login>]            # dry-run。作る題と本文を出す
+ *   tools/autopilot/bin/autopilot-tasks-to-issues [--assignee <login>] --apply    # 組みこみのタスクの Issue を作る
+ *   tools/autopilot/bin/autopilot-tasks-to-issues ... --apply --local             # 手元の自作のタスクも移す（公開の Issue になる）
+ *
+ * --assignee の既定は環境変数 AUTOPILOT_ASSIGNEE。ほかに --owner / --project / --repo / --port（daemon・既定 8787）/ --root。
+ * 何度流しても、もうある Issue は作らない。ゴーサイン（🙋）を聞くのは daemon。
+ */
+const path = require('path');
+const { mainRootOf } = require('../src/fyi-skips-io');
+const { migrateTasks } = require('../src/builtin-tasks-io');
+
+const o = {
+    owner: 'smalruby', project: 4, repo: 'smalruby/smalruby3-editor',
+    assignee: process.env.AUTOPILOT_ASSIGNEE || null, port: Number(process.env.AUTOPILOT_PORT) || 8787,
+};
+const argv = process.argv.slice(2);
+while (argv.length) {
+    const a = argv.shift();
+    const key = a.replace(/^--/, '');
+    if (a === '--apply' || a === '--local') o[key] = true;
+    else if (['--assignee', '--owner', '--repo', '--root'].includes(a) && argv.length) o[key] = argv.shift();
+    else if (['--project', '--port'].includes(a) && argv.length) o[key] = Number(argv.shift());
+    else { process.stderr.write(`autopilot-tasks-to-issues: 分からない引数: ${a}（使い方はこのファイルの頭）\n`); process.exit(2); }
+}
+o.root = o.root ? path.resolve(o.root) : mainRootOf(process.cwd());
+o.nowMs = Date.now();
+
+migrateTasks(o, { out: (l) => process.stdout.write(`${l}\n`) })
+    .then((r) => { process.exitCode = r.ok ? 0 : 1; })
+    .catch((e) => { process.stderr.write(`autopilot-tasks-to-issues: ${e.message}\n`); process.exitCode = 1; });

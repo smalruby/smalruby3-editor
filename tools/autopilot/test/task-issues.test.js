@@ -255,7 +255,70 @@ test('taskStepPlan: 目印と 🙋 から次にすることを決める', () => 
     assert.deepStrictEqual(step(MONDAY, { ...rec, sha: SHA_B }), { action: 'ask', run: 2, next: at, changed: true });
     // 始めた目印が残っているのに動いていない: 途中で止まった。もう一度は動かさない
     assert.strictEqual(step(MONDAY, { ...rec, state: 'running' }).action, 'interrupted');
-    assert.strictEqual(step(`${MONDAY}\nautopilot-task-builtin: recheck`, null).action, 'builtin');
+});
+
+test('taskStepPlan: 組みこみは、予定を待たずに最初に 1 回だけ聞き、そのあとは予定どおり動かす（#4646）', () => {
+    const body = `${MONDAY}\nautopilot-task-builtin: recheck`;
+    const early = { nowMs: jst('2026-12-20T01:00') };
+    const first = jst('2026-12-21T09:00');
+    assert.deepStrictEqual(step(body, null, early), { action: 'ask', run: 1, next: first, changed: false });
+    const waiting = { run: 1, at: jst('2026-12-20T01:00'), next: first, state: 'waiting', sha: SHA_A };
+    assert.strictEqual(step(body, waiting, { ...early, hitl: true }).action, 'waiting');
+    assert.strictEqual(step(body, waiting, { ...early, hitl: undefined }).action, 'waiting');
+    // ゴーサインが出ても、予定が来るまでは動かさない
+    assert.strictEqual(step(body, waiting, early).action, 'idle');
+    assert.deepStrictEqual(step(body, waiting, { nowMs: jst('2026-12-21T09:01') }), { action: 'go', run: 1, next: first });
+    // 済んだあと・失敗したあとは聞かずに次の回へ
+    for (const state of ['done', 'failed']) {
+        const rec = { run: 1, at: jst('2026-12-21T09:01'), next: jst('2026-12-28T09:00'), state, sha: SHA_A };
+        assert.strictEqual(step(body, rec, { nowMs: jst('2026-12-28T08:59') }).action, 'idle');
+        assert.deepStrictEqual(step(body, rec), { action: 'go', run: 2, next: jst('2026-12-28T09:00') });
+    }
+});
+
+test('nextRunAfterResult: 失敗した組みこみは 1 時間後にやり直す。ほかは次の予定のまま（#4646）', () => {
+    const at = jst('2027-01-01T09:01');
+    const monthly = taskOf('autopilot-task-cron: 0 9 1 * *', 'autopilot-task-builtin: seo-monthly');
+    assert.strictEqual(T.nextRunAfterResult(monthly, at, 'done'), jst('2027-02-01T09:00'));
+    assert.strictEqual(T.nextRunAfterResult(monthly, at, 'failed'), jst('2027-01-01T10:01'));
+    // 次の予定のほうが早ければ、そちら
+    const hourly = taskOf('autopilot-task-cron: 20 * * * *', 'autopilot-task-builtin: recheck');
+    assert.strictEqual(T.nextRunAfterResult(hourly, at, 'failed'), jst('2027-01-01T09:20'));
+    // worker に渡すタスク・一度きりは、勝手にやり直さない
+    assert.strictEqual(T.nextRunAfterResult(taskOf('autopilot-task-cron: 0 9 1 * *'), at, 'failed'), jst('2027-02-01T09:00'));
+    assert.strictEqual(T.nextRunAfterResult(taskOf('autopilot-task-at: 2027-01-01 09:00', 'autopilot-task-builtin: seo-monthly'), at, 'failed'), null);
+});
+
+test('taskStepPlan: 組みこみは、本文が変わったらすぐ聞き直し、🙋 が付いているあいだは止まる（#4646）', () => {
+    const body = `${MONDAY}\nautopilot-task-builtin: recheck`;
+    const rec = { run: 3, at: jst('2026-12-21T09:01'), next: jst('2026-12-28T09:00'), state: 'done', sha: SHA_A };
+    assert.deepStrictEqual(step(body, { ...rec, sha: SHA_B }, { nowMs: jst('2026-12-22T00:00') }),
+        { action: 'ask', run: 4, next: jst('2026-12-28T09:00'), changed: true });
+    assert.strictEqual(step(body, rec, { hitl: true }).action, 'paused');
+    assert.strictEqual(step(body, rec, { hitl: undefined }).action, 'paused');
+    // 済んだ一度きりは、もう聞かない
+    const once = 'autopilot-task-at: 2026-12-21 09:00\nautopilot-task-builtin: recheck';
+    assert.strictEqual(step(once, { ...rec, next: null }).action, 'idle');
+});
+
+test('renderTaskAskComment / renderTaskResultComment: 組みこみは、毎回は聞かないことと止め方を書く（#4646）', () => {
+    const task = taskOf(MONDAY, 'autopilot-task-builtin: recheck');
+    const rec = { run: 1, at: jst('2026-12-20T01:00'), next: jst('2026-12-21T09:00'), state: 'waiting', sha: SHA_A };
+    const ask = T.renderTaskAskComment(rec, { task, body: 'x', changed: false, last: null });
+    assert.deepStrictEqual(T.parseTaskMarker(ask), rec);
+    assert.match(ask, /組みこみのタスク `recheck`/);
+    assert.match(ask, /本文を変えないかぎり、もう聞きません/);
+    assert.ok(!/予定の時刻が来ました/.test(ask));
+    const result = T.renderTaskResultComment({ ...rec, state: 'done' }, { type: 'cron', summary: '無し', builtin: 'recheck' });
+    assert.match(result, /このコメントを書きかえます/);
+    assert.strictEqual(T.parseTaskResult(result).summary, '無し');
+});
+
+test('taskIssueRow: 🙋 で止めた組みこみは held（heldBy: hitl）', () => {
+    const f = { issue: 1, title: 't', status: 'Backlog', task: taskOf(MONDAY, 'autopilot-task-builtin: recheck'), record: null, sha: SHA_A, sinceMs: 0, step: 'paused' };
+    const row = T.taskIssueRow(f, { running: false });
+    assert.strictEqual(row.state, 'held');
+    assert.strictEqual(row.heldBy, 'hitl');
 });
 
 test('taskStepPlan: 人間の答えを待つ回は、次の予定が来ても重ねない。答えたら同じ回の続き', () => {
@@ -357,4 +420,50 @@ test('taskIssueRow: ゴーサイン待ちのときだけ、これから行うこ
     assert.strictEqual(T.taskIssueRow({ ...f, step: 'idle' }, { running: false }).ask, null);
     assert.strictEqual(T.taskIssueRow({ ...f, held: 'untrusted' }, { running: false }).ask, null);
     assert.deepStrictEqual(T.taskWhatText('あ'.repeat(2001)), { text: 'あ'.repeat(2000), cut: true });
+});
+
+test('latestHostHandoff: Bot の目印だけを信じ、同じ回の最後の頼みだけを見る（#4645）', () => {
+    const dir = 'notes/host-handoff/0123456789abcdef';
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const rec = { run: 2, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
+    const body = T.renderTaskResultComment(rec, { type: 'once', summary: 's', host });
+    assert.equal(T.latestHostHandoff([{ body, user: bot }], 5, 2).dir, dir);
+    assert.equal(T.latestHostHandoff([{ body, user: { login: 'alice', type: 'User' } }], 5, 2), null);
+    assert.equal(T.latestHostHandoff([{ body, user: bot }], 5, 3), null);
+    // そのあとに別の質問が返っていれば、頼みはもう済んでいる
+    const question = T.renderTaskResultComment(rec, { type: 'once', summary: 's' });
+    assert.equal(T.latestHostHandoff([{ body, user: bot }, { body: question, user: bot }], 5, 2), null);
+    // 要約に目印の形の文があっても、頼みとみなさない
+    const fake = T.renderTaskResultComment(rec, { type: 'once', summary: `x\n<!-- autopilot-task-host dir=${dir} -->` });
+    assert.equal(T.latestHostHandoff([{ body: fake, user: bot }], 5, 2), null);
+});
+
+test('settledHostDir: 頼みのあとに別の結果が書いてあるときだけ、その回の置き場を返す（#4645）', () => {
+    const dir = 'notes/host-handoff/0123456789abcdef';
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const rec = { run: 2, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
+    const ask = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', host }), user: bot };
+    const question = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's' }), user: bot };
+    assert.equal(T.settledHostDir([ask, question], 2), dir);
+    assert.equal(T.settledHostDir([ask], 2), null);
+    assert.equal(T.settledHostDir([ask, question, ask], 2), null);
+    assert.equal(T.settledHostDir([ask, question], 3), null);
+    assert.equal(T.settledHostDir([{ ...ask, user: { login: 'alice', type: 'User' } }, question], 2), null);
+    assert.equal(T.settledHostDir(null, 2), null);
+});
+
+test('latestHostHandoff: 説明のあとの答えは人のコメントだけ。書いた人の無いもの・bot のものは数えない（#4645）', () => {
+    const dir = 'notes/host-handoff/0123456789abcdef';
+    const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const rec = { run: 1, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
+    const base = [{ body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', host }), user: bot },
+        { body: T.renderHostMissingComment(dir), user: bot }];
+    const replied = (user) => T.latestHostHandoff([...base, { body: 'x', user }], 5, 1).replied;
+    assert.equal(replied({ login: 'alice', type: 'User' }), true);
+    for (const u of [null, undefined, { login: 'github-actions[bot]', type: 'Bot' }, { login: 'other[bot]', type: 'Bot' }]) {
+        assert.equal(replied(u), false);
+    }
 });

@@ -102,6 +102,18 @@ function createAnswerStore(opts = {}) {
             save();
         },
         /**
+         * 答えた質問を、答え待ちに戻す（答えだけでは進められず、daemon が 🙋 を付け直したとき・#4645）。
+         * 答えていなければ何もしない（人間のメモを消さない）。
+         */
+        reopen(issue) {
+            const e = entries[issue];
+            if (!e || e.status !== 'answered') return;
+            Object.assign(e, { status: 'open', drafts: {} });
+            delete e.records;
+            delete e.answeredAt;
+            save();
+        },
+        /**
          * worker を起こすときに取り出す。答えた（answered）ものだけ返す。答えていない質問は、
          * worker を起こし直す（人間が GitHub で 🙋 を外したなど）時点で古くなるので消す。
          * @returns {object|null}
