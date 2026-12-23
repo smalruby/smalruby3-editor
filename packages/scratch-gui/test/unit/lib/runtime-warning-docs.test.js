@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { rubyRunWatched } from '../../../src/containers/ruby-tab/ruby-runtime-warnings';
-import { checksAfterLeavingRubyTab } from '../../../src/containers/ruby-tab/run-stop-mode';
+import { checksAfterLeavingRubyTab, endsStopModeAtStep } from '../../../src/containers/ruby-tab/run-stop-mode';
 import { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../../src/reducers/editor-tab';
 
 const DOCS = path.resolve(__dirname, '../../../../../docs');
@@ -59,7 +59,7 @@ describe('docs of the runtime warnings', () => {
     test.each([RUBY_EDITOR, DESIGN, DNCL, DNCL_SPEC, SPEC_JA, SPEC_EN, CONSOLE])(
         '%s does not speak of the stop switch taken away',
         (file) => {
-            expect(read(file)).not.toMatch(/違反で停止|オフのときも同じ一言|行・スイッチ・ボタン/);
+            expect(read(file)).not.toMatch(/違反で停止|オフのときも同じ一言|行・スイッチ・ボタン|止めずに確かめ/);
         },
     );
 
@@ -99,6 +99,17 @@ describe('docs of the runtime warnings', () => {
         const warnings = sectionOf(read(RUBY_EDITOR), '### 実行時の警告');
         expect(warnings).not.toContain('チェックと動いている行の光だけを切る');
         expect(warnings).not.toMatch(/始めたとき、ルビータブを離れたとき/);
+    });
+
+    test('a script started by a key after a run on the Ruby tab is told and stops, as the checks stay on', () => {
+        // 開いているタブがルビー・日本語なら、何も動いていなくても止める決まりは外れない
+        expect(endsStopModeAtStep({ activeTabIndex: RUBY_TAB_INDEX, programRunning: false })).toBe(false);
+        expect(endsStopModeAtStep({ activeTabIndex: JAPANESE_TAB_INDEX, programRunning: false })).toBe(false);
+        expect(endsStopModeAtStep({ activeTabIndex: BLOCKS_TAB_INDEX, programRunning: false })).toBe(true);
+        const row = [...runWays()].find(([way]) => /タブを開いたまま.*キー/.test(way));
+        expect(row).toBeDefined();
+        expect(row[1][0]).toMatch(/^知らせる/);
+        expect(row[1][1]).toMatch(/^止める/);
     });
 
     test('the badge on a clone is told as what comes only after the stop', () => {
