@@ -47,6 +47,7 @@ const RECEIVER_METHOD_LABELS = {
     gsub: '置き換える',
     delete: '削除する',
     lines: '行に分ける',
+    split: '分ける',
     max: '最大値',
     min: '最小値',
     sort: '並べ替える',

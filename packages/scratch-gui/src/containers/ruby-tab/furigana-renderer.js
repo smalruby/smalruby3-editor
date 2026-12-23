@@ -37,11 +37,13 @@ class FuriganaRenderer {
 
         editor.changeViewZones((accessor) => {
             for (const [lineNumber, anns] of annotations) {
-                const domNode = this._createZoneDom(anns, charWidth, zoneHeight, fontSize);
+                const { domNode, width } = this._createZoneDom(anns, charWidth, zoneHeight, fontSize);
 
                 const zoneId = accessor.addZone({
                     afterLineNumber: lineNumber - 1, // insert above this line
                     heightInPx: zoneHeight,
+                    // The labels can end to the right of the code: let the editor scroll as far as them
+                    minWidthInPx: Math.ceil(width),
                     domNode,
                 });
                 this._viewZoneIds.push(zoneId);
@@ -111,7 +113,7 @@ class FuriganaRenderer {
             prevRight = left + this._measureTextWidth(ann.label, fontSize) + GAP;
         }
 
-        return div;
+        return { domNode: div, width: prevRight };
     }
 
     /**
