@@ -1121,6 +1121,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} こをふくむ）',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} を必須にする',
     'gui.classroom.lessonSettings.countLabel': '完了の条件の数',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        '保存したチャレンジは、どれもこのスモウルビーにはありません。このままでは保存できないので、チャレンジを選び直してください。',
     'gui.classroom.lessonSettings.missingChallenges':
         '保存したチャレンジのうち {count} 個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':

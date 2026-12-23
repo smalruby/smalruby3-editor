@@ -1044,6 +1044,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence} (including {required} ★)',
     'gui.classroom.lessonSettings.requiredMarkLabel': 'Make {challenge} required',
     'gui.classroom.lessonSettings.countLabel': 'Number of challenges to complete',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        'None of the saved challenges are in this version of Smalruby. Please choose challenges again before you save.',
     'gui.classroom.lessonSettings.missingChallenges':
         '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
     'gui.classroom.lessonSettings.unknownCourseWarning':
