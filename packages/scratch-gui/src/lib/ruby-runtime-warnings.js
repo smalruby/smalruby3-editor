@@ -172,6 +172,13 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode: Ruby stops when [] with a key is used on an array, a number or nil (check C1)',
     },
+    rubyStringKey: {
+        id: 'gui.rubyRuntimeWarning.rubyStringKey',
+        defaultMessage:
+            'In Ruby, a string key used on a string gives that text when the string has it, and nil when it does not.',
+        description:
+            'Added to a runtime warning of the Ruby mode: @a["x"] of Ruby does not stop when @a is a string such as "abc", it gives "x" or nil (check C1)',
+    },
     rubyHashNoLimit: {
         id: 'gui.rubyRuntimeWarning.rubyHashNoLimit',
         defaultMessage: 'In Ruby, a hash has no such limit.',
@@ -786,7 +793,7 @@ const inputBlockOf = (blocks, block, name) => {
     return input && input.block ? blocks.getBlock(input.block) : null;
 };
 
-/** A symbol Ruby writes without quotes (`:x`, `:ok?`). */
+/** A key that is taken for a symbol when the conversion did not mark it (`:x`, `:ok?`). */
 const PLAIN_SYMBOL = /^:[\p{L}_][\p{L}\p{N}_]*[?!]?$/u;
 
 /**
@@ -797,7 +804,7 @@ const PLAIN_SYMBOL = /^:[\p{L}_][\p{L}\p{N}_]*[?!]?$/u;
  */
 const rubyHashKeyText = (key, symbol) => {
     if (!symbol) return rubyQuote(key);
-    return PLAIN_SYMBOL.test(key) || !key.startsWith(':') ? key : `:${rubyQuote(key.slice(1))}`;
+    return key.startsWith(':') ? NAMES.symbolToCode(key.slice(1)) : key;
 };
 
 /**
@@ -830,21 +837,48 @@ const isSymbolKeyOfSet = (target, pushKey) => {
     return set ? set[1] === 'sym' : null;
 };
 
+/** The blocks that give a string of Ruby, also when it looks like a number (`answer` is `"5"`). */
+const STRING_REPORTERS = ['sensing_answer', 'operator_join', 'operator_letter_of'];
+
 /**
- * Whether the program puts a value in the variable of the name of a hash (`@a = 5`): then Ruby's `@a[:x]`
- * stops with TypeError, and with NoMethodError when `@a` is never set (nil).
+ * Whether the Ruby tab writes a value as a string (`"abc"`, `""`), not as a number (`5`).
+ * @param {*} value - The value.
+ * @returns {boolean} true for a string.
+ */
+const isStringOfRuby = (value) => typeof value === 'string' && NAMES.nosToCode(rubyQuote(value)) === rubyQuote(value);
+
+/**
+ * Whether a block puts a string in a variable (`@a = "abc"`, `@a = answer`). A symbol counts as one:
+ * `:abc["x"]` of Ruby reads its text.
+ * @param {object} owner - The target of the block.
+ * @param {object} setter - The block that sets or changes the variable.
+ * @returns {?boolean} null when only the run tells it (a variable put in another one).
+ */
+const putsString = (owner, setter) => {
+    if (setter.opcode === 'data_changevariableby') return false;
+    const block = inputBlockOf(owner.blocks, setter, 'VALUE');
+    if (!block) return null;
+    if (block.opcode === 'text' && block.fields && block.fields.TEXT) return isStringOfRuby(block.fields.TEXT.value);
+    if (STRING_REPORTERS.includes(block.opcode)) return true;
+    return markersOfBlock(owner, block).some((marker) => marker.startsWith('@ruby:symbol:')) ? true : null;
+};
+
+/**
+ * What the program puts in the variable of the name of a hash that is never made: Ruby's `@a[:x]` stops
+ * with TypeError after `@a = 5`, and with NoMethodError when `@a` is never set (nil). `@a["x"]` after
+ * `@a = "abc"` does not stop.
  * @param {?object} owner - The target the hash is on.
  * @param {string} name - The name of the variable, without `@`.
- * @returns {boolean} true when a block sets the variable.
+ * @returns {string} `'nil'` when no block sets the variable, `'string'` or `'value'` (anything else).
  */
-const isVariableSet = (owner, name) => {
+const kindOfVariable = (owner, name) => {
     const all = owner && owner.blocks && owner.blocks._blocks;
-    const variables = (owner && owner.variables) || {};
-    const ids = Object.values(variables)
-        .filter((v) => v && v.type === '' && v.name === name)
-        .map((v) => v.id);
-    if (!all || ids.length === 0) return false;
-    return Object.values(all).some(
+    const variables = Object.values((owner && owner.variables) || {}).filter(
+        (v) => v && v.type === '' && v.name === name,
+    );
+    const ids = variables.map((v) => v.id);
+    if (!all || ids.length === 0) return 'nil';
+    const setters = Object.values(all).filter(
         (block) =>
             block &&
             (block.opcode === 'data_setvariableto' || block.opcode === 'data_changevariableby') &&
@@ -852,6 +886,12 @@ const isVariableSet = (owner, name) => {
             block.fields.VARIABLE &&
             ids.includes(block.fields.VARIABLE.id),
     );
+    if (setters.length === 0) return 'nil';
+    // When the blocks do not agree or do not tell, the value the variable has now does.
+    const kinds = new Set(setters.map((setter) => putsString(owner, setter)));
+    const [kind] = kinds;
+    const isString = kinds.size === 1 && kind !== null ? kind : variables.some((v) => isStringOfRuby(v.value));
+    return isString ? 'string' : 'value';
 };
 
 /**
@@ -941,15 +981,18 @@ const describeHashViolation = (event, targets, block, markers) => {
         if (key === null || !hash) return null;
         const expression = `${hash.name}[${key}]`;
         if (!hash.local && !isHashMade(hash.owner, keysField.id)) {
+            const kind = kindOfVariable(hash.owner, hash.name.slice(1));
+            // `"abc"["x"]` of Ruby is nil and `"abc"["b"]` is "b"; `"abc"[:x]` stops with TypeError.
+            const isTextInString = kind === 'string' && get[1] === 'str';
             return {
                 message: messages.notAHash,
                 values: { name: hash.name, example: '{}' },
                 expression,
                 name: hash.name,
-                note: { message: messages.rubyNotAHash, values: {} },
-                rubyStops: true,
+                note: { message: isTextInString ? messages.rubyStringKey : messages.rubyNotAHash, values: {} },
+                rubyStops: !isTextInString,
                 // `@a = 5` then `@a[:x]` is TypeError; `@a[:x]` with `@a` never set is `nil[:x]`, NoMethodError.
-                notAHash: isVariableSet(hash.owner, hash.name.slice(1)) ? 'value' : 'nil',
+                notAHash: kind,
             };
         }
         return {
@@ -1075,6 +1118,8 @@ const rubyExceptionOf = (described) => {
             // `5[:x]` and `"abc"[:x]` stop with TypeError, `nil[:x]` (a variable never set) with NoMethodError.
             if (described.notAHash === 'nil')
                 return { name: 'NoMethodError', message: "undefined method '[]' for nil" };
+            // `"abc"["x"]` of Ruby does not stop, and a string has no `fetch` to name.
+            if (described.notAHash && !described.rubyStops) return RUNTIME_ERROR;
             if (described.notAHash) return { name: 'TypeError', message: null };
             // `"abc"[5]` of Ruby is nil: a string has no `fetch` to name.
             if (values.kind === 'string') return RUNTIME_ERROR;

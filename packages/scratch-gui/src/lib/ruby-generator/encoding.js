@@ -1,10 +1,20 @@
 // === Smalruby: This file is Smalruby-specific (Ruby code encoding helpers for RubyGenerator) ===
 import _ from 'lodash';
 
+// A name of Ruby has letters, digits, `_` and any character that is not ASCII. A space that is not ASCII
+// (U+3000) is left out: it is easier to read in quotes.
+const NAME = '(?:[A-Za-z_]|[^\\x00-\\x7F\\s])(?:\\w|[^\\x00-\\x7F\\s])*';
+/** A symbol Ruby writes without quotes (`:x`, `:ok?`, `:a=`, `:@a`, `:$a`). */
+const PLAIN_SYMBOL = new RegExp(`^(?:${NAME}[?!=]?|(?:@@?|\\$)${NAME})$`);
+/** An operator is a symbol without quotes too (`:+`, `:[]`). */
+const OPERATOR_SYMBOL = /^(?:\[\]=?|\*\*?|[+-]@?|[/%~!^&|<>`]|<<|>>|<=>|<=|>=|={2,3}|=~|![=~])$/;
+/** A key a hash literal writes without quotes (`{x: 1}`, `{ok?: 1}`). `{a=: 1}` and `{+: 1}` are not Ruby. */
+const PLAIN_KEY = new RegExp(`^${NAME}[?!]?$`);
+
 /**
  * Register value encoding and string escaping methods on the RubyGenerator.
  * Handles: quote_, escapeChars_, scalarToCode, listToCode, hashToCode,
- * numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
+ * symbolToCode, symbolKeyToCode, numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
  * @param {object} Generator - The RubyGenerator instance.
  * @returns {object} The Generator instance.
  */
@@ -87,6 +97,25 @@ export default function (Generator) {
         }
         sb.push('"');
         return sb.join('');
+    };
+
+    /**
+     * A symbol as Ruby writes it: `:x`, `:ok?`, `:+`, and `:"a b"` when it needs quotes.
+     * @param {string} name - The name of the symbol, without `:`.
+     * @returns {string} The code.
+     */
+    Generator.symbolToCode = function (name) {
+        const isPlain = PLAIN_SYMBOL.test(name) || OPERATOR_SYMBOL.test(name);
+        return `:${isPlain ? name : Generator.quote_(name)}`;
+    };
+
+    /**
+     * A symbol key of a hash literal, before its value: `x:`, and `"a b":` when it needs quotes.
+     * @param {string} name - The name of the symbol, without `:`.
+     * @returns {string} The code.
+     */
+    Generator.symbolKeyToCode = function (name) {
+        return `${PLAIN_KEY.test(name) ? name : Generator.quote_(name)}:`;
     };
 
     return Generator;

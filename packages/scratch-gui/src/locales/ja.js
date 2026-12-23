@@ -2961,6 +2961,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
     'gui.rubyRuntimeWarning.rubyNotAHash':
         'Ruby では、ハッシュでない値（配列・数・nil など）にキーを使うと、TypeError か NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。',
     'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby のハッシュには、この上限はありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',

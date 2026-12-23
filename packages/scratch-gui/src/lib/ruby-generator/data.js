@@ -165,8 +165,7 @@ export default function (Generator) {
             if (comment.includes(',@ruby:nil') && value === Generator.quote_('')) {
                 value = 'nil';
             } else if (symbolName !== null && value === Generator.quote_(symbolName)) {
-                const name = symbolName;
-                value = /^[\p{L}_][\p{L}\p{N}_]*[?!=]?$/u.test(name) ? `:${name}` : `:${value}`;
+                value = Generator.symbolToCode(symbolName);
             }
             // === Smalruby: End of nil / symbol return value ===
             if (comment.includes('@ruby:syntax:return')) {
