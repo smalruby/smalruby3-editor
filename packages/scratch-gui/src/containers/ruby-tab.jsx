@@ -2150,6 +2150,7 @@ const RubyTab = (props) => {
                 .catch((error) => {
                     // eslint-disable-next-line no-console
                     console.error('[handleExecuteLine] Apply error:', error);
+                    // The panel of the Ruby tab stays here, as before Issue #4704.
                     if (isDncl) forgetLastRun();
                     onShowAlert('convertRubyToBlocksError');
                 });

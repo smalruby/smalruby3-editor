@@ -76,7 +76,8 @@ const messages = defineMessages({
 /**
  * Keeps the lines of the console from the VM: the printed lines and the runtime
  * warnings, cleared when the green flag or the run button of the Japanese tab starts
- * the project. Mounted with the stage, shown or not.
+ * the project, or when a run of the Japanese program does not start. Mounted with the
+ * stage, shown or not.
  * @param {?object} vm - The VM.
  * @param {Function} onLine - Adds a printed line.
  * @param {Function} onWarning - Adds a runtime warning.
