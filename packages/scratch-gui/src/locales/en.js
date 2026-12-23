@@ -1496,6 +1496,29 @@ export default {
         '"{ SOURCE }" cannot be made into blocks, because there is no block for exception handling (rescue / else / ensure).\nDelete rescue / else / ensure and the commands after them, and write only the commands that run when nothing goes wrong.',
     'gui.smalruby3.rubyToBlocksConverter.beginLoopBodyNeverEnds':
         '"{ SOURCE }" cannot be made into blocks, because the commands between begin and end end with a command that nothing can follow (loop do ... end, return, stop and so on), so the condition is never checked.\nWrite the commands without begin ... end and the condition after end.',
+    'gui.smalruby3.prismError.invalidSymbol':
+        '`:` is not used correctly.\nTo use `:` as a string, put `"` around it, like `":"`.',
+    'gui.smalruby3.prismError.unterminatedSymbol':
+        'The string after `:` is not closed.\nTo use `:` as a string, put `"` before and after it, like `":"`.',
+    'gui.smalruby3.prismError.unterminatedInterpolatedString':
+        'The string is not closed.\nPut `"` around the string, and close `{ OPEN }` in it with `}` (e.g. `{ EXAMPLE }`).',
+    'gui.smalruby3.prismError.unclosedInterpolation':
+        '`}` is missing.\nClose `{ OPEN }` in the string with `}` (e.g. `{ EXAMPLE }`).',
+    'gui.smalruby3.prismError.unexpectedToken':
+        '`{ TOKEN }` cannot be here.\nCheck for a missing `}`, `"` or `(` before it, or an extra `{ TOKEN }`.',
+    'gui.smalruby3.prismError.unexpectedValue':
+        'This cannot follow what is before it.\nCheck for a missing `}`, `"` or `+` before it.',
+    'gui.smalruby3.prismError.missingValue':
+        'A value (a number, a string and so on) is missing here.\nTo use a symbol as a string, put `"` around it, like `","`.',
+    'gui.smalruby3.prismError.missingMethodName':
+        'There is no command after `.`.\nWrite a command after `.`. To use `.` as a string, put `"` around it, like `"."`.',
+    'gui.smalruby3.prismError.cannotAssign':
+        'A value cannot be put in a variable this way.\nTo use `=` or `,` as a string, put `"` around it, like `"="`.',
+    'gui.smalruby3.prismError.expectedCloseBracket': '`{ CLOSE }` is missing.\nClose `{ OPEN }` with `{ CLOSE }`.',
+    'gui.smalruby3.prismError.unterminatedRegexp':
+        '`/` is not closed.\nTo use `/` as a string, put `"` around it, like `"/"`.',
+    'gui.smalruby3.prismError.unfinishedBefore':
+        'What is before `{ TOKEN }` is not finished.\nCheck for a missing `}`, `"` or `)`.',
     'gui.smalruby3.prismError.invalidBreak':
         '`break` can be used only in a loop, and there is no block for break.\nStop the loop with its condition instead (e.g. until x > 3 ... end, the "repeat until" block).',
     'gui.smalruby3.prismError.invalidNext':

@@ -1855,6 +1855,30 @@ export default {
         '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
+    'gui.smalruby3.prismError.invalidSymbol':
+        '`:` の使い方が正しくありません。\n`:` を文字列として使うときは、`":"` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.unterminatedSymbol':
+        '`:` の後の文字列が閉じられていません。\n`:` を文字列として使うときは、`":"` のように `:` の前と後に `"` を書いてください。',
+    'gui.smalruby3.prismError.unterminatedInterpolatedString':
+        '文字列が閉じられていません。\n文字列は `"` で囲んで、中の `{ OPEN }` は `}` で閉じてください（例: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unclosedInterpolation':
+        '`}` が足りません。\n文字列の中の `{ OPEN }` は `}` で閉じてください（例: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unexpectedToken':
+        'ここに `{ TOKEN }` を書くことはできません。\nその前に `}`、`"`、`(` などの書き忘れがないか、余分な `{ TOKEN }` がないか確認してください。',
+    'gui.smalruby3.prismError.unexpectedValue':
+        'ここに続けて書くことはできません。\nその前に `}`、`"`、`+` などの書き忘れがないか確認してください。',
+    'gui.smalruby3.prismError.missingValue':
+        'ここに入る値（数や文字列など）がありません。\n記号を文字列として使うときは、`","` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.missingMethodName':
+        '`.` の後に命令がありません。\n`.` の後に命令を書いてください。`.` を文字列として使うときは、`"."` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.cannotAssign':
+        '変数に値を入れる書き方が正しくありません。\n`=` や `,` を文字列として使うときは、`"="` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.expectedCloseBracket':
+        '`{ CLOSE }` が足りません。\n`{ OPEN }` を `{ CLOSE }` で閉じてください。',
+    'gui.smalruby3.prismError.unterminatedRegexp':
+        '`/` が閉じられていません。\n`/` を文字列として使うときは、`"/"` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.unfinishedBefore':
+        '`{ TOKEN }` の前が、書きかけになっています。\n`}`、`"`、`)` などの書き忘れがないか確認してください。',
     'gui.smalruby3.prismError.invalidBreak':
         '`break` は繰り返しの中でしか使えません。また、break に当たるブロックはありません。\n繰り返しは「〜まで繰り返す」の条件で止めてください（例: until x > 3 ... end）。',
     'gui.smalruby3.prismError.invalidNext':

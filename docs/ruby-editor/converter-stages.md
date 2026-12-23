@@ -70,6 +70,7 @@ Scratch のブロック
 ### 1. 解析（parse）
 
 - prism の `parse` と、その構文エラーの翻訳（`prism-error-translator.js`）。
+  prism は同じ位置に 2 つのエラーを出すことがある。訳した文と位置が同じものは 1 つだけ出す。
   `end` の不足のエラーは、prism がいちばん外の `do` に付けるので、字下げから `end` の無い開き（`do` / `if` / `for` など）を
   探し（`missing-end-finder.js`）、見つかればその行に 1 つだけ手がかりの文を出す（prism の `end` の不足のエラーは出さない）。
 - ソースの索引を **1 回だけ** 作る: バイト → 文字の表（いまの `_buildByteToCharMap`）、改行のバイト位置の表（行番号を二分探索で引く。試作で入れた `_newlineByteOffsets`）。
