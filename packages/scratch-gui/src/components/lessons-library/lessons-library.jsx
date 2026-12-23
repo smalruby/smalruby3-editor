@@ -40,6 +40,7 @@ import {
 import {
     currentCardScrollTop,
     focusScrollTarget,
+    focusedLessonScrollTop,
     initialFoldState,
     lessonDots,
 } from '../../lib/lessons/library-fold';
@@ -271,6 +272,30 @@ const scrollToElement = (element) => {
     if (element && typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'start' });
 };
 
+// 見せたいレッスンへスクロールする（#4610）。コースの見出しも見えるように、見出しの位置から決める
+// （lib/lessons/library-fold.js の focusedLessonScrollTop）
+const scrollToFocusedLesson = (section) => {
+    if (!section) return;
+    const content = section.closest('[data-testid="lessons-library-content"]');
+    const course = section.closest('[data-course-section]');
+    const header = course ? course.querySelector('[data-course-header]') : null;
+    if (!content || !header) {
+        scrollToElement(section);
+        return;
+    }
+    const base = content.getBoundingClientRect().top - content.scrollTop;
+    const sectionTop = section.getBoundingClientRect().top;
+    const heading = section.querySelector('h3');
+    content.scrollTop = focusedLessonScrollTop({
+        headerTop: header.getBoundingClientRect().top - base,
+        lessonTop: sectionTop - base,
+        // 囲み（.lesson-focused）の上の余白も入れて、レッスンの上端から見出しの下端まで
+        lessonHeadingHeight: heading ? Math.max(0, heading.getBoundingClientRect().bottom - sectionTop) : 0,
+        viewportHeight: content.clientHeight,
+        scrollHeight: content.scrollHeight,
+    });
+};
+
 // カードの左の帯。色はそのチャレンジで多く使うブロックのなかまの色（challenge.card.category・
 // 決め方は lib/lessons/card-color.js）。無ければ色無し
 const CardBand = ({ challenge, colorMode }) => {
@@ -495,7 +520,7 @@ const LessonSection = ({
     const intl = useIntl();
     const sectionRef = useRef(null);
     useEffect(() => {
-        if (focused && scrollToFocus) scrollToElement(sectionRef.current);
+        if (focused && scrollToFocus) scrollToFocusedLesson(sectionRef.current);
     }, [focused, scrollToFocus]);
     const handleToggle = useCallback(() => onToggle(lesson.id), [lesson.id, onToggle]);
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
@@ -687,10 +712,11 @@ const CourseSection = ({
             ref={sectionRef}
             className={classNames(styles.course, { [styles.courseClosed]: !expanded })}
             data-testid={`lessons-library-course-${course.id}`}
+            data-course-section
             data-expanded={expanded ? 'true' : 'false'}
             data-focused={focused ? 'true' : 'false'}
         >
-            <div className={styles.courseHeader}>
+            <div className={styles.courseHeader} data-course-header>
                 <h2 className={styles.courseTitle}>
                     <button
                         type="button"
@@ -1038,7 +1064,7 @@ const LessonsLibrary = ({
     }, []);
 
     // 開き直したとき（#3386）: いまのカードを表の上から 1/3 に合わせる。「次のチャレンジ」などで見せるレッスンがあれば
-    // そちら（レッスンの見出しを上の端）が先。開いたときに 1 度だけ（開くたびにこのコンポーネントが作られる）
+    // そちら（コースの見出しが上の端に見える位置・scrollToFocusedLesson）が先。開いたときに 1 度だけ（開くたびにこのコンポーネントが作られる）
     // モーダル（react-modal）は中身をあとから描くので、カードの側（ChallengeCard の effect）から呼ぶ
     const [pulse, setPulse] = useState(true);
     const handlePulseEnd = useCallback(() => setPulse(false), []);

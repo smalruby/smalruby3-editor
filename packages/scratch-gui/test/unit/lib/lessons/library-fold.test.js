@@ -5,6 +5,7 @@ import {
     currentCourseId,
     DOT_STATES,
     focusScrollTarget,
+    focusedLessonScrollTop,
     initialFoldState,
     lessonDots,
 } from '../../../../src/lib/lessons/library-fold';
@@ -228,5 +229,42 @@ describe('focusScrollTarget', () => {
 
     test('does not scroll without a focus', () => {
         expect(focusScrollTarget({})).toBeNull();
+    });
+});
+
+describe('focusedLessonScrollTop (#4610)', () => {
+    const base = { viewportHeight: 600, scrollHeight: 5000 };
+
+    test('shows the course header above the lesson (with the related materials in between)', () => {
+        // 見出し 1000・教材の行のあとにレッスン 1100。見出しの 8px 上から見せる
+        expect(focusedLessonScrollTop({ ...base, headerTop: 1000, lessonTop: 1100, lessonHeadingHeight: 40 })).toBe(
+            992,
+        );
+    });
+
+    test('shows the course header even when the lesson is right below it', () => {
+        expect(focusedLessonScrollTop({ ...base, headerTop: 1000, lessonTop: 1050, lessonHeadingHeight: 40 })).toBe(
+            992,
+        );
+    });
+
+    test('prefers the lesson when the header and the lesson heading do not fit in the list', () => {
+        // 前のレッスンが開いていて、見出しからレッスンまでが遠い
+        expect(focusedLessonScrollTop({ ...base, headerTop: 1000, lessonTop: 1700, lessonHeadingHeight: 40 })).toBe(
+            1692,
+        );
+    });
+
+    test('keeps the header when the lesson heading just fits', () => {
+        expect(focusedLessonScrollTop({ ...base, headerTop: 1000, lessonTop: 1552, lessonHeadingHeight: 40 })).toBe(
+            992,
+        );
+    });
+
+    test('stays within the scrollable range', () => {
+        expect(focusedLessonScrollTop({ ...base, headerTop: 4, lessonTop: 60, lessonHeadingHeight: 40 })).toBe(0);
+        expect(focusedLessonScrollTop({ ...base, headerTop: 4800, lessonTop: 4900, lessonHeadingHeight: 40 })).toBe(
+            4400,
+        );
     });
 });
