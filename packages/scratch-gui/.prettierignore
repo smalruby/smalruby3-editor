@@ -266,6 +266,7 @@ src/containers/*
 !src/containers/classroom-kick-request-watcher.jsx
 !src/containers/classroom-mesh-connect-prompt.jsx
 !src/containers/classroom-submit-reminder.jsx
+!src/containers/classroom-welcome-back-auto-open.jsx
 !src/containers/use-document-visible.js
 !src/containers/use-kick-request-polling.js
 !src/containers/use-switch-kick-request-polling.js
@@ -873,6 +874,8 @@ test/unit/containers/*
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/use-google-classroom.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
+!test/unit/containers/classroom-modal-precheck.test.jsx
+!test/unit/containers/classroom-welcome-back-auto-open.test.jsx
 !test/unit/containers/classroom-modal-class-assignments.test.jsx
 !test/unit/containers/classroom-modal-last-seat.test.jsx
 !test/unit/containers/classroom-modal-analytics.test.jsx

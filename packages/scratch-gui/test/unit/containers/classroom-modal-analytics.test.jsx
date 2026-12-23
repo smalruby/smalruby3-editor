@@ -463,7 +463,14 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null });
             renderModal(SESSION);
             await settle();
-            expect(eventsOf('welcome_view')).toEqual([expect.objectContaining({ main: 'continue' })]);
+            expect(eventsOf('welcome_view')).toEqual([expect.objectContaining({ main: 'continue', via: 'menu' })]);
+        });
+
+        test('読み直したあとに自動で出したものは via=auto（#4531）', async () => {
+            mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null });
+            renderModal({ ...SESSION, modalOpenedAutomatically: true });
+            await settle();
+            expect(eventsOf('welcome_view')).toEqual([expect.objectContaining({ via: 'auto' })]);
         });
 
         test('退室させられていたら送らない（session_end kicked だけ）', async () => {

@@ -18,6 +18,7 @@ import {
     noteClassroomStudentView,
     secondsSince,
     welcomeMain,
+    welcomeVia,
 } from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import { activeNow } from '../../lib/lessons/lesson-analytics.js';
@@ -391,7 +392,7 @@ const StudentStatusView = ({
         if (shownAtRef.current !== null || isLoading || statusCheckedSeq === mountSeqRef.current) return;
         const { send, at } = noteClassroomStudentView('welcome', now());
         shownAtRef.current = at;
-        if (send) onTrack?.(CLASSROOM_STUDENT_EVENTS.WELCOME_VIEW, { main });
+        if (send) onTrack?.(CLASSROOM_STUDENT_EVENTS.WELCOME_VIEW, { main, via: welcomeVia(classroomState) });
     }, [statusCheckedSeq, isLoading]);
     const trackAction = useCallback(
         (button, kind) =>

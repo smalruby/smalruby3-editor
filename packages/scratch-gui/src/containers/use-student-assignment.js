@@ -214,12 +214,13 @@ const useStudentAssignment = ({
      * "nothing to offer" so the join / status view keeps working.
      * @param {string} sessionToken - student session token
      * @param {string} classroomId - joined classroom ID
+     * @param {?object} [known] - the answer already read (#4531): not asked again
      * @returns {Promise<?object>} normalized options (null when none). The
      *   old `startFromPrevious` setting in the answer is not read (#1825).
      */
-    const fetchContinueOptions = useCallback(async (sessionToken, classroomId) => {
+    const fetchContinueOptions = useCallback(async (sessionToken, classroomId, known = null) => {
         try {
-            const data = await classroomAPI.getContinuableSubmissions(sessionToken, classroomId);
+            const data = known || (await classroomAPI.getContinuableSubmissions(sessionToken, classroomId));
             const options = normalizeContinueOptions(data);
             setContinueOptions(options);
             return options;
@@ -294,27 +295,37 @@ const useStudentAssignment = ({
      * Re-read the assignment's lesson (status view): the teacher may tie a
      * lesson to the assignment, or change it, after the student joined (#1599).
      * Best-effort: a failure keeps the lesson known so far.
+     * @param {?object} [known] - the assignment response already read (#4531): not asked again
      */
-    const refreshLesson = useCallback(async () => {
-        const token = classroomState.sessionToken;
-        if (!token || !classroomState.classroomId) return;
-        try {
-            const data = await classroomAPI.getAssignment(token, classroomState.classroomId);
-            // The student may have left or joined another assignment meanwhile:
-            // an answer for an old session must not land in the new one (#1599 FYI1).
-            if (token !== sessionTokenRef.current) return;
-            rememberPeerView(data);
-            setHasStarter(!!data?.assignment?.starterUrl);
-        } catch {
-            // keep what we have
-        }
-    }, [classroomState.sessionToken, classroomState.classroomId, rememberPeerView]);
+    const refreshLesson = useCallback(
+        async (known = null) => {
+            const token = classroomState.sessionToken;
+            if (!token || !classroomState.classroomId) return;
+            try {
+                const data = known || (await classroomAPI.getAssignment(token, classroomState.classroomId));
+                // The student may have left or joined another assignment meanwhile:
+                // an answer for an old session must not land in the new one (#1599 FYI1).
+                if (token !== sessionTokenRef.current) return;
+                rememberPeerView(data);
+                setHasStarter(!!data?.assignment?.starterUrl);
+            } catch {
+                // keep what we have
+            }
+        },
+        [classroomState.sessionToken, classroomState.classroomId, rememberPeerView],
+    );
 
-    /** Re-fetch the submissions to continue from (status view). */
-    const refreshContinueOptions = useCallback(async () => {
-        if (!classroomState.sessionToken || !classroomState.classroomId) return;
-        await fetchContinueOptions(classroomState.sessionToken, classroomState.classroomId);
-    }, [classroomState.sessionToken, classroomState.classroomId, fetchContinueOptions]);
+    /**
+     * Re-fetch the submissions to continue from (status view).
+     * @param {?object} [known] - the answer already read (#4531): not asked again
+     */
+    const refreshContinueOptions = useCallback(
+        async (known = null) => {
+            if (!classroomState.sessionToken || !classroomState.classroomId) return;
+            await fetchContinueOptions(classroomState.sessionToken, classroomState.classroomId, known);
+        },
+        [classroomState.sessionToken, classroomState.classroomId, fetchContinueOptions],
+    );
 
     /**
      * Load a submission to continue from. The download URL is fetched again

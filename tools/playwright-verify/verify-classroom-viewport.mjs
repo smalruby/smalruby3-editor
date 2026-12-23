@@ -250,6 +250,11 @@ const studentPage = async ({ storage = {}, routes, locale = LOCALE } = {}) => {
 };
 
 const openModal = async (page) => {
+    // 読み直したあとの「おかえりなさい」は、条件がそろうと自動で出る。出ていたら、もう開かない。
+    if (await page.locator('[data-testid="classroom-modal"]').isVisible()) {
+        await page.waitForTimeout(600);
+        return;
+    }
     // 狭い幅ではメニューバーの他の項目が重なるので DOM から直接押す。
     if (await page.locator('[data-testid="classroom-menu-button"]').isVisible()) {
         await page.$eval('[data-testid="classroom-menu-button"]', (el) => el.click());
@@ -285,6 +290,12 @@ const addBlock = async (page) => {
             y: 0,
         });
     });
+    // ブロックを置く前に「おかえりなさい」が自動で出ていたら、閉じてから開き直す（置いたあとは自動で出ない）。
+    await page.waitForTimeout(1500);
+    if (await page.locator('[data-testid="classroom-modal"]').isVisible()) {
+        await page.keyboard.press('Escape');
+        await page.locator('[data-testid="classroom-modal"]').waitFor({ state: 'hidden', timeout: 10000 });
+    }
 };
 
 const history = Array.from({ length: 5 }, (_, i) => ({

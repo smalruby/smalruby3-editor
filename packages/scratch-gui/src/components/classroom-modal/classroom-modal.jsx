@@ -18,6 +18,7 @@ import {
     streamCurrentContinueButton,
     streamWelcomeActionParams,
     streamWelcomeViewReady,
+    welcomeVia,
     withWelcomeAction,
 } from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
@@ -199,7 +200,12 @@ const ClassroomModal = ({
         streamViewSentRef.current = true;
         const { send, at } = noteClassroomStudentView('welcome', now());
         welcomeShownAtRef.current = at;
-        if (send) onTrack?.(CLASSROOM_STUDENT_EVENTS.WELCOME_VIEW, { main: STREAM_WELCOME_MAIN });
+        if (send) {
+            onTrack?.(CLASSROOM_STUDENT_EVENTS.WELCOME_VIEW, {
+                main: STREAM_WELCOME_MAIN,
+                via: welcomeVia(classroomState),
+            });
+        }
     }, [streamWelcome, isLoading, statusCheckedSeq]);
     const trackStreamWelcome = useCallback(
         (button) => {

@@ -49,6 +49,7 @@ import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { getUrlParams, clearClasscode } from '../lib/url-params.js';
 import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts.js';
 import {
+    clearWelcomeBackPrecheck,
     closeClassroomModal,
     openTeacherModal,
     setClassroomSession,
@@ -564,9 +565,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // Read the class's assignments for the class stream (#3810) on the joined / welcome back screens.
     // Best-effort: the stream is extra, so a failure keeps the screen as before (no stream).
-    const refreshClassStream = useCallback(async (token, classroomId) => {
+    // `known`: the answer already read (#4531), not asked again.
+    const refreshClassStream = useCallback(async (token, classroomId, known = null) => {
         try {
-            const data = await classroomAPI.listClassAssignments(token, classroomId);
+            const data = known || (await classroomAPI.listClassAssignments(token, classroomId));
             if (token !== sessionTokenRef.current) return;
             setClassAssignments(data);
         } catch {
@@ -1090,15 +1092,24 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [dispatch, track, handleJoinWithCode, showSessionExpiredError, intl],
     );
 
+    // What was read before this screen was opened by itself (#4531): the first check uses it instead
+    // of asking again, so the main button can be pressed at once. Used once (↻ asks the server).
+    const precheckRef = useRef(classroomState.welcomeBackPrecheck || null);
+    useEffect(() => {
+        if (precheckRef.current) dispatch(clearWelcomeBackPrecheck());
+    }, []); // Run once on mount
+
     const refreshStudentStatus = useCallback(async () => {
         const token = classroomState.sessionToken;
         if (!token) return;
+        const precheck = precheckRef.current?.sessionToken === token ? precheckRef.current : null;
+        precheckRef.current = null;
         setIsLoading(true);
         setStatusChecking(true);
         setSessionVerified(false);
         let verified = false;
         try {
-            const result = await classroomAPI.verifySession(token);
+            const result = precheck ? precheck.session : await classroomAPI.verifySession(token);
             if (token !== sessionTokenRef.current) return;
             verified = true;
             urlRejoinCodeRef.current = null;
@@ -1130,9 +1141,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // Both are best-effort: a failure goes on as before (no submission, no starter).
             // The class stream (#3810) is read meanwhile too: its card may replace 「つづける」.
             await Promise.all([
-                studentAssignment.refreshContinueOptions(),
-                studentAssignment.refreshLesson(),
-                classroomState.groupId ? refreshClassStream(token, classroomState.classroomId) : Promise.resolve(),
+                studentAssignment.refreshContinueOptions(precheck?.continuable),
+                studentAssignment.refreshLesson(precheck?.assignment),
+                classroomState.groupId
+                    ? refreshClassStream(token, classroomState.classroomId, precheck?.classAssignments)
+                    : Promise.resolve(),
             ]);
         } catch (err) {
             if (token !== sessionTokenRef.current) return;

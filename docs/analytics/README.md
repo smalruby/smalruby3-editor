@@ -105,7 +105,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | 探索 | タブ | ステップ（どれもイベント名 `classroom_student`） |
 |---|---|---|
 | 生徒の参加〜提出（classroom_student） | 参加〜提出 | `join_code`（`result=ok`）→ `seat_view` → `seat_select`（`result=ok`）→ `start_view` → `start_choose` → `submit_open` → `submit_result`（`result=done`） |
-| 同上 | おかえりなさい | `welcome_view` → `welcome_action` → `submit_open` → `submit_result`（`result=done`）。クラスのストリームに置きかわったおかえりなさいもふくむ（`main=today` で見分ける） |
+| 同上 | おかえりなさい | `welcome_view` → `welcome_action` → `submit_open` → `submit_result`（`result=done`）。クラスのストリームに置きかわったおかえりなさいもふくむ（`main=today` で見分ける）。リロードしたあとに自動で出した回は `welcome_view` の `via=auto`、自分で開いた回などは `via=menu` |
 
 - どちらもオープンファネル（途中のステップから入った人も数える）で、経過時間を出す。内訳は「デバイス カテゴリ」。
 - ステップの条件は「イベント名」AND「カスタム ディメンション `action` が完全一致」（必要なら AND `result`）。
