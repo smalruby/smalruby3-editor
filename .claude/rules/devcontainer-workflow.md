@@ -145,6 +145,7 @@ bin/devc up --enter        # 起動して入る。既定の workspace は、同�
     もう 1 つ入る（同じ `work` セッションを 2 つの画面で共有する）ときは `--enter=force`。
   - 端末が無いとき（AI が呼んだとき）は、入らずに「起動している」とだけ出して終える。
 - `--rebuild`: app のコンテナを作り直す（Dockerfile・features・控え・`compose.mounts.yml` を変えたとき。`bin/devc up` が知らせる）。
+  コメントと空行だけの変更では求めない（指紋の決まりは `.devcontainer/README.md` の「初回セットアップ」）。
 - `--ref <commit>`: `.devcontainer/` を変えた PR をマージした直後で、共有の checkout がまだ古い develop のとき、その版と比べる。
 
 ### 3. 入って作業

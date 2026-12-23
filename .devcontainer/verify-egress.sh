@@ -11,12 +11,14 @@
 #   - プロキシを通さずに外（example.com・1.1.1.1・IPv6）へ届かない
 #   - 名前を引けない（Docker の DNS・1.1.1.1・Docker Desktop の DNS 192.168.65.7）
 #   - ホスト（host.docker.internal）とゲートウェイに届かない
-#   - プロキシ経由で example.com は通らず、api.github.com は通る
+#   - プロキシ経由で example.com は通らず、api.github.com は通る（プロキシが答えるまで待つ。
+#     プロキシにつながらないだけのときは「拒んだ」と数えず NG にする）
 #   - SSH のエージェントに届かない
 #
 # 引数:
 #   --gateway IP   届かないことを確かめるゲートウェイの IP（ホストが docker network inspect で調べて渡す）
 #   --port N       ホスト・ゲートウェイで試すポート（既定: 80 と 8931 = ホストの Playwright MCP）
+#   --proxy-wait N プロキシが答えるまで待つ上限の秒数（既定: 30）。過ぎても答えなければ NG
 set -u
 
 GATEWAYS=""
@@ -25,6 +27,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         --gateway) GATEWAYS="$GATEWAYS $2"; shift ;;
         --port) PORTS="$PORTS $2"; shift ;;
+        --proxy-wait) VERIFY_EGRESS_PROXY_WAIT="$2"; shift ;;
         *) echo "verify-egress: 知らない引数: $1" >&2; exit 2 ;;
     esac
     shift
@@ -32,6 +35,8 @@ done
 [ -n "$PORTS" ] || PORTS="80 8931"
 
 TIMEOUT="${VERIFY_EGRESS_TIMEOUT:-5}"
+# プロキシが答えるまで待つ上限（秒）。起動の直後は、プロキシがまだ 3128 番を開いていないことがある
+PROXY_WAIT="${VERIFY_EGRESS_PROXY_WAIT:-30}"
 # エージェントの転送のソケットを探す場所（OpenSSH の転送は /tmp/ssh-*/agent.*、以前の起動の道具は /tmp/auth-agent*/listener.sock を作る）
 AGENT_DIRS="${VERIFY_EGRESS_AGENT_DIRS:-/tmp}"
 
@@ -103,15 +108,40 @@ for host in host.docker.internal $GATEWAYS; do
 done
 
 # 5) プロキシは名前で絞っている
+# curl の終了コードで、プロキシにつながったかを見分ける。
+#   5・6・7・28: プロキシの名前を引けない・つながらない・時間切れ（プロキシにまだ届いていない）
+#   56: プロキシにつながったあとで切られた（squid は一覧に無い名前の CONNECT を切る）
+proxy_unreached() {
+    case "$1" in 5 | 6 | 7 | 28) return 0 ;; esac
+    return 1
+}
 if [ -z "${HTTPS_PROXY:-${https_proxy:-}}" ]; then
     ng "HTTPS_PROXY が無い（compose.yml の app の environment を確かめる）"
 else
-    code=$(curl -sS -o /dev/null -w '%{http_code}' -m "$((TIMEOUT * 2))" https://example.com 2>/dev/null)
-    rc=$?
-    if [ "$rc" -ne 0 ] || [ "$code" = 403 ]; then
-        ok "プロキシ経由の https://example.com を拒む（curl rc=${rc}・HTTP ${code}）"
-    else
+    # 起動の直後は、プロキシがまだ 3128 番を開いていないことがある。答えるまで待つ（上限つき）。
+    start=$(date +%s)
+    waited=0
+    while :; do
+        res=$(curl -sS -o /dev/null -w '%{http_connect} %{http_code}' -m "$TIMEOUT" https://example.com 2>/dev/null)
+        rc=$?
+        waited=$(($(date +%s) - start))
+        proxy_unreached "$rc" || break
+        [ "$waited" -lt "$PROXY_WAIT" ] || break
+        sleep 1
+    done
+    [ "$waited" -eq 0 ] || echo "verify-egress: プロキシが答えるまで ${waited} 秒待った"
+    connect=${res%% *}
+    code=${res##* }
+    if [ "$connect" = 403 ] || [ "$code" = 403 ]; then
+        ok "プロキシ経由の https://example.com を拒む（HTTP ${connect}/${code}）"
+    elif [ "$rc" -eq 56 ]; then
+        ok "プロキシ経由の https://example.com を拒む（プロキシが切った・curl rc=56）"
+    elif [ "$rc" -eq 0 ]; then
         ng "プロキシ経由の https://example.com が通った（HTTP ${code}）"
+    elif proxy_unreached "$rc"; then
+        ng "プロキシにつながらず、https://example.com を拒むかを確かめられない（${PROXY_WAIT} 秒待った・curl rc=${rc}）"
+    else
+        ng "プロキシ経由の https://example.com の結果が分からない（curl rc=${rc}・HTTP ${connect}/${code}）"
     fi
     if out=$(curl -fsS -m "$((TIMEOUT * 3))" https://api.github.com/zen 2>&1); then
         ok "プロキシ経由の https://api.github.com/zen が通る"

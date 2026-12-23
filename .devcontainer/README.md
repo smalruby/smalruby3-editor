@@ -44,6 +44,12 @@ cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/comp
   `compose.mounts.yml` に `read_only: true` で書く。`bin/devc` は控えに `mounts`・`runArgs`・`capAdd`・`privileged` などがあれば止まる。
 - features の版を固定したいときは、控えの隣に `devcontainer-lock.json` を置く（あれば `--frozen-lockfile` で使う）。
 - 控え・`compose.mounts.yml`・lockfile を変えたら、`bin/devc up --rebuild` で作り直す（`bin/devc up` が知らせる）。
+  `bin/devc up` は、コンテナを作ったときの設定の指紋（`~/.config/smalruby-devcontainer/state/`）と比べて知らせる。
+  指紋は compose.yml・Dockerfile・控え・`compose.mounts.yml` の**行全体のコメントと空行を除いた中身**と lockfile から作るので、
+  コメントだけの変更では作り直しを求めない（作り直すと `/root` の中身が消えるため）。Dockerfile の `# syntax=` などの指示・
+  heredoc の中・YAML の複数行の文字列の中の `#` は中身として数える。
+  指紋は `devcontainer up` のあと（最初の up で lockfile ができたあと）に保存する。前の計算（ファイルを丸ごと）の指紋が残っていても、
+  その版からの差がコメントと空行だけなら、新しい指紋に書きかえて進む。
 - VS Code Dev Containers で開くときは、共有の checkout の `.devcontainer/devcontainer.json`（`.gitignore` 対象）に同じものを置く。
 
 ### 3. コンテナに渡すトークン（公開リポジトリを読むだけ）
@@ -85,7 +91,7 @@ bin/devc up                # 起動だけ
 bin/devc up --rebuild      # app のコンテナを作り直す（Dockerfile・features・控え・compose.mounts.yml を変えたとき）
 bin/devc enter             # 起動済みで、入るだけ（別の端末から入っていれば何もしない。もう 1 つ入るときは --force）
 bin/devc exec -- <cmd...>  # 入らずに、/app でコマンドを 1 つ流す（GH_TOKEN を名前だけで渡す。終了コードを返す。動いていなければ止まる）
-bin/devc status            # コンテナとトンネルの様子
+bin/devc status            # コンテナとトンネルの様子（トンネルの pid は ~/.config/smalruby-devcontainer/state/。ファイルが無くても動いているトンネルを探す）
 bin/devc tunnel            # ポートのトンネルだけを起動し直す
 bin/devc stop              # 止める（トンネルも止める）
 bin/devc down              # コンテナとネットワークを消す（external の named volume は残る）
@@ -326,7 +332,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 | | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
 | | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
 | | `host.docker.internal` と、`app` のネットワークのゲートウェイ（80・8931 番）に届かない |
-| | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切るか 403）、`https://api.github.com/zen` は通る |
+| | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切る・curl の 56、か 403）、`https://api.github.com/zen` は通る。起動の直後はプロキシがまだ 3128 番を開いていないことがあるので、答えるまで待つ（上限 30 秒・`--proxy-wait`）。プロキシにつながらない（curl の 5・6・7・28）だけのときは「拒んだ」と数えず NG |
 | | `SSH_AUTH_SOCK` が無く、`ssh-add -l` が何も返さない。`/tmp` に生きているエージェントのソケットが無い |
 
 - `bin/devc enter` は SSH を使わない（`docker exec`）ので、ホストの SSH エージェントはコンテナへ渡らない。
