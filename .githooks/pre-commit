@@ -9,5 +9,7 @@ cd "$(git rev-parse --show-toplevel)"
 node scripts/check-dev-bypass-token.mjs --staged
 # Stop exam and grading material from entering this public repository (#2758)
 node scripts/check-education-content.mjs --staged
+# Stop a guide page (guide/) that was not rebuilt from its source in docs/ (docs/docs-site/README.md)
+node scripts/check-guide-sources.mjs --staged
 # Keep .claude/rules paths loading where they should and the always-loaded rules small
 node scripts/check-rule-paths.mjs

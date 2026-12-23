@@ -9,6 +9,7 @@ import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
 import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
+import { teacherIntlOverride } from '../../../src/lib/classroom-teacher-intl.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
@@ -67,8 +68,13 @@ describe('コースの一覧（#2794）', () => {
             expect(metaOf(getByTestId, 'ai-ni-soudan-shite-tsukurou')).toBe('各教科・小学 6 年生・生成AI を使う');
         });
 
-        test('ja-Hira も「・」でつなぐ', () => {
-            const { getByTestId } = renderField(null, jest.fn(), { locale: 'ja-Hira', messages: jaHira });
+        test('ja-Hira も「・」でつなぐ（先生の画面なので ja の文言で出る・#3750）', () => {
+            const editorLocales = {
+                locale: 'ja-Hira',
+                messages: jaHira,
+                messagesByLocale: { ja, 'ja-Hira': jaHira },
+            };
+            const { getByTestId } = renderField(null, jest.fn(), teacherIntlOverride(editorLocales));
             expect(metaOf(getByTestId, 'jidou-sensor-motor')).not.toContain(' · ');
             expect(metaOf(getByTestId, 'jidou-sensor-motor').split('・')).toHaveLength(3);
         });

@@ -2,15 +2,15 @@
 # bin/host-test — ホスト用の clone で、関係するユニットテストと lint を docker で流す。
 #
 # 使うとき: workflow のファイルを含む PR を、人間がホスト用の clone で push する前に確かめたいとき。
-# コンテナ（devpod）を信用できないとき（乗っ取りを疑ったとき）にも、ホストだけで確かめられる。
+# コンテナを信用できないとき（乗っ取りを疑ったとき）にも、ホストだけで確かめられる。
 #
 # 守ること（.claude/rules/host-handoff.md の T14）:
-#   - 共有の checkout（devpod のコンテナにマウントしているもの）とコンテナの中では止まる。
+#   - 共有の checkout（開発用のコンテナにマウントしているもの）とコンテナの中では止まる。
 #   - ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、
 #     まだ追っていない新しいファイル。.git・.env・gitignore したものは入れない）を tar で写して、
 #     コンテナとは別の volume（smalruby3-editor-host_work）に置く。テストのコードや依存が何をしても、
 #     ホスト用の clone の .git/hooks などは書きかえられない。
-#   - devpod のコンテナ・docker compose（プロジェクト smalruby3-editor）・bin/dx の volume を使わない。
+#   - 開発用のコンテナ・docker compose（プロジェクト smalruby3-editor）・bin/dx の volume を使わない。
 #     node_modules と npm のキャッシュも、この道具だけの volume に置く。
 #   - 外への通信は npm ci（と scratch-gui の prepare の取得）だけ。テストと lint は --network none で流す。
 #
@@ -46,8 +46,7 @@ usage() {
 }
 
 # ----- どこで動いているかを確かめる -----
-# devpod は compose の形で起動したコンテナに DEVPOD を入れず、DEVPOD_COMPOSE_PROJECT_NAME を入れる（#3461）。
-if [[ -f /.dockerenv || -n "${DEVPOD_COMPOSE_PROJECT_NAME:-}" || -n "${REMOTE_CONTAINERS:-}" ]]; then
+if [[ -f /.dockerenv || -n "${REMOTE_CONTAINERS:-}" ]]; then
     fail "コンテナの中では動かさない（ホスト用の clone で動かす）"
 fi
 command -v docker >/dev/null || fail "docker が無い"
@@ -64,7 +63,7 @@ safe_git() {
 }
 
 # 共有の checkout かどうかは、目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、
-# 目印を置かれうる）。docker のコンテナのマウントと devpod の workspace の置き場を見る。
+# 目印を置かれうる）。docker のコンテナのマウントと dev container の workspace の置き場を見る。
 overlaps() {
     # $1 と $2 のどちらかが、もう一方と同じか、その中にあるとき 0。
     [[ "$1" == "$2" || "$1" == "$2"/* || "$2" == "$1"/* ]]
@@ -77,21 +76,15 @@ while IFS= read -r src; do
   共有の checkout では動かさない。ホスト用の clone で動かす。"
     fi
 done < <(ids=$(docker ps -aq); [[ -z "${ids}" ]] || docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}{{println}}{{end}}{{end}}' ${ids} 2>/dev/null)
-if command -v devpod >/dev/null; then
-    while IFS= read -r src; do
-        [[ -n "${src}" ]] || continue
-        src_real=$(cd "${src}" 2>/dev/null && pwd -P || echo "${src}")
-        if overlaps "${src_real}" "${ROOT_REAL}"; then
-            fail "このディレクトリは devpod の workspace の置き場: ${src}
+# devcontainer CLI のコンテナは、作った workspace の置き場を label に持つ（止まっていても）。
+while IFS= read -r src; do
+    [[ -n "${src}" ]] || continue
+    src_real=$(cd "${src}" 2>/dev/null && pwd -P || echo "${src}")
+    if overlaps "${src_real}" "${ROOT_REAL}"; then
+        fail "このディレクトリは dev container の workspace の置き場: ${src}
   共有の checkout では動かさない。ホスト用の clone で動かす。"
-        fi
-    done < <(devpod list --output json 2>/dev/null | node -e '
-        let s = ""; process.stdin.on("data", d => { s += d; }).on("end", () => {
-            try { for (const w of JSON.parse(s) || []) { const f = w?.source?.localFolder; if (f) console.log(f); } }
-            catch { /* devpod が答えないときは、docker のマウントの確かめだけにする */ }
-        });')
-fi
-
+    fi
+done < <(docker ps -a --filter label=devcontainer.local_folder --format '{{.Label "devcontainer.local_folder"}}' 2>/dev/null | sort -u)
 [[ $# -ge 1 ]] || usage
 MODE="$1"
 shift

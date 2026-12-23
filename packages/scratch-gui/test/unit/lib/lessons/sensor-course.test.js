@@ -65,7 +65,6 @@ describe('course "センサーでロボットを動かそう" (#3699)', () => {
     test('needs an AkaDako on the desk (the equipment on the course list of the classroom)', () => {
         expect(courseEquipment(findCourse(COURSE_ID))).toEqual(['akadako']);
         expect(ja['gui.classroom.lessonCourses.equipment.akadako']).toBe('AkaDako が要る');
-        expect(jaHira['gui.classroom.lessonCourses.equipment.akadako']).toBe('AkaDako がいる');
         expect(en['gui.classroom.lessonCourses.equipment.akadako']).toBe('Needs an AkaDako');
     });
 

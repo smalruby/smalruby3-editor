@@ -1,0 +1,542 @@
+#!/usr/bin/env bash
+# bin/devc — 開発用のコンテナを、公式の devcontainer CLI（@devcontainers/cli）で動かす。
+#
+# **ホスト用の clone（コンテナにマウントしない clone）から実行する。**
+# 共有の checkout（/app）は、コンテナの中の root が書きかえられる。`devcontainer up` は
+# initializeCommand（.devcontainer/initialize.sh）をホストで動かし、compose.yml・Dockerfile を
+# ホストの Docker に読ませるので、書きかえられていればホストが乗っ取られる（T14）。そこで up の前に、
+#   0. 先にコンテナを止める（確かめてから起動するまでのあいだに書きかえられないように）
+#   1. 共有の checkout の .devcontainer/ の追跡されたファイルと、リポジトリ直下の Dockerfile・
+#      .dockerignore が、このホスト用の clone の origin/develop と同じか
+#   2. 個人の許可の一覧（~/.config/smalruby-devcontainer/proxy/allowlist.local）がプロキシと同じ検査に通るか
+#   3. .devcontainer/ に知らないファイルが増えていないか
+#   4. ホストの控えの devcontainer.json に mounts が無いか（devcontainer CLI は compose の形で
+#      mounts の readonly を黙って捨てる。読むだけのマウントは compose.mounts.yml に read_only で書く）
+# を確かめ、どれかが違えば起動しない。起動のあとは bin/devcontainer-verify-egress で、コンテナの外から
+# 外への規則と読むだけのマウントを確かめ、1 つでも外れたら止める。
+#
+# devcontainer.json は、共有の checkout のものを使わない。ホストの控え
+# （~/.config/smalruby-devcontainer/devcontainer.json）を --config で直接渡す。features の版は、
+# 控えの隣の devcontainer-lock.json（digest）で固定する（あれば --frozen-lockfile）。
+#
+# Usage:
+#   bin/devc up [--workspace <共有の checkout>] [--rebuild] [--enter | --enter=force] [--ref <commit>]
+#       確かめてから起動する。--rebuild で app のコンテナを作り直す（Dockerfile・features を変えたとき）。
+#       コンテナを作ったときの設定の指紋（~/.config/smalruby-devcontainer/state/）と違えば --rebuild を求める。
+#       指紋は、行全体のコメントと空行を除いた中身で作る（コメントだけの変更では求めない）。
+#       --enter: 起動したら入る。すでに起動していれば、確かめも up もせずに入る。
+#                すでに別の端末から入っていれば何もしない（--enter=force でもう 1 つ入る）。
+#       --ref:   共有の checkout を、origin/develop ではなくこの commit と比べる。origin/develop の
+#                first-parent の祖先（develop に入った版）だけを受けつける。.devcontainer/ を変えた PR を
+#                マージした直後で、コンテナの中でまだ pull していないときに使う（違うときは候補を出す）。
+#   bin/devc check  [--workspace ...] [--ref <commit>]   確かめだけをする（コンテナは止めない・起動しない）
+#   bin/devc enter  [--workspace ...] [--force]   tmux の work セッションに入る
+#   bin/devc exec   [--workspace ...] -- <cmd...> コンテナの /app でコマンドを流す（tmux を使わない）。
+#       enter と同じく GH_TOKEN（読むだけの PAT）を名前だけで渡す。-t は端末があるときだけ付け、
+#       コマンドの終了コードをそのまま返す。コンテナが動いていなければ止まる（起動しない）。
+#       ホストの Claude が、コンテナの中の確かめ（bin/bot-token --whoami・gh auth status など）を流すのに使う。
+#   bin/devc status [--workspace ...]             コンテナとトンネルの様子
+#       トンネルの pid は ~/.config/smalruby-devcontainer/state/ に置く。ファイルが無くても、同じ workspace の
+#       トンネル（devc-tunnel.mjs -L）が動いていれば見つけて使う。enter はトンネルが起動しなくても入る。
+#   bin/devc stop   [--workspace ...]             止める（トンネルも止める）
+#   bin/devc down   [--workspace ...]             コンテナとネットワークを消す（external の volume は残る）
+#   bin/devc tunnel [--workspace ...]             ポートのトンネルだけを起動し直す
+#
+#   既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
+#   ポート: DEVC_FORWARD（既定 "8601 8787"）を、ホストの 127.0.0.1 からコンテナの 127.0.0.1 へ転送する。
+#   CLI: DEVC_CLI（既定 devcontainer）。
+
+set -euo pipefail
+
+CMD="${1:-}"
+[[ -n "${CMD}" ]] && shift || true
+
+WORKSPACE=""
+REBUILD=0
+ENTER=""
+FORCE=0
+REF=""
+EXEC_ARGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --) shift; EXEC_ARGS=("$@"); break ;;
+        --workspace) WORKSPACE="$2"; shift ;;
+        --rebuild) REBUILD=1 ;;
+        --enter) ENTER=on ;;
+        --enter=force) ENTER=force ;;
+        --force) FORCE=1 ;;
+        --ref) [[ $# -ge 2 ]] || { echo "devc: --ref に commit を書く" >&2; exit 2; }; REF="$2"; shift ;;
+        *)
+            echo "devc: 知らない引数: $1" >&2
+            [[ "${CMD}" != exec ]] || echo "devc: 使い方: bin/devc exec [--workspace <dir>] -- <cmd...>" >&2
+            exit 2 ;;
+    esac
+    shift
+done
+# -- の後ろのコマンドは exec だけが使う。ほかのサブコマンドでは、黙って捨てずに止まる。
+if [[ "${CMD}" != exec && ${#EXEC_ARGS[@]} -gt 0 ]]; then
+    echo "devc: 知らない引数: -- ${EXEC_ARGS[*]}（-- <cmd...> は bin/devc exec だけ）" >&2
+    exit 2
+fi
+
+fail() {
+    echo "devc: $*" >&2
+    exit 1
+}
+
+SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+HOST_CLONE=$(dirname "${SELF_DIR}")
+[[ -n "${WORKSPACE}" ]] || WORKSPACE="$(dirname "${HOST_CLONE}")/smalruby3-editor"
+[[ -d "${WORKSPACE}/.devcontainer" ]] || fail "共有の checkout が見つからない: ${WORKSPACE}"
+WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
+[[ "${WS_REAL}" != "${HOST_CLONE}" ]] || fail "ホスト用の clone から実行する（共有の checkout の中では動かさない）"
+
+CONF_DIR="${HOME}/.config/smalruby-devcontainer"
+TRUSTED_JSON="${CONF_DIR}/devcontainer.json"
+LOCKFILE="${CONF_DIR}/devcontainer-lock.json"
+TOKEN_FILE="${HOME}/.config/smalruby-gh/container-token"
+DEVC_CLI="${DEVC_CLI:-devcontainer}"
+FORWARD_PORTS="${DEVC_FORWARD:-8601 8787}"
+
+# compose のプロジェクト名を決めておく（CLI の決め方と同じ「<ディレクトリ名>_devcontainer」を明示する）。
+PROJECT="$(basename "${WS_REAL}" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9_-]//g')_devcontainer"
+export COMPOSE_PROJECT_NAME="${PROJECT}"
+STATE_DIR="${CONF_DIR}/state"
+# トンネルの pid は消えない置き場に置く（macOS は $TMPDIR の古いファイルを消すので、動いている
+# トンネルを見失い、2 本目がポートの取り合いで起動できなくなった）。
+TUNNEL_PID="${STATE_DIR}/devc-tunnel-${PROJECT}.pid"
+# コンテナを作ったときの設定の指紋。devcontainer CLI は既にあるコンテナを作り直さない
+# （up -d --no-recreate）ので、設定が変わったら --rebuild を求める。
+STAMP_FILE="${STATE_DIR}/${PROJECT}.config-sha256"
+TUNNEL_LOG="${STATE_DIR}/devc-tunnel-${PROJECT}.log"
+
+# SSH のエージェントをコンテナへ渡さない（devcontainer CLI は渡さないが、守りを重ねる）。
+unset SSH_AUTH_SOCK
+
+app_container() { # $1: ps の追加の引数（-a で止まっているものも）
+    docker ps ${1:-} -q --filter "label=devcontainer.local_folder=${WS_REAL}" \
+        --filter "label=devcontainer.config_file=${TRUSTED_JSON}" | head -1
+}
+
+# このプロセスが、この workspace のポートのトンネル（-L）か。pid は使い回されるので、pid だけを信じない。
+# tools/host-playwright-mcp.sh も同じ workspace で devc-tunnel.mjs -R を動かすので、それとは分ける。
+tunnel_args_match() { # $1: コマンド行
+    [[ "$1" == *"devc-tunnel.mjs --workspace-folder ${WS_REAL} -L "* ]]
+}
+is_our_tunnel() { # $1: pid
+    local args
+    args=$(ps -o args= -p "$1" 2>/dev/null) || return 1
+    tunnel_args_match "${args}"
+}
+
+# 動いているトンネルの pid を出す。pid のファイルが無い・別のプロセスを指すときは、
+# 同じ workspace のトンネルを探して pid のファイルに書き直す（前の置き場で起動したものも拾う）。
+tunnel_pid() {
+    local pid=""
+    [[ ! -f "${TUNNEL_PID}" ]] || pid=$(head -1 "${TUNNEL_PID}" | tr -dc '0-9')
+    if [[ -n "${pid}" ]] && is_our_tunnel "${pid}"; then
+        printf '%s' "${pid}"
+        return 0
+    fi
+    local p a
+    while read -r p a; do
+        if tunnel_args_match "${a}"; then
+            mkdir -p "${STATE_DIR}"
+            echo "${p}" >"${TUNNEL_PID}"
+            printf '%s' "${p}"
+            return 0
+        fi
+    done < <(ps -eo pid=,args= 2>/dev/null)
+    return 1
+}
+
+tunnel_running() {
+    tunnel_pid >/dev/null
+}
+
+stop_tunnel() {
+    local pid
+    while pid=$(tunnel_pid); do
+        kill "${pid}" 2>/dev/null || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do is_our_tunnel "${pid}" || break; sleep 0.2; done
+        is_our_tunnel "${pid}" && fail "トンネル（pid ${pid}）が止まらない"
+        echo "devc: トンネルを止めた"
+    done
+    rm -f "${TUNNEL_PID}"
+}
+
+start_tunnel() { # $1: soft なら、起動しなくても止まらずに警告だけ出す（enter はトンネルが無くても入れる）
+    stop_tunnel
+    local args=()
+    for p in ${FORWARD_PORTS}; do args+=(-L "${p}"); done
+    [[ ${#args[@]} -gt 0 ]] || return 0
+    mkdir -p "${STATE_DIR}"
+    nohup node "${HOST_CLONE}/tools/devc-tunnel.mjs" --workspace-folder "${WS_REAL}" "${args[@]}" \
+        >"${TUNNEL_LOG}" 2>&1 </dev/null &
+    echo $! >"${TUNNEL_PID}"
+    sleep 2
+    if ! tunnel_running; then
+        rm -f "${TUNNEL_PID}"
+        if [[ "${1:-}" == soft ]]; then
+            echo "devc: 警告: トンネルが起動しなかった（${TUNNEL_LOG} を見る。ポートが使われていないか）。トンネル無しで入る" >&2
+            return 0
+        fi
+        fail "トンネルが起動しなかった（${TUNNEL_LOG} を見る。ポートが使われていないか）"
+    fi
+    echo "devc: トンネル: ${FORWARD_PORTS}（ホストの 127.0.0.1 → コンテナ。ログ ${TUNNEL_LOG}）"
+}
+
+has_tty() { [[ -t 0 && -t 1 ]]; }
+
+# 読むだけの PAT を GH_TOKEN に入れて export する（docker exec へは -e GH_TOKEN で名前だけを渡す）。
+load_gh_token() {
+    [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
+    GH_TOKEN=$(head -1 "${TOKEN_FILE}")
+    export GH_TOKEN
+}
+
+enter_workspace() { # $1: force なら、ほかの端末が入っていても入る
+    local c clients
+    c=$(app_container)
+    [[ -n "${c}" ]] || fail "コンテナが動いていない（bin/devc up）"
+    if [[ "${1:-}" != force ]]; then
+        clients=$(docker exec "${c}" sh -c 'tmux list-clients 2>/dev/null | wc -l' | tr -dc '0-9')
+        if [[ "${clients:-0}" -gt 0 ]]; then
+            echo "devc: すでに別の端末から入っています（もう 1 つ入るときは --force）"
+            exit 0
+        fi
+    fi
+    if ! has_tty; then
+        echo "devc: 起動している（端末が無いので入らない）"
+        exit 0
+    fi
+    load_gh_token
+    # -e GH_TOKEN は名前だけを渡す（値をホストの ps に出さない）。tmux の update-environment が拾う。
+    exec docker exec -it -e GH_TOKEN -w /app "${c}" tmux new-session -A -s work
+}
+
+exec_in_workspace() { # $@: コンテナの中で流すコマンド
+    local c opts=(-i)
+    c=$(app_container)
+    [[ -n "${c}" ]] || fail "コンテナが動いていない（bin/devc up）"
+    load_gh_token
+    has_tty && opts+=(-t)
+    # -e GH_TOKEN は名前だけを渡す（値をホストの ps に出さない）。exec なので終了コードはコマンドのもの。
+    exec docker exec "${opts[@]}" -e GH_TOKEN -w /app "${c}" "$@"
+}
+
+cli_version_ok() {
+    local v major minor
+    v=$("${DEVC_CLI}" --version 2>/dev/null | head -1)
+    major="${v%%.*}"; minor="${v#*.}"; minor="${minor%%.*}"
+    [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]] || return 1
+    (( major > 0 || minor >= 92 ))
+}
+
+check_trusted_config() {
+    [[ -f "${TRUSTED_JSON}" ]] || fail "控えが無い: ${TRUSTED_JSON}（.devcontainer/README.md の初回セットアップ）"
+    local conf
+    conf=$("${DEVC_CLI}" read-configuration --workspace-folder "${WS_REAL}" --config "${TRUSTED_JSON}" 2>/dev/null) \
+        || fail "控えを読めなかった: ${DEVC_CLI} read-configuration --workspace-folder ${WS_REAL} --config ${TRUSTED_JSON}"
+    CONF_JSON="${conf}" WS_REAL="${WS_REAL}" node -e '
+        const c = JSON.parse(process.env.CONF_JSON).configuration;
+        const errs = [];
+        if (Array.isArray(c.mounts) && c.mounts.length) {
+            errs.push("mounts がある（readonly が捨てられる）。compose.mounts.yml に read_only で書く");
+        }
+        const files = [].concat(c.dockerComposeFile || []);
+        const want = process.env.WS_REAL + "/.devcontainer/compose.yml";
+        if (files[0] !== want) errs.push(`dockerComposeFile の 1 つ目が ${want} でない（${files[0]}）`);
+        for (const k of ["runArgs", "capAdd", "privileged", "securityOpt", "appPort"]) {
+            if (c[k] !== undefined) errs.push(`${k} がある（compose.yml の守りが緩む）`);
+        }
+        if (errs.length) { console.error(errs.join("\n")); process.exit(1); }
+    ' || fail "控えの devcontainer.json が守りの前提に合わない: ${TRUSTED_JSON}"
+}
+
+# 効き目のある中身だけを残す（行全体のコメントと空行を落とす）。$1: yaml | dockerfile | jsonc
+# 中身のある「#」は落とさない: Dockerfile の先頭の指示（# syntax= など）・heredoc の中・
+# YAML の複数行の文字列（| や >）の中。見分けにくいものは残す（作り直しを求める側に倒す）。
+fp_strip() {
+    awk -v kind="$1" '
+        function indent(l) { match(l, /^[ \t]*/); return RLENGTH }
+        here != "" {
+            print
+            t = $0; sub(/^\t+/, "", t)
+            if (t == here) here = ""
+            next
+        }
+        inblock {
+            if ($0 ~ /^[ \t]*$/ || indent($0) > blockindent) { print; next }
+            inblock = 0
+        }
+        /^[ \t]*$/ { next }
+        kind == "jsonc" && /^[ \t]*\/\// { next }
+        kind == "dockerfile" && /^#[ \t]*(syntax|escape|check)[ \t]*=/ { print; next }
+        kind != "jsonc" && /^[ \t]*#/ { next }
+        kind == "dockerfile" && match($0, /<<-?["\047]?[A-Za-z_][A-Za-z0-9_]*/) {
+            here = substr($0, RSTART, RLENGTH); sub(/^<<-?["\047]?/, "", here)
+        }
+        kind == "yaml" && /[:-][ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/ { inblock = 1; blockindent = indent($0) }
+        { print }
+    '
+}
+
+# 控えの compose.mounts.yml など、compose のファイルの 2 つ目から後ろ（控えから読む）。
+EXTRA_COMPOSE_FILES=()
+load_extra_compose_files() {
+    [[ -z "${EXTRA_LOADED:-}" ]] || return 0
+    local f
+    while IFS= read -r f; do
+        [[ -z "${f}" ]] || EXTRA_COMPOSE_FILES+=("${f}")
+    done < <(node -e '
+            const c = JSON.parse(process.argv[1]).configuration;
+            for (const f of [].concat(c.dockerComposeFile || []).slice(1)) console.log(f);
+        ' "$("${DEVC_CLI}" read-configuration --workspace-folder "${WS_REAL}" --config "${TRUSTED_JSON}" 2>/dev/null)")
+    EXTRA_LOADED=1
+}
+
+# 設定の指紋。$1: new（いまの計算）| legacy（前の計算。ファイルを丸ごと）、$2: compose.yml と Dockerfile を
+# 読む commit（既定 origin/develop）、$3: nolock なら lockfile を入れない（前の計算の、最初の up の指紋）。
+config_fingerprint() {
+    local mode="${1:-new}" c="${2:-origin/develop}" lock="${3:-lock}"
+    load_extra_compose_files
+    {
+        local f
+        if [[ "${mode}" == legacy ]]; then
+            git -C "${HOST_CLONE}" show "${c}:.devcontainer/compose.yml"
+            git -C "${HOST_CLONE}" show "${c}:Dockerfile"
+            cat "${TRUSTED_JSON}"
+            for f in ${EXTRA_COMPOSE_FILES[@]+"${EXTRA_COMPOSE_FILES[@]}"}; do
+                echo "== ${f}"; cat "${f}"
+            done
+        else
+            echo "== compose.yml"
+            git -C "${HOST_CLONE}" show "${c}:.devcontainer/compose.yml" | fp_strip yaml
+            echo "== Dockerfile"
+            git -C "${HOST_CLONE}" show "${c}:Dockerfile" | fp_strip dockerfile
+            echo "== devcontainer.json"
+            fp_strip jsonc <"${TRUSTED_JSON}"
+            for f in ${EXTRA_COMPOSE_FILES[@]+"${EXTRA_COMPOSE_FILES[@]}"}; do
+                echo "== ${f}"; fp_strip yaml <"${f}"
+            done
+            echo "== lockfile"
+        fi
+        [[ "${lock}" == nolock || ! -f "${LOCKFILE}" ]] || cat "${LOCKFILE}"
+    } | shasum -a 256 | cut -d' ' -f1
+}
+
+# 保存した指紋が前の計算（ファイルを丸ごと）のもので、その版からの差がコメントと空行だけなら 0 を返す。
+# 指紋の計算を変えただけで、いまあるコンテナに作り直し（/root が消える）を求めないため。
+# 比べるのは、origin/develop の first-parent で compose.yml か Dockerfile を変えた最近の版。
+legacy_stamp_ok() { # $1: 保存した指紋、$2: いまの指紋（new）
+    local c
+    for c in $(git -C "${HOST_CLONE}" rev-list --first-parent -n 50 origin/develop -- .devcontainer/compose.yml Dockerfile); do
+        [[ "$(config_fingerprint new "${c}")" == "$2" ]] || continue
+        [[ "$(config_fingerprint legacy "${c}" lock)" == "$1" ]] && return 0
+        [[ "$(config_fingerprint legacy "${c}" nolock)" == "$1" ]] && return 0
+    done
+    return 1
+}
+
+# 共有の checkout の、ホストの Docker が読むファイルを <commit> と比べ、違うものを空白区切りで出す。
+shared_diffs() {
+    local c="$1" diffs="" f
+    for f in $(git -C "${HOST_CLONE}" ls-tree -r --name-only "${c}" -- .devcontainer); do
+        if ! git -C "${HOST_CLONE}" show "${c}:${f}" | cmp -s - "${WS_REAL}/${f}"; then
+            diffs="${diffs} ${f}"
+        fi
+    done
+    for f in Dockerfile .dockerignore; do
+        if git -C "${HOST_CLONE}" cat-file -e "${c}:${f}" 2>/dev/null; then
+            git -C "${HOST_CLONE}" show "${c}:${f}" | cmp -s - "${WS_REAL}/${f}" || diffs="${diffs} ${f}"
+        elif [[ -e "${WS_REAL}/${f}" ]]; then
+            diffs="${diffs} ${f}"
+        fi
+    done
+    printf '%s' "${diffs}"
+}
+
+# 比べる先。既定は origin/develop。--ref は develop に入った版（first-parent の祖先）だけを受けつける。
+# 古い版と比べても、その版はレビューされて develop に入ったものなので、ホストで読ませてよい。
+compare_commit() {
+    if [[ -z "${REF}" ]]; then
+        git -C "${HOST_CLONE}" rev-parse --verify -q origin/develop
+        return
+    fi
+    local c
+    c=$(git -C "${HOST_CLONE}" rev-parse --verify -q "${REF}^{commit}") || fail "--ref の commit が無い: ${REF}"
+    grep -qxF "${c}" <<<"$(git -C "${HOST_CLONE}" rev-list --first-parent origin/develop)" \
+        || fail "--ref ${REF} は origin/develop の first-parent の祖先でない（develop に入った版とだけ比べる）"
+    printf '%s' "${c}"
+}
+
+check_shared_checkout() {
+    git -C "${HOST_CLONE}" fetch -q origin develop
+    local cmp diffs
+    cmp=$(compare_commit)
+    [[ -z "${REF}" ]] || echo "devc: 共有の checkout を ${REF}（${cmp:0:10}）と比べる"
+    diffs=$(shared_diffs "${cmp}")
+    if [[ -n "${diffs}" ]]; then
+        local hint="" c
+        if [[ -z "${REF}" ]]; then
+            # .devcontainer/ を変えた PR のマージの直後なら、共有の checkout は少し前の develop と同じはず
+            for c in $(git -C "${HOST_CLONE}" rev-list --first-parent -n 30 origin/develop); do
+                if [[ -z "$(shared_diffs "${c}")" ]]; then
+                    hint="
+  共有の checkout は develop の ${c:0:10}（$(git -C "${HOST_CLONE}" log -1 --format=%cs "${c}")）と同じ。
+  コンテナの中で git pull してからやり直すか、pull せずに起動するなら: bin/devc up --ref ${c:0:10}"
+                    break
+                fi
+            done
+        fi
+        fail "${REF:-origin/develop} と違う:${diffs}${hint:-
+  コンテナで develop を取り込んでいないだけなら、コンテナの中で git pull してからやり直す。
+  心当たりが無ければ、起動せずに差分を確かめる。}"
+    fi
+
+    local local_allow="${CONF_DIR}/proxy/allowlist.local"
+    if [[ -e "${local_allow}" ]]; then
+        git -C "${HOST_CLONE}" show "origin/develop:.devcontainer/proxy/entrypoint.sh" \
+            | sh -s -- --check "${local_allow}" \
+            || fail "個人の許可の一覧に誤りがある: ${local_allow}"
+    fi
+
+    local tracked unknown="" p rel
+    tracked=$(git -C "${HOST_CLONE}" ls-tree -r --name-only "${cmp}" -- .devcontainer)
+    while IFS= read -r -d '' p; do
+        rel=".devcontainer/${p#"${WS_REAL}/.devcontainer/"}"
+        # VS Code 用の個人の devcontainer.json（gitignore）は devc では使わない
+        [[ "${rel}" == .devcontainer/devcontainer.json ]] && continue
+        printf '%s\n' "${tracked}" | grep -qxF "${rel}" || unknown="${unknown} ${rel}"
+    done < <(find "${WS_REAL}/.devcontainer" -mindepth 1 ! -type d -print0)
+    [[ -z "${unknown}" ]] || fail "知らないファイルがある:${unknown}"
+}
+
+cmd_up() {
+    cli_version_ok || fail "devcontainer CLI が無いか古い（$("${DEVC_CLI}" --version 2>/dev/null | head -1)）。0.92 以上を入れる"
+    if [[ -n "${ENTER}" && -n "$(app_container)" ]]; then
+        echo "devc: すでに起動している（確かめも up もしない）"
+        start_tunnel_if_needed soft
+        enter_workspace "${ENTER}"
+    fi
+    check_trusted_config
+
+    stop_tunnel
+    if [[ -n "$(app_container -a)" ]]; then
+        docker compose -p "${PROJECT}" stop >/dev/null 2>&1 || true
+        echo "devc: ${PROJECT} を止めた。確かめてから起動する"
+    fi
+
+    check_shared_checkout
+
+    [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
+    GH_TOKEN=$(head -1 "${TOKEN_FILE}")
+    [[ -n "${GH_TOKEN}" ]] || fail "読むだけのトークンが空: ${TOKEN_FILE}"
+    if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(env -u GH_TOKEN gh auth token 2>/dev/null || true)" ]]; then
+        fail "container-token が普段の gh のトークンと同じ。公開リポジトリを読むだけの PAT にする"
+    fi
+    export GH_TOKEN
+
+    # プロキシのイメージを origin/develop から作り直し、プロキシのコンテナを消す。
+    # devcontainer CLI は既にあるコンテナを作り直さない（up -d --no-recreate）ので、消しておかないと
+    # 古い一覧のプロキシが動き続ける。プロキシは状態を持たない。
+    echo "devc: プロキシのイメージ ${PROJECT}-proxy を origin/develop から作り直す"
+    git -C "${HOST_CLONE}" archive --format=tar origin/develop:.devcontainer/proxy \
+        | docker build -q -t "${PROJECT}-proxy" - >/dev/null \
+        || fail "プロキシのイメージを作れなかった（docker build の誤りを見る）"
+    local px
+    px=$(docker ps -aq --filter "label=com.docker.compose.project=${PROJECT}" --filter label=com.docker.compose.service=proxy)
+    [[ -z "${px}" ]] || docker rm -f ${px} >/dev/null
+
+    local old_id fp
+    old_id=$(app_container -a)
+    load_extra_compose_files # 親のシェルで 1 回だけ読む（指紋を何度も計算するので）
+    fp=$(config_fingerprint)
+    if [[ -n "${old_id}" && "${REBUILD}" -eq 0 ]]; then
+        local stamp=""
+        [[ ! -f "${STAMP_FILE}" ]] || stamp=$(head -1 "${STAMP_FILE}")
+        if [[ -n "${stamp}" && "${stamp}" != "${fp}" ]] && legacy_stamp_ok "${stamp}" "${fp}"; then
+            echo "devc: 指紋の計算を変えた（コメントと空行を数えない）。前の計算の指紋を書きかえる"
+            echo "${fp}" >"${STAMP_FILE}"
+            stamp="${fp}"
+        fi
+        if [[ "${stamp}" != "${fp}" ]]; then
+            fail "コンテナを作ったあとに設定（compose.yml・Dockerfile・控え・compose.mounts.yml・lockfile）が変わった（コメントと空行の変更は数えない）。
+  devcontainer CLI は既にあるコンテナを作り直さないので、このままでは変更が効かない。
+  bin/devc up --rebuild で作り直す（コンテナの /root の中身は消える。volume と bind は残る）"
+        fi
+    fi
+
+    local up_args=(up --workspace-folder "${WS_REAL}" --config "${TRUSTED_JSON}")
+    if [[ -f "${LOCKFILE}" ]]; then
+        up_args+=(--frozen-lockfile)
+    else
+        echo "devc: ${LOCKFILE} が無いので作る（features の digest を固定する。中身を確かめておく）"
+    fi
+    [[ "${REBUILD}" -eq 0 ]] || up_args+=(--remove-existing-container)
+
+    local log="${TMPDIR:-/tmp}/devc-up-${PROJECT}.log"
+    echo "devc: 確かめた。${DEVC_CLI} up（ログ ${log}）"
+    if ! "${DEVC_CLI}" "${up_args[@]}" >"${log}" 2>&1; then
+        tail -5 "${log}" >&2
+        fail "devcontainer up が失敗した（${log}）"
+    fi
+
+    if [[ "$(app_container -a)" != "${old_id}" ]]; then
+        # up のあとに計算し直す。最初の up では、up のあいだに lockfile ができる（up の前の指紋には入っていない）
+        mkdir -p "$(dirname "${STAMP_FILE}")"
+        config_fingerprint >"${STAMP_FILE}"
+    fi
+
+    echo "devc: 起動した。外への規則と読むだけのマウントを確かめる"
+    if ! "${HOST_CLONE}/bin/devcontainer-verify-egress" --workspace "${WS_REAL}"; then
+        docker compose -p "${PROJECT}" stop >/dev/null 2>&1 || true
+        fail "確かめに外れたので ${PROJECT} を止めた（上の NG の行を見る）"
+    fi
+    start_tunnel
+    [[ -z "${ENTER}" ]] || enter_workspace "${ENTER}"
+}
+
+start_tunnel_if_needed() { # $1: soft（start_tunnel と同じ）
+    tunnel_running || start_tunnel "${1:-}"
+}
+
+case "${CMD}" in
+    up) cmd_up ;;
+    check)
+        check_shared_checkout
+        echo "devc: 共有の checkout は ${REF:-origin/develop} と同じ（知らないファイルも無い）"
+        ;;
+    enter)
+        start_tunnel_if_needed soft
+        if [[ "${FORCE}" -eq 1 ]]; then enter_workspace force; else enter_workspace; fi
+        ;;
+    exec)
+        if [[ ${#EXEC_ARGS[@]} -eq 0 ]]; then
+            echo "devc: 使い方: bin/devc exec [--workspace <dir>] -- <cmd...>" >&2
+            exit 2
+        fi
+        exec_in_workspace "${EXEC_ARGS[@]}"
+        ;;
+    status)
+        docker compose -p "${PROJECT}" ps -a --format '{{.Service}}\t{{.State}}\t{{.Status}}'
+        if pid=$(tunnel_pid); then echo "tunnel	running	pid ${pid}"; else echo "tunnel	stopped"; fi
+        ;;
+    stop)
+        stop_tunnel
+        docker compose -p "${PROJECT}" stop
+        ;;
+    down)
+        stop_tunnel
+        docker compose -p "${PROJECT}" down
+        ;;
+    tunnel)
+        [[ -n "$(app_container)" ]] || fail "コンテナが動いていない（bin/devc up）"
+        start_tunnel
+        ;;
+    *)
+        sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -n '/^# Usage:/,$p' | sed 's/^# \{0,1\}//'
+        exit 2
+        ;;
+esac

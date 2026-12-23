@@ -97,13 +97,18 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 | Addressing Comments | autopilot-address-review | Review / DoD（NG 差し戻し） |
 | Resolving Conflicts | autopilot-resolve-conflict（base とのコンフリクトを AI が解消。Status は動かさず、解消中だけこの値にして終わったら元に戻す） | 変えない（Review / DoD / Blocked / In Progress のまま） |
 | Running DoD | autopilot-verify（一般 UI は headless Playwright で自己完結・#891）／ 音・autoplay 等は daemon `applyDodHandoffs`（ホスト引き継ぎ生成） | DoD |
-| Awaiting Continuation | 元フェーズ（例 implement）を再 dispatch（協調的チェックポイント・EPIC #906。soft-limit で worker が安全に中断し、常に HITL で継続確認してから再開） | In Progress |
+| Awaiting Continuation | 元フェーズ（例 implement）を再 dispatch（協調的チェックポイント・EPIC #906。soft-limit で worker が安全に中断し、HITL で継続確認してから再開。EPIC の流れの子と 🧭 トラッカーのリリース確認は 🙋 なしで続きから再開する・#4353） | In Progress |
 
 ### その他フィールド
 
 - **Size**（small / middle / large）— leaf Issue の重み付け（EPIC は付けない）
-- **Kind**（EPIC / Issue）
-- **Current Step / Worktree / Tmux Window**（text, observability）
+- **Kind**（EPIC / Issue / Task）
+  - EPIC: 1 つの PR では終わらない大きな作業。sub-issue に分け、topic ブランチにまとめてから develop へ出す
+  - Issue: 1 つの PR で終わる作業。実装から PR・レビューまで進める
+  - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。**まだ autopilot は扱わない**（タスクを Issue から動かす作り直しの途中）。
+    いまの daemon は EPIC 以外をふつうの Issue として実装に回すので、作り直しが入るまで Kind=Task の Issue を Sprint Backlog に置かない
+- Project の自前の項目は、このほかに Status・AI Status・Priority だけ。人間待ちは `🙋 HITL` のラベル、作業の様子はモニターと AI Status で見る
+  （Project に HITL の項目や、作業の様子を書く文字の項目は持たない）
 
 ---
 
@@ -157,8 +162,8 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
      スクリーンショット）・webpack / build / dev server・`packages/scratch-gui` は重い（2 点）、lint・テスト・
      scratch-vm（tap）は 1 点。docs だけ・`tools/autopilot` は軽い。重い点が 2 以上で重い、軽い点の方が
      大きければ軽い。「テスト」だけでは重くしない（ほとんどの Issue に出るため）
-  3. フェーズの既定: implement・verify は重い。triage・understand・decompose・discuss・review・
-     address-review・resolve-conflict は軽い
+  3. フェーズの既定: implement・verify・release-check（headless の Playwright でプレビューを確かめる）は重い。
+     triage・understand・decompose・discuss・review・address-review・resolve-conflict は軽い
 - **計画**（既定。`settings.json` の `scheduler` で変えられる）:
 
   | 設定 | 既定 | 意味 |
@@ -191,6 +196,7 @@ Issue 本文の**行頭**に書くディレクティブで挙動を制御でき�
 | `autopilot-base: <branch>` | PR 先・worktree 分岐元のベースブランチ（EPIC サブ Issue を親 epic ブランチに積む等） |
 | `autopilot-after: #N [#M ...]` | 依存宣言。N（と M …）が完了（GitHub closed / Project Close・Done。**N が `🧱 infra` なら GitHub closed のみ**＝prod デプロイ後）するまで着手しない。ブロック中は次点候補が繰り上がる。**待ち Issue は Sprint Backlog に置く**（Backlog はそもそも着手候補にならないので先行 Close で自動着手しない）。ゲート中は daemon が `⏳ waiting` ラベルを付け、先行 Close で自動除去 → 次 tick で着手 |
 | `autopilot-weight: heavy\|light` | 作業の重さを明示する（上の「並列の計画と優先度」）。中身からの推測より優先する |
+| `autopilot-recheck: YYYY-MM-DD` と `autopilot-recheck-what: <条件 1 行>` | 外のもの（npm の新しい版・上流の直し）を待って **Icebox / Backlog** に置いた Issue を、その日（JST）から AI が確かめ直す（下の「外のものを待つ Issue の確かめ直し」・#4287） |
 | `autopilot-assignee: <login>`（`@login` も可） | 複数 assignee の Issue でオーナー（駆動する担当）を明示指定する（#938）。指定 login が Assignees に含まれていなければ無視して従来どおり辞書順先頭。指定した担当の daemon（`--assignee <login>`）だけが駆動し、他の担当の daemon は駆動しない。共同担当（非オーナー）は自分の monitor で Issue を観察できる（下記「俯瞰ボード」参照） |
 
 本文は 10 分の TTL でキャッシュする。ただし worker は本文を書きかえうる（triage が `autopilot-after:` を足す・
@@ -284,8 +290,63 @@ merge 検知）は**一切変わらない**。label healing は外さない・�
   PR を作り、CI が通ったらモニターの操作でマージする。worker は触る分野のものだけ読む。
 - **タスク**: Issue に結びつかない仕事（1 回・決めた時刻・定期）を `tools/autopilot/tasks.json` と
   `tmp/autopilot-tasks.local.json` に定義し、daemon が時刻に worker で実行する。モニターから作る・いま実行できる。
+- **組み込みのタスク**（worker を起こさず daemon が行う）:
+  - `credential-expiry-check`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
+  - `seo-monthly`: 毎月 1 日 9:00（JST）に「SEO の月次」の人間待ちの Issue（題 `chore(seo): SEO の月次（YYYY-MM）`）を作る。
+    Project #4 で Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`。同じ月の Issue があれば作らない。
+  - `weekly-x-post`: 毎週月曜 9:00（JST）に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue
+    （題 `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`）を作る。材料は先週 develop にマージした PR のうち使う人に見えるもの。
+    投稿は人間が行う。同じ週の Issue があれば作らない（`learnings-and-tasks.md` の「今週のスモウルビー」）。
+  - `recheck`: 毎時 20 分に、確かめ直す日が来た Icebox / Backlog の Issue を確かめる（下の「外のものを待つ Issue の確かめ直し」）。
+    条件を調べるのは Issue ごとの軽い worker（`autopilot-recheck`）で、書くのは daemon。
+    本文は smalruby.jp と smalruby.app の「測る（ホストの Claude が Search Console と GA4 を読む）→ 読む（先月の月次へのリンク）→
+    決める（案を 1〜3 個・人間は採否だけ）→ 直す」のチェックリスト。
 
 詳しくは [`learnings-and-tasks.md`](learnings-and-tasks.md)。
+
+
+## 外のものを待つ Issue の確かめ直し（#4287）
+
+npm の新しい版・上流の直し・ほかのサービスを待つ Issue は、Icebox に置くと忘れられやすい。そこで、本文の**行頭**に
+確かめ直す日と条件を書いておくと、その日が来たら AI が確かめ、進められれば Sprint Backlog に戻す。
+
+```text
+autopilot-recheck: 2026-12-23
+autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 8 を使う tap が、リリースから 3 日以上たって出ているか
+```
+
+- **対象**: Status が **Icebox か Backlog** で、自分の daemon の担当（`ownsItem`）の開いた Issue。ほかの Status では確かめない。
+- **いつ**: 組み込みのタスク `recheck`（`tools/autopilot/tasks.json`・毎時 20 分）が、JST の今日がその日以後のものを選ぶ
+  （1 回に 3 件まで・日の古い順）。本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue を検索の API で 1 回だけ探し、tick の Project の一覧と重ねる。
+- **確かめる**: Issue ごとに軽い worker（`tools/autopilot/prompts/autopilot-recheck.md`・worktree は `recheck-<N>`）が、読むだけの操作
+  （`npm view` など）で条件を確かめ、`ready`（進められる）/ `not-yet`（まだ）/ `unknown`（確かめられない）を結果で返す。
+  worker は書きこまない。書き手を信用できない Issue（#2901）は worker に渡さない。
+- **daemon が書く**（単一ライター）。どれも Bot のコメントの 1 行目に目印 `<!-- autopilot-recheck at=<次の日> from=<本文の日> attempt=<回数> state=<waiting|ready|unknown> -->` を付ける:
+
+| 結果 | daemon がすること |
+|---|---|
+| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する。もとから 🙋 が付いていればゴーサイン待ちになり、コメントに「🙋 を外すと着手する」と書く）。確かめた結果をコメント |
+| `not-yet` | 次の日を決めてコメント（間隔は 3 → 6 → 12 → 24 → 30 日、以後 30 日） |
+| `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント。**Icebox なら Backlog へ移す**（Icebox の 🙋 はモニターの人間待ちに出ないため。Backlog + 🙋 は「人間の作業」の行に出る）。Backlog はそのまま |
+
+- **開いた PR がある Issue**（review・verify・address-review の質問から Icebox に置いたもの・#4313）は、Sprint Backlog に戻すと implement から始まり、
+  PR を作り直そうとする。そこで `ready` は **Blocked・AI Status 空**にする（🙋 なしなら address-review が PR の続きを受ける。🙋 が付いていれば PR にも付け、
+  🙋 を外すと続きから始める）。`unknown` も Icebox からなら Backlog ではなく **Blocked + 🙋**（Issue と PR の両方）にする（Blocked の解除は
+  どちらか片面に 🙋 が無いだけで開くため）。PR は Status を動かしうる結果のときだけ `findPrForIssue` で読み（`recheckNeedsPr`）、読めなければ
+  書かずに次の回へ回す。🙋 はいつも Status より先に付ける（あいだの tick で解除と読まれないように）。
+
+- 次の日と回数は、**Bot が書いた最後の目印が正**（daemon の状態ファイルに持たない。再起動・開発者ごとの daemon に左右されない）。
+  目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、
+  人間が本文の日を書きかえるまで確かめない。
+- **次に確かめる日を見る**: Issue の最後の目印のコメント。モニターのタスクの欄の `recheck` の結果（「#4266 まだ（次は 2026-12-26）」）と、
+  その下の「🔁 確かめ直しを待つ Issue」の表（Issue・Status・次の日・回数。タスク `recheck` の前の回が残した一覧で、`GET /tasks` の `rechecks`・#4299）。
+- **モニターの答えから置く**（#4299）: worker が「外のものを待つので進められない」と質問するときは、選択肢に
+  「Icebox に置き、N 日後に確かめ直す」（`recheck: {days, what}`・形は `autonomous-contract.md` §2.3）を添える。
+  人間がそれを選んで「答えて先へ進める」を押すと、daemon が ① 答えのコメント ② 本文の `autopilot-recheck:`（JST の今日から N 日後）と
+  `autopilot-recheck-what:`（`what`。無ければ前の条件を残す）③ 目印 `state=waiting attempt=0` のコメント ④ Status=Icebox・AI Status を空・🙋 を外す、の順に書く。
+  答えは次の worker に渡さない（置き場から消す）。Project の項目が分からないときは何も書かずに 409 で断る（ボードを更新して押し直す）。
+  判断は `recheck.js` の `recheckChoice` / `planRecheckPark`、実行は `monitor-answers.js` の `proceedMonitorAnswer`。
+- 判断は `tools/autopilot/src/recheck.js`（純粋関数）、実行は `learn-tasks.js` の `runRecheck`。
 
 ## 実装前ディスカッション（discuss フェーズ）
 
@@ -331,7 +392,8 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   プロンプトの `node -e` も同じ Bot を信じる。App の slug が違うリポジトリで動かしても、Bot の目印が信用されないことは起きない。
   `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。協力の開発者も、権限が `read` なら信用しない。
 - **権限の問い合わせ**: `GET /repos/{owner}/{repo}/collaborators/{login}/permission`（`project.js` の `resolvePermissions`）。
-  login ごとに daemon のメモリに 1 時間覚え（失敗は 5 分）、同じ人に何度も問わない。取れなかった人は信用しない。
+  問い合わせは **Bot のトークン**で行う（読むだけの PAT では 403 になる）。login ごとに daemon のメモリに 1 時間覚え（404 は 5 分。
+  403・5xx などの一時の失敗は覚えない）、同じ人に何度も問わない。取れなかった人は信用しない。
 - **目印**（`<!-- autopilot... -->` のコメント）は **autopilot の Bot が書いたものだけ**を信じる。権限がある人が目印を写しても目印にしない。
 - **どこで効くか**:
   - コメント一覧（`listIssueComments`）は書いた人を残し、`screenComments` で信用しないもの（外部の人・ほかの bot・書いた人の無いもの・
@@ -393,9 +455,15 @@ daemon は、どのフェーズでも worker を起こす直前に、**Issue を
 人間が判断/レビューに使う HITL ゲート: 実装前ディスカッション・EPIC 理解・分解承認・
 人間レビュー（approve）・DoD・Blocked の対処・merge。
 
-> **移行注意（#813）**: 走行中 daemon は再起動するまで旧コード（HITL フィールド読み）。この変更を
-> merge + daemon 再起動して初めてラベル主体に切り替わる。既存の HITL フィールド値が残っていても
-> daemon はラベルだけを見るので実害はない（Project の HITL 単一選択フィールドは将来削除可）。
+### worker を止めてセッションで引き取る（`takeover-worker` スキル）
+
+worker では進めにくい Issue（headful の Playwright と人間のログインが要るもの・人間がセッションで一緒に確かめたいもの）は、
+セッションで「#<N> を引き取って」と頼む（スキル `.claude/skills/takeover-worker/SKILL.md`）。セッションの AI が
+`POST /stop` で worker を止め（Blocked + 🙋）、In Progress・AI Status 空・🙋 なし（state-machine の #19）にして実装・
+敵対的レビュー・直しを済ませ、最後に **Review・AI Status 空・🙋（Issue と PR の両方）**（#12）に戻す。
+書きこみの隙間に tick が来ても worker が起きないよう、順番を守る（引き取るときは AI Status を空にしてから In Progress、
+戻すときは 🙋 を付けてから Review。理由はスキルに書いてある）。
+人間が 🙋 を外したあとは、develop 宛ては address-review、topic 宛ては daemon の自動マージ（#23）で、ふつうの流れに戻る。
 
 ### モニターで答える（質問・選択肢・推奨）
 
@@ -414,6 +482,8 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
 4. 次にその Issue の worker を起こすとき、答え（質問 ID・選んだ選択肢・メモ）を worktree の
    `tmp/autopilot-answers-<issue>.md` に書き、`AUTOPILOT_ANSWERS_FILE` と起動の指示で渡す。worker を起こすと
    置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
+5. worker が二度と起きない Issue（閉じた・PR がマージされた）の項目は、ボードを読み直すとき（起動時の最初の読み直しを含む）に
+   Project の Status が終端（Close / Done）なら置き場と `monitorQuestions` から消す（`selectClosedAnswerIssues`）。
 
 **画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
 選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
@@ -444,12 +514,43 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
   409 がずっと続くので、そう分かっているときだけ **`--replace`** を付けて流す（`POST /questions` の body に `replace: true`）。
   答え済みの項目を新しい質問で置き換える（前の答えは Issue の答えのコメントに残る）。worker が動いている Issue は `--replace` でも受けない（409）。
   daemon に届かないときはコメントだけ書いて終了コード 2 で終わる。daemon を起こしてからもう一度流せば、コメントは書き直さずに載る。
+- **答えの無い質問がある Issue には着手しない**（#4410）: Issue に手をつける段（triage・implement・decompose）を New Item / Sprint Backlog から
+  始める前に、daemon が
+  いちばん新しい round の質問に答えがあるかを確かめる（`daemon.js` の `checkPendingQuestions`・判断は `phases.js` の
+  `pendingMonitorQuestions` / `questionsHoldPlan`）。答え（モニターの答えのコメント・質問より後の人間のコメント・質問より後に 🙋 を外した記録）が
+  無ければ、worker を起こさず Status は変えずに 🙋 を付け、説明のコメント（`<!-- autopilot-questions-hold issue=N round=R -->`）を round ごとに
+  1 度だけ書く。質問を出したのに 🙋 が付かなかった Issue（道具で質問だけ出した・Project に入れた順が逆になった）でも、答えを待たずに進まない。
+  答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
 - 載った質問は、Status（Sprint Backlog・Backlog・Blocked など）・⏳ 待ちによらず「答える」になる（`humanAction`）。
   ゴーサインにはしない。EPIC の子でも隠さない: 子は「答えが要る」の欄に出て、EPIC の行は段階によらずそれを指す
   （Release Check の行は「確認ページを開く」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
   「この EPIC を AI に任せる」には質問のある子を入れず、同じ一文で子を指す）。
 - 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
   （`tmp/autopilot-answers-<issue>.md`）を受け取る。
+
+### モニターで頼まれる（🤝 手伝ってほしい・人間のサポート / セッションで一緒に）
+
+worker が自分だけでは進められないもの（Google Cloud のコンソールの操作・ログイン・実機・権限の付与、セッションの AI と
+一緒に調べる・人間のログインを借りて確かめる）は、ただ止まらずに**頼み**として返す（`signal=hitl` + `hitlKind:"assist"` + `assist`。
+形は `autonomous-contract.md` §2.3.1）。頼む前に、AI のおすすめで進められる部分は先に進め（`aheadDone`）、残りだけを頼む。
+
+- 状態は増やさない。Status は Blocked + 🙋（いまの人間待ちと同じ）。新しい AI Status も、GitHub Projects の選択肢を足す作業も要らない。
+- daemon は頼みを質問の置き場に 1 問の質問（ID `assist`）として載せ、Issue に質問と同じマーカーのコメント（「🤝 autopilot から手伝いの頼み」）で書く。
+- モニターの作業机の **「🤝 手伝ってほしい」**（「答えが要る」の上）に出る。1 行に、何を頼んでいるか・見積もり・誰向け（人間 / セッション）、
+  「先に進めたこと」を出し、1 件目だけ頼みの中身（してほしいこと・確かめ方・済んだら）を開く。
+  - **済んだ**（人間の手が要る・黄土の札）: 行の中で「これを行います」と確かめてから、済んだことを Issue に書き、🙋 を外す。
+    次の worker は `AUTOPILOT_ANSWERS_FILE` で「人間が頼みを済ませました」を受け取り、済んでいるかを確かめてから続きを進める。
+  - **セッションで一緒にやる**（セッションで一緒に・青緑の札）: GitHub に何も書かず、引き継ぎの文（Issue・頼み・ここまで・してほしいこと・
+    確かめ方・autopilot に戻す方法）を行の中に見せ、「コピーする」で写す。Claude のセッションに貼ると、セッションの AI が
+    `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
+    済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
+  - **✨ AI のおすすめで進めて**（worker が `fallback` を書いたときだけ）: 頼みを取り下げ、代わりの案を答えとして渡して 🙋 を外す。
+  - **ホストに頼む**（`kind:"host"`・人間の作業の黄土の札「🖥 ホストに頼む」・#4239）: コンテナだけではやらないほうがよい作業を、
+    指示書（`notes/host-handoff/<名前>/INSTRUCTIONS.md`）でホストの Claude に頼む。Issue のコメントに指示書のパスと sha256 が出る。
+    「ホストに頼む」でホストの Claude に貼るプロンプト（sha256 を照らす・指示書の全文と行うコマンドを先に人間に見せる）を見せてコピーし、
+    ホストで `RESULT.md` ができたら「済んだ」を押す。それまでその Issue は止まる。手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
+- 判断は `contract.js`（`validateAssist`）・`phases.js`（`assistToQuestions` / `renderAssistComment` / `assistAnswerLines`）・
+  `monitor-inbox.js`（`inboxModel` の `assists`）・`monitor-assist.js`（札と引き継ぎの文）。見た目は `design-system.md` の「🤝 手伝ってほしい」。
 
 ### モニターの「AI に任せる」（人間待ちを autopilot に渡す）
 
@@ -651,8 +752,28 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    その topic を書くので、それ以降の round と daemon の `epicTopicBranch` はその子から topic を取れ、直しが topic にマージされると
    daemon が topic → develop の draft の PR を作る。push が失敗してリモートにも無いときは、sub-issue を作らずにエラーで止まる
    （無いブランチを base にした子は worktree を作れないため）。round 1 の観点にはプレビューが無い（topic → develop の PR が無く、
-   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。直しは同じ EPIC の sub-issue にする
-   （フォローアップの EPIC は作らない）。
+   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。NG の直しは同じ EPIC の sub-issue にする。
+   **後回し**（観点は OK だが気になる点を後で直す。確認ページの OK のメモ・決定待ちやコメントで「後で」とされたもの。
+   `planReleaseResult` の `later`）は、この EPIC の確認を止めず、**「<EPIC> のフォローアップ」の EPIC の子**にする
+   （下の「フォローアップの EPIC」）。
+   **フォローアップの EPIC**（#3905）: 元の EPIC 1 つにつき 1 つ。`tools/autopilot/bin/epic-followup` が探し・作り・子を足す
+   （判断は `src/epic-followup.js`）。
+   - `find <EPIC>` は探すだけ、`ensure <EPIC>` は無ければ作る、`add <EPIC> <Issue>...` は子を足す。フォローアップの EPIC そのものを
+     渡すと元の EPIC に読みかえる（フォローアップのフォローアップを作らない）。
+   - 探すのは、開いている Issue の本文の印 `<!-- autopilot-followup-epic of=#N -->` か題の「（#N）のフォローアップ」
+     （Bot かメンバーが作ったものだけ）。題だけで見つけたものには印を足す。二重に作らない。
+   - 作るときは、題 `feat(<範囲>): <元の題>（#N）のフォローアップ`・本文（印・進め方・「## 子」）・担当は元の EPIC と同じ・
+     topic は `epic-topic ensure`（develop から）。**元の EPIC の sub-issue にはしない**（元の EPIC の完了を止めない）。
+   - 子はフォローアップの EPIC の sub-issue にし（親があれば付けかえる）、本文の行頭を `autopilot-base: <フォローアップの topic>` と
+     `autopilot-after: #<元の EPIC>` にする。元の EPIC の topic のコードの上で直すので、元の EPIC が develop に入ってから着手する
+     （確認の途中に topic へマージされて、確認中の topic とぶつかる・変わるのを防ぐ）。
+   - topic は元の EPIC が develop に入る前に develop から作るので、daemon は子の新しいブランチを topic から切る前に、
+     **独自のコミットの無い topic を develop へ早送り**する（`topicFastForwardPlan`・`fastForwardTopicBase`）。
+   - Project #4 のフィールドと 🙋 は daemon が書く。worker は結果の `followUps` に、フォローアップの EPIC を `mode:"epic"`
+     （Kind=EPIC・In Progress・EPIC Decomposed・🙋）、子を `autopilot`（見た目を変えるものは `ask`）で入れる。
+   - EPIC の子の PR のレビューで見送った follow-up も、同じフォローアップの EPIC の子にする（`autopilot-review.md` のステップ 5）。
+   - 子は topic に AI のレビューでマージされ、topic → develop の draft の PR ができ、子が全部済むとフォローアップの EPIC の
+     リリース確認で 1 回にまとめて確かめる（ふつうの EPIC と同じ流れ）。
    作った子が全部済むと、1. から次の round になる。全部 OK なら topic → develop の PR の本文を更新して 🙋 で人間に返す。
    受けたことは `<!-- autopilot-release-result round=N -->` で残す。
    **topic → develop の PR に人間が直接書いたレビュー・コメント**（Request changes・レビューの本文・行コメント・
@@ -672,9 +793,10 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
    topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
    「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
-   - 「押すと:」に、確かめる PR と topic の SHA（短い形）を出す。平日の 12:50〜13:15・16:15〜翌 8:00 の外なら、
-     「⚠️ いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降に…」を添える
-     （`developMergeWindow`。日本時間・祝日は見ない）。押せなくはしない（人間が判断する）。
+   - 「押すと:」に、確かめる PR と topic の SHA（短い形）と、「エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る」を出す。マージの時間の決まりは無い
+     （本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
+   - 確かめが通ると、PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を
+     注意（notes）に添える（`releaseCategoryNote`。ラベルが無ければ「チェックを待って」）。名前は `scripts/release-gate-pr.mjs` に合わせる。
    - 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
      sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
      いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
@@ -723,19 +845,146 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   `tools/autopilot/templates/release-check/template.html` が正で、worker は `bin/release-page-render.js` が
   トラッカーのコメントから作るデータ（`draftReleasePageData`。`RELEASE_PAGE_SCHEMA`）に、冒頭の一文（`lead`）だけを足す。
   データの形を変えたら、スキーマ・下書きの関数・テンプレートの JS を対で直す（`test/release-page.test.js` が確かめる）。
+- **番号はリンクにする**（#4485）: 人間の確認に使うページ（確認ページ・決定ページ・モックアップ・現在地）の中の Issue / PR の番号は、
+  いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。`#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。
+  決まりの正は `tools/autopilot/src/issue-links.js`（`issueRefParts` / `linkifyIssueRefs`）。テンプレート（確認ページ・現在地）は
+  同じ決まりの `issueRefParts` を持ち、本文の番号を描くときにリンクにする（リンクの先はデータの `repoUrl`。無ければこのリポジトリ）。
+  テンプレートを使わずに書いた HTML は `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す。コード（`code`・`pre`）・
+  すでにリンクの中・属性（色の `#fff`・id の `#Q1`）・`script`・`style` は変えない。
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
-- **回ごとの進め方**（人間の決め・2026-12-13）: **round 1・2 は autopilot が人間を待たずに行う**（`release-check.js` の
-  `AI_RELEASE_ROUNDS`）。子が全部済んで Release Check に入れるとき、daemon がトラッカーの 🙋 を外し、release-check の worker が
+- **送れない理由**（#3909）: 「答えを送る」の下に、送れない理由を**全部**並べる（5 件まで。残りは「ほか N 件」）。理由は押せて、
+  その観点・決定待ちへ飛ぶ（閉じた「おまかせでよい」の群と行を開き、別の案・コメントが足りないものはその入力の欄へフォーカスする）。
+  未回答の数の理由は、いちばん上の未回答へ飛ぶ。別の案・コメントを選んで中身が空の決定待ちは、行・カードを注意の色にして
+  「別の案が必要」「コメントが必要」の札を付け、行を開いていなくても（ページを開き直したあとでも）入力の欄を出す。
+  空のコメントを黙って推奨として扱うことはしない（コメントを書くつもりで押した答えを取りちがえないため）。
+- **回ごとの進め方**（人間の決め・2026-12-13・2026-12-17 #3911）: **AI の回は autopilot が人間を待たずに行う**。AI の回は決まった数にせず、
+  **AI の結果の NG が 0 になるまで続け、上限（`AI_RELEASE_MAX_ROUNDS` = 4 回）に届いたら人間の回へ進む**。どこで終わったかは
+  トラッカーの結果のコメントから `release-check.js` の `aiReleaseEndRound` が決める（AI の結果で NG が 0 の round か上限の round。
+  人間の結果があればその前の round。判定は `isAiReleaseRound` / `isHumanReleaseRound`。AI の回を 2 回に決めていたころの EPIC も、
+  round 3 からの人間の結果で人間の回のまま読める。round 2 の AI の結果に NG があり、round 3 の観点がまだ人間の結果を待っている EPIC は、
+  新しい決まりどおり round 3 も AI の回になり、🙋 を外すと AI が確かめる（`verify`））。子が全部済んで Release Check に入れるとき、daemon がトラッカーの 🙋 を外し、release-check の worker が
   観点をまとめる（`collect`）→ headless の Playwright でプレビューを確かめて AI の結果を書く（`verify`。結果のコメントは
   `bin/release-page-answer.js --source ai` で「AI（autopilot）がプレビューで確かめた」と書く）→ 結果を受けて NG ごとに直しの sub-issue を作る、
-  までを続ける。round 1 は主に機能性、round 2 は 1 回目の観点を全部引き継ぎ、1 回目の直しが効いたかと合わせてペルソナの問いで確かめ直す。
-  AI の回で全部 OK なら、マージの案内をせずに次の round の観点をまとめる。**round 3 から**は観点をまとめて 🙋 で人間に渡し、
+  までを続ける。verify でプレビューが無い（topic → develop の PR が競合・CI が落ちた・20 分待ってもできない）ときは、確かめずに
+  🙋 で返す。返す前に `tools/autopilot/bin/release-verify-blocked` が、トラッカーへ理由・関係する PR（topic → develop、競合なら
+  develop を取りこむ PR）・人間がすれば先へ進むことを `<!-- autopilot-release-verify-blocked round=N state=S -->` 付きで書く
+  （`renderReleaseVerifyBlockedComment`。同じ round・同じ理由のコメントがあれば書かない・`planReleaseVerifyBlockedPost`・#3599）。
+  round 1 は主に機能性、round 2 からは前の観点を全部引き継ぎ、前の直しが効いたかと、直したところの周りの状態を合わせて
+  ペルソナの問いで確かめ直す。AI の回で全部 OK なら AI の回はそこで終わり、マージの案内をせずに次の round（人間の回）の観点をまとめる。
+  上限に届いて終わったときは、残っている NG（`aiReleaseSummary`）を最初の人間の回の観点のコメントの冒頭に書く。
+  **AI の回が終わった次の round から**（人間の回）は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **AI の回からのやり直し**（#3944・人間の決め 2026-12-17）: 人間の回に入った EPIC（古い決まりで AI の回を終えたものなど）を、
+  人間に相談する前に autopilot がやりきるよう、**AI の回からやり直せる**。
+  - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
+    `POST /release-check/ai-redo?issue=N` に頼む）。受けるのは、Release Check で 🙋 が付いた人間の回の EPIC だけ
+    （AI の回のあいだ・観点がまだ無い・worker が走っているときは断る）。
+  - **daemon がすること**: トラッカーに Bot の目印 `<!-- autopilot-release-ai-redo from=N -->`（N = いちばん新しい観点の round + 1）を書き、
+    🙋 を外す（書くのも外すのも daemon・単一ライター。同じ N の目印があれば書かない・`planReleaseAiRedo`）。目印は Bot が書いたものだけを読む。
+  - **そのあとの流れ**: round N から、上の AI の回をもう一度行う。`aiReleaseStartRound` が N を返し、`aiReleaseEndRound`・
+    `isAiReleaseRound`・`isHumanReleaseRound` は**目印より後の結果だけ**で判定する（目印より前の AI の結果の NG 0 では終わらない）。
+    上限は N から数えて `AI_RELEASE_MAX_ROUNDS` 回（`aiReleaseLastRound`）。round N の観点は、それまでの全部の観点（人間の回の観点を含む）を
+    引き継ぎ、AI で確かめられるものは全部 AI がペルソナの問いで確かめる。NG は後回しにせず直しの sub-issue にし、相談するものは
+    `bin/autopilot-ask` で聞く。AI の回が終わったら、人間の回の観点を 3 つ（相談するもの・AI では確かめられないもの・最後の通しの確認）に
+    まとめ直す。
+  - **答えの扱い**: 人間の回で**まだ送っていない**確認ページの答え（`answers/round-<N-1>` の draft）は使わない（`releaseCheckMode` が
+    round N の観点をまとめる段にする）。人間が**送った**答え・モニターの結果は、先に受けて（result の段）直しの sub-issue を作ってから
+    round N へ進む。やり直す前の人間の回の OK は引き継がない（`isValidCarryOver`）。
+  - 状態は増やさない（Release Check の 🙋 を外すだけ。state-machine の #16c → #16b）。
+- **AI の回では後回しを作らない**（#3911 の P1・P2。人間の決め・2026-12-17）: 既存の機能の直しは、不具合か UI・UX の改善なので、
+  少しでも問題だと感じたところは直す。
+  - AI は迷うもの・気になる点も NG にし、NG はすべて同じ EPIC の topic の直しの sub-issue にする（フォローアップの EPIC へ回すのは、
+    EPIC の目的の外に広がるものだけ）。
+  - 下の線引きで「人間と相談するもの」も後回しにせず、sub-issue にしたうえで、結果の `followUps` に `mode:"ask"`（`questions`・`reason`）で
+    入れて daemon に返す（`createdSubIssues` には入れない・#4410）。daemon が Sprint Backlog + 🙋 で入れ、質問を Issue とモニターに出す。
+    答えを待つあいだも、ほかの直しは止めない。
+  - AI が直したものは仕様として扱う。次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にし、
+    人間の回の観点には残さない。
+  - 人間の回の観点は、**相談するもの・AI では確かめられないもの（実機・音・外部のログイン など）・最後の通しの確認**の 3 つだけにする。
+  - 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして**ペルソナの学び**（`autopilot-learn --kind persona`）
+    としてためる。たまったら、モニターの「📚 学び」と同じ流れで `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す（Q6）。
+- **リリース確認の線引き**（#3911。AI が相談するかを決める正）:
+
+  | AI のおすすめで進めてよいもの（相談しない） | 人間と相談するもの |
+  |---|---|
+  | docs・仕様・観点と、動きが違うもの（不具合） | デザインシステムに無い新しい見た目。1 つの画面の配置をまとめて変えるもの（モックアップを作る・`.claude/rules/ui-mockup-first.md`） |
+  | 画面のあいだ・先生と生徒のあいだで、同じものの順・名前・戻り先・数が食い違うもの（合わせる先は、先に作った側か docs） | 権限・個人情報・保存期限・API の契約（infra）が変わる仕様 |
+  | 状態の組み合わせで、ある画面だけが対応していないもの | 授業の進め方の優先順位を変えるもの |
+  | 状態に合っていない言葉・札 | 先生がもう使っている動きを、なくす・変えるもの |
+  | デザインシステムに既にある部品で済む、小さな配置の直しと要素の足し引き | EPIC の目的の外に広がるもの（フォローアップの EPIC へ） |
+  | テスト・docs・スクリーンショットを足すこと | |
+
+- **状態の表**（#3911 の P4）: 観点を作るとき、worker は画面ごとに状態の組み合わせ（参加の直後・移った直後・開き直し・期限切れ・
+  📌 あり / なし、授業日が今日・未定・過去、データが 0 件・1 件・たくさん、先生と生徒 など）を、観点のコメントの `## 状態の表` の節に並べる。
+  AI の回では組み合わせを全部確かめる。EPIC で新しい状態ができた（「移る」のような操作など）ときは、この表を必須にする。
+- **見送った FYI の台帳**（#3911 の P6）: 大きめの FYI（振る舞いが変わる・設定値が増える・infra の変更が要る）の見送りは、人間に
+  確かめてもらわない。確認ページでは「おまかせでよい」の群（はじめから閉じて数だけを出す）に記録として残るだけにする
+  （`release-page.js` の `decisionTier` は、採らなかった指摘も `any` にする。人間に見せるのは「相談する」に当たるものだけ）。
+  - review の worker が FYI を見送るとき、`tools/autopilot/bin/autopilot-fyi-skip add` で台帳（main checkout の
+    `tmp/autopilot-fyi-skips.jsonl`・gitignore 済み）に 1 行ためる。判断は `tools/autopilot/src/fyi-skips.js`（純粋関数）。
+  - **似たものをまとめる鍵**は `<分野>/<種類>`（`fyiSkipKey`）。分野は `.claude/rules/<area>/` と同じ名前（無ければ `general`）、
+    種類は `FYI_CATEGORIES`（`wording`・`layout`・`state`・`consistency`・`a11y`・`performance`・`error-handling`・`naming`・
+    `refactor`・`test`・`docs`・`security`・`other`）から選ぶ。文から機械的に作る鍵は言いかえで割れるので使わない。
+  - 同じ鍵の見送りが **2 回以上**（`DEFAULT_FYI_RECUR_THRESHOLD`）くり返したら、release-check が `autopilot-fyi-skip count --epic <N>`
+    （`recurringFyiSkips`）で見つけ、「やること」として観点にする（相談するものとして人間の回に載せる）。同じ PR の同じ指摘の
+    二重の記録は 1 回に数える。
+- **迷った判断の台帳**（#4281。人間の決め・2026-12-19）: AI が決めて入れたもの（`ai-decision`）は確認ページに出さない
+  （`release-page.js` の `draftReleasePageData` / `isHiddenAiDecision`。観点で聞いているものと、verify が書く「headful の確認が要る: …」は残す。外した数はページに 1 行で出す・`hiddenAiDecisions`）。
+  記録は PR と EPIC の「決定待ち」まとめコメントに残る。そのかわり、AI が**迷った判断**と**見送りの判断**を台帳にため、たまったら人間に確かめる。
+  - review・address-review の worker が `tools/autopilot/bin/autopilot-judgment add`（`--kind unsure|not-adopted`）で、main checkout の
+    `tmp/autopilot-judgments.jsonl`（gitignore 済み）に 1 行ためる。判断は `tools/autopilot/src/judgment-ledger.js`（純粋関数）。
+  - 鍵は FYI の台帳と同じ `<分野>/<種類>`。種類は `FYI_CATEGORIES` に `spec`（仕様の選択）・`behavior`（振る舞い）・
+    `fyi-skip`・`question-skip`（過去の EPIC から取り込んだ見送り）を足した `JUDGMENT_CATEGORIES`。同じ PR の同じ指摘は 1 回に数える。
+  - **しきい値**: 1 つの鍵でまだ聞いていない判断が **3 件**（`DEFAULT_JUDGMENT_ASK_THRESHOLD`）、または台帳の合計が **10 件**
+    （`DEFAULT_JUDGMENT_TOTAL_THRESHOLD`）に達したら聞く。1 回に聞く鍵は 5 つまで、1 問に並べる具体例は 3 件まで。
+  - **聞き方**: daemon の組み込みのタスク `judgment-check`（`tools/autopilot/tasks.json`・平日 16:30 JST）が、確かめの Issue
+    （本文の 1 行目 `<!-- autopilot-judgment-check keys=... -->`・Sprint Backlog・🙋）を作り、鍵ごとの質問（「AI の判断で合っている /
+    人間なら別の案 / 場合による」）をモニターの「答える」に出す。聞いた判断は台帳に `type:"asked"` の印を足して、次から数えない。
+    前の確かめの Issue が開いているあいだは、次を出さない。
+  - **人間の答え → 手本**: 人間が答えて 🙋 を外すと、その Issue の worker が答えを `docs/autopilot/judgment-persona.md`
+    （人間の判断の手本）に「次からはこう考える」の形で書き足して PR にする。review・address-review は判断の前にこの文書を読む。
+  - **過去の EPIC の取り込み**（一度だけ）: `autopilot-judgment import --epic <N> --file <EPIC のコメントの JSON>` で、EPIC の
+    「決定待ち」まとめコメントの見送り（`not-adopted`）を取り込む（何度流しても二重にならない）。`ai-decision` は迷ったかが記録に無いので取り込まない。
+- **振る舞いを変える直しは入れる前に人間に聞く**（#4281）: review・address-review は、指摘への直し・おすすめの案が利用者から見える
+  振る舞い（画面の表示・言葉・操作の流れ・既定値・保存されるデータ・出力）を、Issue・docs・設計の承認で決まっていない形に変えるとき、
+  入れずに `signal:"hitl"` + `hitlKind:"behavior"` + `questions` で止まる（EPIC の子でも出してよい 🙋。その子だけが止まる）。
+  Issue・docs・観点が決めている動きに合わせる直し（不具合の修正）は当たらない。迷うものは「変える」側に倒す。
+- **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: 前の round が人間の回のときは、
+  worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
+  - 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
+    （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
+    `points[].carriedFrom` と `prefill.results`。`release-page.js` の `carriedOverAnswers`。3 つの観点で判定する回は 3 つとも OK）、
+    カードに「↩ round R から引き継ぎ」と出して畳んでおく。人間はそのまま送れて、変えたいときだけ開いて変える。
+    db に答え（下書き）があれば、そちらが正（人間が外した OK を埋め直さない）。
+    確認ページが使えないときのモニターの「確認の結果を書く」も、同じ観点を初めから OK にする（`releaseCheckView` の `points[].carriedFrom`）。
+  - 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
+    条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
+  - 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
+  - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回の OK は人間がまだ見ていないので引き継がない。
+    AI の回は今までどおり全部を確かめ直す。
+- **前の人間の回の答えは、観点の OK のほかも次の round に引き継ぐ**（#4564）: 前の人間の回の結果のコメント（`autopilot-release-review` の
+  データ）を `release-check.js` の `previousHumanAnswers` で読み、次のようにする。
+  - 決定待ち: 前の人間の回で答えたもの（`choice`・`alternative`・`note`）を、確認ページの初めの値にする（データの `prefill.decisions`。
+    番号と題が同じものだけ・`release-page.js` の `applyPreviousDecisionAnswers`）。答え済みのものには「↩ round R で答え済み」、
+    そのあとに増えたものには「🆕 新しい」の札を付ける（`decisions[].answeredRound` / `isNew`）。人間は変えたいときだけ触ればよい。
+    「新しい」は、前の人間の回の確認ページに**出ていなかった**決定待ちだけに付ける（#4569）。前の回に出ていて人間が答えなかったもの
+    （「どちらでもよい」の段で空のまま送ったもの）には付けない。ページは送る答えに、その回に出ていた決定待ちの題の一覧
+    （`shownDecisions`。答えていないものも入る）を入れ、`normalizeReleaseReviewBody` が検証して結果のコメントのデータに残し
+    （札のためだけの値なので長さでは答えを断らず、長すぎる題・数と字数の上限を超えた分は一覧に入れない）
+    （人間向けの本文には出さない）、`previousHumanAnswers` がいちばん新しい人間の回の一覧を読む。一覧の無い答え（古い答え・
+    モニターの「確認の結果を書く」）のあとは、今までどおり答えの無いものに「新しい」を付ける。
+  - 観点の中の小問（本文の「決めてください」）: 前の round の観点の `note` と、関わる決定待ちの答えで決まっていれば、worker は
+    聞き直さず `- 決まったこと:` の 1 行で書く。観点のコメントを書く前に `carryOverProblems` が空になることを確かめる。
+  - 解決済みの観点: 人間は確認ページで、OK にした観点を「🗂 解決済みにする（次から聞かない）」にできる（答えの `results[].resolved`）。
+    次の round の worker は、その観点を直しが画面に触れていても引き継ぎ（`carryOverLine(R, {resolved: true})`）として短くまとめる。
+    解決済みかは観点の題ごとに、いちばん新しい人間の答えで決める（あとの round で外したら、もう解決済みとして扱わない）。
+  - 確認ページは、引き継いだ観点（解決済みを含む）を「引き継ぎ・解決済み」の欄に畳み、確かめる観点と分けて出す
+    （`data-testid="release-page-carried"`）。人間がまず見るのは、確かめる観点だけになる。
 - **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote}}}`）を見張り、
-  観点のカードに画面（`/_blob/<asset の id>`。押すと別のタブで大きく開く）と「AI の見立て」を並べる。画面は artifact の asset で、
+  観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
   セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
   asset を上げるには、ページが `assets` を宣言している必要がある（新しく作るページは worker が `{"db":{}, "assets":{}}` で作る。
   古いページはセッションの AI が `declare_capabilities` で足す）。
@@ -750,8 +999,11 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
     `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
     直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
-- **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
-  `status: "submitted"` になり、ページは変えられない表示になる。
+- **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る（`{schema, round, status, results, decisions, shownDecisions, comment, updatedAt}`）。押すまでは下書き（`status: "draft"`）で、送ると
+  `status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
+  （`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
+  古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が
+  チャットの答えを写したもの）は読み込み、次の保存で消さない。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
   「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
   そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
@@ -878,7 +1130,7 @@ close した leaf、(B) 統合 PR の `Closes #<epic>` で閉じた EPIC、(C) �
    | 分類 | 定義 | autopilot の対応 |
    |---|---|---|
    | **Must** | セキュリティ問題・考慮漏れ（明確なバグ/退行） | **必ず修正する** |
-   | **Question** | 直した方がいいが動作する。稀なコーナーケース | **基本は修正する**（`fix-or-followup`）。よほど大変・効果が小さいときだけ見送り、その場合も **follow-up の sub-issue**（assignee・`🤖 autopilot` なし。enroll は人間が決める）を作って番号を残す。仕様・方針の選択が要るものだけ人間へ（`🙋 HITL` は Review 遷移で既に立つので追加分岐は無い） |
+   | **Question** | 直した方がいいが動作する。稀なコーナーケース | **基本は修正する**（`fix-or-followup`）。よほど大変・効果が小さいときだけ見送り、その場合も **follow-up の sub-issue** を作って番号を残し、結果の `followUps` で daemon に渡す（daemon が人間の操作なしで Project #4 の Sprint Backlog に担当つきで入れ、autopilot が着手する。親が topic 宛てなら同じ topic 宛て。仕様の選択が要るものは 🙋 と質問つき・#3785）。仕様・方針の選択が要るものだけ人間へ（`🙋 HITL` は Review 遷移で既に立つので追加分岐は無い） |
    | **FYI** | 動作・安全性に影響しない改善点（重複・整理の余地） | **簡単なら修正する**（`fix-if-easy`）。ただし振る舞いが変わる・設定値（env / settings / URL パラメータ等）が増える・infra の変更が要るものは見送り、理由を残す |
 
    各指摘の行末には扱い（`修正済み（<sha>）` / `見送り: <理由>。#<follow-up>` / `人間の判断に委ねる: …`）を必ず書く。
@@ -1083,6 +1335,15 @@ daemon 側の実行は `src/epic-merge.js`。
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
   `failedCheckNames`）。人間が見る所が、レビューのまとめではなく CI になるため。
   🙋 は Issue と PR のどちらかを外せば外れた扱い（PR の 🙋 だけを外しても自動マージの候補になる）。
+  - **CI の失敗を読む**（#4258）: worker はジョブのログの本文を取れない（`.claude/rules/ci-failure-logs.md`）。そこで daemon は
+    address-review を起こす前に、PR の head の落ちた check-run の `output`（CodeQL の「N new alerts」など）・注釈（path:line・規則・message）・
+    落ちた段の名前を集め、worktree の `tmp/autopilot-ci-failures-<issue>.md` に書いて `AUTOPILOT_CI_FAILURES_FILE` で渡す
+    （落ちたものが無ければ空。集めるのに失敗しても worker は起こす）。注釈が `Process completed with exit code N.` だけのものは
+    「中身なし」と印を付け、流し直しのコマンドと、落ちた段 → 手元で再現するコマンド（`ci-failures.js` の `STEP_REPRO_RULES`。
+    `Lint` → `bin/lint-changed` など）を添える。worker は CodeQL を注釈の規則に従って直し（dismiss しない）、中身なしは 1 回だけ流し直すか
+    手元で再現してから、それでも分からないときだけ `hitlKind:"environment"` で人間に渡す。
+    同じまとめは **`tools/autopilot/bin/ci-failures <PR>`**（Bot のトークンで読む。`--out <file>` で書き出す）で、セッションの AI も出せる。
+    判断と整形は `src/ci-failures.js`、集めるのは `src/ci-failures-io.js`。段を足した・名前を変えたときは `STEP_REPRO_RULES` も直す。
 - **人間が 🙋 を外したら直しの回数を数え直す**（tick ステップ `applyEpicHumanReleases`）: CI のログ待ちや直しの上限で
   止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
   直した回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、人間の答えのあとにもう一度直せる
@@ -1175,7 +1436,7 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 - review/verify フェーズは、トークンを大量消費する `/code-review` などの **動的 Workflow を起動しない**
   （プロンプト内で軽量なインライン敵対的レビューを行う。`autopilot-review.md`）。
 - セキュリティ上の位置づけ: `auto` は「全許可(bypass)」ではなく **classifier による限定自動許可**。
-  devpod はディスク隔離 + egress allowlist 前提（`.claude/rules/devpod-workflow.md`）。
+  devcontainer はディスク隔離 + egress allowlist 前提（`.claude/rules/devcontainer-workflow.md`）。
 
 ---
 
@@ -1213,6 +1474,8 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 `monitor-answers.json` と同じ置き場）に残す。daemon は起動時、HTTP を立てる前・最初の tick より前に
 このファイルを読み、あれば **pause したまま**始める（`/status` の `pausedAt` に止めた時刻）。
 crash → `autopilot-supervise` の再起動で、人間の知らないうちに tick が回るのを防ぐため。
+起動のときの孤児の復帰（in-flight のまま worker のいない item の再ディスパッチ・`recoverOrphanedWorkers`）も、
+一時停止中（human・auth・usage のどれでも）は worker を起こさない。再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 
 - ファイルを消すのは人間の再開（`POST /resume`・モニタの「再開」）だけ。起動待ちの間も、人間の pause の
   `/resume` だけは通す（ほかの pause の `/resume` は従来どおり `503 {booting:true}`）。
@@ -1290,7 +1553,9 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
     `src/<dir>/<file>.js` にだけ合う（全体の lint もそれより深いファイルを見ない。深いファイルにかけると古いパーサーが
     `?.` や `import()` で落ち、CI は通るのに手元だけ落ちる）
 - **リポジトリ root**: `npm run lint:secrets` と `npm run lint:rules`（`.claude/rules` の paths の検査）はいつも、`npm run test:hosting-scripts` は
-  `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。
+  `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。教材の単元（`assignments/src/<単元>/`）のファイルを変えたときは、
+  その単元のディレクトリの直下の `*.test.mjs`（ワークシートの形の検査など）を `node --test` で流す（テストのある単元だけ）。
+  `assignments/src/` の直下の共有のファイル（`check-public.mjs` など。単元の検査が import する）を変えたときは、全部の単元の検査を流す。
 - 変えたファイルが無ければ何もせず 0。どれかが失敗したら 1 で終わり、失敗したパッケージとコマンドを出す。
 - `--dry-run` で流すコマンドだけを出す。
 - 判断（振り分け・コマンドの組み立て）は `tools/autopilot/src/lint-changed.js` の純粋関数。
@@ -1842,7 +2107,7 @@ pane の中の Claude Code の状態（`idle` / `working` / `blocked` / `done`�
 
 ### blocked のとき（止めずに続ける）
 
-devpod の中で動くので、基本は続けてよい。見回り（3 秒）で 2 回続けて blocked に見えたら:
+devcontainer の中で動くので、基本は続けてよい。見回り（3 秒）で 2 回続けて blocked に見えたら:
 
 1. **画面を読む**（herdr の `pane read --source visible`。最後の実線 `───` より下だけを見る）。
 2. **決まった形をルールで判定**（`blocked.js` の `classifyBlockedScreen`・純粋関数）:
@@ -1932,7 +2197,46 @@ bin/autopilot-worktree create <issue> --full        # npm install + build:dev �
 bin/autopilot-worktree path <issue>                 # パス表示
 bin/autopilot-worktree remove <issue> [--delete-branch]
 bin/autopilot-worktree list
+bin/autopilot-worktree check-deps [<worktree>]      # 共有の node_modules が lock と同じか
 ```
+
+**セッションの worktree（#4084）**: 人間と対話するセッションの AI・そのサブエージェントも、同じ軽量の worktree を
+Issue の番号なしで作る。素の `git worktree add` は node_modules が無く、単体テストを流せない（RED を確かめられない）ので使わない。
+
+```bash
+bin/autopilot-worktree create --name <名前>                         # origin/develop を detach で見る
+bin/autopilot-worktree create --name <名前> --detach <ref>          # ある commit を detach で見る
+bin/autopilot-worktree create --name <名前> --branch <既存ブランチ>  # PR の取りこみ・ぶつかりの解消
+bin/autopilot-worktree create --name <名前> -b <新ブランチ> [<base>] # 新しいブランチ（既定 base: origin/develop）
+bin/autopilot-worktree path --name <名前>
+bin/autopilot-worktree remove --name <名前> [--delete-branch]
+```
+
+置き場は `.autopilot-worktrees/<名前>`。名前は英数字で始まり英数字・`.`・`_`・`-` だけで、`issue-<N>`（worker の置き場）は使えない。
+用意するもの（node_modules・prepare の生成物・`.env` の写し・infra の依存）は worker と同じ。`--full` も使える。
+
+**共有の node_modules と lock のずれ（#4084）**: 軽量の worktree の root の `node_modules` は main checkout のもの（人間と共有）で、
+develop の lock より古いことがある。worktree を作るとき（worker・セッションとも）、main の `node_modules/.package-lock.json`
+（入っている版）と worktree の `package-lock.json` を `tools/autopilot/src/lockfile.js` で比べ、ずれていれば理由と直し方を
+warn に出す（作業は止めない）。直し方は、ほかで `npm install` / `npm ci` が走っていないことを確かめてから main で
+`npm ci` を 1 回流す（同時に走らせない）。ブランチで lock を変えた（依存を足した）ときは `--full` を使う。
+いつでも `bin/autopilot-worktree check-deps .` で確かめられる（ずれ = 終了コード 1）。
+
+daemon も見張る（#4088）。更新の確認（起動直後と 15 分ごと・origin/develop を fetch する）のあとに、main の
+`node_modules/.package-lock.json` と `origin/develop:package-lock.json` を同じ比べ方（`lockfile.js`）で比べ、
+ずれていればモニターの下の帯に「📦 依存のずれ（N 件）」の札を出す（判断は `src/deps-drift.js`、I/O は daemon の
+`checkDepsDrift`。`GET /board` と `GET /status` の `depsDrift`）。札を押すと、違う版の先頭と直し方が出る。
+lock の blob と入っている版の更新時刻が前回と同じなら比べ直さない。読めないときは前回の結果を残す。
+`npm ci` は**自動では流さない**（install を同時に走らせない決まりのため）。人間待ち（🙋）にもしない。
+ほかで install が走っていないときに、人間かセッションの AI が main で 1 回流すと、次の確認で札が消える。
+`npm ci` は main の作業ツリーの `package-lock.json` で入れるので、main が origin/develop より古い（lock を変えた PR が develop に
+入った直後など）ときは、先に main の develop で `git pull` する（古いまま流しても札は消えない。直し方の手順にも書いてある）。
+
+**root の node_modules には共有の置き場を作らない（#4089・人間の決め）**: infra のように lock の sha256 でキーにした
+置き場（下の「infra の共有の置き場」）を root の `node_modules` にも作る案は採らなかった。置き場 1 つで約 1.6 GB を使い、
+共有の `/app` のディスクに余裕が無いため。lock を変えるブランチ（依存を足す・上げる PR）は、これまでどおり
+`--full`（worktree ごとに `npm install` + `build:dev`）で作る。使い終わった `--full` の worktree は早めに
+`remove` して、ディスクを空ける。
 
 軽量モードは `.env` をコピーし `node_modules`/dist を main checkout へ symlink するので、
 `npm install` / `build:dev` 無しで即作業できる（`@smalruby/*` は main の dist に解決される）。
@@ -1962,7 +2266,7 @@ main checkout は人間と共有で develop より古いことがあり、その
 - どの worktree の `infra/*/node_modules` からも指されなくなった置き場は、worktree の片付け（下の #1362・
   `bin/autopilot-worktree remove`）の後に `bin/autopilot-worktree prune-infra-store` が消す（ロック中のものは
   飛ばす。持ち主の死んだ作りかけ・ロックも消す）。手で呼んでもよい。登録済みの worktree に見えないものが
-  1 つでもあると（ホストから呼んで devpod の `/app/...` が見えない等）、使用中かを確かめられないので何も消さない。
+  1 つでもあると（ホストから呼んでコンテナの `/app/...` が見えない等）、使用中かを確かめられないので何も消さない。
 
 **自動の片付け（#1362）**: daemon が PR の merge を検知して Project を Close に進めたとき
 （merge-progression）と、GitHub で閉じた Issue を Close に揃えたとき（closed-reconcile）に、その Issue の
@@ -2030,6 +2334,13 @@ Blocked + `🙋 HITL` にする。
 `Resolving Conflicts` にして終わったら元に戻す。clean に merge できる（コンフリクトしていない）
 なら worker を起動せず push だけする。解消できなければ理由をコメントし、🙋 を付けて人間に渡す。
 
+**汚れた worktree（#3841）**: base 追従は、worktree にコミットしていない変更や未追跡のファイルがあると
+merge を始めない（`skipped-dirty`）。ただし未追跡の生成物（Python のキャッシュ `__pycache__/`・`*.pyc`。
+判定は `phases.js` の `classifyDirtyWorktree`）だけなら、`git clean` で消してから追従する。
+ほかの汚れが残るときに resolve-conflict（ボタン・topic 宛ての自動マージ）を頼まれたら、worker を起動しても
+直せないので、同じ頼みを繰り返さずに **Blocked + 🙋** にし、汚れているファイルの一覧をコメントする
+（Status を動かさない上の決まりの例外。🙋 だけでは理由が見えにくく、Blocked なら自動マージの候補からも外れる）。
+
 ### daemon（常駐・本番運用）
 
 実ワークロードは **常駐 daemon** が回す。Project をポーリングし、着手可能な item を並行上限内で
@@ -2038,11 +2349,11 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 
 #### 起動
 
-**autopilot は devcontainer（devpod）の中でだけ起動する。ホストでは起動しない**（#2923）。
+**autopilot は devcontainer の中でだけ起動する。ホストでは起動しない**（#2923）。
 ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
 autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 `autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
-（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME`（devpod が compose の形で入れる）も `REMOTE_CONTAINERS=true` も無ければ
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `REMOTE_CONTAINERS=true` も無ければ
 理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
 環境変数などで外す口は作らない。
 
@@ -2111,6 +2422,8 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 再ディスパッチ**する（`selectStalledInFlightItems` 純粋関数）。生存判定は
 **in-memory running ∪ `tmux list-sessions`** のユニオン。これで手動 inject なしに復帰する。
 
+- 一時停止中（human・auth・usage）は、起動時の `recoverOrphanedWorkers` も tick と同じく何もしない（#4158）。
+  再開のあとの tick の `recoverStalledInFlightWorkers` が拾う。
 - 実作業系 AI Status は dispatch のみが設定するため、**🙋 HITL が付いていても**「人間の番」では
   なく異常終了の残渣とみなし再開する（#972 の固着解消）。人間の判断待ち HITL（Triaging /
   Decomposing / Discussing / Awaiting Continuation / EPIC Decomposed）はこの集合に入らないので
@@ -2118,7 +2431,9 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 - 実作業系フェーズ（implement 等）が **意図して** `signal=hitl` で人間に返したとき（nextStatus /
   nextAiStatus なし）は、`applyResult` が Status を **Blocked** にする。In Progress のまま残すと
   ここで「止まった worker」とみなされ、返事を待たず毎 tick 起動し直されるため（#1310）。🙋 を外すと
-  Blocked の出口（PR ありは address-review・無ければ triage）で再開する。Blocked の書き込みが
+  Blocked の出口（PR ありは address-review・無ければ triage）で再開する。モニターの「答えて先へ進める」
+  「AI に任せる」で開いたときは、元のフェーズ（implement など）へ戻る。triage に回ったときも、Sprint Backlog に
+  あった Issue を Backlog へ下げない（#3596）。Blocked の書き込みが
   一時失敗して In Progress + 🙋 だけ残った場合は、従来どおり上の自動再開に任せる（#972）。
 - 生存中 worker を持つ item・この daemon が所有中の item は触らず完走させる。
 - 毎 tick 走るため Self-Reviewing の happy-path も対象に入るが、**空き容量（`cfg.concurrency -
@@ -2177,7 +2492,7 @@ daemon の HTTP は、ほかのサイトや別のマシンから状態を変え�
 （判断は `tools/autopilot/src/http-guard.js` の純粋関数。ルーティングの手前の 1 か所でかけるので、
 あとから足す POST にも自動でかかる）。
 
-- **127.0.0.1 だけで待つ**。devpod のポート転送（`forwardPorts`）はコンテナの中の localhost へつなぐので、
+- **127.0.0.1 だけで待つ**。`bin/devc` のポートのトンネル（`tools/devc-tunnel.mjs`）はコンテナの中の localhost へつなぐので、
   ホストのブラウザからは今までどおり `http://localhost:8787/` で開ける。待ち受けのアドレスは env
   `AUTOPILOT_HTTP_HOST` で変えられる（例: `0.0.0.0`。変えるときは守りの残り 2 つが効いていることを確かめる）。
 - **合言葉（トークン）**: daemon は起動ごとに 32 バイトの乱数の合言葉を作り、モニターの HTML
@@ -2228,7 +2543,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `GET /delegate/findings` | `?issue=N`。「AI に直してもらう」のダイアログで見せる、PR のいちばん新しい round の bot の指摘（`{issue, pr, findings:{round, id, body, counts}\|null, pendingInstructions:[]}`）。押したときだけ REST を 1 回。Project に無いと 404 |
 | `POST /delegate` | body `{issue, instruction?}`。`instruction` があれば、目印付きのコメントとして Bot で PR に残してから 🙋 を外す（address-review の段だけ。空は 400・ほかの段は 409 `no-instruction-phase`・PR が無いと 409 `no-pr`）。モニターの「AI に任せる」（「モニターの『AI に任せる』」の節）。🙋 を外して（まだ分解していない EPIC は Sprint Backlog へ動かしてから）autopilot に渡し、pause 中でなければ 1 tick 回す。`{ok:true, issue, action:'release'\|'decompose', nextPhase}`。入力が違うと 400、Project に無いと 404、🙋 が無い（まだ分解していない EPIC を除く）・worker が実行中・答え待ちの質問がある・トラッカー・人間がする作業などは 409 `{error, code, issue, message}`（`message` は人間向けの日本語の文。断ったことは daemon のログにも残す）、GitHub に書けないと 502 |
 | `GET /release-check` | `?issue=N`。「確認の結果を書く」のダイアログで見せる、トラッカーのいちばん新しい round の観点（`{issue, check:{round, id, body, points:[{id,title,body}], previewUrl}\|null, reviewed}`）。押したときだけ REST を 1 回。Project に無いと 404 |
-| `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `off-hours` / `protected` / `draft`）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
+| `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `protected` / `draft` と、いつも最後にリリースの分類の `release-after-school` / `release-anytime` / `release-unknown`）。モニターは注意の頭に、`mergeNoteIcon` の印を付ける（`protected` / `draft` / `release-unknown` と知らない code は ⚠️、文の頭に 🕘 / 🏫 がある分類の案内 `release-anytime` / `release-after-school` は付けない）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
 | `POST /release-check/close` | `?issue=N`。topic → develop の PR は merged なのに開いたままの EPIC を、PR を読み直して確かめてから Close にして閉じる（「EPIC を閉じる」・#2544）。材料が無いと 409 `no-offer`、PR がまだ merged でないと 409 `pr-not-merged`、worker の実行中・二重押しは 409、閉じきれないと 502 |
 | `POST /release-check/review` | body `{issue, round, results:[{id:"R1", verdict:"ok"\|"ng", note?}], comment?}`。結果を目印付きのコメントとして Bot でトラッカーに書いてから 🙋 を外す（リリース確認の節）。Release Check の 🙋 待ちでないと 409 `not-release-check`、round が最新の観点と違うと 409 `stale-round`、入力が違うと 400 |
 | `POST /tick` | interval を待たず 1 サイクル即実行。`{ran, paused, picked:[...], running:[...]}` を返す。実行中は `409 {busy:true}`、pause 中は `{ran:true, paused:true, picked:[]}` の no-op |
@@ -2351,10 +2666,12 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |
 | `tools/autopilot/bin/cleanup-leftovers` | worker が終わる前に、自分の worktree に残した dev server・ブラウザを止める（判定は `phases.js` の `selectLeftoversToStop`） |
 | `tools/autopilot/bin/preview-status` | topic → develop の PR のプレビューができているかを 1 行の JSON で出す（リリース確認の観点を書く前に使う。判断は `epic-pr.js` の `previewStatus`） |
+| `tools/autopilot/bin/release-verify-blocked` | リリース確認の AI の回でプレビューが無くて 🙋 で返す前に、トラッカーへ理由と次にすることを 1 回だけ書く（Bot。判断は `release-check.js` の `planReleaseVerifyBlockedPost`） |
 | `tools/autopilot/src/cli.js`, `bin/autopilot` | CLI（単発フェーズ + `daemon` サブコマンド） |
 | `tools/autopilot/test/` | unit テスト（状態遷移網羅 `state-machine.test.js` を含む） |
 | `.claude/skills/autopilot/` | 総合サポートスキル（初期化インタビュー→`tmp/autopilot_up.sh` 生成・enroll ショートカット・運用支援。`init autopilot` / `autopilot開始` / `go autopilot` 等で起動） |
 | `.claude/skills/check-autopilot/` | モニタのショートカットに対応する診断・復旧支援スキル |
+| `.claude/skills/takeover-worker/` | worker を止めてセッションで引き取り、人間のレビュー待ち（Review・🙋）まで進めるスキル |
 
 ---
 

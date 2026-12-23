@@ -25,6 +25,30 @@ if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
     echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
 fi
 
+# ----- Claude Code の status line -----
+# ホストから写した statusLine は、ホストのパスのスクリプトを指していてコンテナで動かないことがある。
+# スクリプトがコンテナに無ければ（または statusLine が無ければ）、.devcontainer/statusline.sh
+# （repo | branch | ctx:NN% | 5h:NN% 週:NN%）に差しかえる。動くものを指していれば触らない。
+# 失敗しても post-create 全体は止めない。
+CLAUDE_STATUSLINE="/app/.devcontainer/statusline.sh"
+if [[ -f "${CLAUDE_STATUSLINE}" ]] && command -v jq &>/dev/null; then
+    [[ -e "${CLAUDE_SETTINGS}" ]] || echo '{}' >"${CLAUDE_SETTINGS}"
+    statusline_command=$(jq -r '.statusLine.command // empty' "${CLAUDE_SETTINGS}" 2>/dev/null || true)
+    # "bash /path/to/script.sh" の形からスクリプトのパスを取り出す（"~/" はホームに読みかえる）
+    statusline_script=$(printf '%s' "${statusline_command}" | sed -E 's#^(bash|sh)[[:space:]]+##; s#[[:space:]].*$##; s#^~/#'"${HOME}"'/#')
+    if ! [[ -n "${statusline_script}" && -f "${statusline_script}" ]]; then
+        tmp_settings="$(mktemp)"
+        if jq --arg cmd "bash ${CLAUDE_STATUSLINE}" '.statusLine = {type: "command", command: $cmd}' \
+            "${CLAUDE_SETTINGS}" >"${tmp_settings}"; then
+            cat "${tmp_settings}" >"${CLAUDE_SETTINGS}"
+            echo "post-create: pointed the Claude Code status line to ${CLAUDE_STATUSLINE}"
+        else
+            echo "post-create: could not update the status line in ${CLAUDE_SETTINGS} (skipped)" >&2
+        fi
+        rm -f "${tmp_settings}"
+    fi
+fi
+
 # ----- ホストの Chrome の Playwright MCP (playwright-host) の登録 -----
 # local scope の登録は /root/.claude.json (コンテナの中) に入るので、作り直すと消える。
 # 作るたびに登録しなおす (すでにあれば何もしない)。サーバーとトンネルはホストの
@@ -93,25 +117,13 @@ if [[ ! -d "${PLUGINS_DIR}/tmux-sensible" ]]; then
 fi
 
 
-# ----- SSH ログイン時の tmux 自動アタッチ -----
-# 端末のある対話ログインのときだけ、tmux の work セッションに入る（無ければ作る）。
-# devpod ssh は SSH_TTY を設定しないので、親が devpod の ssh-server かでも見る。
-# `devpod ssh --command ...` のような端末の無い実行や、autopilot の worker の端末
-# （親が ssh-server ではない）には干渉しない。bin/devpod-up-checked --ssh は、
-# この tmux に付いているクライアントの数で「すでに入っているか」を見る。
-# 古い形の設定が残っていれば、消してから書き直す。
+# ----- 以前の SSH ログイン時の tmux 自動アタッチを消す -----
+# 以前は SSH で入ったときに tmux の work セッションへ自動で入る設定を ~/.bash_profile に書いていた。
+# いまは bin/devc enter（docker exec で tmux に入る）だけを使うので要らない。残っていれば消す。
 BASH_PROFILE="${HOME}/.bash_profile"
-TMUX_AUTO_ATTACH='# Auto-attach to tmux on interactive SSH login (devpod devcontainer)
-if [[ -z "${TMUX:-}" ]] && command -v tmux &>/dev/null && [[ -t 0 && -t 1 ]] \
-    && { [[ -n "${SSH_TTY:-}" ]] || ps -o args= -p "${PPID}" 2>/dev/null | grep -q "devpod helper ssh-server"; }; then
-    exec tmux new-session -A -s work
-fi'
-
 if [[ -f "${BASH_PROFILE}" ]]; then
-    sed -i '/^# Auto-attach to tmux on interactive SSH login (devpod devcontainer)$/,/^fi$/d' "${BASH_PROFILE}"
+    sed -i '/^# Auto-attach to tmux on interactive SSH login/,/^fi$/d' "${BASH_PROFILE}"
 fi
-printf '%s\n' "${TMUX_AUTO_ATTACH}" >> "${BASH_PROFILE}"
-echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
 
 # ----- git クレデンシャル -----
 # コンテナには人間の書きこみの権限を置かない。push は Bot (bin/bot-git が自分のヘルパーを

@@ -3,6 +3,7 @@ import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { connect } from 'react-redux';
+import { hasJapaneseUnusableBlocks, markJapaneseUnusable } from '../lib/japanese-tab-lock';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { NullRubyToBlocksConverter, targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { showAlertWithTimeout } from '../reducers/alerts';
@@ -54,7 +55,16 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
             return state;
         }
 
-        async targetCodeToBlocks(intl) {
+        /**
+         * Converts the edited Ruby of the target to blocks.
+         * @param {object} intl - The intl for the messages of the conversion.
+         * @param {object} [options] - How to convert.
+         * @param {boolean} [options.silent] - On an error, only answer a converter with no result:
+         *   do not open the tab or show an alert (autosave to a computer file, Issue #3512).
+         * @returns {Promise<object>} The converter. Apply it when its result is true.
+         */
+        async targetCodeToBlocks(intl, options) {
+            const silent = Boolean(options && options.silent);
             const state = this.conversionState();
             let waited = false;
             // Check and take the place with no `await` in between, so that only one call
@@ -65,7 +75,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 await state.running;
             }
             if (this.props.dnclMode && this.props.japaneseEditError) {
-                return this.stopOnJapaneseEditError();
+                return silent ? JapaneseEditErrorConverter : this.stopOnJapaneseEditError();
             }
             if (!this.props.rubyCode.modified || (waited && this.isAppliedRuby(state))) {
                 return NullRubyToBlocksConverter;
@@ -91,7 +101,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 });
                 if (!converter.result) {
                     finish();
-                    return this.showConversionErrors(converter, target);
+                    return silent ? converter : this.showConversionErrors(converter, target);
                 }
                 return this.applyLater(converter, { target, code }, state, finish);
             } catch (error) {
@@ -170,6 +180,11 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                     // The lessons count "edited in the Ruby tab and run" (Issue #3042): the
                     // program written in Japanese is not the Ruby tab.
                     if (!this.props.dnclMode) emitRubyEditApplied(this.props.vm);
+                    // A command of the Ruby tab that the Japanese cannot write locks the Japanese tab
+                    // for a while (lib/japanese-tab-lock.js)
+                    if (!this.props.dnclMode && hasJapaneseUnusableBlocks(converter.blocks)) {
+                        markJapaneseUnusable();
+                    }
                     return applied;
                 } finally {
                     finish();

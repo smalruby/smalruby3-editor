@@ -23,6 +23,7 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
   <details id="lt-learn" data-testid="learnings-panel" open><summary>📚 学び <span id="lt-learn-count"></span></summary>
     <div id="lt-learn-reason" class="muted"></div>
     <button id="lt-learn-btn" data-testid="learnings-action" disabled></button>
+    <span id="lt-learn-review" data-testid="learnings-review"></span>
     <div id="lt-learn-msg" class="lt-err"></div>
     <table><tbody id="lt-learn-rows"></tbody></table>
   </details>
@@ -30,6 +31,11 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
     <table><thead><tr><th>タスク</th><th>予定</th><th>次</th><th>前回</th><th></th></tr></thead>
       <tbody id="lt-task-rows"></tbody></table>
     <div id="lt-task-msg" class="lt-err"></div>
+    <details id="lt-rechecks" data-testid="rechecks-panel"><summary>🔁 確かめ直しを待つ Issue <span id="lt-recheck-count"></span></summary>
+      <div class="muted">タスク recheck の前の回の結果。次の日（JST）が来たら AI が確かめ、進められれば Sprint Backlog に戻す</div>
+      <table><thead><tr><th>Issue</th><th>Status</th><th>次</th><th>回数</th></tr></thead>
+        <tbody id="lt-recheck-rows"></tbody></table>
+    </details>
     <details><summary>＋ タスクを作る</summary>
       <form id="lt-task-form" data-testid="tasks-create-form">
         <input name="title" placeholder="タイトル（例: 不具合報告の確認）" required>
@@ -59,6 +65,13 @@ async function ltRefresh() {
     btn.disabled = !l.action || l.action.disabled;
     btn.style.display = l.action && l.action.action !== 'none' ? '' : 'none';
     if (l.error) document.getElementById('lt-learn-msg').textContent = '前回の失敗: ' + l.error;
+    // 学びの見直し（#4488）: Issue と、答えるページへのリンク
+    const rv = l.review;
+    document.getElementById('lt-learn-review').innerHTML = rv && rv.issue
+      ? '学びの見直し: <a target="_blank" rel="noopener" href="' + repoUrl + '/issues/' + Number(rv.issue) + '">#' + Number(rv.issue) + '</a>'
+        + (rv.url && String(rv.url).startsWith('https://claude.ai/') ? ' ・ <a target="_blank" rel="noopener" href="' + ltEsc(rv.url) + '">ページで答える</a>' : '')
+        + ' <span class="muted">(' + ltEsc(rv.stage) + '・' + Number(rv.round || 1) + ' 回目)</span>'
+      : '';
     document.getElementById('lt-learn-rows').innerHTML = (l.entries || []).map((e) =>
       '<tr><td>' + (e.kind === 'review' ? '👀' : '🧭') + '</td><td>' + ltEsc(e.areas.join(', ')) + '</td><td>' + ltEsc(e.text) + '</td></tr>').join('')
       || '<tr><td class="muted">（ためた学びはありません）</td></tr>';
@@ -71,6 +84,12 @@ async function ltRefresh() {
       + '<td title="' + ltEsc(r.lastSummary || '') + '">' + (r.lastOutcome ? ltEsc(r.lastOutcome) + ' ' + ltTime(r.lastRunAt) : '—') + '</td>'
       + '<td><button data-testid="task-run-now" onclick="ltRunNow(\\'' + ltEsc(r.id) + '\\', this)"' + (r.running || r.queued ? ' disabled' : '') + '>▶ いま実行</button></td></tr>').join('')
       || '<tr><td colspan="5" class="muted">（タスクはありません）</td></tr>';
+    const rc = t.rechecks || [];
+    document.getElementById('lt-recheck-count').textContent = '(' + rc.length + ')';
+    document.getElementById('lt-recheck-rows').innerHTML = rc.map((r) =>
+      '<tr data-testid="recheck-row" data-issue="' + Number(r.issue) + '"><td title="' + ltEsc(r.what || '') + '"><a href="' + repoUrl + '/issues/' + Number(r.issue) + '" target="_blank" rel="noopener">#'
+      + Number(r.issue) + '</a> ' + ltEsc(r.title) + '</td><td>' + ltEsc(r.status) + '</td><td>' + ltEsc(r.at) + '</td><td>' + Number(r.attempt || 0) + '</td></tr>').join('')
+      || '<tr><td colspan="4" class="muted">（確かめ直しを待つ Issue はありません）</td></tr>';
     document.getElementById('lt-task-msg').textContent = (t.invalid || []).length
       ? '正しくない定義: ' + t.invalid.map((x) => x.id + '（' + x.errors.join('; ') + '）').join(' / ') : '';
   } catch (e) { /* daemon が落ちているときはボードの側で表示する */ }
@@ -105,8 +124,11 @@ document.getElementById('lt-learn-btn').onclick = async (ev) => {
     ltRefresh();
     return;
   }
+  // 押すと、学びの見直しの Issue を作る（#4488）。見直しの途中なら、送られた答えを読んで続ける
+  const started = { create: '学びの見直しを始めました（Issue とページを作ります）', 'review-continue': '送られた答えを読み始めました',
+    'review-redo': '学びの見直しをやり直します', 'review-pr': '合意した学びの PR を作り始めました' }[ltLearnAction] || '学びの見直しを進めました';
   await runOp({ op: 'learnings/pr', key: 'learnings', btn: ev.currentTarget,
-    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの PR を作れませんでした: ' + r.error, true, { list: false }); return null; } return '学びの PR を作り始めました'; },
+    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの見直しを進められませんでした: ' + r.error, true, { list: false }); return null; } return started; },
     err: (m) => { msg.textContent = m; return '学びの PR を作れませんでした: ' + m; } });
   ltRefresh();
 };

@@ -1,6 +1,9 @@
 @import "../../css/colors.css";
 @import "../../css/units.css";
 @import "../../css/z-index.css";
+/* === Smalruby: Start of z-index tokens === */
+@import "../../css/smalruby-z-index.css";
+/* === Smalruby: End of z-index tokens === */
 
 .menu-bar {
     display: flex;
@@ -86,7 +89,7 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
     cursor: pointer;
     white-space: nowrap;
-    z-index: 500;
+    z-index: $z-index-menu-bar-balloon;
     animation: update-float 2s ease-in-out infinite;
 }
 

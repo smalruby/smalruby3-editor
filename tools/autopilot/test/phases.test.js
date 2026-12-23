@@ -268,6 +268,23 @@ test('phaseForItem: 🧭 tracking ラベル付きは作業 item ではない（�
     assert.equal(phaseForItem({ status: 'Sprint Backlog', kind: 'EPIC', labels: [] }), 'decompose');
 });
 
+test('phaseForItem: トラッカーのリリース確認の区切り（Awaiting Continuation）は 🙋 が外れたら release-check へ戻る（#4353）', () => {
+    const base = { status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', labels: [TRACKING_LABEL] };
+    const rc = { continuation: { phase: 'release-check', iteration: 1 } };
+    // 🙋 なし → 続きのファイルのフェーズ（release-check）へ
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, rc), 'release-check');
+    // 続きのファイルが読めなくても、トラッカーで走る段は release-check だけなので release-check
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, {}), 'release-check');
+    // 🙋 あり → 人間の番（何もしない）
+    assert.equal(phaseForItem({ ...base, hitlLabel: true }, rc), null);
+    // モニターで外したときは外れた扱い
+    assert.equal(phaseForItem({ ...base, hitlLabel: true }, { ...rc, monitorReleased: true }), 'release-check');
+    // ほかのフェーズの続き（分解の前の古いファイル）も release-check（トラッカーで implement を起こさず、止めもしない・#4446）
+    assert.equal(phaseForItem({ ...base, hitlLabel: false }, { continuation: { phase: 'implement', iteration: 1 } }), 'release-check');
+    // トラッカーでない item は今までどおり
+    assert.equal(phaseForItem({ ...base, kind: 'Issue', labels: [], hitlLabel: false }, {}), 'implement');
+});
+
 test('selectMergeCandidates / selectPrSyncCandidates: 🧭 tracking も除外', () => {
     const items = [
         { issue: 1, status: 'Review', kind: 'Issue' },
@@ -2426,4 +2443,29 @@ test('selectStaleWaitingItems: 候補にも 🙋 の依存待ちにも入らな�
 test('selectStaleWaitingItems: 入力が空でも落ちない（#2972）', () => {
     assert.deepStrictEqual(selectStaleWaitingItems(undefined), []);
     assert.deepStrictEqual(selectStaleWaitingItems([null, { issue: 1, labels: ['⏳ waiting'] }]).map((it) => it.issue), [1]);
+});
+
+test('classifyDirtyWorktree: 未追跡の Python のキャッシュだけを消してよい生成物に分ける（#3841）', () => {
+    const { classifyDirtyWorktree } = require('../src/phases');
+    assert.deepEqual(classifyDirtyWorktree(''), { disposable: [], blocking: [] });
+    assert.deepEqual(
+        classifyDirtyWorktree('?? assignments/src/__pycache__/\n?? a/b.pyc\n?? __pycache__/\n'),
+        { disposable: ['assignments/src/__pycache__/', 'a/b.pyc', '__pycache__/'], blocking: [] },
+    );
+    // 追跡しているファイルの変更・ほかの未追跡・名前に引用符の付くもの・上へ出るものは消さない
+    assert.deepEqual(
+        classifyDirtyWorktree(' M a/__pycache__/x.pyc\n?? notes.txt\n?? "a b/__pycache__/"\n?? ../x.pyc\n?? x.pyc.bak\n'),
+        { disposable: [], blocking: ['a/__pycache__/x.pyc', 'notes.txt', '"a b/__pycache__/"', '../x.pyc', 'x.pyc.bak'] },
+    );
+});
+
+test('dirtyWorktreeBlockBody: 汚れたファイルと人間の対応を書く（#3841）', () => {
+    const { dirtyWorktreeBlockBody } = require('../src/phases');
+    const body = dirtyWorktreeBlockBody('origin/develop', ['notes.txt']);
+    assert.match(body, /origin\/develop/);
+    assert.match(body, /`notes\.txt`/);
+    assert.match(body, /Blocked/);
+    assert.match(body, /🙋 HITL/);
+    const many = dirtyWorktreeBlockBody('origin/develop', Array.from({ length: 30 }, (_, i) => `f${i}`));
+    assert.match(many, /ほか 10 件/);
 });

@@ -37,12 +37,12 @@ argument-hint: "share | install <bot-key-<login>.pem.age のパス>"
 ## 0. 前提を確かめる【AI】
 
 ```bash
-if [ -f /.dockerenv ] || [ -n "$DEVPOD_COMPOSE_PROJECT_NAME" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
+if [ -f /.dockerenv ] || [ -n "${REMOTE_CONTAINERS:-}" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
 for c in age ssh-keygen openssl curl; do command -v "$c" >/dev/null || echo "無い: $c"; done
 ```
 
 - コンテナの中なら止まる。`age` が無ければ【人間】に `brew install age` を頼む。
-- devcontainer の準備（`.devcontainer/README.md`・`bin/devpod-up-checked` で起動できること）が済んでいない人は、先にそちらを済ませてもらう。
+- devcontainer の準備（`.devcontainer/README.md`・`bin/devc up` で起動できること）が済んでいない人は、先にそちらを済ませてもらう。
 - 自分の GitHub の login を人間に聞く。
 
 ## share — 公開鍵の指紋を伝える
@@ -125,15 +125,17 @@ openssl rsa -in ~/.config/smalruby-bot/private-key.pem -pubout -outform DER 2>/d
 
 ### 9. コンテナに読むだけで渡す【AI】→【人間】が承認
 
-`bin/devpod-up-checked` は、共有の checkout の `.devcontainer/devcontainer.json` が、ホストの控え（`~/.config/smalruby-devcontainer/devcontainer.json`）と同じかを確かめてから起動する。そこで**控えを直してから、同じものを写す**。
+読むだけのマウントは、ホストの控え `~/.config/smalruby-devcontainer/compose.mounts.yml` に書く（`devcontainer.json` の `mounts` には書かない。
+devcontainer CLI は compose の形で `readonly` を黙って捨てる）。
 
-1. 【AI】控えに、`~/.config/smalruby-bot` を read-only で渡す行があるかを見る。無い・コメントのままなら、次の行を `mounts` に足す差分を人間に見せる。
+1. 【AI】`compose.mounts.yml` に、`~/.config/smalruby-bot` を read-only で渡す行があるかを見る。無い・コメントのままなら、次の行を
+   `services.app.volumes` に足す（コメントを外す）差分を人間に見せる。
    ```
-   "source=${localEnv:HOME}/.config/smalruby-bot,target=/root/.config/smalruby-bot,type=bind,readonly"
+   - {type: bind, source: "${HOME}/.config/smalruby-bot", target: /root/.config/smalruby-bot, read_only: true}
    ```
-2. 【人間】が差分を承認したら、【AI】が控えを直し、共有の checkout の `.devcontainer/devcontainer.json` へ写して、`cmp` で同じかを確かめる。
-   - `readonly` が付いていることを必ず確かめる。書けるマウントにしない（コンテナから鍵を書きかえられる）。
-   - 控えが無い人は devcontainer の準備が済んでいないので、止まって `.devcontainer/README.md` を案内する。
+2. 【人間】が差分を承認したら、【AI】が `compose.mounts.yml` を直す。
+   - `read_only: true` が付いていることを必ず確かめる。書けるマウントにしない（コンテナから鍵を書きかえられる）。
+   - 控えが無い人は devcontainer の準備が済んでいないので、止まって `.devcontainer/README.md` の「初回セットアップ」を案内する。
 
 ### 10. 届いたファイルを消す【AI】
 
@@ -146,8 +148,7 @@ rm "<ファイル>"
 コンテナで作業中のもの（autopilot の worker など）が止まるので、**起動しなおしてよいかを人間に聞いてから**行う。
 
 ```bash
-devpod stop <workspace の名前>
-bin/devpod-up-checked          # ホスト用の clone で。入るときは人間が --ssh を付けて実行する
+bin/devc up --rebuild          # ホスト用の clone で（compose.mounts.yml を変えたので作り直す）。入るときは人間が bin/devc enter
 ```
 
 ### 12. コンテナで確かめる【人間】

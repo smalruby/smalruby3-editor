@@ -55,6 +55,10 @@ $arrow-size: 0.5rem;
 $arrow-inset: -0.25rem;
 $arrow-rounding: 0.125rem;
 
+/* The height of the language band of the Japanese tab (.languageBand). Defined before
+   .editorContainer, which uses it: postcss-simple-vars needs a variable before its first use. */
+$language-band-height: 1.75rem;
+
 .tooltip:after {
     content: '';
     border-top: 1px solid hsla(0, 0%, 0%, 0.1) !important;
@@ -73,6 +77,8 @@ $arrow-rounding: 0.125rem;
 }
 
 .editorContainer {
+    /* The band of a paste to report sits under the language band (dncl-paste-report.css). */
+    --dncl-paste-report-top: calc(3rem + $language-band-height);
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-bottom-right-radius: 0.5rem;
     border-top-right-radius: 0.5rem;
@@ -93,8 +99,6 @@ $arrow-rounding: 0.125rem;
 
 /* The Japanese tab (docs/dncl/design.md 1 章): the name of the language in a green band over
    the editor, and the editor moves down by the band. */
-$language-band-height: 1.75rem;
-
 .languageBand {
     position: absolute;
     top: 3rem; /* under the toolbar */
@@ -119,8 +123,29 @@ $language-band-height: 1.75rem;
     text-overflow: ellipsis;
 }
 
+/* The rules of the problem, as letters, when the toolbar is too narrow for them (Issue #3556). They are
+   changed from the ⋯ menu of the toolbar; the band is too low to press 「変える」. */
+.languageBandRules {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: $space;
+    padding-left: $space;
+    border-left: 1px solid hsla(0, 0%, 100%, 0.5);
+    overflow: hidden;
+}
+
+.languageBandRules > span {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: inherit;
+    font-weight: 600;
+}
+
 .editorWrapperWithBand {
-    top: calc(3rem + $language-band-height);
+    top: calc(3rem + $language-band-height + var(--dncl-paste-report-height, 0px));
 }
 
 /* The command list (Issue #2777. docs/design-system/components/command-list.md): a column left of
@@ -136,7 +161,7 @@ $language-band-height: 1.75rem;
 }
 
 .commandListSlotWithBand {
-    top: calc(3rem + $language-band-height);
+    top: calc(3rem + $language-band-height + var(--dncl-paste-report-height, 0px));
 }
 
 .commandListSlotOverlay {
@@ -214,7 +239,7 @@ $language-band-height: 1.75rem;
 /* Value report bubble */
 .valueReportBubble {
     position: fixed;
-    z-index: 1000;
+    z-index: $z-index-ruby-value-report;
     background-color: #ffffff;
     border: 1px solid #aaaaaa;
     border-radius: 4px;

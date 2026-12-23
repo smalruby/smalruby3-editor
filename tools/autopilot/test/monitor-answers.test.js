@@ -11,8 +11,8 @@ const path = require('path');
 const {
     monitorQuestionsMarker, monitorAnswerMarker, planMonitorQuestionsComment, renderMonitorQuestionsComment,
     normalizeMonitorAnswerBody, planMonitorAnswer, planMonitorAnswerComments, renderMonitorAnswersForPrompt,
-    monitorQuestionsView, pruneMonitorReleases, withMonitorReleases, hitlLabelAction, labelActions,
-    phasePromptCommand, HITL_LABEL,
+    monitorQuestionsView, pruneMonitorReleases, selectClosedAnswerIssues, withMonitorReleases, hitlLabelAction, labelActions,
+    phasePromptCommand, phaseForItem, HITL_LABEL,
 } = require('../src/phases');
 const {
     createAnswerStore, answerOnce, recordHitlQuestions, proceedMonitorAnswer, deliverMonitorAnswers,
@@ -98,9 +98,44 @@ test('monitorQuestionsView: answered counts for open and answered entries', () =
 });
 
 test('monitor releases: prune when the list shows 🙋 gone, and mark ctx', () => {
-    const r = pruneMonitorReleases({ 7: 1, 8: 2, 9: 3 }, [{ issue: 7, hitlLabel: true }, { issue: 8, hitlLabel: false }]);
-    assert.deepEqual(r, { 7: 1 });
+    const r = pruneMonitorReleases({ 7: { at: 1, seenGone: false }, 8: { at: 2, seenGone: false }, 9: { at: 3, seenGone: false } },
+        [{ issue: 7, hitlLabel: true }, { issue: 8, hitlLabel: false }]);
+    assert.deepEqual(r, { 7: { at: 1, seenGone: false } });
     assert.deepEqual(withMonitorReleases({ 7: { pr: 3 } }, r), { 7: { pr: 3, monitorReleased: true } });
+});
+
+test('#3596: monitor releases of a Blocked item survive the fresh list until the worker starts', () => {
+    // daemon が先に 🙋 を外すので、次の tick の一覧は 🙋 が無い。Blocked のままなら覚えを残す
+    const items = [
+        { issue: 7, status: 'Blocked', aiStatus: 'Implementing', hitlLabel: false },
+        { issue: 8, status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },
+    ];
+    const r = pruneMonitorReleases({ 7: { at: 1, seenGone: false }, 8: { at: 2, seenGone: false } }, items);
+    assert.deepEqual(r, { 7: { at: 1, seenGone: true } });
+    const ctx = withMonitorReleases({}, r)[7];
+    assert.equal(phaseForItem(items[0], ctx), 'implement', 'モニターで答えた実作業の判断待ちは元のフェーズへ');
+    // ラベルを外しただけ（覚えが無い）の Blocked は従来どおり triage
+    assert.equal(phaseForItem(items[0], {}), 'triage');
+});
+
+test('#3601: a 🙋 re-added after the list showed it gone clears the monitor release', () => {
+    const blocked = (hitlLabel) => [{ issue: 7, status: 'Blocked', aiStatus: 'Implementing', hitlLabel }];
+    // 1 tick 目: 一覧の読み直しが遅れて 🙋 が残って見える → 覚えを残す（まだ外れて見えていない）
+    let r = pruneMonitorReleases({ 7: { at: 1, seenGone: false } }, blocked(true));
+    assert.deepEqual(r, { 7: { at: 1, seenGone: false } });
+    assert.equal(phaseForItem(blocked(true)[0], withMonitorReleases({}, r)[7]), 'implement');
+    // 2 tick 目: 一覧で 🙋 が外れて見えた（worker はまだ起きていない）→ 外れて見えたことを覚える
+    r = pruneMonitorReleases(r, blocked(false));
+    assert.deepEqual(r, { 7: { at: 1, seenGone: true } });
+    // 3 tick 目: 人間が 🙋 を付け直した → 覚えを消し、付け直した 🙋 を守る
+    r = pruneMonitorReleases(r, blocked(true));
+    assert.deepEqual(r, {});
+    assert.equal(phaseForItem(blocked(true)[0], withMonitorReleases({}, r)[7] || {}), null);
+});
+
+test('#3601: an old number-shaped release is read as not yet seen gone', () => {
+    assert.deepEqual(pruneMonitorReleases({ 7: 5 }, [{ issue: 7, status: 'Blocked', hitlLabel: true }]), { 7: { at: 5, seenGone: false } });
+    assert.deepEqual(pruneMonitorReleases({ 7: 5 }, [{ issue: 7, status: 'Blocked', hitlLabel: false }]), { 7: { at: 5, seenGone: true } });
 });
 
 test('hitlLabelAction: monitorReleased does not re-add 🙋 from a stale item (force still adds)', () => {
@@ -124,6 +159,34 @@ test('store: drafts persist to file, take returns only answered entries', () => 
     s2.setQuestions(8, { phase: 'triage', round: 1, questions: QUESTIONS });
     s2.markAnswered(8, {}, [{ q: 'q1' }]);
     assert.equal(s2.take(8).status, 'answered');
+});
+
+test('selectClosedAnswerIssues: 終端 Status の Issue だけを選び、開いている Issue と Project に無い Issue は残す（#3786）', () => {
+    const items = [
+        { issue: 7, status: 'Close' },
+        { issue: 8, status: 'Done' },
+        { issue: 9, status: 'Blocked' },
+        { issue: 10, status: 'In Progress' },
+    ];
+    assert.deepEqual(selectClosedAnswerIssues([7, 8, 9, 10, 11], items), [7, 8]);
+    assert.deepEqual(selectClosedAnswerIssues(['7', '9'], items), [7]);
+    assert.deepEqual(selectClosedAnswerIssues([], items), []);
+    assert.deepEqual(selectClosedAnswerIssues([7], null), []);
+});
+
+test('store: prune で閉じた Issue の答え・質問を消し、ファイルにも残さない（#3786）', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ap-answers-')), 'monitor-answers.json');
+    const s1 = createAnswerStore({ file, now: () => 0 });
+    s1.setQuestions(7, { phase: 'review', round: 2, questions: QUESTIONS });
+    s1.markAnswered(7, {}, [{ q: 'q1' }]);
+    s1.setQuestions(8, { phase: 'triage', round: 1, questions: QUESTIONS });
+    assert.deepEqual(s1.issues(), [7, 8]);
+    assert.deepEqual(s1.prune([7, 7, 99]), [7]);
+    assert.deepEqual(s1.list().map((q) => q.issue), [8]);
+    assert.deepEqual(s1.prune([]), []);
+    const s2 = createAnswerStore({ file });
+    assert.equal(s2.get(7), null);
+    assert.equal(s2.get(8).status, 'open');
 });
 
 test('answerOnce: memo only saves locally, proceed calls onProceed once and marks answered', async () => {
@@ -177,7 +240,7 @@ test('proceedMonitorAnswer: writes answers, removes 🙋 on Issue and PR, rememb
     const r = await proceedMonitorAnswer(7, entry(), plan, { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => 42 }, fakeIo(calls));
     assert.equal(r.status, 200);
     assert.deepEqual(calls, [['comments', 7, ['post']], ['labels', 7, 'issue', [HITL_LABEL]], ['labels', 70, 'pr', [HITL_LABEL]]]);
-    assert.deepEqual(state.monitorReleases, { 7: 42 });
+    assert.deepEqual(state.monitorReleases, { 7: { at: 42, seenGone: false } });
     assert.equal(state.board.items[0].hitlLabel, false);
     // 実行中の worker がいれば受けない
     state.running.set(8, {});
@@ -235,6 +298,10 @@ test('planDelegate: per item kind', () => {
     assert.equal(planDelegate(wait({ status: 'Backlog', aiStatus: 'Discussing' })).nextPhase, 'discuss');
     assert.equal(planDelegate(wait({ status: 'In Progress', aiStatus: 'Decomposing', kind: 'EPIC' })).nextPhase, 'decompose');
     assert.equal(planDelegate(wait({ status: 'New Item' })).nextPhase, 'triage');
+    // 🧭 トラッカーの継続待ち（リリース確認の checkpoint・#4446）は 🙋 を外して release-check を続ける
+    assert.equal(planDelegate(wait({
+        status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', labels: [HITL_LABEL, '🧭 tracking'],
+    })).nextPhase, 'release-check');
     // 受けないもの
     const code = (it, o) => planDelegate(it, o).code;
     assert.equal(planDelegate(null).status, 404);
@@ -248,6 +315,13 @@ test('planDelegate: per item kind', () => {
     assert.equal(code(wait({ status: 'Close' })), 'resting');
     assert.equal(code(wait({ status: 'In Progress', aiStatus: null })), 'no-ai-phase'); // セッションの作業
     assert.ok(planDelegate(wait({ status: 'Backlog' })).status >= 400);
+});
+
+test('planDelegate: トラッカーのリリース確認の続き（Awaiting Continuation）は断らず release-check へ（#4353）', () => {
+    const it = wait({ status: 'In Progress', aiStatus: 'Awaiting Continuation', kind: 'EPIC', labels: [HITL_LABEL, '🧭 tracking'] });
+    assert.deepEqual(planDelegate(it), { ok: true, status: 200, action: 'release', intents: [], nextPhase: 'release-check' });
+    // 分解済みで子の実装を待っている EPIC は今までどおり断る
+    assert.equal(planDelegate({ ...it, aiStatus: 'EPIC Decomposed' }).code, 'tracker');
 });
 
 test('humanWaitRows: only 🙋 non-terminal items, with delegate availability', () => {
@@ -283,7 +357,7 @@ test('delegateOnce: releases 🙋 (Issue and PR), remembers it, then asks for a 
     const r = await delegateOnce(ctx, { issue: 9 }, delegateIo(calls));
     assert.deepEqual(r, { status: 200, body: { ok: true, issue: 9, action: 'release', nextPhase: 'implement' } });
     assert.deepEqual(calls, [['labels', 9, 'issue', [HITL_LABEL]], ['labels', 90, 'pr', [HITL_LABEL]]]);
-    assert.deepEqual(state.monitorReleases, { 9: 5 });
+    assert.deepEqual(state.monitorReleases, { 9: { at: 5, seenGone: false } });
     assert.equal(state.board.items[0].hitlLabel, false);
     assert.deepEqual(state.board.items[0].labels, []);
     assert.deepEqual(ticks, [9]);
@@ -691,4 +765,57 @@ test('normalizeMonitorAnswerBody: q が無いときの誤りの文で正しい�
     assert.equal(r.ok, false);
     assert.ok(r.error.startsWith('answers[0].q (string) required'), r.error);
     assert.ok(r.error.includes('{q: "<質問の id>", key: "<選択肢の key>"}'), r.error);
+});
+
+// ---- 「Icebox に置き、N 日後に確かめ直す」（#4299）
+const PARK_QS = [{ id: 'q1', text: '外のものを待ちます', options: [
+    { key: 'park', label: 'Icebox に置き、7 日後に確かめ直す', recheck: { days: 7, what: 'tap の新しい版' } },
+    { key: 'go', label: 'いまの版で進める' }] }];
+
+test('proceedMonitorAnswer: 確かめ直しを選ぶと、本文に日を書き、Icebox へ移し、目印を書いて 🙋 を外す', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [{ issue: 7, itemId: 'I7', status: 'In Progress', hitlLabel: true }] } };
+    const io = {
+        ...fakeIo(calls),
+        getIssueBody: async () => '本文',
+        updateIssueBody: async (repo, n, body) => { calls.push(['body', n, body]); },
+        postIssueComment: async (repo, n, body) => { calls.push(['comment', n, body]); },
+        applyIntents: async (c, itemId, intents) => { calls.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+    };
+    const e = entry({ questions: PARK_QS });
+    const plan = { records: [{ q: 'q1', key: 'park', label: 'Icebox に置き、7 日後に確かめ直す', note: null }] };
+    const now = () => Date.parse('2026-12-23T00:00:00Z');
+    const r = await proceedMonitorAnswer(7, e, plan, { cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now }, io);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.recheck.at, '2026-12-30');
+    assert.deepEqual(calls.map((c) => c[0]), ['comments', 'body', 'comment', 'intents', 'labels', 'labels']);
+    assert.match(calls[1][2], /^autopilot-recheck: 2026-12-30$/m);
+    assert.match(calls[2][2], /^<!-- autopilot-recheck at=2026-12-30 from=2026-12-30 attempt=0 state=waiting -->/);
+    assert.deepEqual(calls[3], ['intents', 'I7', ['Status=Icebox', 'AI Status=null']]);
+    assert.equal(state.board.items[0].status, 'Icebox');
+});
+
+test('proceedMonitorAnswer: 確かめ直しでも Project の項目が分からなければ書かずに断る', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [] } };
+    const io = { ...fakeIo(calls), getIssueBody: async () => '', updateIssueBody: async () => { calls.push(['body']); } };
+    const plan = { records: [{ q: 'q1', key: 'park', label: 'x', note: null }] };
+    const r = await proceedMonitorAnswer(7, entry({ questions: PARK_QS }), plan, { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => 1 }, io);
+    assert.equal(r.status, 409);
+    assert.deepEqual(calls, []);
+});
+
+test('answerOnce: 確かめ直しに置いたら、答えを次の worker に渡さない（置き場から消す）', async () => {
+    const store = createAnswerStore();
+    store.setQuestions(7, { phase: 'implement', round: 1, questions: PARK_QS });
+    const ctx = { store, onProceed: async () => ({ status: 200, body: { released: true, recheck: { at: '2026-12-30' } } }) };
+    const r = await answerOnce(ctx, { issue: 7, answers: [{ q: 'q1', key: 'park' }], proceed: true });
+    assert.equal(r.status, 200);
+    assert.equal(store.get(7), null);
+});
+
+test('questions comment: 確かめ直しの選択肢には何が起きるかを書く（#4299）', () => {
+    const body = renderMonitorQuestionsComment(7, 1, PARK_QS, { phase: 'implement' });
+    assert.match(body, /`park` Icebox に置き、7 日後に確かめ直す（🔁 選ぶと Icebox に置き、7 日後に AI が確かめ直す）/);
+    assert.ok(!/`go` .*🔁/.test(body));
 });

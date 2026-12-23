@@ -93,6 +93,17 @@ describe('ClassroomTeacherModal — ✕ of the assignment detail (#2089)', () =>
         expect(mockBoardProps.initialTab).toBe('classwork');
     });
 
+    test('✕ of a detail opened from a seat of［いまの様子］goes back to［いまの様子］(#2989)', () => {
+        const { props, rerender } = renderModal({ phase: 'teacher-dashboard', onLoadGroupPresence: jest.fn() });
+        act(() => mockBoardProps.onTabChange('now'));
+        rerender({ phase: 'teacher-class-detail', selectedClassroom: classroom });
+        act(() => mockDetailProps.onClose());
+        expect(props.onBackToDashboard).toHaveBeenCalled();
+        rerender({ phase: 'teacher-dashboard', selectedClassroom: null });
+        expect(mockBoardProps.initialTab).toBe('now');
+        expect(mockBoardProps.initialOpenId).toBe(null);
+    });
+
     test('the path link to the class goes back without opening a row', () => {
         const { props, rerender } = renderModal({ phase: 'teacher-class-detail', selectedClassroom: classroom });
         document.querySelector('[data-testid="classroom-breadcrumb-assignments"]').click();
