@@ -12,6 +12,7 @@
  *   - extra connect-game hats report false (already connected) and retire
  *   - a project without any connect-game hat is unaffected
  *   - after the stop button, clicking the connect-game hat starts over
+ *   - clicking the turn-over block shows no value bubble
  */
 const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
@@ -237,5 +238,59 @@ test('after the stop button, clicking the connect-game hat starts over (#4475)',
         'nothing of the old game is left',
     );
     t.equal(restarted.game.turn, 2, 'the script under the hat played turn 1 of the new game');
+    t.end();
+});
+
+test('clicking the turn-over block shows no value bubble (#4733)', async (t) => {
+    const vm = await makeVm();
+    const b = new Blocks(vm.runtime);
+    b.createBlock({
+        id: 'turnAlone',
+        opcode: 'koshien_turnOver',
+        inputs: {},
+        fields: {},
+        next: null,
+        parent: null,
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 0,
+    });
+    b.createBlock({
+        id: 'mapAlone',
+        opcode: 'koshien_mapAll',
+        inputs: {},
+        fields: {},
+        next: null,
+        parent: null,
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 100,
+    });
+    const sprite = new Sprite(b, vm.runtime);
+    const clicked = sprite.createClone();
+    vm.runtime.addTarget(clicked);
+    const hatTarget = buildAiTarget(vm);
+    const bubbles = [];
+    vm.runtime.on('VISUAL_REPORT', (report) => bubbles.push(report));
+    const click = async (id, target) => {
+        vm.runtime.toggleScript(id, { target, stackClick: true });
+        await drainThreads(vm);
+    };
+
+    await click('hat1', hatTarget);
+    const turn = vm.runtime.koshienMockState.game.turn;
+    await click('turnAlone', clicked);
+    t.equal(vm.runtime.koshienMockState.game.turn, turn + 1, 'the click ended the turn');
+    t.same(bubbles, [], 'no bubble during the game');
+
+    vm.runtime.stopAll();
+    await click('turnAlone', clicked);
+    t.match(vm.runtime.koshienMockState.journal.pop().text, /not accepted/, 'the click was refused');
+    t.same(bubbles, [], 'no bubble after the stop');
+
+    await click('mapAlone', clicked);
+    t.equal(bubbles.length, 1, 'a value block still shows its value');
     t.end();
 });
