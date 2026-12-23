@@ -46,7 +46,8 @@ node assignments/src/check-public.mjs
 
 ## 生徒向けの単元の入口
 
-`assignments/<単元>/index.html`（`/assignments/<単元>/`）は、[`unit-page.mjs`](unit-page.mjs) が目録（`assignments/index.json`）から作ります。
+`assignments/<単元>/index.html`（`/assignments/<単元>/`）は、[`unit-page.mjs`](unit-page.mjs) が目録（`assignments/index.json`）と各時間の `assignment.json` の `lessons` から作ります。
+「今日」に出すレッスンの名前は [`lesson-names.json`](lesson-names.json) から引きます。時間の `lessons` を変えて開くレッスンが変わったら、ここにもレッスンの文言（`packages/scratch-gui/src/lib/lessons/*.locale.js` の `ja`）と同じ名前を足します（ずれると単体テストが落ちます）。
 手で直さず、スクリプトを直して作り直します（単元の公開スクリプトは自分で作り直します）。
 
 ```bash
