@@ -6,18 +6,13 @@
 import { maxFitLevel, nextFitLevel } from '../../../src/components/ruby-toolbar/toolbar-fit.js';
 
 describe('maxFitLevel', () => {
+    // On a phone as well (Issue #4671): 667x375 is too narrow for the switches
     test('four parts can leave the toolbar of the Japanese tab', () => {
-        expect(maxFitLevel({ dnclMode: true, isPhone: false })).toBe(4);
-    });
-
-    // Issue #4651 leaves the toolbar of the phones as it is
-    test('only the first two parts can leave it on a phone', () => {
-        expect(maxFitLevel({ dnclMode: true, isPhone: true })).toBe(2);
+        expect(maxFitLevel({ dnclMode: true })).toBe(4);
     });
 
     test('only the sprite selector can leave the toolbar of the Ruby tab', () => {
-        expect(maxFitLevel({ dnclMode: false, isPhone: false })).toBe(1);
-        expect(maxFitLevel({ dnclMode: false, isPhone: true })).toBe(1);
+        expect(maxFitLevel({ dnclMode: false })).toBe(1);
     });
 });
 

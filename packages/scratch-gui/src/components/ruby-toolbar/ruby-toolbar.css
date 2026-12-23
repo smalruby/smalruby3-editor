@@ -455,7 +455,7 @@
 }
 
 /*
- * ⋯ メニューの中のスイッチの項目（Issue #4345, #4651）: iPad の日本語タブで、ツールバーに入りきらない
+ * ⋯ メニューの中のスイッチの項目（Issue #4345, #4651）: iPad とスマホの横向きの日本語タブで、ツールバーに入りきらない
  * 「行番号と罫線」「実行回数とトレース」「自動置換」をメニューへ寄せたとき。つまみはツールバーのスイッチと同じ形で、入 / 切が分かる。
  */
 .moreMenuSwitchItem {
@@ -484,5 +484,16 @@
     .stepButton {
         height: auto;
         min-height: $size-touch-target;
+    }
+
+    /*
+     * ⋯ メニュー: ツールバーから移したスイッチで項目が増える（toolbar-fit.js）。背の低いスマホ（568×320）でも
+     * 最後の項目に届くよう、画面の下で止めてスクロールする。48px はツールバーの下の端まで。
+     */
+    .moreMenu {
+        max-height: calc(100vh - 48px);
+        max-height: calc(100dvh - 48px);
+        overflow-y: auto;
+        box-sizing: border-box;
     }
 }
