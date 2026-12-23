@@ -118,8 +118,8 @@
         }
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
-        /* レッスンを開くリンク（副ボタンの形）と、スマホで開いたときの添え書き */
-        .lesson-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 1rem; text-wrap: pretty; }
+        /* 単元のレッスンを開くリンク（副ボタンの形。今日の時間より先に押さないよう、時間の一覧の下に置く）と、スマホで開いたときの添え書き */
+        .lesson-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0.75rem 0 0; text-wrap: pretty; }
         .lesson-unit a {
             background: var(--ui-white);
             border: 1px solid var(--ui-black-transparent);
@@ -132,11 +132,6 @@
         }
         .lesson-unit a:hover { border-color: var(--looks-secondary); }
         .lesson-unit small { font-size: 0.75rem; }
-        /* 広い画面では題名の右に置き、8 時間の単元でも時間の列がスクロールせずに見えるようにする */
-        @media (min-width: 62.5rem) {
-            .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-            .head .lesson-unit { flex: none; flex-direction: column; align-items: flex-end; row-gap: 0.125rem; margin-bottom: 0.5rem; }
-        }
         .has-today .layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
         .has-today .row, .has-today .row-link { gap: 0.625rem; font-size: 0.875rem; }
@@ -184,12 +179,9 @@
             .hours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
             .row, .has-today .row { padding-top: 0.125rem; padding-bottom: 0.125rem; }
             .title { font-size: 0.8125rem; line-height: 1.3; }
-            .head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.375rem; }
             /* 単元の名前は上の帯に出ているので、題名は読み上げにだけ残す */
             h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-            .sub { font-size: 0.75rem; margin: 0; }
-            .head .lesson-unit { flex: none; flex-flow: row-reverse; gap: var(--space); margin: 0; }
-            .head .lesson-unit small { max-width: 14em; line-height: 1.3; }
+            .sub { font-size: 0.75rem; margin: 0 0 0.375rem; }
             .today { padding: 0.375rem 0.75rem; margin: 0.25rem 0 0.5rem; }
             .today-text small { display: inline; margin-right: 0.5em; }
             .others-label { font-size: 0.875rem; margin-bottom: 0.125rem; }
@@ -210,12 +202,9 @@
                 <a class="secondary"></a>
             </div>
         </section>
-        <div class="head">
         <div class="intro">
             <h1>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h1>
             <p class="sub">今日の時間の［やってみる］を押しましょう。スモウルビーが新しいタブで開きます。</p>
-        </div>
-        <p class="lesson-unit" data-lesson="jidou-sensor-motor"><a href="../../?lesson=jidou-sensor-motor" target="_blank" rel="noopener">レッスンでスモウルビーを試す</a><small>パソコンかタブレットで開くと、レッスンが始まります。</small></p>
         </div>
         <div class="layout">
             <div>
@@ -233,6 +222,7 @@
                 <object type="application/pdf" title="ワークシートの 1 ページ目"><a>ワークシートを開く</a></object>
             </div>
         </div>
+        <p class="lesson-unit" data-lesson="jidou-sensor-motor"><a href="../../?lesson=jidou-sensor-motor" target="_blank" rel="noopener">レッスンでスモウルビーを試す</a><small>パソコンかタブレットで開くと、レッスンが始まります。</small></p>
     </main>
     <script>
         (function () {

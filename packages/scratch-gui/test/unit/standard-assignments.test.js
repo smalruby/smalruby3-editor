@@ -716,6 +716,14 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        test('生徒向けの単元の入口: 単元のレッスンのボタンは、時間の一覧の下に置く（今日の時間より先に押させない）', () => {
+            units.forEach((u) => {
+                const page = readPage(u.name, 'index.html');
+                if (!page.includes('class="lesson-unit"')) return;
+                expect(page.indexOf('class="lesson-unit"')).toBeGreaterThan(page.indexOf('</ol>'));
+            });
+        });
+
         test('生徒向けの単元の入口: 行の右のボタンは、文言が違っても幅をそろえて同じ位置に並べる', () => {
             units.forEach((u) => {
                 expect(readPage(u.name, 'index.html')).toMatch(/ \.open \{[^}]*width: 10rem;/);
