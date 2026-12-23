@@ -256,6 +256,12 @@ const answerPartQuiz = async (page) => {
     await page.locator('[data-testid="lesson-part-quiz-done"]').waitFor({ timeout: 5000 });
 };
 
+// Save the screen to SHOT_DIR, and to the docs too with DOCS_SHOTS=1.
+const takeShot = async (page, file) => {
+    await page.screenshot({ path: resolve(SHOT_DIR, file) });
+    if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, file) });
+};
+
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
 let failed = 0;
 for (const shot of SHOTS) {
@@ -269,8 +275,7 @@ for (const shot of SHOTS) {
             await openAssignmentLibrary(page);
             const band = (await page.locator('[data-testid="lesson-assignment-band"]').innerText()).replace(/\s+/g, ' ');
             console.log(`${shot.id}: ${band}`);
-            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await takeShot(page, shot.file);
             await ctx.close();
             continue;
         }
@@ -279,8 +284,7 @@ for (const shot of SHOTS) {
             await openLibraryAtCourse(page, shot.table);
             const section = page.locator(`[data-testid="lessons-library-course-${shot.table.course}"]`);
             console.log(`${shot.id}: ${(await section.innerText()).replace(/\s+/g, ' ')}`);
-            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await takeShot(page, shot.file);
             await ctx.close();
             continue;
         }
@@ -326,8 +330,7 @@ for (const shot of SHOTS) {
             const selector = shot.offer ? 'lesson-readiness-offer' : 'lesson-readiness-check';
             const text = (await page.locator(`[data-testid="${selector}"]`).innerText()).replace(/\s+/g, ' ');
             console.log(`${shot.id}: ${text}`);
-            await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-            if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+            await takeShot(page, shot.file);
             await ctx.close();
             continue;
         }
@@ -358,8 +361,7 @@ for (const shot of SHOTS) {
         await page.waitForTimeout(300);
         const text = (await toast.innerText()).replace(/\s+/g, ' ');
         console.log(`${shot.id}: ${text}`);
-        await page.screenshot({ path: resolve(SHOT_DIR, shot.file) });
-        if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, shot.file) });
+        await takeShot(page, shot.file);
     } catch (e) {
         failed++;
         console.log(`FAIL ${shot.id}: ${e.message}`);
