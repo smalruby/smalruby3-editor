@@ -7,7 +7,8 @@
 // notice, an unknown course, and R6 (the save button bottom ≤ 600, the page
 // and the modal body do not scroll, only the challenge list frame scrolls), and
 // that the hint above the pages and「参加したとき」say how students of a lesson
-// assignment start, with and without a starter, in ja / ja-Hira / en (#4685).
+// assignment start, with and without a starter, in ja / ja-Hira / en (#4685), also
+// while every saved challenge has left the course (#4690).
 //
 //   node verify-classroom-lesson-settings.mjs                 # headless, asserts
 //   DOCS_SHOTS=1 node verify-classroom-lesson-settings.mjs    # + docs/classroom/screenshots
@@ -51,7 +52,18 @@ const classrooms = [
     assignment({ classroomId: 'c3', assignmentName: '期限の近い課題', joinCode: 'pq3r8s', expiresAt: iso(now + 5 * DAY) }),
     // #4685: a lesson and a starter.
     assignment({ classroomId: 'c4', assignmentName: 'スターターもある課題', joinCode: 'st4rt4' }),
+    // #4690: every saved challenge has left the course, without and with a starter.
+    assignment({ classroomId: 'c5', assignmentName: 'チャレンジが無くなった課題', joinCode: 'gn5abc' }),
+    assignment({ classroomId: 'c6', assignmentName: 'チャレンジが無くなったスターターの課題', joinCode: 'gn6abc' }),
 ];
+const goneLesson = {
+    courseId: 'kyou-kara-programmer',
+    challengeIds: ['gone-1', 'gone-2'],
+    requiredChallengeIds: [],
+    completion: { type: 'all' },
+    submitWork: false,
+    scoring: null,
+};
 const savedLessons = {
     c1: null,
     c2: {
@@ -71,8 +83,13 @@ const savedLessons = {
         submitWork: true,
         scoring: null,
     },
+    c5: goneLesson,
+    c6: goneLesson,
 };
-const starters = { c4: { starterKey: 'starters/c4.sb3', starterUrl: 'https://example.com/c4.sb3' } };
+const starters = {
+    c4: { starterKey: 'starters/c4.sb3', starterUrl: 'https://example.com/c4.sb3' },
+    c6: { starterKey: 'starters/c6.sb3', starterUrl: 'https://example.com/c6.sb3' },
+};
 const puts = [];
 
 const results = [];
@@ -408,6 +425,38 @@ try {
             await shot(`start-${locale}-${id}`);
             await backToBoard();
         }
+    }
+
+    // 10. #4690: every saved challenge has left the course. Students still start in the lesson
+    // list (their screen reads the saved lesson), so both sentences say so until the teacher
+    // chooses again.
+    await openClasswork('ja');
+    for (const id of ['c5', 'c6']) {
+        await openDescription(id);
+        t = await startTexts();
+        m = await measure();
+        record(
+            `challenges gone, ${id === 'c6' ? 'with' : 'no'} starter: starts in the lesson list, one line, R6`,
+            bothSay(t, LESSON_START.ja) && t.start.includes(STARTER_PLACE.ja) === (id === 'c6') && r6(m),
+            `${JSON.stringify(t)} ${describe(m)}`,
+        );
+        await shot(`challenges-gone-${id}`);
+        await page.locator(tid('classroom-lesson-toggle')).click();
+        await page.waitForTimeout(300);
+        await shot(`challenges-gone-${id}-panel`);
+        await page.locator('[data-testid^="classroom-lesson-challenge-"]').first().click();
+        t = await startTexts();
+        record(`challenges gone (${id}), one chosen again: still the lesson list`, bothSay(t, LESSON_START.ja), JSON.stringify(t));
+        await page.locator(tid('classroom-lesson-course-none')).click();
+        t = await startTexts();
+        const without = id === 'c6' ? 'スターター' : OPEN_PROJECT.ja;
+        record(
+            `challenges gone (${id}), no lesson chosen: both sentences follow`,
+            bothSay(t, without) && !t.hint.includes(LESSON_START.ja) && !t.start.includes(LESSON_START.ja),
+            JSON.stringify(t),
+        );
+        await page.keyboard.press('Escape');
+        await backToBoard();
     }
 } catch (e) {
     record('script', false, e.stack);
