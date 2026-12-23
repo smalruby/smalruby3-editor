@@ -168,3 +168,25 @@ describe('useTeacherAssignment — lesson description (#1780)', () => {
         expect(next.result.current.lessonPanelAutoOpen).toBe(false);
     });
 });
+
+describe('useTeacherAssignment — lesson description language with ja-Hira (#3750)', () => {
+    beforeEach(() => {
+        mockGetAssignment.mockReset();
+    });
+
+    test('the teacher screen is shown in ja, but the description follows the editor locale (ja-Hira)', async () => {
+        mockGetAssignment.mockResolvedValue({ assignment: { pages: [{ text: '' }] } });
+        const hook = renderHook((props) => useTeacherAssignment(props), {
+            initialProps: { ...makeDeps(), editorLocale: 'ja-Hira' },
+        });
+        await act(async () => {});
+        act(() => hook.result.current.handleChangeLesson(firstLessonDraft()));
+        const hira = buildLessonDescription({
+            course: findCourse(firstLessonDraft().courseId),
+            draft: firstLessonDraft(),
+            locale: 'ja-Hira',
+        });
+        expect(hira).not.toBe(describeJa(firstLessonDraft()));
+        expect(hook.result.current.editorPages[0].text).toBe(hira);
+    });
+});
