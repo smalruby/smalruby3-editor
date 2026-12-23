@@ -31,11 +31,14 @@ import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command
 import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
+    ARGUMENT_CHANGE_ERROR_ID,
+    ARRAY_ADD_ERROR_ID,
     japaneseBlockErrors,
     LIST_PLUS_ASSIGN_ERROR_ID,
     MULTIPLE_ASSIGNMENT_ERROR_ID,
     RANDOM_LITERAL_ERROR_ID,
     STRING_PLUS_NUMBER_ERROR_ID,
+    VARIABLE_AND_ARRAY_ERROR_ID,
     withJapaneseErrorIds,
 } from '../lib/dncl/dncl-block-check';
 import {
@@ -584,7 +587,7 @@ const RubyTab = (props) => {
 
     // The words of the errors on the Japanese lines. A `+` of a string and a number literal
     // (Issue #2547), several variables assigned at once (B21 of #1731), `乱数(0)` (issue #4105) and
-    // an array added to an array with `+=` (issue #4107) say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
+    // an array added to an array with `+=` (issue #4107) or `+` (issue #4705) say how to write them, and a line with `//` tells to use `#` (Issue #1192); the others keep
     // the words of the converter. The conversion of the Code tab and the check of the blocks while writing both
     // use it, so they say the same words.
     const withJapaneseErrorWords = (errors) => {
@@ -635,6 +638,35 @@ const RubyTab = (props) => {
                 },
                 { example },
             );
+        // `A = A + [3]` too, not with the `@_array_A_` of the converter (issue #4705).
+        const arrayAdd = ({ name, example }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.rubyTab.dnclArrayAddError',
+                    defaultMessage:
+                        '"{name}" is an array, so "+" and "+=" cannot add an element to it. Add the elements one by one with "を追加する" (e.g. {example}).',
+                },
+                { name, example },
+            );
+        const variableAndArray = ({ name, arrayLine, variableLine }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.rubyTab.dnclVariableAndArrayError',
+                    defaultMessage:
+                        '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
+                },
+                { name, arrayLine, variableLine },
+            );
+        // The words of the converter, with the name as written (`A`, not `_A`).
+        const argumentChange = ({ name }) =>
+            intlRef.current.formatMessage(
+                {
+                    id: 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument',
+                    defaultMessage:
+                        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+                },
+                { NAME: name },
+            );
         const hint = intlRef.current.formatMessage({
             id: 'gui.rubyTab.dnclDoubleSlashHint',
             defaultMessage: 'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
@@ -644,6 +676,9 @@ const RubyTab = (props) => {
             if (err.id === MULTIPLE_ASSIGNMENT_ERROR_ID) return { ...err, text: multipleAssignment(err.example) };
             if (err.id === RANDOM_LITERAL_ERROR_ID) return { ...err, text: randomLiteral(err.random) };
             if (err.id === LIST_PLUS_ASSIGN_ERROR_ID) return { ...err, text: listPlusAssign(err.example) };
+            if (err.id === ARRAY_ADD_ERROR_ID) return { ...err, text: arrayAdd(err) };
+            if (err.id === VARIABLE_AND_ARRAY_ERROR_ID) return { ...err, text: variableAndArray(err) };
+            if (err.id === ARGUMENT_CHANGE_ERROR_ID) return { ...err, text: argumentChange(err) };
             return err;
         });
         return withDoubleSlashHint(worded, lines, hint);
@@ -1927,8 +1962,20 @@ const RubyTab = (props) => {
             // In DNCL mode, execute all top-level scripts from top to bottom
             // instead of just the cursor line.
             const isDncl = dnclModeRef.current;
+            // Nothing starts: the warnings of the last run are not of this one, on the panel of the
+            // Ruby tab (Issues #4049, #4106) or on the console of the Japanese tab (Issue #4704).
+            // The green flag has cleared the console already (PROJECT_START), and the scripts it
+            // started in the other sprites may have printed on it.
+            const forgetLastRun = () => {
+                if (!isDncl) {
+                    if (rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                } else if (!greenFlag && runtimeWarningsRef.current) {
+                    runtimeWarningsRef.current.forgetRun();
+                }
+            };
             // The Ruby lacks the Japanese lines with an error: stop as the green flag does (Issue #2560).
             if (isDncl && dnclEditErrorRef.current) {
+                forgetLastRun();
                 onShowAlert('convertJapaneseError');
                 return;
             }
@@ -1947,10 +1994,9 @@ const RubyTab = (props) => {
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
-            // The cursor line has no script to run, and nothing starts: the warnings of the last run
-            // of the Ruby tab are not of this run, as when the conversion fails (Issue #4106).
+            // The cursor line has no script to run (or the Japanese program is empty).
             const cannotExecute = () => {
-                if (!isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                forgetLastRun();
                 onShowAlert('cannotExecuteLine');
             };
 
@@ -1965,9 +2011,7 @@ const RubyTab = (props) => {
             if (isStartedOver()) return;
 
             if (!converter.result) {
-                // The run did not start: the warnings of the last run of the Ruby tab are not of this
-                // program (Issue #4049).
-                if (!isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                forgetLastRun();
                 onShowAlert('convertRubyToBlocksError');
                 updateRubyCodeErrorsState(converter.errors);
                 showErrors(converter.errors);
@@ -2058,7 +2102,7 @@ const RubyTab = (props) => {
                             restartKoshien,
                         });
                         if (start === 'cannot') {
-                            onShowAlert('cannotExecuteLine');
+                            cannotExecute();
                             return;
                         }
 
@@ -2143,6 +2187,8 @@ const RubyTab = (props) => {
                 .catch((error) => {
                     // eslint-disable-next-line no-console
                     console.error('[handleExecuteLine] Apply error:', error);
+                    // The panel of the Ruby tab stays here, as before Issue #4704.
+                    if (isDncl) forgetLastRun();
                     onShowAlert('convertRubyToBlocksError');
                 });
         },
@@ -2574,11 +2620,12 @@ const RubyTab = (props) => {
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
     }, [vm]);
 
-    // The green flag did not start the program (the Ruby could not be converted): the warnings of
-    // the last run would be taken for those of this one (Issue #4049).
+    // The green flag did not start the program (the Ruby or the Japanese could not be converted): the
+    // warnings of the last run would be taken for those of this one (Issues #4049, #4704).
     useEffect(() => {
         const handleGreenFlagNotStarted = () => {
-            if (rubyWarningsRef.current && !dnclModeRef.current) rubyWarningsRef.current.forgetRun();
+            const warnings = dnclModeRef.current ? runtimeWarningsRef.current : rubyWarningsRef.current;
+            if (warnings) warnings.forgetRun();
         };
         vm.addListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);
         return () => vm.removeListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);

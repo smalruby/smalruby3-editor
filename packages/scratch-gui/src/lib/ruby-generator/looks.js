@@ -26,7 +26,7 @@ export default function (Generator) {
     Generator.looks_say = function (block) {
         const symbolName = Generator.rubyMarkerValue(block, '@ruby:symbol:');
         if (symbolName !== null) {
-            return `say(:${symbolName})\n`;
+            return `say(${Generator.symbolToCode(symbolName)})\n`;
         }
         const message = Generator.valueToCode(block, 'MESSAGE', Generator.ORDER_NONE) || Generator.quote_('');
         return `say(${message})\n`;
@@ -41,7 +41,7 @@ export default function (Generator) {
     Generator.looks_think = function (block) {
         const symbolName = Generator.rubyMarkerValue(block, '@ruby:symbol:');
         if (symbolName !== null) {
-            return `think(:${symbolName})\n`;
+            return `think(${Generator.symbolToCode(symbolName)})\n`;
         }
         const message = Generator.valueToCode(block, 'MESSAGE', Generator.ORDER_NONE) || Generator.quote_('');
         return `think(${message})\n`;

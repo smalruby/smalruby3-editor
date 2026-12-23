@@ -32,6 +32,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Estimated from a run on a development machine.
+    'test/unit/containers/ruby-tab/runtime-stop-hash-key-vm.test.js': 6,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,
@@ -39,7 +41,8 @@ const SLOW_TESTS = {
     'test/integration/sounds.test.js': 92,
     'test/integration/costumes.test.js': 86,
     'test/integration/dncl-code-tab-script-order.test.js': 81,
-    'test/integration/dncl-mode-validation.test.js': 95,
+    // Estimated: 95 s before the 5 cases of #4704, which open the page and run the program (about 5 s each).
+    'test/integration/dncl-mode-validation.test.js': 120,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,

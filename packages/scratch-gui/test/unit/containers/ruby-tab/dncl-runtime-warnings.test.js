@@ -4,7 +4,11 @@
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
 import { EventEmitter } from 'events';
 import { createIntl } from 'react-intl';
-import { GO_TO_LINE_EVENT, WARNING_EVENT } from '../../../../src/components/smalruby-console/smalruby-console.jsx';
+import {
+    CLEAR_EVENT,
+    GO_TO_LINE_EVENT,
+    WARNING_EVENT,
+} from '../../../../src/components/smalruby-console/smalruby-console.jsx';
 import { DNCL_RUNTIME_WARNING_OWNER } from '../../../../src/containers/ruby-tab/constants';
 import { DnclRuntimeWarnings, FLUSH_MS } from '../../../../src/containers/ruby-tab/dncl-runtime-warnings';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
@@ -215,6 +219,41 @@ describe('DnclRuntimeWarnings', () => {
         // Running again takes them off.
         warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
         expect(lastMarkers(monaco)).toEqual([]);
+        warnings.dispose();
+    });
+
+    // A run that does not start (an error, or nothing to run): the warnings of the last run would be
+    // taken for those of this one (Issue #4704).
+    test('forgets the last run: the console is cleared, and a warning still waiting is not told', () => {
+        const { converter, monaco, ruby, runtime, sourceMap, told, violate, warnings } = setup();
+        const clear = jest.fn();
+        runtime.on(CLEAR_EVENT, clear);
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+        violate(0);
+        warnings.forgetRun();
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(lastMarkers(monaco)).toEqual([]);
+        expect(RuntimeChecks.of(runtime).enabled).toBe(false);
+        jest.advanceTimersByTime(FLUSH_MS * 2);
+        expect(told).toEqual([]);
+
+        // The next run that starts tells its own warnings.
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+        violate(0);
+        warnings.flush();
+        expect(told).toHaveLength(1);
+        warnings.dispose();
+    });
+
+    test('forgetting clears the console with no run to forget (the checks of the Ruby tab stay)', () => {
+        const { runtime, warnings } = setup();
+        const clear = jest.fn();
+        runtime.on(CLEAR_EVENT, clear);
+        RuntimeChecks.of(runtime).enable();
+        warnings.forgetRun();
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+        RuntimeChecks.of(runtime).disable();
         warnings.dispose();
     });
 

@@ -2283,6 +2283,10 @@ export default {
         '乱数({n}) cannot be used. The n of 乱数(n) must be an integer of 1 or more.{decimal, select, yes { To get a decimal, write 乱数().} other {}}',
     'gui.rubyTab.dnclListPlusAssignError':
         'An array cannot be added to an array with "+=". To add an element, add the elements one by one with "を追加する" (e.g. {example}).',
+    'gui.rubyTab.dnclArrayAddError':
+        '"{name}" is an array, so "+" and "+=" cannot add an element to it. Add the elements one by one with "を追加する" (e.g. {example}).',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
     'gui.rubyTab.dnclMultipleAssignmentError':
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2589,6 +2593,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
     'gui.rubyRuntimeWarning.rubyNotAHash':
         'In Ruby, a key used on a value that is not a hash (an array, a number, nil, ...) stops with TypeError or NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'In Ruby, a string key used on a string gives that text when the string has it, and nil when it does not.',
     'gui.rubyRuntimeWarning.rubyHashNoLimit': 'In Ruby, a hash has no such limit.',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',

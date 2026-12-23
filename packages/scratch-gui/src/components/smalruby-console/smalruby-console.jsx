@@ -18,7 +18,8 @@ import styles from './smalruby-console.css';
 // (SmalrubyConsoleBlocks.PRINT_EVENT in scratch-vm).
 const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
 // The event the Japanese tab emits when its run button starts the program, so
-// that the lines are cleared as by the green flag (Issue #2557, B17-4).
+// that the lines are cleared as by the green flag (Issue #2557, B17-4), and when a run
+// does not start, so that the warnings of the last run do not stay (Issue #4704).
 const CLEAR_EVENT = 'SMALRUBY_CONSOLE_CLEAR';
 // The event the Japanese tab emits for a runtime warning of the program (docs/dncl/README.md):
 // `{key, text, line, label}`. The console puts the same key on one row, with a count.
@@ -75,7 +76,8 @@ const messages = defineMessages({
 /**
  * Keeps the lines of the console from the VM: the printed lines and the runtime
  * warnings, cleared when the green flag or the run button of the Japanese tab starts
- * the project. Mounted with the stage, shown or not.
+ * the project, or when a run of the Japanese program does not start. Mounted with the
+ * stage, shown or not.
  * @param {?object} vm - The VM.
  * @param {Function} onLine - Adds a printed line.
  * @param {Function} onWarning - Adds a runtime warning.

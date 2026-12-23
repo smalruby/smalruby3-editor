@@ -405,6 +405,18 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 
 文言は変換器のもの（日本語の行を引用する。上の段落）。引数への代入は spec の 7 章の「「a」は引数なので、値を変えられません」。文字列と数のリテラルの `+` は、Ruby でも文字列と数を足せない誤りなので、読めるようにはせず、直し方を言う文言（`gui.rubyTab.dnclStringPlusNumberError`）にする。例は書いた式から作る（`stringPlusNumberExample`。`s = "a" + 1` なら `"a" + 文字列(1)` か `"a1"`、`1 + "個"` なら `文字列(1) + "個"` か `"1個"`）。多重代入（`a, b = b, a`・`A[0], A[1] = A[1], A[0]`）は、ブロック向けのことば（「対応しているブロックを使ってください」）を出さず、1 つずつ代入するように言う（`gui.rubyTab.dnclMultipleAssignmentError`。`multipleAssignmentExample`。入れかえは `t = a、a = b、b = t`、値の数が変数の数と同じなら `a = 1、b = 2` を例にする。合わないときは例を出さない `…NoExample`）。変数とつなぐ `"残り" + a` はこれまでどおりつなぐ。数で直書きした `乱数(n)` の n が 1 以上の整数でないもの（`乱数(0)`・`乱数(-5)`・`乱数(0.5)`）は、変換器の Ruby の文（`rand(0)`・「rand と書きます」）を出さず、`乱数` で言う（`gui.rubyTab.dnclRandomLiteralError`。`randomLiteralOf`。「乱数(0) は使えません。乱数(n) の n は 1 以上の整数にします。」、整数の部分が 0 のときは「小数がほしいときは 乱数() と書きます。」を続ける）。`+=` で配列に要素のある配列を足す行（`Data += [3]`）は、変換器の Ruby の文（`@_array_Data_.push(3)`・「push で 1 つずつ足してください」）を出さず、`を追加する` で言う（`gui.rubyTab.dnclListPlusAssignError`。`listPlusAssignExample`。「「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: Data に 3 を追加する）。」。例は最初の要素で作る。`Data += []` は変換器の文のまま）。
 
+1 つの名前を配列と変数の両方に使った誤り（`A = [1, 2]` のあとの `A = A + [3]`・`A = 3` など）は、変換器の文に Ruby の名前（`@_array_A_`）と「Ruby では」が入るので、日本語タブの文にする。変換器は、ルビータブの文に加えて、名前・行・配列の名前を誤りの `detail` に入れて渡す（`errors.js`）。行は `rubyErrorsToDncl` が日本語の行に直し、`withJapaneseErrorIds` が日本語の名前にして文を選ぶ（ルビータブの文は変わらない）。
+
+| 誤りの行 | 文 |
+|---|---|
+| 配列に `+` / `+=` で足す（`A = A + [3]`・`A = A + 3`・`A += 3`） | 「「A」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: A に 3 を追加する）。」（`gui.rubyTab.dnclArrayAddError`。`arrayAddExample`） |
+| 配列に配列の変数を足す（`A = A + B`） | 同じ文。例は `A に B[i] を追加する`（添字の始まりが 0 でも 1 でも合う形） |
+| 足すものの中に配列がある（`A = A + 3 + [4]`） | 同じ文。例は最初に足すもの（`A に 3 を追加する`） |
+| ほかの値を入れる（`A = 3`・`A = B`・`A = A + []`） | 「「A」は 1 行目では配列、2 行目では変数として使われています。同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。」（`gui.rubyTab.dnclVariableAndArrayError`） |
+| 引数を変える（`関数 f(A):` の中の `A = 3`） | 変換器と同じ文。名前は書いたとおり（Ruby の `_A` ではなく `A`）。引数が配列で、`+` で足しているときは 1 行目の文 |
+
+`a = a + 1` のように配列でない値を足す行が、その名前を配列に使う最初の行より前にあるときは、数を数える変数かもしれないので、「を追加する」ではなく「どちらかの名前を変えてください」と言う。
+
 ルビータブで日本語を書いたとき（prism が Ruby として読めないとき）、Ruby → 日本語の誤りは Ruby の書き方の誤り（id `rubySyntax`。`ja-notation-errors.js` の `rubyErrorWords`）だけを出す。ことばごとに「「もし」は定義されていない関数です」のような日本語モードの誤りを並べない。
 
 行数が変わる変換と、対応させる DNCL の行:
@@ -506,7 +518,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 |---|---|
 | `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
 | `packages/scratch-gui/src/lib/runtime-warnings.js` | 日本語モードとルビーモード（`ruby-runtime-warnings.js`）で共通の純粋関数。添字・値の見せ方（`shownIndex` / `shownValue`）・添字の `+ 1` に届いた文字列を添字として言いなおす（`indexedByAddBlock` / `indexEventOf`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
-| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。実行が始まらないときは、前の実行を忘れてコンソールを消す（`forgetRun`）。違反を聞いてコンソールへ知らせ、波線を付ける |
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
 - **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
@@ -526,7 +538,10 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   違反で止めた警告は鍵の終わりに `:stopped` を付けて、止めずに続けた警告と別の行にする。日本語タブで止まったあとに
   コードのタブで同じブロックを押すと、「ここで止めました。」の行はそのまま残り、続けた分は「〜続けます。」の行で数える
   （波線は 1 つのままで、先に付いた文を出す）。
-  コンソールの行は実行の始めに消える。
+  コンソールの行は実行の始めに消える。実行が始まらないとき（日本語の誤り・変換の誤り・空やコメントだけのプログラム）に
+  実行ボタンを押したときと、緑の旗を押して変換の誤りで始まらなかったときも、`表示する` の行ごと消す（`forgetRun`）。残すと、前の実行の警告を
+  いまの実行のものと取りちがえる（ルビータブの欄と同じ・[`docs/ruby-editor/README.md`](../ruby-editor/README.md) の「欄を消す時」）。このときチェックも切り、
+  次に実行ボタンか緑の旗で動かすとまた入れる。
 - **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。
   エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。コンソールの行番号を押すと
   `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
@@ -585,7 +600,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | C1 | 添字の範囲の外（読む・置きかえる・削除する・挿入する） | `operator_letter_of`・`data_itemoflist`・`data_replaceitemoflist`・`data_deleteoflist`・`data_insertatlist` | `kind`（`string` / `list`）・`operation`（`read` / `replace` / `delete` / `insert`）・`index`・`length`・`name`（配列のとき） |
 | C2 | 添字が整数でない（`A[1.5]`・`A["x"]`）。ブロックは小さいほうの整数に切り捨て、数として読めない文字は 0 として読む。切り捨てた添字が範囲の外かどうかは C1 | C1 と同じ 5 つ | C1 と同じ `kind`・`operation`・`index`・`name` と、ブロックが使った添字 `used`（VM の添字） |
 | C8 | 配列の要素数の上限（Scratch のリストは 200,000 個まで）。「追加する」は何もしない。「挿入する」は最後の要素を消して入れる（上限の次の添字なら入れない） | `data_addtolist`・`data_insertatlist` | `operation`（`add` / `insert`）・`length`・`limit`・`name`・`index` と `dropped`（`last` / `item`。挿入のとき） |
-| C3 | 0 で割る（`/`・`÷`・`％`）。ブロックは Infinity・NaN で続ける。割る数が数として読めない文字（0 として読む）のときは C4 も知らせる | `operator_divide`・`operator_mod`（`÷` は「切り下げ」の中の `operator_divide`） | `operation`（`divide` / `mod`）・`left`・`right`・`result`（文字にした結果） |
+| C3 | 0 で割る（`/`・`÷`・`％`）。ブロックは Infinity・NaN で続ける。割る数が数として読めない文字（0 として読む）のときは C4 も知らせる。割る数が NaN の数（`平方根(-4)` の結果など）は、ブロックは 0 として読むが 0 ではないので知らせない（`+`・`*` などの NaN と同じ） | `operator_divide`・`operator_mod`（`÷` は「切り下げ」の中の `operator_divide`） | `operation`（`divide` / `mod`）・`left`・`right`・`result`（文字にした結果） |
 | C4 | 数として読めない文字で計算する（`"abc" - 1`、入力した文字）。ブロックは 0 として計算する。数の文字（`"12"`・`" 1.5 "`）・数・true / false は知らせない。空の文字・全角の数字は知らせる | `operator_add`・`operator_subtract`・`operator_multiply`・`operator_divide`・`operator_mod` | `operation`・`left`・`right`・`notNumber`（`left` / `right` の配列）・`result` |
 | C5 | 数として読めない文字を整数にする。`整数(x)`（`.to_i`）と `切り捨て(x)` は「切り下げ」のブロックで、文字全体が数でないと 0（Ruby の `"12abc".to_i` は 12）。`【整数を入力】` は先頭の数字を読む（全角も）ので、先頭に数字が無いときだけ | `operator_mathop`（`floor`）・`smalrubyConsole_inputInteger` | `source`（`to_i` / `floor` / `input`。`to_i` はコメントの `@ruby:method:to_i` で見分ける）・`value`・`result` |
 | C6 | 負の数の平方根。ブロックは NaN で続ける | `operator_mathop`（`sqrt`） | `value`・`result` |

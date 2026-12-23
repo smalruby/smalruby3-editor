@@ -117,6 +117,7 @@ class RubyToBlocksConverter extends Visitor {
             if (e instanceof RubyToBlocksConverterError) {
                 const loc = this._getLoc(e.node);
                 error = this._toErrorAnnotation(loc.line, loc.column, e.message, this._getSource(e.node));
+                if (e.detail) error.detail = e.detail;
             } else if (this._context.currentNode) {
                 const loc = this._getLoc(this._context.currentNode);
                 error = this._toErrorAnnotation(

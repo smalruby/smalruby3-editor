@@ -226,10 +226,101 @@ describe('describeRubyViolation in a hash', () => {
         });
     });
 
+    describe('a string key of a variable with a string in it (`@a = "abc"` then `@a["x"]`)', () => {
+        // The sprite with other blocks that set `@a`, and the value `@a` has now.
+        const spriteWith = (setters, value) => ({
+            ...sprite,
+            variables: { ...sprite.variables, a1: { ...A_VARIABLE, value } },
+            comments: { ...sprite.comments, cSymbol: { text: '@ruby:symbol:abc' } },
+            blocks: blocksOf({
+                ...hashGet('getA', { keys: A_KEYS, values: A_VALUES, key: ':x', comment: 'cGet' }),
+                ...hashGet('getAStr', { keys: A_KEYS, values: A_VALUES, key: 'x', comment: 'cGetStr' }),
+                ...Object.fromEntries(
+                    setters.flatMap((setter, i) => [
+                        [
+                            `set${i}`,
+                            {
+                                id: `set${i}`,
+                                opcode: 'data_setvariableto',
+                                parent: null,
+                                fields: { VARIABLE: { name: 'VARIABLE', id: A_VARIABLE.id, value: 'a' } },
+                                inputs: { VALUE: { name: 'VALUE', block: `value${i}`, shadow: null } },
+                            },
+                        ],
+                        [`value${i}`, { id: `value${i}`, parent: `set${i}`, fields: {}, ...setter }],
+                    ]),
+                ),
+            }),
+        });
+        const literal = (value) => ({ opcode: 'text', fields: { TEXT: { name: 'TEXT', value } } });
+        const describe1 = (blockId, target) =>
+            describeRubyViolation(readEvent(blockId, A_VALUES.name, 0), { target, stage });
+
+        test('does not say that Ruby stops, and names no exception of Ruby', () => {
+            const described = describe1('getAStr', spriteWith([literal('abc')], 'abc'));
+            expect(described.rubyStops).toBe(false);
+            expect(rubyExceptionOf(described)).toEqual({ name: 'RuntimeError', message: null });
+            expect(rubyRuntimeWarningText(described, jaIntl)).toBe(
+                '@a["x"]: @a にはハッシュが入っていません（@a = {} のように入れます）。空の値として続けます。' +
+                    'Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。',
+            );
+            expect(rubyRuntimeWarningText(described, jaIntl, { stopped: true })).toBe(
+                '@a["x"]: @a にはハッシュが入っていません（@a = {} のように入れます）。ここで止めました。' +
+                    '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。' +
+                    'Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。',
+            );
+            expect(rubyRuntimeWarningText(described, enIntl)).toBe(
+                '@a["x"]: no hash is put in @a (put one in such as @a = {}). It goes on with an empty value. ' +
+                    'In Ruby, a string key used on a string gives that text when the string has it, and nil when it does not.',
+            );
+            expect(rubyRuntimeWarningText(described, jaHiraIntl)).toBe(
+                '@a["x"]: @a には ハッシュが はいって いません（@a = {} のように いれます）。からの あたいとして つづけます。' +
+                    'Ruby では、もじれつに もじれつの キーを つかうと、その もじが はいって いれば その もじに、なければ nil に なります。',
+            );
+        });
+
+        test.each([
+            ['a symbol key of a string', 'getA', [literal('abc')], 'abc'],
+            ['a string key of a number', 'getAStr', [literal('5')], '5'],
+            ['a string key of a number that a calculation gave', 'getAStr', [{ opcode: 'operator_add' }], 3],
+            ['a string key when the number is the last put in', 'getAStr', [literal('abc'), literal('5')], '5'],
+        ])('keeps TypeError for %s', (_name, blockId, setters, value) => {
+            const described = describe1(blockId, spriteWith(setters, value));
+            expect(described.rubyStops).toBe(true);
+            expect(rubyExceptionOf(described)).toEqual({ name: 'TypeError', message: null });
+        });
+
+        test.each([
+            ['answer, also when it is a number', [{ opcode: 'sensing_answer' }], '5'],
+            ['an empty string', [literal('')], ''],
+            ['a symbol', [{ opcode: 'data_itemnumoflist', comment: 'cSymbol' }], 1],
+            ['another variable with a string in it', [{ opcode: 'data_variable' }], 'abc'],
+            ['the string that is the last put in', [literal('5'), literal('abc')], 'abc'],
+        ])('does not say that Ruby stops for %s', (_name, setters, value) => {
+            expect(describe1('getAStr', spriteWith(setters, value)).rubyStops).toBe(false);
+        });
+    });
+
     test('writes a symbol that needs quotes as Ruby does (`:"a b"`)', () => {
         expect(text(readEvent('getQuoted'))).toBe(
             '@h[:"a b"]: @h has no key :"a b". It goes on with an empty value. In Ruby, it is nil.',
         );
+    });
+
+    test.each([
+        [':+', '@h[:+]'],
+        [':a=', '@h[:a=]'],
+        [':😀', '@h[:😀]'],
+        [':a-b', '@h[:"a-b"]'],
+    ])('writes the symbol %s as the Ruby tab writes its code', (key, expression) => {
+        const target = {
+            ...sprite,
+            blocks: blocksOf({
+                literal: sprite.blocks._blocks.literal,
+                ...hashGet('get', { keys: KEYS, values: VALUES, key, comment: 'cGet' }),
+            }),
+        };
+        expect(describeRubyViolation(readEvent('get'), { target, stage }).expression).toBe(expression);
     });
 
     test('takes a hash of the stage (`$h`) as made: another sprite can make it', () => {

@@ -2611,6 +2611,10 @@ export default {
         '乱数({n}) は使えません。乱数(n) の n は 1 以上の整数にします。{decimal, select, yes {小数がほしいときは 乱数() と書きます。} other {}}',
     'gui.rubyTab.dnclListPlusAssignError':
         '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: {example}）。',
+    'gui.rubyTab.dnclArrayAddError':
+        '「{name}」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: {example}）。',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '「{name}」は {arrayLine} 行目では配列、{variableLine} 行目では変数として使われています。\n同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2957,6 +2961,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
     'gui.rubyRuntimeWarning.rubyNotAHash':
         'Ruby では、ハッシュでない値（配列・数・nil など）にキーを使うと、TypeError か NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。',
     'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby のハッシュには、この上限はありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',

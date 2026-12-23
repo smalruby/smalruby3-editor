@@ -2676,6 +2676,10 @@ export default {
         '乱数({n}) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。{decimal, select, yes {しょうすうが ほしい ときは 乱数() と かきます。} other {}}',
     'gui.rubyTab.dnclListPlusAssignError':
         '「+=」では、はいれつにはいれつをたせません。ようそをたすときは、「を追加する」で 1 つずつたしてください（れい: {example}）。',
+    'gui.rubyTab.dnclArrayAddError':
+        '「{name}」ははいれつなので、「+」や「+=」ではようそをたせません。「を追加する」で 1 つずつたしてください（れい: {example}）。',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '「{name}」は {arrayLine} ぎょうめでははいれつ、{variableLine} ぎょうめではへんすうとしてつかわれています。\nおなじなまえをはいれつとへんすうのりょうほうにはつかえません。どちらかのなまえをかえてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -3025,6 +3029,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyNotAHash':
         'Ruby では、ハッシュで ない あたい（はいれつ・かず・nil など）に キーを つかうと、TypeError か NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'Ruby では、もじれつに もじれつの キーを つかうと、その もじが はいって いれば その もじに、なければ nil に なります。',
     'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby の ハッシュには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',

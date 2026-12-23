@@ -118,13 +118,15 @@ const judgeListLimit = (facts) => {
 /**
  * C3: whether a division or a remainder divides by 0 (`/`, `÷`, `％`). The blocks go on
  * with Infinity or NaN. A divisor that is a text read as 0 is told by C4 as well.
+ * A divisor that is the number NaN is not 0, though the blocks read it as 0: Ruby gives NaN
+ * and does not stop. As in `NaN + 1`, that the blocks read NaN as 0 is not told.
  * @param {object} facts - Facts read before the block runs.
  * @param {number} result - What the block gave.
  * @returns {?object} The violation details, or null when the divisor is not 0.
  */
 const judgeDivisionByZero = (facts, result) => {
     const { operation, left, right } = facts;
-    if (Cast.toNumber(right) !== 0) return null;
+    if (Number.isNaN(right) || Cast.toNumber(right) !== 0) return null;
     return { operation, left, right, result: String(result) };
 };
 

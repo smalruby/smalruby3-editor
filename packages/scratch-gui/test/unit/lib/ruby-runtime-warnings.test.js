@@ -429,10 +429,42 @@ describe('describeRubyViolation (C3, C4)', () => {
                 expect(text(event(left), intl)).not.toMatch(/cannot|できません|できない|ZeroDivisionError/);
             }
         }
-        // A string "Infinity" is a String of Ruby: it has no `/` (NoMethodError), as before.
-        expect(describeRubyViolation(event('Infinity'), targets).note.message.id).toBe(
-            'gui.rubyRuntimeWarning.rubyNoMethodError',
+    });
+
+    // `@q = 1e400` keeps the text "Infinity" in the block and the variable, and the Ruby tab writes it as the
+    // number Infinity: it is a Float of Ruby, not a string (issue #4708).
+    test('tells the text of Infinity (1e400) divided by 0 as a decimal, not as a string', () => {
+        const event = (left, operation = 'divide', result = left) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left, right: '0', result },
+        });
+        for (const operation of ['divide', 'mod']) {
+            for (const [left, number] of [
+                ['Infinity', Infinity],
+                ['-Infinity', -Infinity],
+            ]) {
+                const result = operation === 'mod' ? 'NaN' : left;
+                const described = describeRubyViolation(event(left, operation, result), targets);
+                expect(described.rubyStops).toBe(false);
+                expect(rubyExceptionOf(described)).toEqual({ name: 'RuntimeError', message: null });
+                for (const intl of [enIntl, jaIntl, jaHiraIntl]) {
+                    expect(text(event(left, operation, result), intl)).toBe(
+                        text(event(number, operation, result), intl),
+                    );
+                }
+            }
+        }
+        expect(text(event('Infinity'), jaIntl)).toBe(
+            'Infinity / 0: 0 で割ったので、結果は Infinity です。Ruby でも、小数が入っていれば、0 で割る（/）と Infinity になります。',
         );
+        // Other texts are strings of Ruby, as before.
+        for (const left of ['abc', 'infinity', 'NaN', '']) {
+            expect(describeRubyViolation(event(left), targets).note.message.id).toBe(
+                'gui.rubyRuntimeWarning.rubyNoMethodError',
+            );
+        }
     });
 
     // `"abc" / 0` of Ruby is NoMethodError (a string has no /), `7 / "abc"` TypeError (issue #4129).
@@ -538,10 +570,6 @@ describe('describeRubyViolation (C3, C4)', () => {
         expect(words(event(Infinity, 'mod', 'NaN'))).toContain('0 で割った余り（%）は NaN になります。');
         expect(words(event(-Infinity, 'divide', '-Infinity'))).toContain('結果は -Infinity です。');
         expect(words(event(NaN, 'divide', 'NaN'), enIntl)).toContain('it divided by 0, so the result is NaN.');
-        // NaN on the right (`7 / (0.0 / 0)`): the block reads it as 0 and goes on with Infinity, Ruby gives NaN.
-        const nanRight = { ...event(7), values: { operation: 'divide', left: 7, right: NaN, result: 'Infinity' } };
-        expect(words(nanRight, jaIntl, false)).toContain('結果を Infinity として続けます。');
-        expect(words(nanRight, jaIntl, false)).not.toContain('結果は NaN です');
     });
 
     test('tells a calculation with a string and how to make it a number in Ruby', () => {
@@ -778,7 +806,7 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(36);
+        expect(keys(en)).toHaveLength(37);
     });
 });
 

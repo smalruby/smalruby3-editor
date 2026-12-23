@@ -259,7 +259,7 @@ export default function (Generator) {
         const comment = Generator.getRubyMarkerText(block);
         if (comment && comment.startsWith('@ruby:symbol:')) {
             const symbolName = comment.slice('@ruby:symbol:'.length);
-            return [`:${symbolName}.to_s`, Generator.ORDER_FUNCTION_CALL];
+            return [`${Generator.symbolToCode(symbolName)}.to_s`, Generator.ORDER_FUNCTION_CALL];
         }
         if (comment === '@ruby:method:to_s') {
             const value = Generator.valueToCode(block, 'STRING1', Generator.ORDER_RECEIVER) || Generator.quote_('');

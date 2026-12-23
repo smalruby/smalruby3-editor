@@ -229,10 +229,10 @@ export default function (Generator) {
 
             if (comment.includes('@ruby:hash:set:sym')) {
                 const symName = rawKey.slice(1); // remove leading ":"
-                return `${hashVarName}[:${symName}] = ${Generator.nosToCode(value)}\n`;
+                return `${hashVarName}[${Generator.symbolToCode(symName)}] = ${Generator.nosToCode(value)}\n`;
             }
             // @ruby:hash:set:str
-            return `${hashVarName}["${rawKey}"] = ${Generator.nosToCode(value)}\n`;
+            return `${hashVarName}[${Generator.quote_(rawKey)}] = ${Generator.nosToCode(value)}\n`;
         }
 
         const list = getListName(block);
@@ -344,10 +344,10 @@ export default function (Generator) {
                 if (keyComment && keyComment.includes('@ruby:hash:literal:key:sym')) {
                     // Symbol key: ":name" -> generate {name: value} syntax
                     const symName = rawKey.slice(1); // remove leading ":"
-                    entries.push(`${symName}: ${Generator.nosToCode(value)}`);
+                    entries.push(`${Generator.symbolKeyToCode(symName)} ${Generator.nosToCode(value)}`);
                 } else {
                     // String key: generate {"name" => value} syntax
-                    entries.push(`"${rawKey}" => ${Generator.nosToCode(value)}`);
+                    entries.push(`${Generator.quote_(rawKey)} => ${Generator.nosToCode(value)}`);
                 }
             }
 
@@ -424,10 +424,10 @@ export default function (Generator) {
                     if (comment.includes('@ruby:hash:get:sym')) {
                         // Symbol key: ":name" -> $a[:name]
                         const symName = rawKey.slice(1); // remove leading ":"
-                        return [`${hashVarName}[:${symName}]`, Generator.ORDER_FUNCTION_CALL];
+                        return [`${hashVarName}[${Generator.symbolToCode(symName)}]`, Generator.ORDER_FUNCTION_CALL];
                     }
                     // String key: "foo" -> $a["foo"]
-                    return [`${hashVarName}["${rawKey}"]`, Generator.ORDER_FUNCTION_CALL];
+                    return [`${hashVarName}[${Generator.quote_(rawKey)}]`, Generator.ORDER_FUNCTION_CALL];
                 }
             }
         }
@@ -441,7 +441,7 @@ export default function (Generator) {
         const comment = Generator.getRubyMarkerText(block);
         if (comment && comment.startsWith('@ruby:symbol:')) {
             const symbolName = comment.slice('@ruby:symbol:'.length);
-            return [`:${symbolName}`, Generator.ORDER_ATOMIC];
+            return [Generator.symbolToCode(symbolName), Generator.ORDER_ATOMIC];
         }
         const code = Generator.listIndexCode(block);
         if (!isV2()) return [code, Generator.ORDER_FUNCTION_CALL];
@@ -489,7 +489,7 @@ export default function (Generator) {
         if (hash) {
             let key;
             if (keyMatch[1] === 'sym') {
-                key = getTextInputValue(block, 'ITEM');
+                key = Generator.symbolToCode(getTextInputValue(block, 'ITEM').slice(1)); // remove leading ":"
             } else if (keyMatch[1] === 'str') {
                 key = Generator.quote_(getTextInputValue(block, 'ITEM'));
             } else {
