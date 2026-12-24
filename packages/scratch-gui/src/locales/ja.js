@@ -18,6 +18,29 @@ export default {
     'gui.computerFile.overwriteTitle': 'ファイルの上書き',
     'gui.computerFile.overwriteButton': '上書きする',
     'gui.computerFile.overwriteCancel': 'キャンセル',
+    // 共通の確認のモーダル（lib/confirm-dialog.js）
+    'gui.confirmDialog.cancel': 'やめる',
+    'gui.lessons.replaceConfirm.title': 'レッスンを始める',
+    'gui.lessons.replaceConfirm.body':
+        'いまの作品に、保存していない変更があります。レッスンを始めると、いまの作品はレッスンの作品に置きかわります。',
+    'gui.lessons.replaceConfirm.confirm': '置きかえて始める',
+    'gui.rubyTab.v1Confirm.title': 'Rubyのバージョン',
+    'gui.rubyTab.v1Confirm.body':
+        '入力したコードは、教科書の「v1」の書き方です。「v1」に切りかえると、この書き方のままプログラムを作れます。',
+    'gui.rubyTab.v1Confirm.confirm': 'v1に切りかえる',
+    'gui.rubyTab.v1Confirm.keep': 'このまま',
+    'gui.menuBar.updateConfirm.title': '新しいバージョン',
+    'gui.menuBar.updateConfirm.body':
+        'スモウルビーの新しいバージョンがあります。読み込み直すと、保存していない変更は消えます。',
+    'gui.menuBar.updateConfirm.confirm': '読み込み直す',
+    'gui.menuBar.updateConfirm.later': 'あとで',
+    'gui.feedbackConfirm.title': 'フィードバックを送信',
+    'gui.feedbackConfirm.body': 'スモウルビーへのご意見を送るフォーム（Googleフォーム）を、新しいタブで開きます。',
+    'gui.feedbackConfirm.confirm': 'フォームを開く',
+    'gui.rubyTab.dnclIndexConfirm.title': '添字の数え方',
+    'gui.rubyTab.dnclIndexConfirm.body':
+        '貼り付けたプログラムには、配列の添字は 1 から始まると書いてあります。プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いて、添字を 1 から数える設定にします。',
+    'gui.rubyTab.dnclIndexConfirm.confirm': '書きかえる',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
     'gui.confirmationPrompt.confirm': 'はい',
@@ -26,11 +49,6 @@ export default {
     'gui.menuBar.colorMode': 'カラーモード',
     'gui.menuBar.rubyVersion': 'ルビー',
     'gui.rubyTab.paste': '貼り付け',
-    'gui.rubyTab.v1CodeDetected':
-        'Rubyのバージョンを「v1」に変えますか？\n\n' +
-        '入力されたコードは、書籍（教科書）で使われている' +
-        '「v1」の書き方です。「v1」に変えると、' +
-        '書籍と同じ書き方でプログラミングできます。',
     'gui.rubyVersion.v1': 'バージョン1',
     'gui.rubyVersion.v2': 'バージョン2 (初期設定)',
     'gui.menuBar.meshV2': 'メッシュ',
@@ -2026,8 +2044,6 @@ export default {
 
     'gui.smalruby3.gui.privacyPolicy': 'プライバシーポリシー',
     'gui.smalruby3.gui.feedback': 'フィードバックを送信',
-    'gui.smalruby3.feedbackConfirm':
-        'スモウルビーをよりよくするためのフィードバック（ご意見）を送信する外部サイトを開きます。よろしいですか？',
 
     // Bug Report (program bug report with attached project)
     'gui.smalruby3.gui.bugReport': '不具合を報告',
@@ -2542,8 +2558,6 @@ export default {
     'gui.libraryTags.firstTime': 'はじめて',
     'gui.libraryCategories.gettingStarted': '始めましょう',
     'gui.menuBar.updateTooltip': '新しいスモウルビーを使ってみよう！',
-    'gui.menuBar.updateConfirm':
-        '新しいバージョンのスモウルビーが利用可能です。いますぐ更新する場合は「OK」を、あとにする場合は「キャンセル」を押してください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
@@ -2605,8 +2619,6 @@ export default {
     'gui.problemSettingsBand.change': '変える',
     'gui.rubyToolbar.previewRubyOfJapanese': 'ルビーに直したものを確認',
     'gui.rubyToolbar.saveJapaneseProgram': '日本語のプログラムを保存（.txt）',
-    'gui.rubyTab.dnclIndexSettingConfirm':
-        '貼り付けたプログラムには、配列の添字は 1 から始まると書いてあります。プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いて、添字が 1 から始まる設定にしますか？',
     'gui.rubyTab.dnclBlankError': '□ のところに書いてください（□ を消して、値や名前、式を書きます）',
     'gui.rubyTab.dnclForbiddenPrefixError': '日本語タブでは変数に「{name}」は使えません',
     'gui.rubyTab.dnclPostTestLoopError':

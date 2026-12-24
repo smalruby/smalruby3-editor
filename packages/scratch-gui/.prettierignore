@@ -159,6 +159,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/confirm-dialog/
+!src/components/confirm-dialog/**
 !src/components/computer-file-overwrite-dialog/
 !src/components/computer-file-overwrite-dialog/**
 !src/components/studuino-mode-switch-dialog/
@@ -312,6 +314,7 @@ src/containers/*
 !src/containers/project-save-shortcut.jsx
 !src/containers/computer-file-auto-save.jsx
 !src/containers/computer-file-save-status.jsx
+!src/containers/confirm-dialog-host.jsx
 !src/containers/computer-file-prompts.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
@@ -479,6 +482,8 @@ src/lib/*
 !src/lib/save-project-to-computer.js
 !src/lib/save-shortcut.js
 !src/lib/computer-file-autosave.js
+!src/lib/confirm-dialog.js
+!src/lib/feedback-confirm.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
@@ -1083,6 +1088,9 @@ test/unit/lib/*
 !test/unit/containers/project-save-shortcut.test.jsx
 !test/unit/containers/computer-file-auto-save.test.jsx
 !test/unit/containers/computer-file-save-status.test.jsx
+!test/unit/containers/confirm-dialog-host.test.jsx
+!test/unit/containers/ruby-tab-v1-prompt.test.jsx
+!test/unit/lib/feedback-confirm.test.js
 !test/unit/containers/computer-file-prompts.test.jsx
 !test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js

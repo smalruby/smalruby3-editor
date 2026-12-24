@@ -18,6 +18,29 @@ export default {
     'gui.computerFile.overwriteTitle': 'Overwrite the file',
     'gui.computerFile.overwriteButton': 'Overwrite',
     'gui.computerFile.overwriteCancel': 'Cancel',
+    // Confirm dialogs (lib/confirm-dialog.js)
+    'gui.confirmDialog.cancel': 'Cancel',
+    'gui.lessons.replaceConfirm.title': 'Start the lesson',
+    'gui.lessons.replaceConfirm.body':
+        'Your project has changes that are not saved. When you start the lesson, the project of the lesson replaces it.',
+    'gui.lessons.replaceConfirm.confirm': 'Replace and start',
+    'gui.rubyTab.v1Confirm.title': 'Ruby version',
+    'gui.rubyTab.v1Confirm.body':
+        'The code you entered uses the "v1" syntax found in textbooks. Switching to "v1" lets you program with the same syntax as the textbook.',
+    'gui.rubyTab.v1Confirm.confirm': 'Switch to v1',
+    'gui.rubyTab.v1Confirm.keep': 'Keep as is',
+    'gui.menuBar.updateConfirm.title': 'New version',
+    'gui.menuBar.updateConfirm.body':
+        'A new version of Smalruby is available. Reloading the page discards the changes you have not saved.',
+    'gui.menuBar.updateConfirm.confirm': 'Reload',
+    'gui.menuBar.updateConfirm.later': 'Later',
+    'gui.feedbackConfirm.title': 'Send feedback',
+    'gui.feedbackConfirm.body': 'The form to send your feedback on Smalruby (Google Forms) opens in a new tab.',
+    'gui.feedbackConfirm.confirm': 'Open the form',
+    'gui.rubyTab.dnclIndexConfirm.title': 'How to count the indices',
+    'gui.rubyTab.dnclIndexConfirm.body':
+        'The pasted program says that its array indices start at 1. "すべての配列の添字は 1 から始まる。" is written at the top of the program, so that the indices start at 1.',
+    'gui.rubyTab.dnclIndexConfirm.confirm': 'Rewrite',
     'gui.sharedMessages.meshV1AutoMigrated':
         'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
@@ -1699,8 +1722,6 @@ export default {
 
     'gui.smalruby3.gui.privacyPolicy': 'Privacy Policy',
     'gui.smalruby3.gui.feedback': 'Send feedback',
-    'gui.smalruby3.feedbackConfirm':
-        'You are about to open an external site to send feedback to help us improve Smalruby. Is it okay?',
 
     // Bug Report (program bug report with attached project)
     'gui.smalruby3.gui.bugReport': 'Report a bug',
@@ -2190,8 +2211,6 @@ export default {
     'gui.lessonsLibrary.category.lists': 'Lists',
     'gui.lessonsLibrary.category.extensions': 'Extensions',
     'gui.menuBar.updateTooltip': 'Try the new Smalruby!',
-    'gui.menuBar.updateConfirm':
-        'A new version of Smalruby is available. Press "OK" to update now, or "Cancel" to update later.',
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
@@ -2255,8 +2274,6 @@ export default {
     'gui.problemSettingsBand.change': 'Change',
     'gui.rubyToolbar.previewRubyOfJapanese': 'Preview the program in Ruby',
     'gui.rubyToolbar.saveJapaneseProgram': 'Save the Japanese program (.txt)',
-    'gui.rubyTab.dnclIndexSettingConfirm':
-        'The pasted program says that its array indices start at 1. Write "すべての配列の添字は 1 から始まる。" at the top of the program, so that the indices start at 1?',
     'gui.rubyTab.dnclBlankError':
         'Write something in the place of □ (delete □ and write a value, a name or an expression).',
     'gui.rubyTab.dnclForbiddenPrefixError': '"{name}" cannot be used in a variable in the Japanese tab.',
