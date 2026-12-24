@@ -88,6 +88,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 関数で整理し、テストで確かめる（言語は日本語） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | 乱数でシミュレーションしよう（言語は日本語・情報Ⅰ H5） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | リストでデータを探して整理しよう（言語は日本語・情報Ⅰ H6） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
+| AI に頼んで作り、確かめて直そう（言語は日本語・情報Ⅰ H7） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | 甲子園の AI をつくろう（言語は日本語・情報Ⅰ H9） | アプリ・ゲーム | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
@@ -211,7 +212,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`japanese-tab`（日本語タブ。日本語のコース）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`japanese-tab`（日本語タブ。日本語のコース）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`genai`（「生成AI に相談」。開いたパネルを先に探し、閉じているときは顔と「AI に相談」の吹き出しの行〈`genai-face-row`〉。顔は生成AI を使うクラスの生徒にだけ出るので、出ていなければ画面の真ん中に出す。パネルは吹き出しで隠さない）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
 | `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
@@ -1390,6 +1391,45 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 ☆ は発展。答えと始めのプログラムを本物の VM で動かし、表示する値と、日本語モードの警告が出ないこと・吹き出しが指す行が
 話している行であることを `test/unit/lib/lessons/info1-h6-course.test.js` が確かめる。日本語タブの無い表示の言葉（英語など）では、
 レッスン表に日本語のコースを出さない（`library-filter.js` の `coursesForLibrary`）。
+
+### コース「AI に頼んで作り、確かめて直そう」のチャレンジ
+
+高校の情報Ⅰのコース H7（`info1-h7-ai-consult`・言語は日本語・高 1・単元は `情報I (3) ア(イ)・イ(イ)`。[EPIC #3617](https://github.com/smalruby/smalruby3-editor/issues/3617)）。
+生成AI（[「AI に相談」](../genai-consult/README.md)）に条件を書いてプログラムを頼み、返ってきた答えの妥当性を自分で確かめて直し、
+使うかを決める。文言は `info1-h7.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `info1-h7-l1-...`。
+方針は [`design.md` の「H7「AI に頼んで作り、確かめて直そう」」](design.md#h7ai-に頼んで作り確かめて直そう)。
+
+| 資料 | 項目 |
+|---|---|
+| 次の情報Ⅰ（文部科学省の資料・仮称） | (4)③・新しいプログラミング的思考 |
+| いまの情報Ⅰ（平成 30 年告示） | (3) |
+| 情報処理学会のモデルカリキュラム | 2-3 F4L2・3-3 X2L3 |
+
+- カテゴリはきほん、対象は情報・高校 1 年生。コースの `setup` でコンソールの拡張機能（`smalrubyConsole`）を読み込む。
+  レッスンは `allowDnclMode: true`。冒頭の説明文は H2 とそろえる。題材は自作で、共通テストの問題は写さない（#3617 の Q6）。
+- **生成AI に頼むのは 1-1 だけ**。1-2 からは、よくある誤りを入れた「AI の答え」を始めのプログラム（`setup.code`）に入れておく。
+- 1-1 のヒントの 1・2 ページ目は、開いたパネルか「AI に相談」の顔の行（ヒントの指す場所 `genai`）を指す。顔は生成AI を
+  「使う」にしたクラスの生徒にだけ出るので、出ていないときはヒントのプログラムを見て自分で書けば進める（1 ページ目と
+  「うまく動かないときは」の 1 つめで伝える）。
+- レッスン 0（じゅんびチェック）は無い。1 レッスン 5 チャレンジで、1〜3 が必須、4〜5 が発展。
+- 判定は H4 と同じく**結果**（コンソールに表示した値）と動いた命令で見る。AI に相談したかは見ない。どれも 1 回の実行の中で見る
+  （`together`。試しに動かした実行と、まちがえた実行の記録を合わせない）。1-2・1-3 は、計算した値が
+  変数に入ったことも見て、表示する値だけを書きかえてもできたにならないようにする。1-2 は、始めの値を手で求めた -2 そのものに
+  書きかえただけでもできたにしない（-2 より低い値から始めて、くらべて求める）。1-4 はテストの比較（`==`）が 366 日・365 日で
+  2 つずつそろったことを見る。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1-1 | `info1-h7-l1-ask` | 条件を書いて AI に頼もう: 最高気温が 30 度以上の日数を数えるプログラムを、境目（30 も入れる）と表示の形を書いて頼み、予想してから入れる | 「もし」を使い、4 を表示した（30 を入れないと 3） |
+| 1-2 | `info1-h7-l1-check` | 手で求めた値とくらべよう: 0 より低い気温だけの最大を、始めの値 0 で求めている答え（0 を表示する）を直す | 「もし」を使い、-2 より低い値と -2 を変数に入れ、-2 を表示した |
+| 1-3 | `info1-h7-l1-judge` | 頼んでいない条件を見つけよう: 「手伝える日数が 2 日以上」と頼んだのに「2 年生以上」も条件にしている答え（2 人）を直す | 「もし」を使い、数えた 4 を表示した |
+| 1-4 ☆ | `info1-h7-l1-tests` | AI のテストも確かめよう: 4 で割り切れるかだけを見る `日数(toshi)` と、全部通る AI のテスト 3 つに、2100 年のテストを足して関数を直す | テストの「もし」を 4 回動かし、366 日と 365 日のテストが 2 つずつ通り、4 を表示した |
+| 1-5 ☆ | `info1-h7-l1-compare` | 2 つの答えをくらべて選ぼう: 100 円単位に切り上げる `プランA`・`プランB` を 50 円から 300 円までくらべ、ちがう金額を表示する | 「もし」を使い、関数を 12 回呼んで 100・200・300 を表示した |
+
+☆ は発展。答えと始めのプログラムを本物の VM で動かし、答えはできたになり、始めのプログラムとまちがった直し方はできたに
+ならないこと・別の正しい書き方でもできたになること・日本語モードの警告が出ないこと・吹き出しが指す行が話している行であることを
+`test/unit/lib/lessons/info1-h7-course.test.js` が確かめる。日本語タブの無い表示の言葉（英語など）では、レッスン表に日本語の
+コースを出さない（`library-filter.js` の `coursesForLibrary`）。
 
 ### コース「甲子園の AI をつくろう」のチャレンジ
 
@@ -3447,6 +3487,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/ruby4.locale.js` | Ruby のコース「リズムをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby5.locale.js` | Ruby のコース「キャッチゲームをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/info1-h1.locale.js` | 情報Ⅰのコース H1「順に・もし・くり返し」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/info1-h7.locale.js` | 情報Ⅰのコース H7「AI に頼んで作り、確かめて直そう」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
