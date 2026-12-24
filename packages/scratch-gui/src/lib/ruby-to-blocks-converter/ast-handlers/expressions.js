@@ -305,6 +305,10 @@ const ExpressionHandlers = {
 
             const arithmeticOps = ['+', '-', '*', '/', '%', '**'];
             const comparisonOps = ['>', '<', '>=', '<='];
+            // A side of a comparison that no block can hold (`@s == nil`) is what is wrong (issue #4739).
+            const hasNonComparable =
+                ['==', '!=', ...comparisonOps].indexOf(name) >= 0 &&
+                [receiver, ...args].some((v) => !this._isComparable(v));
             const isSymReceiver = !hasUnconvertedOperand && this._isPrimitive(receiver) && receiver.type === 'sym';
             const symbolArg = hasUnconvertedOperand
                 ? null
@@ -337,6 +341,13 @@ const ExpressionHandlers = {
                     node,
                     this._translator(this._symbolCannotCompareMessage(), { SOURCE: source }),
                 );
+            }
+
+            // Thrown here, not left as a `ruby_statement`: in a condition (`if @s == nil`), that is told as
+            // "condition is not boolean", which tells to use `==`. Before the symbol error below, as `.to_s`
+            // on the symbol of `nil == :a` would not make it convert.
+            if (hasNonComparable) {
+                throw this._wrongInstructionError(node);
             }
 
             // Symbol in other contexts → needs .to_s
