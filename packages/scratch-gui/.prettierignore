@@ -26,6 +26,7 @@ pages/*
 scripts/*
 !scripts/check-z-index.mjs
 !scripts/check-z-index.test.mjs
+!scripts/editor-head.cjs
 
 # ============================================================
 # Level 1: src/*
@@ -256,6 +257,7 @@ src/containers/*
 !src/containers/block-display-modal.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
+!src/containers/dncl-project-mode-sync.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
@@ -659,6 +661,7 @@ test/integration/*
 !test/integration/smalruby-lessons-en.test.js
 !test/integration/smalruby-lessons-next-challenge.test.js
 !test/integration/smalruby-lessons-classroom-assignment.test.js
+!test/integration/smalruby-lesson-url-open.test.js
 !test/integration/classroom-assignment-starter-describe.test.js
 !test/integration/v1-detection-prompt.test.js
 !test/integration/palette-toggle-position.test.js
@@ -688,9 +691,12 @@ test/unit/*
 !test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
+!test/unit/standard-assignments-hs-programs.test.js
 !test/unit/school-pages.test.js
 !test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
+!test/unit/mesh-self-sensor-page.test.js
+!test/unit/editor-head.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
@@ -840,10 +846,14 @@ test/unit/components/*
 # Level 3: test/unit/containers/*
 test/unit/containers/*
 !test/unit/containers/studuino-japanese-guard.test.jsx
+!test/unit/containers/dncl-project-mode-sync.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
 !test/unit/containers/studuino-load-guard-loaders.test.jsx
 !test/unit/containers/studuino-mode-switch-dialog.test.jsx
 !test/unit/containers/studuino-unusable-blocks.test.jsx
+!test/unit/containers/studuino-mode-sync.test.jsx
+!test/unit/containers/studuino-write-modal.test.jsx
+!test/unit/containers/smalrubot-firmware-modal.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx

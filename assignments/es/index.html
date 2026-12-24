@@ -34,6 +34,9 @@ h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
 h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
+.try .lbl{text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
@@ -48,10 +51,11 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
 .card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
 .card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
-.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
 table{border-collapse:collapse;width:100%;background:#fff}
 th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
 td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
@@ -63,7 +67,6 @@ td a{font-weight:700;white-space:nowrap}
 .tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
 .panel>h2:first-child{margin-top:0}
-.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
 .share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
 .share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
 .qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
@@ -71,6 +74,11 @@ code{font-family:Menlo,Consolas,monospace}
 .sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
 footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
 </style>
 </head>
 <body>
@@ -80,9 +88,30 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <p class="lead">各教科と総合的な学習の時間の中で、ブロックで「順に・くり返し・もし」を体験します。ふりがな付きのRubyにも進めます。</p>
 <p class="lbl">小学校学習指導要領（平成29年告示） 各教科等の学習の中でのプログラミング</p>
 <div class="cards">
-<div class="card" data-unit="kyou-kara-programmer"><div class="band" style="background:#0A8562"><b>きょうからプログラマー（小学校）</b><span>小4・教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）・1時間</span></div><div class="card-body"><p>スモウルビーのレッスン「きょうからプログラマー」と合わせて使う、小学 4〜6 年のプログラミングの時間。最初の時間は、プロジェクターで「スモウルビーの地図」を見せて画面の部分の名前を覚え、ヒントを見ながら進めるレッスンの進め方をやって見せてから、レッスン 0「スモウルビーをたんけんしよう」に進む。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: 総則 第3の1(3)イ</p></div><div class="card-foot"><a class="btn text" href="../kyou-kara-programmer/teacher/">単元のページ</a><a class="btn text" href="../kyou-kara-programmer/teacher/#share">生徒に配るURL</a></div></div>
+<div class="card" data-unit="kyou-kara-programmer"><div class="band" style="background:#0A8562"><b>きょうからプログラマー（小学校）</b><span>小4・教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）・1時間</span></div><div class="card-body"><p>スモウルビーのレッスン「きょうからプログラマー」と合わせて使う、小学 4〜6 年のプログラミングの時間。最初の時間は、プロジェクターで「スモウルビーの地図」を見せて画面の部分の名前を覚え、ヒントを見ながら進めるレッスンの進め方をやって見せてから、レッスン 0「スモウルビーをたんけんしよう」に進む。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: 総則 第3の1(3)イ</p></div><div class="card-foot"><a class="btn text" href="../kyou-kara-programmer/teacher/">単元のページ</a><a class="btn text" href="../kyou-kara-programmer/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../?lesson=kyou-kara-programmer">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
 </div>
 <div class="info" data-upcoming><b>準備中</b><span>リズムをつくろう（音楽 小3）</span><span>都道府県の様子（社会 小4）</span><span>正多角形と円（算数 小5）</span><span>キャッチゲームをつくろう（学級活動・総合的な学習の時間 小5）</span><span>電気の利用（理科 小6）</span><span class="pill">レッスンはあります</span></div>
+<section class="try" id="lessons"><h2>レッスンですぐ試す</h2>
+<p class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</p>
+<div class="cards">
+<div class="card" data-course="kyou-kara-programmer"><div class="band" style="background:#0A8562"><b>きょうからプログラマー</b><span>ブロック・各教科・小3〜中3</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=kyou-kara-programmer" data-lesson="kyou-kara-programmer">レッスンを開く</a></div></div>
+<div class="card" data-course="rizumu-wo-tsukurou"><div class="band" style="background:#0A8562"><b>リズムをつくろう</b><span>ブロック・音楽・小3</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=rizumu-wo-tsukurou" data-lesson="rizumu-wo-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="seitakakkei-wo-kakou"><div class="band" style="background:#0A8562"><b>正多角形をかこう</b><span>ブロック・算数・小5</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=seitakakkei-wo-kakou" data-lesson="seitakakkei-wo-kakou">レッスンを開く</a></div></div>
+<div class="card" data-course="manpokei-wo-tsukurou"><div class="band" style="background:#0A8562"><b>マイクロビットで万歩計をつくろう</b><span>ブロック・理科・小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=manpokei-wo-tsukurou" data-lesson="manpokei-wo-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="chihou-quiz-wo-tsukurou"><div class="band" style="background:#0A8562"><b>ちほうクイズをつくろう</b><span>ブロック・社会・小4</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=chihou-quiz-wo-tsukurou" data-lesson="chihou-quiz-wo-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="catch-game-wo-tsukurou"><div class="band" style="background:#0A8562"><b>キャッチゲームをつくろう</b><span>ブロック・学級活動・小5〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=catch-game-wo-tsukurou" data-lesson="catch-game-wo-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="sensor-robot-wo-ugokasou"><div class="band" style="background:#0A8562"><b>センサーでロボットを動かそう</b><span>ブロック・各教科・小4〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=sensor-robot-wo-ugokasou" data-lesson="sensor-robot-wo-ugokasou">レッスンを開く</a></div></div>
+<div class="card" data-course="narabekae-sagasu"><div class="band" style="background:#0A8562"><b>ならべかえ・さがす</b><span>ブロック・各教科・小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=narabekae-sagasu" data-lesson="narabekae-sagasu">レッスンを開く</a></div></div>
+<div class="card" data-course="guidebook-wo-tsukurou"><div class="band" style="background:#0A8562"><b>ガイドブックをつくろう</b><span>ブロック・各教科・小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=guidebook-wo-tsukurou" data-lesson="guidebook-wo-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="ai-ni-soudan-shite-tsukurou"><div class="band" style="background:#0A8562"><b>AI に相談してつくろう</b><span>ブロック・各教科・小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=ai-ni-soudan-shite-tsukurou" data-lesson="ai-ni-soudan-shite-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="ai-ni-miwakesaseyou"><div class="band" style="background:#0A8562"><b>AI に見分けさせよう</b><span>ブロック・各教科・小5〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=ai-ni-miwakesaseyou" data-lesson="ai-ni-miwakesaseyou">レッスンを開く</a></div></div>
+<div class="card" data-course="kyou-kara-programmer-ruby"><div class="band" style="background:#0A8562"><b>きょうからプログラマー（Ruby）</b><span>Ruby・各教科・小5〜中3</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=kyou-kara-programmer-ruby" data-lesson="kyou-kara-programmer-ruby">レッスンを開く</a></div></div>
+<div class="card" data-course="seitakakkei-wo-kakou-ruby"><div class="band" style="background:#0A8562"><b>正多角形をかこう（Ruby）</b><span>Ruby・算数・小5〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=seitakakkei-wo-kakou-ruby" data-lesson="seitakakkei-wo-kakou-ruby">レッスンを開く</a></div></div>
+<div class="card" data-course="chihou-quiz-wo-tsukurou-ruby"><div class="band" style="background:#0A8562"><b>ちほうクイズをつくろう（Ruby）</b><span>Ruby・社会・小5〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=chihou-quiz-wo-tsukurou-ruby" data-lesson="chihou-quiz-wo-tsukurou-ruby">レッスンを開く</a></div></div>
+<div class="card" data-course="rizumu-wo-tsukurou-ruby"><div class="band" style="background:#0A8562"><b>リズムをつくろう（Ruby）</b><span>Ruby・音楽・小5〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=rizumu-wo-tsukurou-ruby" data-lesson="rizumu-wo-tsukurou-ruby">レッスンを開く</a></div></div>
+<div class="card" data-course="catch-game-wo-tsukurou-ruby"><div class="band" style="background:#0A8562"><b>キャッチゲームをつくろう（Ruby）</b><span>Ruby・学級活動・小5〜小6</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=catch-game-wo-tsukurou-ruby" data-lesson="catch-game-wo-tsukurou-ruby">レッスンを開く</a></div></div>
+</div>
+</section>
 <h2 id="others">ほかの教材との比べ</h2>
 <div class="scroll"><table>
 <tr><th scope="col">教材</th><th scope="col">対象</th><th scope="col" class="c">ブロック</th><th scope="col" class="c">文字のプログラム</th><th scope="col" class="c">日本語で書く</th><th scope="col" class="c">共通テストの表記</th><th scope="col" class="c">ネットワーク・双方向</th><th scope="col" class="c">計測・制御</th></tr>
@@ -105,6 +134,6 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <li>AkaDako: <a href="https://akadako.com/" target="_blank" rel="noopener">https://akadako.com/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></li>
 </ul>
 </main>
-<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
+<footer>標準課題の資料は CC0 1.0 で公開しています。作っているのは NPO 法人 Rubyプログラミング少年団（<a href="https://smalruby.jp/">smalruby.jp</a>）です。</footer>
 </body>
 </html>
