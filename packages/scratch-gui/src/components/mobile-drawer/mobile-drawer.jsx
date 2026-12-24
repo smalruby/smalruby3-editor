@@ -36,7 +36,11 @@ import { openMeshV2StatusPopup } from '../../reducers/mesh-v2.js';
 import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../../reducers/modals.js';
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
-import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
+import {
+    openResetAllDialog,
+    selectHandyFeaturesLocked,
+    toggleHandyFeaturesActions,
+} from '../../reducers/textbook-layout.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 import { textbookSettingsMessages } from '../menu-bar/textbook-settings-items.jsx';
@@ -205,6 +209,7 @@ const RUBY_VERSIONS = Object.keys(rubyVersionMap);
 const SUBMENU_FILE_OPEN = 'file-open';
 const SUBMENU_SETTINGS = 'settings';
 const SUBMENU_SETTINGS_LANGUAGE = 'settings-language';
+const SUBMENU_SETTINGS_RESET = 'settings-reset';
 const SUBMENU_SETTINGS_RUBY = 'settings-ruby';
 const SUBMENU_HELP = 'help';
 
@@ -242,7 +247,7 @@ const hasV2Features = (vm) => {
  *   設定 ▾
  *     ├ 言語 ▾ (日本語 / にほんご / English)
  *     ├ 便利な機能を使ってみる (toggle)  (PC の設定のメニューと同じ・textbook layout)
- *     ├ 表示を最初に戻す
+ *     ├ 設定のリセット ▾ (表示の設定をリセット... / すべての設定と記録をリセット...)
  *     ├ クラス管理...                (classroom configured 時)
  *     └ ルビー ▾ (バージョン1 / バージョン2)
  *
@@ -276,9 +281,10 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onReportBug - プログラム不具合報告モーダルを開く (#731)
  * @param {boolean} [props.handyFeatures] - 「便利な機能を使ってみる」が入か (Redux・PC と共通)
  * @param {boolean} [props.handyFeaturesLocked] - バックパックに中身があり、切にできない・戻せないか (Redux)
- * @param {string[]} [props.supportedLocales] - 表示を最初に戻すときに選べる言語 (Redux)
+ * @param {string[]} [props.supportedLocales] - 表示の設定をリセットするときに選べる言語 (Redux)
  * @param {Function} props.onToggleHandyFeatures - 便利な機能を入・切にする
- * @param {Function} props.onResetDisplay - 表示を最初に戻す (引数は supportedLocales)
+ * @param {Function} props.onResetDisplay - 表示の設定をリセットする (引数は supportedLocales)
+ * @param {Function} props.onOpenResetAll - 「すべての設定と記録をリセット」の確かめの画面を開く
  * @param {object} props.intl - react-intl
  * @returns {JSX.Element|null} portal 経由で body 直下にレンダリング
  */
@@ -313,6 +319,7 @@ const MobileDrawerComponent = ({
     supportedLocales,
     onToggleHandyFeatures,
     onResetDisplay,
+    onOpenResetAll,
     intl,
 }) => {
     const [expandedSet, setExpandedSet] = useState(() => new Set());
@@ -466,8 +473,8 @@ const MobileDrawerComponent = ({
         onClose();
     }, [onClose]);
 
-    // 「便利な機能を使ってみる」と「表示を最初に戻す」は、PC の設定のメニュー（textbook-settings-items.jsx）と
-    // 同じ判定にする: バックパックに中身があるあいだは、どちらも非活性にする（お知らせは出さない）。
+    // 「便利な機能を使ってみる」と「設定のリセット」の中の 2 つは、PC の設定のメニュー（textbook-settings-items.jsx）と
+    // 同じ判定にする: バックパックに中身があるあいだは、どれも非活性にする（お知らせは出さない）。
     // 押したらドロワーを閉じて、変わった画面を見せる（押せないあいだは閉じない）。
     const handleClickHandyFeatures = useCallback(() => {
         if (handyFeaturesLocked) return;
@@ -481,6 +488,14 @@ const MobileDrawerComponent = ({
         if (!window.confirm(intl.formatMessage(textbookSettingsMessages.resetConfirm))) return;
         onResetDisplay(supportedLocales);
     }, [handyFeaturesLocked, intl, onClose, onResetDisplay, supportedLocales]);
+    const handleClickResetAll = useCallback(() => {
+        if (handyFeaturesLocked) return;
+        onClose();
+        onOpenResetAll();
+    }, [handyFeaturesLocked, onClose, onOpenResetAll]);
+    const resetLockedProps = handyFeaturesLocked
+        ? { 'aria-disabled': true, title: intl.formatMessage(textbookSettingsMessages.resetDisplayLocked) }
+        : {};
 
     if (typeof document === 'undefined') {
         return null;
@@ -811,25 +826,44 @@ const MobileDrawerComponent = ({
                                     <FormattedMessage {...textbookSettingsMessages.handyFeatures} />
                                 </button>
                             </li>
-                            {/* 表示を最初に戻す */}
+                            {/* 設定のリセット（PC の設定のメニューと同じ組） */}
                             <li>
-                                <button
-                                    type="button"
-                                    className={classNames(styles.menuItem, styles.indented, {
-                                        [styles.disabled]: handyFeaturesLocked,
-                                    })}
-                                    onClick={handleClickResetDisplay}
-                                    data-testid="mobile-drawer-reset-display"
-                                    {...(handyFeaturesLocked
-                                        ? {
-                                              'aria-disabled': true,
-                                              title: intl.formatMessage(textbookSettingsMessages.resetDisplayLocked),
-                                          }
-                                        : {})}
-                                >
-                                    <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
-                                </button>
+                                {renderToggle(
+                                    <FormattedMessage {...textbookSettingsMessages.resetSettings} />,
+                                    SUBMENU_SETTINGS_RESET,
+                                    1,
+                                )}
                             </li>
+                            {isExpanded(SUBMENU_SETTINGS_RESET) && (
+                                <>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            className={classNames(styles.menuItem, styles.indented2, {
+                                                [styles.disabled]: handyFeaturesLocked,
+                                            })}
+                                            onClick={handleClickResetDisplay}
+                                            data-testid="mobile-drawer-reset-display"
+                                            {...resetLockedProps}
+                                        >
+                                            <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            className={classNames(styles.menuItem, styles.indented2, {
+                                                [styles.disabled]: handyFeaturesLocked,
+                                            })}
+                                            onClick={handleClickResetAll}
+                                            data-testid="mobile-drawer-reset-all"
+                                            {...resetLockedProps}
+                                        >
+                                            <FormattedMessage {...textbookSettingsMessages.resetAll} />
+                                        </button>
+                                    </li>
+                                </>
+                            )}
                             {/* ルビー */}
                             <li>
                                 {renderToggle(
@@ -977,6 +1011,7 @@ MobileDrawerComponent.propTypes = {
     supportedLocales: PropTypes.arrayOf(PropTypes.string),
     onToggleHandyFeatures: PropTypes.func.isRequired,
     onResetDisplay: PropTypes.func.isRequired,
+    onOpenResetAll: PropTypes.func.isRequired,
     intl: intlShape.isRequired,
 };
 
@@ -1014,6 +1049,7 @@ const mapDispatchToProps = (dispatch) => ({
     // PC の設定のメニューと同じく、切にしたらたたんだパレットを開く
     onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
     onResetDisplay: (supportedLocales) => resetDisplay(dispatch, detectLocale(supportedLocales)),
+    onOpenResetAll: () => dispatch(openResetAllDialog()),
 });
 
 const MobileDrawer = compose(

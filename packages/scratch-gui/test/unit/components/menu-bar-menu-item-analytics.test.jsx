@@ -181,7 +181,8 @@ const CLICK_CASES = [
     settingsCase('settings_classroom_management', 'Class Management...'),
     settingsCase('settings_handy_features', 'Try the handy features'),
     settingsCase('settings_join_classroom', 'Join a class...'),
-    settingsCase('settings_reset_display', 'Put the look back to the start'),
+    settingsCase('settings_reset_display', 'Reset display settings...'),
+    settingsCase('settings_reset_all', 'Reset all settings and records...'),
     {
         action: 'settings_language',
         render: () => renderMenuBar({ menus: { settingsMenu: true, languageMenu: true } }),
@@ -205,7 +206,7 @@ const clickCase = ({ render, find }) => {
     return view;
 };
 
-// window.confirm of "Put the look back to the start"
+// window.confirm of "Reset display settings..."
 beforeEach(() => {
     analytics.event.mockClear();
     jest.spyOn(window, 'confirm').mockReturnValue(false);

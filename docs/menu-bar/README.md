@@ -24,7 +24,7 @@
 | Smalruby ロゴ | アプリ識別（Smalruby 改良） |
 | ファイルメニュー | 新規 / 開く / 保存 / Drive 連携 / URL ローダー |
 | 編集メニュー | 元に戻す / やり直し / ターボモード切替 |
-| 設定メニュー (⚙) | 言語 / カラーモード / 表示モード / クラスに参加 ／ 便利な機能を使ってみる / 表示を最初に戻す ／ クラス管理 ／ ルビー / ブロック表示（Smalruby 改良） |
+| 設定メニュー (⚙) | 言語 / カラーモード / 表示モード / クラスに参加 ／ 便利な機能を使ってみる / 設定のリセット ／ ルビー / ブロック表示 ／ クラス管理（Smalruby 改良） |
 | クラスボタン | クラスルームモーダルを開く（Smalruby 独自。その端末が一度クラスを使ってから出す）|
 | Smalrubot メニュー | ファームウェア書き込み（Smalruby 独自）|
 | プロジェクトタイトル入力欄 | タイトル編集 |
@@ -37,11 +37,13 @@
 
 ![設定メニュー展開](screenshots/0101-settings-menu-1280x800.png)
 
-設定メニューは使う人で分けて、区切りの線で 4 つにまとめる: **言語 / カラーモード / 表示モード / クラスに参加**（生徒）、**便利な機能を使ってみる / 表示を最初に戻す**、**クラス管理**（先生）、**ルビー (バージョン切替) / ブロック表示**（いま使っていないもの）。カラーモードより下は Smalruby 独自追加。並びの決まりは [`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「設定のメニューの並び」。
+設定メニューは使う人で分けて、区切りの線で 4 つにまとめる: **言語 / カラーモード / 表示モード / クラスに参加**（生徒）、**便利な機能を使ってみる / 設定のリセット**、**ルビー (バージョン切替) / ブロック表示**（いま使っていないもの）、**クラス管理**（先生）。カラーモードより下は Smalruby 独自追加。並びの決まりは [`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「設定のメニューの並び」。
 
-- **便利な機能を使ってみる**（`settings-handy-features`）: 入にすると、パレットをたたむ（◀）・カメラ（コードの場所と、ルビー・日本語のタブ）・バックパックが出る。切にすると、たたんだパレットを開く。スマホの画面では ◀ だけが切でもいつも出る。スマホではドロワーの「設定」に同じ項目（`mobile-drawer-handy-features`）と「表示を最初に戻す」（`mobile-drawer-reset-display`）がある。フラグは PC とスマホで共通。
+- **便利な機能を使ってみる**（`settings-handy-features`）: 入にすると、パレットをたたむ（◀）・カメラ（コードの場所と、ルビー・日本語のタブ）・バックパックが出る。切にすると、たたんだパレットを開く。スマホの画面では ◀ だけが切でもいつも出る。スマホではドロワーの「設定」に同じ項目（`mobile-drawer-handy-features`）と「設定のリセット」（`mobile-drawer-toggle-settings-reset`）がある。フラグは PC とスマホで共通。
 - **クラスに参加...**（`settings-join-classroom`）: クラスをまだ使っていない端末だけに出る。生徒の参加の画面を開く。
-- **表示を最初に戻す**（`settings-reset-display`）: 確かめてから、作品は残して表示の設定だけを最初に戻す（`src/lib/reset-display.js`）。バックパックに中身があるあいだは、「便利な機能を使ってみる」と同じく非活性にし、ホバーのツールチップで理由を出す。
+- **設定のリセット**（`settings-reset`）: 押すと、次の 2 つのサブメニューが開く。バックパックに中身があるあいだは、2 つとも「便利な機能を使ってみる」と同じく非活性にし、ホバーのツールチップで理由を出す（サブメニューは開ける）。
+  - **表示の設定をリセット...**（`settings-reset-display`）: 確かめてから、作品は残して表示の設定だけを最初に戻す（`src/lib/reset-display.js`）。
+  - **すべての設定と記録をリセット...**（`settings-reset-all`）: 共用の端末を次の人に渡すときのもの。確かめの画面（`src/components/reset-all-dialog/`）を開き、この端末に残っている設定と記録を全部消して、初めての端末と同じ画面で始める（`src/lib/reset-all.js`）。保存した作品は消えない。
 
 決まりと理由は [`docs/design-system/textbook-layout.md`](../design-system/textbook-layout.md)。
 
@@ -131,7 +133,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 - イベント名（category）は `menu_item`。`action` は項目の決まった名前（`<メニュー>_<項目>`）、`label` はメニューの名前。追加の項目は送らない。
 - 決めた名前（`lib/menu-item-analytics.js` の `MENU_ITEMS`）のほかは送らない。作品名・選んだ言語やテーマなどの値は送らない。
 - 押せないとき（「復元」に戻すものが無い・「Google ドライブに直接保存」でつながったファイルが無い・バックパックに中身があるときの「便利な機能を使ってみる」）も、押した数として数える。
-- サブメニュー（言語・テーマ・カラーモード・ルビー・表示モード）は、どれかを選んだときに数える。開いただけでは数えない。メニューを開いただけ（「ファイル」を押した）も数えない。
+- サブメニュー（言語・テーマ・カラーモード・ルビー・表示モード・設定のリセット）は、どれかを選んだときに数える。開いただけでは数えない。メニューを開いただけ（「ファイル」を押した）も数えない。
 - 先生がクラス管理にログインしているあいだは送らない（授業の準備で数がゆがむため）。そのため、先生用の「クラス管理」メニューの項目は数えない。
 - 参加中の「提出する」は、生徒の計測（`classroom_student` の `submit_open`・[`docs/classroom/ui-ux.md`](../classroom/ui-ux.md)）が数えているので、ここでは数えない。
 - スマホの画面（`MobileGui`）のドロワーは数えない（PC・iPad のメニューバーだけ）。
@@ -140,7 +142,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 | メニュー（`label`） | 項目（`action`） |
 |---|---|
 | `help`（「?」） | `help_tutorials`・`help_debug`・`help_bug_report`・`help_feedback`・`help_welcome`・`help_about`・`help_privacy`・`help_version` |
-| `settings` | `settings_language`・`settings_theme`・`settings_color_mode`・`settings_ruby_version`・`settings_display_mode`・`settings_block_display`・`settings_classroom_management`・`settings_handy_features`・`settings_join_classroom`・`settings_reset_display` |
+| `settings` | `settings_language`・`settings_theme`・`settings_color_mode`・`settings_ruby_version`・`settings_display_mode`・`settings_block_display`・`settings_classroom_management`・`settings_handy_features`・`settings_join_classroom`・`settings_reset_display`・`settings_reset_all` |
 | `file` | `file_new`・`file_save_now`・`file_save_as_copy`・`file_remix`・`file_load_from_computer`・`file_save_to_computer`・`file_load_from_scratch`・`file_load_from_google_drive`・`file_save_directly_to_google_drive`・`file_save_copy_to_google_drive` |
 | `edit` | `edit_restore`・`edit_turbo_mode`・`edit_generate_ruby_from_code` |
 | `lessons` | `lessons_open`（「レッスン」のボタン。メニューは無く、押すとレッスン表が開く） |
@@ -202,8 +204,8 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 
 | キー | 値 | 書く所 | 消える時 |
 |---|---|---|---|
-| `smalruby:handyFeatures` | `'true'` / `'false'`（切も覚えて、バックパックの跡より優先する） | `reducers/textbook-layout.js` の `SET_HANDY_FEATURES`（URL の `?features=handy` で入にしたときは書かない） | 消さない（切にしたとき・「表示を最初に戻す」では `'false'` を書く） |
-| `smalruby:classroomUsed` | `'true'` | `reducers/textbook-layout.js`（生徒の参加 `SET_SESSION`・先生のログイン `SET_TEACHER_LOGGED_IN`） | 消さない（「表示を最初に戻す」でも残す） |
+| `smalruby:handyFeatures` | `'true'` / `'false'`（切も覚えて、バックパックの跡より優先する） | `reducers/textbook-layout.js` の `SET_HANDY_FEATURES`（URL の `?features=handy` で入にしたときは書かない） | 「すべての設定と記録をリセット」（切にしたとき・「表示の設定をリセット」では消さずに `'false'` を書く） |
+| `smalruby:classroomUsed` | `'true'` | `reducers/textbook-layout.js`（生徒の参加 `SET_SESSION`・先生のログイン `SET_TEACHER_LOGGED_IN`） | 「すべての設定と記録をリセット」だけ（「表示の設定をリセット」では残す） |
 | `smalruby:classHours` | `off` か `mon-fri 08:00-17:00` の形 | 人間が画面の確認・テストのために書く | 書いた人が消す |
 
 URL のパラメータ `class_hours`（例 `?class_hours=off`）でも、同じ書き方で授業の時間を変えられる。その画面のあいだだけで、localStorage には書かず、`smalruby:classHours` より優先する（`lib/url-params.js` が読み、`lib/class-hours.js` が使う）。

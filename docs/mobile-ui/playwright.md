@@ -107,7 +107,9 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-mesh-status`                | button   | メッシュの状態と履歴のウィンドウを開く (meshV2 ロード時) |
 | `mobile-drawer-classroom-management`       | button   | クラス管理 (教師モード)                                 |
 | `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-pressed`。バックパックに中身があるあいだは `aria-disabled`) |
-| `mobile-drawer-reset-display`              | button   | 表示を最初に戻す (確かめてから。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
+| `mobile-drawer-toggle-settings-reset`      | button   | 設定のリセットの開閉 (中に下の 2 つ)                     |
+| `mobile-drawer-reset-all`                  | button   | すべての設定と記録をリセット (確かめの画面 `reset-all-dialog` を開く。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
+| `mobile-drawer-reset-display`              | button   | 表示の設定をリセット (確かめてから。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
 | `mobile-drawer-toggle-${key}`              | button   | アコーディオン開閉 (`language` / `ruby-version` など)    |
 | `mobile-drawer-locale-${code}`             | button   | locale 選択 (`ja` / `ja-Hira` / `en` ほか)               |
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |

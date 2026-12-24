@@ -244,6 +244,7 @@ src/components/connection-modal/*
 src/components/menu-bar/*
 !src/components/menu-bar/textbook-settings-items.jsx
 !test/unit/components/textbook-settings-items.test.jsx
+!test/unit/components/reset-all-dialog.test.jsx
 
 # ============================================================
 # Level 2: src/containers/*
@@ -254,6 +255,7 @@ src/containers/*
 !src/containers/ruby-tab/**
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
+!src/containers/reset-all-dialog.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
 !src/containers/bug-report-modal.jsx
