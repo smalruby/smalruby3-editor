@@ -186,6 +186,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `ruby-toolbar-menu-insert-class`              | div    | クラス挿入                 |
 | `ruby-toolbar-menu-preview`                   | div    | プレビュー                 |
 | `ruby-toolbar-menu-auto-correct-settings`     | div    | 自動置換設定               |
+| `ruby-toolbar-menu-auto-correct`              | div    | 自動置換のスイッチの項目（ルビータブ・ツールバーに入りきらないときだけ） |
 | `ruby-toolbar-rules`                          | button | 行番号と罫線のスイッチ（日本語タブ） |
 | `ruby-toolbar-menu-rules`                     | div    | 行番号と罫線のスイッチの項目（日本語タブ・⋯ メニュー） |
 | `ruby-toolbar-prev-sprite`                    | button | 前のスプライト             |

@@ -7,8 +7,9 @@
  *    - Japanese tab: beside a middle or large stage on a 1024px screen (an iPad held sideways), the rules show
  *      as letters in the green band over the editor, and 「問題の約束を変える…」 is the first item of the ⋯ menu.
  *    - Ruby tab: on a 768px iPad held upright, the sprites are chosen from the sprite pane beside the stage.
- * 2. The switch of the line numbers and the rules of the Japanese tab (Issue #4345): on a 768px iPad held
- *    upright, it is a switch item of the ⋯ menu, under 「問題の約束を変える…」.
+ * 2. A switch, on a 768px iPad held upright. It is a switch item of the ⋯ menu.
+ *    - Japanese tab (Issue #4345): the line numbers and the rules, under 「問題の約束を変える…」.
+ *    - Ruby tab (Issue #4881): 「自動置換」, during a lesson, when the toolbar has 「命令一覧」 too.
  *
  * The toolbar is measured with the next part in it (`scrollWidth`); the width is remembered while the part is
  * out, and the part comes back when the toolbar is that wide again. The last part out comes back first.
