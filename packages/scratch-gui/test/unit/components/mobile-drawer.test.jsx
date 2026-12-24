@@ -78,6 +78,7 @@ const baseProps = () => ({
     onClickNew: jest.fn(),
     onSelectLocale: jest.fn(),
     onChangeRubyVersion: jest.fn(),
+    onShowCannotSwitchToV1Alert: jest.fn(),
     onOpenClassroomModal: jest.fn(),
     onOpenTeacherModal: jest.fn(),
     onOpenMeshModal: jest.fn(),
@@ -408,40 +409,32 @@ describe('MobileDrawer', () => {
             expect(props.onClose).toHaveBeenCalledTimes(1);
         });
 
-        test('switching to v1 with v2 features (class) shows alert', () => {
-            const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+        test('switching to v1 with v2 features (class) closes the drawer and shows the alert', () => {
             const vm = {
                 runtime: { targets: [{ comments: { c1: { text: '@ruby:class:Foo' } } }] },
                 extensionManager: { isExtensionLoaded: () => false },
             };
-            try {
-                const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '2', vm });
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
-                fireEvent.click(getByTestId('mobile-drawer-ruby-version-1'));
-                expect(alertSpy).toHaveBeenCalledTimes(1);
-                expect(props.onChangeRubyVersion).not.toHaveBeenCalled();
-            } finally {
-                alertSpy.mockRestore();
-            }
+            const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '2', vm });
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
+            fireEvent.click(getByTestId('mobile-drawer-ruby-version-1'));
+            expect(props.onShowCannotSwitchToV1Alert).toHaveBeenCalledTimes(1);
+            // The drawer covers the top of the screen, so it closes to show the alert.
+            expect(props.onClose).toHaveBeenCalledTimes(1);
+            expect(props.onChangeRubyVersion).not.toHaveBeenCalled();
         });
 
         test('switching to v2 with koshien loaded is allowed (koshien supports v2)', () => {
-            const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
             const vm = {
                 runtime: { targets: [] },
                 extensionManager: { isExtensionLoaded: (ext) => ext === 'koshien' },
             };
-            try {
-                const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '1', vm });
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
-                fireEvent.click(getByTestId('mobile-drawer-ruby-version-2'));
-                expect(alertSpy).not.toHaveBeenCalled();
-                expect(props.onChangeRubyVersion).toHaveBeenCalledWith('2');
-            } finally {
-                alertSpy.mockRestore();
-            }
+            const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '1', vm });
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
+            fireEvent.click(getByTestId('mobile-drawer-ruby-version-2'));
+            expect(props.onShowCannotSwitchToV1Alert).not.toHaveBeenCalled();
+            expect(props.onChangeRubyVersion).toHaveBeenCalledWith('2');
         });
 
         describe('the handy features and putting the look back (same as the PC settings menu)', () => {
