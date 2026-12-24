@@ -358,6 +358,28 @@ describe('Ruby tab run button', () => {
         expect(mockToolbarProps.isRunning).toBe(true);
     });
 
+    // Another run is in the method already, so its script glows on and no SCRIPT_GLOW_ON comes (Issue #4829).
+    test('still stops the run that goes into a method that glows already', () => {
+        const vm = renderTab();
+        const run = threadAt('loop');
+        vm.runtime.threads = [{ ...threadAt('body'), topBlock: 'other' }, run];
+        act(() => {
+            vm.emit('SCRIPT_GLOW_ON', { id: 'method' });
+            vm.emit('SCRIPT_GLOW_ON', { id: 'main' });
+        });
+        run.blockGlowInFrame = 'body';
+        act(() => {
+            vm.emit('SCRIPT_GLOW_OFF', { id: 'main' });
+        });
+        expect(mockToolbarProps.isRunning).toBe(true);
+
+        vm.runtime.threads = [];
+        act(() => {
+            vm.emit('SCRIPT_GLOW_OFF', { id: 'method' });
+        });
+        expect(mockToolbarProps.isRunning).toBe(false);
+    });
+
     // Leaving the tab makes the blocks again, and the answer is still waited for in the method (Issue #4829).
     test('still stops the run that waits in a method whose blocks are made again', () => {
         const vm = renderTab();

@@ -144,6 +144,27 @@ describe('Stopping a run inside a method from the toolbar', () => {
         expect(isGlowingRunGone(vm.runtime.threads, glowId, litThread)).toBe(true);
     });
 
+    // The green flag puts a new thread in the place of the old one, and no SCRIPT_GLOW_ON comes: the
+    // script of the method glows on.
+    test('still stops the run that the green flag started over', async () => {
+        const code = [...ASK, 'self.when(:flag_clicked) do', '  foo', 'end'].join('\n');
+        await apply(code);
+        vm.greenFlag();
+        step();
+        vm.greenFlag();
+        expect(isGlowingRunGone(vm.runtime.threads, glowId, litThread)).toBe(false);
+        step();
+        await apply(code);
+        step();
+        expect(running()).toHaveLength(1);
+        expect(isGlowingRunGone(vm.runtime.threads, glowId, litThread)).toBe(false);
+
+        stop();
+        step();
+        expect(running()).toEqual([]);
+        expect(question).toBeNull();
+    });
+
     test('keeps the other scripts of the sprite running', async () => {
         await apply([...LOOP, 'foo', '', 'self.when(:flag_clicked) do', '  loop do', '  end', 'end'].join('\n'));
         vm.greenFlag();

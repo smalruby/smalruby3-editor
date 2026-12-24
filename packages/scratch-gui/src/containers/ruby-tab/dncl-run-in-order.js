@@ -19,6 +19,9 @@ const isScriptRunning = (threads, topBlockId) =>
         (thread) => thread.topBlock === topBlockId && thread.status !== THREAD_STATUS_DONE && !thread.isKilled,
     );
 
+const isRunning = (thread) => thread.status !== THREAD_STATUS_DONE && !thread.isKilled;
+const glowIdOf = (thread) => thread.target.blocks.getTopLevelScript(thread.blockGlowInFrame);
+
 /**
  * The run that glows by the id of a script. A run inside a method glows by the id of the `def`, and a
  * stack put under another one by the id of that one, while the thread keeps the `topBlock` it was
@@ -26,16 +29,30 @@ const isScriptRunning = (threads, topBlockId) =>
  * @param {Array<object>} threads - The threads of the runtime.
  * @param {string} glowId - The id of the script that glows.
  * @param {?object} [litThread] - The thread that lit the glow. It is found even when its blocks were
- *     made again (leaving the tab), which leaves no block to tell the script by.
+ *     made again (leaving the tab), which leaves no block to tell the script by. So is the thread put
+ *     in its place when its script was started over (the green flag): the method glows on, with no
+ *     SCRIPT_GLOW_ON for the new thread.
  * @returns {?object} The thread, or null when no run is left.
  */
 const findGlowingRun = (threads, glowId, litThread = null) => {
-    const running = threads.filter((thread) => thread.status !== THREAD_STATUS_DONE && !thread.isKilled);
-    const isGlowing = (thread) =>
-        thread.topBlock === glowId || thread.target.blocks.getTopLevelScript(thread.blockGlowInFrame) === glowId;
-    const lit = running.includes(litThread) ? litThread : null;
+    const running = threads.filter(isRunning);
+    const isGlowing = (thread) => thread.topBlock === glowId || glowIdOf(thread) === glowId;
+    const isStartedOver = (thread) => thread.topBlock === litThread.topBlock && thread.target === litThread.target;
+    const lit = running.includes(litThread) ? litThread : (litThread && running.find(isStartedOver)) || null;
     if (lit && isGlowing(lit)) return lit;
     return running.find(isGlowing) || lit;
+};
+
+/**
+ * The script a run has gone into, when the glow it lit goes off. A script that glows already (another
+ * run is in the same method) sends no SCRIPT_GLOW_ON for this run (Issue #4829).
+ * @param {?object} litThread - The thread that lit the glow.
+ * @param {string} glowId - The id of the script whose glow went off.
+ * @returns {?string} The id of the script the run is in now, or null when the run is over.
+ */
+const nextGlowId = (litThread, glowId) => {
+    const id = litThread && isRunning(litThread) ? glowIdOf(litThread) : null;
+    return id === glowId ? null : id;
 };
 
 /**
@@ -101,7 +118,7 @@ const runScriptsInOrder = (runtime, topBlockIds, start, exists = () => true) => 
  *   nothing else of the sprite runs, so another script of the sprite keeps its question.
  * @param {object} runtime - The VM runtime.
  * @param {object} target - The sprite whose program runs.
- * @param {?string} glowId - The id of the script that glows.
+ * @param {string} glowId - The id of the script that glows.
  * @param {{wholeProgram: boolean, litThread: ?object}} options - Whether to stop the whole Japanese
  *     program, and the thread that lit the glow (see `findGlowingRun`).
  */
@@ -121,4 +138,4 @@ const stopFromToolbar = (runtime, target, glowId, { wholeProgram, litThread = nu
     if (!othersRun) runtime.stopForTarget(runTarget);
 };
 
-export { findGlowingRun, isGlowingRunGone, isScriptRunning, runScriptsInOrder, stopFromToolbar };
+export { findGlowingRun, isGlowingRunGone, isScriptRunning, nextGlowId, runScriptsInOrder, stopFromToolbar };

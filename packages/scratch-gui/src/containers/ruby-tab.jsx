@@ -179,7 +179,13 @@ import {
     loadRunCountsShown,
     saveRunCountsShown,
 } from './ruby-tab/dncl-run-counts';
-import { findGlowingRun, isGlowingRunGone, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
+import {
+    findGlowingRun,
+    isGlowingRunGone,
+    nextGlowId,
+    runScriptsInOrder,
+    stopFromToolbar,
+} from './ruby-tab/dncl-run-in-order';
 import { rewrittenJapaneseSource } from './ruby-tab/dncl-run-source';
 import { DnclRuntimeWarnings } from './ruby-tab/dncl-runtime-warnings';
 import {
@@ -743,10 +749,12 @@ const RubyTab = (props) => {
         litGlowRef.current && litGlowRef.current.id === id ? litGlowRef.current.thread : null;
 
     const handleScriptGlowOff = useCallback((data) => {
-        if (litThreadOf(data.id)) litGlowRef.current = null;
+        const litThread = litThreadOf(data.id);
+        const nextId = nextGlowId(litThread, data.id);
+        if (litThread) litGlowRef.current = nextId ? { id: nextId, thread: litThread } : null;
         if (runningBlockIdRef.current === data.id) {
             // The ref is the id last rendered: keep a glow that has come on since (Issue #4803).
-            setRunningBlockId((id) => (id === data.id ? null : id));
+            setRunningBlockId((id) => (id === data.id ? nextId : id));
             setExecutingLine(null);
             clearDecoration(executingLineDecorationRef.current);
             executingLineDecorationRef.current = null;
