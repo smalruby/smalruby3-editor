@@ -35,7 +35,7 @@ const SLOW_TESTS = {
     // Estimated from runs on a development machine.
     'test/unit/containers/ruby-tab/runtime-stop-block-click-vm.test.js': 6,
     'test/unit/containers/ruby-tab/runtime-stop-hash-key-vm.test.js': 6,
-    'test/unit/lib/ruby-roundtrip/symbol-comparison-vm.test.js': 6,
+    'test/unit/lib/ruby-roundtrip/symbol-comparison-vm.test.js': 12,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
     'test/unit/lib/dncl/dncl-python-table.test.js': 6,
     // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.

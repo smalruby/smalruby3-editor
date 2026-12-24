@@ -3,6 +3,7 @@
  * `@s == :a` lost the symbol and came back as `@s == 0` (issue #4721). A symbol is the place of its
  * name in the list `_symbols_` of the stage, so the list must have the names when the blocks run:
  * it was empty, and every symbol was 0 (`@s = :a` made `@s == :b` true).
+ * `@s.to_s` is the name of the symbol as well (issue #4740).
  */
 import VM from '@smalruby/scratch-vm';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
@@ -47,7 +48,7 @@ describe('a symbol in a comparison (#4721)', () => {
     beforeEach(async () => {
         vm = new VM();
         await vm.loadProject({
-            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
+            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1'), targetJson(false, 'Sprite2')],
             monitors: [],
             extensions: [],
             meta: { semver: '3.0.0' },
@@ -180,5 +181,280 @@ describe('a symbol in a comparison (#4721)', () => {
         await apply(code, stage);
         expect(symbols()).toEqual(['a']);
         expect(RubyGenerator.targetToCode(stage, { version: '2', withClass: true })).toBe(code);
+    });
+
+    // `@s.to_s` was the place of the name in the list (`2`), not the name
+    describe('to_s of a variable with a symbol (#4740)', () => {
+        const run = async (lines) => {
+            await apply(['when_flag_clicked do', ...lines.map((line) => `  ${line}`), 'end'].join('\n'));
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+        };
+        const value = (name) => sprite.lookupVariableByNameAndType(name, '').value;
+
+        test.each([
+            ['@s = :a\nsay(@s.to_s)'],
+            ['$s = :a\nsay($s.to_s)'],
+            ['s = :a\nsay(s.to_s)'],
+            ['@s = :a\nsay(@s.to_s == "a")'],
+            ['@s = :a\nsay(@s.to_s + "b")'],
+            ['@s = :"a b"\nsay(@s.to_s)'],
+            ['if true\n  @s = :a\nelse\n  @s = 5\nend\nsay(@s.to_s)'],
+        ])('%s comes back as it was written', async (code) => {
+            await apply(code);
+            expect(RubyGenerator.targetToCode(sprite, { version: '2' }).trim()).toBe(code);
+        });
+
+        test('it is the name when the blocks run', async () => {
+            await run([
+                '@z = :z',
+                '@s = :a',
+                'local = :b',
+                '$g = :c',
+                '@name = @s.to_s',
+                '@same = @s.to_s == "a"',
+                '@joined = @s.to_s + "!"',
+                '@of_local = local.to_s',
+                '@of_global = $g.to_s',
+                '@s = :z',
+                '@changed = @s.to_s',
+                '@fooBar = :a',
+                '@camel = @fooBar.to_s',
+                '@名前 = :a',
+                '@japanese = @名前.to_s',
+            ]);
+            expect({
+                name: value('name'),
+                same: value('same'),
+                joined: value('joined'),
+                ofLocal: value('of_local'),
+                ofGlobal: value('of_global'),
+                changed: value('changed'),
+                camel: value('camel'),
+                japanese: value('japanese'),
+            }).toEqual({
+                name: 'a',
+                same: true,
+                joined: 'a!',
+                ofLocal: 'b',
+                ofGlobal: 'c',
+                changed: 'z',
+                camel: 'a',
+                japanese: 'a',
+            });
+        }, 20000);
+
+        test('it is the name where the variable is read before the line that sets it', async () => {
+            await run(['2.times do', '  @name = @s.to_s', '  @s = :a', 'end']);
+            expect(value('name')).toBe('a');
+        }, 20000);
+
+        // The place of a symbol is a number as well, so the blocks cannot tell `5` from a symbol
+        test.each([
+            ['if', ['@x = 1', 'if @x == 2', '  @s = 5', 'else', '  @s = :a', 'end', '@s = 5 if @x == 1']],
+            ['the last line that sets it has a symbol', ['@s = 5', 'if @s == 1', '  @s = :a', 'end']],
+            ['a calculation', ['@s = 2', '@s += 3', 'if @s == 1', '  @s = :a', 'end']],
+        ])(
+            'a number stays when the variable also gets a symbol: %s',
+            async (_name, lines) => {
+                await run([...lines, '@text = @s.to_s']);
+                expect(value('text')).toBe('5');
+            },
+            20000,
+        );
+
+        // `|s|` is another `s`, but the converter reads both as one name
+        test.each([
+            ['times', ['3.times do |s|'], '0,1,2,'],
+            ['each', ['@l = [7, 8]', '@l.each do |s|'], '7,8,'],
+        ])(
+            'a block parameter of the same name as a variable with a symbol stays: %s',
+            async (_name, lines, expected) => {
+                await run(['s = :a', '@log = ""', ...lines, '  @log = @log + s.to_s + ","', 'end']);
+                expect(value('log')).toBe(expected);
+            },
+            20000,
+        );
+
+        // The editor writes the values of the variables in `def initialize` when it shows the code again:
+        // `@s = 0`, and the place of the symbol after the blocks ran
+        describe('with def initialize', () => {
+            const spriteClass = (initialize, lines) =>
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  def initialize',
+                    ...initialize.map((line) => `    ${line}`),
+                    '  end',
+                    '',
+                    '  when_flag_clicked do',
+                    ...lines.map((line) => `    ${line}`),
+                    '  end',
+                    'end',
+                ].join('\n');
+            const start = async () => {
+                vm.start();
+                vm.greenFlag();
+                await sleep(300);
+            };
+
+            test('it stays the name when the code is shown and converted again', async () => {
+                const shown = () => RubyGenerator.targetToCode(sprite, { version: '2', withClass: true });
+                await apply(spriteClass(['@s = 0', '@text = ""'], ['say(:z)', '@s = :a', '@text = @s.to_s']));
+                expect(shown()).toContain('@s = 0');
+                await apply(shown());
+                await start();
+                expect(value('text')).toBe('a');
+
+                expect(shown()).toContain('@s = 2');
+                await apply(shown());
+                await start();
+                expect(value('text')).toBe('a');
+                expect(shown()).toContain('@text = @s.to_s');
+            }, 20000);
+
+            test('a variable of the stage stays the name as well', async () => {
+                const stage = vm.runtime.getTargetForStage();
+                const shown = () => RubyGenerator.targetToCode(stage, { version: '2', withClass: true });
+                await apply('@z = :z');
+                await apply(
+                    [
+                        'class Stage < ::Smalruby3::Stage',
+                        '  when_flag_clicked do',
+                        '    $s = :a',
+                        '    $text = $s.to_s',
+                        '  end',
+                        'end',
+                    ].join('\n'),
+                    stage,
+                );
+                await start();
+                expect(shown()).toContain('$s = 2');
+                await apply(shown(), stage);
+                await start();
+                expect(stage.lookupVariableByNameAndType('text', '').value).toBe('a');
+            }, 20000);
+
+            test.each([
+                ['a number larger than the number of the symbols stays', ['@s = 5'], [], '5'],
+                [
+                    'the symbols that have no place are not counted',
+                    ['@s = 5'],
+                    ['@h = {a: 1, b: 2, c: 3, d: 4}', '@h[:e] = 5', '@x = @h[:f]'],
+                    '5',
+                ],
+                ['a number that can be a place is the name', ['@s = 1'], [], 'a'],
+                ['a string stays', ['@s = "1"'], [], '1'],
+                ['a number that a block sets stays', ['@s = 0'], ['@s = 1'], '1'],
+            ])(
+                '%s',
+                async (_name, initialize, lines, expected) => {
+                    const setSymbol = ['if @never == 1', '  @s = :a', 'end'];
+                    await apply(spriteClass(initialize, [...lines, ...setSymbol, '@text = @s.to_s']));
+                    await start();
+                    expect(value('text')).toBe(expected);
+                },
+                20000,
+            );
+        });
+
+        test('a number that the setter of attr_accessor sets stays', async () => {
+            await apply(
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  attr_accessor :s',
+                    '',
+                    '  when_flag_clicked do',
+                    '    self.s = 5',
+                    '    if @s == 1',
+                    '      @s = :a',
+                    '    end',
+                    '    @text = @s.to_s',
+                    '  end',
+                    'end',
+                ].join('\n'),
+            );
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+            expect(value('text')).toBe('5');
+        }, 20000);
+
+        test('the setter of attr_accessor sets a symbol', async () => {
+            await apply(
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  attr_accessor :s',
+                    '',
+                    '  when_flag_clicked do',
+                    '    self.s = :a',
+                    '    @text = s.to_s',
+                    '  end',
+                    'end',
+                ].join('\n'),
+            );
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+            expect(value('text')).toBe('a');
+        }, 20000);
+
+        // `self.direction = 90` is the block of the sprite, not `@direction`
+        test('a block of the sprite with the name of the variable does not change it', async () => {
+            await run(['@z = :z', '@direction = :left', 'self.direction = 90', '@text = @direction.to_s']);
+            expect(value('text')).toBe('left');
+        }, 20000);
+
+        // The methods of a module of another sprite are converted with this code, but are not in it
+        test.each([
+            ['a number that it sets stays', ['@s = 5'], ['foo', 'if @never == 1', '  @s = :a', 'end'], '@s', '5'],
+            ['a symbol that it sets is the name', ['@s = :b'], ['@z = :z', 'foo'], '@s', 'b'],
+            [
+                'a number that it sets with the setter of attr_accessor stays',
+                ['self.s = 5'],
+                ['foo', 'if @never == 1', '  @s = :a', 'end'],
+                '@s',
+                '5',
+            ],
+            ['its local is not the local of this code', ['s = 5', '@s = s.to_s'], ['s = :a', 'foo'], '@s', '5'],
+        ])(
+            'with a module of another sprite: %s',
+            async (_name, moduleLines, lines, read, expected) => {
+                const sprite2 = vm.runtime.targets.find((t) => t.getName() === 'Sprite2');
+                await apply(
+                    [
+                        'module Foo',
+                        '  def foo',
+                        ...moduleLines.map((line) => `    ${line}`),
+                        '  end',
+                        'end',
+                        '',
+                        'class Sprite2 < ::Smalruby3::Sprite',
+                        '  attr_accessor :s',
+                        '  include Foo',
+                        'end',
+                    ].join('\n'),
+                    sprite2,
+                );
+                await apply(
+                    [
+                        'class Sprite1 < ::Smalruby3::Sprite',
+                        '  attr_accessor :s',
+                        '  include Foo',
+                        '',
+                        '  when_flag_clicked do',
+                        ...lines.map((line) => `    ${line}`),
+                        `    @text = ${read}.to_s`,
+                        '  end',
+                        'end',
+                    ].join('\n'),
+                );
+                vm.start();
+                vm.greenFlag();
+                await sleep(300);
+                expect(value('text')).toBe(expected);
+            },
+            20000,
+        );
     });
 });
