@@ -133,6 +133,32 @@ describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => 
         await waitForFontSize(12);
     });
 
+    // Safari on iOS zooms the page in when a text field with letters under 16px takes the focus, and
+    // the lines are cut again. Safari has no EditContext, so Monaco types into a hidden textarea.
+    test('keeps the hidden text field of the editor at 16px, but not the text being composed', async () => {
+        await openJapaneseTab(844, 390, true);
+        await waitForFontSize(12);
+        await driver.executeScript('window.monacoEditor.updateOptions({ editContext: false });');
+        const sizes = await driver.wait(
+            () =>
+                driver.executeScript(`
+                    const field = window.monacoEditor.getDomNode().querySelector('textarea.inputarea');
+                    // Monaco writes the size of the letters inline when it draws the new textarea.
+                    if (!field || !field.style.fontSize) return null;
+                    const sizeOf = () => window.getComputedStyle(field).fontSize;
+                    const typing = sizeOf();
+                    // Monaco shows the textarea over the line with this class during a composition.
+                    field.classList.add('ime-input');
+                    const composing = sizeOf();
+                    field.classList.remove('ime-input');
+                    return { typing, composing };
+                `),
+            10000,
+            'The editor drew no hidden textarea',
+        );
+        expect(sizes).toEqual({ typing: '16px', composing: '12px' });
+    });
+
     test('leaves the letters as they are on a wide screen', async () => {
         await openJapaneseTab(1280, 800, false);
         expect((await measure()).fontSize).toBe(16);

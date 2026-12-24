@@ -48,6 +48,8 @@ const SLOW_TESTS = {
     'test/integration/dncl-leave-untouched.test.js': 45,
     // Estimated from a local run (#4802): not measured on CI yet.
     'test/integration/dncl-run-counts-tabs.test.js': 55,
+    // Estimated from a local run (#4806): not measured on CI yet.
+    'test/integration/dncl-trace-beside-editor.test.js': 35,
     'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,
