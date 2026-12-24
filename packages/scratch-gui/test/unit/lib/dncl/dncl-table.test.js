@@ -44,10 +44,14 @@ const FROM_ONE = [
     '    表示する(Tokuten[1,j])',
 ].join('\n');
 
+// The Ruby of a table of more than 10 columns is `[Array.new(12, 0)]`.
+const WIDE = ['Kion = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]', 'Kion[0,11] = 8', '表示する(Kion[0,11])'].join('\n');
+
 describe('tables of the Japanese mode', () => {
     test.each([
         ['indexes from 0', PROGRAM],
         ['indexes from 1', FROM_ONE],
+        ['more than 10 columns', WIDE],
     ])('comes back the same through the Ruby and the blocks: %s', async (_name, program) => {
         const { ruby, errors } = dnclToRuby(program);
         expect(errors).toEqual([]);

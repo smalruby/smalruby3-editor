@@ -79,6 +79,11 @@
             "title": "a table that is not made in the program is written with brackets for each index",
             "ruby": "A[0][1] = 5\nx = A[0][1]",
             "ja": "A[0][1] = 5\nx = A[0][1]"
+        },
+        {
+            "title": "the row of a wide table (`Array.new(n, 0)`) is written with its zeros",
+            "ruby": "A = [Array.new(12, 0)]\nx = A[0][11]",
+            "ja": "A = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]\nx = A[0,11]"
         }
     ],
     "errors": [

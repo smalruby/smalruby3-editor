@@ -77,6 +77,9 @@ const setupTranslations = () => {
     }
 };
 
+// The extension of each runtime, for `tableSizeOf`.
+const instances = new WeakMap();
+
 /**
  * The console: `表示する` (print a line) and `入力する` (take an answer) of the
  * Japanese mode (docs/dncl/design.md, chapter 5). The only extension the
@@ -86,9 +89,6 @@ const setupTranslations = () => {
  * so the questions of both wait in the one queue, and the GUI answers them in
  * the console while it is shown (on the stage otherwise).
  */
-// The extension of each runtime, for `tableSizeOf`.
-const instances = new WeakMap();
-
 class SmalrubyConsoleBlocks {
     static get EXTENSION_ID() {
         return 'smalrubyConsole';

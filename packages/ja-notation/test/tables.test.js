@@ -36,6 +36,19 @@ describe('tables: written Japanese', () => {
     data.write.forEach(({ title, ruby, ja }) => {
         test(title, async () => assertJa(ruby, ja, await prism()));
     });
+
+    // The Japanese has no words for these: only a row of 0 of a number that is written is its zeros.
+    ['[Array.new(n, 0)]', '[Array.new(3, 1)]', '[Array.new(3)]', '[Array.new(0, 0)]', '[Array.new(1001, 0)]'].forEach(
+        (row) => {
+            test(`${row} is not written`, async () => {
+                const { errors } = rubyToJa(`n = 3\nA = ${row}`, { parse: await prism() });
+                assert.deepEqual(
+                    errors.map(({ code, name }) => [code, name]),
+                    [['unknown-command', 'new']],
+                );
+            });
+        },
+    );
 });
 
 describe('tables: errors', () => {
