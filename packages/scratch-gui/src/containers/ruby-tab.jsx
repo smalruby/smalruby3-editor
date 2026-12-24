@@ -56,7 +56,7 @@ import { NIL_PLACEMENT_ERROR_ID } from '../lib/dncl/dncl-nil-placement';
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
-import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
+import { rubyAfterRun, rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
@@ -189,6 +189,7 @@ import FuriganaRenderer from './ruby-tab/furigana-renderer';
 import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import styles from './ruby-tab/ruby-tab.css';
+import { useConsoleRubyRefresh } from './ruby-tab/use-console-ruby-refresh';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
 const languageBandMessages = defineMessages({
@@ -1397,7 +1398,7 @@ const RubyTab = (props) => {
                 } else {
                     // Switching to Ruby: convert DNCL → Ruby
                     const currentDncl = model.getValue();
-                    const ruby = rubyForLeavingDncl(currentDncl, rubyCodeCodeRef.current);
+                    const ruby = rubyForLeavingDncl(currentDncl, rubyCodeCodeRef.current, rubyCodeTargetRef.current);
                     dnclSourceMapRef.current = null;
                     monacoRef.current.editor.setModelLanguage(model, 'smalruby');
                     model.setValue(ruby);
@@ -1863,11 +1864,11 @@ const RubyTab = (props) => {
                     // updates via @monaco-editor/react may not take effect
                     // reliably within the same callback.
                     // The Japanese tab keeps the scripts in the written order (issue #2550).
-                    const regenerated = RubyGenerator.targetToCode(vm.editingTarget, {
+                    const regenerated = rubyAfterRun(vm.editingTarget, code, {
                         version: rubyVersion,
-                        keepScriptOrder: dnclModeRef.current,
+                        isJapanese: dnclModeRef.current,
                     });
-                    if (editorRef.current && regenerated !== code) {
+                    if (editorRef.current && regenerated !== null) {
                         // Remember cursor content to restore position after setValue
                         const cursorLine = editorRef.current.getPosition().lineNumber;
                         const cursorContent = editorRef.current.getModel().getLineContent(cursorLine).trim();
@@ -2190,6 +2191,14 @@ const RubyTab = (props) => {
     useEffect(() => {
         if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
     }, [activeTabIndex]);
+    // `puts` / `gets` turn into the console when the extension is added (issue #2378).
+    useConsoleRubyRefresh({
+        vm,
+        active: activeTabIndex === RUBY_TAB_INDEX && !dnclMode && !rubyCode.modified,
+        onRefresh: () => {
+            if (vm.editingTarget) updateRubyCodeTargetState(vm.editingTarget, rubyVersion);
+        },
+    });
     // A lesson that does not allow Japanese gives the stage back too, even when it starts in the
     // Code tab of the Japanese mode (the console shown there would hide the stage of the lesson).
     useEffect(() => {
@@ -2223,8 +2232,15 @@ const RubyTab = (props) => {
         if (dnclEditErrorRef.current && !targetChanged && !rubyChanged) return;
         // Only sync when the Ruby code changed externally (e.g., from blocks)
         // not from our own editor change (which already sets dnclDisplayCode)
+        const japanese = editorRef.current.getValue();
+        let editorRuby = dnclToRuby(japanese).ruby;
+        if (rubyCodeStr && editorRuby !== rubyCodeStr) {
+            // The Ruby of the blocks writes the console as `puts`, the Ruby of the editor as `console.puts`.
+            const bareRuby = rubyForLeavingDncl(japanese, null, rubyCodeTargetRef.current);
+            if (bareRuby === rubyCodeStr) editorRuby = bareRuby;
+        }
         const text = japaneseTextForRuby({
-            editorRuby: dnclToRuby(editorRef.current.getValue()).ruby,
+            editorRuby,
             ruby: rubyCodeStr,
             targetChanged,
             toJapanese: (code) =>

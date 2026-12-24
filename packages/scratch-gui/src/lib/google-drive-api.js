@@ -15,7 +15,8 @@ import { loadAllGoogleScripts } from './google-script-loader';
 // - Uploading new files to Google Drive
 // Note: 'generative-language' scope for Gemini AI was previously planned but is no longer
 //       needed. Rubytee (AI assistant) now uses Anthropic Claude via a relay server.
-const SCOPES = ['https://www.googleapis.com/auth/drive.file'].join(' ');
+export const DRIVE_SCOPE_LIST = ['https://www.googleapis.com/auth/drive.file'];
+const SCOPES = DRIVE_SCOPE_LIST.join(' ');
 
 // Discovery docs for Google Drive API
 const DISCOVERY_DOCS = ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'];
