@@ -142,6 +142,7 @@ test/unit/*
 !test/unit/smalruby_migration.js
 !test/unit/smalruby_runtime_checks.js
 !test/unit/smalruby_runtime_checks_snapshot.js
+!test/unit/smalruby_block_click_threads.js
 !test/unit/smalruby_ran_blocks.js
 !test/unit/smalruby_step_run.js
 

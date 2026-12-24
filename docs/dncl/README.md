@@ -528,6 +528,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   緑の旗はほかのスプライトの「緑の旗が押されたとき」も動かすので、そこでの違反（無いスプライトへの `create_clone`・
   受け手の無いメッセージなど）を、どのタブでも、編集中のスプライトのプログラムのあるなしによらず行番号なしで出す
   （`dncl-green-flag.js` の `japaneseRunStart`）。実行ボタンは、動かすものが無ければ「実行できません」を出してチェックを入れない。
+  日本語タブで始めた実行が動いているあいだに、コードのタブで押したブロックの違反では止めず、コンソールに「〜続けます。」と出す（もとの作品も動き続ける）。
   日本語タブ以外の緑の旗（ブロックを作り直さない）は、同じスプライトで最後に日本語からブロックを作ったとき
   （日本語タブでの実行か、日本語タブを離れるときの変換。どちらもブロックの id が新しくなる）の対応で行を求め、
   その対応が無いか、そのあとで足したブロックで行が見つからなければ、行番号なしで出す。
@@ -571,7 +572,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
-| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる。`setStopOnViolation(predicate)` で、predicate が受けた違反で全部のスクリプトを止める（ルビーのタブ・日本語のタブで始めた実行。`disable` で切れる） |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる。`setStopOnViolation(predicate)` で、predicate が受けた違反で全部のスクリプトを止める（ルビーのタブ・日本語のタブで始めた実行。`disable` で切れる）。コードのタブで押したブロックのスクリプト（`src/smalruby/block-click-threads.js` の印 `startedByBlockClick`）の違反では、predicate に聞かずに続ける |
 | `packages/scratch-vm/src/smalruby/runtime-checks/snapshot.js` | 違反したときの値の写し `takeSnapshot`（ブロックが読んだ変数・リスト・引数と、呼び出し元のカスタムブロック）。違反のイベントの `snapshot()` が呼ばれたときだけ集める（ルビータブの「そのときの値」。日本語モードは使わない） |
 | `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
 

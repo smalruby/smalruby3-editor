@@ -33,6 +33,8 @@ scratch-vm の **upstream ファイルに埋め込んだ Smalruby マーカー**
 | `src/extension-support/extension-manager.js` | builtin extension entries | `builtinExtensions` オブジェクトリテラル内の直書き 2 行（`meshV2` / `smalrubotS1`）。新規拡張はこの形式ではなく `smalruby-extensions.js` 経由で登録する（`.claude/rules/scratch-vm/development.md`） |
 | `src/engine/sequencer.js` | step run | `stepThread` の各ブロックの前で、ルビータブの「1 行ずつ」（`src/smalruby/step-run/`）が `runtime._smalrubyStepRun.beforeBlock` で止めるかを聞く。止めるときはブロックを動かさずに `STATUS_YIELD_TICK` で譲る。1 行ずつを使っていないあいだは `active` が false で、何もしない |
 | `src/engine/sequencer.js` | ran blocks | `stepThread` で各ブロックを動かす前（step run が止めなかったとき）に、`runtime._smalrubyRanBlock(thread, blockId)` があれば呼ぶ。ルビータブの「動いている行」（scratch-gui の `ruby-running-lines.js`）が、そのフレームで動いたブロック（速いループの中の行）を光らせるのに使う。ルビーの行を光らせているあいだだけ付き、無ければ何もしない |
+| `src/engine/blocks.js` | block click threads | ブロックのクリックの `toggleScript` に `blockClick: true` を足す。ルビー・日本語のタブの実行も `stackClick: true` で始めるので、それだけではクリックと見分けられない |
+| `src/engine/runtime.js` | block click threads | `_pushThread` と `_restartThread` で、スレッドに `startedByBlockClick`（クリックで始めたか、クリックで始めたスクリプトが始めたか）を付ける（import と合わせて**同名マーカー 3 ペア**）。ルビー・日本語のタブで始めた実行の違反で止める決まり（`src/smalruby/runtime-checks/`）が、コードのタブで押したブロックを除くのに使う |
 
 ## 関連ファイル
 
@@ -46,4 +48,6 @@ scratch-vm の **upstream ファイルに埋め込んだ Smalruby マーカー**
 - `test/unit/util_cors-proxy-url.js` — cors-proxy-url.js のテスト
 - `src/smalruby/step-run/index.js` — sequencer.js の step run マーカーから参照（止める・1 行進める・つづける）
 - `test/unit/smalruby_step_run.js` — step run のテスト
+- `src/smalruby/block-click-threads.js` — runtime.js の block click threads マーカーから参照
+- `test/unit/smalruby_block_click_threads.js` — block click threads のテスト
 - `test/unit/smalruby_ran_blocks.js` — ran blocks のテスト
