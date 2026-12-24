@@ -170,7 +170,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/blocks.js` | DNCL mathop menu import | 日本語モードの「数学の関数」のメニューを絞るモジュールの import (issue #2640) |
 | `src/lib/blocks.js` | DNCL mathop menu | `operator_mathop` の `init` をラップし、日本語モードのあいだはメニューを開いたときの選択肢を絶対値・切り下げ・切り上げ・平方根に絞る。値の検査と表示は全部の選択肢のまま (issue #2640) |
 | `src/lib/blocks.js` | DNCL variable menu import | 日本語モードの変数・リストの選択のメニューを絞るモジュールの import (issue #3540) |
-| `src/lib/blocks.js` | DNCL variable menu | `FieldVariable` の `getOptions`（▼）と `data_variable` / `data_listcontents` の右クリックのメニューをラップし、日本語モードでスプライトを編集しているあいだはステージの変数・リストを外す。ブロックがいま選んでいるものは▼に残す (issue #3540) |
+| `src/lib/blocks.js` | DNCL variable menu | `FieldVariable` の `getOptions`（▼）・`FieldDropdown` の `getOptions`（甲子園のブロックの変数・リストの▼だけ）と `data_variable` / `data_listcontents` の右クリックのメニューをラップし、日本語モードでスプライトを編集しているあいだはステージの変数・リストを外す。ブロックがいま選んでいるものは▼に残す (issue #3540) |
 | `src/containers/question.jsx` | IME composition guard | 「聞いて待つ」の回答欄で IME 変換確定の Enter が送信にならないようにする (issue #1167) |
 | `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真で範囲の選択肢を出すとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（メッセージは全体のまま。日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |

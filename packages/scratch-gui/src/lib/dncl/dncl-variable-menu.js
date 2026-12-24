@@ -4,7 +4,8 @@ import { spriteOnlyWorkspace } from './dncl-variables-category';
 /**
  * The Japanese does not write the stage variables / lists (`$a`, docs/dncl/design.md, "ステージの変数は書かない"),
  * so in the Japanese mode the menus that choose the variable / list of a block do not have them (#3540):
- * the ▼ of the commands (set / change / add to list ...) and the context menu of the reporters.
+ * the ▼ of the commands (set / change / add to list ...), the ▼ of the koshien blocks that save to a
+ * list, and the context menu of the reporters.
  * The palette is narrowed by ./dncl-variables-category.js.
  */
 let narrowed = false;
@@ -30,6 +31,8 @@ const isNarrowing = () => {
 
 const INSTALLED = Symbol('smalrubyDnclVariableMenu');
 
+const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
 /**
  * Leave the stage variables / lists out of the options of a ▼. The one the block has now stays, so
  * the block is not changed silently (docs/dncl/policy.md). Messages also belong to the stage, but
@@ -49,20 +52,43 @@ const withoutStageVariables = (field, options) => {
     });
 };
 
+// The fields of the koshien blocks that choose a variable / list, and the type of what they choose
+// (the menus `variableNames` / `listNames` of scratch-vm/src/extensions/koshien).
+const KOSHIEN_NAME_FIELDS = { EXCEPT_CELLS: 'list', RESULT: 'list', MAP: '' };
+
 /**
- * Narrow the ▼. scratch-blocks registers its own variable field when a workspace is injected; it
- * extends FieldVariable and does not override `getOptions`, so this covers it too.
- * Only the menu that opens is narrowed (`getOptions(false)`); the cached options keep every choice.
- * @param {Function} FieldVariable - ScratchBlocks.FieldVariable.
+ * Leave the stage variables / lists out of the ▼ of a koshien block, which chooses by the name and
+ * not by the id. As above, the one the block has now stays. The other dropdowns are not changed.
+ * @param {object} field - The FieldDropdown.
+ * @param {Array.<Array>} options - The options of the dropdown (`[label, name]`).
+ * @returns {Array.<Array>} The options kept.
  */
-const installFieldMenu = (FieldVariable) => {
-    if (!FieldVariable || FieldVariable.prototype[INSTALLED]) return;
-    const getOptions = FieldVariable.prototype.getOptions;
-    FieldVariable.prototype.getOptions = function (useCache) {
+const withoutStageNames = (field, options) => {
+    const block = field.getSourceBlock();
+    if (!block || !block.type.startsWith('koshien_') || !hasOwn(KOSHIEN_NAME_FIELDS, field.name)) {
+        return options;
+    }
+    const names = editingVm.editingTarget.getAllVariableNamesInScopeByType(KOSHIEN_NAME_FIELDS[field.name], true);
+    // ' ' is "not chosen".
+    return options.filter(([, name]) => name === ' ' || name === field.getValue() || names.includes(name));
+};
+
+/**
+ * Narrow the ▼. scratch-blocks registers its own fields when a workspace is injected; they extend
+ * these classes and do not override `getOptions`, so this covers them too.
+ * Only the menu that opens is narrowed (`getOptions(false)`); the cached options keep every choice.
+ * @param {Function} FieldClass - ScratchBlocks.FieldVariable / FieldDropdown.
+ * @param {function(object, Array.<Array>): Array.<Array>} narrow - Gives the options kept.
+ */
+const installFieldMenu = (FieldClass, narrow) => {
+    // FieldVariable extends FieldDropdown, so only the mark of the class itself counts.
+    if (!FieldClass || hasOwn(FieldClass.prototype, INSTALLED)) return;
+    const getOptions = FieldClass.prototype.getOptions;
+    FieldClass.prototype.getOptions = function (useCache) {
         const options = getOptions.call(this, useCache);
-        return isNarrowing() && !useCache ? withoutStageVariables(this, options) : options;
+        return isNarrowing() && !useCache ? narrow(this, options) : options;
     };
-    FieldVariable.prototype[INSTALLED] = true;
+    FieldClass.prototype[INSTALLED] = true;
 };
 
 /**
@@ -99,7 +125,8 @@ const installContextMenu = (definition) => {
  */
 const installDnclVariableMenu = (ScratchBlocks, vm) => {
     editingVm = vm;
-    installFieldMenu(ScratchBlocks.FieldVariable);
+    installFieldMenu(ScratchBlocks.FieldVariable, withoutStageVariables);
+    installFieldMenu(ScratchBlocks.FieldDropdown, withoutStageNames);
     installContextMenu(ScratchBlocks.Blocks.data_variable);
     installContextMenu(ScratchBlocks.Blocks.data_listcontents);
 };

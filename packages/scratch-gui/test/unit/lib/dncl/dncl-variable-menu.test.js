@@ -21,7 +21,10 @@ const VARIABLES = [
 
 const COMMANDS = [ScratchBlocks.RENAME_VARIABLE_ID, ScratchBlocks.DELETE_VARIABLE_ID];
 
-const vmEditing = (isStage) => ({ editingTarget: { isStage } });
+const namesOf = (type, skipStage) =>
+    VARIABLES.filter((variable) => variable[1] === type && (variable[3] || !skipStage)).map(([name]) => name);
+
+const vmEditing = (isStage) => ({ editingTarget: { isStage, getAllVariableNamesInScopeByType: namesOf } });
 
 const makeBlock = (opcode, fieldName, id) => {
     const workspace = new ScratchBlocks.Workspace();
@@ -128,6 +131,73 @@ describe('the context menu of the variable / list reporter (#3540)', () => {
         expect(contextMenu(block).map((option) => option.text)).toEqual(['stage list']);
         setDnclVariableMenuNarrowed(true);
         expect(contextMenu(block)).toEqual([]);
+    });
+});
+
+// The koshien blocks choose a variable / list by its name, from a menu of the extension.
+describe('the ▼ of a koshien block (#3540)', () => {
+    const defineKoshienBlock = (opcode, args0) => {
+        ScratchBlocks.Blocks[opcode] = {
+            init() {
+                this.jsonInit({ message0: args0.map((arg, index) => `%${index + 1}`).join(' '), args0 });
+            },
+        };
+    };
+    const nameField = (name, type) => ({
+        type: 'field_dropdown',
+        name,
+        options: () => [' ', ...namesOf(type)].map((option) => [option, option]),
+    });
+    const values = (field) => field.getOptions(false).map((option) => option[1]);
+
+    beforeAll(() => {
+        defineKoshienBlock('koshien_calcRoute', [nameField('EXCEPT_CELLS', 'list'), nameField('RESULT', 'list')]);
+        defineKoshienBlock('koshien_mapFrom', [nameField('MAP', '')]);
+        defineKoshienBlock('other_block', [nameField('RESULT', 'list')]);
+    });
+    afterAll(() => {
+        ['koshien_calcRoute', 'koshien_mapFrom', 'other_block'].forEach((opcode) => {
+            delete ScratchBlocks.Blocks[opcode];
+        });
+    });
+
+    const koshienField = (opcode, name) => new ScratchBlocks.Workspace().newBlock(opcode).getField(name);
+
+    test('has the stage lists outside the Japanese mode', () => {
+        expect(values(koshienField('koshien_calcRoute', 'RESULT'))).toEqual([' ', 'stage list', 'A']);
+    });
+
+    test.each(['EXCEPT_CELLS', 'RESULT'])('has only the lists of the sprite in the Japanese mode (%s)', (name) => {
+        const field = koshienField('koshien_calcRoute', name);
+        setDnclVariableMenuNarrowed(true);
+        expect(values(field)).toEqual([' ', 'A']);
+    });
+
+    test('has only the variables of the sprite in the Japanese mode', () => {
+        const field = koshienField('koshien_mapFrom', 'MAP');
+        setDnclVariableMenuNarrowed(true);
+        expect(values(field)).toEqual([' ', 'x', 'y']);
+    });
+
+    test('loads a block with a stage list in the Japanese mode, and keeps it in the menu', () => {
+        setDnclVariableMenuNarrowed(true);
+        const field = koshienField('koshien_calcRoute', 'RESULT');
+        field.loadState('stage list');
+        expect(field.getValue()).toBe('stage list');
+        expect(values(field)).toEqual([' ', 'stage list', 'A']);
+    });
+
+    test('is not narrowed while the stage is edited', () => {
+        const field = koshienField('koshien_calcRoute', 'RESULT');
+        installDnclVariableMenu(ScratchBlocks, vmEditing(true));
+        setDnclVariableMenuNarrowed(true);
+        expect(values(field)).toEqual([' ', 'stage list', 'A']);
+    });
+
+    test('the menus of the other blocks are not touched', () => {
+        const field = koshienField('other_block', 'RESULT');
+        setDnclVariableMenuNarrowed(true);
+        expect(values(field)).toEqual([' ', 'stage list', 'A']);
     });
 });
 
