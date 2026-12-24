@@ -57,7 +57,7 @@ CDK のコンテキストキャッシュファイル `cdk.context.json` は **�
 | 環境 | いつ出るか | 誰が |
 |---|---|---|
 | stg | PR に **`deploy-stg` ラベル**を付けたとき / develop への push / 手動起動 | 自動（ラベルは人間か worker が付ける） |
-| prod | **develop へのマージ（push）で、stg が成功したあと**。prod との差分があるプロジェクトだけ | 自動 |
+| prod | **develop へのマージ（push）で、stg が成功したあと**。prod との差分があるプロジェクトだけ。授業で使う infra は授業の時間の外（`docs/infra-deploy/README.md` の「授業の時間」） | 自動 |
 | prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | **人間**が `Deploy Infra` を手で起動し（`projects=<1 つ>`・`allow_risky_prod=true`）、要約の差分を読んで Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。手元からの `cdk deploy` は予備 |
 
 - prod のジョブは `cdk diff` を取り、**リソースの削除（`[-] AWS::...`）や置き換え（replacement）が
@@ -108,7 +108,7 @@ stg に無いのでプレビューで確認できず、マージしても prod �
 3. infra の PR は **develop 宛て**で、本文は **`Refs #<infra の Issue>`**（`Closes` にしない。
    マージ時点ではまだ prod に出ていないため）。確認は Lambda の unit test と、必要なら
    `deploy-stg` ラベルで stg に出して integration test。
-4. **マージ → stg → prod が自動で走り、prod に出たら workflow が infra の Issue を閉じる** →
+4. **マージ → stg → prod が自動で走り（授業で使う infra の prod は授業の時間の外）、prod に出たら workflow が infra の Issue を閉じる** →
    GUI の Issue が動き出す（autopilot は 🧱 infra の依存を「GitHub で closed」になるまで待つ）。
    prod を待つのは、GUI が develop から本番（smalruby.app）へ出たときに API が無い状態を作らないため。
 5. GUI は**ブランチプレビューで確認**する（stg の API がもうある。確かめる前に下の
