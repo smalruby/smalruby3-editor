@@ -543,7 +543,7 @@ const isListOfProjectFilled = function (converter, scope, name) {
     );
     if (!list) return false;
     if (Array.isArray(list.value) && list.value.length > 0) return true;
-    const targets = (scope === 'global' && converter.vm.runtime.targets) || [owner];
+    const targets = (scope === 'global' && converter.vm && converter.vm.runtime.targets) || [owner];
     return targets.some((target) =>
         Object.values(target.blocks._blocks).some(
             ({ opcode, fields }) =>

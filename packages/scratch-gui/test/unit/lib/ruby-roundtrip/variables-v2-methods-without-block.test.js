@@ -57,6 +57,8 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
         'X.sort!',
         '(X).clear',
     ];
+    // The methods of a number became a block of an empty variable (0) or of the items in one text.
+    const NUMBER_LINES = ['say(X.to_i)', 'say(X.round)', 'say(X.abs)', 'say(X.floor)', 'say(X.ceil)'];
     const ARRAY_LINES = [
         'X.delete(1)',
         'X.delete(:a)',
@@ -72,13 +74,19 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
     ];
     const casesOf = (lines) => NAMES.flatMap((name) => lines.map((line) => [name, line.replace(/X/g, name)]));
 
-    test.each(casesOf(HASH_LINES))('a hash %s: %s is a wrong instruction', async (name, line) => {
-        await expectWrongInstruction([`${name} = {a: 1}`, line]);
-    });
+    test.each(casesOf([...HASH_LINES, ...NUMBER_LINES]))(
+        'a hash %s: %s is a wrong instruction',
+        async (name, line) => {
+            await expectWrongInstruction([`${name} = {a: 1}`, line]);
+        },
+    );
 
-    test.each(casesOf(ARRAY_LINES))('an array %s: %s is a wrong instruction', async (name, line) => {
-        await expectWrongInstruction([`${name} = [1, 2]`, line]);
-    });
+    test.each(casesOf([...ARRAY_LINES, ...NUMBER_LINES]))(
+        'an array %s: %s is a wrong instruction',
+        async (name, line) => {
+            await expectWrongInstruction([`${name} = [1, 2]`, line]);
+        },
+    );
 
     test('an empty hash with only a method of a list is still a hash', async () => {
         await expectWrongInstruction(['@h = {}', '@h.push(1)']);
@@ -134,6 +142,9 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
         ['methods of an array', ['@x = [1, 2]', '@x.push(3)', '@x.sort', '@x.reverse', '@x.join(",")', '@x.clear']],
         ['methods of a string', ['@x = "abc"', '@x.upcase', '@x.gsub!("a", "b")', '@x.delete("a")']],
         ['an item of an array', ['@x = [1, 2]', '@x[0].upcase', '@x[0].delete("1")']],
+        ['an item of an array as a number', ['@x = [1, 2]', 'say(@x[0].to_i)', 'say(@x.first.abs)']],
+        ['the value of a hash as a number', ['@x = {a: 1}', 'say(@x[:a].to_i)', 'say(@x.length.abs)']],
+        ['methods of a number', ['@x = 1.5', 'say(@x.to_i)', 'say(@x.round)', 'say(@x.abs)']],
         ['emptying a hash with `{}`', ['@x = {a: 1}', '@x = {}']],
         ['the values of a hash', ['@x = {a: 1}', 'say(@x.values.first)', 'say(@x.keys.join(","))']],
         ['a block parameter named like an array', ['x = ["a"]', '@y = ["b"]', '@y.each do |x|', '  x.upcase', 'end']],

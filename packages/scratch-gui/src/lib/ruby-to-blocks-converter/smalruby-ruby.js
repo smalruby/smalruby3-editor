@@ -109,6 +109,15 @@ const SmalrubyRubyConverter = {
             if (!ARRAY_METHODS.has(method)) rejectArrayReceiver(converter);
         };
 
+        // The methods of a number are blocks of the operators, tried after this: with a hash or an array they
+        // were 0, or a number made of all the items, without saying so.
+        ['to_i', 'round', 'abs', 'floor', 'ceil'].forEach((method) => {
+            converter.registerOnSend(['block', 'variable'], method, 0, ({ receiver }) => {
+                rejectHashOrArray(method, receiver);
+                return null;
+            });
+        });
+
         const registerStringMethod = (method, numArgs) => {
             if (method.endsWith('!')) {
                 converter.registerOnSend(['variable'], method, numArgs, (params) => {
