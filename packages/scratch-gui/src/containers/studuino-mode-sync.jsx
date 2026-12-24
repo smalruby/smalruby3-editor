@@ -3,6 +3,9 @@
 //     作品を読みこんだとき（PROJECT_LOADED。新規も含む）に読み直す。
 //   - 読みこんだ作品が Studuino モードなのにアーテックロボの拡張機能を読みこんでいないときは読みこむ
 //     （拡張機能のメニューが出ないと、モードから出られないため）。
+//   - Studuino モードになったとき、通常モード（つないで動かす）がポートを開いていれば閉じる（#4539）。書きこみが同じ
+//     ポートを開くため。メニュー・レッスンのガード・すべて消して切り替える・Studuino モードの作品を開く、のどの道も
+//     ここを通るので、1 か所でふさぐ。
 import {
     getStuduinoSettings,
     setStuduinoSettings,
@@ -12,7 +15,7 @@ import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
 import { connect } from 'react-redux';
 import log from '../lib/log';
-import { isStuduinoModeSettings, STUDUINO_EXTENSION_ID } from '../lib/studuino-mode';
+import { closeNormalModePort, isStuduinoModeSettings, STUDUINO_EXTENSION_ID } from '../lib/studuino-mode';
 import {
     getStuduinoPendingSettings,
     openStuduinoPortSettings,
@@ -45,6 +48,11 @@ const StuduinoModeSync = ({ onSettings, onPendingApplied, pendingSettings, vm })
         const sync = () => {
             const settings = getStuduinoSettings(vm.runtime);
             onSettings(settings);
+            if (isStuduinoModeSettings(settings)) {
+                closeNormalModePort(vm).catch((e) => {
+                    log.error('Failed to close the port of the normal mode:', e);
+                });
+            }
             return settings;
         };
         const handleLoaded = () => {
@@ -90,4 +98,5 @@ const mapDispatchToProps = (dispatch) => ({
     },
 });
 
+export { StuduinoModeSync };
 export default connect(mapStateToProps, mapDispatchToProps)(StuduinoModeSync);

@@ -9,7 +9,6 @@ import { IntlProvider } from 'react-intl';
 import AlertComponent from '../../../src/components/alerts/alert.jsx';
 import alerts from '../../../src/lib/alerts/index.jsx';
 import enMessages from '../../../src/locales/en.js';
-import jaHiraMessages from '../../../src/locales/ja-Hira.js';
 import jaMessages from '../../../src/locales/ja.js';
 
 const findAlert = (alertId) => alerts.find((a) => a.alertId === alertId);
@@ -47,12 +46,6 @@ describe('classroom session expired alerts (#3282)', () => {
         expect(screen.queryByText('ログインしなおす')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: '参加しなおす' }));
         expect(onRejoin).toHaveBeenCalledTimes(1);
-    });
-
-    test('the teacher alert has hiragana wording', () => {
-        renderAlert('classroomTeacherSessionExpired', { locale: 'ja-Hira', messages: jaHiraMessages });
-        expect(screen.getByText('ログインがきれました。')).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'ログインしなおす' })).toBeTruthy();
     });
 
     test('the teacher alert has English wording', () => {

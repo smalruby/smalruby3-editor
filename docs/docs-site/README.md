@@ -16,8 +16,8 @@
     node だけで動く（`marked` も node_modules も要らない）。ルートの `npm run lint`（`lint:guide`）でも流れる。
   - **CI の unit テスト**（`packages/scratch-gui/test/unit/guide-pages.test.js`）が `guide/src/build.mjs --check` を呼び、
     ページを丸ごと作り直して比べる（`build.mjs` の変更・リンクの先のファイルが消えたことも捕まえる）。
-  - `ci-cd.yml` は `docs/**` だけを変えた PR では動かない（paths-ignore）。原本だけを直した PR は unit テストが流れないので、
-    フックの検査が頼り。
+  - `ci-cd.yml` は `docs/**` だけを変えた PR では動かない（paths-ignore）。原本だけを直した PR は unit テストが流れないが、
+    どの PR でも動く `repo-checks.yml` が `npm run lint:guide` を流すので、フックを飛ばしたコミットもそこで止まる。
 - 変換は `marked`（scratch-gui の依存にあるもの）で行う。原本の `# 見出し`（h1）は使わず、ページの題名に置きかえる。
 
 ## 公開しているページ
@@ -64,7 +64,7 @@
 | ファイル | 役割 |
 |---|---|
 | `guide/src/build.mjs` | `docs/` の原本から公開のページを作る（`--check` で確かめる） |
-| `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと `npm run lint:guide`） |
+| `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと、`repo-checks.yml` が流す `npm run lint:guide`） |
 | `guide/index.html`・`guide/<dir>/index.html` | 作ったもの。smalruby.app の `/guide/` に出る |
 | `packages/scratch-gui/webpack.config.js`（マーカー `guide pages`） | `guide/` を `guide/` へコピーし、GTM を差しこむ（`guide/src/` は出さない） |
 | `packages/scratch-gui/test/unit/guide-pages.test.js` | ページが原本から作られていること・見た目・題名・リンクの付けかえを確かめる |

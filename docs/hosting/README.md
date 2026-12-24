@@ -156,7 +156,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 **出し方**（削除・置き換えを含むので `Deploy Infra` は prod で止まる。人間が承認つきの手動起動で出す）:
 
 1. stg は develop へのマージで `Deploy Infra` が出す（stg は削除・置き換えでも止まらない）。出たら、各スタックのカスタムドメインに `curl -sI` して応答があること、`aws acm list-certificates` で新しい証明書が `ISSUED` で `InUse` なことを確かめる。
-2. prod は **21:00〜翌 7:00** に、**1 スタックずつ** `Deploy Infra` を手で起動する（`projects=<1 つ>`・`allow_risky_prod=true`）。要約の `cdk diff` が上の差分だけなことを確かめてから Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。mesh-v2 を含むので、平日の日中は develop へマージしない。
+2. prod は **21:00〜翌 7:00** に、**1 スタックずつ** `Deploy Infra` を手で起動する（`projects=<1 つ>`・`allow_risky_prod=true`）。要約の `cdk diff` が上の差分だけなことを確かめてから Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。
 3. 1 スタック出すたびに、そのカスタムドメインが応答すること（mesh-v2 は `dig graphql.api.smalruby.app A +short` と、エディタでメッシュにつながること）を確かめてから次へ進む。
 4. 古い証明書は、置き換えの最後の片付けで消える。API Gateway が古い証明書を手放す前だと「in use」で消せないことがある。片付けの失敗ではスタックは戻らず `UPDATE_COMPLETE` になるので、少し待ってから `aws acm list-certificates` で `InUse` でない古い証明書を確かめ、ACM から手で消す。
 5. smalruby-api の prod（`api.smalruby.app`）は import しているので、CDK はレコードも証明書も持たない。差分は出ない。
@@ -260,6 +260,27 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 - 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
 - 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
 
+## 本番へ出す時間
+
+`CI/CD` の `build-and-deploy` は、本番（S3）へ上げる直前に `scripts/release-gate.mjs --window` で時刻を見て、
+授業の時間（repo の Variables の `CLASS_HOURS`。既定 `mon-fri 08:00-17:00`・日本時間）には上げない
+（`docs/adr/0011-deploy-to-production-outside-class-hours.ja.md`）。
+
+- 授業の時間に develop へマージしたとき: ビルドだけして、ジョブの要約に「マージしたが、まだ出していない」と書く。
+- 定期実行（`release-gate` のジョブ。1 時間に 4 回頼むが、GitHub が間引くので数時間あくことがある）: 授業の時間の外なら、本番の `version.json` の `commitId` と develop の最新の差を
+  `release-gate.mjs` で分け、エディタが変わる変更があるときだけ develop の最新をビルドして出す。無ければ何もしない。
+  先に `scripts/release-gate.test.mjs` を流すので、このテストはエディタのファイルに頼らない（落ちると定期実行が毎回止まり、本番へ出なくなる）。
+  テストが落ちたとき・`--window` が失敗したとき・出力を読めないとき（空・JSON でない・値が無い・形が違う）・変更を分けられないときは、出す側に倒さずに段を失敗で終え、
+  ログ（落ちたテストの名前と出力の末尾）・`::error`・ジョブの要約（「本番へ出す時間（定期実行）」）に
+  「定期実行の判定を止めた。… 本番は develop より古いままかもしれない」と理由を出す。定期実行の run が赤くなっていたら、この要約を見る。
+  `build-and-deploy` の「授業の時間の確認」も、`--window` が失敗したとき・出力を読めない（空を含む）ときは、本番へ出さずに `::error` に理由を出して失敗で終える。
+  エディタの `class-hours.js` と比べるテストは `scripts/release-gate-editor.test.mjs` に分け、PR の lint（`test:ci-scripts`）だけで流す。
+- 急ぐとき: 人間が `CI/CD` を develop で手動起動し、`deploy_during_class_hours` を付けると、授業の時間でも出す。
+- お昼の休みには出さない。
+- マージしたのにまだ出ていないかは、develop への push の run の要約（「本番へ出す時間」）か、本番の
+  `https://smalruby.app/version.json` の `commitId` と develop の最新を比べて見分ける（`.claude/rules/merge-and-release.md` の
+  「マージしたのに、まだ出ていないとき」）。
+
 ## キャッシュ
 
 本番（`build-and-deploy`）とブランチのプレビュー（`preview-deploy`）は、どちらも **`scripts/cache-policy.mjs`** でビルドを分けて置く（判定はこのファイルの 1 か所だけ。テストは `scripts/cache-policy.test.mjs`）。
@@ -291,7 +312,7 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 
 デプロイの前から開いていたタブ、ホーム画面に置いた iPad、キャッシュに残った古い `index.html` は、**前のビルドの名前で**
 部品（chunk・manifest・画像など）を後から読みに来る。新しいビルドに無いファイルをデプロイですぐ消すと、これが 404 になり、
-授業の途中で機能を初めて開いたときに動かない（平日のデプロイは授業の時間に重なる）。そのため CI は、置いたあとの片付けで
+授業の途中で機能を初めて開いたときに動かない（本番へは授業の時間の外に出すが、開いたままのタブは次の授業でも使われる）。そのため CI は、置いたあとの片付けで
 次のように消す（`scripts/prune-old-assets.mjs`。本番の本体・管理 SPA・プレビューで同じ決まり）:
 
 | ファイル | 新しいビルドに無いとき |

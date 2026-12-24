@@ -10,6 +10,7 @@
       <時間>/
         assignment.json
         student/worksheet.pdf  teacher/worksheet.pdf
+        student/worksheet.pptx teacher/worksheet.pptx  （files の alternates。Google スライドに直せる形）
     assignments/<単元>/v<版>/...                 版を固定（中身は最新と同じ形。変えない・消さない）
 
 - 版は単元で 1 つ。1 時間だけ直しても単元の版を上げる。
@@ -271,8 +272,8 @@ def carry_unit_files(vdir, new_vdir, unit_name, renamed):
     unit_json = read_json(os.path.join(vdir, 'unit.json'), None)
     if unit_json is None:
         return
-    for f in unit_json.get('files', []):
-        copy(os.path.join(vdir, f['file']), os.path.join(new_vdir, f['file']))
+    for p in file_paths(unit_json.get('files', [])):
+        copy(os.path.join(vdir, p), os.path.join(new_vdir, p))
     unit_json['name'] = unit_name
     unit_json['times'] = [renamed[t][1] for t in unit_json.get('times', []) if t in renamed]
     write_json(os.path.join(new_vdir, 'unit.json'), unit_json)
@@ -323,14 +324,19 @@ def update_index(dest_root, unit, version):
     })
 
 
+def file_paths(files):
+    """資料のパス（別の形 alternates の .pptx なども含む）。"""
+    return [p for f in files for p in [f['file'], *(a['file'] for a in f.get('alternates', []))]]
+
+
 def build(fixed, unit, version, out_dir):
     """v<版>/ を作る。"""
-    for f in unit['files']:
-        copy(os.path.join(out_dir, f['file']), os.path.join(fixed, f['file']))
+    for p in file_paths(unit['files']):
+        copy(os.path.join(out_dir, p), os.path.join(fixed, p))
     write_json(os.path.join(fixed, 'unit.json'), unit_meta(unit, version))
     for n, t in enumerate(unit['times'], start=1):
-        for f in t['files']:
-            copy(os.path.join(out_dir, t['name'], f['file']), os.path.join(fixed, t['name'], f['file']))
+        for p in file_paths(t['files']):
+            copy(os.path.join(out_dir, t['name'], p), os.path.join(fixed, t['name'], p))
         write_json(os.path.join(fixed, t['name'], 'assignment.json'), assignment_meta(unit, t, n, version))
 
 
