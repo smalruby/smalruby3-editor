@@ -357,4 +357,31 @@ describe('Ruby tab run button', () => {
         });
         expect(mockToolbarProps.isRunning).toBe(true);
     });
+
+    // Leaving the tab makes the blocks again, and the answer is still waited for in the method (Issue #4829).
+    test('still stops the run that waits in a method whose blocks are made again', () => {
+        const vm = renderTab();
+        const tops = { ask: 'method' };
+        const waiting = {
+            topBlock: 'main',
+            blockGlowInFrame: 'ask',
+            status: 1,
+            target: { blocks: { getTopLevelScript: (id) => tops[id] || null } },
+        };
+        vm.runtime.threads = [waiting];
+        act(() => {
+            vm.emit('SCRIPT_GLOW_ON', { id: 'method' });
+        });
+        delete tops.ask;
+        act(() => {
+            vm.runtime.emit('BEFORE_STEP');
+        });
+        expect(mockToolbarProps.isRunning).toBe(true);
+
+        waiting.isKilled = true;
+        act(() => {
+            vm.runtime.emit('BEFORE_STEP');
+        });
+        expect(mockToolbarProps.isRunning).toBe(false);
+    });
 });

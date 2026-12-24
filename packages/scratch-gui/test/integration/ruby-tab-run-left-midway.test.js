@@ -19,6 +19,10 @@ const JAPANESE_PROGRAM = [
 ].join('\n');
 const RUBY_PROGRAM = ['loop do', '  move(1)', 'end'].join('\n');
 
+// A run inside a method glows by the id of the `def`, not of the script it started from (Issue #4829).
+const METHOD_PROGRAM = ['foo', '', 'def foo', '  loop do', '    move(1)', '  end', 'end'].join('\n');
+const ASKING_METHOD_PROGRAM = ['foo', '', 'def foo', '  ask("name?")', '  move(1)', 'end'].join('\n');
+
 const JAPANESE_TAB = 'gui-tab-japanese';
 const RUBY_TAB = 'gui-tab-ruby';
 
@@ -77,6 +81,9 @@ const waitForRun = (d, running, message) =>
         message,
     );
 
+const isAsking = (d) =>
+    d.executeScript(`return Boolean(document.querySelector('[class*="question_question-input"]'))`);
+
 const load = async (d, traceShown) => {
     await loadUri(START_URI);
     await waitFor(
@@ -97,7 +104,7 @@ const load = async (d, traceShown) => {
 
 let driver;
 
-describe('The run button after leaving the tab while the program runs (Issue #4803)', () => {
+describe('The run button while the program runs (Issue #4803, #4829)', () => {
     beforeAll(async () => {
         driver = await getDriver();
     });
@@ -154,6 +161,41 @@ describe('The run button after leaving the tab while the program runs (Issue #48
         }
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await waitForRun(driver, true, 'The program did not run again');
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('the Ruby program that runs inside a method stops with one press', async () => {
+        await load(driver, false);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        await fillInRubyProgram(METHOD_PROGRAM);
+        await pause(500);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, true, 'The program did not run');
+        await pause(500);
+
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, false, 'The program did not stop');
+        await pause(500);
+        expect(await readRun(driver)).toEqual({ stops: false, threads: 0 });
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('the question asked in a method is dropped with one press, after leaving the tab too', async () => {
+        await load(driver, false);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        await fillInRubyProgram(ASKING_METHOD_PROGRAM);
+        await pause(500);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, true, 'The program did not run');
+        await waitFor(driver, () => isAsking(driver), 'The question was not asked');
+
+        await openCodeTab(driver);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        expect(await readRun(driver)).toEqual({ stops: true, threads: 1 });
+
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, false, 'The program did not stop');
+        await waitFor(driver, async () => !(await isAsking(driver)), 'The question was left');
         expect(await getLogs()).toEqual([]);
     });
 });

@@ -1,6 +1,7 @@
 // The Japanese program runs its top-level scripts one by one, in the written order (Issue #2647).
 import EventEmitter from 'events';
 import {
+    findGlowingRun,
     isGlowingRunGone,
     isScriptRunning,
     runScriptsInOrder,
@@ -45,6 +46,40 @@ describe('isGlowingRunGone', () => {
         expect(isGlowingRunGone([{ ...other, status: THREAD_STATUS_RUNNING }], 'a')).toBe(true);
         expect(isGlowingRunGone([{ topBlock: 'a', status: THREAD_STATUS_DONE }], 'a')).toBe(true);
         expect(isGlowingRunGone([{ topBlock: 'a', status: THREAD_STATUS_RUNNING, isKilled: true }], 'a')).toBe(true);
+    });
+});
+
+// The glow of a run inside a method is the one of the `def` (Issue #4829).
+describe('findGlowingRun', () => {
+    const target = { blocks: { getTopLevelScript: (id) => ({ body: 'method', loop: 'main' })[id] || null } };
+    const threadAt = (topBlock, blockGlowInFrame) => ({
+        topBlock,
+        blockGlowInFrame,
+        target,
+        status: THREAD_STATUS_RUNNING,
+    });
+
+    test('finds the run that is inside the method that glows', () => {
+        const run = threadAt('main', 'body');
+        expect(findGlowingRun([threadAt('other', 'other'), run], 'method')).toBe(run);
+    });
+
+    test('finds the run that lit the glow among those inside the same method', () => {
+        const lit = threadAt('main', 'body');
+        expect(findGlowingRun([threadAt('other', 'body'), lit], 'method', lit)).toBe(lit);
+    });
+
+    test('finds another run that glows when the one that lit it has left the method', () => {
+        const inside = threadAt('other', 'body');
+        const lit = threadAt('main', 'loop');
+        expect(findGlowingRun([lit, inside], 'method', lit)).toBe(inside);
+    });
+
+    test('finds the run that lit the glow when its blocks are gone, until it ends', () => {
+        const lit = threadAt('main', 'gone');
+        expect(findGlowingRun([lit], 'method', lit)).toBe(lit);
+        expect(findGlowingRun([], 'method', lit)).toBeNull();
+        expect(findGlowingRun([{ ...lit, isKilled: true }], 'method')).toBeNull();
     });
 });
 
@@ -166,7 +201,7 @@ describe('stopFromToolbar', () => {
     });
 
     test('stops the whole Japanese program, the questions of its sprite too', () => {
-        runtime.threads = [{ topBlock: 'a', target, status: THREAD_STATUS_RUNNING }];
+        runtime.threads = [{ topBlock: 'a', target, stackClick: true, status: THREAD_STATUS_RUNNING }];
         stopFromToolbar(runtime, target, 'a', { wholeProgram: true });
         expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
         expect(runtime.toggleScript).not.toHaveBeenCalled();
@@ -178,7 +213,7 @@ describe('stopFromToolbar', () => {
     });
 
     test('stops one script of the Ruby tab and drops the questions when nothing else runs', () => {
-        runtime.threads = [{ topBlock: 'a', target, status: THREAD_STATUS_RUNNING }];
+        runtime.threads = [{ topBlock: 'a', target, stackClick: true, status: THREAD_STATUS_RUNNING }];
         stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
         expect(runtime.toggleScript).toHaveBeenCalledWith('a', { target, stackClick: true });
         expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
@@ -186,8 +221,8 @@ describe('stopFromToolbar', () => {
 
     test('keeps the other scripts of the sprite running, with their questions', () => {
         runtime.threads = [
-            { topBlock: 'a', target, status: THREAD_STATUS_RUNNING },
-            { topBlock: 'b', target, status: THREAD_STATUS_RUNNING },
+            { topBlock: 'a', target, stackClick: true, status: THREAD_STATUS_RUNNING },
+            { topBlock: 'b', target, stackClick: true, status: THREAD_STATUS_RUNNING },
         ];
         stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
         expect(runtime.toggleScript).toHaveBeenCalledWith('a', { target, stackClick: true });
@@ -196,10 +231,22 @@ describe('stopFromToolbar', () => {
 
     test('a script of another sprite does not keep the questions', () => {
         runtime.threads = [
-            { topBlock: 'a', target, status: THREAD_STATUS_RUNNING },
+            { topBlock: 'a', target, stackClick: true, status: THREAD_STATUS_RUNNING },
             { topBlock: 'x', target: other, status: THREAD_STATUS_RUNNING },
         ];
         stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
         expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
+    });
+
+    test('starts nothing when no run is left to stop', () => {
+        stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
+        expect(runtime.toggleScript).not.toHaveBeenCalled();
+        expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
+    });
+
+    test('drops the questions of the sprite that runs, not of the one shown now', () => {
+        runtime.threads = [{ topBlock: 'x', target: other, stackClick: true, status: THREAD_STATUS_RUNNING }];
+        stopFromToolbar(runtime, target, 'x', { wholeProgram: false });
+        expect(runtime.stopForTarget).toHaveBeenCalledWith(other);
     });
 });
