@@ -47,7 +47,7 @@ async function botToken() {
 
 /**
  * 読み取り用トークン（レート予算の分散）。優先順:
- *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devpod では人間の PAT）→ `gh auth token` → Bot。
+ *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devcontainer では読むだけの PAT）→ `gh auth token` → Bot。
  * **書き込みには使わない**（コメント・ラベル・Project 編集は名義が見える Bot のまま）。
  * `AUTOPILOT_READS=bot` で従来動作（読みも Bot）に戻せる。
  * 読み取りのトークンが上限で「使い切り」のあいだは Bot を返す（#2690・{@link ghWithReadFallback}）。
@@ -1587,12 +1587,12 @@ async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
  * REST も 3000 件までなので、`changedFiles` と比べて足りなければ planReleaseMerge が断る。
  * @param {object} [opts] `{files: false}` でファイルの一覧を読まない（マージ済みかを見るだけのとき）
  * @returns {Promise<object>} `{number, state, isDraft, baseRefName, headRefName, headRefOid, mergeable, statusCheckRollup,
- *   changedFiles, files:[{path}]}`
+ *   changedFiles, labels:[{name}], files:[{path}]}`（labels はリリースの分類を頼みに添えるため・#4297）
  */
 async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles'], { token, caller: 'getEpicMergeFacts' });
+        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles,labels'], { token, caller: 'getEpicMergeFacts' });
     const facts = JSON.parse(out);
     if (opts.files === false) return facts;
     const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');

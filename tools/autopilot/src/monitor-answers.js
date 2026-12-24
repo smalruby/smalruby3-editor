@@ -85,6 +85,8 @@ function createAnswerStore(opts = {}) {
                 questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts: {},
                 // worker の頼み（#3821）。モニターは「🤝 手伝ってほしい」の欄に出す
                 ...(q.assist ? { assist: q.assist } : {}),
+                // 出どころ（#4512）: 答えを下書きの学びにするとき使う（迷った判断の確かめは `judgment-check`）
+                ...(q.origin ? { origin: q.origin } : {}),
             };
             save();
         },
@@ -211,6 +213,10 @@ async function answerOnce(ctx, body) {
         // 進められると分かったあとで、「Icebox に置く」の答えは古い（答えは Issue のコメントに残っている）
         if (r && r.body && r.body.recheck) ctx.store.take(n.issue);
         else ctx.store.markAnswered(n.issue, plan.drafts, plan.records);
+        // おすすめと違う答えを下書きの学びとしてためる（#4512 の 3・4）。失敗しても答えは止めない
+        if (ctx.onAnswered) {
+            try { ctx.onAnswered(n.issue, entry, plan.records); } catch { /* 学びは答えの受け付けを止めない */ }
+        }
         return { status: 200, body: { issue: n.issue, saved: true, proceed: true, ...(r && r.body) } };
     } finally {
         inFlight.delete(n.issue);
@@ -304,6 +310,7 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
     const round = plan ? plan.round : 1;
     ctx.store.setQuestions(issue, {
         phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions, ...(assist ? { assist } : {}),
+        ...(typeof result.learnOrigin === 'string' ? { origin: result.learnOrigin } : {}),
     });
     return { recorded: true, round, action: plan ? plan.action : 'failed' };
 }

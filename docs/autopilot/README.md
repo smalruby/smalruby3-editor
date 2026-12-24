@@ -796,9 +796,10 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
    topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
    「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
-   - 「押すと:」に、確かめる PR と topic の SHA（短い形）を出す。平日の 12:50〜13:15・16:15〜翌 8:00 の外なら、
-     「⚠️ いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降に…」を添える
-     （`developMergeWindow`。日本時間・祝日は見ない）。押せなくはしない（人間が判断する）。
+   - 「押すと:」に、確かめる PR と topic の SHA（短い形）と、「エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る」を出す。マージの時間の決まりは無い
+     （本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
+   - 確かめが通ると、PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を
+     注意（notes）に添える（`releaseCategoryNote`。ラベルが無ければ「チェックを待って」）。名前は `scripts/release-gate-pr.mjs` に合わせる。
    - 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
      sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
      いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
@@ -2356,7 +2357,7 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
 autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
 `autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
-（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD_COMPOSE_PROJECT_NAME`（devpod が compose の形で入れる）も `REMOTE_CONTAINERS=true` も無ければ
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `REMOTE_CONTAINERS=true` も無ければ
 理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
 環境変数などで外す口は作らない。
 
@@ -2546,7 +2547,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `GET /delegate/findings` | `?issue=N`。「AI に直してもらう」のダイアログで見せる、PR のいちばん新しい round の bot の指摘（`{issue, pr, findings:{round, id, body, counts}\|null, pendingInstructions:[]}`）。押したときだけ REST を 1 回。Project に無いと 404 |
 | `POST /delegate` | body `{issue, instruction?}`。`instruction` があれば、目印付きのコメントとして Bot で PR に残してから 🙋 を外す（address-review の段だけ。空は 400・ほかの段は 409 `no-instruction-phase`・PR が無いと 409 `no-pr`）。モニターの「AI に任せる」（「モニターの『AI に任せる』」の節）。🙋 を外して（まだ分解していない EPIC は Sprint Backlog へ動かしてから）autopilot に渡し、pause 中でなければ 1 tick 回す。`{ok:true, issue, action:'release'\|'decompose', nextPhase}`。入力が違うと 400、Project に無いと 404、🙋 が無い（まだ分解していない EPIC を除く）・worker が実行中・答え待ちの質問がある・トラッカー・人間がする作業などは 409 `{error, code, issue, message}`（`message` は人間向けの日本語の文。断ったことは daemon のログにも残す）、GitHub に書けないと 502 |
 | `GET /release-check` | `?issue=N`。「確認の結果を書く」のダイアログで見せる、トラッカーのいちばん新しい round の観点（`{issue, check:{round, id, body, points:[{id,title,body}], previewUrl}\|null, reviewed}`）。押したときだけ REST を 1 回。Project に無いと 404 |
-| `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `off-hours` / `protected` / `draft`）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
+| `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `protected` / `draft` と、いつも最後にリリースの分類の `release-after-school` / `release-anytime` / `release-unknown`）。モニターは注意の頭に、`mergeNoteIcon` の印を付ける（`protected` / `draft` / `release-unknown` と知らない code は ⚠️、文の頭に 🕘 / 🏫 がある分類の案内 `release-anytime` / `release-after-school` は付けない）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
 | `POST /release-check/close` | `?issue=N`。topic → develop の PR は merged なのに開いたままの EPIC を、PR を読み直して確かめてから Close にして閉じる（「EPIC を閉じる」・#2544）。材料が無いと 409 `no-offer`、PR がまだ merged でないと 409 `pr-not-merged`、worker の実行中・二重押しは 409、閉じきれないと 502 |
 | `POST /release-check/review` | body `{issue, round, results:[{id:"R1", verdict:"ok"\|"ng", note?}], comment?}`。結果を目印付きのコメントとして Bot でトラッカーに書いてから 🙋 を外す（リリース確認の節）。Release Check の 🙋 待ちでないと 409 `not-release-check`、round が最新の観点と違うと 409 `stale-round`、入力が違うと 400 |
 | `POST /tick` | interval を待たず 1 サイクル即実行。`{ran, paused, picked:[...], running:[...]}` を返す。実行中は `409 {busy:true}`、pause 中は `{ran:true, paused:true, picked:[]}` の no-op |

@@ -206,7 +206,21 @@ const registerStuduinoPaletteButtons = (workspace, onOpen) => {
     });
 };
 
+/**
+ * 通常モード（つないで動かす）が Web Serial のポートを開いていれば閉じる（#4539）。Studuino への書きこみは
+ * 同じポートを開くので、開いたままだと書きこめない。拡張機能を読みこんでいなければ何もしない。
+ * @param {object} vm - VM。
+ * @returns {Promise} ポートを閉じ終えたら（閉じなくてよいときはすぐ）解決する。
+ */
+const closeNormalModePort = (vm) => {
+    const extensions = vm && vm.runtime && vm.runtime.peripheralExtensions;
+    const ext = extensions && extensions[STUDUINO_EXTENSION_ID];
+    if (!ext || typeof ext.isPortOpen !== 'function' || !ext.isPortOpen()) return Promise.resolve();
+    return Promise.resolve(ext.closePort());
+};
+
 export {
+    closeNormalModePort,
     conflictsWithJapanese,
     makeStuduinoPartBlocksXml,
     STUDUINO_ALLOWED_BLOCKS,
