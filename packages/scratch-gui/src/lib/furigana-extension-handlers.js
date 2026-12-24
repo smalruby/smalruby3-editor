@@ -456,7 +456,7 @@ const extensionHandlers = {
             move_to: '移動する',
             turn_over: 'ターン終了',
             calc_route: 'ルート計算',
-            locate_objects: 'オブジェクト配置',
+            locate_objects: '地形・アイテムを探す',
             get_map_area: 'マップエリア',
             map: 'マップ',
             map_from: 'マップ(変数)',
