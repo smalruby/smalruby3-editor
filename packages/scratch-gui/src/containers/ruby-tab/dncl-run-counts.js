@@ -497,6 +497,10 @@ class DnclRunCounts {
         if (!this._run || this._running === running) return;
         this._running = running;
         this._traceRecords = -1;
+        // The table of a program changed since, or kept outside the Japanese tab, is not made again:
+        // only whether its run goes on is told. A later run is not of a table that was kept.
+        if (!this._trace || !(this._stale || this._frozen) || (running && this._frozen)) return;
+        if (this._trace.running !== running) this._tellTrace({ ...this._trace, running });
     }
 
     // A line is all the blocks on it (`a ← 1, b ← 2`, `もし … ならば … を実行する`): wait when the

@@ -220,6 +220,11 @@ describe('phaseAfterRun', () => {
         expect(phaseAfterRun('predict', true)).toBe('predict');
         expect(phaseAfterRun('fix', true)).toBe('fix');
     });
+
+    test('while the run goes on (it waits for an input or after a line), it is not compared yet', () => {
+        expect(phaseAfterRun('run', true, true)).toBe('run');
+        expect(phaseAfterRun('predict', false, true)).toBe('run');
+    });
 });
 
 describe('comparePrediction: a list recorded with its Scratch name', () => {

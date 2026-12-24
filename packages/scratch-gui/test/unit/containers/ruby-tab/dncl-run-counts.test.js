@@ -476,6 +476,17 @@ describe('DnclRunCounts', () => {
         expect(traces[traces.length - 1]).toBeNull();
     });
 
+    test('a program changed while it runs is told to go on, and to have ended', () => {
+        const { view, run, runtime, traces } = setup();
+        view.setShown(true);
+        run();
+        const table = traces[traces.length - 1].table;
+        view.textChanged({ isFlush: false });
+        expect(traces[traces.length - 1]).toEqual({ table, stale: true, truncated: false, running: true });
+        runtime.emit('PROJECT_RUN_STOP');
+        expect(traces[traces.length - 1]).toEqual({ table, stale: true, truncated: false, running: false });
+    });
+
     test('highlights the line of a row of the table, and the next run takes it away', () => {
         const { view, editor, run } = setup();
         view.setShown(true);
@@ -702,6 +713,24 @@ describe('DnclRunCounts', () => {
                     .filter((d) => d.options.className === STEP_CURRENT_CLASS),
             ).toEqual([]);
             expect(traces[traces.length - 1]).not.toBeNull();
+        });
+
+        test('a run that ends outside is told to have ended, with the same table; a run outside is not told', () => {
+            const { view, run, runtime, traces } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            const { table, running } = traces[traces.length - 1];
+            expect(running).toBe(true);
+            view.suspend(ja);
+            // The caller stops the scripts of the run: the VM tells it in its next step.
+            runtime.emit('PROJECT_RUN_STOP');
+            expect(traces[traces.length - 1].running).toBe(false);
+            // The same table: the page does not take it for a new run.
+            expect(traces[traces.length - 1].table).toBe(table);
+            const told = traces.length;
+            runtime.emit('PROJECT_RUN_START');
+            view.resume(ja);
+            expect(traces.length).toBe(told);
         });
 
         test('a new run after coming back starts the counts over', () => {
