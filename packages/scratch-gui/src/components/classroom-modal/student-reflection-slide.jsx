@@ -73,7 +73,8 @@ const StudentReflectionSlide = ({ isSpace = false, slide }) => {
     const [commentOverflows, setCommentOverflows] = useState(false);
     const teacherComment = slide.submitted && slide.submission ? slide.submission.teacherComment : null;
     useLayoutEffect(() => {
-        const el = commentTextRef.current;
+        // 場所を取るほうは、ボタンをいつも入れるので測らない
+        const el = isSpace ? null : commentTextRef.current;
         let observer = null;
         if (!el) {
             setCommentOverflows(false);
@@ -89,7 +90,7 @@ const StudentReflectionSlide = ({ isSpace = false, slide }) => {
         return () => {
             if (observer) observer.disconnect();
         };
-    }, [teacherComment, commentOpen]);
+    }, [isSpace, teacherComment, commentOpen]);
     const handleCommentToggle = useCallback(() => setCommentOpen((open) => !open), []);
     const handleSprite = useCallback((e) => setSpriteKey(e.currentTarget.dataset.key), []);
 

@@ -103,6 +103,11 @@ const StudentReflection = ({
     useEffect(() => {
         if (onIndexChange) onIndexChange(safeIndex);
     }, [safeIndex, onIndexChange]);
+    // 1 枚の中身は移るたびに作り直すので、押したスプライトの札・［全部見る］にあったフォーカスは札ごと消える。
+    // 画面に戻して、続けて左右の矢印のキーで移れるようにする（消えていなければ動かさない）。
+    useEffect(() => {
+        if (screenRef.current && document.activeElement === document.body) screenRef.current.focus();
+    }, [safeIndex]);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
     const handleJump = useCallback((e) => setIndex(Number(e.currentTarget.dataset.index)), []);

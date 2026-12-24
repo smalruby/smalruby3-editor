@@ -11,6 +11,7 @@
  *     アップロードされる画像（2 倍で書き出したもの）をそのまま使う（合成の画像では大きすぎることに気づけなかった）
  *   - ［次へ ▶］［◀ 前へ］が、どの回でも同じ場所にあり、同じ場所を押し続けるだけで N / N に着き、1 / N に戻れるか（#4820）。
  *     先生のコメントのある回が無い単元では、下の行の上に余分な余白が無いか
+ *   - スプライトの札を押したあとも、左右の矢印のキーで続けて移れるか（#4820）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -406,6 +407,26 @@ const judgeNoBlank = async (page) => {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} no comments: blank above the bottom row ${gap}px`);
 };
 
+/**
+ * スプライトの札を押したあとも、左右の矢印のキーで続けて移れるか。1 枚の中身は移るたびに作り直すので、
+ * 札にあったフォーカスを画面に戻さないと、2 回目から効かない（#4820）。1 / N で呼び、1 / N に戻して終わる。
+ * @param {import('playwright').Page} page - ふりかえりを開いたページ
+ */
+const judgeArrowKeys = async (page) => {
+    const counter = () => page.locator('[data-testid="reflection-counter"]').textContent();
+    await page.locator('[data-testid="reflection-sprite-1"]').click();
+    const seen = [];
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(100);
+        seen.push((await counter()).split('/')[0].trim());
+    }
+    const ok = seen.join() === '2,3,2,1';
+    if (!ok) failed++;
+    const { width, height } = page.viewportSize();
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} arrow keys after a sprite tab: ${seen.join(' -> ')}`);
+};
+
 const browser = await chromium.launch({ headless: HEADLESS });
 /**
  * 課題の一覧から［▶ ふりかえり］を開く。
@@ -490,6 +511,7 @@ for (const viewport of VIEWPORTS) {
     await judge(page, 'returned (short comment, no description)', 'returned-short', null, null);
     await page.locator('[data-testid="reflection-thumb-0"]').click();
     await page.waitForTimeout(200);
+    await judgeArrowKeys(page);
     await judgeSamePlace(page, 'mixed lessons');
     await ctx.close();
 
