@@ -3,12 +3,6 @@
 // header line (docs/dncl/README.md, 「トレース表」: what the line of a loop changes goes into the
 // next row, so the loop variable shows its value of that time round). The programs go through the
 // conversions the Japanese tab runs them with (Japanese → Ruby → blocks) and run in the VM.
-import VM from '@smalruby/scratch-vm';
-import ExecutionTrace from '@smalruby/scratch-vm/src/smalruby/execution-trace';
-import { japaneseScriptsToRun } from '../../../../src/containers/ruby-tab/dncl-green-flag';
-import { DnclRunCounts } from '../../../../src/containers/ruby-tab/dncl-run-counts';
-import { runScriptsInOrder } from '../../../../src/containers/ruby-tab/dncl-run-in-order';
-import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import {
     comparePrediction,
     givenValue,
@@ -16,13 +10,10 @@ import {
     predictionShape,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
 import { loadPrism } from '../../../../src/lib/prism-parser';
-import { targetCodeToBlocks } from '../../../../src/lib/ruby-to-blocks-converter';
-
-// jsdom has no performance.mark / measure (scratch-vm calls them when it loads)
-if (typeof performance.mark !== 'function') performance.mark = () => {};
-if (typeof performance.measure !== 'function') performance.measure = () => {};
+import { runJapanese, stopJapanese } from '../../helpers/run-japanese';
 
 beforeAll(() => loadPrism());
+afterEach(stopJapanese);
 
 const SAMPLE_A = [
     'Data = [3, 7, 2]',
@@ -54,109 +45,6 @@ const SAMPLE_G = [
     '    x = x + i',
     '表示する(x)',
 ].join('\n');
-
-// A project needs a costume for each target.
-const costume = {
-    name: 'costume1',
-    assetId: 'cd21514d0531fdffb22204e0ec5ed84a',
-    md5ext: 'cd21514d0531fdffb22204e0ec5ed84a.svg',
-    dataFormat: 'svg',
-    rotationCenterX: 0,
-    rotationCenterY: 0,
-};
-const targetJson = (isStage, name) => ({
-    isStage,
-    name,
-    variables: {},
-    lists: {},
-    broadcasts: {},
-    blocks: {},
-    comments: {},
-    currentCostume: 0,
-    costumes: [costume],
-    sounds: [],
-    volume: 100,
-    layerOrder: isStage ? 0 : 1,
-    ...(isStage
-        ? {}
-        : { visible: true, x: 0, y: 0, size: 100, direction: 90, draggable: false, rotationStyle: 'all around' }),
-});
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-let vm;
-
-afterEach(() => {
-    if (!vm) return;
-    vm.stopAll();
-    vm.runtime.quit();
-    vm = null;
-});
-
-/**
- * Run a Japanese program as the Japanese tab does, with the switch 「実行回数とトレース」 on.
- * @param {string} ja - The Japanese program.
- * @param {object} [options] - The options.
- * @param {boolean} [options.stepping] - Whether to step one line at a time (to the end).
- * @returns {Promise<{badges: Array<object>, table: object, stops: Array<number>}>} The badges
- *     (`{line, count}`), the trace table and the lines the steps stopped at.
- */
-const runJapanese = async (ja, { stepping = false } = {}) => {
-    vm = new VM();
-    await vm.loadProject({
-        targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
-        monitors: [],
-        extensions: [],
-        meta: { semver: '3.0.0' },
-    });
-    const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
-    vm.setEditingTarget(sprite.id);
-    const { ruby, sourceMap, errors } = dnclToRuby(ja);
-    expect(errors).toEqual([]);
-    const converter = await targetCodeToBlocks(vm, sprite, ruby, null, { version: '2' });
-    expect(converter.errors).toEqual([]);
-    await converter.apply();
-
-    const jaLines = ja.split('\n');
-    const editor = {
-        getModel: () => ({
-            getLineCount: () => jaLines.length,
-            getLineContent: (line) => jaLines[line - 1] || '',
-        }),
-        createDecorationsCollection: () => ({ set: () => {}, clear: () => {}, getRanges: () => [] }),
-        revealLineInCenterIfOutsideViewport: () => {},
-    };
-    const traces = [];
-    const stops = [];
-    const view = new DnclRunCounts({
-        vm,
-        getEditor: () => editor,
-        isActive: () => true,
-        onTraceChange: (value) => traces.push(value),
-        onStepChange: (value) => {
-            if (value) stops.push(value.line);
-        },
-    });
-    view.setShown(true);
-    view.setReadMode(true);
-    view.startRun({ converter, code: ruby, sourceMap, stepping });
-
-    vm.start();
-    const scripts = japaneseScriptsToRun(sprite.blocks);
-    runScriptsInOrder(vm.runtime, scripts, (topBlockId) =>
-        vm.runtime.toggleScript(topBlockId, { target: sprite, stackClick: true }),
-    );
-    for (let i = 0; i < 400; i++) {
-        await sleep(5);
-        if (stepping && view.stepping && ExecutionTrace.of(vm.runtime).paused) view.step();
-        if (vm.runtime.threads.length === 0 && !(stepping && view.stepping)) break;
-    }
-    vm.runtime.emit('PROJECT_RUN_STOP');
-    const badges = view._badges.map(({ line, count }) => ({ line, count }));
-    const table = traces.filter(Boolean).pop().table;
-    view.dispose();
-    return { badges, table, stops };
-};
 
 const badgesOf = (counts) => counts.map((count, index) => ({ line: index + 1, count }));
 const LABEL_TEXTS = { start: 'はじめ', end: 'おわり' };

@@ -180,6 +180,7 @@ import {
     saveRunCountsShown,
 } from './ruby-tab/dncl-run-counts';
 import { isGlowingRunGone, isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
+import { rewrittenJapaneseSource } from './ruby-tab/dncl-run-source';
 import { DnclRuntimeWarnings } from './ruby-tab/dncl-runtime-warnings';
 import {
     registerCustomPasteAction,
@@ -1923,8 +1924,10 @@ const RubyTab = (props) => {
             const code = isDncl ? rubyInScriptOrder(rubyCode.target, rubyCode.code, rubyVersion) : rubyCode.code;
             // The Japanese as it is run, for the lines of the runtime warnings: running writes the
             // program again from the blocks (Issue #2782).
-            let runSourceMap = isDncl ? dnclSourceMapRef.current : null;
-            let runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
+            let runSource = {
+                sourceMap: isDncl ? dnclSourceMapRef.current : null,
+                japanese: isDncl && editorRef.current ? editorRef.current.getValue() : '',
+            };
             // The checks watch only the Japanese program: the Ruby runs as it is.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
             if (!isDncl && runCountsRef.current) runCountsRef.current.stopRecording();
@@ -1973,18 +1976,16 @@ const RubyTab = (props) => {
                         const cursorContent = editorRef.current.getModel().getLineContent(cursorLine).trim();
 
                         if (dnclModeRef.current) {
-                            // Convert regenerated Ruby back to DNCL for display
-                            const dnclResult = rubyToDncl(regenerated, rubyCodeTargetRef.current);
+                            // Convert regenerated Ruby back to DNCL for display. The run takes the
+                            // lines of the Japanese shown (Issue #4551).
+                            runSource = rewrittenJapaneseSource({
+                                regenerated,
+                                code,
+                                target: rubyCodeTargetRef.current,
+                            });
                             setDnclEditError(false);
-                            setDnclDisplayCode(dnclResult.dncl);
-                            editorRef.current.setValue(dnclResult.dncl);
-                            // The editor now shows the program written again (`a ← 1, b ← 2` is 2
-                            // lines): the badges, the table and the light of the line that ran, and
-                            // the runtime warnings, take its lines, put on the Ruby that was run
-                            // (Issue #4551).
-                            const shown = dnclToRuby(dnclResult.dncl).sourceMap;
-                            runSourceMap = shown ? shown.forRuby(code) : null;
-                            runJapanese = dnclResult.dncl;
+                            setDnclDisplayCode(runSource.japanese);
+                            editorRef.current.setValue(runSource.japanese);
                         } else {
                             editorRef.current.setValue(regenerated);
                         }
@@ -2027,12 +2028,7 @@ const RubyTab = (props) => {
 
                         // Watch the blocks that silently give a wrong result, such as an index out
                         // of range, and tell them on the console and the editor (Issue #2782).
-                        const warningsRun = {
-                            converter,
-                            code,
-                            sourceMap: runSourceMap,
-                            japanese: runJapanese,
-                        };
+                        const warningsRun = { converter, code, ...runSource };
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
                         if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);

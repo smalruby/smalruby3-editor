@@ -603,6 +603,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-auto-outdent.js` — 書くときの字下げの戻し（`そうでなければ` / `そうでなくもし` を対応する `もし` の深さへ、終わりの行を閉じるブロックの深さへ。`outdentIndent` / `createDnclAutoOutdent`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。ブロックが無くなったスクリプトは飛ばす。`runScriptsInOrder` / `isScriptRunning`）。光っていたスクリプトの実行がもう無いかは `isGlowingRunGone`。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-run-source.js` — 実行でブロックから書き直した日本語と、その行を実行した Ruby の行に付け直したマップを一緒に作る（`rewrittenJapaneseSource`）。エディタに出す日本語と、札・表・光る行・警告の行がずれないように、`ruby-tab.jsx` は両方をここから受け取る
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-editor-beside-trace.js` — スマホでトレースの横に並べたエディタの文字の大きさ（`editorFontSize`）・拡大 / 縮小の次の大きさ（`zoomedFontSize`）・折りたたみの印の欄（`editorShowFoldingControls`）を決める純粋関数
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
