@@ -2124,8 +2124,9 @@ devcontainer の中で動くので、基本は続けてよい。見回り（3 �
 
 **一時停止したら**、モニターの上に「⏸ 止まっている worker」が出る（画面・理由・選択肢）。人間は
 選択肢のボタン・キー（`down enter` など）・文で答える（`POST /blocked/answer`）。herdr に attach して直接
-答えてもよい（画面が進めば待つのをやめる）。Issue に結びつかない worker（現在地の job・学びの PR）と、
-タスクの worker（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）も同じ欄に出る（worker の名前で区別し、`POST /blocked/answer` は `{key: "<worker の名前>", ...}`）。resolve-conflict の worker は
+答えてもよい（画面が進めば待つのをやめる）。Issue に結びつかない worker（現在地の job・学びの見直しと PR）と、
+タスクの worker（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）も同じ欄に出る（worker の名前で区別し、
+`POST /blocked/answer` は `{key: "<worker の名前>", ...}`）。resolve-conflict の worker は
 この欄に出さず、従来どおり人間へ渡す（HITL）。**待っているあいだは 60 分の上限（`tMax`）と checkpoint の時計を
 止め、いつまでも待つ**。止まっている worker はモニターだけに出す（現在地には出さない）。
 

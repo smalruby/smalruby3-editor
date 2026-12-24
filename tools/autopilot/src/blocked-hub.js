@@ -20,7 +20,7 @@ const HISTORY_LIMIT = 100;
 function createBlockedHub(opts = {}) {
     const now = opts.now || (() => Date.now());
     const log = opts.log || (() => {});
-    // key は Issue 番号。issue=0 の worker（現在地・学びの PR と、Kind=Task の Issue のタスク）は worker の名前
+    // key は Issue 番号。issue=0 の worker（現在地・学びの見直しと PR と、Kind=Task の Issue のタスク）は worker の名前
     const waiting = new Map(); // key → { key, issue, phase, session, since, reason, screen, options, answer }
     const keyOf = (issue, session) => (issue ? String(issue) : String(session || ''));
     const history = [];
