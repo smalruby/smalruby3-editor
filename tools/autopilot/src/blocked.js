@@ -7,7 +7,7 @@
  * 決まらないものは安い `claude -p` の判定（{@link judgePrompt} / {@link parseJudgeReply}）→
  * よければ答えて続ける、NG なら一時停止してモニターで人間が答える（blocked-hub.js）。
  *
- * devpod の中で動くので**基本は続けてよい**。ただし外に出ていく・取り消せない操作
+ * devcontainer の中で動くので**基本は続けてよい**。ただし外に出ていく・取り消せない操作
  * （force push・deploy・秘密の読み出し・広い削除など）は止めて人間に渡す（{@link NG_RULES}）。
  * I/O・時計・乱数を持ち込まない（`.claude/rules/autopilot/development.md`）。
  */
