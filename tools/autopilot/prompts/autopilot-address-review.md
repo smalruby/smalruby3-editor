@@ -303,6 +303,10 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ### 3. 対応する
 
 - **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
+- **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答える
+  push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`。次も AI のレビューで、プレビューを
+  見ないため・`docs/autopilot/autonomous-contract.md` §5）。**人間のレビュー・コメントに答える push には付けない**
+  （人間がプレビューで確かめる）。迷ったら付けない。
 - **質問 / `action:"reply"`**: PR に bot で返信。コード変更を伴うならあわせて push。
 - **`action:"no-change"`**: 何もしない（既存のコメントを消さない）。
 - **人間が「直して」と言った指摘を、よほど大変・効果が小さいなどの理由でこの PR では直せないとき**は、
@@ -313,6 +317,11 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 - **作った follow-up は、どの出口でも結果ファイルの `followUps` に入れる**（形と `mode` の選び方は `autopilot-review.md`
   ステップ 5 と同じ）。daemon が人間の操作なしで Project #4 に入れて autopilot に乗せる（#3785）。worker は Project・🙋・
   担当・`🤖 autopilot` を書かない。
+- **人間のレビュー・行コメントを扱ったら、結果ファイルの `learningDrafts` に入れる**（#4512・どの出口でも）。daemon が下書きの学び
+  （出どころ `address-review`）としてためる。人間の指摘と直した内容（または返信・見送りの理由）を 1〜2 文で書く。理由を推して書かない。
+  autopilot の AI のレビュー（`autopilot-review-findings`）への対応は入れない（人間の判断ではない）。
+  形: `[{"ref":"review:<レビューの id>"|"comment:<行コメント・コメントの id>","text":"人間の指摘: … / 直した: …","areas":["<分野>"],"reason":"<人間が書いた理由（あれば）>"}]`。
+  同じ ref は daemon が 2 度ためない。秘密・個人の名前・本番のデータは書かない。
 - 対応の有無が辿れるよう、**まとめコメントを 1 件**残す（「指摘 N 件: 対応 a 件 / 返信 b 件 / 対応不要 c 件」）。
   **先頭に、手順 2 で選んだレビューの ID と指示コメントの ID を `addressReviewMarker(reviewIds, instructionIds)` で埋める**
   （例 `<!-- autopilot-address-review handled-reviews=3409123456 handled-instructions=3612345678 -->`）。
@@ -348,7 +357,7 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"指摘 <N> 件対応（修正 <a>/返信 <b>）。再レビューへ。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -359,7 +368,7 @@ echo AUTOPILOT_DONE
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"対応することなし（未対応の Request changes なし）。人間のマージ待ち。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -371,7 +380,7 @@ follow-up の番号を明示する）:
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"hitl","summary":"指摘の意図が不明。確認待ち。",
-"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[]}
+"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_HITL
 ```
@@ -424,6 +433,12 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
+  **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
+  `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。
+  人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
+  その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
+  （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
 - **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",

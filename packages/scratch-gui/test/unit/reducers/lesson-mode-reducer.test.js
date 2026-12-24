@@ -683,6 +683,23 @@ describe('lesson-mode reducer: lessons library focus', () => {
         expect(reducer(lessonModeInitialState, focusLessonsLibrary('no-such'))).toBe(lessonModeInitialState);
     });
 
+    // URL で開いたとき（#4613）は、そのチャレンジ自身を見せる（コースなら、コースの見出しへスクロールする）
+    test('focusLessonsLibrary keeps where the URL pointed, and clearLessonsLibraryFocus removes it', () => {
+        expect(lessonModeInitialState.libraryFocusTarget).toBeNull();
+        const course = reducer(lessonModeInitialState, focusLessonsLibrary(ID, 'course'));
+        expect(course.libraryFocusChallengeId).toBe(ID);
+        expect(course.libraryFocusTarget).toBe('course');
+        expect(reducer(course, focusLessonsLibrary(ID, 'course'))).toBe(course);
+        expect(reducer(course, focusLessonsLibrary(ID, 'lesson')).libraryFocusTarget).toBe('lesson');
+        // 「次のチャレンジ」で開き直したら、URL の印は消える
+        expect(reducer(course, focusLessonsLibrary(ID)).libraryFocusTarget).toBeNull();
+        expect(reducer(course, clearLessonsLibraryFocus()).libraryFocusTarget).toBeNull();
+    });
+
+    test('ignores an unknown target', () => {
+        expect(reducer(lessonModeInitialState, focusLessonsLibrary(ID, 'nope')).libraryFocusTarget).toBeNull();
+    });
+
     test('focusLessonsLibraryStart marks the library to open at the next challenge to do (#1888)', () => {
         expect(lessonModeInitialState.libraryStartFocus).toBe(false);
         const started = reducer(lessonModeInitialState, focusLessonsLibraryStart());

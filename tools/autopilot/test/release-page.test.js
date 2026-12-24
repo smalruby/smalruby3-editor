@@ -62,7 +62,7 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.shotsDoc, 'shots/round-2');
     assert.deepEqual(d.points[0], {
         id: 'R1', title: '例題を動かせる', open: 'プレビューの Ruby タブ', do: '例題を選んで実行', ok: '出力が出る',
-        source: '#12 の DoD', rest: '補足の行', carriedFrom: null, questions: [],
+        source: '#12 の DoD', rest: '補足の行', carriedFrom: null, resolved: false, questions: [],
     });
     assert.equal(d.points[1].ok, '行番号が残る');
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.title, x.recommendation]), [
@@ -265,7 +265,7 @@ test('draftReleasePageData: 引き継いだ観点は初めから OK で埋める
     assert.equal(d.points[0].rest, '', '引き継ぎの行は本文の残りに出さない');
     assert.equal(d.points[1].carriedFrom, null);
     const aspects = Object.fromEntries(rc.PERSONA_ASPECTS.map((a) => [a.key, 'ok']));
-    assert.deepEqual(d.prefill, { results: { R1: { verdict: 'ok', note: 'round 4 で OK・引き継ぎ', aspects } } });
+    assert.deepEqual(d.prefill, { results: { R1: { verdict: 'ok', note: 'round 4 で OK・引き継ぎ', aspects } }, decisions: {} });
     // 埋めた答えは、そのまま送っても検証を通る形
     const r = rc.normalizeReleaseReviewBody({ issue: 10, round: 5, results: [{ id: 'R1', ...d.prefill.results.R1 }], decisions: [], comment: '' });
     assert.equal(r.ok, true, JSON.stringify(r));
@@ -275,7 +275,7 @@ test('draftReleasePageData: AI の回・AI の回からの引き継ぎは埋め�
     for (const [round, from] of [[2, 1], [3, 2], [4, 4]]) {
         const d = rp.draftReleasePageData({ epic: 10, comments: [{ id: 3, body: carriedCheck(round, from), user: bot }] });
         assert.equal(d.points[0].carriedFrom, null, `round ${round} ← ${from}`);
-        assert.deepEqual(d.prefill, { results: {} });
+        assert.deepEqual(d.prefill, { results: {}, decisions: {} });
     }
 });
 
@@ -320,4 +320,143 @@ test('draftReleasePageData: verify が書く「headful の確認が要る」は 
     assert.equal(rp.isHiddenAiDecision({ kind: 'ai-decision', title: '並べる順', tier: 'any' }), true);
     assert.equal(rp.isHiddenAiDecision({ kind: 'ai-decision', title: '並べる順', tier: 'now' }), false);
     assert.equal(rp.isHiddenAiDecision({ kind: 'not-adopted', title: '並べる順', tier: 'any' }), false);
+});
+
+// ---- 前の人間の回の答え（決定待ち・解決済みの観点）を次の round へ引き継ぐ（#4564） ----
+function humanRoundsFixture() {
+    const decisions = renderEpicDecisionsComment([
+        normalizeDecision({ kind: 'question', issue: 12, title: '添字の始まり', recommendation: '0 から', alternatives: ['1 から'] }),
+        normalizeDecision({ kind: 'not-adopted', issue: 12, pr: 34, title: '色を変える指摘', recommendation: '今のまま' }),
+        normalizeDecision({ kind: 'question', issue: 13, title: 'あとから増えた問い', recommendation: 'A' }),
+    ]);
+    const check2 = [
+        rc.releaseCheckMarker(2), '## 🚀 リリース確認（round 2）', '',
+        '### R1. 例題を動かせる', '- OK: 出力が出る', '',
+        '### R2. 行番号', '- OK: 行番号が残る',
+    ].join('\n');
+    const review2 = rc.renderReleaseReviewComment({
+        round: 2, source: 'page', comment: '',
+        results: [{ id: 'R1', verdict: 'ok', note: '小問はすべて OK', resolved: true }, { id: 'R2', verdict: 'ng', note: 'ずれる' }],
+        decisions: [
+            { id: 'D1', title: '添字の始まり', choice: 'comment', alternative: '', note: '0 からでよいが説明を足す' },
+            { id: 'D2', title: '色を変える指摘', choice: 'recommended', alternative: '', note: '' },
+        ],
+    });
+    const check3 = [
+        rc.releaseCheckMarker(3), '## 🚀 リリース確認（round 3）', '',
+        '### R1. 例題を動かせる', '- OK: 出力が出る', rc.carryOverLine(2, { resolved: true }), '',
+        '### R2. 行番号', '- OK: 行番号が残る', '',
+        '### R3. 添字（D1）', '- OK: 0 から',
+    ].join('\n');
+    return [
+        ...aiRounds([0]),
+        { id: 1, body: decisions, user: bot },
+        { id: 2, body: check2, user: bot },
+        { id: 3, body: review2, user: bot },
+        { id: 4, body: rc.releaseResultMarker(2), user: bot },
+        { id: 5, body: check3, user: bot },
+    ];
+}
+
+test('draftReleasePageData: 前の人間の回で答えた決定待ちは、答え済みの値で埋め、新しいものと分ける（#4564）', () => {
+    const d = rp.draftReleasePageData({ epic: 10, comments: humanRoundsFixture() });
+    assert.equal(d.round, 3);
+    assert.equal(d.previousRound, 2);
+    const byId = Object.fromEntries(d.decisions.map((x) => [x.id, x]));
+    assert.equal(byId.D1.answeredRound, 2);
+    assert.equal(byId.D1.isNew, false);
+    assert.equal(byId.D2.answeredRound, 2);
+    assert.equal(byId.D3.answeredRound, null);
+    assert.equal(byId.D3.isNew, true, 'round 2 のあとに増えた決定待ち');
+    assert.deepEqual(d.prefill.decisions, {
+        D1: { choice: 'comment', alternative: '', note: '0 からでよいが説明を足す' },
+        D2: { choice: 'recommended', alternative: '', note: '' },
+    });
+    // 埋めた答えは、そのまま送っても検証を通る形
+    const decs = Object.entries(d.prefill.decisions).map(([id, a]) => ({ id, ...a }));
+    assert.equal(rc.normalizeReleaseReviewBody({ issue: 10, round: 3, decisions: decs }).ok, true);
+});
+
+test('draftReleasePageData: 題が変わった決定待ちは、前の答えで埋めない（#4564）', () => {
+    const comments = humanRoundsFixture().map((c) => (c.id === 3 ? { ...c, body: c.body.replace('添字の始まり', '別の題') } : c));
+    const d = rp.draftReleasePageData({ epic: 10, comments });
+    assert.equal(d.decisions.find((x) => x.id === 'D1').answeredRound, null);
+    assert.equal(d.prefill.decisions.D1, undefined);
+});
+
+test('applyPreviousDecisionAnswers: 題の無い前の答えは、番号だけで当てない（#4564）', () => {
+    const decisions = [{ id: 'D1', title: '添字の始まり' }];
+    const prev = { lastRound: 2, decisions: { D1: { round: 2, title: '', choice: 'recommended', alternative: '', note: '' } } };
+    assert.deepEqual(rp.applyPreviousDecisionAnswers(decisions, prev), {});
+    assert.equal(decisions[0].answeredRound, null);
+});
+
+test('draftReleasePageData: 人間が解決済みにした観点は、引き継ぎの印と解決済みの答えで埋める（#4564）', () => {
+    const d = rp.draftReleasePageData({ epic: 10, comments: humanRoundsFixture() });
+    const r1 = d.points.find((p) => p.id === 'R1');
+    assert.equal(r1.carriedFrom, 2);
+    assert.equal(r1.resolved, true);
+    assert.equal(d.points.find((p) => p.id === 'R2').resolved, false);
+    assert.equal(d.prefill.results.R1.resolved, true);
+    const r = rc.normalizeReleaseReviewBody({ issue: 10, round: 3, results: [{ id: 'R1', ...d.prefill.results.R1 }] });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.results[0].resolved, true);
+});
+
+test('draftReleasePageData: AI の回の答えと、いまが AI の回のときは、決定待ちを埋めない（#4564）', () => {
+    const d = rp.draftReleasePageData({ epic: 10, comments: humanRoundsFixture().filter((c) => c.id !== 3 && c.id !== 4) });
+    assert.equal(d.previousRound, null);
+    assert.deepEqual(d.prefill.decisions, {});
+    assert.ok(d.decisions.every((x) => x.isNew === false && x.answeredRound === null), '前の人間の回が無ければ「新しい」も付けない');
+});
+
+// ---- 「🆕 新しい」は、前の人間の回の確認ページに出ていなかった決定待ちだけに付ける（#4569） ----
+function shownRoundsFixture(shownDecisions) {
+    return humanRoundsFixture().map((c) => {
+        if (c.id !== 3) return c;
+        // round 2 では D1〜D3 の 3 つが出ていて、D3 には答えなかった（どちらでもよいの段で空のまま送った）
+        const body = rc.renderReleaseReviewComment({
+            round: 2, source: 'page', comment: '',
+            results: [{ id: 'R1', verdict: 'ok', note: '' }],
+            decisions: [{ id: 'D1', title: '添字の始まり', choice: 'recommended', alternative: '', note: '' }],
+            shownDecisions,
+        });
+        return { ...c, body };
+    });
+}
+
+test('draftReleasePageData: 前の回に出ていて答えなかった決定待ちには「新しい」を付けない（#4569）', () => {
+    const d = rp.draftReleasePageData({ epic: 10, comments: shownRoundsFixture(['添字の始まり', '色を変える指摘', 'あとから増えた問い']) });
+    const byId = Object.fromEntries(d.decisions.map((x) => [x.id, x]));
+    assert.equal(byId.D1.answeredRound, 2);
+    assert.equal(byId.D2.isNew, false, '前の回に出ていた（答えていない）');
+    assert.equal(byId.D2.answeredRound, null);
+    assert.equal(byId.D3.isNew, false, '前の回に出ていた（答えていない）');
+});
+
+test('draftReleasePageData: 前の回に出ていなかった題だけを「新しい」にする（#4569）', () => {
+    const d = rp.draftReleasePageData({ epic: 10, comments: shownRoundsFixture(['添字の始まり', '色を変える指摘']) });
+    const byId = Object.fromEntries(d.decisions.map((x) => [x.id, x]));
+    assert.equal(byId.D2.isNew, false);
+    assert.equal(byId.D3.isNew, true, '前の回の一覧に無い');
+});
+
+test('applyPreviousDecisionAnswers: 一覧の無い古い答えは、今までどおり答えの無いものを「新しい」にする（#4569）', () => {
+    const decisions = [{ id: 'D1', title: '添字の始まり' }, { id: 'D2', title: '色' }];
+    rp.applyPreviousDecisionAnswers(decisions, { lastRound: 2, decisions: {}, shownDecisions: null });
+    assert.deepEqual(decisions.map((x) => x.isNew), [true, true]);
+    const again = [{ id: 'D1', title: '添字の  始まり' }, { id: 'D2', title: '色' }];
+    rp.applyPreviousDecisionAnswers(again, { lastRound: 2, decisions: {}, shownDecisions: ['添字の 始まり '] });
+    assert.deepEqual(again.map((x) => x.isNew), [false, true], '空白の違いは同じ題として見る');
+});
+
+test('answerToReviewBody: 確認ページの答えの、出ていた決定待ちの題の一覧を通す（#4569）', () => {
+    const doc = { status: 'submitted', round: 2, results: [{ id: 'R1', verdict: 'ok', note: '' }], decisions: [], comment: '',
+        shownDecisions: ['添字の始まり'] };
+    const body = rp.answerToReviewBody(doc, { issue: 10, round: 2 });
+    assert.deepEqual(body.shownDecisions, ['添字の始まり']);
+    const n = rc.normalizeReleaseReviewBody(body);
+    assert.equal(n.ok, true);
+    assert.deepEqual(n.shownDecisions, ['添字の始まり']);
+    assert.equal(rp.answerToReviewBody({ ...doc, shownDecisions: undefined }, { issue: 10, round: 2 }).shownDecisions, undefined);
 });

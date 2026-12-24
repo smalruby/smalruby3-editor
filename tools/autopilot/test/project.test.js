@@ -10,7 +10,11 @@ const {
     hasMergedPullRequest,
     listClosedIssueNumbers,
     closeIssue,
+    withLargeFieldsInFiles,
 } = require('../src/project');
+const fs = require('fs');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { HITL_LABEL, AUTOPILOT_LABEL, autopilotHeadBranch } = require('../src/phases');
 
 test('normalizeProjectItem: surfaces labels and derives hitlLabel from 🙋 label (#813)', async () => {
@@ -400,4 +404,73 @@ test('searchIssuesByTitle: 開いた・閉じた Issue を題の句で search AP
     assert.ok(a.includes('sort=created') && a.includes('order=desc'));
     assert.match(a[a.indexOf('--jq') + 1], /pull_request \| not/);
     assert.deepEqual(await searchIssuesByTitle('o/r', 'x', 't', { gh: () => '' }), []);
+});
+
+test('listMergedPullRequests: 期間に base へマージした PR を GraphQL の search でページ送りして取る（変えたファイルつき・#4420）', async () => {
+    const { listMergedPullRequests } = require('../src/project');
+    const calls = [];
+    const pages = [
+        { data: { search: { pageInfo: { hasNextPage: true, endCursor: 'C1' }, nodes: [
+            { number: 1, title: 'a', url: 'u1', mergedAt: 'm1', files: { nodes: [{ path: 'p1', changeType: 'ADDED' }] } },
+            {},
+        ] } } },
+        { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [
+            { number: 2, title: 'b', url: 'u2', mergedAt: 'm2', files: null },
+        ] } } },
+    ];
+    const fakeGh = (args, opts) => { calls.push({ args, opts }); return JSON.stringify(pages[calls.length - 1]); };
+    const out = await listMergedPullRequests('o/r', { base: 'develop', from: '2026-12-14T00:00:00+09:00', to: '2026-12-20T23:59:59+09:00' },
+        'tok', { gh: fakeGh });
+    assert.deepEqual(out, [
+        { number: 1, title: 'a', url: 'u1', mergedAt: 'm1', files: [{ path: 'p1', changeType: 'ADDED' }] },
+        { number: 2, title: 'b', url: 'u2', mergedAt: 'm2', files: [] },
+    ]);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].opts.caller, 'listMergedPullRequests');
+    assert.equal(calls[0].opts.token, 'tok');
+    assert.equal(calls[0].opts.exactToken, true);
+    const a0 = calls[0].args;
+    assert.deepEqual(a0.slice(0, 2), ['api', 'graphql']);
+    assert.ok(a0.includes('q=repo:o/r is:pr is:merged base:develop merged:2026-12-14T00:00:00+09:00..2026-12-20T23:59:59+09:00'), a0.join(' '));
+    assert.ok(!calls[0].args.some((x) => /^after=/.test(x)));
+    assert.ok(calls[1].args.includes('after=C1'));
+});
+
+test('listMergedPullRequests: ページの上限で止める', async () => {
+    const { listMergedPullRequests } = require('../src/project');
+    let n = 0;
+    const fakeGh = () => { n += 1; return JSON.stringify({ data: { search: { pageInfo: { hasNextPage: true, endCursor: `C${n}` },
+        nodes: [{ number: n, title: 't', url: 'u', mergedAt: 'm', files: { nodes: [] } }] } } }); };
+    const out = await listMergedPullRequests('o/r', { base: 'develop', from: 'a', to: 'b', maxPages: 3 }, 'tok', { gh: fakeGh });
+    assert.equal(n, 3);
+    assert.equal(out.length, 3);
+});
+
+test('withLargeFieldsInFiles: a field over the size of one argument is given as a file (#4773)', async () => {
+    const body = 'あ'.repeat(60000); // 180,000 バイト（Linux の引数 1 つの上限は 131,072 バイト）
+    const args = ['api', '--method', 'PATCH', 'repos/o/r/issues/comments/1', '-f', 'title=@x', '-f', `body=${body}`];
+    let file;
+    const out = await withLargeFieldsInFiles(args, async (a) => {
+        assert.deepEqual(a.slice(0, 6), args.slice(0, 6), '小さな値はそのまま');
+        assert.equal(a[6], '-F');
+        file = a[7].replace(/^body=@/, '');
+        assert.equal(fs.readFileSync(file, 'utf8'), body);
+        assert.equal(fs.statSync(file).mode & 0o077, 0, 'ほかの利用者に読ませない');
+        await promisify(execFile)('true', a); // 引数として渡せる大きさ
+        return 'ok';
+    });
+    assert.equal(out, 'ok');
+    assert.equal(fs.existsSync(file), false, '終わったら消す');
+    assert.equal(args[6], '-f', '入力は変えない');
+});
+
+test('withLargeFieldsInFiles: the file is removed when gh fails, and small calls get the same args (#4773)', async () => {
+    let file;
+    await assert.rejects(withLargeFieldsInFiles(['api', 'x', '-f', `body=${'a'.repeat(200000)}`], async (a) => {
+        file = a[3].replace(/^body=@/, '');
+        throw new Error('boom');
+    }), /boom/);
+    assert.equal(fs.existsSync(file), false);
+    const small = ['api', 'x', '-f', 'body=a'];
+    await withLargeFieldsInFiles(small, async (a) => assert.equal(a, small));
 });

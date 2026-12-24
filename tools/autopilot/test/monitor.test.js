@@ -748,3 +748,9 @@ test('MONITOR_HTML: 行の ⋯ の「AI に始めてもらう」と、作業机�
     // 探す欄で行が隠れているときは、探す欄を空にするよう伝える
     assert.ok(MONITOR_HTML.includes('探す欄を空にしてから、もう一度押してください'));
 });
+
+test('タスクの欄に、確かめ直しを待つ Issue の表がある（#4299）', () => {
+    assert.ok(MONITOR_HTML.includes('data-testid="rechecks-panel"'));
+    assert.ok(MONITOR_HTML.includes("t.rechecks || []"));
+    assert.ok(MONITOR_HTML.includes('data-testid="inbox-option-recheck"'));
+});

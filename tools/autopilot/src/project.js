@@ -12,6 +12,8 @@
 
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
@@ -47,7 +49,7 @@ async function botToken() {
 
 /**
  * 読み取り用トークン（レート予算の分散）。優先順:
- *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devpod では人間の PAT）→ `gh auth token` → Bot。
+ *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devcontainer では読むだけの PAT）→ `gh auth token` → Bot。
  * **書き込みには使わない**（コメント・ラベル・Project 編集は名義が見える Bot のまま）。
  * `AUTOPILOT_READS=bot` で従来動作（読みも Bot）に戻せる。
  * 読み取りのトークンが上限で「使い切り」のあいだは Bot を返す（#2690・{@link ghWithReadFallback}）。
@@ -166,6 +168,40 @@ async function ghWithReadFallback(args, token, deps) {
 }
 
 /**
+ * 引数で渡すフィールドの大きさの目安（バイト）。Linux は引数 1 つを 131,072 バイトまでしか受けず、
+ * 超えると gh を起動できない（`spawn E2BIG`）。日本語の長いコメントが超える（#4773）。
+ */
+const MAX_FIELD_ARG_BYTES = 100000;
+
+/**
+ * 大きな `-f key=value` を一時ファイルに置き、`-F key=@<ファイル>` にして run に渡す（#4773）。
+ * 大きなものが無ければ引数はそのまま。ファイルは run が終わったら（失敗しても）消す。
+ * @param {string[]} args gh の引数
+ * @param {function(string[]): Promise<*>} run
+ * @returns {Promise<*>} run の戻り値
+ */
+async function withLargeFieldsInFiles(args, run) {
+    const isLarge = (a, i) => args[i - 1] === '-f' && Buffer.byteLength(String(a)) > MAX_FIELD_ARG_BYTES;
+    if (!args.some(isLarge)) return run(args);
+    // mkdtemp のディレクトリは持ち主だけが読める
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'autopilot-gh-'));
+    try {
+        const out = [...args];
+        args.forEach((a, i) => {
+            if (!isLarge(a, i)) return;
+            const eq = a.indexOf('=');
+            const file = path.join(dir, String(i));
+            fs.writeFileSync(file, a.slice(eq + 1), { mode: 0o600 });
+            out[i - 1] = '-F';
+            out[i] = `${a.slice(0, eq)}=@${file}`;
+        });
+        return await run(out);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+/**
  * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
  * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
  * （`.claude/rules/autopilot/github-api.md`）。上限に当たって Bot へ切りかえた呼び出しは `fallback` を付けて記録する（#2690）。
@@ -174,7 +210,12 @@ async function ghWithReadFallback(args, token, deps) {
  * @param {{token?:string, caller?:string, exactToken?:boolean}} [opts]
  * @returns {Promise<string>} stdout
  */
-async function gh(args, { token, caller, exactToken = false } = {}) {
+async function gh(args, opts = {}) {
+    return withLargeFieldsInFiles(args, (a) => ghWithFallbackAndLedger(a, opts));
+}
+
+/** {@link gh} の本体（引数の大きさを整えたあと） */
+async function ghWithFallbackAndLedger(args, { token, caller, exactToken = false } = {}) {
     const run = (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
         { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) });
     // 渡したトークンそのものの事実（期限の頭など）を読む呼び出しは、Bot へ切りかえない（#3355）。
@@ -614,7 +655,7 @@ async function getGateContext(repo, issueNumber, token) {
  */
 async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
     const ghJson = async (args, caller) => JSON.parse((await gh(args, { token, caller })) || 'null');
-    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs: require('fs') });
+    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs });
 }
 
 /**
@@ -762,7 +803,7 @@ async function listIssueComments(repo, number, token, deps = {}) {
     });
     // 信用する書き手（autopilot の Bot・書きこみの権限がある人）のものだけを返す（#2900）。
     // 目印は Bot のものだけを信じるので、ここを通ったものを読む関数は書いた人を気にしなくてよい
-    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, comments.map((c) => c.user), token);
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, comments.map((c) => c.user), token, deps);
     const { kept, dropped } = screenComments(comments, permissions);
     const line = untrustedLogLine(`#${number} comments`, dropped);
     if (line) (deps.log || trustLog)(line);
@@ -787,30 +828,44 @@ function setTrustLog(fn) {
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /**
- * 1 人のリポジトリの権限（REST `collaborators/{login}/permission`・#2900）。
- * `admin` / `maintain` / `write` / `triage` / `read` / `none` のどれか。取れなければ null（信用しない側）。
+ * 1 人のリポジトリの権限を引く（REST `collaborators/{login}/permission`・#2900）。
+ * 渡されたトークンによらず **Bot のトークン**で引く（#4624）。コンテナの読み取りのトークンは公開リポジトリを読むだけの
+ * PAT で、この API は 403 になるため。Bot のトークンが取れなければ渡されたトークンで引く。
+ * 404（協力者でない）は「権限が無い」と分かったもの、ほかの失敗（403・5xx・通信）は分からない（`transient`）として返す。
+ * @returns {Promise<{permission:(string|null), transient:boolean}>}
  */
-async function getRepoPermission(repo, login, token, deps = {}) {
-    if (!LOGIN_RE.test(String(login || ''))) return null;
+async function fetchRepoPermission(repo, login, token, deps = {}) {
+    if (!LOGIN_RE.test(String(login || ''))) return { permission: null, transient: false };
     const ghFn = deps.gh || gh;
+    const bot = await (deps.botToken || botToken)().catch(() => null);
     try {
         const out = await ghFn(['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission'],
-            { token, caller: 'getRepoPermission' });
+            { token: bot || token, caller: 'getRepoPermission' });
         const p = String(out || '').trim().toLowerCase();
-        return p || null;
-    } catch {
+        return { permission: p || null, transient: false };
+    } catch (e) {
         // 協力者でない人は 404 になる。権限が無いとみなす（信用しない）
-        return null;
+        const text = `${(e && e.message) || ''} ${(e && e.stderr) || ''}`;
+        return { permission: null, transient: !/HTTP 404|Not Found/i.test(text) };
     }
+}
+
+/**
+ * 1 人のリポジトリの権限（#2900）。`admin` / `maintain` / `write` / `triage` / `read` / `none` のどれか。
+ * 取れなければ null（信用しない側）。Bot のトークンで引く（{@link fetchRepoPermission}・#4624）。
+ */
+async function getRepoPermission(repo, login, token, deps = {}) {
+    return (await fetchRepoPermission(repo, login, token, deps)).permission;
 }
 
 /**
  * 書いた人たちの権限を、覚えを使って引く（#2900）。判断は phases.js（`permissionLoginsFor` /
  * `permissionCachePlan`）、ここは問い合わせと覚えだけ。
+ * 一時の失敗（403・5xx・通信）は覚えない。覚えると、人間を「信用しない」まま 5 分読み捨てる（#4624）。
  * @param {string} repo
  * @param {Array<{login?:string}|null>} users
- * @param {string} token 読み取りのトークン
- * @param {{gh?:Function, now?:Function, cache?:Map}} [deps]
+ * @param {string} token 呼び出し元のトークン（問い合わせは Bot で行う・{@link fetchRepoPermission}）
+ * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function}} [deps]
  * @returns {Promise<Object<string,(string|null)>>} login → 権限
  */
 async function resolvePermissions(repo, users, token, deps = {}) {
@@ -818,8 +873,8 @@ async function resolvePermissions(repo, users, token, deps = {}) {
     const now = (deps.now || Date.now)();
     const { known, fetch } = permissionCachePlan(permissionLoginsFor(users), cache, now);
     for (const login of fetch) {
-        const permission = await getRepoPermission(repo, login, token, deps);
-        cache.set(loginKey(login), { permission, at: now });
+        const { permission, transient } = await fetchRepoPermission(repo, login, token, deps);
+        if (!transient) cache.set(loginKey(login), { permission, at: now });
         known[login] = permission;
     }
     return known;
@@ -972,6 +1027,47 @@ async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
         { token, caller: 'searchIssuesByTitle', exactToken: true },
     );
     return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
+ * 期間に base へマージした PR を、変えたファイルつきで GraphQL の search から取る（読み取り・#4420）。
+ * 「今週のスモウルビー」の材料に週 1 回だけ使う。1 ページ 50 件・ファイルは PR ごとに 100 件まで
+ * （それより多い PR は先頭の 100 件で分ける）。ページは `maxPages`（既定 4・200 件）で止める。
+ * @param {string} repo `owner/name`
+ * @param {{base: string, from: string, to: string, maxPages?: number}} q from / to は search の `merged:` に渡す時刻
+ * @param {string} token
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, title: string, url: string, mergedAt: string, files: {path: string, changeType: string}[]}[]>}
+ */
+async function listMergedPullRequests(repo, q, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const search = `repo:${repo} is:pr is:merged base:${q.base} merged:${q.from}..${q.to}`;
+    const query = 'query($q:String!,$after:String){search(query:$q,type:ISSUE,first:50,after:$after){'
+        + 'pageInfo{hasNextPage endCursor} nodes{... on PullRequest{number title url mergedAt '
+        + 'files(first:100){nodes{path changeType}}}}}}';
+    const maxPages = Number.isInteger(q.maxPages) && q.maxPages > 0 ? q.maxPages : 4;
+    const out = [];
+    let after = null;
+    for (let page = 0; page < maxPages; page++) {
+        const args = ['api', 'graphql', '-f', `query=${query}`, '-f', `q=${search}`];
+        if (after) args.push('-f', `after=${after}`);
+        // GraphQL の search は GraphQL の点数を使い、search の二次の上限にも当たりうる。週 1 回の材料のために
+        // 読み取りのトークン全体を 1 時間「使い切り」にしないよう、渡したトークンだけで流す（落ちたら決まった文案で作る）
+        const raw = await ghFn(args, { token, caller: 'listMergedPullRequests', exactToken: true });
+        const res = JSON.parse(String(raw || '{}'));
+        const s = (res.data && res.data.search) || {};
+        for (const n of s.nodes || []) {
+            if (!n || !Number.isInteger(n.number)) continue;
+            out.push({
+                number: n.number, title: n.title || '', url: n.url || '', mergedAt: n.mergedAt || '',
+                files: ((n.files && n.files.nodes) || []).filter(Boolean).map((f) => ({ path: f.path, changeType: f.changeType })),
+            });
+        }
+        const info = s.pageInfo || {};
+        if (!info.hasNextPage || !info.endCursor) break;
+        after = info.endCursor;
+    }
+    return out;
 }
 
 /**
@@ -1216,6 +1312,29 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
         .map((x) => x && x.actor && x.actor.__typename === 'User' ? x.actor : null));
     const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
     return { issue: normalizeHitlUnlabels(repoData.i || null, permissions), pr: normalizeHitlUnlabels(repoData.p || null, permissions) };
+}
+
+/**
+ * 1 つの Issue の timeline から「🙋 を外した」を読む（#4410）。答えの無い質問がある Issue を止めるか決めるときだけ
+ * （質問のコメントが見つかったときだけ）呼ぶので、1 回の GraphQL。timeline は直近 30 件だけ。判定は phases.js の
+ * questionsHoldPlan。誰が外したかは問わない（人間の代わりにセッションの AI が Bot で外すこともある）。
+ * @param {string} repo `owner/name`
+ * @param {number} issue
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Array<{at:number}>>}
+ */
+async function getIssueHitlUnlabels(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    if (!(Number.isInteger(issue) && issue > 0)) return [];
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ i: issue(number:${issue}){ `
+        + 'timelineItems(last:30,itemTypes:[UNLABELED_EVENT]){nodes{ __typename '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }} } }}';
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getIssueHitlUnlabels' }));
+    const node = (res.data && res.data.repository && res.data.repository.i) || null;
+    // 書いた人の権限は問わないので、human（権限を引かないと決まらない）は返さない
+    return normalizeHitlUnlabels(node, {}).map(({ at }) => ({ at }));
 }
 
 /**
@@ -1507,12 +1626,12 @@ async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
  * REST も 3000 件までなので、`changedFiles` と比べて足りなければ planReleaseMerge が断る。
  * @param {object} [opts] `{files: false}` でファイルの一覧を読まない（マージ済みかを見るだけのとき）
  * @returns {Promise<object>} `{number, state, isDraft, baseRefName, headRefName, headRefOid, mergeable, statusCheckRollup,
- *   changedFiles, files:[{path}]}`
+ *   changedFiles, labels:[{name}], files:[{path}]}`（labels はリリースの分類を頼みに添えるため・#4297）
  */
 async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles'], { token, caller: 'getEpicMergeFacts' });
+        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles,labels'], { token, caller: 'getEpicMergeFacts' });
     const facts = JSON.parse(out);
     if (opts.files === false) return facts;
     const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');
@@ -1584,7 +1703,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
-    botToken, readToken, boardToken, gh, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
@@ -1596,8 +1715,8 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listMergedPullRequests, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

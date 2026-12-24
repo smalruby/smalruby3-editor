@@ -48,13 +48,15 @@ const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
 const { PRIORITY_CLIENT_FNS } = require('./scheduler');
 // worker の頼み（🤝 手伝ってほしい）の札と引き継ぎの文（#3821）
 const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
+// 確かめが通ったマージの行の注意の印（#4529）
+const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -1841,6 +1843,9 @@ function questionCard(entry, open) {
     + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
       + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')
+      // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+      + (o.recheck && o.recheck.days ? '<span class="desc" data-testid="inbox-option-recheck">🔁 選ぶと Icebox に置き、' + esc(o.recheck.days) + ' 日後に AI が確かめ直す'
+        + (o.recheck.what ? '（' + esc(o.recheck.what) + '）' : '') + '</span>' : '')
       + '</span></button>').join('')
     + '</div><textarea data-act="note" data-issue="' + issue + '" data-q="' + esc(q.id) + '" placeholder="メモ（任意）。答えと一緒に Issue に残ります">'
     + esc(notes[q.id] || '') + '</textarea></div>').join('');
@@ -1996,7 +2001,7 @@ function renderInbox(d) {
     const mergeOpen = mc && mc.ok
       ? lr('GitHub で PR #' + mc.pr + ' を開く（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
         + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
-        + (mc.notes || []).map((n) => '<br>⚠️ ' + esc(n.text)).join('') : '';
+        + mergeNotesHtml(mc.notes, esc) : ''; // 分類の案内には ⚠️ を付けない（mergeNoteIcon）
     // 押すとすぐ行わず、行の中で「これを行います」と確かめる
     const confirm = fyConfirm === w.issue && w.button && (w.act !== 'merge-epic' || (mc && mc.ok))
       ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + (mergeOpen || lr(w.happens)) + '</span><span class="cbtns">'

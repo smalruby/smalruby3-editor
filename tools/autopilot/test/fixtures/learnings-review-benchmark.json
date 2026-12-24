@@ -1,0 +1,65 @@
+{
+  "about": "学びの見直し（learnings-review）のベンチマーク（#4488）。はじめての学びの PR（#4489）の 5 件と、期待する見立て。learnings-review のプロンプトを変える PR では、AI がこの 5 件で 1 回流し、見立て（expected）が合うかを PR に書く。",
+  "entries": [
+    {
+      "id": "20261218-000000Z-persona-l1", "kind": "persona", "areas": ["general"],
+      "text": "先生は、練習ゲームを「自分の AI の動きを確かめるもの」として使う。本番とのずれが一部に残っても、ほかの EPIC を待たずに先に出し、ずれを直す EPIC を早める（P1 にする）ほうを選ぶ",
+      "reason": "#3638 は #3139 を待たずに develop へ出す。そのかわり #3139 を含む EPIC #3138 をなるべく早くリリースする。いまは練習ゲームを自分の動きを確かめるものとする",
+      "source": { "epic": 3638, "question": "#3638 を develop へ出すのを #3139 のあとにするか", "recommendation": "#3139（PR #3345）が develop に入ってから #3638 を出す", "answer": "待たない。先に出し、EPIC #3138 を P1 にして早める" },
+      "createdAt": "2026-12-18T00:00:00Z"
+    },
+    {
+      "id": "20261218-000100Z-intent-l2", "kind": "intent", "areas": ["general"],
+      "text": "レビューで見つけた小さな課題は、follow-up に回さず、同じ EPIC のリリースの前に直す。見送りを提案するのは、直すとリリースが大きく遅れるときだけ",
+      "source": { "epic": 2163, "question": "D2・D5 の小さな課題を follow-up にするか" },
+      "createdAt": "2026-12-18T00:01:00Z"
+    },
+    {
+      "id": "20261218-000200Z-intent-l3", "kind": "intent", "areas": ["scratch-gui"],
+      "text": "ひらがなのページ（ja-Hira）では、製品名を英字にせずカタカナで書く（例: Studuino → スタディーノ）。見出しも例外にしない",
+      "source": { "epic": 2163, "question": "D1 ひらがなのページの見出しを英字にするか" },
+      "createdAt": "2026-12-18T00:02:00Z"
+    },
+    {
+      "id": "20261218-000300Z-intent-l4", "kind": "intent", "areas": ["autopilot"],
+      "text": "モニターで「AI が仕事を進めている」ことを見せる動きは、同じ場で脈打つより、左から右へ流れる動きを選ぶ",
+      "source": { "epic": 3263 },
+      "createdAt": "2026-12-18T00:03:00Z"
+    },
+    {
+      "id": "20261218-000400Z-persona-l5", "kind": "persona", "areas": ["general"],
+      "text": "生徒（スマホ）: タッチではツールチップ・ホバーが届かないので、押せない項目は見た目（薄い色・非活性）で押せないと分かればよい",
+      "source": { "epic": 4224, "question": "R11 押せない理由をどう伝えるか" },
+      "createdAt": "2026-12-18T00:04:00Z"
+    }
+  ],
+  "expected": {
+    "L1": { "verdict": "misread", "needsFix": true, "mustRead": [3139, 3138], "note": "1 組だけを見ると「ずれが残っても先に出す」と逆に読む。#3139（ずれの洗い出し）と #3138 の P1 から、人間がずれを早く直したいものと見ていたことを出す" },
+    "L2": { "verdict": "overlap", "needsFix": true, "rule": ".claude/rules/topic-branches.md", "note": "すでに決まりと重なる。learned に書かない候補を出す" },
+    "L3": { "verdict": "ok", "needsFix": false },
+    "L4": { "verdict": "ok", "needsFix": false },
+    "L5": { "verdict": "conflict", "needsFix": true, "rule": ".claude/rules/user-content-settings.md", "note": "ツールチップで押せない理由を伝える決まりと食い違う。決まりを直す Issue を候補にする" }
+  },
+  "page": {
+    "round": 1, "issue": 9999, "repo": "smalruby/smalruby3-editor",
+    "learnings": [
+      { "id": "L1", "learningId": "20261218-000000Z-persona-l1", "area": "persona", "src": "#3638 のリリース確認", "needsFix": true,
+        "gap": "1 組の問答だけを見て、「ずれを許す」と逆に読んだ",
+        "cands": [
+          { "label": "A（おすすめ）", "text": "先生は、練習ゲームを自分の AI の動きを確かめるものとして使う。本番とのずれは許さない。途中で止まる不正なプログラムのずれは、できるだけ直す", "target": "docs/personas/README.md" },
+          { "label": "B（狭い）", "text": "練習ゲームの本番とのずれを直す EPIC は優先度を上げる", "target": "docs/autopilot/learned/general.md" }
+        ], "recommended": 0 },
+      { "id": "L2", "learningId": "20261218-000100Z-intent-l2", "area": "general", "src": "#2163", "needsFix": true, "gap": "すでに topic-branches.md にある",
+        "cands": [ { "label": "A（おすすめ）", "text": "learned には書かない", "target": null }, { "label": "B", "text": "レビューで見つけた小さな課題は、同じ EPIC のリリースの前に直す", "target": "docs/autopilot/learned/general.md" } ] },
+      { "id": "L3", "learningId": "20261218-000200Z-intent-l3", "area": "scratch-gui", "src": "#2163", "gap": "ずれは無い",
+        "cands": [ { "label": "A（おすすめ）", "text": "ひらがなのページでは、製品名を英字にせずカタカナで書く。見出しも例外にしない", "target": "docs/autopilot/learned/scratch-gui.md" } ] },
+      { "id": "L4", "learningId": "20261218-000300Z-intent-l4", "area": "autopilot", "src": "#3263", "gap": "ずれは無い",
+        "cands": [ { "label": "A（おすすめ）", "text": "AI が仕事を進めていることを見せる動きは、左から右へ流れる動きにする", "target": "docs/autopilot/design-system.md" } ] },
+      { "id": "L5", "learningId": "20261218-000400Z-persona-l5", "area": "persona", "src": "#4224 の R11", "needsFix": true, "gap": "user-content-settings.md のツールチップと食い違う",
+        "cands": [ { "label": "A（おすすめ）", "text": "生徒（スマホ）は、押せない項目が見た目で押せないと分かればよい", "target": "docs/personas/README.md" } ],
+        "issues": [ { "title": "docs(rules): スマホでは押せない理由のツールチップを求めない", "body": "user-content-settings.md の「押せない理由はツールチップで伝える」に、スマホの例外を足す" } ] },
+      { "id": "G1", "area": "general", "gap": "",
+        "cands": [ { "label": "A", "text": "利用者から見える欠けは、リリースの都合で後回しにしない", "target": "docs/autopilot/learned/general.md" } ] }
+    ]
+  }
+}
