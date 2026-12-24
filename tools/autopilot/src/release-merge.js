@@ -34,8 +34,8 @@ const RELEASE_LABELS = {
 
 /** リリースの分類ごとの頼みの一文（#4297。分類の正は scripts/release-gate.mjs） */
 const RELEASE_NOTE_TEXT = {
-    'release-anytime': 'リリースの分類: 🕘 いつでも本番へ出してよい（A 本番へ出ない・B メッシュと配信を含まない infra）',
-    'release-after-school': 'リリースの分類: 🏫 授業の時間には本番へ出さない（C エディタが変わる・B メッシュか配信の infra・ファイルを全部読めなかった PR）。'
+    'release-anytime': 'リリースの分類: 🕘 いつでも本番へ出してよい（A 本番へ出ない・B 授業で使う infra を含まないもの）',
+    'release-after-school': 'リリースの分類: 🏫 授業の時間には本番へ出さない（C エディタが変わる・B 授業で使う infra・ファイルを全部読めなかった PR）。'
         + 'いまマージしてよい。授業の時間なら、デプロイの側が待って、授業の時間の外に出る',
     'release-unknown': 'リリースの分類のラベルがまだありません。PR の「Release Gate」のチェックが終わるのを待って、分類を見てからマージしてください',
 };
