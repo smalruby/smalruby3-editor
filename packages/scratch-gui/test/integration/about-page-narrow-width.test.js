@@ -110,8 +110,11 @@ describe('about.html on narrow screens', () => {
         await openAtWidth(320);
         const heights = await driver.executeScript(`
             return Array.from(document.querySelectorAll('.feature-card-img')).map((img) => {
-                // 読み込みはこのスクリプトが終わるまで済まないので、読み込み中の高さが測れる
-                const loading = img.cloneNode();
+                // 読み込みはこのスクリプトが終わるまで済まないので、読み込み中の高さが測れる。
+                // cloneNode は使わない（写した src の絵がキャッシュにあると、src を替えても前の絵が残る）
+                const loading = new Image();
+                loading.className = img.className;
+                loading.alt = img.alt;
                 loading.src = img.src + '?loading';
                 img.after(loading);
                 const result = {
