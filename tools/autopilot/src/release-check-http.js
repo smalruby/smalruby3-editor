@@ -33,7 +33,7 @@ const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases'
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
-    unknownPrFeedbackAuthors, isAiReleaseRound, planReleaseAiRedo, releaseAiRedoMarker,
+    unknownPrFeedbackAuthors, isAiReleaseRound, isHumanReleaseRound, planReleaseAiRedo, releaseAiRedoMarker,
 } = require('./release-check');
 const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
@@ -141,6 +141,25 @@ async function releaseCheckViewOnce(ctx, issueRaw, deps = {}) {
 }
 
 /**
+ * 人間の回の答えから、下書きの学びをためる（#4512 の 1・2）。人間の NG と、決定待ちでおすすめと違う答えを、理由が無くてもためる。
+ * 置き場は main checkout（`cfg.repoRoot`）。無いとき（テスト・古い呼び出し）はためない。失敗しても結果の書き込みは止めない。
+ * @param {object} ctx { cfg, log, now? }
+ * @param {{issue:number, round:number, view:object, n:object, ai:boolean}} p
+ * @param {object} [deps] { recordReleaseAnswerDrafts }
+ */
+function recordReleaseDrafts(ctx, p, deps = {}) {
+    const { cfg } = ctx;
+    if (!cfg || !cfg.repoRoot || p.ai || p.n.source === 'ai') return;
+    if (!isHumanReleaseRound(p.round, p.view.aiEndRound, p.view.aiStartRound)) return;
+    const record = deps.recordReleaseAnswerDrafts || require('./learn-tasks').recordReleaseAnswerDrafts;
+    const now = typeof cfg.now === 'function' ? cfg.now() : Date.now();
+    record(cfg.repoRoot, {
+        epic: p.issue, round: p.round, human: true,
+        points: (p.view.check && p.view.check.points) || [], results: p.n.results, decisions: p.n.decisions,
+    }, now, ctx.log);
+}
+
+/**
  * `POST /release-check/review` を 1 回受ける。結果を先に書いてから 🙋 を外すので、外すのに失敗しても
  * 押し直せば続きから進む（同じ round の結果はもう一度書かない・{@link planReleaseReviewPost}）。
  * @param {object} ctx { cfg, state, log, now, afterRelease() }
@@ -176,6 +195,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
                 });
                 await io.postIssueComment(cfg.repo, n.issue, text, await io.botToken());
             }
+            recordReleaseDrafts(ctx, { issue: n.issue, round: n.round, view, n, ai: false }, deps);
         } catch (e) {
             const error = sanitizeForSurface(e.message);
             log(`#${n.issue}: release review failed: ${error}`);
@@ -727,6 +747,7 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
         });
         await io.postIssueComment(cfg.repo, p.issue, text, await io.botToken());
     }
+    recordReleaseDrafts(ctx, { issue: p.issue, round, view, n, ai }, deps);
     return { ok: true, action: post.action, round, ng: n.results.filter((x) => x.verdict === 'ng').length };
 }
 
@@ -777,6 +798,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
 }
 
 module.exports = {
+    recordReleaseDrafts,
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, releaseAiRedoOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,

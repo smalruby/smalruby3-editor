@@ -141,16 +141,15 @@ describe('runningStepOf', () => {
 });
 
 describe('locales', () => {
-    test('every message is in en, ja and ja-Hira', () => {
-        /* eslint-disable global-require */
+    // 採点は先生の画面なので、ja-Hira でも ja の訳で出す（#3750）。ja-Hira には置かない（#3751）
+    test('every message is in en and ja', () => {
+        // eslint-disable-next-line global-require
         const en = require('../../../src/locales/en.js').default;
-        const jaHira = require('../../../src/locales/ja-Hira.js').default;
-        /* eslint-enable global-require */
         const ids = [...Object.values(evalStatusMessages), ...Object.values(evalRunningLabelMessages)].map(
             (m) => m.id,
         );
         for (const id of ids) {
-            expect([id, typeof en[id], typeof ja[id], typeof jaHira[id]]).toEqual([id, 'string', 'string', 'string']);
+            expect([id, typeof en[id], typeof ja[id]]).toEqual([id, 'string', 'string']);
         }
     });
 });
