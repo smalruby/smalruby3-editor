@@ -479,11 +479,13 @@
  * モーダルヘッダーを box_box のスクロール内で上部に sticky 固定する。
  * 本文がスクロールしてもタイトルや戻る/×ボタンが常に見えるようにする。
  *
- * ヘッダーの中の項目（.header-item-title など）は外す。クラスの名前が modal_header で始まるので、
- * 外さないと見出しの箱にも z-index が付き、その下になった「もどる」が押せなくなる。
+ * ヘッダーの中の項目（.header-item-title など）と見出しの画像（.header-image）は外す。クラスの名前が
+ * modal_header で始まるので、外さないと z-index が付き、その下になった「もどる」や「ヘルプ」が押せなくなる。
  */
 :global(
-    body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header']:not([class*='modal_header-item'])
+    body.smalruby-mobile-mode
+        [class*='modal_modal-content']
+        [class*='modal_header']:not([class*='modal_header-item']):not([class*='modal_header-image'])
 ) {
     position: sticky !important;
     top: 0 !important;
@@ -491,9 +493,47 @@
     flex-shrink: 0 !important;
 }
 
-/* ヘッダーの中の項目は、重なりの順を変えずに、縮まないことだけをそろえる */
-:global(body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header-item']) {
+/* ヘッダーの中の項目と画像は、重なりの順を変えずに、縮まないことだけをそろえる */
+:global(body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header-item']),
+:global(body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header-image']) {
     flex-shrink: 0 !important;
+}
+
+/*
+ * 縦のスマホでは、×の透明な箱（.header-item-close。幅 20rem）が左の「ヘルプ」まで届き、上にかぶさって押せなくする。
+ * 見出しを中央に置くための幅なので変えずに、箱はタップを受けず、中の×だけが受けるようにする。
+ * フルスクリーンのモーダル（ライブラリ）は、箱の中身が左の「もどる」なので対象にしない。
+ */
+@media (max-width: 743px) {
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_modal-content']:not([class*='modal_full-screen'])
+            [class*='modal_header-item-close']
+    ) {
+        pointer-events: none;
+    }
+
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_modal-content']:not([class*='modal_full-screen'])
+            [class*='modal_header-item-close']
+            > *
+    ) {
+        pointer-events: auto;
+    }
+
+    /* 長い機器の名前（LEGO MINDSTORMS EV3 など）は、左の「ヘルプ」と右の×のあいだで折り返し、どちらにも重ねない */
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_modal-content']
+            [class*='modal_header-item-help']
+            + [class*='modal_header-item-title']
+    ) {
+        flex-basis: 0;
+        min-width: 0;
+        padding-inline: 5.25rem 3.25rem;
+        line-height: 1.15;
+    }
 }
 
 /*

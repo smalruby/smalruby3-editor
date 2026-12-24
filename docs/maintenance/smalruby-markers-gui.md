@@ -272,6 +272,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/library/library.jsx` | extension library key | 拡張機能の項目のキーに `extensionId` を使う |
 | `src/containers/extension-library.jsx` | Smalrubot S1 legacy card | 移行期間（2027-11-30 まで）だけ、アーテックロボのカードの後ろに前の名前のカード「スモウルボットS1」を差しこみ、選ばれたら同じ拡張機能 `smalrubotS1` を読みこんで知らせを出す（import・`handleItemSelect`・render・propTypes・mapDispatchToProps の 5 ペア。処理は `src/lib/libraries/extensions/smalrubot-s1/legacy-card.jsx`） |
 | `src/components/library/library.jsx` | modal header actions | `headerActions` を `Modal` に渡す（prop と propType） |
+| `src/components/library/library.jsx` | library header title | `headerTitle` を `Modal` に渡す（prop と propType）。渡すのは拡張機能を選ぶ画面だけ |
 | `src/components/modal/modal.jsx` | modal header actions | ヘッダーの右のボタン置き場 `headerActions`（拡張機能のライブラリ・甲子園のテストのモーダルが使う）。描画と propType |
 | `src/components/modal/modal.css` | modal header actions | `.header-item-actions`（`headerActions` の置き場。LTR / RTL の余白） |
 | `src/components/modal/modal.jsx` | modal header title | `headerTitle` があれば `contentLabel` の代わりに題に出す（機器の接続のモーダルが使う）。描画と propType |
@@ -360,6 +361,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/reducers/modals.js` | url loader and koshien modals | URL ローダー・甲子園のテスト・甲子園の設定のモーダル（定数・初期状態・open / close・export）。upstream の `closeConnectionModal` と export の順を変えたところに注記 |
 | `src/reducers/modals.js` | welcome modal | 初めての人向けのウェルカムモーダル `welcomeModal`（定数・初期状態・open / close・export） |
 | `src/containers/extension-library.jsx` | show all extensions | 拡張機能を選ぶ画面の「すべての拡張機能を表示」（`defaultHidden` の拡張を隠す・`?showAllExtensions=`・チェックボックス・`connect` の import と Redux への接続）。upstream は `connect` しないことの注記 |
+| `src/containers/extension-library.jsx` | extension library title wrap | 縦のスマホで見出しを「戻る」とチェックのあいだで折り返す。`headerTitle` で見出しを包み（`extension-library.css` の `.title`）、`title` から折り返しの目印（U+200B）を外す（`docs/design-system/components/modal.md` の「長い見出し」） |
 | `src/containers/extension-library.jsx` | extension translations | 拡張機能の `setFormatMessage` と `translationMap` を constructor で読む |
 | `src/lib/libraries/extensions/index.jsx` | smalruby extensions | スモウルボット・メッシュ・micro:bit More・甲子園のアイコンの import とエントリ（Mesh v1 は終わったので載せない） |
 | `src/lib/libraries/extensions/index.jsx` | hidden by default | upstream の拡張のうち、はじめは隠すもの（`defaultHidden: true`・6 か所） |
