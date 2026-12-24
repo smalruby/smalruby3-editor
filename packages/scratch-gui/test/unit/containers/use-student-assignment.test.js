@@ -48,7 +48,7 @@ const PREVIOUS = {
     projectUrl: 'https://signed.example/prev.sb3',
 };
 
-const setup = (vm = {}) => {
+const setup = (vm = {}, initialProps = {}) => {
     const deps = {
         classroomState: { sessionToken: 'st', classroomId: 'c-now' },
         vm,
@@ -59,7 +59,7 @@ const setup = (vm = {}) => {
         setPhase: jest.fn(),
         onStarted: jest.fn(),
     };
-    const hook = renderHook(() => useStudentAssignment(deps));
+    const hook = renderHook((props) => useStudentAssignment({ ...deps, ...props }), { initialProps });
     return { deps, hook };
 };
 
@@ -70,7 +70,6 @@ describe('useStudentAssignment — 続きから始める (#1201)', () => {
         mockLoadProject.mockReset();
         mockProjectChanged = false;
         global.fetch = jest.fn(async (url) => ({ ok: true, arrayBuffer: async () => `data:${url}` }));
-        window.confirm = jest.fn(() => true);
     });
 
     test('続きに使える提出物が無くても、スターターは自動で開かず選択肢に出す', async () => {
@@ -195,33 +194,73 @@ describe('useStudentAssignment — 続きから始める (#1201)', () => {
         expect(deps.onStarted).toHaveBeenCalledTimes(1);
     });
 
-    test('確認の文言は開くもの (前回 / この課題) に合わせる', async () => {
-        mockProjectChanged = true;
-        mockGetContinuable.mockResolvedValue({ current: PREVIOUS, previous: PREVIOUS });
-        const { hook } = setup();
-        await act(async () => {
-            await hook.result.current.handleLoadSubmission('previous');
+    describe('未保存の変更があるときの確認 (#4659)', () => {
+        beforeEach(() => {
+            mockProjectChanged = true;
+            mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
+            mockGetContinuable.mockResolvedValue({ current: PREVIOUS, previous: PREVIOUS });
         });
-        await act(async () => {
-            await hook.result.current.handleLoadSubmission('current');
-        });
-        expect(window.confirm.mock.calls[0][0]).toMatch(/last time's submitted project/);
-        expect(window.confirm.mock.calls[1][0]).toMatch(/you submitted for this assignment/);
-        expect(window.confirm.mock.calls[0][0]).not.toMatch(/starter/);
-    });
 
-    test('未保存の変更があり確認で断ったら読み込まない', async () => {
-        mockProjectChanged = true;
-        window.confirm = jest.fn(() => false);
-        mockGetContinuable.mockResolvedValue({ current: PREVIOUS, previous: null });
-        const { hook, deps } = setup();
-        await act(async () => {
-            await hook.result.current.handleLoadSubmission('current');
+        const press = async (hook, kind) => {
+            await act(async () => {
+                if (kind === 'starter') await hook.result.current.handleChooseStarter();
+                else await hook.result.current.handleLoadSubmission(kind);
+            });
+        };
+
+        test.each(['starter', 'previous', 'current'])(
+            '%s: 押しただけでは読み込まず、開くものを名指しして聞く',
+            async (kind) => {
+                const windowConfirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                const { hook, deps } = setup();
+                await press(hook, kind);
+                expect(hook.result.current.replaceQuestion).toBe(kind);
+                expect(windowConfirm).not.toHaveBeenCalled();
+                windowConfirm.mockRestore();
+                expect(global.fetch).not.toHaveBeenCalled();
+                expect(mockLoadProject).not.toHaveBeenCalled();
+                // 待つあいだ、画面を「読み込み中」のままにしない
+                expect(deps.setIsLoading).not.toHaveBeenCalledWith(true);
+            },
+        );
+
+        test.each(['starter', 'previous', 'current'])('%s: 決めたら 1 回だけ読み込んで始める', async (kind) => {
+            const { hook, deps } = setup();
+            await press(hook, kind);
+            await act(async () => {
+                await hook.result.current.handleConfirmReplace();
+            });
+            expect(hook.result.current.replaceQuestion).toBeNull();
+            expect(mockLoadProject).toHaveBeenCalledTimes(1);
+            expect(hook.result.current.loadedChoice).toBe(kind);
+            expect(deps.onStarted).toHaveBeenCalledTimes(1);
         });
-        expect(window.confirm).toHaveBeenCalled();
-        expect(mockLoadProject).not.toHaveBeenCalled();
-        expect(hook.result.current.loadedChoice).toBeNull();
-        expect(deps.onStarted).not.toHaveBeenCalled();
+
+        test('やめたら読み込まず、始めない', async () => {
+            const { hook, deps } = setup();
+            await press(hook, 'current');
+            act(() => hook.result.current.handleCancelReplace());
+            expect(hook.result.current.replaceQuestion).toBeNull();
+            expect(mockLoadProject).not.toHaveBeenCalled();
+            expect(hook.result.current.loadedChoice).toBeNull();
+            expect(deps.onStarted).not.toHaveBeenCalled();
+        });
+
+        test.each([
+            ['画面が移った', { phase: 'student-join' }],
+            ['別の課題に移った', { classroomState: { sessionToken: 'st', classroomId: 'c-other' } }],
+            ['セッションが切れた', { classroomState: { sessionToken: null, classroomId: null } }],
+        ])('聞いているあいだに%sら、問いを取り下げる', async (_label, change) => {
+            const { hook } = setup({}, { phase: 'student-status' });
+            await press(hook, 'previous');
+            expect(hook.result.current.replaceQuestion).toBe('previous');
+            hook.rerender({ phase: 'student-status', ...change });
+            expect(hook.result.current.replaceQuestion).toBeNull();
+            await act(async () => {
+                await hook.result.current.handleConfirmReplace();
+            });
+            expect(mockLoadProject).not.toHaveBeenCalled();
+        });
     });
 
     test('取り直したら無くなっていた (期限切れ) ときはエラーを出す', async () => {
@@ -313,7 +352,6 @@ describe('useStudentAssignment — 廃止した「前回の提出物から始め
         mockLoadProject.mockReset();
         mockProjectChanged = false;
         global.fetch = jest.fn(async (url) => ({ ok: true, arrayBuffer: async () => `data:${url}` }));
-        window.confirm = jest.fn(() => true);
     });
 
     const join = async (hook) => {
@@ -343,7 +381,7 @@ describe('useStudentAssignment — 廃止した「前回の提出物から始め
             await hook.result.current.handleLoadSubmission('previous');
         });
         expect(mockLoadProject).toHaveBeenCalledTimes(1);
-        expect(window.confirm).not.toHaveBeenCalled();
+        expect(hook.result.current.replaceQuestion).toBeNull();
         expect(hook.result.current.loadedChoice).toBe('previous');
         expect(deps.onStarted).toHaveBeenCalledTimes(1);
     });
@@ -416,7 +454,6 @@ describe('useStudentAssignment — メッシュの接続モーダルを出す (#
         mockDispatch.mockReset();
         mockProjectChanged = false;
         global.fetch = jest.fn(async (url) => ({ ok: true, arrayBuffer: async () => `data:${url}` }));
-        window.confirm = jest.fn(() => true);
         mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
         mockGetContinuable.mockResolvedValue({ current: PREVIOUS, previous: PREVIOUS });
     });
@@ -456,12 +493,12 @@ describe('useStudentAssignment — メッシュの接続モーダルを出す (#
 
     test('上書き確認をキャンセルしたら依頼しない', async () => {
         mockProjectChanged = true;
-        window.confirm = jest.fn(() => false);
         const { hook } = setup(meshVm());
         await joinWithPrevious(hook);
         await act(async () => {
             await hook.result.current.handleChooseStarter();
         });
+        act(() => hook.result.current.handleCancelReplace());
         expect(mockLoadProject).not.toHaveBeenCalled();
         expect(mockDispatch).not.toHaveBeenCalled();
     });
@@ -572,7 +609,6 @@ describe('useStudentAssignment — このタブで読み込んだ提出物を覚
         mockDispatch.mockReset();
         mockProjectChanged = false;
         global.fetch = jest.fn(async (url) => ({ ok: true, arrayBuffer: async () => `data:${url}` }));
-        window.confirm = jest.fn(() => true);
     });
 
     const loaded = () =>
@@ -586,7 +622,7 @@ describe('useStudentAssignment — このタブで読み込んだ提出物を覚
         await act(async () => {
             await hook.result.current.handleLoadSubmission('current');
         });
-        expect(window.confirm).not.toHaveBeenCalled();
+        expect(hook.result.current.replaceQuestion).toBeNull();
         expect(loaded()).toEqual([
             {
                 type: 'scratch-gui/classroom/MARK_STUDENT_PROJECT_LOADED',
@@ -638,7 +674,6 @@ describe('useStudentAssignment — コースの途中の Studuino モードの�
         mockDispatch.mockReset();
         mockProjectChanged = false;
         mockLessonMode = { courseId: CONTROL_COURSE, challengeId: 'ctrl-l1-blink', pendingChallengeId: null };
-        window.confirm = jest.fn(() => true);
         mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
         mockGetContinuable.mockResolvedValue({ current: null, previous: PREVIOUS });
     });
@@ -710,7 +745,6 @@ describe('useStudentAssignment — クラスの課題を移ったあと (EPIC #2
         mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
         mockGetContinuable.mockResolvedValue({ current: null, previous: null });
         global.fetch = jest.fn(async (url) => ({ ok: true, arrayBuffer: async () => `data:${url}` }));
-        window.confirm = jest.fn(() => true);
     });
 
     afterEach(() => {
@@ -725,13 +759,14 @@ describe('useStudentAssignment — クラスの課題を移ったあと (EPIC #2
         await act(async () => {
             await hook.result.current.handleChooseStarter();
         });
-        expect(window.confirm).not.toHaveBeenCalled();
+        expect(hook.result.current.replaceQuestion).toBeNull();
         expect(mockLoadProject).toHaveBeenCalledTimes(1);
         // 一度読み込んだら、そのあとの読み込みはいまどおり確かめる
         await act(async () => {
             await hook.result.current.handleChooseStarter();
         });
-        expect(window.confirm).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.replaceQuestion).toBe('starter');
+        expect(mockLoadProject).toHaveBeenCalledTimes(1);
     });
 
     test('ふつうに参加したときは、作品を変えていれば上書きの前に確かめる', async () => {
@@ -742,6 +777,7 @@ describe('useStudentAssignment — クラスの課題を移ったあと (EPIC #2
         await act(async () => {
             await hook.result.current.handleChooseStarter();
         });
-        expect(window.confirm).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.replaceQuestion).toBe('starter');
+        expect(mockLoadProject).not.toHaveBeenCalled();
     });
 });

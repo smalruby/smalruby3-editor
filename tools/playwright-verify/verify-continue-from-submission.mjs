@@ -3,7 +3,7 @@
 // stg の classroom API（`GET /classrooms/{id}/continuable-submissions`）が必要。dev server は stg を向けて起動する（プレビュー URL は本番 API）。
 //
 // 参加しただけでは何も読み込まない。生徒が選択肢を押したときだけ 1 回読み込み、上書き確認
-// （window.confirm）も出ない — を各場面で確かめる。
+// （classroom-replace-confirm。出ると読み込みが始まらず、続きの確かめで落ちる）も出ない — を各場面で確かめる。
 //
 //   先生: クラス + 課題1 を作る
 //   生徒(席1): 課題1 に参加 → スプライト名を目印に変えて提出 → 名前を変える →
