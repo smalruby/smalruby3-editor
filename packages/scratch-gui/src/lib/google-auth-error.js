@@ -10,6 +10,7 @@
  * Both are turned into an Error carrying the code in `googleAuthError`.
  */
 import { defineMessages } from 'react-intl';
+import { openAdminPolicyNotice } from './google-admin-policy-notice';
 
 /**
  * The page where a Google account removes the access it gave to an app.
@@ -106,13 +107,25 @@ export const googleAuthErrorMessage = (intl, error) => {
 };
 
 /**
- * Alert the message for a Google sign-in failure.
+ * Open the notice for teachers when the school's administrator blocked the
+ * sign-in (#3494).
+ * @param {*} error - Value thrown while getting a Google access token.
+ * @returns {boolean} True when the notice was opened; false for any other
+ *   error, or when there is no place on the page to show the notice.
+ */
+export const showAdminPolicyNotice = (error) =>
+    googleAuthErrorKind(error) === GOOGLE_AUTH_ERROR_KIND.ADMIN_POLICY && openAdminPolicyNotice();
+
+/**
+ * Tell the user about a Google sign-in failure: the notice for teachers when
+ * the school's administrator blocked it, an alert for the others.
  * @param {object} intl - react-intl intl object.
  * @param {*} error - Value thrown while getting a Google access token.
  * @returns {boolean} True when the error was a Google sign-in failure (and was
- *   alerted, or quietly dropped); false to let the caller handle it.
+ *   told to the user, or quietly dropped); false to let the caller handle it.
  */
 export const alertGoogleAuthError = (intl, error) => {
+    if (showAdminPolicyNotice(error)) return true;
     const message = googleAuthErrorMessage(intl, error);
     if (message === null) return false;
     if (message) {

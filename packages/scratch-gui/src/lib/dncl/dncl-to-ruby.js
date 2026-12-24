@@ -1,9 +1,10 @@
 // === Smalruby: This file is Smalruby-specific (DNCL to Ruby transpiler) ===
 import { jaToRuby } from '@smalruby/ja-notation';
+import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
 import { DnclSourceMap } from './dncl-source-map';
 import { findBlanks } from './dncl-validator';
 import { jaNotationErrors } from './ja-notation-errors';
-import { SMALRUBY_JA_NOTATION } from './ja-notation-table';
+import { SMALRUBY_JA_NOTATION, SMALRUBY_JA_NOTATION_BARE_CONSOLE } from './ja-notation-table';
 import { wrapConnectGame } from './koshien-connect-game';
 
 /**
@@ -17,12 +18,16 @@ import { wrapConnectGame } from './koshien-connect-game';
  * cannot be read makes no Ruby, so a missing or extra closing line is told
  * here, on its Japanese line, and never as a missing `end` of the converter.
  * @param {string} source - The Japanese source code.
+ * @param {object} [options] - The options.
+ * @param {boolean} [options.bareConsole] - Write the console as `puts` / `gets`, as the Ruby tab shows
+ *   it in a work with the console extension (issue #2378). By default it is `console.puts` /
+ *   `console.gets`, which make the console blocks even before the extension is loaded.
  * @returns {object} An object with `ruby` (the Ruby code, or `null` on
  *   errors), `errors` (`{line, column, message}`, and `id` / `name` for the
  *   errors the UI translates, on Japanese lines) and `sourceMap` (a
  *   `DnclSourceMap` between `source` and `ruby`, or `null` on errors).
  */
-const dnclToRuby = (source) => {
+const dnclToRuby = (source, { bareConsole = false } = {}) => {
     // A blank `□` left from the list of commands is told before anything
     // else, at the `□` (issue #2776): the line around it is not finished, so
     // the other errors of the line would only mislead.
@@ -30,7 +35,7 @@ const dnclToRuby = (source) => {
     if (blanks.length > 0) return { ruby: null, errors: blanks, sourceMap: null };
     let result;
     try {
-        result = jaToRuby(source, SMALRUBY_JA_NOTATION);
+        result = jaToRuby(source, bareConsole ? SMALRUBY_JA_NOTATION_BARE_CONSOLE : SMALRUBY_JA_NOTATION);
     } catch (e) {
         // ja-notation walks its syntax trees with a stack of its own, so a deep
         // program is read; one too large to hold (a RangeError of the memory of
@@ -63,10 +68,11 @@ const dnclToRuby = (source) => {
  * not fail.
  * @param {string} dncl - The DNCL in the editor.
  * @param {?string} lastRuby - The last Ruby of the editor.
+ * @param {?object} [target] - The target of the editor: its work tells how the console is written.
  * @returns {string} The Ruby to show.
  */
-const rubyForLeavingDncl = (dncl, lastRuby) => {
-    const { ruby } = dnclToRuby(dncl);
+const rubyForLeavingDncl = (dncl, lastRuby, target = null) => {
+    const { ruby } = dnclToRuby(dncl, { bareConsole: isSmalrubyConsoleLoaded(target && target.runtime) });
     return ruby === null ? lastRuby || '' : ruby;
 };
 

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * Playwright MCP launcher — committed, works both inside devpod and on the host.
+ * Playwright MCP launcher — committed, works both inside the devcontainer and on the host.
  *
  * なぜ薄いラッパーが要るか（Issue #999）:
  *   `.mcp.json` から素の `npx -y @playwright/mcp@latest` を起動すると、その版が
  *   バンドルする playwright-core が要求する **新しい chromium リビジョンを起動時に
- *   ダウンロード**しようとする。devpod コンテナは egress allowlist で
+ *   ダウンロード**しようとする。devcontainer は egress allowlist で
  *   `cdn.playwright.dev` を遮断しているためダウンロードに失敗し、ブラウザが起動しない
  *   （headful 既定なので display 不足でも失敗する）。
  *
  *   そこで、リポジトリの `playwright`（root node_modules）が **イメージビルド時に
  *   既に導入済みの chromium** の実行ファイルパスを解決し、`--executable-path` で
  *   その既存 chromium を headless 起動する。これで:
- *     - devpod 内: 追加ダウンロード不要（ビルド時導入分を使う）→ 動く
+ *     - コンテナ内: 追加ダウンロード不要（ビルド時導入分を使う）→ 動く
  *     - ホスト:    同じ解決で host の chromium を使う（無ければ host は egress 制限が
  *                  無いので通常どおり取得できる）→ 動く
  *   単一の committable 設定で両環境が動作する。
