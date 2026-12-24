@@ -617,6 +617,7 @@ test/helpers/*
 
 # Level 2: test/integration/*
 test/integration/*
+!test/integration/about-page-narrow-width.test.js
 !test/integration/auto-correct.test.js
 !test/integration/block-display-modal.test.js
 !test/integration/block-palette.test.js
