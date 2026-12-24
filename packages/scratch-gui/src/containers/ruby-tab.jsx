@@ -66,6 +66,7 @@ import {
     POST_TEST_LOOP_ERROR_ID,
     stageBlockOf,
     STAGE_VARIABLE_ERROR_ID,
+    TABLE_COLUMNS_ERROR_ID,
     UNSUPPORTED_COMMAND_ERROR_ID,
     UNSUPPORTED_NOTATION_ERROR_ID,
     UNSUPPORTED_NUMBER_ERROR_ID,
@@ -1153,6 +1154,13 @@ const RubyTab = (props) => {
                     },
                     { name: err.name },
                 );
+            }
+            if (err.id === TABLE_COLUMNS_ERROR_ID) {
+                return intl.formatMessage({
+                    id: 'gui.rubyTab.dnclTableColumnsError',
+                    defaultMessage:
+                        'Write the number of columns of the table as a number from 1 to 1000, not as a variable or a calculation.',
+                });
             }
             if (err.id === UNSUPPORTED_NOTATION_ERROR_ID) {
                 return intl.formatMessage(

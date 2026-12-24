@@ -1,6 +1,7 @@
 // The tables (2-dimensional arrays) of the Japanese mode (Issue #3676): `Tokuten[i,j]` becomes the
 // table blocks of the console (Issue #3675), and the blocks become the same Japanese again.
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
+import { TABLE_COLUMNS_ERROR_ID } from '../../../../src/lib/dncl/dncl-validator';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
@@ -84,6 +85,21 @@ describe('tables of the Japanese mode', () => {
                 column: 5,
                 message:
                     '「Ten」は表にしていない配列なので、添字は 1 つです。表にするには、先に「Ten = [[0, 0, 0]]」のように書いてください',
+            },
+        ]);
+    });
+
+    // The block "make a table of (n) columns" with a block in it (or more columns than the Japanese
+    // writes) has no Japanese: the words are of the table, not of the Ruby (`new`; Issue #4774).
+    test.each([['@n'], ['@n + 1'], ['1001']])('tells to write the number of columns: %s', async (columns) => {
+        const { opcodes, generated } = await convertAndGenerate(`@n = 3\n@Tokuten = [Array.new(${columns}, 0)]`);
+        expect(opcodes).toContain('smalrubyConsole_makeTable');
+        expect(rubyToDncl(generated).errors).toEqual([
+            {
+                line: 2,
+                column: 23,
+                id: TABLE_COLUMNS_ERROR_ID,
+                message: '表の列の数は、変数や計算ではなく、1 から 1000 までの数で書いてください。',
             },
         ]);
     });
