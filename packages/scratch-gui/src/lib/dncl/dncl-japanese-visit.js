@@ -13,11 +13,14 @@
  * @param {string} options.text - The Japanese the tab opened with.
  * @param {boolean} [options.keepJapanese] - The Japanese mode stays whatever the student does
  *   (a lesson that writes in Japanese, a project made in Japanese).
+ * @param {boolean} [options.keptRun] - The run counts and the trace table of a run of a visit
+ *   before are shown again: the student goes on with that run, so the visit is touched from the
+ *   start (leaving the Japanese mode would take them away, issue #4802).
  * @returns {{text: string, touched: boolean, keepJapanese: boolean}} The visit.
  */
-const startJapaneseVisit = ({ text, keepJapanese = false }) => ({
+const startJapaneseVisit = ({ text, keepJapanese = false, keptRun = false }) => ({
     text: typeof text === 'string' ? text : '',
-    touched: false,
+    touched: Boolean(keptRun),
     keepJapanese: Boolean(keepJapanese),
 });
 

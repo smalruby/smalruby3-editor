@@ -35,6 +35,17 @@ describe('a visit of the Japanese tab', () => {
         expect(leavesJapaneseMode(visit)).toBe(false);
     });
 
+    test('opened with the run of a visit before still shown, it keeps the Japanese mode (Issue #4802)', () => {
+        const visit = startJapaneseVisit({ text: 'x = 1', keptRun: true });
+        expect(leavesJapaneseMode(visit)).toBe(false);
+    });
+
+    test('opened with the run kept, the student left the Japanese mode or opened a project: it stays touched', () => {
+        const visit = startJapaneseVisit({ text: 'x = 1', keptRun: true });
+        expect(leavesJapaneseMode(noteJapaneseModeLeft(visit))).toBe(false);
+        expect(leavesJapaneseMode(noteJapaneseProjectOpened(visit, { madeInJapanese: false }))).toBe(false);
+    });
+
     test('a visit that keeps the Japanese (a project made in Japanese, a lesson) never leaves it', () => {
         const visit = startJapaneseVisit({ text: 'x = 1', keepJapanese: true });
         expect(leavesJapaneseMode(visit)).toBe(false);

@@ -1573,10 +1573,13 @@ const RubyTab = (props) => {
                         text: editorRef.current ? editorRef.current.getValue() : '',
                         // A lesson that writes in Japanese keeps it, as does a project made in Japanese.
                         keepJapanese: lessonModeRef.current || projectMadeInJapaneseRef.current,
+                        // The badges and the table come back below: the visit goes on with that run.
+                        keptRun: !!(runCountsRef.current && runCountsRef.current.suspended),
                     });
                 }
-                // Back from the Code tab: the badges and the table of the last run come back.
-                if (runCountsRef.current && editorRef.current)
+                // Back from the Code tab: the badges and the table of the last run come back. Left again
+                // while the program was checked, they are kept on for the next time (Issue #4802).
+                if (runCountsRef.current && editorRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX)
                     runCountsRef.current.resume(editorRef.current.getValue());
                 return;
             }

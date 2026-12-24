@@ -628,6 +628,7 @@ test/integration/*
 !test/integration/dncl-typing-indent.test.js
 !test/integration/dncl-code-tab-script-order.test.js
 !test/integration/dncl-leave-untouched.test.js
+!test/integration/dncl-run-counts-tabs.test.js
 !test/integration/japanese-tab-lock.test.js
 !test/integration/feedback-link.test.js
 !test/integration/ruby-editor-actions.test.js
