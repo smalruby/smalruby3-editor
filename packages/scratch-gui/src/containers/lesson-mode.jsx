@@ -5,7 +5,7 @@
 // パレットの絞り込みは Blocks コンテナが getLessonAllowedBlocks で行う。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useIntl } from 'react-intl';
+import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import LessonAssignmentBand, {
     AssignmentReviewBand,
@@ -15,6 +15,7 @@ import LessonPartNames from '../components/lesson-part-names/lesson-part-names.j
 import LessonPartQuiz from '../components/lesson-part-quiz/lesson-part-quiz.jsx';
 import LessonReadinessOffer from '../components/lesson-readiness-check/lesson-readiness-offer.jsx';
 import LessonTaskBar from '../components/lesson-task-bar/lesson-task-bar.jsx';
+import { askConfirm } from '../lib/confirm-dialog';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
 import { applySetup, normalizeRubyVersion } from '../lib/lessons/apply-setup';
 import { assignmentProgress, isAssignmentChallenge } from '../lib/lessons/assignment-progress';
@@ -39,7 +40,6 @@ import { challengeForRole } from '../lib/lessons/role-swap';
 import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
-import sharedMessages from '../lib/shared-messages';
 import { startChallengeGuard } from '../lib/studuino-lesson-guard';
 import { closeCards } from '../reducers/cards';
 import { selectStudentLesson } from '../reducers/classroom';
@@ -76,6 +76,25 @@ import { isStuduinoMode, openStuduinoLessonGuard } from '../reducers/studuino-mo
 import LessonHint from './lesson-hint.jsx';
 import LessonPracticePartner from './lesson-practice-partner.jsx';
 import LessonReadinessCheck from './lesson-readiness-check.jsx';
+
+const replaceMessages = defineMessages({
+    title: {
+        id: 'gui.lessons.replaceConfirm.title',
+        defaultMessage: 'Start the lesson',
+        description: 'Title of the dialog shown before a lesson replaces the project that is not saved',
+    },
+    body: {
+        id: 'gui.lessons.replaceConfirm.body',
+        defaultMessage:
+            'Your project has changes that are not saved. When you start the lesson, the project of the lesson replaces it.',
+        description: 'Body of the dialog shown before a lesson replaces the project that is not saved',
+    },
+    confirm: {
+        id: 'gui.lessons.replaceConfirm.confirm',
+        defaultMessage: 'Replace and start',
+        description: 'Button that replaces the project and starts the lesson',
+    },
+});
 
 const LessonMode = ({
     assignmentLesson = null,
@@ -151,10 +170,17 @@ const LessonMode = ({
     const lessonProjectRef = useRef(null);
     // チャレンジのために新しい作品を頼んだ回数（2. で、頼むより前に作り始めていた作品を見分ける・#3611）
     const newProjectRequestsRef = useRef(0);
+    // いま出している置きかえの問い（#3118）。答えを待つあいだに、始めるのが取り消された・別の問いに変わったら、
+    // 前の問いの答えは使わない
+    const replaceQuestionRef = useRef(null);
+    // 答えたときのモードと関数を使う（待つあいだに変わることがある）
+    const startRef = useRef(null);
+    startRef.current = { dnclMode, onCancelStart, onExitDnclMode, onRequestNewProject };
     const openedChallengeId = current ? current.challenge.id : null;
     useEffect(() => {
         if (pendingChallengeId === null) {
             startedForRef.current = null;
+            replaceQuestionRef.current = null;
             return;
         }
         if (!isShowingProject || startedForRef.current !== null) return;
@@ -180,30 +206,34 @@ const LessonMode = ({
                 openedChallengeId === pendingChallengeId ||
                 Boolean(lessonProject && lessonProject.challengeId === pendingChallengeId),
         });
-        // eslint-disable-next-line no-alert
-        if (needsConfirm && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
-            onCancelStart();
-            return;
-        }
         // 日本語モードのままだと、パレットが日本語で書けるブロックに絞られたうえにチャレンジの
         // 絞り込みが重なり、チャレンジで使うブロックが出てこない（#1735）。レッスンに入ると決まって
         // から（作品の置きかえを断ったときは変えない）、ふりがなモードに戻す
-        if (dnclMode) onExitDnclMode();
-        newProjectRequestsRef.current += 1;
-        onRequestNewProject();
+        const start = () => {
+            if (startRef.current.dnclMode) startRef.current.onExitDnclMode();
+            newProjectRequestsRef.current += 1;
+            startRef.current.onRequestNewProject();
+        };
+        if (!needsConfirm) {
+            start();
+            return;
+        }
+        const question = askConfirm(replaceMessages);
+        replaceQuestionRef.current = question;
+        question.then((replace) => {
+            if (replaceQuestionRef.current !== question) return;
+            replaceQuestionRef.current = null;
+            if (replace) start();
+            else startRef.current.onCancelStart();
+        });
     }, [
         pendingChallengeId,
         isShowingProject,
         projectChanged,
-        intl,
-        dnclMode,
         openedChallengeId,
         studuinoMode,
         vm,
-        onCancelStart,
-        onExitDnclMode,
         onOpenStuduinoLessonGuard,
-        onRequestNewProject,
     ]);
 
     // 2. 新しい作品ができたら setup を適用してレッスンモードに入る（titled-hoc と同じ
