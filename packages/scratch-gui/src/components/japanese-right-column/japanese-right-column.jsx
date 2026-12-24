@@ -5,7 +5,7 @@ import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
 import { isKoshienColumnActive, isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
-import { mergePropsWithKoshienGame, setSmalrubyConsoleVisible } from '../../reducers/smalruby-console.js';
+import { setSmalrubyConsoleVisible } from '../../reducers/smalruby-console.js';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import styles from './japanese-right-column.css';
 
@@ -163,7 +163,11 @@ const mapDispatchToProps = (dispatch) => ({
 
 // the handler is told whether the koshien practice game can be the right column (#4199). `koshienGame` is not a
 // prop of the column.
-const mergeProps = mergePropsWithKoshienGame('onHideConsole');
+const mergeProps = ({ koshienGame, ...stateProps }, dispatchProps, ownProps) => ({
+    ...ownProps,
+    ...stateProps,
+    onHideConsole: () => dispatchProps.onHideConsole(koshienGame),
+});
 
 export {
     JapaneseRightColumn,
