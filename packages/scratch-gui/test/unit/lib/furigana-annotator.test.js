@@ -1469,6 +1469,13 @@ describe('FuriganaAnnotator', () => {
             expect(labels).toContain('ゲームサーバへ接続する');
         });
 
+        // It searches the area and saves what it found: it must not read like set_dynamite, which puts a thing
+        test('koshien.locate_objects(...) → 地形・アイテムを探す', () => {
+            const code = 'koshien.locate_objects(result: $items, sq_size: 5, cent: koshien.player, objects: "abcde")';
+            const labels = labelsAt(annotate(code), 1);
+            expect(labels.slice(0, 2)).toEqual(['スモウルビー甲子園', '地形・アイテムを探す']);
+        });
+
         test.each([
             ['koshien.set_dynamite("1:2")', 'ダイナマイトを置く'],
             ['koshien.set_bomb("1:2")', '爆弾を置く'],

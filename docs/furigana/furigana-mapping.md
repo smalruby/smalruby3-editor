@@ -655,6 +655,7 @@ Studuino モードの部品の呼び出し（`docs/studuino-mode/README.md` の�
 | `koshien.move_to("0:0")` | `スモウルビー甲子園` `移動する` `x:0,y:0` | 「移動する」 |
 | `koshien.turn_over` | `スモウルビー甲子園` `ターン終了` | 「ターン終了」 |
 | `koshien.calc_route(result: ...)` | `スモウルビー甲子園` `ルート計算` | 「ルート計算」 |
+| `koshien.locate_objects(result: ...)` | `スモウルビー甲子園` `地形・アイテムを探す` | 「範囲内の地形・アイテム (中心 座標 … 、範囲 … 、地形・アイテム …)をリスト … に保存する」 |
 | `koshien.map("1:2")` | `スモウルビー甲子園` `マップ` `x:1,y:2` | 「マップ」 |
 | `koshien.map_all` | `スモウルビー甲子園` `全マップ` | 「全マップ」 |
 | `koshien.position(x, y)` | `スモウルビー甲子園` `座標` | 「座標」 |
