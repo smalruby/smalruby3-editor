@@ -25,6 +25,7 @@ const splitScripts = (code) =>
         .map((script) => `${script}\n`);
 
 const LessonReadinessCheckContainer = ({
+    activeTabIndex = 0,
     answered = 0,
     choice = null,
     colorMode,
@@ -92,6 +93,7 @@ const LessonReadinessCheckContainer = ({
     if (!check) return null;
     return (
         <LessonReadinessCheck
+            activeTabIndex={activeTabIndex}
             blocksXmls={rendered.blocks === blocks ? rendered.xmls : []}
             choice={choice && choice.index === answered ? choice.choice : null}
             colorMode={colorMode}
@@ -106,6 +108,8 @@ const LessonReadinessCheckContainer = ({
 };
 
 LessonReadinessCheckContainer.propTypes = {
+    // いま開いているタブ（reducers/editor-tab.js の activeTabIndex）
+    activeTabIndex: PropTypes.number,
     // 答えて進んだ問いの数（reducers/lesson-mode.js の readinessAnswered）
     answered: PropTypes.number,
     // いまの問いで選んだもの（reducers/lesson-mode.js の readinessChoice）
@@ -120,6 +124,7 @@ LessonReadinessCheckContainer.propTypes = {
 };
 
 const mapStateToProps = (state) => ({
+    activeTabIndex: state.scratchGui.editorTab ? state.scratchGui.editorTab.activeTabIndex : 0,
     answered: state.scratchGui.lessonMode.readinessAnswered || 0,
     choice: state.scratchGui.lessonMode.readinessChoice || null,
     colorMode: state.scratchGui.settings.colorMode,
