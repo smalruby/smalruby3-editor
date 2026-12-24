@@ -132,7 +132,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 
 - `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームの盤面の描画（`drawGame`・マスの大きさを渡せる）・公式スプライト画像・盤面とマスの文言。右の列の練習ゲームが使う（部品は描かない）
 - `packages/scratch-gui/src/components/koshien-practice-game/` — 右の列の練習ゲーム（見出し・盤面・点数・ログを縦に）
-- `packages/scratch-gui/src/lib/koshien-rival-messages.js` — 相手の AI の名前（練習設定と練習ゲームの「あいて」の欄で使う。ログの名前は scratch-vm の `translations.json` の `koshien.journal.rival*` にあり、ずれは `test/unit/components/koshien-names.test.jsx` で見つける）
+- `packages/scratch-gui/src/lib/koshien-rival-messages.js` — 相手の AI の名前（練習設定と練習ゲームの「あいて」の欄で使う。ログの名前は scratch-vm の `translations.json` の `koshien.journal.rival*`、ログの 1 行目の「相手のAI」という呼び方は `koshien.journal.gameStart` にある。練習設定とのずれは、どちらも `test/unit/components/koshien-names.test.jsx` で見つける）
 - `packages/scratch-gui/src/components/koshien-right-column/` — 右の列を練習ゲームにし、スプライトと背景の一覧を下の札の後ろに隠す
 - `packages/scratch-gui/src/components/koshien-practice-differences/` — 練習ゲームと本番の違いの一覧のモーダルと、その文（`*.locale.js`。下の「練習ゲームと本番の違い」の表と同じ）
 - `packages/scratch-gui/src/components/koshien-practice-game-button/` — 旗・止める・`>_` の右の練習ゲームのボタン
