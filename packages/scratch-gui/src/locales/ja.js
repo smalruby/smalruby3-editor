@@ -1504,7 +1504,7 @@ export default {
     'gui.koshienSettingsModal.rivalStop': '停止',
     'gui.koshienSettingsModal.rivalRandom': 'ランダム',
     'gui.koshienSettingsModal.turnInterval': 'ターン間隔(秒)',
-    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバーへ接続したときから使われます。',
+    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバへ接続したときから使われます。',
     'gui.koshienSettingsModal.save': '保存',
     'gui.menuBar.koshienMockPanel': '練習ゲームを出す',
     'gui.koshienMockPanel.viewAll': 'すべて',

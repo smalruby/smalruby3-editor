@@ -78,6 +78,7 @@
 
 対戦中は、いちばん新しい行が見えるようにログを下までスクロールする。ゲームが終わったら自動ではスクロールしないので、上へ戻って全体を読める。
 
+- ログの 1 行目は「ゲーム開始: マップ「そうげん (meadow)」 / プレイヤー1 / 相手AI: 停止」の形。相手の AI は、練習設定の画面と同じ名前（ゴール優先・アイテム優先・停止・ランダム）で出す。点数の欄の「あいて: player2 (停止)」も同じ名前で、ひらがな・英語でも練習設定とそろえる（先生が口で言った名前を、どの画面でも見つけられるようにするため）。
 - ログの文言は言語の設定に合わせる。日本語（`ja`）では漢字かな交じり（例:「移動を予約」「最終スコア」）、にほんご（`ja-Hira`）ではひらがな（例:「いどうをよやく」「さいしゅうスコア」）、ほかの言語では英語。文言は拡張の `translations.json` の `koshien.journal.*` にあり、`MockClient._t()` が `formatMessage` で引く（既定の英語は `index.js` の `JOURNAL_MESSAGES`）。練習ゲームが返すルール違反の文（`error.message`）とマップの名前は、そのまま入れる。ログの行は書いたときの言語のままで、あとで言語を切りかえても書きかえない。
 - 行の頭の番号（T1〜T50）は、その行を書いたときのターン。ターンは 50 までなので、時間切れのときも最後の「ターン終了」と「50ターンを過ぎました（タイムアップ…）」は T50 で、「→ ターン51」は出さない。
 - ゴール・時間切れのあとも「ずっと」で命令を出し続けるプログラムでは、命令をゲームに送らず、ログに「ゲームは終わりました（もう一度「ゲームサーバへ接続する」か緑の旗を押すと、最初から始まります）」を 1 回だけ出す（盤面・点数・札は変えない）。同じ行がくり返し足されて、結果の行がログの上限（300 行）から押し出されないようにするため。本番は命令のたびに「このラウンドではもう行動できません」になるので、この違いを「練習ゲームと本番の違い」の一覧に載せている。VM 側は `MockClient` が、自分の AI が終わった（`_finished`）あとの命令を `_requireSession` で止める。
@@ -131,6 +132,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 
 - `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームの盤面の描画（`drawGame`・マスの大きさを渡せる）・公式スプライト画像・盤面とマスの文言。右の列の練習ゲームが使う（部品は描かない）
 - `packages/scratch-gui/src/components/koshien-practice-game/` — 右の列の練習ゲーム（見出し・盤面・点数・ログを縦に）
+- `packages/scratch-gui/src/lib/koshien-rival-messages.js` — 相手の AI の名前（練習設定と練習ゲームの「あいて」の欄で使う。ログの名前は scratch-vm の `translations.json` の `koshien.journal.rival*` にあり、ずれは `test/unit/components/koshien-names.test.jsx` で見つける）
 - `packages/scratch-gui/src/components/koshien-right-column/` — 右の列を練習ゲームにし、スプライトと背景の一覧を下の札の後ろに隠す
 - `packages/scratch-gui/src/components/koshien-practice-differences/` — 練習ゲームと本番の違いの一覧のモーダルと、その文（`*.locale.js`。下の「練習ゲームと本番の違い」の表と同じ）
 - `packages/scratch-gui/src/components/koshien-practice-game-button/` — 旗・止める・`>_` の右の練習ゲームのボタン

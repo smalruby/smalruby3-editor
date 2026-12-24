@@ -47,6 +47,10 @@ const JOURNAL_MESSAGES = {
     labelSetMessage: 'message',
     labelTurnOver: 'turn over',
     gameStart: 'Game start: map "{map}" / player {side} / rival AI: {strategy}',
+    rivalGoal: 'Heads for the goal',
+    rivalItem: 'Hunts for items',
+    rivalStop: 'Stands still',
+    rivalRandom: 'Moves randomly',
     haltedByError: 'Stopped the AI because of an error (the real game stops here, too)',
     stoppedByUser:
         'Stopped the AI because the stop button was pressed (run "connect game server" or press the green flag to start over)',
@@ -145,6 +149,13 @@ const RESTART_GAME_EVENT = 'KOSHIEN_RESTART_GAME';
  * @type {Array<string>}
  */
 const RIVAL_STRATEGIES = ['goal', 'item', 'stop', 'random'];
+
+/**
+ * The journal messages that name the rival strategies: the same names as the
+ * GUI's practice settings (`gui.koshienSettingsModal.rival*`, #4735).
+ * @type {{[key: string]: string}}
+ */
+const RIVAL_NAME_KEYS = { goal: 'rivalGoal', item: 'rivalItem', stop: 'rivalStop', random: 'rivalRandom' };
 
 /**
  * How many entries the mock journal keeps (actions, errors, turn events).
@@ -389,7 +400,11 @@ class MockClient extends KoshienClient {
         this._absorb(info);
         this._journalPush(
             'event',
-            this._t('gameStart', { map: map.name, side: String(this._side), strategy: this._strategy }),
+            this._t('gameStart', {
+                map: map.name,
+                side: String(this._side),
+                strategy: this._t(RIVAL_NAME_KEYS[this._strategy]),
+            }),
         );
         this._emitState();
     }
@@ -1085,7 +1100,7 @@ class KoshienBlocks {
         // The stop button (PROJECT_STOP_ALL) keeps the board, the scores and
         // the journal, so the student can read how the AI moved (#4042).
         // The green flag also fires the connect-game hat: the AI script under
-        // "connect to game server" runs from the start, like a real match.
+        // "connect game server" runs from the start, like a real match.
         this._resetMockWorld = this._resetMockWorld.bind(this);
         this._handleProjectStart = this._handleProjectStart.bind(this);
         this._handleProjectStop = this._handleProjectStop.bind(this);

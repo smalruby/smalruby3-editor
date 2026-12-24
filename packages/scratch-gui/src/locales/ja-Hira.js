@@ -1546,7 +1546,7 @@ export default {
     'gui.koshienSettingsModal.rivalStop': 'ていし',
     'gui.koshienSettingsModal.rivalRandom': 'ランダム',
     'gui.koshienSettingsModal.turnInterval': 'ターンかんかく(びょう)',
-    'gui.koshienSettingsModal.hint': 'せっていは、つぎにAIがゲームサーバーへせつぞくしたときからつかわれます。',
+    'gui.koshienSettingsModal.hint': 'せっていは、つぎにAIがゲームサーバへせつぞくしたときからつかわれます。',
     'gui.koshienSettingsModal.save': 'ほぞん',
     'gui.menuBar.koshienMockPanel': 'れんしゅうゲームをだす',
     'gui.koshienMockPanel.viewAll': 'すべて',

@@ -153,3 +153,28 @@ test('default: the journal is in English', (t) => {
     t.notOk(/[぀-ヿ]/.test(all.replace(/map "[^"]*"/g, '')), 'no Japanese besides the map name');
     t.end();
 });
+
+// The same names as the practice settings show (gui.koshienSettingsModal.rival* of scratch-gui); the test
+// test/unit/components/koshien-names.test.jsx of scratch-gui compares the two (#4735).
+test('the first line names the rival AI in the words of the practice settings', (t) => {
+    const names = {
+        ja: { goal: 'ゴール優先', item: 'アイテム優先', stop: '停止', random: 'ランダム' },
+        'ja-Hira': { goal: 'ゴールゆうせん', item: 'アイテムゆうせん', stop: 'ていし', random: 'ランダム' },
+        en: {
+            goal: 'Heads for the goal',
+            item: 'Hunts for items',
+            stop: 'Stands still',
+            random: 'Moves randomly',
+        },
+    };
+    for (const [locale, labels] of Object.entries(names)) {
+        for (const [rival, label] of Object.entries(labels)) {
+            const blocks = createBlocks(locale, { rival });
+            blocks.connectGame({ NAME: 'p1' });
+            const first = texts(blocks)[0];
+            t.ok(first.endsWith(`: ${label}`), `${locale} ${rival}: ${first}`);
+            t.equal(blocks.runtime.koshienMockState.strategy, rival, 'the inner value stays');
+        }
+    }
+    t.end();
+});

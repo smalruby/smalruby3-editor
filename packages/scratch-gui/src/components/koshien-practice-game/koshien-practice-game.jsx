@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import rivalMessages from '../../lib/koshien-rival-messages.js';
 import {
     drawGame,
     getSprites,
@@ -44,7 +45,7 @@ const messages = defineMessages({
     howToStart: {
         id: 'gui.koshienPracticeGame.howToStart',
         defaultMessage:
-            'Press the green flag to start the practice game. (It starts from the "connect to the game server" block.)',
+            'Press the green flag to start the practice game. (It starts from the "connect game server" block.)',
         description: 'Shown in place of the board of the practice game before the AI connects to a game',
     },
     wideJournal: {
@@ -454,7 +455,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 {rival ? (
                                     <div className={styles.pawnRival} data-testid="koshien-practice-game-rival">
                                         <div className={styles.pawnName}>
-                                            {`${intl.formatMessage(panelMessages.rival)}: player${rival.side} (${snapshot.strategy})`}
+                                            {`${intl.formatMessage(panelMessages.rival)}: player${rival.side} (${intl.formatMessage(rivalMessages[snapshot.strategy])})`}
                                             <span
                                                 className={styles.pawnStatus}
                                             >{` ${statusLabel(rival.status)}`}</span>
