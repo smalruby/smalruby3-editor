@@ -24,8 +24,8 @@ const SmalrubyRubyConverter = {
     register: function (converter) {
         // --- Helper: whether a symbol is given to a method whose block has no input for one ---
         // The symbol was dropped, and `@h.delete(:a)` came back as `@h.delete("")` (issue #4707). The line is
-        // left to the error of a symbol, which tells to write `:a.to_s`. That does not help a hash (it has no
-        // `delete` block: `@h.delete("a")` takes no key away), so there it is the wrong instruction.
+        // left to the error of a symbol, which tells to write `:a.to_s`. That does not help a hash (there is no
+        // block of these methods for one), so there it is the wrong instruction.
         const hasSymbolArgument = (receiver, args) => {
             if (!args.some((arg) => converter._isPrimitive(arg) && arg.type === 'sym')) return false;
             if (hashListsOfReceiver(converter, receiver)) {
@@ -104,11 +104,20 @@ const SmalrubyRubyConverter = {
         const declineForListReceiver = (method, receiver) =>
             ARRAY_METHODS.has(method) && isKnownListReceiver(converter, receiver);
 
+        // A hash has no `delete` block: the block of String ran and took no key away without saying so
+        // (issue #4722), so the line is the wrong instruction whatever the key is.
+        const rejectDeleteOfHash = (method, receiver) => {
+            if (method !== 'delete' && method !== 'delete!') return;
+            if (!hashListsOfReceiver(converter, receiver)) return;
+            throw converter._wrongInstructionError(converter._context.currentNode);
+        };
+
         const registerStringMethod = (method, numArgs) => {
             if (method.endsWith('!')) {
                 converter.registerOnSend(['variable'], method, numArgs, (params) => {
                     const { receiver, args } = params;
                     if (declineForListReceiver(method, receiver)) return null;
+                    rejectDeleteOfHash(method, receiver);
                     return createBangMethodBlock(
                         'smalrubyRuby_stringMethod',
                         method,
@@ -122,6 +131,7 @@ const SmalrubyRubyConverter = {
                 converter.registerOnSend(['string', 'block', 'variable'], method, numArgs, (params) => {
                     const { receiver, args } = params;
                     if (declineForListReceiver(method, receiver)) return null;
+                    rejectDeleteOfHash(method, receiver);
                     return createMethodBlock(
                         'smalrubyRuby_stringMethod',
                         method,

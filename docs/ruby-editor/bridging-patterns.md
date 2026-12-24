@@ -291,7 +291,7 @@ say(@h.length)
 
 - 同じコードに戻る。
 
-**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や値を返すメソッドの呼び出し（`{a: foo(1)}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。ハッシュの `delete` は無い。ハッシュの `@h.delete(:a)` は「命令がまちがっています」のエラー（`wrongInstruction`）で止める。文字列の `delete` のブロックになってキーが消えないためで、`.to_s` を勧める `symbolNeedsToS` にはしない（`@h.delete(:a.to_s)` と書いてもキーは消えない）。文字列の変数の `@s.delete(:a)` は `symbolNeedsToS`。
+**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や値を返すメソッドの呼び出し（`{a: foo(1)}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。ハッシュの `delete` は無い。ハッシュの `@h.delete(:a)`・`@h.delete("a")`（`delete!` も、キーが変数や式のときも）は「命令がまちがっています」のエラー（`wrongInstruction`）で止める。文字列の `delete` のブロックになって、何も知らせずにキーが残るため。`.to_s` を勧める `symbolNeedsToS` にもしない（`@h.delete(:a.to_s)` も同じエラーになる）。文字列の変数の `@s.delete(:a)` は `symbolNeedsToS`。
 
 **テスト**: `ruby-to-blocks-converter/variables/variables-hash-global.test.js`、`ruby-roundtrip/variables-v2-hash.test.js`、`variables-v2-hash-methods.test.js`、`variables-v2-hash-methods-vm.test.js`、`variables-v2-hash-unused-variable.test.js`、`containers/ruby-tab/runtime-stop-hash-key-vm.test.js`（実行をくり返してもコードが変わらない）。
 
