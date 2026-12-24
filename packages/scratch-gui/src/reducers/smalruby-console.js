@@ -194,21 +194,6 @@ const addSmalrubyConsoleWarning = ({ key, text, line = null, label = null, count
  */
 const clearSmalrubyConsole = () => ({ type: CLEAR });
 
-/**
- * The mergeProps of a component that hides the console for the stage (the strip under the console): the handler
- * is told whether the koshien practice game can be the right column (the state prop `koshienGame`), so that the
- * stage is shown in place of the game (#4199). `koshienGame` is not a prop of the component.
- * @param {string} handlerName - The name of the handler in the dispatch props, called with `koshienGame`.
- * @returns {Function} The mergeProps for `connect`.
- */
-const mergePropsWithKoshienGame =
-    (handlerName) =>
-    ({ koshienGame, ...stateProps }, dispatchProps, ownProps) => ({
-        ...ownProps,
-        ...stateProps,
-        [handlerName]: () => dispatchProps[handlerName](koshienGame),
-    });
-
 export {
     reducer as default,
     initialState as smalrubyConsoleInitialState,
@@ -218,7 +203,6 @@ export {
     addSmalrubyConsoleWarning,
     clearSmalrubyConsole,
     hideDefaultSmalrubyConsole,
-    mergePropsWithKoshienGame,
     resetSmalrubyConsole,
     setSmalrubyConsoleVisible,
     showSmalrubyConsoleByDefault,

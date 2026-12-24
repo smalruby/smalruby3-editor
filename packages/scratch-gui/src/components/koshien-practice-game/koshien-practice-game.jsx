@@ -11,6 +11,7 @@ import {
 import KoshienPracticeDifferencesModal, {
     descriptorOf as differencesDescriptorOf,
 } from '../koshien-practice-differences/koshien-practice-differences-modal.jsx';
+import ToggleSwitch from '../toggle-switch/toggle-switch.jsx';
 import styles from './koshien-practice-game.css';
 
 const messages = defineMessages({
@@ -414,22 +415,14 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 </button>
                                 {/* the switch of docs/design-system/components/buttons.md: here and not next to
                                     the journal title, which moves up when the pawns are hidden (#4210) */}
-                                <button
-                                    aria-checked={wideJournal}
-                                    className={styles.switch}
+                                <ToggleSwitch
+                                    checked={wideJournal}
                                     data-testid="koshien-practice-game-wide-journal"
-                                    role="switch"
+                                    label={intl.formatMessage(messages.wideJournal)}
+                                    size="small"
                                     title={intl.formatMessage(messages.wideJournalTitle)}
-                                    type="button"
                                     onClick={handleToggleWideJournal}
-                                >
-                                    <span aria-hidden="true" className={styles.switchTrack}>
-                                        <span className={styles.switchThumb} />
-                                    </span>
-                                    <span className={styles.switchLabel}>
-                                        {intl.formatMessage(messages.wideJournal)}
-                                    </span>
-                                </button>
+                                />
                             </span>
                         </div>
                         {wideJournal ? null : (
