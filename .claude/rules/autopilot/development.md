@@ -63,7 +63,7 @@ paths:
 | `src/monitor-task-issues.js` | モニターの「🗓 タスク」の一覧の判断と HTML・作るフォームの値の直し方の**純粋関数**（#4647）。`TASK_ISSUE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける）。題・本文・結果を `taskEsc` を通さずに HTML に入れない |
 | `src/builtin-tasks.js` / `src/builtin-tasks-io.js` | 組みこみのタスクの一覧・Issue の本文（手で行う手順つき）・古い定義から移す計画の**純粋関数** / Issue を作る I/O（`bin/autopilot-tasks-to-issues`・#4646） | 組みこみを足すときは `tasks.js` の `BUILTIN_TASKS`・`BUILTIN_CATALOG`・`runBuiltinTask` を対で足す。前に何をしたかを手元のファイルに持たない（Bot の目印から見つけ直す）。何度動かしても同じ結果になるように作る（途中で落ちたら動かしなおすため） |
 | `src/credentials-io.js` | 期限の事実を集める I/O（応答の頭・`rotated-at`・鍵のファイルの更新日時）と `bin/credential-expiry` の本体 | 判断を書かない（credentials.js へ）。`.pem` の中身・トークンの値を読まない・出さない。PAT の頭は `gh` の `exactToken` で読む（Bot へ切りかえない） |
-| `src/learn-tasks.js` | 学びの I/O・組みこみのタスクの実行（`runBuiltinTask`）・Issue に結びつかない worker・`/learnings*` `/tasks*`。daemon の startHttp と `task-issues-io.js` からだけ呼ぶ | 判断を書かない（learnings.js・credentials.js などへ）。タスクの記録をファイルに書かない。GitHub は project.js 経由 |
+| `src/learn-tasks.js` | 学びの I/O・組みこみのタスクの実行（`runBuiltinTask`）・Issue のフェーズではない worker（`runDetachedWorker`）・`/learnings*` `/tasks*`。daemon の startHttp と `task-issues-io.js` からだけ呼ぶ | 判断を書かない（learnings.js・credentials.js などへ）。タスクの記録をファイルに書かない。GitHub は project.js 経由 |
 
 **新しい判断ロジックを追加する手順**: ① phases.js に純粋関数として書く → ② `test/` に
 unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon に inline で判定を書く）は

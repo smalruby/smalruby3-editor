@@ -216,7 +216,7 @@ function learningsResponse(cfg, state) {
 // ---------------------------------------------------------------- worker 共通
 
 /**
- * Issue に結びつかない worker（タスク・学びの PR）を 1 回走らせる。
+ * Issue のフェーズではない worker（`AUTOPILOT_ISSUE=0`。タスク・確かめ直し・学びの見直しと PR）を 1 回走らせる。
  * worktree は `bin/autopilot-worktree create <key>` で作る（Issue と同じ軽い作り方）。
  * `p.state` があれば、blocked で人間を待つときモニターに出す（`state.blockedHub`・#2387）。
  * @returns {Promise<{ok: boolean, result?: object, reason?: string, cwd?: string}>}
@@ -897,7 +897,7 @@ async function runRecheckWorker(c, cfg, state, log, deps = {}) {
 }
 
 /**
- * 並列の計画に数える、Issue に結びつかない実行中の worker（タスクと学びの PR）。
+ * 並列の計画に数える、Issue のフェーズではない実行中の worker（タスクと、学びの見直し・PR）。
  * @returns {{issue: string, weight: string}[]}
  */
 function runningWorkers(state) {

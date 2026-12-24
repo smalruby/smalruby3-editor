@@ -5,6 +5,7 @@
  * 既定は dry-run（作る題と本文を出すだけ）。`--apply` で作る。何度流しても増えない:
  *  - もうある Issue は、開いた `🤖 autopilot` の一覧（作った直後も出る）と題の search（閉じたものも出る）の両方で探す
  *  - 途中で止まって Project に入っていない・Kind が違う Issue は、次に流したときに直す
+ *  - 止めてある組みこみは手元の定義に残す。外すと、次に流したとき止めたことが分からず作ってしまう（#4831）
  * 🙋 は付けない。ゴーサインを聞くのは daemon（task-issues-io.js）だけ。
  */
 
@@ -108,7 +109,7 @@ async function migrateTasks(o, deps) {
                     await io.applyIntents(ctx, itemId, intents, token);
                 }
             }
-            if ((s.local || s.overridden) && s.action !== 'manual') dropLocal(o.root, s.id);
+            if ((s.local || s.overridden) && s.action !== 'manual' && !s.stopped) dropLocal(o.root, s.id);
         } catch (e) {
             ok = false;
             out(`${s.id}: 途中で失敗しました。もう一度流すと続きから直します: ${sanitizeForSurface(e.message, 300)}`);
@@ -116,7 +117,7 @@ async function migrateTasks(o, deps) {
     }
     const left = (readJson(path.join(o.root, LOCAL_FILE), {}) || {}).tasks || [];
     if (ok && !left.length) fs.rmSync(path.join(o.root, STATE_FILE), { force: true });
-    if (left.length) out(`手元の定義が残っています: ${left.map((t) => t.id).join(', ')}（${LOCAL_FILE}。daemon はもう読みません）`);
+    if (left.length) out(`手元の定義が残っています: ${left.map((t) => `${t.id}${t.enabled === false ? '（止めてあります）' : ''}`).join(', ')}（${LOCAL_FILE}。daemon はもう読みません）`);
     return { ok, steps };
 }
 

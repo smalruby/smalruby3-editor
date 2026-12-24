@@ -20,7 +20,7 @@ const HISTORY_LIMIT = 100;
 function createBlockedHub(opts = {}) {
     const now = opts.now || (() => Date.now());
     const log = opts.log || (() => {});
-    // key は Issue 番号。Issue に結びつかない worker（現在地・タスク・学びの PR。issue=0）は worker の名前
+    // key は Issue 番号。issue=0 の worker（現在地・学びの PR と、Kind=Task の Issue のタスク）は worker の名前
     const waiting = new Map(); // key → { key, issue, phase, session, since, reason, screen, options, answer }
     const keyOf = (issue, session) => (issue ? String(issue) : String(session || ''));
     const history = [];
@@ -36,7 +36,7 @@ function createBlockedHub(opts = {}) {
 
     /**
      * runner に渡す 1 worker 分の口。
-     * @param {number} issue Issue 番号（Issue に結びつかない worker は 0）
+     * @param {number} issue Issue 番号（Issue のフェーズではない worker は 0）
      * @param {string} phase
      * @param {string} session
      * @returns {{open:function, close:function, take:function, record:function}}
@@ -68,7 +68,7 @@ function createBlockedHub(opts = {}) {
 
     /**
      * 人間の答えを置く（runner が次の見回りで受け取って送る）。
-     * @param {number|string} key Issue 番号か、Issue に結びつかない worker の名前（一覧の `key`）
+     * @param {number|string} key Issue 番号か、issue=0 の worker の名前（一覧の `key`）
      * @param {object} body { keys } | { text }
      * @returns {{ok:boolean, error?:string, status:number}}
      */
@@ -116,7 +116,7 @@ function handleBlockedHttp(req, res, url, hub) {
         req.on('end', () => {
             let body;
             try { body = JSON.parse(raw || '{}'); } catch { return send(400, { error: 'invalid json' }); }
-            // Issue の worker は issue、Issue に結びつかない worker は key（一覧の key = worker の名前）
+            // Issue の worker は issue、issue=0 の worker は key（一覧の key = worker の名前）
             const key = body.key != null ? String(body.key) : String(Number(body.issue));
             if (!key || key === 'NaN' || key === '0') return send(400, { error: 'issue (number) or key required' });
             const r = hub.answer(key, body);

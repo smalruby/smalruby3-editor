@@ -231,6 +231,30 @@ test('migrateTasks --apply: 手元の定義は --local のときだけ移し、�
     assert.deepEqual(JSON.parse(fs.readFileSync(c.file('autopilot-tasks.local.json'), 'utf8')).tasks.map((t) => t.id), ['off']);
 });
 
+test('migrateTasks --apply: 止めてある組みこみは、2 回流しても作らず、止めたことを手元の定義に残す', async () => {
+    const c = setup([{ id: 'recheck', enabled: false },
+        { id: 'judgment-check', schedule: { type: 'cron', cron: '0 17 * * 1-5' } },
+        { id: 'daily', title: '毎朝', prompt: 'x', schedule: { type: 'cron', cron: '0 9 * * *' } }]);
+    for (let i = 0; i < 2; i++) {
+        c.out.length = 0;
+        assert.equal((await c.run({ apply: true, local: true })).ok, true);
+        assert.equal(c.issues.length, 5); // 組みこみ 4 つと自作の 1 つ
+        assert.ok(!c.issues.some((x) => x.body.startsWith('autopilot-task-builtin: recheck')));
+        // 予定を変えた組みこみと自作のタスクは外れ、止めたものだけが残る
+        assert.deepEqual(JSON.parse(fs.readFileSync(c.file('autopilot-tasks.local.json'), 'utf8')).tasks, [{ id: 'recheck', enabled: false }]);
+        assert.match(c.out.join('\n'), /手元の定義が残っています: recheck（止めてあります）/);
+    }
+    assert.ok(c.issues.some((x) => /^autopilot-task-cron: 0 17 \* \* 1-5$/m.test(x.body)));
+});
+
+test('migrateTasks --apply: 済んだ 1 回の自作のタスクは、これまでどおり手元の定義から外す', async () => {
+    const c = setup([{ id: 'done', title: '済み', prompt: 'x', schedule: { type: 'once' } }]);
+    fs.writeFileSync(c.file('autopilot-tasks-state.json'), JSON.stringify({ done: { lastRunAt: 1 } }));
+    await c.run({ apply: true, local: true });
+    assert.equal(c.issues.length, 5);
+    assert.ok(!fs.existsSync(c.file('autopilot-tasks.local.json')));
+});
+
 test('migrateTasks --apply: 古い daemon が動いている・Kind に Task が無い・探せない・担当が無いときは、何も作らない', async () => {
     const c = setup();
     c.daemon = { tasks: [], issues: [] };
