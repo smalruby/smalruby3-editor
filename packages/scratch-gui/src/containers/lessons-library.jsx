@@ -5,6 +5,8 @@
 //     → レッスン表を閉じる
 //   - 「できた！」の「次のチャレンジ」で開いたとき（lessonMode.libraryFocusChallengeId・#1520）は、
 //     そのレッスンへスクロールし、次のまだできていないチャレンジを目立たせる。閉じるときに消す
+//   - URL（?lesson=<コース>・<コース>/<レッスン>）で開いたとき（lessonMode.libraryFocusTarget・#4613）は、そのレッスンの
+//     まだできていない最初のチャレンジ（URL が指したチャレンジ自身を含む）を目立たせ、コースならコースの見出しへスクロールする
 //   - ウェルカムの「レッスンを始める」で開いたとき（lessonMode.libraryStartFocus・#1888）は、記録から次にやる
 //     チャレンジを決めて同じように目立たせる（全部できていればメニューから開いたときと同じ）
 //   - クラスのレッスンの課題に参加しているとき（classroom.studentLesson・#1599）は、上に課題の帯を出し、
@@ -28,7 +30,12 @@ import {
 } from '../lib/lessons/assignment-progress';
 import { COURSES, findCourse } from '../lib/lessons/courses';
 import { sendMaterialOpenEvent } from '../lib/lessons/lesson-analytics';
-import { currentChallengeFocus, lessonsLibraryFocus, startLessonsFocus } from '../lib/lessons/lesson-progress';
+import {
+    currentChallengeFocus,
+    lessonsLibraryFocus,
+    lessonsLibraryFocusAt,
+    startLessonsFocus,
+} from '../lib/lessons/lesson-progress';
 import { assignmentReviewChallenges, challengeOpenContext, recommendedChallengeIds } from '../lib/lessons/readiness';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../reducers/lesson-mode';
@@ -40,6 +47,7 @@ const LessonsLibrary = ({
     colorMode,
     currentChallengeId = null,
     focusChallengeId = null,
+    focusTarget = null,
     lesson = null,
     onReloadProgress,
     onRequestClose,
@@ -61,9 +69,16 @@ const LessonsLibrary = ({
     const restricted = assignmentOnly && Boolean(assignmentCourse);
     const focus = useMemo(() => {
         if (restricted) return assignmentLibraryFocus(lesson, progress, focusChallengeId);
-        if (focusChallengeId !== null) return lessonsLibraryFocus(focusChallengeId, progress);
+        if (focusChallengeId !== null) {
+            // URL（?lesson=）で開いたときは、そのチャレンジ自身を目立たせる（#4613）
+            return focusTarget
+                ? lessonsLibraryFocusAt(focusChallengeId, progress)
+                : lessonsLibraryFocus(focusChallengeId, progress);
+        }
         return startFocus ? startLessonsFocus(progress) : null;
-    }, [restricted, lesson, focusChallengeId, startFocus, progress]);
+    }, [restricted, lesson, focusChallengeId, focusTarget, startFocus, progress]);
+    // URL でコースを開いたときは、コースの見出しへスクロールする（#4613）
+    const focusCourseId = !restricted && focusTarget === 'course' && focus ? focus.courseId : null;
     // いまやっているチャレンジ（#3386）。ほかの開き方（focus）が無いときは、その言語で開く
     const current = useMemo(() => currentChallengeFocus(currentChallengeId), [currentChallengeId]);
     const initialLanguage = (focus && focus.language) || (current && current.language) || null;
@@ -127,6 +142,7 @@ const LessonsLibrary = ({
             requiredChallengeIds={lesson ? lesson.requiredChallengeIds : []}
             reviewChallenges={reviewChallenges}
             {...(initialLanguage ? { initialLanguage } : {})}
+            focusCourseId={focusCourseId}
             focusLessonId={focus ? focus.lessonId : null}
             nextChallengeId={focus ? focus.nextChallengeId : null}
             onOpenMaterial={handleOpenMaterial}
@@ -147,6 +163,8 @@ LessonsLibrary.propTypes = {
     currentChallengeId: PropTypes.string,
     // 「次のチャレンジ」で開いたときの、いまのチャレンジ id（null ならふつうに開く）
     focusChallengeId: PropTypes.string,
+    // focusChallengeId を URL（?lesson=）で入れたとき、URL が指したもの（'course' / 'lesson'・#4613）。「次のチャレンジ」では null
+    focusTarget: PropTypes.oneOf(['course', 'lesson']),
     // 参加している課題のレッスンの設定（assignment-progress.js の normalizeAssignmentLesson）。無ければ null
     lesson: PropTypes.shape({
         courseId: PropTypes.string.isRequired,
@@ -179,6 +197,7 @@ const mapStateToProps = (state) => ({
     colorMode: state.scratchGui.settings.colorMode,
     currentChallengeId: state.scratchGui.lessonMode.challengeId || null,
     focusChallengeId: state.scratchGui.lessonMode.libraryFocusChallengeId,
+    focusTarget: state.scratchGui.lessonMode.libraryFocusTarget || null,
     progress: state.scratchGui.lessonMode.progress,
     readiness: state.scratchGui.lessonMode.readiness || null,
     startFocus: Boolean(state.scratchGui.lessonMode.libraryStartFocus),

@@ -21,7 +21,8 @@ UPDATE を拒否するので、二重の保険になる。
 
 prod も同じ理由で Actions に寄せる。手作業だと、マージの前後どちらで出したか・出し忘れが
 人によってぶれる。infra は「**後方互換な変更だけを GUI より先に develop へ入れる**」運用
-（`.claude/rules/infra/development.md` の infra-first）なので、マージしたらすぐ prod に出してよい。
+（`.claude/rules/infra/development.md` の infra-first）なので、マージしたら自動で prod に出してよい
+（授業で使う infra は授業の時間の外。下の「授業の時間」）。
 そのうえで、壊しうる変更は機械的に止める（下の「prod の安全装置」）。
 
 ## 使い方
@@ -59,6 +60,29 @@ develop へのマージで、stg のあとに `[<project>] deploy prod` が走�
 6. 失敗したら、マージした PR に「prod に出せなかった」とコメントする（infra の Issue は開いたまま）。
 
 stg が 1 つでも失敗したら prod には進まない。
+
+### 授業の時間（授業で使う infra）
+
+授業で使う infra の prod は、授業の時間
+（repo の Variables の `CLASS_HOURS`。既定 `mon-fri 08:00-17:00`・日本時間）には出さない（`docs/adr/0011-deploy-to-production-outside-class-hours.ja.md`）。
+対象は `smalruby-mesh-v2`・`smalruby-web-hosting`・`smalruby-classroom`・`smalruby-api`・`smalruby-rubytee-relay`
+（正は `scripts/release-gate.mjs` の `PROTECTED_INFRA_DIRS`）。`smalruby-bug-report`・`smalruby-admin` などは対象外で、マージのあとすぐ出る。
+
+1. `[<project>] deploy prod` が、出す直前に `scripts/release-gate.mjs --window --projects <project>` で時刻を見る。
+   授業の時間なら、`cdk diff` も `cdk deploy` もせずに終わる（ほかのプロジェクトはそのまま出る）。
+2. `prod に出した infra Issue を閉じる` が、マージした PR に `⏳ prod-after-school` を付け、PR と 🧱 infra の Issue に
+   「まだ出していない」とコメントする。Issue は閉じない（後続の GUI Issue は待ったまま）。
+3. 定期実行（schedule。1 時間に 4 回頼むが、GitHub が間引くので数時間あくことがある）が、授業の時間の外に、そのラベルの PR の授業で使う infra だけを prod へ出す（stg は push のときに済んでいる）。
+   出せたら Issue を閉じ、ラベルを外す。失敗したら PR に知らせてラベルを外す（くり返さない。人間が見て出す）。
+   定期実行は stg を通さずに develop の先頭を出すので、その PR のマージのあとに同じプロジェクトが develop で変わっていたら
+   出さない（あとの変更が stg を通ったかを確かめられないため）。PR に知らせてラベルを外し、あとの変更の Deploy Infra（stg → prod）に任せる。
+   その PR の 🧱 infra の Issue は、prod に出たのを確かめてから人間が閉じる。
+   ラベルの付いた PR のファイルに授業で使う infra が無いとき（名前を変えたファイルの前のパスも見る）も、出すものが無いので
+   PR に知らせてラベルを外す。PR のファイルを読めなかったときは、ラベルを残したまま失敗にして、次の定期実行でやり直す。
+4. 1 と 3 で `scripts/release-gate.mjs --window` が失敗したとき・出力を読めないとき（空・JSON でない・値が無い・形が違う）は、
+   「授業の時間の外」・「出す」の側に倒さずに、段を失敗で終えて `::error` に理由を出す（授業で使う infra は prod へ出さない）。
+
+急ぐときは、上の手動の起動（`projects` に 1 つ・`allow_risky_prod`）で、差分を読んで承認すれば授業の時間でも出せる。
 
 ### prod の安全装置（削除・置き換え）
 

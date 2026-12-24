@@ -39,8 +39,12 @@ export default function (Generator) {
         return [object, Generator.ORDER_ATOMIC];
     };
 
+    // `gets` is the console in a work with the console extension (issue #2378): these blocks are
+    // written as `ask` / `answer` there.
+    const isGets = (block) => !Generator.consoleLoaded_ && Generator.hasRubyMarker(block, '@ruby:method:gets');
+
     Generator.sensing_askandwait = function (block) {
-        if (Generator.hasRubyMarker(block, '@ruby:method:gets')) {
+        if (isGets(block)) {
             return '';
         }
         const question = Generator.valueToCode(block, 'QUESTION', Generator.ORDER_NONE) || null;
@@ -48,7 +52,7 @@ export default function (Generator) {
     };
 
     Generator.sensing_answer = function (block) {
-        if (Generator.hasRubyMarker(block, '@ruby:method:gets')) {
+        if (isGets(block)) {
             return ['gets', Generator.ORDER_ATOMIC];
         }
         return ['answer', Generator.ORDER_ATOMIC];

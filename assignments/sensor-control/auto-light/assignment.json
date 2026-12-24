@@ -3,7 +3,7 @@
     "id": "sensor-control-auto-light",
     "unit": "sensor-control",
     "name": "auto-light",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 3,
     "title": "自動点灯 LED ライトを作ろう",
     "goal": "計測（センサー）と制御（LED）を分岐と反復でつなぎ、暗くなったら自動で点くライトを作る。",
@@ -44,12 +44,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

@@ -3,7 +3,7 @@
     "id": "chat-find-problems",
     "unit": "chat",
     "name": "find-problems",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 5,
     "title": "チャットを便利・快適・安全にする",
     "goal": "チャットの問題を見つけ、それを直す機能にはどんなものがあるかを知る。",
@@ -39,12 +39,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

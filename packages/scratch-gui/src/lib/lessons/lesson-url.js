@@ -239,7 +239,8 @@ const openLessonUrl = (
         dispatch(startChallenge(result.challenge.id));
     } else {
         const focusId = lessonUrlFocusChallengeId(result);
-        if (focusId) dispatch(focusLessonsLibrary(focusId));
+        // URL が指したもの（コース・レッスン）も渡す。そのチャレンジ自身を目立たせ、コースならコースの見出しへスクロールする（#4613）
+        if (focusId) dispatch(focusLessonsLibrary(focusId, result.target));
         dispatch(openLessonsLibrary());
     }
     try {
