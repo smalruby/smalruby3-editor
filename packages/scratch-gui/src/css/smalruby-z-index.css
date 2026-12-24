@@ -62,7 +62,8 @@ $z-index-classroom-projection: $z-index-context-menu;
 $z-index-mobile-sprite-panel: 100;
 /* 絵のエディタのツールバーを開け閉めするボタン。絵のエディタの上の段（z-index 1 + sticky）の上 */
 $z-index-mobile-paint-toolbar-toggle: 100;
-/* 画面の下に開くバックパック。タブの中身（100 まで）の上、ドラッグの層（$z-index-drag-layer 1000）の下 */
+/* 画面の下に開くバックパック。タブの中身（100 まで）の上、ツールバーの開くメニュー（$z-index-ruby-toolbar-popup 471）と
+   ドラッグの層（$z-index-drag-layer 1000）の下 */
 $z-index-mobile-backpack: 200;
 /* 上のバーと下のタブ。タブの中身・絵や音のエディタ・Monaco の上 */
 $z-index-mobile-bar: 9000;

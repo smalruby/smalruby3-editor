@@ -164,7 +164,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 |---|---|---|---|
 | `$z-index-mobile-sprite-panel` | `100` | スプライトのタブの一覧 | タブの中身（Blockly のツールボックス 40 など）を覆う |
 | `$z-index-mobile-paint-toolbar-toggle` | `100` | 絵のエディタのツールバーを開け閉めするボタン | 絵のエディタの上の段（1 + sticky）の上 |
-| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ドラッグの層（1000）の下 |
+| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ツールバーの開くメニュー（`$z-index-ruby-toolbar-popup` の 471）とドラッグの層（1000）の下 |
 | `$z-index-mobile-bar` | `9000` | 上のバー・下のタブ | タブの中身・エディタ・Monaco の上 |
 | `$z-index-mobile-side-rail` | `9200` | 左のサイドレール | バーの上 |
 | `$z-index-mobile-notice` | `9300` | スマホの使い方の案内 | サイドレールの上、ドロワーの下（操作を塞がない） |
