@@ -734,7 +734,8 @@ const RubyTab = (props) => {
 
     const handleScriptGlowOff = useCallback((data) => {
         if (runningBlockIdRef.current === data.id) {
-            setRunningBlockId(null);
+            // The ref is the id last rendered: keep a glow that has come on since (Issue #4803).
+            setRunningBlockId((id) => (id === data.id ? null : id));
             setExecutingLine(null);
             clearDecoration(executingLineDecorationRef.current);
             executingLineDecorationRef.current = null;
