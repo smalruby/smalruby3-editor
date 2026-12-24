@@ -202,7 +202,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `reflection-slide` | div | いまの 1 枚の見出し（`data-classroom-id`） |
 | `reflection-session` / `reflection-date` | span | 「第1時」（第何時が分かるときだけ）・「授業日 12/7」 |
 | `reflection-description` | div | 課題の説明の 1 行目（全体は `title`。説明の無い課題では描かない） |
-| `reflection-stage-image` / `reflection-program-image` | img | ステージの画像・プログラムの画像 |
+| `reflection-stage-image` / `reflection-program-image` | img | ステージの画像・プログラムの画像（プログラムの画像は、大きさが決まるまで `data-sized="false"` で隠れている） |
+| `reflection-program-frame` | div | プログラムの画像の枠（入らないプログラムだけ、この中でスクロールする） |
 | `reflection-sprite-{n}` | button | スプライトの名前の札（2 つ以上のとき。`aria-pressed`） |
 | `reflection-not-submitted` | div | 未提出の回の「未提出」 |
 | `reflection-teacher-comment` | div | 先生のコメント（返却のときだけ。低い画面で全文を開いているときは `data-expanded="true"`） |

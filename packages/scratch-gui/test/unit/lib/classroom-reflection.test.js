@@ -1,9 +1,11 @@
 /* eslint-env jest */
+import { DEFAULT_EXPORT_SCALE, clampExportScale } from '../../../src/lib/blocks-screenshot.js';
 import {
     descriptionFirstLine,
     reflectionBadgeStatus,
     reflectionErrorState,
     reflectionProgramImages,
+    reflectionProgramWidth,
     reflectionSlidesOf,
     reflectionOrdinalMark,
     reflectionThumbLabel,
@@ -326,5 +328,86 @@ describe('reflectionBadgeStatus (#4270)', () => {
 
     test('no slide reads "not submitted"', () => {
         expect(reflectionBadgeStatus(null)).toBe('notSubmitted');
+    });
+});
+
+// プログラムの画像の幅（#4819）。提出の画像は 2 倍で書き出してあるので、もとの大きさ（1 倍）を上限にし、
+// 枠に全部入るまで縮める。縮めるのはブロックの文字（1 倍で 16px）が 9px になるまで。
+describe('reflectionProgramWidth (#4819)', () => {
+    const frame = { frameWidth: 442, frameHeight: 190 };
+    // 1 倍のときの文字 16px が、出した幅で何 px になるか（scale は書き出しの倍率）
+    const textSize = (width, naturalWidth, scale = 2) => (16 * scale * width) / naturalWidth;
+
+    test('a small program is never larger than the blocks in the editor (natural size / 2)', () => {
+        expect(reflectionProgramWidth({ naturalWidth: 240, naturalHeight: 300, ...frame })).toBe(120);
+    });
+
+    test('a program a little taller than the frame shrinks until all of it fits', () => {
+        const width = reflectionProgramWidth({ naturalWidth: 700, naturalHeight: 560, ...frame });
+        expect(width).toBe(237);
+        expect((width * 560) / 700).toBeLessThanOrEqual(190);
+        expect(textSize(width, 700)).toBeGreaterThanOrEqual(9);
+    });
+
+    test('a program a little wider than the frame shrinks to its width', () => {
+        expect(reflectionProgramWidth({ naturalWidth: 1000, naturalHeight: 200, ...frame })).toBe(442);
+    });
+
+    test.each([
+        ['tall', 600, 3000],
+        ['wide', 3000, 200],
+    ])(
+        'a %s program stops shrinking when the text is 9px and scrolls instead',
+        (_name, naturalWidth, naturalHeight) => {
+            const width = reflectionProgramWidth({ naturalWidth, naturalHeight, ...frame });
+            expect(textSize(width, naturalWidth)).toBeGreaterThanOrEqual(9);
+            expect(textSize(width, naturalWidth)).toBeLessThan(9.1);
+        },
+    );
+
+    // とても大きいプログラムは、書き出しの倍率が 2 より小さくなる（canvas の上限）。画像からは倍率が分からないので、
+    // いちばん小さい 1 倍とみて、文字が 9px を下回らないようにする。
+    test.each([
+        ['side limit', 400, 6000],
+        ['area limit', 3000, 3000],
+    ])('the text stays readable when the export scale was reduced (%s)', (_name, logicalWidth, logicalHeight) => {
+        const scale = clampExportScale({ width: logicalWidth + 1, height: logicalHeight + 1 }, DEFAULT_EXPORT_SCALE);
+        expect(scale).toBeLessThan(2);
+        const naturalWidth = Math.ceil(logicalWidth * scale);
+        const width = reflectionProgramWidth({
+            naturalWidth,
+            naturalHeight: Math.ceil(logicalHeight * scale),
+            ...frame,
+        });
+        expect(textSize(width, naturalWidth, scale)).toBeGreaterThanOrEqual(9);
+    });
+
+    // 2 倍で書き出す前（2026-09-09 まで）の提出は、エディタのズーム（既定 0.675）の大きさの画像。提出は 365 日残るので
+    // ふりかえりに出る。2 倍とみて半分にすると、文字が 5.4px になって読めない。
+    describe('a submission from before the 2x export', () => {
+        const old = { ...frame, submittedAt: '2026-06-01T01:00:00Z' };
+
+        test('a small program is shown at the size of the image, not at half of it', () => {
+            expect(reflectionProgramWidth({ naturalWidth: 200, naturalHeight: 150, ...old })).toBe(200);
+        });
+
+        test('a tall program keeps the text at 9px or larger', () => {
+            const width = reflectionProgramWidth({ naturalWidth: 400, naturalHeight: 1200, ...old });
+            expect(textSize(width, 400, 0.675)).toBeGreaterThanOrEqual(9);
+            expect(textSize(width, 400, 0.675)).toBeLessThan(9.1);
+        });
+
+        test('a submission after the change, or without a date, is read as 2x', () => {
+            const image = { naturalWidth: 240, naturalHeight: 300, ...frame };
+            expect(reflectionProgramWidth({ ...image, submittedAt: '2026-09-10T01:00:00Z' })).toBe(120);
+            expect(reflectionProgramWidth({ ...image, submittedAt: null })).toBe(120);
+        });
+    });
+
+    test('is null until the sizes are known', () => {
+        expect(reflectionProgramWidth({ naturalWidth: 0, naturalHeight: 0, ...frame })).toBeNull();
+        expect(
+            reflectionProgramWidth({ naturalWidth: 100, naturalHeight: 100, frameWidth: 0, frameHeight: 0 }),
+        ).toBeNull();
     });
 });
