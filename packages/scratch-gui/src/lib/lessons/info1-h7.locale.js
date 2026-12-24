@@ -275,7 +275,7 @@ export const en = {
     [`${JUDGE}step2`]:
         'You did not ask for the grade. Change line (06) to もし Nissu[i] >= 2 ならば:. Otherwise grade 1 students who can help are left out without a reason.',
     [`${JUDGE}step3`]: 'Press ▶ to run it. When it shows 4, the students with Nissu of 2 or more, you have done it.',
-    [`${JUDGE}debug1`]: 'Check that you removed both and and Nen[i] >= 2 from line (06).',
+    [`${JUDGE}debug1`]: 'Check that you removed both "and" and "Nen[i] >= 2" from line (06).',
     [`${JUDGE}debug2`]: 'Keep Nissu[i] >= 2, which you asked for. Without it, all 6 students are counted.',
     [`${JUDGE}quiz.question`]:
         'The program was used without the fix and left out the grade 1 students. Who is responsible for explaining why?',

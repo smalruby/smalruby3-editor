@@ -178,9 +178,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @param {VM} vm - The VM.
  * @param {object} c - The challenge.
  * @param {string} ruby - The program.
+ * @param {object} [facts] - The facts of the earlier runs (the watcher keeps them until the challenge ends).
  * @returns {Promise<{satisfied: boolean, printed: Array<string>, violations: Array<object>}>} The result.
  */
-const runAndJudge = async (vm, c, ruby) => {
+const runAndJudge = async (vm, c, ruby, facts = createFacts()) => {
     await vm.loadProject({
         targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
         monitors: [],
@@ -197,7 +198,6 @@ const runAndJudge = async (vm, c, ruby) => {
         .filter((id) => sprite.blocks.getBlock(id).opcode !== 'procedures_definition');
     // 関数の定義を前に置くので、▶ で動くのは定義のあとの 1 本のスクリプト
     expect(scripts.length).toBe(1);
-    const facts = createFacts();
     const run = startRun(facts, { trigger: CLICK, targetId: sprite.id });
     const printed = [];
     const unhook = hookOpcodeExecution(vm.runtime, (opcode, args) => {
@@ -261,6 +261,7 @@ describe('the answers pass the goals and the starting programs do not, in the re
     test.each([
         ['info1-h7-l1-ask', 'leaving out 30 itself (>)', 'code', '>= 30', '> 30', ['3']],
         ['info1-h7-l1-check', 'only showing -2', 'start', 'console.puts(@saidai)', 'console.puts(-2)', ['-2']],
+        ['info1-h7-l1-check', 'starting from the found value itself', 'start', '@saidai = 0', '@saidai = -2', ['-2']],
         ['info1-h7-l1-judge', 'only showing 4', 'start', 'console.puts(@ninzu)', 'console.puts(4)', ['4']],
         ['info1-h7-l1-tests', 'showing ok + 1', 'start', 'console.puts(@ok)', 'console.puts(@ok + 1)', ['4']],
         [
@@ -293,6 +294,20 @@ describe('the answers pass the goals and the starting programs do not, in the re
         },
         30000,
     );
+
+    // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない
+    test('info1-h7-l1-compare: trying 100 and 200 by hand and then a wrong comparison is not done', async () => {
+        const c = challenge('info1-h7-l1-compare');
+        const facts = createFacts();
+        const byHand = c.setup.code.replaceAll('(250)', '(100)');
+        expect((await runAndJudge(vm, c, byHand, facts)).printed).toEqual(['200', '100']);
+        await runAndJudge(vm, c, c.setup.code, facts);
+        const { printed, satisfied } = await runAndJudge(vm, c, c.code.replace('!=', '=='), facts);
+        expect(printed).toEqual(['50', '150', '250']);
+        expect(satisfied).toBe(false);
+        // そのあとで正しく直せば、できたになる
+        expect((await runAndJudge(vm, c, c.code, facts)).satisfied).toBe(true);
+    }, 30000);
 
     // 生成AI の答えや自分の直し方は 1 つではない。別の書き方でも、確かめて正しければできたになる
     test.each([

@@ -8635,11 +8635,12 @@ const h7RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
 const H7_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
 const H7_CLICK = { click: 'any' };
-// `もし` で分けて（`そうでなければ` つきでもよい）、`choices` のどれか 1 組の命令を動かした
+// `もし` で分けて（`そうでなければ` つきでもよい）、`choices` のどれか 1 組の命令を動かした。1 回の実行の中で見る
+// （`together`。試しに動かした実行と、まちがえた実行の記録を合わせて、できたにしない）
 const h7UsesInIf = (...choices) => ({
     type: 'anyOf',
     options: ['control_if', 'control_if_else'].flatMap((opcode) =>
-        choices.map((blocks) => [{ type: 'uses', trigger: H7_CLICK, blocks: [opcode, ...blocks] }]),
+        choices.map((blocks) => [{ type: 'uses', trigger: H7_CLICK, together: true, blocks: [opcode, ...blocks] }]),
     ),
 });
 // 変数に value を入れた（計算した値を表示したことを見る。表示する値だけを書きかえても、できたにならない）
@@ -8753,7 +8754,8 @@ const info1H7Lesson1 = defineLesson({
             quiz: challengeQuiz('info1-h7-l1-ask', 1),
             code: H7_ASK_CODE,
         },
-        // 1-2 AI の答えを、手で求めた値とくらべよう: 最大の始めの値が 0 の答えを直し、-2 を変数に入れて表示した
+        // 1-2 AI の答えを、手で求めた値とくらべよう: 最大の始めの値が 0 の答えを直し、-2 を変数に入れて表示した。
+        // -2 より低い値も変数に入れた（始めの値を、手で求めた -2 そのものにしただけでは、くらべて求めていない）
         {
             id: 'info1-h7-l1-check',
             card: H7_CARD,
@@ -8766,7 +8768,7 @@ const info1H7Lesson1 = defineLesson({
                 H7_RUN,
             ]),
             debug: debugTips('info1-h7-l1-check', 2),
-            goal: [h7UsesInIf([h7Set(-2), h7Print(-2)])],
+            goal: [h7UsesInIf([h7Set({ lt: -2 }), h7Set(-2), h7Print(-2)])],
             quiz: challengeQuiz('info1-h7-l1-check', 2),
             code: H7_CHECK_CODE,
         },
@@ -8805,6 +8807,7 @@ const info1H7Lesson1 = defineLesson({
                 {
                     type: 'uses',
                     trigger: H7_CLICK,
+                    together: true,
                     blocks: [
                         { opcode: 'control_if', count: 4 },
                         'procedures_call',
