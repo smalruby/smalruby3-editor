@@ -661,6 +661,7 @@ test/integration/*
 !test/integration/smalruby-lessons-en.test.js
 !test/integration/smalruby-lessons-next-challenge.test.js
 !test/integration/smalruby-lessons-classroom-assignment.test.js
+!test/integration/smalruby-lesson-url-open.test.js
 !test/integration/classroom-assignment-starter-describe.test.js
 !test/integration/v1-detection-prompt.test.js
 !test/integration/palette-toggle-position.test.js
@@ -695,6 +696,7 @@ test/unit/*
 !test/unit/school-pages.test.js
 !test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
+!test/unit/mesh-self-sensor-page.test.js
 !test/unit/editor-head.test.js
 
 # Level 3: test/unit/components/*

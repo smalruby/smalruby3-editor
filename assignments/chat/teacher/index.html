@@ -35,6 +35,9 @@ h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
 h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
+.try .lbl{text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
@@ -49,6 +52,7 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
 .card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
 .card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
@@ -64,7 +68,6 @@ td a{font-weight:700;white-space:nowrap}
 .tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
 .panel>h2:first-child{margin-top:0}
-.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
 .share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
 .share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
 .qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
@@ -72,17 +75,45 @@ code{font-family:Menlo,Consolas,monospace}
 .sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
 footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
+
+.textbooks{border:1px solid var(--border);border-radius:.5rem;padding:12px 16px;margin:16px 0}.textbooks p{margin:4px 0 10px}
+.textbooks th,.textbooks td{padding:8px 12px 8px 0;border:0;border-top:1px solid var(--border);background:none;vertical-align:top;font-size:inherit}
+.textbooks thead th{font-size:.75rem;border-top:0;padding-top:0;padding-bottom:6px}.textbooks tbody th{white-space:nowrap}
+@media (max-width:640px){.textbooks thead{display:none}.textbooks table,.textbooks tbody,.textbooks tr,.textbooks tbody th,.textbooks td{display:block}
+.textbooks tr{border-top:1px solid var(--border);padding:8px 0}.textbooks tbody th,.textbooks td{border:0;padding:1px 0}.textbooks td a{white-space:normal}}
+.way{margin:4px 0 0;line-height:1.6}.way b{margin-right:8px}.way span{display:inline-block;margin-right:12px}
+.cap{display:block;font-size:13px;font-weight:700;margin:0 0 2px}.use-for{font-weight:400}
+.tab-row{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:14px 0 16px;padding-top:6px}
+.tab-row h2{font-size:17px;margin:0;padding:6px 16px 6px 0}.tab-row .tabs{border:0;margin:0}
+.refs{border-top:3px solid var(--border);font-size:13px;font-weight:700;margin:28px 0 0;padding-top:4px}
+#other-units,#about{border-top:1px solid var(--border);margin-top:14px}
+@media (max-width:620px){.tab-row h2{flex-basis:100%;padding:4px 0 0}.way b,.way span{display:block;margin-right:0}}
+.use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
+.about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
+@media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
 </style>
 </head>
 <body>
 <header class="head"><a class="back" href="../../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../../">標準課題</a> › <a href="../../jhs/">中学校</a> › <b>双方向性のあるコンテンツ（チャットを作ろう）</b></nav></header>
 <main>
-<div class="title"><div><h1>双方向性のあるコンテンツ（チャットを作ろう）</h1><p class="lbl" style="margin:2px 0 0">中2・技術・家庭科〈技術分野〉・D(2)・8時間・版 1.1.0</p></div><a class="btn primary" href="../../../" title="エディタを開き、設定の「クラス管理」から課題を作ります">＋ クラス管理でこの単元を課題にする</a></div>
-<p class="lead">中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p>
-<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
+<div class="title"><div><h1>双方向性のあるコンテンツ（チャットを作ろう）</h1><p class="lbl" style="margin:2px 0 0">中2・技術・家庭科〈技術分野〉・D(2)・8時間・版 1.1.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=chat-wo-tsukurou" data-lesson="chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
+<p class="lead"><b>学ぶこと:</b> 中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p>
+<div class="textbooks" data-note="chat-textbooks"><b>教科書とあわせて使う</b><p>次の教科書の題材は、この単元と同じスモウルビーで進められます。お使いの教科書に合わせて、ワークシートと組み合わせてください（五十音順）。</p><table>
+<thead><tr><th scope="col">教科書</th><th scope="col">題材</th><th scope="col">教科書会社のページ</th></tr></thead>
+<tbody>
+<tr><th scope="row">開隆堂出版</th><td>チャットアプリを制作しよう</td><td><a href="https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/" target="_blank" rel="noopener">やってみよう！プログラミング<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr><th scope="row">教育図書</th><td>PTAバザーの案内マップ</td><td><a href="https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html" target="_blank" rel="noopener">D編のプログラム<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+<tr><th scope="row">東京書籍</th><td>学校図書館問い合わせチャットシステム</td><td><a href="https://tsho.jp/07j/gi/m/" target="_blank" rel="noopener">双方向性のあるコンテンツの資料<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
+</tbody></table></div>
+<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
-<tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用</th><th scope="col">先生用</th></tr>
+<tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用<span class="use-for">（印刷して配る）</span></th><th scope="col">先生用<span class="use-for">（答えの見本）</span></th></tr>
 <tr data-time="chat-intro"><td class="nowrap">第1時</td><td>双方向性のあるコンテンツとスモウルビー</td><td><a href="../intro/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> <a href="../intro/student/worksheet.pptx" target="_blank" rel="noopener">スライド（.pptx）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../intro/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> <a href="../intro/teacher/worksheet.pptx" target="_blank" rel="noopener">記入例のスライド（.pptx）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
 <tr data-time="chat-input-output"><td class="nowrap">第2時</td><td>使用者の働きかけと応答</td><td><a href="../input-output/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> <a href="../input-output/student/worksheet.pptx" target="_blank" rel="noopener">スライド（.pptx）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../input-output/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> <a href="../input-output/teacher/worksheet.pptx" target="_blank" rel="noopener">記入例のスライド（.pptx）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
 <tr data-time="chat-message"><td class="nowrap">第3時</td><td>メッセージで 2 人がやりとりする</td><td><a href="../message/student/worksheet.pdf" target="_blank" rel="noopener">ワークシート<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> <a href="../message/student/worksheet.pptx" target="_blank" rel="noopener">スライド（.pptx）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td><td><a href="../message/teacher/worksheet.pdf" target="_blank" rel="noopener">記入例<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> <a href="../message/teacher/worksheet.pptx" target="_blank" rel="noopener">記入例のスライド（.pptx）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></td></tr>
@@ -103,9 +134,27 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <p class="lbl">その日の時間を開かせるときは、URLの後ろに <code>#時間の名前</code> を付けます（例: <code>https://smalruby.app/assignments/chat/#input-output</code>）。</p></div>
 <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" width="160" height="160" shape-rendering="crispEdges" role="img" aria-label="https://smalruby.app/assignments/chat/ のQRコード"><rect width="37" height="37" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h2v1h-2zM15 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM23 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h5v1h-5zM20 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM17 6h1v1h-1zM20 6h1v1h-1zM22 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM16 7h2v1h-2zM19 7h1v1h-1zM21 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h11v1h-11zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM18 9h1v1h-1zM20 9h2v1h-2zM23 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h1v1h-1zM16 11h1v1h-1zM21 11h3v1h-3zM4 12h1v1h-1zM6 12h2v1h-2zM9 12h3v1h-3zM14 12h1v1h-1zM16 12h2v1h-2zM19 12h4v1h-4zM26 12h1v1h-1zM29 12h1v1h-1zM31 12h2v1h-2zM7 13h2v1h-2zM15 13h3v1h-3zM20 13h4v1h-4zM26 13h3v1h-3zM32 13h1v1h-1zM10 14h4v1h-4zM17 14h1v1h-1zM20 14h2v1h-2zM24 14h1v1h-1zM27 14h1v1h-1zM30 14h2v1h-2zM4 15h1v1h-1zM6 15h1v1h-1zM8 15h2v1h-2zM12 15h5v1h-5zM19 15h2v1h-2zM22 15h2v1h-2zM27 15h2v1h-2zM32 15h1v1h-1zM6 16h1v1h-1zM8 16h3v1h-3zM12 16h2v1h-2zM18 16h2v1h-2zM21 16h1v1h-1zM24 16h1v1h-1zM29 16h2v1h-2zM5 17h2v1h-2zM12 17h3v1h-3zM18 17h4v1h-4zM23 17h1v1h-1zM25 17h2v1h-2zM30 17h3v1h-3zM7 18h2v1h-2zM10 18h2v1h-2zM13 18h1v1h-1zM16 18h2v1h-2zM21 18h3v1h-3zM25 18h3v1h-3zM30 18h3v1h-3zM4 19h2v1h-2zM8 19h1v1h-1zM13 19h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM28 19h1v1h-1zM31 19h1v1h-1zM4 20h1v1h-1zM6 20h5v1h-5zM13 20h4v1h-4zM18 20h2v1h-2zM22 20h1v1h-1zM25 20h1v1h-1zM27 20h3v1h-3zM31 20h1v1h-1zM6 21h1v1h-1zM8 21h1v1h-1zM11 21h1v1h-1zM18 21h4v1h-4zM24 21h1v1h-1zM27 21h1v1h-1zM29 21h3v1h-3zM4 22h1v1h-1zM7 22h1v1h-1zM10 22h5v1h-5zM16 22h6v1h-6zM24 22h2v1h-2zM27 22h2v1h-2zM30 22h1v1h-1zM7 23h3v1h-3zM13 23h1v1h-1zM16 23h4v1h-4zM21 23h1v1h-1zM24 23h1v1h-1zM26 23h1v1h-1zM28 23h1v1h-1zM30 23h1v1h-1zM5 24h2v1h-2zM8 24h3v1h-3zM13 24h2v1h-2zM16 24h3v1h-3zM21 24h10v1h-10zM12 25h2v1h-2zM15 25h2v1h-2zM20 25h3v1h-3zM24 25h1v1h-1zM28 25h5v1h-5zM4 26h7v1h-7zM12 26h2v1h-2zM15 26h2v1h-2zM18 26h1v1h-1zM21 26h4v1h-4zM26 26h1v1h-1zM28 26h2v1h-2zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h1v1h-1zM16 27h3v1h-3zM22 27h1v1h-1zM24 27h1v1h-1zM28 27h2v1h-2zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM13 28h1v1h-1zM16 28h1v1h-1zM19 28h3v1h-3zM24 28h5v1h-5zM30 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM17 29h1v1h-1zM19 29h3v1h-3zM25 29h1v1h-1zM27 29h3v1h-3zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM12 30h1v1h-1zM14 30h2v1h-2zM18 30h1v1h-1zM20 30h1v1h-1zM22 30h1v1h-1zM24 30h2v1h-2zM27 30h1v1h-1zM30 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h2v1h-2zM20 31h1v1h-1zM24 31h4v1h-4zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM12 32h1v1h-1zM14 32h1v1h-1zM19 32h1v1h-1zM22 32h1v1h-1zM24 32h2v1h-2zM27 32h1v1h-1zM29 32h1v1h-1zM31 32h1v1h-1z"/></svg></div></div>
 </section>
-<div class="note">先生用の資料も公開の資料です。生徒の入口には出しません。版を固定したURL: <code>https://smalruby.app/assignments/chat/v1.1.0/</code></div>
+<p class="refs">ここから下は参考です。授業の前に読まなくても使えます。</p>
+<section class="use" id="use"><h2>この資料の使い方</h2>
+<dl><dt>自由に使えます</dt><dd>ワークシート・記入例・評価規準は、無料で自由に使えます（CC0 1.0）。印刷して配る、学校や生徒に合わせて作り変える、研修で使う、のどれにも届け出や許可は要りません。</dd>
+<dt>版を固定したリンク</dt><dd>資料は直すことがあります。年度の途中で直しても、版の入ったリンクなら、いまの版（1.1.0）のまま開けます。年間の指導計画や学校のページに載せるときは、PDFのURLの <code>/chat/</code> の後ろに <code>v1.1.0/</code> を足して使ってください。<br>例: <a href="../v1.1.0/intro/student/worksheet.pdf" target="_blank" rel="noopener">https://smalruby.app/assignments/chat/v1.1.0/intro/student/worksheet.pdf<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></dd>
+<dt>生徒に見せるもの</dt><dd>生徒には「生徒に配る」の URL を見せてください。生徒の入口には、記入例と評価規準は出ません。</dd></dl>
+</section>
+<section id="other-units"><h2>中学校のほかの単元</h2>
+<div class="cards">
+<div class="card" data-unit="sensor-control"><div class="band" style="background:#3373CC"><b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b><span>中3・技術・家庭科〈技術分野〉・10時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p><p class="lbl">学習指導要領: D(3)</p><p class="lbl" data-note="robot-rental">ロボットが学校に無いときは、学校向けのレンタルがあります。 <a href="https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php" target="_blank" rel="noopener">アーテックロボの学校向けのレンタル（アーテック社）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p></div><div class="card-foot"><a class="btn text" href="../../sensor-control/teacher/">単元のページ</a><a class="btn text" href="../../sensor-control/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=jidou-sensor-motor">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
+</div>
+<p><a class="btn text" href="../../jhs/">中学校の標準課題をすべて見る →</a></p>
+</section>
+<section class="about" id="about"><h2>スモウルビーについて</h2>
+<p>スモウルビーは、ブロックでも Ruby でもプログラミングできる、ブラウザで動く無料のプログラミング環境です。インストールは要りません。NPO 法人 Rubyプログラミング少年団が開発しています。</p>
+<ul class="facts"><li class="pill">ブラウザで動く・無料</li><li class="pill">ブロックと Ruby</li><li class="pill">メッシュで通信・計測と制御</li></ul>
+<p>松江市内の中学校でプログラミングの授業をし、中学校の先生との共同研究は 7 年目になります。その授業の実践を、日本教育工学協会（JAET）の全国大会で発表し続けています。</p>
+<p>全国どこからでも、オンラインの研修とメールでのご相談を受け付けています。</p>
+<p><a class="btn secondary" href="https://smalruby.jp/teachers/#support">研修とご相談（smalruby.jp）</a> <a class="btn text" href="../../../">スモウルビーを開く</a></p>
+</section>
 </main>
-<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
+<footer>標準課題の資料は CC0 1.0 で公開しています。作っているのは NPO 法人 Rubyプログラミング少年団（<a href="https://smalruby.jp/">smalruby.jp</a>）です。</footer>
 <script>
 (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
@@ -120,6 +169,12 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
     };
     window.addEventListener('hashchange', show);
     show();
+    // 題名の下の案内のリンク: 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
+    Array.prototype.forEach.call(document.querySelectorAll('.way a'), function (a) {
+        a.addEventListener('click', function () {
+            setTimeout(function () { document.querySelector('.tab-row').scrollIntoView(); }, 0);
+        });
+    });
 })();
 </script>
 </body>

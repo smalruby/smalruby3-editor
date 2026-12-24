@@ -387,6 +387,32 @@ export const lessonsLibraryFocus = (challengeId, progress, courses = COURSES) =>
 };
 
 /**
+ * URL（`?lesson=<コース>`・`?lesson=<コース>/<レッスン>`）でレッスン表を開くとき、どのレッスンを見せて、どのチャレンジを
+ * 次として目立たせるか（#4613・docs/lessons/README.md の「レッスンを URL で開く」）。渡すのは見せたいレッスンの最初の
+ * チャレンジで、「いま終えた」ものではないので、lessonsLibraryFocus と違い、そのレッスンのまだできていない最初の
+ * チャレンジ（渡したチャレンジ自身を含む）に印を付ける。チャレンジが 1 つだけのレッスン（じゅんびチェック）でも付く。
+ * レッスンが全部できていれば、lessonsLibraryFocus と同じく、後ろのまだ全部はできていないレッスンへ移る（無ければ
+ * そのレッスンを見せて印は付けない）。もう一度単元のページから来た人を、できたレッスンに留めないため。
+ * @param {string} challengeId - 見せたいレッスンの最初のチャレンジ id。
+ * @param {object} progress - 記録。
+ * @param {Array} [courses] - コース（テスト用）。
+ * @returns {?{language: string, courseId: string, lessonId: string, nextChallengeId: ?string}} 知らない id は null。
+ */
+export const lessonsLibraryFocusAt = (challengeId, progress, courses = COURSES) => {
+    const found = findChallenge(challengeId, courses);
+    if (!found) return null;
+    const { course, lesson } = found;
+    const next = nextIncompleteChallenge(lesson, progress, null);
+    if (!next) return lessonsLibraryFocus(challengeId, progress, courses);
+    return {
+        language: course.language,
+        courseId: course.id,
+        lessonId: lesson.id,
+        nextChallengeId: next.id,
+    };
+};
+
+/**
  * いまやっているチャレンジ（レッスンの中で開いているもの）の言語・コース・レッスン（#3386）。メニューの「レッスン」で
  * レッスン表を開き直したとき、その言語で開き、そのコースとレッスンを開いて、カードに「いまやっている」の印を付ける。
  * @param {?string} challengeId - いまのチャレンジ id（レッスンの外では null）。
