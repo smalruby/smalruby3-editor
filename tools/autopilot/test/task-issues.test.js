@@ -96,6 +96,14 @@ test('parseTaskDirectives: 全角のコロン・コロンの前の空白は、�
     assert.strictEqual(taskOf(MONDAY, 'autopilot-task-where は任意です: 例').where, null);
 });
 
+test('parseTaskDirectives: 組みこみとホストの作業は一緒に書けず、どちらを消せばよいかを返す（#4817）', () => {
+    const r = T.parseTaskDirectives(`${MONDAY}\nautopilot-task-builtin: seo-monthly\nautopilot-task-where: host`);
+    assert.strictEqual(r.task, null);
+    assert.strictEqual(r.errors.length, 1);
+    assert.match(r.errors[0], /autopilot-task-builtin.*autopilot-task-where.*一緒に書けません/);
+    assert.match(r.errors[0], /`autopilot-task-where:` の行を.*`autopilot-task-builtin:` の行を消し/);
+});
+
 test('parseTaskDirectives: 誤りが 2 つあれば両方を返す・値で文が崩れない', () => {
     const r = T.parseTaskDirectives(`autopilot-task-cron: x\nautopilot-task-where: a\`b${'c'.repeat(500)}`);
     assert.strictEqual(r.errors.length, 2);
@@ -420,6 +428,32 @@ test('taskIssueRow: ゴーサイン待ちのときだけ、これから行うこ
     assert.strictEqual(T.taskIssueRow({ ...f, step: 'idle' }, { running: false }).ask, null);
     assert.strictEqual(T.taskIssueRow({ ...f, held: 'untrusted' }, { running: false }).ask, null);
     assert.deepStrictEqual(T.taskWhatText('あ'.repeat(2001)), { text: 'あ'.repeat(2000), cut: true });
+});
+
+test('taskWhatText: 落とすのは予定として読む行だけで、worker に渡るほかの行は聞くコメントとモニターの両方に出す（#4817）', () => {
+    const shown = [
+        '数を読む',
+        '```',
+        'autopilot-run: npm run deploy',
+        'autopilot-task-at: 2026-01-01 00:00',
+        '```',
+        'autopilot-memo: 本番に出す',
+        'autopilot-base: develop',
+        '<!-- autopilot-x: y --> このあとの文',
+        '<!-- autopilot-task-weight: light # 説明 --> 重さのあとの文',
+    ];
+    const hidden = ['autopilot-task-cron: 0 9 * * 1   # 定期', '<!-- autopilot-task-where: `host` -->'];
+    const body = [hidden[0], ...shown, hidden[1]].join('\r\n');
+    const task = taskOf(body); // 見せる行があっても、予定としては読める本文
+    const what = T.taskWhatText(body);
+    assert.deepStrictEqual(what, { text: shown.join('\n'), cut: false });
+
+    const record = { run: 1, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
+    const ask = T.renderTaskAskComment(record, { task, body, last: null });
+    for (const l of shown) assert.ok(ask.includes(`> ${l.replace('<!--', '&lt;!--')}`), l);
+    assert.doesNotMatch(ask, /autopilot-task-cron|autopilot-task-where/);
+    const row = T.taskIssueRow({ issue: 5, title: 't', status: 'Backlog', task, record, sha: SHA_A, what, step: 'waiting' }, { running: false });
+    assert.strictEqual(row.ask.text, shown.join('\n'));
 });
 
 test('latestHostHandoff: Bot の目印だけを信じ、同じ回の最後の頼みだけを見る（#4645）', () => {

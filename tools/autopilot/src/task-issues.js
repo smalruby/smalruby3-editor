@@ -73,22 +73,43 @@ function formatJstMinute(ms) {
     return `${new Date(ms + TZ_MIN * MINUTE_MS).toISOString().slice(0, 16)}${DEFAULT_TASK_TZ}`;
 }
 
-/** コードブロック（``` / ~~~）の外の行だけを返す。予定の書き方を説明した例で動かないようにするため */
-function linesOutsideCode(body) {
+/** 行ごとに、コードブロック（``` / ~~~。囲みの行も）の中かを付けて返す。予定の書き方を説明した例で動かないようにするため */
+function linesWithCode(body) {
     const out = [];
     let fence = null;
     for (const line of String(body || '').split(/\r\n|\r|\n/)) {
         if (fence) {
             const c = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line);
             if (c && c[1][0] === fence[0] && c[1].length >= fence.length) fence = null;
+            out.push({ line, code: true });
             continue;
         }
         // 箇条書きの項目の頭で始まるブロックも見る。``` のあとに ` がある行は 1 行のコードでブロックではない
         const o = /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}(?=[^`]*$)|~{3,})/.exec(line);
         if (o) fence = o[1];
-        else out.push(line);
+        out.push({ line, code: Boolean(o) });
     }
     return out;
+}
+
+/**
+ * 1 行を予定の行として読む。予定の行でなければ null。
+ * 動かす側（{@link parseTaskDirectives}）と見せる側（{@link taskWhatText}）が別の見分け方をすると、
+ * 読まれないのに見せもしない行ができるので、どちらもこれを使う（#4817）。
+ * @param {string} line コードブロックの外の行
+ * @returns {{name: string, badColon: boolean, value: string, trailing: boolean}|null} trailing は、閉じた HTML コメントの後ろに文が続くか
+ */
+function parseDirectiveLine(line) {
+    const m = /^(?:<!--\s*)?autopilot-task-([a-z0-9-]+)([ \t]*[:：])(.*)$/i.exec(line);
+    if (!m) return null;
+    let raw = m[3].trimEnd();
+    if (raw.endsWith('-->')) raw = raw.slice(0, -'-->'.length);
+    return {
+        name: m[1].toLowerCase(),
+        badColon: m[2] !== ':',
+        value: raw.replace(/\s#.*$/, '').trim().replace(/^`(.*)`$/, '$1').trim(),
+        trailing: raw.includes('-->'),
+    };
 }
 
 /** 誤りの文に入れる値（長い値・` で文が崩れないようにする） */
@@ -108,18 +129,16 @@ function quoteValue(v) {
 function parseTaskDirectives(body) {
     const values = {};
     const errors = [];
-    for (const line of linesOutsideCode(body)) {
-        const m = /^(?:<!--\s*)?autopilot-task-([a-z0-9-]+)([ \t]*[:：])(.*)$/i.exec(line);
-        if (!m) continue;
-        const name = m[1].toLowerCase();
-        const value = m[3].replace(/-->\s*$/, '').replace(/\s#.*$/, '').trim().replace(/^`(.*)`$/, '$1').trim();
+    for (const { line, code } of linesWithCode(body)) {
+        const d = code ? null : parseDirectiveLine(line);
+        if (!d) continue;
+        const { name, badColon, value } = d;
         if (!TASK_DIRECTIVES.includes(name)) {
             errors.push(`\`autopilot-task-${name.slice(0, 40)}:\` という項目はありません（使えるのは ${TASK_DIRECTIVES.join(' / ')}）。`);
         } else if (name in values) {
             errors.push(`\`autopilot-task-${name}:\` が 2 回以上書いてあります。1 つにしてください。`);
         } else {
             // 黙って無視すると、`where：host` のような行が効かないまま動く
-            const badColon = m[2] !== ':';
             values[name] = badColon ? '' : value;
             if (badColon) errors.push(`\`autopilot-task-${name}:\` のコロンは、項目の名前のすぐ後ろに半角で書いてください。`);
             else if (!value) errors.push(`\`autopilot-task-${name}:\` の値が空です。`);
@@ -154,6 +173,11 @@ function parseTaskDirectives(body) {
         if (values[name] && !allowed.includes(values[name])) {
             errors.push(`\`autopilot-task-${name}:\` の${quoteValue(values[name])}は使えません（使えるのは ${allowed.join(' / ')}）。`);
         }
+    }
+    // 組みこみは daemon の中（コンテナ）で動く。一緒に書けると、「ホストで行う」と見せて聞いたのに違う所で動く（#4817）
+    if ('builtin' in values && 'where' in values) {
+        errors.push('`autopilot-task-builtin:`（組みこみ）と `autopilot-task-where:`（ホストで行う）は一緒に書けません。'
+            + '組みこみのタスクを動かすなら `autopilot-task-where:` の行を、ホストで行うなら `autopilot-task-builtin:` の行を消してください。');
     }
 
     if (errors.length) return { ok: false, errors, task: null };
@@ -415,14 +439,15 @@ const ASK_EXCERPT_MAX = 2000;
 const PROMPT_COMMENT_MAX = 4000;
 
 /**
- * 人間に見せる「これから行うこと」（純粋関数）。本文からディレクティブの行を除いたもの。長ければ切り、切ったことを返す。
- * 見えていないものにゴーサインを出させないよう、コードブロックの中（流すコマンドなど）も落とさない。
+ * 人間に見せる「これから行うこと」（純粋関数）。本文から予定の行を除いたもの。長ければ切り、切ったことを返す。
+ * worker には本文がそのまま渡る。見えていないものにゴーサインを出させないよう、落とすのは予定として読んだ行だけにし、
+ * コードブロックの中・ほかの `autopilot-…:` の行・後ろに文の続く行は見せる（#4817）。
  * @param {string|null} body
  * @returns {{text: string, cut: boolean}}
  */
 function taskWhatText(body) {
-    const what = String(body || '').split(/\r\n|\r|\n/)
-        .filter((l) => !/^(?:<!--\s*)?autopilot-[a-z-]+:/i.test(l)).join('\n').trim();
+    const isSchedule = (line) => { const d = parseDirectiveLine(line); return Boolean(d) && !d.trailing; };
+    const what = linesWithCode(body).filter(({ line, code }) => code || !isSchedule(line)).map(({ line }) => line).join('\n').trim();
     return { text: what.slice(0, ASK_EXCERPT_MAX), cut: what.length > ASK_EXCERPT_MAX };
 }
 
