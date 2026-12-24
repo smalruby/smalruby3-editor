@@ -28,8 +28,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
 
-const exists = (d, testId) =>
-    d.executeScript(`return Boolean(document.querySelector('[data-testid="${testId}"]'))`);
+const exists = (d, testId) => d.executeScript(`return Boolean(document.querySelector('[data-testid="${testId}"]'))`);
 
 const waitFor = (d, condition, message) => d.wait(condition, 10000, message);
 
@@ -99,14 +98,7 @@ const startWithProgram = async (d) => {
 
 const run = async (d) => {
     await clickByTestId(d, 'ruby-toolbar-execute');
-    await waitFor(
-        d,
-        async () => {
-            const { badges, rows, compared } = await readRun(d);
-            return badges.length > 0 && (rows.length > 0 || compared.length > 0);
-        },
-        'The program did not run',
-    );
+    await waitFor(d, async () => (await readRun(d)).badges.length > 0, 'The program did not run');
     await pause(1000);
 };
 
@@ -126,6 +118,7 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
         await run(driver);
         const before = await readRun(driver);
         expect(before.badges).toHaveLength(6);
+        expect(before.rows.length).toBeGreaterThan(0);
         expect(before.stale).toBe(false);
 
         for (const tab of [CODE_TAB, CODE_TAB, COSTUMES_TAB, COSTUMES_TAB, SOUNDS_TAB]) {
@@ -141,6 +134,10 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
         await clickByTestId(driver, 'dncl-trace-make');
         await pause(300);
         await run(driver);
+        await driver.executeScript(
+            `document.querySelector('[data-testid="dncl-trace-step"][data-step="compare"]').click()`,
+        );
+        await pause(300);
         const before = await readRun(driver);
         expect(before.compared.length).toBeGreaterThan(0);
 
