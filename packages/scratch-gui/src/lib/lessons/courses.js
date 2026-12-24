@@ -9249,6 +9249,205 @@ const info1H9Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H10「計測データを読み取り、関係を調べよう」（#3689・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 教室の CO2 濃度の記録を CSV の文字列から読み取り、2 つの量（人数と濃度）の関係を調べる。対象は高 1。必須の 3 つで、
+// CSV の 1 行（1 つの文字列）を 1 文字ずつ読んで列ごとの配列に直す（前処理）・折れ線グラフで時間による変化と換気の効果を見る・
+// 相関係数を求める、を、発展の 2 つで、移動平均でならす・標準偏差で散らばりをくらべる、を学ぶ。記録は自作の値で、
+// 本物の計測値ではない（コースの説明と 1-1 の課題の文に書く）。長い計算は始めのプログラムに用意しておき、生徒は大事な行だけを直す。
+// 区切る関数・2 次元配列は使わない。外れ値・中央値・四分位数・欠けた値・表の対応づけは H6 で扱ったのでくり返さない。
+// 判定は H6 と同じく結果（表示した値・グラフにした配列）で見る。計算の途中の命令も見て、値だけを書いて表示しても
+// できたにならないようにする。共通テストの問題は写さない（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const h10Print = (text) => ({ opcode: 'smalrubyConsole_print', args: { TEXT: text } });
+const h10RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H10_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// `blocks` を全部動かした。日本語タブの ▶・緑の旗はハットの無いプログラムを押して動かす（`click: 'any'`）。1 回の実行の
+// 中で見る（`together`。始めのプログラムの記録と、値だけを書いて表示した記録を合わせて、できたにしない）
+const h10Uses = (...blocks) => ({ type: 'uses', trigger: { click: 'any' }, together: true, blocks });
+// 配列の要素を value に置きかえた
+const h10Replace = (value) => ({ opcode: 'data_replaceitemoflist', args: { ITEM: value } });
+// 配列（日本語タブの名前）の折れ線グラフを描いた
+const h10LineChart = (name) => ({
+    opcode: 'smalrubyConsole_chart',
+    args: { LIST_NAME: `_array_${name}_`, CHART: 'line' },
+});
+// 平方根を求めた（args は、もとの値 NUM を見るとき）
+const h10Sqrt = (args = {}) => ({ opcode: 'operator_mathop', args: { OPERATOR: 'sqrt', ...args } });
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる）
+const H10_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 1-1: CSV の 4 行（人数,濃度）。"," のところで ji を空に戻さないと、30 に 1200 がつながって 301200 になる
+const h10Csv = (reset) =>
+    `${H10_NOTE}@_array_Gyo_ = ["20,600", "28,900", "30,1100", "30,1200"]\n` +
+    '@_array_Ninzu_ = [0, 0, 0, 0]\n@_array_Nodo_ = [0, 0, 0, 0]\n@i = 1\nwhile @i <= @_array_Gyo_.length\n' +
+    '  @gyo = @_array_Gyo_[@i - 1]\n  @ji = ""\n  @j = 1\n  while @j <= @gyo.length\n    if @gyo[@j - 1] == ","\n' +
+    `      @_array_Ninzu_[@i - 1] = @ji.to_i\n${reset}    else\n      @ji = @ji.to_s + @gyo[@j - 1].to_s\n    end\n` +
+    '    @j += 1\n  end\n  @_array_Nodo_[@i - 1] = @ji.to_i\n' +
+    '  console.puts(@_array_Ninzu_[@i - 1].to_s + "人 " + @_array_Nodo_[@i - 1].to_s + "ppm")\n  @i += 1\nend\n';
+const h10CsvJa = (reset) =>
+    `${H10_NOTE}Gyo = ["20,600", "28,900", "30,1100", "30,1200"]\nNinzu = [0, 0, 0, 0]\nNodo = [0, 0, 0, 0]\n` +
+    'i を 1 から 要素数(Gyo) まで 1 ずつ増やしながら繰り返す:\n    gyo = Gyo[i]\n    ji = ""\n' +
+    '    j を 1 から 要素数(gyo) まで 1 ずつ増やしながら繰り返す:\n        もし gyo[j] == "," ならば:\n' +
+    `            Ninzu[i] = 整数(ji)\n${reset}        そうでなければ:\n            ji = 文字列(ji) + 文字列(gyo[j])\n` +
+    '    Nodo[i] = 整数(ji)\n    表示する(Ninzu[i], "人 ", Nodo[i], "ppm")\n';
+// 1-2・1-3: 10 分ごとの 8 件の記録（1-1 の 4 件に、続きの 4 件を足したもの）。4 件目のあとの休み時間に窓を開け、6 件目の
+// あとに閉めた。濃度は 1200 から 500 まで 700 下がる。平均は 23 人と 850ppm、偏差の積の合計は 13000、偏差の 2 乗の合計は
+// 536 と 420000 で、相関係数は約 0.866。相関係数のプログラムは、書きかえる行が 18 行目までに入る長さにする（授業の
+// パソコンの 1300×600 で見えるのは 18 行目まで。見えていない行は吹き出しが指せない）
+const H10_DATA =
+    '@_array_Ninzu_ = [20, 28, 30, 30, 12, 8, 26, 30]\n' +
+    '@_array_Nodo_ = [600, 900, 1100, 1200, 700, 500, 800, 1000]\n';
+const H10_DATA_JA = 'Ninzu = [20, 28, 30, 30, 12, 8, 26, 30]\nNodo = [600, 900, 1100, 1200, 700, 500, 800, 1000]\n';
+const H10_CHART_START =
+    `${H10_NOTE}${H10_DATA}console.line_chart(@_array_Ninzu_)\n` +
+    '@sa = @_array_Nodo_[7] - @_array_Nodo_[0]\nconsole.puts(@sa)\n';
+const H10_CHART_START_JA = `${H10_NOTE}${H10_DATA_JA}折れ線グラフを表示する(Ninzu)\nsa = Nodo[8] - Nodo[1]\n表示する(sa)\n`;
+const H10_CHART_CODE =
+    `${H10_NOTE}${H10_DATA}console.line_chart(@_array_Nodo_)\n` +
+    '@sa = @_array_Nodo_[3] - @_array_Nodo_[5]\nconsole.puts(@sa)\n';
+const H10_CHART_JA = `${H10_NOTE}${H10_DATA_JA}折れ線グラフを表示する(Nodo)\nsa = Nodo[4] - Nodo[6]\n表示する(sa)\n`;
+const H10_CORRELATION =
+    `${H10_NOTE}${H10_DATA}@heikinX = 0\n@heikinY = 0\n@i = 1\nwhile @i <= @_array_Ninzu_.length\n` +
+    '  @heikinX = @heikinX + @_array_Ninzu_[@i - 1] / @_array_Ninzu_.length\n' +
+    '  @heikinY = @heikinY + @_array_Nodo_[@i - 1] / @_array_Nodo_.length\n' +
+    '  @i += 1\nend\n@seki = 0\n@nijouX = 0\n@nijouY = 0\n@i = 1\nwhile @i <= @_array_Ninzu_.length\n' +
+    '  @hensaX = @_array_Ninzu_[@i - 1] - @heikinX\n  @hensaY = @_array_Nodo_[@i - 1] - @heikinY\n' +
+    '  @seki = @seki + @hensaX * @hensaY\n  @nijouX = @nijouX + @hensaX * @hensaX\n' +
+    '  @nijouY = @nijouY + @hensaY * @hensaY\n  @i += 1\nend\n';
+const H10_CORRELATION_JA =
+    `${H10_NOTE}${H10_DATA_JA}heikinX = 0\nheikinY = 0\ni を 1 から 要素数(Ninzu) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    heikinX = heikinX + Ninzu[i] / 要素数(Ninzu)\n    heikinY = heikinY + Nodo[i] / 要素数(Nodo)\n' +
+    'seki = 0\nnijouX = 0\nnijouY = 0\n' +
+    'i を 1 から 要素数(Ninzu) まで 1 ずつ増やしながら繰り返す:\n    hensaX = Ninzu[i] - heikinX\n    hensaY = Nodo[i] - heikinY\n' +
+    '    seki = seki + hensaX * hensaY\n    nijouX = nijouX + hensaX * hensaX\n    nijouY = nijouY + hensaY * hensaY\n';
+const H10_CORRELATION_START = `${H10_CORRELATION}console.puts(@seki)\n`;
+const H10_CORRELATION_START_JA = `${H10_CORRELATION_JA}表示する(seki)\n`;
+const H10_CORRELATION_CODE = `${H10_CORRELATION}@soukan = @seki / Math.sqrt(@nijouX * @nijouY)\nconsole.puts(@soukan)\n`;
+const H10_CORRELATION_ANSWER_JA = `${H10_CORRELATION_JA}soukan = seki / 平方根(nijouX * nijouY)\n表示する(soukan)\n`;
+// 1-4: 1 分ごとの 8 件の記録。上下しながら増える。3 件ずつの平均は 720, 740, 760, 780, 800, 820 とまっすぐ増える
+const h10Smooth = (value) =>
+    `${H10_NOTE}@_array_Nodo_ = [700, 780, 680, 760, 840, 740, 820, 900]\n@_array_Narashi_ = [0, 0, 0, 0, 0, 0]\n` +
+    `@i = 1\nwhile @i <= @_array_Narashi_.length\n  @_array_Narashi_[@i - 1] = ${value}\n  @i += 1\nend\n` +
+    'console.line_chart(@_array_Narashi_)\n';
+const h10SmoothJa = (value) =>
+    `${H10_NOTE}Nodo = [700, 780, 680, 760, 840, 740, 820, 900]\nNarashi = [0, 0, 0, 0, 0, 0]\n` +
+    `i を 1 から 要素数(Narashi) まで 1 ずつ増やしながら繰り返す:\n    Narashi[i] = ${value}\n折れ線グラフを表示する(Narashi)\n`;
+// 1-5: 平均が同じ 800 の 2 つの教室。偏差の 2 乗の合計は 160000 と 10000 で、標準偏差は 200 と 50
+const H10_DEVIATION =
+    `${H10_NOTE}@_array_NodoA_ = [520, 840, 760, 1080]\n@_array_NodoB_ = [790, 870, 730, 810]\n@n = @_array_NodoA_.length\n` +
+    '@heikinA = 0\n@heikinB = 0\n@i = 1\nwhile @i <= @n\n  @heikinA = @heikinA + @_array_NodoA_[@i - 1] / @n\n' +
+    '  @heikinB = @heikinB + @_array_NodoB_[@i - 1] / @n\n  @i += 1\nend\n@nijouA = 0\n@nijouB = 0\n@i = 1\nwhile @i <= @n\n' +
+    '  @nijouA = @nijouA + (@_array_NodoA_[@i - 1] - @heikinA) * (@_array_NodoA_[@i - 1] - @heikinA)\n' +
+    '  @nijouB = @nijouB + (@_array_NodoB_[@i - 1] - @heikinB) * (@_array_NodoB_[@i - 1] - @heikinB)\n  @i += 1\nend\n';
+const H10_DEVIATION_JA =
+    `${H10_NOTE}NodoA = [520, 840, 760, 1080]\nNodoB = [790, 870, 730, 810]\nn = 要素数(NodoA)\nheikinA = 0\nheikinB = 0\n` +
+    'i を 1 から n まで 1 ずつ増やしながら繰り返す:\n    heikinA = heikinA + NodoA[i] / n\n    heikinB = heikinB + NodoB[i] / n\n' +
+    'nijouA = 0\nnijouB = 0\ni を 1 から n まで 1 ずつ増やしながら繰り返す:\n' +
+    '    nijouA = nijouA + (NodoA[i] - heikinA) * (NodoA[i] - heikinA)\n' +
+    '    nijouB = nijouB + (NodoB[i] - heikinB) * (NodoB[i] - heikinB)\n';
+const H10_DEVIATION_START = `${H10_DEVIATION}console.puts(@heikinA)\nconsole.puts(@heikinB)\n`;
+const H10_DEVIATION_START_JA = `${H10_DEVIATION_JA}表示する(heikinA)\n表示する(heikinB)\n`;
+const H10_DEVIATION_CODE = `${H10_DEVIATION}console.puts(Math.sqrt(@nijouA / @n))\nconsole.puts(Math.sqrt(@nijouB / @n))\n`;
+const H10_DEVIATION_ANSWER_JA = `${H10_DEVIATION_JA}表示する(平方根(nijouA / n))\n表示する(平方根(nijouB / n))\n`;
+
+const info1H10Lesson1 = defineLesson({
+    id: 'info1-h10-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 CSV を列ごとの配列に直そう: "," のところで ji を空に戻すのを忘れたプログラムを直し、4 件目を「30人 1200ppm」にした
+        {
+            id: 'info1-h10-l1-csv',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h10-l1-csv', 'task'),
+            setup: { code: h10Csv('') },
+            steps: withTitles('info1-h10-l1-csv', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(10), ruby: h10CsvJa('') },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(11), ruby: h10CsvJa('            ji = ""\n') },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-csv', 2),
+            goal: [h10Uses(h10Replace(30), h10Replace(1200), h10Print('30人 1200ppm'))],
+            quiz: challengeQuiz('info1-h10-l1-csv', 0),
+            code: h10Csv('      @ji = ""\n'),
+        },
+        // 1-2 折れ線グラフで見よう: 人数のグラフを濃度のグラフにし、換気で下がった分（4 件目 − 6 件目）の 700 を表示した
+        {
+            id: 'info1-h10-l1-chart',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h10-l1-chart', 'task'),
+            setup: { code: H10_CHART_START },
+            steps: withTitles('info1-h10-l1-chart', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(4), ruby: H10_CHART_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(5), ruby: H10_CHART_JA },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-chart', 2),
+            goal: [
+                h10Uses(
+                    h10LineChart('Nodo'),
+                    { opcode: 'operator_subtract', args: { NUM1: 1200, NUM2: 500 } },
+                    h10Print(700),
+                ),
+            ],
+            quiz: challengeQuiz('info1-h10-l1-chart', 1),
+            code: H10_CHART_CODE,
+        },
+        // 1-3 相関係数を求めよう: 偏差の積の合計を平方根でわり、相関係数（約 0.866。小数第 2 位で丸めてもよい）を表示した
+        {
+            id: 'info1-h10-l1-correlation',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h10-l1-correlation', 'task'),
+            setup: { code: H10_CORRELATION_START },
+            steps: withTitles('info1-h10-l1-correlation', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(15), ruby: H10_CORRELATION_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(18), ruby: H10_CORRELATION_ANSWER_JA },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-correlation', 2),
+            goal: [h10Uses(h10Sqrt(), h10Print({ gte: 0.86, lte: 0.87 }))],
+            quiz: challengeQuiz('info1-h10-l1-correlation', 2),
+            code: H10_CORRELATION_CODE,
+        },
+        // 1-4 移動平均でならそう（発展）: 真ん中の 1 件だけを入れているのを、続いた 3 件の平均にして折れ線グラフにした
+        {
+            id: 'info1-h10-l1-smooth',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h10-l1-smooth', 'task'),
+            setup: { code: h10Smooth('@_array_Nodo_[@i]') },
+            steps: withTitles('info1-h10-l1-smooth', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(5), ruby: h10SmoothJa('Nodo[i + 1]') },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: h10RubyLine(5),
+                    ruby: h10SmoothJa('(Nodo[i] + Nodo[i + 1] + Nodo[i + 2]) / 3'),
+                },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-smooth', 2),
+            goal: [h10Uses(h10Replace(720), h10Replace(800), h10LineChart('Narashi'))],
+            quiz: challengeQuiz('info1-h10-l1-smooth', 1),
+            code: h10Smooth('(@_array_Nodo_[@i - 1] + @_array_Nodo_[@i] + @_array_Nodo_[@i + 2 - 1]) / 3'),
+        },
+        // 1-5 標準偏差でくらべよう（発展）: 平均（どちらも 800）の代わりに、2 つの教室の標準偏差 200 と 50 を表示した
+        {
+            id: 'info1-h10-l1-deviation',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h10-l1-deviation', 'task'),
+            setup: { code: H10_DEVIATION_START },
+            steps: withTitles('info1-h10-l1-deviation', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(13), ruby: H10_DEVIATION_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(15), ruby: H10_DEVIATION_ANSWER_JA },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-deviation', 2),
+            goal: [h10Uses(h10Sqrt({ NUM: 40000 }), h10Sqrt({ NUM: 2500 }), h10Print(200), h10Print(50))],
+            quiz: challengeQuiz('info1-h10-l1-deviation', 0),
+            code: H10_DEVIATION_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -9504,6 +9703,16 @@ export const COURSES = [
         // 甲子園の拡張機能を読み込み、練習ゲームの設定（すいろ・プレイヤー 2・止まる相手）を入れる。1-4 はマップだけ変える
         setup: { extensions: ['koshien'], koshien: H9_KOSHIEN },
         lessons: [info1H9Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h10-sensor-data',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H10（高 1・情報I (4) ア(ウ)・イ(ウ)）。計測データを読み取り、2 つの量の関係を調べる
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」とグラフはコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H10Lesson1],
     }),
 ];
 

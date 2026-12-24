@@ -827,6 +827,8 @@ describe('required and advanced challenges (#2793)', () => {
         'info1-h8-ai-recognition',
         // 高校の情報Ⅰのコース H9 のレッスン 1（1-4 は発展・#3688）
         'info1-h9-koshien-ai',
+        // 高校の情報Ⅰのコース H10（移動平均・標準偏差・#3689）
+        'info1-h10-sensor-data',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
