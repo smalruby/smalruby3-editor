@@ -256,6 +256,11 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     margin-top: 0.5rem;
 }
 
+/* 回が多くて列がスクロールするとき、「◀ 前へ」が縮んで縦に折り返さないように、縮むのは列だけにする（#4847） */
+.nav > button {
+    flex: none;
+}
+
 .strip {
     display: flex;
     flex: 1 1 auto;

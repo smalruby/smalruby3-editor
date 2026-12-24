@@ -17,7 +17,8 @@
  *     userAgent が Safari だと react-modal が Tab の送り先を自分で選ぶので、Safari と Chrome の両方の userAgent で見る
  *   - 押したボタンが消える 4 つの操作（読みこみの失敗からの［もう一度］・「◀ 課題の一覧」・［課題の一覧］・［はじめる］）の
  *     あとも、フォーカスがクラスの画面の中にあり、矢印のキーと Esc が効くか（マウスと Enter の両方・#4847）
- *   - 小さな画像のフォーカスの枠が、左端・真ん中・右端のどれでも切れないか（#4847。列が横にスクロールするときも）
+ *   - 小さな画像のフォーカスの枠が、左端・真ん中・右端のどれでも切れないか（#4847。列が横にスクロールするときも。
+ *     そのとき「◀ 前へ」が縦に折り返さないかも見る）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -692,7 +693,9 @@ const judgeThumbRing = async (viewport, name, data) => {
         if (m.index === count - 1) break;
     }
     const last = await page.evaluate(() => document.activeElement.dataset.testid);
-    const ok = cut.length === 0 && last === `reflection-thumb-${count - 1}`;
+    // 列が長くても、「◀ 前へ」が縮んで縦に折り返さない（1 行の高さは 30px に満たない）
+    const prevHeight = await byTestId(page, 'reflection-prev').evaluate((el) => el.getBoundingClientRect().height);
+    const ok = cut.length === 0 && last === `reflection-thumb-${count - 1}` && prevHeight < 30;
     if (!ok) failed++;
     const places = await page.evaluate(() =>
         ['reflection-prev', 'reflection-strip', 'reflection-thumb-0', 'reflection-next'].map((id) => {
