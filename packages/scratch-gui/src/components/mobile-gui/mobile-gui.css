@@ -167,7 +167,7 @@
  * - 高さは max 35vh + min 140px で、本文エリアを大きく削らない
  * - z-index は 200。各タブコンテンツ (paint canvas / sound waveform /
  *   Monaco など、それぞれ z-index ≦100) より確実に上に乗せる一方、
- *   Ruby タブのツールバーの開くメニュー (471。項目を隠さない) と
+ *   Ruby タブのツールバーの開くメニュー (479。項目を隠さない) と
  *   upstream の `<DragLayer>` (z-index 1000) より下に置く。これによって
  *   ドラッグ中の preview image (DragLayer 経由で render) が backpack の
  *   上に見え続け、ユーザーが backpack に向かって drop できることを目視で
@@ -194,7 +194,7 @@
     border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
     /*
      * z-index は 200。タブコンテンツ (z-index ≦100) より上、ツールバーの
-     * 開くメニュー (471) と DragLayer (1000) より下にして drag preview が backpack 上にも見え続ける。
+     * 開くメニュー (479) と DragLayer (1000) より下にして drag preview が backpack 上にも見え続ける。
      */
     z-index: $z-index-mobile-backpack !important;
     max-height: 35vh !important;
