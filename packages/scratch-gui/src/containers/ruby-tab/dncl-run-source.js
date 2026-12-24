@@ -20,4 +20,21 @@ const rewrittenJapaneseSource = ({ regenerated, code, target }) => {
     return { japanese, sourceMap: shown ? shown.forRuby(code) : null };
 };
 
-export { rewrittenJapaneseSource };
+/**
+ * The map that puts the lines of the Japanese of the editor on the Ruby that is run. In a work with
+ * the console extension, the Ruby generated from the blocks writes the console as `puts` / `gets`,
+ * while the map of the editor is of `console.puts` / `console.gets` (issue #2378): the map is then
+ * made again for the Ruby that is run, or the badges, the table and the warnings lose their lines.
+ * @param {object} options - The options.
+ * @param {string} options.japanese - The Japanese of the editor.
+ * @param {?object} options.sourceMap - The `DnclSourceMap` of the editor.
+ * @param {string} options.code - The Ruby that is run.
+ * @returns {?object} The `DnclSourceMap` for `code`, or the one of the editor when there is none.
+ */
+const sourceMapOfRun = ({ japanese, sourceMap, code }) => {
+    if (!sourceMap || sourceMap.isOfRuby(code)) return sourceMap;
+    const bare = dnclToRuby(japanese, { bareConsole: true }).sourceMap;
+    return bare && bare.isOfRuby(code) ? bare : sourceMap;
+};
+
+export { rewrittenJapaneseSource, sourceMapOfRun };

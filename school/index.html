@@ -34,6 +34,9 @@ h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
 h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
+.try .lbl{text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
@@ -48,10 +51,11 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
 .card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
 .card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
-.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
 table{border-collapse:collapse;width:100%;background:#fff}
 th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
 td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
@@ -63,7 +67,6 @@ td a{font-weight:700;white-space:nowrap}
 .tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
 .panel>h2:first-child{margin-top:0}
-.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
 .share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
 .share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
 .qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
@@ -71,6 +74,11 @@ code{font-family:Menlo,Consolas,monospace}
 .sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
 footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
 
 h3{font-size:14px;font-weight:700;margin:16px 0 4px}
 section>p,section>ul{max-width:52em}

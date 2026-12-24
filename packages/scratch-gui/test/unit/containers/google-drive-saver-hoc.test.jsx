@@ -7,6 +7,7 @@ import { combineReducers, createStore } from 'redux';
 import configureStore from 'redux-mock-store';
 import 'web-audio-test-api';
 import GoogleDriveSaverHOC from '../../../src/containers/google-drive-saver-hoc.jsx';
+import { setAdminPolicyNoticeHost } from '../../../src/lib/google-admin-policy-notice.js';
 import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target.js';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file.js';
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed.js';
@@ -380,6 +381,31 @@ describe('GoogleDriveSaverHOC', () => {
             expect(googleDriveAPI.requestAccessToken).not.toHaveBeenCalled();
             expect(alertSpy).toHaveBeenCalledTimes(1);
             expect(alertSpy.mock.calls[0][0]).toMatch(/administrator/);
+        });
+
+        test('opens the notice for teachers when the administrator blocks saving a copy (#3494)', async () => {
+            const open = jest.fn();
+            const unregister = setAdminPolicyNoticeHost(open);
+            googleDriveAPI.uploadFile.mockRejectedValueOnce(signInError('admin_policy_enforced'));
+            const props = renderSaver({ fileId: null, fileName: null, folderId: null, isGoogleDriveFile: false });
+
+            await props.onSaveToGoogleDrive('a.sb3', null);
+            unregister();
+
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(alertSpy).not.toHaveBeenCalled();
+        });
+
+        test('auto-save does not open the notice for teachers (#3494)', async () => {
+            const open = jest.fn();
+            const unregister = setAdminPolicyNoticeHost(open);
+            googleDriveAPI.updateFile.mockRejectedValueOnce(signInError('admin_policy_enforced'));
+            const props = renderSaver({ fileId: 'f', fileName: 'a.sb3', folderId: null, isGoogleDriveFile: true });
+
+            await props.onSaveDirectlyToGoogleDrive(false);
+            unregister();
+
+            expect(open).not.toHaveBeenCalled();
         });
     });
     // #3754: a change made while the upload runs is not in the saved data.

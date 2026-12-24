@@ -5,7 +5,8 @@ import ExecutionTrace from '@smalruby/scratch-vm/src/smalruby/execution-trace';
 import { japaneseScriptsToRun } from '../../../src/containers/ruby-tab/dncl-green-flag';
 import { DnclRunCounts } from '../../../src/containers/ruby-tab/dncl-run-counts';
 import { runScriptsInOrder } from '../../../src/containers/ruby-tab/dncl-run-in-order';
-import { rewrittenJapaneseSource } from '../../../src/containers/ruby-tab/dncl-run-source';
+import { rewrittenJapaneseSource, sourceMapOfRun } from '../../../src/containers/ruby-tab/dncl-run-source';
+import { rubyAfterRun, rubyInScriptOrder } from '../../../src/lib/dncl/dncl-script-order';
 import { dnclToRuby } from '../../../src/lib/dncl/dncl-to-ruby';
 import RubyGenerator from '../../../src/lib/ruby-generator';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
@@ -58,11 +59,13 @@ const stopJapanese = () => {
  * @param {string} ja - The Japanese program.
  * @param {object} [options] - The options.
  * @param {boolean} [options.stepping] - Whether to step one line at a time (to the end).
+ * @param {boolean} [options.fromBlocks] - Whether to run the Ruby of the blocks, as when a project is
+ *     opened and run before its Japanese is edited (`puts`, not `console.puts`; issue #2378).
  * @returns {Promise<{badges: Array<object>, table: object, stops: Array<number>, japanese: string}>}
  *     The badges (`{line, count}`), the trace table, the lines the steps stopped at and the Japanese
  *     the editor shows after the run started.
  */
-const runJapanese = async (ja, { stepping = false } = {}) => {
+const runJapanese = async (ja, { stepping = false, fromBlocks = false } = {}) => {
     vm = new VM();
     await vm.loadProject({
         targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
@@ -74,16 +77,25 @@ const runJapanese = async (ja, { stepping = false } = {}) => {
     vm.setEditingTarget(sprite.id);
     const { ruby, sourceMap, errors } = dnclToRuby(ja);
     expect(errors).toEqual([]);
-    const converter = await targetCodeToBlocks(vm, sprite, ruby, null, { version: '2' });
-    expect(converter.errors).toEqual([]);
-    await converter.apply();
+    const convert = async (code) => {
+        const made = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
+        expect(made.errors).toEqual([]);
+        await made.apply();
+        return made;
+    };
+    let code = ruby;
+    let converter = await convert(code);
+    if (fromBlocks) {
+        code = rubyInScriptOrder(sprite, RubyGenerator.targetToCode(sprite, { version: '2' }), '2');
+        converter = await convert(code);
+    }
 
     // The tab writes the program again from the blocks (`a = 1, b = 2` becomes 2 lines).
-    const regenerated = RubyGenerator.targetToCode(sprite, { version: '2', keepScriptOrder: true });
+    const regenerated = rubyAfterRun(sprite, code, { version: '2', isJapanese: true });
     const source =
-        regenerated === ruby
-            ? { japanese: ja, sourceMap }
-            : rewrittenJapaneseSource({ regenerated, code: ruby, target: sprite });
+        regenerated === null
+            ? { japanese: ja, sourceMap: sourceMapOfRun({ japanese: ja, sourceMap, code }) }
+            : rewrittenJapaneseSource({ regenerated, code, target: sprite });
 
     const jaLines = source.japanese.split('\n');
     const editor = {
@@ -107,7 +119,7 @@ const runJapanese = async (ja, { stepping = false } = {}) => {
     });
     view.setShown(true);
     view.setReadMode(true);
-    view.startRun({ converter, code: ruby, sourceMap: source.sourceMap, stepping });
+    view.startRun({ converter, code, sourceMap: source.sourceMap, stepping });
 
     vm.start();
     const scripts = japaneseScriptsToRun(sprite.blocks);

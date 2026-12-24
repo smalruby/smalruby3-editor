@@ -95,10 +95,10 @@ describe('standardLessonsText', () => {
         expect(left).toEqual([]);
     });
 
-    test('en and ja-Hira have the narrowed challenges too', () => {
+    // ja-Hira の先生の画面は ja の訳で出す（#3750・#3751）ので、ja-Hira は見ない
+    test('en has the narrowed challenges too', () => {
         const lessons = [{ course: 'chat-wo-tsukurou', lessons: ['chat-l3'], challenges: ['chat-l3-local-message'] }];
         expect(standardLessonsText(intlOf('en', en), lessons)).toMatch(/lesson \d+ \(challenge \d+\)$/);
-        expect(standardLessonsText(intlOf('ja-Hira', jaHira), lessons)).toMatch(/レッスン \d+（チャレンジ \d+）$/);
     });
 });
 
@@ -111,10 +111,6 @@ describe('gui.classroom.board.standardCreated', () => {
         expect(created('ja', ja, 1)).toBe(
             '✓ 1 件の課題を作成しました。授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
         );
-        expect(created('ja-Hira', jaHira, 1)).not.toContain('じゅん');
-        expect(created('ja-Hira', jaHira, 1)).toContain(
-            'じゅぎょうびは みていに してあります（じゅぎょうを する ひに、かだいの がめんの［きょうに する］で きめられます）。さんかコードは、それぞれの かだいの がめんに でます。',
-        );
         expect(created('en', en, 1)).toBe(
             '✓ Created 1 assignment. The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen). The join code is shown on each assignment.',
         );
@@ -124,7 +120,6 @@ describe('gui.classroom.board.standardCreated', () => {
         expect(created('ja', ja, 3)).toBe(
             '✓ 3 件の課題を作成しました（単元の順）。授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
         );
-        expect(created('ja-Hira', jaHira, 3)).toContain('3 こ の かだいを つくりました（たんげんの じゅん）');
         expect(created('en', en, 3)).toContain('Created 3 assignments (in the order of the unit).');
         expect(created('en', en, 3)).toContain(
             'The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen).',
@@ -135,7 +130,6 @@ describe('gui.classroom.board.standardCreated', () => {
         expect(created('ja', ja, 3, 1)).toBe(
             '✓ 3 件の課題を作成しました（単元の順）。作成済みの 1 件は作っていません。授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
         );
-        expect(created('ja-Hira', jaHira, 3, 2)).toContain('つくってある 2 こは つくっていません。');
         expect(created('en', en, 3, 1)).toContain('1 already created was not created again.');
         expect(created('en', en, 3, 2)).toContain('2 already created were not created again.');
         expect(created('ja', ja, 3, 0)).not.toContain('作成済み');
@@ -164,7 +158,6 @@ describe('standardFileLabel (#3471)', () => {
     test('the worksheet for the teacher (sample answers) has a name other than the one for the students', () => {
         expect(standardFileLabel(jaIntl, studentWorksheet)).toBe('ワークシート');
         expect(standardFileLabel(jaIntl, teacherWorksheet)).toBe('ワークシート（記入例）');
-        expect(standardFileLabel(intlOf('ja-Hira', jaHira), teacherWorksheet)).toBe('ワークシート（きにゅうれい）');
         expect(standardFileLabel(intlOf('en', en), teacherWorksheet)).toBe('Worksheet (sample answers)');
         expect(standardFileLabel(intlOf('en', en), studentWorksheet)).toBe('Worksheet');
     });
@@ -192,7 +185,6 @@ describe('standardFileLabel (#3471)', () => {
         const same = [];
         for (const locale of [
             ['ja', ja],
-            ['ja-Hira', jaHira],
             ['en', en],
         ]) {
             const intl = intlOf(...locale);

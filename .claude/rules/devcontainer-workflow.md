@@ -145,6 +145,7 @@ bin/devc up --enter        # 起動して入る。既定の workspace は、同�
     もう 1 つ入る（同じ `work` セッションを 2 つの画面で共有する）ときは `--enter=force`。
   - 端末が無いとき（AI が呼んだとき）は、入らずに「起動している」とだけ出して終える。
 - `--rebuild`: app のコンテナを作り直す（Dockerfile・features・控え・`compose.mounts.yml` を変えたとき。`bin/devc up` が知らせる）。
+  コメントと空行だけの変更では求めない（指紋の決まりは `.devcontainer/README.md` の「初回セットアップ」）。
 - `--ref <commit>`: `.devcontainer/` を変えた PR をマージした直後で、共有の checkout がまだ古い develop のとき、その版と比べる。
 
 ### 3. 入って作業
@@ -165,6 +166,15 @@ claude                              # 初回ログインが必要 (host とは�
 npm run lint                        # そのまま動く
 npm start                           # dev server をここで起動 → トンネルでホストの localhost:8601 に出る
 ```
+
+入らずに、コンテナの中でコマンドを 1 つ流すとき（ホストの Claude が確かめを流すときもこれ）:
+
+```bash
+bin/devc exec -- bin/bot-token --whoami    # /app で流す。GH_TOKEN を名前だけで渡し、終了コードをそのまま返す
+```
+
+- tmux を使わない。`-t` は端末があるときだけ付く。コンテナが動いていなければ止まる（起動はしない）。
+- 例: `rotate-credentials` のスキルで、PAT を替えたあとの確かめ（`gh auth status`・`bin/bot-token --whoami`）と daemon の起動を、ホストの Claude が流す。
 
 ### 4. 終了 / 一時停止
 
