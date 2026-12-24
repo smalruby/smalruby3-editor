@@ -1,0 +1,122 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 上のすき間（共有の Modal の 100px）と、低い画面でのすき間。枠 4px × 2 とヘッダー 3.125rem の高さ */
+$top-space: 100px;
+$short-space: 1rem;
+$frame-height: calc(3.125rem + 8px);
+
+.modal-content {
+    width: 32.5rem;
+    max-width: calc(100vw - 2rem);
+}
+
+/* 青いオーバーレイが透けないよう、本文に不透明な背景（.claude/rules/scratch-gui/modals.md）。
+   低い画面では本文だけをスクロールさせ、［閉じる］まで届くようにする */
+.body {
+    max-height: calc(100vh - $top-space - $short-space - $frame-height);
+    overflow-y: auto;
+    padding: $space-dialog;
+    background-color: $color-surface;
+    color: $color-text;
+    font-size: $font-size-medium;
+    line-height: 1.6;
+}
+
+/* 共通の p の文字の大きさ（1rem）より優先させる */
+.body p {
+    margin: 0 0 0.75rem;
+    font-size: $font-size-medium;
+}
+
+.body .student {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-warning;
+    border-radius: $radius-small;
+    background-color: $color-warning-background;
+    font-size: $font-size-dialog;
+}
+
+.body .lead {
+    font-size: $font-size-base;
+    font-weight: $font-weight-bold;
+}
+
+.info {
+    margin: 0.25rem 0 1rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-background;
+}
+
+/* 共有の Modal は文字を選べない（user-select: none）。コピーのボタンが使えないときに、手で選べるようにする */
+.info-text {
+    max-height: 14rem;
+    margin: 0;
+    padding: 0.75rem;
+    overflow: auto;
+    font-family: monospace;
+    font-size: $font-size-small;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.copy-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid $color-border;
+}
+
+.copy-label {
+    font-size: $font-size-small;
+}
+
+.footer {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* docs/design-system/components/README.md の「独自の画面で使う形」の主ボタン */
+.button {
+    flex-shrink: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid $color-primary;
+    border-radius: $radius-small;
+    background-color: $color-primary;
+    color: $color-surface;
+    font-family: inherit;
+    font-size: $font-size-dialog;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.button:active {
+    border-color: $color-primary-dark;
+    background-color: $color-primary-dark;
+}
+
+.button:focus-visible,
+.info-text:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+.button.copied {
+    border-color: $color-success;
+    background-color: $color-success;
+}
+
+@media (max-height: 820px) {
+    /* 共有の Modal の余白（100px auto）より優先させるため、クラスを重ねる */
+    .modal-content.modal-content {
+        margin: $short-space auto;
+    }
+
+    .body {
+        max-height: calc(100vh - $short-space * 2 - $frame-height);
+    }
+}
