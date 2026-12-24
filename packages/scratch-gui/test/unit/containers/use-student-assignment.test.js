@@ -246,6 +246,21 @@ describe('useStudentAssignment — 続きから始める (#1201)', () => {
             expect(deps.onStarted).not.toHaveBeenCalled();
         });
 
+        test('聞いているあいだに課題のページをめくったら、問いを取り下げる', async () => {
+            const pages = [{ text: 'a' }, { text: 'b' }];
+            mockGetAssignment.mockResolvedValue({ assignment: { ...ASSIGNMENT, pages } });
+            const { hook } = setup({}, { phase: 'student-assignment' });
+            await act(async () => {
+                await hook.result.current.handleJoined('st', 'c-now', true);
+            });
+            act(() => hook.result.current.handleAssignmentNextPage());
+            await press(hook, 'starter');
+            expect(hook.result.current.replaceQuestion).toBe('starter');
+            act(() => hook.result.current.handleAssignmentPrevPage());
+            expect(hook.result.current.replaceQuestion).toBeNull();
+            expect(mockLoadProject).not.toHaveBeenCalled();
+        });
+
         test.each([
             ['画面が移った', { phase: 'student-join' }],
             ['別の課題に移った', { classroomState: { sessionToken: 'st', classroomId: 'c-other' } }],

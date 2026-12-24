@@ -246,6 +246,11 @@ try {
     await s1a.waitForSelector('[data-testid="classroom-status-reload-current"]', { timeout: 20000 });
     await shot(s1a, 'a1-seat1-status-open-submitted');
     await s1a.click('[data-testid="classroom-status-reload-current"]');
+    // 名前を変えて保存していないので、置きかえる前の確認が出る。答えるまでは読み込まない (#4659)
+    await s1a.waitForSelector('[data-testid="classroom-replace-confirm"]', { timeout: 10000 });
+    assert(!(await spriteNames(s1a)).includes(MARKER), 'nothing is loaded before the answer');
+    await shot(s1a, 'a1-seat1-replace-confirm');
+    await s1a.click('[data-testid="classroom-replace-confirm-confirm"]');
     await waitSprite(s1a, MARKER);
     assert(true, `current submission reloaded (sprite "${MARKER}")`);
 
