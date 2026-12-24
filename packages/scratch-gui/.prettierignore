@@ -197,6 +197,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/update-notification/
+!src/components/update-notification/**
 !src/components/url-loader-modal/
 !src/components/url-loader-modal/**
 !src/components/welcome-modal/

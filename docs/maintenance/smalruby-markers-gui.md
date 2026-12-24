@@ -104,7 +104,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | DNCL mode notice | DnclModeNotice コンポーネントの import・配置・`onRequestExitDnclMode` prop |
 | `src/components/gui/gui.jsx` | lesson mode | レッスンモードのコンテナ `LessonMode`（課題バー + チャレンジを開く流れ）と GA 計測のコンテナ `LessonAnalytics`（描画しない）、クラスの課題へ進み具合を送るコンテナ `LessonProgressSync`（本人の確認のダイアログだけ描画する）の import と、メニューバーと本体（`flexWrapper`）のあいだへの常時マウント（課題バーを画面の幅いっぱいに出す）。`lessonTaskBarVisible` の destructure・propType と、本体に `bodyWrapperWithLessonTaskBar` を付ける classNames（`docs/lessons/README.md`） |
 | `src/containers/gui.jsx` | lesson mode | `getCurrentChallenge` の import と、`lessonTaskBarVisible`（チャレンジを開いているか）の state マッピング |
-| `src/components/gui/gui.css` | lesson mode | `.body-wrapper-with-lesson-task-bar`: 課題バー（2.5rem）が出ているあいだ本体の高さをその分縮める（narrow-height・メニューバーなしの組み合わせも） |
+| `src/components/gui/gui.css` | lesson mode | `.body-wrapper-with-lesson-task-bar`: 課題バー（2.5rem）が出ているあいだ本体の高さをその分縮める（narrow-height・メニューバーなしの組み合わせも）。`--lesson-task-bar-height` は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ（`update-notification.css` が読む） |
 | `src/components/gui/gui.jsx` | classroom teacher work bar | 先生がクラス管理から作品を開いている間の「戻る帯」`ClassroomTeacherWorkBar` の import（classroom modal の import の中）と、レッスンの課題バーの下への常時マウント（`ClassroomTeacherIntl` で包む）。本体に `bodyWrapperWithTeacherWorkBar` を付ける classNames（`docs/classroom/ui-ux.md`） |
 | `src/containers/gui.jsx` | classroom teacher work bar | `isTeacherWorkBarVisible` の import と、classroom modal のマッピングの中の `teacherWorkBarVisible` |
 | `src/components/gui/gui.css` | classroom teacher work bar | `.body-wrapper-with-teacher-work-bar`: 戻る帯（2.25rem）が出ているあいだ本体の高さをその分縮める（課題バー・narrow-height・メニューバーなしの組み合わせも） |
@@ -120,7 +120,6 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.css` | narrow-height vertical chrome compression | max-height: 800px で body-wrapper / tab-list の高さを圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | narrow-height menu bar compression | max-height: 800px で menu-bar 48→40px に圧縮 (issue #600) |
 | `src/components/menu-bar/menu-bar.css` | classroom teacher menu | 右端の「クラス管理」ボタンの余白 |
-| `src/components/menu-bar/menu-bar.css` | z-index tokens | スモウルビーの重なり順のトークン（`smalruby-z-index.css`）の `@import`。新しい版の知らせの吹き出し（version update notification マーカーの中）が `$z-index-menu-bar-balloon` を使う |
 | `src/playground/index.css` | narrow viewport vertical scroll lock | 狭幅画面で縦スクロールを overflow-y: clip で抑止 (issue #572 Phase 1) |
 | `src/playground/index.css` | iPad portrait min-width relax | 744〜1023px viewport の min-width: 1024px を緩めて横スクロールを抑止 (issue #572 Phase 3-C, #599 で 768→744 拡張) |
 | `src/containers/gui.jsx` | smalrubot firmware modal | SmalrubotS1 ファームウェアモーダル state マッピング |
@@ -129,7 +128,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.jsx` | classroom button | クラスルームボタンの import、レンダリング、Redux 接続。ラベルの横の印は `ClassroomMenuStatus`（レッスンの課題の進み具合の ○ / 2/4 / ✓ だけ。ふつうの課題では何も出さない）。その右に参加中はいつも `ClassroomMenuSubmitButton`（「提出する」/「提出済み ✓」/「返却済み ✓」。提出の状態はこのボタンで表す） |
 | `src/components/menu-bar/menu-bar.jsx` | classroom teacher menu | 先生用「クラス管理」メニューを右端（? の左）に置く（`ClassroomTeacherIntl` で包み、`ja-Hira` でも漢字で出す。import は classroom button のマーカーの中）。先生ログイン中はウェルカムの吹き出しを出さない（welcome tooltip マーカー内）・`classroomTeacherLoggedIn` の Redux 接続 |
 | `src/components/menu-bar/menu-bar.jsx` | welcome tooltip | About (`?`) ボタンの左隣にウェルカムバルーンを描画。`buildAboutMenu` 内に `WelcomeTooltip` 配置 + `position: relative` 化、`handleClickWelcomeTooltip` ハンドラ追加、`onShowWelcomeModal` 用 mapDispatchToProps 追加。先生ログイン中・レッスンモード中・生徒がクラスに参加中は吹き出しを出さない（参加中は iPad の幅で「提出する」を覆うため） |
-| `src/components/menu-bar/menu-bar.jsx` | version update notification / version update notification messages / version update notification UI | 新しい版の知らせ（ロゴのハッチと吹き出し）。`createVersionChecker` で版を確かめ、出すか・待つかは `lib/update-notification.js`（保存していない変更があるとき・生徒がクラスに参加しているあいだ・先生のログイン中・授業の時間（`isClassHours`）は待つ）。`updateNotificationState` / `applyUpdateNotification` / `handleUpdateAvailable` / `handleUpdateNotificationClick`。import は replace Scratch logos with Smalruby logo マーカーの中 |
+| `src/components/menu-bar/menu-bar.jsx` | version update notification / version update notification messages / version update notification UI | 新しい版の知らせ（ロゴのハッチと、タブの右に出す緑の札 `UpdateNotification`）。`createVersionChecker` で版を確かめ、出すか・待つかは `lib/update-notification.js`（保存していない変更があるとき・生徒がクラスに参加しているあいだ・先生のログイン中・授業の時間（`isClassHours`）は待つ）。`updateNotificationState` / `applyUpdateNotification` / `handleUpdateAvailable` / `handleUpdateNotificationClick`。import は replace Scratch logos with Smalruby logo マーカーの中 |
 | `src/components/menu-bar/menu-bar.jsx` | help menu | 「チュートリアル」「デバッグ」をメニューバーのボタンから「?」メニューの項目へ移す。`buildHelpMenuItems`（チュートリアル `menu-bar-help-tutorials`・デバッグ `menu-bar-help-debug`・バージョン `menu-bar-help-version` と `onClickAbout` の項目）を `lib/help-menu.js` の `arrangeHelpMenu` で `HELP_MENU_SECTIONS` の並びのまとまりに分け、まとまりごとに `MenuSection` で描く（upstream の `onClickAbout.map` の置きかえ）。`ariaMessages.version` / `versionDevelopment`、`handleClickVersion`（`versionChecker.check()`）、import。`?` の div に `data-testid="menu-bar-about"`、upstream のボタン群（と先頭の `Divider`）・`helpIcon` / `debugIcon` import を削除 |
 | `src/components/menu/menu.jsx` | menu item analytics | `MenuItem` の `analyticsId` prop（分割代入・propTypes）。付いた項目は、押すと `lib/menu-item-analytics.js` の `trackMenuItem` で GA4 に送ってから `onClick` を呼ぶ。先生のログイン中かは `MenuItemAnalyticsContext` で受け取る（`docs/menu-bar/README.md` の「GA の計測」） |
 | `src/components/menu-bar/menu-bar.jsx` | menu item analytics | import・ファイルと編集のメニューの upstream の項目の `analyticsId`・`MenuItemAnalyticsContext.Provider`（`classroomTeacherLoggedIn`）で Box の中を包む・「レッスン」「クラス」のボタンの `handleClickLessons` / `handleClickClassroom`（bindAll を含む）。Smalruby の項目（Google ドライブ・Scratch から読み込む・ルビーを作る・「?」）の `analyticsId` は、それぞれの既存のマーカーの中 |
@@ -283,9 +282,9 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.css` | meshV2 menu | メッシュのメニューのアイコン `.mesh-icon` と、状態の表示 `.mesh-v2-domain`・`.mesh-v2-status-multiline`・`.mesh-v2-status-line`（2 か所） |
 | `src/components/menu-bar/menu-bar.css` | lessons button | 幅 1024px 以下で文字を消す規則の `.tutorials-label` を、レッスンのボタンの `.learn-label` にする |
 | `src/components/menu-bar/menu-bar.css` | Google Drive save status | Google ドライブへの保存の状態 `.save-status`・`.save-status-spinner` |
-| `src/components/gui/gui.css` | Ruby tab list container | Ruby タブを含むタブの並びと右のリンクを包む `.tab-list-container` |
+| `src/components/gui/gui.css` | Ruby tab list container | Ruby タブを含むタブの並び・新しい版の知らせの置き場・右のリンクを包む `.tab-list-container`。中の `.tab-list` の幅を、上流の 250px からタブの並びの幅（`max-content`）にする（後ろに置くものがタブに重ならないように。幅 1023px 以下は 250px のまま） |
 | `src/components/gui/gui.css` | Japanese tab stacking | `.tab-list` に `isolation: isolate`。タブの並びを重なりの基準にして、日本語のタブを負の z-index でルビーのタブの下に重ねても押せるようにする（`language-tabs.css` の `.japanese-tab`・`docs/design-system/textbook-layout.md` の「重なりの順」） |
-| `src/components/gui/gui.css` | legal links | タブの右の「不具合を報告」のリンク（`.legal-links`・`.feedback-link`、幅 743px 以下で消す規則）。プライバシーポリシー・フィードバックは「?」のメニューに移した（`docs/design-system/textbook-layout.md`） |
+| `src/components/gui/gui.css` | legal links | タブの右の「不具合を報告」のリンク（`.legal-links`・`.feedback-link`、幅 743px 以下で消す規則、幅 1439px 以下で新しい版の知らせが出ているあいだ消す規則）。プライバシーポリシー・フィードバックは「?」のメニューに移した（`docs/design-system/textbook-layout.md`） |
 | `src/lib/layout-constants.js` | middle stage size | 「中」のステージ: `STAGE_SIZE_MODES.middle`・`STAGE_DISPLAY_SIZES.middle`・倍率 0.75（3 か所） |
 | `src/lib/screen-utils.js` | middle stage size | `resolveStageSize` が「中」を返す |
 | `src/reducers/stage-size.js` | middle stage size | ステージの大きさの既定を「中」にする（上流は「大」） |
@@ -317,6 +316,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | legal links / feedback link confirm | コードの上の「不具合を報告」のリンク（ルビー・日本語のタブだけ）と、フィードバックの前の確認（「?」のメニューの「フィードバックを送信」が使う） |
 | `src/components/gui/gui.jsx` | feedback form URL | 「?」のメニューの「フィードバックを送信」で開く `FEEDBACK_FORM_URL`（`lib/feedback-form.js`）の import。開く先は textbook layout の中で `${FEEDBACK_FORM_URL}?usp=dialog` にする |
 | `src/components/gui/gui.jsx` | iPad portrait narrow desktop stage size | `STAGE_DISPLAY_SIZES` の import と、内側の `MediaQuery` を閉じるところ |
+| `src/components/gui/gui.jsx` | version update notification slot | タブの並びの右の、新しい版の知らせの置き場 `UpdateNotificationSlot`（`components/update-notification/`）と import |
 | `src/components/gui/gui.jsx` | tab list container style / new feature callouts removal | タブの並びの `className`、upstream の `showNewFeatureCallouts` を消したところの注記 |
 | `src/containers/gui.jsx` | tab activation handler / onSetPlatform prop rename / set theme | タブ切りかえのハンドラー、`setPlatform` を `onSetPlatform` にした名前、テーマの設定 |
 | `src/containers/gui.jsx` | ruby tab / koshien / url loader / tips library close / welcome modal | 上の機能の import・アクション・state。ruby tab は Ruby タブ・日本語タブのどちらでもエディタを出す `rubyTabVisible` と、日本語タブの `japaneseTabActive` / `japaneseTabAvailable`（日本語の表示のとき）/ `japaneseTabLocked`（日本語を使わないレッスン） |

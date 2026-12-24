@@ -115,6 +115,9 @@ import KoshienTestModal from '../koshien-test-modal/koshien-test-modal.jsx';
 import KoshienSettingsModal from '../koshien-settings-modal/koshien-settings-modal.jsx';
 import KoshienMockPanel from '../../containers/koshien-mock-panel.jsx';
 // === Smalruby: End of koshien ===
+// === Smalruby: Start of version update notification slot ===
+import {UpdateNotificationSlot} from '../update-notification/update-notification.jsx';
+// === Smalruby: End of version update notification slot ===
 // === Smalruby: Start of ruby tab ===
 import RubyTab from '../../containers/ruby-tab.jsx';
 // === Smalruby: End of ruby tab ===
@@ -977,6 +980,9 @@ const GUIComponent = props => {
                                         </Tab>
                                         {/* === Smalruby: End of ruby tab === */}
                                     </TabList>
+                                    {/* === Smalruby: Start of version update notification slot === */}
+                                    <UpdateNotificationSlot />
+                                    {/* === Smalruby: End of version update notification slot === */}
                                     {/* === Smalruby: Start of legal links === */}
                                     {/*
                                      * Only 「不具合を報告」 stays above the code, and only on the Ruby and
