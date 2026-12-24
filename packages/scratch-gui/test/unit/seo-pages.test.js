@@ -128,12 +128,24 @@ describe('pages for search (scripts/seo/pages.json)', () => {
         },
     );
 
-    test('the editor (/) has a description, the canonical URL and OGP', () => {
-        const ejs = read('packages/scratch-gui/src/playground/index.ejs');
-        expect(metaContent(ejs, 'description')).toEqual(expect.stringMatching(/.{20,}/));
-        expect(canonicalOf(ejs)).toBe(`${CONFIG.origin}/`);
-        expect(metaContent(ejs, 'og:url')).toBe(`${CONFIG.origin}/`);
-        expect(metaContent(ejs, 'og:image')).toMatch(/^https:\/\/smalruby\.app\//);
+    test.each([
+        ['ja', '/'],
+        ['en', '/en/'],
+    ])('the editor (%s, %s) is listed and has a description, the canonical URL and OGP', (lang, urlPath) => {
+        // エディターの head は scripts/editor-head.cjs が作り、index.ejs のマーカー search and share meta に入る
+        const { editorSearchHead } = require('../../scripts/editor-head.cjs');
+        const html = editorSearchHead(lang);
+        expect(CONFIG.pages.find((p) => p.path === urlPath)).toEqual({
+            path: urlPath,
+            source: 'packages/scratch-gui/src/playground/index.ejs',
+        });
+        expect(metaContent(html, 'description')).toEqual(expect.stringMatching(/.{20,}/));
+        expect(canonicalOf(html)).toBe(`${CONFIG.origin}${urlPath}`);
+        expect(metaContent(html, 'og:url')).toBe(`${CONFIG.origin}${urlPath}`);
+        expect(metaContent(html, 'og:image')).toMatch(/^https:\/\/smalruby\.app\//);
+        expect(read('packages/scratch-gui/src/playground/index.ejs')).toContain(
+            '<%= htmlWebpackPlugin.options.editorSearchHead %>',
+        );
     });
 
     test('the student entries of the units have a description too', () => {

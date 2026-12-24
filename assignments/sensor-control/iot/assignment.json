@@ -3,7 +3,7 @@
     "id": "sensor-control-iot",
     "unit": "sensor-control",
     "name": "iot",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 5,
     "title": "はなれた場所から計測・制御しよう（IoT）",
     "goal": "メッシュを使って、ペアの相手が計測した値で自分の機器を動かす。",
@@ -44,12 +44,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

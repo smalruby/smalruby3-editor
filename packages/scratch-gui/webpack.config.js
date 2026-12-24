@@ -288,6 +288,20 @@ const distStandaloneConfig = baseConfig.clone()
         }
     });
 
+// === Smalruby: Start of Japanese and English editor pages ===
+const {EDITOR_PAGES, editorSearchHead} = require('./scripts/editor-head.cjs');
+const editorHtmlPlugin = lang => new HtmlWebpackPlugin({
+    ...commonHtmlWebpackPluginOptions,
+    chunks: ['gui'],
+    template: 'src/playground/index.ejs',
+    filename: EDITOR_PAGES[lang].filename,
+    title: EDITOR_PAGES[lang].title,
+    editorPage: EDITOR_PAGES[lang],
+    editorSearchHead: editorSearchHead(lang),
+    originTrials: JSON.parse(fs.readFileSync('origin-trials.json'))
+});
+// === Smalruby: End of Japanese and English editor pages ===
+
 // build the examples and debugging tools in `build/`
 const buildConfig = baseConfig.clone()
     .enableDevServer(process.env.PORT || 8601)
@@ -314,13 +328,12 @@ const buildConfig = baseConfig.clone()
             publicPath: process.env.PUBLIC_PATH || ''
         }
     })
-    .addPlugin(new HtmlWebpackPlugin({
-        ...commonHtmlWebpackPluginOptions,
-        chunks: ['gui'],
-        template: 'src/playground/index.ejs',
-        title: 'Smalruby',
-        originTrials: JSON.parse(fs.readFileSync('origin-trials.json'))
-    }))
+    // === Smalruby: Start of Japanese and English editor pages ===
+    // `/`（日本語）と `/en/`（英語）の 2 つのページ。中身は同じエディターで、検索に見せる題名・説明・
+    // hreflang・構造化データだけが違う（scripts/editor-head.cjs・docs/seo/README.md）。
+    .addPlugin(editorHtmlPlugin('ja'))
+    .addPlugin(editorHtmlPlugin('en'))
+    // === Smalruby: End of Japanese and English editor pages ===
     // Removed unused HTML files to reduce build time:
     // .addPlugin(new HtmlWebpackPlugin({
     //     ...commonHtmlWebpackPluginOptions,

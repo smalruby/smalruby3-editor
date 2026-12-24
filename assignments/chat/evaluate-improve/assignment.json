@@ -3,7 +3,7 @@
     "id": "chat-evaluate-improve",
     "unit": "chat",
     "name": "evaluate-improve",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 8,
     "title": "評価・改善とまとめ",
     "goal": "おたがいのチャットを使って評価し、直すところを決めて改善し、単元をふりかえる。",
@@ -34,12 +34,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }
