@@ -231,18 +231,23 @@ describe('describeRubyViolation in a hash', () => {
         const spriteWith = (setters, value) => ({
             ...sprite,
             variables: { ...sprite.variables, a1: { ...A_VARIABLE, value } },
-            comments: { ...sprite.comments, cSymbol: { text: '@ruby:symbol:abc' } },
+            comments: {
+                ...sprite.comments,
+                cSymbol: { text: '@ruby:symbol:abc' },
+                cNumber: { text: '@ruby:number:VALUE' },
+            },
             blocks: blocksOf({
                 ...hashGet('getA', { keys: A_KEYS, values: A_VALUES, key: ':x', comment: 'cGet' }),
                 ...hashGet('getAStr', { keys: A_KEYS, values: A_VALUES, key: 'x', comment: 'cGetStr' }),
                 ...Object.fromEntries(
-                    setters.flatMap((setter, i) => [
+                    setters.flatMap(({ setComment, ...setter }, i) => [
                         [
                             `set${i}`,
                             {
                                 id: `set${i}`,
                                 opcode: 'data_setvariableto',
                                 parent: null,
+                                comment: setComment,
                                 fields: { VARIABLE: { name: 'VARIABLE', id: A_VARIABLE.id, value: 'a' } },
                                 inputs: { VALUE: { name: 'VALUE', block: `value${i}`, shadow: null } },
                             },
@@ -253,6 +258,8 @@ describe('describeRubyViolation in a hash', () => {
             }),
         });
         const literal = (value) => ({ opcode: 'text', fields: { TEXT: { name: 'TEXT', value } } });
+        // `@a = 1e400`: the text "Infinity" and the mark of a number on the block (issue #4718).
+        const tooBig = (value) => ({ ...literal(value), setComment: 'cNumber' });
         const describe1 = (blockId, target) =>
             describeRubyViolation(readEvent(blockId, A_VALUES.name, 0), { target, stage });
 
@@ -284,6 +291,10 @@ describe('describeRubyViolation in a hash', () => {
             ['a string key of a number', 'getAStr', [literal('5')], '5'],
             ['a string key of a number that a calculation gave', 'getAStr', [{ opcode: 'operator_add' }], 3],
             ['a string key when the number is the last put in', 'getAStr', [literal('abc'), literal('5')], '5'],
+            ['a string key of a number too big for a Float', 'getAStr', [tooBig('Infinity')], 'Infinity'],
+            ['a string key of a negative one', 'getAStr', [tooBig('-Infinity')], '-Infinity'],
+            ['one that is the last put in', 'getAStr', [literal('abc'), tooBig('Infinity')], 'Infinity'],
+            ['one that comes from another variable', 'getAStr', [{ opcode: 'data_variable' }], 'Infinity'],
         ])('keeps TypeError for %s', (_name, blockId, setters, value) => {
             const described = describe1(blockId, spriteWith(setters, value));
             expect(described.rubyStops).toBe(true);
@@ -293,6 +304,7 @@ describe('describeRubyViolation in a hash', () => {
         test.each([
             ['answer, also when it is a number', [{ opcode: 'sensing_answer' }], '5'],
             ['an empty string', [literal('')], ''],
+            ['the string "Infinity"', [literal('Infinity')], 'Infinity'],
             ['a symbol', [{ opcode: 'data_itemnumoflist', comment: 'cSymbol' }], 1],
             ['another variable with a string in it', [{ opcode: 'data_variable' }], 'abc'],
             ['the string that is the last put in', [literal('5'), literal('abc')], 'abc'],

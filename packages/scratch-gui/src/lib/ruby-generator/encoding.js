@@ -13,8 +13,8 @@ const PLAIN_KEY = new RegExp(`^${NAME}[?!]?$`);
 
 /**
  * Register value encoding and string escaping methods on the RubyGenerator.
- * Handles: quote_, escapeChars_, scalarToCode, infinityToCode, listToCode, hashToCode,
- * symbolToCode, symbolKeyToCode, numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
+ * Handles: quote_, escapeChars_, scalarToCode, infinityToCode, isInfinityCode, listToCode,
+ * hashToCode, symbolToCode, symbolKeyToCode, numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
  * @param {object} Generator - The RubyGenerator instance.
  * @returns {object} The Generator instance.
  */
@@ -43,6 +43,15 @@ export default function (Generator) {
         const text = String(value);
         if (text === 'Infinity') return 'Float::INFINITY';
         return text === '-Infinity' ? '-Float::INFINITY' : null;
+    };
+
+    /**
+     * Whether a code is what `infinityToCode` writes. An index of it is written as it is: Infinity - 1 is Infinity.
+     * @param {*} code - The code of a value.
+     * @returns {boolean} True if it is.
+     */
+    Generator.isInfinityCode = function (code) {
+        return /^-?Float::INFINITY$/.test(code);
     };
 
     Generator.listToCode = function (list) {

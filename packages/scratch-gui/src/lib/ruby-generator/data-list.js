@@ -44,8 +44,7 @@ export default function (Generator) {
             // Literal number: convert 1-indexed to 0-indexed
             return Math.max(0, numIndex - 1);
         }
-        // Infinity - 1 is Infinity
-        if (/^-?Float::INFINITY$/.test(index)) return index;
+        if (Generator.isInfinityCode(index)) return index;
         // Expression: wrap with "- 1"
         return `${index} - 1`;
     };
