@@ -63,7 +63,7 @@ Scratch のブロックだけでは元の Ruby の形がわからないことが
 - 値がプログラムの文字（`@ruby:syntax:case` の式、`@ruby:symbol` の名前、`@ruby:module_source` の module 名）の注釈は、行の終わりまでを値にする。`case "a @ruby:b"` の式の中の `@ruby:` で切らないため。ただし、変換器がそのあとに足す注釈（`,@ruby:method:puts`、`,@ruby:begin_loop_body`、ループの注釈）は分ける。
 - 同じ種類の注釈が 2 つあるときは、あとのものを使う。変換器は利用者の文のあとに注釈を置くので、利用者が `@ruby:` で始まる行を書いても変換器の注釈が勝つ。
 
-生成器のブロックごとの読み取りは、`scrub.js` が `Generator` に足す次のメソッドを使う。どれも `@ruby:comment_position:*`（利用者のコメントの位置）を除いた注釈を見るので、利用者がコメントを足しても「このブロックの注釈はこれだけ」が変わらない。
+生成器のブロックごとの読み取りは、`scrub.js` が `Generator` に足す次のメソッドを使う。どれも `@ruby:comment_position:*`（利用者のコメントの位置）と `@ruby:number:*`（入力の文字が数だった印・P9）を除いた注釈を見るので、利用者がコメントを足しても「このブロックの注釈はこれだけ」が変わらない。
 
 | メソッド | 返すもの |
 |---|---|
@@ -434,6 +434,12 @@ end
 - `true` は「`1 = 1`」（`@ruby:literal:true:<番号>`）、`false` は「`0 < 0`」（`@ruby:literal:false:<番号>`）。生成器は注釈を見て `true` / `false` に戻す。番号は同じ形が並んでも区別するため。
 - 条件に変数だけを書く（`if @f`）と「`(@f = "false")` ではない」（`@ruby:variable_condition`）にする。Ruby では `nil` と `false` だけが偽で、変数をそのまま条件にすると 0 や `""` も偽になるため。注釈は `if` やループではなく、条件の中の「ではない」ブロックに付ける（`while a < 3 && x` のように条件の一部だけが変数のとき、その部分だけを `x` に戻すため）。
 - `nil` は形にできるブロックが無い。戻り値では文字列 `""` と `@ruby:nil`（→ P2）。
+- 大きすぎて Float に入りきらない数（`1e400`）と `Float::INFINITY` は、入力の中の文字 `Infinity`（負なら `-Infinity`）になる。`Infinity` は Ruby ではないので、生成器は `Float::INFINITY` / `-Float::INFINITY` と書く（`encoding.js` の `infinityToCode`）。
+  - 数の入力（`move(1e400)`）は、いつも数なので注釈は要らない。
+  - 文字の入力（`@q = 1e400`・`@a.push(1e400)`・`@a == 1e400`・メソッドの引数・`return`）は、文字列の `"Infinity"` と同じ文字になる。数だったときだけ、**入力を持つブロック**に `@ruby:number:<入力の名前>` を付ける。生成器は、その入力の文字がまだ `Infinity` / `-Infinity` のときだけ `Float::INFINITY` と書き（`text.js`）、注釈が無ければ引用符つきの `"Infinity"` と書く。
+  - 注釈を文字のブロック（影）に付けないのは、sb3 が影を値だけで保存し、影の注釈が消えるため。変換器は、数を文字にするとき（`_numberToText`）に文字のブロックを控え、最後の段（`finish.js` の `_markInfinityTexts`）で、ほかの注釈のあとに 1 行足す。
+  - この注釈はブロックそのものの書き方の手がかりではないので、`getRubyMarkers` は除いて返す（読むのは `isInfinityNumber` と、`@a["x"]` の警告で変数に文字列を入れたかを見る `ruby-runtime-warnings.js` の `putsString`）。
+  - `say(1e400)` は、`say(1)` が `say("1")` になるのと同じく `say("Infinity")` になる。
 
 **往復の例**:
 
@@ -445,8 +451,9 @@ end
 ```
 
 - 戻すと `say("1")` になる（`say` の引数は文字列の入力なので）。ほかは同じ。
+- `@q = 1e400` は `@q = Float::INFINITY` に戻り、そのあとは変わらない。`@q = "Infinity"` は同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
+**テスト**: `ruby-roundtrip/infinity-table.test.js`、`ruby-roundtrip/infinity-vm.test.js`（VM で動かし、保存して開く）、`ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
 
 ### P10. Scratch に無い演算子
 
@@ -888,6 +895,7 @@ end
 | `@ruby:symbol` | `@ruby:symbol:<名前>` / `@ruby:symbol:var` | 変換器 `variable-utils.js` / `looks.js` / `operators.js` / `my-blocks.js` / `expressions.js` | 生成器 `looks.js` / `operators.js` / `data.js` / `data-list.js`、変換器 `node-type-checks.js` | `@ruby:symbol:hello` | P7 |
 | `@ruby:regexp` | `@ruby:regexp:literal` | 変換器 `variables.js` | 生成器 `data.js` | `@ruby:regexp:literal` | P8 |
 | `@ruby:literal` | `true:<番号>` / `false:<番号>` / `string` / `integer` / `float` / `array` | 変換器 `ast-handlers/expressions-literals.js` / `finish.js` | 生成器 `operators.js` / `data.js` / `data-list.js`、変換器 `node-type-checks.js` / `block-utils.js` | `@ruby:literal:true:1` | P9・P18 |
+| `@ruby:number` | `@ruby:number:<入力の名前>`（1 行に 1 つ。ほかの注釈のあと） | 変換器 `finish.js` | 生成器 `text.js`（`ruby-markers.js` の `isInfinityNumber`）、警告 `ruby-runtime-warnings.js`（`putsString`） | `@q = Float::INFINITY` | P9 |
 | `@ruby:variable_condition` | `@ruby:variable_condition` | 変換器 `node-utils.js` | 生成器 `operators.js` | `if @f` | P9 |
 | `@ruby:operator` | `>=:<番号>` / `<=:<番号>` / `!=:<番号>` / `=~:<番号>[:receiver]` / `!~:<番号>[:receiver]` / `+=` / `-=` | 変換器 `operators.js` / `motion.js` | 生成器 `operators.js` / `motion.js` | `@ruby:operator:>=:1` | P8・P10 |
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |

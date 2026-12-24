@@ -44,7 +44,7 @@ const isSymbolLiteral = (converter, value) => Boolean(converter._isPrimitive(val
  */
 const comparisonOperand = (converter, value) => {
     if (isSymbolLiteral(converter, value)) return converter._symbolToBlock(value.value, value.node);
-    return converter._isNumber(value) ? value.toString() : value;
+    return converter._numberToText(value);
 };
 
 /**
@@ -173,8 +173,8 @@ const OperatorsConverter = {
 
                 const commentText = `@ruby:operator:${name}:${index}`;
 
-                const receiverValue = converter._isNumber(receiver) ? receiver.toString() : receiver;
-                const rhValue = converter._isNumber(rh) ? rh.toString() : rh;
+                const receiverValue = converter._numberToText(receiver);
+                const rhValue = converter._numberToText(rh);
 
                 const subOpcode = operator === '>=' ? 'operator_gt' : 'operator_lt';
                 const subBlock = converter._createBlock(subOpcode, 'value_boolean');
@@ -302,12 +302,7 @@ const OperatorsConverter = {
                 }
 
                 const block = converter._createBlock(opcode, 'value_boolean');
-                converter._addTextInput(
-                    block,
-                    'OPERAND1',
-                    converter._isNumber(receiver) ? receiver.toString() : receiver,
-                    '',
-                );
+                converter._addTextInput(block, 'OPERAND1', converter._numberToText(receiver), '');
                 converter._addTextInput(block, 'OPERAND2', comparisonOperand(converter, rh), '50');
                 return block;
             });
@@ -352,7 +347,7 @@ const OperatorsConverter = {
                 if (converter._isBlock(rh)) {
                     converter._addInput(block, 'OPERAND2', rh, converter._createTextBlock('50'));
                 } else {
-                    converter._addTextInput(block, 'OPERAND2', converter._isNumber(rh) ? rh.toString() : rh, '50');
+                    converter._addTextInput(block, 'OPERAND2', converter._numberToText(rh), '50');
                 }
                 return block;
             });

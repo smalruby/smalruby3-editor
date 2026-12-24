@@ -264,18 +264,8 @@ const ControlFlowHandlers = {
 
             // Create subject == rh block
             const condBlock = this._createBlock('operator_equals', 'value_boolean');
-            this._addTextInput(
-                condBlock,
-                'OPERAND1',
-                this._isNumber(currentSubject) ? currentSubject.toString() : currentSubject,
-                '',
-            );
-            this._addTextInput(
-                condBlock,
-                'OPERAND2',
-                this._isNumber(currentRh) ? currentRh.toString() : currentRh,
-                '50',
-            );
+            this._addTextInput(condBlock, 'OPERAND1', this._numberToText(currentSubject), '');
+            this._addTextInput(condBlock, 'OPERAND2', this._numberToText(currentRh), '50');
 
             // Add comment to condition block
             const condCommentId = this._createComment(commentText, condBlock.id);

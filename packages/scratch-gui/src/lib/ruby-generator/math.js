@@ -19,6 +19,8 @@ export default function (Generator) {
             n = 0;
         }
         const order = n < 0 ? Generator.ORDER_UNARY_SIGN : Generator.ORDER_ATOMIC;
+        // `Infinity` is not Ruby and could not be converted again (issue #4718)
+        if (Math.abs(n) === Infinity) return [Generator.infinityToCode(n), order];
         return [n, order];
     };
 

@@ -11,7 +11,7 @@ import { defineMessages } from 'react-intl';
 import encoding from './ruby-generator/encoding';
 import { toSnakeCaseLowercase } from './ruby-generator/procedure';
 import variableNames from './ruby-generator/variables';
-import { rubyMarkersOf } from './ruby-markers';
+import { NUMBER_MARKER_PREFIX, rubyMarkersOf } from './ruby-markers';
 import {
     indexEventOf,
     indexedByAddBlock,
@@ -587,9 +587,10 @@ const isRubyNumber = (value) =>
         : /^\s*[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?\s*$/i.test(String(value));
 
 /**
- * Whether a value is a text of Infinity. A number too big for a Float (`1e400`) is kept in the block and in
- * the variable as the text "Infinity", and the Ruby tab writes that text as the number Infinity, so it is
- * told as a number and not as a string.
+ * Whether a value is a text of Infinity. A number too big for a Float (`1e400`, `Float::INFINITY`) is kept in
+ * the block and in the variable as the text "Infinity". The Ruby tab tells it from the string "Infinity" by a
+ * marker on the block (`@ruby`:number, issue #4718), but the value a block got has no marker, so both are told
+ * as the number: it is what a division has in a program.
  * @param {*} value - The value a block got.
  * @returns {boolean} true if it is a text of Infinity or -Infinity.
  */
@@ -959,11 +960,13 @@ const isSymbolKeyOfSet = (target, pushKey) => {
 const STRING_REPORTERS = ['sensing_answer', 'operator_join', 'operator_letter_of'];
 
 /**
- * Whether the Ruby tab writes a value as a string (`"abc"`, `""`), not as a number (`5`).
+ * Whether the Ruby tab writes a value as a string (`"abc"`, `""`), not as a number (`5`). The text Infinity is
+ * told as a number, as in a division (`isInfinityText`).
  * @param {*} value - The value.
  * @returns {boolean} true for a string.
  */
-const isStringOfRuby = (value) => typeof value === 'string' && NAMES.nosToCode(rubyQuote(value)) === rubyQuote(value);
+const isStringOfRuby = (value) =>
+    typeof value === 'string' && !isInfinityText(value) && NAMES.nosToCode(rubyQuote(value)) === rubyQuote(value);
 
 /**
  * Whether a block puts a string in a variable (`@a = "abc"`, `@a = answer`). A symbol counts as one:
@@ -976,7 +979,12 @@ const putsString = (owner, setter) => {
     if (setter.opcode === 'data_changevariableby') return false;
     const block = inputBlockOf(owner.blocks, setter, 'VALUE');
     if (!block) return null;
-    if (block.opcode === 'text' && block.fields && block.fields.TEXT) return isStringOfRuby(block.fields.TEXT.value);
+    if (block.opcode === 'text' && block.fields && block.fields.TEXT) {
+        const text = block.fields.TEXT.value;
+        // The setter tells `@a = 1e400` from `@a = "Infinity"`, as the Ruby tab does (issue #4718)
+        if (isInfinityText(text)) return !markersOfBlock(owner, setter).includes(`${NUMBER_MARKER_PREFIX}VALUE`);
+        return isStringOfRuby(text);
+    }
     if (STRING_REPORTERS.includes(block.opcode)) return true;
     return markersOfBlock(owner, block).some((marker) => marker.startsWith('@ruby:symbol:')) ? true : null;
 };

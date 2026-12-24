@@ -141,7 +141,7 @@ export const registerListOperations = function (
         if (!recv) return null;
 
         const block = converter._changeBlock(recv, 'data_addtolist', 'statement');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
         return block;
     });
 
@@ -155,7 +155,7 @@ export const registerListOperations = function (
         if (!recv) return null;
 
         const block = converter._changeBlock(recv, 'data_addtolist', 'statement');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
         return block;
     });
 
@@ -228,7 +228,7 @@ export const registerListOperations = function (
 
         const block = converter._changeBlock(recv, 'data_insertatlist', 'statement');
         converter._addNumberInput(block, 'INDEX', 'math_integer', index, 1);
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[1]) ? args[1].toString() : args[1], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[1]), 'thing');
         return block;
     });
 
@@ -263,7 +263,7 @@ export const registerListOperations = function (
 
         const block = converter._changeBlock(recv, 'data_replaceitemoflist', 'statement');
         converter._addNumberInput(block, 'INDEX', 'math_integer', index, 1);
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[1]) ? args[1].toString() : args[1], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[1]), 'thing');
         return block;
     });
 
@@ -318,7 +318,7 @@ export const registerListOperations = function (
         if (!recv) return null;
 
         const block = converter._changeBlock(recv, 'data_itemnumoflist', 'value');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
 
         // Wrap in operator_subtract(result, 1) for 0-indexed return value
         if (converted) {
@@ -436,7 +436,7 @@ export const registerListOperations = function (
         }
 
         const block = converter._changeBlock(recv, 'data_listcontainsitem', 'value_boolean');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
         return block;
     });
 

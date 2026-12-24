@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (block creation methods for RubyToBlocksConverter) ===
 import _ from 'lodash';
 import * as Blockly from 'scratch-blocks';
+import Primitive from './primitive';
 
 /**
  * Block creation utilities for RubyToBlocksConverter.
@@ -99,9 +100,28 @@ const BlockCreation = {
 
     _createTextBlock(value) {
         if (this._isString(value)) {
-            return this._createFieldBlock('text', 'TEXT', value.toString());
+            const block = this._createFieldBlock('text', 'TEXT', value.toString());
+            if (value.isInfinity) this._context.infinityTexts.add(block.id);
+            return block;
         }
         return value;
+    },
+
+    /**
+     * A value for a text input that the generator writes back without quotes when it is a number
+     * (`@q = 1`, `@a.push(1)`, `@a == 1`): a number becomes its text, any other value stays. The text of a
+     * number too big for a Float (`1e400`) is "Infinity", the same as the string "Infinity", so it is
+     * remembered as a number (`_markInfinityTexts`, issue #4718).
+     * @param {*} value - The value.
+     * @returns {*} The text of the number, or the value.
+     */
+    _numberToText(value) {
+        if (!this._isNumber(value)) return value;
+        const text = value.toString();
+        if (!/^-?Infinity$/.test(text)) return text;
+        const primitive = new Primitive('str', text, value.node);
+        primitive.isInfinity = true;
+        return primitive;
     },
 
     _createNumberBlock(opcode, value) {
@@ -161,6 +181,7 @@ const BlockCreation = {
             inputs: {},
             fields: _.cloneDeep(block.fields),
         });
+        if (this._context.infinityTexts.has(block.id)) this._context.infinityTexts.add(newBlock.id);
         this._context.store.setBlock(newBlock, this._context.blockTypes[block.id]);
 
         for (const inputName in block.inputs) {

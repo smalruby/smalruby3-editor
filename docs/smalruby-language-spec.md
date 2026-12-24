@@ -222,7 +222,7 @@ end
 | Syntax | Example | Notes |
 |---|---|---|
 | Integer | `42`, `-5`, `0` | |
-| Float | `3.14`, `1.0` | |
+| Float | `3.14`, `1.0`, `Float::INFINITY`, `-Float::INFINITY` | A number too big for a Float (`1e400`, `-1e400`) is infinity. Running writes it again as `Float::INFINITY` or `-Float::INFINITY`, which is the same value and can be run again. The string `"Infinity"` stays a string. The other constants of `Float`, such as `Float::NAN`, cannot be used |
 | String | `"hello"` | **Double quotes only**. No interpolation (`#{}`) |
 | Symbol | `:symbol` | Limited use (hash keys, symbol list storage) |
 | Array | `[1, 2, 3]`, `[x, y]` | Used for coordinates in `go_to`, variable storage |

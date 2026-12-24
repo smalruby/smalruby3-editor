@@ -13,8 +13,8 @@ const PLAIN_KEY = new RegExp(`^${NAME}[?!]?$`);
 
 /**
  * Register value encoding and string escaping methods on the RubyGenerator.
- * Handles: quote_, escapeChars_, scalarToCode, listToCode, hashToCode,
- * symbolToCode, symbolKeyToCode, numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
+ * Handles: quote_, escapeChars_, scalarToCode, infinityToCode, isInfinityCode, listToCode,
+ * hashToCode, symbolToCode, symbolKeyToCode, numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
  * @param {object} Generator - The RubyGenerator instance.
  * @returns {object} The Generator instance.
  */
@@ -31,18 +31,31 @@ export default function (Generator) {
         if (this.isString(scalar)) {
             return this.quote_(scalar);
         }
-        return scalar;
+        return this.infinityToCode(scalar) || scalar;
+    };
+
+    /**
+     * Infinity as Ruby writes it. `Infinity` is not Ruby and could not be converted again (issue #4718).
+     * @param {*} value - A number, or its text.
+     * @returns {?string} `Float::INFINITY` or `-Float::INFINITY`, or null when it is another value.
+     */
+    Generator.infinityToCode = function (value) {
+        const text = String(value);
+        if (text === 'Infinity') return 'Float::INFINITY';
+        return text === '-Infinity' ? '-Float::INFINITY' : null;
+    };
+
+    /**
+     * Whether a code is what `infinityToCode` writes. An index of it is written as it is: Infinity - 1 is Infinity.
+     * @param {*} code - The code of a value.
+     * @returns {boolean} True if it is.
+     */
+    Generator.isInfinityCode = function (code) {
+        return /^-?Float::INFINITY$/.test(code);
     };
 
     Generator.listToCode = function (list) {
-        const values = list
-            .map((i) => {
-                if (this.isString(i)) {
-                    return this.quote_(i);
-                }
-                return i;
-            })
-            .join(', ');
+        const values = list.map((i) => this.scalarToCode(i)).join(', ');
         return `[${values}]`;
     };
 
@@ -63,6 +76,9 @@ export default function (Generator) {
         if (Generator.isString(value) && value[0] === '"' && value[value.length - 1] === '"') {
             const s = value.slice(1, value.length - 1);
             const n = Number(s);
+            // A text that is not a finite number keeps its quotes ("Infinity", "1e400"): a number too big for a
+            // Float is told by its marker (`Generator.text`, issue #4718).
+            if (Math.abs(n) === Infinity) return value;
             if (!isNaN(n) && !(n === 0 && Generator.isWhiteSpace(s))) {
                 return n;
             }

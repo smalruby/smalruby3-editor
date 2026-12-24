@@ -303,6 +303,7 @@ export default function (Generator) {
         if (!isNaN(num) && String(num) === String(letter)) {
             return num - 1;
         }
+        if (Generator.isInfinityCode(letter)) return letter;
         return `${letter} - 1`;
     };
 

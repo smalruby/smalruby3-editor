@@ -338,12 +338,7 @@ const VariablesConverter = {
                             },
                         },
                     });
-                    converter._addTextInput(
-                        pushBlock,
-                        'ITEM',
-                        converter._isNumber(elem) ? elem.toString() : elem,
-                        'thing',
-                    );
+                    converter._addTextInput(pushBlock, 'ITEM', converter._numberToText(elem), 'thing');
                     pushBlock.comment = converter._createComment('@ruby:array:literal:element', pushBlock.id);
                     blocks.push(pushBlock);
                 }
@@ -461,7 +456,7 @@ const VariablesConverter = {
                     if (converter._isPrimitive(value) && value.type === 'sym') {
                         valueItem = converter._symbolToBlock(value.value, value.node);
                     } else if (converter._isNumber(value)) {
-                        valueItem = converter._isPrimitive(value) ? value.value.toString() : value.toString();
+                        valueItem = converter._numberToText(value);
                     } else if (converter._isString(value)) {
                         valueItem = converter._isPrimitive(value) ? value.value : value;
                     } else {
@@ -478,12 +473,7 @@ const VariablesConverter = {
                             },
                         },
                     });
-                    converter._addTextInput(
-                        pushValueBlock,
-                        'ITEM',
-                        converter._isNumber(valueItem) ? valueItem.toString() : valueItem,
-                        'thing',
-                    );
+                    converter._addTextInput(pushValueBlock, 'ITEM', converter._numberToText(valueItem), 'thing');
                     pushValueBlock.comment = converter._createComment('@ruby:hash:literal:value', pushValueBlock.id);
                     blocks.push(pushValueBlock);
                 });
@@ -530,7 +520,7 @@ const VariablesConverter = {
                             },
                         },
                     });
-                    converter._addTextInput(block, 'VALUE', converter._isNumber(rh) ? rh.toString() : rh, '0');
+                    converter._addTextInput(block, 'VALUE', converter._numberToText(rh), '0');
                     variable.dataType = converter._inferDataType(rh);
                     return block;
                 }
@@ -550,7 +540,7 @@ const VariablesConverter = {
                     const commentText = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`;
                     block.comment = converter._createComment(commentText, block.id);
 
-                    converter._addTextInput(block, 'VALUE', converter._isNumber(rh) ? rh.toString() : rh, '0');
+                    converter._addTextInput(block, 'VALUE', converter._numberToText(rh), '0');
                     variable.dataType = converter._inferDataType(rh);
                     return block;
                 }
