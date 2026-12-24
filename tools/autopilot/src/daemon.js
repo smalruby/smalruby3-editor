@@ -577,7 +577,7 @@ function readResources(deps = {}) {
 }
 
 /**
- * 並列の計画に数える「実行中の worker」。Issue の worker に、Issue に結びつかない worker
+ * 並列の計画に数える「実行中の worker」。Issue のフェーズの worker に、そうでない worker
  * （タスク・学びの PR・現在地の job）を足す。どれも同じ claude を動かすので全体の上限に数える。
  * @returns {{issue: (number|string), weight: string}[]}
  */
@@ -594,7 +594,7 @@ function runningWorkersForPlan(state) {
 }
 
 /**
- * Issue に結びつかない worker（タスク）を、Issue の worker の計画のあとの残りの枠で始めてよいか決める。
+ * タスクの worker（Kind=Task の Issue・確かめ直し）を、Issue のフェーズの worker の計画のあとの残りの枠で始めてよいか決める。
  * @param {{issue: string, weight: string}[]} cands
  * @returns {string[]} 始めてよい cands の issue
  */
@@ -3067,7 +3067,7 @@ async function tickInScope(cfg, state, log) {
     // recoverStalledInFlightWorkers・モニター表示が使う cfg.concurrency も全体の上限にそろえる。
     const limits = currentSchedulerLimits(cfg, state);
     cfg.concurrency = limits.maxTotal;
-    // タスクなど Issue に結びつかない worker も全体の上限に数える（runningWorkersForPlan）
+    // タスクなど Issue のフェーズではない worker も全体の上限に数える（runningWorkersForPlan）
     const capacity = Math.max(0, limits.maxTotal - runningWorkersForPlan(state).length);
     // autopilot-after ゲートで待たされている candidate を記録し、後で ⏳ waiting ラベルを
     // 依存状態へ合わせる（true=依存未完了で待ち / false=解決済み）。examined な candidate のみ。

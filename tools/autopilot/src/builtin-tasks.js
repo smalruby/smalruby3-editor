@@ -215,8 +215,9 @@ function localStep(def, o) {
  *  - `skip`: 移さなくてよい（止めてある組みこみ・済んだ 1 回のタスク）/ `manual`: 道具では移せないので人間が決める
  * @param {{assignee: string, issues: object[], local: object[], taskState: object, nowMs: number}} o
  *   issues は見つけた Issue の一覧、local は手元の定義、taskState は古い実行の記録
- * @returns {Array<{id: string, action: string, local: boolean, issue?: number, title?: string, body?: string, reason?: string}>}
- *   local は手元の定義から外す対象か（組みこみを手元で上書きしていたときも）
+ * @returns {Array<{id: string, action: string, local: boolean, overridden?: boolean, stopped?: boolean, issue?: number, title?: string, body?: string, reason?: string}>}
+ *   local は手元の自作のタスクか、overridden は組みこみを手元で上書きしていたか（どちらも、済んだら手元の定義から外す）。
+ *   stopped は手元の定義で止めてある組みこみ。外すと次に流したとき作ってしまうので、手元の定義に残す（#4831）
  */
 function taskMigrationPlan(o) {
     const local = o.local || [];
@@ -225,7 +226,7 @@ function taskMigrationPlan(o) {
         const base = { id: b.legacyId, local: false, overridden: Boolean(def) };
         const found = pickBuiltinTaskIssue(o.issues, b.name, o.assignee);
         if (found) return { ...base, action: found.open ? 'exists' : 'closed', issue: found.number };
-        if (def && def.enabled === false) return { ...base, action: 'skip', reason: '手元の定義で止めてあります' };
+        if (def && def.enabled === false) return { ...base, action: 'skip', stopped: true, reason: '手元の定義で止めてあります' };
         const cron = def && def.schedule ? legacyCron(def) : b.cron;
         const issue = renderBuiltinTaskIssue(b.name, { assignee: o.assignee, cron: cron || '' });
         const parsed = cron ? parseTaskDirectives(issue.body) : { ok: false, errors: ['手元の定義の予定が JST の cron ではありません'] };
