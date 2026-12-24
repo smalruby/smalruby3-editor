@@ -67,7 +67,7 @@ module Smalruby3
       when "this script"
         raise StopThisScript
       when "other scripts in sprite"
-        @runtime.sequencer.stop_target_scripts(self)
+        @runtime.sequencer.stop_target_scripts(self, except: @runtime.sequencer.current_script)
       end
     end
 

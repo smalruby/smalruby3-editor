@@ -14,7 +14,12 @@ module Smalruby3
         HALF_WIDTH = "0-9+. -"
 
         def to_i(base = 10)
-          String.new(self).tr(FULL_WIDTH, HALF_WIDTH).to_i(base)
+          tr(FULL_WIDTH, HALF_WIDTH).to_i(base)
+        end
+
+        # `gets.chomp.to_i` is the same as `gets.to_i`
+        def chomp(*)
+          Answer.new(super)
         end
       end
 
@@ -45,11 +50,12 @@ module Smalruby3
 
       # Scripts are answered in the order they asked. A script stopped while waiting never
       # comes back to leave the queue, so it is dropped here; the next one takes its line.
+      # A script that stopped itself (it deleted its own clone) drops itself and never comes back.
       def wait_for_turn
         script = @runtime.sequencer.current_script
         @waiting << script
         loop do
-          @waiting.shift while @waiting.first.done?
+          @waiting.shift while @waiting.first&.done?
           break if @waiting.first.equal?(script)
           Fiber.yield
         end
@@ -58,7 +64,10 @@ module Smalruby3
       def start_reader
         input = $stdin
         Thread.new do
-          (input.gets || "").chomp.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+          line = (input.gets || "").chomp
+          # Without a locale (LANG is empty) Ruby reads the terminal as US-ASCII, a subset of UTF-8
+          line.force_encoding(Encoding::UTF_8) if line.encoding == Encoding::US_ASCII
+          line.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
         rescue IOError, SystemCallError
           "" # The terminal is closed or cannot be read
         end

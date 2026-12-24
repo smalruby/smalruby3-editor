@@ -316,6 +316,6 @@ docker compose run --rm smalruby3 \
 ## 関連ドキュメント
 
 - [`README.md`](README.md) — gem 全体ナビゲーション
-- [`extensions.md`](extensions.md) — 拡張機能 (Pen / Music) の仕組み
+- [`extensions.md`](extensions.md) — 拡張機能 (Pen / Music / コンソール) の仕組み
 - [`ruby/smalruby3/docs/ruby-sdl2-api.md`](../../ruby/smalruby3/docs/ruby-sdl2-api.md) — 使用 SDL2 API
 - [`docs/scratch-vm/architecture.md`](../scratch-vm/architecture.md) — ブラウザ側 VM との対比

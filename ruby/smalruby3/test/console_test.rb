@@ -131,6 +131,33 @@ class ConsoleTest < Minitest::Test
     assert_equal "next", line
   end
 
+  def test_gets_works_after_stopping_the_other_scripts_of_the_sprite
+    line = nil
+    other = script { loop { Fiber.yield } }
+    script do
+      stop("other scripts in sprite")
+      line = gets
+    end
+    @keys.puts "abc"
+    step_until { line }
+    assert_equal "abc", line
+    assert other.done?
+  end
+
+  # A script that deleted its own clone runs on until it waits, and is not answered.
+  def test_gets_of_a_script_stopped_before_it_asked_takes_no_line
+    lines = []
+    script do
+      @runtime.sequencer.stop_target_scripts(self)
+      lines << [:stopped, gets]
+    end
+    @sequencer.step_fibers
+    script { lines << [:next, gets] }
+    @keys.puts "abc"
+    step_until { lines.any? }
+    assert_equal [[:next, "abc"]], lines
+  end
+
   def test_gets_returns_an_empty_text_at_the_end_of_the_input
     line = nil
     @keys.close
@@ -159,6 +186,24 @@ class ConsoleTest < Minitest::Test
     @keys.puts(*expected.keys)
     step_until { values.size == expected.size }
     assert_equal expected.values, values
+  end
+
+  def test_gets_chomp_to_i_reads_full_width_digits
+    values = []
+    script { 2.times { values << gets.chomp.to_i } }
+    @keys.puts "４１", "abc"
+    step_until { values.size == 2 }
+    assert_equal [41, 0], values
+  end
+
+  # Ruby reads the terminal as US-ASCII when no locale is set (LANG is empty).
+  def test_gets_reads_utf8_without_a_locale
+    line = nil
+    $stdin.set_encoding(Encoding::US_ASCII)
+    @keys.puts "太郎"
+    script { line = gets }
+    step_until { line }
+    assert_equal "太郎", line
   end
 
   def test_gets_keeps_the_text_as_typed
