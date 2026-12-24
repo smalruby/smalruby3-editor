@@ -16,8 +16,15 @@
      * ルビーのタブは Issue #4326 の 768×1024 の iPad の縦持ちで、右の列が画面からはみ出した）。中身が欄に入りきらないときは、
      * ruby-toolbar.jsx が真ん中の部品を外す（日本語タブは「問題の約束」を緑の帯と ⋯ メニューへ移し、
      * ルビーのタブはスプライトを選ぶ部品を外す。スプライトは舞台の横のスプライトの欄で選べる）。
+     * それでも入りきらないときは、スイッチを 1 つ ⋯ メニューへ移す（toolbar-fit.js）。
      */
     contain: inline-size;
+}
+
+/* それでも入りきらないとき（iPad 縦のひらがなの表示など）は、部品のあいだの余白だけを半分にする。文字とボタンは小さくしない */
+.modNarrowSpaces {
+    padding: 0 calc($space / 2);
+    gap: calc($space / 2);
 }
 
 .toolbarPart {
@@ -35,6 +42,15 @@
     border-left: 1px dashed hsla(0, 0%, 0%, 0.15);
     border-right: none;
     padding-left: $space;
+    padding-right: 0;
+}
+
+.modNarrowSpaces .modDashedBorder {
+    padding-right: calc($space / 2);
+}
+
+[dir='rtl'] .modNarrowSpaces .modDashedBorder {
+    padding-left: calc($space / 2);
     padding-right: 0;
 }
 
@@ -432,8 +448,8 @@
 }
 
 /*
- * ⋯ メニューの中のスイッチの項目（Issue #4345）: iPad 縦の日本語タブで、ツールバーに入りきらない
- * 「行番号と罫線」をメニューへ寄せたとき。つまみはツールバーのスイッチと同じ形で、入 / 切が分かる。
+ * ⋯ メニューの中のスイッチの項目（Issue #4345）: iPad 縦で、ツールバーに入りきらない「行番号と罫線」（日本語タブ）と
+ * 「自動置換」（レッスン中のルビーのタブ・Issue #4881）をメニューへ寄せたとき。つまみはツールバーのスイッチと同じ形で、入 / 切が分かる。
  */
 .moreMenuSwitchItem {
     user-select: none;
