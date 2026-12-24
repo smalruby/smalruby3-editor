@@ -82,7 +82,13 @@ describe('reset-all', () => {
             window.localStorage.setItem('smalruby:lessonProgress', PROGRESS);
             window.localStorage.setItem('smalruby:classroomTeacher', '{"provider":"google"}');
             window.localStorage.setItem('smalruby:classroomOverallGrade:g1', '{}');
-            const classroom = { role: 'student', sessionToken: 't', classroomId: 'c1', className: '3-2', seatNumber: 12 };
+            const classroom = {
+                role: 'student',
+                sessionToken: 't',
+                classroomId: 'c1',
+                className: '3-2',
+                seatNumber: 12,
+            };
             expect(describeDeviceRecords(classroom)).toEqual({
                 challengeCount: 1,
                 joined: { name: '3-2', seatNumber: 12 },

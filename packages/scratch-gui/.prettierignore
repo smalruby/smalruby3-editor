@@ -182,6 +182,8 @@ src/components/*
 !src/components/mobile-orientation-gate/**
 !src/components/mobile-paint-toolbar-toggle/
 !src/components/mobile-paint-toolbar-toggle/**
+!src/components/reset-all-dialog/
+!src/components/reset-all-dialog/**
 !src/components/mobile-side-rail/
 !src/components/mobile-side-rail/**
 !src/components/mobile-sprite-panel/
@@ -243,8 +245,6 @@ src/components/connection-modal/*
 # Level 3: src/components/menu-bar/*
 src/components/menu-bar/*
 !src/components/menu-bar/textbook-settings-items.jsx
-!test/unit/components/textbook-settings-items.test.jsx
-!test/unit/components/reset-all-dialog.test.jsx
 
 # ============================================================
 # Level 2: src/containers/*
@@ -371,6 +371,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/reset-display.js
+!src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
 !src/lib/classroom-assignment-text.js
 !src/lib/classroom-assignment-goal.js
@@ -807,6 +808,8 @@ test/unit/components/*
 !test/unit/components/mobile-bottom-tabs.test.jsx
 !test/unit/components/mobile-console-play-view.test.jsx
 !test/unit/components/mobile-drawer.test.jsx
+!test/unit/components/reset-all-dialog.test.jsx
+!test/unit/components/textbook-settings-items.test.jsx
 !test/unit/components/mobile-gui.test.jsx
 !test/unit/components/mobile-mode-notice.test.jsx
 !test/unit/components/mobile-orientation-gate.test.jsx
@@ -980,6 +983,7 @@ test/unit/lib/*
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/reset-display.test.js
+!test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
@@ -1058,6 +1062,7 @@ test/unit/lib/*
 !test/unit/containers/computer-file-auto-save.test.jsx
 !test/unit/containers/computer-file-save-status.test.jsx
 !test/unit/containers/computer-file-prompts.test.jsx
+!test/unit/containers/reset-all-dialog.test.jsx
 !test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js

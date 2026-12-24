@@ -65,10 +65,7 @@ const removeKeys = (storage, shouldRemove) => {
 const clearDeviceRecords = (win = window) => {
     if (readBackpackHasContents()) return false;
     removeKeys(storageOf(win, 'localStorage'), (key) => key.startsWith(KEY_PREFIX) || OTHER_LOCAL_KEYS.includes(key));
-    removeKeys(
-        storageOf(win, 'sessionStorage'),
-        (key) => key.startsWith(KEY_PREFIX) || key.startsWith(MSAL_PREFIX),
-    );
+    removeKeys(storageOf(win, 'sessionStorage'), (key) => key.startsWith(KEY_PREFIX) || key.startsWith(MSAL_PREFIX));
     COOKIE_NAMES.forEach((name) => {
         win.document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
     });
@@ -96,7 +93,10 @@ const describeDeviceRecords = (classroom, win = window) => ({
     challengeCount: Object.keys(loadProgress().challenges).length,
     joined:
         classroom.role === 'student' && classroom.sessionToken
-            ? { name: classroom.className || classroom.assignmentName || null, seatNumber: classroom.seatNumber || null }
+            ? {
+                  name: classroom.className || classroom.assignmentName || null,
+                  seatNumber: classroom.seatNumber || null,
+              }
             : null,
     teacherLogin: Boolean(classroom.teacherLoggedIn || loadTeacherSession()),
     overallGrade: hasOverallGrade(win),

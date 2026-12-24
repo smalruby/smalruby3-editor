@@ -26,7 +26,7 @@ const items = (view) => Array.from(view.getByTestId('reset-all-list').children).
 describe('ResetAllDialog', () => {
     test('says first that saved projects stay, and lists only what this device has', () => {
         const view = renderDialog();
-        expect(view.getByTestId('reset-all-dialog').firstElementChild.textContent).toMatch(/saved are not deleted/);
+        expect(view.getByTestId('reset-all-dialog').querySelector('p').textContent).toMatch(/saved are not deleted/);
         expect(items(view)).toHaveLength(2);
     });
 

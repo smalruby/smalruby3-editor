@@ -7,16 +7,32 @@
     margin: max(1rem, calc(50vh - 18rem)) auto;
 }
 
-/* 青いオーバーレイが透けないよう、本文に不透明な背景。低い画面（スマホの横向き）では中を送る（6rem は見出しと上下の余白） */
+/* 青いオーバーレイが透けないよう、本文に不透明な背景。6rem は見出しと上下の余白 */
 .body {
+    display: flex;
+    flex-direction: column;
     background-color: $color-surface;
-    padding: $space-dialog;
     color: $color-text;
     font-size: $font-size-medium;
     line-height: 1.6;
     max-height: calc(100vh - 6rem);
     max-height: calc(100dvh - 6rem);
+}
+
+/* 低い画面（授業の PC の 1300×600）では、ここだけを送る。
+   押せない理由とボタンの段（.footer）は外に置き、いつも見えるようにする */
+.content {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding: $space-dialog;
+    padding-bottom: 0;
     overflow-y: auto;
+}
+
+.footer {
+    flex-shrink: 0;
+    padding: $space-dialog;
+    padding-top: 0;
 }
 
 /* p は css/typography.css で 16px になるので、本文の大きさに戻す */

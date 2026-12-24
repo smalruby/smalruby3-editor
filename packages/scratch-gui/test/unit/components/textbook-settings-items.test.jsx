@@ -2,7 +2,9 @@ import { fireEvent } from '@testing-library/react';
 import React from 'react';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import TextbookSettingsItems, { TextbookJoinItem } from '../../../src/components/menu-bar/textbook-settings-items.jsx';
+import TextbookSettingsItems, {
+    TextbookJoinItem,
+} from '../../../src/components/menu-bar/textbook-settings-items.jsx';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/lib/classroom-api', () => ({
@@ -20,7 +22,10 @@ const buildStore = (textbookLayout) =>
         scratchGui: { textbookLayout, menus: {} },
     });
 
-const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: false }, Items = TextbookSettingsItems) => {
+const renderItems = (
+    textbookLayout = { handyFeatures: false, classroomUsed: false },
+    Items = TextbookSettingsItems,
+) => {
     const store = buildStore(textbookLayout);
     const onRequestClose = jest.fn();
     // The settings button around the menu toggles it on click (settings-menu.jsx)
@@ -44,7 +49,10 @@ describe('TextbookSettingsItems', () => {
     test('turns the handy features on', () => {
         const { container, store, onRequestClose } = renderItems();
         fireEvent.click(byTestId(container, 'settings-handy-features'));
-        expect(store.getActions()).toContainEqual({ type: 'scratch-gui/textbook-layout/SET_HANDY_FEATURES', on: true });
+        expect(store.getActions()).toContainEqual({
+            type: 'scratch-gui/textbook-layout/SET_HANDY_FEATURES',
+            on: true,
+        });
         expect(onRequestClose).toHaveBeenCalled();
     });
 
@@ -140,21 +148,24 @@ describe('TextbookSettingsItems', () => {
             expect(types()).toEqual(['scratch-gui/menus/OPEN_MENU']);
         });
 
-        test.each(['settings-reset-display', 'settings-reset-all'])('greys out %s, tells why on hover, and shows no notice', (id) => {
-            const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
-            const { container, store, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
-            const item = byTestId(container, id);
-            const li = item.closest('li');
-            expect(li.getAttribute('aria-disabled')).toBe('true');
-            expect(li.getAttribute('title')).toBe('You cannot reset while the backpack has something in it.');
-            expect(li.className).toMatch(/disabled/);
-            fireEvent.click(item);
-            expect(confirm).not.toHaveBeenCalled();
-            expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
-            expect(types()).not.toContain('scratch-gui/alerts/SHOW_ALERT');
-            expect(store.getActions()).toEqual([]);
-            expect(onRequestClose).not.toHaveBeenCalled();
-            expect(onClickSettingsButton).not.toHaveBeenCalled();
-        });
+        test.each(['settings-reset-display', 'settings-reset-all'])(
+            'greys out %s, tells why on hover, and shows no notice',
+            (id) => {
+                const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                const { container, store, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
+                const item = byTestId(container, id);
+                const li = item.closest('li');
+                expect(li.getAttribute('aria-disabled')).toBe('true');
+                expect(li.getAttribute('title')).toBe('You cannot reset while the backpack has something in it.');
+                expect(li.className).toMatch(/disabled/);
+                fireEvent.click(item);
+                expect(confirm).not.toHaveBeenCalled();
+                expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+                expect(types()).not.toContain('scratch-gui/alerts/SHOW_ALERT');
+                expect(store.getActions()).toEqual([]);
+                expect(onRequestClose).not.toHaveBeenCalled();
+                expect(onClickSettingsButton).not.toHaveBeenCalled();
+            },
+        );
     });
 });

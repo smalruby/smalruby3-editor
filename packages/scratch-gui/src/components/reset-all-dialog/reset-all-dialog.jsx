@@ -147,86 +147,90 @@ const ResetAllDialog = ({
             onRequestClose={handleClose}
         >
             <Box className={styles.body} data-testid="reset-all-dialog">
-                <p className={styles.lead}>
-                    <FormattedMessage {...messages.keepsProjects} />
-                </p>
-                <p className={styles.text}>
-                    <FormattedMessage {...messages.removes} />
-                </p>
-                <ul className={styles.list} data-testid="reset-all-list">
-                    <li>
-                        <FormattedMessage {...messages.display} />
-                    </li>
-                    {challengeCount > 0 && (
+                <div className={styles.content}>
+                    <p className={styles.lead}>
+                        <FormattedMessage {...messages.keepsProjects} />
+                    </p>
+                    <p className={styles.text}>
+                        <FormattedMessage {...messages.removes} />
+                    </p>
+                    <ul className={styles.list} data-testid="reset-all-list">
                         <li>
-                            <FormattedMessage {...messages.lessons} values={{ count: challengeCount }} />
+                            <FormattedMessage {...messages.display} />
                         </li>
-                    )}
-                    {joined && (
+                        {challengeCount > 0 && (
+                            <li>
+                                <FormattedMessage {...messages.lessons} values={{ count: challengeCount }} />
+                            </li>
+                        )}
+                        {joined && (
+                            <li>
+                                <FormattedMessage
+                                    {...messages.joined}
+                                    values={{ name: joined.name, seatNumber: joined.seatNumber }}
+                                />
+                                <span className={styles.note}>
+                                    <FormattedMessage {...messages.leaves} />
+                                </span>
+                            </li>
+                        )}
+                        {teacher && (
+                            <li>
+                                <FormattedMessage {...teacher} />
+                            </li>
+                        )}
                         <li>
-                            <FormattedMessage
-                                {...messages.joined}
-                                values={{ name: joined.name, seatNumber: joined.seatNumber }}
-                            />
-                            <span className={styles.note}>
-                                <FormattedMessage {...messages.leaves} />
-                            </span>
+                            <FormattedMessage {...messages.others} />
                         </li>
+                    </ul>
+                    <p className={styles.keptTitle}>
+                        <FormattedMessage {...messages.keptTitle} />
+                    </p>
+                    <p className={styles.text}>
+                        <FormattedMessage {...messages.kept} />
+                    </p>
+                </div>
+                <div className={styles.footer}>
+                    {unsavedProject && (
+                        <div className={styles.warning} data-testid="reset-all-unsaved">
+                            <FormattedMessage {...messages.unsaved} />
+                            <button
+                                className={styles.secondaryButton}
+                                data-testid="reset-all-save"
+                                type="button"
+                                onClick={onSave}
+                            >
+                                <FormattedMessage {...messages.save} />
+                            </button>
+                        </div>
                     )}
-                    {teacher && (
-                        <li>
-                            <FormattedMessage {...teacher} />
-                        </li>
+                    {unsavedTeacherWork && (
+                        <div className={styles.warning} data-testid="reset-all-teacher-work">
+                            <FormattedMessage {...messages.teacherWork} />
+                        </div>
                     )}
-                    <li>
-                        <FormattedMessage {...messages.others} />
-                    </li>
-                </ul>
-                <p className={styles.keptTitle}>
-                    <FormattedMessage {...messages.keptTitle} />
-                </p>
-                <p className={styles.text}>
-                    <FormattedMessage {...messages.kept} />
-                </p>
-                {unsavedProject && (
-                    <div className={styles.warning} data-testid="reset-all-unsaved">
-                        <FormattedMessage {...messages.unsaved} />
+                    <div className={styles.buttons}>
                         <button
                             className={styles.secondaryButton}
-                            data-testid="reset-all-save"
+                            data-testid="reset-all-cancel"
+                            disabled={busy}
+                            ref={cancelRef}
                             type="button"
-                            onClick={onSave}
+                            onClick={handleClose}
                         >
-                            <FormattedMessage {...messages.save} />
+                            <FormattedMessage {...messages.cancel} />
+                        </button>
+                        <button
+                            aria-busy={busy}
+                            className={styles.primaryButton}
+                            data-testid="reset-all-confirm"
+                            disabled={busy || unsavedProject || unsavedTeacherWork}
+                            type="button"
+                            onClick={onConfirm}
+                        >
+                            <FormattedMessage {...(busy ? messages.busy : messages.confirm)} />
                         </button>
                     </div>
-                )}
-                {unsavedTeacherWork && (
-                    <div className={styles.warning} data-testid="reset-all-teacher-work">
-                        <FormattedMessage {...messages.teacherWork} />
-                    </div>
-                )}
-                <div className={styles.buttons}>
-                    <button
-                        className={styles.secondaryButton}
-                        data-testid="reset-all-cancel"
-                        disabled={busy}
-                        ref={cancelRef}
-                        type="button"
-                        onClick={handleClose}
-                    >
-                        <FormattedMessage {...messages.cancel} />
-                    </button>
-                    <button
-                        aria-busy={busy}
-                        className={styles.primaryButton}
-                        data-testid="reset-all-confirm"
-                        disabled={busy || unsavedProject || unsavedTeacherWork}
-                        type="button"
-                        onClick={onConfirm}
-                    >
-                        <FormattedMessage {...(busy ? messages.busy : messages.confirm)} />
-                    </button>
                 </div>
             </Box>
         </Modal>
