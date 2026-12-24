@@ -14,7 +14,7 @@ const jst = isoLocal => new Date(`${isoLocal}+09:00`);
 const decide = (files, isoLocal) => releaseDecision({files, now: jst(isoLocal), pathsIgnore: PATHS_IGNORE});
 
 test('labelChanges adds the anytime label and removes the other for A and plain B', () => {
-    for (const files of [['docs/a.md'], ['infra/smalruby-classroom/lib/x.ts']]) {
+    for (const files of [['docs/a.md'], ['infra/smalruby-bug-report/lib/x.ts']]) {
         assert.deepEqual(labelChanges(decide(files, '2026-12-21T10:00')), {
             add: RELEASE_LABELS.anytime,
             remove: [RELEASE_LABELS['after-school']]

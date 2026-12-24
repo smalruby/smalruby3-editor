@@ -3,8 +3,8 @@
 // PR may go to production.
 //
 // Labels (one of them is on the PR; the other is removed):
-//   🕘 release: anytime       A (nothing deploys) or B without the mesh / hosting infra
-//   🏫 release: after-school  C (the editor changes) or B with the mesh / hosting infra, and any PR
+//   🕘 release: anytime       A (nothing deploys) or B without the infra used in lessons
+//   🏫 release: after-school  C (the editor changes) or B with the infra used in lessons, and any PR
 //                             whose list of files was cut short (more than GitHub lists, #4545)
 // The label depends only on the changed files (and whether all of them could be listed). Whether
 // "now" is in class hours is shown in the summary, for the time the check ran (not the time of a
@@ -101,7 +101,7 @@ export const summaryMarkdown = decision => {
     if (decision.category === 'C') {
         lines.push(...fileList('エディタを変える（デプロイされる）ファイル（分類を決めたファイル）', decision.deployedFiles));
     } else if (decision.category === 'B') {
-        lines.push(...fileList('メッシュか配信の infra のファイル（分類を決めたファイル）', decision.protectedInfraFiles));
+        lines.push(...fileList('授業で使う infra のファイル（分類を決めたファイル）', decision.protectedInfraFiles));
     }
     return `${lines.join('\n')}\n`;
 };
