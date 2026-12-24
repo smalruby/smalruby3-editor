@@ -40,6 +40,22 @@ const messages = defineMessages({
         description: 'Item of what the reset removes: the class this student is in',
         id: 'gui.resetAll.joined',
     },
+    joinedName: {
+        defaultMessage: 'Joining the class ({name})',
+        description: 'Item of what the reset removes: the class this student is in, without a seat number',
+        id: 'gui.resetAll.joinedName',
+    },
+    joinedSeat: {
+        defaultMessage: 'Joining the class (seat number {seatNumber})',
+        description: 'Item of what the reset removes: the class this student is in, without the name of the class',
+        id: 'gui.resetAll.joinedSeat',
+    },
+    joinedOnly: {
+        defaultMessage: 'Joining the class',
+        description:
+            'Item of what the reset removes: the class this student is in, without its name and a seat number',
+        id: 'gui.resetAll.joinedOnly',
+    },
     leaves: {
         defaultMessage: 'You leave the class. The work you submitted is kept.',
         description: 'Note under the class in the list of what the reset removes',
@@ -116,6 +132,12 @@ const teacherMessage = ({ teacherLogin, overallGrade }) => {
     return overallGrade ? messages.overallGrade : null;
 };
 
+// 端末の記録にクラスの名前や出席番号が無いことがある。かっこの中には、あるものだけを入れる
+const joinedMessage = ({ name, seatNumber }) => {
+    if (name) return seatNumber ? messages.joined : messages.joinedName;
+    return seatNumber ? messages.joinedSeat : messages.joinedOnly;
+};
+
 const ResetAllDialog = ({
     busy = false,
     onCancel,
@@ -166,7 +188,7 @@ const ResetAllDialog = ({
                         {joined && (
                             <li>
                                 <FormattedMessage
-                                    {...messages.joined}
+                                    {...joinedMessage(joined)}
                                     values={{ name: joined.name, seatNumber: joined.seatNumber }}
                                 />
                                 <span className={styles.note}>

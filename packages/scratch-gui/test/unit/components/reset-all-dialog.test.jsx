@@ -1,6 +1,9 @@
 import { fireEvent } from '@testing-library/react';
 import React from 'react';
 import ResetAllDialog from '../../../src/components/reset-all-dialog/reset-all-dialog.jsx';
+import en from '../../../src/locales/en.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/containers/modal.jsx', () => ({
@@ -15,9 +18,9 @@ jest.mock('../../../src/containers/modal.jsx', () => ({
 
 const none = { challengeCount: 0, joined: null, teacherLogin: false, overallGrade: false };
 
-const renderDialog = (props) => {
+const renderDialog = (props, intlOptions) => {
     const handlers = { onCancel: jest.fn(), onConfirm: jest.fn(), onSave: jest.fn() };
-    const view = renderWithIntl(<ResetAllDialog records={none} {...handlers} {...props} />);
+    const view = renderWithIntl(<ResetAllDialog records={none} {...handlers} {...props} />, intlOptions);
     return { ...view, ...handlers };
 };
 
@@ -44,6 +47,51 @@ describe('ResetAllDialog', () => {
         expect(texts[1]).toMatch(/7/);
         expect(texts[2]).toMatch(/3-2.*12/);
         expect(texts[3]).toMatch(/overall grade/i);
+    });
+
+    describe.each([
+        [
+            'en',
+            en,
+            {
+                both: 'Joining the class (3-2, seat number 7)',
+                nameOnly: 'Joining the class (3-2)',
+                seatOnly: 'Joining the class (seat number 7)',
+                neither: 'Joining the class',
+            },
+        ],
+        [
+            'ja',
+            ja,
+            {
+                both: 'クラスへの参加（3-2・出席番号7）',
+                nameOnly: 'クラスへの参加（3-2）',
+                seatOnly: 'クラスへの参加（出席番号7）',
+                neither: 'クラスへの参加',
+            },
+        ],
+        [
+            'ja-Hira',
+            jaHira,
+            {
+                both: 'クラスへのさんか（3-2・しゅっせきばんごう7）',
+                nameOnly: 'クラスへのさんか（3-2）',
+                seatOnly: 'クラスへのさんか（しゅっせきばんごう7）',
+                neither: 'クラスへのさんか',
+            },
+        ],
+    ])('the class in %s', (locale, messages, expected) => {
+        test.each([
+            ['both', { name: '3-2', seatNumber: 7 }],
+            ['nameOnly', { name: '3-2', seatNumber: null }],
+            ['seatOnly', { name: null, seatNumber: 7 }],
+            ['neither', { name: null, seatNumber: null }],
+        ])('names only what the record has: %s', (key, joined) => {
+            const view = renderDialog({ records: { ...none, joined } }, { locale, messages });
+            // The first node is the line itself; the note about leaving follows it.
+            const line = view.getByTestId('reset-all-list').children[1].firstChild.textContent;
+            expect(line).toBe(expected[key]);
+        });
     });
 
     test('names the overall grade settings also after the teacher logged out', () => {
