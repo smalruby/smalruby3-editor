@@ -128,6 +128,35 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(symbolUse('@e')).toEqual({ symbol: true, notSymbol: true });
         });
 
+        test('keeps the numbers of def initialize of a class apart: each can be the place of a symbol', () => {
+            const { uses, initialNumbers } = analyzeRuby(dedent`
+                class Sprite1 < ::Smalruby3::Sprite
+                  def initialize
+                    @a = 2
+                    @a = 1
+                    @b = -1
+                    @c = 1.5
+                    @d = "1"
+                    @e = 0
+                  end
+
+                  def foo
+                    @a = :a
+                    @e = 3
+                  end
+                end
+            `).variables;
+            expect({ ...initialNumbers }).toEqual({ '@a': 2, '@e': 0 });
+            expect(uses['@a']).toMatchObject({ scalar: true, notString: true, symbol: true, notSymbol: false });
+            ['@b', '@c', '@d', '@e'].forEach((name) => expect(uses[name].notSymbol).toBe(true));
+        });
+
+        test('def initialize outside a class is a method like any other', () => {
+            const { uses, initialNumbers } = analyzeRuby('def initialize\n  @a = 1\nend').variables;
+            expect({ ...initialNumbers }).toEqual({});
+            expect(uses['@a'].notSymbol).toBe(true);
+        });
+
         test('counts a block parameter as another value than a symbol, and not as a use of its own', () => {
             const { locals } = analyzeRuby(dedent`
                 when_flag_clicked do
@@ -506,13 +535,20 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(analysis.symbols).toEqual([':a', ':b']);
         });
 
-        test('has the symbols that the converter puts in `$_symbols_`', async () => {
-            const source = '@a = :b\nsay(@a)\nsay(:c)\n';
+        test.each([
+            ['@a = :b\nsay(@a)\nsay(:c)\n'],
+            ['think(:a, 2)\nputs(:b, :c)\nprint(:d)\np(:e)'],
+            ['say(@a == :a)\nsay(:b != @a)\nsay(:c.to_s)'],
+            ['@h = {k: :a}\n@h[:l] = :b\nsay(@h[:m])'],
+            ['self.when(:key_pressed, "a") do\n  $a = :a\nend'],
+            ['class Sprite1 < ::Smalruby3::Sprite\n  attr_accessor :x\n\n  def foo\n    self.x = :a\n  end\nend'],
+        ])('has the symbols that the converter puts in `$_symbols_`, and no other: %j', async (source) => {
             const converter = new RubyToBlocksConverter(null, { version: '2' });
             await converter.targetCodeToBlocks(null, source);
-            const collected = [...converter._context.symbols];
+            expect(converter.errors).toEqual([]);
+            const collected = [...converter._context.symbols].sort();
             expect(collected.length).toBeGreaterThan(0);
-            expect(analyzeRuby(source).symbols).toEqual(expect.arrayContaining(collected));
+            expect(analyzeRuby(source).symbols).toEqual(collected);
         });
     });
 

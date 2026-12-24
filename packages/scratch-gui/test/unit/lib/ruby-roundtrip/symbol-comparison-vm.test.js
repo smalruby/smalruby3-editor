@@ -277,6 +277,87 @@ describe('a symbol in a comparison (#4721)', () => {
             20000,
         );
 
+        // The editor writes the values of the variables in `def initialize` when it shows the code again:
+        // `@s = 0`, and the place of the symbol after the blocks ran
+        describe('with def initialize', () => {
+            const spriteClass = (initialize, lines) =>
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  def initialize',
+                    ...initialize.map((line) => `    ${line}`),
+                    '  end',
+                    '',
+                    '  when_flag_clicked do',
+                    ...lines.map((line) => `    ${line}`),
+                    '  end',
+                    'end',
+                ].join('\n');
+            const start = async () => {
+                vm.start();
+                vm.greenFlag();
+                await sleep(300);
+            };
+
+            test('it stays the name when the code is shown and converted again', async () => {
+                const shown = () => RubyGenerator.targetToCode(sprite, { version: '2', withClass: true });
+                await apply(spriteClass(['@s = 0', '@text = ""'], ['say(:z)', '@s = :a', '@text = @s.to_s']));
+                expect(shown()).toContain('@s = 0');
+                await apply(shown());
+                await start();
+                expect(value('text')).toBe('a');
+
+                expect(shown()).toContain('@s = 2');
+                await apply(shown());
+                await start();
+                expect(value('text')).toBe('a');
+                expect(shown()).toContain('@text = @s.to_s');
+            }, 20000);
+
+            test('a variable of the stage stays the name as well', async () => {
+                const stage = vm.runtime.getTargetForStage();
+                const shown = () => RubyGenerator.targetToCode(stage, { version: '2', withClass: true });
+                await apply('@z = :z');
+                await apply(
+                    [
+                        'class Stage < ::Smalruby3::Stage',
+                        '  when_flag_clicked do',
+                        '    $s = :a',
+                        '    $text = $s.to_s',
+                        '  end',
+                        'end',
+                    ].join('\n'),
+                    stage,
+                );
+                await start();
+                expect(shown()).toContain('$s = 2');
+                await apply(shown(), stage);
+                await start();
+                expect(stage.lookupVariableByNameAndType('text', '').value).toBe('a');
+            }, 20000);
+
+            test.each([
+                ['a number larger than the number of the symbols stays', ['@s = 5'], [], '5'],
+                [
+                    'the symbols that have no place are not counted',
+                    ['@s = 5'],
+                    ['@h = {a: 1, b: 2, c: 3, d: 4}', '@h[:e] = 5', '@x = @h[:f]'],
+                    '5',
+                ],
+                ['a number that can be a place is the name', ['@s = 1'], [], 'a'],
+                ['a string stays', ['@s = "1"'], [], '1'],
+                ['a number that a block sets stays', ['@s = 0'], ['@s = 1'], '1'],
+            ])(
+                '%s',
+                async (_name, initialize, lines, expected) => {
+                    const setSymbol = ['if @never == 1', '  @s = :a', 'end'];
+                    await apply(spriteClass(initialize, [...lines, ...setSymbol, '@text = @s.to_s']));
+                    await start();
+                    expect(value('text')).toBe(expected);
+                },
+                20000,
+            );
+        });
+
         test('a number that the setter of attr_accessor sets stays', async () => {
             await apply(
                 [

@@ -786,6 +786,8 @@ const VariableUtils = {
      * its name) when the blocks run, so a variable that also gets a number (`@s = :a` in one branch, `@s = 5`
      * in the other) must be read as it is: `5` has no name, and would become an empty text (issue #4740).
      * The other sprites are not looked at: the code of `$s = 5` may be there.
+     * The generator writes the value that the variable has now in `def initialize`, the place of the symbol,
+     * and nothing tells it from a number of the user. A number that can be a place is taken as one.
      * @param {object} block - A value or a block.
      * @returns {boolean} true if every value the code sets the variable to is a symbol.
      */
@@ -793,7 +795,24 @@ const VariableUtils = {
         const variable = this.lookupVariableFromVariableBlock(block);
         if (!variable || variable.isArgument) return false;
         const use = this._variableUsesOf(variable);
-        return Boolean(use) && use.symbol && !use.notSymbol && !use.list && !use.hash;
+        if (!use || !use.symbol || use.notSymbol || use.list || use.hash) return false;
+        const prefix = { global: '$', instance: '@' }[variable.scope] || '';
+        const initialNumber = this._variableAnalysis().variables.initialNumbers[`${prefix}${variable.name}`] || 0;
+        return initialNumber === 0 || initialNumber <= this._numberOfSymbols();
+    },
+
+    /**
+     * How many names the list `_symbols_` of the stage has when the code is applied (`_applySymbolNames`):
+     * the names that are there, those that `def initialize` of the stage sets, and those of the code.
+     * @returns {number} The number of the names.
+     */
+    _numberOfSymbols() {
+        const stage = this._ownerOfScope('global');
+        const list = stage && stage.lookupVariableByNameAndType('_symbols_', Variable.LIST_TYPE);
+        const initialList = (this._context.initializeValues || {})['list:_symbols_'];
+        const names = this._variableAnalysis().symbols.map((symbol) => symbol.slice(1));
+        return new Set([...((list && list.value) || []), ...((initialList && initialList.value) || []), ...names])
+            .size;
     },
 
     /**

@@ -43,6 +43,8 @@ const LOCAL_NAME_NODE_TYPES = new Set([
     'OptionalParameterNode',
     'BlockLocalVariableNode',
 ]);
+// The methods that say the name of a symbol (`looks.js`).
+const SAY_METHODS = new Set(['say', 'think', 'print', 'puts', 'p']);
 const STRING_VALUE_NODE_TYPES = new Set(['StringNode', 'InterpolatedStringNode']);
 // Calls whose value is always a String (issue #1659): `gets` / `answer` (no receiver), and `x.to_s`.
 // `console.gets` is also one (`isConsoleReceiver`, issue #2610).
@@ -75,6 +77,8 @@ const VALUE_WRITE_NODE_TYPES = new Set([
     'InstanceVariableWriteNode',
     'GlobalVariableWriteNode',
 ]);
+// The lines of `def initialize` of a class (`initializeStructureOf` of `class-analysis.js`).
+const INITIALIZE_WRITE_NODE_TYPES = new Set(['InstanceVariableWriteNode', 'GlobalVariableWriteNode']);
 const CONDITION_NODE_TYPES = new Set(['IfNode', 'UnlessNode', 'WhileNode', 'UntilNode']);
 const STATEMENT = 'statement';
 const VALUE = 'value';
@@ -201,6 +205,32 @@ const constantPath = (node) => {
 };
 
 /**
+ * The symbols directly in a node that are values: set to a variable or a hash, a side of a comparison,
+ * said, or the receiver of `:a.to_s`. The conversion puts only these in `$_symbols_`: a key of a hash,
+ * the name of an event and the name of `attr_accessor` are symbols with no place there.
+ * @param {object} node - A prism node.
+ * @param {string} type - The type of the node.
+ * @returns {Array<object>} The SymbolNodes.
+ */
+const symbolValuesOf = (node, type) => {
+    let values = [];
+    if (VARIABLE_WRITE_NODE_TYPES.has(type) || type === 'AssocNode') {
+        values = [node.value];
+    } else if (type === 'CallNode') {
+        const name = String(node.name);
+        const args = node.arguments_ ? node.arguments_.arguments_ : [];
+        values = [node.receiver];
+        if (SAY_METHODS.has(name)) {
+            values.push(...args);
+        } else if (name.endsWith('=')) {
+            // `==`, `!=`, `self.s = :a`, and `@h[:k] = :a`, whose last argument is the value
+            values.push(args[args.length - 1]);
+        }
+    }
+    return values.filter((value) => nodeTypeName(value) === 'SymbolNode');
+};
+
+/**
  * The statements directly in the body of a class or a module.
  * @param {object} node - A ClassNode or a ModuleNode.
  * @returns {Array<object>} The statements.
@@ -251,6 +281,10 @@ const variableCollector = (lineOf) => {
     const namesOfUnit = { 0: new Set() };
     const firstUses = Object.create(null);
     const rubyNames = new Set();
+    // The lines that set a variable in `def initialize` of a class to a number that can be the place of
+    // a symbol, and the largest number of each variable (issue #4740)
+    const initialNumberNodes = new Set();
+    const initialNumbers = Object.create(null);
     let nextUnit = 1;
 
     const mark = (name, use, unit, node) => {
@@ -279,6 +313,15 @@ const variableCollector = (lineOf) => {
         mark(name, isWrite && nodeTypeName(value) === 'SymbolNode' ? 'symbol' : 'notSymbol', unit);
     };
 
+    const collectInitialNumbers = (classNode) => {
+        bodyStatements(classNode)
+            .filter((stmt) => nodeTypeName(stmt) === 'DefNode' && String(stmt.name) === 'initialize')
+            .flatMap(bodyStatements)
+            .filter((stmt) => INITIALIZE_WRITE_NODE_TYPES.has(nodeTypeName(stmt)))
+            .filter(({ value }) => nodeTypeName(value) === 'IntegerNode' && value.value >= 0)
+            .forEach((stmt) => initialNumberNodes.add(stmt));
+    };
+
     const enter = (node, type, parent) => {
         const outerUnit = parent ? unitOfEntered.get(parent) : 0;
         let unit = outerUnit;
@@ -298,7 +341,15 @@ const variableCollector = (lineOf) => {
         if (LOCAL_NAME_NODE_TYPES.has(type)) namesOfUnit[unit].add(String(node.name));
 
         if (INSTANCE_OR_GLOBAL_NODE_TYPES.has(type)) rubyNames.add(String(node.name));
-        if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
+        if (type === 'ClassNode') collectInitialNumbers(node);
+        if (initialNumberNodes.has(node)) {
+            // The generator writes the value that the variable has now, and a symbol is a number there.
+            // Whether it is one is decided with the number of the symbols (`_readsSymbolOnlyVariable`).
+            const name = String(node.name);
+            mark(name, 'scalar', unit, node);
+            mark(name, 'notString', unit);
+            initialNumbers[name] = Math.max(initialNumbers[name] || 0, Number(node.value.value));
+        } else if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
             const valueType = nodeTypeName(node.value);
             if (valueType === 'ArrayNode') {
                 mark(node.name, 'list', unit, node);
@@ -376,7 +427,7 @@ const variableCollector = (lineOf) => {
             .sort((a, b) => a.variableLine - b.variableLine);
 
         return {
-            variables: { uses, firstUses, rubyNames: [...rubyNames].sort() },
+            variables: { uses, firstUses, rubyNames: [...rubyNames].sort(), initialNumbers },
             locals: { unitOfNode: readOnlyMap(unitOfNode), uses: localUses, groups: unitGroups, splitNames },
             errors: conflicts,
             namesOfUnit,
@@ -657,7 +708,9 @@ const classCollector = (lineOf) => {
  * - `variables`: how the code uses each Ruby name (`@a` / `$a` / `a`): `uses[name]` is
  *   `{list, scalar, hash, string, notString, symbol, notSymbol}`; `firstUses[name]` is the earliest
  *   line (and node) where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
- *   the instance and global variables that the code reads or sets.
+ *   the instance and global variables that the code reads or sets; `initialNumbers[name]` the largest
+ *   whole number (0 or more) that `def initialize` of a class sets. It can be the place of a symbol, so it
+ *   is not counted as `notSymbol`.
  * - `locals`: the units of local variables: `unitOfNode` (the node that starts a unit -> its id),
  *   `uses[unit][name]`, `groups[unit]` (whose locals the unit sees: itself for a method, 0 for a
  *   block of the script) and `splitNames` (locals that are separate in each block of the script).
@@ -668,7 +721,8 @@ const classCollector = (lineOf) => {
  *   a global variable, a parameter of the method that the call is in, or something else).
  * - `classes`: `classes` and `modules`, with what is directly in their bodies and their
  *   `structure` (`class-analysis.js`), and `ofNode` (a ClassNode / ModuleNode -> its entry).
- * - `symbols`: every symbol that the code writes (`:name`), the candidates of `$_symbols_`.
+ * - `symbols`: the symbols that the code uses as values (`:name`), which the conversion puts in
+ *   `$_symbols_` (`symbolValuesOf`).
  * - `errors`: what is wrong before converting: one `@a` used as both a variable and a list,
  *   earliest line first (the converter reports the first one).
  * @param {object} root - The root prism node (`parse(...).value`).
@@ -696,7 +750,7 @@ const analyze = (root, { source }) => {
             definitions.enter(node, type, parent);
             classes.enter(node, type, parent);
             scopeIndexes.enter(node, type, variables.unitStartedBy(node));
-            if (type === 'SymbolNode') symbols.add(`:${unescapedValue(node.unescaped)}`);
+            symbolValuesOf(node, type).forEach((symbol) => symbols.add(`:${unescapedValue(symbol.unescaped)}`));
         },
         leave(node, type) {
             definitions.leave(node, type);
