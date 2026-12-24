@@ -66,6 +66,19 @@ describe.each([
         },
     );
 
+    test('the rival AI is called the same in the heading of the settings and the first line of the journal', () => {
+        const modal = renderWithIntl(<KoshienSettingsModal onRequestClose={jest.fn()} />, locale, messages);
+        const heading = messages['gui.koshienSettingsModal.rival'];
+        expect(screen.getByText(heading)).toBeInTheDocument();
+        modal.unmount();
+
+        const { blocks } = createBlocks(locale, 'stop');
+        blocks.connectGame({ NAME: 'p1' });
+        const called = blocks.runtime.koshienMockState.journal[0].text.split(' / ').pop().split(': ')[0];
+        // The English journal names it in the middle of a line: only the case may differ.
+        expect(called.toLowerCase()).toBe(heading.toLowerCase());
+    });
+
     test('the connect block is called by its name in the settings, the first words and the journal', () => {
         const { blocks, info } = createBlocks(locale, 'stop');
         expect(info.blocks.find((block) => block.opcode === 'connectGame').text).toContain(connect);

@@ -167,12 +167,13 @@ test('the first line names the rival AI in the words of the practice settings', 
             random: 'Moves randomly',
         },
     };
+    const headings = { ja: '相手のAI', 'ja-Hira': 'あいてのAI', en: 'rival AI' };
     for (const [locale, labels] of Object.entries(names)) {
         for (const [rival, label] of Object.entries(labels)) {
             const blocks = createBlocks(locale, { rival });
             blocks.connectGame({ NAME: 'p1' });
             const first = texts(blocks)[0];
-            t.ok(first.endsWith(`: ${label}`), `${locale} ${rival}: ${first}`);
+            t.ok(first.endsWith(` / ${headings[locale]}: ${label}`), `${locale} ${rival}: ${first}`);
             t.equal(blocks.runtime.koshienMockState.strategy, rival, 'the inner value stays');
         }
     }
