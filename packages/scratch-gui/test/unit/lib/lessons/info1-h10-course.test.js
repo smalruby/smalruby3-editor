@@ -6,6 +6,7 @@
  * 表示する値とグラフの値、日本語モードの警告（添字の範囲の外など）が出ないことを確かめる。
  */
 import VM from '@smalruby/scratch-vm';
+import SmalrubyConsole from '@smalruby/scratch-vm/src/extensions/smalruby_console';
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
@@ -185,11 +186,12 @@ describe('H10 programs and goals on the real VM (#3689)', () => {
         vm.setEditingTarget(sprite.id);
         const shown = [];
         vm.runtime.on('SMALRUBY_CONSOLE_PRINT', (text) => shown.push(text));
-        // グラフは描かずに、描くリストの値だけを記録する
-        vm.runtime._primitives.smalrubyConsole_chart = (args, util) => {
-            const list = util.target.lookupVariableByNameAndType(args.LIST_NAME, 'list');
-            shown.push([args.CHART, args.LIST_NAME, list.value.map(Number)]);
-        };
+        // グラフの命令はソースの実装を使う（手元の scratch-vm の dist は古いことがあり、グラフの命令が入っていない）
+        const smalrubyConsole = new SmalrubyConsole(vm.runtime);
+        vm.runtime._primitives.smalrubyConsole_chart = smalrubyConsole.chart.bind(smalrubyConsole);
+        vm.runtime.on(SmalrubyConsole.CHART_EVENT, ({ type, name: list, values }) =>
+            shown.push([type, list, values]),
+        );
         const violations = [];
         vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => violations.push(e));
         RuntimeChecks.of(vm.runtime).setEnabled(true);
@@ -259,6 +261,22 @@ describe('H10 programs and goals on the real VM (#3689)', () => {
         expect(code).toContain(from);
         return code.replace(from, to);
     };
+
+    // 1-1 の「うまくいかないとき」に書いた置きちがい。人数も正しくならない
+    test.each([
+        ['above the line (10)', '      @_array_Ninzu_', '      @ji = ""\n      @_array_Ninzu_'],
+        ['inside そうでなければ', '    else\n', '    else\n      @ji = ""\n'],
+    ])(
+        'csv: emptying ji %s loses the people too and is not done',
+        async (where, from, to) => {
+            const start = challenge('csv').setup.code;
+            expect(start).toContain(from);
+            const { shown, satisfied } = await run('csv', [start.replace(from, to)]);
+            expect(shown[0]).toMatch(/^0人 /);
+            expect(satisfied).toBe(false);
+        },
+        30000,
+    );
 
     test('chart: the difference with the chart of the people is not done', async () => {
         const wrong = edited('chart', 'line_chart(@_array_Nodo_)', 'line_chart(@_array_Ninzu_)');

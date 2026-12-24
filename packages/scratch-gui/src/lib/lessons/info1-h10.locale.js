@@ -28,7 +28,7 @@ export const ja = {
     [`${CSV}step2`]: '(11) に ji = "" を入れて、"," のところで ji を空に戻そう。(10) と同じ深さに字下げするよ。',
     [`${CSV}step3`]: '▶ を押して動かそう。4 件目が「30人 1200ppm」と表示されたらできた。',
     [`${CSV}debug1`]:
-        'ji = "" が、もし の中（(10) のすぐ下）にあるか見よう。そうでなければ の中だと、濃度の文字が消えてしまう。',
+        'ji = "" が、もし の中（(10) のすぐ下）にあるか見よう。(10) の上や、そうでなければ の中だと、数に直す前に文字が消えて、人数が 0 などになってしまう。',
     [`${CSV}debug2`]: '"" は、間に空白を入れない空の文字列。" " になっていないか見よう。',
     [`${CSV}quiz.question`]: 'gyo が "28,900" のとき、"," を見つけた時の ji の中身は？',
     [`${CSV}quiz.choice1`]: '"28"',
@@ -123,14 +123,14 @@ export const jaHira = {
         '(11) に ji = "" を いれて、"," の ところで ji を からに もどそう。(10) と おなじ ふかさに じさげするよ。',
     [`${CSV}step3`]: '▶ を おして うごかそう。4 けんめが「30人 1200ppm」と ひょうじされたら できた。',
     [`${CSV}debug1`]:
-        'ji = "" が、もし の なか（(10) の すぐ した）に あるか みよう。そうでなければ の なかだと、のうどの もじが きえて しまう。',
+        'ji = "" が、もし の なか（(10) の すぐ した）に あるか みよう。(10) の うえや、そうでなければ の なかだと、かずに なおす まえに もじが きえて、にんずうが 0 などに なって しまう。',
     [`${CSV}debug2`]: '"" は、あいだに くうはくを いれない からの もじれつ。" " に なっていないか みよう。',
     [`${CSV}quiz.question`]: 'gyo が "28,900" の とき、"," を みつけた ときの ji の なかみは？',
     [`${CSV}quiz.choice1`]: '"28"',
     [`${CSV}quiz.choice2`]: '"900"',
     [`${CSV}quiz.choice3`]: '"28,900"',
     [`${CSV}quiz.explanation`]:
-        '"," の まえまでの 2 と 8 を つなげた "28"。ji を せいすうに なおして にんずうに する。ぶんせきの まえに、データを つかえる かたちに なおす ことを まえしょりと いう。',
+        '"," の まえまでの 2 と 8 を つなげた "28"。整数(ji) で かずに なおして にんずうに する。ぶんせきの まえに、データを つかえる かたちに なおす ことを まえしょりと いう。',
 
     [`${CHART}name`]: 'おれせんグラフで みよう',
     [`${CHART}task`]:
@@ -220,7 +220,7 @@ export const en = {
     [`${CSV}step2`]: 'Put ji = "" in line (11) to empty ji at the ",". Indent it as deep as line (10).',
     [`${CSV}step3`]: 'Press ▶ to run it. When the 4th record shows "30人 1200ppm", you have done it.',
     [`${CSV}debug1`]:
-        'Check that ji = "" is inside もし (right below line (10)). Inside そうでなければ, it erases the characters of the level.',
+        'Check that ji = "" is inside もし (right below line (10)). Above line (10) or inside そうでなければ, it erases the characters before they become a number, so the people come out wrong, such as 0.',
     [`${CSV}debug2`]: '"" is an empty string with no space in it. Check that you did not write " ".',
     [`${CSV}quiz.question`]: 'When gyo is "28,900", what is in ji when "," is found?',
     [`${CSV}quiz.choice1`]: '"28"',
