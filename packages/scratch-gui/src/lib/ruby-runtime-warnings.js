@@ -587,9 +587,10 @@ const isRubyNumber = (value) =>
         : /^\s*[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?\s*$/i.test(String(value));
 
 /**
- * Whether a value is a text of Infinity. A number too big for a Float (`1e400`) is kept in the block and in
- * the variable as the text "Infinity", and the Ruby tab writes that text as the number Infinity, so it is
- * told as a number and not as a string.
+ * Whether a value is a text of Infinity. A number too big for a Float (`1e400`, `Float::INFINITY`) is kept in
+ * the block and in the variable as the text "Infinity". The Ruby tab tells it from the string "Infinity" by a
+ * marker on the block (`@ruby`:number, issue #4718), but the value a block got has no marker, so both are told
+ * as the number: it is what a division has in a program.
  * @param {*} value - The value a block got.
  * @returns {boolean} true if it is a text of Infinity or -Infinity.
  */

@@ -162,6 +162,17 @@ const ExpressionsLiterals = {
         return !this._isTrue(value) && !this._isFalse(value) && this._isNumberOrBlock(value);
     },
 
+    /**
+     * Whether a node is the class Float (`Float`, `::Float`).
+     * @param {?object} node - A node.
+     * @returns {boolean} True if it is.
+     */
+    _isFloatClass(node) {
+        const type = nodeTypeName(node);
+        if (type === 'ConstantReadNode') return node.name === 'Float';
+        return type === 'ConstantPathNode' && node.name === 'Float' && !node.parent;
+    },
+
     visitConstantReadNode(node) {
         const value = {
             scope: null,
@@ -171,6 +182,10 @@ const ExpressionsLiterals = {
     },
 
     visitConstantPathNode(node) {
+        // `Float::INFINITY` is the number that `1e400` is (issue #4718)
+        if (node.name === 'INFINITY' && this._isFloatClass(node.parent)) {
+            return new Primitive('float', Infinity, node);
+        }
         const value = {
             scope: this.visit(node.parent),
             name: node.name,

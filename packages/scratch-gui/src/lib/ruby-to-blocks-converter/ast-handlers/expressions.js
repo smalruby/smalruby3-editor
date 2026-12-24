@@ -471,12 +471,7 @@ const ExpressionHandlers = {
             assignBlock.id,
         );
         if (returnValue) {
-            this._addTextInput(
-                assignBlock,
-                'VALUE',
-                this._isNumber(returnValue) ? returnValue.toString() : returnValue,
-                '0',
-            );
+            this._addTextInput(assignBlock, 'VALUE', this._numberToText(returnValue), '0');
         } else {
             this._addTextInput(assignBlock, 'VALUE', '', '0');
         }
@@ -739,12 +734,7 @@ const ExpressionHandlers = {
             const inputId = procedure.argumentIds[i];
             const arg = i < args.length ? args[i] : procedure.argumentDefaults[i];
             if (this._isNumberOrBlock(arg) || this._isStringOrBlock(arg)) {
-                this._addTextInput(
-                    callBlock,
-                    inputId,
-                    this._isNumber(arg) ? arg.toString() : arg,
-                    procedure.argumentDefaults[i] || '',
-                );
+                this._addTextInput(callBlock, inputId, this._numberToText(arg), procedure.argumentDefaults[i] || '');
             } else if (this._isFalse(arg)) {
                 // boolean false: don't add input (default)
             } else {

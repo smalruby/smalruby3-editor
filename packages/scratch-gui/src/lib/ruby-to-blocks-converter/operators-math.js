@@ -264,7 +264,12 @@ const OperatorsMath = {
         // `-(1)` do (the generator writes `- -1` when the right side of a marked block is a
         // negative number).
         converter.registerOnSend(['variable', 'number', 'block'], '-@', 0, (params) => {
-            const { receiver } = params;
+            const { receiver, node } = params;
+
+            // `-Float::INFINITY` is a number, as `-1` is (issue #4718)
+            if (converter._isNumber(receiver) && globalThis.Math.abs(Number(receiver)) === Infinity) {
+                return new Primitive('float', -Number(receiver), node);
+            }
 
             const block = converter._createBlock('operator_subtract', 'value');
             converter._addNumberInput(block, 'NUM1', 'math_number', 0, '');

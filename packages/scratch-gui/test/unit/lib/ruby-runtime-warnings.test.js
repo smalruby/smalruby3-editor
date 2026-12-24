@@ -431,8 +431,8 @@ describe('describeRubyViolation (C3, C4)', () => {
         }
     });
 
-    // `@q = 1e400` keeps the text "Infinity" in the block and the variable, and the Ruby tab writes it as the
-    // number Infinity: it is a Float of Ruby, not a string (issue #4708).
+    // `@q = 1e400` keeps the text "Infinity" in the block and the variable, and the Ruby tab writes it as
+    // `Float::INFINITY`: it is a Float of Ruby, not a string (issues #4708, #4718).
     test('tells the text of Infinity (1e400) divided by 0 as a decimal, not as a string', () => {
         const event = (left, operation = 'divide', result = left) => ({
             checkId: 'C3',

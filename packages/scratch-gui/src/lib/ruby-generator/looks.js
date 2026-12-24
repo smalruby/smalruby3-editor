@@ -17,6 +17,7 @@ export default function (Generator) {
                 } else if (argument.startsWith("'") && argument.endsWith("'")) {
                     argument = argument.slice(1, -1);
                 }
+                argument = Generator.infinityToCode(argument) || argument;
             }
             return `${methodName}(${argument})\n`;
         }

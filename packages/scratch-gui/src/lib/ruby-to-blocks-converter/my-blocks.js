@@ -180,7 +180,7 @@ const MyBlocksConverter = {
                     !procedure.argumentVariables[i].isBoolean &&
                     (converter._isNumberOrBlock(arg) || converter._isStringOrBlock(arg))
                 ) {
-                    converter._addTextInput(block, argumentId, converter._isNumber(arg) ? arg.toString() : arg, '');
+                    converter._addTextInput(block, argumentId, converter._numberToText(arg), '');
                     return;
                 }
                 throw new RubyToBlocksConverterError(

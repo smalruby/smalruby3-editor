@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the finish stage of the Ruby-to-blocks converter) ===
 import _ from 'lodash';
+import { NUMBER_MARKER_PREFIX } from '../ruby-markers';
 import { messages, getExtensionIdForOpcode } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
 import Primitive from './primitive';
@@ -30,8 +31,35 @@ const Finish = {
         // Create $_symbols_ list if symbols were collected
         this._createSymbolsList();
 
+        this._markInfinityTexts();
+
         // Associate source comments with blocks
         this._associateSourceComments(parseResult, code);
+    },
+
+    /**
+     * Mark the blocks whose text input is a number too big for a Float (`@q = 1e400`), so that the
+     * generator writes `Float::INFINITY` and not the string "Infinity" (issue #4718). The mark is on the
+     * block that has the input: the text itself is saved in an sb3 without its comment. It is put on a
+     * line of its own at the end, after the converters have put their own marks on the block.
+     */
+    _markInfinityTexts() {
+        this._context.infinityTexts.forEach((textId) => {
+            const text = this._context.blocks[textId];
+            const block = text && this._context.blocks[text.parent];
+            if (!block) return;
+            Object.values(block.inputs)
+                .filter((input) => input.block === textId)
+                .forEach((input) => {
+                    const marker = `${NUMBER_MARKER_PREFIX}${input.name}`;
+                    const comment = block.comment && this._context.comments[block.comment];
+                    if (comment) {
+                        comment.text = `${comment.text}\n${marker}`;
+                    } else {
+                        block.comment = this._createComment(marker, block.id);
+                    }
+                });
+        });
     },
 
     /**
@@ -127,8 +155,7 @@ const Finish = {
                 if (this._isValueBlock(item)) {
                     this._addTextInput(addBlock, 'ITEM', item, '');
                 } else {
-                    const val = this._isPrimitive(item) ? item.value : item;
-                    this._addTextInput(addBlock, 'ITEM', String(val), '');
+                    this._addTextInput(addBlock, 'ITEM', this._numberToText(item), '');
                 }
                 addBlocks.push(addBlock);
             });
@@ -154,7 +181,8 @@ const Finish = {
         block.fields = {
             VARIABLE: { name: 'VARIABLE', id: variable.id, value: variable.name, variableType: variable.type },
         };
-        this._addTextInput(block, 'VALUE', String(primitive.value), '0');
+        const value = this._isNumber(primitive) ? this._numberToText(primitive) : String(primitive.value);
+        this._addTextInput(block, 'VALUE', value, '0');
         block.comment = this._createComment(`@ruby:literal:${commentType}`, block.id);
 
         return block;

@@ -314,7 +314,7 @@ export const convertHashSet = function (converter, receiver, keyArg, valueArg) {
     if (converter._isPrimitive(valueArg) && valueArg.type === 'sym') {
         valueItem = converter._symbolToBlock(valueArg.value, valueArg.node);
     } else if (converter._isNumber(valueArg)) {
-        valueItem = converter._isPrimitive(valueArg) ? valueArg.value.toString() : valueArg.toString();
+        valueItem = converter._numberToText(valueArg);
     } else if (converter._isString(valueArg)) {
         valueItem = converter._isPrimitive(valueArg) ? valueArg.value : valueArg;
     } else {
@@ -399,12 +399,7 @@ export const convertHashSet = function (converter, receiver, keyArg, valueArg) {
             },
         },
     });
-    converter._addTextInput(
-        pushValueBlock,
-        'ITEM',
-        converter._isNumber(valueItem) ? valueItem.toString() : valueItem,
-        'thing',
-    );
+    converter._addTextInput(pushValueBlock, 'ITEM', converter._numberToText(valueItem), 'thing');
     pushValueBlock.comment = converter._createComment('@ruby:hash:set:push:value', pushValueBlock.id);
 
     return converter._linkBlocks([deleteValuesBlock, deleteKeysBlock, pushKeyBlock, pushValueBlock]);
