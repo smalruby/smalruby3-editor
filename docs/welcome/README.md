@@ -188,7 +188,7 @@ GTM・GA4 の設定は [`docs/analytics/README.md`](../analytics/README.md)。GA
 - SEO メタ + Open Graph + Twitter Card 設定済み
 - セクション構成: Hero → 機能紹介 → 統計 → CTA → **共有** → Footer
 - 共有セクション: QR コード（PC: 左、SP: 上）と X / LINE / Facebook / メールの共有ボタン
-- 幅 320px の画面まで横にはみ出さない。360px より狭い画面では、ブロックと Ruby の見本の余白と文字を少し詰め、いちばん長いコードの行も欠けないようにする（`test/integration/about-page-narrow-width.test.js` で確かめる）
+- 幅 320px の画面まで横にはみ出さない。360px より狭い画面では、ブロックと Ruby の見本の余白と文字を少し詰め、いちばん長いコードの行も欠けないようにする。カードの絵は高さを絵の縦横の比に合わせ、左右が切れないようにする（`test/integration/about-page-narrow-width.test.js` で確かめる）
 
 ## 関連ドキュメント
 
