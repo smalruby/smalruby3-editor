@@ -21,6 +21,16 @@ const findSupportedLocale = (supportedLocales, candidate) => {
 };
 // === Smalruby: End of case-insensitive locale matching ===
 
+// === Smalruby: Start of English editor entry ===
+/**
+ * Whether the page is the English page of the editor: `/en/` (or `/en/index.html`), also under the folder of a
+ * branch preview (`/<slug>/en/`).
+ * @param {string} pathname The path of the page (`location.pathname`).
+ * @returns {boolean} true on the English page
+ */
+const isEnglishEditorPath = pathname => /\/en(\/(index\.html)?)?$/.test(pathname || '');
+// === Smalruby: End of English editor entry ===
+
 /**
  * look for language setting in the browser. Check against supported locales.
  * If there's a parameter in the URL, override the browser setting
@@ -38,6 +48,14 @@ const detectLocale = supportedLocales => {
         locale = browserMatch;
     }
     // === Smalruby: End of case-insensitive locale matching ===
+
+    // === Smalruby: Start of English editor entry ===
+    // The English page of the editor (`/en/`, docs/seo/README.md) shows English unless `?locale=` says otherwise,
+    // even when the browser is Japanese.
+    if (isEnglishEditorPath(location.pathname)) {
+        locale = 'en';
+    }
+    // === Smalruby: End of English editor entry ===
 
     const queryParams = queryString.parse(location.search);
     // Flatten potential arrays and remove falsy values

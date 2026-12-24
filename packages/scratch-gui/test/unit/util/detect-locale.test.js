@@ -134,3 +134,43 @@ describe('detectLocale with mixed-case supported locales', () => {
     });
 });
 // === Smalruby: End of case-insensitive locale matching ===
+
+// === Smalruby: Start of English editor entry ===
+describe('detectLocale on the English editor (/en/)', () => {
+    const smalrubyLocales = ['en', 'ja', 'ja-Hira'];
+
+    afterEach(() => {
+        mockWindowLocation.pathname = '/';
+        mockWindowLocation.search = '';
+    });
+
+    test.each([
+        ['/en/'],
+        ['/en/index.html'],
+        ['/my-branch/en/'],
+        ['/en'],
+    ])('shows English at %s even when the browser is Japanese', (pathname) => {
+        mockWindowLocation.pathname = pathname;
+        mockWindowLocation.search = '';
+        mockWindowNavigator.language = 'ja-JP';
+        expect(detectLocale(smalrubyLocales)).toEqual('en');
+    });
+
+    test('still follows ?locale= on /en/', () => {
+        mockWindowLocation.pathname = '/en/';
+        mockWindowLocation.search = '?locale=ja';
+        mockWindowNavigator.language = 'en-US';
+        expect(detectLocale(smalrubyLocales)).toEqual('ja');
+    });
+
+    test.each([['/'], ['/index.html'], ['/english/'], ['/en/foo/']])(
+        'follows the browser at %s',
+        (pathname) => {
+            mockWindowLocation.pathname = pathname;
+            mockWindowLocation.search = '';
+            mockWindowNavigator.language = 'ja-JP';
+            expect(detectLocale(smalrubyLocales)).toEqual('ja');
+        },
+    );
+});
+// === Smalruby: End of English editor entry ===

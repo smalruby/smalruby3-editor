@@ -117,6 +117,8 @@ export default {
     'gui.studuinoWrite.ready': 'Connect Studuino with the USB cable and press Write.',
     'gui.studuinoWrite.noWebSerial': 'This browser can not write to Studuino. Use Chrome or Edge.',
     'gui.studuinoWrite.writeFailed': 'Could not write to Studuino. Check the USB cable and try again.',
+    'gui.studuinoWrite.portBusy':
+        'Studuino is in use somewhere else. Unplug the USB cable, plug it in again, and write again.',
     'gui.studuinoWrite.aborted':
         'Stopped. Write again, or write back the firmware to use Studuino from the computer.',
     'gui.studuinoWrite.done': 'Done! Unplug the USB cable and connect the battery to run the program.',
@@ -2193,10 +2195,11 @@ export default {
         'A new version of Smalruby is available. Press "OK" to update now, or "Cancel" to update later.',
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
-    'gui.extensionButton.dnclExtensionConfirm':
-        'While you write in the Japanese tab, the extensions other than the console and Smalruby Koshien, and some blocks, are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
+    'gui.dnclModeNotice.exitConfirm':
+        'Use the blocks and extensions that cannot be written in Japanese too?\n(They are restricted again when you go back to the Japanese tab.)',
+    'gui.dnclModeNotice.exitCancel': 'Cancel',
     'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
     'gui.dnclCodeTabProblem.headingMany':
         'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
@@ -2736,6 +2739,25 @@ export default {
     'gui.classroom.stream.submitCurrent': 'Submit this work',
     'gui.commandList.category.music': 'Music',
     'gui.commandList.category.pen': 'Pen',
+    'gui.googleAdminPolicyNotice.title': 'For teachers',
+    'gui.googleAdminPolicyNotice.student': 'Students: please show this screen to your teacher.',
+    'gui.googleAdminPolicyNotice.lead': "Your school's Google account is restricted from using Smalruby right now.",
+    'gui.googleAdminPolicyNotice.benefit':
+        "If your school's Google Workspace administrator allows Smalruby to access it, you can use more of Smalruby (saving to and loading from Google Drive, and Google Classroom).",
+    'gui.googleAdminPolicyNotice.ask':
+        'If you use Smalruby at school, please send the following to your administrator and ask them to allow access.',
+    'gui.googleAdminPolicyNotice.info': 'Information for the administrator',
+    'gui.googleAdminPolicyNotice.copy': 'Copy',
+    'gui.googleAdminPolicyNotice.copied': 'Copied',
+    'gui.googleAdminPolicyNotice.copyFailed': 'Could not copy. Please select the text and copy it.',
+    'gui.googleAdminPolicyNotice.close': 'Close',
+    'gui.googleAdminPolicyNotice.request': 'Please allow Smalruby to access our school Google Workspace accounts.',
+    'gui.googleAdminPolicyNotice.appName': 'App name: Smalruby',
+    'gui.googleAdminPolicyNotice.url': 'URL: {url}',
+    'gui.googleAdminPolicyNotice.clientId': 'Client ID: {clientId}',
+    'gui.googleAdminPolicyNotice.scopes': 'Scopes:',
+    'gui.googleAdminPolicyNotice.steps':
+        'Admin console: Security → Access and data control → API controls → App access control: mark the app with the client ID above as "Trusted"',
     'gui.googleAuthError.adminPolicy':
         'Your school (or organization) does not allow Smalruby to use this Google account. Please ask the administrator to allow Smalruby.',
     'gui.googleAuthError.popupBlocked':

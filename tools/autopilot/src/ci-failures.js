@@ -36,6 +36,7 @@ const STEP_REPRO_RULES = [
     { re: /^Lint$/, command: 'bin/lint-changed' },
     { re: /^Check secrets and education content$/, command: 'npm run lint:secrets' },
     { re: /^Check rule paths$/, command: 'npm run lint:rules' },
+    { re: /^Check guide pages against their sources$/, command: 'npm run lint:guide' },
     { re: /^Run scratch-vm Unit Tests$/, command: 'cd packages/scratch-vm && npm exec tap -- <変えたファイルのテスト> --disable-coverage' },
     { re: /^Run scratch-vm Integration Tests$/, command: 'cd packages/scratch-vm && npm exec tap -- <関係する test/integration のファイル> --disable-coverage' },
     { re: /^Run ja-notation Unit Tests$/, command: 'cd packages/ja-notation && node --test' },

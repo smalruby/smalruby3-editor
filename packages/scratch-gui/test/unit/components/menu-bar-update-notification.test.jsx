@@ -1,10 +1,11 @@
 import VM from '@smalruby/scratch-vm';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import MenuBar from '../../../src/components/menu-bar/menu-bar';
+import { UpdateNotificationSlot } from '../../../src/components/update-notification/update-notification.jsx';
 import { PLATFORM } from '../../../src/lib/platform';
 import { DEFAULT_MODE } from '../../../src/lib/settings/color-mode';
 import { lessonModeInitialState } from '../../../src/reducers/lesson-mode';
@@ -71,10 +72,12 @@ const buildStore = ({ classroom = {}, projectChanged = false } = {}) =>
         },
     });
 
+// The label is shown in the slot after the tabs (gui.jsx), not in the menu bar.
 const ui = (store) => (
     <IntlProvider locale="en" messages={{}}>
         <Provider store={store}>
             <MenuBar />
+            <UpdateNotificationSlot />
         </Provider>
     </IntlProvider>
 );
@@ -152,5 +155,38 @@ describe('MenuBar version update notification in a class or while a teacher is l
         expect(queryByText(UPDATE_TEXT)).toBeFalsy();
         rerender(ui(buildStore()));
         expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+    });
+});
+
+describe('the place of the version update notification', () => {
+    beforeEach(() => {
+        onUpdateAvailable = null;
+        mockIsClassHours.mockReturnValue(false);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test('is in the slot after the tabs, so it does not cover the menus', () => {
+        const { getByTestId, getByRole } = render(ui(buildStore()));
+        findUpdate();
+        const label = getByTestId('update-notification');
+        expect(getByTestId('update-notification-slot').contains(label)).toBe(true);
+        expect(getByRole('banner').contains(label)).toBe(false);
+    });
+
+    test('keeps the slot empty when there is no newer version', () => {
+        const { getByTestId } = render(ui(buildStore()));
+        expect(getByTestId('update-notification-slot').childElementCount).toBe(0);
+    });
+
+    test('asks before the reload when the label is pressed, and goes away on cancel', () => {
+        const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+        const { getByTestId, queryByTestId } = render(ui(buildStore()));
+        findUpdate();
+        fireEvent.click(getByTestId('update-notification'));
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(queryByTestId('update-notification')).toBeNull();
     });
 });

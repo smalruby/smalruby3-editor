@@ -57,7 +57,17 @@ import {
  */
 const cleanRuby = (text) => (text.startsWith('\n') ? dedent(text) : text).trim();
 
-const makeTarget = (stage) => (stage ? makeStageTarget() : makeSpriteTarget());
+/**
+ * Make a target, in a work with the console extension when `consoleLoaded` is true (`puts` / `gets`
+ * are the console there, issue #2378).
+ * @param {{stage: boolean, consoleLoaded: ?boolean}} options - What to make.
+ * @returns {object} The target, its stage and its runtime.
+ */
+const makeTarget = ({ stage, consoleLoaded }) => {
+    const made = stage ? makeStageTarget() : makeSpriteTarget();
+    if (consoleLoaded) made.runtime._blockInfo = [{ id: 'smalrubyConsole' }];
+    return made;
+};
 
 /**
  * Generate Ruby from the notation of blocks.
@@ -65,8 +75,8 @@ const makeTarget = (stage) => (stage ? makeStageTarget() : makeSpriteTarget());
  * @param {{version: string, stage: boolean}} options - The Ruby version and whether the blocks are the stage's.
  * @returns {string} The generated Ruby, trimmed.
  */
-const blocksToRuby = (blocks, { version, stage }) => {
-    const { target, stage: stageTarget } = makeTarget(stage);
+const blocksToRuby = (blocks, { version, ...options }) => {
+    const { target, stage: stageTarget } = makeTarget(options);
     setupRubyGenerator();
     buildBlocks(blocks, target, stageTarget);
     RubyGenerator.currentTarget = target;
@@ -79,8 +89,8 @@ const blocksToRuby = (blocks, { version, stage }) => {
  * @param {{version: string, stage: boolean}} options - The Ruby version and whether the code is the stage's.
  * @returns {Promise<object>} The blocks, as `readBlocks` returns them.
  */
-const rubyToBlocks = async (ruby, { version, stage }) => {
-    const { target, stage: stageTarget, runtime } = makeTarget(stage);
+const rubyToBlocks = async (ruby, { version, ...options }) => {
+    const { target, stage: stageTarget, runtime } = makeTarget(options);
     setupRubyGenerator();
     const converter = makeConverter(target, runtime, { version });
     const ok = await converter.targetCodeToBlocks(target, ruby);
@@ -112,7 +122,7 @@ const jaToRuby = (ja) => {
  */
 const blocksToJa = (blocks, options) => {
     const ruby = blocksToRuby(blocks, options);
-    const { dncl, errors } = rubyToDncl(ruby);
+    const { dncl, errors } = rubyToDncl(ruby, makeTarget(options).target);
     if (errors.length > 0) {
         throw new Error(`Ruby could not be written in Japanese:\n${ruby}\nerrors: ${JSON.stringify(errors)}`);
     }
@@ -149,7 +159,7 @@ const defineRowTests = (row, ruby, opts) => {
     }
     if (!row.only) {
         test('roundTrip', async () => {
-            const { target, runtime } = makeTarget(opts.stage);
+            const { target, runtime } = makeTarget(opts);
             setupRubyGenerator();
             const converter = makeConverter(target, runtime, { version: opts.version });
             expect(await rubyToBlocksToRuby(converter, target, ruby)).toBe(ruby);
@@ -163,13 +173,15 @@ const defineRowTests = (row, ruby, opts) => {
  * @param {Array<{blocks: string, ruby: string, ja?: string, only?: string, jaOnly?: string, name?: string,
  *     versions?: Array<string>}>} rows
  *     - The rows.
- * @param {{versions?: Array<string>, version?: string, stage?: boolean}} [options] - The Ruby
+ * @param {{versions?: Array<string>, version?: string, stage?: boolean, consoleLoaded?: boolean}} [options] - The Ruby
  *     versions to run every row with (default `['2']`; `version: '1'` is the same as `versions: ['1']`)
- *     and whether the code belongs to the stage (default a sprite).
+ *     and whether the code belongs to the stage (default a sprite), and whether the work has the
+ *     console extension (default false).
  */
 const defineBlockRubyTable = (name, rows, options = {}) => {
     const tableVersions = options.versions || [options.version || '2'];
     const stage = options.stage === true;
+    const consoleLoaded = options.consoleLoaded === true;
     describe(name, () => {
         rows.forEach((row, i) => {
             if (row.only && row.only !== 'toRuby' && row.only !== 'toBlocks') {
@@ -183,7 +195,7 @@ const defineBlockRubyTable = (name, rows, options = {}) => {
             const versions = row.versions || tableVersions;
             describe(rowName, () => {
                 versions.forEach((version) => {
-                    const opts = { version: String(version), stage };
+                    const opts = { version: String(version), stage, consoleLoaded };
                     if (versions.length > 1) {
                         describe(`v${version}`, () => defineRowTests(row, ruby, opts));
                     } else {

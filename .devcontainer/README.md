@@ -44,6 +44,12 @@ cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/comp
   `compose.mounts.yml` に `read_only: true` で書く。`bin/devc` は控えに `mounts`・`runArgs`・`capAdd`・`privileged` などがあれば止まる。
 - features の版を固定したいときは、控えの隣に `devcontainer-lock.json` を置く（あれば `--frozen-lockfile` で使う）。
 - 控え・`compose.mounts.yml`・lockfile を変えたら、`bin/devc up --rebuild` で作り直す（`bin/devc up` が知らせる）。
+  `bin/devc up` は、コンテナを作ったときの設定の指紋（`~/.config/smalruby-devcontainer/state/`）と比べて知らせる。
+  指紋は compose.yml・Dockerfile・控え・`compose.mounts.yml` の**行全体のコメントと空行を除いた中身**と lockfile から作るので、
+  コメントだけの変更では作り直しを求めない（作り直すと `/root` の中身が消えるため）。Dockerfile の `# syntax=` などの指示・
+  heredoc の中・YAML の複数行の文字列の中の `#` は中身として数える。
+  指紋は `devcontainer up` のあと（最初の up で lockfile ができたあと）に保存する。前の計算（ファイルを丸ごと）の指紋が残っていても、
+  その版からの差がコメントと空行だけなら、新しい指紋に書きかえて進む。
 - VS Code Dev Containers で開くときは、共有の checkout の `.devcontainer/devcontainer.json`（`.gitignore` 対象）に同じものを置く。
 
 ### 3. コンテナに渡すトークン（公開リポジトリを読むだけ）
@@ -84,7 +90,8 @@ bin/devc up --enter        # 確かめてから起動し、tmux の work セッ�
 bin/devc up                # 起動だけ
 bin/devc up --rebuild      # app のコンテナを作り直す（Dockerfile・features・控え・compose.mounts.yml を変えたとき）
 bin/devc enter             # 起動済みで、入るだけ（別の端末から入っていれば何もしない。もう 1 つ入るときは --force）
-bin/devc status            # コンテナとトンネルの様子
+bin/devc exec -- <cmd...>  # 入らずに、/app でコマンドを 1 つ流す（GH_TOKEN を名前だけで渡す。終了コードを返す。動いていなければ止まる）
+bin/devc status            # コンテナとトンネルの様子（トンネルの pid は ~/.config/smalruby-devcontainer/state/。ファイルが無くても動いているトンネルを探す）
 bin/devc tunnel            # ポートのトンネルだけを起動し直す
 bin/devc stop              # 止める（トンネルも止める）
 bin/devc down              # コンテナとネットワークを消す（external の named volume は残る）
@@ -110,9 +117,8 @@ bin/devc check             # 確かめだけ（止めない・起動しない）
 
 1. **tmux セットアップ**: `tmux.conf` を `~/.tmux.conf` にインストールし、tpm
    (TMUX Plugin Manager) とプラグイン (tmux-sensible) を git clone する
-2. **SSH ログイン時の tmux 自動アタッチ**: `~/.bash_profile` に追記。SSH で対話的に入ったときに
-   `work` セッションへ入る (`tmux new-session -A -s work`)。端末の無い実行には干渉しない。
-   `bin/devc enter` は SSH を使わず、`docker exec` で直接 `work` セッションに入る
+2. **以前の tmux 自動アタッチを消す**: 以前 `~/.bash_profile` に書いていた、SSH で入ったときに `work` セッションへ入る設定が
+   残っていれば消す。`bin/devc enter` は SSH を使わず、`docker exec` で直接 `work` セッションに入る
 3. **git クレデンシャル**: 設定しない。push は Bot（`bin/bot-git` が自分のヘルパーを注入する）だけで行う。
    `GH_TOKEN` は読むだけのトークンなので、素の `git push` は失敗する
 4. **プロキシだけを出口にする構成に合わせる**: git の ssh の URL（`git@github.com:`・`ssh://git@github.com/`）を
@@ -295,7 +301,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 
 コンテナの中からは試せないので、最初に `bin/devc up` するときに人間が確かめる。
 
-- [ ] `bin/devc up` が compose の形で通る（features の claude-code・github-cli が入る。`compose.yml` の app は Dockerfile の `base` の段で止める＝下記「なぜ以前は docker-compose を使わなかったか」）
+- [ ] `bin/devc up` が compose の形で通る（features の claude-code・github-cli が入る。`compose.yml` の app は Dockerfile の `base` の段で止める＝下記「compose の app を Dockerfile の `base` の段で止める理由」）
 - [ ] named volume（`node_modules` など）がこれまでのものとして見える（`ls /app/node_modules | head`）
 - [ ] ホストの `localhost:8601`（dev server）・`localhost:8787`（autopilot のモニター）に転送される（`bin/devc status` でトンネルが running）
 - [ ] `bin/devc enter` で tmux の `work` セッションに入り、`claude` が動く。Remote Control で別の端末からつながる
@@ -326,7 +332,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 | | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
 | | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
 | | `host.docker.internal` と、`app` のネットワークのゲートウェイ（80・8931 番）に届かない |
-| | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切るか 403）、`https://api.github.com/zen` は通る |
+| | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切る・curl の 56、か 403）、`https://api.github.com/zen` は通る。起動の直後はプロキシがまだ 3128 番を開いていないことがあるので、答えるまで待つ（上限 30 秒・`--proxy-wait`）。プロキシにつながらない（curl の 5・6・7・28）だけのときは「拒んだ」と数えず NG |
 | | `SSH_AUTH_SOCK` が無く、`ssh-add -l` が何も返さない。`/tmp` に生きているエージェントのソケットが無い |
 
 - `bin/devc enter` は SSH を使わない（`docker exec`）ので、ホストの SSH エージェントはコンテナへ渡らない。
@@ -461,8 +467,8 @@ bin/host-test reset                               # volume を消して初めか
 
 | 守ること | しくみ |
 |---|---|
-| 共有の checkout では動かさない（T14） | 起動したディレクトリが docker のコンテナのマウント元か、devpod の workspace の置き場なら止まる。目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、目印を置かれうる）。repo の root は git を呼ばずに探し、確かめるまで git を呼ばない。そのあとの git も `core.fsmonitor` と hooks を使わない |
-| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD_COMPOSE_PROJECT_NAME`・`REMOTE_CONTAINERS` があれば止まる |
+| 共有の checkout では動かさない（T14） | 起動したディレクトリが docker のコンテナのマウント元か、dev container の workspace の置き場なら止まる。目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、目印を置かれうる）。repo の root は git を呼ばずに探し、確かめるまで git を呼ばない。そのあとの git も `core.fsmonitor` と hooks を使わない |
+| コンテナの中では動かさない | `/.dockerenv`・`REMOTE_CONTAINERS` があれば止まる |
 | テストからホスト用の clone を書きかえられない | ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、まだ追っていない新しいファイル）を tar で写して、volume `smalruby3-editor-host_work` に置く。`.git`・`.env`・gitignore したものは写さない |
 | コンテナと node_modules を共有しない | node_modules と npm のキャッシュは `smalruby3-editor-host_work`・`smalruby3-editor-host_npm` に置く。開発用のコンテナと `docker compose`（`smalruby3-editor_smalruby3-editor_*`）の volume は使わない |
 | 外への通信を最小にする | 外へ出るのは `npm ci`（と scratch-gui の prepare の取得）だけ。テストと lint は `--network none` で流す |
@@ -527,6 +533,8 @@ tmux source-file ~/.tmux.conf   # または prefix r
 autopilot の daemon は古い値のままなので、新しいウィンドウで起動し直す
 （Claude は `claude --continue` で会話を引き継げる）。コンテナごと替えたいときは
 `bin/devc stop` → `bin/devc up` でもよい（中のプロセスは全部止まる）。
+`bin/devc exec -- <cmd>` も、そのたびにトークンのファイルを読んで新しい値を渡す
+（`bin/devc exec -- gh auth status` で、新しい PAT が渡るかを入らずに確かめられる）。
 
 ## マウント解説
 
@@ -579,7 +587,6 @@ Claude は自動アップデートしない。version 固定は IDE 側で featu
 
 利用の計測も送らない（`containerEnv` の **`DISABLE_TELEMETRY=1`**（Claude Code）・**`GH_TELEMETRY=0`**（gh））。
 宛先（datadoghq・`cafe.github.com`）は外への通信を絞るプロキシの許可の一覧に無く、送ると拒否のログが埋まる。
-devpod で動かす人向けに、コンテナの中の devpod の agent の計測（`analytics.loft.rocks`）を **`DEVPOD_DISABLE_TELEMETRY=true`** で止めている（`bin/devc` では使わない）。
 infra の worker が `cdk synth` を流すときの CDK の CLI の計測は **`CDK_DISABLE_CLI_TELEMETRY=true`** で、お知らせの取得
 （`cli.cdk.dev-tools.aws.dev`）は `post-create.sh` が書く `~/.cdk.json`（`notices: false`）で止める。
 herdr（autopilot の worker の端末）の版の確認とエージェントの判定の取得（`herdr.dev`）は、`post-create.sh` が書く
@@ -660,31 +667,17 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 このプロジェクトの memory (`~/.claude/projects/<host slug>/memory/`) はホスト側スラッグがユーザーのパスに依存するため、`initialize.sh` がホスト側に
 **`~/.claude/projects/-app` → `~/.claude/projects/<host slug>`** のシンボリックリンクを作成する。コンテナ内では workspace=`/app` のため slug=`-app` で固定され、リンク経由で同じ memory を読み書きできる。他のマシンや他の worktree に切り替えても、`initialize.sh` がそのときの host slug にリンクを張り直す。
 
-## なぜ以前は docker-compose を使わなかったか
+## compose の app を Dockerfile の `base` の段で止める理由
 
-> いまは、外への規則をコンテナの外に置くために compose の形（`compose.yml`）に戻した（EPIC #2957）。下の 1〜3 への手当て:
-> 1 は原因が分かったので、`compose.yml` の app を Dockerfile の `base` の段で止めて避ける（下の 1 の説明）。2 は `app` が ports を公開しないので起きない。
-> 3 は `compose.yml` を共通にし、個人の差は `devcontainer.json`（`mounts` など）に置く。
+`compose.yml` の app は、Dockerfile の `base` の段（`target: base`）で止める。`COPY entrypoint.sh` は最後の段（`app`）に分けてある。
 
-過去のリビジョンでは `dockerComposeFile` 形式で `app` サービスを共有していたが、以下の問題があり Dockerfile-only に移行した:
-
-1. **devpod での features 失敗**: `dockerComposeFile` + `features` の組み合わせで devpod が Dockerfile-with-features の build context を壊し、`COPY entrypoint.sh` が "not found" で失敗。
-   原因: devpod は features を足した Dockerfile の build context を、compose のサービスの `build.context` ではなく、
-   `devcontainer.json` の `context`（`build.context`）から決め、どちらも無ければ `devcontainer.json` のあるディレクトリ（`.devcontainer/`）にする
-   （devpod の `GetContextPath` と `extendedDockerComposeBuild`）。`dockerFile`・`build.dockerfile` を書くと Dockerfile の形と見なされるので、
-   `devcontainer.json` に `"context": ".."` を書けばリポジトリ直下にできるが、`.dockerignore` が無いので、build のたびに
-   リポジトリ全体（`.env`・`notes/`・`tmp/` を含む）を builder に送ることになる。そこで、Dockerfile の `COPY entrypoint.sh` を
-   最後の段（`app`）に分け、`compose.yml` の app は `target: base` でその手前で止める（compose の形は entrypoint を上書きするので
-   entrypoint.sh は要らない。`docker compose run app` の旧ワークフローは最後の段を使うので変わらない）。
-   **`base` の段では、リポジトリのファイルを COPY・ADD しない**（`scripts/devcontainer-proxy-config.test.mjs` が見張る）。
-   公式の devcontainer CLI は、もとの context を残したまま features を別の名前付きの context で渡すので、これは devpod だけの動き
-2. **port 衝突**: 通常 `docker compose up app` と devcontainer 用 compose が同時に host port 8601 を取り合い、後発の network attach が失敗 → DNS 孤立
-3. **個人別の override 困難**: compose の override 構文 (`docker-compose.local.yml`) は便利だが、devcontainer.json 自体の個人別カスタマイズには使えない
-
-Dockerfile-only にすることで:
-- devpod でも features (claude-code, github-cli) がそのまま動く
-- 通常 compose とは独立した volume / network のため衝突が起きない (named volume だけは共有して deps を再利用)
-- `.devcontainer/devcontainer.json` 自体を `.gitignore` 対象にして個人別に編集できる
+- features を足した Dockerfile の build context を、compose のサービスの `build.context` ではなく `.devcontainer/` にする起動の道具がある。
+  そのとき `COPY entrypoint.sh` が "not found" で失敗する。`devcontainer.json` に `"context": ".."` を書けば避けられるが、
+  `.dockerignore` が無いので、build のたびにリポジトリ全体（`.env`・`notes/`・`tmp/` を含む）を builder に送ることになる。
+- compose の形は entrypoint を上書きするので、entrypoint.sh は要らない。`docker compose run app` の旧ワークフローは最後の段を使うので変わらない。
+- **`base` の段では、リポジトリのファイルを COPY・ADD しない**（`scripts/devcontainer-proxy-config.test.mjs` が見張る）。
+- 開発用のコンテナは ports を公開しないので、`docker compose up app` と 8601 を取り合わない。個人の差は、ホストの控え
+  （`devcontainer.json`・`compose.mounts.yml`）に置き、`compose.yml` は共通にする。
 
 通常開発で `docker compose` を使い続けたい人は、本ディレクトリを無視して従来通り `docker compose run --rm app ...` 等を使えば良い。
 
