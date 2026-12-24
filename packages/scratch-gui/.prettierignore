@@ -623,6 +623,7 @@ test/integration/*
 !test/integration/dncl-keep-error-text.test.js
 !test/integration/dncl-empty-target.test.js
 !test/integration/dncl-window-resize.test.js
+!test/integration/dncl-trace-beside-editor.test.js
 !test/integration/dncl-problem-form.test.js
 !test/integration/dncl-settings-pattern.test.js
 !test/integration/dncl-typing-indent.test.js

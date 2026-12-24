@@ -141,6 +141,17 @@
 エディタの右に半分ずつ）。実行したあとに、変数の値の変化を、共通テストの「手で埋める表」の形で見せる。
 書くモードに戻っても出したまま（エディタの高さを変えない）。
 
+スマホで並べているあいだは、エディタの文字を小さく（12px）し、左の幅も詰めて、プログラムの行を横に送らずに読めるようにする
+（`dncl-editor-beside-trace.js`。値は [`../design-system/code-tab.md`](../design-system/code-tab.md) の「スマホ（横向き）」）。
+
+- 小さくするのは、文字の大きさが既定（16px）のときだけ。拡大 / 縮小のボタンで選んだ大きさは変えない。ボタンは、見えている大きさ（12px）の次へ進む。
+- 並べているあいだにボタンで 16px にしたときも、16px のままにする。この区別はブラウザに覚えさせないので、ページを開き直すと 12px から始まる。「元に戻す」（`ruby-zoom-reset`）は 12px に戻す。
+- スイッチを切ると 16px に戻る。PC・iPad の幅では変わらない。
+- もっと小さいスマホ（667×375 など）や、字下げの深い長い行では、右の端が切れることがある。そのときは横に送って読む。
+
+![スマホの横向きのトレース（左にエディタ、右にトレース）](screenshots/0117-trace-mobile-844x390.png)
+
+
 - **行**（`dncl-trace-row`）: 繰り返しのあるプログラムは、**繰り返しの 1 回ごとに 1 行**（左の列は「回」）。
   1 回めの前の値は「はじめ」、繰り返しを抜けたあとは「おわり」の行。値はその回の終わりの値。ただし繰り返しの見出しの行
   （`i を 0 から … 繰り返す:`）が変えた値（はじめの値と、回の終わりに足す分）は**次の行**に入れるので、`i` はその回の値になる。
@@ -576,6 +587,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-editor-beside-trace.js` — スマホでトレースの横に並べたエディタの文字の大きさ（`editorFontSize`）・拡大 / 縮小の次の大きさ（`zoomedFontSize`）・折りたたみの印の欄（`editorShowFoldingControls`）を決める純粋関数
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
@@ -1130,6 +1142,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-trace-beside-editor.test.js`（844×390 でトレースの横のエディタの行が切れないこと・スイッチとズームのボタンでの文字の大きさ）
 
 ## 関連ドキュメント
 

@@ -145,7 +145,6 @@ import RubyDownloader from './ruby-downloader.jsx';
 import { applyAutoCorrection } from './ruby-tab/auto-correct-apply';
 import { insertCommandInEditor, registerBlankTab } from './ruby-tab/command-list-monaco';
 import {
-    FONT_SIZES,
     DEFAULT_FONT_SIZE,
     FURIGANA_ENABLED_KEY,
     AUTO_CORRECT_ENABLED_KEY,
@@ -159,6 +158,7 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
+import { editorFontSize, editorShowFoldingControls, zoomedFontSize } from './ruby-tab/dncl-editor-beside-trace';
 import {
     japaneseScriptsToRun,
     japaneseGreenFlagRun,
@@ -993,21 +993,30 @@ const RubyTab = (props) => {
         if (blankTabRef.current) blankTabRef.current.refresh();
     }, [dnclMode]);
 
-    const handleZoomIn = useCallback(() => {
-        const currentSize = rubyCode.fontSize || DEFAULT_FONT_SIZE;
-        const nextSize = FONT_SIZES.find((s) => s > currentSize);
-        if (nextSize) onFontSizeChange(nextSize);
-    }, [rubyCode.fontSize, onFontSizeChange]);
+    // Beside the trace on a phone, the letters are smaller unless the user chose a size
+    // (dncl-editor-beside-trace.js). The zoom buttons go on from the size shown.
+    const traceBesideEditor = traceShown && narrowScreen;
+    const [defaultSizeChosen, setDefaultSizeChosen] = useState(false);
+    const shownFontSize = editorFontSize({
+        besideTrace: traceBesideEditor,
+        fontSize: rubyCode.fontSize,
+        defaultSizeChosen,
+    });
 
-    const handleZoomOut = useCallback(() => {
-        const currentSize = rubyCode.fontSize || DEFAULT_FONT_SIZE;
-        const prevSize = FONT_SIZES.slice()
-            .reverse()
-            .find((s) => s < currentSize);
-        if (prevSize) onFontSizeChange(prevSize);
-    }, [rubyCode.fontSize, onFontSizeChange]);
+    const handleZoom = useCallback(
+        (direction) => {
+            const nextSize = zoomedFontSize(shownFontSize, direction);
+            if (!nextSize) return;
+            setDefaultSizeChosen(traceBesideEditor && nextSize === DEFAULT_FONT_SIZE);
+            onFontSizeChange(nextSize);
+        },
+        [shownFontSize, traceBesideEditor, onFontSizeChange],
+    );
+    const handleZoomIn = useCallback(() => handleZoom(1), [handleZoom]);
+    const handleZoomOut = useCallback(() => handleZoom(-1), [handleZoom]);
 
     const handleZoomReset = useCallback(() => {
+        setDefaultSizeChosen(false);
         onFontSizeChange(DEFAULT_FONT_SIZE);
     }, [onFontSizeChange]);
 
@@ -2992,7 +3001,7 @@ const RubyTab = (props) => {
 
     // --- Render ---
 
-    const { code, fontSize } = rubyCode;
+    const { code } = rubyCode;
 
     return (
         <>
@@ -3081,7 +3090,7 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
                         [styles.editorWrapperWithTrace]: traceShown && !narrowScreen,
-                        [styles.editorWrapperWithTraceBeside]: traceShown && narrowScreen,
+                        [styles.editorWrapperWithTraceBeside]: traceBesideEditor,
                     })}
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
@@ -3094,7 +3103,7 @@ const RubyTab = (props) => {
                         onMount={handleEditorDidMount}
                         onChange={handleEditorChange}
                         options={{
-                            fontSize: fontSize || DEFAULT_FONT_SIZE,
+                            fontSize: shownFontSize,
                             fontFamily: 'Monaco, Menlo, Consolas, "source-code-pro", monospace',
                             minimap: { enabled: false },
                             // The problem form of the Japanese mode shows no dots for the
@@ -3106,6 +3115,7 @@ const RubyTab = (props) => {
                             // Room right of the line numbers for the badges of the run counts, kept in
                             // the write mode too so the text does not move (docs/design-system/code-tab.md).
                             lineDecorationsWidth: dnclMode && runCountsShown ? RUN_COUNTS_DECORATIONS_WIDTH : 10,
+                            showFoldingControls: editorShowFoldingControls(traceBesideEditor),
                             scrollBeyondLastLine: true,
                             // The Japanese tab writes the standard form indented 4 spaces (as
                             // ja-notation and the snippets write it), so Enter after `:` and Tab
