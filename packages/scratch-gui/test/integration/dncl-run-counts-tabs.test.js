@@ -162,6 +162,32 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
         expect(await readRun(driver)).toEqual(before);
     });
 
+    test('the badges and the table stay when the Japanese tab is left at once and opened again', async () => {
+        await startWithProgram(driver);
+        await run(driver);
+        const before = await readRun(driver);
+        expect(before.badges).toHaveLength(6);
+
+        await openOtherTab(driver, CODE_TAB);
+        // Left before the editor is told the program is written in Ruby for a moment, and opened again.
+        await driver.executeAsyncScript(`
+            const done = arguments[0];
+            const wait = () => new Promise(resolve => setTimeout(resolve, 0));
+            const openJapanese = () => document.querySelector('[data-testid="gui-tab-japanese"]').click();
+            (async () => {
+                openJapanese();
+                await wait();
+                document.querySelectorAll('[role="tab"]')[${CODE_TAB}].click();
+                await wait();
+                openJapanese();
+                done();
+            })();
+        `);
+        await waitForJapanese(driver);
+        await pause(1500);
+        expect(await readRun(driver)).toEqual(before);
+    });
+
     test('without a run, a later visit left untouched still gives the usual mode back', async () => {
         await startWithProgram(driver);
         await openOtherTab(driver, CODE_TAB);

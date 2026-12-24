@@ -419,6 +419,9 @@ const RubyTab = (props) => {
     // until the next project is opened (issue #4470).
     const projectMadeInJapaneseRef = useRef(false);
     const japaneseVisitPendingRef = useRef(false);
+    // The Japanese mode was turned off only to write the program in Japanese again (the Japanese tab
+    // was opened from the Code tab): the badges and the table kept are not taken away (Issue #4802).
+    const japaneseWrittenAgainRef = useRef(false);
     const lessonModeRef = useRef(lessonMode);
     lessonModeRef.current = lessonMode;
     const dnclModeLockedRef = useRef(dnclModeLocked);
@@ -2401,10 +2404,13 @@ const RubyTab = (props) => {
     }, [problemFormShown]);
     useEffect(() => {
         const view = runCountsRef.current;
+        const writtenAgain = japaneseWrittenAgainRef.current;
+        japaneseWrittenAgainRef.current = false;
         if (dnclMode || !view) return;
         // Coming back from the Code tab writes the program in Ruby for a moment, then in Japanese
-        // again: the badges and the table kept meanwhile stay (Issue #4552).
-        if (view.suspended && activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
+        // again: the badges and the table kept meanwhile stay (Issue #4552), also when the Japanese
+        // tab was left again already (Issue #4802).
+        if (view.suspended && writtenAgain) return;
         view.stopRecording();
     }, [dnclMode]);
     // Another sprite: its program is another one. The badges, the table and a run stepped one line at
@@ -2934,6 +2940,7 @@ const RubyTab = (props) => {
                 }
                 if (wasDncl) {
                     dnclModeRef.current = false;
+                    japaneseWrittenAgainRef.current = wantJapanese;
                     setDnclMode(false);
                     // Coming back to the Japanese tab, the program is still written in Japanese while
                     // it is checked: the Code tab, opened before the check ends, keeps the notice and
