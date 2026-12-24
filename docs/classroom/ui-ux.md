@@ -1260,7 +1260,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 
 | `action` | いつ | 項目 |
 |---|---|---|
-| `join_code` | 参加コードの画面で参加コードを送った（キックや `?classcode=` の自動の問い合わせは数えない） | `result`（`ok` / `not_found` / `closed` / `error`） |
+| `join_code` | 参加コードの画面で参加コードを送った（キックや `?classcode=` の自動の問い合わせは数えない） | `result`（`ok` / `not_found` / `closed` / `error`）。`error` は、通信の失敗やサーバーの不調のほかに、使えない文字のコード（サーバーが 400 を返す）を含む |
 | `seat_view` | 番号選びを出した | `previous_seat`（この PC に前回の番号があるか）・`previous_taken`（それが使用中か） |
 | `seat_idle_guide` | 30 秒たっても選ばれず、案内が出た（使用中の番号が光る） | — |
 | `seat_select` | 番号で参加しようとした結果 | `result`（`ok` / `taken` / `error`）・`via`（`grid` = 自分で選んだ / `kick_approved` = 退室依頼の承認で自動で入った）・`seconds`（番号選びを出してから）・`is_previous`（前回の番号か）・`after_guide`（30 秒の案内のあとか） |

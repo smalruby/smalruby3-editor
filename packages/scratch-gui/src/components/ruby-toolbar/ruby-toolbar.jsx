@@ -131,6 +131,9 @@ const RubyToolbar = (props) => {
         (e) => {
             if (e.key !== 'Escape' || !showMoreMenu) return;
             e.preventDefault();
+            // Issue #4872: one Escape closes one thing. The pinned full text of the lesson task bar listens on
+            // the document, so it would close together with the menu.
+            e.stopPropagation();
             setShowMoreMenu(false);
             if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
         },

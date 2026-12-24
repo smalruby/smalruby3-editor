@@ -66,6 +66,7 @@ describe('smalruby-z-index.css', () => {
             'lesson-quiz-shield',
             'lesson-hint-minimized',
             'lesson-task-bar-pinned',
+            'ruby-toolbar-popup',
             'lesson-readiness-check',
             'card',
             'tooltip-overlay',
