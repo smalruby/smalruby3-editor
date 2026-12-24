@@ -10,7 +10,12 @@ import {
     hashMethodArgs,
     hashMethodMenuItems,
 } from './smalruby-ruby-definitions';
-import { convertToListBlock, hashListsOfReceiver, isKnownListReceiver } from './variable-hash-ops';
+import {
+    convertToListBlock,
+    hashListsOfReceiver,
+    isKnownListReceiver,
+    isKnownStringReceiver,
+} from './variable-hash-ops';
 
 // Set of all registered method names per class
 const STRING_METHODS = new Set(Object.keys(stringMethodArgs));
@@ -22,13 +27,20 @@ const HASH_METHODS = new Set(Object.keys(hashMethodArgs));
  */
 const SmalrubyRubyConverter = {
     register: function (converter) {
+        // --- Helper: whether a receiver is a hash, for the errors of the methods that a hash has no block for ---
+        // The lists of a hash stay in the project after its name is set to a string. When the project has a
+        // variable of the name and this code does not set it, nothing tells which one it is, so a line that may
+        // be right is not an error (issue #4722).
+        const isHashReceiver = (receiver) =>
+            !isKnownStringReceiver(converter, receiver) && Boolean(hashListsOfReceiver(converter, receiver));
+
         // --- Helper: whether a symbol is given to a method whose block has no input for one ---
         // The symbol was dropped, and `@h.delete(:a)` came back as `@h.delete("")` (issue #4707). The line is
         // left to the error of a symbol, which tells to write `:a.to_s`. That does not help a hash (there is no
         // block of these methods for one), so there it is the wrong instruction.
         const hasSymbolArgument = (receiver, args) => {
             if (!args.some((arg) => converter._isPrimitive(arg) && arg.type === 'sym')) return false;
-            if (hashListsOfReceiver(converter, receiver)) {
+            if (isHashReceiver(receiver)) {
                 throw converter._wrongInstructionError(converter._context.currentNode);
             }
             return true;
@@ -108,7 +120,7 @@ const SmalrubyRubyConverter = {
         // (issue #4722), so the line is the wrong instruction whatever the key is.
         const rejectDeleteOfHash = (method, receiver) => {
             if (method !== 'delete' && method !== 'delete!') return;
-            if (!hashListsOfReceiver(converter, receiver)) return;
+            if (!isHashReceiver(receiver)) return;
             throw converter._wrongInstructionError(converter._context.currentNode);
         };
 

@@ -291,6 +291,28 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
         await expectRoundTrip(converter, target, inFlag(lines));
     });
 
+    // The lists of a hash stay in the project after the name is set to a string: a sprite that only reads
+    // the name must not be told that `delete` of the string is wrong (issue #4722).
+    test.each(['$h', '@h'])(
+        'delete of %s, once a hash and now a string, stays the block of a string',
+        async (name) => {
+            await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+            await expectRoundTrip(converter, target, inFlag([`${name} = "abc"`]));
+            await expectRoundTrip(converter, target, inFlag([`${name}.delete("a")`]));
+            await expectRoundTrip(converter, target, inFlag([`${name}.delete!("a")`]));
+        },
+    );
+
+    test.each(['$h', '@h'])(
+        'delete of %s, a hash that only the project has, is a wrong instruction',
+        async (name) => {
+            await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+            await expect(rubyToBlocksToRuby(converter, target, inFlag([`${name}.delete("a")`]))).rejects.toThrow(
+                /is the wrong instruction/,
+            );
+        },
+    );
+
     test('a symbol given to delete of a string still tells to write .to_s', async () => {
         const lines = ['@s = "abc"', '@s.delete(:a)'];
         await expect(rubyToBlocksToRuby(converter, target, inFlag(lines))).rejects.toThrow(/@s\.delete\(:a\.to_s\)/);
