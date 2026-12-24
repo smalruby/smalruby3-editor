@@ -193,7 +193,7 @@ function localConflict(def, found, issues) {
     if (!def) return null;
     if (def.enabled === false) {
         return found.open ? '手元の定義では止めてあります。止めるなら、その Issue を閉じるか 🙋 を付けてください。'
-            + '止めないなら、手元の定義からこの項目を消してください' : null;
+            + '🙋 で止めたとき・止めないときは、手元の定義からこの項目を消してください' : null;
     }
     if (!def.schedule) return null;
     const norm = (cron) => String(cron || '').trim().replace(/\s+/g, ' ');
@@ -204,7 +204,9 @@ function localConflict(def, found, issues) {
     const s = def.schedule;
     const shown = cron ? norm(cron) : [s.cron || s.at || s.type, s.tz].filter(Boolean).join(' ');
     return `手元の定義の予定 \`${shown}\` は Issue に入っていません。使うなら、Issue の本文の \`autopilot-task-cron:\` を`
-        + `${cron ? '' : ' JST に直して'}書きかえてください。使わないなら、手元の定義からこの項目を消してください`;
+        // JST の cron でないものは、書きかえても同じ予定かを見分けられないので、済んだら人間が消す
+        + (cron ? '書きかえてください。使わないなら、' : ' JST に直して書きかえてください。書きかえたとき・使わないときは、')
+        + '手元の定義からこの項目を消してください';
 }
 
 /** 手元の自作のタスク 1 つを Issue の形にする */

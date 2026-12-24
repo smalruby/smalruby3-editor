@@ -134,6 +134,7 @@ test('taskMigrationPlan: もうある Issue と手元の定義が食い違うと
     const off = step(issue('open'), { enabled: false });
     assert.deepEqual([off.action, off.keep], ['exists', true]);
     assert.match(off.reason, /手元の定義では止めてあります.*閉じるか 🙋/);
+    assert.match(off.reason, /🙋 で止めたとき・止めないときは、手元の定義からこの項目を消/); // 🙋 で止めても Issue は開いたままで、文が出続ける
     // 閉じてあることが「止めた」記録になる
     const closed = step(issue('closed'), { enabled: false });
     assert.deepEqual([closed.action, closed.keep, closed.reason], ['closed', undefined, undefined]);
@@ -149,6 +150,7 @@ test('taskMigrationPlan: もうある Issue と手元の定義が食い違うと
     const tz = step(issue('open', undefined, 'seo-monthly'), at('0 9 1 * *', '+00:00'), 'seo-monthly');
     assert.equal(tz.keep, true);
     assert.match(tz.reason, /\+00:00/);
+    assert.match(tz.reason, /書きかえたとき・使わないときは、手元の定義からこの項目を消/); // 直しても同じだと見分けられず、文が出続ける
 });
 
 test('taskMigrationPlan: 手元の自作のタスクも Issue の形にする。済んだもの・読めないものは作らない', () => {
