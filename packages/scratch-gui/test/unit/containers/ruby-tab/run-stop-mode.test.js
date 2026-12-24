@@ -25,6 +25,11 @@ describe('run-stop-mode', () => {
             expect(isProgramRunning([])).toBe(false);
         });
 
+        test('a script started by a block clicked on the Code tab is not of the run (Issue #4706)', () => {
+            expect(isProgramRunning([{ status: 0, startedByBlockClick: true }])).toBe(false);
+            expect(isProgramRunning([{ status: 0, startedByBlockClick: true }, { status: 0 }])).toBe(true);
+        });
+
         test('the Japanese program run in the written order runs between its scripts', () => {
             expect(isProgramRunning([], { isRunning: () => true })).toBe(true);
             expect(isProgramRunning([], { isRunning: () => false })).toBe(false);

@@ -4,15 +4,18 @@
 // tab is open) stops at the first violation of the runtime checks. Every other run (the Code tab,
 // a block clicked, a key pressed on another tab) goes on as Scratch does. The rule is decided when
 // the run starts: moving to another tab while it runs keeps it, and it ends once nothing runs on
-// another tab. docs/ruby-editor/README.md has the table of the ways a program runs.
+// another tab. A block clicked on the Code tab while such a run goes on is not of the run: it goes on
+// at a violation, and the run does not last for it (Issue #4706). docs/ruby-editor/README.md has the
+// table of the ways a program runs.
 import { isTextTabIndex, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../reducers/editor-tab';
 
 // Thread.STATUS_DONE of scratch-vm.
 const THREAD_STATUS_DONE = 4;
 
 /**
- * Whether the program runs now: a script thread (not a monitor) is not done, or the Japanese
- * program run in the written order has scripts left (between two of them no thread runs).
+ * Whether the program runs now: a script thread (not a monitor, nor of a block clicked on the Code
+ * tab) is not done, or the Japanese program run in the written order has scripts left (between two of
+ * them no thread runs).
  * @param {Array<object>} threads - The threads of the runtime.
  * @param {?{isRunning: function(): boolean}} [japaneseRun] - The run of the Japanese program.
  * @returns {boolean} true while it runs.
@@ -20,7 +23,11 @@ const THREAD_STATUS_DONE = 4;
 const isProgramRunning = (threads, japaneseRun = null) =>
     Boolean(japaneseRun && japaneseRun.isRunning()) ||
     (threads || []).some(
-        (thread) => !thread.updateMonitor && thread.status !== THREAD_STATUS_DONE && !thread.isKilled,
+        (thread) =>
+            !thread.updateMonitor &&
+            !thread.startedByBlockClick &&
+            thread.status !== THREAD_STATUS_DONE &&
+            !thread.isKilled,
     );
 
 /**

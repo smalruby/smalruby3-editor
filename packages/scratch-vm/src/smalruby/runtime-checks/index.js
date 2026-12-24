@@ -11,7 +11,9 @@
 //
 // The stop mode (違反で止める, the Ruby tab): when a predicate is set, a violation it takes
 // stops every script (`runtime.stopAll()`, as "stop all" does), with `stopped: true` on its
-// event, instead of going on with the empty value.
+// event, instead of going on with the empty value. A script of a block clicked on the Code tab
+// (../block-click-threads.js) is not of that run: it always goes on, as Scratch does, with
+// `startedByBlockClick: true` on its event.
 //
 // `event.snapshot()` takes the values the block read and the custom blocks it was called from
 // (./snapshot.js). It is a function so that nothing is taken unless a listener asks for it.
@@ -118,6 +120,7 @@ class RuntimeChecks {
     /**
      * Stop the program at a violation instead of going on with the empty value. The predicate gets
      * the event of the violation (without `stopped`) and says whether to stop. `disable` turns it off.
+     * It is not asked about the scripts of a block clicked on the Code tab: they never stop the program.
      * @param {?function(object): boolean} predicate - The violations that stop, or null to go on.
      */
     setStopOnViolation(predicate) {
@@ -225,6 +228,7 @@ class RuntimeChecks {
         try {
             const { blockId, targetId, target, thread } = where || this._where(args, util);
             event = { checkId: check.id, message: check.message, opcode, blockId, targetId, values: violation };
+            event.startedByBlockClick = Boolean(thread && thread.startedByBlockClick);
             event.snapshot = () => {
                 try {
                     return takeSnapshot({ blockId, target, thread });
@@ -238,7 +242,7 @@ class RuntimeChecks {
             return false;
         }
         let stopped = false;
-        if (this._stopWhen) {
+        if (this._stopWhen && !event.startedByBlockClick) {
             try {
                 stopped = Boolean(this._stopWhen(event));
             } catch (e) {

@@ -31,6 +31,9 @@ const Video = require('../io/video');
 
 const StringUtil = require('../util/string-util');
 const uid = require('../util/uid');
+// === Smalruby: Start of block click threads ===
+const {isStartedByBlockClick} = require('../smalruby/block-click-threads');
+// === Smalruby: End of block click threads ===
 
 /**
  * @import {ScratchStorage} from 'scratch-storage'
@@ -1747,6 +1750,7 @@ class Runtime extends EventEmitter {
      * @param {?object} opts optional arguments
      * @param {?boolean} opts.stackClick true if the script was activated by clicking on the stack
      * @param {?boolean} opts.updateMonitor true if the script should update a monitor value
+     * @param {?boolean} opts.blockClick true if a block was clicked in the workspace (Smalruby)
      * @returns {!Thread} The newly created thread.
      */
     _pushThread (id, target, opts) {
@@ -1757,6 +1761,9 @@ class Runtime extends EventEmitter {
         thread.blockContainer = thread.updateMonitor ?
             this.monitorBlocks :
             target.blocks;
+        // === Smalruby: Start of block click threads ===
+        thread.startedByBlockClick = isStartedByBlockClick(this, opts);
+        // === Smalruby: End of block click threads ===
 
         thread.pushStack(id);
         this.threads.push(thread);
@@ -1787,6 +1794,9 @@ class Runtime extends EventEmitter {
         newThread.stackClick = thread.stackClick;
         newThread.updateMonitor = thread.updateMonitor;
         newThread.blockContainer = thread.blockContainer;
+        // === Smalruby: Start of block click threads ===
+        newThread.startedByBlockClick = isStartedByBlockClick(this);
+        // === Smalruby: End of block click threads ===
         newThread.pushStack(thread.topBlock);
         const i = this.threads.indexOf(thread);
         if (i > -1) {

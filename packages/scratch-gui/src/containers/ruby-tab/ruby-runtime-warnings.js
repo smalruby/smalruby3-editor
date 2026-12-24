@@ -403,7 +403,8 @@ class RubyRuntimeWarnings {
 
     _handleViolation(event) {
         const run = this._run;
-        if (!run || !event) return;
+        // A block clicked on the Code tab is not of the run: the Code tab in Ruby tells nothing (Issue #4706).
+        if (!run || !event || event.startedByBlockClick) return;
         const runtime = this.vm.runtime;
         const ranOn = (event.targetId && runtime.getTargetById(event.targetId)) || this.vm.editingTarget;
         const target = originalTargetOf(ranOn);
