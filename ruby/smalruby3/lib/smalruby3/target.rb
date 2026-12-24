@@ -178,6 +178,25 @@ module Smalruby3
       @monitors["list:#{name}"] = :hidden
     end
 
+    # --- Console ---
+
+    # A Ruby file does not tell whether the project has the console extension, so
+    # `puts` / `gets` are always the console here (the editor writes `say(..., 1)` and
+    # `ask("")` / `answer` for the others when the project has it).
+
+    def console
+      @runtime.console
+    end
+
+    def puts(*values)
+      console.puts(*values)
+    end
+
+    # The line has no newline, so `gets(chomp: true)` is the same.
+    def gets(**)
+      console.gets
+    end
+
     # --- Sensing ---
 
     def ask(question)

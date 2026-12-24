@@ -77,6 +77,7 @@ end
 | `wait(seconds)` | Clock 経由で `seconds` 経過まで Fiber.yield |
 | `say(message, seconds:)` | 吹き出し表示 + 待ち |
 | `broadcast_and_wait(name)` | 全 `when_receive` Fiber 完了まで yield |
+| `gets` | 別のスレッドがターミナルから 1 行読み終わるまで Fiber.yield（ほかのスクリプトと画面は止まらない） |
 | `switch_backdrop_and_wait(name)` | 全 `when_backdrop_switches` Fiber 完了まで yield |
 
 ## データフロー: スクリプト → 実行 → 描画
@@ -299,6 +300,8 @@ docker compose run --rm smalruby3 \
 | `size`, `size=` | サイズ |
 | `say("hello", seconds: 2)` | 吹き出し |
 | `think("...")` | 考え事吹き出し |
+| `puts(value, ...)` | ターミナルに 1 行ずつ表示する |
+| `gets` | ターミナルで答えを待ち、改行を除いて返す |
 | `move(steps)` | 向きに従って移動 |
 | `bounce_if_on_edge` | 端で跳ね返る |
 | `switch_costume("name")` | コスチューム切替 |
