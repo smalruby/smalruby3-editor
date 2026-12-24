@@ -109,15 +109,19 @@ test('A: an empty list deploys nothing', () => {
     assert.equal(classifyFiles([], PATHS_IGNORE).category, 'A');
 });
 
-test('B: infra only (not mesh-v2 / web-hosting) is not protected', () => {
-    const r = classifyFiles(['infra/smalruby-classroom/lambda/a.ts', 'docs/classroom/README.md'], PATHS_IGNORE);
+test('B: infra that lessons do not use is not protected', () => {
+    const r = classifyFiles(['infra/smalruby-bug-report/lambda/a.ts', 'docs/bug-report/README.md'], PATHS_IGNORE);
     assert.equal(r.category, 'B');
-    assert.deepEqual(r.infraFiles, ['infra/smalruby-classroom/lambda/a.ts']);
+    assert.deepEqual(r.infraFiles, ['infra/smalruby-bug-report/lambda/a.ts']);
     assert.deepEqual(r.protectedInfraFiles, []);
 });
 
-test('B: mesh-v2 and web-hosting are protected infra', () => {
-    for (const f of ['infra/smalruby-mesh-v2/lib/stack.ts', 'infra/smalruby-web-hosting/lib/x.ts']) {
+test('B: the infra used in lessons is protected', () => {
+    for (const f of [
+        'infra/smalruby-mesh-v2/lib/stack.ts', 'infra/smalruby-web-hosting/lib/x.ts',
+        'infra/smalruby-classroom/lambda/a.ts', 'infra/smalruby-api/lambda/a.ts',
+        'infra/smalruby-rubytee-relay/lambda/a.ts'
+    ]) {
         const r = classifyFiles([f], PATHS_IGNORE);
         assert.equal(r.category, 'B');
         assert.deepEqual(r.protectedInfraFiles, [f]);
@@ -157,7 +161,7 @@ test('parseClassHours returns null for what it cannot read', () => {
     }
 });
 
-// The comparison with the editor's class-hours.js is in release-gate-editor.test.mjs: the hourly
+// The comparison with the editor's class-hours.js is in release-gate-editor.test.mjs: the scheduled
 // run of the `release-gate` job runs this file, so it must not depend on the editor's files.
 
 test('wallClock reads the time in Asia/Tokyo', () => {
@@ -201,7 +205,7 @@ const decide = (files, at, classHours) =>
     releaseDecision({files, now: jst(at), classHours, pathsIgnore: PATHS_IGNORE});
 
 test('releaseDecision: A and unprotected B may go any time', () => {
-    for (const files of [['docs/x.md'], ['infra/smalruby-classroom/a.ts']]) {
+    for (const files of [['docs/x.md'], ['infra/smalruby-bug-report/a.ts']]) {
         const d = decide(files, '2026-12-21T10:00:00');
         assert.equal(d.timing, 'anytime');
         assert.equal(d.classHours, true);
@@ -210,7 +214,7 @@ test('releaseDecision: A and unprotected B may go any time', () => {
 });
 
 test('releaseDecision: C and protected B wait for after school', () => {
-    for (const files of [['packages/scratch-gui/src/a.js'], ['infra/smalruby-mesh-v2/a.ts']]) {
+    for (const files of [['packages/scratch-gui/src/a.js'], ['infra/smalruby-mesh-v2/a.ts'], ['infra/smalruby-classroom/a.ts']]) {
         const during = decide(files, '2026-12-21T10:00:00');
         assert.equal(during.timing, 'after-school');
         assert.equal(during.canReleaseNow, false);
@@ -256,14 +260,16 @@ test('classWindow follows CLASS_HOURS and reports the setting it used', () => {
 });
 
 test('PROTECTED_INFRA_PROJECTS are the names of the protected infra directories', () => {
-    assert.deepEqual(PROTECTED_INFRA_PROJECTS, ['smalruby-mesh-v2', 'smalruby-web-hosting']);
+    assert.deepEqual(PROTECTED_INFRA_PROJECTS, [
+        'smalruby-mesh-v2', 'smalruby-web-hosting', 'smalruby-classroom', 'smalruby-api', 'smalruby-rubytee-relay'
+    ]);
 });
 
-test('splitInfraProjects holds back only mesh-v2 and web-hosting, and only in class hours', () => {
-    const names = ['smalruby-api', 'smalruby-mesh-v2', 'smalruby-web-hosting', 'smalruby-classroom'];
+test('splitInfraProjects holds back only the infra used in lessons, and only in class hours', () => {
+    const names = ['smalruby-bug-report', 'smalruby-mesh-v2', 'smalruby-api', 'smalruby-admin'];
     assert.deepEqual(splitInfraProjects(names, true), {
-        now: ['smalruby-api', 'smalruby-classroom'],
-        deferred: ['smalruby-mesh-v2', 'smalruby-web-hosting']
+        now: ['smalruby-bug-report', 'smalruby-admin'],
+        deferred: ['smalruby-mesh-v2', 'smalruby-api']
     });
     assert.deepEqual(splitInfraProjects(names, false), {now: names, deferred: []});
     assert.deepEqual(splitInfraProjects([' smalruby-mesh-v2 ', ''], true), {now: [], deferred: ['smalruby-mesh-v2']});
@@ -324,10 +330,10 @@ test('CLI --window needs no files and tells when the window opens', () => {
 });
 
 test('CLI --window --projects splits the infra projects', () => {
-    const args = ['--window', '--now', '2026-12-21T10:00:00+09:00', '--projects', 'smalruby-api,smalruby-mesh-v2'];
-    assert.deepEqual(runCli(args).projects, {now: ['smalruby-api'], deferred: ['smalruby-mesh-v2']});
+    const args = ['--window', '--now', '2026-12-21T10:00:00+09:00', '--projects', 'smalruby-admin,smalruby-mesh-v2'];
+    assert.deepEqual(runCli(args).projects, {now: ['smalruby-admin'], deferred: ['smalruby-mesh-v2']});
     const after = runCli(args, {env: {CLASS_HOURS: 'sat 09:00-12:00'}});
-    assert.deepEqual(after.projects, {now: ['smalruby-api', 'smalruby-mesh-v2'], deferred: []});
+    assert.deepEqual(after.projects, {now: ['smalruby-admin', 'smalruby-mesh-v2'], deferred: []});
 });
 
 test('CLI --projects without --window is an error', () => {
@@ -569,7 +575,24 @@ test('ci-cd.yml build-and-deploy window: an unreadable --window stops (does not 
     assert.match(runStep(t, script, {window: windowJson(true), env: {FORCE: 'false'}}).output, /deploy=false/);
 });
 
-test('deploy-infra-stg.yml select: an unreadable --window on the hourly run stops', {skip: !HAS_BASH_JQ}, (t) => {
+// GitHub drops many scheduled runs, so they are asked for 4 times an hour. A production build takes
+// longer than the interval, so the next run must wait instead of cancelling it.
+test('the scheduled runs ask 4 times an hour and never cancel each other', () => {
+    for (const [name, yaml] of [['ci-cd.yml', CI_CD], ['deploy-infra-stg.yml', DEPLOY_INFRA]]) {
+        const cron = yaml.match(/^ {4}- cron: '([\d,]+) \* \* \* \*'$/m);
+        assert.ok(cron, name);
+        assert.equal(cron[1].split(',').length, 4, name);
+        assert.ok(!cron[1].split(',').includes('0'), `${name}: minute 0 is the busiest`);
+    }
+    const top = (yaml) => yaml.match(/^concurrency:\n(?: {2}.*\n)+/m)?.[0] ?? '';
+    assert.match(top(CI_CD), /\(schedule\)/);
+    assert.match(top(CI_CD), /cancel-in-progress: \$\{\{ github\.event_name != 'schedule' \}\}/);
+    assert.match(top(DEPLOY_INFRA), /github\.event_name == 'schedule' && 'deploy-infra-schedule'/);
+    assert.match(top(DEPLOY_INFRA), /github\.run_id/, 'other runs are not queued behind each other');
+    assert.match(top(DEPLOY_INFRA), /cancel-in-progress: false/);
+});
+
+test('deploy-infra-stg.yml select: an unreadable --window on a scheduled run stops', {skip: !HAS_BASH_JQ}, (t) => {
     const script = stepScript(jobText(DEPLOY_INFRA, 'select'), 'detect');
     for (const window of UNREADABLE_WINDOWS) {
         const r = runStep(t, script, {window, env: {EVENT: 'schedule', HOLD_LABEL: 'hold'}});
