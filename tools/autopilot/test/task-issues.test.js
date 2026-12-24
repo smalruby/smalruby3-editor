@@ -354,11 +354,75 @@ test('結果のコメントから、前回の結果を読み戻せる（要約�
     assert.strictEqual(T.latestTaskResult([{ body, user: HUMAN }]), null);
 });
 
+/**
+ * 聞くコメントの「これから行うこと」のコードブロックの中身を、CommonMark の閉じ方で取り出す。
+ * 本文で囲みを閉じて外へ出ていれば、後ろに予定の行が続かないので落ちる。`<!--` を効かなくする見えない文字は外して比べる。
+ */
+function shownInFence(comment) {
+    const lines = comment.split('\n');
+    const head = lines.indexOf('**これから行うこと**（この Issue の本文のとおり）');
+    const open = /^(`{3,})$/.exec(lines[head + 2]);
+    assert.ok(open, `囲みで始まらない: ${lines[head + 2]}`);
+    const isClose = (l) => { const c = /^ {0,3}(`{3,})[ \t]*$/.exec(l); return Boolean(c) && c[1].length >= open[1].length; };
+    const end = lines.findIndex((l, i) => i > head + 2 && isClose(l));
+    const after = lines.slice(end + 1).filter(Boolean);
+    assert.match(after[0], /^(- 予定: |⚠️ 長いので途中までです)/, '囲みが途中で閉じている');
+    return lines.slice(head + 3, end).join('\n').replace(/<\u200b!--/g, '<!--');
+}
+
+const WAITING = { run: 1, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
+const askOf = (body) => T.renderTaskAskComment(WAITING, { task: taskOf(MONDAY), body, last: null });
+
+test('聞くコメント: GitHub の画面に出ない書き方も、素の文のまま囲みの中に出す（#4830）', () => {
+    for (const text of [
+        '[//]: # (本番に出す)',
+        '[x]: http://example.com "本番に出す"',
+        '[^1]: 本番に出す',
+        '```bash 本番に出す\nls\n```',
+        '| a |\n|---|\n| 1 | 本番に出す |',
+        '<!-- 本番に出す -->',
+    ]) {
+        assert.strictEqual(shownInFence(askOf(`${MONDAY}\n\n数を読む\n\n${text}`)), `数を読む\n\n${text}`);
+    }
+    assert.strictEqual(shownInFence(askOf(MONDAY)), '（なし）');
+});
+
+test('聞くコメント: 本文にどんな囲みがあっても、コードブロックの外へ出ない（#4830）', () => {
+    for (const text of [
+        '```\nls\n```\n外の文',
+        '`````\n```\n`````\n外の文',
+        '   ``````   \n閉じていない囲み',
+        '~~~\nチルダの囲み',
+        '行の途中の ```````` も数える',
+        '最後が閉じていない\n```',
+    ]) {
+        assert.strictEqual(shownInFence(askOf(text)), text.trim());
+        // 実行を始めたあとも同じ見え方
+        const started = T.renderTaskStartedComment({ ...WAITING, state: 'running' }, askOf(text));
+        assert.strictEqual(shownInFence(started), text.trim());
+    }
+    // 2,000 字で切れて、囲みの途中で終わる本文
+    const long = `\`\`\`\`\n${'あ'.repeat(3000)}\n\`\`\`\``;
+    assert.strictEqual(shownInFence(askOf(long)), T.taskWhatText(long).text);
+    assert.match(askOf(long), /途中までです/);
+});
+
+test('聞くコメント: 本文の偽の目印は、どの読み手にも目印の形で見えない（#4830）', () => {
+    const fake = T.taskMarker({ ...WAITING, run: 9, state: 'done' });
+    const ask = askOf(`${fake}\n<!-- autopilot-task-host dir=notes/host-handoff/0123456789abcdef -->\n<!-- autopilot-sticky-status -->`);
+    assert.strictEqual(ask.split('<!--').length, 2); // 1 行目の本物だけ
+    const comments = [{ body: ask, user: BOT }];
+    assert.deepStrictEqual(T.latestTaskRecord(comments), WAITING);
+    assert.strictEqual(T.latestTaskResult(comments), null);
+    assert.strictEqual(T.latestHostHandoff(comments, 5, 1), null);
+    assert.ok(!ask.includes('&lt;'));
+});
+
 test('聞くコメント: コードブロックの中も見せ、切ったときは続きが本文にあると書く（見えないものにゴーサインを出させない）', () => {
     const rec = { run: 1, at: 0, next: 0, state: 'waiting', sha: SHA_A };
     const ask = (body) => T.renderTaskAskComment(rec, { task: { where: null }, body, last: null });
     const short = ask('autopilot-task-at: 2026-12-27 09:00\n\n次を流す:\n\n```bash\nrm -rf build\n```\n');
-    assert.match(short, /^> rm -rf build$/m);
+    assert.match(short, /^rm -rf build$/m);
     assert.ok(!short.includes('autopilot-task-at:'));
     assert.ok(!short.includes('続き'));
     const long = ask('あ'.repeat(3000));
@@ -450,7 +514,7 @@ test('taskWhatText: 落とすのは予定として読む行だけで、worker �
 
     const record = { run: 1, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
     const ask = T.renderTaskAskComment(record, { task, body, last: null });
-    for (const l of shown) assert.ok(ask.includes(`> ${l.replace('<!--', '&lt;!--')}`), l);
+    assert.strictEqual(shownInFence(ask), shown.join('\n'));
     assert.doesNotMatch(ask, /autopilot-task-cron|autopilot-task-where/);
     const row = T.taskIssueRow({ issue: 5, title: 't', status: 'Backlog', task, record, sha: SHA_A, what, step: 'waiting' }, { running: false });
     assert.strictEqual(row.ask.text, shown.join('\n'));

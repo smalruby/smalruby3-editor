@@ -428,6 +428,20 @@ function quote(text) {
     return (text || '（なし）').split(/\r\n|\r|\n/).map((l) => `> ${l}`).join('\n');
 }
 
+/**
+ * 素の文のままコードブロックに入れる（純粋関数・#4830）。引用にすると、リンクの定義・使われていない脚注・囲みの始まりの行の文などが
+ * GitHub の画面に出ず、人間が見えない指示にゴーサインを出してしまう。
+ * 囲みは中のいちばん長い ` の並びより長くする（本文で囲みを閉じて外へ出られないように）。
+ * コードブロックの中では `&lt;` がそのまま見えるので、`<!--` は幅の無い空白をはさんで目印の形でなくす
+ * （目印をコメントの途中でも探す読み手がいる）。
+ */
+function codeBlock(text) {
+    const s = sanitizeForSurface(String(text || ''), Infinity).replace(/<!--/g, '<\u200b!--') || '（なし）';
+    const longest = Math.max(0, ...(s.match(/`+/g) || []).map((m) => m.length));
+    const fence = '`'.repeat(Math.max(3, longest + 1));
+    return `${fence}\n${s}\n${fence}`;
+}
+
 /** 人間に見せる JST の日時 */
 function jstLabel(ms) {
     return ms == null ? 'なし' : `${formatJstMinute(ms).slice(0, 16).replace('T', ' ')}（JST）`;
@@ -470,7 +484,7 @@ function renderTaskAskComment(rec, o) {
         '',
         '**これから行うこと**（この Issue の本文のとおり）',
         '',
-        quote(safeText(text, Infinity)),
+        codeBlock(text),
         ...(cut ? ['', '⚠️ 長いので途中までです。続きは、この Issue の本文を読んでから決めてください。'] : []),
         '',
         `- 予定: ${jstLabel(rec.next)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
