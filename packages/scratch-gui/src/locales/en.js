@@ -2262,6 +2262,8 @@ export default {
         'A post-test loop (a loop that runs once before it checks the condition) cannot be written in Japanese. Write the first run before the loop, then make it a "〜の間繰り返す" loop. You can write it in the Ruby tab.',
     'gui.rubyTab.dnclStageVariableError':
         'A variable of the stage ({name}) cannot be written in the Japanese tab. You can write it in the Ruby tab.',
+    'gui.rubyTab.dnclTableColumnsError':
+        'Write the number of columns of the table as a number from 1 to 1000, not as a variable or a calculation.',
     'gui.rubyTab.dnclUndefinedFunctionError':
         '"{name}" is a function that is not defined. Define it with "関数 {name}(…):".',
     'gui.rubyTab.dnclStringPlusNumberError':

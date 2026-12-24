@@ -1634,6 +1634,8 @@ export default {
         'あとではんていするくりかえし（さきに 1 かいうごかしてからじょうけんをたしかめるくりかえし）は、にほんごではかけません。さいしょの 1 かいをループのまえにかいてから、「〜のあいだくりかえす」にしてください。ルビータブではかけます。',
     'gui.rubyTab.dnclStageVariableError':
         'ステージのへんすう（{name}）は、にほんごタブではかけません。ルビータブではかけます。',
+    'gui.rubyTab.dnclTableColumnsError':
+        'ひょうのれつのかずは、へんすうやけいさんではなく、1 から 1000 までのかずでかいてください。',
     'gui.rubyTab.dnclUndefinedFunctionError':
         '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…):」でていぎしてください。',
     'gui.rubyTab.dnclStringPlusNumberError':

@@ -2590,6 +2590,7 @@ export default {
         '後判定の繰り返し（先に 1 回動かしてから条件を確かめる繰り返し）は日本語では書けません。最初の 1 回をループの前に書いてから、「〜の間繰り返す」にしてください。ルビータブでは書けます。',
     'gui.rubyTab.dnclStageVariableError':
         'ステージの変数（{name}）は日本語タブでは書けません。ルビータブでは書けます。',
+    'gui.rubyTab.dnclTableColumnsError': '表の列の数は、変数や計算ではなく、1 から 1000 までの数で書いてください。',
     'gui.rubyTab.dnclUndefinedFunctionError':
         '「{name}」は定義されていない関数です。「関数 {name}(…):」で定義してください。',
     'gui.rubyTab.dnclStringPlusNumberError':
