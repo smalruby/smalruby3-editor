@@ -1,6 +1,17 @@
+import { closeAlertsWithId, showStandardAlert } from '../reducers/alerts';
 import { getSaveTargetController } from './save-target';
-import sharedMessages from './shared-messages';
 import { ProjectLoadError } from './url-loader';
+
+const MESH_V1_MIGRATED_ALERT_ID = 'meshV1AutoMigrated';
+
+/**
+ * The action that tells whether the project just loaded was moved from Mesh V1 to V2.
+ * Dispatch it from the `onMeshV1Checked` callback of `loadProjectWithChecks`.
+ * @param {boolean} hasMeshV1 Whether the project had Mesh V1 blocks.
+ * @returns {object} The action that shows the notice, or closes the one of an earlier project.
+ */
+const meshV1MigrationAlert = (hasMeshV1) =>
+    hasMeshV1 ? showStandardAlert(MESH_V1_MIGRATED_ALERT_ID) : closeAlertsWithId(MESH_V1_MIGRATED_ALERT_ID);
 
 /**
  * Best-effort restore of a previously-serialized project into the VM.
@@ -32,11 +43,12 @@ const restorePreviousProject = (vm, previousProjectJSON) => {
  * error is rethrown wrapped in `ProjectLoadError` so callers can show a clearer
  * "this project may not be supported" message (#972).
  * @param {VirtualMachine} vm The VM instance.
- * @param {Intl} intl The intl instance for localized messages.
+ * @param {function(boolean): void} onMeshV1Checked Called after the project is loaded, with whether it
+ *   was migrated from Mesh V1. Callers dispatch `meshV1MigrationAlert` with it.
  * @param {string | object} projectData The project data to load.
  * @returns {Promise} A promise that resolves when the project is loaded.
  */
-const loadProjectWithChecks = (vm, intl, projectData) => {
+const loadProjectWithChecks = (vm, onMeshV1Checked, projectData) => {
     // Snapshot the currently-loaded project *before* vm.loadProject() disposes
     // it, so we can restore it if the new project fails to load (#972).
     let previousProjectJSON = null;
@@ -50,22 +62,20 @@ const loadProjectWithChecks = (vm, intl, projectData) => {
     const saveTarget = getSaveTargetController(vm);
     const previousSaveTarget = saveTarget ? saveTarget.snapshot() : null;
 
-    return vm.hasMeshV1Project(projectData).then((hasMeshV1) => {
-        if (hasMeshV1) {
-            // eslint-disable-next-line no-alert
-            alert(intl.formatMessage(sharedMessages.meshV1AutoMigrated));
-        }
-        return vm.loadProject(projectData, { migrateMeshV1ToV2: hasMeshV1 }).catch((error) =>
-            restorePreviousProject(vm, previousProjectJSON).then((restored) => {
-                if (saveTarget) {
-                    // 前の作品に戻せなかったときは、画面の作品が前のファイルの中身とちがうかもしれないので外す
-                    if (restored) saveTarget.restore(previousSaveTarget);
-                    else saveTarget.disconnectAll();
-                }
-                throw new ProjectLoadError(error);
-            }),
-        );
-    });
+    return vm.hasMeshV1Project(projectData).then((hasMeshV1) =>
+        vm.loadProject(projectData, { migrateMeshV1ToV2: hasMeshV1 }).then(
+            () => onMeshV1Checked(hasMeshV1),
+            (error) =>
+                restorePreviousProject(vm, previousProjectJSON).then((restored) => {
+                    if (saveTarget) {
+                        // 前の作品に戻せなかったときは、画面の作品が前のファイルの中身とちがうかもしれないので外す
+                        if (restored) saveTarget.restore(previousSaveTarget);
+                        else saveTarget.disconnectAll();
+                    }
+                    throw new ProjectLoadError(error);
+                }),
+        ),
+    );
 };
 
-export { loadProjectWithChecks };
+export { loadProjectWithChecks, meshV1MigrationAlert };

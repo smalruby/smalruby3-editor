@@ -19,8 +19,31 @@ export default {
     'gui.computerFile.overwriteButton': 'Overwrite',
     'gui.computerFile.overwriteCancel': 'Cancel',
     'gui.sliderModal.title': 'Change slider range',
+    // Confirm dialogs (lib/confirm-dialog.js)
+    'gui.confirmDialog.cancel': 'Cancel',
+    'gui.lessons.replaceConfirm.title': 'Start the lesson',
+    'gui.lessons.replaceConfirm.body':
+        'Your project has changes that are not saved. When you start the lesson, the project of the lesson replaces it.',
+    'gui.lessons.replaceConfirm.confirm': 'Replace and start',
+    'gui.rubyTab.v1Confirm.title': 'Ruby version',
+    'gui.rubyTab.v1Confirm.body':
+        'The code you entered uses the "v1" syntax found in textbooks. Switching to "v1" lets you program with the same syntax as the textbook.',
+    'gui.rubyTab.v1Confirm.confirm': 'Switch to v1',
+    'gui.rubyTab.v1Confirm.keep': 'Keep as is',
+    'gui.menuBar.updateConfirm.title': 'New version',
+    'gui.menuBar.updateConfirm.body':
+        'A new version of Smalruby is available. Reloading the page discards the changes you have not saved.',
+    'gui.menuBar.updateConfirm.confirm': 'Reload',
+    'gui.menuBar.updateConfirm.later': 'Later',
+    'gui.feedbackConfirm.title': 'Send feedback',
+    'gui.feedbackConfirm.body': 'The form to send your feedback on Smalruby (Google Forms) opens in a new tab.',
+    'gui.feedbackConfirm.confirm': 'Open the form',
+    'gui.rubyTab.dnclIndexConfirm.title': 'How to count the indices',
+    'gui.rubyTab.dnclIndexConfirm.body':
+        'The pasted program says that its array indices start at 1. "すべての配列の添字は 1 から始まる。" is written at the top of the program, so that the indices start at 1.',
+    'gui.rubyTab.dnclIndexConfirm.confirm': 'Rewrite',
     'gui.sharedMessages.meshV1AutoMigrated':
-        'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
+        'The old Mesh service has ended, so the Mesh blocks in this project were replaced with the new ones. Please check that the project works.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
         '{count, plural, one {# legacy Mesh item in your backpack was} other {# legacy Mesh items in your backpack were}} automatically replaced with the new Mesh blocks.',
     'gui.stageHeader.stageSizeMiddle': 'Switch to middle stage',
@@ -118,6 +141,8 @@ export default {
     'gui.studuinoWrite.ready': 'Connect Studuino with the USB cable and press Write.',
     'gui.studuinoWrite.noWebSerial': 'This browser can not write to Studuino. Use Chrome or Edge.',
     'gui.studuinoWrite.writeFailed': 'Could not write to Studuino. Check the USB cable and try again.',
+    'gui.studuinoWrite.portBusy':
+        'Studuino is in use somewhere else. Unplug the USB cable, plug it in again, and write again.',
     'gui.studuinoWrite.aborted':
         'Stopped. Write again, or write back the firmware to use Studuino from the computer.',
     'gui.studuinoWrite.done': 'Done! Unplug the USB cable and connect the battery to run the program.',
@@ -1728,8 +1753,6 @@ export default {
 
     'gui.smalruby3.gui.privacyPolicy': 'Privacy Policy',
     'gui.smalruby3.gui.feedback': 'Send feedback',
-    'gui.smalruby3.feedbackConfirm':
-        'You are about to open an external site to send feedback to help us improve Smalruby. Is it okay?',
 
     // Bug Report (program bug report with attached project)
     'gui.smalruby3.gui.bugReport': 'Report a bug',
@@ -1992,7 +2015,8 @@ export default {
     'gui.connection.meshV2Scanning.hostSeatGroup': 'Group hosted by seat {host} ({label})',
     'gui.connection.meshV2Scanning.teacherGroup': "Teacher's group ({label})",
     'gui.connection.meshV2Scanning.notChosenConfirm':
-        'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Do you still want to join?',
+        'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Check with your teacher before you connect.',
+    'gui.connection.meshV2Scanning.notChosenConnect': 'Connect',
 
     // SmalrubotS1 dedicated flow messages
     'gui.connection.smalrubotS1Initial.intro': 'Connect the Studuino with a USB cable and press "Connect".',
@@ -2219,14 +2243,13 @@ export default {
     'gui.lessonsLibrary.category.lists': 'Lists',
     'gui.lessonsLibrary.category.extensions': 'Extensions',
     'gui.menuBar.updateTooltip': 'Try the new Smalruby!',
-    'gui.menuBar.updateConfirm':
-        'A new version of Smalruby is available. Press "OK" to update now, or "Cancel" to update later.',
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
-    'gui.extensionButton.dnclExtensionConfirm':
-        'While you write in the Japanese tab, the extensions other than the console and Smalruby Koshien, and some blocks, are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
+    'gui.dnclModeNotice.exitConfirm':
+        'Use the blocks and extensions that cannot be written in Japanese too?\n(They are restricted again when you go back to the Japanese tab.)',
+    'gui.dnclModeNotice.exitCancel': 'Cancel',
     'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
     'gui.dnclCodeTabProblem.headingMany':
         'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
@@ -2260,6 +2283,7 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'Auto-correct',
     'gui.rubyToolbar.rulesSwitch': 'Line numbers and rules',
     'gui.rubyToolbar.rulesSwitchTitle': 'Show the line numbers and the rules, in the form of the test questions',
+    'gui.confirmNotice.cancel': 'Cancel',
     'gui.problemSettingsModal.title': 'Rules of the problem',
     'gui.problemSettingsModal.explanation':
         'A problem of the common test first tells its rules (whether the indices of the arrays start at 0 or at 1, and so on). Pick the rules of the problem you solve.',
@@ -2271,7 +2295,8 @@ export default {
     'gui.problemSettingsModal.othersKept': 'The other comments stay as they are.',
     'gui.problemSettingsModal.request': 'Ask for another rule',
     'gui.problemSettingsModal.requestConfirm':
-        'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
+        'You cannot add a rule yourself. With the feedback form, you can ask the developers of Smalruby for the rule you want.',
+    'gui.problemSettingsModal.requestOpen': 'Open the form',
     'gui.problemSettingsModal.requestContent':
         'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
     'gui.problemSettingsModal.cancel': 'Cancel',
@@ -2283,8 +2308,6 @@ export default {
     'gui.problemSettingsBand.change': 'Change',
     'gui.rubyToolbar.previewRubyOfJapanese': 'Preview the program in Ruby',
     'gui.rubyToolbar.saveJapaneseProgram': 'Save the Japanese program (.txt)',
-    'gui.rubyTab.dnclIndexSettingConfirm':
-        'The pasted program says that its array indices start at 1. Write "すべての配列の添字は 1 から始まる。" at the top of the program, so that the indices start at 1?',
     'gui.rubyTab.dnclBlankError':
         'Write something in the place of □ (delete □ and write a value, a name or an expression).',
     'gui.rubyTab.dnclForbiddenPrefixError': '"{name}" cannot be used in a variable in the Japanese tab.',
@@ -2763,6 +2786,36 @@ export default {
     'gui.classroom.stream.submitCurrent': 'Submit this work',
     'gui.commandList.category.music': 'Music',
     'gui.commandList.category.pen': 'Pen',
+    'gui.googleDriveAlerts.notConfigured': 'Google Drive is not set up. Please contact the administrator.',
+    'gui.googleDriveAlerts.openFailed': 'Could not open Google Drive. Please check the network and try again.',
+    'gui.googleDriveAlerts.downloadFailed':
+        'Could not load the project from Google Drive. Please check the network and load it again.',
+    'gui.googleDriveAlerts.invalidFile':
+        'Could not read this file as a project. Please choose a Smalruby project file (.sb3).',
+    'gui.googleDriveAlerts.saveFailed': 'Could not save to Google Drive. Please check the network and save again.',
+    'gui.googleDriveAlerts.filenameRequired':
+        'The project cannot be saved without a file name. Please enter a file name.',
+    'gui.menuBar.cannotSwitchToV1':
+        'Cannot switch to v1 because v2 features (module, class) are in use. Remove all module/class definitions first.',
+    'gui.googleAdminPolicyNotice.title': 'For teachers',
+    'gui.googleAdminPolicyNotice.student': 'Students: please show this screen to your teacher.',
+    'gui.googleAdminPolicyNotice.lead': "Your school's Google account is restricted from using Smalruby right now.",
+    'gui.googleAdminPolicyNotice.benefit':
+        "If your school's Google Workspace administrator allows Smalruby to access it, you can use more of Smalruby (saving to and loading from Google Drive, and Google Classroom).",
+    'gui.googleAdminPolicyNotice.ask':
+        'If you use Smalruby at school, please send the following to your administrator and ask them to allow access.',
+    'gui.googleAdminPolicyNotice.info': 'Information for the administrator',
+    'gui.googleAdminPolicyNotice.copy': 'Copy',
+    'gui.googleAdminPolicyNotice.copied': 'Copied',
+    'gui.googleAdminPolicyNotice.copyFailed': 'Could not copy. Please select the text and copy it.',
+    'gui.googleAdminPolicyNotice.close': 'Close',
+    'gui.googleAdminPolicyNotice.request': 'Please allow Smalruby to access our school Google Workspace accounts.',
+    'gui.googleAdminPolicyNotice.appName': 'App name: Smalruby',
+    'gui.googleAdminPolicyNotice.url': 'URL: {url}',
+    'gui.googleAdminPolicyNotice.clientId': 'Client ID: {clientId}',
+    'gui.googleAdminPolicyNotice.scopes': 'Scopes:',
+    'gui.googleAdminPolicyNotice.steps':
+        'Admin console: Security → Access and data control → API controls → App access control: mark the app with the client ID above as "Trusted"',
     'gui.googleAuthError.adminPolicy':
         'Your school (or organization) does not allow Smalruby to use this Google account. Please ask the administrator to allow Smalruby.',
     'gui.googleAuthError.popupBlocked':

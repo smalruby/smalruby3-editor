@@ -108,6 +108,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | key | 型 | 説明 |
 |---|---|---|
 | `followUps` | object[] \| 省略 | worker が作った follow-up の Issue（レビューで見送った指摘など・#3785）。daemon が**人間の操作なしで** Project #4 に入れ、autopilot に乗せる（`phases.js` の `followUpEnrollPlan`・`daemon.js` の `applyFollowUpEnroll`）。decompose 専用の `createdSubIssues` とは分ける。下の表 |
+| `learningDrafts` | object[] \| 省略 | worker が扱った人間のレビュー・行コメント（address-review・#4512）。daemon が下書きの学び（出どころ `address-review`）としてためる（`learnings.js` の `draftsFromResult`・`learn-tasks.js` の `recordResultDrafts`）。1 件は `{ref:"review:<id>"\|"comment:<id>", text, areas?, reason?}`（`contract.js` の `validateLearningDrafts`）。同じ ref は 2 度ためない |
 
 `followUps[]` の 1 件（`contract.js` の `validateFollowUps` が検証する）:
 
@@ -129,6 +130,11 @@ daemon がすること（既に値があるものは上書きしない・閉じ�
 - 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
   `autopilot-after: #<親>`（親の PR が開いていて `sameCode` が false でないとき。`human-task` は除く）を足す。
   topic が develop に入って消えていれば develop 宛て。
+- リリース確認（release-check）の「相談の子」（EPIC の sub-issue で、人間の答えを待ってから直すもの）も `mode:"ask"` で返す。
+  `createdSubIssues` には入れない（入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手しうる・#4410）。
+  sub-issue にする・本文の `autopilot-base:` を書くのは worker（`createdSubIssues` の子と同じ）。
+- 念のため daemon も、Issue に手をつける段を始める前に、答えの無い質問のコメントが残っていないかを確かめ、残っていれば 🙋 で止める
+  （`README.md` の「モニターで答える」）。
 - 書く順序: 本文のディレクティブ → ラベル（🙋）・質問 → Project（Status など）→ 担当。担当つきの Sprint Backlog は次の tick で
   dispatch されるので、ディレクティブより先に Status と担当を書くと、待たずに develop 宛てで着手しうる。
 
@@ -147,7 +153,7 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 |---|---|---|
 | `id` | string（英数字・`_`・`-`、32 字まで） | 質問 ID（例 `q1`）。同じ結果の中で重ならない |
 | `text` | string（必須） | 何を選んでほしいか |
-| `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明 |
+| `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?, recheck?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明。`recheck` は任意の `{days: 1〜90 の整数, what?: 1 行（500 字まで）}`（#4299）: 人間がこの選択肢を選ぶと、daemon が本文に `autopilot-recheck:`（JST の今日から days 日後）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にして 🙋 を外す（README の「外のものを待つ Issue の確かめ直し」）。1 問に 1 つまで |
 | `recommended` | string \| 省略 | AI の推奨（`options` の `key` のどれか） |
 
 人間がモニターの「答えて先へ進める」で答えると、daemon が答えを Issue に書き、🙋 を外し、次に worker を起こすとき
@@ -336,8 +342,11 @@ worker（対話 Claude）の**実行上限は既定で約 60 分**（runner の 
    AUTOPILOT_HITL
    ```
 
-   `nextStatus` は付けない（Status は `In Progress` のまま動かさない）。checkpoint は**常に
-   HITL**（🙋 が付く）— 継続の承認は毎回人間が行う設計。
+   `nextStatus` は付けない（Status は `In Progress` のまま動かさない）。checkpoint は**既定で
+   HITL**（🙋 が付く）— 継続の承認は毎回人間が行う設計。例外は人間を待たずに進める段で、
+   EPIC の流れ（PR の base が `topic/...`）の子と、🧭 トラッカーのリリース確認（`phase:"release-check"`・#4353）は
+   🙋 なしで続きから再開する（`epic-flow.js` の `resolveRunOutcome`）。反復上限はどちらも同じ（超えたとき、トラッカーは Blocked にせず
+   Awaiting Continuation のまま 🙋 を付ける。🙋 を外すと続きから再開する・#4451）。
 
 **再開時（同じ Issue が同フェーズへ再 dispatch されたとき）**: まず対象 Issue に
 `tmp/autopilot-continuation-<issue>.md` が存在するか確認する。あれば内容（完了済み / 残タスク /
@@ -367,7 +376,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `title` | string（必須） | 何を |
 | `ref` | string \| null | review の指摘 ID（`Q1` など） |
 | `recommendation` | string \| null | AI の案 |
-| `alternatives` | string[] | ほかの案 |
+| `alternatives` | string[] | ほかの案。文字列 1 つや `{title, desc}` の並びで書かれたときは、daemon が文字列の配列に寄せる（不正にはしない） |
 | `adopted` | string \| null | 入れたのはどちらか |
 | `pr` / `altPr` | number \| null | PR（省略時は daemon が補う）/ 別案の draft PR |
 | `preview` / `altPreview` | string \| null | プレビューの URL |
@@ -410,6 +419,12 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
   含まれると **push しない**（`route=refused`・終了コード 3）。worker は PR を作らずに止まり、
   変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
+- **プレビューの費用**: 次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
+  最後の commit の本文に `[skip preview]` だけの行を足し（`-m "[skip preview]"`）、CI にブランチのプレビューを作らせない（テストは流れる）。
+  人間のレビューに戻る push・resolve-conflict の merge には付けない。プレビューで確かめる verify は、
+  `tools/autopilot/bin/preview-status --pr <PR>` が `stale` なら空の commit を印なしで push して作らせる。
+  判定は `scripts/preview-decision.mjs`（ビルドに関わらない PR もプレビューを出さない）、
+  手で作るのは Actions の CI/CD の Run workflow（`preview_only`）。
 - gh / GraphQL は **`bin/bot-gh ...`**（`bin/bot-token` は5分前自動リフレッシュ）。
 - 作業は**割り当てられた worktree（cwd）の中だけ**で行う。
 - 対象は**割り当てられた 1 つの Issue / PR のみ**。他の Issue を勝手に触らない。

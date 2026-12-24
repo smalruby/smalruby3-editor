@@ -33,7 +33,7 @@ import { decideStartMethod, normalizeContinueOptions } from '../lib/classroom-co
 import { readMeshState, shouldPromptMeshConnect } from '../lib/classroom-mesh-connect.js';
 import { submissionKey } from '../lib/classroom-welcome-back.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
-import { loadProjectWithChecks } from '../lib/project-loader-utils.js';
+import { loadProjectWithChecks, meshV1MigrationAlert } from '../lib/project-loader-utils.js';
 import { enterStuduinoGuard } from '../lib/studuino-lesson-guard';
 import { askStuduinoLoad, confirmStuduinoProjectLoad } from '../lib/studuino-load-guard';
 import {
@@ -185,7 +185,7 @@ const useStudentAssignment = ({
                 ask: (guard) => askStuduinoLoad(dispatch, guard),
             });
             if (!load) return false;
-            await loadProjectWithChecks(vm, intl, projectData);
+            await loadProjectWithChecks(vm, (hasMeshV1) => dispatch(meshV1MigrationAlert(hasMeshV1)), projectData);
             dispatch(markStudentProjectLoaded(source === 'current' ? submissionKey(submission) : null));
             const prompt = shouldPromptMeshConnect({ source, ...readMeshState(vm) });
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());

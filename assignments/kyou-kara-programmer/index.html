@@ -1,10 +1,20 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+    <!--__SMALRUBY_GTM__-->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>きょうからプログラマー（小学校） — スモウルビー標準課題</title>
+    <title>小学校 プログラミング「きょうからプログラマー（小学校）」の教材（生徒用） | スモウルビー標準課題</title>
+    <meta name="description" content="小学校の各教科・総合的な学習の時間で使うプログラミングの教材。総則 第3の1(3)イ「プログラミングを体験しながら、論理的思考力を身に付けるための学習活動」の授業、全1時間のスモウルビーの地図（生徒用の入口・無料）。時間を選ぶと、その時間のスモウルビーの地図が開きます。">
     <link rel="canonical" href="https://smalruby.app/assignments/kyou-kara-programmer/">
+    <meta property="og:title" content="小学校 プログラミング「きょうからプログラマー（小学校）」の教材（生徒用） | スモウルビー標準課題">
+    <meta property="og:description" content="小学校の各教科・総合的な学習の時間で使うプログラミングの教材。総則 第3の1(3)イ「プログラミングを体験しながら、論理的思考力を身に付けるための学習活動」の授業、全1時間のスモウルビーの地図（生徒用の入口・無料）。時間を選ぶと、その時間のスモウルビーの地図が開きます。">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://smalruby.app/assignments/kyou-kara-programmer/">
+    <meta property="og:image" content="https://smalruby.app/assets/hatti-greeting.png">
+    <meta property="og:site_name" content="スモウルビー">
+    <meta property="og:locale" content="ja_JP">
+    <meta name="twitter:card" content="summary">
     <link rel="shortcut icon" href="../../static/favicon.ico">
     <style>
         /* エディタ本体のデザインシステム（docs/design-system/）の値 */
@@ -62,21 +72,32 @@
         .row { display: flex; align-items: center; gap: 0.875rem; padding: 0.3125rem 0.875rem; min-height: 2.75rem; }
         .number { font-weight: bold; color: var(--looks-secondary); min-width: 4.5em; white-space: nowrap; }
         .title { flex: 1; min-width: 0; }
+        /* 行の左（番号と題）を押すとワークシート */
+        .row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.875rem; align-self: stretch; }
+        .buttons { flex: none; display: flex; gap: var(--space); }
         /* 副ボタン（docs/design-system/components/buttons.md） */
         .open {
             flex: none;
+            /* 文言が違っても幅をそろえ、どの行でも同じ位置に並べる */
+            width: 10rem;
+            text-align: center;
             background: var(--ui-white);
             border: 1px solid var(--ui-black-transparent);
             border-radius: 0.25rem;
-            padding: 0.25rem 1rem;
+            padding: 0.25rem 0.5rem;
             font-size: 0.875rem;
             font-weight: 600;
+            white-space: nowrap;
         }
+        a.open:hover { border-color: var(--looks-secondary); color: var(--looks-secondary); }
+        .open.lesson { color: var(--looks-secondary); }
         /* 今日の時間 */
-        .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; margin: 0.5rem 0 1.25rem; }
+        .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; margin: 0.5rem 0 1rem; }
         .today-text { flex: 1; min-width: 12rem; }
         .today-text small { display: block; font-size: 0.75rem; font-weight: bold; color: var(--looks-secondary); }
         .today-title { font-size: 1.25rem; font-weight: bold; }
+        .today-lesson { display: block; font-size: 0.8125rem; margin-top: 0.125rem; }
+        .today-buttons { display: flex; flex-wrap: wrap; gap: var(--space); }
         /* 主ボタン（ダイアログの主ボタンの形） */
         .primary {
             background: var(--looks-secondary);
@@ -86,21 +107,84 @@
             font-weight: 600;
             white-space: nowrap;
         }
+        /* 副ボタン（主ボタンの横。同じ高さ） */
+        .secondary {
+            background: var(--ui-white);
+            border: 1px solid var(--ui-black-transparent);
+            border-radius: 0.25rem;
+            padding: 0.6875rem 1rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
         .layout { display: grid; gap: 1rem; }
         .others-label { font-weight: bold; margin: 0 0 var(--space); }
-        .has-today .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        /* 単元のレッスンを開くリンク（副ボタンの形。今日の時間より先に押さないよう、時間の一覧の下に置く）と、スマホで開いたときの添え書き */
+        .lesson-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0.75rem 0 0; text-wrap: pretty; }
+        .lesson-unit a {
+            background: var(--ui-white);
+            border: 1px solid var(--ui-black-transparent);
+            border-radius: 0.25rem;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--looks-secondary);
+            white-space: nowrap;
+        }
+        .lesson-unit a:hover { border-color: var(--looks-secondary); }
+        .lesson-unit small { font-size: 0.75rem; }
+        .has-today .layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
         .has-today .row { min-height: 2.25rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
-        .has-today .open { display: none; }
+        .has-today .row, .has-today .row-link { gap: 0.625rem; font-size: 0.875rem; }
+        .has-today .open.ws { display: none; }
+        .has-today .open { width: 8.5rem; padding: 0.125rem 0.25rem; font-size: 0.8125rem; }
         .has-today .intro { display: none; }
+        /* 今日の箱に「レッスンを開く」があるので、単元のレッスンのボタンは重ねて出さない */
+        .has-today .lesson-unit { display: none; }
         /* ワークシートの 1 ページ目の見本 */
         .preview { background: #525659; border-radius: var(--space); padding: var(--space); min-height: 18rem; }
         .preview object { display: block; width: 100%; height: 100%; min-height: 17rem; border: 0; background: var(--ui-white); }
         .preview a { color: var(--ui-white); }
-        @media (max-width: 43.75rem) {
-            main { padding: 1rem; }
+        /* スマホ（縦は幅 700px 未満・横は高さ 480px 未満）: 見本を出さず 1 列 */
+        @media (max-width: 43.75rem), (max-height: 30rem) {
+            main { padding: 0.75rem; }
+            h1 { font-size: 1.25rem; }
             .has-today .layout { grid-template-columns: minmax(0, 1fr); }
             .preview { display: none !important; }
+            /* 「第 N 時」を題の上に置き、ボタンは同じ段の右に置く（題の下にボタンだけの段を作らない） */
+            .row, .has-today .row { height: 100%; gap: var(--space); padding: 0.25rem 0.375rem 0.25rem 0.75rem; }
+            .row-link, .has-today .row-link { flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; }
+            .number { min-width: 0; font-size: 0.75rem; line-height: 1.4; }
+            .title { flex: none; max-width: 100%; font-size: 0.875rem; line-height: 1.35; text-wrap: pretty; }
+            .buttons { gap: 0.375rem; }
+            /* 指で押せる高さ（44px）にする */
+            .open, .has-today .open { display: inline-flex; flex-direction: column; justify-content: center; align-items: center; width: 5.5rem; min-height: 2.75rem; padding: 0; font-size: 0.75rem; line-height: 1.3; }
+            .has-today .open.ws { display: none; }
+            .today { gap: var(--space); padding: 0.625rem 0.75rem; margin: 0.25rem 0 0.75rem; }
+            .today-title { font-size: 1.125rem; line-height: 1.35; }
+            .today-lesson { font-size: 0.75rem; text-wrap: pretty; }
+            .primary, .secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; font-size: 0.875rem; }
+        }
+        @media (max-width: 43.75rem) {
             .menu-bar .label { display: none; }
+        }
+        /* スマホの縦向き: 「今日」の 2 つのボタンを横に並べる */
+        @media (max-width: 35rem) {
+            .today-buttons { width: 100%; flex-wrap: nowrap; }
+            .primary, .secondary { flex: 1 1 auto; padding: 0 0.25rem; }
+        }
+        /* スマホの横向き: 高さが足りないので、時間を 2 列に並べ、題名とボタンを 1 段にする */
+        @media (max-height: 30rem) and (min-width: 35rem) and (orientation: landscape) {
+            .menu-bar { height: 2.25rem; }
+            main { padding: 0.5rem 0.75rem; }
+            .hours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
+            .row, .has-today .row { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+            .title { font-size: 0.8125rem; line-height: 1.3; }
+            /* 単元の名前は上の帯に出ているので、題名は読み上げにだけ残す */
+            h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+            .sub { font-size: 0.75rem; margin: 0 0 0.375rem; }
+            .today { padding: 0.375rem 0.75rem; margin: 0.25rem 0 0.5rem; }
+            .today-text small { display: inline; margin-right: 0.5em; }
+            .others-label { font-size: 0.875rem; margin-bottom: 0.125rem; }
         }
     </style>
 </head>
@@ -112,30 +196,36 @@
     </header>
     <main data-unit="kyou-kara-programmer">
         <section class="today item selected" id="today" hidden>
-            <div class="today-text"><small>今日</small><span class="today-title"></span></div>
-            <a class="primary"></a>
+            <div class="today-text"><small>今日</small><span class="today-title"></span><span class="today-lesson" hidden></span></div>
+            <div class="today-buttons">
+                <a class="primary" target="_blank" rel="noopener">やってみる</a>
+                <a class="secondary"></a>
+            </div>
         </section>
         <div class="intro">
             <h1>きょうからプログラマー（小学校）</h1>
-            <p class="sub">時間を押すと、ワークシートが開きます。</p>
+            <p class="sub">今日の時間の［やってみる］を押しましょう。スモウルビーが新しいタブで開きます。</p>
         </div>
         <div class="layout">
             <div>
                 <p class="others-label" id="others-label" hidden>ほかの時間</p>
                 <ol class="hours">
-                <li class="item" data-time="first-step" data-open-label="スモウルビーの地図を開く"><a class="row" href="first-step/student/map.pdf"><span class="number">第 1 時</span><span class="title">はじめの一歩（スモウルビーの地図と最初の 5 分）</span><span class="open" aria-hidden="true">開く</span></a></li>
+                <li class="item" data-time="first-step" data-open-label="スモウルビーの地図を開く" data-lesson="kyou-kara-programmer/blocks-l0" data-lesson-name="きょうからプログラマー › スモウルビーをたんけんしよう"><div class="row"><a class="row-link" href="first-step/student/map.pdf"><span class="number">第 1 時</span><span class="title">はじめの一歩（スモウルビーの地図と最初の 5 分）</span></a><span class="buttons"><a class="open ws" href="first-step/student/map.pdf" tabindex="-1" aria-hidden="true"><span>地図</span><span>を開く</span></a><a class="open lesson" href="../../?lesson=kyou-kara-programmer/blocks-l0" target="_blank" rel="noopener" aria-label="やってみる: 第 1 時 はじめの一歩（スモウルビーの地図と最初の 5 分）">やってみる</a></span></div></li>
                 </ol>
             </div>
             <div class="preview" id="preview" hidden>
                 <object type="application/pdf" title="ワークシートの 1 ページ目"><a>ワークシートを開く</a></object>
             </div>
         </div>
+        <p class="lesson-unit" data-lesson="kyou-kara-programmer"><a href="../../?lesson=kyou-kara-programmer" target="_blank" rel="noopener">レッスンでスモウルビーを試す</a><small>パソコンかタブレットで開くと、レッスンが始まります。</small></p>
     </main>
     <script>
         (function () {
             var today = document.getElementById('today');
             var todayTitle = today.querySelector('.today-title');
-            var todayOpen = today.querySelector('.primary');
+            var todayLesson = today.querySelector('.today-lesson');
+            var todayMain = today.querySelector('.primary');
+            var todayOpen = today.querySelector('.secondary');
             var othersLabel = document.getElementById('others-label');
             var preview = document.getElementById('preview');
             var previewObject = preview.querySelector('object');
@@ -157,11 +247,16 @@
                 document.body.classList.toggle('has-today', !!hit);
                 today.hidden = !hit;
                 othersLabel.hidden = !hit;
-                var link = hit && hit.querySelector('a');
+                var link = hit && hit.querySelector('a.row-link');
                 preview.hidden = !link;
                 if (!hit) return;
                 todayTitle.textContent =
                     hit.querySelector('.number').textContent + ' ' + hit.querySelector('.title').textContent;
+                var lesson = hit.querySelector('a.lesson');
+                var lessonName = hit.getAttribute('data-lesson-name');
+                todayMain.setAttribute('href', lesson.getAttribute('href'));
+                todayLesson.textContent = lessonName ? 'レッスン: ' + lessonName : '';
+                todayLesson.hidden = !lessonName;
                 todayOpen.hidden = !link;
                 if (!link) return;
                 var href = link.getAttribute('href');
