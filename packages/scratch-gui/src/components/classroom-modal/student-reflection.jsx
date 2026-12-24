@@ -348,6 +348,7 @@ const StudentReflection = ({
                                         })}
                                         key={shownProgram.src}
                                         src={shownProgram.src}
+                                        submittedAt={slide.submission.submittedAt}
                                     />
                                 ) : (
                                     <div className={styles.noImage} />

@@ -10,9 +10,10 @@ import styles from './student-reflection.css';
  * @param {object} props - component props
  * @param {string} props.alt - 画像の代わりの文
  * @param {string} props.src - 画像の URL
+ * @param {?string} props.submittedAt - 提出した日時（昔の提出は画像の倍率が違う）
  * @returns {React.ReactElement} the frame with the image
  */
-const StudentReflectionProgram = ({ alt, src }) => {
+const StudentReflectionProgram = ({ alt, src, submittedAt }) => {
     const frameRef = useRef(null);
     const [natural, setNatural] = useState(null);
     const [failed, setFailed] = useState(false);
@@ -35,6 +36,7 @@ const StudentReflectionProgram = ({ alt, src }) => {
                         naturalHeight: natural.height,
                         frameWidth: frame.offsetWidth - frame.clientLeft * 2,
                         frameHeight: frame.offsetHeight - frame.clientTop * 2,
+                        submittedAt,
                     }),
                 );
             measure();
@@ -47,7 +49,7 @@ const StudentReflectionProgram = ({ alt, src }) => {
         return () => {
             if (observer) observer.disconnect();
         };
-    }, [natural]);
+    }, [natural, submittedAt]);
 
     return (
         <div className={styles.programFrame} data-testid="reflection-program-frame" ref={frameRef}>
@@ -69,6 +71,7 @@ const StudentReflectionProgram = ({ alt, src }) => {
 StudentReflectionProgram.propTypes = {
     alt: PropTypes.string.isRequired,
     src: PropTypes.string.isRequired,
+    submittedAt: PropTypes.string,
 };
 
 export default StudentReflectionProgram;

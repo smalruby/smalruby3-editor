@@ -382,6 +382,28 @@ describe('reflectionProgramWidth (#4819)', () => {
         expect(textSize(width, naturalWidth, scale)).toBeGreaterThanOrEqual(9);
     });
 
+    // 2 倍で書き出す前（2026-09-09 まで）の提出は、エディタのズーム（既定 0.675）の大きさの画像。提出は 365 日残るので
+    // ふりかえりに出る。2 倍とみて半分にすると、文字が 5.4px になって読めない。
+    describe('a submission from before the 2x export', () => {
+        const old = { ...frame, submittedAt: '2026-06-01T01:00:00Z' };
+
+        test('a small program is shown at the size of the image, not at half of it', () => {
+            expect(reflectionProgramWidth({ naturalWidth: 200, naturalHeight: 150, ...old })).toBe(200);
+        });
+
+        test('a tall program keeps the text at 9px or larger', () => {
+            const width = reflectionProgramWidth({ naturalWidth: 400, naturalHeight: 1200, ...old });
+            expect(textSize(width, 400, 0.675)).toBeGreaterThanOrEqual(9);
+            expect(textSize(width, 400, 0.675)).toBeLessThan(9.1);
+        });
+
+        test('a submission after the change, or without a date, is read as 2x', () => {
+            const image = { naturalWidth: 240, naturalHeight: 300, ...frame };
+            expect(reflectionProgramWidth({ ...image, submittedAt: '2026-09-10T01:00:00Z' })).toBe(120);
+            expect(reflectionProgramWidth({ ...image, submittedAt: null })).toBe(120);
+        });
+    });
+
     test('is null until the sizes are known', () => {
         expect(reflectionProgramWidth({ naturalWidth: 0, naturalHeight: 0, ...frame })).toBeNull();
         expect(

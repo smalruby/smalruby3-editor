@@ -148,6 +148,13 @@ describe('StudentReflection (#3816)', () => {
             expect(load(700, 560)).toHaveStyle({ width: '237px' });
         });
 
+        test('a submission from before the 2x export is not halved', () => {
+            const [first, ...rest] = slides;
+            const submission = { ...first.submission, submittedAt: '2026-06-01T01:00:00Z' };
+            renderScreen({ slides: [{ ...first, submission }, ...rest] });
+            expect(load(200, 150)).toHaveStyle({ width: '200px' });
+        });
+
         test('the image is hidden until its size is decided, but shows its alt text when it cannot be read', () => {
             renderScreen();
             const img = screen.getByTestId('reflection-program-image');
