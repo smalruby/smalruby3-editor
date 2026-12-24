@@ -160,7 +160,7 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
         });
     });
 
-    test('the alerts and the toasts are above the modal overlay on a phone (#4143)', () => {
+    test('the alerts and the toasts are above the modal overlay on a phone (#3120, #4143)', () => {
         expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='gui_alerts-container']")).toEqual({
             value: z('mobile-alerts'),
             important: true,

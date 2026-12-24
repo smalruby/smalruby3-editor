@@ -295,6 +295,7 @@ const StuduinoWriteModal = ({
     percent,
     messageId,
     compiled,
+    portBusy,
     webSerialSupported,
     onAbort,
     onClose,
@@ -355,11 +356,18 @@ const StuduinoWriteModal = ({
                     id="gui.studuinoWrite.noWebSerial"
                 />
             ) : null}
-            {step === STEP.WRITE_FAILED ? (
+            {step === STEP.WRITE_FAILED && !portBusy ? (
                 <FormattedMessage
                     defaultMessage="Could not write to Studuino. Check the USB cable and try again."
                     description="Writing to Studuino failed"
                     id="gui.studuinoWrite.writeFailed"
+                />
+            ) : null}
+            {step === STEP.WRITE_FAILED && portBusy ? (
+                <FormattedMessage
+                    defaultMessage="Studuino is in use somewhere else. Unplug the USB cable, plug it in again, and write again."
+                    description="Writing to Studuino failed because the port is still open (InvalidStateError)"
+                    id="gui.studuinoWrite.portBusy"
                 />
             ) : null}
             {step === STEP.ABORTED && !compiled ? (
@@ -561,6 +569,7 @@ StuduinoWriteModal.propTypes = {
     notices: PropTypes.arrayOf(NOTICE_SHAPE),
     tooManyVariables: PropTypes.bool,
     percent: PropTypes.number,
+    portBusy: PropTypes.bool,
     step: PropTypes.string.isRequired,
     webSerialSupported: PropTypes.bool,
     onAbort: PropTypes.func,

@@ -90,6 +90,15 @@ import SaveTargetSync from '../../containers/save-target-sync.jsx';
 import ComputerFileAutoSave from '../../containers/computer-file-auto-save.jsx';
 import ComputerFilePrompts from '../../containers/computer-file-prompts.jsx';
 // === Smalruby: End of save target ===
+// === Smalruby: Start of confirm dialog ===
+import ConfirmDialogHost from '../../containers/confirm-dialog-host.jsx';
+// === Smalruby: End of confirm dialog ===
+// === Smalruby: Start of google admin policy notice ===
+import GoogleAdminPolicyNotice from '../../containers/google-admin-policy-notice.jsx';
+// === Smalruby: End of google admin policy notice ===
+// === Smalruby: Start of japanese mode project mark ===
+import DnclProjectModeSync from '../../containers/dncl-project-mode-sync.jsx';
+// === Smalruby: End of japanese mode project mark ===
 // === Smalruby: Start of studuino mode ===
 import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
 import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-modal.jsx';
@@ -113,6 +122,9 @@ import KoshienTestModal from '../koshien-test-modal/koshien-test-modal.jsx';
 import KoshienSettingsModal from '../koshien-settings-modal/koshien-settings-modal.jsx';
 import KoshienMockPanel from '../../containers/koshien-mock-panel.jsx';
 // === Smalruby: End of koshien ===
+// === Smalruby: Start of version update notification slot ===
+import {UpdateNotificationSlot} from '../update-notification/update-notification.jsx';
+// === Smalruby: End of version update notification slot ===
 // === Smalruby: Start of ruby tab ===
 import RubyTab from '../../containers/ruby-tab.jsx';
 // === Smalruby: End of ruby tab ===
@@ -147,9 +159,9 @@ import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.
 // === Smalruby: Start of studuino practice board in the right column ===
 import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
 // === Smalruby: End of studuino practice board in the right column ===
-// === Smalruby: Start of feedback form URL ===
-import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
-// === Smalruby: End of feedback form URL ===
+// === Smalruby: Start of feedback link confirm ===
+import {openFeedbackFormAfterConfirm} from '../../lib/feedback-confirm.js';
+// === Smalruby: End of feedback link confirm ===
 
 // === Smalruby: Start of Japanese tab ===
 const japaneseTabMessages = defineMessages({
@@ -468,20 +480,6 @@ const GUIComponent = props => {
         onRequestCloseDebugModal();
     }, [onDebugModalClose, onRequestCloseDebugModal]);
 
-    // === Smalruby: Start of feedback link confirm ===
-    const handleFeedbackClick = useCallback(e => {
-        const confirmed = window.confirm( // eslint-disable-line no-alert
-            intl.formatMessage({
-                id: 'gui.smalruby3.feedbackConfirm',
-                defaultMessage: 'スモウルビーをよりよくするためのフィードバック（ご意見）を送信する外部サイトを開きます。よろしいですか？'
-            })
-        );
-        if (!confirmed) {
-            e.preventDefault();
-        }
-    }, [intl]);
-    // === Smalruby: End of feedback link confirm ===
-
     // === Smalruby: Start of bug report modal ===
     const handleBugReportClick = useCallback(e => {
         e.preventDefault();
@@ -698,6 +696,18 @@ const GUIComponent = props => {
                     {/* パソコンのファイルの保存の知らせ（アラート）と上書きの問い（確認のダイアログ・#3665） */}
                     <ComputerFilePrompts />
                     {/* === Smalruby: End of save target === */}
+                    {/* === Smalruby: Start of confirm dialog === */}
+                    {/* 画面全体にかかわることの確認（window.confirm の代わり。lib/confirm-dialog.js の askConfirm で出す） */}
+                    <ConfirmDialogHost />
+                    {/* === Smalruby: End of confirm dialog === */}
+                    {/* === Smalruby: Start of google admin policy notice === */}
+                    {/* Google のログインが学校の管理者に止められたときの、先生への案内（開いているときだけ描く） */}
+                    <GoogleAdminPolicyNotice />
+                    {/* === Smalruby: End of google admin policy notice === */}
+                    {/* === Smalruby: Start of japanese mode project mark === */}
+                    {/* 日本語モードで作った作品の印を書き、印のある作品を開いたら日本語のタブへ移す（#4397。何も描かない） */}
+                    <DnclProjectModeSync />
+                    {/* === Smalruby: End of japanese mode project mark === */}
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
                     <StuduinoModeSync />
@@ -777,15 +787,7 @@ const GUIComponent = props => {
                                 id: 'feedback',
                                 testId: 'menu-bar-help-feedback',
                                 title: intl.formatMessage(aboutMenuMessages.feedback),
-                                onClick: () => {
-                                    const event = {preventDefault: () => {
-                                        event.cancelled = true;
-                                    }};
-                                    handleFeedbackClick(event);
-                                    if (!event.cancelled) {
-                                        window.open(`${FEEDBACK_FORM_URL}?usp=dialog`, '_blank', 'noopener,noreferrer');
-                                    }
-                                }
+                                onClick: openFeedbackFormAfterConfirm
                             },
                             {
                                 id: 'privacy',
@@ -976,6 +978,9 @@ const GUIComponent = props => {
                                         </Tab>
                                         {/* === Smalruby: End of ruby tab === */}
                                     </TabList>
+                                    {/* === Smalruby: Start of version update notification slot === */}
+                                    <UpdateNotificationSlot />
+                                    {/* === Smalruby: End of version update notification slot === */}
                                     {/* === Smalruby: Start of legal links === */}
                                     {/*
                                      * Only 「不具合を報告」 stays above the code, and only on the Ruby and
