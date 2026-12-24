@@ -551,7 +551,18 @@ Smalruby Ruby は 2 つのバージョンが共存：
 - メニューバー「ファイル」→ 設定
 - localStorage `smalruby:rubyVersion`
 
-v1 コード自動検出 (`v1-detection.js`) があり、v1 構文を含むプロジェクトを開くとプロンプトが表示される。
+`module` / `class` を使っている作品では v1 に切り替えられない。設定のメニュー（スマホはドロワー）で v1 を選ぶと、
+メニューを閉じて、画面の上に注意のアラート（`cannotSwitchToV1`・10 秒）を出す。
+
+![v1 に切り替えられないときのアラート](screenshots/0105-cannot-switch-to-v1-alert-1300x600.png)
+
+v1 コード自動検出 (`v1-detection.js`) があり、v2 のときに Ruby タブで v1 の書き方のコードを書いて、ほかのタブやスプライトへ移ろうとすると、確認のモーダル（`docs/design-system/components/confirm.md` の「共通の確認のモーダル」）が出る。
+
+![v1 の書き方を見つけたときの確認](screenshots/0106-v1-confirm-1280x800.png)
+
+- **「v1に切りかえる」**: Ruby のバージョンを v1 にし、Ruby タブに残る。
+- **「このまま」**（Esc・閉じるも同じ）: v2 のままブロックに変換し、選んだタブ・スプライトへ移る。ページを読み込み直すまで、もう聞かない。
+- 答えるまでは変換せず、Ruby タブで待つ（`containers/ruby-tab.jsx` の `askingV1Ref`）。
 
 ## 設定・データ永続化
 
