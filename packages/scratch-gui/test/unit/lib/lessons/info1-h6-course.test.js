@@ -47,12 +47,16 @@ const REPLACE = 'data_replaceitemoflist';
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす
 const CLICK = { stackClick: true };
 
-const evaluate = (id, ops) => {
+// 何回か続けて動かしたときの判定（記録はチャレンジのあいだ残る）
+const evaluateRuns = (id, runs) => {
     const facts = createFacts();
-    const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
-    ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    runs.forEach((ops) => {
+        const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
+        ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    });
     return evaluateGoal(challenge(id).goal, facts, { ui: { activeTab: 'japanese' } }).satisfied;
 };
+const evaluate = (id, ops) => evaluateRuns(id, [ops]);
 const print = (text) => [PRINT, { TEXT: text }];
 const replace = () => [REPLACE, {}];
 // 並べ替えのくり返しで、入れかえ（配列の要素の置きかえ）を何回か動かした
@@ -203,6 +207,19 @@ describe('H6 goals', () => {
         expect(evaluate('info1-h6-l1-quartile', [['control_if'], ...swaps(10), print(75)])).toBe(false);
         expect(evaluate('info1-h6-l1-quartile', [['control_if'], ...swaps(10), print(40)])).toBe(false);
         expect(evaluate('info1-h6-l1-quartile', [['control_if'], print(40), print(120)])).toBe(false);
+    });
+
+    // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない
+    test.each([
+        ['info1-h6-l1-search', [['control_if'], print(45)], [print(40)]],
+        ['info1-h6-l1-join', [['control_if'], ['operator_divide'], print(5)], [print(3)]],
+        ['info1-h6-l1-missing', [['control_if'], print(158 / 6)], [print(40)]],
+        ['info1-h6-l1-median', [['control_if'], ...swaps(10), print(30)], [print(75)]],
+        ['info1-h6-l1-quartile', [['control_if'], ...swaps(10), print(75)], [print(40), print(120)]],
+    ])('%s: running the commands and showing the value in separate runs is not done', (id, tried, byHand) => {
+        expect(evaluateRuns(id, [tried, byHand])).toBe(false);
+        // そのあとで正しく直せば、できたになる
+        expect(evaluateRuns(id, [tried, byHand, [...tried, ...byHand]])).toBe(true);
     });
 });
 

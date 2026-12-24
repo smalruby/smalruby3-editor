@@ -197,9 +197,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @param {VM} vm - The VM.
  * @param {object} c - The challenge.
  * @param {string} ruby - The program.
+ * @param {object} [facts] - The facts of the earlier runs (the watcher keeps them until the challenge ends).
  * @returns {Promise<{satisfied: boolean, printed: Array<string>, violations: Array<object>}>} The result.
  */
-const runAndJudge = async (vm, c, ruby) => {
+const runAndJudge = async (vm, c, ruby, facts = createFacts()) => {
     await vm.loadProject({
         targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
         monitors: [],
@@ -216,7 +217,6 @@ const runAndJudge = async (vm, c, ruby) => {
         .filter((id) => sprite.blocks.getBlock(id).opcode !== 'procedures_definition');
     // 関数の定義を前に置くので、▶ で動くのは定義のあとの 1 本のスクリプト
     expect(scripts.length).toBe(1);
-    const facts = createFacts();
     const run = startRun(facts, { trigger: CLICK, targetId: sprite.id });
     const printed = [];
     const unhook = hookOpcodeExecution(vm.runtime, (opcode, args) => {
@@ -318,6 +318,32 @@ describe('the answers pass the goals and the starting programs do not, in the re
             const { printed, satisfied } = await runAndJudge(vm, c, wrong);
             expect(printed).toEqual(['3']);
             expect(satisfied).toBe(false);
+        },
+        30000,
+    );
+
+    // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない。
+    // [チャレンジ, 先に試したプログラム（答えの一部を書きかえる）と表示, 始めのプログラムの表示の行を書きかえたものと表示]
+    test.each([
+        ['info1-h4-l1-define', ['大きいほう(3, 8))', '大きいほう(3, 7))'], '7', ['大きいほう(3, 8))', '8)'], '8'],
+        ['info1-h4-l1-test', ['大きいほう(5, 5) == 5', '大きいほう(5, 5) == 6'], '2', ['(@ok)', '(3)'], '3'],
+        ['info1-h4-l1-use', ['console.puts(@saidai)', 'console.puts(@i)'], '6', null, '9'],
+        ['info1-h4-l1-boundary', ['@ok = 0', '@ok = 1'], '4', ['(@ok)', '(@ok + 1)'], '3'],
+        ['info1-h4-l1-combine', ['@ok = 0', '@ok = 1'], '4', ['(@ok)', '(@ok + 1)'], '3'],
+    ])(
+        '%s: calling the function and showing the value in separate runs is not done',
+        async (id, [from, to], triedShows, byHand, byHandShows) => {
+            const c = challenge(id);
+            const facts = createFacts();
+            const tried = c.code.replace(from, to);
+            expect(tried).not.toBe(c.code);
+            expect((await runAndJudge(vm, c, tried, facts)).printed).toEqual([triedShows]);
+            const wrong = byHand ? c.setup.code.replace(...byHand) : c.setup.code;
+            const { printed, satisfied } = await runAndJudge(vm, c, wrong, facts);
+            expect(printed).toEqual([byHandShows]);
+            expect(satisfied).toBe(false);
+            // そのあとで正しく直せば、できたになる
+            expect((await runAndJudge(vm, c, c.code, facts)).satisfied).toBe(true);
         },
         30000,
     );

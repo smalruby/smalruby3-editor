@@ -7269,11 +7269,12 @@ const h2RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
 const H2_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
 const H2_CLICK = { click: 'any' };
-// 「もし」を使って表示した（「もし … ならば:」でも「そうでなければ」つきでもよい）
+// 「もし」を使って表示した（「もし … ならば:」でも「そうでなければ」つきでもよい）。1 回の実行の中で見る
+// （`together`。前に動かした記録と、値だけを書いて表示した記録を合わせて、できたにしない）
 const h2PrintInIf = (value) => ({
     type: 'anyOf',
     options: ['control_if', 'control_if_else'].map((opcode) => [
-        { type: 'uses', trigger: H2_CLICK, blocks: [opcode, h2Print(value)] },
+        { type: 'uses', trigger: H2_CLICK, together: true, blocks: [opcode, h2Print(value)] },
     ]),
 });
 // 冒頭の説明文（日本語モードの「添字が 1 から始まる問題」。Ruby にすると添字を 1 ずらす）
@@ -7990,6 +7991,7 @@ const info1H0Lesson1 = defineLesson({
             code: H0_EDIT_ANSWER,
         },
         // 1-4 命令一覧から入れよう（発展）: 命令一覧の「もし … ならば:」を入れ、60 点以上なら「合格」と表示した
+        // （1 回の実行の中で見る。`表示する("合格")` だけを別に動かしても通さない）
         {
             id: 'info1-h0-l1-command-list',
             advanced: true,
@@ -8013,8 +8015,22 @@ const info1H0Lesson1 = defineLesson({
                 {
                     type: 'anyOf',
                     options: [
-                        [{ type: 'uses', trigger: H0_CLICK, blocks: ['control_if', h0Print('合格')] }],
-                        [{ type: 'uses', trigger: H0_CLICK, blocks: ['control_if_else', h0Print('合格')] }],
+                        [
+                            {
+                                type: 'uses',
+                                trigger: H0_CLICK,
+                                together: true,
+                                blocks: ['control_if', h0Print('合格')],
+                            },
+                        ],
+                        [
+                            {
+                                type: 'uses',
+                                trigger: H0_CLICK,
+                                together: true,
+                                blocks: ['control_if_else', h0Print('合格')],
+                            },
+                        ],
                     ],
                 },
             ],
@@ -8058,13 +8074,15 @@ const h4RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
 const H4_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
 const H4_CLICK = { click: 'any' };
-// 関数を呼んで（`procedures_call`）、`もし` で分けて、決めた値を表示した（`もし … ならば:` でも `そうでなければ` つきでもよい）
+// 関数を呼んで（`procedures_call`）、`もし` で分けて、決めた値を表示した（`もし … ならば:` でも `そうでなければ` つきでもよい）。
+// H4 の判定はどれも 1 回の実行の中で見る（`together`。試しに動かした実行と、まちがえた実行の記録を合わせて、できたにしない）
 const h4CallAndPrint = (value) => ({
     type: 'anyOf',
     options: ['control_if', 'control_if_else'].map((opcode) => [
         {
             type: 'uses',
             trigger: H4_CLICK,
+            together: true,
             blocks: [opcode, 'procedures_call', h4Print(value)],
         },
     ]),
@@ -8075,6 +8093,7 @@ const h4CallAndPrint = (value) => ({
 const h4AllTestsPass = (passed = []) => ({
     type: 'uses',
     trigger: H4_CLICK,
+    together: true,
     blocks: [{ opcode: 'control_if', count: 3 }, 'procedures_call', ...passed, h4Print(3)],
 });
 // テストの比較 `関数(…) == 期待する値` で、両方が value になった（そのテストが通った）のを count 回以上
@@ -8213,6 +8232,7 @@ const info1H4Lesson1 = defineLesson({
                 {
                     type: 'uses',
                     trigger: H4_CLICK,
+                    together: true,
                     blocks: [{ opcode: 'procedures_call', count: 4 }, h4Print(9)],
                 },
             ],
@@ -8446,11 +8466,12 @@ const h6RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
 const H6_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
 const H6_CLICK = { click: 'any' };
-// `もし` で分けて（`そうでなければ` つきでもよい）、ほかに `blocks` を動かし、決めた値を表示した
+// `もし` で分けて（`そうでなければ` つきでもよい）、ほかに `blocks` を動かし、決めた値を表示した。1 回の実行の中で見る
+// （`together`。前に動かした記録と、値だけを書いて表示した記録を合わせて、できたにしない）。H8 のレッスン 2 でも使う
 const h6PrintInIf = (value, blocks = []) => ({
     type: 'anyOf',
     options: ['control_if', 'control_if_else'].map((opcode) => [
-        { type: 'uses', trigger: H6_CLICK, blocks: [opcode, ...blocks, h6Print(value)] },
+        { type: 'uses', trigger: H6_CLICK, together: true, blocks: [opcode, ...blocks, h6Print(value)] },
     ]),
 });
 // 並べ替えで、要素の入れかえ（配列の要素の置きかえ）を 10 回以上動かした（このデータでは 11 回入れかえ、置きかえは 22 回）

@@ -41,12 +41,16 @@ const challenge = (id) => findChallenge(id).challenge;
 const dnclOf = (ruby) => rubyToDncl(ruby).dncl;
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす
 const CLICK = { stackClick: true };
-const evaluate = (id, ops) => {
+// 何回か続けて動かしたときの判定（記録はチャレンジのあいだ残る）
+const evaluateRuns = (id, runs) => {
     const facts = createFacts();
-    const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
-    ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    runs.forEach((ops) => {
+        const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
+        ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    });
     return evaluateGoal(challenge(id).goal, facts, { ui: { activeTab: 'japanese' } }).satisfied;
 };
+const evaluate = (id, ops) => evaluateRuns(id, [ops]);
 const print = (text) => ['smalrubyConsole_print', { TEXT: text }];
 const IF = ['control_if'];
 const DIVIDE = ['operator_divide'];
@@ -194,6 +198,18 @@ describe('H8 goals of lesson 2', () => {
         expect(evaluate('info1-h8-l2-confidence', [IF, DIVIDE, print(8), print(87.5)])).toBe(true);
         expect(evaluate('info1-h8-l2-confidence', [IF, DIVIDE, print(10), print(70)])).toBe(false);
         expect(evaluate('info1-h8-l2-confidence', [IF, DIVIDE, print(87.5)])).toBe(false);
+    });
+
+    // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない
+    test.each([
+        ['info1-h8-l2-accuracy', [IF, DIVIDE, print(100)], [print(70)]],
+        ['info1-h8-l2-group', [IF, DIVIDE, print(70)], [print(40)]],
+        ['info1-h8-l2-training', [IF, DIVIDE, print(200)], [print(10)]],
+        ['info1-h8-l2-confidence', [IF, DIVIDE, print(10), print(70)], [print(8), print(87.5)]],
+    ])('%s: running the commands and showing the value in separate runs is not done', (id, tried, byHand) => {
+        expect(evaluateRuns(id, [tried, byHand])).toBe(false);
+        // そのあとで正しく直せば、できたになる
+        expect(evaluateRuns(id, [tried, byHand, [...tried, ...byHand]])).toBe(true);
     });
 });
 

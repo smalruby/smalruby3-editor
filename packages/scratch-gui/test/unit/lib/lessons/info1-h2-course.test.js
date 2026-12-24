@@ -44,12 +44,16 @@ const PRINT = 'smalrubyConsole_print';
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす
 const CLICK = { stackClick: true };
 
-const evaluate = (id, ops) => {
+// 何回か続けて動かしたときの判定（記録はチャレンジのあいだ残る）
+const evaluateRuns = (id, runs) => {
     const facts = createFacts();
-    const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
-    ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    runs.forEach((ops) => {
+        const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
+        ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    });
     return evaluateGoal(challenge(id).goal, facts, { ui: { activeTab: 'japanese' } }).satisfied;
 };
+const evaluate = (id, ops) => evaluateRuns(id, [ops]);
 const print = (text) => [PRINT, { TEXT: text }];
 
 beforeAll(() => loadPrism());
@@ -166,6 +170,17 @@ describe('H2 goals', () => {
     test('1-5 previous: printed the count 3 with もし (not the changes)', () => {
         expect(evaluate('info1-h2-l1-previous', [['control_if'], print(3)])).toBe(true);
         expect(evaluate('info1-h2-l1-previous', [print(4), print(-1), print(4), print(0), print(2)])).toBe(false);
+    });
+
+    // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない
+    test.each([
+        ['info1-h2-l1-min', [['control_if'], print(9)], [print(4)]],
+        ['info1-h2-l1-min-index', [['control_if'], print(2)], [print(5)]],
+        ['info1-h2-l1-previous', [['control_if'], print(2)], [print(3)]],
+    ])('%s: running the commands and showing the value in separate runs is not done', (id, tried, byHand) => {
+        expect(evaluateRuns(id, [tried, byHand])).toBe(false);
+        // そのあとで正しく直せば、できたになる
+        expect(evaluateRuns(id, [tried, byHand, [...tried, ...byHand]])).toBe(true);
     });
 });
 

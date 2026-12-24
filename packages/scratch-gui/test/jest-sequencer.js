@@ -36,6 +36,8 @@ const SLOW_TESTS = {
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     // Estimated from a local run (6 s): it runs the 8 Japanese programs of the course H1 in the VM.
     'test/unit/lib/lessons/info1-h1-course.test.js': 8,
+    // Estimated from a local run (12 s): it runs 31 Japanese programs of the course H4 in the VM.
+    'test/unit/lib/lessons/info1-h4-course.test.js': 12,
     // Estimated from a local run (10 s): it runs the 10 Japanese programs of the course H6 and 2 wrong ones in the VM.
     'test/unit/lib/lessons/info1-h6-course.test.js': 12,
     // Estimated from a local run (10 s): it runs 25 Japanese programs of the course H7 in the VM.
