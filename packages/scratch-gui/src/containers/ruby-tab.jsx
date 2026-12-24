@@ -97,7 +97,6 @@ import {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
-    hideSmalrubyConsoleOfUntouchedVisit,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
@@ -278,7 +277,6 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
-        onHideSmalrubyConsoleOfUntouchedVisit,
         onHideDefaultSmalrubyConsole,
         onRequestPaletteRestore,
         onClearPaletteRestoreRequest,
@@ -1630,8 +1628,8 @@ const RubyTab = (props) => {
         setDnclDisplayCode('');
         setDnclMode(false);
         onSetDnclMode(false);
-        onHideSmalrubyConsoleOfUntouchedVisit?.({ koshienGame });
-    }, [onSetDnclMode, onHideSmalrubyConsoleOfUntouchedVisit, koshienGame]);
+        onHideSmalrubyConsole?.({ koshienGame });
+    }, [onSetDnclMode, onHideSmalrubyConsole, koshienGame]);
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {
@@ -2213,10 +2211,10 @@ const RubyTab = (props) => {
             console.error('Failed to load the console extension:', error); // eslint-disable-line no-console
         });
     }, [dnclMode, dnclModeLocked, editingTarget]);
-    // With the koshien practice game, the Ruby tab is one of the tabs of the game: the console the person closed
-    // stays closed in the next Japanese tab (#4435).
+    // The Ruby tab gives the stage back. With the koshien practice game, it is one of the tabs of the game: only the
+    // console the Japanese tab showed is hidden, what the person opened or closed is kept (#4435, #4732).
     useEffect(() => {
-        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.({ keepHiddenByUser: koshienGame });
+        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.({ koshienGame });
     }, [activeTabIndex]);
     // A lesson that does not allow Japanese gives the stage back too, even when it starts in the
     // Code tab of the Japanese mode (the console shown there would hide the stage of the lesson).
@@ -3070,7 +3068,6 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
-    onHideSmalrubyConsoleOfUntouchedVisit: PropTypes.func,
     onHideDefaultSmalrubyConsole: PropTypes.func,
     onRequestPaletteRestore: PropTypes.func,
     onClearPaletteRestoreRequest: PropTypes.func,
@@ -3120,7 +3117,6 @@ const mapDispatchToProps = (dispatch) => ({
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
     onHideSmalrubyConsole: (options) => hideSmalrubyConsole(dispatch, options),
-    onHideSmalrubyConsoleOfUntouchedVisit: (options) => hideSmalrubyConsoleOfUntouchedVisit(dispatch, options),
     onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
     onRequestPaletteRestore: () => dispatch(requestPaletteRestore()),
     onClearPaletteRestoreRequest: () => dispatch(clearPaletteRestoreRequest()),

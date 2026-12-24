@@ -177,6 +177,17 @@ describe('Koshien practice game in the right column', () => {
         expect(await existsByTestId('smalruby-console')).toBe(true);
         expect(await existsByTestId('koshien-right-column-game')).toBe(false);
 
+        // the Ruby tab keeps the console opened with `>_` too (#4732)
+        await clickByTestId('gui-tab-ruby');
+        await waitFor(() => isTabSelected('gui-tab-ruby'), 'The Ruby tab was not opened');
+        await sleep(500);
+        expect(await existsByTestId('smalruby-console')).toBe(true);
+        await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
+        await waitFor(() => isCodeTabSelected(), 'The Code tab was not opened');
+        await sleep(500);
+        expect(await existsByTestId('smalruby-console')).toBe(true);
+        expect(await existsByTestId('koshien-right-column-game')).toBe(false);
+
         expect(await getLogs()).toEqual([]);
     });
 
