@@ -9,6 +9,12 @@ import { japaneseScriptsToRun } from '../../../../src/containers/ruby-tab/dncl-g
 import { DnclRunCounts } from '../../../../src/containers/ruby-tab/dncl-run-counts';
 import { runScriptsInOrder } from '../../../../src/containers/ruby-tab/dncl-run-in-order';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
+import {
+    comparePrediction,
+    givenValue,
+    initialPredictionRows,
+    predictionShape,
+} from '../../../../src/lib/dncl/dncl-trace-prediction';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import { targetCodeToBlocks } from '../../../../src/lib/ruby-to-blocks-converter';
 
@@ -160,6 +166,31 @@ const column = (table, name) => {
     return table.rows.map((row) => (row.cells[col.key] ? row.cells[col.key].text : ''));
 };
 
+/**
+ * How a right prediction compares with the run: the table to predict made from the program, with the
+ * values of the run written in the cells the learner fills.
+ * @param {string} ja - The Japanese program.
+ * @param {object} table - The trace table of its run.
+ * @param {object} values - What the learner writes, by the name of the column (`output` for 表示).
+ * @returns {{rows: Array<string>, given: Array<Array<string>>, ng: number}} The labels of the rows,
+ *     the values written already in gray and the number of cells that differ.
+ */
+const predictRight = (ja, table, values) => {
+    const shape = predictionShape(ja.split('\n'));
+    const rows = initialPredictionRows(shape);
+    for (const c of shape.columns) {
+        rows.forEach((row, index) => {
+            const written = values[c.kind === 'output' ? 'output' : c.name];
+            if (written) row.cells[c.key] = written[index];
+        });
+    }
+    return {
+        rows: labels({ rows }),
+        given: rows.map((row) => shape.columns.map((c) => givenValue(shape, row, c)).filter((v) => v !== null)),
+        ng: comparePrediction(shape, rows, table).ng,
+    };
+};
+
 describe('the step of a counting loop runs as the header line of the loop', () => {
     test('sample A: the line in the もし counts the times it ran, and i is the value of each time', async () => {
         const { badges, table } = await runJapanese(SAMPLE_A);
@@ -189,6 +220,18 @@ describe('the step of a counting loop runs as the header line of the loop', () =
         expect(labels(table)).toEqual(['はじめ', '1-1', '1-2', '2-1', '2-2', 'おわり']);
         expect(column(table, 'i').slice(1, 5)).toEqual(['1', '1', '2', '2']);
         expect(column(table, 'j').slice(1, 5)).toEqual(['1', '2', '1', '2']);
+        // The table to predict has the same rows, so a right prediction matches in every cell.
+        const predicted = predictRight(SAMPLE_C, table, {
+            i: ['', '', '', '', '', '3'],
+            j: ['', '', '', '', '', '3'],
+            s: ['0', '1', '3', '5', '9', '9'],
+            output: ['', '', '', '', '', '9'],
+        });
+        expect(predicted).toEqual({
+            rows: ['はじめ', '1-1', '1-2', '2-1', '2-2', 'おわり'],
+            given: [[], ['1', '1'], ['1', '2'], ['2', '1'], ['2', '2'], []],
+            ng: 0,
+        });
     }, 20000);
 
     test('sample D (a の間 loop) keeps its counts and rows', async () => {
@@ -208,8 +251,12 @@ describe('the step of a counting loop runs as the header line of the loop', () =
         const ja = ['k = 0', 'i を 3 から 1 まで 1 ずつ増やしながら繰り返す:', '    k = k + 1', '表示する(k)'].join(
             '\n',
         );
-        const { badges } = await runJapanese(ja);
+        const { badges, table } = await runJapanese(ja);
         expect(badges).toEqual(badgesOf([1, 0, 0, 1]));
+        // The table of the run and the one to predict both have the start and the end row.
+        expect(labels(table)).toEqual(['はじめ', 'おわり']);
+        const predicted = predictRight(ja, table, { i: ['', '3'], k: ['0', '0'], output: ['', '0'] });
+        expect(predicted).toEqual({ rows: ['はじめ', 'おわり'], given: [[], []], ng: 0 });
     }, 20000);
 
     test('stepping sample A: a time round the もし is false goes from (04) to (03), not to (05)', async () => {
