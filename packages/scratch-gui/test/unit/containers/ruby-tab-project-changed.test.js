@@ -112,7 +112,7 @@ describe('Ruby tab projectChanged on edit', () => {
                 },
                 settings: { rubyVersion: '2' },
                 vm: {
-                    runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
+                    runtime: { targets: [], on: jest.fn(), prependListener: jest.fn(), removeListener: jest.fn() },
                     on: jest.fn(),
                     off: jest.fn(),
                     addListener: jest.fn(),
@@ -141,7 +141,12 @@ describe('Ruby tab projectChanged on edit', () => {
                     <ConnectedRubyTab
                         targetCodeToBlocks={jest.fn()}
                         vm={{
-                            runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
+                            runtime: {
+                                targets: [],
+                                on: jest.fn(),
+                                prependListener: jest.fn(),
+                                removeListener: jest.fn(),
+                            },
                             on: jest.fn(),
                             off: jest.fn(),
                             addListener: jest.fn(),
@@ -189,7 +194,7 @@ describe('Ruby tab converts the edited Ruby before a key or a click (Issue #3043
     const renderWith = ({ modified }) => {
         const posted = [];
         const vm = {
-            runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
+            runtime: { targets: [], on: jest.fn(), prependListener: jest.fn(), removeListener: jest.fn() },
             on: jest.fn(),
             off: jest.fn(),
             addListener: jest.fn(),
