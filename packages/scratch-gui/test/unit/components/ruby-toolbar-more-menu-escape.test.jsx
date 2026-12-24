@@ -103,4 +103,18 @@ describe.each([
         expect(getByTestId('ruby-toolbar-more-menu')).toHaveFocus();
         expect(onDocumentKeyDown).not.toHaveBeenCalled();
     });
+
+    // The editor keeps the focus on an iPad, so Japanese can be typed there with the menu open: the Escape that
+    // cancels the conversion is not for the menu (lib/ime-composing.js)
+    test('should leave the Escape that cancels an IME conversion to the editor', () => {
+        const { getByTestId, queryByRole } = renderToolbar(props);
+        const editor = getByTestId('editor');
+        editor.focus();
+        fireEvent.click(getByTestId('ruby-toolbar-more-menu'));
+
+        fireEvent.keyDown(editor, { key: 'Escape', isComposing: true });
+        expect(onDocumentKeyDown).toHaveBeenCalledTimes(1);
+        expect(queryByRole('menu')).toBeInTheDocument();
+        expect(editor).toHaveFocus();
+    });
 });

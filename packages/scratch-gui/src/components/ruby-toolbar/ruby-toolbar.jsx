@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
 import analytics from '../../lib/analytics';
+import isImeComposing from '../../lib/ime-composing.js';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
 import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
@@ -156,7 +157,8 @@ const RubyToolbar = (props) => {
     useEffect(() => {
         if (!showMoreMenu) return () => {};
         const handleKeyDown = (e) => {
-            if (e.key !== 'Escape') return;
+            // The Escape that cancels a conversion belongs to the editor, which can keep the focus (iPad)
+            if (e.key !== 'Escape' || isImeComposing(e)) return;
             e.preventDefault();
             e.stopPropagation();
             setShowMoreMenu(false);
