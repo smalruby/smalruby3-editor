@@ -160,7 +160,7 @@ const reflectionProgramImages = (submission) => {
  */
 const descriptionFirstLine = (text, name = null) => {
     if (typeof text !== 'string') return null;
-    const title = (name || '').trim();
+    const title = plainAssignmentLine((name || '').trim());
     const line = text
         .split(/\r?\n/)
         .map((s) => plainAssignmentLine(s.trim()))

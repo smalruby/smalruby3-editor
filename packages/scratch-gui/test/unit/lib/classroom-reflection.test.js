@@ -283,6 +283,8 @@ describe('descriptionFirstLine (#3816)', () => {
         expect(descriptionFirstLine(page, 'ねこを動かそう')).toBe('めあて: 順次を知る。');
         expect(descriptionFirstLine('ねこを動かそう', ' ねこを動かそう ')).toBeNull();
         expect(descriptionFirstLine('ねこを動かそう！', 'ねこを動かそう')).toBe('ねこを動かそう！');
+        // 課題名にも印があるときは、印を外してから比べる（行だけ外すと、同じ文に見えずに 2 回並ぶ）
+        expect(descriptionFirstLine('*ねこ*を動かそう\n歩かせよう', '*ねこ*を動かそう')).toBe('歩かせよう');
     });
 
     test('shows the words without the highlight marks, and keeps a label', () => {
