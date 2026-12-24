@@ -146,6 +146,10 @@ const initialState = {
     // レッスン表は、これが入っているレッスンへスクロールし、次のまだできていないチャレンジを
     // 目立たせる（lessonsLibraryFocus）。レッスンを閉じても消さない（レッスン表が閉じるときに消す）
     libraryFocusChallengeId: null,
+    // libraryFocusChallengeId を URL（?lesson=）で入れたとき、URL が指したもの（'course' / 'lesson'・#4613）。
+    // そのときは「次のチャレンジ」と違い、そのチャレンジ自身を目立たせ（lessonsLibraryFocusAt）、コースならコースの見出しへ
+    // スクロールする。「次のチャレンジ」では null。レッスン表が閉じるときに消す
+    libraryFocusTarget: null,
     // レッスン表を、ウェルカムの「レッスンを始める」で開いたか（#1888）。レッスン表は、記録から次にやる
     // チャレンジを決めて目立たせる（lesson-progress.js の startLessonsFocus）。レッスン表が閉じるときに消す
     libraryStartFocus: false,
@@ -201,6 +205,9 @@ const hintCount = (state) => {
  * @returns {object} 合わせた記録（変わらなければ state.readiness そのもの）。
  */
 const latestReadiness = (state) => mergeReadiness(state.readiness || emptyReadiness(), loadReadiness());
+
+// URL（?lesson=）で開いたときに、URL が指したもの（libraryFocusTarget・#4613）
+const LIBRARY_FOCUS_TARGETS = ['course', 'lesson'];
 
 const reducer = function (state, action) {
     if (typeof state === 'undefined') state = initialState;
@@ -412,17 +419,29 @@ const reducer = function (state, action) {
                 : { ...state, completedHidden: true };
         case SHOW_COMPLETED:
             return state.completedHidden ? { ...state, completedHidden: false } : state;
-        case FOCUS_LESSONS_LIBRARY:
-            if (!findChallenge(action.challengeId) || state.libraryFocusChallengeId === action.challengeId) {
+        case FOCUS_LESSONS_LIBRARY: {
+            if (!findChallenge(action.challengeId)) return state;
+            const target = LIBRARY_FOCUS_TARGETS.includes(action.target) ? action.target : null;
+            if (state.libraryFocusChallengeId === action.challengeId && state.libraryFocusTarget === target) {
                 return state;
             }
-            return { ...state, libraryFocusChallengeId: action.challengeId };
+            return { ...state, libraryFocusChallengeId: action.challengeId, libraryFocusTarget: target };
+        }
         case FOCUS_LESSONS_LIBRARY_START:
             return state.libraryStartFocus ? state : { ...state, libraryStartFocus: true };
         case CLEAR_LESSONS_LIBRARY_FOCUS:
-            return state.libraryFocusChallengeId === null && !state.libraryAssignmentOnly && !state.libraryStartFocus
+            return state.libraryFocusChallengeId === null &&
+                state.libraryFocusTarget === null &&
+                !state.libraryAssignmentOnly &&
+                !state.libraryStartFocus
                 ? state
-                : { ...state, libraryFocusChallengeId: null, libraryAssignmentOnly: false, libraryStartFocus: false };
+                : {
+                      ...state,
+                      libraryFocusChallengeId: null,
+                      libraryFocusTarget: null,
+                      libraryAssignmentOnly: false,
+                      libraryStartFocus: false,
+                  };
         case SET_ROLE: {
             // いまのチャレンジの役を、生徒が選びなおした（役の無いチャレンジでは何もしない）
             const found = state.challengeId === null ? null : findChallenge(state.challengeId);
@@ -635,10 +654,13 @@ const showCompleted = () => ({ type: SHOW_COMPLETED });
  * レッスン表を開いたときに、このチャレンジのレッスンを見せて、その次のまだできていない
  * チャレンジを目立たせる（「次のチャレンジ」・#1520）。開くのは modals の openLessonsLibrary
  * （まとめて出すときは lib/lessons/open-lessons-library.js の openLessonsLibraryAt）。
+ * URL（?lesson=）で開くときは `target` に URL が指したもの（'course' / 'lesson'）を渡す（#4613）。そのときは
+ * そのチャレンジ自身を目立たせ、'course' ならコースの見出しへスクロールする。
  * @param {string} challengeId - いまのチャレンジ id（知らない id は無視）。
+ * @param {?string} [target] - URL が指したもの（'course' / 'lesson'）。それ以外は null として扱う。
  * @returns {object} action。
  */
-const focusLessonsLibrary = (challengeId) => ({ type: FOCUS_LESSONS_LIBRARY, challengeId });
+const focusLessonsLibrary = (challengeId, target = null) => ({ type: FOCUS_LESSONS_LIBRARY, challengeId, target });
 
 /**
  * レッスン表を開いたときに、記録から次にやるチャレンジを決めて目立たせる（ウェルカムの

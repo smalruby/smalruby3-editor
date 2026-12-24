@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高校 情報Ⅰ ワークシート 3 オープンデータを探して使う</title>
+<!-- 雛形 template.html から作った見本。対応は correspondence.html。 -->
+<link rel="stylesheet" href="worksheet.css">
+</head>
+<body>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">オープンデータ</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">3</div>
+    <div class="title">オープンデータを探して、使える形か確かめる<span class="hour">（50 分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="goal"><b>めあて</b>　オープンデータの条件を説明でき、見つけたデータのライセンス・形式・出典を確かめてから使える。</p>
+
+    <h2 class="sec">1. 確かめよう</h2>
+    <p>国や自治体などが、だれでも使えるように公開しているデータを<b>オープンデータ</b>という。次の条件をうめる。</p>
+    <ol>
+      <li><span class="blank">（　）<span class="ans">営利・非営利</span></span> を問わず、だれでも <span class="blank">（　）<span class="ans">二次利用（加工・再配布）</span></span> できるルール（ライセンス）で公開されている。</li>
+      <li>コンピュータで <span class="blank">（　）<span class="ans">読み取って処理</span></span> しやすい形式（機械判読に適した形式）で公開されている。</li>
+      <li><span class="blank">（　）<span class="ans">無償</span></span> で使える。</li>
+    </ol>
+    <div class="ask">
+      <p class="q">同じ表でも、PDF で公開されたものと CSV で公開されたものでは、表計算で使うときに何が違うか。</p>
+      <div class="ex">CSV はそのまま表計算で開いて並べ替え・計算・グラフにできる。PDF は文字を写したり形を直したりする手間がかかり、写しまちがいも起きる。</div>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <h2 class="sec">2. やってみよう（データを探して記録する）</h2>
+    <p>国の統計の窓口（e-Stat）・データカタログサイト・住んでいる自治体のオープンデータのページから、1 つ選んで記録する。</p>
+    <table>
+      <tr><th style="width:26%">項目</th><th>記録</th></tr>
+      <tr><td>データの名前</td><td class="fill"><span class="ans">例: 〇〇市 避難所の一覧</span></td></tr>
+      <tr><td>公開している所</td><td class="fill"><span class="ans">例: 〇〇市（危機管理の担当）</span></td></tr>
+      <tr><td>形式（CSV・Excel・PDF など）</td><td class="fill"><span class="ans">例: CSV（文字コード UTF-8）</span></td></tr>
+      <tr><td>ライセンス（利用の条件）</td><td class="fill"><span class="ans">例: CC BY 4.0（出典を書けば加工・再配布してよい）</span></td></tr>
+      <tr><td>いつのデータか・更新日</td><td class="fill"><span class="ans">例: 2026 年 4 月 1 日時点</span></td></tr>
+      <tr><td>列（項目）と単位</td><td class="fill" style="height:13mm"><span class="ans">例: 名前・住所・緯度・経度・収容人数（人）・バリアフリー（有・無）</span></td></tr>
+      <tr><td>出典の書き方</td><td class="fill"><span class="ans">例: 「〇〇市 避難所の一覧（〇〇市）」を加工して作成</span></td></tr>
+    </table>
+
+    <h2 class="sec">3. 考えよう</h2>
+    <div class="ask">
+      <p class="q">(1) 選んだデータを表計算で開き、困ったこと（欠けている値・単位のちがい・表記のゆれなど）を 1 つ書く。どう直すか。</p>
+      <div class="ex">収容人数が空の行があった。除くか、公開している所に問い合わせる。除いたときは、除いたことを書いておく（2-2 の欠けている値）。</div>
+      <div class="rules"><div></div><div></div></div>
+      <p class="q">(2) このデータと別のデータ（人口など）を組み合わせると、どんな問いに答えられるか。</p>
+      <div class="ex">地区の人口とつき合わせて、1 つの避難所あたりの人数が多い地区を見つけ、避難所が足りない所がないかを調べる。</div>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ オープンデータの条件を説明できる　□ ライセンスと出典を確かめてから使えた</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b>　配分: 1 は 10 分・2 は 25 分・3 は 10 分・ふりかえり 5 分。<br>
+      ・2 は、学校の地域のオープンデータのページを先に確かめ、URL を黒板や配付で示しておくと探す時間が短くなる。記録の例は架空の市のもの。<br>
+      ・ライセンスに「出典を書く」とあれば、作ったグラフや発表に必ず書かせる（著作権・ライセンスの学習とつなげる）。3 (2) は、2 つの表を番号や名前で対応づける考え方（データベース）につながる。
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 4 章（データの活用の学習）・第 1 章（法規や制度の学習）／学習指導要領 (4) ア(ウ)・(1) ア(イ)／次の情報Ⅰ（仮称）(3)③／情報処理学会のモデルカリキュラム 3-1<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<script src="worksheet.js"></script>
+</body>
+</html>
