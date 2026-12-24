@@ -573,6 +573,40 @@ describe('standard assignments (assignments/)', () => {
                 expect(section(readPage('kyou-kara-programmer', TEACHER_PAGE), 'other-units')).toBe('');
             });
 
+            test('each unit page tells what to do first: the order of use and a label on every area', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    // 題名の下の 1 行: 試す → 印刷する → 見せる。リンクは同じページのタブへ
+                    const way = html.match(/<p class="way">.*?<\/p>/)[0];
+                    expect(way).toContain('授業での使い方');
+                    expect(hrefs(way)).toEqual(['#times', '#share']);
+                    // ボタンの上のラベル（何をするときのボタンか）
+                    expect(html).toContain('<span class="cap">先生が試すとき</span><a class="btn secondary"');
+                    expect(html).toContain(
+                        '<span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary"',
+                    );
+                    expect(html).toContain('<p class="lead"><b>学ぶこと:</b> ');
+                    // タブの見出しは tablist の外に置く（タブでないものをタブの並びに混ぜない）
+                    expect(html).toContain(
+                        '<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist">',
+                    );
+                    // 資料の名前は単元で違う（小学校はワークシートでなく地図、記入例でなく台本）
+                    const worksheet = u.name !== 'kyou-kara-programmer';
+                    expect(way).toContain(worksheet ? '① 記入例を見ながら' : '① 最初の5分の台本を読んで');
+                    expect(way).toContain(
+                        worksheet ? '>ワークシート</a>を印刷' : '>スモウルビーの地図</a>を映すか、印刷する',
+                    );
+                    expect(html).toContain(
+                        `生徒用<span class="use-for">（${worksheet ? '印刷して配る' : '映すか、印刷して配る'}）</span>`,
+                    );
+                    expect(html.includes('（答えの見本）')).toBe(worksheet);
+                    // 参考の区切りは、タブの中身のあと・使い方の前
+                    const order = ['id="share"', 'class="refs"', 'id="use"'].map((w) => html.indexOf(w));
+                    expect(order).toEqual([...order].sort((a, b) => a - b));
+                    expect(order).not.toContain(-1);
+                });
+            });
+
             test('each unit page tells what Smalruby is with the words of the catalog', () => {
                 const { about } = site;
                 units.forEach((u) => {
@@ -901,7 +935,7 @@ describe('standard assignments (assignments/)', () => {
                 const html = readPage(u.name, TEACHER_PAGE);
                 const title = html.match(/<div class="title">.*?<\/div>\n/s)[0];
                 expect(title).toContain(
-                    `<div class="lesson"><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${ASSIGN_NOTE}</span></div>`,
+                    `<a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${ASSIGN_NOTE}</span></div>`,
                 );
                 // 同じ文を 2 度読ませないので、ボタンの title は外す
                 expect(title).not.toMatch(/<a [^>]*title=/);

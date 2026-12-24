@@ -392,6 +392,12 @@ const TAB_SCRIPT = `<script>
     };
     window.addEventListener('hashchange', show);
     show();
+    // 題名の下の案内のリンク: 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
+    Array.prototype.forEach.call(document.querySelectorAll('.way a'), function (a) {
+        a.addEventListener('click', function () {
+            setTimeout(function () { document.querySelector('.tab-row').scrollIntoView(); }, 0);
+        });
+    });
 })();
 </script>
 `;
@@ -404,10 +410,25 @@ const TEACHER_STYLE = `
 .textbooks thead th{font-size:.75rem;border-top:0;padding-top:0;padding-bottom:6px}.textbooks tbody th{white-space:nowrap}
 @media (max-width:640px){.textbooks thead{display:none}.textbooks table,.textbooks tbody,.textbooks tr,.textbooks tbody th,.textbooks td{display:block}
 .textbooks tr{border-top:1px solid var(--border);padding:8px 0}.textbooks tbody th,.textbooks td{border:0;padding:1px 0}.textbooks td a{white-space:normal}}
+.way{margin:4px 0 0;line-height:1.6}.way b{margin-right:8px}.way span{display:inline-block;margin-right:12px}
+.cap{display:block;font-size:13px;font-weight:700;margin:0 0 2px}.use-for{font-weight:400}
+.tab-row{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:14px 0 16px;padding-top:6px}
+.tab-row h2{font-size:17px;margin:0;padding:6px 16px 6px 0}.tab-row .tabs{border:0;margin:0}
+.refs{border-top:3px solid var(--border);font-size:13px;font-weight:700;margin:28px 0 0;padding-top:4px}
+#other-units,#about{border-top:1px solid var(--border);margin-top:14px}
+@media (max-width:620px){.tab-row h2{flex-basis:100%;padding:4px 0 0}.way b,.way span{display:block;margin-right:0}}
 .use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
 .about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
 `;
+
+// What to do, in order, in one line under the title. The names of the files differ by unit (a worksheet, a map).
+const renderWay = (studentFile, teacherFile) =>
+    `<p class="way"><b>授業での使い方</b> <span>① ${esc(teacherFile)}を${
+        teacherFile === '記入例' ? '見ながら' : '読んで'
+    }、先生が試す</span> <span>② <a href="#times">${esc(
+        studentFile,
+    )}</a>を${studentFile === 'ワークシート' ? '印刷する' : '映すか、印刷する'}</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p>`;
 
 // How to use the materials. A version has files only: its folder and its pages have no index.html (their URLs are a 404).
 // So the text tells to put the version into the URL of a PDF, and the example is a file in the version.
@@ -486,25 +507,32 @@ const renderTeacher = ({ site, units }, school, u) => {
     const studentUrl = `${site.baseUrl}${u.name}/`;
     const lesson = unitLesson(site, u);
     const lessonLink = lesson
-        ? `<div class="lesson"><a class="btn secondary" href="${esc(lessonHref(lesson, '../../../'))}" data-lesson="${esc(
+        ? `<div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="${esc(lessonHref(lesson, '../../../'))}" data-lesson="${esc(
               lesson.course,
           )}">レッスンを開く</a><span class="lbl">${esc(site.lessonNote)}</span></div>`
         : '';
     const example = u.times[Math.min(1, u.times.length - 1)].name;
+    const firstFile = (audience) => fileLabel(u.times.flatMap((t) => t.files).find((f) => f.audience === audience));
+    const studentFile = firstFile('student');
+    const teacherFile = firstFile('teacher');
     const body = `<div class="title"><div><h1>${esc(u.title)}</h1><p class="lbl" style="margin:2px 0 0">${esc(
         gradeLabel(school, u.grade),
     )}・${esc(u.subject)}・${esc(curriculumLabel(u.curriculum))}・${u.hours}時間・版 ${esc(
         u.version,
-    )}</p></div><div class="actions">${lessonLink}<div class="lesson"><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${esc(
+    )}</p>${renderWay(studentFile, teacherFile)}</div><div class="actions">${lessonLink}<div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${esc(
         site.assignNote,
     )}</span></div></div></div>
-<p class="lead">${esc(u.description)}</p>
+<p class="lead"><b>学ぶこと:</b> ${esc(u.description)}</p>
 ${unitNotes(site, u)
     .map((n) => `${renderNote(n)}\n`)
-    .join('')}<div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div>
+    .join('')}<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
-<tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用</th><th scope="col">先生用</th></tr>
+<tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用<span class="use-for">（${
+        studentFile === 'ワークシート' ? '印刷して配る' : '映すか、印刷して配る'
+    }）</span></th><th scope="col">先生用${
+        teacherFile === '記入例' ? '<span class="use-for">（答えの見本）</span>' : ''
+    }</th></tr>
 ${rows}
 </table></div>
 </section>
@@ -519,6 +547,7 @@ ${rubricBody}
     )}#${esc(example)}</code>）。</p></div>
 <div class="qr">${qrSvg(studentUrl, { size: 160, label: `${studentUrl} のQRコード` })}</div></div>
 </section>
+<p class="refs">ここから下は参考です。授業の前に読まなくても使えます。</p>
 ${renderUse(site, u)}
 ${renderOtherUnits(site, school, units, u)}${renderAbout(site)}`;
     const text = teacherText(school, u);
