@@ -62,6 +62,26 @@ const STAGE_VARIABLE_TYPES = new Set([
 /** The keywords that jump in a loop: the Japanese has no such statement. */
 const JUMPS = { BreakNode: 'break', NextNode: 'next', RedoNode: 'redo', RetryNode: 'retry' };
 
+/** The most zeros `zeroRowOf` writes: a line of more is too long to read. */
+const ZERO_ROW_MAX = 1000;
+
+/**
+ * The number of zeros of the row of a table made with `A = [Array.new(12, 0)]`, the Ruby the
+ * blocks write for a table of many columns. The Japanese writes the zeros (`A = [[0, 0, ...]]`),
+ * so a wide table comes back as it was written.
+ * @param {object} node - The ArrayNode.
+ * @returns {number} The number of zeros, or 0 when it is not such an array.
+ */
+const zeroRowOf = (node) => {
+    const elements = field(node, 'elements');
+    const call = elements.length === 1 ? callOf(elements[0]) : null;
+    if (!call || call.name !== 'new' || call.block || !call.args || call.args.length !== 2) return 0;
+    if (typeOf(call.receiver) !== 'ConstantReadNode' || field(call.receiver, 'name') !== 'Array') return 0;
+    if (!call.args.every((arg) => typeOf(arg) === 'IntegerNode')) return 0;
+    const [columns, value] = call.args.map((arg) => Number(field(arg, 'value')));
+    return value === 0 && columns >= 1 && columns <= ZERO_ROW_MAX ? columns : 0;
+};
+
 /** Reads one program. */
 class RubyReader {
     /**
@@ -1193,13 +1213,20 @@ class RubyReader {
                 return this.options.variable
                     ? yield this.raw(node)
                     : { type: 'Name', name: field(node, 'name'), ...where };
-            case 'ArrayNode':
+            case 'ArrayNode': {
                 if (field(node, 'openingLoc') === null || !/^\[/.test(this.text(node))) return yield this.raw(node);
+                const zeros = zeroRowOf(node);
+                if (zeros > 0) {
+                    const zero = () => ({ type: 'Number', value: '0', ...where });
+                    const row = { type: 'ArrayLiteral', elements: Array.from({ length: zeros }, zero), ...where };
+                    return { type: 'ArrayLiteral', elements: [row], ...where };
+                }
                 return {
                     type: 'ArrayLiteral',
                     elements: yield each(field(node, 'elements'), (element) => this.expression(element)),
                     ...where,
                 };
+            }
             case 'ParenthesesNode': {
                 const body = statementsOf(field(node, 'body'));
                 if (body.length !== 1) return yield this.raw(node);

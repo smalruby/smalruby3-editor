@@ -1,0 +1,159 @@
+{
+    "about": "The tables (2-dimensional arrays): `A[i,j]` is row i and column j of an array the program makes a table with `A = [[0, 0, 0]]`. The Ruby is an array of arrays (`A[i][j]`). All with the table \"none\" (names are local variables). roundtrip: jaToRuby(ja).ruby is ruby and rubyToJa(ruby).ja is ja. read: other ways of writing, jaToRuby(ja).ruby is ruby. write: rubyToJa(ruby).ja is ja. errors: jaToRuby(ja).errors.",
+    "roundtrip": [
+        {
+            "title": "read an element of a table",
+            "ja": "A = [[0, 0, 0]]\nx = A[1,2]",
+            "ruby": "A = [[0, 0, 0]]\nx = A[1][2]"
+        },
+        {
+            "title": "change an element of a table",
+            "ja": "A = [[0, 0]]\nA[0,1] = 5\nA[0,1] += 1",
+            "ruby": "A = [[0, 0]]\nA[0][1] = 5\nA[0][1] += 1"
+        },
+        {
+            "title": "the row and the column are expressions, and a table is in the index of another",
+            "ja": "A = [[0, 0]]\nB = [1, 2]\ni = 0\nx = A[i + 1,B[i]] + B[A[0,1]]",
+            "ruby": "A = [[0, 0]]\nB = [1, 2]\ni = 0\nx = A[i + 1][B[i]] + B[A[0][1]]"
+        },
+        {
+            "title": "the length of a row keeps one index",
+            "ja": "A = [[0, 0]]\nx = A[0]",
+            "ruby": "A = [[0, 0]]\nx = A[0]"
+        },
+        {
+            "title": "a third index is of the element (a letter of it)",
+            "ja": "A = [[0, 0]]\nx = A[0,1][2]",
+            "ruby": "A = [[0, 0]]\nx = A[0][1][2]"
+        },
+        {
+            "title": "two indexes of an array that is not made a table stay apart",
+            "ja": "A = [\"abc\"]\nx = A[0][1]",
+            "ruby": "A = [\"abc\"]\nx = A[0][1]"
+        },
+        {
+            "title": "the table is made after a block or in a block",
+            "ja": "x = 1\nもし x == 1 ならば:\n    A = [[0, 0]]\nx = A[0,1]",
+            "ruby": "x = 1\nif x == 1\n  A = [[0, 0]]\nend\nx = A[0][1]"
+        },
+        {
+            "title": "a parameter with the name of a table is not the table",
+            "ja": "t = [[0, 0]]\n関数 f(t):\n    t[0][1] を返す\nx = t[0,1]",
+            "ruby": "t = [[0, 0]]\ndef f(t)\n  return t[0][1]\nend\nx = t[0][1]"
+        },
+        {
+            "title": "with indexes from 1, the row and the column are both shifted",
+            "ja": "# すべての配列の添字は 1 から始まる。\nA = [[0, 0]]\nA[1,2] = 5\ni = 1\nx = A[i,i + 1]",
+            "ruby": "# すべての配列の添字は 1 から始まる。\nA = [[0, 0]]\nA[0][1] = 5\ni = 1\nx = A[i - 1][i]"
+        }
+    ],
+    "read": [
+        {
+            "title": "a space after the comma",
+            "ja": "A = [[0, 0, 0]]\nx = A[1, 2]",
+            "ruby": "A = [[0, 0, 0]]\nx = A[1][2]"
+        },
+        {
+            "title": "a full-width comma",
+            "ja": "A = [[0, 0, 0]]\nx = A[1，2]",
+            "ruby": "A = [[0, 0, 0]]\nx = A[1][2]"
+        },
+        {
+            "title": "full-width brackets",
+            "ja": "A = [[0, 0, 0]]\nx = A［1,2］",
+            "ruby": "A = [[0, 0, 0]]\nx = A[1][2]"
+        },
+        {
+            "title": "brackets for each index",
+            "ja": "A = [[0, 0, 0]]\nA[1][2] = 3\nx = A[1][2]",
+            "ruby": "A = [[0, 0, 0]]\nA[1][2] = 3\nx = A[1][2]"
+        },
+        {
+            "title": "assignments of elements on one line",
+            "ja": "A = [[0, 0]]\nA[0,0] = 1, A[0,1] = 2",
+            "ruby": "A = [[0, 0]]\nA[0][0] = 1\nA[0][1] = 2"
+        }
+    ],
+    "write": [
+        {
+            "title": "a table that is not made in the program is written with brackets for each index",
+            "ruby": "A[0][1] = 5\nx = A[0][1]",
+            "ja": "A[0][1] = 5\nx = A[0][1]"
+        },
+        {
+            "title": "the row of a wide table (`Array.new(n, 0)`) is written with its zeros",
+            "ruby": "A = [Array.new(12, 0)]\nx = A[0][11]",
+            "ja": "A = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]\nx = A[0,11]"
+        }
+    ],
+    "errors": [
+        {
+            "title": "three indexes",
+            "ja": "A = [[0, 0]]\nx = A[1,2,0]",
+            "errors": [
+                {
+                    "code": "syntax",
+                    "message": "添字は 2 つまで（行と列）です。3 つ以上の添字は書けません",
+                    "line": 2,
+                    "column": 9
+                }
+            ]
+        },
+        {
+            "title": "two indexes of an array that is not a table",
+            "ja": "B = [1, 2]\nx = B[1,2]",
+            "errors": [
+                {
+                    "code": "not-a-table",
+                    "message": "「B」は表にしていない配列なので、添字は 1 つです。表にするには、先に「B = [[0, 0, 0]]」のように書いてください",
+                    "line": 2,
+                    "column": 4,
+                    "name": "B"
+                }
+            ]
+        },
+        {
+            "title": "an element of an array that is not a table is given a value",
+            "ja": "B[0,1] = 5",
+            "errors": [
+                {
+                    "code": "not-a-table",
+                    "message": "「B」は表にしていない配列なので、添字は 1 つです。表にするには、先に「B = [[0, 0, 0]]」のように書いてください",
+                    "line": 1,
+                    "column": 0,
+                    "name": "B"
+                }
+            ]
+        },
+        {
+            "title": "a parameter is not a table",
+            "ja": "t = [[0, 0]]\n関数 f(t):\n    t[0,1] を返す",
+            "errors": [
+                {
+                    "code": "not-a-table",
+                    "message": "関数の引数「t」は表として使えないので、添字は 1 つです",
+                    "line": 3,
+                    "column": 4,
+                    "name": "t"
+                }
+            ]
+        },
+        {
+            "title": "two indexes after an index",
+            "ja": "A = [[0, 0]]\nx = A[0][0,1]",
+            "errors": [
+                {
+                    "code": "not-a-table",
+                    "message": "「[行,列]」は、表の名前のすぐ後に書いてください",
+                    "line": 2,
+                    "column": 4
+                }
+            ]
+        },
+        {
+            "title": "no column after the comma",
+            "ja": "A = [[0, 0]]\nx = A[1,]",
+            "errors": [{ "code": "syntax", "message": "「]」が読めません", "line": 2, "column": 8 }]
+        }
+    ]
+}

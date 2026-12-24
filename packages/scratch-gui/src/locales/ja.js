@@ -2890,6 +2890,8 @@ export default {
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.dnclRuntimeWarning.tableOutOfRange':
+        '{expression}: 表の範囲の外です。{state, select, notTable {{name} はまだ表になっていません。} empty {{name} には行がありません。} other {{name} の行は {first} から {lastRow} まで、列は {first} から {lastColumn} までです。}}{operation, select, read {空の値として続けます。} other {何もせずに続けます。}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
