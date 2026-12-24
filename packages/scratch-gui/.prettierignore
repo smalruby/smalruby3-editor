@@ -101,6 +101,8 @@ src/components/*
 !src/components/google-sign-in-slot/**
 !src/components/sign-in-button/
 !src/components/sign-in-button/**
+!src/components/confirm-notice/
+!src/components/confirm-notice/**
 !src/components/external-link-icon/
 !src/components/external-link-icon/**
 !src/components/image-viewer/

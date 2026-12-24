@@ -1384,7 +1384,8 @@ export default {
     'gui.connection.meshV2Scanning.hostSeatGroup': '{host}ばんがホストのグループ（{label}）',
     'gui.connection.meshV2Scanning.teacherGroup': 'せんせいのグループ（{label}）',
     'gui.connection.meshV2Scanning.notChosenConfirm':
-        'このグループは {seats}ばんようです。あなた（{mySeat}ばん）はえらばれていません。それでもさんかしますか？',
+        'このグループは　{seats}ばんようです。あなた（{mySeat}ばん）は　えらばれていません。つないで　よいか、せんせいに　たしかめて　ください。',
+    'gui.connection.meshV2Scanning.notChosenConnect': 'つなぐ',
     'gui.connection.scanning.nameSearching': 'けんさくちゅう...',
     'gui.connection.scanning.nameSearchNoResults': 'グループがみつかりませんでした',
 
@@ -1642,6 +1643,7 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
     'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
     'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
+    'gui.confirmNotice.cancel': 'やめる',
     'gui.problemSettingsModal.title': 'もんだいのやくそく',
     'gui.problemSettingsModal.explanation':
         'きょうつうテストのもんだいは、はじめにやくそく（はいれつのそえじが 0 からはじまるか 1 からはじまるか など）をかきます。とくもんだいのやくそくにあわせてえらんでください。',
@@ -1653,7 +1655,8 @@ export default {
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのままのこります。',
     'gui.problemSettingsModal.request': 'ほかのやくそくをたのむ',
     'gui.problemSettingsModal.requestConfirm':
-        'スモウルビーのかいはつしゃに、もんだいのやくそくをたしてほしいとたのみます。フィードバックのがめんをひらきますか？',
+        'やくそくは、じぶんでは　たせません。フィードバックの　フォームで、たしてほしい　やくそくを、スモウルビーの　かいはつしゃに　たのめます。',
+    'gui.problemSettingsModal.requestOpen': 'フォームを　ひらく',
     'gui.problemSettingsModal.requestContent':
         'にほんごモードのもんだいのやくそくをたしてほしい。\nたしたいやくそくのぶん:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',

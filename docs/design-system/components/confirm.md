@@ -72,6 +72,26 @@ if (await askConfirm(messages)) replaceProject();
 | フィードバックのフォームを開く | フォームを開く / やめる | `lib/feedback-confirm.js` |
 | 日本語タブの添字を 1 からに書きかえる | 書きかえる / やめる | `containers/ruby-tab/dncl-index-setting.js` |
 
+## モーダルの中の確かめる知らせ
+
+スモウルビー独自。**ほかのモーダルが開いているとき**に、その中の操作を確かめる形。モーダルの上にもう 1 つモーダルを重ねない。`confirm-notice/confirm-notice.jsx`。見本: [`../../mesh-v2/screenshots/0112-seat-not-chosen-notice-1300x600.png`](../../mesh-v2/screenshots/0112-seat-not-chosen-notice-1300x600.png)・[`../../dncl/screenshots/0117-problem-settings-request-1280x800.png`](../../dncl/screenshots/0117-problem-settings-request-1280x800.png)。
+
+| 部分 | 決まり | トークン |
+|---|---|---|
+| 置き場 | そのモーダルのボタンの並びの代わりに出す（ボタンは一度に 1 組。授業の PC の高さ 600px でもはみ出さない）。まわりの余白は置く側で決める | |
+| 地・線 | 注意の色の組。左（文字の始まる側）に 4px の線、反対側の角だけ丸くする。赤は使わない | `$color-warning-background`・`$color-warning`・`$radius-medium` |
+| 文 | 何が起きているか → どうすればよいか、の順に 1〜2 文。14px | `$font-size-medium`・`$color-text` |
+| ボタン（右下） | 左に［やめる］（副ボタン）、右に決める方（主ボタン。何が起きるかの動詞）。新しいタブで開くときは外部リンクのアイコンを付ける | [`README.md`](README.md) の「独自の画面で使う形」 |
+| フォーカス | 出したときは［やめる］。消えたら、押したものへ戻す（無くなっていればモーダルへ） | |
+| Esc | ［やめる］と同じ。知らせだけを閉じ、モーダルは閉じない | |
+
+`data-testid` は、渡した `testId` と、その後ろに `-cancel`・`-confirm` を付けたもの。
+
+| 場面 | 決める方 | 部品 |
+|---|---|---|
+| メッシュで、選ばれていない席のグループにつなぐ | つなぐ | `connection-modal/mesh-v2-scanning-step.jsx` |
+| 「問題の約束」で、ほかの約束を頼む | フォームを開く | `problem-settings-modal/problem-settings-modal.jsx` |
+
 ## クラス管理の確認
 
 スモウルビー独自。クラス管理（先生の画面）で「〜しますか？」と聞くときは、場面で次の 2 つの形を使い分ける。お手本は Google Classroom の確認のダイアログ。ブラウザの `confirm()` は使わない。

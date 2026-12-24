@@ -2337,7 +2337,8 @@ export default {
     'gui.connection.meshV2Scanning.hostSeatGroup': '{host}番がホストのグループ（{label}）',
     'gui.connection.meshV2Scanning.teacherGroup': '先生のグループ（{label}）',
     'gui.connection.meshV2Scanning.notChosenConfirm':
-        'このグループは {seats}番用です。あなた（{mySeat}番）は選ばれていません。それでも参加しますか？',
+        'このグループは {seats}番用です。あなた（{mySeat}番）は選ばれていません。つないでよいか、先生に確かめてください。',
+    'gui.connection.meshV2Scanning.notChosenConnect': 'つなぐ',
     'gui.connection.scanning.nameSearching': 'けんさくちゅう...',
     'gui.connection.scanning.nameSearchNoResults': 'グループが見つかりませんでした',
 
@@ -2597,6 +2598,7 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': '自動置換',
     'gui.rubyToolbar.rulesSwitch': '行番号と罫線',
     'gui.rubyToolbar.rulesSwitchTitle': '行番号と罫線を表示して、問題と同じ形で読む',
+    'gui.confirmNotice.cancel': 'やめる',
     'gui.problemSettingsModal.title': '問題の約束',
     'gui.problemSettingsModal.explanation':
         '共通テストの問題は、はじめに約束（配列の添字が 0 から始まるか 1 から始まるか など）を書きます。解く問題の約束に合わせて選んでください。',
@@ -2608,7 +2610,8 @@ export default {
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのまま残ります。',
     'gui.problemSettingsModal.request': 'ほかの約束を頼む',
     'gui.problemSettingsModal.requestConfirm':
-        'スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？',
+        '約束は、自分では足せません。フィードバックのフォームで、足してほしい約束を、スモウルビーの開発者に頼めます。',
+    'gui.problemSettingsModal.requestOpen': 'フォームを開く',
     'gui.problemSettingsModal.requestContent': '日本語モードの問題の約束を足してほしい。\n足したい約束の文:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
     'gui.problemSettingsModal.ok': '決定',
