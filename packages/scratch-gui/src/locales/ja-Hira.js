@@ -254,7 +254,8 @@ export default {
     'gui.textbookLayout.resetConfirm':
         'ひょうじのせっていをリセットしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
     'gui.textbookLayout.resetAll': 'すべてのせっていときろくをリセット...',
-    'gui.resetAll.title': 'すべてのせっていときろくをリセットしますか？',
+    // \u200B: 縦の細いスマホで見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    'gui.resetAll.title': 'すべてのせっていときろくを\u200Bリセットしますか？',
     'gui.resetAll.keepsProjects': 'ほぞんしたさくひんはきえません。',
     'gui.resetAll.removes': 'このたんまつにのこっている、つぎのものがきえます。もとにはもどせません。',
     'gui.resetAll.display':
