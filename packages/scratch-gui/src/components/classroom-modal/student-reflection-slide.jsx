@@ -55,6 +55,8 @@ const messages = defineMessages({
  * ふりかえりの 1 枚（見出し・ステージとプログラムの画像・先生のコメント）。
  * `isSpace` のときは、同じ形を見えないように描いて場所だけを取る（#4820）。画像は読まず、枠だけにする。
  * 見せる 1 枚と同じ部品で描くので、見出しや欄を足しても、取る高さがずれない。
+ * ただし、ボタンなどフォーカスできるものは入れず、同じクラスの `span` にする（#4842）。Safari では react-modal が
+ * Tab の送り先を自分で選び、`visibility: hidden` の中のボタンも数えるので、Tab がそこで止まってしまう。
  * @param {object} props - component props
  * @param {boolean} [props.isSpace] - 場所を取るだけ（見えない・押せない・読み上げない）
  * @param {object} props.slide - reflectionSlidesOf の 1 つ
@@ -170,19 +172,25 @@ const StudentReflectionSlide = ({ isSpace = false, slide }) => {
                                 id="gui.classroom.reflection.program"
                             />
                             {program.length > 1 &&
-                                program.map((p) => (
-                                    <button
-                                        aria-pressed={p === shownProgram}
-                                        className={styles.spriteTab}
-                                        data-key={p.key}
-                                        data-testid={testId(`reflection-sprite-${p.key}`)}
-                                        key={p.key}
-                                        type="button"
-                                        onClick={handleSprite}
-                                    >
-                                        {spriteName(p)}
-                                    </button>
-                                ))}
+                                program.map((p) =>
+                                    isSpace ? (
+                                        <span className={styles.spriteTab} key={p.key}>
+                                            {spriteName(p)}
+                                        </span>
+                                    ) : (
+                                        <button
+                                            aria-pressed={p === shownProgram}
+                                            className={styles.spriteTab}
+                                            data-key={p.key}
+                                            data-testid={`reflection-sprite-${p.key}`}
+                                            key={p.key}
+                                            type="button"
+                                            onClick={handleSprite}
+                                        >
+                                            {spriteName(p)}
+                                        </button>
+                                    ),
+                                )}
                             {program.length === 1 && (
                                 <span className={styles.spriteName}>{spriteName(program[0])}</span>
                             )}
@@ -227,12 +235,15 @@ const StudentReflectionSlide = ({ isSpace = false, slide }) => {
                     <div className={styles.commentText} ref={commentTextRef}>
                         {slide.submission.teacherComment}
                     </div>
-                    {/* 場所を取るほうは、ボタンの出る回の高さに合わせていつも入れる */}
-                    {(isSpace || commentOpen || commentOverflows) && (
+                    {/* 場所を取るほうは、ボタンの出る回の高さに合わせていつも入れる（押せない span） */}
+                    {isSpace && (
+                        <span className={styles.commentToggle}>{intl.formatMessage(messages.commentOpen)}</span>
+                    )}
+                    {!isSpace && (commentOpen || commentOverflows) && (
                         <button
                             aria-expanded={commentOpen}
                             className={styles.commentToggle}
-                            data-testid={testId('reflection-comment-toggle')}
+                            data-testid="reflection-comment-toggle"
                             type="button"
                             onClick={handleCommentToggle}
                         >

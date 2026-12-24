@@ -149,7 +149,9 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     font-weight: $font-weight-bold;
 }
 
+/* 行の高さは、見えない回の span（#4842）でも button と同じにする（button は親の行の高さを継がない） */
 .sprite-tab {
+    line-height: normal;
     cursor: pointer;
 }
 
@@ -420,6 +422,8 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
         font-family: inherit;
         font-size: 0.78rem;
         font-weight: $font-weight-bold;
+        /* 見えない回の span でも button と同じ高さにする（#4842） */
+        line-height: normal;
         cursor: pointer;
     }
 

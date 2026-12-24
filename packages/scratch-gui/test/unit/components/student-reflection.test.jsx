@@ -360,6 +360,23 @@ describe('StudentReflection (#3816)', () => {
                 expect(space.querySelector('[data-testid]')).toBeNull();
             });
         });
+
+        // Safari では react-modal が Tab の送り先を自分で選び、visibility: hidden の中のボタンも数える（#4842）。
+        // 見えない回にフォーカスできるものがあると、Tab がそこで止まって［次へ ▶］に届かない。
+        test('the kept space has nothing to focus, so Tab reaches Next in Safari (#4842)', () => {
+            renderScreen();
+            const spaces = screen.getAllByTestId('reflection-space');
+            // スプライトの札が 2 つと、先生のコメントの［全部見る］のある回（場所は取ったまま）
+            expect(spaces[0]).toHaveTextContent('Sprite 2');
+            expect(spaces[0]).toHaveTextContent('Show all');
+            spaces.forEach((space) => {
+                expect(
+                    space.querySelectorAll(
+                        'a[href], button, input, select, textarea, object, iframe, [tabindex], [contenteditable]',
+                    ),
+                ).toHaveLength(0);
+            });
+        });
     });
 
     test('back goes to the list', () => {
