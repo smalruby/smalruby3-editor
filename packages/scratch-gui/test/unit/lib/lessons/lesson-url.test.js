@@ -238,9 +238,16 @@ describe('openLessonUrl', () => {
         const { actions } = run('course-a/a-l2');
         const focus = actions.find((a) => a.type === 'scratch-gui/lesson-mode/FOCUS_LESSONS_LIBRARY');
         expect(focus.challengeId).toBe('a-l2-ask');
+        expect(focus.target).toBe('lesson');
         expect(actions.some((a) => a.type === 'scratch-gui/modals/OPEN_MODAL' && a.modal === 'lessonsLibrary')).toBe(
             true,
         );
+    });
+
+    test('opens the list of lessons at the course, pointing at the course (#4613)', () => {
+        const { actions } = run('course-a');
+        const focus = actions.find((a) => a.type === 'scratch-gui/lesson-mode/FOCUS_LESSONS_LIBRARY');
+        expect(focus.target).toBe('course');
     });
 
     test('opens the list of lessons for unknown ids', () => {

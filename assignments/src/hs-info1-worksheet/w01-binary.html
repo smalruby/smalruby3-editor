@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高校 情報Ⅰ ワークシート 1 数の表し方とビットの演算・誤り検出</title>
+<!-- 雛形 template.html から作った見本。数値の例は自作。対応は correspondence.html。 -->
+<link rel="stylesheet" href="worksheet.css">
+</head>
+<body>
+
+<!-- 1-1: 2 進法・16 進法 -->
+<section class="sheet">
+  <div class="banner"><span class="unit">数の表し方</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">1-1</div>
+    <div class="title">2 進法と 16 進法で数を表す<span class="hour">（50 分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="goal"><b>めあて</b>　10 進法・2 進法・16 進法を行き来でき、ビット数と表せる数の個数の関係を説明できる。</p>
+
+    <h2 class="sec">1. 確かめよう</h2>
+    <ol>
+      <li>コンピュータの中では、情報を 0 と 1 の並びで表す。0 か 1 の 1 けたを <span class="blank">（　）<span class="ans">ビット</span></span>、
+        8 けたをまとめて <span class="blank">（　）<span class="ans">バイト</span></span> という。</li>
+      <li>4 ビットで表せる並びは <span class="blank w1">（　）<span class="ans">16</span></span> 通り、8 ビットでは <span class="blank w1">（　）<span class="ans">256</span></span> 通り。
+        n ビットでは <span class="blank w1">（　）<span class="ans">2<sup>n</sup></span></span> 通り。</li>
+      <li>16 進法の 1 けた（0〜9・A〜F）は、2 進法の <span class="blank w1">（　）<span class="ans">4</span></span> けたにちょうど当たる。</li>
+    </ol>
+
+    <h2 class="sec">2. やってみよう（手で → 表計算で確かめる）</h2>
+    <p>空いている所をうめる。2 進法は 8 けた（足りない所は前に 0）で書く。</p>
+    <table>
+      <tr><th style="width:22%">10 進法</th><th>2 進法（8 ビット）</th><th style="width:22%">16 進法</th></tr>
+      <tr><td class="c">5</td><td class="c fill"><span class="ans">0000 0101</span></td><td class="c"><span class="ans">05</span></td></tr>
+      <tr><td class="c">100</td><td class="c fill"><span class="ans">0110 0100</span></td><td class="c"><span class="ans">64</span></td></tr>
+      <tr><td class="c fill"><span class="ans">182</span></td><td class="c">1011 0110</td><td class="c"><span class="ans">B6</span></td></tr>
+      <tr><td class="c fill"><span class="ans">200</span></td><td class="c"><span class="ans">1100 1000</span></td><td class="c">C8</td></tr>
+      <tr><td class="c">255</td><td class="c fill"><span class="ans">1111 1111</span></td><td class="c"><span class="ans">FF</span></td></tr>
+    </table>
+    <p class="note">表計算で確かめる: <code>=DEC2BIN(182, 8)</code>（10 進 → 2 進）・<code>=BIN2DEC("10110110")</code>（2 進 → 10 進）・<code>=DEC2HEX(182)</code>（10 進 → 16 進）。
+      手の計算と同じになったら □ に ✓ <span class="ans">✓</span></p>
+
+    <h2 class="sec">3. 考えよう</h2>
+    <div class="ask">
+      <p class="q">(1) 2 進法の足し算 0110 + 0111 を、けた上がりに気をつけて計算する。10 進法でも確かめる。</p>
+      <p>答え: <span class="blank w3">（　）<span class="ans">1101（6 + 7 = 13）</span></span></p>
+      <p class="q">(2) 4 ビットしか使えないとき、1001 + 1000 はどうなるか。何が起きたかを書く。</p>
+      <div class="ex">1 0001 になり、5 けた目のけた上がりが 4 ビットに入らず 0001（= 1）になる。9 + 8 = 17 は 4 ビット（0〜15）では表せない（あふれ・オーバーフロー）。</div>
+      <div class="rules"><div></div><div></div></div>
+      <p class="q">(3) 色を 1 色あたり 8 ビットで、赤・緑・青の 3 色で表すと、表せる色は何通りか。式で書く。</p>
+      <p>答え: <span class="blank w3">（　）<span class="ans">256 × 256 × 256 = 2<sup>24</sup> = 16,777,216 通り</span></span></p>
+    </div>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ 10 進・2 進・16 進を行き来できた　□ ビット数と表せる数の関係を説明できる</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b>　配分: 1 は 10 分・2 は 20 分・3 は 15 分・ふりかえり 5 分。<br>
+      ・2 は先に手で計算させ、あとで表計算の関数で答え合わせをさせる（関数で写すだけにしない）。<br>
+      ・16 進は「4 ビットずつ区切る」ことに気づかせる（1011 0110 → B と 6）。3 (2) は 3 (3) の色の数・画像の容量の話につなげられる。
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 2 章（学習 6）・第 3 章（学習 11）／学習指導要領 (2) ア(ア)・(3) ア(ア)／次の情報Ⅰ（仮称）(1)／情報処理学会のモデルカリキュラム 柱 1<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<!-- 1-2: ビットの演算・誤り検出 -->
+<section class="sheet">
+  <div class="banner"><span class="unit">数の表し方</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">1-2</div>
+    <div class="title">ビットの演算と、誤りを見つけるしくみ<span class="hour">（50 分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="goal"><b>めあて</b>　AND・OR・XOR の計算ができ、パリティビットで誤りを見つけるしくみとその限界を説明できる。</p>
+
+    <h2 class="sec">1. 確かめよう（真理値表）</h2>
+    <table>
+      <tr><th>A</th><th>B</th><th>A AND B</th><th>A OR B</th><th>A XOR B</th></tr>
+      <tr><td class="c">0</td><td class="c">0</td><td class="c fill"><span class="ans">0</span></td><td class="c"><span class="ans">0</span></td><td class="c"><span class="ans">0</span></td></tr>
+      <tr><td class="c">0</td><td class="c">1</td><td class="c fill"><span class="ans">0</span></td><td class="c"><span class="ans">1</span></td><td class="c"><span class="ans">1</span></td></tr>
+      <tr><td class="c">1</td><td class="c">0</td><td class="c fill"><span class="ans">0</span></td><td class="c"><span class="ans">1</span></td><td class="c"><span class="ans">1</span></td></tr>
+      <tr><td class="c">1</td><td class="c">1</td><td class="c fill"><span class="ans">1</span></td><td class="c"><span class="ans">1</span></td><td class="c"><span class="ans">0</span></td></tr>
+    </table>
+
+    <h2 class="sec">2. やってみよう（8 ビットの演算）</h2>
+    <p>けたごとに計算する。1100 1010 と 0000 1111 で、</p>
+    <table>
+      <tr><th style="width:30%">演算</th><th>答え（2 進法）</th><th style="width:30%">表計算で確かめる</th></tr>
+      <tr><td>AND</td><td class="c fill"><span class="ans">0000 1010</span></td><td><code>=BITAND(202, 15)</code> → <span class="ans">10</span></td></tr>
+      <tr><td>OR</td><td class="c fill"><span class="ans">1100 1111</span></td><td><code>=BITOR(202, 15)</code> → <span class="ans">207</span></td></tr>
+      <tr><td>XOR</td><td class="c fill"><span class="ans">1100 0101</span></td><td><code>=BITXOR(202, 15)</code> → <span class="ans">197</span></td></tr>
+    </table>
+    <p>XOR の答えに、もう一度 0000 1111 を XOR すると <span class="blank w3">（　）<span class="ans">1100 1010（元にもどる）</span></span>。</p>
+
+    <h2 class="sec">3. 考えよう（パリティビット）</h2>
+    <p>7 ビットのデータの後ろに 1 ビットを足し、<b>8 ビットの中の 1 の個数が偶数</b>になるようにして送る（偶数パリティ）。</p>
+    <table>
+      <tr><th>データ（7 ビット）</th><th>1 の個数</th><th>足す 1 ビット</th><th>送る 8 ビット</th></tr>
+      <tr><td class="c">101 0011</td><td class="c fill"><span class="ans">4</span></td><td class="c"><span class="ans">0</span></td><td class="c"><span class="ans">1010 0110</span></td></tr>
+      <tr><td class="c">111 0000</td><td class="c fill"><span class="ans">3</span></td><td class="c"><span class="ans">1</span></td><td class="c"><span class="ans">1110 0001</span></td></tr>
+    </table>
+    <div class="ask">
+      <p class="q">(1) 受け取った 8 ビットが 0110 1101 と 1100 0011 のとき、誤りがあると分かるのはどちらか。理由も書く。</p>
+      <div class="ex">0110 1101。1 の個数が 5 で奇数なので、どこかのビットが変わった。1100 0011 は 4 で偶数なので、誤りは見つからない。</div>
+      <div class="rules"><div></div><div></div></div>
+      <p class="q">(2) 2 つのビットが同時に変わると、パリティビットでは見つけられない。なぜか。見つけるにはどうすればよいか。</p>
+      <div class="ex">2 つ変わると 1 の個数の偶数・奇数が元と同じになるから。縦と横の両方にパリティを付ける、検査の数を増やすなど、付け足すビットを増やす。</div>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ AND・OR・XOR を計算できた　□ パリティで誤りを見つけるしくみと限界を説明できる</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b>　配分: 1 は 5 分・2 は 15 分・3 は 25 分・ふりかえり 5 分。<br>
+      ・<code>BITAND</code> などは 10 進法の数を受け取る（202 = 1100 1010、15 = 0000 1111）。答えを <code>DEC2BIN(…, 8)</code> で 2 進法にもどすと比べやすい。<br>
+      ・XOR で元にもどることは、暗号のしくみ（同じ鍵で暗号化と復号）の入口として話せる。誤り検出は、ネットワークでデータを送るしくみ（第 4 章）とつなげる。
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 3 章（学習 11）・第 4 章（情報通信ネットワークの学習）／学習指導要領 (3) ア(ア)・(4) ア(ア)／次の情報Ⅰ（仮称）(1)／情報処理学会のモデルカリキュラム 柱 1<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<script src="worksheet.js"></script>
+</body>
+</html>

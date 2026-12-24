@@ -95,6 +95,8 @@ src/components/*
 !src/components/blocks-screenshot-button/**
 !src/components/google-drive-save-dialog/
 !src/components/google-drive-save-dialog/**
+!src/components/google-admin-policy-notice/
+!src/components/google-admin-policy-notice/**
 !src/components/google-sign-in-slot/
 !src/components/google-sign-in-slot/**
 !src/components/sign-in-button/
@@ -199,6 +201,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/update-notification/
+!src/components/update-notification/**
 !src/components/url-loader-modal/
 !src/components/url-loader-modal/**
 !src/components/welcome-modal/
@@ -301,6 +305,7 @@ src/containers/*
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
 !src/containers/google-drive-loader-hoc.jsx
+!src/containers/google-admin-policy-notice.jsx
 !src/containers/koshien-mock-panel.jsx
 !src/containers/lesson-hint.jsx
 !src/containers/lesson-practice-partner.jsx
@@ -445,6 +450,8 @@ src/lib/*
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
 !src/lib/google-auth-error.js
+!src/lib/google-admin-policy-notice.js
+!src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
@@ -459,6 +466,7 @@ src/lib/*
 !src/lib/mesh-practice/**
 !src/lib/use-mesh-v2-presence.js
 !src/lib/smalruby-console.js
+!src/lib/smalruby-console-loaded.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
 !src/lib/mobile-run.js
@@ -666,6 +674,7 @@ test/integration/*
 !test/integration/smalruby-lessons-en.test.js
 !test/integration/smalruby-lessons-next-challenge.test.js
 !test/integration/smalruby-lessons-classroom-assignment.test.js
+!test/integration/smalruby-lesson-url-open.test.js
 !test/integration/classroom-assignment-starter-describe.test.js
 !test/integration/v1-detection-prompt.test.js
 !test/integration/palette-toggle-position.test.js
@@ -696,9 +705,11 @@ test/unit/*
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
 !test/unit/standard-assignments-hs-programs.test.js
+!test/unit/standard-assignments-pptx.test.js
 !test/unit/school-pages.test.js
 !test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
+!test/unit/mesh-self-sensor-page.test.js
 !test/unit/editor-head.test.js
 
 # Level 3: test/unit/components/*
@@ -938,6 +949,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
 !test/unit/containers/ruby-downloader.test.jsx
 !test/unit/containers/ruby-tab-project-changed.test.js
@@ -1060,6 +1072,7 @@ test/unit/lib/*
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
 !test/unit/lib/google-auth-error.test.js
+!test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js

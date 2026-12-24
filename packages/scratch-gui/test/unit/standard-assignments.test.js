@@ -4,10 +4,18 @@
 // 決まりの正は docs/standard-assignments/README.md。
 import { execFileSync } from 'child_process';
 import fs from 'fs';
+import JSZip from 'jszip';
 import path from 'path';
-import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
+import {
+    lessonTarget,
+    readLessonNames,
+    readUnitLessons,
+    renderUnitPage,
+} from '../../../../assignments/src/unit-page.mjs';
 import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
+import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
+import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -21,10 +29,16 @@ const SCHOOL_TYPES = ['es', 'jhs', 'hs'];
 const RESERVED = ['student', 'teacher', 'index', 'src', ...SCHOOL_TYPES];
 const VERSION_DIR_RE = /^v\d/;
 const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
+// 資料の別の形（files の alternates）。いまは Google スライドに直せる PowerPoint だけ
+const FORMATS = ['pptx'];
 // 先生向けのページ（assignments/src/pages/build.mjs が目録から作る）。版のフォルダには入れない
 const TEACHER_PAGE = 'teacher/index.html';
 const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+// 1 行に詰めた CSS から、セレクターの最初の規則の中身を取り出す（無ければ空の文字列）
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const cssRule = (css, selector) =>
+    (css.match(new RegExp(`(?:^|[{}\\n])${escapeRegExp(selector)}\\{([^}]*)\\}`)) || [])[1] || '';
 
 const index = readJson('index.json');
 const site = readJson('src', 'pages', 'site.json');
@@ -71,6 +85,12 @@ const expectFile = (f) => {
     expect(['student', 'teacher']).toContain(f.audience);
     // 生徒の画面には student/ だけを出す。資料は聞き手のフォルダに置く
     expect(f.file.startsWith(`${f.audience}/`)).toBe(true);
+    // 別の形は、同じ聞き手のフォルダに、同じ名前で拡張子だけを変えて置く
+    (f.alternates || []).forEach((alt) => {
+        expect(Object.keys(alt).sort()).toEqual(['file', 'format']);
+        expect(FORMATS).toContain(alt.format);
+        expect(alt.file).toBe(f.file.replace(/\.[a-z]+$/, `.${alt.format}`));
+    });
 };
 
 describe('standard assignments (assignments/)', () => {
@@ -315,6 +335,80 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // ワークシートには、Google スライドに直せる PowerPoint（.pptx）も添える。Google Classroom の「生徒ごとにコピーを作成」で
+    // 配り、生徒が Chromebook で書きこめるように。1 ページ = 1 枚のスライド（assignments/src/worksheet-slides.mjs）
+    // 生徒用の .pptx の欄は、原本の書く所と合わせる。Google スライドで開いて見つけたもの:
+    // 枠の中の罫線に行間がそろわない・表の案内文に文字が重なる・全角の空きに欄が無い
+    test('the writing boxes of the student PowerPoint follow the worksheet', async () => {
+        const slideXml = async (id, page) => {
+            const t = times.find((x) => x.id === id);
+            const file = path.join(ROOT, t.unit, t.name, 'student/worksheet.pptx');
+            const zip = await JSZip.loadAsync(fs.readFileSync(file));
+            return zip.file(`ppt/slides/slide${page}.xml`).async('string');
+        };
+        const boxes = (xml) =>
+            (xml.match(/<p:sp>.*?<\/p:sp>/g) || []).map((b) => {
+                const [, x, y] = b.match(/<a:off x="(\d+)" y="(\d+)"/);
+                const [, w, h] = b.match(/<a:ext cx="(\d+)" cy="(\d+)"/);
+                return { ruled: b.includes('<a:lnSpc>'), ...mm({ x, y, w, h }) };
+            });
+        const mm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v) / 36000]));
+
+        // 罫線のある欄は、枠の中のものも全部、行の間を罫線にそろえる
+        for (const [unit, dir] of [
+            ['chat', 'd2-bidirectional-content-8h'],
+            ['sensor-control', 'd3-keisoku-seigyo-10h'],
+        ]) {
+            const html = fs.readFileSync(path.join(ROOT, 'src', dir, 'worksheet.html'), 'utf8');
+            const ruled = [];
+            for (const t of times.filter((x) => x.unit === unit)) {
+                for (let i = 1; i <= t.worksheetPages.length; i++) {
+                    ruled.push(...boxes(await slideXml(t.id, i)).filter((b) => b.ruled));
+                }
+            }
+            expect({ unit, ruled: ruled.length }).toEqual({ unit, ruled: html.match(/class="rules/g).length });
+        }
+
+        // 「相手の班（　班／　さん）　自分が使ったチャットの名前（　）」の 3 か所
+        const review = boxes(await slideXml('chat-evaluate-improve', 1));
+        expect(review.filter((b) => b.y > 182 && b.y < 187 && b.h < 8)).toHaveLength(3);
+        // 「□ そのほか」も、ほかの条件と同じく ✓ を付けられる
+        const design = boxes(await slideXml('chat-design', 1));
+        expect(design.filter((b) => b.w < 4 && b.y > 90 && b.y < 110)).toHaveLength(4);
+        // 「どのセンサーで何をはかる？」の 2 行の案内（下の端 ≒ 118mm）の下から書く
+        const spec = boxes(await slideXml('sensor-control-problem-solving', 2));
+        expect(spec.filter((b) => b.y > 117 && b.y < 121 && b.h > 8)).toHaveLength(3);
+        // 欄どうしは重ならない
+        [review, design, spec].forEach((list) =>
+            list.forEach((a, i) =>
+                list.slice(i + 1).forEach((b) => {
+                    const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+                    const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+                    expect(Math.min(dx, dy)).toBeLessThan(0.5);
+                }),
+            ),
+        );
+    });
+
+    test('each worksheet has the PowerPoint with one slide per worksheet page', async () => {
+        const worksheets = times.flatMap((t) => t.files.filter((f) => f.kind === 'worksheet').map((f) => [t, f]));
+        expect(worksheets.length).toBeGreaterThan(0);
+        for (const [t, f] of worksheets) {
+            expect({ id: t.id, file: f.file, formats: (f.alternates || []).map((a) => a.format) }).toEqual({
+                id: t.id,
+                file: f.file,
+                formats: ['pptx'],
+            });
+            const file = path.join(ROOT, t.unit, t.name, f.alternates[0].file);
+            const zip = await JSZip.loadAsync(fs.readFileSync(file), { checkCRC32: true });
+            const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+            expect({ file, slides: slides.length }).toEqual({ file, slides: t.worksheetPages.length });
+            // 生徒用は書きこむ欄（空のテキストボックス）があり、先生用（記入例）は紙面だけ
+            const xml = (await Promise.all(slides.map((n) => zip.file(n).async('string')))).join('');
+            expect({ file, boxes: xml.includes('txBox="1"') }).toEqual({ file, boxes: f.audience === 'student' });
+        }
+    });
+
     // 2 時間以上の課題は、時間ごとの流れ（`schedule`。1 時間に 1 つ）を持つ。1 時間の課題には `schedule` を書かない
     test('an assignment of 2 hours or more has the flow of each hour', () => {
         times.forEach((t) => {
@@ -479,18 +573,294 @@ describe('standard assignments (assignments/)', () => {
                         t.files.forEach((f) => {
                             expect(links).toContain(`../${t.name}/${f.file}`);
                             expect(fs.existsSync(path.join(ROOT, u.name, t.name, f.file))).toBe(true);
+                            (f.alternates || []).forEach((alt) => {
+                                expect(links).toContain(`../${t.name}/${alt.file}`);
+                                expect(fs.existsSync(path.join(ROOT, u.name, t.name, alt.file))).toBe(true);
+                                // 先生用のスライドは記入例（答え入り）。生徒用と取り違えて配らないよう、名前でそう分かる
+                                const label = html.split(`href="../${t.name}/${alt.file}"`)[1].match(/>([^<]*)</)[1];
+                                expect({ file: alt.file, label }).toEqual({
+                                    file: alt.file,
+                                    label:
+                                        f.audience === 'teacher' ? '記入例のスライド（.pptx）' : 'スライド（.pptx）',
+                                });
+                            });
                         }),
                     );
                 // 生徒の入口（/assignments/<単元>/）と、その URL の QR コード
                 expect(html).toMatch(/<a href="\.\.\/" data-student-entrance>/);
                 expect(html).toContain(`https://smalruby.app/assignments/${u.name}/`);
                 expect(html).toContain(`aria-label="https://smalruby.app/assignments/${u.name}/ のQRコード"`);
-                // 版を固定した URL と、先生用の資料が公開の資料であること
-                expect(html).toContain(`/assignments/${u.name}/v${u.version}/`);
-                expect(html).toContain('先生用の資料も公開の資料です。生徒の入口には出しません。');
                 ['時間ごとの資料', '評価規準', '生徒に配る'].forEach((tab) => expect(html).toContain(`>${tab}</a>`));
+                // PowerPoint があれば、Google スライドで使う手順を添える
+                const hasSlides = times.some((t) => t.unit === u.name && t.files.some((f) => f.alternates));
+                expect({ unit: u.name, howTo: html.includes('「Google スライドとして保存」') }).toEqual({
+                    unit: u.name,
+                    howTo: hasSlides,
+                });
                 // 主ボタンは 1 画面に 1 つ
                 expect(html.match(/class="btn primary"/g)).toHaveLength(1);
+            });
+        });
+
+        // ほかのサイトから来た先生に、使い方・ほかの単元・作り手を伝える枠（タブの下）
+        describe('the sections for teachers from other sites', () => {
+            const section = (html, id) =>
+                (html.match(new RegExp(`<section[^>]* id="${id}">[\\s\\S]*?</section>`)) || [''])[0];
+            const cardOf = (html, unit) =>
+                (html.match(new RegExp(`<div class="card" data-unit="${unit}">.*`)) || [''])[0];
+
+            test('each unit page tells how to use the materials', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const use = section(html, 'use');
+                    [
+                        'この資料の使い方',
+                        '自由に使えます',
+                        'CC0 1.0',
+                        '版を固定したリンク',
+                        '生徒に見せるもの',
+                    ].forEach((w) =>
+                        expect({ unit: u.name, w, has: use.includes(w) }).toEqual({ unit: u.name, w, has: true }),
+                    );
+                    expect(use).toContain(`/assignments/${u.name}/v${u.version}/`);
+                    // 作り手の決まりの文は、先生に見せない
+                    expect(html).not.toContain('先生用の資料も公開の資料です');
+                });
+            });
+
+            test('the link to the fixed version opens a file of that version', () => {
+                // 版のフォルダ（v<版>/）には index.html が無く、フォルダの URL は 404 になる。資料の URL を案内する
+                units.forEach((u) => {
+                    const use = section(readPage(u.name, TEACHER_PAGE), 'use');
+                    const links = hrefs(use).filter((h) => h.startsWith(`../v${u.version}/`));
+                    expect(links).toHaveLength(1);
+                    expect(exists(u.name, 'teacher', links[0])).toBe(true);
+                    expect(links[0]).toMatch(/\.pdf$/);
+                    expect(use).toContain(`https://smalruby.app/assignments/${u.name}/${links[0].slice(3)}`);
+                    // ページの URL（<単元>/teacher/ など）に版を足しても開けないので、PDF の URL に足すと書く
+                    expect(use).toContain(`PDFのURLの <code>/${u.name}/</code> の後ろに`);
+                });
+            });
+
+            test('each unit page lists the other units of the same school type with the cards of that page', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const others = index.units.filter((o) => o.schoolType === u.schoolType && o.name !== u.name);
+                    const shown = [...html.matchAll(/data-unit="([^"]*)"/g)].map((m) => m[1]);
+                    expect({ unit: u.name, shown }).toEqual({ unit: u.name, shown: others.map((o) => o.name) });
+                    const frame = section(html, 'other-units');
+                    if (!others.length) {
+                        // ほかの単元が無い学校の種類では、枠を出さない
+                        expect(frame).toBe('');
+                        return;
+                    }
+                    expect(frame).toContain(`${SCHOOL_NAMES[u.schoolType]}のほかの単元`);
+                    expect(hrefs(frame)).toContain(`../../${u.schoolType}/`);
+                    // 学校の種類のページと同じカード（ページの深さの分だけリンクが違う）
+                    const school = readPage(u.schoolType, 'index.html');
+                    others.forEach((o) => {
+                        expect(cardOf(frame, o.name)).not.toBe('');
+                        expect(cardOf(frame, o.name).replaceAll('href="../', 'href="')).toBe(cardOf(school, o.name));
+                    });
+                });
+                // いまの単元: 中学校の 2 つは互いに出し、小学校は 1 つなので枠が無い
+                expect(section(readPage('chat', TEACHER_PAGE), 'other-units')).toContain(
+                    'data-unit="sensor-control"',
+                );
+                expect(section(readPage('sensor-control', TEACHER_PAGE), 'other-units')).toContain(
+                    'data-unit="chat"',
+                );
+                expect(section(readPage('kyou-kara-programmer', TEACHER_PAGE), 'other-units')).toBe('');
+            });
+
+            test('each unit page tells what to do first: the order of use and a label on every area', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    // 題名の下の 1 行: 試す → 印刷する → 見せる。リンクは同じページのタブへ
+                    const way = html.match(/<p class="way">.*?<\/p>/)[0];
+                    expect(way).toContain('授業での使い方');
+                    expect(hrefs(way)).toEqual(['#times', '#share']);
+                    // ボタンの上のラベル（何をするときのボタンか）
+                    expect(html).toContain('<span class="cap">先生が試すとき</span><a class="btn secondary"');
+                    expect(html).toContain(
+                        '<span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary"',
+                    );
+                    expect(html).toContain('<p class="lead"><b>学ぶこと:</b> ');
+                    // タブの見出しは tablist の外に置く（タブでないものをタブの並びに混ぜない）
+                    expect(html).toContain(
+                        '<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist">',
+                    );
+                    // 資料の名前は単元で違う（小学校はワークシートでなく地図、記入例でなく台本）
+                    const worksheet = u.name !== 'kyou-kara-programmer';
+                    expect(way).toContain(worksheet ? '① 記入例を見ながら' : '① 最初の5分の台本を読んで');
+                    expect(way).toContain(
+                        worksheet ? '>ワークシート</a>を印刷' : '>スモウルビーの地図</a>を映すか、印刷する',
+                    );
+                    expect(html).toContain(
+                        `生徒用<span class="use-for">（${worksheet ? '印刷して配る' : '映すか、印刷して配る'}）</span>`,
+                    );
+                    expect(html.includes('（答えの見本）')).toBe(worksheet);
+                    // 参考の区切りは、タブの中身のあと・使い方の前
+                    const order = ['id="share"', 'class="refs"', 'id="use"'].map((w) => html.indexOf(w));
+                    expect(order).toEqual([...order].sort((a, b) => a - b));
+                    expect(order).not.toContain(-1);
+                });
+            });
+
+            test('each unit page tells what Smalruby is with the words of the catalog', () => {
+                const { about } = site;
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const frame = section(html, 'about');
+                    expect(frame).toContain('スモウルビーについて');
+                    [about.text, ...about.facts, about.record, about.support].forEach((w) =>
+                        expect(frame).toContain(w),
+                    );
+                    expect(hrefs(frame)).toEqual(['https://smalruby.jp/teachers/#support', '../../../']);
+                    // 並び: タブの中身 → 使い方 → ほかの単元 → スモウルビーについて → footer
+                    const order = ['id="share"', 'id="use"', 'id="other-units"', 'id="about"', '<footer>']
+                        .map((w) => html.indexOf(w))
+                        .filter((i) => i !== -1);
+                    expect(order).toEqual([...order].sort((a, b) => a - b));
+                });
+                // 実績の年数は 1 か所だけで直せる
+                expect(JSON.stringify(site).match(/年目/g)).toHaveLength(1);
+            });
+
+            test('the footer of every page for teachers tells the license and who makes the materials', () => {
+                [
+                    ['index.html'],
+                    ...SCHOOL_TYPES.map((type) => [type, 'index.html']),
+                    ...units.map((u) => [u.name, TEACHER_PAGE]),
+                ].forEach((p) => {
+                    const footer = readPage(...p).match(/<footer>.*<\/footer>/)[0];
+                    expect(footer).toContain('CC0 1.0');
+                    expect(footer).toContain('NPO 法人 Rubyプログラミング少年団');
+                    expect(hrefs(footer)).toEqual(['https://smalruby.jp/']);
+                    expect(footer).not.toContain('生徒の入口');
+                });
+            });
+
+            test('the student entrance shows neither the fixed version nor the frame about Smalruby', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, 'index.html');
+                    expect(html).not.toContain(`/v${u.version}/`);
+                    expect(html).not.toContain('版を固定');
+                    expect(html).not.toContain('スモウルビーについて');
+                    expect(html).not.toContain('smalruby.jp');
+                });
+            });
+
+            test('the list of how to use stacks on a phone width', () => {
+                const style = readPage('chat', TEACHER_PAGE).match(/<style>([\s\S]*?)<\/style>/)[1];
+                expect(style).toContain('@media (max-width:620px){.use dl{grid-template-columns:1fr}');
+            });
+        });
+
+        test('the tables of the unit pages fit a phone width', () => {
+            // スマホの幅（375px）で、先生用のページの表が横にはみ出さないように（EPIC #4603 の R8）
+            units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+                const rule = (selector, css = style) => cssRule(css, selector);
+                // 狭い幅では、時間ごとの資料の表を行ごとに積む（時間と題の下に、生徒用・先生用のリンクを並べる）。
+                // リンクの名前の長さで列が広がらず、題の列が 1 文字ずつに潰れない。PC の幅は表のまま
+                const start = style.indexOf('@media (max-width:620px){#times');
+                expect(start).toBeGreaterThan(-1);
+                const narrow = style.slice(start);
+                expect(narrow).toMatch(/#times table,#times tbody,#times tr,#times td\{display:block\}/);
+                expect(narrow).toMatch(/#times tr:first-child\{display:none\}/);
+                expect(rule('#times tr', narrow)).toContain('display:grid');
+                expect(narrow).toContain('#times td:nth-child(3)::before{content:"生徒用 "');
+                expect(narrow).toContain('#times td:nth-child(4)::before{content:"先生用 "');
+                // 表の箱は位置の基準になる。リンクの中の読み上げ用の文字（.vh、position:absolute）が
+                // 箱の外で位置を決めて、ページ全体を横に広げないように
+                expect(rule('.scroll')).toContain('position:relative');
+                expect(rule('.scroll')).toContain('overflow-x:auto');
+                expect(html).toMatch(/<div class="scroll"><table>/);
+            });
+        });
+
+        test('the lesson notes and the lesson buttons fit a phone width', () => {
+            // スマホの幅で、添え書きが 1 文字だけの行にならず、ボタンがページを横に広げない（EPIC #4603 の R8・#4639）
+            const pages = [
+                ['index.html'],
+                ...SCHOOL_TYPES.map((type) => [type, 'index.html']),
+                ...units.map((u) => [u.name, TEACHER_PAGE]),
+            ];
+            pages.forEach((p) => {
+                const style = readPage(...p).match(/<style>([\s\S]*?)<\/style>/)[1];
+                const rule = (selector, css = style) => cssRule(css, selector);
+                // 添え書きもボタンも、折り返すときに最後の行を 1 文字だけ（「す。」）にしない（.lesson から受けつぐ）
+                expect(rule('.lesson')).toContain('text-wrap:pretty');
+                // 「レッスンですぐ試す」の見出しの下の添え書きは .lesson の外にあるので、別に付ける
+                expect(rule('.try .lbl')).toContain('text-wrap:pretty');
+                // 単元カードの添え書き: 右の余白を取らない（375px で 1 行に収まる）
+                expect(rule('.card-foot .lesson .lbl')).toContain('padding:0 0 4px .625rem');
+                // 入口のレッスンのボタン: 狭い幅では折り返す（320px で横にはみ出さない）。ほかのボタンは nowrap のまま
+                const start = style.indexOf('@media (max-width:620px){.actions .lesson .btn');
+                expect(start).toBeGreaterThan(-1);
+                const narrow = style.slice(start);
+                expect(rule('.actions .lesson .btn', narrow)).toContain('white-space:normal');
+                expect(rule('.btn')).toContain('white-space:nowrap');
+            });
+            // 小学校・中学校のページの添え書きは、上の規則が当たる場所（.try の中の .lbl）にある
+            ['es', 'jhs'].forEach((type) => {
+                expect(readPage(type, 'index.html')).toMatch(
+                    /<section class="try" id="lessons"><h2>[^<]*<\/h2>\n<p class="lbl">/,
+                );
+            });
+            // 生徒向けの単元の入口の添え書きも同じ
+            units.forEach((u) => {
+                expect(readPage(u.name, 'index.html')).toMatch(/\.lesson-unit \{[^}]*text-wrap: pretty;/);
+            });
+        });
+
+        test('生徒向けの単元の入口: 単元のレッスンは新しいタブで開き、今日の箱があるときは重ねて出さない', () => {
+            site.lessons.forEach((lesson) => {
+                const page = readPage(lesson.unit, 'index.html');
+                expect(page).toContain(
+                    `<a href="../../?lesson=${lesson.course}" target="_blank" rel="noopener">レッスンでスモウルビーを試す</a>`,
+                );
+                expect(page).toContain('.has-today .lesson-unit { display: none; }');
+            });
+        });
+
+        test('生徒向けの単元の入口: スマホでは行の右のボタンを指で押せる高さ（44px）にする', () => {
+            units.forEach((u) => {
+                const page = readPage(u.name, 'index.html');
+                const phone = page.slice(page.indexOf('@media (max-width: 43.75rem), (max-height: 30rem)'));
+                expect(phone).toMatch(/^[^@]*@media[^@]*\.open, \.has-today \.open \{[^}]*min-height: 2\.75rem;/);
+            });
+        });
+
+        test('生徒向けの単元の入口: スマホではボタンを題名と同じ段に置き、横向きでは時間を 2 列に並べる', () => {
+            units.forEach((u) => {
+                const page = readPage(u.name, 'index.html');
+                const phone = page.slice(page.indexOf('@media (max-width: 43.75rem), (max-height: 30rem)'));
+                // 「第 N 時」を題の上に置く（題の下にボタンだけの段を作らない）
+                expect(phone).toMatch(/\.row-link \{[^}]*flex-direction: column;/);
+                expect(page).not.toMatch(/\.row \{[^}]*flex-wrap: wrap;/);
+                const landscape = phone.slice(
+                    phone.indexOf('@media (max-height: 30rem) and (min-width: 35rem) and (orientation: landscape)'),
+                );
+                expect(landscape).toMatch(
+                    /^@media[^@]*\.hours \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
+                );
+            });
+        });
+
+        test('生徒向けの単元の入口: 単元のレッスンのボタンは、時間の一覧の下に置く（今日の時間より先に押させない）', () => {
+            units.forEach((u) => {
+                const page = readPage(u.name, 'index.html');
+                if (!page.includes('class="lesson-unit"')) return;
+                expect(page.indexOf('class="lesson-unit"')).toBeGreaterThan(page.indexOf('</ol>'));
+            });
+        });
+
+        test('生徒向けの単元の入口: 行の右のボタンは、文言が違っても幅をそろえて同じ位置に並べる', () => {
+            units.forEach((u) => {
+                expect(readPage(u.name, 'index.html')).toMatch(/ \.open \{[^}]*width: 10rem;/);
             });
         });
 
@@ -508,9 +878,20 @@ describe('standard assignments (assignments/)', () => {
                 expect(site.notes.length).toBeGreaterThan(0);
                 site.notes.forEach((n) => {
                     expect(index.units.map((u) => u.name)).toContain(n.unit);
-                    expect(n.link.href).toMatch(/^https:\/\//);
+                    // リンクは 1 つ（link）か、教科書会社ごとの表（textbooks）のどちらか
+                    expect(Boolean(n.link)).toBe(!n.textbooks);
+                    const links = n.textbooks ? n.textbooks.map((t) => t.link) : [n.link];
+                    expect(links.length).toBeGreaterThan(0);
+                    links.forEach((l) => expect(l.href).toMatch(/^https:\/\//));
                     // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
-                    [n.id, n.title, n.text, n.short, n.link.text].forEach((v) => {
+                    [
+                        n.id,
+                        n.title,
+                        n.text,
+                        n.short,
+                        ...links.map((l) => l.text),
+                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.topic]),
+                    ].forEach((v) => {
                         expect(typeof v).toBe('string');
                         expect(v.trim()).not.toBe('');
                     });
@@ -527,8 +908,8 @@ describe('standard assignments (assignments/)', () => {
                 expect(link).toBeDefined();
                 expect(link.attrs).toContain('rel="noopener"');
                 expect(link.attrs).toContain('target="_blank"');
-                // ほかの単元のページには出さない
-                expect(readPage('chat', TEACHER_PAGE)).not.toContain(RENTAL_URL);
+                // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
+                expect(readPage('chat', TEACHER_PAGE)).not.toContain('<div class="info" data-note="robot-rental">');
             });
 
             test('the junior high school page has a one-line note on the unit card', () => {
@@ -546,6 +927,309 @@ describe('standard assignments (assignments/)', () => {
                     RENTAL_URL,
                 );
             });
+
+            // 教科書会社 3 社の紹介（1 つの表に五十音順。どれも同じ見た目にする）
+            describe('the textbooks of the chat unit', () => {
+                const TEXTBOOKS = [
+                    [
+                        '開隆堂出版',
+                        'チャットアプリを制作しよう',
+                        'やってみよう！プログラミング',
+                        'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+                    ],
+                    [
+                        '教育図書',
+                        'PTAバザーの案内マップ',
+                        'D編のプログラム',
+                        'https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html',
+                    ],
+                    [
+                        '東京書籍',
+                        '学校図書館問い合わせチャットシステム',
+                        '双方向性のあるコンテンツの資料',
+                        'https://tsho.jp/07j/gi/m/',
+                    ],
+                ];
+                const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
+                const cardOf = (html) => html.match(/<div class="card" data-unit="chat">.*?<\/div><\/div>/s)[0];
+
+                test('the chat unit lists the three textbooks in one table, in the same form', () => {
+                    const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
+                    expect(box).toContain('<b>教科書とあわせて使う</b>');
+                    expect(box).toContain('次の教科書の題材は、この単元と同じスモウルビーで進められます。');
+                    const rows = [
+                        ...box.matchAll(
+                            /<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td><td><a href="([^"]*)" target="_blank" rel="noopener">([^<]*)</g,
+                        ),
+                    ].map(([, publisher, topic, href, text]) => [publisher, topic, text, href]);
+                    expect(rows).toEqual(TEXTBOOKS);
+                });
+
+                test('the table is only on the page of the chat unit', () => {
+                    expect(readPage('sensor-control', TEACHER_PAGE)).not.toMatch(BOX);
+                    expect(readPage('jhs', 'index.html')).not.toMatch(BOX);
+                });
+
+                test.each([
+                    ['the junior high school page', ['jhs', 'index.html']],
+                    ['the page of another unit', ['sensor-control', TEACHER_PAGE]],
+                ])('the chat card on %s does not point at one publisher', (_name, page) => {
+                    const card = cardOf(readPage(...page));
+                    expect(card).toContain(
+                        '<p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p>',
+                    );
+                    expect(externalLinks(card)).toEqual([]);
+                    TEXTBOOKS.forEach(([publisher]) => expect(card).not.toContain(publisher));
+                });
+
+                test('the student entrance of the chat unit does not show the textbooks', () => {
+                    const html = fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8');
+                    TEXTBOOKS.forEach(([, , , href]) => expect(html).not.toContain(href));
+                });
+            });
+        });
+    });
+
+    // 単元のページからレッスンを開くリンク（site.json の lessons）。行き先は変わらない URL の ?lesson=<コース id>（#4600）
+    describe('the lesson of a unit (site.json lessons)', () => {
+        const LESSON_NOTE = 'パソコンかタブレットで開くと、レッスンが始まります';
+        const lessonOf = (unitName) => (site.lessons || []).find((l) => l.unit === unitName);
+
+        test('each unit maps to a published lesson course', () => {
+            expect(site.lessons.map((l) => [l.unit, l.course])).toEqual([
+                ['kyou-kara-programmer', 'kyou-kara-programmer'],
+                ['chat', 'chat-wo-tsukurou'],
+                ['sensor-control', 'jidou-sensor-motor'],
+            ]);
+            site.lessons.forEach((l) => {
+                expect(index.units.map((u) => u.name)).toContain(l.unit);
+                expect(COURSES.map((c) => c.id)).toContain(l.course);
+                // 紙や検索結果から来る URL なので、公開した（変えない）コースの id だけを使う
+                expect(PUBLISHED_LESSON_IDS.courses).toContain(l.course);
+            });
+            const unitNames = site.lessons.map((l) => l.unit);
+            expect(new Set(unitNames).size).toBe(unitNames.length);
+        });
+
+        test('the unit page for teachers links the lesson near the title', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(html).not.toContain('?lesson=');
+                    return;
+                }
+                const title = html.match(/<div class="title">.*?<\/div>\n/s)[0];
+                expect(title).toContain(
+                    `<a class="btn secondary" href="../../../?lesson=${lesson.course}" data-lesson="${lesson.course}">`,
+                );
+                expect(html).toContain(LESSON_NOTE);
+            });
+        });
+
+        // 主ボタンの補足も、タッチで読めるように見える文で出す（title だけにしない・#4638）
+        test('the main button on the unit page for teachers has a visible note for phones', () => {
+            const ASSIGN_NOTE = 'エディタを開き、設定の「クラス管理」から課題を作ります。';
+            expect(site.assignNote).toBe(ASSIGN_NOTE);
+            index.units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const title = html.match(/<div class="title">.*?<\/div>\n/s)[0];
+                expect(title).toContain(
+                    `<a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${ASSIGN_NOTE}</span></div>`,
+                );
+                // 同じ文を 2 度読ませないので、ボタンの title は外す
+                expect(title).not.toMatch(/<a [^>]*title=/);
+            });
+        });
+
+        test('the school type page links the lesson on the unit card', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.schoolType, 'index.html');
+                const card = html.match(
+                    new RegExp(`<div class="card" data-unit="${u.name}">.*?</div></div>`, 's'),
+                )[0];
+                const lesson = lessonOf(u.name);
+                if (lesson) {
+                    expect(hrefs(card)).toContain(`../../?lesson=${lesson.course}`);
+                } else {
+                    expect(card).not.toContain('?lesson=');
+                }
+            });
+        });
+
+        // タッチではホバーの title が見えないので、ボタンのすぐ下に見える添え書きを出す（#4616）
+        test('the lesson button on the unit card has a visible note for phones', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.schoolType, 'index.html');
+                const card = html.match(
+                    new RegExp(`<div class="card" data-unit="${u.name}">.*?</div></div>\\n`, 's'),
+                )[0];
+                const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(card).not.toContain(LESSON_NOTE);
+                    return;
+                }
+                expect(card).toMatch(
+                    new RegExp(
+                        `<div class="lesson"><a class="btn text" href="\\.\\./\\.\\./\\?lesson=${lesson.course}"[^>]*>レッスンを開く</a><span class="lbl">${LESSON_NOTE}`,
+                    ),
+                );
+                // 同じ文を 2 度読ませないので、ボタンの title は外す
+                expect(card).not.toMatch(/<a [^>]*\?lesson=[^>]*title=/);
+            });
+        });
+
+        // 同じページの中で、同じコースへのリンクの言葉は 1 つ（単元のカードとコースのカードで言葉を変えない・#4615）
+        test('the links to the same course on a school type page use the same words', () => {
+            SCHOOL_TYPES.forEach((type) => {
+                const html = readPage(type, 'index.html');
+                const texts = {};
+                [...html.matchAll(/<a [^>]*href="\.\.\/\.\.\/\?lesson=([^"]+)"[^>]*>(.*?)<\/a>/gs)].forEach(
+                    ([, course, text]) => {
+                        texts[course] = [...new Set([...(texts[course] || []), text])];
+                    },
+                );
+                Object.entries(texts).forEach(([course, words]) => {
+                    expect({ type, course, words }).toEqual({ type, course, words: ['レッスンを開く'] });
+                });
+            });
+        });
+
+        test('the student entrance links the lesson with the note for phones', () => {
+            index.units.forEach((u) => {
+                const html = readPage(u.name, 'index.html');
+                const lesson = lessonOf(u.name);
+                if (!lesson) {
+                    expect(html).not.toContain('?lesson=');
+                    expect(html).not.toContain(LESSON_NOTE);
+                    return;
+                }
+                expect(html).toContain(`href="../../?lesson=${lesson.course}"`);
+                expect(html).toContain(LESSON_NOTE);
+            });
+        });
+
+        test('a unit without a lesson shows no lesson link', () => {
+            const u = index.units[0];
+            const html = renderUnitPage(u, { ...site, lessons: [] });
+            expect(html).not.toContain('?lesson=');
+            expect(html).not.toContain(LESSON_NOTE);
+        });
+    });
+
+    // 学校の種類のページと入口から、レッスン・エディタを開くリンク（site.json の courses・entranceLesson・editorLinks）（#4601）
+    describe('the lesson courses of the school type pages (site.json courses)', () => {
+        const LESSON_NOTE = 'パソコンかタブレットで開くと、レッスンが始まります';
+        const LANGUAGE_NAMES = { blocks: 'ブロック', ruby: 'Ruby' };
+        // 学年は通しの数（courses.js の audience.grades）。3〜6 は小学校、7〜9 は中学校、10〜12 は高校
+        const SCHOOL_GRADES = { es: [3, 6], jhs: [7, 9], hs: [10, 12] };
+        const overlaps = ([a, b], [c, d]) => a <= d && c <= b;
+        const lessonSection = (html) => {
+            const m = html.match(/<section class="try" id="lessons">.*?<\/section>/s);
+            return m ? m[0] : '';
+        };
+
+        test('each course of the catalog is a published course with the name of the editor', () => {
+            expect(site.courses.length).toBeGreaterThan(0);
+            site.courses.forEach((c) => {
+                const course = COURSES.find((one) => one.id === c.course);
+                expect({ course: c.course, known: !!course }).toEqual({ course: c.course, known: true });
+                // 紙や検索結果から来る URL なので、公開した（変えない）コースの id だけを使う
+                expect(PUBLISHED_LESSON_IDS.courses).toContain(c.course);
+                // 表示名・言語・教科・学年は、エディタのレッスン表と同じ
+                expect({ course: c.course, name: c.name }).toEqual({
+                    course: c.course,
+                    name: lessonsJa[`gui.lessons.course.${c.course}.name`],
+                });
+                expect({ course: c.course, language: c.language }).toEqual({
+                    course: c.course,
+                    language: LANGUAGE_NAMES[course.language],
+                });
+                expect({ course: c.course, subject: c.subject }).toEqual({
+                    course: c.course,
+                    subject: lessonsJa[`gui.lessons.subject.${course.audience.subject}`],
+                });
+                expect({ course: c.course, grades: c.grades }).toEqual({
+                    course: c.course,
+                    grades: course.audience.grades,
+                });
+            });
+            const ids = site.courses.map((c) => c.course);
+            expect(new Set(ids).size).toBe(ids.length);
+            // 入口のレッスンも公開したコース
+            expect(PUBLISHED_LESSON_IDS.courses).toContain(site.entranceLesson);
+            expect(ids).toContain(site.entranceLesson);
+        });
+
+        test('the catalog has every published course for elementary and junior high school', () => {
+            const forSchools = COURSES.filter(
+                (c) =>
+                    PUBLISHED_LESSON_IDS.courses.includes(c.id) &&
+                    c.audience &&
+                    (overlaps(c.audience.grades, SCHOOL_GRADES.es) || overlaps(c.audience.grades, SCHOOL_GRADES.jhs)),
+            ).map((c) => c.id);
+            expect(site.courses.map((c) => c.course).sort()).toEqual([...forSchools].sort());
+        });
+
+        test('each school type page lists the courses of its grades', () => {
+            const expected = {
+                es: [
+                    'kyou-kara-programmer',
+                    'rizumu-wo-tsukurou',
+                    'seitakakkei-wo-kakou',
+                    'manpokei-wo-tsukurou',
+                    'chihou-quiz-wo-tsukurou',
+                    'catch-game-wo-tsukurou',
+                    'kyou-kara-programmer-ruby',
+                    'seitakakkei-wo-kakou-ruby',
+                    'chihou-quiz-wo-tsukurou-ruby',
+                    'rizumu-wo-tsukurou-ruby',
+                    'catch-game-wo-tsukurou-ruby',
+                ],
+                jhs: ['kyou-kara-programmer', 'chat-wo-tsukurou', 'jidou-sensor-motor', 'kyou-kara-programmer-ruby'],
+                hs: [],
+            };
+            SCHOOL_TYPES.forEach((type) => {
+                const section = lessonSection(readPage(type, 'index.html'));
+                const shown = [...section.matchAll(/data-lesson="([^"]+)"/g)].map((m) => m[1]);
+                expect({ type, shown: [...shown].sort() }).toEqual({ type, shown: [...expected[type]].sort() });
+                site.courses
+                    .filter((c) => overlaps(c.grades, SCHOOL_GRADES[type]))
+                    .forEach((c) => {
+                        expect(hrefs(section)).toContain(`../../?lesson=${c.course}`);
+                        expect(section).toContain(c.name);
+                    });
+                if (shown.length) expect(section).toContain(LESSON_NOTE);
+            });
+        });
+
+        test('the course card tells the language, the subject and the grades', () => {
+            const section = lessonSection(readPage('es', 'index.html'));
+            const card = section.match(/<div class="card" data-course="rizumu-wo-tsukurou">.*?<\/div><\/div>/s)[0];
+            expect(card).toContain('リズムをつくろう');
+            expect(card).toContain('ブロック・音楽・小3');
+            const ruby = section.match(
+                /<div class="card" data-course="kyou-kara-programmer-ruby">.*?<\/div><\/div>/s,
+            )[0];
+            expect(ruby).toContain('Ruby・各教科・小5〜中3');
+        });
+
+        test('the high school page opens the editor (Ruby and the Japanese notation too)', () => {
+            const html = readPage('hs', 'index.html');
+            const m = html.match(/<section class="try" id="editor">.*?<\/section>/s);
+            expect(m).not.toBeNull();
+            expect(hrefs(m[0])).toEqual(site.editorLinks.map((l) => `../../${l.query}`));
+            expect(hrefs(m[0])).toContain('../../?tab=ruby');
+            expect(html).not.toContain('?lesson=');
+        });
+
+        test('the entrance opens the editor and the first lesson', () => {
+            const html = readPage('index.html');
+            const m = html.match(/<section class="try" id="try">.*?<\/section>/s);
+            expect(m).not.toBeNull();
+            expect(hrefs(m[0])).toContain('../');
+            expect(hrefs(m[0])).toContain(`../?lesson=${site.entranceLesson}`);
+            expect(m[0]).toContain(LESSON_NOTE);
         });
     });
 
@@ -579,7 +1263,10 @@ describe('standard assignments (assignments/)', () => {
 
         test('is made from the catalog (run node assignments/src/unit-page.mjs assignments)', () => {
             index.units.forEach((u) => {
-                expect({ unit: u.name, same: page(u.name) === renderUnitPage(u, site) }).toEqual({
+                const same =
+                    page(u.name) ===
+                    renderUnitPage(u, site, readUnitLessons(ROOT, u), readLessonNames(path.join(ROOT, 'src')));
+                expect({ unit: u.name, same }).toEqual({
                     unit: u.name,
                     same: true,
                 });
@@ -595,8 +1282,15 @@ describe('standard assignments (assignments/)', () => {
                 studentFiles.forEach((f) =>
                     expect({ unit: u.name, links }).toEqual({ unit: u.name, links: expect.arrayContaining([f]) }),
                 );
+                // エディタ（../../）と、その単元・その時間のレッスン（../../?lesson=...）へは行ってよい
+                const unitLesson = (site.lessons || []).find((l) => l.unit === u.name);
+                const lessonLinks = u.times
+                    .map((t) => lessonTarget(readUnitLessons(ROOT, u)[t.name]))
+                    .filter(Boolean)
+                    .map((target) => `../../?lesson=${target.path}`)
+                    .concat(unitLesson ? [`../../?lesson=${unitLesson.course}`] : []);
                 links
-                    .filter((href) => href !== '../../')
+                    .filter((href) => href !== '../../' && !lessonLinks.includes(href))
                     .forEach((href) => {
                         // 生徒用の資料だけ（先生用・ほかの単元・先生向けの入口へは行かない）
                         expect({ unit: u.name, href, ok: studentFiles.includes(href) }).toEqual({
@@ -606,6 +1300,8 @@ describe('standard assignments (assignments/)', () => {
                         });
                     });
                 expect(page(u.name)).not.toContain('teacher/');
+                // PowerPoint は先生が Google Classroom で配るもの。生徒の入口には出さない
+                expect(page(u.name)).not.toContain('.pptx');
             });
         });
 
@@ -632,9 +1328,20 @@ describe('standard assignments (assignments/)', () => {
             const today = w.document.getElementById('today');
             expect(today.hidden).toBe(false);
             expect(today.querySelector('.today-title').textContent).toBe('第 3 時 メッセージで 2 人がやりとりする');
-            const button = today.querySelector('a.primary');
+            // 主ボタンはレッスン（新しいタブ）、副ボタンはワークシート
+            const lesson = today.querySelector('a.primary');
+            expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
+            expect(lesson.textContent).toBe('やってみる');
+            expect(lesson.getAttribute('target')).toBe('_blank');
+            expect(lesson.getAttribute('rel')).toBe('noopener');
+            expect(today.querySelector('.today-lesson').textContent).toBe(
+                'レッスン: チャットをつくろう › メッシュでつながろう › メッセージと変数を分けて送ろう（同じコンピューターの中）',
+            );
+            expect(today.querySelector('.today-lesson').hidden).toBe(false);
+            const button = today.querySelector('a.secondary');
             expect(button.getAttribute('href')).toBe('message/student/worksheet.pdf');
             expect(button.textContent).toBe('ワークシートを開く');
+            expect(button.hasAttribute('target')).toBe(false);
             // 今日の時間は「ほかの時間」の列から外す
             const rows = [...w.document.querySelectorAll('[data-time]')];
             expect(rows.filter((r) => !r.hidden).map((r) => r.getAttribute('data-time'))).not.toContain('message');
@@ -656,7 +1363,83 @@ describe('standard assignments (assignments/)', () => {
 
         test('the map of the first step opens with its own label', () => {
             const w = open('kyou-kara-programmer', '#first-step');
-            expect(w.document.querySelector('#today a.primary').textContent).toBe('スモウルビーの地図を開く');
+            expect(w.document.querySelector('#today a.secondary').textContent).toBe('スモウルビーの地図を開く');
+            expect(w.document.querySelector('#today a.primary').getAttribute('href')).toBe(
+                '../../?lesson=kyou-kara-programmer/blocks-l0',
+            );
+        });
+
+        test('each row has the worksheet and lesson buttons, and a time without lessons opens the editor', () => {
+            const w = open('chat');
+            const row = (name) => w.document.querySelector(`[data-time="${name}"]`);
+            const ws = row('message').querySelector('a.open.ws');
+            expect(ws.getAttribute('href')).toBe('message/student/worksheet.pdf');
+            expect(ws.textContent).toBe('ワークシートを開く');
+            // 行の左と同じ所なので、Tab と読み上げでは飛ばす
+            expect(ws.getAttribute('tabindex')).toBe('-1');
+            expect(ws.getAttribute('aria-hidden')).toBe('true');
+            const lesson = row('message').querySelector('a.open.lesson');
+            expect(lesson.getAttribute('href')).toBe('../../?lesson=chat-wo-tsukurou/chat-l3/chat-l3-local-message');
+            expect(lesson.textContent).toBe('やってみる');
+            expect(lesson.getAttribute('target')).toBe('_blank');
+            // レッスンの無い時間（設計）は、エディタだけを開く
+            const editor = row('design').querySelector('a.open.lesson');
+            expect(editor.getAttribute('href')).toBe('../../');
+            expect(editor.textContent).toBe('やってみる');
+            expect(editor.getAttribute('target')).toBe('_blank');
+            // レッスンが 2 つ以上なら最初のレッスン（チャレンジが無ければレッスンまで）
+            expect(row('intro').querySelector('a.open.lesson').getAttribute('href')).toBe(
+                '../../?lesson=kyou-kara-programmer/blocks-l1',
+            );
+        });
+
+        test('#<time> without lessons shows the button to open the editor', () => {
+            const w = open('chat', '#design');
+            const today = w.document.getElementById('today');
+            const main = today.querySelector('a.primary');
+            expect(main.getAttribute('href')).toBe('../../');
+            expect(main.textContent).toBe('やってみる');
+            expect(main.getAttribute('target')).toBe('_blank');
+            expect(today.querySelector('.today-lesson').hidden).toBe(true);
+            expect(today.querySelector('a.secondary').getAttribute('href')).toBe('design/student/worksheet.pdf');
+        });
+
+        test('the lesson of a time is the first lesson (or its first challenge) and its names are the lesson names', () => {
+            const names = readLessonNames(path.join(ROOT, 'src'));
+            index.units.forEach((u) => {
+                const lessons = readUnitLessons(ROOT, u);
+                u.times.forEach((t) => {
+                    const target = lessonTarget(lessons[t.name]);
+                    if (!target) return;
+                    const course = COURSES.find((c) => c.id === target.course);
+                    const lesson = courseLessons(course).find((l) => l.id === target.lesson);
+                    if (target.challenge) {
+                        // 最初のチャレンジは最初のレッスンのもの（URL の 2 つ目と合う）
+                        expect({
+                            time: t.name,
+                            ok: lesson.challenges.some((c) => c.id === target.challenge),
+                        }).toEqual({
+                            time: t.name,
+                            ok: true,
+                        });
+                    }
+                    // 名前の表（lesson-names.json）は、レッスンの文言（lessons.locale.js の ja）と同じ
+                    expect({ time: t.name, course: names.courses[target.course] }).toEqual({
+                        time: t.name,
+                        course: lessonsJa[`gui.lessons.course.${target.course}.name`],
+                    });
+                    expect({ time: t.name, lesson: names.lessons[target.lesson] }).toEqual({
+                        time: t.name,
+                        lesson: lessonsJa[`gui.lessons.lesson.${target.lesson}.name`],
+                    });
+                    if (target.challenge) {
+                        expect({ time: t.name, challenge: names.challenges[target.challenge] }).toEqual({
+                            time: t.name,
+                            challenge: lessonsJa[`gui.lessons.challenge.${target.challenge}.name`],
+                        });
+                    }
+                });
+            });
         });
     });
 

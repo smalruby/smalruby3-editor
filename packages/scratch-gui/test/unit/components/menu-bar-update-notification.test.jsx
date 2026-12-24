@@ -5,6 +5,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import MenuBar from '../../../src/components/menu-bar/menu-bar';
+import { UpdateNotificationSlot } from '../../../src/components/update-notification/update-notification.jsx';
 import { askConfirm } from '../../../src/lib/confirm-dialog';
 import { PLATFORM } from '../../../src/lib/platform';
 import { DEFAULT_MODE } from '../../../src/lib/settings/color-mode';
@@ -75,10 +76,12 @@ const buildStore = ({ classroom = {}, projectChanged = false } = {}) =>
         },
     });
 
+// The label is shown in the slot after the tabs (gui.jsx), not in the menu bar.
 const ui = (store) => (
     <IntlProvider locale="en" messages={{}}>
         <Provider store={store}>
             <MenuBar />
+            <UpdateNotificationSlot />
         </Provider>
     </IntlProvider>
 );
@@ -207,5 +210,25 @@ describe('MenuBar version update notification: the question before the reload (#
         expect(window.onbeforeunload).toBeNull();
         expect(notImplemented.mock.calls.map(([e]) => String((e && e.message) || e)).join()).toMatch(/navigation/);
         notImplemented.mockRestore();
+    });
+});
+
+describe('the place of the version update notification', () => {
+    beforeEach(() => {
+        onUpdateAvailable = null;
+        mockIsClassHours.mockReturnValue(false);
+    });
+
+    test('is in the slot after the tabs, so it does not cover the menus', () => {
+        const { getByTestId, getByRole } = render(ui(buildStore()));
+        findUpdate();
+        const label = getByTestId('update-notification');
+        expect(getByTestId('update-notification-slot').contains(label)).toBe(true);
+        expect(getByRole('banner').contains(label)).toBe(false);
+    });
+
+    test('keeps the slot empty when there is no newer version', () => {
+        const { getByTestId } = render(ui(buildStore()));
+        expect(getByTestId('update-notification-slot').childElementCount).toBe(0);
     });
 });

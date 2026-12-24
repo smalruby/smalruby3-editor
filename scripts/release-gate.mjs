@@ -3,9 +3,9 @@
 // Categories (from the changed files):
 //   A  nothing deploys. Every file is in the `paths-ignore` of `.github/workflows/ci-cd.yml`
 //      (read from the workflow itself, so the list is kept in one place).
-//   B  infra only. No update notice in the editor. `infra/smalruby-mesh-v2/**` and
-//      `infra/smalruby-web-hosting/**` (the mesh used in class, and the hosting itself) are
-//      "protected": they must not go out during class hours.
+//   B  infra only. No update notice in the editor. The infra used in lessons
+//      (`PROTECTED_INFRA_DIRS`: the mesh, the hosting, the classroom, the general API with the
+//      mesh domain, and Rubytee) is "protected": it must not go out during class hours.
 //   C  the editor changes (CI/CD deploys and the editor shows the update notice). Must not go
 //      out during class hours.
 //
@@ -13,7 +13,7 @@
 // `mon-fri 08:00-17:00`), the same format as the editor's `packages/scratch-gui/src/lib/class-hours.js`.
 // Unset or unreadable: the default `mon-fri 08:00-17:00`. CI runs in UTC, so the time is read on
 // the Asia/Tokyo wall clock. There is no lunch window, and holidays count as weekdays (safe side).
-// The hourly run of the `release-gate` job runs `release-gate.test.mjs` before it deploys, so that
+// The scheduled run of the `release-gate` job runs `release-gate.test.mjs` before it deploys, so that
 // test must not depend on the editor's files; the comparison with `class-hours.js` lives in
 // `release-gate-editor.test.mjs` (run only by `npm run test:ci-scripts`).
 //
@@ -33,7 +33,13 @@ import {fileURLToPath} from 'node:url';
 
 export const DEFAULT_CLASS_HOURS = 'mon-fri 08:00-17:00';
 export const TIME_ZONE = 'Asia/Tokyo';
-export const PROTECTED_INFRA_DIRS = ['infra/smalruby-mesh-v2/', 'infra/smalruby-web-hosting/'];
+export const PROTECTED_INFRA_DIRS = [
+    'infra/smalruby-mesh-v2/',
+    'infra/smalruby-web-hosting/',
+    'infra/smalruby-classroom/',
+    'infra/smalruby-api/',
+    'infra/smalruby-rubytee-relay/'
+];
 // The CDK project names (`infra/<name>/`) of the protected directories.
 export const PROTECTED_INFRA_PROJECTS = PROTECTED_INFRA_DIRS.map(d => d.split('/')[1]);
 
@@ -314,9 +320,9 @@ export const releaseDecision = ({files, now, classHours, pathsIgnore, fileCount}
             'ファイルが多すぎて全部を読めなかったので、授業の時間には出さない（授業の時間の外まで待つ）' :
             'ファイルが多すぎて全部を読めなかったが、いまは授業の時間の外なので出してよい';
     } else if (c.category === 'A') reason = 'デプロイされない変更だけなので、いつでも出してよい';
-    else if (!afterSchool) reason = 'infra だけ（メッシュ・配信を含まない）なので、いつでも出してよい';
+    else if (!afterSchool) reason = 'infra だけ（授業で使う infra を含まない）なので、いつでも出してよい';
     else {
-        const what = c.category === 'C' ? 'エディタが変わる' : 'メッシュか配信の infra を変える';
+        const what = c.category === 'C' ? 'エディタが変わる' : '授業で使う infra を変える';
         reason = inClass ?
             `${what}ので、授業の時間には出さない（授業の時間の外まで待つ）` :
             `${what}が、いまは授業の時間の外なので出してよい`;

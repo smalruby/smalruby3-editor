@@ -210,6 +210,7 @@ import hattiGreeting from './hatti-greeting.png';
 import {createVersionChecker} from '../../lib/version-checker';
 import {askConfirm} from '../../lib/confirm-dialog';
 import {getBuildId, getCommitId} from '../../lib/build-info';
+import {UpdateNotification} from '../update-notification/update-notification.jsx';
 import {
     isStudentInClass,
     nextUpdateNotification,
@@ -491,7 +492,7 @@ class MenuBar extends React.Component {
     handleUpdateAvailable () {
         // Defer the notification until the project is saved, while a student is in
         // a class (a reload in a lesson would lose the class screen and inputs), and
-        // while a teacher is logged in (the balloon covers the menus)
+        // while a teacher is logged in (nothing pops up on the teacher's screen in a lesson)
         this.applyUpdateNotification(updateNotificationOnFound(this.updateNotificationState()));
     }
     handleClickVersion () {
@@ -1042,20 +1043,13 @@ class MenuBar extends React.Component {
                                     this.handleUpdateNotificationClick :
                                     this.props.onClickLogo}
                             />
-                            {this.state.updateAvailable && (
-                                <div
-                                    className={styles.updateTooltip}
-                                    onClick={this.handleUpdateNotificationClick}
-                                >
-                                    <div className={styles.updateTooltipArrow} />
-                                    <div className={styles.updateTooltipContent}>
-                                        <FormattedMessage
-                                            {...updateMessages.updateTooltip}
-                                        />
-                                    </div>
-                                </div>
-                            )}
                         </div>
+                        {/* Shown after the tabs (UpdateNotificationSlot in gui.jsx), not over the menus */}
+                        {this.state.updateAvailable && (
+                            <UpdateNotification onClick={this.handleUpdateNotificationClick}>
+                                <FormattedMessage {...updateMessages.updateTooltip} />
+                            </UpdateNotification>
+                        )}
                         {/* === Smalruby: End of version update notification UI === */}
                         {(this.props.canChangeColorMode || this.props.canChangeLanguage || this.props.canChangeTheme) &&
                         (<SettingsMenu
