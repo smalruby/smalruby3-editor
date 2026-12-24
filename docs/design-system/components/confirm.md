@@ -31,6 +31,47 @@
 - 手本は、コードタブの通知の「すべてのブロックを使う」（`dncl-mode-notice/dncl-mode-notice.jsx`。[`0116-exit-prompt-1280x800.png`](../../dncl/screenshots/0116-exit-prompt-1280x800.png)）。幅は 300px。`ConfirmationPrompt` は最初のフォーカスを選べないので、やめる方の `label` に渡した要素の `ref` から、その `button` にフォーカスを移す（上流の部品は変えない）。
 - 日本語の文は、語の途中で折れないように、文を `lang` の付いた要素で包み（ページの `<html>` に `lang` が無いため）、`text-wrap: balance; word-break: auto-phrase;` を付ける（手本と同じ。対応しないブラウザでは、語の途中で折れることがある）。
 
+## 共通の確認のモーダル
+
+スモウルビー独自。**画面全体にかかわること**（いまの作品を置きかえる・ページを読み込み直す・外のサイトを開くなど）を確かめるときに使う、ふつうのモーダル + 主ボタン・副ボタン。`confirm-dialog/confirm-dialog.jsx`。押したボタンのすぐ横で聞くときは、上の吹き出しにする（使い分けは [`README.md`](README.md) の「警告と確認の使い分け」）。
+
+![共通の確認のモーダル](../screenshots/0405-confirm-dialog.png)
+
+### 使い方
+
+部品を画面に置かずに、`lib/confirm-dialog.js` の `askConfirm` を呼んで答えを待つ。文は react-intl の定義（`defineMessages` の値）で渡すので、`intl` を持たない処理からも聞ける。受け手（`containers/confirm-dialog-host.jsx`）は `gui.jsx` に 1 つ置いてある。
+
+```js
+import { askConfirm } from '../lib/confirm-dialog';
+
+// messages は { title, body, confirm } と、「やめる」のほかの文字にするときだけ cancel
+if (await askConfirm(messages)) replaceProject();
+```
+
+- `window.confirm` と違って**待つあいだも画面は動いている**。答えが来たときに、始めたときの前提（いまの作品・モード・取り消されていないか）がまだ正しいかを確かめてから続ける。
+- 一度に出す問いは 1 つ。次の問いが来たら、前の問いは「やめる」になる。受け手がいないときも「やめる」になる。
+
+### 組み立て
+
+| 部分 | 決まり | トークン |
+|---|---|---|
+| 枠・ヘッダー | 共有の `Modal`（[`modal.md`](modal.md)）。見出しは、何をするところかの短い言葉（「レッスンを始める」） | — |
+| 幅 | 448px（狭い画面では画面の幅 - 2rem まで）。スマホの画面では、ほかのモーダルと同じく全画面 | `$size-dialog-width` |
+| 本文 | 何が起きるかを 1〜2 文で書く。14px・余白 上下 1.25rem 左右 1.5rem | `$font-size-medium`・`$space-dialog` |
+| ボタン（右下） | 左にやめる方（副ボタン。ふつうは「やめる」、あとで決められるときは「あとで」「このまま」）、右に決める方（主ボタン。何が起きるかの動詞） | [`README.md`](README.md) の「独自の画面で使う形」 |
+| フォーカス | 開いたときはやめる方。閉じたら、開く前にフォーカスがあったものへ戻す | |
+| 閉じ方 | Esc・閉じるボタン・ブラウザの「戻る」は、やめる方と同じ | |
+
+`data-testid` は `confirm-dialog`（本文）・`confirm-dialog-cancel`・`confirm-dialog-confirm`。
+
+| 場面 | 決める方 / やめる方 | 聞く所 |
+|---|---|---|
+| レッスンを始めて作品を置きかえる | 置きかえて始める / やめる | `containers/lesson-mode.jsx` |
+| Ruby タブで v1 の書き方を見つけた | v1に切りかえる / このまま | `containers/ruby-tab.jsx` |
+| 新しい版の知らせ | 読み込み直す / あとで | `components/menu-bar/menu-bar.jsx` |
+| フィードバックのフォームを開く | フォームを開く / やめる | `lib/feedback-confirm.js` |
+| 日本語タブの添字を 1 からに書きかえる | 書きかえる / やめる | `containers/ruby-tab/dncl-index-setting.js` |
+
 ## クラス管理の確認
 
 スモウルビー独自。クラス管理（先生の画面）で「〜しますか？」と聞くときは、場面で次の 2 つの形を使い分ける。お手本は Google Classroom の確認のダイアログ。ブラウザの `confirm()` は使わない。

@@ -18,6 +18,30 @@ export default {
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',
     'gui.computerFile.overwriteCancel': 'キャンセル',
+    // 共通の確認のモーダル（lib/confirm-dialog.js）
+    'gui.confirmDialog.cancel': 'やめる',
+    'gui.lessons.replaceConfirm.title': 'レッスンを　はじめる',
+    'gui.lessons.replaceConfirm.body':
+        'いまの　さくひんに、ほぞんしていない　へんこうが　あります。レッスンを　はじめると、いまの　さくひんは　レッスンの　さくひんに　おきかわります。',
+    'gui.lessons.replaceConfirm.confirm': 'おきかえて　はじめる',
+    'gui.rubyTab.v1Confirm.title': 'Rubyの　バージョン',
+    'gui.rubyTab.v1Confirm.body':
+        'にゅうりょくした　コードは、きょうかしょの　「v1」の　かきかたです。「v1」に　きりかえると、この　かきかたの　まま　プログラムを　つくれます。',
+    'gui.rubyTab.v1Confirm.confirm': 'v1に　きりかえる',
+    'gui.rubyTab.v1Confirm.keep': 'このまま',
+    'gui.menuBar.updateConfirm.title': 'あたらしい　バージョン',
+    'gui.menuBar.updateConfirm.body':
+        'スモウルビーの　あたらしい　バージョンが　あります。よみこみなおすと、ほぞんしていない　へんこうは　きえます。',
+    'gui.menuBar.updateConfirm.confirm': 'よみこみなおす',
+    'gui.menuBar.updateConfirm.later': 'あとで',
+    'gui.feedbackConfirm.title': 'フィードバックを　そうしん',
+    'gui.feedbackConfirm.body':
+        'スモウルビーへの　ごいけんを　おくる　フォーム（Googleフォーム）を、あたらしい　タブで　ひらきます。',
+    'gui.feedbackConfirm.confirm': 'フォームを　ひらく',
+    'gui.rubyTab.dnclIndexConfirm.title': 'そえじの　かぞえかた',
+    'gui.rubyTab.dnclIndexConfirm.body':
+        'はりつけた　プログラムには、はいれつの　そえじは　1　から　はじまると　かいてあります。プログラムの　はじめに　「すべての配列の添字は 1 から始まる。」と　かいて、そえじを　1　から　かぞえる　せっていに　します。',
+    'gui.rubyTab.dnclIndexConfirm.confirm': 'かきかえる',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
     'gui.confirmationPrompt.confirm': 'はい',
@@ -26,11 +50,6 @@ export default {
     'gui.menuBar.colorMode': 'カラーモード',
     'gui.menuBar.rubyVersion': 'ルビー',
     'gui.rubyTab.paste': 'はりつけ',
-    'gui.rubyTab.v1CodeDetected':
-        'Rubyのバージョンを「v1」にかえますか？\n\n' +
-        'にゅうりょくされたコードは、しょせき（きょうかしょ）で' +
-        'つかわれている「v1」のかきかたです。「v1」にかえると、' +
-        'しょせきとおなじかきかたでプログラミングできます。',
     'gui.rubyVersion.v1': 'バージョン1',
     'gui.rubyVersion.v2': 'バージョン2 (しょきせってい)',
     'gui.menuBar.meshV2': 'メッシュ',
@@ -1065,8 +1084,6 @@ export default {
 
     'gui.smalruby3.gui.privacyPolicy': 'プライバシーポリシー',
     'gui.smalruby3.gui.feedback': 'フィードバックをそうしん',
-    'gui.smalruby3.feedbackConfirm':
-        'スモウルビーをよりよくするためのフィードバック（ごいけん）をそうしんするがいぶサイトをひらきます。よろしいですか？',
 
     // Bug Report (program bug report with attached project)
     'gui.smalruby3.gui.bugReport': 'ふぐあいをほうこく',
@@ -1588,8 +1605,6 @@ export default {
     'gui.libraryTags.firstTime': 'はじめて',
     'gui.libraryCategories.gettingStarted': 'はじめましょう',
     'gui.menuBar.updateTooltip': 'あたらしいスモウルビーをつかってみよう！',
-    'gui.menuBar.updateConfirm':
-        'あたらしいバージョンのスモウルビーがりようかのうです。いますぐこうしんするばあいは「OK」を、あとにするばあいは「キャンセル」をおしてください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.dnclModeNotice.message': 'にほんごタブでかいています：ブロックがせいげんされています',
@@ -1653,8 +1668,6 @@ export default {
     'gui.problemSettingsBand.change': 'かえる',
     'gui.rubyToolbar.previewRubyOfJapanese': 'ルビーになおしたものをかくにん',
     'gui.rubyToolbar.saveJapaneseProgram': 'にほんごのプログラムをほぞん（.txt）',
-    'gui.rubyTab.dnclIndexSettingConfirm':
-        'はりつけたプログラムには、はいれつのそえじは 1 からはじまるとかいてあります。プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいて、そえじが 1 からはじまるせっていにしますか？',
     'gui.rubyTab.dnclBlankError': '□ のところにかいてください（□ をけして、あたいやなまえ、しきをかきます）',
     'gui.rubyTab.dnclForbiddenPrefixError': 'にほんごタブでは、へんすうに「{name}」はつかえません',
     'gui.rubyTab.dnclPostTestLoopError':
