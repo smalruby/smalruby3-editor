@@ -4,10 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const B = require('../src/builtin-tasks');
 const BIO = require('../src/builtin-tasks-io');
 const TI = require('../src/task-issues');
 const { BUILTIN_TASKS } = require('../src/tasks');
+const { renderSeoMonthlyIssue } = require('../src/seo-monthly');
 const { getAutopilotBot } = require('../src/phases');
 
 const BOT = { login: getAutopilotBot().login, type: 'Bot' };
@@ -37,6 +39,36 @@ test('renderBuiltinTaskIssue: 本文から同じ予定を読み戻せ、人間�
         assert.ok(steps.length >= 2, b.name);
         assert.ok(!/<!--/.test(body.split('\n')[0])); // 1 行目は予定の行（見つけるのに使う）
     }
+});
+
+const REPO_ROOT = path.join(__dirname, '../../..');
+const manualOf = (name) => B.renderBuiltinTaskIssue(name, { assignee: 'alice' }).body.split('## 人間が手で行うとき')[1];
+
+test('手で行う手順: 最後に、行った日付と結果をその Issue へ書く（5 つとも）', () => {
+    for (const b of B.BUILTIN_CATALOG) {
+        const last = (manualOf(b.name).match(/^\d+\. .*$/gm) || []).pop();
+        assert.match(last, /日付.*結果.*この Issue にコメント/, b.name);
+    }
+});
+
+test('手で行う手順: 出てくるリポジトリのファイルとコマンドは実在する', () => {
+    for (const b of B.BUILTIN_CATALOG) {
+        for (const [, p] of manualOf(b.name).matchAll(/`((?:bin|tools|docs)\/[^\s`]+)/g)) {
+            assert.ok(fs.existsSync(path.join(REPO_ROOT, p)), `${b.name}: ${p}`);
+        }
+    }
+});
+
+test('手で行う手順: seo-monthly は、書いてあるコマンドだけで最初の月の題と本文を作れる', () => {
+    const m = /`node -e '([^']+)'`/.exec(manualOf('seo-monthly'));
+    assert.ok(m, '本文を出すコマンドがある');
+    const out = execFileSync(process.execPath, ['-e', m[1].replace('YYYY-MM', '2027-01')], { cwd: REPO_ROOT, encoding: 'utf8' });
+    const { title, body } = renderSeoMonthlyIssue('2027-01');
+    assert.equal(out, `${title}\n\n${body}\n`);
+});
+
+test('手で行う手順: judgment-check は、再開のあとにもう一度聞かれることがあると伝える', () => {
+    assert.match(manualOf('judgment-check'), /再開.*もう一度聞/);
 });
 
 test('pickBuiltinTaskIssue: Bot が作った、同じ組みこみのもの。担当ごとのものは担当も見る', () => {

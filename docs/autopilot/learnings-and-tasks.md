@@ -3,7 +3,7 @@
 > **🆕 Smalruby 独自** — autopilot（`tools/autopilot/`）の機能。
 
 EPIC 単位の確認（決定ページ）で人間が答えたことから、autopilot が次から同じ判断をできるようにする
-「学び」と、Issue に結びつかない仕事を worker にさせる「タスク」の 2 つ。EPIC の無い単独の Issue は
+「学び」と、決まった時刻に AI か決まったコードを動かす「タスク」（Kind=Task の Issue）の 2 つ。EPIC の無い単独の Issue は
 これまでどおり扱う（学びもタスクも Issue の流れを変えない）。
 
 ## 学び
@@ -172,7 +172,7 @@ worker に文を渡さず、daemon が決まったコード（`learn-tasks.js` �
 - **結果**のコメントは 1 つを毎回書きかえる（毎時のタスクでコメントを積もらせない）。聞いたコメントは、何に同意したかの記録として残す。
 - 失敗しても 🙋 は付けず、**1 時間後**（次の予定のほうが早ければその時刻）にやり直す（月 1 回・週 1 回のタスクが、一時的な失敗で 1 回分抜けないように）。途中で daemon が落ちたら、同じ回を動かしなおす（どれも、何度動かしても同じ結果になる）。
 - 重さは `autopilot-task-weight:` か軽い（本文の説明からは推測しない）。worker の画面は無い（`recheck` の worker を除く）。
-- **autopilot を止めているとき**は、Issue の本文の「人間が手で行うとき」の手順だけで 1 回行える。題・本文・予定の正は `builtin-tasks.js` の `BUILTIN_CATALOG`。
+- **autopilot を止めているとき**は、Issue の本文の「人間が手で行うとき」の手順だけで 1 回行える。手で行ったら、日付と結果をその Issue にコメントする。題・本文・予定の正は `builtin-tasks.js` の `BUILTIN_CATALOG`。
 
 #### 前に何をしたかを、どこから読むか
 
@@ -290,7 +290,7 @@ tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自�
 | `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの Issue（`issues`。形は上の「タスクの Issue」）と、確かめ直しを待つ Issue（`rechecks`） |
-| `POST /tasks` | タスクの Issue を作り、Project に Kind=Task・Status=Backlog・担当つきで入れる（body: `{title, prompt, at?, cron?, where?}`。`at` と `cron` はどちらか 1 つ・日本時間）。次の tick で一覧に出る |
+| `POST /tasks` | タスクの Issue を作り、Project に Kind=Task・Status=Backlog・担当つきで入れる（body: `{title, prompt, at?, cron?, where?, weight?}`。`at` と `cron` はどちらか 1 つ・日本時間。`weight` は `heavy` / `light` で、本文に `autopilot-task-weight:` を書く）。次の tick で一覧に出る |
 | `POST /tasks/go` | 「実行してよい」（body: `{issue, run, sha}`）。🙋 を外し、続けて tick を流す。応答の `starts` は、すぐ始まるか（組みこみは予定より前に聞くので false のことがある）。回・本文が変わっていれば 409 |
 | `GET /tasks/log?id=<id>` | 実行中のタスクの pane（`id` は `issue:<番号>`。組みこみは画面が無いことを返す） |
 

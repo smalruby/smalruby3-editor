@@ -23,7 +23,7 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 | メッセージや Issue 下書きの本文・末尾に `enroll autopilot` | **B: Issue enroll ショートカット** |
 | `check autopilot` / `check autopilot #N` / 「止まってる」「Blocked になってる」等のトラブル | **C: 診断（check-autopilot スキルへ委譲）** |
 | 「EPIC #N を確認したい」「決定ページを作って」・決定ページに答えた | **E: EPIC の決定ページ** |
-| 「毎朝〜して」「〜時に〜して」（Issue に結びつかない仕事） | **E: タスク** |
+| 「毎朝〜して」「〜時に〜して」（決まった時刻に行う仕事。Kind=Task の Issue にする） | **E: タスク** |
 | その他の autopilot に関する質問・操作依頼 | **D: 運用サポート** |
 
 迷ったら daemon の状態（`curl -s localhost:8787/board`）を先に見て、未起動なら A、
