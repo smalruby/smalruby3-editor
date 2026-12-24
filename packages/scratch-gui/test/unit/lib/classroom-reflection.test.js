@@ -276,6 +276,28 @@ describe('descriptionFirstLine (#3816)', () => {
         expect(descriptionFirstLine('')).toBeNull();
         expect(descriptionFirstLine(null)).toBeNull();
     });
+
+    // 標準課題のページは 1 行目が課題名で、2 行目が「*めあて*: …」。課題名を 2 回出さない（#4436）。
+    test('skips a line equal to the assignment name (a standard assignment page starts with it)', () => {
+        const page = 'ねこを動かそう\n*めあて*: 順次を知る。\n資料:';
+        expect(descriptionFirstLine(page, 'ねこを動かそう')).toBe('めあて: 順次を知る。');
+        expect(descriptionFirstLine('ねこを動かそう', ' ねこを動かそう ')).toBeNull();
+        expect(descriptionFirstLine('ねこを動かそう！', 'ねこを動かそう')).toBe('ねこを動かそう！');
+    });
+
+    test('shows the words without the highlight marks, and keeps a label', () => {
+        expect(descriptionFirstLine('【ポイント】*くり返し*を使おう')).toBe('【ポイント】くり返しを使おう');
+    });
+
+    test('a slide takes the line from the response, and an old response without it has none', () => {
+        const item = { classroomId: 'c1', name: 'ねこ', status: 'submitted', submission: {} };
+        const descriptionOf = (extra) =>
+            reflectionSlidesOf({ topics: [], assignments: [{ ...item, ...extra }] }, { now: Date.now() })[0]
+                .description;
+        expect(descriptionOf({ description: 'ねこ\n歩かせよう\n3 行目' })).toBe('歩かせよう');
+        expect(descriptionOf({ description: null })).toBeNull();
+        expect(descriptionOf({})).toBeNull();
+    });
 });
 
 describe('reflectionErrorState (#3816)', () => {

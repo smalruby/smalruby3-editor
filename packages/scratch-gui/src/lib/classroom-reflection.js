@@ -6,6 +6,7 @@
  * 返却なら先生のコメント）を読み、第 1 時から 1 枚ずつ見せる。自分の作品だけで、見るだけ（文を書く欄は無い）。
  * 画面の決まりは docs/classroom/ui-ux.md の「ふりかえり」。
  */
+import { plainAssignmentLine } from './classroom-assignment-text.js';
 import { lessonDateLabel } from './classroom-class-assignments.js';
 import { isLessonDateUndecided, lessonDateKey, localDateKey } from './classroom-class-list-summary.js';
 import { compareLessonOrder } from './classroom-group-utils.js';
@@ -64,8 +65,7 @@ const reflectionSlidesOf = (data, { now, timeZone = null, numberOf = {}, todayId
                 status,
                 submitted: !!submission,
                 submission,
-                // いまの口は説明を返さない。返すようになれば 1 行目を出す（#3816）。
-                description: descriptionFirstLine(item.description),
+                description: descriptionFirstLine(item.description, item.name),
             },
             rank: topicRank(item.topic, topics),
             key: { date: date || '', number: number === null ? Infinity : number, made: order },
@@ -151,16 +151,20 @@ const reflectionProgramImages = (submission) => {
 };
 
 /**
- * 説明の 1 行目（空の行は飛ばす）。
- * @param {?string} text - 課題の説明
+ * 説明の 1 行目（空の行は飛ばす）。強調の印（`*めあて*`）は外す。
+ * 課題名と同じ行も飛ばす: 標準課題のページは 1 行目が課題名（2 行目がめあて）なので、すぐ上の課題名と同じ文が
+ * 2 回並び、何の課題だったかの手がかりにならないため（#4436）。
+ * @param {?string} text - 課題の説明（サーバーが返す、最初の空でないページの文。古い応答には無い）
+ * @param {?string} [name] - 課題名
  * @returns {?string} 1 行目。無ければ null
  */
-const descriptionFirstLine = (text) => {
+const descriptionFirstLine = (text, name = null) => {
     if (typeof text !== 'string') return null;
+    const title = (name || '').trim();
     const line = text
         .split(/\r?\n/)
-        .map((s) => s.trim())
-        .find((s) => s);
+        .map((s) => plainAssignmentLine(s.trim()))
+        .find((s) => s && s !== title);
     return line || null;
 };
 

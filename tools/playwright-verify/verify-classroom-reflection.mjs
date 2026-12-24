@@ -5,6 +5,7 @@
  *   - モーダルがビューポートに収まり、本文とページがスクロールしないか
  *   - ［次へ］と下の小さな画像の列の下端がビューポートの中か
  *   - ステージの画像（未提出は「未提出」の枠）の高さが 140px 以上か（844x390 の返却の回でも・#4102）
+ *   - 課題の説明の 1 行目（#4436）が見えていて、1 行に収まり、ほかの見出しと重ならないか。説明の無い回（未提出の回）では出ないか
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -39,6 +40,16 @@ const LONG_COMMENT =
     'よくできています。条件分岐の使い方がとても上手です。次は、ゴールに着いたときに音を鳴らしたり、' +
     'タイムを表示したりして、遊ぶ人がもっと楽しくなる工夫を考えてみましょう。変数の名前もわかりやすくしましょう。';
 const TOPIC = 'プログラミングの基本（順次・反復・分岐）';
+
+// 課題の説明（#4438）。標準課題のページと同じ形（1 行目が課題名、2 行目がめあて）で、めあては 1 行に収まらない長さ。
+// c3 は短い説明、c5 は説明なし（null）、ほかは項目そのものが無い（古い応答）。
+const DESCRIPTIONS = {
+    c2:
+        '順次：ねこに自己紹介をさせよう\n*めあて*: 命令を上から順に実行する「順次」の考え方を知り、ねこが自分の名前と好きなものを' +
+        '順番に話すプログラムを、せりふの長さと待つ時間を考えながら作って、友だちに見せて感想をもらえるようにする。\n資料:',
+    c3: 'ずっと動くねこを作ろう',
+    c5: null,
+};
 
 const svg = (w, h, body) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}`;
 const stage = (color, label) =>
@@ -82,6 +93,7 @@ const SUBMISSIONS = {
     assignments: CLASS_ASSIGNMENTS.assignments.map((a) => ({
         ...a,
         lessonDateUndecided: false,
+        ...(a.classroomId in DESCRIPTIONS ? { description: DESCRIPTIONS[a.classroomId] } : {}),
         submission:
             a.classroomId === 'c2'
                 ? sub({ thumbnailUrl: stage('#4c97ff', '🐱 じこしょうかい'), teacherComment: LONG_COMMENT })
@@ -135,13 +147,32 @@ const measure = (page) =>
                 );
                 return el ? Math.round(el.getBoundingClientRect().height) : null;
             })(),
+            // 説明の 1 行目（#4436）: 見えている幅と高さ・全文（title）・課題名と重なっていないか
+            description: (() => {
+                const el = document.querySelector('[data-testid="reflection-description"]');
+                if (!el) return null;
+                const d = el.getBoundingClientRect();
+                const n = el.previousElementSibling.getBoundingClientRect();
+                return {
+                    width: Math.round(d.width),
+                    height: Math.round(d.height),
+                    title: el.title,
+                    apart: d.top >= n.bottom - 1 || d.left >= n.right,
+                };
+            })(),
         };
     });
 
 let failed = 0;
-const judge = async (page, name, shot, docName) => {
+const judge = async (page, name, shot, docName, wantDescription) => {
     const m = await measure(page);
+    const d = m.description;
+    // 1 行（行の高さは 30px に満たない）で、読める幅（100px）があること。説明の無い回では要素ごと出さない
+    const descriptionOk = wantDescription
+        ? d !== null && d.title.startsWith(wantDescription) && d.width >= 100 && d.height > 0 && d.height < 30 && d.apart
+        : d === null;
     const ok =
+        descriptionOk &&
         m.frame.top >= 0 &&
         m.frame.bottom <= m.vh &&
         m.bodyBottom <= m.vh &&
@@ -158,7 +189,8 @@ const judge = async (page, name, shot, docName) => {
     if (!ok) failed++;
     console.log(
         `${ok ? 'PASS' : 'FAIL'} ${m.vw}x${m.vh} ${name} — modal ${m.frame.top}-${m.frame.bottom} (body bottom ${m.bodyBottom}) ` +
-            `body(classroom-modal) ${m.body.join('/')} page ${m.page.join('/')} next ${m.next} strip ${m.strip} image ${m.image}`,
+            `body(classroom-modal) ${m.body.join('/')} page ${m.page.join('/')} next ${m.next} strip ${m.strip} image ${m.image} ` +
+            `description ${d ? `${d.width}x${d.height}${d.apart ? '' : ' (overlaps the name)'}` : 'none'}`,
     );
     await page.screenshot({ path: resolve(SHOT_DIR, `classroom-reflection-${m.vw}x${m.vh}-${shot}.png`) });
     if (DOCS_SHOTS && docName && m.vw === 1300) {
@@ -201,7 +233,7 @@ for (const viewport of VIEWPORTS) {
     await page.locator('[data-testid="class-assignments-reflection"]').click();
     await page.locator('[data-testid="reflection-stage-image"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
-    await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png');
+    await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png', 'めあて: 命令を上から順に');
     // 低い画面では、たたんだコメントを［全部見る］で開いても、画面の高さは変わらない（全文は画像の上に重ねる）
     // 長いコメントは低い画面（高さ 480px 以下）でたたんだ 1 行からはみ出すので、［全部見る］が出るはず（#4273）。
     // 出ないときは、はみ出しの判定が壊れているので落とす（下の開いたときの確認も飛ばさない）。
@@ -214,19 +246,19 @@ for (const viewport of VIEWPORTS) {
     if (toggleShown) {
         await toggle.click();
         await page.waitForTimeout(200);
-        await judge(page, 'returned (comment opened)', 'returned-comment-open', null);
+        await judge(page, 'returned (comment opened)', 'returned-comment-open', null, 'めあて: 命令を上から順に');
         await toggle.click();
         await page.waitForTimeout(200);
     }
     await page.locator('[data-testid="reflection-sprite-1"]').click();
     await page.waitForTimeout(200);
-    await judge(page, 'returned (second sprite)', 'returned-sprite', null);
+    await judge(page, 'returned (second sprite)', 'returned-sprite', null, 'めあて: 命令を上から順に');
     await page.locator('[data-testid="reflection-next"]').click();
     await page.waitForTimeout(300);
-    await judge(page, 'submitted (old submission without sprite names)', 'submitted', null);
+    await judge(page, 'submitted (old submission without sprite names)', 'submitted', null, 'ずっと動くねこを作ろう');
     await page.locator('[data-testid="reflection-next"]').click();
     await page.waitForTimeout(300);
-    await judge(page, 'not submitted', 'not-submitted', '0388-student-reflection-not-submitted.png');
+    await judge(page, 'not submitted', 'not-submitted', '0388-student-reflection-not-submitted.png', null);
     await ctx.close();
 }
 await browser.close();

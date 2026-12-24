@@ -283,7 +283,15 @@ const StudentReflection = ({
                         <div className={styles.name} title={slide.name}>
                             {slide.name}
                         </div>
-                        {slide.description && <div className={styles.description}>{slide.description}</div>}
+                        {slide.description && (
+                            <div
+                                className={styles.description}
+                                data-testid="reflection-description"
+                                title={slide.description}
+                            >
+                                {slide.description}
+                            </div>
+                        )}
                     </div>
 
                     {slide.submitted ? (

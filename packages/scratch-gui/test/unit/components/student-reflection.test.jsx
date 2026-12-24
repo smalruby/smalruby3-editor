@@ -262,6 +262,16 @@ describe('StudentReflection (#3816)', () => {
         expect(onIndexChange).toHaveBeenLastCalledWith(1);
     });
 
+    // 長い行は 1 行で切るので、全体は title で読めるようにする（#4436）。
+    test('the first line of the description is under the name with the whole line in title, and absent without one', () => {
+        renderScreen();
+        expect(screen.queryByTestId('reflection-description')).toBeNull();
+        fireEvent.click(screen.getByTestId('reflection-thumb-2'));
+        const line = screen.getByTestId('reflection-description');
+        expect(line).toHaveTextContent('もしもの 1 行目');
+        expect(line).toHaveAttribute('title', 'もしもの 1 行目');
+    });
+
     test('back goes to the list', () => {
         const onBack = jest.fn();
         renderScreen({ onBack });
