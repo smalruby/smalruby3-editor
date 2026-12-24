@@ -115,8 +115,6 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 @b = :a
                 @b = 5
                 @c = "c"
-                self.a = :b
-                self.d = 1
                 @e = :a
                 @e += 1
             `).variables;
@@ -124,8 +122,16 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(symbolUse('@a')).toEqual({ symbol: true, notSymbol: false });
             expect(symbolUse('@b')).toEqual({ symbol: true, notSymbol: true });
             expect(symbolUse('@c')).toEqual({ symbol: false, notSymbol: true });
-            expect(symbolUse('@d')).toEqual({ symbol: false, notSymbol: true });
             expect(symbolUse('@e')).toEqual({ symbol: true, notSymbol: true });
+        });
+
+        test('keeps `self.s = ...` apart: it sets `@s` only with attr_accessor', () => {
+            const { uses, selfSetters } = analyzeRuby('self.s = :a\nself.x = 1\nself.x = :a\nself.x == 1').variables;
+            expect({ ...selfSetters }).toEqual({
+                s: { symbol: true, notSymbol: false },
+                x: { symbol: true, notSymbol: true },
+            });
+            expect(uses['@x']).toBeUndefined();
         });
 
         test('keeps the numbers of def initialize of a class apart: each can be the place of a symbol', () => {
@@ -539,6 +545,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
             ['@a = :b\nsay(@a)\nsay(:c)\n'],
             ['think(:a, 2)\nputs(:b, :c)\nprint(:d)\np(:e)'],
             ['say(@a == :a)\nsay(:b != @a)\nsay(:c.to_s)'],
+            ['say(:b > :a)\nsay(:c < :d)'],
             ['@h = {k: :a}\n@h[:l] = :b\nsay(@h[:m])'],
             ['self.when(:key_pressed, "a") do\n  $a = :a\nend'],
             ['class Sprite1 < ::Smalruby3::Sprite\n  attr_accessor :x\n\n  def foo\n    self.x = :a\n  end\nend'],

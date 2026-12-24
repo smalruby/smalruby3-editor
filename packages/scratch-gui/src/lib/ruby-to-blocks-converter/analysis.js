@@ -222,8 +222,8 @@ const symbolValuesOf = (node, type) => {
         values = [node.receiver];
         if (SAY_METHODS.has(name)) {
             values.push(...args);
-        } else if (name.endsWith('=')) {
-            // `==`, `!=`, `self.s = :a`, and `@h[:k] = :a`, whose last argument is the value
+        } else if (name.endsWith('=') || name === '<' || name === '>') {
+            // A comparison, `self.s = :a`, and `@h[:k] = :a`, whose last argument is the value
             values.push(args[args.length - 1]);
         }
     }
@@ -285,6 +285,8 @@ const variableCollector = (lineOf) => {
     // a symbol, and the largest number of each variable (issue #4740)
     const initialNumberNodes = new Set();
     const initialNumbers = Object.create(null);
+    // What `self.s = ...` sets. It sets `@s` only with `attr_accessor :s`: `self.x = 1` is a motion block.
+    const selfSetters = Object.create(null);
     let nextUnit = 1;
 
     const mark = (name, use, unit, node) => {
@@ -380,13 +382,12 @@ const variableCollector = (lineOf) => {
             // is a number or an item of a list, so `s` is not a name that has only symbols.
             node.parameters.requireds.forEach((param) => mark(param.name, 'notSymbol', unit));
         } else if (type === 'CallNode' && nodeTypeName(node.receiver) === 'SelfNode') {
-            // `self.s = 5` of `attr_accessor :s` sets `@s`. Only whether it is a symbol is kept: `self.x = 1`
-            // is also a motion block, which says nothing about how `@x` is used.
             const setter = /^([^=!<>[]+)=$/.exec(String(node.name));
             const args = node.arguments_ ? node.arguments_.arguments_ : [];
             if (setter && args.length === 1) {
-                const isSymbol = nodeTypeName(args[0]) === 'SymbolNode';
-                mark(`@${setter[1]}`, isSymbol ? 'symbol' : 'notSymbol', unit);
+                const name = setter[1];
+                if (!selfSetters[name]) selfSetters[name] = { symbol: false, notSymbol: false };
+                selfSetters[name][nodeTypeName(args[0]) === 'SymbolNode' ? 'symbol' : 'notSymbol'] = true;
             }
         }
     };
@@ -427,7 +428,7 @@ const variableCollector = (lineOf) => {
             .sort((a, b) => a.variableLine - b.variableLine);
 
         return {
-            variables: { uses, firstUses, rubyNames: [...rubyNames].sort(), initialNumbers },
+            variables: { uses, firstUses, rubyNames: [...rubyNames].sort(), initialNumbers, selfSetters },
             locals: { unitOfNode: readOnlyMap(unitOfNode), uses: localUses, groups: unitGroups, splitNames },
             errors: conflicts,
             namesOfUnit,
@@ -710,7 +711,7 @@ const classCollector = (lineOf) => {
  *   line (and node) where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
  *   the instance and global variables that the code reads or sets; `initialNumbers[name]` the largest
  *   whole number (0 or more) that `def initialize` of a class sets. It can be the place of a symbol, so it
- *   is not counted as `notSymbol`.
+ *   is not counted as `notSymbol`. `selfSetters[name]` is `{symbol, notSymbol}` of `self.name = ...`.
  * - `locals`: the units of local variables: `unitOfNode` (the node that starts a unit -> its id),
  *   `uses[unit][name]`, `groups[unit]` (whose locals the unit sees: itself for a method, 0 for a
  *   block of the script) and `splitNames` (locals that are separate in each block of the script).

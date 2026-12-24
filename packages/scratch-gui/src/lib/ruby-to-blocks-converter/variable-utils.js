@@ -15,6 +15,16 @@ const EMPTY_USE = {
     symbol: false,
     notSymbol: false,
 };
+/**
+ * How the code uses a name, from its uses in several places.
+ * @param {Array<?object>} uses - The uses (`variables.uses` of the analysis), or null for none.
+ * @returns {?object} The use, or null when there is none.
+ */
+const mergeUses = (uses) => {
+    const found = uses.filter(Boolean);
+    if (found.length === 0) return null;
+    return Object.fromEntries(Object.keys(EMPTY_USE).map((kind) => [kind, found.some((use) => use[kind])]));
+};
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',
@@ -746,16 +756,38 @@ const VariableUtils = {
         if (units.groups[unit] !== 0 || (unit !== 0 && units.splitNames.includes(name))) {
             return units.uses[unit][name] || null;
         }
-        let found = null;
-        Object.keys(units.uses).forEach((u) => {
-            const use = units.groups[u] === 0 && units.uses[u][name];
-            if (!use) return;
-            if (!found) found = { ...EMPTY_USE };
-            Object.keys(EMPTY_USE).forEach((kind) => {
-                found[kind] = found[kind] || use[kind];
-            });
-        });
-        return found;
+        return mergeUses(
+            Object.keys(units.uses)
+                .filter((u) => units.groups[u] === 0)
+                .map((u) => units.uses[u][name]),
+        );
+    },
+
+    /**
+     * How the code sets a variable, to decide whether it has only symbols. More than `_variableUsesOf`:
+     * the methods of a module of another sprite, which are converted with this code, and `self.s = 5` of
+     * `attr_accessor :s` set it as well.
+     * @param {object} variable - The variable in the converter's stores.
+     * @returns {?object} The use, or null when it is not known.
+     */
+    _settingUsesOf(variable) {
+        const analysis = this._variableAnalysis();
+        if (!analysis) return null;
+        const prefix = { global: '$', instance: '@' }[variable.scope];
+        if (!prefix) {
+            // The locals of a method of a module of another sprite are not in the analysis of this code
+            const isImportedMethod =
+                this._context.scopeStack.length > 0 &&
+                analysis.locals.groups[this._context.currentLocalUnit || 0] === 0;
+            return isImportedMethod ? null : this._variableUsesOf(variable);
+        }
+        const tables = [analysis, ...this._context.importedAnalyses].map(({ variables }) => variables);
+        const attrKind = prefix === '@' && (this._context.attrAccessors || {})[variable.name];
+        const hasSetter = attrKind === 'accessor' || attrKind === 'writer';
+        return mergeUses([
+            ...tables.map(({ uses }) => uses[`${prefix}${variable.name}`]),
+            ...(hasSetter ? tables.map(({ selfSetters }) => selfSetters[variable.name]) : []),
+        ]);
     },
 
     /**
@@ -794,7 +826,7 @@ const VariableUtils = {
     _readsSymbolOnlyVariable(block) {
         const variable = this.lookupVariableFromVariableBlock(block);
         if (!variable || variable.isArgument) return false;
-        const use = this._variableUsesOf(variable);
+        const use = this._settingUsesOf(variable);
         if (!use || !use.symbol || use.notSymbol || use.list || use.hash) return false;
         const prefix = { global: '$', instance: '@' }[variable.scope] || '';
         const initialNumber = this._variableAnalysis().variables.initialNumbers[`${prefix}${variable.name}`] || 0;
@@ -803,14 +835,17 @@ const VariableUtils = {
 
     /**
      * How many names the list `_symbols_` of the stage has when the code is applied (`_applySymbolNames`):
-     * the names that are there, those that `def initialize` of the stage sets, and those of the code.
+     * the names that are there, those that `def initialize` of the stage sets, and those of the code
+     * and of the modules of other sprites that it includes.
      * @returns {number} The number of the names.
      */
     _numberOfSymbols() {
         const stage = this._ownerOfScope('global');
         const list = stage && stage.lookupVariableByNameAndType('_symbols_', Variable.LIST_TYPE);
         const initialList = (this._context.initializeValues || {})['list:_symbols_'];
-        const names = this._variableAnalysis().symbols.map((symbol) => symbol.slice(1));
+        const names = [this._variableAnalysis(), ...this._context.importedAnalyses].flatMap(({ symbols }) =>
+            symbols.map((symbol) => symbol.slice(1)),
+        );
         return new Set([...((list && list.value) || []), ...((initialList && initialList.value) || []), ...names])
             .size;
     },

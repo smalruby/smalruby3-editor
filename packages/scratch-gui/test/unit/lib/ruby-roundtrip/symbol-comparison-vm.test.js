@@ -48,7 +48,7 @@ describe('a symbol in a comparison (#4721)', () => {
     beforeEach(async () => {
         vm = new VM();
         await vm.loadProject({
-            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
+            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1'), targetJson(false, 'Sprite2')],
             monitors: [],
             extensions: [],
             meta: { semver: '3.0.0' },
@@ -398,5 +398,63 @@ describe('a symbol in a comparison (#4721)', () => {
             await sleep(300);
             expect(value('text')).toBe('a');
         }, 20000);
+
+        // `self.direction = 90` is the block of the sprite, not `@direction`
+        test('a block of the sprite with the name of the variable does not change it', async () => {
+            await run(['@z = :z', '@direction = :left', 'self.direction = 90', '@text = @direction.to_s']);
+            expect(value('text')).toBe('left');
+        }, 20000);
+
+        // The methods of a module of another sprite are converted with this code, but are not in it
+        test.each([
+            ['a number that it sets stays', ['@s = 5'], ['foo', 'if @never == 1', '  @s = :a', 'end'], '@s', '5'],
+            ['a symbol that it sets is the name', ['@s = :b'], ['@z = :z', 'foo'], '@s', 'b'],
+            [
+                'a number that it sets with the setter of attr_accessor stays',
+                ['self.s = 5'],
+                ['foo', 'if @never == 1', '  @s = :a', 'end'],
+                '@s',
+                '5',
+            ],
+            ['its local is not the local of this code', ['s = 5', '@s = s.to_s'], ['s = :a', 'foo'], '@s', '5'],
+        ])(
+            'with a module of another sprite: %s',
+            async (_name, moduleLines, lines, read, expected) => {
+                const sprite2 = vm.runtime.targets.find((t) => t.getName() === 'Sprite2');
+                await apply(
+                    [
+                        'module Foo',
+                        '  def foo',
+                        ...moduleLines.map((line) => `    ${line}`),
+                        '  end',
+                        'end',
+                        '',
+                        'class Sprite2 < ::Smalruby3::Sprite',
+                        '  attr_accessor :s',
+                        '  include Foo',
+                        'end',
+                    ].join('\n'),
+                    sprite2,
+                );
+                await apply(
+                    [
+                        'class Sprite1 < ::Smalruby3::Sprite',
+                        '  attr_accessor :s',
+                        '  include Foo',
+                        '',
+                        '  when_flag_clicked do',
+                        ...lines.map((line) => `    ${line}`),
+                        `    @text = ${read}.to_s`,
+                        '  end',
+                        'end',
+                    ].join('\n'),
+                );
+                vm.start();
+                vm.greenFlag();
+                await sleep(300);
+                expect(value('text')).toBe(expected);
+            },
+            20000,
+        );
     });
 });

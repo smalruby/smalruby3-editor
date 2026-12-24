@@ -35,7 +35,7 @@ const SLOW_TESTS = {
     // Estimated from runs on a development machine.
     'test/unit/containers/ruby-tab/runtime-stop-block-click-vm.test.js': 6,
     'test/unit/containers/ruby-tab/runtime-stop-hash-key-vm.test.js': 6,
-    'test/unit/lib/ruby-roundtrip/symbol-comparison-vm.test.js': 6,
+    'test/unit/lib/ruby-roundtrip/symbol-comparison-vm.test.js': 12,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,
