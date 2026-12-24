@@ -1,0 +1,159 @@
+import path from 'path';
+import RubyHelper from '../helpers/ruby-helper';
+import SeleniumHelper from '../helpers/selenium-helper';
+
+const seleniumHelper = new SeleniumHelper();
+const { getDriver, getLogs, loadUri } = seleniumHelper;
+const rubyHelper = new RubyHelper(seleniumHelper);
+const { fillInRubyProgram } = rubyHelper;
+
+const uri = path.resolve(__dirname, '../../build/index.html');
+const START_URI = `${uri}?locale=ja&rubyMode=ruby&japanese_tab_lock_minutes=0`;
+
+// Runs on until it is stopped, for all the time the test takes.
+const JAPANESE_PROGRAM = [
+    's = 0',
+    'i を 1 から 40000000 まで 1 ずつ増やしながら繰り返す:',
+    '    s = s + i',
+    '表示する(s)',
+].join('\n');
+const RUBY_PROGRAM = ['loop do', '  move(1)', 'end'].join('\n');
+
+const JAPANESE_TAB = 'gui-tab-japanese';
+const RUBY_TAB = 'gui-tab-ruby';
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
+
+const waitFor = (d, condition, message) => d.wait(condition, 10000, message);
+
+const openTextTab = async (d, testId, language) => {
+    await clickByTestId(d, testId);
+    await waitFor(
+        d,
+        () =>
+            d.executeScript(`
+                const editor = window.monacoEditor;
+                return document.querySelector('[data-testid="${testId}"]')?.getAttribute('aria-selected') === 'true' &&
+                    Boolean(editor) && editor.getModel().getLanguageId() === '${language}';
+            `),
+        `The tab ${testId} was not opened`,
+    );
+    // The program is written in the language of the tab once the Ruby is ready.
+    await pause(700);
+};
+
+const openCodeTab = async (d) => {
+    await d.executeScript(`document.querySelectorAll('[role="tab"]')[0].click()`);
+    await waitFor(
+        d,
+        () =>
+            d.executeScript(
+                `return document.querySelectorAll('[role="tab"]')[0].getAttribute('aria-selected') === 'true'`,
+            ),
+        'The Code tab was not opened',
+    );
+    await pause(700);
+};
+
+// Whether the button of the toolbar says it stops the run, and the threads that run.
+const readRun = (d) =>
+    d.executeScript(`
+        return {
+            stops: document.querySelector('[data-testid="ruby-toolbar-execute"]').getAttribute('aria-label') ===
+                '実行を停止',
+            threads: window.smalruby.vm.runtime.threads.filter(it => !it.updateMonitor && !it.isKilled).length,
+        };
+    `);
+
+const waitForRun = (d, running, message) =>
+    waitFor(
+        d,
+        async () => {
+            const run = await readRun(d);
+            return run.stops === running && run.threads > 0 === running;
+        },
+        message,
+    );
+
+const load = async (d, traceShown) => {
+    await loadUri(START_URI);
+    await waitFor(
+        d,
+        () => d.executeScript(`return Boolean(document.querySelector('[data-testid="${JAPANESE_TAB}"]'))`),
+        'The page was not shown',
+    );
+    // The switch 「実行回数とトレース」 is read when the page opens.
+    await d.executeScript(`localStorage.setItem('smalruby:dnclTraceShown', '${traceShown}')`);
+    await loadUri(START_URI);
+    await waitFor(
+        d,
+        () => d.executeScript(`return Boolean(document.querySelector('[data-testid="${JAPANESE_TAB}"]'))`),
+        'The page was not shown',
+    );
+    await pause(1500);
+};
+
+let driver;
+
+describe('The run button after leaving the tab while the program runs (Issue #4803)', () => {
+    beforeAll(async () => {
+        driver = await getDriver();
+    });
+
+    afterAll(async () => {
+        await driver.quit();
+    });
+
+    test.each([
+        ['off', false],
+        ['on', true],
+    ])('the Japanese program can be run again, with the run counts %s', async (_name, traceShown) => {
+        await load(driver, traceShown);
+        await openTextTab(driver, JAPANESE_TAB, 'dncl');
+        await fillInRubyProgram(JAPANESE_PROGRAM);
+        await pause(500);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, true, 'The program did not run');
+
+        await openCodeTab(driver);
+        await openTextTab(driver, JAPANESE_TAB, 'dncl');
+        await waitForRun(driver, false, 'The button still stops a run that is gone');
+
+        // One press runs it from the start, and one more stops it.
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, true, 'The program did not run again');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, false, 'The program did not stop');
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('the Ruby program can be run again', async () => {
+        await load(driver, false);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        await fillInRubyProgram(RUBY_PROGRAM);
+        await pause(500);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, true, 'The program did not run');
+
+        await openCodeTab(driver);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        // The button tells whether the program runs, whether or not leaving the tab stopped it.
+        await waitFor(
+            driver,
+            async () => {
+                const run = await readRun(driver);
+                return run.stops === run.threads > 0;
+            },
+            'The button does not tell whether the program runs',
+        );
+        if ((await readRun(driver)).stops) {
+            await clickByTestId(driver, 'ruby-toolbar-execute');
+            await waitForRun(driver, false, 'The program did not stop');
+        }
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, true, 'The program did not run again');
+        expect(await getLogs()).toEqual([]);
+    });
+});

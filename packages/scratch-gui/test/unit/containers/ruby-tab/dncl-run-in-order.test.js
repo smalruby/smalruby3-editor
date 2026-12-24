@@ -1,6 +1,7 @@
 // The Japanese program runs its top-level scripts one by one, in the written order (Issue #2647).
 import EventEmitter from 'events';
 import {
+    isGlowingRunGone,
     isScriptRunning,
     runScriptsInOrder,
     stopFromToolbar,
@@ -18,6 +19,32 @@ describe('isScriptRunning', () => {
         expect(isScriptRunning([{ topBlock: 'a', status: THREAD_STATUS_DONE }], 'a')).toBe(false);
         expect(isScriptRunning([{ topBlock: 'a', status: THREAD_STATUS_RUNNING, isKilled: true }], 'a')).toBe(false);
         expect(isScriptRunning([{ topBlock: 'b', status: THREAD_STATUS_RUNNING }], 'a')).toBe(false);
+    });
+});
+
+// Making the blocks again quiets the glow of the old scripts, so SCRIPT_GLOW_OFF never comes for
+// them and the button of the toolbar kept saying it stops the run (Issue #4803).
+describe('isGlowingRunGone', () => {
+    const targetOf = (tops) => ({ blocks: { getTopLevelScript: (id) => tops[id] || null } });
+
+    test('is not gone while a thread of the script runs, even with its blocks taken away', () => {
+        const threads = [{ topBlock: 'a', status: THREAD_STATUS_RUNNING, target: targetOf({}) }];
+        expect(isGlowingRunGone(threads, 'a')).toBe(false);
+    });
+
+    test('is not gone while the script runs under another stack it was put in', () => {
+        const threads = [
+            { topBlock: 'a', blockGlowInFrame: 'a2', status: THREAD_STATUS_RUNNING, target: targetOf({ a2: 'b' }) },
+        ];
+        expect(isGlowingRunGone(threads, 'b')).toBe(false);
+    });
+
+    test('is gone when no thread of the script is left', () => {
+        const other = { topBlock: 'x', blockGlowInFrame: 'x', target: targetOf({ x: 'x' }) };
+        expect(isGlowingRunGone([], 'a')).toBe(true);
+        expect(isGlowingRunGone([{ ...other, status: THREAD_STATUS_RUNNING }], 'a')).toBe(true);
+        expect(isGlowingRunGone([{ topBlock: 'a', status: THREAD_STATUS_DONE }], 'a')).toBe(true);
+        expect(isGlowingRunGone([{ topBlock: 'a', status: THREAD_STATUS_RUNNING, isKilled: true }], 'a')).toBe(true);
     });
 });
 
@@ -91,6 +118,25 @@ describe('runScriptsInOrder', () => {
         finish('a');
         step();
         expect(started).toEqual(['a']);
+    });
+
+    test('ends when the blocks of the rest are gone', () => {
+        const blocks = new Set(['a', 'b', 'c']);
+        const run = runScriptsInOrder(runtime, ['a', 'b', 'c'], start, (id) => blocks.has(id));
+        blocks.clear();
+        finish('a');
+        step();
+        expect(started).toEqual(['a']);
+        expect(run.isRunning()).toBe(false);
+        expect(runtime.listenerCount('BEFORE_STEP')).toBe(0);
+    });
+
+    test('passes over a script whose blocks are gone', () => {
+        const blocks = new Set(['a', 'c']);
+        runScriptsInOrder(runtime, ['a', 'b', 'c'], start, (id) => blocks.has(id));
+        finish('a');
+        step();
+        expect(started).toEqual(['a', 'c']);
     });
 
     test('does nothing for no scripts', () => {
