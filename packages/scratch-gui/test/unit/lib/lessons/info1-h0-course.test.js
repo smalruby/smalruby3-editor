@@ -178,6 +178,7 @@ describe('H0 goals', () => {
     // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない
     test.each([
         ['info1-h0-l1-command-list', [print(80), ['control_if']], [print('合格')]],
+        ['info1-h0-l1-command-list', [print(80), ['control_if_else']], [print('合格')]],
         ['info1-h0-l1-loop', [['control_repeat_until'], print(5)], [print(10)]],
     ])('%s: running the commands and showing the value in separate runs is not done', (id, tried, byHand) => {
         expect(evaluateRuns(id, [tried, byHand])).toBe(false);

@@ -8014,24 +8014,9 @@ const info1H0Lesson1 = defineLesson({
             goal: [
                 {
                     type: 'anyOf',
-                    options: [
-                        [
-                            {
-                                type: 'uses',
-                                trigger: H0_CLICK,
-                                together: true,
-                                blocks: ['control_if', h0Print('合格')],
-                            },
-                        ],
-                        [
-                            {
-                                type: 'uses',
-                                trigger: H0_CLICK,
-                                together: true,
-                                blocks: ['control_if_else', h0Print('合格')],
-                            },
-                        ],
-                    ],
+                    options: ['control_if', 'control_if_else'].map((opcode) => [
+                        { type: 'uses', trigger: H0_CLICK, together: true, blocks: [opcode, h0Print('合格')] },
+                    ]),
                 },
             ],
             quiz: challengeQuiz('info1-h0-l1-command-list', 1),
