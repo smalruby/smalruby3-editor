@@ -42,7 +42,7 @@ export default {
         'The pasted program says that its array indices start at 1. "すべての配列の添字は 1 から始まる。" is written at the top of the program, so that the indices start at 1.',
     'gui.rubyTab.dnclIndexConfirm.confirm': 'Rewrite',
     'gui.sharedMessages.meshV1AutoMigrated':
-        'The legacy Mesh service has ended. The blocks in this project have been automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
+        'The old Mesh service has ended, so the Mesh blocks in this project were replaced with the new ones. Please check that the project works.',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
         '{count, plural, one {# legacy Mesh item in your backpack was} other {# legacy Mesh items in your backpack were}} automatically replaced with the new Mesh blocks.',
     'gui.stageHeader.stageSizeMiddle': 'Switch to middle stage',
@@ -2756,6 +2756,17 @@ export default {
     'gui.classroom.stream.submitCurrent': 'Submit this work',
     'gui.commandList.category.music': 'Music',
     'gui.commandList.category.pen': 'Pen',
+    'gui.googleDriveAlerts.notConfigured': 'Google Drive is not set up. Please contact the administrator.',
+    'gui.googleDriveAlerts.openFailed': 'Could not open Google Drive. Please check the network and try again.',
+    'gui.googleDriveAlerts.downloadFailed':
+        'Could not load the project from Google Drive. Please check the network and load it again.',
+    'gui.googleDriveAlerts.invalidFile':
+        'Could not read this file as a project. Please choose a Smalruby project file (.sb3).',
+    'gui.googleDriveAlerts.saveFailed': 'Could not save to Google Drive. Please check the network and save again.',
+    'gui.googleDriveAlerts.filenameRequired':
+        'The project cannot be saved without a file name. Please enter a file name.',
+    'gui.menuBar.cannotSwitchToV1':
+        'Cannot switch to v1 because v2 features (module, class) are in use. Remove all module/class definitions first.',
     'gui.googleAdminPolicyNotice.title': 'For teachers',
     'gui.googleAdminPolicyNotice.student': 'Students: please show this screen to your teacher.',
     'gui.googleAdminPolicyNotice.lead': "Your school's Google account is restricted from using Smalruby right now.",

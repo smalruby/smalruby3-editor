@@ -5,7 +5,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, screen } from '@testing-library/react';
 import React from 'react';
 import GoogleAdminPolicyNotice from '../../../src/containers/google-admin-policy-notice.jsx';
-import { alertGoogleAuthError, createGoogleAuthError } from '../../../src/lib/google-auth-error';
+import { createGoogleAuthError } from '../../../src/lib/google-auth-error';
+import { GOOGLE_DRIVE_ALERT, showGoogleDriveError } from '../../../src/lib/google-drive-alerts';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 // The real container needs the redux store and pushes history.
@@ -19,24 +20,19 @@ jest.mock('../../../src/containers/modal.jsx', () => {
     return MockModal;
 });
 
-const intl = { formatMessage: (descriptor) => descriptor.defaultMessage };
+const onShowAlert = jest.fn();
 const fail = (code) => {
-    let handled;
     act(() => {
-        handled = alertGoogleAuthError(intl, createGoogleAuthError(code, 'x'));
+        showGoogleDriveError(createGoogleAuthError(code, 'x'), GOOGLE_DRIVE_ALERT.SAVE_FAILED, onShowAlert);
     });
-    return handled;
 };
 
 describe('GoogleAdminPolicyNotice', () => {
-    let alertSpy;
-
     beforeEach(() => {
-        alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+        onShowAlert.mockClear();
     });
 
     afterEach(() => {
-        alertSpy.mockRestore();
         delete navigator.clipboard;
         delete document.execCommand;
     });
@@ -45,28 +41,31 @@ describe('GoogleAdminPolicyNotice', () => {
         renderWithIntl(<GoogleAdminPolicyNotice />);
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-        expect(fail('admin_policy_enforced')).toBe(true);
+        fail('admin_policy_enforced');
         expect(screen.getByRole('dialog', { name: 'For teachers' })).toBeInTheDocument();
-        expect(alertSpy).not.toHaveBeenCalled();
+        expect(onShowAlert).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByTestId('google-admin-policy-notice-close'));
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    test.each(['access_denied', 'popup_closed', 'popup_failed_to_open', 'invalid_request'])(
-        'does not open on %s',
-        (code) => {
-            renderWithIntl(<GoogleAdminPolicyNotice />);
-            expect(fail(code)).toBe(true);
-            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        },
-    );
+    test.each([
+        ['access_denied', []],
+        ['popup_closed', []],
+        ['popup_failed_to_open', [['googleAuthPopupBlocked']]],
+        ['invalid_request', [['googleAuthOther']]],
+    ])('does not open on %s', (code, alerts) => {
+        renderWithIntl(<GoogleAdminPolicyNotice />);
+        fail(code);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(onShowAlert.mock.calls).toEqual(alerts);
+    });
 
     test('falls back to the alert when the notice is not on the page', () => {
         const { unmount } = renderWithIntl(<GoogleAdminPolicyNotice />);
         unmount();
-        expect(fail('admin_policy_enforced')).toBe(true);
-        expect(alertSpy).toHaveBeenCalledTimes(1);
+        fail('admin_policy_enforced');
+        expect(onShowAlert.mock.calls).toEqual([['googleAuthAdminPolicy']]);
     });
 
     test('copies exactly the text it shows', async () => {

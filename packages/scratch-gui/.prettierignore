@@ -452,6 +452,7 @@ src/lib/*
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
 !src/lib/google-auth-error.js
+!src/lib/google-drive-alerts.js
 !src/lib/google-admin-policy-notice.js
 !src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
@@ -839,6 +840,7 @@ test/unit/components/*
 !test/unit/components/mobile-sprite-panel.test.jsx
 !test/unit/components/mobile-top-bar.test.jsx
 !test/unit/components/settings-menu-order.test.jsx
+!test/unit/components/settings-menu-ruby-version.test.jsx
 !test/unit/components/palette-toggle.test.jsx
 !test/unit/components/welcome-tooltip.test.jsx
 !test/unit/components/welcome-modal.test.jsx
@@ -951,6 +953,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
 !test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
 !test/unit/containers/ruby-downloader.test.jsx
@@ -1074,6 +1077,7 @@ test/unit/lib/*
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
 !test/unit/lib/google-auth-error.test.js
+!test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
