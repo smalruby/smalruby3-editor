@@ -108,6 +108,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | key | 型 | 説明 |
 |---|---|---|
 | `followUps` | object[] \| 省略 | worker が作った follow-up の Issue（レビューで見送った指摘など・#3785）。daemon が**人間の操作なしで** Project #4 に入れ、autopilot に乗せる（`phases.js` の `followUpEnrollPlan`・`daemon.js` の `applyFollowUpEnroll`）。decompose 専用の `createdSubIssues` とは分ける。下の表 |
+| `learningDrafts` | object[] \| 省略 | worker が扱った人間のレビュー・行コメント（address-review・#4512）。daemon が下書きの学び（出どころ `address-review`）としてためる（`learnings.js` の `draftsFromResult`・`learn-tasks.js` の `recordResultDrafts`）。1 件は `{ref:"review:<id>"\|"comment:<id>", text, areas?, reason?}`（`contract.js` の `validateLearningDrafts`）。同じ ref は 2 度ためない |
 
 `followUps[]` の 1 件（`contract.js` の `validateFollowUps` が検証する）:
 

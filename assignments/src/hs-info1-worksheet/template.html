@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高校 情報Ⅰ ワークシートの雛形（プログラミング以外の単元）</title>
+<!--
+  高校の情報Ⅰの、プログラミング以外の単元のワークシートの雛形（A4 縦・1 枚 = 1 つの題・CC0）。
+  プログラミングの単元（いまの (3) のプログラミング）は、日本語モードのレッスンのコースが受け持つ。
+  ここは、いまの (1)(2)(4) と (3) のモデル化・シミュレーションを、紙と表計算で扱うためのもの。
+  新しいワークシートは、このファイルを写して w<番号>-<題>.html を作り、緑の「書くこと」（.guide）を消して中身を書く。
+  見本は w01〜w05。研修用教材との対応は correspondence.html に書き足す。PDF は render.mjs が作る。
+  教科書・問題集・共通テストの本文や図は写さない。数値の例は自分で作る。
+-->
+<link rel="stylesheet" href="worksheet.css">
+</head>
+<body>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">〈題の短い名前〉</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">〈番号〉</div>
+    <div class="title">〈題〉<span class="hour">（〈50〉分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="guide">緑の枠は雛形の説明です。各ワークシートでは消します。〈 〉の所に中身を書きます。
+      1 枚を 1 時間（50 分）で使い切る分量にします。生徒が書く欄と、先生用の答え（赤字）を同じファイルに書きます。</p>
+
+    <p class="goal"><b>めあて</b>　<span class="slot">〈この時間でできるようになること（1 文）。「〜を説明できる」「〜を使って〜できる」の形〉</span></p>
+
+    <h2 class="sec">1. 確かめよう（知識）</h2>
+    <p class="slot">〈用語・しくみを、穴うめか短い問いで確かめる。答えは <span class="blank">（　）<span class="ans">答え</span></span> の形で書く〉</p>
+    <p class="guide">答えは <code>&lt;span class="ans"&gt;</code> に書くと、先生用だけに赤字で出ます。
+      記入欄の記入例は <code>&lt;div class="ex"&gt;</code>、丸を付ける選択肢の正解は <code>&lt;span class="pick"&gt;</code>。</p>
+
+    <h2 class="sec">2. やってみよう（手で・表計算で）</h2>
+    <p class="slot">〈手で計算する・表計算ソフトウェアで確かめる・図に書く活動。使う関数や手順を書く〉</p>
+    <div class="write lg"><div class="ex">〈記入例〉</div><div class="rules"><div></div><div></div><div></div></div></div>
+    <p class="guide">表計算は、Google スプレッドシートと Microsoft Excel のどちらでも同じに動く関数だけを使う。
+      データは自分で作った数か、オープンデータ（出典とライセンスを書く）を使う。</p>
+
+    <h2 class="sec">3. 考えよう（問いを広げる）</h2>
+    <div class="ask">
+      <p class="q">〈2 の結果から、なぜそうなるか・どう変わるかを考える問い〉</p>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+    <p class="guide">問いは「手で解く → 空欄をうめる → 条件を変えて広げる」の 3 段にすると、共通テストの問い方に慣れる。
+      共通テストの問題は写さず、形だけをまねて自分で作る。</p>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ 〈めあての 1 つ目〉　□ 〈めあての 2 つ目〉</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b><br>
+      <span class="slot">〈時間の配分（例: 1 は 10 分・2 は 25 分・3 は 10 分・ふりかえり 5 分）、つまずきやすい所、表計算の準備〉</span>
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 〈章〉 章（学習 〈番号〉）／学習指導要領 (〈項目〉) 〈ア(ア) など〉／次の情報Ⅰ（仮称）(〈項目〉)／情報処理学会のモデルカリキュラム 〈テーマ〉<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<script src="worksheet.js"></script>
+</body>
+</html>

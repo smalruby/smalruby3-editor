@@ -104,6 +104,8 @@ export default {
     'gui.studuinoWrite.noWebSerial': 'このブラウザでは Studuino に書きこめません。Chrome か Edge を使ってください。',
     'gui.studuinoWrite.writeFailed':
         'Studuino に書きこめませんでした。USB ケーブルを確かめて、もう一度ためしてください。',
+    'gui.studuinoWrite.portBusy':
+        'Studuinoをほかで使っています。USBケーブルを抜いて差しなおしてから、もう一度書きこんでください。',
     'gui.studuinoWrite.aborted':
         '止めました。もう一度書きこむか、パソコンから動かすときはファームウェアを書きもどしてください。',
     'gui.studuinoWrite.done': 'できました！ USB ケーブルを抜いて電池をつなぐと、プログラムが動きます。',
