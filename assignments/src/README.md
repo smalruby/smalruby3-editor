@@ -30,6 +30,7 @@ node assignments/src/check-public.mjs
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
 | [`hs-info1/`](hs-info1/) | 高校 情報I の 2 単元（まだ公開していない）: `algorithm/`（アルゴリズムとプログラミング・8 時間）・`network/`（ネットワークとデータ・6 時間） | 各単元の `worksheet.html`（「先生用」で記入例と指導メモ）・`rubric.html`（評価規準・ルーブリック・指導計画）。見た目は `worksheet.css`・`rubric.css` を共有 | 下の「高校の単元」 |
+| [`hs-info1-worksheet/`](hs-info1-worksheet/) | 高校 情報Ⅰ のプログラミング以外の単元のワークシート（まだ公開していない） | `template.html`（雛形）・`w01-binary.html`〜`w05-random-simulation.html`（見本）・`correspondence.html`（研修用教材との対応表）・`worksheet.css`・`worksheet.js` | 下の「高校 情報Ⅰ のワークシート」 |
 
 ## 小学生向けの指導案
 
@@ -59,6 +60,23 @@ node assignments/src/check-public.mjs
   （公開のスクリプトを足し、目録の `upcoming` から `units` へ移す）。それまでは目録の `upcoming`（準備中）のままです。
 - 確かめ方: `node assignments/src/hs-info1/render-preview.mjs [algorithm|network]` で、`<単元>/out/preview/` に生徒用・先生用・評価規準の PDF と
   ページの PNG ができます。A4 1 枚を超えたページがあると知らせて、終了コード 1 で終わります（先に `check-public.mjs` の検査もします）。
+
+## 高校 情報Ⅰ のワークシート（プログラミング以外の単元）
+
+高校の情報Ⅰでは、プログラミング（いまの学習指導要領の (3) のプログラミング）は日本語モードのレッスンのコースが受け持ち、
+それ以外の単元（いまの (1)(2)(4) と、(3) のコンピュータの仕組み・モデル化とシミュレーション）は紙と表計算のワークシートで扱います。
+教科書の章立ては会社ごとに違うので、文部科学省の「高等学校情報科『情報Ⅰ』教員研修用教材」の章と学習で対応をとります。
+
+- 雛形 [`hs-info1-worksheet/template.html`](hs-info1-worksheet/template.html): A4 縦・1 枚 = 1 つの題・50 分。項目は めあて・1. 確かめよう・2. やってみよう（手で・表計算で）・
+  3. 考えよう（「手で解く → 空欄をうめる → 条件を変えて広げる」）・ふりかえり・教員用メモ・フッタ（研修用教材の章と学習・いまの学習指導要領・次の情報Ⅰ（仮称）・情報処理学会のテーマ）。
+- 見本: `w01-binary.html`（2 進・16 進・ビットの演算・誤り検出）・`w02-data-analysis.html`（尺度・グラフの選び方・相関と因果・回帰と残差・欠けている値）・
+  `w03-open-data.html`（オープンデータ）・`w04-information-system.html`（情報システムの流れの図）・`w05-random-simulation.html`（表計算での乱数のシミュレーション）。
+- 対応表 [`hs-info1-worksheet/correspondence.html`](hs-info1-worksheet/correspondence.html): 研修用教材の第 1〜4 章と、ワークシート・コースの対応。ワークシートを足したら、ここにもリンクを足します。
+- 生徒用と先生用は 1 つのファイルです。答えは `.ans`、記入例は `.ex`、丸を付ける正解は `.pick`、教員用メモは `.teacher-note` に書き、先生用だけに出ます（画面の上の切りかえか、URL の `?teacher`）。
+- 表計算の関数は、Google スプレッドシートと Microsoft Excel のどちらでも同じに動くものだけを使います。数値の例は自作し、教科書・共通テストの問題は写しません。
+- PDF は `node assignments/src/hs-info1-worksheet/render.mjs`（ファイル名を渡すとそれだけ）で `hs-info1-worksheet/out/` に生徒用と先生用ができます。紙面からはみ出すと止まります。
+- 形の検査: `node --test assignments/src/hs-info1-worksheet/check.test.mjs`（ワークシートの一覧・フッタの 3 つの項目・対応表のリンク・公開してはいけない語）。
+- 公開（`assignments/<単元>/` に置く）は、高校の標準課題の単元を決めるときに行います。それまでは原本だけです。
 
 ## 生徒向けの単元の入口
 
