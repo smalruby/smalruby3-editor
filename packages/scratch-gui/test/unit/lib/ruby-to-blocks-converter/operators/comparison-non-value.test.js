@@ -53,8 +53,35 @@ describe('RubyToBlocksConverter/Operators/a comparison with a value that no bloc
         },
     );
 
-    test('in the condition of an if', async () => {
-        await expectError('if @s == nil\n  say(1)\nend', '@s == nil');
+    // Not "condition is not boolean", which tells to use `==`.
+    describe.each(OPERATORS)('in a condition, %s', (operator) => {
+        test.each([
+            ['if COND\n  say(1)\nend'],
+            ['unless COND\n  say(1)\nend'],
+            ['until COND\n  say(1)\nend'],
+            ['while COND\n  say(1)\nend'],
+            ['if @x == 1 && COND\n  say(1)\nend'],
+            ['if !(COND)\n  say(1)\nend'],
+        ])('%j is the wrong instruction', async (code) => {
+            for (const condition of [`@s ${operator} nil`, `[1] ${operator} @s`]) {
+                await expectError(code.replace('COND', condition), wrongInstruction(condition));
+            }
+        });
+
+        test.each([['say(1) if COND'], ['wait until COND'], ['say(COND ? 1 : 2)'], ['say(COND && @x == 1)']])(
+            '%s is the wrong instruction',
+            async (code) => {
+                const line = code.replace('COND', `@s ${operator} nil`);
+                await expectError(line, wrongInstruction(line));
+            },
+        );
+    });
+
+    // The call is what is wrong, so the error names it, not the comparison.
+    test.each(OPERATORS)('a call that cannot be converted %s is told by itself', async (operator) => {
+        for (const condition of [`foo.bar ${operator} 1`, `1 ${operator} foo.bar`]) {
+            await expectError(`if ${condition}\n  say(1)\nend`, wrongInstruction('foo.bar'));
+        }
     });
 
     describe('the values that a block can hold come back the same', () => {
