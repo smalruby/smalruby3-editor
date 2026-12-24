@@ -10,6 +10,7 @@
  * Both are turned into an Error carrying the code in `googleAuthError`.
  */
 import { defineMessages } from 'react-intl';
+import { openAdminPolicyNotice } from './google-admin-policy-notice';
 
 /**
  * The page where a Google account removes the access it gave to an app.
@@ -124,3 +125,13 @@ export const googleAuthErrorAlertId = (error) => {
     if (kind === null) return null;
     return GOOGLE_AUTH_ALERT[kind] || '';
 };
+
+/**
+ * Open the notice for teachers when the school's administrator blocked the
+ * sign-in (#3494).
+ * @param {*} error - Value thrown while getting a Google access token.
+ * @returns {boolean} True when the notice was opened; false for any other
+ *   error, or when there is no place on the page to show the notice.
+ */
+export const showAdminPolicyNotice = (error) =>
+    googleAuthErrorKind(error) === GOOGLE_AUTH_ERROR_KIND.ADMIN_POLICY && openAdminPolicyNotice();

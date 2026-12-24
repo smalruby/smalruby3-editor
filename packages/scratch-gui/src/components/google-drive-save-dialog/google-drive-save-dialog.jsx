@@ -7,7 +7,7 @@ import Modal from '../../containers/modal.jsx';
 import {
     GOOGLE_DRIVE_ALERT,
     GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS,
-    googleDriveErrorAlertId,
+    showGoogleDriveError,
 } from '../../lib/google-drive-alerts';
 import googleDriveAPI from '../../lib/google-drive-api';
 import intlShape from '../../lib/intlShape.js';
@@ -94,8 +94,7 @@ class GoogleDriveSaveDialog extends React.Component {
             await googleDriveAPI.showFolderPicker(this.handleFolderPickerCallback, this.props.locale, title);
         } catch (error) {
             log.error('Failed to show folder picker:', error);
-            const alertId = googleDriveErrorAlertId(error, GOOGLE_DRIVE_ALERT.OPEN_FAILED);
-            if (alertId) this.props.onShowAlert(alertId);
+            showGoogleDriveError(error, GOOGLE_DRIVE_ALERT.OPEN_FAILED, this.props.onShowAlert);
             // Reset to my-drive if folder picker fails
             this.setState({ saveLocation: 'my-drive' });
         }

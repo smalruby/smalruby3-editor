@@ -6,7 +6,7 @@ import { injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import analytics from '../lib/analytics';
 import { googleAuthErrorKind } from '../lib/google-auth-error';
-import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_SAVE_ALERT_IDS, googleDriveErrorAlertId } from '../lib/google-drive-alerts';
+import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_SAVE_ALERT_IDS, showGoogleDriveError } from '../lib/google-drive-alerts';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
@@ -136,12 +136,11 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }
 
         /**
-         * Show the alert for a failed save.
+         * Tell the user about a failed save.
          * @param {*} error - The thrown value.
          */
         showSaveError(error) {
-            const alertId = googleDriveErrorAlertId(error, GOOGLE_DRIVE_ALERT.SAVE_FAILED);
-            if (alertId) this.props.onShowGoogleDriveAlert(alertId);
+            showGoogleDriveError(error, GOOGLE_DRIVE_ALERT.SAVE_FAILED, this.props.onShowGoogleDriveAlert);
         }
 
         /**

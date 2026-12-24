@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高校 情報Ⅰ ワークシート 4 情報システムの流れを図にする</title>
+<!-- 雛形 template.html から作った見本。題材（学校の図書館の貸し出し）は架空。対応は correspondence.html。 -->
+<link rel="stylesheet" href="worksheet.css">
+</head>
+<body>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">情報システム</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">4</div>
+    <div class="title">情報システムの流れを図にする<span class="hour">（50 分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="goal"><b>めあて</b>　身近な情報システムで、データがどこで入力され、どこへ送られ、何が記録され、何が出力されるかを図で説明できる。</p>
+
+    <h2 class="sec">1. 確かめよう（学校の図書館の貸し出し）</h2>
+    <p>図書館のカウンターで、生徒証と本のバーコードを読み取ると、貸し出しが記録され、返す日が出る。空いている所をうめる。</p>
+    <div class="flow">
+      <div class="box"><b>入力</b><br>生徒証と本の<br><span class="blank">（　）<span class="ans">バーコード</span></span></div>
+      <div class="ar">→</div>
+      <div class="box"><b>貸し出しの端末</b><br>読み取った番号を<br><span class="blank">（　）<span class="ans">サーバ</span></span> へ送る</div>
+      <div class="ar">→</div>
+      <div class="box"><b>サーバ</b><br><span class="blank">（　）<span class="ans">データベース</span></span> を調べ、<br>貸し出しを記録する</div>
+      <div class="ar">→</div>
+      <div class="box"><b>出力</b><br>画面と紙に<br><span class="blank">（　）<span class="ans">返す日</span></span></div>
+    </div>
+
+    <h2 class="sec">2. やってみよう（3 つの表を番号で結ぶ）</h2>
+    <p>データベースには 3 つの表がある。<b>貸し出しの表</b>に要る列を書き、ほかの表のどの列と結ぶかを線で結ぶ。</p>
+    <div class="two">
+      <table>
+        <tr><th colspan="2">本の表</th></tr>
+        <tr><td>本の番号</td><td>書名・著者</td></tr>
+      </table>
+      <table>
+        <tr><th colspan="2">生徒の表</th></tr>
+        <tr><td>生徒の番号</td><td>名前・学年・組</td></tr>
+      </table>
+    </div>
+    <table>
+      <tr><th colspan="5">貸し出しの表</th></tr>
+      <tr><td class="fill"><span class="ans">貸し出しの番号</span></td><td><span class="ans">本の番号（本の表と結ぶ）</span></td><td><span class="ans">生徒の番号（生徒の表と結ぶ）</span></td><td><span class="ans">貸した日</span></td><td><span class="ans">返した日（まだなら空）</span></td></tr>
+    </table>
+    <div class="ask">
+      <p class="q">貸し出しの表に生徒の名前を直接書かず、生徒の番号だけを書くのはなぜか。</p>
+      <div class="ex">名前は同じ人がいたり、変わったりすることがある。番号で結べば 1 人を必ず見分けられ、名前を直すときも生徒の表の 1 か所だけ直せばよい。</div>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <h2 class="sec">3. 考えよう（ほかのシステムを図にする）</h2>
+    <p>コンビニのレジ・交通系 IC カードの改札・学校の出欠の連絡などから 1 つ選び、1 と同じ形で図にする。<br>
+      あわせて、サーバやネットワークが止まったとき、だれがどう困るか・そのための工夫を 1 つ書く。</p>
+    <div class="write xl"><div class="ex">例: 交通系 IC カードの改札 ― 入力: カードの番号（かざす） → 改札機: 入った駅と時刻を送る → サーバ: 運賃を計算して残高を減らし、記録する → 出力: 改札の画面に残高。<br>
+      止まったときの困ること: 改札を通れない。そのため改札機の中にも記録を残し、あとでまとめて送る。</div>
+      <div class="rules"><div></div><div></div><div></div><div></div><div></div></div></div>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ 入力 → 処理と記録 → 出力 の流れを図にできた　□ 表を番号で結ぶ理由を説明できる</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b>　配分: 1 は 10 分・2 は 15 分・3 は 20 分・ふりかえり 5 分。<br>
+      ・2 は、関係データベースの「主キー」「外部キー」の考え方の入口。用語は最後にまとめて教える。日本語モードのコース（リストでデータを探して整理する）の、2 つの表を番号で対応づけるチャレンジにつながる。<br>
+      ・3 は、止まったときの工夫（記録の二重化・あとでまとめて送るなど）まで書けているかを見る。
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 4 章（情報システムの学習）／学習指導要領 (4) ア(イ)・イ(イ)／次の情報Ⅰ（仮称）(1)・(4)／情報処理学会のモデルカリキュラム 柱 1<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<script src="worksheet.js"></script>
+</body>
+</html>

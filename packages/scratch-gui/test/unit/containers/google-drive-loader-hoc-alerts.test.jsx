@@ -4,6 +4,7 @@
 import React from 'react';
 import configureStore from 'redux-mock-store';
 import GoogleDriveLoaderHOC from '../../../src/containers/google-drive-loader-hoc.jsx';
+import { setAdminPolicyNoticeHost } from '../../../src/lib/google-admin-policy-notice';
 import { LoadingState } from '../../../src/reducers/project-state';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
@@ -88,6 +89,20 @@ describe('GoogleDriveLoaderHOC alerts', () => {
         props.onStartSelectingGoogleDrive();
         await flush();
         expect(shown()).toEqual(['googleAuthAdminPolicy']);
+    });
+
+    test('the notice for teachers opens instead of the alert when it is on the page (#3494)', async () => {
+        const open = jest.fn();
+        const removeHost = setAdminPolicyNoticeHost(open);
+        googleDriveAPI.showPicker.mockRejectedValueOnce(
+            Object.assign(new Error('x'), { googleAuthError: 'admin_policy_enforced' }),
+        );
+        const { props, shown } = renderLoader();
+        props.onStartSelectingGoogleDrive();
+        await flush();
+        removeHost();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(shown()).toEqual([]);
     });
 
     test.each([

@@ -3,7 +3,7 @@
  * They are registered in lib/alerts/index.jsx, so this file must not import the alerts reducer.
  */
 import { defineMessages } from 'react-intl';
-import { GOOGLE_AUTH_ALERT, googleAuthErrorAlertId } from './google-auth-error';
+import { GOOGLE_AUTH_ALERT, googleAuthErrorAlertId, showAdminPolicyNotice } from './google-auth-error';
 
 export const GOOGLE_DRIVE_ALERT = {
     NOT_CONFIGURED: 'googleDriveNotConfigured',
@@ -70,4 +70,18 @@ export const googleDriveErrorAlertId = (error, fallbackAlertId) => {
     const authAlertId = googleAuthErrorAlertId(error);
     if (authAlertId === null) return fallbackAlertId;
     return authAlertId || null;
+};
+
+/**
+ * Tell the user about an error thrown while using Google Drive: the notice for
+ * teachers when the school's administrator blocked the sign-in (#3494), an
+ * editor alert for the others.
+ * @param {*} error - The thrown value.
+ * @param {string} fallbackAlertId - The alert for an error that is not a Google sign-in error.
+ * @param {Function} onShowAlert - Shows the alert with the given id.
+ */
+export const showGoogleDriveError = (error, fallbackAlertId, onShowAlert) => {
+    if (showAdminPolicyNotice(error)) return;
+    const alertId = googleDriveErrorAlertId(error, fallbackAlertId);
+    if (alertId) onShowAlert(alertId);
 };

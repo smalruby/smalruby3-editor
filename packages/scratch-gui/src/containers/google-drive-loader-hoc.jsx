@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
-import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_ALERT_IDS, googleDriveErrorAlertId } from '../lib/google-drive-alerts';
+import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_ALERT_IDS, showGoogleDriveError } from '../lib/google-drive-alerts';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
@@ -89,8 +89,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             // Don't show loading modal yet - wait until user selects a file
             googleDriveAPI.showPicker(this.handlePickerCallback, this.props.locale, title).catch((error) => {
                 log.error('Failed to show Google Picker:', error);
-                const alertId = googleDriveErrorAlertId(error, GOOGLE_DRIVE_ALERT.OPEN_FAILED);
-                if (alertId) this.props.onShowGoogleDriveAlert(alertId);
+                showGoogleDriveError(error, GOOGLE_DRIVE_ALERT.OPEN_FAILED, this.props.onShowGoogleDriveAlert);
             });
         }
 
