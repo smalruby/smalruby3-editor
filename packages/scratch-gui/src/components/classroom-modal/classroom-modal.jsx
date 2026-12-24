@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
@@ -29,6 +29,7 @@ import StudentStepBand from './student-step-band.jsx';
 import StudentSubmitConfirm from './student-submit-confirm.jsx';
 import StudentSubmitDone from './student-submit-done.jsx';
 import StudentTextLink from './student-text-link.jsx';
+import useKeepFocusInside from './use-keep-focus-inside.js';
 
 const messages = defineMessages({
     title: {
@@ -184,6 +185,10 @@ const ClassroomModal = ({
         onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'confirm' });
         return onLeaveClassroom();
     }, [onTrack, onLeaveClassroom]);
+    // 押したボタンが中身と一緒に消えたら、フォーカスを画面の土台へ戻す（Esc が効くように・#4847）。
+    // 土台は共通の modal.jsx（upstream）の要素なので、本文からたどる。
+    const bodyRef = useRef(null);
+    useKeepFocusInside(() => bodyRef.current && bodyRef.current.closest('.ReactModal__Content'));
 
     return (
         <Modal
@@ -192,7 +197,11 @@ const ClassroomModal = ({
             id="classroomModal"
             onRequestClose={onDismiss || onClose}
         >
-            <Box className={`${styles.body} ${styles.studentBody}`} data-testid="classroom-modal">
+            <Box
+                className={`${styles.body} ${styles.studentBody}`}
+                componentRef={bodyRef}
+                data-testid="classroom-modal"
+            >
                 {/* Where the student is (#1792): replaces the "what to do next" text. */}
                 <StudentStepBand
                     assignmentReopened={assignmentReopened}
