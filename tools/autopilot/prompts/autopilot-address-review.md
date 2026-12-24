@@ -317,6 +317,11 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 - **作った follow-up は、どの出口でも結果ファイルの `followUps` に入れる**（形と `mode` の選び方は `autopilot-review.md`
   ステップ 5 と同じ）。daemon が人間の操作なしで Project #4 に入れて autopilot に乗せる（#3785）。worker は Project・🙋・
   担当・`🤖 autopilot` を書かない。
+- **人間のレビュー・行コメントを扱ったら、結果ファイルの `learningDrafts` に入れる**（#4512・どの出口でも）。daemon が下書きの学び
+  （出どころ `address-review`）としてためる。人間の指摘と直した内容（または返信・見送りの理由）を 1〜2 文で書く。理由を推して書かない。
+  autopilot の AI のレビュー（`autopilot-review-findings`）への対応は入れない（人間の判断ではない）。
+  形: `[{"ref":"review:<レビューの id>"|"comment:<行コメント・コメントの id>","text":"人間の指摘: … / 直した: …","areas":["<分野>"],"reason":"<人間が書いた理由（あれば）>"}]`。
+  同じ ref は daemon が 2 度ためない。秘密・個人の名前・本番のデータは書かない。
 - 対応の有無が辿れるよう、**まとめコメントを 1 件**残す（「指摘 N 件: 対応 a 件 / 返信 b 件 / 対応不要 c 件」）。
   **先頭に、手順 2 で選んだレビューの ID と指示コメントの ID を `addressReviewMarker(reviewIds, instructionIds)` で埋める**
   （例 `<!-- autopilot-address-review handled-reviews=3409123456 handled-instructions=3612345678 -->`）。
@@ -352,7 +357,7 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"指摘 <N> 件対応（修正 <a>/返信 <b>）。再レビューへ。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -363,7 +368,7 @@ echo AUTOPILOT_DONE
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"対応することなし（未対応の Request changes なし）。人間のマージ待ち。",
-"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[]}
+"nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_DONE
 ```
@@ -375,7 +380,7 @@ follow-up の番号を明示する）:
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"hitl","summary":"指摘の意図が不明。確認待ち。",
-"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[]}
+"reason":"<何を判断してほしいか>","commentUrl":"<投稿コメント URL>","nextStatus":"Review","followUps":[],"learningDrafts":[]}
 EOF
 echo AUTOPILOT_HITL
 ```

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>共通テストの形の練習問題</title>
+<!--
+  共通テストの形の練習問題（高校 情報I・生徒用・A4 縦・CC0）。
+  このファイルは build.mjs が problems.json から作る。手で直さない。PDF は render.mjs が作る。
+-->
+<style>
+    @page { size: A4; margin: 0; }
+    :root {
+        --ink: #1f2430;
+        --muted: #5a6070;
+        --line: #d9dce3;
+        --accent: #774dcb;
+        --ja: #0b8e69;
+        --head: #f3f0fb;
+        --note: #fff7e6;
+        --code: #f6f7f9;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        color: var(--ink);
+        font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+        font-size: 12px;
+        line-height: 1.5;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .sheet { position: relative; width: 794px; height: 1123px; padding: 28px 40px 40px; overflow: hidden; page-break-after: always; }
+    .sheet:last-child { page-break-after: auto; }
+    h1 { margin: 0; font-size: 20px; line-height: 1.3; }
+    h1 small { font-size: 12px; color: var(--muted); font-weight: normal; margin-left: 8px; }
+    .lead { margin: 4px 0 8px; color: var(--muted); font-size: 11px; }
+    .themes { margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .themes span { border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 0 8px; font-size: 10.5px; }
+    p { margin: 3px 0; }
+    .promises { margin: 4px 0; padding: 3px 10px; border: 1px solid var(--line); background: var(--head); font-size: 11.5px; }
+    .provided { margin: 4px 0; padding: 3px 10px; border-left: 3px solid var(--ja); background: var(--code); }
+    pre.program {
+        margin: 6px 0;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        background: var(--code);
+        font-family: "Noto Sans Mono CJK JP", "Noto Sans Mono", "Source Han Code JP", Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: pre;
+    }
+    pre.program .no { color: var(--muted); }
+    .blank { display: inline-block; min-width: 3.2em; border: 1.5px solid var(--ink); text-align: center; line-height: 1.25; font-weight: bold; background: #fff; }
+    h2 { margin: 10px 0 3px; font-size: 14px; color: var(--accent); border-bottom: 1px solid var(--line); }
+    .q { margin: 4px 0 2px; }
+    .q b { color: var(--accent); margin-right: 4px; }
+    table.trace { border-collapse: collapse; margin: 3px 0 6px 18px; }
+    table.trace th, table.trace td { border: 1px solid var(--ink); padding: 1px 10px; min-width: 56px; height: 20px; text-align: center; }
+    table.trace th { background: var(--head); font-weight: normal; }
+    .answer-box { display: inline-block; min-width: 140px; border-bottom: 1px solid var(--ink); margin-left: 18px; height: 20px; }
+    .output-box { margin: 3px 0 6px 18px; border: 1px solid var(--ink); height: 26px; width: 320px; }
+    .choices { margin: 2px 0 6px 18px; }
+    .choices .key { font-weight: bold; margin-right: 6px; }
+    .choices span.c { display: inline-block; margin-right: 18px; font-family: "Noto Sans Mono CJK JP", "Noto Sans Mono", Menlo, Consolas, monospace; font-size: 11.5px; }
+    .choices.long span.c { display: block; }
+    .check { margin-top: 8px; padding: 4px 10px; background: var(--note); font-size: 11px; }
+    .foot { position: absolute; left: 40px; right: 40px; bottom: 16px; display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+    .ans { margin: 2px 0 2px 18px; }
+    .ans .v { font-weight: bold; }
+    ul.expl { margin: 3px 0 8px; padding-left: 1.4em; }
+    ul.expl li { margin: 1px 0; }
+    h3 { margin: 12px 0 3px; font-size: 15px; }
+</style>
+</head>
+<body>
+<section class="sheet">
+<h1>問題 1　最高気温がいちばん高い日<small>共通テストの形の練習問題・情報I</small></h1>
+<p class="lead">大学入学共通テスト「情報I」のプログラミングの問題と同じ表記（共通テスト用プログラム表記）で書いた、スモウルビーの自作の練習問題です。どのセットも「1 手で解く → 2 空欄を埋める → 3 広げる」の 3 段です。解いたら、スモウルビーの日本語タブにプログラムを入れて、動かして確かめましょう。</p>
+<div class="themes"><span>1 次元の配列（添字は 1 から）</span><span>最大の値の添字</span><span>&lt; と &lt;= のちがい</span></div>
+<p>ある町の 7 日間の最高気温（℃）を、配列 Kion に 1 日目から順に入れた。Kion[1] が 1 日目、Kion[7] が 7 日目の最高気温である。</p>
+<p>次のプログラムは、最高気温がいちばん高い日が何日目かを表示する。いちばん高い日が 2 日以上あるときは、そのうちの最も早い日を表示する。</p>
+<div class="promises">すべての配列の添字は 1 から始まる。</div>
+<pre class="program"><span class="no">(01)</span> Kion = [18, 21, 20, 24, 24, 19, 22]
+<span class="no">(02)</span> saidai = 1
+<span class="no">(03)</span> i を 2 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:
+<span class="no">(04)</span>     もし Kion[saidai] <span class="blank">ア</span> Kion[i] ならば:
+<span class="no">(05)</span>         saidai = <span class="blank">イ</span>
+<span class="no">(06)</span> 表示する(saidai, &quot;日目が最も高い&quot;)</pre>
+<h2>1　手で解く</h2>
+<p class="q"><b>1-1</b>(04) 行目を実行する直前の、変数 i と saidai の値を表に書け（空欄 ア・イ には正しいものが入っているとする）。</p><table class="trace"><tr><th>i</th><th>saidai</th></tr><tr><td>2</td><td>1</td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
+<p class="q"><b>1-2</b>(05) 行目は何回実行されるか。</p><div><span class="answer-box"></span> 回</div>
+<h2>2　空欄を埋める</h2>
+<p class="q"><b>2-1</b>空欄 ア・イ に入れるのに最も適当なものを、それぞれの解答群のうちから一つずつ選べ。</p><div class="choices"><span class="key">ア の解答群</span><span class="c">⓪ &lt;</span><span class="c">① &lt;=</span><span class="c">② &gt;</span><span class="c">③ &gt;=</span></div><div class="choices"><span class="key">イ の解答群</span><span class="c">⓪ i</span><span class="c">① saidai</span><span class="c">② Kion[i]</span><span class="c">③ i + 1</span></div>
+<h2>3　広げる</h2>
+<p class="q"><b>3-1</b>いちばん高い気温の日が何日あったかも表示したい。(06) 行目のあとに次のプログラムを加えた。空欄 ウ に入れるのに最も適当なものを、解答群のうちから一つ選べ。</p><pre class="program"><span class="no">(07)</span> kazu = 0
+<span class="no">(08)</span> i を 1 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:
+<span class="no">(09)</span>     もし Kion[i] == <span class="blank">ウ</span> ならば:
+<span class="no">(10)</span>         kazu = kazu + 1
+<span class="no">(11)</span> 表示する(kazu, &quot;日あった&quot;)</pre><div class="choices"><span class="key">ウ の解答群</span><span class="c">⓪ Kion[saidai]</span><span class="c">① saidai</span><span class="c">② Kion[i - 1]</span><span class="c">③ i</span></div>
+<p class="check">確かめよう: 日本語タブの「問題の約束」で添字を 1 からにして、空欄に答えを入れたプログラムを動かす。トレース表は、その行の前に 表示する(…) を入れると確かめられる。</p>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0 ・ 大学入試センターの問題ではなく、表記をまねた自作の問題です</span><span>1 / 4</span></div>
+</section>
+<section class="sheet">
+<h1>問題 2　前の日より増えた歩数<small>共通テストの形の練習問題・情報I</small></h1>
+<div class="themes"><span>1 つ前の要素を使う式 Hosuu[i - 1]</span><span>差の最大</span><span>続いた回数を数える</span></div>
+<p>ある生徒の 6 日間の歩数を、配列 Hosuu に 1 日目から順に入れた。</p>
+<p>次のプログラムは、前の日からの歩数の増え方がいちばん大きい日と、そのときに増えた歩数を表示する。2 日目からは、その日の歩数から前の日の歩数を引いた差 sa を求める。</p>
+<div class="promises">すべての配列の添字は 1 から始まる。</div>
+<pre class="program"><span class="no">(01)</span> Hosuu = [5200, 6100, 5800, 7300, 7000, 8100]
+<span class="no">(02)</span> ookii = 0
+<span class="no">(03)</span> hi = 0
+<span class="no">(04)</span> i を 2 から 要素数(Hosuu) まで 1 ずつ増やしながら繰り返す:
+<span class="no">(05)</span>     sa = Hosuu[i] - <span class="blank">ア</span>
+<span class="no">(06)</span>     もし sa &gt; ookii ならば:
+<span class="no">(07)</span>         ookii = sa
+<span class="no">(08)</span>         hi = i
+<span class="no">(09)</span> 表示する(hi, &quot;日目に前の日より&quot;, ookii, &quot;歩増えた&quot;)</pre>
+<h2>1　手で解く</h2>
+<p class="q"><b>1-1</b>(06) 行目を実行する直前の、変数 i と sa の値を表に書け（空欄 ア には正しいものが入っているとする）。</p><table class="trace"><tr><th>i</th><th>sa</th></tr><tr><td>2</td><td>900</td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
+<p class="q"><b>1-2</b>(07) 行目は何回実行されるか。</p><div><span class="answer-box"></span> 回</div>
+<h2>2　空欄を埋める</h2>
+<p class="q"><b>2-1</b>空欄 ア に入れるのに最も適当なものを、解答群のうちから一つ選べ。</p><div class="choices"><span class="key">ア の解答群</span><span class="c">⓪ Hosuu[i - 1]</span><span class="c">① Hosuu[i + 1]</span><span class="c">② Hosuu[1]</span><span class="c">③ i - 1</span></div>
+<h2>3　広げる</h2>
+<p class="q"><b>3-1</b>8 日間の歩数で、前の日より増えた日が最も長く何日続いたかを表示する、次のプログラムを作った。空欄 ウ・エ に入れるのに最も適当なものを、それぞれの解答群のうちから一つずつ選べ。</p><pre class="program"><span class="no">(01)</span> Hosuu = [5200, 6100, 6800, 6500, 7000, 7400, 8100, 7900]
+<span class="no">(02)</span> renzoku = 0, saichou = 0
+<span class="no">(03)</span> i を 2 から 要素数(Hosuu) まで 1 ずつ増やしながら繰り返す:
+<span class="no">(04)</span>     もし Hosuu[i] &gt; Hosuu[i - 1] ならば:
+<span class="no">(05)</span>         renzoku = <span class="blank">ウ</span>
+<span class="no">(06)</span>     そうでなければ:
+<span class="no">(07)</span>         renzoku = <span class="blank">エ</span>
+<span class="no">(08)</span>     もし renzoku &gt; saichou ならば:
+<span class="no">(09)</span>         saichou = renzoku
+<span class="no">(10)</span> 表示する(saichou, &quot;日続いた&quot;)</pre><div class="choices"><span class="key">ウ の解答群</span><span class="c">⓪ renzoku + 1</span><span class="c">① 1</span><span class="c">② i - 1</span><span class="c">③ 0</span></div><div class="choices"><span class="key">エ の解答群</span><span class="c">⓪ 0</span><span class="c">① 1</span><span class="c">② renzoku - 1</span><span class="c">③ renzoku</span></div>
+<p class="check">確かめよう: 日本語タブの「問題の約束」で添字を 1 からにして、空欄に答えを入れたプログラムを動かす。トレース表は、その行の前に 表示する(…) を入れると確かめられる。</p>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0 ・ 大学入試センターの問題ではなく、表記をまねた自作の問題です</span><span>2 / 4</span></div>
+</section>
+<section class="sheet">
+<h1>問題 3　予算内で買える 2 つの品物<small>共通テストの形の練習問題・情報I</small></h1>
+<div class="themes"><span>二重の繰り返し</span><span>実行回数を手で数える</span><span>回数を表す式</span></div>
+<p>5 つの品物の値段（円）を、配列 Nedan に入れた。</p>
+<p>次のプログラムは、ちがう 2 つの品物を 1 つずつ選ぶとき、2 つの値段の合計が予算 yosan 円以下になる選び方が何通りあるかを表示する。同じ 2 つの品物を、選ぶ順番だけ変えたものは同じ選び方とする。</p>
+<div class="promises">すべての配列の添字は 1 から始まる。</div>
+<pre class="program"><span class="no">(01)</span> Nedan = [120, 80, 150, 200, 50]
+<span class="no">(02)</span> yosan = 270
+<span class="no">(03)</span> kumi = 0
+<span class="no">(04)</span> i を 1 から 要素数(Nedan) - 1 まで 1 ずつ増やしながら繰り返す:
+<span class="no">(05)</span>     j を <span class="blank">ア</span> から 要素数(Nedan) まで 1 ずつ増やしながら繰り返す:
+<span class="no">(06)</span>         もし Nedan[i] + Nedan[j] <span class="blank">イ</span> yosan ならば:
+<span class="no">(07)</span>             kumi = kumi + 1
+<span class="no">(08)</span> 表示する(&quot;予算内で買える選び方は&quot;, kumi, &quot;通り&quot;)</pre>
+<h2>1　手で解く</h2>
+<p class="q"><b>1-1</b>(06) 行目は何回実行されるか（空欄 ア・イ には正しいものが入っているとする）。</p><div><span class="answer-box"></span> 回</div>
+<p class="q"><b>1-2</b>(07) 行目は何回実行されるか。</p><div><span class="answer-box"></span> 回</div>
+<h2>2　空欄を埋める</h2>
+<p class="q"><b>2-1</b>空欄 ア・イ に入れるのに最も適当なものを、それぞれの解答群のうちから一つずつ選べ。</p><div class="choices"><span class="key">ア の解答群</span><span class="c">⓪ i + 1</span><span class="c">① 1</span><span class="c">② i</span><span class="c">③ 2</span></div><div class="choices"><span class="key">イ の解答群</span><span class="c">⓪ &lt;=</span><span class="c">① &lt;</span><span class="c">② &gt;=</span><span class="c">③ ==</span></div>
+<h2>3　広げる</h2>
+<p class="q"><b>3-1</b>品物の数を n 個にすると、(06) 行目の実行回数は n を使ってどう表せるか。最も適当なものを、解答群のうちから一つ選べ。</p><div class="choices long"><span class="key">ウ の解答群</span><span class="c">⓪ n × (n - 1) ÷ 2</span><span class="c">① n × n</span><span class="c">② n × (n - 1)</span><span class="c">③ n - 1</span></div>
+<p class="check">確かめよう: 日本語タブの「問題の約束」で添字を 1 からにして、空欄に答えを入れたプログラムを動かす。トレース表は、その行の前に 表示する(…) を入れると確かめられる。</p>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0 ・ 大学入試センターの問題ではなく、表記をまねた自作の問題です</span><span>3 / 4</span></div>
+</section>
+<section class="sheet">
+<h1>問題 4　初めて 60 点を下回った回<small>共通テストの形の練習問題・情報I</small></h1>
+<div class="themes"><span>用意された関数</span><span>条件の繰り返し（and で途中で止める）</span><span>関数を自分で定義する</span></div>
+<p>ある生徒の 6 回の小テストの点数を、配列 Tensuu に 1 回目から順に入れた。</p>
+<p>次のプログラムは、初めて 60 点を下回ったのが何回目かを表示する。下回った回が 1 回も無いときは、そのことを表示する。</p>
+<div class="promises">すべての配列の添字は 1 から始まる。<br>「and」は「かつ」を意味する論理演算子であり，左右の式がともに真のときにだけ真となる。</div>
+<div class="provided">関数「合格」は、点数 x が 60 以上なら 1 を、そうでなければ 0 を返す。例えば 合格(75) は 1 を、合格(40) は 0 を返す。</div>
+<pre class="program"><span class="no">(01)</span> Tensuu = [72, 60, 80, 58, 90, 55]
+<span class="no">(02)</span> i = 1
+<span class="no">(03)</span> <span class="blank">ア</span> の間繰り返す:
+<span class="no">(04)</span>     i = i + 1
+<span class="no">(05)</span> もし i &lt;= 要素数(Tensuu) ならば:
+<span class="no">(06)</span>     表示する(i, &quot;回目に初めて60点を下回った&quot;)
+<span class="no">(07)</span> そうでなければ:
+<span class="no">(08)</span>     表示する(&quot;60点を下回った回はない&quot;)</pre>
+<h2>1　手で解く</h2>
+<p class="q"><b>1-1</b>(04) 行目は何回実行されるか（空欄 ア には正しいものが入っているとする）。</p><div><span class="answer-box"></span> 回</div>
+<p class="q"><b>1-2</b>(01) 行目を Tensuu = [65, 70, 85] に変えると、何が表示されるか。</p><div class="output-box"></div>
+<h2>2　空欄を埋める</h2>
+<p class="q"><b>2-1</b>空欄 ア に入れるのに最も適当なものを、解答群のうちから一つ選べ。</p><div class="choices long"><span class="key">ア の解答群</span><span class="c">⓪ i &lt;= 要素数(Tensuu) and 合格(Tensuu[i]) == 1</span><span class="c">① i &lt;= 要素数(Tensuu) or 合格(Tensuu[i]) == 1</span><span class="c">② i &lt;= 要素数(Tensuu) and 合格(Tensuu[i]) == 0</span><span class="c">③ i &gt; 要素数(Tensuu) and 合格(Tensuu[i]) == 1</span></div>
+<h2>3　広げる</h2>
+<p class="q"><b>3-1</b>用意された関数「合格」を、自分で次のように定義した。空欄 イ に入れるのに最も適当なものを、解答群のうちから一つ選べ。</p><pre class="program"><span class="no">(01)</span> 関数 合格(x):
+<span class="no">(02)</span>     もし x <span class="blank">イ</span> 60 ならば:
+<span class="no">(03)</span>         1 を返す
+<span class="no">(04)</span>     そうでなければ:
+<span class="no">(05)</span>         0 を返す</pre><div class="choices"><span class="key">イ の解答群</span><span class="c">⓪ &gt;=</span><span class="c">① &gt;</span><span class="c">② &lt;</span><span class="c">③ &lt;=</span></div>
+<p class="check">確かめよう: 日本語タブの「問題の約束」で添字を 1 からにして、空欄に答えを入れたプログラムを動かす。トレース表は、その行の前に 表示する(…) を入れると確かめられる。</p>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0 ・ 大学入試センターの問題ではなく、表記をまねた自作の問題です</span><span>4 / 4</span></div>
+</section>
+</body>
+</html>

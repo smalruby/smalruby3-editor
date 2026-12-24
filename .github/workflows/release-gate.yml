@@ -78,9 +78,9 @@ jobs:
           esac
           # ラベルが無ければ作る（あれば色と説明をそろえる）
           gh label create "$ANYTIME" --repo "$REPO" --force --color 0E8A16 \
-            --description 'リリースの分類: いつでも本番へ出してよい（A・メッシュと配信を含まない B）'
+            --description 'リリースの分類: いつでも本番へ出してよい（A・授業で使う infra を含まない B）'
           gh label create "$AFTER_SCHOOL" --repo "$REPO" --force --color D93F0B \
-            --description 'リリースの分類: 授業の時間には本番へ出さない（C・メッシュか配信の B・ファイルを全部読めなかった PR）'
+            --description 'リリースの分類: 授業の時間には本番へ出さない（C・授業で使う infra の B・ファイルを全部読めなかった PR）'
           gh api --method POST "repos/$REPO/issues/$PR/labels" -f "labels[]=$ADD" > /dev/null
           ENCODED=$(jq -rn --arg l "$REMOVE" '$l|@uri')
           # 付いていなければ 404 になるので、無視する

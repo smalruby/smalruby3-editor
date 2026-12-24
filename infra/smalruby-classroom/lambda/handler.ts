@@ -4094,6 +4094,22 @@ async function handleListClassAssignments(
 }
 
 /**
+ * 生徒に見せる課題の説明（#4438）: 課題の画面で生徒が読む、最初の空でないページの文（前後の空白を除く）。
+ * ページの文は生徒も GET /classrooms/{id}/assignment で読めるものなので、先生だけの項目は入らない。
+ * @param item - 課題の行
+ * @returns 説明の文か、ページの文が無ければ null
+ */
+export function assignmentDescriptionOf(item: Record<string, unknown>): string | null {
+  const pages = (item.assignment as AssignmentContent | undefined)?.pages;
+  if (!Array.isArray(pages)) return null;
+  for (const page of pages) {
+    const text = page && typeof page.text === 'string' ? page.text.trim() : '';
+    if (text) return text;
+  }
+  return null;
+}
+
+/**
  * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
  * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
  * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
@@ -4115,6 +4131,8 @@ async function handleListMyClassSubmissions(
   }
   const assignments = await Promise.all(rows.map(async ({ item, status, latest }) => ({
     ...classAssignmentRowOf(item, status),
+    // description: ふりかえりの 1 枚に課題の説明の 1 行目を出すため（#4438・足すだけ）。
+    description: assignmentDescriptionOf(item),
     submission: latest
       ? {
         submittedAt: latest.submittedAt || null,
