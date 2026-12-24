@@ -200,6 +200,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `reflection-title` | span | 上の行の見出し「ふりかえり」・トピックがあれば「ふりかえり ・ 〈トピック〉」（区切りは翻訳の文の中。英語は「Reflection — 〈トピック〉」） |
 | `reflection-loading` / `reflection-error` / `reflection-retry` / `reflection-empty` | div / div / button / div | 読みこみ中・読みこめない（課題が終わったときは「もう一度」を出さない）・もう一度・ふりかえる回が無い |
 | `reflection-slide` | div | いまの 1 枚の見出し（`data-classroom-id`） |
+| `reflection-space` | div | 下の行の場所をそろえるために重ねた、見えない回（回の数だけある。`aria-hidden`。中に `data-testid` は無い） |
 | `reflection-session` / `reflection-date` | span | 「第1時」（第何時が分かるときだけ）・「授業日 12/7」 |
 | `reflection-description` | div | 課題の説明の 1 行目（全体は `title`。説明の無い課題では描かない） |
 | `reflection-stage-image` / `reflection-program-image` | img | ステージの画像・プログラムの画像（プログラムの画像は、大きさが決まるまで `data-sized="false"` で隠れている） |
