@@ -534,6 +534,49 @@
         padding-inline: 5.25rem 3.25rem;
         line-height: 1.15;
     }
+
+    /*
+     * 左が「もどる」だけのフルスクリーンのモーダル（コスチュームなどを選ぶ画面）の見出しは、「もどる」（ひらがなで 87px）の
+     * 右から始める。右には、余った幅を同じ幅まで取る空き（::after）を置いて中央にそろえる。足りないときは空きが狭くなって
+     * 見出しが右へ寄り、それでも長ければ折り返す（空きを縮める形にすると、見出しも少し縮んで最後の 1 文字が折り返す）。
+     * 右にチェックやボタンを置く画面（拡張機能・甲子園の AI）は、自分の見出しの決まりを持つので、子の数（見出しと
+     * 「もどる」の 2 つ）で外す。日本語モードの拡張機能の画面はチェックが無いので当たるが、見出しの幅は自分の決まりの
+     * まま中央に置かれ、見た目は変わらない。
+     */
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_full-screen']
+            [class*='modal_header-item-title']:first-child:nth-last-child(2)
+    ) {
+        flex-basis: 0;
+        min-width: 0;
+        padding-inline: 6rem 0;
+        line-height: 1.15;
+        text-align: center;
+    }
+
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_full-screen']
+            [class*='modal_header-item-title']:first-child:nth-last-child(2)::after
+    ) {
+        content: '';
+        flex: 1 0 0;
+        min-width: 0.5rem;
+        max-width: 6rem;
+    }
+}
+
+/* 幅 320px では、長い機器の名前が 1rem だと 3 行になり、ヘッダー（50px）からはみ出す。3 行でも収まる大きさにする */
+@media (max-width: 359px) {
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_modal-content']
+            [class*='modal_header-item-help']
+            + [class*='modal_header-item-title']
+    ) {
+        font-size: 0.875rem;
+    }
 }
 
 /*

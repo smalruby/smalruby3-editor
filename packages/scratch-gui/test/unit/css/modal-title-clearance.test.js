@@ -101,7 +101,7 @@ describe('the header of a modal on a phone', () => {
         const rules = rulesOf('mobile-gui/mobile-gui.css', (selector) =>
             /modal_header-item-help'\]\s*\+\s*\[class\*='modal_header-item-title'\]/.test(selector),
         );
-        expect(rules.map(({ media }) => media)).toEqual(['(max-width: 743px)']);
+        expect(rules.map(({ media }) => media)).toEqual(['(max-width: 743px)', '(max-width: 359px)']);
         const { declarations } = rules[0];
         // Fills the header and wraps, instead of growing to the length of the title
         expect(declarations).toMatchObject({ 'flex-basis': '0', 'min-width': '0' });
@@ -110,6 +110,49 @@ describe('the header of a modal on a phone', () => {
         expect(start + (80 - 76)).toBeGreaterThanOrEqual(80);
         // The close button (28px), its ring (2px) and the padding (16px)
         expect(end).toBeGreaterThanOrEqual(28 + 2 + 16);
+    });
+
+    test('keeps three lines of a long device name inside the header on the narrowest screens', () => {
+        const [wide, narrow] = rulesOf('mobile-gui/mobile-gui.css', (selector) =>
+            /modal_header-item-help'\]\s*\+\s*\[class\*='modal_header-item-title'\]/.test(selector),
+        );
+        const fontSize = parseFloat(narrow.declarations['font-size']) * 16;
+        // The header is 50px high ($library-header-height)
+        expect(3 * fontSize * parseFloat(wide.declarations['line-height'])).toBeLessThanOrEqual(50);
+        // Still larger than the words of the help button (12px)
+        expect(fontSize).toBeGreaterThan(12);
+    });
+
+    describe('that fills the screen and has only the back button (the libraries)', () => {
+        const titleRules = (end) =>
+            rulesOf(
+                'mobile-gui/mobile-gui.css',
+                (selector) =>
+                    selector.includes(" [class*='modal_full-screen']") &&
+                    selector.replace(/\s*\)$/, '').endsWith(end),
+            );
+        // Without the help button before it and the actions after it, such as the extension library
+        const TITLE = "[class*='modal_header-item-title']:first-child:nth-last-child(2)";
+
+        test('starts the title after the back button and wraps it, only on a narrow screen', () => {
+            const rules = titleRules(TITLE);
+            expect(rules.map(({ media }) => media)).toEqual(['(max-width: 743px)']);
+            const { declarations } = rules[0];
+            expect(declarations).toMatchObject({ 'flex-basis': '0', 'min-width': '0' });
+            // The back button in hiragana (もどる) ends at 87px
+            expect(parseFloat(declarations['padding-inline'].split(' ')[0]) * 16).toBeGreaterThan(87);
+        });
+
+        test('keeps the title in the center while it fits, and gives up the space on the right first', () => {
+            const [title] = titleRules(TITLE);
+            const [space] = titleRules(`${TITLE}::after`);
+            const [start, end] = title.declarations['padding-inline'].split(' ');
+            expect(parseFloat(end)).toBe(0);
+            // The space takes only what the title leaves, up to the same width as on the left. A space that
+            // shrinks instead takes a little of the title too, and wraps its last character.
+            expect(space.declarations.flex).toBe('1 0 0');
+            expect(space.declarations['max-width']).toBe(start);
+        });
     });
 });
 

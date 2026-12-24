@@ -138,7 +138,7 @@
 |---|---|---|
 | `library/library.jsx`・`containers/extension-library.jsx` | 拡張機能のライブラリのヘッダーの右に「すべての拡張機能を表示」のチェック（`headerActions`。スモウルビーの拡張機能の絞り込み） | ヘッダーの右に白い文字のチェックが出る（見本 `0303` にも写る） |
 | `library/library.jsx`・`containers/extension-library.jsx`・`containers/extension-library.css` | 幅 743px までは、見出し（`headerTitle`・0.875rem）とチェックの言葉を語の区切りで折り返す | 縦のスマホで「戻る」・見出し・チェックが重ならない。744px からは上流と同じ 1 行 |
-| `mobile-gui/mobile-gui.css` | 幅 743px までのスマホの画面では、×の透明な箱（`.header-item-close`・20rem）がタップを受けず、×だけが受ける。見出し（機器の画像と名前）は「ヘルプ」と×のあいだに置き、長い名前（LEGO MINDSTORMS EV3 など）は折り返す | 縦のスマホで、見出しが「ヘルプ」と×に重ならず、「ヘルプ」が押せる。744px からは上流と同じ 1 行 |
+| `mobile-gui/mobile-gui.css` | 幅 743px までのスマホの画面では、×の透明な箱（`.header-item-close`・20rem）がタップを受けず、×だけが受ける。見出し（機器の画像と名前）は「ヘルプ」と×のあいだに置き、長い名前（LEGO MINDSTORMS EV3 など）は折り返す。幅 359px までは 0.875rem にして、3 行でもヘッダー（50px）に収める | 縦のスマホで、見出しが「ヘルプ」と×に重ならず、「ヘルプ」が押せる。744px からは上流と同じ 1 行 |
 | `lib/libraries/extensions/` | スモウルビーの拡張機能（甲子園・micro:bit More・メッシュ・smalrubot など）のカード | カードの中身だけ。部品の値は変わらない |
 | `connection-modal/*.jsx`（マーカー付き） | メッシュの接続（`mesh-v2-*`）・smalrubot S1 の接続（`smalrubot-s1-*`）の手順、ネットワークの制限の見つけ方、機器の名前のラベル | 独自の手順の画面。上流の手順の値は変わらない |
 | `connection-modal/connection-modal.css`（マーカー付き） | ネットワークの制限の表示（`.network-info`・`.copy-button` の紫の主ボタン）、メッシュのひらがなの名前さがし（`.hiragana-*`）、メッシュのヘッダーの題（太字 1.2rem） | 独自の手順だけ |
