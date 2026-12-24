@@ -246,7 +246,8 @@ export default {
     'gui.textbookLayout.resetConfirm':
         '表示の設定をリセットしますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
     'gui.textbookLayout.resetAll': 'すべての設定と記録をリセット...',
-    'gui.resetAll.title': 'すべての設定と記録をリセットしますか？',
+    // \u200B: 縦の細いスマホで見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    'gui.resetAll.title': 'すべての設定と記録を\u200Bリセットしますか？',
     'gui.resetAll.keepsProjects': '保存した作品は消えません。',
     'gui.resetAll.removes': 'この端末に残っている、次のものが消えます。元には戻せません。',
     'gui.resetAll.display': '表示の設定（言語・色・ルビーのバージョン・ステージの大きさ・便利な機能など）',

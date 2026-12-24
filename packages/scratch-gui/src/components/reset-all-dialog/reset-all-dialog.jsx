@@ -164,7 +164,13 @@ const ResetAllDialog = ({
     return (
         <Modal
             className={styles.modalContent}
-            contentLabel={intl.formatMessage(messages.title)}
+            // 折り返しの目印（U+200B）は見た目のためのものなので、読み上げの名前には入れない
+            contentLabel={intl.formatMessage(messages.title).replace(/\u200B/g, '')}
+            headerTitle={
+                <span className={styles.title}>
+                    <FormattedMessage {...messages.title} />
+                </span>
+            }
             id="resetAllDialog"
             onRequestClose={handleClose}
         >

@@ -8,13 +8,16 @@ import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/containers/modal.jsx', () => ({
     __esModule: true,
-    default: ({ children, contentLabel, onRequestClose }) => (
+    default: ({ children, contentLabel, headerTitle, onRequestClose }) => (
         <div aria-label={contentLabel} role="dialog">
             <button data-testid="modal-close" type="button" onClick={onRequestClose} />
+            <div data-testid="modal-title">{headerTitle}</div>
             {children}
         </div>
     ),
 }));
+
+jest.mock('../../../src/components/reset-all-dialog/reset-all-dialog.css', () => ({ title: 'title' }));
 
 const none = { challengeCount: 0, joined: null, teacherLogin: false, overallGrade: false };
 
@@ -32,6 +35,21 @@ describe('ResetAllDialog', () => {
         expect(view.getByTestId('reset-all-dialog').querySelector('p').textContent).toMatch(/saved are not deleted/);
         expect(items(view)).toHaveLength(2);
     });
+
+    test.each([
+        ['en', en, ['Reset all settings and records?']],
+        ['ja', ja, ['すべての設定と記録を', 'リセットしますか？']],
+        ['ja-Hira', jaHira, ['すべてのせっていときろくを', 'リセットしますか？']],
+    ])(
+        'the title in %s can wrap between the phrases, and names the dialog without the marks',
+        (locale, messages, phrases) => {
+            const view = renderDialog({}, { locale, messages });
+            const title = view.getByTestId('modal-title').firstElementChild;
+            expect(title.className).toBe('title');
+            expect(title.textContent.split('\u200B')).toEqual(phrases);
+            expect(view.getByRole('dialog').getAttribute('aria-label')).toBe(phrases.join(''));
+        },
+    );
 
     test('lists the lessons, the class and what the teacher keeps here', () => {
         const view = renderDialog({
