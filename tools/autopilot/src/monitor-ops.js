@@ -45,6 +45,8 @@ const MONITOR_OPERATIONS = [
     { op: 'force-resume', label: '強制再開する', background: false },
     { op: 'scheduler', label: '並列の上限を変える', background: false },
     { op: 'blocked/answer', label: '止まっている worker に答える', background: false },
+    { op: 'tasks', label: 'タスクを作る', background: false },
+    { op: 'tasks/go', label: 'タスクを実行してよいと答える', background: false },
     { op: 'learnings/pr', label: '学びの PR を作る', background: false },
     { op: 'learnings/check', label: '学びの PR を確かめる', background: false },
     { op: 'failures/dismiss', label: '失敗を片づける', background: false },

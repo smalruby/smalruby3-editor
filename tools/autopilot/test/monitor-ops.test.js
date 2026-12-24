@@ -491,7 +491,7 @@ test('delegateMany: 子の 403（合言葉が古い）も、ふつうの操作�
 
 test('学びの PR の確かめ・作成の断り（200 で error）は失敗の一覧に載らないので、「一覧で見る」を付けない（#3202）', async () => {
     const start = MONITOR_HTML.indexOf("document.getElementById('lt-learn-btn').onclick");
-    const end = MONITOR_HTML.indexOf("ltRefresh(); setInterval(ltRefresh", start);
+    const end = MONITOR_HTML.indexOf("document.getElementById('lt-task-form').onsubmit", start);
     assert.ok(start > 0 && end > start);
     for (const [action, text] of [
         ['merge', '学びの PR を確かめられませんでした: CI が通っていません'],

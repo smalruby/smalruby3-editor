@@ -539,7 +539,7 @@ test('確かめ直し: 確かめ直しを待つ Issue と次の日を控え、/t
         { issue: 4266, title: 'tar', status: 'Icebox', at: '2026-12-26', attempt: 1, what: 'npm' },
         { issue: 4269, title: '先のもの', status: 'Backlog', at: '2027-01-10', attempt: 0, what: null },
     ]);
-    assert.deepEqual(Object.keys(LT.tasksResponse(ctx.cfg, ctx.state)).sort(), ['issues', 'rechecks']);
+    assert.deepEqual(Object.keys(LT.tasksResponse(ctx.cfg, ctx.state)).sort(), ['issues', 'issuesReady', 'rechecks']);
 });
 
 test('確かめ直し: Kind=Task の Issue は確かめず、Status も書かない（#4642）', async () => {

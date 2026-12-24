@@ -250,8 +250,8 @@ worker を起こす・Project のフィールドを書く経路も外す（判�
   Issue を Blocked にするとき、Issue が閉じたあとに Status を Close にそろえるとき（#18）、人間がモニターで
   答え・コンフリクトの解消・優先度の ▲▼ を押したときだけ。
 - 人間が手で流す CLI（`autopilot <phase> <issue>`）は Kind を見ないので、Kind=Task の Issue には使わない。
-- 🙋 付きの Kind=Task は、モニターで「人間の作業」に出る（`humanWaitReason` の `hand`）。モニターにゴーサインのボタンはまだ無いので、
-  人間は GitHub で 🙋 を外す。先の Issue やリリースを待つもの（⏳・`🚀 after-release`）は、ほかと同じく依存待ち。
+- 🙋 付きの Kind=Task は、モニターで「人間の作業」に出る（`humanWaitReason` の `hand`）。ゴーサインは「🗓 タスク」の「実行してよい」か、
+  GitHub で 🙋 を外すこと。先の Issue やリリースを待つもの（⏳・`🚀 after-release`）は、ほかと同じく依存待ち。
 
 #### タスクの実行（#4644）
 

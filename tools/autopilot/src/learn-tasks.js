@@ -15,6 +15,7 @@
  */
 
 const fs = require('fs');
+const { StringDecoder } = require('string_decoder');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
@@ -454,6 +455,8 @@ function tasksResponse(cfg, state) {
         // Kind=Task の Issue（#4644）。task-issues-io.js が tick で読んだ控えから作る（ここでは GitHub に触らない）
         issues: [...((s.taskIssues && s.taskIssues.facts.values()) || [])]
             .map((f) => TI.taskIssueRow(f, { running: s.taskRuns.has(TI.taskRunKey(f.issue)) })),
+        // 起動して最初の tick が済むまで、`issues` の空は「無い」を意味しない（#4647）
+        issuesReady: Boolean(s.taskIssues && s.taskIssues.ready),
     };
 }
 
@@ -833,8 +836,10 @@ function runningWorkers(state) {
 // ---------------------------------------------------------------- HTTP
 
 function readBody(req, cb) {
+    // 日本語の 1 文字の途中で分かれて届いても、文字化けさせない（タスクの Issue の本文になる・#4647）
+    const utf8 = new StringDecoder('utf8');
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 60_000) req.destroy(); });
+    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > 60_000) req.destroy(); });
     req.on('end', () => {
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return cb(null); }
@@ -844,6 +849,7 @@ function readBody(req, cb) {
 
 /**
  * `/learnings*` と `/tasks*` を受ける。受けたら true（daemon の startHttp は先頭でこれを呼ぶ）。
+ * タスクの Issue の操作（`POST /tasks`・`POST /tasks/go`）は、先に task-issues-io.js が受ける（#4647）。
  * @param {object} ctx { cfg, state, log, send, capture, deps }
  */
 function handleLearnTasksHttp(req, res, url, ctx) {
@@ -905,6 +911,7 @@ module.exports = {
     runDetachedWorker,
     alignToDevelop,
     learnTasksState: lt,
+    readBody,
     DEFAULT_TASK_CONCURRENCY,
     runningWorkers,
     handleLearnTasksHttp,
