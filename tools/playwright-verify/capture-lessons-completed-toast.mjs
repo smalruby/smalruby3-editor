@@ -8,6 +8,9 @@
 //   DOCS_SHOTS=1 node capture-lessons-completed-toast.mjs     # + docs/lessons/screenshots
 //   ONLY=0101,0104 node capture-lessons-completed-toast.mjs   # only some of them
 //   BASE=http://localhost:8611 node capture-lessons-completed-toast.mjs
+//
+// DOCS_SHOTS=1 needs a dev server started with BUG_REPORT_API_ENDPOINT (any value, e.g. http://localhost:8601/stub: it is
+// not called). Without it the「不具合を報告」link, which students see, is missing from the screen.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -326,6 +329,9 @@ const solveFromHint = async (page) => {
 
 // Save the screen to SHOT_DIR, and to the docs too with DOCS_SHOTS=1.
 const takeShot = async (page, file) => {
+    if (DOCS_SHOTS && !(await page.locator('[data-testid="bug-report-link"]').count())) {
+        throw new Error('no「不具合を報告」link: start the dev server with BUG_REPORT_API_ENDPOINT');
+    }
     await page.screenshot({ path: resolve(SHOT_DIR, file) });
     if (DOCS_SHOTS) await page.screenshot({ path: resolve(DOCS_DIR, file) });
 };
