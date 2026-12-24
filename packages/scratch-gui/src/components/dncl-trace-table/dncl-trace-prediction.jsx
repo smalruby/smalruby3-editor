@@ -101,13 +101,59 @@ const messages = defineMessages({
     runNote: {
         id: 'gui.dnclTracePrediction.runNote',
         defaultMessage: 'Press ▶ Run on the toolbar. When the program has run, compare.',
-        description: 'Text of the step to run',
+        description: 'Text of the step to run before the run, when there is a table to predict',
+    },
+    runNoteNoPrediction: {
+        id: 'gui.dnclTracePrediction.runNoteNoPrediction',
+        defaultMessage: 'Press ▶ Run on the toolbar. To predict first, make the table to predict in ①.',
+        description: 'Text of the step to run before the run, when there is no table to predict',
+    },
+    runNoteRunning: {
+        id: 'gui.dnclTracePrediction.runNoteRunning',
+        defaultMessage: 'The program is running. When it ends, compare.',
+        description: 'Text of the step to run while the program runs, when there is a table to predict',
+    },
+    runNoteRunningNoPrediction: {
+        id: 'gui.dnclTracePrediction.runNoteRunningNoPrediction',
+        defaultMessage: 'The program is running.',
+        description: 'Text of the step to run while the program runs, when there is no table to predict',
+    },
+    runNoteAsking: {
+        id: 'gui.dnclTracePrediction.runNoteAsking',
+        defaultMessage: 'The program waits for an input. Type a value in the console.',
+        description: 'Text of the step to run while the program waits for an input',
     },
     runNoteStepping: {
         id: 'gui.dnclTracePrediction.runNoteStepping',
         defaultMessage:
             'Press “Step one line” to run one line at a time, or “To the end” to run the rest. When it ends, compare.',
-        description: 'Text of the step to run while the program, run one line at a time, waits after a line',
+        description:
+            'Text of the step to run while the program, run one line at a time, waits after a line, when there is a table to predict',
+    },
+    runNoteSteppingNoPrediction: {
+        id: 'gui.dnclTracePrediction.runNoteSteppingNoPrediction',
+        defaultMessage: 'Press “Step one line” to run one line at a time, or “To the end” to run the rest.',
+        description:
+            'Text of the step to run while the program, run one line at a time, waits after a line, when there is no table to predict',
+    },
+    runNoteRan: {
+        id: 'gui.dnclTracePrediction.runNoteRan',
+        defaultMessage:
+            'This is the result of the run. Press “Compare with my prediction” to compare. To run it again, press ▶ Run.',
+        description: 'Text of the step to run after the run, when there is a table to predict',
+    },
+    runNoteRanNoPrediction: {
+        id: 'gui.dnclTracePrediction.runNoteRanNoPrediction',
+        defaultMessage:
+            'This is the result of the run. To compare it with a prediction, make the table to predict in ①.',
+        description: 'Text of the step to run after the run, when there is no table to predict',
+    },
+    runNoteRanNothing: {
+        id: 'gui.dnclTracePrediction.runNoteRanNothing',
+        defaultMessage:
+            'The program ran, but there is no value to compare. Look at the program again, and press ▶ Run.',
+        description:
+            'Text of the step to run after a run that changed and showed nothing, when there is a table to predict',
     },
     toCompare: {
         id: 'gui.dnclTracePrediction.toCompare',
@@ -213,12 +259,35 @@ const isFilled = (prediction) =>
     !!prediction &&
     prediction.rows.some((row) => Object.values(row.cells).some((value) => String(value).trim() !== ''));
 
+/**
+ * The text of ② 実行する: what the program does now, and what to do next. Without a table to
+ * predict it does not tell of comparing.
+ * @param {object} state - The state of the panel.
+ * @param {boolean} state.hasPrediction - Whether a table to predict was made.
+ * @param {?object} state.trace - The trace table of the run (`{table, stale, running}`).
+ * @param {boolean} state.stepping - Whether the program waits after a line.
+ * @param {boolean} state.asking - Whether a program waits for an input.
+ * @returns {object} The message.
+ */
+const runNoteOf = ({ hasPrediction, trace, stepping, asking }) => {
+    if (trace && trace.running) {
+        // Also a line run by 「1 行進める」 waits for its input: the buttons to step do nothing then.
+        if (asking) return messages.runNoteAsking;
+        if (stepping) return hasPrediction ? messages.runNoteStepping : messages.runNoteSteppingNoPrediction;
+        return hasPrediction ? messages.runNoteRunning : messages.runNoteRunningNoPrediction;
+    }
+    if (!trace || trace.stale) return hasPrediction ? messages.runNote : messages.runNoteNoPrediction;
+    if (!hasPrediction) return messages.runNoteRanNoPrediction;
+    return trace.table.rows.length > 0 ? messages.runNoteRan : messages.runNoteRanNothing;
+};
+
 const DnclTracePrediction = ({
     phase,
     prediction,
     trace,
     pickedRow,
     stepping,
+    asking,
     onChange,
     onMake,
     onPhase,
@@ -532,7 +601,7 @@ const DnclTracePrediction = ({
         pane = (
             <>
                 <p className={styles.note} data-testid="dncl-trace-run-note">
-                    {intl.formatMessage(stepping ? messages.runNoteStepping : messages.runNote)}
+                    {intl.formatMessage(runNoteOf({ hasPrediction: !!prediction, trace, stepping, asking }))}
                 </p>
                 <DnclTraceTable trace={trace} pickedRow={pickedRow} onPickLine={onPickLine} embedded />
                 {prediction && (
@@ -627,10 +696,14 @@ DnclTracePrediction.propTypes = {
     trace: PropTypes.shape({
         table: PropTypes.object,
         stale: PropTypes.bool,
+        // The program goes on (it runs, or waits after a line or for an input).
+        running: PropTypes.bool,
     }),
     pickedRow: PropTypes.number,
     // The program run one line at a time waits after a line (「1 行進める」「最後まで」).
     stepping: PropTypes.bool,
+    // A program waits for an input (`useRuntimeAsking`).
+    asking: PropTypes.bool,
     onChange: PropTypes.func.isRequired,
     onMake: PropTypes.func.isRequired,
     onPhase: PropTypes.func.isRequired,

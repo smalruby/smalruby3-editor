@@ -3,6 +3,9 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import DnclTracePrediction from '../../../src/components/dncl-trace-table/dncl-trace-prediction.jsx';
 import { initialPredictionRows, predictionShape } from '../../../src/lib/dncl/dncl-trace-prediction';
+import en from '../../../src/locales/en';
+import ja from '../../../src/locales/ja';
+import jaHira from '../../../src/locales/ja-Hira';
 
 const LINES = ['x = 1', 'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '｜ x = x * 2', '⎿ 表示する(x)'];
 
@@ -122,27 +125,108 @@ describe('DnclTracePrediction', () => {
         expect(screen.getByTestId('dncl-trace-decided').textContent).toContain('(03)');
     });
 
-    test('the step to run tells to press ▶ Run, or the buttons to step while the run waits after a line', () => {
-        const { rerender } = renderIt({ phase: 'run', prediction: prediction(), trace: null });
-        expect(screen.getByTestId('dncl-trace-run-note').textContent).toContain('▶ Run');
-        rerender(
-            <IntlProvider locale="en">
-                <DnclTracePrediction
-                    phase="run"
-                    prediction={prediction()}
-                    trace={null}
-                    stepping
-                    onChange={jest.fn()}
-                    onMake={jest.fn()}
-                    onPhase={jest.fn()}
-                    onPickLine={jest.fn()}
-                />
-            </IntlProvider>,
-        );
-        const note = screen.getByTestId('dncl-trace-run-note').textContent;
-        expect(note).toContain('Step one line');
-        expect(note).toContain('To the end');
-        expect(note).not.toContain('▶ Run');
+    describe('the text of the step to run follows the run and the prediction', () => {
+        const EMPTY = { ...TABLE, rows: [] };
+        const noteOf = (props) => {
+            const { unmount } = renderIt({ phase: 'run', ...props });
+            const note = screen.getByTestId('dncl-trace-run-note').textContent;
+            unmount();
+            return note;
+        };
+        const both = (props) => [
+            noteOf({ prediction: prediction(), ...props }),
+            noteOf({ prediction: null, ...props }),
+        ];
+
+        test('before the run: press ▶ Run', () => {
+            const [withPrediction, without] = both({ trace: null });
+            expect(withPrediction).toContain('▶ Run');
+            expect(withPrediction).toContain('compare');
+            expect(without).toContain('▶ Run');
+        });
+
+        test('after the program was changed: press ▶ Run again', () => {
+            for (const note of both({ trace: { table: TABLE, stale: true, running: false } })) {
+                expect(note).toContain('Press ▶ Run');
+            }
+        });
+
+        test.each([
+            ['no row yet', EMPTY, false],
+            ['some rows', TABLE, false],
+            ['the program changed meanwhile', TABLE, true],
+        ])('while the program runs (%s): it runs, ▶ is not to be pressed', (_name, table, stale) => {
+            for (const note of both({ trace: { table, stale, running: true } })) {
+                expect(note).toContain('running');
+                expect(note).not.toContain('▶');
+            }
+        });
+
+        test('while the program waits for an input, also stepped one line at a time: type it in the console', () => {
+            for (const stepping of [false, true]) {
+                for (const note of both({
+                    trace: { table: EMPTY, stale: false, running: true },
+                    stepping,
+                    asking: true,
+                })) {
+                    expect(note).toContain('console');
+                    expect(note).not.toContain('▶');
+                    expect(note).not.toContain('Step one line');
+                }
+            }
+        });
+
+        test('while the run waits after a line: the buttons to step', () => {
+            for (const note of both({ trace: { table: TABLE, stale: false, running: true }, stepping: true })) {
+                expect(note).toContain('Step one line');
+                expect(note).toContain('To the end');
+                expect(note).not.toContain('▶ Run');
+            }
+        });
+
+        test('after the run: compare it, or make a table to predict when there is none', () => {
+            const [withPrediction, without] = both({ trace: { table: TABLE, stale: false, running: false } });
+            expect(withPrediction).toContain('Compare with my prediction');
+            expect(without).toContain('result of the run');
+            expect(without).toContain('make the table to predict');
+            expect(without).not.toContain('▶');
+        });
+
+        test('after a run that changed and showed nothing: there is nothing to compare', () => {
+            const [withPrediction] = both({ trace: { table: EMPTY, stale: false, running: false } });
+            expect(withPrediction).toContain('no value to compare');
+            expect(withPrediction).not.toContain('Compare with my prediction');
+        });
+
+        test('an input asked for while the Japanese program does not run (another sprite) changes nothing', () => {
+            const trace = { table: TABLE, stale: false, running: false };
+            expect(both({ trace, asking: true })).toEqual(both({ trace }));
+        });
+
+        test('without a prediction, no text tells that the run is compared next', () => {
+            const running = { table: TABLE, stale: false, running: true };
+            const notes = [
+                { trace: null },
+                { trace: { ...running, table: EMPTY } },
+                { trace: running },
+                { trace: running, asking: true },
+                { trace: running, stepping: true },
+                { trace: { ...running, running: false } },
+                { trace: { ...running, table: EMPTY, running: false } },
+                { trace: { ...running, running: false, stale: true } },
+            ].map((props) => noteOf({ prediction: null, ...props }));
+            for (const note of notes) expect(note).not.toMatch(/, compare\.|Compare with/);
+        });
+    });
+
+    test('the texts of the step to run are in the three languages', () => {
+        const ids = Object.keys(en).filter((id) => id.startsWith('gui.dnclTracePrediction.runNote'));
+        expect(ids).toHaveLength(10);
+        for (const locale of [ja, jaHira]) {
+            for (const id of ids) expect(locale[id]).toEqual(expect.any(String));
+            const withoutPrediction = ids.filter((id) => id.endsWith('NoPrediction'));
+            for (const id of withoutPrediction) expect(locale[id]).not.toMatch(/照らし合わせます|てらしあわせます/);
+        }
     });
 
     test('from the step to fix, goes back to predict or to run again', () => {

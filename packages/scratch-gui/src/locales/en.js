@@ -2267,8 +2267,21 @@ export default {
     'gui.dnclTracePrediction.removeRow': '− Row',
     'gui.dnclTracePrediction.toRun': 'Next: run it',
     'gui.dnclTracePrediction.runNote': 'Press ▶ Run on the toolbar. When the program has run, compare.',
+    'gui.dnclTracePrediction.runNoteNoPrediction':
+        'Press ▶ Run on the toolbar. To predict first, make the table to predict in ①.',
+    'gui.dnclTracePrediction.runNoteRunning': 'The program is running. When it ends, compare.',
+    'gui.dnclTracePrediction.runNoteRunningNoPrediction': 'The program is running.',
+    'gui.dnclTracePrediction.runNoteAsking': 'The program waits for an input. Type a value in the console.',
     'gui.dnclTracePrediction.runNoteStepping':
         'Press “Step one line” to run one line at a time, or “To the end” to run the rest. When it ends, compare.',
+    'gui.dnclTracePrediction.runNoteSteppingNoPrediction':
+        'Press “Step one line” to run one line at a time, or “To the end” to run the rest.',
+    'gui.dnclTracePrediction.runNoteRan':
+        'This is the result of the run. Press “Compare with my prediction” to compare. To run it again, press ▶ Run.',
+    'gui.dnclTracePrediction.runNoteRanNoPrediction':
+        'This is the result of the run. To compare it with a prediction, make the table to predict in ①.',
+    'gui.dnclTracePrediction.runNoteRanNothing':
+        'The program ran, but there is no value to compare. Look at the program again, and press ▶ Run.',
     'gui.dnclTracePrediction.toCompare': 'Compare with my prediction',
     'gui.dnclTracePrediction.noPrediction': 'There is no prediction yet. Make the table to predict first.',
     'gui.dnclTracePrediction.notRunYet': 'Run the program first, then compare.',

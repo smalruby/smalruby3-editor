@@ -78,6 +78,7 @@ import {
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
+import { useRuntimeAsking } from '../lib/dncl/use-runtime-asking';
 import downloadBlob from '../lib/download-blob';
 import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
@@ -362,6 +363,8 @@ const RubyTab = (props) => {
     const [dnclTrace, setDnclTrace] = useState(null);
     // Where the Japanese program stepped one line at a time waits (docs/dncl/design.md の「1 行ずつ進める」).
     const [dnclStep, setDnclStep] = useState(null);
+    // Whether the program waits for an input, for the text of ② 実行する.
+    const programAsking = useRuntimeAsking(vm);
     const [tracePickedRow, setTracePickedRow] = useState(null);
     // 予想する → 実行する → 照らし合わせる → 直す over the trace table (docs/dncl/design.md の
     // 「予想 → 実行 → 照らし合わせ → 直す」): the step now, and the table the learner predicted.
@@ -2149,18 +2152,25 @@ const RubyTab = (props) => {
             getIntl: () => intlRef.current,
             isActive: () => dnclModeRef.current,
         });
+        // The table told last (see onTraceChange).
+        let lastTable = null;
         runCountsRef.current = new DnclRunCounts({
             vm,
             getEditor: () => editorRef.current,
             isActive: () => dnclModeRef.current,
             onTraceChange: (trace) => {
                 setDnclTrace(trace);
-                // A run after a prediction goes on to comparing it; a run without one shows its table.
-                // A run stepped one line at a time shows its table growing: it is compared at its end.
-                const stepping = !!(runCountsRef.current && runCountsRef.current.stepping);
-                if (trace && !trace.stale && trace.table.rows.length > 0) {
+                const table = trace ? trace.table : null;
+                // The table kept while its run ended (outside the Japanese tab) is not a new result.
+                const isNewTable = table !== lastTable;
+                lastTable = table;
+                // A run after a prediction goes on to comparing it when it ends (until then its table
+                // is shown growing); a run without one shows its table.
+                const view = runCountsRef.current;
+                if (isNewTable && table && !trace.stale && table.rows.length > 0) {
+                    const goesOn = trace.running || !!(view && view.stepping);
                     const hasPrediction = !!tracePredictionRef.current;
-                    if (!(stepping && hasPrediction)) setTracePhase((phase) => phaseAfterRun(phase, hasPrediction));
+                    setTracePhase((phase) => phaseAfterRun(phase, hasPrediction, goesOn));
                 }
                 // A new run, an edit or a stop takes the light of the picked row away.
                 if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
@@ -3149,6 +3159,7 @@ const RubyTab = (props) => {
                             trace={dnclTrace}
                             pickedRow={tracePickedRow}
                             stepping={!!dnclStep}
+                            asking={programAsking}
                             onChange={setTracePrediction}
                             onMake={handleMakeTracePrediction}
                             onPhase={setTracePhase}

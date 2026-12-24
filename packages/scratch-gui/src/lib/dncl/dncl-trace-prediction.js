@@ -256,13 +256,14 @@ const comparePrediction = (shape, rows, table) => {
  * The step after a run told its trace table. With a prediction, a run made in ② 実行する goes on
  * to ③ 照らし合わせる. Without one, a run made in ① 予想する goes on to ② 実行する, where the
  * trace table of the run is shown (the learner who only runs the program sees its table, as before
- * the steps were added).
+ * the steps were added). A run that goes on is not compared yet: its table is not finished.
  * @param {string} phase - The step now (`predict`, `run`, `compare` or `fix`).
  * @param {boolean} hasPrediction - Whether a table to predict was made.
+ * @param {boolean} [goesOn] - Whether the run goes on (it runs, or waits for an input or after a line).
  * @returns {string} The step after the run.
  */
-const phaseAfterRun = (phase, hasPrediction) => {
-    if (hasPrediction) return phase === 'run' ? 'compare' : phase;
+const phaseAfterRun = (phase, hasPrediction, goesOn = false) => {
+    if (hasPrediction) return phase === 'run' && !goesOn ? 'compare' : phase;
     return phase === 'predict' ? 'run' : phase;
 };
 
