@@ -80,6 +80,9 @@ import LessonGoalWatcher from '../../containers/lesson-goal-watcher.jsx';
 // === Smalruby: Start of backpack contents watcher ===
 import BackpackContentsWatcher from '../../containers/backpack-contents-watcher.jsx';
 // === Smalruby: End of backpack contents watcher ===
+// === Smalruby: Start of reset all dialog ===
+import ResetAllDialog from '../../containers/reset-all-dialog.jsx';
+// === Smalruby: End of reset all dialog ===
 // === Smalruby: Start of studuino practice board ===
 import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx';
 // === Smalruby: End of studuino practice board ===
@@ -671,6 +674,10 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of backpack contents watcher === */}
                     <BackpackContentsWatcher />
                     {/* === Smalruby: End of backpack contents watcher === */}
+                    {/* === Smalruby: Start of reset all dialog === */}
+                    {/* 「すべての設定と記録をリセット」の確かめの画面（開いているときだけ描く） */}
+                    <ResetAllDialog />
+                    {/* === Smalruby: End of reset all dialog === */}
                     {/* === Smalruby: Start of block activity diagram === */}
                     <BlockActivityDiagram />
                     {/* === Smalruby: End of block activity diagram === */}

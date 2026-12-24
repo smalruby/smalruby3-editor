@@ -2,7 +2,9 @@ import { fireEvent } from '@testing-library/react';
 import React from 'react';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import TextbookSettingsItems, { TextbookJoinItem } from '../../../src/components/menu-bar/textbook-settings-items.jsx';
+import TextbookSettingsItems, {
+    TextbookJoinItem,
+} from '../../../src/components/menu-bar/textbook-settings-items.jsx';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/lib/classroom-api', () => ({
@@ -17,10 +19,13 @@ jest.mock('../../../src/components/menu-bar/menu-bar.css', () => ({ disabled: 'd
 const buildStore = (textbookLayout) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en', messagesByLocale: { en: {}, ja: {} } },
-        scratchGui: { textbookLayout },
+        scratchGui: { textbookLayout, menus: {} },
     });
 
-const renderItems = (textbookLayout = { handyFeatures: false, classroomUsed: false }, Items = TextbookSettingsItems) => {
+const renderItems = (
+    textbookLayout = { handyFeatures: false, classroomUsed: false },
+    Items = TextbookSettingsItems,
+) => {
     const store = buildStore(textbookLayout);
     const onRequestClose = jest.fn();
     // The settings button around the menu toggles it on click (settings-menu.jsx)
@@ -44,7 +49,10 @@ describe('TextbookSettingsItems', () => {
     test('turns the handy features on', () => {
         const { container, store, onRequestClose } = renderItems();
         fireEvent.click(byTestId(container, 'settings-handy-features'));
-        expect(store.getActions()).toContainEqual({ type: 'scratch-gui/textbook-layout/SET_HANDY_FEATURES', on: true });
+        expect(store.getActions()).toContainEqual({
+            type: 'scratch-gui/textbook-layout/SET_HANDY_FEATURES',
+            on: true,
+        });
         expect(onRequestClose).toHaveBeenCalled();
     });
 
@@ -80,9 +88,30 @@ describe('TextbookSettingsItems', () => {
         expect(types()).toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
     });
 
+    test('holds the two resets in one submenu that opens on click', () => {
+        const { container, types, onRequestClose, onClickSettingsButton } = renderItems();
+        const parent = byTestId(container, 'settings-reset');
+        const submenu = parent.closest('li').querySelector('ul');
+        expect(submenu.contains(byTestId(container, 'settings-reset-display'))).toBe(true);
+        expect(submenu.contains(byTestId(container, 'settings-reset-all'))).toBe(true);
+        fireEvent.click(parent);
+        expect(types()).toEqual(['scratch-gui/menus/OPEN_MENU']);
+        expect(onRequestClose).not.toHaveBeenCalled();
+        expect(onClickSettingsButton).not.toHaveBeenCalled();
+    });
+
+    test('opens the dialog that asks before resetting everything', () => {
+        const confirm = jest.spyOn(window, 'confirm');
+        const { container, store, onRequestClose } = renderItems();
+        fireEvent.click(byTestId(container, 'settings-reset-all'));
+        expect(store.getActions()).toEqual([{ type: 'scratch-gui/textbook-layout/SET_RESET_ALL_OPEN', open: true }]);
+        expect(onRequestClose).toHaveBeenCalled();
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
     test('marks nothing as disabled while the backpack is empty', () => {
         const { container } = renderItems({ handyFeatures: true, classroomUsed: true });
-        ['settings-handy-features', 'settings-reset-display'].forEach((id) => {
+        ['settings-handy-features', 'settings-reset-display', 'settings-reset-all'].forEach((id) => {
             const li = byTestId(container, id).closest('li');
             expect(li.hasAttribute('aria-disabled')).toBe(false);
             expect(li.hasAttribute('title')).toBe(false);
@@ -111,21 +140,32 @@ describe('TextbookSettingsItems', () => {
             expect(onClickSettingsButton).not.toHaveBeenCalled();
         });
 
-        test('greys out putting the look back, tells why on hover, and shows no notice', () => {
-            const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
-            const { container, store, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
-            const item = byTestId(container, 'settings-reset-display');
-            const li = item.closest('li');
-            expect(li.getAttribute('aria-disabled')).toBe('true');
-            expect(li.getAttribute('title')).toBe('You cannot put the look back while the backpack has something in it.');
-            expect(li.className).toMatch(/disabled/);
-            fireEvent.click(item);
-            expect(confirm).not.toHaveBeenCalled();
-            expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
-            expect(types()).not.toContain('scratch-gui/alerts/SHOW_ALERT');
-            expect(store.getActions()).toEqual([]);
-            expect(onRequestClose).not.toHaveBeenCalled();
-            expect(onClickSettingsButton).not.toHaveBeenCalled();
+        test('still opens the submenu of the resets', () => {
+            const { container, types } = renderItems(locked);
+            const parent = byTestId(container, 'settings-reset');
+            expect(parent.closest('li').hasAttribute('aria-disabled')).toBe(false);
+            fireEvent.click(parent);
+            expect(types()).toEqual(['scratch-gui/menus/OPEN_MENU']);
         });
+
+        test.each(['settings-reset-display', 'settings-reset-all'])(
+            'greys out %s, tells why on hover, and shows no notice',
+            (id) => {
+                const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+                const { container, store, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
+                const item = byTestId(container, id);
+                const li = item.closest('li');
+                expect(li.getAttribute('aria-disabled')).toBe('true');
+                expect(li.getAttribute('title')).toBe('You cannot reset while the backpack has something in it.');
+                expect(li.className).toMatch(/disabled/);
+                fireEvent.click(item);
+                expect(confirm).not.toHaveBeenCalled();
+                expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+                expect(types()).not.toContain('scratch-gui/alerts/SHOW_ALERT');
+                expect(store.getActions()).toEqual([]);
+                expect(onRequestClose).not.toHaveBeenCalled();
+                expect(onClickSettingsButton).not.toHaveBeenCalled();
+            },
+        );
     });
 });
