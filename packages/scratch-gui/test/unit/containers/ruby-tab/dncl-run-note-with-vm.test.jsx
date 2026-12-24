@@ -9,6 +9,9 @@ import { DnclRunCounts } from '../../../../src/containers/ruby-tab/dncl-run-coun
 import { useRuntimeAsking } from '../../../../src/lib/dncl/use-runtime-asking';
 import ja from '../../../../src/locales/ja';
 
+// The source of the VM is read (its build may be older); jest does not read the ES module of its uuid.
+jest.mock('@smalruby/scratch-vm/node_modules/uuid/dist/index.js', () => ({ v4: () => `uuid-${Math.random()}` }));
+
 // (01) x ← 1
 // (02) wait for an input
 // (03) x ← 2
