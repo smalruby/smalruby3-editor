@@ -53,6 +53,14 @@ describe('tables: written Japanese', () => {
         });
     });
 
+    // The ends of the numbers the error of the columns tells (1 to 1000) are written with their zeros.
+    [1, 1000].forEach((columns) => {
+        test(`[Array.new(${columns}, 0)] is written`, async () => {
+            const zeros = new Array(columns).fill('0').join(', ');
+            assertJa(`A = [Array.new(${columns}, 0)]`, `A = [[${zeros}]]`, await prism());
+        });
+    });
+
     // A table whose number of columns is not a number that can be written: told once, at the number (#4774).
     ['n', 'n + 1', 'rand(1..3)', 'move(2)', '$n', '0', '1001', '2.5'].forEach((columns) => {
         test(`[Array.new(${columns}, 0)] tells the number of columns`, async () => {

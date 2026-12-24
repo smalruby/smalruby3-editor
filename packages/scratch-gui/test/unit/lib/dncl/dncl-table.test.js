@@ -103,4 +103,11 @@ describe('tables of the Japanese mode', () => {
             },
         ]);
     });
+
+    // The words of the error say "1 to 1000": the last of them has its Japanese.
+    test('writes a table of 1000 columns', () => {
+        const { dncl, errors } = rubyToDncl('@Tokuten = [Array.new(1000, 0)]');
+        expect(errors).toEqual([]);
+        expect(dncl.match(/0/g)).toHaveLength(1000);
+    });
 });
