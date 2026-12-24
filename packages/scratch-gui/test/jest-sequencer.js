@@ -38,6 +38,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/info1-h1-course.test.js': 8,
     // Estimated from a local run (10 s): it runs the 10 Japanese programs of the course H6 and 2 wrong ones in the VM.
     'test/unit/lib/lessons/info1-h6-course.test.js': 12,
+    // Estimated like the course H6: it runs 20 Japanese programs of the course H7 in the VM.
+    'test/unit/lib/lessons/info1-h7-course.test.js': 12,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,

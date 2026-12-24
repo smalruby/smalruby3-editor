@@ -8619,6 +8619,224 @@ const info1H6Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H7「AI に頼んで作り、確かめて直そう」（#3686・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 生成AI（「AI に相談」）に頼んでプログラムを作り、確かめて直す。文部科学省の資料の新しい「プログラミング的思考」の
+// ③AI に指示する → ④妥当性を検討する → ⑤検証・改善する → ⑥責任をもって判断する、に当たる。対象は高 1。
+// 小中で「予想 → 直す」を済ませた生徒なので、④と⑥に時間を使う（#3617 の分け方の直し）。AI に頼むのは 1-1 だけにし、
+// 1-2 からは「AI の答え」を始めのプログラムに入れておく（生成AI の答えは毎回変わるので、同じ誤りを全員で確かめるため。
+// 生成AI を使わないクラスでも進められる）。誤りは、生成AI の答えにありそうな「動くし、もっともらしい」ものにする。
+// 必須の 3 つで、条件を書いて頼む・手で求めた値とくらべて初期値の誤りを見つける・頼んでいない条件を見つけて使うかを決める、を、
+// 発展の 2 つで、AI が作ったテストに足りない場合を足す・2 つの答えがちがう値を探して選ぶ、を学ぶ。
+// 判定は H4 と同じく結果（表示した値）と動いた命令で見る（AI に相談したかは見ない）。共通テストの問題は写さず、表記を
+// まねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H7_PRINT = 'smalrubyConsole_print';
+const h7Print = (text) => ({ opcode: H7_PRINT, args: { TEXT: text } });
+const h7RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H7_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H7_CLICK = { click: 'any' };
+// `もし` で分けて（`そうでなければ` つきでもよい）、`choices` のどれか 1 組の命令を動かした
+const h7UsesInIf = (...choices) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].flatMap((opcode) =>
+        choices.map((blocks) => [{ type: 'uses', trigger: H7_CLICK, blocks: [opcode, ...blocks] }]),
+    ),
+});
+// 変数に value を入れた（計算した値を表示したことを見る。表示する値だけを書きかえても、できたにならない）
+const h7Set = (value) => ({ opcode: 'data_setvariableto', args: { VALUE: value } });
+// テストの比較 `関数(…) == 期待する値` で、両方が value になった（そのテストが通った）のを count 回以上
+const h7TestPassed = (value, count) => ({
+    opcode: 'operator_equals',
+    args: { OPERAND1: value, OPERAND2: value },
+    count,
+});
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる）
+const H7_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 1-1: 7 日の最高気温（度）。30 度以上は 31・30・33・35 の 4 日（ちょうど 30 度を入れないと 3 日）。始めは要素数の 7 を表示する
+const H7_ASK_HEAD = `${H7_NOTE}@_array_Kion_ = [28, 31, 30, 33, 29, 35, 27]\n`;
+const H7_ASK_START = `${H7_ASK_HEAD}console.puts(@_array_Kion_.length)\n`;
+const H7_ASK_CODE =
+    `${H7_ASK_HEAD}@nissu = 0\n@i = 1\nwhile @i <= @_array_Kion_.length\n  if @_array_Kion_[@i - 1] >= 30\n` +
+    '    @nissu = @nissu + 1\n  end\n  @i += 1\nend\nconsole.puts(@nissu)\n';
+const H7_ASK_JA =
+    `${H7_NOTE}Kion = [28, 31, 30, 33, 29, 35, 27]\nnissu = 0\ni を 1 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Kion[i] >= 30 ならば:\n        nissu = nissu + 1\n表示する(nissu)\n';
+// 1-2: 5 日の最低気温（度）はどれも 0 より低い。最大の始めの値を 0 にした答えは 0 を表示する（正しくは -2）
+const h7Max = (first) =>
+    `${H7_NOTE}@_array_Kion_ = [-5, -3, -8, -2, -6]\n@saidai = ${first}\n@i = 1\nwhile @i <= @_array_Kion_.length\n` +
+    '  if @_array_Kion_[@i - 1] > @saidai\n    @saidai = @_array_Kion_[@i - 1]\n  end\n  @i += 1\nend\nconsole.puts(@saidai)\n';
+const h7MaxJa = (first) =>
+    `${H7_NOTE}Kion = [-5, -3, -8, -2, -6]\nsaidai = ${first}\ni を 1 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Kion[i] > saidai ならば:\n        saidai = Kion[i]\n表示する(saidai)\n';
+const H7_CHECK_START = h7Max('0');
+const H7_CHECK_START_JA = h7MaxJa('0');
+const H7_CHECK_CODE = h7Max('@_array_Kion_[0]');
+const H7_CHECK_JA = h7MaxJa('Kion[1]');
+// 1-3: 頼んだ条件は「手伝える日数が 2 日以上」だけ（4 人）。AI の答えは、頼んでいない「2 年生以上」も条件にして 2 人になる
+const h7Count = (condition) =>
+    `${H7_NOTE}@_array_Nen_ = [1, 2, 1, 3, 2, 1]\n@_array_Nissu_ = [3, 2, 2, 1, 4, 1]\n@ninzu = 0\n@i = 1\n` +
+    `while @i <= @_array_Nissu_.length\n  if ${condition}\n    @ninzu = @ninzu + 1\n  end\n  @i += 1\nend\n` +
+    'console.puts(@ninzu)\n';
+const h7CountJa = (condition) =>
+    `${H7_NOTE}Nen = [1, 2, 1, 3, 2, 1]\nNissu = [3, 2, 2, 1, 4, 1]\nninzu = 0\n` +
+    `i を 1 から 要素数(Nissu) まで 1 ずつ増やしながら繰り返す:\n    もし ${condition} ならば:\n` +
+    '        ninzu = ninzu + 1\n表示する(ninzu)\n';
+const H7_JUDGE_START = h7Count('@_array_Nissu_[@i - 1] >= 2 && @_array_Nen_[@i - 1] >= 2');
+const H7_JUDGE_START_JA = h7CountJa('Nissu[i] >= 2 and Nen[i] >= 2');
+const H7_JUDGE_CODE = h7Count('@_array_Nissu_[@i - 1] >= 2');
+const H7_JUDGE_JA = h7CountJa('Nissu[i] >= 2');
+// 1-4: 1 年の日数。AI の答えは 4 で割り切れるかだけを見る。AI のテスト 3 つ（2024・2023・2000）は全部通るが、2100 年は 365 日。
+// 2000 年のテストは、100 で割り切れる年を全部 365 日にする直し方の誤りを見つける
+const h7Days = (condition) =>
+    `def 日数(toshi)\n  if ${condition}\n    return 366\n  else\n    return 365\n  end\nend\n`;
+const h7DaysJa = (condition) =>
+    `関数 日数(toshi):\n    もし ${condition} ならば:\n        366 を返す\n    そうでなければ:\n        365 を返す\n`;
+const H7_LEAP_TESTS_3 = [
+    [2024, 366],
+    [2023, 365],
+    [2000, 366],
+];
+const H7_LEAP_TESTS_4 = [...H7_LEAP_TESTS_3, [2100, 365]];
+const h7Tests = (tests) =>
+    `@ok = 0\n${tests.map(([toshi, days]) => `if 日数(${toshi}) == ${days}\n  @ok = @ok + 1\nend\n`).join('')}` +
+    'console.puts(@ok)\n';
+const h7TestsJa = (tests) =>
+    `ok = 0\n${tests.map(([toshi, days]) => `もし 日数(${toshi}) == ${days} ならば:\n    ok = ok + 1\n`).join('')}` +
+    '表示する(ok)\n';
+const H7_TESTS_START = `${H7_NOTE}${h7Days('toshi % 4 == 0')}${h7Tests(H7_LEAP_TESTS_3)}`;
+const H7_TESTS_START_JA = `${H7_NOTE}${h7DaysJa('toshi ％ 4 == 0')}${h7TestsJa(H7_LEAP_TESTS_3)}`;
+const H7_TESTS_CODE = `${H7_NOTE}${h7Days('toshi % 400 == 0 || toshi % 4 == 0 && toshi % 100 != 0')}${h7Tests(H7_LEAP_TESTS_4)}`;
+const H7_TESTS_JA = `${H7_NOTE}${h7DaysJa('toshi ％ 400 == 0 or toshi ％ 4 == 0 and toshi ％ 100 != 0')}${h7TestsJa(
+    H7_LEAP_TESTS_4,
+)}`;
+// 1-5: 1 人分の金額を 100 円単位に切り上げる 2 つの答え。250 円ならどちらも 300 円。100 円で割り切れる金額だけ、
+// プランA は 100 円多くなる（50 から 300 まで 50 円ずつでは 100・200・300）
+const H7_PLANS =
+    `${H7_NOTE}def プランA(x)\n  return (x / 100).to_i * 100 + 100\nend\n` +
+    'def プランB(x)\n  return (x / 100).ceil * 100\nend\n';
+const H7_PLANS_JA =
+    `${H7_NOTE}関数 プランA(x):\n    x ÷ 100 * 100 + 100 を返す\n` +
+    '関数 プランB(x):\n    切り上げ(x / 100) * 100 を返す\n';
+const H7_COMPARE_START = `${H7_PLANS}console.puts(プランA(250))\nconsole.puts(プランB(250))\n`;
+const H7_COMPARE_START_JA = `${H7_PLANS_JA}表示する(プランA(250))\n表示する(プランB(250))\n`;
+const H7_COMPARE_CODE =
+    `${H7_PLANS}@kingaku = 50\nwhile @kingaku <= 300\n  if プランA(@kingaku) != プランB(@kingaku)\n` +
+    '    console.puts(@kingaku)\n  end\n  @kingaku += 50\nend\n';
+const H7_COMPARE_JA =
+    `${H7_PLANS_JA}kingaku を 50 から 300 まで 50 ずつ増やしながら繰り返す:\n` +
+    '    もし プランA(kingaku) != プランB(kingaku) ならば:\n        表示する(kingaku)\n';
+// カードの色は、できあがりのブロックでいちばん多いなかま。1-1〜1-3 は配列の読み書き、1-4 はテストの個数と引数の変数が
+// いちばん多く、覚えるメインは `もし` の制御。1-5 は 2 つの関数の計算と比較の演算がメイン（変数と同じ数）
+const H7_CARD = { category: CATEGORIES.LISTS, main: CATEGORIES.CONTROL };
+const H7_CARD_TESTS = { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL };
+const H7_CARD_COMPARE = { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS };
+
+const info1H7Lesson1 = defineLesson({
+    id: 'info1-h7-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 条件を書いて AI に頼もう: 入力・求めるもの・境目・表示の形を書いて頼み、読んで予想してから入れて、4 を表示した
+        {
+            id: 'info1-h7-l1-ask',
+            card: H7_CARD,
+            task: challengeMessage('info1-h7-l1-ask', 'task'),
+            setup: { code: H7_ASK_START },
+            steps: withTitles('info1-h7-l1-ask', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(5), ruby: H7_ASK_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-ask', 3),
+            goal: [h7UsesInIf([h7Print(4)])],
+            quiz: challengeQuiz('info1-h7-l1-ask', 1),
+            code: H7_ASK_CODE,
+        },
+        // 1-2 AI の答えを、手で求めた値とくらべよう: 最大の始めの値が 0 の答えを直し、-2 を変数に入れて表示した
+        {
+            id: 'info1-h7-l1-check',
+            card: H7_CARD,
+            task: challengeMessage('info1-h7-l1-check', 'task'),
+            setup: { code: H7_CHECK_START },
+            steps: withTitles('info1-h7-l1-check', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(2), ruby: H7_CHECK_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(3), ruby: H7_CHECK_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(3), ruby: H7_CHECK_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-check', 2),
+            goal: [h7UsesInIf([h7Set(-2), h7Print(-2)])],
+            quiz: challengeQuiz('info1-h7-l1-check', 2),
+            code: H7_CHECK_CODE,
+        },
+        // 1-3 頼んでいない条件を見つけよう: 学年の条件をはずし、数えた 4 を表示した（`ninzu += 1` で数えてもよい。
+        // 増やす命令は、i の 6 回と人数の 4 回で 10 回）
+        {
+            id: 'info1-h7-l1-judge',
+            card: H7_CARD,
+            task: challengeMessage('info1-h7-l1-judge', 'task'),
+            setup: { code: H7_JUDGE_START },
+            steps: withTitles('info1-h7-l1-judge', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(6), ruby: H7_JUDGE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(6), ruby: H7_JUDGE_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-judge', 2),
+            goal: [h7UsesInIf([h7Set(4), h7Print(4)], [{ opcode: 'data_changevariableby', count: 10 }, h7Print(4)])],
+            quiz: challengeQuiz('info1-h7-l1-judge', 0),
+            code: H7_JUDGE_CODE,
+        },
+        // 1-4 AI のテストも確かめよう（発展）: 2100 年のテストを足し、日数 を直して、4 つのテストが全部通った
+        {
+            id: 'info1-h7-l1-tests',
+            advanced: true,
+            card: H7_CARD_TESTS,
+            task: challengeMessage('info1-h7-l1-tests', 'task'),
+            setup: { code: H7_TESTS_START },
+            steps: withTitles('info1-h7-l1-tests', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(8), ruby: H7_TESTS_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(14), ruby: H7_TESTS_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(3), ruby: H7_TESTS_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-tests', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H7_CLICK,
+                    blocks: [
+                        { opcode: 'control_if', count: 4 },
+                        'procedures_call',
+                        h7TestPassed(366, 2),
+                        h7TestPassed(365, 2),
+                        h7Print(4),
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h7-l1-tests', 1),
+            code: H7_TESTS_CODE,
+        },
+        // 1-5 2 つの答えをくらべて選ぼう（発展）: 6 つの金額で 2 つの関数をくらべ、答えがちがう 100・200・300 を表示した
+        {
+            id: 'info1-h7-l1-compare',
+            advanced: true,
+            card: H7_CARD_COMPARE,
+            task: challengeMessage('info1-h7-l1-compare', 'task'),
+            setup: { code: H7_COMPARE_START },
+            steps: withTitles('info1-h7-l1-compare', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(6), ruby: H7_COMPARE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(7), ruby: H7_COMPARE_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-compare', 2),
+            goal: [h7UsesInIf([{ opcode: 'procedures_call', count: 12 }, h7Print(100), h7Print(200), h7Print(300)])],
+            quiz: challengeQuiz('info1-h7-l1-compare', 2),
+            code: H7_COMPARE_CODE,
+        },
+    ],
+});
+
 // 高校の情報Ⅰのコース H9「甲子園の AI をつくろう」（#3688・EPIC #3617）。日本語タブで、スモウルビー甲子園の AI を書き、
 // 練習ゲームで動かす（日本語で書ける甲子園の命令は docs/dncl/koshien.md）。ゴールへ進む（経路の添字）→ アイテムを取る（もし）→
 // 減点のマスをよける（最短経路の 3 つ目）→ 作戦を関数に分けて、別のマップでも確かめる（発展）の順。
@@ -8993,6 +9211,16 @@ export const COURSES = [
         // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
         setup: { extensions: ['smalrubyConsole'] },
         lessons: [info1H6Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h7-ai-consult',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H7（高 1・#3617 の分け方の #13。情報I (3) ア(イ)・イ(イ)）。AI に頼んで作り、確かめて直す
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H7Lesson1],
     }),
     defineCourse({
         id: 'info1-h9-koshien-ai',
