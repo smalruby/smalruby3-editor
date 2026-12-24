@@ -53,8 +53,8 @@ describe('ToggleSwitch', () => {
     });
 });
 
-// The editor cancels the `keyup` of every key outside of the body (`vm-listener-hoc.jsx`), and with it the press of a
-// `<button>` by Space (#4754). `pressKey` presses a button like a browser does.
+// The editor cancels every `keyup` whose target is an element other than the body (`vm-listener-hoc.jsx`), and with it
+// the press of a `<button>` by Space (#4754). `pressKey` presses a button like a browser does.
 describe('ToggleSwitch with the keyboard', () => {
     // jsdom has no default action of the keys of a button: Enter clicks at the keydown and Space at the keyup, unless
     // the event is cancelled (fireEvent returns false then)

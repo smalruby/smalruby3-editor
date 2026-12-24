@@ -37,9 +37,10 @@ const ToggleSwitch = ({
     size = 'medium',
     ...buttonProps
 }) => {
-    // The editor cancels the keyup of every key outside of the body (lib/vm-listener-hoc.jsx, the code of upstream),
-    // so a browser never presses a <button> by Space there. The switch presses itself instead, and cancels the press
-    // of the browser so that it is one press everywhere. The event still goes up: the VM has to hear of every release.
+    // The editor cancels every keyup whose target is an element other than the body (lib/vm-listener-hoc.jsx, the
+    // code of upstream), so a browser never presses a <button> by Space there. The switch presses itself instead, and
+    // cancels the press of the browser so that it is one press everywhere. The event still goes up: the VM has to
+    // hear of every release.
     const isSpaceDown = useRef(false);
 
     const handleKeyDown = useCallback(
