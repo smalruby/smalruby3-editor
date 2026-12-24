@@ -156,7 +156,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 **出し方**（削除・置き換えを含むので `Deploy Infra` は prod で止まる。人間が承認つきの手動起動で出す）:
 
 1. stg は develop へのマージで `Deploy Infra` が出す（stg は削除・置き換えでも止まらない）。出たら、各スタックのカスタムドメインに `curl -sI` して応答があること、`aws acm list-certificates` で新しい証明書が `ISSUED` で `InUse` なことを確かめる。
-2. prod は **21:00〜翌 7:00** に、**1 スタックずつ** `Deploy Infra` を手で起動する（`projects=<1 つ>`・`allow_risky_prod=true`）。要約の `cdk diff` が上の差分だけなことを確かめてから Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。mesh-v2 を含むので、平日の日中は develop へマージしない。
+2. prod は **21:00〜翌 7:00** に、**1 スタックずつ** `Deploy Infra` を手で起動する（`projects=<1 つ>`・`allow_risky_prod=true`）。要約の `cdk diff` が上の差分だけなことを確かめてから Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。
 3. 1 スタック出すたびに、そのカスタムドメインが応答すること（mesh-v2 は `dig graphql.api.smalruby.app A +short` と、エディタでメッシュにつながること）を確かめてから次へ進む。
 4. 古い証明書は、置き換えの最後の片付けで消える。API Gateway が古い証明書を手放す前だと「in use」で消せないことがある。片付けの失敗ではスタックは戻らず `UPDATE_COMPLETE` になるので、少し待ってから `aws acm list-certificates` で `InUse` でない古い証明書を確かめ、ACM から手で消す。
 5. smalruby-api の prod（`api.smalruby.app`）は import しているので、CDK はレコードも証明書も持たない。差分は出ない。
@@ -312,7 +312,7 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 
 デプロイの前から開いていたタブ、ホーム画面に置いた iPad、キャッシュに残った古い `index.html` は、**前のビルドの名前で**
 部品（chunk・manifest・画像など）を後から読みに来る。新しいビルドに無いファイルをデプロイですぐ消すと、これが 404 になり、
-授業の途中で機能を初めて開いたときに動かない（平日のデプロイは授業の時間に重なる）。そのため CI は、置いたあとの片付けで
+授業の途中で機能を初めて開いたときに動かない（本番へは授業の時間の外に出すが、開いたままのタブは次の授業でも使われる）。そのため CI は、置いたあとの片付けで
 次のように消す（`scripts/prune-old-assets.mjs`。本番の本体・管理 SPA・プレビューで同じ決まり）:
 
 | ファイル | 新しいビルドに無いとき |

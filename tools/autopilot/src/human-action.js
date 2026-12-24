@@ -13,23 +13,6 @@
  */
 
 /**
- * develop へのマージで、メッシュを断る時間（純粋関数・#2544・`.claude/rules/merge-and-release.md`）。日本時間で見る。
- * - weekdayDaytime: 平日の 8:00〜19:00（授業のある日中）。メッシュに関わる変更はこの間はマージしない
- * ほかの変更にマージの時間の決まりは無い。本番へ出す時間はデプロイの側（Release Gate の `CLASS_HOURS`）で守る
- * （#3886・#4297。昼休みの窓は無くした）。祝日は見ない（平日として扱う・安全側）。モニターにも埋め込むので外を参照しない。
- * @param {number} nowMs ms epoch
- * @returns {{weekdayDaytime:boolean}}
- */
-function developMergeWindow(nowMs) {
-    if (!Number.isFinite(nowMs)) return { weekdayDaytime: false };
-    const jst = new Date(nowMs + 9 * 60 * 60 * 1000);
-    const day = jst.getUTCDay();
-    const m = jst.getUTCHours() * 60 + jst.getUTCMinutes();
-    if (day === 0 || day === 6) return { weekdayDaytime: false };
-    return { weekdayDaytime: m >= 8 * 60 && m < 19 * 60 };
-}
-
-/**
  * 1 件の item で人間がすること（純粋関数）。kind は次のどれか:
  * check（確かめる）/ answer（答える）/ go（ゴーサイン）/ decompose（分解を始めるか決める）/
  * hand（人間の作業）/ start（🙋 なしの Backlog の Issue。AI に始めてもらえる・#3167）/ idle（人間の番ではない）。
@@ -449,6 +432,6 @@ async function delegateTargets(targets, post) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const HUMAN_ACTION_CLIENT_FNS = [developMergeWindow, humanAction, forYouModel, linkIssueRefs, delegateTargets];
+const HUMAN_ACTION_CLIENT_FNS = [humanAction, forYouModel, linkIssueRefs, delegateTargets];
 
-module.exports = { developMergeWindow, humanAction, forYouModel, linkIssueRefs, delegateTargets, HUMAN_ACTION_CLIENT_FNS };
+module.exports = { humanAction, forYouModel, linkIssueRefs, delegateTargets, HUMAN_ACTION_CLIENT_FNS };

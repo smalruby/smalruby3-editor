@@ -14,7 +14,7 @@ develop へのマージは、CI/CD（`.github/workflows/ci-cd.yml` の `build-an
   （Deploy Infra。PR に `⏳ prod-after-school` が付き、🧱 infra の Issue は出るまで閉じない）。
 - 急ぎの直しは、人間が手動の起動で授業の時間でも出せる（エディタは `CI/CD` の `deploy_during_class_hours`、
   infra は `allow_risky_prod`）。Bot は workflow_dispatch ができないので、AI は頼むだけ。
-- そのため、**develop へのマージはいつでもよい**（下の「メッシュ」を除く）。topic ブランチへのマージも時間を問わない
+- そのため、**develop へのマージはいつでもよい**（メッシュも同じ）。topic ブランチへのマージも時間を問わない
   （`.claude/rules/topic-branches.md`）。
 
 ## リリースの分類（頼むときに添える）
@@ -55,9 +55,7 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
 
 - メッシュ（scratch-vm の `scratch3_mesh_v2`・GUI のメッシュの画面）に関わるものは、優先度を高くする。
 - 直しは慎重に行い、デグレが 0 であることと実際に動くことを確かめる（`.claude/rules/scratch-gui/mesh.md` のデグレ確認手順）。
-- **平日の日中（8:00〜19:00）は develop へマージしない**。休日か、平日の 19:00〜翌 8:00 にする。
-  デプロイの側の Gate があっても念のために残す（出た直後の不具合に、授業の前に気づいて直せるように）。
-  autopilot の「GitHub で Approve してマージする」も、この時間はメッシュに関わる変更を断る（`developMergeWindow`）。
+- マージの時間の決まりは無い。ほかの変更と同じく、デプロイの側の Gate が授業の時間には出さない。
 - なぜ: メッシュは授業で使う最も大事な機能。
 
 ## EPIC は人間のレビューのあとで
