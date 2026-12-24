@@ -91,6 +91,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | AI に頼んで作り、確かめて直そう（言語は日本語・情報Ⅰ H7） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | AI の認識を使ってみよう（言語は日本語・情報Ⅰ H8） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | 甲子園の AI をつくろう（言語は日本語・情報Ⅰ H9） | アプリ・ゲーム | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
+| 計測データを読み取り、関係を調べよう（言語は日本語・情報Ⅰ H10） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -1492,6 +1493,40 @@ TM2Scratch（[`docs/extension-tm2scratch/`](../extension-tm2scratch/README.md)�
 | 1-2 | `info1-h9-l1-items` | アイテムを取ろう: まわり 5 マス四方に加点のアイテムがあれば 0 番目へ、なければゴールへ進む（もし） | 加点のアイテムを 1 つ以上取ってゴールした（すいろのプレイヤー 2 では、爆弾（D）も踏む） |
 | 1-3 | `info1-h9-l1-avoid` | 減点のマスをよけよう: 減点のアイテムの座標を集め、`最短経路` の 3 つ目（通らない座標）に渡す | 加点のアイテムを 1 つ以上取り、減点のアイテムを取らずにゴールした |
 | 1-4（発展） | `info1-h9-l1-function` | 作戦を関数に分けよう: 行き先を決めるところを `関数 行き先を決める` に分け、くらのマップでも確かめる | 自分で定義した関数を呼び（`procedures_call`）、加点のアイテムを 2 つ以上取り、減点のアイテムを取らずにゴールした（関数に分けないもとのプログラムも、くらで同じ結果になるため） |
+
+### コース「計測データを読み取り、関係を調べよう」のチャレンジ
+
+高校の情報Ⅰのコース H10（`info1-h10-sensor-data`・言語は日本語・高 1・単元は `情報I (4) ア(ウ)・イ(ウ)`。[EPIC #3617](https://github.com/smalruby/smalruby3-editor/issues/3617)）。
+日本語タブ（共通テスト用プログラム表記）で、CSV の文字列を列ごとの配列に直し、人数と CO2 濃度の関係を調べる。
+文言は `info1-h10.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `info1-h10-l1-...`。
+方針は [`design.md` の「H10「計測データを読み取り、関係を調べよう」」](design.md#h10計測データを読み取り関係を調べよう)。
+
+| 資料 | 項目 |
+|---|---|
+| 次の情報Ⅰ（文部科学省の資料・仮称） | (3)① |
+| いまの情報Ⅰ（平成 30 年告示） | (4) ア(ウ)・イ(ウ) |
+| 情報処理学会のモデルカリキュラム | 3-1 |
+
+- **記録の値は、教材用に作った自作のもので、本物の計測値ではない**。コースの説明と 1-1 の課題の文にも書く。
+- カテゴリはきほん、対象は情報・高校 1 年生。コースの `setup` でコンソールの拡張機能（`smalrubyConsole`）を読み込む
+  （「表示する」と「折れ線グラフを表示する」）。レッスンは `allowDnclMode: true`。1 レッスン 5 チャレンジで、1〜3 が必須、4〜5 が発展。
+- 1-1 の CSV は、1 行（`人数,濃度`）を 1 つの文字列にした配列 `Gyo`。1 行目から 10 分ごとの記録で、時刻は件の順で表す。
+  1-2 からは、分けたあとの列ごとの配列（`Ninzu`・`Nodo`）で始める。1-1 の 4 件は、1-2・1-3 の 8 件のはじめの 4 件と同じ値。
+- 長い計算（1 文字ずつ読むくり返し・平均・偏差の合計）は始めのプログラムに入れておき、生徒は大事な 1〜2 行だけを直す。
+- 判定は、表示した値・グラフにした配列（`smalrubyConsole_chart` の `LIST_NAME`）と、計算の途中の命令（配列の置きかえ・引き算・
+  平方根）で見る。1 回の実行の中で見る（`together`）ので、値だけを書いて表示してもできたにならない。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1-1 | `info1-h10-l1-csv` | CSV を配列に直そう: `","` のところで `ji` を空に戻していないので濃度が 20600 になるのを、`ji = ""` を足して直す | 配列に 30 と 1200 を入れ、「30人 1200ppm」を表示した |
+| 1-2 | `info1-h10-l1-chart` | 折れ線グラフで見よう: 人数のグラフを濃度のグラフにし、換気で下がった分 `Nodo[4] - Nodo[6]` を求める | `Nodo` の折れ線グラフを描き、1200 − 500 を計算して 700 を表示した |
+| 1-3 | `info1-h10-l1-correlation` | 相関係数を求めよう: 偏差の積の合計（13000）を `平方根(nijouX * nijouY)` でわる | 平方根を使い、0.86〜0.87 を表示した（約 0.866。小数第 2 位で丸めてもよい） |
+| 1-4 ☆ | `info1-h10-l1-smooth` | 移動平均でならそう: 3 件の真ん中を入れているのを、3 件の平均にする | 配列に 720 と 800 を入れ、`Narashi` の折れ線グラフを描いた |
+| 1-5 ☆ | `info1-h10-l1-deviation` | 標準偏差でくらべよう: どちらも 800 の平均の代わりに、2 つの教室の標準偏差を表示する | 40000 と 2500 の平方根を求め、200 と 50 を表示した |
+
+☆ は発展。答えと始めのプログラムを本物の VM と見張り（`attachGoalMonitor`）で動かし、答えだけが「できた」になること・
+日本語モードの警告が出ないこと・吹き出しが指す行が話している行であることを `test/unit/lib/lessons/info1-h10-course.test.js` が確かめる。
+日本語タブの無い表示の言葉（英語など）では、レッスン表に日本語のコースを出さない（`library-filter.js` の `coursesForLibrary`）。
 
 ### 小学生向けのコースの標準課題（指導案）
 
@@ -3533,6 +3568,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/info1-h1.locale.js` | 情報Ⅰのコース H1「順に・もし・くり返し」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/info1-h7.locale.js` | 情報Ⅰのコース H7「AI に頼んで作り、確かめて直そう」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/info1-h8.locale.js` | 情報Ⅰのコース H8「AI の認識を使ってみよう」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/info1-h10.locale.js` | 情報Ⅰのコース H10「計測データを読み取り、関係を調べよう」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |

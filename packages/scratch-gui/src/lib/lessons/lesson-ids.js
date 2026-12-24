@@ -36,6 +36,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h7-ai-consult',
         'info1-h8-ai-recognition',
         'info1-h9-koshien-ai',
+        'info1-h10-sensor-data',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -85,6 +86,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h8-l1',
         'info1-h8-l2',
         'info1-h9-l1',
+        'info1-h10-l1',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -278,6 +280,11 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'info1-h9-l1-items',
         'info1-h9-l1-avoid',
         'info1-h9-l1-function',
+        'info1-h10-l1-csv',
+        'info1-h10-l1-chart',
+        'info1-h10-l1-correlation',
+        'info1-h10-l1-smooth',
+        'info1-h10-l1-deviation',
     ]),
 });
 
