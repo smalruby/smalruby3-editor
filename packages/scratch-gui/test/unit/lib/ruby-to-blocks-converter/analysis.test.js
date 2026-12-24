@@ -96,6 +96,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
             `);
             expect(analysis.variables.uses['@a']).toEqual({
                 list: false,
+                arrayLiteral: false,
                 scalar: true,
                 hash: false,
                 string: true,
@@ -103,7 +104,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 symbol: false,
                 notSymbol: true,
             });
-            expect(analysis.variables.uses['@b'].list).toBe(true);
+            expect(analysis.variables.uses['@b']).toMatchObject({ list: true, arrayLiteral: true });
             expect(analysis.variables.uses['@c'].hash).toBe(true);
             expect(analysis.variables.rubyNames).toEqual(['@a', '@b', '@c']);
             expect(analysis.variables.firstUses['@a'].scalar.line).toBe(4);

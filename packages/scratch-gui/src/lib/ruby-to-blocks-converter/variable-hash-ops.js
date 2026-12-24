@@ -1,5 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Hash/list helper functions for variable converter) ===
+import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
+import { nodeTypeName } from './node-walk';
 
 /**
  * Convert a data_variable block to data_listcontents for list operations.
@@ -460,6 +462,142 @@ export const hashListsOfReceiver = function (converter, receiver, assumeHash = f
         valuesList: converter._lookupOrCreateList(converter._hashValuesListName(rubyName)),
         lvarComment: variable.scope === 'local' ? `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}` : null,
     };
+};
+
+const SCOPE_OF_READ_NODE_TYPE = {
+    GlobalVariableReadNode: 'global',
+    InstanceVariableReadNode: 'instance',
+    LocalVariableReadNode: 'local',
+};
+
+/**
+ * The variable that the receiver of the call being converted reads. It is taken from the code, not from the
+ * block: `@h` and `@_h_list_` may be the same list in the blocks, and are two names in Ruby (issue #1622).
+ * @param {object} converter - The converter instance.
+ * @returns {?{name: string, originalName: string, scope: string}} The variable, or null for another receiver.
+ */
+const variableReadByReceiver = function (converter) {
+    let node = converter._context.currentNode && converter._context.currentNode.receiver;
+    while (nodeTypeName(node) === 'ParenthesesNode') {
+        const statements = converter._parenthesesStatements(node);
+        if (statements.length !== 1) return null;
+        node = statements[0];
+    }
+    const scope = SCOPE_OF_READ_NODE_TYPE[nodeTypeName(node)];
+    if (!scope) return null;
+    const rubyName = String(node.name);
+    return { name: scope === 'local' ? rubyName : rubyName.slice(1), originalName: rubyName, scope };
+};
+
+// A name that is also set to another value, or that is a block parameter too (`do |h|`): the line may be right.
+const isSetToAnotherValue = (use) => use.scalar || use.symbol || use.notSymbol;
+
+/**
+ * Whether the receiver of the call being converted is a hash, for the errors of the methods that a hash has
+ * no block for (issues #4722 / #4782). The lists of a hash stay in the project after its name is set to a
+ * string or an array. When nothing tells which one it is, the line may be right, so it is not a hash here.
+ * Unlike `hashListsOfReceiver`, a method of a list on the name (`@h = {}` then `@h.push(1)`) does not make
+ * it a list: that call is what is wrong.
+ * @param {object} converter - The converter instance.
+ * @param {object} receiver - The receiver block.
+ * @returns {boolean} true if it is a hash.
+ */
+const isHashReceiver = function (converter, receiver) {
+    // Version 1 has no hash: `$h.push(1)` keeps the error that tells to change the version
+    if (converter.version < 2) return false;
+    const variable = variableReadByReceiver(converter);
+    const use = variable && converter._settingUsesOf(variable);
+    if (use) {
+        if (use.arrayLiteral || isSetToAnotherValue(use)) return false;
+        if (use.hash) return true;
+        // Only methods of a list are used on the name (`$h.clear`): what the project has tells what it is.
+        if (use.list && variable.scope !== 'local') {
+            const { name, scope } = variable;
+            return (
+                !converter._ownerHasVariable(scope, name, null) &&
+                converter._ownerHasVariable(
+                    scope,
+                    converter._hashKeysListName(variable.originalName).replace(/^[$@]/, ''),
+                    Variable.LIST_TYPE,
+                )
+            );
+        }
+    }
+    return !isKnownStringReceiver(converter, receiver) && Boolean(hashListsOfReceiver(converter, receiver));
+};
+
+const LIST_FILLING_OPCODES = new Set(['data_addtolist', 'data_insertatlist', 'data_replaceitemoflist']);
+
+/**
+ * Whether a list of the project has items, or a block that puts one in it. The converter makes a list of a
+ * name that nothing sets when it guesses (`$s.length`), so a list alone does not tell that `$s` is an array.
+ * @param {object} converter - The converter instance.
+ * @param {string} scope - 'global' or 'instance'.
+ * @param {string} name - The name of the list in Scratch.
+ * @returns {boolean} true if the list is used as a list.
+ */
+const isListOfProjectFilled = function (converter, scope, name) {
+    const owner = converter._ownerOfScope(scope);
+    const list = Object.values((owner && owner.variables) || {}).find(
+        (variable) => variable.name === name && variable.type === Variable.LIST_TYPE,
+    );
+    if (!list) return false;
+    if (Array.isArray(list.value) && list.value.length > 0) return true;
+    const targets = (scope === 'global' && converter.vm.runtime.targets) || [owner];
+    return targets.some((target) =>
+        Object.values(target.blocks._blocks).some(
+            ({ opcode, fields }) =>
+                LIST_FILLING_OPCODES.has(opcode) && Boolean(fields.LIST) && fields.LIST.id === list.id,
+        ),
+    );
+};
+
+/**
+ * Whether the receiver of the call being converted is an array, for the errors of the methods that an array
+ * has no block for (`@a.delete(1)`, issue #4782). As for a hash, only when it is clear.
+ * @param {object} converter - The converter instance.
+ * @returns {boolean} true if it is an array.
+ */
+const isArrayReceiver = function (converter) {
+    // `$a` of version 1 is always a variable: a list is `list("$a")`
+    if (converter.version < 2) return false;
+    const variable = variableReadByReceiver(converter);
+    if (!variable) return false;
+    const use = converter._settingUsesOf(variable);
+    if (use) {
+        if (use.hash || isSetToAnotherValue(use)) return false;
+        if (use.arrayLiteral) return true;
+    }
+    if (variable.scope === 'local') {
+        // A parameter that a call gives an array to. `push` alone does not tell: a String has `<<` too.
+        return converter._listOfParameterRead(converter._toSnakeCaseLowercase(variable.name)) !== null;
+    }
+    if (converter._kindOfVariable(variable) !== 'list') return false;
+    const { name, scope } = variable;
+    if (use && use.list) return !converter._ownerHasVariable(scope, name, Variable.SCALAR_TYPE);
+    return isListOfProjectFilled(converter, scope, converter._listNameOfAlias(variable.originalName) || name);
+};
+
+/**
+ * Reject a method that a hash has no block for: it became a block of a string or of an empty list named
+ * after the hash, which ran and did nothing without saying so (issues #4722 / #4782).
+ * @param {object} converter - The converter instance.
+ * @param {object} receiver - The receiver block.
+ */
+export const rejectHashReceiver = function (converter, receiver) {
+    if (isHashReceiver(converter, receiver)) {
+        throw converter._wrongInstructionError(converter._context.currentNode);
+    }
+};
+
+/**
+ * Reject a method that an array has no block for (see `rejectHashReceiver`).
+ * @param {object} converter - The converter instance.
+ */
+export const rejectArrayReceiver = function (converter) {
+    if (isArrayReceiver(converter)) {
+        throw converter._wrongInstructionError(converter._context.currentNode);
+    }
 };
 
 /**

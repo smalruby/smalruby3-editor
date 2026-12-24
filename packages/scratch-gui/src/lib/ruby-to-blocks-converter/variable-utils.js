@@ -8,6 +8,7 @@ import { RubyToBlocksConverterError } from './errors';
 // set to a String / to another value, and `symbol` / `notSymbol`: to a symbol / to another value.
 const EMPTY_USE = {
     list: false,
+    arrayLiteral: false,
     scalar: false,
     hash: false,
     string: false,
