@@ -290,7 +290,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/stage-header.jsx` | middle stage size | `onSetStageMiddle` を `setStageSize(STAGE_SIZE_MODES.middle)` にマップ |
 | `src/components/stage-header/stage-header.jsx` | Hatti logo | ステージのヘッダーのロゴをハッチにする |
 | `src/components/menu-bar/menu-bar.jsx` | google drive / google drive save status / google drive and scratch url loading | Google ドライブの読み込み・保存（HOC・保存ダイアログ・保存中の表示・「直接保存」）と「Scratch から読み込む」のメニュー項目 |
-| `src/components/menu-bar/menu-bar.jsx` | koshien menu | スモウルビー甲子園のメニュー（AI の保存・テスト・練習パネル・設定・応募）と保存の状態の表示 |
+| `src/components/menu-bar/menu-bar.jsx` | koshien menu | スモウルビー甲子園のメニュー（AI の保存・テスト・練習ゲームを出す・練習設定・応募）と保存の状態の表示 |
 | `src/components/menu-bar/menu-bar.jsx` | save shortcut | Ctrl+S / ⌘S を `containers/project-save-shortcut.jsx` に任せる（つながったファイルへの上書き・Google ドライブの直ちに保存・「コンピューターに保存する」と同じ。upstream のサーバーへの保存が使えるときは `onClickSave`）。import・`SB3Downloader` で包んだ配置・upstream の `handleKeyPress` の中身を空にして注記（`docs/computer-file/README.md`・ADR 0009） |
 | `src/components/menu-bar/menu-bar.jsx` | computer file save status | メニューバーの右の、パソコンのファイルの「直ちに保存」と「保存中」「保存されました」（`containers/computer-file-save-status.jsx`。Google ドライブと同じボタン。押すと `SB3Downloader` の `downloadProject({overwrite: true})`）の import と配置（`docs/computer-file/README.md`） |
 | `src/components/menu-bar/menu-bar.jsx` | mesh v2 menu / extension menus | メッシュ・スモウルボット・甲子園などの拡張のメニューの開閉（Redux）と、メッシュの状態の表示・ドメインの同期 |
@@ -309,7 +309,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | scratch-blocks v2 variable prompt / scratch-blocks v2 toolbox / VMScratchBlocks without useCatBlocks / toolbox selection null guard / scratch-blocks v2 my blocks toolbox refresh / toolbox refresh on tab show / toolbox refresh after backpack drop | scratch-blocks v2 に合わせた呼び出し・null の確認・ツールボックスの作りなおし |
 | `src/containers/blocks.jsx` | scratch-blocks v2 unmount focus guard | `componentWillUnmount` のフォーカスの確認（scratch-blocks#3460。`postMergeReverts` の意図的な乖離） |
 | `src/containers/blocks.jsx` | sensing_online Japanese translation / messages prop type | 「オンライン?」の日本語訳、`messages` の prop type に object を足す |
-| `src/components/gui/gui.jsx` | url loader / koshien / ruby tab / block display modal / tips library close | URL ローダー・甲子園のモーダルとパネル・Ruby タブ・ブロック表示のモーダル・チュートリアルを閉じるアクション（import・props・propTypes・JSX）。ruby tab には日本語タブ（`gui-tab-japanese`。Ruby タブのパネルを共有し、日本語タブのパネルは空で隠す）と、言葉の色（`language-tabs.css`）も入る |
+| `src/components/gui/gui.jsx` | url loader / koshien / ruby tab / block display modal / tips library close | URL ローダー・甲子園のモーダルと練習ゲームの VM 連携・Ruby タブ・ブロック表示のモーダル・チュートリアルを閉じるアクション（import・props・propTypes・JSX）。ruby tab には日本語タブ（`gui-tab-japanese`。Ruby タブのパネルを共有し、日本語タブのパネルは空で隠す）と、言葉の色（`language-tabs.css`）も入る |
 | `src/components/gui/gui.jsx` | Japanese tab | 日本語タブのツールチップの文言（`japaneseTabMessages`） |
 | `src/components/gui/gui.jsx` | legal links / feedback link confirm | コードの上の「不具合を報告」のリンク（ルビー・日本語のタブだけ）と、フィードバックの前の確認（「?」のメニューの「フィードバックを送信」が使う） |
 | `src/components/gui/gui.jsx` | feedback form URL | 「?」のメニューの「フィードバックを送信」で開く `FEEDBACK_FORM_URL`（`lib/feedback-form.js`）の import。開く先は textbook layout の中で `${FEEDBACK_FORM_URL}?usp=dialog` にする |
