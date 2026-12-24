@@ -33,7 +33,7 @@ function isWriteMethod(method) {
 }
 
 /**
- * 追加で許す `host:port` の一覧を env の文字列から読む（devpod のポート転送が別のポートに
+ * 追加で許す `host:port` の一覧を env の文字列から読む（ポート転送が別のポートに
  * 振られたときなどのため。例: `AUTOPILOT_HTTP_ALLOWED_HOSTS=localhost:8788`）。
  * @param {string|undefined} text カンマ・空白区切り
  * @returns {string[]} 小文字にした `host:port` の配列

@@ -257,7 +257,15 @@ class Smalrubot {
         debug(() => 'Smalrubot.requestDisconnect');
 
         this.setConnectionState('disconnecting');
-        return this.disconnect();
+        // Keep the promise while it closes, so a second request waits for the same close (#4539).
+        const promise = this.disconnect();
+        this.disconnecting = promise;
+        promise.then(() => {
+            if (this.disconnecting === promise) {
+                this.disconnecting = null;
+            }
+        });
+        return promise;
     }
 
     disconnect() {
@@ -1974,6 +1982,35 @@ class Scratch3SmalrubotS1Blocks {
         }
 
         this.smalrubot.requestDisconnect();
+    }
+
+    /**
+     * Whether the serial port of the normal mode ("connect and run") is open (#4539). A port that is only
+     * chosen (scanned) is not open yet.
+     * @returns {boolean} - true while it is connecting, connected or closing.
+     */
+    isPortOpen() {
+        const board = this._smalrubot;
+        return !!board && ['connecting', 'connected', 'disconnecting'].includes(board.connectionState);
+    }
+
+    /**
+     * Close the serial port of the normal mode if it is open (#4539). Writing to Studuino opens the same port,
+     * which fails while the normal mode keeps it open. It does not make the board when it was never made.
+     * @returns {Promise} - resolves when the port is closed.
+     */
+    closePort() {
+        const board = this._smalrubot;
+        if (!board) {
+            return Promise.resolve();
+        }
+        if (board.connectionState === 'disconnecting') {
+            return board.disconnecting || Promise.resolve();
+        }
+        if (!['connecting', 'connected'].includes(board.connectionState)) {
+            return Promise.resolve();
+        }
+        return board.requestDisconnect();
     }
 
     stopAll() {

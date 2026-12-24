@@ -125,6 +125,9 @@ const messages = defineMessages({
  * @param {Function} [params.setSelectedClassroom] - selected classroom setter
  *     (reflects a saved meshGroupLimit)
  * @param {Function} [params.setClassrooms] - classroom list setter
+ * @param {string} [params.editorLocale] - the editor's own locale (Redux `locales.locale`). The teacher
+ *     screen is shown in ja even when the editor is ja-Hira (#3750), but the lesson description is
+ *     read by students, so it follows the editor's locale (hiragana with ja-Hira)
  * @returns {object} assignment editor state and handlers
  */
 const useTeacherAssignment = ({
@@ -140,6 +143,7 @@ const useTeacherAssignment = ({
     vm,
     setSelectedClassroom,
     setClassrooms,
+    editorLocale,
 }) => {
     const [editorPages, setEditorPages] = useState([]);
     // 'none' | 'keep' | 'new'
@@ -208,10 +212,11 @@ const useTeacherAssignment = ({
         starterDescribeRunRef.current += 1;
         setStarterDescribe((s) => (s.status === 'running' || s.status === 'confirm' ? STARTER_DESCRIBE_IDLE : s));
     }, []);
+    const descriptionLocale = editorLocale || intl.locale;
     const describe = useCallback(
         (draft) =>
-            buildLessonDescription({ course: draft && findCourse(draft.courseId), draft, locale: intl.locale }),
-        [intl.locale],
+            buildLessonDescription({ course: draft && findCourse(draft.courseId), draft, locale: descriptionLocale }),
+        [descriptionLocale],
     );
 
     /** Release blob preview URLs to avoid leaking object URLs. */

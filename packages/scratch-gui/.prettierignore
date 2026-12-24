@@ -26,6 +26,7 @@ pages/*
 scripts/*
 !scripts/check-z-index.mjs
 !scripts/check-z-index.test.mjs
+!scripts/editor-head.cjs
 
 # ============================================================
 # Level 1: src/*
@@ -261,6 +262,7 @@ src/containers/*
 !src/containers/stage-runtime-warning-badges.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
+!src/containers/dncl-project-mode-sync.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
@@ -274,6 +276,7 @@ src/containers/*
 !src/containers/use-kick-request-polling.js
 !src/containers/use-switch-kick-request-polling.js
 !src/containers/classroom-teacher-modal.jsx
+!src/containers/classroom-teacher-intl.jsx
 !src/containers/classroom-teacher-modal-host.jsx
 !src/containers/classroom-teacher-work-bar.jsx
 !src/containers/classroom-teacher-menu.jsx
@@ -419,6 +422,7 @@ src/lib/*
 !src/lib/classroom-escape-layers.js
 !src/lib/ime-composing.js
 !src/lib/kept-state.js
+!src/lib/classroom-teacher-intl.js
 !src/lib/classroom-teacher-work.js
 !src/lib/classroom-presence.js
 !src/lib/shared-assignment-taxonomy.js
@@ -673,6 +677,7 @@ test/integration/*
 !test/integration/smalruby-lessons-en.test.js
 !test/integration/smalruby-lessons-next-challenge.test.js
 !test/integration/smalruby-lessons-classroom-assignment.test.js
+!test/integration/smalruby-lesson-url-open.test.js
 !test/integration/classroom-assignment-starter-describe.test.js
 !test/integration/v1-detection-prompt.test.js
 !test/integration/palette-toggle-position.test.js
@@ -702,9 +707,12 @@ test/unit/*
 !test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
+!test/unit/standard-assignments-hs-programs.test.js
 !test/unit/school-pages.test.js
 !test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
+!test/unit/mesh-self-sensor-page.test.js
+!test/unit/editor-head.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
@@ -786,6 +794,7 @@ test/unit/components/*
 !test/unit/components/student-assignment-goal.test.jsx
 !test/unit/components/lesson-number-input.test.jsx
 !test/unit/components/teacher-class-detail.test.jsx
+!test/unit/components/teacher-class-detail-preview-intl.test.jsx
 !test/unit/components/teacher-lesson-progress.test.jsx
 !test/unit/components/student-peer-view-button.test.jsx
 !test/unit/components/classroom-status-icon.test.jsx
@@ -856,10 +865,14 @@ test/unit/components/*
 # Level 3: test/unit/containers/*
 test/unit/containers/*
 !test/unit/containers/studuino-japanese-guard.test.jsx
+!test/unit/containers/dncl-project-mode-sync.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
 !test/unit/containers/studuino-load-guard-loaders.test.jsx
 !test/unit/containers/studuino-mode-switch-dialog.test.jsx
 !test/unit/containers/studuino-unusable-blocks.test.jsx
+!test/unit/containers/studuino-mode-sync.test.jsx
+!test/unit/containers/studuino-write-modal.test.jsx
+!test/unit/containers/smalrubot-firmware-modal.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/stage-runtime-warning-badges.test.jsx
@@ -936,6 +949,8 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-submissions-open.test.js
 !test/unit/containers/use-before-unload-while.test.js
 !test/unit/containers/classroom-teacher-modal-leave.test.jsx
+!test/unit/containers/classroom-teacher-intl.test.jsx
+!test/unit/containers/alert-teacher-intl.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
@@ -1009,6 +1024,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
+!test/unit/lib/classroom-ja-hira-catalog.test.js
 !test/unit/lib/classroom-student-steps.test.js
 !test/unit/lib/classroom-student-analytics.test.js
 !test/unit/lib/classroom-menu-submit.test.js

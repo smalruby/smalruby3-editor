@@ -12,6 +12,8 @@
  * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none', round, ng}`）。action=none は送った答えが無い（下書き）。
  */
 const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
 const { postReleasePageAnswer } = require('../src/release-check-http');
 
 function arg(name) {
@@ -30,7 +32,14 @@ if (!Number.isInteger(issue) || issue <= 0 || !file) {
 const answer = JSON.parse(fs.readFileSync(file, 'utf8'));
 // 結果のコメントの「誰の確認か」はモニターと同じ担当（daemon の cfg.assignee と同じ env）
 const assignee = process.env.AUTOPILOT_ASSIGNEE || null;
-postReleasePageAnswer({ cfg: { repo, assignee } }, { issue, answer, source }).then((r) => {
+// 人間の回の答えを下書きの学びとしてためる置き場（#4512）。worker の worktree ではなく main checkout の tmp/
+let repoRoot = null;
+try {
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+    repoRoot = path.dirname(common);
+} catch { /* git の外: ためない */ }
+const log = (m) => process.stderr.write(`release-page-answer: ${m}\n`);
+postReleasePageAnswer({ cfg: { repo, assignee, repoRoot }, log }, { issue, answer, source }).then((r) => {
     process.stdout.write(JSON.stringify(r) + '\n');
     process.exit(r.ok ? 0 : 1);
 }).catch((e) => {
