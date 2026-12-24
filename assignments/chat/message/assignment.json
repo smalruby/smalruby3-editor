@@ -3,7 +3,7 @@
     "id": "chat-message",
     "unit": "chat",
     "name": "message",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 3,
     "title": "メッセージで 2 人がやりとりする",
     "goal": "メッセージを使って、2 つのスプライトがやりとりするプログラムを作る。",
@@ -42,12 +42,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

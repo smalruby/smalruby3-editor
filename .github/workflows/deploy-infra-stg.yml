@@ -8,7 +8,7 @@ name: Deploy Infra
 #
 # prod: develop へのマージ（push）で、stg が成功したプロジェクトを prod へ出す。infra は
 # 「後方互換な変更だけを GUI より先に develop へ入れる」運用なので（.claude/rules/infra/development.md）、
-# マージしたらすぐ prod に出してよい。安全装置として、prod の `cdk diff` に**リソースの削除・
+# マージしたら自動で prod に出してよい。安全装置として、prod の `cdk diff` に**リソースの削除・
 # 置き換え**が含まれるときは自動では出さずに止める（非互換になりうる変更は人間が判断する）。
 # 差分が無いプロジェクトはデプロイしない。prod に出せたら、マージした PR が参照する
 # 🧱 infra の Issue を閉じる（後続の GUI Issue が autopilot-after で動き出す合図）。
@@ -17,11 +17,12 @@ name: Deploy Infra
 # 1 プロジェクトずつ出す。diff の段が差分を要約に出し、人間が読んで Environment `prod-risky` を承認すると、
 # 出す段が同じ差分であることを確かめてから `cdk deploy` する（秘密の .env を手元に置かずに済む）。
 #
-# 授業の時間（#4296・docs/adr/0011）: 授業で使うメッシュ（smalruby-mesh-v2）と配信（smalruby-web-hosting）の
-# prod は、授業の時間（repo の Variables の CLASS_HOURS。既定 `mon-fri 08:00-17:00`）には出さない。
+# 授業の時間（#4296・docs/adr/0011）: 授業で使う infra（scripts/release-gate.mjs の PROTECTED_INFRA_DIRS。
+# メッシュ・配信・クラス管理・API・ルビティー）の prod は、授業の時間（repo の Variables の CLASS_HOURS。
+# 既定 `mon-fri 08:00-17:00`）には出さない。
 # prod の段の直前で時刻を見て、授業の時間なら出さずに、マージした PR に `⏳ prod-after-school` を付ける
-# （🧱 infra の Issue も閉じない）。毎時の定期実行（schedule）が、授業の時間の外にそのラベルの PR の
-# メッシュ・配信を prod へ出し、Issue を閉じてラベルを外す。急ぎのときは、上の手動起動
+# （🧱 infra の Issue も閉じない）。定期実行（schedule）が、授業の時間の外にそのラベルの PR の
+# 授業で使う infra を prod へ出し、Issue を閉じてラベルを外す。急ぎのときは、上の手動起動
 # （allow_risky_prod。人間の承認つき）で授業の時間でも出せる。
 
 on:
@@ -33,11 +34,12 @@ on:
     branches: [develop]
     paths:
       - 'infra/**'
-  # 授業の時間に出さなかったメッシュ・配信の prod を、授業の時間の外に出す（#4296）。毎時に動くのは、
-  # CLASS_HOURS を変えてもここを直さずに済むようにするため。`⏳ prod-after-school` の PR が無ければ
+  # 授業の時間に出さなかった infra の prod を、授業の時間の外に出す（#4296）。一日中動くのは、
+  # CLASS_HOURS を変えてもここを直さずに済むようにするため。GitHub は定期実行を間引くので、
+  # 1 時間に 4 回頼む。`⏳ prod-after-school` の PR が無ければ
   # 対象の選定だけで終わる。
   schedule:
-    - cron: '41 * * * *'
+    - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
     inputs:
       projects:
@@ -50,6 +52,12 @@ on:
         type: boolean
         default: false
 
+# 定期実行どうしだけを 1 本ずつにする（重なると、同じ PR に「出しました」を二重に書く）。
+# ほかの run は group が run ごとに違うので、ここでは待たない（デプロイの順番は下の各ジョブが守る）。
+concurrency:
+  group: ${{ github.event_name == 'schedule' && 'deploy-infra-schedule' || format('deploy-infra-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   id-token: write
@@ -57,7 +65,7 @@ permissions:
 
 env:
   AWS_REGION: ap-northeast-1
-  # 授業の時間に出さなかったメッシュ・配信の prod を待っている PR のラベル（#4296）
+  # 授業の時間に出さなかった infra の prod を待っている PR のラベル（#4296）
   HOLD_LABEL: '⏳ prod-after-school'
 
 jobs:
@@ -97,11 +105,11 @@ jobs:
           set -euo pipefail
           held_prs=""
           if [ "${EVENT}" = "schedule" ]; then
-            # 定期実行: 授業の時間に出さなかったメッシュ・配信だけを prod へ出す（stg は push のときに出してある）。
-            # 読めない値で「授業の時間の外」に倒さない（メッシュ・配信を出す側へ進まずに失敗で終える・#4545）。
+            # 定期実行: 授業の時間に出さなかった infra だけを prod へ出す（stg は push のときに出してある）。
+            # 読めない値で「授業の時間の外」に倒さない（授業で使う infra を出す側へ進まずに失敗で終える・#4545）。
             # 空の出力では jq が何も出さずに 0 で終わるので、値が true / false のときだけ先へ進む（#4574）。
             if ! window="$(node scripts/release-gate.mjs --window)"; then
-              echo "::error::scripts/release-gate.mjs --window が失敗したので、定期実行を止めた。メッシュ・配信は prod へ出していない。"
+              echo "::error::scripts/release-gate.mjs --window が失敗したので、定期実行を止めた。授業で使う infra は prod へ出していない。"
               exit 1
             fi
             class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
@@ -109,7 +117,7 @@ jobs:
             case "${class_hours}" in
               true | false) ;;
               *)
-                echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、定期実行を止めた。メッシュ・配信は prod へ出していない。"
+                echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、定期実行を止めた。授業で使う infra は prod へ出していない。"
                 exit 1
                 ;;
             esac
@@ -141,12 +149,12 @@ jobs:
                 done
               done < <(printf '%s\n' "${pr_files}" | grep '^infra/' | cut -d/ -f2 | sort -u)
               if [ "${#pr_names[@]}" -eq 0 ]; then
-                # 出すものが無いまま待たせると、deploy-prod が動かず、ラベルが外れずに毎時の定期実行が空回りする。
-                printf '⚠️ この PR のファイルに、授業の時間の外に出すメッシュ・配信の infra が見つかりませんでした（%s）。定期実行では出すものが無いので、`%s` を外します。\n\nこの PR が参照する 🧱 infra の Issue は、prod に出ているかを人間が確かめてから閉じてください。\n' \
+                # 出すものが無いまま待たせると、deploy-prod が動かず、ラベルが外れずに定期実行が空回りする。
+                printf '⚠️ この PR のファイルに、授業の時間の外に出す infra が見つかりませんでした（%s）。定期実行では出すものが無いので、`%s` を外します。\n\nこの PR が参照する 🧱 infra の Issue は、prod に出ているかを人間が確かめてから閉じてください。\n' \
                   "${RUN_URL}" "${HOLD_LABEL}" > "${RUNNER_TEMP}/none-${pr}.md"
                 gh pr comment "${pr}" --repo "${REPO}" --body-file "${RUNNER_TEMP}/none-${pr}.md"
                 gh api --method DELETE "repos/${REPO}/issues/${pr}/labels/$(jq -rn --arg l "${HOLD_LABEL}" '$l|@uri')" > /dev/null || true
-                echo "出さない: PR #${pr}（メッシュ・配信のファイルが無い）"
+                echo "出さない: PR #${pr}（授業で使う infra のファイルが無い）"
                 continue
               fi
               changed=()
@@ -359,7 +367,7 @@ jobs:
   # ---- prod ----
   # develop へのマージ（push）だけで動く。PR・手動起動では prod に出さない。stg が
   # **すべて**成功したときだけ進む（stg を prod の前段の確認として使う）。
-  # 定期実行（schedule）では、授業の時間に出さなかったメッシュ・配信だけを出す（stg は push のときに済んでいる）。
+  # 定期実行（schedule）では、授業の時間に出さなかった infra だけを出す（stg は push のときに済んでいる）。
   deploy-prod:
     name: "[${{ matrix.project }}] deploy prod"
     needs: [select, deploy]
@@ -416,10 +424,10 @@ jobs:
           cache: npm
           cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
 
-      # 出す直前の時刻で決める（マージの時刻ではない・#4296）。授業の時間のメッシュ・配信は出さず、
+      # 出す直前の時刻で決める（マージの時刻ではない・#4296）。授業の時間には授業で使う infra を出さず、
       # その結果を artifact に残す（close-infra-issues が見て、Issue を閉じずに PR にラベルを付ける）。
       - id: window
-        name: 授業の時間の確認（メッシュ・配信）
+        name: 授業の時間の確認（授業で使う infra）
         env:
           CLASS_HOURS: ${{ vars.CLASS_HOURS }}
           PROJECT: ${{ matrix.project }}
@@ -659,7 +667,7 @@ jobs:
   # `autopilot-after: #<infra>` でこれを待っているので、閉じた時点で動き出し、stg の API を
   # 見るブランチプレビュー（preview.smalruby.app）で確認できる。差分が無く deploy をスキップした場合も「prod は最新」
   # なので閉じてよい。
-  # 授業の時間にメッシュ・配信を出さなかったとき（#4296）は、Issue を閉じずに PR に HOLD_LABEL を付ける。
+  # 授業の時間に infra を出さなかったとき（#4296）は、Issue を閉じずに PR に HOLD_LABEL を付ける。
   # 定期実行で出せたら、そのラベルの PR の Issue を閉じてラベルを外す。
   close-infra-issues:
     name: prod に出した infra Issue を閉じる
@@ -724,7 +732,7 @@ jobs:
             for pr in ${HELD_PRS}; do
               close_issues "${pr}"
               gh api --method DELETE "repos/${REPO}/issues/${pr}/labels/$(jq -rn --arg l "${HOLD_LABEL}" '$l|@uri')" > /dev/null || true
-              printf '🚀 授業の時間に出さなかったメッシュ・配信の infra を、授業の時間の外に prod へ出しました（%s）。\n' \
+              printf '🚀 授業の時間に出さなかった infra を、授業の時間の外に prod へ出しました（%s）。\n' \
                 "${RUN_URL}" > "${RUNNER_TEMP}/released-${pr}.md"
               gh pr comment "${pr}" --repo "${REPO}" --body-file "${RUNNER_TEMP}/released-${pr}.md"
             done
@@ -736,7 +744,7 @@ jobs:
               continue
             fi
             gh label create "${HOLD_LABEL}" --repo "${REPO}" --color fbca04 \
-              --description '授業の時間なので、メッシュ・配信の prod を授業の時間の外に出す（Deploy Infra・#4296）' 2>/dev/null || true
+              --description '授業の時間なので、授業で使う infra の prod を授業の時間の外に出す（Deploy Infra・#4296）' 2>/dev/null || true
             gh api --method POST "repos/${REPO}/issues/${pr}/labels" -f "labels[]=${HOLD_LABEL}" > /dev/null
             printf '⏳ 授業の時間なので、%s は prod へまだ出していません（%s）。授業の時間の外の定期実行（Deploy Infra）で出します。この PR が参照する 🧱 infra の Issue は、出したあとに閉じます。\n\n急ぐときは、人間が Deploy Infra を手動で起動し（`projects` に 1 つ・`allow_risky_prod`）、差分を読んで承認すると、授業の時間でも出せます。\n' \
               "${held}" "${RUN_URL}" > "${RUNNER_TEMP}/held-${pr}.md"
@@ -780,7 +788,7 @@ jobs:
           fi
           for pr in ${prs}; do
             gh pr comment "${pr}" --repo "${REPO}" --body-file "${RUNNER_TEMP}/prod-failure.md"
-            # 定期実行で失敗したら、ラベルを外して毎時の再試行をやめる（人間が見て出す）。
+            # 定期実行で失敗したら、ラベルを外して再試行をやめる（人間が見て出す）。
             if [ "${EVENT}" = "schedule" ]; then
               gh api --method DELETE "repos/${REPO}/issues/${pr}/labels/$(jq -rn --arg l "${HOLD_LABEL}" '$l|@uri')" > /dev/null || true
             fi

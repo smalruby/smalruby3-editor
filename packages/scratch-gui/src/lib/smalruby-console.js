@@ -3,9 +3,7 @@
 import { RUBY_TAB_INDEX } from '../reducers/editor-tab.js';
 import { resetSmalrubyConsole, showSmalrubyConsoleByDefault } from '../reducers/smalruby-console.js';
 import { getStageDimensions } from './screen-utils.js';
-
-/** The id of the console extension (scratch-vm `smalrubyConsole`). */
-const SMALRUBY_CONSOLE_EXTENSION_ID = 'smalrubyConsole';
+import { SMALRUBY_CONSOLE_EXTENSION_ID } from './smalruby-console-loaded.js';
 
 /**
  * Show the console in place of the stage, unless the user hid it with the `>_` button.
