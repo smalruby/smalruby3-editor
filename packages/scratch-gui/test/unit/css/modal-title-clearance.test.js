@@ -119,9 +119,7 @@ describe('the header of the screen that chooses an extension', () => {
     test('wraps the title between the back button and the check box, only on a narrow screen', () => {
         const rules = rulesOf(CSS, (selector) => selector === '.title');
         expect(rules.map(({ media }) => media)).toEqual(['(max-width: 743px)']);
-        const [, rem, least] = rules[0].declarations['max-width'].match(
-            /^max\(100vw - ([\d.]+)rem, ([\d.]+)rem\)$/,
-        );
+        const [, rem, least] = rules[0].declarations['max-width'].match(/^max\(100vw - ([\d.]+)rem, ([\d.]+)rem\)$/);
         // The back button (87px in hiragana) and the check box with its words (145px in hiragana)
         expect(Number(rem) * 16).toBeGreaterThanOrEqual(87 + 145);
         // On a 320px screen, the longest phrase in hiragana (かくちょう: 72px) still fits in one line
