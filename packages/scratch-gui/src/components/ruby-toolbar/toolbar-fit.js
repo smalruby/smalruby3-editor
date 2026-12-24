@@ -18,8 +18,8 @@ const maxFitLevel = (isJapaneseTab) => (isJapaneseTab ? 4 : 3);
  *    - Japanese tab (Issue #4345): the line numbers and the rules, under 「問題の約束を変える…」.
  *    - Ruby tab (Issue #4881): 「自動置換」, during a lesson, when the toolbar has 「命令一覧」 too.
  * 3. No part: the spaces between the parts get narrow (the longer words of ja-Hira on an iPad held upright).
- * 4. Japanese tab only (Issue #4888): 「自動置換」, under the line numbers and the rules in the ⋯ menu. Only in
- *    ja-Hira on a 744px iPad mini held upright. The spaces stay narrow.
+ * 4. Japanese tab only (Issue #4888): 「自動置換」, under the line numbers and the rules in the ⋯ menu (ja-Hira on
+ *    a 744px iPad mini held upright, and windows about as narrow). The spaces stay narrow.
  *
  * The toolbar is measured with the next part in it (`scrollWidth`); the width is remembered while the part is
  * out, and the part comes back when the toolbar is that wide again. The last part out comes back first.
