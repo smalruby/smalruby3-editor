@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高校 情報Ⅰ ワークシート 2 データの分析</title>
+<!-- 雛形 template.html から作った見本。データは自作（実在の人・調査ではない）。対応は correspondence.html。 -->
+<link rel="stylesheet" href="worksheet.css">
+</head>
+<body>
+
+<!-- 2-1: 尺度とグラフの選び方 -->
+<section class="sheet">
+  <div class="banner"><span class="unit">データの分析</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">2-1</div>
+    <div class="title">データの種類（尺度）と、グラフの選び方<span class="hour">（50 分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="goal"><b>めあて</b>　データを 4 つの尺度に分けられ、伝えたいことに合うグラフを理由をつけて選べる。</p>
+
+    <h2 class="sec">1. 確かめよう（4 つの尺度）</h2>
+    <table>
+      <tr><th style="width:16%">尺度</th><th>できること</th><th style="width:30%">例</th></tr>
+      <tr><td class="c">名義尺度</td><td>区別するだけ（同じか違うか）</td><td>血液型・部活動</td></tr>
+      <tr><td class="c">順序尺度</td><td>区別 ＋ <span class="blank">（　）<span class="ans">大小・順番</span></span> を比べる。差には意味がない</td><td>アンケートの「よい・ふつう・よくない」</td></tr>
+      <tr><td class="c">間隔尺度</td><td>順番 ＋ <span class="blank">（　）<span class="ans">差</span></span> に意味がある。0 は「無い」ではない</td><td>気温（℃）・西暦</td></tr>
+      <tr><td class="c">比例尺度</td><td>差 ＋ <span class="blank">（　）<span class="ans">比（何倍か）</span></span> に意味がある。0 は「無い」</td><td>身長・時間・金額</td></tr>
+    </table>
+    <p class="note">名義・順序をまとめて<b>質的データ</b>、間隔・比例をまとめて<b>量的データ</b>という。</p>
+
+    <h2 class="sec">2. やってみよう（分けてみる）</h2>
+    <p>次のデータは、どの尺度か。記号（名・順・間・比）で書く。</p>
+    <table>
+      <tr><th>出席番号</th><th>マラソン大会の順位</th><th>1 日のスマートフォンの時間（分）</th><th>教室の気温（℃）</th><th>好きな教科</th><th>通学にかかる距離（km）</th></tr>
+      <tr><td class="c fill"><span class="ans">名</span></td><td class="c"><span class="ans">順</span></td><td class="c"><span class="ans">比</span></td><td class="c"><span class="ans">間</span></td><td class="c"><span class="ans">名</span></td><td class="c"><span class="ans">比</span></td></tr>
+    </table>
+    <div class="ask">
+      <p class="q">「20℃ は 10℃ の 2 倍暑い」と言えないのはなぜか。</p>
+      <div class="ex">℃ は間隔尺度で、0℃ は「温度が無い」ことではないので、比（何倍か）には意味がないから。</div>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <h2 class="sec">3. 考えよう（グラフの選び方）</h2>
+    <p>伝えたいことに合うグラフを、下から選んで書く。理由も書く。<br>
+      <span class="note">棒グラフ・折れ線グラフ・円グラフ（帯グラフ）・散布図・ヒストグラム・箱ひげ図</span></p>
+    <table>
+      <tr><th style="width:44%">伝えたいこと</th><th style="width:20%">グラフ</th><th>理由</th></tr>
+      <tr><td>1 年間の、月ごとの図書館の貸し出し冊数の移り変わり</td><td class="c fill"><span class="ans">折れ線</span></td><td><span class="ans">時間とともにどう変わるかを見る</span></td></tr>
+      <tr><td>クラスの通学の手段（徒歩・自転車・バス・電車）の割合</td><td class="c fill"><span class="ans">円（帯）</span></td><td><span class="ans">全体に対する割合を見る</span></td></tr>
+      <tr><td>勉強の時間と小テストの点の関係</td><td class="c fill"><span class="ans">散布図</span></td><td><span class="ans">2 つの量的データの関係を見る</span></td></tr>
+      <tr><td>学年の 50 m 走の記録のちらばり方</td><td class="c fill"><span class="ans">ヒストグラム</span></td><td><span class="ans">どの範囲に何人いるか（分布）を見る</span></td></tr>
+      <tr><td>3 つのクラスの記録の、中央値とちらばりの比較</td><td class="c fill"><span class="ans">箱ひげ図</span></td><td><span class="ans">四分位数でちらばりを並べて比べる</span></td></tr>
+    </table>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ 4 つの尺度に分けられた　□ グラフを理由をつけて選べた</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b>　配分: 1 は 10 分・2 は 15 分・3 は 20 分・ふりかえり 5 分。<br>
+      ・順位は「1 位と 2 位の差」と「2 位と 3 位の差」が同じとは限らないので順序尺度。出席番号は数字でも名義尺度（足しても意味がない）。<br>
+      ・3 は、表計算で同じデータから別のグラフを作らせ、伝わり方を比べるとよい（2-2 の散布図につながる）。
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 4 章（データの活用の学習）／学習指導要領 (4) ア(ウ)・イ(ウ)／次の情報Ⅰ（仮称）(3)①／情報処理学会のモデルカリキュラム 3-1<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<!-- 2-2: 相関と因果・回帰と残差・欠ける値 -->
+<section class="sheet">
+  <div class="banner"><span class="unit">データの分析</span>スモウルビー・オン・高校　情報Ⅰ</div>
+  <div class="head">
+    <div class="num">2-2</div>
+    <div class="title">相関と因果、回帰直線と残差、欠けている値<span class="hour">（50 分）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+  <div class="sheet-inner">
+    <p class="goal"><b>めあて</b>　表計算で相関係数と回帰直線を求め、残差・欠けている値・相関と因果の違いに気をつけて結果を読める。</p>
+
+    <h2 class="sec">1. やってみよう（表計算に入力する）</h2>
+    <p>ある 8 人の、テストの前の日の勉強の時間と小テストの点（例として作ったデータ）。H さんの時間は記録が無い。</p>
+    <table>
+      <tr><th style="width:24%"></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th></tr>
+      <tr><th>勉強の時間 x（分）</th><td class="c">30</td><td class="c">60</td><td class="c">45</td><td class="c">90</td><td class="c">20</td><td class="c">75</td><td class="c">50</td><td class="c">（空）</td></tr>
+      <tr><th>小テストの点 y</th><td class="c">52</td><td class="c">70</td><td class="c">61</td><td class="c">88</td><td class="c">45</td><td class="c">80</td><td class="c">58</td><td class="c">66</td></tr>
+    </table>
+    <ol>
+      <li>散布図を作る。H さんは点を打てるか。 <span class="blank w3">（　）<span class="ans">打てない（x が無い）</span></span></li>
+      <li>H さんの列を除いて、<code>=CORREL(x の範囲, y の範囲)</code> で相関係数を求める（小数第 2 位まで）。 <span class="blank">（　）<span class="ans">0.99</span></span></li>
+      <li><code>=SLOPE(y の範囲, x の範囲)</code> と <code>=INTERCEPT(y の範囲, x の範囲)</code> で回帰直線 y = ax + b を求める。
+        a = <span class="blank">（　）<span class="ans">0.62</span></span>　b = <span class="blank">（　）<span class="ans">32.1</span></span></li>
+      <li>40 分勉強した人の点を、回帰直線で予測する。 <span class="blank">（　）<span class="ans">約 57 点（0.62 × 40 + 32.1）</span></span></li>
+    </ol>
+
+    <h2 class="sec">2. 残差を調べる</h2>
+    <p>残差 = 実際の点 − 回帰直線で予測した点。表計算で 7 人分を求め、いちばん絶対値が大きい人を書く。</p>
+    <p>いちばん大きい人: <span class="blank">（　）<span class="ans">G さん</span></span>　残差: <span class="blank">（　）<span class="ans">約 −5.1</span></span>
+      <span class="note">（予測より 5 点ほど低い。ほかの 6 人は ±1.5 以内）</span></p>
+
+    <h2 class="sec">3. 考えよう</h2>
+    <div class="ask">
+      <p class="q">(1) H さんの時間を、ほかの 7 人の平均（約 53 分）で埋めて相関係数を求めなおすと、どうなるか。埋めるときに気をつけることは何か。</p>
+      <div class="ex">0.99 のままでほとんど変わらない。ただし埋めた値は本当の記録ではないので、埋めたこと・埋め方を書いておく。欠けている値が多いと、埋め方しだいで結果が変わる。</div>
+      <div class="rules"><div></div><div></div></div>
+      <p class="q">(2) 「勉強の時間を長くすれば、だれでも点が上がる」と言い切れるか。相関と因果の違いから考える。</p>
+      <div class="ex">言い切れない。相関が強くても、原因と結果とは限らない（もともと得意な人が長く勉強した、など別の要因もある）。8 人だけのデータでもある。</div>
+      <div class="rules"><div></div><div></div></div>
+      <p class="q">(3) 夏に「アイスクリームの売り上げ」と「熱中症で運ばれた人の数」に強い正の相関があった。アイスが原因と言えるか。</p>
+      <div class="ex">言えない。どちらも気温が高いと増える（気温という別の要因があり、見かけの相関になっている）。</div>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="self">
+        <b>ふりかえり</b>（できたら □ に ✓）
+        <div class="check">□ 相関係数と回帰直線を表計算で求められた　□ 残差・欠けている値・相関と因果の違いに気をつけて読める</div>
+        <div class="rules"><div></div></div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ</b>　配分: 1 は 20 分・2 は 10 分・3 は 15 分・ふりかえり 5 分。<br>
+      ・<code>CORREL</code>・<code>SLOPE</code>・<code>INTERCEPT</code> は Google スプレッドシートと Excel で同じに使える。空のセルを範囲に入れると扱いが表計算ソフトウェアで違うので、H さんの列は範囲から外させる。<br>
+      ・答え（H を除いた 7 人）: r ≈ 0.989、y ≈ 0.620x + 32.08。残差は A +1.3・B +0.7・C +1.0・D +0.1・E +0.5・F +1.4・G −5.1。平均で埋めたときは r ≈ 0.988。
+    </div>
+  </div>
+  <div class="foot">
+    研修用教材 第 4 章（データの活用の学習）／学習指導要領 (4) ア(ウ)・イ(ウ)／次の情報Ⅰ（仮称）(3)①／情報処理学会のモデルカリキュラム 3-1<br>
+    スモウルビー https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<script src="worksheet.js"></script>
+</body>
+</html>

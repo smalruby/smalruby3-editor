@@ -175,6 +175,7 @@ import {isClassHours} from '../../lib/class-hours.js'; // === Smalruby: textbook
 import ClassroomMenuStatus from '../classroom-modal/classroom-menu-status.jsx';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import ClassroomTeacherMenu from '../../containers/classroom-teacher-menu.jsx';
+import ClassroomTeacherIntl from '../../containers/classroom-teacher-intl.jsx';
 // === Smalruby: End of classroom button ===
 import collectMetadata from '../../lib/collect-metadata';
 import {PLATFORM} from '../../lib/platform';
@@ -208,6 +209,7 @@ import smalrubyLogo from './hatti.svg';
 import hattiGreeting from './hatti-greeting.png';
 import {createVersionChecker} from '../../lib/version-checker';
 import {getBuildId, getCommitId} from '../../lib/build-info';
+import {UpdateNotification} from '../update-notification/update-notification.jsx';
 import {
     isStudentInClass,
     nextUpdateNotification,
@@ -474,7 +476,7 @@ class MenuBar extends React.Component {
     handleUpdateAvailable () {
         // Defer the notification until the project is saved, while a student is in
         // a class (a reload in a lesson would lose the class screen and inputs), and
-        // while a teacher is logged in (the balloon covers the menus)
+        // while a teacher is logged in (nothing pops up on the teacher's screen in a lesson)
         this.applyUpdateNotification(updateNotificationOnFound(this.updateNotificationState()));
     }
     handleClickVersion () {
@@ -1028,20 +1030,13 @@ class MenuBar extends React.Component {
                                     this.handleUpdateNotificationClick :
                                     this.props.onClickLogo}
                             />
-                            {this.state.updateAvailable && (
-                                <div
-                                    className={styles.updateTooltip}
-                                    onClick={this.handleUpdateNotificationClick}
-                                >
-                                    <div className={styles.updateTooltipArrow} />
-                                    <div className={styles.updateTooltipContent}>
-                                        <FormattedMessage
-                                            {...updateMessages.updateTooltip}
-                                        />
-                                    </div>
-                                </div>
-                            )}
                         </div>
+                        {/* Shown after the tabs (UpdateNotificationSlot in gui.jsx), not over the menus */}
+                        {this.state.updateAvailable && (
+                            <UpdateNotification onClick={this.handleUpdateNotificationClick}>
+                                <FormattedMessage {...updateMessages.updateTooltip} />
+                            </UpdateNotification>
+                        )}
                         {/* === Smalruby: End of version update notification UI === */}
                         {(this.props.canChangeColorMode || this.props.canChangeLanguage || this.props.canChangeTheme) &&
                         (<SettingsMenu
@@ -2004,12 +1999,14 @@ class MenuBar extends React.Component {
                 {/* Kept apart from the student "クラス" menu, at the right end just
                     left of "?" (#1299). */}
                 {isClassroomConfigured() && (
-                    <ClassroomTeacherMenu
-                        activeClassName={styles.active}
-                        className={classNames(styles.menuBarItem, styles.hoverable, styles.teacherMenu)}
-                        menuClassName={classNames(styles.menuBarMenu)}
-                        place={this.props.isRtl ? 'right' : 'left'}
-                    />
+                    <ClassroomTeacherIntl>
+                        <ClassroomTeacherMenu
+                            activeClassName={styles.active}
+                            className={classNames(styles.menuBarItem, styles.hoverable, styles.teacherMenu)}
+                            menuClassName={classNames(styles.menuBarMenu)}
+                            place={this.props.isRtl ? 'right' : 'left'}
+                        />
+                    </ClassroomTeacherIntl>
                 )}
                 {/* === Smalruby: End of classroom teacher menu === */}
                 {aboutButton}

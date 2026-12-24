@@ -701,23 +701,25 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
-        await setConfirmResult(driver, false);
         await clickByTestId(driver, 'dncl-mode-notice-exit-button');
-        expect(await getConfirmCallCount(driver)).toBe(1);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice-exit-cancel', true);
+        await clickByTestId(driver, 'dncl-mode-notice-exit-cancel');
+        await waitForTestIdPresence(driver, 'dncl-mode-notice-exit-cancel', false);
 
         // Banner stays and blocks remain restricted
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
         expect(await isPaletteNarrowed(driver)).toBe(true);
     });
 
-    test('banner exit button: OK exits DNCL mode and restores full toolbox', async () => {
+    test('banner exit button: confirming exits DNCL mode and restores full toolbox', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
         await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
-        await setConfirmResult(driver, true);
         await clickByTestId(driver, 'dncl-mode-notice-exit-button');
+        await waitForTestIdPresence(driver, 'dncl-mode-notice-exit-confirm', true);
+        await clickByTestId(driver, 'dncl-mode-notice-exit-confirm');
 
         // Banner disappears and full toolbox is restored without tab switching
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
@@ -751,8 +753,9 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
-        await setConfirmResult(driver, true);
         await clickByTestId(driver, 'dncl-mode-notice-exit-button');
+        await waitForTestIdPresence(driver, 'dncl-mode-notice-exit-confirm', true);
+        await clickByTestId(driver, 'dncl-mode-notice-exit-confirm');
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
 
         // The Ruby tab shows Ruby
@@ -819,11 +822,19 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
-        await setConfirmResult(driver, true);
-        await driver.executeScript(`
+        // Answer in the page, as soon as the prompt is there: the check must not end before the answer
+        await driver.executeAsyncScript(`
+            const done = arguments[arguments.length - 1];
+            const answer = () => {
+                const confirm = document.querySelector('[data-testid="dncl-mode-notice-exit-confirm"]');
+                if (!confirm) return setTimeout(answer, 0);
+                confirm.click();
+                done();
+            };
             document.querySelector('[data-testid="gui-tab-japanese"]').click();
             document.querySelector('[role="tab"]').click();
             document.querySelector('[data-testid="dncl-mode-notice-exit-button"]').click();
+            answer();
         `);
         // A fixed wait on purpose: this checks that something does NOT happen (the check does not bring
         // the notice back or narrow the blocks again). The check leaves no mark when it is dropped, so
