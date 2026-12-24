@@ -5,11 +5,15 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 // eslint-disable-next-line import/first
 import { KoshienTestModal } from '../../../src/components/koshien-test-modal/koshien-test-modal.jsx';
+import en from '../../../src/locales/en.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
 
 // Avoid react-modal portal/store complexity: render the modal body inline.
 jest.mock('../../../src/containers/modal.jsx', () => {
-    const FakeModal = ({ children, headerActions }) => (
-        <div data-testid="koshien-test-modal">
+    const FakeModal = ({ children, contentLabel, headerActions, headerTitle }) => (
+        <div aria-label={contentLabel} data-testid="koshien-test-modal" role="dialog">
+            <div data-testid="modal-title">{headerTitle}</div>
             {headerActions}
             {children}
         </div>
@@ -31,11 +35,13 @@ jest.mock('../../../src/lib/download-blob', () => ({
     default: (...args) => mockDownloadBlob(...args),
 }));
 
-const renderModal = (props) =>
+jest.mock('../../../src/components/koshien-test-modal/koshien-test-modal.css', () => ({ title: 'title' }));
+
+const renderModal = (props, { locale = 'en', messages = {} } = {}) =>
     render(
-        <IntlProvider locale="en">
+        <IntlProvider locale={locale} messages={messages}>
             <KoshienTestModal
-                intl={{ formatMessage: (m) => m.defaultMessage }}
+                intl={{ formatMessage: (m) => messages[m.id] || m.defaultMessage }}
                 onRequestClose={jest.fn()}
                 vm={{ runtime: { targets: [] }, editingTarget: { getName: () => 'Sprite1' } }}
                 rubyVersion="2"
@@ -52,6 +58,23 @@ describe('KoshienTestModal', () => {
         mockGenerateProjectCode.mockReset();
         mockDownloadBlob.mockReset();
     });
+
+    test.each([
+        ['en', en, ['Test AI']],
+        ['ja', ja, ['スモウルビー', '甲子園の', 'AIを試す']],
+        ['ja-Hira', jaHira, ['スモウルビー', 'こうしえんの', 'AIをためす']],
+    ])(
+        'the title in %s can wrap between the phrases, and names the screen without the marks',
+        (locale, messages, phrases) => {
+            mockGenerateProjectCode.mockReturnValue('');
+            const { getByRole, getByTestId, getByTitle } = renderModal({}, { locale, messages });
+            const title = getByTestId('modal-title').firstElementChild;
+            expect(title.className).toBe('title');
+            expect(title.textContent.split('\u200B')).toEqual(phrases);
+            expect(getByRole('dialog').getAttribute('aria-label')).toBe(phrases.join(''));
+            expect(getByTitle(phrases.join(''))).toBeInTheDocument();
+        },
+    );
 
     test('generates the whole-project AI code (all targets), not just the editing target', () => {
         mockGenerateProjectCode.mockReturnValue('koshien.move_to("1:1")\n');

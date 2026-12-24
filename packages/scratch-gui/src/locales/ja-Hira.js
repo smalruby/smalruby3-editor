@@ -20,6 +20,8 @@ export default {
     'gui.computerFile.overwriteCancel': 'キャンセル',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200Bしていはんいを\u200Bへんこう',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchからよみこむ',
@@ -254,7 +256,7 @@ export default {
     'gui.textbookLayout.resetConfirm':
         'ひょうじのせっていをリセットしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
     'gui.textbookLayout.resetAll': 'すべてのせっていときろくをリセット...',
-    // \u200B: 縦の細いスマホで見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
     'gui.resetAll.title': 'すべてのせっていときろくを\u200Bリセットしますか？',
     'gui.resetAll.keepsProjects': 'ほぞんしたさくひんはきえません。',
     'gui.resetAll.removes': 'このたんまつにのこっている、つぎのものがきえます。もとにはもどせません。',
@@ -1564,7 +1566,8 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルをせっていしました。',
     'gui.alerts.thumbnailError': 'サムネイルをせっていできませんでした。あとでもういちどおためしください。',
 
-    'gui.koshienTestModal.title': 'スモウルビーこうしえんのAIをためす',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200Bこうしえんの\u200BAIをためす',
     'gui.koshienTestModal.tooLong':
         'このAIは おおきすぎて、URLで ビューアに わたせません。Ruby（.rb）ファイルとして ほぞんし、ビューアから よみこんで ためしてください。',
     'gui.koshienTestModal.downloadAi': 'AIを ファイルに ほぞん',

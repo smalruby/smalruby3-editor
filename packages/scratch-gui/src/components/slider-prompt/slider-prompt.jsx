@@ -31,7 +31,14 @@ const SliderPromptComponent = props => {
     return (
         <Modal
             className={styles.modalContent}
-            contentLabel={intl.formatMessage(messages.title)}
+            // === Smalruby: Start of slider title wrap ===
+            contentLabel={intl.formatMessage(messages.title).replace(/\u200B/g, '')}
+            headerTitle={
+                <span className={styles.title}>
+                    <FormattedMessage {...messages.title} />
+                </span>
+            }
+            // === Smalruby: End of slider title wrap ===
             id="sliderPrompt"
             onRequestClose={props.onCancel}
         >

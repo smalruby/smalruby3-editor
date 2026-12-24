@@ -20,6 +20,8 @@ export default {
     'gui.computerFile.overwriteCancel': 'キャンセル',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200B指定範囲を\u200B変更',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchから読み込む',
@@ -246,7 +248,7 @@ export default {
     'gui.textbookLayout.resetConfirm':
         '表示の設定をリセットしますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
     'gui.textbookLayout.resetAll': 'すべての設定と記録をリセット...',
-    // \u200B: 縦の細いスマホで見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
     'gui.resetAll.title': 'すべての設定と記録を\u200Bリセットしますか？',
     'gui.resetAll.keepsProjects': '保存した作品は消えません。',
     'gui.resetAll.removes': 'この端末に残っている、次のものが消えます。元には戻せません。',
@@ -1521,7 +1523,8 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルを設定しました。',
     'gui.alerts.thumbnailError': 'サムネイルを設定できませんでした。あとでもう一度お試しください。',
 
-    'gui.koshienTestModal.title': 'スモウルビー甲子園のAIを試す',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200B甲子園の\u200BAIを試す',
     'gui.koshienTestModal.tooLong':
         'このAIは大きすぎて、URLでビューアに渡せません。Ruby（.rb）ファイルとして保存し、ビューアから読み込んで試してください。',
     'gui.koshienTestModal.downloadAi': 'AIをファイルに保存',
