@@ -74,4 +74,11 @@ describe('about.html on narrow screens', () => {
             });
         },
     );
+
+    // 320px では余白の詰めだけでも収まるので、1 列の幅の指定（minmax(0, 1fr)）はもっと狭い幅で見張る。
+    // 等幅フォントが広い端末などでコードの行が入らないときも、枠の中のスクロールにとどめ、列を広げない
+    test('keeps the demo panels inside the column when the code line does not fit', async () => {
+        await openAtWidth(280);
+        expect(await measure()).toMatchObject({ innerWidth: 280, pageWidth: 280, panelsOutside: 0 });
+    });
 });

@@ -184,7 +184,7 @@ GTM・GA4 の設定は [`docs/analytics/README.md`](../analytics/README.md)。GA
 
 ## about.html の特徴
 
-- 1525 行の単一 HTML（フォント・CSS インライン、Font Awesome を CDN 経由で読み込む）
+- 単一の HTML（フォント・CSS インライン、Font Awesome を CDN 経由で読み込む）
 - SEO メタ + Open Graph + Twitter Card 設定済み
 - セクション構成: Hero → 機能紹介 → 統計 → CTA → **共有** → Footer
 - 共有セクション: QR コード（PC: 左、SP: 上）と X / LINE / Facebook / メールの共有ボタン
