@@ -56,7 +56,7 @@ jobs:
         run: npm ci
       # CDK の Jest（test/ と、infra/shared のコピーの lambda/tests/）
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   cdk-build:
     name: "[mesh-v2] CDK Build & Synth"
@@ -74,11 +74,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       - name: Synthesize CDK stack
         env:
           APPSYNC_CUSTOM_DOMAIN: 'false'
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
 
   security:
     name: "[mesh-v2] Security Audits"
@@ -101,7 +101,7 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
       - name: Run bundler-audit
         run: bundle exec bundler-audit check --update
@@ -126,7 +126,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   rubytee-relay-cdk-build:
     name: "[rubytee-relay] CDK Build & Synth"
@@ -144,12 +144,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       - name: Synthesize CDK stack
         env:
           ANTHROPIC_API_KEY: 'dummy-key-for-synth'
           RUBYTEE_CUSTOM_DOMAIN: 'false'
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
 
   rubytee-relay-security:
     name: "[rubytee-relay] Security Audit"
@@ -167,7 +167,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
 
   # ---------------------------------------------------------------------------
@@ -189,7 +189,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   smalruby-api-cdk-build:
     name: "[smalruby-api] CDK Build & Synth"
@@ -207,12 +207,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       - name: Synthesize CDK stack
         env:
           MESH_ZONE_SECRET_KEY: 'dummy-key-for-synth'
           SMALRUBY_API_CUSTOM_DOMAIN: 'false'
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
 
   smalruby-api-security:
     name: "[smalruby-api] Security Audit"
@@ -230,7 +230,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
 
   # ---------------------------------------------------------------------------
@@ -252,7 +252,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   smalruby-bug-report-cdk-build:
     name: "[bug-report] CDK Build & Synth"
@@ -270,11 +270,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       - name: Synthesize CDK stack
         env:
           BUG_REPORT_CUSTOM_DOMAIN: 'false'
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
 
   smalruby-bug-report-security:
     name: "[bug-report] Security Audit"
@@ -292,7 +292,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
 
   # ---------------------------------------------------------------------------
@@ -314,7 +314,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   smalruby-classroom-cdk-build:
     name: "[classroom] CDK Build & Synth"
@@ -332,11 +332,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       - name: Synthesize CDK stack
         env:
           CLASSROOM_CUSTOM_DOMAIN: 'false'
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
 
   smalruby-classroom-security:
     name: "[classroom] Security Audit"
@@ -354,7 +354,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
 
   # ---------------------------------------------------------------------------
@@ -376,7 +376,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   smalruby-admin-cdk-build:
     name: "[admin] CDK Build & Synth"
@@ -394,11 +394,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       - name: Synthesize CDK stack
         env:
           ADMIN_CUSTOM_DOMAIN: 'false'
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
 
   smalruby-admin-security:
     name: "[admin] Security Audit"
@@ -416,7 +416,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
 
   # ---------------------------------------------------------------------------
@@ -438,7 +438,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   smalruby-web-hosting-cdk-build:
     name: "[web-hosting] CDK Build & Synth"
@@ -456,12 +456,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       # stg と prod で作るものが違う（prod は空のスタック）ので、両方を synth する
       - name: Synthesize CDK stack (stg)
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
       - name: Synthesize CDK stack (prod)
-        run: npx cdk synth --context stage=prod
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (prod)' -- npx cdk synth --context stage=prod
 
   smalruby-web-hosting-security:
     name: "[web-hosting] Security Audit"
@@ -479,7 +479,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true
 
   # ---------------------------------------------------------------------------
@@ -501,7 +501,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: npm test
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm test' -- npm test
 
   smalruby-studuino-hex-cdk-build:
     name: "[studuino-hex] CDK Build & Synth"
@@ -519,13 +519,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build TypeScript
-        run: npm run build
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm run build' -- npm run build
       # stg と prod で許可するオリジンが違う（prod にローカルのオリジンがあると synth が落ちる）ので、両方を synth する。
       # synth はコンテナのイメージを作らない（作るのは deploy のとき）。
       - name: Synthesize CDK stack (stg)
-        run: npx cdk synth --context stage=stg
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (stg)' -- npx cdk synth --context stage=stg
       - name: Synthesize CDK stack (prod)
-        run: npx cdk synth --context stage=prod
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'cdk synth (prod)' -- npx cdk synth --context stage=prod
 
   smalruby-studuino-hex-security:
     name: "[studuino-hex] Security Audit"
@@ -543,5 +543,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run npm audit
-        run: npm audit --audit-level=moderate
+        run: node ../../scripts/ci-annotate-failure.mjs --title 'npm audit' -- npm audit --audit-level=moderate
         continue-on-error: true

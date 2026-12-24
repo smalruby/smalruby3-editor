@@ -61,6 +61,7 @@ import ClassroomPeerPanel from '../../containers/classroom-peer-panel.jsx';
 import ClassroomSubmitReminder from '../../containers/classroom-submit-reminder.jsx';
 import ClassroomTeacherModalHost from '../../containers/classroom-teacher-modal-host.jsx';
 import ClassroomTeacherWorkBar from '../../containers/classroom-teacher-work-bar.jsx';
+import ClassroomTeacherIntl from '../../containers/classroom-teacher-intl.jsx';
 // === Smalruby: End of classroom modal ===
 // === Smalruby: Start of bug report modal ===
 import BugReportModal from '../../containers/bug-report-modal.jsx';
@@ -88,6 +89,12 @@ import SaveTargetSync from '../../containers/save-target-sync.jsx';
 import ComputerFileAutoSave from '../../containers/computer-file-auto-save.jsx';
 import ComputerFilePrompts from '../../containers/computer-file-prompts.jsx';
 // === Smalruby: End of save target ===
+// === Smalruby: Start of google admin policy notice ===
+import GoogleAdminPolicyNotice from '../../containers/google-admin-policy-notice.jsx';
+// === Smalruby: End of google admin policy notice ===
+// === Smalruby: Start of japanese mode project mark ===
+import DnclProjectModeSync from '../../containers/dncl-project-mode-sync.jsx';
+// === Smalruby: End of japanese mode project mark ===
 // === Smalruby: Start of studuino mode ===
 import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
 import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-modal.jsx';
@@ -111,6 +118,9 @@ import KoshienTestModal from '../koshien-test-modal/koshien-test-modal.jsx';
 import KoshienSettingsModal from '../koshien-settings-modal/koshien-settings-modal.jsx';
 import KoshienMockPanel from '../../containers/koshien-mock-panel.jsx';
 // === Smalruby: End of koshien ===
+// === Smalruby: Start of version update notification slot ===
+import {UpdateNotificationSlot} from '../update-notification/update-notification.jsx';
+// === Smalruby: End of version update notification slot ===
 // === Smalruby: Start of ruby tab ===
 import RubyTab from '../../containers/ruby-tab.jsx';
 // === Smalruby: End of ruby tab ===
@@ -648,12 +658,17 @@ const GUIComponent = props => {
                     ) : null}
                     {/* === Smalruby: Start of classroom modal === */}
                     {classroomModalVisible ? <ClassroomModal /> : <ClassroomKickRequestWatcher />}
-                    <ClassroomTeacherKickAlerts />
-                    <ClassroomTeacherPanel />
+                    {/* 先生の画面は ja-Hira でも漢字で出す（ClassroomTeacherIntl）。生徒の画面は包まない */}
+                    <ClassroomTeacherIntl>
+                        <ClassroomTeacherKickAlerts />
+                        <ClassroomTeacherPanel />
+                    </ClassroomTeacherIntl>
                     <ClassroomPeerPanel />
                     <ClassroomSubmitReminder />
                     {/* 開いたあとは隠して残す（作品を開いて戻ったとき、元の画面と採点の下書きを残す） */}
-                    <ClassroomTeacherModalHost />
+                    <ClassroomTeacherIntl>
+                        <ClassroomTeacherModalHost />
+                    </ClassroomTeacherIntl>
                     {/* === Smalruby: End of classroom modal === */}
                     {/* === Smalruby: Start of bug report modal === */}
                     {isBugReportConfigured() ? <BugReportModal /> : null}
@@ -686,6 +701,14 @@ const GUIComponent = props => {
                     {/* パソコンのファイルの保存の知らせ（アラート）と上書きの問い（確認のダイアログ・#3665） */}
                     <ComputerFilePrompts />
                     {/* === Smalruby: End of save target === */}
+                    {/* === Smalruby: Start of google admin policy notice === */}
+                    {/* Google のログインが学校の管理者に止められたときの、先生への案内（開いているときだけ描く） */}
+                    <GoogleAdminPolicyNotice />
+                    {/* === Smalruby: End of google admin policy notice === */}
+                    {/* === Smalruby: Start of japanese mode project mark === */}
+                    {/* 日本語モードで作った作品の印を書き、印のある作品を開いたら日本語のタブへ移す（#4397。何も描かない） */}
+                    <DnclProjectModeSync />
+                    {/* === Smalruby: End of japanese mode project mark === */}
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
                     <StuduinoModeSync />
@@ -816,7 +839,9 @@ const GUIComponent = props => {
                     {/* === Smalruby: End of lesson mode === */}
                     {/* === Smalruby: Start of classroom teacher work bar === */}
                     {/* 先生がクラス管理から作品を開いている間の「戻る帯」（画面の幅いっぱい） */}
-                    <ClassroomTeacherWorkBar />
+                    <ClassroomTeacherIntl>
+                        <ClassroomTeacherWorkBar />
+                    </ClassroomTeacherIntl>
                     {/* === Smalruby: End of classroom teacher work bar === */}
                     <Box className={classNames(boxStyles, styles.flexWrapper)}>
                         <Box
@@ -962,6 +987,9 @@ const GUIComponent = props => {
                                         </Tab>
                                         {/* === Smalruby: End of ruby tab === */}
                                     </TabList>
+                                    {/* === Smalruby: Start of version update notification slot === */}
+                                    <UpdateNotificationSlot />
+                                    {/* === Smalruby: End of version update notification slot === */}
                                     {/* === Smalruby: Start of legal links === */}
                                     {/*
                                      * Only 「不具合を報告」 stays above the code, and only on the Ruby and

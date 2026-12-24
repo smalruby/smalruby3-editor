@@ -26,6 +26,16 @@ describe('the Japanese written again by a run', () => {
         expect(stops).toEqual([1, 2, 3]);
     }, 20000);
 
+    // The Ruby of the blocks has `puts` in a work with the console extension, and the map of the
+    // Japanese has `console.puts` (#2378).
+    test('the badges are shown when the Ruby of the blocks is run, before the Japanese is edited', async () => {
+        const program = `${REWRITTEN}\n`;
+        const { badges, table, japanese } = await runJapanese(program, { fromBlocks: true });
+        expect(japanese).toBe(program);
+        expect(badges).toEqual([1, 2, 3, 4].map((line) => ({ line, count: 1 })));
+        expect(table.rows.map((row) => row.line).filter(Boolean)).toEqual([1, 2, 3, 4]);
+    }, 20000);
+
     test('the map is of the Ruby that was run, with the Japanese the editor shows', () => {
         const code = dnclToRuby(PROGRAM).ruby;
         // What the blocks give back: other text than the Ruby that was run.

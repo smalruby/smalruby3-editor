@@ -104,6 +104,8 @@ export default {
     'gui.studuinoWrite.noWebSerial': 'このブラウザでは Studuino に書きこめません。Chrome か Edge を使ってください。',
     'gui.studuinoWrite.writeFailed':
         'Studuino に書きこめませんでした。USB ケーブルを確かめて、もう一度ためしてください。',
+    'gui.studuinoWrite.portBusy':
+        'Studuinoをほかで使っています。USBケーブルを抜いて差しなおしてから、もう一度書きこんでください。',
     'gui.studuinoWrite.aborted':
         '止めました。もう一度書きこむか、パソコンから動かすときはファームウェアを書きもどしてください。',
     'gui.studuinoWrite.done': 'できました！ USB ケーブルを抜いて電池をつなぐと、プログラムが動きます。',
@@ -1574,6 +1576,27 @@ export default {
     'gui.googleDriveSaveDialog.filenameRequired': 'ファイル名を入力してください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダを選択',
     'gui.googleDriveSaveDialog.folderPickerError': 'フォルダピッカーの表示に失敗しました。もう一度お試しください。',
+    'gui.googleAdminPolicyNotice.title': '学校の先生へ',
+    'gui.googleAdminPolicyNotice.student': '生徒のみなさんへ: この画面を先生に見せて、知らせてください。',
+    'gui.googleAdminPolicyNotice.lead':
+        '学校のGoogleアカウントでは、いまスモウルビーを使えないよう制限されています。',
+    'gui.googleAdminPolicyNotice.benefit':
+        '学校のGoogle Workspaceの管理者が、スモウルビーへのアクセスを許可すると、スモウルビーをもっと便利に使えます（Googleドライブへの保存・読み込み、Google Classroomとの連携）。',
+    'gui.googleAdminPolicyNotice.ask':
+        '学校でお使いであれば、管理している方に、次の情報を伝えてアクセスの許可を頼んでください。',
+    'gui.googleAdminPolicyNotice.info': '管理者に渡す情報',
+    'gui.googleAdminPolicyNotice.copy': 'コピー',
+    'gui.googleAdminPolicyNotice.copied': 'コピーしました',
+    'gui.googleAdminPolicyNotice.copyFailed': 'コピーできませんでした。文を選んでコピーしてください。',
+    'gui.googleAdminPolicyNotice.close': '閉じる',
+    'gui.googleAdminPolicyNotice.request':
+        'スモウルビー（Smalruby）を学校のGoogleアカウントで使えるよう、アクセスの許可をお願いします。',
+    'gui.googleAdminPolicyNotice.appName': 'アプリの名前: Smalruby（スモウルビー）',
+    'gui.googleAdminPolicyNotice.url': 'URL: {url}',
+    'gui.googleAdminPolicyNotice.clientId': 'クライアントID: {clientId}',
+    'gui.googleAdminPolicyNotice.scopes': 'スコープ:',
+    'gui.googleAdminPolicyNotice.steps':
+        '管理コンソール: セキュリティ → アクセスとデータ管理 → APIの制御 → アプリのアクセス制御で、上のクライアントIDのアプリを「信頼できる」にする',
     'gui.googleAuthError.adminPolicy':
         'このGoogleアカウントでは、学校の管理者がスモウルビーを許可していません。学校の管理者に、スモウルビーを許可してもらってください。',
     'gui.googleAuthError.popupBlocked':
@@ -2523,10 +2546,11 @@ export default {
         '新しいバージョンのスモウルビーが利用可能です。いますぐ更新する場合は「OK」を、あとにする場合は「キャンセル」を押してください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
-    'gui.extensionButton.dnclExtensionConfirm':
-        '日本語タブで書いているあいだは、コンソールとスモウルビー甲子園のほかの拡張機能と、一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
+    'gui.dnclModeNotice.exitConfirm':
+        '日本語にできないブロックと拡張機能も、使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
+    'gui.dnclModeNotice.exitCancel': 'やめる',
     'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
     'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} こあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
