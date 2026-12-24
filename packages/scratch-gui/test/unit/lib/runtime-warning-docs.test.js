@@ -4,7 +4,11 @@
 import fs from 'fs';
 import path from 'path';
 import { rubyRunWatched } from '../../../src/containers/ruby-tab/ruby-runtime-warnings';
-import { checksAfterLeavingRubyTab, endsStopModeAtStep } from '../../../src/containers/ruby-tab/run-stop-mode';
+import {
+    checksAfterLeavingRubyTab,
+    endsStopModeAtStep,
+    isProgramRunning,
+} from '../../../src/containers/ruby-tab/run-stop-mode';
 import { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../../src/reducers/editor-tab';
 
 const DOCS = path.resolve(__dirname, '../../../../../docs');
@@ -110,6 +114,15 @@ describe('docs of the runtime warnings', () => {
         expect(row).toBeDefined();
         expect(row[1][0]).toMatch(/^知らせる/);
         expect(row[1][1]).toMatch(/^止める/);
+    });
+
+    test('a block clicked on the Code tab while a run goes on neither tells on the panel nor stops it', () => {
+        // 押したブロックのスクリプトは、ルビー・日本語のタブで始めた実行に数えない
+        expect(isProgramRunning([{ status: 0, startedByBlockClick: true }])).toBe(false);
+        const row = [...runWays()].find(([way]) => /動いているあいだに.*ブロックを押し/.test(way));
+        expect(row).toBeDefined();
+        expect(row[1][0]).toMatch(/^知らせない/);
+        expect(row[1][1]).toMatch(/^止めない/);
     });
 
     test('the badge on a clone is told as what comes only after the stop', () => {
