@@ -1937,6 +1937,8 @@ export default {
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+    'gui.dnclRuntimeWarning.tableOutOfRange':
+        '{expression}: ひょうの はんいの そとです。{state, select, notTable {{name} は まだ ひょうに なって いません。} empty {{name} には ぎょうが ありません。} other {{name} の ぎょうは {first} から {lastRow} まで、れつは {first} から {lastColumn} までです。}}{operation, select, read {からの あたいとして つづけます。} other {なにも せずに つづけます。}}',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',

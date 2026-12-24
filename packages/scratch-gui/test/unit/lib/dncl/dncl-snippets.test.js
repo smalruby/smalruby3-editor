@@ -20,6 +20,7 @@ const FILL = {
     引数: 'x',
     変数: 'b',
     配列名: 'A',
+    表の名前: 'T',
     値: 'a',
     範囲: '1..10',
     文字列: '"abc"',
@@ -58,7 +59,7 @@ const isStatement = (text) => text.includes('\n') || /^[^(]*表示する\(|=|を
  * @returns {string} The program.
  */
 const programOf = (text) => {
-    const head = ['a = 1', 'x = 1', 'i = 1', 'A = [1, 2]'];
+    const head = ['a = 1', 'x = 1', 'i = 1', 'A = [1, 2]', 'T = [[0, 0]]'];
     if (/を返す$/.test(text)) return [...head, '関数 f(x):', `    ${text}`].join('\n');
     if (isStatement(text)) return [...head, text].join('\n');
     return [...head, `c = ${text}`].join('\n');
@@ -84,6 +85,12 @@ describe('DNCL snippets: the standard form (Issue #2035)', () => {
 
     test.each(BLOCK_ROWS)('%s says 繰り返す: for a loop', (_label, insertText) => {
         if (/の間|ながら/.test(insertText)) expect(insertText).toMatch(/繰り返す:/);
+    });
+
+    test('there is a snippet for an element of a table (Issue #3676)', () => {
+        expect(DNCL_SNIPPETS.find((s) => s.label === '2 次元配列の要素').insertText).toBe(
+            '${1:表の名前}[${2:0},${3:0}]',
+        );
     });
 
     test('there are snippets for else-if and for a return value', () => {
