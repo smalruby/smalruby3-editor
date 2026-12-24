@@ -1568,10 +1568,11 @@ export default {
         'あたらしいバージョンのスモウルビーがりようかのうです。いますぐこうしんするばあいは「OK」を、あとにするばあいは「キャンセル」をおしてください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
-    'gui.extensionButton.dnclExtensionConfirm':
-        'にほんごタブでかいているあいだは、コンソールとスモウルビーこうしえんのほかのかくちょうきのうと、いちぶのブロックはつかえません。\nすべてのブロックとかくちょうきのうをつかえるようにしますか？\n（にほんごタブにもどると、またせいげんされます）',
     'gui.dnclModeNotice.message': 'にほんごタブでかいています：ブロックがせいげんされています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックをつかう',
+    'gui.dnclModeNotice.exitConfirm':
+        'にほんごに　できない　ブロックと　かくちょうきのうも、つかえるように　しますか？\n（にほんごタブに　もどると、また　せいげんされます）',
+    'gui.dnclModeNotice.exitCancel': 'やめる',
     'gui.dnclCodeTabProblem.headingOne': 'にほんごにできないブロックがあります',
     'gui.dnclCodeTabProblem.headingMany': 'にほんごにできないブロックが {count} こあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけでおかれています。',

@@ -2525,10 +2525,11 @@ export default {
         '新しいバージョンのスモウルビーが利用可能です。いますぐ更新する場合は「OK」を、あとにする場合は「キャンセル」を押してください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
-    'gui.extensionButton.dnclExtensionConfirm':
-        '日本語タブで書いているあいだは、コンソールとスモウルビー甲子園のほかの拡張機能と、一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
+    'gui.dnclModeNotice.exitConfirm':
+        '日本語にできないブロックと拡張機能も、使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
+    'gui.dnclModeNotice.exitCancel': 'やめる',
     'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
     'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} こあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',

@@ -2194,10 +2194,11 @@ export default {
         'A new version of Smalruby is available. Press "OK" to update now, or "Cancel" to update later.',
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
-    'gui.extensionButton.dnclExtensionConfirm':
-        'While you write in the Japanese tab, the extensions other than the console and Smalruby Koshien, and some blocks, are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
+    'gui.dnclModeNotice.exitConfirm':
+        'Use the blocks and extensions that cannot be written in Japanese too?\n(They are restricted again when you go back to the Japanese tab.)',
+    'gui.dnclModeNotice.exitCancel': 'Cancel',
     'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
     'gui.dnclCodeTabProblem.headingMany':
         'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
