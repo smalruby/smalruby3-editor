@@ -21,6 +21,12 @@
     contain: inline-size;
 }
 
+/* それでも入りきらないとき（iPad 縦のひらがなの表示など）は、部品のあいだの余白だけを半分にする。文字とボタンは小さくしない */
+.modNarrowSpaces {
+    padding: 0 calc($space / 2);
+    gap: calc($space / 2);
+}
+
 .toolbarPart {
     display: flex;
     align-items: center;
@@ -36,6 +42,15 @@
     border-left: 1px dashed hsla(0, 0%, 0%, 0.15);
     border-right: none;
     padding-left: $space;
+    padding-right: 0;
+}
+
+.modNarrowSpaces .modDashedBorder {
+    padding-right: calc($space / 2);
+}
+
+[dir='rtl'] .modNarrowSpaces .modDashedBorder {
+    padding-left: calc($space / 2);
     padding-right: 0;
 }
 

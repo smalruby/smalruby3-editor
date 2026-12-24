@@ -1,4 +1,5 @@
 import VM from '@smalruby/scratch-vm';
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
@@ -19,8 +20,8 @@ import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
 import { nextFitLevel } from './toolbar-fit.js';
 
-// The middle part, then a switch
-const MAX_FIT_LEVEL = 2;
+// The middle part, then a switch, then the narrow spaces
+const MAX_FIT_LEVEL = 3;
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
@@ -41,6 +42,8 @@ const RubyToolbar = (props) => {
     //    - Issue #4345: the line numbers and the rules of the Japanese tab.
     //    - Issue #4881: 自動置換 of the Ruby tab, during a lesson. The switch of the list of the commands, which
     //      the lesson adds, stays because the hints point at it.
+    // 3. Nothing leaves: the spaces between the parts get narrow (the longer words of ja-Hira on an iPad held
+    //    upright). The letters and the buttons keep their size.
     const [fitLevel, setFitLevel] = useState(0);
     const fitLevelRef = useRef(0);
     const renderedFitLevelRef = useRef(0);
@@ -49,6 +52,7 @@ const RubyToolbar = (props) => {
     const middleOutOfToolbar = fitLevel >= 1;
     const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
     const autoCorrectOutOfToolbar = !dnclMode && fitLevel >= 2;
+    const narrowSpaces = fitLevel >= 3;
     // Parts that change the width of the toolbar of the Ruby tab
     const hasCommandList = !!props.onToggleCommandList;
 
@@ -398,7 +402,11 @@ const RubyToolbar = (props) => {
 
     return (
         // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
-        <div className={styles.toolbar} data-testid="ruby-toolbar" ref={toolbarRef}>
+        <div
+            className={classNames(styles.toolbar, { [styles.modNarrowSpaces]: narrowSpaces })}
+            data-testid="ruby-toolbar"
+            ref={toolbarRef}
+        >
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button

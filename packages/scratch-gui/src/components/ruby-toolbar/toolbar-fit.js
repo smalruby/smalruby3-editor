@@ -1,5 +1,5 @@
 /**
- * How many parts of the toolbar leave it, because the toolbar is wider than its column.
+ * How many steps the toolbar has taken to get narrower, because the toolbar is wider than its column.
  *
  * The parts leave one by one, in this order, while the toolbar still does not fit:
  * 1. The middle part: the rules of the problem in the Japanese tab (Issue #3556) and the sprite selector in
@@ -10,16 +10,17 @@
  * 2. A switch, on a 768px iPad held upright. It is a switch item of the ⋯ menu.
  *    - Japanese tab (Issue #4345): the line numbers and the rules, under 「問題の約束を変える…」.
  *    - Ruby tab (Issue #4881): 「自動置換」, during a lesson, when the toolbar has 「命令一覧」 too.
+ * 3. No part: the spaces between the parts get narrow (the longer words of ja-Hira on an iPad held upright).
  *
  * The toolbar is measured with the next part in it (`scrollWidth`); the width is remembered while the part is
  * out, and the part comes back when the toolbar is that wide again. The last part out comes back first.
  * @param {object} state - The state and the measures of the toolbar.
- * @param {number} state.level - How many parts are out of the toolbar now.
- * @param {number} state.max - How many parts can leave the toolbar.
+ * @param {number} state.level - How many steps the toolbar has taken now.
+ * @param {number} state.max - How many steps the toolbar can take.
  * @param {number} state.scrollWidth - The width of the contents of the toolbar.
  * @param {number} state.clientWidth - The width of the toolbar.
- * @param {number[]} state.fullWidths - The width of the contents with each part out, remembered while it is out.
- * @returns {{level: number, fullWidths: number[]}} How many parts are out, and the widths to remember.
+ * @param {number[]} state.fullWidths - The width of the contents before each step, remembered until it is undone.
+ * @returns {{level: number, fullWidths: number[]}} How many steps are taken, and the widths to remember.
  */
 const nextFitLevel = ({ level, max, scrollWidth, clientWidth, fullWidths }) => {
     if (level > 0 && clientWidth >= fullWidths[level - 1]) {

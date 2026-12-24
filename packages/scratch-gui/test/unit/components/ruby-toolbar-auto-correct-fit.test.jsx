@@ -9,6 +9,9 @@ import { IntlProvider } from 'react-intl';
 import RubyToolbar from '../../../src/components/ruby-toolbar/ruby-toolbar.jsx';
 import ja from '../../../src/locales/ja';
 
+// The mock of the CSS modules has no class names
+jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.css', () => ({ modNarrowSpaces: 'modNarrowSpaces' }));
+
 const baseProps = () => ({
     locale: 'ja',
     onSelectTarget: jest.fn(),
@@ -32,15 +35,18 @@ const byTestId = (container, id) => container.querySelector(`[data-testid="${id}
 describe('ruby-toolbar: 「自動置換」 when the toolbar of the Ruby tab does not fit', () => {
     const OriginalResizeObserver = global.ResizeObserver;
     let clientWidth;
+    let commandListWidth;
     let observers;
 
     // The parts that always stay take 360px, the list of the commands 115px, 「自動置換」 108px and the sprite
-    // selector 51px: 583px without the selector during a lesson, in a column of 508px (measured with touch)
+    // selector 51px: 583px without the selector during a lesson, in a column of 508px (measured with touch).
+    // The narrow spaces between the parts save 40px
     const contentWidth = (toolbar) =>
         360 +
-        (byTestId(toolbar, 'ruby-toolbar-command-list') ? 115 : 0) +
+        (byTestId(toolbar, 'ruby-toolbar-command-list') ? commandListWidth : 0) +
         (byTestId(toolbar, 'ruby-toolbar-auto-correct') ? 108 : 0) +
-        (byTestId(toolbar, 'ruby-toolbar-sprite-search') ? 51 : 0);
+        (byTestId(toolbar, 'ruby-toolbar-sprite-search') ? 51 : 0) -
+        (toolbar.classList.contains('modNarrowSpaces') ? 40 : 0);
 
     const resizeTo = (width) => {
         clientWidth = width;
@@ -49,6 +55,7 @@ describe('ruby-toolbar: 「自動置換」 when the toolbar of the Ruby tab does
 
     beforeEach(() => {
         clientWidth = 508;
+        commandListWidth = 115;
         observers = [];
         global.ResizeObserver = class {
             constructor(callback) {
@@ -141,6 +148,27 @@ describe('ruby-toolbar: 「自動置換」 when the toolbar of the Ruby tab does
         resizeTo(700);
         expect(byTestId(container, 'ruby-toolbar-auto-correct')).toBeInTheDocument();
         expect(byTestId(container, 'ruby-toolbar-sprite-search')).toBeInTheDocument();
+    });
+
+    test('the spaces between the parts get narrow only when the toolbar does not fit without the switch either', () => {
+        const { container } = render(toolbarOf(baseProps()));
+        const toolbar = byTestId(container, 'ruby-toolbar');
+        expect(byTestId(container, 'ruby-toolbar-auto-correct')).toBeNull();
+        expect(toolbar).not.toHaveClass('modNarrowSpaces');
+    });
+
+    test('the spaces get narrow with the longer 「めいれいいちらん」 on a 744px iPad mini, and wide again', () => {
+        commandListWidth = 160;
+        clientWidth = 484;
+        const { container } = render(toolbarOf(baseProps()));
+        const toolbar = byTestId(container, 'ruby-toolbar');
+        expect(toolbar).toHaveClass('modNarrowSpaces');
+        expect(contentWidth(toolbar)).toBeLessThanOrEqual(484);
+        expect(byTestId(container, 'ruby-toolbar-command-list')).toBeInTheDocument();
+
+        resizeTo(520);
+        expect(toolbar).not.toHaveClass('modNarrowSpaces');
+        expect(byTestId(container, 'ruby-toolbar-auto-correct')).toBeNull();
     });
 
     test('「自動置換」 of the Japanese tab stays in the toolbar', () => {
