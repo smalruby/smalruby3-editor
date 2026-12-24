@@ -264,6 +264,55 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
         expect(error.message).not.toMatch(/to_s/);
     });
 
+    // The `delete` block of String takes no key away from a hash, and said nothing (issue #4722).
+    test.each([
+        ['@h = {"a" => 1}', '@h.delete("a")'],
+        ['@h = {a: 1}', '@h.delete(:a.to_s)'],
+        ['@h = {a: 1}', '@h.delete(@k)'],
+        ['@h = {a: 1}', '@h.delete(1)'],
+        ['@h = {a: 1}', 'say(@h.delete("a"))'],
+        ['@h = {a: 1}', '@x = @h.delete("a")'],
+        ['@h = {a: 1}', '@h.delete!("a")'],
+        ['h = {a: 1}', 'h.delete("a")'],
+        ['$h = {a: 1}', '$h.delete("a")'],
+    ])('%s then %s is a wrong instruction on its line, not a delete of a string', async (hash, line) => {
+        const error = await rubyToBlocksToRuby(converter, target, inFlag([hash, line])).catch((e) => e);
+        expect(error).toBeInstanceOf(Error);
+        expect(error.message).toMatch(/"row":2/);
+        expect(error.message).toMatch(/is the wrong instruction/);
+    });
+
+    test.each([
+        ['a string', ['@s = "abc"', '@s.delete("a")']],
+        ['a string, with a bang', ['@s = "abc"', '@s.delete!("a")']],
+        ['a variable that is also set to a string', ['@h = {a: 1}', '@h = "abc"', '@h.delete("a")']],
+        ['a value of a hash', ['@h = {a: "abc"}', '@h[:a].delete("a")']],
+    ])('delete of %s stays the block of a string', async (_name, lines) => {
+        await expectRoundTrip(converter, target, inFlag(lines));
+    });
+
+    // The lists of a hash stay in the project after the name is set to a string: a sprite that only reads
+    // the name must not be told that `delete` of the string is wrong (issue #4722).
+    test.each(['$h', '@h'])(
+        'delete of %s, once a hash and now a string, stays the block of a string',
+        async (name) => {
+            await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+            await expectRoundTrip(converter, target, inFlag([`${name} = "abc"`]));
+            await expectRoundTrip(converter, target, inFlag([`${name}.delete("a")`]));
+            await expectRoundTrip(converter, target, inFlag([`${name}.delete!("a")`]));
+        },
+    );
+
+    test.each(['$h', '@h'])(
+        'delete of %s, a hash that only the project has, is a wrong instruction',
+        async (name) => {
+            await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+            await expect(rubyToBlocksToRuby(converter, target, inFlag([`${name}.delete("a")`]))).rejects.toThrow(
+                /is the wrong instruction/,
+            );
+        },
+    );
+
     test('a symbol given to delete of a string still tells to write .to_s', async () => {
         const lines = ['@s = "abc"', '@s.delete(:a)'];
         await expect(rubyToBlocksToRuby(converter, target, inFlag(lines))).rejects.toThrow(/@s\.delete\(:a\.to_s\)/);
