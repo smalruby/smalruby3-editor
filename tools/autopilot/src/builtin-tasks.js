@@ -172,6 +172,43 @@ function legacyCron(def) {
     return s.type === 'cron' && (!s.tz || s.tz === DEFAULT_TASK_TZ) ? s.cron || null : null;
 }
 
+/**
+ * もうある Issue のうち、手元の定義の予定と比べるために本文が要るものの番号（純粋関数）。
+ * @param {{assignee: string, issues: object[], local: object[]}} o
+ * @returns {number[]}
+ */
+function issuesToCompare(o) {
+    return BUILTIN_CATALOG
+        .filter((b) => (o.local || []).some((d) => d && d.id === b.legacyId && d.enabled !== false && d.schedule))
+        .map((b) => pickBuiltinTaskIssue(o.issues, b.name, o.assignee))
+        .filter(Boolean)
+        .map((f) => f.number);
+}
+
+/**
+ * 手元の定義で止めた・変えた予定が、もうある Issue に入っていなければ、人間に見せる文（#4844）。食い違いが無ければ null。
+ * 止めてある + 閉じてあるは、閉じていることが「止めた」記録になるので食い違いではない
+ */
+function localConflict(def, found, issues) {
+    if (!def) return null;
+    if (def.enabled === false) {
+        return found.open ? '手元の定義では止めてあります。止めるなら、その Issue を閉じるか 🙋 を付けてください。'
+            + '🙋 で止めたとき・止めないときは、手元の定義からこの項目を消してください' : null;
+    }
+    if (!def.schedule) return null;
+    const norm = (cron) => String(cron || '').trim().replace(/\s+/g, ' ');
+    const cron = legacyCron(def);
+    const { body } = issues.find((i) => i && i.number === found.number && i.body != null) || {};
+    const { task } = parseTaskDirectives(body);
+    if (cron && task && norm(task.cron) === norm(cron)) return null;
+    const s = def.schedule;
+    const shown = cron ? norm(cron) : [s.cron || s.at || s.type, s.tz].filter(Boolean).join(' ');
+    return `手元の定義の予定 \`${shown}\` は Issue に入っていません。使うなら、Issue の本文の \`autopilot-task-cron:\` を`
+        // JST の cron でないものは、書きかえても同じ予定かを見分けられないので、済んだら人間が消す
+        + (cron ? '書きかえてください。使わないなら、' : ' JST に直して書きかえてください。書きかえたとき・使わないときは、')
+        + '手元の定義からこの項目を消してください';
+}
+
 /** 手元の自作のタスク 1 つを Issue の形にする */
 function renderLocalTaskIssue(def, nowMs) {
     const s = def.schedule || {};
@@ -214,10 +251,11 @@ function localStep(def, o) {
  *  - `create`: 作る / `exists`: 開いた Issue がある / `closed`: 閉じた Issue がある（人間が止めたとみなし、作り直さない）
  *  - `skip`: 移さなくてよい（止めてある組みこみ・済んだ 1 回のタスク）/ `manual`: 道具では移せないので人間が決める
  * @param {{assignee: string, issues: object[], local: object[], taskState: object, nowMs: number}} o
- *   issues は見つけた Issue の一覧、local は手元の定義、taskState は古い実行の記録
- * @returns {Array<{id: string, action: string, local: boolean, overridden?: boolean, stopped?: boolean, issue?: number, title?: string, body?: string, reason?: string}>}
+ *   issues は見つけた Issue の一覧（{@link issuesToCompare} のものは `body` も入れる）、local は手元の定義、taskState は古い実行の記録
+ * @returns {Array<{id: string, action: string, local: boolean, overridden?: boolean, keep?: boolean, issue?: number, title?: string, body?: string, reason?: string}>}
  *   local は手元の自作のタスクか、overridden は組みこみを手元で上書きしていたか（どちらも、済んだら手元の定義から外す）。
- *   stopped は手元の定義で止めてある組みこみ。外すと次に流したとき作ってしまうので、手元の定義に残す（#4831）
+ *   keep は手元の定義に残す組みこみ: 止めてあって Issue が無い（外すと次に流したとき作ってしまう・#4831）か、
+ *   止めた・変えた予定が、もうある Issue に入っていない（外すと人間の指定が黙って消える・#4844）
  */
 function taskMigrationPlan(o) {
     const local = o.local || [];
@@ -225,8 +263,11 @@ function taskMigrationPlan(o) {
         const def = local.find((d) => d && d.id === b.legacyId);
         const base = { id: b.legacyId, local: false, overridden: Boolean(def) };
         const found = pickBuiltinTaskIssue(o.issues, b.name, o.assignee);
-        if (found) return { ...base, action: found.open ? 'exists' : 'closed', issue: found.number };
-        if (def && def.enabled === false) return { ...base, action: 'skip', stopped: true, reason: '手元の定義で止めてあります' };
+        if (found) {
+            const reason = localConflict(def, found, o.issues);
+            return { ...base, action: found.open ? 'exists' : 'closed', issue: found.number, ...(reason ? { keep: true, reason } : {}) };
+        }
+        if (def && def.enabled === false) return { ...base, action: 'skip', keep: true, reason: '手元の定義で止めてあります' };
         const cron = def && def.schedule ? legacyCron(def) : b.cron;
         const issue = renderBuiltinTaskIssue(b.name, { assignee: o.assignee, cron: cron || '' });
         const parsed = cron ? parseTaskDirectives(issue.body) : { ok: false, errors: ['手元の定義の予定が JST の cron ではありません'] };
@@ -243,5 +284,6 @@ module.exports = {
     BUILTIN_CATALOG,
     renderBuiltinTaskIssue,
     pickBuiltinTaskIssue,
+    issuesToCompare,
     taskMigrationPlan,
 };
