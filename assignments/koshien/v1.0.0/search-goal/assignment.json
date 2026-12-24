@@ -45,12 +45,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

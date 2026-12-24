@@ -2238,7 +2238,7 @@ partner: {
   あるときだけ `shortTitle` / `shortNote` を作る（無ければ `null`）。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は短い文言を持つ。
 - `url` のある教材は題名がリンク（外部リンクのアイコン `ExternalLinkIcon`）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
   （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は、出版社（日経 BP）が書籍を公式に紹介しているページ（`KIRAKIRA_RUBY_URL`）へ飛ぶ。
-- 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
+- 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値（見せていない点の色だけは、地と見分けられるように濃くした）。トークンは
   [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
 - 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、
   「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・

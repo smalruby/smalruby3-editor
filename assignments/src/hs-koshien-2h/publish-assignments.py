@@ -17,9 +17,20 @@ import publish_unit  # noqa: E402
 DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(DIR, 'out', 'assignments', 'koshien')
 
+# ワークシートは PDF と、同じページの PowerPoint（Google スライドに直せる。先生のページだけに出す）
 FILES = [
-    {'file': 'student/worksheet.pdf', 'kind': 'worksheet', 'audience': 'student'},
-    {'file': 'teacher/worksheet.pdf', 'kind': 'worksheet', 'audience': 'teacher'},
+    {
+        'file': 'student/worksheet.pdf',
+        'kind': 'worksheet',
+        'audience': 'student',
+        'alternates': [{'file': 'student/worksheet.pptx', 'format': 'pptx'}],
+    },
+    {
+        'file': 'teacher/worksheet.pdf',
+        'kind': 'worksheet',
+        'audience': 'teacher',
+        'alternates': [{'file': 'teacher/worksheet.pptx', 'format': 'pptx'}],
+    },
 ]
 
 COURSE = 'koshien-ni-chousen'

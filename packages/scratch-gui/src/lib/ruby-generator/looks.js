@@ -9,7 +9,10 @@ export default function (Generator) {
         const secs = Generator.valueToCode(block, 'SECS', Generator.ORDER_NONE) || '0';
         const methodName = Generator.rubyMarkerValue(block, '@ruby:method:');
         const argumentType = Generator.rubyMarkerValue(block, '@ruby:argument:1:type:');
-        if (methodName && ['print', 'puts', 'p'].includes(methodName) && secs === '1') {
+        // `puts` is the console in a work with the console extension (issue #2378): this block is
+        // written as `say` there, or it would come back as the console block.
+        const isConsolePuts = methodName === 'puts' && Generator.consoleLoaded_;
+        if (methodName && ['print', 'puts', 'p'].includes(methodName) && secs === '1' && !isConsolePuts) {
             let argument = message;
             if (argumentType && (argumentType === 'Integer' || argumentType === 'Float')) {
                 if (argument.startsWith('"') && argument.endsWith('"')) {

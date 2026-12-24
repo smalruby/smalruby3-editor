@@ -157,14 +157,16 @@
 
 ![コードタブの通知バナー](screenshots/0105-code-tab-notice-1280x800.png)
 
-「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと confirm ダイアログを表示し、OK でタブ切り替えなしで全ブロックを即時復元する。
+「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと、ボタンの下に**確認の吹き出し**（`ConfirmationPrompt`。[`../design-system/components/confirm.md`](../design-system/components/confirm.md) の「独自の画面で使うとき」）を出す。「すべてのブロックを使う」（`dncl-mode-notice-exit-confirm`）で、タブ切り替えなしで全ブロックを即時復元する。「やめる」（`dncl-mode-notice-exit-cancel`）・Esc・吹き出しの外を押したときは、何も変わらない。最初のフォーカスは「やめる」に置く。
+
+![「すべてのブロックを使う」の確認の吹き出し](screenshots/0116-exit-prompt-1280x800.png)
 
 **拡張機能ボタン**: 日本語で書いているあいだも、拡張機能ボタン（`data-testid: extension-button`）はふだんどおり押せて、確認を出さずに拡張機能ライブラリを開く。ライブラリには、日本語で書ける拡張機能（`DNCL_EXTENSIONS`。コンソールとスモウルビー甲子園。パレットに出すものと同じ一覧）のカードだけを出し、「すべての拡張機能を表示」も出さない。選んでも日本語で書いたまま（ブロックの制限も続く）。ほかの拡張機能を使うときは、通知バナーの「すべてのブロックを使う」で日本語をやめる。
 
 「すべてのブロックを使う」は Redux signal パターンで実装している:
 
 ```
-バナー (OK)
+確認の吹き出し（「すべてのブロックを使う」）
   → dispatch(setDnclMode(false))             ← blocks.jsx が即座に全ブロック表示に更新
   → dispatch(requestExternalExitDnclMode())  ← ruby-tab へのシグナル（日本語タブにいればルビータブへ）
 ```
@@ -492,10 +494,9 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
 - `packages/scratch-gui/src/lib/dncl/dncl-japanese-visit.js` — 日本語タブを開いてから何かしたか（書きかえ・実行）の記録と、離れるときに日本語モードを抜けるかの判定
 - `packages/scratch-gui/src/lib/dncl/dncl-palette-restore.js` — 日本語タブを開く前のパレットの場所（カテゴリと、その中のスクロール）を覚えて戻す計算（`containers/blocks.jsx` が使う）
-- `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナー（下に日本語にできないブロックの段を続ける）
+- `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナーと、「すべてのブロックを使う」の確認の吹き出し（下に日本語にできないブロックの段を続ける）
 - `packages/scratch-gui/src/components/dncl-code-tab-problem/` / `src/containers/dncl-code-tab-problem.jsx` — 日本語にできないブロックの段（見出し・文・「次へ」）と、ブロックへ動かして光らせること・ブロックを消したら段を消すこと
 - `packages/scratch-gui/src/lib/dncl/dncl-code-tab-problems.js` — Ruby の誤りの行からスクリプトとブロックを探す・文言を選ぶ純粋関数（`scriptLines` / `codeTabProblems` / `findCulprit` / `problemWords`）
-- `packages/scratch-gui/src/components/extension-button/extension-button.jsx` — DNCL モード時の confirm ダイアログ（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — DnclModeNotice の配置と `onRequestExitDnclMode` の Redux 配線（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/containers/blocks.jsx` — DNCL モードのブロックフィルタ適用と即時再レンダリング（upstream ファイル、Smalruby マーカー付き）
 
@@ -751,12 +752,12 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 
 | 方向 | 変換結果 | 備考 |
 |---|---|---|
-| **DNCL** `表示する(args)` → Ruby | `console.puts(args)` | コンソールの拡張機能の形 |
-| **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `console.puts(args)` |
-| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = console.gets` / `x を (入力する) にする` | `【整数を入力】` は `console.gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
+| **DNCL** `表示する(args)` → Ruby | `puts(args)` | コンソールの拡張機能が入った作品の形。日本語タブの中の変換は `console.puts(args)` |
+| **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `puts(args)` |
+| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = gets` / `x を (入力する) にする` | `【整数を入力】` は `gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
 | Block `smalrubyConsole_print` / `smalrubyConsole_input` / `smalrubyConsole_inputInteger` → **DNCL** | `表示する(...)` / `【外部からの入力】` / `【整数を入力】` | 前の作品の `((入力する) の切り捨て)` も `【整数を入力】` |
 | Block `looks_sayforsecs(msg, n)` → **Ruby** | `say(msg, n)` | 秒数を保持 |
-| Block「言う」（Ruby の `say` / `puts` / `print` / `p`）→ **DNCL** | 誤り | 日本語タブでは使えないブロック。ルビータブのその行に「「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。」を出す |
+| Block「言う」（Ruby の `say` / `print` / `p`、拡張機能が無い作品の `puts`）→ **DNCL** | 誤り | 日本語タブでは使えないブロック。ルビータブのその行に「「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。」を出す |
 | Block「聞いて待つ」「答え」（Ruby の `ask` / `answer`）→ **DNCL** | 誤り | 同じく「「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。」 |
 
 ### 「言う」「聞いて待つ」を日本語にしない理由
@@ -772,7 +773,8 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 日本語タブの中に誤りの行として出す形にはしない（読めない行があると、タブの移動と旗が止まり、生徒が抜け出せなくなるため）。
 日本語タブに `say(...)` などと書いたときも、同じ文を出します。
 
-Ruby の `puts` / `gets` は、いままでどおりコンソールのブロックにはしません（ルビータブは Scratch の部分集合。`design.md` の 5 章）。
+Ruby の `puts` / `gets` は、コンソールの拡張機能が入った作品でだけコンソールのブロックになり、日本語では `表示する` / `【外部からの入力】` です。
+「言う」「聞いて待つ」だった `puts` / `gets` は、その作品では `say(…, 1)` / `ask("")` と `answer` で書き出すので、コンソールに化けません（`design.md` の 5 章）。
 
 ### ブロックを通ったときの並び
 
@@ -981,6 +983,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-paste-tidy.test.js` — 貼り付け時の整形（行番号の削除と字下げの保持・`//` コメント → `#`・整数除算と文字列の `//` は不変）
   - `dncl-index-note.test.js` — 貼り付けたテキストの「添字は 1 から始まる」の注釈の検出と表記の揺れ
   - `dncl-settings.test.js` — 設定のパターン（いまのパターンの判定・パターンでの表し直し・Ruby にできないときは冒頭の文だけ・貼り付けの設定）、`dncl-settings-project.test.js` — 設定が作品の保存と開き直しで残ること
+  - `dncl-bare-console.test.js` — コンソールの拡張機能が入った作品の `puts` / `gets` ⇔ 日本語と、実行のあとにエディタの文を置き直さないこと
   - `dncl-display-multi-arg.test.js` — `表示する` 多引数 / `puts(... + ...)` round-trip
   - `dncl-to-ruby.test.js` — DNCL → Ruby 変換ユニットテスト
   - `dncl-japanese-quotes-in-string.test.js` — `"..."` / `'...'` の中の `「」` はそのまま残し、`「...」` の文字列だけを `"..."` に直すこと（round-trip を含む）
@@ -1008,7 +1011,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
-- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナーと確認の吹き出しのフロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
 
 ## 関連ドキュメント

@@ -44,7 +44,7 @@
         },
         {
             "name": "chat",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "title": "双方向性のあるコンテンツ（チャットを作ろう）",
             "schoolType": "jhs",
             "grade": 2,
@@ -76,15 +76,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-input-output",
@@ -96,15 +108,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-message",
@@ -116,15 +140,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-mesh",
@@ -136,15 +172,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-find-problems",
@@ -156,15 +204,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-design",
@@ -176,15 +236,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-build-debug",
@@ -196,15 +268,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "chat-evaluate-improve",
@@ -216,21 +300,33 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 }
             ]
         },
         {
             "name": "sensor-control",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "title": "計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）",
             "schoolType": "jhs",
             "grade": 3,
@@ -262,15 +358,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "sensor-control-sensor-led",
@@ -282,15 +390,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "sensor-control-auto-light",
@@ -302,15 +422,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "sensor-control-motor",
@@ -322,15 +454,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "sensor-control-iot",
@@ -342,15 +486,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 },
                 {
                     "id": "sensor-control-problem-solving",
@@ -362,15 +518,27 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.1.0"
                 }
             ]
         },
@@ -402,12 +570,24 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
                     "contentVersion": "1.0.0"
@@ -422,12 +602,24 @@
                         {
                             "file": "student/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "student"
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         },
                         {
                             "file": "teacher/worksheet.pdf",
                             "kind": "worksheet",
-                            "audience": "teacher"
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
                         }
                     ],
                     "contentVersion": "1.0.0"
