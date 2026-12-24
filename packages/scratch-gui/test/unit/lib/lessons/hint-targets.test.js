@@ -11,6 +11,7 @@ import {
     findHintAvoidRects,
     findHintFocusElement,
     findHintFocusRect,
+    findHintStageClearance,
     findHintTargetRect,
     findRubyLineAtPoint,
     findRubyLineRowRect,
@@ -665,6 +666,104 @@ describe('computeHintPlacement', () => {
         expect(computeHintPlacement({ target, balloon, viewport }).side).toBe(HINT_SIDES.LEFT);
         const atLeft = rect(10, 250, 110, 350);
         expect(computeHintPlacement({ target: atLeft, balloon, viewport }).side).toBe(HINT_SIDES.RIGHT);
+    });
+});
+
+// 矩形は、ことばを予想する AI のコースを headless chromium で開いて測った値
+describe('computeHintPlacement: a hint for the code area does not hide the stage', () => {
+    const sides = preferredSides(HINT_TARGETS.CODE_AREA);
+    const boxOf = (p, b) => rect(p.left, p.top, p.left + b.width, p.top + b.height);
+    const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const vp1300 = { width: 1300, height: 800, top: 80 };
+    const vp1366 = { width: 1366, height: 768, top: 80 };
+    const stage1300 = rect(930, 86, 1292, 396);
+    const stage1366 = rect(996, 86, 1358, 396);
+    const place = ({ balloon, viewport, stage, scripts, panels = [] }) =>
+        computeHintPlacement({
+            target: rect(313, 117, stage.left - 8, viewport.height - 32),
+            balloon,
+            viewport,
+            sides,
+            avoid: [...panels, ...scripts],
+            clearance: { stage, scripts, panels },
+        });
+
+    test('among equal candidates, one off the stage is chosen first', () => {
+        const scripts = [rect(325, 109, 910, 431), rect(325, 447, 450, 520)];
+        const balloon = { width: 352, height: 200 };
+        const box = boxOf(place({ balloon, viewport: vp1300, stage: stage1300, scripts }), balloon);
+        expect(overlaps(box, stage1300)).toBe(false);
+        scripts.forEach((s) => expect(overlaps(box, s)).toBe(false));
+    });
+
+    test.each([
+        ['3-2 ja-Hira 1366x768', 560, vp1366, stage1366, [rect(358, 93, 943, 415), rect(358, 536, 846, 858)]],
+        ['3-2 ja-Hira 1300x800', 560, vp1300, stage1300, [rect(325, 109, 910, 431), rect(325, 552, 813, 874)]],
+        ['3-2 en 1300x800', 558, vp1300, stage1300, [rect(343, 111, 892, 432), rect(343, 554, 779, 875)]],
+        [
+            '5-3 ja-Hira 1300x800',
+            212,
+            vp1300,
+            stage1300,
+            [rect(343, -141, 757, 251), rect(343, 283, 892, 383), rect(343, 416, 831, 737), rect(343, 769, 546, 883)],
+        ],
+    ])(
+        '%s: only the left edge of the scripts is covered, not the stage',
+        (name, height, viewport, stage, scripts) => {
+            const balloon = { width: 352, height };
+            const p = place({ balloon, viewport, stage, scripts });
+            expect(p).toMatchObject({ left: 8, top: 129, side: HINT_SIDES.INSIDE, arrow: null });
+            expect(overlaps(boxOf(p, balloon), stage)).toBe(false);
+        },
+    );
+
+    test('when the scripts would be hidden more than their edge, the balloon goes where it went before', () => {
+        const scripts = [rect(270, 109, 910, 431), rect(270, 447, 800, 900)];
+        const balloon = { width: 352, height: 560 };
+        expect(place({ balloon, viewport: vp1300, stage: stage1300, scripts })).toMatchObject({
+            left: 922,
+            top: 129,
+        });
+    });
+
+    test('a panel is never covered, not even its edge', () => {
+        const scripts = [rect(343, 111, 892, 432), rect(343, 554, 779, 875)];
+        const balloon = { width: 352, height: 558 };
+        const panels = [rect(340, 450, 600, 540)];
+        expect(place({ balloon, viewport: vp1300, stage: stage1300, scripts, panels }).left).toBeGreaterThan(600);
+    });
+});
+
+describe('findHintStageClearance', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        addEl('stage_stage-wrapper_abc', rect(930, 124, 1292, 396));
+        addEl('green-flag_green-flag_abc', rect(930, 86, 962, 118));
+        addEl('stop-all_stop-all_abc', rect(966, 86, 998, 118));
+    });
+
+    test('a hint for the code area keeps the stage, the flag and the stop button clear', () => {
+        expect(findHintStageClearance(document, HINT_TARGETS.CODE_AREA)).toEqual({
+            stage: rect(930, 86, 1292, 396),
+            scripts: [],
+            panels: [],
+        });
+    });
+
+    test('other targets (the flag has the balloon over the stage) are placed as before', () => {
+        [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE, HINT_TARGETS.PALETTE, null].forEach((target) =>
+            expect(findHintStageClearance(document, target)).toBeNull(),
+        );
+    });
+
+    test('pointing at one block in the code area is placed as before', () => {
+        const focus = { kind: HINT_FOCUS.CODE_BLOCK, opcode: 'motion_movesteps' };
+        expect(findHintStageClearance(document, HINT_TARGETS.CODE_AREA, focus)).toBeNull();
+    });
+
+    test('without the stage on the screen there is nothing to keep clear', () => {
+        document.body.innerHTML = '';
+        expect(findHintStageClearance(document, HINT_TARGETS.CODE_AREA)).toBeNull();
     });
 });
 

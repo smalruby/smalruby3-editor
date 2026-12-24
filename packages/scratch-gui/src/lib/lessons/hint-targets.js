@@ -637,6 +637,31 @@ export const findHintAvoidRects = (doc, target, focus = null) => {
     return visibleRects(doc, [...AVOID_SELECTORS, ...((spec && spec.avoid) || []), ...focusAvoid]);
 };
 
+// ステージと、その上の旗・停止ボタン
+const STAGE_PARTS = [
+    '[class*="stage_stage-wrapper_"]',
+    '[class*="green-flag_green-flag_"]',
+    '[class*="stop-all_stop-all_"]',
+];
+
+/**
+ * スクリプトエリアを指すヒントで、できるだけふさがないステージ（旗・停止ボタンも）と、そのときによけるもの。
+ * チャレンジを始めて自動で開くヒントがステージのロボットをふさぐと、押すことも見ることもできない（#4756）。
+ * ほかの場所を指すヒント（旗の下に出すとステージにかかる）と、ブロック 1 つを指すヒントは、指すもののそばに
+ * 出すほうが大事なので見ない。
+ * @param {Document} doc - 探す document。
+ * @param {?string} target - 指す場所。
+ * @param {?object} [focus] - 指す 1 つのもの（見つかったとき）。
+ * @returns {?{stage: object, scripts: Array<object>, panels: Array<object>}} ステージ・置いてあるスクリプト・
+ *   かぶせないパネルの矩形。見ないときは null。
+ */
+export const findHintStageClearance = (doc, target, focus = null) => {
+    if (!doc || target !== HINT_TARGETS.CODE_AREA || focus) return null;
+    const stage = visibleRects(doc, STAGE_PARTS).reduce(union, null);
+    if (!stage) return null;
+    return { stage, scripts: visibleRects(doc, [CODE_SCRIPTS]), panels: visibleRects(doc, AVOID_SELECTORS) };
+};
+
 /**
  * 指す場所ごとの、吹き出しを置く側の候補（先に書いたものを優先）。
  * @param {string} target - 指す場所。
@@ -685,6 +710,10 @@ export const hintViewport = (doc, win) => {
     return { left, top, width: win.innerWidth, height: win.innerHeight };
 };
 
+// ステージをふさがないために、吹き出しがスクリプトの左の端にかかってよい幅（px）。横に長いスクリプトがあると、
+// スクリプトの左は吹き出しの幅（352px）に少し足りない（1300×800 の「文字をえらぼう」のひらがなで 35px）
+const SCRIPT_EDGE = 40;
+
 /**
  * 吹き出しの置き方を決める。指す場所の横（右 → 左）に収まらないときは下（→ 上）に、
  * それも収まらないときは指す場所の中に置く。場所が無ければ画面の真ん中。
@@ -700,13 +729,25 @@ export const hintViewport = (doc, win) => {
  *   縦（横に置くとき）・横（縦に置くとき）にずらし、それでもかぶれば指す場所から離す方向にずらす。指す場所に
  *   かからない置き方を先に選び、無ければ指す場所にかかる面積がいちばん小さいもの、それも無ければ、かぶせない
  *   ことはあきらめて今までどおりに置く。指す場所が無い（真ん中に置く）ときも、かぶれば横・縦にずらす。
+ * @param {?object} [args.clearance] - できるだけふさがないステージ（`findHintStageClearance`）。指す場所の中に置く
+ *   ときに、`avoid` をよけた置き方のうちステージにかからないものを先に選ぶ。無ければ、スクリプトの左の端に少しだけ
+ *   （`SCRIPT_EDGE` まで）かけて画面の左の端に置く。それもできなければ、ステージにかかっても `avoid` をよける。
  * @param {number} [args.gap] - 指す場所と吹き出しのすき間。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: ?{x: number, y: number}}}
  *   吹き出しの左上（viewport 座標）・置いた側・矢印の位置（吹き出しの左上からの相対。無ければ null。ずらした結果、
  *   指す場所の真ん中が吹き出しの辺の外になったときも null — 角に寄せたしっぽは何も指さないため）。
  */
-export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid = [], gap = 12, margin = 8 }) => {
+export const computeHintPlacement = ({
+    target,
+    balloon,
+    viewport,
+    sides,
+    avoid = [],
+    clearance = null,
+    gap = 12,
+    margin = 8,
+}) => {
     const minLeft = (viewport.left || 0) + margin;
     const minTop = (viewport.top || 0) + margin;
     const maxLeft = Math.max(minLeft, viewport.width - balloon.width - margin);
@@ -750,7 +791,14 @@ export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid =
     const overlapArea = (a, b) =>
         Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
         Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    const clearOfAvoid = (p) => avoid.every((a) => overlapArea(boxOf(p), a) === 0);
+    const clearOf = (p, rects) => rects.every((a) => overlapArea(boxOf(p), a) === 0);
+    const clearOfAvoid = (p) => clearOf(p, avoid);
+    const clearOfStage = (p) => !clearance || clearOf(p, [clearance.stage]);
+    // スクリプトにかかっても、左の端だけか（スクリプトの始まりが吹き出しの右の端の近くにある）
+    const onlyScriptEdges = (p) =>
+        clearance.scripts.every(
+            (s) => overlapArea(boxOf(p), s) === 0 || p.left + balloon.width - s.left <= SCRIPT_EDGE,
+        );
     // かぶせない部品をよける置き方の候補（ずらす向きの順。`vertical` なら縦を先に）
     const shifts = (base, vertical) => {
         const tries = [base];
@@ -816,6 +864,8 @@ export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid =
     if (avoid.length > 0) {
         // かぶせない部品があるとき: 候補ごとに、そのままの置き方とずらした置き方を試す
         let best = null;
+        // 指す場所の中に置く候補（どれも同じ点）のうち、ステージにかからない最初のもの
+        let insideOffStage = null;
         for (const side of order) {
             const make = candidates[side];
             if (!make) continue;
@@ -828,7 +878,14 @@ export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid =
                 const cost = side === HINT_SIDES.INSIDE ? Infinity : overlapArea(boxOf(p), target);
                 if (cost === 0) return p;
                 if (!best || cost < best.cost) best = { cost, p };
+                if (cost === Infinity && !insideOffStage && clearOfStage(p)) insideOffStage = p;
             }
+        }
+        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないときだけ、ステージをよける
+        if (clearance && best && best.cost === Infinity) {
+            if (insideOffStage) return insideOffStage;
+            const edge = settle(minLeft, target.top + gap, HINT_SIDES.INSIDE, null);
+            if (clearOfStage(edge) && clearOf(edge, clearance.panels) && onlyScriptEdges(edge)) return edge;
         }
         if (best) return best.p;
     }

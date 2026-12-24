@@ -25,6 +25,7 @@ import {
     computeHintPlacement,
     findHintAvoidRects,
     findHintFocusRect,
+    findHintStageClearance,
     findHintTargetRect,
     focusSides,
     hintRing,
@@ -169,6 +170,7 @@ const useHintPlacement = (target, focus, vm, balloonRef, deps) => {
             viewport: viewportSize(),
             sides: focusRect ? focusSides(focus) : preferredSides(target),
             avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
+            clearance: findHintStageClearance(document, target, focusRect ? focus : null),
         });
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
