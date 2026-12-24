@@ -5,8 +5,26 @@ import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 
 // How the code uses a name (`variables.uses` of the analysis, `analysis.js`). `string` / `notString`:
-// set to a String / to another value.
-const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false };
+// set to a String / to another value, and `symbol` / `notSymbol`: to a symbol / to another value.
+const EMPTY_USE = {
+    list: false,
+    scalar: false,
+    hash: false,
+    string: false,
+    notString: false,
+    symbol: false,
+    notSymbol: false,
+};
+/**
+ * How the code uses a name, from its uses in several places.
+ * @param {Array<?object>} uses - The uses (`variables.uses` of the analysis), or null for none.
+ * @returns {?object} The use, or null when there is none.
+ */
+const mergeUses = (uses) => {
+    const found = uses.filter(Boolean);
+    if (found.length === 0) return null;
+    return Object.fromEntries(Object.keys(EMPTY_USE).map((kind) => [kind, found.some((use) => use[kind])]));
+};
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',
@@ -401,7 +419,16 @@ const VariableUtils = {
         if (!this._isBlock(value)) return null;
         const variable = this.lookupVariableFromVariableBlock(value);
         if (!variable || variable.dataType !== 'symbol') return null;
+        return this._symbolNameBlock(value);
+    },
 
+    /**
+     * The name of the symbol that a variable has, for a text: the item of `$_symbols_` at the place
+     * that the variable keeps.
+     * @param {object} value - The block that reads the variable.
+     * @returns {object} The block of the name.
+     */
+    _symbolNameBlock(value) {
         const list = this._lookupOrCreateList('$_symbols_');
         const block = this._createBlock('data_itemoflist', 'value', {
             fields: {
@@ -729,16 +756,38 @@ const VariableUtils = {
         if (units.groups[unit] !== 0 || (unit !== 0 && units.splitNames.includes(name))) {
             return units.uses[unit][name] || null;
         }
-        let found = null;
-        Object.keys(units.uses).forEach((u) => {
-            const use = units.groups[u] === 0 && units.uses[u][name];
-            if (!use) return;
-            if (!found) found = { ...EMPTY_USE };
-            Object.keys(EMPTY_USE).forEach((kind) => {
-                found[kind] = found[kind] || use[kind];
-            });
-        });
-        return found;
+        return mergeUses(
+            Object.keys(units.uses)
+                .filter((u) => units.groups[u] === 0)
+                .map((u) => units.uses[u][name]),
+        );
+    },
+
+    /**
+     * How the code sets a variable, to decide whether it has only symbols. More than `_variableUsesOf`:
+     * the methods of a module of another sprite, which are converted with this code, and `self.s = 5` of
+     * `attr_accessor :s` set it as well.
+     * @param {object} variable - The variable in the converter's stores.
+     * @returns {?object} The use, or null when it is not known.
+     */
+    _settingUsesOf(variable) {
+        const analysis = this._variableAnalysis();
+        if (!analysis) return null;
+        const prefix = { global: '$', instance: '@' }[variable.scope];
+        if (!prefix) {
+            // The locals of a method of a module of another sprite are not in the analysis of this code
+            const isImportedMethod =
+                this._context.scopeStack.length > 0 &&
+                analysis.locals.groups[this._context.currentLocalUnit || 0] === 0;
+            return isImportedMethod ? null : this._variableUsesOf(variable);
+        }
+        const tables = [analysis, ...this._context.importedAnalyses].map(({ variables }) => variables);
+        const attrKind = prefix === '@' && (this._context.attrAccessors || {})[variable.name];
+        const hasSetter = attrKind === 'accessor' || attrKind === 'writer';
+        return mergeUses([
+            ...tables.map(({ uses }) => uses[`${prefix}${variable.name}`]),
+            ...(hasSetter ? tables.map(({ selfSetters }) => selfSetters[variable.name]) : []),
+        ]);
     },
 
     /**
@@ -762,6 +811,43 @@ const VariableUtils = {
         if (!variable || variable.isArgument) return false;
         const use = this._variableUsesOf(variable);
         return Boolean(use) && use.string && !use.notString && !use.list && !use.hash;
+    },
+
+    /**
+     * Whether a block reads a variable that the code sets only to symbols. A symbol is a number (the place of
+     * its name) when the blocks run, so a variable that also gets a number (`@s = :a` in one branch, `@s = 5`
+     * in the other) must be read as it is: `5` has no name, and would become an empty text (issue #4740).
+     * The other sprites are not looked at: the code of `$s = 5` may be there.
+     * The generator writes the value that the variable has now in `def initialize`, the place of the symbol,
+     * and nothing tells it from a number of the user. A number that can be a place is taken as one.
+     * @param {object} block - A value or a block.
+     * @returns {boolean} true if every value the code sets the variable to is a symbol.
+     */
+    _readsSymbolOnlyVariable(block) {
+        const variable = this.lookupVariableFromVariableBlock(block);
+        if (!variable || variable.isArgument) return false;
+        const use = this._settingUsesOf(variable);
+        if (!use || !use.symbol || use.notSymbol || use.list || use.hash) return false;
+        const prefix = { global: '$', instance: '@' }[variable.scope] || '';
+        const initialNumber = this._variableAnalysis().variables.initialNumbers[`${prefix}${variable.name}`] || 0;
+        return initialNumber === 0 || initialNumber <= this._numberOfSymbols();
+    },
+
+    /**
+     * How many names the list `_symbols_` of the stage has when the code is applied (`_applySymbolNames`):
+     * the names that are there, those that `def initialize` of the stage sets, and those of the code
+     * and of the modules of other sprites that it includes.
+     * @returns {number} The number of the names.
+     */
+    _numberOfSymbols() {
+        const stage = this._ownerOfScope('global');
+        const list = stage && stage.lookupVariableByNameAndType('_symbols_', Variable.LIST_TYPE);
+        const initialList = (this._context.initializeValues || {})['list:_symbols_'];
+        const names = [this._variableAnalysis(), ...this._context.importedAnalyses].flatMap(({ symbols }) =>
+            symbols.map((symbol) => symbol.slice(1)),
+        );
+        return new Set([...((list && list.value) || []), ...((initialList && initialList.value) || []), ...names])
+            .size;
     },
 
     /**

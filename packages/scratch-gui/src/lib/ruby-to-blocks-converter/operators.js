@@ -403,7 +403,10 @@ const OperatorsConverter = {
             if (converter._isNumber(receiver)) {
                 converter._addNumberInput(block, 'STRING1', 'math_number', receiver, '');
             } else {
-                converter._addTextInput(block, 'STRING1', receiver, '');
+                // The text of a symbol is its name, not its place in the list (issue #4740)
+                const isSymbol = converter._readsSymbolOnlyVariable(receiver);
+                const text = isSymbol ? converter._symbolNameBlock(receiver) : receiver;
+                converter._addTextInput(block, 'STRING1', text, '');
             }
             converter._addTextInput(block, 'STRING2', '', '');
             block.comment = converter._createComment('@ruby:method:to_s', block.id);
