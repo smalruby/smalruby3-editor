@@ -1,10 +1,12 @@
 import {
+    addPredictionRow,
     comparePrediction,
     givenValue,
     initialPredictionRows,
     normalizePredicted,
     phaseAfterRun,
     predictionShape,
+    removePredictionRow,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
 import { dnclTraceTable } from '../../../../src/lib/dncl/dncl-trace-table';
 
@@ -235,5 +237,169 @@ describe('comparePrediction: a list recorded with its Scratch name', () => {
         });
         const result = comparePrediction(shape, rows, table);
         expect(result.cells.map((cells) => cells[data].status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+    });
+});
+
+const enter = (jaLine) => rec(jaLine, { blockId: `loop${jaLine}`, opcode: 'control_while', branch: 1, loop: true });
+const exit = (jaLine) => rec(jaLine, { blockId: `loop${jaLine}`, opcode: 'control_while', loop: true });
+const print = (jaLine, text) => rec(jaLine, { opcode: 'smalrubyConsole_print', inputs: { TEXT: String(text) } });
+const tableOf = (out, lines) => dnclTraceTable(out, { lineText: (line) => lines[line - 1] || '' });
+const labelsOf = (rows) => rows.map((r) => r.label.text || r.label.kind);
+const givensOf = (shape, rows, name) => {
+    const column = shape.columns.find((c) => c.name === name);
+    return rows.map((row) => givenValue(shape, row, column));
+};
+// A learner who writes everything right: each cell gets the value of the table of the run in the
+// same place (the two tables have the same rows).
+const fillRight = (shape, rows, table) => {
+    expect(labelsOf(rows)).toEqual(labelsOf(table.rows));
+    return rows.map((row, index) => ({
+        ...row,
+        cells: Object.fromEntries(
+            shape.columns
+                .filter((c) => c.kind !== 'label')
+                .map((c) => {
+                    const actualColumn = table.columns.find((a) => a.kind === c.kind && a.name === c.name);
+                    return [c.key, table.rows[index].cells[actualColumn.key].text];
+                }),
+        ),
+    }));
+};
+
+describe('a loop that never goes round', () => {
+    const lines = ['k = 0', 'i を 3 から 1 まで 1 ずつ増やしながら繰り返す:', '    k = k + 1', '表示する(k)'];
+
+    test('has the start and the end row only, and a right prediction matches the run', () => {
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', 'end']);
+        const table = tableOf([set(1, 'k', 0), set(2, 'i', 3), exit(2), print(4, 0)], lines);
+        const result = comparePrediction(shape, fillRight(shape, rows, table), table);
+        expect(result.ng).toBe(0);
+        expect(result.cells[1].output).toMatchObject({ status: 'ok', actual: '0' });
+    });
+
+    test('a row added by the learner can be taken again', () => {
+        const shape = predictionShape(lines);
+        const added = addPredictionRow(shape, initialPredictionRows(shape));
+        expect(labelsOf(added)).toEqual(['start', '1', 'end']);
+        expect(labelsOf(removePredictionRow(shape, added))).toEqual(['start', 'end']);
+    });
+});
+
+describe('nested loops', () => {
+    const nested = (inner, { outer = 'i を 1 から 2 まで', before = [], after = [] } = {}) => [
+        's = 0',
+        `${outer} 1 ずつ増やしながら繰り返す:`,
+        ...before.map((line) => `    ${line}`),
+        `    ${inner} 1 ずつ増やしながら繰り返す:`,
+        '        s = s + i * j',
+        ...after.map((line) => `    ${line}`),
+        '表示する(s)',
+    ];
+
+    test('with numbers, have the rows outer-inner of the run, with both loop variables written', () => {
+        const lines = nested('j を 1 から 2 まで');
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1-1', '1-2', '2-1', '2-2', 'end']);
+        expect(givensOf(shape, rows, 'i')).toEqual([null, '1', '1', '2', '2', null]);
+        expect(givensOf(shape, rows, 'j')).toEqual([null, '1', '2', '1', '2', null]);
+
+        const out = [set(1, 's', 0), set(2, 'i', 1)];
+        let s = 0;
+        for (let i = 1; i <= 2; i++) {
+            out.push(enter(2), set(3, 'j', 1));
+            for (let j = 1; j <= 2; j++) out.push(enter(3), set(4, 's', (s += i * j)), set(3, 'j', j + 1));
+            out.push(exit(3), set(2, 'i', i + 1));
+        }
+        out.push(exit(2), print(5, s));
+        const table = tableOf(out, lines);
+        expect(comparePrediction(shape, fillRight(shape, rows, table), table).ng).toBe(0);
+    });
+
+    test('are read in the problem form with rules too', () => {
+        const shape = predictionShape([
+            'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+            '｜ j を 2 から 1 まで 1 ずつ減らしながら繰り返す:',
+            '⎿ ⎿ 表示する(i * j)',
+        ]);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1-1', '1-2', '2-1', '2-2', 'end']);
+        expect(givensOf(shape, rows, 'j')).toEqual([null, '2', '1', '2', '1', null]);
+    });
+
+    test('have no row for a time round whose inner loop never goes round, as the run', () => {
+        const lines = nested('j を 2 から 1 まで');
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', 'end']);
+        const out = [set(1, 's', 0), set(2, 'i', 1)];
+        for (let i = 1; i <= 2; i++) out.push(enter(2), set(3, 'j', 2), exit(3), set(2, 'i', i + 1));
+        out.push(exit(2), print(5, 0));
+        const table = tableOf(out, lines);
+        expect(comparePrediction(shape, fillRight(shape, rows, table), table).ng).toBe(0);
+    });
+
+    test('have a row before and after the inner loop when the outer loop has lines there, as the run', () => {
+        const lines = nested('j を 1 から 2 まで', { before: ['s = 0'], after: ['表示する(s)'] });
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1', '1-1', '1-2', '1', '2', '2-1', '2-2', '2', 'end']);
+        expect(givensOf(shape, rows, 'j')).toEqual([null, null, '1', '2', null, null, '1', '2', null, null]);
+
+        const out = [set(1, 's', 0), set(2, 'i', 1)];
+        let s = 0;
+        for (let i = 1; i <= 2; i++) {
+            out.push(enter(2), set(3, 's', (s = 0)), set(4, 'j', 1));
+            for (let j = 1; j <= 2; j++) out.push(enter(4), set(5, 's', (s += i * j)), set(4, 'j', j + 1));
+            out.push(exit(4), print(6, s), set(2, 'i', i + 1));
+        }
+        out.push(exit(2), print(7, s));
+        const table = tableOf(out, lines);
+        expect(comparePrediction(shape, fillRight(shape, rows, table), table).ng).toBe(0);
+    });
+
+    test('with too many rows start with 3, and the rows added go on in the order of the run', () => {
+        const shape = predictionShape(nested('j を 1 から 4 まで', { outer: 'i を 1 から 9 まで' }));
+        let rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1-1', '1-2', '1-3', 'end']);
+        rows = addPredictionRow(shape, addPredictionRow(shape, rows));
+        expect(labelsOf(rows)).toEqual(['start', '1-1', '1-2', '1-3', '1-4', '2-1', 'end']);
+        expect(givensOf(shape, rows, 'i')).toEqual([null, '1', '1', '1', '1', '2', null]);
+        expect(labelsOf(removePredictionRow(shape, rows))).toEqual(['start', '1-1', '1-2', '1-3', '1-4', 'end']);
+    });
+
+    test('a row added after the last one goes on with its number, compared with blanks', () => {
+        const shape = predictionShape(nested('j を 1 から 2 まで'));
+        const rows = addPredictionRow(shape, initialPredictionRows(shape));
+        expect(labelsOf(rows)).toEqual(['start', '1-1', '1-2', '2-1', '2-2', '2-3', 'end']);
+    });
+
+    test('not written with numbers start with 3 rows, compared with the times round of the run in order', () => {
+        const lines = nested('j を 1 から i まで');
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', 'end']);
+        // The loop variables are not known before the run: the learner writes them.
+        expect(givensOf(shape, rows, 'i')).toEqual([null, null, null, null, null]);
+
+        const out = [set(1, 's', 0), set(2, 'i', 1)];
+        let s = 0;
+        for (let i = 1; i <= 2; i++) {
+            out.push(enter(2), set(3, 'j', 1));
+            for (let j = 1; j <= i; j++) out.push(enter(3), set(4, 's', (s += i * j)), set(3, 'j', j + 1));
+            out.push(exit(3), set(2, 'i', i + 1));
+        }
+        out.push(exit(2), print(5, s));
+        const table = tableOf(out, lines);
+        expect(labelsOf(table.rows)).toEqual(['start', '1-1', '2-1', '2-2', 'end']);
+        const cell = (name) => shape.columns.find((c) => c.name === name).key;
+        [1, 3, 7].forEach((value, index) => {
+            rows[index + 1].cells[cell('s')] = String(value);
+        });
+        const result = comparePrediction(shape, rows, table);
+        expect(result.cells.slice(1, 4).map((c) => c[cell('s')].status)).toEqual(['ok', 'ok', 'ok']);
+        expect(result.cells[3][cell('i')]).toMatchObject({ status: 'ng', actual: '2' });
     });
 });

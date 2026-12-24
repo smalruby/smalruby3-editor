@@ -73,7 +73,9 @@ const variableKey = (change) => `var:${change.targetId}:${change.id}`;
 const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_MAX_ROWS } = {}) => {
     const own = (records || []).filter((r) => !targetId || r.targetId === targetId);
     const loopLines = new Set(own.filter((r) => r.loop && r.jaLine).map((r) => r.jaLine));
-    const mode = own.some((r) => r.loop && r.branch !== null) ? 'iteration' : 'line';
+    // A loop that never went round is recorded too (its check that left it): the table still has the
+    // start and the end row, as the table to predict.
+    const mode = own.some((r) => r.loop) ? 'iteration' : 'line';
 
     // The variables: the loop variables (changed on the line of a loop) first.
     const variables = new Map();
