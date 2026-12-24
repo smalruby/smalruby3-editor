@@ -1,6 +1,6 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import styles from './toggle-switch.css';
 
 /**
@@ -21,26 +21,79 @@ const SwitchTrack = () => (
  * @param {boolean} props.checked - Whether it is on.
  * @param {string} props.className - A class of the caller, for its place only (not for the look).
  * @param {string} props.label - The name of what it turns on or off.
+ * @param {Function} props.onBlur - Called when it loses the focus.
+ * @param {Function} props.onKeyDown - Called when a key is pressed on it.
+ * @param {Function} props.onKeyUp - Called when a key is released on it.
  * @param {string} props.size - `medium` (32px high, a toolbar) or `small` (24px high, a row of texts).
  * @returns {React.ReactElement} The switch.
  */
-const ToggleSwitch = ({ checked = false, className = null, label, size = 'medium', ...buttonProps }) => (
-    <button
-        {...buttonProps}
-        aria-checked={Boolean(checked)}
-        className={classNames(styles.switch, { [styles.small]: size === 'small' }, className)}
-        role="switch"
-        type="button"
-    >
-        <SwitchTrack />
-        <span className={styles.label}>{label}</span>
-    </button>
-);
+const ToggleSwitch = ({
+    checked = false,
+    className = null,
+    label,
+    onBlur = null,
+    onKeyDown = null,
+    onKeyUp = null,
+    size = 'medium',
+    ...buttonProps
+}) => {
+    // The editor cancels every keyup whose target is an element other than the body (lib/vm-listener-hoc.jsx, the
+    // code of upstream), so a browser never presses a <button> by Space there. The switch presses itself instead, and
+    // cancels the press of the browser so that it is one press everywhere. The event still goes up: the VM has to
+    // hear of every release.
+    const isSpaceDown = useRef(false);
+
+    const handleKeyDown = useCallback(
+        (e) => {
+            // a repeat is of a key that may have been pressed elsewhere, before the switch had the focus
+            if (e.key === ' ' && !e.repeat) isSpaceDown.current = true;
+            if (onKeyDown) onKeyDown(e);
+        },
+        [onKeyDown],
+    );
+    const handleKeyUp = useCallback(
+        (e) => {
+            if (e.key === ' ') {
+                e.preventDefault();
+                if (isSpaceDown.current) e.currentTarget.click();
+                isSpaceDown.current = false;
+            }
+            if (onKeyUp) onKeyUp(e);
+        },
+        [onKeyUp],
+    );
+    const handleBlur = useCallback(
+        (e) => {
+            isSpaceDown.current = false;
+            if (onBlur) onBlur(e);
+        },
+        [onBlur],
+    );
+
+    return (
+        <button
+            {...buttonProps}
+            aria-checked={Boolean(checked)}
+            className={classNames(styles.switch, { [styles.small]: size === 'small' }, className)}
+            onBlur={handleBlur}
+            onKeyDown={handleKeyDown}
+            onKeyUp={handleKeyUp}
+            role="switch"
+            type="button"
+        >
+            <SwitchTrack />
+            <span className={styles.label}>{label}</span>
+        </button>
+    );
+};
 
 ToggleSwitch.propTypes = {
     checked: PropTypes.bool,
     className: PropTypes.string,
     label: PropTypes.string.isRequired,
+    onBlur: PropTypes.func,
+    onKeyDown: PropTypes.func,
+    onKeyUp: PropTypes.func,
     size: PropTypes.oneOf(['medium', 'small']),
 };
 
