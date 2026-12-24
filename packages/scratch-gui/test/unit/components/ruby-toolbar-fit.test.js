@@ -2,7 +2,7 @@
 // The parts of the toolbar leave it one by one when the toolbar does not fit in its column: first the middle
 // part (the rules of the problem of the Japanese tab, Issue #3556; the sprite selector of the Ruby tab,
 // Issue #4326), then the switch of the line numbers and the rules of the Japanese tab (Issue #4345).
-import { nextFitLevel } from '../../../src/components/ruby-toolbar/toolbar-fit.js';
+import { maxFitLevel, nextFitLevel } from '../../../src/components/ruby-toolbar/toolbar-fit.js';
 
 describe('nextFitLevel', () => {
     test('keeps every part in the toolbar while the toolbar fits', () => {
@@ -69,6 +69,21 @@ describe('nextFitLevel', () => {
         expect(nextFitLevel({ level: 1, max: 2, scrollWidth: 650, clientWidth: 650, fullWidths: [700] })).toEqual({
             level: 1,
             fullWidths: [700],
+        });
+    });
+
+    // Issue #4888: the Japanese tab in ja-Hira on a 744px iPad mini is still 500px in a column of 484px with the
+    // narrow spaces, so it takes a fourth step
+    test('only the Japanese tab takes the fourth step after the narrow spaces, and undoes it first', () => {
+        const max = maxFitLevel(true);
+        const narrow = { level: 3, scrollWidth: 500, clientWidth: 484, fullWidths: [760, 640, 520] };
+        expect(nextFitLevel({ ...narrow, max: maxFitLevel(false) }).level).toBe(3);
+        const out = nextFitLevel({ ...narrow, max });
+        expect(out).toEqual({ level: 4, fullWidths: [760, 640, 520, 500] });
+        expect(nextFitLevel({ ...out, max, scrollWidth: 499, clientWidth: 499 }).level).toBe(4);
+        expect(nextFitLevel({ ...out, max, scrollWidth: 500, clientWidth: 500 })).toEqual({
+            level: 3,
+            fullWidths: [760, 640, 520],
         });
     });
 });

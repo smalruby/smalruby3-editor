@@ -171,7 +171,10 @@ describe('ruby-toolbar: 「自動置換」 when the toolbar of the Ruby tab does
         expect(byTestId(container, 'ruby-toolbar-auto-correct')).toBeNull();
     });
 
-    test('「自動置換」 of the Japanese tab stays in the toolbar', () => {
+    // Without the rules and the line numbers it is 583px, 543px with the narrow spaces. Only when that does not fit
+    // either does the switch leave (Issue #4888, ruby-toolbar-japanese-auto-correct-fit.test.jsx)
+    test('「自動置換」 of the Japanese tab stays in the toolbar while the narrow spaces are enough', () => {
+        clientWidth = 543;
         const { container } = render(
             toolbarOf({ ...baseProps(), dnclMode: true, onToggleReadMode: jest.fn(), readMode: false }),
         );
