@@ -8,7 +8,7 @@ import PropTypes from 'prop-types';
 import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
-import { HINT_TARGETS, findHintTargetRect } from '../../lib/lessons/hint-targets';
+import { HINT_TARGETS, findHintTargetRect, hintViewport } from '../../lib/lessons/hint-targets';
 import LessonCompletedQuiz from '../lesson-completed-toast/lesson-completed-quiz.jsx';
 import LessonHintBlocks from '../lesson-hint/lesson-hint-blocks.jsx';
 import styles from './lesson-readiness-check.css';
@@ -36,25 +36,28 @@ const PANEL_WIDTH_REM = 36;
 const SIDE_MARGIN_REM = 1;
 // コードエリア・エディタの上下とのあいだ（px）
 const GAP = 12;
-// コードエリアもエディタも無いタブ（コスチューム・音）で使う上の端（px。メニューバーとタブの下）
-const TABS_BOTTOM = 88;
+// コードエリアもエディタも無いタブ（コスチューム・音）で、タブの並びが見つからないとき（スマホ）の上の端（px）
+const DEFAULT_TOP = 88;
 // 測りなおす間隔（ミリ秒。ヒントの吹き出し〈lesson-hint.jsx〉と同じ）。resize が起きずに動くもの（あとから出る
 // エディタ・開け閉めする命令一覧）についていく
 const MEASURE_INTERVAL = 300;
 
 // パネルを出す場所: コードエリア（ルビー・日本語のタブではエディタ）の上のほうの真ん中。エディタの上の端はツールバーと
-// 日本語タブの帯の下なので、ツールバーのボタンを隠さない。左右は画面の中に収め、スマホのサイドレールも隠さない（#4879）
+// 日本語タブの帯の下なので、ツールバーのボタンを隠さない。コスチューム・音のタブではタブの並びの下（レッスン中は課題バーの
+// 分だけ下がるので、測る）。左右は画面の中に収め、スマホのサイドレールも隠さない（#4879）
 const placeOf = () => {
     const rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+    const { left: railRight } = hintViewport(document, window);
+    // スマホのタブはサイドレールのボタン（縦の並び）なので、下の端を使わない
+    const tab = railRight > 0 ? null : findHintTargetRect(HINT_TARGETS.COSTUMES_TAB, document);
     const area = findHintTargetRect(HINT_TARGETS.CODE_AREA, document) ||
         findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, document) || {
             left: 0,
-            top: TABS_BOTTOM,
+            top: tab ? tab.bottom : DEFAULT_TOP,
             right: window.innerWidth,
             bottom: window.innerHeight,
         };
-    const rail = document.querySelector('[data-testid="mobile-side-rail"]');
-    const min = (rail ? rail.getBoundingClientRect().right : 0) + SIDE_MARGIN_REM * rem;
+    const min = railRight + SIDE_MARGIN_REM * rem;
     const max = window.innerWidth - SIDE_MARGIN_REM * rem;
     const width = Math.min(PANEL_WIDTH_REM * rem, max - min);
     const center = (area.left + area.right) / 2;
@@ -82,8 +85,11 @@ const LessonReadinessCheck = ({
 }) => {
     const intl = useIntl();
     const [place, setPlace] = useState(null);
+    // 最後の問いのあとはパネルを出さないので、測らない
+    const shown = index < questions.length;
     // タブを切りかえたら、描く前に測りなおす（ツールバーに一瞬でも重ならないように）
     useLayoutEffect(() => {
+        if (!shown) return () => {};
         const update = () => {
             const next = placeOf();
             setPlace((prev) => (samePlace(prev, next) ? prev : next));
@@ -95,9 +101,9 @@ const LessonReadinessCheck = ({
             window.removeEventListener('resize', update);
             window.clearInterval(timer);
         };
-    }, [activeTabIndex]);
+    }, [activeTabIndex, shown]);
 
-    if (typeof document === 'undefined' || index >= questions.length) return null;
+    if (typeof document === 'undefined' || !shown) return null;
     const question = questions[index];
     const last = index === questions.length - 1;
     const title = intl.formatMessage(messages.title, { number: index + 1, count: questions.length });

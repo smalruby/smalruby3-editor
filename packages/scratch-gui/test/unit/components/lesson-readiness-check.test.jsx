@@ -193,6 +193,27 @@ describe('LessonReadinessCheck place', () => {
         setViewport(1300, 600);
         expect(placeOfPanel(renderCheck())).toEqual({ left: 362, right: 938, top: 100, maxHeight: 488 });
     });
+
+    test('starts below the tabs, which the task bar pushes down, in the costumes and the sounds tab', () => {
+        setViewport(768, 1024);
+        const tabs = '<ul><li class="gui_tab_x"></li><li class="gui_tab_x"></li></ul>';
+        setRect(put(tabs, 'li:nth-child(2)'), { left: 94, top: 93, right: 232, bottom: 133 });
+        expect(placeOfPanel(renderCheck())).toEqual({ left: 96, right: 672, top: 145, maxHeight: 867 });
+    });
+
+    test('does not take a button of the side rail for the tabs on a phone', () => {
+        setViewport(844, 390);
+        putRail();
+        const button = put('<button data-testid="mobile-side-rail-costume"></button>', 'button');
+        setRect(button, { left: 4, top: 200, right: 52, bottom: 240 });
+        expect(placeOfPanel(renderCheck())).toMatchObject({ top: 100, maxHeight: 278 });
+    });
+
+    test('stops measuring after the last question', () => {
+        jest.useFakeTimers();
+        renderCheck({ index: questions.length });
+        expect(jest.getTimerCount()).toBe(0);
+    });
 });
 
 describe('LessonReadinessOffer', () => {
