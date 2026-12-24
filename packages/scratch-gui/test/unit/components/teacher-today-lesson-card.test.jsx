@@ -149,16 +149,13 @@ describe('TeacherTodayLessonCard', () => {
     });
 
     // 英語は理由の欄が狭い（ボタンの言葉が長い）ので、844×390 でも切れない短い句にする（R16・#4334）。
-    // 日本語の文は変えない。
+    // 日本語の文は、844×390 の欄に収まるものは変えない。
     const SHORT_REASONS = [
         [TODAY_LESSON_REASON.NEXT_UNTAUGHT, 'Next to teach', 'まだ授業をしていない最初の時間'],
         [TODAY_LESSON_REASON.YESTERDAY_UNTAUGHT, 'No one yesterday', '昨日は生徒0人（授業なし）'],
         [TODAY_LESSON_REASON.UNDECIDED_FIRST, 'Earliest undated', '授業日が未定の最初の時間'],
-        [
-            TODAY_LESSON_REASON.CONTINUE_LAST,
-            'Continue last time',
-            '前回のつづきです（最後に授業をした課題）。',
-        ],
+        // 「です。」を付けると、日本語の 844×390 で句の終わりが切れる（#4821）。
+        [TODAY_LESSON_REASON.CONTINUE_LAST, 'Continue last time', '前回のつづき（最後に授業をした課題）'],
         // #4334 で替えていなかった句も、844×390 の欄に収まる長さにする（#4349）。
         [TODAY_LESSON_REASON.PINNED, 'Pinned for today', '📌 で決めた今日の課題です。'],
         [TODAY_LESSON_REASON.CHOSEN, 'You chose this', '選んだ課題です。'],
