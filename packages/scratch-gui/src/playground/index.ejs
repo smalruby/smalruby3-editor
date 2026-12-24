@@ -1,6 +1,14 @@
 <!DOCTYPE html>
-<html>
+<!-- === Smalruby: Start of page language === -->
+<html lang="<%= htmlWebpackPlugin.options.editorPage.lang %>">
+<!-- === Smalruby: End of page language === -->
   <head>
+    <!-- === Smalruby: Start of base URL of the English editor === -->
+    <!-- /en/ は / と同じエディター。相対の URL（gui.js・static/ など）を一つ上のフォルダから読む（scripts/editor-head.cjs） -->
+    <% if (htmlWebpackPlugin.options.editorPage.baseHref) { %>
+    <base href="<%= htmlWebpackPlugin.options.editorPage.baseHref %>">
+    <% } %>
+    <!-- === Smalruby: End of base URL of the English editor === -->
     <% if (htmlWebpackPlugin.options.gtm_id) { %>
     <!-- Google Tag Manager -->
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
@@ -25,17 +33,8 @@
     <link rel="shortcut icon" href="static/favicon.ico">
     <title><%= htmlWebpackPlugin.options.title %></title>
     <!-- === Smalruby: Start of search and share meta === -->
-    <!-- 検索とリンクの共有のための説明・canonical・OGP。決まりの正は docs/seo/README.md -->
-    <meta name="description" content="スモウルビーは、ブロックから Ruby・共通テスト用プログラム表記（日本語の表記）まで使える、無料のプログラミング学習環境です。インストール不要で、ブラウザだけで授業に使えます。">
-    <link rel="canonical" href="https://smalruby.app/">
-    <meta property="og:title" content="スモウルビー">
-    <meta property="og:description" content="ブロックから Ruby・共通テスト用プログラム表記まで。インストール不要・無料のプログラミング学習環境。">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://smalruby.app/">
-    <meta property="og:image" content="https://smalruby.app/assets/hatti-greeting.png">
-    <meta property="og:site_name" content="スモウルビー">
-    <meta property="og:locale" content="ja_JP">
-    <meta name="twitter:card" content="summary">
+    <!-- 検索とリンクの共有のための説明・canonical・hreflang・OGP・JSON-LD（scripts/editor-head.cjs）。決まりの正は docs/seo/README.md -->
+    <%= htmlWebpackPlugin.options.editorSearchHead %>
     <!-- === Smalruby: End of search and share meta === -->
     <style type="text/css">
         <!--
