@@ -334,6 +334,19 @@ function builtin(body = BUILTIN, over = {}) {
     return c;
 }
 
+test('組みこみ: where: host と一緒に書いてあれば動かさず、直し方を書いて 🙋 で止まる（#4817）', async () => {
+    const c = builtin(`autopilot-task-where: host\n${BUILTIN}`);
+    await c.tick();
+    c.now = jst('2027-01-01T09:01');
+    await c.tick();
+    assert.deepEqual(c.runs, []);
+    assert.equal(c.count('worker'), 0);
+    assert.equal(c.row().state, 'invalid');
+    assert.equal(c.gh.comments.length, 1);
+    assert.match(c.gh.comments[0].body, /一緒に書けません/);
+    assert.ok(c.gh.labels.includes(HITL));
+});
+
 test('組みこみ: 作ったときに 1 回だけ聞き、ゴーサインのあとは毎回聞かずに予定どおり動かす（worker は起こさない・#4646）', async () => {
     const c = builtin();
     await c.tick();
