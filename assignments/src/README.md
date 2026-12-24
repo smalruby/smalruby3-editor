@@ -32,6 +32,7 @@ node assignments/src/check-public.mjs
 | [`hs-info1/`](hs-info1/) | 高校 情報I の 2 単元（まだ公開していない）: `algorithm/`（アルゴリズムとプログラミング・8 時間）・`network/`（ネットワークとデータ・6 時間） | 各単元の `worksheet.html`（「先生用」で記入例と指導メモ）・`rubric.html`（評価規準・ルーブリック・指導計画）。見た目は `worksheet.css`・`rubric.css` を共有 | 下の「高校の単元」 |
 | [`hs-info1-worksheet/`](hs-info1-worksheet/) | 高校 情報Ⅰ のプログラミング以外の単元のワークシート（まだ公開していない） | `template.html`（雛形）・`w01-binary.html`〜`w05-random-simulation.html`（見本）・`correspondence.html`（研修用教材との対応表）・`worksheet.css`・`worksheet.js` | 下の「高校 情報Ⅰ のワークシート」 |
 | [`hs-ja-python/`](hs-ja-python/) | 高校 情報I のワークシートの資料（日本語の表記と Python の対応表。まだ公開していない） | `table.json`（表のデータ）→ `table.html`（`build.mjs` が作る） | 下の「日本語の表記と Python の対応表」 |
+| [`hs-kyotsu-practice/`](hs-kyotsu-practice/) | 高校 情報I の練習問題（共通テストの形の自作の練習問題。まだ公開していない） | `problems.json`（問題のデータ）→ `practice.html`・`answers.html`（`build.mjs` が作る） | 下の「共通テストの形の練習問題」 |
 
 ## 小学生向けの指導案
 
@@ -95,6 +96,28 @@ node assignments/src/check-public.mjs
 ```bash
 node assignments/src/hs-ja-python/build.mjs    # table.json → table.html
 node assignments/src/hs-ja-python/render.mjs   # out/hs-ja-python.pdf と out/preview/page-<N>.png（2 枚に収まらなければ止まる）
+
+## 共通テストの形の練習問題
+
+高校の情報I で、大学入学共通テストのプログラミングの問題と同じ表記（共通テスト用プログラム表記）で書いた、自作の練習問題です。
+大学入試センターの問題は写さず、表記と問い方の形（行番号・空欄・解答群・問題の約束）だけをまねています。
+
+- 1 セットは A4 縦 1 枚で、「1 手で解く（トレース表・実行回数・出力）→ 2 空欄を埋める → 3 広げる」の 3 段です。
+  実行回数は、トレースの機能を使わずに「手で数える」問いにしています。
+- 問題のデータは [`hs-kyotsu-practice/problems.json`](hs-kyotsu-practice/problems.json)。セットごとに、問題文・問題の約束・
+  用意された関数・プログラム（空欄は `【ア】`）・空欄の解答群と答え・3 段の問い・解説を書きます。問いの種類（`kind`）は
+  `trace`（その行を実行する直前の値の表）・`count`（その行の実行回数）・`output`（データを変えたときの出力）・`blanks`・
+  `extend`（プログラムを足す・替える・用意された関数を自分で定義する）・`count-formula`（実行回数を表す式）です。
+- 生徒用の [`practice.html`](hs-kyotsu-practice/practice.html) と先生用の [`answers.html`](hs-kyotsu-practice/answers.html) は
+  `build.mjs` が `problems.json` から作ります。手で直さず、`problems.json` を直して作り直します。
+- `packages/scratch-gui/test/unit/lib/dncl/dncl-kyotsu-practice.test.js` が、日本語モードと同じ道で VM で動かして、
+  答えを入れたプログラムが問題の出力を表示すること・**ほかの選択肢では同じ出力にならない（答えが 1 つに決まる）**こと・
+  トレース表と実行回数の答えが実際と同じことを確かめます。問題を足したら、このテストで答えを確かめます
+  （ほかの選択肢がたまたま同じ出力になることがあるので、そのときは選択肢かデータを替えます）。
+
+```bash
+node assignments/src/hs-kyotsu-practice/build.mjs    # problems.json → practice.html・answers.html
+node assignments/src/hs-kyotsu-practice/render.mjs   # out/ に PDF 2 つと out/preview/ に PNG（1 枚に収まらなければ止まる）
 ```
 
 ## 生徒向けの単元の入口
