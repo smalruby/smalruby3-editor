@@ -6,6 +6,7 @@
 import { useCallback, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { GOOGLE_COURSE_ACCESS } from '../lib/classroom-google-share.js';
+import { showAdminPolicyNotice } from '../lib/google-auth-error.js';
 import {
     requestClassroomAccessToken,
     clearClassroomAccessToken,
@@ -132,6 +133,8 @@ const useGoogleClassroom = ({
                     verifyFailed: status !== GOOGLE_COURSE_ACCESS.TEACHER,
                 });
             } catch (err) {
+                // The teacher cannot lift this one alone: say whom to ask (#3494).
+                showAdminPolicyNotice(err);
                 // A refused or expired token is useless for the next attempt,
                 // so drop it and let a retry re-run consent (#1175).
                 if (err && (err.status === 401 || err.status === 403)) {
@@ -153,11 +156,13 @@ const useGoogleClassroom = ({
     /**
      * Show the error of a failed Google Classroom action. Nothing is shown when
      * the teacher closed the Google sign-in popup or did not allow access
-     * (translateError gives '' for those, #3458).
+     * (translateError gives '' for those, #3458). When the school's
+     * administrator blocked the sign-in, the notice for teachers opens (#3494).
      * @param {Error} err - Error from the Google sign-in or a classroom API call
      */
     const showTranslatedError = useCallback(
         (err) => {
+            if (showAdminPolicyNotice(err)) return;
             const message = translateError(intl, err);
             if (message) showError(message);
         },
