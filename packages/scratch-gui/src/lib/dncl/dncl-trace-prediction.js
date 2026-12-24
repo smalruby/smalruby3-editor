@@ -106,6 +106,28 @@ const knownLoop = (s, names = []) => {
     return loop;
 };
 
+// The names a statement sets (`i = …`, `i, j = …`, `i += 1`, `i = 【外部からの入力】`).
+const namesSetBy = (s) => [...(s.targets || []), s.target].filter((t) => t && t.type === 'Name').map((t) => t.name);
+
+const loopNamesOf = (loop) => [loop.name, ...loop.body.filter(Boolean).flatMap(loopNamesOf)];
+
+/**
+ * Whether lines the loops do not show change how the run goes round: a line that sets a loop
+ * variable (the times round are not the ones of the header), or a function with a loop of its own
+ * (its times round are rows too when it is called).
+ * @param {object} program - The JaAST.
+ * @param {object} first - The nested loops in it.
+ * @param {object} loop - The same loops (`knownLoop`).
+ * @returns {boolean} True when the rows cannot be told before the run.
+ */
+const isChangedInside = (program, first, loop) => {
+    const names = loopNamesOf(loop);
+    if (findStatement(first.body, (s) => namesSetBy(s).some((name) => names.includes(name)))) return true;
+    return program.body.some(
+        (s) => s.type === 'FunctionDef' && hasLoop(s.body) && !findStatement(s.body, (one) => one === first),
+    );
+};
+
 /**
  * The times round of nested loops, as the trace table of the run numbers its rows
  * (`dnclTraceTable`): a row each time an inner loop goes round (`1-2`), and a row of the outer loop
@@ -147,7 +169,7 @@ const nestedOf = (lines) => {
     const first = program ? findStatement(program.body, isLoop) : null;
     if (!first || !hasLoop(first.body)) return null;
     const loop = knownLoop(first);
-    return { rows: loop ? nestedRowsOf(loop) : null };
+    return { rows: loop && !isChangedInside(program, first, loop) ? nestedRowsOf(loop) : null };
 };
 
 /**

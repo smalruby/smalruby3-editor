@@ -376,6 +376,42 @@ describe('nested loops', () => {
         expect(labelsOf(rows)).toEqual(['start', '1-1', '1-2', '2-1', '2-2', '2-3', 'end']);
     });
 
+    test('that set a loop variable in their lines start with 3 rows, with nothing written', () => {
+        // The run does not go round as the header says: `i = i + 1` leaves out times round.
+        const outer = predictionShape(nested('j を 1 から 2 まで', { after: ['i = i + 1'] }));
+        const inner = predictionShape([
+            'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+            '    j を 1 から 4 まで 1 ずつ増やしながら繰り返す:',
+            '        もし j > 1 ならば:',
+            '            j = j + 1',
+        ]);
+        for (const shape of [outer, inner]) {
+            const rows = initialPredictionRows(shape);
+            expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', 'end']);
+            expect(givensOf(shape, rows, 'i')).toEqual([null, null, null, null, null]);
+            expect(givensOf(shape, rows, 'j')).toEqual([null, null, null, null, null]);
+        }
+    });
+
+    test('with a function that has a loop start with 3 rows, and with another function keep the rows of the run', () => {
+        const withFunction = (body) => [...nested('j を 1 から 2 まで', { after: ['f(i)'] }), '関数 f(n):', ...body];
+        const looping = predictionShape(
+            withFunction(['    k を 1 から n まで 1 ずつ増やしながら繰り返す:', '        表示する(k)']),
+        );
+        expect(labelsOf(initialPredictionRows(looping))).toEqual(['start', '1', '2', '3', 'end']);
+        const plain = predictionShape(withFunction(['    表示する(n)']));
+        expect(labelsOf(initialPredictionRows(plain))).toEqual([
+            'start',
+            '1-1',
+            '1-2',
+            '1',
+            '2-1',
+            '2-2',
+            '2',
+            'end',
+        ]);
+    });
+
     test('not written with numbers start with 3 rows, compared with the times round of the run in order', () => {
         const lines = nested('j を 1 から i まで');
         const shape = predictionShape(lines);
