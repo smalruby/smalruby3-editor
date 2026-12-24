@@ -1642,7 +1642,7 @@ export default {
     'gui.koshienSettingsModal.rivalStop': 'Stands still',
     'gui.koshienSettingsModal.rivalRandom': 'Moves randomly',
     'gui.koshienSettingsModal.turnInterval': 'Turn interval (sec)',
-    'gui.koshienSettingsModal.hint': 'The settings apply the next time your AI connects to the game server.',
+    'gui.koshienSettingsModal.hint': 'The settings apply the next time your AI runs "connect game server".',
     'gui.koshienSettingsModal.save': 'Save',
     'gui.koshienMockPanel.viewAll': 'All',
     'gui.koshienMockPanel.viewMine': 'My AI',
@@ -2125,7 +2125,7 @@ export default {
     'gui.koshienPracticeGame.goal': 'Goal!',
     'gui.koshienPracticeGame.stopped': 'Stopped',
     'gui.koshienPracticeGame.howToStart':
-        'Press the green flag to start the practice game. (It starts from the "connect to the game server" block.)',
+        'Press the green flag to start the practice game. (It starts from the "connect game server" block.)',
     'gui.koshienPracticeGame.wideJournal': 'Wide log',
     'gui.koshienPracticeGame.wideJournalTitle': 'When ON, the log is made higher',
     'gui.koshienPracticeGameButton.show': 'Show the practice game',

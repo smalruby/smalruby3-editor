@@ -370,6 +370,7 @@ src/lib/*
 !src/lib/backpack-local-storage.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
+!src/lib/koshien-rival-messages.js
 !src/lib/koshien-test-url.js
 !src/lib/avatar-initials.js
 !src/lib/classroom-api.js
@@ -715,6 +716,7 @@ test/unit/components/*
 !test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/koshien-right-column.test.jsx
 !test/unit/components/koshien-right-column-strip.test.js
+!test/unit/components/koshien-names.test.jsx
 !test/unit/components/koshien-practice-differences.test.jsx
 !test/unit/components/koshien-practice-game-redraw.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
