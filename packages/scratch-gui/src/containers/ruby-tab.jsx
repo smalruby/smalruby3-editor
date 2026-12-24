@@ -78,6 +78,7 @@ import {
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
+import { useRuntimeAsking } from '../lib/dncl/use-runtime-asking';
 import downloadBlob from '../lib/download-blob';
 import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
@@ -362,6 +363,8 @@ const RubyTab = (props) => {
     const [dnclTrace, setDnclTrace] = useState(null);
     // Where the Japanese program stepped one line at a time waits (docs/dncl/design.md の「1 行ずつ進める」).
     const [dnclStep, setDnclStep] = useState(null);
+    // Whether the program waits for an input, for the text of ② 実行する.
+    const programAsking = useRuntimeAsking(vm);
     const [tracePickedRow, setTracePickedRow] = useState(null);
     // 予想する → 実行する → 照らし合わせる → 直す over the trace table (docs/dncl/design.md の
     // 「予想 → 実行 → 照らし合わせ → 直す」): the step now, and the table the learner predicted.
@@ -419,6 +422,9 @@ const RubyTab = (props) => {
     // until the next project is opened (issue #4470).
     const projectMadeInJapaneseRef = useRef(false);
     const japaneseVisitPendingRef = useRef(false);
+    // The Japanese mode was turned off only to write the program in Japanese again (the Japanese tab
+    // was opened from the Code tab): the badges and the table kept are not taken away (Issue #4802).
+    const japaneseWrittenAgainRef = useRef(false);
     const lessonModeRef = useRef(lessonMode);
     lessonModeRef.current = lessonMode;
     const dnclModeLockedRef = useRef(dnclModeLocked);
@@ -1582,10 +1588,13 @@ const RubyTab = (props) => {
                         text: editorRef.current ? editorRef.current.getValue() : '',
                         // A lesson that writes in Japanese keeps it, as does a project made in Japanese.
                         keepJapanese: lessonModeRef.current || projectMadeInJapaneseRef.current,
+                        // The badges and the table come back below: the visit goes on with that run.
+                        keptRun: !!(runCountsRef.current && runCountsRef.current.suspended),
                     });
                 }
-                // Back from the Code tab: the badges and the table of the last run come back.
-                if (runCountsRef.current && editorRef.current)
+                // Back from the Code tab: the badges and the table of the last run come back. Left again
+                // while the program was checked, they are kept on for the next time (Issue #4802).
+                if (runCountsRef.current && editorRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX)
                     runCountsRef.current.resume(editorRef.current.getValue());
                 return;
             }
@@ -2158,18 +2167,25 @@ const RubyTab = (props) => {
             getIntl: () => intlRef.current,
             isActive: () => dnclModeRef.current,
         });
+        // The table told last (see onTraceChange).
+        let lastTable = null;
         runCountsRef.current = new DnclRunCounts({
             vm,
             getEditor: () => editorRef.current,
             isActive: () => dnclModeRef.current,
             onTraceChange: (trace) => {
                 setDnclTrace(trace);
-                // A run after a prediction goes on to comparing it; a run without one shows its table.
-                // A run stepped one line at a time shows its table growing: it is compared at its end.
-                const stepping = !!(runCountsRef.current && runCountsRef.current.stepping);
-                if (trace && !trace.stale && trace.table.rows.length > 0) {
+                const table = trace ? trace.table : null;
+                // The table kept while its run ended (outside the Japanese tab) is not a new result.
+                const isNewTable = table !== lastTable;
+                lastTable = table;
+                // A run after a prediction goes on to comparing it when it ends (until then its table
+                // is shown growing); a run without one shows its table.
+                const view = runCountsRef.current;
+                if (isNewTable && table && !trace.stale && table.rows.length > 0) {
+                    const goesOn = trace.running || !!(view && view.stepping);
                     const hasPrediction = !!tracePredictionRef.current;
-                    if (!(stepping && hasPrediction)) setTracePhase((phase) => phaseAfterRun(phase, hasPrediction));
+                    setTracePhase((phase) => phaseAfterRun(phase, hasPrediction, goesOn));
                 }
                 // A new run, an edit or a stop takes the light of the picked row away.
                 if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
@@ -2407,10 +2423,13 @@ const RubyTab = (props) => {
     }, [problemFormShown]);
     useEffect(() => {
         const view = runCountsRef.current;
+        const writtenAgain = japaneseWrittenAgainRef.current;
+        japaneseWrittenAgainRef.current = false;
         if (dnclMode || !view) return;
         // Coming back from the Code tab writes the program in Ruby for a moment, then in Japanese
-        // again: the badges and the table kept meanwhile stay (Issue #4552).
-        if (view.suspended && activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
+        // again: the badges and the table kept meanwhile stay (Issue #4552), also when the Japanese
+        // tab was left again already (Issue #4802).
+        if (view.suspended && writtenAgain) return;
         view.stopRecording();
     }, [dnclMode]);
     // Another sprite: its program is another one. The badges, the table and a run stepped one line at
@@ -2940,6 +2959,7 @@ const RubyTab = (props) => {
                 }
                 if (wasDncl) {
                     dnclModeRef.current = false;
+                    japaneseWrittenAgainRef.current = wantJapanese;
                     setDnclMode(false);
                     // Coming back to the Japanese tab, the program is still written in Japanese while
                     // it is checked: the Code tab, opened before the check ends, keeps the notice and
@@ -3159,6 +3179,7 @@ const RubyTab = (props) => {
                             trace={dnclTrace}
                             pickedRow={tracePickedRow}
                             stepping={!!dnclStep}
+                            asking={programAsking}
                             onChange={setTracePrediction}
                             onMake={handleMakeTracePrediction}
                             onPhase={setTracePhase}

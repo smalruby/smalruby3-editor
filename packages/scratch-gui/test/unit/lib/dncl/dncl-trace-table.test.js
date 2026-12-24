@@ -188,6 +188,21 @@ describe('dnclTraceTable', () => {
         ]);
     });
 
+    test('a loop that never goes round still has the start and the end row', () => {
+        // (01) k = 0 / (02) i を 3 から 1 まで 1 ずつ増やしながら繰り返す: / (03) ⎿ k = k + 1 / (04) 表示する(k)
+        const records = [set(1, 'k', 0), set(2, 'i', 3), exit(2), print(4, '0')];
+        const table = dnclTraceTable(records, { lineText: () => '' });
+        expect(table.mode).toBe('iteration');
+        expect(table.rows.map((r) => [r.label.kind, r.label.text])).toEqual([
+            ['start', null],
+            ['end', null],
+        ]);
+        expect(texts(table)).toEqual([
+            ['', '', '0', ''],
+            ['', '3', '0', '0'],
+        ]);
+    });
+
     test('a condition without the words of the Japanese line is headed by its line number', () => {
         const records = [enter(1), ifRec(2, true), set(3, 'a', 1), exit(1)];
         const table = dnclTraceTable(records, { lineText: () => 'something else' });

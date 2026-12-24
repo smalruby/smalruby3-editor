@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
 import analytics from '../../lib/analytics';
+import isImeComposing from '../../lib/ime-composing.js';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
 import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
@@ -144,6 +145,36 @@ const RubyToolbar = (props) => {
         document.addEventListener('mousedown', handleClickOutside);
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [showMoreMenu]);
+
+    // Issue #4808: Escape closes the open menu and puts the focus back on ⋯. The key is taken on the document,
+    // because the focus may not be in the menu (Safari does not focus a button pressed with the mouse), and
+    // before the others (capture), so that one Escape closes the menu only. The menu closes when the focus
+    // goes elsewhere, so Escape in the editor (Monaco) or in the full screen is never taken from them.
+    // The focus is not put on ⋯ when the menu opens: on an iPad it would leave the editor and bring the read
+    // mode of the Japanese tab back
+    useEffect(() => {
+        if (!showMoreMenu) return () => {};
+        const handleKeyDown = (e) => {
+            // The Escape that cancels a conversion belongs to the editor, which can keep the focus (iPad)
+            if (e.key !== 'Escape' || isImeComposing(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setShowMoreMenu(false);
+            if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+        };
+        const handleFocusIn = (e) => {
+            const wrapper = moreMenuRef.current;
+            // A press on the menu itself can focus an element around the toolbar
+            if (!wrapper || wrapper.contains(e.target) || e.target.contains(wrapper)) return;
+            setShowMoreMenu(false);
+        };
+        document.addEventListener('keydown', handleKeyDown, true);
+        document.addEventListener('focusin', handleFocusIn);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown, true);
+            document.removeEventListener('focusin', handleFocusIn);
         };
     }, [showMoreMenu]);
 

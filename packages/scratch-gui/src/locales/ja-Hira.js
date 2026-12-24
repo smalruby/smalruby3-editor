@@ -2662,8 +2662,22 @@ export default {
     'gui.dnclTracePrediction.removeRow': '− ぎょうをへらす',
     'gui.dnclTracePrediction.toRun': 'つぎへ: じっこうする',
     'gui.dnclTracePrediction.runNote': 'ツールバーの ▶（じっこう）をおしましょう。じっこうしたら、てらしあわせます。',
+    'gui.dnclTracePrediction.runNoteNoPrediction':
+        'ツールバーの ▶（じっこう）をおしましょう。さきによそうしたいときは、① でよそうのひょうをつくりましょう。',
+    'gui.dnclTracePrediction.runNoteRunning': 'じっこうしています。おわったら、てらしあわせます。',
+    'gui.dnclTracePrediction.runNoteRunningNoPrediction': 'じっこうしています。',
+    'gui.dnclTracePrediction.runNoteAsking':
+        'プログラムがにゅうりょくをまっています。コンソールにあたいをにゅうりょくしましょう。',
     'gui.dnclTracePrediction.runNoteStepping':
         '「1 ぎょうすすめる」で 1 ぎょうずつ、「さいごまで」でのこりをじっこうします。おわったらてらしあわせます。',
+    'gui.dnclTracePrediction.runNoteSteppingNoPrediction':
+        '「1 ぎょうすすめる」で 1 ぎょうずつ、「さいごまで」でのこりをじっこうします。',
+    'gui.dnclTracePrediction.runNoteRan':
+        'じっこうしたけっかです。「よそうとてらしあわせる」でくらべられます。もういちどじっこうするときは、▶（じっこう）をおしましょう。',
+    'gui.dnclTracePrediction.runNoteRanNoPrediction':
+        'じっこうしたけっかです。よそうとくらべたいときは、① でよそうのひょうをつくりましょう。',
+    'gui.dnclTracePrediction.runNoteRanNothing':
+        'じっこうしましたが、てらしあわせるあたいがありません。プログラムをみなおして、もういちど ▶（じっこう）をおしましょう。',
     'gui.dnclTracePrediction.toCompare': 'よそうとてらしあわせる',
     'gui.dnclTracePrediction.noPrediction':
         'まだよそうがありません。さきに「よそうのひょうをつくる」をおしてかきましょう。',

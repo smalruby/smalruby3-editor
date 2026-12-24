@@ -2595,8 +2595,21 @@ export default {
     'gui.dnclTracePrediction.removeRow': '− 行を減らす',
     'gui.dnclTracePrediction.toRun': '次へ: 実行する',
     'gui.dnclTracePrediction.runNote': 'ツールバーの ▶（実行）を押しましょう。実行したら、照らし合わせます。',
+    'gui.dnclTracePrediction.runNoteNoPrediction':
+        'ツールバーの ▶（実行）を押しましょう。先に予想したいときは、① で予想の表を作りましょう。',
+    'gui.dnclTracePrediction.runNoteRunning': '実行しています。終わったら、照らし合わせます。',
+    'gui.dnclTracePrediction.runNoteRunningNoPrediction': '実行しています。',
+    'gui.dnclTracePrediction.runNoteAsking': 'プログラムが入力を待っています。コンソールに値を入力しましょう。',
     'gui.dnclTracePrediction.runNoteStepping':
         '「1 行進める」で 1 行ずつ、「最後まで」で残りを実行します。終わったら照らし合わせます。',
+    'gui.dnclTracePrediction.runNoteSteppingNoPrediction':
+        '「1 行進める」で 1 行ずつ、「最後まで」で残りを実行します。',
+    'gui.dnclTracePrediction.runNoteRan':
+        '実行した結果です。「予想と照らし合わせる」で比べられます。もう一度実行するときは、▶（実行）を押しましょう。',
+    'gui.dnclTracePrediction.runNoteRanNoPrediction':
+        '実行した結果です。予想と比べたいときは、① で予想の表を作りましょう。',
+    'gui.dnclTracePrediction.runNoteRanNothing':
+        '実行しましたが、照らし合わせる値がありません。プログラムを見直して、もう一度 ▶（実行）を押しましょう。',
     'gui.dnclTracePrediction.toCompare': '予想と照らし合わせる',
     'gui.dnclTracePrediction.noPrediction': 'まだ予想がありません。先に「予想の表を作る」を押して書きましょう。',
     'gui.dnclTracePrediction.notRunYet': '先にプログラムを実行してから、照らし合わせましょう。',
