@@ -153,7 +153,7 @@
 
 日本語で書いているあいだ（日本語タブを開いてから、ルビータブを開くまで）はコードタブのブロックが制限される（後述の「関連ブロック」参照）ため、「ブロックが少ない」状態に気づけるよう、通知バナーを出す。拡張機能は、日本語で書けるコンソールとスモウルビー甲子園の 2 つだけを選べる。
 
-**通知バナー（コードタブ）**: ワークスペース右上に「日本語タブで書いています：ブロックが制限されています」バナー（`data-testid: dncl-mode-notice`）を常時表示する。見た目はデザインシステムのお知らせの色（`$color-info-background`・`$color-info`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md)）で、ボタンは小さい副ボタンの形。
+**通知バナー（コードタブ）**: ワークスペース右上に「日本語タブで書いています：ブロックが制限されています」バナー（`data-testid: dncl-mode-notice`）を常時表示する。見た目はデザインシステムのお知らせの色（`$color-info-background`・`$color-info`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md)）で、ボタンは小さい副ボタンの形。狭い画面（iPad の縦向き）では、カテゴリの一覧の右から始まる幅に収め、入りきらない文は折り返す。
 
 ![コードタブの通知バナー](screenshots/0105-code-tab-notice-1280x800.png)
 
