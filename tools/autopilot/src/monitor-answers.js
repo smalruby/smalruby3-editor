@@ -15,6 +15,7 @@
  */
 
 const fs = require('fs');
+const { StringDecoder } = require('string_decoder');
 const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
@@ -163,8 +164,10 @@ function readJsonPost(req, res, run) {
         res.end(JSON.stringify(obj));
     };
     if (req.method !== 'POST') { send(405, { error: 'method not allowed' }); return true; }
+    // メモの日本語が 1 文字の途中で分かれて届いても、文字化けさせない（#4647）
+    const utf8 = new StringDecoder('utf8');
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > MAX_BODY_BYTES) req.destroy(); });
+    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > MAX_BODY_BYTES) req.destroy(); });
     req.on('end', () => {
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return send(400, { error: 'invalid json' }); }

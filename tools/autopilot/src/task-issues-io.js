@@ -409,17 +409,21 @@ async function approveTaskIssue(body, cfg, state, log, deps = {}) {
     const token = await io.readToken();
     const comments = await io.listIssueComments(cfg.repo, issue, token);
     const meta = await io.getIssueMeta(cfg.repo, issue, token);
-    const plan = T.taskApprovePlan(T.latestTaskRecord(comments),
+    const record = T.latestTaskRecord(comments);
+    const plan = T.taskApprovePlan(record,
         { state: meta.state, hitl: meta.labels.includes(HITL_LABEL), sha: T.taskBodySha(meta.body) }, { run, sha });
     if (plan.action === 'refuse') return refuse(plan.message);
     if (plan.action === 'release') {
         await io.editLabels(cfg.repo, issue, 'issue', { remove: [HITL_LABEL] }, await io.botToken());
         log(`task #${issue}: モニターでゴーサインが出ました（${run} 回目）`);
     }
+    // 組みこみは予定より前に聞くので、ゴーサインが出てもまだ始まらないことがある（`idle`）。この本文は聞いたときに読めている
+    const { task } = T.parseTaskDirectives(meta.body);
+    const step = T.taskStepPlan(task, record, { sha, sinceMs: f.sinceMs, nowMs: cfg.now(), hitl: false }).action;
     // 読んでいるあいだに tick が控えを進めていれば、戻さない
-    if (m.facts.get(issue) === f) m.facts.set(issue, { ...f, step: 'go' });
+    if (m.facts.get(issue) === f) m.facts.set(issue, { ...f, step });
     markBoardReleased(state, issue);
-    return { status: 200, body: { ok: true, issue } };
+    return { status: 200, body: { ok: true, issue, starts: step === 'go' } };
 }
 
 /**

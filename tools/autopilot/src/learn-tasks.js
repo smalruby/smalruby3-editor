@@ -15,6 +15,7 @@
  */
 
 const fs = require('fs');
+const { StringDecoder } = require('string_decoder');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
@@ -835,8 +836,10 @@ function runningWorkers(state) {
 // ---------------------------------------------------------------- HTTP
 
 function readBody(req, cb) {
+    // 日本語の 1 文字の途中で分かれて届いても、文字化けさせない（タスクの Issue の本文になる・#4647）
+    const utf8 = new StringDecoder('utf8');
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 60_000) req.destroy(); });
+    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > 60_000) req.destroy(); });
     req.on('end', () => {
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return cb(null); }

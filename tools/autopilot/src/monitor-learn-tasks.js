@@ -128,7 +128,7 @@ document.getElementById('lt-issue-rows').onclick = async (ev) => {
   if (!b) return;
   const n = Number(b.dataset.taskGo);
   await runOp({ op: 'tasks/go', issue: n, btn: b, body: { issue: n, run: Number(b.dataset.run), sha: b.dataset.sha },
-    ok: () => '#' + n + ' のゴーサインを出しました。AI が始めます', err: (m) => '#' + n + ' のゴーサインを出せませんでした: ' + m });
+    ok: (r) => '#' + n + ' のゴーサインを出しました。' + (r.starts ? 'AI が始めます' : '予定の時刻に行います'), err: (m) => '#' + n + ' のゴーサインを出せませんでした: ' + m });
   ltRefresh();
 };
 async function ltOpenLog(id) {

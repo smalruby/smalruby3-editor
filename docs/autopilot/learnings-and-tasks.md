@@ -266,7 +266,7 @@ tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自�
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの Issue（`issues`。形は上の「タスクの Issue」）と、確かめ直しを待つ Issue（`rechecks`） |
 | `POST /tasks` | タスクの Issue を作り、Project に Kind=Task・Status=Backlog・担当つきで入れる（body: `{title, prompt, at?, cron?, where?}`。`at` と `cron` はどちらか 1 つ・日本時間）。次の tick で一覧に出る |
-| `POST /tasks/go` | 「実行してよい」（body: `{issue, run, sha}`）。🙋 を外し、続けて tick を流す。回・本文が変わっていれば 409 |
+| `POST /tasks/go` | 「実行してよい」（body: `{issue, run, sha}`）。🙋 を外し、続けて tick を流す。応答の `starts` は、すぐ始まるか（組みこみは予定より前に聞くので false のことがある）。回・本文が変わっていれば 409 |
 | `GET /tasks/log?id=<id>` | 実行中のタスクの pane（`id` は `issue:<番号>`。組みこみは画面が無いことを返す） |
 
 `GET` は手元のファイルとメモリを読むだけで GitHub に触らない。GitHub に触るのはボタンの操作だけ。

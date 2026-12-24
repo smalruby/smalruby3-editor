@@ -56,6 +56,11 @@ test('renderTaskIssuesHtml: 「実行してよい」はゴーサイン待ちだ�
     }
 });
 
+test('renderTaskIssuesHtml: 組みこみは、いちど押すと次から聞かないことを、ボタンのそばで伝える', () => {
+    assert.match(V.renderTaskIssuesHtml([row({ state: 'waiting', ask, builtin: 'seo-monthly' })], O), /次からは聞かずに/);
+    assert.doesNotMatch(V.renderTaskIssuesHtml([row({ state: 'waiting', ask })], O), /次からは聞かずに/);
+});
+
 test('renderTaskIssuesHtml: 題・行うこと・前回の結果・誤りの文の HTML を効かせない', () => {
     const x = '<img src=x onerror=alert(1)>"\'';
     const html = V.renderTaskIssuesHtml([

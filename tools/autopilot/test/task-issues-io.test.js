@@ -543,7 +543,7 @@ test('実行してよい: 🙋 を外し、次の tick で worker が動く。�
     const { run, sha } = c.row().ask;
     c.state.board = { items: [{ issue: 5, hitl: true, hitlLabel: true, labels: [HITL] }] };
     c.ops.length = 0;
-    assert.deepEqual(await IO.approveTaskIssue({ issue: 5, run, sha }, c.cfg, c.state, () => {}, c.deps), { status: 200, body: { ok: true, issue: 5 } });
+    assert.deepEqual(await IO.approveTaskIssue({ issue: 5, run, sha }, c.cfg, c.state, () => {}, c.deps), { status: 200, body: { ok: true, issue: 5, starts: true } });
     assert.ok(!c.gh.labels.includes(HITL));
     assert.equal(c.row().state, 'queued');
     assert.equal(c.state.board.items[0].hitl, false); // 作業机の行もすぐ消える
@@ -552,6 +552,18 @@ test('実行してよい: 🙋 を外し、次の tick で worker が動く。�
     assert.equal(c.count('worker'), 0);
     await c.tick();
     assert.equal(c.count('worker'), 1);
+});
+
+test('実行してよい: 予定が先の組みこみは、まだ始まらないと返し、「予定を待つ」に戻す', async () => {
+    const c = builtin(); // 組みこみは予定を待たずに、作ったときに聞く
+    await c.tick();
+    const { run, sha } = c.row().ask;
+    const r = await IO.approveTaskIssue({ issue: 5, run, sha }, c.cfg, c.state, () => {}, c.deps);
+    assert.deepEqual(r, { status: 200, body: { ok: true, issue: 5, starts: false } });
+    assert.equal(c.row().state, 'scheduled');
+    await c.tick();
+    assert.deepEqual(c.runs, []);
+    assert.equal(c.row().state, 'scheduled');
 });
 
 test('実行してよい: 本文が変わった・待っていない・知らない Issue は、🙋 を外さずに断る', async () => {
@@ -611,6 +623,19 @@ test('タスクを作る: Project に入れられなければ、作った Issue 
     assert.equal(r.status, 502);
     assert.match(r.body.error, /#77/);
     assert.match(r.body.error, /もう一度作らず/);
+});
+
+test('handleTaskIssuesHttp: 日本語の途中で分かれて届いた中身を、文字化けさせずに Issue にする', async () => {
+    const c = createSetup();
+    const raw = Buffer.from(JSON.stringify(c.input));
+    const cut = raw.indexOf(Buffer.from('数')) + 1;
+    const req = Object.assign(require('node:stream').Readable.from([raw.subarray(0, cut), raw.subarray(cut)]), { method: 'POST' });
+    const code = await new Promise((resolve) => {
+        const res = { writeHead: (n) => { res.code = n; }, end: () => resolve(res.code) };
+        IO.handleTaskIssuesHttp(req, res, new URL('/tasks', 'http://x'), { cfg: c.cfg, state: {}, log: () => {} }, c.deps);
+    });
+    assert.equal(code, 200);
+    assert.equal(c.calls[0][1].title, '数を見る');
 });
 
 test('handleTaskIssuesHttp: POST /tasks と /tasks/go だけを受け、起動待ち・読めない中身は GitHub に触らずに断る（#4647）', async () => {

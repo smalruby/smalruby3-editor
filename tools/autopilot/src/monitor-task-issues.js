@@ -99,6 +99,7 @@ function renderTaskIssuesHtml(rows, o) {
         const ask = r.state === 'waiting' && r.ask
             ? '<div class="tk-n">これから行うこと（' + Number(r.ask.run) + ' 回目）</div><div class="tk-w" tabindex="0" data-testid="task-what">' + taskEsc(r.ask.text) + '</div>'
                 + (r.ask.cut ? '<div class="tk-n">長いので途中までです。続きは Issue の本文を読んでから決めてください</div>' : '')
+                + (r.builtin ? '<div class="tk-n">組みこみのタスクです。いちど押すと、本文を変えないかぎり、次からは聞かずに予定どおり行います</div>' : '')
                 + '<div class="tk-a"><button type="button" class="vbtn a-go" data-testid="task-go" data-task-go="' + n + '" data-run="' + Number(r.ask.run)
                 + '" data-sha="' + taskEsc(r.ask.sha) + '" data-op-key="tasks/go:' + n + '">実行してよい</button>'
                 + '<span class="tk-n">やめるときは、Issue を閉じるか Icebox に置く</span></div>' : '';
