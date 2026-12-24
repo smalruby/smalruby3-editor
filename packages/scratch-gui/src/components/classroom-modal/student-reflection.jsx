@@ -1,14 +1,8 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
-import {
-    reflectionBadgeStatus,
-    reflectionOrdinalMark,
-    reflectionProgramImages,
-    reflectionThumbLabels,
-} from '../../lib/classroom-reflection.js';
-import { StatusBadge } from './student-class-assignments.jsx';
-import StudentReflectionProgram from './student-reflection-program.jsx';
+import { reflectionOrdinalMark, reflectionThumbLabels } from '../../lib/classroom-reflection.js';
+import StudentReflectionSlide from './student-reflection-slide.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
@@ -31,31 +25,6 @@ const messages = defineMessages({
             'Reflection (#3816): which lesson of the unit a slide is (the session number of the standard assignment)',
         id: 'gui.classroom.reflection.session',
     },
-    lessonDate: {
-        defaultMessage: 'Lesson date {date}',
-        description: 'Reflection (#3816): the lesson date of a slide (e.g. 12/7)',
-        id: 'gui.classroom.reflection.lessonDate',
-    },
-    lessonDateUndecided: {
-        defaultMessage: 'Lesson date undecided',
-        description: 'Reflection (#3816): the lesson date of a slide when the teacher has not decided it',
-        id: 'gui.classroom.reflection.lessonDateUndecided',
-    },
-    sprite: {
-        defaultMessage: 'Sprite {number}',
-        description: 'Reflection (#3816): name of a program image whose sprite name was not saved',
-        id: 'gui.classroom.reflection.sprite',
-    },
-    stageAlt: {
-        defaultMessage: 'Stage of “{name}”',
-        description: 'Reflection (#3816): alt text of the stage image of a submission',
-        id: 'gui.classroom.reflection.stageAlt',
-    },
-    programAlt: {
-        defaultMessage: 'Program of {sprite}',
-        description: 'Reflection (#3816): alt text of the program image of a sprite',
-        id: 'gui.classroom.reflection.programAlt',
-    },
     thumbUndecided: {
         defaultMessage: 'Undecided',
         description:
@@ -76,17 +45,6 @@ const messages = defineMessages({
         defaultMessage: 'Could not load your work.',
         description: 'Reflection (#3816): loading failed (try again)',
         id: 'gui.classroom.reflection.errorFailed',
-    },
-    commentOpen: {
-        defaultMessage: 'Show all',
-        description:
-            'Reflection (#4102): on a low screen the teacher comment is folded to one line; this opens the whole comment',
-        id: 'gui.classroom.reflection.commentOpen',
-    },
-    commentFold: {
-        defaultMessage: 'Show less',
-        description: 'Reflection (#4102): fold the opened teacher comment back to one line (low screens only)',
-        id: 'gui.classroom.reflection.commentFold',
     },
 });
 
@@ -132,10 +90,6 @@ const StudentReflection = ({
 }) => {
     const intl = useIntl();
     const [index, setIndex] = useState(initialIndex);
-    const [spriteKey, setSpriteKey] = useState(null);
-    // 低い画面（スマホの横長）だけ、先生のコメントを 1 行にたたみ、［全部見る］で画像の上に広げる（#4102）。
-    // 開くボタンは CSS で低い画面だけに出すので、1300x600 では見た目が変わらない。はみ出すときだけ出す（下）。
-    const [commentOpen, setCommentOpen] = useState(false);
     // 開いたときに画面へフォーカスを移す。押した［▶ ふりかえり］は一覧と一緒に消えるので、そのままだと
     // フォーカスが画面の外に出て、左右の矢印のキーが効かない。
     const screenRef = useRef(null);
@@ -146,44 +100,17 @@ const StudentReflection = ({
     const thumbLabels = reflectionThumbLabels(slides);
     const safeIndex = Math.min(index, Math.max(count - 1, 0));
     const slide = count > 0 ? slides[safeIndex] : null;
-    // 1 枚を移ったら、プログラムの画像は最初のスプライトに戻す（前の課題のスプライトの名前は使えない）。
-    // コメントもたたんだ形に戻す。
-    useEffect(() => {
-        setSpriteKey(null);
-        setCommentOpen(false);
-    }, [safeIndex]);
     useEffect(() => {
         if (onIndexChange) onIndexChange(safeIndex);
     }, [safeIndex, onIndexChange]);
-    // ［全部見る］は、たたんだ 1 行がはみ出したとき（scrollWidth > clientWidth）だけ出す（#4273）。1 行に収まる
-    // コメントで押しても同じ文が出るだけなので。開いている間は全文が折り返して測れないので、たたんだときの値を残す。
-    // 1300x600 では本文を折り返すので、はみ出さず、ボタンも出ない（もともと CSS で隠している）。
-    const commentTextRef = useRef(null);
-    const [commentOverflows, setCommentOverflows] = useState(false);
-    const teacherComment = slide && slide.submitted && slide.submission ? slide.submission.teacherComment : null;
-    useLayoutEffect(() => {
-        const el = commentTextRef.current;
-        let observer = null;
-        if (!el) {
-            setCommentOverflows(false);
-        } else if (!commentOpen) {
-            const measure = () => setCommentOverflows(el.scrollWidth > el.clientWidth);
-            measure();
-            // 画面の向きや大きさが変わると、はみ出すかどうかも変わる
-            if (typeof ResizeObserver !== 'undefined') {
-                observer = new ResizeObserver(measure);
-                observer.observe(el);
-            }
-        }
-        return () => {
-            if (observer) observer.disconnect();
-        };
-    }, [teacherComment, commentOpen]);
-    const handleCommentToggle = useCallback(() => setCommentOpen((open) => !open), []);
+    // 1 枚の中身は移るたびに作り直すので、押したスプライトの札・［全部見る］にあったフォーカスは札ごと消える。
+    // 画面に戻して、続けて左右の矢印のキーで移れるようにする（消えていなければ動かさない）。
+    useEffect(() => {
+        if (screenRef.current && document.activeElement === document.body) screenRef.current.focus();
+    }, [safeIndex]);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
     const handleJump = useCallback((e) => setIndex(Number(e.currentTarget.dataset.index)), []);
-    const handleSprite = useCallback((e) => setSpriteKey(e.currentTarget.dataset.key), []);
     const handleKeyDown = useCallback(
         (e) => {
             if (e.key === 'ArrowLeft') handlePrev();
@@ -191,10 +118,6 @@ const StudentReflection = ({
         },
         [handlePrev, handleNext],
     );
-
-    const program = slide ? reflectionProgramImages(slide.submission) : [];
-    const shownProgram = program.find((p) => p.key === spriteKey) || program[0] || null;
-    const spriteName = (p) => p.name || intl.formatMessage(messages.sprite, { number: p.number });
 
     return (
         // 左右の矢印のキーでも移れるようにする（画面の中にフォーカスがあるとき）
@@ -267,133 +190,15 @@ const StudentReflection = ({
 
             {!isLoading && !error && slide && (
                 <>
-                    <div className={styles.head} data-testid="reflection-slide" data-classroom-id={slide.classroomId}>
-                        <div className={styles.meta}>
-                            {slide.number && (
-                                <span data-testid="reflection-session">
-                                    {intl.formatMessage(messages.session, { number: slide.number })}
-                                </span>
-                            )}
-                            <span data-testid="reflection-date">
-                                {slide.dateLabel
-                                    ? intl.formatMessage(messages.lessonDate, { date: slide.dateLabel })
-                                    : intl.formatMessage(messages.lessonDateUndecided)}
-                            </span>
-                            <StatusBadge status={reflectionBadgeStatus(slide)} />
-                        </div>
-                        <div className={styles.name} title={slide.name}>
-                            {slide.name}
-                        </div>
-                        {slide.description && (
-                            <div
-                                className={styles.description}
-                                data-testid="reflection-description"
-                                title={slide.description}
-                            >
-                                {slide.description}
-                            </div>
-                        )}
+                    {/* 下の行（［次へ ▶］）が回によって上下に動かないように、全部の回を見えない形で同じ場所に重ね、
+                        いちばん高い回の高さをいつも取る（#4820）。低い回は下に余白が残る */}
+                    <div className={styles.slides}>
+                        {slides.map((s) => (
+                            <StudentReflectionSlide isSpace key={s.classroomId} slide={s} />
+                        ))}
+                        {/* key: 移ったら、選んだスプライトと開いたコメントを引き継がない */}
+                        <StudentReflectionSlide key={`shown-${slide.classroomId}`} slide={slide} />
                     </div>
-
-                    {slide.submitted ? (
-                        <div className={styles.works}>
-                            <figure className={styles.work}>
-                                <figcaption className={styles.workLabel}>
-                                    <FormattedMessage
-                                        defaultMessage="Stage"
-                                        description="Reflection (#3816): label of the stage image"
-                                        id="gui.classroom.reflection.stage"
-                                    />
-                                </figcaption>
-                                {slide.submission.thumbnailUrl ? (
-                                    <img
-                                        alt={intl.formatMessage(messages.stageAlt, { name: slide.name })}
-                                        className={styles.image}
-                                        data-testid="reflection-stage-image"
-                                        src={slide.submission.thumbnailUrl}
-                                    />
-                                ) : (
-                                    <div className={styles.noImage} />
-                                )}
-                            </figure>
-                            <figure className={styles.work}>
-                                <figcaption className={styles.workLabel}>
-                                    <FormattedMessage
-                                        defaultMessage="Program"
-                                        description="Reflection (#3816): label of the program images (one per sprite)"
-                                        id="gui.classroom.reflection.program"
-                                    />
-                                    {program.length > 1 &&
-                                        program.map((p) => (
-                                            <button
-                                                aria-pressed={p === shownProgram}
-                                                className={styles.spriteTab}
-                                                data-key={p.key}
-                                                data-testid={`reflection-sprite-${p.key}`}
-                                                key={p.key}
-                                                type="button"
-                                                onClick={handleSprite}
-                                            >
-                                                {spriteName(p)}
-                                            </button>
-                                        ))}
-                                    {program.length === 1 && (
-                                        <span className={styles.spriteName}>{spriteName(program[0])}</span>
-                                    )}
-                                </figcaption>
-                                {shownProgram ? (
-                                    <StudentReflectionProgram
-                                        alt={intl.formatMessage(messages.programAlt, {
-                                            sprite: spriteName(shownProgram),
-                                        })}
-                                        key={shownProgram.src}
-                                        src={shownProgram.src}
-                                        submittedAt={slide.submission.submittedAt}
-                                    />
-                                ) : (
-                                    <div className={styles.noImage} />
-                                )}
-                            </figure>
-                        </div>
-                    ) : (
-                        <div className={styles.notSubmitted} data-testid="reflection-not-submitted">
-                            <FormattedMessage
-                                defaultMessage="Not submitted"
-                                description="Reflection (#3816): the student did not submit this lesson's work (no image is shown)"
-                                id="gui.classroom.reflection.notSubmitted"
-                            />
-                        </div>
-                    )}
-
-                    {slide.submitted && slide.submission.teacherComment && (
-                        <div
-                            className={`${styles.comment} ${commentOpen ? styles.commentOpen : ''}`}
-                            data-expanded={commentOpen ? 'true' : 'false'}
-                            data-testid="reflection-teacher-comment"
-                        >
-                            <div className={styles.commentLabel}>
-                                <FormattedMessage
-                                    defaultMessage="Teacher's comment"
-                                    description="Reflection (#3816): label of the teacher's comment of a returned submission"
-                                    id="gui.classroom.reflection.teacherComment"
-                                />
-                            </div>
-                            <div className={styles.commentText} ref={commentTextRef}>
-                                {slide.submission.teacherComment}
-                            </div>
-                            {(commentOpen || commentOverflows) && (
-                                <button
-                                    aria-expanded={commentOpen}
-                                    className={styles.commentToggle}
-                                    data-testid="reflection-comment-toggle"
-                                    type="button"
-                                    onClick={handleCommentToggle}
-                                >
-                                    {intl.formatMessage(commentOpen ? messages.commentFold : messages.commentOpen)}
-                                </button>
-                            )}
-                        </div>
-                    )}
 
                     <div className={styles.nav}>
                         <StudentTextLink dataTestId="reflection-prev" disabled={safeIndex === 0} onClick={handlePrev}>

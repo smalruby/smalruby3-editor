@@ -61,6 +61,23 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     color: #3a4560;
 }
 
+/* 全部の回を同じ場所に重ね、いちばん高い回の高さをいつも取る（#4820）。下の行（［次へ ▶］）が回によって動かない */
+.slides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+}
+
+.slide,
+.slide-space {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.slide-space {
+    visibility: hidden;
+}
+
 .head {
     margin-bottom: 0.4rem;
 }

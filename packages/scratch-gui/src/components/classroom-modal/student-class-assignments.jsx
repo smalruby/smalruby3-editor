@@ -55,20 +55,21 @@ const STATUS_KEYS = [...LIST_STATUS_KEYS, 'notSubmitted'];
 /**
  * 状態の札（色だけで伝えないよう文字を入れる）。
  * @param {object} props - component props
+ * @param {?string} [props.dataTestId] - data-testid（null なら付けない。ふりかえりの場所を取るだけの札・#4820）
  * @param {string} props.status - todo / inProgress / submitted / returned / notSubmitted（ふりかえりだけ・#4270）
  * @returns {React.ReactElement} the badge
  */
-const StatusBadge = ({ status }) => {
+const StatusBadge = ({ dataTestId = 'class-assignment-status', status }) => {
     const intl = useIntl();
     const key = STATUS_KEYS.includes(status) ? status : 'todo';
     return (
-        <span className={styles.statusBadge} data-status={key} data-testid="class-assignment-status">
+        <span className={styles.statusBadge} data-status={key} data-testid={dataTestId}>
             {intl.formatMessage(messages[key])}
         </span>
     );
 };
 
-StatusBadge.propTypes = { status: PropTypes.string };
+StatusBadge.propTypes = { dataTestId: PropTypes.string, status: PropTypes.string };
 
 /**
  * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）。同じクラス（学級）の課題を、上から「今日の課題」の帯 →

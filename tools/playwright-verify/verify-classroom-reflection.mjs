@@ -9,6 +9,9 @@
  *   - プログラムの画像（#4819）が、もとの大きさより大きくならず、文字が 9px 以上で、入るものは全部見え、
  *     入らないもの（ブロック 20 個）だけ枠の中でスクロールするか。画像は、エディタでブロックを並べて実際に提出し、
  *     アップロードされる画像（2 倍で書き出したもの）をそのまま使う（合成の画像では大きすぎることに気づけなかった）
+ *   - ［次へ ▶］［◀ 前へ］が、どの回でも同じ場所にあり、同じ場所を押し続けるだけで N / N に着き、1 / N に戻れるか（#4820）。
+ *     先生のコメントのある回が無い単元では、下の行の上に余分な余白が無いか
+ *   - スプライトの札を押したあとも、左右の矢印のキーで続けて移れるか（#4820）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -42,6 +45,7 @@ const LONG_ASSIGNMENT = 'ねこが迷路を抜けてゴールまで進むゲー�
 const LONG_COMMENT =
     'よくできています。条件分岐の使い方がとても上手です。次は、ゴールに着いたときに音を鳴らしたり、' +
     'タイムを表示したりして、遊ぶ人がもっと楽しくなる工夫を考えてみましょう。変数の名前もわかりやすくしましょう。';
+const SHORT_COMMENT = '向きの変え方がよくできています。';
 const TOPIC = 'プログラミングの基本（順次・反復・分岐）';
 
 // 課題の説明（#4438）。標準課題のページと同じ形（1 行目が課題名、2 行目がめあて）で、めあては 1 行に収まらない長さ。
@@ -76,6 +80,7 @@ const CLASS_ASSIGNMENTS = {
         { classroomId: 'c2', name: '順次：ねこに自己紹介をさせよう', topic: TOPIC, sortDate: lessonDay(-28), status: 'returned' },
         { classroomId: 'c3', name: '反復：ずっと動き回るアニメーションを作ろう', topic: TOPIC, sortDate: lessonDay(-21), status: 'submitted' },
         { classroomId: 'c5', name: '分岐：キーで向きを変えて歩かせよう', topic: TOPIC, sortDate: lessonDay(-14), status: 'todo' },
+        { classroomId: 'c7', name: '変数：点数を数えよう', topic: TOPIC, sortDate: lessonDay(-10), status: 'returned' },
         { classroomId: 'c1', name: LONG_ASSIGNMENT, topic: TOPIC, sortDate: lessonDay(-7), status: 'inProgress' },
         { classroomId: 'c4', name: 'まとめとふりかえり', topic: TOPIC, sortDate: lessonDay(0), status: 'todo' },
         { classroomId: 'c6', name: 'ゲームを友だちと遊んで改良しよう', topic: TOPIC, sortDate: lessonDay(7), status: 'todo' },
@@ -98,9 +103,17 @@ const submissions = () => ({
                         screenshotUrls: [programs.long],
                         screenshotLabels: null,
                     })
-                  : null,
+                  : a.classroomId === 'c7'
+                    ? sub({ thumbnailUrl: stage('#ff8c1a', '🐱 てんすう'), teacherComment: SHORT_COMMENT })
+                    : null,
     })),
 });
+// 先生のコメントのある回が 1 つも無い単元（#4820）
+const submissionsWithoutComments = () => {
+    const data = submissions();
+    for (const a of data.assignments) if (a.submission) a.submission.teacherComment = null;
+    return data;
+};
 
 const session = {
     role: 'student',
@@ -316,9 +329,112 @@ const judge = async (page, name, shot, docName, wantDescription) => {
     }
 };
 
+/**
+ * ［次へ ▶］［◀ 前へ］の場所が回によらず同じで、同じ場所を押し続けるだけで端から端まで移れるか（#4820）。
+ * 1 / N を開いた状態で呼び、1 / N に戻して終わる。
+ * @param {import('playwright').Page} page - ふりかえりを開いたページ
+ * @param {string} name - 出力に書く名前
+ * @returns {Promise<boolean>} ふりかえりがまだ開いているか（閉じたら、続きは確かめられない）
+ */
+const judgeSamePlace = async (page, name) => {
+    const look = () =>
+        page.evaluate(() => {
+            const at = (id) => {
+                const r = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+                return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top };
+            };
+            const counter = document.querySelector('[data-testid="reflection-counter"]');
+            // 場所がずれると、モーダルの外を押して閉じてしまうことがある
+            if (!counter) return null;
+            return {
+                counter: counter.textContent,
+                next: at('reflection-next'),
+                prev: at('reflection-prev'),
+            };
+        });
+    const start = await look();
+    const count = Number(start.counter.split('/')[1]);
+    const tops = [start.next.top];
+    const press = async (point) => {
+        for (let i = 1; i < count; i++) {
+            await page.mouse.click(point.x, point.y);
+            await page.waitForTimeout(150);
+            const now = await look();
+            if (!now) return 'closed';
+            tops.push(now.next.top);
+        }
+        return (await look()).counter;
+    };
+    const { width, height } = page.viewportSize();
+    const last = await press(start.next);
+    if (last === 'closed') {
+        failed++;
+        console.log(`FAIL ${width}x${height} same place: ${name} — pressing ［次へ］ closed the modal`);
+        return false;
+    }
+    // ［次へ］で端に着けなかったときも、［前へ］は端から確かめる
+    await page.locator(`[data-testid="reflection-thumb-${count - 1}"]`).click();
+    await page.waitForTimeout(150);
+    const first = await press((await look()).prev);
+    if (first !== 'closed') {
+        await page.locator('[data-testid="reflection-thumb-0"]').click();
+        await page.waitForTimeout(150);
+    }
+    const moved = Math.max(...tops) - Math.min(...tops);
+    const ok = last === `${count} / ${count}` && first === `1 / ${count}` && moved < 0.5;
+    if (!ok) failed++;
+    console.log(
+        `${ok ? 'PASS' : 'FAIL'} ${width}x${height} same place: ${name} — next x${count - 1} -> ${last}, ` +
+            `prev x${count - 1} -> ${first}, next top ${[...new Set(tops.map(Math.round))].join(' / ')}`,
+    );
+    return first !== 'closed';
+};
+
+/**
+ * 画像の下端から下の行までに、余分な余白が無いか（コメントのある回が無い単元・#4820）。
+ * 左右の画像の下端は、上の札の文字の高さで数 px 違うことがあるので、下にあるほうから測る。
+ * @param {import('playwright').Page} page - 提出した回を開いたページ
+ */
+const judgeNoBlank = async (page) => {
+    const gap = await page.evaluate(() => {
+        const rect = (id) => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+        const works = Math.max(rect('reflection-stage-image').bottom, rect('reflection-program-frame').bottom);
+        return Math.round(rect('reflection-strip').top - works);
+    });
+    const ok = gap >= 0 && gap <= 12;
+    if (!ok) failed++;
+    const { width, height } = page.viewportSize();
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} no comments: blank above the bottom row ${gap}px`);
+};
+
+/**
+ * スプライトの札を押したあとも、左右の矢印のキーで続けて移れるか。1 枚の中身は移るたびに作り直すので、
+ * 札にあったフォーカスを画面に戻さないと、2 回目から効かない（#4820）。1 / N で呼び、1 / N に戻して終わる。
+ * @param {import('playwright').Page} page - ふりかえりを開いたページ
+ */
+const judgeArrowKeys = async (page) => {
+    const counter = () => page.locator('[data-testid="reflection-counter"]').textContent();
+    await page.locator('[data-testid="reflection-sprite-1"]').click();
+    const seen = [];
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(100);
+        seen.push((await counter()).split('/')[0].trim());
+    }
+    const ok = seen.join() === '2,3,2,1';
+    if (!ok) failed++;
+    const { width, height } = page.viewportSize();
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} arrow keys after a sprite tab: ${seen.join(' -> ')}`);
+};
+
 const browser = await chromium.launch({ headless: HEADLESS });
-await captureProgramImages(browser);
-for (const viewport of VIEWPORTS) {
+/**
+ * 課題の一覧から［▶ ふりかえり］を開く。
+ * @param {object} viewport - 画面の大きさ
+ * @param {object} data - my-class-submissions の応答
+ * @returns {Promise<{ctx: object, page: object}>} 開いたページ
+ */
+const openReflection = async (viewport, data) => {
     const ctx = await browser.newContext({ viewport });
     const page = await ctx.newPage();
     await page.route('**/classrooms/lookup', (r) => r.fulfill({ json: {} }));
@@ -329,7 +445,7 @@ for (const viewport of VIEWPORTS) {
         r.fulfill({ json: { valid: true, hasAssignment: false, submission: null, todayAssignmentId: 'c4' } }),
     );
     await page.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: CLASS_ASSIGNMENTS }));
-    await page.route('**/classrooms/c1/my-class-submissions', (r) => r.fulfill({ json: submissions() }));
+    await page.route('**/classrooms/c1/my-class-submissions', (r) => r.fulfill({ json: data }));
     await page.addInitScript((s) => {
         if (window.sessionStorage.getItem('__seeded')) return;
         window.sessionStorage.setItem('__seeded', '1');
@@ -352,6 +468,12 @@ for (const viewport of VIEWPORTS) {
     await page.locator('[data-testid="class-assignments-reflection"]').click();
     await page.locator('[data-testid="reflection-stage-image"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
+    return { ctx, page };
+};
+
+await captureProgramImages(browser);
+for (const viewport of VIEWPORTS) {
+    const { ctx, page } = await openReflection(viewport, submissions());
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png', 'めあて: 命令を上から順に');
     await judgeProgram(page, '5 blocks', null);
     // 低い画面では、たたんだコメントを［全部見る］で開いても、画面の高さは変わらない（全文は画像の上に重ねる）
@@ -367,8 +489,11 @@ for (const viewport of VIEWPORTS) {
         await toggle.click();
         await page.waitForTimeout(200);
         await judge(page, 'returned (comment opened)', 'returned-comment-open', null, 'めあて: 命令を上から順に');
-        await toggle.click();
-        await page.waitForTimeout(200);
+        // 開いたまま同じ場所を押し続けても移れる（全文の重なりが［次へ］をふさがない・#4820）
+        if (!(await judgeSamePlace(page, 'comment opened'))) {
+            await ctx.close();
+            continue;
+        }
     }
     await page.locator('[data-testid="reflection-sprite-1"]').click();
     await page.waitForTimeout(200);
@@ -381,7 +506,19 @@ for (const viewport of VIEWPORTS) {
     await page.locator('[data-testid="reflection-next"]').click();
     await page.waitForTimeout(300);
     await judge(page, 'not submitted', 'not-submitted', '0388-student-reflection-not-submitted.png', null);
+    await page.locator('[data-testid="reflection-next"]').click();
+    await page.waitForTimeout(300);
+    await judge(page, 'returned (short comment, no description)', 'returned-short', null, null);
+    await page.locator('[data-testid="reflection-thumb-0"]').click();
+    await page.waitForTimeout(200);
+    await judgeArrowKeys(page);
+    await judgeSamePlace(page, 'mixed lessons');
     await ctx.close();
+
+    const plain = await openReflection(viewport, submissionsWithoutComments());
+    await judgeNoBlank(plain.page);
+    await judgeSamePlace(plain.page, 'no comments');
+    await plain.ctx.close();
 }
 await browser.close();
 process.exit(failed ? 1 : 0);

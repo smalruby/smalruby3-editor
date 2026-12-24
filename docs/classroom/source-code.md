@@ -28,6 +28,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-step-band.jsx ← 生徒の画面の上の進む順の帯（① 参加〜⑤ 提出・済み/いま/まだ）
 │   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先への退室依頼）EPIC #2704
 │   │   │   │   ├── student-reflection.jsx ← 生徒の「ふりかえり」（自分の作品を第 1 時から 1 枚ずつ見る）#3816
+│   │   │   │   ├── student-reflection-slide.jsx ← ふりかえりの 1 枚の中身（見出し・画像・先生のコメント。見えない形で重ねて、下の行の場所をそろえる）#4820
 │   │   │   │   ├── student-reflection-program.jsx ← ふりかえりのプログラムの画像と枠（全部見える大きさ・入らなければ枠の中でスクロール）#4819
 │   │   │   │   ├── student-main-button.jsx ← 生徒の画面の主ボタン（大きい青・説明の小さい字つき・画面に 1 つ）
 │   │   │   │   ├── student-text-link.jsx ← 生徒の画面の小さな文字のリンク（主ボタン以外の操作）

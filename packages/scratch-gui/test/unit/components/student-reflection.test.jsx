@@ -317,6 +317,51 @@ describe('StudentReflection (#3816)', () => {
         expect(line).toHaveAttribute('title', 'もしもの 1 行目');
     });
 
+    // 1 枚の中身は移るたびに作り直すので（#4820）、押したスプライトの札ごとフォーカスが消える。
+    // 画面に戻さないと、次の矢印のキーが効かない。
+    test('the arrow keys keep working after a sprite tab was pressed and its slide went away', () => {
+        const twoSprites = slides.map((s) => ({ ...s, submitted: true, submission: slides[0].submission }));
+        renderScreen({ slides: twoSprites });
+        screen.getByTestId('reflection-sprite-1').focus();
+        fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+        fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('3 / 3');
+    });
+
+    test('moving by a button keeps the focus on the button', () => {
+        renderScreen();
+        screen.getByTestId('reflection-next').focus();
+        fireEvent.click(screen.getByTestId('reflection-next'));
+        expect(screen.getByTestId('reflection-next')).toHaveFocus();
+    });
+
+    // 下の行の高さは、見えない形で重ねた全部の回のうち、いちばん高い回で決まる（#4820）。
+    // 場所そのものは tools/playwright-verify/verify-classroom-reflection.mjs が測る（jsdom は大きさを測らない）。
+    describe('the space kept for the tallest lesson (#4820)', () => {
+        test('every lesson keeps its space on every slide, hidden from reading and without images', () => {
+            renderScreen();
+            for (let i = 0; i < slides.length; i++) {
+                const spaces = screen.getAllByTestId('reflection-space');
+                expect(spaces).toHaveLength(slides.length);
+                spaces.forEach((space, j) => {
+                    expect(space).toHaveAttribute('aria-hidden', 'true');
+                    expect(space).toHaveTextContent(slides[j].name);
+                    expect(space.querySelector('img')).toBeNull();
+                });
+                expect(spaces[0]).toHaveTextContent('動きがなめらかでよいです。');
+                fireEvent.click(screen.getByTestId('reflection-next'));
+            }
+        });
+
+        test('the kept space has no other data-testid, so the shown slide is found alone', () => {
+            renderScreen();
+            screen.getAllByTestId('reflection-space').forEach((space) => {
+                expect(space.querySelector('[data-testid]')).toBeNull();
+            });
+        });
+    });
+
     test('back goes to the list', () => {
         const onBack = jest.fn();
         renderScreen({ onBack });
