@@ -71,8 +71,9 @@ const measureFields = () => {
             return found;
         };
         const ruleMm = (el) => {
-            const row = el.querySelector('div');
-            return row ? { lineMm: row.getBoundingClientRect().height / PX_PER_MM } : {};
+            const rows = el.querySelectorAll('div');
+            if (!rows.length) return {};
+            return { lineMm: rows[0].getBoundingClientRect().height / PX_PER_MM, lines: rows.length };
         };
         // 枠。中に罫線があれば、1 本目の行の上から枠の下までを罫線の欄にする（行の間を罫線にそろえるため）
         sheet.querySelectorAll('.write').forEach((el) => {

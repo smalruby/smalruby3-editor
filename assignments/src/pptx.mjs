@@ -111,12 +111,22 @@ const KINDS = {
     check: { pt: 8.5, anchor: 'ctr', noMargin: true },
 };
 
+// Google スライドは、行の間の指定（spcPts）を「文字の大きさに対する割合」に読みかえ、フォントの行の高さ（文字の 1.2 倍）に
+// 掛けて描く。指定の 1.2 倍に広がり、行を追うごとに罫線からずれるので、先に割っておく（Google スライドで開いて測った値）。
+// PowerPoint は指定どおりに描くので罫線とそろわないが、この資料は Google スライドに直して使うためのもの
+const GOOGLE_LINE_HEIGHT = 1.2;
+// 罫線が 1 本だけの枠の、2 行目からの行の間（mm）。罫線の間かくのままだと、2 行目が枠の外へ出る
+const SINGLE_RULE_PITCH_MM = 5.4;
+
 const ptToMm = (pt) => (pt * 25.4) / 72;
 
 const textBox = (f, id) => {
     const kind = KINDS[f.kind] || KINDS.box;
     // 罫線の欄は、行の間を罫線の間かくにそろえる（1/100 pt）
-    const lnSpc = f.lineMm ? `<a:lnSpc><a:spcPts val="${Math.round((f.lineMm * 7200) / 25.4)}"/></a:lnSpc>` : '';
+    const pitchMm = f.lines === 1 ? SINGLE_RULE_PITCH_MM : f.lineMm;
+    const lnSpc = f.lineMm
+        ? `<a:lnSpc><a:spcPts val="${Math.round((pitchMm * 7200) / 25.4 / GOOGLE_LINE_HEIGHT)}"/></a:lnSpc>`
+        : '';
     // 罫線の欄は、1 行目の文字が 1 本目の罫線の上に乗るよう、上の余白を詰める
     const tIns = f.lineMm ? mmToEmu(Math.max(0, f.lineMm - ptToMm(kind.pt) * 1.45)) : mmToEmu(kind.noMargin ? 0 : 0.6);
     const side = mmToEmu(kind.noMargin ? 0 : 0.8);
@@ -177,7 +187,7 @@ const LAYOUT =
  * @param {object} options - 中身
  * @param {string} options.title - 文書の題（ファイルの情報に入る）
  * @param {Array<object>} options.slides - 1 ページ = 1 つ。`image` = `{data: Buffer, type: 'png' | 'jpeg'}`（A4 の紙面全体）、
- *   `fields` = 記入欄の並び（`{kind, x, y, w, h, lineMm?}`。位置と大きさは紙面の左上からの mm）
+ *   `fields` = 記入欄の並び（`{kind, x, y, w, h, lineMm?, lines?}`。lineMm は罫線の間かく、lines は罫線の数。位置と大きさは紙面の左上からの mm）
  * @returns {Buffer} .pptx
  */
 export const buildPptx = ({ title, slides }) => {

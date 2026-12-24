@@ -69,8 +69,9 @@ describe('assignments/src/pptx.mjs', () => {
         boxes.forEach((b) => expect(b).toContain('txBox="1"'));
         expect(boxes[0]).toContain(`<a:off x="${mmToEmu(10)}" y="${mmToEmu(20)}"/>`);
         expect(boxes[0]).toContain(`<a:ext cx="${mmToEmu(100)}" cy="${mmToEmu(16.8)}"/>`);
-        // 罫線の欄は、行の間を罫線の間かくにそろえる（8.4mm ≒ 23.81pt）
-        expect(boxes[0]).toContain('<a:spcPts val="2381"/>');
+        // 罫線の欄は、行の間を罫線の間かくにそろえる（8.4mm ≒ 23.81pt）。
+        // Google スライドは、指定した行の間を 1.2 倍に広げて描くので、その分を割っておく
+        expect(boxes[0]).toContain('<a:spcPts val="1984"/>');
         // 空のまま（書きこむのは生徒）
         expect(boxes[0]).not.toContain('<a:t>');
         const slide2 = await z.file('ppt/slides/slide2.xml').async('string');
@@ -84,6 +85,21 @@ describe('assignments/src/pptx.mjs', () => {
         expect(slide1).toMatch(/lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/);
         // 文字の大きさは欄の幅に収まる（3mm ≒ 8.5pt）
         expect(Number(slide1.match(/ sz="(\d+)"/)[1])).toBeLessThanOrEqual(850);
+    });
+
+    test('a frame with one rule keeps the first line on the rule and puts the next line close below it', async () => {
+        const one = { kind: 'rules', x: 10, y: 20, w: 100, h: 14, lineMm: 8.4 };
+        const make = async (field) => {
+            const z = await load(buildPptx({ title: 't', slides: [{ image: slides[0].image, fields: [field] }] }));
+            const xml = await z.file('ppt/slides/slide1.xml').async('string');
+            return [Number(xml.match(/spcPts val="(\d+)"/)[1]), xml.match(/ tIns="(\d+)"/)[1]];
+        };
+        const [many, manyTop] = await make({ ...one, lines: 2 });
+        const [single, singleTop] = await make({ ...one, lines: 1 });
+        expect(many).toBe(1984);
+        expect(singleTop).toBe(manyTop);
+        // 2 行目が枠の外へ出ない間かく（14mm の枠に 2 行が入る）
+        expect(single).toBeLessThan(1300);
     });
 
     test('escapes the title', async () => {
