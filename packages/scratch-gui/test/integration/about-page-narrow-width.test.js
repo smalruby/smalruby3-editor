@@ -105,6 +105,30 @@ describe('about.html on narrow screens', () => {
         images.forEach((image) => expect(image).toMatchObject({ loaded: true, hiddenWidth: 0 }));
     });
 
+    // 場所を取っておかないと、絵が届いたときに下の文が大きくずれる
+    test('keeps the space of a card image while it is loading at 320px', async () => {
+        await openAtWidth(320);
+        const heights = await driver.executeScript(`
+            return Array.from(document.querySelectorAll('.feature-card-img')).map((img) => {
+                // 読み込みはこのスクリプトが終わるまで済まないので、読み込み中の高さが測れる
+                const loading = img.cloneNode();
+                loading.src = img.src + '?loading';
+                img.after(loading);
+                const result = {
+                    naturalWidth: loading.naturalWidth,
+                    difference: Math.abs(loading.getBoundingClientRect().height - img.getBoundingClientRect().height),
+                };
+                loading.remove();
+                return result;
+            });
+        `);
+        expect(heights).toHaveLength(3);
+        heights.forEach(({ naturalWidth, difference }) => {
+            expect(naturalWidth).toBe(0);
+            expect(difference).toBeLessThan(3);
+        });
+    });
+
     // 絵の高さを比に合わせるのは 360px より狭い画面だけ
     test.each([360, 375])('keeps the fixed height of the card images at %ipx', async (width) => {
         await openAtWidth(width);

@@ -454,7 +454,8 @@
         }
         /* On the narrowest phones (320px), the fixed height would cut the left and right of the images */
         @media (max-width: 359px) {
-            .feature-card-img { height: auto; }
+            /* The ratio keeps the space while an image is loading; a loaded image uses its own ratio */
+            .feature-card-img { height: auto; aspect-ratio: auto 8 / 5; }
         }
         .feature-card-body {
             padding: 1.5rem;
