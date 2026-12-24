@@ -15,12 +15,16 @@
  *   - スプライトの札・［全部見る］を押したあとも、左右の矢印のキーで続けて移れるか（#4820）
  *   - Tab / Shift+Tab だけで、押せるもの全部（スプライトの札・小さな画像・［次へ ▶］など）を通って一周するか（#4842）。
  *     userAgent が Safari だと react-modal が Tab の送り先を自分で選ぶので、Safari と Chrome の両方の userAgent で見る
+ *   - 押したボタンが消える 4 つの操作（読みこみの失敗からの［もう一度］・「◀ 課題の一覧」・［課題の一覧］・［はじめる］）の
+ *     あとも、フォーカスがクラスの画面の中にあり、矢印のキーと Esc が効くか（マウスと Enter の両方・#4847）
+ *   - 小さな画像のフォーカスの枠が、左端・真ん中・右端のどれでも切れないか（#4847。列が横にスクロールするときも）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
  *   node verify-classroom-reflection.mjs                          # 1300x600 と 844x390 (スマホの横長)
  *   BASE=http://localhost:8621 node verify-classroom-reflection.mjs
  *   DOCS_SHOTS=1 node verify-classroom-reflection.mjs             # docs/classroom/screenshots も撮り直す (1300x600 だけ)
+ *   ONLY=focus node verify-classroom-reflection.mjs               # フォーカスの確認（#4847）だけ
  *   LOCALE=ja-Hira node verify-classroom-reflection.mjs
  */
 import { chromium } from 'playwright';
@@ -33,6 +37,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
 const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
 const LOCALE = process.env.LOCALE || 'ja';
+const FOCUS_ONLY = process.env.ONLY === 'focus';
 const VIEWPORTS = (process.env.VIEWPORTS || '1300x600,844x390').split(',').map((v) => {
     const [width, height] = v.split('x').map(Number);
     return { width, height };
@@ -495,13 +500,13 @@ const USER_AGENTS = {
 
 const browser = await chromium.launch({ headless: HEADLESS });
 /**
- * 課題の一覧から［▶ ふりかえり］を開く。
+ * クラスの画面（おかえりなさい）を開く。
  * @param {object} viewport - 画面の大きさ
  * @param {object} data - my-class-submissions の応答
  * @param {string} [userAgent] - ブラウザの名前（省くと chromium のまま）
  * @returns {Promise<{ctx: object, page: object}>} 開いたページ
  */
-const openReflection = async (viewport, data, userAgent) => {
+const openClassroom = async (viewport, data, userAgent) => {
     const ctx = await browser.newContext({ viewport, ...(userAgent ? { userAgent } : {}) });
     const page = await ctx.newPage();
     await page.route('**/classrooms/lookup', (r) => r.fulfill({ json: {} }));
@@ -531,6 +536,18 @@ const openReflection = async (viewport, data, userAgent) => {
         await page.locator('[data-testid="mobile-drawer-classroom"]').click();
     }
     await page.locator('[data-testid="classroom-modal"]').waitFor({ state: 'visible', timeout: 10000 });
+    return { ctx, page };
+};
+
+/**
+ * 課題の一覧から［▶ ふりかえり］を開く。
+ * @param {object} viewport - 画面の大きさ
+ * @param {object} data - my-class-submissions の応答
+ * @param {string} [userAgent] - ブラウザの名前（省くと chromium のまま）
+ * @returns {Promise<{ctx: object, page: object}>} 開いたページ
+ */
+const openReflection = async (viewport, data, userAgent) => {
+    const { ctx, page } = await openClassroom(viewport, data, userAgent);
     await page.locator('[data-testid="classroom-open-class-assignments"]').first().click();
     await page.locator('[data-testid="class-assignments-reflection"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(300);
@@ -541,8 +558,180 @@ const openReflection = async (viewport, data, userAgent) => {
     return { ctx, page };
 };
 
-await captureProgramImages(browser);
+// ［はじめる］で今日の課題（c4）へ移った応答
+const SWITCHED = {
+    classroomId: 'c4', className: LONG_CLASS, classYear: 2026, assignmentName: 'まとめとふりかえり',
+    seatNumber: 7, memberId: 'seat-07', sessionToken: 'stub4',
+};
+const byTestId = (page, id) => page.locator(`[data-testid="${id}"]`).first();
+// 押したボタンが画面の中身と一緒に消える操作（#4847）。start の画面から button を押し、arrived が出るのを待つ
+const LOST_BUTTONS = [
+    {
+        name: 'retry of the failed reflection', button: 'reflection-retry', arrived: 'reflection-next',
+        start: async (page) => {
+            let calls = 0;
+            await page.route('**/classrooms/c1/my-class-submissions', (r) =>
+                calls++ === 0 ? r.fulfill({ status: 400, json: { error: 'x' } }) : r.fulfill({ json: submissions() }),
+            );
+            await byTestId(page, 'classroom-open-class-assignments').click();
+            await byTestId(page, 'class-assignments-reflection').click();
+        },
+        after: async (page) => {
+            await page.keyboard.press('ArrowRight');
+            await page.waitForTimeout(100);
+            return (await byTestId(page, 'reflection-counter').textContent()).startsWith('2 /');
+        },
+    },
+    {
+        // 消えはしないが、最後の回に着くと押せなくなる
+        name: 'next to the last lesson', button: 'reflection-next', arrived: 'reflection-next',
+        start: async (page) => {
+            await byTestId(page, 'classroom-open-class-assignments').click();
+            await byTestId(page, 'class-assignments-reflection').click();
+            await byTestId(page, 'reflection-thumb-4').click();
+        },
+        after: async (page) => {
+            await page.keyboard.press('ArrowLeft');
+            await page.waitForTimeout(100);
+            return (await byTestId(page, 'reflection-counter').textContent()).startsWith('5 /');
+        },
+    },
+    {
+        name: 'reflection -> list', button: 'reflection-back', arrived: 'student-class-assignments',
+        start: async (page) => {
+            await byTestId(page, 'classroom-open-class-assignments').click();
+            await byTestId(page, 'class-assignments-reflection').click();
+        },
+    },
+    {
+        name: 'welcome back -> list', button: 'classroom-open-class-assignments', arrived: 'class-assignments-reflection',
+        start: async () => {},
+    },
+    {
+        name: "start today's assignment", button: 'classroom-stream-today-start', arrived: 'classroom-phase-student-joined',
+        start: async (page) => {
+            await page.route('**/classrooms/c4/**', (r) => r.fulfill({ json: {} }));
+            await page.route('**/classrooms/c4/class-assignments', (r) => r.fulfill({ json: CLASS_ASSIGNMENTS }));
+            await page.route('**/classrooms/c1/switch', (r) => r.fulfill({ json: SWITCHED }));
+        },
+    },
+];
+
+/**
+ * 押したボタンが消えたあとも、フォーカスがクラスの画面の中にあり、Esc で閉じるか（#4847）。
+ * @param {object} viewport - 画面の大きさ
+ * @param {object} move - LOST_BUTTONS の 1 つ
+ * @param {'mouse'|'Enter'} by - 押し方
+ */
+const judgeFocusKept = async (viewport, move, by) => {
+    const { ctx, page } = await openClassroom(viewport, submissions());
+    await move.start(page);
+    const button = byTestId(page, move.button);
+    await button.waitFor({ timeout: 10000 });
+    if (by === 'mouse') {
+        await button.click();
+    } else {
+        await button.focus();
+        await page.keyboard.press('Enter');
+    }
+    await byTestId(page, move.arrived).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    const at = await page.evaluate(() => {
+        const el = document.activeElement;
+        return { inside: !!el.closest('.ReactModal__Content'), name: el.dataset.testid || el.tagName };
+    });
+    const works = move.after ? await move.after(page) : true;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const closed = (await page.locator('[data-testid="classroom-modal"]').count()) === 0;
+    const ok = at.inside && works && closed;
+    if (!ok) failed++;
+    console.log(
+        `${ok ? 'PASS' : 'FAIL'} ${viewport.width}x${viewport.height} focus kept (${by}): ${move.name} — ` +
+            `focus ${at.name}${move.after ? `, arrow key ${works}` : ''}, Esc closed ${closed}`,
+    );
+    await ctx.close();
+};
+
+/**
+ * 小さな画像のフォーカスの枠が、列の見える範囲で切れずに四辺とも見えるか（#4847）。
+ * @param {object} viewport - 画面の大きさ
+ * @param {string} name - 出力に書く名前
+ * @param {object} data - my-class-submissions の応答
+ */
+const judgeThumbRing = async (viewport, name, data) => {
+    const { ctx, page } = await openReflection(viewport, data);
+    const count = await page.locator('[data-testid^="reflection-thumb-"]:is(button)').count();
+    const cut = [];
+    await byTestId(page, 'reflection-back').focus();
+    // 端から端まで Tab で進み、見えている枠を 1 枚ずつ測る
+    for (let i = 0, seen = 0; i < count + 12 && seen < count; i++) {
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(50);
+        const m = await page.evaluate(() => {
+            const el = document.activeElement;
+            const n = /^reflection-thumb-(\d+)$/.exec(el.dataset.testid || '');
+            if (!n) return null;
+            const strip = document.querySelector('[data-testid="reflection-strip"]');
+            const s = strip.getBoundingClientRect();
+            const t = el.getBoundingClientRect();
+            const css = getComputedStyle(el);
+            const ring = css.outlineStyle === 'none' ? NaN : parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+            return {
+                index: Number(n[1]),
+                room: [t.top - ring - s.top, s.left + strip.clientWidth - t.right - ring, s.top + strip.clientHeight - t.bottom - ring, t.left - ring - s.left],
+            };
+        });
+        if (!m) continue;
+        seen++;
+        if (seen === Math.ceil(count / 2)) {
+            await page.screenshot({ path: resolve(SHOT_DIR, `classroom-reflection-${viewport.width}x${viewport.height}-ring-${count}.png`) });
+        }
+        // 上・右・下・左の順。px の丸めの分（clientWidth は整数）は許す
+        if (!m.room.every((x) => x >= -0.5)) cut.push(`${m.index} [${m.room.map((x) => x.toFixed(1)).join(', ')}]`);
+        if (m.index === count - 1) break;
+    }
+    const last = await page.evaluate(() => document.activeElement.dataset.testid);
+    const ok = cut.length === 0 && last === `reflection-thumb-${count - 1}`;
+    if (!ok) failed++;
+    const places = await page.evaluate(() =>
+        ['reflection-prev', 'reflection-strip', 'reflection-thumb-0', 'reflection-next'].map((id) => {
+            const r = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+            return `${id} ${[r.left, r.top, r.width, r.height].map((x) => x.toFixed(1)).join('/')}`;
+        }),
+    );
+    console.log(
+        `${ok ? 'PASS' : 'FAIL'} ${viewport.width}x${viewport.height} focus ring of the small images: ${name} (${count}) — ` +
+            `${cut.length ? `cut ${cut.join(' ')}` : 'not cut'}; ${places.join(', ')}`,
+    );
+    await ctx.close();
+};
+// 小さな画像の列が横にスクロールする長さの単元
+const manySubmissions = () => {
+    const data = submissions();
+    data.assignments = Array.from({ length: 5 }, (_, n) =>
+        data.assignments.slice(0, 5).map((a) => ({ ...a, classroomId: `${a.classroomId}-${n}` })),
+    ).flat();
+    return data;
+};
+const judgeFocus = async (viewport) => {
+    for (const move of LOST_BUTTONS) {
+        // 別々のページなので、マウスと Enter を同時に見る
+        await Promise.all(['mouse', 'Enter'].map((by) => judgeFocusKept(viewport, move, by)));
+    }
+    await judgeThumbRing(viewport, 'mixed lessons', submissions());
+    await judgeThumbRing(viewport, 'many lessons', manySubmissions());
+};
+
+if (FOCUS_ONLY) {
+    // フォーカスだけなら画像の中身は問わないので、提出して書き出す手間を省く
+    for (const name of ['five', 'one', 'long']) programs[name] = stage('#4c97ff', name);
+} else {
+    await captureProgramImages(browser);
+}
 for (const viewport of VIEWPORTS) {
+    await judgeFocus(viewport);
+    if (FOCUS_ONLY) continue;
     const { ctx, page } = await openReflection(viewport, submissions());
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png', 'めあて: 命令を上から順に');
     await judgeProgram(page, '5 blocks', null);

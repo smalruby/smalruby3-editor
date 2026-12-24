@@ -6,6 +6,7 @@ import StudentReflectionSlide from './student-reflection-slide.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
+import useKeepFocusInside from './use-keep-focus-inside.js';
 
 const messages = defineMessages({
     title: {
@@ -104,13 +105,19 @@ const StudentReflection = ({
         if (onIndexChange) onIndexChange(safeIndex);
     }, [safeIndex, onIndexChange]);
     // 1 枚の中身は移るたびに作り直すので、押したスプライトの札・［全部見る］にあったフォーカスは札ごと消える。
-    // 画面に戻して、続けて左右の矢印のキーで移れるようにする（消えていなければ動かさない）。
-    useEffect(() => {
-        if (screenRef.current && document.activeElement === document.body) screenRef.current.focus();
-    }, [safeIndex]);
+    // 読みなおすと消える［もう一度］も同じ。画面に戻して、続けて左右の矢印のキーで移れるようにする。
+    useKeepFocusInside(() => screenRef.current);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
     const handleJump = useCallback((e) => setIndex(Number(e.currentTarget.dataset.index)), []);
+    // Tab で着いた小さな画像が列の端で半分だけ見えていると、ブラウザは列を動かさず、枠が欠ける（#4847）。
+    // マウスで押したときは動かさない（押している途中で画像がずれて、押せなくなる）。
+    const handleThumbFocus = useCallback((e) => {
+        const thumb = e.currentTarget;
+        if (thumb.scrollIntoView && thumb.matches(':focus-visible')) {
+            thumb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+    }, []);
     const handleKeyDown = useCallback(
         (e) => {
             if (e.key === 'ArrowLeft') handlePrev();
@@ -223,6 +230,7 @@ const StudentReflection = ({
                                             title={thumbText}
                                             type="button"
                                             onClick={handleJump}
+                                            onFocus={handleThumbFocus}
                                         >
                                             {s.submitted && s.submission.thumbnailUrl ? (
                                                 <img

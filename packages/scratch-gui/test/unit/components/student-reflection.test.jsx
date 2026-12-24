@@ -329,6 +329,22 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('3 / 3');
     });
 
+    // ［もう一度］は読みなおすあいだに消える。画面に戻さないと、読めたあとの矢印のキーが効かない（#4847）
+    test('the arrow keys work after a failed read was retried and read', () => {
+        const { rerender } = renderScreen({ slides: [], error: 'failed' });
+        screen.getByTestId('reflection-retry').focus();
+        const again = (props) =>
+            rerender(
+                <IntlProvider locale="en">
+                    <StudentReflection slides={[]} onBack={noop} onRetry={noop} {...props} />
+                </IntlProvider>,
+            );
+        again({ isLoading: true });
+        again({ slides });
+        fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
+        expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
+    });
+
     test('moving by a button keeps the focus on the button', () => {
         renderScreen();
         screen.getByTestId('reflection-next').focus();
