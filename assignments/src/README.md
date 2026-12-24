@@ -31,6 +31,7 @@ node assignments/src/check-public.mjs
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
 | [`hs-info1/`](hs-info1/) | 高校 情報I の 2 単元（まだ公開していない）: `algorithm/`（アルゴリズムとプログラミング・8 時間）・`network/`（ネットワークとデータ・6 時間） | 各単元の `worksheet.html`（「先生用」で記入例と指導メモ）・`rubric.html`（評価規準・ルーブリック・指導計画）。見た目は `worksheet.css`・`rubric.css` を共有 | 下の「高校の単元」 |
 | [`hs-info1-worksheet/`](hs-info1-worksheet/) | 高校 情報Ⅰ のプログラミング以外の単元のワークシート（まだ公開していない） | `template.html`（雛形）・`w01-binary.html`〜`w05-random-simulation.html`（見本）・`correspondence.html`（研修用教材との対応表）・`worksheet.css`・`worksheet.js` | 下の「高校 情報Ⅰ のワークシート」 |
+| [`hs-ja-python/`](hs-ja-python/) | 高校 情報I のワークシートの資料（日本語の表記と Python の対応表。まだ公開していない） | `table.json`（表のデータ）→ `table.html`（`build.mjs` が作る） | 下の「日本語の表記と Python の対応表」 |
 
 ## 小学生向けの指導案
 
@@ -77,6 +78,24 @@ node assignments/src/check-public.mjs
 - PDF は `node assignments/src/hs-info1-worksheet/render.mjs`（ファイル名を渡すとそれだけ）で `hs-info1-worksheet/out/` に生徒用と先生用ができます。紙面からはみ出すと止まります。
 - 形の検査: `node --test assignments/src/hs-info1-worksheet/check.test.mjs`（ワークシートの一覧・フッタの 3 つの項目・対応表のリンク・公開してはいけない語）。
 - 公開（`assignments/<単元>/` に置く）は、高校の標準課題の単元を決めるときに行います。それまでは原本だけです。
+
+## 日本語の表記と Python の対応表
+
+高校の情報I で、スモウルビーの日本語モード（共通テスト用プログラム表記）で書いたプログラムを、Python ではどう書くかを
+並べた表です（A4 縦・2 枚）。高校の単元のワークシートに資料として載せます。
+
+- 表のデータは [`hs-ja-python/table.json`](hs-ja-python/table.json)。1 行は、項目・日本語のプログラム・Python のプログラム・出力・
+  気をつけること（Python とのちがい）の組です。`page` で、その表を何枚目に載せるかを決めます。
+- 原本の [`table.html`](hs-ja-python/table.html) は `build.mjs` が `table.json` から作ります。手で直さず、`table.json` を直して作り直します。
+- どの行も、日本語のプログラムを日本語モードで動かしたときと、Python のプログラムを python3 で動かしたときに「出力」を表示することを、
+  `packages/scratch-gui/test/unit/lib/dncl/dncl-python-table.test.js` が確かめます（`table.html` が作り直しと同じかも確かめます）。
+  入力のある行（`stdin`）は、日本語のほうは Ruby への変換だけを確かめます。
+- 日本語のプログラムは、日本語モードが書き出す標準の形（字下げと行末の `:`）で書きます。ただし「比べる・組み合わせる」の行だけは、共通テストの問題文に出る `≧` を見せるために全角の記号で書きます（日本語モードは `≧` も `>=` も読み、書き出すときは `>=` にそろえます）。共通テストの問題は写しません（記法をまねた自作の例だけ）。
+
+```bash
+node assignments/src/hs-ja-python/build.mjs    # table.json → table.html
+node assignments/src/hs-ja-python/render.mjs   # out/hs-ja-python.pdf と out/preview/page-<N>.png（2 枚に収まらなければ止まる）
+```
 
 ## 生徒向けの単元の入口
 
