@@ -25,9 +25,10 @@ import { getSaveTargetController } from '../../lib/save-target';
 import SBFileUploaderHOC from '../../lib/sb-file-uploader-hoc.jsx';
 import { DISPLAY_MODE_DESKTOP } from '../../lib/settings/display-mode/index.js';
 import { persistDisplayMode } from '../../lib/settings/display-mode/persistence.js';
-import { messages as rubyVersionMessages, rubyVersionMap, VERSION_1 } from '../../lib/settings/ruby-version/index.js';
+import { rubyVersionMap, VERSION_1 } from '../../lib/settings/ruby-version/index.js';
 import { persistRubyVersion } from '../../lib/settings/ruby-version/persistence.js';
 import sharedMessages from '../../lib/shared-messages';
+import { showAlertWithTimeout } from '../../reducers/alerts.js';
 import { openBugReportModal } from '../../reducers/bug-report.js';
 import { openClassroomModal, openTeacherModal } from '../../reducers/classroom.js';
 import { setConnectionModalExtensionId } from '../../reducers/connection-modal.js';
@@ -258,6 +259,7 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onClickNew - 新しいプロジェクト
  * @param {Function} props.onSelectLocale - 言語切替
  * @param {Function} props.onChangeRubyVersion - Ruby version 切替
+ * @param {Function} props.onShowCannotSwitchToV1Alert - v1 に切りかえられない知らせを出す
  * @param {Function} props.onOpenClassroomModal - 生徒向けクラスモーダル
  * @param {Function} props.onOpenTeacherModal - 教師向けクラス管理モーダル
  * @param {Function} props.onOpenMeshModal - メッシュ接続モーダル
@@ -292,6 +294,7 @@ const MobileDrawerComponent = ({
     onClickNew,
     onSelectLocale,
     onChangeRubyVersion,
+    onShowCannotSwitchToV1Alert,
     onOpenClassroomModal,
     onOpenTeacherModal,
     onOpenMeshModal,
@@ -406,14 +409,14 @@ const MobileDrawerComponent = ({
                 return;
             }
             if (version === VERSION_1 && hasV2Features(vm)) {
-                // eslint-disable-next-line no-alert
-                alert(intl.formatMessage(rubyVersionMessages.cannotSwitchToV1));
+                onShowCannotSwitchToV1Alert();
+                onClose();
                 return;
             }
             onChangeRubyVersion(version);
             onClose();
         },
-        [activeRubyVersion, vm, onChangeRubyVersion, onClose, intl],
+        [activeRubyVersion, vm, onChangeRubyVersion, onShowCannotSwitchToV1Alert, onClose],
     );
 
     const handleClickClassroom = useCallback(() => {
@@ -956,6 +959,7 @@ MobileDrawerComponent.propTypes = {
     onClickNew: PropTypes.func.isRequired,
     onSelectLocale: PropTypes.func.isRequired,
     onChangeRubyVersion: PropTypes.func.isRequired,
+    onShowCannotSwitchToV1Alert: PropTypes.func.isRequired,
     onOpenClassroomModal: PropTypes.func.isRequired,
     onOpenTeacherModal: PropTypes.func.isRequired,
     onOpenMeshModal: PropTypes.func.isRequired,
@@ -1000,6 +1004,7 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(setRubyVersion(rubyVersion));
         persistRubyVersion(rubyVersion);
     },
+    onShowCannotSwitchToV1Alert: () => showAlertWithTimeout(dispatch, 'cannotSwitchToV1'),
     onOpenClassroomModal: () => dispatch(openClassroomModal()),
     onOpenTeacherModal: () => dispatch(openTeacherModal()),
     onOpenMeshModal: (extensionId) => {

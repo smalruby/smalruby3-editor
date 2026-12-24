@@ -487,7 +487,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認（共通の確認のモーダル・`askConfirm`）と、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
 - `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、ツールバーのいまの約束と「変える」（`problem-settings-band-item.jsx`。ツールバーが欄に入りきらないときは、緑の帯に文字だけで出す）。下の「設定（冒頭の説明文）」
 - `packages/scratch-gui/src/components/ruby-toolbar/toolbar-fit.js` — 日本語タブのツールバーが欄に入りきるかを決める（`nextFitLevel`）。入りきらないときは「問題の約束」を緑の帯と `⋯` メニューへ移し、それでも入りきらないときは「行番号と罫線」のスイッチも `⋯` メニューへ移す（ルビーのタブも、真ん中のスプライト切替を外すのに同じしくみを使う。`docs/ruby-editor/README.md`）
@@ -773,7 +773,9 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   | 添字が 1 から始まる問題 | 10 | 1 から | `#` | 書く（`and` / `or` / `not` の 3 文） | `problem-settings-modal-pattern-index-from-one` |
 
   「決定」（`problem-settings-modal-ok`）で、冒頭の設定の文を消してパターンの文を先頭に書き（ほかのコメントは残す）、プログラムを Ruby にしてからその設定で日本語に戻す（`dnclWithSettingsPattern`）。意味は変わらないので、添字は書きかわる（0 からで `A[0]` のプログラムを 1 からにすると `A[1]`）。Ruby にできないプログラムは、冒頭の文だけを書きかえる。1 回の Undo で戻る。「キャンセル」（`problem-settings-modal-cancel`）では何も変えない。
-  - 「ほかの約束を頼む」（`problem-settings-modal-request`）: 約束は Smalruby がプログラムの読み方を変えるものなので、利用者が自由に足すことはできない。新しい例題でいまのパターンに無い約束が要るときに、開発者に頼むためのリンク。押すと確かめのダイアログ（「スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？」）を出し、「OK」でフィードバックの画面（「フィードバックを送信」と同じ Google フォーム）を新しいタブで開く。種類は「機能要望」、内容は「日本語モードの問題の約束を足してほしい。／足したい約束の文:」を入れておき、利用者は足したい約束の文だけを書けばよい（値を入れた URL は `src/lib/feedback-form.js` の `feedbackFormUrl`。フォームの質問の id を使う）。
+  - 「ほかの約束を頼む」（`problem-settings-modal-request`）: 約束は Smalruby がプログラムの読み方を変えるものなので、利用者が自由に足すことはできない。新しい例題でいまのパターンに無い約束が要るときに、開発者に頼むためのリンク。押すと、ポップアップの中の「キャンセル」「決定」の場所に、確かめる知らせ（`problem-settings-modal-request-notice`。「約束は、自分では足せません。フィードバックのフォームで、足してほしい約束を、スモウルビーの開発者に頼めます。」）と［やめる］［フォームを開く］を出す。［やめる］と Esc は知らせだけを閉じ、選んだパターンはそのまま残る。［フォームを開く］でフィードバックの画面（「フィードバックを送信」と同じ Google フォーム）を新しいタブで開く。種類は「機能要望」、内容は「日本語モードの問題の約束を足してほしい。／足したい約束の文:」を入れておき、利用者は足したい約束の文だけを書けばよい（値を入れた URL は `src/lib/feedback-form.js` の `feedbackFormUrl`。フォームの質問の id を使う）。
+
+    ![ほかの約束を頼む](screenshots/0117-problem-settings-request-1280x800.png)
 - 自動置換（既定でオン）はコメントの中を変えないので、説明文の `，` は `，` のまま残る（`#` と、設定で `//` をコメントにしたときの `//` の後ろ。`「…」` の中の `#` はコメントにしない）。`,` で書いた文も同じ設定として読む。
 - 作品を保存して開き直しても設定は残る: 冒頭の文は Ruby のコメントになり、最初のブロックのコメントとして作品に保存される（`test/unit/lib/dncl/dncl-settings-project.test.js` が、ブロックにして保存し、開き直して日本語に戻すと同じ文と設定になることを確かめる）。
 - 添字が 1 から始まる設定のプログラムには、範囲外の添字の警告（`dncl-array-index-hint.js`）を出さない。
@@ -988,10 +990,12 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 
 ### 貼り付け時の添字の設定
 
-日本語モードのエディタに貼り付けた（Ctrl+V / ⌘V と右クリックメニューの「貼り付け」の両方）テキストの**コメント**に、配列の添字が 1 から始まるという注釈（`# 配列の添字は1から始まる`、`# 添字は１から`、`#（添字は1から始まる．）`、`# 添え字は 1 から`、`# インデックスは1から` など。全角数字も可）があり、プログラムの冒頭がまだ添字 1 からの設定でないときだけ、貼り付けたあとに確認ダイアログを出す（`gui.rubyTab.dnclIndexSettingConfirm`）。行番号付きのテキストは、先に上の「貼り付け時の整形」をしてから調べる。Ruby モード・ふりがなモードでは出さない。
+日本語モードのエディタに貼り付けた（Ctrl+V / ⌘V と右クリックメニューの「貼り付け」の両方）テキストの**コメント**に、配列の添字が 1 から始まるという注釈（`# 配列の添字は1から始まる`、`# 添字は１から`、`#（添字は1から始まる．）`、`# 添え字は 1 から`、`# インデックスは1から` など。全角数字も可）があり、プログラムの冒頭がまだ添字 1 からの設定でないときだけ、貼り付けたあとに確認のモーダルを出す（`gui.rubyTab.dnclIndexConfirm.*`。形は `docs/design-system/components/confirm.md` の「共通の確認のモーダル」）。行番号付きのテキストは、先に上の「貼り付け時の整形」をしてから調べる。Ruby モード・ふりがなモードでは出さない。
 
-- **「はい」**: プログラムの冒頭に `# すべての配列の添字は 1 から始まる。` を書く（`dnclWithIndexFromOne`。ほかの設定はそのまま）。貼り付けた添字は**書きかえない**（設定で、問題文と同じ意味になる）。1 回の Undo で戻る。
-- **「いいえ」**: 貼り付けたまま何もしない。
+![添字の設定の確認](screenshots/0116-index-setting-confirm-1280x800.png)
+
+- **「書きかえる」**: プログラムの冒頭に `# すべての配列の添字は 1 から始まる。` を書く（`dnclWithIndexFromOne`。ほかの設定はそのまま）。貼り付けた添字は**書きかえない**（設定で、問題文と同じ意味になる）。1 回の Undo で戻る。
+- **「やめる」**（Esc・閉じるも同じ）: 貼り付けたまま何もしない。
 - 冒頭に `# 配列の添字は1から始まる` のような決まった文があるときは、それがもう設定なので、何も聞かない。
 
 ### 読めなかった貼り付けの報告
