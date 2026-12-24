@@ -1467,6 +1467,11 @@ $teacher-screen-padding-top: $space-small;
     outline-offset: 2px;
 }
 
+/* 枠の淡い赤の地の上では、$color-action は 4.3:1 で 4.5:1 に足りない。 */
+.error-box .error-action-link {
+    color: $color-action-dark;
+}
+
 .success-area {
     text-align: center;
     padding: 1rem;
@@ -7242,7 +7247,8 @@ $seat-tile-min: 36px;
     font-weight: normal;
 }
 
-/* 課題名を押すと、その課題の採点を開く（文字リンクの青）。 */
+/* 課題名を押すと、その課題の採点を開く（文字リンクの青）。表の見出しの淡い青の地と、総合成績の
+   注意の帯の淡いオレンジの地の上に出す。どちらも $color-action は 4.5:1 に足りないので、濃いほうにする。 */
 .gradebook-col-name {
     display: block;
     max-width: 100%;
@@ -7251,16 +7257,12 @@ $seat-tile-min: 36px;
     padding: 0;
     border: 0;
     background: none;
-    color: $color-action;
+    color: $color-action-dark;
     font: inherit;
     font-weight: $font-weight-bold;
     text-decoration: underline;
     white-space: nowrap;
     cursor: pointer;
-}
-
-.gradebook-col-name:hover {
-    color: $color-action-dark;
 }
 
 .gradebook-col-name:focus-visible {

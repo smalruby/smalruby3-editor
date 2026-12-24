@@ -66,6 +66,11 @@
     outline-offset: 2px;
 }
 
+/* 確認の枠の淡い灰色の地（#f7f8fb）の上では、$color-action は 4.4:1 で 4.5:1 に足りない。 */
+.text-link-on-tint {
+    color: $color-action-dark;
+}
+
 .text-link:disabled {
     color: $color-disabled-text;
     cursor: default;
@@ -578,20 +583,17 @@
     font-size: 0.8rem;
 }
 
+/* ヒントの枠の淡い青の地の上では、$color-action は 4.1:1 で 4.5:1 に足りない。 */
 .join-teacher-link {
     padding: 0;
     border: none;
     background: none;
-    color: $color-action;
+    color: $color-action-dark;
     font-family: inherit;
     font-size: 0.8rem;
     font-weight: $font-weight-bold;
     text-decoration: underline;
     cursor: pointer;
-}
-
-.join-teacher-link:hover {
-    color: $color-action-dark;
 }
 
 .join-teacher-link:focus-visible {

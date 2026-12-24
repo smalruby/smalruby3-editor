@@ -52,12 +52,10 @@ const LINKS = [
     ['classroom-modal/classroom-modal.css', '.assignment-text-link'],
     ['classroom-modal/classroom-modal.css', '.error-action-link'],
     ['classroom-modal/classroom-modal.css', '.eval-hint-toggle'],
-    ['classroom-modal/classroom-modal.css', '.gradebook-col-name'],
     ['classroom-modal/classroom-modal.css', '.lesson-progress-seat-button'],
     ['classroom-modal/classroom-modal.css', '.link-button'],
     ['classroom-modal/classroom-modal.css', '.standard-detail a'],
     ['classroom-modal/classroom-modal.css', '.standard-materials a'],
-    ['classroom-modal/student-screen-parts.css', '.join-teacher-link'],
     ['classroom-modal/student-screen-parts.css', '.text-link'],
     ['classroom-modal/teacher-overall-grade.css', '.text-button'],
     ['classroom-teacher-kick-toast/classroom-teacher-kick-toast.css', '.link'],
@@ -76,6 +74,8 @@ const LINKS_ON_TINT = [
     ['classroom-modal/class-ai-settings.css', '.link-button'],
     ['classroom-modal/class-ai-settings.css', '.links a'],
     ['classroom-modal/class-ai-settings.css', '.try-link'],
+    ['classroom-modal/classroom-modal.css', '.gradebook-col-name'],
+    ['classroom-modal/student-screen-parts.css', '.join-teacher-link'],
 ];
 
 describe('text links of the Smalruby screens (#3121)', () => {
@@ -95,7 +95,9 @@ describe('text links of the Smalruby screens (#3121)', () => {
 
     test.each([
         ['genai-concierge/genai-concierge.css', '.ok .link'],
+        ['classroom-modal/classroom-modal.css', '.error-box .error-action-link'],
         ['classroom-modal/classroom-modal.css', '.lesson-progress-selected .lesson-progress-seat-button'],
+        ['classroom-modal/student-screen-parts.css', '.text-link-on-tint'],
     ])('%s %s (the same link on a tint) is $color-action-dark', async (file, selector) => {
         expect(declsOf(await load(file), selector).color).toBe(actionDark);
     });

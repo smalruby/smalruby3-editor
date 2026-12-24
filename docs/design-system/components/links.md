@@ -9,7 +9,7 @@
 | 状態 | 値 | わけ |
 |---|---|---|
 | ふつう | 文字 `$color-action`（`#3373CC`） | 白に 4.7:1。主ボタンの紫（`$color-primary`）と見分けられる。上流の青 `$motion-primary` は白に 2.9:1 で、小さい文字が読めない |
-| 淡い色の地の上 | 文字 `$color-action-dark`（`#2F6ABC`） | 淡い地の上の `$color-action` は 4.5:1 に届かない（淡い紫 `#f1ecfb` に 4.1:1・淡い緑 `#e8f7ee` に 4.3:1）。濃いほうは 4.6:1・4.9:1 |
+| 淡い色の地の上 | 文字 `$color-action-dark`（`#2F6ABC`） | 淡い地の上の `$color-action` は 4.5:1 に届かない（淡い紫 `#f1ecfb`・淡い青 `$color-background` に 4.1:1、淡い緑 `#e8f7ee`・エラーの枠の淡い赤に 4.3:1、確認の枠の淡い灰色 `#f7f8fb` に 4.4:1）。濃いほうはどれも 4.6:1 以上 |
 | 下線 | いつも付ける（`text-decoration: underline`） | 色だけに頼らず、押せると分かる。スマホにはホバーが無い |
 | ホバー | 文字 `$color-action-dark` | 淡い色の地の上では、はじめから濃いほうなので変わらない |
 | フォーカス | `:focus-visible` で `outline: 2px solid $color-action; outline-offset: 2px` | リンクと同じ青。クラス管理のボタンと同じ形 |
@@ -37,6 +37,7 @@
 - **クラスの無い `<a>` を置かない。** 色を決めないと、ブラウザの既定の青（`#0000EE`。訪問済みは紫）になる。
 - `<button>` で書くときは `padding: 0; border: none; background: none; cursor: pointer; font: inherit` を足す。
 - 新しいタブで開くリンクには、外部リンクのアイコンを付ける（[`buttons.md`](buttons.md) の「外部リンクのアイコン」）。
+- 同じリンクを白い地と淡い色の地の両方に置くときは、淡い地の側だけを濃いほうにする（`.error-box .error-action-link`、生徒の画面の小さなリンクは `StudentTextLink` の `onTint`）。
 - リンクを足したら、`packages/scratch-gui/test/unit/css/text-links.test.js` の一覧に足す（色・下線・ホバー・フォーカスを検査する）。
 
 ## わざと目立たせない操作
