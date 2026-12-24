@@ -1,5 +1,6 @@
 // Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600),
-// and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109, a course in the lesson table: 1110).
+// and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109, a course in the lesson table: 1110,
+// the hints and the stage of ことばを予想する AI をつくろう: 1101〜1106).
 // Only the dev server is needed: each shot opens a fresh page (empty lesson record), opens the
 // challenge and marks challenges done through the debug hook `window.smalruby.lessonGoal`.
 //
@@ -19,6 +20,8 @@ const DOCS_DIR = resolve(REPO_ROOT, 'docs/lessons/screenshots');
 const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const VIEWPORT = { width: 1300, height: 600 };
+// The empty part of the menu bar: nothing there shows a hover state (the bottom right corner highlights the backdrop pane).
+const IDLE_MOUSE = { x: 1000, y: 20 };
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const L1 = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
@@ -83,7 +86,37 @@ const SHOTS = [
         open: 'ctrl-l0-readiness',
         readiness: [0, 0, 2, 1],
     },
-    // ことばを予想する AI をつくろう. Not a toast: the first question of the じゅんびチェック answered wrong (the right answer and the explanation show).
+    // ことばを予想する AI をつくろう. 1101・1102・1104〜1106 are not toasts: the challenge started from its card, with the
+    // hint at the given page (`hint`, from 1). `flag` presses the green flag and waits until the program ends, and
+    // `minimize` folds the hint into its tag before that.
+    {
+        id: '1101',
+        file: '1101-lm-l1-make-ruby-page-1300x600.png',
+        open: 'lm-l1-make',
+        hint: 4,
+        library: 'kotoba-yosou-ai/lm-l1',
+    },
+    {
+        id: '1102',
+        file: '1102-lm-l1-look-monitors-1300x600.png',
+        open: 'lm-l1-look',
+        hint: 1,
+        minimize: true,
+        flag: true,
+        library: 'kotoba-yosou-ai/lm-l1',
+    },
+    // The toast after really solving it: the answer is put in from the last page of the hint, then the green flag.
+    {
+        id: '1103',
+        file: '1103-lm-l2-pairs-monitors-1300x600.png',
+        open: 'lm-l2-pairs',
+        solve: true,
+        library: 'kotoba-yosou-ai/lm-l2',
+    },
+    { id: '1104', file: '1104-lm-l3-pick-hint1-1300x600.png', open: 'lm-l3-pick', hint: 1, library: 'kotoba-yosou-ai/lm-l3' },
+    { id: '1105', file: '1105-lm-l4-two-hint1-1300x600.png', open: 'lm-l4-two', hint: 1, library: 'kotoba-yosou-ai/lm-l4' },
+    { id: '1106', file: '1106-lm-l5-measure-hint1-1300x600.png', open: 'lm-l5-measure', hint: 1, library: 'kotoba-yosou-ai/lm-l5' },
+    // Not a toast: the first question of the じゅんびチェック answered wrong (the right answer and the explanation show).
     {
         id: '1107',
         file: '1107-lm-readiness-check-wrong-1300x600.png',
@@ -207,7 +240,7 @@ const openLibraryAtCourse = async (page, { course, category }) => {
         if (expanded !== isTarget) await section.locator('[data-testid^="lessons-library-course-toggle-"]').click();
     }
     await page.locator(`[data-testid="lessons-library-category-nav-${category}"]`).click();
-    await page.mouse.move(1290, 590);
+    await page.mouse.move(IDLE_MOUSE.x, IDLE_MOUSE.y);
     await page.waitForTimeout(800);
 };
 
@@ -254,6 +287,41 @@ const answerPartQuiz = async (page) => {
         await page.waitForTimeout(800);
     }
     await page.locator('[data-testid="lesson-part-quiz-done"]').waitFor({ timeout: 5000 });
+};
+
+// Press the green flag and wait until the scripts it started have ended.
+const pressGreenFlag = async (page) => {
+    await page.locator('[class*="green-flag_green-flag"]').first().click();
+    await page.waitForTimeout(500);
+    await page.waitForFunction(
+        () => window.smalruby.vm.runtime.threads.every((t) => t.updateMonitor || t.status === 4),
+        null,
+        { timeout: 30000 },
+    );
+    await page.waitForTimeout(500);
+};
+
+// Turn the hint (it opens by itself at the start of a challenge) to the given page, from 1.
+const turnHintTo = async (page, number) => {
+    await page.locator('[data-testid="lesson-hint-position"]').waitFor({ timeout: 10000 });
+    for (let i = 1; i < number; i++) {
+        await page.locator('[data-testid="lesson-hint-next"]').click();
+        await page.waitForTimeout(400);
+    }
+};
+
+// Put the answer in from the last page of the hint, like a student who checks it, and press the green flag.
+const solveFromHint = async (page) => {
+    await page.locator('[data-testid="lesson-hint-position"]').waitFor({ timeout: 10000 });
+    const next = page.locator('[data-testid="lesson-hint-next"]');
+    while (await next.count()) {
+        await next.click();
+        await page.waitForTimeout(400);
+    }
+    await page.locator('[data-testid="lesson-hint-insert-code"]').click();
+    await page.locator('[data-testid="lesson-hint-insert-code-yes"]').click();
+    await page.waitForTimeout(1500);
+    await pressGreenFlag(page);
 };
 
 // Save the screen to SHOT_DIR, and to the docs too with DOCS_SHOTS=1.
@@ -325,7 +393,7 @@ for (const shot of SHOTS) {
                     }
                 });
             }
-            await page.mouse.move(1290, 590);
+            await page.mouse.move(IDLE_MOUSE.x, IDLE_MOUSE.y);
             await page.waitForTimeout(800);
             const selector = shot.offer ? 'lesson-readiness-offer' : 'lesson-readiness-check';
             const text = (await page.locator(`[data-testid="${selector}"]`).innerText()).replace(/\s+/g, ' ');
@@ -337,12 +405,29 @@ for (const shot of SHOTS) {
         // The first challenge of some courses offers the readiness check first: start without it.
         const skip = page.locator('[data-testid="lesson-readiness-offer-skip"]');
         if (await skip.count()) await skip.click();
+        if (shot.hint) {
+            await turnHintTo(page, shot.hint);
+            if (shot.minimize) {
+                await page.locator('[data-testid="lesson-hint-close"]').click();
+                await page.locator('[data-testid="lesson-hint-minimized"]').waitFor({ timeout: 10000 });
+            }
+            if (shot.flag) await pressGreenFlag(page);
+            await page.mouse.move(IDLE_MOUSE.x, IDLE_MOUSE.y);
+            await page.waitForTimeout(800);
+            const selector = shot.minimize ? 'lesson-hint-minimized' : 'lesson-hint-position';
+            const text = (await page.locator(`[data-testid="${selector}"]`).innerText()).replace(/\s+/g, ' ');
+            console.log(`${shot.id}: ${text}`);
+            await takeShot(page, shot.file);
+            await ctx.close();
+            continue;
+        }
         if (shot.extension) {
             await page.evaluate((id) => window.smalruby.vm.extensionManager.loadExtensionURL(id), shot.extension);
             await page.locator('[data-testid="studuino-practice-board"]').waitFor({ timeout: 15000 });
             await page.waitForTimeout(500);
         }
         if (shot.partQuiz) await answerPartQuiz(page);
+        else if (shot.solve) await solveFromHint(page);
         else if (shot.readiness) await answerReadiness(page, shot.readiness);
         else await page.evaluate((open) => window.smalruby.lessonGoal.markCompleted(open), shot.open);
         const toast = page.locator('[data-testid="lesson-completed-toast"]');
@@ -357,7 +442,7 @@ for (const shot of SHOTS) {
             await page.waitForTimeout(400);
         }
         // Move the mouse away so no button shows its hover state.
-        await page.mouse.move(1290, 590);
+        await page.mouse.move(IDLE_MOUSE.x, IDLE_MOUSE.y);
         await page.waitForTimeout(300);
         const text = (await toast.innerText()).replace(/\s+/g, ' ');
         console.log(`${shot.id}: ${text}`);

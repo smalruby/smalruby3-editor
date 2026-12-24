@@ -801,9 +801,9 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 - 1-3 の形（モニターは最初から出し、生徒は「(文) を (こ) にする → こうほを集める → こうほを表示」）は、答え待ちの問い Q-L1-2 の
   おすすめ（A）で**仮に**作ったもの。クイズの数は `courses.test.js` が本物の教科書から数え直して確かめる。
 
-![ことばを予想する AI 1-1 のヒント「Ruby で読む」のページ（1300×600）](screenshots/1101-lm-l1-make-ruby-page-1300x600.png)
+![ことばを予想する AI 1-1 のヒント「Ruby で読む」のページ（ブロックの右に同じプログラムの Ruby・1300×600）](screenshots/1101-lm-l1-make-ruby-page-1300x600.png)
 
-![ことばを予想する AI 1-3 の始め（旗のあとの「まえ」「つぎ」のモニター・1300×600）](screenshots/1102-lm-l1-look-monitors-1300x600.png)
+![ことばを予想する AI 1-3 の始め（ヒントを小さくし、旗を押したあとの「まえ」「つぎ」のモニター・1300×600）](screenshots/1102-lm-l1-look-monitors-1300x600.png)
 
 レッスン 2「ことばを文字に分けよう」（`lm-l2`。ja-Hira「ことばを もじに わけよう」、en "Split words into letters"）:
 
@@ -3228,8 +3228,8 @@ partner: {
 | `screenshots/0520-challenge5-if-hint2-1300x600.png` | チャレンジ 5 のヒント 2（旗のブロックとつないだ「ずっと」） |
 | `screenshots/0521-challenge5-if-hint3-1300x600.png` | チャレンジ 5 のヒント 3（空の穴の「もし <  > なら でなければ」） |
 | `screenshots/0522-challenge6-ask-answer-hint4-1300x600.png` | チャレンジ 6 のヒント 4（「タイマーをリセット」の下に「なまえは？と聞いて待つ」） |
-| `screenshots/1101-lm-l1-make-ruby-page-1300x600.png` | ことばを予想する AI 1-1 のヒント「Ruby で読む」のページ |
-| `screenshots/1102-lm-l1-look-monitors-1300x600.png` | ことばを予想する AI 1-3 の始め（旗のあとの「まえ」「つぎ」のモニター） |
+| `screenshots/1101-lm-l1-make-ruby-page-1300x600.png` | ことばを予想する AI 1-1 のヒント「Ruby で読む」のページ（ブロックの右に同じプログラムの Ruby） |
+| `screenshots/1102-lm-l1-look-monitors-1300x600.png` | ことばを予想する AI 1-3 の始め（ヒントを小さくし、旗を押したあとの「まえ」「つぎ」のモニター） |
 | `screenshots/1103-lm-l2-pairs-monitors-1300x600.png` | ことばを予想する AI 2-2 の「できた！」（1 文めの組の「まえ」「つぎ」のモニターとクイズ） |
 | `screenshots/1104-lm-l3-pick-hint1-1300x600.png` | ことばを予想する AI 3-2 の始め（自動で開いたヒント 1。c キーのスクリプトは入れてある） |
 | `screenshots/1105-lm-l4-two-hint1-1300x600.png` | ことばを予想する AI 4-1 の始め（自動で開いたヒント 1。「学習する」はもう「文脈を作る」を呼ぶ） |
