@@ -264,6 +264,19 @@ describe('a symbol in a comparison (#4721)', () => {
             20000,
         );
 
+        // `|s|` is another `s`, but the converter reads both as one name
+        test.each([
+            ['times', ['3.times do |s|'], '0,1,2,'],
+            ['each', ['@l = [7, 8]', '@l.each do |s|'], '7,8,'],
+        ])(
+            'a block parameter of the same name as a variable with a symbol stays: %s',
+            async (_name, lines, expected) => {
+                await run(['s = :a', '@log = ""', ...lines, '  @log = @log + s.to_s + ","', 'end']);
+                expect(value('log')).toBe(expected);
+            },
+            20000,
+        );
+
         test('a number that the setter of attr_accessor sets stays', async () => {
             await apply(
                 [

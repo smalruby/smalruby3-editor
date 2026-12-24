@@ -324,6 +324,10 @@ const variableCollector = (lineOf) => {
             if (!(String(node.name) === '[]=' && (keyType === 'SymbolNode' || keyType === 'StringNode'))) {
                 mark(node.receiver.name, 'list', unit, node);
             }
+        } else if (type === 'BlockParametersNode' && node.parameters) {
+            // `3.times do |s|`: the conversion reads the parameter by the same name as a local `s`, and it
+            // is a number or an item of a list, so `s` is not a name that has only symbols.
+            node.parameters.requireds.forEach((param) => mark(param.name, 'notSymbol', unit));
         } else if (type === 'CallNode' && nodeTypeName(node.receiver) === 'SelfNode') {
             // `self.s = 5` of `attr_accessor :s` sets `@s`. Only whether it is a symbol is kept: `self.x = 1`
             // is also a motion block, which says nothing about how `@x` is used.
@@ -349,8 +353,11 @@ const variableCollector = (lineOf) => {
         Object.keys(localUses).forEach((unit) => {
             if (Number(unit) === 0 || unitGroups[unit] !== 0) return;
             Object.keys(localUses[unit]).forEach((name) => {
+                const use = localUses[unit][name];
+                // Only a parameter of a block (`|s|`): the unit does not set a local of the name
+                if (!use.list && !use.hash && !use.scalar) return;
                 if (!kindsOfName[name]) kindsOfName[name] = new Set();
-                kindsOfName[name].add(kindOf(localUses[unit][name]));
+                kindsOfName[name].add(kindOf(use));
             });
         });
         const splitNames = Object.keys(kindsOfName)

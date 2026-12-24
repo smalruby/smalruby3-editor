@@ -128,6 +128,31 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(symbolUse('@e')).toEqual({ symbol: true, notSymbol: true });
         });
 
+        test('counts a block parameter as another value than a symbol, and not as a use of its own', () => {
+            const { locals } = analyzeRuby(dedent`
+                when_flag_clicked do
+                  s = :a
+                  3.times do |s|
+                    say(s)
+                  end
+                end
+                when_flag_clicked do
+                  s = []
+                end
+                when_flag_clicked do
+                  @l.each do |t|
+                    say(t)
+                  end
+                end
+                when_flag_clicked do
+                  t = []
+                end
+            `);
+            expect(locals.uses[1].s).toMatchObject({ symbol: true, notSymbol: true });
+            // `s` is a variable and a list. `t` is only a list: the parameter does not make two kinds of it
+            expect(locals.splitNames).toEqual(['s']);
+        });
+
         test('reports one `@a` used as both a variable and a list', () => {
             const analysis = analyzeRuby('@a = []\n@a = 0\n@a.push(1)\n');
             expect(analysis.errors).toHaveLength(1);
