@@ -5,17 +5,14 @@
     じゅんびチェックの問いのパネル。コードエリアの上のほうに重ねる。「できた！」（$z-index-card）より下にする
     （最後の問いを進めると「できた！」に結果が出る。パネルはそのとき閉じるので、重なるのは一瞬だけ）。
     問いを出したままルビー・日本語のタブのツールバーのメニューを開けるので、そのメニュー（$z-index-ruby-toolbar-popup）よりも下にする。
+    置き場所と大きさ（left / top / width / max-height）は、描く前に lesson-readiness-check.jsx の placeOf が決める。
     色はふりかえりのクイズ（lesson-completed-quiz.css）の --accent を、課題バーと同じ青で決める
 */
 .panel {
     position: fixed;
-    top: calc(3rem + 2.5rem + 0.75rem);
-    left: 50%;
     transform: translateX(-50%);
     z-index: $z-index-lesson-readiness-check;
     box-sizing: border-box;
-    width: min(36rem, calc(100vw - 2rem));
-    max-height: calc(100vh - 7rem);
     overflow-y: auto;
     padding: 0.75rem 1rem 1rem;
     border: 2px solid $motion-primary;
