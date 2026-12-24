@@ -501,6 +501,9 @@ puts("a")
 ```
 
 - 同じコードに戻る。
+- コンソールの拡張機能が入った作品では、`puts` / `gets` はコンソールのブロック（`smalrubyConsole_print` / `smalrubyConsole_input`）になる。
+  そこでは `@ruby:method:puts` / `gets` の付いた「言う」「聞いて待つ」を `say(…, 1)` / `ask("")` と `answer` で書き出す
+  （同じ書き方が 2 つのブロックを指すと、往復でブロックが変わるため）。`docs/extension-smalruby-console/README.md`。
 
 **できないこと**: 当たるブロックが無いメソッドの呼び出し（`foo.bar(1)`）はエラー（→ P17）。
 

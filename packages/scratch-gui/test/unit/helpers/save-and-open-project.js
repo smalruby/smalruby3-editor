@@ -48,9 +48,11 @@ const stageOf = (vm) => vm.runtime.getTargetForStage();
  * @param {string} source - The Ruby.
  * @param {object} [options] - Options.
  * @param {boolean} [options.onStage] - Whether the code is the stage's (its variables are `$`).
+ * @param {function(object)} [options.onOpened] - Told the target of the project opened again (`rubyToDncl`
+ *     reads from it whether `puts` is the console).
  * @returns {Promise<string>} The Ruby of the project opened again.
  */
-const saveAndOpenRuby = async (source, { onStage = false } = {}) => {
+const saveAndOpenRuby = async (source, { onStage = false, onOpened = () => {} } = {}) => {
     const targetOf = onStage ? stageOf : spriteOf;
     const vm = new VM();
     await vm.loadProject({
@@ -71,6 +73,7 @@ const saveAndOpenRuby = async (source, { onStage = false } = {}) => {
     setupRubyGenerator();
     RubyGenerator.currentTarget = targetOf(opened);
     const ruby = RubyGenerator.targetToCode(targetOf(opened), { version: '2' }).trim();
+    onOpened(targetOf(opened));
     opened.runtime.quit();
     return ruby;
 };

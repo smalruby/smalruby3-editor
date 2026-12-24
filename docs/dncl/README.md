@@ -752,12 +752,12 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 
 | 方向 | 変換結果 | 備考 |
 |---|---|---|
-| **DNCL** `表示する(args)` → Ruby | `console.puts(args)` | コンソールの拡張機能の形 |
-| **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `console.puts(args)` |
-| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = console.gets` / `x を (入力する) にする` | `【整数を入力】` は `console.gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
+| **DNCL** `表示する(args)` → Ruby | `puts(args)` | コンソールの拡張機能が入った作品の形。日本語タブの中の変換は `console.puts(args)` |
+| **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `puts(args)` |
+| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = gets` / `x を (入力する) にする` | `【整数を入力】` は `gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
 | Block `smalrubyConsole_print` / `smalrubyConsole_input` / `smalrubyConsole_inputInteger` → **DNCL** | `表示する(...)` / `【外部からの入力】` / `【整数を入力】` | 前の作品の `((入力する) の切り捨て)` も `【整数を入力】` |
 | Block `looks_sayforsecs(msg, n)` → **Ruby** | `say(msg, n)` | 秒数を保持 |
-| Block「言う」（Ruby の `say` / `puts` / `print` / `p`）→ **DNCL** | 誤り | 日本語タブでは使えないブロック。ルビータブのその行に「「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。」を出す |
+| Block「言う」（Ruby の `say` / `print` / `p`、拡張機能が無い作品の `puts`）→ **DNCL** | 誤り | 日本語タブでは使えないブロック。ルビータブのその行に「「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。」を出す |
 | Block「聞いて待つ」「答え」（Ruby の `ask` / `answer`）→ **DNCL** | 誤り | 同じく「「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。」 |
 
 ### 「言う」「聞いて待つ」を日本語にしない理由
@@ -773,7 +773,8 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 日本語タブの中に誤りの行として出す形にはしない（読めない行があると、タブの移動と旗が止まり、生徒が抜け出せなくなるため）。
 日本語タブに `say(...)` などと書いたときも、同じ文を出します。
 
-Ruby の `puts` / `gets` は、いままでどおりコンソールのブロックにはしません（ルビータブは Scratch の部分集合。`design.md` の 5 章）。
+Ruby の `puts` / `gets` は、コンソールの拡張機能が入った作品でだけコンソールのブロックになり、日本語では `表示する` / `【外部からの入力】` です。
+「言う」「聞いて待つ」だった `puts` / `gets` は、その作品では `say(…, 1)` / `ask("")` と `answer` で書き出すので、コンソールに化けません（`design.md` の 5 章）。
 
 ### ブロックを通ったときの並び
 
@@ -982,6 +983,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-paste-tidy.test.js` — 貼り付け時の整形（行番号の削除と字下げの保持・`//` コメント → `#`・整数除算と文字列の `//` は不変）
   - `dncl-index-note.test.js` — 貼り付けたテキストの「添字は 1 から始まる」の注釈の検出と表記の揺れ
   - `dncl-settings.test.js` — 設定のパターン（いまのパターンの判定・パターンでの表し直し・Ruby にできないときは冒頭の文だけ・貼り付けの設定）、`dncl-settings-project.test.js` — 設定が作品の保存と開き直しで残ること
+  - `dncl-bare-console.test.js` — コンソールの拡張機能が入った作品の `puts` / `gets` ⇔ 日本語と、実行のあとにエディタの文を置き直さないこと
   - `dncl-display-multi-arg.test.js` — `表示する` 多引数 / `puts(... + ...)` round-trip
   - `dncl-to-ruby.test.js` — DNCL → Ruby 変換ユニットテスト
   - `dncl-japanese-quotes-in-string.test.js` — `"..."` / `'...'` の中の `「」` はそのまま残し、`「...」` の文字列だけを `"..."` に直すこと（round-trip を含む）
