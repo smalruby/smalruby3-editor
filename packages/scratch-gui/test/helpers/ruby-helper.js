@@ -15,6 +15,7 @@ class RubyHelper {
             'waitForNoErrors',
             'dismissAlertsIfPresent',
             'expectInterconvertBetweenCodeAndRuby',
+            'keepRubyVersionIfAsked',
         ]);
 
         this.seleniumHelper = seleniumHelper;
@@ -94,10 +95,23 @@ class RubyHelper {
         }
     }
 
+    /**
+     * Answer the question about the code in the v1 syntax with "Keep as is", so that it is converted
+     * in the current version. Nothing happens when it is not asked (code in the v2 syntax).
+     */
+    async keepRubyVersionIfAsked() {
+        // The question is on the screen right after the click on the tab
+        await this.driver.sleep(500);
+        const keep = await this.driver.findElements(By.xpath('//*[@data-testid="confirm-dialog-cancel"]'));
+        if (keep.length > 0) await keep[0].click();
+    }
+
     async expectInterconvertBetweenCodeAndRuby(inputCode, expectedCode = null) {
         await this.clickText('Ruby', '*[@role="tab"]');
         await this.fillInRubyProgram(inputCode);
         await this.clickText('Code', '*[@role="tab"]');
+
+        await this.keepRubyVersionIfAsked();
 
         // Wait for Prism wasm to load and Ruby→blocks conversion to complete.
         // On the first call, loading the wasm file is async and can take a few seconds.

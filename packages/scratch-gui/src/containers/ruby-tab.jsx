@@ -28,6 +28,7 @@ import {
 } from '../lib/command-list/command-list-view';
 import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
+import { askConfirm } from '../lib/confirm-dialog';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -224,6 +225,30 @@ const loadAutoCorrectSettings = () => {
 // How long the Japanese tab waits after the last key before it checks that the program can become
 // blocks (Issue #2547): the check converts the whole program, so it is not done on every key.
 const JAPANESE_BLOCKS_CHECK_DELAY_MS = 500;
+
+const v1ConfirmMessages = defineMessages({
+    title: {
+        id: 'gui.rubyTab.v1Confirm.title',
+        defaultMessage: 'Ruby version',
+        description: 'Title of the dialog shown when the code is written in the v1 syntax',
+    },
+    body: {
+        id: 'gui.rubyTab.v1Confirm.body',
+        defaultMessage:
+            'The code you entered uses the "v1" syntax found in textbooks. Switching to "v1" lets you program with the same syntax as the textbook.',
+        description: 'Body of the dialog shown when the code is written in the v1 syntax',
+    },
+    confirm: {
+        id: 'gui.rubyTab.v1Confirm.confirm',
+        defaultMessage: 'Switch to v1',
+        description: 'Button that switches the Ruby version to v1',
+    },
+    cancel: {
+        id: 'gui.rubyTab.v1Confirm.keep',
+        defaultMessage: 'Keep as is',
+        description: 'Button that keeps the Ruby version',
+    },
+});
 
 /**
  * How the auto-correct reads the code: in the Japanese tab, `「…」` is a string
@@ -813,15 +838,13 @@ const RubyTab = (props) => {
         // finished handling the paste.
         pasteListenerRef.current = editor.onDidPaste((event) => {
             if (!dnclModeRef.current) return;
-            setTimeout(() => {
-                if (!dnclModeRef.current || editorRef.current !== editor) return;
+            const isStillEditing = () => dnclModeRef.current && editorRef.current === editor;
+            setTimeout(async () => {
+                if (!isStillEditing()) return;
                 const lineCount = () => (editor.getModel() ? editor.getModel().getLineCount() : 0);
                 const linesBefore = lineCount();
-                const settingWritten = offerDnclIndexSetting({
-                    editor,
-                    range: event.range,
-                    formatMessage: (descriptor, values) => intlRef.current.formatMessage(descriptor, values),
-                });
+                const settingWritten = await offerDnclIndexSetting({ editor, range: event.range });
+                if (!isStillEditing()) return;
                 // The setting is written at the top: the pasted lines moved down by the lines it added.
                 const addedLines = settingWritten ? lineCount() - linesBefore : 0;
                 offerPasteReportRef.current(editor, shiftRangeLines(event.range, addedLines));
@@ -2488,6 +2511,9 @@ const RubyTab = (props) => {
     // transition (the equivalent hook that used to live in containers/gui.jsx
     // was removed to stop the two pipelines from racing — issue #710).
     const pendingDestinationTabRef = useRef(null);
+    // The question about the v1 code is on the screen (Issue #3118). Until the answer, the effect below does
+    // nothing and keeps prev, so that the changes it was handling (a tab, a sprite) are handled after it.
+    const askingV1Ref = useRef(false);
     useEffect(() => {
         const prev = prevPropsRef.current;
         const savePrev = () => {
@@ -2506,6 +2532,8 @@ const RubyTab = (props) => {
             savePrev();
             return;
         }
+
+        if (askingV1Ref.current) return;
 
         // Japanese text that makes no Ruby is only in the editor: leaving the Japanese tab or
         // the sprite would write the program again from the blocks, and the lines the student
@@ -2649,21 +2677,20 @@ const RubyTab = (props) => {
             const changedTarget = vm.editingTarget && rubyCode.target && vm.editingTarget.id !== targetId;
             if (changedTarget || blocksTabVisible || pendingDestinationTabRef.current !== null) {
                 if (String(rubyVersion) === '2' && !v1PromptDismissed && containsV1Code(rubyCode.code)) {
-                    const message = intlRef.current.formatMessage({
-                        id: 'gui.rubyTab.v1CodeDetected',
-
-                        defaultMessage:
-                            'Switch Ruby version to "v1"?\n\nThe code you entered uses the "v1" syntax found in textbooks. Switching to "v1" lets you program with the same syntax as the textbook.',
+                    askingV1Ref.current = true;
+                    askConfirm(v1ConfirmMessages).then((switchToV1) => {
+                        askingV1Ref.current = false;
+                        // Either answer changes the settings, which runs this effect again.
+                        if (switchToV1) {
+                            // Stay on the Ruby tab after switching versions; the
+                            // version-change flow runs its own conversion.
+                            pendingDestinationTabRef.current = null;
+                            onRevertRubyVersion('1');
+                        } else {
+                            onDismissV1Prompt();
+                        }
                     });
-                    // eslint-disable-next-line no-alert
-                    if (window.confirm(message)) {
-                        // Stay on the Ruby tab after switching versions; the
-                        // version-change flow runs its own conversion.
-                        pendingDestinationTabRef.current = null;
-                        onRevertRubyVersion('1');
-                        return;
-                    }
-                    onDismissV1Prompt();
+                    return;
                 }
                 if (!conversionInFlightRef.current) {
                     conversionInFlightRef.current = true;
@@ -2726,6 +2753,14 @@ const RubyTab = (props) => {
                         });
                 }
             }
+        }
+
+        // The code was made into blocks outside the tab while the question about the v1 code was on the
+        // screen: nothing is left to convert, so go to the tab the user was headed to.
+        if (!modified && pendingDestinationTabRef.current !== null && !conversionInFlightRef.current) {
+            const destination = pendingDestinationTabRef.current;
+            pendingDestinationTabRef.current = null;
+            onActivateTab(destination);
         }
 
         if (!modified) {

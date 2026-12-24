@@ -2,11 +2,17 @@ import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
+import { connect } from 'react-redux';
 import Modal from '../../containers/modal.jsx';
-import { alertGoogleAuthError } from '../../lib/google-auth-error';
+import {
+    GOOGLE_DRIVE_ALERT,
+    GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS,
+    showGoogleDriveError,
+} from '../../lib/google-drive-alerts';
 import googleDriveAPI from '../../lib/google-drive-api';
 import intlShape from '../../lib/intlShape.js';
 import log from '../../lib/log';
+import { closeAlertsWithId, showAlertWithTimeout } from '../../reducers/alerts';
 import Box from '../box/box.jsx';
 import styles from './google-drive-save-dialog.css';
 
@@ -15,11 +21,6 @@ const messages = defineMessages({
         id: 'gui.googleDriveSaveDialog.folderPickerTitle',
         defaultMessage: 'Select a folder in Google Drive',
         description: 'Title for Google Drive folder picker dialog.',
-    },
-    folderPickerError: {
-        id: 'gui.googleDriveSaveDialog.folderPickerError',
-        defaultMessage: 'Failed to show folder picker. Please try again.',
-        description: 'Error message when folder picker fails to show.',
     },
 });
 
@@ -50,6 +51,7 @@ class GoogleDriveSaveDialog extends React.Component {
         // a dialog that is gone, and nothing would be saved (#3779).
         if (!this.props.isVisible && prevProps.isVisible) {
             googleDriveAPI.closeFolderPicker();
+            this.props.onCloseAlerts(GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS);
         }
         // Reset state when dialog is shown
         if (this.props.isVisible && !prevProps.isVisible) {
@@ -63,11 +65,17 @@ class GoogleDriveSaveDialog extends React.Component {
     }
 
     componentWillUnmount() {
-        if (this.props.isVisible) googleDriveAPI.closeFolderPicker();
+        // The phone's drawer unmounts this dialog instead of hiding it
+        if (this.props.isVisible) {
+            googleDriveAPI.closeFolderPicker();
+            this.props.onCloseAlerts(GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS);
+        }
     }
 
     handleFilenameChange(e) {
         this.setState({ filename: e.target.value });
+        // On a phone the alert covers this field, so close it as soon as the name is being typed
+        if (e.target.value.trim()) this.props.onCloseAlerts([GOOGLE_DRIVE_ALERT.FILENAME_REQUIRED]);
     }
 
     handleLocationChange(e) {
@@ -86,9 +94,7 @@ class GoogleDriveSaveDialog extends React.Component {
             await googleDriveAPI.showFolderPicker(this.handleFolderPickerCallback, this.props.locale, title);
         } catch (error) {
             log.error('Failed to show folder picker:', error);
-            if (!alertGoogleAuthError(this.props.intl, error)) {
-                alert(this.props.intl.formatMessage(messages.folderPickerError)); // eslint-disable-line no-alert
-            }
+            showGoogleDriveError(error, GOOGLE_DRIVE_ALERT.OPEN_FAILED, this.props.onShowAlert);
             // Reset to my-drive if folder picker fails
             this.setState({ saveLocation: 'my-drive' });
         }
@@ -108,7 +114,7 @@ class GoogleDriveSaveDialog extends React.Component {
 
         if (result.error) {
             log.error('Folder picker error:', result.error);
-            alert(result.error); // eslint-disable-line no-alert
+            this.props.onShowAlert(GOOGLE_DRIVE_ALERT.OPEN_FAILED);
             // If there's already a selected folder, keep it; otherwise reset to my-drive
             if (this.state.selectedFolderId) {
                 this.setState({ saveLocation: 'selected-folder' });
@@ -142,14 +148,7 @@ class GoogleDriveSaveDialog extends React.Component {
 
         // Validate filename
         if (!filename) {
-            // eslint-disable-next-line no-alert
-            alert(
-                this.props.intl.formatMessage({
-                    id: 'gui.googleDriveSaveDialog.filenameRequired',
-                    defaultMessage: 'Please enter a filename.',
-                    description: 'Error message when filename is empty.',
-                }),
-            );
+            this.props.onShowAlert(GOOGLE_DRIVE_ALERT.FILENAME_REQUIRED);
             return;
         }
 
@@ -274,7 +273,9 @@ GoogleDriveSaveDialog.propTypes = {
     isVisible: PropTypes.bool,
     locale: PropTypes.string,
     onCancel: PropTypes.func.isRequired,
+    onCloseAlerts: PropTypes.func.isRequired,
     onSave: PropTypes.func.isRequired,
+    onShowAlert: PropTypes.func.isRequired,
 };
 
 GoogleDriveSaveDialog.defaultProps = {
@@ -283,4 +284,9 @@ GoogleDriveSaveDialog.defaultProps = {
     locale: 'en',
 };
 
-export default injectIntl(GoogleDriveSaveDialog);
+const mapDispatchToProps = (dispatch) => ({
+    onCloseAlerts: (alertIds) => alertIds.forEach((id) => dispatch(closeAlertsWithId(id))),
+    onShowAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
+});
+
+export default connect(null, mapDispatchToProps)(injectIntl(GoogleDriveSaveDialog));
