@@ -1101,7 +1101,7 @@ class KoshienBlocks {
         // The stop button (PROJECT_STOP_ALL) keeps the board, the scores and
         // the journal, so the student can read how the AI moved (#4042).
         // The green flag also fires the connect-game hat: the AI script under
-        // "connect to game server" runs from the start, like a real match.
+        // "connect game server" runs from the start, like a real match.
         this._resetMockWorld = this._resetMockWorld.bind(this);
         this._handleProjectStart = this._handleProjectStart.bind(this);
         this._handleProjectStop = this._handleProjectStop.bind(this);
