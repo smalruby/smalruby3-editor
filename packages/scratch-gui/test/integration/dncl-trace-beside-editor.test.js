@@ -92,6 +92,8 @@ const openJapaneseTab = async (width, height, phone) => {
     await driver.executeScript(`
         window.localStorage.removeItem('smalruby:rubyFontSize');
         window.localStorage.setItem('smalruby:dnclTraceShown', 'true');
+        // The notice of the phone layout covers the toolbar until it is closed.
+        window.localStorage.setItem('smalruby:mobileModeNoticeDismissed', 'true');
     `);
     await loadUri(url);
     await waitForJapaneseEditor(false);
