@@ -296,8 +296,13 @@ const ExpressionHandlers = {
             // Block parameters no converter took (`self.when(:key_pressed, "a") do |x|`) are what is wrong too:
             // the call has no place for them (issue #1909). No converter takes both a symbol argument and block
             // parameters, so `.to_s` would not make the call convert (`mesh.when_receive(:a) do |x|`).
+            // A side of `==` / `!=` that no block can hold (`nil == :a`) is what is wrong as well: `.to_s`
+            // on the symbol would not make it convert (issue #4739).
+            const hasNonComparable =
+                (name === '==' || name === '!=') && [receiver, ...args].some((v) => !this._isComparable(v));
             const hasUnconvertedOperand =
                 hasCommandValue ||
+                hasNonComparable ||
                 (rubyBlockArgs && rubyBlockArgs.length > 0) ||
                 this._isUnconvertedValue(receiver) ||
                 args.some((a) => this._isUnconvertedValue(a));

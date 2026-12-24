@@ -48,6 +48,16 @@ const comparisonOperand = (converter, value) => {
 };
 
 /**
+ * Whether both sides of a comparison are values its inputs can hold. If not (`@s == nil`), the
+ * comparison is not converted, which is the error of a wrong instruction (issue #4739).
+ * @param {object} converter - The converter.
+ * @param {*} receiver - The left side.
+ * @param {*} rh - The right side.
+ * @returns {boolean} true when the comparison can be a block.
+ */
+const isComparison = (converter, receiver, rh) => converter._isComparable(receiver) && converter._isComparable(rh);
+
+/**
  * Operators converter
  */
 const OperatorsConverter = {
@@ -132,14 +142,7 @@ const OperatorsConverter = {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
             }
-            // `:a != nil`: nil has no block, and would become 0
-            if (
-                isSymbolLiteral(converter, receiver) &&
-                !isSymbolLiteral(converter, rh) &&
-                !converter._isNumberOrStringOrBlock(rh)
-            ) {
-                return null;
-            }
+            if (!isComparison(converter, receiver, rh)) return null;
 
             const index = (converter._context.methodCallIndices[name] || 0) + 1;
             converter._context.methodCallIndices[name] = index;
@@ -167,6 +170,7 @@ const OperatorsConverter = {
                 }
                 // `@s >= :a`: an error, as `@s > :a`
                 if (isSymbolLiteral(converter, rh)) return null;
+                if (!isComparison(converter, receiver, rh)) return null;
 
                 const index = (converter._context.methodCallIndices[name] || 0) + 1;
                 converter._context.methodCallIndices[name] = index;
@@ -292,6 +296,8 @@ const OperatorsConverter = {
                     );
                 }
 
+                if (!isComparison(converter, receiver, rh)) return null;
+
                 let opcode;
                 if (operator === '>') {
                     opcode = 'operator_gt';
@@ -332,6 +338,8 @@ const OperatorsConverter = {
                         converter._translator(converter._symbolCannotCompareMessage(), { SOURCE: source }),
                     );
                 }
+
+                if (!isComparison(converter, receiver, rh)) return null;
 
                 const receiverBlock = converter._symbolToBlock(converter._getSymbolValue(receiver), receiver.node);
                 if (rhIsSymbol) {

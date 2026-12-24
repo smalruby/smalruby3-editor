@@ -217,6 +217,18 @@ const NodeTypeChecks = {
         return this._isNumber(block) || this._isString(block) || this._isValueBlock(block);
     },
 
+    /**
+     * Whether a side of a comparison (`==`, `>=`) is something its input can hold: a number, a string,
+     * a block with a value, or a symbol, which becomes its block. `nil`, an array, a hash, `self`, a
+     * regular expression and a constant have no block: put in the input, they were lost, and
+     * `@s == nil` came back as `@s == 0` (issue #4739).
+     * @param {*} value - A receiver or an argument.
+     * @returns {boolean} true for a value that can be compared.
+     */
+    _isComparable(value) {
+        return this._isNumberOrStringOrBlock(value) || (Boolean(this._isPrimitive(value)) && value.type === 'sym');
+    },
+
     isColorOrBlock(colorOrBlock) {
         return this._isColorOrBlock(colorOrBlock);
     },
