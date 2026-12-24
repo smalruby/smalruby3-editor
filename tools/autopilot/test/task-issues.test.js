@@ -360,7 +360,9 @@ test('結果のコメントから、前回の結果を読み戻せる（要約�
  */
 function shownInFence(comment) {
     const lines = comment.split('\n');
-    const head = lines.indexOf('**これから行うこと**（この Issue の本文のとおり）');
+    // GitHub のコードブロックは折り返さない。はみ出した続きに気づけるよう、見出しで横に送ることを伝える
+    const head = lines.indexOf('**これから行うこと**（この Issue の本文のとおり。長い行は、横に送って最後まで読んでください）');
+    assert.ok(head > 0, '見出しが無い');
     const open = /^(`{3,})$/.exec(lines[head + 2]);
     assert.ok(open, `囲みで始まらない: ${lines[head + 2]}`);
     const isClose = (l) => { const c = /^ {0,3}(`{3,})[ \t]*$/.exec(l); return Boolean(c) && c[1].length >= open[1].length; };
