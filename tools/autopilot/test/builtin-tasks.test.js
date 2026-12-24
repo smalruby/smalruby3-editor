@@ -71,6 +71,22 @@ test('手で行う手順: judgment-check は、再開のあとにもう一度聞
     assert.match(manualOf('judgment-check'), /再開.*もう一度聞/);
 });
 
+test('手で行う手順: 途中で終わったときも書き、書く先は作った Issue ではなくこのタスクの Issue だと分かる（5 つとも）', () => {
+    for (const b of B.BUILTIN_CATALOG) {
+        const last = (manualOf(b.name).match(/^\d+\. .*$/gm) || []).pop();
+        assert.match(last, /することが無かったときも/, b.name);
+        assert.match(last, /この手順が書いてある Issue/, b.name);
+    }
+});
+
+test('手で行う手順: weekly-x-post は、再開のあとに投稿済みの週の Issue が作られることがあると伝える', () => {
+    assert.match(manualOf('weekly-x-post'), /再開.*同じ週の Issue.*投稿せずに/);
+});
+
+test('手で行う手順: recheck は、PR が開いている Issue を daemon と同じく Blocked に戻す（Sprint Backlog は PR を作り直す）', () => {
+    assert.match(manualOf('recheck'), /PR が開いている.*Blocked/);
+});
+
 test('pickBuiltinTaskIssue: Bot が作った、同じ組みこみのもの。担当ごとのものは担当も見る', () => {
     const line = (name, who) => B.renderBuiltinTaskIssue(name, { assignee: who }).body.split('\n')[0];
     const issues = [

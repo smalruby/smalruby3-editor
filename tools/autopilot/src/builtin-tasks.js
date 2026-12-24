@@ -30,7 +30,7 @@ const NOT_MIGRATED = Object.freeze({
 const NEW_ISSUE_STEPS = '作った Issue に担当と `🙋 HITL` を付け、Project に入れて Status を Backlog、Kind を Issue にする。';
 
 /** 5 つに共通の、手で行う手順の最後の行。だれがいつ行ったかを、あとから分かるようにする（#4818） */
-const RECORD_RESULT_STEP = '行ったら、日付と結果（作った・直したものがあれば、その番号も）を、この Issue にコメントする。';
+const RECORD_RESULT_STEP = '行ったら（することが無かったときも）、日付と結果（作った・直したものがあれば、その番号も）を、この Issue にコメントする（作った Issue ではなく、この手順が書いてある Issue）。';
 
 /**
  * 「SEO の月次」の題と本文を出すコマンド。先月の Issue が無い最初の月でも作れるよう、daemon と同じ関数を使う（#4818）。
@@ -86,6 +86,7 @@ const BUILTIN_CATALOG = Object.freeze([
             'GitHub で `is:pr is:merged base:develop merged:<先週の月曜>..<先週の日曜>` を検索し、レッスン・クラス管理・標準課題・エディタの、使う人に見える変更を選ぶ。',
             '先に「授業で使う基本の画面と使い心地は変えていません」と書き、選んだ変更を 140 字ほどのです・ますの文にする。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch の名前は使わない。',
             '画像を 1 枚選んで投稿する（決まりは `docs/autopilot/learnings-and-tasks.md` の「今週のスモウルビー」）。',
+            '手で投稿した週は、その週の Issue が無い。週の途中で autopilot を再開すると、同じ週の Issue が作られることがある。そのときは、投稿せずに閉じる。',
         ],
     },
     {
@@ -95,7 +96,7 @@ const BUILTIN_CATALOG = Object.freeze([
         manual: [
             'GitHub で `is:issue is:open "autopilot-recheck" in:body` を検索し、Status が Icebox・Backlog で担当が自分のものを見る。',
             '本文の確かめ直す日か、Bot の最後の「確かめ直し」のコメントの次の日が、今日までに来ているものについて、`autopilot-recheck-what` に書いた条件を自分で確かめる。',
-            '進められるなら Status を Sprint Backlog に動かす。まだなら、本文の確かめ直す日を先の日に書きかえる。',
+            '進められるなら Status を Sprint Backlog に動かし、AI Status を空にする。その Issue の PR が開いているときは、Sprint Backlog ではなく Blocked にする（Sprint Backlog にすると、PR を作り直し始める）。まだなら、本文の確かめ直す日を先の日に書きかえる。',
         ],
     },
 ]);
