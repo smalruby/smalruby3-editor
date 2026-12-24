@@ -179,7 +179,7 @@ import {
     loadRunCountsShown,
     saveRunCountsShown,
 } from './ruby-tab/dncl-run-counts';
-import { isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
+import { isGlowingRunGone, isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
 import { DnclRuntimeWarnings } from './ruby-tab/dncl-runtime-warnings';
 import {
     registerCustomPasteAction,
@@ -734,7 +734,8 @@ const RubyTab = (props) => {
 
     const handleScriptGlowOff = useCallback((data) => {
         if (runningBlockIdRef.current === data.id) {
-            setRunningBlockId(null);
+            // The ref is the id last rendered: keep a glow that has come on since (Issue #4803).
+            setRunningBlockId((id) => (id === data.id ? null : id));
             setExecutingLine(null);
             clearDecoration(executingLineDecorationRef.current);
             executingLineDecorationRef.current = null;
@@ -2048,8 +2049,11 @@ const RubyTab = (props) => {
                         stopJapaneseRun();
                         if (restartKoshien) vm.runtime.emit('KOSHIEN_RESTART_GAME');
                         const target = vm.editingTarget;
-                        japaneseRunRef.current = runScriptsInOrder(vm.runtime, allTopBlocks, (topBlockId) =>
-                            vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+                        japaneseRunRef.current = runScriptsInOrder(
+                            vm.runtime,
+                            allTopBlocks,
+                            (topBlockId) => vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+                            (topBlockId) => Boolean(target.blocks.getBlock(topBlockId)),
                         );
                         return;
                     }
@@ -2140,8 +2144,11 @@ const RubyTab = (props) => {
             );
         }
         stopJapaneseRun();
-        japaneseRunRef.current = runScriptsInOrder(vm.runtime, scripts, (topBlockId) =>
-            vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+        japaneseRunRef.current = runScriptsInOrder(
+            vm.runtime,
+            scripts,
+            (topBlockId) => vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+            (topBlockId) => Boolean(target.blocks.getBlock(topBlockId)),
         );
     };
     const runJapaneseBlocksRef = useRef(runJapaneseBlocks);
@@ -2503,6 +2510,20 @@ const RubyTab = (props) => {
         vm.runtime.on('PROJECT_LOADED', handleProjectLoaded);
         return () => vm.runtime.removeListener('PROJECT_LOADED', handleProjectLoaded);
     }, [vm]);
+
+    // A run can end without the SCRIPT_GLOW_OFF of its script (leaving the tab while it runs makes the
+    // blocks again): the button would say 「実行を停止」 on and never run the program (Issue #4803).
+    useEffect(() => {
+        const handleStep = () => {
+            const id = runningBlockIdRef.current;
+            // A new run (the green flag) has lit up its lines: its own glow takes the button over.
+            const japaneseRun = japaneseRunRef.current;
+            if (japaneseRun && japaneseRun.isRunning() && japaneseRun.current() !== id) return;
+            if (id && isGlowingRunGone(vm.runtime.threads, id)) handleScriptGlowOff({ id });
+        };
+        vm.runtime.on('BEFORE_STEP', handleStep);
+        return () => vm.runtime.removeListener('BEFORE_STEP', handleStep);
+    }, [vm, handleScriptGlowOff]);
 
     // Running anything while the Japanese tab is open makes the visit one that keeps the Japanese mode.
     useEffect(() => {

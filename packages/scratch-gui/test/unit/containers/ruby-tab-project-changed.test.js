@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import EventEmitter from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -19,8 +20,13 @@ jest.mock('@monaco-editor/react', () => {
 });
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => (C) => C);
 jest.mock('../../../src/containers/genai-concierge.jsx', () => () => null);
+// The props of the toolbar, such as whether its button stops the run (`isRunning`)
+let mockToolbarProps = null;
 jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => {
-    const Mock = () => null;
+    const Mock = (props) => {
+        mockToolbarProps = props;
+        return null;
+    };
     return { __esModule: true, default: Mock };
 });
 jest.mock('../../../src/components/auto-correct-modal/auto-correct-modal.jsx', () => {
@@ -268,5 +274,87 @@ describe('Ruby tab converts the edited Ruby before a key or a click (Issue #3043
         view.unmount();
 
         expect(vm.postIOData).not.toBe(gated);
+    });
+});
+
+// The button of the toolbar follows the glows, and the threads when a glow does not go off (Issue #4803).
+describe('Ruby tab run button', () => {
+    const mockStore = configureStore();
+    const target = {
+        blocks: { getTopLevelScript: (id) => ({ loop: 'main', body: 'method' })[id] || null },
+    };
+    const threadAt = (blockGlowInFrame) => ({ topBlock: 'main', blockGlowInFrame, status: 0, target });
+
+    const renderTab = () => {
+        const runtime = Object.assign(new EventEmitter(), { targets: [], threads: [] });
+        const vm = Object.assign(new EventEmitter(), { runtime, postIOData: jest.fn() });
+        const store = mockStore({
+            scratchGui: {
+                config: legacyConfig,
+                projectChanged: false,
+                editorTab: { activeTabIndex: 3 },
+                targets: { editingTarget: 'target-1' },
+                rubyCode: {
+                    target: { id: 'target-1', isStage: false },
+                    code: '',
+                    modified: false,
+                    errors: [],
+                    markers: [],
+                    fontSize: 16,
+                },
+                settings: { rubyVersion: '2' },
+                vm,
+                projectTitle: 'Test Project',
+                menus: {},
+                alerts: { alertsList: [] },
+                tutorialOnboarding: { rubyTabUsed: true },
+                koshienFile: { aiSaveStatus: null },
+                dnclMode: { dnclMode: false, exitDnclModeExternallyRequested: false },
+                lessonMode: lessonModeInitialState,
+            },
+            locales: { locale: 'en' },
+        });
+        render(
+            <Provider store={store}>
+                <IntlProvider locale="en">
+                    <ConnectedRubyTab targetCodeToBlocks={jest.fn()} vm={vm} />
+                </IntlProvider>
+            </Provider>,
+        );
+        return vm;
+    };
+
+    test('goes back to running when the run is gone with no SCRIPT_GLOW_OFF', () => {
+        const vm = renderTab();
+        vm.runtime.threads = [threadAt('loop')];
+        act(() => {
+            vm.emit('SCRIPT_GLOW_ON', { id: 'main' });
+        });
+        act(() => {
+            vm.runtime.emit('BEFORE_STEP');
+        });
+        expect(mockToolbarProps.isRunning).toBe(true);
+
+        vm.runtime.threads = [];
+        act(() => {
+            vm.runtime.emit('BEFORE_STEP');
+        });
+        expect(mockToolbarProps.isRunning).toBe(false);
+    });
+
+    test('still stops the run when the next step comes before the new glow is rendered', () => {
+        const vm = renderTab();
+        vm.runtime.threads = [threadAt('body')];
+        act(() => {
+            vm.emit('SCRIPT_GLOW_ON', { id: 'method' });
+        });
+        // The method ends: the glow goes back to the script that called it. React renders later.
+        vm.runtime.threads = [threadAt('loop')];
+        act(() => {
+            vm.emit('SCRIPT_GLOW_OFF', { id: 'method' });
+            vm.emit('SCRIPT_GLOW_ON', { id: 'main' });
+            vm.runtime.emit('BEFORE_STEP');
+        });
+        expect(mockToolbarProps.isRunning).toBe(true);
     });
 });

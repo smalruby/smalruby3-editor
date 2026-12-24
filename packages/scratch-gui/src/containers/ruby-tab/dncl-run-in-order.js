@@ -20,15 +20,36 @@ const isScriptRunning = (threads, topBlockId) =>
     );
 
 /**
+ * Whether the run of a script that glowed is gone. SCRIPT_GLOW_OFF does not always come: making
+ * the blocks again (leaving the tab while the program runs) or switching the sprite makes the
+ * runtime forget the glow, and PROJECT_RUN_STOP does not come while an edge-activated hat is
+ * evaluated every frame. The threads tell it (Issue #4803).
+ * @param {Array<object>} threads - The threads of the runtime.
+ * @param {string} topBlockId - The id of the script that glowed.
+ * @returns {boolean} True when no thread of the script runs.
+ */
+const isGlowingRunGone = (threads, topBlockId) =>
+    !isScriptRunning(threads, topBlockId) &&
+    // A running stack put under another one glows by the id of that one.
+    !threads.some(
+        (thread) =>
+            thread.status !== THREAD_STATUS_DONE &&
+            !thread.isKilled &&
+            thread.target.blocks.getTopLevelScript(thread.blockGlowInFrame) === topBlockId,
+    );
+
+/**
  * Run the scripts one by one: the next one starts after the thread of the last one is done.
  * Stopping everything (the stop button, or the green flag that starts over) leaves the rest unstarted.
  * @param {object} runtime - The VM runtime.
  * @param {Array<string>} topBlockIds - The ids of the top blocks, in the order to run.
  * @param {function(string): void} start - Starts the thread of a script.
+ * @param {function(string): boolean} [exists] - Whether the blocks of a script are still there. A
+ *     script whose blocks are gone (made again since, or deleted) is passed over.
  * @returns {{stop: function(): void, isRunning: function(): boolean, current: function(): string}}
  *     The run, to stop the rest, and the script it has started last.
  */
-const runScriptsInOrder = (runtime, topBlockIds, start) => {
+const runScriptsInOrder = (runtime, topBlockIds, start, exists = () => true) => {
     let index = -1;
     let running = true;
     let startNext = null;
@@ -43,7 +64,9 @@ const runScriptsInOrder = (runtime, topBlockIds, start) => {
         runtime.removeListener(PROJECT_STOP_ALL, stop);
     };
     startNext = () => {
-        index += 1;
+        do {
+            index += 1;
+        } while (index < topBlockIds.length && !exists(topBlockIds[index]));
         if (index >= topBlockIds.length) {
             stop();
             return;
@@ -80,4 +103,4 @@ const stopFromToolbar = (runtime, target, topBlockId, { wholeProgram }) => {
     if (!othersRun) runtime.stopForTarget(target);
 };
 
-export { isScriptRunning, runScriptsInOrder, stopFromToolbar };
+export { isGlowingRunGone, isScriptRunning, runScriptsInOrder, stopFromToolbar };
