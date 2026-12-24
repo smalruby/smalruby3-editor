@@ -29,6 +29,15 @@ const NOT_MIGRATED = Object.freeze({
 
 const NEW_ISSUE_STEPS = '作った Issue に担当と `🙋 HITL` を付け、Project に入れて Status を Backlog、Kind を Issue にする。';
 
+/** 5 つに共通の、手で行う手順の最後の行。だれがいつ行ったかを、あとから分かるようにする（#4818） */
+const RECORD_RESULT_STEP = '行ったら（することが無かったときも）、日付と結果（作った・直したものがあれば、その番号も）を、この Issue にコメントする（作った Issue ではなく、この手順が書いてある Issue）。';
+
+/**
+ * 「SEO の月次」の題と本文を出すコマンド。先月の Issue が無い最初の月でも作れるよう、daemon と同じ関数を使う（#4818）。
+ * 本文のインラインコードに入れるので、バッククォートと `'` を中で使わない
+ */
+const SEO_ISSUE_COMMAND = `node -e 'const i = require("./tools/autopilot/src/seo-monthly").renderSeoMonthlyIssue("YYYY-MM"); console.log(i.title + "\\n\\n" + i.body)'`;
+
 /**
  * 組みこみのタスク。`scope` は Issue をいくつ持つか:
  *  - `assignee`: 担当（daemon）ごとに 1 つ。自分の環境の鍵・台帳・担当の Issue だけを見るもの
@@ -53,6 +62,7 @@ const BUILTIN_CATALOG = Object.freeze([
             '`tools/autopilot/bin/autopilot-judgment count` を流し、`due` に出た鍵（たまったもの）を見る。空なら終わり。',
             '`tmp/autopilot-judgments.jsonl` の、その鍵の行（`title`・`chosen`・`alternatives`）を読み、AI の判断で合っているか、人間ならどう選ぶかを決める。',
             '決めたことを `docs/autopilot/judgment-persona.md` に「次からはこう考える」の形で書き足し、develop 宛ての PR にする。',
+            '手で行うと、聞いた印は台帳に残らない。autopilot を再開したあとに、同じことをもう一度聞かれることがある。そのときは、同じ答えを選ぶ。',
         ],
     },
     {
@@ -61,7 +71,9 @@ const BUILTIN_CATALOG = Object.freeze([
         what: 'その月の「SEO の月次」の人間待ちの Issue を作る。その月の Issue がもうあれば（閉じていても）作らない。',
         manual: [
             '題「chore(seo): SEO の月次（YYYY-MM）」で、その月の Issue を閉じたものも含めて探す。あれば終わり。',
-            '先月の「SEO の月次」の Issue の本文を写し、月と「先月の月次」の番号を直して、同じ形の題で作る（1 行目の目印の `month=` も直す）。',
+            `リポジトリの直下で \`${SEO_ISSUE_COMMAND}\` を流す（\`YYYY-MM\` はその月）。1 行目が題、空行のあとが本文。`,
+            '先月の「SEO の月次」の Issue があれば、本文の「読む」の「先月の月次の Issue は見つかりませんでした」の行に、その番号を書く。無ければ（最初の月など）そのままでよい。',
+            'その題と本文で、コンテナの `bin/bot-gh issue create` で Issue を作る。人間の名義で作ると autopilot が見つけられず、再開したあとに同じ月の Issue をもう 1 つ作ることがある。',
             NEW_ISSUE_STEPS,
         ],
     },
@@ -74,6 +86,7 @@ const BUILTIN_CATALOG = Object.freeze([
             'GitHub で `is:pr is:merged base:develop merged:<先週の月曜>..<先週の日曜>` を検索し、レッスン・クラス管理・標準課題・エディタの、使う人に見える変更を選ぶ。',
             '先に「授業で使う基本の画面と使い心地は変えていません」と書き、選んだ変更を 140 字ほどのです・ますの文にする。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch の名前は使わない。',
             '画像を 1 枚選んで投稿する（決まりは `docs/autopilot/learnings-and-tasks.md` の「今週のスモウルビー」）。',
+            '手で投稿した週は、その週の Issue が無い。週の途中で autopilot を再開すると、同じ週の Issue が作られることがある。そのときは、投稿せずに閉じる。',
         ],
     },
     {
@@ -83,7 +96,7 @@ const BUILTIN_CATALOG = Object.freeze([
         manual: [
             'GitHub で `is:issue is:open "autopilot-recheck" in:body` を検索し、Status が Icebox・Backlog で担当が自分のものを見る。',
             '本文の確かめ直す日か、Bot の最後の「確かめ直し」のコメントの次の日が、今日までに来ているものについて、`autopilot-recheck-what` に書いた条件を自分で確かめる。',
-            '進められるなら Status を Sprint Backlog に動かす。まだなら、本文の確かめ直す日を先の日に書きかえる。',
+            '進められるなら Status を Sprint Backlog に動かし、AI Status を空にする。その Issue の PR が開いているときは、Sprint Backlog ではなく Blocked にする（Sprint Backlog にすると、PR を作り直し始める）。まだなら、本文の確かめ直す日を先の日に書きかえる。',
         ],
     },
 ]);
@@ -127,7 +140,7 @@ function renderBuiltinTaskIssue(name, o = {}) {
         '',
         'autopilot を止めているときは、予定の日に次の手順で同じことができます。',
         '',
-        ...b.manual.map((line, i) => `${i + 1}. ${line}`),
+        ...[...b.manual, RECORD_RESULT_STEP].map((line, i) => `${i + 1}. ${line}`),
         '',
         '説明の正は `docs/autopilot/learnings-and-tasks.md` の「組みこみのタスク」。',
     ].join('\n');
