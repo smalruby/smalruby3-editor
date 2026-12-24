@@ -8,13 +8,15 @@ develop へのマージは、CI/CD（`.github/workflows/ci-cd.yml` の `build-an
 
 - 授業の時間は repo の Variables の **`CLASS_HOURS`**（既定 `mon-fri 08:00-17:00`・日本時間）の 1 か所だけで決める。
   祝日も平日として扱う（出さない側）。お昼の休みに出す窓は無い。
-- エディタ（`build-and-deploy`）は、本番へ上げる直前に時刻を見て、授業の時間なら上げない。毎時の定期実行が、
-  授業の時間の外に develop の最新を出す。
-- メッシュ（`infra/smalruby-mesh-v2`）と配信（`infra/smalruby-web-hosting`）の prod も、授業の時間には出さない
+- エディタ（`build-and-deploy`）は、本番へ上げる直前に時刻を見て、授業の時間なら上げない。定期実行が、
+  授業の時間の外に develop の最新を出す（1 時間に 4 回頼んでいるが、GitHub が間引くので、17:00 から数時間遅れることがある。
+  急ぐときは、人間が `CI/CD` を develop で手動で起動し、`preview_only` を外す）。
+- 授業で使う infra（`smalruby-mesh-v2`・`smalruby-web-hosting`・`smalruby-classroom`・`smalruby-api`・`smalruby-rubytee-relay`。
+  正は `scripts/release-gate.mjs` の `PROTECTED_INFRA_DIRS`）の prod も、授業の時間には出さない
   （Deploy Infra。PR に `⏳ prod-after-school` が付き、🧱 infra の Issue は出るまで閉じない）。
 - 急ぎの直しは、人間が手動の起動で授業の時間でも出せる（エディタは `CI/CD` の `deploy_during_class_hours`、
   infra は `allow_risky_prod`）。Bot は workflow_dispatch ができないので、AI は頼むだけ。
-- そのため、**develop へのマージはいつでもよい**（下の「メッシュ」を除く）。topic ブランチへのマージも時間を問わない
+- そのため、**develop へのマージはいつでもよい**（メッシュも同じ）。topic ブランチへのマージも時間を問わない
   （`.claude/rules/topic-branches.md`）。
 
 ## リリースの分類（頼むときに添える）
@@ -25,8 +27,8 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
 | 分類 | 中身 | ラベル | 本番へ出る時 |
 |---|---|---|---|
 | A いつでも可 | 本番へ出ない（`ci-cd.yml` の `paths-ignore` だけ） | `🕘 release: anytime` | 出ない |
-| B infra だけ | メッシュ・配信を含まない infra | `🕘 release: anytime` | マージのあとすぐ（Deploy Infra） |
-| B infra だけ（メッシュ・配信） | `infra/smalruby-mesh-v2/**`・`infra/smalruby-web-hosting/**` を含む | `🏫 release: after-school` | 授業の時間の外 |
+| B infra だけ | 授業で使う infra を含まない（`smalruby-bug-report`・`smalruby-admin` など） | `🕘 release: anytime` | マージのあとすぐ（Deploy Infra） |
+| B infra だけ（授業で使う infra） | 上の 5 つのどれかを含む | `🏫 release: after-school` | 授業の時間の外 |
 | C エディタが変わる | 上のどれでもない（利用者に「新しいスモウルビーがあります」が出る） | `🏫 release: after-school` | 授業の時間の外 |
 
 - セッションの AI・autopilot が人間に develop へのマージを頼むときは、**分類（A / B / C）と、授業の時間に出さないもの
@@ -55,9 +57,7 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
 
 - メッシュ（scratch-vm の `scratch3_mesh_v2`・GUI のメッシュの画面）に関わるものは、優先度を高くする。
 - 直しは慎重に行い、デグレが 0 であることと実際に動くことを確かめる（`.claude/rules/scratch-gui/mesh.md` のデグレ確認手順）。
-- **平日の日中（8:00〜19:00）は develop へマージしない**。休日か、平日の 19:00〜翌 8:00 にする。
-  デプロイの側の Gate があっても念のために残す（出た直後の不具合に、授業の前に気づいて直せるように）。
-  autopilot の「GitHub で Approve してマージする」も、この時間はメッシュに関わる変更を断る（`developMergeWindow`）。
+- マージの時間の決まりは無い。ほかの変更と同じく、デプロイの側の Gate が授業の時間には出さない。
 - なぜ: メッシュは授業で使う最も大事な機能。
 
 ## EPIC は人間のレビューのあとで

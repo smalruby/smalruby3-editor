@@ -395,7 +395,7 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
                 pr = await io.getEpicMergeFacts(cfg.repo, marker.pr, readTok);
             }
             const readiness = releaseMergeReadiness({ comments, prFeedback, unknownFeedback });
-            plan = planReleaseMerge({ readiness, pr, nowMs: (ctx.now || Date.now)(), epic: issue });
+            plan = planReleaseMerge({ readiness, pr, epic: issue });
         } catch (e) {
             const error = sanitizeForSurface(e.message);
             log(`#${issue}: release merge check failed: ${error}`);
