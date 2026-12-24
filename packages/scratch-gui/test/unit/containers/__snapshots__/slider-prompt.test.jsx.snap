@@ -40,7 +40,11 @@ exports[`Slider Prompt Container matches snapshot 1`] = `
             <div
               class=""
             >
-              Change slider range
+              <span
+                class="title"
+              >
+                Change slider range
+              </span>
             </div>
             <div
               class=""

@@ -470,11 +470,21 @@
 /*
  * モーダルヘッダーを box_box のスクロール内で上部に sticky 固定する。
  * 本文がスクロールしてもタイトルや戻る/×ボタンが常に見えるようにする。
+ *
+ * ヘッダーの中の項目（.header-item-title など）は外す。クラスの名前が modal_header で始まるので、
+ * 外さないと見出しの箱にも z-index が付き、その下になった「もどる」が押せなくなる。
  */
-:global(body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header']) {
+:global(
+    body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header']:not([class*='modal_header-item'])
+) {
     position: sticky !important;
     top: 0 !important;
     z-index: 1 !important;
+    flex-shrink: 0 !important;
+}
+
+/* ヘッダーの中の項目は、重なりの順を変えずに、縮まないことだけをそろえる */
+:global(body.smalruby-mobile-mode [class*='modal_modal-content'] [class*='modal_header-item']) {
     flex-shrink: 0 !important;
 }
 

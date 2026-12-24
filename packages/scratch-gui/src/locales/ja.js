@@ -20,6 +20,8 @@ export default {
     'gui.computerFile.overwriteCancel': 'キャンセル',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200B指定範囲を\u200B変更',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchから読み込む',
@@ -1521,7 +1523,8 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルを設定しました。',
     'gui.alerts.thumbnailError': 'サムネイルを設定できませんでした。あとでもう一度お試しください。',
 
-    'gui.koshienTestModal.title': 'スモウルビー甲子園のAIを試す',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200B甲子園の\u200BAIを試す',
     'gui.koshienTestModal.tooLong':
         'このAIは大きすぎて、URLでビューアに渡せません。Ruby（.rb）ファイルとして保存し、ビューアから読み込んで試してください。',
     'gui.koshienTestModal.downloadAi': 'AIをファイルに保存',

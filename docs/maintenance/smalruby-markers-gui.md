@@ -167,6 +167,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真で範囲の選択肢を出すとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（メッセージは全体のまま。日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/slider-prompt.jsx` | IME composition guard | スライダー範囲設定で IME 変換確定の Enter が OK にならないようにする (issue #1167) |
+| `src/components/slider-prompt/slider-prompt.jsx` / `slider-prompt.css` / `test/unit/containers/slider-prompt.test.jsx` | slider title wrap | スライダーの範囲の画面の長い見出し（ひらがな）を、閉じるボタンの手前で折り返す。`headerTitle` で見出しを包み（`.title`）、`contentLabel` から折り返しの目印（U+200B）を外す（`docs/design-system/components/modal.md` の「長い見出し」） |
 | `src/containers/list-monitor.jsx` | IME composition guard | ステージ上のリスト編集で IME 変換確定の Enter が新規項目挿入にならないようにする (issue #1167) |
 | `src/components/prompt/prompt.jsx` | upstream warning fixes | `Modal` に必須の `id`（`prompt`）を渡す。upstream は渡しておらず prop type 警告が出る (issue #1499) |
 | `src/components/record-modal/record-modal.jsx` | upstream warning fixes | `Modal` に必須の `id`（`recordModal`）を渡す (issue #1499) |

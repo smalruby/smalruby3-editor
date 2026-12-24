@@ -7,17 +7,22 @@
     margin: max(1rem, calc(50vh - 18rem)) auto;
 }
 
-/* 縦の細いスマホでは、見出しを閉じるボタン（×）の手前で折り返す。共有のモーダルの見出しは折り返さず、
-   × の下へのびるため。見出しは中央に置くので、× の幅・余白・画面の枠（4.125rem）を左右の両方で空ける。
+/* 見出しは、閉じるボタン（×）の手前で折り返す。共有のモーダルの見出しは折り返さず、× の下へのびるため。
+   見出しは中央に置くので、× の幅・余白・画面の枠（3.25rem）を左右の両方で空ける。
    日本語は語の途中で切らず、翻訳に入れた折り返しの目印（U+200B）で折り返す。それでも入らない幅だけ途中で切る */
+.title {
+    max-width: calc($size-dialog-width - 6.5rem);
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* 縦の細いスマホでは、画面の幅に合わせる（左右に 4.125rem ずつ） */
 @media (max-width: 743px) {
     .title {
         max-width: calc(100vw - 8.25rem);
-        line-height: 1.25;
-        text-align: center;
-        text-wrap: balance;
-        word-break: keep-all;
-        overflow-wrap: anywhere;
     }
 }
 

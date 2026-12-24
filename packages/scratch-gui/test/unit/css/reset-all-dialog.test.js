@@ -24,16 +24,22 @@ const titleRules = () => {
 };
 
 describe('the title of the reset dialog', () => {
-    test('is limited to the space beside the close button on a phone, so it wraps', () => {
+    test('is limited to the space beside the close button of the dialog', () => {
         const [rule] = titleRules();
-        expect(rule.declarations['max-width']).toMatch(/^calc\(100vw - [\d.]+rem\)$/);
-        // Both sides of the centered title: the close button (28px), its ring (2px), the padding (16px),
-        // and the frame around the dialog (20px) when a phone shows the PC screen.
-        const rem = Number(rule.declarations['max-width'].match(/([\d.]+)rem/)[1]);
-        expect(rem * 16).toBeGreaterThanOrEqual(2 * (28 + 2 + 16 + 20));
+        expect(rule.media).toBeNull();
+        const [, rem] = rule.declarations['max-width'].match(/^calc\(\$size-dialog-width - ([\d.]+)rem\)$/);
+        // Both sides of the centered title: the close button (28px), its ring (2px), the padding (16px)
+        // and the border of the dialog (4px).
+        expect(Number(rem) * 16).toBeGreaterThanOrEqual(2 * (28 + 2 + 16 + 4));
+        expect(rule.declarations['word-break']).toBe('keep-all');
     });
 
-    test('is changed only on a phone held upright (the PC and a phone held sideways stay as they were)', () => {
-        expect(titleRules().map(({ media }) => media)).toEqual(['(max-width: 743px)']);
+    test('is limited to the width of the screen on a phone held upright', () => {
+        const rule = titleRules()[1];
+        expect(rule.media).toBe('(max-width: 743px)');
+        expect(rule.declarations['max-width']).toMatch(/^calc\(100vw - [\d.]+rem\)$/);
+        // The frame around the dialog (20px) is added when a phone shows the PC screen.
+        const rem = Number(rule.declarations['max-width'].match(/([\d.]+)rem/)[1]);
+        expect(rem * 16).toBeGreaterThanOrEqual(2 * (28 + 2 + 16 + 20));
     });
 });
