@@ -28,6 +28,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-step-band.jsx ← 生徒の画面の上の進む順の帯（① 参加〜⑤ 提出・済み/いま/まだ）
 │   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先への退室依頼）EPIC #2704
 │   │   │   │   ├── student-reflection.jsx ← 生徒の「ふりかえり」（自分の作品を第 1 時から 1 枚ずつ見る）#3816
+│   │   │   │   ├── student-reflection-program.jsx ← ふりかえりのプログラムの画像と枠（全部見える大きさ・入らなければ枠の中でスクロール）#4819
 │   │   │   │   ├── student-main-button.jsx ← 生徒の画面の主ボタン（大きい青・説明の小さい字つき・画面に 1 つ）
 │   │   │   │   ├── student-text-link.jsx ← 生徒の画面の小さな文字のリンク（主ボタン以外の操作）
 │   │   │   │   ├── student-screen-parts.css ← 上の 3 つの部品のスタイル
@@ -139,7 +140,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-evaluation/ ← sb3-analyzer（静的解析）+ evaluation-utils（総合評価/CSV）+ robot-humanize（ロボットのブロックを日本語に）+ starter-diff（スターターに足したスクリプト）+ grouping（まとまり分け・代表・少ないブロック）+ overall-grade（重み付きの総合評価）+ overall-view（総合評価の画面の表と書き出しの可否）+ grading-csv（採点の CSV の行）+ grading-ai（［基準］のタブの AI の依頼・送る観点・小手順の状態・保存する基準・同じまとまりの直しの計画・例の無い評価） + grade-distribution（課題ごとの評価の分布と目安 `GRADE_TARGETS`）+ overall-chart（総合評価のグラフの帯・点の位置・区切りの線の動かし方） + grade-consistency（全員の採点の形の署名・まとまりの間の例の引き継ぎ・同じ形で評価が違う作品の照合）+ shape-tags（作品の形の札・形ごとのまとめ）
 │   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)。課題を移るときの依頼は `joinCode` の代わりに `toClassroomId`
 │   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・今日 → 過ぎた課題の新しい順 → これからの課題の並び・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
-│   │   │   ├── classroom-reflection.js ← 生徒の「ふりかえり」の判断（出す回と並び・プログラムの画像・説明の 1 行目。純粋）#3816
+│   │   │   ├── classroom-reflection.js ← 生徒の「ふりかえり」の判断（出す回と並び・プログラムの画像と大きさ・説明の 1 行目。純粋）#3816
 │   │   │   ├── classroom-student-view-memory.js ← 生徒のモーダルが閉じられずに作り直されたとき（画面の大きさの変更）に、課題の一覧とふりかえりの続きから出す覚え #4271
 │   │   │   ├── classroom-today-assignment.js ← 先生の 📌（今日の課題）と［いまの様子］の判断（決めた課題が有効か・ストリームのカードの課題・「いま N 人」・座席の格子・凡例の色・［授業］で行を開かずに数を読む課題。純粋）EPIC #2704
 │   │   │   ├── classroom-today-lesson.js ← ストリームの「今日の授業」のカードに出す課題（C1〜C6・`suggestTodayLesson`）・授業日の変わり方・投稿済みか・投稿のトピック（`todayLessonTopicName`・`todayLessonTopicApplied`）（純粋）#3815

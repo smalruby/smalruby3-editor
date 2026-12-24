@@ -6,10 +6,15 @@
  * 返却なら先生のコメント）を読み、第 1 時から 1 枚ずつ見せる。自分の作品だけで、見るだけ（文を書く欄は無い）。
  * 画面の決まりは docs/classroom/ui-ux.md の「ふりかえり」。
  */
+import { DEFAULT_EXPORT_SCALE, MAX_EXPORT_DIMENSION, MAX_EXPORT_PIXELS } from './blocks-screenshot.js';
 import { plainAssignmentLine } from './classroom-assignment-text.js';
 import { lessonDateLabel } from './classroom-class-assignments.js';
 import { isLessonDateUndecided, lessonDateKey, localDateKey } from './classroom-class-list-summary.js';
 import { compareLessonOrder } from './classroom-group-utils.js';
+
+// ブロックの文字の大きさ（1 倍で 12pt = 16px）と、縮めてよい下限（#4819）
+const BLOCK_TEXT_PX = 16;
+const MIN_BLOCK_TEXT_PX = 9;
 
 const STATUSES = ['todo', 'inProgress', 'submitted', 'returned'];
 
@@ -151,6 +156,43 @@ const reflectionProgramImages = (submission) => {
 };
 
 /**
+ * プログラムの画像の倍率（1 倍のブロックに対して）。ふつうは 2 倍で書き出してある。
+ * とても大きいプログラムは canvas の上限に収まるように倍率を下げてあり（`clampExportScale`・1〜2 倍）、画像からは
+ * 何倍かが分からない。上限いっぱいの画像は 1 倍とみて、文字を読める大きさより小さくしない。
+ * @param {number} width - 画像の幅（px）
+ * @param {number} height - 画像の高さ（px）
+ * @returns {number} 倍率
+ */
+const exportScaleOf = (width, height) => {
+    // 書き出しのときの端数（1 辺で数 px）の分だけ、上限より少し下から「上限いっぱい」とみる
+    const atLimit =
+        Math.max(width, height) >= MAX_EXPORT_DIMENSION * 0.99 || width * height >= MAX_EXPORT_PIXELS * 0.99;
+    return atLimit ? 1 : DEFAULT_EXPORT_SCALE;
+};
+
+/**
+ * プログラムの画像を出す幅（#4819）。高さは縦横比のまま。
+ * 1 倍（エディタのブロックのもとの大きさ）を上限に、枠に全部入るまで縮める。縮めるのはブロックの文字が
+ * 9px になるまでで、それでも入らないプログラムは枠の中でスクロールする。
+ * @param {object} sizes - 大きさ（px）
+ * @param {number} sizes.naturalWidth - 画像の幅
+ * @param {number} sizes.naturalHeight - 画像の高さ
+ * @param {number} sizes.frameWidth - 枠の内側の幅（スクロールバーを引かない）
+ * @param {number} sizes.frameHeight - 枠の内側の高さ（同じ）
+ * @returns {?number} 幅（px）。大きさがまだ分からなければ null
+ */
+const reflectionProgramWidth = ({ naturalWidth, naturalHeight, frameWidth, frameHeight }) => {
+    if (!(naturalWidth > 0 && naturalHeight > 0 && frameWidth > 0 && frameHeight > 0)) return null;
+    const exportScale = exportScaleOf(naturalWidth, naturalHeight);
+    const width = naturalWidth / exportScale;
+    const height = naturalHeight / exportScale;
+    const fit = Math.min(1, frameWidth / width, frameHeight / height);
+    const readable = MIN_BLOCK_TEXT_PX / BLOCK_TEXT_PX;
+    // 全部入るときは端数を切り捨てて（スクロールバーを出さない）、下限のときは切り上げる（9px を割らない）
+    return fit > readable ? Math.floor(width * fit) : Math.ceil(width * readable);
+};
+
+/**
  * 説明の 1 行目（空の行は飛ばす）。強調の印（`*めあて*`）は外す。
  * 課題名と同じ行も飛ばす: 標準課題のページは 1 行目が課題名（2 行目がめあて）なので、すぐ上の課題名と同じ文が
  * 2 回並び、何の課題だったかの手がかりにならないため（#4436）。
@@ -184,6 +226,7 @@ export {
     reflectionErrorState,
     reflectionOrdinalMark,
     reflectionProgramImages,
+    reflectionProgramWidth,
     reflectionSlidesOf,
     reflectionThumbLabel,
     reflectionThumbLabels,

@@ -6,6 +6,9 @@
  *   - ［次へ］と下の小さな画像の列の下端がビューポートの中か
  *   - ステージの画像（未提出は「未提出」の枠）の高さが 140px 以上か（844x390 の返却の回でも・#4102）
  *   - 課題の説明の 1 行目（#4436）が見えていて、1 行に収まり、ほかの見出しと重ならないか。説明の無い回（未提出の回）では出ないか
+ *   - プログラムの画像（#4819）が、もとの大きさより大きくならず、文字が 9px 以上で、入るものは全部見え、
+ *     入らないもの（ブロック 20 個）だけ枠の中でスクロールするか。画像は、エディタでブロックを並べて実際に提出し、
+ *     アップロードされる画像（2 倍で書き出したもの）をそのまま使う（合成の画像では大きすぎることに気づけなかった）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -54,19 +57,11 @@ const DESCRIPTIONS = {
 const svg = (w, h, body) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}`;
 const stage = (color, label) =>
     svg(480, 360, `<rect width="480" height="360" fill="${color}"/><text x="240" y="190" font-size="48" text-anchor="middle" fill="white">${label}</text>`);
-// プログラムの画像は縦に長い（ブロックが多い）ことがある
-const program = (n) =>
-    svg(
-        520,
-        900,
-        `<rect width="520" height="900" fill="#f9f9f9"/>${Array.from(
-            { length: n },
-            (_, i) => `<rect x="20" y="${20 + i * 44}" width="${180 + (i % 4) * 60}" height="36" rx="6" fill="${['#ffbf00', '#4c97ff', '#ffab19', '#9966ff'][i % 4]}"/>`,
-        ).join('')}`,
-    );
+// 実際に提出して書き出したプログラムの画像（下の captureProgramImages が入れる）: ブロック 5 つ・1 つ・20 個
+const programs = {};
 const sub = (extra) => ({
     submittedAt: new Date().toISOString(),
-    screenshotUrls: [program(18), program(6)],
+    screenshotUrls: [programs.five, programs.one],
     screenshotLabels: ['ねこ', 'ゴール'],
     teacherComment: null,
     ...extra,
@@ -86,7 +81,7 @@ const CLASS_ASSIGNMENTS = {
         { classroomId: 'c6', name: 'ゲームを友だちと遊んで改良しよう', topic: TOPIC, sortDate: lessonDay(7), status: 'todo' },
     ],
 };
-const SUBMISSIONS = {
+const submissions = () => ({
     groupId: 'g1',
     className: LONG_CLASS,
     topics: [TOPIC],
@@ -98,10 +93,14 @@ const SUBMISSIONS = {
             a.classroomId === 'c2'
                 ? sub({ thumbnailUrl: stage('#4c97ff', '🐱 じこしょうかい'), teacherComment: LONG_COMMENT })
                 : a.classroomId === 'c3'
-                  ? sub({ thumbnailUrl: stage('#9966ff', '🐱 アニメ'), screenshotLabels: null })
+                  ? sub({
+                        thumbnailUrl: stage('#9966ff', '🐱 アニメ'),
+                        screenshotUrls: [programs.long],
+                        screenshotLabels: null,
+                    })
                   : null,
     })),
-};
+});
 
 const session = {
     role: 'student',
@@ -115,6 +114,97 @@ const session = {
     memberId: 'seat-07',
     sessionToken: 'stub',
     joinedAt: new Date().toISOString(),
+};
+
+/**
+ * エディタでスプライト 3 つにブロックを並べて提出し、アップロードされる画像を programs に入れる。
+ * @param {import('playwright').Browser} b - ブラウザ
+ */
+const captureProgramImages = async (b) => {
+    const ctx = await b.newContext({ viewport: { width: 1300, height: 600 } });
+    const page = await ctx.newPage();
+    const shots = [];
+    let labels = [];
+    await page.route('**/classrooms/verify-session', (r) =>
+        r.fulfill({ json: { valid: true, hasAssignment: false, submission: null } }),
+    );
+    await page.route('**/continuable-submissions', (r) => r.fulfill({ json: {} }));
+    await page.route('**/classrooms/c1/assignment', (r) => r.fulfill({ json: { assignment: null } }));
+    await page.route('**/lesson-progress', (r) => r.fulfill({ json: { challenges: {}, current: null, updatedAt: null } }));
+    await page.route('**/classrooms/c1/submissions', (r) => {
+        labels = r.request().postDataJSON().screenshotLabels;
+        return r.fulfill({
+            json: {
+                uploadUrl: 'https://upload.invalid/project',
+                thumbnailUploadUrl: 'https://upload.invalid/thumb',
+                screenshotUploadUrls: Array.from({ length: 10 }, (_, i) => `https://upload.invalid/shot${i}`),
+                submissionId: 'sub-1',
+                submittedAt: new Date().toISOString(),
+            },
+        });
+    });
+    await page.route('**/classrooms/c1/submissions/*/complete', (r) =>
+        r.fulfill({ json: { submissionId: 'sub-1', status: 'submitted', submittedAt: new Date().toISOString() } }),
+    );
+    await page.route('https://upload.invalid/**', (r) => {
+        const m = r.request().url().match(/shot(\d+)$/);
+        if (m && r.request().method() === 'PUT') {
+            shots[Number(m[1])] = `data:image/png;base64,${r.request().postDataBuffer().toString('base64')}`;
+        }
+        return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }, body: '' });
+    });
+    await page.addInitScript((s) => window.localStorage.setItem('smalruby:classroom', JSON.stringify(s)), session);
+    // window.smalruby は Ruby タブを開くとできる。画像はコードタブのブロックから書き出すので、もどしてから提出する
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&tab=ruby`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.smalruby && window.smalruby.vm.editingTarget, null, { timeout: 60000 });
+    await page.getByRole('tab').first().click();
+    await page.evaluate(async () => {
+        const vm = window.smalruby.vm;
+        const base = vm.runtime.targets.find((t) => !t.isStage);
+        await vm.duplicateSprite(base.id);
+        await vm.duplicateSprite(base.id);
+        const steps = [
+            ['motion_movesteps', { STEPS: ['math_number', 'NUM', '10'] }],
+            ['looks_sayforsecs', { MESSAGE: ['text', 'TEXT', 'こんにちは！'], SECS: ['math_number', 'NUM', '2'] }],
+            ['control_wait', { DURATION: ['math_positive_number', 'NUM', '1'] }],
+            ['motion_turnright', { DEGREES: ['math_number', 'NUM', '15'] }],
+        ];
+        const fill = (target, prefix, count) => {
+            for (let i = 0; i < count; i++) {
+                const id = `${prefix}${i}`;
+                const [opcode, args] = i === 0 ? ['event_whenflagclicked', {}] : steps[(i - 1) % steps.length];
+                const inputs = {};
+                for (const [name, [shadow, field, value]] of Object.entries(args)) {
+                    const sid = `${id}${name}`;
+                    inputs[name] = { name, block: sid, shadow: sid };
+                    target.blocks.createBlock({
+                        id: sid, opcode: shadow, inputs: {}, fields: { [field]: { name: field, value } },
+                        next: null, parent: id, topLevel: false, shadow: true,
+                    });
+                }
+                target.blocks.createBlock({
+                    id, opcode, inputs, fields: {}, shadow: false, topLevel: i === 0, x: 0, y: 0,
+                    next: i + 1 < count ? `${prefix}${i + 1}` : null, parent: i === 0 ? null : `${prefix}${i - 1}`,
+                });
+            }
+        };
+        const sprites = vm.runtime.targets.filter((t) => !t.isStage);
+        [['five', 5], ['one', 1], ['long', 20]].forEach(([name, count], i) => {
+            vm.renameSprite(sprites[i].id, name);
+            fill(sprites[i], name, count);
+        });
+        vm.emitWorkspaceUpdate();
+    });
+    await page.locator('[data-testid="classroom-menu-submit"]').click();
+    await page.locator('[data-testid="classroom-submit-confirm"]').click();
+    await page.locator('[data-testid="classroom-phase-submit-done"]').waitFor({ timeout: 60000 });
+    labels.forEach((name, i) => {
+        programs[name] = shots[i];
+    });
+    await ctx.close();
+    for (const name of ['five', 'one', 'long']) {
+        if (!programs[name]) throw new Error(`no program image was submitted for "${name}" (labels: ${labels})`);
+    }
 };
 
 const measure = (page) =>
@@ -163,6 +253,34 @@ const measure = (page) =>
         };
     });
 
+// プログラムの画像の大きさの決まり（#4819）。文字は 1 倍で 16px、画像は 2 倍で書き出してある
+const MIN_TEXT_PX = 9;
+const judgeProgram = async (page, name, wantScroll) => {
+    const m = await page.evaluate(() => {
+        const img = document.querySelector('[data-testid="reflection-program-image"]');
+        const frame = document.querySelector('[data-testid="reflection-program-frame"]');
+        return {
+            natural: [img.naturalWidth, img.naturalHeight],
+            shown: [img.offsetWidth, img.offsetHeight],
+            visible: getComputedStyle(img).visibility === 'visible',
+            frame: [frame.clientWidth, frame.clientHeight],
+            scroll: frame.scrollHeight > frame.clientHeight || frame.scrollWidth > frame.clientWidth,
+        };
+    });
+    const scale = (2 * m.shown[0]) / m.natural[0];
+    const text = 16 * scale;
+    const ok = m.visible && scale <= 1 && text >= MIN_TEXT_PX - 0.01 && (wantScroll === null || m.scroll === wantScroll) &&
+        // スクロールするのは、下限まで縮めても入らないときだけ
+        (!m.scroll || text < MIN_TEXT_PX + 0.1);
+    if (!ok) failed++;
+    const { width, height } = page.viewportSize();
+    console.log(
+        `${ok ? 'PASS' : 'FAIL'} ${width}x${height} program: ${name} — image ${m.natural.join('x')} shown ${m.shown.join('x')} ` +
+            `in ${m.frame.join('x')} text ${text.toFixed(1)}px scroll ${m.scroll} ` +
+            `visible height ${Math.min(100, Math.round((100 * m.frame[1]) / m.shown[1]))}%`,
+    );
+};
+
 let failed = 0;
 const judge = async (page, name, shot, docName, wantDescription) => {
     const m = await measure(page);
@@ -199,6 +317,7 @@ const judge = async (page, name, shot, docName, wantDescription) => {
 };
 
 const browser = await chromium.launch({ headless: HEADLESS });
+await captureProgramImages(browser);
 for (const viewport of VIEWPORTS) {
     const ctx = await browser.newContext({ viewport });
     const page = await ctx.newPage();
@@ -210,7 +329,7 @@ for (const viewport of VIEWPORTS) {
         r.fulfill({ json: { valid: true, hasAssignment: false, submission: null, todayAssignmentId: 'c4' } }),
     );
     await page.route('**/classrooms/c1/class-assignments', (r) => r.fulfill({ json: CLASS_ASSIGNMENTS }));
-    await page.route('**/classrooms/c1/my-class-submissions', (r) => r.fulfill({ json: SUBMISSIONS }));
+    await page.route('**/classrooms/c1/my-class-submissions', (r) => r.fulfill({ json: submissions() }));
     await page.addInitScript((s) => {
         if (window.sessionStorage.getItem('__seeded')) return;
         window.sessionStorage.setItem('__seeded', '1');
@@ -234,6 +353,7 @@ for (const viewport of VIEWPORTS) {
     await page.locator('[data-testid="reflection-stage-image"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png', 'めあて: 命令を上から順に');
+    await judgeProgram(page, '5 blocks', null);
     // 低い画面では、たたんだコメントを［全部見る］で開いても、画面の高さは変わらない（全文は画像の上に重ねる）
     // 長いコメントは低い画面（高さ 480px 以下）でたたんだ 1 行からはみ出すので、［全部見る］が出るはず（#4273）。
     // 出ないときは、はみ出しの判定が壊れているので落とす（下の開いたときの確認も飛ばさない）。
@@ -253,9 +373,11 @@ for (const viewport of VIEWPORTS) {
     await page.locator('[data-testid="reflection-sprite-1"]').click();
     await page.waitForTimeout(200);
     await judge(page, 'returned (second sprite)', 'returned-sprite', null, 'めあて: 命令を上から順に');
+    await judgeProgram(page, '1 block (second sprite)', false);
     await page.locator('[data-testid="reflection-next"]').click();
     await page.waitForTimeout(300);
     await judge(page, 'submitted (old submission without sprite names)', 'submitted', null, 'ずっと動くねこを作ろう');
+    await judgeProgram(page, '20 blocks', true);
     await page.locator('[data-testid="reflection-next"]').click();
     await page.waitForTimeout(300);
     await judge(page, 'not submitted', 'not-submitted', '0388-student-reflection-not-submitted.png', null);

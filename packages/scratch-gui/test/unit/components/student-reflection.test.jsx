@@ -119,6 +119,44 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-sprite-1')).toHaveAttribute('aria-pressed', 'true');
     });
 
+    // プログラムの画像の大きさ（#4819）。jsdom は画像を読まないので、枠と画像の大きさを決めて load を起こす。
+    describe('the size of the program image (#4819)', () => {
+        let offsetWidth;
+        let offsetHeight;
+        beforeEach(() => {
+            offsetWidth = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 442);
+            offsetHeight = jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => 190);
+        });
+        afterEach(() => {
+            offsetWidth.mockRestore();
+            offsetHeight.mockRestore();
+        });
+        const load = (naturalWidth, naturalHeight) => {
+            const img = screen.getByTestId('reflection-program-image');
+            Object.defineProperty(img, 'naturalWidth', { configurable: true, value: naturalWidth });
+            Object.defineProperty(img, 'naturalHeight', { configurable: true, value: naturalHeight });
+            fireEvent.load(img);
+            return img;
+        };
+
+        test('a small program is not stretched, and every sprite follows the same rule', () => {
+            renderScreen();
+            expect(load(240, 300)).toHaveStyle({ width: '120px' });
+            fireEvent.click(screen.getByTestId('reflection-sprite-1'));
+            // 前のスプライトの大きさを引き継がない
+            expect(screen.getByTestId('reflection-program-image').style.width).toBe('');
+            expect(load(700, 560)).toHaveStyle({ width: '237px' });
+        });
+
+        test('the image is hidden until its size is decided, but shows its alt text when it cannot be read', () => {
+            renderScreen();
+            const img = screen.getByTestId('reflection-program-image');
+            expect(img).toHaveAttribute('data-sized', 'false');
+            fireEvent.error(img);
+            expect(screen.getByTestId('reflection-program-image')).toHaveAttribute('data-sized', 'true');
+        });
+    });
+
     // 低い画面（844x390 など）では、コメントを 1 行にたたみ、［全部見る］で上に広げる（#4102）。
     // 開くボタンは CSS で低い画面だけに出す。状態は 1 枚を移ると、たたんだ形に戻す。
     // ボタンは、たたんだ行がはみ出したとき（scrollWidth > clientWidth）だけ出す（#4273）。

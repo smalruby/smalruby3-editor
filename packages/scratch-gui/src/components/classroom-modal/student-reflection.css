@@ -164,12 +164,18 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     overflow: auto;
     border: 1px solid #dfe3ec;
     border-radius: 8px;
-    background-color: #f9f9fb;
+    /* 画像の地の白と同じにする（枠より小さい画像の横に色の境目を出さない） */
+    background-color: $color-surface;
 }
 
+/* 幅は student-reflection-program.jsx が決める（#4819）: もとの大きさを上限に、枠に全部入るまで縮める。
+   文字が 9px になっても入らないプログラムだけ、枠の中でスクロールする */
 .program-image {
     display: block;
-    max-width: 100%;
+}
+
+.program-image[data-sized='false'] {
+    visibility: hidden;
 }
 
 .no-image {

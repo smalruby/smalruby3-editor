@@ -8,6 +8,7 @@ import {
     reflectionThumbLabels,
 } from '../../lib/classroom-reflection.js';
 import { StatusBadge } from './student-class-assignments.jsx';
+import StudentReflectionProgram from './student-reflection-program.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
@@ -341,16 +342,13 @@ const StudentReflection = ({
                                     )}
                                 </figcaption>
                                 {shownProgram ? (
-                                    <div className={styles.programFrame}>
-                                        <img
-                                            alt={intl.formatMessage(messages.programAlt, {
-                                                sprite: spriteName(shownProgram),
-                                            })}
-                                            className={styles.programImage}
-                                            data-testid="reflection-program-image"
-                                            src={shownProgram.src}
-                                        />
-                                    </div>
+                                    <StudentReflectionProgram
+                                        alt={intl.formatMessage(messages.programAlt, {
+                                            sprite: spriteName(shownProgram),
+                                        })}
+                                        key={shownProgram.src}
+                                        src={shownProgram.src}
+                                    />
                                 ) : (
                                     <div className={styles.noImage} />
                                 )}
