@@ -13,26 +13,6 @@
  */
 
 /**
- * develop へのマージの時間の決まり（純粋関数・#2544・`.claude/rules/merge-and-release.md`）。日本時間で見る。
- * - 平日の 12:50〜13:15 と 16:15〜翌 8:00 は時間の中。土日も時間の中（決まりは平日だけ）
- * - weekdayDaytime: 平日の 8:00〜19:00（授業のある日中）。メッシュに関わる変更はこの間はマージしない
- * 祝日は見ない（平日として扱う・安全側）。モニターにも埋め込むので外を参照しない。
- * @param {number} nowMs ms epoch
- * @returns {{inWindow:boolean, weekdayDaytime:boolean, note:string}}
- */
-function developMergeWindow(nowMs) {
-    if (!Number.isFinite(nowMs)) return { inWindow: true, weekdayDaytime: false, note: '' };
-    const jst = new Date(nowMs + 9 * 60 * 60 * 1000);
-    const day = jst.getUTCDay();
-    const m = jst.getUTCHours() * 60 + jst.getUTCMinutes();
-    if (day === 0 || day === 6) return { inWindow: true, weekdayDaytime: false, note: '' };
-    const weekdayDaytime = m >= 8 * 60 && m < 19 * 60;
-    if (m >= 12 * 60 + 50 && m <= 13 * 60 + 15) return { inWindow: true, weekdayDaytime, note: '' };
-    if (m >= 16 * 60 + 15 || m < 8 * 60) return { inWindow: true, weekdayDaytime, note: '' };
-    return { inWindow: false, weekdayDaytime, note: 'いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降にマージしてください' };
-}
-
-/**
  * 1 件の item で人間がすること（純粋関数）。kind は次のどれか:
  * check（確かめる）/ answer（答える）/ go（ゴーサイン）/ decompose（分解を始めるか決める）/
  * hand（人間の作業）/ start（🙋 なしの Backlog の Issue。AI に始めてもらえる・#3167）/ idle（人間の番ではない）。
@@ -46,7 +26,7 @@ function developMergeWindow(nowMs) {
  * close-epic（topic → develop の PR はマージ済みなのに開いたままの EPIC を閉じる・#2544）/ null（ボタンなし）。
  * @param {object} it board item（GET /board の items に humanWait の delegate を重ねたもの）
  * @param {object} [ctx] { kids: object[]（親がこの item の board item）, running: number[], questions: number[], repoUrl: string,
- *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。マージの時間の外を確かめに出す）,
+ *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。いまの humanAction は見ない。マージの時間の注意は無くした・#4297）,
  *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
  *   path: number[]（たどってきた EPIC の番号。内部用） }
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead?, secondary? }
@@ -147,8 +127,8 @@ function humanAction(it, ctx) {
         // 読み直して確かめ、通れば GitHub の PR を開く（ここでは出すかだけを決める）
         const rm = it.releaseMerge;
         if (rm && rm.pr) {
-            const w = developMergeWindow(c.now);
-            const note = c.now != null && !w.inWindow ? '。⚠️ ' + w.note : '';
+            // 本番へ出す時間はデプロイの側で守るので、いつマージしてもよい（#3886・#4297）。リリースの分類は押したあとの確かめで添える
+            const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る（リリースの分類は確かめのあとに出す）';
             const sha = typeof rm.head === 'string' && rm.head ? '（確かめる topic ' + rm.head.slice(0, 7) + '）' : '';
             return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする',
                 'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
@@ -461,6 +441,6 @@ async function delegateTargets(targets, post) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const HUMAN_ACTION_CLIENT_FNS = [developMergeWindow, humanAction, forYouModel, linkIssueRefs, delegateTargets];
+const HUMAN_ACTION_CLIENT_FNS = [humanAction, forYouModel, linkIssueRefs, delegateTargets];
 
-module.exports = { developMergeWindow, humanAction, forYouModel, linkIssueRefs, delegateTargets, HUMAN_ACTION_CLIENT_FNS };
+module.exports = { humanAction, forYouModel, linkIssueRefs, delegateTargets, HUMAN_ACTION_CLIENT_FNS };

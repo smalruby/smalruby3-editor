@@ -16,9 +16,34 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 | `review`（レビューの観点） | EPIC の前の人間との確認で、レビューで見るべきことが分かったとき | review が見るべき観点 |
 | `persona`（ペルソナ・#3911） | リリース確認で、人間の答えが AI のおすすめと違ったとき | 「次からはこう考える」の 1 行。分野のファイルではなく `docs/personas/README.md` の「人間の判断から分かったこと」に足す（`learningTargetFile`） |
 
+### 出どころ（`source.origin`・#4512）
+
+人間の判断は多く出るのに、ためるのを人の手に任せていた・「理由が書いてあるときだけ」の条件があったため、学びがほとんど
+たまらなかった。そこで、人間の判断を**理由が無くても粗い下書き**（`draft: true`）として自動でためる。下書きをきれいにするのは、
+PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR の全体を見てから行う。
+
+| 出どころ | いつためるか | ためる所 | 種類 |
+|---|---|---|---|
+| `release-check` | リリース確認の**人間の回**で、観点を NG にしたとき（AI の回を通ったあと。AI の回は上限で NG を残して終わることもあるので、AI が OK にしたとは限らない） | 確認ページの答え（`bin/release-page-answer.js`）とモニターの「確認の結果を書く」（`release-check-http.js` の `recordReleaseDrafts`） | `persona` |
+| `decision-page` | 決定待ちで、AI のおすすめと違う答え（別の案・コメント）をしたとき | 同上。セッションの決定ページ（autopilot スキルの E の 5）は `autopilot-learn --origin decision-page --ref "#<EPIC>/<Qid>" --draft` | `intent` |
+| `monitor-answer` | モニターの質問で、おすすめ（`recommended`）と違う選択肢・メモだけの答えを選んだとき | daemon の `POST /answer`（答えを書けたあと・`answerHttpContext` の `onAnswered`） | `intent` |
+| `judgment-check` | 迷った判断の確かめ（組み込みのタスク `judgment-check`）で、「AI の判断で合っている」以外を選んだとき。分野は質問の鍵（`<分野>/<種類>`）から取る | 同上（確かめの質問を置くとき、結果の `learnOrigin` で置き場に出どころを持たせる） | `review` |
+| `address-review` | address-review が人間の Request changes・行コメントを扱ったとき | worker の結果の `learningDrafts`（daemon が結果を反映したあと・`recordResultDrafts`） | `review` |
+| `manual` | 人の手でためたもの（出どころの無い古い学びも） | `autopilot-learn`・`POST /learnings` | 指定どおり |
+
+- **同じ答えを 2 度ためない**: 出どころと ref（例 `#<EPIC>/r<round>/R2`・`#<Issue>/r<round>/<質問 ID>`・`#<Issue>/review:<id>`）の鍵を
+  置き場の `.seen.json` に覚える（直近 5000 件）。学びを PR にして置き場から消したあとも鍵は残るので、同じ答えは戻らない。
+  鍵の無い自動の下書きはためない。`autopilot-learn` も `--ref` を付けると同じ鍵で確かめる。
+- **秘密は伏せる**: 人間のメモは `sanitizeForSurface` を通して短くする。個人の名前・本番のデータは自動では見分けられないので、
+  見直しで AI が PR に書かないようにする（置き場は gitignore された手元のファイル）。
+- **AI の答えはためない**: AI の回の答え（`--source ai`・AI の回の round）は人間の判断ではない。
+- セッションの feedback（memory）は、公開しない話も入るので自動では写さない（手で扱う）。
+- **出どころごとの件数**は `GET /learnings` の `byOrigin` と、モニターの「📚 学び」の「出どころ: …」に出る。
+  見直しの PR にする数（いまは 5 件・`DEFAULT_LEARNINGS_PR_THRESHOLD`）は、この件数を 2 週間ほど数えてから人間と決める。
+
 ### 流れ
 
-1. **ためる**: 指揮役（autopilot スキルで動く Claude のセッション）が、決定ページの答えを反映したあと
+1. **ためる**: 上の「出どころ」の所が自動でためる。指揮役（autopilot スキルで動く Claude のセッション）も、決定ページの答えを反映したあと
    `tools/autopilot/bin/autopilot-learn`（daemon が止まっていても使える）か `POST /learnings` で 1 件ずつためる。
    置き場は gitignore された `tmp/autopilot-learnings/<id>.json`（1 件 1 ファイル）。毎回コミットしない。
 2. **見直す**（#4488）: 5 件たまるか、いちばん古いものが 14 日たつと、モニターの「📚 学び」に
@@ -260,8 +285,8 @@ tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自�
 
 | メソッド・パス | すること |
 |---|---|
-| `GET /learnings` | ためた学びの数・PR にできるか・ボタンの状態 |
-| `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer}}`） |
+| `GET /learnings` | ためた学びの数・PR にできるか・ボタンの状態・出どころごとの件数（`byOrigin`） |
+| `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer, origin?, ref?}, draft?}`）。`source.ref` があれば同じ鍵で 2 度ためない |
 | `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの Issue（`issues`。形は上の「タスクの Issue」）と、確かめ直しを待つ Issue（`rechecks`） |

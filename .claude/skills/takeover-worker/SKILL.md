@@ -192,6 +192,7 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --add-label "🙋 HITL"
       topic 宛て → OK なら 🙋 を外す（daemon が topic へ自動でマージ）
 ```
 
-- develop へのマージは時間の決まりがある（`.claude/rules/merge-and-release.md`）。
+- develop へのマージの時間は問わない（本番へ出す時間はデプロイの側が守る。メッシュを除く）。頼むときはリリースの分類を添える
+  （`.claude/rules/merge-and-release.md` の「リリースの分類」）。
 - 引き取りに使った新しい worktree・残ったブラウザや dev server を片づける（`.claude/rules/parallel-work.md` の「後片付け」）。
   worker の worktree は daemon が使うので消さない。

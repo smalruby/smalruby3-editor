@@ -618,17 +618,21 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` で入れ、`createdSubIssues` には入れない
      （選択肢と AI のおすすめを必ず入れる。`bin/autopilot-ask` は使わない・#4410）。フォローアップの EPIC に回すのは、
      EPIC の目的の外に広がるものだけ。
-4.5 **ペルソナの学びをためる**（#3911 の Q6・人間の結果のときだけ）: 人間の答えが AI のおすすめと違ったもの（決定待ちで「別の案」を
-   選んだ、AI の回で OK にした観点を人間が NG にした、など）は、理由を「次からはこう考える」の 1 行にしてためる
-   （同じ相談を 2 度しないため。たまったら、モニターの「📚 学び」で `docs/personas/README.md` に PR で足す）:
+4.5 **人間の判断を下書きの学びにする**（#3911 の Q6・#4512・人間の結果のときだけ）: 確認ページの答え（`bin/release-page-answer.js`）と
+   モニターの「確認の結果を書く」は、**人間の回の NG**（AI の回を通った観点を人間が NG にしたもの）と、**決定待ちでおすすめと違う答え**
+   （別の案・コメント）を、理由が無くても下書きの学びとして**自動でためる**（出どころ `release-check` / `decision-page`。同じ答えは 2 度ためない）。
+   この 2 つのために `autopilot-learn` を呼ばない（呼ぶと同じ答えが 2 件になる）。
+   - それ以外で人間の判断が AI と違ったもの（topic → develop の PR に人間が書いたレビュー・コメントで、AI の回の見立てと違うもの）は、
+     理由が無くても下書きとしてためる（理由はあれば `--reason` に入れる。きれいにするのは学びの見直し・#4488）:
 
    ```bash
    tools/autopilot/bin/autopilot-learn --root "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")" \
-     --kind persona --areas <分野> --text "<先生は〜 / 生徒は〜（次からはこう考える）>" --reason "<人間のメモ・理由>" \
-     --epic "$N" --question "<観点か決定待ちの題>" --recommendation "<AI のおすすめ>" --answer "<人間の答え>"
+     --kind persona --areas <分野> --text "<人間は〜と見た（AI は〜と見た）>" --draft \
+     --origin release-check --ref "#$N/r<round>/<コメントの id>" \
+     --epic "$N" --question "<観点か PR のコメントの要約>" --recommendation "<AI の見立て>" --answer "<人間の答え>"
    ```
 
-   - 人間のメモに理由が無いものは、推して書かない（ためない）。秘密・個人の名前は書かない。
+   - 秘密・個人の名前・本番のデータは書かない。理由を推して書かない（無ければ `--reason` を付けない）。
 5. 結果を受けたことをトラッカーに書く（`<!-- autopilot-release-result round=N -->` で始め、作った sub-issue の一覧（決定待ちから作ったものも）か
    「全部 OK」、受けた PR のレビュー・コメントの一覧）。同じ round のものがあれば PATCH する。PATCH するときは、前に
    書いた `autopilot-release-pr-seen` の行を消さずに残し、新しい ref を足す。

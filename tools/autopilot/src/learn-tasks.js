@@ -94,6 +94,72 @@ function addLearning(root, input, nowMs, suffix) {
     return { ok: true, entry };
 }
 
+function seenPath(root) {
+    return path.join(learningsDir(root), L.LEARNINGS_SEEN_FILE);
+}
+
+/**
+ * 下書きの学びをためる（#4512）。出どころと ref の鍵を `.seen.json` に覚え、同じ答えを 2 度ためない
+ * （学びを PR にして置き場から消したあとも鍵は残る）。判断は learnings.js の `planDraftLearnings`。
+ * @param {string} root main checkout
+ * @param {object[]} inputs {@link L.newLearningEntry} の input（source.origin と source.ref が要る。`draft: false` でなければ下書きにする）
+ * @param {number} nowMs
+ * @returns {{added: object[], skipped: number, errors: string[]}} skipped は鍵が無い・もうためてあるもの。
+ *   errors は形が悪くてためられなかったもの（鍵は覚えないので、直せばためられる）
+ */
+function addDraftLearnings(root, inputs, nowMs) {
+    const prev = readJson(seenPath(root), {});
+    const seenKeys = Array.isArray(prev && prev.keys) ? prev.keys : [];
+    const plan = L.planDraftLearnings(inputs, seenKeys);
+    if (!plan.add.length) return { added: [], skipped: plan.skipped, errors: [] };
+    const added = [];
+    const keys = [];
+    const errors = [];
+    plan.add.forEach((input, i) => {
+        const r = addLearning(root, { ...input, draft: input.draft !== false }, nowMs, `d${i}${Math.random().toString(36).slice(2, 7)}`);
+        if (r.ok) { added.push(r.entry); keys.push(plan.keys[i]); } else errors.push(...r.errors);
+    });
+    if (keys.length) writeJson(seenPath(root), { keys: L.nextSeenKeys(seenKeys, keys) });
+    return { added, skipped: plan.skipped, errors };
+}
+
+/**
+ * 下書きをためて、失敗しても投げない（答えの受け付け・結果の反映を止めない）。ためたらログに出す。
+ * @param {string} root
+ * @param {object[]} inputs
+ * @param {number} nowMs
+ * @param {function} [log]
+ * @param {string} [what] ログの名前
+ * @returns {{added: object[], skipped: number}}
+ */
+function recordDraftLearnings(root, inputs, nowMs, log, what) {
+    if (!inputs || !inputs.length) return { added: [], skipped: 0 };
+    try {
+        const r = addDraftLearnings(root, inputs, nowMs);
+        if (r.added.length && log) log(`learnings: ${what || 'drafts'} から下書きの学びを ${r.added.length} 件ためました`);
+        if (r.errors.length && log) log(`learnings: ${what || 'drafts'} の下書きの形が悪くてためられませんでした: ${sanitizeForSurface(r.errors.join('; '), 200)}`);
+        return r;
+    } catch (e) {
+        if (log) log(`learnings: ${what || 'drafts'} の下書きをためられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        return { added: [], skipped: inputs.length };
+    }
+}
+
+/** モニターの質問の答え（#4512 の 3・4）から下書きをためる。daemon の `POST /answer` が答えを書けたあとに呼ぶ */
+function recordMonitorAnswerDrafts(root, issue, entry, records, nowMs, log) {
+    return recordDraftLearnings(root, L.draftsFromMonitorAnswer(issue, entry, records), nowMs, log, `#${issue} のモニターの答え`);
+}
+
+/** worker の結果の `learningDrafts`（#4512 の 5）から下書きをためる。daemon が結果を反映したあとに呼ぶ */
+function recordResultDrafts(root, issue, result, nowMs, log) {
+    return recordDraftLearnings(root, L.draftsFromResult(issue, result), nowMs, log, `#${issue} の結果`);
+}
+
+/** 確認ページ・モニターの「確認の結果を書く」の答え（#4512 の 1・2）から下書きをためる */
+function recordReleaseAnswerDrafts(root, p, nowMs, log) {
+    return recordDraftLearnings(root, L.draftsFromReleaseAnswer(p), nowMs, log, `#${p && p.epic} の確認の結果`);
+}
+
 function prRecordPath(root) {
     return path.join(learningsDir(root), L.LEARNINGS_PR_FILE);
 }
@@ -139,7 +205,11 @@ function learningsResponse(cfg, state) {
         review: review ? { issue: review.issue, stage: review.stage, url: review.url || null, round: review.round, lastError: review.lastError || null } : null,
         action,
         error: s.lastLearningsError,
-        entries: entries.map((e) => ({ id: e.id, kind: e.kind, areas: e.areas, text: e.text.slice(0, 200) })),
+        // 出どころごとの件数（#4512）。ためる数を人間と決める材料にする
+        byOrigin: L.countLearningsByOrigin(entries),
+        entries: entries.map((e) => ({
+            id: e.id, kind: e.kind, areas: e.areas, text: e.text.slice(0, 200), origin: L.learningOrigin(e), draft: Boolean(e.draft),
+        })),
     };
 }
 
@@ -603,7 +673,11 @@ async function runJudgmentCheck(cfg, log, deps = {}) {
     } catch (e) {
         log(`task judgment-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
     }
-    const result = { signal: 'hitl', phase: 'session', reason: 'AI の迷った判断がたまったので、人間の判断を確かめたい', questions: plan.questions };
+    // learnOrigin（#4512）: 人間が「合っている」以外を選んだ答えを、出どころ judgment-check の下書きの学びにする
+    const result = {
+        signal: 'hitl', phase: 'session', reason: 'AI の迷った判断がたまったので、人間の判断を確かめたい', questions: plan.questions,
+        learnOrigin: 'judgment-check',
+    };
     try {
         const record = deps.recordQuestions || ((n, r) => {
             const store = deps.daemonState && deps.daemonState.answerStore;
@@ -863,8 +937,15 @@ function handleLearnTasksHttp(req, res, url, ctx) {
     if (req.method === 'POST' && p === '/learnings') {
         readBody(req, (body) => {
             if (!body) return send(400, { error: 'invalid json' });
-            const r = addLearning(root, body, cfg.now());
+            // ref があれば、同じ出どころ・ref の答えを 2 度ためない（#4512）
+            const d = body && body.source && body.source.ref
+                ? addDraftLearnings(root, [{ ...body, source: { origin: 'manual', ...body.source }, draft: Boolean(body.draft) }], cfg.now())
+                : null;
+            const r = !d ? addLearning(root, body, cfg.now())
+                : d.added.length ? { ok: true, entry: d.added[0] }
+                    : d.errors.length ? { ok: false, errors: d.errors } : { ok: true, entry: null, skipped: true };
             if (!r.ok) return send(400, { error: r.errors.join('; ') });
+            if (r.skipped) return send(200, { ok: true, id: null, skipped: true });
             log(`learnings: 1 件ためました（${r.entry.kind} / ${r.entry.areas.join(',')}）`);
             return send(200, { ok: true, id: r.entry.id });
         });
@@ -898,6 +979,11 @@ function handleLearnTasksHttp(req, res, url, ctx) {
 module.exports = {
     listLearnings,
     addLearning,
+    addDraftLearnings,
+    recordDraftLearnings,
+    recordMonitorAnswerDrafts,
+    recordResultDrafts,
+    recordReleaseAnswerDrafts,
     readPrRecord,
     readReviewRecord,
     learningsResponse,
