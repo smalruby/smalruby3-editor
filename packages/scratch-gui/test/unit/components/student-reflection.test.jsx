@@ -345,6 +345,32 @@ describe('StudentReflection (#3816)', () => {
         expect(screen.getByTestId('reflection-counter')).toHaveTextContent('2 / 3');
     });
 
+    // 列の端で半分だけ見えている画像に Tab で着いたら、枠まで見えるように列を動かす。:focus-visible を知らない
+    // 古いブラウザ（Safari 15.3 以前など）では matches が例外を投げる（#4847）
+    test.each([
+        ['the keyboard', () => true, 1],
+        ['the mouse', () => false, 0],
+        [
+            'a browser without :focus-visible',
+            () => {
+                throw new SyntaxError('unknown pseudo-class');
+            },
+            0,
+        ],
+    ])('the strip follows a small image focused by %s', (_name, focusVisible, times) => {
+        renderScreen();
+        const thumb = screen.getByTestId('reflection-thumb-2');
+        thumb.scrollIntoView = jest.fn();
+        thumb.matches = jest.fn(focusVisible);
+        const onError = jest.fn((e) => e.preventDefault());
+        window.addEventListener('error', onError);
+        fireEvent.focus(thumb);
+        window.removeEventListener('error', onError);
+        expect(onError).not.toHaveBeenCalled();
+        expect(thumb.matches).toHaveBeenCalledWith(':focus-visible');
+        expect(thumb.scrollIntoView).toHaveBeenCalledTimes(times);
+    });
+
     test('moving by a button keeps the focus on the button', () => {
         renderScreen();
         screen.getByTestId('reflection-next').focus();

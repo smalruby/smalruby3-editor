@@ -66,6 +66,20 @@ const positionLabelOf = (label, intl) => {
 };
 
 /**
+ * フォーカスがキーボードで着いたものか（枠が出るか）。`:focus-visible` を知らない古いブラウザ（Safari 15.3 以前など）では
+ * `matches` が例外を投げる。枠も出ないので、着いていないものとして扱う。
+ * @param {Element} element - フォーカスのある要素
+ * @returns {boolean} キーボードで着いたか
+ */
+const isKeyboardFocus = (element) => {
+    try {
+        return element.matches(':focus-visible');
+    } catch {
+        return false;
+    }
+};
+
+/**
  * 生徒の「ふりかえり」（EPIC #3811・#3816）。課題の一覧の［▶ ふりかえり］から開き、自分の作品（ステージの画像と
  * プログラムの画像）を第 1 時から 1 枚ずつ見る。［前へ］［次へ］と、下の全部の時間の小さな画像で移る。
  * 未提出の回は「未提出」と出すだけ（画像も開くボタンも出さない）。自分の作品だけで、見るだけ（文を書く欄は無い）。
@@ -114,7 +128,7 @@ const StudentReflection = ({
     // マウスで押したときは動かさない（押している途中で画像がずれて、押せなくなる）。
     const handleThumbFocus = useCallback((e) => {
         const thumb = e.currentTarget;
-        if (thumb.scrollIntoView && thumb.matches(':focus-visible')) {
+        if (isKeyboardFocus(thumb) && thumb.scrollIntoView) {
             thumb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
     }, []);
