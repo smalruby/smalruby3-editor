@@ -58,8 +58,8 @@ const SLOW_TESTS = {
     'test/integration/backdrops.test.js': 37,
     'test/integration/smalruby-lessons-hint.test.js': 37,
     'test/integration/ruby-tab.test.js': 36,
-    // Estimated from a local run (#4803): not measured on CI yet.
-    'test/integration/ruby-tab-run-left-midway.test.js': 35,
+    // Estimated from a local run (#4803, #4829): not measured on CI yet.
+    'test/integration/ruby-tab-run-left-midway.test.js': 50,
     'test/integration/smalruby-lessons-library.test.js': 36,
     'test/integration/ruby-tab-completion-and-indent.test.js': 34,
     'test/integration/lesson-goal.test.js': 33,

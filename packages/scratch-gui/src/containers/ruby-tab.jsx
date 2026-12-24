@@ -179,7 +179,13 @@ import {
     loadRunCountsShown,
     saveRunCountsShown,
 } from './ruby-tab/dncl-run-counts';
-import { isGlowingRunGone, isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
+import {
+    findGlowingRun,
+    isGlowingRunGone,
+    nextGlowId,
+    runScriptsInOrder,
+    stopFromToolbar,
+} from './ruby-tab/dncl-run-in-order';
 import { rewrittenJapaneseSource } from './ruby-tab/dncl-run-source';
 import { DnclRuntimeWarnings } from './ruby-tab/dncl-runtime-warnings';
 import {
@@ -490,6 +496,8 @@ const RubyTab = (props) => {
     // --- State/Props refs for stable callbacks ---
     const runningBlockIdRef = useRef(runningBlockId);
     runningBlockIdRef.current = runningBlockId;
+    // The glow last lit (`{id, thread}`): the thread tells the run when its blocks are made again (Issue #4829).
+    const litGlowRef = useRef(null);
     const furiganaEnabledRef = useRef(furiganaEnabled);
     furiganaEnabledRef.current = furiganaEnabled;
     const autoCorrectEnabledRef = useRef(autoCorrectEnabled);
@@ -729,14 +737,24 @@ const RubyTab = (props) => {
 
     // --- Stable VM event handlers ---
 
-    const handleScriptGlowOn = useCallback((data) => {
-        setRunningBlockId(data.id);
-    }, []);
+    const handleScriptGlowOn = useCallback(
+        (data) => {
+            litGlowRef.current = { id: data.id, thread: findGlowingRun(vm.runtime.threads, data.id) };
+            setRunningBlockId(data.id);
+        },
+        [vm],
+    );
+
+    const litThreadOf = (id) =>
+        litGlowRef.current && litGlowRef.current.id === id ? litGlowRef.current.thread : null;
 
     const handleScriptGlowOff = useCallback((data) => {
+        const litThread = litThreadOf(data.id);
+        const nextId = nextGlowId(litThread, data.id);
+        if (litThread) litGlowRef.current = nextId ? { id: nextId, thread: litThread } : null;
         if (runningBlockIdRef.current === data.id) {
             // The ref is the id last rendered: keep a glow that has come on since (Issue #4803).
-            setRunningBlockId((id) => (id === data.id ? null : id));
+            setRunningBlockId((id) => (id === data.id ? nextId : id));
             setExecutingLine(null);
             clearDecoration(executingLineDecorationRef.current);
             executingLineDecorationRef.current = null;
@@ -1899,10 +1917,10 @@ const RubyTab = (props) => {
                 // Stopping the Japanese program leaves the rest of its scripts unstarted.
                 stopJapaneseRun();
                 const topBlockId = runningBlockIdRef.current || japaneseRun.current();
-                const isRunning = runningBlockIdRef.current || isScriptRunning(vm.runtime.threads, topBlockId);
                 // Stopping also drops the answer `入力する` waits for (Issue #2655).
-                stopFromToolbar(vm.runtime, vm.editingTarget, isRunning ? topBlockId : null, {
+                stopFromToolbar(vm.runtime, vm.editingTarget, topBlockId, {
                     wholeProgram: dnclModeRef.current,
+                    litThread: litThreadOf(topBlockId),
                 });
                 // Stopping starts the run counts over, as the stop button does.
                 if (dnclModeRef.current && runCountsRef.current) runCountsRef.current.stopRecording();
@@ -2515,7 +2533,7 @@ const RubyTab = (props) => {
             // A new run (the green flag) has lit up its lines: its own glow takes the button over.
             const japaneseRun = japaneseRunRef.current;
             if (japaneseRun && japaneseRun.isRunning() && japaneseRun.current() !== id) return;
-            if (id && isGlowingRunGone(vm.runtime.threads, id)) handleScriptGlowOff({ id });
+            if (id && isGlowingRunGone(vm.runtime.threads, id, litThreadOf(id))) handleScriptGlowOff({ id });
         };
         vm.runtime.on('BEFORE_STEP', handleStep);
         return () => vm.runtime.removeListener('BEFORE_STEP', handleStep);
