@@ -4,6 +4,7 @@ import {
     hashListsOfReceiver,
     isKnownListReceiver,
     isKnownStringReceiver,
+    rejectHashReceiver,
     rejectHashValueThatIsNotABlock,
     setListField,
 } from './variable-hash-ops';
@@ -134,6 +135,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'push', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
 
         const { block: listBlock, converted } = convertToListBlock(converter, messages, receiver);
@@ -147,6 +149,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', '<<', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
 
         // convertToListBlock will throw error in v1 if receiver is data_variable
@@ -161,6 +164,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'delete_at', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
 
         const { block: listBlock, converted } = convertToListBlock(converter, messages, receiver);
@@ -208,6 +212,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'clear', 0, (params) => {
         const { receiver } = params;
+        rejectHashReceiver(converter, receiver);
 
         const { block: listBlock, converted } = convertToListBlock(converter, messages, receiver);
         const recv = converted ? listBlock : receiver;
@@ -218,6 +223,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'insert', 2, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
         if (!converter._isStringOrBlock(args[1]) && !converter._isNumberOrBlock(args[1])) return null;
 
@@ -303,6 +309,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'index', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
         // String#index too, but Scratch has no block for where a text is in a string. A name used
         // only as a string is not a list, so say that instead of "used as a list" (issue #1629).
@@ -425,6 +432,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'include?', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
         if (isKnownStringReceiver(converter, receiver)) return null;
 

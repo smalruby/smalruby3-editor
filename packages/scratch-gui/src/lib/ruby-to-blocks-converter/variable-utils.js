@@ -8,6 +8,7 @@ import { RubyToBlocksConverterError } from './errors';
 // set to a String / to another value, and `symbol` / `notSymbol`: to a symbol / to another value.
 const EMPTY_USE = {
     list: false,
+    arrayLiteral: false,
     scalar: false,
     hash: false,
     string: false,
@@ -764,7 +765,8 @@ const VariableUtils = {
     },
 
     /**
-     * How the code sets a variable, to decide whether it has only symbols. More than `_variableUsesOf`:
+     * How the code sets a variable, to decide whether it has only symbols, or is surely a hash or an array
+     * (`variable-hash-ops.js`). More than `_variableUsesOf`:
      * the methods of a module of another sprite, which are converted with this code, and `self.s = 5` of
      * `attr_accessor :s` set it as well.
      * @param {object} variable - The variable in the converter's stores.

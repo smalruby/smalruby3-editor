@@ -59,9 +59,11 @@ const MULTI_WRITE_TARGET_SCOPES = {
 // so that setting the variables one by one is the same as setting them together.
 const MULTI_WRITE_LITERAL_TYPES = new Set(['IntegerNode', 'FloatNode', 'StringNode', 'TrueNode', 'FalseNode']);
 // How the code uses a name. `string` / `notString`: set to a String / to another value, and
-// `symbol` / `notSymbol`: set to a symbol of the code (`:a`) / to another value.
+// `symbol` / `notSymbol`: set to a symbol of the code (`:a`) / to another value. `arrayLiteral`: set to
+// `[...]`, and not only used with a method of a list, which `list` also tells (issue #4782).
 const EMPTY_USE = Object.freeze({
     list: false,
+    arrayLiteral: false,
     scalar: false,
     hash: false,
     string: false,
@@ -355,6 +357,7 @@ const variableCollector = (lineOf) => {
             const valueType = nodeTypeName(node.value);
             if (valueType === 'ArrayNode') {
                 mark(node.name, 'list', unit, node);
+                mark(node.name, 'arrayLiteral', unit);
             } else if (valueType === 'HashNode') {
                 mark(node.name, 'hash', unit);
             } else {
@@ -707,7 +710,7 @@ const classCollector = (lineOf) => {
  * conversion needs. The result is frozen (the conversion must not change it).
  *
  * - `variables`: how the code uses each Ruby name (`@a` / `$a` / `a`): `uses[name]` is
- *   `{list, scalar, hash, string, notString, symbol, notSymbol}`; `firstUses[name]` is the earliest
+ *   `{list, arrayLiteral, scalar, hash, string, notString, symbol, notSymbol}`; `firstUses[name]` is the earliest
  *   line (and node) where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
  *   the instance and global variables that the code reads or sets; `initialNumbers[name]` the largest
  *   whole number (0 or more) that `def initialize` of a class sets. It can be the place of a symbol, so it
