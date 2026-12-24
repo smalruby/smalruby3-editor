@@ -123,6 +123,34 @@ test('taskMigrationPlan: もうあるものは作らない。閉じてあるも�
     assert.deepEqual([by['seo-monthly'].action, by['seo-monthly'].issue], ['closed', 8]);
 });
 
+test('taskMigrationPlan: もうある Issue と手元の定義が食い違うときは、手元の定義を残し、直し方を出す', () => {
+    const issue = (state, cron, name = 'judgment-check') => {
+        const { body } = B.renderBuiltinTaskIssue(name, { assignee: 'alice', cron });
+        return { number: 7, state, user: BOT, firstLine: body.split('\n')[0], body };
+    };
+    const step = (i, def, id = 'judgment-check') => plan({ issues: [i], local: [{ id, ...def }] }).find((s) => s.id === id);
+    const at = (cron, tz) => ({ schedule: { type: 'cron', cron, ...(tz ? { tz } : {}) } });
+
+    const off = step(issue('open'), { enabled: false });
+    assert.deepEqual([off.action, off.keep], ['exists', true]);
+    assert.match(off.reason, /手元の定義では止めてあります.*閉じるか 🙋/);
+    // 閉じてあることが「止めた」記録になる
+    const closed = step(issue('closed'), { enabled: false });
+    assert.deepEqual([closed.action, closed.keep, closed.reason], ['closed', undefined, undefined]);
+
+    for (const state of ['open', 'closed']) {
+        const moved = step(issue(state), at('0 17 * * 1-5'));
+        assert.equal(moved.keep, true, state);
+        assert.match(moved.reason, /`0 17 \* \* 1-5`.*入っていません.*autopilot-task-cron:/);
+        assert.equal(step(issue(state, '0 17 * * 1-5'), at('0  17 * * 1-5 ')).keep, undefined, state); // 空白だけの違いは同じ
+    }
+    assert.equal(step(issue('open'), {}).keep, undefined); // 予定を書いていない定義は、変えていない
+    // JST でない予定は、文字が同じでも時刻が違う
+    const tz = step(issue('open', undefined, 'seo-monthly'), at('0 9 1 * *', '+00:00'), 'seo-monthly');
+    assert.equal(tz.keep, true);
+    assert.match(tz.reason, /\+00:00/);
+});
+
 test('taskMigrationPlan: 手元の自作のタスクも Issue の形にする。済んだもの・読めないものは作らない', () => {
     const local = [
         { id: 'daily', title: '毎朝', prompt: '数を読む', schedule: { type: 'cron', cron: '0 9 * * *' }, weight: 'heavy' },
@@ -162,6 +190,10 @@ function setup(local) {
         readToken: async () => 'r', botToken: async () => 'b',
         searchIssuesByTitle: async (_r, phrase) => (c.searchLag ? [] : issues.filter((i) => i.title.includes(phrase)).map(summary)),
         listOpenIssuesByLabel: async (_r, q) => issues.filter((i) => i.state === 'open' && i.labels.includes(q.label)).map(summary),
+        getIssueBody: async (_r, n) => {
+            if (c.bodyDown) throw new Error('body down');
+            return issues.find((i) => i.number === n).body;
+        },
         listItems: async () => [...items.values()],
         getProject: async () => ({ id: 'P' }), getFields: async () => c.fields,
         createIssue: async (_r, i) => { const number = 100 + issues.length; issues.push({ ...i, number, state: 'open' }); return number; },
@@ -245,6 +277,44 @@ test('migrateTasks --apply: 止めてある組みこみは、2 回流しても�
         assert.match(c.out.join('\n'), /手元の定義が残っています: recheck（止めてあります）/);
     }
     assert.ok(c.issues.some((x) => /^autopilot-task-cron: 0 17 \* \* 1-5$/m.test(x.body)));
+});
+
+const localIds = (c) => (fs.existsSync(c.file('autopilot-tasks.local.json'))
+    ? JSON.parse(fs.readFileSync(c.file('autopilot-tasks.local.json'), 'utf8')).tasks.map((t) => t.id) : []);
+
+test('migrateTasks: 止めた・予定を変えた組みこみの Issue が開いていれば、何度流しても手元の定義に残し、食い違いを出す', async () => {
+    const c = setup();
+    await c.run({ apply: true });
+    const before = JSON.stringify(c.issues);
+    fs.writeFileSync(c.file('autopilot-tasks.local.json'), JSON.stringify({ tasks: [{ id: 'recheck', enabled: false },
+        { id: 'judgment-check', schedule: { type: 'cron', cron: '0 17 * * 1-5' } },
+        { id: 'weekly-x-post', schedule: { type: 'cron', cron: '0 9 * * 1' } }] }));
+    for (const apply of [false, true, true, true]) {
+        c.out.length = 0;
+        assert.equal((await c.run({ apply })).ok, true);
+        const text = c.out.join('\n');
+        assert.match(text, /recheck: もうある #\d+（手元の定義では止めてあります/);
+        assert.match(text, /judgment-check: もうある #\d+（手元の定義の予定 `0 17 \* \* 1-5`/);
+        // 予定が同じものだけが外れる
+        assert.deepEqual(localIds(c), apply ? ['recheck', 'judgment-check'] : ['recheck', 'judgment-check', 'weekly-x-post']);
+    }
+    assert.equal(JSON.stringify(c.issues), before); // もうある Issue は閉じない・書きかえない
+
+    // 人間が Issue の予定を書きかえ、止めるほうを閉じると、手元の定義から外れる
+    const of = (name) => c.issues.find((i) => i.body.startsWith(`autopilot-task-builtin: ${name}`));
+    of('judgment-check').body = of('judgment-check').body.replace(/^autopilot-task-cron: .*$/m, 'autopilot-task-cron: 0 17 * * 1-5');
+    of('recheck').state = 'closed';
+    await c.run({ apply: true });
+    assert.deepEqual(localIds(c), []);
+});
+
+test('migrateTasks --apply: 予定を比べる Issue の本文を読めないときは止まり、手元の定義を消さない', async () => {
+    const c = setup();
+    await c.run({ apply: true });
+    fs.writeFileSync(c.file('autopilot-tasks.local.json'), JSON.stringify({ tasks: [{ id: 'judgment-check', schedule: { type: 'cron', cron: '0 17 * * 1-5' } }] }));
+    c.bodyDown = true;
+    assert.equal((await c.run({ apply: true })).ok, false);
+    assert.deepEqual(localIds(c), ['judgment-check']);
 });
 
 test('migrateTasks --apply: 済んだ 1 回の自作のタスクは、これまでどおり手元の定義から外す', async () => {
