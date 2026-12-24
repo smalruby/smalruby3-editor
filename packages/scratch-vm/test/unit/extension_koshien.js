@@ -1,4 +1,5 @@
 const test = require('tap').test;
+const BlockType = require('../../src/extension-support/block-type');
 const KoshienBlocks = require('../../src/extensions/koshien/index.js');
 
 const createMockRuntime = (mockConfig) => {
@@ -749,7 +750,7 @@ test('Koshien Blocks', (t) => {
             slept = true;
             return Promise.resolve();
         };
-        st.equal(blocks.turnOver({}), null, 'returns no delay promise');
+        st.type(blocks.turnOver({}), 'undefined', 'returns no delay promise');
         st.notOk(slept, 'does not sleep');
         st.end();
     });
@@ -780,9 +781,69 @@ test('Koshien Blocks', (t) => {
         };
         // Simulate the game having ended: no next turn, so no sleep.
         blocks._client._session._over = true;
-        st.equal(blocks.turnOver({}), null, 'returns no delay promise when over');
+        st.type(blocks.turnOver({}), 'undefined', 'returns no delay promise when over');
         st.notOk(slept, 'does not sleep after the game ends');
         st.end();
+    });
+
+    // A command block that returns a value shows it in a bubble when it is
+    // clicked: turn over used to show "null" (#4733).
+    const playToGoal = (blocks) => {
+        connectDefault(blocks);
+        const pawn = blocks._client._session._pawn(1);
+        pawn.x = 8;
+        pawn.y = 8;
+        blocks.moveTo({ POSITION: '8:9' });
+        blocks.turnOver({});
+    };
+    const playToTimeUp = (blocks) => {
+        connectDefault(blocks);
+        for (let i = 0; i < 60 && !blocks.runtime.koshienMockState.game.over; i++) {
+            blocks.turnOver({});
+        }
+    };
+    const situations = {
+        'before connecting': () => {},
+        'during the game': connectDefault,
+        'with no actions left in the turn': (blocks) => {
+            connectDefault(blocks);
+            blocks.moveTo({ POSITION: '4:2' });
+            blocks.getMapArea({ POSITION: '3:2' });
+        },
+        'after the stop button': (blocks) => {
+            connectDefault(blocks);
+            blocks._handleProjectStop();
+        },
+        'after an error': (blocks) => {
+            connectDefault(blocks);
+            blocks._client.haltWithError('x');
+        },
+        'after the goal': playToGoal,
+        'after the time-up': playToTimeUp,
+    };
+    Object.keys(situations).forEach((situation) => {
+        [0, 1].forEach((turnInterval) => {
+            t.test(`command blocks report no value ${situation}, interval ${turnInterval}s (#4733)`, async (st) => {
+                const commands = new KoshienBlocks(createMockRuntime())
+                    .getInfo()
+                    .blocks.filter((b) => b.blockType === BlockType.COMMAND);
+                st.ok(commands.length >= 8, 'the command blocks are found');
+                for (const { opcode, arguments: definitions } of commands) {
+                    const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval }));
+                    // Resolves with nothing, like the real timer, without waiting.
+                    blocks._client._sleep = () => Promise.resolve();
+                    situations[situation](blocks);
+                    const args = {};
+                    Object.keys(definitions || {}).forEach((name) => {
+                        args[name] = definitions[name].defaultValue;
+                    });
+                    const { util } = createUtilWithVars({});
+                    const value = await blocks[opcode](args, util);
+                    st.type(value, 'undefined', `${opcode} reports no value`);
+                }
+                st.end();
+            });
+        });
     });
 
     t.end();

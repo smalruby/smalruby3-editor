@@ -742,13 +742,13 @@ class MockClient extends KoshienClient {
     /**
      * End the turn: the rival AI takes its turn and the whole turn resolves
      * (moves apply, items are picked up, the fiend moves, scores update).
-     * @returns {?Promise} - a delay promise when a per-turn sleep is
-     *   configured and the game is still running; null otherwise (no wait,
-     *   the legacy synchronous behavior).
+     * @returns {Promise|undefined} - a delay promise when a per-turn sleep is
+     *   configured and the game is still running; undefined otherwise (no wait).
+     *   Never null: a clicked command block shows any other value in a bubble.
      */
     turnOver() {
         if (!this._requireSession(this._t('labelTurnOver'))) {
-            return null;
+            return;
         }
         if (!this._finished && !this._session.over) {
             playRivalTurn(this._session, this._rivalSide(), this._strategy);
@@ -784,12 +784,11 @@ class MockClient extends KoshienClient {
         // Sleep between turns so the path can be followed by eye. Only when a
         // positive interval is configured and the game is still running (no
         // next turn once it is over). interval=0 keeps the legacy no-wait
-        // behavior (returns null). A pending timer after the promise
+        // behavior (returns nothing). A pending timer after the promise
         // resolves has no side effect (the thread is discarded on stop).
         if (this._turnInterval > 0 && !this._session.over) {
             return this._sleep(this._turnInterval * 1000);
         }
-        return null;
     }
 }
 
@@ -1767,8 +1766,8 @@ class KoshienBlocks {
 
     /**
      * turn over
-     * @returns {?Promise} - resolves on next turn (remote / mock with a
-     *   per-turn sleep); null when there is no wait.
+     * @returns {(Promise|undefined)} - resolves on next turn (remote / mock with a
+     *   per-turn sleep); undefined when there is no wait.
      */
     turnOver() {
         return this._client.turnOver();
