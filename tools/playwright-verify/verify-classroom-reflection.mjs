@@ -11,7 +11,10 @@
  *     アップロードされる画像（2 倍で書き出したもの）をそのまま使う（合成の画像では大きすぎることに気づけなかった）
  *   - ［次へ ▶］［◀ 前へ］が、どの回でも同じ場所にあり、同じ場所を押し続けるだけで N / N に着き、1 / N に戻れるか（#4820）。
  *     先生のコメントのある回が無い単元では、下の行の上に余分な余白が無いか
- *   - スプライトの札を押したあとも、左右の矢印のキーで続けて移れるか（#4820）
+ *   - 場所を取るための見えない回が、見せている同じ回と同じ高さか（#4842）
+ *   - スプライトの札・［全部見る］を押したあとも、左右の矢印のキーで続けて移れるか（#4820）
+ *   - Tab / Shift+Tab だけで、押せるもの全部（スプライトの札・小さな画像・［次へ ▶］など）を通って一周するか（#4842）。
+ *     userAgent が Safari だと react-modal が Tab の送り先を自分で選ぶので、Safari と Chrome の両方の userAgent で見る
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -408,13 +411,14 @@ const judgeNoBlank = async (page) => {
 };
 
 /**
- * スプライトの札を押したあとも、左右の矢印のキーで続けて移れるか。1 枚の中身は移るたびに作り直すので、
+ * スプライトの札・［全部見る］を押したあとも、左右の矢印のキーで続けて移れるか。1 枚の中身は移るたびに作り直すので、
  * 札にあったフォーカスを画面に戻さないと、2 回目から効かない（#4820）。1 / N で呼び、1 / N に戻して終わる。
  * @param {import('playwright').Page} page - ふりかえりを開いたページ
+ * @param {string} testId - 先に押すボタン
  */
-const judgeArrowKeys = async (page) => {
+const judgeArrowKeys = async (page, testId) => {
     const counter = () => page.locator('[data-testid="reflection-counter"]').textContent();
-    await page.locator('[data-testid="reflection-sprite-1"]').click();
+    await page.locator(`[data-testid="${testId}"]`).click();
     const seen = [];
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
         await page.keyboard.press(key);
@@ -424,7 +428,69 @@ const judgeArrowKeys = async (page) => {
     const ok = seen.join() === '2,3,2,1';
     if (!ok) failed++;
     const { width, height } = page.viewportSize();
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} arrow keys after a sprite tab: ${seen.join(' -> ')}`);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} arrow keys after ${testId}: ${seen.join(' -> ')}`);
+};
+
+/**
+ * 見えない回が、見せている同じ回と同じ高さを取っているか（見えない回のボタンは span で描く・#4842）。
+ * 1 / N を開いた状態で呼ぶ（低い画面でも［全部見る］が出る回なので、部品がすべてそろう）。
+ * @param {import('playwright').Page} page - ふりかえりを開いたページ
+ */
+const judgeSpaceHeight = async (page) => {
+    const [space, shown] = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="reflection-space"]');
+        const slide = document.querySelector('[data-testid="reflection-slide"]').parentElement;
+        const at = (root) => [root, ...root.querySelectorAll('figcaption, [data-expanded]')].map((e) => e.getBoundingClientRect().height);
+        return [at(el), at(slide)];
+    });
+    const ok = space.length === shown.length && space.every((h, i) => Math.abs(h - shown[i]) < 0.1);
+    if (!ok) failed++;
+    const { width, height } = page.viewportSize();
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${width}x${height} the kept space is as high as the slide: ${space.join(' / ')} (shown ${shown.join(' / ')})`);
+};
+
+/**
+ * 「◀ 課題の一覧」から Tab（と Shift+Tab）だけで、モーダルの中の押せるもの全部を通って一周するか（#4842）。
+ * @param {import('playwright').Page} page - ふりかえりを開いたページ
+ * @param {string} name - 出力に書く名前
+ */
+const judgeTab = async (page, name) => {
+    const { width, height } = page.viewportSize();
+    for (const key of ['Tab', 'Shift+Tab']) {
+        await page.locator('[data-testid="reflection-back"]').focus();
+        const wanted = await page.evaluate(() => {
+            const modal = document.querySelector('[data-testid="classroom-modal"]');
+            return [...modal.querySelectorAll('button, a[href], input, select, textarea')]
+                .filter((el) => !el.disabled && el.checkVisibility({ visibilityProperty: true }))
+                .map((el) => el.dataset.testid || el.textContent);
+        });
+        const focused = () => page.evaluate(() => document.activeElement.dataset.testid || document.activeElement.textContent);
+        const start = await focused();
+        const seen = [start];
+        let looped = false;
+        // 枠（スクロールする所）や見出しの［閉じる］にも止まるので、余分に押してよい
+        for (let i = 0; i < wanted.length + 8 && !looped; i++) {
+            await page.keyboard.press(key);
+            const now = await focused();
+            // 同じ所から動かない（送り先に移れない）
+            if (now === seen[seen.length - 1]) break;
+            looped = now === start;
+            seen.push(now);
+        }
+        const missed = wanted.filter((id) => !seen.includes(id));
+        const ok = looped && missed.length === 0 && wanted.includes('reflection-next');
+        if (!ok) failed++;
+        console.log(
+            `${ok ? 'PASS' : 'FAIL'} ${width}x${height} ${key}: ${name} — ` +
+                (ok ? `${seen.length - 1} stops and back` : `looped ${looped}, last "${seen[seen.length - 1]}", missed ${missed.join(', ')}`),
+        );
+    }
+};
+
+// headless の名前（HeadlessChrome）は react-modal に Safari と見なされるので、Chrome のほうも名前を渡す
+const USER_AGENTS = {
+    Chrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    Safari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
 };
 
 const browser = await chromium.launch({ headless: HEADLESS });
@@ -432,10 +498,11 @@ const browser = await chromium.launch({ headless: HEADLESS });
  * 課題の一覧から［▶ ふりかえり］を開く。
  * @param {object} viewport - 画面の大きさ
  * @param {object} data - my-class-submissions の応答
+ * @param {string} [userAgent] - ブラウザの名前（省くと chromium のまま）
  * @returns {Promise<{ctx: object, page: object}>} 開いたページ
  */
-const openReflection = async (viewport, data) => {
-    const ctx = await browser.newContext({ viewport });
+const openReflection = async (viewport, data, userAgent) => {
+    const ctx = await browser.newContext({ viewport, ...(userAgent ? { userAgent } : {}) });
     const page = await ctx.newPage();
     await page.route('**/classrooms/lookup', (r) => r.fulfill({ json: {} }));
     await page.route('**/lesson-progress', (r) => r.fulfill({ json: { challenges: {}, current: null, updatedAt: null } }));
@@ -452,6 +519,9 @@ const openReflection = async (viewport, data) => {
         window.localStorage.setItem('smalruby:classroom', JSON.stringify(s));
     }, session);
     await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}`, { waitUntil: 'load' });
+    // 名前だけ Safari の chromium では、Monaco のクリップボードの処理が、押すたびに Canceled を投げる。
+    // dev server がそれをエラーの画面にして重ね、クリックをふさぐので、隠す（本番のビルドには無い）
+    await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none; }' });
     const menu = page.locator('[data-testid="classroom-menu-button"]:visible, [data-testid="mobile-side-rail-menu"]:visible').first();
     await menu.waitFor({ state: 'visible', timeout: 30000 });
     if (await page.locator('[data-testid="classroom-menu-button"]').isVisible()) {
@@ -476,6 +546,7 @@ for (const viewport of VIEWPORTS) {
     const { ctx, page } = await openReflection(viewport, submissions());
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png', 'めあて: 命令を上から順に');
     await judgeProgram(page, '5 blocks', null);
+    await judgeSpaceHeight(page);
     // 低い画面では、たたんだコメントを［全部見る］で開いても、画面の高さは変わらない（全文は画像の上に重ねる）
     // 長いコメントは低い画面（高さ 480px 以下）でたたんだ 1 行からはみ出すので、［全部見る］が出るはず（#4273）。
     // 出ないときは、はみ出しの判定が壊れているので落とす（下の開いたときの確認も飛ばさない）。
@@ -511,7 +582,8 @@ for (const viewport of VIEWPORTS) {
     await judge(page, 'returned (short comment, no description)', 'returned-short', null, null);
     await page.locator('[data-testid="reflection-thumb-0"]').click();
     await page.waitForTimeout(200);
-    await judgeArrowKeys(page);
+    await judgeArrowKeys(page, 'reflection-sprite-1');
+    if (toggleShown) await judgeArrowKeys(page, 'reflection-comment-toggle');
     await judgeSamePlace(page, 'mixed lessons');
     await ctx.close();
 
@@ -519,6 +591,21 @@ for (const viewport of VIEWPORTS) {
     await judgeNoBlank(plain.page);
     await judgeSamePlace(plain.page, 'no comments');
     await plain.ctx.close();
+
+    for (const [browserName, userAgent] of Object.entries(USER_AGENTS)) {
+        for (const [unit, data] of [
+            ['2 sprites + long comment', submissions()],
+            ['no comments', submissionsWithoutComments()],
+        ]) {
+            const opened = await openReflection(viewport, data, userAgent);
+            await judgeTab(opened.page, `${browserName}, ${unit}`);
+            // 途中の回（［◀ 前へ］も押せる・提出の画像がスクロールする）
+            await opened.page.locator('[data-testid="reflection-next"]').click();
+            await opened.page.waitForTimeout(300);
+            await judgeTab(opened.page, `${browserName}, ${unit}, second lesson`);
+            await opened.ctx.close();
+        }
+    }
 }
 await browser.close();
 process.exit(failed ? 1 : 0);
