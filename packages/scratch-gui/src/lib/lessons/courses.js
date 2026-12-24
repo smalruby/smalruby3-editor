@@ -8619,6 +8619,259 @@ const info1H6Lesson1 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H8「AI の認識を使ってみよう」（#3687・EPIC #3617）。レッスン 1 で TM2Scratch（Teachable Machine の
+// モデル）に手の形を見分けさせ、正解と AI の答えをリストに記録する。レッスン 2 で、記録から正解率・左手だけの正解率・
+// 学習に使った写真のかたより・確度の線引きを、日本語タブ（共通テスト用プログラム表記）で評価する。対象は高 1。
+// 日本語モードは TM2Scratch のブロックを書けない（日本語で書けないブロックは扱わない・docs/dncl/policy.md）ので、レッスン 1 だけ
+// コードタブのブロックで作る。レッスン 2 は 10 回の記録を始めのプログラムに入れておくので、カメラが無くてもできる。
+// 判定は、レッスン 1 が 1 回の実行で記録したこと、レッスン 2 が H6 と同じく結果（コンソールに表示した値）で見る。
+// 共通テストの問題は写さず、表記をまねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H8_TM = 'tm2scratch';
+// コードタブで始める（コースの既定は日本語タブ）。rubyMode が null なら、ブロックのコースと同じくモードを決めない
+const H8_CODE_TAB = Object.freeze({ tab: 'code', rubyMode: null, extensions: [H8_TM] });
+// 拡張機能の見本のモデル（scratch3_tm2scratch の image_classification_sample_model_url）
+const H8_SAMPLE_URL = 'https://teachablemachine.withgoogle.com/models/0rX_3hoH/';
+const H8_MODEL_URL_PATTERN = '^\\s*https://teachablemachine\\.withgoogle\\.com/models/[^/\\s]+/?\\s*$';
+const H8_TIMES = 6;
+const H8_WORDS = {
+    ja: {
+        hands: '$手',
+        answers: '$正解',
+        predictions: '$AIの答え',
+        askHand: '右手？ 左手？',
+        askAnswer: 'カメラに手を見せたまま、正解を入力してね',
+    },
+    'ja-Hira': {
+        hands: '$て',
+        answers: '$せいかい',
+        predictions: '$AIのこたえ',
+        askHand: 'みぎて？ ひだりて？',
+        askAnswer: 'カメラに てを みせたまま、せいかいを にゅうりょくしてね',
+    },
+    en: {
+        hands: '$hands',
+        answers: '$answers',
+        predictions: '$ai_answers',
+        askHand: 'Right or left hand?',
+        askAnswer: 'Keep your hand in front of the camera and type the correct answer',
+    },
+};
+// 旗でモデルの URL を入れてリストを空にし、6 回、正解を聞いて、正解と AI の答え（画像ラベル）をリストに足す。
+// withHand なら、右手か左手かも先に聞いて記録する
+const h8Record = (withHand) =>
+    Object.fromEntries(
+        Object.entries(H8_WORDS).map(([locale, w]) => {
+            const lists = [...(withHand ? [w.hands] : []), w.answers, w.predictions];
+            const askHand = withHand ? `    ask("${w.askHand}")\n    ${w.hands}.push(answer)\n` : '';
+            return [
+                locale,
+                `when_flag_clicked do\n  tm.set_image_classification_model_url("${H8_SAMPLE_URL}")\n` +
+                    `${lists.map((list) => `  ${list}.clear\n`).join('')}  ${H8_TIMES}.times do\n${askHand}` +
+                    `    ask("${w.askAnswer}")\n    ${w.answers}.push(answer)\n` +
+                    `    ${w.predictions}.push(tm.image_label)\n  end\nend\n`,
+            ];
+        }),
+    );
+const H8_RECORD = h8Record(false);
+const H8_HANDS = h8Record(true);
+const H8_SET_MODEL = `when_flag_clicked do\n  tm.set_image_classification_model_url("${H8_SAMPLE_URL}")\nend\n`;
+// 1 回の実行で、モデルの URL を入れ、`asks` 回聞いて答えをリストに足し、AI の答えも足した。AI が何も見分けないと
+// 画像ラベルは空なので、空でない項目が答えの数より多い（= 1 回は見分けた）ことを見る
+const h8Recorded = (asks, more = []) => ({
+    type: 'uses',
+    trigger: { hat: 'event_whenflagclicked' },
+    together: true,
+    blocks: [
+        { opcode: `${H8_TM}_setImageClassificationModelURL`, args: { URL: { matches: H8_MODEL_URL_PATTERN } } },
+        { opcode: 'sensing_askandwait', count: asks },
+        { opcode: `${H8_TM}_getImageLabel`, count: H8_TIMES },
+        { opcode: 'data_addtolist', args: { ITEM: { matches: '\\S' } }, count: asks + 1 },
+        ...more,
+    ],
+});
+const H8_CARD_RECORD = { category: CATEGORIES.LISTS, main: CATEGORIES.EXTENSIONS };
+
+const info1H8Lesson1 = defineLesson({
+    id: 'info1-h8-l1',
+    // コードタブのレッスン。日本語モードにすると TM2Scratch のブロックがパレットから消えるので、日本語タブは使わせない
+    challenges: [
+        // 1-1 AI の答えを記録しよう: カメラに手を見せて正解を入力するたびに、正解と AI の答えをリストに 1 つずつ足した
+        {
+            id: 'info1-h8-l1-record',
+            card: H8_CARD_RECORD,
+            task: challengeMessage('info1-h8-l1-record', 'task'),
+            setup: H8_CODE_TAB,
+            steps: withTitles('info1-h8-l1-record', [
+                { target: HINT_TARGETS.PALETTE, blocks: H8_SET_MODEL },
+                { target: HINT_TARGETS.PALETTE },
+                { target: HINT_TARGETS.CODE_AREA, blocks: H8_RECORD },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('info1-h8-l1-record', 2),
+            goal: [h8Recorded(H8_TIMES)],
+            quiz: challengeQuiz('info1-h8-l1-record', 1),
+            code: H8_RECORD,
+        },
+        // 1-2 右手と左手でくらべよう（発展）: 右手の写真だけで学習させたモデルに入れかえ、右手か左手かも記録した。
+        // 学習はサイトで生徒がするので、自分のモデルに入れかえたかは見ない（答えのプログラムは見本のモデル）
+        {
+            id: 'info1-h8-l1-hands',
+            advanced: true,
+            card: H8_CARD_RECORD,
+            task: challengeMessage('info1-h8-l1-hands', 'task'),
+            setup: { ...H8_CODE_TAB, code: H8_RECORD },
+            steps: withTitles('info1-h8-l1-hands', [
+                // Teachable Machine（別のサイト）で学習させるページは、課題を指す
+                { target: HINT_TARGETS.TASK_BAR },
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.CODE_AREA, blocks: H8_HANDS },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('info1-h8-l1-hands', 2),
+            goal: [h8Recorded(H8_TIMES * 2, [{ opcode: 'sensing_askandwait', distinct: 'QUESTION', count: 2 }])],
+            quiz: challengeQuiz('info1-h8-l1-hands', 2),
+            code: H8_HANDS,
+        },
+    ],
+});
+
+// レッスン 2 の記録: 右手だけの写真で学習させた AI に、右手と左手を 5 回ずつ見せた 10 回分。右手は 5 回とも正解、左手は
+// 2 回だけ正解なので、全体の正解率は 70%、左手だけだと 40%
+const H8_TE = '@_array_Te_ = ["右", "右", "左", "右", "左", "左", "右", "左", "右", "左"]\n';
+const H8_TE_JA = 'Te = ["右", "右", "左", "右", "左", "左", "右", "左", "右", "左"]\n';
+const H8_SEIKAI = '["グー", "パー", "グー", "パー", "パー", "グー", "グー", "パー", "パー", "グー"]';
+const H8_YOSOKU = '["グー", "パー", "グー", "パー", "グー", "パー", "グー", "グー", "パー", "グー"]';
+const H8_KIROKU = `@_array_Seikai_ = ${H8_SEIKAI}\n@_array_Yosoku_ = ${H8_YOSOKU}\n`;
+const H8_KIROKU_JA = `Seikai = ${H8_SEIKAI}\nYosoku = ${H8_YOSOKU}\n`;
+// 確度。0.8 以上は 8 回で 7 回正解（87.5%）、0.9 以上は 5 回で全部正解
+const H8_KAKUDO_VALUES = '[0.95, 0.9, 0.8, 0.99, 0.55, 0.7, 0.92, 0.82, 0.97, 0.85]';
+const H8_KAKUDO = `@_array_Kakudo_ = ${H8_KAKUDO_VALUES}\n`;
+const H8_KAKUDO_JA = `Kakudo = ${H8_KAKUDO_VALUES}\n`;
+// 1 番目から最後まで見るくり返し。中の文（body）は字下げなしで書く
+const h8Indent = (text, pad) => text.replace(/^(?=.)/gm, pad);
+const h8Loop = (name, body) => `@i = 1\nwhile @i <= @_array_${name}_.length\n${h8Indent(body, '  ')}  @i += 1\nend\n`;
+const h8LoopJa = (name, body) =>
+    `i を 1 から 要素数(${name}) まで 1 ずつ増やしながら繰り返す:\n${h8Indent(body, '    ')}`;
+const h8If = (condition, body) => `if ${condition}\n${h8Indent(body, '  ')}end\n`;
+const h8IfJa = (condition, body) => `もし ${condition} ならば:\n${h8Indent(body, '    ')}`;
+const H8_ADD_KAZU = '@kazu = @kazu + 1\n';
+const H8_ADD_KAZU_JA = 'kazu = kazu + 1\n';
+const H8_MATCH = h8If('@_array_Seikai_[@i - 1] == @_array_Yosoku_[@i - 1]', H8_ADD_KAZU);
+const H8_MATCH_JA = h8IfJa('Seikai[i] == Yosoku[i]', H8_ADD_KAZU_JA);
+// 2-1: 正解かどうかを見ずに全部を数えている（100）。もし で正解だけを数えると 70
+const h8Accuracy = (body) =>
+    `${H6_NOTE}${H8_KIROKU}@kazu = 0\n${h8Loop('Seikai', body)}console.puts(@kazu / @_array_Seikai_.length * 100)\n`;
+const h8AccuracyJa = (body) =>
+    `${H6_NOTE}${H8_KIROKU_JA}kazu = 0\n${h8LoopJa('Seikai', body)}表示する(kazu / 要素数(Seikai) * 100)\n`;
+// 2-2・2-4: 見た数 kosu と、正解した数 kazu を数える（show は、わり算の前に表示するもの）
+const H8_COUNT = `@kosu = @kosu + 1\n${H8_MATCH}`;
+const H8_COUNT_JA = `kosu = kosu + 1\n${H8_MATCH_JA}`;
+const h8Rate = (data, body, show = '') =>
+    `${H6_NOTE}${data}${H8_KIROKU}@kosu = 0\n@kazu = 0\n${h8Loop('Seikai', body)}${show}` +
+    'console.puts(@kazu / @kosu * 100)\n';
+const h8RateJa = (data, body, show = '') =>
+    `${H6_NOTE}${data}${H8_KIROKU_JA}kosu = 0\nkazu = 0\n${h8LoopJa('Seikai', body)}${show}` +
+    '表示する(kazu / kosu * 100)\n';
+const H8_LEFT = '@_array_Te_[@i - 1] == "左"';
+const H8_LEFT_JA = 'Te[i] == "左"';
+const H8_SHOW_KOSU = 'console.puts(@kosu)\n';
+const H8_SHOW_KOSU_JA = '表示する(kosu)\n';
+const H8_CONFIDENCE_CODE = h8Rate(H8_KAKUDO, h8If('@_array_Kakudo_[@i - 1] >= 0.8', H8_COUNT), H8_SHOW_KOSU);
+const H8_CONFIDENCE_JA = h8RateJa(H8_KAKUDO_JA, h8IfJa('Kakudo[i] >= 0.8', H8_COUNT_JA), H8_SHOW_KOSU_JA);
+// 2-3: 学習に使った写真の表（手・形・枚数）。全部で 200 枚、左手は 20 枚（10%）
+const H8_PHOTOS =
+    '@_array_Te_ = ["右", "右", "左", "左"]\n@_array_Katachi_ = ["グー", "パー", "グー", "パー"]\n' +
+    '@_array_Maisu_ = [92, 88, 8, 12]\n';
+const H8_PHOTOS_JA =
+    'Te = ["右", "右", "左", "左"]\nKatachi = ["グー", "パー", "グー", "パー"]\nMaisu = [92, 88, 8, 12]\n';
+const H8_TOTAL = '@goukei = @goukei + @_array_Maisu_[@i - 1]\n';
+const H8_TOTAL_JA = 'goukei = goukei + Maisu[i]\n';
+const H8_TRAINING_START = `${H6_NOTE}${H8_PHOTOS}@goukei = 0\n${h8Loop('Maisu', H8_TOTAL)}console.puts(@goukei)\n`;
+const H8_TRAINING_START_JA = `${H6_NOTE}${H8_PHOTOS_JA}goukei = 0\n${h8LoopJa('Maisu', H8_TOTAL_JA)}表示する(goukei)\n`;
+const H8_TRAINING_CODE =
+    `${H6_NOTE}${H8_PHOTOS}@goukei = 0\n@hidari = 0\n` +
+    `${h8Loop('Maisu', H8_TOTAL + h8If(H8_LEFT, '@hidari = @hidari + @_array_Maisu_[@i - 1]\n'))}` +
+    'console.puts(@hidari / @goukei * 100)\n';
+const H8_TRAINING_JA =
+    `${H6_NOTE}${H8_PHOTOS_JA}goukei = 0\nhidari = 0\n` +
+    `${h8LoopJa('Maisu', H8_TOTAL_JA + h8IfJa(H8_LEFT_JA, 'hidari = hidari + Maisu[i]\n'))}` +
+    '表示する(hidari / goukei * 100)\n';
+const h8Editor = (line, ruby) => ({ target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(line), ruby });
+
+const info1H8Lesson2 = defineLesson({
+    id: 'info1-h8-l2',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 2-1 正解率を求めよう: 全部を数えて 100 を表示しているプログラムを、正解した回だけを数えて 70 を表示するように直した
+        {
+            id: 'info1-h8-l2-accuracy',
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-accuracy', 'task'),
+            setup: { code: h8Accuracy(H8_ADD_KAZU) },
+            steps: withTitles('info1-h8-l2-accuracy', [
+                h8Editor(3, h8AccuracyJa(H8_ADD_KAZU_JA)),
+                h8Editor(6, h8AccuracyJa(H8_MATCH_JA)),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-accuracy', 2),
+            goal: [h6PrintInIf(70, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h8-l2-accuracy', 1),
+            code: h8Accuracy(H8_MATCH),
+        },
+        // 2-2 左手だけの正解率を求めよう: 全体の正解率 70 を表示しているプログラムを、左手の記録だけの 40 を表示するように直した
+        {
+            id: 'info1-h8-l2-group',
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-group', 'task'),
+            setup: { code: h8Rate(H8_TE, H8_COUNT) },
+            steps: withTitles('info1-h8-l2-group', [
+                h8Editor(2, h8RateJa(H8_TE_JA, H8_COUNT_JA)),
+                h8Editor(8, h8RateJa(H8_TE_JA, h8IfJa(H8_LEFT_JA, H8_COUNT_JA))),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-group', 2),
+            goal: [h6PrintInIf(40, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h8-l2-group', 0),
+            code: h8Rate(H8_TE, h8If(H8_LEFT, H8_COUNT)),
+        },
+        // 2-3 学習の写真のかたよりを調べよう: 写真の合計 200 を表示しているプログラムを、左手の写真の割合 10 を表示するように直した
+        {
+            id: 'info1-h8-l2-training',
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-training', 'task'),
+            setup: { code: H8_TRAINING_START },
+            steps: withTitles('info1-h8-l2-training', [
+                h8Editor(4, H8_TRAINING_START_JA),
+                h8Editor(9, H8_TRAINING_JA),
+                h8Editor(11, H8_TRAINING_JA),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-training', 2),
+            goal: [h6PrintInIf(10, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h8-l2-training', 2),
+            code: H8_TRAINING_CODE,
+        },
+        // 2-4 自信がないときは答えさせない（発展）: 確度が 0.8 以上の記録だけを数え、答えた回数 8 と、その正解率 87.5 を表示した
+        {
+            id: 'info1-h8-l2-confidence',
+            advanced: true,
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-confidence', 'task'),
+            setup: { code: h8Rate(H8_KAKUDO, H8_COUNT, H8_SHOW_KOSU) },
+            steps: withTitles('info1-h8-l2-confidence', [
+                h8Editor(2, h8RateJa(H8_KAKUDO_JA, H8_COUNT_JA, H8_SHOW_KOSU_JA)),
+                h8Editor(8, H8_CONFIDENCE_JA),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-confidence', 2),
+            goal: [h6PrintInIf(87.5, ['operator_divide', h6Print(8)])],
+            quiz: challengeQuiz('info1-h8-l2-confidence', 1),
+            code: H8_CONFIDENCE_CODE,
+        },
+    ],
+});
+
 // 高校の情報Ⅰのコース H9「甲子園の AI をつくろう」（#3688・EPIC #3617）。日本語タブで、スモウルビー甲子園の AI を書き、
 // 練習ゲームで動かす（日本語で書ける甲子園の命令は docs/dncl/koshien.md）。ゴールへ進む（経路の添字）→ アイテムを取る（もし）→
 // 減点のマスをよける（最短経路の 3 つ目）→ 作戦を関数に分けて、別のマップでも確かめる（発展）の順。
@@ -8993,6 +9246,16 @@ export const COURSES = [
         // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
         setup: { extensions: ['smalrubyConsole'] },
         lessons: [info1H6Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h8-ai-recognition',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H8（高 1・#3617 の分け方の #14）。AI の認識を記録し、正解率とデータのかたよりを評価する
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // レッスン 2 の「表示する」はコンソールの拡張機能のブロック。レッスン 1 はチャレンジの setup で TM2Scratch にかえる
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H8Lesson1, info1H8Lesson2],
     }),
     defineCourse({
         id: 'info1-h9-koshien-ai',

@@ -88,6 +88,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 関数で整理し、テストで確かめる（言語は日本語） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | 乱数でシミュレーションしよう（言語は日本語・情報Ⅰ H5） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | リストでデータを探して整理しよう（言語は日本語・情報Ⅰ H6） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
+| AI の認識を使ってみよう（言語は日本語・情報Ⅰ H8） | きほん | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 | 甲子園の AI をつくろう（言語は日本語・情報Ⅰ H9） | アプリ・ゲーム | `{grades: [10, 10], subject: 'informatics'}` | 情報・高校 1 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
@@ -174,6 +175,9 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
     レッスンはすべて `allowDnclMode: true` かを確かめる。
 - 将来の日本語のレッスン（DNCL のコース）は `allowDnclMode: true` にし、パレットの絞り込みは日本語モードの
   絞り込みと重ねても使うブロックが残るように `allowedBlocks` を決める。
+- 日本語のコースでも、日本語で書けないブロック（TM2Scratch など）を使うチャレンジは、`setup` を
+  `{tab: 'code', rubyMode: null, …}` にしてコードタブで始め、レッスンの `allowDnclMode` は書かない（不可のまま）。
+  そのチャレンジの［プログラムを入れる］は、日本語タブではなくコードタブを開く（`challenge-setup.js` の `insertLanguageFor`）。
 
 ### チャレンジ
 
@@ -1390,6 +1394,41 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 ☆ は発展。答えと始めのプログラムを本物の VM で動かし、表示する値と、日本語モードの警告が出ないこと・吹き出しが指す行が
 話している行であることを `test/unit/lib/lessons/info1-h6-course.test.js` が確かめる。日本語タブの無い表示の言葉（英語など）では、
 レッスン表に日本語のコースを出さない（`library-filter.js` の `coursesForLibrary`）。
+
+### コース「AI の認識を使ってみよう」のチャレンジ
+
+高校の情報Ⅰのコース H8（`info1-h8-ai-recognition`・言語は日本語・高 1・単元は `情報I (3) ア(イ)・イ(イ)`。[EPIC #3617](https://github.com/smalruby/smalruby3-editor/issues/3617)）。
+TM2Scratch（[`docs/extension-tm2scratch/`](../extension-tm2scratch/README.md)）で AI に手の形を見分けさせて記録し、正解率と学習データのかたよりを評価する。
+小学校のコース「AI に見分けさせよう」と、中 3 の AI の認識からつながる。文言は `lib/lessons/info1-h8.locale.js`、
+方針は [`design.md` の「H8「AI の認識を使ってみよう」」](design.md#h8ai-の認識を使ってみよう)。
+
+| 資料 | 項目 |
+|---|---|
+| 次の情報Ⅰ（文部科学省の資料・仮称） | (1)② |
+| いまの情報Ⅰ（平成 30 年告示） | (3) |
+| 情報処理学会のモデルカリキュラム | 3-3 X1L2 |
+
+- **レッスン 1 はコードタブのブロック**で作る。日本語モードは TM2Scratch のブロックを書けないため、チャレンジの `setup` で
+  `{tab: 'code', rubyMode: null, extensions: ['tm2scratch']}` にし、`allowDnclMode` は書かない（日本語タブを使わせない）。
+  日本語のコースでも、日本語モードで始めないチャレンジの［プログラムを入れる］はコードタブに入れる（`challenge-setup.js` の `insertLanguageFor`）。
+- **レッスン 2 は日本語タブ**（共通テスト用プログラム表記・添字は 1 から）。10 回分の記録を始めのプログラムに入れてあるので、
+  カメラが使えない教室では、レッスン 2 だけを進められる。
+- レッスン 1 には**カメラとインターネット**（`teachablemachine.withgoogle.com`）が要る。答えのプログラムのモデルは拡張機能の見本のもの。
+  写真をとるときは、顔が写らないように声をかける。
+- 判定で見ないもの: 1-1・1-2 は、AI の答えが合っていたか、1-2 で自分のモデルに入れかえたか。「画像ラベル」は何も見分けないと空なので、
+  空でない項目が答えの数より多いこと（1 回は見分けた）を見る。くり返しを 6 回より増やすと、見分けていなくても満たすことがある。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1-1 | `info1-h8-l1-record` | AI の答えを記録しよう: 6 回、正解を聞いて、正解と画像ラベルを 2 つのリストに足す | 旗の 1 回の実行で、モデルの URL を入れ、6 回聞き、画像ラベルを 6 回読み、空でない項目をリストに 7 回以上足した |
+| 1-2 ☆ | `info1-h8-l1-hands` | 右手と左手でくらべよう: 右手の写真だけで学習させたモデルに入れかえ、右手か左手かもリスト「手」に記録する | 1-1 と同じ形で、2 種類の問いを合わせて 12 回聞き、空でない項目を 13 回以上足した |
+| 2-1 | `info1-h8-l2-accuracy` | 正解率を求めよう: どの回も数えて 100 を表示しているのを、`Seikai[i] == Yosoku[i]` の回だけを数える | 「もし」と割り算を使い、70 を表示した |
+| 2-2 | `info1-h8-l2-group` | 左手だけの正解率を求めよう: 全体の 70 を表示しているのを、`Te[i] == "左"` の記録だけにする | 「もし」と割り算を使い、40 を表示した（全部の回数でわると 20） |
+| 2-3 | `info1-h8-l2-training` | 学習データのかたよりを調べよう: 写真の合計 200 を表示しているのを、左手の写真の割合にする | 「もし」と割り算を使い、10 を表示した |
+| 2-4 ☆ | `info1-h8-l2-confidence` | 自信がないときは答えさせない: 確度が 0.8 以上の記録だけを数え、答えた回数と正解率を表示する | 「もし」と割り算を使い、8 と 87.5 を表示した |
+
+☆ は発展。レッスン 1 は、見分けた結果を差しかえて本物の VM で動かし `challenge-goals-info1-h8.test.js` が、レッスン 2 は、
+答えと始めのプログラムを本物の VM で動かし `info1-h8-course.test.js` が確かめる。
 
 ### コース「甲子園の AI をつくろう」のチャレンジ
 
@@ -3447,6 +3486,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/ruby4.locale.js` | Ruby のコース「リズムをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby5.locale.js` | Ruby のコース「キャッチゲームをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/info1-h1.locale.js` | 情報Ⅰのコース H1「順に・もし・くり返し」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/info1-h8.locale.js` | 情報Ⅰのコース H8「AI の認識を使ってみよう」（日本語）の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |

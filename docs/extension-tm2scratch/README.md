@@ -95,6 +95,7 @@ Google の **Teachable Machine** で訓練した機械学習モデル（画像�
 
 ## 関連ドキュメント
 
+- レッスンのコース「AI の認識を使ってみよう」（高校 1 年。この拡張機能の答えを記録し、正解率と学習データのかたよりを評価する）: [`docs/lessons/README.md`](../lessons/README.md)
 - 上流参考: [champierre/tm2scratch](https://github.com/champierre/tm2scratch)
 - [Teachable Machine](https://teachablemachine.withgoogle.com/)
 

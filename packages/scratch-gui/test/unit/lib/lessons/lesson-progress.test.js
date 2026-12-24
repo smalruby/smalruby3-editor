@@ -821,6 +821,8 @@ describe('required and advanced challenges (#2793)', () => {
         'info1-h5-random-simulation',
         // 情報Ⅰの H6（並べ替えて中央値・四分位数・#3685）
         'info1-h6-list-data',
+        // 高校の情報Ⅰのコース H8（1-2・2-4 は発展・#3687）
+        'info1-h8-ai-recognition',
         // 高校の情報Ⅰのコース H9 のレッスン 1（1-4 は発展・#3688）
         'info1-h9-koshien-ai',
     ];
