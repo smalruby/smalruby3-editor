@@ -100,11 +100,32 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 hash: false,
                 string: true,
                 notString: false,
+                symbol: false,
+                notSymbol: true,
             });
             expect(analysis.variables.uses['@b'].list).toBe(true);
             expect(analysis.variables.uses['@c'].hash).toBe(true);
             expect(analysis.variables.rubyNames).toEqual(['@a', '@b', '@c']);
             expect(analysis.variables.firstUses['@a'].scalar.line).toBe(4);
+        });
+
+        test('tells the variables that only get symbols', () => {
+            const { uses } = analyzeRuby(dedent`
+                @a = :a
+                @b = :a
+                @b = 5
+                @c = "c"
+                self.a = :b
+                self.d = 1
+                @e = :a
+                @e += 1
+            `).variables;
+            const symbolUse = (name) => ({ symbol: uses[name].symbol, notSymbol: uses[name].notSymbol });
+            expect(symbolUse('@a')).toEqual({ symbol: true, notSymbol: false });
+            expect(symbolUse('@b')).toEqual({ symbol: true, notSymbol: true });
+            expect(symbolUse('@c')).toEqual({ symbol: false, notSymbol: true });
+            expect(symbolUse('@d')).toEqual({ symbol: false, notSymbol: true });
+            expect(symbolUse('@e')).toEqual({ symbol: true, notSymbol: true });
         });
 
         test('reports one `@a` used as both a variable and a list', () => {

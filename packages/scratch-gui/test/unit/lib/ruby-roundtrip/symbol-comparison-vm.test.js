@@ -3,6 +3,7 @@
  * `@s == :a` lost the symbol and came back as `@s == 0` (issue #4721). A symbol is the place of its
  * name in the list `_symbols_` of the stage, so the list must have the names when the blocks run:
  * it was empty, and every symbol was 0 (`@s = :a` made `@s == :b` true).
+ * `@s.to_s` is the name of the symbol as well (issue #4740).
  */
 import VM from '@smalruby/scratch-vm';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
@@ -180,5 +181,128 @@ describe('a symbol in a comparison (#4721)', () => {
         await apply(code, stage);
         expect(symbols()).toEqual(['a']);
         expect(RubyGenerator.targetToCode(stage, { version: '2', withClass: true })).toBe(code);
+    });
+
+    // `@s.to_s` was the place of the name in the list (`2`), not the name
+    describe('to_s of a variable with a symbol (#4740)', () => {
+        const run = async (lines) => {
+            await apply(['when_flag_clicked do', ...lines.map((line) => `  ${line}`), 'end'].join('\n'));
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+        };
+        const value = (name) => sprite.lookupVariableByNameAndType(name, '').value;
+
+        test.each([
+            ['@s = :a\nsay(@s.to_s)'],
+            ['$s = :a\nsay($s.to_s)'],
+            ['s = :a\nsay(s.to_s)'],
+            ['@s = :a\nsay(@s.to_s == "a")'],
+            ['@s = :a\nsay(@s.to_s + "b")'],
+            ['@s = :"a b"\nsay(@s.to_s)'],
+            ['if true\n  @s = :a\nelse\n  @s = 5\nend\nsay(@s.to_s)'],
+        ])('%s comes back as it was written', async (code) => {
+            await apply(code);
+            expect(RubyGenerator.targetToCode(sprite, { version: '2' }).trim()).toBe(code);
+        });
+
+        test('it is the name when the blocks run', async () => {
+            await run([
+                '@z = :z',
+                '@s = :a',
+                'local = :b',
+                '$g = :c',
+                '@name = @s.to_s',
+                '@same = @s.to_s == "a"',
+                '@joined = @s.to_s + "!"',
+                '@of_local = local.to_s',
+                '@of_global = $g.to_s',
+                '@s = :z',
+                '@changed = @s.to_s',
+                '@fooBar = :a',
+                '@camel = @fooBar.to_s',
+                '@名前 = :a',
+                '@japanese = @名前.to_s',
+            ]);
+            expect({
+                name: value('name'),
+                same: value('same'),
+                joined: value('joined'),
+                ofLocal: value('of_local'),
+                ofGlobal: value('of_global'),
+                changed: value('changed'),
+                camel: value('camel'),
+                japanese: value('japanese'),
+            }).toEqual({
+                name: 'a',
+                same: true,
+                joined: 'a!',
+                ofLocal: 'b',
+                ofGlobal: 'c',
+                changed: 'z',
+                camel: 'a',
+                japanese: 'a',
+            });
+        }, 20000);
+
+        test('it is the name where the variable is read before the line that sets it', async () => {
+            await run(['2.times do', '  @name = @s.to_s', '  @s = :a', 'end']);
+            expect(value('name')).toBe('a');
+        }, 20000);
+
+        // The place of a symbol is a number as well, so the blocks cannot tell `5` from a symbol
+        test.each([
+            ['if', ['@x = 1', 'if @x == 2', '  @s = 5', 'else', '  @s = :a', 'end', '@s = 5 if @x == 1']],
+            ['the last line that sets it has a symbol', ['@s = 5', 'if @s == 1', '  @s = :a', 'end']],
+            ['a calculation', ['@s = 2', '@s += 3', 'if @s == 1', '  @s = :a', 'end']],
+        ])(
+            'a number stays when the variable also gets a symbol: %s',
+            async (_name, lines) => {
+                await run([...lines, '@text = @s.to_s']);
+                expect(value('text')).toBe('5');
+            },
+            20000,
+        );
+
+        test('a number that the setter of attr_accessor sets stays', async () => {
+            await apply(
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  attr_accessor :s',
+                    '',
+                    '  when_flag_clicked do',
+                    '    self.s = 5',
+                    '    if @s == 1',
+                    '      @s = :a',
+                    '    end',
+                    '    @text = @s.to_s',
+                    '  end',
+                    'end',
+                ].join('\n'),
+            );
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+            expect(value('text')).toBe('5');
+        }, 20000);
+
+        test('the setter of attr_accessor sets a symbol', async () => {
+            await apply(
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  attr_accessor :s',
+                    '',
+                    '  when_flag_clicked do',
+                    '    self.s = :a',
+                    '    @text = s.to_s',
+                    '  end',
+                    'end',
+                ].join('\n'),
+            );
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+            expect(value('text')).toBe('a');
+        }, 20000);
     });
 });

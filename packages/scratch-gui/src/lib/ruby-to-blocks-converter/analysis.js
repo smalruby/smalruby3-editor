@@ -56,8 +56,17 @@ const MULTI_WRITE_TARGET_SCOPES = {
 // The values of a multiple assignment that becomes one assignment for each variable: literals only,
 // so that setting the variables one by one is the same as setting them together.
 const MULTI_WRITE_LITERAL_TYPES = new Set(['IntegerNode', 'FloatNode', 'StringNode', 'TrueNode', 'FalseNode']);
-// How the code uses a name. `string` / `notString`: set to a String / to another value.
-const EMPTY_USE = Object.freeze({ list: false, scalar: false, hash: false, string: false, notString: false });
+// How the code uses a name. `string` / `notString`: set to a String / to another value, and
+// `symbol` / `notSymbol`: set to a symbol of the code (`:a`) / to another value.
+const EMPTY_USE = Object.freeze({
+    list: false,
+    scalar: false,
+    hash: false,
+    string: false,
+    notString: false,
+    symbol: false,
+    notSymbol: false,
+});
 
 // Where a call is counted as a call whose value is used (see `procedures`): the places that the
 // conversion visits as values.
@@ -264,6 +273,12 @@ const variableCollector = (lineOf) => {
         }
     };
 
+    // What kind of value a name is set to. `+=` and the like (`isWrite` false) make another value.
+    const markValue = (name, value, unit, isWrite = true) => {
+        mark(name, isStringValueNode(value) ? 'string' : 'notString', unit);
+        mark(name, isWrite && nodeTypeName(value) === 'SymbolNode' ? 'symbol' : 'notSymbol', unit);
+    };
+
     const enter = (node, type, parent) => {
         const outerUnit = parent ? unitOfEntered.get(parent) : 0;
         let unit = outerUnit;
@@ -291,12 +306,12 @@ const variableCollector = (lineOf) => {
                 mark(node.name, 'hash', unit);
             } else {
                 mark(node.name, 'scalar', unit, node);
-                mark(node.name, isStringValueNode(node.value) ? 'string' : 'notString', unit);
+                markValue(node.name, node.value, unit, type.endsWith('VariableWriteNode'));
             }
         } else if (type === 'MultiWriteNode') {
             (multiWritePairs(node) || []).forEach(({ target, value }) => {
                 mark(target.name, 'scalar', unit, target);
-                mark(target.name, isStringValueNode(value) ? 'string' : 'notString', unit);
+                markValue(target.name, value, unit);
             });
         } else if (
             type === 'CallNode' &&
@@ -308,6 +323,15 @@ const variableCollector = (lineOf) => {
             // `@a[:key] = 1` and `@a["key"] = 1` are a hash.
             if (!(String(node.name) === '[]=' && (keyType === 'SymbolNode' || keyType === 'StringNode'))) {
                 mark(node.receiver.name, 'list', unit, node);
+            }
+        } else if (type === 'CallNode' && nodeTypeName(node.receiver) === 'SelfNode') {
+            // `self.s = 5` of `attr_accessor :s` sets `@s`. Only whether it is a symbol is kept: `self.x = 1`
+            // is also a motion block, which says nothing about how `@x` is used.
+            const setter = /^([^=!<>[]+)=$/.exec(String(node.name));
+            const args = node.arguments_ ? node.arguments_.arguments_ : [];
+            if (setter && args.length === 1) {
+                const isSymbol = nodeTypeName(args[0]) === 'SymbolNode';
+                mark(`@${setter[1]}`, isSymbol ? 'symbol' : 'notSymbol', unit);
             }
         }
     };
@@ -624,8 +648,8 @@ const classCollector = (lineOf) => {
  * conversion needs. The result is frozen (the conversion must not change it).
  *
  * - `variables`: how the code uses each Ruby name (`@a` / `$a` / `a`): `uses[name]` is
- *   `{list, scalar, hash, string, notString}`; `firstUses[name]` is the earliest line (and node)
- *   where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
+ *   `{list, scalar, hash, string, notString, symbol, notSymbol}`; `firstUses[name]` is the earliest
+ *   line (and node) where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
  *   the instance and global variables that the code reads or sets.
  * - `locals`: the units of local variables: `unitOfNode` (the node that starts a unit -> its id),
  *   `uses[unit][name]`, `groups[unit]` (whose locals the unit sees: itself for a method, 0 for a

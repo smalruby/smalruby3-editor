@@ -5,8 +5,16 @@ import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 
 // How the code uses a name (`variables.uses` of the analysis, `analysis.js`). `string` / `notString`:
-// set to a String / to another value.
-const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false };
+// set to a String / to another value, and `symbol` / `notSymbol`: to a symbol / to another value.
+const EMPTY_USE = {
+    list: false,
+    scalar: false,
+    hash: false,
+    string: false,
+    notString: false,
+    symbol: false,
+    notSymbol: false,
+};
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',
@@ -401,7 +409,16 @@ const VariableUtils = {
         if (!this._isBlock(value)) return null;
         const variable = this.lookupVariableFromVariableBlock(value);
         if (!variable || variable.dataType !== 'symbol') return null;
+        return this._symbolNameBlock(value);
+    },
 
+    /**
+     * The name of the symbol that a variable has, for a text: the item of `$_symbols_` at the place
+     * that the variable keeps.
+     * @param {object} value - The block that reads the variable.
+     * @returns {object} The block of the name.
+     */
+    _symbolNameBlock(value) {
         const list = this._lookupOrCreateList('$_symbols_');
         const block = this._createBlock('data_itemoflist', 'value', {
             fields: {
@@ -762,6 +779,21 @@ const VariableUtils = {
         if (!variable || variable.isArgument) return false;
         const use = this._variableUsesOf(variable);
         return Boolean(use) && use.string && !use.notString && !use.list && !use.hash;
+    },
+
+    /**
+     * Whether a block reads a variable that the code sets only to symbols. A symbol is a number (the place of
+     * its name) when the blocks run, so a variable that also gets a number (`@s = :a` in one branch, `@s = 5`
+     * in the other) must be read as it is: `5` has no name, and would become an empty text (issue #4740).
+     * The other sprites are not looked at: the code of `$s = 5` may be there.
+     * @param {object} block - A value or a block.
+     * @returns {boolean} true if every value the code sets the variable to is a symbol.
+     */
+    _readsSymbolOnlyVariable(block) {
+        const variable = this.lookupVariableFromVariableBlock(block);
+        if (!variable || variable.isArgument) return false;
+        const use = this._variableUsesOf(variable);
+        return Boolean(use) && use.symbol && !use.notSymbol && !use.list && !use.hash;
     },
 
     /**
