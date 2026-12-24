@@ -9290,7 +9290,8 @@ const h10CsvJa = (reset) =>
     '    Nodo[i] = 整数(ji)\n    表示する(Ninzu[i], "人 ", Nodo[i], "ppm")\n';
 // 1-2・1-3: 10 分ごとの 8 件の記録（1-1 の 4 件に、続きの 4 件を足したもの）。4 件目のあとの休み時間に窓を開け、6 件目の
 // あとに閉めた。濃度は 1200 から 500 まで 700 下がる。平均は 23 人と 850ppm、偏差の積の合計は 13000、偏差の 2 乗の合計は
-// 536 と 420000 で、相関係数は約 0.866
+// 536 と 420000 で、相関係数は約 0.866。相関係数のプログラムは、書きかえる行が 18 行目までに入る長さにする（授業の
+// パソコンの 1300×600 で見えるのは 18 行目まで。見えていない行は吹き出しが指せない）
 const H10_DATA =
     '@_array_Ninzu_ = [20, 28, 30, 30, 12, 8, 26, 30]\n' +
     '@_array_Nodo_ = [600, 900, 1100, 1200, 700, 500, 800, 1000]\n';
@@ -9304,16 +9305,18 @@ const H10_CHART_CODE =
     '@sa = @_array_Nodo_[3] - @_array_Nodo_[5]\nconsole.puts(@sa)\n';
 const H10_CHART_JA = `${H10_NOTE}${H10_DATA_JA}折れ線グラフを表示する(Nodo)\nsa = Nodo[4] - Nodo[6]\n表示する(sa)\n`;
 const H10_CORRELATION =
-    `${H10_NOTE}${H10_DATA}@n = @_array_Ninzu_.length\n@heikinX = 0\n@heikinY = 0\n@i = 1\nwhile @i <= @n\n` +
-    '  @heikinX = @heikinX + @_array_Ninzu_[@i - 1] / @n\n  @heikinY = @heikinY + @_array_Nodo_[@i - 1] / @n\n' +
-    '  @i += 1\nend\n@seki = 0\n@nijouX = 0\n@nijouY = 0\n@i = 1\nwhile @i <= @n\n' +
+    `${H10_NOTE}${H10_DATA}@heikinX = 0\n@heikinY = 0\n@i = 1\nwhile @i <= @_array_Ninzu_.length\n` +
+    '  @heikinX = @heikinX + @_array_Ninzu_[@i - 1] / @_array_Ninzu_.length\n' +
+    '  @heikinY = @heikinY + @_array_Nodo_[@i - 1] / @_array_Nodo_.length\n' +
+    '  @i += 1\nend\n@seki = 0\n@nijouX = 0\n@nijouY = 0\n@i = 1\nwhile @i <= @_array_Ninzu_.length\n' +
     '  @hensaX = @_array_Ninzu_[@i - 1] - @heikinX\n  @hensaY = @_array_Nodo_[@i - 1] - @heikinY\n' +
     '  @seki = @seki + @hensaX * @hensaY\n  @nijouX = @nijouX + @hensaX * @hensaX\n' +
     '  @nijouY = @nijouY + @hensaY * @hensaY\n  @i += 1\nend\n';
 const H10_CORRELATION_JA =
-    `${H10_NOTE}${H10_DATA_JA}n = 要素数(Ninzu)\nheikinX = 0\nheikinY = 0\ni を 1 から n まで 1 ずつ増やしながら繰り返す:\n` +
-    '    heikinX = heikinX + Ninzu[i] / n\n    heikinY = heikinY + Nodo[i] / n\nseki = 0\nnijouX = 0\nnijouY = 0\n' +
-    'i を 1 から n まで 1 ずつ増やしながら繰り返す:\n    hensaX = Ninzu[i] - heikinX\n    hensaY = Nodo[i] - heikinY\n' +
+    `${H10_NOTE}${H10_DATA_JA}heikinX = 0\nheikinY = 0\ni を 1 から 要素数(Ninzu) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    heikinX = heikinX + Ninzu[i] / 要素数(Ninzu)\n    heikinY = heikinY + Nodo[i] / 要素数(Nodo)\n' +
+    'seki = 0\nnijouX = 0\nnijouY = 0\n' +
+    'i を 1 から 要素数(Ninzu) まで 1 ずつ増やしながら繰り返す:\n    hensaX = Ninzu[i] - heikinX\n    hensaY = Nodo[i] - heikinY\n' +
     '    seki = seki + hensaX * hensaY\n    nijouX = nijouX + hensaX * hensaX\n    nijouY = nijouY + hensaY * hensaY\n';
 const H10_CORRELATION_START = `${H10_CORRELATION}console.puts(@seki)\n`;
 const H10_CORRELATION_START_JA = `${H10_CORRELATION_JA}表示する(seki)\n`;
@@ -9395,8 +9398,8 @@ const info1H10Lesson1 = defineLesson({
             task: challengeMessage('info1-h10-l1-correlation', 'task'),
             setup: { code: H10_CORRELATION_START },
             steps: withTitles('info1-h10-l1-correlation', [
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(16), ruby: H10_CORRELATION_START_JA },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(19), ruby: H10_CORRELATION_ANSWER_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(15), ruby: H10_CORRELATION_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(18), ruby: H10_CORRELATION_ANSWER_JA },
                 H10_RUN,
             ]),
             debug: debugTips('info1-h10-l1-correlation', 2),

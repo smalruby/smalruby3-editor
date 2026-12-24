@@ -105,8 +105,8 @@ describe('情報Ⅰ H10 "計測データを読み取り、関係を調べよう"
         ['csv', 1, 11, 'ji = ""'],
         ['chart', 0, 4, '折れ線グラフを表示する(Ninzu)'],
         ['chart', 1, 5, 'sa = Nodo[4] - Nodo[6]'],
-        ['correlation', 0, 16, 'seki = seki + hensaX * hensaY'],
-        ['correlation', 1, 19, 'soukan = seki / 平方根(nijouX * nijouY)'],
+        ['correlation', 0, 15, 'seki = seki + hensaX * hensaY'],
+        ['correlation', 1, 18, 'soukan = seki / 平方根(nijouX * nijouY)'],
         ['smooth', 0, 5, 'Narashi[i] = Nodo[i + 1]'],
         ['smooth', 1, 5, 'Narashi[i] = (Nodo[i] + Nodo[i + 1] + Nodo[i + 2]) / 3'],
         ['deviation', 0, 13, 'nijouA = nijouA + (NodoA[i] - heikinA) * (NodoA[i] - heikinA)'],
@@ -119,6 +119,14 @@ describe('情報Ⅰ H10 "計測データを読み取り、関係を調べよう"
         [ja, jaHira, en].forEach((messages) => {
             expect(messages[`gui.lessons.challenge.${ID(name)}.step${index + 1}`]).toContain(number);
         });
+    });
+
+    // 授業のパソコン（1300×600）の日本語タブに出るのは 18 行目まで。見えていない行は吹き出しが指せず、プログラムにかぶる
+    test('the balloons point at lines which the class PC shows without scrolling', () => {
+        const lines = course.lessons[0].challenges.flatMap((c) =>
+            c.steps.filter((s) => s.focus && s.focus.line).map((s) => s.focus.line),
+        );
+        expect(Math.max(...lines)).toBeLessThanOrEqual(18);
     });
 
     test('all messages resolve in en / ja / ja-Hira', () => {

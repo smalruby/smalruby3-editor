@@ -58,9 +58,9 @@ export const ja = {
     [`${CORRELATION}task`]:
         '人数（X）と濃度（Y）の、平均との差（偏差）をかけて合計すると 13000。でも、これだけでは関係が強いのか分からない。\n相関係数を求めて表示しよう',
     [`${CORRELATION}step1`]:
-        '(16) は偏差の積の合計。人数も濃度も平均より大きい（または、どちらも小さい）記録が多いと、大きくなる。(17) と (18) は、偏差の 2 乗の合計だよ。',
+        '(15) は偏差の積の合計。人数も濃度も平均より大きい（または、どちらも小さい）記録が多いと、大きくなる。(16) と (17) は、偏差の 2 乗の合計だよ。',
     [`${CORRELATION}step2`]:
-        '(19) に soukan = seki / 平方根(nijouX * nijouY) を入れ、次の行を 表示する(soukan) にしよう。こうしてわると、いつも -1 から 1 の値になる。',
+        '(18) に soukan = seki / 平方根(nijouX * nijouY) を入れ、次の行を 表示する(soukan) にしよう。こうしてわると、いつも -1 から 1 の値になる。',
     [`${CORRELATION}step3`]:
         '▶ を押して動かそう。約 0.866 と表示されたらできた。1 に近いほど、一方が大きいと他方も大きい関係（正の相関）が強い。',
     [`${CORRELATION}debug1`]: '平方根 のかっこの中が nijouX * nijouY になっているか見よう。',
@@ -153,9 +153,9 @@ export const jaHira = {
     [`${CORRELATION}task`]:
         'にんずう（X）と のうど（Y）の、へいきんとの さ（へんさ）を かけて ごうけいすると 13000。でも、これだけでは かんけいが つよいのか わからない。\nそうかんけいすうを もとめて ひょうじしよう',
     [`${CORRELATION}step1`]:
-        '(16) は へんさの せきの ごうけい。にんずうも のうども へいきんより おおきい（または、どちらも ちいさい）きろくが おおいと、おおきく なる。(17) と (18) は、へんさの 2 じょうの ごうけいだよ。',
+        '(15) は へんさの せきの ごうけい。にんずうも のうども へいきんより おおきい（または、どちらも ちいさい）きろくが おおいと、おおきく なる。(16) と (17) は、へんさの 2 じょうの ごうけいだよ。',
     [`${CORRELATION}step2`]:
-        '(19) に soukan = seki / 平方根(nijouX * nijouY) を いれ、つぎの ぎょうを 表示する(soukan) に しよう。こうして わると、いつも -1 から 1 の あたいに なる。',
+        '(18) に soukan = seki / 平方根(nijouX * nijouY) を いれ、つぎの ぎょうを 表示する(soukan) に しよう。こうして わると、いつも -1 から 1 の あたいに なる。',
     [`${CORRELATION}step3`]:
         '▶ を おして うごかそう。やく 0.866 と ひょうじされたら できた。1 に ちかいほど、いっぽうが おおきいと たほうも おおきい かんけい（せいの そうかん）が つよい。',
     [`${CORRELATION}debug1`]: '平方根 の かっこの なかが nijouX * nijouY に なっているか みよう。',
@@ -251,9 +251,9 @@ export const en = {
     [`${CORRELATION}task`]:
         'Multiply the differences from the average (deviations) of the people (X) and the level (Y), and the sum is 13000. But that alone does not tell how strong the relationship is.\nFind the correlation coefficient and show it',
     [`${CORRELATION}step1`]:
-        'Line (16) sums the products of the deviations. It grows when many records have both values above the average, or both below. Lines (17) and (18) sum the squares of the deviations.',
+        'Line (15) sums the products of the deviations. It grows when many records have both values above the average, or both below. Lines (16) and (17) sum the squares of the deviations.',
     [`${CORRELATION}step2`]:
-        'Put soukan = seki / 平方根(nijouX * nijouY) in line (19), and make the next line 表示する(soukan). Divided this way, the value is always from -1 to 1.',
+        'Put soukan = seki / 平方根(nijouX * nijouY) in line (18), and make the next line 表示する(soukan). Divided this way, the value is always from -1 to 1.',
     [`${CORRELATION}step3`]:
         'Press ▶ to run it. When it shows about 0.866, you have done it. The closer to 1, the more strongly one value is large when the other is large (a positive correlation).',
     [`${CORRELATION}debug1`]: 'Check that 平方根 has nijouX * nijouY in the parentheses.',
