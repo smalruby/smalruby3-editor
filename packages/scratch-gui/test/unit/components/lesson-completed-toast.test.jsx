@@ -578,3 +578,55 @@ describe('LessonCompletedToast: the title wraps only between word groups (#3309)
         }
     });
 });
+
+describe('LessonCompletedToast: the English lines agree with the number (#4757)', () => {
+    // messages が無いときに出る defaultMessage も同じ文にする
+    const sources = [
+        ['the en messages', en],
+        ['the default messages', {}],
+    ];
+    const challenge = (id, completed, advanced = false) => ({ id, completed, advanced });
+    const renderLessonDone = (challenges, messages) =>
+        renderToast({ action: 'otherLessons', challengeId: 'a', challenges }, { messages });
+    let consoleError;
+
+    beforeEach(() => {
+        // messages が空だと、react-intl が「訳が無い」と console.error に出す
+        consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        consoleError.mockRestore();
+    });
+
+    test.each(sources)('a lesson with one challenge does not say "all 1 challenges" (%s)', (_name, messages) => {
+        const { getByTestId } = renderLessonDone([challenge('a', true)], messages);
+        expect(getByTestId('lesson-completed-toast-detail').textContent).toMatch(
+            /^You finished the challenge of "[^"]+"\.$/,
+        );
+    });
+
+    test.each(sources)('a lesson with two or more challenges says "all n challenges" (%s)', (_name, messages) => {
+        const two = renderLessonDone([challenge('a', true), challenge('b', true)], messages);
+        expect(two.getByTestId('lesson-completed-toast-detail').textContent).toMatch(
+            /^You finished all 2 challenges of "[^"]+"\.$/,
+        );
+        two.unmount();
+        const four = renderLessonDone(allDone, messages);
+        expect(four.getByTestId('lesson-completed-toast-detail').textContent).toMatch(
+            /^You finished all 4 challenges of "[^"]+"\.$/,
+        );
+    });
+
+    test.each(sources)('one advanced challenge is singular, left or done (%s)', (_name, messages) => {
+        const left = renderLessonDone([challenge('a', true), challenge('b', false, true)], messages);
+        expect(left.getByTestId('lesson-completed-toast-advanced').textContent).toBe(
+            '☆ You can also try 1 advanced challenge.',
+        );
+        left.unmount();
+        const done = renderLessonDone([challenge('a', true), challenge('b', true, true)], messages);
+        expect(done.getByTestId('lesson-completed-toast-advanced').textContent).toBe(
+            '☆ You did the advanced challenge too. Amazing!',
+        );
+    });
+});
