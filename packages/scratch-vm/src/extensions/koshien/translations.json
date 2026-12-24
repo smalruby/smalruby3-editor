@@ -48,7 +48,7 @@
         "koshien.journal.labelBomb": "爆弾設置",
         "koshien.journal.labelSetMessage": "メッセージ",
         "koshien.journal.labelTurnOver": "ターン終了",
-        "koshien.journal.gameStart": "ゲーム開始: マップ「{map}」 / プレイヤー{side} / 相手AI: {strategy}",
+        "koshien.journal.gameStart": "ゲーム開始: マップ「{map}」 / プレイヤー{side} / 相手のAI: {strategy}",
         "koshien.journal.rivalGoal": "ゴール優先",
         "koshien.journal.rivalItem": "アイテム優先",
         "koshien.journal.rivalStop": "停止",

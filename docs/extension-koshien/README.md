@@ -13,7 +13,7 @@
 
 - **本番と同じルール**: 1 ターンに行動 2 回まで・移動は 1 回・移動はターン終了時に確定（予約制）・水たまり/ダイナマイト/ばくだん/妨害キャラ/歩行ボーナス/ゴールボーナス/50 ターン制限。ルール違反は本番と同じエラーメッセージで報告される（ゲームが終わったあとの命令は除く。下の「練習ゲームと本番の違い」）
 - **壁時計タイムアウトなし**: 本番の 1 ターン制限時間は再現しない。考えながら 1 命令ずつ試せる
-- **相手 AI を選べる**: ゴール優先 / アイテム優先 / 停止 / ランダム（練習設定モーダル）
+- **相手の AI を選べる**: ゴール優先 / アイテム優先 / 停止 / ランダム（練習設定モーダル）
 - **ターン間隔を調整できる**: 各ターン確定後に指定秒数（0〜5 秒・既定 3）スリープを入れ、移動の途中経路を目で追える（練習設定モーダル。0 にすると待ち無し）
 - **オリジナル練習マップを同梱**: 競技マップと同じ形式（17×17・外周壁・ゴール 1 つ・ダイナマイトなしで到達可能）の Smalruby 専用マップ
 
@@ -30,7 +30,7 @@
 2. ブロックパレットに Koshien 専用ブロックが表示される
 3. 緑の旗で `connectGame` ブロックから練習ゲームを開始（札でステージを見せていれば、ステージのまま。練習ゲームのボタンで出せる）
 4. ターンごとに `getMapArea` でマップ情報を取得し、`moveTo` などで移動を予約
-5. `turnOver` でターンを終了すると、移動・設置が確定し、相手 AI と妨害キャラが動く
+5. `turnOver` でターンを終了すると、移動・設置が確定し、相手の AI と妨害キャラが動く
 6. 右の列の盤面・点数・ログで結果を確認しながら 4〜5 を繰り返して AI を育てる
 
 ### 右の列の練習ゲーム（koshien-right-column・koshien-practice-game）
@@ -78,7 +78,7 @@
 
 対戦中は、いちばん新しい行が見えるようにログを下までスクロールする。ゲームが終わったときに足された行（「ゴールしました！」「ゲームは終わりました」など）までは自動で送り、そのあとは送らないので、上へ戻って全体を読める。タブを移って練習ゲームが出し直されたときは、いちばん下（新しい行）を見せる。
 
-- ログの 1 行目は「ゲーム開始: マップ「そうげん (meadow)」 / プレイヤー1 / 相手AI: 停止」の形。相手の AI は、練習設定の画面と同じ名前（ゴール優先・アイテム優先・停止・ランダム）で出す。点数の欄の「あいて: player2 (停止)」も同じ名前で、ひらがな・英語でも練習設定とそろえる（先生が口で言った名前を、どの画面でも見つけられるようにするため）。
+- ログの 1 行目は「ゲーム開始: マップ「そうげん (meadow)」 / プレイヤー1 / 相手のAI: 停止」の形。相手の AI は、練習設定の画面と同じ名前（ゴール優先・アイテム優先・停止・ランダム）で出す。点数の欄の「あいて: player2 (停止)」も同じ名前で、ひらがな・英語でも練習設定とそろえる（先生が口で言った名前を、どの画面でも見つけられるようにするため）。
 - ログの文言は言語の設定に合わせる。日本語（`ja`）では漢字かな交じり（例:「移動を予約」「最終スコア」）、にほんご（`ja-Hira`）ではひらがな（例:「いどうをよやく」「さいしゅうスコア」）、ほかの言語では英語。文言は拡張の `translations.json` の `koshien.journal.*` にあり、`MockClient._t()` が `formatMessage` で引く（既定の英語は `index.js` の `JOURNAL_MESSAGES`）。練習ゲームが返すルール違反の文（`error.message`）とマップの名前は、そのまま入れる。ログの行は書いたときの言語のままで、あとで言語を切りかえても書きかえない。
 - 行の頭の番号（T1〜T50）は、その行を書いたときのターン。ターンは 50 までなので、時間切れのときも最後の「ターン終了」と「50ターンを過ぎました（タイムアップ…）」は T50 で、「→ ターン51」は出さない。
 - ゴール・時間切れのあとも「ずっと」で命令を出し続けるプログラムでは、命令をゲームに送らず、ログに「ゲームは終わりました（もう一度「ゲームサーバへ接続する」か緑の旗を押すと、最初から始まります）」を 1 回だけ出す（盤面・点数・札は変えない）。同じ行がくり返し足されて、結果の行がログの上限（300 行）から押し出されないようにするため。本番は命令のたびに「このラウンドではもう行動できません」になるので、この違いを「練習ゲームと本番の違い」の一覧に載せている。VM 側は `MockClient` が、自分の AI が終わった（`_finished`）あとの命令を `_requireSession` で止める。
@@ -98,7 +98,7 @@
 
 ![練習設定モーダル](screenshots/0103-practice-settings-1280x800.png)
 
-メニューバーの「スモウルビー甲子園 > 練習設定」から開く。練習マップ・自分のプレイヤー（player1/player2）・相手 AI（ゴール優先/アイテム優先/停止/ランダム）・ターン間隔(秒)を選ぶ。ターン間隔は各ターン確定後のスリープ秒数で、0〜5 秒（既定 3。0＝待ち無し）。設定は localStorage（`smalruby:koshienMockConfig`）に保存され、次に `connectGame` を実行したときから使われる。
+メニューバーの「スモウルビー甲子園 > 練習設定」から開く。練習マップ・自分のプレイヤー（player1/player2）・相手の AI（ゴール優先/アイテム優先/停止/ランダム）・ターン間隔(秒)を選ぶ。ターン間隔は各ターン確定後のスリープ秒数で、0〜5 秒（既定 3。0＝待ち無し）。設定は localStorage（`smalruby:koshienMockConfig`）に保存され、次に `connectGame` を実行したときから使われる。
 
 ### Koshien テストモーダル
 
@@ -132,7 +132,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 
 - `packages/scratch-gui/src/components/koshien-mock-panel/` — 練習ゲームの盤面の描画（`drawGame`・マスの大きさを渡せる）・公式スプライト画像・盤面とマスの文言。右の列の練習ゲームが使う（部品は描かない）
 - `packages/scratch-gui/src/components/koshien-practice-game/` — 右の列の練習ゲーム（見出し・盤面・点数・ログを縦に）
-- `packages/scratch-gui/src/lib/koshien-rival-messages.js` — 相手の AI の名前（練習設定と練習ゲームの「あいて」の欄で使う。ログの名前は scratch-vm の `translations.json` の `koshien.journal.rival*` にあり、ずれは `test/unit/components/koshien-names.test.jsx` で見つける）
+- `packages/scratch-gui/src/lib/koshien-rival-messages.js` — 相手の AI の名前（練習設定と練習ゲームの「あいて」の欄で使う。ログの名前は scratch-vm の `translations.json` の `koshien.journal.rival*`、ログの 1 行目の「相手のAI」という呼び方は `koshien.journal.gameStart` にある。練習設定とのずれは、どちらも `test/unit/components/koshien-names.test.jsx` で見つける）
 - `packages/scratch-gui/src/components/koshien-right-column/` — 右の列を練習ゲームにし、スプライトと背景の一覧を下の札の後ろに隠す
 - `packages/scratch-gui/src/components/koshien-practice-differences/` — 練習ゲームと本番の違いの一覧のモーダルと、その文（`*.locale.js`。下の「練習ゲームと本番の違い」の表と同じ）
 - `packages/scratch-gui/src/components/koshien-practice-game-button/` — 旗・止める・`>_` の右の練習ゲームのボタン
@@ -163,7 +163,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 
 - `packages/scratch-vm/src/extensions/koshien/index.js` — 拡張機能本体（ブロック定義と、練習ゲームを操作するクライアント。行動回数の抑止・ログ・状態ブロードキャスト）
 - `packages/scratch-vm/src/extensions/koshien/mock-game.js` — 練習ゲームエンジン（ターン解決・採点・妨害キャラ）。`snapshot()` の各プレイヤーは、取ったアイテムの記号ごとの数（`items`。減点のアイテムも入る）とゴールしたターン（`goalTurn`）も持つ。試合の最後のターン（`maxTurn`。`MAX_TURN` の 50）も載せ、GUI の「ターン N / 50」と上限の丸めはこの値を使う（GUI の 50 は、この値が無いときの予備だけ）
-- `packages/scratch-vm/src/extensions/koshien/mock-rival.js` — 内蔵の相手 AI（ゴール優先/アイテム優先/停止/ランダム）
+- `packages/scratch-vm/src/extensions/koshien/mock-rival.js` — 内蔵の相手の AI（ゴール優先/アイテム優先/停止/ランダム）
 - `packages/scratch-vm/src/extensions/koshien/mock-maps.js` — 同梱のオリジナル練習マップ
 - `packages/scratch-vm/src/extensions/koshien/map-utils.js` — マップ文字列・経路計算などの共有ユーティリティ
 - `packages/scratch-vm/src/extensions/koshien/ruby-type-check.js` — 練習ゲームで、本番の Ruby と同じくエラーで止める書き方の判定（つなぐ・＋ − × ÷）
@@ -182,7 +182,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 
 | opcode | Ruby 表現 | 行動 | 挙動 |
 |---|---|---|---|
-| `connectGame` | `koshien.when_connect_game(name:) do ... end` (HAT) | - | ゲーム開始。緑の旗で起動し、練習ゲーム（練習設定のマップ・相手AI）が始まる。自分の位置とゴール座標が分かる。止めたあと・エラーで止まったあと・終わったあとに押すと、新しいゲームになる |
+| `connectGame` | `koshien.when_connect_game(name:) do ... end` (HAT) | - | ゲーム開始。緑の旗で起動し、練習ゲーム（練習設定のマップ・相手の AI）が始まる。自分の位置とゴール座標が分かる。止めたあと・エラーで止まったあと・終わったあとに押すと、新しいゲームになる |
 | `getMapArea` | `koshien.get_map_area(pos)` | 1 | 指定座標の **±2（5×5）** を探索して自分のマップに記録する（端では窓が縮む）。相手はこの窓に入っていれば位置が分かる。妨害キャラは常に位置が分かる |
 | `map` | `koshien.map(pos)` | - | 自分のマップの値を返す。**探索した時点の値**（未探索は -1、アイテムは `"a"`〜`"D"` の文字） |
 | `mapAll` | `koshien.map_all` | - | 自分のマップ全体を「行,行,...」の文字列で返す（未探索は `-`） |
@@ -193,7 +193,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | `setItem` | `koshien.set_dynamite(pos)` / `koshien.set_bomb(pos)` | 1 | 設置予約（ターン終了時に反映）。基点はそのターンの移動予約先（なければ現在地）から 1 マス以内。**ダイナマイト**: 空間か水に設置可、ターン終了時に上下左右の壊せる壁を空間にする。**ばくだん**: 空間のみ、盤面に減点アイテム D(-40) として置かれ、踏んだ者（自分含む）が減点。各 2 個まで、無効な設置でも 1 個消費 |
 | `locateObjects` | `koshien.locate_objects(result:, cent:, sq_size:, objects:)` | - | 自分のマップの正方形範囲から指定の値（例 `"ABCD"`）のマスを探してリストに保存 |
 | `targetCoordinate` | `koshien.player` / `koshien.goal` / `koshien.other_player` / `koshien.enemy`（`_x`/`_y` 付きも） | - | 座標を返す。自分とゴールは常に分かる。相手は**最後にマップ取得の窓に入った時点**の位置（未確認なら空）。妨害キャラは最後にマップ取得した時点の位置 |
-| `turnOver` | `koshien.turn_over` | - | **ターンを終了する**。移動・設置が確定し、相手 AI と妨害キャラが動き、アイテム取得・採点が行われて次のターンへ。行動回数と移動権が回復する |
+| `turnOver` | `koshien.turn_over` | - | **ターンを終了する**。移動・設置が確定し、相手の AI と妨害キャラが動き、アイテム取得・採点が行われて次のターンへ。行動回数と移動権が回復する |
 | `position` / `positionOf` | `koshien.position(x, y)` / `koshien.position_of_x(pos)` 等 | - | `"x:y"` 文字列と数値の相互変換（ゲームには影響しない） |
 | `object` | `koshien.object("goal")` 等 | - | 名前→マップ値の変換（空間=0, 壁=1, 蔵=2, ゴール=3, 水たまり=4, 壊せる壁=5, お茶="a" など） |
 | `setMessage` | `koshien.set_message(msg)` | なし | メッセージを設定する（行動回数を消費しない） |
@@ -311,7 +311,7 @@ end
 ## 設定・データ永続化
 
 - `koshien-file` reducer で Koshien プロジェクトファイルの状態を管理
-- 練習ゲーム設定は localStorage `smalruby:koshienMockConfig`（マップ / 自分のプレイヤー / 相手 AI / ターン間隔(秒)）
+- 練習ゲーム設定は localStorage `smalruby:koshienMockConfig`（マップ / 自分のプレイヤー / 相手の AI / ターン間隔(秒)）
 
 ## テスト
 
