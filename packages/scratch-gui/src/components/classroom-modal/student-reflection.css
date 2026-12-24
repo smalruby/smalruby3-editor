@@ -149,8 +149,10 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     font-weight: $font-weight-bold;
 }
 
-/* 行の高さは、見えない回の span（#4842）でも button と同じにする（button は親の行の高さを継がない） */
+/* 高さは、見えない回の span（#4842）でも button と同じにする: button は親の行の高さを継がず、
+   ブラウザによっては既定の余白（margin）も持つので、どちらもここで決める */
 .sprite-tab {
+    margin: 0;
     line-height: normal;
     cursor: pointer;
 }
@@ -414,7 +416,7 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     .comment-toggle {
         display: inline-flex;
         flex: none;
-        margin-left: auto;
+        margin: 0 0 0 auto;
         padding: 0.1rem 0.4rem;
         border: none;
         background: none;
@@ -422,7 +424,7 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
         font-family: inherit;
         font-size: 0.78rem;
         font-weight: $font-weight-bold;
-        /* 見えない回の span でも button と同じ高さにする（#4842） */
+        /* 見えない回の span でも button と同じ高さにする（#4842。上の margin も同じ理由） */
         line-height: normal;
         cursor: pointer;
     }
