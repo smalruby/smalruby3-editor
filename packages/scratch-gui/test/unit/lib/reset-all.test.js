@@ -96,6 +96,17 @@ describe('reset-all', () => {
                 overallGrade: true,
             });
         });
+
+        // The dialog leaves out what is null, so an empty value must not come through.
+        test.each([
+            ['no name', { className: '', seatNumber: 12 }, { name: null, seatNumber: 12 }],
+            ['no seat number', { className: '3-2' }, { name: '3-2', seatNumber: null }],
+            ['neither', {}, { name: null, seatNumber: null }],
+            ['only the name of the assignment', { assignmentName: 'Maze' }, { name: 'Maze', seatNumber: null }],
+        ])('tells null for what the record of the class lacks: %s', (_, record, joined) => {
+            const classroom = { role: 'student', sessionToken: 't', classroomId: 'c1', ...record };
+            expect(describeDeviceRecords(classroom).joined).toEqual(joined);
+        });
     });
 
     test('starts again without the query and the hash', () => {
