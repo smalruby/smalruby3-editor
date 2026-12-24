@@ -171,6 +171,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
+| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ上流の 520 から上げる） | PC と同じく、モーダルの上に出す。Google Picker の下 |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
 
