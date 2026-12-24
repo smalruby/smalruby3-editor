@@ -50,6 +50,22 @@ const measure = () =>
         };
     `);
 
+// カードの絵（object-fit: cover）の、左右の切れて見えない幅（px）と、絵の箱の高さ
+const measureCardImages = () =>
+    driver.executeScript(`
+        return Array.from(document.querySelectorAll('.feature-card-img')).map((img) => {
+            // clientHeight は整数に丸められ、幅にすると 1px ずれるので、小数のまま測る
+            const box = img.getBoundingClientRect();
+            const imageHeight = box.height - parseFloat(getComputedStyle(img).borderBottomWidth);
+            const scale = Math.max(box.width / img.naturalWidth, imageHeight / img.naturalHeight);
+            return {
+                loaded: img.naturalWidth > 0,
+                hiddenWidth: Math.round(img.naturalWidth * scale - box.width),
+                height: box.height,
+            };
+        });
+    `);
+
 describe('about.html on narrow screens', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -80,5 +96,20 @@ describe('about.html on narrow screens', () => {
     test('keeps the demo panels inside the column when the code line does not fit', async () => {
         await openAtWidth(280);
         expect(await measure()).toMatchObject({ innerWidth: 280, pageWidth: 280, panelsOutside: 0 });
+    });
+
+    test.each([280, 320, 340, 359])('shows the card images without cutting their sides at %ipx', async (width) => {
+        await openAtWidth(width);
+        const images = await measureCardImages();
+        expect(images).toHaveLength(3);
+        images.forEach((image) => expect(image).toMatchObject({ loaded: true, hiddenWidth: 0 }));
+    });
+
+    // 絵の高さを比に合わせるのは 360px より狭い画面だけ
+    test.each([360, 375])('keeps the fixed height of the card images at %ipx', async (width) => {
+        await openAtWidth(width);
+        const images = await measureCardImages();
+        expect(images).toHaveLength(3);
+        images.forEach((image) => expect(image).toEqual({ loaded: true, hiddenWidth: 0, height: 180 }));
     });
 });
