@@ -140,7 +140,7 @@ class ExtensionLibrary extends React.PureComponent {
             defaultMessage: 'Show all extensions',
             description: 'Checkbox label to show all extensions including hidden ones',
             id: 'gui.extensionLibrary.showAllExtensions'
-        });
+        }).replace(/\u200B/g, '');
 
         const headerActions = (
             <label className={styles.showAllExtensionsLabel}>
@@ -151,11 +151,13 @@ class ExtensionLibrary extends React.PureComponent {
                     type="checkbox"
                     onChange={this.handleToggleShowAllExtensions}
                 />
-                <FormattedMessage
-                    defaultMessage="Show all extensions"
-                    description="Checkbox label to show all extensions including hidden ones"
-                    id="gui.extensionLibrary.showAllExtensions"
-                />
+                <span className={styles.showAllExtensionsText}>
+                    <FormattedMessage
+                        defaultMessage="Show all extensions"
+                        description="Checkbox label to show all extensions including hidden ones"
+                        id="gui.extensionLibrary.showAllExtensions"
+                    />
+                </span>
             </label>
         );
         // === Smalruby: End of show all extensions ===
@@ -168,8 +170,18 @@ class ExtensionLibrary extends React.PureComponent {
                 // The Japanese mode shows its two extensions only, so the check box does nothing there.
                 headerActions={this.props.dnclMode ? null : headerActions}
                 // === Smalruby: End of show all extensions ===
+                // === Smalruby: Start of extension library title wrap ===
+                headerTitle={
+                    <span className={styles.title}>
+                        <FormattedMessage {...messages.extensionTitle} />
+                    </span>
+                }
+                // === Smalruby: End of extension library title wrap ===
                 id="extensionLibrary"
-                title={this.props.intl.formatMessage(messages.extensionTitle)}
+                // === Smalruby: Start of extension library title wrap ===
+                // The marks to wrap at (U+200B) are for the header only, not for the name of the dialog
+                title={this.props.intl.formatMessage(messages.extensionTitle).replace(/\u200B/g, '')}
+                // === Smalruby: End of extension library title wrap ===
                 visible={this.props.visible}
                 onItemSelected={this.handleItemSelect}
                 onRequestClose={this.props.onRequestClose}

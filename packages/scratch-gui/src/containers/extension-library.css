@@ -23,3 +23,35 @@
 [dir='rtl'] .show-all-extensions-checkbox {
     margin-left: 0.5rem;
 }
+
+/* 狭い画面では、見出しとチェックの言葉を折り返し、「もどる」・見出し・チェックを重ねない。共有のモーダルの見出しは
+   折り返さず、左右のボタンの下へのびるため。見出しの幅は、ひらがなの「もどる」（87px）とチェック（145px）を除いた残り。
+   日本語は語の途中で切らず、翻訳に入れた折り返しの目印（U+200B）で折り返す */
+@media (max-width: 743px) {
+    .title {
+        max-width: calc(100vw - 16rem);
+        font-size: 0.875rem;
+        line-height: 1.15;
+        text-align: center;
+        text-wrap: balance;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+    }
+
+    /* 押せる範囲をヘッダーの高さにそろえる（折り返した言葉と上下の余白で、下のカードにかぶさらないように） */
+    .show-all-extensions-label {
+        height: $library-header-height;
+        /* 中央の見出しを右へ寄せ、ひらがなの「もどる」との間を空ける（チェックの場所は変わらない） */
+        margin-inline-start: -1.25rem;
+        padding-block: 0;
+        padding-inline-start: 0.5rem;
+    }
+
+    /* いちばん長い語の幅まで縮め、言葉の右に空きを作らない */
+    .show-all-extensions-text {
+        width: min-content;
+        line-height: 1.25;
+        white-space: normal;
+        word-break: keep-all;
+    }
+}

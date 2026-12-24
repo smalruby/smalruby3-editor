@@ -489,6 +489,30 @@
 }
 
 /*
+ * 縦のスマホでは、×の透明な箱（.header-item-close。幅 20rem）が左の「ヘルプ」まで届き、上にかぶさって押せなくする。
+ * 見出しを中央に置くための幅なので変えずに、箱はタップを受けず、中の×だけが受けるようにする。
+ * フルスクリーンのモーダル（ライブラリ）は、箱の中身が左の「もどる」なので対象にしない。
+ */
+@media (max-width: 743px) {
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_modal-content']:not([class*='modal_full-screen'])
+            [class*='modal_header-item-close']
+    ) {
+        pointer-events: none;
+    }
+
+    :global(
+        body.smalruby-mobile-mode
+            [class*='modal_modal-content']:not([class*='modal_full-screen'])
+            [class*='modal_header-item-close']
+            > *
+    ) {
+        pointer-events: auto;
+    }
+}
+
+/*
  * 「ブロックを作る」モーダルを iPhone 横向き (375px 高さ) でも画面内に収める。
  * デフォルトは workspace=200px、options-row=143px 等で合計 ~544px あり、
  * OK ボタンが完全に画面外に押し出される (#698 Fix 2)。
