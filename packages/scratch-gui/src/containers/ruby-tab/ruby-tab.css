@@ -192,6 +192,14 @@ $trace-height: 38%;
     right: 50%;
 }
 
+/* The letters are 12px here (dncl-editor-beside-trace.js), and Monaco gives its hidden textarea the
+   same size inline. Safari on iOS zooms the page in when a text field under 16px takes the focus, so
+   the textarea keeps 16px. During a composition (.ime-input) it is shown over the line, in the size of
+   the letters. */
+.editorWrapperWithTraceBeside :global(.monaco-editor .inputarea:not(.ime-input)) {
+    font-size: 16px !important;
+}
+
 .tracePanel {
     position: absolute;
     left: 0;
