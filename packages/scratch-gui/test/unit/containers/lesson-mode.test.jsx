@@ -93,6 +93,19 @@ const renderLessonMode = (props, { requested = true } = {}) => {
 
 const flush = () => act(() => Promise.resolve());
 
+// チャレンジを始める実際の流れ: 作品を表示しているあいだに開くチャレンジが決まり、LessonMode が新しい作品を
+// 頼んでから、作品の作成中になる。props（作成中の形）の前に、表示中の形で描いて新しい作品を頼ませる
+const renderCreating = (props) => {
+    const utils = renderLessonMode({
+        ...props,
+        isAnyCreatingNewState: false,
+        isShowingProject: true,
+        isShowingWithoutId: true,
+    });
+    utils.rerender(props);
+    return utils;
+};
+
 describe('LessonMode container', () => {
     beforeEach(() => {
         applySetup.mockClear();
@@ -440,6 +453,35 @@ describe('LessonMode container', () => {
         expect(props.onDismissCompleted).not.toHaveBeenCalled();
     });
 
+    // 起動のとき（?lesson= の URL）は、既定の作品の読みこみ中に開くチャレンジが決まる。その読みこみの終わりは
+    // LessonMode が頼んだ新しい作品ではないので、setup を当てない（当てると、頼んだ作品と 2 回当たり、スプライトが 2 体になる）
+    test('does not apply the setup to the default project loaded at startup, only to the new project it asked for', async () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: CHALLENGE_ID,
+            isAnyCreatingNewState: true,
+            isShowingProject: false,
+            isShowingWithoutId: false,
+        };
+        const { rerender } = renderLessonMode(props, { requested: false });
+        // 起動のときの既定の作品が表示された
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        await flush();
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+        expect(applySetup).not.toHaveBeenCalled();
+        expect(props.onOpenChallenge).not.toHaveBeenCalled();
+        // 頼んだ新しい作品ができたら、1 回だけ setup を当てて開く
+        rerender({ ...props, isAnyCreatingNewState: true, isShowingProject: false, isShowingWithoutId: false });
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        await flush();
+        await flush();
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+        expect(applySetup).toHaveBeenCalledTimes(1);
+        expect(applyChallengeStart).toHaveBeenCalledTimes(1);
+        expect(props.onOpenChallenge).toHaveBeenCalledTimes(1);
+        expect(props.onOpenChallenge).toHaveBeenCalledWith(CHALLENGE_ID, null);
+    });
+
     test('a pending challenge starts a new project once', () => {
         const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID };
         const { rerender } = renderLessonMode(props);
@@ -521,6 +563,26 @@ describe('LessonMode container', () => {
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
+    // 確かめで止まったとき（始めていない）に、ちょうど終わった作品の読みこみへ setup を当てない（#3615）
+    test('does not apply the setup to the project that just loaded while the Studuino guard stops the start', async () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: 'ctrl-l1-measure',
+            studuinoMode: true,
+            onOpenStuduinoLessonGuard: jest.fn(),
+            isAnyCreatingNewState: true,
+            isShowingProject: false,
+            isShowingWithoutId: false,
+        };
+        const { rerender } = renderLessonMode(props, { requested: false });
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        await flush();
+        expect(props.onOpenStuduinoLessonGuard).toHaveBeenCalledTimes(1);
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        expect(applySetup).not.toHaveBeenCalled();
+        expect(props.onOpenChallenge).not.toHaveBeenCalled();
+    });
+
     test('other courses start in the Studuino mode as before (#3094)', () => {
         const props = {
             ...baseProps(),
@@ -592,7 +654,7 @@ describe('LessonMode container', () => {
             isShowingProject: false,
             isShowingWithoutId: false,
         };
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         expect(applySetup).not.toHaveBeenCalled();
         rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
         expect(applySetup).toHaveBeenCalledWith({ tab: 'code' }, props.dispatch, props.vm);
@@ -622,7 +684,7 @@ describe('LessonMode container', () => {
         applyChallengeStart.mockImplementationOnce(() => Promise.resolve(true));
         const shimaraby = { id: 'r' };
         const props = startedProps({ vm: { id: 'vm', editingTarget: shimaraby }, rubyVersion: '2' });
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finishCreating(rerender, props);
         await flush();
         await flush();
@@ -639,7 +701,7 @@ describe('LessonMode container', () => {
 
     test('does not mark the project unchanged when the start changed nothing', async () => {
         const props = startedProps();
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finishCreating(rerender, props);
         await flush();
         await flush();
@@ -651,7 +713,7 @@ describe('LessonMode container', () => {
         jest.spyOn(console, 'warn').mockImplementation(() => {});
         applyChallengeStart.mockImplementationOnce(() => Promise.reject(new Error('boom')));
         const props = startedProps();
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finishCreating(rerender, props);
         await flush();
         await flush();
@@ -660,7 +722,7 @@ describe('LessonMode container', () => {
 
     test('converts the starting answer in the Ruby version of the setup, or the current one', async () => {
         const props = startedProps({ rubyVersion: '1' });
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finishCreating(rerender, props);
         await flush();
         await applyChallengeStart.mock.calls[0][2].toBlocks({ id: 't' }, 'x');
@@ -674,7 +736,7 @@ describe('LessonMode container', () => {
             challenge: { ...found.challenge, setup: { rubyVersion: 2 } },
         });
         const next = startedProps({ rubyVersion: '1' });
-        const second = renderLessonMode(next);
+        const second = renderCreating(next);
         finishCreating(second.rerender, next);
         await flush();
         await applyChallengeStart.mock.calls[0][2].toBlocks({ id: 't' }, 'x');
@@ -686,7 +748,7 @@ describe('LessonMode container', () => {
         const stageA = { id: 'a' };
         const vm = { id: 'vm', runtime: { getTargetForStage: jest.fn(() => stageA) } };
         const props = startedProps({ vm });
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finishCreating(rerender, props);
         await flush();
         const { isCurrent } = applyChallengeStart.mock.calls[0][2];
@@ -704,7 +766,7 @@ describe('LessonMode container', () => {
             const stageA = { id: 'a' };
             const vm = { id: 'vm', runtime: { getTargetForStage: jest.fn(() => stageA) } };
             const props = startedProps({ vm });
-            const utils = renderLessonMode(props);
+            const utils = renderCreating(props);
             finishCreating(utils.rerender, props);
             await flush();
             await flush();
@@ -774,7 +836,7 @@ describe('LessonMode container', () => {
             isShowingProject: false,
             isShowingWithoutId: false,
         };
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
         rerender({ ...props, pendingChallengeId: null, isAnyCreatingNewState: false, isShowingProject: true });
         await act(async () => {
@@ -794,7 +856,7 @@ describe('LessonMode container', () => {
             isShowingProject: false,
             isShowingWithoutId: false,
         };
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
         await flush();
         await flush();
@@ -872,7 +934,7 @@ describe('LessonMode container: the role of a pair challenge (#2062)', () => {
 
     test('a challenge without roles opens without a role', async () => {
         const props = startRole('chat-l3-mesh-signal');
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finish(rerender, props);
         await flush();
         await flush();
@@ -882,7 +944,7 @@ describe('LessonMode container: the role of a pair challenge (#2062)', () => {
     test('the remembered Shimacat role starts the challenge with the swapped programs', async () => {
         window.localStorage.setItem('smalruby:lessonRole', JSON.stringify({ role: 'shimacat', pair: null }));
         const props = startRole('chat-l4-send-repeat');
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finish(rerender, props);
         await flush();
         await flush();
@@ -902,7 +964,7 @@ describe('LessonMode container: the role of a pair challenge (#2062)', () => {
         );
         const vm = seatGroupVm(buildGroupName(withSeatSuffix('abcdef12', 3), { seats: [7], host: 3 }));
         const props = startRole('chat-l3-mesh-variable', { vm, mySeat: 7 });
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finish(rerender, props);
         await flush();
         await flush();
@@ -915,7 +977,7 @@ describe('LessonMode container: the role of a pair challenge (#2062)', () => {
 
     test('starting again in the chosen role uses that role', async () => {
         const props = startRole('chat-l4-both-ways', { pendingRole: 'shimacat', pendingRoleSource: 'chosen' });
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finish(rerender, props);
         await flush();
         await flush();
@@ -957,7 +1019,7 @@ describe('LessonMode container: the role of a pair challenge (#2062)', () => {
 
     test('the default role is not remembered (no "Last time" for a student who never chose)', async () => {
         const props = startRole('chat-l4-send-once');
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderCreating(props);
         finish(rerender, props);
         await flush();
         await flush();

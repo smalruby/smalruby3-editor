@@ -1,0 +1,32 @@
+{
+    "about": "生徒向けの単元の入口（unit-page.mjs）の「今日」に出すレッスンの名前。各時間の assignment.json の lessons から開くもの（最初のレッスン、チャレンジがあれば最初のチャレンジ）だけを、レッスンの文言（packages/scratch-gui/src/lib/lessons/*.locale.js の ja）と同じ名前で書く。ずれたら packages/scratch-gui/test/unit/standard-assignments.test.js が落ちる。",
+    "courses": {
+        "kyou-kara-programmer": "きょうからプログラマー",
+        "chat-wo-tsukurou": "チャットをつくろう",
+        "jidou-sensor-motor": "自動でセンサーとモーターでうごかそう",
+        "koshien-ni-chousen": "スモウルビー甲子園にちょうせん"
+    },
+    "lessons": {
+        "blocks-l0": "スモウルビーをたんけんしよう",
+        "blocks-l1": "うごかしてみよう",
+        "chat-l1": "手順を図にしよう",
+        "chat-l3": "メッシュでつながろう",
+        "chat-l5": "チャットを改良しよう",
+        "ctrl-l1": "センサーと LED をためそう",
+        "ctrl-l2": "自動で動かそう",
+        "ctrl-l3": "モーターで動かそう",
+        "ctrl-l4": "はなれた場所から計測・制御しよう（IoT）",
+        "ctrl-l5": "計測・制御システムを作ろう",
+        "koshien-l1": "ゲームにつなごう",
+        "koshien-l7": "近いアイテムを取りながら"
+    },
+    "challenges": {
+        "chat-l3-local-message": "メッセージと変数を分けて送ろう（同じコンピューターの中）",
+        "chat-l3-mesh-signal": "メッシュでメッセージを送り合おう",
+        "ctrl-l1-measure": "明るさをはかろう",
+        "ctrl-l2-auto-light": "自動点灯 LED ライト",
+        "ctrl-l3-dc-motor": "DC モーターを動かそう",
+        "ctrl-l4-send": "明るさを届けよう",
+        "ctrl-l5-hallway": "図から作ろう：暗いろうかを自動で照らす"
+    }
+}

@@ -35,6 +35,10 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
+    // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
+    'test/unit/lib/dncl/dncl-python-table.test.js': 6,
+    // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.
+    'test/unit/lib/dncl/dncl-kyotsu-practice.test.js': 6,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,

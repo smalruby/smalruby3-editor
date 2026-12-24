@@ -16,7 +16,8 @@
             "searchTitle": "小学校のプログラミング教材（授業でそのまま使える・無料）",
             "searchShort": "プログラミング",
             "searchSubject": "各教科・総合的な学習の時間",
-            "minutesPerHour": 45
+            "minutesPerHour": 45,
+            "grades": [3, 6]
         },
         {
             "type": "jhs",
@@ -33,7 +34,8 @@
             "curriculumNames": {
                 "D(2)": "ネットワークを利用した双方向性のあるコンテンツのプログラミングによる問題解決",
                 "D(3)": "計測・制御のプログラミングによる問題解決"
-            }
+            },
+            "grades": [7, 9]
         },
         {
             "type": "hs",
@@ -46,7 +48,8 @@
             "searchTitle": "高校 情報Iのプログラミング教材（共通テスト用プログラム表記・Ruby）",
             "searchShort": "情報I",
             "searchSubject": "情報I",
-            "minutesPerHour": 50
+            "minutesPerHour": 50,
+            "grades": [10, 12]
         }
     ],
     "features": [
@@ -56,6 +59,44 @@
         { "name": "レッスン", "text": "チャレンジで自習" },
         { "name": "クラス管理", "text": "配って集める" },
         { "name": "メッシュと機器", "text": "通信と計測・制御" }
+    ],
+    "about": {
+        "text": "スモウルビーは、ブロックでも Ruby でもプログラミングできる、ブラウザで動く無料のプログラミング環境です。インストールは要りません。NPO 法人 Rubyプログラミング少年団が開発しています。",
+        "facts": ["ブラウザで動く・無料", "ブロックと Ruby", "メッシュで通信・計測と制御"],
+        "record": "松江市内の中学校でプログラミングの授業をし、中学校の先生との共同研究は 7 年目になります。その授業の実践を、日本教育工学協会（JAET）の全国大会で発表し続けています。",
+        "support": "全国どこからでも、オンラインの研修とメールでのご相談を受け付けています。",
+        "supportLink": { "href": "https://smalruby.jp/teachers/#support", "text": "研修とご相談（smalruby.jp）" }
+    },
+    "lessonNote": "パソコンかタブレットで開くと、レッスンが始まります。",
+    "assignNote": "エディタを開き、設定の「クラス管理」から課題を作ります。",
+    "lessons": [
+        { "unit": "kyou-kara-programmer", "course": "kyou-kara-programmer" },
+        { "unit": "chat", "course": "chat-wo-tsukurou" },
+        { "unit": "sensor-control", "course": "jidou-sensor-motor" },
+        { "unit": "koshien", "course": "koshien-ni-chousen" }
+    ],
+    "courses": [
+        { "course": "kyou-kara-programmer", "name": "きょうからプログラマー", "language": "ブロック", "subject": "各教科", "grades": [3, 9] },
+        { "course": "chat-wo-tsukurou", "name": "チャットをつくろう", "language": "ブロック", "subject": "技術", "grades": [8, 8] },
+        { "course": "jidou-sensor-motor", "name": "自動でセンサーとモーターでうごかそう", "language": "ブロック", "subject": "技術", "grades": [9, 9] },
+        { "course": "rizumu-wo-tsukurou", "name": "リズムをつくろう", "language": "ブロック", "subject": "音楽", "grades": [3, 3] },
+        { "course": "seitakakkei-wo-kakou", "name": "正多角形をかこう", "language": "ブロック", "subject": "算数", "grades": [5, 5] },
+        { "course": "manpokei-wo-tsukurou", "name": "マイクロビットで万歩計をつくろう", "language": "ブロック", "subject": "理科", "grades": [6, 6] },
+        { "course": "chihou-quiz-wo-tsukurou", "name": "ちほうクイズをつくろう", "language": "ブロック", "subject": "社会", "grades": [4, 4] },
+        { "course": "catch-game-wo-tsukurou", "name": "キャッチゲームをつくろう", "language": "ブロック", "subject": "学級活動", "grades": [5, 6] },
+        { "course": "kyou-kara-programmer-ruby", "name": "きょうからプログラマー（Ruby）", "language": "Ruby", "subject": "各教科", "grades": [5, 9] },
+        { "course": "seitakakkei-wo-kakou-ruby", "name": "正多角形をかこう（Ruby）", "language": "Ruby", "subject": "算数", "grades": [5, 6] },
+        { "course": "chihou-quiz-wo-tsukurou-ruby", "name": "ちほうクイズをつくろう（Ruby）", "language": "Ruby", "subject": "社会", "grades": [5, 6] },
+        { "course": "rizumu-wo-tsukurou-ruby", "name": "リズムをつくろう（Ruby）", "language": "Ruby", "subject": "音楽", "grades": [5, 6] },
+        { "course": "catch-game-wo-tsukurou-ruby", "name": "キャッチゲームをつくろう（Ruby）", "language": "Ruby", "subject": "学級活動", "grades": [5, 6] },
+        { "course": "koshien-ni-chousen", "name": "スモウルビー甲子園にちょうせん", "language": "ブロック", "subject": "各教科", "grades": [5, 12] },
+        { "course": "koshien-ni-chousen-ruby", "name": "スモウルビー甲子園にちょうせん（Ruby）", "language": "Ruby", "subject": "各教科", "grades": [5, 12] }
+    ],
+    "entranceLesson": "kyou-kara-programmer",
+    "editorLinks": [
+        { "text": "エディタを開く", "query": "" },
+        { "text": "Rubyで書く", "query": "?tab=ruby" },
+        { "text": "日本語の表記で書く", "query": "?tab=japanese" }
     ],
     "notes": [
         {
@@ -68,6 +109,39 @@
                 "href": "https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php",
                 "text": "アーテックロボの学校向けのレンタル（アーテック社）"
             }
+        },
+        {
+            "id": "chat-textbooks",
+            "unit": "chat",
+            "title": "教科書とあわせて使う",
+            "text": "次の教科書の題材は、この単元と同じスモウルビーで進められます。お使いの教科書に合わせて、ワークシートと組み合わせてください（五十音順）。",
+            "short": "この単元の題材がある教科書を、単元のページで紹介しています。",
+            "textbooks": [
+                {
+                    "publisher": "開隆堂出版",
+                    "topic": "チャットアプリを制作しよう",
+                    "link": {
+                        "href": "https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/",
+                        "text": "やってみよう！プログラミング"
+                    }
+                },
+                {
+                    "publisher": "教育図書",
+                    "topic": "PTAバザーの案内マップ",
+                    "link": {
+                        "href": "https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html",
+                        "text": "D編のプログラム"
+                    }
+                },
+                {
+                    "publisher": "東京書籍",
+                    "topic": "学校図書館問い合わせチャットシステム",
+                    "link": {
+                        "href": "https://tsho.jp/07j/gi/m/",
+                        "text": "双方向性のあるコンテンツの資料"
+                    }
+                }
+            ]
         }
     ]
 }
