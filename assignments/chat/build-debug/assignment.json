@@ -3,7 +3,7 @@
     "id": "chat-build-debug",
     "unit": "chat",
     "name": "build-debug",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 7,
     "title": "チャットを作ろう（制作とデバッグ）",
     "goal": "設計シートのとおりに作り、少し作るたびに動かして確かめ、思ったとおりに動かないところを直す（デバッグ）。",
@@ -32,12 +32,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

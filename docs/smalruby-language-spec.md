@@ -21,7 +21,7 @@ Smalruby is a Ruby subset with methods corresponding to MIT Scratch 3.0 visual p
 - Variables: instance (`@score`), global (`$score`), local (`score`)
 - String interpolation (`"#{var}"`) is NOT supported
 - `require`, exception handling (`begin/rescue`) are NOT supported
-- `puts`/`print`/`p` become the "say (value) for 1 second" block
+- `puts`/`print`/`p` become the "say (value) for 1 second" block (in a project with the console extension, `puts` / `gets` are the output and input of the console)
 - Compound assignment operators `+=`, `-=`, `*=`, `/=`, `%=` ARE supported
 - Recursion is NOT supported
 
@@ -578,7 +578,7 @@ The value of `super` can be used like any other value, as in `return super`, `re
 |---|---|---|
 | `say(message)` | Speech bubble | `say("hello")` |
 | `say(message, seconds)` | Speech bubble for seconds | `say("hi", 2)` |
-| `puts(value)` / `print(value)` / `p(value)` | Same as "say (value) for 1 second". Back in Ruby, the method name comes back | `puts(1)` |
+| `puts(value)` / `print(value)` / `p(value)` | Same as "say (value) for 1 second". Back in Ruby, the method name comes back. In a project with the console extension, `puts(value)` prints a line in the console | `puts(1)` |
 | `think(message)` | Thought bubble | `think("hmm")` |
 | `think(message, seconds)` | Thought bubble for seconds | `think("hmm", 2)` |
 | `switch_costume("name")` | Switch costume | `switch_costume("costume2")` |

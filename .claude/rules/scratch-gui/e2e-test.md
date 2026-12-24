@@ -121,6 +121,8 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `dncl-mode-notice` | div | コードタブの通知の帯（「日本語タブで書いています」） |
+| `dncl-mode-notice-exit-button` | button | 帯の「すべてのブロックを使う」（押すと確認の吹き出しが出る） |
+| `dncl-mode-notice-exit-confirm` / `dncl-mode-notice-exit-cancel` | span | 確認の吹き出しの「すべてのブロックを使う」/「やめる」 |
 | `dncl-code-tab-problem` | div | 帯の下の、日本語にできないブロックの段（コードタブから日本語タブへ移れなかったとき） |
 | `dncl-code-tab-problem-heading` | span | 段の見出し（数と i / N） |
 | `dncl-code-tab-problem-detail` | span | 何がいけないかと直し方 |
