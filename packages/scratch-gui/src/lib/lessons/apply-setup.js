@@ -12,6 +12,7 @@ import {
     SOUNDS_TAB_INDEX,
 } from '../../reducers/editor-tab';
 import { setRubyVersion } from '../../reducers/settings';
+import { markJapaneseUsable } from '../japanese-tab-lock.js';
 import { loadKoshienMockConfig, saveKoshienMockConfig } from '../koshien-mock-config';
 import { VERSION_1, VERSION_2 } from '../settings/ruby-version';
 import { persistRubyVersion } from '../settings/ruby-version/persistence';
@@ -71,6 +72,9 @@ export const normalizeRubyVersion = (value) => {
  */
 export const applySetup = async (setup, dispatch, vm) => {
     if (!setup || typeof setup !== 'object') return;
+
+    // A lesson that writes in Japanese keeps the Japanese tab usable (lib/japanese-tab-lock.js)
+    if (setup.tab === 'japanese' || setup.rubyMode === 'dncl') markJapaneseUsable();
 
     // 1. Tab. Japanese is written in the Japanese tab (docs/dncl/design.md 1 章): a setup made
     // before the tab was split (`tab: 'ruby', rubyMode: 'dncl'`) opens the Japanese tab.

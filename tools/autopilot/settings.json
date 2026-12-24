@@ -12,6 +12,7 @@
     "verify": { "model": "opus", "effort": "medium" },
     "resolve-conflict": { "model": "opus", "effort": "medium" },
     "release-check": { "model": "opus", "effort": "high" },
-    "current-status": { "model": "opus", "effort": "medium" }
+    "current-status": { "model": "opus", "effort": "medium" },
+    "learnings-review": { "model": "opus", "effort": "high" }
   }
 }

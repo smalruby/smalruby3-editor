@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 import { MAX_LISTED, annotationCommand, failedEntries } from './jest-failures-annotation.mjs';
 
+// Run with this file by `npm run test:ci-scripts` (both write check-run annotations).
+import './ci-annotate-failure.test.mjs';
+
 const SCRIPT = fileURLToPath(new URL('./jest-failures-annotation.mjs', import.meta.url));
 
 const CWD = '/repo';

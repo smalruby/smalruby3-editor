@@ -183,6 +183,50 @@ describe('StuduinoWriteModal', () => {
         expect(screen.getByTestId('studuino-write-abort')).toBeInTheDocument();
     });
 
+    test('closes the port of the normal mode after the port is chosen and before it is opened (#4539)', async () => {
+        flasher.isWebSerialSupported.mockReturnValue(true);
+        compile.mockResolvedValueOnce({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
+        flasher.flashHexText.mockResolvedValue();
+        const vm = makeVm({ f: flag });
+        const ext = { isPortOpen: jest.fn(() => true), closePort: jest.fn(() => Promise.resolve()) };
+        vm.runtime.peripheralExtensions = { smalrubotS1: ext };
+        renderModal(vm);
+        await waitFor(() => expect(screen.getByTestId('studuino-write-write')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('studuino-write-write'));
+        expect(flasher.flashHexText).toHaveBeenCalledTimes(1);
+        // it is not closed before the port is chosen (requestPort needs the click)
+        expect(ext.closePort).not.toHaveBeenCalled();
+        const options = flasher.flashHexText.mock.calls[0][3];
+        await options.beforeOpen();
+        expect(ext.closePort).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(status('write')).toBe('done'));
+    });
+
+    test('tells to plug the USB cable in again when the port is in use (InvalidStateError, #4539)', async () => {
+        flasher.isWebSerialSupported.mockReturnValue(true);
+        compile.mockResolvedValueOnce({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
+        flasher.flashHexText.mockRejectedValue(
+            Object.assign(new Error('The port is already open.'), { name: 'InvalidStateError' }),
+        );
+        renderModal(makeVm({ f: flag }));
+        await waitFor(() => expect(screen.getByTestId('studuino-write-write')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('studuino-write-write'));
+        await waitFor(() => expect(status('write')).toBe('failed'));
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('plug it in again');
+    });
+
+    test('other write errors keep the message about the USB cable', async () => {
+        flasher.isWebSerialSupported.mockReturnValue(true);
+        compile.mockResolvedValueOnce({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
+        flasher.flashHexText.mockRejectedValue(new Error('Receive timeout'));
+        renderModal(makeVm({ f: flag }));
+        await waitFor(() => expect(screen.getByTestId('studuino-write-write')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('studuino-write-write'));
+        await waitFor(() => expect(status('write')).toBe('failed'));
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('Check the USB cable');
+        expect(screen.getByTestId('studuino-write-message')).not.toHaveTextContent('plug it in again');
+    });
+
     test('two green flags: lists the used and the unused script, and a click jumps to the block (#2353)', () => {
         const onClose = jest.fn();
         const stageFlag = { ...flag, id: 'f0' };
@@ -212,7 +256,14 @@ describe('StuduinoWriteModal', () => {
             inputs: { VALUE: { name: 'VALUE', block: 'n', shadow: 'n' } },
             fields: { VARIABLE: { name: 'VARIABLE', id: 'v', value: 'score' } },
         };
-        const num = { id: 'n', opcode: 'math_number', shadow: true, parent: 'c', inputs: {}, fields: { NUM: { value: '1' } } };
+        const num = {
+            id: 'n',
+            opcode: 'math_number',
+            shadow: true,
+            parent: 'c',
+            inputs: {},
+            fields: { NUM: { value: '1' } },
+        };
         renderModal(
             makeVm(
                 { f: { ...flag, next: 'c' }, c: change, n: num },

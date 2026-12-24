@@ -302,8 +302,12 @@ const PREVIEW_CHECK_RE = /preview/i;
  * プレビューが作られない。人間に開けない URL を「確かめる場所」として渡さないため、ここで状態を決める。
  * @param {{mergeable?:string, statusCheckRollup?:object[]}|null} pr topic → develop の PR
  *   （`mergeable`: MERGEABLE / CONFLICTING / UNKNOWN）
- * @param {{httpStatus?:(number|null)}} [opts] プレビューの URL を開いたときの HTTP の状態（分からなければ null）
- * @returns {{ready:boolean, state:'no-pr'|'conflict'|'no-ci'|'building'|'failed'|'missing'|'ready'}}
+ * @param {{httpStatus?:(number|null), deployedCommit?:(string|null), headSha?:(string|null)}} [opts]
+ *   httpStatus はプレビューの URL を開いたときの HTTP の状態、deployedCommit はプレビューの `version.json` の commitId、
+ *   headSha は PR の head の commit（どれも分からなければ null）
+ * @returns {{ready:boolean, state:'no-pr'|'conflict'|'no-ci'|'building'|'failed'|'missing'|'stale'|'ready'}}
+ *   stale は、プレビューが head より古い commit のもの（CI がプレビューを飛ばした・`[skip preview]`）。
+ *   CI の preview-deploy は飛ばしても「成功」で終わるので、CI の結果だけでは見分けられない
  */
 function previewStatus(pr, opts = {}) {
     if (!pr) return { ready: false, state: 'no-pr' };
@@ -324,7 +328,24 @@ function previewStatus(pr, opts = {}) {
     }
     if (http !== null && http !== 200) return { ready: false, state: 'missing' };
     if (!preview.length && http === null) return { ready: false, state: 'missing' };
+    if (isStalePreview(opts.deployedCommit, opts.headSha)) return { ready: false, state: 'stale' };
     return { ready: true, state: 'ready' };
+}
+
+/**
+ * プレビューが PR の head より古い commit のものか（純粋関数）。どちらかが分からなければ古いと言わない
+ * （前のビルドの `version.json` には commit が無いことがある・読めないときは今までどおり CI の結果で決める）。
+ * PR の CI は以前マージ用の commit を書いていたので、長さの違う sha は頭どうしで比べる。
+ * @param {string|null|undefined} deployedCommit
+ * @param {string|null|undefined} headSha
+ * @returns {boolean}
+ */
+function isStalePreview(deployedCommit, headSha) {
+    const a = String(deployedCommit || '').trim().toLowerCase();
+    const b = String(headSha || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{7,40}$/.test(a) || !/^[0-9a-f]{7,40}$/.test(b)) return false;
+    const n = Math.min(a.length, b.length);
+    return a.slice(0, n) !== b.slice(0, n);
 }
 
 /**
@@ -341,6 +362,7 @@ function previewStatusText(status, base = 'develop') {
     case 'no-ci': return 'プレビューはまだできていません（CI がまだ動いていません）。';
     case 'building': return 'プレビューはまだできていません（CI が作っているところです）。';
     case 'failed': return 'プレビューはまだできていません（プレビューを作る CI が落ちています）。';
+    case 'stale': return 'プレビューが最新の commit より古いままです（CI がプレビューを飛ばしました。空の commit を push するか、Actions の CI/CD をこのブランチで Run workflow すると作られます）。';
     default: return 'プレビューはまだできていません（プレビューの URL が開けません）。';
     }
 }
@@ -585,7 +607,7 @@ module.exports = {
     EPIC_PR_MARKER, EPIC_PR_STATUS_MARKER, PREVIEW_BASE_URL, PREVIEW_SLUG_MAX_LENGTH, CHILD_STATE_LABELS, WORKING_STATUSES,
     epicPrMarker, epicPrStatusMarker, previewSlug, previewUrlForBranch, epicPrTitle, issueFromHeadBranch,
     childStates, renderEpicPrBody, renderEpicPrStatusComment, selectEpicPr, epicPrPlan, topicMergeTargets,
-    previewStatus, previewStatusText, topicSyncBranch, topicSyncMarker, renderTopicSyncBody, topicSyncPlan,
+    previewStatus, previewStatusText, isStalePreview, topicSyncBranch, topicSyncMarker, renderTopicSyncBody, topicSyncPlan,
     topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
     isEpicBoardItem, epicConflictSyncTarget,
     TOPIC_CONFLICT_WATCH_AI_STATUSES, TOPIC_CONFLICT_CHECK_INTERVAL_MS, TOPIC_SYNC_FAILED_COOLDOWN_MS,

@@ -2198,7 +2198,9 @@ partner: {
   - 全部できていて、コースに次のレッスンがある: 次のレッスンの、まだできていない最初のチャレンジ。
   - 全部できていて、次のレッスンが無い（レッスン 3）: いまのレッスンを見せ、「次はこれ！」は付けない。
 
-  そのレッスンの言語を選び、レッスンへスクロールして（`scrollIntoView`）薄い紫で囲み
+  そのレッスンの言語を選び、レッスンへスクロールして薄い紫で囲み
+  （どのコースか分かるよう、コースの見出しが上の端に見える位置。見出しからレッスンの見出しまでが表の高さに収まらないときだけ
+  レッスンを上の端に出す・`library-fold.js` の `focusedLessonScrollTop`）
   （`data-focused="true"`）、次のチャレンジのカードをオレンジの太い枠と右下の「次はこれ！」で目立たせる
   （`data-next="true"`・`lessons-library-challenge-next`）。メニューから開いたときは、どれも付けない。
 - **ウェルカムの「レッスンを始める」で開く**: 同じ見せ方で、記録から次にやるチャレンジに「次はこれ！」を付ける
@@ -3270,6 +3272,8 @@ partner: {
 ## レッスンを URL で開く
 
 ワークシートの紙や QR から、目的のレッスン・チャレンジを直接開けるように、**変わらない URL** を持つ。
+標準課題の単元のページ（生徒向けの入口・先生用の単元のページ・学校の種類のページ）も、この URL でその単元のコースを開く
+（`docs/standard-assignments/README.md` の「単元のレッスン」）。
 
 ```
 https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ id>
@@ -3278,10 +3282,18 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
 | 書き方 | 開くもの |
 |---|---|
 | `?lesson=kyou-kara-programmer/blocks-l1/blocks-l1-repeat` | そのチャレンジを始める（レッスン表で選んだときと同じ `startChallenge`） |
-| `?lesson=kyou-kara-programmer/blocks-l1` | レッスン表を開き、そのレッスンの最初のチャレンジを目立たせる |
-| `?lesson=kyou-kara-programmer` | レッスン表を開き、そのコースの最初のレッスン（レッスン 0 があればそれ）の最初のチャレンジを目立たせる |
+| `?lesson=kyou-kara-programmer/blocks-l1` | レッスン表を開き、そのレッスンへスクロールして、そのレッスンのまだできていない最初のチャレンジに「次はこれ！」を付ける |
+| `?lesson=kyou-kara-programmer` | レッスン表を開き、**コースの見出し**（コース名と「教科・学年」の印）へスクロールして、そのコースの最初のレッスン（レッスン 0 があればそれ）のまだできていない最初のチャレンジに「次はこれ！」を付ける |
 | 見つからない id・id の形でない値 | レッスン表（コースの一覧）をふつうに開く |
 
+- **「次はこれ！」は URL が指したチャレンジから数える**。「できた！」の「次のチャレンジ」（いま終えたチャレンジの**次**に付ける・
+  `lessonsLibraryFocus`）とは違い、URL で開いたときは指したレッスンの最初のチャレンジ自身から探す（`lessonsLibraryFocusAt`）。
+  チャレンジが 1 つだけのレッスン（チャットをつくろうのじゅんびチェックなど）でも印が付く。
+  レッスンが全部できていれば、「次のチャレンジ」と同じく後ろのまだ全部はできていないレッスンへ移る（コースが全部できていれば、
+  そのレッスンを見せて印は付けない）。
+- **コースの URL はコースの見出しへスクロールする**。レッスンの見出しへ寄せると、上にあるコース名と印・関連する教材の行が
+  表の上の端（ジャンルの段の下）で切れ、検索や単元のページから来た人には、どのコースが開いたのかが読めないため
+  （`library-fold.js` の `focusScrollTarget`）。レッスンの URL はこれまでどおりそのレッスンへスクロールする。
 - **区切りはクエリ（`?lesson=`）**。`?tutorial=`・`?classcode=` など、ほかの URL パラメータと同じ形にした。
   静的な配信（S3 / CloudFront）でも、クエリはそのまま `index.html` に届く。`/` はエンコードしなくてよい（`%2F` でも読む）。
   大文字・前後の空白と `/` は無視する。id の形（小文字の英数字と `-`、64 文字まで）でない値は id として扱わない。
@@ -3315,6 +3327,10 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
   対応表は種類ごとで、チャレンジはチャレンジへ、レッスンはレッスンへつなぐ。消したチャレンジは、同じことを学ぶ近いチャレンジへつなぐ。
 - `lesson-ids.test.js` が確かめること: 公開した id がどれも今の id か対応表で開く・今の id がどれも公開した一覧にある・
   id が種類の中で重ならない・対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
+- **小学校・中学校の学年（`audience.grades` が 3〜9 に重なる）のコースを公開したら**、標準課題の学校の種類のページのカタログ
+  `assignments/src/pages/site.json` の `courses` にも足し、`node assignments/src/pages/build.mjs` でページを作り直す。
+  コースの表示名・言語・教科・学年を変えたときも、`courses` の同じ行を直す（足し忘れ・ずれは `standard-assignments.test.js` が落とす。
+  決まりの正は `docs/standard-assignments/README.md` の「学校の種類のページと入口のレッスン」）。
 - URL を作るときは `lessonUrlFor({courseId, lessonId, challengeId})`・`lessonUrlForChallenge(challengeId)`（`lib/lessons/lesson-url.js`）。
   QR はこの URL から作る（ワークシートの生成スクリプトで作る道は、まだ無い）。
 
@@ -3482,8 +3498,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
-| `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`。純粋関数） |
-| `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
+| `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`・見せたいレッスンへのスクロールの位置 `focusedLessonScrollTop`。純粋関数） |
+| `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ、見せたいレッスンへのスクロールの位置） |
 | `packages/scratch-gui/src/lib/lessons/lesson-url.js` | `?lesson=` の値から開くものを決める（`resolveLessonUrl`。対応表をたどり、チャレンジ → レッスン → コースの順に探す）・開く（`openLessonUrl`）・URL を作る（`lessonUrlFor` / `lessonUrlForChallenge`）・GA の `url_open`（`lessonUrlOpenEvent`）（上の「レッスンを URL で開く」） |
 | `packages/scratch-gui/src/lib/lessons/lesson-ids.js` | 公開した id（`PUBLISHED_LESSON_IDS`）と、無くなった id → 今の id の対応表（`LESSON_ID_ALIASES`） |
 | `packages/scratch-gui/src/containers/lesson-url-opener.jsx` | 起動のときに `?lesson=` を 1 回だけ開くコンテナ（描画しない）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |

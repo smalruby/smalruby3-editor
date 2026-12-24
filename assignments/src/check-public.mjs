@@ -15,10 +15,15 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
 
 // 公開する原本に残ってはいけない語
-//   - 教科書の出版社名（教科書の本文・名前は使わない）
 //   - 非公開の資料: 期末のテストの案・見本プログラムの置き場
 //   - Scratch のキャラクター（CC0 にできない）。スモウルビーのシマラビ・シマネコを使う
-export const FORBIDDEN = ['開隆堂', '東京書籍', '教育図書', 'exam.md', '期末試験', 'programs/', 'Abby', 'abby', 'Dee', 'dee-'];
+export const FORBIDDEN = ['exam.md', '期末試験', 'programs/', 'Abby', 'abby', 'Dee', 'dee-'];
+
+// 教科書の出版社名。ワークシートなどの原本には書かない（教科書の本文・名前に寄りかからない）。
+// 外部の教材の紹介（INTRO_FILES）だけは、その教材を出している会社として書いてよい
+// （.claude/rules/education-content.md）
+export const PUBLISHERS = ['開隆堂', '東京書籍', '教育図書'];
+const INTRO_FILES = new Set([path.join('pages', 'site.json')]);
 
 // 単元ごとに足す語。d3 は見本の作品のファイル名も書かない（d2 のルーブリックは作品の形式として .sb3 を書く）
 const UNIT_EXTRA = {
@@ -43,10 +48,12 @@ export const assertPublic = (dir) => {
     const found = [];
     for (const file of listTextFiles(dir)) {
         const unit = path.relative(HERE, file).split(path.sep)[0];
-        const words = [...FORBIDDEN, ...(UNIT_EXTRA[unit] || [])];
+        const rel = path.relative(HERE, file);
+        const publishers = INTRO_FILES.has(rel) ? [] : PUBLISHERS;
+        const words = [...FORBIDDEN, ...publishers, ...(UNIT_EXTRA[unit] || [])];
         const text = fs.readFileSync(file, 'utf8');
         const left = words.filter((w) => text.includes(w));
-        if (left.length) found.push(`${path.relative(HERE, file)}: ${left.join(', ')}`);
+        if (left.length) found.push(`${rel}: ${left.join(', ')}`);
     }
     if (found.length) throw new Error(`not public yet:\n  ${found.join('\n  ')}`);
 };

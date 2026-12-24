@@ -48,13 +48,15 @@ const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
 const { PRIORITY_CLIENT_FNS } = require('./scheduler');
 // worker の頼み（🤝 手伝ってほしい）の札と引き継ぎの文（#3821）
 const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
+// 確かめが通ったマージの行の注意の印（#4529）
+const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -1841,6 +1843,9 @@ function questionCard(entry, open) {
     + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
       + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')
+      // 選ぶと daemon が本文に確かめ直す日を書き、Icebox に置く（#4299）
+      + (o.recheck && o.recheck.days ? '<span class="desc" data-testid="inbox-option-recheck">🔁 選ぶと Icebox に置き、' + esc(o.recheck.days) + ' 日後に AI が確かめ直す'
+        + (o.recheck.what ? '（' + esc(o.recheck.what) + '）' : '') + '</span>' : '')
       + '</span></button>').join('')
     + '</div><textarea data-act="note" data-issue="' + issue + '" data-q="' + esc(q.id) + '" placeholder="メモ（任意）。答えと一緒に Issue に残ります">'
     + esc(notes[q.id] || '') + '</textarea></div>').join('');
@@ -1866,29 +1871,36 @@ function assistCard(entry, idx) {
   const title = it ? it.title : '#' + issue;
   const open = asOpen[issue] != null ? asOpen[issue] : idx === 0;
   const session = a.kind === 'session';
+  const host = a.kind === 'host';   // ホストの Claude に頼む（#4239）: プロンプトを見せてコピー → ホストで済んだら「済んだ」
+  const doneBtn = '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
   const main = session
     ? '<button type="button" class="vbtn a-check" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-session">セッションで一緒にやる</button>'
-    : '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
+    : host ? '<button type="button" class="vbtn a-hand" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-host">ホストに頼む</button>' + doneBtn
+      : doneBtn;
   const fb = a.fallback ? goBtn('AI のおすすめで進めて', 'data-act="as-fb" data-issue="' + issue + '" data-testid="inbox-assist-fallback"') : '';
   const happens = session ? '押すと: セッションに貼る引き継ぎの文を見せる（GitHub には書かない）'
-    : '押すと: 済んだことを Issue に書き、🙋 を外す。worker が続きから進める';
+    : host ? '押すと: 「ホストに頼む」はホストの Claude に貼るプロンプトを見せる（GitHub には書かない）。ホストで RESULT.md ができたら「済んだ」で worker が結果を確かめて続ける'
+      : '押すと: 済んだことを Issue に書き、🙋 を外す。worker が続きから進める';
   const detail = open ? '<dl class="as-detail" data-testid="inbox-assist-detail">'
     + ((a.steps || []).length ? '<dt>してほしいこと</dt><dd><ol>' + a.steps.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></dd>' : '')
+    + (host ? '<dt>指示書</dt><dd><code>' + esc(a.instructions || '') + '</code></dd><dt>sha256</dt><dd><code>' + esc(a.sha256 || '') + '</code></dd>' : '')
     + (a.verify ? '<dt>確かめ方</dt><dd>' + esc(a.verify) + '</dd>' : '')
     + (a.doneSay ? '<dt>済んだら</dt><dd>' + esc(a.doneSay) + '</dd>' : '')
     + (a.fallback ? '<dt>頼まずに進める案（AI のおすすめ）</dt><dd>' + esc(a.fallback) + '</dd>' : '')
     + (entry.reason ? '<dt>理由</dt><dd>' + esc(entry.reason) + '</dd>' : '') + '</dl>' : '';
   const c = asConfirm && asConfirm.issue === issue ? asConfirm.key : null;
   const confirm = c ? '<div class="fy-confirm" role="status" data-testid="inbox-assist-confirm"><span>これを行います: '
-    + (c === 'done' ? '#' + issue + ' に「人間が済ませた」と書き、🙋 を外します。worker が続きから進めます'
+    + (c === 'done' ? (host ? '#' + issue + ' に「ホストで済んだ」と書き、🙋 を外します。worker が RESULT.md を確かめて続きから進めます'
+      : '#' + issue + ' に「人間が済ませた」と書き、🙋 を外します。worker が続きから進めます')
       : '「' + esc(a.fallback) + '」を答えとして #' + issue + ' に書き、🙋 を外します。頼みは取り下げます')
     + '</span><span class="cbtns">'
     + (c === 'done' ? '<button type="button" class="vbtn a-hand" data-act="as-do" data-k="done" data-issue="' + issue + '" data-testid="inbox-assist-do">行う</button>'
       : goBtn('行う', 'data-act="as-do" data-k="fallback" data-issue="' + issue + '" data-testid="inbox-assist-do"'))
     + '<button type="button" class="ibtn" data-act="as-cancel" data-testid="inbox-assist-cancel">やめる</button></span></div>' : '';
-  const handoff = asHandoff === issue ? '<div class="fy-confirm" role="dialog" aria-label="セッションに渡す引き継ぎの文" data-testid="inbox-assist-handoff">'
-    + '<span>この文を Claude のセッションに貼ると、セッションの AI が引き取ります。押しても GitHub には何も書きません。</span>'
-    + '<pre class="as-pre">' + esc(assistHandoffText({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
+  const handoff = asHandoff === issue ? '<div class="fy-confirm" role="dialog" aria-label="' + (host ? 'ホストの Claude に渡すプロンプト' : 'セッションに渡す引き継ぎの文') + '" data-testid="inbox-assist-handoff">'
+    + (host ? '<span>この文をホスト用の clone の Claude に貼ってください。ホストの Claude は sha256 を照らし、指示書の全文と行うコマンドを見せてから、承認を得て行います。押しても GitHub には何も書きません。</span>'
+      : '<span>この文を Claude のセッションに貼ると、セッションの AI が引き取ります。押しても GitHub には何も書きません。</span>')
+    + '<pre class="as-pre">' + esc((host ? hostHandoffText : assistHandoffText)({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
     + '<button type="button" class="vbtn a-check" data-act="as-copy" data-issue="' + issue + '" data-testid="inbox-assist-copy">コピーする</button>'
     + '<button type="button" class="ibtn" data-act="as-close" data-testid="inbox-assist-close">閉じる</button></span></div>' : '';
   return '<div class="fy-row a-' + sm.tone + '" style="border-left:3px solid var(--c)" data-testid="inbox-assist" data-issue="' + issue + '" data-assist-kind="' + esc(a.kind || '') + '">'
@@ -1914,7 +1926,8 @@ async function assistAction(act, issue, t) {
   else if (act === 'as-sess') { asHandoff = issue; }
   else if (act === 'as-copy') {
     const it = findItem(issue);
-    if (await copyText(assistHandoffText({ issue, title: it ? it.title : '', assist: entry.assist }))) toast('#' + issue + ' の引き継ぎの文をコピーしました');
+    const textFn = entry.assist && entry.assist.kind === 'host' ? hostHandoffText : assistHandoffText;
+    if (await copyText(textFn({ issue, title: it ? it.title : '', assist: entry.assist }))) toast('#' + issue + ' の引き継ぎの文をコピーしました');
     asHandoff = null;
   } else if (act === 'as-do') {
     asConfirm = null;
@@ -1988,7 +2001,7 @@ function renderInbox(d) {
     const mergeOpen = mc && mc.ok
       ? lr('GitHub で PR #' + mc.pr + ' を開く（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
         + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
-        + (mc.notes || []).map((n) => '<br>⚠️ ' + esc(n.text)).join('') : '';
+        + mergeNotesHtml(mc.notes, esc) : ''; // 分類の案内には ⚠️ を付けない（mergeNoteIcon）
     // 押すとすぐ行わず、行の中で「これを行います」と確かめる
     const confirm = fyConfirm === w.issue && w.button && (w.act !== 'merge-epic' || (mc && mc.ok))
       ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + (mergeOpen || lr(w.happens)) + '</span><span class="cbtns">'

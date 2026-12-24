@@ -74,6 +74,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-insert-class` | div | クラス挿入（ルビータブのみ） |
 | `ruby-toolbar-menu-preview` | div | プレビュー（日本語タブでは「ルビーに直したものを確認」） |
 | `ruby-toolbar-menu-download-japanese` | div | 日本語のプログラムを保存（.txt）。日本語タブのときだけ |
+| `ruby-toolbar-menu-rules` | div | 「行番号と罫線」のスイッチの項目（日本語タブで、問題の約束を外してもツールバーが入りきらないときだけ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
@@ -221,7 +222,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 | `tab` | `ruby`, `japanese` | Ruby タブ / 日本語タブを初期表示 |
 | `ruby_version` | `2` | Ruby バージョン |
 | `rubyMode` | `ruby`, `furigana` | Ruby タブの初期モード（前からの `?tab=ruby&rubyMode=dncl` は日本語タブで開く） |
-| `features` | カンマ区切り | 隠し機能の有効化（現在は未使用） |
+| `features` | カンマ区切り（`handy` など） | 機能の旗。`handy` は便利な機能（◀・カメラ・バックパック）をその画面のあいだだけ入にする（localStorage に書かない） |
 
 ### ✅ `?tab=sounds` で直接アクセスしてよい（issue #633 で crash 修正済み）
 
@@ -251,6 +252,23 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2&rubyMode=ruby
 ### クラスルーム機能
 
 クラスルーム機能は `CLASSROOM_API_ENDPOINT` 環境変数が設定されていれば常に有効です（`?features=classroom` は不要）。
+
+## 教科書にそろえた最初の画面での入り方
+
+はじめて開いた端末（Playwright の新しい context・Selenium の新しいプロファイル）は、教科書と同じ画面になる
+（決まりの正は [`docs/design-system/textbook-layout.md`](../../../docs/design-system/textbook-layout.md)）。
+確かめの手順・道具・テストは、次の前提で書く。**手順の docs はここを参照し、同じことを書き写さない。**
+
+| 最初の画面に無いもの | 確かめで入る・出す方法 |
+|---|---|
+| メニューバーの「クラス」（`classroom-menu-button`） | 生徒は `?classcode=<参加コード>` で開く、または localStorage に参加の記録（`smalruby:classroom`）を入れてから開く（どちらもクラスの跡なので「クラス」が出る）。跡の無い端末で参加の画面を開くときは、設定のメニュー（`settings-menu`）の「クラスに参加...」（`settings-join-classroom`）。メニューバーに出したいだけなら `smalruby:classroomUsed` に `'true'` |
+| 先生のログインの入り口 | 設定のメニュー（`settings-menu`）→「クラス管理...」（`settings-classroom-management`）。`?devlogin=<DEV_BYPASS_TOKEN>` でログインしたあとは、メニューバーに「クラス」と「クラス管理」（`classroom-teacher-menu-button`）が出る |
+| パレットをたたむ ◀（`palette-toggle-button`）・コードの場所とルビー・日本語のタブのカメラ・バックパック | URL に `?features=handy`（その画面のあいだだけ。localStorage に書かない）。端末に覚えさせるときだけ `smalruby:handyFeatures` に `'true'`。スマホの画面（`MobileGui`）では ◀ だけがいつも出る（カメラとバックパック・`mobile-side-rail-backpack` は同じく入のときだけ） |
+| コードの上の「不具合を報告」（`bug-report-link`） | ルビー・日本語のタブのときだけ出る。`?tab=ruby`（または `?tab=japanese`）で開く。フィードバックとプライバシーポリシーは「?」のメニュー（`menu-bar-about`）の中 |
+| ようこその吹き出し・新しい版の知らせ | 授業の時間（既定 平日 8:00〜17:00。端末のローカルの時刻で読む）には出ない。吹き出しを確かめるときは、URL に `?class_hours=off` を付ける（端末に覚えない）か、開く前に localStorage の `smalruby:classHours` に `'off'`（授業の時間を無くす）。出したくないときは、`smalruby:classHours` にいまを含む時間（例 `'sun-sat 00:00-24:00'`）を書く。曜日・時刻で結果が変わらないようにする |
+
+- localStorage は、ページを開く**前に**入れる（Playwright は `context.addInitScript`。状態は開いたときに決まる）。
+- 授業の時間・「クラス」・便利な機能に関係しない確かめは、何も入れずに開いてよい（それがはじめての人の画面）。
 
 ### ブロックパレットの文字化け回避
 
@@ -295,22 +313,37 @@ await page.waitForTimeout(500);
 - ライブの workspace 状態をログしたい → 既存の **公開 listener フック点** (`workspace.addChangeListener`) を使う。`flyout.show` などの内部メソッドは触らない。
 - イベント順序を観測したい → addChangeListener + 配列 push で十分。原関数は wrap しない。
 
-## Monaco Editor の操作
+## Monaco Editor の操作（Ruby タブにプログラムを入れる）
+
+Playwright で Ruby タブにプログラムを入れてブロックへ切りかえると、ページが止まることが何度もあった
+（ホストの AI が smalruby.app で試したとき）。原因は調べず、次の手順だけで入れる（人間の判断）。
+
+1. **URL に `ruby_version=2` を付けて開く**（`?tab=ruby&ruby_version=2&no_beforeunload=1`）。
+   `window.monacoEditor` が出るまで待つ。
+2. **入れるのは今の書き方のプログラムだけ**（`when_flag_clicked do` … `end`）。古い書き方（`self.when(:flag_clicked)` …）は、
+   古い書き方そのものを確かめるときだけ使う。
+3. **書きこむときは `window.monacoEditor.setValue(...)` を使う**。integration テストの
+   `packages/scratch-gui/test/helpers/ruby-helper.js` の `fillInRubyProgram` と同じ道。
+   `monaco.editor.getEditors()[0]` は使わない（ページに Monaco がいくつもあると、Ruby タブのものとは限らない）。
+4. **タブを切りかえたあとは、毎回、時間を区切ってページが応答するかを確かめる**（例: `Promise.race` で 8 秒）。
+   止まったら、そのタブを閉じる。同じ手順をくり返さず、報告に書く。
 
 ```javascript
-// エディタの内容を設定
+// 1. ruby_version=2 で開き、Ruby タブのエディタが出るまで待つ
+await page.goto('http://localhost:8601/?tab=ruby&ruby_version=2&no_beforeunload=1');
+await page.waitForFunction(() => typeof window.monacoEditor !== 'undefined', null, { timeout: 30000 });
+
+// 2・3. 今の書き方のプログラムを window.monacoEditor.setValue で入れる
 await page.evaluate(() => {
-    monaco.editor.getEditors()[0].setValue('move(10)\n');
+    window.monacoEditor.setValue('when_flag_clicked do\n  move(10)\nend\n');
 });
 
-// エディタの内容を取得
-const content = await page.evaluate(() => {
-    return monaco.editor.getEditors()[0].getValue();
-});
+// 内容を取得
+const content = await page.evaluate(() => window.monacoEditor.getValue());
 
 // エラーマーカーを取得
 const markers = await page.evaluate(() => {
-    const model = monaco.editor.getEditors()[0].getModel();
+    const model = window.monacoEditor.getModel();
     return monaco.editor.getModelMarkers({ resource: model.uri }).map(m => ({
         line: m.startLineNumber,
         message: m.message,
@@ -319,10 +352,22 @@ const markers = await page.evaluate(() => {
 });
 
 // エディタの言語を取得
-const lang = await page.evaluate(() => {
-    return monaco.editor.getEditors()[0].getModel().getLanguageId();
-});
+const lang = await page.evaluate(() => window.monacoEditor.getModel().getLanguageId());
+
+// 4. タブを切りかえたら、時間を区切って応答を確かめる（止まったらタブを閉じて報告する）
+await page.getByRole('tab').first().click(); // 最初のタブ＝コード（ブロック）へ
+const alive = await Promise.race([
+    page.evaluate(() => true),
+    new Promise(resolve => setTimeout(() => resolve(false), 8000))
+]);
+if (!alive) {
+    await page.close();
+    throw new Error('タブを切りかえたあと、ページが 8 秒応答しない');
+}
 ```
+
+Playwright MCP で操作するときも同じ。`browser_evaluate` で `window.monacoEditor.setValue(...)` を呼び、
+タブを切りかえたあとの確かめは、短い `browser_evaluate`（`() => true`）が返るかで見る。返らないときは、そのタブを閉じる。
 
 ## ブラウザ・dev server の後片付け（コンテナのメモリを守る）
 

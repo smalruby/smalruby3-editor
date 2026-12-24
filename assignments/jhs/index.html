@@ -2,11 +2,20 @@
 <!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
 <html lang="ja">
 <head>
+<!--__SMALRUBY_GTM__-->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>中学校 | スモウルビー標準課題</title>
-<meta name="description" content="スモウルビーの標準課題（中学校）。技術分野のD(2)・D(3)を、教科書の流れのまま8〜10時間で学びます。ネットワーク（メッシュ）と計測・制御まで、1つの道具で扱えます。">
+<title>中学校 技術のプログラミング教材・ワークシート（D 情報の技術） | スモウルビー標準課題</title>
+<meta name="description" content="中学校の技術・家庭科〈技術分野〉で使うプログラミングの教材。D(2)「ネットワークを利用した双方向性のあるコンテンツのプログラミングによる問題解決」（8時間）・D(3)「計測・制御のプログラミングによる問題解決」（10時間）の授業のワークシート・記入例・評価規準とルーブリックを無料（CC0）で公開しています。技術分野のD(2)・D(3)を、教科書の流れのまま8〜10時間で学びます。ネットワーク（メッシュ）と計測・制御まで、1つの道具で扱えます。">
 <link rel="canonical" href="https://smalruby.app/assignments/jhs/">
+<meta property="og:title" content="中学校 技術のプログラミング教材・ワークシート（D 情報の技術） | スモウルビー標準課題">
+<meta property="og:description" content="中学校の技術・家庭科〈技術分野〉で使うプログラミングの教材。D(2)「ネットワークを利用した双方向性のあるコンテンツのプログラミングによる問題解決」（8時間）・D(3)「計測・制御のプログラミングによる問題解決」（10時間）の授業のワークシート・記入例・評価規準とルーブリックを無料（CC0）で公開しています。技術分野のD(2)・D(3)を、教科書の流れのまま8〜10時間で学びます。ネットワーク（メッシュ）と計測・制御まで、1つの道具で扱えます。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://smalruby.app/assignments/jhs/">
+<meta property="og:image" content="https://smalruby.app/assets/hatti-greeting.png">
+<meta property="og:site_name" content="スモウルビー">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
 <link rel="shortcut icon" href="../../static/favicon.ico">
 <style>
 :root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
@@ -25,6 +34,9 @@ h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
 h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
 .title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
+.try .lbl{text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
 .btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 .primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
@@ -39,10 +51,11 @@ h2{font-size:17px;font-weight:700;margin:24px 0 8px}
 .card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
 .card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
 .card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
 .info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
 .info b{font-weight:700}.info .name{color:var(--action)}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
-.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
 table{border-collapse:collapse;width:100%;background:#fff}
 th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
 td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
@@ -54,7 +67,6 @@ td a{font-weight:700;white-space:nowrap}
 .tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
 .panel>h2:first-child{margin-top:0}
-.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
 .share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
 .share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
 .qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
@@ -62,6 +74,11 @@ code{font-family:Menlo,Consolas,monospace}
 .sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
 footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 @media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
 </style>
 </head>
 <body>
@@ -71,10 +88,19 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <p class="lead">技術分野のD(2)・D(3)を、教科書の流れのまま8〜10時間で学びます。ネットワーク（メッシュ）と計測・制御まで、1つの道具で扱えます。</p>
 <p class="lbl">中学校学習指導要領（平成29年告示） 技術・家庭〈技術分野〉 D 情報の技術</p>
 <div class="cards">
-<div class="card" data-unit="chat"><div class="band" style="background:#3373CC"><b>双方向性のあるコンテンツ（チャットを作ろう）</b><span>中2・技術・家庭科〈技術分野〉・8時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2)</p></div><div class="card-foot"><a class="btn text" href="../chat/teacher/">単元のページ</a><a class="btn text" href="../chat/teacher/#share">生徒に配るURL</a></div></div>
-<div class="card" data-unit="sensor-control"><div class="band" style="background:#3373CC"><b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b><span>中3・技術・家庭科〈技術分野〉・10時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p><p class="lbl">学習指導要領: D(3)</p></div><div class="card-foot"><a class="btn text" href="../sensor-control/teacher/">単元のページ</a><a class="btn text" href="../sensor-control/teacher/#share">生徒に配るURL</a></div></div>
+<div class="card" data-unit="chat"><div class="band" style="background:#3373CC"><b>双方向性のあるコンテンツ（チャットを作ろう）</b><span>中2・技術・家庭科〈技術分野〉・8時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2)</p><p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p></div><div class="card-foot"><a class="btn text" href="../chat/teacher/">単元のページ</a><a class="btn text" href="../chat/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../?lesson=chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
+<div class="card" data-unit="sensor-control"><div class="band" style="background:#3373CC"><b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b><span>中3・技術・家庭科〈技術分野〉・10時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p><p class="lbl">学習指導要領: D(3)</p><p class="lbl" data-note="robot-rental">ロボットが学校に無いときは、学校向けのレンタルがあります。 <a href="https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php" target="_blank" rel="noopener">アーテックロボの学校向けのレンタル（アーテック社）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p></div><div class="card-foot"><a class="btn text" href="../sensor-control/teacher/">単元のページ</a><a class="btn text" href="../sensor-control/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../?lesson=jidou-sensor-motor">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
 </div>
 
+<section class="try" id="lessons"><h2>レッスンですぐ試す</h2>
+<p class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</p>
+<div class="cards">
+<div class="card" data-course="kyou-kara-programmer"><div class="band" style="background:#3373CC"><b>きょうからプログラマー</b><span>ブロック・各教科・小3〜中3</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=kyou-kara-programmer" data-lesson="kyou-kara-programmer">レッスンを開く</a></div></div>
+<div class="card" data-course="chat-wo-tsukurou"><div class="band" style="background:#3373CC"><b>チャットをつくろう</b><span>ブロック・技術・中2</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=chat-wo-tsukurou" data-lesson="chat-wo-tsukurou">レッスンを開く</a></div></div>
+<div class="card" data-course="jidou-sensor-motor"><div class="band" style="background:#3373CC"><b>自動でセンサーとモーターでうごかそう</b><span>ブロック・技術・中3</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=jidou-sensor-motor" data-lesson="jidou-sensor-motor">レッスンを開く</a></div></div>
+<div class="card" data-course="kyou-kara-programmer-ruby"><div class="band" style="background:#3373CC"><b>きょうからプログラマー（Ruby）</b><span>Ruby・各教科・小5〜中3</span></div><div class="card-foot"><a class="btn text" href="../../?lesson=kyou-kara-programmer-ruby" data-lesson="kyou-kara-programmer-ruby">レッスンを開く</a></div></div>
+</div>
+</section>
 <h2 id="others">ほかの教材との比べ</h2>
 <div class="scroll"><table>
 <tr><th scope="col">教材</th><th scope="col">対象</th><th scope="col" class="c">ブロック</th><th scope="col" class="c">文字のプログラム</th><th scope="col" class="c">日本語で書く</th><th scope="col" class="c">共通テストの表記</th><th scope="col" class="c">ネットワーク・双方向</th><th scope="col" class="c">計測・制御</th></tr>
@@ -95,6 +121,6 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <li>AkaDako: <a href="https://akadako.com/" target="_blank" rel="noopener">https://akadako.com/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></li>
 </ul>
 </main>
-<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
+<footer>標準課題の資料は CC0 1.0 で公開しています。作っているのは NPO 法人 Rubyプログラミング少年団（<a href="https://smalruby.jp/">smalruby.jp</a>）です。</footer>
 </body>
 </html>

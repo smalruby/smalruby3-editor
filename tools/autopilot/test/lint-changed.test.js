@@ -250,3 +250,113 @@ test('main: --dry-run は実行せず、変えたファイルが無ければ 0',
     assert.ok(out.includes('npm run lint:secrets'));
     assert.equal(lc.main([], { ...deps, changedFiles: () => [] }), 0);
 });
+
+test('assignmentUnitDirs: assignments/src/<単元>/ の中のファイルから単元のディレクトリを取る（#4307）', () => {
+    assert.deepEqual(
+        lc.assignmentUnitDirs([
+            'assignments/src/hs-info1-worksheet/index.html',
+            'assignments/src/hs-info1-worksheet/check.test.mjs',
+            'assignments/src/first-step/pages/a.html',
+            'assignments/src/check-public.mjs',
+            'assignments/README.md',
+            'docs/x.md',
+        ]),
+        ['assignments/src/first-step', 'assignments/src/hs-info1-worksheet'],
+    );
+    assert.deepEqual(lc.assignmentUnitDirs(['docs/x.md']), []);
+});
+
+test('rootCommands: 単元の検査のテストがあれば node --test で流す・無ければ流さない（#4307）', () => {
+    const tests = ['assignments/src/hs-info1-worksheet/check.test.mjs'];
+    assert.deepEqual(lc.rootCommands(['assignments/src/hs-info1-worksheet/index.html'], tests).at(-1), {
+        cwd: '.',
+        args: ['node', '--test', ...tests],
+    });
+    assert.equal(lc.rootCommands(['assignments/src/first-step/a.html'], []).length, 2);
+    assert.equal(lc.rootCommands(['assignments/src/first-step/a.html']).length, 2);
+});
+
+test('main: 変えた単元のディレクトリの *.test.mjs を探して流す（#4307）', () => {
+    const asked = [];
+    const out = [];
+    const deps = {
+        changedFiles: () => ['assignments/src/hs-info1-worksheet/index.html', 'assignments/src/first-step/a.html'],
+        packageInfo: () => ({ hasEslintConfig: false, lintScript: '' }),
+        assignmentTestFiles: dir => {
+            asked.push(dir);
+            return dir.endsWith('hs-info1-worksheet') ? [`${dir}/check.test.mjs`] : [];
+        },
+        run: () => 0,
+        log: s => out.push(s),
+    };
+    assert.equal(lc.main(['--dry-run'], deps), 0);
+    assert.deepEqual(asked, ['assignments/src/first-step', 'assignments/src/hs-info1-worksheet']);
+    assert.ok(out.includes('node --test assignments/src/hs-info1-worksheet/check.test.mjs'));
+});
+
+test('readAssignmentTestFiles: ディレクトリの直下の *.test.mjs を並べる・無いディレクトリは空（#4307）', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-assign-'));
+    const dir = path.join(root, 'assignments/src/u1');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'b.test.mjs'), '');
+    fs.writeFileSync(path.join(dir, 'a.test.mjs'), '');
+    fs.writeFileSync(path.join(dir, 'check.mjs'), '');
+    try {
+        assert.deepEqual(lc.readAssignmentTestFiles(root, 'assignments/src/u1'), [
+            'assignments/src/u1/a.test.mjs',
+            'assignments/src/u1/b.test.mjs',
+        ]);
+        assert.deepEqual(lc.readAssignmentTestFiles(root, 'assignments/src/none'), []);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('assignmentUnitDirs: assignments/src/ の直下の共有のファイルを変えたら全部の単元を返す（#4307）', () => {
+    const all = ['assignments/src/first-step', 'assignments/src/hs-info1-worksheet'];
+    assert.deepEqual(lc.assignmentUnitDirs(['assignments/src/check-public.mjs'], all), all);
+    assert.deepEqual(lc.assignmentUnitDirs(['assignments/src/check-public.mjs']), []);
+    assert.deepEqual(lc.assignmentUnitDirs(['assignments/README.md', 'assignments/src/first-step/a.html'], all), [
+        'assignments/src/first-step',
+    ]);
+});
+
+test('main: 共有のファイルを変えたときだけ単元の一覧を読む（#4307）', () => {
+    let listed = 0;
+    const out = [];
+    const deps = {
+        changedFiles: () => ['assignments/src/check-public.mjs'],
+        packageInfo: () => ({ hasEslintConfig: false, lintScript: '' }),
+        assignmentUnits: () => {
+            listed += 1;
+            return ['assignments/src/hs-info1-worksheet'];
+        },
+        assignmentTestFiles: dir => [`${dir}/check.test.mjs`],
+        run: () => 0,
+        log: s => out.push(s),
+    };
+    assert.equal(lc.main(['--dry-run'], deps), 0);
+    assert.equal(listed, 1);
+    assert.ok(out.includes('node --test assignments/src/hs-info1-worksheet/check.test.mjs'));
+    assert.equal(lc.main(['--dry-run'], { ...deps, changedFiles: () => ['docs/x.md'] }), 0);
+    assert.equal(listed, 1);
+});
+
+test('readAssignmentUnits: assignments/src/ の直下のディレクトリだけを並べる・無ければ空（#4307）', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-units-'));
+    try {
+        assert.deepEqual(lc.readAssignmentUnits(root), []);
+        fs.mkdirSync(path.join(root, 'assignments/src/b-unit'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'assignments/src/a-unit'), { recursive: true });
+        fs.writeFileSync(path.join(root, 'assignments/src/check-public.mjs'), '');
+        assert.deepEqual(lc.readAssignmentUnits(root), ['assignments/src/a-unit', 'assignments/src/b-unit']);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});

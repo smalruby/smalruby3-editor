@@ -35,6 +35,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-start-method.jsx ← 参加したあとの始め方（主ボタン 1 つ + 「ほかの始め方」）#1793
 │   │   │   │   ├── assignment-page-text.jsx ← 課題のページの文を書式（見出し・マーカー・箇条書き・ラベル）にして React の要素で出す
 │   │   │   │   ├── student-assignment-goal.jsx ← レッスンの課題の「ゴール」のカード（チャレンジを N こクリア・★・レッスン・提出）
+│   │   │   │   ├── classroom-student-intl.jsx ← 先生の画面の中の「生徒に見える部分」（プレビューのゴールの欄）を、エディタ本来の言語（ja-Hira ならひらがな）で包みなおす（EditorIntlContext）
 │   │   │   │   ├── use-read-countdown.js ← 参加した直後の「よく読もう… 3」の秒読み（hook。unmount で止める）
 │   │   │   │   ├── teacher-class-detail.jsx ← 先生の課題詳細 (退室リクエストバッジ + 退室通知バナー)
 │   │   │   │   ├── teacher-member-detail.jsx ← メンバー詳細パネル (承認/却下ボタン)
@@ -81,6 +82,7 @@ smalruby3-editor/
 │   │   │   ├── use-teacher-classroom.js ← 先生用フック統合（他フックを束ねる）
 │   │   │   ├── use-teacher-notifications.js ← お知らせセンター (EPIC #1111)
 │   │   │   ├── classroom-teacher-menu.jsx ← 先生メニューのコンテナ（リロード時のログイン復元・ナビ要求）#1199
+│   │   │   ├── classroom-teacher-intl.jsx ← 先生の画面を包み、ja-Hira のときだけ ja の文言で出す（lib/classroom-teacher-intl.js の teacherIntlOverride で判断）。包むときはエディタ本来の言語を EditorIntlContext で渡す #3750
 │   │   │   ├── use-teacher-auth.js    ← 認証フック（Google/Microsoft 共通）
 │   │   │   ├── use-teacher-classrooms.js ← 課題 CRUD + 自動リフレッシュ
 │   │   │   ├── use-teacher-submissions.js ← 提出管理・一括ダウンロード
@@ -137,6 +139,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・今日 → 過ぎた課題の新しい順 → これからの課題の並び・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
 │   │   │   ├── classroom-today-assignment.js ← 先生の 📌（今日の課題）と［いまの様子］の判断（決めた課題が有効か・ストリームのカードの課題・「いま N 人」・座席の格子・凡例の色・［授業］で行を開かずに数を読む課題。純粋）EPIC #2704
 │   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704
+│   │   │   ├── classroom-teacher-storage-keys.js ← 先生の画面の localStorage のキー（パネルの位置・お知らせの控え・総合評価の設定）。hooks・パネルと reducers/textbook-layout.js が読む
 │   │   │   ├── classroom-seat-selection.js ← 席選択の純粋ロジック（番号入力の検証・ポーリング判定・定数）
 │   │   │   ├── classroom-continue-options.js ← 続きに使える提出物の正規化・参加したあとの始め方を 1 つに決める decideStartMethod（純粋）#1201 #1202 #1793
 │   │   │   ├── classroom-student-steps.js ← 進む順の帯の状態（画面と提出状況からいまの段を決める・純粋）
@@ -153,7 +156,7 @@ smalruby3-editor/
 │   │   │   └── alerts.js             ← Alert 状態管理（showRejoin 対応）
 │   │   └── locales/
 │   │       ├── ja.js                  ← 日本語
-│   │       ├── ja-Hira.js             ← ひらがな
+│   │       ├── ja-Hira.js             ← ひらがな（クラス管理は生徒の画面の訳だけ。先生の画面は ja を使う）
 │   │       └── en.js                  ← 英語
 │   └── test/
 │       └── unit/reducers/
@@ -216,7 +219,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断）。いまの課題の TTL が切れていても返し、`currentExpired` で知らせる |
 | `hasTaughtAssignment()` / `taughtByAssignment()` | 課題ごとの「授業をしたか」（`taught`）。参加の行を件数だけ数える Query（`Select: 'COUNT'`・外した行は除く・失敗は `false`）。一覧では同時に 16 件まで #3812 |
 | `handleMakeTodayLesson()` | 先生: ［今日の授業にする］。課題をクラスの今日の課題（📌）にし、授業日を今日（日本時間。`class-assignments-lib.ts` の `todayLessonSortDate()`）にする。変える前の授業日を返す #3812 |
-| `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |
+| `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）と、課題の説明（`assignmentDescriptionOf()`。最初の空でないページの文）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |
 | `handleSwitchClassroom()` | 生徒: 同じクラスの別の課題へ、同じ席番号・ニックネームで移る（`classSeatId` が同じ行は使い直す。ほかの生徒の席は 409） |
 | `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
 | `handleGetGroupPresence()` | 先生: ［いまの様子］の、席番号ごとに開いている課題 |
