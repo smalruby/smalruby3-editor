@@ -28,13 +28,13 @@ export const ja = {
     [`${RECORD}step2`]:
         '「変数」の「リストを作る」で、リスト「正解」と「AIの答え」を作ろう。TM2Scratch の「画像ラベル」にチェックを入れると、AI がいま何と見分けているかがステージに出るよ。',
     [`${RECORD}step3`]:
-        '2 つのリストを空にしてから、6 回くり返そう。正解を聞いて待ち、「答え」を「正解」に、「画像ラベル」を「AIの答え」に追加するよ。',
+        '2 つのリストを空にしてから、6 回くり返そう。正解を聞いて待ち、TM2Scratch の「画像を分類する」で見分けさせてから、「答え」を「正解」に、「画像ラベル」を「AIの答え」に追加するよ。',
     [`${RECORD}step4`]:
         '緑の旗を押そう。カメラに手だけを見せたまま、正解を「画像ラベル」と同じ言葉（グー・パーなど）で入力しよう。6 回記録したらできた。',
     [`${RECORD}debug1`]:
         '「AIの答え」が空のままのときは、カメラの使用を「許可」にしたか、モデルの URL が正しいか見よう。モデルを読みこむまで少し待とう。',
     [`${RECORD}debug2`]:
-        '記録がずれるときは、「正解」に追加するブロックと「AIの答え」に追加するブロックが、どちらもくり返しの中にあるか見よう。',
+        '「AIの答え」がときどき空になるときは、「画像ラベル」を追加する前に「画像を分類する」があるか見よう。見分け直しているあいだ、「画像ラベル」は空になるよ。',
     [`${RECORD}quiz.question`]: '正解率を調べるとき、どんな写真や映像でためすのがよい？',
     [`${RECORD}quiz.choice1`]: '学習に使った写真だけ',
     [`${RECORD}quiz.choice2`]: '学習に使っていない、新しい写真や映像',
@@ -68,7 +68,7 @@ export const ja = {
     [`${ACC}step1`]:
         'Seikai は正解、Yosoku は AI の答えだよ。同じ添字の要素が、同じ回の記録。いまのプログラムは、合っていてもいなくても kazu を増やしているね。',
     [`${ACC}step2`]:
-        '(06) の行の kazu = kazu + 1 の前に、「もし Seikai[i] == Yosoku[i] ならば:」を足そう。kazu = kazu + 1 は、その中に字下げするよ。',
+        '(06) の行の kazu = kazu + 1 の前に、「もし Seikai[i] == Yosoku[i] ならば:」を足そう。kazu = kazu + 1 は、もう 1 段字下げするよ。',
     [`${ACC}step3`]: '▶ を押そう。正解率の 70 が表示されたらできた。',
     [`${ACC}debug1`]: '100 と表示されるときは、kazu = kazu + 1 が「もし」の中（さらに字下げした行）にあるか見よう。',
     [`${ACC}debug2`]: '等しいかどうかをくらべる記号は == だよ。= 1 つは、値を入れる記号。',
@@ -86,7 +86,7 @@ export const ja = {
     [`${GROUP}step1`]:
         'Te は、その回に見せた手だよ。いまのプログラムは、全部の回数を kosu、正解した回数を kazu に数えている。',
     [`${GROUP}step2`]:
-        '(08) の行の kosu = kosu + 1 の前に「もし Te[i] == "左" ならば:」を足し、くり返しの中の行を、全部その中に字下げしよう。',
+        '(08) の行の kosu = kosu + 1 の前に「もし Te[i] == "左" ならば:」を足し、その下の、くり返す行を全部、もう 1 段字下げしよう。',
     [`${GROUP}step3`]:
         '▶ を押そう。左手の正解率の 40 が表示されたらできた。"左" を "右" に変えると、右手の正解率も分かるよ。',
     [`${GROUP}debug1`]:
@@ -105,7 +105,7 @@ export const ja = {
     [`${TRAIN}step1`]:
         'Te は手、Katachi は手の形、Maisu は写真の枚数だよ。同じ添字の要素が 1 つの組。1 番目は、右手のグーが 92 枚。',
     [`${TRAIN}step2`]:
-        'くり返しの前に hidari = 0 を足そう。くり返しの中に「もし Te[i] == "左" ならば:」を足して、その中で hidari = hidari + Maisu[i] と、左手の枚数を合計しよう。',
+        'くり返しの前に hidari = 0 を足そう。goukei を増やす行の次に「もし Te[i] == "左" ならば:」を足し、次の行にもう 1 段字下げして hidari = hidari + Maisu[i] と書き、左手の枚数を合計しよう。',
     [`${TRAIN}step3`]: '最後の行を 表示する(hidari / goukei * 100) にしよう。',
     [`${TRAIN}step4`]: '▶ を押そう。左手の写真の割合の 10 が表示されたらできた。',
     [`${TRAIN}debug1`]: '20 と表示されるときは、左手の枚数だよ。合計の goukei でわって、100 をかけよう。',
@@ -123,7 +123,7 @@ export const ja = {
     [`${CONF}step1`]:
         'Kakudo は、その回の確度だよ。いまのプログラムは、10 回全部を使って、回数の 10 と正解率の 70 を表示する。',
     [`${CONF}step2`]:
-        '(08) の行の kosu = kosu + 1 の前に「もし Kakudo[i] >= 0.8 ならば:」を足し、くり返しの中の行を、全部その中に字下げしよう。',
+        '(08) の行の kosu = kosu + 1 の前に「もし Kakudo[i] >= 0.8 ならば:」を足し、その下の、くり返す行を全部、もう 1 段字下げしよう。',
     [`${CONF}step3`]:
         '▶ を押そう。答えた回数の 8 と、正解率の 87.5 が表示されたらできた。0.8 をほかの数に変えて、くらべてみよう。',
     [`${CONF}debug1`]: '0.8 もふくめるので、> ではなく >= を使おう。',
@@ -152,13 +152,13 @@ export const jaHira = {
     [`${RECORD}step2`]:
         '「へんすう」の「リストをつくる」で、リスト「せいかい」と「AIのこたえ」を つくろう。TM2Scratch の「がぞうラベル」に チェックを いれると、AI が いま なんと みわけて いるかが ステージに でるよ。',
     [`${RECORD}step3`]:
-        '2 つの リストを からに してから、6 かい くりかえそう。せいかいを きいて まち、「こたえ」を「せいかい」に、「がぞうラベル」を「AIのこたえ」に ついかするよ。',
+        '2 つの リストを からに してから、6 かい くりかえそう。せいかいを きいて まち、TM2Scratch の「がぞうをぶんるいする」で みわけさせてから、「こたえ」を「せいかい」に、「がぞうラベル」を「AIのこたえ」に ついかするよ。',
     [`${RECORD}step4`]:
         'みどりの はたを おそう。カメラに てだけを みせたまま、せいかいを「がぞうラベル」と おなじ ことば（グー・パーなど）で にゅうりょくしよう。6 かい きろくしたら できた。',
     [`${RECORD}debug1`]:
         '「AIのこたえ」が からの ままの ときは、カメラの しようを「きょか」に したか、モデルの URL が ただしいか みよう。モデルを よみこむまで すこし まとう。',
     [`${RECORD}debug2`]:
-        'きろくが ずれる ときは、「せいかい」に ついかする ブロックと「AIのこたえ」に ついかする ブロックが、どちらも くりかえしの なかに あるか みよう。',
+        '「AIのこたえ」が ときどき からに なる ときは、「がぞうラベル」を ついかする まえに「がぞうをぶんるいする」が あるか みよう。みわけなおして いる あいだ、「がぞうラベル」は からに なるよ。',
     [`${RECORD}quiz.question`]: 'せいかいりつを しらべる とき、どんな しゃしんや えいぞうで ためすのが よい？',
     [`${RECORD}quiz.choice1`]: 'がくしゅうに つかった しゃしん だけ',
     [`${RECORD}quiz.choice2`]: 'がくしゅうに つかって いない、あたらしい しゃしんや えいぞう',
@@ -193,7 +193,7 @@ export const jaHira = {
     [`${ACC}step1`]:
         'Seikai は せいかい、Yosoku は AI の こたえだよ。おなじ そえじの ようそが、おなじ かいの きろく。いまの プログラムは、あって いても いなくても kazu を ふやして いるね。',
     [`${ACC}step2`]:
-        '(06) の ぎょうの kazu = kazu + 1 の まえに、「もし Seikai[i] == Yosoku[i] ならば:」を たそう。kazu = kazu + 1 は、その なかに じさげするよ。',
+        '(06) の ぎょうの kazu = kazu + 1 の まえに、「もし Seikai[i] == Yosoku[i] ならば:」を たそう。kazu = kazu + 1 は、もう 1 だん じさげするよ。',
     [`${ACC}step3`]: '▶ を おそう。せいかいりつの 70 が ひょうじされたら できた。',
     [`${ACC}debug1`]:
         '100 と ひょうじされる ときは、kazu = kazu + 1 が「もし」の なか（さらに じさげした ぎょう）に あるか みよう。',
@@ -212,7 +212,7 @@ export const jaHira = {
     [`${GROUP}step1`]:
         'Te は、その かいに みせた てだよ。いまの プログラムは、ぜんぶの かいすうを kosu、せいかいした かいすうを kazu に かぞえて いる。',
     [`${GROUP}step2`]:
-        '(08) の ぎょうの kosu = kosu + 1 の まえに「もし Te[i] == "左" ならば:」を たし、くりかえしの なかの ぎょうを、ぜんぶ その なかに じさげしよう。',
+        '(08) の ぎょうの kosu = kosu + 1 の まえに「もし Te[i] == "左" ならば:」を たし、その したの、くりかえす ぎょうを ぜんぶ、もう 1 だん じさげしよう。',
     [`${GROUP}step3`]:
         '▶ を おそう。ひだりての せいかいりつの 40 が ひょうじされたら できた。"左" を "右" に かえると、みぎての せいかいりつも わかるよ。',
     [`${GROUP}debug1`]:
@@ -233,7 +233,7 @@ export const jaHira = {
     [`${TRAIN}step1`]:
         'Te は て、Katachi は ての かたち、Maisu は しゃしんの まいすうだよ。おなじ そえじの ようそが 1 つの くみ。1 ばんめは、みぎての グーが 92 まい。',
     [`${TRAIN}step2`]:
-        'くりかえしの まえに hidari = 0 を たそう。くりかえしの なかに「もし Te[i] == "左" ならば:」を たして、その なかで hidari = hidari + Maisu[i] と、ひだりての まいすうを ごうけいしよう。',
+        'くりかえしの まえに hidari = 0 を たそう。goukei を ふやす ぎょうの つぎに「もし Te[i] == "左" ならば:」を たし、つぎの ぎょうに もう 1 だん じさげして hidari = hidari + Maisu[i] と かき、ひだりての まいすうを ごうけいしよう。',
     [`${TRAIN}step3`]: 'さいごの ぎょうを 表示する(hidari / goukei * 100) に しよう。',
     [`${TRAIN}step4`]: '▶ を おそう。ひだりての しゃしんの わりあいの 10 が ひょうじされたら できた。',
     [`${TRAIN}debug1`]:
@@ -254,7 +254,7 @@ export const jaHira = {
     [`${CONF}step1`]:
         'Kakudo は、その かいの かくどだよ。いまの プログラムは、10 かい ぜんぶを つかって、かいすうの 10 と せいかいりつの 70 を ひょうじする。',
     [`${CONF}step2`]:
-        '(08) の ぎょうの kosu = kosu + 1 の まえに「もし Kakudo[i] >= 0.8 ならば:」を たし、くりかえしの なかの ぎょうを、ぜんぶ その なかに じさげしよう。',
+        '(08) の ぎょうの kosu = kosu + 1 の まえに「もし Kakudo[i] >= 0.8 ならば:」を たし、その したの、くりかえす ぎょうを ぜんぶ、もう 1 だん じさげしよう。',
     [`${CONF}step3`]:
         '▶ を おそう。こたえた かいすうの 8 と、せいかいりつの 87.5 が ひょうじされたら できた。0.8 を ほかの かずに かえて、くらべて みよう。',
     [`${CONF}debug1`]: '0.8 も ふくめるので、> ではなく >= を つかおう。',
@@ -283,13 +283,13 @@ export const en = {
     [`${RECORD}step2`]:
         'Make the lists "answers" and "ai_answers" with "Make a List" in "Variables". If you check "image label" of TM2Scratch, the stage shows what the AI recognizes now.',
     [`${RECORD}step3`]:
-        'Empty the two lists, then repeat 6 times: ask for the correct answer and wait, add "answer" to "answers", and add "image label" to "ai_answers".',
+        'Empty the two lists, then repeat 6 times: ask for the correct answer and wait, let the AI look with "classify image" of TM2Scratch, then add "answer" to "answers" and "image label" to "ai_answers".',
     [`${RECORD}step4`]:
         'Click the green flag. Keep only your hand in front of the camera and type the correct answer in the same words as "image label". Recording 6 times completes the challenge.',
     [`${RECORD}debug1`]:
         'If "ai_answers" stays blank, check that the browser is allowed to use the camera and that the URL of the model is right. Wait a little until the model is loaded.',
     [`${RECORD}debug2`]:
-        'If the records do not line up, check that the blocks that add to "answers" and to "ai_answers" are both inside the repeat.',
+        'If "ai_answers" is blank now and then, check that "classify image" comes before adding "image label". While the AI looks again, "image label" is blank.',
     [`${RECORD}quiz.question`]: 'What kind of pictures should you use to measure the accuracy?',
     [`${RECORD}quiz.choice1`]: 'Only the pictures used for the training',
     [`${RECORD}quiz.choice2`]: 'New pictures that were not used for the training',

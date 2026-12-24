@@ -8656,7 +8656,8 @@ const H8_WORDS = {
         askAnswer: 'Keep your hand in front of the camera and type the correct answer',
     },
 };
-// 旗でモデルの URL を入れてリストを空にし、6 回、正解を聞いて、正解と AI の答え（画像ラベル）をリストに足す。
+// 旗でモデルの URL を入れてリストを空にし、6 回、正解を聞いて、正解と AI の答え（画像ラベル）をリストに足す。拡張機能は
+// 見分けた結果を 1 秒で消して見分け直し、そのあいだ画像ラベルは空になるので、先に「画像を分類する」で見分けさせてから読む。
 // withHand なら、右手か左手かも先に聞いて記録する
 const h8Record = (withHand) =>
     Object.fromEntries(
@@ -8667,7 +8668,7 @@ const h8Record = (withHand) =>
                 locale,
                 `when_flag_clicked do\n  tm.set_image_classification_model_url("${H8_SAMPLE_URL}")\n` +
                     `${lists.map((list) => `  ${list}.clear\n`).join('')}  ${H8_TIMES}.times do\n${askHand}` +
-                    `    ask("${w.askAnswer}")\n    ${w.answers}.push(answer)\n` +
+                    `    ask("${w.askAnswer}")\n    tm.classify_video_image\n    ${w.answers}.push(answer)\n` +
                     `    ${w.predictions}.push(tm.image_label)\n  end\nend\n`,
             ];
         }),
@@ -8735,7 +8736,7 @@ const info1H8Lesson1 = defineLesson({
     ],
 });
 
-// レッスン 2 の記録: 右手だけの写真で学習させた AI に、右手と左手を 5 回ずつ見せた 10 回分。右手は 5 回とも正解、左手は
+// レッスン 2 の記録: ほとんど右手の写真（2-3 の表）で学習させた AI に、右手と左手を 5 回ずつ見せた 10 回分。右手は 5 回とも正解、左手は
 // 2 回だけ正解なので、全体の正解率は 70%、左手だけだと 40%
 const H8_TE = '@_array_Te_ = ["右", "右", "左", "右", "左", "左", "右", "左", "右", "左"]\n';
 const H8_TE_JA = 'Te = ["右", "右", "左", "右", "左", "左", "右", "左", "右", "左"]\n';

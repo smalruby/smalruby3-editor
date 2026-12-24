@@ -9,10 +9,19 @@ import { LOCALES, WAIT_FOR_GOAL_MS, prepareRun, quitVm, sleep, until } from '../
 const RECORD = 'info1-h8-l1-record';
 const HANDS = 'info1-h8-l1-hands';
 
-// label は AI が見分けたもの（'' なら何も見分けていない）
+// label は AI が見分けたもの（'' なら何も見分けていない）。拡張機能は見分けた結果を 1 秒で消して見分け直すので、
+// そのあいだに読むと「画像ラベル」は空になる。いちばん悪いときとして、「画像を分類する」で見分けた結果を 1 回だけ返す
 const stubClassifier = (vm, label) => {
+    let result = '';
     vm.runtime._primitives.tm2scratch_setImageClassificationModelURL = () => {};
-    vm.runtime._primitives.tm2scratch_getImageLabel = () => label;
+    vm.runtime._primitives.tm2scratch_classifyVideoImageBlock = () => {
+        result = label;
+    };
+    vm.runtime._primitives.tm2scratch_getImageLabel = () => {
+        const now = result;
+        result = '';
+        return now;
+    };
     vm.runtime.targets.forEach((target) => target.blocks.resetCache());
 };
 
@@ -62,6 +71,7 @@ describe('H8 lesson 1 goals on the real VM (#3687)', () => {
             if (locale === 'ja') {
                 expect(listOf(vm, '手')).toEqual(Array(6).fill('右'));
                 expect(listOf(vm, '正解')).toEqual(six);
+                expect(listOf(vm, 'AIの答え')).toEqual(six);
             }
         },
         20000,
