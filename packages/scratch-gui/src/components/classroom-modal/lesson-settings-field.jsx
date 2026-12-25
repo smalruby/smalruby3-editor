@@ -10,6 +10,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import { needsChallengeReselection } from '../../lib/classroom-continue-options.js';
 import {
     completionRange,
     completionTarget,
@@ -343,12 +344,21 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
             )}
             {missing.length > 0 && (
                 <p className={styles.lessonWarning} data-testid="classroom-lesson-missing-challenges">
-                    <FormattedMessage
-                        defaultMessage="{count, plural, one {# saved challenge is not in this version of Smalruby. It is not counted and is removed when you save.} other {# saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.}}"
-                        description="Assignment editor: warning for saved challenge ids that the course no longer has"
-                        id="gui.classroom.lessonSettings.missingChallenges"
-                        values={{ count: missing.length }}
-                    />
+                    {/* With nothing chosen the save stops, so do not say「保存すると外れます」(#4697). */}
+                    {needsChallengeReselection(draft, saved) ? (
+                        <FormattedMessage
+                            defaultMessage="None of the saved challenges are in this version of Smalruby. You cannot save until you choose challenges again."
+                            description="Assignment editor: warning when the course no longer has any of the saved challenges and none is chosen again (saving is not possible)"
+                            id="gui.classroom.lessonSettings.allChallengesMissing"
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="{count, plural, one {# saved challenge is not in this version of Smalruby. It is not counted and is removed when you save.} other {# saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.}}"
+                            description="Assignment editor: warning for saved challenge ids that the course no longer has"
+                            id="gui.classroom.lessonSettings.missingChallenges"
+                            values={{ count: missing.length }}
+                        />
+                    )}
                 </p>
             )}
             {open && (
