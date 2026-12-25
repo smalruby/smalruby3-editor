@@ -162,7 +162,12 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .link-button:hover {
-    color: $membership-blue;
+    color: $color-action-dark;
+}
+
+.link-button:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 .link-button:disabled {
@@ -946,6 +951,15 @@ $teacher-screen-padding-top: $space-small;
     white-space: nowrap;
 }
 
+.eval-hint-toggle:hover {
+    color: $color-action-dark;
+}
+
+.eval-hint-toggle:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
 .eval-hint-text {
     min-width: 0;
     overflow: hidden;
@@ -1445,7 +1459,17 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .error-action-link:hover {
-    color: $membership-blue;
+    color: $color-action-dark;
+}
+
+.error-action-link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+/* 枠の淡い赤の地の上では、$color-action は 4.3:1 で 4.5:1 に足りない。 */
+.error-box .error-action-link {
+    color: $color-action-dark;
 }
 
 .success-area {
@@ -3334,6 +3358,15 @@ $seat-tile-min: 36px;
     color: $color-action;
     font-weight: $font-weight-bold;
     text-decoration: underline;
+}
+
+.assignment-text-link:hover {
+    color: $color-action-dark;
+}
+
+.assignment-text-link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 /* The 「ゴール」 card of a lesson assignment (StudentAssignmentGoal), above the start buttons. */
@@ -6979,9 +7012,23 @@ $seat-tile-min: 36px;
     padding: 0;
     font: inherit;
     font-weight: bold;
-    color: #855cd6;
+    color: $color-action;
     cursor: pointer;
     text-decoration: underline;
+}
+
+.lesson-progress-seat-button:hover {
+    color: $color-action-dark;
+}
+
+.lesson-progress-seat-button:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+/* 選んだ行の淡い紫の地の上では、$color-action は 4.5:1 に足りない。 */
+.lesson-progress-selected .lesson-progress-seat-button {
+    color: $color-action-dark;
 }
 
 .lesson-progress-left {
@@ -7391,7 +7438,8 @@ $seat-tile-min: 36px;
     font-weight: normal;
 }
 
-/* 課題名を押すと、その課題の採点を開く（文字リンクの青）。 */
+/* 課題名を押すと、その課題の採点を開く（文字リンクの青）。表の見出しの淡い青の地と、総合成績の
+   注意の帯の淡いオレンジの地の上に出す。どちらも $color-action は 4.5:1 に足りないので、濃いほうにする。 */
 .gradebook-col-name {
     display: block;
     max-width: 100%;
@@ -7400,7 +7448,7 @@ $seat-tile-min: 36px;
     padding: 0;
     border: 0;
     background: none;
-    color: $color-action;
+    color: $color-action-dark;
     font: inherit;
     font-weight: $font-weight-bold;
     text-decoration: underline;
@@ -7410,7 +7458,7 @@ $seat-tile-min: 36px;
 
 .gradebook-col-name:focus-visible {
     outline: 2px solid $color-action;
-    outline-offset: 1px;
+    outline-offset: 2px;
 }
 
 .gradebook-cell {
@@ -7980,6 +8028,16 @@ $seat-tile-min: 36px;
 
 .standard-detail a {
     color: $color-action;
+    text-decoration: underline;
+}
+
+.standard-detail a:hover {
+    color: $color-action-dark;
+}
+
+.standard-detail a:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 .standard-audience,
@@ -8138,4 +8196,14 @@ $seat-tile-min: 36px;
 
 .standard-materials a {
     color: $color-action;
+    text-decoration: underline;
+}
+
+.standard-materials a:hover {
+    color: $color-action-dark;
+}
+
+.standard-materials a:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }

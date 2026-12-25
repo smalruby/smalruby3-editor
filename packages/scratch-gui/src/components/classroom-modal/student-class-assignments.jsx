@@ -209,6 +209,7 @@ const StudentClassAssignments = ({
                 </p>
                 <div className={styles.confirmButtons}>
                     <StudentTextLink
+                        onTint
                         dataTestId="class-assignment-switch-cancel"
                         disabled={isLoading}
                         onClick={onCancelSwitch}
@@ -237,6 +238,7 @@ const StudentClassAssignments = ({
                     ) : (
                         <>
                             <StudentTextLink
+                                onTint
                                 dataTestId="class-assignment-switch-without-submit"
                                 disabled={isLoading}
                                 onClick={onSwitchWithoutSubmit}
