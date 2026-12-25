@@ -4,6 +4,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
+import { useStripLinkFocus } from '../../lib/use-strip-link-focus.js';
 import { isKoshienColumnActive, isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
 import { setSmalrubyConsoleVisible } from '../../reducers/smalruby-console.js';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
@@ -76,15 +77,22 @@ const JapaneseRightColumn = ({
         // the console is shown: only the console (it closes the sprites the strip opened)
         if (!japaneseColumn || consoleVisible) setTargetsOpen(false);
     }, [japaneseColumn, consoleVisible]);
-    const handleToggleTargets = useCallback(() => {
-        if (consoleVisible) {
-            // the sprites are used with the stage, not with the console
-            onHideConsole();
-            setTargetsOpen(true);
-            return;
-        }
-        setTargetsOpen((open) => !open);
-    }, [consoleVisible, onHideConsole]);
+    // when the strip goes away with its link (all but the Japanese tab without the koshien practice game), the button
+    // that brings the console back takes the focus of the keyboard
+    const { linkRef, notePress } = useStripLinkFocus('smalruby-console-button');
+    const handleToggleTargets = useCallback(
+        (e) => {
+            notePress(e);
+            if (consoleVisible) {
+                // the sprites are used with the stage, not with the console
+                onHideConsole();
+                setTargetsOpen(true);
+                return;
+            }
+            setTargetsOpen((open) => !open);
+        },
+        [consoleVisible, notePress, onHideConsole],
+    );
     const column = japaneseColumn || consoleVisible;
     const targetsShown = !consoleVisible && (!japaneseColumn || targetsOpen);
     const linkOpens = consoleVisible || !targetsOpen;
@@ -122,6 +130,7 @@ const JapaneseRightColumn = ({
                         className={styles.link}
                         data-testid="japanese-right-column-show-targets"
                         onClick={handleToggleTargets}
+                        ref={linkRef}
                         type="button"
                     >
                         {intl.formatMessage(linkOpens ? messages.showTargets : messages.hideTargets)}

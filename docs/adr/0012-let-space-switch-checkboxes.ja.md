@@ -1,6 +1,6 @@
 # Let Space switch the checkboxes of the editor
 
-- User Story: smalruby/smalruby3-editor#4786（追加の決定: #4984）
+- User Story: smalruby/smalruby3-editor#4786（追加の決定: #4984・#5017）
 - Status: accepted
 - Date: 2026-12-24
 - Upstream: packages/scratch-gui/src/lib/vm-listener-hoc.jsx, packages/scratch-gui/test/unit/util/vm-listener-hoc.test.jsx, packages/scratch-gui/src/components/gui/gui.jsx
@@ -49,6 +49,9 @@ upstream の `handleKeyDown` は、フォーカスのある部品で押したキ
   右の列から開いたモーダルの中のボタンはそのまま。
 * Studuino モードの下の札のリンクは、押すと自分が消えるので、もう片方の札のリンクへフォーカスを移している。
   これもキーボードで押したときだけにして、マウスで押したあとの `Space` をゲームに届ける（`studuino-right-column.jsx`）。
+* 甲子園の練習ゲームの下の札と、コンソールの下の札のリンクも、押すと札ごと消える。もう片方の札が無いので、キーボードで押したときだけ、
+  旗の横の出し直せるボタン（練習ゲームのボタン・`>_`）へフォーカスを移す（`lib/use-strip-link-focus.js`）。移さないと、次の `Tab` が
+  ページの最初に戻る。日本語タブで札が残るとき（練習ゲームが無いとき）は、押したリンクにフォーカスが残る。
 * 練習用の基板のタッチセンサーの「押す」ボタンも同じ。マウスで押したあとの `Space` は、センサーではなくゲームに届く。
   `Tab` で移れば、これまでどおり `Space`・`Enter` を押しているあいだセンサーを押せる。
 * マウスで押したあとの `Tab` は、押したボタンの次から続く（Chromium で確認。`blur()` しても、ブラウザは `Tab` の始まりの位置を覚えている）。

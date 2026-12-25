@@ -4,13 +4,16 @@
 // (docs/design-system/code-tab.md「コンソールを出しているときの右の列」).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
+import PropTypes from 'prop-types';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import {
     JapaneseRightColumn,
     mapJapaneseRightColumnDispatchToProps,
     mergeJapaneseRightColumnProps,
 } from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
+import { SmalrubyConsoleButton } from '../../../src/components/smalruby-console/smalruby-console-button.jsx';
+import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
 import en from '../../../src/locales/en';
 
 const renderColumn = (props) =>
@@ -156,5 +159,69 @@ describe('JapaneseRightColumn', () => {
         expect(screen.getByTestId('targets')).not.toBeVisible();
         expect(screen.getByTestId('smalruby-console-slot')).toBeInTheDocument();
         expect(screen.getByTestId('japanese-right-column-strip')).toBeInTheDocument();
+    });
+
+    // the link pressed goes away with the strip (docs/adr/0012-let-space-switch-checkboxes.ja.md, #5017)
+    describe('the focus after the link of the strip is pressed', () => {
+        const Column = ({ active = false, koshien = false }) => {
+            const [consoleVisible, setConsoleVisible] = useState(true);
+            return (
+                <IntlProvider locale="en" messages={en}>
+                    <aside onClick={releaseButtonFocus}>
+                        <SmalrubyConsoleButton
+                            alwaysShown
+                            isOpen={consoleVisible}
+                            unread={0}
+                            onToggle={() => setConsoleVisible((visible) => !visible)}
+                        />
+                        <JapaneseRightColumn
+                            active={active}
+                            consoleVisible={consoleVisible}
+                            koshienColumn={koshien && !consoleVisible}
+                            stageSize="large"
+                            targetName="Sprite1"
+                            onHideConsole={() => setConsoleVisible(false)}
+                        />
+                    </aside>
+                </IntlProvider>
+            );
+        };
+        Column.propTypes = { active: PropTypes.bool, koshien: PropTypes.bool };
+        // `detail` is the count of the clicks: 0 when the click comes from a key
+        const press = (detail) => {
+            const link = screen.getByTestId('japanese-right-column-show-targets');
+            link.focus();
+            fireEvent.click(link, { detail });
+        };
+
+        test.each([
+            ['outside the Japanese tab', { active: false, koshien: false }],
+            ['in the Japanese tab with the koshien practice game', { active: true, koshien: true }],
+        ])('goes to `>_` when it is pressed by the keyboard %s', (_, props) => {
+            render(<Column {...props} />);
+            press(0);
+            expect(screen.queryByTestId('japanese-right-column-strip')).toBeNull();
+            expect(screen.getByTestId('smalruby-console-button')).toHaveFocus();
+        });
+
+        test('stays on the link in the Japanese tab, where the strip stays', () => {
+            const { rerender } = render(<Column active />);
+            press(0);
+            expect(screen.getByTestId('japanese-right-column-show-targets')).toHaveFocus();
+            // the strip goes away later for another reason (the Code tab): the press of before moves nothing
+            rerender(<Column active={false} />);
+            expect(screen.queryByTestId('japanese-right-column-strip')).toBeNull();
+            expect(screen.getByTestId('smalruby-console-button')).not.toHaveFocus();
+        });
+
+        test.each([
+            ['outside the Japanese tab', { active: false, koshien: false }],
+            ['in the Japanese tab', { active: true, koshien: false }],
+            ['in the Japanese tab with the koshien practice game', { active: true, koshien: true }],
+        ])('goes nowhere when it is pressed by the mouse %s, so that Space goes to the project', (_, props) => {
+            render(<Column {...props} />);
+            press(1);
+            expect(document.body).toHaveFocus();
+        });
     });
 });
