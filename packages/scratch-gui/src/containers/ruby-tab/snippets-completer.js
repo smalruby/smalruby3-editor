@@ -15,6 +15,7 @@ import PenSnippets from './pen-snippets.json';
 import ProcedureSnippets from './procedure-snippets.json';
 import SensingSnippets from './sensing-snippets.json';
 import SmalrubotS1Snippets from './smalrubot-s1-snippets.json';
+import SmalrubyConsoleSnippets from './smalruby-console-snippets.json';
 import SoundSnippets from './sound-snippets.json';
 import TextToSpeechSnippets from './text-to-speech-snippets.json';
 import TranslateSnippets from './translate-snippets.json';
@@ -57,6 +58,7 @@ class SnippetsCompleter extends BaseCompleter {
             { snippets: KoshienSnippets, category: '19', extensionId: 'koshien' },
             { snippets: MakeySnippets, category: '20', extensionId: 'makeymakey' },
             { snippets: GdxForSnippets, category: '21', extensionId: 'gdxfor' },
+            { snippets: SmalrubyConsoleSnippets, category: '22', extensionId: 'smalrubyConsole' },
         ];
 
         const processSnippets = (list, target) => {
@@ -106,9 +108,14 @@ class SnippetsCompleter extends BaseCompleter {
             endColumn: word.endColumn,
         };
 
-        const activeCompletions = this.#coreCompletions.concat(
-            this.#extensionCompletions.filter((item) => this.#isExtensionActive(item.extensionId)),
+        const extensionCompletions = this.#extensionCompletions.filter((item) =>
+            this.#isExtensionActive(item.extensionId),
         );
+        // `puts` is the console, not "say", in a work with the console extension (issue #2378).
+        const isConsoleActive = extensionCompletions.some((item) => item.extensionId === 'smalrubyConsole');
+        const activeCompletions = this.#coreCompletions
+            .filter((item) => !(isConsoleActive && item.caption === 'puts'))
+            .concat(extensionCompletions);
 
         const detectedContext = detectContext(model, position);
         const filteredCompletions = this.#filterByContext(activeCompletions, detectedContext);

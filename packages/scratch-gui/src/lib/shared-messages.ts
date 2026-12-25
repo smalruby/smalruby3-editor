@@ -34,8 +34,8 @@ const reactIntlMessages = defineMessages({
     meshV1AutoMigrated: {
         id: 'gui.sharedMessages.meshV1AutoMigrated',
         defaultMessage:
-            'The legacy Mesh service has ended. The blocks in this project have been ' +
-            'automatically replaced with the new Mesh blocks. Please verify that it works as expected.',
+            'The old Mesh service has ended, so the Mesh blocks in this project were ' +
+            'replaced with the new ones. Please check that the project works.',
         description: 'Alert shown after a project containing legacy Mesh blocks is auto-migrated on load',
     },
     meshV1BackpackAutoMigrated: {

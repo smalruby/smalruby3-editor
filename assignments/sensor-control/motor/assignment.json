@@ -3,7 +3,7 @@
     "id": "sensor-control-motor",
     "unit": "sensor-control",
     "name": "motor",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 4,
     "title": "モーターでスイッチを動かそう",
     "goal": "DC モーターとサーボモーターを動かし、本物のスイッチを押せるか試して、力（トルク）の不足を工夫で解決する方法を考える。",
@@ -45,12 +45,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

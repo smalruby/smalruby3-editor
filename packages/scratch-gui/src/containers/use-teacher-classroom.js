@@ -404,7 +404,6 @@ const useTeacherClassroom = ({
         handleAssignmentChangeMeshGroupLimit: assignment.handleChangeMeshGroupLimit,
         handleAssignmentChangeLesson: assignment.handleChangeLesson,
         handleAssignmentSave: assignment.handleSaveAssignment,
-        handleAssignmentApplyTemplate: assignment.handleApplyTemplate,
         assignmentLessonPanelAutoOpen: assignment.lessonPanelAutoOpen,
         assignmentDescriptionQuestion: assignment.descriptionQuestion,
         handleAssignmentLessonPanelClose: assignment.handleLessonPanelClose,

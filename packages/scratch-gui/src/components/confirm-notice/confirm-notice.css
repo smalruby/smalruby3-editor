@@ -1,0 +1,65 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 注意の色の組（docs/design-system/components/alerts.md）。置き場の幅いっぱいに出し、まわりの余白は置く側で決める */
+.notice {
+    /* 本文がスクロールするモーダルで、知らせの下の余白まで見えるように寄せる */
+    scroll-margin-block: 1.25rem;
+    padding: 0.75rem;
+    border-inline-start: 4px solid $color-warning;
+    border-start-end-radius: $radius-medium;
+    border-end-end-radius: $radius-medium;
+    background-color: $color-warning-background;
+    color: $color-text;
+    text-align: start;
+}
+
+.text {
+    margin: 0;
+    font-size: $font-size-medium;
+    line-height: 1.6;
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.625rem;
+}
+
+/* docs/design-system/components/README.md の「独自の画面で使う形」の主ボタン・副ボタン */
+.primary-button,
+.secondary-button {
+    padding: 0.75rem 1rem;
+    border-radius: $radius-small;
+    font-size: $font-size-dialog;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.primary-button {
+    background-color: $color-primary;
+    border: 1px solid $color-primary;
+    color: $color-surface;
+}
+
+.primary-button:active {
+    background-color: $color-primary-dark;
+    border-color: $color-primary-dark;
+}
+
+.secondary-button {
+    background-color: $color-surface;
+    border: 1px solid $color-border;
+    color: $color-text;
+}
+
+.secondary-button:active {
+    background-color: $color-background;
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}

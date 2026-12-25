@@ -1,3 +1,4 @@
+import { ja as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { ja as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -18,6 +19,29 @@ export default {
     'gui.computerFile.overwriteTitle': 'ファイルの上書き',
     'gui.computerFile.overwriteButton': '上書きする',
     'gui.computerFile.overwriteCancel': 'キャンセル',
+    // 共通の確認のモーダル（lib/confirm-dialog.js）
+    'gui.confirmDialog.cancel': 'やめる',
+    'gui.lessons.replaceConfirm.title': 'レッスンを始める',
+    'gui.lessons.replaceConfirm.body':
+        'いまの作品に、保存していない変更があります。レッスンを始めると、いまの作品はレッスンの作品に置きかわります。',
+    'gui.lessons.replaceConfirm.confirm': '置きかえて始める',
+    'gui.rubyTab.v1Confirm.title': 'Rubyのバージョン',
+    'gui.rubyTab.v1Confirm.body':
+        '入力したコードは、教科書の「v1」の書き方です。「v1」に切りかえると、この書き方のままプログラムを作れます。',
+    'gui.rubyTab.v1Confirm.confirm': 'v1に切りかえる',
+    'gui.rubyTab.v1Confirm.keep': 'このまま',
+    'gui.menuBar.updateConfirm.title': '新しいバージョン',
+    'gui.menuBar.updateConfirm.body':
+        'スモウルビーの新しいバージョンがあります。読み込み直すと、保存していない変更は消えます。',
+    'gui.menuBar.updateConfirm.confirm': '読み込み直す',
+    'gui.menuBar.updateConfirm.later': 'あとで',
+    'gui.feedbackConfirm.title': 'フィードバックを送信',
+    'gui.feedbackConfirm.body': 'スモウルビーへのご意見を送るフォーム（Googleフォーム）を、新しいタブで開きます。',
+    'gui.feedbackConfirm.confirm': 'フォームを開く',
+    'gui.rubyTab.dnclIndexConfirm.title': '添字の数え方',
+    'gui.rubyTab.dnclIndexConfirm.body':
+        '貼り付けたプログラムには、配列の添字は 1 から始まると書いてあります。プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いて、添字を 1 から数える設定にします。',
+    'gui.rubyTab.dnclIndexConfirm.confirm': '書きかえる',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
     'gui.confirmationPrompt.confirm': 'はい',
@@ -26,11 +50,6 @@ export default {
     'gui.menuBar.colorMode': 'カラーモード',
     'gui.menuBar.rubyVersion': 'ルビー',
     'gui.rubyTab.paste': '貼り付け',
-    'gui.rubyTab.v1CodeDetected':
-        'Rubyのバージョンを「v1」に変えますか？\n\n' +
-        '入力されたコードは、書籍（教科書）で使われている' +
-        '「v1」の書き方です。「v1」に変えると、' +
-        '書籍と同じ書き方でプログラミングできます。',
     'gui.rubyVersion.v1': 'バージョン1',
     'gui.rubyVersion.v2': 'バージョン2 (初期設定)',
     'gui.menuBar.meshV2': 'メッシュ',
@@ -245,7 +264,8 @@ export default {
     'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
     'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
     'gui.textbookLayout.resetConfirm':
-        '表示を最初の画面に戻しますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+        '作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+    'gui.textbookLayout.resetConfirmOk': '最初に戻す',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',
@@ -563,7 +583,6 @@ export default {
     'gui.classroom.googleCourses.empty': 'クラスが見つかりません',
     'gui.classroom.googleCourses.students': '{count}人',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'テンプレートから始める…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': '今のページをテンプレートで置きかえますか？',
     'gui.classroom.evaluation.hint': 'AIの採点は下書きです。決めるのは先生です。',
     'gui.classroom.evaluation.hintMore': '詳しく',
     'gui.classroom.evaluation.hintLess': '閉じる',
@@ -823,6 +842,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': '課題を見る',
     'gui.classroom.studentAssignment.overwriteConfirm':
         '課題のスタータープロジェクトを開きますか？ 今つくっているプロジェクトは置きかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': '置きかえて開く',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトを開けませんでした',
     'gui.classroom.continueChoice.starter': 'スターターから始める',
     'gui.classroom.continueChoice.loadFailed': '提出した作品を開けませんでした',
@@ -842,6 +862,9 @@ export default {
         '参加したとき: ボタンでスターターから始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
     'gui.classroom.teacherDetail.previewStartNone':
         '参加したとき: いまの作品のまま始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
+    'gui.classroom.teacherDetail.previewStartLesson': '参加したとき: 「はじめる」ボタンでレッスン表を開きます',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        '参加したとき: 「はじめる」ボタンでレッスン表を開きます（スターターは「ほかの始め方」から開けます）',
     'gui.classroom.continueChoice.starterDetail': '先生が用意した作品から作る',
     'gui.classroom.continueChoice.keep': 'いまの作品のまま始める',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -851,6 +874,10 @@ export default {
     'gui.classroom.assignmentEditor.openButton': '課題を編集',
     'gui.classroom.assignmentEditor.hint':
         '生徒が参加コードで参加すると、このページが表示され、ボタンでスタータープロジェクトから始めます。',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        '生徒が参加コードで参加すると、このページが表示され、いまの作品のまま始めます。',
+    'gui.classroom.assignmentEditor.hintLesson':
+        '生徒が参加コードで参加すると、このページが表示され、「はじめる」ボタンでレッスン表を開きます。',
     'gui.classroom.assignmentEditor.pageNumber': 'ページ {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'このページの説明を書きます（数行程度）',
     'gui.classroom.assignmentEditor.formatHint':
@@ -1116,6 +1143,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} こをふくむ）',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} を必須にする',
     'gui.classroom.lessonSettings.countLabel': '完了の条件の数',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        '保存したチャレンジは、どれもこのスモウルビーにはありません。このままでは保存できないので、チャレンジを選び直してください。',
     'gui.classroom.lessonSettings.missingChallenges':
         '保存したチャレンジのうち {count} 個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':
@@ -1458,7 +1487,7 @@ export default {
     'gui.sharedMessages.replaceProjectWarning': '現在のプロジェクトの内容を置き換えますか？',
     'gui.sharedMessages.loadFromComputerTitle': 'コンピューターから読み込む',
     'gui.sharedMessages.meshV1AutoMigrated':
-        '従来のメッシュ拡張機能のサービスは終了しました。プロジェクト内のブロックを新しいメッシュ拡張機能に自動で置き換えました。動作を確認してください。',
+        '従来のメッシュのサービスは終了したため、作品の中のメッシュのブロックを新しいものに置き換えました。動作を確かめてください。',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
         'バックパックの中の従来のメッシュブロックを{count}件、新しいメッシュブロックに自動で置き換えました。',
     'gui.menuBar.loadFromGoogleDrive': 'Google ドライブから読み込む',
@@ -1505,35 +1534,23 @@ export default {
     'gui.koshienSettingsModal.rivalStop': '停止',
     'gui.koshienSettingsModal.rivalRandom': 'ランダム',
     'gui.koshienSettingsModal.turnInterval': 'ターン間隔(秒)',
-    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバーへ接続したときから使われます。',
+    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバへ接続したときから使われます。',
     'gui.koshienSettingsModal.save': '保存',
-    'gui.menuBar.koshienMockPanel': '練習ゲームパネル',
-    'gui.koshienMockPanel.title': '甲子園の練習ゲーム',
-    'gui.koshienMockPanel.shrink': '小さくする',
-    'gui.koshienMockPanel.expand': '大きくする',
-    'gui.koshienMockPanel.close': '閉じる',
-    'gui.koshienMockPanel.notConnected':
-        '「プレイヤー名を◯◯にしてゲームサーバーへ接続する」を実行すると、練習ゲームが始まります。',
+    'gui.menuBar.koshienMockPanel': '練習ゲームを出す',
     'gui.koshienMockPanel.viewAll': 'すべて',
     'gui.koshienMockPanel.viewMine': 'じぶん',
     'gui.koshienMockPanel.turn': 'ターン',
-    'gui.koshienMockPanel.gameOver': 'ゲーム終了',
     'gui.koshienMockPanel.you': 'じぶん',
     'gui.koshienMockPanel.rival': 'あいて',
     'gui.koshienMockPanel.score': 'スコア',
     'gui.koshienMockPanel.actionsLeft': 'のこり行動',
-    'gui.koshienMockPanel.canMove': '移動',
     'gui.koshienMockPanel.dynamite': 'ダイナマイト',
     'gui.koshienMockPanel.bomb': 'ばくだん',
     'gui.koshienMockPanel.inWater': '水中！',
     'gui.koshienMockPanel.journal': 'ログ',
-    'gui.koshienMockPanel.expandLog': '🔲 拡大',
-    'gui.koshienMockPanel.shrinkLog': '🔳通常',
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
-    'gui.koshienMockPanel.greenFlag': 'スタート（緑の旗）',
-    'gui.koshienMockPanel.stopAll': '止める',
     'gui.koshienMockPanel.tipCoordinate': '座標',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -1556,14 +1573,7 @@ export default {
     'gui.koshienMockPanel.itemSnake': '蛇',
     'gui.koshienMockPanel.itemTrap': 'トラバサミ',
     'gui.koshienMockPanel.itemBomb': '爆弾',
-    'gui.googleDriveLoader.loadError': 'Google ドライブからプロジェクトの読み込みに失敗しました。',
-    'gui.googleDriveLoader.authError': 'Google ドライブの認証に失敗しました。もう一度お試しください。',
-    'gui.googleDriveLoader.configError': 'Google ドライブが設定されていません。管理者に連絡してください。',
     'gui.googleDriveLoader.pickerTitle': 'Google ドライブから Scratch 3.0 プロジェクト (.sb3) を選択',
-    'gui.googleDriveSaver.uploadError': 'Google ドライブへのプロジェクトのアップロードに失敗しました。',
-    'gui.googleDriveSaver.authError': 'Google ドライブの認証に失敗しました。もう一度お試しください。',
-    'gui.googleDriveSaver.configError': 'Google ドライブが設定されていません。管理者に連絡してください。',
-    'gui.googleDriveSaver.uploadSuccess': 'プロジェクトを Google ドライブに正常にアップロードしました！',
     'gui.googleDriveSaveDialog.title': 'Googleドライブにコピーを保存',
     'gui.googleDriveSaveDialog.filenameLabel': '名前を付けて保存:',
     'gui.googleDriveSaveDialog.whereLabel': 'フォルダ:',
@@ -1573,9 +1583,41 @@ export default {
     'gui.googleDriveSaveDialog.cancel': 'キャンセル',
     'gui.googleDriveSaveDialog.reset': 'リセット',
     'gui.googleDriveSaveDialog.save': '保存',
-    'gui.googleDriveSaveDialog.filenameRequired': 'ファイル名を入力してください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダを選択',
-    'gui.googleDriveSaveDialog.folderPickerError': 'フォルダピッカーの表示に失敗しました。もう一度お試しください。',
+    'gui.googleDriveAlerts.notConfigured':
+        'Googleドライブが設定されていないため、使えません。管理者に連絡してください。',
+    'gui.googleDriveAlerts.openFailed':
+        'Googleドライブを開けませんでした。ネットワークを確かめて、もう一度ためしてください。',
+    'gui.googleDriveAlerts.downloadFailed':
+        'Googleドライブから作品を読み込めませんでした。ネットワークを確かめて、もう一度読み込んでください。',
+    'gui.googleDriveAlerts.invalidFile':
+        'このファイルを作品として読み込めませんでした。スモウルビーの作品のファイル（.sb3）を選んでください。',
+    'gui.googleDriveAlerts.saveFailed':
+        'Googleドライブに保存できませんでした。ネットワークを確かめて、もう一度保存してください。',
+    'gui.googleDriveAlerts.filenameRequired': 'ファイル名が空なので、保存できません。ファイル名を入力してください。',
+    'gui.menuBar.cannotSwitchToV1':
+        'moduleやclassを使っているため、Rubyのバージョンをv1に切り替えられません。先に、moduleとclassの定義をすべて消してください。',
+    'gui.googleAdminPolicyNotice.title': '学校の先生へ',
+    'gui.googleAdminPolicyNotice.student': '生徒のみなさんへ: この画面を先生に見せて、知らせてください。',
+    'gui.googleAdminPolicyNotice.lead':
+        '学校のGoogleアカウントでは、いまスモウルビーを使えないよう制限されています。',
+    'gui.googleAdminPolicyNotice.benefit':
+        '学校のGoogle Workspaceの管理者が、スモウルビーへのアクセスを許可すると、スモウルビーをもっと便利に使えます（Googleドライブへの保存・読み込み、Google Classroomとの連携）。',
+    'gui.googleAdminPolicyNotice.ask':
+        '学校でお使いであれば、管理している方に、次の情報を伝えてアクセスの許可を頼んでください。',
+    'gui.googleAdminPolicyNotice.info': '管理者に渡す情報',
+    'gui.googleAdminPolicyNotice.copy': 'コピー',
+    'gui.googleAdminPolicyNotice.copied': 'コピーしました',
+    'gui.googleAdminPolicyNotice.copyFailed': 'コピーできませんでした。文を選んでコピーしてください。',
+    'gui.googleAdminPolicyNotice.close': '閉じる',
+    'gui.googleAdminPolicyNotice.request':
+        'スモウルビー（Smalruby）を学校のGoogleアカウントで使えるよう、アクセスの許可をお願いします。',
+    'gui.googleAdminPolicyNotice.appName': 'アプリの名前: Smalruby（スモウルビー）',
+    'gui.googleAdminPolicyNotice.url': 'URL: {url}',
+    'gui.googleAdminPolicyNotice.clientId': 'クライアントID: {clientId}',
+    'gui.googleAdminPolicyNotice.scopes': 'スコープ:',
+    'gui.googleAdminPolicyNotice.steps':
+        '管理コンソール: セキュリティ → アクセスとデータ管理 → APIの制御 → アプリのアクセス制御で、上のクライアントIDのアプリを「信頼できる」にする',
     'gui.googleAuthError.adminPolicy':
         'このGoogleアカウントでは、学校の管理者がスモウルビーを許可していません。学校の管理者に、スモウルビーを許可してもらってください。',
     'gui.googleAuthError.popupBlocked':
@@ -2005,8 +2047,6 @@ export default {
 
     'gui.smalruby3.gui.privacyPolicy': 'プライバシーポリシー',
     'gui.smalruby3.gui.feedback': 'フィードバックを送信',
-    'gui.smalruby3.feedbackConfirm':
-        'スモウルビーをよりよくするためのフィードバック（ご意見）を送信する外部サイトを開きます。よろしいですか？',
 
     // Bug Report (program bug report with attached project)
     'gui.smalruby3.gui.bugReport': '不具合を報告',
@@ -2300,7 +2340,8 @@ export default {
     'gui.connection.meshV2Scanning.hostSeatGroup': '{host}番がホストのグループ（{label}）',
     'gui.connection.meshV2Scanning.teacherGroup': '先生のグループ（{label}）',
     'gui.connection.meshV2Scanning.notChosenConfirm':
-        'このグループは {seats}番用です。あなた（{mySeat}番）は選ばれていません。それでも参加しますか？',
+        'このグループは {seats}番用です。あなた（{mySeat}番）は選ばれていません。つないでよいか、先生に確かめてください。',
+    'gui.connection.meshV2Scanning.notChosenConnect': 'つなぐ',
     'gui.connection.scanning.nameSearching': 'けんさくちゅう...',
     'gui.connection.scanning.nameSearchNoResults': 'グループが見つかりませんでした',
 
@@ -2345,6 +2386,7 @@ export default {
 
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'レッスンの課題',
     'gui.lessonTaskBar.position': '{number} / {count}',
     'gui.lessonTaskBar.hint': 'ヒント',
@@ -2447,6 +2489,20 @@ export default {
     'gui.studuinoRightColumn.showTargets': 'スプライトと背景を見る',
     'gui.studuinoRightColumn.shown': 'ステージとスプライトを出しています。',
     'gui.studuinoRightColumn.backToBoard': '練習用の基板にもどす',
+    'gui.koshienRightColumn.hidden': '{name}・ステージは隠れています。',
+    'gui.koshienRightColumn.hiddenStage': 'ステージは隠れています。',
+    'gui.koshienRightColumn.showTargets': 'スプライトと背景を見る',
+    'gui.koshienPracticeGame.title': '練習ゲーム',
+    'gui.koshienPracticeGame.notStarted': 'まだ始めていません',
+    'gui.koshienPracticeGame.playing': '対戦中',
+    'gui.koshienPracticeGame.goal': 'ゴール！',
+    'gui.koshienPracticeGame.stopped': '止めました',
+    'gui.koshienPracticeGame.howToStart':
+        '緑の旗を押すと、練習ゲームが始まります。（「ゲームサーバへ接続する」のブロックから動きます）',
+    'gui.koshienPracticeGame.wideJournal': '広いログ',
+    'gui.koshienPracticeGame.wideJournalTitle': 'ON にすると、ログの欄を縦に広げます',
+    'gui.koshienPracticeGameButton.show': '練習ゲームを出す',
+    'gui.koshienPracticeGameButton.shown': '練習ゲームを出しています',
     'gui.lessonHint.ariaLabel': 'ヒント',
     'gui.lessonHint.position': 'ヒント {number} / {count}',
     'gui.lessonHint.prev': 'もどる',
@@ -2521,14 +2577,13 @@ export default {
     'gui.libraryTags.firstTime': 'はじめて',
     'gui.libraryCategories.gettingStarted': '始めましょう',
     'gui.menuBar.updateTooltip': '新しいスモウルビーを使ってみよう！',
-    'gui.menuBar.updateConfirm':
-        '新しいバージョンのスモウルビーが利用可能です。いますぐ更新する場合は「OK」を、あとにする場合は「キャンセル」を押してください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
-    'gui.extensionButton.dnclExtensionConfirm':
-        '日本語タブで書いているあいだは、コンソールとスモウルビー甲子園のほかの拡張機能と、一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
+    'gui.dnclModeNotice.exitConfirm':
+        '日本語にできないブロックと拡張機能も、使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
+    'gui.dnclModeNotice.exitCancel': 'やめる',
     'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
     'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} こあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
@@ -2561,6 +2616,7 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': '自動置換',
     'gui.rubyToolbar.rulesSwitch': '行番号と罫線',
     'gui.rubyToolbar.rulesSwitchTitle': '行番号と罫線を表示して、問題と同じ形で読む',
+    'gui.confirmNotice.cancel': 'やめる',
     'gui.problemSettingsModal.title': '問題の約束',
     'gui.problemSettingsModal.explanation':
         '共通テストの問題は、はじめに約束（配列の添字が 0 から始まるか 1 から始まるか など）を書きます。解く問題の約束に合わせて選んでください。',
@@ -2572,7 +2628,8 @@ export default {
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのまま残ります。',
     'gui.problemSettingsModal.request': 'ほかの約束を頼む',
     'gui.problemSettingsModal.requestConfirm':
-        'スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？',
+        '約束は、自分では足せません。フィードバックのフォームで、足してほしい約束を、スモウルビーの開発者に頼めます。',
+    'gui.problemSettingsModal.requestOpen': 'フォームを開く',
     'gui.problemSettingsModal.requestContent': '日本語モードの問題の約束を足してほしい。\n足したい約束の文:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
     'gui.problemSettingsModal.ok': '決定',
@@ -2583,8 +2640,6 @@ export default {
     'gui.problemSettingsBand.change': '変える',
     'gui.rubyToolbar.previewRubyOfJapanese': 'ルビーに直したものを確認',
     'gui.rubyToolbar.saveJapaneseProgram': '日本語のプログラムを保存（.txt）',
-    'gui.rubyTab.dnclIndexSettingConfirm':
-        '貼り付けたプログラムには、配列の添字は 1 から始まると書いてあります。プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いて、添字が 1 から始まる設定にしますか？',
     'gui.rubyTab.dnclBlankError': '□ のところに書いてください（□ を消して、値や名前、式を書きます）',
     'gui.rubyTab.dnclForbiddenPrefixError': '日本語タブでは変数に「{name}」は使えません',
     'gui.rubyTab.dnclPostTestLoopError':

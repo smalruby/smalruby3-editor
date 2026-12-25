@@ -378,7 +378,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `title` | string（必須） | 何を |
 | `ref` | string \| null | review の指摘 ID（`Q1` など） |
 | `recommendation` | string \| null | AI の案 |
-| `alternatives` | string[] | ほかの案 |
+| `alternatives` | string[] | ほかの案。文字列 1 つや `{title, desc}` の並びで書かれたときは、daemon が文字列の配列に寄せる（不正にはしない） |
 | `adopted` | string \| null | 入れたのはどちらか |
 | `pr` / `altPr` | number \| null | PR（省略時は daemon が補う）/ 別案の draft PR |
 | `preview` / `altPreview` | string \| null | プレビューの URL |
