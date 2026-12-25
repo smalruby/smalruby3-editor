@@ -2,7 +2,7 @@
 
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された拡張機能
 
-- **Smalruby ランタイム対応**: ❌（smalruby3 gem 側には、このブロックに相当する API が無い）
+- **Smalruby ランタイム対応**: ✅（`puts` / `gets` がターミナルの表示と入力になる）
 - **デフォルト表示**: ✅（拡張機能ライブラリにデフォルトで表示される）
 
 ## 概要
@@ -138,7 +138,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - 判定は `src/lib/smalruby-console-loaded.js` の 1 か所。生成器・変換器・日本語の変換が同じ答えを使う。
 - 補完には、拡張機能が入っているときだけ、`puts`（コンソールに表示する）と `gets`（コンソールで入力する）を出す
   （`puts`（言う）は出さない）。
-- smalruby3 gem には、まだコンソールの実装が無い。
+- smalruby3 gem では、`puts` / `gets`（`console.puts` / `console.gets` も）はいつもターミナルの表示と入力になる
+  （Ruby のファイルだけでは、拡張機能が入っているかが分からないため。[`docs/smalruby3-gem/extensions.md`](../smalruby3-gem/extensions.md) の「コンソール拡張」）。
 
 ## 主要ファイル
 
@@ -172,6 +173,10 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   `src/components/stage-header/stage-header.jsx`・`src/components/stage/stage.css`・
   `src/components/gui/gui.jsx`（`docs/maintenance/smalruby-markers-gui.md`）
 
+### smalruby3 gem
+
+- `ruby/smalruby3/lib/smalruby3/extension/console.rb` — ターミナルの表示と入力
+
 ### infra
 
 なし。
@@ -185,6 +190,7 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - VM: `packages/scratch-vm/test/unit/extension_smalruby_console.js`
 - ブロック ⇔ Ruby: `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-table.test.js`
 - 日本語 ⇔ `puts` / `gets`: `packages/scratch-gui/test/unit/lib/dncl/dncl-bare-console.test.js`
+- gem: `ruby/smalruby3/test/console_test.rb`
 - 画面: `packages/scratch-gui/test/unit/components/smalruby-console.test.jsx`、
   `packages/scratch-gui/test/unit/components/japanese-right-column.test.jsx`、
   `packages/scratch-gui/test/unit/reducers/smalruby-console-reducer.test.js`、

@@ -551,7 +551,12 @@ const GenaiAnswerSteps = ({
                     </p>
                     {canFold && (
                         <p className={styles.small}>
-                            <a href="#" data-testid="genai-answer-toggle" onClick={handleToggleAnswer}>
+                            <a
+                                className={styles.link}
+                                href="#"
+                                data-testid="genai-answer-toggle"
+                                onClick={handleToggleAnswer}
+                            >
                                 <FormattedMessage {...(answerOpen ? messages.answerHide : messages.answerShow)} />
                             </a>
                         </p>
@@ -607,7 +612,12 @@ const GenaiAnswerSteps = ({
                                 <ChangeList parts={converted.parts} several={converted.parts.length > 1} />
                             )}
                             {showsCode && (
-                                <a href="#" data-testid="genai-ruby-toggle" onClick={handleToggleRuby}>
+                                <a
+                                    className={styles.link}
+                                    href="#"
+                                    data-testid="genai-ruby-toggle"
+                                    onClick={handleToggleRuby}
+                                >
                                     <FormattedMessage {...showMessage} />
                                 </a>
                             )}

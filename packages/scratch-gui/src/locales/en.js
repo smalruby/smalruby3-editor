@@ -266,7 +266,8 @@ export default {
     'gui.textbookLayout.resetDisplayLocked': 'You cannot put the look back while the backpack has something in it.',
     'gui.textbookLayout.resetDisplay': 'Put the look back to the start',
     'gui.textbookLayout.resetConfirm':
-        'Put the look of the editor back to the first screen? Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
+        'Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
+    'gui.textbookLayout.resetConfirmOk': 'Put it back',
     'gui.menuBar.classroomSubmit': 'Submit',
     'gui.menuBar.classroomSubmitted': 'Submitted ✓',
     'gui.menuBar.classroomReturned': 'Returned ✓',
@@ -558,7 +559,6 @@ export default {
     'gui.classroom.googleCourses.empty': 'No courses found',
     'gui.classroom.googleCourses.students': '{count} students',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'Start from a template…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': 'Replace the current pages with the template?',
     'gui.classroom.evaluation.hint': 'AI grades are drafts. You make the final call.',
     'gui.classroom.evaluation.hintMore': 'More',
     'gui.classroom.evaluation.hintLess': 'Less',
@@ -807,6 +807,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': 'View Assignment',
     'gui.classroom.studentAssignment.overwriteConfirm':
         'Open the assignment starter project? Your current project will be replaced.',
+    'gui.classroom.studentAssignment.overwriteOk': 'Replace and open',
     'gui.classroom.studentAssignment.starterLoadFailed': 'Failed to open the starter project',
     'gui.classroom.continueChoice.starter': 'Start from the starter',
     'gui.classroom.continueChoice.loadFailed': 'Failed to open the submitted project',
