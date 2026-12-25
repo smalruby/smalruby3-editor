@@ -444,3 +444,111 @@ describe('nested loops', () => {
         expect(result.cells[3][cell('i')]).toMatchObject({ status: 'ng', actual: '2' });
     });
 });
+
+describe('loops one after another', () => {
+    const loopOf = (name, end, body = `表示する(${name})`) => [
+        `${name} を 1 から ${end} まで 1 ずつ増やしながら繰り返す:`,
+        `    ${body}`,
+    ];
+    const rowsOf = (lines) => labelsOf(initialPredictionRows(predictionShape(lines)));
+    const UNKNOWN = ['start', '1', '2', '3', 'end'];
+
+    test('have the times round of each one, nested loops too', () => {
+        const lines = [
+            ...loopOf('i', 2),
+            'a を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+            ...loopOf('b', 2).map((line) => `    ${line}`),
+        ];
+        const shape = predictionShape(lines);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1', '2', '1-1', '1-2', '2-1', '2-2', 'end']);
+        expect(givensOf(shape, rows, 'i')).toEqual([null, '1', '2', null, null, null, null, null]);
+        expect(givensOf(shape, rows, 'b')).toEqual([null, null, null, '1', '2', '1', '2', null]);
+    });
+
+    test('a comment between them makes no row', () => {
+        expect(rowsOf([...loopOf('i', 1), '# つぎ', ...loopOf('k', 1)])).toEqual(['start', '1', '1', 'end']);
+    });
+
+    test('start with 3 rows when one is on a condition, in a もし, or sets its loop variable', () => {
+        expect(rowsOf([...loopOf('i', 2), 'x < 3 の間繰り返す:', '    x = x + 1'])).toEqual(UNKNOWN);
+        expect(
+            rowsOf([...loopOf('i', 2), 'もし x > 3 ならば:', ...loopOf('k', 2).map((line) => `    ${line}`)]),
+        ).toEqual(UNKNOWN);
+        expect(rowsOf([...loopOf('i', 2), ...loopOf('k', 4, 'k = k + 1')])).toEqual(UNKNOWN);
+    });
+
+    test('rows are added before the last おわり and taken from there', () => {
+        const shape = predictionShape([...loopOf('i', 1), '表示する(0)', ...loopOf('k', 2)]);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1', 'end', '1', '2', 'end']);
+        const added = addPredictionRow(shape, rows);
+        expect(labelsOf(added)).toEqual(['start', '1', 'end', '1', '2', '3', 'end']);
+        let taken = added;
+        for (let i = 0; i < 3; i++) taken = removePredictionRow(shape, taken);
+        expect(labelsOf(taken)).toEqual(['start', '1', 'end', 'end']);
+        // Added again, they are the rows of the run.
+        expect(labelsOf(addPredictionRow(shape, taken))).toEqual(['start', '1', 'end', '1', 'end']);
+        for (let i = 0; i < 5; i++) taken = removePredictionRow(shape, taken);
+        expect(labelsOf(taken)).toEqual(['start', '1', 'end']);
+    });
+
+    test('with too many rows start with 3, and the rows added go on into the next loop', () => {
+        const shape = predictionShape([...loopOf('i', 4), ...loopOf('k', 18)]);
+        let rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(UNKNOWN);
+        rows = addPredictionRow(shape, addPredictionRow(shape, rows));
+        expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', '4', '1', 'end']);
+        expect(givensOf(shape, rows, 'k')).toEqual([null, null, null, null, null, '1', null]);
+    });
+});
+
+describe('a function with a loop written before the loop of the program', () => {
+    const FUNCTION = ['関数 f(n):', '    k を 1 から 5 まで 1 ずつ増やしながら繰り返す:', '        表示する(k)'];
+    const MAIN = ['i を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '    表示する(i)'];
+
+    test('not called, the rows are the ones of the loop of the program', () => {
+        const shape = predictionShape([...FUNCTION, ...MAIN]);
+        const rows = initialPredictionRows(shape);
+        expect(labelsOf(rows)).toEqual(['start', '1', '2', 'end']);
+        expect(givensOf(shape, rows, 'i')).toEqual([null, '1', '2', null]);
+        expect(givensOf(shape, rows, 'k')).toEqual([null, null, null, null]);
+    });
+
+    test('called, its times round are rows too: 3 rows to start, with nothing written', () => {
+        for (const lines of [
+            [...FUNCTION, ...MAIN, 'f(1)'],
+            [...FUNCTION, '関数 g(n):', '    f(n)', ...MAIN, 'g(1)'],
+            [...FUNCTION, 'f(1)', 'f(2)'],
+            [...FUNCTION, '関数 g(n):', '    f(n)', 'g(1)', 'g(2)'],
+        ]) {
+            const shape = predictionShape(lines);
+            const rows = initialPredictionRows(shape);
+            expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', 'end']);
+            expect(givensOf(shape, rows, 'k')).toEqual([null, null, null, null, null]);
+        }
+    });
+
+    test('with no other loop and called once, the rows are the ones of the function', () => {
+        for (const lines of [
+            [...FUNCTION, 'f(1)'],
+            [...FUNCTION, '関数 g(n):', '    f(n)', 'g(1)'],
+        ]) {
+            const rows = initialPredictionRows(predictionShape(lines));
+            expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', '4', '5', 'end']);
+        }
+    });
+
+    test('a function called in a loop that sets the loop variable: 3 rows to start, with nothing written', () => {
+        const SETS_I = ['関数 h(n):', '    i = i + n', '関数 g(n):', '    h(n)'];
+        for (const call of ['h(1)', 'g(1)']) {
+            const shape = predictionShape([...SETS_I, ...MAIN, `    ${call}`]);
+            const rows = initialPredictionRows(shape);
+            expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', 'end']);
+            expect(givensOf(shape, rows, 'i')).toEqual([null, null, null, null, null]);
+        }
+        // Not called in the loop, it changes nothing.
+        const shape = predictionShape([...SETS_I, ...MAIN, 'h(1)']);
+        expect(givensOf(shape, initialPredictionRows(shape), 'i')).toEqual([null, '1', '2', null]);
+    });
+});

@@ -153,3 +153,94 @@ describe('the step of a counting loop runs as the header line of the loop', () =
         expect(stops).toEqual([1, 2, 3, 4, 3, 4, 5, 3, 4, 3]);
     }, 20000);
 });
+
+// A right prediction has no cell that differs, so the learner reads 「全部合いました」.
+describe('loops one after another have the rows of the run in the table to predict', () => {
+    const TWO_LOOPS = [
+        's = 0',
+        'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
+        '    s = s + i',
+        'k を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+        '    s = s + k',
+        '表示する(s)',
+    ];
+
+    test('two loops with numbers: the times round of the second one follow the first', async () => {
+        const { table } = await runJapanese(TWO_LOOPS.join('\n'));
+        const rows = ['はじめ', '1', '2', '3', '1', '2', 'おわり'];
+        expect(labels(table)).toEqual(rows);
+        const predicted = predictRight(TWO_LOOPS.join('\n'), table, {
+            i: ['', '', '', '', '4', '4', '4'],
+            k: ['', '', '', '', '', '', '3'],
+            s: ['0', '1', '3', '6', '7', '9', '9'],
+            output: ['', '', '', '', '', '', '9'],
+        });
+        expect(predicted).toEqual({ rows, given: [[], ['1'], ['2'], ['3'], ['1'], ['2'], []], ng: 0 });
+    }, 20000);
+
+    test('lines between the loops have the row おわり of the run', async () => {
+        const ja = [...TWO_LOOPS.slice(0, 3), '表示する(s)', 's = 10', ...TWO_LOOPS.slice(3)].join('\n');
+        const { table } = await runJapanese(ja);
+        const rows = ['はじめ', '1', '2', '3', 'おわり', '1', '2', 'おわり'];
+        expect(labels(table)).toEqual(rows);
+        const predicted = predictRight(ja, table, {
+            i: ['', '', '', '', '4', '4', '4', '4'],
+            k: ['', '', '', '', '', '', '', '3'],
+            s: ['0', '1', '3', '6', '10', '11', '13', '13'],
+            output: ['', '', '', '', '6', '', '', '13'],
+        });
+        expect(predicted).toEqual({ rows, given: [[], ['1'], ['2'], ['3'], [], ['1'], ['2'], []], ng: 0 });
+    }, 20000);
+
+    test('when the times round of one are not known, 3 rows are compared in order and おわり with the last row', async () => {
+        const ja = [
+            's = 0',
+            'n = 1',
+            'i を 1 から n まで 1 ずつ増やしながら繰り返す:',
+            '    s = s + i',
+            '表示する(s)',
+            'k を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+            '    s = s + k',
+            '表示する(s)',
+        ].join('\n');
+        const { table } = await runJapanese(ja);
+        expect(labels(table)).toEqual(['はじめ', '1', 'おわり', '1', '2', 'おわり']);
+        const predicted = predictRight(ja, table, {
+            i: ['', '1', '2', '2', '2'],
+            k: ['', '', '1', '2', '3'],
+            s: ['0', '1', '2', '4', '4'],
+            n: ['1', '1', '1', '1', '1'],
+            output: ['', '', '', '', '4'],
+        });
+        expect(predicted).toEqual({
+            rows: ['はじめ', '1', '2', '3', 'おわり'],
+            given: [[], [], [], [], []],
+            ng: 0,
+        });
+    }, 20000);
+
+    test('one loop that sets its loop variable: the learner writes it, compared in order', async () => {
+        const ja = [
+            's = 0',
+            'i を 1 から 4 まで 1 ずつ増やしながら繰り返す:',
+            '    s = s + i',
+            '    i = i + 1',
+            '表示する(s)',
+        ].join('\n');
+        const { table, japanese } = await runJapanese(ja);
+        // The run writes it again as a loop on a condition: the first value of i and its step are
+        // lines of their own, so the start row has the first value and a row the value after the step.
+        expect(japanese).toContain('の間');
+        expect(labels(table)).toEqual(['はじめ', '1', '2', 'おわり']);
+        const predicted = predictRight(ja, table, {
+            i: ['1', '3', '5', '', '5'],
+            s: ['0', '1', '4', '', '4'],
+            output: ['', '', '', '', '4'],
+        });
+        expect(predicted).toEqual({
+            rows: ['はじめ', '1', '2', '3', 'おわり'],
+            given: [[], [], [], [], []],
+            ng: 0,
+        });
+    }, 20000);
+});
