@@ -4,6 +4,7 @@ import {
     findGlowingRun,
     isGlowingRunGone,
     isScriptRunning,
+    nextGlow,
     runScriptsInOrder,
     stopFromToolbar,
 } from '../../../../src/containers/ruby-tab/dncl-run-in-order';
@@ -92,6 +93,53 @@ describe('findGlowingRun', () => {
         expect(findGlowingRun([cloneRun], 'method', run)).toBeNull();
         expect(isGlowingRunGone([cloneRun], 'method', run)).toBe(true);
         expect(isGlowingRunGone([cloneRun], 'method', null, target)).toBe(true);
+    });
+});
+
+// The glow the button of the toolbar follows, when the one it followed goes off (Issue #4902).
+describe('nextGlow', () => {
+    const target = { blocks: { getTopLevelScript: (id) => ({ body: 'method', a1: 'a', b1: 'b' })[id] || null } };
+    const threadAt = (topBlock, blockGlowInFrame, rest) => ({
+        topBlock,
+        blockGlowInFrame,
+        target,
+        status: THREAD_STATUS_RUNNING,
+        requestScriptGlowInFrame: true,
+        ...rest,
+    });
+
+    test('follows the run that lit the glow into the method, before the other scripts', () => {
+        const lit = threadAt('a', 'body');
+        expect(nextGlow([lit, threadAt('b', 'b1')], 'a', lit, target)).toEqual({ id: 'method', thread: lit });
+    });
+
+    test('takes the script of the sprite that glows last in the order of the threads', () => {
+        const b = threadAt('b', 'b1');
+        expect(nextGlow([threadAt('x', 'body'), b], 'a', null, target)).toEqual({ id: 'b', thread: b });
+    });
+
+    test('takes no run that does not glow', () => {
+        const others = [
+            threadAt('b', 'b1', { status: THREAD_STATUS_DONE }),
+            threadAt('b', 'b1', { isKilled: true }),
+            threadAt('b', 'b1', { target: { blocks: target.blocks } }),
+            threadAt('b', 'b1', { requestScriptGlowInFrame: false }),
+            threadAt('b', 'gone'),
+            threadAt('a', 'a1'),
+        ];
+        expect(nextGlow(others, 'a', null, target)).toBeNull();
+    });
+
+    test('takes a run started from the editor, which glows while it waits', () => {
+        const run = threadAt('b', 'b1', { requestScriptGlowInFrame: false, stackClick: true });
+        expect(nextGlow([run], 'a', null, target)).toEqual({ id: 'b', thread: run });
+    });
+
+    // The Japanese tab runs its scripts one by one: it keeps to the run it started.
+    test('looks for no other script without the sprite', () => {
+        const lit = threadAt('a', 'body');
+        expect(nextGlow([threadAt('b', 'b1')], 'a', null, null)).toBeNull();
+        expect(nextGlow([lit, threadAt('b', 'b1')], 'a', lit, null)).toEqual({ id: 'method', thread: lit });
     });
 });
 

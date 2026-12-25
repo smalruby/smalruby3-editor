@@ -61,6 +61,34 @@ const nextGlowId = (litThread, glowId) => {
 };
 
 /**
+ * The glow the button of the toolbar follows, when the one it followed goes off: the script its run has
+ * gone into, or else another script of the sprite that still glows, so that the button says 「実行を停止」
+ * while a script runs (Issue #4902).
+ * @param {Array<object>} threads - The threads of the runtime.
+ * @param {string} glowId - The id of the script whose glow went off.
+ * @param {?object} litThread - The thread that lit the glow.
+ * @param {?object} target - The sprite that is open, whose other scripts are looked for. Null looks for
+ *     none: the Japanese tab runs its scripts one by one, and follows the run it started alone.
+ * @returns {?{id: string, thread: object}} The glow, or null when none is left.
+ */
+const nextGlow = (threads, glowId, litThread, target) => {
+    const nextId = nextGlowId(litThread, glowId);
+    if (nextId) return { id: nextId, thread: litThread };
+    if (!target) return null;
+    // The runtime lights the same threads (`_updateGlows`).
+    const glowing = threads
+        .filter(
+            (thread) =>
+                thread.target === target &&
+                isRunning(thread) &&
+                (thread.requestScriptGlowInFrame || thread.stackClick),
+        )
+        .map((thread) => ({ id: glowIdOf(thread), thread }))
+        .filter(({ id }) => id && id !== glowId);
+    return glowing.length > 0 ? glowing[glowing.length - 1] : null;
+};
+
+/**
  * Whether the run of a script that glowed is gone. SCRIPT_GLOW_OFF does not always come: making
  * the blocks again (leaving the tab while the program runs) or switching the sprite makes the
  * runtime forget the glow, and PROJECT_RUN_STOP does not come while an edge-activated hat is
@@ -156,4 +184,4 @@ const stopFromToolbar = (runtime, target, glowId, { wholeProgram, litThread = nu
     });
 };
 
-export { findGlowingRun, isGlowingRunGone, isScriptRunning, nextGlowId, runScriptsInOrder, stopFromToolbar };
+export { findGlowingRun, isGlowingRunGone, isScriptRunning, nextGlow, runScriptsInOrder, stopFromToolbar };
