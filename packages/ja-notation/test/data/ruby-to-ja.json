@@ -356,6 +356,80 @@
             "errors": []
         },
         {
+            "title": "a method on n.times is told, not times (Issue #5019)",
+            "table": "none",
+            "ruby": "3.times.redraw do\n  a = 1\nend",
+            "ja": "3.times.redraw do\n  a = 1\nend",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「redraw」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 8,
+                    "name": "redraw"
+                }
+            ]
+        },
+        {
+            "title": "a receiver that is not a loop is told with the method on it",
+            "table": "none",
+            "ruby": "foo.redraw do\n  a = 1\nend",
+            "ja": "foo.redraw do\n  a = 1\nend",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「foo」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "foo"
+                },
+                {
+                    "code": "unknown-command",
+                    "message": "「redraw」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 4,
+                    "name": "redraw"
+                }
+            ]
+        },
+        {
+            "title": "loop with an argument is not a loop of the Japanese, so it is told",
+            "table": "none",
+            "ruby": "loop(1).redraw do\n  a = 1\nend",
+            "ja": "loop(1).redraw do\n  a = 1\nend",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「loop」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "loop"
+                },
+                {
+                    "code": "unknown-command",
+                    "message": "「redraw」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 8,
+                    "name": "redraw"
+                }
+            ]
+        },
+        {
+            "title": "a call the table keeps as Ruby tells only the variable of the stage in it (Issue #5019)",
+            "table": "results",
+            "ruby": "collect(1, into: $x)",
+            "ja": "collect(1, into: $x)",
+            "errors": [
+                {
+                    "code": "stage-variable",
+                    "message": "ステージの変数（$x）は日本語では書けません",
+                    "line": 1,
+                    "column": 17,
+                    "name": "$x"
+                }
+            ]
+        },
+        {
             "title": "a call with a keyword argument is read by the keyword table",
             "table": "keywords",
             "ruby": "x = 1\nrecord(result: x)",
@@ -620,18 +694,11 @@
             ]
         },
         {
-            "title": "a loop with a call after it is not read",
+            "title": "a loop with a call after it is not read, and only the call is told (Issue #5019)",
             "table": "none",
             "ruby": "loop.slowly do\n  x = 1\nend",
             "ja": "loop.slowly do\n  x = 1\nend",
             "errors": [
-                {
-                    "code": "unknown-command",
-                    "message": "「loop」は日本語では書けない命令です",
-                    "line": 1,
-                    "column": 0,
-                    "name": "loop"
-                },
                 {
                     "code": "unknown-command",
                     "message": "「slowly」は日本語では書けない命令です",

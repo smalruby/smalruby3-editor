@@ -80,6 +80,8 @@ class RubyReader {
         // The statement being read: a table may read a call as an assignment only when the
         // call is the statement itself.
         this.statementNode = null;
+        // The loop a method is called on (`loop.redraw do`): the method is told, not the loop.
+        this.loopReceiver = null;
         this.passthrough = options.passthrough || new Set();
         this.errors = [];
         // Where each error is (character index), to tell whether a RubyCode has one in it.
@@ -263,10 +265,14 @@ class RubyReader {
     }
 
     /**
-     * Note a call the Japanese does not have.
+     * Note a call the Japanese does not have. When it is a method on a loop
+     * the Japanese has (`loop.redraw do`, `3.times.redraw do`), only the method is
+     * told: the loop is not the reason (Issue #5019).
      * @param {object} call - The call (`callOf`).
      */
     failCall(call) {
+        if (call.node === this.loopReceiver) return;
+        if (call.block && this.isLoopCall(callOf(call.receiver))) this.loopReceiver = call.receiver;
         const at = field(call.node, 'messageLoc') || call.node;
         this.fail('unknown-command', `「${call.name}」は日本語では書けない命令です`, at, { name: call.name });
     }
@@ -290,6 +296,16 @@ class RubyReader {
         yield this.scan(node);
         this.rawDepth -= 1;
         if (!told && this.rawDepth === 0 && !this.hasSyntaxErrors) this.failNoForm(node);
+        return this.rubyCode(node);
+    }
+
+    /**
+     * The Ruby of a node as it is written, without looking for errors in it.
+     * @param {object} node - The node.
+     * @returns {object} The RubyCode.
+     */
+    rubyCode(node) {
+        const { start, end } = this.span(node);
         const { line, column } = this.index.place(start);
         return { type: 'RubyCode', text: this.index.source.substring(start, end), line, column, indent: column };
     }
@@ -785,6 +801,17 @@ class RubyReader {
     }
 
     /**
+     * Whether a call is the head of a loop the Japanese has: `loop` or `n.times`.
+     * @param {?object} call - The call.
+     * @returns {boolean} True if it is.
+     */
+    isLoopCall(call) {
+        if (!call || call.block || !call.args || call.args.length > 0) return false;
+        if (call.name === 'loop') return !call.receiver && !this.functions.has('loop');
+        return call.name === 'times' && Boolean(call.receiver);
+    }
+
+    /**
      * `loop do ... end`, the loop that never ends: `1 == 1 の間繰り返す` (`buildRuby` makes it
      * `loop do` again), or null. A function the program defines with the name is not it.
      * @param {object} call - The call.
@@ -1172,6 +1199,7 @@ class RubyReader {
                 typeOf,
                 unwrap,
                 text: (node) => this.text(node),
+                keep: (node) => this.rubyCode(node),
             };
         }
         return this.helperSet;

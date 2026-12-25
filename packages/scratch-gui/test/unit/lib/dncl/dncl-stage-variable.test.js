@@ -39,4 +39,30 @@ describe('Ruby → DNCL: the variables of the stage (issue #1706)', () => {
             errors: [],
         });
     });
+
+    // Issue #5019: the Japanese has these commands, so the list of the stage is the reason.
+    test.each([
+        ['koshien.calc_route(result: $最短経路)', [told(1, 28, '$最短経路')]],
+        [
+            'koshien.calc_route(result: $a, src: $b, dst: "1:1", except_cells: nil)',
+            [told(1, 28, '$a'), told(1, 37, '$b')],
+        ],
+        ['koshien.locate_objects(result: $a, cent: "1:1", sq_size: 3, objects: "ABCD")', [told(1, 32, '$a')]],
+    ])('a koshien command that puts its result into a list of the stage: %s', (ruby, errors) => {
+        expect(rubyToDncl(ruby)).toEqual({ dncl: ruby, errors });
+    });
+
+    test('another reason in the arguments is told too', () => {
+        const ruby = 'koshien.calc_route(result: $a, src: x_position, dst: "1:1", except_cells: nil)';
+        expect(rubyToDncl(ruby).errors.map((e) => e.name)).toEqual(['$a', 'x_position']);
+    });
+
+    test('a command the Japanese does not have is told before the variable of the stage', () => {
+        expect(rubyToDncl('move($a)').errors.map((e) => e.name)).toEqual(['move', '$a']);
+        expect(rubyToDncl('koshien.calc_route(result: $a, other: 1)').errors.map((e) => e.name)).toEqual([
+            'koshien',
+            'calc_route',
+            '$a',
+        ]);
+    });
 });

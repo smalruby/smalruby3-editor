@@ -111,6 +111,34 @@ describe('what the Japanese does not write is told, and nothing is dropped', () 
         expect(blocks.ruby.trim()).toBe(ruby);
         expect(rubyToDncl(blocks.ruby).errors.map((e) => e.name)).toContain(name);
     });
+
+    // Issue #5019: the Japanese writes the loop itself, so the loop is not told as the reason.
+    test.each([
+        ['with_screen_refresh', 1, 'loop.with_screen_refresh do\n  @a += 1\nend'],
+        ['with_screen_refresh', 1, '3.times.with_screen_refresh do\n  @a += 1\nend'],
+        ['with_screen_refresh', 1, '@n.times.with_screen_refresh do\n  @a += 1\nend'],
+        ['wait', 3, 'loop do\n  @a += 1\n  wait\nend'],
+        ['wait', 3, '3.times do\n  @a += 1\n  wait\nend'],
+    ])('only %s is told on line %i of %j', async (name, line, ruby) => {
+        const told = [{ id: 'unsupportedCommand', line, name }];
+        const errorsOf = (code) => rubyToDncl(code).errors.map((e) => ({ id: e.id, line: e.line, name: e.name }));
+        // From the Ruby tab
+        expect(errorsOf(ruby)).toEqual(told);
+        // From the code tab
+        expect(errorsOf((await throughBlocks(ruby)).ruby)).toEqual(told);
+    });
+
+    test('the line with with_screen_refresh is kept', () => {
+        const ruby = 'loop.with_screen_refresh do\n  @a += 1\nend';
+        expect(rubyToDncl(ruby).dncl).toBe(ruby);
+    });
+
+    test('a receiver that is not a loop is still told', () => {
+        expect(rubyToDncl('foo.with_screen_refresh do\n  @a += 1\nend').errors.map((e) => e.name)).toEqual([
+            'foo',
+            'with_screen_refresh',
+        ]);
+    });
 });
 
 describe('the Ruby tab does not change', () => {
