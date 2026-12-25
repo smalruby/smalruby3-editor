@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -862,4 +863,42 @@ test('devc enter goes in even when the tunnel does not start (#4676)', () => {
     const s = readFileSync(DEVC, 'utf8');
     assert.match(s, /enter\)\n\s*start_tunnel_if_needed soft/);
     assert.match(s, /トンネル無しで入る/);
+});
+
+// --- 起動のときの案内 -----------------------------------------------------------------
+
+test('devc up says how to watch the progress before devcontainer up, and hints the host MCP at the end', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const watch = body.indexOf('tail -f ${log}');
+    const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
+    const hint = body.indexOf('hint_host_playwright');
+    const enter = body.indexOf('enter_workspace "${ENTER}"', up);
+    assert.ok(watch > 0 && watch < up, 'the progress hint comes before devcontainer up');
+    assert.ok(hint > body.indexOf('start_tunnel\n', up) && hint < enter, 'the MCP hint comes last, before entering');
+});
+
+test('devc hints tools/host-playwright-mcp.sh only while the host MCP is not listening', async (t) => {
+    const run = (port) =>
+        new Promise((resolve) => {
+            const child = spawn('bash', [
+                '-c',
+                `set -euo pipefail\n${devcFunctions('hint_host_playwright', 'has_tty')}\nhint_host_playwright ${port}`,
+            ]);
+            let out = '';
+            child.stdout.on('data', (d) => (out += d));
+            child.stderr.on('data', (d) => (out += d));
+            child.on('close', (status) => resolve({status, out}));
+        });
+    const server = createServer((c) => c.destroy());
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+    const {port} = server.address();
+    assert.deepEqual(await run(port), {status: 0, out: ''});
+    await new Promise((resolve) => server.close(resolve));
+    const closed = await run(port);
+    assert.equal(closed.status, 0);
+    assert.match(closed.out, /tools\/host-playwright-mcp\.sh/);
+    assert.match(closed.out, /あとからでよい/);
+    assert.equal(closed.out.trim().split('\n').length, 1);
 });

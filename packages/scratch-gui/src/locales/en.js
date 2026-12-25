@@ -266,8 +266,10 @@ export default {
     'gui.textbookLayout.resetSettings': 'Reset settings',
     'gui.textbookLayout.resetDisplayLocked': 'You cannot reset while the backpack has something in it.',
     'gui.textbookLayout.resetDisplay': 'Reset display settings...',
+    'gui.textbookLayout.resetConfirmTitle': 'Reset display settings',
     'gui.textbookLayout.resetConfirm':
-        'Reset the display settings? Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
+        'Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
+    'gui.textbookLayout.resetConfirmOk': 'Put it back',
     'gui.textbookLayout.resetAll': 'Reset all settings and records...',
     'gui.resetAll.title': 'Reset all settings and records?',
     'gui.resetAll.keepsProjects': 'Projects you saved are not deleted.',
@@ -588,7 +590,6 @@ export default {
     'gui.classroom.googleCourses.empty': 'No courses found',
     'gui.classroom.googleCourses.students': '{count} students',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'Start from a template…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': 'Replace the current pages with the template?',
     'gui.classroom.evaluation.hint': 'AI grades are drafts. You make the final call.',
     'gui.classroom.evaluation.hintMore': 'More',
     'gui.classroom.evaluation.hintLess': 'Less',
@@ -837,6 +838,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': 'View Assignment',
     'gui.classroom.studentAssignment.overwriteConfirm':
         'Open the assignment starter project? Your current project will be replaced.',
+    'gui.classroom.studentAssignment.overwriteOk': 'Replace and open',
     'gui.classroom.studentAssignment.starterLoadFailed': 'Failed to open the starter project',
     'gui.classroom.continueChoice.starter': 'Start from the starter',
     'gui.classroom.continueChoice.loadFailed': 'Failed to open the submitted project',
