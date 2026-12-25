@@ -172,6 +172,11 @@ Ruby v1 で書いているときは、生成器と同じく配列を `list("$lis
     ハッシュは、ブロックでは 2 つのリスト（キーと値）で表すが、1 行にまとめて `@h {a: 1, "b" => "two"}（2 個）` のように出す
     （内部のリストの名前は出さない）。ブロックがキーだけを読んだとき（`@h.length` など）は `@h.keys [:a, "b"]（2 個）`、
     値だけのときは `@h.values`。ハッシュを一度も入れていない変数（`@a = 5` のあとの `@a[:x]`）は、`{}` と見まちがえないように行を出さない。
+    シンボルは、動くときにはステージのリスト `$_symbols_` の位置の数だが、生徒の書いた `:ok` で出す（`@s :ok`・`@h {a: :ok}（1 個）`。
+    リストの項目・メソッドの引数・ほかの変数から写した値も同じ）。値を入れるブロックをたどり、シンボルを入れるブロックがあって、
+    同じ値になる数や、値の分からない式（計算など）を入れるブロックが無いときだけシンボルと言う。見分けられないとき（`@s = :ok` と `@s = 1` の両方がある、
+    入れるブロックの無い変数の最初の値など）は、数のまま出す。`$_symbols_` の行は出さない。
+    シンボルを入れる前の `@s.to_s`・`say(@s)` は、Ruby の `nil.to_s` と同じく空の文字になるだけなので、警告にしない。
     呼ばれずに動いた引数（実行ボタンを `def` の行で押し、メソッドの中身だけが動いたとき）は、ブロックが読んだ `0` を出す。
   - **呼び出し元（上が内側）**: いちばん内側のメソッドの `def` の行、それを呼んだ行、…、スクリプトのハットの行。
     行のコードと行の番号を並べる。実行ボタンはカーソルの行のスクリプトを動かすので、`def` の行で押すと、
@@ -489,6 +494,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-step-run.js` | 「1 行ずつ」「つづける」（VM の `StepRun` に、どのスクリプトを追うかを渡す） |
 | `packages/scratch-gui/src/containers/ruby-tab/run-applied.js` | 実行ボタンでブロックにしたあと、エディタがそのブロックのプログラムを出しているか（出していれば「書きかえた」の印を下ろし、タブを移っても作品が止まらない） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-symbols.js` | 「そのときの値」のシンボル（`:ok`）を、値を入れたブロックをたどって数と見分ける |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、違反で止めたときの例外の名前（`rubyExceptionOf`） |
 | `packages/scratch-gui/src/components/ruby-runtime-warnings/` | エディタの下の警告の欄 |

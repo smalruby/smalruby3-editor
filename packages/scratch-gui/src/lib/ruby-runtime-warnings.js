@@ -1157,7 +1157,8 @@ const describeHashViolation = (event, targets, block, markers) => {
  *     `list("$a")` and its indexes start at 1; v2 when it is not given).
  * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, `note`:
  *     how Ruby does it, or null, and `rubyStops`: whether Ruby itself stops there), or null when
- *     the check has no words in the GUI or it is in a hash where it is not a mistake (`describeHashViolation`).
+ *     the check has no words in the GUI, or it is not a mistake: in a hash (`describeHashViolation`), or the name
+ *     of a symbol that is not put yet (`@s.to_s` before `@s = :ok`).
  */
 const describeRubyViolation = (event, { target = null, stage = null, version = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
@@ -1168,6 +1169,10 @@ const describeRubyViolation = (event, { target = null, stage = null, version = n
     if (markers.some((marker) => marker.startsWith(HASH_MARKER))) {
         described = describeHashViolation(event, { target, stage }, block, markers);
         if (!described) return null;
+    } else if (event.message === 'indexOutOfRange' && markers.includes('@ruby:symbol:var')) {
+        // `@s.to_s` / `say(@s)` read the name of the symbol of `@s` in the list `$_symbols_`, which the student
+        // did not write. Before `@s = :ok` there is no name: "", as `nil.to_s` of Ruby, so it is not told.
+        return null;
     } else {
         described = describe(event, { targets: { target, stage }, version });
     }
@@ -1309,6 +1314,7 @@ const rubyExceptionOf = (described) => {
 
 export {
     describeRubyViolation,
+    markersOfBlock,
     rubyArgumentName,
     rubyExceptionOf,
     rubyHashKeyText,

@@ -365,6 +365,7 @@ src/lib/*
 !src/lib/ruby-runtime-warning-details.js
 !src/lib/ruby-runtime-warning-badges.js
 !src/lib/ruby-runtime-warning-lines.js
+!src/lib/ruby-runtime-warning-symbols.js
 !src/lib/ruby-runtime-warnings.js
 !src/lib/ruby-unassigned-variables.js
 !src/lib/runtime-warnings.js
@@ -1016,6 +1017,7 @@ test/unit/lib/*
 !test/unit/lib/ruby-runtime-warning-details.test.js
 !test/unit/lib/ruby-runtime-warning-badges.test.js
 !test/unit/lib/ruby-runtime-warning-lines.test.js
+!test/unit/lib/ruby-runtime-warning-symbol-values.test.js
 !test/unit/lib/ruby-runtime-warnings.test.js
 !test/unit/lib/ruby-runtime-warnings-hash.test.js
 !test/unit/lib/ruby-unassigned-variables.test.js
