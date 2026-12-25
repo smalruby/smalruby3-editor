@@ -195,6 +195,17 @@ const measureInside = (testId) =>
     );
 const INSIDE = { left: true, right: true, top: true, bottom: true };
 
+// 問いのブロックの絵のうち、右が切れているものの数
+const countCutBlocks = () =>
+    driver.executeScript(
+        `const area = document.querySelector('[data-testid="lesson-readiness-check-blocks"]');
+        return Array.from(area.querySelectorAll('[data-testid="lesson-hint-blocks"]')).filter((el) => {
+            const drawn = el.querySelector('.blocklyBlockCanvas').getBoundingClientRect();
+            const right = Math.min(el.getBoundingClientRect().right, area.getBoundingClientRect().right);
+            return drawn.right > right + 1;
+        }).length;`,
+    );
+
 // 札の中を縦に動かして見せてから、ほんとうに押せる（ほかの部品にふさがれていない）ことを確かめて押す
 const tap = async (testId) => {
     const at = await driver.executeScript(
@@ -297,6 +308,7 @@ describe('a challenge on a phone (#4936)', () => {
             for (let index = 0; index < 4; index++) {
                 await findByXpath(`//*[@data-testid="lesson-readiness-check"][@data-index="${index}"]`);
                 await driver.sleep(300);
+                expect({ screen, index, cut: await countCutBlocks() }).toEqual({ screen, index, cut: 0 });
                 await tap('lesson-quiz-choice');
                 await findByXpath(byTestId('lesson-readiness-check-next'));
                 expect({ screen, index, ...(await measureInside('lesson-readiness-check')) }).toEqual({

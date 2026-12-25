@@ -84,6 +84,37 @@ describe('LessonReadinessOffer', () => {
     });
 });
 
+describe('without the side rail', () => {
+    let codeArea;
+    let warn;
+
+    beforeEach(() => {
+        codeArea = document.createElement('div');
+        codeArea.className = 'blocks_blocks_test';
+        codeArea.innerHTML = '<svg class="blocklySvg"></svg>';
+        codeArea.firstChild.getBoundingClientRect = () => ({ left: 310, right: 810, top: 92, bottom: 550 });
+        document.body.appendChild(codeArea);
+        warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        warn.mockRestore();
+        codeArea.remove();
+    });
+
+    test('draws the blocks only once when the panel is placed over the code area', () => {
+        const inject = jest.fn(() => {
+            throw new Error('no workspace in jsdom');
+        });
+        const { getByTestId } = renderCheck({
+            blocksXmls: ['<xml></xml>'],
+            scratchBlocks: { getMainWorkspace: () => null, inject, Theme: jest.fn() },
+        });
+        expect(getByTestId('lesson-readiness-check').style.left).toBe('560px');
+        expect(inject).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('with the side rail of a phone (#4946)', () => {
     const innerWidth = window.innerWidth;
     let rail;

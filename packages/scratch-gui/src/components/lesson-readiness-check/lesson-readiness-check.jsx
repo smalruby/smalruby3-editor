@@ -72,8 +72,8 @@ const LessonReadinessCheck = ({
                     ? blocksXmls.map((xml, i) => (
                           <div
                               // スクリプトの並びは問いごとに決まっている。絵は描いたときの幅に合わせて縮めるので、
-                              // 札の幅が変わったら（スマホの向き）描き直す
-                              key={`${i}-${place ? place.width : ''}`}
+                              // 札の幅が変わったら（スマホの向き）描き直す。レールの無い画面は幅を決めないので 1 回だけ描く
+                              key={`${i}-${place?.width ?? ''}`}
                               className={styles.script}
                           >
                               <LessonHintBlocks
