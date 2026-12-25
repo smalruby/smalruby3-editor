@@ -416,6 +416,17 @@ const VariableUtils = {
         return block;
     },
 
+    /**
+     * A side of a comparison (`==`, `!=`, `case` / `when`) as something an input takes. A symbol becomes
+     * its block: put as it is, the input lost it and `@s == :a` came back as `@s == 0` (issue #4721).
+     * @param {*} value - A receiver, an argument, the subject of `case` or the value of `when`.
+     * @returns {*} The value to put in the input.
+     */
+    _comparisonOperand(value) {
+        if (this._isPrimitive(value) && value.type === 'sym') return this._symbolToBlock(value.value, value.node);
+        return this._numberToText(value);
+    },
+
     _resolveSymbolVariable(value) {
         if (!this._isBlock(value)) return null;
         const variable = this.lookupVariableFromVariableBlock(value);

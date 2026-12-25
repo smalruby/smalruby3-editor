@@ -39,7 +39,7 @@ describe('RubyToBlocksConverter/Operators/SymbolArithmetic', () => {
         );
     });
 
-    describe('symbol with non-symbol in >/< comparison → error', () => {
+    describe('symbol in >/</>=/<= comparison → error', () => {
         test.each([
             [':foo > 1'],
             [':foo < 1'],
@@ -48,11 +48,18 @@ describe('RubyToBlocksConverter/Operators/SymbolArithmetic', () => {
             ['1 > :foo'],
             ['1 < :foo'],
             ['"a" > :foo'],
+            [':foo > :bar'],
+            [':foo < :bar'],
+            [':foo >= :bar'],
+            [':foo <= :bar'],
+            ['@s > :foo'],
+            ['@s >= :foo'],
+            [':foo <= @s'],
         ])('%s produces symbolCannotCompare error', async (code) => {
             const result = await converter.targetCodeToBlocks(null, code);
             expect(result).toBeFalsy();
             expect(converter.errors).toHaveLength(1);
-            expect(converter.errors[0].text).toMatch(/[><]/);
+            expect(converter.errors[0].text).toContain(`"${code}" — symbols can only be compared with == and !=`);
         });
     });
 
@@ -65,13 +72,5 @@ describe('RubyToBlocksConverter/Operators/SymbolArithmetic', () => {
                 expect(converter.errors).toHaveLength(0);
             },
         );
-    });
-
-    describe('symbol >/< symbol → OK (no error)', () => {
-        test.each([[':foo > :bar'], [':foo < :bar']])('%s does not error', async (code) => {
-            const result = await converter.targetCodeToBlocks(null, code);
-            expect(result).toBeTruthy();
-            expect(converter.errors).toHaveLength(0);
-        });
     });
 });

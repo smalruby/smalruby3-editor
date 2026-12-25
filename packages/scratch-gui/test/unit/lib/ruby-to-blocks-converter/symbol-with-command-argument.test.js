@@ -45,7 +45,7 @@ describe('RubyToBlocksConverter/a symbol with an argument that is not a value', 
     // A symbol where a string is needed is still told to have .to_s.
     test.each([
         ['say(:a + 1)', 'symbols cannot be used in arithmetic'],
-        ['say(:a < 1)', 'can only be compared with other symbols'],
+        ['say(:a < 1)', 'symbols can only be compared with == and !='],
         ['say("x", :a)', 'symbols need .to_s'],
         // The receiver of an extension or of another sprite is made as a `ruby_expression` on purpose:
         // it is not a value that could not be converted.

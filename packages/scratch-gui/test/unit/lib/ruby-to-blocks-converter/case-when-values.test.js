@@ -29,7 +29,7 @@ const expectWrongInstruction = async (code, row, source) => {
 };
 
 describe('RubyToBlocksConverter/values of case / when that are not values of a block', () => {
-    test.each([['when :sym'], ['when nil'], ['when [1, 2]'], ['when {a: 1}'], ['when self']])(
+    test.each([['when nil'], ['when [1, 2]'], ['when {a: 1}'], ['when self']])(
         '`%s` is the wrong instruction',
         async (whenLine) => {
             const code = dedent`
@@ -47,25 +47,22 @@ describe('RubyToBlocksConverter/values of case / when that are not values of a b
             case @b
             when 1
               say(1)
-            when :x
+            when nil
               say(2)
             end
         `;
-        await expectWrongInstruction(code, 3, 'when :x');
+        await expectWrongInstruction(code, 3, 'when nil');
     });
 
-    test.each([['case :a'], ['case nil'], ['case [1]'], ['case self']])(
-        '`%s` is the wrong instruction',
-        async (caseLine) => {
-            const code = dedent`
+    test.each([['case nil'], ['case [1]'], ['case self']])('`%s` is the wrong instruction', async (caseLine) => {
+        const code = dedent`
                 ${caseLine}
                 when 1
                   say(1)
                 end
             `;
-            await expectWrongInstruction(code, 0, caseLine);
-        },
-    );
+        await expectWrongInstruction(code, 0, caseLine);
+    });
 
     test('a case without a subject is the wrong instruction', async () => {
         const code = dedent`

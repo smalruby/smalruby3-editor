@@ -230,9 +230,9 @@ const messages = defineMessages({
     },
     symbolCannotCompare: {
         defaultMessage:
-            '"{ SOURCE }" — symbols can only be compared with other symbols using >, <, >=, <=.' +
-            '\nUse == instead, or convert with .to_s.',
-        description: 'Error message when a symbol is compared with non-symbol using >, <, >=, <=',
+            '"{ SOURCE }" — symbols can only be compared with == and !=.' +
+            '\nUse numbers to compare which is larger (>, <, >=, <=).',
+        description: 'Error message when a symbol is compared using >, <, >=, <=',
         id: 'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare',
     },
     studuinoDeclarationOnlyInStage: {

@@ -207,9 +207,10 @@ const constantPath = (node) => {
 };
 
 /**
- * The symbols directly in a node that are values: set to a variable or a hash, a side of a comparison,
- * said, or the receiver of `:a.to_s`. The conversion puts only these in `$_symbols_`: a key of a hash,
- * the name of an event and the name of `attr_accessor` are symbols with no place there.
+ * The symbols directly in a node that are values: set to a variable or a hash, a side of `==`, the
+ * subject of `case`, a value of `when`, said, or the receiver of `:a.to_s`. The conversion puts only
+ * these in `$_symbols_`: a key of a hash, the name of an event and the name of `attr_accessor` are
+ * symbols with no place there.
  * @param {object} node - A prism node.
  * @param {string} type - The type of the node.
  * @returns {Array<object>} The SymbolNodes.
@@ -224,10 +225,14 @@ const symbolValuesOf = (node, type) => {
         values = [node.receiver];
         if (SAY_METHODS.has(name)) {
             values.push(...args);
-        } else if (name.endsWith('=') || name === '<' || name === '>') {
+        } else if (name.endsWith('=')) {
             // A comparison, `self.s = :a`, and `@h[:k] = :a`, whose last argument is the value
             values.push(args[args.length - 1]);
         }
+    } else if (type === 'CaseNode') {
+        values = [node.predicate];
+    } else if (type === 'WhenNode') {
+        values = [...node.conditions];
     }
     return values.filter((value) => nodeTypeName(value) === 'SymbolNode');
 };
