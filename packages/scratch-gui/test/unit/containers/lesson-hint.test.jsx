@@ -220,6 +220,21 @@ describe('LessonHint container', () => {
         console.warn.mockRestore();
     });
 
+    // 日本語のコースでも、コードタブで始めるチャレンジ（H8 の TM2Scratch・#3687）はコードタブに入れる
+    test.each([
+        ['info1-h8-l1-record', 'blocks'],
+        ['info1-h8-l2-accuracy', 'dncl'],
+    ])('inserts the code of %s of a Japanese course as %s', async (id, language) => {
+        const current = findChallenge(id);
+        const code = localizeCode(current.challenge.code, 'ja');
+        const hint = hintFor(0, { step: null, lastResort: true, debug: current.challenge.debug, code });
+        const props = { ...baseProps(), current, hint };
+        const { getByTestId } = renderContainer(props, 'ja');
+        insertWithConfirm(getByTestId);
+        await flush();
+        expect(props.onInsertCode).toHaveBeenCalledWith(code, language, null, '2');
+    });
+
     test('the last page inserts the challenge code for the course language', async () => {
         const props = { ...baseProps(), hint: hintFor(6) };
         const { getByTestId, queryByTestId } = renderContainer(props);

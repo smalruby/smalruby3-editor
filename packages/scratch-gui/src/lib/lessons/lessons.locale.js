@@ -9,7 +9,10 @@ import { en as info1H1En, ja as info1H1Ja, jaHira as info1H1JaHira } from './inf
 import { en as info1H2En, ja as info1H2Ja, jaHira as info1H2JaHira } from './info1-h2.locale';
 import { en as info1H4En, ja as info1H4Ja, jaHira as info1H4JaHira } from './info1-h4.locale';
 import { en as info1H6En, ja as info1H6Ja, jaHira as info1H6JaHira } from './info1-h6.locale';
+import { en as info1H7En, ja as info1H7Ja, jaHira as info1H7JaHira } from './info1-h7.locale';
+import { en as info1H8En, ja as info1H8Ja, jaHira as info1H8JaHira } from './info1-h8.locale';
 import { en as info1H9En, ja as info1H9Ja, jaHira as info1H9JaHira } from './info1-h9.locale';
+import { en as info1H10En, ja as info1H10Ja, jaHira as info1H10JaHira } from './info1-h10.locale';
 import { en as info1En, ja as info1Ja, jaHira as info1JaHira } from './info1.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
@@ -479,7 +482,10 @@ export const ja = {
     ...info1H2Ja,
     ...info1H4Ja,
     ...info1H6Ja,
+    ...info1H7Ja,
+    ...info1H8Ja,
     ...info1H9Ja,
+    ...info1H10Ja,
 };
 
 export const jaHira = {
@@ -962,7 +968,10 @@ export const jaHira = {
     ...info1H2JaHira,
     ...info1H4JaHira,
     ...info1H6JaHira,
+    ...info1H7JaHira,
+    ...info1H8JaHira,
     ...info1H9JaHira,
+    ...info1H10JaHira,
 };
 
 export const en = {
@@ -1432,5 +1441,8 @@ export const en = {
     ...info1H2En,
     ...info1H4En,
     ...info1H6En,
+    ...info1H7En,
+    ...info1H8En,
     ...info1H9En,
+    ...info1H10En,
 };

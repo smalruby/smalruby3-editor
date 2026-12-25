@@ -190,6 +190,37 @@ const judgeRandomBelowOne = (facts) => {
     return { n, to };
 };
 
+/**
+ * C9: whether the row and the column are outside the table (`Data[3,1]`, the table blocks of the
+ * console). The blocks then give the empty value or do nothing. An index that is not an integer is
+ * outside too, as the table blocks do not round it. A row that does not have all its items yet
+ * (they are being added) is not counted in `rows`.
+ * @param {object} facts - Facts read before the block runs (`columns` is null without a list).
+ * @returns {?object} The violation details (`rows` and `columns` are 0 when the list is not a table), or null.
+ */
+const judgeTableOutOfRange = (facts) => {
+    const { operation, row, column, columns, length, name } = facts;
+    if (columns === null) return null;
+    const [r, c] = [Cast.toNumber(row), Cast.toNumber(column)];
+    const isInside =
+        Number.isInteger(r) &&
+        Number.isInteger(c) &&
+        r >= 1 &&
+        c >= 1 &&
+        c <= columns &&
+        (r - 1) * columns + c <= length;
+    if (isInside) return null;
+    return { operation, row, column, rows: columns > 0 ? Math.floor(length / columns) : 0, columns, name };
+};
+
+const tableFacts = (operation) => (args, util) => ({
+    operation,
+    row: args.ROW,
+    column: args.COLUMN,
+    columns: null,
+    ...SmalrubyConsoleBlocks.tableSizeOf(args, util),
+});
+
 const calculationFacts = (operation) => (args) => ({ operation, left: args.NUM1, right: args.NUM2 });
 
 const listSizeFacts = (operation) => (args, util) => {
@@ -284,6 +315,15 @@ const CHECKS = [
         },
         judge: judgeRandomBelowOne,
     },
+    {
+        id: 'C9',
+        message: 'tableOutOfRange',
+        opcodes: {
+            smalrubyConsole_tableItem: tableFacts('read'),
+            smalrubyConsole_setTableItem: tableFacts('replace'),
+        },
+        judge: judgeTableOutOfRange,
+    },
 ];
 
 module.exports = {
@@ -296,6 +336,7 @@ module.exports = {
     judgeListLimit,
     judgeRandomBelowOne,
     judgeSqrtOfNegative,
+    judgeTableOutOfRange,
     judgeTextInCalculation,
     judgeTextToInteger,
 };

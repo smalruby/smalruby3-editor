@@ -36,12 +36,20 @@ const SLOW_TESTS = {
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     // Estimated from a local run (6 s): it runs the 8 Japanese programs of the course H1 in the VM.
     'test/unit/lib/lessons/info1-h1-course.test.js': 8,
+    // Estimated from a local run (12 s): it runs 31 Japanese programs of the course H4 in the VM.
+    'test/unit/lib/lessons/info1-h4-course.test.js': 12,
     // Estimated from a local run (10 s): it runs the 10 Japanese programs of the course H6 and 2 wrong ones in the VM.
     'test/unit/lib/lessons/info1-h6-course.test.js': 12,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
     'test/unit/lib/dncl/dncl-python-table.test.js': 6,
     // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.
     'test/unit/lib/dncl/dncl-kyotsu-practice.test.js': 6,
+    // Estimated from a local run (10 s): it runs 25 Japanese programs of the course H7 in the VM.
+    'test/unit/lib/lessons/info1-h7-course.test.js': 12,
+    // Estimated from the course H6: it runs 10 Japanese programs of the course H8 in the VM.
+    'test/unit/lib/lessons/info1-h8-course.test.js': 12,
+    // Estimated from a local run: it runs 28 Japanese programs of the course H10 in the VM.
+    'test/unit/lib/lessons/info1-h10-course.test.js': 12,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,

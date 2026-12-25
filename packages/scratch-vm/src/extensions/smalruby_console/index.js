@@ -77,6 +77,9 @@ const setupTranslations = () => {
     }
 };
 
+// The extension of each runtime, for `tableSizeOf`.
+const instances = new WeakMap();
+
 /**
  * The console: `表示する` (print a line) and `入力する` (take an answer) of the
  * Japanese mode (docs/dncl/design.md, chapter 5). The only extension the
@@ -117,8 +120,23 @@ class SmalrubyConsoleBlocks {
         return hasInteger(text);
     }
 
+    /**
+     * The size of the table a table block names (for the runtime checks of the Japanese mode).
+     * @param {object} args - The arguments of the block (`LIST`).
+     * @param {object} util - The block utility.
+     * @returns {?{name: string, length: number, columns: number}} The name and the number of items of
+     *     the list and its columns (0 before `makeTable`), or null when there is no such list.
+     */
+    static tableSizeOf(args, util) {
+        const blocks = instances.get(util.runtime);
+        const list = blocks ? blocks._list(args, util) : null;
+        if (!list) return null;
+        return { name: list.name, length: list.value.length, columns: blocks._columns.get(list.id) || 0 };
+    }
+
     constructor(runtime) {
         this.runtime = runtime;
+        if (runtime) instances.set(runtime, this);
         if (runtime && runtime.formatMessage) formatMessage = runtime.formatMessage;
         setupTranslations();
         // The number of columns of each list made a table (`makeTable`), by the id of the list.

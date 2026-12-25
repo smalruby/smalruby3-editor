@@ -38,12 +38,16 @@ const PRINT = 'smalrubyConsole_print';
 // 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす
 const CLICK = { stackClick: true };
 
-const evaluate = (id, ops, { tab = 'japanese' } = {}) => {
+// 何回か続けて動かしたときの判定（記録はチャレンジのあいだ残る）
+const evaluateRuns = (id, runs, { tab = 'japanese' } = {}) => {
     const facts = createFacts();
-    const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
-    ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    runs.forEach((ops) => {
+        const run = startRun(facts, { trigger: CLICK, targetId: 'cat' });
+        ops.forEach(([opcode, args = {}]) => recordExecution(facts, run, opcode, args));
+    });
     return evaluateGoal(challenge(id).goal, facts, { ui: { activeTab: tab } }).satisfied;
 };
+const evaluate = (id, ops, options) => evaluateRuns(id, [ops], options);
 const print = (text) => [PRINT, { TEXT: text }];
 
 beforeAll(() => loadPrism());
@@ -169,6 +173,17 @@ describe('H0 goals', () => {
         expect(evaluate('info1-h0-l1-loop', [['control_repeat_until'], ...upTo(5)])).toBe(false);
         // くり返しを使わずに 表示する(10) を書いただけでは通さない
         expect(evaluate('info1-h0-l1-loop', [print(10)])).toBe(false);
+    });
+
+    // 記録はチャレンジのあいだ残るので、別々の実行の動きを合わせて、できたにしない
+    test.each([
+        ['info1-h0-l1-command-list', [print(80), ['control_if']], [print('合格')]],
+        ['info1-h0-l1-command-list', [print(80), ['control_if_else']], [print('合格')]],
+        ['info1-h0-l1-loop', [['control_repeat_until'], print(5)], [print(10)]],
+    ])('%s: running the commands and showing the value in separate runs is not done', (id, tried, byHand) => {
+        expect(evaluateRuns(id, [tried, byHand])).toBe(false);
+        // そのあとで正しく直せば、できたになる
+        expect(evaluateRuns(id, [tried, byHand, [...tried, ...byHand]])).toBe(true);
     });
 });
 

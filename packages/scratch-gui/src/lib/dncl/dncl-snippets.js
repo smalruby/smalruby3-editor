@@ -86,6 +86,11 @@ const DNCL_SNIPPETS = [
         documentation: '配列の値を順に並べた棒グラフをコンソールに描く',
     },
     {
+        label: '2 次元配列の要素',
+        insertText: '${1:表の名前}[${2:0},${3:0}]',
+        documentation: '表（2 次元配列）の要素。Data[0,0] は 0 行 0 列。先に Data = [[0, 0, 0]] で表を作る',
+    },
+    {
         label: '要素数',
         insertText: '要素数(${1:配列名})',
         documentation: '配列の要素数を取得する',

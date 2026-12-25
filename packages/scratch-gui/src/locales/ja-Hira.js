@@ -1636,6 +1636,8 @@ export default {
         'あとではんていするくりかえし（さきに 1 かいうごかしてからじょうけんをたしかめるくりかえし）は、にほんごではかけません。さいしょの 1 かいをループのまえにかいてから、「〜のあいだくりかえす」にしてください。ルビータブではかけます。',
     'gui.rubyTab.dnclStageVariableError':
         'ステージのへんすう（{name}）は、にほんごタブではかけません。ルビータブではかけます。',
+    'gui.rubyTab.dnclTableColumnsError':
+        'ひょうのれつのかずは、へんすうやけいさんではなく、1 から 1000 までのかずでかいてください。',
     'gui.rubyTab.dnclUndefinedFunctionError':
         '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…):」でていぎしてください。',
     'gui.rubyTab.dnclStringPlusNumberError':
@@ -1939,6 +1941,8 @@ export default {
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+    'gui.dnclRuntimeWarning.tableOutOfRange':
+        '{expression}: ひょうの はんいの そとです。{state, select, notTable {{name} は まだ ひょうに なって いません。} empty {{name} には ぎょうが ありません。} other {{name} の ぎょうは {first} から {lastRow} まで、れつは {first} から {lastColumn} までです。}}{operation, select, read {からの あたいとして つづけます。} other {なにも せずに つづけます。}}',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
