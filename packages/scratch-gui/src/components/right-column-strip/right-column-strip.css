@@ -18,7 +18,10 @@
 
 .program {
     /* takes the room the link leaves, at least 11rem (else the link wraps under it); its own width (a
-       long name) does not widen the column */
+       long name) does not widen the column. The room has two limits, both in Japanese: more than the
+       163px left with the small stage of the Studuino mode (its column is 343px, and a long name broke the
+       words on 3 lines, #4061), and less than the 182px left with the middle stage, where the link stays
+       next to the words */
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 11rem;
