@@ -18,7 +18,9 @@ import KoshienPracticeGame, {
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
 import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
+import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
+import jaHira from '../../../src/locales/ja-Hira';
 
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
 
@@ -373,6 +375,34 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game, true)).toBe(
             'goal',
         );
+    });
+
+    // the rival may stay on the board (the "stop" rival) after the AI reached the goal: the game is not over (#5020)
+    describe('the state in the heading while the rival is still on the board (#5020)', () => {
+        const rival = (status) => pawn({ side: 2, isUser: false, name: 'rival', status });
+        const goalGame = { over: false, pawns: [pawn({ status: 'completed' }), rival('playing')] };
+
+        test.each([
+            ['en', en, 'Goal!'],
+            ['ja', ja, 'ゴール！'],
+            ['ja-Hira', jaHira, 'ゴール！'],
+        ])('says the goal when the AI reached it (%s)', (locale, localeMessages, label) => {
+            const snapshot = fakeSnapshot(goalGame);
+            renderWithIntl(<KoshienPracticeGame snapshot={snapshot} />, localeMessages, locale);
+            expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent(label);
+        });
+
+        test('still says the goal after the stop button', () => {
+            const snapshot = { ...fakeSnapshot(goalGame), stopped: true };
+            renderWithIntl(<KoshienPracticeGame snapshot={snapshot} />, ja, 'ja');
+            expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('ゴール！');
+        });
+
+        test('says playing when only the rival reached the goal', () => {
+            const { game } = fakeSnapshot({ over: false, pawns: [pawn({}), rival('completed')] });
+            expect(gameStateOf(game)).toBe('playing');
+            expect(gameStateOf(game, true)).toBe('stopped');
+        });
     });
 
     test('after the stop button: the board, the turn and the journal stay, and it says stopped (#4042)', () => {
