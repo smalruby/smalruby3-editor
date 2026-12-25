@@ -96,7 +96,8 @@ const boardTileSize = ({ width, height, rest }, cells) => {
 };
 
 /**
- * The state of the game for the small label in the heading.
+ * The state of the game for the small label in the heading. The goal of the AI comes first: the game is not
+ * over while the rival stays on the board (the "stop" rival), but the AI has finished (#5020).
  * @param {?object} game - The game of the snapshot.
  * @param {boolean} [stopped] - The AI does not run any more though the game is not over (the stop button, the
  *   "stop all" block or an error): the board and the journal stay to be read until the next green flag (#4042).
@@ -104,9 +105,9 @@ const boardTileSize = ({ width, height, rest }, cells) => {
  */
 const gameStateOf = (game, stopped = false) => {
     if (!game) return 'notStarted';
-    if (!game.over) return stopped ? 'stopped' : 'playing';
     const me = game.pawns.find((pawn) => pawn.isUser);
-    return me && me.status === 'completed' ? 'goal' : 'stopped';
+    if (me && me.status === 'completed') return 'goal';
+    return game.over || stopped ? 'stopped' : 'playing';
 };
 
 /**
