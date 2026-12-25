@@ -145,7 +145,10 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - 戻すもの: 言語（ブラウザの言語）・色のモードとテーマ・ルビーのバージョン（v2）・表示モード（自動）・舞台の大きさ（中）・
   ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切。`smalruby:handyFeatures` に `false` を書く。バックパックが空のときだけ戻すので、跡で入に戻ることはない）・たたんだパレット（開く）。
 - 残すもの: 作品・クラスの記録とログイン・ブロックの表示・自動置換・レッスンの進み。
-- 戻す前に確かめる（`window.confirm`）。
+- 戻す前に、共通の確認のモーダル（[`components/confirm.md`](components/confirm.md) の「共通の確認のモーダル」）で確かめる。PC とスマホで同じ文
+  （`components/menu-bar/textbook-settings-items.jsx` の `askResetDisplay`）。ボタンは［最初に戻す］と［やめる］。
+
+![表示を最初に戻す前の確認](screenshots/0406-reset-display-confirm.png)
 
 ## 日本語のタブ
 
@@ -198,7 +201,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 | `containers/blocks.jsx`（パレットの絞り込み・`_keepPaletteBeforeHide`・`_restorePaletteIfRequested`） | 読む・書く | コードのタブを離れるときに場所を覚え、`paletteRestoreRequested` があればふつうのパレットに戻ったあとに戻し、頼みを消す（`clearPaletteRestoreRequest`）。拡張機能を足したときのスクロールより優先する |
 | `components/dncl-mode-notice/`（コードのタブの帯） | 読む | `dnclMode` が `false` になるので出ない |
 | `containers/extension-library.jsx`（日本語モードで足せる拡張機能の制限） | 読む | `dnclMode` が `false` になるので制限が外れる |
-| コンソールの表示（`reducers/smalruby-console.js`・`hideSmalrubyConsole`） | 書く | コードなどのタブへ移ったときも、ルビーのタブと同じくコンソールを隠してステージに戻す。足された拡張機能は残る |
+| コンソールの表示（`reducers/smalruby-console.js`・`hideSmalrubyConsole`） | 書く | コードなどのタブへ移ったときも、ルビーのタブと同じくコンソールを隠してステージに戻す。足された拡張機能は残る。甲子園の練習ゲームがあるときは、日本語のタブが出したコンソールだけを隠し、人が `>_` で出した・閉じたコンソールはそのままにする（[`code-tab.md`](code-tab.md) の「甲子園の練習ゲームの右の列」） |
 
 ### 日本語のタブを押せなくする
 
