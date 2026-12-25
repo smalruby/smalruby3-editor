@@ -60,6 +60,19 @@ const isNarrowEditor = (editorWidth) => editorWidth > 0 && editorWidth < COMMAND
 const isCommandListOverlay = ({ narrowScreen, narrowEditor }) => !!narrowScreen || !!narrowEditor;
 
 /**
+ * Whether the command list is on the screen. While a lesson asks a line of the
+ * program ("Which line?"), nothing under the question can be pressed, so on a
+ * phone the drawer would cover the lines with no way to close it: it is hidden
+ * until the last answer, and what the browser remembers does not change (#4944).
+ * @param {object} view - The view.
+ * @param {boolean} view.open - Whether the list is open.
+ * @param {boolean} view.narrowScreen - Whether the screen is a phone's (useIsNarrowScreen).
+ * @param {boolean} view.askingLine - Whether a lesson asks a line (isAskingRubyLine).
+ * @returns {boolean} Whether it is shown.
+ */
+const isCommandListShown = ({ open, narrowScreen, askingLine }) => !!open && !(narrowScreen && askingLine);
+
+/**
  * The lines of a command the list shows: the lines as they are written, but
  * not the lines of the body that are only a blank (the indented `□` under
  * `もし □ ならば:`). So the commands that start alike differ in the list
@@ -75,6 +88,7 @@ export {
     COMMAND_LIST_OPEN_KEY,
     COMMAND_LIST_OVERLAY_WIDTH,
     isCommandListOverlay,
+    isCommandListShown,
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,

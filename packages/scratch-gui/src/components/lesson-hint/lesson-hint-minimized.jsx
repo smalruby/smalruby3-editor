@@ -10,6 +10,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import { minimizedHintPosition, shortHintHeading } from '../../lib/lessons/hint-minimized';
 import { HINT_TARGETS, findHintTargetRect, hintViewport } from '../../lib/lessons/hint-targets';
 import { formatRoleMessage } from '../../lib/lessons/role-swap';
+import useIsNarrowScreen from '../../lib/use-is-narrow-screen';
 import styles from './lesson-hint.css';
 import { lessonHintMessages } from './lesson-hint.jsx';
 
@@ -51,12 +52,25 @@ const TOOLBAR_CONTROLS = [
 // 命令一覧の右（エディタの上の端）へ横にずらす（#3384）
 const PANELS = '[data-testid="command-list"]';
 
-const LessonHintMinimized = ({ count, index, lastResort = false, nudge = false, onRestore, title = null }) => {
+const LessonHintMinimized = ({
+    askingLine = false,
+    count,
+    index,
+    lastResort = false,
+    nudge = false,
+    onRestore,
+    title = null,
+}) => {
     const intl = useIntl();
     // 見出しは吹き出しの見出しと同じ文言の最初の文（最後の手段のページは「うまく動かないときは」）
     const heading = shortHintHeading(
         lastResort ? intl.formatMessage(lessonHintMessages.debugTitle) : formatRoleMessage(intl, title),
     );
+    // スマホで「何行目でしょう？」に答えているあいだは、見出しを出さずに画面の右の端へ寄せる。見出しのある札は、
+    // せまい画面ではプログラムの行の文や問いの札を覆うため。このあいだはツールバーを押せないので、ツールバーの
+    // ボタンの下へは下げず（下げるとプログラムの上の行にかかる）、その上に重ねる（#4944）
+    const narrowScreen = useIsNarrowScreen();
+    const compact = askingLine && narrowScreen;
     const ref = useRef(null);
     const [position, setPosition] = useState(null);
     const measure = useCallback(() => {
@@ -65,16 +79,18 @@ const LessonHintMinimized = ({ count, index, lastResort = false, nudge = false, 
         const size = el.getBoundingClientRect();
         const next = minimizedHintPosition({
             bar: toRect(document.querySelector('[data-testid="lesson-task-bar"]')),
-            hintButton: toRect(document.querySelector('[data-testid="lesson-task-bar-hint"]')),
+            hintButton: compact ? null : toRect(document.querySelector('[data-testid="lesson-task-bar-hint"]')),
             stage: toRect(document.querySelector(STAGE_COLUMN)),
             palette: findHintTargetRect(HINT_TARGETS.PALETTE, document),
-            obstacles: Array.from(document.querySelectorAll(TOOLBAR_CONTROLS)).map(toRect).filter(Boolean),
+            obstacles: compact
+                ? []
+                : Array.from(document.querySelectorAll(TOOLBAR_CONTROLS)).map(toRect).filter(Boolean),
             panels: Array.from(document.querySelectorAll(PANELS)).map(toRect).filter(Boolean),
             chip: { width: size.width, height: size.height },
             viewport: hintViewport(document, window),
         });
         setPosition((prev) => (prev && prev.left === next.left && prev.top === next.top ? prev : next));
-    }, []);
+    }, [compact]);
     useLayoutEffect(measure, [measure, index, heading]);
     useEffect(() => {
         // タブの切り替え・ステージの大きさの変更でも動くので、ヒントの吹き出しと同じく短い間隔でも測り直す
@@ -104,7 +120,7 @@ const LessonHintMinimized = ({ count, index, lastResort = false, nudge = false, 
             <span className={styles.minimizedPosition} data-testid="lesson-hint-minimized-position">
                 {label}
             </span>
-            {heading ? (
+            {heading && !compact ? (
                 <span className={styles.minimizedHeading} data-testid="lesson-hint-minimized-heading">
                     {heading}
                 </span>
@@ -118,6 +134,8 @@ const LessonHintMinimized = ({ count, index, lastResort = false, nudge = false, 
 };
 
 LessonHintMinimized.propTypes = {
+    // ルビータブの行を聞く問いに答えているところか（reducers/lesson-mode.js の isAskingRubyLine）
+    askingLine: PropTypes.bool,
     count: PropTypes.number.isRequired,
     index: PropTypes.number.isRequired,
     // 最後の手段のページ（うまく動かないときは）か

@@ -18,6 +18,7 @@ import reducer, {
     focusLessonsLibrary,
     focusLessonsLibraryStart,
     getCurrentChallenge,
+    isAskingRubyLine,
     isLessonMode,
     lessonModeInitialState,
     markChallengeCompleted,
@@ -908,6 +909,20 @@ describe('the "where is it?" quiz of lesson 0 (#2134)', () => {
         // クイズの無いチャレンジでは数えない
         const tabs = open('blocks-l0-tabs');
         expect(reducer(tabs, solvePartQuiz('blocks-l0-tabs', 0))).toBe(tabs);
+    });
+
+    test('isAskingRubyLine is true until the last line is answered (#4944)', () => {
+        let state = open('ruby1-l1-read');
+        expect(isAskingRubyLine(wrap(state))).toBe(true);
+        for (let i = 0; i < 2; i++) state = reducer(state, solvePartQuiz('ruby1-l1-read', i));
+        expect(isAskingRubyLine(wrap(state))).toBe(true);
+        state = reducer(state, solvePartQuiz('ruby1-l1-read', 2));
+        expect(isAskingRubyLine(wrap(state))).toBe(false);
+        // 画面の部分を聞く問い・問いの無いチャレンジ・レッスンの外
+        expect(isAskingRubyLine(wrap(open('blocks-l0-where')))).toBe(false);
+        expect(isAskingRubyLine(wrap(open('ruby1-l1-edit-say')))).toBe(false);
+        expect(isAskingRubyLine(wrap({ challengeId: null }))).toBe(false);
+        expect(isAskingRubyLine({ scratchGui: {} })).toBe(false);
     });
 
     test('remembers a wrong answer until the challenge is opened again (for the lesson skip)', () => {

@@ -36,29 +36,41 @@ jest.mock('../../../src/components/mobile-sprite-panel/mobile-sprite-panel.jsx',
 }));
 jest.mock('../../../src/components/mobile-gui/use-console-play-view.js', () => ({ useConsolePlayView: () => {} }));
 
-const FakeSideRail = ({ backpackOpen, onToggleBackpack }) => (
-    <button data-testid="backpack-toggle" data-open={String(backpackOpen)} onClick={onToggleBackpack} />
+const FakeSideRail = ({ backpackOpen, onSpriteTabActiveChange, onToggleBackpack, spriteTabActive }) => (
+    <>
+        <button data-testid="backpack-toggle" data-open={String(backpackOpen)} onClick={onToggleBackpack} />
+        <button
+            data-testid="sprite-tab"
+            data-open={String(spriteTabActive)}
+            onClick={() => onSpriteTabActiveChange(true)}
+        />
+    </>
 );
-FakeSideRail.propTypes = { backpackOpen: PropTypes.bool, onToggleBackpack: PropTypes.func };
+FakeSideRail.propTypes = {
+    backpackOpen: PropTypes.bool,
+    onSpriteTabActiveChange: PropTypes.func,
+    onToggleBackpack: PropTypes.func,
+    spriteTabActive: PropTypes.bool,
+};
 jest.mock('../../../src/components/mobile-side-rail/mobile-side-rail.jsx', () => ({
     __esModule: true,
     default: (props) => FakeSideRail(props),
 }));
 
-const buildStore = (handyFeatures) =>
+const buildStore = (handyFeatures, lessonMode = {}) =>
     configureStore()({
         scratchGui: {
             editorTab: { activeTabIndex: BLOCKS_TAB_INDEX },
             smalrubyConsole: { visible: false },
             textbookLayout: { handyFeatures },
             mode: { isFullScreen: false },
-            lessonMode: {},
+            lessonMode,
             vm: null,
         },
     });
 
-const ui = (handyFeatures) => (
-    <Provider store={buildStore(handyFeatures)}>
+const ui = (handyFeatures, lessonMode) => (
+    <Provider store={buildStore(handyFeatures, lessonMode)}>
         <MobileGui />
     </Provider>
 );
@@ -96,6 +108,20 @@ describe('MobileGui backpack', () => {
             view.rerender(ui(true));
         });
         expect(backpackOpen(view)).toBe('true');
+        view.unmount();
+    });
+});
+
+describe('MobileGui sprite panel', () => {
+    test('closes when a lesson asks a line of the program, which the panel would cover (#4944)', () => {
+        const spriteOpen = (view) => view.getByTestId('sprite-tab').getAttribute('data-open');
+        const view = render(ui(false, { challengeId: 'ruby1-l1-edit-say' }));
+        fireEvent.click(view.getByTestId('sprite-tab'));
+        expect(spriteOpen(view)).toBe('true');
+        act(() => {
+            view.rerender(ui(false, { challengeId: 'ruby1-l1-read', partQuizSolved: 0 }));
+        });
+        expect(spriteOpen(view)).toBe('false');
         view.unmount();
     });
 });
