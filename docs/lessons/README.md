@@ -183,6 +183,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `goal` | 条件[] \| null | null | できた の判定。条件の配列で、全部を満たしたら「できた」（下の「できた の判定」）。null なら判定しない |
 | `allowedBlocks` | object \| null | null | パレットに出すブロック（deck と同じ形）。項目は opcode か、初期値を持つ `{opcode, fields, inputs}`（下の「パレットのブロックの初期値」） |
 | `setup` | object \| null | null | 始めるときの準備。deck と同じ項目（`tab` / `rubyMode` / `extensions` / `rubyVersion`。`lib/lessons/apply-setup.js`）と甲子園の練習設定（`koshien`）に、作品の準備（`sprites` / `code` / `spriteCodes` / `stageCode` / `lists` / `warpProcedures`。`lib/lessons/challenge-start.js`）を足せる。下の「レッスンモード」の **setup** |
+| `startScript` | `{hat, key}` \| `{procedure: [名前]}` \| null | null | **始めた画面に写すスクリプト**（ヒント 1 が直す・読むように言うもの）。`hat` はハットの opcode、`key` は「〜キーが押されたとき」のキー、`procedure` は定義ブロックの名前（locale ごとの名前を全部並べる）。null なら動かさない（全部のスクリプトの真ん中が写る）。始めからスクリプトがいくつも入っているチャレンジに付ける。下の「レッスンモード」の **始めた画面に写すスクリプト** |
 | `steps` | ヒント[] | [] | ヒント（下の表） |
 | `code` | string \| `{ja, 'ja-Hira', en}` \| null | null | ヒントの最後の手段「プログラムを入れる」（Ruby。deck の `code` と同じ）。作品の中の名前が locale で変わるときは locale ごとに書く（下の「英語の UI でも使う（locale ごとの `code`）」） |
 | `codeTarget` | `'stage'` \| null | null | `code` を入れる相手。null はいま編集中のスプライト。`'stage'` はステージのプログラムのチャレンジ（入れる前にステージをえらぶ） |
@@ -2429,6 +2430,21 @@ partner: {
   キャラクター（Shimaraby → シマラビ、Shimacat → シマネコ）は、課題の文とそろえて locale の名前で書く
   （`gui.lessons.activityDiagram.sprite.<名前>`。スプライトの名前そのもの・`spriteCodes`・判定はライブラリの名前のまま）。
   全チャレンジの `setup.sprites` / `setup.spriteCodes` のスプライトがライブラリにあることは `courses.test.js` が確かめる。
+- **始めた画面に写すスクリプト**（`startScript`。`lib/lessons/start-script.js` が探して位置を決め、`use-start-script.js` が
+  `containers/lesson-mode.jsx` から動かす）: 作品を開くと、全部のスクリプトの真ん中が写る（`containers/blocks.jsx`）。始めから
+  スクリプトがいくつも入っているチャレンジ（「ことばを予想する AI をつくろう」の 1-4 から 5-2）では、ヒント 1 が直すように言う
+  スクリプトが画面の外になるので、チャレンジを開いたときに、そのスクリプトの頭が見える位置へスクリプトエリアを動かす。
+  - **ふつうはスクリプトエリアの左上**（パレットの右から 24px・上から 12px）。スクリプトエリアを指すヒントは、吹き出しが自分で
+    スクリプトをよけるので、ここに置く（狭い画面でよけきれずに頭に重なったら、下の決め方で置き直す）。
+  - **ほかの所（パレット）を指すヒント**の吹き出しは動かないので、スクリプトがよける。①吹き出しの右の上（右に頭の幅が
+    入らなければ、吹き出しが左の端に 40px までかかってよい。それも入らない 1024×768 では左上 = 吹き出しの上）、②そこで頭が
+    吹き出しに隠れるなら、吹き出しの下。どちらでも見えないときは①のまま。
+  - **スクロールの限り**: Blockly は、いちばん左のスクリプトをスクリプトエリアの横の真ん中より右に、いちばん下のスクリプトを
+    縦の真ん中より上に動かせない。そのため 1300×800 では、①の頭は吹き出しの上に見え、その下の部分は左の端の 59px ほどが
+    吹き出しにかかる。いちばん下の短いスクリプト（2-1・4-3 の「このスプライトが押されたとき」）は②になる。
+  - **動かすのは、開いたときの 1 回だけ**。パレットと吹き出しの大きさが落ち着く（ブロックの絵が描かれる）のを待ってから動かす
+    （長くて 5 秒）。その前に生徒がスクリプトエリアを押す・ホイールで動かすと、動かさない。`blocks.jsx` が動いた位置を
+    スプライトごとに覚えるので、タブを切りかえてもどっても、生徒が動かした位置のまま。
 - **課題バー**（`components/lesson-task-bar/`）: メニューバーのすぐ下に、**画面の幅いっぱい**（エディタの列と
   ステージの列の両方の上）で 1 行・40px で出す（`gui.jsx` がメニューバーと本体のあいだに置き、本体は
   `.body-wrapper-with-lesson-task-bar` でその分だけ縮む）。
@@ -3446,6 +3462,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/lesson-role.js` | 役の決め方（`resolveChallengeRole`・出席番号のペア `seatRoleFor` / `connectedGroupSeats`）・前回の役の保存（`smalruby:lessonRole`）・役を変えたら始めなおすか（`roleChangeRestarts`） |
 | `packages/scratch-gui/src/components/lesson-task-bar/lesson-role-picker.jsx` | 課題バーの役のボタン |
 | `packages/scratch-gui/src/lib/lessons/challenge-setup.js` | チャレンジを開くときの setup（言語の既定 + チャレンジの `setup`） |
+| `packages/scratch-gui/src/lib/lessons/start-script.js` / `use-start-script.js` | 始めた画面に写すスクリプト（`startScript`）を探す・置く位置を決める純粋関数と、開いたときに 1 回だけスクリプトエリアを動かす hook |
+| `packages/scratch-gui/test/unit/lib/lessons/start-script.test.js` / `use-start-script.test.js`・`test/integration/smalruby-lessons-start-script.test.js` | 上の unit テストと、1-4・2-3 の始めの画面・タブを切りかえても位置が変わらないことの integration テスト |
 | `packages/scratch-gui/src/components/balloon/` | 吹き出し・ツールチップの見た目の土台（`Balloon` / `BalloonHeader` / `BalloonCloseButton` / `BalloonButton` / `balloon-tokens.css`。上の「吹き出しの共通の土台」） |
 | `packages/scratch-gui/src/components/lesson-hint/` | ヒントの吹き出し（`lesson-hint-nudge.jsx` = 手が止まったときの「ヒントを見てみよう」、`lesson-hint.jsx` = 中身・置き方・スポットライト・ドラッグ・正解のプログラムの確認（枠は `balloon/`）、`lesson-hint-blocks.jsx` = 読み取り専用ワークスペースに本物のブロックを描く、`lesson-hint-ruby.jsx` = ブロックの絵と並べる Ruby の文、`lesson-hint-minimized.jsx` = 小さくしたヒントの札） |
 | `packages/scratch-gui/src/lib/lessons/idle-nudge.js` / `use-idle-nudge.js` | 手が止まったら「ヒント」を光らせるかの判定（純粋関数）と、VM のイベントで変化を知る hook |

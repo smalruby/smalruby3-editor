@@ -888,8 +888,9 @@ export const computeHintPlacement = ({
                 if (cost === Infinity && !insideOffKept && clearOfKept(p)) insideOffKept = p;
             }
         }
-        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないときだけ、パレット（ステージ）をよける
-        if (clearance && best && best.cost === Infinity) {
+        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないとき・よけられる所が 1 つも無いとき（1024×768 の
+        // 横に長いスクリプト）だけ、パレット（ステージ）をよける
+        if (clearance && (!best || best.cost === Infinity)) {
             if (insideOffKept) return insideOffKept;
             if (clearance.stage) {
                 const edge = settle(minLeft, target.top + gap, HINT_SIDES.INSIDE, null);

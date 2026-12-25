@@ -38,6 +38,7 @@ import { challengeOpenContext, readinessOffer, reviewReturnTarget } from '../lib
 import { startNeedsReplaceConfirm } from '../lib/lessons/replace-confirm';
 import { challengeForRole } from '../lib/lessons/role-swap';
 import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
+import { useStartScript } from '../lib/lessons/use-start-script';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { startChallengeGuard } from '../lib/studuino-lesson-guard';
@@ -151,6 +152,8 @@ const LessonMode = ({
         rubyVersion,
         scratchBlocks,
     });
+    // 始めた画面に、ヒント 1 が直すように言うスクリプトを写す（開いたときに 1 回だけ・#4898）
+    useStartScript({ current, session: hint ? hint.session : 0, scratchBlocks, vm });
 
     // 1. 開こうとしているチャレンジがあれば、新しい作品にする（いまの作品に変更が
     //    あればメニューの「新規」と同じ確認）。新しい作品を頼んだことを ref で覚え、
@@ -600,6 +603,7 @@ LessonMode.propTypes = {
         index: PropTypes.number.isRequired,
         count: PropTypes.number.isRequired,
         step: PropTypes.object,
+        session: PropTypes.number,
     }),
     isAnyCreatingNewState: PropTypes.bool.isRequired,
     isShowingProject: PropTypes.bool.isRequired,

@@ -1,0 +1,107 @@
+// チャレンジを開いたときに 1 回だけ、`startScript` のスクリプトの頭が見える位置へスクリプトエリアを動かす hook（#4898）。
+// 位置は start-script.js が決める。upstream の containers/blocks.jsx は変えず、エディタの workspace をここから動かす
+// （blocks.jsx は動いた位置をスプライトごとに覚えるので、タブを切りかえてもどってもその位置のまま）。
+// 開いた直後はパレット（チャレンジのブロックだけにしぼる）と吹き出し（ブロックの絵が描かれると広がる）の大きさが変わるので、
+// 落ち着くのを待ってから動かす。
+import { useEffect, useRef } from 'react';
+import { HINT_TARGETS, findHintTargetRect } from './hint-targets';
+import { findStartScriptId, isStartScriptShown, startScriptPositions } from './start-script';
+
+const POLL_MS = 100;
+// これだけ待っても落ち着かなければ、そのときの配置で動かす（コードタブが出ていないなど、動かせなければやめる）
+const MAX_POLLS = 50;
+// スクリプトエリアを指す吹き出しが、動いたスクリプトをよけるのを待つ回数（吹き出しは 300ms ごとに置き直す）
+const REPLACE_POLLS = 6;
+const CODE_AREA = '[class*="blocks_blocks_"] .blocklySvg';
+
+const BALLOON = '[data-testid="lesson-hint"]';
+// 吹き出しの中のブロックの絵（読み取り専用のワークスペースに描かれたブロック）か、描けなかったときの文言
+const BALLOON_BLOCKS = `${BALLOON} [data-testid="lesson-hint-blocks"] [data-id], [data-testid="lesson-hint-blocks-error"]`;
+
+const visibleRect = (el) => {
+    const r = el ? el.getBoundingClientRect() : null;
+    return r && r.width > 0 && r.height > 0 ? r : null;
+};
+
+/**
+ * @param {object} args - 引数。
+ * @param {?object} args.current - いま開いているチャレンジ（getCurrentChallenge）。
+ * @param {number} args.session - チャレンジを開いた回数（getCurrentHint の `session`）。変わったら動かす。
+ * @param {?object} args.scratchBlocks - ScratchBlocks。
+ * @param {?object} args.vm - VM。
+ */
+export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
+    // 動かしたか（いま開いているチャレンジで動かすものが無いか）を、開いた回数で覚える。画面の組みかえでこの部品が
+    // 作り直されたときは、開いているチャレンジを済んだものとして、生徒が動かした位置を変えない
+    const doneRef = useRef(current ? session : null);
+    const challenge = current ? current.challenge : null;
+    const mark = challenge ? challenge.startScript : null;
+    const step = challenge ? challenge.steps[0] : null;
+    const target = step ? step.target : null;
+    const hasBlocks = Boolean(step && step.blocks);
+
+    useEffect(() => {
+        if (!mark || !vm || !scratchBlocks || doneRef.current === session) return () => {};
+        // スクリプトエリアを指す吹き出しは、自分でスクリプトをよける（hint-targets.js）。ほかの吹き出しをこちらがよける。
+        // 自分でよける吹き出しも、狭い画面ではよける所が無くて頭に重なることがある。動かしたあとに確かめ、重なっていたら
+        // こちらがよける
+        const avoidsBalloon = target !== HINT_TARGETS.CODE_AREA;
+        let timer = null;
+        let polls = 0;
+        let previous = null;
+        let checkAt = null;
+        const stop = () => {
+            window.clearInterval(timer);
+            document.removeEventListener('pointerdown', onTouch, true);
+            document.removeEventListener('wheel', onTouch, true);
+        };
+        const finish = () => {
+            doneRef.current = session;
+            stop();
+        };
+        // 動かす前に生徒がスクリプトエリアを触ったら、もう動かさない
+        const onTouch = (e) => {
+            if (e.target && e.target.closest && e.target.closest(CODE_AREA)) finish();
+        };
+        // いちばん上のブロックだけの形（下につながるブロックは、同じ g の中の別の g にある）
+        const headOf = (block) =>
+            block
+                ? visibleRect(
+                      Array.from(block.getSvgRoot().children).find((el) => el.classList.contains('blocklyPath')),
+                  )
+                : null;
+        const move = (area, balloon) => {
+            const workspace = scratchBlocks.getMainWorkspace();
+            const id = findStartScriptId(vm.editingTarget, mark);
+            const block = workspace && id ? workspace.getBlockById(id) : null;
+            let head = headOf(block);
+            if (!area || !head) return false;
+            if (checkAt !== null && isStartScriptShown({ area, head, balloon })) return true;
+            for (const to of startScriptPositions({ area, head, balloon })) {
+                workspace.scroll(workspace.scrollX + to.left - head.left, workspace.scrollY + to.top - head.top);
+                head = headOf(block);
+                if (!head || isStartScriptShown({ area, head, balloon })) break;
+            }
+            return true;
+        };
+        const poll = () => {
+            polls += 1;
+            const last = polls >= MAX_POLLS;
+            const area = findHintTargetRect(HINT_TARGETS.CODE_AREA, document);
+            const balloon = visibleRect(document.querySelector(BALLOON));
+            const layout = JSON.stringify([area, balloon]);
+            const settled = layout === previous;
+            previous = layout;
+            const drawn = balloon && (!hasBlocks || document.querySelector(BALLOON_BLOCKS));
+            const ready =
+                checkAt === null ? settled && (drawn || !avoidsBalloon) : settled && drawn && polls >= checkAt;
+            const moved = (ready || last) && move(area, avoidsBalloon || checkAt !== null ? balloon : null);
+            if (moved && !avoidsBalloon && checkAt === null && !last) checkAt = polls + REPLACE_POLLS;
+            else if (moved || last) finish();
+        };
+        timer = window.setInterval(poll, POLL_MS);
+        document.addEventListener('pointerdown', onTouch, true);
+        document.addEventListener('wheel', onTouch, true);
+        return stop;
+    }, [hasBlocks, mark, scratchBlocks, session, target, vm]);
+};
