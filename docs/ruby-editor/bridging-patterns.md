@@ -271,10 +271,14 @@ say(@_a_list_[0])
 |---|---|---|
 | `@h = {a: 1}` | キーと値のリストをすべて削除し、組ごとに追加 | `@ruby:hash:literal:<組の数>`（キーの削除）、`@ruby:hash:literal:values`、`@ruby:hash:literal:key:sym` / `key:str`、`@ruby:hash:literal:value` |
 | `@h[:a]` | 値のリストの「（キーのリストの中の `:a` の位置）番目」 | `@ruby:hash:get:sym` / `get:str` |
-| `@h[:c] = 3` | 値とキーの古い組を削除し、キーと値を追加 | `@ruby:hash:set:sym` / `set:str`、`@ruby:hash:set:delete:key`、`@ruby:hash:set:push:key`、`@ruby:hash:set:push:value` |
+| `@h[:c] = 3` | 値を追加し、値とキーの古い組を削除し、キーを追加（この順） | `@ruby:hash:set:sym` / `set:str`（値の追加）、`@ruby:hash:set:delete:value`、`@ruby:hash:set:delete:key`、`@ruby:hash:set:push:key` |
 | `@h.length` | キーのリストの長さ | `@ruby:hash:length` |
 | `@h.key?(:a)` | キーのリストに `:a` があるか | `@ruby:hash:key?:sym` / `key?:str` / `key?` |
 | `@h.each do |k, v|` | `smalrubyRuby_hashMethodWithBlock` | `@ruby:list_ref:KEYS:...` / `VALUES:...`、`@ruby:block_param` |
+
+代入（`@h[:a] = 値`）は、**値を先に追加してから**古い組を削除する。右の式が同じハッシュを読む形（`@h[:a] = @h[:a] + 1`、`@h[:a] = @h.length`）で、右を計算するときに古い組がまだ残っているようにするため。新しい値は値のリストの最後に入るので、古い組の位置は変わらない。キーが無いときは削除が 0 番目になり、何も消えない。どのキーでも、右の式がハッシュを読まなくても、同じ形にする。
+
+前の変換器は、古い組を削除してから追加していた（1 つ目が値の削除で `@ruby:hash:set:sym` / `set:str`、4 つ目が値の追加で `@ruby:hash:set:push:value`）。保存済みの作品にはこの形が残っているので、生成器（`data_deleteoflist`）と実行時の警告（`isSymbolKeyOfSet`）は両方の形を読む。前の形は動かすと右の式で古い値を読めないままで、Ruby タブで変換し直すといまの形になる。
 
 キーの書き出しは、Ruby が引用符なしで書けない記号だけを引用符で囲む（`@h[:"a b"]`、`{"a-b": 1}`）。`:ok?`・`:名前`・`:+`・`:a=` は囲まないが、リテラルの `{"a=": 1}`・`{"+": 1}` は囲む（`{a=: 1}` は Ruby ではない）。生成器の `symbolToCode`（`:x`）と `symbolKeyToCode`（`x:`）が決め、実行時の警告の文も同じものを使う。文字列のキーは `quote_` で書く（`"` と `\` をエスケープする）。
 
@@ -609,7 +613,7 @@ end
 - class / module の前のコメントはスプライトのコメントにする。module のときは `@ruby:module:<module 名>` を足し、生成器はそのコメントを module の前に書く（`code-finisher.js`）。
 - コメントを付けるのは、その行を Ruby に書くブロック。その行で始まるいちばん狭いノードのブロックから、次のように移す（`comment-handler.js` の `_commentAnchorOf`）。
   - 値のブロックは、それを入力に持つブロックへ上がる（`a += 1` は代入のブロック）。
-  - 前のブロックが書くブロックは、前のブロックへ戻る。配列・ハッシュのリテラルの要素を足すブロック（`@ruby:array:literal:element` / `@ruby:hash:literal:*` / `@ruby:hash:set:push:*`）、`return` の止めるブロック（`@ruby:syntax:return`）、メソッドの最初で戻り値を初めにするブロック（`@ruby:return:<メソッド>:initialize`）。
+  - 前のブロックが書くブロックは、前のブロックへ戻る。配列・ハッシュのリテラルの要素を足すブロック（`@ruby:array:literal:element` / `@ruby:hash:literal:*` / `@ruby:hash:set:delete:*` / `@ruby:hash:set:push:*`）、`return` の止めるブロック（`@ruby:syntax:return`）、メソッドの最初で戻り値を初めにするブロック（`@ruby:return:<メソッド>:initialize`）。
   - `def` の行は procedures_definition。値だけの行（P18）は、その代入のブロック。ブロックの無いノードで始まる行（メソッドの最後の `1`、何行にもわたる配列の要素）は、それを囲むいちばん狭いノードのブロック。
   - `case` の行は、`case` のいちばん外の if のブロック（`when` ごとに比べる値のブロックを作り直すので、比べる値のノードは最後の `when` のブロックを指す）。
   - `when` の行は、その `when` の `==` のブロック。生成器はこのコメントを `when` の行に書き、`case` の前には書かない（`control.js`）。`elsif` の行は `elsif` の if のブロックで、生成器はそのコメントと条件の中のコメントを `elsif` の行に書く。
@@ -911,7 +915,7 @@ end
 | `@ruby:list_arg` | `@ruby:list_arg:<メソッド>:<引数>` | 変換器 `my-blocks.js` | 生成器 `data-list.js` / `control.js`（何も書かない） | `@ruby:list_arg:goukei:data` | P22 |
 | `@ruby:array` | `literal:<個数>` / `literal:element` / `index` / `index:or` / `delete_at:last`（読むだけ: `delete_at:random` / `insert:last` / `insert:random`） | 変換器 `variables.js` / `variable-list-ops.js` / `variable-hash-ops.js` / `operators.js` / `operators-math.js` | 生成器 `data-list.js` / `operators.js` / `operators-math-gen.js` | `@ruby:array:literal:3` | P4 |
 | `@ruby:list_ref` | `@ruby:list_ref:KEYS\|VALUES:<リストの ID>:<名前>` | 変換器 `smalruby-ruby.js` | VM `scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js` | `@ruby:list_ref:KEYS:abc:_hash_h_keys_` | P13 |
-| `@ruby:hash` | `literal:<組の数>` / `literal:values` / `literal:key:sym\|str` / `literal:value` / `get:sym\|str` / `set:sym\|str` / `set:delete:key` / `set:push:key` / `set:push:value` / `length` / `key?[:sym\|:str]` | 変換器 `variables.js` / `variable-hash-ops.js` / `variable-list-ops.js` | 生成器 `data-list.js` | `@ruby:hash:get:sym` | P5 |
+| `@ruby:hash` | `literal:<組の数>` / `literal:values` / `literal:key:sym\|str` / `literal:value` / `get:sym\|str` / `set:sym\|str` / `set:delete:value` / `set:delete:key` / `set:push:key` / `set:push:value`（前の形だけ） / `length` / `key?[:sym\|:str]` | 変換器 `variables.js` / `variable-hash-ops.js` / `variable-list-ops.js` | 生成器 `data-list.js` | `@ruby:hash:get:sym` | P5 |
 | `@ruby:class` | `@ruby:class` / `@ruby:class:<部分>,...`（`<=親`・`name=`・属性名・`attr_accessor=a+b`・`include=M`） | 変換器 `class-visitor.js`（スプライトのコメント） | 生成器 `index.js` / `class-wrapper.js` / `code-finisher.js`、GUI `settings-menu.jsx` / `mobile-drawer.jsx` | `@ruby:class:<=//Smalruby3/Sprite,name=Cat` | P6 |
 | `@ruby:initialize` | `@ruby:initialize:args=(<引数>),super` / `super=(<引数>)` / `attr=<名前>+<名前>`（initialize で値を入れた attr_accessor の変数） | 変換器 `initialize-handler.js`（スプライトのコメント） | 生成器 `class-wrapper.js` / `code-finisher.js` | `@ruby:initialize:args=(a),super` | P6 |
 | `@ruby:module_source` | `@ruby:module_source:<module>`、`:super_of:<元の名前>` | 変換器 `class-visitor.js` | 生成器 `procedure.js`、`src/lib/module-sync.js`、変換器 `module-visitor.js`、GUI `settings-menu.jsx` / `mobile-drawer.jsx` | `@ruby:module_source:Walk` | P6 |
