@@ -263,7 +263,8 @@ export default {
     'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
     'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
     'gui.textbookLayout.resetConfirm':
-        '表示を最初の画面に戻しますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+        '作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+    'gui.textbookLayout.resetConfirmOk': '最初に戻す',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',
@@ -583,7 +584,6 @@ export default {
     'gui.classroom.teacherCreate.importSource': 'インポート元: {source}',
     'gui.classroom.teacherCreate.footerHint': '',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'テンプレートから始める…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': '今のページをテンプレートで置きかえますか？',
     'gui.classroom.evaluation.hint': 'AIの採点は下書きです。決めるのは先生です。',
     'gui.classroom.evaluation.hintMore': '詳しく',
     'gui.classroom.evaluation.hintLess': '閉じる',
@@ -846,6 +846,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': '課題を見る',
     'gui.classroom.studentAssignment.overwriteConfirm':
         '課題のスタータープロジェクトを開きますか？ 今つくっているプロジェクトは置きかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': '置きかえて開く',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトを開けませんでした',
     'gui.classroom.continueChoice.starter': 'スターターから始める',
     'gui.classroom.continueChoice.loadFailed': '提出した作品を開けませんでした',

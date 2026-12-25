@@ -40,6 +40,7 @@ import {
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
+import StudentReplaceConfirm from './student-replace-confirm.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
@@ -115,6 +116,9 @@ const ClassroomModal = ({
     onAssignmentPrevPage,
     onAssignmentNextPage,
     onChooseStarter,
+    replaceQuestion = null,
+    onCancelReplace,
+    onConfirmReplace,
     lessonStatus = null,
     offerCurrentSubmission = false,
     offerStarter = false,
@@ -289,6 +293,10 @@ const ClassroomModal = ({
         currentStatus !== 'submitted' &&
         currentStatus !== 'returned' &&
         (!currentLesson || (!!currentLesson.submitWork && !currentLessonMain));
+    // 保存していない作品を置きかえる前の確認（#4659）。始め方のボタンの並びの代わりに出す。
+    const replaceConfirm = replaceQuestion ? (
+        <StudentReplaceConfirm kind={replaceQuestion} onCancel={onCancelReplace} onConfirm={onConfirmReplace} />
+    ) : null;
     // 「クラスから出る」（#3866）: ストリームの画面でも、導線の行の右端に置く（まちがえて別のクラスに参加したとき、
     // どの画面からでも出られるように）。押したら、おかえりなさいと同じく、主ボタン（今日の課題のカード）・課題の行・
     // 導線の行をその場の確認に置きかえる。［やめる］のあとはフォーカスを「クラスから出る」へ戻す。
@@ -476,6 +484,7 @@ const ClassroomModal = ({
                         errorTitle={errorTitle}
                         isLoading={isLoading}
                         joinedInfo={joinedInfo}
+                        replaceConfirm={replaceConfirm}
                         startMethod={startMethod}
                         studentLesson={studentLesson}
                         onClose={onClose}
@@ -500,6 +509,7 @@ const ClassroomModal = ({
                         isLoading={isLoading}
                         joinedInfo={joinedInfo}
                         pageIndex={assignmentPageIndex}
+                        replaceConfirm={replaceConfirm}
                         startMethod={startMethod}
                         onChooseStarter={onChooseStarter}
                         onClose={onClose}
@@ -530,6 +540,7 @@ const ClassroomModal = ({
                         lessonStatus={lessonStatus}
                         offerCurrentSubmission={offerCurrentSubmission}
                         offerStarter={offerStarter}
+                        replaceConfirm={replaceConfirm}
                         studentLesson={studentLesson}
                         teacherComment={teacherComment}
                         onContinue={onClose}
@@ -677,6 +688,10 @@ ClassroomModal.propTypes = {
     onOpenAssignment: PropTypes.func,
     // choice row: open the starter and start (closes the modal)
     onChooseStarter: PropTypes.func,
+    // 作品を置きかえる前の確認で、開こうとしているもの（#4659）
+    replaceQuestion: PropTypes.oneOf(['starter', 'previous', 'current']),
+    onCancelReplace: PropTypes.func,
+    onConfirmReplace: PropTypes.func,
     error: PropTypes.string,
     errorActionHandler: PropTypes.func,
     errorActionLabel: PropTypes.string,
