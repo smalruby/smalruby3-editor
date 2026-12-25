@@ -1,5 +1,6 @@
 /* eslint-env jest */
 import KoshienBlocks from '@smalruby/scratch-vm/src/extensions/koshien/index.js';
+import translations from '@smalruby/scratch-vm/src/extensions/koshien/translations.json';
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
@@ -75,12 +76,17 @@ describe('KoshienSettingsModal', () => {
         expect(getByTestId('koshien-settings-turn-interval')).toHaveValue(2);
     });
 
-    // The log is written by the VM (RIVAL_LABELS in extensions/koshien/index.js) and the names on the
+    // The log is written by the VM (koshien.journal.rival* in extensions/koshien/translations.json) and the names on the
     // screen come from ja.js, so nothing but this test notices when only one of them is changed.
     test.each(RIVAL_STRATEGIES)(
         'the game log names the rival AI "%s" as the Japanese settings screen shows it',
         (rival) => {
-            const vm = { runtime: { on: jest.fn(), emit: jest.fn() } };
+            const formatMessage = (message, values) =>
+                (translations.ja[message.id] || message.default).replace(/\{(\w+)\}/g, (all, key) =>
+                    values && key in values ? String(values[key]) : all,
+                );
+            formatMessage.setup = () => ({ locale: 'ja', translations: { ja: {} } });
+            const vm = { runtime: { on: jest.fn(), emit: jest.fn(), formatMessage } };
             const { getByTestId } = render(
                 <IntlProvider locale="ja" messages={ja}>
                     <KoshienSettingsModal vm={vm} onRequestClose={jest.fn()} />
@@ -96,7 +102,7 @@ describe('KoshienSettingsModal', () => {
             const { strategy, journal } = vm.runtime.koshienMockState;
             expect(strategy).toBe(rival);
             expect(shownName).toBe(ja[`gui.koshienSettingsModal.rival${rival[0].toUpperCase()}${rival.slice(1)}`]);
-            expect(journal[0].text.split('相手AI: ')[1]).toBe(shownName);
+            expect(journal[0].text.split('相手のAI: ')[1]).toBe(shownName);
         },
     );
 });

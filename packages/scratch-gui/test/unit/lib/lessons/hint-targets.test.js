@@ -199,6 +199,21 @@ describe('findHintTargetRect', () => {
         expect(findHintAvoidRects(document)).toEqual([rect(930, 132, 1300, 560)]);
     });
 
+    test('the practice game of the koshien in the right column is avoided, also below the green flag (#4979)', () => {
+        const game = rect(930, 116, 1292, 546);
+        addEl('', game, { 'data-testid': 'koshien-practice-game' });
+        expect(findHintAvoidRects(document, HINT_TARGETS.GREEN_FLAG)).toEqual([game]);
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_GAME, document)).toEqual(game);
+        const placed = computeHintPlacement({
+            target: rect(930, 82, 962, 114),
+            balloon: { width: 352, height: 260 },
+            viewport: { left: 0, top: 80, width: 1300, height: 600 },
+            sides: preferredSides(HINT_TARGETS.GREEN_FLAG),
+            avoid: findHintAvoidRects(document, HINT_TARGETS.GREEN_FLAG),
+        });
+        expect(placed.left + 352).toBeLessThanOrEqual(game.left);
+    });
+
     test('the list of costumes or sounds is avoided, so the balloon does not hide the 2nd costume (#2146)', () => {
         expect(findHintAvoidRects(document, HINT_TARGETS.COSTUMES_TAB)).toEqual([]);
         addEl('selector_wrapper_abc', rect(0, 117, 150, 563));

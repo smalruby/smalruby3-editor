@@ -218,7 +218,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`practice-game`（スモウルビー甲子園の右の列の練習ゲーム。出しているあいだステージは隠れるので、ステージの代わりに指す）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
 | `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
@@ -1243,7 +1243,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
   （`itemCount`）・減点アイテムを取っていないか（`noPenaltyItems`）・ゴールしたターン（`goalTurn`）も見る。
 - **答えは見せず、ヒントだけ**: 課題とアクティビティ図（`activityDiagram`）を見せ、ヒントは使うブロックの知識を書く。
   ヒントの絵は使うブロックやプログラムの一部だけにし、答えのプログラムを丸ごと描かない（unit テストで確かめる）。
-  どのチャレンジにも、練習ゲームのパネルでのデバッグのしかた（ログ・「すべて」と「じぶん」・マスのツールチップ）を `debug` に入れる。
+  どのチャレンジにも、右の列の練習ゲームでのデバッグのしかた（ログ・「すべて」と「じぶん」・マスのツールチップ）を `debug` に入れる。
   コースに `hideAnswer: true` を書き、最後の手段のページには「うまく動かないときは」だけを出す（「正解のプログラムを確認する」は出さない・
   上の「答えを見せないコース」）。答えのプログラム（`code`）はアクティビティ図を描くのに使うので、どのチャレンジにも書いておく。
 - **パレットはしぼらない**（`allowedBlocks` なし）。甲子園の AI はスプライトの中では動かないので、使うのは「甲子園」「制御」「演算」
@@ -1525,7 +1525,7 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 - 判定の正は**練習ゲームの状態**（拡張機能が出す `KOSHIEN_MOCK_STATE` の、自分のプレイヤーの分）。ブロックの並びは見ない
   （答えの形を決めつけない）。手で 1 つずつ押して動かしても、プログラムで動かしても同じに判定する。
 - **見張りを始めたあとに始まったゲームだけ**を見る。チャレンジを開く前のゲームでゴールしていても「できた」にしない
-  （前のチャレンジのプログラムが動いたままだと、ゴールしたあとも「ターン終了」のたびにゴールした状態が届くため）。
+  （前のチャレンジのプログラムが動いたままだと、ゴールしたあとも、命令を出すとゴールした状態が届くため）。
   新しいゲームは、拡張機能がゲームの無い状態（`game: null`）を出してから始まるので、それを見てから届いた状態だけを使う。
   開いたときにゲームが無ければ、次のゲームから見る。見るのはいちばん新しい状態なので、ゲームを始め直したら新しいゲームで判定する。
 - `goal: true`: ゴールした（`false` ならゴールしていない）。`finished: true`: 自分のゲームが終わった（ゴールか、50 ターンで時間切れ）。
@@ -2377,7 +2377,7 @@ partner: {
 
   | 項目 | 形 | 何をするか |
   |---|---|---|
-  | `koshien` | `{mapId, side, rival, turnInterval}`（どれも省ける） | 甲子園の練習ゲームの設定を入れる。練習設定モーダルと同じ場所（localStorage `smalruby:koshienMockConfig`・`lib/koshien-mock-config.js`）に保存し、書いた項目だけを変える（ほかはいまの設定のまま。値は `normalizeKoshienMockConfig` で正す）。`mapId` = 練習マップ（`meadow` / `canal` / `vault` / `maze`）、`side` = 自分のプレイヤー（1 / 2）、`rival` = 相手 AI（`goal` / `item` / `stop` / `random`）、`turnInterval` = ターン間隔（秒・0〜5）。甲子園の拡張機能（`koshien`）も読みこむ（`extensions` に書かなくてよい）。拡張機能は AI が接続するたびに設定を読むので、次のゲームから効く。設定は チャレンジのあとも残る（モーダルで変えたときと同じ） |
+  | `koshien` | `{mapId, side, rival, turnInterval}`（どれも省ける） | 甲子園の練習ゲームの設定を入れる。練習設定モーダルと同じ場所（localStorage `smalruby:koshienMockConfig`・`lib/koshien-mock-config.js`）に保存し、書いた項目だけを変える（ほかはいまの設定のまま。値は `normalizeKoshienMockConfig` で正す）。`mapId` = 練習マップ（`meadow` / `canal` / `vault` / `maze`）、`side` = 自分のプレイヤー（1 / 2）、`rival` = 相手の AI（`goal` / `item` / `stop` / `random`）、`turnInterval` = ターン間隔（秒・0〜5）。甲子園の拡張機能（`koshien`）も読みこむ（`extensions` に書かなくてよい）。拡張機能は AI が接続するたびに設定を読むので、次のゲームから効く。設定は チャレンジのあとも残る（モーダルで変えたときと同じ） |
 
   入れる順はステージ → `spriteCodes` → `code`。変換は「プログラムを入れる」の `spriteCodes` と同じ（`targetCodeToBlocks` → `apply`）。
   Ruby のバージョンは `setup.rubyVersion` があればそれ、無ければいまの設定。
@@ -2566,7 +2566,8 @@ partner: {
   パネルの左（右）へずらす。指す場所にかからない置き方を先に選び、無ければ指す場所にかかる面積がいちばん小さいもの
   （1300×600 で図のある 1 ページ目をパレットの右に置くと、パネルをよけてパレットの右はしに少しかかる）。どう置いても
   かぶるときは、今までどおりに置く。
-  同じしくみで、コスチュームタブ・音タブの左の一覧（`selector_wrapper_`。ヒントを読みながら絵や音をえらぶ）と、
+  同じしくみで、スモウルビー甲子園の右の列の練習ゲーム（`koshien-practice-game`。旗を押したあとに見る盤面を、旗を指す吹き出しで
+  隠さない）、コスチュームタブ・音タブの左の一覧（`selector_wrapper_`。ヒントを読みながら絵や音をえらぶ）と、
   スクリプトエリアを指すときはそこに置いてあるスクリプト（いちばん上のブロックの組。置いてあるブロックの数や ▼ を
   変えさせるヒントで、そのブロックを隠さない）にもかぶせない。
   ずらした結果、しっぽの位置が次のどれかになるときは、しっぽを出さない（何も指さず、閉じるボタンの横の白いひし形に見えるため）:
@@ -3299,13 +3300,17 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
 
 ### id の決まり
 
-- **id は一度公開したら変えない**。公開した id は `lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS` に持つ。
-  コース・レッスン・チャレンジを足したら、その id もここに足す（足し忘れると `lesson-ids.test.js` が落ちる）。
-- **構成を変えて id が無くなったとき**は、`PUBLISHED_LESSON_IDS` から消さずに、`LESSON_ID_ALIASES`（種類ごとに
-  無くなった id → 今の id）で今の id へつなぐ。行き先がまた無くなったら、その行き先もつなぐ（たどっていく）。
-  対応表は種類ごとで、チャレンジはチャレンジへ、レッスンはレッスンへつなぐ。消したチャレンジは、同じことを学ぶ近いチャレンジへつなぐ。
-- `lesson-ids.test.js` が確かめること: 公開した id がどれも今の id か対応表で開く・今の id がどれも公開した一覧にある・
-  id が種類の中で重ならない・対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
+- **公開したコース・レッスン・チャレンジは、消さない・id を変えない・並びと番号を変えない**。内容の手直しはよい。
+  足すのは互換性があるとき（レッスンの最後に、発展として）だけ。新しいコースを足すのはよい。
+  決まりの正は [`.claude/rules/scratch-gui/lessons.md`](../../.claude/rules/scratch-gui/lessons.md)。
+- 公開した id は `lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS` に、公開した構成（並びと、必須 / 発展）は
+  `test/unit/lib/lessons/published-courses.json` に持つ。足したら両方に書く（忘れるとテストが落ちる。構成は
+  `UPDATE_PUBLISHED_COURSES=1` を付けて `published-courses.test.js` を流すと書かれる）。
+- `LESSON_ID_ALIASES`（無くなった id → 今の id）は、ふだんは空のまま。つないでも、公開したものを消してよいことにはならない。
+- `published-courses.test.js` が確かめること: 公開したレッスン・チャレンジが消えていない・並びと番号と必須が変わっていない・
+  足したチャレンジが発展でレッスンの最後にある。
+- `lesson-ids.test.js` が確かめること: 今の id がどれも公開した一覧にある・id が種類の中で重ならない・
+  対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
 - **小学校・中学校の学年（`audience.grades` が 3〜9 に重なる）のコースを公開したら**、標準課題の学校の種類のページのカタログ
   `assignments/src/pages/site.json` の `courses` にも足し、`node assignments/src/pages/build.mjs` でページを作り直す。
   コースの表示名・言語・教科・学年を変えたときも、`courses` の同じ行を直す（足し忘れ・ずれは `standard-assignments.test.js` が落とす。
@@ -3482,6 +3487,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/lesson-ids.js` | 公開した id（`PUBLISHED_LESSON_IDS`）と、無くなった id → 今の id の対応表（`LESSON_ID_ALIASES`） |
 | `packages/scratch-gui/src/containers/lesson-url-opener.jsx` | 起動のときに `?lesson=` を 1 回だけ開くコンテナ（描画しない）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |
 | `packages/scratch-gui/test/unit/lib/lessons/lesson-url.test.js` / `lesson-ids.test.js` / `test/unit/containers/lesson-url-opener.test.jsx` | URL の読み方・対応表・GA のイベントの unit テストと、公開した id を変えないことのデータのテスト |
+| `packages/scratch-gui/test/unit/lib/lessons/published-courses.test.js` / `published-courses.json` | 公開したコースの構成の台帳と、途中で変えていないかの見張り（上の「id の決まり」） |
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
 | `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |
 | `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |

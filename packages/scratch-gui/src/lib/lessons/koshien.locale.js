@@ -2,7 +2,7 @@
 // lessons.locale.js の ja / jaHira / en に spread する（コースのデータは courses.js）。
 // キーの決まりは lessons.locale.js と同じ `gui.lessons.<course|lesson|challenge>.<id>.<field>`。
 // ブロックの名前は公式のマニュアルと同じ表示名（「座標 (0:0) に移動する」「ターンを終了する」など）にそろえる。
-// 答えは見せず、ヒントだけ。どのヒントにも、練習ゲームのパネルでのデバッグのしかた（ログ・「じぶん」・マスのツールチップ）を入れる。
+// 答えは見せず、ヒントだけ。どのヒントにも、右の列の練習ゲームでのデバッグのしかた（ログ・「じぶん」・マスのツールチップ）を入れる。
 
 const C = 'gui.lessons.challenge.';
 const R = `${C}koshien-l0-readiness.`;
@@ -45,7 +45,7 @@ export const ja = {
     'gui.lessons.lesson.koshien-l1.name': 'ゲームにつなごう',
     [`${C}koshien-l1-connect.name`]: 'ゲームにつなごう',
     [`${C}koshien-l1-connect.task`]:
-        '「プレイヤー名を (player1) にして、ゲームサーバへ接続する」の下に「ターンを終了する」をつなぎ、緑の旗で動かそう。\n練習ゲームのパネルが開いて、ターンが 1 つ進むよ',
+        '「プレイヤー名を (player1) にして、ゲームサーバへ接続する」の下に「ターンを終了する」をつなぎ、緑の旗で動かそう。\n右の列の練習ゲームで、ターンが 1 つ進むよ',
     [`${C}koshien-l1-connect.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。ゲームに接続したら、ターンを 1 回終わらせるだけのプログラムだよ。',
     [`${C}koshien-l1-connect.step2`]:
@@ -53,30 +53,30 @@ export const ja = {
     [`${C}koshien-l1-connect.step3`]:
         '「プレイヤー名を (player1) にして、ゲームサーバへ接続する」をスクリプトエリアに置いて、その下に「ターンを終了する」をつなごう。',
     [`${C}koshien-l1-connect.step4`]:
-        'パネルの見方を覚えよう。ログには、すべての行動とエラーが出るよ。「すべて」と「じぶん」で、ゲームの本当のようすと、自分の AI が知っていることを切りかえられるよ。マスにマウスを置くと、座標と中身が出るよ。メニューの「スモウルビー甲子園 > 練習設定」で、マップ・相手のAI・ターン間隔を変えられるよ（このチャレンジは、マップ「そうげん」・相手のAI「停止」・ターン間隔 1 秒）。',
+        '右の列の練習ゲームの見方を覚えよう。ログには、すべての行動とエラーが出るよ。「すべて」と「じぶん」で、ゲームの本当のようすと、自分の AI が知っていることを切りかえられるよ。マスにマウスを置くと、座標と中身が出るよ。メニューの「スモウルビー甲子園 > 練習設定」で、マップ・相手のAI・ターン間隔を変えられるよ（このチャレンジは、マップ「そうげん」・相手のAI「停止」・ターン間隔 1 秒）。',
     [`${C}koshien-l1-connect.step5`]:
-        '緑の旗を押そう。接続のブロックの下が動き、練習ゲームのパネルの「ターン」が 1 から 2 になるよ。止めるときは停止ボタン。パネルにも緑の旗と停止ボタンがあるよ。',
+        '緑の旗を押そう。接続のブロックの下が動き、練習ゲームの「ターン」が 1 から 2 になるよ。止めるときは、緑の旗の右の停止ボタンを押そう。',
     [`${C}koshien-l1-connect.debug1`]:
-        'パネルが見えないときは、メニューの「スモウルビー甲子園 > 練習ゲームパネル」で開こう。',
+        '練習ゲームが見えないときは、緑の旗の並びにある「練習ゲームを出す」のボタン（マス目の絵）を押そう。メニューの「スモウルビー甲子園 > 練習ゲームを出す」でも出せるよ。',
     [`${C}koshien-l1-connect.debug2`]:
-        'ターンが進まないときは、「ターンを終了する」が接続のブロックの下にくっついているかを確かめ、パネルのログにエラーが出ていないかを見よう。',
+        'ターンが進まないときは、「ターンを終了する」が接続のブロックの下にくっついているかを確かめ、練習ゲームのログにエラーが出ていないかを見よう。',
     [`${C}koshien-l1-walk.name`]: '決まった道を歩こう',
     [`${C}koshien-l1-walk.task`]:
         '自分（player1）は 3:2 にいて、ゴールは 8:9 だよ。右へ 8:2 まで、そこから下へ 8:9 まで、1 ターンに 1 マスずつ歩いてゴールしよう。\n座標は「x:y」の形で書くよ',
     [`${C}koshien-l1-walk.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。「移動する」と「ターンを終了する」の組を、ゴールまでならべるよ。',
     [`${C}koshien-l1-walk.step2`]:
-        'パネルの盤面で、自分とゴールの場所を見よう。マスにマウスを置くと「座標 x:y」が出るよ。右へ行くと x が 1 ふえ、下へ行くと y が 1 ふえるよ。',
+        '練習ゲームの盤面で、自分とゴールの場所を見よう。マスにマウスを置くと「座標 x:y」が出るよ。右へ行くと x が 1 ふえ、下へ行くと y が 1 ふえるよ。',
     [`${C}koshien-l1-walk.step3`]:
         '「座標 (4:2) に移動する」は、となりのマスへの移動の予約だよ。「ターンを終了する」で、はじめて動くよ。移動は 1 ターンに 1 回だけ。',
     [`${C}koshien-l1-walk.step4`]:
-        '組を右クリックで複製して、座標をかえよう。ゴールまで全部で 12 マス。どこまで書いたか、パネルのマスで確かめながら進めよう。',
+        '組を右クリックで複製して、座標をかえよう。ゴールまで全部で 12 マス。どこまで書いたか、練習ゲームのマスで確かめながら進めよう。',
     [`${C}koshien-l1-walk.step5`]:
         '緑の旗で動かそう。ゴールしたら「できた！」。とちゅうで止まったら、ログの最後の行を見て、どの座標でつまずいたかを探そう。',
     [`${C}koshien-l1-walk.debug1`]:
         'ログに「移動できない座標です」が出たら、その座標がとなりのマスか、壁でないかを、マスにマウスを置いて確かめよう。',
     [`${C}koshien-l1-walk.debug2`]:
-        '動きが速くて追えないときは、練習設定でターン間隔を長くしよう。ログの「拡大」で、長いログも読みやすくなるよ。',
+        '動きが速くて追えないときは、練習設定でターン間隔を長くしよう。練習ゲームの「広いログ」を ON にすると、長いログも読みやすくなるよ。',
 
     // レッスン 2「手でゴールまで進めよう」
     'gui.lessons.lesson.koshien-l2.name': '手でゴールまで進めよう',
@@ -94,7 +94,7 @@ export const ja = {
     [`${C}koshien-l2-by-hand.step5`]:
         '1 ターンにできる行動（調べる・移動する）は 2 回まで、移動は 1 回だけ。3 回目を押すと、ログに何が出るかを見よう。「ターンを終了する」で回数がもどるよ。ゴールしたら「できた！」',
     [`${C}koshien-l2-by-hand.debug1`]:
-        '押しても何も起きないときは、緑の旗を押して、パネルでゲームが始まっているかを確かめよう。',
+        '押しても何も起きないときは、緑の旗を押して、練習ゲームでゲームが始まっているかを確かめよう。',
     [`${C}koshien-l2-by-hand.debug2`]:
         'ログにエラーが出たら、行動の回数を使い切っていないか、となりのマスかを確かめよう。マスにマウスを置くと座標が分かるよ。',
 
@@ -129,7 +129,7 @@ export const ja = {
     [`${C}koshien-l3-split.step4`]:
         '中は、前のチャレンジと同じ「右どなりへ移動する → ターンを終了する」。下へ進む「まで繰り返す」は、3 番目の文字（y）とくらべるよ。',
     [`${C}koshien-l3-split.step5`]:
-        '緑の旗で動かそう。ゴールしたら「できた！」。8:2 で右へ進むのをやめて、下へ曲がるかをパネルで見よう。',
+        '緑の旗で動かそう。ゴールしたら「できた！」。8:2 で右へ進むのをやめて、下へ曲がるかを練習ゲームで見よう。',
     [`${C}koshien-l3-split.debug1`]:
         '止まらずに右へ進み続けたら、くらべている文字を確かめよう。文字のブロックを押すと、吹き出しで中身が見えるよ。',
     [`${C}koshien-l3-split.debug2`]:
@@ -165,9 +165,9 @@ export const ja = {
     [`${C}koshien-l4-variable.step4`]:
         '「もし (x) < ((ゴール) の (x座標)) なら」x を 1 ずつ変える、「でなければ」y を 1 ずつ変える。そのあと「座標 (x) (y) に移動する」と「ターンを終了する」。これを「(プレイヤー) の (座標) = (ゴール)」まで繰り返そう。',
     [`${C}koshien-l4-variable.step5`]:
-        '緑の旗で動かそう。ステージの変数のモニターで、x と y がふえていくのを見よう。ゴールしたら「できた！」',
+        '緑の旗で動かそう。練習ゲームの下の「スプライトと背景を見る」を押すと、ステージの変数のモニターで、x と y がふえていくのが見えるよ。盤面に戻すときは、緑の旗の並びの「練習ゲームを出す」のボタン（マス目の絵）を押そう。ゴールしたら「できた！」',
     [`${C}koshien-l4-variable.debug1`]:
-        '変数のモニターの値と、パネルの自分の座標がずれていたら、変数を覚えるブロックが「まで繰り返す」の中の最初にあるかを確かめよう。',
+        '変数のモニターの値と、練習ゲームの自分の座標がずれていたら、変数を覚えるブロックが「まで繰り返す」の中の最初にあるかを確かめよう。',
     [`${C}koshien-l4-variable.debug2`]:
         'ゴールの前で止まったり、通りすぎたりしたら、「<」と「=」の向きと、くらべる相手（x座標か y座標か）を見直そう。',
 
@@ -179,7 +179,7 @@ export const ja = {
     [`${C}koshien-l5-route.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。道を 1 回だけ計算して、リストの最初から順にたどるよ。',
     [`${C}koshien-l5-route.step2`]:
-        'リスト「最短経路」を作り、「ゴールまでの最短経路をリスト (最短経路) に保存する」を押そう。ステージのリストのモニターに、座標がならぶよ。1 番目（最初）はいまいるマス、最後（「(最短経路) の長さ」番目）はゴールだよ。',
+        'リスト「最短経路」を作り、「ゴールまでの最短経路をリスト (最短経路) に保存する」を押そう。ステージのリストのモニターに、座標がならぶよ（練習ゲームの下の「スプライトと背景を見る」で出せるよ）。1 番目（最初）はいまいるマス、最後（「(最短経路) の長さ」番目）はゴールだよ。',
     [`${C}koshien-l5-route.step3`]:
         '1 番目はいまいるマスなので、「(最短経路) の (1) 番目を削除する」で消そう。すると、1 番目がとなりのマスになるよ。ヒントの絵では (0 + 1) と出るけど、1 のことだよ。',
     [`${C}koshien-l5-route.step4`]:
@@ -218,7 +218,7 @@ export const ja = {
     [`${C}koshien-l7-nearest.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。毎ターン、調べる → アイテムを探してリストに入れる → 一番近いものを選ぶ → そこまでの道を作って 1 マス進む → ターンを終了する、をくり返すよ。',
     [`${C}koshien-l7-nearest.step2`]:
-        'リスト「アイテム」を作り、「範囲内の地形・アイテム (中心 座標 ((プレイヤー) の (座標))、範囲 (5)、地形・アイテム (abcde)) をリスト (アイテム) に保存する」を使おう。a〜e が加点のアイテムだよ。押すと、自分のマップで見つかったアイテムの座標がリストのモニターにならぶよ。',
+        'リスト「アイテム」を作り、「範囲内の地形・アイテム (中心 座標 ((プレイヤー) の (座標))、範囲 (5)、地形・アイテム (abcde)) をリスト (アイテム) に保存する」を使おう。a〜e が加点のアイテムだよ。押すと、自分のマップで見つかったアイテムの座標がリストのモニターにならぶよ（練習ゲームの下の「スプライトと背景を見る」で出せるよ）。',
     [`${C}koshien-l7-nearest.step3`]:
         'アイテムまでの近さ（距離）は、「((アイテム) の (番号) 番目) の (x座標)」から自分の x を引いた数の絶対値と、y の差の絶対値を足したもの。座標は文字列なので、「の (x座標)」で数にしてから引くよ。ヒントの絵では (番号 - 1 + 1) 番目と出ることがあるけど、番号 番目のことだよ。',
     [`${C}koshien-l7-nearest.step4`]:
@@ -226,7 +226,7 @@ export const ja = {
     [`${C}koshien-l7-nearest.step5`]:
         'リスト「通らない座標」を作って、ずっとの前で空にしておこう（次のレッスンで使うよ）。「最短経路 (始点 座標 ((プレイヤー) の (座標)) 終点 座標 (目指す座標) 、通らない座標 リスト (通らない座標)) をリスト (最短経路) に保存する」で道を作り、その 2 番目へ移動しよう。',
     [`${C}koshien-l7-nearest.step6`]:
-        '緑の旗で動かそう。ゴールしたら「できた！」。パネルのスコアを、レッスン 6 のときのスコアと比べてみよう。',
+        '緑の旗で動かそう。ゴールしたら「できた！」。練習ゲームのスコアを、レッスン 6 のときのスコアと比べてみよう。',
     [`${C}koshien-l7-nearest.debug1`]:
         'アイテムの方へ行かないときは、変数のモニターで「目指す座標」と「一番近い距離」を見よう。「一番近い距離」を 100 にするブロックが、くり返しの前にあるかを確かめよう。',
     [`${C}koshien-l7-nearest.debug2`]:
@@ -240,13 +240,13 @@ export const ja = {
     [`${C}koshien-l8-avoid.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。毎ターン、調べる → 減点アイテムをリストに集める → それを通らない道を作る → 1 マス進む → ターンを終了する、をくり返すよ。',
     [`${C}koshien-l8-avoid.step2`]:
-        'チャレンジは接続のブロックだけで始まるよ。まず、レッスン 6 と同じプログラム（調べてゴールへ）を作って、「めいろ」で動かしてみよう。パネルの「すべて」で、通った道に減点アイテム（A〜D）があるかを見よう。ログに、取ったアイテムと点が出るよ。',
+        'チャレンジは接続のブロックだけで始まるよ。まず、レッスン 6 と同じプログラム（調べてゴールへ）を作って、「めいろ」で動かしてみよう。練習ゲームの「すべて」で、通った道に減点アイテム（A〜D）があるかを見よう。ログに、取ったアイテムと点が出るよ。',
     [`${C}koshien-l8-avoid.step3`]:
         '「範囲内の地形・アイテム (中心 座標 (8:8)、範囲 (17)、地形・アイテム (ABCD)) をリスト (通らない座標) に保存する」で、自分のマップ全体から減点アイテムの座標を集めよう。中心 8:8・範囲 17 で、17×17 のマップ全部になるよ。',
     [`${C}koshien-l8-avoid.step4`]:
         '「最短経路 (始点 座標 ((プレイヤー) の (座標)) 終点 座標 ((ゴール) の (座標)) 、通らない座標 リスト (通らない座標)) をリスト (最短経路) に保存する」で、減点アイテムのマスを壁と同じにして道を作ろう。その 2 番目へ移動して、ターンを終了するよ。',
     [`${C}koshien-l8-avoid.step5`]:
-        '緑の旗で動かそう。減点アイテムをよけてゴールしたら「できた！」。「通らない座標」のリストのモニターに、見つけた減点アイテムがふえていくのも見よう。',
+        '緑の旗で動かそう。減点アイテムをよけてゴールしたら「できた！」。「通らない座標」のリストのモニターに、見つけた減点アイテムがふえていくのも見よう。ステージのモニターは、練習ゲームの下の「スプライトと背景を見る」で出せるよ。',
     [`${C}koshien-l8-avoid.debug1`]:
         '減点アイテムを取ってしまったら、「通らない座標」のリストに、その座標が入っていたかを見よう。まだ調べていないマスのアイテムは、自分のマップに無いので集められないよ。調べるのが、道を作るより先かを確かめよう。',
     [`${C}koshien-l8-avoid.debug2`]:
@@ -262,7 +262,7 @@ export const ja = {
     [`${C}koshien-l9-count.step2`]:
         'まず、レッスン 7 と同じプログラム（近いアイテムを取りながら）を作って、「くら」で動かしてみよう。アイテムを取り続けると、ゴールが 49 ターン目になるよ。50 ターンでゴールできないと -70 点。ゴールの点も 10 ターンごとに 10 点へるよ。',
     [`${C}koshien-l9-count.step3`]:
-        '変数「ターン」を作り、ずっとの前で「(ターン) を (0) にする」、ずっとの中の最初で「(ターン) を (1) ずつ変える」にしよう。変数のモニターの数と、パネルの「ターン」が合うかを見よう。',
+        '変数「ターン」を作り、ずっとの前で「(ターン) を (0) にする」、ずっとの中の最初で「(ターン) を (1) ずつ変える」にしよう。変数のモニターの数と、練習ゲームの「ターン」が合うかを見よう。ステージのモニターは、練習ゲームの下の「スプライトと背景を見る」で出せるよ。',
     [`${C}koshien-l9-count.step4`]:
         '「目指す座標」をまずゴールにして、「もし (ターン) < (20) なら」の中でだけ、近いアイテムを探して「目指す座標」を書きかえよう。減点アイテムを集めて、道を作るのはレッスン 8 と同じ。',
     [`${C}koshien-l9-count.step5`]:
@@ -280,7 +280,7 @@ export const ja = {
     [`${C}koshien-l10-alternate.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。レッスン 9 と同じプログラムを作り、その「調べる」を、ターンが奇数か偶数かで、調べる場所をかえる「もし〜なら・でなければ」にするよ。',
     [`${C}koshien-l10-alternate.step2`]:
-        'パネルの「すべて」と「じぶん」を切りかえて見比べよう。自分のマップは、調べたときの中身のまま。相手が取ったアイテムが、「じぶん」ではまだ残って見えることがあるよ。調べ直すと、本当のようすになるよ。',
+        '練習ゲームの「すべて」と「じぶん」を切りかえて見比べよう。自分のマップは、調べたときの中身のまま。相手が取ったアイテムが、「じぶん」ではまだ残って見えることがあるよ。調べ直すと、本当のようすになるよ。',
     [`${C}koshien-l10-alternate.step3`]:
         '「((ターン) を (2) で割った余り) = (1)」なら奇数のターンだよ。余りのブロックを押して、1 と 0 がかわりばんこに出るかを確かめよう。',
     [`${C}koshien-l10-alternate.step4`]:
@@ -308,7 +308,7 @@ export const ja = {
     [`${C}koshien-l11-final.step5`]:
         'できたら、メニューの「スモウルビー甲子園」の「AIを試す」で、本物のゲームの画面で動かそう。「AIを保存」で .rb のファイルにすると、本物の甲子園に出せるよ。',
     [`${C}koshien-l11-final.debug1`]:
-        'うまくいかないときは、1 ターンずつ見よう。練習設定でターン間隔を長くして、ログの「マップ取得」「移動」と、変数とリストのモニターを、パネルの盤面と見比べよう。',
+        'うまくいかないときは、1 ターンずつ見よう。練習設定でターン間隔を長くして、ログの「マップ取得」「移動」と、変数とリストのモニターを、練習ゲームの盤面と見比べよう。ステージのモニターは、練習ゲームの下の「スプライトと背景を見る」で出せるよ。',
     [`${C}koshien-l11-final.debug2`]:
         '「AIを試す」で動かないときは、緑の旗の練習ゲームでも止まらないかを先に確かめよう。ログに「エラーでAIを止めました」が出たら、その前のエラーを読もう。本物のゲームでも、そこで止まるよ。',
 };
@@ -350,7 +350,7 @@ export const jaHira = {
     'gui.lessons.lesson.koshien-l1.name': 'ゲームに つなごう',
     [`${C}koshien-l1-connect.name`]: 'ゲームに つなごう',
     [`${C}koshien-l1-connect.task`]:
-        '「プレイヤーめいを (player1) に して、ゲームサーバへ せつぞくする」の したに「ターンを しゅうりょうする」を つなぎ、みどりのはたで うごかそう。\nれんしゅうゲームの パネルが ひらいて、ターンが 1 つ すすむよ',
+        '「プレイヤーめいを (player1) に して、ゲームサーバへ せつぞくする」の したに「ターンを しゅうりょうする」を つなぎ、みどりのはたで うごかそう。\nみぎの れつの れんしゅうゲームで、ターンが 1 つ すすむよ',
     [`${C}koshien-l1-connect.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。ゲームに せつぞくしたら、ターンを 1 かい おわらせるだけの プログラムだよ。',
     [`${C}koshien-l1-connect.step2`]:
@@ -358,30 +358,30 @@ export const jaHira = {
     [`${C}koshien-l1-connect.step3`]:
         '「プレイヤーめいを (player1) に して、ゲームサーバへ せつぞくする」を スクリプトエリアに おいて、その したに「ターンを しゅうりょうする」を つなごう。',
     [`${C}koshien-l1-connect.step4`]:
-        'パネルの みかたを おぼえよう。ログには、すべての こうどうと エラーが でるよ。「すべて」と「じぶん」で、ゲームの ほんとうの ようすと、じぶんの AI が しっている ことを きりかえられるよ。マスに マウスを おくと、ざひょうと なかみが でるよ。メニューの「スモウルビーこうしえん > れんしゅうせってい」で、マップ・あいての AI・ターンの かんかくを かえられるよ（この チャレンジは、マップ「そうげん」・あいての AI「ていし」・ターンの かんかく 1 びょう）。',
+        'みぎの れつの れんしゅうゲームの みかたを おぼえよう。ログには、すべての こうどうと エラーが でるよ。「すべて」と「じぶん」で、ゲームの ほんとうの ようすと、じぶんの AI が しっている ことを きりかえられるよ。マスに マウスを おくと、ざひょうと なかみが でるよ。メニューの「スモウルビーこうしえん > れんしゅうせってい」で、マップ・あいての AI・ターンの かんかくを かえられるよ（この チャレンジは、マップ「そうげん」・あいての AI「ていし」・ターンの かんかく 1 びょう）。',
     [`${C}koshien-l1-connect.step5`]:
-        'みどりのはたを おそう。せつぞくの ブロックの したが うごき、れんしゅうゲームの パネルの「ターン」が 1 から 2 に なるよ。とめる ときは ていしボタン。パネルにも みどりのはたと ていしボタンが あるよ。',
+        'みどりのはたを おそう。せつぞくの ブロックの したが うごき、れんしゅうゲームの「ターン」が 1 から 2 に なるよ。とめる ときは、みどりのはたの みぎの ていしボタンを おそう。',
     [`${C}koshien-l1-connect.debug1`]:
-        'パネルが みえない ときは、メニューの「スモウルビーこうしえん > れんしゅうゲームパネル」で ひらこう。',
+        'れんしゅうゲームが みえない ときは、みどりのはたの ならびに ある「れんしゅうゲームをだす」の ボタン（マスめの え）を おそう。メニューの「スモウルビーこうしえん > れんしゅうゲームをだす」でも だせるよ。',
     [`${C}koshien-l1-connect.debug2`]:
-        'ターンが すすまない ときは、「ターンを しゅうりょうする」が せつぞくの ブロックの したに くっついているかを たしかめ、パネルの ログに エラーが でていないかを みよう。',
+        'ターンが すすまない ときは、「ターンを しゅうりょうする」が せつぞくの ブロックの したに くっついているかを たしかめ、れんしゅうゲームの ログに エラーが でていないかを みよう。',
     [`${C}koshien-l1-walk.name`]: 'きまった みちを あるこう',
     [`${C}koshien-l1-walk.task`]:
         'じぶん（player1）は 3:2 に いて、ゴールは 8:9 だよ。みぎへ 8:2 まで、そこから したへ 8:9 まで、1 ターンに 1 マスずつ あるいて ゴールしよう。\nざひょうは「x:y」の かたちで かくよ',
     [`${C}koshien-l1-walk.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。「いどうする」と「ターンを しゅうりょうする」の くみを、ゴールまで ならべるよ。',
     [`${C}koshien-l1-walk.step2`]:
-        'パネルの ばんめんで、じぶんと ゴールの ばしょを みよう。マスに マウスを おくと「ざひょう x:y」が でるよ。みぎへ いくと x が 1 ふえ、したへ いくと y が 1 ふえるよ。',
+        'れんしゅうゲームの ばんめんで、じぶんと ゴールの ばしょを みよう。マスに マウスを おくと「ざひょう x:y」が でるよ。みぎへ いくと x が 1 ふえ、したへ いくと y が 1 ふえるよ。',
     [`${C}koshien-l1-walk.step3`]:
         '「ざひょう (4:2) に いどうする」は、となりの マスへの いどうの よやくだよ。「ターンを しゅうりょうする」で、はじめて うごくよ。いどうは 1 ターンに 1 かいだけ。',
     [`${C}koshien-l1-walk.step4`]:
-        'くみを みぎクリックで ふくせいして、ざひょうを かえよう。ゴールまで ぜんぶで 12 マス。どこまで かいたか、パネルの マスで たしかめながら すすめよう。',
+        'くみを みぎクリックで ふくせいして、ざひょうを かえよう。ゴールまで ぜんぶで 12 マス。どこまで かいたか、れんしゅうゲームの マスで たしかめながら すすめよう。',
     [`${C}koshien-l1-walk.step5`]:
         'みどりのはたで うごかそう。ゴールしたら「できた！」。とちゅうで とまったら、ログの さいごの ぎょうを みて、どの ざひょうで つまずいたかを さがそう。',
     [`${C}koshien-l1-walk.debug1`]:
         'ログに「いどうできない ざひょうです」が でたら、その ざひょうが となりの マスか、かべで ないかを、マスに マウスを おいて たしかめよう。',
     [`${C}koshien-l1-walk.debug2`]:
-        'うごきが はやくて おえない ときは、れんしゅうせっていで ターンの かんかくを ながく しよう。ログの「かくだい」で、ながい ログも よみやすく なるよ。',
+        'うごきが はやくて おえない ときは、れんしゅうせっていで ターンの かんかくを ながく しよう。れんしゅうゲームの「ひろいログ」を ON に すると、ながい ログも よみやすく なるよ。',
 
     'gui.lessons.lesson.koshien-l2.name': 'てで ゴールまで すすめよう',
     [`${C}koshien-l2-by-hand.name`]: 'てで ゴールまで すすめよう',
@@ -398,7 +398,7 @@ export const jaHira = {
     [`${C}koshien-l2-by-hand.step5`]:
         '1 ターンに できる こうどう（しらべる・いどうする）は 2 かいまで、いどうは 1 かいだけ。3 かいめを おすと、ログに なにが でるかを みよう。「ターンを しゅうりょうする」で かいすうが もどるよ。ゴールしたら「できた！」',
     [`${C}koshien-l2-by-hand.debug1`]:
-        'おしても なにも おきない ときは、みどりのはたを おして、パネルで ゲームが はじまっているかを たしかめよう。',
+        'おしても なにも おきない ときは、みどりのはたを おして、れんしゅうゲームで ゲームが はじまっているかを たしかめよう。',
     [`${C}koshien-l2-by-hand.debug2`]:
         'ログに エラーが でたら、こうどうの かいすうを つかいきっていないか、となりの マスかを たしかめよう。マスに マウスを おくと ざひょうが わかるよ。',
 
@@ -432,7 +432,7 @@ export const jaHira = {
     [`${C}koshien-l3-split.step4`]:
         'なかは、まえの チャレンジと おなじ「みぎどなりへ いどうする → ターンを しゅうりょうする」。したへ すすむ「まで くりかえす」は、3 ばんめの もじ（y）と くらべるよ。',
     [`${C}koshien-l3-split.step5`]:
-        'みどりのはたで うごかそう。ゴールしたら「できた！」。8:2 で みぎへ すすむのを やめて、したへ まがるかを パネルで みよう。',
+        'みどりのはたで うごかそう。ゴールしたら「できた！」。8:2 で みぎへ すすむのを やめて、したへ まがるかを れんしゅうゲームで みよう。',
     [`${C}koshien-l3-split.debug1`]:
         'とまらずに みぎへ すすみつづけたら、くらべて いる もじを たしかめよう。もじの ブロックを おすと、ふきだしで なかみが みえるよ。',
     [`${C}koshien-l3-split.debug2`]:
@@ -467,9 +467,9 @@ export const jaHira = {
     [`${C}koshien-l4-variable.step4`]:
         '「もし (x) < ((ゴール) の (xざひょう)) なら」x を 1 ずつ かえる、「でなければ」y を 1 ずつ かえる。その あと「ざひょう (x) (y) に いどうする」と「ターンを しゅうりょうする」。これを「(プレイヤー) の (ざひょう) = (ゴール)」まで くりかえそう。',
     [`${C}koshien-l4-variable.step5`]:
-        'みどりのはたで うごかそう。ステージの へんすうの モニターで、x と y が ふえて いくのを みよう。ゴールしたら「できた！」',
+        'みどりのはたで うごかそう。れんしゅうゲームの したの「スプライトとはいけいをみる」を おすと、ステージの へんすうの モニターで、x と y が ふえて いくのが みえるよ。ばんめんに もどす ときは、みどりのはたの ならびの 「れんしゅうゲームをだす」の ボタン（マスめの え）を おそう。ゴールしたら「できた！」',
     [`${C}koshien-l4-variable.debug1`]:
-        'へんすうの モニターの あたいと、パネルの じぶんの ざひょうが ずれて いたら、へんすうを おぼえる ブロックが「まで くりかえす」の なかの さいしょに あるかを たしかめよう。',
+        'へんすうの モニターの あたいと、れんしゅうゲームの じぶんの ざひょうが ずれて いたら、へんすうを おぼえる ブロックが「まで くりかえす」の なかの さいしょに あるかを たしかめよう。',
     [`${C}koshien-l4-variable.debug2`]:
         'ゴールの まえで とまったり、とおりすぎたり したら、「<」と「=」の むきと、くらべる あいて（xざひょうか yざひょうか）を みなおそう。',
 
@@ -480,7 +480,7 @@ export const jaHira = {
     [`${C}koshien-l5-route.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。みちを 1 かいだけ けいさんして、リストの さいしょから じゅんに たどるよ。',
     [`${C}koshien-l5-route.step2`]:
-        'リスト「さいたんけいろ」を つくり、「ゴールまでの さいたんけいろを リスト (さいたんけいろ) に ほぞんする」を おそう。ステージの リストの モニターに、ざひょうが ならぶよ。1 ばんめ（さいしょ）は いま いる マス、さいご（「(さいたんけいろ) の ながさ」ばんめ）は ゴールだよ。',
+        'リスト「さいたんけいろ」を つくり、「ゴールまでの さいたんけいろを リスト (さいたんけいろ) に ほぞんする」を おそう。ステージの リストの モニターに、ざひょうが ならぶよ（れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ）。1 ばんめ（さいしょ）は いま いる マス、さいご（「(さいたんけいろ) の ながさ」ばんめ）は ゴールだよ。',
     [`${C}koshien-l5-route.step3`]:
         '1 ばんめは いま いる マスなので、「(さいたんけいろ) の (1) ばんめを さくじょする」で けそう。すると、1 ばんめが となりの マスに なるよ。ヒントの えでは (0 + 1) と でるけど、1 の ことだよ。',
     [`${C}koshien-l5-route.step4`]:
@@ -517,7 +517,7 @@ export const jaHira = {
     [`${C}koshien-l7-nearest.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。まいターン、しらべる → アイテムを さがして リストに いれる → いちばん ちかい ものを えらぶ → そこまでの みちを つくって 1 マス すすむ → ターンを しゅうりょうする、を くりかえすよ。',
     [`${C}koshien-l7-nearest.step2`]:
-        'リスト「アイテム」を つくり、「はんいないの ちけい・アイテム (ちゅうしん ざひょう ((プレイヤー) の (ざひょう))、はんい (5)、ちけい・アイテム (abcde)) を リスト (アイテム) に ほぞんする」を つかおう。a〜e が かてんの アイテムだよ。おすと、じぶんの マップで みつかった アイテムの ざひょうが リストの モニターに ならぶよ。',
+        'リスト「アイテム」を つくり、「はんいないの ちけい・アイテム (ちゅうしん ざひょう ((プレイヤー) の (ざひょう))、はんい (5)、ちけい・アイテム (abcde)) を リスト (アイテム) に ほぞんする」を つかおう。a〜e が かてんの アイテムだよ。おすと、じぶんの マップで みつかった アイテムの ざひょうが リストの モニターに ならぶよ（れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ）。',
     [`${C}koshien-l7-nearest.step3`]:
         'アイテムまでの ちかさ（きょり）は、「((アイテム) の (ばんごう) ばんめ) の (xざひょう)」から じぶんの x を ひいた かずの ぜったいちと、y の さの ぜったいちを たした もの。ざひょうは もじれつなので、「の (xざひょう)」で かずに してから ひくよ。ヒントの えでは (ばんごう - 1 + 1) ばんめと でる ことが あるけど、ばんごう ばんめの ことだよ。',
     [`${C}koshien-l7-nearest.step4`]:
@@ -525,7 +525,7 @@ export const jaHira = {
     [`${C}koshien-l7-nearest.step5`]:
         'リスト「とおらないざひょう」を つくって、ずっとの まえで からに しておこう（つぎの レッスンで つかうよ）。「さいたんけいろ (してん ざひょう ((プレイヤー) の (ざひょう)) しゅうてん ざひょう (めざすざひょう) 、とおらないざひょう リスト (とおらないざひょう)) を リスト (さいたんけいろ) に ほぞんする」で みちを つくり、その 2 ばんめへ いどうしよう。',
     [`${C}koshien-l7-nearest.step6`]:
-        'みどりのはたで うごかそう。ゴールしたら「できた！」。パネルの スコアを、レッスン 6 の ときの スコアと くらべて みよう。',
+        'みどりのはたで うごかそう。ゴールしたら「できた！」。れんしゅうゲームの スコアを、レッスン 6 の ときの スコアと くらべて みよう。',
     [`${C}koshien-l7-nearest.debug1`]:
         'アイテムの ほうへ いかない ときは、へんすうの モニターで「めざすざひょう」と「いちばんちかいきょり」を みよう。「いちばんちかいきょり」を 100 に する ブロックが、くりかえしの まえに あるかを たしかめよう。',
     [`${C}koshien-l7-nearest.debug2`]:
@@ -538,13 +538,13 @@ export const jaHira = {
     [`${C}koshien-l8-avoid.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。まいターン、しらべる → げんてん アイテムを リストに あつめる → それを とおらない みちを つくる → 1 マス すすむ → ターンを しゅうりょうする、を くりかえすよ。',
     [`${C}koshien-l8-avoid.step2`]:
-        'チャレンジは せつぞくの ブロック だけで はじまるよ。まず、レッスン 6 と おなじ プログラム（しらべて ゴールへ）を つくって、「めいろ」で うごかして みよう。パネルの「すべて」で、とおった みちに げんてん アイテム（A〜D）が あるかを みよう。ログに、とった アイテムと てんが でるよ。',
+        'チャレンジは せつぞくの ブロック だけで はじまるよ。まず、レッスン 6 と おなじ プログラム（しらべて ゴールへ）を つくって、「めいろ」で うごかして みよう。れんしゅうゲームの「すべて」で、とおった みちに げんてん アイテム（A〜D）が あるかを みよう。ログに、とった アイテムと てんが でるよ。',
     [`${C}koshien-l8-avoid.step3`]:
         '「はんいないの ちけい・アイテム (ちゅうしん ざひょう (8:8)、はんい (17)、ちけい・アイテム (ABCD)) を リスト (とおらないざひょう) に ほぞんする」で、じぶんの マップ ぜんたいから げんてん アイテムの ざひょうを あつめよう。ちゅうしん 8:8・はんい 17 で、17×17 の マップ ぜんぶに なるよ。',
     [`${C}koshien-l8-avoid.step4`]:
         '「さいたんけいろ (してん ざひょう ((プレイヤー) の (ざひょう)) しゅうてん ざひょう ((ゴール) の (ざひょう)) 、とおらないざひょう リスト (とおらないざひょう)) を リスト (さいたんけいろ) に ほぞんする」で、げんてん アイテムの マスを かべと おなじに して みちを つくろう。その 2 ばんめへ いどうして、ターンを しゅうりょうするよ。',
     [`${C}koshien-l8-avoid.step5`]:
-        'みどりのはたで うごかそう。げんてん アイテムを よけて ゴールしたら「できた！」。「とおらないざひょう」の リストの モニターに、みつけた げんてん アイテムが ふえて いくのも みよう。',
+        'みどりのはたで うごかそう。げんてん アイテムを よけて ゴールしたら「できた！」。「とおらないざひょう」の リストの モニターに、みつけた げんてん アイテムが ふえて いくのも みよう。ステージの モニターは、れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ。',
     [`${C}koshien-l8-avoid.debug1`]:
         'げんてん アイテムを とって しまったら、「とおらないざひょう」の リストに、その ざひょうが はいって いたかを みよう。まだ しらべて いない マスの アイテムは、じぶんの マップに ないので あつめられないよ。しらべるのが、みちを つくるより さきかを たしかめよう。',
     [`${C}koshien-l8-avoid.debug2`]:
@@ -559,7 +559,7 @@ export const jaHira = {
     [`${C}koshien-l9-count.step2`]:
         'まず、レッスン 7 と おなじ プログラム（ちかい アイテムを とりながら）を つくって、「くら」で うごかして みよう。アイテムを とりつづけると、ゴールが 49 ターンめに なるよ。50 ターンで ゴールできないと -70 てん。ゴールの てんも 10 ターンごとに 10 てん へるよ。',
     [`${C}koshien-l9-count.step3`]:
-        'へんすう「ターン」を つくり、ずっとの まえで「(ターン) を (0) に する」、ずっとの なかの さいしょで「(ターン) を (1) ずつ かえる」に しよう。へんすうの モニターの かずと、パネルの「ターン」が あうかを みよう。',
+        'へんすう「ターン」を つくり、ずっとの まえで「(ターン) を (0) に する」、ずっとの なかの さいしょで「(ターン) を (1) ずつ かえる」に しよう。へんすうの モニターの かずと、れんしゅうゲームの「ターン」が あうかを みよう。ステージの モニターは、れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ。',
     [`${C}koshien-l9-count.step4`]:
         '「めざすざひょう」を まず ゴールに して、「もし (ターン) < (20) なら」の なかで だけ、ちかい アイテムを さがして「めざすざひょう」を かきかえよう。げんてん アイテムを あつめて、みちを つくるのは レッスン 8 と おなじ。',
     [`${C}koshien-l9-count.step5`]:
@@ -576,7 +576,7 @@ export const jaHira = {
     [`${C}koshien-l10-alternate.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。レッスン 9 と おなじ プログラムを つくり、その「しらべる」を、ターンが きすうか ぐうすうかで、しらべる ばしょを かえる「もし〜なら・でなければ」に するよ。',
     [`${C}koshien-l10-alternate.step2`]:
-        'パネルの「すべて」と「じぶん」を きりかえて みくらべよう。じぶんの マップは、しらべた ときの なかみの まま。あいてが とった アイテムが、「じぶん」では まだ のこって みえる ことが あるよ。しらべなおすと、ほんとうの ようすに なるよ。',
+        'れんしゅうゲームの「すべて」と「じぶん」を きりかえて みくらべよう。じぶんの マップは、しらべた ときの なかみの まま。あいてが とった アイテムが、「じぶん」では まだ のこって みえる ことが あるよ。しらべなおすと、ほんとうの ようすに なるよ。',
     [`${C}koshien-l10-alternate.step3`]:
         '「((ターン) を (2) で わった あまり) = (1)」なら きすうの ターンだよ。あまりの ブロックを おして、1 と 0 が かわりばんこに でるかを たしかめよう。',
     [`${C}koshien-l10-alternate.step4`]:
@@ -603,7 +603,7 @@ export const jaHira = {
     [`${C}koshien-l11-final.step5`]:
         'できたら、メニューの「スモウルビーこうしえん」の「AIをためす」で、ほんものの ゲームの がめんで うごかそう。「AIをほぞん」で .rb の ファイルに すると、ほんものの こうしえんに だせるよ。',
     [`${C}koshien-l11-final.debug1`]:
-        'うまく いかない ときは、1 ターンずつ みよう。れんしゅうせっていで ターンかんかくを ながく して、ログの「マップしゅとく」「いどう」と、へんすうと リストの モニターを、パネルの ばんめんと みくらべよう。',
+        'うまく いかない ときは、1 ターンずつ みよう。れんしゅうせっていで ターンかんかくを ながく して、ログの「マップしゅとく」「いどう」と、へんすうと リストの モニターを、れんしゅうゲームの ばんめんと みくらべよう。ステージの モニターは、れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ。',
     [`${C}koshien-l11-final.debug2`]:
         '「AIをためす」で うごかない ときは、みどりのはたの れんしゅうゲームでも とまらないかを さきに たしかめよう。ログに「エラーで AI を とめました」が でたら、その まえの エラーを よもう。ほんものの ゲームでも、そこで とまるよ。',
 };
@@ -646,7 +646,7 @@ export const en = {
     'gui.lessons.lesson.koshien-l1.name': 'Connect to the game',
     [`${C}koshien-l1-connect.name`]: 'Connect to the game',
     [`${C}koshien-l1-connect.task`]:
-        'Under "connect game server with the player name (player1)", attach "turn over" and run it with the green flag.\nThe practice game panel opens and the turn goes up by 1',
+        'Under "connect game server with the player name (player1)", attach "turn over" and run it with the green flag.\nIn the practice game in the right column, the turn goes up by 1',
     [`${C}koshien-l1-connect.step1`]:
         'Understand the task and the activity diagram. The program connects to the game and ends one turn.',
     [`${C}koshien-l1-connect.step2`]:
@@ -654,30 +654,30 @@ export const en = {
     [`${C}koshien-l1-connect.step3`]:
         'Put "connect game server with the player name (player1)" in the code area, and attach "turn over" under it.',
     [`${C}koshien-l1-connect.step4`]:
-        'Learn to read the panel. The log shows every action and error. "All" and "My AI" switch between the real game and what your AI knows. Put the mouse on a cell to see its coordinate and what is there. In the menu "Smalruby Koshien > Practice settings", you can change the map, the rival AI and the turn interval (this challenge uses the map "meadow", the rival AI "Stands still" and a turn interval of 1 second).',
+        'Learn to read the practice game in the right column. The log shows every action and error. "All" and "My AI" switch between the real game and what your AI knows. Put the mouse on a cell to see its coordinate and what is there. In the menu "Smalruby Koshien > Practice settings", you can change the map, the rival AI and the turn interval (this challenge uses the map "meadow", the rival AI "Stands still" and a turn interval of 1 second).',
     [`${C}koshien-l1-connect.step5`]:
-        'Click the green flag. The blocks under the connect block run, and "Turn" on the practice game panel goes from 1 to 2. Use the stop button to stop. The panel also has a green flag and a stop button.',
+        'Click the green flag. The blocks under the connect block run, and "Turn" in the practice game goes from 1 to 2. To stop, press the stop button to the right of the green flag.',
     [`${C}koshien-l1-connect.debug1`]:
-        'If you cannot see the panel, open it from the menu "Smalruby Koshien > Practice game panel".',
+        'If you cannot see the practice game, press the "Show the practice game" button (a picture of a grid) next to the green flag. The menu "Smalruby Koshien > Show the practice game" works too.',
     [`${C}koshien-l1-connect.debug2`]:
-        'If the turn does not go up, check that "turn over" is attached under the connect block, and look for errors in the log of the panel.',
+        'If the turn does not go up, check that "turn over" is attached under the connect block, and look for errors in the log of the practice game.',
     [`${C}koshien-l1-walk.name`]: 'Walk a fixed route',
     [`${C}koshien-l1-walk.task`]:
         'You (player1) are at 3:2 and the goal is at 8:9. Walk right to 8:2 and then down to 8:9, one cell per turn, and reach the goal.\nA coordinate is written like "x:y"',
     [`${C}koshien-l1-walk.step1`]:
         'Understand the task and the activity diagram. Line up pairs of "move to" and "turn over" until the goal.',
     [`${C}koshien-l1-walk.step2`]:
-        'Find yourself and the goal on the board of the panel. Put the mouse on a cell to see "coordinate x:y". Going right adds 1 to x, and going down adds 1 to y.',
+        'Find yourself and the goal on the board of the practice game. Put the mouse on a cell to see "coordinate x:y". Going right adds 1 to x, and going down adds 1 to y.',
     [`${C}koshien-l1-walk.step3`]:
         '"move to (4:2)" books a move to the next cell. You move only when "turn over" runs. You can move once per turn.',
     [`${C}koshien-l1-walk.step4`]:
-        'Duplicate the pair with a right click and change the coordinate. It is 12 cells to the goal. Check the cells on the panel as you go.',
+        'Duplicate the pair with a right click and change the coordinate. It is 12 cells to the goal. Check the cells on the board of the practice game as you go.',
     [`${C}koshien-l1-walk.step5`]:
         'Run it with the green flag. When you reach the goal, you are done! If it stops on the way, read the last line of the log and find the coordinate where it went wrong.',
     [`${C}koshien-l1-walk.debug1`]:
         'If the log says the coordinate cannot be moved to, put the mouse on that cell and check that it is next to you and is not a wall.',
     [`${C}koshien-l1-walk.debug2`]:
-        'If it moves too fast to follow, make the turn interval longer in the practice settings. "🔲 Expand" on the log makes a long log easier to read.',
+        'If it moves too fast to follow, make the turn interval longer in the practice settings. Turn on "Wide log" in the practice game to make a long log easier to read.',
 
     'gui.lessons.lesson.koshien-l2.name': 'Reach the goal by hand',
     [`${C}koshien-l2-by-hand.name`]: 'Reach the goal by hand',
@@ -694,7 +694,7 @@ export const en = {
     [`${C}koshien-l2-by-hand.step5`]:
         'You can do 2 actions (look around, move) per turn, and move only once. Click a third one and see what the log says. "turn over" gives the actions back. Reach the goal and you are done!',
     [`${C}koshien-l2-by-hand.debug1`]:
-        'If nothing happens when you click, click the green flag and check that the game has started on the panel.',
+        'If nothing happens when you click, click the green flag and check that the practice game has started.',
     [`${C}koshien-l2-by-hand.debug2`]:
         'If the log shows an error, check that you have actions left and that the cell is next to you. Put the mouse on a cell to see its coordinate.',
 
@@ -727,7 +727,7 @@ export const en = {
     [`${C}koshien-l3-split.step4`]:
         'Inside, move to the cell on the right and end the turn, as in the last challenge. The "repeat until" for going down compares with letter 3 (y).',
     [`${C}koshien-l3-split.step5`]:
-        'Click the green flag. When you reach the goal, you are done! Watch in the panel that the player stops going right at 8:2 and turns down.',
+        'Click the green flag. When you reach the goal, you are done! Watch in the practice game that the player stops going right at 8:2 and turns down.',
     [`${C}koshien-l3-split.debug1`]:
         'If the player keeps going right, check the letters you compare. Click a text block to see its value in a speech bubble.',
     [`${C}koshien-l3-split.debug2`]:
@@ -762,9 +762,9 @@ export const en = {
     [`${C}koshien-l4-variable.step4`]:
         '"if (x) < ((goal) of (x)) then" change x by 1, "else" change y by 1. Then "move to (position (x) (y))" and "turn over". Repeat this until "(player) of (position) = (goal)".',
     [`${C}koshien-l4-variable.step5`]:
-        'Click the green flag. Watch x and y grow in the variable monitors on the stage. When you reach the goal, you are done!',
+        'Click the green flag. Press "See the sprites and backdrops" under the practice game to watch x and y grow in the variable monitors on the stage. To go back to the board, press the "Show the practice game" button (a picture of a grid) next to the green flag. When you reach the goal, you are done!',
     [`${C}koshien-l4-variable.debug1`]:
-        'If the variable monitors and your position in the panel differ, check that the blocks that remember x and y come first inside "repeat until".',
+        'If the variable monitors and your position in the practice game differ, check that the blocks that remember x and y come first inside "repeat until".',
     [`${C}koshien-l4-variable.debug2`]:
         'If the player stops before the goal or goes past it, check the direction of "<" and "=" and what you compare (x or y).',
 
@@ -775,7 +775,7 @@ export const en = {
     [`${C}koshien-l5-route.step1`]:
         'Understand the task and the activity diagram. Find the route only once, then follow the list from the first item.',
     [`${C}koshien-l5-route.step2`]:
-        'Make the list "route" and click "store shortest goal path to list: (route)". The list monitor on the stage shows the coordinates. Item 1 (the first) is where you are; the last ("length of (route)") is the goal.',
+        'Make the list "route" and click "store shortest goal path to list: (route)". The list monitor on the stage shows the coordinates (press "See the sprites and backdrops" under the practice game to see it). Item 1 (the first) is where you are; the last ("length of (route)") is the goal.',
     [`${C}koshien-l5-route.step3`]:
         'Item 1 is where you are, so delete it with "delete (1) of (route)". Then item 1 is the next cell. The hint picture shows (0 + 1), which means 1.',
     [`${C}koshien-l5-route.step4`]:
@@ -812,7 +812,7 @@ export const en = {
     [`${C}koshien-l7-nearest.step1`]:
         'Understand the task and the activity diagram. Each turn: look around, put the items you find in a list, choose the nearest, find the route there and move 1 cell, end the turn.',
     [`${C}koshien-l7-nearest.step2`]:
-        'Make the list "items" and use "store terrain and items within range (center ((player) of (position)) range (5) terrain/items (abcde)) to list: (items)". a to e are the bonus items. Click it to see the coordinates of the items in your map in the list monitor.',
+        'Make the list "items" and use "store terrain and items within range (center ((player) of (position)) range (5) terrain/items (abcde)) to list: (items)". a to e are the bonus items. Click it to see the coordinates of the items in your map in the list monitor (press "See the sprites and backdrops" under the practice game to see it).',
     [`${C}koshien-l7-nearest.step3`]:
         'The distance to an item is the abs of "(item (number) of (items)) of (x)" minus your x, plus the abs of the y difference. A coordinate is text, so turn it into a number with "of (x)" before subtracting. The hint picture may show item (number - 1 + 1), which means item number.',
     [`${C}koshien-l7-nearest.step4`]:
@@ -820,7 +820,7 @@ export const en = {
     [`${C}koshien-l7-nearest.step5`]:
         'Make the list "avoid" and empty it before "forever" (you use it in the next lesson). Find the route with "store shortest path (begin ((player) of (position)) end x: (target) except list: (avoid)) to list: (route)" and move to its item 2.',
     [`${C}koshien-l7-nearest.step6`]:
-        'Click the green flag. When you reach the goal, you are done! Compare the score in the panel with your score in lesson 6.',
+        'Click the green flag. When you reach the goal, you are done! Compare the score in the practice game with your score in lesson 6.',
     [`${C}koshien-l7-nearest.debug1`]:
         'If the player does not head for an item, watch "target" and "best" in the variable monitors. Check that setting "best" to 100 comes before the repeat.',
     [`${C}koshien-l7-nearest.debug2`]:
@@ -833,13 +833,13 @@ export const en = {
     [`${C}koshien-l8-avoid.step1`]:
         'Understand the task and the activity diagram. Each turn: look around, collect the penalty items in a list, find a route that avoids them, move 1 cell, end the turn.',
     [`${C}koshien-l8-avoid.step2`]:
-        'The challenge starts with the connect block only. First make the same program as in lesson 6 (look around to the goal) and run it on "maze". In "All" of the panel, see whether a penalty item (A to D) lies on the way. The log shows the items you picked up and the points.',
+        'The challenge starts with the connect block only. First make the same program as in lesson 6 (look around to the goal) and run it on "maze". In "All" of the practice game, see whether a penalty item (A to D) lies on the way. The log shows the items you picked up and the points.',
     [`${C}koshien-l8-avoid.step3`]:
         'Collect the penalty items of your whole map with "store terrain and items within range (center (8:8) range (17) terrain/items (ABCD)) to list: (avoid)". Center 8:8 and range 17 cover the whole 17×17 map.',
     [`${C}koshien-l8-avoid.step4`]:
         'Find the route with "store shortest path (begin ((player) of (position)) end x: ((goal) of (position)) except list: (avoid)) to list: (route)". The penalty item cells count as walls. Move to item 2 and end the turn.',
     [`${C}koshien-l8-avoid.step5`]:
-        'Click the green flag. When you reach the goal avoiding the penalty items, you are done! Watch the penalty items you find grow in the "avoid" list monitor.',
+        'Click the green flag. When you reach the goal avoiding the penalty items, you are done! Watch the penalty items you find grow in the "avoid" list monitor. To see the monitors on the stage, press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-l8-avoid.debug1`]:
         'If you picked up a penalty item, check whether its coordinate was in the "avoid" list. Items in cells you have not looked at are not in your map, so they cannot be collected. Check that you look around before finding the route.',
     [`${C}koshien-l8-avoid.debug2`]:
@@ -854,7 +854,7 @@ export const en = {
     [`${C}koshien-l9-count.step2`]:
         'First make the same program as in lesson 7 (pick up near items) and run it on "vault". If you keep picking up items, you reach the goal only on turn 49. If you cannot reach the goal in 50 turns, you lose 70 points. The goal points also go down by 10 every 10 turns.',
     [`${C}koshien-l9-count.step3`]:
-        'Make the variable "turn". Before "forever", "set (turn) to (0)"; first inside "forever", "change (turn) by (1)". Check that the variable monitor matches the turn in the panel.',
+        'Make the variable "turn". Before "forever", "set (turn) to (0)"; first inside "forever", "change (turn) by (1)". Check that the variable monitor matches the turn in the practice game. To see the monitors on the stage, press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-l9-count.step4`]:
         'First set "target" to the goal, and look for near items and set "target" only inside "if (turn) < (20) then". Collecting the penalty items and finding the route are the same as in lesson 8.',
     [`${C}koshien-l9-count.step5`]:
@@ -871,7 +871,7 @@ export const en = {
     [`${C}koshien-l10-alternate.step1`]:
         'Understand the task and the activity diagram. Make the same program as in lesson 9, and change its "look around" into an "if then else" that chooses where to look by whether the turn is odd or even.',
     [`${C}koshien-l10-alternate.step2`]:
-        'Switch between "All" and "My AI" in the panel and compare them. Your map keeps what you saw when you looked. An item the rival picked up may still be shown in "My AI". Looking again shows the real state.',
+        'Switch between "All" and "My AI" in the practice game and compare them. Your map keeps what you saw when you looked. An item the rival picked up may still be shown in "My AI". Looking again shows the real state.',
     [`${C}koshien-l10-alternate.step3`]:
         'When "((turn) mod (2)) = (1)", the turn is odd. Click the mod block and check that 1 and 0 take turns.',
     [`${C}koshien-l10-alternate.step4`]:
@@ -898,7 +898,7 @@ export const en = {
     [`${C}koshien-l11-final.step5`]:
         'When it works, run it in the real game screen with "Test AI" in the "Smalruby Koshien" menu. "Save AI" makes it an .rb file you can enter in the real Koshien.',
     [`${C}koshien-l11-final.debug1`]:
-        'When it does not work, watch one turn at a time. Make the turn interval longer in the practice settings, and compare the map and move entries in the log and the variable and list monitors with the board in the panel.',
+        'When it does not work, watch one turn at a time. Make the turn interval longer in the practice settings, and compare the map and move entries in the log and the variable and list monitors with the board of the practice game. To see the monitors on the stage, press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-l11-final.debug2`]:
         'If "Test AI" does not work, first check that the practice game with the green flag does not stop. If the log says the AI was stopped by an error, read the error before it. The real game stops there too.',
 };
