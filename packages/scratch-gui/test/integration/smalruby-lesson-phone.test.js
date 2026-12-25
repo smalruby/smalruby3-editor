@@ -21,6 +21,8 @@ const PORTRAIT = [
     [414, 896],
 ];
 const SCREENS = [...PORTRAIT, [568, 320], [667, 375], [743, 900], [844, 390]];
+// 横向きのスマホで、ブラウザのアドレスバーが出ているとき
+const LOW_SCREEN = [568, 232];
 
 let driver;
 
@@ -293,7 +295,7 @@ describe('a challenge on a phone (#4936)', () => {
         await openEditor(locale);
         await driver.executeScript(`window.smalruby.startChallenge('chat-l1-sequence');`);
         await findByXpath(byTestId('lesson-readiness-offer'));
-        for (const [width, height] of SCREENS) {
+        for (const [width, height] of [...SCREENS, LOW_SCREEN]) {
             const screen = `${width}x${height}`;
             await setScreen(width, height);
             await driver.sleep(300);

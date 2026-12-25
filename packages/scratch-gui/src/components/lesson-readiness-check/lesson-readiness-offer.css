@@ -14,6 +14,8 @@
     z-index: $z-index-lesson-readiness-offer;
     box-sizing: border-box;
     width: min(26rem, calc(100vw - 2rem));
+    /* 高さの上限は、スマホのときだけ付く（readiness-placement.js） */
+    overflow-y: auto;
     padding: 1rem 1.25rem;
     border: 2px solid $motion-primary;
     border-radius: 0.75rem;

@@ -106,12 +106,14 @@ describe('without the side rail', () => {
         const inject = jest.fn(() => {
             throw new Error('no workspace in jsdom');
         });
-        const { getByTestId } = renderCheck({
+        const { getByTestId, unmount } = renderCheck({
             blocksXmls: ['<xml></xml>'],
             scratchBlocks: { getMainWorkspace: () => null, inject, Theme: jest.fn() },
         });
         expect(getByTestId('lesson-readiness-check').style.left).toBe('560px');
         expect(inject).toHaveBeenCalledTimes(1);
+        // コードエリアを消すと測り直すので、先に外す
+        unmount();
     });
 });
 

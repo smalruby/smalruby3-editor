@@ -50,15 +50,18 @@ export const readinessCheckPlace = ({ codeArea, viewport }) => {
 
 /**
  * 「先にじゅんびチェックをする？」を置く場所: スマホでは、使える範囲の真ん中で、課題バーのすぐ下。CSS の既定は縦の
- * 真ん中を画面の 30% にそろえるので、横向きの低い画面では上の端が画面の外に出る。
- * @param {{left: number, top: number, width: number}} viewport - 使える画面（hintViewport）。
- * @returns {?{left: number, width: number, top: number, transform: string}} style。CSS の既定でよければ null。
+ * 真ん中を画面の 30% にそろえるので、横向きの低い画面では上の端が画面の外に出る。下の端も画面の中に収め、入りきらない
+ * 分は中を縦にスクロールする（アドレスバーが出た横向きの iPhone SE は、高さが 230px ほどしかない）。
+ * @param {{left: number, top: number, width: number, height: number}} viewport - 使える画面（hintViewport）。
+ * @returns {?{left: number, width: number, top: number, maxHeight: number, transform: string}} style。CSS の既定でよければ
+ *   null。
  */
 export const readinessOfferPlace = (viewport) =>
     viewport.left > 0
         ? {
               ...fitRightOfRail(viewport, OFFER_MAX_WIDTH, null),
               top: viewport.top + GAP,
+              maxHeight: viewport.height - viewport.top - 2 * GAP,
               transform: 'translateX(-50%)',
           }
         : null;
