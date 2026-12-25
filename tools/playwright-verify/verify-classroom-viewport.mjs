@@ -52,6 +52,7 @@ const DOC_SHOT_NAMES = {
     'student-status-submitted': ['0305-student-submitted.png'],
     'student-status-reload': ['0335-student-welcome-reload.png'],
     'student-status-leave': ['0336-student-welcome-leave-confirm.png'],
+    'student-status-replace': ['0387-student-replace-confirm.png'],
     'student-status-continue-submission': ['0345-student-welcome-continue-submission.png'],
     'student-status-start-starter': ['0337-student-welcome-start-starter.png'],
     'student-status-lesson-in-progress': ['0320-student-status-lesson.png'],
@@ -239,7 +240,8 @@ const studentPage = async ({ storage = {}, routes, locale = LOCALE } = {}) => {
         if (window.sessionStorage.getItem('__seeded')) return;
         window.sessionStorage.setItem('__seeded', '1');
         for (const [k, v] of Object.entries(s)) window.localStorage.setItem(k, JSON.stringify(v));
-    }, storage);
+        // 「クラス」のメニューは、クラスを使ったことのある端末にだけ出る（docs/design-system/textbook-layout.md）
+    }, { 'smalruby:classroomUsed': true, ...storage });
     await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}`, { waitUntil: 'load' });
     // PC はメニューバーの「クラス」、スマホ (MobileGui) はサイドレール ☰ のドロワーから開く。
     await page
@@ -616,6 +618,18 @@ for (const [label, continuable, shots] of [
         shot: 'student-assignment-last',
         primary: '[data-testid="classroom-start-other-keep"]',
     });
+    // 保存していない変更があるとき、作品を置きかえる前の確認が始め方の代わりに出る (#4659)
+    await page.waitForFunction(() => window.smalruby && window.smalruby.vm, { timeout: 30000 });
+    await page.evaluate(() => window.smalruby.vm.emit('PROJECT_CHANGED'));
+    await page.locator('[data-testid="classroom-start-other-starter"], [data-testid="classroom-start-main"]').first().click();
+    await page.locator('[data-testid="classroom-replace-confirm"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-assignment (last page: replace confirm)',
+        shot: 'student-assignment-replace',
+        primary: '[data-testid="classroom-replace-confirm-confirm"]',
+    });
     await ctx.close();
 }
 
@@ -707,6 +721,18 @@ const routeWelcomeBack = (submission) => async (p) => {
         shot: 'student-status-reload',
         primary: '[data-testid="classroom-leave"]',
     });
+    // 保存していない変更があるとき、作品を置きかえる前の確認がボタンの並びの代わりに出る (#4659)
+    await page.evaluate(() => window.smalruby.vm.emit('PROJECT_CHANGED'));
+    await page.locator('[data-testid="classroom-status-reload-starter"]').click();
+    await page.locator('[data-testid="classroom-replace-confirm"]').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: 'student-status (welcome back: replace confirm)',
+        shot: 'student-status-replace',
+        primary: '[data-testid="classroom-replace-confirm-confirm"]',
+    });
+    await page.locator('[data-testid="classroom-replace-confirm-cancel"]').click();
     await page.locator('[data-testid="classroom-leave"]').click();
     await page.locator('[data-testid="classroom-leave-dialog"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(300);

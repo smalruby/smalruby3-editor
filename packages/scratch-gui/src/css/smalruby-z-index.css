@@ -74,10 +74,13 @@ $z-index-mobile-drawer-backdrop: 9500;
 /* ドロワー。幕の上 */
 $z-index-mobile-drawer: 9501;
 /* react-modal（スプライトの一覧から開く画面など）の幕。ドロワーの上。
-   PC・iPad では上流の 510 のままにして、アラートとトーストがモーダルの上に出るようにする */
+   PC・iPad では上流の 510 のままにして、アラートとトーストがモーダルの上に出るようにする
+   （スマホのアラートは $z-index-mobile-alerts で上げる） */
 $z-index-mobile-react-modal-overlay: 9999;
 /* 共有の Modal の幕とウェルカム。react-modal の幕の上。モーダルのあいだはサイドレールを押せない */
 $z-index-mobile-modal-overlay: 10000;
+/* アラート。スマホではモーダルの幕が 10000 なので、PC と同じくモーダルの上に出るように上げる */
+$z-index-mobile-alerts: 10050;
 /* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
 $z-index-mobile-orientation-gate: $z-index-mobile-modal-overlay;
 

@@ -251,6 +251,7 @@ class GoogleDriveAPI {
                 if (this.pickerCallback) {
                     this.pickerCallback({
                         error: 'Invalid file type. Please select a .sb3 file.',
+                        invalidFile: true,
                     });
                 }
                 return;
