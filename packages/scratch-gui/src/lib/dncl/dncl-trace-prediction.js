@@ -9,17 +9,18 @@
 // of the `もし` in a loop, and what is shown. The rows are the start row, one row each time the
 // loop goes round (as many as a loop with numbers goes round, else 3 the learner can add to) and
 // the end row; without a loop, a row for each line the learner thinks changes a value. Nested loops
-// with numbers have the rows of the trace table (`1-1`, `1-2`, ...); the others start with 3 rows
-// that stand for the times round of the run in their order.
+// and loops one after another with numbers have the rows of the trace table (`1-1`, `1-2`, ...; `1`,
+// `2`, `1`, `2`); the others start with 3 rows that stand for the times round of the run in their order.
 import { parse } from '@smalruby/ja-notation';
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const MAX_INITIAL_ROUNDS = 20;
 const INITIAL_ROWS = 3;
-// Nested loops: the most rows worked out before the run (the trace table has as many at most), and
-// the most times round looked at for them (an inner loop that never goes round makes no row).
-const MAX_NESTED_ROWS = 500;
-const MAX_NESTED_ROUNDS = 10000;
+// Nested loops and loops one after another: the most rows worked out before the run (the trace
+// table has as many at most), and the most times round looked at for them (an inner loop that never
+// goes round makes no row).
+const MAX_KNOWN_ROWS = 500;
+const MAX_KNOWN_ROUNDS = 10000;
 
 /**
  * A line of the program without its rules (`｜`, `⎿`) and the spaces before it.
@@ -73,7 +74,7 @@ const numberOfNode = (node) => {
 };
 
 /**
- * A nested loop whose times round are known before the run.
+ * A loop whose times round are known before the run, with the loops in it.
  * @param {object} s - The loop of the JaAST.
  * @param {Array<string>} names - The loop variables around it.
  * @returns {?object} `{name, start, end, step, body}` (`body`: the loops in it, and `null` for the
@@ -111,40 +112,102 @@ const namesSetBy = (s) => [...(s.targets || []), s.target].filter((t) => t && t.
 
 const loopNamesOf = (loop) => [loop.name, ...loop.body.filter(Boolean).flatMap(loopNamesOf)];
 
-/**
- * Whether lines the loops do not show change how the run goes round: a line that sets a loop
- * variable (the times round are not the ones of the header), or a function with a loop of its own
- * (its times round are rows too when it is called).
- * @param {object} program - The JaAST.
- * @param {object} first - The nested loops in it.
- * @param {object} loop - The same loops (`knownLoop`).
- * @returns {boolean} True when the rows cannot be told before the run.
- */
-const isChangedInside = (program, first, loop) => {
+// Whether a line in a loop sets a loop variable: the times round are not the ones of the header.
+const setsLoopVariable = (first, loop) => {
     const names = loopNamesOf(loop);
-    if (findStatement(first.body, (s) => namesSetBy(s).some((name) => names.includes(name)))) return true;
-    return program.body.some(
-        (s) => s.type === 'FunctionDef' && hasLoop(s.body) && !findStatement(s.body, (one) => one === first),
-    );
+    return findStatement(first.body, (s) => namesSetBy(s).some((name) => names.includes(name))) !== null;
 };
 
 /**
- * The times round of nested loops, as the trace table of the run numbers its rows
- * (`dnclTraceTable`): a row each time an inner loop goes round (`1-2`), and a row of the outer loop
- * (`1`) for its own lines before, between and after its inner loops.
- * @param {object} loop - The outer loop (`knownLoop`).
- * @returns {?Array<{text: string, given: object}>} The rows (`given`: the loop variables by name),
- *     or null when there is too much to look at.
+ * The names of the functions a part of the JaAST calls, once for each place they are called.
+ * @param {*} node - The part: a node, a list of nodes or a value in a node.
+ * @returns {Array<string>} The names (a statement that is only a name can be a call too).
  */
-const nestedRowsOf = (loop) => {
+const callsIn = (node) => {
+    if (!node || typeof node !== 'object') return [];
+    const inside = Object.values(node).flatMap(callsIn);
+    if (node.type === 'Call') return [node.name, ...inside];
+    if (node.type === 'ExpressionStatement' && node.expression.type === 'Name') return [node.expression.name];
+    return inside;
+};
+
+// The loops of the statements that are in no other loop.
+const outerLoopsOf = (body) => body.flatMap((s) => (isLoop(s) ? [s] : bodiesOf(s).flatMap(outerLoopsOf)));
+
+/**
+ * The statements whose loops make the rows of the run: the ones of the program or, when only a
+ * function it calls once has a loop, the ones of that function.
+ * @param {object} program - The JaAST.
+ * @returns {?Array<object>} The statements, or null when the times round of a function come among
+ *     the others and the rows cannot be told before the run.
+ */
+const statementsWithLoops = (program) => {
+    const functions = new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
+    const main = program.body.filter((s) => s.type !== 'FunctionDef');
+    const calls = callsIn(main);
+    // The functions called by a function that is called are looked at too, each of them once.
+    const called = new Set();
+    for (let i = 0; i < calls.length; i++) {
+        if (!functions.has(calls[i]) || called.has(calls[i])) continue;
+        called.add(calls[i]);
+        calls.push(...callsIn(functions.get(calls[i]).body));
+    }
+    const looping = [...called].filter((name) => hasLoop(functions.get(name).body));
+    if (looping.length === 0) {
+        if (hasLoop(main)) return main;
+        // Only functions that are never called have a loop.
+        const unused = [...functions.values()].find((s) => hasLoop(s.body));
+        return unused ? unused.body : main;
+    }
+    if (hasLoop(main) || looping.length > 1) return null;
+    return calls.filter((name) => name === looping[0]).length === 1 ? functions.get(looping[0]).body : null;
+};
+
+/**
+ * The loops of the statements, one after another, when their times round are known before the run.
+ * @param {Array<object>} body - The statements (more than one of them has a loop).
+ * @returns {?Array<?object>} The loops (`knownLoop`), with `null` for the lines between two of them,
+ *     or null when the times of one are not known.
+ */
+const knownSequence = (body) => {
+    const sequence = [];
+    const statements = body.filter((s) => s.type !== 'Comment');
+    const last = statements.map(isLoop).lastIndexOf(true);
+    for (const [index, s] of statements.entries()) {
+        if (isLoop(s)) {
+            const loop = knownLoop(s);
+            if (!loop || setsLoopVariable(s, loop)) return null;
+            sequence.push(loop);
+            continue;
+        }
+        if (bodiesOf(s).some(hasLoop)) return null;
+        // The lines before the first loop are the start row, the ones after the last the end row.
+        if (index > last) continue;
+        if (findStatement([s], (one) => one.type === 'Return')) return null;
+        if (sequence.length > 0 && sequence[sequence.length - 1] !== null) sequence.push(null);
+    }
+    return sequence;
+};
+
+/**
+ * The times round of loops, as the trace table of the run numbers its rows (`dnclTraceTable`): a
+ * row each time an inner loop goes round (`1-2`), a row of the outer loop (`1`) for its own lines
+ * before, between and after its inner loops, and an end row for the lines between two loops that
+ * are one after another.
+ * @param {Array<?object>} sequence - The loops (`knownSequence`).
+ * @returns {?Array<{kind: string, text: ?string, given: object}>} The rows between the start row and
+ *     the last end row (`given`: the loop variables by name), or null when there is too much to look at.
+ */
+const loopRowsOf = (sequence) => {
     const rows = [];
     let rounds = 0;
-    const isFull = () => rows.length >= MAX_NESTED_ROWS || rounds >= MAX_NESTED_ROUNDS;
+    const isFull = () => rows.length >= MAX_KNOWN_ROWS || rounds >= MAX_KNOWN_ROUNDS;
     const goRound = (one, label, given) => {
         const times = timesRound(one);
         for (let i = 0; i < times && !isFull(); i++) {
             rounds++;
             const row = {
+                kind: 'iteration',
                 text: [...label, i + 1].join('-'),
                 given: { ...given, [one.name]: String(one.start + i * one.step) },
             };
@@ -154,22 +217,49 @@ const nestedRowsOf = (loop) => {
             }
         }
     };
-    goRound(loop, [], {});
-    return rounds >= MAX_NESTED_ROUNDS && rows.length < MAX_NESTED_ROWS ? null : rows;
+    for (const loop of sequence) {
+        if (isFull()) break;
+        if (loop === null) rows.push({ kind: 'end', text: null, given: {} });
+        else goRound(loop, [], {});
+    }
+    return rounds >= MAX_KNOWN_ROUNDS && rows.length < MAX_KNOWN_ROWS ? null : rows;
 };
 
 /**
- * The nested loops of the program: its first loop, when it has another loop in it.
+ * The loops of the program, read from its JaAST.
  * @param {Array<string>} lines - The Japanese lines of the program.
- * @returns {?{rows: ?Array<object>}} The rows (`nestedRowsOf`; null when they are not known before
- *     the run), or null when the first loop has no loop in it or the program cannot be read.
+ * @returns {?{loop: ?object, planned: ?{rows: ?Array<object>}}} `loop` is the only loop of the
+ *     program, when it is a counting loop whose rows are its times round. `planned` is set for the
+ *     others: nested loops, loops one after another, a loop that sets its loop variable and
+ *     functions with a loop; its `rows` are the ones of `loopRowsOf`, null when they are not known
+ *     before the run. Null when the program cannot be read or has no loop.
  */
-const nestedOf = (lines) => {
+const loopsOf = (lines) => {
     const { program } = parse(lines.join('\n'));
-    const first = program ? findStatement(program.body, isLoop) : null;
-    if (!first || !hasLoop(first.body)) return null;
-    const loop = knownLoop(first);
-    return { rows: loop && !isChangedInside(program, first, loop) ? nestedRowsOf(loop) : null };
+    if (!program || !hasLoop(program.body)) return null;
+    const unknown = { loop: null, planned: { rows: null } };
+    const body = statementsWithLoops(program);
+    if (!body) return unknown;
+    const outer = outerLoopsOf(body);
+    if (outer.length > 1) {
+        const sequence = knownSequence(body);
+        return sequence ? { loop: null, planned: { rows: loopRowsOf(sequence) } } : unknown;
+    }
+    const [first] = outer;
+    if (hasLoop(first.body)) {
+        const loop = knownLoop(first);
+        if (!loop || setsLoopVariable(first, loop)) return unknown;
+        return { loop: null, planned: { rows: loopRowsOf([loop]) } };
+    }
+    if (first.type !== 'For') return { loop: null, planned: null };
+    const step = numberOfNode(first.step);
+    const loop = {
+        name: first.variable.name,
+        start: numberOfNode(first.from),
+        end: numberOfNode(first.to),
+        step: step === null || first.direction === 'up' ? step : -step,
+    };
+    return setsLoopVariable(first, { ...loop, body: [] }) ? unknown : { loop, planned: null };
 };
 
 /**
@@ -178,10 +268,10 @@ const nestedOf = (lines) => {
  * @param {object} [options] - The options.
  * @param {string} [options.fill] - What the learner fills: `all` (the whole table, the default) or
  *     `output` (only what is shown, as the "predict before you run" questions of the junior high school).
- * @returns {{mode: string, fill: string, columns: Array<object>, loop: ?object, nested: ?object}} `mode` is `iteration`
- *     or `line` as in `dnclTraceTable`. A column is `{key, kind, name}`. `loop` is the first counting
+ * @returns {{mode: string, fill: string, columns: Array<object>, loop: ?object, planned: ?object}} `mode` is `iteration`
+ *     or `line` as in `dnclTraceTable`. A column is `{key, kind, name}`. `loop` is the counting
  *     loop `{name, start, end, step}` (the numbers are null when they are not written as numbers).
- *     `nested` is set for nested loops (`nestedOf`).
+ *     `planned` is set when the rows are not only the times round of one loop (`loopsOf`).
  */
 const predictionShape = (lines, { fill = 'all' } = {}) => {
     const words = (lines || []).map(wordsOf);
@@ -220,16 +310,17 @@ const predictionShape = (lines, { fill = 'all' } = {}) => {
         if (assign) addTo(variables, assign[1]);
     });
     const mode = firstLoop >= 0 ? 'iteration' : 'line';
-    const nested = mode === 'iteration' ? nestedOf(lines) : null;
+    // A program that cannot be read (it is being written) has the rows of its first counting loop.
+    const loops = mode === 'iteration' ? loopsOf(lines) : null;
+    const rowsFrom = loops || { loop, planned: null };
     const label = { key: 'label', kind: 'label', name: null };
     const output = { key: 'output', kind: 'output', name: null };
-    if (fill === 'output') return { mode, fill, columns: [label, output], loop, nested };
+    if (fill === 'output') return { mode, fill, columns: [label, output], ...rowsFrom };
     const names = [...loopVariables, ...variables.filter((name) => !loopVariables.includes(name))];
     return {
         mode,
         fill,
-        loop,
-        nested,
+        ...rowsFrom,
         columns: [
             label,
             ...names.map((name) => ({ key: `var:${name}`, kind: 'variable', name })),
@@ -260,26 +351,28 @@ const roundsOf = (loop) => {
  * @returns {number} The rows: the ones of the run when they are known and not too many, else 3.
  */
 const initialRoundsOf = (shape) => {
-    const { loop, nested } = shape;
-    if (!nested) return roundsOf(loop) ?? INITIAL_ROWS;
-    return nested.rows && nested.rows.length <= MAX_INITIAL_ROUNDS ? nested.rows.length : INITIAL_ROWS;
+    const { loop, planned } = shape;
+    if (!planned) return roundsOf(loop) ?? INITIAL_ROWS;
+    return planned.rows && planned.rows.length <= MAX_INITIAL_ROUNDS ? planned.rows.length : INITIAL_ROWS;
 };
 
 /**
  * The row of a time round.
  * @param {object} shape - The shape.
  * @param {number} index - Which one, from 0.
- * @returns {object} The row. Nested loops with numbers also give the values of their loop variables
- *     (`given`); a row after their last one goes on with its number (`2-2`, then `2-3`).
+ * @returns {object} The row. The rows known before the run (`planned`) also give the values of their
+ *     loop variables (`given`), and can be the end row of the lines between two loops; a row after
+ *     their last one goes on with its number (`2-2`, then `2-3`).
  */
 const iterationRow = (shape, index) => {
-    const { nested } = shape;
-    const row = (text) => ({ label: { kind: 'iteration', text }, cells: {} });
-    if (!nested || !nested.rows) return row(String(index + 1));
-    const known = nested.rows[index];
-    if (known) return { ...row(known.text), given: known.given };
-    const last = nested.rows.length > 0 ? nested.rows[nested.rows.length - 1].text.split('-') : ['1', '0'];
-    const over = index - nested.rows.length + 1;
+    const { planned } = shape;
+    const row = (text, kind = 'iteration') => ({ label: { kind, text }, cells: {} });
+    if (!planned || !planned.rows) return row(String(index + 1));
+    const known = planned.rows[index];
+    if (known) return { ...row(known.text, known.kind), given: known.given };
+    const lastRow = planned.rows[planned.rows.length - 1];
+    const last = lastRow && lastRow.text ? lastRow.text.split('-') : ['0'];
+    const over = index - planned.rows.length + 1;
     return row([...last.slice(0, -1), Number(last[last.length - 1]) + over].join('-'));
 };
 
@@ -307,26 +400,24 @@ const initialPredictionRows = (shape) => {
  */
 const addPredictionRow = (shape, rows) => {
     if (shape.mode !== 'iteration') return [...rows, { label: { kind: 'line', text: '' }, cells: {} }];
-    const rounds = rows.filter((row) => row.label.kind === 'iteration').length;
-    const at = rows.findIndex((row) => row.label.kind === 'end');
-    const next = iterationRow(shape, rounds);
-    return at < 0 ? [...rows, next] : [...rows.slice(0, at), next, ...rows.slice(at)];
+    // Between the start row and the last end row (the lines between two loops have an end row too).
+    const at = rows.length - 1;
+    return [...rows.slice(0, at), iterationRow(shape, at - 1), ...rows.slice(at)];
 };
 
 /**
- * One row less: the last time round, or the last line. One is left, except for a loop that never
+ * One row less: the last one before the end row, or the last line. One is left, except for a loop that never
  * goes round, whose table has none.
  * @param {object} shape - The shape.
  * @param {Array<object>} rows - The rows.
  * @returns {Array<object>} The new rows.
  */
 const removePredictionRow = (shape, rows) => {
-    const kind = shape.mode === 'iteration' ? 'iteration' : 'line';
-    const indexes = rows.map((row, index) => (row.label.kind === kind ? index : -1)).filter((index) => index >= 0);
-    const least = shape.mode === 'iteration' && initialRoundsOf(shape) === 0 ? 0 : 1;
-    if (indexes.length <= least) return rows;
-    const last = indexes[indexes.length - 1];
-    return rows.filter((_, index) => index !== last);
+    if (shape.mode !== 'iteration') return rows.length > 1 ? rows.slice(0, -1) : rows;
+    const least = initialRoundsOf(shape) === 0 ? 0 : 1;
+    // Without the start and the end row.
+    if (rows.length - 2 <= least) return rows;
+    return [...rows.slice(0, -2), rows[rows.length - 1]];
 };
 
 /**
@@ -338,7 +429,7 @@ const removePredictionRow = (shape, rows) => {
  * @returns {?string} The value, or null when the learner fills it.
  */
 const givenValue = (shape, row, column) => {
-    if (shape.nested) {
+    if (shape.planned) {
         return (column.kind === 'variable' && row.given && row.given[column.name]) || null;
     }
     const loop = shape.loop;
@@ -375,19 +466,21 @@ const endRowOf = (table) => {
     return { label: { kind: 'end', text: null }, line: null, cells };
 };
 
-// The row of the run a row of the prediction is compared with. The rows of a loop have the same
-// label; nested loops can have two rows of the outer loop with one label (`1`, before and after the
-// inner loop), found in their order. Nested loops whose rows are not known before the run have
-// their times round compared in the order of the run, whatever their numbers are.
+// The row of the run a row of the prediction is compared with. The last end row is the end of the
+// run. The others with one label (`1` before and after an inner loop, the times round and the end
+// rows of loops one after another) are found in their order. When the rows are not known before the
+// run, the times round are compared in the order of the run, whatever their numbers are.
 const actualRowOf = (shape, table, rows, index) => {
     if (!table) return null;
     if (shape.mode !== 'iteration' || table.mode !== 'iteration') return table.rows[index] || null;
     const { kind, text } = rows[index].label;
-    const inOrder = kind === 'iteration' && shape.nested && !shape.nested.rows;
+    if (kind === 'end' && index === rows.length - 1) {
+        const last = table.rows[table.rows.length - 1];
+        return last && last.label.kind === 'end' ? last : endRowOf(table);
+    }
+    const inOrder = kind === 'iteration' && shape.planned && !shape.planned.rows;
     const isSame = ({ label }) => label.kind === kind && (inOrder || (label.text || null) === (text || null));
-    const found = table.rows.filter(isSame)[rows.slice(0, index).filter(isSame).length];
-    if (found) return found;
-    return kind === 'end' ? endRowOf(table) : null;
+    return table.rows.filter(isSame)[rows.slice(0, index).filter(isSame).length] || null;
 };
 
 /**
