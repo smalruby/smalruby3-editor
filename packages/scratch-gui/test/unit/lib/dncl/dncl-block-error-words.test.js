@@ -3,7 +3,9 @@
  * answer of 生成AI に相談 share (issue #4719).
  */
 import { createIntl } from 'react-intl';
+import { japaneseBlockErrors } from '../../../../src/lib/dncl/dncl-block-check';
 import { withJapaneseErrorWords } from '../../../../src/lib/dncl/dncl-block-error-words';
+import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
 import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
 
@@ -12,7 +14,28 @@ const intl = createIntl({ locale: 'ja', messages: ja });
 const wordsOf = (line, error = {}, useIntl = intl) =>
     withJapaneseErrorWords([{ row: 0, column: 0, text: 'converter', ...error }], [line], useIntl)[0].text;
 
+// The errors as the Japanese tab makes them: Japanese → Ruby → blocks → the words.
+const wordsOfProgram = async (lines) => {
+    const errors = await japaneseBlockErrors(lines.join('\n'), async (ruby) => {
+        const converter = new RubyToBlocksConverter(null, { version: '2' });
+        converter.setTranslatorFunction(intl.formatMessage);
+        const result = await converter.targetCodeToBlocks(null, ruby);
+        return { result, errors: converter.errors };
+    });
+    return withJapaneseErrorWords(errors, lines, intl).map(({ row, text }) => [row, text]);
+};
+
 describe('withJapaneseErrorWords', () => {
+    // The converter tells it with an example in Ruby (`@_array_A_[0].to_i`, issue #4909).
+    test.each(['b = 整数(A)', 'b = 絶対値(A)', '表示する(A == [1])'])(
+        'a whole array in %s is told without the Ruby of it',
+        async (line) => {
+            expect(await wordsOfProgram(['A = [1, 2]', line])).toEqual([
+                [1, '配列は、まるごと計算したり比べたりできません。A[i] のように、要素を 1 つずつ使ってください。'],
+            ]);
+        },
+    );
+
     test('an error with no words of the Japanese tab keeps those of the converter', () => {
         expect(wordsOf('a = 1')).toBe('converter');
     });

@@ -49,7 +49,7 @@ const comparisonOperand = (converter, value) => {
 
 /**
  * Whether both sides of a comparison are values its inputs can hold. If not (`@s == nil`), the
- * comparison is not converted, which is the error of a wrong instruction (issue #4739).
+ * comparison is not converted, which is an error (`comparisonError`, issue #4739).
  * @param {object} converter - The converter.
  * @param {*} receiver - The left side.
  * @param {*} rh - The right side.
