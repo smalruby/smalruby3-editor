@@ -140,6 +140,14 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 f = @h.keys
                 3.times { |f| say(f) }
                 @g = @h.keys.first
+                i = @h.keys
+                for i in 1..3
+                end
+                j = @h.keys
+                @k = @h.keys
+                @k, l = 1, 2
+                def foo(j)
+                end
             `).variables;
             expect({ ...hashLists }).toEqual({
                 '@a': { hash: '@h', method: 'keys' },
@@ -149,6 +157,10 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 '@e': null,
                 f: null,
                 '@g': null,
+                i: null,
+                j: null,
+                '@k': null,
+                l: null,
             });
         });
 

@@ -157,6 +157,9 @@ const CASES = [
     [HASH, 'say(X.values.sample)', LIST_OF_HASH('v')],
     [HASH, 'say(X.values[0, 2])', LIST_OF_HASH('v')],
     [HASH, '@b = X.keys + [1]', LIST_OF_HASH('k')],
+    [HASH, 'X.keys << "b"', LIST_OF_HASH('k')],
+    [HASH, 'X.values.sort!', LIST_OF_HASH('v')],
+    [HASH, 'say((X.keys).sum)', LIST_OF_HASH('k')],
     [HASH, 'say(1) if X.keys.any?', '代わりに !X.empty? と書きます。'],
     [HASH, 'say(1) if X.values.none?', '代わりに X.empty? と書きます。'],
     [HASH, 'say(X[:a].nil?)', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
@@ -423,6 +426,16 @@ describe('the error of right Ruby that has no block', () => {
             ]);
         });
 
+        // The argument is not the variable of the script, and its items can be deleted
+        test('an argument of the same name is told as before', async () => {
+            const { target, runtime } = makeSpriteTarget();
+            const converter = makeConverter(target, runtime, { version: '2' });
+            converter.setTranslatorFunction(createIntl({ locale: 'ja', messages: ja }).formatMessage);
+            const script = inFlag(['@h = {a: 1}', 'a = @h.keys', 'say(a.first)']);
+            await converter.targetCodeToBlocks(target, `${script}\n\ndef foo(a)\n  a.pop\nend`);
+            expect(converter.errors.map(({ text }) => text)).toEqual([expect.stringContaining('a.delete_at(-1)')]);
+        });
+
         test.each([
             // Set to another thing too
             [['@a = @h.keys', '@a = "abc"', '@a.pop']],
@@ -437,7 +450,13 @@ describe('the error of right Ruby that has no block', () => {
         });
     });
 
-    test.each(['@h.keys[0..1]', 'say(@h.keys.first)', 'say(@h.keys.join(","))', 'say(@h.values[0])'])(
+    // `index` has a block for an array: only the symbol is wrong
+    test.each(NAMES)('%s.index(:a) still tells to write `.to_s`', async (name) => {
+        const [{ text }] = await errorsOf([`${name} = [1, 2]`, `say(${name}.index(:a))`]);
+        expect(text).toContain(`${name}.index(:a.to_s)`);
+    });
+
+    test.each(['@h.keys[0..1]', 'say(@h.keys.first)', 'say(@h.keys.join(","))'])(
         '%s is still converted',
         async (line) => {
             expect(await errorsOf(['@h = {a: 1}', line])).toEqual([]);

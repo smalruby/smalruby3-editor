@@ -46,6 +46,11 @@ const LOCAL_NAME_NODE_TYPES = new Set([
 // The methods that say the name of a symbol (`looks.js`).
 const SAY_METHODS = new Set(['say', 'think', 'print', 'puts', 'p']);
 const HASH_LIST_METHODS = new Set(['keys', 'values']);
+// Nodes that give a name a value that is not written beside it: `a` of `a, b = 1, 2`, `for a in`, `def foo(a)` and `|a|`.
+const NAME_WITHOUT_VALUE_NODE_TYPES = new Set([
+    ...['LocalVariableTargetNode', 'InstanceVariableTargetNode', 'GlobalVariableTargetNode'],
+    ...['RequiredParameterNode', 'OptionalParameterNode', 'BlockLocalVariableNode'],
+]);
 const STRING_VALUE_NODE_TYPES = new Set(['StringNode', 'InterpolatedStringNode']);
 // Calls whose value is always a String (issue #1659): `gets` / `answer` (no receiver), and `x.to_s`.
 // `console.gets` is also one (`isConsoleReceiver`, issue #2610).
@@ -376,6 +381,8 @@ const variableCollector = (lineOf) => {
         if (type === 'ClassNode') collectInitialNumbers(node);
         if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
             markHashList(node.name, type.endsWith('VariableWriteNode') ? hashListOf(node.value) : null);
+        } else if (NAME_WITHOUT_VALUE_NODE_TYPES.has(type)) {
+            markHashList(node.name, null);
         }
         if (initialNumberNodes.has(node)) {
             // The generator writes the value that the variable has now, and a symbol is a number there.
@@ -398,7 +405,6 @@ const variableCollector = (lineOf) => {
         } else if (type === 'MultiWriteNode') {
             (multiWritePairs(node) || []).forEach(({ target, value }) => {
                 mark(target.name, 'scalar', unit, target);
-                markHashList(target.name, null);
                 markValue(target.name, value, unit);
             });
         } else if (
@@ -415,10 +421,7 @@ const variableCollector = (lineOf) => {
         } else if (type === 'BlockParametersNode' && node.parameters) {
             // `3.times do |s|`: the conversion reads the parameter by the same name as a local `s`, and it
             // is a number or an item of a list, so `s` is not a name that has only symbols.
-            node.parameters.requireds.forEach((param) => {
-                mark(param.name, 'notSymbol', unit);
-                markHashList(param.name, null);
-            });
+            node.parameters.requireds.forEach((param) => mark(param.name, 'notSymbol', unit));
         } else if (type === 'CallNode' && nodeTypeName(node.receiver) === 'SelfNode') {
             const setter = /^([^=!<>[]+)=$/.exec(String(node.name));
             const args = node.arguments_ ? node.arguments_.arguments_ : [];

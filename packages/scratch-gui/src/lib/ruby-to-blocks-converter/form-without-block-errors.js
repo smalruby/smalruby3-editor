@@ -703,7 +703,7 @@ const HASH_METHODS = methodSet(
 );
 const ARRAY_METHODS = methodSet(
     `${ENUMERABLE_METHODS} + - & | <=> [] assoc bsearch collect! combination compact! delete_if difference dup fill ` +
-        'find_index flatten! index intersect? intersection keep_if map! permutation product replace rindex rotate rotate! ' +
+        'find_index flatten! intersect? intersection keep_if map! permutation product replace rindex rotate rotate! ' +
         'sample shuffle shuffle! slice slice! sort_by! transpose union uniq!',
 );
 
@@ -712,7 +712,7 @@ const HASH_LIST_METHODS = new Set([
     ...ARRAY_METHODS,
     ...ADD_METHODS,
     ...EACH_INDEX_METHODS,
-    ...methodSet('at clear delete_at member? pop reverse_each sample shift'),
+    ...methodSet('<< at clear delete_at index member? pop reverse! reverse_each shift sort!'),
 ]);
 
 /**
@@ -723,6 +723,7 @@ const HASH_LIST_METHODS = new Set([
  *     and the Ruby name of the variable, if any. null for another node.
  */
 const hashListReadBy = (converter, node) => {
+    node = withoutParentheses(converter, node);
     const analysis = converter._variableAnalysis();
     const variable = variableReadBy(converter, node);
     let found = null;
@@ -948,7 +949,9 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
     const isOfArray = kind === 'array' || ['push', 'append', 'unshift'].includes(name);
     const added = isOfArray && ADD_METHODS.has(name) && addError(converter, node, NAME, args);
     if (added) throw added;
-    if (kind === 'array' && ARRAY_METHODS.has(name)) {
+    // `@a.index(1)` has a block: `@a.index(:a)` is told to write `.to_s`
+    const hasNoBlock = ARRAY_METHODS.has(name) || (name === 'index' && node.block);
+    if (kind === 'array' && hasNoBlock) {
         throw errorOf(converter, node, messages.arrayOther, { NAME }, { kind: 'wholeArray' });
     }
 };
