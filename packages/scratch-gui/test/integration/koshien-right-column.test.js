@@ -8,7 +8,7 @@ import path from 'path';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
-const { clickText, clickXpath, getDriver, getLogs, loadUri } = seleniumHelper;
+const { clickText, clickXpath, getDriver, getLogs, Key, loadUri } = seleniumHelper;
 
 const uri = path.resolve(__dirname, '../../build/index.html');
 
@@ -329,6 +329,32 @@ describe('Koshien practice game in the right column', () => {
         await clickByTestId('smalruby-console-button');
         await waitFor(() => existsByTestId('smalruby-console'), '`>_` did not show the console');
 
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // docs/adr/0012-let-space-switch-checkboxes.ja.md: a button of the column pressed by the mouse gives the keys back
+    // to the project; pressed by the keyboard it keeps the focus (#4984)
+    test('the buttons keep the focus only when they are pressed by the keyboard', async () => {
+        await loadUri(uri);
+        await addKoshienExtension();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        const findByTestId = (testId) => driver.findElement({ css: `[data-testid="${testId}"]` });
+        const focused = () =>
+            driver.executeScript(
+                `return document.activeElement === document.body ? 'body' : document.activeElement.dataset.testid`,
+            );
+
+        // a real click of the mouse, not `element.click()`
+        await findByTestId('smalruby-console-button').click();
+        await waitFor(() => existsByTestId('smalruby-console'), '`>_` did not show the console');
+        expect(await focused()).toBe('body');
+        await findByTestId('koshien-practice-game-button').click();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+        expect(await focused()).toBe('body');
+
+        await findByTestId('smalruby-console-button').sendKeys(Key.ENTER);
+        await waitFor(() => existsByTestId('smalruby-console'), '`>_` was not pressed by Enter');
+        expect(await focused()).toBe('smalruby-console-button');
         expect(await getLogs()).toEqual([]);
     });
 
