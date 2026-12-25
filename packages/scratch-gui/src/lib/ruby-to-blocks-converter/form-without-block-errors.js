@@ -5,6 +5,7 @@
  * or that there is nothing to write instead (issue #4909). Which lines are errors is decided by the callers.
  */
 import { defineMessages } from 'react-intl';
+import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 import { nodeTypeName } from './node-walk';
 
@@ -148,6 +149,42 @@ export const variableReadBy = function (converter, node) {
     return { name: scope === 'local' ? rubyName : rubyName.slice(1), originalName: rubyName, scope };
 };
 
+// A name that is also set to another value, or that is a block parameter too (`do |h|`): the line may be right.
+export const isSetToAnotherValue = (use) => use.scalar || use.symbol || use.notSymbol;
+
+/**
+ * Whether the project has the lists of a hash with the name of a variable.
+ * @param {object} converter - The converter instance.
+ * @param {object} variable - The global or instance variable (`variableReadBy`).
+ * @returns {boolean} true if it does.
+ */
+export const isHashOfProject = (converter, variable) =>
+    converter._ownerHasVariable(
+        variable.scope,
+        converter._hashKeysListName(variable.originalName).replace(/^[$@]/, ''),
+        Variable.LIST_TYPE,
+    );
+
+/**
+ * Whether a variable may be a hash, for the words of a line that is an error anyway: a name that is a variable
+ * in the project beside the hash, which this code does not set, is a hash here (issue #4909). To make a line
+ * an error, `isHashReceiver` is needed.
+ * @param {object} converter - The converter instance.
+ * @param {?object} variable - The variable (`variableReadBy`).
+ * @returns {boolean} true if it may be.
+ */
+export const mayBeHash = function (converter, variable) {
+    if (converter.version < 2 || !variable) return false;
+    const use = converter._settingUsesOf(variable);
+    if (use && (use.arrayLiteral || isSetToAnotherValue(use))) return false;
+    if (use && use.hash) return true;
+    return (
+        variable.scope !== 'local' &&
+        converter._kindOfVariable(variable) !== 'list' &&
+        isHashOfProject(converter, variable)
+    );
+};
+
 /**
  * An error on a line, which quotes it as the error of a wrong instruction does.
  * @param {object} converter - The converter instance.
@@ -214,6 +251,8 @@ VALUE_METHODS.forEach((method) => {
  * @returns {RubyToBlocksConverterError} The error.
  */
 export const hashCallError = function (converter, node, name) {
+    // `@h.first += 1` is not right in Ruby either
+    if (nodeTypeName(node) !== 'CallNode') return converter._wrongInstructionError(node);
     // `@h[:a, :b]` has literal keys: what is wrong is not how they are written
     const hasTwoKeys = node.name === '[]' && node.arguments_ && node.arguments_.arguments_.length > 1;
     const known = Object.hasOwn(HASH_MESSAGES, node.name) && !hasTwoKeys;
@@ -232,6 +271,7 @@ export const hashCallError = function (converter, node, name) {
  * @returns {RubyToBlocksConverterError} The error.
  */
 export const arrayCallError = function (converter, node, name) {
+    if (nodeTypeName(node) !== 'CallNode') return converter._wrongInstructionError(node);
     if (node.name === 'delete' || node.name === 'delete!') {
         return errorOf(converter, node, messages.arrayDelete, { NAME: name });
     }
@@ -248,6 +288,25 @@ export const arrayCallError = function (converter, node, name) {
 };
 
 /**
+ * The two sides of a comparison.
+ * @param {object} node - The CallNode of the comparison.
+ * @returns {Array<object>} The nodes.
+ */
+const sidesOf = (node) => [node.receiver, ...node.arguments_.arguments_];
+
+/**
+ * The hash whose key one side of a comparison reads (`@h[:a] == nil`).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode of the comparison.
+ * @returns {?object} The variable of the hash, or null.
+ */
+const hashWithKeyRead = (converter, node) =>
+    sidesOf(node)
+        .filter((side) => nodeTypeName(side) === 'CallNode' && side.name === '[]')
+        .map((side) => variableReadBy(converter, side.receiver))
+        .find((variable) => mayBeHash(converter, variable)) || null;
+
+/**
  * The name to show in `@s = ""` and `@s == ""`: the variable that is compared, when the code may set it to a
  * string. A hash or an array would become two things of one name, and an argument cannot be changed.
  * @param {object} converter - The converter instance.
@@ -255,9 +314,10 @@ export const arrayCallError = function (converter, node, name) {
  * @returns {string} The Ruby name.
  */
 const nameToSetToString = (converter, node) => {
-    const sides = [node.receiver, ...node.arguments_.arguments_];
-    const variable = sides.map((side) => variableReadBy(converter, side)).find(Boolean);
-    if (!variable || variable.scope === 'local') return '@x';
+    const variable = sidesOf(node)
+        .map((side) => variableReadBy(converter, side))
+        .find(Boolean);
+    if (!variable || variable.scope === 'local' || mayBeHash(converter, variable)) return '@x';
     const use = converter._settingUsesOf(variable);
     const isHashOrArray = Boolean(use) && (use.hash || use.list || use.arrayLiteral);
     return isHashOrArray || converter._kindOfVariable(variable) === 'list' ? '@x' : variable.originalName;
@@ -271,7 +331,11 @@ const nameToSetToString = (converter, node) => {
  * @returns {RubyToBlocksConverterError} The error.
  */
 export const comparisonError = function (converter, node, value) {
+    // `nil.==` compares with nothing
+    if (!node.arguments_) return converter._wrongInstructionError(node);
     if (converter.isNil(value) && (node.name === '==' || node.name === '!=')) {
+        const hash = hashWithKeyRead(converter, node);
+        if (hash) return errorOf(converter, node, messages.hashFind, { NAME: hash.originalName });
         return errorOf(converter, node, messages.compareNil, {
             NAME: nameToSetToString(converter, node),
             OPERATOR: node.name,

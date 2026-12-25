@@ -5,7 +5,7 @@ import { RubyToBlocksConverterError } from '../errors';
 import { comparisonError } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import Primitive from '../primitive';
-import { rejectSymbolGivenToHash } from '../variable-hash-ops';
+import { rejectKeyGivenToHash } from '../variable-hash-ops';
 import ExpressionsLiterals from './expressions-literals';
 
 const messages = defineMessages({
@@ -351,9 +351,10 @@ const ExpressionHandlers = {
                 throw comparisonError(this, node, nonComparables[0]);
             }
 
+            if (!hasUnconvertedOperand) rejectKeyGivenToHash(this, node, Boolean(symbolArg));
+
             // Symbol in other contexts → needs .to_s
             if (symbolArg) {
-                rejectSymbolGivenToHash(this, node);
                 const source = this._truncateSource(this._getSource(node));
                 const suggestion = withToS(source, symbolArg);
                 throw new RubyToBlocksConverterError(

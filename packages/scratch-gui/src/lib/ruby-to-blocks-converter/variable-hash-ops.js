@@ -1,7 +1,14 @@
 // === Smalruby: This file is Smalruby-specific (Hash/list helper functions for variable converter) ===
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
-import { arrayCallError, hashCallError, variableReadBy } from './form-without-block-errors';
+import {
+    arrayCallError,
+    hashCallError,
+    isHashOfProject,
+    isSetToAnotherValue,
+    mayBeHash,
+    variableReadBy,
+} from './form-without-block-errors';
 
 /**
  * Convert a data_variable block to data_listcontents for list operations.
@@ -474,22 +481,6 @@ const variableReadByReceiver = function (converter) {
     return variableReadBy(converter, node && node.receiver);
 };
 
-// A name that is also set to another value, or that is a block parameter too (`do |h|`): the line may be right.
-const isSetToAnotherValue = (use) => use.scalar || use.symbol || use.notSymbol;
-
-/**
- * Whether the project has the lists of a hash with the name of a variable.
- * @param {object} converter - The converter instance.
- * @param {object} variable - The global or instance variable (`variableReadBy`).
- * @returns {boolean} true if it does.
- */
-const isHashOfProject = (converter, variable) =>
-    converter._ownerHasVariable(
-        variable.scope,
-        converter._hashKeysListName(variable.originalName).replace(/^[$@]/, ''),
-        Variable.LIST_TYPE,
-    );
-
 /**
  * Whether the receiver of the call being converted is a hash, for the errors of the methods that a hash has
  * no block for (issues #4722 / #4782). The lists of a hash stay in the project after its name is set to a
@@ -594,27 +585,22 @@ export const rejectArrayReceiver = function (converter) {
     }
 };
 
+// The methods that only a hash has, whose argument is a key: a symbol or a string
+const HASH_KEY_METHODS = new Set(['fetch', 'has_key?', 'member?', 'store']);
+
 /**
- * Reject a call that has a symbol as an argument and could not be converted, when its receiver may be a hash:
- * the error of a symbol tells to write `.to_s`, which does not make a method of a hash work
- * (`@h.fetch(:a.to_s)`). Less sure than `isHashReceiver` is enough, as the call is an error anyway and Ruby
- * takes no symbol for a method of a string: a name that is a variable in the project beside the hash, which
- * this code does not set, is a hash here (issue #4909).
+ * Reject a call that could not be converted when its receiver may be a hash and it has a symbol as an argument,
+ * or a string that is a key. The error of a symbol tells to write `.to_s`, which does not make a method of a
+ * hash work (`@h.fetch(:a.to_s)`), and the spelling of `@h.fetch("a")` is right. `mayBeHash` is enough, as the
+ * call is an error anyway and Ruby takes no symbol for a method of a string (issue #4909).
  * @param {object} converter - The converter instance.
  * @param {object} node - The CallNode.
+ * @param {boolean} hasSymbol - Whether an argument is a symbol.
  */
-export const rejectSymbolGivenToHash = function (converter, node) {
-    if (converter.version < 2) return;
+export const rejectKeyGivenToHash = function (converter, node, hasSymbol) {
+    if (!hasSymbol && !HASH_KEY_METHODS.has(node.name)) return;
     const variable = variableReadBy(converter, node.receiver);
-    if (!variable) return;
-    const use = converter._settingUsesOf(variable);
-    if (use && (use.arrayLiteral || isSetToAnotherValue(use))) return;
-    const setToHash = Boolean(use) && use.hash;
-    const mayBeHash =
-        variable.scope !== 'local' &&
-        converter._kindOfVariable(variable) !== 'list' &&
-        isHashOfProject(converter, variable);
-    if (setToHash || mayBeHash) throw hashCallError(converter, node, variable.originalName);
+    if (mayBeHash(converter, variable)) throw hashCallError(converter, node, variable.originalName);
 };
 
 /**

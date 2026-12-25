@@ -72,6 +72,8 @@ const CASES = [
     [HASH, 'X << 1', 'ハッシュにキーと値を足すときは X[:b] = 2 のように書きます。'],
     [HASH, 'say(X.include?("a"))', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
     [HASH, 'say(X.has_key?(:a))', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
+    [HASH, 'say(X.has_key?("a"))', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
+    [HASH, 'X.store("b", 2)', 'ハッシュにキーと値を足すときは X[:b] = 2 のように書きます。'],
     [HASH, 'say(X.first)', 'ハッシュは、キーだけか値だけにして使います（例: X.keys.first や X.values.first）。'],
     [HASH, 'X.sort!', 'ハッシュは、キーだけか値だけにして使います（例: X.keys.sort や X.values.sort）。'],
     [
@@ -85,6 +87,11 @@ const CASES = [
     [
         HASH,
         'say(X.fetch(:a))',
+        'ハッシュで使えるのは、X[:a]、X[:a] = 1、X.keys、X.values、X.length、X.empty?、X.key?(:a)、X.each do |k, v| です。',
+    ],
+    [
+        HASH,
+        'say(X.fetch("a"))',
         'ハッシュで使えるのは、X[:a]、X[:a] = 1、X.keys、X.values、X.length、X.empty?、X.key?(:a)、X.each do |k, v| です。',
     ],
     [
@@ -156,6 +163,25 @@ describe('the error of right Ruby that has no block', () => {
             }
         });
 
+        // `@h[:a] == nil` asks whether the hash has the key, which has its own block.
+        test.each(
+            casesOf([
+                ['X = {a: 1}', 'say(X[:b] == nil)'],
+                ['X = {"a" => 1}', 'say(nil != X["b"])'],
+            ]),
+        )('after %s, %s tells to use key?', async (setting, line) => {
+            const name = setting.split(' ')[0];
+            expect((await errorsOf([setting, line])).map(({ text }) => text)).toEqual([
+                `「${line}」はスモウルビーでは使えません。\n` +
+                    `ハッシュにキーがあるかを調べるときは ${name}.key?(:a) のように書きます。`,
+            ]);
+        });
+
+        test('a comparison with no other side is still an error of the line', async () => {
+            const [{ text }] = await errorsOf(['say(nil.==)']);
+            expect(text).toContain('「say(nil.==)」は命令がまちがっています。');
+        });
+
         // Version 1 has no `@a[0]` and no `@a.empty?`.
         test('an array in version 1 is not told with Ruby that version 1 cannot use', async () => {
             const [{ text }] = await errorsOf(['say($s == [1])'], { version: '1' });
@@ -194,6 +220,15 @@ describe('the error of right Ruby that has no block', () => {
         expect(text).toContain('命令がまちがっています。\nつづりを確認するか');
     });
 
+    // Ruby cannot run these either: a hash and an array have no `first=` and no `to_i=`.
+    test.each([
+        ['@h = {a: 1}', '@h.first += 1'],
+        ['@a = [1, 2]', '@a.to_i += 1'],
+    ])('after %s, %s is still the wrong instruction', async (setting, line) => {
+        const [{ text }] = await errorsOf([setting, line]);
+        expect(text).toContain(`「${line}」は命令がまちがっています。`);
+    });
+
     test('a symbol given to a method of a string still tells to write `.to_s`', async () => {
         const [{ text }] = await errorsOf(['@s = "abc"', '@s.delete(:a)']);
         expect(text).toContain('@s.delete(:a.to_s) と書いてください。');
@@ -218,6 +253,13 @@ describe('the error of right Ruby that has no block', () => {
                 '「$h.delete(:a)」はスモウルビーでは使えません。\n' +
                     'ハッシュのキーを 1 つだけ消す書き方はありません。全部を消すときは $h = {} と書きます。',
             );
+        });
+
+        // `$h = ""` would make the hash of the stage a string.
+        test('nil is not told with the name of the hash', async () => {
+            const project = await projectWithVariableToo();
+            const [{ text }] = await errorsOf(['say($h == nil)'], { project });
+            expect(text).toContain('@x = ""');
         });
 
         test('a name that this code sets to a string or an array is not told as a hash', async () => {
