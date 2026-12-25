@@ -19,47 +19,48 @@ const renderMaterials = (materials, { onOpen = jest.fn(), locale = 'en', message
 const dots = (getAllByTestId) => getAllByTestId('lesson-materials-dot').map((d) => d.dataset.current);
 
 describe('LessonMaterials (#2795)', () => {
-    const chat = findCourse('chat-wo-tsukurou').materials;
     const book = findCourse('kyou-kara-programmer').materials;
+    // 教材が 2 つ並ぶ形（いまのコースは 1 つずつなので、書籍とワークシートを並べる）
+    const two = [...book, ...findCourse('chat-wo-tsukurou').materials];
 
     test('shows one material at a time with its icon, title and note', () => {
-        const { getByTestId, getAllByTestId } = renderMaterials(chat, { locale: 'ja', messages: ja });
+        const { getByTestId, getAllByTestId } = renderMaterials(two, { locale: 'ja', messages: ja });
         expect(getAllByTestId('lesson-materials-item')).toHaveLength(1);
         const item = getByTestId('lesson-materials-item');
-        expect(item).toHaveAttribute('data-material-id', 'kairyudo-twoway-web');
-        expect(item).toHaveAttribute('data-kind', 'textbook');
-        expect(getByTestId('lesson-materials-icon')).toHaveTextContent('🌐');
-        expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[chat[0].title.id]);
-        expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[chat[0].note.id]);
+        expect(item).toHaveAttribute('data-material-id', 'kirakira-ruby-ch1');
+        expect(item).toHaveAttribute('data-kind', 'book');
+        expect(getByTestId('lesson-materials-icon')).toHaveTextContent('📖');
+        expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[two[0].title.id]);
+        expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[two[0].note.id]);
         expect(getByTestId('lesson-materials')).toHaveAttribute('aria-label', ja['gui.lessons.materials.label']);
         expect(dots(getAllByTestId)).toEqual(['true', 'false']);
     });
 
     test('the arrows go to the next and the previous one, and go around', () => {
-        const { getByTestId, getAllByTestId } = renderMaterials(chat);
+        const { getByTestId, getAllByTestId } = renderMaterials(two);
         const current = () => getByTestId('lesson-materials-item').dataset.materialId;
         fireEvent.click(getByTestId('lesson-materials-next'));
         expect(current()).toBe('worksheet-d2-chat');
         expect(dots(getAllByTestId)).toEqual(['false', 'true']);
         fireEvent.click(getByTestId('lesson-materials-next'));
-        expect(current()).toBe('kairyudo-twoway-web');
+        expect(current()).toBe('kirakira-ruby-ch1');
         fireEvent.click(getByTestId('lesson-materials-prev'));
         expect(current()).toBe('worksheet-d2-chat');
     });
 
     test('a link opens in a new tab and tells which material was opened', () => {
         const onOpen = jest.fn();
-        const { getByTestId } = renderMaterials(chat, { onOpen });
+        const { getByTestId } = renderMaterials(two, { onOpen });
         const link = getByTestId('lesson-materials-link');
-        expect(link).toHaveAttribute('href', chat[0].url);
+        expect(link).toHaveAttribute('href', two[0].url);
         expect(link).toHaveAttribute('target', '_blank');
         expect(link).toHaveAttribute('rel', 'noopener noreferrer');
         fireEvent.click(link);
-        expect(onOpen).toHaveBeenCalledWith('kairyudo-twoway-web');
+        expect(onOpen).toHaveBeenCalledWith('kirakira-ruby-ch1');
     });
 
     test('a link carries the external link icon of the design system, not the arrow character', () => {
-        const { getByTestId } = renderMaterials(chat);
+        const { getByTestId } = renderMaterials(two);
         const link = getByTestId('lesson-materials-link');
         expect(link.querySelector('[data-testid="external-link-icon"]')).not.toBeNull();
         expect(link.textContent).not.toContain('↗');
@@ -112,9 +113,9 @@ describe('LessonMaterials (#2795)', () => {
         });
 
         test('without the short wording, it uses the long title and note', () => {
-            const { getByTestId } = renderMaterials(chat, { locale: 'ja', messages: ja, compact: true });
-            expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[chat[0].title.id]);
-            expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[chat[0].note.id]);
+            const { getByTestId } = renderMaterials([two[1]], { locale: 'ja', messages: ja, compact: true });
+            expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[two[1].title.id]);
+            expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[two[1].note.id]);
         });
 
         test('the short wording is not used in the lessons library (not compact)', () => {

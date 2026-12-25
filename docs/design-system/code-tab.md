@@ -271,7 +271,7 @@
 
 | 部分・状態 | 値 | トークン | 理由 |
 |---|---|---|---|
-| 置き場所 | 通知の帯（`dncl-mode-notice`）の下に続けて出す（右上の同じ箱 `.stack` の中）。帯が出ていないとき（まだ日本語で書いていない作品）は段だけを右上に出す。箱の幅は 32rem まで（文は折り返す） | | 長い文がパレットの上にかぶらず、スクリプトエリアの中で読める |
+| 置き場所 | 通知の帯（`dncl-mode-notice`）の下に続けて出す（右上の同じ箱 `.stack` の中）。帯が出ていないとき（まだ日本語で書いていない作品）は段だけを右上に出す。箱の幅は 32rem まで。狭い画面（iPad の縦向き）では、左端がカテゴリの一覧（62px）の右 8px に来る幅まで（`calc(100% - 70px)`）。入りきらない文は折り返す。重なりの順は `z-index: 35`（パレットのスクロールバー 30 の上・カテゴリの一覧 40 の下） | | カテゴリの一覧は箱より上に重なるので、下に入ると文の頭が読めない。スクロールバーより下だと、文の途中が隠れる |
 | 段（`.problem`） | 地 `$color-warning-background`・枠（下と左）`1px solid $color-warning`・左下の角丸 `$radius-medium`・余白 `$space-small $space-medium $space-small 0.75rem`・文字 `$font-size-small` の `$color-text`。帯の下に続くときは、帯の左下の角丸を 0 にする | `$color-warning-background`・`$color-warning`・`$radius-medium`・`$font-size-small` | アラートの「注意」の色の組（[`components/alerts.md`](components/alerts.md)）。お知らせ（帯）と注意（段）で意味を分ける |
 | 見出し | `⚠` + 「日本語にできないブロックがあります」。いくつもあるときは「日本語にできないブロックが N こあります（i / N）」。太字 | `$font-weight-bold` | 何が起きたかを 1 行で |
 | 文 | 何がいけないか + 直し方（例:「「入力する」のブロックが、それだけで置かれています。「(変数) を (入力する) にする」のように、変数に入れて使ってください。使わないなら消してください。」）。ブロックが分からないときは、日本語タブの誤りの文をそのまま出す | | 直し方まで書く（モックアップで「直し方まで」に決まった） |
@@ -291,7 +291,6 @@
 | 「中」のときの詰めた並び | スプライトの情報を 2 段に詰める（`.compact`）。ステージの欄の見出しを出さない（`.no-header`） | `sprite-info.css`・`stage-selector.css` ほか | `compact middle sprite info`・`middle stage selector without header` |
 | パレットの ◀ のボタン | ブロックのパレットを閉じる・開く。PC の画面では「便利な機能を使ってみる」が入のときだけ出す（スマホの画面ではいつも。[`textbook-layout.md`](textbook-layout.md)） | `containers/blocks.jsx` ほか | `palette-toggle initial render` ほか |
 | ブロックのパレットまわりの `blocks.css` の変更 | ①ホバーの間、ブロックがフライアウトの右へはみ出して見えるようにする（`clip-path`）②カテゴリの名前の規則のクラス名を `.blocklyToolboxCategoryLabel` に変える ③`.blocks` に `position: relative` ④フライアウトのスクロールバーを左に 4px 離す（`margin-left: 4px`）⑤ホバー中のフライアウトで、スクロールバーの地にマウスを乗せたら不透明度 0.4 | `blocks.css` | ①④⑤ `show whole block shape on flyout hover`・② `v2 toolbox category label selector`・③ `palette toggle position` |
-| 拡張機能のボタンの押せない見た目 | 日本語（DNCL）モードのとき（`.extension-button-disabled`: 不透明度 0.5・`cursor: not-allowed`）。押せなく見えるが、押すと確認が出て、「OK」でふりがなモードに戻してから拡張機能のモーダルを開く | `extension-button.css`・`extension-button.jsx` | `DNCL extension disabled`・`DNCL extension confirm` |
 | 日本語のタブの重なり | タブの並び（`.tab-list`）を重なりの基準（`isolation: isolate`）にし、日本語のタブ（`.japanese-tab`）を `z-index: -1` にして、ルビーのタブの下に重ねる。ルビーのタブは z-index を持たないまま（上げると音のタブの上に出る）。選んだ日本語のタブは上流の `.tab.is-selected`（4）でいちばん上に出る（[`textbook-layout.md`](textbook-layout.md) の「重なりの順」） | `gui.css`・`language-tabs.css`・`gui.jsx` | `Japanese tab stacking`・`ruby tab` |
 | 低い画面での圧縮 | 高さ 800px 以下で、タブの並びを 2.25rem（36px）に縮める | `gui.css` | `narrow-height vertical chrome compression` |
 | iPad の縦向き | 幅 744〜1023px でエディターの列を縮められるようにし、ステージを「小」にする | `gui.css`・`gui.jsx` | `iPad portrait narrow desktop layout` ほか |

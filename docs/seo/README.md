@@ -40,6 +40,9 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 `scripts/seo/pages.json` の `exclude` に理由と一緒に書く。
 
 - **生徒向けの単元の入口**（`/assignments/<単元>/`）: 先生が配る URL から開くページ。検索の着地は先生用のページ（`<単元>/teacher/`）にする。説明と OGP は付ける（共有されたときのため）。
+  ただし sitemap に入れなくても、検索の結果に出ることがある（「smalruby」で「きょうからプログラマー（小学校）」が出た）。検索から来た人がそのまま
+  スモウルビーを試せるように、生徒向けの入口と先生用の単元のページには、その単元のレッスンを開くリンク（`?lesson=<コース id>`）を置く
+  （決まりは [`docs/standard-assignments/README.md`](../standard-assignments/README.md) の「単元のレッスン」）。
 - **法的な文書**（プライバシーポリシー・利用規約）: 検索で集める対象ではない。止めもしない（`noindex` を付けない）。
 - **`/404.html`**（`noindex`）・**`/auth-redirect.html`**（ログインの戻り先）・**`/admin/`**（管理の画面）: robots.txt で止める（`/404.html` を除く）。
 
@@ -116,10 +119,10 @@ smalruby.app を検索するのは、ほぼ日本の子ども・先生。そこ�
 
 | サイト | プロパティの種類 | 所有の確認 | sitemap |
 |---|---|---|---|
-| smalruby.app | ドメイン（`smalruby.app`）をおすすめ。`api.`・`preview.` も含めて見られる | DNS の TXT レコード。ゾーンは Route 53 の `smalruby.app`（`infra/smalruby-web-hosting`。`docs/hosting/README.md`）。人間がコンソールで TXT を足す（CDK が持たないレコードなので、デプロイで消えない） | `https://smalruby.app/sitemap.xml` を「サイトマップ」で送る |
-| smalruby.jp | URL プレフィックス（`https://smalruby.jp/`）か ドメイン | GitHub Pages なので、HTML ファイル（`google<…>.html`）を置くか DNS の TXT。作業はホストで行う | ホストで作った sitemap を送る |
+| smalruby.app | ドメイン（`smalruby.app`）。`api.`・`preview.` も含めて見られる | **済み（2026-12-19）**。DNS の TXT レコード。ゾーンは Route 53 の `smalruby.app`（`infra/smalruby-web-hosting`。`docs/hosting/README.md`）。TXT は CDK が持たないレコードなので、デプロイで消えない | **済み（2026-12-21 に送信）**。`https://smalruby.app/sitemap.xml` |
+| smalruby.jp | URL プレフィックス（`https://smalruby.jp/`）か ドメイン | **済み（2026-12-19）**。やり直すときは、GitHub Pages なので HTML ファイル（`google<…>.html`）を置くか DNS の TXT。作業はホストで行う | **済み（2026-12-19 に送信）**。ホストで作った sitemap |
 
-手順（smalruby.app）:
+手順（smalruby.app。やり直すとき）:
 
 1. 人間が Search Console（`https://search.google.com/search-console`）で「プロパティを追加」→「ドメイン」に `smalruby.app` を入れ、表示された TXT の値を控える。
 2. 人間が Route 53 の `smalruby.app` のホストゾーンに、名前 `smalruby.app`・種類 TXT・値（控えたもの）のレコードを足す。

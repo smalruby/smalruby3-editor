@@ -244,6 +244,30 @@ function validateFollowUps(obj, errors) {
     });
 }
 
+/** `learningDrafts[].ref` の形（learnings.js の LEARNING_DRAFT_REF_RE と同じ） */
+const LEARNING_DRAFT_REF_RE = /^(?:review|comment):\d{1,20}$/;
+
+/**
+ * 任意項目 `learningDrafts`（address-review が扱った人間の指摘を、下書きの学びとしてためる・#4512）を検証する。
+ * 形: `[{ref:'review:<id>'|'comment:<id>', text, areas?, reason?}]`。daemon が出どころ `address-review` でためる。
+ * @param {object} obj
+ * @param {string[]} errors
+ */
+function validateLearningDrafts(obj, errors) {
+    if (obj.learningDrafts == null) return;
+    if (!Array.isArray(obj.learningDrafts)) { errors.push('learningDrafts must be an array'); return; }
+    obj.learningDrafts.forEach((d, i) => {
+        const at = `learningDrafts[${i}]`;
+        if (typeof d !== 'object' || d === null || Array.isArray(d)) { errors.push(`${at} must be an object`); return; }
+        if (typeof d.ref !== 'string' || !LEARNING_DRAFT_REF_RE.test(d.ref)) errors.push(`${at}.ref must be like review:<id> or comment:<id>`);
+        if (typeof d.text !== 'string' || !d.text.trim()) errors.push(`${at}.text must be a non-empty string`);
+        if (d.reason != null && typeof d.reason !== 'string') errors.push(`${at}.reason must be a string`);
+        if (d.areas != null && !(Array.isArray(d.areas) && d.areas.every((a) => typeof a === 'string'))) {
+            errors.push(`${at}.areas must be an array of strings`);
+        }
+    });
+}
+
 /**
  * 結果ペイロード（AUTOPILOT_RESULT_FILE の中身）を検証する。
  * @param {object} obj パース済み JSON
@@ -292,7 +316,39 @@ function validateResult(obj) {
     validateQuestions(obj, errors);
     validateAssist(obj, errors);
     validateFollowUps(obj, errors);
+    validateLearningDrafts(obj, errors);
     return { ok: errors.length === 0, errors };
+}
+
+/**
+ * 「ほかの案」1 件を人間に見せる文字にする。文字にできないもの（数・空のオブジェクトなど）は null。
+ * @param {*} a 文字列か、選択肢の形（`{title|label|name, desc|description}`）
+ * @returns {string|null}
+ */
+function alternativeText(a) {
+    const first = (...vs) => (vs.find((v) => typeof v === 'string' && v.trim()) || '').trim();
+    if (typeof a === 'string') return a.trim() || null;
+    if (typeof a !== 'object' || a === null) return null;
+    return [first(a.title, a.label, a.name), first(a.desc, a.description)].filter(Boolean).join(' — ') || null;
+}
+
+/**
+ * decisions の `alternatives` を文字列の配列に寄せる（#4769）。人間に見せる文で、流れの判断には使わないので、
+ * 形が違うだけで済んだ仕事を Blocked にしない。kind と title は validateResult が見る。
+ * @param {object} obj
+ * @returns {object} 寄せるものが無ければ同じオブジェクト
+ */
+function normalizeAlternatives(obj) {
+    if (!Array.isArray(obj.decisions)) return obj;
+    let changed = false;
+    const decisions = obj.decisions.map((d) => {
+        if (typeof d !== 'object' || d === null || d.alternatives == null) return d;
+        const list = Array.isArray(d.alternatives) ? d.alternatives : [d.alternatives];
+        if (list === d.alternatives && list.every((a) => typeof a === 'string')) return d;
+        changed = true;
+        return { ...d, alternatives: list.map(alternativeText).filter(Boolean) };
+    });
+    return changed ? { ...obj, decisions } : obj;
 }
 
 /**
@@ -301,12 +357,15 @@ function validateResult(obj) {
  *   worker は人間に返そうとしているのに、理由の書き漏れだけで Blocked にすると、人間がモニターで
  *   「止まった」と見て、何をすればよいか分からなくなる（Bot のトークンが取れない review の
  *   worker で実際に起きた）。`summary` も空なら補わず、validateResult が不正とする。
+ * - `decisions[].alternatives` が文字列の配列でないときは、文字列の配列に寄せる（normalizeAlternatives・#4769）。
  * 入力は変えず、補ったときだけ新しいオブジェクトを返す。
- * @param {object} obj パース済み JSON
+ * @param {object} input パース済み JSON
  * @returns {object}
  */
-function normalizeResult(obj) {
-    if (typeof obj !== 'object' || obj === null || obj.signal !== 'hitl') return obj;
+function normalizeResult(input) {
+    if (typeof input !== 'object' || input === null) return input;
+    const obj = normalizeAlternatives(input);
+    if (obj.signal !== 'hitl') return obj;
     // 文字列でない reason は書き漏れではないので補わない（validateResult が不正とする）
     if (obj.reason != null && typeof obj.reason !== 'string') return obj;
     if (typeof obj.reason === 'string' && obj.reason.trim()) return obj;

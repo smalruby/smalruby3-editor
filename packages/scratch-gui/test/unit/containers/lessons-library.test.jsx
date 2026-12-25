@@ -105,6 +105,50 @@ describe('LessonsLibrary container', () => {
         expect(next.getAttribute('data-testid')).not.toBe(`lessons-library-challenge-${CHALLENGE_ID}`);
     });
 
+    // URL（?lesson=<コース>）で開いたとき（#4613）: 渡したチャレンジ自身に「次はこれ！」を付け、コースの見出しへスクロールする
+    test('opened by the URL of a course, marks the first challenge and scrolls to the course', () => {
+        const scrollIntoView = jest.fn();
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const first = 'chat-l0-readiness';
+            const { getByTestId } = renderUnconnected({ focusChallengeId: first, focusTarget: 'course' });
+            expect(getByTestId('lessons-library-course-chat-wo-tsukurou')).toHaveAttribute('data-focused', 'true');
+            expect(getByTestId(`lessons-library-challenge-${first}`)).toHaveAttribute('data-next', 'true');
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
+            expect(scrollIntoView.mock.instances[0]).toBe(getByTestId('lessons-library-course-chat-wo-tsukurou'));
+        } finally {
+            delete window.HTMLElement.prototype.scrollIntoView;
+        }
+    });
+
+    // レッスンの URL（?lesson=<コース>/<レッスン>）では、コースの見出しも見える位置までスクロールする（#4610）
+    test('opened by the URL of a lesson, marks its first challenge and scrolls so that its course header shows', () => {
+        const COURSE = 'lessons-library-course-kyou-kara-programmer';
+        const LESSON = 'lessons-library-lesson-blocks-l1';
+        // 表の上端は 100、このコースの見出しは 500、レッスンは 620
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            let top = 100;
+            if (this.hasAttribute('data-course-header') && this.closest(`[data-testid="${COURSE}"]`)) top = 500;
+            else if (this.getAttribute('data-testid') === LESSON) top = 620;
+            return { top, bottom: top + 40, left: 0, right: 0, width: 0, height: 40, x: 0, y: top };
+        });
+        const clientHeight = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+        const scrollHeight = jest.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(3000);
+        try {
+            const first = 'blocks-l1-key-sound';
+            const { getByTestId } = renderUnconnected({ focusChallengeId: first, focusTarget: 'lesson' });
+            expect(getByTestId(LESSON)).toHaveAttribute('data-focused', 'true');
+            expect(getByTestId(`lessons-library-challenge-${first}`)).toHaveAttribute('data-next', 'true');
+            expect(getByTestId(COURSE)).toHaveAttribute('data-focused', 'false');
+            // 見出しの 8px 上（500 - 100 - 8）
+            expect(getByTestId('lessons-library-content').scrollTop).toBe(392);
+        } finally {
+            rect.mockRestore();
+            clientHeight.mockRestore();
+            scrollHeight.mockRestore();
+        }
+    });
+
     test('opened from the welcome 「レッスンを始める」, marks the first challenge to do (#1888)', () => {
         const { getByTestId } = renderUnconnected({ startFocus: true });
         // はじめはレッスン 0 の最初のチャレンジ（#2134）

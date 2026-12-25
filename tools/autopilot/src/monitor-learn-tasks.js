@@ -22,6 +22,7 @@ const LEARN_TASKS_CSS = `
 const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
   <details id="lt-learn" data-testid="learnings-panel" open><summary>📚 学び <span id="lt-learn-count"></span></summary>
     <div id="lt-learn-reason" class="muted"></div>
+    <div id="lt-learn-origins" class="muted" data-testid="learnings-origins"></div>
     <button id="lt-learn-btn" data-testid="learnings-action" disabled></button>
     <span id="lt-learn-review" data-testid="learnings-review"></span>
     <div id="lt-learn-msg" class="lt-err"></div>
@@ -65,6 +66,10 @@ async function ltRefresh() {
     btn.disabled = !l.action || l.action.disabled;
     btn.style.display = l.action && l.action.action !== 'none' ? '' : 'none';
     if (l.error) document.getElementById('lt-learn-msg').textContent = '前回の失敗: ' + l.error;
+    // 出どころごとの件数（#4512）。ためる数を人間と決める材料にする
+    document.getElementById('lt-learn-origins').textContent = (l.byOrigin || []).length
+      ? '出どころ: ' + l.byOrigin.map((o) => o.label + ' ' + Number(o.count) + ' 件').join('・')
+      : '';
     // 学びの見直し（#4488）: Issue と、答えるページへのリンク
     const rv = l.review;
     document.getElementById('lt-learn-review').innerHTML = rv && rv.issue
@@ -73,7 +78,7 @@ async function ltRefresh() {
         + ' <span class="muted">(' + ltEsc(rv.stage) + '・' + Number(rv.round || 1) + ' 回目)</span>'
       : '';
     document.getElementById('lt-learn-rows').innerHTML = (l.entries || []).map((e) =>
-      '<tr><td>' + (e.kind === 'review' ? '👀' : '🧭') + '</td><td>' + ltEsc(e.areas.join(', ')) + '</td><td>' + ltEsc(e.text) + '</td></tr>').join('')
+      '<tr><td>' + (e.kind === 'review' ? '👀' : '🧭') + (e.draft ? '📝' : '') + '</td><td>' + ltEsc(e.areas.join(', ')) + '</td><td>' + ltEsc(e.text) + '</td></tr>').join('')
       || '<tr><td class="muted">（ためた学びはありません）</td></tr>';
     const t = await fetch('/tasks').then((r) => r.json());
     document.getElementById('lt-task-count').textContent = '(' + (t.tasks || []).length + ')';
