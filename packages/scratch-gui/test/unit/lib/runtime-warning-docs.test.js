@@ -3,12 +3,15 @@
 // 同じことを言うか。経路の表の正は docs/ruby-editor/README.md の「違反で止める」。
 import fs from 'fs';
 import path from 'path';
+import { createIntl } from 'react-intl';
 import { rubyRunWatched } from '../../../src/containers/ruby-tab/ruby-runtime-warnings';
 import {
     checksAfterLeavingRubyTab,
     endsStopModeAtStep,
     isProgramRunning,
 } from '../../../src/containers/ruby-tab/run-stop-mode';
+import enMessages from '../../../src/locales/en';
+import jaMessages from '../../../src/locales/ja';
 import { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../../src/reducers/editor-tab';
 
 const DOCS = path.resolve(__dirname, '../../../../../docs');
@@ -141,5 +144,36 @@ describe('docs of the runtime warnings', () => {
         expect(spec).not.toContain('ルビーモードでは知らせません');
         expect(read(SPEC_JA)).toContain('ここで止めました。');
         expect(read(SPEC_EN)).toContain('It stopped here.');
+    });
+
+    test('the language specs say that reading a missing key of a hash is told, and that adding one is not', () => {
+        // 正は docs/ruby-editor/README.md の「実行時の警告」の表
+        const rows = sectionOf(read(RUBY_EDITOR), '### 実行時の警告').split('\n');
+        expect(rows.find((row) => row.includes('| 無いキーを読む（'))).toContain('のキーはありません。');
+        expect(rows.find((row) => row.includes('| 無いキーに入れる（'))).toContain('| 知らせない（');
+        const lineOf = (file, start) =>
+            read(file)
+                .split('\n')
+                .find((line) => line.startsWith(start));
+        const ja = lineOf(SPEC_JA, 'ハッシュの無いキーを読む（');
+        expect(ja).toMatch(/`@h\[:x\]`[^。]*知らせ、[^。]*`KeyError` で止まる。/);
+        expect(lineOf(SPEC_JA, '無いキーを足す（')).toMatch(/（`@h\[:x\] = 1`）[^。]*知らせない。/);
+        const en = lineOf(SPEC_EN, 'Reading a key that is not in a hash');
+        expect(en).toMatch(/`@h\[:x\]`[^.]* is told[^.]* stops with `KeyError`/);
+        expect(lineOf(SPEC_EN, 'Adding a key (')).toMatch(/\(`@h\[:x\] = 1`\)[^.]* is not told\./);
+        // 引用した文は、画面に出る文（翻訳カタログ）と同じ
+        for (const [line, locale, messages, space] of [
+            [ja, 'ja', jaMessages, ''],
+            [en, 'en', enMessages, ' '],
+        ]) {
+            const intl = createIntl({ locale, messages });
+            const words = ['hashKeyNotFound', 'stoppedRubyGoesOn', 'rubyNil', 'stoppedKeyError'].map((id) =>
+                intl.formatMessage(
+                    { id: `gui.rubyRuntimeWarning.${id}` },
+                    { expression: '@h[:x]', name: '@h', key: ':x', stopped: 'yes' },
+                ),
+            );
+            expect(line).toContain(`\`${words.join(space)}\``);
+        }
     });
 });
