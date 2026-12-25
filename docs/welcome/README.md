@@ -67,7 +67,15 @@ SP では `useIsNarrowScreen` で narrow 判定し、レイアウトを切り替
 - ダイアログを縦の flex にし、本文（`.dialog-body`）だけをスクロールさせ、CTA の段（`.buttons`）は `flex-shrink: 0` で縮めずに下に置くので、CTA はいつも画面内に見える。スマホ横はヘッダーを `$library-filter-bar-height`（2.5rem）に低くする
 - ダイアログは `document.body` の直下に出し（portal）、SP では幕の重なり順を共有のモーダルと同じく底上げする（`mobile-gui.css`。左のレールやお知らせの帯の下に隠れないため）
 
-縦持ちスマホでは `MobileOrientationGate` が優先するため、ウェルカムモーダルは描画されない（横向きに回転すると自動的に表示される）。
+### ウェルカムモーダル (SP 縦持ち)
+
+![ウェルカムモーダル SP 縦持ち](screenshots/0103-welcome-modal-sp-portrait-375x667.png)
+
+縦持ちスマホでは「横向きにしてください」の画面（`MobileOrientationGate`）が優先し、それが**出ているあいだだけ**ウェルカムモーダルを描画しない（下に隠れるため）。
+横向きに回転するか、「このまま使う」で閉じると、開いていたウェルカムモーダルが表示される。PC モードに固定しているときは、この画面が無いので縦持ちでもそのまま表示する。
+
+出ているかの判断は、画面そのものと同じ `useOrientationGate`（`src/lib/mobile-orientation-gate-state.js`）を使う。
+幅 500px 以下（縦持ちのスマホ）では、主ボタンの文字が折れないよう、CTA を縦に積む。ほかの形は SP 横持ちと同じ。
 
 ### About メニュー (PC)
 
@@ -112,6 +120,8 @@ SP ではメニューバーが表示されないため、`☰` から開く Mobi
   - `src/components/welcome-tooltip/welcome-tooltip.{jsx,css}` — About (`?`) ボタン左隣のウェルカムバルーン（5 日後に自動非表示）。見た目は共通の吹き出し `src/components/balloon/`（青の callout + 閉じるボタン）
   - `src/components/menu-bar/menu-bar.jsx` — `WelcomeTooltip` の配置と `openWelcomeModal` の dispatch（マーカー）
   - `src/containers/welcome-modal-hoc.jsx` — Redux 接続。`isOpen` を読み、CTA で dispatch。コースの案内に出すコース（`COURSES` の先頭と `courseSize`）を渡す
+  - `src/lib/mobile-orientation-gate-state.js` — 「横向きにしてください」の画面が出ているか（`useOrientationGate`）
+  - `src/lib/use-is-mobile-gui.js` — スマホ用の画面を使っているか（表示モードの設定を含む）
   - `src/lib/lessons/open-lessons-library.js` — `openLessonsLibraryToStart`（「レッスンを始める」でレッスン表を開く）
   - `src/lib/lessons/lesson-progress.js` — `startLessonsFocus`（どのチャレンジに「次はこれ！」を付けるか）
   - `src/reducers/lesson-mode.js` — `focusLessonsLibraryStart` / `libraryStartFocus`
@@ -150,7 +160,7 @@ SP ではメニューバーが表示されないため、`☰` から開く Mobi
 | ウェルカムモーダル → あとで見る | `dispatch(closeWelcomeModal())` |
 | MobileDrawer → ヘルプ → 同上 2 項目 | 同様 |
 | `?welcome=1` で起動 | マウント時に `dispatch(openWelcomeModal())` |
-| 縦持ち SP（narrow + portrait） | `MobileOrientationGate` 優先で render しない |
+| 縦持ち SP で「横向きにしてください」の画面が出ている | `MobileOrientationGate` 優先で render しない（「このまま使う」で閉じたあとは render する） |
 
 ## GA4 イベント
 

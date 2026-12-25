@@ -458,6 +458,7 @@ src/lib/*
 !src/lib/smalruby-console.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
+!src/lib/mobile-orientation-gate-state.js
 !src/lib/mobile-run.js
 !src/lib/run-green-flag.js
 !src/lib/teacher-auth.js
@@ -511,6 +512,7 @@ src/lib/*
 !src/lib/url-parser.js
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
+!src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
@@ -648,6 +650,7 @@ test/integration/*
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
+!test/integration/mobile-portrait.test.js
 !test/integration/smalruby-lesson1-challenges-5-8.test.js
 !test/integration/smalruby-lesson1-challenges-9-11.test.js
 !test/integration/smalruby-help-menu.test.js

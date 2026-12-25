@@ -5,6 +5,8 @@ paths:
   - "packages/scratch-gui/src/components/palette-toggle/**"
   - "packages/scratch-gui/src/lib/responsive-gui*"
   - "packages/scratch-gui/src/lib/use-is-narrow-screen*"
+  - "packages/scratch-gui/src/lib/use-is-mobile-gui*"
+  - "packages/scratch-gui/src/lib/mobile-orientation-gate-state*"
   - "packages/scratch-gui/src/components/gui/gui.css"
   - "packages/scratch-gui/src/components/gui/gui.jsx"
   - "packages/scratch-gui/src/components/menu-bar/menu-bar.css"
@@ -55,7 +57,7 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 - `src/components/menu-bar/menu-bar.css` を変更した (iPad landscape 用 `max-height: 800px` 圧縮あり)
 - `src/playground/index.css` を変更した (`min-width: 1024px` 解除あり)
 - `src/components/mobile-*/` を変更した
-- `src/lib/responsive-gui.jsx` または `src/lib/use-is-narrow-screen.js` を変更した
+- `src/lib/responsive-gui.jsx`・`src/lib/use-is-mobile-gui.js`・`src/lib/use-is-narrow-screen.js`・`src/lib/mobile-orientation-gate-state.js` のどれかを変更した
 - `src/components/palette-toggle/` を変更した (SP のパレットトグルは紫拡大版)
 - 新しいモーダル / オーバーレイを追加した (SP では Portal 配置と z-index が崩れやすい)
 - 新しいボタン / フォーム要素を追加した (`data-testid` と最低 44×44px のタッチ領域)
@@ -102,6 +104,7 @@ dev server を起動 → `docs/mobile-ui/playwright.md` の操作パターンを
 | 役割                                          | ファイル                                                   |
 | --------------------------------------------- | ---------------------------------------------------------- |
 | 切替判定 (matchMedia)                          | `src/lib/use-is-narrow-screen.js`                         |
+| 切替の判断 (表示モードの設定 + 切替判定)       | `src/lib/use-is-mobile-gui.js`                            |
 | 切替ディスパッチャ                             | `src/lib/responsive-gui.jsx`                              |
 | MobileGui 本体                                | `src/components/mobile-gui/`                              |
 | サイドレール (☰ + ▶ + 5 タブ)                  | `src/components/mobile-side-rail/`                        |
@@ -110,6 +113,7 @@ dev server を起動 → `docs/mobile-ui/playwright.md` の操作パターンを
 | ハンバーガードロワー                           | `src/components/mobile-drawer/`                           |
 | スプライトパネル overlay                       | `src/components/mobile-sprite-panel/`                     |
 | 縦持ち警告オーバーレイ                         | `src/components/mobile-orientation-gate/`                 |
+| 縦持ち警告を出すべきかの判断                   | `src/lib/mobile-orientation-gate-state.js`                |
 | コスチュームツールバートグル                   | `src/components/mobile-paint-toolbar-toggle/`             |
 | パレットトグル (SP は紫拡大版)                 | `src/components/palette-toggle/`                          |
 | iPad 用 narrow-desktop CSS                     | `src/components/gui/gui.css` (744〜1023px / max-height: 800px) |
