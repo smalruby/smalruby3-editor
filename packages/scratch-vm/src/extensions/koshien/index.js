@@ -52,8 +52,9 @@ const JOURNAL_MESSAGES = {
     rivalStop: 'Stands still',
     rivalRandom: 'Moves randomly',
     haltedByError: 'Stopped the AI because of an error (the real game stops here, too)',
+    // Also shown when the "stop all" block stopped the project: do not say that a button was pressed.
     stoppedByUser:
-        'Stopped the AI because the stop button was pressed (run "connect game server" or press the green flag to start over)',
+        'Stopped the AI because the project was stopped (run "connect game server" or press the green flag to start over)',
     gameOver: 'The game is over (run "connect game server" or press the green flag to start over)',
     notAccepting: 'Commands are not accepted. Start over from "connect game server" or the green flag',
     notConnected: '{label}: run "connect game server with the player name [NAME]" first',
@@ -264,7 +265,7 @@ class KoshienClient {
     haltWithError() {}
 
     /**
-     * Stop the AI because the stop button was pressed.
+     * Stop the AI because the project was stopped (the stop button or the "stop all" block).
      */
     stopByUser() {}
 }
@@ -357,7 +358,7 @@ class MockClient extends KoshienClient {
     }
 
     /**
-     * The stop button: keep the board, the scores and the journal as they are
+     * The stop button or the "stop all" block: keep the board, the scores and the journal as they are
      * so the student can read how the AI moved, and mark the game stopped;
      * the next green flag or "connect game" starts a new game (#4042, #4475). Before connecting, after
      * an error, after the end of the game or a second stop, nothing changes.
@@ -478,7 +479,7 @@ class MockClient extends KoshienClient {
             strategy: this._strategy,
             finished: this._finished,
             // The AI does not run any more though the game is not over: the
-            // stop button was pressed, or the AI was stopped by an error.
+            // project was stopped (the stop button or the "stop all" block), or the AI was stopped by an error.
             stopped: this._stopped || this._halted,
             game: this._session ? this._session.snapshot() : null,
             // What the user's AI actually knows: its own (fog-of-war) map —
@@ -1097,7 +1098,7 @@ class KoshienBlocks {
         //   - green flag (PROJECT_START): re-run the AI from the beginning
         //   - another project (RUNTIME_DISPOSED): drop the old game
         // (connect_game also resets, see MockClient.connect.)
-        // The stop button (PROJECT_STOP_ALL) keeps the board, the scores and
+        // The stop button and the "stop all" block (PROJECT_STOP_ALL) keep the board, the scores and
         // the journal, so the student can read how the AI moved (#4042).
         // The green flag also fires the connect-game hat: the AI script under
         // "connect game server" runs from the start, like a real match.
