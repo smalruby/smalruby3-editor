@@ -39,18 +39,7 @@ export function response(ctx) {
     util.error(ctx.error.message, ctx.error.type);
   }
 
-  // DynamoDBアイテムをNodeStatus型に変換
-  // sk が #STATUS で終わるアイテムのみを抽出
-  const statuses = ctx.result.items
-    .filter(item => item.sk && item.sk.endsWith('#STATUS'))
-    .map(item => ({
-      nodeId: item.nodeId,
-      groupId: item.groupId,
-      domain: item.domain,
-      data: item.data || [],
-      timestamp: item.timestamp
-    }));
-
+  // meshNodeStatuses は CDK が末尾に連結する js/shared/nodeStatuses.js で定義される (issue #4862)
   // 配列を返す（空配列も許容）
-  return statuses;
+  return meshNodeStatuses(ctx.result.items);
 }

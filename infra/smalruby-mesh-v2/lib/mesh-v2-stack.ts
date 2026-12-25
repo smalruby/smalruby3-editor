@@ -8,7 +8,7 @@ import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as path from 'path';
 import { Construct } from 'constructs';
-import { withMeshInputValidation } from './appsync-code';
+import { withMeshInputValidation, withNodeStatuses } from './appsync-code';
 import {
   ZONE_RECORDS_ID,
   ZoneRecords,
@@ -291,7 +291,7 @@ export class MeshV2Stack extends cdk.Stack {
       typeName: 'Query',
       fieldName: 'listGroupStatuses',
       runtime: appsync.FunctionRuntime.JS_1_0_0,
-      code: appsync.Code.fromAsset(path.join(__dirname, '../js/resolvers/Query.listGroupStatuses.js'))
+      code: withNodeStatuses(path.join(__dirname, '../js/resolvers/Query.listGroupStatuses.js'))
     });
 
     // Query: getNodeStatus (Pipeline Resolver for better reliability)
@@ -536,7 +536,7 @@ export class MeshV2Stack extends cdk.Stack {
       api: this.api,
       dataSource: dynamoDbDataSource,
       runtime: appsync.FunctionRuntime.JS_1_0_0,
-      code: appsync.Code.fromAsset(path.join(__dirname, '../js/functions/fetchNodeStatusesForPoll.js'))
+      code: withNodeStatuses(path.join(__dirname, '../js/functions/fetchNodeStatusesForPoll.js'))
     });
 
     new appsync.Resolver(this, 'PollGroupDataResolver', {

@@ -147,7 +147,7 @@ sequenceDiagram
     AppSync->>Resolver: JS Resolver
     Resolver->>DynamoDB: Query: checkGroupExists
     alt グループ存在
-        Resolver->>DynamoDB: PutItem: センサーデータ保存
+        Resolver->>DynamoDB: UpdateItem: 送られた変数だけを保存
         DynamoDB-->>Resolver: Success
         Resolver-->>AppSync: MeshMessage
         AppSync->>Subscription: Publish: onMessageInGroup (nodeStatus)
@@ -410,28 +410,42 @@ Mesh v2 は Single Table Design を採用し、1つのテーブルにすべて�
 
 #### 3. ノードステータス (NodeStatus)
 
-**PK**: `NODE#{nodeId}`
-**SK**: `STATUS#LATEST`
+**PK**: `DOMAIN#{domain}`
+**SK**: `GROUP#{groupId}#NODE#{nodeId}#STATUS`
 
 **属性**:
 ```json
 {
-  "pk": "NODE#node-001",
-  "sk": "STATUS#LATEST",
+  "pk": "DOMAIN#192.168.1.1",
+  "sk": "GROUP#abc123#NODE#node-001#STATUS",
   "nodeId": "node-001",
   "groupId": "abc123",
   "domain": "192.168.1.1",
   "data": [
-    {"key": "temperature", "value": "25.5"},
     {"key": "humidity", "value": "60"}
   ],
-  "timestamp": "2026-01-01T12:00:00Z"
+  "timestamp": "2026-01-01T12:00:05.000Z",
+  "var#temperature": {"v": "25.5", "t": "2026-01-01T12:00:00.000Z"},
+  "var#humidity": {"v": "60", "t": "2026-01-01T12:00:05.000Z"},
+  "ttl": 1767269405,
+  "gsi_pk": "NODE#node-001",
+  "gsi_sk": "STATUS"
 }
 ```
 
+- `var#{変数名}`: 変数ごとの値 (`v`) と、送られた時刻 (`t`)。クライアントは変わった変数だけを送るので、
+  `reportDataByNode` は `UpdateItem` で、送られた変数の属性だけを書きかえる。
+- `data`・`timestamp`: 最後の 1 回の送信。`getNodeStatus` が使う。
+- 名前を変えた・消した変数の `var#` は、行が消えるまで残る。サーバーは変数が消えたことを知らされず、
+  参加したままの端末にも最後の値が残るので、それとそろう。
+- 行が消えるのは、`leaveGroup`・`dissolveGroup` と TTL。
+
 **アクセスパターン**:
-- ノードステータス取得: `pk = NODE#{nodeId} AND sk = STATUS#LATEST`
-- グループ内全ステータス: スキャン（非効率、改善の余地あり）
+- グループ内全ステータス (`listGroupStatuses`・`pollGroupData`):
+  `pk = DOMAIN#{domain} AND begins_with(sk, "GROUP#{groupId}#NODE#")` のうち `#STATUS` で終わる行。
+  変数を時刻ごとの `NodeStatus` に分けて返す（`js/shared/nodeStatuses.js`）。時刻をまとめると、同じ名前の変数を
+  2 つのノードが使うときに、古い値が新しい値に勝ってしまうため
+- ノードステータス取得 (`getNodeStatus`): ノードの所属を引いてから、上の PK・SK を `GetItem`
 
 ---
 
@@ -487,7 +501,7 @@ DynamoDB の TTL 機能を使用して、期限切れアイテムを自動削除
 |------------|----------|---------|---------|
 | Group | `ttl` | ホストハートビート間隔 × 5 | `renewHeartbeat` mutation |
 | Node | `ttl` | メンバーハートビート間隔 × 5 | `sendMemberHeartbeat` mutation |
-| NodeStatus | なし | TTL なし（最新状態のみ保持） | - |
+| NodeStatus | `ttl` | `MESH_MEMBER_HEARTBEAT_TTL_SECONDS`（既定 600 秒） | `reportDataByNode` mutation |
 | Event | TTL 設定可能（将来） | 設定可能 | - |
 
 **TTL の利点**:

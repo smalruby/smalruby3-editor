@@ -19,3 +19,18 @@ export function meshInputValidatedSource(functionPath: string): string {
 export function withMeshInputValidation(functionPath: string): appsync.Code {
   return appsync.Code.fromInline(meshInputValidatedSource(functionPath));
 }
+
+const NODE_STATUSES_PATH = path.join(__dirname, '../js/shared/nodeStatuses.js');
+
+/**
+ * ノードの状態の行を NodeStatus の配列にする関数（js/shared/nodeStatuses.js）を連結した文字列を返す (issue #4862)。
+ * listGroupStatuses と pollGroupData が同じ形で返すように、1 か所に置く。
+ */
+export function nodeStatusesSource(functionPath: string): string {
+  const body = fs.readFileSync(functionPath, 'utf8');
+  return `${body}\n${fs.readFileSync(NODE_STATUSES_PATH, 'utf8')}`;
+}
+
+export function withNodeStatuses(functionPath: string): appsync.Code {
+  return appsync.Code.fromInline(nodeStatusesSource(functionPath));
+}

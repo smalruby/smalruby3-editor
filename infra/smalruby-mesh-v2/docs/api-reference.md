@@ -225,7 +225,9 @@ query GetNodeStatus($nodeId: ID!) {
 }
 ```
 
-**戻り値**: ノードのセンサーデータ。ノードが存在しない場合は `null`。
+**戻り値**: ノードが**最後の 1 回**に送ったセンサーデータ。ノードが存在しない場合は `null`。
+前に送られた変数も要るときは `listGroupStatuses` を使う（1 つの `NodeStatus` には時刻が 1 つしか無く、
+送られた時刻の違う変数をまとめて返せないため）。
 
 ### listGroupStatuses
 
@@ -247,6 +249,11 @@ query ListGroupStatuses($groupId: ID!, $domain: String!) {
 ```
 
 **用途**: グループ内の全ノードの最新センサーデータを一括取得。
+
+**1 つのノードが複数の `NodeStatus` になる**: 変数は、最後に送られた時刻ごとに分けて返す
+（例: `score` を送り、あとから `lives` を送ると、`nodeId` が同じで `timestamp` の違う 2 件）。
+1 つの変数は 1 件にだけ入る。並び順は決めていない。同じ名前の変数を 2 つのノードが使うとき、
+受け取る側は `timestamp` の新しいほうを採る。
 
 ### listNodesInGroup
 
@@ -356,7 +363,7 @@ query PollGroupData($groupId: ID!, $domain: String!, $since: String!) {
 
 **戻り値**: `PollGroupData { events, nodeStatuses }`
 - `events`: `Event[]` (`getEventsSince` 相当、limit 100、`cursor` でページング可能)
-- `nodeStatuses`: `NodeStatus[]` (`listGroupStatuses` 相当、TTL 内のノードのみ)
+- `nodeStatuses`: `NodeStatus[]` (`listGroupStatuses` と同じ形、TTL 内のノードのみ。1 つのノードが複数になる)
 
 **用途**:
 - ポーリングモード (`useWebSocket=false`) のクライアントが 2 秒間隔で呼び、events 受信とデータ同期を同時に行う
@@ -530,6 +537,10 @@ mutation ReportDataByNode(
 ```
 
 **戻り値**: `MeshMessage` — `nodeStatus` フィールドにデータ更新が含まれます。この mutation は `onMessageInGroup` subscription をトリガーします。
+
+- 変わった変数だけを送ればよい。サーバーは変数ごとに値と時刻を残すので、送らなかった変数は消えない。
+- 戻り値と購読に流れる `data` は、その回に送った変数だけ。
+- 1 回に 200 個を超える変数を送ると、前に送った変数を消して置きかえる（DynamoDB の式の上限のため）。
 
 ### fireEventsByNode
 
