@@ -214,7 +214,15 @@ say(@_ret1.length + @_ret2.length)
 
 **できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。
 
-**テスト**: `ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
+**配列を返すメソッドの結果に、さらにメソッドを使う形**（`@a.sort.length`）: 配列の戻り値（`sort`・`reverse`・`keys`・`values`・`lines`）は、ブロックでは項目を空白でつないだ 1 つの文字列（`"3 8"`）になる。文字列のブロックをつなぐと、個数が文字数になるなど、何も知らせずに Ruby とちがう値になる。変換器は `_isArrayReturnValue` で見分け、次のようにする（`rejectCallOnArrayResult`）。
+
+- 使える: `first`・`last`・`max`・`min`・`sort`・`reverse`・`join`・`each do |x|`・`empty?`。`reverse` は配列の `reverse` のブロックにする（文字列の `reverse` にすると `30` が `03` になる）。
+- エラーにして代わりの書き方を伝える: `length`・`[ ]`・`include?`、文字列・数のメソッド、`keys`・`values`（P17 の表）。前に作った作品のブロックはそのまま動く（値も前のまま）が、Ruby タブで変換し直すとこのエラーになる。
+- `keys`・`values` の文字列は、項目が全部 1 文字だと空白なしの `"ba"` になり、項目に分けられない（リストの中身を読むブロックと同じ）。VM は戻り値の横に項目も覚え（`_smalrubyReturnItems`）、すぐ次の配列のメソッドと `each` がそれを使う。`say(@h.keys)` は `ba` のまま。
+- 例に `@b.length`・`@b.include?(1)` を出すのは、`@b` が配列のときだけ（`isListInBlocks`）。`@b = @a.sort` の `@b` には文字列が入り、`@b.length` がまた文字数になるので、`@b.sort.length` には `each` を勧める。
+- 残っているずれ: 空白の入った項目（`"p q"`）は、`sort`・`reverse`・`lines` の戻り値の文字列を分けるときに 2 つになる（`@a.sort.first` が `"p"`）。`@b = @a.sort` は変数に文字列が入るので、`@b.length` は文字数になる。変数だけを読んで配列か文字列か決められない `a.reverse.length`（`a` が引数など）は、文字列として扱う。
+
+**テスト**: `ruby-to-blocks-converter/call-on-array-result.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
 
 ### P4. 配列とリスト
 
@@ -733,6 +741,12 @@ $a += 1
   | `@a.delete(1)` | `arrayDelete` | 値で消す書き方は無い。番号で消すのは `@a.delete_at(0)` |
   | `@a.upcase`・`to_i` など文字列・数のメソッド | `arrayValue` | `@a[0].upcase` |
   | `@a.keys`・`values` | `arrayKeys` | `@a.each do \|x\|` |
+  | `@a.sort.length`・`@h.keys.length` | `instead` | `@a.length`・`@h.length` |
+  | `@a.sort[0]`・`@h.keys[-1]` | `instead` | `@a.sort.first`・`@h.keys.last` |
+  | `@a.sort[1]`・`@h.keys[@i]` | `arrayResultItem` | `@a.sort.first`・`@a.sort.last`・`@a.sort.each do \|x\|` |
+  | `@a.sort.include?(1)`・`@h.keys.include?("a")` | `instead` | `@a.include?(1)`・`@h.key?("a")` |
+  | `@h.values.include?(1)`・`@s.lines.length`・`@h.keys.delete("a")`・`@b = @a.sort` のあとの `@b.sort.length` | `arrayResultEach` | `@h.values.each do \|x\|` |
+  | `@a.sort.upcase`・`to_i` など文字列・数のメソッド | `arrayResultValue` | `@a.sort.first.upcase` |
   | `@s == nil`・`!=` | `compareNil` | 先に `@s = ""` と入れ、`@s == ""` と比べる（配列・ハッシュ・ローカル変数・引数のときは `@x` を例にする） |
   | `@s == [1]`・`{a: 1} == @s`（v2） | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
   | ほかの値（`self`・定数・正規表現）、`nil` との大小、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |
@@ -774,7 +788,7 @@ foo.bar(1)
 
 - エラー: 「「foo.bar(1)」は命令がまちがっています。」
 
-**テスト**: `ruby-to-blocks-converter/error-message-hints.test.js`、`form-without-block-message.test.js`、`interpolated-string-operand.test.js`、`operators/comparison-non-value.test.js`、`parameter-shape.test.js`、`block-parameter-count.test.js`、`range-end.test.js`、`nested-error-statement.test.js`、`orphan-blocks.test.js`、`visibility-modifiers.test.js`、`ruby.test.js`、`ruby-roundtrip/break-next-redo-retry.test.js`、`begin-rescue.test.js`、`multiple-assignment.test.js`。
+**テスト**: `ruby-to-blocks-converter/error-message-hints.test.js`、`form-without-block-message.test.js`、`call-on-array-result.test.js`、`interpolated-string-operand.test.js`、`operators/comparison-non-value.test.js`、`parameter-shape.test.js`、`block-parameter-count.test.js`、`range-end.test.js`、`nested-error-statement.test.js`、`orphan-blocks.test.js`、`visibility-modifiers.test.js`、`ruby.test.js`、`ruby-roundtrip/break-next-redo-retry.test.js`、`begin-rescue.test.js`、`multiple-assignment.test.js`。
 
 ### P18. 値だけの行（素のリテラル）を代入に変える
 

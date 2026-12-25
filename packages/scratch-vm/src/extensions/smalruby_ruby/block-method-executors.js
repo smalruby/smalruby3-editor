@@ -72,9 +72,10 @@ const peekBlockCommentText = (util) => {
  * 1. Read the source RECEIVER block (data_listcontents) and use its LIST
  *    field. Survives Blockly XML round-trip because LIST is a standard
  *    Scratch field on data_listcontents.
- * 2. Fall back to args.LIST_ID/LIST_NAME (used by unit tests that bypass
+ * 2. For the return value of `keys` / `values`, use the items kept beside it.
+ * 3. Fall back to args.LIST_ID/LIST_NAME (used by unit tests that bypass
  *    the block container).
- * 3. Final fallback: space-split args.RECEIVER. Lossy but preserves
+ * 4. Final fallback: space-split args.RECEIVER. Lossy but preserves
  *    behavior for receivers that aren't lists.
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility.
@@ -93,6 +94,14 @@ const resolveArrayItems = (args, util) => {
         const listField = receiverBlock.fields.LIST;
         const list = lookupList(target, listField.id, listField.value);
         if (list && list.value) return list.value.slice();
+    }
+
+    if (
+        receiverBlock &&
+        receiverBlock.opcode === 'smalrubyRuby_returnValue' &&
+        Array.isArray(util.thread._smalrubyReturnItems)
+    ) {
+        return util.thread._smalrubyReturnItems.slice();
     }
 
     if (args.LIST_ID) {

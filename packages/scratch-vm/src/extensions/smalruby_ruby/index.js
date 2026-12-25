@@ -57,9 +57,12 @@ class SmalrubyRubyBlocks {
      * Store a return value on the current thread.
      * @param {object} util - Block utility (has util.thread).
      * @param {*} value - The value to store.
+     * @param {?Array} items - The items, when the value is the text of an array that cannot be split again
+     *     ("ba" of the keys "b" and "a").
      */
-    _setReturnValue(util, value) {
+    _setReturnValue(util, value, items = null) {
         util.thread._smalrubyReturnValue = value;
+        util.thread._smalrubyReturnItems = items;
     }
 
     /**

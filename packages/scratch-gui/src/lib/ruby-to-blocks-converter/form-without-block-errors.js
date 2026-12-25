@@ -76,6 +76,33 @@ const messages = defineMessages({
         description: 'Error message for another method of a hash that has no block, such as @h.fetch(:a)',
         id: 'gui.smalruby3.rubyToBlocksConverter.hashOther',
     },
+    arrayResultItem: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.' +
+            '\nWhat can be taken out is { ARRAY }.first and { ARRAY }.last.' +
+            ' To look at the other items too, use { ARRAY }.each do |x|.',
+        description:
+            'Error message when an item is read by its number from the array that a method gives, ' +
+            'such as @a.sort[1]. ARRAY is @a.sort',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arrayResultItem',
+    },
+    arrayResultEach: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order, use { ARRAY }.each do |x|.',
+        description:
+            'Error message for a method used on the array that another method gives, ' +
+            'such as @h.values.include?(1). ARRAY is @h.values',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arrayResultEach',
+    },
+    arrayResultValue: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.' +
+            '\nTake one item out of the array and use it on that (e.g. { ARRAY }.first.{ CALL }).',
+        description:
+            'Error message for a method of a string or a number used on the array that a method gives, ' +
+            'such as @a.sort.upcase. ARRAY is @a.sort and CALL is upcase',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arrayResultValue',
+    },
     arrayDelete: {
         defaultMessage:
             '"{ SOURCE }" cannot be used in Smalruby.' +
@@ -126,7 +153,7 @@ const messages = defineMessages({
     instead: {
         defaultMessage: '"{ SOURCE }" cannot be used in Smalruby.\nWrite { EXAMPLE } instead.',
         description:
-            'Error message for right Ruby that has another way to write it, such as @a.size. EXAMPLE is @a.length',
+            'Error message for right Ruby that has another way to write it, such as @a.size or @a.sort.length. EXAMPLE is @a.length',
         id: 'gui.smalruby3.rubyToBlocksConverter.instead',
     },
     hashCalculate: {
@@ -195,6 +222,21 @@ const SCOPE_OF_READ_NODE_TYPE = {
 };
 
 /**
+ * The value in parentheses (`@a.sort` of `(@a.sort)`).
+ * @param {object} converter - The converter instance.
+ * @param {?object} node - The prism node.
+ * @returns {?object} The node without parentheses, or null when they do not hold one value.
+ */
+const withoutParentheses = (converter, node) => {
+    while (nodeTypeName(node) === 'ParenthesesNode') {
+        const statements = converter._parenthesesStatements(node);
+        if (statements.length !== 1) return null;
+        node = statements[0];
+    }
+    return node;
+};
+
+/**
  * The variable that a node reads (`@h`, `(@h)`). It is taken from the code, not from the block: `@h` and
  * `@_h_list_` may be the same list in the blocks, and are two names in Ruby (issue #1622).
  * @param {object} converter - The converter instance.
@@ -202,11 +244,7 @@ const SCOPE_OF_READ_NODE_TYPE = {
  * @returns {?{name: string, originalName: string, scope: string}} The variable, or null for another node.
  */
 export const variableReadBy = function (converter, node) {
-    while (nodeTypeName(node) === 'ParenthesesNode') {
-        const statements = converter._parenthesesStatements(node);
-        if (statements.length !== 1) return null;
-        node = statements[0];
-    }
+    node = withoutParentheses(converter, node);
     const scope = SCOPE_OF_READ_NODE_TYPE[nodeTypeName(node)];
     if (!scope) return null;
     const rubyName = String(node.name);
@@ -355,6 +393,108 @@ export const arrayCallError = function (converter, node, name) {
         { NAME: name, CALL: callWithoutReceiver(converter, node) },
         { kind: 'wholeArray' },
     );
+};
+
+/**
+ * What an array was before it was put in another order (`@a` of `@a.sort.reverse`), which has the same items.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the array.
+ * @returns {object} The node.
+ */
+const beforeOrdering = (converter, node) => {
+    const call = withoutParentheses(converter, node);
+    const isOrdering = nodeTypeName(call) === 'CallNode' && (call.name === 'sort' || call.name === 'reverse');
+    return isOrdering ? beforeOrdering(converter, call.receiver) : node;
+};
+
+/**
+ * Whether the Ruby of an array can be used in an example with a method of an array. A variable set to
+ * `@a.sort` has a text when the blocks run, so its `length` would be the number of the letters again.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the array.
+ * @returns {boolean} true for a variable that the code does not set to another value, and for the `list` of a name.
+ */
+const isListInBlocks = (converter, node) => {
+    const variable = variableReadBy(converter, node);
+    if (variable) {
+        const use = converter._settingUsesOf(variable);
+        return !(use && isSetToAnotherValue(use));
+    }
+    const call = withoutParentheses(converter, node);
+    return nodeTypeName(call) === 'CallNode' && !call.receiver && call.name === 'list';
+};
+
+/**
+ * What to write instead of `length` / `include?` / `[0]` on the array that a method gives.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ * @param {string} array - The Ruby of the array (`@a.sort`).
+ * @param {Array} args - The arguments.
+ * @returns {?string} The Ruby, or null if there is none.
+ */
+const exampleOnArrayResult = (converter, node, array, args) => {
+    const sourceOf = (n) => converter._truncateSource(converter._getSource(n));
+    const argument = args.length === 1 ? sourceOf(node.arguments_.arguments_[0]) : null;
+    if (node.name === '[]') return { 0: `${array}.first`, '-1': `${array}.last` }[argument] || null;
+
+    const items = beforeOrdering(converter, node.receiver);
+    const call = withoutParentheses(converter, items);
+    const method = nodeTypeName(call) === 'CallNode' ? call.name : null;
+    // The lines of a string are nowhere but in this array
+    if (method === 'lines') return null;
+    const isOfHash = method === 'keys' || method === 'values';
+    if (!isOfHash && !isListInBlocks(converter, items)) return null;
+    // `include?(nil)` and `key?([1])` have no block either
+    if (args.some((arg) => converter.isNil(arg) || converter._isArray(arg) || converter._isHash(arg))) return null;
+    const owner = sourceOf(isOfHash ? call.receiver : items);
+    if (node.name === 'length') return `${owner}.length`;
+    if (!isOfHash) return `${owner}.include?(${argument})`;
+    // `key?` has no block for a number
+    return method === 'keys' && !converter._isNumber(args[0]) ? `${owner}.key?(${argument})` : null;
+};
+
+/**
+ * Reject a call on the array that a method gives (`@a.sort.length`, `@h.keys[1]`). When the blocks run, the array
+ * is one text ("3 8"), so a block of a string would work on its letters without saying so (issue #4931). The
+ * methods of an array take the text apart again, and `empty?` is right for the text too: they are not rejected.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ * @param {*} receiver - The receiver.
+ * @param {Array} args - The arguments.
+ * @throws {RubyToBlocksConverterError} for a call that would work on the letters.
+ */
+export const rejectCallOnArrayResult = function (converter, node, receiver, args) {
+    if (node.block || !converter._isArrayReturnValue(receiver)) return;
+    // What is wrong is the argument
+    if (args.some((arg) => converter._isUnconvertedValue(arg))) return;
+
+    const { name } = node;
+    const array = converter._truncateSource(
+        converter._getSource(withoutParentheses(converter, node.receiver) || node.receiver),
+    );
+    const isSymbol = args.length === 1 && converter._isPrimitive(args[0]) && args[0].type === 'sym';
+    if (
+        (name === 'length' && args.length === 0) ||
+        (name === '[]' && args.length === 1 && !isSymbol) ||
+        (name === 'include?' && args.length === 1)
+    ) {
+        const example = exampleOnArrayResult(converter, node, array, args);
+        // An array has no symbols: the error of the symbol tells to write `.to_s`
+        if (isSymbol && !(example && example.includes('.key?('))) return;
+        if (example) throw errorOf(converter, node, messages.instead, { EXAMPLE: example });
+        throw errorOf(converter, node, name === '[]' ? messages.arrayResultItem : messages.arrayResultEach, {
+            ARRAY: array,
+        });
+    }
+    if (isSymbol) return;
+    if (name === 'delete') throw errorOf(converter, node, messages.arrayResultEach, { ARRAY: array });
+    if (name === 'keys' || name === 'values') throw errorOf(converter, node, messages.arrayKeys, { NAME: array });
+    if (VALUE_METHODS.includes(name)) {
+        throw errorOf(converter, node, messages.arrayResultValue, {
+            ARRAY: array,
+            CALL: callWithoutReceiver(converter, node),
+        });
+    }
 };
 
 /**
