@@ -2,7 +2,9 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { canDescribeFromStarter } from '../../lib/classroom-assignment-utils.js';
 import { isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
+import { assignmentStartKind, lessonForStart } from '../../lib/classroom-continue-options.js';
 import { sanitizeEntryName } from '../../lib/classroom-download-utils.js';
 import {
     canVerifyGoogleShare,
@@ -1296,6 +1298,7 @@ const TeacherClassDetail = ({
                                     );
                                 }
                                 const index = Math.min(previewPage, Math.max(0, pages.length - 1));
+                                const goalLesson = lessonForStart(descEditor.lessonDraft, descEditor.savedLesson);
                                 const page = pages[index];
                                 return (
                                     <React.Fragment>
@@ -1356,7 +1359,35 @@ const TeacherClassDetail = ({
                                             data-testid="classroom-description-preview-start"
                                         >
                                             {(() => {
-                                                if (descEditor.starterMode && descEditor.starterMode !== 'none') {
+                                                // Same decision as the hint above the pages (#4685).
+                                                const startKind = assignmentStartKind({
+                                                    hasStarter: canDescribeFromStarter(descEditor.starterMode),
+                                                    lesson: descEditor.lessonDraft,
+                                                    savedLesson: descEditor.savedLesson,
+                                                });
+                                                if (startKind === 'lessonWithStarter') {
+                                                    return (
+                                                        <FormattedMessage
+                                                            defaultMessage={
+                                                                'On join: students open the lesson list with the "Start" button (the starter is under "Other ways to start")'
+                                                            }
+                                                            description="Student-view preview: the assignment has a lesson and a starter"
+                                                            id="gui.classroom.teacherDetail.previewStartLessonStarter"
+                                                        />
+                                                    );
+                                                }
+                                                if (startKind === 'lesson') {
+                                                    return (
+                                                        <FormattedMessage
+                                                            defaultMessage={
+                                                                'On join: students open the lesson list with the "Start" button'
+                                                            }
+                                                            description="Student-view preview: the assignment has a lesson"
+                                                            id="gui.classroom.teacherDetail.previewStartLesson"
+                                                        />
+                                                    );
+                                                }
+                                                if (startKind === 'starter') {
                                                     return (
                                                         <FormattedMessage
                                                             defaultMessage="On join: students start from the starter with a button (students with an earlier submission choose where to start)"
@@ -1390,8 +1421,9 @@ const TeacherClassDetail = ({
                                             </div>
                                         ) : null}
                                         {/* The goal card students see on the last page of a lesson
-                                                    assignment: how many challenges to clear (★ = required). */}
-                                        {descEditor.lessonDraft && descEditor.lessonDraft.challengeIds.length > 0 ? (
+                                                    assignment: how many challenges to clear (★ = required).
+                                                    Same lesson as the start sentences (#4697). */}
+                                        {goalLesson && goalLesson.challengeIds.length > 0 ? (
                                             <div
                                                 className={styles.assignmentPreviewStart}
                                                 data-testid="classroom-description-preview-lesson"
@@ -1401,7 +1433,7 @@ const TeacherClassDetail = ({
                                                 <ClassroomStudentIntl>
                                                     <StudentAssignmentGoal
                                                         dataTestId="classroom-description-preview-goal"
-                                                        lesson={descEditor.lessonDraft}
+                                                        lesson={goalLesson}
                                                     />
                                                 </ClassroomStudentIntl>
                                             </div>

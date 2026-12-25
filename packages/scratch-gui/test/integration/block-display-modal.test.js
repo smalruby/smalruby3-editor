@@ -3,6 +3,7 @@ import { SETTINGS_MENU_XPATH } from '../helpers/menu-xpaths';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const {
+    Key,
     clickBlocksCategory,
     clickText,
     clickXpath,
@@ -90,6 +91,24 @@ describe('Block Display Modal', () => {
             const looksExists = await textExists('Looks', scope.blocksTab);
             expect(looksExists).toBeFalsy();
         }
+
+        const logs = await getLogs();
+        expect(logs).toEqual([]);
+    });
+
+    test('Space on a category checkbox switches it once for each press', async () => {
+        await loadUri(uri);
+        await clickXpath(SETTINGS_MENU_XPATH);
+        await clickText('Block Display...', scope.menuBar);
+
+        const looksCheckbox = await findByXpath('//input[@type="checkbox"][@data-category="looks"]');
+        const initialState = await looksCheckbox.isSelected();
+
+        // sendKeys gives the focus to the checkbox, then presses and releases the key
+        await looksCheckbox.sendKeys(Key.SPACE);
+        await driver.wait(async () => (await looksCheckbox.isSelected()) !== initialState, 5000);
+        await looksCheckbox.sendKeys(Key.SPACE);
+        await driver.wait(async () => (await looksCheckbox.isSelected()) === initialState, 5000);
 
         const logs = await getLogs();
         expect(logs).toEqual([]);

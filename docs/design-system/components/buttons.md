@@ -52,18 +52,19 @@
 | 押せない | `.disabled .button`: `cursor: default` だけ | | |
 | フォーカス | `:focus::before` に `1px solid $looks-secondary` の枠（`top`〜`left` を `-1px` にして、ボタンの枠に重ねて紫に塗り替える。外に足すのではない）。`outline: none` | `$color-primary` | 一致（`::before` の枠 `1px solid rgb(133, 92, 214)`） |
 
-## スイッチ（独自。`ruby-toolbar/ruby-toolbar.css` の `.switch`）
+## スイッチ（独自。`toggle-switch/toggle-switch.jsx`）
 
-上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`。ツールバーに入りきらないときは `⋯` メニューのスイッチの項目にする・[`menus.md`](menus.md)）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
+上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`、甲子園の練習ゲームの「広いログ」・`koshien-practice-game-wide-journal`。ツールバーに入りきらないときは `⋯` メニューのスイッチの項目にする・[`menus.md`](menus.md)）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
 
+- **共有の部品**: `packages/scratch-gui/src/components/toggle-switch/toggle-switch.jsx` の `ToggleSwitch`（`checked`・`label`・`title`・`data-testid`・`onClick`）を使う。見た目は同じディレクトリの `toggle-switch.css` だけに書き、使う所の CSS に写しを作らない。高さは `size` で選ぶ（既定の `medium` は 32px でツールバー用、`small` は 24px で文字の行に並べるとき用）。メニューの項目をスイッチにするときは、項目に `role="switch"` と `aria-checked` を付け、直下に `SwitchTrack`（トラックとつまみだけ）を置く。クラス管理の先生の画面（`class-ai-settings.jsx`）は、色と大きさが違う別の部品のまま。
 - **切り替えボタンとの使い分け**: 2 つ以上の**並んだ選択肢から 1 つ選ぶ**（ステージの大きさ・スプライトの表示する / しない）は切り替えボタン。**1 つのことの ON / OFF だけ**で、ラベルに「何を」を書けば足りるもの（「行番号と罫線」「命令一覧」「自動置換」）はスイッチ。スイッチのラベルには「表示する」「使う」のような動詞を付けず、ON で何が見える・何が効くかの名前だけを書く（VS Code の設定と同じ）。
 - **道具・モードの切り替えには使わない**（[`README.md`](README.md) の「選ぶボタン」）。スイッチで切りかえてよいのは、見た目だけが変わるもの、または設定のように使う / 使わないを決めるもの（自動置換）で、押したあとの操作（何を押す・どこを触る）が変わらないもの。
 - **意味づけ**: `<button type="button" role="switch" aria-checked="true|false">`。ラベルはボタンの中の文字（トラックは `aria-hidden`）。ツールチップ（`title`）に、ON で何が起きるかを 1 文で書く。
-- **キーボード**: `Tab` で止まり、`Space` / `Enter` で入れ替える（`<button>` の既定）。エディタのフォーカスを動かさないときは `mousedown` を `preventDefault()` する（マウスで押してもフォーカスは動かず、キーボードでは止まれる）。
+- **キーボード**: `Tab` で止まり、`Space` / `Enter` で 1 回ずつ入れ替える。エディタは、画面の部品（`body` そのものとチェックボックス以外）で起きた `keyup` の既定の動きを止めるので（`lib/vm-listener-hoc.jsx`。チェックボックスは [`inputs.md`](inputs.md) の「チェックボックス」）、`<button>` のままでは `Space` が効かない。`ToggleSwitch` が、自分の上で押し始めて離した `Space` で自分を押す（`keyup` は VM にも届く）。スイッチのほかの `<button>` には足していないので、`Enter` で押す（ボタンを押した直後にゲームのつもりで `Space` を押しても、もう一度押されない）。エディタのフォーカスを動かさないときは `mousedown` を `preventDefault()` する（マウスで押してもフォーカスは動かず、キーボードでは止まれる）。
 
 | 状態 | 値 | トークン |
 |---|---|---|
-| ふつう（OFF） | 全体: 高さ 32px（ツールバーのアイコンボタンと同じ）・余白 `0 6px`・地なし。トラック: 28×16px・角丸 8px・地 `$ui-white`・枠 `1px solid $text-primary-transparent`。つまみ: 10px の丸・`$text-primary-transparent`・左。ラベル: 12px・太さ 600・`$text-primary` | `$color-surface`・`$color-text-muted`・`$color-text` |
+| ふつう（OFF） | 全体: 高さ 32px（ツールバーのアイコンボタンと同じ。`size="small"` は 24px）・余白 `0 6px`・地なし。トラック: 28×16px・角丸 8px・地 `$ui-white`・枠 `1px solid $text-primary-transparent`。つまみ: 10px の丸・`$text-primary-transparent`・左。ラベル: 12px・太さ 600・`$text-primary` | `$color-surface`・`$color-text-muted`・`$color-text` |
 | ON（`aria-checked='true'`） | トラック: 地と枠 `$looks-secondary`。つまみ: `$ui-white`・右へ 12px（`transform`。0.2 秒） | `$color-primary`・`$color-surface` |
 | ホバー | 全体の地 `hsla(0, 0%, 0%, 0.05)`（ツールバーのアイコンボタンのホバーと同じ） | 直書き |
 | 押した | — | |
