@@ -41,6 +41,12 @@ describe('withJapaneseErrorWords', () => {
         ['A[i] += 5', 'A[i] = A[i] + 5'],
         ['A[i + 1] -= i - 1', 'A[i + 1] = A[i + 1] - (i - 1)'],
         ['A[1] *= 2', 'A[1] = A[1] * 2'],
+        // `A[1] / 6 × 2` would not be the same
+        ['A[1] /= 6 × 2', 'A[1] = A[1] / (6 × 2)'],
+        ['A[1] *= 1 ÷ 2', 'A[1] = A[1] * (1 ÷ 2)'],
+        // More than one statement on a line
+        ['i = 2, A[i] += 3', 'A[i] = A[i] + 3'],
+        ['A[1] += 3, i = 2', 'A[1] = A[1] + 3'],
     ])('%s is told as the Japanese %s', async (line, example) => {
         expect(await wordsOfProgram(['A = [1, 2]', 'i = 1', line])).toEqual([
             [2, `要素の値を変えるときは、${example} と書いてください。`],

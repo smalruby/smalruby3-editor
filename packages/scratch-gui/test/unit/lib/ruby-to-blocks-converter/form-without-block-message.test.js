@@ -157,7 +157,17 @@ const CASES = [
     [ARRAY, 'say(1) if X.any?', '代わりに !X.empty? と書きます。'],
     [ARRAY, 'say(1) if X.none?', '代わりに X.empty? と書きます。'],
     [ARRAY, 'say(X.sample)', '代わりに X[rand(X.length)] と書きます。'],
+    // The blocks do not count from the end: `X[-1]` is empty, and nothing is set or inserted there
+    [ARRAY, 'X[-1] += 1', '代わりに X[X.length - 1] = X[X.length - 1] + 1 と書きます。'],
+    [ARRAY, 'say(X.at(-1))', '代わりに X.last と書きます。'],
+    [ARRAY, 'say(X.fetch(-2))', '代わりに X[X.length - 2] と書きます。'],
+    [ARRAY, 'X.insert(-1, 3, 4)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(3)）。'],
+    [ARRAY, 'X[0] -= @b[0]', '代わりに X[0] = X[0] - @b[0] と書きます。'],
     [ARRAY, 'X.append(1)', '代わりに X.push(1) と書きます。'],
+    // A symbol is an item with `.to_s`, and an item that no block can hold is not told as another one
+    [ARRAY, 'X.append(:b)', '代わりに X.push(:b.to_s) と書きます。'],
+    [ARRAY, 'X.push(:b, :c)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(:b.to_s)）。'],
+    [ARRAY, 'X.unshift([1])', '配列に足すときは、要素を 1 つずつ足します（例: X.insert(0, 1)）。'],
     [ARRAY, 'X.unshift("b")', '代わりに X.insert(0, "b") と書きます。'],
     [ARRAY, 'X.prepend(1)', '代わりに X.insert(0, 1) と書きます。'],
     [
@@ -340,6 +350,7 @@ describe('the error of right Ruby that has no block', () => {
             ['when 1, 2', ONE_VALUE],
             ['when 1, nil', ONE_VALUE],
             ['when 1..2', ONE_VALUE],
+            ['when (1..2)', ONE_VALUE],
             ['when :a', ONE_VALUE],
             [
                 'when [1]',
@@ -411,6 +422,8 @@ describe('the error of right Ruby that has no block', () => {
         // Not right in Ruby: a string has no `pop`, and its `count` needs what to count
         ['@s = "abc"', '@s.pop'],
         ['@s = "abc"', 'say(@s.count)'],
+        ['@s = "abc"', 'say(@s.keys.size)'],
+        ['@s = 1', 'say(true.size)'],
         // No block has the operator, so there is nothing to write instead
         ['@a = [1, 2]', '@a[0] **= 2'],
         ['@a = [1, 2]', '@a[0] ||= 2'],
@@ -575,6 +588,12 @@ describe('what the errors tell to write works', () => {
             '@b.reverse.each do |item|',
             '  @r_reverse = @r_reverse + item.to_s',
             'end',
+            '@c = [1, 2, 3]',
+            '@c[@c.length - 1] = @c[@c.length - 1] + 5',
+            '@r_calc_from_end = @c.join(",")',
+            '@r_from_end = @c[@c.length - 2]',
+            '@c.push(:b.to_s)',
+            '@r_symbol = @c.last',
             '@w = 2',
             'if @w == 1 || @w == 2',
             '  @r_when = "yes"',
@@ -626,6 +645,9 @@ describe('what the errors tell to write works', () => {
             sample: 'true',
             with_index: 'z68',
             reverse: '86z',
+            calc_from_end: '1,2,8',
+            from_end: '2',
+            symbol: 'b',
             when: 'yes',
             s_empty: 'true',
             s_not_empty: 'false',

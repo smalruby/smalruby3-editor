@@ -201,7 +201,8 @@ const ControlFlowHandlers = {
      * @param {object} subjectNode - The node of the value of `case`.
      */
     _rejectWhenValueWithoutBlock(value, whenNode, valueNode, subjectNode) {
-        const isRange = nodeTypeName(valueNode) === 'RangeNode' && this._isRubyBlock(value);
+        // `(1..5)` too
+        const isRange = this._isRubyBlock(value) && nodeTypeName(value.node) === 'RangeNode';
         if (!isRange && (!this._isPrimitive(value) || this._isNumber(value) || this._isString(value))) return;
         const source = this._caseHeadSource(whenNode, valueNode);
         throw whenError(this, whenNode, source, subjectNode, isRange ? null : value);

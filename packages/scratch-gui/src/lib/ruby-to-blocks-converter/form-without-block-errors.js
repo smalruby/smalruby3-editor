@@ -492,19 +492,37 @@ const isHeld = (converter, value) =>
     (converter._isBlock(value) && !converter._isRubyBlock(value));
 
 /**
- * The Ruby of an item to put in an example: the item as written, or `1` for one that no block can hold.
+ * The Ruby of an item to put in an example, or null for one that no block can hold. A symbol needs `.to_s`.
  * @param {object} converter - The converter instance.
  * @param {object} node - The prism node of the item.
  * @param {*} value - What visiting the node returned.
+ * @returns {?string} The Ruby.
+ */
+const itemSource = (converter, node, value) => {
+    const isSymbol = nodeTypeName(node) === 'SymbolNode' && converter._isSymbol(value);
+    if (!isSymbol && !isHeld(converter, value)) return null;
+    const source = shortSource(converter, node);
+    return source && isSymbol ? `${source}.to_s` : source;
+};
+
+/**
+ * An item of an array with its number as the blocks take it. They do not count from the end: `@a[-1]` is empty,
+ * and nothing is set there, so `@a[@a.length - 1]` is told.
+ * @param {string} name - The Ruby name of the array.
+ * @param {string} index - The Ruby of the number.
  * @returns {string} The Ruby.
  */
-const itemSource = (converter, node, value) => (isHeld(converter, value) && shortSource(converter, node)) || '1';
+const itemAt = (name, index) => {
+    const fromEnd = index.match(/^-\s*(\d+)$/);
+    return `${name}[${fromEnd ? `${name}.length - ${fromEnd[1]}` : index}]`;
+};
 
 const methodSet = (names) => new Set(names.split(' '));
 const LENGTH_METHODS = methodSet('size count');
 // These give an array, whose `length` in the blocks is the number of its letters: the length of what they
 // are called on is told. `keys` and `values` of a hash are as many as the hash.
 const SAME_LENGTH_METHODS = methodSet('keys values sort reverse');
+const SAME_LENGTH_METHODS_OF_STRING = methodSet('reverse');
 const ADD_METHODS = methodSet('push append unshift prepend insert concat');
 const ADD_FIRST_METHODS = methodSet('unshift prepend');
 const EACH_INDEX_METHODS = methodSet('each_with_index each_index');
@@ -535,7 +553,9 @@ const ARRAY_METHODS = methodSet(
  */
 const lengthExample = (converter, node, receiver) => {
     let receiverNode = node.receiver;
+    const names = [];
     while (nodeTypeName(receiverNode) === 'CallNode' && SAME_LENGTH_METHODS.has(receiverNode.name)) {
+        names.push(receiverNode.name);
         receiverNode = receiverNode.receiver;
     }
     const isList = receiverNode !== node.receiver;
@@ -545,7 +565,10 @@ const lengthExample = (converter, node, receiver) => {
     if (!variable && (isList || converter._isRubyBlock(receiver))) return null;
     // `count` of a string needs what to count
     const isString = variable ? kindOf(converter, variable) === 'scalar' : true;
-    if (node.name === 'count' && isString) return null;
+    if (isString && (node.name === 'count' || names.some((name) => !SAME_LENGTH_METHODS_OF_STRING.has(name)))) {
+        return null;
+    }
+    if (['TrueNode', 'FalseNode'].includes(nodeTypeName(receiverNode))) return null;
     if (!variable && !converter._isString(receiver) && !converter._isBlock(receiver)) return null;
     const source = variable ? variable.originalName : shortSource(converter, receiverNode);
     return source && `${source}.length`;
@@ -567,16 +590,23 @@ const addError = (converter, node, name, args) => {
     const last = args.length - 1;
     if (node.name === 'concat') {
         const [first] = nodeTypeName(nodes[0]) === 'ArrayNode' ? nodes[0].elements : [];
-        return oneByOne(`${name}.push(${first ? itemSource(converter, first, args[0].value[0]) : '1'})`);
+        return oneByOne(`${name}.push(${(first && itemSource(converter, first, args[0].value[0])) || '1'})`);
     }
     if (node.name === 'insert') {
-        return args.length > 2 ? oneByOne(`${name}.insert(${item(0)}, ${item(last)})`) : null;
+        if (args.length <= 2) return null;
+        // The blocks do not insert at a number from the end
+        const index = item(0) || '0';
+        const isFromEnd = index.startsWith('-');
+        return oneByOne(
+            isFromEnd ? `${name}.push(${item(1) || '1'})` : `${name}.insert(${index}, ${item(last) || '1'})`,
+        );
     }
     // The last one first, as each goes before the others
-    const example = ADD_FIRST_METHODS.has(node.name)
-        ? `${name}.insert(0, ${item(last)})`
-        : `${name}.push(${item(0)})`;
-    if (args.length > 1) return oneByOne(example);
+    const isFirst = ADD_FIRST_METHODS.has(node.name);
+    const added = item(isFirst ? last : 0);
+    const example = isFirst ? `${name}.insert(0, ${added || '1'})` : `${name}.push(${added || '1'})`;
+    // `1` is not what is written, so it is only an example
+    if (args.length > 1 || (!added && node.name !== 'push')) return oneByOne(example);
     return node.name === 'push' ? null : errorOf(converter, node, messages.instead, { EXAMPLE: example });
 };
 
@@ -609,7 +639,9 @@ const exampleOfCall = (converter, node, name, kind, args) => {
     if (!isHeld(converter, args[0])) return null;
     const argument = shortSource(converter, node.arguments_.arguments_[0]);
     if (!argument) return null;
-    if (['at', 'fetch', 'slice'].includes(node.name)) return `${name}[${argument}]`;
+    if (['at', 'fetch', 'slice'].includes(node.name)) {
+        return argument === '-1' ? `${name}.last` : itemAt(name, argument);
+    }
     if (node.name === 'find_index') return `${name}.index(${argument})`;
     if (node.name === 'member?') return `${name}.include?(${argument})`;
     return null;
@@ -703,7 +735,7 @@ export const elementAssignError = function (converter, node, keys, value) {
     const keySource = shortSource(converter, node.arguments_.arguments_[0]);
     const valueSource = shortSource(converter, node.value);
     if (!keySource || !valueSource) return wrong;
-    const item = `${name}[${keySource}]`;
+    const item = isKey ? `${name}[${keySource}]` : itemAt(name, keySource);
     if (nodeTypeName(node) === 'IndexOrWriteNode') {
         if (!isKey) return wrong;
         return errorOf(converter, node, messages.instead, {
@@ -713,7 +745,8 @@ export const elementAssignError = function (converter, node, keys, value) {
     const operator = node.binaryOperator;
     if (!CALCULATE_OPERATORS.has(operator)) return wrong;
     // `@a[0] -= @x - 1` is `@a[0] - (@x - 1)`
-    const isCalculation = nodeTypeName(node.value) === 'CallNode' && /^\W/.test(node.value.name);
+    const isCalculation =
+        nodeTypeName(node.value) === 'CallNode' && /^\W/.test(node.value.name) && node.value.name !== '[]';
     const calculation = `${item} ${operator} ${isCalculation ? `(${valueSource})` : valueSource}`;
     if (!isKey) {
         return errorOf(

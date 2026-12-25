@@ -375,10 +375,13 @@ const ELEMENT_CALCULATE_RE = new RegExp(`^(${NAME_PATTERN}\\[.+\\])\\s*([-+*/%])
  * @returns {string} The example. It is a common one when the line is written another way.
  */
 const elementCalculateExample = (line) => {
-    const match = withHalfWidth(jaCodeOfLine(line)).match(ELEMENT_CALCULATE_RE);
+    // A line may have more statements (`i = 2, A[i] += 3`)
+    const match = splitTopLevelCommas(withHalfWidth(jaCodeOfLine(line)))
+        .map((statement) => statement.match(ELEMENT_CALCULATE_RE))
+        .find(Boolean);
     if (!match) return 'A[i] = A[i] + 1';
     const [, element, operator, value] = match;
-    const isCalculation = splitTopLevel(value, '+-*/%').length > 1;
+    const isCalculation = splitTopLevel(value, '+-*/%×÷').length > 1;
     return `${element} = ${element} ${operator} ${isCalculation ? `(${value})` : value}`;
 };
 
