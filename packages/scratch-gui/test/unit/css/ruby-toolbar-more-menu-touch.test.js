@@ -9,11 +9,9 @@ import path from 'path';
 import postcss from 'postcss';
 import postcssImport from 'postcss-import';
 import postcssSimpleVars from 'postcss-simple-vars';
+import { NARROW_SCREEN_QUERY } from '../../../src/lib/use-is-narrow-screen';
 
 const TOOLBAR_CSS = path.resolve(__dirname, '../../../src/components/ruby-toolbar/ruby-toolbar.css');
-
-// The condition of the phones, the same as the other 44px parts of the toolbar
-const PHONE = '(max-width: 743px), (max-width: 950px) and (max-height: 500px)';
 
 /**
  * Read the declarations of a selector.
@@ -43,7 +41,7 @@ describe('the height of the items of the ⋯ menu of the toolbar', () => {
     });
 
     test('is 44px or more on a phone, with the padding in it', () => {
-        const decls = declsOf(root, '.moreMenuItem', PHONE);
+        const decls = declsOf(root, '.moreMenuItem', NARROW_SCREEN_QUERY);
         expect(decls['min-height']).toBe('2.75rem');
         expect(decls['box-sizing']).toBe('border-box');
     });
@@ -55,7 +53,7 @@ describe('the height of the items of the ⋯ menu of the toolbar', () => {
     });
 
     test('leaves the menu scrolling within the screen of a phone', () => {
-        const decls = declsOf(root, '.moreMenu', PHONE);
+        const decls = declsOf(root, '.moreMenu', NARROW_SCREEN_QUERY);
         expect(decls['max-height']).toBe('calc(100dvh - 48px)');
         expect(decls['overflow-y']).toBe('auto');
     });
