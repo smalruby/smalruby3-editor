@@ -208,7 +208,9 @@ import meshDisconnectedIcon from './icon--mesh-disconnected.png';
 import smalrubyLogo from './hatti.svg';
 import hattiGreeting from './hatti-greeting.png';
 import {createVersionChecker} from '../../lib/version-checker';
+import {askConfirm} from '../../lib/confirm-dialog';
 import {getBuildId, getCommitId} from '../../lib/build-info';
+import {UpdateNotification} from '../update-notification/update-notification.jsx';
 import {
     isStudentInClass,
     nextUpdateNotification,
@@ -274,11 +276,26 @@ const updateMessages = defineMessages({
         defaultMessage: 'Try the new Smalruby!',
         description: 'tooltip text shown when a new version is available'
     },
-    updateConfirm: {
-        id: 'gui.menuBar.updateConfirm',
-         
-        defaultMessage: 'A new version of Smalruby is available. Press "OK" to update now, or "Cancel" to update later.',
-        description: 'confirm dialog text for version update notification'
+    title: {
+        id: 'gui.menuBar.updateConfirm.title',
+        defaultMessage: 'New version',
+        description: 'Title of the dialog shown before reloading the page for a new version'
+    },
+    body: {
+        id: 'gui.menuBar.updateConfirm.body',
+        defaultMessage: 'A new version of Smalruby is available. Reloading the page discards the changes you ' +
+            'have not saved.',
+        description: 'Body of the dialog shown before reloading the page for a new version'
+    },
+    confirm: {
+        id: 'gui.menuBar.updateConfirm.confirm',
+        defaultMessage: 'Reload',
+        description: 'Button that reloads the page to use the new version'
+    },
+    cancel: {
+        id: 'gui.menuBar.updateConfirm.later',
+        defaultMessage: 'Later',
+        description: 'Button that keeps the page as it is; the new version is told again later'
     }
 });
 // === Smalruby: End of version update notification messages ===
@@ -475,19 +492,16 @@ class MenuBar extends React.Component {
     handleUpdateAvailable () {
         // Defer the notification until the project is saved, while a student is in
         // a class (a reload in a lesson would lose the class screen and inputs), and
-        // while a teacher is logged in (the balloon covers the menus)
+        // while a teacher is logged in (nothing pops up on the teacher's screen in a lesson)
         this.applyUpdateNotification(updateNotificationOnFound(this.updateNotificationState()));
     }
     handleClickVersion () {
         // Looking at the version is a good moment to tell about a newer one (shown on the logo).
         this.versionChecker.check();
     }
-    handleUpdateNotificationClick () {
-        // eslint-disable-next-line no-alert
-        const confirmed = window.confirm(
-            this.props.intl.formatMessage(updateMessages.updateConfirm)
-        );
-        if (confirmed) {
+    async handleUpdateNotificationClick () {
+        const {title, body, confirm, cancel} = updateMessages;
+        if (await askConfirm({title, body, confirm, cancel})) {
             // Disable beforeunload to prevent a second confirmation dialog
             window.onbeforeunload = null;
             window.location.reload();
@@ -1029,20 +1043,13 @@ class MenuBar extends React.Component {
                                     this.handleUpdateNotificationClick :
                                     this.props.onClickLogo}
                             />
-                            {this.state.updateAvailable && (
-                                <div
-                                    className={styles.updateTooltip}
-                                    onClick={this.handleUpdateNotificationClick}
-                                >
-                                    <div className={styles.updateTooltipArrow} />
-                                    <div className={styles.updateTooltipContent}>
-                                        <FormattedMessage
-                                            {...updateMessages.updateTooltip}
-                                        />
-                                    </div>
-                                </div>
-                            )}
                         </div>
+                        {/* Shown after the tabs (UpdateNotificationSlot in gui.jsx), not over the menus */}
+                        {this.state.updateAvailable && (
+                            <UpdateNotification onClick={this.handleUpdateNotificationClick}>
+                                <FormattedMessage {...updateMessages.updateTooltip} />
+                            </UpdateNotification>
+                        )}
                         {/* === Smalruby: End of version update notification UI === */}
                         {(this.props.canChangeColorMode || this.props.canChangeLanguage || this.props.canChangeTheme) &&
                         (<SettingsMenu

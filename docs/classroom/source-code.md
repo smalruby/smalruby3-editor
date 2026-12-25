@@ -227,7 +227,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断）。いまの課題の TTL が切れていても返し、`currentExpired` で知らせる |
 | `hasTaughtAssignment()` / `taughtByAssignment()` | 課題ごとの「授業をしたか」（`taught`）。参加の行を件数だけ数える Query（`Select: 'COUNT'`・外した行は除く・失敗は `false`）。一覧では同時に 16 件まで #3812 |
 | `handleMakeTodayLesson()` | 先生: ［今日の授業にする］。課題をクラスの今日の課題（📌）にし、授業日を今日（日本時間。`class-assignments-lib.ts` の `todayLessonSortDate()`）にする。変える前の授業日を返す #3812 |
-| `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |
+| `handleListMyClassSubmissions()` | 生徒: 自分の提出のふりかえり。同じクラスの課題ごとに、自分の席の最新の提出の画像（`.sb3` は返さない）と、課題の説明（`assignmentDescriptionOf()`。最初の空でないページの文）。席の読み方は `loadSeatClassAssignments()` で課題の一覧と共通 |
 | `handleSwitchClassroom()` | 生徒: 同じクラスの別の課題へ、同じ席番号・ニックネームで移る（`classSeatId` が同じ行は使い直す。ほかの生徒の席は 409） |
 | `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
 | `handleGetGroupPresence()` | 先生: ［いまの様子］の、席番号ごとに開いている課題 |

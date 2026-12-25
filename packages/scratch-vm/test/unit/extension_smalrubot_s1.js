@@ -1442,3 +1442,86 @@ test('Smalrubot S1 Blocks', (t) => {
 
     t.end();
 });
+
+test('closePort closes the port of the normal mode (#4539)', (t) => {
+    global._mockNavigator = {
+        serial: {
+            requestPort: () => Promise.resolve(createMockSerialPort()),
+        },
+    };
+
+    t.test('does not make the board when it was never made', (st) => {
+        const blocks = new SmalrubotS1Blocks(createMockRuntime());
+        st.equal(blocks.isPortOpen(), false);
+        return blocks.closePort().then(() => {
+            st.equal(blocks._smalrubot, null, 'the board is not made');
+            st.end();
+        });
+    });
+
+    t.test('closes an open port and waits for it', (st) => {
+        const blocks = new SmalrubotS1Blocks(createMockRuntime());
+        const smalrubot = blocks.smalrubot;
+        let closed = false;
+        smalrubot.serialPort = createMockSerialPort();
+        smalrubot.serialPort.close = () => {
+            closed = true;
+            return Promise.resolve();
+        };
+        smalrubot.connectionState = 'connected';
+        st.equal(blocks.isPortOpen(), true);
+        return blocks.closePort().then(() => {
+            st.equal(closed, true, 'the port is closed before the promise resolves');
+            st.equal(smalrubot.connectionState, 'disconnected');
+            st.equal(blocks.isPortOpen(), false);
+            st.end();
+        });
+    });
+
+    t.test('closes a port that is still connecting', (st) => {
+        const blocks = new SmalrubotS1Blocks(createMockRuntime());
+        const smalrubot = blocks.smalrubot;
+        smalrubot.serialPort = createMockSerialPort();
+        smalrubot.connectionState = 'connecting';
+        st.equal(blocks.isPortOpen(), true);
+        return blocks.closePort().then(() => {
+            st.equal(smalrubot.connectionState, 'disconnected');
+            st.end();
+        });
+    });
+
+    t.test('waits for a disconnect already going on, without closing twice', (st) => {
+        const blocks = new SmalrubotS1Blocks(createMockRuntime());
+        const smalrubot = blocks.smalrubot;
+        let closeCount = 0;
+        smalrubot.serialPort = createMockSerialPort();
+        smalrubot.serialPort.close = () => {
+            closeCount++;
+            return Promise.resolve();
+        };
+        smalrubot.connectionState = 'connected';
+        const first = blocks.closePort();
+        st.equal(smalrubot.connectionState, 'disconnecting');
+        st.equal(blocks.isPortOpen(), true, 'still open while it is closing');
+        const second = blocks.closePort();
+        return Promise.all([first, second]).then(() => {
+            st.equal(closeCount, 1);
+            st.equal(smalrubot.connectionState, 'disconnected');
+            st.end();
+        });
+    });
+
+    t.test('does nothing when only a port was chosen (scanned, not open)', (st) => {
+        const blocks = new SmalrubotS1Blocks(createMockRuntime());
+        const smalrubot = blocks.smalrubot;
+        smalrubot.serialPort = createMockSerialPort();
+        smalrubot.connectionState = 'scanned';
+        st.equal(blocks.isPortOpen(), false);
+        return blocks.closePort().then(() => {
+            st.equal(smalrubot.connectionState, 'scanned');
+            st.end();
+        });
+    });
+
+    t.end();
+});

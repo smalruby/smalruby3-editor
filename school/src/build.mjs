@@ -372,7 +372,7 @@ const SCOPES = [
     {
         f: ['classroom'],
         use: 'Google Classroom に課題を出す（先生だけ）',
-        scope: 'classroom.courses.readonly・classroom.rosters.readonly・classroom.coursework.students',
+        scope: 'classroom.courses.readonly・classroom.rosters.readonly・classroom.coursework.students・classroom.topics（単元のトピックに入れるときだけ）',
     },
 ];
 

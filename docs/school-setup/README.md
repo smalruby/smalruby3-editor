@@ -74,7 +74,7 @@ smalruby.app の「学校で導入する」ページの**元になる表**で、
 
 学校の Google アカウントでログインする機能（Google ドライブへの保存・読み込み、クラス管理の先生の Google ログイン、
 Google Classroom への課題の配信）は、管理コンソールで許可されていないと `admin_policy_enforced` のエラーになる
-（エディタは「学校の管理者に、スモウルビーを許可してもらってください」と出す。`packages/scratch-gui/src/lib/google-auth-error.js`、
+（エディタは、管理者に渡す文をコピーできる「学校の先生へ」の案内を出す。`packages/scratch-gui/src/lib/google-auth-error.js`、
 `docs/google-drive/README.md`）。
 
 スモウルビーが求める権限（OAuth のスコープ）:
@@ -83,7 +83,7 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 |---|---|---|
 | Google ドライブに保存・読み込み | `https://www.googleapis.com/auth/drive.file`（スモウルビーで作った・開いたファイルだけ） | `packages/scratch-gui/src/lib/google-drive-api.js` |
 | クラス管理の先生の Google ログイン | ログインだけ（Google でログイン。ID トークン） | `packages/scratch-gui/src/lib/teacher-auth.js` |
-| Google Classroom に課題を出す（先生） | `classroom.courses.readonly`・`classroom.rosters.readonly`・`classroom.coursework.students` | `packages/scratch-gui/src/lib/google-classroom-auth.js`（`CLASSROOM_SCOPE_LIST`） |
+| Google Classroom に課題を出す（先生） | `classroom.courses.readonly`・`classroom.rosters.readonly`・`classroom.coursework.students`・`classroom.topics`（単元のトピックに入れるときだけ。許可しなくても、トピックなしで投稿できる） | `packages/scratch-gui/src/lib/google-classroom-auth.js`（`CLASSROOM_SCOPE_LIST`） |
 
 設定（名前と場所は **要確認**。Google の管理者向けのヘルプで確かめてからページに書く）:
 

@@ -22,8 +22,14 @@ beforeAll(() => loadPrism());
 const saveAndOpen = async (dncl, options) => {
     const { ruby: source, errors } = dnclToRuby(dncl);
     expect(errors).toEqual([]);
-    const ruby = await saveAndOpenRuby(source, options);
-    return { ruby, dncl: rubyToDncl(ruby).dncl };
+    let opened = null;
+    const ruby = await saveAndOpenRuby(source, {
+        ...options,
+        onOpened: (target) => {
+            opened = target;
+        },
+    });
+    return { ruby, dncl: rubyToDncl(ruby, opened).dncl };
 };
 
 const TWICE = ['関数 二倍(n):', '    n * 2 を返す'];
@@ -55,7 +61,7 @@ describe('a call inside an expression stays with the project (#2588)', () => {
     test('the argument of 表示する', async () => {
         const dncl = [...TWICE, '表示する(二倍(5) + 1)'].join('\n');
         const back = await saveAndOpen(dncl);
-        expect(back.ruby).toContain('console.puts(二倍(5) + 1)');
+        expect(back.ruby).toContain('puts(二倍(5) + 1)');
         expect(back.dncl).toContain('表示する(二倍(5) + 1)');
     });
 
@@ -63,7 +69,7 @@ describe('a call inside an expression stays with the project (#2588)', () => {
         const dncl = [...TWICE, 'a = 二倍(1) + 二倍(2)', '表示する(二倍(二倍(a)))'].join('\n');
         const back = await saveAndOpen(dncl);
         expect(back.ruby).toContain('a = 二倍(1) + 二倍(2)');
-        expect(back.ruby).toContain('console.puts(二倍(二倍(@a)))');
+        expect(back.ruby).toContain('puts(二倍(二倍(@a)))');
         expect(back.dncl).toContain('表示する(二倍(二倍(a)))');
     });
 
@@ -71,7 +77,7 @@ describe('a call inside an expression stays with the project (#2588)', () => {
         const dncl = [...TWICE, 'もし 二倍(2) > 3 ならば:', '    表示する(二倍(1) + 二倍(2))'].join('\n');
         const back = await saveAndOpen(dncl, { onStage: true });
         expect(back.ruby).toContain('if 二倍(2) > 3');
-        expect(back.ruby).toContain('console.puts(二倍(1) + 二倍(2))');
+        expect(back.ruby).toContain('puts(二倍(1) + 二倍(2))');
         expect(back.dncl).toContain('もし 二倍(2) > 3 ならば:');
     });
 

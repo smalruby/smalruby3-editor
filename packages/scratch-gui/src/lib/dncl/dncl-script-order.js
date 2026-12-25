@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the order of the scripts in the Japanese tab) ===
 import RubyGenerator from '../ruby-generator';
+import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
 
 /**
  * The Ruby the Japanese tab shows for the blocks of a target (issue #2550).
@@ -20,8 +21,38 @@ import RubyGenerator from '../ruby-generator';
 const rubyInScriptOrder = (target, code, version, blocksRuby = null) => {
     if (!target || !target.blocks) return code;
     const generated = typeof blocksRuby === 'string' ? blocksRuby : RubyGenerator.targetToCode(target, { version });
-    if (generated !== code) return code;
+    // The console extension may have been loaded after the Ruby was generated: its `puts` is the say
+    // block, and would be read as the console now (issue #2378).
+    const isFromBlocks =
+        generated === code ||
+        (isSmalrubyConsoleLoaded(target.runtime) &&
+            RubyGenerator.targetToCode(target, { version, consoleLoaded: false }) === code);
+    if (!isFromBlocks) return code;
     return RubyGenerator.targetToCode(target, { version, keepScriptOrder: true });
 };
 
-export { rubyInScriptOrder };
+/**
+ * The Ruby to show in the editor after a run, which made the blocks from `code` and may have changed
+ * them (a module brought in from another sprite). Null when the editor shows it already: setting the
+ * text again would lose the undo history and the place of the cursor.
+ *
+ * The Ruby run in the Japanese tab has two forms in a work with the console extension (issue #2378):
+ * `puts` when it was generated from the blocks (`rubyInScriptOrder`), and `console.puts` when it was
+ * made from the Japanese the user wrote (`dnclToRuby`).
+ * @param {object} target - The target that was run.
+ * @param {string} code - The Ruby that was run.
+ * @param {object} options - The options.
+ * @param {string|number} options.version - The Ruby version.
+ * @param {boolean} options.isJapanese - Whether the editor shows Japanese.
+ * @returns {?string} The Ruby, or null.
+ */
+const rubyAfterRun = (target, code, { version, isJapanese }) => {
+    const generate = (explicitConsole) =>
+        RubyGenerator.targetToCode(target, { version, keepScriptOrder: isJapanese, explicitConsole });
+    const ruby = generate(isJapanese);
+    if (ruby === code) return null;
+    if (isJapanese && isSmalrubyConsoleLoaded(target.runtime) && generate(false) === code) return null;
+    return ruby;
+};
+
+export { rubyAfterRun, rubyInScriptOrder };
