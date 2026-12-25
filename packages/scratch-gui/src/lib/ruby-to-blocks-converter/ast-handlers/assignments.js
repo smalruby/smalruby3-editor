@@ -44,15 +44,18 @@ const firstListItem = (node) => {
     }
     if (type === 'ParenthesesNode') {
         const statements = node.body ? node.body.body : [];
+        if (statements.length !== 1) return node;
         // `(1 + 2)` is an item as it is; `([3])` is the array in it.
-        return statements.length === 1 && firstListItem(statements[0]) !== statements[0]
-            ? firstListItem(statements[0])
-            : node;
+        const item = firstListItem(statements[0]);
+        return item === statements[0] ? node : item;
     }
     // `[1] + [2]` is an array too.
     if (type === 'CallNode' && nodeTypeName(node.receiver) === 'ArrayNode') return null;
     return NOT_LIST_ITEMS.has(type) ? null : node;
 };
+
+// The names that set the place of a sprite: `x = a` in a method is the block "set x to a", not a variable.
+const SPRITE_PLACE_NAMES = ['x', 'y'];
 
 /**
  * Assignment AST handlers for RubyToBlocksConverter.
@@ -148,8 +151,9 @@ const AssignmentHandlers = {
             throw new RubyToBlocksConverterError(
                 node,
                 this._translator(messages.cannotChangeArgument, {
-                    NAME: varName,
-                    COPY: this._argumentCopyNameAt(node, varName),
+                    // As written: `kouKa` is `kou_ka` in the converter, which is no name in the code.
+                    NAME: String(name),
+                    COPY: this._argumentCopyNameAt(node, String(name)),
                 }),
                 {
                     kind: 'argumentChange',
@@ -161,11 +165,14 @@ const AssignmentHandlers = {
         }
     },
 
-    // The variable to copy an argument to: one the method around the node does not use.
-    _argumentCopyNameAt(node, varName) {
+    // The variable to copy an argument to: one the method around the node does not use, and that does
+    // not move the sprite.
+    _argumentCopyNameAt(node, argumentName) {
         const definition = this._definitionAt(node);
-        const source = definition ? this._getSource(definition.node) : varName;
-        return argumentCopyName((name) => new RegExp(`\\b${name}\\b`).test(source));
+        const source = definition ? this._getSource(definition.node) : argumentName;
+        return argumentCopyName(
+            (name) => SPRITE_PLACE_NAMES.includes(name) || new RegExp(`\\b${name}\\b`).test(source),
+        );
     },
 
     _onVarOpAsgn(name, scope, operator, valueNode, node) {
@@ -228,16 +235,23 @@ const AssignmentHandlers = {
         // `@lst += []` and `@lst += [*@a]` have no item to push one by one.
         const item = firstListItem(valueNode);
         if (!item) return;
-        const source = this._truncateSource(this._getSource(item));
-        // The items of `%w[a b]` have no quotes.
-        const isBareWord = nodeTypeName(item) === 'StringNode' && !item.openingLoc;
         throw new RubyToBlocksConverterError(
             node,
             this._translator(messages.listPlusAssign, {
                 SOURCE: this._truncateSource(this._getSource(node)),
-                SUGGESTION: `${name}.push(${isBareWord ? `"${source}"` : source})`,
+                SUGGESTION: `${name}.push(${this._listItemSource(item)})`,
             }),
         );
+    },
+
+    // The source of an item to push. The items of `%w[a b]` and `%i[a b]` are written without the quotes
+    // and the colon, and a symbol needs `.to_s` to be an item.
+    _listItemSource(item) {
+        const source = this._truncateSource(this._getSource(item));
+        const type = nodeTypeName(item);
+        if (type === 'StringNode' && !item.openingLoc) return `"${source}"`;
+        if (type === 'SymbolNode') return `${item.openingLoc ? '' : ':'}${source}.to_s`;
+        return source;
     },
 
     visitLocalVariableWriteNode(node) {
