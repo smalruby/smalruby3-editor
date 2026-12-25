@@ -438,7 +438,11 @@ Mesh v2 は Single Table Design を採用し、1つのテーブルにすべて�
 - `data`・`timestamp`: 最後の 1 回の送信。`getNodeStatus` が使う。
 - 名前を変えた・消した変数の `var#` は、行が消えるまで残る。サーバーは変数が消えたことを知らされず、
   参加したままの端末にも最後の値が残るので、それとそろう。
-- 行が消えるのは、`leaveGroup`・`dissolveGroup` と TTL。
+- 行が消えるのは、`leaveGroup`・`dissolveGroup` と TTL。TTL が切れた行は、読み出しですぐに除くが、DynamoDB が実際に消すのは
+  あとになる。消える前に同じノードがまた変数を送ると、`UpdateItem` が同じ行の TTL を延ばすので、前の変数も（前の時刻のまま）また返る。
+- 行の大きさの上限は 400 KB（DynamoDB）。最後の 1 回の送信は `data` と `var#` の両方に入るので、2 倍で数える。
+  超えると `reportDataByNode` がエラーになり、行が消えるまで、そのノードのデータは届かない。コードでは防いでいない
+  （1 つのノードの変数の合計が数百 KB にならないと起きないため）。
 
 **アクセスパターン**:
 - グループ内全ステータス (`listGroupStatuses`・`pollGroupData`):
