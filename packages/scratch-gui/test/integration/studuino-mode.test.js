@@ -342,4 +342,159 @@ describe('Studuino mode', () => {
             }
         }
     });
+
+    // 戻る札の文とリンクに、スプライトの欄・ステージの欄がかぶさらない (#5018)。ステージの大では情報の欄が 2 段で、
+    // 列が低いと一覧が札にはみ出していた。重なりは配置で決まるので、文とリンクの上の点に何があるかを見る
+    describe('the strip back to the board is not covered (#5018)', () => {
+        const SIZES = ['small', 'middle', 'large'];
+        const VIEWPORTS = [
+            [1300, 600],
+            [1280, 600],
+            [1280, 800],
+        ];
+
+        // 窓の中（枠を除く）をこの大きさにする
+        const setViewport = async (width, height) => {
+            await driver.manage().window().setRect({ width, height });
+            const [extraWidth, extraHeight] = await driver.executeScript(
+                `return [window.outerWidth - window.innerWidth, window.outerHeight - window.innerHeight];`,
+            );
+            await driver
+                .manage()
+                .window()
+                .setRect({ width: width + extraWidth, height: height + extraHeight });
+            await driver.wait(
+                () =>
+                    driver.executeScript(
+                        `return window.innerWidth === ${width} && window.innerHeight === ${height};`,
+                    ),
+                5000,
+                `The viewport did not become ${width}x${height}`,
+            );
+        };
+
+        // ボタンの title は言語で変わるので、並び（小・中・大）で押す
+        const chooseStageSize = async (size) => {
+            await driver.executeScript(
+                `document.querySelectorAll('[class*="stage-header_stage-size-toggle-group"] button')[arguments[0]].click();`,
+                SIZES.indexOf(size),
+            );
+            await sleep(400);
+        };
+
+        const showStageInStuduinoMode = async (query) => {
+            await loadUri(`${uri}?no_beforeunload=1${query}`);
+            await driver.executeScript(
+                `return window.smalruby.vm.extensionManager.loadExtensionURL('smalrubotS1').then(() => true);`,
+            );
+            await chooseMode(true);
+            await driver.wait(
+                () => existsByTestId('studuino-port-settings-modal'),
+                5000,
+                'Port settings did not open',
+            );
+            await clickByTestId('studuino-port-settings-assign');
+            await driver.wait(
+                () => existsByTestId('studuino-right-column-show-targets'),
+                5000,
+                'The strip under the board did not show',
+            );
+            await clickByTestId('studuino-right-column-show-targets');
+            await driver.wait(
+                () => existsByTestId('studuino-right-column-show-board'),
+                5000,
+                'The strip back to the board did not show',
+            );
+        };
+
+        // 札の文とリンクの上の点のうち、ほかのものがかぶさっている点（窓の外も）
+        const coveredPoints = () =>
+            driver.executeScript(`
+                const strip = document.querySelector('[data-testid="studuino-right-column-strip"]');
+                const covered = [];
+                for (const element of [strip.querySelector('span'), strip.querySelector('button')]) {
+                    const box = element.getBoundingClientRect();
+                    for (let i = 0; i <= 10; i++) {
+                        for (const row of [0.1, 0.5, 0.9]) {
+                            const x = box.left + 1 + ((box.width - 2) * i) / 10;
+                            const y = box.top + box.height * row;
+                            const top = document.elementFromPoint(x, y);
+                            if (!top || !element.contains(top)) {
+                                covered.push(element.tagName + ' ' + i * 10 + '% ' + (top ? top.className : 'outside'));
+                            }
+                        }
+                    }
+                }
+                return covered;
+            `);
+
+        // 情報の欄と一覧の包みがスクロールするか（一覧だけのスクロールは含まない）
+        const wholePaneScrolls = () =>
+            driver.executeScript(`
+                const pane = document.querySelector('[class*="sprite-selector_info-and-list"]');
+                return pane.scrollHeight > pane.clientHeight;
+            `);
+
+        test.each([
+            ['Japanese', '&locale=ja'],
+            ['Hiragana', '&locale=ja-Hira'],
+            ['English', '&locale=en'],
+        ])(
+            'nothing covers its words and its link (%s)',
+            async (_language, query) => {
+                await showStageInStuduinoMode(query);
+                for (const [width, height] of VIEWPORTS) {
+                    await setViewport(width, height);
+                    for (const size of SIZES) {
+                        await chooseStageSize(size);
+                        const where = `${width}x${height}, ${size}`;
+                        expect({ where, covered: await coveredPoints() }).toEqual({ where, covered: [] });
+                        // 小・中では情報の欄と 1 段の一覧が入るので、余分なスクロールバーを出さない（大の低い列だけ）
+                        if (size !== 'large') {
+                            expect({ where, scrolls: await wholePaneScrolls() }).toEqual({ where, scrolls: false });
+                        }
+                    }
+                }
+            },
+            60000,
+        );
+
+        test('all the sprites can be reached by scrolling, above the strip', async () => {
+            await showStageInStuduinoMode('&locale=en');
+            await driver.executeScript(`
+                const { vm } = window.smalruby;
+                const id = vm.editingTarget.id;
+                return (async () => {
+                    for (let i = 0; i < 14; i++) await vm.duplicateSprite(id);
+                    return true;
+                })();
+            `);
+            await sleep(500);
+            for (const [width, height] of VIEWPORTS) {
+                await setViewport(width, height);
+                for (const size of SIZES) {
+                    await chooseStageSize(size);
+                    // 最後のスプライトまでスクロールすると、札の上に出て、押せる。真ん中ではなく左上を見る:
+                    // 右下には、どの画面でも「スプライトを選ぶ」の丸いボタンが重なる（upstream のまま）
+                    const last = await driver.executeScript(`
+                        const items = document.querySelectorAll('[class*="sprite-selector_sprite-wrapper"]');
+                        const item = items[items.length - 1];
+                        item.scrollIntoView({ block: 'nearest' });
+                        const box = item.getBoundingClientRect();
+                        const strip = document.querySelector('[data-testid="studuino-right-column-strip"]');
+                        const x = box.left + box.width / 5;
+                        const y = box.top + box.height / 5;
+                        return {
+                            sprites: items.length,
+                            aboveStrip: box.bottom <= strip.getBoundingClientRect().top,
+                            onTop: item.contains(document.elementFromPoint(x, y)),
+                        };
+                    `);
+                    const where = `${width}x${height}, ${size}`;
+                    expect({ where, ...last }).toEqual({ where, sprites: 15, aboveStrip: true, onTop: true });
+                    expect({ where, covered: await coveredPoints() }).toEqual({ where, covered: [] });
+                }
+            }
+        }, 60000);
+    });
 });

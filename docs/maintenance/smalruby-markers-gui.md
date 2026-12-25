@@ -202,6 +202,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/direction-picker.jsx` | compact middle sprite info | `labelIcon` prop をコンポーネントへ渡す（propType も） |
 | `src/components/stage-selector/stage-selector.jsx` | middle stage selector without header | `hideHeader` prop: 渡されたら見出し「ステージ」（`.header`）を描かず、`.no-header` のクラスを付ける（分割代入・className・render・propType の 4 ペア。`docs/stage/README.md`） |
 | `src/components/stage-selector/stage-selector.css` | middle stage selector without header | 見出しが無いときの背景の絵の上の余白（`.no-header .costume-canvas`） |
+| `src/components/sprite-selector/sprite-selector.jsx` | sprite pane above the back strip | 情報の欄と一覧を `.info-and-list` の div で包む（開きと閉じの 2 ペア）。「スプライトを選ぶ」のメニューは包みの外 |
+| `src/components/sprite-selector/sprite-selector.css` | sprite pane above the back strip | `.info-and-list` はふだん `display: contents`（配置を変えない）。Studuino モードで「練習用の基板にもどす」の札が下に出ているあいだ（`data-back-strip`。`studuino-right-column.jsx`）だけ、札の手前で止まりスクロールする箱にする |
 | `src/components/target-pane/target-pane.jsx` | middle stage selector without header | 中サイズのステージ（`STAGE_DISPLAY_SIZES.middle`）のとき StageSelector に `hideHeader` を渡す。SP のスプライトのパネルは `keepStageSelectorHeader` で見出しを残す（分割代入・JSX・propType の 3 ペア） |
 | `test/integration/backdrops.test.js` / `test/integration/sounds.test.js` | middle stage selector without header | 中サイズのステージ（既定）では見出し「Stage」が無いので、ステージを選ぶのに見出しの代わりに列の「Backdrops」の行（`.label`）を押す |
 | `src/components/target-pane/target-pane.jsx` | mobile-sprite-panel suppress-library | MobileSpritePanel が同一ツリーで TargetPane を再描画する際の SpriteLibrary 二重表示を `hideSpriteLibrary` prop で抑止 (issue #572 Phase 2-F) |
