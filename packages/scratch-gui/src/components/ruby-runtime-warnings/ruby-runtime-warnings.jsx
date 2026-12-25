@@ -120,8 +120,9 @@ const WarningDetails = ({ details }) => {
                     <div className={styles.detailsTitle}>{intl.formatMessage(messages.showValues)}</div>
                     <table className={styles.values}>
                         <tbody>
-                            {details.values.map(({ name, value, length }) => (
-                                <tr key={name}>
+                            {/* Two calls of a method in a line have the same name: key by the place. */}
+                            {details.values.map(({ name, value, length }, index) => (
+                                <tr key={index}>
                                     <td>{name}</td>
                                     <td>
                                         {length === null

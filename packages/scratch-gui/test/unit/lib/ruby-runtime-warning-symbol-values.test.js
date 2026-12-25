@@ -202,9 +202,85 @@ describe('a symbol in the values of a runtime warning', () => {
             ['a hash', '@h = {a: :ok}\nthink(@h[:zz])', { values: ['@h {a: :ok} (1)'], told: ['hashKeyNotFound'] }],
             ['a local variable', 's = 0\nthink(10 / s)', { values: ['s 0'], told: ['divisionByZero'] }],
             ['the name of a symbol before it is put', 'think(@s.to_s)\n@s = :ok', { values: ['@s 0'], told: [null] }],
+            [
+                'the value a method returned',
+                'def bar(n)\n  return n\nend\nthink(bar(5) / bar(0))',
+                { values: ['bar 5', 'bar 0'], told: ['divisionByZero'] },
+            ],
         ])('tells %s as on its sprite', async (_name, code, expected) => {
             await apply(code);
             expect(runOnClone()).toEqual(expected);
+        });
+    });
+
+    // `return` puts the value in a variable that the conversion makes (`_return_bar_`), and an earlier call of
+    // the line is kept in another one (`_return_bar_1_`): the student wrote only `bar` (issue #4919).
+    describe('of a method that returns a value', () => {
+        const RETURNS = 'def bar\n  return 0\nend\n';
+
+        test.each([
+            ['`return`', `${RETURNS}think(10 / bar)`, ['bar 0']],
+            ['the last value', 'def bar\n  0\nend\nthink(10 / bar)', ['bar 0']],
+            ['a string', 'def bar\n  return "abc"\nend\nthink(10 / bar)', ['bar "abc"']],
+            ['a symbol', 'def bar\n  return :ok\nend\nthink(10 / bar)', ['bar :ok']],
+            ['a symbol of a variable', 'def bar\n  return @s\nend\n@s = :ok\nthink(10 / bar)', ['bar :ok']],
+            [
+                'two calls in a line, in the order of the line',
+                'def bar(n)\n  return n\nend\nthink(bar(5) / bar(0))',
+                ['bar 5', 'bar 0'],
+            ],
+            [
+                'two methods',
+                'def bar\n  return 0\nend\ndef foo\n  return 7\nend\nthink(foo / bar)',
+                ['foo 7', 'bar 0'],
+            ],
+            [
+                'a method that returns the value of another one',
+                `${RETURNS}def foo\n  bar\nend\nthink(10 / foo)`,
+                ['foo 0'],
+            ],
+            ['a name that ends in a number', 'def bar_1\n  return 0\nend\nthink(10 / bar_1)', ['bar_1 0']],
+            ['a name with `?`', 'def zero?\n  return 0\nend\nthink(10 / zero?)', ['zero? 0']],
+            ['a name with `_` in front', 'def _end\n  return 0\nend\nthink(10 / _end)', ['_end 0']],
+            ['a Japanese name', 'def わる数\n  return 0\nend\nthink(10 / わる数)', ['わる数 0']],
+        ])('writes the method of %s', async (_name, code, expected) => {
+            await apply(code);
+            expect(valuesAtThink()).toEqual(expected);
+        });
+
+        test('writes `super` for the value of the method of a module', async () => {
+            await apply(
+                [
+                    'module Zero',
+                    '  def bar',
+                    '    return 0',
+                    '  end',
+                    'end',
+                    'class Sprite1',
+                    '  include Zero',
+                    '  def bar',
+                    '    think(10 / super)',
+                    '    return 1',
+                    '  end',
+                    '  when_flag_clicked do',
+                    '    bar',
+                    '  end',
+                    'end',
+                ].join('\n'),
+            );
+            expect(valuesAtThink()).toEqual(['super 0']);
+        });
+
+        test('writes the method when the project is saved and opened again', async () => {
+            await apply('def bar(n)\n  return n\nend\nthink(bar(5) / bar(0))');
+            await vm.loadProject(vm.toJSON());
+            sprite = vm.runtime.targets.find((t) => t.getName() === 'Sprite1');
+            expect(valuesAtThink()).toEqual(['bar 5', 'bar 0']);
+        });
+
+        test('keeps a variable that the student named like one', async () => {
+            await apply('@_return_bar_ = 0\nthink(10 / @_return_bar_)');
+            expect(valuesAtThink()).toEqual(['@_return_bar_ 0']);
         });
     });
 
