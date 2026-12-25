@@ -210,7 +210,7 @@ const BUTTON_MESSAGES = {
  * @param {?object} props.readiness - じゅんびチェックの結果（#2299。じゅんびチェックの「できた！」だけ）。全部 1 回で
  *   正解なら「じゅんび OK！」、ほかは正解の数と「おすすめ」のチャレンジ（押すとそのチャレンジを開く）。
  * @param {?Function} props.onOpenRecommended - 「おすすめ」のチャレンジを開く（チャレンジ id を渡す）。
- * @param {?{left: number, maxWidth: number}} props.placement - 置く場所（練習用の基板のパネルを避けるとき・#2672）。
+ * @param {?{left: number, maxWidth: number}} props.placement - 置く場所（練習用の基板のパネル・サイドレールを避けるとき）。
  *   無ければ CSS の既定の場所（画面の上の真ん中）。
  * @param {Array<object>} props.materials - コースの関連する教材（#2795）。レッスンの必須が全部できたとき（課題クリアも）
  *   だけ 1 行のカルーセルで出す。
@@ -529,7 +529,7 @@ LessonCompletedToast.propTypes = {
     skipLesson: PropTypes.shape({ lessonNumber: PropTypes.number.isRequired }),
     // 「おすすめ」のチャレンジを開く（チャレンジ id）。readiness があるときだけ
     onOpenRecommended: PropTypes.func,
-    // 置く場所（練習用の基板のパネルを避けるとき・#2672）。無ければ画面の上の真ん中
+    // 置く場所（練習用の基板のパネル・サイドレールを避けるとき）。無ければ画面の上の真ん中
     placement: PropTypes.shape({
         left: PropTypes.number.isRequired,
         maxWidth: PropTypes.number.isRequired,
