@@ -1,9 +1,10 @@
 /**
- * スマホの画面の「何行目でしょう？」（Ruby のコースの「読む」段・#4944）。
+ * スマホの画面と、縦に持ったタブレットの「何行目でしょう？」（Ruby のコースの「読む」段・#4944・#4949）。
  *   - はじめて開いた画面（命令一覧の設定が無い）でも、命令一覧がプログラムを覆わない。終わったら元の開け閉めにもどる。
  *   - まちがえると、正しい行が問いの札の外で光り、その行を押して最後まで答えられる。
  *   - 問いの札とプログラムに、小さくしたヒントが重ならない。
  *   - 指でエディタを縦に動かせる。
+ *   - 命令一覧がエディタに重なるタブレットでも、答えているあいだは出さない。横に並ぶ画面では出したまま。
  * 行と札の場所は実際のレイアウトで決まるので、ブラウザで測る。
  */
 import path from 'path';
@@ -23,6 +24,14 @@ const PHONES = [
     [568, 320],
     [667, 375],
     [844, 390],
+];
+
+// 命令一覧がエディタに重なる形（引き出し）になる画面と、横に並ぶ画面
+const TABLETS = [
+    { width: 768, height: 1024, overlay: true },
+    { width: 820, height: 1180, overlay: false },
+    { width: 1024, height: 768, overlay: false },
+    { width: 1300, height: 600, overlay: false },
 ];
 
 let driver;
@@ -121,7 +130,7 @@ const press = (x, y) =>
 
 const touch = (type, touchPoints) => driver.sendDevToolsCommand('Input.dispatchTouchEvent', { type, touchPoints });
 
-describe('the line quiz on a phone (#4944)', () => {
+describe('the line quiz on a phone and a tablet (#4944, #4949)', () => {
     beforeAll(async () => {
         driver = await getDriver();
     });
@@ -219,4 +228,52 @@ describe('the line quiz on a phone (#4944)', () => {
             ),
         ).toBe(0);
     });
+
+    test.each(TABLETS)(
+        'the command list does not cover the lines at $width x $height',
+        async ({ width, height, overlay }) => {
+            const editorUri = `${uri}?no_beforeunload=1&locale=ja`;
+            await setScreen(width, height);
+            await driver.get(editorUri);
+            await driver.executeScript('window.localStorage.clear(); window.sessionStorage.clear();');
+            await driver.get(editorUri);
+            await driver.wait(() => driver.executeScript('return Boolean(window.smalruby?.startChallenge);'), 20000);
+            await openQuiz();
+            // 出したり隠したりを繰り返さないかも見るため、少しのあいだ毎フレームの様子を集める
+            const seen = await driver.executeAsyncScript(
+                `const done = arguments[arguments.length - 1];
+                const states = new Set();
+                const start = performance.now();
+                const look = () => {
+                    states.add(Boolean(document.querySelector('[data-testid="command-list"]')));
+                    if (performance.now() - start < 500) requestAnimationFrame(look);
+                    else done(Array.from(states));
+                };
+                look();`,
+            );
+            expect(seen).toEqual([!overlay]);
+            for (const [i, line] of [2, 5, 6].entries()) {
+                const row = await driver.executeScript(
+                    `const editor = window.monaco.editor.getEditors()[0];
+                    const box = editor.getDomNode().getBoundingClientRect();
+                    const at = editor.getScrolledVisiblePosition({ lineNumber: arguments[0], column: 7 });
+                    const list = document.querySelector('[data-testid="command-list"]');
+                    return {
+                        x: box.left + at.left,
+                        y: box.top + at.top + at.height / 2,
+                        listRight: list ? list.getBoundingClientRect().right : 0,
+                    };`,
+                    line,
+                );
+                expect(row.x).toBeGreaterThan(row.listRight);
+                await press(row.x, row.y);
+                await driver.wait(async () => (await solved()) === i + 1, 5000, `line ${line}`);
+            }
+            await findByXpath(byTestId('lesson-part-quiz-done'));
+            expect(await commandListShown()).toBe(true);
+            expect(
+                await driver.executeScript(`return window.localStorage.getItem('smalruby:commandListOpen');`),
+            ).toBeNull();
+        },
+    );
 });

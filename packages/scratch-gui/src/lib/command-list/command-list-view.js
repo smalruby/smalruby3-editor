@@ -61,16 +61,17 @@ const isCommandListOverlay = ({ narrowScreen, narrowEditor }) => !!narrowScreen 
 
 /**
  * Whether the command list is on the screen. While a lesson asks a line of the
- * program ("Which line?"), nothing under the question can be pressed, so on a
- * phone the drawer would cover the lines with no way to close it: it is hidden
- * until the last answer, and what the browser remembers does not change (#4944).
+ * program ("Which line?"), nothing under the question can be pressed, so a
+ * drawer over the editor (a phone, a tablet held upright) would cover the lines
+ * with no way to close it: it is hidden until the last answer, and what the
+ * browser remembers does not change (#4944, #4949).
  * @param {object} view - The view.
  * @param {boolean} view.open - Whether the list is open.
- * @param {boolean} view.narrowScreen - Whether the screen is a phone's (useIsNarrowScreen).
+ * @param {boolean} view.overlay - Whether the list is a drawer over the editor (isCommandListOverlay).
  * @param {boolean} view.askingLine - Whether a lesson asks a line (isAskingRubyLine).
  * @returns {boolean} Whether it is shown.
  */
-const isCommandListShown = ({ open, narrowScreen, askingLine }) => !!open && !(narrowScreen && askingLine);
+const isCommandListShown = ({ open, overlay, askingLine }) => !!open && !(overlay && askingLine);
 
 /**
  * The lines of a command the list shows: the lines as they are written, but

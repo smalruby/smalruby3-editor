@@ -435,14 +435,15 @@ const RubyTab = (props) => {
     const [narrowEditor, setNarrowEditor] = useState(false);
     const narrowScreen = useIsNarrowScreen();
     const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
-    // On a phone the drawer is put away while a lesson asks a line of the program (Issue #4944)
+    // A drawer over the editor is put away while a lesson asks a line of the program (Issues #4944, #4949).
+    // The width that makes it a drawer is the tab's, not the editor's, so hiding it does not change it back.
     const commandListShown = isCommandListShown({
         open: commandListOpen,
-        narrowScreen,
+        overlay: commandListOverlay,
         askingLine: lessonAsksLine,
     });
     const commandListPutAwayRef = useRef(false);
-    commandListPutAwayRef.current = narrowScreen && lessonAsksLine;
+    commandListPutAwayRef.current = commandListOverlay && lessonAsksLine;
     const blankTabRef = useRef(null);
     const containerRef = useRef(null);
     const resizeObserverRef = useRef(null);
