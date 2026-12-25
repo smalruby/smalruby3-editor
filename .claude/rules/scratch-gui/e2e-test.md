@@ -112,7 +112,8 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `problem-settings-modal-sentences` | div | 選んだパターンでプログラムの先頭に入る文 |
 | `problem-settings-modal-cancel` | button | キャンセル（何も変えない） |
 | `problem-settings-modal-ok` | button | 決定（選んだパターンで書く。何も選んでいないときは押せない） |
-| `problem-settings-modal-request` | a | ほかの約束を頼む（確かめてから、値を入れたフィードバックのフォームを開く） |
+| `problem-settings-modal-request` | a | ほかの約束を頼む（ポップアップの中に確かめる知らせを出す） |
+| `problem-settings-modal-request-notice` | div | 確かめる知らせ。`-cancel`（やめる）・`-confirm`（値を入れたフィードバックのフォームを新しいタブで開く） |
 
 ### 日本語にできないブロックの段 (`dncl-code-tab-problem.jsx`)
 

@@ -171,6 +171,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
+| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ上流の 520 から上げる） | PC と同じく、モーダルの上に出す。Google Picker の下 |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
 
@@ -249,8 +250,8 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-primary` | `$looks-secondary` | 主ボタンの塗り・選ばれた状態・メニューバー |
 | `$color-primary-dark` | `$looks-secondary-dark` | 主の色の上の枠・押したときの塗り |
 | `$color-primary-transparent` | `$looks-transparent` | フォーカスの輪・ホバーの枠 |
-| `$color-action` | `$motion-tertiary` | 青を主の色にしている独自の画面（クラス管理）の主ボタン・文字リンク・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$membership-blue` |
-| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
+| `$color-action` | `$motion-tertiary` | 独自の画面の文字リンク（どの画面でも。[`components/links.md`](components/links.md)）と、青を主の色にしている独自の画面（クラス管理）の主ボタン・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$color-action-dark` |
+| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: 文字リンクのホバー、クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
 | `$color-text` | `$text-primary` | 本文の文字 |
 | `$color-text-muted` | `$text-primary-transparent` | 補助の文字 |
 | `$color-surface` | `$ui-white` | 本文・カード・モーダルの本文の背景 |

@@ -56,11 +56,13 @@ fi
 # - 名前は playwright-host。committed の .mcp.json の headless の playwright とぶつけない。
 # - .mcp.json には入れない (ホストのサーバーを使わない人・autopilot の worker に出さない)。
 # - 失敗しても post-create 全体は止めない。
+# - timeout には --foreground を付け、入力は /dev/null にする。端末があると、timeout が claude を背景の
+#   プロセスグループに移し、claude が端末の入力に触れて止められる (30 秒 x 2 待って、登録もされない)。
 if command -v claude &>/dev/null; then
-    if timeout 30 claude mcp get playwright-host &>/dev/null; then
+    if timeout --foreground 30 claude mcp get playwright-host </dev/null &>/dev/null; then
         echo "post-create: MCP playwright-host already registered"
-    elif timeout 30 claude mcp add --scope local --transport http \
-        playwright-host http://localhost:8931/mcp &>/dev/null; then
+    elif timeout --foreground 30 claude mcp add --scope local --transport http \
+        playwright-host http://localhost:8931/mcp </dev/null &>/dev/null; then
         echo "post-create: registered MCP playwright-host (local scope, http://localhost:8931/mcp)"
     else
         echo "post-create: could not register MCP playwright-host (skipped; register by hand: see .devcontainer/README.md)"

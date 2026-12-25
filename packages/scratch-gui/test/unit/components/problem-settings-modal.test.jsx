@@ -124,7 +124,7 @@ describe('ProblemSettingsModal: asking for another rule', () => {
     let confirmSpy;
     let openSpy;
     beforeEach(() => {
-        confirmSpy = jest.spyOn(window, 'confirm');
+        confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
         openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
     });
     afterEach(() => {
@@ -132,30 +132,50 @@ describe('ProblemSettingsModal: asking for another rule', () => {
         openSpy.mockRestore();
     });
 
-    test('confirms, then opens the feedback form with the request filled in', () => {
-        confirmSpy.mockReturnValue(true);
+    const ask = (container) => fireEvent.click(byTestId(container, 'problem-settings-modal-request'));
+
+    test('asks inside the popup, in the place of its buttons', () => {
         const { container } = renderModal();
-        const link = byTestId(container, 'problem-settings-modal-request');
-        expect(link).toHaveTextContent('ほかの約束を頼む');
-        fireEvent.click(link);
-        expect(confirmSpy.mock.calls[0][0]).toContain('問題の約束を足してほしいと頼みます');
+        expect(byTestId(container, 'problem-settings-modal-request')).toHaveTextContent('ほかの約束を頼む');
+        ask(container);
+        expect(byTestId(container, 'problem-settings-modal-request-notice')).toHaveTextContent(
+            '足してほしい約束を、スモウルビーの開発者に頼めます',
+        );
+        expect(byTestId(container, 'problem-settings-modal-ok')).toBeNull();
+        expect(byTestId(container, 'problem-settings-modal-cancel')).toBeNull();
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(openSpy).not.toHaveBeenCalled();
+    });
+
+    test('「フォームを開く」 opens the feedback form with the request filled in', () => {
+        const { container } = renderModal();
+        ask(container);
+        fireEvent.click(byTestId(container, 'problem-settings-modal-request-notice-confirm'));
         expect(openSpy).toHaveBeenCalledTimes(1);
         const url = new URL(openSpy.mock.calls[0][0]);
         expect(url.searchParams.get('entry.366340186')).toBe('機能要望');
         expect(url.searchParams.get('entry.419674590')).toContain('日本語モードの問題の約束を足してほしい');
+        expect(byTestId(container, 'problem-settings-modal-request-notice')).toBeNull();
     });
 
-    test('the request link carries the external link icon (it opens a new tab)', () => {
+    test('the button that opens the new tab carries the external link icon, not the link that asks', () => {
         const { container } = renderModal();
+        ask(container);
+        const button = byTestId(container, 'problem-settings-modal-request-notice-confirm');
+        expect(button.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
+        expect(button).toHaveTextContent('（新しいタブで開きます）');
         const link = byTestId(container, 'problem-settings-modal-request');
-        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
-        expect(link).toHaveTextContent('（新しいタブで開きます）');
+        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeNull();
     });
 
-    test('says no, and nothing opens', () => {
-        confirmSpy.mockReturnValue(false);
-        const { container } = renderModal();
-        fireEvent.click(byTestId(container, 'problem-settings-modal-request'));
+    test('「やめる」 opens nothing, and the popup goes on with the pattern chosen', () => {
+        const { container, props } = renderModal();
+        fireEvent.click(radio(container, 'index-from-one'));
+        ask(container);
+        fireEvent.click(byTestId(container, 'problem-settings-modal-request-notice-cancel'));
         expect(openSpy).not.toHaveBeenCalled();
+        expect(props.onRequestClose).not.toHaveBeenCalled();
+        fireEvent.click(byTestId(container, 'problem-settings-modal-ok'));
+        expect(props.onDecide).toHaveBeenCalledWith('indexFromOne');
     });
 });

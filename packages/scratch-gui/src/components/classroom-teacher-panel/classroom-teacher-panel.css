@@ -339,6 +339,15 @@
     cursor: pointer;
 }
 
+.reauth-link:hover {
+    color: $color-action-dark;
+}
+
+.reauth-link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
 .reauth-link:disabled {
     opacity: 0.5;
     cursor: default;

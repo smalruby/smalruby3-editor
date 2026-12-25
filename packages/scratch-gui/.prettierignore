@@ -101,6 +101,8 @@ src/components/*
 !src/components/google-sign-in-slot/**
 !src/components/sign-in-button/
 !src/components/sign-in-button/**
+!src/components/confirm-notice/
+!src/components/confirm-notice/**
 !src/components/external-link-icon/
 !src/components/external-link-icon/**
 !src/components/image-viewer/
@@ -159,6 +161,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/confirm-dialog/
+!src/components/confirm-dialog/**
 !src/components/computer-file-overwrite-dialog/
 !src/components/computer-file-overwrite-dialog/**
 !src/components/studuino-mode-switch-dialog/
@@ -312,6 +316,7 @@ src/containers/*
 !src/containers/project-save-shortcut.jsx
 !src/containers/computer-file-auto-save.jsx
 !src/containers/computer-file-save-status.jsx
+!src/containers/confirm-dialog-host.jsx
 !src/containers/computer-file-prompts.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
@@ -447,6 +452,7 @@ src/lib/*
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
 !src/lib/google-auth-error.js
+!src/lib/google-drive-alerts.js
 !src/lib/google-admin-policy-notice.js
 !src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
@@ -479,6 +485,8 @@ src/lib/*
 !src/lib/save-project-to-computer.js
 !src/lib/save-shortcut.js
 !src/lib/computer-file-autosave.js
+!src/lib/confirm-dialog.js
+!src/lib/feedback-confirm.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
@@ -819,6 +827,7 @@ test/unit/components/*
 !test/unit/components/student-screen-parts.test.jsx
 !test/unit/components/classroom-menu-submit-button.test.jsx
 !test/unit/components/student-submit-confirm.test.jsx
+!test/unit/components/student-replace-confirm.test.jsx
 !test/unit/components/student-start-method.test.jsx
 !test/unit/components/student-status-view.test.jsx
 !test/unit/components/student-joined-confirmation.test.jsx
@@ -832,6 +841,7 @@ test/unit/components/*
 !test/unit/components/mobile-sprite-panel.test.jsx
 !test/unit/components/mobile-top-bar.test.jsx
 !test/unit/components/settings-menu-order.test.jsx
+!test/unit/components/settings-menu-ruby-version.test.jsx
 !test/unit/components/palette-toggle.test.jsx
 !test/unit/components/welcome-tooltip.test.jsx
 !test/unit/components/welcome-modal.test.jsx
@@ -944,6 +954,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
 !test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
 !test/unit/containers/ruby-downloader.test.jsx
@@ -1067,6 +1078,7 @@ test/unit/lib/*
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
 !test/unit/lib/google-auth-error.test.js
+!test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
@@ -1083,6 +1095,9 @@ test/unit/lib/*
 !test/unit/containers/project-save-shortcut.test.jsx
 !test/unit/containers/computer-file-auto-save.test.jsx
 !test/unit/containers/computer-file-save-status.test.jsx
+!test/unit/containers/confirm-dialog-host.test.jsx
+!test/unit/containers/ruby-tab-v1-prompt.test.jsx
+!test/unit/lib/feedback-confirm.test.js
 !test/unit/containers/computer-file-prompts.test.jsx
 !test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js
