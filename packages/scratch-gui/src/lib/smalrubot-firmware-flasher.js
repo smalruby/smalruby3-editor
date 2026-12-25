@@ -430,9 +430,10 @@ class FirmwareFlasher {
      * Flash the default firmware using a new port selection.
      * @param {Function} [onProgress] - Progress callback (written, total).
      * @param {Function} [onStatus] - Status message callback.
+     * @param {object} [options] - Options (see flashHexText).
      */
-    async flashDefaultFirmware(onProgress = null, onStatus = null) {
-        await this.flashHexText(SR_STUDU_FIRMWARE_HEX, onProgress, onStatus);
+    async flashDefaultFirmware(onProgress = null, onStatus = null, options = {}) {
+        await this.flashHexText(SR_STUDU_FIRMWARE_HEX, onProgress, onStatus, options);
     }
 
     /**
@@ -442,13 +443,19 @@ class FirmwareFlasher {
      * @param {string} hexText - Intel HEX text.
      * @param {Function} [onProgress] - Progress callback (written, total).
      * @param {Function} [onStatus] - Status message callback.
+     * @param {object} [options] - Options.
+     * @param {Function} [options.beforeOpen] - Called with the chosen port and awaited before the port is opened,
+     *   e.g. to close the same port held by the normal mode (#4539). It runs after requestPort() so the wait
+     *   does not lose the user activation that requestPort() needs.
      */
-    async flashHexText(hexText, onProgress = null, onStatus = null) {
+    async flashHexText(hexText, onProgress = null, onStatus = null, options = {}) {
         const hexData = parseIntelHex(hexText);
 
         const port = await navigator.serial.requestPort({
             filters: SMALRUBOT_S1_BOARD.usbFilters,
         });
+
+        if (options.beforeOpen) await options.beforeOpen(port);
 
         await port.open({ baudRate: SMALRUBOT_S1_BOARD.baudRate });
 

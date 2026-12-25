@@ -273,7 +273,7 @@ const readOnlyMap = (map) =>
 /**
  * Collect the uses of the variables (`variables`, `locals`).
  * @param {function(object): number} lineOf - The line of a node.
- * @returns {object} `{enter, finish}`.
+ * @returns {object} `{enter, finish, unitStartedBy, unitOf}`.
  */
 const variableCollector = (lineOf) => {
     // The tables keyed by Ruby names have no prototype, so that `__proto__` or `constructor` is a
@@ -404,8 +404,10 @@ const variableCollector = (lineOf) => {
 
     // The unit of locals that a node starts (a method or a block of the script), or null.
     const unitStartedBy = (node) => (unitOfNode.has(node) ? unitOfNode.get(node) : null);
+    // The unit of locals that a node (already entered) is in.
+    const unitOf = (node) => unitOfEntered.get(node) || 0;
 
-    return { enter, finish, unitStartedBy };
+    return { enter, finish, unitStartedBy, unitOf };
 };
 
 /**
@@ -538,15 +540,25 @@ const valueCallCounter = () => {
  * Collect the methods made with `def` (`procedures.definitions`). `ofNode` finds the entry of a
  * DefNode, which `my-blocks.js` reads when it converts the def.
  * @param {function(object): number} lineOf - The line of a node.
+ * @param {function(object): number} unitOf - The unit of locals that a node is in.
  * @returns {object} `{enter, leave, finish}`.
  */
-const definitionCollector = (lineOf) => {
+const definitionCollector = (lineOf, unitOf) => {
     const definitions = [];
     const ofNode = new Map();
     const open = [];
     // The arguments of the calls of methods, by the name of the method (`callArguments`): which
     // parameter may get an array (issue #2665, `_listParameterIndexes`).
     const callArguments = Object.create(null);
+    // The names of the parameters of the open blocks (`|a|`), and null for an open method: a method
+    // does not see the parameters of the blocks around it.
+    const openBlockParameters = [];
+    const isBlockParameter = (name) => {
+        for (let i = openBlockParameters.length - 1; i >= 0 && openBlockParameters[i]; i--) {
+            if (openBlockParameters[i].includes(name)) return true;
+        }
+        return false;
+    };
     const collectCallArguments = (node, current) => {
         const receiverType = nodeTypeName(node.receiver);
         if (node.receiver && receiverType !== 'SelfNode') return;
@@ -561,13 +573,16 @@ const definitionCollector = (lineOf) => {
                 if (argType === 'InstanceVariableReadNode' || argType === 'GlobalVariableReadNode') {
                     return { rubyName: String(arg.name) };
                 }
+                if (argType !== 'LocalVariableReadNode') return { other: true };
+                const localName = String(arg.name);
+                // An item given to a block (`|a|`) is not the array `a` outside the block
+                if (isBlockParameter(localName)) return { other: true };
                 // A parameter of the method that the call is in (`goukei(data)` in `def heikin(data)`)
-                if (argType === 'LocalVariableReadNode' && current && current.requireds.includes(String(arg.name))) {
-                    return {
-                        parameter: { method: current.name, index: current.requireds.indexOf(String(arg.name)) },
-                    };
+                if (current && current.requireds.includes(localName)) {
+                    return { parameter: { method: current.name, index: current.requireds.indexOf(localName) } };
                 }
-                return { other: true };
+                // Whether the local is an array is in `locals.uses` of the unit (issue #3542)
+                return { local: { name: localName, unit: unitOf(node) } };
             }),
         });
     };
@@ -589,7 +604,12 @@ const definitionCollector = (lineOf) => {
             definitions.push(definition);
             ofNode.set(node, definition);
             open.push(definition);
+            openBlockParameters.push(null);
             return;
+        }
+        if (type === 'BlockNode') {
+            const params = node.parameters && node.parameters.parameters;
+            openBlockParameters.push(((params && params.requireds) || []).map((p) => String(p.name)));
         }
         const current = open[open.length - 1];
         if (type === 'CallNode') collectCallArguments(node, current);
@@ -605,6 +625,7 @@ const definitionCollector = (lineOf) => {
     };
     const leave = (node, type) => {
         if (type === 'DefNode') open.pop();
+        if (type === 'DefNode' || type === 'BlockNode') openBlockParameters.pop();
     };
     return { enter, leave, finish: () => ({ definitions, ofNode: readOnlyMap(ofNode), callArguments }) };
 };
@@ -684,7 +705,8 @@ const classCollector = (lineOf) => {
  *   `definitions` (the methods made with `def`: the parameters, whether a `return` is in the body
  *   (`hasReturn`) and whether one returns a value (`returnsValue`)), `ofNode` (a DefNode -> its
  *   entry) and `callArguments[name]` (the calls of a method and what each argument is: an instance or
- *   a global variable, a parameter of the method that the call is in, or something else).
+ *   a global variable, a parameter of the method that the call is in, another local (its name and
+ *   its unit), or something else).
  * - `classes`: `classes` and `modules`, with what is directly in their bodies and their
  *   `structure` (`class-analysis.js`), and `ofNode` (a ClassNode / ModuleNode -> its entry).
  * - `symbols`: every symbol that the code writes (`:name`), the candidates of `$_symbols_`.
@@ -703,7 +725,7 @@ const analyze = (root, { source }) => {
             : 1;
     const variables = variableCollector(lineOf);
     const calls = valueCallCounter();
-    const definitions = definitionCollector(lineOf);
+    const definitions = definitionCollector(lineOf, variables.unitOf);
     const classes = classCollector(lineOf);
     const scopeIndexes = scopeIndexCollector();
     const symbols = new Set();

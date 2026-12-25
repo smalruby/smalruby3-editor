@@ -99,6 +99,43 @@ test('normalizeResult: leaves other results as they are (#2632)', () => {
     assert.equal(normalizeResult(null), null);
 });
 
+test('normalizeResult: decisions[].alternatives in another shape becomes strings (#4769)', () => {
+    const d = (alternatives) => ({ kind: 'ai-decision', title: 't', alternatives });
+    const obj = {
+        issue: 4647, phase: 'implement', signal: 'done', summary: 's', hitl: false,
+        decisions: [
+            d(' 別の案 '),
+            d([{ title: '案 B', desc: '影響: なし' }, { key: 'c', label: '案 C' }, '案 D', 3, {}, null, '  ']),
+            d({ title: '案 E' }),
+            d(5),
+            d(['案 F']),
+            { kind: 'question', title: 't' },
+        ],
+    };
+    const n = normalizeResult(obj);
+    assert.deepEqual(n.decisions.map((x) => x.alternatives), [
+        ['別の案'], ['案 B — 影響: なし', '案 C', '案 D'], ['案 E'], [], ['案 F'], undefined,
+    ]);
+    assert.equal(obj.decisions[0].alternatives, ' 別の案 ', '入力は変えない');
+    assert.equal(n.decisions[4], obj.decisions[4], '正しい形はそのまま');
+    assert.deepEqual(validateResult(n), { ok: true, errors: [] });
+});
+
+test('normalizeResult: a hitl result gets both the reason and the alternatives (#4769)', () => {
+    const n = normalizeResult({
+        issue: 1, phase: 'review', signal: 'hitl', summary: 's', decisions: [{ kind: 'question', title: 't', alternatives: 'b' }],
+    });
+    assert.equal(n.reason, 's');
+    assert.deepEqual(n.decisions[0].alternatives, ['b']);
+});
+
+test('normalizeResult: a wrong kind or title of a decision is still an error (#4769)', () => {
+    const n = normalizeResult({
+        issue: 1, phase: 'review', signal: 'done', summary: 's', hitl: false, decisions: [null, { kind: 'x', title: '', alternatives: 'b' }],
+    });
+    assert.equal(validateResult(n).errors.length, 3);
+});
+
 test('readResultFile: accepts hitl without reason by using summary (#2632)', () => {
     const p = path.join(os.tmpdir(), `autopilot-test-hitl-${process.pid}.json`);
     fs.writeFileSync(p, JSON.stringify({
