@@ -1,3 +1,5 @@
+const translations = require('./translations.json');
+
 /**
  * Type checks that make the practice game stop the AI where the real game
  * stops it.
@@ -314,17 +316,24 @@ const nilDescriptionOf = (mode) => `${nilWordOf(mode)}（まだ見ていない�
  * @param {object} [how] - how the position was given.
  * @param {boolean} [how.nilItem] - true when it is an item past the end of a list.
  * @param {*} [how.mode] - the mode the run was started from (EditorMode).
+ * @param {function(string): string} [t] - gives the words of a journal key in the
+ *   language setting (Japanese by default).
  * @returns {string} - the text to show between the parentheses.
  */
-const describePosition = (position, { nilItem = false, mode = EditorMode.BLOCKS } = {}) => {
+const describePosition = (
+    position,
+    { nilItem = false, mode = EditorMode.BLOCKS } = {},
+    t = (key) => translations.ja[`koshien.journal.${key}`],
+) => {
+    const futei = editorModeOf(mode) === EditorMode.JAPANESE;
     if (nilItem) {
-        return nilItemOf(mode);
+        return t(futei ? 'positionNilItemFutei' : 'positionNilItem');
     }
     if (position === null) {
-        return `まだ見ていない座標（${nilWordOf(mode)}）`;
+        return t(futei ? 'positionNotSeenFutei' : 'positionNotSeen');
     }
     if (typeof position === 'undefined' || String(position).trim() === '') {
-        return '空の座標';
+        return t('positionEmpty');
     }
     return `${position}`;
 };

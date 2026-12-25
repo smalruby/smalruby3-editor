@@ -403,7 +403,7 @@ test('practice game: join (text) (player x) stops the AI and keeps the error in 
     t.match(errors[0].text, /つなぐ/);
     t.match(errors[0].text, /TypeError/);
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /ターン/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /turn/.test(e.text)),
         'the blocks after the error did not run',
     );
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
@@ -448,17 +448,18 @@ test('practice game: the command holding the error does not run either', async (
         'stopped at the join',
     );
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'the message was not sent',
     );
-    t.match(journal[journal.length - 1].text, /エラーでAIを止めました/, 'nothing after the stop');
+    t.match(journal[journal.length - 1].text, /Stopped the AI because of an error/, 'nothing after the stop');
 
     // A block clicked after the stop is not sent either, until the next game.
     vm.runtime._primitives.koshien_setMessage({ MESSAGE: 'hello' });
     t.notOk(
-        journalOf(vm).some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journalOf(vm).some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'still nothing sent',
     );
+    t.match(journalOf(vm)[journalOf(vm).length - 1].text, /not accepted/, 'it says the command is not accepted');
     t.end();
 });
 
@@ -488,7 +489,7 @@ test('practice game: join (text) (other player not seen yet) stops the AI', asyn
     t.match(errors[0].text, /nil/);
     t.match(errors[0].text, /TypeError/);
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'the message "相手は null" was not sent',
     );
     t.end();
@@ -533,7 +534,7 @@ test('green flag after a stop starts a clean game', async (t) => {
 
     vm.runtime.greenFlag();
     const first = journalOf(vm)[0];
-    t.match(first.text, /ゲーム開始/, 'a new game started from a clean journal');
+    t.match(first.text, /Game start/, 'a new game started from a clean journal');
     t.end();
 });
 
@@ -876,30 +877,27 @@ const runMessageOf = async (makeValue, { marked = true } = {}) => {
     }
     vm.runtime.greenFlag();
     await drainThreads(vm);
-    const message = journalOf(vm).find((e) => e.kind === 'action' && /メッセージ/.test(e.text));
+    const message = journalOf(vm).find((e) => e.kind === 'action' && /Message/.test(e.text));
     return message && message.text;
 };
 
 test('practice game: (other player) = () with @ruby:nil is true while it is not seen yet', async (t) => {
-    t.equal(await runMessageOf(equalsNil('other_player')), 'メッセージ「true」', 'nil == nil');
+    t.equal(await runMessageOf(equalsNil('other_player')), 'Message "true"', 'nil == nil');
     t.end();
 });
 
 test('practice game: (player) = () with @ruby:nil is false (a position is not nil)', async (t) => {
-    t.equal(await runMessageOf(equalsNil('player')), 'メッセージ「false」', '"0:0" == nil');
+    t.equal(await runMessageOf(equalsNil('player')), 'Message "false"', '"0:0" == nil');
     t.end();
 });
 
 test('practice game: (other player) = () without the marker is "" as in Scratch (nil == "" is false)', async (t) => {
-    t.equal(
-        await runMessageOf(equalsNil('other_player', { marked: false }), { marked: false }),
-        'メッセージ「false」',
-    );
+    t.equal(await runMessageOf(equalsNil('other_player', { marked: false }), { marked: false }), 'Message "false"');
     t.end();
 });
 
 test('practice game: the marker is not used when the right side is not empty', async (t) => {
-    t.equal(await runMessageOf(equalsNil('player', { right: 'x' })), 'メッセージ「false」');
+    t.equal(await runMessageOf(equalsNil('player', { right: 'x' })), 'Message "false"');
     t.end();
 });
 
@@ -1783,7 +1781,7 @@ test('practice game: shortest path to a position not seen yet stops the AI (NoMe
     t.equal(errors.length, 1, 'one error in the journal');
     t.match(errors[0].text, /最短経路: 終点の座標にnil/);
     t.match(errors[0].text, /NoMethodError/);
-    t.match(journal[journal.length - 1].text, /エラーでAIを止めました/);
+    t.match(journal[journal.length - 1].text, /Stopped the AI because of an error/);
     t.same(routeOf(target), ['untouched'], 'the route was not calculated');
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
     t.equal(vm.runtime.koshienMockState.halted, true, 'the panel shows the error stop');
@@ -1885,7 +1883,7 @@ test('nil to moving, looking around and the items does not stop the AI; outside 
     prims.koshien_setItem({ ITEM: 'bomb', POSITION: null });
     prims.koshien_moveTo({ POSITION: null });
     t.notOk(
-        journalOf(vm).some((e) => /エラーでAIを止めました/.test(e.text)),
+        journalOf(vm).some((e) => /Stopped the AI because of an error/.test(e.text)),
         'not stopped by an error',
     );
     t.notOk(vm.runtime.koshienMockState.halted, 'still playing');
@@ -2044,24 +2042,24 @@ const commandWithListItem =
     };
 
 const LIST_ITEM_COMMANDS = [
-    { opcode: 'koshien_moveTo', fields: {}, line: '移動 ({}): 移動できない座標です' },
-    { opcode: 'koshien_getMapArea', fields: {}, line: 'マップ取得 ({}): 指定された座標はマップ上に存在しません' },
+    { opcode: 'koshien_moveTo', fields: {}, line: 'move ({}): 移動できない座標です' },
+    { opcode: 'koshien_getMapArea', fields: {}, line: 'get map ({}): 指定された座標はマップ上に存在しません' },
     {
         opcode: 'koshien_setItem',
         fields: { ITEM: { name: 'ITEM', value: 'dynamite' } },
-        line: 'ダイナマイト設置 ({}): ダイナマイトを設置できない座標です',
+        line: 'place dynamite ({}): ダイナマイトを設置できない座標です',
     },
     {
         opcode: 'koshien_setItem',
         fields: { ITEM: { name: 'ITEM', value: 'bomb' } },
-        line: 'ばくだん設置 ({}): 爆弾を設置できない座標です',
+        line: 'place bomb ({}): 爆弾を設置できない座標です',
     },
 ];
 
 [
-    { mode: null, words: 'リストの範囲の外の項目（Ruby では nil）' },
-    { mode: 'ruby', words: 'リストの範囲の外の項目（Ruby では nil）' },
-    { mode: 'japanese', words: 'リストの範囲の外の項目（不定）' },
+    { mode: null, words: 'an item out of the range of the list (nil in Ruby)' },
+    { mode: 'ruby', words: 'an item out of the range of the list (nil in Ruby)' },
+    { mode: 'japanese', words: 'an item out of the range of the list (不定)' },
 ].forEach(({ mode, words }) => {
     LIST_ITEM_COMMANDS.forEach(({ opcode, fields, line }) => {
         test(`practice game: ${opcode} ${fields.ITEM ? fields.ITEM.value : ''} given an item past the end of a list names it (${mode || 'blocks'}, #4069)`, async (t) => {
@@ -2099,7 +2097,7 @@ test('practice game: an item of a list given to move is shown as it is (#4069)',
     const errors = journalOf(vm).filter((e) => e.kind === 'error');
     t.same(
         errors.map((e) => e.text),
-        ['移動 (20:20): 移動できない座標です'],
+        ['move (20:20): 移動できない座標です'],
     );
     t.end();
 });
@@ -2111,6 +2109,6 @@ test('practice game: the Japanese mode calls a position not seen yet 不定 in t
     prims.koshien_connectGame({ NAME: 'p1' });
     prims.koshien_moveTo({ POSITION: null });
     const last = journalOf(vm)[journalOf(vm).length - 1];
-    t.equal(last.text, '移動 (まだ見ていない座標（不定）): 移動できない座標です');
+    t.equal(last.text, 'move (a position not seen yet (不定)): 移動できない座標です');
     t.end();
 });

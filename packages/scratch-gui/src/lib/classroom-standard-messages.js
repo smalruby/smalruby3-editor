@@ -3,7 +3,6 @@
  * ［新しい版の内容にする］で同じものを使うので、部品とフックの両方から読めるようにここに置く。
  */
 import { defineMessages } from 'react-intl';
-import jaMessages from '../locales/ja.js';
 import { COURSES, courseLessons, lessonNumberOf } from './lessons/courses.js';
 
 export const standardMessages = defineMessages({
@@ -118,17 +117,13 @@ export const standardFileLabel = (intl, file) => {
 };
 
 /**
- * 課題のページに書く言葉。ページの中身（題・めあて）は assignment.json の漢字の文なので、先生の表示が
- * ひらがな（`ja-Hira`）でも、見出しは漢字の文（`ja`）で書いて中身とそろえる（#3426）。
- * ほかの言語（English など）は先生の表示の言語のまま。
- * @param {object} intl - react-intl
+ * 課題のページに書く言葉。渡された `intl` の言語で書く。
+ * 先生の画面の `intl` を渡す（`ClassroomTeacherIntl` の中。言語はそこで決まる）。
+ * @param {object} intl - react-intl（先生の画面のもの）
  * @returns {object} standardPageText の messages（課題のページに書く言葉）
  */
 export const standardTextMessages = (intl) => {
-    const format =
-        intl.locale === 'ja-Hira'
-            ? (descriptor) => jaMessages[descriptor.id] || intl.formatMessage(descriptor)
-            : (descriptor) => intl.formatMessage(descriptor);
+    const format = (descriptor) => intl.formatMessage(descriptor);
     return {
         goal: format(standardMessages.goal),
         project: format(standardMessages.project),

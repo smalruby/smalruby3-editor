@@ -1,3 +1,4 @@
+import { ja as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { ja as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -861,6 +862,9 @@ export default {
         '参加したとき: ボタンでスターターから始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
     'gui.classroom.teacherDetail.previewStartNone':
         '参加したとき: いまの作品のまま始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
+    'gui.classroom.teacherDetail.previewStartLesson': '参加したとき: 「はじめる」ボタンでレッスン表を開きます',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        '参加したとき: 「はじめる」ボタンでレッスン表を開きます（スターターは「ほかの始め方」から開けます）',
     'gui.classroom.continueChoice.starterDetail': '先生が用意した作品から作る',
     'gui.classroom.continueChoice.keep': 'いまの作品のまま始める',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -870,6 +874,10 @@ export default {
     'gui.classroom.assignmentEditor.openButton': '課題を編集',
     'gui.classroom.assignmentEditor.hint':
         '生徒が参加コードで参加すると、このページが表示され、ボタンでスタータープロジェクトから始めます。',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        '生徒が参加コードで参加すると、このページが表示され、いまの作品のまま始めます。',
+    'gui.classroom.assignmentEditor.hintLesson':
+        '生徒が参加コードで参加すると、このページが表示され、「はじめる」ボタンでレッスン表を開きます。',
     'gui.classroom.assignmentEditor.pageNumber': 'ページ {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'このページの説明を書きます（数行程度）',
     'gui.classroom.assignmentEditor.formatHint':
@@ -1135,6 +1143,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} こをふくむ）',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} を必須にする',
     'gui.classroom.lessonSettings.countLabel': '完了の条件の数',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        '保存したチャレンジは、どれもこのスモウルビーにはありません。このままでは保存できないので、チャレンジを選び直してください。',
     'gui.classroom.lessonSettings.missingChallenges':
         '保存したチャレンジのうち {count} 個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':
@@ -1524,36 +1534,24 @@ export default {
     'gui.koshienSettingsModal.rivalStop': '停止',
     'gui.koshienSettingsModal.rivalRandom': 'ランダム',
     'gui.koshienSettingsModal.turnInterval': 'ターン間隔(秒)',
-    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバーへ接続したときから使われます。',
+    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバへ接続したときから使われます。',
     'gui.koshienSettingsModal.save': '保存',
-    'gui.menuBar.koshienMockPanel': '練習ゲームパネル',
-    'gui.koshienMockPanel.title': '甲子園の練習ゲーム',
-    'gui.koshienMockPanel.shrink': '小さくする',
-    'gui.koshienMockPanel.expand': '大きくする',
-    'gui.koshienMockPanel.close': '閉じる',
-    'gui.koshienMockPanel.notConnected':
-        '「プレイヤー名を◯◯にしてゲームサーバーへ接続する」を実行すると、練習ゲームが始まります。',
+    'gui.menuBar.koshienMockPanel': '練習ゲームを出す',
     'gui.koshienMockPanel.viewAll': 'すべて',
     'gui.koshienMockPanel.viewMine': 'じぶん',
     'gui.koshienMockPanel.turn': 'ターン',
-    'gui.koshienMockPanel.gameOver': 'ゲーム終了',
     'gui.koshienMockPanel.you': 'じぶん',
     'gui.koshienMockPanel.rival': 'あいて',
     'gui.koshienMockPanel.score': 'スコア',
     'gui.koshienMockPanel.actionsLeft': 'のこり行動',
-    'gui.koshienMockPanel.canMove': '移動',
     'gui.koshienMockPanel.dynamite': 'ダイナマイト',
     'gui.koshienMockPanel.bomb': 'ばくだん',
     'gui.koshienMockPanel.inWater': '水中！',
     'gui.koshienMockPanel.journal': 'ログ',
-    'gui.koshienMockPanel.expandLog': '🔲 拡大',
-    'gui.koshienMockPanel.shrinkLog': '🔳通常',
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
     'gui.koshienMockPanel.statusHalted': 'エラーで停止',
-    'gui.koshienMockPanel.greenFlag': 'スタート（緑の旗）',
-    'gui.koshienMockPanel.stopAll': '止める',
     'gui.koshienMockPanel.tipCoordinate': '座標',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -2389,6 +2387,7 @@ export default {
 
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'レッスンの課題',
     'gui.lessonTaskBar.position': '{number} / {count}',
     'gui.lessonTaskBar.hint': 'ヒント',
@@ -2491,6 +2490,20 @@ export default {
     'gui.studuinoRightColumn.showTargets': 'スプライトと背景を見る',
     'gui.studuinoRightColumn.shown': 'ステージとスプライトを出しています。',
     'gui.studuinoRightColumn.backToBoard': '練習用の基板にもどす',
+    'gui.koshienRightColumn.hidden': '{name}・ステージは隠れています。',
+    'gui.koshienRightColumn.hiddenStage': 'ステージは隠れています。',
+    'gui.koshienRightColumn.showTargets': 'スプライトと背景を見る',
+    'gui.koshienPracticeGame.title': '練習ゲーム',
+    'gui.koshienPracticeGame.notStarted': 'まだ始めていません',
+    'gui.koshienPracticeGame.playing': '対戦中',
+    'gui.koshienPracticeGame.goal': 'ゴール！',
+    'gui.koshienPracticeGame.stopped': '止めました',
+    'gui.koshienPracticeGame.howToStart':
+        '緑の旗を押すと、練習ゲームが始まります。（「ゲームサーバへ接続する」のブロックから動きます）',
+    'gui.koshienPracticeGame.wideJournal': '広いログ',
+    'gui.koshienPracticeGame.wideJournalTitle': 'ON にすると、ログの欄を縦に広げます',
+    'gui.koshienPracticeGameButton.show': '練習ゲームを出す',
+    'gui.koshienPracticeGameButton.shown': '練習ゲームを出しています',
     'gui.lessonHint.ariaLabel': 'ヒント',
     'gui.lessonHint.position': 'ヒント {number} / {count}',
     'gui.lessonHint.prev': 'もどる',
