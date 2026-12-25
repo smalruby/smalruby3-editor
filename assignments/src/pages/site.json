@@ -78,6 +78,7 @@
         { "course": "kyou-kara-programmer", "name": "きょうからプログラマー", "language": "ブロック", "subject": "各教科", "grades": [3, 9] },
         { "course": "chat-wo-tsukurou", "name": "チャットをつくろう", "language": "ブロック", "subject": "技術", "grades": [8, 8] },
         { "course": "jidou-sensor-motor", "name": "自動でセンサーとモーターでうごかそう", "language": "ブロック", "subject": "技術", "grades": [9, 9] },
+        { "course": "kotoba-yosou-ai", "name": "ことばを予想する AI をつくろう", "language": "ブロック", "subject": "情報", "grades": [9, 10] },
         { "course": "rizumu-wo-tsukurou", "name": "リズムをつくろう", "language": "ブロック", "subject": "音楽", "grades": [3, 3] },
         { "course": "seitakakkei-wo-kakou", "name": "正多角形をかこう", "language": "ブロック", "subject": "算数", "grades": [5, 5] },
         { "course": "manpokei-wo-tsukurou", "name": "マイクロビットで万歩計をつくろう", "language": "ブロック", "subject": "理科", "grades": [6, 6] },

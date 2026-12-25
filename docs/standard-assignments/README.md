@@ -91,7 +91,7 @@
 | `/assignments/<学校の種類>/`   | 説明と学習指導要領（告示の年と教科）、単元のカード（学年・教科・時間数・説明・学習指導要領の項目。下に［単元のページ］［生徒に配るURL］）、準備中の単元の 1 行（リンクなし）、「レッスンですぐ試す」（その学校の学年のコースのカード。高校など合うコースが無いときは「スモウルビーを開く」のエディタのボタン）、ほかの教材との比べの表                                                                                                                                                                                                                                                                         |
 | `/assignments/<単元>/teacher/` | 単元の名前・学年・教科・学習指導要領・時間数・版、主ボタン「＋ クラス管理でこの単元を課題にする」（エディタを開く。すぐ下に見える添え書き「エディタを開き、設定の「クラス管理」から課題を作ります。」。タッチでも読めるよう `title` にしない）、下線のタブ［時間ごとの資料］（ワークシートの PDF と、その横に「スライド（.pptx）」。先生用の列は「記入例のスライド（.pptx）」で、答えの入ったものを生徒に配らないよう名前で分ける。表の下に Google スライドで使う手順）［評価規準］［生徒に配る］（生徒の入口の URL と QR コード）、「この資料の使い方」、同じ学校の種類のほかの単元、「スモウルビーについて」 |
 
-画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のエディタ](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)・[教科書の表（スマホの幅）](screenshots/0310-teacher-unit-chat-phone.png)。
+画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校のレッスン](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)・[教科書の表（スマホの幅）](screenshots/0310-teacher-unit-chat-phone.png)。
 
 - **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
   共有の CSS（`STYLE`）は使い方（`guide/`）と学校で導入する（`school/`）のページも読むので、`STYLE` を変えたら `node guide/src/build.mjs` と `node school/src/build.mjs` でそれらも作り直す（作り直さないと CI の `guide-pages.test.js`・`school-pages.test.js` が落ちる）。
@@ -158,8 +158,8 @@
       ずれたり、公開していない id を書いたりすると、テスト（`standard-assignments.test.js`）が落ちる。小学校・中学校の学年に当たる公開したコースは全部載せる（載せ忘れもテストが落とす）。
     - 学校の種類のページには、コースの `grades` が学校の種類の `grades`（小学校 3〜6・中学校 7〜9・高校 10〜12）と重なるコースを、
       単元のカードと同じ形のカード（帯にコース名と「言語・教科・学年」、下にテキストボタン「レッスンを開く」）で並べる（「レッスンですぐ試す」）。行き先は `?lesson=<コース id>`。
-      いまは小学校に 11 コース、中学校に 4 コース（中学校の学年までの「きょうからプログラマー」とその Ruby を含む）。
-    - 合うコースの無い学校の種類（いまは高校）には、代わりに「スモウルビーを開く」を出し、`editorLinks` のボタン（［エディタを開く］・［Rubyで書く］`?tab=ruby`・［日本語の表記で書く］`?tab=japanese`）を並べる。
+      いまは小学校に 11 コース、中学校に 5 コース（中学校の学年までの「きょうからプログラマー」とその Ruby を含む）、高校に 1 コース（中学 3 年〜高校 1 年の「ことばを予想する AI をつくろう」。中学校にも出る）。
+    - 合うコースの無い学校の種類（いまは無い）には、代わりに「スモウルビーを開く」を出し、`editorLinks` のボタン（［エディタを開く］・［Rubyで書く］`?tab=ruby`・［日本語の表記で書く］`?tab=japanese`）を並べる。
     - 入口（`/assignments/`）には「スモウルビーを試す」を出し、［エディタを開く］と、`entranceLesson`（いまは「きょうからプログラマー」）を開く副ボタンを置く。
     - レッスンのリンクのそばには `lessonNote` を添える（スマホの幅ではレッスンが開かないため。上の「単元のレッスン」と同じ）。
       添え書きは、狭い幅で折り返すときに最後の行が 1 文字だけ（「す。」）にならないように `text-wrap:pretty` を付ける（ボタンのまとまりの `.lesson` と、「レッスンですぐ試す」の見出しの下の `.try .lbl`）。

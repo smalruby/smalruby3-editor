@@ -1190,8 +1190,14 @@ describe('standard assignments (assignments/)', () => {
                     'rizumu-wo-tsukurou-ruby',
                     'catch-game-wo-tsukurou-ruby',
                 ],
-                jhs: ['kyou-kara-programmer', 'chat-wo-tsukurou', 'jidou-sensor-motor', 'kyou-kara-programmer-ruby'],
-                hs: [],
+                jhs: [
+                    'kyou-kara-programmer',
+                    'chat-wo-tsukurou',
+                    'jidou-sensor-motor',
+                    'kotoba-yosou-ai',
+                    'kyou-kara-programmer-ruby',
+                ],
+                hs: ['kotoba-yosou-ai'],
             };
             SCHOOL_TYPES.forEach((type) => {
                 const section = lessonSection(readPage(type, 'index.html'));
@@ -1218,13 +1224,17 @@ describe('standard assignments (assignments/)', () => {
             expect(ruby).toContain('Ruby・各教科・小5〜中3');
         });
 
-        test('the high school page opens the editor (Ruby and the Japanese notation too)', () => {
-            const html = readPage('hs', 'index.html');
-            const m = html.match(/<section class="try" id="editor">.*?<\/section>/s);
-            expect(m).not.toBeNull();
-            expect(hrefs(m[0])).toEqual(site.editorLinks.map((l) => `../../${l.query}`));
-            expect(hrefs(m[0])).toContain('../../?tab=ruby');
-            expect(html).not.toContain('?lesson=');
+        test('a school type page without a course opens the editor (Ruby and the Japanese notation too)', () => {
+            SCHOOL_TYPES.forEach((type) => {
+                const html = readPage(type, 'index.html');
+                const m = html.match(/<section class="try" id="editor">.*?<\/section>/s);
+                const hasCourse = site.courses.some((c) => overlaps(c.grades, SCHOOL_GRADES[type]));
+                expect({ type, editor: !!m }).toEqual({ type, editor: !hasCourse });
+                if (hasCourse) return;
+                expect(hrefs(m[0])).toEqual(site.editorLinks.map((l) => `../../${l.query}`));
+                expect(html).not.toContain('?lesson=');
+            });
+            expect(site.editorLinks.map((l) => l.query)).toContain('?tab=ruby');
         });
 
         test('the entrance opens the editor and the first lesson', () => {
