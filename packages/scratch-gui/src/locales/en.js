@@ -1433,6 +1433,18 @@ export default {
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
     'gui.smalruby3.prismError.missingEndAt':
         'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
+    'gui.smalruby3.prismError.missingCommaInArray':
+        'There is no `,` before `{ TOKEN }`.\nSeparate the values of an array with `,`, like `[1, 2]`.',
+    'gui.smalruby3.prismError.missingCommaInArgs':
+        'There is no `,` before `{ TOKEN }`.\nSeparate the values in `(` and `)` with `,`. To join them, write `+` between them.',
+    'gui.smalruby3.prismError.missingDoAt':
+        'There is no `do` at the end of line { LINE }.\nWrite `do` there, like `{ EXAMPLE }`.',
+    'gui.smalruby3.prismError.missingIfAt':
+        'There is no `if` at the beginning of line { LINE }.\nWrite `if` before the condition, like `{ EXAMPLE }`.',
+    'gui.smalruby3.prismError.clauseWithoutOpener':
+        'There is no `{ OPENER }` for this `{ TOKEN }`.\nCheck for a missing `{ OPENER }` above it, or an extra `end` before it.',
+    'gui.smalruby3.prismError.unexpectedEnd':
+        'Extra `end` found.\nBefore deleting it, check the lines above for a missing `do` or `if` (e.g. `5.times do`). If nothing is missing, delete the unnecessary `end`.',
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':

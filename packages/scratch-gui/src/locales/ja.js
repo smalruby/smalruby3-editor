@@ -1712,7 +1712,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.stageNoMotionBlocks':
         'ステージが選択されています：動きブロックは使えません。\nスプライトを選択してから使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.conditionIsNotBoolean':
-        '条件がブーリアンではありません：{SOURCE}\n比較演算子（==、<、>など）を使ってください。',
+        '「{SOURCE}」は条件に使えません。\n条件には、「はい」か「いいえ」で答えられる式を書いてください（例: x > 3、x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '「{ SOURCE }」は命令ではないので、ここには書けません。\n命令（例: move(10)）に書きかえるか、この行を消してください。',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1757,7 +1757,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
-        'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、またはブーリアンの値を使ってください。',
+        'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、または「はい」か「いいえ」で答えられる式（例: x > 3）を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
@@ -1884,7 +1884,8 @@ export default {
         '文字列が閉じられていません。\n`"` か `\'` を追加して文字列を閉じてください。',
     'gui.smalruby3.prismError.unexpectedEndOfInput':
         'コードが途中で終わっています。\n`end`、`)`、`]`、`}` が足りないか確認してください。',
-    'gui.smalruby3.prismError.unexpectedEnd': '余分な `end` があります。\n不要な `end` を削除してください。',
+    'gui.smalruby3.prismError.unexpectedEnd':
+        '余分な `end` があります。\n消す前に、上の行に `do` や `if` の書き忘れがないか確認してください（例: `5.times do`）。書き忘れがなければ、いらない `end` を消してください。',
     'gui.smalruby3.prismError.cannotParseExpression': 'この式を理解できません。\nつづりや文法を確認してください。',
     'gui.smalruby3.prismError.expectedHashRocket':
         'ハッシュのキーと値の間に `=>` がありません。\n`=>` を追加するか、`キー:` の書き方を使ってください。',
@@ -1895,6 +1896,16 @@ export default {
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
     'gui.smalruby3.prismError.missingEndAt':
         '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
+    'gui.smalruby3.prismError.missingCommaInArray':
+        '`{ TOKEN }` の前に `,` がありません。\n配列の値は、`[1, 2]` のように `,` で区切ってください。',
+    'gui.smalruby3.prismError.missingCommaInArgs':
+        '`{ TOKEN }` の前に `,` がありません。\n`(` と `)` の中の値は `,` で区切ってください。つなげるときは、あいだに `+` を書いてください。',
+    'gui.smalruby3.prismError.missingDoAt':
+        '{ LINE } 行目の最後に `do` がありません。\n`{ EXAMPLE }` のように、`do` を書いてください。',
+    'gui.smalruby3.prismError.missingIfAt':
+        '{ LINE } 行目の初めに `if` がありません。\n`{ EXAMPLE }` のように、条件の前に `if` を書いてください。',
+    'gui.smalruby3.prismError.clauseWithoutOpener':
+        'この `{ TOKEN }` に合う `{ OPENER }` がありません。\n上の行に `{ OPENER }` の書き忘れがないか、`{ TOKEN }` の前に余分な `end` がないか確認してください。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
     'gui.smalruby3.prismError.invalidSymbol':
