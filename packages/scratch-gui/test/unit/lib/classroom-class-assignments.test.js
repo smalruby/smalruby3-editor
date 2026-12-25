@@ -17,6 +17,7 @@ import {
     switchFromSubmitted,
     todayAssignmentOf,
 } from '../../../src/lib/classroom-class-assignments.js';
+import { buildAssignmentSections } from '../../../src/lib/classroom-group-utils.js';
 
 const list = {
     groupId: 'g1',
@@ -173,6 +174,59 @@ describe('classAssignmentGroups', () => {
             ]);
         });
 
+        test('without session numbers, same-day lessons read alike for the teacher and the students (#4912)', () => {
+            // 授業日の時刻はどれも 0:00 なので sortDate は同じ値。classroomId の順は、クラスごとに名前の順と合ったり逆だったりする。
+            const orderOf = (idA, idB, reverse) => {
+                const lessons = [
+                    item(idA, '2026-12-10', { name: '課題A' }),
+                    item(idB, '2026-12-10', { name: '課題B' }),
+                    item(`${idA}-next`, '2026-12-21', { name: '課題A' }),
+                    item(`${idB}-next`, '2026-12-21', { name: '課題B' }),
+                ];
+                if (reverse) lessons.reverse();
+                const student = classAssignmentGroups(base([pin, ...lessons]), now, tz);
+                // 先生の画面の課題は、名前を assignmentName に持つ。
+                const [board] = buildAssignmentSections(
+                    [pin, ...lessons].map(({ name, ...a }) => ({ ...a, assignmentName: name })),
+                    [],
+                    { now, todayId: 'pin' },
+                );
+                const names = (list) => list.map((a) => a.name || a.assignmentName);
+                return {
+                    student: [names(student.past[0].assignments), names(student.later[0].assignments)],
+                    teacher: [names(board.current).slice(1), names(board.later)],
+                };
+            };
+            // 過ぎた課題は名前の逆の順、これからの課題は名前の順。
+            const expected = [
+                ['課題B', '課題A'],
+                ['課題A', '課題B'],
+            ];
+            for (const [idA, idB] of [
+                ['c1', 'c2'],
+                ['c2', 'c1'],
+            ]) {
+                for (const reverse of [false, true]) {
+                    expect(orderOf(idA, idB, reverse)).toEqual({ student: expected, teacher: expected });
+                }
+            }
+        });
+
+        test('lessons with the same name on the same day go by the classroomId on both sides (#4912)', () => {
+            // サーバーは同じ日なら classroomId の順で返す。/classrooms の順は決まっていない。
+            const lessons = [item('c1', '2026-12-10', { name: '同じ' }), item('c2', '2026-12-10', { name: '同じ' })];
+            const student = classAssignmentGroups(base([pin, ...lessons]), now, tz);
+            expect(ids(student.past)).toEqual([[null, ['c2', 'c1']]]);
+            for (const list of [lessons, lessons.slice().reverse()]) {
+                const [board] = buildAssignmentSections(
+                    list.map(({ name, ...a }) => ({ ...a, assignmentName: name })),
+                    [],
+                    { now },
+                );
+                expect(board.current.map((c) => c.classroomId)).toEqual(['c2', 'c1']);
+            }
+        });
+
         test('upcoming: same day goes by the smaller session number first; undecided by the session number', () => {
             const data = base([
                 pin,
@@ -204,10 +258,11 @@ describe('classAssignmentGroups', () => {
             // 先生と同じ: 番号の無いものは番号のあるものの後ろ（過ぎた課題は向きが逆なので前）、その中は作った順。
             expect(ids(groups.past)).toEqual([[null, ['x2', 'x1', 's4', 's2']]]);
             expect(ids(groups.later)).toEqual([[null, ['t3', 'y1', 'y2', 'w1', 'v1', 'v2']]]);
-            // 目録が読めない（番号が 1 つも無い）ときは、いままでの順。
+            // 目録が読めない（番号が 1 つも無い）ときは、同じ日は名前の順（過ぎた課題は逆の順・先生の［授業］と同じ・#4140）。
+            // 授業日が未定の課題は作った順のまま。
             const noIndex = classAssignmentGroups(data, now, tz);
-            expect(ids(noIndex.past)).toEqual([[null, ['s2', 'x2', 's4', 'x1']]]);
-            expect(ids(noIndex.later)).toEqual([[null, ['y1', 't3', 'y2', 'v1', 'w1', 'v2']]]);
+            expect(ids(noIndex.past)).toEqual([[null, ['x2', 'x1', 's4', 's2']]]);
+            expect(ids(noIndex.later)).toEqual([[null, ['t3', 'y1', 'y2', 'v1', 'w1', 'v2']]]);
         });
     });
 });

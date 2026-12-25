@@ -37,8 +37,9 @@ const topicRank = (topic, topics) => {
  * ふりかえりの 1 枚ずつ（第 1 時から順）。
  * - 出すのは、授業をした課題: 授業日が今日かそれより前の課題、今日の課題（📌）、手を付けた課題（状態が「まだ」でない・提出がある）。
  *   授業日が先・未定で、まだ手を付けていない課題は、ふりかえる作品が無いので出さない。
- * - 並びはトピックの順（課題の一覧と同じ）、トピックの中は授業日の古い順、同じ日は標準課題の第何時の順。
- *   授業日が未定の課題は、そのトピックの後ろに第何時の順。
+ * - 並びはトピックの順（課題の一覧と同じ）、トピックの中は授業日の古い順、同じ日は標準課題の第何時の順、
+ *   第何時が同じ・分からない課題は名前の順、最後は classroomId の順（`compareLessonOrder`・#4912）。
+ *   授業日が未定の課題は、そのトピックの後ろに第何時の順、その次は作った順。
  * @param {?object} data - my-class-submissions の応答
  * @param {object} options - options
  * @param {number} options.now - いまの時刻（ms epoch）
@@ -53,7 +54,7 @@ const reflectionSlidesOf = (data, { now, timeZone = null, numberOf = {}, todayId
     const topics = (data && Array.isArray(data.topics) && data.topics) || [];
     const todayKey = localDateKey(now, timeZone);
     const entries = [];
-    assignments.forEach((item, order) => {
+    assignments.forEach((item) => {
         if (!item || !item.classroomId) return;
         const undecided = isLessonDateUndecided(item);
         const date = undecided ? null : lessonDateKey(item, timeZone);
@@ -76,7 +77,14 @@ const reflectionSlidesOf = (data, { now, timeZone = null, numberOf = {}, todayId
                 description: descriptionFirstLine(item.description, item.name),
             },
             rank: topicRank(item.topic, topics),
-            key: { date: date || '', number: number === null ? Infinity : number, made: order },
+            // 作った順は先生の［授業］と同じく sortDate で表す（応答の順に左右されないように・#4912）。
+            key: {
+                date: date || '',
+                number: number === null ? Infinity : number,
+                name: item.name || '',
+                made: String(item.sortDate || ''),
+                id: String(item.classroomId),
+            },
             undecided: !date,
         });
     });
