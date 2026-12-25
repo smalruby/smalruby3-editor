@@ -66,7 +66,8 @@ const countLines = (selector) =>
     );
 
 // ウェルカムの 3 枚のカードの置かれ方。
-// margins: 枠とカードの左右のあいだ、cut: 端が切れている文、scrolls: カードの列が横に動く幅
+// left / right: 枠とカードの左右のあいだ、cut: 端が切れているか、下に隠れて見えない文、
+// scrolls: カードの列が横に動く幅
 const measureWelcomeCards = () =>
     driver.executeScript(
         `const modal = document.querySelector('[data-testid="welcome-modal"]');
@@ -74,13 +75,14 @@ const measureWelcomeCards = () =>
         const frame = box(modal.querySelector('[data-testid="welcome-modal-header"]'));
         const cards = Array.from(modal.querySelectorAll('h3')).map((h) => h.parentElement);
         const list = cards[0].parentElement;
+        const bottom = box(list.parentElement).bottom;
         const cut = cards.flatMap((card) =>
             Array.from(card.querySelectorAll('h3, p'))
                 .filter((el) => {
                     const range = document.createRange();
                     range.selectNodeContents(el);
                     const text = box(range);
-                    return text.left < box(card).left || text.right > box(card).right;
+                    return text.left < box(card).left || text.right > box(card).right || text.bottom > bottom;
                 })
                 .map((el) => el.textContent),
         );
@@ -103,6 +105,7 @@ const measureNotice = async () => ({
 
 const NOTICE_BUTTONS = ['mobile-mode-notice-switch', 'mobile-mode-notice-dismiss', 'mobile-mode-notice-close'];
 const WELCOME_BUTTONS = ['welcome-modal-start-lessons', 'welcome-modal-learn-more', 'welcome-modal-later'];
+const PRIMARY_BUTTON = '[data-testid="welcome-modal-start-lessons"]';
 
 describe('the editor on a phone held in portrait', () => {
     beforeAll(async () => {
@@ -133,7 +136,7 @@ describe('the editor on a phone held in portrait', () => {
         await findByXpath(byTestId('welcome-modal'));
         expect(await usable(WELCOME_BUTTONS)).toEqual(WELCOME_BUTTONS);
         // 主ボタンの文字が折れない
-        expect(await countLines('[data-testid="welcome-modal-start-lessons"]')).toBe(1);
+        expect(await countLines(PRIMARY_BUTTON)).toBe(1);
         await clickXpath(byTestId('welcome-modal-later'));
         expect(await count('welcome-modal')).toBe(0);
     });
@@ -165,6 +168,8 @@ describe('the editor on a phone held in portrait', () => {
                 sameWidth: Math.max(...widths) - Math.min(...widths) < 1,
                 scrolls,
                 usable: await usable(WELCOME_BUTTONS),
+                // 縦向きでは主ボタンの文字が折れない（横向きは言語によって 2 行になる）
+                primaryInOneLine: width > height || (await countLines(PRIMARY_BUTTON)) === 1,
             }).toEqual({
                 screen: `${width}x${height}`,
                 cards: 3,
@@ -173,6 +178,7 @@ describe('the editor on a phone held in portrait', () => {
                 sameWidth: true,
                 scrolls: 0,
                 usable: WELCOME_BUTTONS,
+                primaryInOneLine: true,
             });
         }
     });
