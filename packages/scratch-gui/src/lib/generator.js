@@ -164,7 +164,8 @@ class Generator {
                 }
             });
             // The Japanese tab keeps the written order and no blank line between the scripts: the
-            // blocks split a program only where a function is defined (issue #2550).
+            // blocks split a program only where a function is defined (issue #2550) and after an
+            // endless loop of the top level (issue #4982).
             const separator = this.keepScriptOrder_ ? '' : '\n';
             // Blank line between each section.
             code = proceduresCodes.join('\n');

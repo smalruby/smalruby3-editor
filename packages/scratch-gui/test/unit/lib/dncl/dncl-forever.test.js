@@ -51,6 +51,11 @@ describe('the "forever" block → Japanese → the "forever" block', () => {
             '関数 f():\n    1 == 1 の間繰り返す:\n        a += 1',
         ],
         [
+            'in a function that returns from it',
+            'def f(x)\n  loop do\n    if @a > x\n      return @a\n    end\n    @a += 1\n  end\nend\n\n@b = f(3)',
+            '関数 f(x):\n    1 == 1 の間繰り返す:\n        もし a > x ならば:\n            a を返す\n        a += 1\n\nb = f(3)',
+        ],
+        [
             'with comments',
             'loop do # いつまでも\n  # 1 を足す\n  @a += 1\nend',
             '1 == 1 の間繰り返す: # いつまでも\n    # 1 を足す\n    a += 1',
