@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>共通テストの形の練習問題（先生用）</title>
+<!--
+  共通テストの形の練習問題（高校 情報I・先生用の答えと解説・A4 縦・CC0）。
+  このファイルは build.mjs が problems.json から作る。手で直さない。PDF は render.mjs が作る。
+-->
+<style>
+    @page { size: A4; margin: 0; }
+    :root {
+        --ink: #1f2430;
+        --muted: #5a6070;
+        --line: #d9dce3;
+        --accent: #774dcb;
+        --ja: #0b8e69;
+        --head: #f3f0fb;
+        --note: #fff7e6;
+        --code: #f6f7f9;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        color: var(--ink);
+        font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+        font-size: 12px;
+        line-height: 1.5;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .sheet { position: relative; width: 794px; height: 1123px; padding: 28px 40px 40px; overflow: hidden; page-break-after: always; }
+    .sheet:last-child { page-break-after: auto; }
+    h1 { margin: 0; font-size: 20px; line-height: 1.3; }
+    h1 small { font-size: 12px; color: var(--muted); font-weight: normal; margin-left: 8px; }
+    .lead { margin: 4px 0 8px; color: var(--muted); font-size: 11px; }
+    .themes { margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .themes span { border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 0 8px; font-size: 10.5px; }
+    p { margin: 3px 0; }
+    .promises { margin: 4px 0; padding: 3px 10px; border: 1px solid var(--line); background: var(--head); font-size: 11.5px; }
+    .provided { margin: 4px 0; padding: 3px 10px; border-left: 3px solid var(--ja); background: var(--code); }
+    pre.program {
+        margin: 6px 0;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        background: var(--code);
+        font-family: "Noto Sans Mono CJK JP", "Noto Sans Mono", "Source Han Code JP", Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: pre;
+    }
+    pre.program .no { color: var(--muted); }
+    .blank { display: inline-block; min-width: 3.2em; border: 1.5px solid var(--ink); text-align: center; line-height: 1.25; font-weight: bold; background: #fff; }
+    h2 { margin: 10px 0 3px; font-size: 14px; color: var(--accent); border-bottom: 1px solid var(--line); }
+    .q { margin: 4px 0 2px; }
+    .q b { color: var(--accent); margin-right: 4px; }
+    table.trace { border-collapse: collapse; margin: 3px 0 6px 18px; }
+    table.trace th, table.trace td { border: 1px solid var(--ink); padding: 1px 10px; min-width: 56px; height: 20px; text-align: center; }
+    table.trace th { background: var(--head); font-weight: normal; }
+    .answer-box { display: inline-block; min-width: 140px; border-bottom: 1px solid var(--ink); margin-left: 18px; height: 20px; }
+    .output-box { margin: 3px 0 6px 18px; border: 1px solid var(--ink); height: 26px; width: 320px; }
+    .choices { margin: 2px 0 6px 18px; }
+    .choices .key { font-weight: bold; margin-right: 6px; }
+    .choices span.c { display: inline-block; margin-right: 18px; font-family: "Noto Sans Mono CJK JP", "Noto Sans Mono", Menlo, Consolas, monospace; font-size: 11.5px; }
+    .choices.long span.c { display: block; }
+    .check { margin-top: 8px; padding: 4px 10px; background: var(--note); font-size: 11px; }
+    .foot { position: absolute; left: 40px; right: 40px; bottom: 16px; display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+    .ans { margin: 2px 0 2px 18px; }
+    .ans .v { font-weight: bold; }
+    ul.expl { margin: 3px 0 8px; padding-left: 1.4em; }
+    ul.expl li { margin: 1px 0; }
+    h3 { margin: 12px 0 3px; font-size: 15px; }
+</style>
+</head>
+<body>
+<section class="sheet">
+<h1>共通テストの形の練習問題<small>先生用・答えと解説</small></h1>
+<p class="lead">答えは、日本語モードで動かして確かめてあります。空欄のほかの選択肢では、問題の出力にならないことも確かめてあります。</p>
+<h3>問題 1　最高気温がいちばん高い日</h3>
+<p>出力（空欄 2 つに答えを入れたとき）: 4日目が最も高い</p>
+<p class="q"><b>1-1</b></p><table class="trace"><tr><th>i</th><th>saidai</th></tr><tr><td>2</td><td>1</td></tr><tr><td>3</td><td>2</td></tr><tr><td>4</td><td>2</td></tr><tr><td>5</td><td>4</td></tr><tr><td>6</td><td>4</td></tr><tr><td>7</td><td>4</td></tr></table>
+<p class="q"><b>1-2</b></p><p class="ans"><span class="v">2 回</span></p>
+<p class="q"><b>2-1</b></p><p class="ans">ア: <span class="v">⓪ &lt;</span></p><p class="ans">イ: <span class="v">⓪ i</span></p>
+<p class="q"><b>3-1</b></p><p class="ans">ウ: <span class="v">⓪ Kion[saidai]</span>（出力: 4日目が最も高い / 2日あった）</p>
+<ul class="expl"><li>ア: 今までの最大 Kion[saidai] より Kion[i] が大きいときだけ saidai を変える。&lt;= にすると、同じ値の日でも変わるので最も遅い日（5 日目）になる。</li><li>イ: saidai には、気温ではなく日の番号（添字）を入れる。</li><li>ウ: いちばん高い気温は Kion[saidai] で取り出せる。saidai は日の番号なので、気温とは比べられない。</li></ul>
+<h3>問題 2　前の日より増えた歩数</h3>
+<p>出力（空欄 1 つに答えを入れたとき）: 4日目に前の日より1500歩増えた</p>
+<p class="q"><b>1-1</b></p><table class="trace"><tr><th>i</th><th>sa</th></tr><tr><td>2</td><td>900</td></tr><tr><td>3</td><td>-300</td></tr><tr><td>4</td><td>1500</td></tr><tr><td>5</td><td>-300</td></tr><tr><td>6</td><td>1100</td></tr></table>
+<p class="q"><b>1-2</b></p><p class="ans"><span class="v">2 回</span></p>
+<p class="q"><b>2-1</b></p><p class="ans">ア: <span class="v">⓪ Hosuu[i - 1]</span></p>
+<p class="q"><b>3-1</b></p><p class="ans">ウ: <span class="v">⓪ renzoku + 1</span>（出力: 3日続いた）</p><p class="ans">エ: <span class="v">⓪ 0</span>（出力: 3日続いた）</p>
+<ul class="expl"><li>ア: 前の日の歩数は、添字を 1 つ小さくした Hosuu[i - 1]。i は 2 から始まるので、Hosuu[1] まで正しく取り出せる。</li><li>ウ・エ: 増えた日は続いた日数 renzoku を 1 増やし、増えなかった日は 0 に戻す。5〜7 日目の 3 日が最も長い。</li></ul>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0 ・ 大学入試センターの問題ではなく、表記をまねた自作の問題です</span><span>1 / 2</span></div>
+</section>
+<section class="sheet">
+<h1>共通テストの形の練習問題<small>先生用・答えと解説（つづき）</small></h1>
+<h3>問題 3　予算内で買える 2 つの品物</h3>
+<p>出力（空欄 2 つに答えを入れたとき）: 予算内で買える選び方は7通り</p>
+<p class="q"><b>1-1</b></p><p class="ans"><span class="v">10 回</span></p>
+<p class="q"><b>1-2</b></p><p class="ans"><span class="v">7 回</span></p>
+<p class="q"><b>2-1</b></p><p class="ans">ア: <span class="v">⓪ i + 1</span></p><p class="ans">イ: <span class="v">⓪ &lt;=</span></p>
+<p class="q"><b>3-1</b></p><p class="ans">ウ: <span class="v">⓪ n × (n - 1) ÷ 2</span></p>
+<ul class="expl"><li>ア: j を i + 1 から始めると、同じ品物を 2 回選ばず、順番を変えただけの組も数えない。</li><li>イ: 予算「以下」なので &lt;=。270 円ちょうどの組（120 円と 150 円）も数える。</li><li>(06) 行目: i = 1 のとき 4 回、i = 2 のとき 3 回、i = 3 のとき 2 回、i = 4 のとき 1 回で、合わせて 10 回。</li><li>ウ: (n - 1) + (n - 2) + … + 1 = n × (n - 1) ÷ 2。品物が 2 倍になると、回数はおよそ 4 倍になる。</li></ul>
+<h3>問題 4　初めて 60 点を下回った回</h3>
+<p>出力（空欄 1 つに答えを入れたとき）: 4回目に初めて60点を下回った</p>
+<p class="q"><b>1-1</b></p><p class="ans"><span class="v">3 回</span></p>
+<p class="q"><b>1-2</b></p><p class="ans"><span class="v">60点を下回った回はない</span></p>
+<p class="q"><b>2-1</b></p><p class="ans">ア: <span class="v">⓪ i &lt;= 要素数(Tensuu) and 合格(Tensuu[i]) == 1</span></p>
+<p class="q"><b>3-1</b></p><p class="ans">イ: <span class="v">⓪ &gt;=</span>（出力: 4回目に初めて60点を下回った）</p>
+<ul class="expl"><li>ア: まだ配列の中にいて（i &lt;= 要素数(Tensuu)）、かつ i 回目が合格のあいだだけ、次の回へ進む。不合格の回で止まるので、そのときの i が答えになる。</li><li>全員が合格のときは、i が 要素数(Tensuu) + 1 になって止まるので、(05) 行目の条件が偽になる。</li><li>このとき and の左の式 i &lt;= 要素数(Tensuu) が偽になるので、右の式の Tensuu[i]（配列の外）の値によらず条件は偽になる。多くのプログラミング言語では、and の左の式が偽なら右の式を調べないので、配列の外を読むことはない。左の式で先に配列の中かを確かめるのはこのため。</li><li>イ: 「60 以上」なので &gt;=。&gt; にすると、ちょうど 60 点の 2 回目で止まってしまう。</li></ul>
+<div class="foot"><span>スモウルビー https://smalruby.app/ ・ CC0 1.0 ・ 大学入試センターの問題ではなく、表記をまねた自作の問題です</span><span>2 / 2</span></div>
+</section>
+</body>
+</html>

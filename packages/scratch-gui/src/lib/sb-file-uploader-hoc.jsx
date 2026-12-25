@@ -7,7 +7,7 @@ import {connect} from 'react-redux';
 import log from '../lib/log';
 import sharedMessages from './shared-messages';
 // === Smalruby: Start of load project with checks ===
-import {loadProjectWithChecks} from './project-loader-utils';
+import {loadProjectWithChecks, meshV1MigrationAlert} from './project-loader-utils';
 // === Smalruby: End of load project with checks ===
 
 import {
@@ -252,7 +252,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 // Upstream: this.props.vm.loadProject(this.fileReader.result)
                 loadProjectWithChecks(
                     this.props.vm,
-                    this.props.intl,
+                    this.props.onMeshV1Checked,
                     this.fileReader.result
                 )
                 // === Smalruby: End of load project with checks ===
@@ -316,6 +316,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 // === Smalruby: End of studuino lesson load guard ===
                 onLoadingFinished,
                 onLoadingStarted,
+                // === Smalruby: Start of load project with checks ===
+                onMeshV1Checked,
+                // === Smalruby: End of load project with checks ===
                 onSetProjectTitle,
                 projectChanged,
                 requestProjectUpload: requestProjectUploadProp,
@@ -357,6 +360,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         loadingState: PropTypes.oneOf(LoadingStates),
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
+        // === Smalruby: Start of load project with checks ===
+        onMeshV1Checked: PropTypes.func,
+        // === Smalruby: End of load project with checks ===
         onSetProjectTitle: PropTypes.func,
         projectChanged: PropTypes.bool,
         requestProjectUpload: PropTypes.func,
@@ -408,6 +414,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         },
         // show project loading screen
         onLoadingStarted: () => dispatch(openLoadingProject()),
+        // === Smalruby: Start of load project with checks ===
+        onMeshV1Checked: hasMeshV1 => dispatch(meshV1MigrationAlert(hasMeshV1)),
+        // === Smalruby: End of load project with checks ===
         onSetProjectTitle: title => dispatch(setProjectTitle(title)),
         // step 4: transition the project state so we're ready to handle the new
         // project data. When this is done, the project state transition will be

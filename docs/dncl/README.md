@@ -153,18 +153,20 @@
 
 日本語で書いているあいだ（日本語タブを開いてから、ルビータブを開くまで）はコードタブのブロックが制限される（後述の「関連ブロック」参照）ため、「ブロックが少ない」状態に気づけるよう、通知バナーを出す。拡張機能は、日本語で書けるコンソールとスモウルビー甲子園の 2 つだけを選べる。
 
-**通知バナー（コードタブ）**: ワークスペース右上に「日本語タブで書いています：ブロックが制限されています」バナー（`data-testid: dncl-mode-notice`）を常時表示する。見た目はデザインシステムのお知らせの色（`$color-info-background`・`$color-info`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md)）で、ボタンは小さい副ボタンの形。
+**通知バナー（コードタブ）**: ワークスペース右上に「日本語タブで書いています：ブロックが制限されています」バナー（`data-testid: dncl-mode-notice`）を常時表示する。見た目はデザインシステムのお知らせの色（`$color-info-background`・`$color-info`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md)）で、ボタンは小さい副ボタンの形。狭い画面（iPad の縦向き）では、カテゴリの一覧の右から始まる幅に収め、入りきらない文は折り返す。
 
 ![コードタブの通知バナー](screenshots/0105-code-tab-notice-1280x800.png)
 
-「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと confirm ダイアログを表示し、OK でタブ切り替えなしで全ブロックを即時復元する。
+「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと、ボタンの下に**確認の吹き出し**（`ConfirmationPrompt`。[`../design-system/components/confirm.md`](../design-system/components/confirm.md) の「独自の画面で使うとき」）を出す。「すべてのブロックを使う」（`dncl-mode-notice-exit-confirm`）で、タブ切り替えなしで全ブロックを即時復元する。「やめる」（`dncl-mode-notice-exit-cancel`）・Esc・吹き出しの外を押したときは、何も変わらない。最初のフォーカスは「やめる」に置く。
+
+![「すべてのブロックを使う」の確認の吹き出し](screenshots/0116-exit-prompt-1280x800.png)
 
 **拡張機能ボタン**: 日本語で書いているあいだも、拡張機能ボタン（`data-testid: extension-button`）はふだんどおり押せて、確認を出さずに拡張機能ライブラリを開く。ライブラリには、日本語で書ける拡張機能（`DNCL_EXTENSIONS`。コンソールとスモウルビー甲子園。パレットに出すものと同じ一覧）のカードだけを出し、「すべての拡張機能を表示」も出さない。選んでも日本語で書いたまま（ブロックの制限も続く）。ほかの拡張機能を使うときは、通知バナーの「すべてのブロックを使う」で日本語をやめる。
 
 「すべてのブロックを使う」は Redux signal パターンで実装している:
 
 ```
-バナー (OK)
+確認の吹き出し（「すべてのブロックを使う」）
   → dispatch(setDnclMode(false))             ← blocks.jsx が即座に全ブロック表示に更新
   → dispatch(requestExternalExitDnclMode())  ← ruby-tab へのシグナル（日本語タブにいればルビータブへ）
 ```
@@ -274,6 +276,7 @@
 | `dncl-block-filter.js` | DNCL モードで使えるブロックのフィルタ |
 | `dncl-variables-category.js` | 日本語モードの「変数」のカテゴリ（`getDnclVariablesCategory`）。ステージの変数・リストを出さず、スプライトの変数・リストだけにする（下の「関連ブロック」） |
 | `dncl-mathop-menu.js` | 日本語モードのあいだ、「数学の関数」のメニューを日本語にある選択（絶対値・切り下げ・切り上げ・平方根）に絞る |
+| `dncl-variable-menu.js` | 日本語モードでスプライトを編集しているあいだ、ブロックの変数・リストの選択（▼・甲子園のブロックの▼・値のブロックの右クリック）からステージの変数・リストを外す（下の「関連ブロック」） |
 | `paren-utils.js` | 括弧と名前の文字の判定（`findMatchingClose` / `skipString` / `isNameChar` / `isWholeWordAt`、名前の正規表現の `NAME_PATTERN` / `NAME_CHAR_PATTERN`）。名前の文字は ja-notation の判定をそのまま使う（下の「名前に使える文字」）。`dncl-validator.js`・`dncl-paste-tidy.js`・`dncl-index-note.js` と文字列の計算の警告が使う |
 | `dncl-trailing-comment.js` | **行末の `# コメント` の切り分け**（`splitTrailingComment` / `codeOfLine`）。日本語の行の判定（貼り付けの整形、文字列の計算の警告、読めない行の言いかえ）が、行末のコメントを外してから行を見る。文字列（`"..."` / `'...'` / `「...」`）の中の `#` はコメントにしない |
 | `ruby-to-dncl.js` | Ruby → 日本語変換のエントリポイント（`rubyToDncl`）。prism で解析し、ja-notation（下の「Ruby → 日本語の変換」）で読んで標準の形で書き、誤りを `ja-notation-errors.js` で日本語モードの文言にする。prism を先に読みこんでおく（`loadPrism()`） |
@@ -472,7 +475,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認（共通の確認のモーダル・`askConfirm`）と、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
 - `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、ツールバーのいまの約束と「変える」（`problem-settings-band-item.jsx`。ツールバーが欄に入りきらないときは、緑の帯に文字だけで出す）。下の「設定（冒頭の説明文）」
 - `packages/scratch-gui/src/components/ruby-toolbar/toolbar-fit.js` — 日本語タブのツールバーが欄に入りきるかを決める（`nextFitLevel`）。入りきらないときは「問題の約束」を緑の帯と `⋯` メニューへ移し、それでも入りきらないときは「行番号と罫線」のスイッチも `⋯` メニューへ移す（ルビーのタブも、真ん中のスプライト切替を外すのに同じしくみを使う。`docs/ruby-editor/README.md`）
@@ -488,13 +491,13 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/editor-themes.js` — 日本語タブの紙の色の Monaco テーマ（色は `constants.js` の `JAPANESE_PAPER_COLOR` = トークン `$color-japanese-paper`）
 - `packages/scratch-gui/src/components/mobile-side-rail/mobile-side-rail.jsx` — スマホのサイドレールの「日本語」
 - `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）、コードタブで示す日本語にできないブロック（`codeTabProblems`）
+- `packages/scratch-gui/src/lib/dncl/dncl-project-mark.js` / `src/containers/dncl-project-mode-sync.jsx` — 日本語モードで作った作品の印（下の「作品の印」）。印を読み書きする純粋関数と、印を日本語で書いているかに合わせて書き、印のある作品を開いたら日本語のタブへ移すコンテナ（`gui.jsx` に Smalruby マーカー付きで置く）
 - `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
 - `packages/scratch-gui/src/lib/dncl/dncl-japanese-visit.js` — 日本語タブを開いてから何かしたか（書きかえ・実行）の記録と、離れるときに日本語モードを抜けるかの判定
 - `packages/scratch-gui/src/lib/dncl/dncl-palette-restore.js` — 日本語タブを開く前のパレットの場所（カテゴリと、その中のスクロール）を覚えて戻す計算（`containers/blocks.jsx` が使う）
-- `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナー（下に日本語にできないブロックの段を続ける）
+- `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナーと、「すべてのブロックを使う」の確認の吹き出し（下に日本語にできないブロックの段を続ける）
 - `packages/scratch-gui/src/components/dncl-code-tab-problem/` / `src/containers/dncl-code-tab-problem.jsx` — 日本語にできないブロックの段（見出し・文・「次へ」）と、ブロックへ動かして光らせること・ブロックを消したら段を消すこと
 - `packages/scratch-gui/src/lib/dncl/dncl-code-tab-problems.js` — Ruby の誤りの行からスクリプトとブロックを探す・文言を選ぶ純粋関数（`scriptLines` / `codeTabProblems` / `findCulprit` / `problemWords`）
-- `packages/scratch-gui/src/components/extension-button/extension-button.jsx` — DNCL モード時の confirm ダイアログ（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — DnclModeNotice の配置と `onRequestExitDnclMode` の Redux 配線（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/containers/blocks.jsx` — DNCL モードのブロックフィルタ適用と即時再レンダリング（upstream ファイル、Smalruby マーカー付き）
 
@@ -658,7 +661,11 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 - ステージを編集しているときは、変数・リストはどれもステージの変数なので、「変数」のカテゴリには何も出さない（ボタンも出さない）。
 - 「変数を作る」「リストを作る」の画面の既定を「このスプライトのみ」にする（`prompt.jsx` の `defaultLocal`）。「すべてのスプライト用」も選べる
   （選んで作ったステージの変数は、パレットには出ない）。範囲の選択肢が無い「新しいメッセージ」は、upstream と同じく全体のメッセージのまま。
-- ブロックの変数の選択（▼）には、upstream と同じくステージの変数も並ぶ（選ぶと日本語タブで上の誤りになる）。
+- 置いたブロックの変数・リストの選択（▼）と、「(変数)」「(リスト)」のブロックの右クリックのメニューにも、**ステージの変数・リストを出さない**
+  （`dncl-variable-menu.js`。scratch-blocks は変えず、gui からメニューの中身だけを絞る）。既にステージの変数を選んでいるブロックの▼には、
+  いま選んでいるものだけを残し、ブロックの値は変えない。メッセージの▼は絞らない（日本語で書ける）。
+  甲子園のブロックの変数・リストの選択（結果を保存するリスト・通らない座標のリスト・マップの変数）も同じく絞る。
+  ステージを編集しているときと Studuino モードでは、upstream と同じメニューのまま。
 
 テスト: `packages/scratch-gui/test/unit/lib/dncl/dncl-palette-blocks.test.js`（パレットのブロックがこの表と同じであること、
 1 つずつブロックから日本語にして誤りが無く、日本語から同じブロックに戻ること、出さないブロックが日本語にならないこと）。
@@ -690,7 +697,9 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   | 添字が 1 から始まる問題 | 10 | 1 から | `#` | 書く（`and` / `or` / `not` の 3 文） | `problem-settings-modal-pattern-index-from-one` |
 
   「決定」（`problem-settings-modal-ok`）で、冒頭の設定の文を消してパターンの文を先頭に書き（ほかのコメントは残す）、プログラムを Ruby にしてからその設定で日本語に戻す（`dnclWithSettingsPattern`）。意味は変わらないので、添字は書きかわる（0 からで `A[0]` のプログラムを 1 からにすると `A[1]`）。Ruby にできないプログラムは、冒頭の文だけを書きかえる。1 回の Undo で戻る。「キャンセル」（`problem-settings-modal-cancel`）では何も変えない。
-  - 「ほかの約束を頼む」（`problem-settings-modal-request`）: 約束は Smalruby がプログラムの読み方を変えるものなので、利用者が自由に足すことはできない。新しい例題でいまのパターンに無い約束が要るときに、開発者に頼むためのリンク。押すと確かめのダイアログ（「スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？」）を出し、「OK」でフィードバックの画面（「フィードバックを送信」と同じ Google フォーム）を新しいタブで開く。種類は「機能要望」、内容は「日本語モードの問題の約束を足してほしい。／足したい約束の文:」を入れておき、利用者は足したい約束の文だけを書けばよい（値を入れた URL は `src/lib/feedback-form.js` の `feedbackFormUrl`。フォームの質問の id を使う）。
+  - 「ほかの約束を頼む」（`problem-settings-modal-request`）: 約束は Smalruby がプログラムの読み方を変えるものなので、利用者が自由に足すことはできない。新しい例題でいまのパターンに無い約束が要るときに、開発者に頼むためのリンク。押すと、ポップアップの中の「キャンセル」「決定」の場所に、確かめる知らせ（`problem-settings-modal-request-notice`。「約束は、自分では足せません。フィードバックのフォームで、足してほしい約束を、スモウルビーの開発者に頼めます。」）と［やめる］［フォームを開く］を出す。［やめる］と Esc は知らせだけを閉じ、選んだパターンはそのまま残る。［フォームを開く］でフィードバックの画面（「フィードバックを送信」と同じ Google フォーム）を新しいタブで開く。種類は「機能要望」、内容は「日本語モードの問題の約束を足してほしい。／足したい約束の文:」を入れておき、利用者は足したい約束の文だけを書けばよい（値を入れた URL は `src/lib/feedback-form.js` の `feedbackFormUrl`。フォームの質問の id を使う）。
+
+    ![ほかの約束を頼む](screenshots/0117-problem-settings-request-1280x800.png)
 - 自動置換（既定でオン）はコメントの中を変えないので、説明文の `，` は `，` のまま残る（`#` と、設定で `//` をコメントにしたときの `//` の後ろ。`「…」` の中の `#` はコメントにしない）。`,` で書いた文も同じ設定として読む。
 - 作品を保存して開き直しても設定は残る: 冒頭の文は Ruby のコメントになり、最初のブロックのコメントとして作品に保存される（`test/unit/lib/dncl/dncl-settings-project.test.js` が、ブロックにして保存し、開き直して日本語に戻すと同じ文と設定になることを確かめる）。
 - 添字が 1 から始まる設定のプログラムには、範囲外の添字の警告（`dncl-array-index-hint.js`）を出さない。
@@ -704,6 +713,32 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 - `smalruby:furiganaEnabled` — ルビータブのふりがな（日本語タブを開いても変えない）
 - `smalruby:commandListOpen` — 命令一覧が開いているか（`'false'` のときだけ閉じて出す。はじめは開いている）
 - `smalruby:japaneseUsableAt` / `smalruby:japaneseUnusableAt` — 日本語のタブを押せるかを決める、使える時刻と使えない時刻（ミリ秒）。上の「日本語のタブを押せなくする」
+
+### 作品の印（日本語モードで作った作品）
+
+日本語モードで作った作品は、開くと日本語モードになり日本語のタブに移る（Studuino モードの作品が Studuino モードで開くのと同じ）。
+
+- **置き場**: 作品の `project.json` の `extensionStorage.smalrubyJapaneseMode`（値は `{"written": true}`）。Studuino モードの設定（`extensionStorage.smalrubotS1`）と同じ置き場。
+  - VM は `extensionStorage` を中身を問わずそのまま保存・読みこみする（scratch-vm の `sb3.js`。`test/unit/sb3_extension_storage.js` が確かめる）。作品の meta は保存のたびに VM が作り直すので、置けない。
+  - Scratch の読みこみ（scratch-parser の schema）は知らない上の段のキーを拒まないので、Scratch でも開ける。Scratch で保存し直すと印は消え、ふつうの作品になる。
+  - スモウルビーの Ruby の gem（`ruby/smalruby3`）は `project.json` を読まない。
+  - キーは拡張機能の ID ではない（日本語モードはコンソールを使わない作品もある）。ほかの拡張機能の ID とぶつからない名前にした。
+- **書く時**: 日本語で書いているあいだ（redux の `dnclMode` が true。日本語タブを開いたとき）。日本語で書いたまま印の無い作品（新しい作品・古い作品）を開いたときも、その作品に書く。保存のどの入口（コンピューター・Google ドライブ・クラスの提出）でも、VM の `extensionStorage` がそのまま保存される。
+- **消す時**: 日本語で書くのをやめたとき（`dnclMode` が false になる: ルビータブを開く・コードタブの「すべてのブロックを使う」・日本語にできなかった）。
+- **開く時**: 作品を VM に読みこんだとき（`PROJECT_LOADED`）。入口（コンピューターのファイル・Google ドライブ・URL・クラスの課題）はどれも VM に読みこむので、1 か所で見る。日本語のタブへ移るのは、コードタブから日本語のタブを押したときと同じ道で、日本語にできないブロックがあればコードタブ（ルビータブから開いたときはルビータブ）に留めて段で示す。そのとき日本語で書いていなければ印を消す（ふつうのモードで直して保存したあと、開くたびに段を出さないため）。日本語で書いたまま（コードタブの通知が残る）なら、日本語モードも印も残す。
+- **開かない時**（印は残す）: 日本語でない表示のとき・日本語を使わないレッスンの途中・Studuino モードの作品・もう日本語のタブにいるとき。
+  - レッスンの途中は、Studuino モードのような確かめのダイアログを出さず、ふつうに開く。日本語の作品はふつうのモードでも動き、レッスンを閉じる理由が無いため（日本語を使わないレッスンでは、もともと日本語のタブを押せない）。
+- 印の無い作品は、これまでどおりに開く（最後に日本語で書いていたか `smalruby:dnclMode` に従う）。
+
+| 場所 | 読む / 書く | 何をするか |
+|---|---|---|
+| `containers/dncl-project-mode-sync.jsx`（`dnclMode` が変わったとき） | 書く・消す | `dnclMode` に合わせる |
+| `containers/dncl-project-mode-sync.jsx`（`PROJECT_LOADED`） | 読む・書く | 印があれば日本語のタブへ移る。無ければ、日本語で書いているときだけ書く（書くのは、下の `ruby-tab.jsx` など、同じ読みこみを見る処理が印を読み終わってから） |
+| `containers/ruby-tab.jsx`（`PROJECT_LOADED`。`lib/japanese-tab-lock.js` の `noteJapaneseProjectLoaded`） | 読む | 印のある作品なら、日本語タブで何もせずに戻っても日本語モードを保つ。印の無い作品なら抜ける |
+| `containers/dncl-project-mode-sync.jsx`（日本語のタブへ移ろうとしたあと） | 消す | 日本語にできずに日本語のタブを離れ、日本語で書いていなければ消す |
+| scratch-vm の `serialization/sb3.js` | 読む・書く | `extensionStorage` をまるごと保存・読みこみ |
+| scratch-vm の `engine/runtime.js`（`dispose`） | 消す | 新しい作品で `extensionStorage` を空にする |
+| `lib/studuino-load-guard.js` | 読む（`smalrubotS1` だけ） | 影響しない |
 
 ### URL パラメータ
 
@@ -724,12 +759,12 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 
 | 方向 | 変換結果 | 備考 |
 |---|---|---|
-| **DNCL** `表示する(args)` → Ruby | `console.puts(args)` | コンソールの拡張機能の形 |
-| **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `console.puts(args)` |
-| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = console.gets` / `x を (入力する) にする` | `【整数を入力】` は `console.gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
+| **DNCL** `表示する(args)` → Ruby | `puts(args)` | コンソールの拡張機能が入った作品の形。日本語タブの中の変換は `console.puts(args)` |
+| **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `puts(args)` |
+| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = gets` / `x を (入力する) にする` | `【整数を入力】` は `gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
 | Block `smalrubyConsole_print` / `smalrubyConsole_input` / `smalrubyConsole_inputInteger` → **DNCL** | `表示する(...)` / `【外部からの入力】` / `【整数を入力】` | 前の作品の `((入力する) の切り捨て)` も `【整数を入力】` |
 | Block `looks_sayforsecs(msg, n)` → **Ruby** | `say(msg, n)` | 秒数を保持 |
-| Block「言う」（Ruby の `say` / `puts` / `print` / `p`）→ **DNCL** | 誤り | 日本語タブでは使えないブロック。ルビータブのその行に「「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。」を出す |
+| Block「言う」（Ruby の `say` / `print` / `p`、拡張機能が無い作品の `puts`）→ **DNCL** | 誤り | 日本語タブでは使えないブロック。ルビータブのその行に「「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。」を出す |
 | Block「聞いて待つ」「答え」（Ruby の `ask` / `answer`）→ **DNCL** | 誤り | 同じく「「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。」 |
 
 ### 「言う」「聞いて待つ」を日本語にしない理由
@@ -745,7 +780,8 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 日本語タブの中に誤りの行として出す形にはしない（読めない行があると、タブの移動と旗が止まり、生徒が抜け出せなくなるため）。
 日本語タブに `say(...)` などと書いたときも、同じ文を出します。
 
-Ruby の `puts` / `gets` は、いままでどおりコンソールのブロックにはしません（ルビータブは Scratch の部分集合。`design.md` の 5 章）。
+Ruby の `puts` / `gets` は、コンソールの拡張機能が入った作品でだけコンソールのブロックになり、日本語では `表示する` / `【外部からの入力】` です。
+「言う」「聞いて待つ」だった `puts` / `gets` は、その作品では `say(…, 1)` / `ask("")` と `answer` で書き出すので、コンソールに化けません（`design.md` の 5 章）。
 
 ### ブロックを通ったときの並び
 
@@ -878,10 +914,12 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 
 ### 貼り付け時の添字の設定
 
-日本語モードのエディタに貼り付けた（Ctrl+V / ⌘V と右クリックメニューの「貼り付け」の両方）テキストの**コメント**に、配列の添字が 1 から始まるという注釈（`# 配列の添字は1から始まる`、`# 添字は１から`、`#（添字は1から始まる．）`、`# 添え字は 1 から`、`# インデックスは1から` など。全角数字も可）があり、プログラムの冒頭がまだ添字 1 からの設定でないときだけ、貼り付けたあとに確認ダイアログを出す（`gui.rubyTab.dnclIndexSettingConfirm`）。行番号付きのテキストは、先に上の「貼り付け時の整形」をしてから調べる。Ruby モード・ふりがなモードでは出さない。
+日本語モードのエディタに貼り付けた（Ctrl+V / ⌘V と右クリックメニューの「貼り付け」の両方）テキストの**コメント**に、配列の添字が 1 から始まるという注釈（`# 配列の添字は1から始まる`、`# 添字は１から`、`#（添字は1から始まる．）`、`# 添え字は 1 から`、`# インデックスは1から` など。全角数字も可）があり、プログラムの冒頭がまだ添字 1 からの設定でないときだけ、貼り付けたあとに確認のモーダルを出す（`gui.rubyTab.dnclIndexConfirm.*`。形は `docs/design-system/components/confirm.md` の「共通の確認のモーダル」）。行番号付きのテキストは、先に上の「貼り付け時の整形」をしてから調べる。Ruby モード・ふりがなモードでは出さない。
 
-- **「はい」**: プログラムの冒頭に `# すべての配列の添字は 1 から始まる。` を書く（`dnclWithIndexFromOne`。ほかの設定はそのまま）。貼り付けた添字は**書きかえない**（設定で、問題文と同じ意味になる）。1 回の Undo で戻る。
-- **「いいえ」**: 貼り付けたまま何もしない。
+![添字の設定の確認](screenshots/0116-index-setting-confirm-1280x800.png)
+
+- **「書きかえる」**: プログラムの冒頭に `# すべての配列の添字は 1 から始まる。` を書く（`dnclWithIndexFromOne`。ほかの設定はそのまま）。貼り付けた添字は**書きかえない**（設定で、問題文と同じ意味になる）。1 回の Undo で戻る。
+- **「やめる」**（Esc・閉じるも同じ）: 貼り付けたまま何もしない。
 - 冒頭に `# 配列の添字は1から始まる` のような決まった文があるときは、それがもう設定なので、何も聞かない。
 
 ### 読めなかった貼り付けの報告
@@ -954,6 +992,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-paste-tidy.test.js` — 貼り付け時の整形（行番号の削除と字下げの保持・`//` コメント → `#`・整数除算と文字列の `//` は不変）
   - `dncl-index-note.test.js` — 貼り付けたテキストの「添字は 1 から始まる」の注釈の検出と表記の揺れ
   - `dncl-settings.test.js` — 設定のパターン（いまのパターンの判定・パターンでの表し直し・Ruby にできないときは冒頭の文だけ・貼り付けの設定）、`dncl-settings-project.test.js` — 設定が作品の保存と開き直しで残ること
+  - `dncl-bare-console.test.js` — コンソールの拡張機能が入った作品の `puts` / `gets` ⇔ 日本語と、実行のあとにエディタの文を置き直さないこと
   - `dncl-display-multi-arg.test.js` — `表示する` 多引数 / `puts(... + ...)` round-trip
   - `dncl-to-ruby.test.js` — DNCL → Ruby 変換ユニットテスト
   - `dncl-japanese-quotes-in-string.test.js` — `"..."` / `'...'` の中の `「」` はそのまま残し、`「...」` の文字列だけを `"..."` に直すこと（round-trip を含む）
@@ -966,6 +1005,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-no-ja-form.test.js` — 日本語に無い書き方（`case` / `when`・ハッシュ・シンボル・後置の `unless` / `if`・三項演算子）が Ruby → 日本語でその場所の誤り（`unsupportedNotation`）になり、日本語モードにある Ruby は誤りにならないこと
   - `dncl-stage-variable.test.js` — ステージの変数・リスト（`$a`）が Ruby → 日本語でその名前の位置の誤り（`stageVariable`）になり、スプライトの変数（`@a`）は日本語になること
   - `dncl-variables-category.test.js` — 日本語モードの「変数」のカテゴリにスプライトの変数・リストだけが出て、ステージを編集しているときは何も出ないこと（「変数を作る」の既定は `test/unit/containers/prompt-default-scope.test.jsx`）
+  - `dncl-variable-menu.test.js` — 日本語モードの変数・リストの▼（甲子園のブロックも）と右クリックのメニューにステージの変数・リストが出ないこと、いま選んでいるものとメッセージは残ること、ステージを編集しているときは絞らないこと
   - `dncl-long-program.test.js` — 項が数千ある式・数千重ねたかっこ・深いブロックが日本語 → Ruby で変換でき、1000 項の Ruby が日本語になること（ライブラリの `packages/ja-notation/test/deep.test.js` も）
   - `dncl-unsupported-command.test.js` — 日本語モードに無い命令（引数あり・なし・変数と同じ名前・式や条件の中・`xxx do` と `|x|`）がその行のエラーで止まり、定義した関数の呼び出しや組み込み関数は往復できること（DNCL → Ruby と Ruby → DNCL の両方）
   - `dncl-do-block.test.js` — 日本語にしない `xxx do ... end` が `を実行する` で閉じ、外側の `〜の間` / `もし` / `関数` の閉じのことばがずれないこと（入れ子・`until x do`・後判定の中・文字列やコメントの中の `do`）
@@ -981,7 +1021,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
-- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナーと確認の吹き出しのフロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
 
 ## 関連ドキュメント

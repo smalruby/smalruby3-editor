@@ -10,7 +10,11 @@ const {
     hasMergedPullRequest,
     listClosedIssueNumbers,
     closeIssue,
+    withLargeFieldsInFiles,
 } = require('../src/project');
+const fs = require('fs');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { HITL_LABEL, AUTOPILOT_LABEL, autopilotHeadBranch } = require('../src/phases');
 
 test('normalizeProjectItem: surfaces labels and derives hitlLabel from 🙋 label (#813)', async () => {
@@ -440,4 +444,33 @@ test('listMergedPullRequests: ページの上限で止める', async () => {
     const out = await listMergedPullRequests('o/r', { base: 'develop', from: 'a', to: 'b', maxPages: 3 }, 'tok', { gh: fakeGh });
     assert.equal(n, 3);
     assert.equal(out.length, 3);
+});
+
+test('withLargeFieldsInFiles: a field over the size of one argument is given as a file (#4773)', async () => {
+    const body = 'あ'.repeat(60000); // 180,000 バイト（Linux の引数 1 つの上限は 131,072 バイト）
+    const args = ['api', '--method', 'PATCH', 'repos/o/r/issues/comments/1', '-f', 'title=@x', '-f', `body=${body}`];
+    let file;
+    const out = await withLargeFieldsInFiles(args, async (a) => {
+        assert.deepEqual(a.slice(0, 6), args.slice(0, 6), '小さな値はそのまま');
+        assert.equal(a[6], '-F');
+        file = a[7].replace(/^body=@/, '');
+        assert.equal(fs.readFileSync(file, 'utf8'), body);
+        assert.equal(fs.statSync(file).mode & 0o077, 0, 'ほかの利用者に読ませない');
+        await promisify(execFile)('true', a); // 引数として渡せる大きさ
+        return 'ok';
+    });
+    assert.equal(out, 'ok');
+    assert.equal(fs.existsSync(file), false, '終わったら消す');
+    assert.equal(args[6], '-f', '入力は変えない');
+});
+
+test('withLargeFieldsInFiles: the file is removed when gh fails, and small calls get the same args (#4773)', async () => {
+    let file;
+    await assert.rejects(withLargeFieldsInFiles(['api', 'x', '-f', `body=${'a'.repeat(200000)}`], async (a) => {
+        file = a[3].replace(/^body=@/, '');
+        throw new Error('boom');
+    }), /boom/);
+    assert.equal(fs.existsSync(file), false);
+    const small = ['api', 'x', '-f', 'body=a'];
+    await withLargeFieldsInFiles(small, async (a) => assert.equal(a, small));
 });

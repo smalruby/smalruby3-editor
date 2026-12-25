@@ -10,6 +10,11 @@ import StudentMainButton from '../../../src/components/classroom-modal/student-m
 import StudentStepBand from '../../../src/components/classroom-modal/student-step-band.jsx';
 import StudentTextLink from '../../../src/components/classroom-modal/student-text-link.jsx';
 
+jest.mock('../../../src/components/classroom-modal/student-screen-parts.css', () => ({
+    textLink: 'text-link',
+    textLinkOnTint: 'text-link-on-tint',
+}));
+
 const withIntl = (node) => render(<IntlProvider locale="en">{node}</IntlProvider>);
 
 describe('StudentMainButton', () => {
@@ -60,6 +65,21 @@ describe('StudentTextLink', () => {
         expect(getByTestId('x-link')).toHaveAttribute('type', 'button');
         fireEvent.click(getByTestId('x-link'));
         expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    test('淡い色の地の上（onTint）だけ、濃い青のクラスを足す', () => {
+        const { getByTestId } = withIntl(
+            <>
+                <StudentTextLink dataTestId="x-plain" onClick={jest.fn()}>
+                    課題の一覧
+                </StudentTextLink>
+                <StudentTextLink onTint dataTestId="x-tint" onClick={jest.fn()}>
+                    やめる
+                </StudentTextLink>
+            </>,
+        );
+        expect(getByTestId('x-plain').className).toBe('text-link');
+        expect(getByTestId('x-tint').className).toBe('text-link text-link-on-tint');
     });
 });
 

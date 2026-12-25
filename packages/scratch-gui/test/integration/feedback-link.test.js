@@ -23,4 +23,20 @@ describe('Feedback link', () => {
         const el = await findByXpath('//*[@data-testid="menu-bar-help-feedback"]');
         expect(await el.isDisplayed()).toBe(true);
     });
+
+    test('Feedback asks before it opens the form, and "Cancel" opens nothing', async () => {
+        await loadUri(uri);
+        await clickXpath('//*[@data-testid="menu-bar-about"]');
+        await clickXpath('//*[@data-testid="menu-bar-help-feedback"]');
+        await findByXpath('//*[@data-testid="confirm-dialog"]');
+        await clickXpath('//*[@data-testid="confirm-dialog-cancel"]');
+        await driver.wait(
+            async () =>
+                (await driver.executeScript(`return document.querySelector('[data-testid="confirm-dialog"]')`)) ===
+                null,
+            5000,
+            'The dialog did not close',
+        );
+        expect(await driver.getAllWindowHandles()).toHaveLength(1);
+    });
 });

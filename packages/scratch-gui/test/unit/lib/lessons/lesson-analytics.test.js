@@ -440,7 +440,7 @@ describe('activity diagram analytics (#1647)', () => {
 describe('related material analytics (#2795)', () => {
     const course = {
         id: 'chat-wo-tsukurou',
-        materials: [{ id: 'kairyudo-twoway-web' }, { id: 'worksheet-d2-chat' }],
+        materials: [{ id: 'kirakira-ruby-ch1' }, { id: 'worksheet-d2-chat' }],
     };
 
     test('material_open has the material id as the label and the course id; the other items are undefined', () => {
@@ -466,15 +466,15 @@ describe('related material analytics (#2795)', () => {
 
     test('sendMaterialOpenEvent sends it and swallows a failure', () => {
         const send = jest.fn();
-        sendMaterialOpenEvent(course, 'kairyudo-twoway-web', {}, send);
-        expect(send).toHaveBeenCalledWith(expect.objectContaining({ label: 'kairyudo-twoway-web' }));
+        sendMaterialOpenEvent(course, 'kirakira-ruby-ch1', {}, send);
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({ label: 'kirakira-ruby-ch1' }));
         expect(() =>
-            sendMaterialOpenEvent(course, 'kairyudo-twoway-web', {}, () => {
+            sendMaterialOpenEvent(course, 'kirakira-ruby-ch1', {}, () => {
                 throw new Error('no dataLayer');
             }),
         ).not.toThrow();
         const quiet = jest.fn();
-        sendMaterialOpenEvent(course, 'kairyudo-twoway-web', { teacherLoggedIn: true }, quiet);
+        sendMaterialOpenEvent(course, 'kirakira-ruby-ch1', { teacherLoggedIn: true }, quiet);
         expect(quiet).not.toHaveBeenCalled();
     });
 });

@@ -1,9 +1,10 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { MobileDrawerComponent, mapStateToProps } from '../../../src/components/mobile-drawer/mobile-drawer.jsx';
+import { setConfirmDialogHost } from '../../../src/lib/confirm-dialog';
 
 // SB3Downloader と TurboMode は connect されたコンテナで、テスト時に
 // Redux Provider 無しで描画すると store エラーになる。render-prop の wrapper として
@@ -78,6 +79,7 @@ const baseProps = () => ({
     onClickNew: jest.fn(),
     onSelectLocale: jest.fn(),
     onChangeRubyVersion: jest.fn(),
+    onShowCannotSwitchToV1Alert: jest.fn(),
     onOpenClassroomModal: jest.fn(),
     onOpenTeacherModal: jest.fn(),
     onOpenMeshModal: jest.fn(),
@@ -405,40 +407,32 @@ describe('MobileDrawer', () => {
             expect(props.onClose).toHaveBeenCalledTimes(1);
         });
 
-        test('switching to v1 with v2 features (class) shows alert', () => {
-            const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+        test('switching to v1 with v2 features (class) closes the drawer and shows the alert', () => {
             const vm = {
                 runtime: { targets: [{ comments: { c1: { text: '@ruby:class:Foo' } } }] },
                 extensionManager: { isExtensionLoaded: () => false },
             };
-            try {
-                const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '2', vm });
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
-                fireEvent.click(getByTestId('mobile-drawer-ruby-version-1'));
-                expect(alertSpy).toHaveBeenCalledTimes(1);
-                expect(props.onChangeRubyVersion).not.toHaveBeenCalled();
-            } finally {
-                alertSpy.mockRestore();
-            }
+            const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '2', vm });
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
+            fireEvent.click(getByTestId('mobile-drawer-ruby-version-1'));
+            expect(props.onShowCannotSwitchToV1Alert).toHaveBeenCalledTimes(1);
+            // The drawer covers the top of the screen, so it closes to show the alert.
+            expect(props.onClose).toHaveBeenCalledTimes(1);
+            expect(props.onChangeRubyVersion).not.toHaveBeenCalled();
         });
 
         test('switching to v2 with koshien loaded is allowed (koshien supports v2)', () => {
-            const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
             const vm = {
                 runtime: { targets: [] },
                 extensionManager: { isExtensionLoaded: (ext) => ext === 'koshien' },
             };
-            try {
-                const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '1', vm });
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
-                fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
-                fireEvent.click(getByTestId('mobile-drawer-ruby-version-2'));
-                expect(alertSpy).not.toHaveBeenCalled();
-                expect(props.onChangeRubyVersion).toHaveBeenCalledWith('2');
-            } finally {
-                alertSpy.mockRestore();
-            }
+            const { getByTestId, props } = renderWithIntl({ activeRubyVersion: '1', vm });
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
+            fireEvent.click(getByTestId('mobile-drawer-toggle-settings-ruby'));
+            fireEvent.click(getByTestId('mobile-drawer-ruby-version-2'));
+            expect(props.onShowCannotSwitchToV1Alert).not.toHaveBeenCalled();
+            expect(props.onChangeRubyVersion).toHaveBeenCalledWith('2');
         });
 
         describe('the handy features and putting the look back (same as the PC settings menu)', () => {
@@ -485,33 +479,38 @@ describe('MobileDrawer', () => {
                 expect(props.onClose).not.toHaveBeenCalled();
             });
 
-            test('puts the look back after asking', () => {
-                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-                try {
+            describe('putting the look back', () => {
+                let ask;
+                let unregister;
+                beforeEach(() => {
+                    ask = jest.fn();
+                    unregister = setConfirmDialogHost(ask);
+                });
+                afterEach(() => unregister());
+
+                test('puts the look back after asking in the shared confirm dialog', async () => {
+                    ask.mockResolvedValue(true);
                     const { getByTestId, props } = openSettings();
-                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
-                    expect(confirmSpy).toHaveBeenCalledTimes(1);
+                    await act(async () => {
+                        fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    });
+                    expect(ask).toHaveBeenCalledTimes(1);
+                    expect(ask.mock.calls[0][0].confirm.id).toBe('gui.textbookLayout.resetConfirmOk');
                     expect(props.onResetDisplay).toHaveBeenCalledTimes(1);
                     expect(props.onClose).toHaveBeenCalledTimes(1);
-                } finally {
-                    confirmSpy.mockRestore();
-                }
-            });
+                });
 
-            test('keeps the look when the answer is no', () => {
-                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
-                try {
+                test('keeps the look when the answer is no', async () => {
+                    ask.mockResolvedValue(false);
                     const { getByTestId, props } = openSettings();
-                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    await act(async () => {
+                        fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    });
+                    expect(ask).toHaveBeenCalledTimes(1);
                     expect(props.onResetDisplay).not.toHaveBeenCalled();
-                } finally {
-                    confirmSpy.mockRestore();
-                }
-            });
+                });
 
-            test('greys out putting the look back while the backpack has something in it', () => {
-                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-                try {
+                test('greys out putting the look back while the backpack has something in it', () => {
                     const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
                     const item = getByTestId('mobile-drawer-reset-display');
                     expect(item).toHaveAttribute('aria-disabled', 'true');
@@ -520,12 +519,10 @@ describe('MobileDrawer', () => {
                         'You cannot put the look back while the backpack has something in it.',
                     );
                     fireEvent.click(item);
-                    expect(confirmSpy).not.toHaveBeenCalled();
+                    expect(ask).not.toHaveBeenCalled();
                     expect(props.onResetDisplay).not.toHaveBeenCalled();
                     expect(props.onClose).not.toHaveBeenCalled();
-                } finally {
-                    confirmSpy.mockRestore();
-                }
+                });
             });
 
             test('reads the switch and the lock from the same state as the PC settings menu', () => {
