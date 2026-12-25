@@ -7,7 +7,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import EventEmitter from 'events';
 import FormatMessage from 'format-message';
-import React from 'react';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import { KoshienPracticeGameButton } from '../../../src/components/koshien-practice-game-button/koshien-practice-game-button.jsx';
 import KoshienPracticeGame, {
@@ -17,6 +17,7 @@ import KoshienPracticeGame, {
     shownTurnOf,
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
+import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
 import ja from '../../../src/locales/ja';
 
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
@@ -138,6 +139,48 @@ describe('KoshienRightColumn', () => {
         );
         fireEvent.click(screen.getByTestId('koshien-right-column-show-targets'));
         expect(onShowStage).toHaveBeenCalledTimes(1);
+    });
+
+    // the link pressed goes away with the strip (docs/adr/0012-let-space-switch-checkboxes.ja.md, #5017)
+    describe('the focus after the link of the strip is pressed', () => {
+        const Column = () => {
+            const [gameInColumn, setGameInColumn] = useState(true);
+            return (
+                <IntlProvider locale="en">
+                    <aside onClick={releaseButtonFocus}>
+                        <KoshienPracticeGameButton
+                            loaded
+                            isShown={gameInColumn}
+                            onShow={() => setGameInColumn(true)}
+                        />
+                        <KoshienRightColumn
+                            gameInColumn={gameInColumn}
+                            stageSize="small"
+                            onShowStage={() => setGameInColumn(false)}
+                        />
+                    </aside>
+                </IntlProvider>
+            );
+        };
+        // `detail` is the count of the clicks: 0 when the click comes from a key
+        const press = (detail) => {
+            const link = screen.getByTestId('koshien-right-column-show-targets');
+            link.focus();
+            fireEvent.click(link, { detail });
+            expect(screen.queryByTestId('koshien-right-column-strip')).toBeNull();
+        };
+
+        test('goes to the button that brings the game back when it is pressed by the keyboard', () => {
+            render(<Column />);
+            press(0);
+            expect(screen.getByTestId('koshien-practice-game-button')).toHaveFocus();
+        });
+
+        test('goes nowhere when it is pressed by the mouse, so that Space goes to the project', () => {
+            render(<Column />);
+            press(1);
+            expect(document.body).toHaveFocus();
+        });
     });
 
     test('says the stage is hidden while the stage is edited (Japanese)', () => {

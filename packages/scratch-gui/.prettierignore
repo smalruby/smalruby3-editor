@@ -542,6 +542,7 @@ src/lib/*
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
 !src/lib/update-notification.js
