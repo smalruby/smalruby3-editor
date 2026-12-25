@@ -142,7 +142,7 @@ describe('useStartScript', () => {
         };
         const head = () => document.querySelector('.blocklyPath').getBoundingClientRect();
 
-        test('asks the balloon to go to the side of the stage, and puts the script at the top left', () => {
+        test('asks the balloon to go to the side of the stage, and keeps the script out of the way of the next page', () => {
             const rest = small();
             const { rerender, result } = render(rest);
             expect(result.current).toBe(false);
@@ -151,7 +151,8 @@ describe('useStartScript', () => {
             expect(result.current).toBe(true);
             document.querySelector('[data-testid="lesson-hint"]').getBoundingClientRect = rectOf(940, 125, 1292, 592);
             wait(2000);
-            expect(head()).toMatchObject({ left: 337, top: 129 });
+            // 2 ページ目の吹き出しはパレットのそば（325〜677）にもどるので、左上（337）に置くとスクリプトが丸ごと隠れる
+            expect(head()).toMatchObject({ left: 618, top: 129 });
             expect(jest.getTimerCount()).toBe(0);
             // 開き直したら、はじめの置き方から決め直す
             rerender({ ...rest, current: challenge(), session: 2 });
@@ -160,11 +161,13 @@ describe('useStartScript', () => {
 
         test('keeps clear of the balloon as before when it has no room beside the stage', () => {
             const rest = small();
-            const { rerender } = render(rest);
+            const { rerender, result } = render(rest);
             rerender({ ...rest, current: challenge(), session: 1 });
             wait(3000);
             expect(head()).toMatchObject({ left: 618, top: 129 });
             expect(jest.getTimerCount()).toBe(0);
+            // 移れなかったら、頼むのをやめる（あとでステージの大きさを変えたときに、吹き出しが急に移らないように）
+            expect(result.current).toBe(false);
         });
 
         test('does not ask when the head is in sight', () => {

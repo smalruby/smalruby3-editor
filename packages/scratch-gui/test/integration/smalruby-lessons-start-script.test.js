@@ -103,5 +103,11 @@ describe('Smalruby Lessons: the script of hint 1 is on the first screen', () => 
         const m = await startAndWait('lm-l2-pairs', 'procedures_definition', 'learn', size);
         expect({ shown: isHeadShown(m), m }).toEqual({ shown: true, m });
         expect(m.balloon.l).toBeGreaterThanOrEqual(m.area.r);
+
+        // 2 ページ目の吹き出しはパレットのそばにもどる。直しているスクリプトを丸ごと隠さない
+        await driver.executeScript(`document.querySelector('[data-testid="lesson-hint-next"]').click();`);
+        await driver.wait(async () => (await measure('procedures_definition', 'learn')).balloon.l < m.area.r, 5000);
+        const next = await measure('procedures_definition', 'learn');
+        expect(next.head.r).toBeGreaterThan(next.balloon.r);
     });
 });

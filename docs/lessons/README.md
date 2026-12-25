@@ -2445,12 +2445,14 @@ partner: {
   - **どちらでも頭が見えないときは、吹き出しをステージの側に出す**（`use-start-script.js` が頼み、`hint-targets.js` の
     `computeHintAsidePlacement` が置く）。授業のパソコンの 1300×600 では、吹き出しの上にも下にも頭の入る空きが足りないので、
     パレットを指す 7 個（2-1・2-2・2-3・3-1・3-3・4-2・4-3。2-3 は日本語では吹き出しが低く、頭が見えるので動かない）がこれになる。
-    スクリプトはスクリプトエリアの左上に写り、パレットも見える。吹き出しは画面の右下の端に寄せ（低い吹き出しなら旗と停止ボタンが
-    見える）、パレットから離れるので、しっぽは出さない。ステージのロボットは隠れる（吹き出しを動かす・小さくすれば見える）。
+    スクリプトは①の位置（パレットのそばに出たときの吹き出しの右の上）に置く。2 ページ目の吹き出しはパレットのそばにもどるので、
+    左上に置くと、直しているスクリプトが丸ごと隠れる（①なら、かかるのは左の端の 59px ほど）。
+    吹き出しは画面の右下の端に寄せ（低い吹き出しなら旗と停止ボタンが見える）、パレットから離れるので、しっぽは出さない。
+    ステージのロボットは隠れる（吹き出しを動かす・小さくすれば見える）。
     ステージの側に出すのはヒント 1 だけで、2 ページ目からはふつうの置き方。スクリプトエリアの右に吹き出しの幅が無い画面では
     出さず、①②の位置に置く。ほかのコース（`startScript` の無いチャレンジ）の置き方は変わらない。
 
-    ![ことばを予想する AI 2-2 の始め（吹き出しがステージの側に出て、直す「学習する」が見える・1300×600）](screenshots/1107-lm-l2-pairs-hint1-1300x600.png)
+    ![ことばを予想する AI 2-2 の始め（吹き出しがステージの側に出て、直す「学習する」が見える・1300×600）](screenshots/1111-lm-l2-pairs-hint1-1300x600.png)
   - **動かすのは、開いたときの 1 回だけ**。パレットと吹き出しの大きさが落ち着く（ブロックの絵が描かれる）のを待ってから動かす
     （長くて 5 秒。出た吹き出しを生徒が小さくしたら、そこで待つのをやめて動かす）。その前に生徒がスクリプトエリアを押す・
     ホイールで動かす、パレットのブロックを押すと、動かさない。`blocks.jsx` が動いた位置をスプライトごとに覚えるので、
@@ -3270,11 +3272,11 @@ partner: {
 | `screenshots/1104-lm-l3-pick-hint1-1300x600.png` | ことばを予想する AI 3-2 の始め（自動で開いたヒント 1。c キーのスクリプトは入れてある） |
 | `screenshots/1105-lm-l4-two-hint1-1300x600.png` | ことばを予想する AI 4-1 の始め（自動で開いたヒント 1。「学習する」はもう「文脈を作る」を呼ぶ） |
 | `screenshots/1106-lm-l5-measure-hint1-1300x600.png` | ことばを予想する AI 5-1 の始め（自動で開いたヒント 1。t キーのスクリプトは入れてある） |
-| `screenshots/1107-lm-l2-pairs-hint1-1300x600.png` | ことばを予想する AI 2-2 の始め（自動で開いたヒント 1 がステージの側に出て、直す「学習する」が見える） |
 | `screenshots/1107-lm-readiness-check-wrong-1300x600.png` | ことばを予想する AI のじゅんびチェック（くり返しの問いをまちがえて、正しい答えと解説が出たところ） |
 | `screenshots/1108-lm-readiness-result-recommended-1300x600.png` | ことばを予想する AI のじゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ） |
 | `screenshots/1109-lm-readiness-offer-1300x600.png` | ことばを予想する AI 1-1 をはじめて開いたときの「先にじゅんびチェックをする？」 |
 | `screenshots/1110-lm-lessons-library-1300x600.png` | レッスン表の「アプリ・ゲーム」に並んだ「ことばを予想する AI をつくろう」（教科・学年の印つき。このコースだけ開き、ほかはたたんである） |
+| `screenshots/1111-lm-l2-pairs-hint1-1300x600.png` | ことばを予想する AI 2-2 の始め（自動で開いたヒント 1 がステージの側に出て、直す「学習する」が見える） |
 
 ### チャレンジ 9〜11 のメモ
 
@@ -3474,7 +3476,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lesson-task-bar/lesson-role-picker.jsx` | 課題バーの役のボタン |
 | `packages/scratch-gui/src/lib/lessons/challenge-setup.js` | チャレンジを開くときの setup（言語の既定 + チャレンジの `setup`） |
 | `packages/scratch-gui/src/lib/lessons/start-script.js` / `use-start-script.js` | 始めた画面に写すスクリプト（`startScript`）を探す・置く位置を決める純粋関数と、開いたときに 1 回だけスクリプトエリアを動かす hook |
-| `packages/scratch-gui/test/unit/lib/lessons/start-script.test.js` / `use-start-script.test.js`・`test/integration/smalruby-lessons-start-script.test.js` | 上の unit テストと、1-4・2-3 の始めの画面・タブを切りかえても位置が変わらないことの integration テスト |
+| `packages/scratch-gui/test/unit/lib/lessons/start-script.test.js` / `use-start-script.test.js`・`test/integration/smalruby-lessons-start-script.test.js` | 上の unit テストと、1-4・2-3 の始めの画面・低い画面の 2-2（吹き出しがステージの側に出る・2 ページ目でもスクリプトを丸ごと隠さない）・タブを切りかえても位置が変わらないことの integration テスト |
 | `packages/scratch-gui/src/components/balloon/` | 吹き出し・ツールチップの見た目の土台（`Balloon` / `BalloonHeader` / `BalloonCloseButton` / `BalloonButton` / `balloon-tokens.css`。上の「吹き出しの共通の土台」） |
 | `packages/scratch-gui/src/components/lesson-hint/` | ヒントの吹き出し（`lesson-hint-nudge.jsx` = 手が止まったときの「ヒントを見てみよう」、`lesson-hint.jsx` = 中身・置き方・スポットライト・ドラッグ・正解のプログラムの確認（枠は `balloon/`）、`lesson-hint-blocks.jsx` = 読み取り専用ワークスペースに本物のブロックを描く、`lesson-hint-ruby.jsx` = ブロックの絵と並べる Ruby の文、`lesson-hint-minimized.jsx` = 小さくしたヒントの札） |
 | `packages/scratch-gui/src/lib/lessons/idle-nudge.js` / `use-idle-nudge.js` | 手が止まったら「ヒント」を光らせるかの判定（純粋関数）と、VM のイベントで変化を知る hook |

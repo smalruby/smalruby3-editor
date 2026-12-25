@@ -86,17 +86,26 @@ export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
             const block = workspace && id ? workspace.getBlockById(id) : null;
             let head = headOf(block);
             if (!area || !head) return false;
-            if (checkAt !== null && isStartScriptShown({ area, head, balloon })) return true;
-            for (const to of startScriptPositions({ area, head, balloon })) {
+            if (checkAt !== null) {
+                if (isStartScriptShown({ area, head, balloon })) return true;
+                // 吹き出しが移れなかった（ステージの側が狭い）。頼むのをやめて、下の決め方で置き直す
+                setAsideSession(null);
+            }
+            const scrollTo = (to) => {
                 workspace.scroll(workspace.scrollX + to.left - head.left, workspace.scrollY + to.top - head.top);
                 head = headOf(block);
+            };
+            const positions = startScriptPositions({ area, head, balloon });
+            for (const to of positions) {
+                scrollTo(to);
                 if (!head || isStartScriptShown({ area, head, balloon })) return true;
             }
-            // どこへ動かしても頭が吹き出しに隠れる。1 回だけ、吹き出しにステージの側へ移ってもらい、スクリプトは吹き出しが
-            // 無いときの位置に置く。移れたかは少しあとに確かめ、移れなければ（ステージの側が狭い）上の決め方で置き直す
+            // どこへ動かしても頭が吹き出しに隠れる。1 回だけ、吹き出しにステージの側へ移ってもらい、移れたかを少しあとに
+            // 確かめる。スクリプトは、はじめの候補（パレットのそばの吹き出しの右の上）に置く。スクリプトエリアの左上に置くと、
+            // 2 ページ目の吹き出しがパレットのそばにもどったときに、スクリプトが丸ごと隠れる
             if (balloon && checkAt === null && polls < MAX_POLLS) {
                 setAsideSession(session);
-                move(area, null);
+                scrollTo(positions[0]);
                 checkAt = polls + REPLACE_POLLS;
             }
             return true;
