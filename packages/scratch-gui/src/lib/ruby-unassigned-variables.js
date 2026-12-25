@@ -230,9 +230,18 @@ const scratchNamesOf = (name) => {
 };
 
 /**
+ * The names of the two lists a hash `$h` is kept in (`_hashKeysListName` and `_hashValuesListName` of
+ * ruby-to-blocks-converter/variable-utils.js).
+ * @param {string} name - The Ruby name without `$`.
+ * @returns {Array<string>} The names of the lists.
+ */
+const hashListNamesOf = (name) => [`_hash_${name}_keys_`, `_hash_${name}_values_`];
+
+/**
  * Whether a name of the Ruby of a target is given a value outside its code: the variable already
  * has a value (a run before, the slider of the stage), or, for a variable of the stage (`$a`),
- * another sprite's blocks set it ("にする", not only "ずつ変える") or the mesh may.
+ * another sprite's blocks set it ("にする", not only "ずつ変える"; a hash by its two lists) or the
+ * mesh may.
  * @param {object} vm - The VM.
  * @param {object} target - The target the editor shows.
  * @returns {function(string): boolean} Whether a name (`@a`, `$a`) is given a value elsewhere.
@@ -245,10 +254,15 @@ const assignedOutsideCode = (vm, target) => {
     const lookUp = (name) => {
         const global = name[0] === '$';
         const varNames = scratchNamesOf(name.slice(1));
+        // `$h` may be a hash another sprite makes (issue #4905). `@h` is made only by the code of the
+        // sprite, which is read: values left from a run before do not make it a hash.
+        const hashNames = global ? hashListNamesOf(name.slice(1)) : [];
         const owner = global ? stage : target;
         if (owner) {
             const has = Object.values(owner.variables || {}).some(
-                (variable) => varNames.includes(variable.name) && !isNewValue(variable.value),
+                (variable) =>
+                    (varNames.includes(variable.name) || hashNames.includes(variable.name)) &&
+                    !isNewValue(variable.value),
             );
             if (has) return true;
         }
@@ -261,8 +275,11 @@ const assignedOutsideCode = (vm, target) => {
                 const fields = block.fields || {};
                 if (VARIABLE_WRITERS.has(block.opcode))
                     return !!fields.VARIABLE && varNames.includes(fields.VARIABLE.value);
-                if (LIST_WRITERS.has(block.opcode)) return !!fields.LIST && varNames.includes(fields.LIST.value);
-                return false;
+                if (!LIST_WRITERS.has(block.opcode) || !fields.LIST) return false;
+                if (varNames.includes(fields.LIST.value)) return true;
+                // The lists of `@h` of the other sprite have the same names as the ones of `$h`.
+                const own = !other.isStage && !!(other.variables || {})[fields.LIST.id];
+                return !own && hashNames.includes(fields.LIST.value);
             });
         });
     };
