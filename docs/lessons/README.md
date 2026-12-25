@@ -2866,7 +2866,7 @@ partner: {
   パネルは、コードエリアの真ん中に寄せながら、サイドレールの右・画面の右の端から 8px 内側に収める（最大 576px。
   `lib/lessons/readiness-placement.js`。使える範囲は「できた！」と同じ `hintViewport`）。画面が低くて入りきらない分は、パネルの中を
   縦にスクロールする。「先にじゅんびチェックをする？」も同じ範囲の真ん中（最大 416px）で、課題バーのすぐ下に置く。
-  幅 480px 以下では 2 つのスクリプトの絵を半分ずつの幅に縮めて描き、結果の文が細長くなるときは「次の問いへ」を下の行に送る。
+  幅 640px 以下では 2 つのスクリプトの絵を半分ずつの幅に縮めて描き、結果の文が細長くなるときは「次の問いへ」を下の行に送る。
   サイドレールの無い画面の場所は変わらない。
 - **1 回めだけ**: 選んだら選びなおせない。まちがえたら、その場で正しい選択肢に ○ を付け、「はずれ。正しい答えは n」と解説を出す。
   答えたら「次の問いへ」（最後は「結果を見る」）で進む。最後まで進むと goal の `readinessCheck`（`count: 4`）を満たし、
@@ -3283,7 +3283,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
 | `packages/scratch-gui/src/lib/lessons/readiness-placement.js` | じゅんびチェックの 2 つの札を置く場所（純粋関数。スマホではサイドレールの右に収める） |
-| `packages/scratch-gui/src/lib/lessons/use-measured-place.js` | 画面を測って決めた置き場所を持つフック（窓の大きさ・サイドレールの出入りで測り直す） |
+| `packages/scratch-gui/src/lib/lessons/use-measured-place.js` | 画面を測って決めた置き場所を持つフック（窓の大きさ・サイドレールの出入りで測り直す。じゅんびチェックの 2 つの札と「できた！」が使う） |
 | `packages/scratch-gui/src/containers/lesson-readiness-check.jsx` | 問いのパネルのコンテナ（問いのブロックを XML にし、選ぶ・進むを dispatch） |
 | `packages/scratch-gui/src/lib/lessons/lesson-progress.js` | 端末への記録（いまの定義での読みかえ）・レッスン／コースの進み具合・「できた！」のボタンとレッスン表で見せるもの |
 | `packages/scratch-gui/src/lib/lessons/role-swap.js` | ペアの役の名前の入れかえ（`swapRoleText` / `swapChallengeRoles` / `challengeForRole` / `formatRoleMessage` / `roleOfChallenge`） |
