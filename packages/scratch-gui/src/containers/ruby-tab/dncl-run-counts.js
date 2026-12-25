@@ -202,10 +202,12 @@ class DnclRunCounts {
         this.refresh();
         this._stopStepping();
         ExecutionTrace.of(this.vm.runtime).disable();
+        // A table kept from before is not cut again: what runs now was started outside.
+        const isCut = this._running && !this._frozen && !this._interrupted;
         this._suspended = true;
         this._frozen = true;
         this._suspendedText = text;
-        if (this._running && !this._interrupted) {
+        if (isCut) {
             this._interrupted = true;
             if (this._trace) this._tellTrace({ ...this._trace, interrupted: true });
         }

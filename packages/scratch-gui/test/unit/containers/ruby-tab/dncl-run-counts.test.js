@@ -791,6 +791,19 @@ describe('DnclRunCounts', () => {
             expect(last(traces).interrupted).toBeFalsy();
         });
 
+        test('left again while a run started outside goes on: the table kept is still of the run that ended', () => {
+            const { view, runtime, traces } = runWithTable();
+            view.suspend(ja);
+            // The green flag on the Code tab; the Japanese tab is shown and left before it ends.
+            runtime.emit('PROJECT_RUN_START');
+            view.resume(ja);
+            view.suspend(ja);
+            runtime.emit('PROJECT_RUN_STOP');
+            view.resume(ja);
+            expect(last(traces).running).toBe(false);
+            expect(last(traces).interrupted).toBeFalsy();
+        });
+
         test('a new run after coming back starts the counts over', () => {
             const { view, trace, run, ran, badges } = runWithTable();
             view.suspend(ja);
