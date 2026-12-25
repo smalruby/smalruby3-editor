@@ -156,14 +156,6 @@ const messages = defineMessages({
             'Error message for right Ruby that has another way to write it, such as @a.size or @a.sort.length. EXAMPLE is @a.length',
         id: 'gui.smalruby3.rubyToBlocksConverter.instead',
     },
-    hashCalculate: {
-        defaultMessage:
-            '"{ SOURCE }" cannot be used in Smalruby.' +
-            '\nTo calculate with a value of a hash, first put the result in a variable with { ' +
-            'CALCULATE }, and then write { STORE } on the next line.',
-        description: 'Error message for @h[:a] += 1. CALCULATE is @x = @h[:a] + 1 and STORE is @h[:a] = @x',
-        id: 'gui.smalruby3.rubyToBlocksConverter.hashCalculate',
-    },
     hashEach: {
         defaultMessage:
             '"{ SOURCE }" cannot be used in Smalruby.' +
@@ -959,8 +951,7 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
 const CALCULATE_OPERATORS = methodSet('+ - * / %');
 
 /**
- * The error of a change of an item with an operator (`@a[0] += 1`). Setting `@h[:a]` to `@h[:a] + 1` is not told: its
- * blocks delete the old value before they read it, so the result goes in a variable first.
+ * The error of a change of an item with an operator (`@a[0] += 1`, `@h[:a] += 1`).
  * @param {object} converter - The converter instance.
  * @param {object} node - The IndexOperatorWriteNode or the IndexOrWriteNode.
  * @param {Array} keys - The values in `[ ]`.
@@ -996,20 +987,7 @@ export const elementAssignError = function (converter, node, keys, value) {
     const isCalculation =
         nodeTypeName(node.value) === 'CallNode' && /^\W/.test(node.value.name) && node.value.name !== '[]';
     const calculation = `${item} ${operator} ${isCalculation ? `(${valueSource})` : valueSource}`;
-    if (!isKey) {
-        return errorOf(
-            converter,
-            node,
-            messages.instead,
-            { EXAMPLE: `${item} = ${calculation}` },
-            {
-                kind: 'elementCalculate',
-            },
-        );
-    }
-    const unused = unusedVariable(converter);
-    return errorOf(converter, node, messages.hashCalculate, {
-        CALCULATE: `${unused} = ${calculation}`,
-        STORE: `${item} = ${unused}`,
-    });
+    // The Japanese tab, which has no hash, tells the one of an array in its own words
+    const detail = isKey ? null : { kind: 'elementCalculate' };
+    return errorOf(converter, node, messages.instead, { EXAMPLE: `${item} = ${calculation}` }, detail);
 };

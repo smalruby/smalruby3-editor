@@ -1491,8 +1491,6 @@ export default {
         '"{ SOURCE }" cannot be used in Smalruby.\nOnly numbers, strings, variables and expressions can be compared (e.g. @x == 1).',
     'gui.smalruby3.rubyToBlocksConverter.instead':
         '"{ SOURCE }" cannot be used in Smalruby.\nWrite { EXAMPLE } instead.',
-    'gui.smalruby3.rubyToBlocksConverter.hashCalculate':
-        '"{ SOURCE }" cannot be used in Smalruby.\nTo calculate with a value of a hash, first put the result in a variable with { CALCULATE }, and then write { STORE } on the next line.',
     'gui.smalruby3.rubyToBlocksConverter.hashEach':
         '"{ SOURCE }" cannot be used in Smalruby.\nTo look at all of a hash in order, write { NAME }.each do |k, v| (k is the key and v is the value).',
     'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':

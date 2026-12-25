@@ -55,9 +55,7 @@ const HASH_CAN_USE =
     'ハッシュで使えるのは、X[:a]、X[:a] = 1、X.keys、X.values、X.length、X.empty?、X.key?(:a)、X.each do |k, v| です。';
 const ARRAY_CAN_USE =
     '配列で使えるのは、X[0]、X[0] = 1、X.length、X.push(1)、X.insert(0, 1)、X.delete_at(0)、X.clear、X.empty?、X.include?(1)、X.index(1)、X.first、X.last、X.max、X.min、X.sort、X.reverse、X.join(",")、X.each do |x| です。';
-// `X[:a] = X[:a] + 1` deletes the old value before it is read, so the value goes in a variable first.
-const calcOfKey = (item, calc, name = '@x') =>
-    `ハッシュの値を使って計算するときは、先に ${name} = ${item} ${calc} と書いて変数に入れ、次の行に ${item} = ${name} と書きます。`;
+const calcOfKey = (item, calc) => `代わりに ${item} = ${item} ${calc} と書きます。`;
 const NIL_WITH = (name) =>
     `nil と比べることはできません。空かどうかを調べるときは、先に ${name} = "" と入れておき、${name} == "" と比べます。`;
 
@@ -130,8 +128,7 @@ const CASES = [
         [ARRAY, `X[0] ${operator}= 1`, `代わりに X[0] = X[0] ${operator} 1 と書きます。`],
     ]),
     [HASH, 'X["a"] += "b"', calcOfKey('X["a"]', '+ "b"')],
-    // `x` is used in the code
-    [HASH, 'X[:a] += x', calcOfKey('X[:a]', '+ x', '@y')],
+    [HASH, 'X[:a] += x', calcOfKey('X[:a]', '+ x')],
     // `X[@i] - @x - 1` would not be the same
     [ARRAY, 'X[@i + 1] -= @x - 1', '代わりに X[@i + 1] = X[@i + 1] - (@x - 1) と書きます。'],
     [HASH, 'X[:a] ||= 1', '代わりに X[:a] = 1 unless X.key?(:a) と書きます。'],
@@ -696,8 +693,7 @@ describe('what the errors tell to write works', () => {
             '@r_whole = @a[0] == "q"',
             // What the errors of issue #4922 tell
             '@h[:n] = 1',
-            '@x = @h[:n] + 2',
-            '@h[:n] = @x',
+            '@h[:n] = @h[:n] + 2',
             '@h[:n] = 9 unless @h.key?(:n)',
             '@h[:m] = 9 unless @h.key?(:m)',
             '@r_hash_calc = @h[:n]',
