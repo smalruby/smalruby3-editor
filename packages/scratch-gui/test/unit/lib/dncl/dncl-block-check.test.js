@@ -272,14 +272,42 @@ describe('listPlusAssignExample', () => {
         ['Data += [a + 1, 2]', 'Data に a + 1 を追加する'],
         ['(02) ｜ Data += ["a", "b"]  # 足す', 'Data に "a" を追加する'],
         ['Data += [配列[0]]', 'Data に 配列[0] を追加する'],
+        // An array cannot be an element of an array: the example is an element in it (issue #4907).
+        ['Data += [[3]]', 'Data に 3 を追加する'],
+        ['Data += [[[3, 4]], 5]', 'Data に 3 を追加する'],
+        ['Data += [([3])]', 'Data に 3 を追加する'],
+        ['Data += [[], 5]', 'Data に 5 を追加する'],
+        ['Data += [[1] + [2], 5]', 'Data に 5 を追加する'],
+        ['Data += [(1 + 2) * 3]', 'Data に (1 + 2) * 3 を追加する'],
+        // Full-width signs, as ja-notation reads them.
+        ['Data += ［［３，４］］', 'Data に 3 を追加する'],
     ])('%j', (line, example) => {
         expect(listPlusAssignExample(line)).toEqual({ example });
     });
 
-    test.each([['Data += []'], ['Data -= [3]'], ['Data += [1] + [2]'], ['a += 1'], ['Data = [3]']])(
+    test.each([['Data += []'], ['Data += [[]]'], ['Data -= [3]'], ['Data += [1] + [2]'], ['a += 1'], ['Data = [3]']])(
         '%j is not one',
         (line) => {
             expect(listPlusAssignExample(line)).toBeNull();
+        },
+    );
+
+    test.each([['Data += [[3]]'], ['Data += [[[3, 4]], 5]'], ['Data += ［［３］］'], ['Data += [([3])]']])(
+        '%j: what the words say to write becomes blocks',
+        async (line) => {
+            const [error] = await errorsOf(`Data = [1, 2]\n${line}`);
+            expect(error).toMatchObject({ row: 1, id: LIST_PLUS_ASSIGN_ERROR_ID, example: 'Data に 3 を追加する' });
+            expect(await errorsOf(`Data = [1, 2]\n${error.example}`)).toEqual([]);
+        },
+    );
+
+    test.each([['Data += [[]]'], ['Data += [[1] + [2]]'], ['Data += [[3][0]]']])(
+        '%j has no element to show, and does not say the Ruby names',
+        async (line) => {
+            const errors = await errorsOf(`Data = [1, 2]\n${line}`);
+            expect(errors).toHaveLength(1);
+            expect(errors[0].text).toMatch(/は命令がまちがっています。/);
+            expect(errors[0].text).not.toMatch(/_array_|push/);
         },
     );
 
@@ -320,6 +348,9 @@ describe('an array that gets a value as a variable does', () => {
         ['A = [1, 2]\nA ← A ＋ 3', 1, 'A に 3 を追加する'],
         ['A = [1, 2]\nA ＝ A ＋ ［3］', 1, 'A に 3 を追加する'],
         ['A = [1, 2]\nA += 3', 1, 'A に 3 を追加する'],
+        // An array in an array: an element in it, as `A += [[3]]` (issue #4907).
+        ['A = [1, 2]\nA = A + [[3, 4]]', 1, 'A に 3 を追加する'],
+        ['関数 f(A):\n    A = A + [[3]]\n    表示する(A)\nB = [1]\nf(B)', 1, 'A に 3 を追加する'],
         ['A = [1, 2]\nA = A + 1 + 2', 1, 'A に 1 + 2 を追加する'],
         ['A = [1, 2]\nA = A + [1] + [2]', 1, 'A に 1 を追加する'],
         ['A = [1, 2]\nA = A + "a+b"', 1, 'A に "a+b" を追加する'],
@@ -368,7 +399,7 @@ describe('an array that gets a value as a variable does', () => {
         ['A = [1, 2]\nA = "x"', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
         ['A = [1, 2]\nA = [3] + A', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
         ['A = [1, 2]\nA = A + []', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
-        ['A = [1, 2]\nA = A + [[3, 4]]', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
+        ['A = [1, 2]\nA = A + [[]]', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
         ['A = [1, 2]\nA = A * 2 + 1', 1, { name: 'A', arrayLine: 1, variableLine: 2 }],
         ['A = [1, 2]\nB = [3]\nA = B', 2, { name: 'A', arrayLine: 1, variableLine: 3 }],
         ['A = 3\nA に 3 を追加する', 0, { name: 'A', arrayLine: 2, variableLine: 1 }],
@@ -401,11 +432,64 @@ describe('an array that gets a value as a variable does', () => {
         expect(errors[0]).toMatchObject({ row: 1, id: ARGUMENT_CHANGE_ERROR_ID, name });
     });
 
+    // The variable of the example is one the program does not use: `x = x` is the same error again, and
+    // a variable of the Japanese is the same one in and out of the functions (issue #4907).
+    test.each([
+        ['関数 f(x):\n    x = x + [1]\nf(1)', 1, 'y = x'],
+        ['関数 f(x):\n    x = x\nf(1)', 1, 'y = x'],
+        // `x に 1 を追加する` has no block when the parameter does not get an array.
+        ['関数 f(x):\n    x += [1]\nf(1)', 1, 'y = x'],
+        ['関数 f(x):\n    x += [[1]]\nf(1)', 1, 'y = x'],
+        ['関数 f(X):\n    X += [1]', 1, 'x = X'],
+        ['関数 f(y):\n    y = 1\nf(1)', 1, 'x = y'],
+        ['関数 f(kouKa):\n    kouKa = 1\nf(1)', 1, 'x = kouKa'],
+        ['関数 f(X):\n    X = 1\nf(1)', 1, 'x = X'],
+        ['関数 f(x, y, z):\n    y = 1\nf(1, 2, 3)', 1, 'x2 = y'],
+        ['x = [1]\n関数 f(a):\n    a = 1\nf(1)', 2, 'y = a'],
+        ['ｘ = [1]\n関数 f(a):\n    a = 1\nf(1)', 2, 'y = a'],
+        ['関数 f(a):\n    a = 1\nf(1)\nx = 5\n表示する(x)', 1, 'y = a'],
+        ['関数 x(a):\n    a = 1\nx(1)', 1, 'y = a'],
+    ])('%j: a change of a parameter tells to copy it to a new variable', async (dncl, row, example) => {
+        const errors = await errorsOf(dncl);
+        const [copy, name] = example.split(' = ');
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row, id: ARGUMENT_CHANGE_ERROR_ID, name, copy });
+        const lines = dncl.split('\n');
+        lines[row] = `    ${example}`;
+        expect(await errorsOf(lines.join('\n'))).toEqual([]);
+    });
+
+    test('+= of an array to a parameter that gets an array tells to add the element', async () => {
+        const program = (line) => `関数 f(A):\n    ${line}\n    表示する(A[0])\nB = [1]\nf(B)`;
+        const errors = await errorsOf(program('A += [[3]]'));
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row: 1, id: LIST_PLUS_ASSIGN_ERROR_ID, example: 'A に 3 を追加する' });
+        expect(await errorsOf(program(errors[0].example))).toEqual([]);
+    });
+
     test('the words of the converter (the Ruby tab) stay', async () => {
         const { errors } = await convert('@_array_A_ = [1, 2]\n@_array_A_ = @_array_A_ + [3]');
         expect(errors[0].text).toBe(
             '「@_array_A_」は 1 行目ではリスト、2 行目では変数として使われています。\nRuby では同じ名前を変数とリストの両方には使えません。どちらかの名前を変えてください。',
         );
+    });
+
+    test.each([
+        [
+            ja,
+            '「x」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: y = x）。',
+        ],
+        [
+            jaHira,
+            '「x」はひきすうなので、あたいをかえられません。\nべつのへんすうにうつしてから、そのへんすうをかえてください（れい: y = x）。',
+        ],
+        [
+            en,
+            '"x" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. y = x).',
+        ],
+    ])('the words of a change of a parameter (%#)', (messages, words) => {
+        const id = 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument';
+        expect(createIntl({ locale: 'ja', messages }).formatMessage({ id }, { NAME: 'x', COPY: 'y' })).toBe(words);
     });
 
     test.each([

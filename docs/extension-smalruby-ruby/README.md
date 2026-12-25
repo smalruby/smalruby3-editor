@@ -74,6 +74,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 ## Ruby のセマンティクスとの関係
 
 - 戻り値は **スレッドローカル** (`util.thread._smalrubyReturnValue`) に保存される
+- `keys` / `values` は、項目の配列も `util.thread._smalrubyReturnItems` に保存する。戻り値の文字列は項目が全部 1 文字だと `"ba"` になって分けられないので、次の配列のメソッドと `each` はこちらを使う
 - Ruby の真偽値判定（`nil`, `false`, 空文字を「偽」、それ以外を「真」）を `returnValueTruthy` で再現
 - ブロック内引数 (`_1`, `_2`) は Ruby 2.7+ の Numbered Block Parameters を意識
 
@@ -83,7 +84,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 ## テスト
 
-- VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js` ほか
+- VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js`・`extension_smalruby_ruby_return_items.js`
 
 ## 関連ドキュメント
 

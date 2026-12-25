@@ -2,8 +2,10 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { comparisonError, rejectCallOnArrayResult, rejectCallWithoutBlock } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import Primitive from '../primitive';
+import { rejectKeyGivenToHash } from '../variable-hash-ops';
 import ExpressionsLiterals from './expressions-literals';
 
 const messages = defineMessages({
@@ -227,6 +229,25 @@ const ExpressionHandlers = {
         });
         this._context.isValue = savedIsValue;
 
+        // A receiver or an argument that is not a value (e.g. `(a = 2)` of `(a = 2).to_s`), or a value
+        // before it in parentheses (e.g. `a` of `(a; b)`), makes the call one that cannot be converted,
+        // like `say(a = 2)`: put in an input, the command or the value was lost without an error (issue #1691).
+        // The loop of `loop.with_screen_refresh` / `N.times.with_screen_refresh` is a command by design.
+        const hasCommandValue =
+            (this._isCommandValue(receiver) && !this._isLoopToChain(receiver, name)) ||
+            args.some((a) => this._isCommandValue(a)) ||
+            this._hasLostPreBlock(preBlocks);
+        // A range is a `ruby_*` block, and not what is wrong in `@a.first(0..1)`.
+        const hasUnknownOperand = () =>
+            hasCommandValue ||
+            [receiver, ...args].some((a) => this._isUnconvertedValue(a) && nodeTypeName(a.node) !== 'RangeNode');
+
+        // The body of `@a.map { |x| x * 2 }` is a value, and `|(k, v)|` has no place in the blocks: told first,
+        // they would not say that `map` cannot be used (issue #4935). `each` is a loop, whose body is what is wrong.
+        if (node.block && name !== 'each' && !hasUnknownOperand()) {
+            rejectCallWithoutBlock(this, node, receiver, args);
+        }
+
         let rubyBlockArgs;
         if (node.block && node.block.parameters) {
             rubyBlockArgs = this.visit(node.block.parameters);
@@ -240,17 +261,19 @@ const ExpressionHandlers = {
             }
         }
 
-        // A receiver or an argument that is not a value (e.g. `(a = 2)` of `(a = 2).to_s`), or a value
-        // before it in parentheses (e.g. `a` of `(a; b)`), makes the call one that cannot be converted,
-        // like `say(a = 2)`: put in an input, the command or the value was lost without an error (issue #1691).
-        // The loop of `loop.with_screen_refresh` / `N.times.with_screen_refresh` is a command by design.
-        const hasCommandValue =
-            (this._isCommandValue(receiver) && !this._isLoopToChain(receiver, name)) ||
-            args.some((a) => this._isCommandValue(a)) ||
-            this._hasLostPreBlock(preBlocks);
+        // `@a[0..1]` would become the block of an item whose number is the range, told as wrong at the end (issue #4922)
+        if (
+            !hasCommandValue &&
+            name === '[]' &&
+            args.length === 1 &&
+            nodeTypeName(node.arguments_.arguments_[0]) === 'RangeNode'
+        ) {
+            rejectCallWithoutBlock(this, node, receiver, args);
+        }
 
         let block = null;
         if (!hasCommandValue) {
+            rejectCallOnArrayResult(this, node, receiver, args);
             block = this.callMethod(receiver, name, args, rubyBlockArgs, rubyBlock, node);
         }
 
@@ -296,6 +319,7 @@ const ExpressionHandlers = {
             // Block parameters no converter took (`self.when(:key_pressed, "a") do |x|`) are what is wrong too:
             // the call has no place for them (issue #1909). No converter takes both a symbol argument and block
             // parameters, so `.to_s` would not make the call convert (`mesh.when_receive(:a) do |x|`).
+            const hasUnknown = hasUnknownOperand();
             const hasUnconvertedOperand =
                 hasCommandValue ||
                 (rubyBlockArgs && rubyBlockArgs.length > 0) ||
@@ -306,9 +330,8 @@ const ExpressionHandlers = {
             const arithmeticOps = ['+', '-', '*', '/', '%', '**'];
             const comparisonOps = ['>', '<', '>=', '<='];
             // A side of a comparison that no block can hold (`@s == nil`) is what is wrong (issue #4739).
-            const hasNonComparable =
-                ['==', '!=', ...comparisonOps].indexOf(name) >= 0 &&
-                [receiver, ...args].some((v) => !this._isComparable(v));
+            const isComparison = ['==', '!=', ...comparisonOps].indexOf(name) >= 0;
+            const nonComparables = isComparison ? [receiver, ...args].filter((v) => !this._isComparable(v)) : [];
             const isSymReceiver = !hasUnconvertedOperand && this._isPrimitive(receiver) && receiver.type === 'sym';
             const symbolArg = hasUnconvertedOperand
                 ? null
@@ -346,9 +369,13 @@ const ExpressionHandlers = {
             // Thrown here, not left as a `ruby_statement`: in a condition (`if @s == nil`), that is told as
             // "condition is not boolean", which tells to use `==`. Before the symbol error below, as `.to_s`
             // on the symbol of `nil == :a` would not make it convert.
-            if (hasNonComparable) {
-                throw this._wrongInstructionError(node);
+            if (nonComparables.length > 0) {
+                throw comparisonError(this, node, nonComparables[0]);
             }
+
+            if (!hasUnconvertedOperand) rejectKeyGivenToHash(this, node, Boolean(symbolArg));
+            // Before the symbol error too: `@a.push(:a.to_s, :b)` would not convert either.
+            if (!hasUnknown) rejectCallWithoutBlock(this, node, receiver, args);
 
             // Symbol in other contexts → needs .to_s
             if (symbolArg) {

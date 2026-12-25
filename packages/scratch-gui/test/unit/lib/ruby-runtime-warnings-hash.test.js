@@ -89,6 +89,7 @@ const sprite = {
         cLocal: { text: '@ruby:lvar:g:1,@ruby:hash:get:sym' },
         cLiteral: { text: '@ruby:hash:literal:1' },
         cSetFirst: { text: '@ruby:hash:set:sym' },
+        cDeleteValue: { text: '@ruby:hash:set:delete:value' },
         cDeleteKey: { text: '@ruby:hash:set:delete:key' },
         cPushKey: { text: '@ruby:hash:set:push:key' },
         cPushValue: { text: '@ruby:hash:set:push:value' },
@@ -409,6 +410,49 @@ describe('describeRubyViolation in a hash', () => {
         expect(pushedUnder(chain('cSetStr', ':y'))).toMatch(/^@h\[":y"\] = …: /);
         // `@h[:"a b"] = 1`.
         expect(pushedUnder(chain('cSetFirst', ':a b'))).toMatch(/^@h\[:"a b"\] = …: /);
+    });
+
+    describe('the blocks that add the value first (#4930)', () => {
+        const chainOf = (setComment, key) => {
+            const pushed = hashPushKey('pushKey', { keys: KEYS, key, comment: 'cPushKey' });
+            const { setFirst, deleteKey } = sprite.blocks._blocks;
+            return {
+                ...sprite,
+                comments: { ...sprite.comments, cSetStr: { text: '@ruby:hash:set:str' } },
+                blocks: blocksOf({
+                    ...pushed,
+                    setFirst: { ...setFirst, opcode: 'data_addtolist', comment: setComment },
+                    deleteValue: { ...setFirst, id: 'deleteValue', parent: 'setFirst', comment: 'cDeleteValue' },
+                    deleteKey: { ...deleteKey, parent: 'deleteValue' },
+                    pushKey: { ...pushed.pushKey, parent: 'deleteKey' },
+                }),
+            };
+        };
+        const full = (blockId, name) => ({
+            checkId: 'C8',
+            message: 'listLimit',
+            opcode: 'data_addtolist',
+            blockId,
+            values: { operation: 'add', length: 200000, limit: 200000, name },
+        });
+
+        test('takes the kind of the key from the marker of the first block', () => {
+            const words = (target) =>
+                rubyRuntimeWarningText(describeRubyViolation(full('pushKey', KEYS.name), { target, stage }), enIntl);
+            expect(words(chainOf('cSetStr', ':y'))).toMatch(/^@h\[":y"\] = …: /);
+            expect(words(chainOf('cSetFirst', ':a b'))).toMatch(/^@h\[:"a b"\] = …: /);
+        });
+
+        test('tells nothing for the value, nor for the delete of a key not in the hash', () => {
+            const target = chainOf('cSetFirst', ':y');
+            expect(describeRubyViolation(full('setFirst', VALUES.name), { target, stage })).toBeNull();
+            const remove = {
+                ...readEvent('deleteValue'),
+                opcode: 'data_deleteoflist',
+                values: { kind: 'list', operation: 'delete', index: 0, length: 1, name: VALUES.name },
+            };
+            expect(describeRubyViolation(remove, { target, stage })).toBeNull();
+        });
     });
 
     test('keeps the words of an array that is not a hash', () => {

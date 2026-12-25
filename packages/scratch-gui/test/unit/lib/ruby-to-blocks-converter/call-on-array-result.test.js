@@ -1,0 +1,271 @@
+// === Smalruby: This file is Smalruby-specific (a call on the array that another call gives) ===
+/**
+ * `@a.sort` / `@h.keys` give an array, which is one text ("3 8") when the blocks run. `@a.sort.length` was the
+ * number of its letters, `@a.sort[1]` one letter, `@a.sort.include?("1")` true for "10", and `@a.sort.reverse`
+ * turned the letters over, all with no error (issue #4931). `reverse` is now the one of an array; the others
+ * are errors that tell what to write instead, and what they tell to write works.
+ */
+import VM from '@smalruby/scratch-vm/src/virtual-machine';
+import { createIntl } from 'react-intl';
+import { targetCodeToBlocks } from '../../../../src/lib/ruby-to-blocks-converter';
+import en from '../../../../src/locales/en';
+import ja from '../../../../src/locales/ja';
+import jaHira from '../../../../src/locales/ja-Hira';
+import {
+    makeConverter,
+    makeSpriteTarget,
+    rubyToBlocksToRuby,
+    setupRubyGenerator,
+} from '../../helpers/ruby-roundtrip-helper';
+
+// jsdom has no performance.mark / measure (scratch-vm calls them when it loads)
+if (typeof performance.mark !== 'function') performance.mark = () => {};
+if (typeof performance.measure !== 'function') performance.measure = () => {};
+
+// The VM comes from the source, not from `dist/`. Its uuid is published as ES modules, which jest does not read here.
+jest.mock('../../../../../scratch-vm/node_modules/uuid/dist/index.js', () => ({ v1: () => 'run', v4: () => 'id' }));
+
+const LOCALES = { en: ['en', en], ja: ['ja', ja], 'ja-Hira': ['ja', jaHira] };
+const inFlag = (lines) => `when_flag_clicked do\n${lines.map((line) => `  ${line}`).join('\n')}\nend`;
+
+const errorsOf = async (lines, locale = 'ja') => {
+    const { target, runtime } = makeSpriteTarget();
+    const converter = makeConverter(target, runtime, { version: '2' });
+    const [name, messages] = LOCALES[locale];
+    const intl = createIntl({
+        locale: name,
+        messages,
+        onError: (error) => {
+            throw error;
+        },
+    });
+    converter.setTranslatorFunction(intl.formatMessage);
+    await converter.targetCodeToBlocks(target, inFlag(lines));
+    return converter.errors;
+};
+
+const ARRAY = 'X = [30, 1, 10]';
+const HASH = 'X = {"a" => 1, "b" => 10}';
+const TEXT = 'X = "ab cd"';
+const instead = (example) => `代わりに ${example} と書きます。`;
+const each = (array) => `要素を順に見るときは、${array}.each do |x| と書きます。`;
+const item = (array) =>
+    `取り出せるのは ${array}.first と ${array}.last です。ほかの要素も見るときは、${array}.each do |x| と書きます。`;
+const value = (array, call) => `配列の要素を 1 つ取り出して使います（例: ${array}.first.${call}）。`;
+
+// `X` is the name of the variable.
+const CASES = [
+    [ARRAY, 'X.sort.length', instead('X.length')],
+    [ARRAY, 'X.reverse.length', instead('X.length')],
+    [ARRAY, '(X.sort).length', instead('X.length')],
+    [ARRAY, 'X.sort.reverse.length', instead('X.length')],
+    [HASH, 'X.keys.length', instead('X.length')],
+    [HASH, 'X.values.length', instead('X.length')],
+    [HASH, 'X.keys.sort.length', instead('X.length')],
+    [TEXT, 'X.lines.length', each('X.lines')],
+    [ARRAY, 'X.sort[0]', instead('X.sort.first')],
+    [HASH, 'X.keys[-1]', instead('X.keys.last')],
+    [ARRAY, 'X.sort[1]', item('X.sort')],
+    [HASH, 'X.values[@i]', item('X.values')],
+    [TEXT, 'X.lines[1]', item('X.lines')],
+    [ARRAY, 'X.sort.include?(1)', instead('X.include?(1)')],
+    [HASH, 'X.keys.include?("a")', instead('X.key?("a")')],
+    [HASH, 'X.keys.sort.include?(:a)', instead('X.key?(:a)')],
+    [HASH, 'X.keys.include?(1)', each('X.keys')],
+    // `include?(nil)` and `key?(nil)` are errors
+    [ARRAY, 'X.sort.include?(nil)', each('X.sort')],
+    [HASH, 'X.keys.include?(nil)', each('X.keys')],
+    [HASH, 'X.values.include?(1)', each('X.values')],
+    [TEXT, 'X.lines.sort.include?("ab")', each('X.lines.sort')],
+    [ARRAY, 'X.sort.to_i', value('X.sort', 'to_i')],
+    [HASH, 'X.keys.upcase', value('X.keys', 'upcase')],
+    [HASH, 'X.keys.gsub("a", "b")', value('X.keys', 'gsub("a", "b")')],
+    [HASH, 'X.keys.delete("a")', each('X.keys')],
+    [
+        ARRAY,
+        'X.sort.keys',
+        'keys と values はハッシュで使います。配列の要素を順に見るときは X.sort.each do |x| を使います。',
+    ],
+];
+const casesOf = (cases) =>
+    ['@v', '$v', 'v'].flatMap((name) => cases.map((texts) => texts.map((text) => text.replace(/X/g, name))));
+
+describe('a call on the array that another call gives (issue #4931)', () => {
+    test.each(casesOf(CASES))('after %s, %s is an error', async (setting, call, hint) => {
+        for (const line of [`say(${call})`, `@x = ${call}`]) {
+            expect(await errorsOf([setting, line])).toEqual([
+                expect.objectContaining({
+                    row: 2,
+                    text: `「${line}」はスモウルビーでは使えません。\n${hint}`,
+                }),
+            ]);
+        }
+    });
+
+    // `@b` is the text of the array: `@b.length` would be the number of its letters
+    test.each(['@b', '$b', 'b'])('for %s set to an array result, its own `length` is not told', async (name) => {
+        for (const call of ['length', 'include?(1)', 'reverse.length']) {
+            const errors = await errorsOf(['@a = [1, 2]', `${name} = @a.sort`, `say(${name}.sort.${call})`]);
+            const array = call === 'reverse.length' ? `${name}.sort.reverse` : `${name}.sort`;
+            expect(errors.map(({ text }) => text.split('\n')[1])).toEqual([each(array)]);
+        }
+    });
+
+    test('for an argument and the value of a method', async () => {
+        const hintOf = async (value) => {
+            const { target, runtime } = makeSpriteTarget();
+            const converter = makeConverter(target, runtime, { version: '2' });
+            converter.setTranslatorFunction(createIntl({ locale: 'ja', messages: ja }).formatMessage);
+            await converter.targetCodeToBlocks(target, `def foo(x)\n  say(${value}.sort.length)\nend`);
+            return converter.errors.map(({ text }) => text.split('\n')[1]);
+        };
+        expect(await hintOf('x')).toEqual([instead('x.length')]);
+        expect(await hintOf('bar')).toEqual([each('bar.sort')]);
+    });
+
+    test('it is told in a condition too, not as a condition that is not a boolean', async () => {
+        for (const [call, hint] of [
+            ['@a.sort.include?(1)', instead('@a.include?(1)')],
+            ['@a.sort.length > 1', instead('@a.length')],
+        ]) {
+            const [{ text }] = await errorsOf(['@a = [1, 2]', `say(1) if ${call}`]);
+            expect(text).toBe(`「say(1) if ${call}」はスモウルビーでは使えません。\n${hint}`);
+        }
+    });
+
+    // Every message is in the three languages: with no message, `onError` throws.
+    test.each(Object.keys(LOCALES))('the words in %s have the values filled in', async (locale) => {
+        for (const [setting, call] of CASES) {
+            const [{ text }] = await errorsOf(
+                [setting, `say(${call})`].map((s) => s.replace(/X/g, '@v')),
+                locale,
+            );
+            expect(text).not.toContain('命令がまちがっています');
+            expect(text).not.toMatch(/\{ ?[A-Z]+ ?\}/);
+        }
+    });
+
+    test('a symbol for an array still tells to write `.to_s`', async () => {
+        const [{ text }] = await errorsOf(['@a = ["a"]', 'say(@a.sort.include?(:a))']);
+        expect(text).toContain('@a.sort.include?(:a.to_s)');
+    });
+
+    test('a typing error still tells to check the spelling', async () => {
+        const [{ text }] = await errorsOf(['@a = [1]', 'say(@a.sort.lenght)']);
+        expect(text).toContain('つづりを確認するか');
+    });
+
+    // These give one value or a string, or work with the text of the array.
+    test.each([
+        '@s.reverse.length',
+        '@s.upcase[0]',
+        '"abc".reverse.include?("a")',
+        '@a.join(",").length',
+        '@a.first.length',
+        '@a.sort.first.length',
+        '@h.keys.first.upcase',
+        '@a.sort.empty?',
+        '@a.sort.reverse',
+        '@h.keys.reverse.join(",")',
+        '@s.lines.reverse.first',
+    ])('%s still comes back as written', async (call) => {
+        const { target, runtime } = makeSpriteTarget();
+        setupRubyGenerator();
+        const converter = makeConverter(target, runtime, { version: '2' });
+        const code = inFlag(['@a = [1, 2]', '@h = {"a" => 1}', '@s = "abc"', `say(${call})`]);
+        expect((await rubyToBlocksToRuby(converter, target, code)).trim()).toBe(code);
+    });
+});
+
+describe('when the blocks run', () => {
+    const costume = {
+        name: 'costume1',
+        assetId: 'cd21514d0531fdffb22204e0ec5ed84a',
+        md5ext: 'cd21514d0531fdffb22204e0ec5ed84a.svg',
+        dataFormat: 'svg',
+        rotationCenterX: 0,
+        rotationCenterY: 0,
+    };
+    const targetJson = (isStage, name) => ({
+        isStage,
+        name,
+        variables: {},
+        lists: {},
+        broadcasts: {},
+        blocks: {},
+        comments: {},
+        costumes: [costume],
+        sounds: [],
+        currentCostume: 0,
+        volume: 100,
+        layerOrder: isStage ? 0 : 1,
+    });
+    let vm;
+
+    afterEach(() => {
+        vm.stopAll();
+        vm.runtime.quit();
+    });
+
+    test('reverse of an array result, and what the errors tell to write, give the values of Ruby', async () => {
+        vm = new VM();
+        await vm.loadProject({
+            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
+            monitors: [],
+            extensions: [],
+            meta: { semver: '3.0.0' },
+        });
+        const sprite = vm.runtime.targets.find((t) => !t.isStage);
+        vm.setEditingTarget(sprite.id);
+        const expected = [
+            ['@a.sort.reverse.join(",")', '30,10,1'],
+            ['@a.sort.reverse.first', '30'],
+            ['@h.keys.reverse.join(",")', 'cd,ab'],
+            ['@h.values.reverse.first', '10'],
+            ['@s.lines.reverse.first', 'cd'],
+            ['@a.length', 3],
+            ['@h.length', 2],
+            ['@a.sort.first', '1'],
+            ['@h.keys.last', 'cd'],
+            ['@a.include?(3)', false],
+            ['@a.include?(10)', true],
+            ['@h.key?("ab")', true],
+            ['@h.key?("a")', false],
+            ['@a.sort.last.to_i', 30],
+            ['@h.keys.first.upcase', 'AB'],
+            ['@o.keys.reverse.join(",")', 'a,b'],
+            ['@o.values.reverse.first', '2'],
+            ['@o.keys.first', 'b'],
+            ['@o.values.last', '2'],
+            ['@o.values.max', '2'],
+        ];
+        const lines = [
+            '@a = [30, 1, 10]',
+            '@h = {"ab" => 1, "cd" => 10}',
+            '@s = "ab\\ncd"',
+            // The text of these keys and values is "ba" and "12", which cannot be split
+            '@o = {"b" => 1, "a" => 2}',
+            ...expected.map(([call], i) => `@r${i} = ${call}`),
+            '@each = ""',
+            '@a.sort.each do |x|',
+            '  @each = @each + x + ","',
+            'end',
+            '@o.keys.each do |x|',
+            '  @each = @each + x + ","',
+            'end',
+        ];
+        const converter = await targetCodeToBlocks(vm, sprite, inFlag(lines), null, { version: '2' });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+        vm.start();
+        vm.greenFlag();
+        for (let i = 0; i < 20; i++) vm.runtime._step();
+
+        const valueOf = (name) => {
+            const result = sprite.lookupVariableByNameAndType(name, '').value;
+            return typeof result === 'string' ? result.trim() : result;
+        };
+        expect(expected.map(([call], i) => [call, valueOf(`r${i}`)])).toEqual(expected);
+        expect(valueOf('each')).toBe('1,10,30,b,a,');
+    }, 20000);
+});

@@ -237,8 +237,8 @@ describe('assignedOutsideCode', () => {
     });
 });
 
-// The blocks and the lists are the ones the converter makes (issue #4905).
-describe('a hash of the stage read in another sprite', () => {
+// The blocks, the variables and the lists are the ones the converter makes (issues #4905, #4913).
+describe('a variable, an array or a hash of the stage read in another sprite', () => {
     const targetJson = (name, isStage = false) => ({
         isStage,
         name,
@@ -341,6 +341,32 @@ describe('a hash of the stage read in another sprite', () => {
             expect(toldIn(flag('@x = $h[:a]'))).toEqual([]);
         },
     );
+
+    // `@score` of another sprite is not `$score`: the wave tells that `@` and `$` are mixed up (issue #4913).
+    test.each([
+        ['@score = 1', '$score = 1', 'say($score)', '$score'],
+        ['@l = [1]', '$l = [1]', 'say($l[0])', '$l'],
+        ['@l.push(1)', '$l.push(1)', 'say($l[0])', '$l'],
+        ['@l = [1]', '$l = [1]', 'say($_l_list_[0])', '$_l_list_'],
+    ])(
+        'is told when another sprite has only `%s`, not when the stage has `%s` too: `%s`',
+        async (own, shared, read, name) => {
+            await apply(vm, 'Writer', flag(own));
+            expect(toldIn(flag(read))).toEqual([name]);
+
+            await apply(vm, 'Stage', flag(shared));
+            expect(toldIn(flag(read))).toEqual([]);
+        },
+    );
+
+    test.each([
+        ['$score = 1', 'say($score)'],
+        ['$l = [1]', 'say($l[0])'],
+        ['$l = [1]', 'say($_l_list_[0])'],
+    ])('is not told when another sprite has `%s`: `%s`', async (write, read) => {
+        await apply(vm, 'Writer', flag(write));
+        expect(toldIn(flag(read))).toEqual([]);
+    });
 
     test('a variable and an array of the stage are read as before', async () => {
         await apply(vm, 'Stage', flag('$l = [1, 2]\n  $m = 5\n  $n += 1'));

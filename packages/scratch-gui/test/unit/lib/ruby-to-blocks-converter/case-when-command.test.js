@@ -17,6 +17,8 @@ const convert = async (code) => {
 };
 
 const wrongInstruction = (source) => `"${source}" is the wrong instruction.`;
+// Ruby can run it, so it is not called wrong: the message tells what to write instead (issue #4922).
+const cannotBeUsed = (source) => `"${source}" cannot be used in Smalruby.`;
 
 describe('RubyToBlocksConverter/a command in case / when', () => {
     test.each([
@@ -70,12 +72,12 @@ describe('RubyToBlocksConverter/a command in case / when', () => {
         ['the first when', 'case @b\nwhen 1, 2\n  say(1)\nend', 1, 'when 1, 2'],
         ['a later when', 'case @b\nwhen 1\n  say(1)\nwhen (@a = 2), 3\n  say(2)\nend', 3, 'when (@a = 2), 3'],
         ['a later when with values', 'case @b\nwhen 1\n  say(1)\nwhen 2, 3\n  say(2)\nend', 3, 'when 2, 3'],
-    ])('more than one value in %s is the wrong instruction', async (_name, code, row, source) => {
+    ])('more than one value in %s is an error', async (_name, code, row, source) => {
         const { ok, errors } = await convert(code);
         expect(ok).toBe(false);
         expect(errors).toHaveLength(1);
         expect(errors[0].row).toBe(row);
-        expect(errors[0].text).toContain(wrongInstruction(source));
+        expect(errors[0].text).toContain(cannotBeUsed(source));
     });
 
     test.each([['case (@a = "abc")'], ['case move(1)']])('`%s` is the wrong instruction', async (caseLine) => {

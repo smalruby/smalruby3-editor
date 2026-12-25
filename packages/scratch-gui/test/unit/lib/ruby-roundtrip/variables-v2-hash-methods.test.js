@@ -175,7 +175,7 @@ describe('Ruby Roundtrip: V2 hash methods (#1652)', () => {
         await expectRoundTrip(makeConverter(target, runtime, { version: '2' }), target, code);
     });
 
-    // `each` of a hash of the stage takes the key and the value too: `do |k|` is the wrong instruction on
+    // `each` of a hash of the stage takes the key and the value too: `do |k|` is an error on
     // its line, not `each` of an empty list named `h` (issue #1911).
     test('each of a hash of the stage, read in a sprite, takes the key and the value', async () => {
         const stage = runtime.getTargetForStage();
@@ -185,7 +185,7 @@ describe('Ruby Roundtrip: V2 hash methods (#1652)', () => {
 
         expect(await converter.targetCodeToBlocks(target, inFlag(['$h.each do |k|', '  say(k)', 'end']))).toBe(false);
         expect(converter.errors.map((e) => e.row)).toEqual([1]);
-        expect(converter.errors[0].text).toContain('"$h.each do |k|..." is the wrong instruction.');
+        expect(converter.errors[0].text).toContain('"$h.each do |k|..." cannot be used in Smalruby.');
         await expectRoundTrip(
             makeConverter(target, runtime, { version: '2' }),
             target,
@@ -256,11 +256,11 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
         ['@h = {a: 1}', '@h.delete!(:a)'],
         ['h = {a: 1}', 'h.delete(:a)'],
         ['$h = {a: 1}', '$h.delete(:a)'],
-    ])('%s then %s is a wrong instruction on its line, not a silent delete("")', async (hash, line) => {
+    ])('%s then %s is an error on its line, not a silent delete("")', async (hash, line) => {
         const error = await rubyToBlocksToRuby(converter, target, inFlag([hash, line])).catch((e) => e);
         expect(error).toBeInstanceOf(Error);
         expect(error.message).toMatch(/"row":2/);
-        expect(error.message).toMatch(/is the wrong instruction/);
+        expect(error.message).toMatch(/cannot be used in Smalruby/);
         expect(error.message).not.toMatch(/to_s/);
     });
 
@@ -275,11 +275,11 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
         ['@h = {a: 1}', '@h.delete!("a")'],
         ['h = {a: 1}', 'h.delete("a")'],
         ['$h = {a: 1}', '$h.delete("a")'],
-    ])('%s then %s is a wrong instruction on its line, not a delete of a string', async (hash, line) => {
+    ])('%s then %s is an error on its line, not a delete of a string', async (hash, line) => {
         const error = await rubyToBlocksToRuby(converter, target, inFlag([hash, line])).catch((e) => e);
         expect(error).toBeInstanceOf(Error);
         expect(error.message).toMatch(/"row":2/);
-        expect(error.message).toMatch(/is the wrong instruction/);
+        expect(error.message).toMatch(/cannot be used in Smalruby/);
     });
 
     test.each([
@@ -303,15 +303,12 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
         },
     );
 
-    test.each(['$h', '@h'])(
-        'delete of %s, a hash that only the project has, is a wrong instruction',
-        async (name) => {
-            await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
-            await expect(rubyToBlocksToRuby(converter, target, inFlag([`${name}.delete("a")`]))).rejects.toThrow(
-                /is the wrong instruction/,
-            );
-        },
-    );
+    test.each(['$h', '@h'])('delete of %s, a hash that only the project has, is an error', async (name) => {
+        await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+        await expect(rubyToBlocksToRuby(converter, target, inFlag([`${name}.delete("a")`]))).rejects.toThrow(
+            /cannot be used in Smalruby/,
+        );
+    });
 
     test('a symbol given to delete of a string still tells to write .to_s', async () => {
         const lines = ['@s = "abc"', '@s.delete(:a)'];

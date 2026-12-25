@@ -1,6 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (v2 hash and array methods that have no block) ===
 /**
- * A method that a hash or an array has no block for is a wrong instruction on its line: it became a
+ * A method that a hash or an array has no block for is an error on its line: it became a
  * block of a string or of an empty list, which ran and did nothing without saying so (issue #4782).
  */
 import {
@@ -22,11 +22,11 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
         converter = makeConverter(target, runtime, { version: '2' });
     });
 
-    const expectWrongInstruction = async (lines, row = lines.length) => {
+    const expectNoBlock = async (lines, row = lines.length) => {
         const error = await rubyToBlocksToRuby(converter, target, inFlag(lines)).catch((e) => e);
         expect(error).toBeInstanceOf(Error);
         expect(error.message).toMatch(new RegExp(`"row":${row},`));
-        expect(error.message).toMatch(/is the wrong instruction/);
+        expect(error.message).toMatch(/cannot be used in Smalruby/);
     };
 
     const NAMES = ['@x', '$x', 'x'];
@@ -90,39 +90,36 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
     const casesOf = (lines) => NAMES.flatMap((name) => lines.map((line) => [name, line.replace(/X/g, name)]));
 
     test.each(casesOf([...HASH_LINES, ...HASH_KEY_LINES, ...NUMBER_LINES]))(
-        'a hash %s: %s is a wrong instruction',
+        'a hash %s: %s is an error',
         async (name, line) => {
-            await expectWrongInstruction([`${name} = {a: 1}`, line]);
+            await expectNoBlock([`${name} = {a: 1}`, line]);
         },
     );
 
-    test.each(casesOf([...ARRAY_LINES, ...NUMBER_LINES]))(
-        'an array %s: %s is a wrong instruction',
-        async (name, line) => {
-            await expectWrongInstruction([`${name} = [1, 2]`, line]);
-        },
-    );
+    test.each(casesOf([...ARRAY_LINES, ...NUMBER_LINES]))('an array %s: %s is an error', async (name, line) => {
+        await expectNoBlock([`${name} = [1, 2]`, line]);
+    });
 
     test('an empty hash with only a method of a list is still a hash', async () => {
-        await expectWrongInstruction(['@h = {}', '@h.push(1)']);
-        await expectWrongInstruction(['@h = {}', '@h[@k] = 1']);
+        await expectNoBlock(['@h = {}', '@h.push(1)']);
+        await expectNoBlock(['@h = {}', '@h[@k] = 1']);
     });
 
     test('the key of `each` cannot read the hash', async () => {
-        await expectWrongInstruction(['@h = {a: 1}', '@h.each do |k, v|', '  say(@h[k])', 'end'], 3);
+        await expectNoBlock(['@h = {a: 1}', '@h.each do |k, v|', '  say(@h[k])', 'end'], 3);
     });
 
     // The wrong line made the name a list, and a right line before it was told to write `@x[:b.to_s]`.
     test.each(casesOf(['X[@k] = 1', 'X[0] = 1', 'X.push(1)']))(
         'the wrong line of a hash %s is %s, not the lines with a symbol before it',
         async (name, line) => {
-            await expectWrongInstruction([`${name} = {a: 1}`, `${name}[:b] = 2`, `say(${name}[:a])`, line]);
+            await expectNoBlock([`${name} = {a: 1}`, `${name}[:b] = 2`, `say(${name}[:a])`, line]);
         },
     );
 
     test('the parameter of a method that gets an array is an array', async () => {
         const code = ['def foo(a)', '  a.delete(1)', 'end', '', inFlag(['@a = [1, 2]', 'foo(@a)'])].join('\n');
-        await expect(rubyToBlocksToRuby(converter, target, code)).rejects.toThrow(/is the wrong instruction/);
+        await expect(rubyToBlocksToRuby(converter, target, code)).rejects.toThrow(/cannot be used in Smalruby/);
     });
 
     describe('what is in the project', () => {
@@ -130,18 +127,18 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
             expectRoundTrip(makeConverter(stage, runtime, { version: '2' }), stage, inFlag(lines));
 
         test.each(['$x.clear', '$x.push(1)', '$x.first', '$x.upcase', 'say($x[@k])', '$x[0] = 1'])(
-            '%s of a hash that the stage sets is a wrong instruction',
+            '%s of a hash that the stage sets is an error',
             async (line) => {
                 await convertStage(['$x = {a: 1}']);
-                await expectWrongInstruction([line]);
+                await expectNoBlock([line]);
             },
         );
 
         test.each(['$x.delete(1)', '$x.upcase', 'say($x.keys)'])(
-            '%s of an array that the stage sets is a wrong instruction',
+            '%s of an array that the stage sets is an error',
             async (line) => {
                 await convertStage(['$x = [1, 2]']);
-                await expectWrongInstruction([line]);
+                await expectNoBlock([line]);
             },
         );
 

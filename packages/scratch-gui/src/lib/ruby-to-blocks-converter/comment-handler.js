@@ -24,7 +24,7 @@ const WRITTEN_BY_PREVIOUS_MARKERS = [
     /^@ruby:hash:literal:values$/,
     /^@ruby:hash:literal:key:/,
     /^@ruby:hash:literal:value$/,
-    /^@ruby:hash:set:push:/,
+    /^@ruby:hash:set:(?:delete|push):/,
     /^@ruby:return:[^:]+:initialize$/,
 ];
 

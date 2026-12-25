@@ -2,6 +2,7 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { whenError } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import ControlFlowDef from './control-flow-def';
 
@@ -158,14 +159,14 @@ const ControlFlowHandlers = {
     },
 
     /**
-     * The error of a wrong instruction on the head of `case` / `when`: from `case` / `when` to the end
+     * The head of `case` / `when` to quote in an error: from `case` / `when` to the end
      * of its values (`when (@a = "abc")`, `when 1, 2`). A value over more lines is put on one line
      * before the usual truncation, so the message does not stop at `when (`.
      * @param {object} lineNode - The CaseNode or the WhenNode.
      * @param {object} lastNode - The last node of the head (the subject, the last value of `when`).
-     * @returns {RubyToBlocksConverterError} The error.
+     * @returns {string} The head on one line.
      */
-    _caseHeadError(lineNode, lastNode) {
+    _caseHeadSource(lineNode, lastNode) {
         const start = this._byteOffsetToCharOffset(lineNode.location.startOffset);
         const end = this._byteOffsetToCharOffset(lastNode.location.startOffset + lastNode.location.length);
         const head = this._context.sourceCode
@@ -173,10 +174,40 @@ const ControlFlowHandlers = {
             .replace(/\s*\n\s*/g, ' ')
             .replace(/\(\s+/g, '(')
             .replace(/\s+\)/g, ')');
+        return this._truncateSource(head);
+    },
+
+    /**
+     * The error of a wrong instruction on the head of `case` / `when`.
+     * @param {object} lineNode - The CaseNode or the WhenNode.
+     * @param {object} lastNode - The last node of the head (see `_caseHeadSource`).
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _caseHeadError(lineNode, lastNode) {
         return new RubyToBlocksConverterError(
             lineNode,
-            this._translator(converterMessages.wrongInstruction, { SOURCE: this._truncateSource(head) }),
+            this._translator(converterMessages.wrongInstruction, {
+                SOURCE: this._caseHeadSource(lineNode, lastNode),
+            }),
         );
+    },
+
+    /**
+     * Reject a value of `when` that no block can hold but is right in Ruby: `nil`, an array, a range
+     * (issue #4922). A symbol has its block (issue #4908). A command (`when (@a = 1)`) is left to
+     * `_rejectNonValueInCase`.
+     * @param {*} value - The value.
+     * @param {object} whenNode - The WhenNode.
+     * @param {object} valueNode - The node of the value.
+     * @param {object} subjectNode - The node of the value of `case`.
+     */
+    _rejectWhenValueWithoutBlock(value, whenNode, valueNode, subjectNode) {
+        // `(1..5)` too
+        const isRange = this._isRubyBlock(value) && nodeTypeName(value.node) === 'RangeNode';
+        if (this._isPrimitive(value) && value.type === 'sym') return;
+        if (!isRange && (!this._isPrimitive(value) || this._isNumber(value) || this._isString(value))) return;
+        const source = this._caseHeadSource(whenNode, valueNode);
+        throw whenError(this, whenNode, source, subjectNode, isRange ? null : value);
     },
 
     /**
@@ -244,9 +275,10 @@ const ControlFlowHandlers = {
 
             const whenNode = whenNodes[index];
             if (whenNode.conditions.length !== 1) {
-                // More than one value in `when` has no block. It is the error of a wrong instruction:
+                // More than one value in `when` has no block. It is an error:
                 // returning null here dropped a later `when` and the code after it silently (#1818).
-                throw this._caseHeadError(whenNode, whenNode.conditions[whenNode.conditions.length - 1]);
+                const lastNode = whenNode.conditions[whenNode.conditions.length - 1];
+                throw whenError(this, whenNode, this._caseHeadSource(whenNode, lastNode), subjectNode);
             }
 
             // Re-process subject for each 'when' to avoid reusing the same block
@@ -259,6 +291,7 @@ const ControlFlowHandlers = {
             const rhResult = this._visitAsValue(conditionNode);
             const rhSplit = this._splitPreBlocksAndValue(rhResult);
             const currentRh = rhSplit.value;
+            this._rejectWhenValueWithoutBlock(currentRh, whenNode, conditionNode, subjectNode);
             this._rejectNonValueInCase(currentRh, whenNode, conditionNode);
             preBlocks.push(...rhSplit.preBlocks);
 

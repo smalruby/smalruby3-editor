@@ -1,7 +1,14 @@
 // === Smalruby: This file is Smalruby-specific (Hash/list helper functions for variable converter) ===
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
-import { nodeTypeName } from './node-walk';
+import {
+    arrayCallError,
+    hashCallError,
+    isHashOfProject,
+    isSetToAnotherValue,
+    mayBeHash,
+    variableReadBy,
+} from './form-without-block-errors';
 
 /**
  * Convert a data_variable block to data_listcontents for list operations.
@@ -270,7 +277,10 @@ export const convertHashGet = function (converter, receiver, keyArg) {
 
 /**
  * Convert a hash bracket write (upsert): $a[:key] = value.
- * Generates delete+push pattern (4 blocks).
+ * Generates 4 blocks: add the value, delete the old value and its key, add the key. The value is added first,
+ * because it can read the same hash (as `$a[:n] = $a[:n] + 1`): its old value must still be there (issue #4930).
+ * The new value stays at the end of the values list, so the index of the old pair does not change. When the
+ * key is new, the index is 0 and the deletes do nothing.
  * @param {object} converter - The converter instance.
  * @param {object} receiver - The receiver block (data_variable).
  * @param {*} keyArg - The key argument (symbol or string).
@@ -323,88 +333,40 @@ export const convertHashSet = function (converter, receiver, keyArg, valueArg) {
         valueItem = valueArg;
     }
 
-    // Block 1: delete from values list
-    const deleteValuesBlock = converter._changeBlock(receiver, 'data_deleteoflist', 'statement');
-    delete deleteValuesBlock.fields.VARIABLE;
-    deleteValuesBlock.fields.LIST = {
-        name: 'LIST',
-        id: valuesList.id,
-        value: valuesList.name,
-        variableType: valuesList.type,
-    };
-    const numBlock1 = converter._createBlock('data_itemnumoflist', 'value', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
+    const listFieldOf = (list) => ({
+        LIST: { name: 'LIST', id: list.id, value: list.name, variableType: list.type },
     });
-    converter._addTextInput(numBlock1, 'ITEM', keyStr, 'thing');
-    converter._addNumberInput(deleteValuesBlock, 'INDEX', 'math_integer', numBlock1, 1);
+
+    // Block 1: add the value to the values list
+    const pushValueBlock = converter._changeBlock(receiver, 'data_addtolist', 'statement');
+    delete pushValueBlock.fields.VARIABLE;
+    Object.assign(pushValueBlock.fields, listFieldOf(valuesList));
+    converter._addTextInput(pushValueBlock, 'ITEM', converter._numberToText(valueItem), 'thing');
 
     // Include @ruby:lvar prefix for local variables
     if (variable.scope === 'local') {
         commentMarker = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex},${commentMarker}`;
     }
-    deleteValuesBlock.comment = converter._createComment(commentMarker, deleteValuesBlock.id);
+    pushValueBlock.comment = converter._createComment(commentMarker, pushValueBlock.id);
 
-    // Block 2: delete from keys list
-    const deleteKeysBlock = converter._createBlock('data_deleteoflist', 'statement', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
-    });
-    const numBlock2 = converter._createBlock('data_itemnumoflist', 'value', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
-    });
-    converter._addTextInput(numBlock2, 'ITEM', keyStr, 'thing');
-    converter._addNumberInput(deleteKeysBlock, 'INDEX', 'math_integer', numBlock2, 1);
-    deleteKeysBlock.comment = converter._createComment('@ruby:hash:set:delete:key', deleteKeysBlock.id);
+    // Blocks 2 and 3: delete the old value, then its key
+    const deleteOldItem = (list, marker) => {
+        const deleteBlock = converter._createBlock('data_deleteoflist', 'statement', { fields: listFieldOf(list) });
+        const numBlock = converter._createBlock('data_itemnumoflist', 'value', { fields: listFieldOf(keysList) });
+        converter._addTextInput(numBlock, 'ITEM', keyStr, 'thing');
+        converter._addNumberInput(deleteBlock, 'INDEX', 'math_integer', numBlock, 1);
+        deleteBlock.comment = converter._createComment(marker, deleteBlock.id);
+        return deleteBlock;
+    };
+    const deleteValueBlock = deleteOldItem(valuesList, '@ruby:hash:set:delete:value');
+    const deleteKeyBlock = deleteOldItem(keysList, '@ruby:hash:set:delete:key');
 
-    // Block 3: push key
-    const pushKeyBlock = converter._createBlock('data_addtolist', 'statement', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
-    });
+    // Block 4: add the key to the keys list
+    const pushKeyBlock = converter._createBlock('data_addtolist', 'statement', { fields: listFieldOf(keysList) });
     converter._addTextInput(pushKeyBlock, 'ITEM', keyStr, 'thing');
     pushKeyBlock.comment = converter._createComment('@ruby:hash:set:push:key', pushKeyBlock.id);
 
-    // Block 4: push value
-    const pushValueBlock = converter._createBlock('data_addtolist', 'statement', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: valuesList.id,
-                value: valuesList.name,
-                variableType: valuesList.type,
-            },
-        },
-    });
-    converter._addTextInput(pushValueBlock, 'ITEM', converter._numberToText(valueItem), 'thing');
-    pushValueBlock.comment = converter._createComment('@ruby:hash:set:push:value', pushValueBlock.id);
-
-    return converter._linkBlocks([deleteValuesBlock, deleteKeysBlock, pushKeyBlock, pushValueBlock]);
+    return converter._linkBlocks([pushValueBlock, deleteValueBlock, deleteKeyBlock, pushKeyBlock]);
 };
 
 /**
@@ -464,33 +426,15 @@ export const hashListsOfReceiver = function (converter, receiver, assumeHash = f
     };
 };
 
-const SCOPE_OF_READ_NODE_TYPE = {
-    GlobalVariableReadNode: 'global',
-    InstanceVariableReadNode: 'instance',
-    LocalVariableReadNode: 'local',
-};
-
 /**
- * The variable that the receiver of the call being converted reads. It is taken from the code, not from the
- * block: `@h` and `@_h_list_` may be the same list in the blocks, and are two names in Ruby (issue #1622).
+ * The variable that the receiver of the call being converted reads (see `variableReadBy`).
  * @param {object} converter - The converter instance.
  * @returns {?{name: string, originalName: string, scope: string}} The variable, or null for another receiver.
  */
 const variableReadByReceiver = function (converter) {
-    let node = converter._context.currentNode && converter._context.currentNode.receiver;
-    while (nodeTypeName(node) === 'ParenthesesNode') {
-        const statements = converter._parenthesesStatements(node);
-        if (statements.length !== 1) return null;
-        node = statements[0];
-    }
-    const scope = SCOPE_OF_READ_NODE_TYPE[nodeTypeName(node)];
-    if (!scope) return null;
-    const rubyName = String(node.name);
-    return { name: scope === 'local' ? rubyName : rubyName.slice(1), originalName: rubyName, scope };
+    const node = converter._context.currentNode;
+    return variableReadBy(converter, node && node.receiver);
 };
-
-// A name that is also set to another value, or that is a block parameter too (`do |h|`): the line may be right.
-const isSetToAnotherValue = (use) => use.scalar || use.symbol || use.notSymbol;
 
 /**
  * Whether the receiver of the call being converted is a hash, for the errors of the methods that a hash has
@@ -513,14 +457,7 @@ const isHashReceiver = function (converter, receiver) {
         // Only methods of a list are used on the name (`$h.clear`): what the project has tells what it is.
         if (use.list && variable.scope !== 'local') {
             const { name, scope } = variable;
-            return (
-                !converter._ownerHasVariable(scope, name, null) &&
-                converter._ownerHasVariable(
-                    scope,
-                    converter._hashKeysListName(variable.originalName).replace(/^[$@]/, ''),
-                    Variable.LIST_TYPE,
-                )
-            );
+            return !converter._ownerHasVariable(scope, name, null) && isHashOfProject(converter, variable);
         }
     }
     return !isKnownStringReceiver(converter, receiver) && Boolean(hashListsOfReceiver(converter, receiver));
@@ -585,9 +522,11 @@ const isArrayReceiver = function (converter) {
  * @param {object} receiver - The receiver block.
  */
 export const rejectHashReceiver = function (converter, receiver) {
-    if (isHashReceiver(converter, receiver)) {
-        throw converter._wrongInstructionError(converter._context.currentNode);
-    }
+    if (!isHashReceiver(converter, receiver)) return;
+    // A receiver that is not a variable in the code is the getter of `attr_accessor` (`foo` is `@foo`)
+    const read = variableReadByReceiver(converter);
+    const name = read ? read.originalName : rubyNameOfVariable(hashListsOfReceiver(converter, receiver).variable);
+    throw hashCallError(converter, converter._context.currentNode, name);
 };
 
 /**
@@ -596,8 +535,27 @@ export const rejectHashReceiver = function (converter, receiver) {
  */
 export const rejectArrayReceiver = function (converter) {
     if (isArrayReceiver(converter)) {
-        throw converter._wrongInstructionError(converter._context.currentNode);
+        const { originalName } = variableReadByReceiver(converter);
+        throw arrayCallError(converter, converter._context.currentNode, originalName);
     }
+};
+
+// The methods that only a hash has, whose argument is a key: a symbol or a string
+const HASH_KEY_METHODS = new Set(['fetch', 'has_key?', 'member?', 'store']);
+
+/**
+ * Reject a call that could not be converted when its receiver may be a hash and it has a symbol as an argument,
+ * or a string that is a key. The error of a symbol tells to write `.to_s`, which does not make a method of a
+ * hash work (`@h.fetch(:a.to_s)`), and the spelling of `@h.fetch("a")` is right. `mayBeHash` is enough, as the
+ * call is an error anyway and Ruby takes no symbol for a method of a string (issue #4909).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ * @param {boolean} hasSymbol - Whether an argument is a symbol.
+ */
+export const rejectKeyGivenToHash = function (converter, node, hasSymbol) {
+    if (!hasSymbol && !HASH_KEY_METHODS.has(node.name)) return;
+    const variable = variableReadBy(converter, node.receiver);
+    if (mayBeHash(converter, variable)) throw hashCallError(converter, node, variable.originalName);
 };
 
 /**

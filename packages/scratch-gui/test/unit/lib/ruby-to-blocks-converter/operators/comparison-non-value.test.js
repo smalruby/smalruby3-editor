@@ -1,6 +1,6 @@
 // A value that no block can hold (`nil`, an array, a hash, `self`, a regular expression, a constant) in a
-// comparison was lost: `@s == nil` came back as `@s == 0` without an error. It is now the error of a
-// wrong instruction on the line, on either side and for every operator (issue #4739).
+// comparison was lost: `@s == nil` came back as `@s == 0` without an error. It is now an error on the line,
+// on either side and for every operator (issue #4739), which tells that Smalruby cannot use it (issue #4909).
 import RubyToBlocksConverter from '../../../../../src/lib/ruby-to-blocks-converter';
 import {
     expectRoundTrip,
@@ -24,24 +24,25 @@ const expectError = async (code, text) => {
 };
 
 const wrongInstruction = (source) => `"${source}" is the wrong instruction.`;
+const cannotBeUsed = (source) => `"${source}" cannot be used in Smalruby.`;
 
 const OPERATORS = ['==', '!=', '>', '<', '>=', '<='];
 const NON_VALUES = ['nil', '(nil)', 'self', '[]', '[1]', '[1, 2]', '{a: 1}', '/a/', 'Integer'];
 
 describe('RubyToBlocksConverter/Operators/a comparison with a value that no block can hold', () => {
     describe.each(OPERATORS)('%s', (operator) => {
-        test.each(NON_VALUES)('with %s is the wrong instruction', async (value) => {
+        test.each(NON_VALUES)('with %s is an error', async (value) => {
             for (const code of [`say(@s ${operator} ${value})`, `say(${value} ${operator} @s)`]) {
-                await expectError(code, wrongInstruction(code));
+                await expectError(code, cannotBeUsed(code));
             }
         });
     });
 
     // The symbol is not what is wrong, so the error does not tell to write `:a.to_s`.
     describe.each(['==', '!='])('a symbol %s', (operator) => {
-        test.each(NON_VALUES)('%s is the wrong instruction', async (value) => {
+        test.each(NON_VALUES)('%s is an error', async (value) => {
             for (const code of [`say(:a ${operator} ${value})`, `say(${value} ${operator} :a)`]) {
-                await expectError(code, wrongInstruction(code));
+                await expectError(code, cannotBeUsed(code));
             }
         });
     });
@@ -62,17 +63,17 @@ describe('RubyToBlocksConverter/Operators/a comparison with a value that no bloc
             ['while COND\n  say(1)\nend'],
             ['if @x == 1 && COND\n  say(1)\nend'],
             ['if !(COND)\n  say(1)\nend'],
-        ])('%j is the wrong instruction', async (code) => {
+        ])('%j is an error', async (code) => {
             for (const condition of [`@s ${operator} nil`, `[1] ${operator} @s`]) {
-                await expectError(code.replace('COND', condition), wrongInstruction(condition));
+                await expectError(code.replace('COND', condition), cannotBeUsed(condition));
             }
         });
 
         test.each([['say(1) if COND'], ['wait until COND'], ['say(COND ? 1 : 2)'], ['say(COND && @x == 1)']])(
-            '%s is the wrong instruction',
+            '%s is an error',
             async (code) => {
                 const line = code.replace('COND', `@s ${operator} nil`);
-                await expectError(line, wrongInstruction(line));
+                await expectError(line, cannotBeUsed(line));
             },
         );
     });

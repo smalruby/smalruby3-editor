@@ -297,49 +297,28 @@ describe('RubyToBlocksConverter/Variables/HashSyntax', () => {
     });
 
     describe('$a - hash write (upsert) with symbol key', () => {
-        test('$a[:name] = "Bob" generates delete+push pattern', async () => {
+        test('$a[:name] = "Bob" adds the value before it deletes the old pair (#4930)', async () => {
             const code = '$a = {name: "Alice"}\n$a[:name] = "Bob"';
             const res = await converter.targetCodeToBlocks(target, code);
             expect(converter.errors).toHaveLength(0);
             expect(res).toBeTruthy();
 
-            const blockIds = Object.keys(converter.blocks);
-            const blocks = blockIds.map((id) => converter.blocks[id]);
-
-            // Should have 2 delete blocks and 2 push blocks (+ literal blocks)
-            const deleteBlocks = blocks.filter((b) => b.opcode === 'data_deleteoflist');
-            expect(deleteBlocks).toHaveLength(2);
-
-            // First delete should have @ruby:hash:set:sym comment
-            const setBlock = deleteBlocks.find((b) => {
-                const c = converter._context.comments[b.comment];
-                return c && c.text === '@ruby:hash:set:sym';
-            });
-            expect(setBlock).toBeTruthy();
-
-            // Second delete should have @ruby:hash:set:delete:key comment
-            const deleteKeyBlock = deleteBlocks.find((b) => {
-                const c = converter._context.comments[b.comment];
-                return c && c.text === '@ruby:hash:set:delete:key';
-            });
-            expect(deleteKeyBlock).toBeTruthy();
-
-            // Push key and push value blocks
-            const addBlocks = blocks.filter((b) => b.opcode === 'data_addtolist');
-            const pushKeyBlock = addBlocks.find((b) => {
-                const c = converter._context.comments[b.comment];
-                return c && c.text === '@ruby:hash:set:push:key';
-            });
-            expect(pushKeyBlock).toBeTruthy();
-
-            const pushValueBlock = addBlocks.find((b) => {
-                const c = converter._context.comments[b.comment];
-                return c && c.text === '@ruby:hash:set:push:value';
-            });
-            expect(pushValueBlock).toBeTruthy();
+            const markerOf = (b) => (b.comment ? converter._context.comments[b.comment].text : null);
+            let block = Object.values(converter.blocks).find((b) => markerOf(b) === '@ruby:hash:set:sym');
+            const chain = [];
+            while (block) {
+                chain.push([block.opcode, block.fields.LIST.value, markerOf(block)]);
+                block = converter.blocks[block.next];
+            }
+            expect(chain).toEqual([
+                ['data_addtolist', '_hash_a_values_', '@ruby:hash:set:sym'],
+                ['data_deleteoflist', '_hash_a_values_', '@ruby:hash:set:delete:value'],
+                ['data_deleteoflist', '_hash_a_keys_', '@ruby:hash:set:delete:key'],
+                ['data_addtolist', '_hash_a_keys_', '@ruby:hash:set:push:key'],
+            ]);
         });
 
-        test('$a["foo"] = "baz" generates delete+push with string key', async () => {
+        test('$a["foo"] = "baz" marks a string key', async () => {
             const code = '$a = {"foo" => "bar"}\n$a["foo"] = "baz"';
             const res = await converter.targetCodeToBlocks(target, code);
             expect(converter.errors).toHaveLength(0);

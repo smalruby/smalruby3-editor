@@ -1426,7 +1426,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
         '"{SOURCE}" cannot add a list to a list.\nTo add an item to a list, add the items one by one with push (e.g. {SUGGESTION}).',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
-        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. {COPY} = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
         '"{ SOURCE }" could not be converted to a block.\nCheck the spelling or use a supported value.',
     'gui.smalruby3.rubyToBlocksConverter.variableAndListSameName':
@@ -1453,6 +1453,60 @@ export default {
         'A string (text) has no block for "{ METHOD }".\nUse it on a list, or write it with other blocks.',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
+    'gui.smalruby3.rubyToBlocksConverter.hashDelete':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThere is no way to delete only one key of a hash. To delete all of them, write { EMPTY }.',
+    'gui.smalruby3.rubyToBlocksConverter.hashClear':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo delete everything in a hash, write { EMPTY }.',
+    'gui.smalruby3.rubyToBlocksConverter.hashAdd':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo add a key and a value to a hash, write it like { NAME }[:b] = 2.',
+    'gui.smalruby3.rubyToBlocksConverter.hashFind':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo check whether a hash has a key, write it like { NAME }.key?(:a).',
+    'gui.smalruby3.rubyToBlocksConverter.hashItems':
+        '"{ SOURCE }" cannot be used in Smalruby.\nUse it on only the keys or only the values of a hash (e.g. { NAME }.keys.{ CALL } or { NAME }.values.{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.hashValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one value out of the hash and use it on that (e.g. { NAME }[:a].{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyRead':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThe key in [ ] can only be one written directly, like :a or "a" (e.g. { NAME }[:a]).\nTo look at all of them in order, use { NAME }.each do |k, v| (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyWrite':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThe key in [ ] can only be one written directly, like :a or "a" (e.g. { NAME }[:a] = 1).',
+    'gui.smalruby3.rubyToBlocksConverter.hashOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat a hash can use is { NAME }[:a], { NAME }[:a] = 1, { NAME }.keys, { NAME }.values, { NAME }.length, { NAME }.empty?, { NAME }.key?(:a) and { NAME }.each do |k, v|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat can be taken out is { ARRAY }.first and { ARRAY }.last. To look at the other items too, use { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order, use { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one item out of the array and use it on that (e.g. { ARRAY }.first.{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThere is no way to delete an item of an array by its value. To delete one by its number, write it like { NAME }.delete_at(0).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one item out of the array and use it on that (e.g. { NAME }[0].{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayKeys':
+        '"{ SOURCE }" cannot be used in Smalruby.\nkeys and values are for a hash. To look at the items of an array in order, use { NAME }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.compareNil':
+        '"{ SOURCE }" cannot be used in Smalruby.\nNothing can be compared with nil. To check whether it is empty, first write { NAME } = "", and compare it with "", like { NAME } { OPERATOR } "".',
+    'gui.smalruby3.rubyToBlocksConverter.compareWhole':
+        '"{ SOURCE }" cannot be used in Smalruby.\nA whole array or hash cannot be compared. Compare what is in it one by one (e.g. @a[0] == 1 or @h[:a] == 1), or check whether it is empty (e.g. @a.empty? or @h.empty?).',
+    'gui.smalruby3.rubyToBlocksConverter.compareOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nOnly numbers, strings, variables and expressions can be compared (e.g. @x == 1).',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWrite { EXAMPLE } instead.',
+    'gui.smalruby3.rubyToBlocksConverter.hashEach':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at all of a hash in order, write { NAME }.each do |k, v| (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo delete one item, write { DELETE }. To use the item, first put { READ } in a variable.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayAddOneByOne':
+        '"{ SOURCE }" cannot be used in Smalruby.\nAdd the items to an array one by one (e.g. { EXAMPLE }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayEachIndex':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order with their numbers, write { NAME }.length.times do |i|. The item is { NAME }[i], and the numbers start from 0.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat an array can use is { NAME }[0], { NAME }[0] = 1, { NAME }.length, { NAME }.push(1), { NAME }.insert(0, 1), { NAME }.delete_at(0), { NAME }.clear, { NAME }.empty?, { NAME }.include?(1), { NAME }.index(1), { NAME }.first, { NAME }.last, { NAME }.max, { NAME }.min, { NAME }.sort, { NAME }.reverse, { NAME }.join(",") and { NAME }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the keys and the values in order, write { NAME }.each do |k, v| (k is the key and v is the value).\nTo make an array of them, first write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v|.',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '"{ SOURCE }" cannot be used in Smalruby.\n{ ASSIGN } does not make an array.\nInstead, write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v| to put them in the array (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.whenValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nOnly one number, string, variable or expression can be written in when. For other cases, use if and elsif (e.g. if { NAME } == 1 || { NAME } == 2).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
@@ -2310,6 +2364,9 @@ export default {
         '"{name}" is an array, so "+" and "+=" cannot add an element to it. Add the elements one by one with "を追加する" (e.g. {example}).',
     'gui.rubyTab.dnclVariableAndArrayError':
         '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
+    'gui.rubyTab.dnclWholeArrayError':
+        'A whole array cannot be calculated or compared. Use its elements one by one, like A[i].',
+    'gui.rubyTab.dnclElementCalculateError': 'To change the value of an element, write it like {example}.',
     'gui.rubyTab.dnclMultipleAssignmentError':
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

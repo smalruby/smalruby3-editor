@@ -1,7 +1,7 @@
-// A value that the `==` block cannot hold (a symbol, `nil`, an array, a hash, `self`) as the value of
+// A value that the `==` block cannot hold (`nil`, an array, a hash, `self`) as the value of
 // `when` came back as a bare `when`, and as the subject of `case` it was compared as `0` or `""` when the
-// blocks ran. A `case` without a subject stopped with "Cannot set properties of null". All are now the
-// error of a wrong instruction on the line of `case` / `when` (issue #1878).
+// blocks ran. A `case` without a subject stopped with "Cannot set properties of null". All are now an
+// error on the line of `case` / `when` (issue #1878). For `when`, it tells what a `when` can hold (issue #4922).
 import dedent from 'dedent';
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
 import { readBlocks } from '../../helpers/block-notation';
@@ -19,18 +19,22 @@ const convert = async (code) => {
 };
 
 const wrongInstruction = (source) => `"${source}" is the wrong instruction.`;
+// Ruby can run it, so it is not called wrong: the message tells what to write instead (issue #4922).
+const cannotBeUsed = (source) => `"${source}" cannot be used in Smalruby.`;
 
-const expectWrongInstruction = async (code, row, source) => {
+const expectError = async (code, row, text) => {
     const { ok, errors } = await convert(code);
     expect(ok).toBe(false);
     expect(errors).toHaveLength(1);
     expect(errors[0].row).toBe(row);
-    expect(errors[0].text).toContain(wrongInstruction(source));
+    expect(errors[0].text).toContain(text);
 };
+
+const expectWrongInstruction = (code, row, source) => expectError(code, row, wrongInstruction(source));
 
 describe('RubyToBlocksConverter/values of case / when that are not values of a block', () => {
     test.each([['when nil'], ['when [1, 2]'], ['when {a: 1}'], ['when self']])(
-        '`%s` is the wrong instruction',
+        '`%s` cannot be used',
         async (whenLine) => {
             const code = dedent`
                 case @b
@@ -38,7 +42,7 @@ describe('RubyToBlocksConverter/values of case / when that are not values of a b
                   say(1)
                 end
             `;
-            await expectWrongInstruction(code, 1, whenLine);
+            await expectError(code, 1, cannotBeUsed(whenLine));
         },
     );
 
@@ -51,7 +55,7 @@ describe('RubyToBlocksConverter/values of case / when that are not values of a b
               say(2)
             end
         `;
-        await expectWrongInstruction(code, 3, 'when nil');
+        await expectError(code, 3, cannotBeUsed('when nil'));
     });
 
     test.each([['case nil'], ['case [1]'], ['case self']])('`%s` is the wrong instruction', async (caseLine) => {

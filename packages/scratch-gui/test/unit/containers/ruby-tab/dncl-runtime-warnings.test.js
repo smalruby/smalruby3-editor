@@ -157,6 +157,28 @@ describe('DnclRuntimeWarnings', () => {
         warnings.dispose();
     });
 
+    // The comments (the markers of the conversion) are on the sprite only, not on its clones.
+    test('tells a text index on a clone as C2, as on its sprite', () => {
+        const { converter, ruby, runtime, sourceMap, told, warnings } = setup();
+        const original = runtime.getTargetById('sprite');
+        original.isOriginal = true;
+        const clone = { id: 'clone', isOriginal: false, blocks: original.blocks, comments: {} };
+        clone.sprite = { clones: [original, clone] };
+        runtime.getTargetById = (id) => (id === 'clone' ? clone : original);
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+        runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            opcode: 'operator_add',
+            blockId: 'plus',
+            targetId: 'clone',
+            values: { operation: 'add', left: 'x', right: 1, notNumber: ['left'], result: '1' },
+        });
+        warnings.flush();
+        expect(told).toEqual([expect.objectContaining({ key: 'C2:line:4', line: 4 })]);
+        warnings.dispose();
+    });
+
     test('counts from 1 with the setting of the indexes from 1 (D8)', () => {
         const japanese = `# すべての配列の添字は 1 から始まる。\n${PROGRAM}`;
         const { converter, ruby, sourceMap, told, violate, warnings } = setup({ japanese });
