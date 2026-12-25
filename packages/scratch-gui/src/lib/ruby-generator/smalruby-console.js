@@ -124,8 +124,8 @@ export default function (Generator) {
     };
 
     Generator.smalrubyConsole_chart = function (block) {
-        const method = CHART_METHODS[Generator.getFieldValue(block, 'CHART')] || CHART_METHODS.line;
-        return `console.${method}(${chartList(block)})\n`;
+        const chartMethod = CHART_METHODS[Generator.getFieldValue(block, 'CHART')] || CHART_METHODS.line;
+        return `console.${chartMethod}(${chartList(block)})\n`;
     };
 
     return Generator;
