@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { reflectionOrdinalMark, reflectionThumbLabels } from '../../lib/classroom-reflection.js';
 import StudentReflectionSlide from './student-reflection-slide.jsx';
@@ -80,6 +80,21 @@ const isKeyboardFocus = (element) => {
 };
 
 /**
+ * 小さな画像が列の見える範囲からはみ出していれば、全部見えるところまで列だけを横に動かす（#4859）。
+ * scrollIntoView は、列が画面の外にあるとモーダルやページまで縦に動かすので使わない。
+ * @param {Element} strip - 小さな画像の列
+ * @param {Element} thumb - 見せる小さな画像
+ */
+const revealInStrip = (strip, thumb) => {
+    // 端に残す余白（フォーカスの枠の分）は、Tab で着いたときと同じ CSS の scroll-padding を使う
+    const room = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
+    const view = strip.getBoundingClientRect();
+    const box = thumb.getBoundingClientRect();
+    if (box.left < view.left) strip.scrollLeft -= view.left + room - box.left;
+    else if (box.right > view.right) strip.scrollLeft += box.right - (view.right - room);
+};
+
+/**
  * 生徒の「ふりかえり」（EPIC #3811・#3816）。課題の一覧の［▶ ふりかえり］から開き、自分の作品（ステージの画像と
  * プログラムの画像）を第 1 時から 1 枚ずつ見る。［前へ］［次へ］と、下の全部の時間の小さな画像で移る。
  * 未提出の回は「未提出」と出すだけ（画像も開くボタンも出さない）。自分の作品だけで、見るだけ（文を書く欄は無い）。
@@ -118,6 +133,13 @@ const StudentReflection = ({
     useEffect(() => {
         if (onIndexChange) onIndexChange(safeIndex);
     }, [safeIndex, onIndexChange]);
+    // 回が多いと小さな画像の列が横にスクロールする。［次へ ▶］や矢印のキーで移っても、いまの回の画像（青い枠）を見せる（#4859）。
+    // 列は読みこみのあとに出るので、回の数が決まったときにも合わせる。
+    const stripRef = useRef(null);
+    useLayoutEffect(() => {
+        const thumb = stripRef.current && stripRef.current.querySelector('[aria-current="true"]');
+        if (thumb) revealInStrip(stripRef.current, thumb);
+    }, [safeIndex, count]);
     // 1 枚の中身は移るたびに作り直すので、押したスプライトの札・［全部見る］にあったフォーカスは札ごと消える。
     // 読みなおすと消える［もう一度］も同じ。画面に戻して、続けて左右の矢印のキーで移れるようにする。
     useKeepFocusInside(() => screenRef.current);
@@ -229,7 +251,7 @@ const StudentReflection = ({
                                 id="gui.classroom.reflection.prev"
                             />
                         </StudentTextLink>
-                        <ol className={styles.strip} data-testid="reflection-strip">
+                        <ol className={styles.strip} data-testid="reflection-strip" ref={stripRef}>
                             {slides.map((s, i) => {
                                 const position = positionLabelOf(thumbLabels[i], intl);
                                 const thumbText = intl.formatMessage(messages.thumb, { position, name: s.name });

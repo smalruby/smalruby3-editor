@@ -371,6 +371,59 @@ describe('StudentReflection (#3816)', () => {
         expect(thumb.scrollIntoView).toHaveBeenCalledTimes(times);
     });
 
+    // 列（strip）の見える範囲は左右 100〜300。小さな画像は 60px ずつ並び、scrollLeft の分だけ左へずれる
+    describe('the strip follows the shown lesson (#4859)', () => {
+        const manySlides = Array.from({ length: 12 }, (_, i) => ({ ...slides[0], classroomId: `many-${i}` }));
+        const scrolled = [];
+        let left = 0;
+
+        beforeEach(() => {
+            left = 0;
+            scrolled.length = 0;
+            jest.spyOn(Element.prototype, 'scrollLeft', 'get').mockImplementation(() => left);
+            jest.spyOn(Element.prototype, 'scrollLeft', 'set').mockImplementation(function (value) {
+                left = value;
+                scrolled.push(this.dataset.testid);
+            });
+            jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                const thumb = /^reflection-thumb-(\d+)$/.exec(this.dataset.testid || '');
+                const start = thumb ? 100 + Number(thumb[1]) * 60 - left : 100;
+                return { left: start, right: start + (thumb ? 60 : 200), top: 0, bottom: 0, width: 0, height: 0 };
+            });
+        });
+
+        afterEach(() => jest.restoreAllMocks());
+
+        test('Next moves only the strip, and only when the small image is not fully seen', () => {
+            renderScreen({ slides: manySlides });
+            const next = screen.getByTestId('reflection-next');
+            fireEvent.click(next);
+            fireEvent.click(next);
+            expect(scrolled).toEqual([]);
+            // 4 枚目は 280〜340 なので、右端の 300 に合わせて 40 だけ動く
+            fireEvent.click(next);
+            expect(left).toBe(40);
+            expect(scrolled).toEqual(['reflection-strip']);
+        });
+
+        test('Previous and the arrow keys move the strip back', () => {
+            renderScreen({ slides: manySlides, initialIndex: 11 });
+            left = 520;
+            fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowLeft' });
+            fireEvent.click(screen.getByTestId('reflection-prev'));
+            expect(left).toBe(520);
+            fireEvent.keyDown(screen.getByTestId('student-reflection'), { key: 'ArrowLeft' });
+            expect(left).toBe(480);
+            fireEvent.click(screen.getByTestId('reflection-prev'));
+            expect(left).toBe(420);
+        });
+
+        test('opening at a later lesson shows its small image (the screen made again, #4271)', () => {
+            renderScreen({ slides: manySlides, initialIndex: 11 });
+            expect(left).toBe(520);
+        });
+    });
+
     test('moving by a button keeps the focus on the button', () => {
         renderScreen();
         screen.getByTestId('reflection-next').focus();
