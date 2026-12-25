@@ -266,3 +266,12 @@
 .dialog.narrow .card-desc {
     font-size: $font-size-xsmall;
 }
+
+/* 縦向きのスマホ（「このまま使う」を押したあと）。横に並べると主ボタンの文字が折れるので、PC と同じく縦に積む。
+   縦向きはいちばん広い機種で 440px ほど、横向きはいちばん狭くて 568px なので、横向きには当たらない */
+@media (max-width: 500px) {
+    .dialog.narrow .buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

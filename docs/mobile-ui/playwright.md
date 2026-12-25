@@ -159,6 +159,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | data-testid                  | 要素 | 役割                     |
 | ---------------------------- | ---- | ------------------------ |
 | `mobile-orientation-gate`    | div  | 縦持ち警告オーバーレイ   |
+| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（縦持ちのまま使う） |
 
 ### 3.8 MobilePaintToolbarToggle (`mobile-paint-toolbar-toggle.jsx`)
 
@@ -341,6 +342,7 @@ ui-ux.md §4 「設計原則」に違反していないかをチェック:
 - [ ] **iPad portrait で横スクロールが出ない**: `document.documentElement.scrollWidth <= window.innerWidth`
 - [ ] **iPad landscape で menu-bar が圧縮される**: `getComputedStyle(menuBar).height` が 40px 程度
 - [ ] **縦持ち時にオーバーレイが出る**: 390×844 で `mobile-orientation-gate` が visible
+- [ ] **「このまま使う」のあとも縦持ちで使える**: 案内バーが画面をふさがず、ウェルカムが開く (`test/integration/mobile-portrait.test.js` が確かめる)
 - [ ] **ドロワーの主要メニューが揃っている**: `mobile-drawer-new` `-save` `-classroom` `-mesh` の visibility
 - [ ] **新規追加要素には data-testid がある**: 該当 PR の diff を grep
 - [ ] **新規追加 CSS は upstream ファイルではマーカーで囲まれている**: `git diff` で `=== Smalruby:` の有無

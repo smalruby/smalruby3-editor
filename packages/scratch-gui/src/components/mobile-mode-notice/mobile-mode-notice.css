@@ -101,3 +101,29 @@
     /* icon--close.svg は暗色線画なので白背景バー上で反転して白くする。 */
     filter: brightness(0) invert(1);
 }
+
+/*
+ * 縦向きのスマホ（いちばん広い機種で 440px ほど。横向きはいちばん狭くて 568px）では、
+ * 1 列に並べると文の幅が残らず 1 字ずつ折れる。文と × を上の段、ボタンを下の段に分ける。
+ */
+@media (max-width: 500px) {
+    .notice {
+        flex-wrap: wrap;
+    }
+
+    .body {
+        /* × の幅（32px）と間（0.5rem）を残して、上の段をいっぱいに使う */
+        flex-basis: calc(100% - 32px - 0.5rem);
+    }
+
+    .close-button {
+        order: 1;
+    }
+
+    .actions {
+        order: 2;
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+}
