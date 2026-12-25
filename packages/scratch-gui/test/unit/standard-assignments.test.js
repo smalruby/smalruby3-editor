@@ -880,8 +880,9 @@ describe('standard assignments (assignments/)', () => {
                     expect(index.units.map((u) => u.name)).toContain(n.unit);
                     // リンクは 1 つ（link）か、教科書会社ごとの表（textbooks）のどちらか
                     expect(Boolean(n.link)).toBe(!n.textbooks);
-                    const links = n.textbooks ? n.textbooks.map((t) => t.link) : [n.link];
-                    expect(links.length).toBeGreaterThan(0);
+                    // 教科書の表はリンクを持たない（会社・教科書名・章・ページだけ）
+                    const links = n.textbooks ? [] : [n.link];
+                    expect(links.length + (n.textbooks || []).length).toBeGreaterThan(0);
                     links.forEach((l) => expect(l.href).toMatch(/^https:\/\//));
                     // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
                     [
@@ -890,7 +891,7 @@ describe('standard assignments (assignments/)', () => {
                         n.text,
                         n.short,
                         ...links.map((l) => l.text),
-                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.topic]),
+                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.book, t.chapter, t.pages]),
                     ].forEach((v) => {
                         expect(typeof v).toBe('string');
                         expect(v.trim()).not.toBe('');
@@ -937,21 +938,21 @@ describe('standard assignments (assignments/)', () => {
                 const TEXTBOOKS = [
                     [
                         '開隆堂出版',
-                        'チャットアプリを制作しよう',
-                        'やってみよう！プログラミング',
-                        'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+                        '技術・家庭 技術分野 テクノロジーに希望をのせて',
+                        'D 情報の技術 2-1 双方向性のあるコンテンツのプログラミングによる問題解決',
+                        'p.248〜263',
                     ],
                     [
                         '教育図書',
-                        'PTAバザーの案内マップ',
-                        'D編のプログラム',
-                        'https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html',
+                        '新 技術・家庭 技術分野 明日を創造する',
+                        'D編 情報の技術 2章 技術を生かそう①',
+                        'p.194〜219',
                     ],
                     [
                         '東京書籍',
-                        '学校図書館問い合わせチャットシステム',
-                        '双方向性のあるコンテンツの資料',
-                        'https://tsho.jp/07j/gi/m/',
+                        '新編 新しい技術・家庭 技術分野 未来を創るTechnology',
+                        '4編2章 双方向性のあるコンテンツのプログラミングによる問題解決',
+                        'p.220〜237',
                     ],
                 ];
                 const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
@@ -960,13 +961,28 @@ describe('standard assignments (assignments/)', () => {
                 test('the chat unit lists the three textbooks in one table, in the same form', () => {
                     const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
                     expect(box).toContain('<b>教科書とあわせて使う</b>');
-                    expect(box).toContain('次の教科書の題材は、この単元と同じスモウルビーで進められます。');
-                    const rows = [
-                        ...box.matchAll(
-                            /<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td><td><a href="([^"]*)" target="_blank" rel="noopener">([^<]*)</g,
-                        ),
-                    ].map(([, publisher, topic, href, text]) => [publisher, topic, text, href]);
+                    expect(box).toContain(
+                        'この単元と同じ「双方向性のあるコンテンツのプログラミング」を扱っています。',
+                    );
+                    const ROW =
+                        /<tr><th scope="row">(.*?)<span>(.*?)<\/span><\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g;
+                    const rows = [...box.matchAll(ROW)].map(([, ...cells]) => cells);
                     expect(rows).toEqual(TEXTBOOKS);
+                });
+
+                // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
+                test('no page links to the publishers', () => {
+                    const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
+                    expect(box).not.toMatch(/<a |https?:/);
+                    const pages = [
+                        readPage('chat', TEACHER_PAGE),
+                        readPage('sensor-control', TEACHER_PAGE),
+                        readPage('jhs', 'index.html'),
+                        JSON.stringify(site),
+                    ];
+                    pages.forEach((text) => {
+                        expect(text).not.toMatch(/tsho\.jp|tokyo-shoseki|kairyudo|kyoiku-tosho/);
+                    });
                 });
 
                 test('the table is only on the page of the chat unit', () => {
@@ -988,7 +1004,7 @@ describe('standard assignments (assignments/)', () => {
 
                 test('the student entrance of the chat unit does not show the textbooks', () => {
                     const html = fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8');
-                    TEXTBOOKS.forEach(([, , , href]) => expect(html).not.toContain(href));
+                    TEXTBOOKS.forEach(([publisher]) => expect(html).not.toContain(publisher));
                 });
             });
         });
