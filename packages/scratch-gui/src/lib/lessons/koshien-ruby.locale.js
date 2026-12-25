@@ -115,7 +115,7 @@ export const ja = {
         '練習ゲームのログに、移動しようとした座標が出るよ。"41:2" のようになっていたら、+ 1 を文字列にしたあとで足していないかを見よう。',
     [`${C}koshien-ruby-l3-split.name`]: '座標を分けよう',
     [`${C}koshien-ruby-l3-split.task`]:
-        'ゴールの座標 "8:9" の x と y を取り出し、x がゴールの x になるまで右へ、y がゴールの y になるまで下へ進んでゴールしよう',
+        'ゴールの座標 "8:9" を split(":") で分けて x と y を取り出し、x がゴールの x になるまで右へ、y がゴールの y になるまで下へ進んでゴールしよう',
     [`${C}koshien-ruby-l3-split.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。until 〜 end は「〜まで繰り返す」だよ。',
     [`${C}koshien-ruby-l3-split.step2`]:
@@ -124,7 +124,8 @@ export const ja = {
         'koshien.goal.split(":")[0] は文字列の "8"。to_i で数の 8 にすると、数の koshien.player_x とくらべられるよ。"8" == 8 は、文字列と数なので同じにならないよ。',
     [`${C}koshien-ruby-l3-split.step4`]:
         'until の条件に、x とゴールの x をくらべる式を書こう。下へ進むほうは y と [1] をくらべるよ。',
-    [`${C}koshien-ruby-l3-split.step5`]: '緑の旗で動かそう。ゴールしたら「できた！」',
+    [`${C}koshien-ruby-l3-split.step5`]:
+        '緑の旗で動かそう。split(":") で分けた x と y を使ってゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-split.debug1`]:
         'koshien.goal[0] だと 1 文字目なので、"10:3" の x が "1" になってしまうよ。split(":") で分けよう。分けた値は変数に入れずに、split(":")[0] のように続けて書こう。変数に入れてから [0] を付けると、2 けたの座標がずれるよ。',
     [`${C}koshien-ruby-l3-split.debug2`]:
@@ -168,7 +169,7 @@ export const ja = {
     'gui.lessons.lesson.koshien-ruby-l5.name': 'リストで道をたどろう',
     [`${C}koshien-ruby-l5-route.name`]: 'リストで道をたどろう',
     [`${C}koshien-ruby-l5-route.task`]:
-        'ゴールまでの最短経路を配列（リスト）$最短経路 に入れよう。最初の座標へ移動して消す、を配列が空になるまでくり返して、ゴールしよう',
+        'ゴールまでの最短経路を配列（リスト）$最短経路 に入れよう。最初の座標 [0] へ移動して消す、を配列が空になるまでくり返して、ゴールしよう',
     [`${C}koshien-ruby-l5-route.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。道を 1 回だけ計算して、配列の最初から順にたどるよ。',
     [`${C}koshien-ruby-l5-route.step2`]:
@@ -205,7 +206,7 @@ export const ja = {
     'gui.lessons.lesson.koshien-ruby-l7.name': '近いアイテムを取りながら',
     [`${C}koshien-ruby-l7-nearest.name`]: '近いアイテムを取りながら',
     [`${C}koshien-ruby-l7-nearest.task`]:
-        '毎ターン、まわりを調べて、見つけた加点アイテムの中で一番近いものへ進もう。アイテムが見つからないときはゴールへ。アイテムを 1 つ以上取ってゴールしよう',
+        '毎ターン、まわりを調べて、見つけた加点アイテムの中で一番近いものへ進もう。アイテムが見つからないときはゴールへ。アイテムを 1 つ以上取ってゴールしよう。\n近さは「x の差」と「y の差」の大きさを abs で求め、足して比べるよ',
     [`${C}koshien-ruby-l7-nearest.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。ブロックのコースのレッスン 7 と同じ考え方を、Ruby で書くよ。',
     [`${C}koshien-ruby-l7-nearest.step2`]:
@@ -217,7 +218,7 @@ export const ja = {
     [`${C}koshien-ruby-l7-nearest.step5`]:
         'koshien.calc_route の src:・dst:・except_cells: で、始点・終点・通らない座標を決めて道を作ろう。$通らない座標 は、loop do の前で clear しておくよ（次のレッスンで使うよ）。',
     [`${C}koshien-ruby-l7-nearest.step6`]:
-        '緑の旗で動かそう。ゴールしたら「できた！」。スコアをレッスン 6 のときと比べてみよう。',
+        '緑の旗で動かそう。abs で近さを比べ、アイテムを 1 つ以上取ってゴールしたら「できた！」。スコアをレッスン 6 のときと比べてみよう。',
     [`${C}koshien-ruby-l7-nearest.debug1`]:
         'アイテムの方へ行かないときは、変数のモニターで $目指す座標 と $一番近い距離 を見よう。モニターは、コードタブの「変数」でチェックを付け、練習ゲームの下の「スプライトと背景を見る」を押すと出るよ。',
     [`${C}koshien-ruby-l7-nearest.debug2`]:
@@ -405,7 +406,7 @@ export const jaHira = {
         'れんしゅうゲームの ログに、いどうしようと した ざひょうが でるよ。"41:2" のように なって いたら、+ 1 を もじれつに した あとで たして いないかを みよう。',
     [`${C}koshien-ruby-l3-split.name`]: 'ざひょうを わけよう',
     [`${C}koshien-ruby-l3-split.task`]:
-        'ゴールの ざひょう "8:9" の x と y を とりだし、x が ゴールの x に なるまで みぎへ、y が ゴールの y に なるまで したへ すすんで ゴールしよう',
+        'ゴールの ざひょう "8:9" を split(":") で わけて x と y を とりだし、x が ゴールの x に なるまで みぎへ、y が ゴールの y に なるまで したへ すすんで ゴールしよう',
     [`${C}koshien-ruby-l3-split.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。until 〜 end は「〜まで くりかえす」だよ。',
     [`${C}koshien-ruby-l3-split.step2`]:
@@ -414,7 +415,8 @@ export const jaHira = {
         'koshien.goal.split(":")[0] は もじれつの "8"。to_i で かずの 8 に すると、かずの koshien.player_x と くらべられるよ。"8" == 8 は、もじれつと かずなので おなじに ならないよ。',
     [`${C}koshien-ruby-l3-split.step4`]:
         'until の じょうけんに、x と ゴールの x を くらべる しきを かこう。したへ すすむ ほうは y と [1] を くらべるよ。',
-    [`${C}koshien-ruby-l3-split.step5`]: 'みどりのはたで うごかそう。ゴールしたら「できた！」',
+    [`${C}koshien-ruby-l3-split.step5`]:
+        'みどりのはたで うごかそう。split(":") で わけた x と y を つかって ゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-split.debug1`]:
         'koshien.goal[0] だと 1 もじめなので、"10:3" の x が "1" に なって しまうよ。split(":") で わけよう。わけた あたいは へんすうに いれずに、split(":")[0] のように つづけて かこう。へんすうに いれてから [0] を つけると、2 けたの ざひょうが ずれるよ。',
     [`${C}koshien-ruby-l3-split.debug2`]:
@@ -457,7 +459,7 @@ export const jaHira = {
     'gui.lessons.lesson.koshien-ruby-l5.name': 'リストで みちを たどろう',
     [`${C}koshien-ruby-l5-route.name`]: 'リストで みちを たどろう',
     [`${C}koshien-ruby-l5-route.task`]:
-        'ゴールまでの さいたんけいろを はいれつ（リスト）$さいたんけいろ に いれよう。さいしょの ざひょうへ いどうして けす、を はいれつが からに なるまで くりかえして、ゴールしよう',
+        'ゴールまでの さいたんけいろを はいれつ（リスト）$さいたんけいろ に いれよう。さいしょの ざひょう [0] へ いどうして けす、を はいれつが からに なるまで くりかえして、ゴールしよう',
     [`${C}koshien-ruby-l5-route.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。みちを 1 かいだけ けいさんして、はいれつの さいしょから じゅんに たどるよ。',
     [`${C}koshien-ruby-l5-route.step2`]:
@@ -493,7 +495,7 @@ export const jaHira = {
     'gui.lessons.lesson.koshien-ruby-l7.name': 'ちかい アイテムを とりながら',
     [`${C}koshien-ruby-l7-nearest.name`]: 'ちかい アイテムを とりながら',
     [`${C}koshien-ruby-l7-nearest.task`]:
-        'まいターン、まわりを しらべて、みつけた かてんアイテムの なかで いちばん ちかい ものへ すすもう。アイテムが みつからない ときは ゴールへ。アイテムを 1 つ いじょう とって ゴールしよう',
+        'まいターン、まわりを しらべて、みつけた かてんアイテムの なかで いちばん ちかい ものへ すすもう。アイテムが みつからない ときは ゴールへ。アイテムを 1 つ いじょう とって ゴールしよう。\nちかさは「x の さ」と「y の さ」の おおきさを abs で もとめ、たして くらべるよ',
     [`${C}koshien-ruby-l7-nearest.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。ブロックの コースの レッスン 7 と おなじ かんがえかたを、Ruby で かくよ。',
     [`${C}koshien-ruby-l7-nearest.step2`]:
@@ -505,7 +507,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l7-nearest.step5`]:
         'koshien.calc_route の src:・dst:・except_cells: で、してん・しゅうてん・とおらない ざひょうを きめて みちを つくろう。$とおらないざひょう は、loop do の まえで clear して おくよ（つぎの レッスンで つかうよ）。',
     [`${C}koshien-ruby-l7-nearest.step6`]:
-        'みどりのはたで うごかそう。ゴールしたら「できた！」。スコアを レッスン 6 の ときと くらべて みよう。',
+        'みどりのはたで うごかそう。abs で ちかさを くらべ、アイテムを 1 つ いじょう とって ゴールしたら「できた！」。スコアを レッスン 6 の ときと くらべて みよう。',
     [`${C}koshien-ruby-l7-nearest.debug1`]:
         'アイテムの ほうへ いかない ときは、へんすうの モニターで $めざすざひょう と $いちばんちかいきょり を みよう。モニターは、コードタブの「へんすう」で チェックを つけ、れんしゅうゲームの したの「スプライトとはいけいをみる」を おすと でるよ。',
     [`${C}koshien-ruby-l7-nearest.debug2`]:
@@ -691,7 +693,7 @@ export const en = {
         'The log shows the position you tried to move to. If it is like "41:2", check that you add 1 before making it text.',
     [`${C}koshien-ruby-l3-split.name`]: 'Split a position',
     [`${C}koshien-ruby-l3-split.task`]:
-        'Take x and y out of the goal "8:9". Go right until your x is the x of the goal, then down until your y is the y of the goal',
+        'Split the goal "8:9" with split(":") to take out x and y. Go right until your x is the x of the goal, then down until your y is the y of the goal',
     [`${C}koshien-ruby-l3-split.step1`]: 'Read the task and the activity diagram. until ... end is "repeat until".',
     [`${C}koshien-ruby-l3-split.step2`]:
         'koshien.goal.split(":") splits the position at ":" into ["8", "9"]. Ruby counts from 0, so x is [0] and y is [1].',
@@ -699,7 +701,8 @@ export const en = {
         'koshien.goal.split(":")[0] is the text "8". to_i makes it the number 8, so you can compare it with the number koshien.player_x. "8" == 8 is not true: one is text, one is a number.',
     [`${C}koshien-ruby-l3-split.step4`]:
         'Write the comparison of your x and the x of the goal in until. Going down compares y and [1].',
-    [`${C}koshien-ruby-l3-split.step5`]: 'Run it with the green flag. Reach the goal and it is done!',
+    [`${C}koshien-ruby-l3-split.step5`]:
+        'Run it with the green flag. Reach the goal with the x and y from split(":") and it is done!',
     [`${C}koshien-ruby-l3-split.debug1`]:
         'koshien.goal[0] is the 1st letter, so x of "10:3" would be "1". Use split(":"), and write [0] right after it, like split(":")[0]. If you put the split value in a variable first, [0] is wrong for a position with 2 digits.',
     [`${C}koshien-ruby-l3-split.debug2`]:
@@ -741,7 +744,7 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l5.name': 'Follow the route in a list',
     [`${C}koshien-ruby-l5-route.name`]: 'Follow the route in a list',
     [`${C}koshien-ruby-l5-route.task`]:
-        'Put the shortest route to the goal in the array (list) $route. Move to the first position and delete it, until the array is empty, to reach the goal',
+        'Put the shortest route to the goal in the array (list) $route. Move to the first position [0] and delete it, until the array is empty, to reach the goal',
     [`${C}koshien-ruby-l5-route.step1`]:
         'Read the task and the activity diagram. You make the route once and follow it from the start of the array.',
     [`${C}koshien-ruby-l5-route.step2`]:
@@ -776,7 +779,7 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l7.name': 'Take the nearest items',
     [`${C}koshien-ruby-l7-nearest.name`]: 'Take the nearest items',
     [`${C}koshien-ruby-l7-nearest.task`]:
-        'Each turn, look around and go to the nearest bonus item you found. If you find none, go to the goal. Take 1 or more items and reach the goal',
+        'Each turn, look around and go to the nearest bonus item you found. If you find none, go to the goal. Take 1 or more items and reach the goal.\nCompare how near they are by adding the sizes of the x and y differences, made with abs',
     [`${C}koshien-ruby-l7-nearest.step1`]:
         'Read the task and the activity diagram. You write the idea of lesson 7 of the blocks course in Ruby.',
     [`${C}koshien-ruby-l7-nearest.step2`]:
@@ -788,7 +791,7 @@ export const en = {
     [`${C}koshien-ruby-l7-nearest.step5`]:
         'Make the route with src:, dst: and except_cells: of koshien.calc_route (start, end, and cells to avoid). Clear $avoid before loop do (you use it in the next lesson).',
     [`${C}koshien-ruby-l7-nearest.step6`]:
-        'Run it with the green flag. Reach the goal and it is done! Compare the score with the one of lesson 6.',
+        'Run it with the green flag. Compare the distances with abs, take 1 or more items, reach the goal, and it is done! Compare the score with the one of lesson 6.',
     [`${C}koshien-ruby-l7-nearest.debug1`]:
         'If you do not go to the items, watch $target and $best in the variable monitors. To see the monitors, tick them in "Variables" of the Code tab and press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-ruby-l7-nearest.debug2`]:
