@@ -35,7 +35,7 @@ const MINUTE_MS = 60 * 1000;
  * 書くのは daemon（単一ライター）なので、worker を起こさずに daemon が行う。
  * `seo-monthly`: 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（#4238）。Issue を作るだけなので worker は要らない。
  * `weekly-x-post`: 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（#4420）。文案は
- * 決まった文で組み立てるので worker は要らない。
+ * 軽い worker（`autopilot-weekly-x-post`）が書き、検査と Issue を作るのは daemon（単一ライター）なので組み込みにする。
  * `recheck`: 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（#4287）。条件を調べるのは Issue ごとの軽い worker
  * （`autopilot-recheck`）だが、Status・🙋・目印のコメントを書くのは daemon（単一ライター）なので組み込みにする。
  */

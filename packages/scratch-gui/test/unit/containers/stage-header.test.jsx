@@ -1,4 +1,4 @@
-import { isRightColumnInUse, isStudentJoined } from '../../../src/containers/stage-header.jsx';
+import { isHeaderAsHighAsTabs, isStudentJoined } from '../../../src/containers/stage-header.jsx';
 import reducer, { setStuduinoModeSettings, setStuduinoStageShown } from '../../../src/reducers/studuino-mode';
 
 describe('stage-header classroom gating (isStudentJoined)', () => {
@@ -26,8 +26,10 @@ describe('stage-header classroom gating (isStudentJoined)', () => {
     });
 });
 
-// The stage header is as high as the tabs while the board or the console fills the right column (#3197).
-describe('stage-header in the right column (isRightColumnInUse)', () => {
+// The stage header of the editor is as high as the tabs on the left (#3197): the right column (the practice
+// board, the practice game of the Koshien or the console) starts at the top of the script area, and the
+// buttons next to the green flag stay where they are when the column shows the stage again (#4040).
+describe('stage-header as high as the tabs (isHeaderAsHighAsTabs)', () => {
     const studuino = {
         mode: 'studuino',
         ports: {},
@@ -48,26 +50,23 @@ describe('stage-header in the right column (isRightColumnInUse)', () => {
     const normal = reducer(undefined, { type: 'anything' });
     const board = reducer(undefined, setStuduinoModeSettings(studuino));
 
-    test('is in use with the practice board of the Studuino mode', () => {
-        expect(isRightColumnInUse(stateOf(board))).toBe(true);
+    test('with the practice board of the Studuino mode', () => {
+        expect(isHeaderAsHighAsTabs(stateOf(board))).toBe(true);
     });
 
-    test('is in use with the console', () => {
-        expect(isRightColumnInUse(stateOf(normal, { consoleVisible: true }))).toBe(true);
-        expect(isRightColumnInUse(stateOf(board, { consoleVisible: true }))).toBe(true);
+    test('with the console', () => {
+        expect(isHeaderAsHighAsTabs(stateOf(normal, { consoleVisible: true }))).toBe(true);
+        expect(isHeaderAsHighAsTabs(stateOf(board, { consoleVisible: true }))).toBe(true);
     });
 
-    test('is not in use while the stage is shown', () => {
-        expect(isRightColumnInUse(stateOf(normal))).toBe(false);
-        expect(isRightColumnInUse(stateOf(reducer(board, setStuduinoStageShown(true))))).toBe(false);
+    test('while the stage is shown, too: the buttons do not move when the column changes (#4040)', () => {
+        expect(isHeaderAsHighAsTabs(stateOf(normal))).toBe(true);
+        expect(isHeaderAsHighAsTabs(stateOf(reducer(board, setStuduinoStageShown(true))))).toBe(true);
+        expect(isHeaderAsHighAsTabs({ scratchGui: { mode: {} } })).toBe(true);
     });
 
-    test('is not in use in the full screen and in the player', () => {
-        expect(isRightColumnInUse(stateOf(board, { isFullScreen: true }))).toBe(false);
-        expect(isRightColumnInUse(stateOf(normal, { consoleVisible: true, isPlayerOnly: true }))).toBe(false);
-    });
-
-    test('is not in use without the state of the console and the Studuino mode', () => {
-        expect(isRightColumnInUse({ scratchGui: { mode: {} } })).toBe(false);
+    test('not in the full screen and in the player', () => {
+        expect(isHeaderAsHighAsTabs(stateOf(board, { isFullScreen: true }))).toBe(false);
+        expect(isHeaderAsHighAsTabs(stateOf(normal, { consoleVisible: true, isPlayerOnly: true }))).toBe(false);
     });
 });
