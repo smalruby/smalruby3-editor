@@ -547,6 +547,83 @@
             "ja": "関数 探す(a):\n    返す a\n探す(1)\nx = 集める(1)\n関数 集める(a):\n    返す a",
             "ruby": "def 探す(a)\n  return a\nend\n探す(1)\nx = 集める(1)\ndef 集める(a)\n  return a\nend",
             "jaLines": [1, 2, 2, 3, 4, 5, 6, 6]
+        },
+        {
+            "title": "1 == 1 の間繰り返す is the endless loop of Ruby",
+            "table": "none",
+            "ja": "1 == 1 の間繰り返す: # c\n    x = 1",
+            "ruby": "loop do # c\n  x = 1\nend",
+            "jaLines": [1, 2, 2]
+        },
+        {
+            "title": "an endless loop with nothing in it",
+            "table": "none",
+            "ja": "1 == 1 の間繰り返す:\nを繰り返す",
+            "ruby": "loop do\nend",
+            "jaLines": [1, 2]
+        },
+        {
+            "title": "an endless loop of the DNCL-like form",
+            "table": "none",
+            "ja": "1 == 1 の間\n  x = 1\nを繰り返す",
+            "ruby": "loop do\n  x = 1\nend",
+            "jaLines": [1, 2, 3]
+        },
+        {
+            "title": "only 1 == 1 is the endless loop",
+            "table": "none",
+            "ja": "1 == 2 の間繰り返す:\n    x = 1",
+            "ruby": "while 1 == 2\n  x = 1\nend",
+            "jaLines": [1, 2, 2]
+        },
+        {
+            "title": "endless loops at the end of a branch, of an endless loop and of a function",
+            "table": "none",
+            "ja": "関数 f():\n    1 == 1 の間繰り返す:\n        もし 真 ならば:\n            1 == 1 の間繰り返す:\n                x = 1",
+            "ruby": "def f()\n  loop do\n    if true\n      loop do\n        x = 1\n      end\n    end\n  end\nend",
+            "jaLines": [1, 2, 3, 4, 5, 5, 5, 5, 5]
+        },
+        {
+            "title": "an endless loop with a statement after it in the same body stays while, so the statement can follow it",
+            "table": "none",
+            "ja": "もし 真 ならば:\n    1 == 1 の間繰り返す:\n        x = 1\n    y = 2",
+            "ruby": "if true\n  while 1 == 1\n    x = 1\n  end\n  y = 2\nend",
+            "jaLines": [1, 2, 3, 3, 4, 4]
+        },
+        {
+            "title": "an endless loop at the end of a counting loop stays while, as the increment follows it",
+            "table": "none",
+            "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    1 == 1 の間繰り返す:\n        x = i",
+            "ruby": "i = 1\nwhile i <= 3\n  while 1 == 1\n    x = i\n  end\n  i += 1\nend",
+            "jaLines": [1, 1, 2, 3, 3, 3, 3]
+        },
+        {
+            "title": "a comment and a function may come after an endless loop",
+            "table": "none",
+            "ja": "1 == 1 の間繰り返す:\n    x = 1\n# c\n関数 f():\n    y = 2",
+            "ruby": "loop do\n  x = 1\nend\n# c\ndef f()\n  y = 2\nend",
+            "jaLines": [1, 2, 2, 3, 4, 5, 5]
+        },
+        {
+            "title": "the endless loop stays while when the program defines a function named loop",
+            "table": "none",
+            "ja": "関数 loop():\n    x = 1\n1 == 1 の間繰り返す:\n    y = 2",
+            "ruby": "def loop()\n  x = 1\nend\nwhile 1 == 1\n  y = 2\nend",
+            "jaLines": [1, 2, 2, 3, 4, 4]
+        },
+        {
+            "title": "a statement after an endless loop of the program",
+            "table": "none",
+            "ja": "1 == 1 の間繰り返す:\n    x = 1\ny = 2",
+            "ruby": "while 1 == 1\n  x = 1\nend\ny = 2",
+            "jaLines": [1, 2, 2, 3]
+        },
+        {
+            "title": "a statement after an endless loop of the program, where the scripts are apart (a table)",
+            "table": "scripts",
+            "ja": "1 == 1 の間繰り返す:\n    x = 1\n\ny = 2",
+            "ruby": "loop do\n  x = 1\nend\n\ny = 2",
+            "jaLines": [1, 2, 2, 3, 4]
         }
     ]
 }

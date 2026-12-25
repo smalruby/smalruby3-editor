@@ -567,6 +567,94 @@
             "ruby": "def f\n  return 1\nend\nx = f\nf",
             "ja": "関数 f():\n    1 を返す\nx = f()\nf()",
             "errors": []
+        },
+        {
+            "title": "loop do is 1 == 1 の間繰り返す",
+            "table": "none",
+            "ruby": "loop do # c\n  x = 1\n\n  # d\nend",
+            "ja": "1 == 1 の間繰り返す: # c\n    x = 1\n\n    # d",
+            "errors": []
+        },
+        {
+            "title": "a loop do with nothing in it keeps its closing line",
+            "table": "none",
+            "ruby": "loop do\nend",
+            "ja": "1 == 1 の間繰り返す:\nを繰り返す",
+            "errors": []
+        },
+        {
+            "title": "while 1 == 1 is written the same way",
+            "table": "none",
+            "ruby": "while 1 == 1\n  x = 1\nend",
+            "ja": "1 == 1 の間繰り返す:\n    x = 1",
+            "errors": []
+        },
+        {
+            "title": "a loop do with a parameter is not read",
+            "table": "none",
+            "ruby": "loop do |i|\n  x = 1\nend",
+            "ja": "loop do |i|\n  x = 1\nend",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「loop」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "loop"
+                }
+            ]
+        },
+        {
+            "title": "a break in loop do is told",
+            "table": "none",
+            "ruby": "loop do\n  break\nend",
+            "ja": "1 == 1 の間繰り返す:\n    break",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「break」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 2,
+                    "name": "break"
+                }
+            ]
+        },
+        {
+            "title": "a loop with a call after it is not read",
+            "table": "none",
+            "ruby": "loop.slowly do\n  x = 1\nend",
+            "ja": "loop.slowly do\n  x = 1\nend",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「loop」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "loop"
+                },
+                {
+                    "code": "unknown-command",
+                    "message": "「slowly」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 5,
+                    "name": "slowly"
+                }
+            ]
+        },
+        {
+            "title": "a function of the program named loop is not the endless loop",
+            "table": "none",
+            "ruby": "def loop\n  x = 1\nend\nloop do\n  y = 1\nend",
+            "ja": "関数 loop():\n    x = 1\nloop do\n  y = 1\nend",
+            "errors": [
+                {
+                    "code": "no-ja-form",
+                    "message": "「loop do」は日本語では書けません",
+                    "line": 4,
+                    "column": 0,
+                    "name": "loop do"
+                }
+            ]
         }
     ]
 }

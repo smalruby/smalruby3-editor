@@ -11,6 +11,8 @@
 const DNCL_ALLOWED_BLOCKS = [
     // Control: DNCL control flow only
     'control_repeat',
+    // "Forever" is `1 == 1 の間繰り返す` (packages/ja-notation/), with no word of its own
+    'control_forever',
     'control_if',
     'control_if_else',
     'control_repeat_until',

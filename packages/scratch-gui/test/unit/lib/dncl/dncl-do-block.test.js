@@ -1,12 +1,12 @@
 /**
  * Ruby → DNCL with a `xxx do ... end` block inside a DNCL block (issue #1665).
  *
- * `with_screen_refresh do`, `loop do`, `when_flag_clicked do`, `each do |x|` and the like have no
+ * `with_screen_refresh do`, `when_flag_clicked do`, `each do |x|` and the like have no
  * DNCL form, so they are shown as the Ruby they are, `end` included, and must not take the
  * closer of the block around it: `の間 … with_screen_refresh do … end … end` once became
  * `を繰り返す` for the `do` and `を実行する` for the `の間`. The Japanese mode still refuses such
  * code when it is switched to (the dry-run tells it on its line), but the Japanese shown must keep
- * its blocks as they are.
+ * its blocks as they are. `loop do` is `1 == 1 の間繰り返す` (issue #4982).
  */
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { POST_TEST_LOOP_ERROR_ID, UNSUPPORTED_COMMAND_ERROR_ID } from '../../../../src/lib/dncl/dncl-validator';
@@ -51,13 +51,12 @@ describe('Ruby → DNCL: the end of a do block (issue #1665)', () => {
             lines(
                 '関数 f(x):',
                 '    a < 1 の間繰り返す:',
-                '        loop do',
-                '          [1, 2].each do |y|',
-                '            if @a',
-                '              move(y)',
+                '        1 == 1 の間繰り返す:',
+                '            [1, 2].each do |y|',
+                '              if @a',
+                '                move(y)',
+                '              end',
                 '            end',
-                '          end',
-                '        end',
             ),
         );
     });
@@ -100,7 +99,9 @@ describe('Ruby → DNCL: the end of a do block (issue #1665)', () => {
 
     test('a comment after the do does not hide the block', () => {
         const ruby = lines('while @a < 1', '  loop do # forever', '    move(1)', '  end', 'end');
-        expect(convert(ruby)).toBe(lines('a < 1 の間繰り返す:', '    loop do # forever', '      move(1)', '    end'));
+        expect(convert(ruby)).toBe(
+            lines('a < 1 の間繰り返す:', '    1 == 1 の間繰り返す: # forever', '        move(1)'),
+        );
     });
 
     test('a do block inside the post-test loop does not take its end', () => {

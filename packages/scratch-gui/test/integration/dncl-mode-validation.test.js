@@ -578,6 +578,36 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(String(await variableValue('終わり'))).not.toBe('1');
     });
 
+    // The "forever" block is `1 == 1 の間繰り返す` (Issue #4982).
+    test('"forever" of the Ruby tab opens in the Japanese tab, runs there and stops', async () => {
+        const counter = () =>
+            driver.executeScript(
+                'const variables = window.smalruby.vm.runtime.targets.flatMap((t) => Object.values(t.variables));' +
+                    "const variable = variables.find((v) => v.name === '数');" +
+                    'return variable ? Number(variable.value) : 0;',
+            );
+        const runningThreads = () => driver.executeScript('return window.smalruby.vm.runtime.threads.length;');
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@数 = 0\nloop do\n  @数 += 1\nend\n');
+        await waitForEditorValue(driver, 'loop do');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await waitForEditorValue(driver, '1 == 1 の間繰り返す:');
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(async () => (await counter()) > 1, 10000, 'The endless loop did not start');
+        const opcodes = await driver.executeScript(
+            'return Object.values(window.smalruby.vm.editingTarget.blocks._blocks).map((b) => b.opcode);',
+        );
+        expect(opcodes).toContain('control_forever');
+        await clickXpath('//img[contains(@class, "stop-all_stop-all")]');
+        await driver.wait(async () => (await runningThreads()) === 0, 10000, 'The endless loop did not stop');
+        const stopped = await counter();
+        // A fixed wait on purpose, as in the test above: the loop must not go on.
+        await driver.sleep(500);
+        expect(await counter()).toBe(stopped);
+    });
+
     test('invalid code blocks DNCL switch and shows errors', async () => {
         await loadInRubyMode(driver);
         await fillInRubyProgram('move(10)\n');

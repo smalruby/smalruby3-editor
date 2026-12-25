@@ -5,6 +5,7 @@
 // rule of its own. `dnclToRuby` (./dncl-to-ruby.js) converts the Japanese of the
 // editor with it (J3 of docs/ruby-editor/converter-roadmap.md).
 import { RUBY_LITERALS } from './dncl-keywords';
+import { scriptEndsAtEndlessLoop } from './koshien-connect-game';
 import {
     KOSHIEN_FUNCTIONS,
     KOSHIEN_RUBY_BLOCK_CALLS,
@@ -112,6 +113,7 @@ const jaNotationFor = (receiverOf) => ({
     functions: { ...functionsFor(receiverOf), ...KOSHIEN_FUNCTIONS },
     input: inputFor(receiverOf),
     passthrough: RUBY_LITERALS,
+    scriptEndsAtEndlessLoop,
 });
 
 /** The options of ja-notation for Smalruby. */

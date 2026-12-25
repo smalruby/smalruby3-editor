@@ -16,6 +16,10 @@
 // (`assignsArray`): the Japanese writes it as a value (`x = f(a)`), and the
 // table builds the Ruby with the variable (`f(a, result: x)`).
 //
+// `1 == 1 の間繰り返す` is the endless loop of Ruby (`loop do ... end`): a `CallNode` with a
+// `block`. A loop with something after it in the same body stays `while 1 == 1` (see
+// `isEndlessLoop`), as a system may have no place for what comes after `loop`.
+//
 // Every Ruby statement has `jaLine` (the Japanese line it comes from) and may
 // have `comment`; a block has `closeLine` / `closeAfter` (see ./ja-ast.js).
 import { rubyParameterName } from './parameter-name.js';
@@ -259,6 +263,23 @@ const closing = (s) => {
     return out;
 };
 
+/**
+ * Whether a condition always holds as the endless loop is written: `1 == 1`, and no other.
+ * @param {object} e - The JaAST condition.
+ * @returns {boolean} True if it is.
+ */
+const isAlwaysTrue = (e) =>
+    e.type === 'Binary' &&
+    e.operator === '==' &&
+    [e.left, e.right].every((side) => side.type === 'Number' && side.value === '1');
+
+/**
+ * Whether a statement runs in its place: not a comment, nor the definition of a function.
+ * @param {object} s - The JaAST statement.
+ * @returns {boolean} True if it does.
+ */
+const runsInPlace = (s) => s.type !== 'Comment' && s.type !== 'FunctionDef';
+
 /** Builds the RubyAST of one program. */
 class RubyBuilder {
     /**
@@ -492,13 +513,21 @@ class RubyBuilder {
     /**
      * Statements.
      * @param {Array<object>} body - The JaAST statements.
+     * @param {object} [options] - About what comes after an endless loop in the body.
+     * @param {boolean} [options.followed] - Something is put after the last statement (the
+     *   increment of a counting loop).
+     * @param {boolean} [options.apart] - The statements after an endless loop are a script of their own.
      * @yields {object} The walks of the statements (./run.js).
      * @returns {Array<object>} The RubyAST statements.
      */
-    *statements(body) {
+    *statements(body, { followed = false, apart = false } = {}) {
         const out = [];
-        for (const s of body) {
-            const built = yield this.statement(s);
+        let last = body.length - 1;
+        while (last >= 0 && !runsInPlace(body[last])) last--;
+        for (let i = 0; i < body.length; i++) {
+            const s = body[i];
+            const endless = this.isEndlessLoop(s) && (apart || (i === last && !followed));
+            const built = endless ? yield this.endlessLoop(s) : yield this.statement(s);
             const list = Array.isArray(built) ? built : [built];
             list.forEach((node) => {
                 if (typeof node.jaLine === 'undefined') node.jaLine = s.line;
@@ -648,6 +677,27 @@ class RubyBuilder {
     }
 
     /**
+     * Whether a statement is the endless loop: `1 == 1 の間繰り返す`. In a program that
+     * defines a function named `loop`, `loop do` would call it.
+     * @param {object} s - The JaAST statement.
+     * @returns {boolean} True if it is.
+     */
+    isEndlessLoop(s) {
+        return s.type === 'While' && isAlwaysTrue(s.condition) && !this.names.functions.has('loop');
+    }
+
+    /**
+     * `1 == 1 の間繰り返す`: `loop do ... end`.
+     * @param {object} s - The While.
+     * @yields {object} The walks of its statements (./run.js).
+     * @returns {object} The CallNode, with its `block`.
+     */
+    *endlessLoop(s) {
+        const block = { type: 'BlockNode', statements: yield this.statements(s.body) };
+        return { ...call(null, 'loop', null), block, ...closing(s) };
+    }
+
+    /**
      * `の間繰り返す`. A loop whose condition is a `not` is an `until` loop.
      * @param {object} s - The While.
      * @yields {object} The walks of its parts (./run.js).
@@ -684,7 +734,7 @@ class RubyBuilder {
         const init = yield this.write(variable, yield this.expression(s.from));
         const increment = yield this.opWrite(variable, '+', step);
         increment.jaLine = s.closeLine;
-        const body = yield this.statements(s.body);
+        const body = yield this.statements(s.body, { followed: true });
         body.push(increment);
         const loop = {
             type: 'WhileNode',
@@ -734,11 +784,16 @@ class RubyBuilder {
  * @param {function(string, object): {before: Array<object>, value: object}} [options.input] -
  *   The Ruby of an input (`external` / `integer` / `string`).
  * @param {Set<string>} [options.passthrough] - Names of the Ruby system written as they are.
+ * @param {function(object): boolean} [options.scriptEndsAtEndlessLoop] - Whether the system
+ *   keeps what the program has after an endless loop at its top level as a script of its own
+ *   (given the JaAST), so the loop is `loop do` there too. Without it, a loop with a
+ *   statement after it is `while 1 == 1`.
  * @returns {{ruby: ?object, errors: Array<object>}} The `ProgramNode` (null on errors).
  */
 const buildRuby = (program, options = {}) => {
     const builder = new RubyBuilder(program, options);
-    const statements = run(builder.statements(program.body));
+    const apart = Boolean(options.scriptEndsAtEndlessLoop && options.scriptEndsAtEndlessLoop(program));
+    const statements = run(builder.statements(program.body, { apart }));
     if (builder.errors.length > 0) return { ruby: null, errors: builder.errors };
     return { ruby: { type: 'ProgramNode', statements }, errors: [] };
 };

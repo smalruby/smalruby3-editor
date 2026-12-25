@@ -34,9 +34,11 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
  * - `results`: an array is `名前_list`; `x = 集める(a)` writes the result into
  *   `x` (`collect(a, into: x_list)`), the second argument of `探す(a, B)` is an
  *   array, `選ぶ(a)` says why its argument is wrong when it is not a string.
+ * - `scripts`: the statements after an endless loop of the program are a script of their own.
  */
 const TABLES = {
     none: {},
+    scripts: { scriptEndsAtEndlessLoop: () => true },
     plain: {
         functions: {
             表示する: { build: (args, ruby) => ruby.send(null, 'puts', args) },

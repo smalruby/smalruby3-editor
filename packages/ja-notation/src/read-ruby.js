@@ -771,16 +771,37 @@ class RubyReader {
 
     /**
      * A call with a block. `n.times do`, `(a..b).step(s) do |i|` and
-     * `a.step(b, -s) do |i|` are counting loops; any other has no Japanese form.
+     * `a.step(b, -s) do |i|` are counting loops, `loop do` is `1 == 1 の間繰り返す`;
+     * any other has no Japanese form.
      * @param {object} call - The call.
      * @yields {object} The readings of its parts (./run.js).
      * @returns {object} The statement.
      */
     *blockCall(call) {
-        const loop = yield this.iteratorLoop(call);
+        const loop = (yield this.iteratorLoop(call)) || (yield this.endlessLoop(call));
         if (loop) return loop;
         if (!this.isKnownCall(call)) this.failCall(call);
         return yield this.rawStatement(call.node);
+    }
+
+    /**
+     * `loop do ... end`, the loop that never ends: `1 == 1 の間繰り返す` (`buildRuby` makes it
+     * `loop do` again), or null. A function the program defines with the name is not it.
+     * @param {object} call - The call.
+     * @yields {object} The readings of its parts (./run.js).
+     * @returns {?object} The While.
+     */
+    *endlessLoop(call) {
+        const { block, args } = call;
+        if (call.name !== 'loop' || call.receiver || this.functions.has('loop')) return null;
+        if (typeOf(block) !== 'BlockNode' || field(block, 'parameters') !== null) return null;
+        if (call.keywordArgs || !args || args.length > 0) return null;
+        const body = field(block, 'body');
+        if (body !== null && typeOf(body) !== 'StatementsNode') return null;
+        const where = { line: this.lineOf(call.node), column: 0 };
+        const one = () => ({ type: 'Number', value: '1', ...where });
+        const condition = { type: 'Binary', operator: '==', left: one(), right: one(), ...where };
+        return yield this.loopOfBlock(call, { type: 'While', condition });
     }
 
     /**
@@ -829,17 +850,33 @@ class RubyReader {
         } else {
             return null;
         }
-        const line = this.lineOf(call.node);
-        const closeLine = this.endLineOf(call.node);
-        const comment = this.takeComments(line);
-        const statement = {
+        const statement = yield this.loopOfBlock(call, {
             type: 'For',
-            variable: { type: 'Name', name: variable, line, column: 0 },
+            variable: { type: 'Name', name: variable, line: this.lineOf(call.node), column: 0 },
             from,
             to,
             step,
             direction,
-            body: yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 }),
+        });
+        if (variable === null) this.counterLoops.add(statement);
+        return statement;
+    }
+
+    /**
+     * The loop statement of a call with a block: its body, place and comments.
+     * @param {object} call - The call, whose block has a plain body.
+     * @param {object} fields - The fields that say what loop it is.
+     * @yields {object} The readings of its body (./run.js).
+     * @returns {object} The statement.
+     */
+    *loopOfBlock(call, fields) {
+        const line = this.lineOf(call.node);
+        const closeLine = this.endLineOf(call.node);
+        const comment = this.takeComments(line);
+        const range = { from: line + 1, to: closeLine - 1 };
+        const statement = {
+            ...fields,
+            body: yield this.statements(statementsOf(field(call.block, 'body')), range),
             line,
             column: 0,
             endLine: closeLine,
@@ -848,7 +885,6 @@ class RubyReader {
         if (comment) statement.comment = comment;
         const closeComment = this.takeComments(closeLine);
         if (closeComment) statement.closeComment = closeComment;
-        if (variable === null) this.counterLoops.add(statement);
         return statement;
     }
 

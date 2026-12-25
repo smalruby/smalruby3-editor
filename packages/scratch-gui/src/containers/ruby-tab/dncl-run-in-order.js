@@ -1,6 +1,7 @@
 // The Japanese program runs its top-level scripts one by one, in the written order (Issue #2647).
-// A function definition splits the program into scripts. Started together, a script with a loop
-// gives way at each turn, and a later script without a loop would end first.
+// A function definition splits the program into scripts, and so does an endless loop of the top
+// level (Issue #4982). Started together, a script with a loop gives way at each turn, and a later
+// script without a loop would end first.
 
 // Events of the scratch-vm runtime.
 const BEFORE_STEP = 'BEFORE_STEP';

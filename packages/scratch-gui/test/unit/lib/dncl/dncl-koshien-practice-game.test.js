@@ -163,6 +163,22 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
         60000,
     );
 
+    test('an AI with the "forever" block reaches the goal too (#4982)', async () => {
+        const { sprite } = await loadJapanese(
+            [
+                'ゲームに接続する("player1")',
+                '1 == 1 の間繰り返す:',
+                '    もし 自分の座標() != ゴールの座標() ならば:',
+                '        マップ情報を取得する(自分の座標())',
+                '        経路 = ゴールまでの最短経路()',
+                '        移動する(経路[1])',
+                '    ターンを終了する()',
+            ].join('\n'),
+        );
+        expect(Object.values(sprite.blocks._blocks).map((b) => b.opcode)).toContain('control_forever');
+        expectGoal(await play('meadow'));
+    }, 60000);
+
     test('the docs have the example AIs (#2735)', () => {
         expect(docsExamples().map(([name]) => name)).toEqual(['goal', 'items', 'functions']);
     });
