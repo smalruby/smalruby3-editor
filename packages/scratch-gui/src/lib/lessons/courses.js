@@ -5861,33 +5861,7 @@ const rhythmLesson1 = defineLesson({
             quiz: challengeQuiz('rhythm-l1-ending', 1),
             code: RHYTHM_ENDING,
         },
-        // 4（発展）まちがいをなおそう（#3704）: 4 小節鳴らしたいのに「繰り返す」が 3 回のプログラムから始め、
-        // 予想 → 実行 → 照らし合わせ → 直す をする（何小節鳴るかを予想して、数えながら聞く）。判定は 2 と同じ
-        {
-            id: 'rhythm-l1-fix',
-            advanced: true,
-            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
-            task: challengeMessage('rhythm-l1-fix', 'task'),
-            setup: { ...RHYTHM_START, code: RHYTHM_THREE },
-            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
-            steps: withTitles('rhythm-l1-fix', [
-                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
-                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_FOUR },
-                { target: HINT_TARGETS.GREEN_FLAG },
-            ]),
-            debug: debugTips('rhythm-l1-fix', 2),
-            goal: [
-                {
-                    type: 'uses',
-                    trigger: RHYTHM_FLAG,
-                    together: true,
-                    blocks: ['control_repeat', { opcode: 'music_playDrumForBeats', count: 12 }],
-                },
-            ],
-            quiz: challengeQuiz('rhythm-l1-fix', 1),
-            code: RHYTHM_FOUR,
-        },
-        // 5（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
+        // 4（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
         {
             id: 'rhythm-l1-together',
             advanced: true,
@@ -5914,7 +5888,7 @@ const rhythmLesson1 = defineLesson({
             ],
             code: RHYTHM_TWO_DRUMS,
         },
-        // 6（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
+        // 5（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
         {
             id: 'rhythm-l1-melody',
             advanced: true,
@@ -5948,6 +5922,33 @@ const rhythmLesson1 = defineLesson({
                 { type: 'uses', blocks: ['music_setInstrument'] },
             ],
             code: RHYTHM_MELODY,
+        },
+        // 6（発展）まちがいをなおそう（#3704）: 4 小節鳴らしたいのに「繰り返す」が 3 回のプログラムから始め、
+        // 予想 → 実行 → 照らし合わせ → 直す をする（何小節鳴るかを予想して、数えながら聞く）。判定は 2 と同じ。
+        // 公開したあとに足したので、公開中の番号を変えないようレッスンの最後に置く（#4977）
+        {
+            id: 'rhythm-l1-fix',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('rhythm-l1-fix', 'task'),
+            setup: { ...RHYTHM_START, code: RHYTHM_THREE },
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-fix', [
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_FOUR },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-fix', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'music_playDrumForBeats', count: 12 }],
+                },
+            ],
+            quiz: challengeQuiz('rhythm-l1-fix', 1),
+            code: RHYTHM_FOUR,
         },
     ],
 });
