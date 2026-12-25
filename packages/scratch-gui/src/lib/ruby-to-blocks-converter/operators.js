@@ -1,5 +1,4 @@
 import _ from 'lodash';
-import { RubyToBlocksConverterError } from './errors';
 import OperatorsMath from './operators-math';
 import { registerSendTable, textArg } from './send-table';
 import { adjustIndex } from './variable-hash-ops';
@@ -268,7 +267,7 @@ const OperatorsConverter = {
 
         ['>', '<', '=='].forEach((operator) => {
             converter.registerOnSend(['any', 'symbol'], operator, 1, (params) => {
-                const { receiver, args, node } = params;
+                const { receiver, args } = params;
                 let rh = args[0];
                 if (_.isArray(rh)) {
                     if (rh.length !== 1) return null;
@@ -276,15 +275,8 @@ const OperatorsConverter = {
                 }
 
                 // The blocks have only the place of a symbol in a list: `:a > :b` compared the places, not
-                // the names (issue #4908)
-                if (operator !== '==' && [receiver, rh].some((v) => isSymbolLiteral(converter, v))) {
-                    const source = converter._truncateSource(converter._getSource(node));
-                    throw new RubyToBlocksConverterError(
-                        node,
-                        converter._translator(converter._symbolCannotCompareMessage(), { SOURCE: source }),
-                    );
-                }
-
+                // the names (issue #4908). The error is told where no converter took the call (`expressions.js`).
+                if (operator !== '==' && [receiver, rh].some((v) => isSymbolLiteral(converter, v))) return null;
                 if (!isComparison(converter, receiver, rh)) return null;
 
                 let opcode;

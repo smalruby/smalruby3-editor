@@ -228,7 +228,7 @@ const ContextUtils = {
             return 'nil';
         }
 
-        if (this._isSymbol(receiver)) {
+        if (this._isSymbol(receiver) && !this._isSymbolText(receiver)) {
             return 'symbol';
         }
 

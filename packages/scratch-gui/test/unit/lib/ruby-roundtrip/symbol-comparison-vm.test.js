@@ -77,6 +77,13 @@ describe('a symbol in a comparison (#4721)', () => {
         ['say(:a.to_s == "a")'],
         ['say(:a.to_s > "b")'],
         ['say(:a.to_s >= "b")'],
+        // `:a.to_s` is a text: it was taken as a symbol, which has no such methods (issue #4908)
+        ['say(:a.to_s + "b")'],
+        ['say(:a.to_s.length)'],
+        ['say(:a.to_s[0])'],
+        ['say(:a.to_s.include?("a"))'],
+        ['say(:a.to_s.to_s)'],
+        ['say(:a.to_s =~ /a/)'],
         ['say("a" == :a)'],
         ['say(1 + 2 == :a)'],
         ['say(true == :a)'],
@@ -149,6 +156,30 @@ describe('a symbol in a comparison (#4721)', () => {
             inHash: true,
             inHashDifferent: false,
         });
+    }, 20000);
+
+    // The variable was taken as one with a symbol, and the name of the symbol at the place "a" is empty
+    test('a variable with the text of a symbol is said as the text (#4908)', async () => {
+        await apply(
+            [
+                'when_flag_clicked do',
+                '  @s = :a.to_s',
+                '  say(@s)',
+                '  $g = :b.to_s',
+                '  say($g)',
+                '  local = :c.to_s',
+                '  say(local)',
+                '  @s = :d',
+                '  say(@s)',
+                'end',
+            ].join('\n'),
+        );
+        const said = [];
+        vm.runtime.on('SAY', (target, type, text) => said.push(text));
+        vm.start();
+        vm.greenFlag();
+        await sleep(300);
+        expect(said).toEqual(['a', 'b', 'c', 'd']);
     }, 20000);
 
     // `when :a` was "The instruction is wrong. Check the spelling" (issue #4908)
