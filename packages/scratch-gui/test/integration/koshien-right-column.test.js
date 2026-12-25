@@ -355,6 +355,28 @@ describe('Koshien practice game in the right column', () => {
         await findByTestId('smalruby-console-button').sendKeys(Key.ENTER);
         await waitFor(() => existsByTestId('smalruby-console'), '`>_` was not pressed by Enter');
         expect(await focused()).toBe('smalruby-console-button');
+
+        // the links of the strips go away when they are pressed: by the keyboard, the focus goes to the button that
+        // brings the column back; by the mouse, the keys go to the project (#5017)
+        await findByTestId('japanese-right-column-show-targets').sendKeys(Key.ENTER);
+        await waitFor(async () => !(await existsByTestId('smalruby-console')), 'The strip did not hide the console');
+        expect(await focused()).toBe('smalruby-console-button');
+        await findByTestId('koshien-practice-game-button').click();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+        await findByTestId('koshien-right-column-show-targets').sendKeys(Key.ENTER);
+        await waitFor(
+            async () => !(await existsByTestId('koshien-right-column-game')),
+            'The strip did not hide the practice game',
+        );
+        expect(await focused()).toBe('koshien-practice-game-button');
+        await findByTestId('koshien-practice-game-button').click();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+        await findByTestId('koshien-right-column-show-targets').click();
+        await waitFor(
+            async () => !(await existsByTestId('koshien-right-column-game')),
+            'The strip did not hide the practice game',
+        );
+        expect(await focused()).toBe('body');
         expect(await getLogs()).toEqual([]);
     });
 
