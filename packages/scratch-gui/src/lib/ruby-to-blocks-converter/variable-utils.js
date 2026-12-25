@@ -608,7 +608,7 @@ const VariableUtils = {
         const analysis = this._variableAnalysis();
         const use = analysis && analysis.variables.uses[rubyName];
         // `@h = {}` and `@h.push(1)`: the name is a hash, and the line of `push` is what is wrong (issue #4800)
-        const isSetOnlyToHash = use && use.hash && !use.arrayLiteral && !use.scalar && !use.notSymbol;
+        const isSetOnlyToHash = use && use.hash && !use.arrayLiteral && !use.scalar;
         if (use && use.list && !isSetOnlyToHash) return 'list';
         if (use && use.hash) return null;
         if (use && use.scalar) return 'scalar';
