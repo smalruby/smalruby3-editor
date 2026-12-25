@@ -1,3 +1,4 @@
+import { en as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { en as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -826,6 +827,10 @@ export default {
         'On join: students start from the starter with a button (students with an earlier submission choose where to start)',
     'gui.classroom.teacherDetail.previewStartNone':
         'On join: students start with the open project (students with an earlier submission choose where to start)',
+    'gui.classroom.teacherDetail.previewStartLesson':
+        'On join: students open the lesson list with the "Start" button',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        'On join: students open the lesson list with the "Start" button (the starter is under "Other ways to start")',
     'gui.classroom.continueChoice.starterDetail': 'Make it from the project your teacher prepared',
     'gui.classroom.continueChoice.keep': 'Start with the project as it is',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -835,6 +840,10 @@ export default {
     'gui.classroom.assignmentEditor.openButton': 'Edit Assignment',
     'gui.classroom.assignmentEditor.hint':
         'Students see these pages when they join with the class code, and start from the starter project with a button.',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        'Students see these pages when they join with the class code, and start with the open project.',
+    'gui.classroom.assignmentEditor.hintLesson':
+        'Students see these pages when they join with the class code, and open the lesson list with the "Start" button.',
     'gui.classroom.assignmentEditor.pageNumber': 'Page {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'Write instructions for this page (a few lines)',
     'gui.classroom.assignmentEditor.formatHint':
@@ -1062,6 +1071,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence} (including {required} ★)',
     'gui.classroom.lessonSettings.requiredMarkLabel': 'Make {challenge} required',
     'gui.classroom.lessonSettings.countLabel': 'Number of challenges to complete',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        'None of the saved challenges are in this version of Smalruby. You cannot save until you choose challenges again.',
     'gui.classroom.lessonSettings.missingChallenges':
         '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
     'gui.classroom.lessonSettings.unknownCourseWarning':
@@ -1657,7 +1668,7 @@ export default {
     'gui.menuBar.tutorials': 'Tutorials',
     'gui.menuBar.koshienEntryForm': 'Entry Form',
     'gui.menuBar.koshienSettings': 'Practice settings',
-    'gui.menuBar.koshienMockPanel': 'Practice game panel',
+    'gui.menuBar.koshienMockPanel': 'Show the practice game',
     'gui.koshienSettingsModal.title': 'Koshien practice settings',
     'gui.koshienSettingsModal.map': 'Practice map',
     'gui.koshienSettingsModal.side': 'Your player',
@@ -1667,33 +1678,22 @@ export default {
     'gui.koshienSettingsModal.rivalStop': 'Stands still',
     'gui.koshienSettingsModal.rivalRandom': 'Moves randomly',
     'gui.koshienSettingsModal.turnInterval': 'Turn interval (sec)',
-    'gui.koshienSettingsModal.hint': 'The settings apply the next time your AI connects to the game server.',
+    'gui.koshienSettingsModal.hint': 'The settings apply the next time your AI runs "connect game server".',
     'gui.koshienSettingsModal.save': 'Save',
-    'gui.koshienMockPanel.title': 'Koshien practice game',
-    'gui.koshienMockPanel.shrink': 'Shrink',
-    'gui.koshienMockPanel.expand': 'Expand',
-    'gui.koshienMockPanel.close': 'Close',
-    'gui.koshienMockPanel.notConnected': 'Run "connect to game server" to start a practice game.',
     'gui.koshienMockPanel.viewAll': 'All',
     'gui.koshienMockPanel.viewMine': 'My AI',
     'gui.koshienMockPanel.turn': 'Turn',
-    'gui.koshienMockPanel.gameOver': 'Game over',
     'gui.koshienMockPanel.you': 'You',
     'gui.koshienMockPanel.rival': 'Rival',
     'gui.koshienMockPanel.score': 'Score',
     'gui.koshienMockPanel.actionsLeft': 'Actions left',
-    'gui.koshienMockPanel.canMove': 'Move left',
     'gui.koshienMockPanel.dynamite': 'Dynamite',
     'gui.koshienMockPanel.bomb': 'Bombs',
     'gui.koshienMockPanel.inWater': 'In water!',
     'gui.koshienMockPanel.journal': 'Log',
-    'gui.koshienMockPanel.expandLog': '🔲 Expand',
-    'gui.koshienMockPanel.shrinkLog': '🔳 Normal',
     'gui.koshienMockPanel.statusPlaying': 'playing',
     'gui.koshienMockPanel.statusCompleted': 'GOAL!',
     'gui.koshienMockPanel.statusTimeup': 'time up',
-    'gui.koshienMockPanel.greenFlag': 'Go (green flag)',
-    'gui.koshienMockPanel.stopAll': 'Stop',
     'gui.koshienMockPanel.tipCoordinate': 'Cell',
     'gui.koshienMockPanel.tipMap': 'Map',
     'gui.koshienMockPanel.tipItem': 'Item',
@@ -2047,6 +2047,7 @@ export default {
     'gui.libraryCategories.gettingStarted': 'Getting Started',
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'Lesson task',
     'gui.lessonTaskBar.position': '{number} of {count}',
     'gui.lessonTaskBar.hint': 'Hint',
@@ -2150,6 +2151,20 @@ export default {
     'gui.studuinoRightColumn.showTargets': 'See the sprites and backdrops',
     'gui.studuinoRightColumn.shown': 'The stage and the sprites are shown.',
     'gui.studuinoRightColumn.backToBoard': 'Back to the practice board',
+    'gui.koshienRightColumn.hidden': '{name} and the stage are hidden.',
+    'gui.koshienRightColumn.hiddenStage': 'The stage is hidden.',
+    'gui.koshienRightColumn.showTargets': 'See the sprites and backdrops',
+    'gui.koshienPracticeGame.title': 'Practice game',
+    'gui.koshienPracticeGame.notStarted': 'Not started',
+    'gui.koshienPracticeGame.playing': 'Playing',
+    'gui.koshienPracticeGame.goal': 'Goal!',
+    'gui.koshienPracticeGame.stopped': 'Stopped',
+    'gui.koshienPracticeGame.howToStart':
+        'Press the green flag to start the practice game. (It starts from the "connect game server" block.)',
+    'gui.koshienPracticeGame.wideJournal': 'Wide log',
+    'gui.koshienPracticeGame.wideJournalTitle': 'When ON, the log is made higher',
+    'gui.koshienPracticeGameButton.show': 'Show the practice game',
+    'gui.koshienPracticeGameButton.shown': 'The practice game is shown',
     'gui.lessonHint.ariaLabel': 'Hint',
     'gui.lessonHint.position': 'Hint {number} of {count}',
     'gui.lessonHint.prev': 'Back',

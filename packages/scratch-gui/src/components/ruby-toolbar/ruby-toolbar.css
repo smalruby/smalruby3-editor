@@ -350,110 +350,21 @@
 }
 
 /*
- * スイッチ（Issue #2453）: 1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える。
- * 「行番号と罫線」と「自動置換」（Issue #2605）と「命令一覧」（Issue #2826）で使う。
- * 形と使い分けは docs/design-system/components/buttons.md の「スイッチ」（VS Code の設定のトグルが手本）。
- */
-.switch {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    height: 2rem; /* 32px: ツールバーのアイコンボタンと同じ高さ */
-    padding: 0 0.375rem;
-    border: none;
-    border-radius: $form-radius;
-    background-color: transparent;
-    cursor: pointer;
-    user-select: none;
-    font-family: inherit;
-    transition: background-color 0.2s;
-}
-
-.switch:hover {
-    background-color: hsla(0, 0%, 0%, 0.05);
-}
-
-.switch:focus {
-    outline: none;
-}
-
-.switch:focus-visible {
-    outline: 2px solid $looks-secondary;
-    outline-offset: 2px;
-}
-
-.switchTrack {
-    position: relative;
-    flex: none;
-    width: 1.75rem; /* 28px */
-    height: 1rem; /* 16px */
-    border-radius: 0.5rem;
-    background-color: $ui-white;
-    border: 1px solid $text-primary-transparent;
-    box-sizing: border-box;
-    transition:
-        background-color 0.2s,
-        border-color 0.2s;
-}
-
-.switchThumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background-color: $text-primary-transparent;
-    transition:
-        transform 0.2s,
-        background-color 0.2s;
-}
-
-.switch[aria-checked='true'] .switchTrack,
-.moreMenuSwitchItem[aria-checked='true'] .switchTrack {
-    background-color: $looks-secondary;
-    border-color: $looks-secondary;
-}
-
-.switch[aria-checked='true'] .switchThumb,
-.moreMenuSwitchItem[aria-checked='true'] .switchThumb {
-    background-color: $ui-white;
-    transform: translateX(12px);
-}
-
-[dir='rtl'] .switchThumb {
-    left: auto;
-    right: 2px;
-}
-
-[dir='rtl'] .switch[aria-checked='true'] .switchThumb,
-[dir='rtl'] .moreMenuSwitchItem[aria-checked='true'] .switchThumb {
-    transform: translateX(-12px);
-}
-
-/*
  * ⋯ メニューの中のスイッチの項目（Issue #4345）: iPad 縦の日本語タブで、ツールバーに入りきらない
- * 「行番号と罫線」をメニューへ寄せたとき。つまみはツールバーのスイッチと同じ形で、入 / 切が分かる。
+ * 「行番号と罫線」をメニューへ寄せたとき。つまみはツールバーのスイッチと同じ部品
+ * （toggle-switch/toggle-switch.jsx の SwitchTrack）で、入 / 切が分かる。
  */
 .moreMenuSwitchItem {
     user-select: none;
 }
 
-.switchLabel {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: $text-primary;
-    white-space: nowrap;
-}
-
 /*
- * 命令一覧のスイッチ（Issue #2777, #2826）: 形は .switch のまま。スマホの幅では引き出しを開け閉めするので、
- * 指で押せる 44px（$size-touch-target）にする（docs/design-system/components/command-list.md）。
+ * 命令一覧のスイッチ（Issue #2777, #2826）: 形は共有のスイッチ（toggle-switch）のまま。
+ * スマホの幅では引き出しを開け閉めするので、指で押せる 44px（$size-touch-target）にする（docs/design-system/components/command-list.md）。
  */
 /* use-is-narrow-screen.js の NARROW_SCREEN_QUERY と同じ条件（スマホの縦・横） */
 @media (max-width: 743px), (max-width: 950px) and (max-height: 500px) {
     .commandListSwitch {
-        height: auto;
         min-height: $size-touch-target;
     }
 }
