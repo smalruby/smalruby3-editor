@@ -908,6 +908,10 @@ describe('standard assignments (assignments/)', () => {
                 expect(link).toBeDefined();
                 expect(link.attrs).toContain('rel="noopener"');
                 expect(link.attrs).toContain('target="_blank"');
+                // 価格は 1 人あたり。1 台の価格と読まれないように、条件といつの価格かを一緒に出す
+                expect(html).toContain('生徒1人あたり1,000円〜（税込）');
+                expect(html).toContain('4人で1台のコースを3か月借りる場合');
+                expect(html).toContain('2026年12月時点');
                 // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
                 expect(readPage('chat', TEACHER_PAGE)).not.toContain('<div class="info" data-note="robot-rental">');
             });
