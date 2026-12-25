@@ -210,6 +210,19 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(text('koshien-ruby-l7-nearest.step4')).toContain('each do |item|');
     });
 
+    // 「できた！」の条件が、ほかの書き方でもできることに決まった命令を求めるときは、課題の文がその命令を名前で言う。
+    // 言わないと、ゴールしたのに「できた！」が出ない理由が分からない（#5029）
+    test.each([
+        ['koshien-ruby-l3-split', 'smalrubyRuby_stringMethod', 'split(":")', ['task', 'step5']],
+        ['koshien-ruby-l5-route', 'data_itemoflist', '[0]', ['task']],
+        ['koshien-ruby-l7-nearest', 'operator_mathop', 'abs', ['task', 'step6']],
+    ])('%s says the command that its goal asks for', (id, opcode, word, keys) => {
+        expect(usedOpcodes(challenge(id))).toContain(opcode);
+        [ja, jaHira, en].forEach((locale) =>
+            keys.forEach((key) => expect(locale[`gui.lessons.challenge.${id}.${key}`]).toContain(word)),
+        );
+    });
+
     test('lesson 2 does not tell that an empty line makes a separate script (#4727)', () => {
         // ルビータブでは、空の行をはさんでも、続けて書いた命令は 1 つのスクリプトになる
         const { id, steps } = challenge('koshien-ruby-l2-by-hand');
