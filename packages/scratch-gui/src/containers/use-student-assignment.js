@@ -7,7 +7,8 @@
  * class. Joining never loads a project by itself; the student's choice does
  * (an automatic load plus the same choice on screen made students unsure
  * what to press and loaded the project twice). Nothing clobbers work silently: when the open
- * project has unsaved changes the student is asked first. A loaded project
+ * project has unsaved changes the student is asked first (`replaceQuestion`, shown
+ * inside the class modal by student-replace-confirm.jsx). A loaded project
  * that uses mesh asks for the mesh connection modal (#1251).
  *
  * A lesson assignment (EPIC #1592 / #1599) is told by the assignment
@@ -25,7 +26,7 @@
  * to end the lesson before it is loaded, like loading from a file (#3123,
  * lib/studuino-load-guard.js). Cancelling leaves the project and the lesson.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import classroomAPI from '../lib/classroom-api.js';
@@ -49,21 +50,6 @@ import { translateStudentError } from './classroom-error-utils.js';
 const NO_START_METHOD = { main: 'keep', others: [] };
 
 const messages = defineMessages({
-    overwriteConfirm: {
-        defaultMessage: 'Open the assignment starter project? Your current project will be replaced.',
-        description: 'Confirm dialog before the starter project replaces an edited project',
-        id: 'gui.classroom.studentAssignment.overwriteConfirm',
-    },
-    overwriteConfirmPrevious: {
-        defaultMessage: "Open last time's submitted project? Your current project will be replaced.",
-        description: 'Confirm dialog before the previous assignment submission replaces an edited project',
-        id: 'gui.classroom.continueChoice.confirmPrevious',
-    },
-    overwriteConfirmCurrent: {
-        defaultMessage: 'Open the project you submitted for this assignment? Your current project will be replaced.',
-        description: "Confirm dialog before this assignment's own submission replaces an edited project",
-        id: 'gui.classroom.continueChoice.confirmCurrent',
-    },
     starterLoadFailed: {
         defaultMessage: 'Failed to open the starter project',
         description: 'Error when downloading/loading the starter project fails',
@@ -90,6 +76,7 @@ const messages = defineMessages({
  * @param {Function} params.showError - error display helper
  * @param {Function} params.setIsLoading - loading state setter
  * @param {Function} params.setPhase - phase setter
+ * @param {string} [params.phase] - current UI phase (a waiting question is dropped when it changes)
  * @param {Function} [params.onStarted] - called once a project chosen in the
  *     choice row has loaded: the choice starts the work (closes the modal)
  * @returns {object} student assignment state and handlers
@@ -102,6 +89,7 @@ const useStudentAssignment = ({
     showError,
     setIsLoading,
     setPhase,
+    phase,
     onStarted,
 }) => {
     const projectChanged = useSelector((state) => state.scratchGui.projectChanged);
@@ -149,31 +137,40 @@ const useStudentAssignment = ({
     // The student moved here from another assignment of the class after confirming that the
     // open work is closed (EPIC #2704): the replace confirmation is not shown twice.
     const overwriteConfirmedRef = useRef(false);
+    // What the student asked to open while the open project has unsaved changes
+    // ('starter' | 'previous' | 'current'), or null. Nothing is requested until the answer, so
+    // the download URL is still fresh when the loading starts.
+    const [replaceQuestion, setReplaceQuestion] = useState(null);
+    // The screen keeps moving while the question waits: another screen, page, assignment or
+    // session makes it stale, so it is dropped rather than answered for the wrong assignment.
+    useEffect(() => {
+        setReplaceQuestion(null);
+    }, [phase, assignmentPageIndex, classroomState.sessionToken, classroomState.classroomId]);
 
     /**
-     * Download an sb3 and load it into the VM. Asks for confirmation when the
-     * open project has unsaved changes (never clobbers silently). Once loaded,
+     * Whether to ask before replacing the open project (never clobbers silently). Moving to
+     * another assignment of the class already asked about the unsent work (EPIC #2704): only
+     * the first load after the move does not ask again.
+     * @returns {boolean} true when the student must be asked
+     */
+    const needsReplaceQuestion = useCallback(() => {
+        const alreadyConfirmed = overwriteConfirmedRef.current;
+        overwriteConfirmedRef.current = false;
+        return projectChanged && !alreadyConfirmed;
+    }, [projectChanged]);
+
+    /**
+     * Download an sb3 and load it into the VM (the replacing is already confirmed). Once loaded,
      * asks for the mesh connection modal when the project uses mesh (#1251);
      * a load without mesh drops an earlier request that is still waiting.
      * @param {string} url - presigned download URL
-     * @param {object} confirmMessage - confirm text naming what replaces the project
      * @param {string} source - which choice is loaded ('starter' | 'previous' | 'current')
      * @param {?object} [submission] - the submission loaded (this assignment's is remembered
      *   in this tab so the welcome back screen does not offer it again, #1825)
-     * @returns {Promise<boolean>} true when the project was loaded (false when the student cancelled)
+     * @returns {Promise<boolean>} true when the project was loaded (false when the student kept the lesson)
      */
     const loadProjectFromUrl = useCallback(
-        async (url, confirmMessage, source, submission = null) => {
-            // Moving to another assignment of the class already asked about the unsent work
-            // (EPIC #2704): the first load after the move does not ask again.
-            if (projectChanged && !overwriteConfirmedRef.current) {
-                // eslint-disable-next-line no-alert
-                if (!window.confirm(intl.formatMessage(confirmMessage))) {
-                    return false;
-                }
-            }
-            // Only the first load after the move: a later one (or a retry after a failure) asks again.
-            overwriteConfirmedRef.current = false;
+        async (url, source, submission = null) => {
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Project download failed: ${response.status}`);
@@ -191,7 +188,7 @@ const useStudentAssignment = ({
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());
             return true;
         },
-        [projectChanged, studuinoLessonCourseId, vm, intl, dispatch],
+        [studuinoLessonCourseId, vm, dispatch],
     );
 
     /**
@@ -202,7 +199,7 @@ const useStudentAssignment = ({
     const loadStarter = useCallback(
         async (assignmentData) => {
             if (!assignmentData?.starterUrl) return false;
-            const loaded = await loadProjectFromUrl(assignmentData.starterUrl, messages.overwriteConfirm, 'starter');
+            const loaded = await loadProjectFromUrl(assignmentData.starterUrl, 'starter');
             if (loaded) setLoadedChoice('starter');
             return loaded;
         },
@@ -333,7 +330,7 @@ const useStudentAssignment = ({
      * while the student read the assignment.
      * @param {string} kind - 'previous' or 'current'
      */
-    const handleLoadSubmission = useCallback(
+    const loadSubmission = useCallback(
         async (kind) => {
             if (!classroomState.sessionToken || !classroomState.classroomId) return;
             clearError();
@@ -351,9 +348,7 @@ const useStudentAssignment = ({
                     showError(intl.formatMessage(messages.submissionGone));
                     return;
                 }
-                const confirmMessage =
-                    kind === 'previous' ? messages.overwriteConfirmPrevious : messages.overwriteConfirmCurrent;
-                if (await loadProjectFromUrl(target.projectUrl, confirmMessage, kind, target)) {
+                if (await loadProjectFromUrl(target.projectUrl, kind, target)) {
                     setLoadedChoice(kind);
                     if (onStarted) onStarted();
                 }
@@ -415,7 +410,7 @@ const useStudentAssignment = ({
      * On the welcome back screen the assignment is not in memory yet, so the
      * fresh fetch is the only source there (#1794).
      */
-    const handleChooseStarter = useCallback(async () => {
+    const chooseStarter = useCallback(async () => {
         const canFetch = !!(classroomState.sessionToken && classroomState.classroomId);
         if (!assignment && !canFetch) return;
         clearError();
@@ -453,6 +448,32 @@ const useStudentAssignment = ({
         setIsLoading,
     ]);
 
+    const load = useCallback(
+        (kind) => (kind === 'starter' ? chooseStarter() : loadSubmission(kind)),
+        [chooseStarter, loadSubmission],
+    );
+    const askOrLoad = useCallback(
+        async (kind) => {
+            if (needsReplaceQuestion()) {
+                clearError();
+                setReplaceQuestion(kind);
+                return;
+            }
+            await load(kind);
+        },
+        [needsReplaceQuestion, clearError, load],
+    );
+    const handleChooseStarter = useCallback(() => askOrLoad('starter'), [askOrLoad]);
+    const handleLoadSubmission = askOrLoad;
+
+    /** ［置きかえて開く］: load what was asked about, in the assignment on the screen now. */
+    const handleConfirmReplace = useCallback(async () => {
+        if (!replaceQuestion) return;
+        setReplaceQuestion(null);
+        await load(replaceQuestion);
+    }, [replaceQuestion, load]);
+    const handleCancelReplace = useCallback(() => setReplaceQuestion(null), []);
+
     const handleAssignmentPrevPage = useCallback(() => {
         setAssignmentPageIndex((i) => Math.max(0, i - 1));
     }, []);
@@ -468,12 +489,15 @@ const useStudentAssignment = ({
         hasAssignment,
         hasStarter,
         loadedChoice,
+        replaceQuestion,
         startMethod,
         setHasAssignment,
         handleJoined,
         handleLoadSubmission,
         handleOpenAssignment,
         handleChooseStarter,
+        handleConfirmReplace,
+        handleCancelReplace,
         refreshContinueOptions,
         refreshLesson,
         handleAssignmentPrevPage,

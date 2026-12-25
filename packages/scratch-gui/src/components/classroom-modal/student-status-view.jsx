@@ -342,6 +342,7 @@ const StudentStatusView = ({
     lessonStatus = null,
     offerCurrentSubmission = false,
     offerStarter = false,
+    replaceConfirm = null,
     studentLesson = null,
     teacherComment = null,
     isLoading = false,
@@ -498,6 +499,8 @@ const StudentStatusView = ({
                     onCancel={handleCancelLeave}
                     onConfirm={handleConfirmLeave}
                 />
+            ) : replaceConfirm ? (
+                <div className={partStyles.welcomeMain}>{replaceConfirm}</div>
             ) : (
                 <div className={partStyles.welcomeMain}>
                     {mainIsLesson && (
@@ -617,6 +620,8 @@ StudentStatusView.propTypes = {
     classDisplayName: PropTypes.string,
     // クラスの年度。クラスの課題の一覧を読んだら、その応答の年度（#3915）。渡さなければセッションの値
     classYear: PropTypes.number,
+    // 作品を置きかえる前の確認。あるあいだはボタンの並びの代わりに出す（#4659）
+    replaceConfirm: PropTypes.node,
     classroomState: PropTypes.object.isRequired,
     // normalizeContinueOptions の結果（作品を読み込み直す: この課題・前回）
     continueOptions: PropTypes.shape({

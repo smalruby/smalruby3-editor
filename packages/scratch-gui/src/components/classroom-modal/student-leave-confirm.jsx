@@ -117,7 +117,7 @@ const StudentLeaveConfirm = ({ isLoading = false, onCancel, onConfirm }) => {
                 {intl.formatMessage(messages.leaveConfirm)}
             </StudentMainButton>
             <div className={partStyles.welcomeLinks}>
-                <StudentTextLink dataTestId="classroom-leave-cancel" disabled={isLoading} onClick={onCancel}>
+                <StudentTextLink onTint dataTestId="classroom-leave-cancel" disabled={isLoading} onClick={onCancel}>
                     {intl.formatMessage(messages.leaveCancel)}
                 </StudentTextLink>
             </div>
