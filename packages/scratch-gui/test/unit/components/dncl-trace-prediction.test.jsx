@@ -306,11 +306,11 @@ describe('DnclTracePrediction', () => {
             renderIt({ prediction: made(J) }, JA);
             expect(namesOfS()).toEqual([
                 'はじめの s',
-                '1 つ目の繰り返しの 1 回めの s',
-                '1 つ目の繰り返しの 2 回めの s',
+                '1 番目の繰り返しの 1 回めの s',
+                '1 番目の繰り返しの 2 回めの s',
                 '3 回めの s',
-                '2 つ目の繰り返しの 1 回めの s',
-                '2 つ目の繰り返しの 2 回めの s',
+                '2 番目の繰り返しの 1 回めの s',
+                '2 番目の繰り返しの 2 回めの s',
                 'おわりの s',
             ]);
             expect(new Set(inputNames()).size).toBe(inputNames().length);
@@ -318,7 +318,7 @@ describe('DnclTracePrediction', () => {
 
         test('with a line between them: the end of the first loop has its own name too', () => {
             renderIt({ prediction: made(J2) }, JA);
-            expect(namesOfS()).toContain('1 つ目の繰り返しのおわりの s');
+            expect(namesOfS()).toContain('1 番目の繰り返しのおわりの s');
             expect(namesOfS()).toContain('おわりの s');
             expect(new Set(inputNames()).size).toBe(inputNames().length);
         });
@@ -326,8 +326,8 @@ describe('DnclTracePrediction', () => {
         test('a row added is of the last loop', () => {
             const { shape, rows } = made(J);
             renderIt({ prediction: { shape, rows: addPredictionRow(shape, rows) } }, JA);
-            expect(namesOfS()).toContain('1 つ目の繰り返しの 3 回めの s');
-            expect(namesOfS()).toContain('2 つ目の繰り返しの 3 回めの s');
+            expect(namesOfS()).toContain('1 番目の繰り返しの 3 回めの s');
+            expect(namesOfS()).toContain('2 番目の繰り返しの 3 回めの s');
             expect(new Set(inputNames()).size).toBe(inputNames().length);
         });
 
@@ -388,9 +388,9 @@ describe('DnclTracePrediction', () => {
                 ['iteration', '2', 5, '7', '9'],
             ];
             expect(decidedFor(J, runOfJ, 4)).toMatch(
-                /^2 つ目の繰り返しの 1 回めの s は \(05\) の行で決まりました（6 → 7）。/,
+                /^2 番目の繰り返しの 1 回めの s は \(05\) の行で決まりました（6 → 7）。/,
             );
-            expect(decidedFor(J, runOfJ, 1)).toMatch(/^1 つ目の繰り返しの 1 回めの s は \(03\) /);
+            expect(decidedFor(J, runOfJ, 1)).toMatch(/^1 番目の繰り返しの 1 回めの s は \(03\) /);
             expect(decidedFor(A, runOfJ.slice(0, 4), 1)).toMatch(/^1 回めの s は \(03\) /);
         });
 

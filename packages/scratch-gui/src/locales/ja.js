@@ -2683,8 +2683,8 @@ export default {
     'gui.dnclTracePrediction.rowStart': 'はじめの ',
     'gui.dnclTracePrediction.rowEnd': 'おわりの ',
     'gui.dnclTracePrediction.rowIteration': '{n} 回めの ',
-    'gui.dnclTracePrediction.rowEndOfLoop': '{loop} つ目の繰り返しのおわりの ',
-    'gui.dnclTracePrediction.rowIterationOfLoop': '{loop} つ目の繰り返しの {n} 回めの ',
+    'gui.dnclTracePrediction.rowEndOfLoop': '{loop} 番目の繰り返しのおわりの ',
+    'gui.dnclTracePrediction.rowIterationOfLoop': '{loop} 番目の繰り返しの {n} 回めの ',
     'gui.dnclTracePrediction.rowLine': '{n} 行めの ',
     'gui.dnclTracePrediction.fixNote':
         '予想の読みちがいなら「予想を直す」、プログラムをまちがえていたら直して「もう一度実行する」を押しましょう。',
