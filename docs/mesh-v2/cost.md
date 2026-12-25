@@ -252,6 +252,11 @@ to refresh node statuses (subscription の取りこぼし時のフォールバ�
 | **Per minute (4 syncs)** | | | **$0.0000274** |
 | **Per hour** | | | **$0.001644** |
 
+In addition, each client refetches **3 times** right after connecting (2, 4 and
+7 seconds; `joinDataSyncDelaysMs`), because AppSync may not deliver updates for
+the first few seconds of a subscription: 3 x $0.00000685 = **$0.00002055 per
+connection** at most.
+
 > Polling モードでは pollGroupData が同じ役割を果たすため、`startPeriodicDataSync`
 > はスキップされる (issue #554)。
 
