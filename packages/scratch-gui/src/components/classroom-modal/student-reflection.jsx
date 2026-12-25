@@ -6,6 +6,7 @@ import StudentReflectionSlide from './student-reflection-slide.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
+import useKeepFocusInside from './use-keep-focus-inside.js';
 
 const messages = defineMessages({
     title: {
@@ -65,6 +66,20 @@ const positionLabelOf = (label, intl) => {
 };
 
 /**
+ * フォーカスがキーボードで着いたものか（枠が出るか）。`:focus-visible` を知らない古いブラウザ（Safari 15.3 以前など）では
+ * `matches` が例外を投げる。枠も出ないので、着いていないものとして扱う。
+ * @param {Element} element - フォーカスのある要素
+ * @returns {boolean} キーボードで着いたか
+ */
+const isKeyboardFocus = (element) => {
+    try {
+        return element.matches(':focus-visible');
+    } catch {
+        return false;
+    }
+};
+
+/**
  * 生徒の「ふりかえり」（EPIC #3811・#3816）。課題の一覧の［▶ ふりかえり］から開き、自分の作品（ステージの画像と
  * プログラムの画像）を第 1 時から 1 枚ずつ見る。［前へ］［次へ］と、下の全部の時間の小さな画像で移る。
  * 未提出の回は「未提出」と出すだけ（画像も開くボタンも出さない）。自分の作品だけで、見るだけ（文を書く欄は無い）。
@@ -104,13 +119,19 @@ const StudentReflection = ({
         if (onIndexChange) onIndexChange(safeIndex);
     }, [safeIndex, onIndexChange]);
     // 1 枚の中身は移るたびに作り直すので、押したスプライトの札・［全部見る］にあったフォーカスは札ごと消える。
-    // 画面に戻して、続けて左右の矢印のキーで移れるようにする（消えていなければ動かさない）。
-    useEffect(() => {
-        if (screenRef.current && document.activeElement === document.body) screenRef.current.focus();
-    }, [safeIndex]);
+    // 読みなおすと消える［もう一度］も同じ。画面に戻して、続けて左右の矢印のキーで移れるようにする。
+    useKeepFocusInside(() => screenRef.current);
     const handlePrev = useCallback(() => setIndex((i) => Math.max(0, Math.min(i, count - 1) - 1)), [count]);
     const handleNext = useCallback(() => setIndex((i) => Math.min(count - 1, i + 1)), [count]);
     const handleJump = useCallback((e) => setIndex(Number(e.currentTarget.dataset.index)), []);
+    // Tab で着いた小さな画像が列の端で半分だけ見えていると、ブラウザは列を動かさず、枠が欠ける（#4847）。
+    // マウスで押したときは動かさない（押している途中で画像がずれて、押せなくなる）。
+    const handleThumbFocus = useCallback((e) => {
+        const thumb = e.currentTarget;
+        if (isKeyboardFocus(thumb) && thumb.scrollIntoView) {
+            thumb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+    }, []);
     const handleKeyDown = useCallback(
         (e) => {
             if (e.key === 'ArrowLeft') handlePrev();
@@ -223,6 +244,7 @@ const StudentReflection = ({
                                             title={thumbText}
                                             type="button"
                                             onClick={handleJump}
+                                            onFocus={handleThumbFocus}
                                         >
                                             {s.submitted && s.submission.thumbnailUrl ? (
                                                 <img

@@ -256,14 +256,23 @@ $reflection-image-height-low: clamp(4.5rem, calc(100vh - 15.5rem), 16rem);
     margin-top: 0.5rem;
 }
 
+/* 回が多くて列がスクロールするとき、「◀ 前へ」が縮んで縦に折り返さないように、縮むのは列だけにする（#4847） */
+.nav > button {
+    flex: none;
+}
+
 .strip {
     display: flex;
     flex: 1 1 auto;
     gap: 0.3rem;
     min-width: 0;
-    margin: 0;
-    padding: 0 0 0.15rem;
+    /* 小さな画像のフォーカスの枠（太さ 2px + すきま 1px）が箱の外で切れないように、その分の余白を取り、
+       同じだけ負の margin で戻す（見た目の位置は変えない。下は元の余白 0.15rem を残す・#4847） */
+    margin: -3px -3px calc(0.15rem - 3px);
+    padding: 3px;
     overflow-x: auto;
+    /* 列の動く量は px に丸められるので、枠の分より 1px 広く取る */
+    scroll-padding: 4px;
     list-style: none;
 }
 
