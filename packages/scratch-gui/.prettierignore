@@ -165,6 +165,8 @@ src/components/*
 !src/components/mesh-practice-partner/**
 !src/components/studuino-practice-board/
 !src/components/studuino-practice-board/**
+!src/components/right-column-strip/
+!src/components/right-column-strip/**
 !src/components/studuino-right-column/
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
@@ -742,7 +744,7 @@ test/unit/components/*
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/koshien-right-column.test.jsx
-!test/unit/components/koshien-right-column-strip.test.js
+!test/unit/components/right-column-strip.test.js
 !test/unit/components/koshien-names.test.jsx
 !test/unit/components/koshien-practice-differences.test.jsx
 !test/unit/components/koshien-practice-game-redraw.test.jsx

@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -15,6 +16,7 @@ import {
     setStuduinoStageShown,
 } from '../../reducers/studuino-mode.js';
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
+import wrapStyles from '../right-column-strip/right-column-strip.css';
 import StuduinoModePracticeBoard from '../studuino-practice-board/studuino-mode-practice-board.jsx';
 import styles from './studuino-right-column.css';
 
@@ -132,14 +134,24 @@ const StuduinoRightColumn = ({
     let strip = null;
     if (boardInColumn) {
         strip = (
-            <div className={stripStyles.strip} data-testid="studuino-right-column-strip">
-                <span className={stripStyles.program}>
+            <div
+                className={classNames(stripStyles.strip, wrapStyles.strip)}
+                data-testid="studuino-right-column-strip"
+            >
+                <span className={wrapStyles.program}>
                     {isStage ? (
                         intl.formatMessage(messages.hiddenStage)
                     ) : (
                         <FormattedMessage
                             {...messages.hidden}
-                            values={{ name: <b className={stripStyles.name}>{targetName || ''}</b> }}
+                            values={{
+                                // the name is cut with "…" when long: the title shows all of it
+                                name: (
+                                    <b className={wrapStyles.name} title={targetName || null}>
+                                        {targetName || ''}
+                                    </b>
+                                ),
+                            }}
                         />
                     )}
                 </span>
@@ -156,8 +168,11 @@ const StuduinoRightColumn = ({
         );
     } else if (backStripVisible) {
         strip = (
-            <div className={stripStyles.strip} data-testid="studuino-right-column-strip">
-                <span className={stripStyles.program}>{intl.formatMessage(messages.shown)}</span>
+            <div
+                className={classNames(stripStyles.strip, wrapStyles.strip)}
+                data-testid="studuino-right-column-strip"
+            >
+                <span className={wrapStyles.program}>{intl.formatMessage(messages.shown)}</span>
                 <button
                     className={stripStyles.link}
                     data-testid="studuino-right-column-show-board"
