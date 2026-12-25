@@ -428,6 +428,13 @@ describe('Studuino mode', () => {
                 return covered;
             `);
 
+        // 情報の欄と一覧の包みがスクロールするか（一覧だけのスクロールは含まない）
+        const wholePaneScrolls = () =>
+            driver.executeScript(`
+                const pane = document.querySelector('[class*="sprite-selector_info-and-list"]');
+                return pane.scrollHeight > pane.clientHeight;
+            `);
+
         test.each([
             ['Japanese', '&locale=ja'],
             ['Hiragana', '&locale=ja-Hira'],
@@ -442,6 +449,10 @@ describe('Studuino mode', () => {
                         await chooseStageSize(size);
                         const where = `${width}x${height}, ${size}`;
                         expect({ where, covered: await coveredPoints() }).toEqual({ where, covered: [] });
+                        // 小・中では情報の欄と 1 段の一覧が入るので、余分なスクロールバーを出さない（大の低い列だけ）
+                        if (size !== 'large') {
+                            expect({ where, scrolls: await wholePaneScrolls() }).toEqual({ where, scrolls: false });
+                        }
                     }
                 }
             },

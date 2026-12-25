@@ -160,6 +160,13 @@
 [data-back-strip="true"] .scroll-wrapper {
     flex: 1 0 0;
     height: auto;
-    min-height: 6rem; /* スプライト 1 段 */
+    /* スプライト 1 段（.sprite-wrapper の 4rem と上下の余白、.items-wrapper の上の余白）。これより高くすると、
+       中のステージ（授業の PC の 1300×600）でも全体がスクロールし、余分なスクロールバーが情報の欄を狭くする */
+    min-height: calc(4rem + $space * 1.5);
+}
+
+/* 1 段が min-height にちょうど入るように（札の高さはフォントで変わり、中のステージでは数 px しか余らない） */
+[data-back-strip="true"] .items-wrapper {
+    padding-bottom: 0;
 }
 /* === Smalruby: End of sprite pane above the back strip === */
