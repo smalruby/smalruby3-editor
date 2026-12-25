@@ -129,6 +129,13 @@ describe('LessonHint', () => {
         test('a page with the mark (noPalette) goes to the left edge, off the stage', () => {
             expect(place({ noPalette: true })).toBe(8);
         });
+
+        test('a balloon for the palette goes to the side of the stage only when it is asked to (#4942)', () => {
+            expect(place({ target: HINT_TARGETS.PALETTE })).toBe(325);
+            cleanup();
+            document.body.innerHTML = '';
+            expect(place({ target: HINT_TARGETS.PALETTE, aside: true })).toBe(940);
+        });
     });
 
     test('shows the text between ** emphasized, without the marks', () => {

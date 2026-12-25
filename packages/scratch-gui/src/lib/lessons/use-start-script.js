@@ -3,14 +3,14 @@
 // （blocks.jsx は動いた位置をスプライトごとに覚えるので、タブを切りかえてもどってもその位置のまま）。
 // 開いた直後はパレット（チャレンジのブロックだけにしぼる）と吹き出し（ブロックの絵が描かれると広がる）の大きさが変わるので、
 // 落ち着くのを待ってから動かす。
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HINT_TARGETS, findHintTargetRect } from './hint-targets';
 import { findStartScriptId, isStartScriptShown, startScriptPositions } from './start-script';
 
 const POLL_MS = 100;
 // これだけ待っても落ち着かなければ、そのときの配置で動かす（コードタブが出ていないなど、動かせなければやめる）
 const MAX_POLLS = 50;
-// スクリプトエリアを指す吹き出しが、動いたスクリプトをよけるのを待つ回数（吹き出しは 300ms ごとに置き直す）
+// 吹き出しが、動いたスクリプトをよける・ステージの側へ移るのを待つ回数（吹き出しは 300ms ごとに置き直す）
 const REPLACE_POLLS = 6;
 const CODE_AREA = '[class*="blocks_blocks_"] .blocklySvg';
 const PALETTE_BLOCKS = '[class*="blocks_blocks_"] .blocklyFlyout';
@@ -29,11 +29,15 @@ const visibleRect = (el) => {
  * @param {number} args.session - チャレンジを開いた回数（getCurrentHint の `session`）。変わったら動かす。
  * @param {?object} args.scratchBlocks - ScratchBlocks。
  * @param {?object} args.vm - VM。
+ * @returns {boolean} ヒント 1 の吹き出しをステージの側に出すか。パレットを指す吹き出しが、スクリプトをどこへ動かしても
+ *   頭を隠すときに true（授業のパソコンの 1300×600・#4942）。チャレンジを開き直すと false にもどる。
  */
 export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
     // 動かしたか（いま開いているチャレンジで動かすものが無いか）を、開いた回数で覚える。画面の組みかえでこの部品が
     // 作り直されたときは、開いているチャレンジを済んだものとして、生徒が動かした位置を変えない
     const doneRef = useRef(current ? session : null);
+    // 吹き出しをステージの側に出すと決めたときの、開いた回数
+    const [asideSession, setAsideSession] = useState(null);
     const challenge = current ? current.challenge : null;
     const mark = challenge ? challenge.startScript : null;
     const step = challenge ? challenge.steps[0] : null;
@@ -86,7 +90,14 @@ export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
             for (const to of startScriptPositions({ area, head, balloon })) {
                 workspace.scroll(workspace.scrollX + to.left - head.left, workspace.scrollY + to.top - head.top);
                 head = headOf(block);
-                if (!head || isStartScriptShown({ area, head, balloon })) break;
+                if (!head || isStartScriptShown({ area, head, balloon })) return true;
+            }
+            // どこへ動かしても頭が吹き出しに隠れる。1 回だけ、吹き出しにステージの側へ移ってもらい、スクリプトは吹き出しが
+            // 無いときの位置に置く。移れたかは少しあとに確かめ、移れなければ（ステージの側が狭い）上の決め方で置き直す
+            if (balloon && checkAt === null && polls < MAX_POLLS) {
+                setAsideSession(session);
+                move(area, null);
+                checkAt = polls + REPLACE_POLLS;
             }
             return true;
         };
@@ -103,13 +114,17 @@ export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
             const drawn = balloon ? !hasBlocks || document.querySelector(BALLOON_BLOCKS) : opened;
             const ready =
                 checkAt === null ? settled && (drawn || !avoidsBalloon) : settled && drawn && polls >= checkAt;
+            const checking = checkAt !== null;
             const moved = (ready || last) && move(area, avoidsBalloon || checkAt !== null ? balloon : null);
-            if (moved && !avoidsBalloon && checkAt === null && !last) checkAt = polls + REPLACE_POLLS;
-            else if (moved || last) finish();
+            if (moved && !avoidsBalloon && !checking && !last) checkAt = polls + REPLACE_POLLS;
+            // ステージの側へ移るよう頼んだ（move が checkAt を入れた）ときは、移れたかを確かめるまで続ける
+            else if (last || (moved && (checking || checkAt === null))) finish();
         };
         timer = window.setInterval(poll, POLL_MS);
         document.addEventListener('pointerdown', onPress, true);
         document.addEventListener('wheel', onWheel, true);
         return stop;
     }, [hasBlocks, mark, scratchBlocks, session, target, vm]);
+
+    return Boolean(current) && asideSession === session;
 };

@@ -47,6 +47,7 @@ import { updateRubyCode, updateRubyCodeTarget } from '../reducers/ruby-code';
 
 const LessonHintContainer = ({
     activeTabIndex = 0,
+    aside = false,
     colorMode,
     current,
     fromAssignment = false,
@@ -229,6 +230,7 @@ const LessonHintContainer = ({
             // チャレンジを開き直したら、ドラッグした位置や「置き換えますか？」を持ち越さない
             key={hint.session}
             activityDiagram={activityDiagram ? <LessonActivityDiagram layout={activityDiagram} /> : null}
+            aside={aside && hint.index === 0}
             blocksError={blocksReady && rendered.error}
             blocksXml={blocksReady ? rendered.xml : null}
             colorMode={colorMode}
@@ -268,6 +270,8 @@ const LessonHintContainer = ({
 LessonHintContainer.propTypes = {
     // いま開いているタブ（reducers/editor-tab.js の activeTabIndex。ページの `advanceOn` の `tab` が見る）
     activeTabIndex: PropTypes.number,
+    // ヒント 1 の吹き出しをステージの側に出すか（containers/lesson-mode.jsx が渡す・#4942）
+    aside: PropTypes.bool,
     colorMode: PropTypes.string.isRequired,
     current: PropTypes.shape({
         course: PropTypes.object.isRequired,
