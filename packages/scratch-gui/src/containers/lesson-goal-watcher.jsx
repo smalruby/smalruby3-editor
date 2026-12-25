@@ -88,8 +88,8 @@ const LessonGoalWatcher = ({
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
 
-    // 「できた！」を練習用の基板のパネルにかぶせない（#2672）。出すとき・窓の大きさが変わったとき・
-    // パネルが出る/消える/ひらく/たたむとき（document.body の直下に portal で描かれ、要素が入れ替わる）に測る
+    // 「できた！」を練習用の基板のパネル（#2672）と、スマホのサイドレール（#4943）にかぶせない。出すとき・窓の大きさが変わったとき・
+    // パネル・レールが出る/消える/ひらく/たたむとき（document.body の直下に portal で描かれ、要素が入れ替わる）に測る
     const toastShown = challengeId !== null && justCompletedId === challengeId;
     const [toastPlace, setToastPlace] = useState(null);
     useEffect(() => {
