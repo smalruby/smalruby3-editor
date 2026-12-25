@@ -776,6 +776,10 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\nばんごうをつかってじゅんにみるときは、{ NAME }.length.times do |i| とかきます。ようそは { NAME }[i] で、ばんごうは 0 からです。',
     'gui.smalruby3.rubyToBlocksConverter.arrayOther':
         '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつでつかえるのは、{ NAME }[0]、{ NAME }[0] = 1、{ NAME }.length、{ NAME }.push(1)、{ NAME }.insert(0, 1)、{ NAME }.delete_at(0)、{ NAME }.clear、{ NAME }.empty?、{ NAME }.include?(1)、{ NAME }.index(1)、{ NAME }.first、{ NAME }.last、{ NAME }.max、{ NAME }.min、{ NAME }.sort、{ NAME }.reverse、{ NAME }.join(",")、{ NAME }.each do |x| です。',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nキーとあたいをじゅんにみるときは、{ NAME }.each do |k, v| とかきます（k がキー、v があたい）。\nはいれつにするときは、さきに { ARRAY } = [] とかき、{ NAME }.each do |k, v| のなかに { ARRAY }.push({ ITEM }) とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '「{ SOURCE }」はスモウルビーではつかえません。\n{ ASSIGN } とかいても、はいれつにはなりません。\nかわりに { ARRAY } = [] とかき、{ NAME }.each do |k, v| のなかに { ARRAY }.push({ ITEM }) とかいて、はいれつにいれます（k がキー、v があたい）。',
     'gui.smalruby3.rubyToBlocksConverter.whenValue':
         '「{ SOURCE }」はスモウルビーではつかえません。\nwhen にかけるのは、かず・もじれつ・へんすう・しきを 1 つだけです。ほかのわけかたをするときは、if と elsif をつかいます（れい: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':

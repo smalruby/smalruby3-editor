@@ -1748,6 +1748,10 @@ export default {
         '「{ SOURCE }」はスモウルビーでは使えません。\n番号を使って順に見るときは、{ NAME }.length.times do |i| と書きます。要素は { NAME }[i] で、番号は 0 からです。',
     'gui.smalruby3.rubyToBlocksConverter.arrayOther':
         '「{ SOURCE }」はスモウルビーでは使えません。\n配列で使えるのは、{ NAME }[0]、{ NAME }[0] = 1、{ NAME }.length、{ NAME }.push(1)、{ NAME }.insert(0, 1)、{ NAME }.delete_at(0)、{ NAME }.clear、{ NAME }.empty?、{ NAME }.include?(1)、{ NAME }.index(1)、{ NAME }.first、{ NAME }.last、{ NAME }.max、{ NAME }.min、{ NAME }.sort、{ NAME }.reverse、{ NAME }.join(",")、{ NAME }.each do |x| です。',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nキーと値を順に見るときは、{ NAME }.each do |k, v| と書きます（k がキー、v が値）。\n配列にするときは、先に { ARRAY } = [] と書き、{ NAME }.each do |k, v| の中に { ARRAY }.push({ ITEM }) と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n{ ASSIGN } と書いても、配列にはなりません。\n代わりに { ARRAY } = [] と書き、{ NAME }.each do |k, v| の中に { ARRAY }.push({ ITEM }) と書いて、配列に入れます（k がキー、v が値）。',
     'gui.smalruby3.rubyToBlocksConverter.whenValue':
         '「{ SOURCE }」はスモウルビーでは使えません。\nwhen に書けるのは、数・文字列・変数・式を 1 つだけです。ほかの分け方をするときは、if と elsif を使います（例: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':

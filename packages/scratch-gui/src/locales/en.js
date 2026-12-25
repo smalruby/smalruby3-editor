@@ -1497,6 +1497,10 @@ export default {
         '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order with their numbers, write { NAME }.length.times do |i|. The item is { NAME }[i], and the numbers start from 0.',
     'gui.smalruby3.rubyToBlocksConverter.arrayOther':
         '"{ SOURCE }" cannot be used in Smalruby.\nWhat an array can use is { NAME }[0], { NAME }[0] = 1, { NAME }.length, { NAME }.push(1), { NAME }.insert(0, 1), { NAME }.delete_at(0), { NAME }.clear, { NAME }.empty?, { NAME }.include?(1), { NAME }.index(1), { NAME }.first, { NAME }.last, { NAME }.max, { NAME }.min, { NAME }.sort, { NAME }.reverse, { NAME }.join(",") and { NAME }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the keys and the values in order, write { NAME }.each do |k, v| (k is the key and v is the value).\nTo make an array of them, first write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v|.',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '"{ SOURCE }" cannot be used in Smalruby.\n{ ASSIGN } does not make an array.\nInstead, write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v| to put them in the array (k is the key and v is the value).',
     'gui.smalruby3.rubyToBlocksConverter.whenValue':
         '"{ SOURCE }" cannot be used in Smalruby.\nOnly one number, string, variable or expression can be written in when. For other cases, use if and elsif (e.g. if { NAME } == 1 || { NAME } == 2).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':

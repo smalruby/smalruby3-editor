@@ -229,6 +229,25 @@ const ExpressionHandlers = {
         });
         this._context.isValue = savedIsValue;
 
+        // A receiver or an argument that is not a value (e.g. `(a = 2)` of `(a = 2).to_s`), or a value
+        // before it in parentheses (e.g. `a` of `(a; b)`), makes the call one that cannot be converted,
+        // like `say(a = 2)`: put in an input, the command or the value was lost without an error (issue #1691).
+        // The loop of `loop.with_screen_refresh` / `N.times.with_screen_refresh` is a command by design.
+        const hasCommandValue =
+            (this._isCommandValue(receiver) && !this._isLoopToChain(receiver, name)) ||
+            args.some((a) => this._isCommandValue(a)) ||
+            this._hasLostPreBlock(preBlocks);
+        // A range is a `ruby_*` block, and not what is wrong in `@a.first(0..1)`.
+        const hasUnknownOperand = () =>
+            hasCommandValue ||
+            [receiver, ...args].some((a) => this._isUnconvertedValue(a) && nodeTypeName(a.node) !== 'RangeNode');
+
+        // The body of `@a.map { |x| x * 2 }` is a value, and `|(k, v)|` has no place in the blocks: told first,
+        // they would not say that `map` cannot be used (issue #4935). `each` is a loop, whose body is what is wrong.
+        if (node.block && name !== 'each' && !hasUnknownOperand()) {
+            rejectCallWithoutBlock(this, node, receiver, args);
+        }
+
         let rubyBlockArgs;
         if (node.block && node.block.parameters) {
             rubyBlockArgs = this.visit(node.block.parameters);
@@ -241,15 +260,6 @@ const ExpressionHandlers = {
                 rubyBlock = null;
             }
         }
-
-        // A receiver or an argument that is not a value (e.g. `(a = 2)` of `(a = 2).to_s`), or a value
-        // before it in parentheses (e.g. `a` of `(a; b)`), makes the call one that cannot be converted,
-        // like `say(a = 2)`: put in an input, the command or the value was lost without an error (issue #1691).
-        // The loop of `loop.with_screen_refresh` / `N.times.with_screen_refresh` is a command by design.
-        const hasCommandValue =
-            (this._isCommandValue(receiver) && !this._isLoopToChain(receiver, name)) ||
-            args.some((a) => this._isCommandValue(a)) ||
-            this._hasLostPreBlock(preBlocks);
 
         // `@a[0..1]` would become the block of an item whose number is the range, told as wrong at the end (issue #4922)
         if (
@@ -308,10 +318,7 @@ const ExpressionHandlers = {
             // Block parameters no converter took (`self.when(:key_pressed, "a") do |x|`) are what is wrong too:
             // the call has no place for them (issue #1909). No converter takes both a symbol argument and block
             // parameters, so `.to_s` would not make the call convert (`mesh.when_receive(:a) do |x|`).
-            // A range is a `ruby_*` block, and not what is wrong in `@a.first(0..1)`.
-            const hasUnknown =
-                hasCommandValue ||
-                [receiver, ...args].some((a) => this._isUnconvertedValue(a) && nodeTypeName(a.node) !== 'RangeNode');
+            const hasUnknown = hasUnknownOperand();
             const hasUnconvertedOperand =
                 hasCommandValue ||
                 (rubyBlockArgs && rubyBlockArgs.length > 0) ||
