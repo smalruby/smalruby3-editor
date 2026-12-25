@@ -57,6 +57,21 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
         'X.sort!',
         '(X).clear',
     ];
+    // A key that is not a symbol or a string literal read or set an empty list named after the hash (#4800).
+    const HASH_KEY_LINES = [
+        'say(X[@k])',
+        'say(X[0])',
+        'say(X[-1])',
+        'say(X[@k + 1])',
+        'say(X["a" + @k])',
+        'say((X)[@k])',
+        'say(X[@k].to_i)',
+        'X[@k] = 2',
+        'X[0] = 1',
+        'X[@k] = :a',
+        'X[@k] = X[:a]',
+        'X[@k + 1] = "b"',
+    ];
     // The methods of a number became a block of an empty variable (0) or of the items in one text.
     const NUMBER_LINES = ['say(X.to_i)', 'say(X.round)', 'say(X.abs)', 'say(X.floor)', 'say(X.ceil)'];
     const ARRAY_LINES = [
@@ -74,7 +89,7 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
     ];
     const casesOf = (lines) => NAMES.flatMap((name) => lines.map((line) => [name, line.replace(/X/g, name)]));
 
-    test.each(casesOf([...HASH_LINES, ...NUMBER_LINES]))(
+    test.each(casesOf([...HASH_LINES, ...HASH_KEY_LINES, ...NUMBER_LINES]))(
         'a hash %s: %s is a wrong instruction',
         async (name, line) => {
             await expectWrongInstruction([`${name} = {a: 1}`, line]);
@@ -90,7 +105,20 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
 
     test('an empty hash with only a method of a list is still a hash', async () => {
         await expectWrongInstruction(['@h = {}', '@h.push(1)']);
+        await expectWrongInstruction(['@h = {}', '@h[@k] = 1']);
     });
+
+    test('the key of `each` cannot read the hash', async () => {
+        await expectWrongInstruction(['@h = {a: 1}', '@h.each do |k, v|', '  say(@h[k])', 'end'], 3);
+    });
+
+    // The wrong line made the name a list, and a right line before it was told to write `@x[:b.to_s]`.
+    test.each(casesOf(['X[@k] = 1', 'X[0] = 1', 'X.push(1)']))(
+        'the wrong line of a hash %s is %s, not the lines with a symbol before it',
+        async (name, line) => {
+            await expectWrongInstruction([`${name} = {a: 1}`, `${name}[:b] = 2`, `say(${name}[:a])`, line]);
+        },
+    );
 
     test('the parameter of a method that gets an array is an array', async () => {
         const code = ['def foo(a)', '  a.delete(1)', 'end', '', inFlag(['@a = [1, 2]', 'foo(@a)'])].join('\n');
@@ -101,7 +129,7 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
         const convertStage = (lines) =>
             expectRoundTrip(makeConverter(stage, runtime, { version: '2' }), stage, inFlag(lines));
 
-        test.each(['$x.clear', '$x.push(1)', '$x.first', '$x.upcase'])(
+        test.each(['$x.clear', '$x.push(1)', '$x.first', '$x.upcase', 'say($x[@k])', '$x[0] = 1'])(
             '%s of a hash that the stage sets is a wrong instruction',
             async (line) => {
                 await convertStage(['$x = {a: 1}']);
@@ -135,12 +163,41 @@ describe('Ruby Roundtrip: V2 methods that a hash or an array has no block for (#
             await expectRoundTrip(converter, target, inFlag(['@x = [1, 2]', '@x.push(3)', '@x.first']));
             await expectRoundTrip(converter, target, inFlag(['@x.push(3)', '@x.clear', '@x.first']));
         });
+
+        test('an index is kept for a name that was once a hash', async () => {
+            await expectRoundTrip(converter, target, inFlag(['@x = {a: 1}']));
+            await expectRoundTrip(converter, target, inFlag(['@x = [1, 2]', '@x[@k] = 3', 'say(@x[0])']));
+            await expectRoundTrip(converter, target, inFlag(['say(@x[@k])']));
+            await expectRoundTrip(converter, target, inFlag(['@x[0] = 3']));
+        });
+
+        test('an index is kept for a global that the stage changed from a hash to an array', async () => {
+            await convertStage(['$x = {a: 1}']);
+            await convertStage(['$x = [1, 2]']);
+            await expectRoundTrip(converter, target, inFlag(['say($x[@k])']));
+            await expectRoundTrip(converter, target, inFlag(['$x[0] = 3']));
+        });
+
+        test('an index is kept for a global that the stage changed from a hash to a string', async () => {
+            await convertStage(['$x = {a: 1}']);
+            await convertStage(['$x = "abc"']);
+            await expectRoundTrip(converter, target, inFlag(['say($x[0])']));
+        });
     });
 
     test.each([
         ['a hash in one place and an array in another', ['@x = {a: 1}', '@x = [1, 2]', '@x.clear']],
         ['methods of an array', ['@x = [1, 2]', '@x.push(3)', '@x.sort', '@x.reverse', '@x.join(",")', '@x.clear']],
         ['methods of a string', ['@x = "abc"', '@x.upcase', '@x.gsub!("a", "b")', '@x.delete("a")']],
+        ['an index of an array', ['@x = [1, 2]', 'say(@x[@k])', 'say(@x[0])', '@x[@k] = 3', '@x[0] = 4']],
+        ['an index of a string', ['@x = "abc"', 'say(@x[@k])', 'say(@x[0])']],
+        ['an index of a name that nothing sets', ['say(@x[@k])', '@x[0] = 1']],
+        ['a hash in one place and an index of an array', ['@x = {a: 1}', '@x = [1, 2]', 'say(@x[0])']],
+        ['a variable as the key of `key?`', ['@x = {a: 1}', 'say(@x.key?(@k))']],
+        [
+            'the keys of a hash',
+            ['@x = {a: 1, "b" => 2}', 'say(@x[:a])', 'say(@x["b"])', '@x[:c] = @k', '@x["d"] = 1'],
+        ],
         ['an item of an array', ['@x = [1, 2]', '@x[0].upcase', '@x[0].delete("1")']],
         ['an item of an array as a number', ['@x = [1, 2]', 'say(@x[0].to_i)', 'say(@x.first.abs)']],
         ['the value of a hash as a number', ['@x = {a: 1}', 'say(@x[:a].to_i)', 'say(@x.length.abs)']],
