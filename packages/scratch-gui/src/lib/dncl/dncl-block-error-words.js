@@ -61,7 +61,7 @@ const messages = defineMessages({
     argumentChange: {
         id: 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument',
         defaultMessage:
-            '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+            '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. {COPY} = {NAME}).',
     },
     doubleSlashHint: {
         id: 'gui.rubyTab.dnclDoubleSlashHint',
@@ -92,7 +92,7 @@ const WORDS = {
     // `整数(A)` with an array A, not with the `@_array_A_[0].to_i` of the converter (issue #4909).
     [WHOLE_ARRAY_ERROR_ID]: () => [messages.wholeArray],
     // The words of the converter, with the name as written (`A`, not `_A`).
-    [ARGUMENT_CHANGE_ERROR_ID]: ({ name }) => [messages.argumentChange, { NAME: name }],
+    [ARGUMENT_CHANGE_ERROR_ID]: ({ name, copy }) => [messages.argumentChange, { NAME: name, COPY: copy }],
 };
 
 /**

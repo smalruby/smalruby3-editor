@@ -6,6 +6,7 @@
 // same while the student writes and before it gives the program to the Ruby
 // tab, so the error is told on the Japanese line and in Japanese words
 // (Issue #2547).
+import { argumentCopyName } from '../argument-copy-name';
 import { jaCodeOfLine } from './dncl-source-map';
 import { dnclToRuby } from './dncl-to-ruby';
 import { codeOfLine, stringEndAt } from './dncl-trailing-comment';
@@ -247,6 +248,32 @@ const randomLiteralOf = (line) => {
     return null;
 };
 
+const HALF_WIDTH_SIGNS = { '＋': '+', '＝': '=', '（': '(', '）': ')', '［': '[', '］': ']', '，': ',' };
+
+/**
+ * The code with the full-width signs, letters and digits outside the strings made half-width, as
+ * ja-notation reads them.
+ * @param {string} code - The code.
+ * @returns {string} The code.
+ */
+const withHalfWidth = (code) => {
+    let result = '';
+    let i = 0;
+    while (i < code.length) {
+        const end = stringEndAt(code, i);
+        if (end === -1) {
+            result += /[０-９Ａ-Ｚａ-ｚ]/.test(code[i])
+                ? String.fromCharCode(code.charCodeAt(i) - 0xfee0)
+                : HALF_WIDTH_SIGNS[code[i]] || code[i];
+            i++;
+        } else {
+            result += code.substring(i, end);
+            i = end;
+        }
+    }
+    return result;
+};
+
 /**
  * The id of the error for an array added to an array with `+=` (`Data += [3]`). The converter
  * tells it in the words of Ruby (the `@_array_Data_.push(3)` of the Ruby tab, issue #4107); the
@@ -283,19 +310,34 @@ const arrayLiteralElements = (code) => {
 };
 
 /**
+ * The first element in some elements that can be added to an array. An array is not one (an array has
+ * no array in it), so the element is looked for in it: `[3]` → `3` (issue #4907).
+ * @param {?Array<string>} elements - The elements.
+ * @returns {?string} The element, or null when there is none (`[]`, `[1] + [2]`).
+ */
+const firstValueOf = (elements) => {
+    for (const element of elements || []) {
+        const inner = /^[([]/.test(element) ? arrayLiteralElements(element) : null;
+        const isArray = element.startsWith('[') || Boolean(inner && inner[0] && inner[0].startsWith('['));
+        const value = isArray ? firstValueOf(inner) : element;
+        if (value) return value;
+    }
+    return null;
+};
+
+/**
  * How to add the first element of an array added to an array with `+=` on a line
  * (`Data += [3, 4]` → `Data に 3 を追加する`), as the converter does not make a block of it.
- * `Data += []` is left to the words of the converter, as the converter does.
+ * `Data += []` and `Data += [[]]` are left to the words of the converter, as the converter does.
  * @param {string} line - A line of the Japanese.
  * @returns {?{example: string}} The example, or null when the line does not add an array with
  *     elements to an array with `+=`.
  */
 const listPlusAssignExample = (line) => {
-    const match = jaCodeOfLine(line).match(LIST_PLUS_ASSIGN_RE);
+    const match = withHalfWidth(jaCodeOfLine(line)).match(LIST_PLUS_ASSIGN_RE);
     if (!match) return null;
-    const elements = arrayLiteralElements(match[2]);
-    if (!elements || elements.length === 0) return null;
-    return { example: `${match[1]} に ${elements[0]} を追加する` };
+    const value = firstValueOf(arrayLiteralElements(match[2]));
+    return value && { example: `${match[1]} に ${value} を追加する` };
 };
 
 /**
@@ -309,7 +351,7 @@ const VARIABLE_AND_ARRAY_ERROR_ID = 'variableAndArray';
 
 /**
  * The id of the error for a change of a parameter of a function. The words are those of the converter,
- * with the name as the student wrote it (`A`, not the `_A` of the Ruby).
+ * with the name as the student wrote it (`A`, not the `_A` of the Ruby), and a variable to `copy` it to.
  */
 const ARGUMENT_CHANGE_ERROR_ID = 'argumentChange';
 
@@ -327,32 +369,6 @@ const WHOLE_ARRAY_ERROR_ID = 'wholeArray';
  */
 const japaneseNameOf = (name) => rubyVariable(name) || name.replace(/^_(?=[A-Z])/, '');
 
-const HALF_WIDTH_SIGNS = { '＋': '+', '＝': '=', '（': '(', '）': ')', '［': '[', '］': ']', '，': ',' };
-
-/**
- * The code with the full-width signs, letters and digits outside the strings made half-width, as
- * ja-notation reads them.
- * @param {string} code - The code.
- * @returns {string} The code.
- */
-const withHalfWidth = (code) => {
-    let result = '';
-    let i = 0;
-    while (i < code.length) {
-        const end = stringEndAt(code, i);
-        if (end === -1) {
-            result += /[０-９Ａ-Ｚａ-ｚ]/.test(code[i])
-                ? String.fromCharCode(code.charCodeAt(i) - 0xfee0)
-                : HALF_WIDTH_SIGNS[code[i]] || code[i];
-            i++;
-        } else {
-            result += code.substring(i, end);
-            i = end;
-        }
-    }
-    return result;
-};
-
 const ASSIGNMENT_RE = new RegExp(`^(${NAME_PATTERN})\\s*(←|\\+=|=(?!=))\\s*(.+)$`, 'u');
 
 /**
@@ -364,8 +380,7 @@ const ASSIGNMENT_RE = new RegExp(`^(${NAME_PATTERN})\\s*(←|\\+=|=(?!=))\\s*(.+
  * @param {string} name - The Japanese name of the array.
  * @param {Array<string>} arrayNames - The Japanese names of the arrays of the program.
  * @returns {?{example: string, addsArray: boolean}} The example, and whether the line adds an array;
- *     null when the line does not add to the array, or adds an array with no element to show (`[]`,
- *     and an array in an array, which has no block).
+ *     null when the line does not add to the array, or adds an array with no element to show (`[]`).
  */
 const arrayAddExample = (line, name, arrayNames) => {
     const match = withHalfWidth(jaCodeOfLine(line)).match(ASSIGNMENT_RE);
@@ -380,9 +395,8 @@ const arrayAddExample = (line, name, arrayNames) => {
     const [first] = terms;
     if (arrayNames.includes(first)) return { example: example(`${first}[i]`), addsArray: true };
     if (first.startsWith('[')) {
-        const elements = arrayLiteralElements(first);
-        if (!elements || elements.length === 0 || elements[0].startsWith('[')) return null;
-        return { example: example(elements[0]), addsArray: true };
+        const value = firstValueOf(arrayLiteralElements(first));
+        return value && { example: example(value), addsArray: true };
     }
     return { example: example(first), addsArray: true };
 };
@@ -393,9 +407,10 @@ const arrayAddExample = (line, name, arrayNames) => {
  * `WHOLE_ARRAY_ERROR_ID`).
  * @param {object} err - The error, with the `detail` on the Japanese lines.
  * @param {string} line - The Japanese line of the error.
+ * @param {string} program - The whole Japanese, where the variable to copy a parameter to is looked for.
  * @returns {object} The error.
  */
-const withDetailId = (err, line) => {
+const withDetailId = (err, line, program) => {
     if (err.detail.kind === 'wholeArray') return { ...err, id: WHOLE_ARRAY_ERROR_ID };
     const { kind, listNames, parameters, list, listLine, variableLine } = err.detail;
     const name = japaneseNameOf(err.detail.name);
@@ -406,9 +421,11 @@ const withDetailId = (err, line) => {
         .map(japaneseNameOf);
     const add = arrayAddExample(line, name, arrayNames);
     if (kind === 'argumentChange') {
-        return list && add
-            ? { ...err, id: ARRAY_ADD_ERROR_ID, name, example: add.example }
-            : { ...err, id: ARGUMENT_CHANGE_ERROR_ID, name };
+        if (list && add) return { ...err, id: ARRAY_ADD_ERROR_ID, name, example: add.example };
+        // Looked for in the whole program: a variable is the same one in and out of the functions.
+        const code = withHalfWidth(program);
+        const copy = argumentCopyName((candidate) => usesName(code, candidate));
+        return { ...err, id: ARGUMENT_CHANGE_ERROR_ID, name, copy };
     }
     // `a = a + 1` before the first use of the name as an array may be a counter: do not tell to add to it.
     if (add && (add.addsArray || listLine < variableLine)) {
@@ -453,9 +470,11 @@ const withJapaneseErrorIds = (errors, lines) =>
         if (found) return { ...err, id: MULTIPLE_ASSIGNMENT_ERROR_ID, example: found.example };
         const random = randomLiteralOf(line);
         if (random) return { ...err, id: RANDOM_LITERAL_ERROR_ID, random };
-        const listPlus = listPlusAssignExample(line);
+        // `を追加する` has no block for a parameter that does not get an array: tell to copy it (withDetailId).
+        const isValueParameter = err.detail && err.detail.kind === 'argumentChange' && !err.detail.list;
+        const listPlus = !isValueParameter && listPlusAssignExample(line);
         if (listPlus) return { ...err, id: LIST_PLUS_ASSIGN_ERROR_ID, example: listPlus.example };
-        return err.detail ? withDetailId(err, line) : err;
+        return err.detail ? withDetailId(err, line, lines.join('\n')) : err;
     });
 
 /**

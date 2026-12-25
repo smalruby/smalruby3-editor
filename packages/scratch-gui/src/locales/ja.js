@@ -1800,7 +1800,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
         '「{SOURCE}」では、リストにリストを足せません。\nリストに要素を足すときは、push で 1 つずつ足してください（例: {SUGGESTION}）。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
-        '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
+        '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: {COPY} = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
         'set_spriteとset_costumes/set_soundsは同時に使えません。\nset_spriteかset_costumes/set_soundsのどちらかを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidSpriteName':
