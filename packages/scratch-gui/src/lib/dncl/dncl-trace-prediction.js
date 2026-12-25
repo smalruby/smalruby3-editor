@@ -427,6 +427,22 @@ const rowLoopNumber = (rows, index) => {
 };
 
 /**
+ * Which of the rows of one time round a row is, when the time round has more than one: the lines of
+ * an outer loop before and after its inner loop (`1`, `1-1`, `1`), or two inner loops in one outer
+ * loop (`1-1`, `1-1`). The rows of another of the loops one after another do not count (`rowLoopNumber`).
+ * @param {Array<object>} rows - The rows of the table to predict.
+ * @param {number} index - Which row.
+ * @returns {?number} The order of the row from 1, or null when it is the only one.
+ */
+const rowOrderInRound = (rows, index) => {
+    const { label, loop } = rows[index];
+    if (label.kind !== 'iteration') return null;
+    const isSameRound = (row) => row.label.kind === label.kind && row.label.text === label.text && row.loop === loop;
+    if (rows.filter(isSameRound).length < 2) return null;
+    return rows.slice(0, index + 1).filter(isSameRound).length;
+};
+
+/**
  * The empty rows of the table to predict.
  * @param {object} shape - The shape (`predictionShape`).
  * @returns {Array<object>} The rows `{label: {kind, text}, cells}` (`cells[key]` is what the learner wrote).
@@ -623,5 +639,6 @@ export {
     predictionShape,
     removePredictionRow,
     rowLoopNumber,
+    rowOrderInRound,
     traceTableInPredictionOrder,
 };

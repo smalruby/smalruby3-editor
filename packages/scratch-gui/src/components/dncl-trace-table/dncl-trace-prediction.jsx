@@ -15,6 +15,7 @@ import {
     givenValue,
     removePredictionRow,
     rowLoopNumber,
+    rowOrderInRound,
     traceTableInPredictionOrder,
 } from '../../lib/dncl/dncl-trace-prediction';
 import { lineLabel } from '../../lib/dncl/dncl-trace-table';
@@ -242,6 +243,18 @@ const messages = defineMessages({
         description:
             'Name of a time round of a loop, when another loop of the program has the same time (loop: which loop, from 1)',
     },
+    rowIterationRow: {
+        id: 'gui.dnclTracePrediction.rowIterationRow',
+        defaultMessage: 'In row {order} of time {n},',
+        description:
+            'Name of a row of a time round that has more than one row, as the lines before and after an inner loop (order: which of them, from 1)',
+    },
+    rowIterationRowOfLoop: {
+        id: 'gui.dnclTracePrediction.rowIterationRowOfLoop',
+        defaultMessage: 'In row {order} of time {n} of loop {loop},',
+        description:
+            'Name of a row of a time round that has more than one row, when another loop of the program has the same time (order: which of the rows, loop: which loop, from 1)',
+    },
     rowLine: {
         id: 'gui.dnclTracePrediction.rowLine',
         defaultMessage: 'In row {n},',
@@ -345,10 +358,15 @@ const DnclTracePrediction = ({
         if (row.label.kind === 'end') {
             return intl.formatMessage(loop === null ? messages.rowEnd : messages.rowEndOfLoop, { loop });
         }
-        return intl.formatMessage(loop === null ? messages.rowIteration : messages.rowIterationOfLoop, {
-            loop,
-            n: row.label.text,
-        });
+        const order = rowOrderInRound(prediction.rows, index);
+        const values = { loop, order, n: row.label.text };
+        if (order !== null) {
+            return intl.formatMessage(
+                loop === null ? messages.rowIterationRow : messages.rowIterationRowOfLoop,
+                values,
+            );
+        }
+        return intl.formatMessage(loop === null ? messages.rowIteration : messages.rowIterationOfLoop, values);
     };
     const nameOf = (column) =>
         column.kind === 'output' ? intl.formatMessage({ id: 'gui.dnclTraceTable.output' }) : column.name;

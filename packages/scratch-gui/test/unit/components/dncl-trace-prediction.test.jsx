@@ -346,6 +346,64 @@ describe('DnclTracePrediction', () => {
             ]);
         });
 
+        // Lines before and after the inner loop, and two inner loops.
+        const AROUND = forLoop('i', 2, ['s = 0', ...forLoop('j', 2, ['s = s + 1']), '表示する(s)']);
+        const TWO_INNER = forLoop('i', 1, [...forLoop('j', 2, ['s = s + 1']), ...forLoop('k', 2, ['s = s + 2'])]);
+
+        test('lines before and after an inner loop: every input has its own name', () => {
+            renderIt({ prediction: made(AROUND) }, JA);
+            expect(namesOfS()).toEqual([
+                'はじめの s',
+                '1 回めの 1 番目の行の s',
+                '1-1 回めの s',
+                '1-2 回めの s',
+                '1 回めの 2 番目の行の s',
+                '2 回めの 1 番目の行の s',
+                '2-1 回めの s',
+                '2-2 回めの s',
+                '2 回めの 2 番目の行の s',
+                'おわりの s',
+            ]);
+            expect(new Set(inputNames()).size).toBe(inputNames().length);
+        });
+
+        test('two inner loops: every input has its own name', () => {
+            renderIt({ prediction: made(TWO_INNER) }, JA);
+            expect(namesOfS()).toEqual([
+                'はじめの s',
+                '1-1 回めの 1 番目の行の s',
+                '1-2 回めの 1 番目の行の s',
+                '1-1 回めの 2 番目の行の s',
+                '1-2 回めの 2 番目の行の s',
+                'おわりの s',
+            ]);
+            expect(new Set(inputNames()).size).toBe(inputNames().length);
+        });
+
+        test('followed by a loop with the same number: the names tell the loop and the row', () => {
+            renderIt({ prediction: made([...AROUND, ...forLoop('m', 1, ['s = s + m'])]) }, JA);
+            expect(namesOfS()).toContain('1 番目の繰り返しの 1 回めの 2 番目の行の s');
+            expect(namesOfS()).toContain('2 番目の繰り返しの 1 回めの s');
+            expect(new Set(inputNames()).size).toBe(inputNames().length);
+        });
+
+        test('the column of the times round has only the number', () => {
+            renderIt({ prediction: made(AROUND) }, JA);
+            const rows = [...screen.getByTestId('dncl-trace-prediction').querySelectorAll('tbody tr')];
+            expect(rows.map((row) => row.children[0].textContent)).toEqual([
+                'はじめ',
+                '1',
+                '1-1',
+                '1-2',
+                '1',
+                '2',
+                '2-1',
+                '2-2',
+                '2',
+                'おわり',
+            ]);
+        });
+
         // The trace table of a run: the value of s in each row, with the line that decided it.
         const tableOfS = (rows) => ({
             mode: 'iteration',
@@ -394,10 +452,27 @@ describe('DnclTracePrediction', () => {
             expect(decidedFor(A, runOfJ.slice(0, 4), 1)).toMatch(/^1 回めの s は \(03\) /);
         });
 
+        test('the text of a different cell tells which row of the time round it is', () => {
+            const run = [
+                ['iteration', '1', 2, '', '0'],
+                ['iteration', '1-1', 4, '0', '1'],
+                ['iteration', '1-2', 4, '1', '2'],
+                ['iteration', '1', 5, '2', '2'],
+            ];
+            expect(decidedFor(AROUND, run, 1)).toMatch(/^1 回めの 1 番目の行の s は \(02\) /);
+            expect(decidedFor(AROUND, run, 2)).toMatch(/^1-1 回めの s は \(04\) /);
+            expect(decidedFor(AROUND, run, 4)).toMatch(/^1 回めの 2 番目の行の s は \(05\) /);
+        });
+
         test('the texts are in the three languages', () => {
             for (const id of ['rowIterationOfLoop', 'rowEndOfLoop']) {
                 for (const locale of [en, ja, jaHira]) {
                     expect(locale[`gui.dnclTracePrediction.${id}`]).toContain('{loop}');
+                }
+            }
+            for (const id of ['rowIterationRow', 'rowIterationRowOfLoop']) {
+                for (const locale of [en, ja, jaHira]) {
+                    expect(locale[`gui.dnclTracePrediction.${id}`]).toContain('{order}');
                 }
             }
         });
