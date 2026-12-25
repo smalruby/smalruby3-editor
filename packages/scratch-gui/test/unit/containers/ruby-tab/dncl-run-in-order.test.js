@@ -81,6 +81,18 @@ describe('findGlowingRun', () => {
         expect(findGlowingRun([], 'method', lit)).toBeNull();
         expect(findGlowingRun([{ ...lit, isKilled: true }], 'method')).toBeNull();
     });
+
+    // A clone shares the blocks of its sprite; only the sprite that is open glows (Issue #4841).
+    test('takes the run of the sprite that glows, not the one of its clone', () => {
+        const clone = { blocks: target.blocks };
+        const cloneRun = { ...threadAt('main', 'body'), target: clone };
+        const run = threadAt('main', 'body');
+        expect(findGlowingRun([cloneRun, run], 'method', null, target)).toBe(run);
+        expect(findGlowingRun([cloneRun], 'method', null, target)).toBeNull();
+        expect(findGlowingRun([cloneRun], 'method', run)).toBeNull();
+        expect(isGlowingRunGone([cloneRun], 'method', run)).toBe(true);
+        expect(isGlowingRunGone([cloneRun], 'method', null, target)).toBe(true);
+    });
 });
 
 describe('runScriptsInOrder', () => {
@@ -192,10 +204,8 @@ describe('stopFromToolbar', () => {
     beforeEach(() => {
         runtime = {
             threads: [],
-            toggleScript: jest.fn((topBlockId) => {
-                const thread = runtime.threads.find((t) => t.topBlock === topBlockId);
-                if (thread) thread.isKilled = true;
-            }),
+            toggleScript: jest.fn(),
+            sequencer: { retireThread: jest.fn() },
             stopForTarget: jest.fn(),
         };
     });
@@ -215,7 +225,8 @@ describe('stopFromToolbar', () => {
     test('stops one script of the Ruby tab and drops the questions when nothing else runs', () => {
         runtime.threads = [{ topBlock: 'a', target, stackClick: true, status: THREAD_STATUS_RUNNING }];
         stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
-        expect(runtime.toggleScript).toHaveBeenCalledWith('a', { target, stackClick: true });
+        expect(runtime.sequencer.retireThread.mock.calls).toEqual([[runtime.threads[0]]]);
+        expect(runtime.threads[0].isKilled).toBe(true);
         expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
     });
 
@@ -225,7 +236,8 @@ describe('stopFromToolbar', () => {
             { topBlock: 'b', target, stackClick: true, status: THREAD_STATUS_RUNNING },
         ];
         stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
-        expect(runtime.toggleScript).toHaveBeenCalledWith('a', { target, stackClick: true });
+        expect(runtime.sequencer.retireThread.mock.calls).toEqual([[runtime.threads[0]]]);
+        expect(runtime.threads[0].isKilled).toBe(true);
         expect(runtime.stopForTarget).not.toHaveBeenCalled();
     });
 
@@ -246,7 +258,7 @@ describe('stopFromToolbar', () => {
 
     test('drops the questions of the sprite that runs, not of the one shown now', () => {
         runtime.threads = [{ topBlock: 'x', target: other, stackClick: true, status: THREAD_STATUS_RUNNING }];
-        stopFromToolbar(runtime, target, 'x', { wholeProgram: false });
+        stopFromToolbar(runtime, target, 'x', { wholeProgram: false, litThread: runtime.threads[0] });
         expect(runtime.stopForTarget).toHaveBeenCalledWith(other);
     });
 });
