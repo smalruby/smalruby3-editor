@@ -117,6 +117,62 @@ describe('reflectionSlidesOf (#3816)', () => {
         expect(slides[0].number).toBe(1);
     });
 
+    describe('two lessons without a session number on the same date (#4912)', () => {
+        // 先生が画面で日付を入れると時刻はどれも 0:00 なので、sortDate は同じ値になる。
+        const lesson = (classroomId, name, extra = {}) => ({
+            classroomId,
+            name,
+            topic: null,
+            sortDate: '2026-12-06T15:00:00.000Z',
+            status: 'submitted',
+            submission: sub(),
+            ...extra,
+        });
+        const read = (assignments, options = {}) => {
+            const slides = reflectionSlidesOf({ topics: [], assignments }, { now: NOW, timeZone: TZ, ...options });
+            const labels = reflectionThumbLabels(slides);
+            return slides.map((s, i) => [s.name, s.classroomId, labels[i].ordinal]);
+        };
+
+        test('① and ② go by the name, whatever the classroomId and the order of the response', () => {
+            for (const [idA, idB] of [
+                ['c1', 'c2'],
+                ['c2', 'c1'],
+            ]) {
+                const a = lesson(idA, '課題A');
+                const b = lesson(idB, '課題B');
+                const expected = [
+                    ['課題A', idA, 1],
+                    ['課題B', idB, 2],
+                ];
+                expect(read([a, b])).toEqual(expected);
+                expect(read([b, a])).toEqual(expected);
+            }
+        });
+
+        test('the same name goes by the classroomId', () => {
+            const c1 = lesson('c1', '同じ');
+            const c2 = lesson('c2', '同じ');
+            const expected = [
+                ['同じ', 'c1', 1],
+                ['同じ', 'c2', 2],
+            ];
+            expect(read([c1, c2])).toEqual(expected);
+            expect(read([c2, c1])).toEqual(expected);
+        });
+
+        test('the session number still comes before the name', () => {
+            const slides = read([lesson('c1', 'い'), lesson('c2', 'あ')], { numberOf: { c1: 1, c2: 2 } });
+            expect(slides.map(([name]) => name)).toEqual(['い', 'あ']);
+        });
+
+        test('undecided lessons go by the time they were made, not by the name', () => {
+            const older = lesson('c2', 'い', { sortDate: '2026-12-01T00:00:00Z', lessonDateUndecided: true });
+            const newer = lesson('c1', 'あ', { sortDate: '2026-12-02T00:00:00Z', lessonDateUndecided: true });
+            expect(read([older, newer]).map(([name]) => name)).toEqual(['い', 'あ']);
+        });
+    });
+
     test('carries the date, the status and whether it was submitted', () => {
         const slides = reflectionSlidesOf(data, { now: NOW, timeZone: TZ });
         const l1 = slides.find((s) => s.classroomId === 'l1');
