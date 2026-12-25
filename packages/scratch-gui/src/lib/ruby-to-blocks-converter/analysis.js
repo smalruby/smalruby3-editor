@@ -45,6 +45,12 @@ const LOCAL_NAME_NODE_TYPES = new Set([
 ]);
 // The methods that say the name of a symbol (`looks.js`).
 const SAY_METHODS = new Set(['say', 'think', 'print', 'puts', 'p']);
+const HASH_LIST_METHODS = new Set(['keys', 'values']);
+// Nodes that give a name a value that is not written beside it: `a` of `a, b = 1, 2`, `for a in`, `def foo(a)` and `|a|`.
+const NAME_WITHOUT_VALUE_NODE_TYPES = new Set([
+    ...['LocalVariableTargetNode', 'InstanceVariableTargetNode', 'GlobalVariableTargetNode'],
+    ...['RequiredParameterNode', 'OptionalParameterNode', 'BlockLocalVariableNode'],
+]);
 const STRING_VALUE_NODE_TYPES = new Set(['StringNode', 'InterpolatedStringNode']);
 // Calls whose value is always a String (issue #1659): `gets` / `answer` (no receiver), and `x.to_s`.
 // `console.gets` is also one (`isConsoleReceiver`, issue #2610).
@@ -185,6 +191,20 @@ const multiWritePairs = (node) => {
 };
 
 /**
+ * The hash and the method of a value that is the keys or the values of a hash (`@h.keys`, issue #4935).
+ * @param {object} node - The prism node of the value.
+ * @returns {?{hash: string, method: string}} The Ruby name of the hash and `keys` or `values`, or null.
+ */
+const hashListOf = (node) =>
+    nodeTypeName(node) === 'CallNode' &&
+    HASH_LIST_METHODS.has(String(node.name)) &&
+    !node.arguments_ &&
+    !node.block &&
+    VARIABLE_READ_NODE_TYPES.has(nodeTypeName(node.receiver))
+        ? { hash: String(node.receiver.name), method: String(node.name) }
+        : null;
+
+/**
  * The value of a prism string (`unescaped` of a symbol or a string).
  * @param {*} unescaped - The `unescaped` of the node.
  * @returns {string} The string.
@@ -289,6 +309,9 @@ const variableCollector = (lineOf) => {
     const initialNumbers = Object.create(null);
     // What `self.s = ...` sets. It sets `@s` only with `attr_accessor :s`: `self.x = 1` is a motion block.
     const selfSetters = Object.create(null);
+    // The names that are set only to the keys or the values of one hash (`hashListOf`), or null for the others.
+    // Only for the words of an error (issue #4935).
+    const hashLists = Object.create(null);
     let nextUnit = 1;
 
     const mark = (name, use, unit, node) => {
@@ -315,6 +338,16 @@ const variableCollector = (lineOf) => {
     const markValue = (name, value, unit, isWrite = true) => {
         mark(name, isStringValueNode(value) ? 'string' : 'notString', unit);
         mark(name, isWrite && nodeTypeName(value) === 'SymbolNode' ? 'symbol' : 'notSymbol', unit);
+    };
+
+    const markHashList = (name, hashList) => {
+        const key = String(name);
+        const known = hashLists[key];
+        const isSame =
+            hashList &&
+            (typeof known === 'undefined' ||
+                (known && known.hash === hashList.hash && known.method === hashList.method));
+        hashLists[key] = isSame ? hashList : null;
     };
 
     const collectInitialNumbers = (classNode) => {
@@ -346,6 +379,11 @@ const variableCollector = (lineOf) => {
 
         if (INSTANCE_OR_GLOBAL_NODE_TYPES.has(type)) rubyNames.add(String(node.name));
         if (type === 'ClassNode') collectInitialNumbers(node);
+        if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
+            markHashList(node.name, type.endsWith('VariableWriteNode') ? hashListOf(node.value) : null);
+        } else if (NAME_WITHOUT_VALUE_NODE_TYPES.has(type)) {
+            markHashList(node.name, null);
+        }
         if (initialNumberNodes.has(node)) {
             // The generator writes the value that the variable has now, and a symbol is a number there.
             // Whether it is one is decided with the number of the symbols (`_readsSymbolOnlyVariable`).
@@ -431,7 +469,7 @@ const variableCollector = (lineOf) => {
             .sort((a, b) => a.variableLine - b.variableLine);
 
         return {
-            variables: { uses, firstUses, rubyNames: [...rubyNames].sort(), initialNumbers, selfSetters },
+            variables: { uses, firstUses, rubyNames: [...rubyNames].sort(), initialNumbers, selfSetters, hashLists },
             locals: { unitOfNode: readOnlyMap(unitOfNode), uses: localUses, groups: unitGroups, splitNames },
             errors: conflicts,
             namesOfUnit,

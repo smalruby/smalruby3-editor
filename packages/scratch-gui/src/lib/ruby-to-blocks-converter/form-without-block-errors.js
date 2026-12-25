@@ -5,6 +5,7 @@
  * or that there is nothing to write instead (issues #4909 / #4922). Which lines are errors is decided by the callers.
  */
 import { defineMessages } from 'react-intl';
+import { argumentCopyName } from '../argument-copy-name';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 import { nodeTypeName } from './node-walk';
@@ -195,6 +196,29 @@ const messages = defineMessages({
             'NAME }.each do |x|.',
         description: 'Error message for another method of an array that has no block, such as @a.sum',
         id: 'gui.smalruby3.rubyToBlocksConverter.arrayOther',
+    },
+    hashList: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.' +
+            '\nTo look at the keys and the values in order, write { NAME }.each do |k, v| (k is the key and v is ' +
+            'the value).' +
+            '\nTo make an array of them, first write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in ' +
+            '{ NAME }.each do |k, v|.',
+        description:
+            'Error message for a method of the keys or the values of a hash that has no block, such as ' +
+            '@h.keys.sum. ARRAY is a variable that is not used, and ITEM is k or v',
+        id: 'gui.smalruby3.rubyToBlocksConverter.hashList',
+    },
+    hashListInVariable: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.' +
+            '\n{ ASSIGN } does not make an array.' +
+            '\nInstead, write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v| to put ' +
+            'them in the array (k is the key and v is the value).',
+        description:
+            'Error message for a method of an array of a variable that is set to the keys or the values of a ' +
+            'hash, such as @a.pop. ASSIGN is @a = @h.keys, ARRAY is @a, and ITEM is k or v',
+        id: 'gui.smalruby3.rubyToBlocksConverter.hashListInVariable',
     },
     whenValue: {
         defaultMessage:
@@ -675,6 +699,54 @@ const ARRAY_METHODS = methodSet(
         'sample shuffle shuffle! slice slice! sort_by! transpose union uniq!',
 );
 
+// The keys and the values of a hash are not an array in the blocks: these have no block for them either.
+const HASH_LIST_METHODS = new Set([
+    ...ARRAY_METHODS,
+    ...ADD_METHODS,
+    ...EACH_INDEX_METHODS,
+    ...methodSet('<< at clear delete_at index member? pop reverse! reverse_each shift sort!'),
+]);
+
+/**
+ * The hash whose keys or values a node reads, directly (`h.keys`) or by a variable that is set only to them.
+ * @param {object} converter - The converter instance.
+ * @param {?object} node - The prism node.
+ * @returns {?{name: string, method: string, variable: ?string}} The Ruby name of the hash, `keys` or `values`,
+ *     and the Ruby name of the variable, if any. null for another node.
+ */
+const hashListReadBy = (converter, node) => {
+    node = withoutParentheses(converter, node);
+    const analysis = converter._variableAnalysis();
+    const variable = variableReadBy(converter, node);
+    let found = null;
+    if (variable) {
+        const hashList = analysis && analysis.variables.hashLists[variable.originalName];
+        if (!hashList) return null;
+        const scope = { $: 'global', '@': 'instance' }[hashList.hash[0]] || 'local';
+        const hash = { name: hashList.hash.replace(/^[$@]/, ''), originalName: hashList.hash, scope };
+        found = { hash, method: hashList.method, variable: variable.originalName };
+    } else if (
+        nodeTypeName(node) === 'CallNode' &&
+        (node.name === 'keys' || node.name === 'values') &&
+        !node.arguments_ &&
+        !node.block
+    ) {
+        found = { hash: variableReadBy(converter, node.receiver), method: node.name, variable: null };
+    }
+    if (!found || !found.hash || kindOf(converter, found.hash) !== 'hash') return null;
+    return { name: found.hash.originalName, method: found.method, variable: found.variable };
+};
+
+/**
+ * A variable that the code does not use, for an example. Not a local: `x = 1` moves the sprite.
+ * @param {object} converter - The converter instance.
+ * @returns {string} The Ruby name.
+ */
+const unusedVariable = (converter) => {
+    const words = new Set(converter._context.sourceCode.match(/\w+/g));
+    return `@${argumentCopyName((word) => words.has(word))}`;
+};
+
 /**
  * What `size` / `count` of a receiver is told as: `@a.length`, and `@h.length` for `@h.keys.size`.
  * @param {object} converter - The converter instance.
@@ -691,6 +763,9 @@ const lengthExample = (converter, node, receiver) => {
     }
     const isList = receiverNode !== node.receiver;
     const variable = variableReadBy(converter, receiverNode);
+    // The `length` of `@a = @h.keys` is the number of the letters
+    const hashList = variable && hashListReadBy(converter, receiverNode);
+    if (hashList) return `${hashList.name}.length`;
     // `lines` of a string is an array too
     if (!variable && nodeTypeName(receiverNode) === 'CallNode' && receiverNode.name === 'lines') return null;
     if (!variable && (isList || converter._isRubyBlock(receiver))) return null;
@@ -751,12 +826,15 @@ const addError = (converter, node, name, args) => {
  * @returns {?string} The Ruby, or null when there is none.
  */
 const exampleOfCall = (converter, node, name, kind, args) => {
-    const parameters = node.block && node.block.parameters && converter._getSource(node.block.parameters);
     if (node.block) {
-        if (!parameters) return null;
-        if (kind === 'hash' && node.name === 'each_key') return `${name}.keys.each do ${parameters}`;
-        if (kind === 'hash' && node.name === 'each_value') return `${name}.values.each do ${parameters}`;
-        if (kind === 'array' && node.name === 'reverse_each') return `${name}.reverse.each do ${parameters}`;
+        const { parameters } = node.block;
+        const source = parameters ? converter._getSource(parameters) : '';
+        // `each` takes one plain name: not `|(a, b)|`, and `_1` and `it` have no place in the blocks
+        const parameterOr = (parameter) =>
+            /^\|\s*[\p{L}_][\p{L}\p{N}_]*\s*\|$/u.test(source) ? source : `|${parameter}|`;
+        if (kind === 'hash' && node.name === 'each_key') return `${name}.keys.each do ${parameterOr('k')}`;
+        if (kind === 'hash' && node.name === 'each_value') return `${name}.values.each do ${parameterOr('v')}`;
+        if (kind === 'array' && node.name === 'reverse_each') return `${name}.reverse.each do ${parameterOr('x')}`;
         return null;
     }
     if (args.length === 0) {
@@ -791,10 +869,37 @@ export const hashEachError = function (converter, node) {
 };
 
 /**
+ * The error of a method of an array that is called on the keys or the values of a hash (`@h.keys.sum`).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ * @param {Array} args - The values of the arguments.
+ * @returns {?RubyToBlocksConverterError} The error, or null for another call.
+ */
+const hashListError = (converter, node, args) => {
+    // `@h.keys[0..1]` may be converted, and which lines are errors is not decided here
+    if (!HASH_LIST_METHODS.has(node.name) || (node.name === '[]' && args.length === 1)) return null;
+    const hashList = hashListReadBy(converter, node.receiver);
+    if (!hashList) return null;
+    const { name, method, variable } = hashList;
+    if (args.length === 0 && !node.block && (node.name === 'any?' || node.name === 'none?')) {
+        const EXAMPLE = node.name === 'any?' ? `!${name}.empty?` : `${name}.empty?`;
+        return errorOf(converter, node, messages.instead, { EXAMPLE });
+    }
+    const values = { NAME: name, ITEM: method === 'keys' ? 'k' : 'v' };
+    return variable
+        ? errorOf(converter, node, messages.hashListInVariable, {
+              ...values,
+              ASSIGN: `${variable} = ${name}.${method}`,
+              ARRAY: variable,
+          })
+        : errorOf(converter, node, messages.hashList, { ...values, ARRAY: unusedVariable(converter) });
+};
+
+/**
  * Reject a call that could not be converted when it is right in Ruby: a method of an array or a hash with no
  * block, and `nil?` (issue #4922). Nothing is thrown for the others: they are told as the wrong instruction.
  * @param {object} converter - The converter instance.
- * @param {object} node - The CallNode. Its receiver and arguments are converted.
+ * @param {object} node - The CallNode. Its receiver and arguments are converted, and its block may not be yet.
  * @param {*} receiver - The value of the receiver.
  * @param {Array} args - The values of the arguments.
  */
@@ -810,6 +915,8 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
         if (example) throw errorOf(converter, node, messages.instead, { EXAMPLE: example });
         return;
     }
+    const listError = hashListError(converter, node, args);
+    if (listError) throw listError;
     const variable = variableReadBy(converter, node.receiver);
     const kind = variable && kindOf(converter, variable);
     if (!variable || kind === 'scalar') return;
@@ -834,7 +941,9 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
     const isOfArray = kind === 'array' || ['push', 'append', 'unshift'].includes(name);
     const added = isOfArray && ADD_METHODS.has(name) && addError(converter, node, NAME, args);
     if (added) throw added;
-    if (kind === 'array' && ARRAY_METHODS.has(name)) {
+    // `@a.index(1)` has a block: `@a.index(:a)` is told to write `.to_s`
+    const hasNoBlock = ARRAY_METHODS.has(name) || (name === 'index' && node.block);
+    if (kind === 'array' && hasNoBlock) {
         throw errorOf(converter, node, messages.arrayOther, { NAME }, { kind: 'wholeArray' });
     }
 };

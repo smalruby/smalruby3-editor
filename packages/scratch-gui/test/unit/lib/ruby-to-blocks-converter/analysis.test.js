@@ -126,6 +126,44 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(symbolUse('@e')).toEqual({ symbol: true, notSymbol: true });
         });
 
+        test('tells the variables that are set only to the keys or the values of one hash', () => {
+            const { hashLists } = analyzeRuby(dedent`
+                @a = @h.keys
+                @a = @h.keys
+                b = $h.values
+                @c = @h.keys
+                @c = @h.values
+                @d = @h.keys
+                @d += 1
+                @e = [1]
+                @e = @h.keys
+                f = @h.keys
+                3.times { |f| say(f) }
+                @g = @h.keys.first
+                i = @h.keys
+                for i in 1..3
+                end
+                j = @h.keys
+                @k = @h.keys
+                @k, l = 1, 2
+                def foo(j)
+                end
+            `).variables;
+            expect({ ...hashLists }).toEqual({
+                '@a': { hash: '@h', method: 'keys' },
+                b: { hash: '$h', method: 'values' },
+                '@c': null,
+                '@d': null,
+                '@e': null,
+                f: null,
+                '@g': null,
+                i: null,
+                j: null,
+                '@k': null,
+                l: null,
+            });
+        });
+
         test('keeps `self.s = ...` apart: it sets `@s` only with attr_accessor', () => {
             const { uses, selfSetters } = analyzeRuby('self.s = :a\nself.x = 1\nself.x = :a\nself.x == 1').variables;
             expect({ ...selfSetters }).toEqual({

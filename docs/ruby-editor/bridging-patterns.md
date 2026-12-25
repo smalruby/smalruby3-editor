@@ -764,11 +764,17 @@ $a += 1
   | `@h.each do \|k\|`・`each_pair`・`each_with_index` | `hashEach` | `@h.each do \|k, v\|` |
   | `@h.each_key do \|k\|`・`each_value do \|v\|` | `instead` | `@h.keys.each do \|k\|`・`@h.values.each do \|v\|` |
   | `@h.map do`・`merge`・`to_a` など、ほかのハッシュのメソッド | `hashOther` | ハッシュで使えるものの一覧 |
+  | `@h.keys.sum`・`@h.values.pop`・`@h.keys.each_with_index do` など、`keys` / `values` への配列のメソッド（`length`・`include?`・`delete` は上の行） | `hashList` | 順に見るのは `@h.each do \|k, v\|`。配列にするのは、先に `@x = []` と書き、`@h.each do \|k, v\|` の中に `@x.push(k)`（値は `v`） |
+  | `@a = @h.keys` のあとの `@a.pop`・`@a.map do` など | `hashListInVariable` | `@a = @h.keys` は配列にならない。代わりに `@a = []` と `@a.push(k)` で配列に入れる |
+  | `@h.keys.any?`・`none?`、`@a = @h.keys` のあとの `@a.size` | `instead` | `!@h.empty?`・`@h.empty?`・`@h.length` |
   | `when 1, 2`・`when 1..5`・`when :a` | `whenValue` | 値は 1 つだけ。`if` と `elsif` を使う（配列・ハッシュは `compareWhole`、`self` などは `compareOther`） |
 
+  ブロック（`do ... end`・`{ }`）を受けるメソッドは、**ブロックの引数と中を変換する前に**伝える（`visitCallNode`）。`@a.map { |x| x * 2 }` や `@h.map { |(k, v)| v }` は、先に中を変換すると「「x * 2」は値なので…」「命令がまちがっています」になり、`map` が使えないことが伝わらないため。`each`・`N.times` はブロックのあるくり返しなので、中に値だけを書いた誤り（`valueAsStatement`）をそのまま伝える。
+
   例を選ぶときの落とし穴（どれも変換はできるが、動かすと Ruby と違う）:
-  - `@h.keys.length`・`@a.sort.length`・`@a.reverse.length` は、個数でなく文字数になる。`@h.length`・`@a.length` を勧める。
-  - ローカル変数 `x` への代入は、スプライトの x 座標を変える。例の変数は `@x` にする。
+  - `@a = @h.keys` の `@a` には、キーをつないだ文字列が入る（P3）。1 文字のキーは空白なしでつながって分けられないので、`@a` に使える別のメソッドを勧めず、`@h.each do |k, v|` の中で配列に入れる書き方を勧める。
+  - 例のブロック引数は、書いた引数が `|x|` の形のときだけ使う。`|(a, b)|`・`_1`・`it` は `each` に書けないので、`|x|`・`|k|`・`|v|` にする。
+  - ローカル変数 `x` への代入は、スプライトの x 座標を変える。例の変数は `@x` にする（コードで使っていれば `@y` など）。
   - `@a[-1]` は最後の要素にならない（読むと空で、代入・`insert(-1, …)` は何も起きない）。読むときは `@a.last`、`@a[-1] += 1` は `@a[@a.length - 1] = @a[@a.length - 1] + 1` を勧める。`delete_at(-1)` は動く。
   - 要素がシンボルのときは、`.to_s` を付けて例にする（`@a.append(:b)` → `@a.push(:b.to_s)`）。ブロックに入れられない要素（`[1]`・`nil`）は、`1` に替えて「例:」の文（`arrayAddOneByOne`）で伝える。
 

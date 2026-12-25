@@ -59,6 +59,10 @@ const calcOfKey = (item, calc) => `代わりに ${item} = ${item} ${calc} と書
 const NIL_WITH = (name) =>
     `nil と比べることはできません。空かどうかを調べるときは、先に ${name} = "" と入れておき、${name} == "" と比べます。`;
 
+// `X.keys` and `X.values` are not an array in the blocks: what works is `each` of the hash, and an array made in it.
+const LIST_OF_HASH = (item, name = '@x') =>
+    `キーと値を順に見るときは、X.each do |k, v| と書きます（k がキー、v が値）。\n配列にするときは、先に ${name} = [] と書き、X.each do |k, v| の中に ${name}.push(${item}) と書きます。`;
+
 // [the line that sets X, the wrong line, what the error tells after "cannot be used in Smalruby"]
 const CASES = [
     [
@@ -141,6 +145,20 @@ const CASES = [
     [HASH, 'X.shift', 'ハッシュのキーを 1 つだけ消す書き方はありません。全部を消すときは X = {} と書きます。'],
     [HASH, 'X.unshift(1)', 'ハッシュにキーと値を足すときは X[:b] = 2 のように書きます。'],
     [HASH, 'X.nil?', NIL_WITH('@x')],
+    // The keys and the values of a hash (issue #4935)
+    [HASH, 'say(X.keys.sum)', LIST_OF_HASH('k')],
+    [HASH, 'X.values.pop', LIST_OF_HASH('v')],
+    [HASH, 'X.values.push(@x)', LIST_OF_HASH('v', '@y')],
+    [HASH, 'say(X.keys.index("a"))', LIST_OF_HASH('k')],
+    [HASH, 'say(X.keys.index(:a))', LIST_OF_HASH('k')],
+    [HASH, 'say(X.values.sample)', LIST_OF_HASH('v')],
+    [HASH, 'say(X.values[0, 2])', LIST_OF_HASH('v')],
+    [HASH, '@b = X.keys + [1]', LIST_OF_HASH('k')],
+    [HASH, 'X.keys << "b"', LIST_OF_HASH('k')],
+    [HASH, 'X.values.sort!', LIST_OF_HASH('v')],
+    [HASH, 'say((X.keys).sum)', LIST_OF_HASH('k')],
+    [HASH, 'say(1) if X.keys.any?', '代わりに !X.empty? と書きます。'],
+    [HASH, 'say(1) if X.values.none?', '代わりに X.empty? と書きます。'],
     [HASH, 'say(X[:a].nil?)', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
     [HASH, 'say(1) unless X[:a].nil?', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
     [ARRAY, 'say(X.size)', '代わりに X.length と書きます。'],
@@ -287,6 +305,26 @@ describe('the error of right Ruby that has no block', () => {
         }
     });
 
+    // What `each` gives, also for values of one letter, is in the test of the VM (extension_smalruby_ruby_each.js).
+    test.each(
+        NAMES.flatMap((name) => [
+            [name, '@x'],
+            [name, 'x1'],
+        ]),
+    )('the way to make an array of the keys of %s in %s converts', async (name, array) => {
+        const lines = [
+            `${name} = {a: 1}`,
+            `${array} = []`,
+            `${name}.each do |k, v|`,
+            `  ${array}.push(k)`,
+            `  ${array}.push(v)`,
+            'end',
+            `${array}.delete_at(-1)`,
+            `say(${array}.last)`,
+        ];
+        expect(await errorsOf(lines)).toEqual([]);
+    });
+
     // A block goes on over more lines, so only its first line is quoted.
     describe('a block that has no loop', () => {
         const EACH_OF_HASH = 'ハッシュを順に見るときは、X.each do |k, v| と書きます（k がキー、v が値）。';
@@ -306,6 +344,12 @@ describe('the error of right Ruby that has no block', () => {
                 [ARRAY, 'X.each_index do |i|', WITH_INDEX],
                 [ARRAY, 'X.reverse_each do |x|', '代わりに X.reverse.each do |x| と書きます。'],
                 [ARRAY, 'X.map do |x|', ARRAY_CAN_USE],
+                [HASH, 'X.keys.each_with_index do |k, i|', LIST_OF_HASH('k')],
+                [HASH, 'X.values.reverse_each do |v|', LIST_OF_HASH('v')],
+                // The parameters are not ones that `each` can have
+                [HASH, 'X.each_with_index do |(k, v), i|', EACH_OF_HASH],
+                [HASH, 'X.each_key do', '代わりに X.keys.each do |k| と書きます。'],
+                [ARRAY, 'X.reverse_each do |(a, b)|', '代わりに X.reverse.each do |x| と書きます。'],
             ]),
         )('after %s, %s', async (setting, line, hint) => {
             expect(await errorsOf([setting, line, '  move(1)', 'end'])).toEqual([
@@ -316,6 +360,105 @@ describe('the error of right Ruby that has no block', () => {
             ]);
         });
     });
+
+    // The value was told as "a value cannot be written as a command", which says nothing of `map` (issue #4935).
+    describe('a block that ends with a value', () => {
+        const EACH_OF_HASH = 'ハッシュを順に見るときは、X.each do |k, v| と書きます（k がキー、v が値）。';
+
+        test.each(
+            casesOf([
+                [ARRAY, '@b = X.map { |x| x * 2 }', ARRAY_CAN_USE],
+                [ARRAY, 'X.select { |x| x > 1 }', ARRAY_CAN_USE],
+                [ARRAY, 'say(X.count { |x| x > 1 })', ARRAY_CAN_USE],
+                [ARRAY, 'say(X.index { |x| x > 1 })', ARRAY_CAN_USE],
+                [ARRAY, 'X.map { _1 * 2 }', ARRAY_CAN_USE],
+                [ARRAY, 'X.map { it * 2 }', ARRAY_CAN_USE],
+                [ARRAY, 'X.map { |x| x }.join(",")', ARRAY_CAN_USE],
+                [ARRAY, 'X.reverse_each { _1 }', '代わりに X.reverse.each do |x| と書きます。'],
+                [HASH, '@b = X.any? { |k, v| v > 1 }', HASH_CAN_USE],
+                [HASH, 'X.sort_by { |k, v| v }', HASH_CAN_USE],
+                [HASH, 'X.map { |(k, v)| v }', HASH_CAN_USE],
+                [HASH, 'X.each_pair { |k, v| v }', EACH_OF_HASH],
+                [HASH, 'X.keys.map { |k| k }', LIST_OF_HASH('k')],
+                [HASH, 'say(X.values.sum { |v| v * 2 })', LIST_OF_HASH('v')],
+            ]),
+        )('after %s, %s', async (setting, line, hint) => {
+            expect((await errorsOf([setting, line])).map(({ row, text }) => [row, text])).toEqual([
+                [2, `「${line}」はスモウルビーでは使えません。\n${hint}`],
+            ]);
+        });
+
+        test.each([
+            ['@a = [1, 2]', '@a.each { |x| x * 2 }', 'x * 2'],
+            ['@h = {a: 1}', '@h.each { |k, v| v }', 'v'],
+            ['@h = {a: 1}', '@h.keys.each { |k| k }', 'k'],
+            ['@s = 3', '@s.times { |i| i * 2 }', 'i * 2'],
+            // Not right in Ruby, or nothing tells what it is
+            ['@a = [1, 2]', '@a.maap { |x| x }', 'x'],
+            ['@s = "abc"', '@s.map { |x| x }', 'x'],
+            ['@s = 1', '@z.map { |x| x }', 'x'],
+        ])('after %s, the value in %s is told as before', async (setting, line, value) => {
+            const [{ text }] = await errorsOf([setting, line]);
+            expect(text).toContain(`「${value}」は値なので、それだけを命令として書くことはできません。`);
+        });
+    });
+
+    describe('a variable that is set to the keys or the values of a hash', () => {
+        const NOT_ARRAY = (name, method, item) =>
+            `${name} = X.${method} と書いても、配列にはなりません。\n代わりに ${name} = [] と書き、X.each do |k, v| の中に ${name}.push(${item}) と書いて、配列に入れます（k がキー、v が値）。`;
+
+        test.each(
+            casesOf([
+                ['@a = X.keys', '@a.pop', NOT_ARRAY('@a', 'keys', 'k')],
+                ['a = X.values', 'say(a.sum)', NOT_ARRAY('a', 'values', 'v')],
+                ['$a = X.keys', '$a.map { |k| k }', NOT_ARRAY('$a', 'keys', 'k')],
+                ['@a = X.keys', 'say(@a.size)', '代わりに X.length と書きます。'],
+                ['@a = X.keys', 'say(1) if @a.any?', '代わりに !X.empty? と書きます。'],
+            ]),
+        )('after %s, %s', async (setting, line, hint) => {
+            const name = NAMES.find((n) => setting.includes(` = ${n}.`));
+            const errors = await errorsOf([`${name} = {a: 1}`, setting, line]);
+            expect(errors.map(({ row, text }) => [row, text])).toEqual([
+                [3, `「${line}」はスモウルビーでは使えません。\n${hint}`],
+            ]);
+        });
+
+        // The argument is not the variable of the script, and its items can be deleted
+        test('an argument of the same name is told as before', async () => {
+            const { target, runtime } = makeSpriteTarget();
+            const converter = makeConverter(target, runtime, { version: '2' });
+            converter.setTranslatorFunction(createIntl({ locale: 'ja', messages: ja }).formatMessage);
+            const script = inFlag(['@h = {a: 1}', 'a = @h.keys', 'say(a.first)']);
+            await converter.targetCodeToBlocks(target, `${script}\n\ndef foo(a)\n  a.pop\nend`);
+            expect(converter.errors.map(({ text }) => text)).toEqual([expect.stringContaining('a.delete_at(-1)')]);
+        });
+
+        test.each([
+            // Set to another thing too
+            [['@a = @h.keys', '@a = "abc"', '@a.pop']],
+            [['@a = @h.keys', '@a += 1', '@a.pop']],
+            [['@a = @h.keys', '@a = @h.values', '@a.pop']],
+            // Not a hash
+            [['@a = @s.keys', '@a.pop']],
+            [['@a = @h.keys', '@a.pup']],
+        ])('%s is told as the wrong instruction', async (lines) => {
+            const errors = await errorsOf(['@h = {a: 1}', '@s = "abc"', ...lines]);
+            expect(errors[errors.length - 1].text).toContain('命令がまちがっています。');
+        });
+    });
+
+    // `index` has a block for an array: only the symbol is wrong
+    test.each(NAMES)('%s.index(:a) still tells to write `.to_s`', async (name) => {
+        const [{ text }] = await errorsOf([`${name} = [1, 2]`, `say(${name}.index(:a))`]);
+        expect(text).toContain(`${name}.index(:a.to_s)`);
+    });
+
+    test.each(['@h.keys[0..1]', 'say(@h.keys.first)', 'say(@h.keys.join(","))'])(
+        '%s is still converted',
+        async (line) => {
+            expect(await errorsOf(['@h = {a: 1}', line])).toEqual([]);
+        },
+    );
 
     describe('nil?', () => {
         test.each([
@@ -399,6 +542,7 @@ describe('the error of right Ruby that has no block', () => {
                 ['case @s', 'when 1, 2', '  say(1)', 'end'],
                 ['@h = {a: 1}', '@h.each do |k|', '  say(k)', 'end'],
                 ['@a.each_with_index do |x, i|', '  say(x)', 'end'],
+                ['@h = {a: 1}', '@a = @h.keys', '@a.pop'],
             ];
             for (const code of lines) {
                 const [{ text }] = await errorsOf(code, { locale });
