@@ -1204,7 +1204,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
-- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナーと確認の吹き出しのフロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-run-counts-tabs.test.js`（実行の札・トレース表・照らし合わせが、ほかのタブへ何度行き来しても残ること）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナーと確認の吹き出しのフロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）、`dncl-run-counts-tabs.test.js`（実行の札・トレース表・照らし合わせが、ほかのタブへ何度行き来しても残ること。`a = 1, b = 2` のように実行で書き直されるプログラムで、書き直したあとの行に札と表の行番号が付くこと）、`dncl-leave-untouched.test.js`（日本語タブを開いて何もせずにコード・ルビーのタブへ戻ると、ふつうのモードとパレットの場所に戻り、コンソールが隠れること。ルビータブで書きかえてから開いたときも同じこと。ルビータブの元に戻すで日本語の文に戻らないこと。書きかえた・実行したあとは日本語のまま）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-trace-beside-editor.test.js`（844×390 でトレースの横のエディタの行が切れないこと・スイッチとズームのボタンでの文字の大きさ・見えない入力欄が 16px のままなこと）
 

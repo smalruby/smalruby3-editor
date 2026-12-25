@@ -5,7 +5,7 @@ import SeleniumHelper from '../helpers/selenium-helper';
 const seleniumHelper = new SeleniumHelper();
 const { getDriver, getLogs, loadUri } = seleniumHelper;
 const rubyHelper = new RubyHelper(seleniumHelper);
-const { fillInRubyProgram } = rubyHelper;
+const { currentRubyProgram, fillInRubyProgram } = rubyHelper;
 
 const uri = path.resolve(__dirname, '../../build/index.html');
 const START_URI = `${uri}?locale=ja&rubyMode=ruby&japanese_tab_lock_minutes=0`;
@@ -19,6 +19,10 @@ const PROGRAM = [
     '        kosu = kosu + 1',
     '表示する(kosu)',
 ].join('\n');
+
+// A run writes this program again from the blocks: the first line becomes 2 lines.
+const PROGRAM_OF_ONE_LINE_ASSIGNMENTS = ['a = 1, b = 2', 'c = a + b', '表示する(c)'].join('\n');
+const PROGRAM_WRITTEN_AGAIN = ['a = 1', 'b = 2', 'c = a + b', '表示する(c)'].join('\n');
 
 const CODE_TAB = 0;
 const COSTUMES_TAB = 1;
@@ -78,12 +82,14 @@ const readRun = (d) =>
         return {
             badges,
             rows: texts('dncl-trace-row'),
+            rowLines: [...document.querySelectorAll('[data-testid="dncl-trace-row"]')]
+                .map(it => Number(it.dataset.line)).filter(Boolean),
             compared: texts('dncl-trace-compare-cell'),
             stale: Boolean(document.querySelector('[data-testid="dncl-trace-stale"]')),
         };
     `);
 
-const startWithProgram = async (d) => {
+const startWithProgram = async (d, program = PROGRAM) => {
     await loadUri(START_URI);
     await waitFor(d, () => exists(d, 'gui-tab-japanese'), 'The page was not shown');
     // The switch 「実行回数とトレース」 is read when the page opens.
@@ -92,7 +98,7 @@ const startWithProgram = async (d) => {
     await waitFor(d, () => exists(d, 'gui-tab-japanese'), 'The page was not shown');
     await pause(1500);
     await openJapaneseTab(d);
-    await fillInRubyProgram(PROGRAM);
+    await fillInRubyProgram(program);
     await pause(500);
 };
 
@@ -195,5 +201,19 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
         await openJapaneseTab(driver);
         await openOtherTab(driver, CODE_TAB);
         expect(await exists(driver, 'dncl-mode-notice')).toBe(false);
+    });
+
+    // Issue #4985: the run has to take the lines of the Japanese it wrote again, not the ones before.
+    test('the badges and the rows of the table are on the lines written again by the run', async () => {
+        await startWithProgram(driver, PROGRAM_OF_ONE_LINE_ASSIGNMENTS);
+        await run(driver);
+
+        expect((await currentRubyProgram()).trimEnd()).toBe(PROGRAM_WRITTEN_AGAIN);
+        const { badges, rowLines, stale } = await readRun(driver);
+        expect({ badges, rowLines, stale }).toEqual({
+            badges: [1, 2, 3, 4].map((line) => [line, 1, false]),
+            rowLines: [1, 2, 3, 4],
+            stale: false,
+        });
     });
 });
