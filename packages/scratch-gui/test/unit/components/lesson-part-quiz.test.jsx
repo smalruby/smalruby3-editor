@@ -16,12 +16,12 @@ const addPart = (testId, r) => {
     return el;
 };
 
-const renderQuiz = (props = {}) =>
-    render(
-        <IntlProvider locale="ja" messages={ja}>
-            <LessonPartQuiz questions={['taskBar', 'hint']} solved={0} onSolve={jest.fn()} {...props} />
-        </IntlProvider>,
-    );
+const quizElement = (props = {}) => (
+    <IntlProvider locale="ja" messages={ja}>
+        <LessonPartQuiz questions={['taskBar', 'hint']} solved={0} onSolve={jest.fn()} {...props} />
+    </IntlProvider>
+);
+const renderQuiz = (props) => render(quizElement(props));
 
 const q = (testId) => document.querySelector(`[data-testid="${testId}"]`);
 
@@ -336,6 +336,42 @@ describe('LessonPartQuiz (#2134)', () => {
             touch('pointermove', 302, 133);
             touch('pointerup', 302, 133);
             expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
+        test('the click of the tap that answers the last line does not reach what comes under the finger (#4944)', () => {
+            const onClick = jest.fn();
+            const under = document.createElement('button');
+            under.addEventListener('click', onClick);
+            document.body.appendChild(under);
+            const click = (detail) =>
+                under.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+            const { rerender } = renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            touch('pointerdown', 300, 130);
+            touch('pointerup', 300, 130);
+            // 答えると受け皿が外れ、スマホでは同じ所に命令一覧がもどる。押しのつづきの click は、そこに当たる
+            rerender(quizElement({ questions: [{ rubyLine: 2, name }], solved: 1 }));
+            expect(q('lesson-part-quiz-catcher')).toBeNull();
+            click(1);
+            expect(onClick).not.toHaveBeenCalled();
+            // つぎの押しは届く
+            fireEvent.pointerDown(under);
+            click(1);
+            expect(onClick).toHaveBeenCalledTimes(1);
+            under.remove();
+        });
+
+        test('a keyboard click after a swipe, which has no click, is not stopped (#4944)', () => {
+            const onClick = jest.fn();
+            const button = document.createElement('button');
+            button.addEventListener('click', onClick);
+            document.body.appendChild(button);
+            renderQuiz({ questions: [{ rubyLine: 25, name }] });
+            touch('pointerdown', 300, 400);
+            touch('pointermove', 300, 300);
+            touch('pointerup', 300, 300);
+            button.click();
+            expect(onClick).toHaveBeenCalledTimes(1);
+            button.remove();
         });
 
         test('a finger that moves sideways does not answer (#4944)', () => {

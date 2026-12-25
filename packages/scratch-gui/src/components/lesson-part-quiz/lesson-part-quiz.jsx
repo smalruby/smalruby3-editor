@@ -144,6 +144,8 @@ const RAIL_MENU_SELECTOR = '[data-testid="mobile-side-rail-menu"]';
 const isOnRail = (target) =>
     Boolean(target && target.closest && target.closest(RAIL_SELECTOR) && !target.closest(RAIL_MENU_SELECTOR));
 
+const CATCHER_SELECTOR = '[data-testid="lesson-part-quiz-catcher"]';
+
 /** 指をこの長さ（px）より動かしたら、押したのではなくスクロールにする（横に動かしたときも、答えにしない）。 */
 const TOUCH_SLOP = 10;
 
@@ -239,29 +241,38 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
         [judge],
     );
     // レールを押した pointerdown で答え合わせをし、その押しのつづき（mousedown・click）もレールに届けない
-    // （答えの「音タブ」を押してタブが切りかわらないように。最後の問いに答えて受け皿が外れたあとの click も止める）
+    // （答えの「音タブ」を押してタブが切りかわらないように。最後の問いに答えて受け皿が外れたあとの click も止める）。
+    // 受け皿を押したときも、つづきの click を止める。最後の行に指で答えると、スマホでは受け皿が外れた所に命令一覧が
+    // もどり、click がその命令を押してプログラムに入れてしまうため（#4944）
     const railHandlerRef = useRef(null);
     railHandlerRef.current = finished ? null : handlePointerDown;
     useEffect(() => {
         let pressed = false;
-        const handleRailPointerDown = (event) => {
+        let catcherPressed = false;
+        const handlePressStart = (event) => {
+            catcherPressed = Boolean(event.target.closest && event.target.closest(CATCHER_SELECTOR));
             pressed = Boolean(railHandlerRef.current) && isOnRail(event.target);
             if (pressed) railHandlerRef.current(event);
         };
-        const handleRailRest = (event) => {
-            if (!pressed || !isOnRail(event.target)) return;
+        const handlePressRest = (event) => {
+            // キーボードと element.click() の click（detail が 0）は、押しのつづきではない
+            const afterCatcher = catcherPressed && event.detail > 0;
+            if (!afterCatcher && !(pressed && isOnRail(event.target))) return;
             event.preventDefault();
             event.stopPropagation();
             // click で 1 回の押しが終わる。キーボードの Enter は pointerdown の無い click なので、次からは止めない
-            if (event.type === 'click') pressed = false;
+            if (event.type === 'click') {
+                pressed = false;
+                catcherPressed = false;
+            }
         };
-        document.addEventListener('pointerdown', handleRailPointerDown, true);
-        document.addEventListener('mousedown', handleRailRest, true);
-        document.addEventListener('click', handleRailRest, true);
+        document.addEventListener('pointerdown', handlePressStart, true);
+        document.addEventListener('mousedown', handlePressRest, true);
+        document.addEventListener('click', handlePressRest, true);
         return () => {
-            document.removeEventListener('pointerdown', handleRailPointerDown, true);
-            document.removeEventListener('mousedown', handleRailRest, true);
-            document.removeEventListener('click', handleRailRest, true);
+            document.removeEventListener('pointerdown', handlePressStart, true);
+            document.removeEventListener('mousedown', handlePressRest, true);
+            document.removeEventListener('click', handlePressRest, true);
         };
     }, []);
     // 行を聞く問いのあいだは、ホイールと指でルビータブのエディタをスクロールする（受け皿が上に重なっているため）。

@@ -177,6 +177,32 @@ describe('the line quiz on a phone (#4944)', () => {
         }
     });
 
+    test('the tap that answers the last line does not press the command list that comes back', async () => {
+        await openEditor('ja');
+        await setScreen(375, 667);
+        await openQuiz();
+        const program = () => driver.executeScript('return window.monaco.editor.getEditors()[0].getValue();');
+        const before = await program();
+        await driver.sendDevToolsCommand('Emulation.setTouchEmulationEnabled', { enabled: true });
+        for (const [i, line] of [2, 5, 6].entries()) {
+            const point = await driver.executeScript(
+                `const editor = window.monaco.editor.getEditors()[0];
+                const box = editor.getDomNode().getBoundingClientRect();
+                const row = editor.getScrolledVisiblePosition({ lineNumber: arguments[0], column: 1 });
+                return { x: Math.round(box.left + 150), y: Math.round(box.top + row.top + row.height / 2) };`,
+                line,
+            );
+            await touch('touchStart', [point]);
+            await touch('touchEnd', []);
+            await driver.wait(async () => (await solved()) === i + 1, 5000, `line ${line}`);
+            // 続けて押すと、2 回押し（ダブルタップ）になって click が出ないことがある
+            await driver.sleep(500);
+        }
+        await driver.sendDevToolsCommand('Emulation.setTouchEmulationEnabled', { enabled: false });
+        expect(await commandListShown()).toBe(true);
+        expect(await program()).toBe(before);
+    });
+
     test('a finger scrolls the program under the question and does not answer', async () => {
         await openEditor('ja');
         await setScreen(568, 320);
