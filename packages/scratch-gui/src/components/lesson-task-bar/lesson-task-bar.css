@@ -25,6 +25,13 @@
     overflow: hidden;
 }
 
+/* 「どこでしょう？」のあいだ。画面に重ねる受け皿の上に出し、ボタンと課題の文を押せるようにする（#4936） */
+.bar-over-quiz {
+    composes: bar;
+    position: relative;
+    z-index: $z-index-lesson-task-bar-over-quiz;
+}
+
 .position {
     flex-shrink: 0;
     padding: 0.125rem 0.5rem;
@@ -223,7 +230,7 @@
     メニューバーのメニュー（ファイルなど）と重なると項目を隠す。そのため、メニューが開いているあいだと
     「できた！」の toast（$z-index-card = 480）が出ているあいだは出さない（lesson-task-bar.jsx）。
     タップで開いたまま（pinned）のパネルは吹き出し・toast と同時には出さないので、パレット（40）より上・
-    toast より下の 470 のまま。
+    toast より下の 470 のまま（名前の札が出ているあいだだけ、札の上の 490。下の .full-text-pinned-over-names）。
     マウスで乗せて出しているときは、パネルの上へ動かしたら消えるように pointer-events: none
     （バーから離れたら消える）。タップで開いたとき（pinned）だけ、中をスクロールできるようにする
 */
@@ -252,6 +259,13 @@
 .full-text-pinned {
     composes: full-text;
     z-index: $z-index-lesson-task-bar-pinned;
+    pointer-events: auto;
+}
+
+/* 名前の札（「ガイド」）が出ているあいだは、札が文を隠さないよう札の上に出す（#4936） */
+.full-text-pinned-over-names {
+    composes: full-text;
+    z-index: $z-index-lesson-task-bar-pinned-over-names;
     pointer-events: auto;
 }
 

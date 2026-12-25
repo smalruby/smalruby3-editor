@@ -90,8 +90,14 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SPRITE_LIST]: {
-        selectors: ['[data-testid="mobile-sprite-panel"]', '[class*="sprite-selector_sprite-selector_"]'],
-        sides: [HINT_SIDES.LEFT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
+        // SP では一覧をサイドレールの「スプライト」で開く。閉じているあいだは、そのボタンを指す
+        selectors: [
+            '[data-testid="mobile-sprite-panel"]',
+            '[data-testid="mobile-side-rail-sprite"]',
+            '[class*="sprite-selector_sprite-selector_"]',
+        ],
+        // 右に置くのはサイドレールのボタンを指すときだけ（PC の一覧と SP の開いた一覧は画面の右の端まであって、収まらない）
+        sides: [HINT_SIDES.LEFT, HINT_SIDES.RIGHT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SOUNDS_TAB]: {
         selectors: ['[data-testid="mobile-side-rail-sound"]', '[class*="gui_tab_"]:nth-child(3)'],

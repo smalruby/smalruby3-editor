@@ -5,7 +5,13 @@
 // Ruby のコースの「読む」段（#3046）では、同じクイズで「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
 // クリックして答える。問いは部分の名前（文字列）の代わりに `{rubyLine, name}`（行の番号と、聞くブロックの名前の
 // message descriptor）。
-import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect, revealRubyLine } from './hint-targets';
+import {
+    findHintTargetRect,
+    findRubyLineAtPoint,
+    findRubyLineRowRect,
+    hintViewport,
+    revealRubyLine,
+} from './hint-targets';
 import { resolveCodeSprite } from './insert-sprite-code';
 import { PART_NAMES } from './part-names';
 
@@ -78,6 +84,27 @@ export const validatePartQuiz = (quiz) => {
 export const isPointInRect = (point, rect) =>
     Boolean(rect) && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 
+/** 画面の端で切れた部分の、押せる幅の下限（px）。 */
+const MIN_TAP_WIDTH = 44;
+
+/**
+ * 問いの部分の、押せば正解になる矩形。スマホの縦向きでは、スクリプトエリアがパレットの右に数 px しか見えない（#4936）。
+ * 画面の右の端で切れていて、見えている幅が指で押すには狭いときは、画面の端から `MIN_TAP_WIDTH` まで広げる。
+ * @param {string} label - 部分の名前（PART_NAMES の label）。
+ * @param {Document} doc - 探す document。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。画面に無ければ null。
+ */
+export const partQuizAnswerRect = (label, doc) => {
+    const target = partQuizTarget(label);
+    const rect = target === null ? null : findHintTargetRect(target, doc);
+    if (!rect || !doc.defaultView) return rect;
+    const { left, width } = hintViewport(doc, doc.defaultView);
+    // サイドレールがあるのはスマホの画面だけ
+    const onPhone = left > 0;
+    if (!onPhone || rect.right < width || width - rect.left >= MIN_TAP_WIDTH) return rect;
+    return { ...rect, left: width - MIN_TAP_WIDTH };
+};
+
 /**
  * クリックした場所が、問いの部分（行を聞く問いなら、その行）か。
  * @param {string|{rubyLine: number}} question - 問いの部分の名前（PART_NAMES の label）か、行を聞く問い。
@@ -87,8 +114,7 @@ export const isPointInRect = (point, rect) =>
  */
 export const isPartQuizAnswer = (question, point, doc) => {
     if (isRubyLineQuestion(question)) return findRubyLineAtPoint(doc, point) === question.rubyLine;
-    const target = partQuizTarget(question);
-    return target !== null && isPointInRect(point, findHintTargetRect(target, doc));
+    return isPointInRect(point, partQuizAnswerRect(question, doc));
 };
 
 // 2 つの矩形が重なるか
@@ -105,7 +131,7 @@ const rectsOverlap = (a, b) =>
  * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。画面に無ければ null。
  */
 export const partQuizRevealRect = (question, doc, avoid = null) => {
-    if (!isRubyLineQuestion(question)) return findHintTargetRect(partQuizTarget(question), doc);
+    if (!isRubyLineQuestion(question)) return partQuizAnswerRect(question, doc);
     const rect = findRubyLineRowRect(doc, question.rubyLine);
     if (rect && !rectsOverlap(rect, avoid)) return rect;
     return revealRubyLine(doc, question.rubyLine) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
@@ -131,23 +157,37 @@ export const partQuizAnswerSprite = (vm, setup) => {
 const PANEL_MARGIN = 16;
 /** 右の列に問いの札を置くのに要る幅（px）。これより狭ければ（スマホの画面など）、右の列に置かない。 */
 const PANEL_MIN_SIDE_WIDTH = 200;
+/** 問いの札のいちばん広い幅（px）。lesson-part-quiz.css の `.panel` の max-width（26rem）と同じ。 */
+const PANEL_MAX_WIDTH = 416;
 
 /**
  * 問いの札の置き場（画面の座標）。`side`（右の列の矩形）が十分に広ければ、その下の真ん中に、列の幅に収めて置く。
  * 何行目でしょう？の問いでは、エディタの下に置くと札が行を覆い、答えの行が見えなくなるため（#3352）。
  * 右の列が無い・狭いときは `fallback`（コードエリアかエディタ）の下の真ん中に置く。
+ * スマホではコードエリアが右に寄っていて画面の外まで続くので、札が使える画面（サイドレールの右）の左右の端から
+ * `PANEL_MARGIN` 内側に収まるようにずらす（#4936）。
  * @param {object} args - 引数。
  * @param {?{left: number, right: number, bottom: number}} args.side - 右の列（スプライトの一覧）の矩形。
  * @param {?{left: number, right: number, bottom: number}} args.fallback - 右の列に置けないときの置き場の矩形。
  * @param {number} args.viewportHeight - 画面の高さ（`bottom` を求めるため）。
+ * @param {?{left: number, width: number}} [args.viewport] - 使える画面（hint-targets.js の hintViewport。`left` は
+ *   サイドレールの幅、`width` は画面の幅）。無ければ端で止めない。
+ * @param {number} [args.panelWidth] - いまの札の幅（端で止めるため）。
  * @returns {?{left: number, bottom: number, maxWidth?: number}} 札の真ん中の x・画面の下からの位置・最大の幅。
  *   置き場が無ければ null（CSS の既定の、画面の下の真ん中）。
  */
-export const partQuizPanelPlace = ({ side, fallback, viewportHeight }) => {
-    const place = (rect) => ({
-        left: (rect.left + rect.right) / 2,
-        bottom: viewportHeight - rect.bottom + PANEL_MARGIN,
-    });
+export const partQuizPanelPlace = ({ side, fallback, viewportHeight, viewport = null, panelWidth = 0 }) => {
+    const usable = viewport ? viewport.width - viewport.left - 2 * PANEL_MARGIN : Infinity;
+    const place = (rect) => {
+        const center = (rect.left + rect.right) / 2;
+        const bottom = viewportHeight - rect.bottom + PANEL_MARGIN;
+        if (!viewport) return { left: center, bottom };
+        const half = Math.min(panelWidth, usable) / 2;
+        const min = viewport.left + PANEL_MARGIN + half;
+        const max = viewport.width - PANEL_MARGIN - half;
+        const left = Math.min(Math.max(center, min), max);
+        return usable < PANEL_MAX_WIDTH ? { left, bottom, maxWidth: usable } : { left, bottom };
+    };
     if (side && side.right - side.left >= PANEL_MIN_SIDE_WIDTH) {
         return { ...place(side), maxWidth: side.right - side.left - PANEL_MARGIN };
     }

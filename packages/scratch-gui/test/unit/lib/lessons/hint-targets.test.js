@@ -114,6 +114,20 @@ describe('findHintTargetRect', () => {
         expect(findHintTargetRect(HINT_TARGETS.COSTUMES_TAB, document)).toEqual(rect(0, 100, 48, 148));
     });
 
+    test('on SP the sprite list is the side rail button, and the balloon sits beside it with a tail (#4936)', () => {
+        addEl('x', rect(4, 318, 51, 359), { 'data-testid': 'mobile-side-rail-sprite' });
+        const target = findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document);
+        expect(target).toEqual(rect(4, 318, 51, 359));
+        const placed = computeHintPlacement({
+            target,
+            balloon: { width: 256, height: 180, header: 38 },
+            viewport: { left: 56, top: 40, width: 375, height: 667 },
+            sides: preferredSides(HINT_TARGETS.SPRITE_LIST),
+        });
+        expect(placed.side).toBe(HINT_SIDES.RIGHT);
+        expect(placed.top + placed.arrow.y).toBe((318 + 359) / 2);
+    });
+
     test('desktop tabs are picked by their order in the tab list', () => {
         const list = document.createElement('ul');
         [rect(0, 0, 100, 40), rect(100, 0, 200, 40), rect(200, 0, 300, 40)].forEach((r) => {

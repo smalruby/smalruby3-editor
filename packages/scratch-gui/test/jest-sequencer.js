@@ -77,6 +77,8 @@ const SLOW_TESTS = {
     'test/integration/dncl-problem-form.test.js': 21,
     'test/integration/dncl-typing-indent.test.js': 21,
     'test/integration/smalrubot-s1-connection-flow.test.js': 20,
+    // Estimated from a local run (about 110 s next to another run): it checks seven phone screens in three locales.
+    'test/integration/smalruby-lesson-phone.test.js': 80,
     // Estimated from a local run (about 35 s): it loads the editor twice in each of the seven tests.
     'test/integration/mobile-portrait.test.js': 35,
 };

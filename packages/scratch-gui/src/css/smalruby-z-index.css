@@ -24,6 +24,8 @@ $z-index-ruby-toolbar-popup: 100;
 $z-index-lesson-quiz-shield: 459;
 /* 小さくしたヒントの札と「ヒントを見てみよう」。受け皿の上、課題バーの全文のパネルの下 */
 $z-index-lesson-hint-minimized: 460;
+/* クイズのあいだの課題バー。受け皿の上（ボタンを押せるように）。小さくしたヒントの札と同じ層 */
+$z-index-lesson-task-bar-over-quiz: $z-index-lesson-hint-minimized;
 /* 課題バーの全文のパネル（タップで開いたまま）。小さくしたヒントの札の上 */
 $z-index-lesson-task-bar-pinned: 470;
 /* じゅんびチェックのパネル。課題バーの全文の上、「できた！」（$z-index-card 480）の下 */
@@ -33,6 +35,9 @@ $z-index-lesson-readiness-check: 479;
 $z-index-floating-panel: 485;
 /* レッスンの部分の名前の札の幕。動かせるパネルの上、吹き出し（$z-index-tooltip 490）と課題バーの下 */
 $z-index-lesson-part-names: 489;
+/* 名前の札が出ているあいだの、課題バーの全文のパネル（タップで開いたまま）。札が文を隠さないよう札の上。
+   ヒントの吹き出しとは同時に出さないので、吹き出しと同じ層 */
+$z-index-lesson-task-bar-pinned-over-names: $z-index-tooltip;
 /* 「先にじゅんびチェックをする？」。吹き出しと課題バー（491）の上、モーダル（$z-index-modal-overlay 501）の下 */
 $z-index-lesson-readiness-offer: 495;
 /* メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム・「提出しよう」）。メニューバーの上、モーダルの下。
@@ -67,6 +72,8 @@ $z-index-mobile-backpack: 200;
 $z-index-mobile-bar: 9000;
 /* 左のサイドレール。上のバー・下のタブの上 */
 $z-index-mobile-side-rail: 9200;
+/* レッスンのクイズでまちがえたとき、サイドレールの中の正しい場所を光らせる枠。サイドレールの上、案内の下 */
+$z-index-lesson-quiz-reveal-on-rail: 9210;
 /* スマホの使い方の案内。サイドレールの上、ドロワーの下（操作を塞がない） */
 $z-index-mobile-notice: 9300;
 /* ドロワー（メニュー）の幕。案内の上。下の層をすべて隠す */

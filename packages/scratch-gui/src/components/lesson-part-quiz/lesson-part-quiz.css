@@ -3,7 +3,7 @@
 
 /*
     クイズのあいだ画面に重ねる受け皿。小さくしたヒントの札（460）・「できた！」（$z-index-card = 480）・
-    ヒントの吹き出し（$z-index-tooltip = 490）・課題バー（$z-index-menu-bar = 491）より下の層にして、それらは押せるようにする。
+    ヒントの吹き出し（$z-index-tooltip = 490）・クイズのあいだの課題バー（460）より下の層にして、それらは押せるようにする。
     ほかの画面の部分（パレット・コードエリア・タブ・ステージ・スプライトリスト）はこの下になり、押しても動かない
 */
 .root {
@@ -31,6 +31,12 @@
     box-shadow: 0 0 0 4px rgba(153, 102, 255, 0.35);
     pointer-events: none;
     animation: reveal-blink 0.6s ease-in-out infinite alternate;
+}
+
+/* サイドレール（スマホ）の中の正しい場所。レールより上の層に出す */
+.reveal-on-rail {
+    composes: reveal;
+    z-index: $z-index-lesson-quiz-reveal-on-rail;
 }
 
 @keyframes reveal-blink {
