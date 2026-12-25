@@ -8,13 +8,16 @@
  * ここはその判断（JST の週・材料の分け方・文案・本文・その週の Issue があるか）だけを持つ。
  * 実行（PR を読む・Issue を作る・Project に入れる）は `learn-tasks.js` の `runWeeklyXPost`。
  *
- * 文案は worker（AI）に書かせず、決まった文で組み立てる。毎週の文の決まり（先に「基本の画面と使い心地は変えていない」・
- * です・ます・140 字ほど・UTM・Scratch の名前を使わない）を、テストで必ず守れるようにするため。人間が Issue で直してから投稿する。
+ * 文案は、軽い worker（`autopilot-weekly-x-post`）が材料から先生に役立つ変更を 1 つ選んで書く。決まった文だけでは
+ * 「何ができるようになったか」が伝わらないため。文の決まり（長さ・Scratch と出版社の名前を使わない・リンク・エディタを変えた週に
+ * 「基本の画面は変えていません」と書かない）はここで検査し（{@link normalizeWeeklyXPostResult}）、合わなければ
+ * 決まった文（{@link renderWeeklyXPostDraft}）を使う。リンク・UTM・ハッシュタグはコードが付ける。
+ * 紹介するものが無い週は休む（Issue を作らない）。人間が Issue で直してから投稿する。
  *
  * I/O・時計・乱数は持ち込まない（時刻は ms epoch を引数で受ける）。
  */
 
-const { isAutopilotBot } = require('./phases');
+const { isAutopilotBot, sanitizeForSurface } = require('./phases');
 
 /** 週の区切りのタイムゾーン（JST・分） */
 const WEEKLY_X_POST_TZ_MIN = 540;
@@ -28,8 +31,24 @@ const WEEKLY_X_POST_MARKER_PREFIX = '<!-- autopilot-weekly-x-post';
 /** 閉じた Issue も探すときの search API の句。どの週の題（{@link weeklyXPostTitle}）にも入る */
 const WEEKLY_X_POST_SEARCH_PHRASE = '今週のスモウルビー';
 
-/** 文案に付けるリンク（UTM つき） */
-const WEEKLY_X_POST_URL = 'https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly';
+/** 文案のリンクの先のサイトと UTM */
+const WEEKLY_X_POST_ORIGIN = 'https://smalruby.app';
+const WEEKLY_X_POST_UTM = 'utm_source=x&utm_medium=social&utm_campaign=weekly';
+
+/** 文案に付けるハッシュタグ */
+const WEEKLY_X_POST_TAGS = '#スモウルビー #smalruby';
+
+/** 文案の始まり */
+const WEEKLY_X_POST_HEAD = '今週のスモウルビー：';
+
+/** X の 1 投稿の重さの上限（日本語は 1 字 2） */
+const X_WEIGHT_MAX = 280;
+
+/** X は URL を長さによらず 23 と数える */
+const X_URL_WEIGHT = 23;
+
+/** 前に出した Issue を worker にいくつ渡すか（同じ話をくり返さないため） */
+const PAST_ISSUES_MAX = 4;
 
 /** 添える画像の候補の数 */
 const WEEKLY_X_POST_MAX_IMAGES = 3;
@@ -86,10 +105,13 @@ function classifyPrFiles(files) {
     return CATEGORIES.map((c) => c.key).filter((k) => hit.has(k));
 }
 
+/** docs の画面の画像のパス */
+const SCREENSHOT_RE = /^docs\/(?:[\w-]+\/)+screenshots\/[\w.-]+\.(png|jpe?g|gif|webp)$/i;
+
 /** docs の画面の画像（足した・変えたもの） */
 function screenshotPaths(files) {
     return (files || [])
-        .filter((f) => f && /^docs\/.+\/screenshots\/[^/]+\.(png|jpe?g|gif|webp)$/i.test(String(f.path || ''))
+        .filter((f) => f && SCREENSHOT_RE.test(String(f.path || ''))
             && String(f.changeType || '').toUpperCase() !== 'DELETED')
         .map((f) => f.path);
 }
@@ -118,23 +140,113 @@ function selectWeeklyMaterial(prs) {
 }
 
 /**
- * 文案（です・ます・投稿 1 件に収まる長さ・Scratch の名前を使わない）。
+ * X の数え方での重さ（日本語などは 2・英数字は 1・URL は 23）。
+ * @param {string} text
+ * @returns {number}
+ */
+function xPostWeight(text) {
+    let urls = 0;
+    const rest = String(text || '').replace(/https?:\/\/\S+/g, () => { urls += 1; return ''; });
+    let w = urls * X_URL_WEIGHT;
+    for (const ch of rest) {
+        const c = ch.codePointAt(0);
+        const light = c <= 4351 || (c >= 8192 && c <= 8205) || (c >= 8208 && c <= 8223) || (c >= 8242 && c <= 8247);
+        w += light ? 1 : 2;
+    }
+    return w;
+}
+
+/** 文に、リンク（UTM つき）とハッシュタグを付けて投稿の形にする */
+function composeDraft(text, path) {
+    return `${text}\n${WEEKLY_X_POST_ORIGIN}${path}?${WEEKLY_X_POST_UTM}\n${WEEKLY_X_POST_TAGS}`;
+}
+
+/**
+ * 決まった文案（worker の文案が使えないとき）。
+ * 「基本の画面と使い心地は変えていません」は、材料が分かっていて、エディタを変えた PR が無い週だけ書く
+ * （最初の画面を変えた週に書くと、公開の文で事実と違うことを言う）。
  * @param {string[]} categories {@link CATEGORIES} の key
  * @returns {string}
  */
 function renderWeeklyXPostDraft(categories) {
     const cats = CATEGORIES.filter((c) => (categories || []).includes(c.key));
-    const lines = ['授業で使う基本の画面と使い心地は変えていません。'];
+    const unchanged = cats.length > 0 && !cats.some((c) => c.key === 'editor');
+    const lines = [];
+    if (unchanged) lines.push('授業で使う基本の画面と使い心地は変えていません。');
     if (cats.length) {
         // 3 つ以上は「〜・〜・〜を改善しました」に縮める（投稿 1 件に収める）
         const what = cats.length <= 2 ? `${cats.map((c) => c.phrase).join('、')}ました`
             : `${cats.map((c) => c.label).join('・')}を改善しました`;
-        lines.push(`今週は、${what}。生徒の使い方はそのままで、授業がしやすくなります。`);
-    } else {
-        lines.push('今週は、裏側の仕組みを整えました。');
+        lines.push(`${what}。`);
     }
     lines.push('スモウルビーは、いまも更新を続けています。');
-    return `${lines.join('')}\n${WEEKLY_X_POST_URL}`;
+    return composeDraft(`${WEEKLY_X_POST_HEAD}${lines.join('')}`, '/');
+}
+
+/** 文案に書かないもの（名前と理由） */
+const FORBIDDEN = Object.freeze([
+    { re: /scratch|スクラッチ/i, why: 'Scratch の名前' },
+    { re: /東京書籍|教育図書|開隆堂/, why: '教科書の出版社の名前' },
+    { re: /https?:|www\.|[a-z0-9-]+\.(?:com|jp|app|org|net|io|dev)\b/i, why: 'リンク（コードが付ける）' },
+    { re: /[@＠]/, why: '@' },
+    { re: /[#＃]/, why: 'ハッシュタグ（コードが付ける）' },
+    { re: /[`<>\r\n]/, why: '改行・記号' },
+]);
+
+/** 「画面は変えていない」と言い切る文 */
+const UNCHANGED_RE = /(画面|使い心地|使い方|操作)[^。]*(変えて|変わって|変わり|そのまま)[^。]*(ません|です)/;
+
+/**
+ * worker の結果を検査して、使える形にする。決まりに合わなければ `invalid`（決まった文案を使う）。
+ * @param {object|null} result 結果ファイルの中身（`weeklyXPost: {outcome, text, path, pr, image?, imageNote?, reason?}`）
+ * @param {{items: object[], categories: string[]}} material {@link selectWeeklyMaterial} の戻り値
+ * @returns {{outcome: 'post', draft: string, pr: number, image: string|null, imageNote: string}
+ *   |{outcome: 'skip', reason: string}|{outcome: 'invalid', errors: string[]}}
+ */
+function normalizeWeeklyXPostResult(result, material) {
+    const w = (result && result.signal === 'done' && result.weeklyXPost) || {};
+    if (w.outcome === 'skip') return { outcome: 'skip', reason: safeTitle(sanitizeForSurface(w.reason, 200)) };
+    if (w.outcome !== 'post') return { outcome: 'invalid', errors: ['weeklyXPost.outcome が post でも skip でもない'] };
+    const text = typeof w.text === 'string' ? w.text.trim() : '';
+    const path = typeof w.path === 'string' ? w.path : '';
+    const errors = [];
+    if (!text.startsWith(WEEKLY_X_POST_HEAD) || text === WEEKLY_X_POST_HEAD) errors.push(`「${WEEKLY_X_POST_HEAD}」で始まっていない`);
+    for (const f of FORBIDDEN) if (f.re.test(text)) errors.push(`${f.why}が入っている`);
+    if (sanitizeForSurface(text, 1000) !== text) errors.push('秘密らしい文字が入っている');
+    if (material.categories.includes('editor') && UNCHANGED_RE.test(text)) errors.push('エディタを変えた週に「変えていない」と書いている');
+    if (!/^\/(?:[a-z0-9-]+\/)*$/.test(path)) errors.push('リンクの先が smalruby.app のページのパスでない');
+    if (!material.items.some((i) => i.number === w.pr)) errors.push('元の PR が材料に無い');
+    const draft = composeDraft(text, path);
+    const weight = xPostWeight(draft);
+    if (weight > X_WEIGHT_MAX) errors.push(`長すぎる（${weight} / ${X_WEIGHT_MAX}）`);
+    if (errors.length) return { outcome: 'invalid', errors };
+    return {
+        outcome: 'post', draft, pr: w.pr,
+        image: SCREENSHOT_RE.test(String(w.image || '')) ? w.image : null,
+        imageNote: safeTitle(sanitizeForSurface(w.imageNote, 200)),
+    };
+}
+
+/**
+ * worker に渡す材料のファイルの文。
+ * @param {string} week
+ * @param {object} material {@link selectWeeklyMaterial} の戻り値
+ * @param {{issues?: object}|null} prev タスクの記録の `weeklyXPost`
+ * @returns {string}
+ */
+function weeklyXPostPromptText(week, material, prev) {
+    const labelOf = (k) => CATEGORIES.find((c) => c.key === k).label;
+    const past = Object.entries((prev && prev.issues) || {}).filter(([w]) => w !== week).sort()
+        .slice(-PAST_ISSUES_MAX).map(([w, n]) => `- #${n}（${w}）`);
+    return [
+        `# 今週のスモウルビー（${week} の週）の材料`, '',
+        '## 先週 develop にマージした、使う人に見える PR', '',
+        ...material.items.map((i) => `- #${i.number} ${safeTitle(i.title)}（${i.categories.map(labelOf).join('・')}）`), '',
+        '## 画像の候補', '',
+        ...(material.images.length ? material.images.map((im) => `- ${im.path}（#${im.pr}）`) : ['- 無い']), '',
+        '## 前に出した Issue（同じ話をくり返さない）', '',
+        ...(past.length ? past : ['- まだ無い']), '',
+    ].join('\n');
 }
 
 /** ms epoch → JST の日付（`YYYY-MM-DD`）と曜日 */
@@ -197,7 +309,8 @@ function safeTitle(title) {
 /**
  * 人間待ちの Issue の題と本文。
  * @param {string} week `YYYY-MM-DD`（月曜日）
- * @param {{material?: object|null, materialError?: boolean, repo?: string}} [opts] material は {@link selectWeeklyMaterial} の戻り値
+ * @param {{material?: object|null, materialError?: boolean, post?: object|null, repo?: string}} [opts]
+ *   material は {@link selectWeeklyMaterial}、post は {@link normalizeWeeklyXPostResult} の `post` の戻り値（無ければ決まった文案）
  * @returns {{title: string, body: string}}
  */
 function renderWeeklyXPostIssue(week, opts = {}) {
@@ -205,6 +318,7 @@ function renderWeeklyXPostIssue(week, opts = {}) {
     const fromDay = range.from.slice(0, 10);
     const toDay = range.to.slice(0, 10);
     const material = opts.material || { items: [], skipped: 0, categories: [], images: [] };
+    const post = opts.post || null;
     const repo = opts.repo || 'smalruby/smalruby3-editor';
     const labelOf = (k) => (CATEGORIES.find((c) => c.key === k) || { label: k }).label;
 
@@ -213,16 +327,24 @@ function renderWeeklyXPostIssue(week, opts = {}) {
         materialLines.push('- 先週の PR を取れませんでした（GitHub の読み取りに失敗）。決まった文案だけを入れています。'
             + `develop のマージの一覧（${fromDay}〜${toDay}）を見て、文案を直してください。`);
     } else if (!material.items.length) {
-        materialLines.push('- 先週、develop にマージした PR のうち、使う人に見える PR はありませんでした。');
+        materialLines.push('- 使う人に見える PR はありませんでした。');
     } else {
         for (const i of material.items) materialLines.push(`- #${i.number} ${safeTitle(i.title)}（${i.categories.map(labelOf).join('・')}）`);
     }
     if (!opts.materialError) materialLines.push('', `外した PR: ${material.skipped} 件（autopilot・CI・docs・テストだけのもの）。`);
 
-    const imageLines = material.images.length
-        ? material.images.map((im) => `- [ ] https://github.com/${repo}/blob/develop/${im.path}（#${im.pr}）`)
-        : ['- 画像の候補は見つかりませんでした（先週の PR は docs の画面の画像を変えていません）。'
-            + '材料の PR の本文の画像か、エディタの画面を撮って選ぶ。'];
+    const imageUrl = (p) => `https://github.com/${repo}/blob/develop/${p}`;
+    const imageLines = [];
+    if (post && post.image) imageLines.push(`- [ ] ${imageUrl(post.image)}（おすすめ）`);
+    for (const im of material.images) {
+        if (!post || im.path !== post.image) imageLines.push(`- [ ] ${imageUrl(im.path)}（#${im.pr}）`);
+    }
+    if (!imageLines.length) imageLines.push('- 画像の候補は見つかりませんでした。紹介するページかエディタの画面を撮って添える。');
+    if (post && post.imageNote) imageLines.push(`- おすすめの画面: ${post.imageNote}`);
+
+    const draftNote = post
+        ? `元にした PR: #${post.pr}。AI が材料から 1 つ選んで書きました。`
+        : '**決まった文案です**（AI が文案を書けなかったため）。材料から先生に役立つものを 1 つ選び、何ができるようになったかを具体的に書いてから投稿してください。';
 
     const body = [
         weeklyXPostMarker(week),
@@ -238,8 +360,10 @@ function renderWeeklyXPostIssue(week, opts = {}) {
         '## 文案',
         '',
         '```text',
-        renderWeeklyXPostDraft(material.categories),
+        post ? post.draft : renderWeeklyXPostDraft(material.categories),
         '```',
+        '',
+        draftNote,
         '',
         '## 添える画像の候補',
         '',
@@ -253,14 +377,14 @@ function renderWeeklyXPostIssue(week, opts = {}) {
         '',
         '## 確かめること',
         '',
-        '- [ ] 先に「授業で使う基本の画面と使い心地は変えていない」と書いている。',
-        // 文案はこの一文をいつも書くので、材料の PR が本当にそうかを人間が確かめる（公開の文で嘘をつかない）
-        '- [ ] 材料の PR に、授業で使う基本の画面・使い心地を変えたものが無い（あれば文案を直す）。',
-        '- [ ] 生徒への影響は無く、授業がしやすくなったことが伝わる。いまも更新が続いていることが伝わる。',
-        '- [ ] です・ます調で、投稿 1 件に収まる長さ（日本語で 140 字ほど）。',
-        '- [ ] リンクに UTM（`utm_source=x&utm_medium=social&utm_campaign=weekly`）が付いている。',
-        '- [ ] Scratch の名前を宣伝に使っていない。',
-        '- [ ] 投稿したら、投稿の URL をこの Issue にコメントして閉じる。',
+        // 公開の文で事実と違うことを言わないよう、本番で人間が確かめる
+        '- [ ] 書いてあることが本当か、文案のリンクを開いて本番の画面で確かめた（まだ本番に出ていなければ待つ）。',
+        '- [ ] 授業で使う画面を変えた週に、「変えていません」と書いていない。',
+        '- [ ] 話は 1 つで、先生に何ができるようになったかが伝わる。',
+        '- [ ] Scratch の名前・教科書の出版社の名前・子どもの顔や名前が、文と画像に無い。',
+        '- [ ] 個人のアカウントで投稿し、`@smalruby` でリポストした。',
+        '- [ ] 投稿の URL をこの Issue にコメントした。',
+        '- [ ] 投稿の 1 週間後に、ホストの Claude に表示とリンクのクリックの数を記録してもらい、この Issue を閉じた。',
     ].join('\n');
     return { title: weeklyXPostTitle(week), body };
 }
@@ -327,6 +451,7 @@ function weeklyXPostIntents() {
 
 /** タスクの結果の summary（モニターに出る） */
 function weeklyXPostSummary(plan, number) {
+    if (plan.action === 'rest') return `${plan.week} の週の「今週のスモウルビー」は休む（${plan.reason || '紹介する変更が無い'}）`;
     if (plan.action === 'create') return `${plan.week} の週の「今週のスモウルビー」の Issue #${number} を作った`;
     return `${plan.week} の週の「今週のスモウルビー」の Issue は #${plan.issue} にある（作らない）`;
 }
@@ -336,12 +461,14 @@ module.exports = {
     WEEKLY_X_POST_KEEP_WEEKS,
     WEEKLY_X_POST_MARKER_PREFIX,
     WEEKLY_X_POST_SEARCH_PHRASE,
-    WEEKLY_X_POST_URL,
     CATEGORIES,
     classifyPath,
     classifyPrFiles,
     selectWeeklyMaterial,
+    xPostWeight,
     renderWeeklyXPostDraft,
+    normalizeWeeklyXPostResult,
+    weeklyXPostPromptText,
     weeklyXPostWeekKey,
     weeklyXPostMaterialRange,
     weeklyXPostMarker,

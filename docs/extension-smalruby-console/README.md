@@ -44,11 +44,20 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - 日本語タブはコンソールを既定にする（タブからは `src/lib/smalruby-console.js` の
   `showSmalrubyConsole(dispatch)` / `hideSmalrubyConsole(dispatch)` を呼ぶ）。人が隠したこと（ボタン・
   ［ステージにもどる］）は Redux の `hiddenByUser` に残り、`showSmalrubyConsole` はそれを上書きしない
-  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。
+  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。ただし甲子園の練習ゲームを右の列に出すときは、
+  ルビータブも練習ゲームのタブの 1 つなので、日本語タブが出したコンソールだけを隠す（`hideSmalrubyConsole(dispatch, { koshienGame: true })`）。
+  人が `>_` で出したコンソールはルビータブでも出したまま、人が閉じたコンソールはルビータブを通っても日本語タブで出さない（`hiddenByUser` を残す）。
+  日本語タブで人が閉じたあと、プログラムの入力待ちで出たコンソールは、人が出したものと同じ扱いにする（`shownByDefault` が立たないので、ルビータブでも残る）。
 - 日本語モードのあいだ（最後に開いた文字のタブが日本語タブ）は、ルビータブ以外のどのタブでもコンソールを既定にする
   （`shouldShowSmalrubyConsoleByDefault`）。そのため、コードタブのままブラウザを読み込み直しても、コンソールが出る。
   `hiddenByUser` は作品に保存しないので、読み込み直すと、人が隠していたコンソールもまた出る。
   日本語モードを許さないレッスンでは出さない（日本語モードのコードタブでそのレッスンを始めたときも、ステージに戻す）。
+  甲子園の練習ゲームを右の列に出すとき（甲子園の拡張機能を入れ、Studuino モードでない）は、日本語タブだけでコンソールを既定にする。
+  日本語タブが出したコンソールは Redux の `shownByDefault` で分かり、日本語タブを離れると
+  `hideDefaultSmalrubyConsoleForKoshien(dispatch)` で隠す（人が `>_` で出したコンソールは残す。`docs/extension-koshien/README.md` の「タブ」）。
+  甲子園の練習ゲームがあっても、人が隠したコンソールは日本語タブでも隠す（B08 と同じ）。`>_` で閉じたとき、コンソールの下の札でスプライトと背景を見せたとき、
+  練習ゲームのボタン・メニューで練習ゲームに切りかえたときは `hiddenByUser` を立て、人が `>_` で出すまでコンソールを出さない
+  （右の列は人がした操作のとおりに出す。`docs/extension-koshien/README.md` の「タブ」）。
 - 日本語モードのあいだは、拡張機能を**いつも読み込む**（`shouldLoadSmalrubyConsoleExtension` /
   `loadSmalrubyConsoleExtension`）。新しい作品でも、コードタブのパレットに「コンソール」が出て、
   `表示する` / `【外部からの入力】` にあたるブロックを選べる。読み込むだけでブロックは足さない。

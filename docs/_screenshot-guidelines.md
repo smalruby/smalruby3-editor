@@ -114,6 +114,15 @@ Playwright MCP の `browser_resize` で viewport を指定。
 
 撮影先は **必ず `tmp/`** に出力する（後述）。
 
+#### カメラの映像を写さない
+
+このリポジトリは公開なので、撮影した人・部屋が写った絵を置かない。顔認識・ビデオモーションセンサー・TM2Scratch は、
+拡張機能を入れただけでカメラの映像がステージに映り、同じ画面で続けて撮ると、ほかの拡張機能の絵にも写る。
+
+- 拡張機能の絵は、1 枚ごとに新しい作品を開き、その拡張機能だけを入れて撮る。
+- カメラを使う拡張機能は、headless の Chromium に `--use-fake-device-for-media-stream` と `--use-fake-ui-for-media-stream` を
+  付けて、試験用の映像（緑の絵）で撮る。
+
 ### 5. レビュー → 確定 → `docs/<feature>/screenshots/` に移動
 
 満足する 1 枚だけを `docs/<feature>/screenshots/` に `git mv tmp/xxx.png docs/<feature>/screenshots/0101-overview-1280x800.png` のように移動。途中経過の `v2`, `v3` 等は `tmp/` に残して、後で削除。
@@ -149,6 +158,7 @@ ruby-toolbar 上部のセグメントで切替...
 スクリーンショットの PR では以下を確認：
 
 - [ ] viewport プリセットに従っているか
+- [ ] カメラの映像（人・部屋）が写っていないか
 - [ ] 命名規則 (`<番号4桁>-<内容>-<viewport>.png`) に従っているか
 - [ ] 4 桁の **上 2 桁が中項目 / 下 2 桁が連番** になっているか
 - [ ] `docs/<feature>/screenshots/` に配置されているか（`images/` 等の旧名を使っていないか）

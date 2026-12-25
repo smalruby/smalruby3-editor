@@ -11,6 +11,8 @@
  *   - plain when-flag-clicked hats keep starting
  *   - extra connect-game hats report false (already connected) and retire
  *   - a project without any connect-game hat is unaffected
+ *   - after the stop button, clicking the connect-game hat starts over
+ *   - clicking the turn-over block shows no value bubble
  */
 const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
@@ -132,7 +134,7 @@ test('green flag runs the connect-game hat and the script under it', async (t) =
     t.ok(s2.myMap[2][3] !== -1, 'get-map-area under the hat revealed cells');
     t.equal(s2.game.turn, 2, 'turn-over under the hat resolved the turn');
     t.ok(
-        s2.journal.some((e) => e.kind === 'action' && e.text.includes('マップ取得')),
+        s2.journal.some((e) => e.kind === 'action' && e.text.includes('get map')),
         'the script was journaled',
     );
 
@@ -181,5 +183,114 @@ test('green flag without a connect-game hat leaves the mock untouched', async (t
     t.equal(vm.runtime.koshienMockState.connected, false, 'no connection');
     await drainThreads(vm);
     t.equal(vm.runtime.koshienMockState.connected, false, 'still none');
+    t.end();
+});
+
+test('the stop button keeps the game; the next green flag starts over (#4042)', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'played a turn');
+
+    vm.runtime.stopAll();
+    const stopped = vm.runtime.koshienMockState;
+    t.ok(stopped.game, 'the board is kept after the stop');
+    t.equal(stopped.game.turn, 2, 'the turn is kept');
+    t.equal(stopped.stopped, true, 'marked stopped');
+    t.ok(
+        stopped.journal.some((e) => e.text.includes('get map')),
+        'the journal is kept',
+    );
+
+    vm.runtime.greenFlag();
+    const restarted = vm.runtime.koshienMockState;
+    t.equal(restarted.stopped, false, 'running again');
+    t.equal(restarted.game.turn, 1, 'a new game from turn 1');
+    t.match(restarted.journal[0].text, /Game start/, 'from a clean journal');
+
+    // Another project drops the old game.
+    vm.runtime.stopAll();
+    vm.runtime.dispose();
+    t.equal(vm.runtime.koshienMockState.game, null, 'gone with the old project');
+    t.end();
+});
+
+test('after the stop button, clicking the connect-game hat starts over (#4475)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    vm.runtime.stopAll();
+    t.equal(vm.runtime.koshienMockState.stopped, true, 'stopped at turn 2');
+
+    // A block clicked in the script area runs through toggleScript: the hat
+    // and the blocks under it run on the next steps.
+    vm.runtime.toggleScript('hat1', { target });
+    await drainThreads(vm);
+    const restarted = vm.runtime.koshienMockState;
+    t.equal(restarted.stopped, false, 'running again');
+    t.match(restarted.journal[0].text, /Game start/, 'a new game from a clean journal');
+    t.notOk(
+        restarted.journal.some((e) => /stop button|not accepted/.test(e.text)),
+        'nothing of the old game is left',
+    );
+    t.equal(restarted.game.turn, 2, 'the script under the hat played turn 1 of the new game');
+    t.end();
+});
+
+test('clicking the turn-over block shows no value bubble (#4733)', async (t) => {
+    const vm = await makeVm();
+    const b = new Blocks(vm.runtime);
+    b.createBlock({
+        id: 'turnAlone',
+        opcode: 'koshien_turnOver',
+        inputs: {},
+        fields: {},
+        next: null,
+        parent: null,
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 0,
+    });
+    b.createBlock({
+        id: 'mapAlone',
+        opcode: 'koshien_mapAll',
+        inputs: {},
+        fields: {},
+        next: null,
+        parent: null,
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 100,
+    });
+    const sprite = new Sprite(b, vm.runtime);
+    const clicked = sprite.createClone();
+    vm.runtime.addTarget(clicked);
+    const hatTarget = buildAiTarget(vm);
+    const bubbles = [];
+    vm.runtime.on('VISUAL_REPORT', (report) => bubbles.push(report));
+    const click = async (id, target) => {
+        vm.runtime.toggleScript(id, { target, stackClick: true });
+        await drainThreads(vm);
+    };
+
+    await click('hat1', hatTarget);
+    const turn = vm.runtime.koshienMockState.game.turn;
+    await click('turnAlone', clicked);
+    t.equal(vm.runtime.koshienMockState.game.turn, turn + 1, 'the click ended the turn');
+    t.same(bubbles, [], 'no bubble during the game');
+
+    vm.runtime.stopAll();
+    await click('turnAlone', clicked);
+    t.match(vm.runtime.koshienMockState.journal.pop().text, /not accepted/, 'the click was refused');
+    t.same(bubbles, [], 'no bubble after the stop');
+
+    await click('mapAlone', clicked);
+    t.equal(bubbles.length, 1, 'a value block still shows its value');
     t.end();
 });
