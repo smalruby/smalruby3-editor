@@ -253,7 +253,7 @@ document.getElementById('tg').addEventListener('change', function(){
       <tr><td class="blk">「すべて」と「じぶん」</td><td>「すべて」はゲームの本当のようす。「じぶん」は自分の AI が知っていることだけ（最後に調べたときの値のまま）。見比べると「調べていないからずれている」が分かる</td></tr>
       <tr><td class="blk">マスの値を確かめる</td><td>盤面のマスにマウスを置くと、座標・マップの値・アイテム・相手がいるかが出る。「じぶん」ではプログラムから見える値そのもの</td></tr>
       <tr><td class="blk">ログを大きく見る</td><td>「ログ」の右の「拡大」。エラーは赤い行で、どの命令で何がいけないかが出る</td></tr>
-      <tr><td class="blk">マップ・相手を変える</td><td>メニューの「スモウルビー甲子園 > 練習設定」: 練習マップ（そうげん・すいろ・くら・めいろ）・自分のプレイヤー・相手 AI（ゴール優先・アイテム優先・停止・ランダム）・ターン間隔（0〜5 秒）</td></tr>
+      <tr><td class="blk">マップ・相手を変える</td><td>メニューの「スモウルビー甲子園 > 練習設定」: 練習マップ（そうげん・すいろ・くら・めいろ）・自分のプレイヤー・相手のAI（ゴール優先・アイテム優先・停止・ランダム）・ターン間隔（0〜5 秒）</td></tr>
       <tr><td class="blk">本物の甲子園に出す</td><td>メニューの「AIを試す」で本物のゲーム画面で動かす。「AIを保存」で <code>.rb</code> に保存し、甲子園でプレイヤーの AI に選ぶ（<code>.sb3</code> は作業の続き用）</td></tr>
     </table>
 
@@ -424,7 +424,7 @@ document.getElementById('tg').addEventListener('change', function(){
 
     <h2 class="sec">4. 練習ゲームで対戦した記録</h2>
     <table class="record">
-      <tr><th style="width:22mm">マップ</th><th style="width:24mm">相手 AI</th><th style="width:22mm">ゴールした<br>ターン</th><th style="width:16mm">点数</th><th>気づいたこと・直したこと</th></tr>
+      <tr><th style="width:22mm">マップ</th><th style="width:24mm">相手のAI</th><th style="width:22mm">ゴールした<br>ターン</th><th style="width:16mm">点数</th><th>気づいたこと・直したこと</th></tr>
       <tr><td><span class="ans s">めいろ</span></td><td><span class="ans s">アイテム優先</span></td><td class="c"><span class="ans s">24</span></td><td class="c"><span class="ans s">121</span></td><td><span class="ans s">相手に d を先に取られた。1 ターンおきに相手の近くも調べて、取られたアイテムをリストから消すようにした。</span></td></tr>
       <tr><td></td><td></td><td></td><td></td><td></td></tr>
       <tr><td></td><td></td><td></td><td></td><td></td></tr>
@@ -432,7 +432,7 @@ document.getElementById('tg').addEventListener('change', function(){
 
     <div class="teacher-note">
       <b>指導メモ（作戦シート）</b>：2 時間目のはじめ 10 分で ①〜③ と図を書かせ、残りでレッスン 7〜11 を<b>自分の作戦に合わせて</b>進めさせる（全部でなくてよい）。
-      最後の 10 分は、練習設定で相手 AI を「アイテム優先」にして対戦し、4 に記録させる。ブロックと Ruby のどちらで書いてもよい。
+      最後の 10 分は、練習設定で相手のAI を「アイテム優先」にして対戦し、4 に記録させる。ブロックと Ruby のどちらで書いてもよい。
       ② は早見表の数で理由を書けていればよい（Ａ・Ｂ・Ｃ のどれでも正解）。
     </div>
   </div>
@@ -469,14 +469,14 @@ document.getElementById('tg').addEventListener('change', function(){
       <div class="map-box">
         <h3>マップの使い分け</h3>
         <table class="score">
-          <tr><th>レッスン</th><th>マップ</th><th>相手 AI</th></tr>
+          <tr><th>レッスン</th><th>マップ</th><th>相手のAI</th></tr>
           <tr><td>1〜7</td><td>そうげん</td><td>停止</td></tr>
           <tr><td>8 減点アイテムをよけよう</td><td>めいろ</td><td>停止</td></tr>
           <tr><td>9 ターンを数えよう</td><td>くら</td><td>停止</td></tr>
           <tr><td>10 かわりばんこに調べよう</td><td>すいろ</td><td>アイテム優先</td></tr>
           <tr><td>11 まとめ</td><td>めいろ</td><td>アイテム優先</td></tr>
         </table>
-        <p class="meta" style="margin-top:1mm">チャレンジを始めると、マップと相手 AI は自動で入る。対戦では練習設定で変えて、別のマップでも試そう。</p>
+        <p class="meta" style="margin-top:1mm">チャレンジを始めると、マップと相手のAI は自動で入る。対戦では練習設定で変えて、別のマップでも試そう。</p>
         <p class="ex"><span class="ans s">例：めいろでゴールできたら、すいろ・くらでも試す。水たまりで 1 ターン止まるので、すいろでは calc_route が水を避けるか（重み 2）をログで確かめる。</span></p>
       </div>
     </div>
