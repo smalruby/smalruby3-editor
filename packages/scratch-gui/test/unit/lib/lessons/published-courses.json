@@ -1,0 +1,340 @@
+{
+    "kyou-kara-programmer": {
+        "blocks-l0": [
+            "blocks-l0-where",
+            "blocks-l0-drag-cat",
+            "blocks-l0-click-block",
+            "blocks-l0-snap",
+            "blocks-l0-flag",
+            "blocks-l0-change-number",
+            "blocks-l0-tabs",
+            "blocks-l0-sprite-backdrop"
+        ],
+        "blocks-l1": [
+            "blocks-l1-key-sound",
+            "blocks-l1-arrow-move",
+            "blocks-l1-click-say",
+            "blocks-l1-repeat"
+        ],
+        "blocks-l2": [
+            "blocks-l2-chase",
+            "blocks-l1-if",
+            "blocks-l1-ask-answer",
+            "blocks-l1-quiz"
+        ],
+        "blocks-l3": [
+            "blocks-l1-count",
+            "blocks-l1-broadcast",
+            "blocks-l3-catch",
+            "blocks-l1-speak",
+            "blocks-l1-message-list"
+        ]
+    },
+    "chat-wo-tsukurou": {
+        "chat-l0": [
+            "chat-l0-readiness"
+        ],
+        "chat-l1": [
+            "chat-l1-sequence",
+            "chat-l1-repeat",
+            "chat-l1-branch",
+            "chat-l1-read-diagram"
+        ],
+        "chat-l2": [
+            "chat-l2-omikuji",
+            "chat-l2-timer",
+            "chat-l2-janken"
+        ],
+        "chat-l3": [
+            "chat-l3-local-message",
+            "chat-l3-mesh-signal",
+            "chat-l3-mesh-variable"
+        ],
+        "chat-l4": [
+            "chat-l4-send-once",
+            "chat-l4-send-repeat",
+            "chat-l4-both-ways",
+            "chat-l4-group",
+            "chat-l4-dm"
+        ],
+        "chat-l5": [
+            "chat-l5-read-receipt",
+            "chat-l5-ng-word",
+            "chat-l5-auto-reply",
+            "chat-l5-password",
+            "chat-l5-stamp"
+        ]
+    },
+    "jidou-sensor-motor": {
+        "ctrl-l0": [
+            "ctrl-l0-readiness"
+        ],
+        "ctrl-l1": [
+            "ctrl-l1-measure",
+            "ctrl-l1-blink",
+            "ctrl-l1-touch-led",
+            "ctrl-l1-threshold"
+        ],
+        "ctrl-l2": [
+            "ctrl-l2-auto-light",
+            "ctrl-l2-near-light",
+            "ctrl-l2-read-diagram"
+        ],
+        "ctrl-l3": [
+            "ctrl-l3-dc-motor",
+            "ctrl-l3-servo",
+            "ctrl-l3-auto-switch",
+            "ctrl-l3-bumper-car"
+        ],
+        "ctrl-l4": [
+            "ctrl-l4-send",
+            "ctrl-l4-receive-led",
+            "ctrl-l4-signal-motor"
+        ],
+        "ctrl-l5": [
+            "ctrl-l5-hallway",
+            "ctrl-l5-fridge",
+            "ctrl-l5-trash-can",
+            "ctrl-l5-slow-car",
+            "ctrl-l5-doorbell"
+        ]
+    },
+    "rizumu-wo-tsukurou": {
+        "rhythm-l1": [
+            "rhythm-l1-beat",
+            "rhythm-l1-repeat",
+            "rhythm-l1-ending",
+            "rhythm-l1-together (advanced)",
+            "rhythm-l1-melody (advanced)"
+        ]
+    },
+    "seitakakkei-wo-kakou": {
+        "polygon-l1": [
+            "polygon-l1-triangle",
+            "polygon-l1-repeat",
+            "polygon-l1-heptagon",
+            "polygon-l1-star (advanced)",
+            "polygon-l1-circle (advanced)"
+        ]
+    },
+    "manpokei-wo-tsukurou": {
+        "mbit-l1": [
+            "mbit-l1-heart",
+            "mbit-l1-draw",
+            "mbit-l1-pedometer",
+            "mbit-l1-dice (advanced)",
+            "mbit-l1-tilt (advanced)"
+        ]
+    },
+    "chihou-quiz-wo-tsukurou": {
+        "region-l1": [
+            "region-l1-ask",
+            "region-l1-score",
+            "region-l1-list",
+            "region-l1-weak (advanced)",
+            "region-l1-intro (advanced)"
+        ]
+    },
+    "catch-game-wo-tsukurou": {
+        "catch-l1": [
+            "catch-l1-bowl",
+            "catch-l1-fall",
+            "catch-l1-catch",
+            "catch-l1-score (advanced)",
+            "catch-l1-clone (advanced)"
+        ]
+    },
+    "kyou-kara-programmer-ruby": {
+        "ruby1-l0": [
+            "ruby1-l0-open",
+            "ruby1-l0-run",
+            "ruby1-l0-edit",
+            "ruby1-l0-command-list"
+        ],
+        "ruby1-l1": [
+            "ruby1-l1-read",
+            "ruby1-l1-edit-say",
+            "ruby1-l1-edit-key",
+            "ruby1-l1-write (advanced)"
+        ],
+        "ruby1-l2": [
+            "ruby1-l2-read",
+            "ruby1-l2-edit-times",
+            "ruby1-l2-edit-if",
+            "ruby1-l2-write (advanced)"
+        ],
+        "ruby1-l3": [
+            "ruby1-l3-read",
+            "ruby1-l3-edit-ask",
+            "ruby1-l3-edit-count",
+            "ruby1-l3-write (advanced)"
+        ],
+        "ruby1-l4": [
+            "ruby1-l4-read",
+            "ruby1-l4-edit-speed",
+            "ruby1-l4-edit-say",
+            "ruby1-l4-write (advanced)"
+        ]
+    },
+    "seitakakkei-wo-kakou-ruby": {
+        "ruby2-l1": [
+            "ruby2-l1-read",
+            "ruby2-l1-edit-hexagon",
+            "ruby2-l1-edit-size",
+            "ruby2-l1-write (advanced)"
+        ],
+        "ruby2-l2": [
+            "ruby2-l2-read",
+            "ruby2-l2-edit-octagon",
+            "ruby2-l2-edit-circle",
+            "ruby2-l2-write (advanced)"
+        ],
+        "ruby2-l3": [
+            "ruby2-l3-read",
+            "ruby2-l3-edit-n",
+            "ruby2-l3-edit-star",
+            "ruby2-l3-write (advanced)"
+        ]
+    },
+    "chihou-quiz-wo-tsukurou-ruby": {
+        "ruby3-l1": [
+            "ruby3-l1-read",
+            "ruby3-l1-edit-question",
+            "ruby3-l1-edit-say",
+            "ruby3-l1-write (advanced)"
+        ],
+        "ruby3-l2": [
+            "ruby3-l2-read",
+            "ruby3-l2-edit-add",
+            "ruby3-l2-edit-item",
+            "ruby3-l2-write (advanced)"
+        ]
+    },
+    "rizumu-wo-tsukurou-ruby": {
+        "ruby4-l1": [
+            "ruby4-l1-read",
+            "ruby4-l1-edit-drum",
+            "ruby4-l1-edit-times",
+            "ruby4-l1-write (advanced)"
+        ],
+        "ruby4-l2": [
+            "ruby4-l2-read",
+            "ruby4-l2-edit-instrument",
+            "ruby4-l2-edit-note",
+            "ruby4-l2-write (advanced)"
+        ]
+    },
+    "catch-game-wo-tsukurou-ruby": {
+        "ruby5-l1": [
+            "ruby5-l1-read",
+            "ruby5-l1-edit-speed",
+            "ruby5-l1-edit-say",
+            "ruby5-l1-write (advanced)"
+        ],
+        "ruby5-l2": [
+            "ruby5-l2-read",
+            "ruby5-l2-edit-wait",
+            "ruby5-l2-edit-score",
+            "ruby5-l2-write (advanced)"
+        ]
+    },
+    "info1-h0-japanese-tab": {
+        "info1-h0-l0": [
+            "info1-h0-l0-readiness"
+        ],
+        "info1-h0-l1": [
+            "info1-h0-l1-open",
+            "info1-h0-l1-run",
+            "info1-h0-l1-edit",
+            "info1-h0-l1-command-list (advanced)",
+            "info1-h0-l1-loop (advanced)"
+        ]
+    },
+    "jun-ni-moshi-kurikaeshi": {
+        "h1-l1": [
+            "h1-l1-swap-trace",
+            "h1-l1-swap-fix",
+            "h1-l1-branch",
+            "h1-l1-branch-order (advanced)"
+        ],
+        "h1-l2": [
+            "h1-l2-sum-trace",
+            "h1-l2-init-fix",
+            "h1-l2-while-rewrite",
+            "h1-l2-doubling (advanced)"
+        ]
+    },
+    "info1-h2-array": {
+        "info1-h2-l1": [
+            "info1-h2-l1-sum",
+            "info1-h2-l1-average",
+            "info1-h2-l1-min",
+            "info1-h2-l1-min-index (advanced)",
+            "info1-h2-l1-previous (advanced)"
+        ]
+    },
+    "info1-h4-function": {
+        "info1-h4-l1": [
+            "info1-h4-l1-define",
+            "info1-h4-l1-test",
+            "info1-h4-l1-use",
+            "info1-h4-l1-boundary (advanced)",
+            "info1-h4-l1-combine (advanced)"
+        ]
+    },
+    "info1-h5-random-simulation": {
+        "info1-h5-l1": [
+            "info1-h5-l1-dice",
+            "info1-h5-l1-count",
+            "info1-h5-l1-queue",
+            "info1-h5-l1-compare (advanced)"
+        ]
+    },
+    "info1-h6-list-data": {
+        "info1-h6-l1": [
+            "info1-h6-l1-search",
+            "info1-h6-l1-join",
+            "info1-h6-l1-missing",
+            "info1-h6-l1-median (advanced)",
+            "info1-h6-l1-quartile (advanced)"
+        ]
+    },
+    "info1-h7-ai-consult": {
+        "info1-h7-l1": [
+            "info1-h7-l1-ask",
+            "info1-h7-l1-check",
+            "info1-h7-l1-judge",
+            "info1-h7-l1-tests (advanced)",
+            "info1-h7-l1-compare (advanced)"
+        ]
+    },
+    "info1-h8-ai-recognition": {
+        "info1-h8-l1": [
+            "info1-h8-l1-record",
+            "info1-h8-l1-hands (advanced)"
+        ],
+        "info1-h8-l2": [
+            "info1-h8-l2-accuracy",
+            "info1-h8-l2-group",
+            "info1-h8-l2-training",
+            "info1-h8-l2-confidence (advanced)"
+        ]
+    },
+    "info1-h9-koshien-ai": {
+        "info1-h9-l1": [
+            "info1-h9-l1-goal",
+            "info1-h9-l1-items",
+            "info1-h9-l1-avoid",
+            "info1-h9-l1-function (advanced)"
+        ]
+    },
+    "info1-h10-sensor-data": {
+        "info1-h10-l1": [
+            "info1-h10-l1-csv",
+            "info1-h10-l1-chart",
+            "info1-h10-l1-correlation",
+            "info1-h10-l1-smooth (advanced)",
+            "info1-h10-l1-deviation (advanced)"
+        ]
+    }
+}

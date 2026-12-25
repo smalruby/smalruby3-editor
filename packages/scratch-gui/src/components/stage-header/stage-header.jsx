@@ -14,6 +14,9 @@ import meshStatusButtonStyles from '../mesh-status-button/mesh-status-button.css
 // === Smalruby: Start of console button ===
 import SmalrubyConsoleButton from '../smalruby-console/smalruby-console-button.jsx';
 // === Smalruby: End of console button ===
+// === Smalruby: Start of koshien practice game button ===
+import KoshienPracticeGameButton from '../koshien-practice-game-button/koshien-practice-game-button.jsx';
+// === Smalruby: End of koshien practice game button ===
 // === Smalruby: Start of studuino write button ===
 import StuduinoWriteButton from '../studuino-write-button/studuino-write-button.jsx';
 // === Smalruby: End of studuino write button ===
@@ -104,7 +107,7 @@ const messages = defineMessages({
 const StageHeaderComponent = function (props) {
     const {
         // === Smalruby: Start of right column top ===
-        columnInUse,
+        asHighAsTabs,
         // === Smalruby: End of right column top ===
         isFullScreen,
         isPlayerOnly,
@@ -309,7 +312,7 @@ const StageHeaderComponent = function (props) {
         header = (
             <Box className={styles.stageHeaderWrapper}>
                 {/* === Smalruby: Start of right column top === */}
-                <Box className={classNames(styles.stageMenuWrapper, {[styles.columnInUse]: columnInUse})}>
+                <Box className={classNames(styles.stageMenuWrapper, {[styles.asHighAsTabs]: asHighAsTabs})}>
                 {/* === Smalruby: End of right column top === */}
                     {/* === Smalruby: Start of mesh status button === */}
                     <div className={meshStatusButtonStyles.controlsGroup}>
@@ -321,6 +324,9 @@ const StageHeaderComponent = function (props) {
                         {/* === Smalruby: Start of console button === */}
                         <SmalrubyConsoleButton vm={vm} />
                         {/* === Smalruby: End of console button === */}
+                        {/* === Smalruby: Start of koshien practice game button === */}
+                        <KoshienPracticeGameButton />
+                        {/* === Smalruby: End of koshien practice game button === */}
                     </div>
                     {/* === Smalruby: End of mesh status button === */}
                     <div className={styles.stageSizeRow}>
@@ -394,7 +400,7 @@ const StageHeaderComponent = function (props) {
 
 StageHeaderComponent.propTypes = {
     // === Smalruby: Start of right column top ===
-    columnInUse: PropTypes.bool,
+    asHighAsTabs: PropTypes.bool,
     // === Smalruby: End of right column top ===
     isFullScreen: PropTypes.bool.isRequired,
     isPlayerOnly: PropTypes.bool.isRequired,

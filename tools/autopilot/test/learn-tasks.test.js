@@ -607,8 +607,8 @@ test('学びの見直し: Issue を読むあいだに続きをもう一度押し
 
 // ---------------------------------------------------------------- 今週のスモウルビー（#4420）
 
-test('タスク: 組み込みの weekly-x-post は worker を起こさず、先週の PR から文案を作って、その週の人間待ちの Issue を 1 度だけ作る', async () => {
-    const { root, cfg, deps, calls } = setup();
+test('タスク: 組み込みの weekly-x-post は軽い worker に文案を書かせ、その週の人間待ちの Issue を 1 度だけ作る', async () => {
+    const { root, wt, cfg, deps, calls } = setup();
     const W = require('../src/weekly-x-post');
     const P = require('../src/phases');
     Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
@@ -637,9 +637,14 @@ test('タスク: 組み込みの weekly-x-post は worker を起こさず、先�
             ];
         },
     };
+    const text = '今週のスモウルビー：新しいレッスンを試せるようになりました。';
+    deps.result = { issue: 0, phase: 'weekly-x-post', signal: 'done', summary: 's', hitl: false,
+        weeklyXPost: { outcome: 'post', text, path: '/', pr: 4490 } };
     const state = {};
     await LT.applyDueTasks(cfg, state, log, deps);
-    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(calls.filter((c) => c[0] === 'runPhase'),
+        [['runPhase', 'autopilot-weekly-x-post', 'autopilot-weekly-x-post', 'weekly-x-post']]);
+    assert.match(fs.readFileSync(path.join(wt, 'tmp/autopilot-weekly-x-post.md'), 'utf8'), /- #4490 /);
     assert.deepEqual(io.map((x) => x.slice(0, 5)), [
         ['list'],
         ['search', W.WEEKLY_X_POST_SEARCH_PHRASE],
@@ -649,6 +654,7 @@ test('タスク: 組み込みの weekly-x-post は worker を起こさず、先�
         ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
     ]);
     assert.match(io[3][4], /^<!-- autopilot-weekly-x-post week=2026-12-21 -->/);
+    assert.ok(io[3][4].includes(text));
     assert.match(io[3][4], /- #4490 /);
     assert.ok(!/#4491/.test(io[3][4]));
     let st = LT.loadTaskState(root)['weekly-x-post'];
@@ -691,9 +697,48 @@ test('タスク: weekly-x-post は先週の PR を取れなくても、決まっ
     await LT.applyDueTasks(cfg, {}, (l) => lines.push(l), deps);
     assert.equal(bodies.length, 1);
     assert.match(bodies[0], /先週の PR を取れませんでした/);
-    assert.match(bodies[0], /```text\n授業で使う基本の画面と使い心地は変えていません。/);
+    assert.match(bodies[0], /```text\n今週のスモウルビー：/);
     assert.ok(lines.some((l) => /PR を取れませんでした/.test(l)), lines.join('\n'));
     assert.deepEqual(LT.loadTaskState(root)['weekly-x-post'].weeklyXPost, { issues: { '2026-12-21': 9 } });
+});
+
+test('タスク: weekly-x-post は、worker が落ちた・決まりに合わない文案を返したら決まった文案で作り、紹介するものが無ければ休む', async () => {
+    const run = async ({ result, workerOk = true, files }) => {
+        const { root, cfg, deps } = setup();
+        Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+        fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+        fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+            { id: 'weekly-x-post', title: '今週のスモウルビー', builtin: 'weekly-x-post', schedule: { type: 'once' } },
+        ] }));
+        cfg.now = () => Date.parse('2026-12-21T00:00:00Z');
+        const bodies = [];
+        let workers = 0;
+        deps.runWeeklyXPostWorker = async () => { workers += 1; return workerOk ? { ok: true, result } : { ok: false, reason: 'timeout' }; };
+        deps.io = {
+            botToken: async () => 'bot', readToken: async () => 'read',
+            createIssue: async (repo, issue) => { bodies.push(issue.body); return 9; },
+            addIssue: async () => 'ITEM', applyIntents: async () => {},
+            listOpenIssuesByLabel: async () => [], searchIssuesByTitle: async () => [],
+            listMergedPullRequests: async () => [{ number: 1, title: 'x', files: [{ path: files, changeType: 'MODIFIED' }] }],
+        };
+        await LT.applyDueTasks(cfg, {}, log, deps);
+        return { bodies, workers, st: LT.loadTaskState(root)['weekly-x-post'] };
+    };
+    const lesson = 'packages/scratch-gui/src/lib/lessons/a.js';
+    const res = (weeklyXPost) => ({ issue: 0, phase: 'weekly-x-post', signal: 'done', summary: 's', hitl: false, weeklyXPost });
+
+    let r = await run({ workerOk: false, files: lesson });
+    assert.match(r.bodies[0], /決まった文案/);
+    r = await run({ result: res({ outcome: 'post', text: 'Scratch', path: '/', pr: 1 }), files: lesson });
+    assert.match(r.bodies[0], /決まった文案/);
+
+    r = await run({ result: res({ outcome: 'skip', reason: '内部の整理だけ' }), files: lesson });
+    assert.deepEqual(r.bodies, []);
+    assert.equal(r.st.lastOutcome, 'done');
+    assert.match(r.st.lastSummary, /休む/);
+
+    r = await run({ files: 'tools/autopilot/src/a.js' });
+    assert.deepEqual([r.bodies, r.workers], [[], 0], '使う人に見える PR が無ければ worker も起こさない');
 });
 
 test('確かめ直し: 確かめ直しを待つ Issue と次の日をタスクの記録に残し、/tasks で返す（#4299）', async () => {

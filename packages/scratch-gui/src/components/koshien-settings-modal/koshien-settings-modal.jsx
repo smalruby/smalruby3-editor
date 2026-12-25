@@ -10,6 +10,7 @@ import {
     saveKoshienMockConfig,
     wireKoshienMockConfig,
 } from '../../lib/koshien-mock-config.js';
+import rivalMessages from '../../lib/koshien-rival-messages.js';
 import Box from '../box/box.jsx';
 import styles from './koshien-settings-modal.css';
 
@@ -18,26 +19,6 @@ const messages = defineMessages({
         defaultMessage: 'Koshien practice settings',
         description: 'Title for the Koshien practice settings modal',
         id: 'gui.koshienSettingsModal.title',
-    },
-    rivalGoal: {
-        defaultMessage: 'Heads for the goal',
-        description: 'Rival AI option: goes straight for the goal',
-        id: 'gui.koshienSettingsModal.rivalGoal',
-    },
-    rivalItem: {
-        defaultMessage: 'Hunts for items',
-        description: 'Rival AI option: prioritizes items',
-        id: 'gui.koshienSettingsModal.rivalItem',
-    },
-    rivalStop: {
-        defaultMessage: 'Stands still',
-        description: 'Rival AI option: never moves',
-        id: 'gui.koshienSettingsModal.rivalStop',
-    },
-    rivalRandom: {
-        defaultMessage: 'Moves randomly',
-        description: 'Rival AI option: moves at random',
-        id: 'gui.koshienSettingsModal.rivalRandom',
     },
 });
 
@@ -68,13 +49,6 @@ const KoshienSettingsModal = (props) => {
         if (vm) wireKoshienMockConfig(vm);
         onRequestClose();
     }, [mapId, side, rival, turnInterval, vm, onRequestClose]);
-
-    const rivalLabels = {
-        goal: intl.formatMessage(messages.rivalGoal),
-        item: intl.formatMessage(messages.rivalItem),
-        stop: intl.formatMessage(messages.rivalStop),
-        random: intl.formatMessage(messages.rivalRandom),
-    };
 
     return (
         <Modal
@@ -141,7 +115,7 @@ const KoshienSettingsModal = (props) => {
                     >
                         {['goal', 'item', 'stop', 'random'].map((value) => (
                             <option key={value} value={value}>
-                                {rivalLabels[value]}
+                                {intl.formatMessage(rivalMessages[value])}
                             </option>
                         ))}
                     </select>
@@ -169,7 +143,7 @@ const KoshienSettingsModal = (props) => {
 
                 <div className={styles.hint}>
                     <FormattedMessage
-                        defaultMessage="The settings apply the next time your AI connects to the game server."
+                        defaultMessage='The settings apply the next time your AI runs "connect game server".'
                         description="Hint that saved koshien settings apply from the next connect"
                         id="gui.koshienSettingsModal.hint"
                     />
