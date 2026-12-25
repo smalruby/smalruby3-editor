@@ -1,4 +1,5 @@
 import path from 'path';
+import { By, until } from 'selenium-webdriver';
 import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -138,6 +139,55 @@ const makePrediction = async (d) => {
     await waitFor(d, () => exists(d, 'dncl-trace-to-run'), 'The table to predict was not made');
     await clickByTestId(d, 'dncl-trace-to-run');
     await waitFor(d, () => exists(d, 'dncl-trace-run-note'), 'The step to run was not shown');
+};
+
+// The rows of the table to predict: what is written in their cells, and the step shown.
+const readPrediction = (d) =>
+    d.executeScript(`
+        const find = testId => document.querySelector('[data-testid="' + testId + '"]');
+        return {
+            phase: find('dncl-trace-prediction')?.dataset.phase,
+            hasTable: Boolean(find('dncl-trace-to-run')),
+            fillAll: Boolean(find('dncl-trace-fill-all')?.checked),
+            values: [...document.querySelectorAll('[data-testid="dncl-trace-predict-input"]')].map(it => it.value),
+        };
+    `);
+const NO_PREDICTION = { phase: 'predict', hasTable: false, fillAll: true, values: [] };
+
+// A table to predict only what is shown (not the first choice), with a value written in it.
+const writePrediction = async (d) => {
+    await clickByTestId(d, 'dncl-trace-fill-output');
+    await clickByTestId(d, 'dncl-trace-make');
+    await waitFor(d, () => exists(d, 'dncl-trace-predict-input'), 'The table to predict was not made');
+    await (await d.findElement(By.css('[data-testid="dncl-trace-predict-input"]'))).sendKeys('17');
+    const written = await readPrediction(d);
+    expect(written).toMatchObject({ phase: 'predict', hasTable: true, fillAll: false });
+    expect(written.values).toContain('17');
+    return written;
+};
+
+const openFileMenu = (d) =>
+    d
+        .findElement(By.xpath('//div[contains(@class, "menu-bar_menu-bar-item")][.//*[text()="ファイル"]]'))
+        .then((menu) => menu.click());
+
+// The page asks whether to throw the changed program away.
+const acceptReplacing = async (d) => {
+    try {
+        await d.wait(until.alertIsPresent(), 2000);
+    } catch (_e) {
+        return;
+    }
+    await d.switchTo().alert().accept();
+};
+
+const selectTarget = async (d, isStage) => {
+    await d.executeScript(
+        `const vm = window.smalruby.vm;
+        vm.setEditingTarget(vm.runtime.targets.find(it => it.isStage === arguments[0]).id);`,
+        isStage,
+    );
+    await pause(1500);
 };
 
 let driver;
@@ -300,5 +350,52 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
         await openOtherTab(driver, CODE_TAB);
         await openJapaneseTab(driver);
         await waitForNote(driver, /入力を待っています/);
+    });
+
+    // Issue #4989: the prediction is of the program of its project.
+    test('the prediction stays after going to the stage and to the Code tab', async () => {
+        await startWithProgram(driver);
+        const written = await writePrediction(driver);
+
+        await selectTarget(driver, true);
+        await selectTarget(driver, false);
+        expect(await readPrediction(driver)).toEqual(written);
+
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        expect(await readPrediction(driver)).toEqual(written);
+    });
+
+    test('a new project and another project start over from the first step', async () => {
+        await startWithProgram(driver);
+        await writePrediction(driver);
+        await openFileMenu(driver);
+        await driver.findElement(By.xpath('//li[.//*[text()="新規"] or text()="新規"]')).then((item) => item.click());
+        await acceptReplacing(driver);
+        await waitFor(
+            driver,
+            async () => !(await readPrediction(driver)).hasTable,
+            'The prediction stayed in the new project',
+        );
+        expect(await readPrediction(driver)).toEqual(NO_PREDICTION);
+
+        await startWithProgram(driver);
+        await writePrediction(driver);
+        await openFileMenu(driver);
+        await driver
+            .findElement(
+                By.xpath('//li[.//*[text()="コンピューターから読み込む"] or text()="コンピューターから読み込む"]'),
+            )
+            .then((item) => item.click());
+        await acceptReplacing(driver);
+        const input = await driver.findElement(By.xpath('//input[@accept=".sb,.sb2,.sb3"]'));
+        await input.sendKeys(path.resolve(__dirname, '../fixtures/project1.sb3'));
+        await acceptReplacing(driver);
+        await waitFor(
+            driver,
+            async () => !(await readPrediction(driver)).hasTable,
+            'The prediction stayed in the project opened',
+        );
+        expect(await readPrediction(driver)).toEqual(NO_PREDICTION);
     });
 });
