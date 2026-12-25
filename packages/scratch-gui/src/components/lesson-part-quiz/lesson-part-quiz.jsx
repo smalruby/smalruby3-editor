@@ -242,8 +242,8 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
     );
     // レールを押した pointerdown で答え合わせをし、その押しのつづき（mousedown・click）もレールに届けない
     // （答えの「音タブ」を押してタブが切りかわらないように。最後の問いに答えて受け皿が外れたあとの click も止める）。
-    // 受け皿を押したときも、つづきの click を止める。最後の行に指で答えると、スマホでは受け皿が外れた所に命令一覧が
-    // もどり、click がその命令を押してプログラムに入れてしまうため（#4944）
+    // 受け皿を押したときも、つづきの click を止める。最後の行に答えると、命令一覧がエディタに重なる画面では、受け皿が
+    // 外れた所に命令一覧がもどり、click がその命令を押してプログラムに入れてしまうため（#4944）
     const railHandlerRef = useRef(null);
     railHandlerRef.current = finished ? null : handlePointerDown;
     useEffect(() => {
