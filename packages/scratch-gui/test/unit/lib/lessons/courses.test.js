@@ -1102,6 +1102,8 @@ describe('lesson courses', () => {
                 // Ruby のコースは、ツールバーの ▶ を指して試す（#3046）
                 HINT_TARGETS.RUBY_TOOLBAR,
             ];
+            // 甲子園の練習ゲームは、見方のページでも指す。手で 1 つずつ動かすレッスンでは、見ながら試す最後のページで指す
+            const lastTargets = [...tryTargets, HINT_TARGETS.PRACTICE_GAME];
             // 読んで作るチャレンジのヒントは決まった 3 ページ（どれもステージの左に出す・read-diagram.js）なので除く
             countedChallenges()
                 .filter((c) => !isReadDiagram(c))
@@ -1109,7 +1111,7 @@ describe('lesson courses', () => {
                     // 「課題の説明と、アクティビティ図を理解しよう」の 1 ページ目は、図が読めるようステージの左に出す
                     // だけで、試す操作のページではない
                     const targets = c.steps.filter((s) => s.kind !== UNDERSTAND_STEP_KIND).map((s) => s.target);
-                    expect({ id: c.id, last: tryTargets.includes(targets[targets.length - 1]) }).toEqual({
+                    expect({ id: c.id, last: lastTargets.includes(targets[targets.length - 1]) }).toEqual({
                         id: c.id,
                         last: true,
                     });

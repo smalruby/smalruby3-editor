@@ -7634,8 +7634,8 @@ const koshienLesson1 = defineLesson({
             steps: withDiagramFirst('koshien-l1-connect', [
                 { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: koshienConnect('koshien.turn_over\n') },
-                // 練習ゲームの見方（右の列の練習ゲームはヒントの場所に無いので、試す操作の場所でない所に出す）
-                { target: HINT_TARGETS.CODE_AREA },
+                // 練習ゲームの見方
+                { target: HINT_TARGETS.PRACTICE_GAME },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('koshien-l1-connect', 2),
@@ -7650,7 +7650,7 @@ const koshienLesson1 = defineLesson({
             setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
             activityDiagram: true,
             steps: withDiagramFirst('koshien-l1-walk', [
-                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.PRACTICE_GAME, spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: koshienConnect(koshienStep('4:2')) },
                 { target: HINT_TARGETS.CODE_AREA, blocks: koshienConnect(koshienStep('4:2') + koshienStep('5:2')) },
                 { target: HINT_TARGETS.GREEN_FLAG },
@@ -7678,7 +7678,7 @@ const koshienLesson2 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'koshien.get_map_area(koshien.player)\n' },
                 { target: HINT_TARGETS.CODE_AREA, blocks: 'koshien.move_to("4:2")\n' },
                 { target: HINT_TARGETS.CODE_AREA, blocks: 'koshien.turn_over\n' },
-                { target: HINT_TARGETS.STAGE },
+                { target: HINT_TARGETS.PRACTICE_GAME },
             ]),
             debug: debugTips('koshien-l2-by-hand', 2),
             goal: KOSHIEN_REACHED_GOAL,
@@ -8178,7 +8178,7 @@ const koshienLesson10 = defineLesson({
             setup: { ...koshienPractice('canal', 'item'), code: koshienConnect() },
             activityDiagram: true,
             steps: withDiagramFirst('koshien-l10-alternate', [
-                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.PRACTICE_GAME },
                 { target: HINT_TARGETS.PALETTE, blocks: koshienLocalized((n) => `$${n.turn} % 2 == 1\n`) },
                 // 答えは見せない（#2714）: 調べる場所を選ぶ「もし〜なら・でなければ」だけを描く
                 {
@@ -8240,8 +8240,10 @@ const KOSHIEN_RUBY_EDITED = Object.freeze({ type: 'rubyEdited' });
 // ヒントの Ruby と、同じプログラムのブロックの絵を並べる（Ruby のコースの見せ方）。値を説明するコメントのある Ruby は、
 // コメントを外した絵を渡す
 const krRuby = (ruby, blocks = ruby) => ({ target: HINT_TARGETS.RUBY_EDITOR, ruby, blocks });
-// 練習ゲームの見方（右の列の練習ゲームはヒントの場所に無いので、試す操作の場所でない所に出す）
-const KR_PANEL = Object.freeze({ target: HINT_TARGETS.RUBY_EDITOR });
+// 練習ゲームの見方・盤面を見るページ
+const KR_GAME = Object.freeze({ target: HINT_TARGETS.PRACTICE_GAME });
+// 命令の図も Ruby の見本も出さない、文だけのページ
+const KR_TEXT = Object.freeze({ target: HINT_TARGETS.RUBY_EDITOR });
 const KR_RUN = Object.freeze({ target: HINT_TARGETS.GREEN_FLAG });
 // アクティビティ図のあるチャレンジ（1 ページ目は課題とアクティビティ図・最後のページは緑の旗で動かす）
 const koshienRubyChallenge = ({ id, card, setup = KOSHIEN_INTRO, steps, run = KR_RUN, goal, code }) => ({
@@ -8312,7 +8314,7 @@ const koshienRubyLesson1 = defineLesson({
             ...koshienRubyChallenge({
                 id: 'koshien-ruby-l1-connect',
                 card: KR_EXTENSIONS,
-                steps: [krRuby(koshienConnect()), krRuby('koshien.turn_over\n'), KR_PANEL],
+                steps: [krRuby(koshienConnect()), krRuby('koshien.turn_over\n'), KR_GAME],
                 goal: [{ type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_turnOver'] }],
                 code: koshienConnect('koshien.turn_over\n'),
             }),
@@ -8323,7 +8325,7 @@ const koshienRubyLesson1 = defineLesson({
             id: 'koshien-ruby-l1-walk',
             card: KR_EXTENSIONS,
             steps: [
-                KR_PANEL,
+                KR_GAME,
                 krRuby(koshienConnect(koshienStep('4:2'))),
                 krRuby(koshienStep('4:2') + koshienStep('5:2')),
             ],
@@ -8350,7 +8352,7 @@ const koshienRubyLesson2 = defineLesson({
             steps: withTitles('koshien-ruby-l2-by-hand', [
                 krRuby(koshienConnect()),
                 // 接続のプログラムの行にカーソルを置き、▶ で動かす（試す操作は最後のページだけ）
-                KR_PANEL,
+                KR_TEXT,
                 krRuby(KR_LOOK_AROUND),
                 krRuby(KR_BY_HAND_TURN),
                 R1_RUN,
@@ -8566,7 +8568,7 @@ const koshienRubyLesson8 = defineLesson({
             card: KR_EXTENSIONS,
             setup: koshienPractice('maze'),
             steps: [
-                KR_PANEL,
+                KR_TEXT,
                 krRuby(koshienLocalized(koshienAvoid)),
                 krRuby(
                     koshienLocalized((n) =>
@@ -8593,7 +8595,7 @@ const koshienRubyLesson9 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
             setup: koshienPractice('vault'),
             steps: [
-                KR_PANEL,
+                KR_TEXT,
                 krRuby(koshienLocalized((n) => koshienConnect(koshienLoop(`$${n.turn} = 0\n`, `$${n.turn} += 1\n`)))),
                 krRuby(
                     koshienLocalized(
@@ -8620,7 +8622,7 @@ const koshienRubyLesson10 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
             setup: koshienPractice('canal', 'item'),
             steps: [
-                KR_PANEL,
+                KR_GAME,
                 krRuby(koshienLocalized((n) => `$${n.turn} % 2 == 1\n`)),
                 krRuby(koshienLocalized((n) => koshienConnect(koshienAlternateScan(n)))),
             ],
@@ -8642,7 +8644,7 @@ const koshienRubyLesson11 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
             setup: koshienPractice('maze', 'item'),
             steps: [
-                KR_PANEL,
+                KR_TEXT,
                 krRuby(koshienLocalized(koshienAvoid)),
                 krRuby(koshienLocalized((n) => koshienConnect(koshienAlternateScan(n)))),
             ],
