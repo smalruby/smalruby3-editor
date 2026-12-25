@@ -257,6 +257,7 @@ const LessonHintContainer = ({
             spotlight={hint.spotlight}
             target={step ? step.target : null}
             focus={step ? step.focus || null : null}
+            noPalette={Boolean(step && step.noPalette)}
             tip={wrongPlaceTip}
             vm={vm}
             title={hintStepTitle(step, { inClassroom })}

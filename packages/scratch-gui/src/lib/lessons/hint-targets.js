@@ -645,18 +645,25 @@ const STAGE_PARTS = [
 ];
 
 /**
- * スクリプトエリアを指すヒントで、できるだけふさがないステージ（旗・停止ボタンも）と、そのときによけるもの。
- * チャレンジを始めて自動で開くヒントがステージのロボットをふさぐと、押すことも見ることもできない（#4756）。
+ * スクリプトエリアを指すヒントで、スクリプトのほかに、できるだけふさがないもの。ページの印（`steps[].noPalette`）で分ける。
+ * - 印の無いページ（パレットのブロックを使うかもしれない）: パレット。使うブロックが吹き出しに隠れないようにする（#4896）。
+ * - 印のあるページ（入れてあるスクリプトを読む・直すだけ）: ステージ（旗・停止ボタンも）。チャレンジを始めて自動で開く
+ *   ヒントがステージのロボットをふさぐと、押すことも見ることもできない（#4756）。パレットの上には出してよい。
  * ほかの場所を指すヒント（旗の下に出すとステージにかかる）と、ブロック 1 つを指すヒントは、指すもののそばに
  * 出すほうが大事なので見ない。
  * @param {Document} doc - 探す document。
  * @param {?string} target - 指す場所。
  * @param {?object} [focus] - 指す 1 つのもの（見つかったとき）。
- * @returns {?{stage: object, scripts: Array<object>, panels: Array<object>}} ステージ・置いてあるスクリプト・
- *   かぶせないパネルの矩形。見ないときは null。
+ * @param {boolean} [noPalette] - パレットを使わないページか。
+ * @returns {?object} 印の無いページは `{palette}`、印のあるページは `{stage, scripts, panels}`（ステージ・置いてある
+ *   スクリプト・かぶせないパネル）。どれも viewport 座標の矩形。見ないときは null。
  */
-export const findHintStageClearance = (doc, target, focus = null) => {
+export const findHintClearance = (doc, target, focus = null, noPalette = false) => {
     if (!doc || target !== HINT_TARGETS.CODE_AREA || focus) return null;
+    if (!noPalette) {
+        const palette = findHintTargetRect(HINT_TARGETS.PALETTE, doc);
+        return palette && { palette };
+    }
     const stage = visibleRects(doc, STAGE_PARTS).reduce(union, null);
     if (!stage) return null;
     return { stage, scripts: visibleRects(doc, [CODE_SCRIPTS]), panels: visibleRects(doc, AVOID_SELECTORS) };
@@ -729,9 +736,9 @@ const SCRIPT_EDGE = 40;
  *   縦（横に置くとき）・横（縦に置くとき）にずらし、それでもかぶれば指す場所から離す方向にずらす。指す場所に
  *   かからない置き方を先に選び、無ければ指す場所にかかる面積がいちばん小さいもの、それも無ければ、かぶせない
  *   ことはあきらめて今までどおりに置く。指す場所が無い（真ん中に置く）ときも、かぶれば横・縦にずらす。
- * @param {?object} [args.clearance] - できるだけふさがないステージ（`findHintStageClearance`）。指す場所の中に置く
- *   ときに、`avoid` をよけた置き方のうちステージにかからないものを先に選ぶ。無ければ、スクリプトの左の端に少しだけ
- *   （`SCRIPT_EDGE` まで）かけて画面の左の端に置く。それもできなければ、ステージにかかっても `avoid` をよける。
+ * @param {?object} [args.clearance] - できるだけふさがないパレットかステージ（`findHintClearance`）。指す場所の中に
+ *   置くときに、`avoid` をよけた置き方のうち、それにかからないものを先に選ぶ。無ければ、ステージのときだけ、スクリプトの
+ *   左の端に少しだけ（`SCRIPT_EDGE` まで）かけて画面の左の端に置く。それもできなければ、かかっても `avoid` をよける。
  * @param {number} [args.gap] - 指す場所と吹き出しのすき間。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: ?{x: number, y: number}}}
@@ -793,7 +800,7 @@ export const computeHintPlacement = ({
         Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     const clearOf = (p, rects) => rects.every((a) => overlapArea(boxOf(p), a) === 0);
     const clearOfAvoid = (p) => clearOf(p, avoid);
-    const clearOfStage = (p) => !clearance || clearOf(p, [clearance.stage]);
+    const clearOfKept = (p) => !clearance || clearOf(p, [clearance.stage || clearance.palette]);
     // スクリプトにかかっても、左の端だけか（スクリプトの始まりが吹き出しの右の端の近くにある）
     const onlyScriptEdges = (p) =>
         clearance.scripts.every(
@@ -864,8 +871,8 @@ export const computeHintPlacement = ({
     if (avoid.length > 0) {
         // かぶせない部品があるとき: 候補ごとに、そのままの置き方とずらした置き方を試す
         let best = null;
-        // 指す場所の中に置く候補（どれも同じ点）のうち、ステージにかからない最初のもの
-        let insideOffStage = null;
+        // 指す場所の中に置く候補（どれも同じ点）のうち、パレット（ステージ）にかからない最初のもの
+        let insideOffKept = null;
         for (const side of order) {
             const make = candidates[side];
             if (!make) continue;
@@ -878,14 +885,16 @@ export const computeHintPlacement = ({
                 const cost = side === HINT_SIDES.INSIDE ? Infinity : overlapArea(boxOf(p), target);
                 if (cost === 0) return p;
                 if (!best || cost < best.cost) best = { cost, p };
-                if (cost === Infinity && !insideOffStage && clearOfStage(p)) insideOffStage = p;
+                if (cost === Infinity && !insideOffKept && clearOfKept(p)) insideOffKept = p;
             }
         }
-        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないときだけ、ステージをよける
+        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないときだけ、パレット（ステージ）をよける
         if (clearance && best && best.cost === Infinity) {
-            if (insideOffStage) return insideOffStage;
-            const edge = settle(minLeft, target.top + gap, HINT_SIDES.INSIDE, null);
-            if (clearOfStage(edge) && clearOf(edge, clearance.panels) && onlyScriptEdges(edge)) return edge;
+            if (insideOffKept) return insideOffKept;
+            if (clearance.stage) {
+                const edge = settle(minLeft, target.top + gap, HINT_SIDES.INSIDE, null);
+                if (clearOfKept(edge) && clearOf(edge, clearance.panels) && onlyScriptEdges(edge)) return edge;
+            }
         }
         if (best) return best.p;
     }

@@ -116,6 +116,7 @@ describe('read-diagram (読んで作るチャレンジ)', () => {
                 ruby: null,
                 spotlight: false,
                 advanceOn: null,
+                noPalette: false,
             },
         ]);
     });
