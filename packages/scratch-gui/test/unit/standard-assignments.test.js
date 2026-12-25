@@ -16,6 +16,7 @@ import { findStandardTime } from '../../src/lib/classroom-standard-assignments.j
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
 import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
+import guiJa from '../../src/locales/ja.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -1871,6 +1872,13 @@ describe('standard assignments (assignments/)', () => {
         // 2 時間目に作戦シートを提出し、作品は「AI を保存」の .rb
         expect(second.submit.worksheet).toBe(true);
         expect(second.submit.project.endsWith('.rb')).toBe(true);
+    });
+
+    // 生徒はワークシートを手もとで見ながら練習設定を操作するので、対戦相手の AI は画面の見出しと同じ言葉で書く
+    test('the koshien worksheet calls the rival by the label of the practice settings', () => {
+        const label = guiJa['gui.koshienSettingsModal.rival'];
+        const names = readPage('src', 'hs-koshien-2h', 'worksheet.html').match(/相手\s*の?\s*AI/g);
+        expect([...new Set(names)]).toEqual([label]);
     });
 
     // 座標の方眼（2 ページ）は、地形・経路・アイテムを鉛筆で書き込む。マスが 6mm より小さいと書き込めない
