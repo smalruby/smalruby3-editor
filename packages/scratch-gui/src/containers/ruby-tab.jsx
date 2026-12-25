@@ -408,6 +408,8 @@ const RubyTab = (props) => {
     const [tracePrediction, setTracePrediction] = useState(null);
     const tracePredictionRef = useRef(null);
     tracePredictionRef.current = tracePrediction;
+    // The panel is made again for each project opened: what to fill, chosen in it, starts over too.
+    const [tracePanelKey, setTracePanelKey] = useState(0);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -2597,6 +2599,11 @@ const RubyTab = (props) => {
                 madeInJapanese: projectMadeInJapaneseRef.current,
                 lesson: lessonModeRef.current,
             });
+            // The prediction is of the program of the project before: start over from ① (issue #4989).
+            // Going to another sprite or tab loads no project, and keeps it.
+            setTracePrediction(null);
+            setTracePhase('predict');
+            setTracePanelKey((key) => key + 1);
         };
         // The VM does not pass PROJECT_LOADED on: the runtime emits it
         vm.runtime.on('PROJECT_LOADED', handleProjectLoaded);
@@ -3301,6 +3308,7 @@ const RubyTab = (props) => {
                     >
                         <DnclStepBar step={dnclStep} onStep={handleStepLine} onRunToEnd={handleRunToEnd} />
                         <DnclTracePrediction
+                            key={tracePanelKey}
                             phase={tracePhase}
                             prediction={tracePrediction}
                             trace={dnclTrace}
