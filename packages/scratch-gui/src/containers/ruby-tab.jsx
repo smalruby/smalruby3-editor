@@ -2254,6 +2254,7 @@ const RubyTab = (props) => {
                 if (!trace || trace.stale || trace.table.rows.length === 0) setTracePickedRow(null);
             },
             onStepChange: setDnclStep,
+            hasScriptsLeft: () => !!japaneseRunRef.current && japaneseRunRef.current.isRunning(),
         });
 
         window.smalruby = window.smalruby || {};

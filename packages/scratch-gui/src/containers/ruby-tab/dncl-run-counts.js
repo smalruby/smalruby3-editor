@@ -38,6 +38,8 @@ const STEP_CURRENT_CLASS = 'dncl-step-current';
 const RUN_COUNTS_DECORATIONS_WIDTH = 40;
 /** How often the badges follow the counts while the program runs. */
 const REFRESH_MS = 100;
+// Thread.STATUS_DONE of scratch-vm.
+const THREAD_STATUS_DONE = 4;
 /** Where the browser remembers whether the switch is on. */
 const STORAGE_KEY = 'smalruby:dnclTraceShown';
 
@@ -103,13 +105,16 @@ class DnclRunCounts {
      * @param {function(?object)} [options.onStepChange] - Told where a run stepped one line at a
      *     time stopped (`{line, count}`: the line that ran and the number of the step), or null
      *     when it does not wait.
+     * @param {function(): boolean} [options.hasScriptsLeft] - Whether scripts of the program are still
+     *     to be started (they run one by one: between two of them no thread runs).
      */
-    constructor({ vm, getEditor, isActive, onTraceChange, onStepChange }) {
+    constructor({ vm, getEditor, isActive, onTraceChange, onStepChange, hasScriptsLeft }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.isActive = isActive;
         this.onTraceChange = onTraceChange || null;
         this.onStepChange = onStepChange || null;
+        this.hasScriptsLeft = hasScriptsLeft || (() => false);
         // Stepping one line at a time: whether the run steps, where it stopped, and the light of
         // the line that ran.
         this._stepping = false;
@@ -124,7 +129,7 @@ class DnclRunCounts {
         // Whether the program of the run goes on (it runs, or waits after a line): the table then
         // tells of the run so far, not of the run that ended.
         this._running = false;
-        // Whether the run was cut from its table before it ended: the Japanese tab was left meanwhile.
+        // Whether the run was cut before it ended: its table has only the values up to there.
         this._interrupted = false;
         this._pick = null;
         this._pickEditor = null;
@@ -136,10 +141,11 @@ class DnclRunCounts {
         this._badges = [];
         this._stale = false;
         // Outside the Japanese tab the badges and the table of the last run are kept as they are,
-        // and nothing is recorded (`suspend`); the Japanese written when it was left.
+        // and only the run going on when it was left is recorded, to its end (`suspend`); the
+        // Japanese written when it was left.
         this._suspended = false;
         this._suspendedText = null;
-        // The run is over: the counts are not read again (after coming back to the Japanese tab).
+        // The run is over outside the Japanese tab: the counts are not read again, also after coming back.
         this._frozen = false;
         this._collection = null;
         this._collectionEditor = null;
@@ -192,27 +198,35 @@ class DnclRunCounts {
     /**
      * The Japanese tab was left for another tab of the sprite (the Code, Costumes or Sounds tab):
      * keep the badges and the table of the last run, to come back to them (docs/dncl/README.md).
-     * Nothing run outside the Japanese tab is counted; its green flag and stop take nothing away.
-     * A run stepped one line at a time stops stepping (the caller stops its scripts).
-     * A run that has not ended is recorded no further: its table is told to be cut midway.
+     * A run that has not ended is recorded on to its end (Issue #5028). Nothing started outside the
+     * Japanese tab is counted; its green flag and stop take nothing away.
+     * A run stepped one line at a time stops stepping (the caller stops its scripts): its table is
+     * told to be cut midway.
      * @param {string} text - The Japanese in the editor when the tab was left.
      */
     suspend(text) {
         if (!this._run || this._suspended) return;
+        const wasStepping = this._stepping;
+        // The scripts of a stepped run are stopped already: it did not end by itself.
+        if (!wasStepping) this._followProgram();
         this.refresh();
         this._stopStepping();
-        ExecutionTrace.of(this.vm.runtime).disable();
-        // A table kept from before is not cut again: what runs now was started outside.
-        const isCut = this._running && !this._frozen && !this._interrupted;
         this._suspended = true;
-        this._frozen = true;
         this._suspendedText = text;
-        if (isCut) {
-            this._interrupted = true;
-            if (this._trace) this._tellTrace({ ...this._trace, interrupted: true });
-        }
+        // A table kept from before is not cut again: what runs now was started outside.
+        if (!this._frozen && (wasStepping || !this._running)) this._freeze({ isCut: this._running });
         this.highlightLine(null);
         this._draw();
+    }
+
+    // Keep the badges and the table as they are now, and record nothing more.
+    _freeze({ isCut }) {
+        ExecutionTrace.of(this.vm.runtime).disable();
+        this._frozen = true;
+        if (isCut) this._interrupted = true;
+        if (this._interrupted && this._trace && !this._trace.interrupted) {
+            this._tellTrace({ ...this._trace, interrupted: true });
+        }
     }
 
     /**
@@ -458,7 +472,12 @@ class DnclRunCounts {
         const editor = this.getEditor();
         const model = editor && typeof editor.getModel === 'function' ? editor.getModel() : null;
         const lineCount = model && typeof model.getLineCount === 'function' ? model.getLineCount() : Infinity;
-        const lineText = (line) => (model && line >= 1 && line <= lineCount ? model.getLineContent(line) : '');
+        // Outside the Japanese tab the editor may be written in Ruby.
+        const keptLines = this._suspended ? (this._suspendedText || '').split('\n') : null;
+        const lineText = (line) => {
+            if (keptLines) return keptLines[line - 1] || '';
+            return model && line >= 1 && line <= lineCount ? model.getLineContent(line) : '';
+        };
         const lineOf = this._run.lineOf;
         const records = traceRowsWithLines(trace.records, { rubyLineOf: () => null, jaLineOf: lineOf });
         const table = dnclTraceTable(records, { lineText, targetId: this._run.targetId });
@@ -490,34 +509,76 @@ class DnclRunCounts {
     }
 
     _handleStep() {
-        if (this._run && !this._stale && Date.now() - this._lastRefresh >= REFRESH_MS) this.refresh();
+        if (!this._run) return;
+        this._followProgram();
+        if (!this._stale && Date.now() - this._lastRefresh >= REFRESH_MS) this.refresh();
     }
 
     _handleRunStart() {
         // A later script of the program runs on.
-        this._setRunning(true);
+        if (this._isProgramRunning() !== false) this._setRunning(true);
         if (this._suspended) return;
         this.refresh();
     }
 
     _handleRunStop() {
+        this._handleProgramEnd();
+    }
+
+    // The start and the end of the project do not tell those of the program: another sprite may go on.
+    _followProgram() {
+        const running = this._isProgramRunning();
+        if (running === null) return;
+        // A script clicked in the Code tab stops there. The thread stays until the step begins.
+        if (this._suspended && !this._frozen && this._programThreads().some((thread) => thread.isKilled)) {
+            this._interrupted = true;
+        }
+        if (running === this._running) return;
+        if (running) this._setRunning(true);
+        else this._handleProgramEnd();
+    }
+
+    _handleProgramEnd() {
         this._setRunning(false);
-        if (this._suspended) return;
         // The program ended: it no longer steps (a later script of the program runs on).
         if (this._stepping) this.runToEnd();
         this.refresh();
+        // Outside the Japanese tab, what runs from now on was started there.
+        if (this._run && this._suspended && !this._frozen) this._freeze({ isCut: false });
+    }
+
+    // The threads of the scripts of the run, also when their blocks were made again since.
+    _programThreads() {
+        const { blocks, blockIds } = this._run;
+        return this.vm.runtime.threads.filter(
+            (thread) =>
+                !thread.updateMonitor &&
+                thread.target &&
+                thread.target.blocks === blocks &&
+                blockIds.includes(thread.topBlock),
+        );
+    }
+
+    // Whether the program of the run goes on, or null when the runtime does not tell its threads.
+    _isProgramRunning() {
+        if (!this._run || !this.vm.runtime.threads) return null;
+        return (
+            this.hasScriptsLeft() ||
+            this._programThreads().some((thread) => !thread.isKilled && thread.status !== THREAD_STATUS_DONE)
+        );
     }
 
     // The records may not grow when the program starts or ends: the table is made again, and
     // told when it is of another shape (whether the run goes on is a part of the shape).
     _setRunning(running) {
-        if (!this._run || this._running === running) return;
+        // A later run is not of a table that was kept.
+        if (!this._run || this._running === running || (running && this._frozen)) return;
         this._running = running;
         if (!running && !this._frozen && this._blocksAreGone()) this._interrupted = true;
         this._traceRecords = -1;
         // The table of a program changed since, or kept outside the Japanese tab, is not made again:
-        // only whether its run goes on is told. A later run is not of a table that was kept.
-        if (!this._trace || !(this._stale || this._frozen) || (running && this._frozen)) return;
+        // only whether its run goes on is told.
+        if (!this._trace || !(this._stale || this._frozen)) return;
         if (this._trace.running !== running) this._tellTrace({ ...this._trace, running });
     }
 
@@ -592,8 +653,17 @@ class DnclRunCounts {
     // again) starts the counts over. The ■ of the small screen pressed after the run ended goes back
     // from the full-screen stage: it keeps them (`stopKeepingTrace`).
     _handleStopAll() {
-        // The green flag and the stop outside the Japanese tab keep the last run (docs/dncl/README.md).
-        if (!this._run || this._suspended) return;
+        if (!this._run) return;
+        // The green flag and the stop outside the Japanese tab keep the last run (docs/dncl/README.md):
+        // a run still recorded is cut here, and what the green flag starts is not of it.
+        if (this._suspended) {
+            if (this._frozen) return;
+            this._followProgram();
+            this.refresh();
+            if (!this._frozen) this._freeze({ isCut: this._running });
+            this._setRunning(false);
+            return;
+        }
         if (!isKeepingTrace(this.vm.runtime)) {
             this.stopRecording();
             return;

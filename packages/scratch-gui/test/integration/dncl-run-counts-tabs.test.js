@@ -1,5 +1,5 @@
 import path from 'path';
-import { By, until } from 'selenium-webdriver';
+import { By, Key, until } from 'selenium-webdriver';
 import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -350,6 +350,24 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
         await openOtherTab(driver, CODE_TAB);
         await openJapaneseTab(driver);
         await waitForNote(driver, /入力を待っています/);
+    });
+
+    // Issue #5028: the program is made into blocks already, so the run goes on outside the Japanese tab.
+    test('a run that goes on to its end after the tab is left is the result, with all its rows', async () => {
+        await startWithProgram(driver, ASKING_PROGRAM);
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForNote(driver, /入力を待っています/);
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        await waitForNote(driver, /入力を待っています/);
+        const input = await driver.findElement(By.css('[data-testid="smalruby-console-input"]'));
+        await input.sendKeys('3', Key.ENTER);
+        await waitForNote(driver, /^実行した結果です。/);
+        const { badges, rowLines } = await readRun(driver);
+        expect(badges).toEqual([1, 2, 3].map((line) => [line, 1, false]));
+        expect(rowLines).toEqual([1, 2, 3]);
     });
 
     // Issue #4989: the prediction is of the program of its project.
