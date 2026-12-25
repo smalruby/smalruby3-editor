@@ -263,6 +263,20 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
         expect(onShowBoard).toHaveBeenCalled();
     });
 
+    // sprite-selector.css stops the info and the list of the sprites above the strip with this mark (#5018)
+    test('marks the sprites only while the strip back to the board is under them', () => {
+        const { vm } = makeStuduinoVm();
+        const marked = (props) => {
+            const { unmount } = renderColumn({ vm, ...props });
+            const mark = screen.getByTestId('studuino-right-column-targets').getAttribute('data-back-strip');
+            unmount();
+            return mark;
+        };
+        expect(marked({ boardInColumn: false, backStripVisible: true })).toBe('true');
+        expect(marked({ boardInColumn: true, backStripVisible: false })).toBeNull();
+        expect(marked({ boardInColumn: false, backStripVisible: false })).toBeNull();
+    });
+
     // the link pressed goes away with its strip (docs/adr/0012-let-space-switch-checkboxes.ja.md, #4984)
     describe('the focus after a link of the strip is pressed', () => {
         const Column = () => {
