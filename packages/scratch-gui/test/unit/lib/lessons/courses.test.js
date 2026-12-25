@@ -456,6 +456,7 @@ describe('lesson courses', () => {
             spriteCodes: [],
             allowedBlocks: null,
             setup: null,
+            startScript: null,
             code: null,
             codeTarget: null,
             debug: [],

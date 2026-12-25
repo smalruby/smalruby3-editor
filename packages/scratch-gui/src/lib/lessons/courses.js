@@ -184,6 +184,9 @@ export const defineChallenge = (def) =>
         spriteCodes: [],
         allowedBlocks: null,
         setup: null,
+        // 始めた画面に写すスクリプト（ヒント 1 が直す・読むように言うもの）: {hat, key} か {procedure: [名前]}。
+        // null なら動かさない（全部のスクリプトの真ん中が写る）。start-script.js
+        startScript: null,
         // 最後の手段の「プログラムを入れる」（いまの deck の code）。Ruby の文字列か、作品の中の名前が
         // locale で変わるときは locale ごとの `{ja, 'ja-Hira', en}`（`localizeCode`）。spriteCodes の code と
         // ヒントの blocks も同じ
@@ -3671,6 +3674,7 @@ const LM_LISTS = { before: lmNames('before'), after: lmNames('after') };
 // 文の終わり（ja / ja-Hira は「。」、en は「.」）で終わる、学習した組だけでできた文
 const LM_SAID_SENTENCE = { type: 'said', text: /[。.]$/, learned: LM_LISTS };
 const lmCall = (key, count = 1) => ({ opcode: 'procedures_call', args: { mutation: lmNameMatcher(key) }, count });
+const lmClicked = { hat: 'event_whenthisspriteclicked' };
 const LM_PALETTE_CALL = { myBlocks: ['procedures_call'] };
 
 // レッスン 0「始める前に」（#4009・EPIC #2297 の決定 B2）: じゅんびチェック。チャットのコース・計測と制御のコースと同じ作り
@@ -3841,6 +3845,7 @@ const lmLesson1 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('lm-l1-random', 'task'),
             setup: lmSetup([lmSayScript]),
+            startScript: lmClicked,
             allowedBlocks: {
                 control: [{ opcode: 'control_repeat', inputs: { TIMES: 5 } }],
                 looks: [{ opcode: 'looks_sayforsecs', inputs: { SECS: 2 } }],
@@ -3911,6 +3916,7 @@ const lmLesson2 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
             task: challengeMessage('lm-l2-letters', 'task'),
             setup: lmSetup([lmSayScript]),
+            startScript: lmClicked,
             allowedBlocks: {
                 control: ['control_repeat_until'],
                 operators: ['operator_gt', 'operator_letter_of', 'operator_length'],
@@ -3972,6 +3978,7 @@ const lmLesson2 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
             task: challengeMessage('lm-l2-pairs', 'task'),
             setup: lmSetup([lmSayScript], ['before', 'after'], { learn: 'empty' }),
+            startScript: { procedure: lmNames('learn') },
             allowedBlocks: {
                 control: ['control_repeat_until'],
                 operators: ['operator_gt', 'operator_letter_of', 'operator_length'],
@@ -4005,6 +4012,7 @@ const lmLesson2 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('lm-l2-learn', 'task'),
             setup: lmSetup([lmSayScript], [], { learn: 'sentence' }),
+            startScript: { procedure: lmNames('learn') },
             allowedBlocks: {
                 control: ['control_repeat_until'],
                 operators: ['operator_gt', 'operator_letter_of', 'operator_length'],
@@ -4057,6 +4065,7 @@ const lmLesson3 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
             task: challengeMessage('lm-l3-collect', 'task'),
             setup: lmSetup([lmSayScript, lmLookScript], [], { collect: 'loop' }),
+            startScript: { procedure: lmNames('collect') },
             allowedBlocks: {
                 control: ['control_if'],
                 operators: ['operator_equals', 'operator_letter_of', 'operator_length'],
@@ -4091,6 +4100,7 @@ const lmLesson3 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
             task: challengeMessage('lm-l3-pick', 'task'),
             setup: lmSetup([lmSayScript, lmPickTestScript], [], { pick: 'empty' }),
+            startScript: lmKeyC,
             allowedBlocks: {
                 operators: ['operator_random'],
                 ...LM_PALETTE_CALL,
@@ -4127,6 +4137,7 @@ const lmLesson3 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
             task: challengeMessage('lm-l3-make', 'task'),
             setup: lmSetup([lmSayScript], [], { make: 'loop' }),
+            startScript: { procedure: lmNames('make') },
             allowedBlocks: {
                 operators: ['operator_join'],
                 ...LM_PALETTE_CALL,
@@ -4170,7 +4181,6 @@ const lmContextGiven = lmCode((w) => `@${w.context} = ""\n`);
 const lmContinueScript = (w) => `when_clicked do\n  ask("${w.start}")\n  ${w.make}\n  say(@${w.text})\nend\n`;
 const lmSpanFlagScript = (span) => lmCode((w) => `when_flag_clicked do\n  @${w.span} = ${span}\n  ${w.learn}\nend\n`);
 const LM_SPAN_LENGTH = { variable: lmNames('span') };
-const lmClicked = { hat: 'event_whenthisspriteclicked' };
 
 const lmLesson4 = defineLesson({
     id: 'lm-l4',
@@ -4182,6 +4192,7 @@ const lmLesson4 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
             task: challengeMessage('lm-l4-two', 'task'),
             setup: lmSetup([lmSayScript], [], { ...LM_L4, context: 'loop' }),
+            startScript: { procedure: lmNames('makeContext') },
             allowedBlocks: {
                 control: ['control_if'],
                 operators: ['operator_gt', 'operator_join', 'operator_letter_of'],
@@ -4227,6 +4238,7 @@ const lmLesson4 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
             task: challengeMessage('lm-l4-span', 'task'),
             setup: lmSetup([lmSayScript], [], { ...LM_L4, span: 2 }),
+            startScript: { procedure: lmNames('makeContext') },
             allowedBlocks: {
                 ...LM_PALETTE_CALL,
                 data: [
@@ -4267,6 +4279,7 @@ const lmLesson4 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.SENSING },
             task: challengeMessage('lm-l4-continue', 'task'),
             setup: lmSetup([lmSayScript], [], LM_L4_SPAN),
+            startScript: lmClicked,
             allowedBlocks: {
                 sensing: [
                     { opcode: 'sensing_askandwait', inputs: { QUESTION: lmLocalized('start') } },
@@ -4377,6 +4390,7 @@ const lmLesson5 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
             task: challengeMessage('lm-l5-measure', 'task'),
             setup: lmSetup([lmOpeningScript, lmTeachScript, lmMeasureScript(false)], [], LM_L5),
+            startScript: lmKeyT,
             allowedBlocks: {
                 control: ['control_if'],
                 operators: [{ opcode: 'operator_equals', inputs: { OPERAND2: lmLocalized('end') } }],
@@ -4412,6 +4426,7 @@ const lmLesson5 = defineLesson({
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
             task: challengeMessage('lm-l5-reply', 'task'),
             setup: lmSetup([lmOpeningScript, lmQuestionScript(false)], [], LM_L5),
+            startScript: lmKeyB,
             allowedBlocks: {
                 operators: ['operator_join'],
                 sensing: ['sensing_answer'],

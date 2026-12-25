@@ -748,6 +748,20 @@ describe('computeHintPlacement: a hint for the code area does not hide the stage
         scripts.forEach((s) => expect(overlaps(box, s)).toBe(false));
     });
 
+    test('the left edge is used also when nothing keeps clear of the scripts (1024x768, #4898)', () => {
+        const balloon = { width: 352, height: 672 };
+        const viewport = { width: 1024, height: 768, top: 80 };
+        const p = computeHintPlacement({
+            target: rect(313, 117, 647, 769),
+            balloon,
+            viewport,
+            sides,
+            avoid: [rect(337, 129, 760, 380)],
+            clearance: { stage: rect(654, 86, 1016, 396), scripts: [rect(337, 129, 760, 380)], panels: [] },
+        });
+        expect(p.left).toBe(8);
+    });
+
     test.each([
         ['3-2 ja-Hira 1366x768', 560, vp1366, stage1366, [rect(358, 93, 943, 415), rect(358, 536, 846, 858)]],
         ['3-2 ja-Hira 1300x800', 560, vp1300, stage1300, [rect(325, 109, 910, 431), rect(325, 552, 813, 874)]],

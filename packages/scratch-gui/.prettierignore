@@ -671,6 +671,7 @@ test/integration/*
 !test/integration/smalruby-lesson-task-bar-full-text.test.js
 !test/integration/smalruby-lesson-task-bar-layout.test.js
 !test/integration/smalruby-lessons-first-time-balloons.test.js
+!test/integration/smalruby-lessons-start-script.test.js
 !test/integration/smalruby-lesson0.test.js
 !test/integration/smalruby-lesson1-challenges-1-4.test.js
 !test/integration/smalruby-lessons-library.test.js

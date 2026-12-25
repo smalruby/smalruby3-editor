@@ -120,8 +120,12 @@ export const applyStartLists = (vm, lists, sprite, locale) => {
     });
 };
 
-// 定義ブロックの名前（proccode の引数より前）
-const procedureName = (proccode) => String(proccode).split(/ %[sbn]/)[0];
+/**
+ * 定義ブロックの名前（proccode の引数より前）。
+ * @param {string} proccode - proccode（例 `文をつくる %s`）。
+ * @returns {string} 名前。
+ */
+export const procedureName = (proccode) => String(proccode).split(/ %[sbn]/)[0];
 
 /**
  * 名前の合う定義ブロックを「画面を再描画せずに実行する」にする（定義と呼び出しの mutation の warp）。
