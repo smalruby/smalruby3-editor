@@ -952,7 +952,7 @@ describe('standard assignments (assignments/)', () => {
                         '東京書籍',
                         '新編 新しい技術・家庭 技術分野 未来を創るTechnology',
                         '4編2章 双方向性のあるコンテンツのプログラミングによる問題解決',
-                        'p.220〜237',
+                        'p.220〜235',
                     ],
                 ];
                 const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
