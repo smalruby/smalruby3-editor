@@ -13,12 +13,27 @@ describe('RubyToBlocksConverter/+= of an array', () => {
         ['@lst += [1]', '@lst.push(1)'],
         ['$lst += ["a", 2]', '$lst.push("a")'],
         ['@lst = []\n@lst += [@x + 1]', '@lst.push(@x + 1)'],
+        // A list cannot be an item of a list: the example is an item in it (issue #4907).
+        ['@lst += [[3]]', '@lst.push(3)'],
+        ['@lst += [[[3, 4]], 5]', '@lst.push(3)'],
+        ['@lst += [([3])]', '@lst.push(3)'],
+        ['@lst += [[], 5]', '@lst.push(5)'],
+        ['@lst += [[@x + 1]]', '@lst.push(@x + 1)'],
+        // Neither can these, so the example is the next item.
+        ['@lst += [{ a: 1 }, 5]', '@lst.push(5)'],
+        ['@lst += [nil, 1..3, 5]', '@lst.push(5)'],
+        ['@lst += [[1] + [2], 5]', '@lst.push(5)'],
+        // The items of %w have no quotes.
+        ['@lst += %w[a b]', '@lst.push("a")'],
     ])('%j tells to add the items with push', async (code, suggestion) => {
         const { ok, errors } = await convert(code);
         expect(ok).toBe(false);
         expect(errors).toHaveLength(1);
         expect(errors[0].text).toContain('cannot add a list to a list');
-        expect(errors[0].text).toContain(suggestion);
+        expect(errors[0].text).toContain(`(e.g. ${suggestion})`);
+        // What the words say to write becomes blocks.
+        const name = suggestion.split('.')[0];
+        expect(await convert(`${name} = []\n${suggestion}`)).toEqual({ ok: true, errors: [] });
     });
 
     test('the error is on the line of +=', async () => {
@@ -26,7 +41,7 @@ describe('RubyToBlocksConverter/+= of an array', () => {
         expect(errors[0].row).toBe(1);
     });
 
-    test.each([['@lst += []'], ['@lst -= [1]'], ['@lst += [*@a]']])(
+    test.each([['@lst += []'], ['@lst -= [1]'], ['@lst += [*@a]'], ['@lst += [[]]'], ['@lst += [{ a: 1 }]']])(
         '%j stays the wrong instruction',
         async (code) => {
             const { errors } = await convert(code);
