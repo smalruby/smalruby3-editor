@@ -12,6 +12,7 @@ import encoding from './ruby-generator/encoding';
 import { toSnakeCaseLowercase } from './ruby-generator/procedure';
 import variableNames from './ruby-generator/variables';
 import { NUMBER_MARKER_PREFIX, rubyMarkersOf } from './ruby-markers';
+import { originalTargetOf } from './ruby-runtime-warning-lines';
 import {
     indexEventOf,
     indexedByAddBlock,
@@ -338,6 +339,14 @@ const rubyValue = (value) => shownValue(value, rubyQuote);
 const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName(name));
 
 /**
+ * The comments with the Ruby markers of the blocks of a target. A clone shares the blocks of its sprite, but
+ * the comments are on the sprite (the original) only.
+ * @param {?object} target - The target the block ran on.
+ * @returns {object} The comments by their id.
+ */
+const commentsOf = (target) => (target && originalTargetOf(target).comments) || {};
+
+/**
  * Whether a block has a Ruby marker of the conversion in its comment.
  * @param {?object} target - The target the block ran on.
  * @param {?string} blockId - The id of the block.
@@ -346,7 +355,7 @@ const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName
  */
 const hasMarker = (target, blockId, wanted) => {
     const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
-    const comment = block && block.comment && target.comments ? target.comments[block.comment] : null;
+    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
     return !!comment && rubyMarkersOf(comment.text).some(wanted);
 };
 
@@ -391,7 +400,7 @@ const rubyVariableName = (targets, wanted) => {
     if (!found) return typeof wanted.name === 'string' ? `@${NAMES.escapeVariableName(wanted.name)}` : null;
     const { owner, variable } = found;
     const local = NAMES.localVariableNameOf.call(
-        { ...NAMES, cache_: { comments: (owner && owner.comments) || {} } },
+        { ...NAMES, cache_: { comments: commentsOf(owner) } },
         variable.name,
     );
     if (local !== null) return local;
@@ -752,7 +761,7 @@ DESCRIBERS.textInCalculation = (event, { targets, version }) => {
     const { left, right, notNumber } = event.values;
     const target = targets.target;
     const indexed = notNumber.includes('left')
-        ? indexedByAddBlock(target && target.blocks, target && target.comments, event.blockId)
+        ? indexedByAddBlock(target && target.blocks, commentsOf(target), event.blockId)
         : null;
     if (indexed) {
         // It is the index the student wrote, so tell it as an index that is not a number (C2).
@@ -896,7 +905,7 @@ const HASH_WRITES = ['data_addtolist', 'data_insertatlist', 'data_replaceitemofl
  * @returns {Array<string>} The markers.
  */
 const markersOfBlock = (target, block) => {
-    const comment = block && block.comment && target && target.comments ? target.comments[block.comment] : null;
+    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
     return comment ? rubyMarkersOf(comment.text) : [];
 };
 
@@ -1157,7 +1166,8 @@ const describeHashViolation = (event, targets, block, markers) => {
  *     `list("$a")` and its indexes start at 1; v2 when it is not given).
  * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, `note`:
  *     how Ruby does it, or null, and `rubyStops`: whether Ruby itself stops there), or null when
- *     the check has no words in the GUI or it is in a hash where it is not a mistake (`describeHashViolation`).
+ *     the check has no words in the GUI, or it is not a mistake: in a hash (`describeHashViolation`), or the name
+ *     of a symbol that is not put yet (`@s.to_s` before `@s = :ok`).
  */
 const describeRubyViolation = (event, { target = null, stage = null, version = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
@@ -1168,6 +1178,10 @@ const describeRubyViolation = (event, { target = null, stage = null, version = n
     if (markers.some((marker) => marker.startsWith(HASH_MARKER))) {
         described = describeHashViolation(event, { target, stage }, block, markers);
         if (!described) return null;
+    } else if (event.message === 'indexOutOfRange' && markers.includes('@ruby:symbol:var')) {
+        // `@s.to_s` / `say(@s)` read the name of the symbol of `@s` in the list `$_symbols_`, which the student
+        // did not write. Before `@s = :ok` there is no name: "", as `nil.to_s` of Ruby, so it is not told.
+        return null;
     } else {
         described = describe(event, { targets: { target, stage }, version });
     }
@@ -1309,6 +1323,7 @@ const rubyExceptionOf = (described) => {
 
 export {
     describeRubyViolation,
+    markersOfBlock,
     rubyArgumentName,
     rubyExceptionOf,
     rubyHashKeyText,

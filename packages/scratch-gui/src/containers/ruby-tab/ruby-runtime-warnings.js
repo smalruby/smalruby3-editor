@@ -457,7 +457,7 @@ class RubyRuntimeWarnings {
                         details: runtimeWarningDetails(waiting.snapshot, {
                             lineOf: lines.lineOf,
                             runLines: lines.runLines,
-                            targets: { target: ranOn, stage },
+                            targets: { target: ranOn, stage, all: runtime.targets },
                         }),
                     });
                 }
