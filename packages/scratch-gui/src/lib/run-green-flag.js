@@ -3,8 +3,8 @@ import { GREEN_FLAG_NOT_STARTED } from '../containers/ruby-tab/constants';
 /**
  * Run the project as the green flag of the PC does: turn the changed Ruby (or Japanese) program into blocks
  * first, apply them, then start the VM and press the green flag. Used by the buttons that run the project
- * outside the stage controls (the ▶ of the small screen #3375, the green flag of the koshien practice panel
- * #3399). Without the conversion, they ran the old blocks and the edits stayed in the editor only.
+ * outside the stage controls (the ▶ of the small screen #3375). Without the conversion, it ran the old
+ * blocks and the edits stayed in the editor only.
  * @param {object} params - The params.
  * @param {?Function} [params.beforeRun] - Called after the blocks were applied, just before running.
  * @param {?object} [params.intl] - The intl object for the Ruby converter.

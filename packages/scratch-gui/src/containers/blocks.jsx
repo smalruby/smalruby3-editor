@@ -16,6 +16,9 @@ import VMScratchBlocks from '../lib/blocks';
 // === Smalruby: Start of DNCL mathop menu ===
 import {setDnclMathopMenuNarrowed} from '../lib/dncl/dncl-mathop-menu';
 // === Smalruby: End of DNCL mathop menu ===
+// === Smalruby: Start of DNCL variable menu ===
+import {setDnclVariableMenuNarrowed} from '../lib/dncl/dncl-variable-menu';
+// === Smalruby: End of DNCL variable menu ===
 import VM from '@smalruby/scratch-vm';
 
 import analytics from '../lib/analytics';
@@ -203,6 +206,9 @@ class Blocks extends React.Component {
         // === Smalruby: Start of DNCL mathop menu ===
         setDnclMathopMenuNarrowed(this.props.dnclMode);
         // === Smalruby: End of DNCL mathop menu ===
+        // === Smalruby: Start of DNCL variable menu ===
+        setDnclVariableMenuNarrowed(this.props.dnclMode && !this.props.studuinoMode);
+        // === Smalruby: End of DNCL variable menu ===
         // === Smalruby: Start of block display modal ===
         this.props.onSetScratchBlocks(this.ScratchBlocks);
         // === Smalruby: End of block display modal ===
@@ -392,6 +398,11 @@ class Blocks extends React.Component {
             setDnclMathopMenuNarrowed(this.props.dnclMode);
         }
         // === Smalruby: End of DNCL mathop menu ===
+
+        // === Smalruby: Start of DNCL variable menu ===
+        // The menus of the variables / lists have no stage ones, which the Japanese cannot write (#3540).
+        setDnclVariableMenuNarrowed(this.props.dnclMode && !this.props.studuinoMode);
+        // === Smalruby: End of DNCL variable menu ===
 
         // === Smalruby: Start of toolbox filters ===
         // If selectedBlocks, tutorialAllowedBlocks, or dnclMode changed, update toolbox
