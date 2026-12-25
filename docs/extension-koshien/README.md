@@ -135,6 +135,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 - `packages/scratch-gui/src/components/koshien-practice-game/` — 右の列の練習ゲーム（見出し・盤面・点数・ログを縦に）
 - `packages/scratch-gui/src/lib/koshien-rival-messages.js` — 相手の AI の名前（練習設定と練習ゲームの「あいて」の欄で使う。ログの名前は scratch-vm の `translations.json` の `koshien.journal.rival*`、ログの 1 行目の「相手のAI」という呼び方は `koshien.journal.gameStart` にある。練習設定とのずれは、どちらも `test/unit/components/koshien-names.test.jsx` で見つける）
 - `packages/scratch-gui/src/components/koshien-right-column/` — 右の列を練習ゲームにし、スプライトと背景の一覧を下の札の後ろに隠す
+- `packages/scratch-gui/src/components/right-column-strip/right-column-strip.css` — 下の札の文の折り返し（Studuino モードの基板の札と共有）
 - `packages/scratch-gui/src/components/koshien-practice-differences/` — 練習ゲームと本番の違いの一覧のモーダルと、その文（`*.locale.js`。下の「練習ゲームと本番の違い」の表と同じ）
 - `packages/scratch-gui/src/components/koshien-practice-game-button/` — 旗・止める・`>_` の右の練習ゲームのボタン
 - `packages/scratch-gui/src/containers/koshien-mock-panel.jsx` — 右の列の練習ゲームの VM 連携（拡張機能が入っているか、拡張機能を足したとき（`EXTENSION_ADDED`）に練習ゲームを出す）。何も描かない

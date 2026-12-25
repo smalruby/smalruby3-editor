@@ -271,4 +271,75 @@ describe('Studuino mode', () => {
         );
         expect(colored).toEqual(['studuino-flag-b']);
     });
+
+    // docs/design-system/code-tab.md「Studuino モードの右の列」の下の札: 列が狭いステージの小・中でも、
+    // 「ステージは隠れています」まで読める（「…」で切らずに折り返す・#4061）
+    test('the words of the strip under the practice board are not cut with the small and middle stage (#4061)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await activateSmalrubotS1Extension();
+        await chooseMode(true);
+        await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not open');
+        await clickByTestId('studuino-port-settings-assign');
+        await driver.wait(
+            () => existsByTestId('studuino-right-column-board'),
+            5000,
+            'The board is not in the column',
+        );
+
+        // 札の文が切れていないか・何行か（リンクはいつも 1 行）・札が窓と列からはみ出していないか。
+        // エディタの高さは 600px より小さくならない（枠を除いた窓の中が低いときは、下がスクロールの先になる）
+        const measureStrip = () =>
+            driver.executeScript(`
+                const strip = document.querySelector('[data-testid="studuino-right-column-strip"]');
+                const words = strip.querySelector('span');
+                const link = strip.querySelector('button');
+                const box = strip.getBoundingClientRect();
+                return {
+                    cut: words.scrollWidth > words.clientWidth,
+                    lines: Math.round(words.offsetHeight / link.offsetHeight),
+                    inWindow: box.right <= window.innerWidth && box.bottom <= Math.max(window.innerHeight, 600) + 1,
+                    inStrip: strip.scrollWidth <= strip.clientWidth,
+                };
+            `);
+        const fits = { cut: false, inWindow: true, inStrip: true };
+        const names = ['Sprite1', 'A sprite with a very long name that does not fit in the column at all'];
+        for (const name of names) {
+            await driver.executeScript(
+                `const { vm } = window.smalruby; vm.renameSprite(vm.editingTarget.id, arguments[0]);`,
+                name,
+            );
+            for (const rect of [
+                { width: 1280, height: 800 },
+                { width: 1300, height: 600 },
+            ]) {
+                await driver.manage().window().setRect(rect);
+                for (const size of ['Switch to small stage', 'Switch to middle stage']) {
+                    await clickXpath(`//*[@title="${size}"]`);
+                    await sleep(500);
+                    const where = `${name}, ${rect.width}x${rect.height}, ${size}`;
+                    const { lines, ...board } = await measureStrip();
+                    expect({ where, ...board }).toEqual({ where, ...fits });
+                    expect(lines).toBeLessThanOrEqual(2);
+
+                    // 戻る札（ステージとスプライトを出しているあいだ）も同じ
+                    await clickByTestId('studuino-right-column-show-targets');
+                    await driver.wait(
+                        () => existsByTestId('studuino-right-column-show-board'),
+                        5000,
+                        'The strip back to the board did not show',
+                    );
+                    await sleep(300);
+                    const back = await measureStrip();
+                    delete back.lines;
+                    expect({ where: `${where}, back`, ...back }).toEqual({ where: `${where}, back`, ...fits });
+                    await clickByTestId('studuino-right-column-show-board');
+                    await driver.wait(
+                        () => existsByTestId('studuino-right-column-board'),
+                        5000,
+                        'The board did not come back',
+                    );
+                }
+            }
+        }
+    });
 });

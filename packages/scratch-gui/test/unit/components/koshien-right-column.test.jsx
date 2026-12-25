@@ -91,7 +91,7 @@ describe('KoshienRightColumn', () => {
         expect(game.style.minWidth).toBe('calc(240px + 0.125rem)');
     });
 
-    // #4038: the words and the name are in one box that wraps (koshien-right-column.css), and the link
+    // #4038: the words and the name are in one box that wraps (right-column-strip.css), and the link
     // stays out of it, on its right
     test('the words of the strip are in their own box, apart from the link', () => {
         renderWithIntl(

@@ -234,6 +234,16 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
         expect(onShowStage).toHaveBeenCalled();
     });
 
+    // 長い名前は「…」で切るので、マウスを置くと名前の全体が出る（甲子園の札と同じ・#4061）
+    test('the name in the strip has the whole name as its title', () => {
+        const longName = 'とても長い名前のスプライト'.repeat(4);
+        const { vm } = makeStuduinoVm();
+        renderColumn({ vm, targetName: longName }, ja, 'ja');
+        const name = screen.getByTestId('studuino-right-column-strip').querySelector('b');
+        expect(name).toHaveTextContent(longName);
+        expect(name).toHaveAttribute('title', longName);
+    });
+
     test('says the stage is hidden while the stage is edited', () => {
         const { vm } = makeStuduinoVm();
         renderColumn({ vm, isStage: true });
