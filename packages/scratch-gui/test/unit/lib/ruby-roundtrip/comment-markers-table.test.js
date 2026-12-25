@@ -373,6 +373,27 @@ defineBlockRubyTable('A comment of the user on a block with markers', [
             @h[:a] = 2
         `,
     },
+    // The first block of `@h[:a] = 2` taken apart from the others in the block editor: it only adds an item.
+    {
+        name: 'the first block of @h[:a] = 2 alone',
+        blocks: `data_addtolist(LIST = @_hash_h_values_, ITEM: "2") ${c('前\n@ruby:hash:set:sym')}`,
+        ruby: `
+            # 前
+            @_hash_h_values_.push(2)
+        `,
+        only: 'toRuby',
+    },
+    {
+        name: 'the first block of @h[:a] = 2 before another block',
+        blocks: `
+            data_addtolist(LIST = @_hash_h_values_, ITEM: "2") #"@ruby:hash:set:sym"
+            motion_movesteps(STEPS: 10)`,
+        ruby: `
+            @_hash_h_values_.push(2)
+            move(10)
+        `,
+        only: 'toRuby',
+    },
     // The blocks of `@h[:a] = 2` in the projects saved before issue #4930: they still come back.
     {
         blocks: `${HASH_H}

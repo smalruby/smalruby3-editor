@@ -215,10 +215,7 @@ export default function (Generator) {
             // `@h[:a] = value`: add the value, delete the old value and its key, add the key
             const deleteValueBlock = Generator.getBlock(block.next);
             // Without the blocks after it (taken apart in the block editor), it only adds an item
-            if (
-                deleteValueBlock &&
-                String(Generator.getRubyMarkerText(deleteValueBlock)).includes('@ruby:hash:set:delete:value')
-            ) {
+            if (deleteValueBlock && Generator.hasRubyMarker(deleteValueBlock, '@ruby:hash:set:delete:value')) {
                 return hashSetToCode(block, keyOfHashDelete(deleteValueBlock), block);
             }
         }
