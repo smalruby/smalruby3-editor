@@ -240,6 +240,17 @@ describe('the array that a call gives, compared or calculated (issue #4937)', ()
         }
     });
 
+    // `@a[0] = @a[0] + @a.sort` would be an error too
+    test.each(['@a[0] += @a.sort', '@h[:a] -= @a.sort'])(
+        'for %s, an item is not told to be calculated',
+        async (line) => {
+            const errors = await errorsOf(['@a = [1, 2]', '@h = {a: 1}', line]);
+            expect(errors.map(({ text }) => text)).toEqual([
+                `「${line}」はスモウルビーでは使えません。\n${calculate('@a.sort')}`,
+            ]);
+        },
+    );
+
     test('for the value of case and of when', async () => {
         const errorOfCase = async (subject, value) => {
             const errors = await errorsOf(['@a = [1, 2]', `case ${subject}`, `when ${value}`, '  say(1)', 'end']);
@@ -263,6 +274,13 @@ describe('the array that a call gives, compared or calculated (issue #4937)', ()
             const [{ text }] = await errorsOf([`say(${call})`], 'ja', '1');
             expect(text).toBe(`「say(${call})」はスモウルビーでは使えません。\n${hint}`);
         }
+    });
+
+    test('in Ruby version 1, a method of an array on a variable tells that only version 2 has it', async () => {
+        const errors = await errorsOf(['@a.sort'], 'ja', '1');
+        expect(errors.map(({ text }) => text)).toEqual([
+            ja['gui.smalruby3.rubyToBlocksConverter.arraySyntaxNotAvailableInV1'],
+        ]);
     });
 
     test('a comparison with nil still tells about nil', async () => {
@@ -372,13 +390,13 @@ describe('when the blocks run', () => {
             '@o.keys.each do |x|',
             '  @each = @each + x + ","',
             'end',
-            // Two arrays put together as the error of `@a.sort + @o.keys` tells
-            '@both = []',
+            // Two arrays put together as the error of `@a.sort + @o.keys` tells, with the names it uses
+            '@x = []',
             '@a.sort.each do |x|',
-            '  @both.push(x)',
+            '  @x.push(x)',
             'end',
             '@o.keys.each do |x|',
-            '  @both.push(x)',
+            '  @x.push(x)',
             'end',
         ];
         const converter = await targetCodeToBlocks(vm, sprite, inFlag(lines), null, { version: '2' });
@@ -394,7 +412,7 @@ describe('when the blocks run', () => {
         };
         expect(expected.map(([call], i) => [call, valueOf(`r${i}`)])).toEqual(expected);
         expect(valueOf('each')).toBe('1,10,30,b,a,');
-        expect(sprite.lookupVariableByNameAndType('both', 'list').value.map(String)).toEqual([
+        expect(sprite.lookupVariableByNameAndType('x', 'list').value.map(String)).toEqual([
             '1',
             '10',
             '30',

@@ -18,6 +18,7 @@ import {
     rejectArrayReceiver,
     rejectHashReceiver,
 } from './variable-hash-ops';
+import { messages as variableMessages } from './variables';
 
 // Set of all registered method names per class
 const STRING_METHODS = new Set(Object.keys(stringMethodArgs));
@@ -210,7 +211,7 @@ const SmalrubyRubyConverter = {
                     rejectArrayLiteralReceiver(method, receiver);
                     rejectHashReceiver(converter, receiver);
                     // Convert data_variable to data_listcontents for list variables
-                    const result = convertToListBlock(converter, messages, receiver);
+                    const result = convertToListBlock(converter, variableMessages, receiver);
                     if (result.converted) {
                         receiver = result.block;
                     }
@@ -317,7 +318,7 @@ const SmalrubyRubyConverter = {
                 throw hashEachError(converter, node);
             }
             // Convert data_variable to data_listcontents for list variables
-            const result = convertToListBlock(converter, messages, receiver);
+            const result = convertToListBlock(converter, variableMessages, receiver);
             if (result.converted) {
                 receiver = result.block;
             }

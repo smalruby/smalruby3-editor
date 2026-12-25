@@ -748,7 +748,7 @@ $a += 1
   | `@a.sort.include?(1)`・`@h.keys.include?("a")` | `instead` | `@a.include?(1)`・`@h.key?("a")` |
   | `@h.values.include?(1)`・`@s.lines.length`・`@h.keys.delete("a")`・`@b = @a.sort` のあとの `@b.sort.length` | `arrayResultEach` | `@h.values.each do \|x\|` |
   | `@a.sort.upcase`・`to_i` など文字列・数のメソッド | `arrayResultValue` | `@a.sort.first.upcase` |
-  | `@a.sort + @a.reverse`・`@h.keys * 2`・`1 + @a.sort`・`@b += @a.sort`（`-`・`/`・`%` も） | `arrayResultCalculate`（`@h.keys + [1]`・`-` は `hashList`） | 文字列にするのは `@a.sort.join(",")`。配列にまとめるのは、先に `@x = []` と書き、`@a.sort.each do \|x\|` の中に `@x.push(x)` |
+  | `@a.sort + @a.reverse`・`@h.keys * 2`・`1 + @a.sort`・`@b += @a.sort`・`@a[0] += @a.sort`（`-`・`/`・`%` も） | `arrayResultCalculate`（`@h.keys + [1]`・`-` は `hashList`） | 文字列にするのは `@a.sort.join(",")`。配列にまとめるのは、先に `@x = []` と書き、`@a.sort.each do \|x\|` の中に `@x.push(x)` |
   | `@s == nil`・`!=` | `compareNil` | 先に `@s = ""` と入れ、`@s == ""` と比べる（配列・ハッシュ・ローカル変数・引数のときは `@x` を例にする） |
   | `@s == [1]`・`{a: 1} == @s`（v2）、`@a.sort == @a`（大小も）、`case @a.sort`・`when @a.sort` | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
   | ほかの値（`self`・定数・正規表現）、`nil` との大小、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |

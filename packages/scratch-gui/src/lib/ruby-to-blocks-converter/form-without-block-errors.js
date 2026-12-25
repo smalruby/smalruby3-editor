@@ -1077,6 +1077,8 @@ export const elementAssignError = function (converter, node, keys, value) {
     }
     const operator = node.binaryOperator;
     if (!CALCULATE_OPERATORS.has(operator)) return wrong;
+    // `@a[0] = @a[0] + @a.sort` is an error too
+    if (converter._isArrayReturnValue(value)) return calculateArrayResultError(converter, node, node.value);
     // `@a[0] -= @x - 1` is `@a[0] - (@x - 1)`
     const isCalculation =
         nodeTypeName(node.value) === 'CallNode' && /^\W/.test(node.value.name) && node.value.name !== '[]';
