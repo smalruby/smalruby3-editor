@@ -10,7 +10,7 @@
 //   BASE=http://localhost:8611 node capture-lessons-completed-toast.mjs
 //
 // DOCS_SHOTS=1 needs a dev server started with BUG_REPORT_API_ENDPOINT (any value, e.g. http://localhost:8601/stub: it is
-// not called). Without it the「不具合を報告」link, which students see, is missing from the screen.
+// not called). Without it the「不具合を報告」link, which students see on the Ruby tab, is missing.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -327,9 +327,13 @@ const solveFromHint = async (page) => {
     await pressGreenFlag(page);
 };
 
-// Save the screen to SHOT_DIR, and to the docs too with DOCS_SHOTS=1.
+// Save the screen to SHOT_DIR, and to the docs too with DOCS_SHOTS=1. The「不具合を報告」link is above the code only on the
+// Ruby and Japanese tabs (gui.jsx), so the other tabs are saved without it.
 const takeShot = async (page, file) => {
-    if (DOCS_SHOTS && !(await page.locator('[data-testid="bug-report-link"]').count())) {
+    const linkTab = page.locator(
+        ['ruby', 'japanese'].map((tab) => `[data-testid="gui-tab-${tab}"][aria-selected="true"]`).join(', '),
+    );
+    if (DOCS_SHOTS && (await linkTab.count()) && !(await page.locator('[data-testid="bug-report-link"]').count())) {
         throw new Error('no「不具合を報告」link: start the dev server with BUG_REPORT_API_ENDPOINT');
     }
     await page.screenshot({ path: resolve(SHOT_DIR, file) });
