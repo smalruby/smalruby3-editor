@@ -5,6 +5,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
+import { useStripLinkFocus } from '../../lib/use-strip-link-focus.js';
 import { showKoshienStage, isKoshienGameInColumn } from '../../reducers/koshien-mock-panel.js';
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
 import KoshienPracticeGame from '../koshien-practice-game/koshien-practice-game.jsx';
@@ -81,7 +82,15 @@ const KoshienRightColumn = ({
         return () => vm.runtime.removeListener(MOCK_STATE_EVENT, handleState);
     }, [vm]);
 
-    const handleShowStage = useCallback(() => onShowStage(), [onShowStage]);
+    // the strip goes away with its link: the button that brings the game back takes the focus of the keyboard
+    const { linkRef, notePress } = useStripLinkFocus('koshien-practice-game-button');
+    const handleShowStage = useCallback(
+        (e) => {
+            notePress(e);
+            onShowStage();
+        },
+        [notePress, onShowStage],
+    );
 
     const width = `calc(${getStageDimensions(stageSize, false).width}px + ${STAGE_BORDERS})`;
     return (
@@ -130,6 +139,7 @@ const KoshienRightColumn = ({
                         className={stripStyles.link}
                         data-testid="koshien-right-column-show-targets"
                         onClick={handleShowStage}
+                        ref={linkRef}
                         type="button"
                     >
                         {intl.formatMessage(messages.showTargets)}
