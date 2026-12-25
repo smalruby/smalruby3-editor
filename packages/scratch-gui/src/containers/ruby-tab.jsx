@@ -22,6 +22,7 @@ import { autoCorrect, defaultSettings as defaultAutoCorrectSettings } from '../l
 import collectMetadata from '../lib/collect-metadata.js';
 import {
     isCommandListOverlay,
+    isCommandListShown,
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
@@ -121,7 +122,12 @@ import {
     isTextTabIndex,
 } from '../reducers/editor-tab';
 import { setAiSaveStatus, clearAiSaveStatus } from '../reducers/koshien-file';
-import { getLessonAllowedBlocks, getLessonDnclModeAllowed, isLessonMode } from '../reducers/lesson-mode';
+import {
+    getLessonAllowedBlocks,
+    getLessonDnclModeAllowed,
+    isAskingRubyLine,
+    isLessonMode,
+} from '../reducers/lesson-mode';
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
@@ -269,6 +275,7 @@ const RubyTab = (props) => {
         dnclModeLocked,
         lessonMode,
         lessonAllowedBlocks,
+        lessonAsksLine,
         studuinoMode,
         handyFeatures,
         onClearExitDnclModeRequest,
@@ -428,6 +435,14 @@ const RubyTab = (props) => {
     const [narrowEditor, setNarrowEditor] = useState(false);
     const narrowScreen = useIsNarrowScreen();
     const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
+    // On a phone the drawer is put away while a lesson asks a line of the program (Issue #4944)
+    const commandListShown = isCommandListShown({
+        open: commandListOpen,
+        narrowScreen,
+        askingLine: lessonAsksLine,
+    });
+    const commandListPutAwayRef = useRef(false);
+    commandListPutAwayRef.current = narrowScreen && lessonAsksLine;
     const blankTabRef = useRef(null);
     const containerRef = useRef(null);
     const resizeObserverRef = useRef(null);
@@ -908,6 +923,8 @@ const RubyTab = (props) => {
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
 
     const handleToggleCommandList = useCallback(() => {
+        // The switch can still be reached with a keyboard: do not change what is remembered unseen
+        if (commandListPutAwayRef.current) return;
         setCommandListOpen((open) => {
             saveCommandListOpen(!open);
             return !open;
@@ -2844,7 +2861,7 @@ const RubyTab = (props) => {
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
                     onProblemSettingsPlaceChange={setProblemSettingsInBand}
-                    commandListOpen={commandListOpen}
+                    commandListOpen={commandListShown}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
                 />
@@ -2865,7 +2882,7 @@ const RubyTab = (props) => {
                 {dnclMode && pasteReport && (
                     <DnclPasteReport report={pasteReport} vm={vm} onHeightChange={setPasteReportHeight} />
                 )}
-                {commandListLanguage && commandListOpen && (
+                {commandListLanguage && commandListShown && (
                     <div
                         className={classNames(styles.commandListSlot, {
                             [styles.commandListSlotWithBand]: dnclMode || dnclValidating,
@@ -2890,7 +2907,7 @@ const RubyTab = (props) => {
                     className={classNames(styles.editorWrapper, {
                         [styles.editorWrapperWithBand]: dnclMode || dnclValidating,
                         [styles.editorWrapperWithCommandList]:
-                            commandListLanguage && commandListOpen && !commandListOverlay,
+                            commandListLanguage && commandListShown && !commandListOverlay,
                     })}
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
@@ -3032,6 +3049,7 @@ RubyTab.propTypes = {
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
     lessonMode: PropTypes.bool,
+    lessonAsksLine: PropTypes.bool,
     lessonAllowedBlocks: PropTypes.object,
     studuinoMode: PropTypes.bool,
     handyFeatures: PropTypes.bool,
@@ -3062,6 +3080,7 @@ const mapStateToProps = (state) => ({
     // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
     lessonMode: isLessonMode(state),
     lessonAllowedBlocks: getLessonAllowedBlocks(state),
+    lessonAsksLine: isAskingRubyLine(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

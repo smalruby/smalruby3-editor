@@ -10,6 +10,7 @@ import {
     findRubyLineAtPoint,
     findRubyLineRowRect,
     hintViewport,
+    rectsOverlap,
     revealRubyLine,
 } from './hint-targets';
 import { resolveCodeSprite } from './insert-sprite-code';
@@ -117,14 +118,10 @@ export const isPartQuizAnswer = (question, point, doc) => {
     return isPointInRect(point, partQuizAnswerRect(question, doc));
 };
 
-// 2 つの矩形が重なるか
-const rectsOverlap = (a, b) =>
-    Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-
 /**
  * まちがえたときに光らせる場所（正しい部分か、正しい行ぜんたい）。行を聞く問いで、正しい行が見えていない（エディタの
- * 外までスクロールしている）か `avoid`（問いの札）に隠れているときは、その行をエディタの真ん中に出してから求める
- * （受け皿がタッチのスクロールを受けるので、自分でスクロールできなくても答えられるように・#3046）。
+ * 外までスクロールしている）か `avoid`（問いの札）に隠れているときは、その行を見える所（エディタの真ん中か、札に
+ * 隠れていない所）に出してから求める（自分でスクロールしなくても答えられるように・#3046・#4944）。
  * @param {string|{rubyLine: number}} question - 問い。
  * @param {Document} doc - 探す document。
  * @param {?{left: number, top: number, right: number, bottom: number}} [avoid] - 隠れてはいけない矩形（問いの札）。
@@ -134,7 +131,7 @@ export const partQuizRevealRect = (question, doc, avoid = null) => {
     if (!isRubyLineQuestion(question)) return partQuizAnswerRect(question, doc);
     const rect = findRubyLineRowRect(doc, question.rubyLine);
     if (rect && !rectsOverlap(rect, avoid)) return rect;
-    return revealRubyLine(doc, question.rubyLine) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
+    return revealRubyLine(doc, question.rubyLine, avoid) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
 };
 
 /**

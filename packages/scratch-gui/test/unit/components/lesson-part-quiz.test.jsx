@@ -16,12 +16,12 @@ const addPart = (testId, r) => {
     return el;
 };
 
-const renderQuiz = (props = {}) =>
-    render(
-        <IntlProvider locale="ja" messages={ja}>
-            <LessonPartQuiz questions={['taskBar', 'hint']} solved={0} onSolve={jest.fn()} {...props} />
-        </IntlProvider>,
-    );
+const quizElement = (props = {}) => (
+    <IntlProvider locale="ja" messages={ja}>
+        <LessonPartQuiz questions={['taskBar', 'hint']} solved={0} onSolve={jest.fn()} {...props} />
+    </IntlProvider>
+);
+const renderQuiz = (props) => render(quizElement(props));
 
 const q = (testId) => document.querySelector(`[data-testid="${testId}"]`);
 
@@ -298,6 +298,124 @@ describe('LessonPartQuiz (#2134)', () => {
             fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
             expect(scrollTop).toBe(290);
             expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px', height: '20px' });
+        });
+
+        const touch = (type, x, y, pointerId = 1) => {
+            // jsdom の MouseEvent には pointerType・pointerId が無い
+            const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+            Object.defineProperties(event, { pointerType: { value: 'touch' }, pointerId: { value: pointerId } });
+            fireEvent(q('lesson-part-quiz-catcher'), event);
+        };
+
+        test('a finger on the catcher scrolls the Ruby editor and does not answer (#4944)', () => {
+            const onMiss = jest.fn();
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 25, name }], onMiss, onSolve });
+            touch('pointerdown', 300, 400);
+            touch('pointermove', 300, 397);
+            expect(scrollTop).toBe(0);
+            touch('pointermove', 300, 340);
+            touch('pointermove', 300, 300);
+            expect(scrollTop).toBe(100);
+            // もう 1 本の指は動かさない
+            touch('pointermove', 300, 100, 2);
+            touch('pointerup', 300, 300);
+            expect(scrollTop).toBe(100);
+            expect(onMiss).not.toHaveBeenCalled();
+            expect(onSolve).not.toHaveBeenCalled();
+            // 指をはなしたあとは動かない
+            touch('pointermove', 300, 200);
+            expect(scrollTop).toBe(100);
+        });
+
+        test('a tap with a finger answers the line when the finger leaves (#4944)', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
+            touch('pointerdown', 300, 130);
+            expect(onSolve).not.toHaveBeenCalled();
+            touch('pointermove', 302, 133);
+            touch('pointerup', 302, 133);
+            expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
+        test('the click of the tap that answers the last line does not reach what comes under the finger (#4944)', () => {
+            const onClick = jest.fn();
+            const under = document.createElement('button');
+            under.addEventListener('click', onClick);
+            document.body.appendChild(under);
+            const click = (detail) =>
+                under.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+            const { rerender } = renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            touch('pointerdown', 300, 130);
+            touch('pointerup', 300, 130);
+            // 答えると受け皿が外れ、スマホでは同じ所に命令一覧がもどる。押しのつづきの click は、そこに当たる
+            rerender(quizElement({ questions: [{ rubyLine: 2, name }], solved: 1 }));
+            expect(q('lesson-part-quiz-catcher')).toBeNull();
+            click(1);
+            expect(onClick).not.toHaveBeenCalled();
+            // つぎの押しは届く
+            fireEvent.pointerDown(under);
+            click(1);
+            expect(onClick).toHaveBeenCalledTimes(1);
+            under.remove();
+        });
+
+        test('a keyboard click after a swipe, which has no click, is not stopped (#4944)', () => {
+            const onClick = jest.fn();
+            const button = document.createElement('button');
+            button.addEventListener('click', onClick);
+            document.body.appendChild(button);
+            renderQuiz({ questions: [{ rubyLine: 25, name }] });
+            touch('pointerdown', 300, 400);
+            touch('pointermove', 300, 300);
+            touch('pointerup', 300, 300);
+            button.click();
+            expect(onClick).toHaveBeenCalledTimes(1);
+            button.remove();
+        });
+
+        test('a finger that moves sideways does not answer (#4944)', () => {
+            const onMiss = jest.fn();
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onMiss, onSolve });
+            touch('pointerdown', 400, 130);
+            touch('pointermove', 340, 131);
+            touch('pointerup', 300, 131);
+            expect(scrollTop).toBe(0);
+            expect(onSolve).not.toHaveBeenCalled();
+            expect(onMiss).not.toHaveBeenCalled();
+        });
+
+        test('a cancelled touch does not answer (#4944)', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
+            touch('pointerdown', 300, 130);
+            touch('pointercancel', 300, 130);
+            touch('pointerup', 300, 130);
+            expect(onSolve).not.toHaveBeenCalled();
+        });
+
+        test('the light follows the line when the editor scrolls (#4944)', () => {
+            renderQuiz({ questions: [{ rubyLine: 10, name }] });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '280px' });
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: 40, deltaMode: 0 });
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '240px' });
+        });
+
+        test('a miss keeps the line out of the panel, which grows with the words of the miss (#4944)', () => {
+            renderQuiz({ questions: [{ rubyLine: 10, name }] });
+            // 結果の文が出る前の札は 320 から下。文が出ると 250 から下で、10 行目（280〜300）も真ん中（290〜310）も隠れる
+            q('lesson-part-quiz-panel').getBoundingClientRect = () => ({
+                left: 100,
+                top: q('lesson-part-quiz-feedback') ? 250 : 320,
+                right: 500,
+                bottom: 490,
+                width: 400,
+            });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            // 見えているのは 100〜250。その真ん中
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '165px', height: '20px' });
         });
 
         test('puts the panel under the sprite pane, not on the lines of the editor (#3352)', () => {

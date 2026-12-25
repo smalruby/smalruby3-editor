@@ -575,20 +575,36 @@ export const scrollRubyEditorBy = (doc, deltaY) => {
     }
 };
 
+// 2 つの矩形が重なるか
+export const rectsOverlap = (a, b) =>
+    Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 /**
  * ルビータブのエディタの、何行目かをエディタの真ん中に出す（クイズでまちがえたとき、正しい行が見えていない・問いの札に
- * 隠れているときに、光らせる前に見せる・#3046）。
+ * 隠れているときに、光らせる前に見せる・#3046）。真ん中が `avoid`（問いの札）に隠れるときは、エディタの札に
+ * 隠れていない所（札の上か下の、広いほう）の真ん中に出す。スマホの横向きでは、札がエディタの真ん中まで届く（#4944）。
  * @param {Document} doc - 探す document。
  * @param {number} line - 行（1 から）。
+ * @param {?{left: number, top: number, right: number, bottom: number}} [avoid] - 隠れてはいけない矩形。
  * @returns {boolean} 動かしたら true。エディタが無い・行が無ければ false。
  */
-export const revealRubyLine = (doc, line) => {
+export const revealRubyLine = (doc, line, avoid = null) => {
     try {
         const editor = doc && findRubyEditor(doc);
         const model = editor && editor.getModel();
         if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return false;
         // 1 = monaco.editor.ScrollType.Immediate（すぐに動かす。光らせる場所をすぐ求めるため）
         editor.revealLineInCenter(line, 1);
+        const row = rubyLineHitRow(editor, line);
+        if (rectsOverlap(row, avoid)) {
+            const box = editor.getDomNode().getBoundingClientRect();
+            const free =
+                avoid.top - box.top >= box.bottom - avoid.bottom
+                    ? { top: box.top, bottom: avoid.top }
+                    : { top: avoid.bottom, bottom: box.bottom };
+            const wanted = Math.max(free.top, (free.top + free.bottom - (row.bottom - row.top)) / 2);
+            editor.setScrollTop(Math.max(0, editor.getScrollTop() + row.top - wanted));
+        }
         return true;
     } catch (e) {
         return false;
