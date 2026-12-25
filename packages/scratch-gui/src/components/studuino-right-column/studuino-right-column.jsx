@@ -202,6 +202,8 @@ const StuduinoRightColumn = ({
             ) : null}
             <div
                 className={boardInColumn ? null : stripStyles.targets}
+                // the info and the list of the sprites stop above the strip (sprite-selector.css, #5018)
+                data-back-strip={!boardInColumn && backStripVisible ? 'true' : null}
                 data-testid="studuino-right-column-targets"
                 hidden={boardInColumn}
             >
