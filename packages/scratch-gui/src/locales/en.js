@@ -2339,6 +2339,8 @@ export default {
     'gui.dnclTracePrediction.rowIteration': 'In time {n},',
     'gui.dnclTracePrediction.rowEndOfLoop': 'At the end of loop {loop},',
     'gui.dnclTracePrediction.rowIterationOfLoop': 'In time {n} of loop {loop},',
+    'gui.dnclTracePrediction.rowIterationRow': 'In row {order} of time {n},',
+    'gui.dnclTracePrediction.rowIterationRowOfLoop': 'In row {order} of time {n} of loop {loop},',
     'gui.dnclTracePrediction.rowLine': 'In row {n},',
     'gui.dnclTracePrediction.fixNote':
         'If you read the program wrong, fix the prediction. If the program is wrong, fix it and run it again.',
