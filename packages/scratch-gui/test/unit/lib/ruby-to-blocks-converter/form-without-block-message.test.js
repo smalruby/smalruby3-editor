@@ -491,7 +491,7 @@ describe('the error of right Ruby that has no block', () => {
             ['when 1, nil', ONE_VALUE],
             ['when 1..2', ONE_VALUE],
             ['when (1..2)', ONE_VALUE],
-            ['when :a', ONE_VALUE],
+            ['when :a, :b', ONE_VALUE],
             [
                 'when [1]',
                 '配列やハッシュは、まるごと比べられません。中身を 1 つずつ比べるか（例: @a[0] == 1、@h[:a] == 1）、空かどうかを調べます（例: @a.empty?、@h.empty?）。',

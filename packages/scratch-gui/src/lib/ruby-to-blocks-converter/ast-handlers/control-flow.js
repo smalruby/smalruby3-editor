@@ -193,8 +193,9 @@ const ControlFlowHandlers = {
     },
 
     /**
-     * Reject a value of `when` that no block can hold but is right in Ruby: `nil`, an array, a symbol, a
-     * range (issue #4922). A command (`when (@a = 1)`) is left to `_rejectNonValueInCase`.
+     * Reject a value of `when` that no block can hold but is right in Ruby: `nil`, an array, a range
+     * (issue #4922). A symbol has its block (issue #4908). A command (`when (@a = 1)`) is left to
+     * `_rejectNonValueInCase`.
      * @param {*} value - The value.
      * @param {object} whenNode - The WhenNode.
      * @param {object} valueNode - The node of the value.
@@ -203,6 +204,7 @@ const ControlFlowHandlers = {
     _rejectWhenValueWithoutBlock(value, whenNode, valueNode, subjectNode) {
         // `(1..5)` too
         const isRange = this._isRubyBlock(value) && nodeTypeName(value.node) === 'RangeNode';
+        if (this._isPrimitive(value) && value.type === 'sym') return;
         if (!isRange && (!this._isPrimitive(value) || this._isNumber(value) || this._isString(value))) return;
         const source = this._caseHeadSource(whenNode, valueNode);
         throw whenError(this, whenNode, source, subjectNode, isRange ? null : value);
@@ -210,11 +212,12 @@ const ControlFlowHandlers = {
 
     /**
      * Reject a subject of `case` or a value of `when` that the `==` block cannot hold. A command
-     * (`@a = "abc"`, `move(1)`) came back as `when @` (issue #1818); a symbol, `nil`, an array, a hash
+     * (`@a = "abc"`, `move(1)`) came back as `when @` (issue #1818); `nil`, an array, a hash
      * or `self` came back as a bare `when`, and as the subject it was compared as `0` or `""` (issue
      * #1878). It is the error of a wrong instruction on the head of `case` / `when`, as a command in an
-     * argument (`say(@a = 1)`). A number, a string and a block with a value are taken; a call of a method
-     * that returns a value is a value: the subject and the values are visited as values (`_visitAsValue`).
+     * argument (`say(@a = 1)`). A number, a string, a symbol (its block, as in `@s == :a`, issue #4908)
+     * and a block with a value are taken; a call of a method that returns a value is a value: the
+     * subject and the values are visited as values (`_visitAsValue`).
      * @param {*} value - The value of the subject or of the `when`.
      * @param {object} lineNode - The CaseNode or the WhenNode.
      * @param {object} valueNode - The node of the value.
@@ -223,8 +226,9 @@ const ControlFlowHandlers = {
         rejectArrayResultInCase(this, value, lineNode, this._caseHeadSource(lineNode, valueNode));
         // A `ruby_*` block (a range `1..6`) is a value block but no block of Scratch: told later, it quoted
         // the value alone, and a range over more lines (`when 1..` and the next line) came out as `1.....`.
+        const isSymbol = this._isPrimitive(value) && value.type === 'sym';
         if (
-            (this._isNumber(value) || this._isString(value) || this._isValueBlock(value)) &&
+            (this._isNumber(value) || this._isString(value) || isSymbol || this._isValueBlock(value)) &&
             !this._isRubyBlock(value)
         ) {
             return;
@@ -296,8 +300,8 @@ const ControlFlowHandlers = {
 
             // Create subject == rh block
             const condBlock = this._createBlock('operator_equals', 'value_boolean');
-            this._addTextInput(condBlock, 'OPERAND1', this._numberToText(currentSubject), '');
-            this._addTextInput(condBlock, 'OPERAND2', this._numberToText(currentRh), '50');
+            this._addTextInput(condBlock, 'OPERAND1', this._comparisonOperand(currentSubject), '');
+            this._addTextInput(condBlock, 'OPERAND2', this._comparisonOperand(currentRh), '50');
 
             // Add comment to condition block
             const condCommentId = this._createComment(commentText, condBlock.id);

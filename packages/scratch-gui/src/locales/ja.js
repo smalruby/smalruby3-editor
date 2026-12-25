@@ -1884,7 +1884,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotArithmetic':
         '「{ SOURCE }」— シンボルは +、-、*、/ などの計算には使えません。\n{ SUGGESTION } のように .to_s すると計算に使えます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
-        '「{ SOURCE }」— シンボルとシンボル以外の値は >、<、>=、<= で比較できません。\n== で比較するか、.to_s で文字列に変換してください。',
+        '「{ SOURCE }」— シンボルは == と != でだけ比べられます。\n大きさ（>、<、>=、<=）を比べるときは、数を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
         'studuino do ... end（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':

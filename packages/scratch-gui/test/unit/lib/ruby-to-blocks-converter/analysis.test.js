@@ -584,7 +584,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
             ['@a = :b\nsay(@a)\nsay(:c)\n'],
             ['think(:a, 2)\nputs(:b, :c)\nprint(:d)\np(:e)'],
             ['say(@a == :a)\nsay(:b != @a)\nsay(:c.to_s)'],
-            ['say(:b > :a)\nsay(:c < :d)'],
+            ['case :b\nwhen :a\n  say(:c)\nwhen @a\n  say(1)\nwhen :d\n  say(2)\nend'],
             ['@h = {k: :a}\n@h[:l] = :b\nsay(@h[:m])'],
             ['self.when(:key_pressed, "a") do\n  $a = :a\nend'],
             ['class Sprite1 < ::Smalruby3::Sprite\n  attr_accessor :x\n\n  def foo\n    self.x = :a\n  end\nend'],

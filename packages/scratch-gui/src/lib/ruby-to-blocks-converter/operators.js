@@ -1,5 +1,4 @@
 import _ from 'lodash';
-import { RubyToBlocksConverterError } from './errors';
 import OperatorsMath from './operators-math';
 import { registerSendTable, textArg } from './send-table';
 import { adjustIndex } from './variable-hash-ops';
@@ -34,18 +33,6 @@ const OPERATORS_SENDS = [
  * @returns {boolean} true for a symbol.
  */
 const isSymbolLiteral = (converter, value) => Boolean(converter._isPrimitive(value)) && value.type === 'sym';
-
-/**
- * A side of a comparison (`==`, `!=`) as something an input takes. A symbol becomes its block: put as
- * it is, the input lost it and `@s == :a` came back as `@s == 0` (issue #4721).
- * @param {object} converter - The converter.
- * @param {*} value - A receiver or an argument.
- * @returns {*} The value to put in the input.
- */
-const comparisonOperand = (converter, value) => {
-    if (isSymbolLiteral(converter, value)) return converter._symbolToBlock(value.value, value.node);
-    return converter._numberToText(value);
-};
 
 /**
  * Whether both sides of a comparison are values its inputs can hold. If not (`@s == nil`), the
@@ -150,8 +137,8 @@ const OperatorsConverter = {
             const commentText = `@ruby:operator:${name}:${index}`;
 
             const equalsBlock = converter._createBlock('operator_equals', 'value_boolean');
-            converter._addTextInput(equalsBlock, 'OPERAND1', comparisonOperand(converter, receiver), '');
-            converter._addTextInput(equalsBlock, 'OPERAND2', comparisonOperand(converter, rh), '50');
+            converter._addTextInput(equalsBlock, 'OPERAND1', converter._comparisonOperand(receiver), '');
+            converter._addTextInput(equalsBlock, 'OPERAND2', converter._comparisonOperand(rh), '50');
             equalsBlock.comment = converter._createComment(commentText, equalsBlock.id);
 
             const block = converter._createBlock('operator_not', 'value_boolean');
@@ -161,7 +148,7 @@ const OperatorsConverter = {
         });
 
         ['>=', '<='].forEach((operator) => {
-            converter.registerOnSend('any', operator, 1, (params) => {
+            converter.registerOnSend(['any', 'symbol'], operator, 1, (params) => {
                 const { receiver, args, name } = params;
                 let rh = args[0];
                 if (_.isArray(rh)) {
@@ -169,7 +156,7 @@ const OperatorsConverter = {
                     rh = rh[0];
                 }
                 // `@s >= :a`: an error, as `@s > :a`
-                if (isSymbolLiteral(converter, rh)) return null;
+                if ([receiver, rh].some((v) => isSymbolLiteral(converter, v))) return null;
                 if (!isComparison(converter, receiver, rh)) return null;
 
                 const index = (converter._context.methodCallIndices[name] || 0) + 1;
@@ -279,23 +266,17 @@ const OperatorsConverter = {
         // === Smalruby: End of regex match operators ===
 
         ['>', '<', '=='].forEach((operator) => {
-            converter.registerOnSend('any', operator, 1, (params) => {
-                const { receiver, args, node } = params;
+            converter.registerOnSend(['any', 'symbol'], operator, 1, (params) => {
+                const { receiver, args } = params;
                 let rh = args[0];
                 if (_.isArray(rh)) {
                     if (rh.length !== 1) return null;
                     rh = rh[0];
                 }
 
-                // For >, <: reject symbol args (Ruby raises ArgumentError for mixed types)
-                if (operator !== '==' && isSymbolLiteral(converter, rh)) {
-                    const source = converter._truncateSource(converter._getSource(node));
-                    throw new RubyToBlocksConverterError(
-                        node,
-                        converter._translator(converter._symbolCannotCompareMessage(), { SOURCE: source }),
-                    );
-                }
-
+                // The blocks have only the place of a symbol in a list: `:a > :b` compared the places, not
+                // the names (issue #4908). The error is told where no converter took the call (`expressions.js`).
+                if (operator !== '==' && [receiver, rh].some((v) => isSymbolLiteral(converter, v))) return null;
                 if (!isComparison(converter, receiver, rh)) return null;
 
                 let opcode;
@@ -308,55 +289,8 @@ const OperatorsConverter = {
                 }
 
                 const block = converter._createBlock(opcode, 'value_boolean');
-                converter._addTextInput(block, 'OPERAND1', converter._numberToText(receiver), '');
-                converter._addTextInput(block, 'OPERAND2', comparisonOperand(converter, rh), '50');
-                return block;
-            });
-        });
-
-        ['>', '<', '=='].forEach((operator) => {
-            converter.registerOnSend('symbol', operator, 1, (params) => {
-                const { receiver, args, node } = params;
-                let rh = args[0];
-                if (_.isArray(rh)) {
-                    if (rh.length !== 1) return null;
-                    rh = rh[0];
-                }
-
-                const rhIsSymbol = isSymbolLiteral(converter, rh);
-
-                // For >, <: both sides must be symbols (Ruby raises ArgumentError for mixed types)
-                if (operator !== '==' && !rhIsSymbol) {
-                    const source = converter._truncateSource(converter._getSource(node));
-                    throw new RubyToBlocksConverterError(
-                        node,
-                        converter._translator(converter._symbolCannotCompareMessage(), { SOURCE: source }),
-                    );
-                }
-
-                if (!isComparison(converter, receiver, rh)) return null;
-
-                const receiverBlock = converter._symbolToBlock(converter._getSymbolValue(receiver), receiver.node);
-                if (rhIsSymbol) {
-                    rh = converter._symbolToBlock(rh.value, rh.node);
-                }
-
-                let opcode;
-                if (operator === '>') {
-                    opcode = 'operator_gt';
-                } else if (operator === '<') {
-                    opcode = 'operator_lt';
-                } else {
-                    opcode = 'operator_equals';
-                }
-
-                const block = converter._createBlock(opcode, 'value_boolean');
-                converter._addInput(block, 'OPERAND1', receiverBlock, converter._createTextBlock(''));
-                if (converter._isBlock(rh)) {
-                    converter._addInput(block, 'OPERAND2', rh, converter._createTextBlock('50'));
-                } else {
-                    converter._addTextInput(block, 'OPERAND2', converter._numberToText(rh), '50');
-                }
+                converter._addTextInput(block, 'OPERAND1', converter._comparisonOperand(receiver), '');
+                converter._addTextInput(block, 'OPERAND2', converter._comparisonOperand(rh), '50');
                 return block;
             });
         });

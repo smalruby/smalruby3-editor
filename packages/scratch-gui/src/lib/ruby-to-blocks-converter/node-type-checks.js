@@ -150,6 +150,16 @@ const NodeTypeChecks = {
     },
 
     /**
+     * Whether a value is the block of `:a.to_s`. It has the comment of a symbol (`@ruby`:symbol:a), but
+     * it is a text: `:a.to_s + "b"` was an error, and `@s = :a.to_s` made `say(@s)` empty (issue #4908).
+     * @param {*} value - A value.
+     * @returns {boolean} true for the text of a symbol.
+     */
+    _isSymbolText(value) {
+        return this._isBlock(value) && value.opcode === 'operator_join' && Boolean(this._isSymbol(value));
+    },
+
+    /**
      * Get the string value of a symbol node.
      * Works for Prism SymbolNode instances ({unescaped: {value: '...'}}),
      * Primitive('sym', value), and blocks with `@ruby`:symbol: comments.
