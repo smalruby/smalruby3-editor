@@ -135,6 +135,9 @@ const symbolReader = ({ target, stage, all }, { calls } = {}) => {
             .map((block) => ({ owner, block, input }));
     };
 
+    // Two sprites can have methods of the same name, so the sprite is a part of the key.
+    const argumentKey = (owner, proccode, name) => `${owner.id} ${proccode} ${name}`;
+
     // The method a block is in.
     const proccodeAround = (owner, block) => {
         let top = block;
@@ -183,7 +186,7 @@ const symbolReader = ({ target, stage, all }, { calls } = {}) => {
             if (block.opcode === 'argument_reporter_string_number' && fields.VALUE) {
                 const proccode = proccodeAround(owner, block);
                 const argument = fields.VALUE.value;
-                return together(`${proccode} ${argument}`, putsOfArgument(owner, proccode, argument));
+                return together(argumentKey(owner, proccode, argument), putsOfArgument(owner, proccode, argument));
             }
             return NOT_SYMBOL;
         };
@@ -196,7 +199,10 @@ const symbolReader = ({ target, stage, all }, { calls } = {}) => {
         if (held.kind === 'argument') {
             const call = calls && calls[calls.length - 1];
             if (!call) return null;
-            given = find(value)(`${call.proccode} ${held.name}`, putsOfArgument(target, call.proccode, held.name));
+            given = find(value)(
+                argumentKey(target, call.proccode, held.name),
+                putsOfArgument(target, call.proccode, held.name),
+            );
         } else {
             given = find(value)(held.id, putsOf(held.id));
         }

@@ -142,6 +142,14 @@ describe('a symbol in the values of a runtime warning', () => {
         expect(valuesAtThink()).toEqual(['$s 1']);
     });
 
+    // The methods of the two sprites have the same name: the call of each must be looked at.
+    test('keeps the number of a variable of the stage that the same method of another sprite puts', async () => {
+        const method = 'def foo(n)\n  $s = n\nend\n';
+        await apply(`${method}foo(1)`, other);
+        await apply(`${method}@q = :ok\nfoo(@q)\nthink(10 / $s)`);
+        expect(valuesAtThink()).toEqual(['$s 1']);
+    });
+
     test('keeps the number a variable has from the start (no block puts it), also when it is copied', async () => {
         await apply('@s = :ok\n@s = @t\nthink(10 / @s)');
         sprite.lookupVariableByNameAndType('t', '').value = 1;
@@ -171,6 +179,33 @@ describe('a symbol in the values of a runtime warning', () => {
         RuntimeChecks.of(vm.runtime).enable();
         valuesAtThink();
         expect(told).toEqual(expected);
+    });
+
+    // A clone has the blocks of its sprite, but the comments (the markers) are on the sprite only.
+    describe('on a clone', () => {
+        const runOnClone = () => {
+            const original = sprite;
+            sprite = original.makeClone();
+            vm.runtime.addTarget(sprite);
+            const told = [];
+            vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (event) => {
+                const stage = vm.runtime.getTargetForStage();
+                const described = describeRubyViolation(event, { target: sprite, stage, version: '2' });
+                told.push(described && described.message.id.split('.').pop());
+            });
+            RuntimeChecks.of(vm.runtime).enable();
+            return { values: valuesAtThink(), told };
+        };
+
+        test.each([
+            ['a symbol', '@s = :ok\nthink(10 / @s)', { values: ['@s :ok'], told: [] }],
+            ['a hash', '@h = {a: :ok}\nthink(@h[:zz])', { values: ['@h {a: :ok} (1)'], told: ['hashKeyNotFound'] }],
+            ['a local variable', 's = 0\nthink(10 / s)', { values: ['s 0'], told: ['divisionByZero'] }],
+            ['the name of a symbol before it is put', 'think(@s.to_s)\n@s = :ok', { values: ['@s 0'], told: [null] }],
+        ])('tells %s as on its sprite', async (_name, code, expected) => {
+            await apply(code);
+            expect(runOnClone()).toEqual(expected);
+        });
     });
 
     test('keeps a list of a sprite that the student named `_symbols_`', async () => {

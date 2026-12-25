@@ -12,6 +12,7 @@ import encoding from './ruby-generator/encoding';
 import { toSnakeCaseLowercase } from './ruby-generator/procedure';
 import variableNames from './ruby-generator/variables';
 import { NUMBER_MARKER_PREFIX, rubyMarkersOf } from './ruby-markers';
+import { originalTargetOf } from './ruby-runtime-warning-lines';
 import {
     indexEventOf,
     indexedByAddBlock,
@@ -338,6 +339,14 @@ const rubyValue = (value) => shownValue(value, rubyQuote);
 const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName(name));
 
 /**
+ * The comments with the Ruby markers of the blocks of a target. A clone shares the blocks of its sprite, but
+ * the comments are on the sprite (the original) only.
+ * @param {?object} target - The target the block ran on.
+ * @returns {object} The comments by their id.
+ */
+const commentsOf = (target) => (target && originalTargetOf(target).comments) || {};
+
+/**
  * Whether a block has a Ruby marker of the conversion in its comment.
  * @param {?object} target - The target the block ran on.
  * @param {?string} blockId - The id of the block.
@@ -346,7 +355,7 @@ const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName
  */
 const hasMarker = (target, blockId, wanted) => {
     const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
-    const comment = block && block.comment && target.comments ? target.comments[block.comment] : null;
+    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
     return !!comment && rubyMarkersOf(comment.text).some(wanted);
 };
 
@@ -391,7 +400,7 @@ const rubyVariableName = (targets, wanted) => {
     if (!found) return typeof wanted.name === 'string' ? `@${NAMES.escapeVariableName(wanted.name)}` : null;
     const { owner, variable } = found;
     const local = NAMES.localVariableNameOf.call(
-        { ...NAMES, cache_: { comments: (owner && owner.comments) || {} } },
+        { ...NAMES, cache_: { comments: commentsOf(owner) } },
         variable.name,
     );
     if (local !== null) return local;
@@ -752,7 +761,7 @@ DESCRIBERS.textInCalculation = (event, { targets, version }) => {
     const { left, right, notNumber } = event.values;
     const target = targets.target;
     const indexed = notNumber.includes('left')
-        ? indexedByAddBlock(target && target.blocks, target && target.comments, event.blockId)
+        ? indexedByAddBlock(target && target.blocks, commentsOf(target), event.blockId)
         : null;
     if (indexed) {
         // It is the index the student wrote, so tell it as an index that is not a number (C2).
@@ -896,7 +905,7 @@ const HASH_WRITES = ['data_addtolist', 'data_insertatlist', 'data_replaceitemofl
  * @returns {Array<string>} The markers.
  */
 const markersOfBlock = (target, block) => {
-    const comment = block && block.comment && target && target.comments ? target.comments[block.comment] : null;
+    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
     return comment ? rubyMarkersOf(comment.text) : [];
 };
 

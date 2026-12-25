@@ -18,6 +18,7 @@ import {
     runtimeWarningKey,
     runtimeWarningText,
 } from '../../lib/dncl/dncl-runtime-warnings';
+import { originalTargetOf } from '../../lib/ruby-runtime-warning-lines';
 import { DNCL_RUNTIME_WARNING_OWNER } from './constants';
 
 /** How long the warnings wait to be told together: a loop can break a check many times a frame. */
@@ -244,7 +245,8 @@ class DnclRuntimeWarnings {
         return describeViolation(event, {
             indexBase: run.indexBase,
             blocks: target ? target.blocks : null,
-            comments: target ? target.comments : null,
+            // A clone shares the blocks of its sprite, but the comments are on the sprite only.
+            comments: target ? originalTargetOf(target).comments : null,
         });
     }
 
