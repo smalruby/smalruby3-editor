@@ -29,7 +29,7 @@ export const isReturnValueBlock = (block) => Boolean(block) && RETURN_VALUE_OPCO
 export const methodNameOf = (block) => (block.fields && block.fields.METHOD ? String(block.fields.METHOD.value) : '');
 
 // 値の穴（中に入れるブロックの穴 SUBSTACK は除く）に入っているブロックの id
-const valueInputIds = (block) =>
+export const valueInputIds = (block) =>
     Object.keys(block.inputs || {})
         .filter((name) => !name.startsWith('SUBSTACK'))
         .map((name) => block.inputs[name].block || block.inputs[name].shadow);

@@ -176,4 +176,25 @@ describe('scriptActivityDiagram', () => {
         expect(script.start).toBe('ジャンプ (高さ)の定義');
         expect(script.body).toEqual([{ kind: NODE_KINDS.ACTION, label: 'ジャンプ 10' }]);
     });
+
+    // `.to_i` も `.floor` も「切り下げ」のブロックになり、ちがいは変換器が付ける注釈だけ（#4993）
+    test.each([
+        ['$b = $a.to_i', 'aを数にした値'],
+        ['move($a.to_i)', 'aを数にした値'],
+        ['move($a.floor)', '((a) の 切り下げ) 歩動かす'],
+        ['$b = $a.floor', 'aの切り下げ'],
+    ])('%s says %s', async (line, text) => {
+        const converter = new RubyToBlocksConverter(null, { version: '2' });
+        expect(await converter.targetCodeToBlocks(null, `when_flag_clicked do\n  ${line}\nend\n`)).toBe(true);
+        const { blocks } = converter;
+        const comments = converter._context.comments;
+        const diagram = scriptActivityDiagram(blocks, idOf(blocks, 'operator_mathop'), {
+            format,
+            blockName: (opcode) => ({ motion_movesteps: '%1 歩動かす' })[opcode],
+            // ワークスペースの文は、to_i も「切り下げ」と出る
+            blockText: () => '((a) の 切り下げ) 歩動かす',
+            commentText: (block) => (comments[block.comment] ? comments[block.comment].text : null),
+        });
+        expect(diagram.model.lanes[0].targets[0].scripts[0].body[0].label).toContain(text);
+    });
 });

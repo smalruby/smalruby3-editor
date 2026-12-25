@@ -4,9 +4,18 @@
 // テンプレート「%1 歩動かす」など）に穴の値を入れる。拡張機能のブロックは Msg に無いので、VM が読みこんだ拡張機能の
 // ブロックの JSON（`extensionBlock(opcode)`・extension-blocks.js）から文を作る。どれも無ければ opcode を書く。
 import { dropdownText, extensionBlockText } from './extension-blocks';
-import { isMethodBlock, isReturnValueBlock, methodCallsOf, methodNameOf, returnValueIdsIn } from './method-calls';
+import {
+    isMethodBlock,
+    isReturnValueBlock,
+    methodCallsOf,
+    methodNameOf,
+    returnValueIdsIn,
+    valueInputIds,
+} from './method-calls';
 
 const P = 'gui.lessons.activityDiagram.';
+// 変換器（ruby-to-blocks-converter/operators.js）が `.to_i` の「切り下げ」に付ける注釈
+const TO_I_MARKER = '@ruby:method:to_i';
 
 /**
  * locale の表（`activity-diagram.locale.js` の ja など）から `format` を作る。`{name}` を値で置きかえる。
@@ -117,6 +126,8 @@ const firstFieldValue = (block) => {
  *   「〜とき」など）を帽子として扱うか（右クリックで描く図では、上につながらないブロックを帽子とみなす）。
  * @param {?function(string): ?{json: object, hat: boolean}} [options.extensionBlock] - 拡張機能のブロックの JSON
  *   （`extensionBlocksOf` の戻り値）。あれば Msg のテンプレートより先に使い、`hat` のブロックは帽子として扱う。
+ * @param {?function(object): ?string} [options.commentText] - ブロックに付いた注釈の文。Ruby の `.to_i` と `.floor` は
+ *   同じ「切り下げ」のブロックで、ちがいは変換器が `.to_i` に付ける注釈だけなので、これで見分ける。
  * @returns {object} `{hat, statement, value, condition, isFolded}`。どれも `(blocks, id)` を受ける。`isFolded` は、
  *   次のブロックの文にまとめたので図に出さないブロック（値を返すメソッドのブロック）か。
  */
@@ -126,6 +137,7 @@ export const createBlockLabeler = ({
     blockText = null,
     isHat = null,
     extensionBlock = null,
+    commentText = null,
 }) => {
     const f = (key, values) => format(`${P}${key}`, values);
     const empty = () => f('empty');
@@ -138,9 +150,23 @@ export const createBlockLabeler = ({
         return callsCache.get(blocks);
     };
 
-    // ワークスペースに出ている文。まとめたメソッドを読むブロックの文には「戻り値」としか出ず、何の値か分からないので使わない
+    // Ruby タブで `.to_i` と書いて作った「切り下げ」か（注釈は変換器が付ける）
+    const isMarkedToI = (block) =>
+        Boolean(
+            commentText &&
+            block.opcode === 'operator_mathop' &&
+            fieldValue(block, 'OPERATOR') === 'floor' &&
+            commentText(block) === TO_I_MARKER,
+        );
+    const hasMarkedToI = (blocks, block) =>
+        valueInputIds(block).some(
+            (id) => blocks[id] && (isMarkedToI(blocks[id]) || hasMarkedToI(blocks, blocks[id])),
+        );
+
+    // ワークスペースに出ている文。`.to_i` を読むブロックの文には「切り下げ」と出るので使わない。まとめたメソッドを読むブロックの文には「戻り値」としか出ず、何の値か分からないので使わない
     const workspaceText = (blocks, block) => {
-        if (!blockText || returnValueIdsIn(blocks, block).some((id) => callsOf(blocks).sources.has(id))) return null;
+        if (!blockText || hasMarkedToI(blocks, block)) return null;
+        if (returnValueIdsIn(blocks, block).some((id) => callsOf(blocks).sources.has(id))) return null;
         return blockText(block);
     };
 
@@ -224,9 +250,10 @@ export const createBlockLabeler = ({
         return split && methodNameOf(split) === 'split' ? split : null;
     };
 
-    // 文字列を返すメソッドの値の「切り下げ」は `.to_i`（Ruby の文字列に floor は無い）なので、数にすると書く
+    // `.to_i` の注釈のある「切り下げ」と、文字列を返すメソッドの値の「切り下げ」は `.to_i`（Ruby の文字列に floor は無い）なので、数にすると書く
     const isTextToNumber = (blocks, block) => {
         if (fieldValue(block, 'OPERATOR') !== 'floor' || !block.inputs || !block.inputs.NUM) return false;
+        if (isMarkedToI(block)) return true;
         const source = blocks[callsOf(blocks).sources.get(block.inputs.NUM.block)];
         if (!source) return false;
         return source.opcode === 'smalrubyRuby_stringMethod' || splitOfReceiver(blocks, source) !== null;
