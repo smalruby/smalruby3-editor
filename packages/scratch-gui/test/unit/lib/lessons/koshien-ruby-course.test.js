@@ -188,6 +188,8 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(text('koshien-ruby-l3-join.step4')).toContain('#{');
         expect(text('koshien-ruby-l3-split.step2')).toContain('split(":")');
         expect(text('koshien-ruby-l3-split.step3')).toContain('to_i');
+        // split の値を変数に入れると空白でつないだ文字になり、2 けたの座標がずれる（#4994）
+        expect(text('koshien-ruby-l3-split.debug1')).toMatch(/変数に入れず.*split\(":"\)\[0\]/);
         // 式展開と split はルビータブでもブロックになるので、「エラーになる」とは言わない
         [ja, jaHira, en].forEach((locale) =>
             Object.keys(locale)

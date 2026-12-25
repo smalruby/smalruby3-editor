@@ -469,6 +469,10 @@ const LessonMode = ({
         );
     }, [assignmentLesson, fromAssignment, fromReview, offer, onStartChallenge]);
     const handleOfferSkip = useCallback(() => setOffer(null), []);
+    // 答えないまま課題ができたら、問いを閉じる（「このまま始める」と同じ）。帯に重なって「次のチャレンジへ」を押せなくなるため
+    useEffect(() => {
+        if (toastVisible) setOffer(null);
+    }, [toastVisible]);
     const offerCount = offer ? findChallenge(offer.checkChallengeId).challenge.readinessCheck.questions.length : 0;
 
     const handleHint = useCallback(() => {

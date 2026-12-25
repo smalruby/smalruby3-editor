@@ -51,7 +51,7 @@ export const scriptBlocksOf = (blocks, rootId) => {
  * @param {object} blocks - id → VM 形式のブロック（その target のもの）。
  * @param {string} blockId - 右クリックしたブロック。
  * @param {object} options - 文の作り方（`createBlockLabeler` と同じ `format` / `blockName` / `blockText` /
- *   `isHat` / `extensionBlock`）。
+ *   `isHat` / `extensionBlock` / `commentText`）。
  * @returns {?{model: object, layout: object}} 図。ブロックが無くなった（消した）ときは null。
  */
 export const scriptActivityDiagram = (blocks, blockId, options) => {

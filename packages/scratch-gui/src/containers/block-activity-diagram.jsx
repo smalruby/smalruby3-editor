@@ -142,6 +142,11 @@ const BlockActivityDiagramContainer = () => {
                 const live = liveBlock(block);
                 return live ? live.toString() : null;
             },
+            // `.to_i` と `.floor` は同じブロックなので、変換器が付けた注釈で見分ける
+            commentText: (block) => {
+                const comment = block.comment && target.comments ? target.comments[block.comment] : null;
+                return comment ? comment.text : null;
+            },
             // 拡張機能の「〜とき」のように opcode で分からない帽子は、上につながらない形で見分ける
             isHat: (block) => {
                 const live = liveBlock(block);

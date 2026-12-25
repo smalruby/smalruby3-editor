@@ -1189,6 +1189,18 @@ describe('LessonMode container: the readiness check (#2299)', () => {
         });
     });
 
+    // 答えないまま「できた！」になると、問いが帯に重なって「次のチャレンジへ」を押せなかった（#4995）
+    test('closes when the challenge is done before it is answered', () => {
+        const props = { ...baseProps(), current: findChallenge('chat-l1-sequence'), readiness: empty };
+        const { getByTestId, queryByTestId, rerender } = renderLessonMode(props);
+        expect(getByTestId('lesson-readiness-offer')).toBeInTheDocument();
+        rerender({ ...props, toastVisible: true });
+        expect(queryByTestId('lesson-readiness-offer')).not.toBeInTheDocument();
+        rerender({ ...props, toastVisible: false });
+        expect(queryByTestId('lesson-readiness-offer')).not.toBeInTheDocument();
+        expect(props.onStartChallenge).not.toHaveBeenCalled();
+    });
+
     test('skip closes it; it is not asked again or elsewhere', () => {
         const props = { ...baseProps(), current: findChallenge('chat-l1-sequence'), readiness: empty };
         const { getByTestId, queryByTestId } = renderLessonMode(props);
