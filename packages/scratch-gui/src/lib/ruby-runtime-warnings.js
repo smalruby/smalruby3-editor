@@ -347,6 +347,17 @@ const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName
 const commentsOf = (target) => (target && originalTargetOf(target).comments) || {};
 
 /**
+ * The Ruby markers of the conversion on a block.
+ * @param {?object} target - The target the block ran on.
+ * @param {?object} block - The block.
+ * @returns {Array<string>} The markers.
+ */
+const markersOfBlock = (target, block) => {
+    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
+    return comment ? rubyMarkersOf(comment.text) : [];
+};
+
+/**
  * Whether a block has a Ruby marker of the conversion in its comment.
  * @param {?object} target - The target the block ran on.
  * @param {?string} blockId - The id of the block.
@@ -355,8 +366,7 @@ const commentsOf = (target) => (target && originalTargetOf(target).comments) || 
  */
 const hasMarker = (target, blockId, wanted) => {
     const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
-    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
-    return !!comment && rubyMarkersOf(comment.text).some(wanted);
+    return markersOfBlock(target, block).some(wanted);
 };
 
 /**
@@ -388,9 +398,37 @@ const findVariable = ({ target, stage }, { id, name, type }) => {
     return null;
 };
 
+/** The marker of a block that puts the value a method returns: `foo`, `foo:initialize`, `foo:1`. */
+const RETURN_MARKER_PATTERN = /^@ruby:return:([^:]+)(?::(?:initialize|\d+))?$/;
+/** The name the conversion gives to a method of a module that `super` calls. */
+const SUPER_METHOD_PATTERN = /^_super_.+_\d+_$/;
+
+/**
+ * The method whose value a variable has. The conversion puts the value a method returns in a variable the
+ * student did not write (`_return_foo_`), and keeps the one of an earlier call of the line in another
+ * (`_return_foo_1_`). The method is told by the markers of the blocks that put the value, not by the name of
+ * the variable: `_return_foo_1_` is also the one of a method `foo_1`, and the student can use such a name.
+ * @param {object} owner - The sprite or the stage that has the variable.
+ * @param {object} variable - The variable.
+ * @returns {?string} The method as the student calls it (`foo`, `super`), or null when it is not such a variable.
+ */
+const methodOfReturnVariable = (owner, variable) => {
+    if (variable.type !== '' || !variable.name.startsWith('_return_')) return null;
+    for (const block of Object.values((owner.blocks && owner.blocks._blocks) || {})) {
+        const field = block && block.opcode === 'data_setvariableto' && block.fields && block.fields.VARIABLE;
+        if (!field || field.id !== variable.id) continue;
+        for (const marker of markersOfBlock(owner, block)) {
+            const match = marker.match(RETURN_MARKER_PATTERN);
+            if (match) return SUPER_METHOD_PATTERN.test(match[1]) ? 'super' : match[1];
+        }
+    }
+    return null;
+};
+
 /**
  * The Ruby name of a variable or a list, as the Ruby tab writes it: `@a` on a sprite, `$a` on
- * the stage, `a` for a local variable of Ruby (`_a_1_` with its `@ruby:lvar` marker).
+ * the stage, `a` for a local variable of Ruby (`_a_1_` with its `@ruby:lvar` marker), `foo` for the value a
+ * method returned.
  * @param {object} targets - The sprite (`target`) and the stage (`stage`).
  * @param {object} wanted - The variable (`id`, `name`, `type`), as `findVariable` takes it.
  * @returns {?string} The Ruby name, or null when it is not known.
@@ -404,6 +442,8 @@ const rubyVariableName = (targets, wanted) => {
         variable.name,
     );
     if (local !== null) return local;
+    const method = methodOfReturnVariable(owner, variable);
+    if (method !== null) return method;
     return NAMES.rubyNameOfVariable(owner, !!owner.isStage, variable);
 };
 
@@ -897,17 +937,6 @@ const HASH_MARKER = '@ruby:hash:';
 
 /** The blocks that put a hash in its lists (`@h = {a: 1}`, `@h = {}`, `@h[:a] = 1`). */
 const HASH_WRITES = ['data_addtolist', 'data_insertatlist', 'data_replaceitemoflist', 'data_deletealloflist'];
-
-/**
- * The Ruby markers of the conversion on a block.
- * @param {?object} target - The target the block ran on.
- * @param {?object} block - The block.
- * @returns {Array<string>} The markers.
- */
-const markersOfBlock = (target, block) => {
-    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
-    return comment ? rubyMarkersOf(comment.text) : [];
-};
 
 /**
  * The block in an input of a block (`INDEX`, `ITEM`).

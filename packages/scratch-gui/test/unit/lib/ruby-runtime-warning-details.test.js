@@ -102,6 +102,24 @@ describe('runtimeWarningDetails', () => {
         expect(details.callers).toEqual([]);
     });
 
+    // The stage has no `think` / `say`, so the program is not run here (the sprites: symbol-values.test.js).
+    test('names the value a method of the stage returned with the method (Issue #4919)', async () => {
+        const { blocks, _context } = await convert('def bar\n  return 0\nend\n$a = 10 / bar');
+        const { id, name } = Object.values(_context.variables).find((v) => v.name === '_return_bar_');
+        const owner = {
+            id: 'stage',
+            isStage: true,
+            comments: _context.comments,
+            variables: { [id]: { id, name, type: '' } },
+            blocks: { _blocks: blocks, getBlock: (blockId) => blocks[blockId] },
+        };
+        const details = runtimeWarningDetails(
+            { values: [{ kind: 'variable', id, name, value: '0', truncated: false }], calls: [], topBlockId: null },
+            { lineOf: () => null, runLines: [], targets: { target: owner, stage: owner } },
+        );
+        expect(details.values).toEqual([{ name: 'bar', value: '0', length: null }]);
+    });
+
     test('shows the first items of a long list', () => {
         const snapshot = {
             values: [

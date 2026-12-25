@@ -183,6 +183,21 @@ describe('RubyRuntimeWarnings', () => {
         errors.mockRestore();
     });
 
+    // `bar(5) / bar(0)`: the two calls have the same name (issue #4919).
+    test('shows two values of the same name, each in its row', () => {
+        const values = [
+            { name: 'bar', value: '5', length: null },
+            { name: 'bar', value: '0', length: null },
+        ];
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const { container } = renderPanel([{ ...ROWS[0], details: { values, callers: [] } }]);
+        fireEvent.click(container.querySelector('[data-testid="ruby-runtime-warning-values"]'));
+        const cells = [...container.querySelectorAll('[data-testid="ruby-runtime-warning-details"] td')];
+        expect(cells.map((cell) => cell.textContent)).toEqual(['bar', '5', 'bar', '0']);
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+    });
+
     test('grows to the tall panel while the values of a row are open', () => {
         const row = { ...ROWS[0], details: { values: [], callers: [{ code: 'when_flag_clicked do', line: 1 }] } };
         expect(isTallPanel([row], [])).toBe(false);
