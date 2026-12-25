@@ -5,7 +5,12 @@
  *
  * - 「授業をした」= その課題に生徒が 1 人でも入った（サーバーの `taught`・#3812）。
  * - 「いちばん前の時間」= 単元の中の順（第 n 時。`standardTimeNumbers` で引いた番号）。
- *   番号が分からない課題は、番号のある課題の後ろにし、授業日・作った順で決める。
+ *   番号が分からない課題は、番号のある課題の後ろにし、授業日の順で決める。
+ * - 同じ日で第何時が同じ・分からない課題は、名前の順 → 作った順 → `classroomId` の順（未定の課題は名前を使わない）。
+ *   先生の［授業］と同じ `compareLessonOrder` で比べ、応答の順に左右されないようにする。授業日が今日の課題では、
+ *   生徒の「今日の課題」も名前の順なので、カードで映す参加コードと同じ課題になる（#4917）。
+ *   最後に授業をした課題（C6・「前回」）は逆の順（名前の順で後のもの）なので、生徒の「今日の課題」（いちばん近い
+ *   授業日の、名前の順で先のもの）と違うことがある。［今日の授業にする］で 📌 が付けばそろう。
  * - 日付は先生の時間帯で数える（`lessonDateKey`）。サーバーの［今日の授業にする］は日本時間の今日に
  *   するので、日本の先生では同じ日になる。
  */
@@ -15,6 +20,7 @@ import {
     lessonDateKey,
     localDateKey,
 } from './classroom-class-list-summary.js';
+import { compareLessonOrder } from './classroom-group-utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -80,22 +86,26 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
     const today = localDateKey(now);
     const yesterday = localDateKey(now - DAY_MS);
     const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
-    const made = (c) => String(c.sortDate || c.createdAt || '');
     const dateOf = (c) => lessonDateKey(c);
     const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
-    // 単元の中の前の時間から: 第何時 → 授業日 → 作った順。
-    const byLessonOrder = (a, b) =>
-        cmp(number(a), number(b)) || cmp(dateOf(a) || '', dateOf(b) || '') || cmp(made(a), made(b));
+    // 比べる鍵は、先生の［授業］（`buildAssignmentSections`）と同じ値。
+    const keysOf = (c) => ({
+        date: dateOf(c) || '',
+        number: number(c),
+        name: c.assignmentName || c.className || '',
+        made: String(c.sortDate || c.createdAt || ''),
+        id: String(c.classroomId || ''),
+    });
+    // 単元の中の前の時間から: 第何時 → 授業日 → 名前 → 作った順 → classroomId。
+    const byLessonOrder = (a, b) => cmp(number(a), number(b)) || compareLessonOrder('upcoming', keysOf(a), keysOf(b));
+    // 過ぎた課題の新しい順（同じ日は第何時の大きい順）。［授業］の過ぎた課題の並びと同じ。
+    const byNewest = (a, b) => compareLessonOrder('past', keysOf(a), keysOf(b));
     const result = (classroom, reason, previous = null) => ({ classroom, reason, date: dateOf(classroom), previous });
 
     const decided = list.filter((c) => !isLessonDateUndecided(c));
     const past = decided.filter((c) => dateOf(c) < today);
     // 最後に授業をした課題（授業日の新しい順、同じ日は第何時の大きい順）。
-    const lastTaught =
-        past
-            .filter((c) => c.taught)
-            .sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
-        null;
+    const lastTaught = past.filter((c) => c.taught).sort(byNewest)[0] || null;
 
     const todayResult = (c) =>
         result(c, isPostedToGoogle(c) ? TODAY_LESSON_REASON.TODAY_POSTED : TODAY_LESSON_REASON.TODAY);
@@ -125,7 +135,10 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
     // C5: 授業日が未定の課題のうち、いちばん前の時間（まだ授業をしていないものを先に）。
     const undecided = list
         .filter(isLessonDateUndecided)
-        .sort((a, b) => cmp(a.taught ? 1 : 0, b.taught ? 1 : 0) || byLessonOrder(a, b));
+        .sort(
+            (a, b) =>
+                cmp(a.taught ? 1 : 0, b.taught ? 1 : 0) || compareLessonOrder('undecided', keysOf(a), keysOf(b)),
+        );
     if (undecided.length > 0) {
         return result(undecided[0], TODAY_LESSON_REASON.UNDECIDED_FIRST, lastTaught);
     }
@@ -133,10 +146,7 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
     // C6: 過ぎた課題だけ。最後に授業をした課題（無ければ授業日のいちばん新しい課題）を「前回のつづき」。
     // 過ぎた課題も無い（先の日付の課題に、もう生徒が入っている）ときは、単元のいちばん前の時間
     // （サーバーの返した順に左右されないように）。
-    const latest =
-        lastTaught ||
-        past.sort((a, b) => cmp(dateOf(b), dateOf(a)) || cmp(number(b), number(a)) || cmp(made(b), made(a)))[0] ||
-        [...decided].sort(byLessonOrder)[0];
+    const latest = lastTaught || past.sort(byNewest)[0] || [...decided].sort(byLessonOrder)[0];
     return latest ? result(latest, TODAY_LESSON_REASON.CONTINUE_LAST) : null;
 };
 

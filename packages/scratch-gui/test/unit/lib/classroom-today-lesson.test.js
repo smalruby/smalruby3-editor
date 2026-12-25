@@ -1,4 +1,7 @@
 /* eslint-env jest */
+import { todayAssignmentOf } from '../../../src/lib/classroom-class-assignments.js';
+import { buildAssignmentSections } from '../../../src/lib/classroom-group-utils.js';
+import { streamTodayAssignment } from '../../../src/lib/classroom-today-assignment.js';
 import {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
@@ -179,6 +182,80 @@ describe('suggestTodayLesson', () => {
         const expired = c('3', { sortDate: '2026-12-14', expiresAt: '2026-12-01T00:00:00Z' });
         const next = c('4', { sortDate: '2026-12-21' });
         expect(suggest([archived, expired, next]).classroom).toBe(next);
+    });
+});
+
+// 第何時が分からない（標準課題でない）課題は、応答の順に左右されず、先生の［授業］と同じ順で選ぶ。
+describe('suggestTodayLesson: same-day assignments without a session number (#4917)', () => {
+    const named = (id, assignmentName, over = {}) => c(id, { assignmentName, sortDate: '2026-12-14', ...over });
+    // 応答の順を入れかえても、同じ課題の id になることを確かめる。
+    const idsInBothOrders = (list, opts) =>
+        [list, [...list].reverse()].map((l) => suggest(l, { numberOf: {}, ...opts }).classroom.classroomId);
+
+    test("the card, the current assignment, the student's banner and the top of the list agree", () => {
+        const a = named('x2', 'A の課題');
+        const b = named('x1', 'B の課題');
+        for (const list of [
+            [a, b],
+            [b, a],
+        ]) {
+            const student = {
+                assignments: list.map((x) => ({
+                    classroomId: x.classroomId,
+                    name: x.assignmentName,
+                    sortDate: x.sortDate,
+                })),
+            };
+            expect({
+                card: suggest(list, { numberOf: {} }).classroom.classroomId,
+                current: streamTodayAssignment(null, list, NOW).classroom.classroomId,
+                banner: todayAssignmentOf(student, NOW).assignment.classroomId,
+                top: buildAssignmentSections(list, [], { now: NOW })[0].classrooms[0].classroomId,
+            }).toEqual({ card: 'x2', current: 'x2', banner: 'x2', top: 'x2' });
+        }
+    });
+
+    test('the name comes before the time it was made', () => {
+        const a = named('x2', 'A の課題', { sortDate: new Date(2026, 11, 14, 9).toISOString() });
+        const b = named('x1', 'B の課題', { sortDate: new Date(2026, 11, 14, 8).toISOString() });
+        expect(idsInBothOrders([a, b])).toEqual(['x2', 'x2']);
+    });
+
+    test('the same session number goes by the name', () => {
+        const list = [named('x2', 'A の課題'), named('x1', 'B の課題')];
+        expect(idsInBothOrders(list, { numberOf: { x1: 2, x2: 2 } })).toEqual(['x2', 'x2']);
+    });
+
+    test('the same name goes by the classroomId', () => {
+        expect(idsInBothOrders([named('x2', '同じ課題'), named('x1', '同じ課題')])).toEqual(['x1', 'x1']);
+    });
+
+    test('the pinned one still wins', () => {
+        const list = [named('x2', 'A の課題'), named('x1', 'B の課題')];
+        expect(idsInBothOrders(list, { todayId: 'x1' })).toEqual(['x1', 'x1']);
+    });
+
+    test('C6: the last taught one is the top of the past list', () => {
+        const past = { sortDate: '2026-12-10', taught: true };
+        const list = [named('x2', 'A の課題', past), named('x1', 'B の課題', past)];
+        expect(idsInBothOrders(list)).toEqual(['x1', 'x1']);
+        expect(buildAssignmentSections(list, [], { now: NOW })[0].classrooms[0].classroomId).toBe('x1');
+    });
+
+    test('C5: undecided ones go by the time they were made (not the name), then the classroomId', () => {
+        const at = (id, name, sortDate) => named(id, name, { lessonDateUndecided: true, sortDate });
+        expect(
+            idsInBothOrders([
+                at('x2', 'A の課題', '2026-12-02T00:00:00Z'),
+                at('x1', 'B の課題', '2026-12-01T00:00:00Z'),
+            ]),
+        ).toEqual(['x1', 'x1']);
+        expect(
+            idsInBothOrders([
+                at('x2', 'A の課題', '2026-12-01T00:00:00Z'),
+                at('x1', 'B の課題', '2026-12-01T00:00:00Z'),
+            ]),
+        ).toEqual(['x1', 'x1']);
     });
 });
 
