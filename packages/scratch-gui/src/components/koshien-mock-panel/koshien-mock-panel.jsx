@@ -1,13 +1,8 @@
-// === Smalruby: This file is Smalruby-specific (Koshien practice game panel) ===
-import PropTypes from 'prop-types';
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import Draggable from 'react-draggable';
-import { defineMessages, useIntl } from 'react-intl';
-import closeIcon from '../cards/icon--close.svg';
-import expandIcon from '../cards/icon--expand.svg';
-import shrinkIcon from '../cards/icon--shrink.svg';
-import greenFlagIcon from '../green-flag/icon--green-flag.svg';
-import stopAllIcon from '../stop-all/icon--stop-all.svg';
+// === Smalruby: This file is Smalruby-specific (Koshien practice game board) ===
+// The board, the sprites and the words of the practice game of the Smalruby Koshien. The game itself is
+// drawn in the right column (components/koshien-practice-game/, docs/design-system/code-tab.md
+// 「甲子園の練習ゲームの右の列」); the floating panel that was here is gone (#3641).
+import { defineMessages } from 'react-intl';
 import enemyAngry from './enemy-angry.png';
 import enemyKill from './enemy-kill.png';
 import enemyNormal from './enemy-normal.png';
@@ -20,12 +15,11 @@ import itemSweets from './item-sweets.png';
 import itemSword from './item-sword.png';
 import itemTea from './item-tea.png';
 import itemTrap from './item-trap.png';
-import styles from './koshien-mock-panel.css';
 import player1Sprite from './player1.png';
 import player2Sprite from './player2.png';
 
-const MENU_BAR_HEIGHT = 48;
-const TILE = 22; // 17 tiles * 22px = 374px — fits a 600px-tall viewport
+// the size of a cell when the caller passes none (the right column passes the size that fits it)
+const TILE = 22;
 
 /**
  * Sprite for each item mark on the board (official viewer artwork).
@@ -63,31 +57,6 @@ const TERRAIN_COLORS = {
 };
 
 const messages = defineMessages({
-    title: {
-        id: 'gui.koshienMockPanel.title',
-        defaultMessage: 'Koshien practice game',
-        description: 'Title for the Koshien practice game panel',
-    },
-    shrink: {
-        id: 'gui.koshienMockPanel.shrink',
-        defaultMessage: 'Shrink',
-        description: 'Title for button to shrink the koshien panel',
-    },
-    expand: {
-        id: 'gui.koshienMockPanel.expand',
-        defaultMessage: 'Expand',
-        description: 'Title for button to expand the koshien panel',
-    },
-    close: {
-        id: 'gui.koshienMockPanel.close',
-        defaultMessage: 'Close',
-        description: 'Title for button to close the koshien panel',
-    },
-    notConnected: {
-        id: 'gui.koshienMockPanel.notConnected',
-        defaultMessage: 'Run "connect to game server" to start a practice game.',
-        description: 'Shown in the koshien panel before the AI connects',
-    },
     viewAll: {
         id: 'gui.koshienMockPanel.viewAll',
         defaultMessage: 'All',
@@ -102,11 +71,6 @@ const messages = defineMessages({
         id: 'gui.koshienMockPanel.turn',
         defaultMessage: 'Turn',
         description: 'Label for the current turn in the koshien panel',
-    },
-    gameOver: {
-        id: 'gui.koshienMockPanel.gameOver',
-        defaultMessage: 'Game over',
-        description: 'Shown in the koshien panel when the round has ended',
     },
     you: {
         id: 'gui.koshienMockPanel.you',
@@ -128,11 +92,6 @@ const messages = defineMessages({
         defaultMessage: 'Actions left',
         description: 'Label for the remaining actions this turn',
     },
-    canMove: {
-        id: 'gui.koshienMockPanel.canMove',
-        defaultMessage: 'Move left',
-        description: 'Label for whether a move is still available this turn',
-    },
     dynamite: {
         id: 'gui.koshienMockPanel.dynamite',
         defaultMessage: 'Dynamite',
@@ -153,16 +112,6 @@ const messages = defineMessages({
         defaultMessage: 'Log',
         description: 'Label for the action/error log in the koshien panel',
     },
-    expandLog: {
-        id: 'gui.koshienMockPanel.expandLog',
-        defaultMessage: '🔲 Expand',
-        description: 'Button that hides the player panes so the log gets tall',
-    },
-    shrinkLog: {
-        id: 'gui.koshienMockPanel.shrinkLog',
-        defaultMessage: '🔳 Normal',
-        description: 'Button that restores the normal panel layout',
-    },
     statusPlaying: {
         id: 'gui.koshienMockPanel.statusPlaying',
         defaultMessage: 'playing',
@@ -182,16 +131,6 @@ const messages = defineMessages({
         id: 'gui.koshienMockPanel.statusHalted',
         defaultMessage: 'stopped by an error',
         description: 'Player status: the AI program was stopped by an error',
-    },
-    greenFlag: {
-        id: 'gui.koshienMockPanel.greenFlag',
-        defaultMessage: 'Go (green flag)',
-        description: 'Panel button that acts like the stage green flag',
-    },
-    stopAll: {
-        id: 'gui.koshienMockPanel.stopAll',
-        defaultMessage: 'Stop',
-        description: 'Panel button that acts like the stage stop button',
     },
     tipCoordinate: {
         id: 'gui.koshienMockPanel.tipCoordinate',
@@ -332,13 +271,6 @@ const ITEM_TIPS = {
 };
 
 /**
- * How long the pointer must rest on a cell before the tooltip shows, and how
- * long the tooltip lingers after the pointer moves on.
- * @type {number}
- */
-const TIP_DELAY_MS = 300;
-
-/**
  * Preload the sprites once per module (shared by every render).
  * @returns {object} - name -> HTMLImageElement (or null outside the browser).
  */
@@ -362,20 +294,30 @@ const loadSprites = () => {
 let spriteCache = null;
 
 /**
+ * The sprites, loaded once and shared by every board of the practice game in the right column.
+ * @returns {object} - name -> HTMLImageElement.
+ */
+const getSprites = () => {
+    if (!spriteCache) spriteCache = loadSprites();
+    return spriteCache;
+};
+
+/**
  * Fill one board cell (terrain color + item sprite when present).
  * @param {CanvasRenderingContext2D} ctx - the 2d context.
  * @param {object} sprites - preloaded sprite images.
  * @param {number} x - the cell x.
  * @param {number} y - the cell y.
  * @param {(number|string)} cell - terrain code or item mark.
+ * @param {number} tile - the size of a cell in pixels.
  */
-const drawCell = (ctx, sprites, x, y, cell) => {
+const drawCell = (ctx, sprites, x, y, cell, tile = TILE) => {
     const ch = String(cell);
     const isItem = !!ITEM_SPRITES[ch];
     ctx.fillStyle = isItem ? TERRAIN_COLORS[0] : TERRAIN_COLORS[ch] || TERRAIN_COLORS[0];
-    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    ctx.fillRect(x * tile, y * tile, tile, tile);
     if (isItem && sprites[ch] && sprites[ch].complete) {
-        ctx.drawImage(sprites[ch], x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+        ctx.drawImage(sprites[ch], x * tile + 2, y * tile + 2, tile - 4, tile - 4);
     }
 };
 
@@ -384,8 +326,9 @@ const drawCell = (ctx, sprites, x, y, cell) => {
  * @param {CanvasRenderingContext2D} ctx - the 2d context.
  * @param {object} sprites - preloaded sprite images.
  * @param {object} fiend - {x, y, state} (skipped when slain).
+ * @param {number} tile - the size of a cell in pixels.
  */
-const drawFiend = (ctx, sprites, fiend) => {
+const drawFiend = (ctx, sprites, fiend, tile = TILE) => {
     if (!fiend || fiend.state === 'done') return;
     const sprite =
         fiend.state === 'angry'
@@ -394,7 +337,7 @@ const drawFiend = (ctx, sprites, fiend) => {
               ? sprites.enemyKill
               : sprites.enemyNormal;
     if (sprite && sprite.complete) {
-        ctx.drawImage(sprite, fiend.x * TILE, fiend.y * TILE, TILE, TILE);
+        ctx.drawImage(sprite, fiend.x * tile, fiend.y * tile, tile, tile);
     }
 };
 
@@ -410,8 +353,9 @@ const drawFiend = (ctx, sprites, fiend) => {
  * @param {object} snapshot - the mock state snapshot from the VM.
  * @param {object} sprites - preloaded sprite images.
  * @param {string} view - 'all' or 'mine'.
+ * @param {number} tile - the size of a cell in pixels.
  */
-const drawGame = (canvas, snapshot, sprites, view) => {
+const drawGame = (canvas, snapshot, sprites, view, tile = TILE) => {
     const game = snapshot.game;
     if (!canvas || !game) return;
     const ctx = canvas.getContext && canvas.getContext('2d');
@@ -429,12 +373,12 @@ const drawGame = (canvas, snapshot, sprites, view) => {
                 const known = Array.isArray(myMap) && myMap[y] ? myMap[y][x] : -1;
                 if (known === -1) {
                     ctx.fillStyle = UNEXPLORED_COLOR;
-                    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+                    ctx.fillRect(x * tile, y * tile, tile, tile);
                 } else {
-                    drawCell(ctx, sprites, x, y, known);
+                    drawCell(ctx, sprites, x, y, known, tile);
                 }
             } else {
-                drawCell(ctx, sprites, x, y, rows[y][x]);
+                drawCell(ctx, sprites, x, y, rows[y][x], tile);
             }
         }
     }
@@ -444,12 +388,12 @@ const drawGame = (canvas, snapshot, sprites, view) => {
     ctx.lineWidth = 1;
     for (let i = 0; i <= size; i++) {
         ctx.beginPath();
-        ctx.moveTo(i * TILE + 0.5, 0);
-        ctx.lineTo(i * TILE + 0.5, size * TILE);
+        ctx.moveTo(i * tile + 0.5, 0);
+        ctx.lineTo(i * tile + 0.5, size * tile);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(0, i * TILE + 0.5);
-        ctx.lineTo(size * TILE, i * TILE + 0.5);
+        ctx.moveTo(0, i * tile + 0.5);
+        ctx.lineTo(size * tile, i * tile + 0.5);
         ctx.stroke();
     }
 
@@ -459,29 +403,29 @@ const drawGame = (canvas, snapshot, sprites, view) => {
         const goal = game.goal;
         ctx.strokeStyle = TERRAIN_COLORS[3];
         ctx.lineWidth = 2;
-        ctx.strokeRect(goal[0] * TILE + 1, goal[1] * TILE + 1, TILE - 2, TILE - 2);
-        drawFiend(ctx, sprites, snapshot.myFiend);
+        ctx.strokeRect(goal[0] * tile + 1, goal[1] * tile + 1, tile - 2, tile - 2);
+        drawFiend(ctx, sprites, snapshot.myFiend, tile);
         const me = game.pawns.find((pawn) => pawn.isUser);
         const rival = game.pawns.find((pawn) => !pawn.isUser);
         if (snapshot.myRival && rival) {
             const sprite = rival.side === 1 ? sprites.player1 : sprites.player2;
             if (sprite && sprite.complete) {
                 ctx.globalAlpha = 0.8;
-                ctx.drawImage(sprite, snapshot.myRival[0] * TILE, snapshot.myRival[1] * TILE - 2, TILE, TILE);
+                ctx.drawImage(sprite, snapshot.myRival[0] * tile, snapshot.myRival[1] * tile - 2, tile, tile);
                 ctx.globalAlpha = 1;
             }
         }
         if (me) {
             const sprite = me.side === 1 ? sprites.player1 : sprites.player2;
             if (sprite && sprite.complete) {
-                ctx.drawImage(sprite, me.x * TILE, me.y * TILE - 2, TILE, TILE);
+                ctx.drawImage(sprite, me.x * tile, me.y * tile - 2, tile, tile);
             }
         }
         return;
     }
 
     // Fiend (hidden once slain).
-    drawFiend(ctx, sprites, game.fiend);
+    drawFiend(ctx, sprites, game.fiend, tile);
 
     // Pawns (both on one cell -> nudge apart; finished pawns fade).
     const together =
@@ -489,9 +433,9 @@ const drawGame = (canvas, snapshot, sprites, view) => {
     game.pawns.forEach((pawn, i) => {
         const sprite = pawn.side === 1 ? sprites.player1 : sprites.player2;
         if (!sprite || !sprite.complete) return;
-        const nudge = together ? (i === 0 ? -TILE / 4 : TILE / 4) : 0;
+        const nudge = together ? (i === 0 ? -tile / 4 : tile / 4) : 0;
         ctx.globalAlpha = pawn.status === 'playing' ? 1 : 0.55;
-        ctx.drawImage(sprite, pawn.x * TILE + nudge, pawn.y * TILE - 2, TILE, TILE);
+        ctx.drawImage(sprite, pawn.x * tile + nudge, pawn.y * tile - 2, tile, tile);
         ctx.globalAlpha = 1;
     });
 
@@ -501,407 +445,11 @@ const drawGame = (canvas, snapshot, sprites, view) => {
         for (let y = 0; y < size; y++) {
             for (let x = 0; x < myMap[y].length; x++) {
                 if (myMap[y][x] === -1) {
-                    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+                    ctx.fillRect(x * tile, y * tile, tile, tile);
                 }
             }
         }
     }
 };
 
-/**
- * Movable/minimizable panel visualizing the Koshien practice game: the whole
- * board (with the AI's unexplored cells veiled), both players, the fiend,
- * remaining actions/items, and a journal of actions and rule errors. Sized to
- * stay fully visible on a 1380x600 viewport.
- * @param {object} props - component props.
- * @param {object} props.snapshot - the latest mock state snapshot (or null).
- * @param {Function} props.onClose - called when the close button is pressed.
- * @param {Function} props.onGreenFlag - green flag (start) button handler.
- * @param {Function} props.onStopAll - stop button handler.
- * @returns {JSX.Element} - the rendered panel.
- */
-const KoshienMockPanel = ({ snapshot, onClose, onGreenFlag, onStopAll }) => {
-    const intl = useIntl();
-    const [expanded, setExpanded] = useState(true);
-    const [view, setView] = useState('all');
-    const [logExpanded, setLogExpanded] = useState(false);
-    const [tipCell, setTipCell] = useState(null);
-    const canvasRef = useRef(null);
-    const nodeRef = useRef(null);
-    const journalRef = useRef(null);
-    const hoverCellRef = useRef(null);
-    const tipTimerRef = useRef(null);
-    if (!spriteCache) spriteCache = loadSprites();
-
-    const handleToggleExpanded = useCallback(() => setExpanded((value) => !value), []);
-    const handleViewAll = useCallback(() => setView('all'), []);
-    const handleViewMine = useCallback(() => setView('mine'), []);
-    const handleToggleLogExpanded = useCallback(() => setLogExpanded((value) => !value), []);
-
-    // Tooltip timing: it shows a beat after the pointer rests on a cell, and
-    // when the pointer moves on it lingers for the same beat before it
-    // switches to the new cell (or goes away).
-    const scheduleTip = useCallback((next) => {
-        clearTimeout(tipTimerRef.current);
-        tipTimerRef.current = setTimeout(() => setTipCell(next), TIP_DELAY_MS);
-    }, []);
-    const handleBoardMouseMove = useCallback(
-        (e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const x = Math.floor((e.clientX - rect.left) / TILE);
-            const y = Math.floor((e.clientY - rect.top) / TILE);
-            const prev = hoverCellRef.current;
-            if (prev && prev.x === x && prev.y === y) return;
-            hoverCellRef.current = { x, y };
-            scheduleTip({ x, y });
-        },
-        [scheduleTip],
-    );
-    const handleBoardMouseLeave = useCallback(() => {
-        hoverCellRef.current = null;
-        scheduleTip(null);
-    }, [scheduleTip]);
-    useEffect(() => () => clearTimeout(tipTimerRef.current), []);
-
-    const game = snapshot && snapshot.game;
-    const boardSize = game ? game.rows.length * TILE : 17 * TILE;
-
-    useEffect(() => {
-        if (!expanded || !game) return;
-        const canvas = canvasRef.current;
-        drawGame(canvas, snapshot, spriteCache, view);
-        // Redraw once more when sprites finish loading the first time.
-        const pending = Object.values(spriteCache).filter((img) => img && !img.complete);
-        pending.forEach((img) => {
-            img.addEventListener('load', () => drawGame(canvas, snapshot, spriteCache, view), { once: true });
-        });
-    }, [snapshot, expanded, game, view]);
-
-    useEffect(() => {
-        // Keep the newest journal entry in view while the game is running.
-        // After game over, stop auto-scrolling so the user can scroll up and
-        // read the full journal (it resumes when a new game sets over=false).
-        if (game && game.over) return;
-        const el = journalRef.current;
-        if (el) el.scrollTop = el.scrollHeight;
-    }, [snapshot, game]);
-
-    const me = game && game.pawns.find((pawn) => pawn.isUser);
-    const rival = game && game.pawns.find((pawn) => !pawn.isUser);
-
-    // Assemble the hovered-cell tooltip from whichever view is displayed.
-    let tipInfo = null;
-    if (
-        tipCell &&
-        game &&
-        tipCell.y >= 0 &&
-        tipCell.y < game.rows.length &&
-        tipCell.x >= 0 &&
-        tipCell.x < game.rows[tipCell.y].length
-    ) {
-        const { x, y } = tipCell;
-        let cell;
-        if (view === 'mine') {
-            cell = Array.isArray(snapshot.myMap) && snapshot.myMap[y] ? snapshot.myMap[y][x] : -1;
-        } else {
-            const ch = game.rows[y][x];
-            cell = /[0-9]/.test(ch) ? Number(ch) : ch;
-        }
-        const item = ITEM_TIPS[cell];
-        const mapName = item
-            ? intl.formatMessage(messages.tipItem)
-            : intl.formatMessage(messages[TERRAIN_MESSAGES[String(cell)]] || messages.terrainUnknown);
-        const who = [];
-        if (view === 'mine') {
-            if (snapshot.myRival && snapshot.myRival[0] === x && snapshot.myRival[1] === y) {
-                who.push(intl.formatMessage(messages.tipRivalHere));
-            }
-            const fiend = snapshot.myFiend;
-            if (fiend && fiend.state !== 'done' && fiend.x === x && fiend.y === y) {
-                who.push(intl.formatMessage(messages.tipFiendHere));
-            }
-        } else {
-            if (rival && rival.x === x && rival.y === y) {
-                who.push(intl.formatMessage(messages.tipRivalHere));
-            }
-            if (game.fiend && game.fiend.state !== 'done' && game.fiend.x === x && game.fiend.y === y) {
-                who.push(intl.formatMessage(messages.tipFiendHere));
-            }
-        }
-        // Keep the box near the cell but inside the board: flip to the left
-        // half for cells on the right, clamp vertically.
-        const style = {
-            top: `${Math.max(2, Math.min(y * TILE - 8, boardSize - 92))}px`,
-        };
-        if (x < game.rows.length / 2) {
-            style.left = `${(x + 1) * TILE + 6}px`;
-        } else {
-            style.right = `${boardSize - x * TILE + 6}px`;
-        }
-        tipInfo = {
-            x,
-            y,
-            style,
-            lines: [
-                `${intl.formatMessage(messages.tipCoordinate)} ${x}:${y}`,
-                `${intl.formatMessage(messages.tipMap)} ${cell} (${mapName})`,
-                `${intl.formatMessage(messages.tipItem)} ${
-                    item
-                        ? `${cell} ${intl.formatMessage(messages[item.message])} ${
-                              item.points > 0 ? `+${item.points}` : item.points
-                          }`
-                        : intl.formatMessage(messages.tipNone)
-                }`,
-                who.length > 0 ? who.join('・') : '-',
-            ],
-        };
-    }
-    const statusLabel = (status, halted = false) => {
-        if (status === 'completed') return intl.formatMessage(messages.statusCompleted);
-        if (status === 'timeup') return intl.formatMessage(messages.statusTimeup);
-        // The user's AI was stopped by an error: the game is kept for reading
-        // but nothing runs any more, so it is no longer "playing".
-        if (halted) return intl.formatMessage(messages.statusHalted);
-        return intl.formatMessage(messages.statusPlaying);
-    };
-
-    const defaultX = typeof window === 'undefined' ? 0 : Math.max(0, window.innerWidth - (boardSize + 300));
-    // The stage may be hidden behind the panel, so its green flag / stop pair
-    // lives here too — including before the AI has connected.
-    const runButtons = (
-        <span className={styles.runButtons}>
-            <button
-                className={styles.runButton}
-                data-testid="koshien-mock-panel-green-flag"
-                title={intl.formatMessage(messages.greenFlag)}
-                onClick={onGreenFlag}
-            >
-                <img alt={intl.formatMessage(messages.greenFlag)} draggable={false} src={greenFlagIcon} />
-            </button>
-            <button
-                className={styles.runButton}
-                data-testid="koshien-mock-panel-stop-all"
-                title={intl.formatMessage(messages.stopAll)}
-                onClick={onStopAll}
-            >
-                <img alt={intl.formatMessage(messages.stopAll)} draggable={false} src={stopAllIcon} />
-            </button>
-        </span>
-    );
-
-    return (
-        <div className={styles.overlay}>
-            <Draggable
-                bounds="parent"
-                defaultPosition={{ x: defaultX, y: MENU_BAR_HEIGHT + 8 }}
-                handle={`.${styles.header}`}
-                nodeRef={nodeRef}
-            >
-                <div className={styles.panelContainer} data-testid="koshien-mock-panel" ref={nodeRef}>
-                    <div className={styles.header}>
-                        <div className={styles.headerTitle}>{intl.formatMessage(messages.title)}</div>
-                        <div className={styles.headerButtons}>
-                            <button
-                                className={styles.headerButton}
-                                data-testid="koshien-mock-panel-toggle"
-                                title={intl.formatMessage(expanded ? messages.shrink : messages.expand)}
-                                onClick={handleToggleExpanded}
-                            >
-                                <img
-                                    alt={intl.formatMessage(expanded ? messages.shrink : messages.expand)}
-                                    src={expanded ? shrinkIcon : expandIcon}
-                                />
-                            </button>
-                            <button
-                                className={styles.headerButton}
-                                data-testid="koshien-mock-panel-close"
-                                title={intl.formatMessage(messages.close)}
-                                onClick={onClose}
-                            >
-                                <img alt={intl.formatMessage(messages.close)} src={closeIcon} />
-                            </button>
-                        </div>
-                    </div>
-                    {expanded ? (
-                        <div className={styles.body}>
-                            {game ? (
-                                <React.Fragment>
-                                    {/* The CSS size is pinned to the bitmap size so
-                                    flex stretching can never distort the 1:1 tiles. */}
-                                    <div
-                                        className={styles.boardWrap}
-                                        style={{ width: `${boardSize}px`, height: `${boardSize}px` }}
-                                    >
-                                        <canvas
-                                            className={styles.board}
-                                            data-testid="koshien-mock-panel-canvas"
-                                            height={boardSize}
-                                            ref={canvasRef}
-                                            style={{ width: `${boardSize}px`, height: `${boardSize}px` }}
-                                            width={boardSize}
-                                            onMouseLeave={handleBoardMouseLeave}
-                                            onMouseMove={handleBoardMouseMove}
-                                        />
-                                        {tipInfo ? (
-                                            <div
-                                                className={styles.cellTip}
-                                                data-testid="koshien-mock-panel-tip"
-                                                style={tipInfo.style}
-                                            >
-                                                {tipInfo.lines.map((line, i) => (
-                                                    <div key={i}>{line}</div>
-                                                ))}
-                                            </div>
-                                        ) : null}
-                                    </div>
-                                    {/* Matches the board height so the journal scrolls
-                                    instead of growing the panel. */}
-                                    <div className={styles.side} style={{ height: `${boardSize}px` }}>
-                                        <div className={styles.viewRow}>
-                                            <button
-                                                aria-pressed={view === 'all'}
-                                                className={
-                                                    view === 'all' ? styles.viewButtonActive : styles.viewButton
-                                                }
-                                                data-testid="koshien-mock-panel-view-all"
-                                                onClick={handleViewAll}
-                                            >
-                                                {intl.formatMessage(messages.viewAll)}
-                                            </button>
-                                            <button
-                                                aria-pressed={view === 'mine'}
-                                                className={
-                                                    view === 'mine' ? styles.viewButtonActive : styles.viewButton
-                                                }
-                                                data-testid="koshien-mock-panel-view-mine"
-                                                onClick={handleViewMine}
-                                            >
-                                                {intl.formatMessage(messages.viewMine)}
-                                            </button>
-                                        </div>
-                                        <div className={styles.turnRow}>
-                                            <span data-testid="koshien-mock-panel-turn">
-                                                {`${intl.formatMessage(messages.turn)} ${game.turn} / 50`}
-                                                {game.over ? (
-                                                    <span className={styles.gameOver}>
-                                                        {` ${intl.formatMessage(messages.gameOver)}`}
-                                                    </span>
-                                                ) : null}
-                                            </span>
-                                            {runButtons}
-                                        </div>
-                                        {me && !logExpanded ? (
-                                            <div className={styles.pawnCard} data-testid="koshien-mock-panel-me">
-                                                <div className={styles.pawnName}>
-                                                    {`${intl.formatMessage(messages.you)}: ${me.name} (player${me.side})`}
-                                                    <span className={styles.pawnStatus}>
-                                                        {` ${statusLabel(me.status, Boolean(snapshot.halted))}`}
-                                                    </span>
-                                                </div>
-                                                <div className={styles.pawnStats}>
-                                                    {`${intl.formatMessage(messages.score)} ${me.score} / (${me.x}:${me.y})`}
-                                                </div>
-                                                <div className={styles.pawnStats}>
-                                                    {`${intl.formatMessage(messages.actionsLeft)} ${Math.max(
-                                                        0,
-                                                        me.actionsLimit - me.actionsUsed,
-                                                    )} ・ ${intl.formatMessage(messages.canMove)} ${me.canMove ? '○' : '×'}`}
-                                                </div>
-                                                <div className={styles.pawnStats}>
-                                                    {`${intl.formatMessage(messages.dynamite)} ${me.dynamiteLeft} ・ ${intl.formatMessage(
-                                                        messages.bomb,
-                                                    )} ${me.bombLeft}`}
-                                                    {me.inWater ? (
-                                                        <span className={styles.inWater}>
-                                                            {` ${intl.formatMessage(messages.inWater)}`}
-                                                        </span>
-                                                    ) : null}
-                                                </div>
-                                            </div>
-                                        ) : null}
-                                        {rival && !logExpanded ? (
-                                            <div className={styles.pawnCard} data-testid="koshien-mock-panel-rival">
-                                                <div className={styles.pawnName}>
-                                                    {`${intl.formatMessage(messages.rival)}: player${rival.side} (${snapshot.strategy})`}
-                                                    <span className={styles.pawnStatus}>
-                                                        {` ${statusLabel(rival.status)}`}
-                                                    </span>
-                                                </div>
-                                                <div className={styles.pawnStats}>
-                                                    {`${intl.formatMessage(messages.score)} ${rival.score} / (${rival.x}:${rival.y})`}
-                                                </div>
-                                            </div>
-                                        ) : null}
-                                        <div className={styles.journalTitleRow}>
-                                            <span className={styles.journalTitle}>
-                                                {intl.formatMessage(messages.journal)}
-                                            </span>
-                                            <button
-                                                className={styles.logToggleButton}
-                                                data-testid="koshien-mock-panel-log-toggle"
-                                                onClick={handleToggleLogExpanded}
-                                            >
-                                                {intl.formatMessage(
-                                                    logExpanded ? messages.shrinkLog : messages.expandLog,
-                                                )}
-                                            </button>
-                                        </div>
-                                        <div
-                                            className={styles.journal}
-                                            data-testid="koshien-mock-panel-journal"
-                                            ref={journalRef}
-                                        >
-                                            {(snapshot.journal || []).map((entry, i) => (
-                                                <div
-                                                    className={
-                                                        entry.kind === 'error'
-                                                            ? styles.journalError
-                                                            : entry.kind === 'event'
-                                                              ? styles.journalEvent
-                                                              : styles.journalAction
-                                                    }
-                                                    key={i}
-                                                >
-                                                    {`T${entry.turn} ${entry.text}`}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </React.Fragment>
-                            ) : (
-                                <div className={styles.notConnected} data-testid="koshien-mock-panel-not-connected">
-                                    <div className={styles.notConnectedButtons}>{runButtons}</div>
-                                    {intl.formatMessage(messages.notConnected)}
-                                </div>
-                            )}
-                        </div>
-                    ) : null}
-                </div>
-            </Draggable>
-        </div>
-    );
-};
-
-KoshienMockPanel.propTypes = {
-    onClose: PropTypes.func.isRequired,
-    onGreenFlag: PropTypes.func.isRequired,
-    onStopAll: PropTypes.func.isRequired,
-    snapshot: PropTypes.shape({
-        connected: PropTypes.bool,
-        halted: PropTypes.bool,
-        strategy: PropTypes.string,
-        game: PropTypes.object,
-        myMap: PropTypes.array,
-        myRival: PropTypes.array,
-        myFiend: PropTypes.object,
-        journal: PropTypes.arrayOf(
-            PropTypes.shape({
-                turn: PropTypes.number,
-                kind: PropTypes.string,
-                text: PropTypes.string,
-            }),
-        ),
-    }),
-};
-
-export default KoshienMockPanel;
+export { drawGame, getSprites, ITEM_TIPS, messages, TERRAIN_MESSAGES };

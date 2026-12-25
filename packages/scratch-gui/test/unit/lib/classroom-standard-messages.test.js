@@ -11,9 +11,9 @@ import {
     standardLessonsText,
     standardTextMessages,
 } from '../../../src/lib/classroom-standard-messages.js';
+import { teacherIntlOverride } from '../../../src/lib/classroom-teacher-intl.js';
 import { findCourse, lessonNumberOf } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
-import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 
 const ROOT = path.resolve(__dirname, '../../../../../assignments');
@@ -137,12 +137,19 @@ describe('gui.classroom.board.standardCreated', () => {
 });
 
 describe('standardTextMessages (#3426)', () => {
-    test('a teacher in hiragana writes the page words in kanji (the words of assignment.json are kanji)', () => {
-        const words = standardTextMessages(intlOf('ja-Hira', jaHira));
+    // 先生の画面は ClassroomTeacherIntl が包むので、エディタが ja-Hira でも、渡る intl は ja（#3750）
+    test('a teacher whose editor is in hiragana writes the page words in kanji, as the teacher screens', () => {
+        const { locale, messages } = teacherIntlOverride({ locale: 'ja-Hira', messagesByLocale: { ja } });
+        const words = standardTextMessages(intlOf(locale, messages));
         expect(words.project).toBe(ja['gui.classroom.standard.project']);
         expect(words.materials).toBe(ja['gui.classroom.standard.materials']);
         expect(words.goal).toBe(ja['gui.classroom.standard.goal']);
         expect(words.kinds.map).toBe(ja['gui.classroom.standard.kindMap']);
+    });
+
+    test('the words are those of the given intl: the language is not decided here', () => {
+        const words = standardTextMessages(intlOf('ja-Hira', { 'gui.classroom.standard.goal': 'GOAL OF THE INTL' }));
+        expect(words.goal).toBe('GOAL OF THE INTL');
     });
 
     test('a teacher in kanji and in English keeps the language of the screen', () => {

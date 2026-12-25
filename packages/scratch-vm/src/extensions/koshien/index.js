@@ -4,7 +4,7 @@ const TargetType = require('../../extension-support/target-type');
 const Variable = require('../../engine/variable');
 const log = require('../../util/log');
 const mapUtils = require('./map-utils');
-const { MockGame, ACT_LIMIT } = require('./mock-game');
+const { MockGame, ACT_LIMIT, MAX_TURN } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
 const {
@@ -39,6 +39,54 @@ const setupTranslations = () => {
 };
 
 const EXTENSION_ID = 'koshien';
+
+/**
+ * The practice game's journal lines, translated by id
+ * (`koshien.journal.<key>` in translations.json). They follow the language
+ * setting: kanji and kana for ja, hiragana for ja-Hira (#4209). Error
+ * messages that come from the mock game are inserted as they are.
+ * @type {{[key: string]: string}}
+ */
+const JOURNAL_MESSAGES = {
+    labelGetMapArea: 'get map',
+    labelMoveTo: 'move',
+    labelDynamite: 'place dynamite',
+    labelBomb: 'place bomb',
+    labelSetMessage: 'message',
+    labelTurnOver: 'turn over',
+    gameStart: 'Game start: map "{map}" / player {side} / rival AI: {strategy}',
+    rivalGoal: 'Heads for the goal',
+    rivalItem: 'Hunts for items',
+    rivalStop: 'Stands still',
+    rivalRandom: 'Moves randomly',
+    haltedByError: 'Stopped the AI because of an error (the real game stops here, too)',
+    stoppedByUser:
+        'Stopped the AI because the stop button was pressed (run "connect game server" or press the green flag to start over)',
+    gameOver: 'The game is over (run "connect game server" or press the green flag to start over)',
+    notAccepting: 'Commands are not accepted. Start over from "connect game server" or the green flag',
+    notConnected: '{label}: run "connect game server with the player name [NAME]" first',
+    noMoreActions: '{label}: no more actions in this turn (up to {limit} actions per turn; run "turn over")',
+    actionAt: '{label} ({position})',
+    moveOnce: '{label} ({position}): only one move per turn (run "turn over")',
+    moveReserved: 'Move reserved ({position}): the player moves when the turn is over',
+    itemReserved: '{label} reserved ({position}): placed when the turn is over',
+    message: 'Message "{message}"',
+    turnOverNext: 'End of turn → turn {turn} (you: {position} / score {score})',
+    turnOverLast: 'End of turn (you: {position} / score {score})',
+    gotItem: 'Got item "{mark}" ({position})',
+    goal: 'Reached the goal! Final score {score}',
+    timeUp: 'Over {maxTurn} turns (time up, score {score})',
+    rivalTurnNext: 'Turn of the rival → turn {turn} (rival: {position} / score {score})',
+    rivalTurnLast: 'Turn of the rival (rival: {position} / score {score})',
+    rivalReachedGoal: 'The rival reached the goal (score {score})',
+    rivalTimeUp: 'The rival is over {maxTurn} turns (time up, score {score})',
+    finalScores: 'End of the game: final score you {mine} / rival {theirs}',
+    positionNotSeen: 'a position not seen yet (nil)',
+    positionNotSeenFutei: 'a position not seen yet (不定)',
+    positionNilItem: 'an item out of the range of the list (nil in Ruby)',
+    positionNilItemFutei: 'an item out of the range of the list (不定)',
+    positionEmpty: 'an empty position',
+};
 
 /**
  * Enum for item.
@@ -119,6 +167,13 @@ const RESTART_GAME_EVENT = 'KOSHIEN_RESTART_GAME';
  * @type {Array<string>}
  */
 const RIVAL_STRATEGIES = ['goal', 'item', 'stop', 'random'];
+
+/**
+ * The journal messages that name the rival strategies: the same names as the
+ * GUI's practice settings (`gui.koshienSettingsModal.rival*`, #4735).
+ * @type {{[key: string]: string}}
+ */
+const RIVAL_NAME_KEYS = { goal: 'rivalGoal', item: 'rivalItem', stop: 'rivalStop', random: 'rivalRandom' };
 
 /**
  * How many entries the mock journal keeps (actions, errors, turn events).
@@ -213,9 +268,11 @@ class KoshienClient {
     }
 
     /**
-     * @returns {boolean} - true after the AI was stopped by an error.
+     * @returns {boolean} - true when a game was played and the AI does not run
+     *   any more (stopped, stopped by an error, or the game is over), so
+     *   "connect game" starts a new one.
      */
-    isHalted() {
+    canRestart() {
         return false;
     }
 
@@ -223,6 +280,11 @@ class KoshienClient {
      * Stop the AI with an error, as the real game does.
      */
     haltWithError() {}
+
+    /**
+     * Stop the AI because the stop button was pressed.
+     */
+    stopByUser() {}
 }
 
 /**
@@ -254,8 +316,8 @@ class MockClient extends KoshienClient {
      */
     reset() {
         // A new generation stops the turns the game plays on its own after
-        // the user's goal (see _playRestOfRound): stop, the green flag and
-        // connect all come through here.
+        // the user's goal (see _playRestOfRound): the green flag and connect
+        // come through here (stop marks the game stopped instead).
         this._generation = (this._generation || 0) + 1;
         this._session = null;
         this._isConnected = false;
@@ -273,6 +335,10 @@ class MockClient extends KoshienClient {
         this._finished = false;
         this._halted = false;
         this._overJournaled = false;
+        this._stopped = false;
+        this._endNoticed = false;
+        this._refusalNoticed = false;
+        this._refusalQuiet = false;
         this._journal = [];
         this._emitState();
     }
@@ -281,26 +347,51 @@ class MockClient extends KoshienClient {
      * @returns {boolean} - true while the game runs and the AI was not stopped.
      */
     isPracticeRunning() {
-        return Boolean(this._session) && !this._halted;
+        return Boolean(this._session) && !this._halted && !this._stopped;
     }
 
     /**
-     * @returns {boolean} - true after the AI was stopped by an error.
+     * @returns {boolean} - true when a game was played and the AI does not run
+     *   any more: "connect game" then starts a new game, as the green flag does
+     *   (#4475).
      */
-    isHalted() {
-        return this._halted;
+    canRestart() {
+        return Boolean(this._session) && (this._halted || this._stopped || this._finished || this._session.over);
     }
 
     /**
      * Journal an error the real game (Ruby) stops at, and mark the AI stopped.
      * The game is kept as it is so the student can read the board and the
-     * journal; the next green flag starts a new game.
+     * journal; the next green flag or "connect game" starts a new game.
      * @param {string} message - what went wrong and where.
      */
     haltWithError(message) {
         this._journalPush('error', message);
-        this._journalPush('event', 'エラーでAIを止めました（本番のゲームでも、ここで止まります）');
+        this._journalPush('event', this._t('haltedByError'));
         this._halted = true;
+        // The command whose argument held the error runs right after, in the
+        // same step: it is refused without the notice, which would come just
+        // under the error. A command run later says it (#4475).
+        this._refusalQuiet = true;
+        Promise.resolve().then(() => {
+            this._refusalQuiet = false;
+        });
+        this._emitState();
+    }
+
+    /**
+     * The stop button: keep the board, the scores and the journal as they are
+     * so the student can read how the AI moved, and mark the game stopped;
+     * the next green flag or "connect game" starts a new game (#4042, #4475). Before connecting, after
+     * an error, after the end of the game or a second stop, nothing changes.
+     * The turns the game plays on its own after the user's goal stop, too.
+     */
+    stopByUser() {
+        if (!this._session || this._halted || this._stopped || this._session.over) {
+            return;
+        }
+        this._stopped = true;
+        this._journalPush('event', this._t('stoppedByUser'));
         this._emitState();
     }
 
@@ -333,7 +424,11 @@ class MockClient extends KoshienClient {
         this._absorb(info);
         this._journalPush(
             'event',
-            `ゲーム開始: マップ「${map.name}」 / プレイヤー${this._side} / 相手AI: ${this._strategy}`,
+            this._t('gameStart', {
+                map: map.name,
+                side: String(this._side),
+                strategy: this._t(RIVAL_NAME_KEYS[this._strategy]),
+            }),
         );
         this._emitState();
     }
@@ -359,13 +454,42 @@ class MockClient extends KoshienClient {
     }
 
     /**
+     * Translate a journal line by the language setting.
+     * @param {string} key - a key of JOURNAL_MESSAGES.
+     * @param {object} [values] - the values put into the message.
+     * @returns {string} - the translated line.
+     */
+    _t(key, values) {
+        return formatMessage(
+            {
+                id: `koshien.journal.${key}`,
+                default: JOURNAL_MESSAGES[key],
+                description: `practice game journal: ${key}`,
+            },
+            values,
+        );
+    }
+
+    /**
+     * Write a position for the journal, naming one that has no value.
+     * @param {?string} position - the "x:y" position, or null when not seen yet.
+     * @param {object} [how] - how the position was given (see describePosition).
+     * @returns {string} - the text by the language setting.
+     */
+    _describe(position, how) {
+        return describePosition(position, how, (key) => this._t(key));
+    }
+
+    /**
      * Append an entry to the visible journal.
      * @param {string} kind - action | error | event.
      * @param {string} text - the human-readable entry.
      */
     _journalPush(kind, text) {
         this._journal.push({
-            turn: this._session ? this._session.turn : 0,
+            // Resolving turn 50 moves the game to turn 51 only to mark it
+            // over: there is no turn 51, so the last lines stay at 50 (#4093).
+            turn: this._session ? Math.min(this._session.turn, MAX_TURN) : 0,
             kind,
             text,
         });
@@ -387,8 +511,10 @@ class MockClient extends KoshienClient {
             side: this._side,
             strategy: this._strategy,
             finished: this._finished,
-            // The AI was stopped by an error (haltWithError): the panel shows
-            // the player as stopped instead of still playing.
+            // The AI does not run any more though the game is not over: the
+            // stop button was pressed, or the AI was stopped by an error.
+            stopped: this._stopped || this._halted,
+            // Stopped by an error (haltWithError): the player's status says so.
             halted: this._halted,
             game: this._session ? this._session.snapshot() : null,
             // What the user's AI actually knows: its own (fog-of-war) map —
@@ -409,18 +535,35 @@ class MockClient extends KoshienClient {
      * @returns {boolean} - true when connected.
      */
     _requireSession(label) {
-        if (this._halted) {
-            // The AI was stopped by an error: like the real game, the block
-            // that held the error (and any block clicked later) sends nothing.
+        if (this._halted || this._stopped) {
+            // The AI was stopped by an error or by the stop button: like the
+            // real game, the block that held the error (and any block clicked
+            // later) sends nothing. Say once how to start over, or the student
+            // cannot tell why the blocks do nothing (#4475).
+            if (!this._refusalNoticed && !this._refusalQuiet) {
+                this._refusalNoticed = true;
+                this._journalPush('event', this._t('notAccepting'));
+                this._emitState();
+            }
+            return false;
+        }
+        if (this._session && this._finished) {
+            // The player reached the goal or ran out of turns, but a forever
+            // loop keeps sending commands: say once that the game is over
+            // instead of repeating the same refusals (#4093). Nothing is sent,
+            // so the board, the scores and the state stay as they are. While
+            // the rival still plays, the game is not over yet: say nothing.
+            if (!this._endNoticed && this._session.over) {
+                this._endNoticed = true;
+                this._journalPush('event', this._t('gameOver'));
+                this._emitState();
+            }
             return false;
         }
         if (this._session) {
             return true;
         }
-        this._journalPush(
-            'error',
-            `${label}: さきに「プレイヤー名を◯◯にしてゲームサーバーへ接続する」を実行してください`,
-        );
+        this._journalPush('error', this._t('notConnected', { label }));
         this._emitState();
         return false;
     }
@@ -433,10 +576,7 @@ class MockClient extends KoshienClient {
      */
     _spendClientAct(label) {
         if (this._sent >= ACT_LIMIT) {
-            this._journalPush(
-                'error',
-                `${label}: このターンではもう行動できません（行動は1ターンに${ACT_LIMIT}回まで。「ターンを終了する」を実行してください）`,
-            );
+            this._journalPush('error', this._t('noMoreActions', { label, limit: String(ACT_LIMIT) }));
             this._emitState();
             return false;
         }
@@ -459,21 +599,22 @@ class MockClient extends KoshienClient {
      * @param {object} [how] - how the position was given, for the journal (see describePosition).
      */
     getMapArea(position, how) {
-        if (!this._requireSession('マップ取得')) {
+        const label = this._t('labelGetMapArea');
+        if (!this._requireSession(label)) {
             return;
         }
-        if (!this._spendClientAct('マップ取得')) {
+        if (!this._spendClientAct(label)) {
             return;
         }
         const p = mapUtils.parsePosition(position);
         const res = this._session.scan(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`マップ取得 (${describePosition(position, how)})`, res.error);
+            this._journalRefusal(this._t('actionAt', { label, position: this._describe(position, how) }), res.error);
         } else {
             this._myMap = res.map;
             this._rivalPos = res.rivalSeen;
             this._fiend = res.fiend;
-            this._journalPush('action', `マップ取得 (${describePosition(position, how)})`);
+            this._journalPush('action', this._t('actionAt', { label, position: this._describe(position, how) }));
         }
         this._emitState();
     }
@@ -583,31 +724,26 @@ class MockClient extends KoshienClient {
      * @returns {Promise} - resolved once the reservation is recorded.
      */
     moveTo(position, how) {
-        if (!this._requireSession('移動')) {
+        const label = this._t('labelMoveTo');
+        if (!this._requireSession(label)) {
             return Promise.resolve();
         }
         if (this._stepped) {
-            this._journalPush(
-                'error',
-                `移動 (${describePosition(position, how)}): 移動は1ターンに一度しかできません（「ターンを終了する」を実行してください）`,
-            );
+            this._journalPush('error', this._t('moveOnce', { label, position: this._describe(position, how) }));
             this._emitState();
             return Promise.resolve();
         }
-        if (!this._spendClientAct('移動')) {
+        if (!this._spendClientAct(label)) {
             return Promise.resolve();
         }
         this._stepped = true;
         const p = mapUtils.parsePosition(position);
         const res = this._session.step(this._side, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`移動 (${describePosition(position, how)})`, res.error);
+            this._journalRefusal(this._t('actionAt', { label, position: this._describe(position, how) }), res.error);
         } else {
             this._absorb(res.info);
-            this._journalPush(
-                'action',
-                `移動よやく (${describePosition(position, how)}) — ターンを終了すると移動します`,
-            );
+            this._journalPush('action', this._t('moveReserved', { position: this._describe(position, how) }));
         }
         this._emitState();
         return Promise.resolve();
@@ -621,7 +757,7 @@ class MockClient extends KoshienClient {
      */
     setItem(item, position, how) {
         const kind = item === 'bomb' ? 'bomb' : 'dynamite';
-        const label = kind === 'bomb' ? 'ばくだん設置' : 'ダイナマイト設置';
+        const label = this._t(kind === 'bomb' ? 'labelBomb' : 'labelDynamite');
         if (!this._requireSession(label)) {
             return;
         }
@@ -631,12 +767,9 @@ class MockClient extends KoshienClient {
         const p = mapUtils.parsePosition(position);
         const res = this._session.plant(this._side, kind, p.x, p.y);
         if (res.error) {
-            this._journalRefusal(`${label} (${describePosition(position, how)})`, res.error);
+            this._journalRefusal(this._t('actionAt', { label, position: this._describe(position, how) }), res.error);
         } else {
-            this._journalPush(
-                'action',
-                `${label}よやく (${describePosition(position, how)}) — ターンを終了すると置かれます`,
-            );
+            this._journalPush('action', this._t('itemReserved', { label, position: this._describe(position, how) }));
         }
         this._emitState();
     }
@@ -647,14 +780,15 @@ class MockClient extends KoshienClient {
      * @returns {Promise} - resolved once recorded.
      */
     setMessage(message) {
-        if (!this._requireSession('メッセージ')) {
+        const label = this._t('labelSetMessage');
+        if (!this._requireSession(label)) {
             return Promise.resolve();
         }
         const res = this._session.say(this._side, message);
         if (res.error) {
-            this._journalRefusal('メッセージ', res.error);
+            this._journalRefusal(label, res.error);
         } else {
-            this._journalPush('action', `メッセージ「${res.ok ? String(message) : ''}」`);
+            this._journalPush('action', this._t('message', { message: res.ok ? String(message) : '' }));
         }
         this._emitState();
         return Promise.resolve();
@@ -666,18 +800,18 @@ class MockClient extends KoshienClient {
      * When this turn finishes the user's pawn (goal or time up) while the
      * rival still plays, the game goes on by itself, like the real game
      * server: see _playRestOfRound.
-     * @returns {?Promise} - a delay promise when a per-turn sleep is
-     *   configured and the user's AI still has turns; null otherwise (no wait,
-     *   the legacy synchronous behavior).
+     * @returns {Promise|undefined} - a delay promise when a per-turn sleep is
+     *   configured and the game is still running; undefined otherwise (no wait).
+     *   Never null: a clicked command block shows any other value in a bubble.
      */
     turnOver() {
-        if (!this._requireSession('ターン終了')) {
-            return null;
-        }
-        if (this._finished) {
-            // The real game ignores turn over from a finished player; the
+        if (!this._requireSession(this._t('labelTurnOver'))) {
+            // While the rival still plays after the user's pawn finished, the
             // sleep only keeps an AI that loops on turn over from spinning.
-            return this._turnInterval > 0 && !this._session.over ? this._sleep(this._turnInterval * 1000) : null;
+            if (this._isRestOfRound() && this._turnInterval > 0) {
+                return this._sleep(this._turnInterval * 1000);
+            }
+            return;
         }
         const rivalBefore = this._session.pawnAt(this._rivalSide()).state;
         if (!this._session.over) {
@@ -688,36 +822,43 @@ class MockClient extends KoshienClient {
         this._sent = 0;
         this._stepped = false;
         const snapshot = this._session.snapshot();
+        const position = mapUtils.formatPosition(info.x, info.y);
+        const score = String(info.score);
+        // After turn 50 there is no next turn: do not say "→ ターン51" (#4093).
         this._journalPush(
             'event',
-            `ターン終了 → ターン${snapshot.turn} (じぶん: ${info.x}:${info.y} / スコア ${info.score})`,
+            snapshot.turn > MAX_TURN
+                ? this._t('turnOverLast', { position, score })
+                : this._t('turnOverNext', { turn: String(snapshot.turn), position, score }),
         );
         for (const [name, mark, x, y] of snapshot.events) {
             if (name === 'got_item') {
-                this._journalPush('event', `アイテム「${mark}」を取得 (${x}:${y})`);
+                this._journalPush(
+                    'event',
+                    this._t('gotItem', { mark: String(mark), position: mapUtils.formatPosition(x, y) }),
+                );
             }
         }
         if (info.status === 'completed') {
-            this._journalPush('event', `ゴールしました！ さいしゅうスコア ${info.score}`);
+            this._journalPush('event', this._t('goal', { score }));
         } else if (info.status === 'timeup') {
-            this._journalPush('event', `50ターンをすぎました（タイムアップ、スコア ${info.score}）`);
+            this._journalPush('event', this._t('timeUp', { maxTurn: String(MAX_TURN), score }));
         }
         this._journalRivalFinish(rivalBefore);
         this._journalGameOver();
         this._emitState();
         if (this._finished) {
             this._playRestOfRound();
-            return null;
+            return;
         }
         // Sleep between turns so the path can be followed by eye. Only when a
         // positive interval is configured and the game is still running (no
         // next turn once it is over). interval=0 keeps the legacy no-wait
-        // behavior (returns null). A pending timer after the promise
+        // behavior (returns nothing). A pending timer after the promise
         // resolves has no side effect (the thread is discarded on stop).
         if (this._turnInterval > 0 && !this._session.over) {
             return this._sleep(this._turnInterval * 1000);
         }
-        return null;
     }
 
     /**
@@ -730,11 +871,11 @@ class MockClient extends KoshienClient {
         if (before !== 'playing' || rival.state === 'playing') {
             return;
         }
-        const score = this._session.stateOf(this._rivalSide()).score;
+        const score = String(this._session.stateOf(this._rivalSide()).score);
         if (rival.state === 'completed') {
-            this._journalPush('event', `相手がゴールしました（スコア ${score}）`);
+            this._journalPush('event', this._t('rivalReachedGoal', { score }));
         } else if (rival.state === 'timeup') {
-            this._journalPush('event', `相手は50ターンをすぎました（タイムアップ、スコア ${score}）`);
+            this._journalPush('event', this._t('rivalTimeUp', { maxTurn: String(MAX_TURN), score }));
         }
     }
 
@@ -746,22 +887,30 @@ class MockClient extends KoshienClient {
             return;
         }
         this._overJournaled = true;
-        const mine = this._session.stateOf(this._side).score;
-        const theirs = this._session.stateOf(this._rivalSide()).score;
-        this._journalPush('event', `ゲーム終了: さいしゅうスコア じぶん ${mine} / 相手 ${theirs}`);
+        const mine = String(this._session.stateOf(this._side).score);
+        const theirs = String(this._session.stateOf(this._rivalSide()).score);
+        this._journalPush('event', this._t('finalScores', { mine, theirs }));
+    }
+
+    /**
+     * @returns {boolean} - true while the rival still plays after the user's
+     *   pawn finished, and nothing stopped the game.
+     */
+    _isRestOfRound() {
+        return Boolean(this._session) && this._finished && !this._session.over && !this._halted && !this._stopped;
     }
 
     /**
      * After the user's pawn finished, play the rival's (and the fiend's)
      * remaining turns by itself, one per turn interval, until the round is
      * over: the real game server goes on until both players are done or the
-     * 50 turns pass. Stop, the green flag and connect end it (reset starts a
-     * new generation), and so does an error that halted the AI.
+     * 50 turns pass. The green flag and connect end it (reset starts a new
+     * generation), and so do the stop button and an error that halted the AI.
      */
     _playRestOfRound() {
         const generation = this._generation;
         const session = this._session;
-        const alive = () => generation === this._generation && !this._halted && !session.over;
+        const alive = () => generation === this._generation && this._isRestOfRound();
         const playOne = () => {
             if (!alive()) {
                 return false;
@@ -770,9 +919,14 @@ class MockClient extends KoshienClient {
             playRivalTurn(session, this._rivalSide(), this._strategy);
             session.advanceTurn();
             const rival = session.stateOf(this._rivalSide());
+            const position = mapUtils.formatPosition(rival.x, rival.y);
+            const score = String(rival.score);
+            // No "→ ターン51" here, too (#4093).
             this._journalPush(
                 'event',
-                `相手のターン → ターン${session.turn} (相手: ${rival.x}:${rival.y} / スコア ${rival.score})`,
+                session.turn > MAX_TURN
+                    ? this._t('rivalTurnLast', { position, score })
+                    : this._t('rivalTurnNext', { turn: String(session.turn), position, score }),
             );
             this._journalRivalFinish(before);
             this._journalGameOver();
@@ -1106,12 +1260,12 @@ class KoshienBlocks {
         // game" moments, so a teacher can demonstrate the blocks, then start
         // over cleanly:
         //   - green flag (PROJECT_START): re-run the AI from the beginning
-        //   - stop (PROJECT_STOP_ALL): leave a clean slate for the next run
+        //   - another project (RUNTIME_DISPOSED): drop the old game
         // (connect_game also resets, see MockClient.connect.)
+        // The stop button (PROJECT_STOP_ALL) keeps the board, the scores and
+        // the journal, so the student can read how the AI moved (#4042).
         // The green flag also fires the connect-game hat: the AI script under
-        // "connect to game server" runs from the start, like a real match.
-        // After the AI was stopped by an error, stop keeps the game and the
-        // journal so the student can read what went wrong.
+        // "connect game server" runs from the start, like a real match.
         this._resetMockWorld = this._resetMockWorld.bind(this);
         this._handleProjectStart = this._handleProjectStart.bind(this);
         this._handleProjectStop = this._handleProjectStop.bind(this);
@@ -1119,6 +1273,7 @@ class KoshienBlocks {
             this.runtime.on('PROJECT_START', this._handleProjectStart);
             this.runtime.on(RESTART_GAME_EVENT, this._handleProjectStart);
             this.runtime.on('PROJECT_STOP_ALL', this._handleProjectStop);
+            this.runtime.on('RUNTIME_DISPOSED', this._resetMockWorld);
         }
 
         this._installRubyTypeChecks();
@@ -1454,14 +1609,13 @@ class KoshienBlocks {
     }
 
     /**
-     * Stop: start over cleanly, unless the AI was just stopped by an error.
+     * Stop: keep the game as it is and mark it stopped (#4042).
      */
     _handleProjectStop() {
         this._startedMode = null;
-        if (this._client && typeof this._client.isHalted === 'function' && this._client.isHalted()) {
-            return;
+        if (this._client) {
+            this._client.stopByUser();
         }
-        this._resetMockWorld();
     }
 
     /**
@@ -1860,7 +2014,9 @@ class KoshienBlocks {
      */
 
     connectGame(args) {
-        if (this._client.isConnected()) {
+        // In the middle of a game, nothing changes. After a stop, an error or
+        // the end of the game, it starts over as the green flag does (#4475).
+        if (this._client.isConnected() && !this._client.canRestart()) {
             return false;
         }
 
@@ -2079,8 +2235,8 @@ class KoshienBlocks {
 
     /**
      * turn over
-     * @returns {?Promise} - resolves on next turn (remote / mock with a
-     *   per-turn sleep); null when there is no wait.
+     * @returns {(Promise|undefined)} - resolves on next turn (remote / mock with a
+     *   per-turn sleep); undefined when there is no wait.
      */
     turnOver() {
         return this._client.turnOver();
