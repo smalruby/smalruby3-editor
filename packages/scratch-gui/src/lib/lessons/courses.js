@@ -9467,14 +9467,7 @@ export const COURSES = [
         audience: { grades: [8, 8], subject: SUBJECTS.TECHNOLOGY },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#2299）
         lessons: [chatLesson0, chatLesson1, chatLesson2, chatLesson3, chatLesson4, chatLesson5],
-        materials: [
-            {
-                id: 'kairyudo-twoway-web',
-                kind: MATERIAL_KINDS.TEXTBOOK,
-                url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
-            },
-            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}chat/` },
-        ],
+        materials: [{ id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}chat/` }],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-ask-answer', 'blocks-l1-count', 'blocks-l1-broadcast'],
     }),

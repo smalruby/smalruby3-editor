@@ -40,8 +40,6 @@ export const ja = {
     'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学ぶことが、本の第 1 章にまとまっているよ',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '『きらきらRuby』第1章',
     'gui.lessons.material.kirakira-ruby-ch1.shortNote': '学んだことのまとめが読めるよ',
-    'gui.lessons.material.kairyudo-twoway-web.title': '開隆堂「やってみよう！プログラミング」',
-    'gui.lessons.material.kairyudo-twoway-web.note': '教科書会社のページで、双方向性のあるコンテンツを作ってみよう',
     'gui.lessons.material.worksheet-d2-chat.title': 'ワークシート「双方向性のあるコンテンツ」',
     'gui.lessons.material.worksheet-d2-chat.note': 'スモウルビーのワークシートで、チャットの作り方をふりかえろう',
     'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「計測・制御」',
@@ -506,9 +504,6 @@ export const jaHira = {
         'この コースで まなぶ ことが、ほんの だい 1 しょうに まとまって いるよ',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '『きらきらRuby』だい1しょう',
     'gui.lessons.material.kirakira-ruby-ch1.shortNote': 'まなんだ ことの まとめが よめるよ',
-    'gui.lessons.material.kairyudo-twoway-web.title': 'かいりゅうどう「やってみよう！プログラミング」',
-    'gui.lessons.material.kairyudo-twoway-web.note':
-        'きょうかしょ がいしゃの ページで、そうほうこうせいの ある コンテンツを つくって みよう',
     'gui.lessons.material.worksheet-d2-chat.title': 'ワークシート「そうほうこうせいの ある コンテンツ」',
     'gui.lessons.material.worksheet-d2-chat.note':
         'スモウルビーの ワークシートで、チャットの つくりかたを ふりかえろう',
@@ -990,8 +985,6 @@ export const en = {
     'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learn in this course is in Chapter 1 of the book',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '"Kirakira Ruby", Ch. 1',
     'gui.lessons.material.kirakira-ruby-ch1.shortNote': 'Read a summary of what you learned',
-    'gui.lessons.material.kairyudo-twoway-web.title': 'Kairyudo "Let\'s Try Programming!"',
-    'gui.lessons.material.kairyudo-twoway-web.note': "Make interactive content on the textbook publisher's page",
     'gui.lessons.material.worksheet-d2-chat.title': 'Worksheet "Interactive Content"',
     'gui.lessons.material.worksheet-d2-chat.note': 'Look back on how to make a chat with the Smalruby worksheet',
     'gui.lessons.material.worksheet-d3-control.title': 'Worksheet "Measurement and Control"',

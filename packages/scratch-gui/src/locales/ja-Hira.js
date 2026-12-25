@@ -240,7 +240,8 @@ export default {
     'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、もどせません。',
     'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
     'gui.textbookLayout.resetConfirm':
-        'ひょうじをさいしょのがめんにもどしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
+        'さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
+    'gui.textbookLayout.resetConfirmOk': 'さいしょにもどす',
     'gui.menuBar.classroomSubmit': 'ていしゅつする',
     'gui.menuBar.classroomSubmitted': 'ていしゅつずみ ✓',
     'gui.menuBar.classroomReturned': 'へんきゃくずみ ✓',
@@ -464,6 +465,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': 'かだいをみる',
     'gui.classroom.studentAssignment.overwriteConfirm':
         'かだいのスタータープロジェクトをひらきますか？ いまつくっているプロジェクトはおきかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': 'おきかえてひらく',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトをひらけませんでした',
     'gui.classroom.continueChoice.starter': 'スターターからはじめる',
     'gui.classroom.continueChoice.loadFailed': 'ていしゅつしたさくひんをひらけませんでした',

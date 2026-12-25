@@ -1,15 +1,16 @@
 # smalruby3 gem の拡張機能
 
-scratch-vm の拡張機能のうち、smalruby3 gem (Ruby SDL2 ランタイム) で実装されているのは **Pen** と **Music** の 2 つのみ。本ドキュメントでは両者の実装と、新しい拡張機能を追加する方法を解説する。
+scratch-vm の拡張機能のうち、smalruby3 gem (Ruby SDL2 ランタイム) で実装されているのは **Pen**・**Music**・**コンソール** の 3 つのみ。本ドキュメントではそれぞれの実装と、新しい拡張機能を追加する方法を解説する。
 
 ## Smalruby ランタイム対応の判断基準
 
-scratch-vm 全 22 拡張機能のうち、gem で対応しているのは **2 件のみ**。残り 20 件はブラウザ専用 API (Web Bluetooth, Web Serial, getUserMedia, AppSync 等) に依存しているため対応不可：
+gem で対応しているのは次の表の ✅ の **3 件のみ**。残りはブラウザ専用 API (Web Bluetooth, Web Serial, getUserMedia, AppSync 等) に依存しているため対応不可：
 
 | 拡張機能 | gem 対応 | 対応不可の理由 |
 |---|---|---|
 | Pen | ✅ | SDL2 で描画レイヤー実装可 |
 | Music | ✅ | SDL2_mixer で実装可 |
+| コンソール | ✅ | ターミナルの標準出力・標準入力で実装可 |
 | Video Sensing | ❌ | getUserMedia (ブラウザ専用) |
 | Face Sensing | ❌ | TensorFlow.js + getUserMedia |
 | Text to Speech | ❌ | AWS Polly (HTTP API、認証込み) |
@@ -23,7 +24,7 @@ scratch-vm 全 22 拡張機能のうち、gem で対応しているのは **2 �
 | Koshien | ❌ | WebSocket (Smalruby 競技サーバ) |
 | Smalruby Ruby | ❌ | （Ruby ランタイム上では Ruby 標準ライブラリで代替可だが gem 拡張としては未実装） |
 
-→ `lib/smalruby3/extension/` 配下に存在するのは `pen.rb` と `music.rb` のみ。
+→ `lib/smalruby3/extension/` 配下に存在するのは `pen.rb`・`music.rb`・`console.rb` のみ。
 
 ## 拡張機能の登録パターン
 
@@ -166,6 +167,24 @@ end
 
 `set_tempo(120)` でテンポ (BPM) を設定。`play_note` の待ち時間に影響。
 
+## コンソール拡張
+
+`lib/smalruby3/extension/console.rb`。スプライトとステージの中の `puts` / `gets` を、ターミナルの表示と入力にする。
+`console.puts` / `console.gets` も同じ（GUI がどの作品でもコンソールとして読む形）。サンプルは `examples/08_console.rb`。
+
+- **いつもコンソールにする**: GUI では、作品にコンソールの拡張機能が入っていないとき、`puts` は「1 秒言う」、`gets` は「聞いて待つ」と
+  「答え」になる。Ruby のファイルだけでは拡張機能が入っているかが分からないので、gem では見分けない。入っている作品の
+  「1 秒言う」「聞いて待つ」は `say(…, 1)` / `ask("")` と `answer` で書き出されるので、混ざらない。
+- `puts` は値ごとに 1 行ずつ出し、すぐに書き出す（`flush`）。小数・リストなどの文字への変え方は Ruby のまま（`3.0` は `3.0`）。
+- `gets` は、別のスレッドで 1 行を読み、スクリプトは読み終わるまで `Fiber.yield` で待つ。`Kernel#gets` をそのまま使うと、
+  メインループが止まり、画面もほかのスクリプトも止まるため。いくつかのスクリプトが同時に待つと、待ち始めた順に答えを受け取る。
+  待っているあいだに止められたスクリプトは飛ばす。
+- `gets` は**改行を除いた文字**を返す（GUI のコンソールと同じ。`gets.chomp` / `gets(chomp: true)` と書いても同じ）。答えは `answer` にも入る。
+  入力が終わったとき（Ctrl+D・ファイルの終わり）は、`nil` ではなく空の文字を返す。
+- `gets.to_i` は、GUI の「整数を入力する」と同じく、全角の数字・符号も読む（`４１` は 41）。
+- 答えはターミナルで打つ（SDL2 のウィンドウではなく、ターミナルを前に出す）。
+- `print` / `p` と、`ask` の入力（いまは空の答えを返すだけ）は変えていない。
+
 ## 新しい拡張機能を追加する方法
 
 ### 1. クラスを `lib/smalruby3/extension/` に作る
@@ -237,4 +256,5 @@ end
 - [`architecture.md`](architecture.md) — Runtime / Renderer / Fiber / Asset
 - [`docs/extension-pen/`](../extension-pen/) — ペン拡張のユーザー視点ドキュメント (Smalruby ランタイム ✅)
 - [`docs/extension-music/`](../extension-music/) — 音楽拡張のユーザー視点ドキュメント (Smalruby ランタイム ✅)
+- [`docs/extension-smalruby-console/`](../extension-smalruby-console/) — コンソール拡張のユーザー視点ドキュメント (Smalruby ランタイム ✅)
 - [`docs/scratch-vm/extensions.md`](../scratch-vm/extensions.md) — ブラウザ側 VM の拡張機能の仕組み (対比)
