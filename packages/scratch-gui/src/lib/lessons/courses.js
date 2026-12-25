@@ -1074,7 +1074,8 @@ const blocksLesson2 = defineLesson({
                 // 「ずっと」の中に入れた並びで描く（#1582）
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  point_towards("_mouse_")\nend\n' },
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  point_towards("_mouse_")\n  move(10)\nend\n' },
-                { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
+                // マウスをステージの上で動かすので、ネコをふさがないようにステージを指す（旗を指すと、吹き出しがネコにかかる・#4927）
+                { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l2-chase', 2),
             goal: [
@@ -1125,7 +1126,8 @@ const blocksLesson2 = defineLesson({
                         en: 'if touching?("_mouse_")\n  say("That tickles!")\nelse\n  say("Touch me")\nend\n',
                     },
                 },
-                { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
+                // マウスをネコに重ねるので、ネコをふさがないようにステージを指す（旗を指すと、吹き出しがネコにかかる・#4927）
+                { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l1-if', 3),
             // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った

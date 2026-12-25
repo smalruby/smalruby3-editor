@@ -576,7 +576,7 @@ describe('lesson courses', () => {
                     'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("さわってみて")\nend\n',
                     false,
                 ],
-                ['green-flag', null, true],
+                ['stage', null, true],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
