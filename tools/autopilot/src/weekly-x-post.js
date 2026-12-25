@@ -44,6 +44,12 @@ const WEEKLY_X_POST_HEAD = '今週のスモウルビー：';
 /** X の 1 投稿の重さの上限（日本語は 1 字 2） */
 const X_WEIGHT_MAX = 280;
 
+/** 人間が足す「本人の一言」のために空けておく重さ（日本語で 40 字）。個人のアカウントから出すので、本人の声を入れる */
+const OWN_WORDS_WEIGHT = 80;
+
+/** 文案（リンクとハッシュタグを含む）の重さの上限 */
+const WEEKLY_X_POST_DRAFT_WEIGHT_MAX = X_WEIGHT_MAX - OWN_WORDS_WEIGHT;
+
 /** X は URL を長さによらず 23 と数える */
 const X_URL_WEIGHT = 23;
 
@@ -218,7 +224,7 @@ function normalizeWeeklyXPostResult(result, material) {
     if (!material.items.some((i) => i.number === w.pr)) errors.push('元の PR が材料に無い');
     const draft = composeDraft(text, path);
     const weight = xPostWeight(draft);
-    if (weight > X_WEIGHT_MAX) errors.push(`長すぎる（${weight} / ${X_WEIGHT_MAX}）`);
+    if (weight > WEEKLY_X_POST_DRAFT_WEIGHT_MAX) errors.push(`長すぎる（${weight} / ${WEEKLY_X_POST_DRAFT_WEIGHT_MAX}）`);
     if (errors.length) return { outcome: 'invalid', errors };
     return {
         outcome: 'post', draft, pr: w.pr,
@@ -382,6 +388,7 @@ function renderWeeklyXPostIssue(week, opts = {}) {
         '- [ ] 授業で使う画面を変えた週に、「変えていません」と書いていない。',
         '- [ ] 話は 1 つで、先生に何ができるようになったかが伝わる。',
         '- [ ] Scratch の名前・教科書の出版社の名前・子どもの顔や名前が、文と画像に無い。',
+        '- [ ] 本人の一言（日本語で 40 字まで。作ったきっかけ・使ってみた感想など）を、リンクの前に足した。一言は AI が作らない。',
         '- [ ] 個人のアカウントで投稿し、`@smalruby` でリポストした。',
         '- [ ] 投稿の URL をこの Issue にコメントした。',
         '- [ ] 投稿の 1 週間後に、ホストの Claude に表示とリンクのクリックの数を記録してもらい、この Issue を閉じた。',
@@ -457,6 +464,7 @@ function weeklyXPostSummary(plan, number) {
 }
 
 module.exports = {
+    WEEKLY_X_POST_DRAFT_WEIGHT_MAX,
     WEEKLY_X_POST_TZ_MIN,
     WEEKLY_X_POST_KEEP_WEEKS,
     WEEKLY_X_POST_MARKER_PREFIX,
