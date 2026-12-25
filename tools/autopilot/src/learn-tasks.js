@@ -663,7 +663,7 @@ async function runBuiltinTask(def, cfg, prevState, log, deps = {}, state = {}) {
     if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
     if (def.builtin === 'judgment-check') return runJudgmentCheck(cfg, prevState, log, deps);
     if (def.builtin === 'seo-monthly') return runSeoMonthly(def, cfg, prevState, log, deps);
-    if (def.builtin === 'weekly-x-post') return runWeeklyXPost(def, cfg, prevState, log, deps);
+    if (def.builtin === 'weekly-x-post') return runWeeklyXPost(def, cfg, prevState, log, deps, state);
     if (def.builtin === 'recheck') return runRecheck(def, cfg, state, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
 }
@@ -858,16 +858,19 @@ async function runSeoMonthly(def, cfg, prevState, log, deps = {}) {
  * その週の「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（#4420）。判断は weekly-x-post.js の
  * `weeklyXPostPlan`。週ごとの Issue の番号はタスクの記録の `weeklyXPost` に持つ。記録が無いときは、SEO の月次と同じく
  * 開いた人間待ちの一覧と題の search の両方で、Bot が作ったその週の Issue を探す（担当で絞らない）。
- * 作るときだけ、先週 develop にマージした PR を読み（読み取りのトークン）、材料と文案を本文に入れる。
- * PR を読めなくても、決まった文案で作る（週 1 回なので逃さない）。Issue を作る・Project に入れるのは daemon（単一ライター）。
+ * 作るときだけ、先週 develop にマージした PR を読み（読み取りのトークン）、軽い worker に 1 つ選んで文案を書かせる。
+ * PR を読めない・worker が落ちた・文案が決まりに合わないときは、決まった文案で作る（週 1 回なので逃さない）。
+ * 使う人に見える PR が無い・worker が紹介するものが無いと答えた週は休む（Issue を作らない）。
+ * Issue を作る・Project に入れるのは daemon（単一ライター）。worker は結果を返すだけ。
  * @param {object} def タスクの定義（ログの名前に使う）
  * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
  * @param {object} prevState このタスクの前の記録
  * @param {function} log
- * @param {object} [deps] テスト用（io）
+ * @param {object} [deps] テスト用（io・runWeeklyXPostWorker）と worker の起動（workerCommand）
+ * @param {object} [state] daemon の状態（worker の blocked をモニターに出す）
  * @returns {Promise<{signal: string, summary: string, record: {weeklyXPost: object}}>}
  */
-async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
+async function runWeeklyXPost(def, cfg, prevState, log, deps = {}, state = {}) {
     const io = { ...project, ...(deps.io || {}) };
     const name = `task ${def.id}`;
     const prev = (prevState && prevState.weeklyXPost) || null;
@@ -904,7 +907,22 @@ async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
             materialError = true;
             log(`${name}: 先週の PR を取れませんでした（決まった文案で作ります）: ${sanitizeForSurface(e.message, 200)}`);
         }
-        const { title, body } = WX.renderWeeklyXPostIssue(plan.week, { material, materialError, repo: cfg.repo });
+        const rest = (reason) => ({ signal: 'done', summary: WX.weeklyXPostSummary({ action: 'rest', week: plan.week, reason }), record: { weeklyXPost: plan.record } });
+        let post = null;
+        if (material) {
+            if (!material.items.length) return rest('使う人に見える PR が無い');
+            try {
+                const r = await (deps.runWeeklyXPostWorker || runWeeklyXPostWorker)(plan.week, material, prev, cfg, state, log, deps);
+                if (!r.ok) throw new Error(r.reason || 'worker failed');
+                const res = WX.normalizeWeeklyXPostResult(r.result, material);
+                if (res.outcome === 'skip') return rest(res.reason);
+                if (res.outcome === 'invalid') throw new Error(res.errors.join('・'));
+                post = res;
+            } catch (e) {
+                log(`${name}: worker の文案を使えません（決まった文案で作ります）: ${sanitizeForSurface(e.message || String(e), 200)}`);
+            }
+        }
+        const { title, body } = WX.renderWeeklyXPostIssue(plan.week, { material, materialError, post, repo: cfg.repo });
         const token = await io.botToken();
         number = await io.createIssue(cfg.repo, {
             title, body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
@@ -919,6 +937,30 @@ async function runWeeklyXPost(def, cfg, prevState, log, deps = {}) {
         log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.week} の週）`);
     }
     return { signal: 'done', summary: WX.weeklyXPostSummary(plan, number), record: { weeklyXPost: record } };
+}
+
+/**
+ * 「今週のスモウルビー」の文案を書く worker を 1 つ走らせる（`autopilot-weekly-x-post`）。最新の develop にそろえて始める。
+ * @returns {Promise<{ok: boolean, result?: object, reason?: string}>}
+ */
+async function runWeeklyXPostWorker(week, material, prev, cfg, state, log, deps = {}) {
+    const promptRel = 'tmp/autopilot-weekly-x-post.md';
+    return runDetachedWorker({
+        key: 'weekly-x-post', phase: 'weekly-x-post', skill: 'autopilot-weekly-x-post', cfg, log, state,
+        env: { AUTOPILOT_X_POST_PROMPT_FILE: promptRel },
+        prepare: async (cwd) => {
+            const exec = deps.execFileP || execFileP;
+            try {
+                const { stdout } = await exec('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
+                if (!String(stdout).trim()) {
+                    await exec('git', ['fetch', '-q', 'origin', 'develop'], { cwd });
+                    await exec('git', ['checkout', '-q', '--detach', 'origin/develop'], { cwd });
+                }
+            } catch (e) { log(`weekly-x-post: develop へそろえられませんでした（続けます）: ${e.message}`); }
+            fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
+            fs.writeFileSync(path.join(cwd, promptRel), WX.weeklyXPostPromptText(week, material, prev));
+        },
+    }, deps);
 }
 
 /**

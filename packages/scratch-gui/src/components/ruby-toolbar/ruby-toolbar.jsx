@@ -6,6 +6,7 @@ import analytics from '../../lib/analytics';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
 import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
+import ToggleSwitch, { SwitchTrack } from '../toggle-switch/toggle-switch.jsx';
 import iconAutoCorrect from './icon--auto-correct.svg';
 import iconDownload from './icon--download.svg';
 import iconKeyboard from './icon--keyboard.svg';
@@ -458,42 +459,29 @@ const RubyToolbar = (props) => {
                 has one; the browser remembers whether it is open */}
             {props.onToggleCommandList && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                    <button
-                        className={`${styles.switch} ${styles.commandListSwitch}`}
+                    <ToggleSwitch
+                        checked={props.commandListOpen}
+                        className={styles.commandListSwitch}
                         data-testid="ruby-toolbar-command-list"
-                        type="button"
-                        role="switch"
-                        aria-checked={!!props.commandListOpen}
+                        label={intl.formatMessage(messages.commandList)}
                         onClick={props.onToggleCommandList}
                         title={intl.formatMessage(messages.commandListTitle)}
-                    >
-                        <span className={styles.switchTrack} aria-hidden="true">
-                            <span className={styles.switchThumb} />
-                        </span>
-                        <span className={styles.switchLabel}>{intl.formatMessage(messages.commandList)}</span>
-                    </button>
+                    />
                 </div>
             )}
 
             {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
                 can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                <button
-                    className={styles.switch}
+                <ToggleSwitch
+                    checked={props.autoCorrectEnabled}
                     data-testid="ruby-toolbar-auto-correct"
-                    type="button"
-                    role="switch"
-                    aria-checked={!!props.autoCorrectEnabled}
+                    label={intl.formatMessage(messages.autoCorrectSwitch)}
                     onClick={handleToggleAutoCorrect}
                     title={intl.formatMessage(
                         props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff,
                     )}
-                >
-                    <span className={styles.switchTrack} aria-hidden="true">
-                        <span className={styles.switchThumb} />
-                    </span>
-                    <span className={styles.switchLabel}>{intl.formatMessage(messages.autoCorrectSwitch)}</span>
-                </button>
+                />
             </div>
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
@@ -559,21 +547,14 @@ const RubyToolbar = (props) => {
                 the Japanese tab (Issue #2380, #2453. docs/design-system/components/buttons.md の「スイッチ」) */}
             {props.dnclMode && !rulesOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                    <button
-                        className={styles.switch}
+                    <ToggleSwitch
+                        checked={props.readMode}
                         data-testid="ruby-toolbar-rules"
-                        type="button"
-                        role="switch"
-                        aria-checked={!!props.readMode}
+                        label={intl.formatMessage(messages.rulesSwitch)}
                         onClick={handleToggleReadMode}
                         onMouseDown={handleReadModeMouseDown}
                         title={intl.formatMessage(messages.rulesSwitchTitle)}
-                    >
-                        <span className={styles.switchTrack} aria-hidden="true">
-                            <span className={styles.switchThumb} />
-                        </span>
-                        <span className={styles.switchLabel}>{intl.formatMessage(messages.rulesSwitch)}</span>
-                    </button>
+                    />
                 </div>
             )}
             {/* === Smalruby: End of mode toggle group === */}
@@ -650,9 +631,7 @@ const RubyToolbar = (props) => {
                                     onMouseDown={handleReadModeMouseDown}
                                     title={intl.formatMessage(messages.rulesSwitchTitle)}
                                 >
-                                    <span className={styles.switchTrack} aria-hidden="true">
-                                        <span className={styles.switchThumb} />
-                                    </span>
+                                    <SwitchTrack />
                                     {intl.formatMessage(messages.rulesSwitch)}
                                 </div>
                             )}

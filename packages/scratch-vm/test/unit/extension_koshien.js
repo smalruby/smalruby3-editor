@@ -1,4 +1,5 @@
 const test = require('tap').test;
+const BlockType = require('../../src/extension-support/block-type');
 const KoshienBlocks = require('../../src/extensions/koshien/index.js');
 
 const createMockRuntime = (mockConfig) => {
@@ -11,7 +12,10 @@ const createMockRuntime = (mockConfig) => {
         getEditingTarget: () => ({
             getAllVariableNamesInScopeByType: () => [],
         }),
-        formatMessage: (messageData) => messageData.default || messageData.defaultMessage,
+        formatMessage: (messageData, values) =>
+            (messageData.default || messageData.defaultMessage).replace(/\{(\w+)\}/g, (all, key) =>
+                values && key in values ? String(values[key]) : all,
+            ),
         setup: () => ({
             locale: 'en',
             translations: {
@@ -291,7 +295,7 @@ test('Koshien Blocks', (t) => {
         blocks.getMapArea({ POSITION: '13:2' });
         const errors = journalOf(blocks).filter((e) => e.kind === 'error');
         st.equal(errors.length, before + 1, 'the over-limit call was journaled');
-        st.match(errors[errors.length - 1].text, /行動/);
+        st.match(errors[errors.length - 1].text, /no more actions/);
         blocks.turnOver({});
         blocks.getMapArea({ POSITION: '3:2' });
         st.equal(lastJournal(blocks).kind, 'action', 'the limit resets on turn over');
@@ -304,7 +308,7 @@ test('Koshien Blocks', (t) => {
         blocks.moveTo({ POSITION: '4:2' });
         blocks.moveTo({ POSITION: '5:2' });
         st.equal(lastJournal(blocks).kind, 'error');
-        st.match(lastJournal(blocks).text, /移動は1ターンに一度/);
+        st.match(lastJournal(blocks).text, /only one move per turn/);
         st.end();
     });
 
@@ -429,19 +433,268 @@ test('Koshien Blocks', (t) => {
 
     // --- Reset ---
 
-    t.test('green flag / stop resets the mock world (a new connect starts fresh)', (st) => {
+    t.test('reset drops the mock world (a new connect starts fresh)', (st) => {
         const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
         connectDefault(blocks);
         blocks.moveTo({ POSITION: '4:2' });
         blocks.turnOver({});
         st.equal(blocks.targetCoordinate({ TARGET: 'player', COORDINATE: 'position' }), '4:2');
 
-        blocks._resetMockWorld(); // fired by PROJECT_START / PROJECT_STOP_ALL
+        blocks._resetMockWorld(); // fired by PROJECT_START / RUNTIME_DISPOSED
 
         st.notOk(blocks._client.isConnected(), 'disconnected');
         st.equal(blocks.targetCoordinate({ TARGET: 'player', COORDINATE: 'position' }), null);
         st.equal(blocks.connectGame({ NAME: 'p1' }), true, 'can connect again');
         st.equal(blocks.targetCoordinate({ TARGET: 'player', COORDINATE: 'position' }), '3:2');
+        st.end();
+    });
+
+    t.test('stop keeps the board, the scores and the journal, and marks the game stopped (#4042)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.moveTo({ POSITION: '4:2' });
+        blocks.turnOver({});
+        const turn = blocks.runtime.koshienMockState.game.turn;
+        const entries = journalOf(blocks).length;
+
+        blocks._handleProjectStop(); // fired by PROJECT_STOP_ALL
+
+        const state = blocks.runtime.koshienMockState;
+        st.ok(state.game, 'the board is kept');
+        st.equal(state.game.turn, turn, 'the turn is kept');
+        st.equal(state.stopped, true, 'the game is marked stopped');
+        st.ok(journalOf(blocks).length > entries, 'the journal is kept (and says it was stopped)');
+        st.match(lastJournal(blocks).text, /Stopped the AI/);
+        st.notOk(blocks._client.isPracticeRunning(), 'the AI is not running any more');
+
+        // A block clicked after the stop sends nothing, until the next game.
+        blocks.moveTo({ POSITION: '5:2' });
+        blocks.turnOver({});
+        st.equal(blocks.runtime.koshienMockState.game.turn, turn, 'nothing moves after the stop');
+
+        // Stop again: nothing changes.
+        const after = journalOf(blocks).length;
+        blocks._handleProjectStop();
+        st.equal(journalOf(blocks).length, after, 'a second stop adds nothing');
+        st.end();
+    });
+
+    t.test('the green flag after a stop starts over from turn 1 (#4042)', (st) => {
+        const runtime = createMockRuntime({ rival: 'stop' });
+        runtime.startHats = () => [];
+        const blocks = new KoshienBlocks(runtime);
+        connectDefault(blocks);
+        blocks.moveTo({ POSITION: '4:2' });
+        blocks.turnOver({});
+        blocks._handleProjectStop();
+
+        blocks._handleProjectStart();
+        st.equal(runtime.koshienMockState.game, null, 'the old game is gone');
+        st.equal(runtime.koshienMockState.stopped, false);
+        connectDefault(blocks);
+        st.equal(runtime.koshienMockState.game.turn, 1, 'a new game from turn 1');
+        st.equal(blocks.targetCoordinate({ TARGET: 'player', COORDINATE: 'position' }), '3:2');
+        st.end();
+    });
+
+    t.test('"connect game" after a stop starts over from turn 1 (#4475)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.moveTo({ POSITION: '4:2' });
+        blocks.turnOver({});
+        blocks._handleProjectStop();
+
+        st.equal(connectDefault(blocks), true, 'the script under the hat runs');
+        const state = blocks.runtime.koshienMockState;
+        st.equal(state.game.turn, 1, 'a new game from turn 1');
+        st.equal(state.stopped, false, 'not stopped any more');
+        st.match(journalOf(blocks)[0].text, /^Game start/, 'a clean journal');
+        st.equal(blocks.targetCoordinate({ TARGET: 'player', COORDINATE: 'position' }), '3:2');
+        st.ok(blocks._client.isPracticeRunning(), 'the AI runs again');
+        st.end();
+    });
+
+    t.test('"connect game" after an error starts over from turn 1 (#4475)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.turnOver({});
+        blocks._client.haltWithError('x');
+
+        st.equal(connectDefault(blocks), true);
+        st.equal(blocks.runtime.koshienMockState.game.turn, 1);
+        st.equal(blocks.runtime.koshienMockState.stopped, false);
+        st.end();
+    });
+
+    t.test('"connect game" after the time-up starts over from turn 1 (#4475)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        for (let i = 0; i < 60 && !blocks.runtime.koshienMockState.game.over; i++) {
+            blocks.turnOver({});
+        }
+        st.ok(blocks.runtime.koshienMockState.game.over, 'time up');
+
+        st.equal(connectDefault(blocks), true);
+        st.equal(blocks.runtime.koshienMockState.game.turn, 1);
+        st.equal(blocks.runtime.koshienMockState.game.over, false);
+        st.equal(blocks.runtime.koshienMockState.finished, false);
+        st.end();
+    });
+
+    t.test('"connect game" in the middle of a game does nothing (#4475)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.turnOver({});
+        const entries = journalOf(blocks).length;
+
+        st.equal(connectDefault(blocks), false, 'the hat reports false');
+        st.equal(blocks.runtime.koshienMockState.game.turn, 2, 'the game goes on');
+        st.equal(journalOf(blocks).length, entries, 'nothing is journaled');
+        st.end();
+    });
+
+    t.test('commands after a stop add one notice to start over (#4475)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks.turnOver({});
+        blocks._handleProjectStop();
+        st.match(lastJournal(blocks).text, /connect game server/, 'the stop line says how to start over');
+        const stoppedAt = journalOf(blocks).length;
+        for (let i = 0; i < 10; i++) {
+            blocks.getMapArea({ POSITION: '3:2' });
+            blocks.moveTo({ POSITION: '4:2' });
+            blocks.setItem({ ITEM: 'dynamite', POSITION: '4:2' });
+            blocks.setMessage({ MESSAGE: 'hi' });
+            blocks.turnOver({});
+        }
+        const added = journalOf(blocks).slice(stoppedAt);
+        st.equal(added.length, 1, 'only one line is added');
+        st.equal(added[0].kind, 'event');
+        st.match(added[0].text, /not accepted/);
+        st.match(added[0].text, /connect game server/);
+        st.match(added[0].text, /green flag/);
+
+        // A new game and a new stop: the notice comes again, once.
+        connectDefault(blocks);
+        blocks._handleProjectStop();
+        const again = journalOf(blocks).length;
+        blocks.turnOver({});
+        blocks.turnOver({});
+        st.equal(journalOf(blocks).length, again + 1, 'once more after the next stop');
+        st.match(lastJournal(blocks).text, /not accepted/);
+        st.end();
+    });
+
+    t.test('after an error, the command holding it adds no notice, a later one adds one (#4475)', async (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        blocks._client.haltWithError('x');
+        // The command whose argument held the error runs in the same step.
+        blocks.setMessage({ MESSAGE: 'x' });
+        st.match(lastJournal(blocks).text, /Stopped the AI because of an error/, 'nothing after the stop');
+
+        await Promise.resolve();
+        const at = journalOf(blocks).length;
+        blocks.turnOver({});
+        blocks.turnOver({});
+        st.equal(journalOf(blocks).length, at + 1, 'one notice');
+        st.match(lastJournal(blocks).text, /not accepted/);
+        st.end();
+    });
+
+    t.test('stop after the goal or the time-up keeps the result as it is (#4042)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        for (let i = 0; i < 60 && !blocks.runtime.koshienMockState.game.over; i++) {
+            blocks.turnOver({});
+        }
+        st.ok(blocks.runtime.koshienMockState.game.over, 'time up');
+        const entries = journalOf(blocks).length;
+        blocks._handleProjectStop();
+        st.ok(blocks.runtime.koshienMockState.game, 'the board is kept');
+        st.equal(journalOf(blocks).length, entries, 'nothing is added to the journal');
+        st.end();
+    });
+
+    t.test('the journal of a time-up ends at turn 50, without "ターン51" (#4093)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        for (let i = 0; i < 60 && !blocks._client._finished; i++) {
+            blocks.getMapArea({ POSITION: '3:2' });
+            blocks.turnOver({});
+        }
+        st.ok(blocks.runtime.koshienMockState.game.over, 'time up');
+        const journal = journalOf(blocks);
+        st.ok(
+            journal.every((e) => e.turn <= 50),
+            'no entry is numbered after turn 50',
+        );
+        st.notOk(
+            journal.some((e) => /turn 51/.test(e.text)),
+            'no entry says turn 51',
+        );
+        const last = journal.slice(-2);
+        st.match(last[0].text, /^End of turn/, 'the last turn over is journaled');
+        st.equal(last[0].turn, 50);
+        st.match(last[1].text, /time up/, 'the time-up line comes last');
+        st.equal(last[1].turn, 50);
+        st.end();
+    });
+
+    t.test('commands after the end of the game add one notice, not repeated lines (#4093)', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        connectDefault(blocks);
+        // Put the player next to the goal (8:9) and step onto it.
+        const pawn = blocks._client._session._pawn(1);
+        pawn.x = 8;
+        pawn.y = 8;
+        blocks.moveTo({ POSITION: '8:9' });
+        blocks.turnOver({});
+        st.match(lastJournal(blocks).text, /Reached the goal/, 'the goal is journaled');
+        const finishedAt = journalOf(blocks).length;
+        const result = lastJournal(blocks).text;
+        const game = JSON.stringify(blocks.runtime.koshienMockState.game);
+        for (let i = 0; i < 20; i++) {
+            blocks.getMapArea({ POSITION: '8:9' });
+            blocks.moveTo({ POSITION: '4:2' });
+            blocks.setItem({ ITEM: 'dynamite', POSITION: '4:2' });
+            blocks.setMessage({ MESSAGE: 'hi' });
+            blocks.turnOver({});
+        }
+        const added = journalOf(blocks).slice(finishedAt);
+        st.equal(added.length, 1, 'only one line is added');
+        st.match(added[0].text, /The game is over/);
+        st.equal(added[0].kind, 'event');
+        st.ok(added[0].turn <= 50);
+        st.ok(
+            journalOf(blocks).some((e) => e.text === result),
+            'the result line stays in the journal',
+        );
+        st.equal(JSON.stringify(blocks.runtime.koshienMockState.game), game, 'the game does not change');
+        st.end();
+    });
+
+    t.test('stop before connecting leaves a clean slate', (st) => {
+        const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop' }));
+        blocks._handleProjectStop();
+        st.equal(blocks.runtime.koshienMockState.game, null);
+        st.equal(blocks.runtime.koshienMockState.stopped, false);
+        st.end();
+    });
+
+    t.test('loading another project (RUNTIME_DISPOSED) drops the stopped game (#4042)', (st) => {
+        const handlers = {};
+        const runtime = createMockRuntime({ rival: 'stop' });
+        runtime.on = (event, handler) => {
+            handlers[event] = handler;
+        };
+        const blocks = new KoshienBlocks(runtime);
+        connectDefault(blocks);
+        blocks.turnOver({});
+        handlers.PROJECT_STOP_ALL();
+        st.ok(runtime.koshienMockState.game, 'kept after the stop');
+        handlers.RUNTIME_DISPOSED();
+        st.equal(runtime.koshienMockState.game, null, 'gone with the old project');
         st.end();
     });
 
@@ -453,6 +706,7 @@ test('Koshien Blocks', (t) => {
         new KoshienBlocks(runtime);
         st.ok(events.includes('PROJECT_START'));
         st.ok(events.includes('PROJECT_STOP_ALL'));
+        st.ok(events.includes('RUNTIME_DISPOSED'));
         // The Japanese tab starts the game over after making the blocks again.
         st.ok(events.includes('KOSHIEN_RESTART_GAME'));
         st.end();
@@ -496,7 +750,7 @@ test('Koshien Blocks', (t) => {
             slept = true;
             return Promise.resolve();
         };
-        st.equal(blocks.turnOver({}), null, 'returns no delay promise');
+        st.type(blocks.turnOver({}), 'undefined', 'returns no delay promise');
         st.notOk(slept, 'does not sleep');
         st.end();
     });
@@ -527,9 +781,69 @@ test('Koshien Blocks', (t) => {
         };
         // Simulate the game having ended: no next turn, so no sleep.
         blocks._client._session._over = true;
-        st.equal(blocks.turnOver({}), null, 'returns no delay promise when over');
+        st.type(blocks.turnOver({}), 'undefined', 'returns no delay promise when over');
         st.notOk(slept, 'does not sleep after the game ends');
         st.end();
+    });
+
+    // A command block that returns a value shows it in a bubble when it is
+    // clicked: turn over used to show "null" (#4733).
+    const playToGoal = (blocks) => {
+        connectDefault(blocks);
+        const pawn = blocks._client._session._pawn(1);
+        pawn.x = 8;
+        pawn.y = 8;
+        blocks.moveTo({ POSITION: '8:9' });
+        blocks.turnOver({});
+    };
+    const playToTimeUp = (blocks) => {
+        connectDefault(blocks);
+        for (let i = 0; i < 60 && !blocks.runtime.koshienMockState.game.over; i++) {
+            blocks.turnOver({});
+        }
+    };
+    const situations = {
+        'before connecting': () => {},
+        'during the game': connectDefault,
+        'with no actions left in the turn': (blocks) => {
+            connectDefault(blocks);
+            blocks.moveTo({ POSITION: '4:2' });
+            blocks.getMapArea({ POSITION: '3:2' });
+        },
+        'after the stop button': (blocks) => {
+            connectDefault(blocks);
+            blocks._handleProjectStop();
+        },
+        'after an error': (blocks) => {
+            connectDefault(blocks);
+            blocks._client.haltWithError('x');
+        },
+        'after the goal': playToGoal,
+        'after the time-up': playToTimeUp,
+    };
+    Object.keys(situations).forEach((situation) => {
+        [0, 1].forEach((turnInterval) => {
+            t.test(`command blocks report no value ${situation}, interval ${turnInterval}s (#4733)`, async (st) => {
+                const commands = new KoshienBlocks(createMockRuntime())
+                    .getInfo()
+                    .blocks.filter((b) => b.blockType === BlockType.COMMAND);
+                st.ok(commands.length >= 8, 'the command blocks are found');
+                for (const { opcode, arguments: definitions } of commands) {
+                    const blocks = new KoshienBlocks(createMockRuntime({ rival: 'stop', turnInterval }));
+                    // Resolves with nothing, like the real timer, without waiting.
+                    blocks._client._sleep = () => Promise.resolve();
+                    situations[situation](blocks);
+                    const args = {};
+                    Object.keys(definitions || {}).forEach((name) => {
+                        args[name] = definitions[name].defaultValue;
+                    });
+                    const { util } = createUtilWithVars({});
+                    const value = await blocks[opcode](args, util);
+                    st.type(value, 'undefined', `${opcode} reports no value`);
+                }
+                st.end();
+            });
+        });
     });
 
     t.end();
