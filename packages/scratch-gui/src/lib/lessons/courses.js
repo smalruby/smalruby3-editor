@@ -238,6 +238,8 @@ export const defineChallenge = (def) =>
         // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、
         // advanceOn = できたら自分で次のページへ進む操作（`autoAdvanceHints` のレッスンだけ・hint-advance.js）
+        // noPalette = パレットを使わないページ（入れてあるスクリプトを読む・直すだけ）。スクリプトエリアを指す吹き出しを、
+        // ステージをふさがないようパレットの上に出してよい（hint-targets.js の findHintClearance）
         steps: (def.steps || []).map((step) => ({
             title: null,
             target: null,
@@ -246,6 +248,7 @@ export const defineChallenge = (def) =>
             ruby: null,
             spotlight: false,
             advanceOn: null,
+            noPalette: false,
             ...step,
         })),
     });
@@ -919,6 +922,7 @@ const blocksLesson1 = defineLesson({
                 // 複製して変えたあとの、下向き矢印のかたまり
                 {
                     target: HINT_TARGETS.CODE_AREA,
+                    noPalette: true,
                     blocks: 'when_key_pressed("down arrow") do\n  self.y += -10\nend\n',
                 },
                 { target: HINT_TARGETS.STAGE },
@@ -3727,7 +3731,7 @@ const lmLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: lmCode((w) => `when_clicked do\n  ${w.make}\nend\n`) },
                 { target: HINT_TARGETS.PALETTE, blocks: lmCode(lmSayScript) },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode(lmSayScript) },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l1-make', 1),
             // 「文をつくる」を呼んでから言った（「文」をそのまま言うと、学習で最後に読んだ教科書の文になるので）
@@ -3933,7 +3937,7 @@ const lmLesson2 = defineLesson({
                 },
                 { target: HINT_TARGETS.PALETTE, blocks: lmCode(lmSpellScript) },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode(lmSpellScript) },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l2-letters', 2),
             // 押したスクリプトで、文を作ってから、くり返しの中で「(i) 番目の文字」「の長さ」を使って 2 回以上言い、
@@ -3979,7 +3983,7 @@ const lmLesson2 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: lmPairLoop(2) },
                 { target: HINT_TARGETS.PALETTE, blocks: lmPairLoop(3) },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmLearnCode('sentence') },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l2-pairs', 2),
             // 「まえ」「つぎ」が、教科書のどれか 1 つの文の組と同じ（順番は問わない）
@@ -4014,10 +4018,10 @@ const lmLesson2 = defineLesson({
                         (w) => `@${w.sentenceNo} = 1\nuntil @${w.sentenceNo} > @${w.textbook}.length\nend\n`,
                     ),
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmLearnCode('all', false) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: lmLearnCode('all', false) },
                 { target: HINT_TARGETS.PALETTE, blocks: lmLearnCode('all') },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmLearnCode('all') },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l2-learn', 2),
             // 「まえ」「つぎ」が、いまの教科書の全部の文の組と同じ（順番は問わない）
@@ -4093,7 +4097,7 @@ const lmLesson3 = defineLesson({
                 data: ['data_variable', 'data_setvariableto', 'data_itemoflist', 'data_lengthoflist'],
             },
             steps: withTitles('lm-l3-pick', [
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmCode(lmPickTestScript) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: lmCode(lmPickTestScript) },
                 { target: HINT_TARGETS.PALETTE, blocks: lmCode((w) => lmPickDef(w)) },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode((w) => lmPickDef(w)) },
                 { target: HINT_TARGETS.KEYBOARD },
@@ -4133,7 +4137,7 @@ const lmLesson3 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('join'), given: lmMakeGiven },
                 { target: HINT_TARGETS.PALETTE, blocks: lmMakeLoopCode('all'), given: lmMakeGiven },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode((w) => lmMakeDef(w)) },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l3-make', 2),
             // ロボットを押したスクリプトで、文をつくる（の中で文字をえらび、文に足した）、「。」で終わる学習した組だけの文を言った
@@ -4192,11 +4196,15 @@ const lmLesson4 = defineLesson({
                 ],
             },
             steps: withTitles('lm-l4-two', [
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmCode((w) => lmLearnDef(w, 'all', true, 2)) },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    noPalette: true,
+                    blocks: lmCode((w) => lmLearnDef(w, 'all', true, 2)),
+                },
                 { target: HINT_TARGETS.PALETTE, blocks: lmContextLoopCode(2, 'if'), given: lmContextGiven },
                 { target: HINT_TARGETS.PALETTE, blocks: lmContextLoopCode(2, 'all'), given: lmContextGiven },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode((w) => lmContextDef(w, 2)) },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l4-two', 2),
             // 旗で「学習する」（の中で「文脈を作る」）を動かし、「まえ」「つぎ」が教科書の全部の文の、前の 2 文字の組になった
@@ -4229,13 +4237,13 @@ const lmLesson4 = defineLesson({
             },
             steps: withTitles('lm-l4-span', [
                 { target: HINT_TARGETS.PALETTE, blocks: lmCode((w) => lmContextDef(w, 'span')) },
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmSpanFlagScript(3) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: lmSpanFlagScript(3) },
                 {
                     kind: RUBY_STEP_KIND,
                     target: HINT_TARGETS.RUBY_TAB,
                     blocks: lmCode((w) => lmContextDef(w, 'span')),
                 },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l4-span', 2),
             // 「見る長さ」を 2 から変え（1 か 3）、「まえ」「つぎ」がその長さの組になった（「文脈を作る」が 2 のままなら合わない）
@@ -4276,7 +4284,7 @@ const lmLesson4 = defineLesson({
                     target: HINT_TARGETS.RUBY_TAB,
                     blocks: lmCode((w) => lmMakeDef(w, 'all', 'answer')),
                 },
-                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('lm-l4-continue', 2),
             // ロボットを押したスクリプトで、聞いて待ってから「文をつくる」を動かし（その中で「答え」を使い）、入力した書き出しで
@@ -4376,7 +4384,7 @@ const lmLesson5 = defineLesson({
                 data: LM_L5_DATA,
             },
             steps: withTitles('lm-l5-measure', [
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmCode(lmMeasureScript(false)) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: lmCode(lmMeasureScript(false)) },
                 { target: HINT_TARGETS.PALETTE, blocks: lmCode(lmCountIf) },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode(lmMeasureScript()) },
                 { target: HINT_TARGETS.KEYBOARD },
@@ -4411,7 +4419,7 @@ const lmLesson5 = defineLesson({
                 data: [...LM_L5_DATA, 'data_addtolist'],
             },
             steps: withTitles('lm-l5-reply', [
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmCode(lmQuestionScript(false)) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: lmCode(lmQuestionScript(false)) },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: lmCode((w) => `@${w.textbook}.push(${lmQuestionReply(w)})\n${w.learn}\n`),
@@ -4452,8 +4460,8 @@ const lmLesson5 = defineLesson({
             task: challengeMessage('lm-l5-mine', 'task'),
             setup: lmSetup(LM_L5_ALL_SCRIPTS, [], LM_L5),
             steps: withTitles('lm-l5-mine', [
-                { target: HINT_TARGETS.CODE_AREA },
-                { target: HINT_TARGETS.CODE_AREA, blocks: lmSpanFlagScript(3) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: lmSpanFlagScript(3) },
                 { kind: RUBY_STEP_KIND, target: HINT_TARGETS.RUBY_TAB, blocks: lmCode(lmOpeningScript) },
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -5536,7 +5544,7 @@ const ctrlLesson5 = defineLesson({
             },
             steps: withDiagramFirst('ctrl-l5-slow-car', [
                 // 最初から入っているプログラム（土台）をそのまま描く（帽子のブロックをどこかのヒントに描く決まり）
-                { target: HINT_TARGETS.CODE_AREA, blocks: CTRL_L5_CAR_BASE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: CTRL_L5_CAR_BASE },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: 'if studuino.sensor_value(:ir_a4) > 300\nelse\nend\nstuduino.action(:forward)\n',
@@ -5587,7 +5595,7 @@ const ctrlLesson5 = defineLesson({
             steps: withDiagramFirst('ctrl-l5-doorbell', [
                 connectStep(),
                 // 最初から入っている受け取る側のプログラム（帽子のブロックをどこかのヒントに描く決まり）
-                { target: HINT_TARGETS.CODE_AREA, blocks: ctrlL5Code(ctrlL5Receiver) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: ctrlL5Code(ctrlL5Receiver) },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: ctrlL5Code(ctrlL5Sender),
@@ -5676,7 +5684,7 @@ const polygonLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n', spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PEN.concat('end\n') },
                 { target: HINT_TARGETS.PALETTE, blocks: POLYGON_TRIANGLE_60 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_TRIANGLE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: POLYGON_TRIANGLE },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('polygon-l1-triangle', 2),
@@ -5766,7 +5774,7 @@ const polygonLesson1 = defineLesson({
             allowedBlocks: { ...POLYGON_EVENT, ...POLYGON_REPEAT, ...POLYGON_PEN_BLOCKS, ...polygonMotion(72) },
             steps: withTitles('polygon-l1-star', [
                 { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PENTAGON, spotlight: true },
-                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_STAR },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: POLYGON_STAR },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('polygon-l1-star', 2),
@@ -5793,7 +5801,7 @@ const polygonLesson1 = defineLesson({
                     blocks: polygonCode(polygonRepeat(12, 30, polygonAngle(12))),
                     spotlight: true,
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_CIRCLE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: POLYGON_CIRCLE },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('polygon-l1-circle', 2),
@@ -5887,7 +5895,7 @@ const mbitLesson1 = defineLesson({
             allowedBlocks: { event: ['event_whenflagclicked'], [MBIT_EXTENSION]: [MBIT_MATRIX] },
             steps: withTitles('mbit-l1-draw', [
                 { target: HINT_TARGETS.PALETTE, blocks: MBIT_HEART_CODE, spotlight: true },
-                { target: HINT_TARGETS.CODE_AREA, blocks: MBIT_SMILE_CODE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: MBIT_SMILE_CODE },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('mbit-l1-draw', 2),
@@ -6680,7 +6688,7 @@ const catchLesson1 = defineLesson({
                 motion: ['motion_gotoxy', { opcode: 'motion_changexby', inputs: { DX: 10 } }],
             },
             steps: withTitles('catch-l1-bowl', [
-                { target: HINT_TARGETS.CODE_AREA, blocks: CATCH_BOWL_START, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: CATCH_BOWL_START, spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("right arrow") do\nend\n' },
                 { target: HINT_TARGETS.PALETTE, blocks: CATCH_BOWL_RIGHT },
                 {

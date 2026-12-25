@@ -7,12 +7,18 @@ import { LessonHint } from '../../../src/containers/lesson-hint.jsx';
 import analytics from '../../../src/lib/analytics';
 import { challengeCodeFor, defineChallenge, findChallenge, localizeCode } from '../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../src/lib/lessons/hint-blocks';
+import { findHintClearance } from '../../../src/lib/lessons/hint-targets';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
 jest.mock('../../../src/lib/lessons/hint-blocks', () => ({
     rubyToBlocksXml: jest.fn(() => Promise.resolve({ xml: '<xml><block type="x"></block></xml>', errors: [] })),
 }));
+
+jest.mock('../../../src/lib/lessons/hint-targets', () => {
+    const actual = jest.requireActual('../../../src/lib/lessons/hint-targets');
+    return { ...actual, findHintClearance: jest.fn(actual.findHintClearance) };
+});
 
 const applied = [];
 jest.mock('../../../src/lib/ruby-to-blocks-converter', () => ({
@@ -77,6 +83,20 @@ const renderContainer = (props, locale = 'en') =>
     );
 
 const flush = () => act(() => Promise.resolve());
+
+describe('the mark of a hint page that does not use the palette (#4896)', () => {
+    test.each([
+        ['with the mark', 0, true],
+        ['without the mark', 1, false],
+    ])('%s, the placement is told so', async (name, index, noPalette) => {
+        const current = findChallenge('lm-l3-pick');
+        findHintClearance.mockClear();
+        renderContainer({ ...baseProps(), current, hint: hintFor(index, { step: current.challenge.steps[index] }) });
+        await flush();
+        expect(findHintClearance.mock.calls.length).toBeGreaterThan(0);
+        findHintClearance.mock.calls.forEach((args) => expect(args[3]).toBe(noPalette));
+    });
+});
 
 // 「正解のプログラムを確認する」→ 確認の「はい」（いまの「プログラムを入れる」と同じ動き）
 const insertWithConfirm = (getByTestId) => {

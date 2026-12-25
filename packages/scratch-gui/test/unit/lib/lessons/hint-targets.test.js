@@ -11,7 +11,7 @@ import {
     findHintAvoidRects,
     findHintFocusElement,
     findHintFocusRect,
-    findHintStageClearance,
+    findHintClearance,
     findHintTargetRect,
     findRubyLineAtPoint,
     findRubyLineRowRect,
@@ -23,6 +23,7 @@ import {
     scrollRubyEditorBy,
     stageBoundsToRect,
 } from '../../../../src/lib/lessons/hint-targets';
+import ja from '../../../../src/locales/ja';
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 
@@ -36,7 +37,58 @@ const addEl = (className, r, attrs = {}) => {
     return el;
 };
 
+// 全コースのヒントのページ（`where` は「チャレンジ id とページの番号」）
+const allSteps = () =>
+    COURSES.flatMap((course) =>
+        course.lessons.flatMap((lesson) =>
+            lesson.challenges.flatMap((challenge) =>
+                challenge.steps.map((step, i) => ({ step, courseId: course.id, where: `${challenge.id} ${i + 1}` })),
+            ),
+        ),
+    );
+
 describe('hint targets: data', () => {
+    test('noPalette marks the pages that explain or edit only the scripts already there (#4896)', () => {
+        const marked = allSteps().filter(({ step }) => step.noPalette);
+        expect(marked.map(({ where }) => where).sort()).toEqual(
+            [
+                'blocks-l1-arrow-move 3',
+                'catch-l1-bowl 1',
+                'ctrl-l5-doorbell 3',
+                'ctrl-l5-slow-car 2',
+                'lm-l2-learn 2',
+                'lm-l3-pick 1',
+                'lm-l4-span 2',
+                'lm-l4-two 1',
+                'lm-l5-measure 1',
+                'lm-l5-mine 1',
+                'lm-l5-mine 2',
+                'lm-l5-reply 1',
+                'mbit-l1-draw 2',
+                'polygon-l1-circle 2',
+                'polygon-l1-star 2',
+                'polygon-l1-triangle 4',
+            ].sort(),
+        );
+        // 印を見るのは、スクリプトエリアの全体を指すページだけ（findHintClearance）
+        marked.forEach(({ step }) => {
+            expect(step.target).toBe(HINT_TARGETS.CODE_AREA);
+            expect(step.focus).toBeNull();
+        });
+    });
+
+    test('a page that asks to press the robot points at the stage, not at the flag (#4896)', () => {
+        const pages = allSteps().filter(
+            ({ step, courseId }) =>
+                courseId === 'kotoba-yosou-ai' &&
+                [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE].includes(step.target) &&
+                /ロボットを(何回か)?押/.test(ja[step.title.id]),
+        );
+        expect(pages.length).toBeGreaterThanOrEqual(12);
+        const atTheFlag = pages.filter(({ step }) => step.target !== HINT_TARGETS.STAGE);
+        expect(atTheFlag.map(({ where }) => where)).toEqual([]);
+    });
+
     test('every hint target in the courses is a known target', () => {
         COURSES.forEach((course) =>
             course.lessons.forEach((lesson) =>
@@ -726,6 +778,37 @@ describe('computeHintPlacement: a hint for the code area does not hide the stage
         });
     });
 
+    // キャッチゲームの「得点をつけよう」のヒント 3（1024x768）。スクリプトの左に吹き出しがちょうど入る
+    test('a page that may use the palette goes off the palette, even over the stage (#4896)', () => {
+        const palette = rect(1, 117, 313, 769);
+        const scripts = [rect(367, 287, 592, 639)];
+        const balloon = { width: 352, height: 575 };
+        const args = {
+            target: rect(313, 117, 647, 769),
+            balloon,
+            viewport: { width: 1024, height: 768, top: 80 },
+            sides,
+            avoid: scripts,
+        };
+        expect(computeHintPlacement(args).left).toBe(8);
+        const box = boxOf(computeHintPlacement({ ...args, clearance: { palette } }), balloon);
+        expect(overlaps(box, palette)).toBe(false);
+        expect(overlaps(box, scripts[0])).toBe(false);
+    });
+
+    test('when nothing is off the palette, the balloon goes where it went before (#4896)', () => {
+        const args = {
+            target: rect(313, 117, 647, 769),
+            balloon: { width: 352, height: 575 },
+            viewport: { width: 700, height: 768, top: 80 },
+            sides,
+            avoid: [rect(367, 287, 592, 639)],
+        };
+        const before = computeHintPlacement(args);
+        expect(before.left).toBe(8);
+        expect(computeHintPlacement({ ...args, clearance: { palette: rect(1, 117, 313, 769) } })).toEqual(before);
+    });
+
     test('a panel is never covered, not even its edge', () => {
         const scripts = [rect(343, 111, 892, 432), rect(343, 554, 779, 875)];
         const balloon = { width: 352, height: 558 };
@@ -734,7 +817,7 @@ describe('computeHintPlacement: a hint for the code area does not hide the stage
     });
 });
 
-describe('findHintStageClearance', () => {
+describe('findHintClearance', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
         addEl('stage_stage-wrapper_abc', rect(930, 124, 1292, 396));
@@ -742,28 +825,36 @@ describe('findHintStageClearance', () => {
         addEl('stop-all_stop-all_abc', rect(966, 86, 998, 118));
     });
 
-    test('a hint for the code area keeps the stage, the flag and the stop button clear', () => {
-        expect(findHintStageClearance(document, HINT_TARGETS.CODE_AREA)).toEqual({
+    test('a marked page (noPalette) for the code area keeps the stage, the flag and the stop button clear', () => {
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toEqual({
             stage: rect(930, 86, 1292, 396),
             scripts: [],
             panels: [],
         });
     });
 
+    test('a page without the mark may use the palette, so it keeps the palette clear, not the stage (#4896)', () => {
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toBeNull();
+        const blocks = addEl('blocks_blocks_abc', rect(0, 86, 922, 800));
+        blocks.appendChild(addEl('blocklyToolbox', rect(1, 117, 62, 716)));
+        blocks.appendChild(addEl('blocklyFlyout', rect(62, 117, 313, 769)));
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toEqual({ palette: rect(1, 117, 313, 769) });
+    });
+
     test('other targets (the flag has the balloon over the stage) are placed as before', () => {
         [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE, HINT_TARGETS.PALETTE, null].forEach((target) =>
-            expect(findHintStageClearance(document, target)).toBeNull(),
+            expect(findHintClearance(document, target, null, true)).toBeNull(),
         );
     });
 
     test('pointing at one block in the code area is placed as before', () => {
         const focus = { kind: HINT_FOCUS.CODE_BLOCK, opcode: 'motion_movesteps' };
-        expect(findHintStageClearance(document, HINT_TARGETS.CODE_AREA, focus)).toBeNull();
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, focus, true)).toBeNull();
     });
 
     test('without the stage on the screen there is nothing to keep clear', () => {
         document.body.innerHTML = '';
-        expect(findHintStageClearance(document, HINT_TARGETS.CODE_AREA)).toBeNull();
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toBeNull();
     });
 });
 

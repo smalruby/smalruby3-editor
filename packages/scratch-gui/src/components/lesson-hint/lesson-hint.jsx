@@ -24,8 +24,8 @@ import {
     clampHintPosition,
     computeHintPlacement,
     findHintAvoidRects,
+    findHintClearance,
     findHintFocusRect,
-    findHintStageClearance,
     findHintTargetRect,
     focusSides,
     hintRing,
@@ -142,12 +142,13 @@ const sameRect = (a, b) =>
  * するので、resize のほかに短い間隔でも測り直す（変わったときだけ state を更新する）。
  * @param {?string} target - 指す場所。
  * @param {?object} focus - 場所の中の指す 1 つのもの（見つからなければ target を指す）。
+ * @param {boolean} noPalette - パレットを使わないページか（ステージをふさがないよう、パレットの上に出してよい）。
  * @param {?object} vm - VM（ステージのスプライトの位置を求める）。
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, placement: ?object, remeasure: Function}} 測った結果。
  */
-const useHintPlacement = (target, focus, vm, balloonRef, deps) => {
+const useHintPlacement = (target, focus, noPalette, vm, balloonRef, deps) => {
     const [state, setState] = useState({ targetRect: null, placement: null });
     const measure = useCallback(() => {
         const el = balloonRef.current;
@@ -170,7 +171,7 @@ const useHintPlacement = (target, focus, vm, balloonRef, deps) => {
             viewport: viewportSize(),
             sides: focusRect ? focusSides(focus) : preferredSides(target),
             avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
-            clearance: findHintStageClearance(document, target, focusRect ? focus : null),
+            clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
         });
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
@@ -182,7 +183,7 @@ const useHintPlacement = (target, focus, vm, balloonRef, deps) => {
                 ? prev
                 : { targetRect, placement },
         );
-    }, [target, focus, vm, balloonRef]);
+    }, [target, focus, noPalette, vm, balloonRef]);
 
     useLayoutEffect(measure, [measure, ...deps]);
     useEffect(() => {
@@ -320,6 +321,7 @@ const LessonHint = ({
     onFinish,
     onInsertCode,
     onNext,
+    noPalette = false,
     note = null,
     onPrev,
     ruby = null,
@@ -338,7 +340,7 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, placement } = useHintPlacement(target, focus, vm, balloonRef, [
+    const { targetRect, placement } = useHintPlacement(target, focus, noPalette, vm, balloonRef, [
         index,
         blocksXml,
         renderedTick,
@@ -657,6 +659,8 @@ LessonHint.propTypes = {
     }),
     lastResort: PropTypes.bool,
     mediaPath: PropTypes.string,
+    // パレットを使わないページか（`steps[].noPalette`。ステージをふさがないよう、パレットの上に出してよい）
+    noPalette: PropTypes.bool,
     // 文言の下に添える一言（message descriptor）。読んで作るチャレンジの 1 ページ目の「答えは最後のページ」など
     note: PropTypes.object,
     // ヘッダーの「－」で小さくする（reducers/lesson-mode.js の hideHint）

@@ -87,6 +87,50 @@ describe('LessonHint', () => {
         expect(balloon.getAttribute('data-target')).toBe('palette');
     });
 
+    describe('a hint for the code area with a long script (#4896)', () => {
+        // 1300x800 の 1-4 / 3-2（ひらがな）の並び: 左からパレット・スクリプト・ステージ
+        const place = (props) => {
+            window.innerWidth = 1300;
+            window.innerHeight = 800;
+            addTarget('blocks_blocks_x', { left: 0, top: 86, right: 922, bottom: 800 }).innerHTML =
+                '<svg class="blocklySvg"><g class="blocklyFlyout"></g><g class="blocklyWorkspace">' +
+                '<g class="blocklyBlockCanvas"><g class="blocklyBlock"></g></g></g></svg>';
+            const setRect = (selector, r) => {
+                document.querySelector(selector).getBoundingClientRect = () => ({
+                    ...r,
+                    width: r.right - r.left,
+                    height: r.bottom - r.top,
+                });
+            };
+            setRect('.blocklySvg', { left: 0, top: 117, right: 922, bottom: 768 });
+            setRect('.blocklyFlyout', { left: 60, top: 117, right: 313, bottom: 768 });
+            setRect('.blocklyBlock', { left: 325, top: 109, right: 910, bottom: 760 });
+            addTarget('stage_stage-wrapper_x', { left: 930, top: 86, right: 1292, bottom: 396 });
+            const size = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                return this.getAttribute('data-testid') === 'lesson-hint'
+                    ? { left: 0, top: 0, right: 352, bottom: 378, width: 352, height: 378 }
+                    : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+            });
+            const { getByTestId } = renderHint({ target: HINT_TARGETS.CODE_AREA, ...props });
+            const left = parseFloat(getByTestId('lesson-hint').style.left);
+            size.mockRestore();
+            return left;
+        };
+        const { innerWidth, innerHeight } = window;
+        afterEach(() => {
+            window.innerWidth = innerWidth;
+            window.innerHeight = innerHeight;
+        });
+
+        test('a page without the mark leaves the palette in sight', () => {
+            expect(place({})).toBeGreaterThanOrEqual(313);
+        });
+
+        test('a page with the mark (noPalette) goes to the left edge, off the stage', () => {
+            expect(place({ noPalette: true })).toBe(8);
+        });
+    });
+
     test('shows the text between ** emphasized, without the marks', () => {
         const emphasized = { id: 'test.emphasis', defaultMessage: 'まず**シマラビをえらびなおして**、置こう。' };
         const { getByTestId } = renderHint({ title: emphasized }, { locale: 'ja', messages: {} });
