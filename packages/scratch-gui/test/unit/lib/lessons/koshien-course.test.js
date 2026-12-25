@@ -78,7 +78,7 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
     });
 
     test('every challenge starts the practice game as player1, with the map and the rival of its lesson (#3327)', () => {
-        // 1〜6 はそうげん・相手 AI は停止。7〜11 は、学ぶことが結果に出るマップと相手 AI
+        // 1〜6 はそうげん・相手の AI は停止。7〜11 は、学ぶことが結果に出るマップと相手の AI
         const expected = {
             'koshien-l7-nearest': ['meadow', 'stop'],
             'koshien-l8-avoid': ['maze', 'stop'],

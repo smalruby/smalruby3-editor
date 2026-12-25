@@ -7555,11 +7555,11 @@ const ruby5Lesson2 = defineLesson({
 
 // コース「スモウルビー甲子園にちょうせん」（ブロック・#2714 の前半・#3326）。公式のマニュアルの流れ（決まった道を歩く →
 // 調べてゴールへ）に合わせ、甲子園の練習ゲーム（シミュレーター）で 1 ターンずつ確かめながら進める。判定は練習ゲームの状態
-// （`koshien` の goal）で見て、ブロックの並びは決めつけない。チャレンジの準備で練習設定（マップ・相手 AI・ターン間隔）を入れる。
+// （`koshien` の goal）で見て、ブロックの並びは決めつけない。チャレンジの準備で練習設定（マップ・相手の AI・ターン間隔）を入れる。
 // 練習マップ「そうげん」の player1 は 3:2 から始まり、ゴールは 8:9（最短 12 歩。docs/extension-koshien/README.md の「練習マップ」）
 const KOSHIEN_PLAYER = 'player1';
 const KOSHIEN_CONNECT = Object.freeze({ hat: 'koshien_connectGame' });
-// 入門: そうげん・自分は player1・相手 AI は止めておく（自分の動きだけを見る）・ターン間隔は 1 秒（目で追える）
+// 入門: そうげん・自分は player1・相手の AI は止めておく（自分の動きだけを見る）・ターン間隔は 1 秒（目で追える）
 const KOSHIEN_INTRO = Object.freeze({ koshien: { mapId: 'meadow', side: 1, rival: 'stop', turnInterval: 1 } });
 const koshienConnect = (body = '') =>
     `koshien.when_connect_game(name: "${KOSHIEN_PLAYER}") do\n${indent(body, 1)}end\n`;
@@ -7976,13 +7976,13 @@ const koshienLesson6 = defineLesson({
     ],
 });
 
-// レッスン 7〜11 の練習設定（#3327）。マップと相手 AI は、そのレッスンで学ぶことが練習ゲームの結果に出るものを選ぶ
+// レッスン 7〜11 の練習設定（#3327）。マップと相手の AI は、そのレッスンで学ぶことが練習ゲームの結果に出るものを選ぶ
 // （test/unit/lib/lessons/koshien-course.test.js で、答えと同じ動きを練習ゲームで動かして確かめている）。
 // 7 そうげん: 近いアイテムを取ると、取らないとき（レッスン 6 の作り）より点が多い
 // 8 めいろ: ゴールまでの最短経路の上に減点アイテム（B）がある
 // 9 くら: アイテムを取り続けると 49 ターン目にやっとゴール（時間切れの 1 つ手前）。ターンを数えて切りかえる
-// 10 すいろ・相手 AI「アイテム優先」: 相手がアイテムを取るので、自分のマップにアイテムが残って見える。水たまりもある
-// 11 めいろ・相手 AI「アイテム優先」: まとめ
+// 10 すいろ・相手の AI「アイテム優先」: 相手がアイテムを取るので、自分のマップにアイテムが残って見える。水たまりもある
+// 11 めいろ・相手の AI「アイテム優先」: まとめ
 const koshienPractice = (mapId, rival = 'stop') =>
     Object.freeze({ koshien: { mapId, side: 1, rival, turnInterval: 1 } });
 const KOSHIEN_ITEM_TURNS = 20;
@@ -8514,7 +8514,7 @@ const koshienRubyLesson6 = defineLesson({
     ],
 });
 
-// レッスン 7〜11 は、ブロックのコースと同じマップと相手 AI（学ぶことが練習ゲームの結果に出るもの）
+// レッスン 7〜11 は、ブロックのコースと同じマップと相手の AI（学ぶことが練習ゲームの結果に出るもの）
 const koshienRubyLesson7 = defineLesson({
     id: 'koshien-ruby-l7',
     challenges: [
