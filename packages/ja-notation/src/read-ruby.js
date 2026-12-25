@@ -1399,8 +1399,11 @@ class RubyReader {
             // positional arguments would leave the keywords out of the Japanese.
             const table = this.keywordCalls[name];
             const read = table ? table({ ...call, ...call.keywordArgs }, this.helpers()) : null;
-            // An assignment is a statement: only the call that is the statement itself is one.
-            if (read && (read.type !== 'Assign' || node === this.statementNode)) return { ...read, ...where };
+            // An assignment is a statement: only the call that is the statement itself is one. A
+            // call kept as Ruby (`helpers.keep`) stands for such an assignment, so in an expression
+            // the call itself is told too.
+            const isStatement = read && (read.type === 'Assign' || read.type === 'RubyCode');
+            if (read && (!isStatement || node === this.statementNode)) return { ...read, ...where };
         }
         if (call.block || !args) {
             if (!this.isKnownCall(call)) this.failCall(call);
@@ -1568,7 +1571,9 @@ const nameCounters = (program, counterLoops, reservedNames = []) => {
  *   `args` the arguments before the keywords and `keywords` `{keyword: node}`.
  *   A call with keyword arguments is read only here (`calls` is not asked). The reading of a
  *   call that is a statement by itself may be an assignment (`helpers.assign(target, value)`:
- *   `collect(a, into: x)` → `x = 集める(a)`); in an expression, such a reading is not taken.
+ *   `collect(a, into: x)` → `x = 集める(a)`), or the Ruby kept as it is when only its arguments
+ *   are the reason (`helpers.keep(call.node)`, which tells no error: read the arguments first
+ *   with `helpers.expression`); in an expression, such a reading is not taken.
  * @param {object} [options.blockCalls] - `{method: (call, helpers) => ?JaAST}`: a call with
  *   a block with no parameter (`start(name: x) do ... end`), a statement of the program (not
  *   inside another), that the Japanese writes as the call alone (`始める(x)`) with the

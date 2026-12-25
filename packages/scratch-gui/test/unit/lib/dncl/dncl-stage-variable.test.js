@@ -57,6 +57,12 @@ describe('Ruby → DNCL: the variables of the stage (issue #1706)', () => {
         expect(rubyToDncl(ruby).errors.map((e) => e.name)).toEqual(['$a', 'x_position']);
     });
 
+    test('a koshien command used as a value is told too: the Japanese has it only as a statement', () => {
+        const names = (ruby) => rubyToDncl(ruby).errors.map((e) => e.name);
+        expect(names('@b = koshien.calc_route(result: @a)')).toEqual(['koshien', 'calc_route']);
+        expect(names('@b = koshien.calc_route(result: $a)')).toEqual(['koshien', 'calc_route', '$a']);
+    });
+
     test('a command the Japanese does not have is told before the variable of the stage', () => {
         expect(rubyToDncl('move($a)').errors.map((e) => e.name)).toEqual(['move', '$a']);
         expect(rubyToDncl('koshien.calc_route(result: $a, other: 1)').errors.map((e) => e.name)).toEqual([

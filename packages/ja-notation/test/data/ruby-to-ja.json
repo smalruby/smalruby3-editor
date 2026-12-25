@@ -430,6 +430,28 @@
             ]
         },
         {
+            "title": "a call the table keeps as Ruby is told in an expression, where the Japanese does not have it (Issue #5019)",
+            "table": "results",
+            "ruby": "y = collect(1, into: $x)",
+            "ja": "y = collect(1, into: $x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「collect」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 4,
+                    "name": "collect"
+                },
+                {
+                    "code": "stage-variable",
+                    "message": "ステージの変数（$x）は日本語では書けません",
+                    "line": 1,
+                    "column": 21,
+                    "name": "$x"
+                }
+            ]
+        },
+        {
             "title": "the comments inside a call the table keeps as Ruby are written once (Issue #5019)",
             "table": "results",
             "ruby": "collect(\n  # own\n  1, # one\n  into: $x\n) # end\na = 1",

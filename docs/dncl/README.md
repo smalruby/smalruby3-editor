@@ -358,7 +358,7 @@ prism の解析の関数は外から受けとり（`rubyToJa(source, { parse, ..
 - 誤りは、**本当の理由だけ**を名指しする。日本語で書ける繰り返し（`loop`・`n.times`）に続くメソッドが書けないとき
   （`loop.with_screen_refresh do`・`3.times.with_screen_refresh do`）は、そのメソッドだけを伝え、`loop`・`times` は伝えない。
   結果をステージのリストに入れる甲子園の命令（`koshien.calc_route(result: $a)`・`locate_objects`）は、命令は日本語にあるので `stage-variable` だけを伝える。
-  命令そのものが無いとき（`move($a)`）は、命令とステージの変数の両方を伝える。
+  命令そのものが無いとき（`move($a)`）と、結果をリストに入れる命令を値として使ったとき（`@b = koshien.calc_route(result: $a)`）は、命令とステージの変数の両方を伝える。
 - 誤り: 日本語モードに無い命令（`unknown-command`。`(` の付いた名前、括弧の無いメソッド、受け手のあるメソッド、`xxx do` の `xxx`、`break` / `next` / `redo` / `retry`）、
   数の書き方（`bad-number`）、後判定の繰り返し（`post-test-loop`。`begin` と `end while` の行）、日本語に無い書き方（`no-ja-form`。上の `RubyCode`）、ステージの変数（`stage-variable`）、Ruby の文法の誤り（`ruby-syntax`）。行と列は Ruby の行。
   命令と取らないのは、表にある呼び出し、プログラムで `def` した名前、`dncl-keywords.js` の `RUBY_LITERALS`（`answer` / `ask` など）。ローカル変数は prism が変数と分かるので取らない。
