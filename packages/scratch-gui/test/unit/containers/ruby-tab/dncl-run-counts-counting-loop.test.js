@@ -46,6 +46,15 @@ const SAMPLE_G = [
     '    x = x + i',
     '表示する(x)',
 ].join('\n');
+// Sample J: loops one after another.
+const TWO_LOOPS = [
+    's = 0',
+    'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
+    '    s = s + i',
+    'k を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+    '    s = s + k',
+    '表示する(s)',
+];
 
 const badgesOf = (counts) => counts.map((count, index) => ({ line: index + 1, count }));
 const LABEL_TEXTS = { start: 'はじめ', end: 'おわり' };
@@ -157,15 +166,6 @@ describe('the step of a counting loop runs as the header line of the loop', () =
 
 // A right prediction has no cell that differs, so the learner reads 「全部合いました」.
 describe('loops one after another have the rows of the run in the table to predict', () => {
-    const TWO_LOOPS = [
-        's = 0',
-        'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
-        '    s = s + i',
-        'k を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
-        '    s = s + k',
-        '表示する(s)',
-    ];
-
     test('two loops with numbers: the times round of the second one follow the first', async () => {
         const { table } = await runJapanese(TWO_LOOPS.join('\n'));
         const rows = ['はじめ', '1', '2', '3', '1', '2', 'おわり'];
@@ -249,17 +249,15 @@ describe('loops one after another have the rows of the run in the table to predi
 // The learner reads the two tables side by side, so the 2nd column is the same variable in both.
 describe('the trace table of the run has its columns in the order of the table to predict', () => {
     const namesOf = ({ columns }) => columns.map((c) => c.name || c.kind);
-    const program = (...lines) => lines.join('\n');
-    const LOOP_K = ['k を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '    s = s + k'];
 
     test('a loop that sets its loop variable, written again by the run as a loop on a condition', async () => {
-        const ja = program(
+        const ja = [
             's = 0',
             'i を 1 から 4 まで 1 ずつ増やしながら繰り返す:',
             '    s = s + i',
             '    i = i + 1',
             '表示する(s)',
-        );
+        ].join('\n');
         const { table } = await runJapanese(ja);
         const shape = predictionShape(ja.split('\n'));
         expect(namesOf(shape)).toEqual(['label', 'i', 's', 'output']);
@@ -278,25 +276,11 @@ describe('the trace table of the run has its columns in the order of the table t
 
     test.each([
         ['A', SAMPLE_A, ['label', 'i', 'Data', 'kosu', 'Data[i] > 3', 'output']],
-        ['B', program('x = 1', 'x = x * 2', '表示する(x)'), ['label', 'x', 'output']],
+        ['B', 'x = 1\nx = x * 2\n表示する(x)', ['label', 'x', 'output']],
         ['C', SAMPLE_C, ['label', 'i', 'j', 's', 'output']],
-        [
-            'D',
-            program('x = 0', 'x < 3 の間繰り返す:', '    もし x > 1 ならば:', '        表示する(x)', '    x = x + 1'),
-            ['label', 'x', 'x > 1', 'output'],
-        ],
+        ['D', SAMPLE_D, ['label', 'x', 'x > 1', 'output']],
         ['G', SAMPLE_G, ['label', 'i', 'x', 'output']],
-        [
-            'J',
-            program(
-                's = 0',
-                'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
-                '    s = s + i',
-                ...LOOP_K,
-                '表示する(s)',
-            ),
-            ['label', 'i', 'k', 's', 'output'],
-        ],
+        ['J', TWO_LOOPS.join('\n'), ['label', 'i', 'k', 's', 'output']],
         ['K', SAMPLE_C.replace('j を 1 から 2 まで', 'j を 1 から i まで'), ['label', 'i', 'j', 's', 'output']],
     ])(
         'sample %s',
