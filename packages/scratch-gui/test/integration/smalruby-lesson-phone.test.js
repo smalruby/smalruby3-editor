@@ -3,6 +3,7 @@
  *   - 「どこでしょう？」の問いの札が、画面の左右の端とサイドレールから 16px 以上内側に収まり、問いの文が切れない。
  *   - 課題バーの課題の文が見えて、押すと全文が開く。ボタンは、バーを横に動かせば全部見えて押せる。
  *   - 名前の札どうしが重ならず、サイドレールの下に隠れない。
+ *   - じゅんびチェックの札と「先にじゅんびチェックをする？」がサイドレールの右に収まり、最後の問いまで進められる（#4946）。
  * 文の幅は実際のレイアウトで決まるので、ブラウザで測る。
  */
 import path from 'path';
@@ -179,6 +180,41 @@ const answerQuiz = async () => {
     return answered;
 };
 
+// 部品がサイドレールの右・画面の中に収まっているか
+const measureInside = (testId) =>
+    driver.executeScript(
+        `const r = document.querySelector('[data-testid="' + arguments[0] + '"]').getBoundingClientRect();
+        const rail = document.querySelector('[data-testid="mobile-side-rail"]').getBoundingClientRect();
+        return {
+            left: r.left >= rail.right,
+            right: r.right <= window.innerWidth,
+            top: r.top >= 0,
+            bottom: r.bottom <= window.innerHeight,
+        };`,
+        testId,
+    );
+const INSIDE = { left: true, right: true, top: true, bottom: true };
+
+// 札の中を縦に動かして見せてから、ほんとうに押せる（ほかの部品にふさがれていない）ことを確かめて押す
+const tap = async (testId) => {
+    const at = await driver.executeScript(
+        `const el = document.querySelector('[data-testid="' + arguments[0] + '"]');
+        const panel = el.closest('[data-testid="lesson-readiness-check"]');
+        if (panel) {
+            const p = panel.getBoundingClientRect();
+            const b = el.getBoundingClientRect();
+            panel.scrollTop += (b.top + b.bottom) / 2 - (p.top + p.bottom) / 2;
+        }
+        const r = el.getBoundingClientRect();
+        const x = Math.round((r.left + r.right) / 2);
+        const y = Math.round((r.top + r.bottom) / 2);
+        return { x, y, seen: r.right <= window.innerWidth && el.contains(document.elementFromPoint(x, y)) };`,
+        testId,
+    );
+    expect({ testId, seen: at.seen }).toEqual({ testId, seen: true });
+    await driver.actions().move({ origin: 'viewport', x: at.x, y: at.y }).click().perform();
+};
+
 const BUTTONS = ['lesson-task-bar-hint', 'lesson-task-bar-quit', 'lesson-task-bar-end'];
 
 describe('a challenge on a phone (#4936)', () => {
@@ -239,6 +275,39 @@ describe('a challenge on a phone (#4936)', () => {
                     `return document.querySelector('[data-testid="mobile-side-rail-code"]').getAttribute('data-active');`,
                 ),
             ).toBe('true');
+        }
+    });
+
+    test.each(['ja', 'ja-Hira', 'en'])('the readiness check can be finished (%s)', async (locale) => {
+        await openEditor(locale);
+        await driver.executeScript(`window.smalruby.startChallenge('chat-l1-sequence');`);
+        await findByXpath(byTestId('lesson-readiness-offer'));
+        for (const [width, height] of SCREENS) {
+            const screen = `${width}x${height}`;
+            await setScreen(width, height);
+            await driver.sleep(300);
+            expect({ screen, ...(await measureInside('lesson-readiness-offer')) }).toEqual({ screen, ...INSIDE });
+        }
+        await tap('lesson-readiness-offer-yes');
+
+        for (const [width, height] of SCREENS) {
+            const screen = `${width}x${height}`;
+            await setScreen(width, height);
+            await driver.executeScript(`window.smalruby.startChallenge('chat-l0-readiness');`);
+            for (let index = 0; index < 4; index++) {
+                await findByXpath(`//*[@data-testid="lesson-readiness-check"][@data-index="${index}"]`);
+                await driver.sleep(300);
+                await tap('lesson-quiz-choice');
+                await findByXpath(byTestId('lesson-readiness-check-next'));
+                expect({ screen, index, ...(await measureInside('lesson-readiness-check')) }).toEqual({
+                    screen,
+                    index,
+                    ...INSIDE,
+                });
+                await tap('lesson-readiness-check-next');
+            }
+            // 最後の問いを進めると札が閉じる（「できた！」は同じチャレンジを開きなおしても 1 回だけなので、ここでは見ない）
+            await driver.wait(async () => (await count('lesson-readiness-check')) === 0, 5000);
         }
     });
 });

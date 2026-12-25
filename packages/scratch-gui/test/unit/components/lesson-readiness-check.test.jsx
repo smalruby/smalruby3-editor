@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonReadinessCheck from '../../../src/components/lesson-readiness-check/lesson-readiness-check.jsx';
@@ -81,6 +81,51 @@ describe('LessonReadinessOffer', () => {
         expect(onYes).toHaveBeenCalled();
         fireEvent.click(getByTestId('lesson-readiness-offer-skip'));
         expect(onSkip).toHaveBeenCalled();
+    });
+});
+
+describe('with the side rail of a phone (#4946)', () => {
+    const innerWidth = window.innerWidth;
+    let rail;
+
+    beforeEach(() => {
+        window.innerWidth = 375;
+        rail = document.createElement('nav');
+        rail.setAttribute('data-testid', 'mobile-side-rail');
+        rail.getBoundingClientRect = () => ({ left: 0, right: 56, top: 0, bottom: 667 });
+        document.body.appendChild(rail);
+    });
+
+    afterEach(() => {
+        rail.remove();
+        window.innerWidth = innerWidth;
+    });
+
+    const renderOffer = () =>
+        render(
+            <IntlProvider locale="en" messages={en}>
+                <LessonReadinessOffer count={4} onSkip={jest.fn()} onYes={jest.fn()} />
+            </IntlProvider>,
+        );
+
+    test.each([
+        ['lesson-readiness-check', renderCheck],
+        ['lesson-readiness-offer', renderOffer],
+    ])('%s stays right of the rail, also when the screen turns and the rail goes away', async (testId, show) => {
+        const { style } = show().getByTestId(testId);
+        expect(style.left).toBe('215.5px');
+        expect(style.width).toBe('303px');
+        // 向きを変えたとき
+        window.innerWidth = 400;
+        fireEvent(window, new Event('resize'));
+        expect(style.left).toBe('228px');
+        expect(style.width).toBe('328px');
+        await act(async () => {
+            rail.remove();
+            await Promise.resolve();
+        });
+        expect(style.left).toBe('');
+        expect(style.width).toBe('');
     });
 });
 
