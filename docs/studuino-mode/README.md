@@ -1115,6 +1115,7 @@ Content-Type: application/json
   - 逆の向き（Studuino モード → 通常モード）は、書きこみが終わるとポートを閉じるので起きない。
 - モーダルの下に、ライブラリ（GPL）のソースの入手先（アーテック社の配布元）・スモウルビーのソース・
   ［このプログラムの C++ を保存する］（Lambda が返した `source` を `studuino_program.ino` で保存）・商標の表記を出す。
+  リンクはどれも同じ青い文字リンク（[`design-system/components/links.md`](../design-system/components/links.md)）。
 - API の場所は webpack で埋めこむ `STUDUINO_COMPILE_ENDPOINT`（`.env`・GitHub Actions）。無いときは「ここでは書きこめません」。
 - data-testid: `studuino-write-modal`（本文）、`studuino-write-step-check` / `-compile` / `-write`（`data-status` に todo・doing・done・failed）、
   `studuino-write-step-number`（番号の丸）、

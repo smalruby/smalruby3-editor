@@ -137,14 +137,24 @@
     font-size: 0.75rem;
 }
 
+/* 文字リンク（docs/design-system/components/links.md）。<a> と <button> の両方に使う */
 .link {
     border: none;
     background: none;
     padding: 0;
-    color: $looks-secondary;
+    color: $color-action;
     text-decoration: underline;
     cursor: pointer;
-    font-size: inherit;
+    font: inherit;
+}
+
+.link:hover {
+    color: $color-action-dark;
+}
+
+.link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 .trademark {
