@@ -429,6 +429,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-start-others-toggle` | button | 小さなリンク「ほかの始め方」（`aria-expanded`）。ほかに始め方が無いときは描画しない |
 | `classroom-start-others` | div | 開いたときに同じ行に並ぶ残りの始め方 |
 | `classroom-start-other-{kind}` | button | 残りの始め方の小さなリンク（`kind` = `current` / `previous` / `starter` / `keep`） |
+| `classroom-replace-confirm` | div (`role="alertdialog"`) | 保存していない作品を置きかえる前の確認。始め方（参加完了・課題パネル）と「おかえりなさい」のボタンの並びの代わりに出る |
+| `classroom-replace-confirm-confirm` | button | 確認の［置きかえて開く］ |
+| `classroom-replace-confirm-cancel` | button | 確認の［やめる］（Esc も同じ。元の並びに戻る） |
 
 ### 課題パネル（生徒）
 

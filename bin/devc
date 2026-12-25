@@ -186,6 +186,12 @@ start_tunnel() { # $1: soft なら、起動しなくても止まらずに警告�
     echo "devc: トンネル: ${FORWARD_PORTS}（ホストの 127.0.0.1 → コンテナ。ログ ${TUNNEL_LOG}）"
 }
 
+# ホストの Chrome 用の MCP が動いていなければ、起動のしかたを 1 行だけ知らせる。起動の順番は問わないので、止めない。
+hint_host_playwright() { # $1: ポート（既定 8931 = tools/host-playwright-mcp.sh の既定）
+    if (exec 3<>"/dev/tcp/127.0.0.1/${1:-8931}") 2>/dev/null; then return 0; fi
+    echo "devc: ホストの Chrome を AI に使わせるときは、別の端末で tools/host-playwright-mcp.sh を起動する（あとからでよい）"
+}
+
 has_tty() { [[ -t 0 && -t 1 ]]; }
 
 # 読むだけの PAT を GH_TOKEN に入れて export する（docker exec へは -e GH_TOKEN で名前だけを渡す）。
@@ -476,8 +482,10 @@ cmd_up() {
     fi
     [[ "${REBUILD}" -eq 0 ]] || up_args+=(--remove-existing-container)
 
-    local log="${TMPDIR:-/tmp}/devc-up-${PROJECT}.log"
-    echo "devc: 確かめた。${DEVC_CLI} up（ログ ${log}）"
+    local tmp="${TMPDIR:-/tmp}"
+    local log="${tmp%/}/devc-up-${PROJECT}.log"
+    echo "devc: 確かめた。${DEVC_CLI} up（イメージを作り直すときは数分かかる）"
+    echo "devc: 進みは、別の端末で tail -f ${log}"
     if ! "${DEVC_CLI}" "${up_args[@]}" >"${log}" 2>&1; then
         tail -5 "${log}" >&2
         fail "devcontainer up が失敗した（${log}）"
@@ -495,6 +503,7 @@ cmd_up() {
         fail "確かめに外れたので ${PROJECT} を止めた（上の NG の行を見る）"
     fi
     start_tunnel
+    hint_host_playwright
     [[ -z "${ENTER}" ]] || enter_workspace "${ENTER}"
 }
 

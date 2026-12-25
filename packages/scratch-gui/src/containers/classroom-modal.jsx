@@ -200,6 +200,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         showError,
         setIsLoading,
         setPhase,
+        phase,
         // a chosen project starts the work right away (#1201)
         onStarted: handleClose,
     });
@@ -1518,6 +1519,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             onAssignmentPrevPage={studentAssignment.handleAssignmentPrevPage}
             onOpenAssignment={handleReopenAssignment}
             onChooseStarter={studentAssignment.handleChooseStarter}
+            replaceQuestion={studentAssignment.replaceQuestion}
+            onCancelReplace={studentAssignment.handleCancelReplace}
+            onConfirmReplace={studentAssignment.handleConfirmReplace}
             errorActionHandler={errorActionHandler}
             errorActionLabel={errorActionLabel}
             errorTitle={errorTitle}
