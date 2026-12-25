@@ -1707,6 +1707,8 @@ export default {
         'じっこうしたけっかです。よそうとくらべたいときは、① でよそうのひょうをつくりましょう。',
     'gui.dnclTracePrediction.runNoteRanNothing':
         'じっこうしましたが、てらしあわせるあたいがありません。プログラムをみなおして、もういちど ▶（じっこう）をおしましょう。',
+    'gui.dnclTracePrediction.runNoteInterrupted':
+        'じっこうがとちゅうでおわりました。もういちど ▶（じっこう）をおしましょう。',
     'gui.dnclTracePrediction.toCompare': 'よそうとてらしあわせる',
     'gui.dnclTracePrediction.noPrediction':
         'まだよそうがありません。さきに「よそうのひょうをつくる」をおしてかきましょう。',

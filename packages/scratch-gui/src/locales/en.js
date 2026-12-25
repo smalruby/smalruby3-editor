@@ -2321,6 +2321,7 @@ export default {
         'This is the result of the run. To compare it with a prediction, make the table to predict in ①.',
     'gui.dnclTracePrediction.runNoteRanNothing':
         'The program ran, but there is no value to compare. Look at the program again, and press ▶ Run.',
+    'gui.dnclTracePrediction.runNoteInterrupted': 'The run stopped partway. Press ▶ Run again.',
     'gui.dnclTracePrediction.toCompare': 'Compare with my prediction',
     'gui.dnclTracePrediction.noPrediction': 'There is no prediction yet. Make the table to predict first.',
     'gui.dnclTracePrediction.notRunYet': 'Run the program first, then compare.',

@@ -156,6 +156,12 @@ const messages = defineMessages({
         description:
             'Text of the step to run after a run that changed and showed nothing, when there is a table to predict',
     },
+    runNoteInterrupted: {
+        id: 'gui.dnclTracePrediction.runNoteInterrupted',
+        defaultMessage: 'The run stopped partway. Press ▶ Run again.',
+        description:
+            'Text of the step to run after a run that did not go on to the end, because the Japanese tab was left meanwhile',
+    },
     toCompare: {
         id: 'gui.dnclTracePrediction.toCompare',
         defaultMessage: 'Compare with my prediction',
@@ -265,7 +271,7 @@ const isFilled = (prediction) =>
  * predict it does not tell of comparing.
  * @param {object} state - The state of the panel.
  * @param {boolean} state.hasPrediction - Whether a table to predict was made.
- * @param {?object} state.trace - The trace table of the run (`{table, stale, running}`).
+ * @param {?object} state.trace - The trace table of the run (`{table, stale, running, interrupted}`).
  * @param {boolean} state.stepping - Whether the program waits after a line.
  * @param {boolean} state.asking - Whether a program waits for an input.
  * @returns {object} The message.
@@ -278,6 +284,8 @@ const runNoteOf = ({ hasPrediction, trace, stepping, asking }) => {
         return hasPrediction ? messages.runNoteRunning : messages.runNoteRunningNoPrediction;
     }
     if (!trace || trace.stale) return hasPrediction ? messages.runNote : messages.runNoteNoPrediction;
+    // The table has only the values up to there: it is not told as the result.
+    if (trace.interrupted) return messages.runNoteInterrupted;
     if (!hasPrediction) return messages.runNoteRanNoPrediction;
     return trace.table.rows.length > 0 ? messages.runNoteRan : messages.runNoteRanNothing;
 };
@@ -299,7 +307,8 @@ const DnclTracePrediction = ({
     const [fill, setFill] = useState(prediction ? prediction.shape.fill : 'all');
     const [decided, setDecided] = useState(null);
     const table = trace && !trace.stale ? trace.table : null;
-    const ran = !!(table && table.rows.length > 0);
+    // The table of a run cut midway is shown, but not compared.
+    const ran = !!(table && table.rows.length > 0) && !(trace.interrupted && !trace.running);
 
     const headOf = (column, shape) => {
         if (column.kind === 'label') {
@@ -704,6 +713,8 @@ DnclTracePrediction.propTypes = {
         stale: PropTypes.bool,
         // The program goes on (it runs, or waits after a line or for an input).
         running: PropTypes.bool,
+        // The table was cut before the program ended (the Japanese tab was left meanwhile).
+        interrupted: PropTypes.bool,
     }),
     pickedRow: PropTypes.number,
     // The program run one line at a time waits after a line (「1 行進める」「最後まで」).

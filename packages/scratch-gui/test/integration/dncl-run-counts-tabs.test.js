@@ -24,6 +24,14 @@ const PROGRAM = [
 const PROGRAM_OF_ONE_LINE_ASSIGNMENTS = ['a = 1, b = 2', 'c = a + b', '表示する(c)'].join('\n');
 const PROGRAM_WRITTEN_AGAIN = ['a = 1', 'b = 2', 'c = a + b', '表示する(c)'].join('\n');
 
+// Still going when the tab is left (a loop that draws nothing goes round many times a frame).
+const LONG_PROGRAM = [
+    'kosu = 0',
+    'i を 1 から 10000000 まで 1 ずつ増やしながら繰り返す:',
+    '    kosu = kosu + 1',
+].join('\n');
+const ASKING_PROGRAM = ['y = 1', 'x = 【外部からの入力】', '表示する(x)'].join('\n');
+
 const CODE_TAB = 0;
 const COSTUMES_TAB = 1;
 const SOUNDS_TAB = 2;
@@ -106,6 +114,30 @@ const run = async (d) => {
     await clickByTestId(d, 'ruby-toolbar-execute');
     await waitFor(d, async () => (await readRun(d)).badges.length > 0, 'The program did not run');
     await pause(1000);
+};
+
+const INTERRUPTED = '実行が途中で終わりました。もう一度 ▶（実行）を押しましょう。';
+
+// ② 実行する (or the step shown now): its text, and whether the run can be compared.
+const readStep = (d) =>
+    d.executeScript(`
+        const find = testId => document.querySelector('[data-testid="' + testId + '"]');
+        const compare = find('dncl-trace-to-compare');
+        return {
+            phase: find('dncl-trace-prediction')?.dataset.phase,
+            note: find('dncl-trace-run-note')?.textContent,
+            canCompare: Boolean(compare) && !compare.disabled,
+        };
+    `);
+
+const waitForNote = (d, pattern) =>
+    waitFor(d, async () => pattern.test((await readStep(d)).note || ''), `The text did not become ${pattern}`);
+
+const makePrediction = async (d) => {
+    await clickByTestId(d, 'dncl-trace-make');
+    await waitFor(d, () => exists(d, 'dncl-trace-to-run'), 'The table to predict was not made');
+    await clickByTestId(d, 'dncl-trace-to-run');
+    await waitFor(d, () => exists(d, 'dncl-trace-run-note'), 'The step to run was not shown');
 };
 
 let driver;
@@ -215,5 +247,58 @@ describe('The run counts and the trace across the tabs (Issue #4802)', () => {
             rowLines: [1, 2, 3, 4],
             stale: false,
         });
+    });
+
+    // Issue #4988: the values up to there are not told as the result of the run.
+    test.each([
+        ['with a prediction', true],
+        ['without a prediction', false],
+    ])('a long run ends midway when the tab is left (%s)', async (_name, predicts) => {
+        await startWithProgram(driver, LONG_PROGRAM);
+        if (predicts) await makePrediction(driver);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForNote(driver, /^実行しています。/);
+        await pause(500);
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        await waitForNote(driver, /^実行が途中で/);
+        expect(await readStep(driver)).toEqual({ phase: 'run', note: INTERRUPTED, canCompare: false });
+        expect((await readRun(driver)).rows.length).toBeGreaterThan(0);
+    });
+
+    test('a run stopped after a line ends midway when the tab is left; the next run is the result', async () => {
+        await startWithProgram(driver);
+        await makePrediction(driver);
+        await clickByTestId(driver, 'ruby-toolbar-step-line');
+        await waitForNote(driver, /1 行進める/);
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        await waitForNote(driver, /^実行が途中で/);
+        expect(await readStep(driver)).toEqual({ phase: 'run', note: INTERRUPTED, canCompare: false });
+
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitFor(
+            driver,
+            async () => (await readStep(driver)).phase === 'compare',
+            'The run was not compared with the prediction',
+        );
+        expect(await exists(driver, 'dncl-trace-summary')).toBe(true);
+    });
+
+    test('the text stays after going to the other tabs once the run ended, or while it waits for an input', async () => {
+        await startWithProgram(driver);
+        await run(driver);
+        const { note } = await readStep(driver);
+        expect(note).toMatch(/^実行した結果です。/);
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        expect((await readStep(driver)).note).toBe(note);
+
+        await startWithProgram(driver, ASKING_PROGRAM);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForNote(driver, /入力を待っています/);
+        await openOtherTab(driver, CODE_TAB);
+        await openJapaneseTab(driver);
+        await waitForNote(driver, /入力を待っています/);
     });
 });

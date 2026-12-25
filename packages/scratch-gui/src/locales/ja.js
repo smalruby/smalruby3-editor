@@ -2667,6 +2667,7 @@ export default {
         '実行した結果です。予想と比べたいときは、① で予想の表を作りましょう。',
     'gui.dnclTracePrediction.runNoteRanNothing':
         '実行しましたが、照らし合わせる値がありません。プログラムを見直して、もう一度 ▶（実行）を押しましょう。',
+    'gui.dnclTracePrediction.runNoteInterrupted': '実行が途中で終わりました。もう一度 ▶（実行）を押しましょう。',
     'gui.dnclTracePrediction.toCompare': '予想と照らし合わせる',
     'gui.dnclTracePrediction.noPrediction': 'まだ予想がありません。先に「予想の表を作る」を押して書きましょう。',
     'gui.dnclTracePrediction.notRunYet': '先にプログラムを実行してから、照らし合わせましょう。',

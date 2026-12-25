@@ -154,3 +154,44 @@ test('stopped while it waits for an input: press ▶ again', async () => {
     await steps();
     expect(note()).toBe(text('runNoteNoPrediction'));
 });
+
+test('left and shown again while it waits for an input: it still waits; then, its table is not the result', async () => {
+    start();
+    await steps();
+    act(() => view.suspend('x'));
+    await steps();
+    act(() => view.resume('x'));
+    expect(note()).toBe(text('runNoteAsking'));
+    await act(async () => void vm.runtime.emit('ANSWER', '3'));
+    await steps();
+    expect(note()).toBe(text('runNoteInterrupted'));
+});
+
+test('stopped and left while it waits after a line: the run ended midway, until it is run again', async () => {
+    start({ stepping: true });
+    await steps();
+    expect(note()).toBe(text('runNoteSteppingNoPrediction'));
+    act(() => {
+        vm.runtime.stopForTarget(vm.editingTarget);
+        view.suspend('x');
+    });
+    await steps();
+    act(() => view.resume('x'));
+    expect(note()).toBe(text('runNoteInterrupted'));
+    start();
+    await steps();
+    await act(async () => void vm.runtime.emit('ANSWER', '3'));
+    await steps();
+    expect(note()).toBe(text('runNoteRanNoPrediction'));
+});
+
+test('left after it ended: it is still the result', async () => {
+    start();
+    await steps();
+    await act(async () => void vm.runtime.emit('ANSWER', '3'));
+    await steps();
+    act(() => view.suspend('x'));
+    await steps();
+    act(() => view.resume('x'));
+    expect(note()).toBe(text('runNoteRanNoPrediction'));
+});

@@ -118,7 +118,7 @@ const DnclTraceTable = ({ trace, pickedRow, onPickLine, embedded }) => {
     } else if (table.rows.length === 0) {
         let note = messages.noChanges;
         if (trace.stale) note = messages.notRun;
-        else if (trace.running) note = messages.noChangesYet;
+        else if (trace.running || trace.interrupted) note = messages.noChangesYet;
         body = (
             <p className={styles.note} data-testid="dncl-trace-empty">
                 {intl.formatMessage(note)}
@@ -218,6 +218,8 @@ DnclTraceTable.propTypes = {
         truncated: PropTypes.bool,
         // The program goes on (it runs, or waits after a line): the table is of the run so far.
         running: PropTypes.bool,
+        // The table was cut before the program ended.
+        interrupted: PropTypes.bool,
     }),
     pickedRow: PropTypes.number,
     onPickLine: PropTypes.func,
