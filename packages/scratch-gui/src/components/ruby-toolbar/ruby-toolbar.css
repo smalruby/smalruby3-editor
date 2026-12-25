@@ -397,6 +397,12 @@
         min-height: $size-touch-target;
     }
 
+    /* ⋯ メニューの項目（スイッチの項目も）も指で押す（docs/design-system/components/menus.md） */
+    .moreMenuItem {
+        box-sizing: border-box;
+        min-height: $size-touch-target;
+    }
+
     /*
      * ⋯ メニュー: ツールバーから移したスイッチで項目が増える（toolbar-fit.js）。背の低いスマホ（568×320）でも
      * 最後の項目に届くよう、画面の下で止めてスクロールする。48px はツールバーの下の端まで。
