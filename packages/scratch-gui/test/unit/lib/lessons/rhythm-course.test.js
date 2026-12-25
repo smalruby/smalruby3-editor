@@ -26,9 +26,9 @@ const IDS = [
     'rhythm-l1-beat',
     'rhythm-l1-repeat',
     'rhythm-l1-ending',
-    'rhythm-l1-fix',
     'rhythm-l1-together',
     'rhythm-l1-melody',
+    'rhythm-l1-fix',
 ];
 const challenge = (id) => findChallenge(id).challenge;
 
@@ -65,7 +65,7 @@ describe('course "リズムをつくろう" (#2796)', () => {
         expect(courseSize(course)).toEqual({ lessonCount: 1, challengeCount: 6 });
     });
 
-    // 4 の「まちがいをなおそう」は、あとから足した発展（#3704・fix-challenges.test.js）
+    // 6 の「まちがいをなおそう」は、公開のあとに足した発展（#3704・fix-challenges.test.js）。公開中の番号を変えないよう最後に置く（#4977）
     test('has the 6 challenges: the first 3 are required and the last 3 advanced', () => {
         const [lesson] = findCourse(COURSE_ID).lessons;
         expect(lesson.challenges.map((c) => c.id)).toEqual(IDS);
@@ -75,9 +75,9 @@ describe('course "リズムをつくろう" (#2796)', () => {
             '4 拍のリズムを鳴らそう',
             'くり返して 4 小節にしよう',
             '最後だけ変えよう',
-            'まちがいをなおそう',
             '2 つの楽器をいっしょに鳴らそう',
             'キーでメロディを鳴らそう',
+            'まちがいをなおそう',
         ]);
     });
 

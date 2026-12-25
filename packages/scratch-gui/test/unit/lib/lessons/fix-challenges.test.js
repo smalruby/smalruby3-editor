@@ -33,7 +33,7 @@ const repeat = (n) => ['control_repeat', { TIMES: n }];
 const measures = (n) => Array.from({ length: n }, () => [drum(1), drum(1), drum(1), rest()]).flat();
 
 describe('the challenges "まちがいをなおそう" (#3704)', () => {
-    test('are advanced at the end of the required ones: kyou-kara-programmer lesson 1 and the rhythm course', () => {
+    test('are advanced at the end of the lesson, so the published numbers stay: kyou-kara-programmer lesson 1 and the rhythm course', () => {
         const arrow = findChallenge('blocks-l1-fix-arrow');
         expect(arrow.course.id).toBe('kyou-kara-programmer');
         expect(arrow.lesson.id).toBe('blocks-l1');
@@ -50,9 +50,9 @@ describe('the challenges "まちがいをなおそう" (#3704)', () => {
             'rhythm-l1-beat',
             'rhythm-l1-repeat',
             'rhythm-l1-ending',
-            'rhythm-l1-fix',
             'rhythm-l1-together',
             'rhythm-l1-melody',
+            'rhythm-l1-fix',
         ]);
         FIX_IDS.forEach((id) => expect(challenge(id).advanced).toBe(true));
         // 必須の数は変わらない（レッスンの ✓・コースの「n / m」は今までどおり）
