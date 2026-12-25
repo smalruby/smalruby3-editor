@@ -5,7 +5,7 @@
  * turned the letters over, all with no error (issue #4931). `reverse` is now the one of an array; the others
  * are errors that tell what to write instead, and what they tell to write works.
  */
-import VM from '@smalruby/scratch-vm';
+import VM from '@smalruby/scratch-vm/src/virtual-machine';
 import { createIntl } from 'react-intl';
 import { targetCodeToBlocks } from '../../../../src/lib/ruby-to-blocks-converter';
 import en from '../../../../src/locales/en';
@@ -21,6 +21,9 @@ import {
 // jsdom has no performance.mark / measure (scratch-vm calls them when it loads)
 if (typeof performance.mark !== 'function') performance.mark = () => {};
 if (typeof performance.measure !== 'function') performance.measure = () => {};
+
+// The VM comes from the source, not from `dist/`. Its uuid is published as ES modules, which jest does not read here.
+jest.mock('../../../../../scratch-vm/node_modules/uuid/dist/index.js', () => ({ v1: () => 'run', v4: () => 'id' }));
 
 const LOCALES = { en: ['en', en], ja: ['ja', ja], 'ja-Hira': ['ja', jaHira] };
 const inFlag = (lines) => `when_flag_clicked do\n${lines.map((line) => `  ${line}`).join('\n')}\nend`;
@@ -69,6 +72,9 @@ const CASES = [
     [HASH, 'X.keys.include?("a")', instead('X.key?("a")')],
     [HASH, 'X.keys.sort.include?(:a)', instead('X.key?(:a)')],
     [HASH, 'X.keys.include?(1)', each('X.keys')],
+    // `include?(nil)` and `key?(nil)` are errors
+    [ARRAY, 'X.sort.include?(nil)', each('X.sort')],
+    [HASH, 'X.keys.include?(nil)', each('X.keys')],
     [HASH, 'X.values.include?(1)', each('X.values')],
     [TEXT, 'X.lines.sort.include?("ab")', each('X.lines.sort')],
     [ARRAY, 'X.sort.to_i', value('X.sort', 'to_i')],
@@ -94,6 +100,27 @@ describe('a call on the array that another call gives (issue #4931)', () => {
                 }),
             ]);
         }
+    });
+
+    // `@b` is the text of the array: `@b.length` would be the number of its letters
+    test.each(['@b', '$b', 'b'])('for %s set to an array result, its own `length` is not told', async (name) => {
+        for (const call of ['length', 'include?(1)', 'reverse.length']) {
+            const errors = await errorsOf(['@a = [1, 2]', `${name} = @a.sort`, `say(${name}.sort.${call})`]);
+            const array = call === 'reverse.length' ? `${name}.sort.reverse` : `${name}.sort`;
+            expect(errors.map(({ text }) => text.split('\n')[1])).toEqual([each(array)]);
+        }
+    });
+
+    test('for an argument and the value of a method', async () => {
+        const hintOf = async (value) => {
+            const { target, runtime } = makeSpriteTarget();
+            const converter = makeConverter(target, runtime, { version: '2' });
+            converter.setTranslatorFunction(createIntl({ locale: 'ja', messages: ja }).formatMessage);
+            await converter.targetCodeToBlocks(target, `def foo(x)\n  say(${value}.sort.length)\nend`);
+            return converter.errors.map(({ text }) => text.split('\n')[1]);
+        };
+        expect(await hintOf('x')).toEqual([instead('x.length')]);
+        expect(await hintOf('bar')).toEqual([each('bar.sort')]);
     });
 
     test('it is told in a condition too, not as a condition that is not a boolean', async () => {
@@ -206,14 +233,24 @@ describe('when the blocks run', () => {
             ['@h.key?("a")', false],
             ['@a.sort.last.to_i', 30],
             ['@h.keys.first.upcase', 'AB'],
+            ['@o.keys.reverse.join(",")', 'a,b'],
+            ['@o.values.reverse.first', '2'],
+            ['@o.keys.first', 'b'],
+            ['@o.values.last', '2'],
+            ['@o.values.max', '2'],
         ];
         const lines = [
             '@a = [30, 1, 10]',
             '@h = {"ab" => 1, "cd" => 10}',
             '@s = "ab\\ncd"',
+            // The text of these keys and values is "ba" and "12", which cannot be split
+            '@o = {"b" => 1, "a" => 2}',
             ...expected.map(([call], i) => `@r${i} = ${call}`),
             '@each = ""',
             '@a.sort.each do |x|',
+            '  @each = @each + x + ","',
+            'end',
+            '@o.keys.each do |x|',
             '  @each = @each + x + ","',
             'end',
         ];
@@ -229,6 +266,6 @@ describe('when the blocks run', () => {
             return typeof result === 'string' ? result.trim() : result;
         };
         expect(expected.map(([call], i) => [call, valueOf(`r${i}`)])).toEqual(expected);
-        expect(valueOf('each')).toBe('1,10,30,');
+        expect(valueOf('each')).toBe('1,10,30,b,a,');
     }, 20000);
 });

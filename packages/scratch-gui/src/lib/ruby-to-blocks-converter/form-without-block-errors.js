@@ -344,6 +344,23 @@ const beforeOrdering = (converter, node) => {
 };
 
 /**
+ * Whether the Ruby of an array can be used in an example with a method of an array. A variable set to
+ * `@a.sort` has a text when the blocks run, so its `length` would be the number of the letters again.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the array.
+ * @returns {boolean} true for a variable that the code does not set to another value, and for the `list` of a name.
+ */
+const isListInBlocks = (converter, node) => {
+    const variable = variableReadBy(converter, node);
+    if (variable) {
+        const use = converter._settingUsesOf(variable);
+        return !(use && isSetToAnotherValue(use));
+    }
+    const call = withoutParentheses(converter, node);
+    return nodeTypeName(call) === 'CallNode' && !call.receiver && call.name === 'list';
+};
+
+/**
  * What to write instead of `length` / `include?` / `[0]` on the array that a method gives.
  * @param {object} converter - The converter instance.
  * @param {object} node - The CallNode.
@@ -362,6 +379,9 @@ const exampleOnArrayResult = (converter, node, array, args) => {
     // The lines of a string are nowhere but in this array
     if (method === 'lines') return null;
     const isOfHash = method === 'keys' || method === 'values';
+    if (!isOfHash && !isListInBlocks(converter, items)) return null;
+    // `include?(nil)` and `key?([1])` have no block either
+    if (args.some((arg) => converter.isNil(arg) || converter._isArray(arg) || converter._isHash(arg))) return null;
     const owner = sourceOf(isOfHash ? call.receiver : items);
     if (node.name === 'length') return `${owner}.length`;
     if (!isOfHash) return `${owner}.include?(${argument})`;
