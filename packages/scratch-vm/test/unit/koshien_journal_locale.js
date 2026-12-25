@@ -125,7 +125,13 @@ test('ja and ja-Hira: the goal and the error stop', (t) => {
         stopped.connectGame({ NAME: 'p1' });
         stopped._mockClient.stopByUser();
         const last = texts(stopped).pop();
-        t.match(last, locale === 'ja' ? /AIを止めました/ : /AIをとめました/, `${locale}: stop button`);
+        // The stop button and the "stop all" block share this line: it must
+        // not say that the button was pressed (#4079).
+        t.match(
+            last,
+            locale === 'ja' ? /^止めたので、AIを止めました/ : /^とめたので、AIをとめました/,
+            `${locale}: stop`,
+        );
         t.match(
             last,
             locale === 'ja'
