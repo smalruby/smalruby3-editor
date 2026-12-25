@@ -25,6 +25,13 @@
     overflow: hidden;
 }
 
+/* 「どこでしょう？」のあいだ。画面に重ねる受け皿の上に出し、ボタンと課題の文を押せるようにする（#4936） */
+.bar-over-quiz {
+    composes: bar;
+    position: relative;
+    z-index: $z-index-lesson-task-bar-over-quiz;
+}
+
 .position {
     flex-shrink: 0;
     padding: 0.125rem 0.5rem;

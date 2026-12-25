@@ -90,7 +90,12 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SPRITE_LIST]: {
-        selectors: ['[data-testid="mobile-sprite-panel"]', '[class*="sprite-selector_sprite-selector_"]'],
+        // SP では一覧をサイドレールの「スプライト」で開く。閉じているあいだは、そのボタンを指す
+        selectors: [
+            '[data-testid="mobile-sprite-panel"]',
+            '[data-testid="mobile-side-rail-sprite"]',
+            '[class*="sprite-selector_sprite-selector_"]',
+        ],
         sides: [HINT_SIDES.LEFT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SOUNDS_TAB]: {

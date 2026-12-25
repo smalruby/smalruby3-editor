@@ -67,6 +67,77 @@ describe('LessonPartQuiz (#2134)', () => {
         expect(onMiss).toHaveBeenCalledWith(1);
     });
 
+    describe('with the side rail of a phone (#4936)', () => {
+        // レールは受け皿より上の層なので、押したクリックは受け皿ではなくレールのボタンに来る
+        let onRailClick;
+        const addRail = () => {
+            const rail = addPart('mobile-side-rail', { left: 0, top: 0, right: 56, bottom: 600 });
+            const buttons = {
+                menu: { left: 4, top: 4, right: 52, bottom: 36 },
+                sound: { left: 4, top: 180, right: 52, bottom: 224 },
+                code: { left: 4, top: 90, right: 52, bottom: 134 },
+            };
+            onRailClick = jest.fn();
+            Object.entries(buttons).forEach(([key, r]) => {
+                const button = addPart(`mobile-side-rail-${key}`, r);
+                button.addEventListener('click', () => onRailClick(key));
+                rail.appendChild(button);
+            });
+        };
+        const press = (key, at) => {
+            fireEvent.pointerDown(q(`mobile-side-rail-${key}`), at);
+            fireEvent.click(q(`mobile-side-rail-${key}`), at);
+        };
+
+        test('a press on the right button answers the question and does not switch the tab', () => {
+            addRail();
+            const onSolve = jest.fn();
+            renderQuiz({ questions: ['soundsTab'], onSolve });
+            press('sound', { clientX: 28, clientY: 200 });
+            expect(onSolve).toHaveBeenCalledWith(0);
+            expect(onRailClick).not.toHaveBeenCalled();
+        });
+
+        test('the press that answers the last question does not switch the tab either', () => {
+            addRail();
+            const LastQuestion = () => {
+                const [solved, setSolved] = React.useState(0);
+                return <LessonPartQuiz questions={['soundsTab']} solved={solved} onSolve={() => setSolved(1)} />;
+            };
+            render(
+                <IntlProvider locale="ja" messages={ja}>
+                    <LastQuestion />
+                </IntlProvider>,
+            );
+            press('sound', { clientX: 28, clientY: 200 });
+            expect(q('lesson-part-quiz-done')).toBeInTheDocument();
+            expect(onRailClick).not.toHaveBeenCalled();
+            // 終わったあとは、いつもどおり押せる
+            press('sound', { clientX: 28, clientY: 200 });
+            expect(onRailClick).toHaveBeenCalledWith('sound');
+        });
+
+        test('a press on another button is a miss and lights the right button above the rail', () => {
+            addRail();
+            renderQuiz({ questions: ['soundsTab'] });
+            press('code', { clientX: 28, clientY: 110 });
+            expect(q('lesson-part-quiz-feedback')).toHaveAttribute('data-result', 'wrong');
+            expect(onRailClick).not.toHaveBeenCalled();
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ left: '4px', top: '180px' });
+            // 受け皿の重なり（レールより下の層）の外に出す
+            expect(q('lesson-part-quiz')).not.toContainElement(q('lesson-part-quiz-reveal'));
+        });
+
+        test('the menu button of the rail can still be used', () => {
+            addRail();
+            const onMiss = jest.fn();
+            renderQuiz({ questions: ['soundsTab'], onMiss });
+            press('menu', { clientX: 28, clientY: 20 });
+            expect(onRailClick).toHaveBeenCalledWith('menu');
+            expect(onMiss).not.toHaveBeenCalled();
+        });
+    });
+
     test('a wrong click says so and lights the right part for a while', () => {
         const onSolve = jest.fn();
         renderQuiz({ onSolve, solved: 1 });

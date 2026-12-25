@@ -651,6 +651,7 @@ test/integration/*
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
 !test/integration/mobile-portrait.test.js
+!test/integration/smalruby-lesson-phone.test.js
 !test/integration/smalruby-lesson1-challenges-5-8.test.js
 !test/integration/smalruby-lesson1-challenges-9-11.test.js
 !test/integration/smalruby-help-menu.test.js

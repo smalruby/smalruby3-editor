@@ -129,6 +129,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-ruby-toolbar-popup` | `100` | Ruby タブのツールバーの開くメニュー | Ruby のエディタ（Monaco）の上 |
 | `$z-index-lesson-quiz-shield` | `459` | レッスンのクイズのあいだの受け皿 | 下の画面を押せなくし、上のヒント・課題バーは押せるようにする |
 | `$z-index-lesson-hint-minimized` | `460` | 小さくしたヒントの札・「ヒントを見てみよう」 | 受け皿の上、課題バーの全文の下（全文を隠さない） |
+| `$z-index-lesson-task-bar-over-quiz` | `460`（`$z-index-lesson-hint-minimized` の別名） | レッスンのクイズのあいだの課題バー | 受け皿の上（「ヒント」「レッスンをおえる」などを押せるように） |
 | `$z-index-lesson-task-bar-pinned` | `470` | 課題バーの全文のパネル（開いたまま） | 小さくしたヒントの札の上 |
 | `$z-index-lesson-readiness-check` | `479` | じゅんびチェックのパネル | 課題バーの全文の上、「できた！」の下 |
 | `$z-index-card` | `480` | チュートリアルのカード・「できた！」など（上流） | |
@@ -167,6 +168,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ドラッグの層（1000）の下 |
 | `$z-index-mobile-bar` | `9000` | 上のバー・下のタブ | タブの中身・エディタ・Monaco の上 |
 | `$z-index-mobile-side-rail` | `9200` | 左のサイドレール | バーの上 |
+| `$z-index-lesson-quiz-reveal-on-rail` | `9210` | レッスンのクイズで、サイドレールの中の正しい場所を光らせる枠 | サイドレールの上・案内の下 |
 | `$z-index-mobile-notice` | `9300` | スマホの使い方の案内 | サイドレールの上、ドロワーの下（操作を塞がない） |
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |

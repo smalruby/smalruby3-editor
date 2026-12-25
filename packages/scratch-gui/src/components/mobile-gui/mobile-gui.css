@@ -360,6 +360,22 @@
     margin-left: 56px;
 }
 
+/*
+ * 縦向きではボタンだけで幅が足りなくなるので、はみ出す分は横に動かして見る
+ * (レッスン表の上の帯と同じ)。課題の文は最小の幅を残し、押して全文を開けるようにする。
+ * 全文のパネルはバーの外 (wrapper) にあるので切られない。
+ */
+:global(body.smalruby-mobile-mode [class*='lesson-task-bar_bar_']) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+
+:global(body.smalruby-mobile-mode [class*='lesson-task-bar_task_']) {
+    min-width: 8rem;
+}
+
 :global(body.smalruby-mobile-mode [class*='gui_body-wrapper-with-lesson-task-bar']) {
     height: calc(100dvh - 2.5rem);
 }

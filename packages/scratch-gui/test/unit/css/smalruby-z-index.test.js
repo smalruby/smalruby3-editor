@@ -89,6 +89,7 @@ describe('smalruby-z-index.css', () => {
             'drag-layer',
             'mobile-bar',
             'mobile-side-rail',
+            'lesson-quiz-reveal-on-rail',
             'mobile-notice',
             'mobile-drawer-backdrop',
             'mobile-drawer',
