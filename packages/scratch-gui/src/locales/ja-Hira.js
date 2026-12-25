@@ -756,6 +756,8 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\nようそをじゅんにみるときは、{ ARRAY }.each do |x| とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
         '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつのようそを 1 つとりだしてつかいます（れい: { ARRAY }.first.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつは、まるごとたしたり、かけたりできません。\nもじれつにしてつなぐときは、{ ARRAY }.join(",") をつかいます。はいれつにまとめるときは、さきに { NEW } = [] とかき、{ ARRAY }.each do |x| のなかに { NEW }.push(x) とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
         '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつから、あたいをきめてけすかきかたはありません。ばんごうでけすときは { NAME }.delete_at(0) のようにかきます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayValue':

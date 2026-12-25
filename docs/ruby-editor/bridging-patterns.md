@@ -218,9 +218,10 @@ say(@_ret1.length + @_ret2.length)
 
 - 使える: `first`・`last`・`max`・`min`・`sort`・`reverse`・`join`・`each do |x|`・`empty?`。`reverse` は配列の `reverse` のブロックにする（文字列の `reverse` にすると `30` が `03` になる）。
 - エラーにして代わりの書き方を伝える: `length`・`[ ]`・`include?`、文字列・数のメソッド、`keys`・`values`（P17 の表）。前に作った作品のブロックはそのまま動く（値も前のまま）が、Ruby タブで変換し直すとこのエラーになる。
+- 比べる・計算する（`==`・`!=`・`<`・`>`・`<=`・`>=`・`+`・`-`・`*`・`/`・`%`、`@b += @a.sort`、`case` / `when` の値）のもエラーにする（`rejectArrayResultInOperator`・`rejectArrayResultInOpAssign`・`rejectArrayResultInCase`）。`@a.sort` は `"1 2 3"`、`@a` をまるごと読む値は `"123"` なので、並んでいても `@a.sort == @a` が偽になり、`+`・`*` は `0` になるため。`[10, 20]` のように空白でつながって正しく比べられる値のときも、変換するときには値が分からないので、同じエラーにする。`"a" + @a.sort`（Ruby でもエラー）には `@a.sort.join(",")` を伝える。
 - `keys`・`values` の文字列は、項目が全部 1 文字だと空白なしの `"ba"` になり、項目に分けられない（リストの中身を読むブロックと同じ）。VM は戻り値の横に項目も覚え（`_smalrubyReturnItems`）、すぐ次の配列のメソッドと `each` がそれを使う。`say(@h.keys)` は `ba` のまま。
 - 例に `@b.length`・`@b.include?(1)` を出すのは、`@b` が配列のときだけ（`isListInBlocks`）。`@b = @a.sort` の `@b` には文字列が入り、`@b.length` がまた文字数になるので、`@b.sort.length` には `each` を勧める。
-- 残っているずれ: 空白の入った項目（`"p q"`）は、`sort`・`reverse`・`lines` の戻り値の文字列を分けるときに 2 つになる（`@a.sort.first` が `"p"`）。`@b = @a.sort` は変数に文字列が入るので、`@b.length` は文字数になる。変数だけを読んで配列か文字列か決められない `a.reverse.length`（`a` が引数など）は、文字列として扱う。
+- 残っているずれ: 空白の入った項目（`"p q"`）は、`sort`・`reverse`・`lines` の戻り値の文字列を分けるときに 2 つになる（`@a.sort.first` が `"p"`）。`@b = @a.sort` は変数に文字列が入るので、`@b.length` は文字数になり、`@b == @a` は 1 文字の項目だけだと偽になる。変数だけを読んで配列か文字列か決められない `a.reverse.length`（`a` が引数など）は、文字列として扱う。
 
 **テスト**: `ruby-to-blocks-converter/call-on-array-result.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
 
@@ -747,8 +748,9 @@ $a += 1
   | `@a.sort.include?(1)`・`@h.keys.include?("a")` | `instead` | `@a.include?(1)`・`@h.key?("a")` |
   | `@h.values.include?(1)`・`@s.lines.length`・`@h.keys.delete("a")`・`@b = @a.sort` のあとの `@b.sort.length` | `arrayResultEach` | `@h.values.each do \|x\|` |
   | `@a.sort.upcase`・`to_i` など文字列・数のメソッド | `arrayResultValue` | `@a.sort.first.upcase` |
+  | `@a.sort + @a.reverse`・`@h.keys * 2`・`1 + @a.sort`・`@b += @a.sort`・`@a[0] += @a.sort`（`-`・`/`・`%` も） | `arrayResultCalculate`（`@h.keys + [1]`・`-` は `hashList`） | 文字列にするのは `@a.sort.join(",")`。配列にまとめるのは、先に `@x = []` と書き、`@a.sort.each do \|x\|` の中に `@x.push(x)` |
   | `@s == nil`・`!=` | `compareNil` | 先に `@s = ""` と入れ、`@s == ""` と比べる（配列・ハッシュ・ローカル変数・引数のときは `@x` を例にする） |
-  | `@s == [1]`・`{a: 1} == @s`（v2） | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
+  | `@s == [1]`・`{a: 1} == @s`（v2）、`@a.sort == @a`（大小も）、`case @a.sort`・`when @a.sort` | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
   | ほかの値（`self`・定数・正規表現）、`nil` との大小、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |
   | `@a[0] += 1`（`-=`・`*=`・`/=`・`%=` も） | `instead` | `@a[0] = @a[0] + 1` |
   | `@h[:a] += 1`・`@h["a"] += 1` | `instead` | `@h[:a] = @h[:a] + 1` |
@@ -778,7 +780,7 @@ $a += 1
   - `@a[-1]` は最後の要素にならない（読むと空で、代入・`insert(-1, …)` は何も起きない）。読むときは `@a.last`、`@a[-1] += 1` は `@a[@a.length - 1] = @a[@a.length - 1] + 1` を勧める。`delete_at(-1)` は動く。
   - 要素がシンボルのときは、`.to_s` を付けて例にする（`@a.append(:b)` → `@a.push(:b.to_s)`）。ブロックに入れられない要素（`[1]`・`nil`）は、`1` に替えて「例:」の文（`arrayAddOneByOne`）で伝える。
 
-  つづりの間違い（`@h.lenght`）と、Ruby でも正しくない `@h.first += 1` は「命令がまちがっています」のまま。`!` の付くメソッドは値や要素に使えないので、例では `!` を外す。変数がふつうの値（数・文字列）と分かっているときは、「命令がまちがっています」のまま（長さと `nil?` を除く）。種類が分からないときは、`pop`・`shift`・`push`・`append`・`unshift`・`each_with_index`・`each_index` のように、配列のメソッドと分かる名前だけを伝える。`Array.new`・`||=`（ハッシュの `@h[:a] ||= 1` を除く）・`**=`・`@a.each(&:x)`・`[1, 2].size` も、まだこの文のまま。日本語タブでは、配列をまるごと使う誤り（`arrayValue`・`arrayOther`・`compareWhole`）と `A[i] += 5` の Ruby の例を出さず、日本語の文にする（`detail` の `wholeArray`・`elementCalculate`。`docs/dncl/README.md`）。
+  つづりの間違い（`@h.lenght`）と、Ruby でも正しくない `@h.first += 1` は「命令がまちがっています」のまま。`!` の付くメソッドは値や要素に使えないので、例では `!` を外す。変数がふつうの値（数・文字列）と分かっているときは、「命令がまちがっています」のまま（長さと `nil?` を除く）。種類が分からないときは、`pop`・`shift`・`push`・`append`・`unshift`・`each_with_index`・`each_index` のように、配列のメソッドと分かる名前だけを伝える。`Array.new`・`||=`（ハッシュの `@h[:a] ||= 1` を除く）・`**=`・`@a.each(&:x)`・`[1, 2].size` も、まだこの文のまま。日本語タブでは、配列をまるごと使う誤り（`arrayValue`・`arrayOther`・`arrayResultCalculate`・`compareWhole`）と `A[i] += 5` の Ruby の例を出さず、日本語の文にする（`detail` の `wholeArray`・`elementCalculate`。`docs/dncl/README.md`）。
 - **引数の形**: My Block（`def foo(a)`）とブロック引数（`3.times do |i|`）は、ふつうの引数だけ。既定値（`a = 1`）・`*a` / `*`・キーワード（`a:` / `a: 1`）・`**h`・`&blk`・`...`・分けて受ける形（`(a, b)`）・ブロックの中だけの変数（`|i; j|`）・`|i,|` は、書いた値や引数がブロックに残らないので、その引数の行の「命令がまちがっています」にする（`_rejectParameterShape`。`def foo(a = 1)` なら「「def foo(a = 1)」は命令がまちがっています。」）。`initialize` の引数は書いたままスプライトのコメントに残すので対象外（P6）。
 - **ブロック引数の数**: ブロックを受ける呼び出しは、受けるブロック引数の数が決まっている。ハット（`when_flag_clicked do`・`when_key_pressed("a") do`・拡張機能のハット）と `loop` / `repeat` / `with_screen_refresh` は 0、`N.times do |i|`・`@a.each do |x|` は 0 か 1、ハッシュの `each`（`@h.each do |k, v|`）は 0 か 2（0 個は組の数だけくり返す）。ほかの数（`when_key_pressed("a") do |k|`・`3.times do |i, j|`）は、引数を入れる場所がブロックに無いので、呼び出しの行の「命令がまちがっています」にする（シンボルの `.to_s` の案内にはしない。`self.when(:key_pressed, "a") do |x|` も同じ）。ハッシュと分かっている変数（このコードでハッシュを入れた `@h` / `$h` / `h`、またはプロジェクトにハッシュのリストがある変数。どちらも、ハッシュ以外の値（`@h = 0` など）も入れる変数は除く。`hashListsOfReceiver`）の `@h.each do |k|`・`@h.each { |k| ... }`・`@h.each(&:x)`・`@h.each(&blk)` も、その行のエラーにする（`do |k|` は `@h.each do |k, v|` と書くことを伝える `hashEach`。`&` で渡す形は「命令がまちがっています」）。配列の `each` として変換すると、ハッシュの名前の空のリストをくり返して何も起きず、Ruby では `|k|` に `[キー, 値]` の組が入るので動きが合わないため。`each_pair`・`each_key`・`each_with_index`・`map` などほかのくり返しは、ハッシュにも配列にも当たるブロックが無いので同じエラー。My Block の引数（`def foo(h)` の `h`）は、ハッシュかリストか値かをコードから決められないので、`h.each do |x|` は配列（リスト）の `each` として変換する（`h.each do |k, v|` は、ブロック引数が 2 個の配列の `each` になる変換器が無いのでエラー）。ブロックの代わりに渡す値（`@a.each(&:x)`・`@a.each(&blk)`・`3.times(&blk)`・`loop(&blk)`・`when_flag_clicked(&blk)`）は、ブロックに入れる場所が無いので、どの呼び出しでもその行の「命令がまちがっています」にする（中身の無いブロックにして `&:x` を黙って捨てない。`visitCallNode`）。My Block の呼び出しはブロックを受けない（`foo(1) do ... end`・`foo(1, &blk)`・`foo(1, &:x)` もエラー）。ラムダ（`->(a = 1) {}`）と `define_method` はブロックにならないので、引数の形にかかわらずその行のエラー。
 - **ブロックにできない構文の例**: `for`、`break` / `next` / `redo` / `retry`、`rescue` / `ensure`、`alias` / `undef` / `BEGIN` / `END`、`||=` / `&&=`、文字列の式展開 `"#{@a}"`、`private` など。一覧は言語仕様の「サポートされていないRuby構文」。

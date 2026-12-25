@@ -4,7 +4,7 @@ import { argumentCopyName } from '../../argument-copy-name';
 import { multiWritePairs } from '../analysis';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
-import { elementAssignError } from '../form-without-block-errors';
+import { elementAssignError, rejectArrayResultInOpAssign } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 
 const messages = defineMessages({
@@ -130,6 +130,7 @@ const AssignmentHandlers = {
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
+        rejectArrayResultInOpAssign(this, node, rh);
         // For now, we use a generic onOpAsgn handler
         let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh);
         if (!block) {
@@ -228,6 +229,7 @@ const AssignmentHandlers = {
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
+        rejectArrayResultInOpAssign(this, node, rh);
         let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh);
         if (!block) {
             this._restoreContext(saved);

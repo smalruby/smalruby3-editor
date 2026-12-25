@@ -10,7 +10,7 @@ import {
 } from './variable-hash-ops';
 import { registerListOperations } from './variable-list-ops';
 
-const messages = defineMessages({
+export const messages = defineMessages({
     arraySyntaxNotAvailableInV1: {
         defaultMessage:
             'Array syntax is only available in Ruby version 2.' +
