@@ -465,14 +465,17 @@ describe('DnclTracePrediction', () => {
         });
 
         test('the texts are in the three languages', () => {
-            for (const id of ['rowIterationOfLoop', 'rowEndOfLoop']) {
+            const valuesOf = {
+                rowEndOfLoop: ['{loop}'],
+                rowIterationOfLoop: ['{loop}', '{n}'],
+                rowIterationRow: ['{n}', '{order}'],
+                rowIterationRowOfLoop: ['{loop}', '{n}', '{order}'],
+            };
+            for (const [id, values] of Object.entries(valuesOf)) {
                 for (const locale of [en, ja, jaHira]) {
-                    expect(locale[`gui.dnclTracePrediction.${id}`]).toContain('{loop}');
-                }
-            }
-            for (const id of ['rowIterationRow', 'rowIterationRowOfLoop']) {
-                for (const locale of [en, ja, jaHira]) {
-                    expect(locale[`gui.dnclTracePrediction.${id}`]).toContain('{order}');
+                    for (const value of values) {
+                        expect(locale[`gui.dnclTracePrediction.${id}`]).toContain(value);
+                    }
                 }
             }
         });
