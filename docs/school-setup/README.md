@@ -83,7 +83,7 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 |---|---|---|
 | Google ドライブに保存・読み込み | `https://www.googleapis.com/auth/drive.file`（スモウルビーで作った・開いたファイルだけ） | `packages/scratch-gui/src/lib/google-drive-api.js` |
 | クラス管理の先生の Google ログイン | ログインだけ（Google でログイン。ID トークン） | `packages/scratch-gui/src/lib/teacher-auth.js` |
-| Google Classroom に課題を出す（先生） | `classroom.courses.readonly`・`classroom.rosters.readonly`・`classroom.coursework.students` | `packages/scratch-gui/src/lib/google-classroom-auth.js`（`CLASSROOM_SCOPE_LIST`） |
+| Google Classroom に課題を出す（先生） | `classroom.courses.readonly`・`classroom.rosters.readonly`・`classroom.coursework.students`・`classroom.topics`（単元のトピックに入れるときだけ。許可しなくても、トピックなしで投稿できる） | `packages/scratch-gui/src/lib/google-classroom-auth.js`（`CLASSROOM_SCOPE_LIST`） |
 
 設定（名前と場所は **要確認**。Google の管理者向けのヘルプで確かめてからページに書く）:
 
