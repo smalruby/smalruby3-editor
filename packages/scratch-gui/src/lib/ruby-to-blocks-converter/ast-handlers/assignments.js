@@ -3,6 +3,7 @@ import { defineMessages } from 'react-intl';
 import { multiWritePairs } from '../analysis';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { elementAssignError } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 
 const messages = defineMessages({
@@ -28,6 +29,24 @@ const messages = defineMessages({
  * @mixes RubyToBlocksConverter
  */
 const AssignmentHandlers = {
+    /**
+     * `@a[0] += 1`, `@h[:a] += 1`: no block does it, so it is always an error (issue #4922). The operands are
+     * visited first, as an error in them is told before.
+     * @param {object} node - The IndexOperatorWriteNode.
+     */
+    visitIndexOperatorWriteNode(node) {
+        const visitValue = (child) => this._splitPreBlocksAndValue(this._visitAsValue(child)).value;
+        visitValue(node.receiver);
+        const keys = (node.arguments_ ? node.arguments_.arguments_ : []).map(visitValue);
+        const value = visitValue(node.value);
+        throw elementAssignError(this, node, keys, value);
+    },
+
+    // `@h[:a] ||= 1`
+    visitIndexOrWriteNode(node) {
+        this.visitIndexOperatorWriteNode(node);
+    },
+
     visitCallOperatorWriteNode(node) {
         // e.g. self.size += 10 (CallOperatorWriteNode in Prism)
         // node.receiver = self, node.read_name = 'size', node.binaryOperator = '+', node.value = 10

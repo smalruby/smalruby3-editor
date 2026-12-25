@@ -320,6 +320,27 @@ const ARGUMENT_CHANGE_ERROR_ID = 'argumentChange';
 const WHOLE_ARRAY_ERROR_ID = 'wholeArray';
 
 /**
+ * The id of the error for a change of an element with `+=` (`A[i] += 5`). The converter tells it with an
+ * example in Ruby (`@_array_A_[@i - 1] = ...`, issue #4922).
+ */
+const ELEMENT_CALCULATE_ERROR_ID = 'elementCalculate';
+
+const ELEMENT_CALCULATE_RE = new RegExp(`^(${NAME_PATTERN}\\[.+\\])\\s*([-+*/%])=\\s*(.+)$`, 'u');
+
+/**
+ * How to write a change of an element of an array with `+=` without it (`A[i] += 5` → `A[i] = A[i] + 5`).
+ * @param {string} line - A line of the Japanese.
+ * @returns {string} The example. It is a common one when the line is written another way.
+ */
+const elementCalculateExample = (line) => {
+    const match = withHalfWidth(jaCodeOfLine(line)).match(ELEMENT_CALCULATE_RE);
+    if (!match) return 'A[i] = A[i] + 1';
+    const [, element, operator, value] = match;
+    const isCalculation = splitTopLevel(value, '+-*/%').length > 1;
+    return `${element} = ${element} ${operator} ${isCalculation ? `(${value})` : value}`;
+};
+
+/**
  * The Japanese name of a variable, an array or a parameter of the Ruby: `@_array_A_` and `_A` are `A`
  * (a parameter in capitals gets a `_` in the Ruby: parameter-name.js of ja-notation).
  * @param {string} name - The Ruby name.
@@ -390,13 +411,16 @@ const arrayAddExample = (line, name, arrayNames) => {
 /**
  * Give an error of the converter with a `detail` the id and the values of the words the Japanese tab
  * tells it in (`ARRAY_ADD_ERROR_ID`, `VARIABLE_AND_ARRAY_ERROR_ID`, `ARGUMENT_CHANGE_ERROR_ID`,
- * `WHOLE_ARRAY_ERROR_ID`).
+ * `WHOLE_ARRAY_ERROR_ID`, `ELEMENT_CALCULATE_ERROR_ID`).
  * @param {object} err - The error, with the `detail` on the Japanese lines.
  * @param {string} line - The Japanese line of the error.
  * @returns {object} The error.
  */
 const withDetailId = (err, line) => {
     if (err.detail.kind === 'wholeArray') return { ...err, id: WHOLE_ARRAY_ERROR_ID };
+    if (err.detail.kind === 'elementCalculate') {
+        return { ...err, id: ELEMENT_CALCULATE_ERROR_ID, example: elementCalculateExample(line) };
+    }
     const { kind, listNames, parameters, list, listLine, variableLine } = err.detail;
     const name = japaneseNameOf(err.detail.name);
     // A parameter `x` hides the `x` outside of the function (the Ruby has two names: `x` and `@x`).
@@ -495,6 +519,7 @@ export {
     STRING_PLUS_NUMBER_ERROR_ID,
     stringPlusNumberExample,
     VARIABLE_AND_ARRAY_ERROR_ID,
+    ELEMENT_CALCULATE_ERROR_ID,
     WHOLE_ARRAY_ERROR_ID,
     withJapaneseErrorIds,
     withStringPlusNumberIds,

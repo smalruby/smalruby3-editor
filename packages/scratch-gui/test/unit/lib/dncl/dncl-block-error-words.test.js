@@ -36,6 +36,23 @@ describe('withJapaneseErrorWords', () => {
         },
     );
 
+    // The Ruby of it is `@_array_A_[@i - 1] = @_array_A_[@i - 1] + 5` (issue #4922).
+    test.each([
+        ['A[i] += 5', 'A[i] = A[i] + 5'],
+        ['A[i + 1] -= i - 1', 'A[i + 1] = A[i + 1] - (i - 1)'],
+        ['A[1] *= 2', 'A[1] = A[1] * 2'],
+    ])('%s is told as the Japanese %s', async (line, example) => {
+        expect(await wordsOfProgram(['A = [1, 2]', 'i = 1', line])).toEqual([
+            [2, `要素の値を変えるときは、${example} と書いてください。`],
+        ]);
+    });
+
+    test('an array added to an array is told without the Ruby of it', async () => {
+        const [[row, text]] = await wordsOfProgram(['A = [1, 2]', 'B = A + [3]']);
+        expect(row).toBe(1);
+        expect(text).toContain('配列は、まるごと計算したり比べたりできません。');
+    });
+
     test('an error with no words of the Japanese tab keeps those of the converter', () => {
         expect(wordsOf('a = 1')).toBe('converter');
     });
