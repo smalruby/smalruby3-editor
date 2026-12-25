@@ -8,20 +8,12 @@ import {
     hashString,
 } from '../../../src/lib/classroom-class-color.js';
 import { getColorsForMode } from '../../../src/lib/settings/color-mode/index.js';
+import { contrastRatio, hexToRgb } from '../helpers/color-contrast.js';
 
-const luminance = (hex) => {
-    const channels = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255);
-    const [r, g, b] = channels.map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-const contrast = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-};
+const contrast = (a, b) => contrastRatio(hexToRgb(a), hexToRgb(b));
 
 const toHsl = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255);
+    const [r, g, b] = hexToRgb(hex);
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
     if (max === min) return { h: 0, s: 0 };

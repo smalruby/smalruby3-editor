@@ -80,11 +80,11 @@ const BUILTIN_CATALOG = Object.freeze([
     {
         name: 'weekly-x-post', legacyId: 'weekly-x-post', scope: 'repo', cron: '0 9 * * 1',
         label: '今週のスモウルビーの X の文案の Issue を作る',
-        what: '先週 develop に入った PR のうち使う人に見えるものから、「今週のスモウルビー」の X の文案の Issue を作る。投稿は人間が行う。その週の Issue がもうあれば（閉じていても）作らない。',
+        what: '先週 develop に入った PR のうち使う人に見えるものから、「今週のスモウルビー」の X の文案の Issue を作る。投稿は人間が行う。その週の Issue がもうあれば（閉じていても）作らない。紹介するものが無い週も作らない。',
         manual: [
             '題「chore(sns): 今週のスモウルビー（YYYY-MM-DD）」（日付はその週の月曜日）の Issue を、閉じたものも含めて探す。あれば終わり。',
-            'GitHub で `is:pr is:merged base:develop merged:<先週の月曜>..<先週の日曜>` を検索し、レッスン・クラス管理・標準課題・エディタの、使う人に見える変更を選ぶ。',
-            '先に「授業で使う基本の画面と使い心地は変えていません」と書き、選んだ変更を 140 字ほどのです・ますの文にする。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch の名前は使わない。',
+            'GitHub で `is:pr is:merged base:develop merged:<先週の月曜>..<先週の日曜>` を検索し、レッスン・クラス管理・標準課題・エディタの、先生に役立つ変更を 1 つだけ選ぶ。紹介するものが無い週は休む。',
+            '「今週のスモウルビー：」で始め、何ができるようになったかを 95 字までのです・ますの文にする。エディタを変えた週に「画面は変えていません」と書かない。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch と教科書の出版社の名前は使わない。',
             '画像を 1 枚選んで投稿する（決まりは `docs/autopilot/learnings-and-tasks.md` の「今週のスモウルビー」）。',
             '手で投稿した週は、その週の Issue が無い。週の途中で autopilot を再開すると、同じ週の Issue が作られることがある。そのときは、投稿せずに閉じる。',
         ],

@@ -95,10 +95,14 @@ src/components/*
 !src/components/blocks-screenshot-button/**
 !src/components/google-drive-save-dialog/
 !src/components/google-drive-save-dialog/**
+!src/components/google-admin-policy-notice/
+!src/components/google-admin-policy-notice/**
 !src/components/google-sign-in-slot/
 !src/components/google-sign-in-slot/**
 !src/components/sign-in-button/
 !src/components/sign-in-button/**
+!src/components/confirm-notice/
+!src/components/confirm-notice/**
 !src/components/external-link-icon/
 !src/components/external-link-icon/**
 !src/components/image-viewer/
@@ -131,6 +135,14 @@ src/components/*
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
 !src/components/koshien-settings-modal/**
+!src/components/koshien-practice-game/
+!src/components/koshien-practice-game/**
+!src/components/koshien-practice-game-button/
+!src/components/koshien-practice-game-button/**
+!src/components/koshien-right-column/
+!src/components/koshien-right-column/**
+!src/components/koshien-practice-differences/
+!src/components/koshien-practice-differences/**
 !src/components/koshien-mock-panel/
 !src/components/lesson-completed-toast/
 !src/components/lesson-completed-toast/**
@@ -157,6 +169,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/confirm-dialog/
+!src/components/confirm-dialog/**
 !src/components/computer-file-overwrite-dialog/
 !src/components/computer-file-overwrite-dialog/**
 !src/components/studuino-mode-switch-dialog/
@@ -197,6 +211,10 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/toggle-switch/
+!src/components/toggle-switch/**
+!src/components/update-notification/
+!src/components/update-notification/**
 !src/components/url-loader-modal/
 !src/components/url-loader-modal/**
 !src/components/welcome-modal/
@@ -299,6 +317,7 @@ src/containers/*
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
 !src/containers/google-drive-loader-hoc.jsx
+!src/containers/google-admin-policy-notice.jsx
 !src/containers/koshien-mock-panel.jsx
 !src/containers/lesson-hint.jsx
 !src/containers/lesson-practice-partner.jsx
@@ -307,6 +326,7 @@ src/containers/*
 !src/containers/project-save-shortcut.jsx
 !src/containers/computer-file-auto-save.jsx
 !src/containers/computer-file-save-status.jsx
+!src/containers/confirm-dialog-host.jsx
 !src/containers/computer-file-prompts.jsx
 !src/containers/studuino-mode-sync.jsx
 !src/containers/studuino-japanese-guard.jsx
@@ -365,6 +385,7 @@ src/lib/*
 !src/lib/backpack-local-storage.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
+!src/lib/koshien-rival-messages.js
 !src/lib/koshien-test-url.js
 !src/lib/avatar-initials.js
 !src/lib/classroom-api.js
@@ -442,6 +463,9 @@ src/lib/*
 !src/lib/image-viewer-math.js
 !src/lib/generator.js
 !src/lib/google-auth-error.js
+!src/lib/google-drive-alerts.js
+!src/lib/google-admin-policy-notice.js
+!src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
@@ -456,6 +480,7 @@ src/lib/*
 !src/lib/mesh-practice/**
 !src/lib/use-mesh-v2-presence.js
 !src/lib/smalruby-console.js
+!src/lib/smalruby-console-loaded.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
 !src/lib/mobile-run.js
@@ -471,6 +496,8 @@ src/lib/*
 !src/lib/save-project-to-computer.js
 !src/lib/save-shortcut.js
 !src/lib/computer-file-autosave.js
+!src/lib/confirm-dialog.js
+!src/lib/feedback-confirm.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
 !src/lib/ruby-parser.js
@@ -644,6 +671,7 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/koshien-right-column.test.js
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
@@ -692,6 +720,7 @@ test/unit/*
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
 !test/unit/standard-assignments-hs-programs.test.js
+!test/unit/standard-assignments-pptx.test.js
 !test/unit/school-pages.test.js
 !test/unit/guide-pages.test.js
 !test/unit/seo-pages.test.js
@@ -712,6 +741,11 @@ test/unit/components/*
 !test/unit/components/loading.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
+!test/unit/components/koshien-right-column.test.jsx
+!test/unit/components/koshien-right-column-strip.test.js
+!test/unit/components/koshien-names.test.jsx
+!test/unit/components/koshien-practice-differences.test.jsx
+!test/unit/components/koshien-practice-game-redraw.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
@@ -724,7 +758,6 @@ test/unit/components/*
 !test/unit/components/smalrubot-firmware-modal.test.jsx
 !test/unit/components/genai-copy-step.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
-!test/unit/components/koshien-mock-panel.test.jsx
 !test/unit/components/koshien-settings-modal.test.jsx
 !test/unit/components/lesson-settings-field-close.test.jsx
 !test/unit/components/lesson-course-picker.test.jsx
@@ -800,6 +833,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-koshien.test.jsx
 !test/unit/components/menu-bar-menu-item-analytics.test.jsx
 !test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
@@ -810,6 +844,7 @@ test/unit/components/*
 !test/unit/components/student-screen-parts.test.jsx
 !test/unit/components/classroom-menu-submit-button.test.jsx
 !test/unit/components/student-submit-confirm.test.jsx
+!test/unit/components/student-replace-confirm.test.jsx
 !test/unit/components/student-start-method.test.jsx
 !test/unit/components/student-status-view.test.jsx
 !test/unit/components/student-joined-confirmation.test.jsx
@@ -823,10 +858,12 @@ test/unit/components/*
 !test/unit/components/mobile-sprite-panel.test.jsx
 !test/unit/components/mobile-top-bar.test.jsx
 !test/unit/components/settings-menu-order.test.jsx
+!test/unit/components/settings-menu-ruby-version.test.jsx
 !test/unit/components/palette-toggle.test.jsx
 !test/unit/components/welcome-tooltip.test.jsx
 !test/unit/components/welcome-modal.test.jsx
 !test/unit/components/project-title-input.test.jsx
+!test/unit/components/toggle-switch.test.jsx
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
@@ -935,6 +972,8 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
+!test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
 !test/unit/containers/ruby-downloader.test.jsx
 !test/unit/containers/ruby-tab-project-changed.test.js
@@ -955,6 +994,8 @@ test/unit/lib/*
 !test/unit/lib/dncl/
 !test/unit/lib/lessons/
 !test/unit/lib/lessons/**
+# The ledger is written by published-courses.test.js (UPDATE_PUBLISHED_COURSES=1)
+test/unit/lib/lessons/published-courses.json
 !test/unit/lib/mesh-practice/
 !test/unit/lib/mesh-practice/**
 !test/unit/lib/dncl/**
@@ -1057,6 +1098,8 @@ test/unit/lib/*
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
 !test/unit/lib/google-auth-error.test.js
+!test/unit/lib/google-drive-alerts.test.jsx
+!test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
@@ -1072,6 +1115,9 @@ test/unit/lib/*
 !test/unit/containers/project-save-shortcut.test.jsx
 !test/unit/containers/computer-file-auto-save.test.jsx
 !test/unit/containers/computer-file-save-status.test.jsx
+!test/unit/containers/confirm-dialog-host.test.jsx
+!test/unit/containers/ruby-tab-v1-prompt.test.jsx
+!test/unit/lib/feedback-confirm.test.js
 !test/unit/containers/computer-file-prompts.test.jsx
 !test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js

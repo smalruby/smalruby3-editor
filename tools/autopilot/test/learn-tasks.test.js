@@ -486,7 +486,7 @@ test('学びの見直し: Issue を読むあいだに続きをもう一度押し
 
 // ---------------------------------------------------------------- 今週のスモウルビー（#4420）
 
-test('組みこみ: weekly-x-post は、先週の PR から文案を作って、その週の人間待ちの Issue を 1 度だけ作る', async () => {
+test('組みこみ: weekly-x-post は、軽い worker に文案を書かせ、その週の人間待ちの Issue を 1 度だけ作る', async () => {
     const c = builtinSetup();
     c.setNow(Date.parse('2026-12-21T00:00:00Z')); // 月曜 9:00 JST
     c.deps.io.listMergedPullRequests = async (repo, q, token) => {
@@ -498,7 +498,20 @@ test('組みこみ: weekly-x-post は、先週の PR から文案を作って、
                 files: [{ path: 'tools/autopilot/src/a.js', changeType: 'MODIFIED' }] },
         ];
     };
+    const text = '今週のスモウルビー：新しいレッスンを試せるようになりました。';
+    c.deps.result = { issue: 0, phase: 'weekly-x-post', signal: 'done', summary: 's', hitl: false,
+        weeklyXPost: { outcome: 'post', text, path: '/', pr: 4490 } };
+    // 前の週の Issue（閉じてある）は、記録が無くても Issue の一覧から見つけて worker に渡す
+    const W = require('../src/weekly-x-post');
+    const search = c.deps.io.searchIssuesByTitle;
+    c.deps.io.searchIssuesByTitle = async (...a) => [...await search(...a),
+        { number: 90, state: 'closed', title: W.weeklyXPostTitle('2026-12-14'), firstLine: W.weeklyXPostMarker('2026-12-14'), user: BOT }];
     await c.run('weekly-x-post');
+    assert.deepEqual(c.calls.filter((x) => x[0] === 'runPhase'),
+        [['runPhase', 'autopilot-weekly-x-post', 'autopilot-weekly-x-post', 'weekly-x-post']]);
+    const given = fs.readFileSync(path.join(c.wt, 'tmp/autopilot-weekly-x-post.md'), 'utf8');
+    assert.match(given, /- #4490 /);
+    assert.match(given, /- #90（2026-12-14）/);
     assert.deepEqual(c.io, [
         ['prs', 'develop', '2026-12-14T00:00:00+09:00', '2026-12-20T23:59:59+09:00', 'read'],
         ['create', 100, 'chore(sns): 今週のスモウルビー（2026-12-21）', ['🙋 HITL'], ['alice']],
@@ -506,6 +519,7 @@ test('組みこみ: weekly-x-post は、先週の PR から文案を作って、
         ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
     ]);
     assert.match(c.issues[0].body, /^<!-- autopilot-weekly-x-post week=2026-12-21 -->/);
+    assert.ok(c.issues[0].body.includes(text));
     assert.match(c.issues[0].body, /- #4490 /);
     assert.ok(!/#4491/.test(c.issues[0].body));
     // 同じ週にもう一度動いても作らない（投稿して閉じたあとも）
@@ -523,8 +537,35 @@ test('組みこみ: weekly-x-post は先週の PR を取れなくても、決ま
     await c.run('weekly-x-post');
     assert.equal(c.issues.length, 1);
     assert.match(c.issues[0].body, /先週の PR を取れませんでした/);
-    assert.match(c.issues[0].body, /```text\n授業で使う基本の画面と使い心地は変えていません。/);
+    assert.match(c.issues[0].body, /```text\n今週のスモウルビー：/);
     assert.ok(c.lines.some((l) => /PR を取れませんでした/.test(l)), c.lines.join('\n'));
+});
+
+test('組みこみ: weekly-x-post は、worker が落ちた・決まりに合わない文案を返したら決まった文案で作り、紹介するものが無ければ休む', async () => {
+    const run = async ({ result, workerOk = true, files }) => {
+        const c = builtinSetup();
+        c.setNow(Date.parse('2026-12-21T00:00:00Z'));
+        let workers = 0;
+        c.deps.runWeeklyXPostWorker = async () => { workers += 1; return workerOk ? { ok: true, result } : { ok: false, reason: 'timeout' }; };
+        c.deps.io.listMergedPullRequests = async () => [{ number: 1, title: 'x', files: [{ path: files, changeType: 'MODIFIED' }] }];
+        const r = await c.run('weekly-x-post');
+        return { bodies: c.issues.map((i) => i.body), workers, r };
+    };
+    const lesson = 'packages/scratch-gui/src/lib/lessons/a.js';
+    const res = (weeklyXPost) => ({ issue: 0, phase: 'weekly-x-post', signal: 'done', summary: 's', hitl: false, weeklyXPost });
+
+    let r = await run({ workerOk: false, files: lesson });
+    assert.match(r.bodies[0], /決まった文案/);
+    r = await run({ result: res({ outcome: 'post', text: 'Scratch', path: '/', pr: 1 }), files: lesson });
+    assert.match(r.bodies[0], /決まった文案/);
+
+    r = await run({ result: res({ outcome: 'skip', reason: '内部の整理だけ' }), files: lesson });
+    assert.deepEqual(r.bodies, []);
+    assert.equal(r.r.signal, 'done');
+    assert.match(r.r.summary, /休む/);
+
+    r = await run({ files: 'tools/autopilot/src/a.js' });
+    assert.deepEqual([r.bodies, r.workers], [[], 0], '使う人に見える PR が無ければ worker も起こさない');
 });
 
 test('確かめ直し: 確かめ直しを待つ Issue と次の日を控え、/tasks で返す（#4299。控えはメモリだけ・#4646）', async () => {

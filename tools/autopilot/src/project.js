@@ -12,6 +12,8 @@
 
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
@@ -166,6 +168,40 @@ async function ghWithReadFallback(args, token, deps) {
 }
 
 /**
+ * 引数で渡すフィールドの大きさの目安（バイト）。Linux は引数 1 つを 131,072 バイトまでしか受けず、
+ * 超えると gh を起動できない（`spawn E2BIG`）。日本語の長いコメントが超える（#4773）。
+ */
+const MAX_FIELD_ARG_BYTES = 100000;
+
+/**
+ * 大きな `-f key=value` を一時ファイルに置き、`-F key=@<ファイル>` にして run に渡す（#4773）。
+ * 大きなものが無ければ引数はそのまま。ファイルは run が終わったら（失敗しても）消す。
+ * @param {string[]} args gh の引数
+ * @param {function(string[]): Promise<*>} run
+ * @returns {Promise<*>} run の戻り値
+ */
+async function withLargeFieldsInFiles(args, run) {
+    const isLarge = (a, i) => args[i - 1] === '-f' && Buffer.byteLength(String(a)) > MAX_FIELD_ARG_BYTES;
+    if (!args.some(isLarge)) return run(args);
+    // mkdtemp のディレクトリは持ち主だけが読める
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'autopilot-gh-'));
+    try {
+        const out = [...args];
+        args.forEach((a, i) => {
+            if (!isLarge(a, i)) return;
+            const eq = a.indexOf('=');
+            const file = path.join(dir, String(i));
+            fs.writeFileSync(file, a.slice(eq + 1), { mode: 0o600 });
+            out[i - 1] = '-F';
+            out[i] = `${a.slice(0, eq)}=@${file}`;
+        });
+        return await run(out);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+/**
  * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
  * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
  * （`.claude/rules/autopilot/github-api.md`）。上限に当たって Bot へ切りかえた呼び出しは `fallback` を付けて記録する（#2690）。
@@ -174,7 +210,12 @@ async function ghWithReadFallback(args, token, deps) {
  * @param {{token?:string, caller?:string, exactToken?:boolean}} [opts]
  * @returns {Promise<string>} stdout
  */
-async function gh(args, { token, caller, exactToken = false } = {}) {
+async function gh(args, opts = {}) {
+    return withLargeFieldsInFiles(args, (a) => ghWithFallbackAndLedger(a, opts));
+}
+
+/** {@link gh} の本体（引数の大きさを整えたあと） */
+async function ghWithFallbackAndLedger(args, { token, caller, exactToken = false } = {}) {
     const run = (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
         { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) });
     // 渡したトークンそのものの事実（期限の頭など）を読む呼び出しは、Bot へ切りかえない（#3355）。
@@ -614,7 +655,7 @@ async function getGateContext(repo, issueNumber, token) {
  */
 async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
     const ghJson = async (args, caller) => JSON.parse((await gh(args, { token, caller })) || 'null');
-    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs: require('fs') });
+    return ciFailuresIo.deliverCiFailures(repo, prNumber, cwd, issue, { ghJson, fs });
 }
 
 /**
@@ -1664,7 +1705,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
-    botToken, readToken, boardToken, gh, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,

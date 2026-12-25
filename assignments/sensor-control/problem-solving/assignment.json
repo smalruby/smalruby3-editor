@@ -3,7 +3,7 @@
     "id": "sensor-control-problem-solving",
     "unit": "sensor-control",
     "name": "problem-solving",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 6,
     "title": "問題を解決する計測・制御システムを作ろう",
     "goal": "身のまわりの問題を見つけて、それを解決する計測・制御システムを 5 時間かけて作る。課題発見（8 ページ）→ 設計（9 ページ）→ 制作とデバッグ（10 ページ・2 時間）→ 発表・評価（11 ページ）→ 改修とまとめ（12 ページ）の順に進め、1 つの作品をとちゅうで保存しながら仕上げて提出する。",
@@ -88,12 +88,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

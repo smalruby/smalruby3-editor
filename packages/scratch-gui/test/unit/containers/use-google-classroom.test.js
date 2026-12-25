@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import { act, renderHook } from '@testing-library/react';
 import useGoogleClassroom from '../../../src/containers/use-google-classroom.js';
+import { setAdminPolicyNoticeHost } from '../../../src/lib/google-admin-policy-notice.js';
 import * as auth from '../../../src/lib/google-classroom-auth.js';
 
 jest.mock('../../../src/lib/google-classroom-auth.js', () => ({
@@ -93,5 +94,46 @@ describe('useGoogleClassroom Google sign-in failures (#3458)', () => {
             await expect(result.current.handlePostAssignment('t', 'd')).rejects.toThrow();
         });
         expect(showError).toHaveBeenCalledWith(expect.stringContaining('administrator'));
+    });
+
+    describe('with the notice for teachers on the page (#3494)', () => {
+        let open;
+        let unregister;
+
+        beforeEach(() => {
+            open = jest.fn();
+            unregister = setAdminPolicyNoticeHost(open);
+        });
+
+        afterEach(() => unregister());
+
+        test('an admin policy refusal opens the notice instead of the error', async () => {
+            auth.requestClassroomAccessToken.mockRejectedValueOnce(authError('admin_policy_enforced'));
+            const { result, showError } = renderGoogle();
+            await act(async () => {
+                await result.current.handleLoadGoogleCourses();
+            });
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(showError).not.toHaveBeenCalled();
+        });
+
+        test('an admin policy refusal while checking the linked class opens the notice', async () => {
+            auth.requestClassroomAccessToken.mockRejectedValueOnce(authError('admin_policy_enforced'));
+            const { result } = renderGoogle();
+            await act(async () => {
+                await result.current.handleVerifyGoogleCourseAccess({ groupId: 'g', googleClassroomCourseId: 'c' });
+            });
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(result.current.googleCourseAccess.verifyFailed).toBe(true);
+        });
+
+        test('closing the popup does not open the notice', async () => {
+            auth.requestClassroomAccessToken.mockRejectedValueOnce(authError('popup_closed'));
+            const { result } = renderGoogle();
+            await act(async () => {
+                await result.current.handleLoadGoogleCourses();
+            });
+            expect(open).not.toHaveBeenCalled();
+        });
     });
 });

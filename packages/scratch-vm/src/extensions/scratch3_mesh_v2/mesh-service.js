@@ -68,6 +68,7 @@ class MeshV2Service {
         this.connectionTimer = null;
         this.heartbeatTimer = null;
         this.dataSyncTimer = null;
+        this.joinDataSyncTimers = [];
         this.pollingTimer = null;
 
         // Last data send promise to track completion of the most recent data transmission
@@ -122,6 +123,9 @@ class MeshV2Service {
             3600000, // max: 1 hour
         );
         log.info(`Mesh V2: Periodic data sync interval set to ${this.periodicDataSyncInterval}ms`);
+        // issue #4663: WebSocket でつないだあと、早めにデータを取り直す時刻。start_ack の
+        // あと 3〜6 秒 (stg の実測) は配信されないことがあるので、最後の 1 回はその後にする。
+        this.joinDataSyncDelaysMs = [2000, 4000, 7000];
 
         // Event queue limits
         this.MAX_EVENT_QUEUE_SIZE = 100; // 最大100イベント
