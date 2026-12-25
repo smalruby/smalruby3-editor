@@ -237,44 +237,87 @@ describe('KoshienPracticeGame', () => {
 
         fireEvent.click(wide);
         expect(wide).toHaveAttribute('aria-checked', 'true');
-        expect(screen.queryByTestId('koshien-practice-game-me')).toBeNull();
-        expect(screen.queryByTestId('koshien-practice-game-rival')).toBeNull();
+        // out of the layout and not read aloud, but still there to be measured (#4221)
+        const pawns = screen.getByTestId('koshien-practice-game-pawns');
+        expect(pawns).toHaveAttribute('aria-hidden', 'true');
+        expect(pawns).toContainElement(screen.getByTestId('koshien-practice-game-me'));
+        expect(pawns).toContainElement(screen.getByTestId('koshien-practice-game-rival'));
         expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
 
         fireEvent.click(wide);
         expect(wide).toHaveAttribute('aria-checked', 'false');
-        expect(screen.getByTestId('koshien-practice-game-me')).toBeInTheDocument();
-        expect(screen.getByTestId('koshien-practice-game-rival')).toBeInTheDocument();
+        expect(pawns).not.toHaveAttribute('aria-hidden');
     });
 
     // the switch, the board and the row of the scores must not move when the switch is turned (#4210): the
     // height of the hidden pawns stays in the height under the board, so the board keeps its size
-    test('the board keeps its size when the log is widened', () => {
+    describe('the size of the board and the wide log switch', () => {
         const proto = window.HTMLElement.prototype;
-        const saved = ['clientWidth', 'clientHeight', 'offsetHeight'].map((key) => [
-            key,
-            Object.getOwnPropertyDescriptor(proto, key),
-        ]);
-        Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 362 });
-        Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 460 });
-        Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => 40 });
-        try {
-            renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
-            const canvas = screen.getByTestId('koshien-practice-game-canvas');
-            const before = canvas.width;
-            // the scores, the pawns and the journal title (40 each) are under the board
-            expect(before).toBe(3 * boardTileSize({ width: 362, height: 460, rest: 120 }, 3));
-            fireEvent.click(screen.getByTestId('koshien-practice-game-wide-journal'));
-            expect(screen.queryByTestId('koshien-practice-game-me')).toBeNull();
-            expect(screen.getByTestId('koshien-practice-game-canvas').width).toBe(before);
-            fireEvent.click(screen.getByTestId('koshien-practice-game-wide-journal'));
-            expect(screen.getByTestId('koshien-practice-game-canvas').width).toBe(before);
-        } finally {
+        // jsdom has no layout: a body of 362×460, and 40 for each part under the board. 「水の中」 makes the
+        // pawns one line (16) higher, as when it wraps
+        const sizes = {
+            clientWidth: () => 362,
+            clientHeight: () => 460,
+            offsetHeight: (el) => (el.textContent.includes('In water') ? 56 : 40),
+        };
+        const boardWidth = (rest) => 3 * boardTileSize({ width: 362, height: 460, rest }, 3);
+        const canvasWidth = () => screen.getByTestId('koshien-practice-game-canvas').width;
+        const turnSwitch = () => fireEvent.click(screen.getByTestId('koshien-practice-game-wide-journal'));
+        let saved;
+
+        beforeEach(() => {
+            saved = Object.keys(sizes).map((key) => [key, Object.getOwnPropertyDescriptor(proto, key)]);
+            Object.entries(sizes).forEach(([key, size]) => {
+                Object.defineProperty(proto, key, {
+                    configurable: true,
+                    get() {
+                        return size(this);
+                    },
+                });
+            });
+        });
+
+        afterEach(() => {
             saved.forEach(([key, desc]) => {
                 if (desc) Object.defineProperty(proto, key, desc);
                 else delete proto[key];
             });
-        }
+        });
+
+        test('the board keeps its size when the log is widened', () => {
+            renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
+            // the scores, the pawns and the journal title (40 each) are under the board
+            expect(canvasWidth()).toBe(boardWidth(120));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(120));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(120));
+        });
+
+        // the hidden pawns are measured too: the board follows their height at once, as it does while they are
+        // shown, and nothing is left to move when the switch is turned off (#4221)
+        test('the board does not move at OFF when the pawns changed their height while the log was wide', () => {
+            const inWater = { pawns: [pawn({ inWater: true }), pawn({ side: 2, isUser: false, name: 'rival' })] };
+            const game = (snapshot) => (
+                <IntlProvider locale="en" messages={{}}>
+                    <KoshienPracticeGame snapshot={snapshot} />
+                </IntlProvider>
+            );
+            expect(boardWidth(136)).not.toBe(boardWidth(120));
+            const { rerender } = render(game(fakeSnapshot()));
+            turnSwitch();
+            // into the water
+            rerender(game(fakeSnapshot(inWater)));
+            expect(canvasWidth()).toBe(boardWidth(136));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(136));
+            // and out of the water
+            turnSwitch();
+            rerender(game(fakeSnapshot()));
+            expect(canvasWidth()).toBe(boardWidth(120));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(120));
+        });
     });
 
     test('the state in the heading', () => {

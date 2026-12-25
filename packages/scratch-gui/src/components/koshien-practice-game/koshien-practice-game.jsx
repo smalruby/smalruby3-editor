@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
@@ -195,17 +196,15 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
     const journalTitleRef = useRef(null);
     const bodySize = useSize(bodyRef);
     const [rest, setRest] = useState(0);
-    // the height of the pawns the last time they were shown
-    const pawnsHeightRef = useRef(0);
 
     // the height under the board (the scores, the pawns and the journal title change with the game). While the
-    // log is wide the pawns are hidden, but their height stays in it: the board keeps its size, so the switch,
-    // the board and the row of the scores do not move when the switch is turned (#4210)
+    // log is wide the pawns are hidden, but they are still measured (.pawns-hidden): the board keeps its size, so
+    // the switch, the board and the row of the scores do not move when the switch is turned (#4210), even when
+    // the pawns changed their height in the meantime (#4221)
     useLayoutEffect(() => {
-        if (pawnsRef.current) pawnsHeightRef.current = pawnsRef.current.offsetHeight;
-        const next = [scoreRef, journalTitleRef].reduce(
+        const next = [scoreRef, pawnsRef, journalTitleRef].reduce(
             (sum, ref) => sum + (ref.current ? ref.current.offsetHeight : 0),
-            pawnsHeightRef.current,
+            0,
         );
         if (next !== rest) setRest(next);
     });
@@ -426,47 +425,48 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 />
                             </span>
                         </div>
-                        {wideJournal ? null : (
-                            <div className={styles.pawns} ref={pawnsRef}>
-                                {me ? (
-                                    <div className={styles.pawnMe} data-testid="koshien-practice-game-me">
-                                        <div className={styles.pawnName}>
-                                            {`${intl.formatMessage(panelMessages.you)}: ${me.name} (player${me.side})`}
-                                            <span className={styles.pawnStatus}>{` ${statusLabel(me.status)}`}</span>
-                                        </div>
-                                        <div>
-                                            {`${intl.formatMessage(panelMessages.score)} ${me.score} / (${me.x}:${me.y})`}
-                                        </div>
-                                        <div>
-                                            {`${intl.formatMessage(panelMessages.actionsLeft)} ${Math.max(
-                                                0,
-                                                me.actionsLimit - me.actionsUsed,
-                                            )} ・ ${intl.formatMessage(panelMessages.dynamite)} ${me.dynamiteLeft} ・ ${intl.formatMessage(
-                                                panelMessages.bomb,
-                                            )} ${me.bombLeft}`}
-                                            {me.inWater ? (
-                                                <span className={styles.inWater}>
-                                                    {` ${intl.formatMessage(panelMessages.inWater)}`}
-                                                </span>
-                                            ) : null}
-                                        </div>
+                        <div
+                            aria-hidden={wideJournal ? true : null}
+                            className={classNames(styles.pawns, { [styles.pawnsHidden]: wideJournal })}
+                            data-testid="koshien-practice-game-pawns"
+                            ref={pawnsRef}
+                        >
+                            {me ? (
+                                <div className={styles.pawnMe} data-testid="koshien-practice-game-me">
+                                    <div className={styles.pawnName}>
+                                        {`${intl.formatMessage(panelMessages.you)}: ${me.name} (player${me.side})`}
+                                        <span className={styles.pawnStatus}>{` ${statusLabel(me.status)}`}</span>
                                     </div>
-                                ) : null}
-                                {rival ? (
-                                    <div className={styles.pawnRival} data-testid="koshien-practice-game-rival">
-                                        <div className={styles.pawnName}>
-                                            {`${intl.formatMessage(panelMessages.rival)}: player${rival.side} (${intl.formatMessage(rivalMessages[snapshot.strategy])})`}
-                                            <span
-                                                className={styles.pawnStatus}
-                                            >{` ${statusLabel(rival.status)}`}</span>
-                                        </div>
-                                        <div>
-                                            {`${intl.formatMessage(panelMessages.score)} ${rival.score} / (${rival.x}:${rival.y})`}
-                                        </div>
+                                    <div>
+                                        {`${intl.formatMessage(panelMessages.score)} ${me.score} / (${me.x}:${me.y})`}
                                     </div>
-                                ) : null}
-                            </div>
-                        )}
+                                    <div>
+                                        {`${intl.formatMessage(panelMessages.actionsLeft)} ${Math.max(
+                                            0,
+                                            me.actionsLimit - me.actionsUsed,
+                                        )} ・ ${intl.formatMessage(panelMessages.dynamite)} ${me.dynamiteLeft} ・ ${intl.formatMessage(
+                                            panelMessages.bomb,
+                                        )} ${me.bombLeft}`}
+                                        {me.inWater ? (
+                                            <span className={styles.inWater}>
+                                                {` ${intl.formatMessage(panelMessages.inWater)}`}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            ) : null}
+                            {rival ? (
+                                <div className={styles.pawnRival} data-testid="koshien-practice-game-rival">
+                                    <div className={styles.pawnName}>
+                                        {`${intl.formatMessage(panelMessages.rival)}: player${rival.side} (${intl.formatMessage(rivalMessages[snapshot.strategy])})`}
+                                        <span className={styles.pawnStatus}>{` ${statusLabel(rival.status)}`}</span>
+                                    </div>
+                                    <div>
+                                        {`${intl.formatMessage(panelMessages.score)} ${rival.score} / (${rival.x}:${rival.y})`}
+                                    </div>
+                                </div>
+                            ) : null}
+                        </div>
                         <div className={styles.journalTitle} ref={journalTitleRef}>
                             {intl.formatMessage(panelMessages.journal)}
                         </div>
