@@ -703,7 +703,7 @@ export const en = {
     [`${C}koshien-ruby-l3-split.debug1`]:
         'koshien.goal[0] is the 1st letter, so x of "10:3" would be "1". Use split(":"), and write [0] right after it, like split(":")[0]. If you put the split value in a variable first, [0] is wrong for a position with 2 digits.',
     [`${C}koshien-ruby-l3-split.debug2`]:
-        'Check that both sides are numbers. The practice game in the Ruby tab may go on without to_i, but in the Ruby of the real Koshien ("Try AI" and "Save AI") "8" and 8 are never the same, and you pass the goal and do not stop.',
+        'Check that both sides are numbers. The practice game in the Ruby tab may go on without to_i, but in the Ruby of the real Koshien ("Test AI" and "Save AI") "8" and 8 are never the same, and you pass the goal and do not stop.',
     [`${C}koshien-ruby-l3-position.name`]: 'Use the position commands',
     [`${C}koshien-ruby-l3-position.task`]:
         'Make a position with koshien.position(x, y) and take x out with koshien.position_of_x(position). They work with 2-digit positions too, without counting letters. Reach the goal with them',
@@ -860,7 +860,7 @@ export const en = {
         'Collecting the penalty items is the same as lesson 8. Change the size (sq_size:) and the turn to stop taking items, and compare the scores.',
     [`${C}koshien-ruby-l11-final.step4`]: 'Taking turns looking is the same as lesson 10.',
     [`${C}koshien-ruby-l11-final.step5`]:
-        'Then run it in the real game screen with "Try AI" in the menu "Smalruby Koshien". "Save AI" makes a .rb file you can enter in the real Koshien.',
+        'Then run it in the real game screen with "Test AI" in the menu "Smalruby Koshien". "Save AI" makes a .rb file you can enter in the real Koshien.',
     [`${C}koshien-ruby-l11-final.debug1`]:
         'If it does not work, make the turn interval longer in the practice settings and compare the log and the monitors with the board of the practice game. To see the monitors, tick them in "Variables" of the Code tab and press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-ruby-l11-final.debug2`]:
