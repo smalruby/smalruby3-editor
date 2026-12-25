@@ -2,7 +2,7 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
-import { comparisonError } from '../form-without-block-errors';
+import { comparisonError, rejectCallOnArrayResult } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import Primitive from '../primitive';
 import { rejectKeyGivenToHash } from '../variable-hash-ops';
@@ -253,6 +253,7 @@ const ExpressionHandlers = {
 
         let block = null;
         if (!hasCommandValue) {
+            rejectCallOnArrayResult(this, node, receiver, args);
             block = this.callMethod(receiver, name, args, rubyBlockArgs, rubyBlock, node);
         }
 

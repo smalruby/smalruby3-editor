@@ -100,8 +100,11 @@ const SmalrubyRubyConverter = {
         // handler (which rewrites the receiver to data_listcontents). Genuine
         // scalar/String variables and string literals are not known lists, so
         // they keep using String#<method> (no regression).
+        // The array that a method gives is a text on the blocks, and String#reverse turned over its
+        // letters (`@a.sort.reverse` was "03 01 1", issue #4931): it is for the Array handler too.
         const declineForListReceiver = (method, receiver) =>
-            ARRAY_METHODS.has(method) && isKnownListReceiver(converter, receiver);
+            ARRAY_METHODS.has(method) &&
+            (isKnownListReceiver(converter, receiver) || converter._isArrayReturnValue(receiver));
 
         // A hash has no block of these methods, and an array has one only of those in ARRAY_METHODS.
         const rejectHashOrArray = (method, receiver) => {

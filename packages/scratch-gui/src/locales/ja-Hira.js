@@ -750,6 +750,14 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\n[ ] のなかにかけるキーは、:a や "a" のようにちょくせつかいたものだけです（れい: { NAME }[:a] = 1）。',
     'gui.smalruby3.rubyToBlocksConverter.hashOther':
         '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュでつかえるのは、{ NAME }[:a]、{ NAME }[:a] = 1、{ NAME }.keys、{ NAME }.values、{ NAME }.length、{ NAME }.empty?、{ NAME }.key?(:a)、{ NAME }.each do |k, v| です。',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nかわりに { EXAMPLE } とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nとりだせるのは { ARRAY }.first と { ARRAY }.last です。ほかのようそもみるときは、{ ARRAY }.each do |x| とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nようそをじゅんにみるときは、{ ARRAY }.each do |x| とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつのようそを 1 つとりだしてつかいます（れい: { ARRAY }.first.{ CALL }）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
         '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつから、あたいをきめてけすかきかたはありません。ばんごうでけすときは { NAME }.delete_at(0) のようにかきます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayValue':

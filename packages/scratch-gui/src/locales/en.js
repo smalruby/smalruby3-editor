@@ -1471,6 +1471,14 @@ export default {
         '"{ SOURCE }" cannot be used in Smalruby.\nThe key in [ ] can only be one written directly, like :a or "a" (e.g. { NAME }[:a] = 1).',
     'gui.smalruby3.rubyToBlocksConverter.hashOther':
         '"{ SOURCE }" cannot be used in Smalruby.\nWhat a hash can use is { NAME }[:a], { NAME }[:a] = 1, { NAME }.keys, { NAME }.values, { NAME }.length, { NAME }.empty?, { NAME }.key?(:a) and { NAME }.each do |k, v|.',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWrite { EXAMPLE } instead.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat can be taken out is { ARRAY }.first and { ARRAY }.last. To look at the other items too, use { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order, use { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one item out of the array and use it on that (e.g. { ARRAY }.first.{ CALL }).',
     'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
         '"{ SOURCE }" cannot be used in Smalruby.\nThere is no way to delete an item of an array by its value. To delete one by its number, write it like { NAME }.delete_at(0).',
     'gui.smalruby3.rubyToBlocksConverter.arrayValue':
