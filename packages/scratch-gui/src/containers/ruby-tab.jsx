@@ -2243,7 +2243,8 @@ const RubyTab = (props) => {
                 // is shown growing); a run without one shows its table.
                 const view = runCountsRef.current;
                 if (isNewTable && table && !trace.stale && table.rows.length > 0) {
-                    const goesOn = trace.running || !!(view && view.stepping);
+                    // A run cut midway is not compared either.
+                    const goesOn = trace.running || !!trace.interrupted || !!(view && view.stepping);
                     const hasPrediction = !!tracePredictionRef.current;
                     setTracePhase((phase) => phaseAfterRun(phase, hasPrediction, goesOn));
                 }

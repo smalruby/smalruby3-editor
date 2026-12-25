@@ -213,6 +213,33 @@ describe('DnclTracePrediction', () => {
             expect(withPrediction).not.toContain('Compare with my prediction');
         });
 
+        test('after a run cut midway: run it again, not the result, and nothing to compare', () => {
+            for (const table of [TABLE, EMPTY]) {
+                for (const note of both({ trace: { table, stale: false, running: false, interrupted: true } })) {
+                    expect(note).toContain('stopped partway');
+                    expect(note).toContain('▶ Run');
+                    expect(note).not.toMatch(/result|compare/i);
+                }
+            }
+        });
+
+        test('a run cut from its table that still goes on: the text of what it does now', () => {
+            const trace = { table: TABLE, stale: false, running: true };
+            for (const state of [{}, { asking: true }]) {
+                expect(both({ trace: { ...trace, interrupted: true }, ...state })).toEqual(both({ trace, ...state }));
+            }
+        });
+
+        test('a run cut midway keeps its table, but it is not compared', () => {
+            const trace = { table: TABLE, stale: false, running: false, interrupted: true };
+            const { unmount } = renderIt({ phase: 'run', prediction: prediction(), trace });
+            expect(screen.getAllByTestId('dncl-trace-row')).toHaveLength(TABLE.rows.length);
+            expect(screen.getByTestId('dncl-trace-to-compare').disabled).toBe(true);
+            unmount();
+            renderIt({ phase: 'compare', prediction: prediction(), trace });
+            expect(screen.queryByTestId('dncl-trace-summary')).toBeNull();
+        });
+
         test('an input asked for while the Japanese program does not run (another sprite) changes nothing', () => {
             const trace = { table: TABLE, stale: false, running: false };
             expect(both({ trace, asking: true })).toEqual(both({ trace }));
@@ -236,7 +263,7 @@ describe('DnclTracePrediction', () => {
 
     test('the texts of the step to run are in the three languages', () => {
         const ids = Object.keys(en).filter((id) => id.startsWith('gui.dnclTracePrediction.runNote'));
-        expect(ids).toHaveLength(10);
+        expect(ids).toHaveLength(11);
         for (const locale of [ja, jaHira]) {
             for (const id of ids) expect(locale[id]).toEqual(expect.any(String));
             const withoutPrediction = ids.filter((id) => id.endsWith('NoPrediction'));

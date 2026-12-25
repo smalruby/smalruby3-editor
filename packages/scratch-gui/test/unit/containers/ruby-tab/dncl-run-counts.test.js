@@ -97,7 +97,7 @@ const setup = ({ active = true, extraBlocks } = {}) => {
         editor
             .current()
             .map((d) => ({ line: d.range.startLineNumber, className: d.options.linesDecorationsClassName }));
-    return { runtime, view, editor, trace, run, ran, badges, traces, stepStates };
+    return { runtime, target, view, editor, trace, run, ran, badges, traces, stepStates };
 };
 
 const classOf = (count, ...more) => [RUN_COUNT_CLASS, `${RUN_COUNT_CLASS}-${count}`, ...more].join(' ');
@@ -731,6 +731,64 @@ describe('DnclRunCounts', () => {
             runtime.emit('PROJECT_RUN_START');
             view.resume(ja);
             expect(traces.length).toBe(told);
+        });
+
+        const last = (traces) => traces[traces.length - 1];
+
+        test('left while the program runs: the table is told to be of a run cut midway, until the next run', () => {
+            const { view, run, ran, runtime, traces } = setup();
+            view.setShown(true);
+            run();
+            expect(last(traces).interrupted).toBeFalsy();
+            const { table } = last(traces);
+            view.suspend(ja);
+            // It may still go on (it waits for an input): the page looks at `running` first.
+            expect(last(traces)).toMatchObject({ running: true, interrupted: true });
+            runtime.emit('PROJECT_RUN_STOP');
+            view.resume(ja);
+            expect(last(traces)).toMatchObject({ running: false, stale: false, interrupted: true });
+            expect(last(traces).table).toBe(table);
+            run();
+            expect(last(traces).interrupted).toBeFalsy();
+            ran({ set: 1 });
+            expect(last(traces)).toMatchObject({ running: false });
+            expect(last(traces).interrupted).toBeFalsy();
+        });
+
+        test('left while it waits after a line: the table is told to be of a run cut midway', () => {
+            const { view, trace, run, runtime, traces } = setup();
+            view.setShown(true);
+            run({ stepping: true });
+            trace._stepping.onPause({ blockId: 'set' });
+            view.suspend(ja);
+            runtime.emit('PROJECT_RUN_STOP');
+            view.resume(ja);
+            expect(last(traces)).toMatchObject({ running: false, interrupted: true });
+        });
+
+        test('the blocks made again on the way out end the run before the tab is left: cut midway too', () => {
+            const { view, target, run, runtime, traces } = setup();
+            view.setShown(true);
+            run();
+            target.blocks._blocks = { again: { id: 'again', opcode: 'data_setvariableto', parent: null } };
+            target.blocks.getBlock = (id) => target.blocks._blocks[id];
+            runtime.emit('PROJECT_RUN_STOP');
+            expect(last(traces)).toMatchObject({ running: false, interrupted: true });
+            view.suspend(ja);
+            view.resume(ja);
+            expect(last(traces)).toMatchObject({ running: false, interrupted: true });
+        });
+
+        test('left after the run ended: not cut, also when a run outside starts and ends', () => {
+            const { view, runtime, target, traces } = runWithTable();
+            target.blocks._blocks = {};
+            target.blocks.getBlock = () => null;
+            view.suspend(ja);
+            runtime.emit('PROJECT_RUN_START');
+            runtime.emit('PROJECT_RUN_STOP');
+            view.resume(ja);
+            expect(last(traces).running).toBe(false);
+            expect(last(traces).interrupted).toBeFalsy();
         });
 
         test('a new run after coming back starts the counts over', () => {

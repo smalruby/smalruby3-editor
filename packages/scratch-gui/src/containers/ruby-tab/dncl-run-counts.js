@@ -97,8 +97,9 @@ class DnclRunCounts {
      * @param {function(): ?object} options.getEditor - The Monaco editor.
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
      * @param {function(?object)} [options.onTraceChange] - Told the trace table of the run
-     *     (`{table, stale, truncated, running}`, see `dnclTraceTable`; `running` while the
-     *     program goes on or waits after a line), or null when there is none.
+     *     (`{table, stale, truncated, running, interrupted}`, see `dnclTraceTable`; `running` while
+     *     the program goes on or waits after a line; `interrupted` when the table was cut before the
+     *     program ended), or null when there is none.
      * @param {function(?object)} [options.onStepChange] - Told where a run stepped one line at a
      *     time stopped (`{line, count}`: the line that ran and the number of the step), or null
      *     when it does not wait.
@@ -123,6 +124,8 @@ class DnclRunCounts {
         // Whether the program of the run goes on (it runs, or waits after a line): the table then
         // tells of the run so far, not of the run that ended.
         this._running = false;
+        // Whether the run was cut from its table before it ended: the Japanese tab was left meanwhile.
+        this._interrupted = false;
         this._pick = null;
         this._pickEditor = null;
         this._shown = false;
@@ -191,6 +194,7 @@ class DnclRunCounts {
      * keep the badges and the table of the last run, to come back to them (docs/dncl/README.md).
      * Nothing run outside the Japanese tab is counted; its green flag and stop take nothing away.
      * A run stepped one line at a time stops stepping (the caller stops its scripts).
+     * A run that has not ended is recorded no further: its table is told to be cut midway.
      * @param {string} text - The Japanese in the editor when the tab was left.
      */
     suspend(text) {
@@ -201,6 +205,10 @@ class DnclRunCounts {
         this._suspended = true;
         this._frozen = true;
         this._suspendedText = text;
+        if (this._running && !this._interrupted) {
+            this._interrupted = true;
+            if (this._trace) this._tellTrace({ ...this._trace, interrupted: true });
+        }
         this.highlightLine(null);
         this._draw();
     }
@@ -268,6 +276,8 @@ class DnclRunCounts {
             lineOf: jaLineOf,
             programLines: this._programLines(blocks, jaLineOf),
             loopBlockIds: this._loopBlockIds(blocks),
+            blocks,
+            blockIds: blocks && blocks._blocks ? Object.keys(blocks._blocks) : [],
             targetId: target ? target.id : null,
         };
         this._stale = false;
@@ -275,6 +285,7 @@ class DnclRunCounts {
         this._suspendedText = null;
         this._frozen = false;
         this._running = true;
+        this._interrupted = false;
         this._traceRecords = -1;
         this._traceShape = null;
         this.highlightLine(null);
@@ -350,6 +361,7 @@ class DnclRunCounts {
         this._suspendedText = null;
         this._frozen = false;
         this._running = false;
+        this._interrupted = false;
         this._badges = [];
         this._draw();
         this.highlightLine(null);
@@ -454,16 +466,19 @@ class DnclRunCounts {
         // row (the time round going on now) changes; the rows before it stay as they were.
         const rows = table.rows;
         const running = this._running;
+        const interrupted = this._interrupted;
         const shape = JSON.stringify([
             rows.length,
             table.columns.length,
             truncated,
             running,
+            interrupted,
             rows[rows.length - 1] || null,
         ]);
         if (shape === this._traceShape) return;
         this._traceShape = shape;
-        this._tellTrace({ table, stale: false, truncated, running });
+        // Told only when it was cut: most runs are not.
+        this._tellTrace({ table, stale: false, truncated, running, ...(interrupted ? { interrupted } : {}) });
     }
 
     _tellTrace(value) {
@@ -496,11 +511,19 @@ class DnclRunCounts {
     _setRunning(running) {
         if (!this._run || this._running === running) return;
         this._running = running;
+        if (!running && !this._frozen && this._blocksAreGone()) this._interrupted = true;
         this._traceRecords = -1;
         // The table of a program changed since, or kept outside the Japanese tab, is not made again:
         // only whether its run goes on is told. A later run is not of a table that was kept.
         if (!this._trace || !(this._stale || this._frozen) || (running && this._frozen)) return;
         if (this._trace.running !== running) this._tellTrace({ ...this._trace, running });
+    }
+
+    // Leaving the Japanese tab with a changed program makes the blocks again (new ids) before the tab
+    // is left (`suspend`): the scripts of the run lose their blocks and end there.
+    _blocksAreGone() {
+        const { blocks, blockIds } = this._run;
+        return blockIds.length > 0 && !blockIds.some((id) => blocks.getBlock(id));
     }
 
     // A line is all the blocks on it (`a ← 1, b ← 2`, `もし … ならば … を実行する`): wait when the
