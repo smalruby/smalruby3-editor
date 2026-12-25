@@ -1,7 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Hash/list helper functions for variable converter) ===
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
-import { nodeTypeName } from './node-walk';
+import { arrayCallError, hashCallError, variableReadBy } from './form-without-block-errors';
 
 /**
  * Convert a data_variable block to data_listcontents for list operations.
@@ -464,33 +464,31 @@ export const hashListsOfReceiver = function (converter, receiver, assumeHash = f
     };
 };
 
-const SCOPE_OF_READ_NODE_TYPE = {
-    GlobalVariableReadNode: 'global',
-    InstanceVariableReadNode: 'instance',
-    LocalVariableReadNode: 'local',
-};
-
 /**
- * The variable that the receiver of the call being converted reads. It is taken from the code, not from the
- * block: `@h` and `@_h_list_` may be the same list in the blocks, and are two names in Ruby (issue #1622).
+ * The variable that the receiver of the call being converted reads (see `variableReadBy`).
  * @param {object} converter - The converter instance.
  * @returns {?{name: string, originalName: string, scope: string}} The variable, or null for another receiver.
  */
 const variableReadByReceiver = function (converter) {
-    let node = converter._context.currentNode && converter._context.currentNode.receiver;
-    while (nodeTypeName(node) === 'ParenthesesNode') {
-        const statements = converter._parenthesesStatements(node);
-        if (statements.length !== 1) return null;
-        node = statements[0];
-    }
-    const scope = SCOPE_OF_READ_NODE_TYPE[nodeTypeName(node)];
-    if (!scope) return null;
-    const rubyName = String(node.name);
-    return { name: scope === 'local' ? rubyName : rubyName.slice(1), originalName: rubyName, scope };
+    const node = converter._context.currentNode;
+    return variableReadBy(converter, node && node.receiver);
 };
 
 // A name that is also set to another value, or that is a block parameter too (`do |h|`): the line may be right.
 const isSetToAnotherValue = (use) => use.scalar || use.symbol || use.notSymbol;
+
+/**
+ * Whether the project has the lists of a hash with the name of a variable.
+ * @param {object} converter - The converter instance.
+ * @param {object} variable - The global or instance variable (`variableReadBy`).
+ * @returns {boolean} true if it does.
+ */
+const isHashOfProject = (converter, variable) =>
+    converter._ownerHasVariable(
+        variable.scope,
+        converter._hashKeysListName(variable.originalName).replace(/^[$@]/, ''),
+        Variable.LIST_TYPE,
+    );
 
 /**
  * Whether the receiver of the call being converted is a hash, for the errors of the methods that a hash has
@@ -513,14 +511,7 @@ const isHashReceiver = function (converter, receiver) {
         // Only methods of a list are used on the name (`$h.clear`): what the project has tells what it is.
         if (use.list && variable.scope !== 'local') {
             const { name, scope } = variable;
-            return (
-                !converter._ownerHasVariable(scope, name, null) &&
-                converter._ownerHasVariable(
-                    scope,
-                    converter._hashKeysListName(variable.originalName).replace(/^[$@]/, ''),
-                    Variable.LIST_TYPE,
-                )
-            );
+            return !converter._ownerHasVariable(scope, name, null) && isHashOfProject(converter, variable);
         }
     }
     return !isKnownStringReceiver(converter, receiver) && Boolean(hashListsOfReceiver(converter, receiver));
@@ -585,9 +576,11 @@ const isArrayReceiver = function (converter) {
  * @param {object} receiver - The receiver block.
  */
 export const rejectHashReceiver = function (converter, receiver) {
-    if (isHashReceiver(converter, receiver)) {
-        throw converter._wrongInstructionError(converter._context.currentNode);
-    }
+    if (!isHashReceiver(converter, receiver)) return;
+    // A receiver that is not a variable in the code is the getter of `attr_accessor` (`foo` is `@foo`)
+    const read = variableReadByReceiver(converter);
+    const name = read ? read.originalName : rubyNameOfVariable(hashListsOfReceiver(converter, receiver).variable);
+    throw hashCallError(converter, converter._context.currentNode, name);
 };
 
 /**
@@ -596,8 +589,32 @@ export const rejectHashReceiver = function (converter, receiver) {
  */
 export const rejectArrayReceiver = function (converter) {
     if (isArrayReceiver(converter)) {
-        throw converter._wrongInstructionError(converter._context.currentNode);
+        const { originalName } = variableReadByReceiver(converter);
+        throw arrayCallError(converter, converter._context.currentNode, originalName);
     }
+};
+
+/**
+ * Reject a call that has a symbol as an argument and could not be converted, when its receiver may be a hash:
+ * the error of a symbol tells to write `.to_s`, which does not make a method of a hash work
+ * (`@h.fetch(:a.to_s)`). Less sure than `isHashReceiver` is enough, as the call is an error anyway and Ruby
+ * takes no symbol for a method of a string: a name that is a variable in the project beside the hash, which
+ * this code does not set, is a hash here (issue #4909).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ */
+export const rejectSymbolGivenToHash = function (converter, node) {
+    if (converter.version < 2) return;
+    const variable = variableReadBy(converter, node.receiver);
+    if (!variable) return;
+    const use = converter._settingUsesOf(variable);
+    if (use && (use.arrayLiteral || isSetToAnotherValue(use))) return;
+    const setToHash = Boolean(use) && use.hash;
+    const mayBeHash =
+        variable.scope !== 'local' &&
+        converter._kindOfVariable(variable) !== 'list' &&
+        isHashOfProject(converter, variable);
+    if (setToHash || mayBeHash) throw hashCallError(converter, node, variable.originalName);
 };
 
 /**

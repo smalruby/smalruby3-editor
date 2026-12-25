@@ -14,6 +14,7 @@ import {
     RANDOM_LITERAL_ERROR_ID,
     STRING_PLUS_NUMBER_ERROR_ID,
     VARIABLE_AND_ARRAY_ERROR_ID,
+    WHOLE_ARRAY_ERROR_ID,
     withJapaneseErrorIds,
 } from './dncl-block-check';
 import { withDoubleSlashHint } from './dncl-paste-tidy';
@@ -53,6 +54,10 @@ const messages = defineMessages({
         defaultMessage:
             '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
     },
+    wholeArray: {
+        id: 'gui.rubyTab.dnclWholeArrayError',
+        defaultMessage: 'A whole array cannot be calculated or compared. Use its elements one by one, like A[i].',
+    },
     argumentChange: {
         id: 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument',
         defaultMessage:
@@ -84,6 +89,8 @@ const WORDS = {
         messages.variableAndArray,
         { name, arrayLine, variableLine },
     ],
+    // `整数(A)` with an array A, not with the `@_array_A_[0].to_i` of the converter (issue #4909).
+    [WHOLE_ARRAY_ERROR_ID]: () => [messages.wholeArray],
     // The words of the converter, with the name as written (`A`, not `_A`).
     [ARGUMENT_CHANGE_ERROR_ID]: ({ name }) => [messages.argumentChange, { NAME: name }],
 };
