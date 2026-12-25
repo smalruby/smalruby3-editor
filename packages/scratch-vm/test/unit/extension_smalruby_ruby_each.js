@@ -297,3 +297,37 @@ test('Array#each: falls back to RECEIVER split when LIST_ID is absent', (t) => {
     t.equal(calls[1].blockParam1, 'world');
     t.end();
 });
+
+// The ids of lists are made of random characters, and `:` is one of them.
+test('Hash#each: the lists are found when their ids in the comment have a colon', (t) => {
+    const lists = [
+        { id: 'a:b::c', name: '_hash_h_keys_', value: [':a', ':b'] },
+        { id: ':d:', name: '_hash_h_values_', value: [1, 2] },
+    ];
+    const calls = [];
+    const text = [
+        `@ruby:list_ref:KEYS:${lists[0].id}:${lists[0].name}`,
+        `@ruby:list_ref:VALUES:${lists[1].id}:${lists[1].name}`,
+        '@ruby:block_param:1:k',
+    ].join('\n');
+    const util = {
+        thread: { peekStack: () => 'each' },
+        target: {
+            blocks: { getBlock: () => ({ id: 'each', comment: 'comment' }) },
+            comments: { comment: { text } },
+            // As the target does: an empty list for an id and a name that it does not have
+            lookupOrCreateList: (id, name) =>
+                lists.find((list) => list.id === id && list.name === name) || { id, name, value: [] },
+        },
+        stackFrame: {},
+        startBranch: () => {
+            calls.push([util.thread._smalrubyBlockParams._1, util.thread._smalrubyBlockParams._2]);
+        },
+    };
+    for (let i = 0; i < 3; i++) executeHashMethodWithBlock({ METHOD: 'each' }, util, () => {});
+    t.same(calls, [
+        [':a', 1],
+        [':b', 2],
+    ]);
+    t.end();
+});

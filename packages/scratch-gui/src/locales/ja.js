@@ -1704,6 +1704,36 @@ export default {
         '文字列（テキスト）の「{ METHOD }」はブロックにできません。\nリストに使うか、ほかのブロックで書きかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         'ハッシュに直接「{ METHOD }」は使えません。\n先にハッシュを変数（例: @h）に入れてから、@h.{ METHOD } のように使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.hashDelete':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュのキーを 1 つだけ消す書き方はありません。全部を消すときは { EMPTY } と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashClear':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュの中身を全部消すときは { EMPTY } と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashAdd':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュにキーと値を足すときは { NAME }[:b] = 2 のように書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashFind':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュにキーがあるかを調べるときは { NAME }.key?(:a) のように書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashItems':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュは、キーだけか値だけにして使います（例: { NAME }.keys.{ CALL } や { NAME }.values.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュの値を 1 つ取り出して使います（例: { NAME }[:a].{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyRead':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n[ ] の中に書けるキーは、:a や "a" のように直接書いたものだけです（例: { NAME }[:a]）。\n全部を順に見るときは、{ NAME }.each do |k, v| を使います（k がキー、v が値）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyWrite':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n[ ] の中に書けるキーは、:a や "a" のように直接書いたものだけです（例: { NAME }[:a] = 1）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashOther':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュで使えるのは、{ NAME }[:a]、{ NAME }[:a] = 1、{ NAME }.keys、{ NAME }.values、{ NAME }.length、{ NAME }.empty?、{ NAME }.key?(:a)、{ NAME }.each do |k, v| です。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列から、値を指定して消す書き方はありません。番号で消すときは { NAME }.delete_at(0) のように書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列の要素を 1 つ取り出して使います（例: { NAME }[0].{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayKeys':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nkeys と values はハッシュで使います。配列の要素を順に見るときは { NAME }.each do |x| を使います。',
+    'gui.smalruby3.rubyToBlocksConverter.compareNil':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nnil と比べることはできません。空かどうかを調べるときは、先に { NAME } = "" と入れておき、{ NAME } { OPERATOR } "" と比べます。',
+    'gui.smalruby3.rubyToBlocksConverter.compareWhole':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列やハッシュは、まるごと比べられません。中身を 1 つずつ比べるか（例: @a[0] == 1、@h[:a] == 1）、空かどうかを調べます（例: @a.empty?、@h.empty?）。',
+    'gui.smalruby3.rubyToBlocksConverter.compareOther':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n比べられるのは、数・文字列・変数・式です（例: @x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclass定義の中に直接置くことはできません。\nイベントブロック（例: when_flag_clicked）やメソッド定義（def）の中で使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':
@@ -2658,6 +2688,8 @@ export default {
         '「{name}」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: {example}）。',
     'gui.rubyTab.dnclVariableAndArrayError':
         '「{name}」は {arrayLine} 行目では配列、{variableLine} 行目では変数として使われています。\n同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。',
+    'gui.rubyTab.dnclWholeArrayError':
+        '配列は、まるごと計算したり比べたりできません。A[i] のように、要素を 1 つずつ使ってください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
