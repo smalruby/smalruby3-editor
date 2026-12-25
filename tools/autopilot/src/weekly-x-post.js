@@ -185,7 +185,7 @@ function renderWeeklyXPostDraft(categories) {
             : `${cats.map((c) => c.label).join('・')}を改善しました`;
         lines.push(`${what}。`);
     }
-    lines.push('スモウルビーは、いまも更新を続けています。');
+    lines.push('いまも更新を続けています。');
     return composeDraft(`${WEEKLY_X_POST_HEAD}${lines.join('')}`, '/');
 }
 
