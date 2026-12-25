@@ -122,15 +122,15 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 
 ### 組み込みのタスク（`builtin`）
 
-worker を起こさず、daemon が自分で行うタスク。定義に `prompt` の代わりに `"builtin": "<名前>"` を書く
+daemon が自分で行うタスク（`weekly-x-post` と `recheck` だけは軽い worker も起こすが、GitHub に書くのは daemon）。定義に `prompt` の代わりに `"builtin": "<名前>"` を書く
 （知らない名前は正しくない定義になる。モニターの「＋ タスクを作る」からは作れない）。
 
 | `builtin` | すること |
 |---|---|
 | `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
 | `seo-monthly` | 毎月 1 日に「SEO の月次」の人間待ちの Issue を作る（下） |
-| `weekly-x-post` | 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（下） |
-| `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。これだけは Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
+| `weekly-x-post` | 毎週月曜日に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る。文案は軽い worker（`autopilot-weekly-x-post`）が書く（下） |
+| `recheck` | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（毎時 20 分・#4287）。Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
 #### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
 
@@ -194,21 +194,26 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 
   外すもの: `tools/`・`bin/`・`docs/`・`.github/`・`.claude/`・`scripts/`・ほかの `infra/`、テスト（`test/`・`*.test.*`）、
   `package.json`・`package-lock.json`、`.` で始まる設定のファイル。
-- 文案は worker に書かせず、決まった文で組み立てる（毎週の決まりをテストで必ず守るため。人間が Issue で直してから投稿する）:
-  - 先に「授業で使う基本の画面と使い心地は変えていません。」と書く。
-  - 分け先ごとに「今週は、レッスンを充実させ、クラス管理を使いやすくしました。生徒の使い方はそのままで、授業がしやすくなります。」
-    （3 つ以上は「レッスン・クラス管理・標準課題を改善しました」に縮める）。見える PR が無い週は「裏側の仕組みを整えました」。
-  - 「スモウルビーは、いまも更新を続けています。」で結び、UTM 付きのリンク
-    `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly` を付ける。
-  - です・ます調、X の数え方（URL は 23 字）で 140 字以内。Scratch の名前を使わない。
-- 本文には、文案・添える画像の候補（材料の PR で足した・変えた `docs/**/screenshots/` の画像を 3 つまで）・材料の PR の一覧
-  （題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリスト（文案の「基本の画面と使い心地は変えていません」が本当か、
-  材料の PR を見て確かめる項目を含む）を書く。
-  PR を読めなかったときも、決まった文案で作り、そのことを書く（週 1 回なので逃さない）。
+- **文案は軽い worker が書く**（`prompts/autopilot-weekly-x-post.md`・フェーズ `weekly-x-post`）。材料から先生に役立つ変更を
+  **1 つだけ**選び、何ができるようになったかを具体的に書く（決まった文だけでは中身が伝わらないため）。daemon が渡すのは、材料の PR の一覧・
+  画像の候補・前に出した Issue の番号（4 つまで。同じ話をくり返さないため）。worker は結果を返すだけで、GitHub に書かない。
+- 文案の決まりは、daemon が `normalizeWeeklyXPostResult` で検査する（テストで守る）:
+  - 「今週のスモウルビー：」で始まる 1 段落。X の数え方（日本語は 2・英数字は 1・URL は 23）で 280 まで。
+  - Scratch の名前・教科書の出版社の名前・リンク・ハッシュタグ・`@` を書かない。元の PR が材料の中にある。
+  - **エディタを変えた週に「画面は変えていません」と書かない**（公開の文で事実と違うことを言わないため）。
+  - リンクは smalruby.app のページのパスだけを受け取り、`utm_source=x&utm_medium=social&utm_campaign=weekly` と
+    `#スモウルビー #smalruby` はコードが付ける。
+- worker が落ちた・文案が決まりに合わない・PR を読めなかったときは、決まった文案（`renderWeeklyXPostDraft`）で作り、そのことを本文に書く
+  （週 1 回なので逃さない）。「授業で使う基本の画面と使い心地は変えていません。」は、エディタを変えた PR が無い週だけ入れる。
+- **紹介するものが無い週は休む**（Issue を作らない）。使う人に見える PR が無いとき（worker も起こさない）と、worker が無いと答えたとき。
+  理由はタスクの記録（モニターのタスクの欄）に残る。
+- 本文には、文案と元の PR・添える画像の候補（worker のおすすめと、材料の PR で足した・変えた `docs/**/screenshots/` の画像を 3 つまで）・
+  材料の PR の一覧（題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリストを書く。
+  投稿の 1 週間後に、ホストの Claude が表示とリンクのクリックの数を記録する項目を含む（X のログインはホストだけにあるため）。
 - 同じ週の Issue は 1 つだけ。週ごとの番号は `tmp/autopilot-tasks-state.json` のこのタスクの `weeklyXPost.issues` に持つ（8 週分）。
   記録が無いときは SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で、
   開いた人間待ちの一覧と題の search（句「今週のスモウルビー」）から Bot が作ったものを探し、あれば作らない（担当で絞らない）。
-- 判断は `weekly-x-post.js` の `weeklyXPostPlan`・`selectWeeklyMaterial`・`renderWeeklyXPostIssue`（純粋関数）。
+- 判断は `weekly-x-post.js` の `weeklyXPostPlan`・`selectWeeklyMaterial`・`normalizeWeeklyXPostResult`・`renderWeeklyXPostIssue`（純粋関数）。
 
 ## HTTP
 
