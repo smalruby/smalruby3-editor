@@ -50,7 +50,7 @@ describe('RubyToBlocksConverter/Operators/a comparison with a value that no bloc
     test.each(['nil > :a', ':a > nil', 'nil >= :a', ':a >= nil'])(
         '%s is still the error of a symbol that cannot be compared',
         async (code) => {
-            await expectError(`say(${code})`, 'can only be compared with other symbols');
+            await expectError(`say(${code})`, 'symbols can only be compared with == and !=');
         },
     );
 

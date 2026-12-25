@@ -357,7 +357,7 @@ const ExpressionHandlers = {
                 );
             }
 
-            // Symbol in comparison with non-symbol → specific error
+            // Symbol in comparison of the order (`:a >= :b`) → specific error
             if (comparisonOps.indexOf(name) >= 0 && (isSymReceiver || symbolArg)) {
                 const source = this._truncateSource(this._getSource(node));
                 throw new RubyToBlocksConverterError(

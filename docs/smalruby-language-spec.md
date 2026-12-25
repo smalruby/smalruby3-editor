@@ -225,7 +225,7 @@ end
 | Integer | `42`, `-5`, `0` | |
 | Float | `3.14`, `1.0`, `Float::INFINITY`, `-Float::INFINITY` | A number too big for a Float (`1e400`, `-1e400`) is infinity. Running writes it again as `Float::INFINITY` or `-Float::INFINITY`, which is the same value and can be run again. The string `"Infinity"` stays a string. The other constants of `Float`, such as `Float::NAN`, cannot be used |
 | String | `"hello"` | **Double quotes only**. No interpolation (`#{}`) |
-| Symbol | `:symbol` | Limited use (hash keys, symbol list storage) |
+| Symbol | `:symbol` | Limited use (hash keys, symbol list storage, comparing with `==`, `!=` and `case` / `when`) |
 | Array | `[1, 2, 3]`, `[x, y]` | Used for coordinates in `go_to`, variable storage. `@a.delete(1)`, which deletes by value, and the methods of a string, a number or a hash (`@a.upcase`, `@a.gsub("a", "b")`, `@a.to_i`, `@a.keys`, ...) are not supported on an array variable: the error on the line tells that Smalruby cannot use it and what to write instead (`@a[0].upcase`, ...). `@a.delete_at(0)`, which deletes by index, can be used. The array that a method gives (`@a.sort`, `@a.reverse`, `@h.keys`, `@h.values`, `@s.lines`) can use `first`, `last`, `max`, `min`, `sort`, `reverse`, `join`, `empty?` and `each do \|x\|`. `@a.sort.length`, `@a.sort[1]`, `@h.keys.include?("a")` and so on are such errors too, which tell what to write instead (`@a.length`, `@h.key?("a")`, ...) |
 | Hash | `{key: val}` | Used for keyword arguments and hash variable storage. Calling a method directly on a hash literal, such as `{a: 1}.keys`, `{a: 1}.values` or `{a: 1}.each do \|k, v\|`, is an error that shows the line when converting to blocks. Put the hash in a variable first: `@h = {a: 1}` → `@h.keys`. A hash variable can use `@h.keys`, `@h.values`, `@h[:a]`, `@h[:a] = 1`, `@h.length`, `@h.empty?`, `@h.key?(:a)` and `@h.each do \|k, v\|`. Other methods on a hash variable (`@h.delete(:a)`, `@h.clear`, `@h.push(1)`, `@h.first`, `@h.sort`, `@h.include?("a")`, `@h.upcase`, ...) are not supported: the error on the line tells that Smalruby cannot use it and what to write instead. To empty a hash, write `@h = {}`. There is no way to delete only one key. A variable, a number or an expression as the key of `@h[...]` or `@h[...] = 1` (`@h[@k]`, `@h[0]`, `@h[@k] = 2`) is such an error too (`@h.key?(@k)` can be used; to look at all of them, use `@h.each do \|k, v\|`). A key is a symbol or a string, and a value is a number, a string, a symbol or an expression (`@x`, `1 + 2`). A hash, an array or `nil` as a value (`@h = {a: {b: 1}}`, `@h = {a: [1, 2]}`) is an error that shows the line when converting to blocks |
 | Range | `1..10`, `1...10` | Used in `rand()` etc. |
@@ -317,7 +317,7 @@ move(10) if keyboard.pressed?("space")
 say("safe") unless touching?("_edge_")
 ```
 
-Only one value can be written in `when`: two or more values (`when 1, 2`), a range (`when 1..5`) and a symbol (`when :a`) are an error that tells to use `if` and `elsif`.
+The value of `when` can be a symbol as well (`when :a` in `case @s`). Only one value can be written in `when`: two or more values (`when 1, 2`) and a range (`when 1..5`) are an error that tells to use `if` and `elsif`.
 
 A condition can be a variable alone (`if @flag`, `while a < 3 && @x`, `until @done || a > 3`, `!@x` and so on). As in Ruby, the variable is false only when it is `false`; `0` and an empty string are true (but Scratch's `=` compares text ignoring case, so the text `"false"` / `"FALSE"` is false too). The blocks make "not ((variable) = (false))", and the "not" block has a comment marker (`@ruby:variable_condition`); blocks → Ruby gives back the variable alone, so it round-trips as written.
 
@@ -405,6 +405,8 @@ end
 | `<` | `x < -100` |
 | `>=` | `@score >= 100` |
 | `<=` | `timer.value <= 0` |
+
+A symbol can be compared only with `==` and `!=` (`@s == :a`, `@s != :a`). Comparing it with `>`, `<`, `>=` or `<=` (`:a > :b`, `@s >= :a`) is an error when the code is converted to blocks.
 
 ### Arithmetic Operators
 

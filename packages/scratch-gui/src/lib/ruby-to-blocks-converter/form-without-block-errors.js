@@ -597,7 +597,7 @@ export const comparisonError = function (converter, node, value) {
 export const whenError = function (converter, node, source, subjectNode, value = null) {
     const values = { SOURCE: source };
     if (value && converter.isNil(value)) return nilError(converter, node, [subjectNode], '==', values);
-    if (value && !converter._isSymbol(value)) {
+    if (value) {
         const isWhole = converter.version >= 2 && (converter._isArray(value) || converter._isHash(value));
         return errorOf(converter, node, isWhole ? messages.compareWhole : messages.compareOther, values);
     }

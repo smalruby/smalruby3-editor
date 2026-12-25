@@ -74,6 +74,16 @@ describe('a symbol in a comparison (#4721)', () => {
         ['say(:a == @s)'],
         ['say(@s == :"a b")'],
         ['say(1 == :a)'],
+        ['say(:a.to_s == "a")'],
+        ['say(:a.to_s > "b")'],
+        ['say(:a.to_s >= "b")'],
+        // `:a.to_s` is a text: it was taken as a symbol, which has no such methods (issue #4908)
+        ['say(:a.to_s + "b")'],
+        ['say(:a.to_s.length)'],
+        ['say(:a.to_s[0])'],
+        ['say(:a.to_s.include?("a"))'],
+        ['say(:a.to_s.to_s)'],
+        ['say(:a.to_s =~ /a/)'],
         ['say("a" == :a)'],
         ['say(1 + 2 == :a)'],
         ['say(true == :a)'],
@@ -115,6 +125,7 @@ describe('a symbol in a comparison (#4721)', () => {
                 '  @not_same = @s != :a',
                 '  @not_different = :b != @s',
                 '  @string = "a" == :a',
+                '  @text_of_symbol = :b.to_s == "b"',
                 '  @h = {k: :a}',
                 '  @in_hash = @h[:k] == :a',
                 '  @in_hash_different = @h[:k] == :z',
@@ -132,6 +143,7 @@ describe('a symbol in a comparison (#4721)', () => {
             notSame: value('not_same'),
             notDifferent: value('not_different'),
             string: value('string'),
+            textOfSymbol: value('text_of_symbol'),
             inHash: value('in_hash'),
             inHashDifferent: value('in_hash_different'),
         }).toEqual({
@@ -140,10 +152,155 @@ describe('a symbol in a comparison (#4721)', () => {
             notSame: false,
             notDifferent: true,
             string: false,
+            textOfSymbol: true,
             inHash: true,
             inHashDifferent: false,
         });
     }, 20000);
+
+    // The variable was taken as one with a symbol, and the name of the symbol at the place "a" is empty
+    test('a variable with the text of a symbol is said as the text (#4908)', async () => {
+        await apply(
+            [
+                'when_flag_clicked do',
+                '  @s = :a.to_s',
+                '  say(@s)',
+                '  $g = :b.to_s',
+                '  say($g)',
+                '  local = :c.to_s',
+                '  say(local)',
+                '  @s = :d',
+                '  say(@s)',
+                'end',
+            ].join('\n'),
+        );
+        const said = [];
+        vm.runtime.on('SAY', (target, type, text) => said.push(text));
+        vm.start();
+        vm.greenFlag();
+        await sleep(300);
+        expect(said).toEqual(['a', 'b', 'c', 'd']);
+    }, 20000);
+
+    // `when :a` was "The instruction is wrong. Check the spelling" (issue #4908)
+    describe('a symbol in case / when (#4908)', () => {
+        const start = async () => {
+            vm.start();
+            vm.greenFlag();
+            await sleep(300);
+        };
+        const value = (name) => sprite.lookupVariableByNameAndType(name, '').value;
+
+        test.each([
+            ['case @s\nwhen :a\n  move(1)\nwhen :b\n  move(2)\nelse\n  move(3)\nend'],
+            ['case $s\nwhen :a\n  move(1)\nend'],
+            ['s = :a\ncase s\nwhen :"a b"\n  move(1)\nend'],
+            ['case :a\nwhen @s\n  move(1)\nwhen :b\n  move(2)\nend'],
+            ['case @s\nwhen 5\n  move(1)\nwhen :a\n  move(2)\nwhen "b"\n  move(3)\nend'],
+            ['def foo(s)\n  case s\n  when :a\n    move(1)\n  end\nend'],
+        ])('%s comes back as it was written', async (code) => {
+            await apply(code);
+            expect(RubyGenerator.targetToCode(sprite, { version: '2' }).trim()).toBe(code);
+        });
+
+        const lines = [
+            '@log = ""',
+            '@s = :b',
+            'case @s',
+            'when :a',
+            '  @log = @log + "1"',
+            'when :b',
+            '  @log = @log + "2"',
+            'else',
+            '  @log = @log + "3"',
+            'end',
+            '@s = :c',
+            'case @s',
+            'when :a',
+            '  @log = @log + "1"',
+            'else',
+            '  @log = @log + "3"',
+            'end',
+            '$g = :a',
+            'case $g',
+            'when :b',
+            '  @log = @log + "1"',
+            'when :a',
+            '  @log = @log + "4"',
+            'end',
+            'local = :a',
+            'case local',
+            'when :a',
+            '  @log = @log + "5"',
+            'end',
+            '@n = :a',
+            '@n = 5',
+            'case @n',
+            'when :a',
+            '  @log = @log + "1"',
+            'when 5',
+            '  @log = @log + "6"',
+            'end',
+            'case :a',
+            'when :b',
+            '  @log = @log + "1"',
+            'when :a',
+            '  @log = @log + "7"',
+            'end',
+        ];
+
+        test('it takes the branch of Ruby, twice and after the code is shown and converted again', async () => {
+            const shown = () => RubyGenerator.targetToCode(sprite, { version: '2', withClass: true });
+            await apply(
+                [
+                    'class Sprite1 < ::Smalruby3::Sprite',
+                    '  when_flag_clicked do',
+                    ...lines.map((line) => `    ${line}`),
+                    '  end',
+                    'end',
+                ].join('\n'),
+            );
+            await start();
+            expect(value('log')).toBe('234567');
+            await start();
+            expect(value('log')).toBe('234567');
+
+            const code = shown();
+            await apply(code);
+            expect(shown()).toBe(code);
+            await start();
+            expect(value('log')).toBe('234567');
+        }, 20000);
+
+        test('it takes the branch of Ruby in def', async () => {
+            await apply(
+                [
+                    'def foo(s)',
+                    '  case s',
+                    '  when :a',
+                    '    @log = "a"',
+                    '  when :b',
+                    '    @log = "b"',
+                    '  end',
+                    'end',
+                    '',
+                    'when_flag_clicked do',
+                    '  @t = :b',
+                    '  foo(@t)',
+                    'end',
+                ].join('\n'),
+            );
+            await start();
+            expect(value('log')).toBe('b');
+        }, 20000);
+
+        test('when :a, :b is still an error, as when 1, 2', async () => {
+            const code = 'case @s\nwhen :a, :b\n  move(1)\nend';
+            const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
+            expect(converter.errors).toHaveLength(1);
+            expect(converter.errors[0].text).toContain('when :a, :b');
+        });
+    });
 
     test('the names stay in their places when more code is converted', async () => {
         await apply('@s = :b');

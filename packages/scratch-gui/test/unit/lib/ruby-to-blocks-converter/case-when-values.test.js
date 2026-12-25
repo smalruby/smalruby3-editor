@@ -1,4 +1,4 @@
-// A value that the `==` block cannot hold (a symbol, `nil`, an array, a hash, `self`) as the value of
+// A value that the `==` block cannot hold (`nil`, an array, a hash, `self`) as the value of
 // `when` came back as a bare `when`, and as the subject of `case` it was compared as `0` or `""` when the
 // blocks ran. A `case` without a subject stopped with "Cannot set properties of null". All are now an
 // error on the line of `case` / `when` (issue #1878). For `when`, it tells what a `when` can hold (issue #4922).
@@ -33,7 +33,7 @@ const expectError = async (code, row, text) => {
 const expectWrongInstruction = (code, row, source) => expectError(code, row, wrongInstruction(source));
 
 describe('RubyToBlocksConverter/values of case / when that are not values of a block', () => {
-    test.each([['when :sym'], ['when nil'], ['when [1, 2]'], ['when {a: 1}'], ['when self']])(
+    test.each([['when nil'], ['when [1, 2]'], ['when {a: 1}'], ['when self']])(
         '`%s` cannot be used',
         async (whenLine) => {
             const code = dedent`
@@ -51,25 +51,22 @@ describe('RubyToBlocksConverter/values of case / when that are not values of a b
             case @b
             when 1
               say(1)
-            when :x
+            when nil
               say(2)
             end
         `;
-        await expectError(code, 3, cannotBeUsed('when :x'));
+        await expectError(code, 3, cannotBeUsed('when nil'));
     });
 
-    test.each([['case :a'], ['case nil'], ['case [1]'], ['case self']])(
-        '`%s` is the wrong instruction',
-        async (caseLine) => {
-            const code = dedent`
+    test.each([['case nil'], ['case [1]'], ['case self']])('`%s` is the wrong instruction', async (caseLine) => {
+        const code = dedent`
                 ${caseLine}
                 when 1
                   say(1)
                 end
             `;
-            await expectWrongInstruction(code, 0, caseLine);
-        },
-    );
+        await expectWrongInstruction(code, 0, caseLine);
+    });
 
     test('a case without a subject is the wrong instruction', async () => {
         const code = dedent`

@@ -913,7 +913,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotArithmetic':
         '「{ SOURCE }」— シンボルは +、-、*、/ などのけいさんにはつかえません。\n{ SUGGESTION } のように .to_s するとけいさんにつかえます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
-        '「{ SOURCE }」— シンボルとシンボルいがいのあたいは >、<、>=、<= でくらべられません。\n== でくらべるか、.to_s でもじれつにへんかんしてください。',
+        '「{ SOURCE }」— シンボルは == と != でだけくらべられます。\nおおきさ（>、<、>=、<=）をくらべるときは、かずをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
         'studuino do ... end（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
