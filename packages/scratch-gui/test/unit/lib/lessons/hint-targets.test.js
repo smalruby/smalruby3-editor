@@ -90,6 +90,18 @@ describe('hint targets: data', () => {
         expect(atTheFlag.map(({ where }) => where)).toEqual([]);
     });
 
+    test('a page that asks to move the mouse over the stage points at the stage, not at the flag (#4927)', () => {
+        const pages = allSteps().filter(
+            ({ step, courseId }) =>
+                courseId === 'kyou-kara-programmer' &&
+                /緑の旗を押して、マウスを(ネコ|ステージ)/.test(ja[step.title.id]),
+        );
+        expect(pages.map(({ step }) => [step.title.id, step.target, step.spotlight])).toEqual([
+            ['gui.lessons.challenge.blocks-l2-chase.step5', HINT_TARGETS.STAGE, true],
+            ['gui.lessons.challenge.blocks-l1-if.step6', HINT_TARGETS.STAGE, true],
+        ]);
+    });
+
     test('every hint target in the courses is a known target', () => {
         COURSES.forEach((course) =>
             course.lessons.forEach((lesson) =>
