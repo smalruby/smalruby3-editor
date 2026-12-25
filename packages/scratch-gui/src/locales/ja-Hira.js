@@ -1726,6 +1726,8 @@ export default {
     'gui.dnclTracePrediction.rowStart': 'はじめの ',
     'gui.dnclTracePrediction.rowEnd': 'おわりの ',
     'gui.dnclTracePrediction.rowIteration': '{n} かいめの ',
+    'gui.dnclTracePrediction.rowEndOfLoop': '{loop} つめのくりかえしのおわりの ',
+    'gui.dnclTracePrediction.rowIterationOfLoop': '{loop} つめのくりかえしの {n} かいめの ',
     'gui.dnclTracePrediction.rowLine': '{n} ぎょうめの ',
     'gui.dnclTracePrediction.fixNote':
         'よそうのよみちがいなら「よそうをなおす」、プログラムをまちがえていたらなおして「もういちどじっこうする」をおしましょう。',

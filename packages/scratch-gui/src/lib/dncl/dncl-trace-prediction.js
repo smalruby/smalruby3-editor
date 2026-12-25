@@ -217,12 +217,14 @@ const knownSequence = (body, functions) => {
  * before, between and after its inner loops, and an end row for the lines between two loops that
  * are one after another.
  * @param {Array<?object>} sequence - The loops (`knownSequence`).
- * @returns {?Array<{kind: string, text: ?string, given: object}>} The rows between the start row and
- *     the last end row (`given`: the loop variables by name), or null when there is too much to look at.
+ * @returns {?Array<{kind: string, text: ?string, given: object, loop: number}>} The rows between the
+ *     start row and the last end row (`given`: the loop variables by name; `loop`: which of the loops one
+ *     after another, from 1, for an end row the one before it), or null when there is too much to look at.
  */
 const loopRowsOf = (sequence) => {
     const rows = [];
     let rounds = 0;
+    let number = 0;
     const isFull = () => rows.length >= MAX_KNOWN_ROWS || rounds >= MAX_KNOWN_ROUNDS;
     const goRound = (one, label, given) => {
         const times = timesRound(one);
@@ -232,6 +234,7 @@ const loopRowsOf = (sequence) => {
                 kind: 'iteration',
                 text: [...label, i + 1].join('-'),
                 given: { ...given, [one.name]: String(one.start + i * one.step) },
+                loop: number,
             };
             for (const inner of one.body) {
                 if (inner === null) rows.push(row);
@@ -241,8 +244,12 @@ const loopRowsOf = (sequence) => {
     };
     for (const loop of sequence) {
         if (isFull()) break;
-        if (loop === null) rows.push({ kind: 'end', text: null, given: {} });
-        else goRound(loop, [], {});
+        if (loop === null) {
+            rows.push({ kind: 'end', text: null, given: {}, loop: number });
+            continue;
+        }
+        number++;
+        goRound(loop, [], {});
     }
     return rounds >= MAX_KNOWN_ROUNDS && rows.length < MAX_KNOWN_ROWS ? null : rows;
 };
@@ -384,19 +391,39 @@ const initialRoundsOf = (shape) => {
  * @param {object} shape - The shape.
  * @param {number} index - Which one, from 0.
  * @returns {object} The row. The rows known before the run (`planned`) also give the values of their
- *     loop variables (`given`), and can be the end row of the lines between two loops; a row after
- *     their last one goes on with its number (`2-2`, then `2-3`).
+ *     loop variables (`given`) and which loop they are of (`loop`), and can be the end row of the lines
+ *     between two loops; a row after their last one goes on with its number (`2-2`, then `2-3`).
  */
 const iterationRow = (shape, index) => {
     const { planned } = shape;
     const row = (text, kind = 'iteration') => ({ label: { kind, text }, cells: {} });
     if (!planned || !planned.rows) return row(String(index + 1));
     const known = planned.rows[index];
-    if (known) return { ...row(known.text, known.kind), given: known.given };
+    if (known) return { ...row(known.text, known.kind), given: known.given, loop: known.loop };
     const lastRow = planned.rows[planned.rows.length - 1];
     const last = lastRow && lastRow.text ? lastRow.text.split('-') : ['0'];
     const over = index - planned.rows.length + 1;
-    return row([...last.slice(0, -1), Number(last[last.length - 1]) + over].join('-'));
+    const added = row([...last.slice(0, -1), Number(last[last.length - 1]) + over].join('-'));
+    if (!lastRow) return added;
+    // After an end row come the times round of the next loop.
+    return { ...added, loop: lastRow.kind === 'end' ? lastRow.loop + 1 : lastRow.loop };
+};
+
+/**
+ * Which of the loops one after another a row is of, when its label alone does not tell it: another
+ * loop has a time round with the same number, or it is the end row of the lines between two loops
+ * (the end of the run has an end row too).
+ * @param {Array<object>} rows - The rows of the table to predict.
+ * @param {number} index - Which row.
+ * @returns {?number} The number of the loop from 1, or null when the label is enough.
+ */
+const rowLoopNumber = (rows, index) => {
+    const { label, loop } = rows[index];
+    if (!loop) return null;
+    if (label.kind === 'end') return loop;
+    const isInOtherLoop = (row) =>
+        row.label.kind === label.kind && row.label.text === label.text && row.loop !== loop;
+    return rows.some(isInOtherLoop) ? loop : null;
 };
 
 /**
@@ -595,5 +622,6 @@ export {
     phaseAfterRun,
     predictionShape,
     removePredictionRow,
+    rowLoopNumber,
     traceTableInPredictionOrder,
 };
