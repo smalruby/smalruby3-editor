@@ -19,6 +19,8 @@
  *     あとも、フォーカスがクラスの画面の中にあり、矢印のキーと Esc が効くか（マウスと Enter の両方・#4847）
  *   - 小さな画像のフォーカスの枠が、左端・真ん中・右端のどれでも切れないか（#4847。列が横にスクロールするときも。
  *     そのとき「◀ 前へ」が縦に折り返さないかも見る）
+ *   - 回が多くて列がスクロールするとき、［次へ ▶］［◀ 前へ］・矢印のキーのどれで移っても、いまの回の小さな画像が全部見えるか。
+ *     見えているときは列が動かず、モーダルとページは縦に動かないか（#4859。12 回と 25 回）
  * を測る。生徒の画面なので 1 つでも超えたら exit 1。
  * classroom API は route interception でスタブするので、dev server だけが前提。スクショは tmp/classroom-reflection-*.png。
  *
@@ -26,6 +28,7 @@
  *   BASE=http://localhost:8621 node verify-classroom-reflection.mjs
  *   DOCS_SHOTS=1 node verify-classroom-reflection.mjs             # docs/classroom/screenshots も撮り直す (1300x600 だけ)
  *   ONLY=focus node verify-classroom-reflection.mjs               # フォーカスの確認（#4847）だけ
+ *   ONLY=strip node verify-classroom-reflection.mjs               # 小さな画像の列が付いてくるか（#4859）だけ
  *   LOCALE=ja-Hira node verify-classroom-reflection.mjs
  */
 import { chromium } from 'playwright';
@@ -39,6 +42,7 @@ const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
 const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
 const LOCALE = process.env.LOCALE || 'ja';
 const FOCUS_ONLY = process.env.ONLY === 'focus';
+const STRIP_ONLY = process.env.ONLY === 'strip';
 const VIEWPORTS = (process.env.VIEWPORTS || '1300x600,844x390').split(',').map((v) => {
     const [width, height] = v.split('x').map(Number);
     return { width, height };
@@ -710,12 +714,79 @@ const judgeThumbRing = async (viewport, name, data) => {
     await ctx.close();
 };
 // 小さな画像の列が横にスクロールする長さの単元
-const manySubmissions = () => {
+const manySubmissions = (count = 25) => {
     const data = submissions();
     data.assignments = Array.from({ length: 5 }, (_, n) =>
         data.assignments.slice(0, 5).map((a) => ({ ...a, classroomId: `${a.classroomId}-${n}` })),
-    ).flat();
+    )
+        .flat()
+        .slice(0, count);
     return data;
+};
+/**
+ * 回を移ったとき、いまの回の小さな画像が全部見えるところまで列だけが動くか（#4859）。
+ * 端から端まで進み、同じ道を戻る。
+ * @param {object} viewport - 画面の大きさ
+ * @param {number} count - 単元の回の数
+ * @param {'button'|'key'} by - 移り方（［次へ ▶］［◀ 前へ］か、左右の矢印のキー）
+ */
+const judgeStripFollows = async (viewport, count, by) => {
+    const { ctx, page } = await openReflection(viewport, manySubmissions(count));
+    const measure = () =>
+        page.evaluate(() => {
+            const strip = document.querySelector('[data-testid="reflection-strip"]');
+            const s = strip.getBoundingClientRect();
+            const thumbs = [...strip.querySelectorAll('button')].map((el) => {
+                const t = el.getBoundingClientRect();
+                // px の丸めの分（clientWidth は整数）は許す
+                return t.left >= s.left - 0.5 && t.right <= s.left + strip.clientWidth + 0.5;
+            });
+            // 列の祖先（モーダルの本文・ページまで）の縦の位置
+            const tops = [];
+            for (let el = strip; el; el = el.parentElement) tops.push(el.scrollTop);
+            return {
+                index: [...strip.querySelectorAll('button')].findIndex((el) => el.getAttribute('aria-current') === 'true'),
+                seen: thumbs,
+                left: strip.scrollLeft,
+                scrolls: strip.scrollWidth > strip.clientWidth,
+                tops: tops.join('/'),
+            };
+        });
+    const hidden = [];
+    const needless = [];
+    let before = await measure();
+    const { tops, scrolls } = before;
+    let still = true;
+    const steps = [...Array.from({ length: count - 1 }, (_, i) => i + 1), ...Array.from({ length: count - 1 }, (_, i) => count - 2 - i)];
+    for (const [n, index] of steps.entries()) {
+        const forward = n < count - 1;
+        if (by === 'key') await page.keyboard.press(forward ? 'ArrowRight' : 'ArrowLeft');
+        else await byTestId(page, forward ? 'reflection-next' : 'reflection-prev').click();
+        await page.waitForTimeout(50);
+        const now = await measure();
+        if (now.index !== index || !now.seen[index]) hidden.push(index);
+        // 移る前から見えていたのに動いた（フォーカスの枠の分の 4px までは許す）
+        if (before.seen[index] && Math.abs(now.left - before.left) > 4) needless.push(index);
+        if (now.tops !== tops) still = false;
+        if (n === count - 2) {
+            await page.screenshot({ path: resolve(SHOT_DIR, `classroom-reflection-${viewport.width}x${viewport.height}-strip-${count}.png`) });
+        }
+        before = now;
+    }
+    // 844x390 では 14 回からスクロールするので、12 回でスクロールしないのは正しい
+    const ok = (scrolls || count < 14) && hidden.length === 0 && needless.length === 0 && still;
+    if (!ok) failed++;
+    console.log(
+        `${ok ? 'PASS' : 'FAIL'} ${viewport.width}x${viewport.height} the strip follows the lesson (${count}, ${by}) — ` +
+            `strip scrolls ${scrolls}, hidden [${hidden.join(' ')}], moved needlessly [${needless.join(' ')}], vertical still ${still}`,
+    );
+    await ctx.close();
+};
+const judgeStrip = async (viewport) => {
+    for (const count of [12, 25]) {
+        // 別々のページなので、ボタンとキーを同時に見る
+        await Promise.all(['button', 'key'].map((by) => judgeStripFollows(viewport, count, by)));
+    }
 };
 const judgeFocus = async (viewport) => {
     for (const move of LOST_BUTTONS) {
@@ -726,15 +797,16 @@ const judgeFocus = async (viewport) => {
     await judgeThumbRing(viewport, 'many lessons', manySubmissions());
 };
 
-if (FOCUS_ONLY) {
-    // フォーカスだけなら画像の中身は問わないので、提出して書き出す手間を省く
+if (FOCUS_ONLY || STRIP_ONLY) {
+    // フォーカスと列だけなら画像の中身は問わないので、提出して書き出す手間を省く
     for (const name of ['five', 'one', 'long']) programs[name] = stage('#4c97ff', name);
 } else {
     await captureProgramImages(browser);
 }
 for (const viewport of VIEWPORTS) {
-    await judgeFocus(viewport);
-    if (FOCUS_ONLY) continue;
+    if (!STRIP_ONLY) await judgeFocus(viewport);
+    if (!FOCUS_ONLY) await judgeStrip(viewport);
+    if (FOCUS_ONLY || STRIP_ONLY) continue;
     const { ctx, page } = await openReflection(viewport, submissions());
     await judge(page, 'returned (stage + program + long comment)', 'returned', '0387-student-reflection.png', 'めあて: 命令を上から順に');
     await judgeProgram(page, '5 blocks', null);
