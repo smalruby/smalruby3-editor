@@ -3,6 +3,7 @@
  * program are read without scrolling sideways there (Issue #4806).
  */
 import path from 'path';
+import { By } from 'selenium-webdriver';
 import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -104,6 +105,27 @@ const openJapaneseTab = async (width, height, phone) => {
     await fillInRubyProgram(PROGRAM);
 };
 
+// 「表示を最初に戻す」 of the drawer, pressed while the Japanese tab stays open.
+const resetDisplayFromDrawer = async () => {
+    await clickXpath('//*[@data-testid="mobile-side-rail-menu"]');
+    // The drawer slides in from the left.
+    await driver.wait(
+        () =>
+            driver.executeScript(`
+                const drawer = document.querySelector('[data-testid="mobile-drawer"]');
+                return Boolean(drawer) && drawer.getBoundingClientRect().left >= 0;
+            `),
+        10000,
+        'The drawer did not open',
+    );
+    if (!(await driver.findElements(By.css('[data-testid="mobile-drawer-reset-display"]'))).length) {
+        await clickXpath('//*[@data-testid="mobile-drawer"]//button[contains(., "設定")]');
+    }
+    await clickXpath('//*[@data-testid="mobile-drawer-reset-display"]');
+    await clickXpath('//*[@data-testid="confirm-dialog-confirm"]');
+    await waitForJapaneseEditor(true);
+};
+
 describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -131,6 +153,20 @@ describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => 
         await waitForFontSize(16);
         await clickXpath('//button[@data-testid="ruby-zoom-reset"]');
         await waitForFontSize(12);
+    });
+
+    test('goes back to the first size with the display reset, from 16px too (Issue #4987)', async () => {
+        await openJapaneseTab(844, 390, true);
+        await waitForFontSize(12);
+        for (const size of [14, 16]) {
+            await clickXpath('//button[@data-testid="ruby-zoom-in"]');
+            await waitForFontSize(size);
+        }
+        await resetDisplayFromDrawer();
+        await waitForFontSize(12);
+
+        await clickXpath('//*[@data-testid="ruby-toolbar-run-counts"]');
+        await waitForFontSize(16);
     });
 
     // Safari on iOS zooms the page in when a text field with letters under 16px takes the focus, and

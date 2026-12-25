@@ -1060,19 +1060,17 @@ const RubyTab = (props) => {
     // Beside the trace on a phone, the letters are smaller unless the user chose a size
     // (dncl-editor-beside-trace.js). The zoom buttons go on from the size shown.
     const traceBesideEditor = traceShown && narrowScreen;
-    const [defaultSizeChosen, setDefaultSizeChosen] = useState(false);
     const shownFontSize = editorFontSize({
         besideTrace: traceBesideEditor,
         fontSize: rubyCode.fontSize,
-        defaultSizeChosen,
+        defaultSizeChosen: rubyCode.defaultFontSizeChosen,
     });
 
     const handleZoom = useCallback(
         (direction) => {
             const nextSize = zoomedFontSize(shownFontSize, direction);
             if (!nextSize) return;
-            setDefaultSizeChosen(traceBesideEditor && nextSize === DEFAULT_FONT_SIZE);
-            onFontSizeChange(nextSize);
+            onFontSizeChange(nextSize, { defaultChosen: traceBesideEditor && nextSize === DEFAULT_FONT_SIZE });
         },
         [shownFontSize, traceBesideEditor, onFontSizeChange],
     );
@@ -1080,7 +1078,6 @@ const RubyTab = (props) => {
     const handleZoomOut = useCallback(() => handleZoom(-1), [handleZoom]);
 
     const handleZoomReset = useCallback(() => {
-        setDefaultSizeChosen(false);
         onFontSizeChange(DEFAULT_FONT_SIZE);
     }, [onFontSizeChange]);
 
@@ -3459,7 +3456,7 @@ const mapDispatchToProps = (dispatch) => ({
     onRequestCloseFile: () => dispatch(closeFileMenu()),
     onSetAiSaveStatus: (status) => dispatch(setAiSaveStatus(status)),
     onClearAiSaveStatus: () => dispatch(clearAiSaveStatus()),
-    onFontSizeChange: (fontSize) => dispatch(updateRubyFontSize(fontSize)),
+    onFontSizeChange: (fontSize, options) => dispatch(updateRubyFontSize(fontSize, options)),
     onMarkRubyTabUsed: () => dispatch(markRubyTabUsed()),
     onDismissV1Prompt: () => dispatch(dismissV1Prompt()),
     onSetDnclMode: (dnclMode) => dispatch(setDnclModeAction(dnclMode)),

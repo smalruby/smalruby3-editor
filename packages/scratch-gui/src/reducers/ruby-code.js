@@ -18,6 +18,9 @@ const initialState = {
     errors: [],
     markers: [],
     fontSize: savedFontSize ? parseInt(savedFontSize, 10) : 16,
+    // Whether the user zoomed to the default size beside the trace (dncl-editor-beside-trace.js).
+    // Not remembered by the browser.
+    defaultFontSizeChosen: false,
 };
 
 const rubyCodeShape = PropTypes.shape({
@@ -47,6 +50,7 @@ const rubyCodeShape = PropTypes.shape({
         }),
     ),
     fontSize: PropTypes.number,
+    defaultFontSizeChosen: PropTypes.bool,
 });
 
 const reducer = function (state, action) {
@@ -88,6 +92,7 @@ const reducer = function (state, action) {
             }
             return Object.assign({}, state, {
                 fontSize: action.fontSize,
+                defaultFontSizeChosen: action.defaultChosen,
             });
         default:
             return state;
@@ -132,10 +137,18 @@ const convertedRubyCode = function () {
     };
 };
 
-const updateRubyFontSize = function (fontSize) {
+/**
+ * Set the size of the letters in the Ruby tab.
+ * @param {number} fontSize - The size.
+ * @param {object} [options] - How the size was set.
+ * @param {boolean} [options.defaultChosen] - Whether the user zoomed to the default size beside the trace.
+ * @returns {object} The action.
+ */
+const updateRubyFontSize = function (fontSize, { defaultChosen = false } = {}) {
     return {
         type: UPDATE_RUBY_FONT_SIZE,
         fontSize: fontSize,
+        defaultChosen: defaultChosen,
     };
 };
 
