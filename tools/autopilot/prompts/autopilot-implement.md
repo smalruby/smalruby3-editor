@@ -91,6 +91,8 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
 - 仕様が割れる/設計判断が要るなら **実装に踏み込まず**、bug コメント + `AUTOPILOT_HITL` で確認（understand と同様）。
 - **公開したコース・レッスン・チャレンジを消さない・並べかえない**（`.claude/rules/scratch-gui/lessons.md`）。足すのは互換性がある形
   （レッスンの最後に、発展として）だけ。Issue がこれに反する変更を求めていたら、実装せずに人間に相談する（HITL）。
+- **いまある操作・設定・トップ画面の見た目を変えない**（`.claude/rules/scratch-gui/stable-ui.md`。先生は変化を嫌い、ワークシートを
+  数年使う）。変えないと実現できず、人間がまだ認めていなければ、実装せずに変えずに済む案を添えて相談する（HITL）。
 - **infra と GUI を同じ PR に入れない**（infra-first・`.claude/rules/infra/development.md`）。Issue の
   ラベルに `🧱 infra` があるかで分ける:
   - **🧱 infra の Issue**: 変更は `infra/**`（と関連 docs）だけ。**後方互換な変更だけ**（ルート・

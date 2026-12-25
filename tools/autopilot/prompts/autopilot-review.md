@@ -197,6 +197,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 - **公開したコースを途中で変えない**（`.claude/rules/scratch-gui/lessons.md`）: diff が `packages/scratch-gui/src/lib/lessons/` で、
   develop にあるコースのレッスン・チャレンジを消す・id を変える・並べかえる・途中にはさむ・必須と発展を変える・必須やレッスンを足すなら
   **[Must]**。台帳（`published-courses.json`）を直してテストが通っていても、Issue の計画に書いてあっても同じ。
+- **先生が覚えた画面・操作・設定を変えない**（`.claude/rules/scratch-gui/stable-ui.md`）: diff が、いまあるボタン・メニュー・タブの
+  場所・名前・動き、先生が決めた設定の値や効き方（既定の値もふくむ）、トップ画面（エディタを開いた最初の画面）の見た目を変えていて、
+  その変更を人間が認めた場所（Issue・決定ページ・モックアップの同意）が PR 本文か Issue に無ければ **[Must]**。
 - **状態をその場で書き換える変更の影響**（`.claude/rules/state-change-impact.md`）: diff が既にある状態
   （DynamoDB の行・属性、localStorage、Redux など）に印を足す・書きかえる・消すなら、その状態を読み書きする所を
   自分でも grep し、PR 本文（か Issue）に**影響の表**（場所・読む / 書く属性・変わるか）と、値がいつ消えるか・残るかがあるかを見る。

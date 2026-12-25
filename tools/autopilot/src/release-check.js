@@ -64,7 +64,7 @@ const PERSONA_QUESTIONS = [
     { key: 'safety-student', aspect: 'safety', label: '安全性', who: 'student', text: '作品の名前や自由な入力欄に、自分や友だちの本名を書くよう誘っていないか。他人の作品や情報に届かないか。' },
     { key: 'understand-teacher', aspect: 'usability', label: '操作性・分かる', who: 'teacher', text: '説明を読まずに、ボタンの言葉だけで何が起きるか分かるか。Windows の癖（右クリック・ダブルクリック）で迷わないか。札や状態を色だけで見分けさせていないか。' },
     { key: 'understand-student', aspect: 'usability', label: '操作性・分かる', who: 'student', text: '最初の 3 分で「できた」があるか。言葉が中 2 に分かるか。入力の遅い生徒でも止まらないか。札や状態を色だけで見分けさせていないか。' },
-    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。学期・年度をまたいだ課題や、保存期限が切れたあとの画面でも迷わないか。' },
+    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。学期・年度をまたいだ課題や、保存期限が切れたあとの画面でも迷わないか。前に覚えた操作・画面・年度始めの設定が、変わっていないか。数年前のワークシートの絵と、トップ画面の見た目が合うか。' },
     { key: 'learn-student', aspect: 'usability', label: '操作性・慣れる', who: 'student', text: '2〜3 週あいても、次に何をするかが画面から分かるか。違うクラスに入った・違う課題へ移った・タブを閉じた・開き直したとき、先生を呼ばずに自分で戻れるか。' },
     { key: 'find-teacher', aspect: 'usability', label: '操作性・見つける', who: 'teacher', text: 'この機能があることを、どこで知るか（画面のお知らせ・研修・同僚・docs）。知ったあと、何回押せばたどり着くか。' },
     { key: 'find-student', aspect: 'usability', label: '操作性・見つける', who: 'student', text: '先生に言われなくても、次の一歩のボタンが目に入るか。' },

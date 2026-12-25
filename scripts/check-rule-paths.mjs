@@ -57,6 +57,7 @@ const MUST_LOAD = {
     '.claude/rules/scratch-gui/mobile-ui.md': ['packages/scratch-gui/src/components/mobile-bottom-tabs/index.js', 'docs/mobile-ui/playwright.md'],
     '.claude/rules/scratch-gui/modals.md': ['packages/scratch-gui/src/components/modal/modal.css', 'packages/scratch-gui/src/components/bug-report-modal/bug-report-modal.css', 'packages/scratch-gui/src/components/connection-modal/mesh-v2-initial-step.jsx', 'packages/scratch-gui/src/containers/classroom-modal.jsx'],
     '.claude/rules/scratch-gui/ruby-mode.md': ['packages/scratch-gui/src/lib/ruby-to-blocks-converter/index.js', 'packages/scratch-gui/src/containers/ruby-tab.jsx'],
+    '.claude/rules/scratch-gui/stable-ui.md': ['packages/scratch-gui/src/components/menu-bar/menu-bar.jsx', 'packages/scratch-gui/src/containers/gui.jsx', 'packages/scratch-gui/src/css/colors.css', 'packages/scratch-gui/src/locales/ja.js', 'docs/design-system/components/buttons.md'],
     '.claude/rules/scratch-gui/testing.md': ['packages/scratch-gui/test/integration/auto-correct.test.js', 'packages/scratch-gui/src/lib/url-params.js'],
     '.claude/rules/scratch-render/development.md': ['packages/scratch-render/src/Drawable.js'],
     '.claude/rules/scratch-svg-renderer/development.md': ['packages/scratch-svg-renderer/src/bitmap-adapter.js'],
