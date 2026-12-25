@@ -161,6 +161,9 @@ import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.
 // === Smalruby: Start of koshien practice game in the right column ===
 import KoshienRightColumn from '../koshien-right-column/koshien-right-column.jsx';
 // === Smalruby: End of koshien practice game in the right column ===
+// === Smalruby: Start of release button focus ===
+import {releaseButtonFocus} from '../../lib/release-button-focus.js';
+// === Smalruby: End of release button focus ===
 // === Smalruby: Start of feedback link confirm ===
 import {openFeedbackFormAfterConfirm} from '../../lib/feedback-confirm.js';
 // === Smalruby: End of feedback link confirm ===
@@ -1112,6 +1115,9 @@ const GUIComponent = props => {
                             aria-label={intl.formatMessage(ariaMessages.stageAndTarget)}
                             className={classNames(styles.stageAndTargetWrapper, styles[stageSize])}
                             element="aside"
+                            // === Smalruby: Start of release button focus ===
+                            onClick={releaseButtonFocus}
+                            // === Smalruby: End of release button focus ===
                         >
                             <StageWrapper
                                 isFullScreen={isFullScreen}
