@@ -106,7 +106,9 @@ const StuduinoRightColumn = ({
         return () => vm.runtime.removeListener(STUDUINO_MODE_STATE_EVENT, handleState);
     }, [vm]);
 
-    // the link pressed goes away with its strip: move the focus to the link of the other strip
+    // the link pressed goes away with its strip: move the focus to the link of the other strip. Not after a press by
+    // the mouse or a finger (`detail` is the count of the clicks, 0 by a key): the next keys go to the project, as
+    // after the other buttons of the column (lib/release-button-focus.js)
     useEffect(() => {
         if (!switchedRef.current) return;
         switchedRef.current = false;
@@ -120,14 +122,20 @@ const StuduinoRightColumn = ({
         },
         [vm],
     );
-    const handleShowStage = useCallback(() => {
-        switchedRef.current = true;
-        onShowStage();
-    }, [onShowStage]);
-    const handleShowBoard = useCallback(() => {
-        switchedRef.current = true;
-        onShowBoard();
-    }, [onShowBoard]);
+    const handleShowStage = useCallback(
+        (e) => {
+            switchedRef.current = e.detail === 0;
+            onShowStage();
+        },
+        [onShowStage],
+    );
+    const handleShowBoard = useCallback(
+        (e) => {
+            switchedRef.current = e.detail === 0;
+            onShowBoard();
+        },
+        [onShowBoard],
+    );
 
     // at least as wide as the stage (the column keeps its width), and as wide as the column when it is wider (#3103)
     const width = `calc(${getStageDimensions(stageSize, false).width}px + ${STAGE_BORDERS})`;
