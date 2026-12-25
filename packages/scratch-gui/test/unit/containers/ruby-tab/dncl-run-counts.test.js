@@ -735,19 +735,55 @@ describe('DnclRunCounts', () => {
 
         const last = (traces) => traces[traces.length - 1];
 
-        test('left while the program runs: the table is told to be of a run cut midway, until the next run', () => {
-            const { view, run, ran, runtime, traces } = setup();
+        test('left while the program runs: it is recorded to its end, then nothing more', () => {
+            const { view, trace, run, runtime, traces, badges } = setup();
+            view.setShown(true);
+            view.setReadMode(true);
+            run();
+            view.suspend(ja);
+            expect(trace.enabled).toBe(true);
+            expect(last(traces)).toMatchObject({ running: true });
+            trace.counts.set('set', 1);
+            trace.counts.set('change', 3);
+            runtime.emit('PROJECT_RUN_STOP');
+            expect(trace.enabled).toBe(false);
+            expect(badges()).toEqual([]);
+            // The green flag on the Code tab.
+            trace.counts.set('change', 9);
+            runtime.emit('PROJECT_RUN_START');
+            runtime.emit('PROJECT_RUN_STOP');
+            view.resume(ja);
+            expect(badges()[2]).toEqual({ line: 3, className: classOf(3) });
+            expect(last(traces)).toMatchObject({ running: false, stale: false });
+            expect(last(traces).interrupted).toBeFalsy();
+        });
+
+        test('left while the program runs: the table is headed by the Japanese left, not the Ruby of the editor', () => {
+            const { view, trace, run, runtime, editor, traces } = setup();
             view.setShown(true);
             run();
-            expect(last(traces).interrupted).toBeFalsy();
-            const { table } = last(traces);
+            view.suspend(['goukei ← 0', '3 回繰り返す:', '｜もし goukei > 1 ならば:'].join('\n'));
+            // The editor is written in Ruby for a moment on the way back.
+            editor.getModel = () => ({ getLineContent: () => 'if @goukei > 1' });
+            const record = { targetId: 'sprite', inputs: {}, branch: 1, loop: false, changes: [] };
+            trace.records.push(
+                { ...record, blockId: 'repeat', opcode: 'control_repeat', loop: true },
+                { ...record, blockId: 'change', opcode: 'control_if', inputs: { CONDITION: true } },
+            );
+            runtime.emit('PROJECT_RUN_STOP');
+            expect(last(traces).table.columns.find(({ kind }) => kind === 'condition').name).toBe('goukei > 1');
+        });
+
+        test('stopped outside while it is recorded: cut midway, until the next run', () => {
+            const { view, trace, run, ran, runtime, traces } = setup();
+            view.setShown(true);
+            run();
             view.suspend(ja);
-            // It may still go on (it waits for an input): the page looks at `running` first.
-            expect(last(traces)).toMatchObject({ running: true, interrupted: true });
+            runtime.emit('PROJECT_STOP_ALL');
+            expect(trace.enabled).toBe(false);
             runtime.emit('PROJECT_RUN_STOP');
             view.resume(ja);
             expect(last(traces)).toMatchObject({ running: false, stale: false, interrupted: true });
-            expect(last(traces).table).toBe(table);
             run();
             expect(last(traces).interrupted).toBeFalsy();
             ran({ set: 1 });
