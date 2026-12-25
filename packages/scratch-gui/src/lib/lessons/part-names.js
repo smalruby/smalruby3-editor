@@ -69,11 +69,12 @@ const overlapArea = (a, b) =>
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
-// スマホで横に動かしたバーの中の、いま見えていないボタンか（真ん中がサイドレールの下か画面の外）
-const isScrolledOut = (part, viewport) => {
-    if (!part.inBar) return false;
+// スマホで、いま見えていない小さな部分か（真ん中がサイドレールの下か画面の外）。横に動かした課題バーの中のボタンと、
+// 画面の外に描かれている停止ボタン（スマホの画面には無い）
+const isOutOfSight = (part, viewport) => {
+    if (!part.small) return false;
     const center = (part.rect.left + part.rect.right) / 2;
-    return center < viewport.left || center > viewport.width;
+    return center < viewport.left || center >= viewport.width;
 };
 
 // 札を置いた側から、しっぽを出す札の辺（`top` なら札の上の辺から上の部分を指す）
@@ -183,9 +184,12 @@ export const computePartNameLayout = ({
     ordered.forEach((part) => {
         const size = sizes[part.label];
         if (!size || !(size.width > 0) || !(size.height > 0)) return;
-        if (onPhone && isScrolledOut(part, viewport)) return;
         const onRail = isOnRail(part);
-        const sides = onRail ? ['right'] : part.sides;
+        if (onPhone && !onRail && isOutOfSight(part, viewport)) return;
+        let sides = part.sides;
+        if (onRail) sides = ['right'];
+        // バーの中のボタンの札を横に置くと、となりのボタン（「ガイド」）を隠す
+        else if (onPhone && part.inBar) sides = ['below'];
         // レールの中の部分の札は、レールの端からしっぽの分だけ空ける
         const rect = onRail ? { ...part.rect, right: viewportLeft } : part.rect;
         const maxLeft = Math.max(minLeft, viewport.width - size.width - margin);

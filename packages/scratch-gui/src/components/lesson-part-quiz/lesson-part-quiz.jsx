@@ -161,6 +161,7 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
     // 下のほう。見つからないときは CSS の既定（画面の下の真ん中）。札の幅は問いと結果の文で変わるので、文が変わる
     // たびに測って、画面の端（スマホ）からはみ出さないように置き直す
     const [place, setPlace] = useState(null);
+    const maxWidth = place ? place.maxWidth : null;
     useLayoutEffect(() => {
         const update = () => {
             setPlace(
@@ -179,7 +180,8 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
         update();
         window.addEventListener('resize', update);
         return () => window.removeEventListener('resize', update);
-    }, [asksLine, feedback, intl, solved]);
+        // 最大の幅が変わると札の幅も変わる（スマホの向きを変えたとき）ので、測り直す
+    }, [asksLine, feedback, intl, maxWidth, solved]);
 
     const handlePointerDown = useCallback(
         (event) => {

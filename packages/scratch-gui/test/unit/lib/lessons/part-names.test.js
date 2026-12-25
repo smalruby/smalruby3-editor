@@ -283,6 +283,29 @@ describe('computePartNameLayout on a phone (#4936)', () => {
         expect(placed.map((l) => l.label)).toEqual(['codeTab']);
     });
 
+    test('the label of a button in the task bar is not put beside it, over the next button', () => {
+        const hint = {
+            label: 'hint',
+            rect: rect(200, 8, 250, 32),
+            sides: ['below', 'left'],
+            small: true,
+            inBar: true,
+        };
+        const args = { parts: [hint], sizes: { hint: { width: 60, height: 22 } }, viewport };
+        expect(computePartNameLayout(args)[0].top).toBeGreaterThan(32);
+        // すぐ下がふさがっていれば（小さくしたヒントの札）、出さない
+        expect(computePartNameLayout({ ...args, avoid: [rect(56, 40, 375, 80)] })).toEqual([]);
+    });
+
+    test('a small part that is drawn out of the screen (the stop button) gets no label', () => {
+        const placed = computePartNameLayout({
+            parts: [{ label: 'stop', rect: rect(500, 40, 532, 72), sides: ['below', 'right'], small: true }],
+            sizes: { stop: { width: 60, height: 22 } },
+            viewport,
+        });
+        expect(placed).toEqual([]);
+    });
+
     test('a button that is scrolled out of the task bar gets no label', () => {
         [rect(400, 8, 450, 32), rect(0, 8, 50, 32)].forEach((hintRect) => {
             const placed = computePartNameLayout({
