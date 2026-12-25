@@ -4,7 +4,8 @@
 /*
     じゅんびチェックの問いのパネル。コードエリアの上のほうに重ねる。「できた！」（$z-index-card）より 1 つ下にする
     （最後の問いを進めると「できた！」に結果が出る。パネルはそのとき閉じるので、重なるのは一瞬だけ）。
-    色はふりかえりのクイズ（lesson-completed-quiz.css）の --accent を、課題バーと同じ青で決める
+    色はふりかえりのクイズ（lesson-completed-quiz.css）の --accent を、課題バーと同じ青で決める。
+    スマホの左右の位置と幅は lib/lessons/readiness-placement.js
 */
 .panel {
     position: fixed;
@@ -44,8 +45,24 @@
     min-width: 0;
 }
 
+/* 札が最大の幅（36rem）より狭くなるスマホ: 中身の幅で分けると、先に描いた左の絵が縮まずに右が切れる。半分ずつに決めて、
+   どちらも縮めて描く */
+@media (max-width: 640px) {
+    .blocks {
+        gap: 0.25rem;
+    }
+
+    .script {
+        display: flex;
+        flex: 1 1 0;
+        justify-content: center;
+    }
+}
+
 .next {
     flex-shrink: 0;
+    /* 狭い札で結果の文の下に折り返したときも右に置く */
+    margin-left: auto;
     min-height: 36px;
     padding: 4px 16px;
     border: 2px solid var(--accent);

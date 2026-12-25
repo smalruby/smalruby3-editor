@@ -5,10 +5,12 @@
 // 選んだもの・進んだ数は Redux（reducers/lesson-mode.js の readinessChoice / readinessAnswered）に持つ。
 // document.body への portal で出す（クリックは止めない。パネルの外の画面はふつうに使える）。
 import PropTypes from 'prop-types';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
-import { HINT_TARGETS, findHintTargetRect } from '../../lib/lessons/hint-targets';
+import { HINT_TARGETS, findHintTargetRect, hintViewport } from '../../lib/lessons/hint-targets';
+import { readinessCheckPlace } from '../../lib/lessons/readiness-placement';
+import { useMeasuredPlace } from '../../lib/lessons/use-measured-place';
 import LessonCompletedQuiz from '../lesson-completed-toast/lesson-completed-quiz.jsx';
 import LessonHintBlocks from '../lesson-hint/lesson-hint-blocks.jsx';
 import styles from './lesson-readiness-check.css';
@@ -31,14 +33,12 @@ const messages = defineMessages({
     },
 });
 
-// パネルを出す場所: コードエリアの上のほう（真ん中）。コードエリアが見つからないときは CSS の既定
-const placeOf = () => {
-    if (typeof document === 'undefined') return null;
-    const rect = findHintTargetRect(HINT_TARGETS.CODE_AREA, document);
-    return rect
-        ? { left: (rect.left + rect.right) / 2, top: rect.top + 12, maxHeight: rect.bottom - rect.top - 24 }
-        : null;
-};
+// パネルを出す場所: コードエリアの上のほう（真ん中）。スマホではサイドレールの右に収める。どちらも無ければ CSS の既定
+const measurePlace = () =>
+    readinessCheckPlace({
+        codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
+        viewport: hintViewport(document, window),
+    });
 
 const LessonReadinessCheck = ({
     blocksXmls = [],
@@ -52,13 +52,7 @@ const LessonReadinessCheck = ({
     scratchBlocks = null,
 }) => {
     const intl = useIntl();
-    const [place, setPlace] = useState(null);
-    useEffect(() => {
-        const update = () => setPlace(placeOf());
-        update();
-        window.addEventListener('resize', update);
-        return () => window.removeEventListener('resize', update);
-    }, []);
+    const place = useMeasuredPlace(measurePlace);
 
     if (typeof document === 'undefined' || index >= questions.length) return null;
     const question = questions[index];
@@ -70,15 +64,16 @@ const LessonReadinessCheck = ({
             data-testid="lesson-readiness-check"
             data-index={index}
             data-base-challenge-id={question.baseChallengeId}
-            style={place ? { left: place.left, top: place.top, maxHeight: place.maxHeight } : null}
+            style={place}
         >
             {/* 問いのブロックの絵（スクリプトが 2 つなら左と右に並べる。変換できなかったときは文だけ） */}
             <div className={styles.blocks} data-testid="lesson-readiness-check-blocks">
                 {scratchBlocks
                     ? blocksXmls.map((xml, i) => (
                           <div
-                              // スクリプトの並びは問いごとに決まっている
-                              key={i}
+                              // スクリプトの並びは問いごとに決まっている。絵は描いたときの幅に合わせて縮めるので、
+                              // 札の幅が変わったら（スマホの向き）描き直す。レールの無い画面は幅を決めないので 1 回だけ描く
+                              key={`${i}-${place?.width ?? ''}`}
                               className={styles.script}
                           >
                               <LessonHintBlocks

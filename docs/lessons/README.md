@@ -2875,6 +2875,13 @@ partner: {
   document.body への portal。クリックは止めない）。上に問いのブロックの絵（ヒントの吹き出しと同じ `LessonHintBlocks`。Ruby は
   `rubyToBlocksXml` で XML にするだけで、作品には入れない）、下にふりかえりのクイズと同じ 3 択（`LessonCompletedQuiz` の
   `oneTry`。見出しは「じゅんびチェック n / 4」）。
+- **スマホでの置き場所**: コードエリアはパレットの右から画面の外まで続き、左のサイドレールは札より上の層にある。そこで問いの
+  パネルは、コードエリアの真ん中に寄せながら、サイドレールの右・画面の右の端から 8px 内側に収める（最大 576px。
+  `lib/lessons/readiness-placement.js`。使える範囲は「できた！」と同じ `hintViewport`）。画面が低くて入りきらない分は、パネルの中を
+  縦にスクロールする。「先にじゅんびチェックをする？」も同じ範囲の真ん中（最大 416px）で、課題バーのすぐ下に置く
+  （入りきらない分は中を縦にスクロールする）。
+  幅 640px 以下では 2 つのスクリプトの絵を半分ずつの幅に縮めて描き、結果の文が細長くなるときは「次の問いへ」を下の行に送る。
+  サイドレールの無い画面の場所は変わらない。
 - **1 回めだけ**: 選んだら選びなおせない。まちがえたら、その場で正しい選択肢に ○ を付け、「はずれ。正しい答えは n」と解説を出す。
   答えたら「次の問いへ」（最後は「結果を見る」）で進む。最後まで進むと goal の `readinessCheck`（`count: 4`）を満たし、
   パネルを閉じて「できた！」に結果を出す。
@@ -2932,6 +2939,8 @@ partner: {
 | `lesson-readiness-offer` / `-yes` / `-skip` | div / button | 「先にじゅんびチェックをする？」と、その 2 つのボタン |
 
 ![チャットをつくろう のじゅんびチェック（まちがえて、正しい答えと解説が出たところ・1300×600）](screenshots/0735-chat-readiness-check-wrong-1300x600.png)
+
+![サイドレールの右に収めたじゅんびチェック（SP 縦・375×667）](screenshots/0739-chat-readiness-check-wrong-375x667.png)
 
 ![じゅんびチェックの結果（2 問まちがえて「おすすめ」が出たところ・1300×600）](screenshots/0736-chat-readiness-result-recommended-1300x600.png)
 
@@ -3289,6 +3298,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
+| `packages/scratch-gui/src/lib/lessons/readiness-placement.js` | じゅんびチェックの 2 つの札を置く場所（純粋関数。スマホではサイドレールの右に収める） |
+| `packages/scratch-gui/src/lib/lessons/use-measured-place.js` | 画面を測って決めた置き場所を持つフック（窓の大きさ・サイドレールの出入りで測り直す。じゅんびチェックの 2 つの札と「できた！」が使う） |
 | `packages/scratch-gui/src/containers/lesson-readiness-check.jsx` | 問いのパネルのコンテナ（問いのブロックを XML にし、選ぶ・進むを dispatch） |
 | `packages/scratch-gui/src/lib/lessons/lesson-progress.js` | 端末への記録（いまの定義での読みかえ）・レッスン／コースの進み具合・「できた！」のボタンとレッスン表で見せるもの |
 | `packages/scratch-gui/src/lib/lessons/role-swap.js` | ペアの役の名前の入れかえ（`swapRoleText` / `swapChallengeRoles` / `challengeForRole` / `formatRoleMessage` / `roleOfChallenge`） |
@@ -3391,7 +3402,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/test/integration/smalruby-lesson-task-bar-full-text.test.js` | 課題バーにマウスを乗せると改行つきの全文（画像も）が出て離すと消える・ヒントの吹き出しが出ていても吹き出しより上に出る・タップで開閉・「ほかのチャレンジへ」でレッスン表（Selenium・1300×600） |
 | `packages/scratch-gui/test/integration/smalruby-lesson-task-bar-layout.test.js` | 課題バーが画面の幅いっぱい・ボタンが右端・ステージの列の旗/止める/ステージの大きさが押せる・ページがスクロールしない、中サイズのステージのスプライトの情報が詰まった形でどの入力欄も押せる（大きいステージでは upstream の形）（Selenium・1300×600） |
 | `packages/scratch-gui/test/unit/components/sprite-info-compact.test.jsx` | 中サイズのステージのスプライトの情報（「スプライト」の字なし・x / y が左隣・大きさ / 向きのアイコンとツールチップ en / ja / ja-Hira、小・大は upstream のまま） |
-| `packages/scratch-gui/test/integration/smalruby-lesson-phone.test.js` | スマホの 7 つの画面（320×568〜844×390）で、問いの札が画面に収まる・課題バーの文と全部のボタンが使える・名前の札が重ならずサイドレールに隠れない（日本語・ひらがな・英語）、クイズに最後まで答えられる（Selenium） |
+| `packages/scratch-gui/test/integration/smalruby-lesson-phone.test.js` | スマホの 7 つの画面（320×568〜844×390）で、問いの札が画面に収まる・課題バーの文と全部のボタンが使える・名前の札が重ならずサイドレールに隠れない（日本語・ひらがな・英語）、クイズに最後まで答えられる（Selenium）。じゅんびチェックの札が収まり、最後の問いまで進められる |
 | `packages/scratch-gui/test/integration/smalruby-lesson-phone-line-quiz.test.js` | スマホの 6 つの画面の「何行目でしょう？」で、命令一覧がプログラムを覆わない（縦に持ったタブレット〈768×1024〉も。横に並ぶ画面では出したまま）・正しい行が札の外で光って最後まで答えられる・命令一覧の開け閉めがもどる（日本語・ひらがな・英語）、指でエディタを動かせる・最後の行に指で答えても命令がプログラムに入らない（Selenium） |
 | `packages/scratch-gui/test/integration/smalruby-lessons.test.js` | チャレンジを開く → 課題バー・絞ったパレット → やめる → 元にもどる。「レッスンをおえる」でレッスン表を開かずに出て、プログラムが残り、パレットが全部にもどる（Selenium） |
 | `packages/scratch-gui/test/unit/components/lessons-library.test.jsx` / `test/unit/containers/lessons-library.test.jsx` / `test/unit/components/menu-bar-lessons.test.jsx` | レッスン表（3 つのレッスン・カードの色の帯・✓・コースのバー・検索・言語とコースのボタン・「次はこれ！」・見出しの開閉と丸）、コンテナ、「レッスン」ボタン（吹き出しを出さないこと）の unit テスト |
