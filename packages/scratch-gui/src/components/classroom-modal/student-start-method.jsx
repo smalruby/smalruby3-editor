@@ -143,6 +143,7 @@ const StudentStartMethod = ({
     waitSeconds = 0,
     otherAssignments = null,
     classLinks = null,
+    replaceConfirm = null,
 }) => {
     const intl = useIntl();
     const [othersOpen, setOthersOpen] = useState(false);
@@ -192,6 +193,13 @@ const StudentStartMethod = ({
     // Right after joining the buttons wait a few seconds so the student reads first (the panel
     // counts down; 0 = ready).
     const waiting = waitSeconds > 0;
+    if (replaceConfirm) {
+        return (
+            <div className={styles.startMethod} data-main={method.main} data-testid="classroom-start-method">
+                {replaceConfirm}
+            </div>
+        );
+    }
     return (
         <div className={styles.startMethod} data-main={method.main} data-testid="classroom-start-method">
             <StudentMainButton
@@ -254,6 +262,8 @@ const submissionShape = PropTypes.shape({
 });
 
 StudentStartMethod.propTypes = {
+    // 作品を置きかえる前の確認。あるあいだはボタンの並びの代わりに出す（#4659）
+    replaceConfirm: PropTypes.node,
     continueOptions: PropTypes.shape({
         current: submissionShape,
         previous: submissionShape,

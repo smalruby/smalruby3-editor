@@ -18,6 +18,30 @@ export default {
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',
     'gui.computerFile.overwriteCancel': 'キャンセル',
+    // 共通の確認のモーダル（lib/confirm-dialog.js）
+    'gui.confirmDialog.cancel': 'やめる',
+    'gui.lessons.replaceConfirm.title': 'レッスンを　はじめる',
+    'gui.lessons.replaceConfirm.body':
+        'いまの　さくひんに、ほぞんしていない　へんこうが　あります。レッスンを　はじめると、いまの　さくひんは　レッスンの　さくひんに　おきかわります。',
+    'gui.lessons.replaceConfirm.confirm': 'おきかえて　はじめる',
+    'gui.rubyTab.v1Confirm.title': 'Rubyの　バージョン',
+    'gui.rubyTab.v1Confirm.body':
+        'にゅうりょくした　コードは、きょうかしょの　「v1」の　かきかたです。「v1」に　きりかえると、この　かきかたの　まま　プログラムを　つくれます。',
+    'gui.rubyTab.v1Confirm.confirm': 'v1に　きりかえる',
+    'gui.rubyTab.v1Confirm.keep': 'このまま',
+    'gui.menuBar.updateConfirm.title': 'あたらしい　バージョン',
+    'gui.menuBar.updateConfirm.body':
+        'スモウルビーの　あたらしい　バージョンが　あります。よみこみなおすと、ほぞんしていない　へんこうは　きえます。',
+    'gui.menuBar.updateConfirm.confirm': 'よみこみなおす',
+    'gui.menuBar.updateConfirm.later': 'あとで',
+    'gui.feedbackConfirm.title': 'フィードバックを　そうしん',
+    'gui.feedbackConfirm.body':
+        'スモウルビーへの　ごいけんを　おくる　フォーム（Googleフォーム）を、あたらしい　タブで　ひらきます。',
+    'gui.feedbackConfirm.confirm': 'フォームを　ひらく',
+    'gui.rubyTab.dnclIndexConfirm.title': 'そえじの　かぞえかた',
+    'gui.rubyTab.dnclIndexConfirm.body':
+        'はりつけた　プログラムには、はいれつの　そえじは　1　から　はじまると　かいてあります。プログラムの　はじめに　「すべての配列の添字は 1 から始まる。」と　かいて、そえじを　1　から　かぞえる　せっていに　します。',
+    'gui.rubyTab.dnclIndexConfirm.confirm': 'かきかえる',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
     'gui.confirmationPrompt.confirm': 'はい',
@@ -26,11 +50,6 @@ export default {
     'gui.menuBar.colorMode': 'カラーモード',
     'gui.menuBar.rubyVersion': 'ルビー',
     'gui.rubyTab.paste': 'はりつけ',
-    'gui.rubyTab.v1CodeDetected':
-        'Rubyのバージョンを「v1」にかえますか？\n\n' +
-        'にゅうりょくされたコードは、しょせき（きょうかしょ）で' +
-        'つかわれている「v1」のかきかたです。「v1」にかえると、' +
-        'しょせきとおなじかきかたでプログラミングできます。',
     'gui.rubyVersion.v1': 'バージョン1',
     'gui.rubyVersion.v2': 'バージョン2 (しょきせってい)',
     'gui.menuBar.meshV2': 'メッシュ',
@@ -221,7 +240,8 @@ export default {
     'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、もどせません。',
     'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
     'gui.textbookLayout.resetConfirm':
-        'ひょうじをさいしょのがめんにもどしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
+        'さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
+    'gui.textbookLayout.resetConfirmOk': 'さいしょにもどす',
     'gui.menuBar.classroomSubmit': 'ていしゅつする',
     'gui.menuBar.classroomSubmitted': 'ていしゅつずみ ✓',
     'gui.menuBar.classroomReturned': 'へんきゃくずみ ✓',
@@ -445,6 +465,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': 'かだいをみる',
     'gui.classroom.studentAssignment.overwriteConfirm':
         'かだいのスタータープロジェクトをひらきますか？ いまつくっているプロジェクトはおきかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': 'おきかえてひらく',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトをひらけませんでした',
     'gui.classroom.continueChoice.starter': 'スターターからはじめる',
     'gui.classroom.continueChoice.loadFailed': 'ていしゅつしたさくひんをひらけませんでした',
@@ -480,7 +501,7 @@ export default {
     'gui.sharedMessages.replaceProjectWarning': 'げんざいのプロジェクトのないようを おきかえますか？',
     'gui.sharedMessages.loadFromComputerTitle': 'コンピューターからよみこむ',
     'gui.sharedMessages.meshV1AutoMigrated':
-        'じゅうらいのメッシュかくちょうきのうのサービスはしゅうりょうしました。プロジェクトのなかのブロックをあたらしいメッシュかくちょうきのうにじどうでおきかえました。どうさをかくにんしてください。',
+        'じゅうらいの\u3000メッシュの\u3000サービスは\u3000しゅうりょうしたため、さくひんの\u3000なかの\u3000メッシュの\u3000ブロックを\u3000あたらしいものに\u3000おきかえました。どうさを\u3000たしかめてください。',
     'gui.sharedMessages.meshV1BackpackAutoMigrated':
         'バックパックのなかのじゅうらいのメッシュブロックを{count}けん、あたらしいメッシュブロックにじどうでおきかえました。',
     'gui.menuBar.loadFromGoogleDrive': 'Google ドライブからよみこむ',
@@ -578,15 +599,7 @@ export default {
     'gui.koshienMockPanel.itemSnake': 'へび',
     'gui.koshienMockPanel.itemTrap': 'トラバサミ',
     'gui.koshienMockPanel.itemBomb': 'ばくだん',
-    'gui.googleDriveLoader.loadError': 'Google ドライブからプロジェクトのよみこみにしっぱいしました。',
-    'gui.googleDriveLoader.authError': 'Google ドライブのにんしょうにしっぱいしました。もういちどおためしください。',
-    'gui.googleDriveLoader.configError':
-        'Google ドライブがせっていされていません。かんりしゃにれんらくしてください。',
     'gui.googleDriveLoader.pickerTitle': 'Google ドライブから Scratch 3.0 プロジェクト (.sb3) をせんたく',
-    'gui.googleDriveSaver.uploadError': 'Google ドライブへのプロジェクトのアップロードにしっぱいしました。',
-    'gui.googleDriveSaver.authError': 'Google ドライブのにんしょうにしっぱいしました。もういちどおためしください。',
-    'gui.googleDriveSaver.configError': 'Google ドライブがせっていされていません。かんりしゃにれんらくしてください。',
-    'gui.googleDriveSaver.uploadSuccess': 'プロジェクトを Google ドライブにせいじょうにアップロードしました！',
     'gui.googleDriveSaveDialog.title': 'Googleドライブにコピーをほぞん',
     'gui.googleDriveSaveDialog.filenameLabel': 'なまえをつけてほぞん:',
     'gui.googleDriveSaveDialog.whereLabel': 'フォルダ:',
@@ -596,10 +609,42 @@ export default {
     'gui.googleDriveSaveDialog.cancel': 'キャンセル',
     'gui.googleDriveSaveDialog.reset': 'リセット',
     'gui.googleDriveSaveDialog.save': 'ほぞん',
-    'gui.googleDriveSaveDialog.filenameRequired': 'ふぁいるめいにゅうりょくしてください。',
     'gui.googleDriveSaveDialog.folderPickerTitle': 'Google ドライブでフォルダをせんたく',
-    'gui.googleDriveSaveDialog.folderPickerError':
-        'フォルダピッカーのひょうじにしっぱいしました。もういちどおためしください。',
+    'gui.googleDriveAlerts.notConfigured':
+        'Googleドライブが\u3000せっていされていないため、つかえません。かんりしゃに\u3000れんらくしてください。',
+    'gui.googleDriveAlerts.openFailed':
+        'Googleドライブを\u3000ひらけませんでした。ネットワークを\u3000たしかめて、もういちど\u3000ためしてください。',
+    'gui.googleDriveAlerts.downloadFailed':
+        'Googleドライブから\u3000さくひんを\u3000よみこめませんでした。ネットワークを\u3000たしかめて、もういちど\u3000よみこんでください。',
+    'gui.googleDriveAlerts.invalidFile':
+        'このファイルを\u3000さくひんとして\u3000よみこめませんでした。スモウルビーの\u3000さくひんの\u3000ファイル（.sb3）を\u3000えらんでください。',
+    'gui.googleDriveAlerts.saveFailed':
+        'Googleドライブに\u3000ほぞんできませんでした。ネットワークを\u3000たしかめて、もういちど\u3000ほぞんしてください。',
+    'gui.googleDriveAlerts.filenameRequired':
+        'ファイルめいが\u3000からなので、ほぞんできません。ファイルめいを\u3000にゅうりょくしてください。',
+    'gui.menuBar.cannotSwitchToV1':
+        'moduleや\u3000classを\u3000つかっているため、Rubyの\u3000バージョンを\u3000v1に\u3000きりかえられません。さきに、moduleと\u3000classの\u3000ていぎを\u3000すべて\u3000けしてください。',
+    'gui.googleAdminPolicyNotice.title': 'がっこうのせんせいへ',
+    'gui.googleAdminPolicyNotice.student': 'せいとのみなさんへ: このがめんをせんせいにみせて、しらせてください。',
+    'gui.googleAdminPolicyNotice.lead':
+        'がっこうのGoogleアカウントでは、いまスモウルビーをつかえないようせいげんされています。',
+    'gui.googleAdminPolicyNotice.benefit':
+        'がっこうのGoogle Workspaceのかんりしゃが、スモウルビーへのアクセスをきょかすると、スモウルビーをもっとべんりにつかえます（Googleドライブへのほぞん・よみこみ、Google Classroomとのれんけい）。',
+    'gui.googleAdminPolicyNotice.ask':
+        'がっこうでおつかいであれば、かんりしているかたに、つぎのじょうほうをつたえてアクセスのきょかをたのんでください。',
+    'gui.googleAdminPolicyNotice.info': 'かんりしゃにわたすじょうほう',
+    'gui.googleAdminPolicyNotice.copy': 'コピー',
+    'gui.googleAdminPolicyNotice.copied': 'コピーしました',
+    'gui.googleAdminPolicyNotice.copyFailed': 'コピーできませんでした。ぶんをえらんでコピーしてください。',
+    'gui.googleAdminPolicyNotice.close': 'とじる',
+    'gui.googleAdminPolicyNotice.request':
+        'スモウルビー（Smalruby）をがっこうのGoogleアカウントでつかえるよう、アクセスのきょかをおねがいします。',
+    'gui.googleAdminPolicyNotice.appName': 'アプリのなまえ: Smalruby（スモウルビー）',
+    'gui.googleAdminPolicyNotice.url': 'URL: {url}',
+    'gui.googleAdminPolicyNotice.clientId': 'クライアントID: {clientId}',
+    'gui.googleAdminPolicyNotice.scopes': 'スコープ:',
+    'gui.googleAdminPolicyNotice.steps':
+        'かんりコンソール: セキュリティ → アクセスとデータ管理 → APIの制御 → アプリのアクセス制御で、うえのクライアントIDのアプリを「信頼できる」にする',
     'gui.googleAuthError.adminPolicy':
         'このGoogleアカウントでは、がっこうのかんりしゃがスモウルビーをきょかしていません。がっこうのかんりしゃに、スモウルビーをきょかしてもらってください。',
     'gui.googleAuthError.popupBlocked':
@@ -1041,8 +1086,6 @@ export default {
 
     'gui.smalruby3.gui.privacyPolicy': 'プライバシーポリシー',
     'gui.smalruby3.gui.feedback': 'フィードバックをそうしん',
-    'gui.smalruby3.feedbackConfirm':
-        'スモウルビーをよりよくするためのフィードバック（ごいけん）をそうしんするがいぶサイトをひらきます。よろしいですか？',
 
     // Bug Report (program bug report with attached project)
     'gui.smalruby3.gui.bugReport': 'ふぐあいをほうこく',
@@ -1346,7 +1389,8 @@ export default {
     'gui.connection.meshV2Scanning.hostSeatGroup': '{host}ばんがホストのグループ（{label}）',
     'gui.connection.meshV2Scanning.teacherGroup': 'せんせいのグループ（{label}）',
     'gui.connection.meshV2Scanning.notChosenConfirm':
-        'このグループは {seats}ばんようです。あなた（{mySeat}ばん）はえらばれていません。それでもさんかしますか？',
+        'このグループは　{seats}ばんようです。あなた（{mySeat}ばん）は　えらばれていません。つないで　よいか、せんせいに　たしかめて　ください。',
+    'gui.connection.meshV2Scanning.notChosenConnect': 'つなぐ',
     'gui.connection.scanning.nameSearching': 'けんさくちゅう...',
     'gui.connection.scanning.nameSearchNoResults': 'グループがみつかりませんでした',
 
@@ -1564,14 +1608,13 @@ export default {
     'gui.libraryTags.firstTime': 'はじめて',
     'gui.libraryCategories.gettingStarted': 'はじめましょう',
     'gui.menuBar.updateTooltip': 'あたらしいスモウルビーをつかってみよう！',
-    'gui.menuBar.updateConfirm':
-        'あたらしいバージョンのスモウルビーがりようかのうです。いますぐこうしんするばあいは「OK」を、あとにするばあいは「キャンセル」をおしてください。',
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
-    'gui.extensionButton.dnclExtensionConfirm':
-        'にほんごタブでかいているあいだは、コンソールとスモウルビーこうしえんのほかのかくちょうきのうと、いちぶのブロックはつかえません。\nすべてのブロックとかくちょうきのうをつかえるようにしますか？\n（にほんごタブにもどると、またせいげんされます）',
     'gui.dnclModeNotice.message': 'にほんごタブでかいています：ブロックがせいげんされています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックをつかう',
+    'gui.dnclModeNotice.exitConfirm':
+        'にほんごに　できない　ブロックと　かくちょうきのうも、つかえるように　しますか？\n（にほんごタブに　もどると、また　せいげんされます）',
+    'gui.dnclModeNotice.exitCancel': 'やめる',
     'gui.dnclCodeTabProblem.headingOne': 'にほんごにできないブロックがあります',
     'gui.dnclCodeTabProblem.headingMany': 'にほんごにできないブロックが {count} こあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけでおかれています。',
@@ -1605,6 +1648,7 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
     'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
     'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
+    'gui.confirmNotice.cancel': 'やめる',
     'gui.problemSettingsModal.title': 'もんだいのやくそく',
     'gui.problemSettingsModal.explanation':
         'きょうつうテストのもんだいは、はじめにやくそく（はいれつのそえじが 0 からはじまるか 1 からはじまるか など）をかきます。とくもんだいのやくそくにあわせてえらんでください。',
@@ -1616,7 +1660,8 @@ export default {
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのままのこります。',
     'gui.problemSettingsModal.request': 'ほかのやくそくをたのむ',
     'gui.problemSettingsModal.requestConfirm':
-        'スモウルビーのかいはつしゃに、もんだいのやくそくをたしてほしいとたのみます。フィードバックのがめんをひらきますか？',
+        'やくそくは、じぶんでは　たせません。フィードバックの　フォームで、たしてほしい　やくそくを、スモウルビーの　かいはつしゃに　たのめます。',
+    'gui.problemSettingsModal.requestOpen': 'フォームを　ひらく',
     'gui.problemSettingsModal.requestContent':
         'にほんごモードのもんだいのやくそくをたしてほしい。\nたしたいやくそくのぶん:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
@@ -1628,8 +1673,6 @@ export default {
     'gui.problemSettingsBand.change': 'かえる',
     'gui.rubyToolbar.previewRubyOfJapanese': 'ルビーになおしたものをかくにん',
     'gui.rubyToolbar.saveJapaneseProgram': 'にほんごのプログラムをほぞん（.txt）',
-    'gui.rubyTab.dnclIndexSettingConfirm':
-        'はりつけたプログラムには、はいれつのそえじは 1 からはじまるとかいてあります。プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいて、そえじが 1 からはじまるせっていにしますか？',
     'gui.rubyTab.dnclBlankError': '□ のところにかいてください（□ をけして、あたいやなまえ、しきをかきます）',
     'gui.rubyTab.dnclForbiddenPrefixError': 'にほんごタブでは、へんすうに「{name}」はつかえません',
     'gui.rubyTab.dnclPostTestLoopError':

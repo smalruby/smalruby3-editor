@@ -40,7 +40,7 @@ $z-index-lesson-part-names: 489;
 $z-index-lesson-task-bar-pinned-over-names: $z-index-tooltip;
 /* 「先にじゅんびチェックをする？」。吹き出しと課題バー（491）の上、モーダル（$z-index-modal-overlay 501）の下 */
 $z-index-lesson-readiness-offer: 495;
-/* メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム・「提出しよう」）。メニューバーの上、モーダルの下。
+/* メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ。メニューバーの上、モーダルの下。
    上流の読みこみ中（$z-index-loader 500）と同じ層 */
 $z-index-menu-bar-balloon: $z-index-loader;
 /* トースト（操作の結果の知らせ）。モーダル（$z-index-modal 510）と上流のアラート（$z-index-alerts 520）の上 */
@@ -81,10 +81,13 @@ $z-index-mobile-drawer-backdrop: 9500;
 /* ドロワー。幕の上 */
 $z-index-mobile-drawer: 9501;
 /* react-modal（スプライトの一覧から開く画面など）の幕。ドロワーの上。
-   PC・iPad では上流の 510 のままにして、アラートとトーストがモーダルの上に出るようにする */
+   PC・iPad では上流の 510 のままにして、アラートとトーストがモーダルの上に出るようにする
+   （スマホのアラートは $z-index-mobile-alerts で上げる） */
 $z-index-mobile-react-modal-overlay: 9999;
 /* 共有の Modal の幕とウェルカム。react-modal の幕の上。モーダルのあいだはサイドレールを押せない */
 $z-index-mobile-modal-overlay: 10000;
+/* アラート。スマホではモーダルの幕が 10000 なので、PC と同じくモーダルの上に出るように上げる */
+$z-index-mobile-alerts: 10050;
 /* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
 $z-index-mobile-orientation-gate: $z-index-mobile-modal-overlay;
 

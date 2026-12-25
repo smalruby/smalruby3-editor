@@ -45,12 +45,13 @@ on:
       - 'docs/**'
       - 'bin/**'
   # Production goes out only outside class hours (CLASS_HOURS, #4296, docs/adr/0011). A push to
-  # develop during class hours builds but does not deploy; this hourly run deploys the latest
-  # develop once class hours are over, if it changes the editor. It runs every hour (not at fixed
-  # times) so that a change of CLASS_HOURS needs no change here; outside the window it only
-  # compares version.json with develop and stops.
+  # develop during class hours builds but does not deploy; this scheduled run deploys the latest
+  # develop once class hours are over, if it changes the editor. It runs all day (not at fixed
+  # times) so that a change of CLASS_HOURS needs no change here; with nothing to deploy it only
+  # compares version.json with develop and stops. GitHub drops many scheduled runs (an hourly cron
+  # ran about once in 5 to 7 hours), so it asks 4 times an hour, away from the busy minute 0.
   schedule:
-    - cron: '23 * * * *'
+    - cron: '7,22,37,52 * * * *'
   # Run workflow on a branch: preview_only (the default) builds and deploys the branch preview
   # only, even when the branch would skip it (scripts/preview-decision.mjs).
   # Run workflow on develop with deploy_during_class_hours deploys production even in class hours;
@@ -68,9 +69,11 @@ on:
         default: false
 
 concurrency:
-  # The hourly run gets its own group so that it never cancels a deploy of a push to develop.
+  # The scheduled run gets its own group so that it never cancels a deploy of a push to develop.
+  # It does not cancel an earlier scheduled run either: a production build takes longer than the
+  # interval. The next one waits, then finds that production is up to date and stops.
   group: "${{ github.workflow }} @ ${{ github.head_ref || github.ref }}${{ github.event_name == 'schedule' && ' (schedule)' || '' }}"
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: write # publish a GitHub release
@@ -383,7 +386,7 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
 
-  # The hourly run (#4296): build and deploy develop only when it is outside class hours and
+  # The scheduled run (#4296): build and deploy develop only when it is outside class hours and
   # develop has editor changes that production does not have yet (production's version.json
   # names the commit it was built from).
   release-gate:
@@ -409,7 +412,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          # 判定できないときは、出す側に倒さずに失敗で終える。理由をログと要約に出す（毎時くり返して
+          # 判定できないときは、出す側に倒さずに失敗で終える。理由をログと要約に出す（くり返して
           # 落ちても、授業の時間の push の要約は「定期実行で出す」と書くので、黙って止まると気づけない・#4545）。
           stop() {
             why="定期実行の判定を止めた。$1。本番は develop より古いままかもしれない。"
@@ -466,13 +469,13 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-26.04
     needs: release-gate
-    # release-gate runs only on the hourly run; otherwise it is skipped and this job runs as before.
+    # release-gate runs only on the scheduled run; otherwise it is skipped and this job runs as before.
     # A manual run with preview_only skips it, unless deploy_during_class_hours asks for production.
     if: >-
       !cancelled() &&
       (!inputs.preview_only || inputs.deploy_during_class_hours) &&
       (needs.release-gate.result == 'skipped' || needs.release-gate.outputs.build == 'true')
-    # One production deploy at a time (a push and the hourly run may both reach here).
+    # One production deploy at a time (a push and the scheduled run may both reach here).
     concurrency:
       group: ${{ github.ref == 'refs/heads/develop' && 'production-site-deploy' || format('build-and-deploy-{0}', github.run_id) }}
       cancel-in-progress: false
@@ -575,7 +578,7 @@ jobs:
           path: packages/scratch-gui/dist
       # Production goes out only outside class hours (#4296, docs/adr/0011). Decided here, just
       # before the upload, so that the time of the deploy counts (not the time of the merge). In
-      # class hours the build is kept as an artifact and the hourly run deploys develop later.
+      # class hours the build is kept as an artifact and the scheduled run deploys develop later.
       - name: Check the class hours
         id: window
         if: github.ref == 'refs/heads/develop'

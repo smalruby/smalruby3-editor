@@ -3,7 +3,7 @@
 // Compares the release gate's reading of CLASS_HOURS with the editor's
 // (`packages/scratch-gui/src/lib/class-hours.js`).
 //
-// This file is kept apart from `release-gate.test.mjs` on purpose: the hourly run of the
+// This file is kept apart from `release-gate.test.mjs` on purpose: the scheduled run of the
 // `release-gate` job in `.github/workflows/ci-cd.yml` runs `release-gate.test.mjs` before it
 // deploys, so that file must not depend on the editor's files. This one runs only in
 // `npm run test:ci-scripts` (the lint of a PR).
