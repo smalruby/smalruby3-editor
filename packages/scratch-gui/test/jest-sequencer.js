@@ -74,6 +74,7 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson0.test.js': 30,
     'test/integration/localization.test.js': 29,
     'test/integration/studuino-japanese-mode.test.js': 29,
+    'test/integration/koshien-right-column.test.js': 37,
     'test/integration/backpack.test.js': 25,
     'test/integration/dncl-keep-error-text.test.js': 25,
     'test/integration/smalruby-lessons-en.test.js': 25,

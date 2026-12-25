@@ -16,6 +16,7 @@ const StudentJoinedConfirmation = ({
     errorTitle,
     isLoading,
     joinedInfo,
+    replaceConfirm = null,
     startMethod,
     studentLesson = null,
     onClose,
@@ -75,6 +76,7 @@ const StudentJoinedConfirmation = ({
                 continueOptions={continueOptions}
                 isLoading={isLoading}
                 method={startMethod}
+                replaceConfirm={replaceConfirm}
                 onKeepCurrent={onClose}
                 onLoadStarter={onLoadStarter}
                 onLoadSubmission={onLoadSubmission}
@@ -89,6 +91,8 @@ const StudentJoinedConfirmation = ({
 };
 
 StudentJoinedConfirmation.propTypes = {
+    // 作品を置きかえる前の確認。あるあいだはボタンの並びの代わりに出す（#4659）
+    replaceConfirm: PropTypes.node,
     continueOptions: PropTypes.object,
     error: PropTypes.string,
     errorTitle: PropTypes.string,

@@ -58,13 +58,13 @@ const WHO_LABELS = { teacher: '先生', student: '生徒' };
  * key は worker が選ぶときの名前、label は観点のコメントに書く名前。
  */
 const PERSONA_QUESTIONS = [
-    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。授業の最初の数分で、全員を今日の課題に入れられるか（前回の未提出を先に出さない）。口で言った場所・名前（「上から 2 つ目」「第 3 時の課題」）が、生徒の画面と同じか。' },
+    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。授業の最初の数分で、全員を今日の課題に入れられるか（前回の未提出を先に出さない）。口で言った場所・名前（「上から 2 つ目」「第 3 時の課題」）が、生徒の画面と同じか。単元の途中で、使っているコース・レッスン・チャレンジが消えたり、増えたり、番号や並びが変わったりしないか。' },
     { key: 'function-student', aspect: 'function', label: '機能性', who: 'student', text: '課題に参加して、作って、出すまでに要るものがそろっているか。先生が口で言った場所・名前が、自分の画面で同じ並び・同じ名前で見つかるか。' },
     { key: 'safety-teacher', aspect: 'safety', label: '安全性', who: 'teacher', text: 'まちがって生徒の名前・成績・連絡先などを、生徒や外から見える所に書けてしまわないか。公開の範囲（自分だけ・クラス・みんな）が画面で分かるか。先生だけのものが生徒に返らないか。' },
     { key: 'safety-student', aspect: 'safety', label: '安全性', who: 'student', text: '作品の名前や自由な入力欄に、自分や友だちの本名を書くよう誘っていないか。他人の作品や情報に届かないか。' },
     { key: 'understand-teacher', aspect: 'usability', label: '操作性・分かる', who: 'teacher', text: '説明を読まずに、ボタンの言葉だけで何が起きるか分かるか。Windows の癖（右クリック・ダブルクリック）で迷わないか。札や状態を色だけで見分けさせていないか。' },
     { key: 'understand-student', aspect: 'usability', label: '操作性・分かる', who: 'student', text: '最初の 3 分で「できた」があるか。言葉が中 2 に分かるか。入力の遅い生徒でも止まらないか。札や状態を色だけで見分けさせていないか。' },
-    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。学期・年度をまたいだ課題や、保存期限が切れたあとの画面でも迷わないか。' },
+    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。学期・年度をまたいだ課題や、保存期限が切れたあとの画面でも迷わないか。生徒が見る画面・操作と年度始めの設定が、変わっていないか（先生だけの画面は、いまある課題や設定がそのまま使えるか）。数年前のワークシートの絵と、トップ画面の見た目が合うか。' },
     { key: 'learn-student', aspect: 'usability', label: '操作性・慣れる', who: 'student', text: '2〜3 週あいても、次に何をするかが画面から分かるか。違うクラスに入った・違う課題へ移った・タブを閉じた・開き直したとき、先生を呼ばずに自分で戻れるか。' },
     { key: 'find-teacher', aspect: 'usability', label: '操作性・見つける', who: 'teacher', text: 'この機能があることを、どこで知るか（画面のお知らせ・研修・同僚・docs）。知ったあと、何回押せばたどり着くか。' },
     { key: 'find-student', aspect: 'usability', label: '操作性・見つける', who: 'student', text: '先生に言われなくても、次の一歩のボタンが目に入るか。' },

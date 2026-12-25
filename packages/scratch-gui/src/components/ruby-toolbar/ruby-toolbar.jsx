@@ -7,6 +7,7 @@ import isImeComposing from '../../lib/ime-composing.js';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
 import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
+import ToggleSwitch, { SwitchTrack } from '../toggle-switch/toggle-switch.jsx';
 import iconAutoCorrect from './icon--auto-correct.svg';
 import iconDownload from './icon--download.svg';
 import iconKeyboard from './icon--keyboard.svg';
@@ -438,9 +439,7 @@ const RubyToolbar = (props) => {
             onMouseDown={handleReadModeMouseDown}
             title={intl.formatMessage(title)}
         >
-            <span className={styles.switchTrack} aria-hidden="true">
-                <span className={styles.switchThumb} />
-            </span>
+            <SwitchTrack />
             {intl.formatMessage(label)}
         </div>
     );
@@ -532,20 +531,14 @@ const RubyToolbar = (props) => {
                 has one; the browser remembers whether it is open */}
             {props.onToggleCommandList && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                    <button
-                        className={`${styles.switch} ${styles.commandListSwitch}`}
+                    <ToggleSwitch
+                        checked={props.commandListOpen}
+                        className={styles.commandListSwitch}
                         data-testid="ruby-toolbar-command-list"
-                        type="button"
-                        role="switch"
-                        aria-checked={!!props.commandListOpen}
+                        label={intl.formatMessage(messages.commandList)}
                         onClick={props.onToggleCommandList}
                         title={intl.formatMessage(messages.commandListTitle)}
-                    >
-                        <span className={styles.switchTrack} aria-hidden="true">
-                            <span className={styles.switchThumb} />
-                        </span>
-                        <span className={styles.switchLabel}>{intl.formatMessage(messages.commandList)}</span>
-                    </button>
+                    />
                 </div>
             )}
 
@@ -553,20 +546,13 @@ const RubyToolbar = (props) => {
                 can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
             {!autoCorrectOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                    <button
-                        className={styles.switch}
+                    <ToggleSwitch
+                        checked={props.autoCorrectEnabled}
                         data-testid="ruby-toolbar-auto-correct"
-                        type="button"
-                        role="switch"
-                        aria-checked={!!props.autoCorrectEnabled}
+                        label={intl.formatMessage(messages.autoCorrectSwitch)}
                         onClick={handleToggleAutoCorrect}
                         title={intl.formatMessage(autoCorrectTitle)}
-                    >
-                        <span className={styles.switchTrack} aria-hidden="true">
-                            <span className={styles.switchThumb} />
-                        </span>
-                        <span className={styles.switchLabel}>{intl.formatMessage(messages.autoCorrectSwitch)}</span>
-                    </button>
+                    />
                 </div>
             )}
 
@@ -633,42 +619,28 @@ const RubyToolbar = (props) => {
                 the Japanese tab (Issue #2380, #2453. docs/design-system/components/buttons.md の「スイッチ」) */}
             {props.dnclMode && !rulesOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                    <button
-                        className={styles.switch}
+                    <ToggleSwitch
+                        checked={props.readMode}
                         data-testid="ruby-toolbar-rules"
-                        type="button"
-                        role="switch"
-                        aria-checked={!!props.readMode}
+                        label={intl.formatMessage(messages.rulesSwitch)}
                         onClick={handleToggleReadMode}
                         onMouseDown={handleReadModeMouseDown}
                         title={intl.formatMessage(messages.rulesSwitchTitle)}
-                    >
-                        <span className={styles.switchTrack} aria-hidden="true">
-                            <span className={styles.switchThumb} />
-                        </span>
-                        <span className={styles.switchLabel}>{intl.formatMessage(messages.rulesSwitch)}</span>
-                    </button>
+                    />
                 </div>
             )}
             {/* The switch of the run counts (and the trace): how many times each line ran, right of
                 its line number (docs/dncl/design.md の「8. トレースと実行回数」) */}
             {props.dnclMode && !runCountsOutOfToolbar && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                    <button
-                        className={styles.switch}
+                    <ToggleSwitch
+                        checked={props.runCountsShown}
                         data-testid="ruby-toolbar-run-counts"
-                        type="button"
-                        role="switch"
-                        aria-checked={!!props.runCountsShown}
+                        label={intl.formatMessage(messages.runCountsSwitch)}
                         onClick={handleToggleRunCounts}
                         onMouseDown={handleReadModeMouseDown}
                         title={intl.formatMessage(messages.runCountsSwitchTitle)}
-                    >
-                        <span className={styles.switchTrack} aria-hidden="true">
-                            <span className={styles.switchThumb} />
-                        </span>
-                        <span className={styles.switchLabel}>{intl.formatMessage(messages.runCountsSwitch)}</span>
-                    </button>
+                    />
                 </div>
             )}
             {/* === Smalruby: End of mode toggle group === */}

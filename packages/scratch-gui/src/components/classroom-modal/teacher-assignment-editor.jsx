@@ -18,6 +18,7 @@ import {
     canDescribeFromStarter,
     normalizeMeshGroupLimit,
 } from '../../lib/classroom-assignment-utils.js';
+import { assignmentStartKind } from '../../lib/classroom-continue-options.js';
 import { effectiveScoring, lessonChanges } from '../../lib/classroom-lesson-settings.js';
 import { sameStandardSource, standardFilesFor } from '../../lib/classroom-standard-assignments.js';
 import { findCourse } from '../../lib/lessons/courses.js';
@@ -669,6 +670,7 @@ const TeacherAssignmentEditor = ({
     const describeStatus = (starterDescribe && starterDescribe.status) || 'idle';
     const describeRunning = describeStatus === 'running';
     const hasStarter = canDescribeFromStarter(starterMode);
+    const startKind = assignmentStartKind({ hasStarter, lesson: lessonDraft, savedLesson });
     const handleDescribeFromStarter = useCallback(
         () => onDescribeFromStarter && onDescribeFromStarter(),
         [onDescribeFromStarter],
@@ -729,12 +731,31 @@ const TeacherAssignmentEditor = ({
         <div className={styles.assignmentEditor} data-testid="classroom-description-editor">
             {/* E1 (#1303): the save button sits at the top (like Google
                 Classroom's "Assign"), in the「✕ ＋ 課題名」row above the tabs (#2089). */}
-            <p className={styles.assignmentEditorHint}>
-                <FormattedMessage
-                    defaultMessage="Students see these pages when they join with the class code, and start from the starter project with a button."
-                    description="Assignment editor explanation"
-                    id="gui.classroom.assignmentEditor.hint"
-                />
+            <p className={styles.assignmentEditorHint} data-testid="classroom-assignment-editor-hint">
+                {/* Says the same start as "On join: …" under the student-view preview (#4360, #4685). */}
+                {(startKind === 'lesson' || startKind === 'lessonWithStarter') && (
+                    <FormattedMessage
+                        defaultMessage={
+                            'Students see these pages when they join with the class code, and open the lesson list with the "Start" button.'
+                        }
+                        description="Assignment editor explanation: the assignment has a lesson"
+                        id="gui.classroom.assignmentEditor.hintLesson"
+                    />
+                )}
+                {startKind === 'starter' && (
+                    <FormattedMessage
+                        defaultMessage="Students see these pages when they join with the class code, and start from the starter project with a button."
+                        description="Assignment editor explanation: the assignment has a starter"
+                        id="gui.classroom.assignmentEditor.hint"
+                    />
+                )}
+                {startKind === 'keep' && (
+                    <FormattedMessage
+                        defaultMessage="Students see these pages when they join with the class code, and start with the open project."
+                        description="Assignment editor explanation: the assignment has no starter"
+                        id="gui.classroom.assignmentEditor.hintNoStarter"
+                    />
+                )}
             </p>
 
             <ErrorDisplay error={error} errorTitle={errorTitle} />

@@ -205,15 +205,12 @@ const clickCase = ({ render, find }) => {
     return view;
 };
 
-// window.confirm of "Put the look back to the start"
 beforeEach(() => {
     analytics.event.mockClear();
-    jest.spyOn(window, 'confirm').mockReturnValue(false);
     jest.spyOn(window, 'alert').mockImplementation(() => {});
 });
 
 afterEach(() => {
-    window.confirm.mockRestore();
     window.alert.mockRestore();
 });
 
