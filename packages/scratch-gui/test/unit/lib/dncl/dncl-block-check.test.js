@@ -437,6 +437,10 @@ describe('an array that gets a value as a variable does', () => {
     test.each([
         ['関数 f(x):\n    x = x + [1]\nf(1)', 1, 'y = x'],
         ['関数 f(x):\n    x = x\nf(1)', 1, 'y = x'],
+        // `x に 1 を追加する` has no block when the parameter does not get an array.
+        ['関数 f(x):\n    x += [1]\nf(1)', 1, 'y = x'],
+        ['関数 f(x):\n    x += [[1]]\nf(1)', 1, 'y = x'],
+        ['関数 f(X):\n    X += [1]', 1, 'x = X'],
         ['関数 f(y):\n    y = 1\nf(1)', 1, 'x = y'],
         ['関数 f(kouKa):\n    kouKa = 1\nf(1)', 1, 'x = kouKa'],
         ['関数 f(X):\n    X = 1\nf(1)', 1, 'x = X'],
@@ -453,6 +457,14 @@ describe('an array that gets a value as a variable does', () => {
         const lines = dncl.split('\n');
         lines[row] = `    ${example}`;
         expect(await errorsOf(lines.join('\n'))).toEqual([]);
+    });
+
+    test('+= of an array to a parameter that gets an array tells to add the element', async () => {
+        const program = (line) => `関数 f(A):\n    ${line}\n    表示する(A[0])\nB = [1]\nf(B)`;
+        const errors = await errorsOf(program('A += [[3]]'));
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({ row: 1, id: LIST_PLUS_ASSIGN_ERROR_ID, example: 'A に 3 を追加する' });
+        expect(await errorsOf(program(errors[0].example))).toEqual([]);
     });
 
     test('the words of the converter (the Ruby tab) stay', async () => {

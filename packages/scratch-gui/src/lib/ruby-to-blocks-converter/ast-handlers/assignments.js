@@ -249,7 +249,7 @@ const AssignmentHandlers = {
     _listItemSource(item) {
         const source = this._truncateSource(this._getSource(item));
         const type = nodeTypeName(item);
-        if (type === 'StringNode' && !item.openingLoc) return `"${source}"`;
+        if (type === 'StringNode' && !item.openingLoc) return source.includes('"') ? `'${source}'` : `"${source}"`;
         if (type === 'SymbolNode') return `${item.openingLoc ? '' : ':'}${source}.to_s`;
         return source;
     },

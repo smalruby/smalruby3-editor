@@ -25,6 +25,7 @@ describe('RubyToBlocksConverter/+= of an array', () => {
         ['@lst += [[1] + [2], 5]', '@lst.push(5)'],
         // The items of %w have no quotes.
         ['@lst += %w[a b]', '@lst.push("a")'],
+        ['@lst += %w[a"b c]', `@lst.push('a"b')`],
         // A symbol needs .to_s to be an item, and the symbols of %i have no colon.
         ['@lst += [:a]', '@lst.push(:a.to_s)'],
         ['@lst += %i[a b]', '@lst.push(:a.to_s)'],

@@ -462,7 +462,9 @@ const withJapaneseErrorIds = (errors, lines) =>
         if (found) return { ...err, id: MULTIPLE_ASSIGNMENT_ERROR_ID, example: found.example };
         const random = randomLiteralOf(line);
         if (random) return { ...err, id: RANDOM_LITERAL_ERROR_ID, random };
-        const listPlus = listPlusAssignExample(line);
+        // `を追加する` has no block for a parameter that does not get an array: tell to copy it (withDetailId).
+        const isValueParameter = err.detail && err.detail.kind === 'argumentChange' && !err.detail.list;
+        const listPlus = !isValueParameter && listPlusAssignExample(line);
         if (listPlus) return { ...err, id: LIST_PLUS_ASSIGN_ERROR_ID, example: listPlus.example };
         return err.detail ? withDetailId(err, line, lines.join('\n')) : err;
     });
