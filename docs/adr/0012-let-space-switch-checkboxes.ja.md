@@ -1,6 +1,6 @@
 # Let Space switch the checkboxes of the editor
 
-- User Story: smalruby/smalruby3-editor#4786
+- User Story: smalruby/smalruby3-editor#4786（追加の決定: #4984）
 - Status: accepted
 - Date: 2026-12-24
 - Upstream: packages/scratch-gui/src/lib/vm-listener-hoc.jsx, packages/scratch-gui/test/unit/util/vm-listener-hoc.test.jsx, packages/scratch-gui/src/components/gui/gui.jsx
@@ -47,12 +47,18 @@ upstream の `handleKeyDown` は、フォーカスのある部品で押したキ
   upstream のファイルの差は `gui.jsx` の 1 か所で済む。
 * 外すのは、押した `<button>` にフォーカスが残っているときだけ。入力欄、押すとフォーカスをほかへ移すボタン、
   右の列から開いたモーダルの中のボタンはそのまま。
+* Studuino モードの下の札のリンクは、押すと自分が消えるので、もう片方の札のリンクへフォーカスを移している。
+  これもキーボードで押したときだけにして、マウスで押したあとの `Space` をゲームに届ける（`studuino-right-column.jsx`）。
+* 練習用の基板のタッチセンサーの「押す」ボタンも同じ。マウスで押したあとの `Space` は、センサーではなくゲームに届く。
+  `Tab` で移れば、これまでどおり `Space`・`Enter` を押しているあいだセンサーを押せる。
 * マウスで押したあとの `Tab` は、押したボタンの次から続く（Chromium で確認。`blur()` しても、ブラウザは `Tab` の始まりの位置を覚えている）。
   ただし、マウスで開いたモーダルを閉じたあと（「練習ゲームと本番の違いを見る」など）は、画面の最初からになる。
   モーダルが、開く前にフォーカスのあった所（`body`）へ戻すため。閉じたあとの `Space` をゲームに届けるほうを選んだ。
 * 対象外:
   * スプライトの一覧の項目（`<div role="button">`）。スイッチとボタンではなく、選ぶための一覧なので、upstream のままにする。
   * 右の列の外（ルビータブと日本語タブのツールバー・メニューバー）。文字を打つ画面の部品で、ゲームの操作の続きに押すものではない。
+  * スプライトと背景を選ぶ画面を閉じたあと。upstream が、開いたボタンへフォーカスを戻す（`contexts/modal-focus-context.jsx`）ので、
+    そのままにする。
   * 右の列のチェックボックス。上の決定のまま、マウスで押したあともフォーカスが残る。
 * upstream が、フォーカスのある部品のキーも VM に渡すように変えたら、この差を外せるかを見直す。
 
