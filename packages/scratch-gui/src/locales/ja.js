@@ -1728,6 +1728,8 @@ export default {
         '「{ SOURCE }」はスモウルビーでは使えません。\n要素を順に見るときは、{ ARRAY }.each do |x| と書きます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
         '「{ SOURCE }」はスモウルビーでは使えません。\n配列の要素を 1 つ取り出して使います（例: { ARRAY }.first.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列は、まるごと足したり、かけたりできません。\n文字列にしてつなぐときは、{ ARRAY }.join(",") を使います。配列にまとめるときは、先に { NEW } = [] と書き、{ ARRAY }.each do |x| の中に { NEW }.push(x) と書きます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
         '「{ SOURCE }」はスモウルビーでは使えません。\n配列から、値を指定して消す書き方はありません。番号で消すときは { NAME }.delete_at(0) のように書きます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayValue':

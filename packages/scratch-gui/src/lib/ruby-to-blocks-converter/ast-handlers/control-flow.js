@@ -2,7 +2,7 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
-import { whenError } from '../form-without-block-errors';
+import { rejectArrayResultInCase, whenError } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import ControlFlowDef from './control-flow-def';
 
@@ -220,6 +220,7 @@ const ControlFlowHandlers = {
      * @param {object} valueNode - The node of the value.
      */
     _rejectNonValueInCase(value, lineNode, valueNode) {
+        rejectArrayResultInCase(this, value, lineNode, this._caseHeadSource(lineNode, valueNode));
         // A `ruby_*` block (a range `1..6`) is a value block but no block of Scratch: told later, it quoted
         // the value alone, and a range over more lines (`when 1..` and the next line) came out as `1.....`.
         if (

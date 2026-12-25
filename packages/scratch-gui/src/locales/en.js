@@ -1477,6 +1477,8 @@ export default {
         '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order, use { ARRAY }.each do |x|.',
     'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
         '"{ SOURCE }" cannot be used in Smalruby.\nTake one item out of the array and use it on that (e.g. { ARRAY }.first.{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate':
+        '"{ SOURCE }" cannot be used in Smalruby.\nA whole array cannot be added or multiplied.\nTo join it as a string, use { ARRAY }.join(","). To put the items in an array, first write { NEW } = [], and write { NEW }.push(x) in { ARRAY }.each do |x|.',
     'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
         '"{ SOURCE }" cannot be used in Smalruby.\nThere is no way to delete an item of an array by its value. To delete one by its number, write it like { NAME }.delete_at(0).',
     'gui.smalruby3.rubyToBlocksConverter.arrayValue':

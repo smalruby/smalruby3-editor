@@ -103,6 +103,17 @@ const messages = defineMessages({
             'such as @a.sort.upcase. ARRAY is @a.sort and CALL is upcase',
         id: 'gui.smalruby3.rubyToBlocksConverter.arrayResultValue',
     },
+    arrayResultCalculate: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.' +
+            '\nA whole array cannot be added or multiplied.' +
+            '\nTo join it as a string, use { ARRAY }.join(","). To put the items in an array, first write ' +
+            '{ NEW } = [], and write { NEW }.push(x) in { ARRAY }.each do |x|.',
+        description:
+            'Error message for a calculation with the array that a method gives, such as @a.sort + @a.reverse. ' +
+            'ARRAY is @a.sort and NEW is a variable that is not used',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate',
+    },
     arrayDelete: {
         defaultMessage:
             '"{ SOURCE }" cannot be used in Smalruby.' +
@@ -895,6 +906,91 @@ const hashListError = (converter, node, args) => {
         : errorOf(converter, node, messages.hashList, { ...values, ARRAY: unusedVariable(converter) });
 };
 
+const CALCULATE_OPERATORS = methodSet('+ - * / %');
+const COMPARE_OPERATORS = methodSet('== != < > <= >=');
+
+/**
+ * The error of a calculation with the array that a method gives.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the calculation.
+ * @param {object} arrayNode - The node of the array.
+ * @returns {RubyToBlocksConverterError} The error.
+ */
+const calculateArrayResultError = (converter, node, arrayNode) => {
+    const ARRAY = converter._truncateSource(
+        converter._getSource(withoutParentheses(converter, arrayNode) || arrayNode),
+    );
+    const detail = { kind: 'wholeArray' };
+    // `@x.push(x)` is Ruby of version 2
+    if (converter.version < 2) return errorOf(converter, node, messages.arrayResultEach, { ARRAY }, detail);
+    return errorOf(converter, node, messages.arrayResultCalculate, { ARRAY, NEW: unusedVariable(converter) }, detail);
+};
+
+/**
+ * The error of a comparison with the array that a method gives.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the comparison.
+ * @param {object} [values] - The `SOURCE`, for `case` and `when`.
+ * @returns {RubyToBlocksConverterError} The error.
+ */
+const compareArrayResultError = (converter, node, values = {}) =>
+    // `@a[0]`, `@h[:a]` and `empty?` are Ruby of version 2
+    errorOf(converter, node, converter.version < 2 ? messages.compareOther : messages.compareWhole, values, {
+        kind: 'wholeArray',
+    });
+
+/**
+ * Reject a comparison or a calculation with the array that a method gives (`@a.sort == x`, `@a.sort + x`). It
+ * is one text when the blocks run: `"1 2 3"` is not the `"123"` that reading `@a` gives, and is 0 in a
+ * calculation (issue #4937).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ * @param {*} receiver - The receiver.
+ * @param {Array} args - The arguments.
+ * @throws {RubyToBlocksConverterError} for such a call.
+ */
+export const rejectArrayResultInOperator = function (converter, node, receiver, args) {
+    const isComparison = COMPARE_OPERATORS.has(node.name);
+    if ((!isComparison && !CALCULATE_OPERATORS.has(node.name)) || args.length !== 1) return;
+    const [arrayNode] = [
+        [node.receiver, receiver],
+        [node.arguments_.arguments_[0], args[0]],
+    ].find(([, value]) => converter._isArrayReturnValue(value)) || [null];
+    if (!arrayNode) return;
+    // What is wrong is the other side
+    if ([receiver, args[0]].some((value) => converter._isUnconvertedValue(value))) return;
+    if (isComparison) {
+        if (converter.isNil(receiver) || converter.isNil(args[0])) return;
+        throw compareArrayResultError(converter, node);
+    }
+    throw hashListError(converter, node, args) || calculateArrayResultError(converter, node, arrayNode);
+};
+
+/**
+ * Reject `+=` (and the like) with the array that a method gives, as `+`.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the assignment.
+ * @param {*} value - The value on the right.
+ * @throws {RubyToBlocksConverterError} for the array that a method gives.
+ */
+export const rejectArrayResultInOpAssign = function (converter, node, value) {
+    if (!CALCULATE_OPERATORS.has(node.binaryOperator) || !converter._isArrayReturnValue(value)) return;
+    throw calculateArrayResultError(converter, node, node.value);
+};
+
+/**
+ * Reject the array that a method gives as the value of `case` or `when`, which are compared with `==`.
+ * @param {object} converter - The converter instance.
+ * @param {*} value - The value.
+ * @param {object} lineNode - The CaseNode or the WhenNode.
+ * @param {string} source - The line to quote.
+ * @throws {RubyToBlocksConverterError} for such a value.
+ */
+export const rejectArrayResultInCase = function (converter, value, lineNode, source) {
+    if (!converter._isArrayReturnValue(value)) return;
+    throw compareArrayResultError(converter, lineNode, { SOURCE: source });
+};
+
 /**
  * Reject a call that could not be converted when it is right in Ruby: a method of an array or a hash with no
  * block, and `nil?` (issue #4922). Nothing is thrown for the others: they are told as the wrong instruction.
@@ -947,8 +1043,6 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
         throw errorOf(converter, node, messages.arrayOther, { NAME }, { kind: 'wholeArray' });
     }
 };
-
-const CALCULATE_OPERATORS = methodSet('+ - * / %');
 
 /**
  * The error of a change of an item with an operator (`@a[0] += 1`, `@h[:a] += 1`).
