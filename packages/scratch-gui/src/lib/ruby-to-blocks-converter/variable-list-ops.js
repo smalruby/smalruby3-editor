@@ -259,6 +259,8 @@ export const registerListOperations = function (
             return convertHashSet(converter, receiver, args[0], args[1]);
         }
 
+        // `@h[@k] = 1` set an item of an empty list named after the hash (issue #4800)
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
         if (!converter._isStringOrBlock(args[1]) && !converter._isNumberOrBlock(args[1])) return null;
 
@@ -287,6 +289,7 @@ export const registerListOperations = function (
             return convertHashGet(converter, receiver, args[0]);
         }
 
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
         if (isKnownStringReceiver(converter, receiver)) return null;
 

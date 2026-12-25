@@ -607,7 +607,9 @@ const VariableUtils = {
         if (this._listNameOfAlias(rubyName) !== null) return 'list';
         const analysis = this._variableAnalysis();
         const use = analysis && analysis.variables.uses[rubyName];
-        if (use && use.list) return 'list';
+        // `@h = {}` and `@h.push(1)`: the name is a hash, and the line of `push` is what is wrong (issue #4800)
+        const isSetOnlyToHash = use && use.hash && !use.arrayLiteral && !use.scalar;
+        if (use && use.list && !isSetOnlyToHash) return 'list';
         if (use && use.hash) return null;
         if (use && use.scalar) return 'scalar';
         const scope = prefix === '$' ? 'global' : 'instance';
