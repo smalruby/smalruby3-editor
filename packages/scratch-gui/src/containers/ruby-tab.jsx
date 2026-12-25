@@ -183,7 +183,7 @@ import {
 import {
     findGlowingRun,
     isGlowingRunGone,
-    nextGlowId,
+    nextGlow,
     runScriptsInOrder,
     stopFromToolbar,
 } from './ruby-tab/dncl-run-in-order';
@@ -777,18 +777,24 @@ const RubyTab = (props) => {
     const litThreadOf = (id) =>
         litGlowRef.current && litGlowRef.current.id === id ? litGlowRef.current.thread : null;
 
-    const handleScriptGlowOff = useCallback((data) => {
-        const litThread = litThreadOf(data.id);
-        const nextId = nextGlowId(litThread, data.id);
-        if (litThread) litGlowRef.current = nextId ? { id: nextId, thread: litThread } : null;
-        if (runningBlockIdRef.current === data.id) {
-            // The ref is the id last rendered: keep a glow that has come on since (Issue #4803).
-            setRunningBlockId((id) => (id === data.id ? nextId : id));
+    const handleScriptGlowOff = useCallback(
+        (data) => {
+            // Null when another glow has come on since: that one keeps the button.
+            const lit = litGlowRef.current && litGlowRef.current.id === data.id ? litGlowRef.current : null;
+            // The ref is the id last rendered: a script of one frame can be over before its id is there.
+            if (!lit && runningBlockIdRef.current !== data.id) return;
+            const next =
+                lit &&
+                nextGlow(vm.runtime.threads, data.id, lit.thread, dnclModeRef.current ? null : vm.editingTarget);
+            if (lit) litGlowRef.current = next;
+            // Keep a glow that has come on since (Issue #4803).
+            setRunningBlockId((id) => (id === data.id ? next && next.id : id));
             setExecutingLine(null);
             clearDecoration(executingLineDecorationRef.current);
             executingLineDecorationRef.current = null;
-        }
-    }, []);
+        },
+        [vm],
+    );
 
     const handleVisualReport = useCallback((data) => {
         if (!isTextTabIndex(activeTabIndexRef.current)) return;

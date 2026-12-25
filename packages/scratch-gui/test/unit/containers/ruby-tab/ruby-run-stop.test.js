@@ -4,6 +4,7 @@ import VM from '@smalruby/scratch-vm';
 import {
     findGlowingRun,
     isGlowingRunGone,
+    nextGlow,
     stopFromToolbar,
 } from '../../../../src/containers/ruby-tab/dncl-run-in-order';
 import { loadPrism } from '../../../../src/lib/prism-parser';
@@ -292,6 +293,82 @@ describe('Stopping a run inside a method from the toolbar', () => {
             stop();
             step();
             expect(runs()).toEqual(['clone control_start_as_clone', 'clone control_start_as_clone']);
+        });
+    });
+
+    // The button goes over to a script of the sprite that still glows, when the glow it follows goes off
+    // (Issue #4902).
+    describe('when the script that glowed last is over', () => {
+        const LOOPS = (opcode) => [`self.when(${opcode}) do`, '  loop do', '    move(1)', '  end', 'end', ''];
+        const RECEIVED = 'event_whenbroadcastreceived';
+        let glow;
+
+        beforeEach(() => {
+            glow = null;
+            vm.on('SCRIPT_GLOW_ON', () => {
+                glow = { id: glowId, thread: litThread };
+            });
+            vm.on('SCRIPT_GLOW_OFF', ({ id }) => {
+                if (glow && glow.id === id) glow = nextGlow(vm.runtime.threads, id, glow.thread, vm.editingTarget);
+            });
+        });
+
+        const press = () =>
+            stopFromToolbar(vm.runtime, sprite, glow.id, { wholeProgram: false, litThread: glow.thread });
+
+        test('goes over to the script that runs on, and stops it with its clone', async () => {
+            await apply(
+                [
+                    ...LOOPS(':receive, "go"'),
+                    'self.when(:flag_clicked) do',
+                    '  create_clone("_myself_")',
+                    '  broadcast("go")',
+                    'end',
+                ].join('\n'),
+            );
+            vm.greenFlag();
+            step(5);
+            expect(glowId).toBe(topBlockOf('event_whenflagclicked'));
+            expect(running()).toHaveLength(2);
+            expect(glow.id).toBe(topBlockOf(RECEIVED));
+            expect(glow.thread.target).toBe(sprite);
+
+            press();
+            step();
+            expect(running()).toEqual([]);
+            expect(glow).toBeNull();
+        });
+
+        test('goes over to the other script when the one that glows is stopped', async () => {
+            await apply([...LOOPS(':flag_clicked'), ...LOOPS(':receive, "go"')].join('\n'));
+            vm.greenFlag();
+            step();
+            vm.runtime.startHats(RECEIVED, { BROADCAST_OPTION: 'go' });
+            step();
+            expect(glow.id).toBe(topBlockOf(RECEIVED));
+
+            press();
+            step();
+            expect(glow.id).toBe(topBlockOf('event_whenflagclicked'));
+            press();
+            step();
+            expect(running()).toEqual([]);
+            expect(glow).toBeNull();
+        });
+
+        test('is off when only a clone runs on', async () => {
+            await apply(
+                [
+                    ...LOOPS(':start_as_a_clone'),
+                    'self.when(:flag_clicked) do',
+                    '  create_clone("_myself_")',
+                    'end',
+                ].join('\n'),
+            );
+            vm.greenFlag();
+            step(5);
+            expect(running()).toHaveLength(1);
+            expect(glow).toBeNull();
         });
     });
 

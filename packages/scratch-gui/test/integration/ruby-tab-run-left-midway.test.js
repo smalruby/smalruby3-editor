@@ -23,6 +23,20 @@ const RUBY_PROGRAM = ['loop do', '  move(1)', 'end'].join('\n');
 const METHOD_PROGRAM = ['foo', '', 'def foo', '  loop do', '    move(1)', '  end', 'end'].join('\n');
 const ASKING_METHOD_PROGRAM = ['foo', '', 'def foo', '  ask("name?")', '  move(1)', 'end'].join('\n');
 
+// The script that is lit last (the green flag) ends while the other one runs on, with a clone (Issue #4902).
+const TWO_SCRIPTS_PROGRAM = [
+    'self.when(:flag_clicked) do',
+    '  create_clone("_myself_")',
+    '  broadcast("go")',
+    'end',
+    '',
+    'self.when(:receive, "go") do',
+    '  loop do',
+    '    move(1)',
+    '  end',
+    'end',
+].join('\n');
+
 const JAPANESE_TAB = 'gui-tab-japanese';
 const RUBY_TAB = 'gui-tab-ruby';
 
@@ -84,8 +98,8 @@ const waitForRun = (d, running, message) =>
 const isAsking = (d) =>
     d.executeScript(`return Boolean(document.querySelector('[class*="question_question-input"]'))`);
 
-const load = async (d, traceShown) => {
-    await loadUri(START_URI);
+const load = async (d, traceShown, startUri = START_URI) => {
+    await loadUri(startUri);
     await waitFor(
         d,
         () => d.executeScript(`return Boolean(document.querySelector('[data-testid="${JAPANESE_TAB}"]'))`),
@@ -93,7 +107,7 @@ const load = async (d, traceShown) => {
     );
     // The switch 「実行回数とトレース」 is read when the page opens.
     await d.executeScript(`localStorage.setItem('smalruby:dnclTraceShown', '${traceShown}')`);
-    await loadUri(START_URI);
+    await loadUri(startUri);
     await waitFor(
         d,
         () => d.executeScript(`return Boolean(document.querySelector('[data-testid="${JAPANESE_TAB}"]'))`),
@@ -196,6 +210,28 @@ describe('The run button while the program runs (Issue #4803, #4829)', () => {
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await waitForRun(driver, false, 'The program did not stop');
         await waitFor(driver, async () => !(await isAsking(driver)), 'The question was left');
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('the button stops the script that runs on after another one is over', async () => {
+        // The hats outside a class are the Ruby of v1: with v2 the tab asks to change to it.
+        await load(driver, false, `${START_URI}&ruby_version=1`);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        await fillInRubyProgram(TWO_SCRIPTS_PROGRAM);
+        await pause(500);
+        // Leaving the tab makes the blocks the green flag runs.
+        await openCodeTab(driver);
+        await openTextTab(driver, RUBY_TAB, 'smalruby');
+        await driver.executeScript(`document.querySelector('[class*="green-flag_green-flag"]').click()`);
+        await waitFor(driver, async () => (await readRun(driver)).threads > 0, 'The program did not run');
+        await pause(1000);
+        expect(await readRun(driver)).toEqual({ stops: true, threads: 2 });
+
+        // One press stops the sprite and its clone.
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRun(driver, false, 'The program did not stop');
+        await pause(500);
+        expect(await readRun(driver)).toEqual({ stops: false, threads: 0 });
         expect(await getLogs()).toEqual([]);
     });
 });
