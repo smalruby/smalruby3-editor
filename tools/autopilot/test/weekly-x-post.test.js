@@ -96,6 +96,10 @@ test('xPostWeight: X の数え方（日本語は 2・英数字は 1・URL は 23
     assert.equal(W.xPostWeight('あ https://smalruby.app/assignments/jhs/?utm_source=x'), 2 + 1 + 23);
 });
 
+test('文案の上限は、本人の一言（日本語 40 字）を足しても 1 投稿に収まる', () => {
+    assert.equal(W.WEEKLY_X_POST_DRAFT_WEIGHT_MAX + W.xPostWeight('あ'.repeat(40)), 280);
+});
+
 test('renderWeeklyXPostDraft: エディタを変えた週は「基本の画面は変えていません」と書かない。です・ます。UTM。Scratch を使わない', () => {
     const all = ['lessons', 'classroom', 'assignments', 'editor'];
     const subsets = [[], ...all.map((c) => [c]), all, ['lessons', 'classroom']];
@@ -107,7 +111,7 @@ test('renderWeeklyXPostDraft: エディタを変えた週は「基本の画面�
         assert.match(d, /https:\/\/smalruby\.app\/\?utm_source=x&utm_medium=social&utm_campaign=weekly/);
         assert.match(d, /#スモウルビー #smalruby$/);
         assert.ok(!/scratch/i.test(d), d);
-        assert.ok(W.xPostWeight(d) <= 280, `${W.xPostWeight(d)}: ${d}`);
+        assert.ok(W.xPostWeight(d) <= W.WEEKLY_X_POST_DRAFT_WEIGHT_MAX, `${W.xPostWeight(d)}: ${d}`);
         assert.ok(!/である。|だ。/.test(d));
     }
     assert.match(W.renderWeeklyXPostDraft(['lessons', 'classroom']), /レッスン.*クラス管理/);
@@ -143,7 +147,7 @@ test('normalizeWeeklyXPostResult: 決まりに合わない文案は使わない'
         '人を呼ぶ': { text: `${GOOD}@someone` },
         'ハッシュタグ': { text: `${GOOD}#x` },
         'コードの囲みを閉じる': { text: `${GOOD}\n\`\`\`\n## x` },
-        '長い': { text: `${GOOD}${'あ'.repeat(60)}` },
+        '一言の余白が残らない': { text: `${GOOD}${'あ'.repeat(5)}` },
         'ほかのサイト': { path: '//example.com/' },
         'クエリ': { path: '/?a=1' },
         '材料に無い PR': { pr: 99 },
@@ -180,6 +184,7 @@ test('renderWeeklyXPostIssue: worker の文案があれば、それと元の PR�
     assert.ok(!/@ページ/.test(body));
     assert.ok(!/決まった文案/.test(body));
     assert.match(body, /1 週間後/);
+    assert.match(body, /- \[ \] 本人の一言/);
 });
 
 test('renderWeeklyXPostIssue: 1 行目が目印。文案・画像の候補・材料・確かめること。AI は投稿しない', () => {
