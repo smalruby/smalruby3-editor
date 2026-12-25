@@ -157,6 +157,38 @@ export default function (Generator) {
         return hash;
     };
 
+    /**
+     * The Ruby code of `@h[:a] = value` from its first block (`@ruby:hash:set:sym` / `set:str`).
+     * @param {object} block - The first block: it has the values list, and `@ruby:lvar` for a local hash.
+     * @param {string} rawKey - The key in the keys list (`:a` for a symbol).
+     * @param {object} pushValueBlock - The block that adds the value.
+     * @returns {string} The code.
+     */
+    const hashSetToCode = function (block, rawKey, pushValueBlock) {
+        const comment = Generator.getRubyMarkerText(block);
+        // Extract variable name: use @ruby:lvar if present, else derive from list name
+        const lvarMatch = comment.match(/@ruby:lvar:([^:,\s]+)/);
+        const hashVarName = lvarMatch
+            ? lvarMatch[1]
+            : getHashVarName(getListName(block).replace(/_values_$/, '_keys_'));
+        const value = Generator.valueToCode(pushValueBlock, 'ITEM', Generator.ORDER_NONE) || '0';
+        const key = comment.includes('@ruby:hash:set:sym')
+            ? Generator.symbolToCode(rawKey.slice(1)) // remove leading ":"
+            : Generator.quote_(rawKey);
+        return `${hashVarName}[${key}] = ${Generator.nosToCode(value)}\n`;
+    };
+
+    /**
+     * The key that a block of `@h[:a] = value` looks up in the keys list to delete the old pair.
+     * @param {object} deleteBlock - The block that deletes the old value.
+     * @returns {string} The key, or '' when the block does not look one up.
+     */
+    const keyOfHashDelete = function (deleteBlock) {
+        const index = deleteBlock.inputs && deleteBlock.inputs.INDEX;
+        const numBlock = index && Generator.getBlock(index.block);
+        return numBlock && numBlock.opcode === 'data_itemnumoflist' ? getTextInputValue(numBlock, 'ITEM') : '';
+    };
+
     Generator.data_addtolist = function (block) {
         // === Smalruby: Start of bare literal suppression ===
         if (block._suppressOutput) {
@@ -176,8 +208,16 @@ export default function (Generator) {
             return '';
         }
         if (comment && (comment === '@ruby:hash:set:push:key' || comment === '@ruby:hash:set:push:value')) {
-            // Suppressed: handled by data_deleteoflist hash set pattern
+            // Suppressed: handled by the first block of the hash set pattern
             return '';
+        }
+        if (comment && /@ruby:hash:set:(?:sym|str)/.test(comment)) {
+            // `@h[:a] = value`: add the value, delete the old value and its key, add the key
+            const deleteValueBlock = Generator.getBlock(block.next);
+            // Without the blocks after it (taken apart in the block editor), it only adds an item
+            if (deleteValueBlock && Generator.hasRubyMarker(deleteValueBlock, '@ruby:hash:set:delete:value')) {
+                return hashSetToCode(block, keyOfHashDelete(deleteValueBlock), block);
+            }
         }
 
         const item = Generator.valueToCode(block, 'ITEM', Generator.ORDER_NONE) || '0';
@@ -188,52 +228,19 @@ export default function (Generator) {
     Generator.data_deleteoflist = function (block) {
         const comment = Generator.getRubyMarkerText(block);
 
-        // Hash set: delete+push pattern
+        // Hash set: `@h[:a] = value`
         if (comment && comment.includes('@ruby:hash:set:')) {
-            if (comment.includes('@ruby:hash:set:delete:key')) {
-                // Suppressed: handled by the first delete block
+            if (comment.includes('@ruby:hash:set:delete:')) {
+                // Suppressed: handled by the first block of the hash set pattern
                 return '';
             }
 
-            // This is the first block of the delete+push pattern
-            // Extract variable name: use @ruby:lvar if present, else derive from list name
-            const lvarMatch = comment.match(/@ruby:lvar:([^:,\s]+)/);
-            let hashVarName;
-            if (lvarMatch) {
-                hashVarName = lvarMatch[1];
-            } else {
-                const valuesListName = getListName(block);
-                hashVarName = getHashVarName(valuesListName.replace(/_values_$/, '_keys_'));
-            }
-
-            // Get the key from the nested data_itemnumoflist
-            const indexBlockId = block.inputs && block.inputs.INDEX && block.inputs.INDEX.block;
-            let rawKey = '';
-            if (indexBlockId) {
-                const numBlock = Generator.getBlock(indexBlockId);
-                if (numBlock && numBlock.opcode === 'data_itemnumoflist') {
-                    rawKey = getTextInputValue(numBlock, 'ITEM');
-                }
-            }
-
-            // Skip to the push:value block (3 blocks ahead: delete:key, push:key, push:value)
-            let nextId = block.next;
-            // delete:key
-            const deleteKeyBlock = Generator.getBlock(nextId);
-            nextId = deleteKeyBlock.next;
-            // push:key
-            const pushKeyBlock = Generator.getBlock(nextId);
-            nextId = pushKeyBlock.next;
-            // push:value
-            const pushValueBlock = Generator.getBlock(nextId);
-            const value = Generator.valueToCode(pushValueBlock, 'ITEM', Generator.ORDER_NONE) || '0';
-
-            if (comment.includes('@ruby:hash:set:sym')) {
-                const symName = rawKey.slice(1); // remove leading ":"
-                return `${hashVarName}[${Generator.symbolToCode(symName)}] = ${Generator.nosToCode(value)}\n`;
-            }
-            // @ruby:hash:set:str
-            return `${hashVarName}[${Generator.quote_(rawKey)}] = ${Generator.nosToCode(value)}\n`;
+            // The first block in the projects saved before issue #4930: delete the old value and its key,
+            // add the key, add the value (3 blocks ahead)
+            const deleteKeyBlock = Generator.getBlock(block.next);
+            const pushKeyBlock = Generator.getBlock(deleteKeyBlock.next);
+            const pushValueBlock = Generator.getBlock(pushKeyBlock.next);
+            return hashSetToCode(block, keyOfHashDelete(block), pushValueBlock);
         }
 
         const list = getListName(block);

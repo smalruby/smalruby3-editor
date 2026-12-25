@@ -950,19 +950,23 @@ const rubyHashKey = (block, isSymbol) => {
 };
 
 /**
- * Whether `@h[:k] = v` writes a symbol key: the first of its blocks (the delete of the old value, two blocks
- * before the push of the key) is marked `@ruby:hash:set:sym` or `@ruby:hash:set:str`.
+ * Whether `@h[:k] = v` writes a symbol key: the first of its blocks is marked `@ruby:hash:set:sym` or
+ * `@ruby:hash:set:str`. It is the push of the value, three blocks before the push of the key; in the projects
+ * saved before issue #4930, it is the delete of the old value, two blocks before.
  * @param {object} target - The target the block ran on.
  * @param {object} pushKey - The block that pushes the key (`@ruby:hash:set:push:key`).
  * @returns {?boolean} true for a symbol, false for a string, null when it is not known.
  */
 const isSymbolKeyOfSet = (target, pushKey) => {
     let block = pushKey;
-    for (let i = 0; i < 2 && block && block.parent; i++) block = target.blocks.getBlock(block.parent);
-    const set = markersOfBlock(target, block)
-        .map((marker) => /^@ruby:hash:set:(sym|str)$/.exec(marker))
-        .find(Boolean);
-    return set ? set[1] === 'sym' : null;
+    for (let i = 0; i < 3 && block && block.parent; i++) {
+        block = target.blocks.getBlock(block.parent);
+        const set = markersOfBlock(target, block)
+            .map((marker) => /^@ruby:hash:set:(sym|str)$/.exec(marker))
+            .find(Boolean);
+        if (set) return set[1] === 'sym';
+    }
+    return null;
 };
 
 /** The blocks that give a string of Ruby, also when it looks like a number (`answer` is `"5"`). */
