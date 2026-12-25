@@ -43,7 +43,7 @@ const messages = defineMessages({
  * - `(orientation: portrait)` メディアクエリで横向き / 縦向きをリアルタイム検出
  * - 縦向き → オーバーレイ表示、横向き → オーバーレイ消失
  * - 「このまま使う」ボタン押下で sessionStorage に dismiss フラグを書き、
- *   同一セッション中は再表示しない (リロードで復活)
+ *   同一セッション中は再表示しない (リロードしても出ない。タブを閉じて開き直すと復活)
  * - 自動回転: PWA (manifest `orientation: landscape-primary`) ホーム画面起動時のみ
  *   有効 (Android Chrome / iOS の home screen)。通常の Safari タブでは
  *   ユーザーが手動で回転する必要がある。
