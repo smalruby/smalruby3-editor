@@ -366,8 +366,7 @@ const markersOfBlock = (target, block) => {
  */
 const hasMarker = (target, blockId, wanted) => {
     const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
-    const comment = block && block.comment ? commentsOf(target)[block.comment] : null;
-    return !!comment && rubyMarkersOf(comment.text).some(wanted);
+    return markersOfBlock(target, block).some(wanted);
 };
 
 /**
