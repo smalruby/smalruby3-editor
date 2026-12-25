@@ -148,6 +148,7 @@ describe('japanese-tab-lock', () => {
             expect(
                 hasJapaneseUnusableBlocks({
                     a: { opcode: 'control_repeat', shadow: false },
+                    f: { opcode: 'control_forever', shadow: false },
                     b: { opcode: 'math_whole_number', shadow: true },
                     c: { opcode: 'smalrubyConsole_print', shadow: false },
                     d: { opcode: 'looks_costume', shadow: true },
@@ -266,6 +267,16 @@ describe('createJapaneseUnusableBlockListener', () => {
         const listener = createJapaneseUnusableBlockListener(workspaceOf({ a: block('control_if') }), { onUnusable });
         listener({ type: 'click', targetType: 'block', blockId: 'a' });
         listener({ type: 'click', targetType: 'workspace' });
+        expect(onUnusable).not.toHaveBeenCalled();
+    });
+
+    test('putting or clicking the "forever" block is not counted (#4982)', () => {
+        const onUnusable = jest.fn();
+        const listener = createJapaneseUnusableBlockListener(workspaceOf({ a: block('control_forever') }), {
+            onUnusable,
+        });
+        listener({ type: 'create', blockId: 'a', ids: ['a'] });
+        listener({ type: 'click', targetType: 'block', blockId: 'a' });
         expect(onUnusable).not.toHaveBeenCalled();
     });
 

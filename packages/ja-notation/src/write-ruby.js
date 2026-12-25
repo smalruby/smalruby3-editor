@@ -322,6 +322,15 @@ const writeStatements = function* (out, statements, depth) {
                 out.end(depth, node, node.increment ? [node.increment] : []);
                 break;
             }
+            case 'CallNode':
+                if (!node.block) {
+                    out.statement(depth, yield TEXT.simpleStatement(node), node);
+                    break;
+                }
+                out.statement(depth, `${yield TEXT.simpleStatement(node)} do`, node);
+                yield writeStatements(out, node.block.statements, depth + 1);
+                out.end(depth, node);
+                break;
             case 'DefNode':
                 out.statement(depth, `def ${node.name}(${node.parameters.join(', ')})`, node);
                 yield writeStatements(out, node.statements, depth + 1);

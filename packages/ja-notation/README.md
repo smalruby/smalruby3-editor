@@ -67,6 +67,10 @@ Ruby → 日本語では、`keywordCalls` が `helpers.assign(左の変数, 値)
 関数の引数は Ruby のローカル変数なので、表の `variable` を通しません。大文字で始まる引数（`関数 goukei(Data):`）は、Ruby では前に `_` を付けた名前（`def goukei(_Data)`）にし、
 Ruby → 日本語では、関数の引数のうち `_` と大文字で始まるものを `_` を外した名前に戻します（[`src/parameter-name.js`](src/parameter-name.js)。関数の外のローカル変数 `_A` はそのままです）。
 
+終わらない繰り返し `1 == 1 の間繰り返す` は Ruby の `loop do ... end` です（両方向）。同じ中身の中で後ろに文が続くとき（コメントと関数の定義は除く）は
+`while 1 == 1` にします（`loop` の後ろに文を置けない処理系のため）。いちばん外の段で後ろの文を別のかたまりとして残せる処理系は、表の
+`scriptEndsAtEndlessLoop: (program) => true` で、そこも `loop do` にできます。
+
 ## JaAST の形
 
 JaAST はただの JSON（クラスなし）なので、ほかの言語の実装とテストのデータを分け合えます。正は [`src/ja-ast.js`](src/ja-ast.js) です。
@@ -104,6 +108,7 @@ npm run test:unit --workspace=packages/ja-notation
 - `plain`: `表示する` が `puts`、`整数(x)` が `x.to_i`（引数の要る関数）
 - `gets`: 入力が `gets` だけの値（`x = gets`、`【整数を入力】` は `gets.to_i`）。Ruby → 日本語では、入力だけを代入する行を入力として読む（表の `input.kindOfAlone`）
 - `keywords`: Ruby がキーワード引数をとる関数（`記録する(x)` は `record(result: x)`、`置く(a, b, c)` は `place(a, at: b, size: c)`）
+- `scripts`: いちばん外の段の終わらない繰り返しの後ろの文を、別のかたまりとして残す（`scriptEndsAtEndlessLoop`）
 - `results`: 配列は `名前_list`。`x = 集める(a)` は結果を `x` に書き込む（`collect(a, into: x_list)`）、`探す(a, B)` の 2 つ目は配列、`選ぶ(a)` は文字列でない引数の理由を言う
 
 誤りは `{code, message, line, column, name?}` をそのまま比べます（`message` もライブラリの出力です）。

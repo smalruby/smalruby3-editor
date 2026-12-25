@@ -264,6 +264,30 @@ describe('Japanese → blocks → Japanese with the koshien blocks (#2733)', () 
         `);
     });
 
+    test('an AI with the "forever" block (#4982)', async () => {
+        await expectSame(dedent`
+            ゲームに接続する("player1")
+            1 == 1 の間繰り返す:
+                マップ情報を取得する(自分の座標())
+                経路 = ゴールまでの最短経路()
+                移動する(経路[1])
+                ターンを終了する()
+        `);
+        const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
+        const opcodes = Object.values(sprite.blocks._blocks).map((b) => b.opcode);
+        expect(opcodes).toContain('control_forever');
+        expect(opcodes).not.toContain('control_repeat_until');
+    });
+
+    test('the commands below an endless loop in the HAT are not lost (#4982)', async () => {
+        await expectSame(dedent`
+            ゲームに接続する("player1")
+            1 == 1 の間繰り返す:
+                ターンを終了する()
+            メッセージを出す("おわり")
+        `);
+    });
+
     test('the HAT calls a function of its own, as the starter does', async () => {
         await expectSame(dedent`
             ゲームに接続する("スタートキット戦士")
