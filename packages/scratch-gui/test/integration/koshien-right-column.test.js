@@ -77,6 +77,53 @@ const setStageSize = async (title) => {
     await sleep(300);
 };
 
+// shows a match in the practice game, with the player in or out of the water, as the extension does
+const showPracticeGame = async (inWater) => {
+    await driver.executeScript(
+        `
+        const pawn = {
+            x: 1, y: 1, score: 30, status: 'playing', dynamiteLeft: 2, bombLeft: 2,
+            actionsUsed: 0, actionsLimit: 2, canMove: true, inWater: false,
+        };
+        window.smalruby.vm.runtime.emit('KOSHIEN_MOCK_STATE', {
+            connected: true,
+            strategy: 'goal',
+            myMap: Array.from({ length: 17 }, () => Array(17).fill(-1)),
+            game: {
+                turn: 3,
+                maxTurn: 50,
+                over: false,
+                goal: [15, 15],
+                rows: Array(17).fill('0'.repeat(17)),
+                pawns: [
+                    { ...pawn, side: 1, isUser: true, name: 'player1', inWater: arguments[0] },
+                    { ...pawn, side: 2, isUser: false, name: 'rival', x: 15 },
+                ],
+                fiend: { x: 8, y: 8, state: 'normal' },
+            },
+            journal: [{ turn: 1, kind: 'action', text: 'マップ取得 (1:1)' }],
+        });
+    `,
+        inWater,
+    );
+    await sleep(100);
+};
+
+// the places of what must not move when the wide log is turned, and the heights of the pawns and of the journal
+const practiceGamePlaces = () =>
+    driver.executeScript(`
+        const rect = (name) => {
+            const el = document.querySelector('[data-testid="koshien-practice-game-' + name + '"]');
+            const r = el.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+        };
+        return {
+            fixed: { board: rect('canvas'), turn: rect('turn'), wide: rect('wide-journal') },
+            pawns: rect('pawns')[3],
+            journal: rect('journal')[3],
+        };
+    `);
+
 const STAGE_SIZES = ['Switch to small stage', 'Switch to middle stage', 'Switch to large stage'];
 const WINDOWS = [
     { width: 1280, height: 800 },
@@ -350,6 +397,64 @@ describe('Koshien practice game in the right column', () => {
                         game.scrollWidth <= game.clientWidth + 1;
                 `);
                 expect({ where, fits }).toEqual({ where, fits: true });
+            }
+        }
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // docs/design-system/code-tab.md「ログを広げる」: the hidden pawns are still measured, so the board, the scores
+    // and the switch stay where they are when the switch is turned off, even when the pawns became higher or lower
+    // while the log was wide (#4221)
+    test('turning the wide log off does not move the board after the pawns changed their height', async () => {
+        await loadUri(`${uri}?locale=ja`);
+        await clickByTestId('extension-button');
+        await clickText('スモウルビー甲子園');
+        await sleep(1000);
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        // the Ruby tab puts the VM in window.smalruby
+        await clickByTestId('gui-tab-ruby');
+        await waitFor(() => driver.executeScript('return !!window.smalruby?.vm'), 'The VM is not exposed');
+        await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
+        await waitFor(() => isCodeTabSelected(), 'The Code tab was not opened');
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+
+        const small = '小さいステージに切り替える';
+        const middle = '中サイズのステージに切り替える';
+        const large = '大きなステージに切り替え';
+        const turnWideLog = async () => {
+            await clickByTestId('koshien-practice-game-wide-journal');
+            await sleep(100);
+        };
+        for (const rect of [
+            { width: 1300, height: 600 },
+            { width: 1920, height: 1080 },
+        ]) {
+            await driver.manage().window().setRect(rect);
+            await sleep(500);
+            for (const [from, to] of [
+                [small, middle],
+                [middle, large],
+                [large, small],
+            ]) {
+                const where = `${rect.width}x${rect.height}, ${from} -> ${to}`;
+                await setStageSize(from);
+                await showPracticeGame(false);
+                const shown = await practiceGamePlaces();
+                await turnWideLog();
+                const wide = await practiceGamePlaces();
+                // the pawns give their place to the log, and nothing else moves
+                expect({ where, higher: wide.journal > shown.journal }).toEqual({ where, higher: true });
+                expect({ where, fixed: wide.fixed }).toEqual({ where, fixed: shown.fixed });
+
+                // into the water, and the column as wide as the other stage: the lines of the pawns wrap differently
+                await showPracticeGame(true);
+                await setStageSize(to);
+                const before = await practiceGamePlaces();
+                await turnWideLog();
+                const after = await practiceGamePlaces();
+                expect({ where, fixed: after.fixed }).toEqual({ where, fixed: before.fixed });
+                // the hidden pawns are laid out as the shown ones
+                expect({ where, pawns: after.pawns }).toEqual({ where, pawns: before.pawns });
             }
         }
         expect(await getLogs()).toEqual([]);
