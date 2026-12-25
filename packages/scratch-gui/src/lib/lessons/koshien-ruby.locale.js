@@ -45,7 +45,7 @@ export const ja = {
     'gui.lessons.lesson.koshien-ruby-l1.name': 'ゲームにつなごう',
     [`${C}koshien-ruby-l1-connect.name`]: 'ゲームにつなごう',
     [`${C}koshien-ruby-l1-connect.task`]:
-        'ルビータブで、ゲームサーバへ接続するプログラムを書き、その中でターンを 1 回終わらせよう。緑の旗で動かすと、練習ゲームのパネルのターンが 1 つ進むよ',
+        'ルビータブで、ゲームサーバへ接続するプログラムを書き、その中でターンを 1 回終わらせよう。緑の旗で動かすと、練習ゲームのターンが 1 つ進むよ',
     [`${C}koshien-ruby-l1-connect.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。ブロックのコースのレッスン 1 と同じプログラムを、Ruby で書くよ。',
     [`${C}koshien-ruby-l1-connect.step2`]:
@@ -53,20 +53,20 @@ export const ja = {
     [`${C}koshien-ruby-l1-connect.step3`]:
         '「ターンを終了する」は koshien.turn_over。do と end のあいだの行に、2 文字下げて書こう。',
     [`${C}koshien-ruby-l1-connect.step4`]:
-        '練習ゲームのパネルの見方は、ブロックのコースと同じ。ログ・「すべて」と「じぶん」・マスのツールチップ・メニューの「スモウルビー甲子園 > 練習設定」を使うよ。',
+        '練習ゲームの見方は、ブロックのコースと同じ。ログ・「すべて」と「じぶん」・マスのツールチップ・メニューの「スモウルビー甲子園 > 練習設定」を使うよ。',
     [`${C}koshien-ruby-l1-connect.step5`]:
-        '緑の旗を押そう。ルビータブの Ruby がブロックになってから動き、パネルの「ターン」が 1 から 2 になるよ。',
+        '緑の旗を押そう。ルビータブの Ruby がブロックになってから動き、練習ゲームの「ターン」が 1 から 2 になるよ。',
     [`${C}koshien-ruby-l1-connect.debug1`]:
         '赤い波線やエラーが出たら、do と end の数がそろっているか、「"player1"」の " が半角かを確かめよう。',
     [`${C}koshien-ruby-l1-connect.debug2`]:
-        'ターンが進まないときは、koshien.turn_over が do と end のあいだにあるかと、パネルのログにエラーが出ていないかを見よう。',
+        'ターンが進まないときは、koshien.turn_over が do と end のあいだにあるかと、練習ゲームのログにエラーが出ていないかを見よう。',
     [`${C}koshien-ruby-l1-walk.name`]: '決まった道を歩こう',
     [`${C}koshien-ruby-l1-walk.task`]:
         '自分（player1）は 3:2 にいて、ゴールは 8:9 だよ。右へ 8:2 まで、そこから下へ 8:9 まで、1 ターンに 1 マスずつ歩いてゴールしよう。\n座標は "4:2" のように、" でかこんだ文字列で書くよ',
     [`${C}koshien-ruby-l1-walk.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。koshien.move_to と koshien.turn_over の組を、ゴールまでならべるよ。',
     [`${C}koshien-ruby-l1-walk.step2`]:
-        'パネルの盤面で、自分とゴールの場所を見よう。右へ行くと x が 1 ふえ、下へ行くと y が 1 ふえるよ。',
+        '練習ゲームの盤面で、自分とゴールの場所を見よう。右へ行くと x が 1 ふえ、下へ行くと y が 1 ふえるよ。',
     [`${C}koshien-ruby-l1-walk.step3`]:
         '「座標 (4:2) に移動する」は koshien.move_to("4:2")。移動の予約で、koshien.turn_over で、はじめて動くよ。',
     [`${C}koshien-ruby-l1-walk.step4`]: '2 行の組をコピーして貼りつけ、座標をかえよう。ゴールまで全部で 12 マス。',
@@ -112,7 +112,7 @@ export const ja = {
     [`${C}koshien-ruby-l3-join.debug1`]:
         '式展開は、ブロックでは「つなぐ」のブロックになるよ。" で始まって " で終わっているか、#{ と } が組になっているかを確かめよう。',
     [`${C}koshien-ruby-l3-join.debug2`]:
-        'パネルのログに、移動しようとした座標が出るよ。"41:2" のようになっていたら、+ 1 を文字列にしたあとで足していないかを見よう。',
+        '練習ゲームのログに、移動しようとした座標が出るよ。"41:2" のようになっていたら、+ 1 を文字列にしたあとで足していないかを見よう。',
     [`${C}koshien-ruby-l3-split.name`]: '座標を分けよう',
     [`${C}koshien-ruby-l3-split.task`]:
         'ゴールの座標 "8:9" の x と y を取り出し、x がゴールの x になるまで右へ、y がゴールの y になるまで下へ進んでゴールしよう',
@@ -143,7 +143,7 @@ export const ja = {
     [`${C}koshien-ruby-l3-position.debug1`]:
         'koshien.position の ( ) の中は、x、y の順だよ。逆にすると、ちがうマスへ行こうとするよ。',
     [`${C}koshien-ruby-l3-position.debug2`]:
-        'ログに「移動できない座標です」が出たら、その座標をパネルのマスで探そう。',
+        'ログに「移動できない座標です」が出たら、その座標を練習ゲームのマスで探そう。',
 
     // レッスン 4「変数で覚えよう」
     'gui.lessons.lesson.koshien-ruby-l4.name': '変数で覚えよう',
@@ -160,7 +160,7 @@ export const ja = {
         'if 〜 else 〜 end で、右か下かを選ぼう。そのあと koshien.position($x, $y) へ移動して、ターンを終えるよ。これを自分がゴールにつくまでくり返そう。',
     [`${C}koshien-ruby-l4-variable.step5`]: '緑の旗で動かそう。ゴールしたら「できた！」',
     [`${C}koshien-ruby-l4-variable.debug1`]:
-        'ステージの変数のモニターで、$x と $y がふえていくかを見よう。ふえないときは、覚える行がくり返しの中の最初にあるかを確かめよう。',
+        '練習ゲームの下の「スプライトと背景を見る」を押して、ステージの変数のモニターで、$x と $y がふえていくかを見よう。盤面に戻すときは、緑の旗の並びの「練習ゲームを出す」のボタン（マス目の絵）を押そう。ふえないときは、覚える行がくり返しの中の最初にあるかを確かめよう。',
     [`${C}koshien-ruby-l4-variable.debug2`]:
         '$ を忘れると、ルビータブではエラーになるか、別のものになるよ。変数の名前の前の $ を確かめよう。',
 
@@ -172,7 +172,7 @@ export const ja = {
     [`${C}koshien-ruby-l5-route.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。道を 1 回だけ計算して、配列の最初から順にたどるよ。',
     [`${C}koshien-ruby-l5-route.step2`]:
-        'koshien.calc_route(result: $最短経路) で、ゴールまでの道が配列に入るよ。ステージのリストのモニターで中身を見よう。',
+        'koshien.calc_route(result: $最短経路) で、ゴールまでの道が配列に入るよ。ステージのリストのモニターで中身を見よう（練習ゲームの下の「スプライトと背景を見る」で出せるよ）。',
     [`${C}koshien-ruby-l5-route.step3`]:
         '配列は 0 番目から数えるよ。[0] がブロックの「1 番目」で、いまいるマス。length は入っている数（「長さ」）。delete_at(0) で最初を消すよ。足すときは push を使うよ。',
     [`${C}koshien-ruby-l5-route.step4`]:
@@ -219,7 +219,7 @@ export const ja = {
     [`${C}koshien-ruby-l7-nearest.step6`]:
         '緑の旗で動かそう。ゴールしたら「できた！」。スコアをレッスン 6 のときと比べてみよう。',
     [`${C}koshien-ruby-l7-nearest.debug1`]:
-        'アイテムの方へ行かないときは、変数のモニターで $目指す座標 と $一番近い距離 を見よう。',
+        'アイテムの方へ行かないときは、変数のモニターで $目指す座標 と $一番近い距離 を見よう。ステージのモニターは、練習ゲームの下の「スプライトと背景を見る」で出せるよ。',
     [`${C}koshien-ruby-l7-nearest.debug2`]:
         '「移動できない座標です」が出たら、$アイテム[$番号] と書いていないかを見よう。$番号 が 1 から始まるなら、- 1 がいるよ。',
 
@@ -231,13 +231,13 @@ export const ja = {
     [`${C}koshien-ruby-l8-avoid.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。毎ターン、調べる → 減点アイテムを集める → それを通らない道を作る → 1 マス進む、をくり返すよ。',
     [`${C}koshien-ruby-l8-avoid.step2`]:
-        'チャレンジは接続のプログラムだけで始まるよ。まず、レッスン 6 と同じプログラムを書いて「めいろ」で動かし、パネルの「すべて」で減点アイテム（A〜D）を通るかを見よう。',
+        'チャレンジは接続のプログラムだけで始まるよ。まず、レッスン 6 と同じプログラムを書いて「めいろ」で動かし、練習ゲームの「すべて」で減点アイテム（A〜D）を通るかを見よう。',
     [`${C}koshien-ruby-l8-avoid.step3`]:
         'objects: "ABCD" で減点アイテムを、中心 "8:8"・範囲 17 でマップ全体から集めるよ。',
     [`${C}koshien-ruby-l8-avoid.step4`]: 'except_cells: $通らない座標 で、そのマスを壁と同じにして道を作ろう。',
     [`${C}koshien-ruby-l8-avoid.step5`]: '緑の旗で動かそう。減点アイテムをよけてゴールしたら「できた！」',
     [`${C}koshien-ruby-l8-avoid.debug1`]:
-        '減点アイテムを取ってしまったら、$通らない座標 のリストのモニターに、その座標が入っていたかを見よう。調べるのが、集めるより先かも確かめよう。',
+        '減点アイテムを取ってしまったら、$通らない座標 のリストのモニターに、その座標が入っていたかを見よう。ステージのモニターは、練習ゲームの下の「スプライトと背景を見る」で出せるよ。調べるのが、集めるより先かも確かめよう。',
     [`${C}koshien-ruby-l8-avoid.debug2`]:
         '"ABCD" は大文字、"abcde" は小文字だよ。大文字と小文字がちがうと、ちがうアイテムになるよ。',
 
@@ -268,7 +268,7 @@ export const ja = {
     [`${C}koshien-ruby-l10-alternate.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。レッスン 9 と同じプログラムを書き、調べる場所をターンで変えるよ。',
     [`${C}koshien-ruby-l10-alternate.step2`]:
-        'パネルの「すべて」と「じぶん」を見比べよう。相手が取ったアイテムが、「じぶん」ではまだ残って見えることがあるよ。',
+        '練習ゲームの「すべて」と「じぶん」を見比べよう。相手が取ったアイテムが、「じぶん」ではまだ残って見えることがあるよ。',
     [`${C}koshien-ruby-l10-alternate.step3`]:
         '% は割った余りだよ。$ターン % 2 == 1 なら奇数のターン。== は「同じか」、= は「入れる」で、ちがうものだよ。',
     [`${C}koshien-ruby-l10-alternate.step4`]:
@@ -294,7 +294,7 @@ export const ja = {
     [`${C}koshien-ruby-l11-final.step5`]:
         'できたら、メニューの「スモウルビー甲子園」の「AIを試す」で、本物のゲームの画面で動かそう。「AIを保存」で .rb のファイルにすると、本物の甲子園に出せるよ。',
     [`${C}koshien-ruby-l11-final.debug1`]:
-        'うまくいかないときは、練習設定でターン間隔を長くして、ログと変数・リストのモニターを、パネルの盤面と見比べよう。',
+        'うまくいかないときは、練習設定でターン間隔を長くして、ログと変数・リストのモニターを、練習ゲームの盤面と見比べよう。ステージのモニターは、練習ゲームの下の「スプライトと背景を見る」で出せるよ。',
     [`${C}koshien-ruby-l11-final.debug2`]:
         '保存した .rb のファイルは、ルビータブの Ruby と同じ形だよ。本物の Ruby でそのまま動くよ。',
 };
@@ -335,7 +335,7 @@ export const jaHira = {
     'gui.lessons.lesson.koshien-ruby-l1.name': 'ゲームに つなごう',
     [`${C}koshien-ruby-l1-connect.name`]: 'ゲームに つなごう',
     [`${C}koshien-ruby-l1-connect.task`]:
-        'ルビータブで、ゲームサーバへ せつぞくする プログラムを かき、その なかで ターンを 1 かい おわらせよう。みどりのはたで うごかすと、れんしゅうゲームの パネルの ターンが 1 つ すすむよ',
+        'ルビータブで、ゲームサーバへ せつぞくする プログラムを かき、その なかで ターンを 1 かい おわらせよう。みどりのはたで うごかすと、れんしゅうゲームの ターンが 1 つ すすむよ',
     [`${C}koshien-ruby-l1-connect.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。ブロックの コースの レッスン 1 と おなじ プログラムを、Ruby で かくよ。',
     [`${C}koshien-ruby-l1-connect.step2`]:
@@ -343,20 +343,20 @@ export const jaHira = {
     [`${C}koshien-ruby-l1-connect.step3`]:
         '「ターンを しゅうりょうする」は koshien.turn_over。do と end の あいだの ぎょうに、2 もじ さげて かこう。',
     [`${C}koshien-ruby-l1-connect.step4`]:
-        'れんしゅうゲームの パネルの みかたは、ブロックの コースと おなじ。ログ・「すべて」と「じぶん」・マスの ツールチップ・メニューの「スモウルビーこうしえん > れんしゅうせってい」を つかうよ。',
+        'れんしゅうゲームの みかたは、ブロックの コースと おなじ。ログ・「すべて」と「じぶん」・マスの ツールチップ・メニューの「スモウルビーこうしえん > れんしゅうせってい」を つかうよ。',
     [`${C}koshien-ruby-l1-connect.step5`]:
-        'みどりのはたを おそう。ルビータブの Ruby が ブロックに なってから うごき、パネルの「ターン」が 1 から 2 に なるよ。',
+        'みどりのはたを おそう。ルビータブの Ruby が ブロックに なってから うごき、れんしゅうゲームの「ターン」が 1 から 2 に なるよ。',
     [`${C}koshien-ruby-l1-connect.debug1`]:
         'あかい なみせんや エラーが でたら、do と end の かずが そろって いるか、「"player1"」の " が はんかくかを たしかめよう。',
     [`${C}koshien-ruby-l1-connect.debug2`]:
-        'ターンが すすまない ときは、koshien.turn_over が do と end の あいだに あるかと、パネルの ログに エラーが でて いないかを みよう。',
+        'ターンが すすまない ときは、koshien.turn_over が do と end の あいだに あるかと、れんしゅうゲームの ログに エラーが でて いないかを みよう。',
     [`${C}koshien-ruby-l1-walk.name`]: 'きまった みちを あるこう',
     [`${C}koshien-ruby-l1-walk.task`]:
         'じぶん（player1）は 3:2 に いて、ゴールは 8:9 だよ。みぎへ 8:2 まで、そこから したへ 8:9 まで、1 ターンに 1 マスずつ あるいて ゴールしよう。\nざひょうは "4:2" のように、" で かこんだ もじれつで かくよ',
     [`${C}koshien-ruby-l1-walk.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。koshien.move_to と koshien.turn_over の くみを、ゴールまで ならべるよ。',
     [`${C}koshien-ruby-l1-walk.step2`]:
-        'パネルの ばんめんで、じぶんと ゴールの ばしょを みよう。みぎへ いくと x が 1 ふえ、したへ いくと y が 1 ふえるよ。',
+        'れんしゅうゲームの ばんめんで、じぶんと ゴールの ばしょを みよう。みぎへ いくと x が 1 ふえ、したへ いくと y が 1 ふえるよ。',
     [`${C}koshien-ruby-l1-walk.step3`]:
         '「ざひょう (4:2) に いどうする」は koshien.move_to("4:2")。いどうの よやくで、koshien.turn_over で、はじめて うごくよ。',
     [`${C}koshien-ruby-l1-walk.step4`]:
@@ -402,7 +402,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l3-join.debug1`]:
         'しきてんかいは、ブロックでは「つなぐ」の ブロックに なるよ。" で はじまって " で おわって いるか、#{ と } が くみに なって いるかを たしかめよう。',
     [`${C}koshien-ruby-l3-join.debug2`]:
-        'パネルの ログに、いどうしようと した ざひょうが でるよ。"41:2" のように なって いたら、+ 1 を もじれつに した あとで たして いないかを みよう。',
+        'れんしゅうゲームの ログに、いどうしようと した ざひょうが でるよ。"41:2" のように なって いたら、+ 1 を もじれつに した あとで たして いないかを みよう。',
     [`${C}koshien-ruby-l3-split.name`]: 'ざひょうを わけよう',
     [`${C}koshien-ruby-l3-split.task`]:
         'ゴールの ざひょう "8:9" の x と y を とりだし、x が ゴールの x に なるまで みぎへ、y が ゴールの y に なるまで したへ すすんで ゴールしよう',
@@ -434,7 +434,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l3-position.debug1`]:
         'koshien.position の ( ) の なかは、x、y の じゅんだよ。ぎゃくに すると、ちがう マスへ いこうと するよ。',
     [`${C}koshien-ruby-l3-position.debug2`]:
-        'ログに「いどうできない ざひょうです」が でたら、その ざひょうを パネルの マスで さがそう。',
+        'ログに「いどうできない ざひょうです」が でたら、その ざひょうを れんしゅうゲームの マスで さがそう。',
 
     'gui.lessons.lesson.koshien-ruby-l4.name': 'へんすうで おぼえよう',
     [`${C}koshien-ruby-l4-variable.name`]: 'へんすうで おぼえよう',
@@ -450,7 +450,7 @@ export const jaHira = {
         'if 〜 else 〜 end で、みぎか したかを えらぼう。その あと koshien.position($x, $y) へ いどうして、ターンを おえるよ。これを じぶんが ゴールに つくまで くりかえそう。',
     [`${C}koshien-ruby-l4-variable.step5`]: 'みどりのはたで うごかそう。ゴールしたら「できた！」',
     [`${C}koshien-ruby-l4-variable.debug1`]:
-        'ステージの へんすうの モニターで、$x と $y が ふえて いくかを みよう。ふえない ときは、おぼえる ぎょうが くりかえしの なかの さいしょに あるかを たしかめよう。',
+        'れんしゅうゲームの したの「スプライトとはいけいをみる」を おして、ステージの へんすうの モニターで、$x と $y が ふえて いくかを みよう。ばんめんに もどす ときは、みどりのはたの ならびの 「れんしゅうゲームをだす」の ボタン（マスめの え）を おそう。ふえない ときは、おぼえる ぎょうが くりかえしの なかの さいしょに あるかを たしかめよう。',
     [`${C}koshien-ruby-l4-variable.debug2`]:
         '$ を わすれると、ルビータブでは エラーに なるか、べつの ものに なるよ。へんすうの なまえの まえの $ を たしかめよう。',
 
@@ -461,7 +461,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l5-route.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。みちを 1 かいだけ けいさんして、はいれつの さいしょから じゅんに たどるよ。',
     [`${C}koshien-ruby-l5-route.step2`]:
-        'koshien.calc_route(result: $さいたんけいろ) で、ゴールまでの みちが はいれつに はいるよ。ステージの リストの モニターで なかみを みよう。',
+        'koshien.calc_route(result: $さいたんけいろ) で、ゴールまでの みちが はいれつに はいるよ。ステージの リストの モニターで なかみを みよう（れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ）。',
     [`${C}koshien-ruby-l5-route.step3`]:
         'はいれつは 0 ばんめから かぞえるよ。[0] が ブロックの「1 ばんめ」で、いま いる マス。length は はいって いる かず（「ながさ」）。delete_at(0) で さいしょを けすよ。たす ときは push を つかうよ。',
     [`${C}koshien-ruby-l5-route.step4`]:
@@ -507,7 +507,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l7-nearest.step6`]:
         'みどりのはたで うごかそう。ゴールしたら「できた！」。スコアを レッスン 6 の ときと くらべて みよう。',
     [`${C}koshien-ruby-l7-nearest.debug1`]:
-        'アイテムの ほうへ いかない ときは、へんすうの モニターで $めざすざひょう と $いちばんちかいきょり を みよう。',
+        'アイテムの ほうへ いかない ときは、へんすうの モニターで $めざすざひょう と $いちばんちかいきょり を みよう。ステージの モニターは、れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ。',
     [`${C}koshien-ruby-l7-nearest.debug2`]:
         '「いどうできない ざひょうです」が でたら、$アイテム[$ばんごう] と かいて いないかを みよう。$ばんごう が 1 から はじまるなら、- 1 が いるよ。',
 
@@ -518,7 +518,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l8-avoid.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。まいターン、しらべる → げんてんアイテムを あつめる → それを とおらない みちを つくる → 1 マス すすむ、を くりかえすよ。',
     [`${C}koshien-ruby-l8-avoid.step2`]:
-        'チャレンジは せつぞくの プログラムだけで はじまるよ。まず、レッスン 6 と おなじ プログラムを かいて「めいろ」で うごかし、パネルの「すべて」で げんてんアイテム（A〜D）を とおるかを みよう。',
+        'チャレンジは せつぞくの プログラムだけで はじまるよ。まず、レッスン 6 と おなじ プログラムを かいて「めいろ」で うごかし、れんしゅうゲームの「すべて」で げんてんアイテム（A〜D）を とおるかを みよう。',
     [`${C}koshien-ruby-l8-avoid.step3`]:
         'objects: "ABCD" で げんてんアイテムを、ちゅうしん "8:8"・はんい 17 で マップ ぜんたいから あつめるよ。',
     [`${C}koshien-ruby-l8-avoid.step4`]:
@@ -526,7 +526,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l8-avoid.step5`]:
         'みどりのはたで うごかそう。げんてんアイテムを よけて ゴールしたら「できた！」',
     [`${C}koshien-ruby-l8-avoid.debug1`]:
-        'げんてんアイテムを とって しまったら、$とおらないざひょう の リストの モニターに、その ざひょうが はいって いたかを みよう。しらべるのが、あつめるより さきかも たしかめよう。',
+        'げんてんアイテムを とって しまったら、$とおらないざひょう の リストの モニターに、その ざひょうが はいって いたかを みよう。ステージの モニターは、れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ。しらべるのが、あつめるより さきかも たしかめよう。',
     [`${C}koshien-ruby-l8-avoid.debug2`]:
         '"ABCD" は おおもじ、"abcde" は こもじだよ。おおもじと こもじが ちがうと、ちがう アイテムに なるよ。',
 
@@ -556,7 +556,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l10-alternate.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。レッスン 9 と おなじ プログラムを かき、しらべる ばしょを ターンで かえるよ。',
     [`${C}koshien-ruby-l10-alternate.step2`]:
-        'パネルの「すべて」と「じぶん」を みくらべよう。あいてが とった アイテムが、「じぶん」では まだ のこって みえる ことが あるよ。',
+        'れんしゅうゲームの「すべて」と「じぶん」を みくらべよう。あいてが とった アイテムが、「じぶん」では まだ のこって みえる ことが あるよ。',
     [`${C}koshien-ruby-l10-alternate.step3`]:
         '% は わった あまりだよ。$ターン % 2 == 1 なら きすうの ターン。== は「おなじか」、= は「いれる」で、ちがう ものだよ。',
     [`${C}koshien-ruby-l10-alternate.step4`]:
@@ -581,7 +581,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l11-final.step5`]:
         'できたら、メニューの「スモウルビーこうしえん」の「AIをためす」で、ほんものの ゲームの がめんで うごかそう。「AIをほぞん」で .rb の ファイルに すると、ほんものの こうしえんに だせるよ。',
     [`${C}koshien-ruby-l11-final.debug1`]:
-        'うまく いかない ときは、れんしゅうせっていで ターンかんかくを ながく して、ログと へんすう・リストの モニターを、パネルの ばんめんと みくらべよう。',
+        'うまく いかない ときは、れんしゅうせっていで ターンかんかくを ながく して、ログと へんすう・リストの モニターを、れんしゅうゲームの ばんめんと みくらべよう。ステージの モニターは、れんしゅうゲームの したの「スプライトとはいけいをみる」で だせるよ。',
     [`${C}koshien-ruby-l11-final.debug2`]:
         'ほぞんした .rb の ファイルは、ルビータブの Ruby と おなじ かただよ。ほんものの Ruby で そのまま うごくよ。',
 };
@@ -621,7 +621,7 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l1.name': 'Connect to the game',
     [`${C}koshien-ruby-l1-connect.name`]: 'Connect to the game',
     [`${C}koshien-ruby-l1-connect.task`]:
-        'In the Ruby tab, write a program that connects to the game server and ends the turn once in it. Run it with the green flag, and the turn in the practice game panel goes up by 1',
+        'In the Ruby tab, write a program that connects to the game server and ends the turn once in it. Run it with the green flag, and the turn in the practice game goes up by 1',
     [`${C}koshien-ruby-l1-connect.step1`]:
         'Read the task and the activity diagram. You write the program of lesson 1 of the blocks course in Ruby.',
     [`${C}koshien-ruby-l1-connect.step2`]:
@@ -629,20 +629,20 @@ export const en = {
     [`${C}koshien-ruby-l1-connect.step3`]:
         '"turn over" is koshien.turn_over. Write it on a line between do and end, indented by 2 spaces.',
     [`${C}koshien-ruby-l1-connect.step4`]:
-        'Read the practice game panel the same way as in the blocks course: the log, "All" and "My AI", the cell tooltips, and the menu "Smalruby Koshien > Practice settings".',
+        'Read the practice game the same way as in the blocks course: the log, "All" and "My AI", the cell tooltips, and the menu "Smalruby Koshien > Practice settings".',
     [`${C}koshien-ruby-l1-connect.step5`]:
-        'Click the green flag. The Ruby becomes blocks and runs, and "Turn" in the panel goes from 1 to 2.',
+        'Click the green flag. The Ruby becomes blocks and runs, and "Turn" in the practice game goes from 1 to 2.',
     [`${C}koshien-ruby-l1-connect.debug1`]:
         'If you see a red wavy line or an error, check that every do has an end, and that the " around "player1" are half-width.',
     [`${C}koshien-ruby-l1-connect.debug2`]:
-        'If the turn does not go up, check that koshien.turn_over is between do and end, and look for errors in the log of the panel.',
+        'If the turn does not go up, check that koshien.turn_over is between do and end, and look for errors in the log of the practice game.',
     [`${C}koshien-ruby-l1-walk.name`]: 'Walk the fixed route',
     [`${C}koshien-ruby-l1-walk.task`]:
         'You (player1) are at 3:2 and the goal is 8:9. Walk right to 8:2, then down to 8:9, 1 cell a turn, and reach the goal.\nWrite a position as text in ", like "4:2"',
     [`${C}koshien-ruby-l1-walk.step1`]:
         'Read the task and the activity diagram. You line up pairs of koshien.move_to and koshien.turn_over to the goal.',
     [`${C}koshien-ruby-l1-walk.step2`]:
-        'Find yourself and the goal on the board of the panel. Going right adds 1 to x, going down adds 1 to y.',
+        'Find yourself and the goal on the board of the practice game. Going right adds 1 to x, going down adds 1 to y.',
     [`${C}koshien-ruby-l1-walk.step3`]:
         '"move to (4:2)" is koshien.move_to("4:2"). It books the move, and koshien.turn_over moves you.',
     [`${C}koshien-ruby-l1-walk.step4`]:
@@ -719,7 +719,7 @@ export const en = {
     [`${C}koshien-ruby-l3-position.debug1`]:
         'koshien.position takes x, then y. If you swap them, you try to go to another cell.',
     [`${C}koshien-ruby-l3-position.debug2`]:
-        'If the log says the position cannot be moved to, find that position on the board of the panel.',
+        'If the log says the position cannot be moved to, find that position on the board of the practice game.',
 
     'gui.lessons.lesson.koshien-ruby-l4.name': 'Remember with variables',
     [`${C}koshien-ruby-l4-variable.name`]: 'Remember with variables',
@@ -734,7 +734,7 @@ export const en = {
         'Choose right or down with if ... else ... end. Then move to koshien.position($x, $y) and end the turn. Repeat until you are at the goal.',
     [`${C}koshien-ruby-l4-variable.step5`]: 'Run it with the green flag. Reach the goal and it is done!',
     [`${C}koshien-ruby-l4-variable.debug1`]:
-        'Watch $x and $y go up in the variable monitors on the stage. If they do not, check that the lines that remember them are first in the loop.',
+        'Press "See the sprites and backdrops" under the practice game, and watch $x and $y go up in the variable monitors on the stage. To go back to the board, press the "Show the practice game" button (a picture of a grid) next to the green flag. If they do not, check that the lines that remember them are first in the loop.',
     [`${C}koshien-ruby-l4-variable.debug2`]:
         'Without $, the Ruby tab shows an error or reads something else. Check the $ before each variable.',
 
@@ -745,7 +745,7 @@ export const en = {
     [`${C}koshien-ruby-l5-route.step1`]:
         'Read the task and the activity diagram. You make the route once and follow it from the start of the array.',
     [`${C}koshien-ruby-l5-route.step2`]:
-        'koshien.calc_route(result: $route) puts the route to the goal in the array. See it in the list monitor on the stage.',
+        'koshien.calc_route(result: $route) puts the route to the goal in the array. See it in the list monitor on the stage (press "See the sprites and backdrops" under the practice game).',
     [`${C}koshien-ruby-l5-route.step3`]:
         'An array counts from 0. [0] is "item 1" of the blocks, the cell you are on. length is how many there are. delete_at(0) deletes the first. To add, use push.',
     [`${C}koshien-ruby-l5-route.step4`]:
@@ -790,7 +790,7 @@ export const en = {
     [`${C}koshien-ruby-l7-nearest.step6`]:
         'Run it with the green flag. Reach the goal and it is done! Compare the score with the one of lesson 6.',
     [`${C}koshien-ruby-l7-nearest.debug1`]:
-        'If you do not go to the items, watch $target and $best in the variable monitors.',
+        'If you do not go to the items, watch $target and $best in the variable monitors. To see the monitors on the stage, press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-ruby-l7-nearest.debug2`]:
         'If the log says the position cannot be moved to, check that you did not write $items[$number]. If $number starts at 1, you need - 1.',
 
@@ -801,14 +801,14 @@ export const en = {
     [`${C}koshien-ruby-l8-avoid.step1`]:
         'Read the task and the activity diagram. Each turn, look around, collect the penalty items, make a route that avoids them, and move 1 cell.',
     [`${C}koshien-ruby-l8-avoid.step2`]:
-        'The challenge starts with the connect program only. First write the program of lesson 6, run it on "maze", and see with "All" in the panel whether you pass a penalty item (A to D).',
+        'The challenge starts with the connect program only. First write the program of lesson 6, run it on "maze", and see with "All" in the practice game whether you pass a penalty item (A to D).',
     [`${C}koshien-ruby-l8-avoid.step3`]:
         'objects: "ABCD" collects the penalty items, and the center "8:8" with the size 17 covers the whole map.',
     [`${C}koshien-ruby-l8-avoid.step4`]: 'except_cells: $avoid makes those cells like walls when you make the route.',
     [`${C}koshien-ruby-l8-avoid.step5`]:
         'Run it with the green flag. Avoid the penalty items, reach the goal, and it is done!',
     [`${C}koshien-ruby-l8-avoid.debug1`]:
-        'If you took a penalty item, check whether its position was in the list monitor of $avoid. Also check that you look around before you collect.',
+        'If you took a penalty item, check whether its position was in the list monitor of $avoid. To see the monitors on the stage, press "See the sprites and backdrops" under the practice game. Also check that you look around before you collect.',
     [`${C}koshien-ruby-l8-avoid.debug2`]:
         '"ABCD" is upper case and "abcde" is lower case. Upper and lower case are different items.',
 
@@ -837,7 +837,7 @@ export const en = {
     [`${C}koshien-ruby-l10-alternate.step1`]:
         'Read the task and the activity diagram. Write the program of lesson 9 and change where you look by the turn.',
     [`${C}koshien-ruby-l10-alternate.step2`]:
-        'Compare "All" and "My AI" in the panel. An item the rival took can still be there in "My AI".',
+        'Compare "All" and "My AI" in the practice game. An item the rival took can still be there in "My AI".',
     [`${C}koshien-ruby-l10-alternate.step3`]:
         '% is the remainder. If $turn % 2 == 1, it is an odd turn. == asks "is it the same", and = puts a value in: they are different.',
     [`${C}koshien-ruby-l10-alternate.step4`]:
@@ -862,7 +862,7 @@ export const en = {
     [`${C}koshien-ruby-l11-final.step5`]:
         'Then run it in the real game screen with "Try AI" in the menu "Smalruby Koshien". "Save AI" makes a .rb file you can enter in the real Koshien.',
     [`${C}koshien-ruby-l11-final.debug1`]:
-        'If it does not work, make the turn interval longer in the practice settings and compare the log and the monitors with the board of the panel.',
+        'If it does not work, make the turn interval longer in the practice settings and compare the log and the monitors with the board of the practice game. To see the monitors on the stage, press "See the sprites and backdrops" under the practice game.',
     [`${C}koshien-ruby-l11-final.debug2`]:
         'The saved .rb file is the same Ruby as the Ruby tab. Real Ruby runs it as it is.',
 };

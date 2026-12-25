@@ -7619,7 +7619,7 @@ const koshienLesson0 = defineLesson({
     ],
 });
 
-// レッスン 1「ゲームにつなごう」: 拡張機能・使うブロックの種類と形・接続のブロック・ターンの終わり方と、練習ゲームのパネル
+// レッスン 1「ゲームにつなごう」: 拡張機能・使うブロックの種類と形・接続のブロック・ターンの終わり方と、右の列の練習ゲーム
 // （ログ・ターン・緑の旗と停止・「すべて」と「じぶん」・マスのツールチップ・練習設定）の見方。決まった道を歩いてゴールする
 const koshienLesson1 = defineLesson({
     id: 'koshien-l1',
@@ -7634,7 +7634,7 @@ const koshienLesson1 = defineLesson({
             steps: withDiagramFirst('koshien-l1-connect', [
                 { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: koshienConnect('koshien.turn_over\n') },
-                // 練習ゲームのパネルの見方（パネルはヒントの場所に無いので、試す操作の場所でない所に出す）
+                // 練習ゲームの見方（右の列の練習ゲームはヒントの場所に無いので、試す操作の場所でない所に出す）
                 { target: HINT_TARGETS.CODE_AREA },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -8240,7 +8240,7 @@ const KOSHIEN_RUBY_EDITED = Object.freeze({ type: 'rubyEdited' });
 // ヒントの Ruby と、同じプログラムのブロックの絵を並べる（Ruby のコースの見せ方）。値を説明するコメントのある Ruby は、
 // コメントを外した絵を渡す
 const krRuby = (ruby, blocks = ruby) => ({ target: HINT_TARGETS.RUBY_EDITOR, ruby, blocks });
-// 練習ゲームのパネルの見方（パネルはヒントの場所に無いので、試す操作の場所でない所に出す）
+// 練習ゲームの見方（右の列の練習ゲームはヒントの場所に無いので、試す操作の場所でない所に出す）
 const KR_PANEL = Object.freeze({ target: HINT_TARGETS.RUBY_EDITOR });
 const KR_RUN = Object.freeze({ target: HINT_TARGETS.GREEN_FLAG });
 // アクティビティ図のあるチャレンジ（1 ページ目は課題とアクティビティ図・最後のページは緑の旗で動かす）
