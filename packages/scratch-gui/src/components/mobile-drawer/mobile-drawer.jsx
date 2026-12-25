@@ -11,21 +11,24 @@ import SB3Downloader from '../../containers/sb3-downloader.jsx';
 import TurboMode from '../../containers/turbo-mode.jsx';
 import { isBugReportConfigured } from '../../lib/bug-report-api.js';
 import { isClassroomConfigured } from '../../lib/classroom-api';
+import { detectLocale } from '../../lib/detect-locale.js';
 import intlShape from '../../lib/intlShape';
 import {
     menuLessonsProps,
     mergeMenuLessonsProps,
     openMenuLessonsLibrary,
 } from '../../lib/lessons/open-lessons-library.js';
+import { resetDisplay } from '../../lib/reset-display.js';
 import { isRubyV2Comment } from '../../lib/ruby-markers.js';
 import { decideSaveShortcut, SAVE_TO_GOOGLE_DRIVE } from '../../lib/save-shortcut';
 import { getSaveTargetController } from '../../lib/save-target';
 import SBFileUploaderHOC from '../../lib/sb-file-uploader-hoc.jsx';
 import { DISPLAY_MODE_DESKTOP } from '../../lib/settings/display-mode/index.js';
 import { persistDisplayMode } from '../../lib/settings/display-mode/persistence.js';
-import { messages as rubyVersionMessages, rubyVersionMap, VERSION_1 } from '../../lib/settings/ruby-version/index.js';
+import { rubyVersionMap, VERSION_1 } from '../../lib/settings/ruby-version/index.js';
 import { persistRubyVersion } from '../../lib/settings/ruby-version/persistence.js';
 import sharedMessages from '../../lib/shared-messages';
+import { showAlertWithTimeout } from '../../reducers/alerts.js';
 import { openBugReportModal } from '../../reducers/bug-report.js';
 import { openClassroomModal, openTeacherModal } from '../../reducers/classroom.js';
 import { setConnectionModalExtensionId } from '../../reducers/connection-modal.js';
@@ -34,8 +37,10 @@ import { openMeshV2StatusPopup } from '../../reducers/mesh-v2.js';
 import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../../reducers/modals.js';
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
+import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
+import { textbookSettingsMessages } from '../menu-bar/textbook-settings-items.jsx';
 import closeIcon from './icon--close.svg';
 import styles from './mobile-drawer.css';
 
@@ -237,8 +242,10 @@ const hasV2Features = (vm) => {
  *   メッシュ                         (meshV2 extension loaded 時)
  *   設定 ▾
  *     ├ 言語 ▾ (日本語 / にほんご / English)
- *     ├ ルビー ▾ (バージョン1 / バージョン2)
- *     └ クラス管理...                (classroom configured 時)
+ *     ├ 便利な機能を使ってみる (toggle)  (PC の設定のメニューと同じ・textbook layout)
+ *     ├ 表示を最初に戻す
+ *     ├ クラス管理...                (classroom configured 時)
+ *     └ ルビー ▾ (バージョン1 / バージョン2)
  *
  * createPortal で document.body 直下に出すため、`<GUI>` の overflow に
  * クリップされない。SSR 時は document が無いので null を返す。
@@ -252,6 +259,7 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onClickNew - 新しいプロジェクト
  * @param {Function} props.onSelectLocale - 言語切替
  * @param {Function} props.onChangeRubyVersion - Ruby version 切替
+ * @param {Function} props.onShowCannotSwitchToV1Alert - v1 に切りかえられない知らせを出す
  * @param {Function} props.onOpenClassroomModal - 生徒向けクラスモーダル
  * @param {Function} props.onOpenTeacherModal - 教師向けクラス管理モーダル
  * @param {Function} props.onOpenMeshModal - メッシュ接続モーダル
@@ -268,6 +276,11 @@ const hasV2Features = (vm) => {
  * @param {Function} props.onOpenWelcomeModal - ウェルカムモーダルを開く (#658)
  * @param {Function} props.onOpenLessonsLibrary - レッスン表を開く
  * @param {Function} props.onReportBug - プログラム不具合報告モーダルを開く (#731)
+ * @param {boolean} [props.handyFeatures] - 「便利な機能を使ってみる」が入か (Redux・PC と共通)
+ * @param {boolean} [props.handyFeaturesLocked] - バックパックに中身があり、切にできない・戻せないか (Redux)
+ * @param {string[]} [props.supportedLocales] - 表示を最初に戻すときに選べる言語 (Redux)
+ * @param {Function} props.onToggleHandyFeatures - 便利な機能を入・切にする
+ * @param {Function} props.onResetDisplay - 表示を最初に戻す (引数は supportedLocales)
  * @param {object} props.intl - react-intl
  * @returns {JSX.Element|null} portal 経由で body 直下にレンダリング
  */
@@ -281,6 +294,7 @@ const MobileDrawerComponent = ({
     onClickNew,
     onSelectLocale,
     onChangeRubyVersion,
+    onShowCannotSwitchToV1Alert,
     onOpenClassroomModal,
     onOpenTeacherModal,
     onOpenMeshModal,
@@ -297,6 +311,11 @@ const MobileDrawerComponent = ({
     onOpenWelcomeModal,
     onOpenLessonsLibrary,
     onReportBug,
+    handyFeatures = false,
+    handyFeaturesLocked = false,
+    supportedLocales,
+    onToggleHandyFeatures,
+    onResetDisplay,
     intl,
 }) => {
     const [expandedSet, setExpandedSet] = useState(() => new Set());
@@ -390,14 +409,14 @@ const MobileDrawerComponent = ({
                 return;
             }
             if (version === VERSION_1 && hasV2Features(vm)) {
-                // eslint-disable-next-line no-alert
-                alert(intl.formatMessage(rubyVersionMessages.cannotSwitchToV1));
+                onShowCannotSwitchToV1Alert();
+                onClose();
                 return;
             }
             onChangeRubyVersion(version);
             onClose();
         },
-        [activeRubyVersion, vm, onChangeRubyVersion, onClose, intl],
+        [activeRubyVersion, vm, onChangeRubyVersion, onShowCannotSwitchToV1Alert, onClose],
     );
 
     const handleClickClassroom = useCallback(() => {
@@ -449,6 +468,22 @@ const MobileDrawerComponent = ({
         persistDisplayMode(DISPLAY_MODE_DESKTOP);
         onClose();
     }, [onClose]);
+
+    // 「便利な機能を使ってみる」と「表示を最初に戻す」は、PC の設定のメニュー（textbook-settings-items.jsx）と
+    // 同じ判定にする: バックパックに中身があるあいだは、どちらも非活性にする（お知らせは出さない）。
+    // 押したらドロワーを閉じて、変わった画面を見せる（押せないあいだは閉じない）。
+    const handleClickHandyFeatures = useCallback(() => {
+        if (handyFeaturesLocked) return;
+        onToggleHandyFeatures(!handyFeatures);
+        onClose();
+    }, [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onClose]);
+    const handleClickResetDisplay = useCallback(() => {
+        if (handyFeaturesLocked) return;
+        onClose();
+        // eslint-disable-next-line no-alert
+        if (!window.confirm(intl.formatMessage(textbookSettingsMessages.resetConfirm))) return;
+        onResetDisplay(supportedLocales);
+    }, [handyFeaturesLocked, intl, onClose, onResetDisplay, supportedLocales]);
 
     if (typeof document === 'undefined') {
         return null;
@@ -753,6 +788,51 @@ const MobileDrawerComponent = ({
                                         </button>
                                     </li>
                                 ))}
+                            {/* 並びは PC の設定のメニューと同じ考え（生徒 → 便利な機能 → 先生 → 使っていないもの）。
+                                docs/design-system/textbook-layout.md の「設定のメニューの並び」 */}
+                            {/* 便利な機能を使ってみる（PC の設定のメニューと同じ・textbook layout） */}
+                            <li>
+                                <button
+                                    type="button"
+                                    className={classNames(styles.menuItem, styles.indented, {
+                                        [styles.toggleOn]: handyFeatures,
+                                        [styles.disabled]: handyFeaturesLocked,
+                                    })}
+                                    onClick={handleClickHandyFeatures}
+                                    data-testid="mobile-drawer-handy-features"
+                                    aria-pressed={handyFeatures}
+                                    {...(handyFeaturesLocked
+                                        ? {
+                                              'aria-disabled': true,
+                                              title: intl.formatMessage(textbookSettingsMessages.handyFeaturesLocked),
+                                          }
+                                        : {})}
+                                >
+                                    <span className={styles.localeCheck} aria-hidden="true">
+                                        {handyFeatures ? '✓' : ''}
+                                    </span>
+                                    <FormattedMessage {...textbookSettingsMessages.handyFeatures} />
+                                </button>
+                            </li>
+                            {/* 表示を最初に戻す */}
+                            <li>
+                                <button
+                                    type="button"
+                                    className={classNames(styles.menuItem, styles.indented, {
+                                        [styles.disabled]: handyFeaturesLocked,
+                                    })}
+                                    onClick={handleClickResetDisplay}
+                                    data-testid="mobile-drawer-reset-display"
+                                    {...(handyFeaturesLocked
+                                        ? {
+                                              'aria-disabled': true,
+                                              title: intl.formatMessage(textbookSettingsMessages.resetDisplayLocked),
+                                          }
+                                        : {})}
+                                >
+                                    <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
+                                </button>
+                            </li>
                             {/* ルビー */}
                             <li>
                                 {renderToggle(
@@ -781,7 +861,7 @@ const MobileDrawerComponent = ({
                                         </button>
                                     </li>
                                 ))}
-                            {/* クラス管理 */}
+                            {/* クラス管理（先生がいちばんよく使うので、PC の設定のメニューと同じくいちばん下） */}
                             {classroomEnabled && (
                                 <li>
                                     <button
@@ -879,6 +959,7 @@ MobileDrawerComponent.propTypes = {
     onClickNew: PropTypes.func.isRequired,
     onSelectLocale: PropTypes.func.isRequired,
     onChangeRubyVersion: PropTypes.func.isRequired,
+    onShowCannotSwitchToV1Alert: PropTypes.func.isRequired,
     onOpenClassroomModal: PropTypes.func.isRequired,
     onOpenTeacherModal: PropTypes.func.isRequired,
     onOpenMeshModal: PropTypes.func.isRequired,
@@ -895,6 +976,11 @@ MobileDrawerComponent.propTypes = {
     onOpenWelcomeModal: PropTypes.func.isRequired,
     onOpenLessonsLibrary: PropTypes.func.isRequired,
     onReportBug: PropTypes.func.isRequired,
+    handyFeatures: PropTypes.bool,
+    handyFeaturesLocked: PropTypes.bool,
+    supportedLocales: PropTypes.arrayOf(PropTypes.string),
+    onToggleHandyFeatures: PropTypes.func.isRequired,
+    onResetDisplay: PropTypes.func.isRequired,
     intl: intlShape.isRequired,
 };
 
@@ -903,6 +989,10 @@ const mapStateToProps = (state) => ({
     activeRubyVersion: state.scratchGui.settings.rubyVersion,
     isGoogleDriveFile: Boolean(state.scratchGui.googleDriveFile?.isGoogleDriveFile),
     vm: state.scratchGui.vm,
+    // 便利な機能の入・切と、切にできないか（PC の設定のメニューと同じ state・textbook layout）
+    handyFeatures: Boolean(state.scratchGui.textbookLayout?.handyFeatures),
+    handyFeaturesLocked: selectHandyFeaturesLocked(state),
+    supportedLocales: Object.keys(state.locales.messagesByLocale || {}),
     // 課題（レッスン付き）に参加中は、「レッスン」で課題だけの表を開く（#3311）
     ...menuLessonsProps(state),
 });
@@ -914,6 +1004,7 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(setRubyVersion(rubyVersion));
         persistRubyVersion(rubyVersion);
     },
+    onShowCannotSwitchToV1Alert: () => showAlertWithTimeout(dispatch, 'cannotSwitchToV1'),
     onOpenClassroomModal: () => dispatch(openClassroomModal()),
     onOpenTeacherModal: () => dispatch(openTeacherModal()),
     onOpenMeshModal: (extensionId) => {
@@ -925,6 +1016,9 @@ const mapDispatchToProps = (dispatch) => ({
     onOpenWelcomeModal: () => dispatch(openWelcomeModal()),
     onOpenLessonsLibrary: (target) => openMenuLessonsLibrary(dispatch, target),
     onReportBug: () => dispatch(openBugReportModal()),
+    // PC の設定のメニューと同じく、切にしたらたたんだパレットを開く
+    onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
+    onResetDisplay: (supportedLocales) => resetDisplay(dispatch, detectLocale(supportedLocales)),
 });
 
 const MobileDrawer = compose(

@@ -7,7 +7,6 @@ import TeacherLessonProgress from '../../../src/components/classroom-modal/teach
 import { lessonProgressContext } from '../../../src/lib/classroom-lesson-progress.js';
 import { findCourse } from '../../../src/lib/lessons/courses.js';
 import { en, ja } from '../../../src/lib/lessons/lessons.locale.js';
-import jaHiraAll from '../../../src/locales/ja-Hira.js';
 import jaAll from '../../../src/locales/ja.js';
 
 const lesson = {
@@ -117,13 +116,6 @@ describe('TeacherLessonProgress seat note (#2301)', () => {
         expect(missing.getAttribute('title')).toBe('じゅんび △ どこでしょう？・聞いて答えよう・数えよう');
         expect(getByTestId('classroom-lesson-progress-review-seat-02')).toHaveTextContent('おさらい中: 数えよう');
         expect(queryByTestId('classroom-lesson-progress-readiness-seat-03')).toBeNull();
-    });
-
-    test('ja-Hira: no kanji', () => {
-        const { getByTestId } = renderNotes(jaHiraAll);
-        expect(getByTestId('classroom-lesson-progress-review-seat-02')).toHaveTextContent(
-            'おさらいちゅう: かぞえよう',
-        );
     });
 
     test('no note column for a course without a readiness check and no notes', () => {

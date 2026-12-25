@@ -44,11 +44,36 @@ on:
       - 'tools/**'
       - 'docs/**'
       - 'bin/**'
+  # Production goes out only outside class hours (CLASS_HOURS, #4296, docs/adr/0011). A push to
+  # develop during class hours builds but does not deploy; this scheduled run deploys the latest
+  # develop once class hours are over, if it changes the editor. It runs all day (not at fixed
+  # times) so that a change of CLASS_HOURS needs no change here; with nothing to deploy it only
+  # compares version.json with develop and stops. GitHub drops many scheduled runs (an hourly cron
+  # ran about once in 5 to 7 hours), so it asks 4 times an hour, away from the busy minute 0.
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  # Run workflow on a branch: preview_only (the default) builds and deploys the branch preview
+  # only, even when the branch would skip it (scripts/preview-decision.mjs).
+  # Run workflow on develop with deploy_during_class_hours deploys production even in class hours;
+  # it wins over preview_only, so the urgent fix goes out without unchecking preview_only.
   workflow_dispatch:
+    inputs:
+      preview_only:
+        description: プレビューだけを作る（テストと本番のデプロイを流さない）
+        type: boolean
+        default: true
+      deploy_during_class_hours:
+        description: '授業の時間でも本番へ出す（急ぎの直しだけ。develop で起動する。プレビューだけを作るより優先する）'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: "${{ github.workflow }} @ ${{ github.head_ref || github.ref }}"
-  cancel-in-progress: true
+  # The scheduled run gets its own group so that it never cancels a deploy of a push to develop.
+  # It does not cancel an earlier scheduled run either: a production build takes longer than the
+  # interval. The next one waits, then finds that production is up to date and stops.
+  group: "${{ github.workflow }} @ ${{ github.head_ref || github.ref }}${{ github.event_name == 'schedule' && ' (schedule)' || '' }}"
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: write # publish a GitHub release
@@ -59,6 +84,7 @@ jobs:
   lint:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -75,11 +101,12 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
       - name: Lint
-        run: npm run lint
+        run: node scripts/ci-annotate-failure.mjs --title lint -- npm run lint
 
   unit-test-vm:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -98,11 +125,12 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
       - name: Run scratch-vm Unit Tests
-        run: npm run test:unit --workspace=packages/scratch-vm
+        run: node scripts/ci-annotate-failure.mjs --title 'scratch-vm unit tests' -- npm run test:unit --workspace=packages/scratch-vm
 
   unit-test-ja-notation:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -118,11 +146,12 @@ jobs:
         uses: ./.github/actions/install-dependencies
       # ja-notation は依存なしの ESM なので、ほかのパッケージのビルドは要らない
       - name: Run ja-notation Unit Tests
-        run: npm run test:unit --workspace=packages/ja-notation
+        run: node scripts/ci-annotate-failure.mjs --title 'ja-notation unit tests' -- npm run test:unit --workspace=packages/ja-notation
 
   unit-test-gui:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -187,6 +216,7 @@ jobs:
   integration-test-vm:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -246,7 +276,7 @@ jobs:
 
           echo "Shard ${{ matrix.shard }}/$total files: running $(echo "$selected" | wc -l) files"
           echo "$selected"
-          echo "$selected" | xargs npx tap
+          echo "$selected" | xargs node ../../scripts/ci-annotate-failure.mjs --title 'scratch-vm integration tests' -- npx tap
       - name: Store Test Results
         if: always() # Even if tests fail
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -257,6 +287,7 @@ jobs:
   integration-test-gui:
     runs-on: ubuntu-26.04
     if: |
+      !inputs.preview_only &&
       (!(
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/master' ||
@@ -355,8 +386,99 @@ jobs:
       - name: Build dependency packages
         uses: ./.github/actions/build-dependency-packages
 
+  # The scheduled run (#4296): build and deploy develop only when it is outside class hours and
+  # develop has editor changes that production does not have yet (production's version.json
+  # names the commit it was built from).
+  release-gate:
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'schedule'
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      - id: gate
+        name: Decide whether production is behind develop
+        env:
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          SITE_URL: https://smalruby.app
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # 判定できないときは、出す側に倒さずに失敗で終える。理由をログと要約に出す（くり返して
+          # 落ちても、授業の時間の push の要約は「定期実行で出す」と書くので、黙って止まると気づけない・#4545）。
+          stop() {
+            why="定期実行の判定を止めた。$1。本番は develop より古いままかもしれない。"
+            echo "::error::${why}"
+            printf '### 本番へ出す時間（定期実行）\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          if ! node --test scripts/release-gate.test.mjs > "${RUNNER_TEMP}/release-gate-test.log" 2>&1; then
+            grep -E '^(not ok|✖)' "${RUNNER_TEMP}/release-gate-test.log" || true
+            tail -n 80 "${RUNNER_TEMP}/release-gate-test.log"
+            stop "scripts/release-gate.test.mjs が落ちた（落ちたテストは上のログ）"
+          fi
+          window="$(node scripts/release-gate.mjs --window)" || stop "scripts/release-gate.mjs --window が失敗した"
+          # 空の出力では jq が何も出さずに 0 で終わるので、値が true / false のときだけ先へ進む（#4574）
+          class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
+            <<< "${window}")" || class_hours=""
+          case "${class_hours}" in
+            true | false) ;;
+            *) stop "scripts/release-gate.mjs --window の出力（classHours）を読めなかった" ;;
+          esac
+          build=false
+          if [ "${class_hours}" = true ]; then
+            why="授業の時間（$(jq -r .classHoursSetting <<< "${window}")）なので、何もしない"
+          else
+            prod="$(curl -fsS --max-time 30 "${SITE_URL}/version.json?t=$(date +%s)" | jq -r '.commitId // ""')" || prod=""
+            if [ -z "${prod}" ]; then
+              build=true
+              why="本番の version.json を読めないので、develop の最新（${HEAD_SHA:0:10}）を出す"
+            elif [ "${prod}" = "${HEAD_SHA}" ]; then
+              why="本番は develop の最新（${HEAD_SHA:0:10}）と同じ"
+            elif ! git cat-file -e "${prod}^{commit}" 2>/dev/null; then
+              build=true
+              why="本番の commit（${prod:0:10}）が見つからないので、develop の最新（${HEAD_SHA:0:10}）を出す"
+            else
+              # 名前を変えたファイルは前のパスも本番に効く（消えた側）。release-gate.yml の previous_filename と同じ。
+              files="$(git diff --name-only --no-renames "${prod}" "${HEAD_SHA}")"
+              if [ -z "${files}" ]; then
+                why="本番（${prod:0:10}）と develop の最新に、ファイルの違いがない"
+              elif ! category="$(printf '%s\n' "${files}" | node scripts/release-gate.mjs \
+                | jq -r '.category | if type == "string" then . else error("no category") end')"; then
+                stop "本番（${prod:0:10}）のあとの変更を scripts/release-gate.mjs で分けられなかった"
+              elif [ "${category}" = C ]; then
+                build=true
+                why="本番（${prod:0:10}）のあとに、エディタが変わる変更がある。授業の時間の外なので、develop の最新（${HEAD_SHA:0:10}）を出す"
+              else
+                why="本番（${prod:0:10}）のあとの変更は、エディタを変えないものだけ"
+              fi
+            fi
+          fi
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "${why}"
+          printf '### 本番へ出す時間（定期実行）\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
+
   build-and-deploy:
     runs-on: ubuntu-26.04
+    needs: release-gate
+    # release-gate runs only on the scheduled run; otherwise it is skipped and this job runs as before.
+    # A manual run with preview_only skips it, unless deploy_during_class_hours asks for production.
+    if: >-
+      !cancelled() &&
+      (!inputs.preview_only || inputs.deploy_during_class_hours) &&
+      (needs.release-gate.result == 'skipped' || needs.release-gate.outputs.build == 'true')
+    # One production deploy at a time (a push and the scheduled run may both reach here).
+    concurrency:
+      group: ${{ github.ref == 'refs/heads/develop' && 'production-site-deploy' || format('build-and-deploy-{0}', github.run_id) }}
+      cancel-in-progress: false
     # Job-level permissions replace the workflow-level ones, so restate them and add
     # id-token for the S3 + CloudFront deploy (AssumeRole with GitHub OIDC, #2002).
     permissions:
@@ -417,6 +539,12 @@ jobs:
           MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
           MAX_USER_MESSAGE_LENGTH: ${{ vars.MAX_USER_MESSAGE_LENGTH }}
           MIN_USER_MESSAGE_LENGTH: ${{ vars.MIN_USER_MESSAGE_LENGTH }}
+          # Class hours (#4192): when the editor holds the welcome and update balloons.
+          # Empty (no Variable) means the default `mon-fri 08:00-17:00` JST.
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          # Japanese tab lock (#4405): minutes the Japanese tab stays locked after a block
+          # that cannot be written in Japanese. Empty (no Variable) means the default 35.
+          JAPANESE_TAB_LOCK_MINUTES: ${{ vars.JAPANESE_TAB_LOCK_MINUTES }}
           GTM_ID: ${{ github.ref == 'refs/heads/develop' && secrets.GTM_ID || '' }}
           GTM_ENV_AUTH: ${{ github.ref == 'refs/heads/develop' && secrets.GTM_ENV_AUTH || '' }}
           # Admin SPA (packages/admin — EPIC #1073). Register these in
@@ -426,7 +554,7 @@ jobs:
         # `npm run build` of the other workspaces, in the order of package.json (the dependency
         # packages above are left out).
         run: >-
-          npm run build $(node -p "require('./package.json').workspaces
+          node scripts/ci-annotate-failure.mjs --title build -- npm run build $(node -p "require('./package.json').workspaces
           .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
           .map(w => '--workspace=' + w).join(' ')")
       # version.json and the <meta> tags of index.html get the build id, a hash of the build's
@@ -448,11 +576,51 @@ jobs:
         with:
           name: dist-output
           path: packages/scratch-gui/dist
+      # Production goes out only outside class hours (#4296, docs/adr/0011). Decided here, just
+      # before the upload, so that the time of the deploy counts (not the time of the merge). In
+      # class hours the build is kept as an artifact and the scheduled run deploys develop later.
+      - name: Check the class hours
+        id: window
+        if: github.ref == 'refs/heads/develop'
+        env:
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_during_class_hours }}
+        run: |
+          set -euo pipefail
+          # 読めない値で「授業の時間の外」に倒さない（出さずに失敗で終える・#4545）
+          # 空の出力では jq が何も出さずに 0 で終わるので、値が true / false のときだけ先へ進む（#4574）
+          if ! window="$(node scripts/release-gate.mjs --window)"; then
+            echo "::error::scripts/release-gate.mjs --window が失敗したので、本番へ出さなかった。"
+            exit 1
+          fi
+          class_hours="$(jq -r '.classHours | if type == "boolean" then tostring else error("no classHours") end' \
+            <<< "${window}")" || class_hours=""
+          case "${class_hours}" in
+            true | false) ;;
+            *)
+              echo "::error::scripts/release-gate.mjs --window の出力（classHours）を読めなかったので、本番へ出さなかった。"
+              exit 1
+              ;;
+          esac
+          setting="$(jq -r .classHoursSetting <<< "${window}")"
+          deploy=true
+          if [ "${class_hours}" != true ]; then
+            why="授業の時間（${setting}）の外なので、本番へ出す。"
+          elif [ "${FORCE}" = true ]; then
+            why="授業の時間（${setting}）だが、手動の起動（deploy_during_class_hours）なので本番へ出す。"
+            echo "::warning::${why}"
+          else
+            deploy=false
+            why="マージしたが、まだ出していない。授業の時間（${setting}）なので本番へ出さなかった。$(jq -r .opensAtLocal <<< "${window}") すぎの定期実行で develop の最新を出す。"
+            echo "::notice::${why}"
+          fi
+          echo "deploy=${deploy}" >> "$GITHUB_OUTPUT"
+          printf '### 本番へ出す時間\n\n%s\n' "${why}" >> "$GITHUB_STEP_SUMMARY"
       # smalruby.app is served from S3 + CloudFront (EPIC #1931). The GitHub Pages deploy was
       # removed once CloudFront had served it for two weeks (#2010, docs/hosting/README.md).
       - name: Check the S3 site settings
         id: site
-        if: github.ref == 'refs/heads/develop'
+        if: github.ref == 'refs/heads/develop' && steps.window.outputs.deploy == 'true'
         env:
           SITE_DEPLOY_ROLE_ARN: ${{ vars.SITE_DEPLOY_ROLE_ARN }}
           SITE_BUCKET_NAME: ${{ vars.SITE_BUCKET_NAME }}
@@ -601,6 +769,7 @@ jobs:
     runs-on: ubuntu-26.04
     # Fork PRs get neither the secrets nor an OIDC token.
     if: |
+      github.event_name != 'schedule' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (!(
         github.ref == 'refs/heads/master' ||
@@ -625,14 +794,46 @@ jobs:
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
+      # Whether this run deploys the preview (scripts/preview-decision.mjs; the rest of the CI still
+      # runs): `[skip preview]` in the message of the commit that started the run skips it, and so
+      # does a pull request whose files cannot change the editor build. A push has the message in
+      # the event; a pull_request event only has the head sha, so the message and the files are
+      # read from the API with the job's token. A skipped preview stays at its last deployed
+      # commit; Run workflow (preview_only) on the branch deploys it anyway.
       - name: Check the preview settings
         id: check
         env:
           ROLE_ARN: ${{ vars.PREVIEW_DEPLOY_ROLE_ARN }}
           BUCKET: ${{ vars.PREVIEW_BUCKET_NAME }}
           DISTRIBUTION_ID: ${{ vars.PREVIEW_DISTRIBUTION_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_MESSAGE: ${{ github.event.head_commit.message }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          node --test scripts/preview-decision.test.mjs
+          work="$(mktemp -d)"
+          printf '%s' "${PUSH_MESSAGE}" > "${work}/message.txt"
+          files_arg=()
+          if [ "${EVENT_NAME}" = pull_request ]; then
+            # When a read fails, leave it out: the decision then deploys (the safe side).
+            gh api "repos/${REPO}/commits/${PR_HEAD_SHA}" --jq .commit.message > "${work}/message.txt" || : > "${work}/message.txt"
+            if gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "${work}/files.txt"; then
+              files_arg=(--files-file "${work}/files.txt")
+            fi
+          fi
+          decision="$(node scripts/preview-decision.mjs --event "${EVENT_NAME}" \
+            --message-file "${work}/message.txt" "${files_arg[@]}" 2> "${work}/reason.txt")"
+          if ! grep -qx 'deploy=true' <<< "${decision}"; then
+            echo "::notice::$(cat "${work}/reason.txt")"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat "${work}/reason.txt"
           missing=()
           [ -n "${ROLE_ARN}" ] || missing+=(PREVIEW_DEPLOY_ROLE_ARN)
           [ -n "${BUCKET}" ] || missing+=(PREVIEW_BUCKET_NAME)
@@ -727,9 +928,15 @@ jobs:
           MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
           MAX_USER_MESSAGE_LENGTH: ${{ vars.MAX_USER_MESSAGE_LENGTH }}
           MIN_USER_MESSAGE_LENGTH: ${{ vars.MIN_USER_MESSAGE_LENGTH }}
+          # Class hours (#4192): when the editor holds the welcome and update balloons.
+          # Empty (no Variable) means the default `mon-fri 08:00-17:00` JST.
+          CLASS_HOURS: ${{ vars.CLASS_HOURS }}
+          # Japanese tab lock (#4405): minutes the Japanese tab stays locked after a block
+          # that cannot be written in Japanese. Empty (no Variable) means the default 35.
+          JAPANESE_TAB_LOCK_MINUTES: ${{ vars.JAPANESE_TAB_LOCK_MINUTES }}
           GTM_ID: ''
           GTM_ENV_AUTH: ''
-        run: npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui
+        run: node scripts/ci-annotate-failure.mjs --title 'build (stg)' -- bash -c 'npm run clean --workspace=packages/scratch-gui && npm run build:dev --workspace=packages/scratch-gui'
       # The build uses relative paths, and postbuild.mjs makes the fetch-worker paths absolute
       # for the subdirectory.
       - name: Fix the worker paths for /<slug>/
@@ -738,7 +945,7 @@ jobs:
           PUBLIC_PATH: /${{ steps.slug.outputs.slug }}/
         run: |
           cd packages/scratch-gui && npm exec node ./scripts/postbuild.mjs
-          cd ../.. && node scripts/build-id.mjs --commit "${{ github.sha }}" packages/scratch-gui/build
+          cd ../.. && node scripts/build-id.mjs --commit "${{ github.event.pull_request.head.sha || github.sha }}" packages/scratch-gui/build
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: steps.check.outputs.enabled == 'true'
         with:
@@ -761,44 +968,66 @@ jobs:
           SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -euo pipefail
+          node --test scripts/preview-upload-plan.test.mjs
           # The build has many small files (static/, chunks/), so the upload waits on requests
-          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
-          # which keeps LastModified fresh for prune-old-assets.mjs.
+          # more than on bandwidth: send more at once than the default 10.
           aws configure set default.s3.max_concurrent_requests 50
+          # The multipart sizes preview-upload-plan.mjs assumes when it computes the ETag of a file.
+          aws configure set default.s3.multipart_threshold 8MB
+          aws configure set default.s3.multipart_chunksize 8MB
           build=packages/scratch-gui/build
           dest="s3://${BUCKET}/${SLUG}/"
-          # Split the build by cache lifetime with the same rules as production
-          # (scripts/cache-policy.mjs, docs/hosting/README.md "キャッシュ"). Long-lived files go up
-          # first, then the pre-compressed gui.js.br / .gz (explicit Content-Type /
-          # Content-Encoding, the Cache-Control of gui.js), then index.html and the other entries.
+          work="$(mktemp -d)"
+          # What is there now (with the ETag) and the history of the last deploy (none the first time).
+          aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "${SLUG}/" --output json \
+            --query '{Contents: Contents[].{Key: Key, LastModified: LastModified, ETag: ETag}}' > "${work}/listing.json"
+          # The deploy role cannot read objects (s3:GetObject), so the history is read through the
+          # preview itself. It is uploaded with no-store, so CloudFront does not keep it. When it
+          # cannot be read, every file is uploaded once (the safe side).
+          if ! curl -fsS --max-time 30 -o "${work}/history.json" \
+            "https://preview.smalruby.app/${SLUG}/.deploy-history.json"; then
+            : > "${work}/history.json"
+          fi
+          # Upload only the files S3 does not have with the same content (scripts/preview-upload-plan.mjs).
+          # Every file when the upload rules (Cache-Control) changed since the last deploy.
+          node scripts/preview-upload-plan.mjs plan --src "${build}" --listing "${work}/listing.json" \
+            --prefix "${SLUG}/" --history "${work}/history.json" --out "${work}/upload.txt"
+          # Split the files to upload by cache lifetime (scripts/cache-policy.mjs, the preview table:
+          # docs/hosting/README.md "キャッシュ"). Long-lived files go up first, then the pre-compressed
+          # gui.js.br / .gz (explicit Content-Type / Content-Encoding, the Cache-Control of gui.js),
+          # then index.html and the other entries. The preview is not invalidated: the files whose
+          # names do not change have s-maxage=60, so CloudFront fetches them again within a minute.
           split="$(mktemp -d)"
           # Not a process substitution: set -e must stop the deploy when the split fails.
-          listing="$(node scripts/cache-policy.mjs split "${build}" "${split}")"
+          listing="$(node scripts/cache-policy.mjs split "${build}" "${split}" --target preview --only "${work}/upload.txt")"
           while IFS=$'\t' read -r cls cache; do
             if [ "${cls}" = revalidate ]; then
               for f in "${build}"/gui*.js.br "${build}"/gui*.js.gz; do
                 [ -e "${f}" ] || continue
                 name="$(basename "${f}")"
+                grep -qxF "${name}" "${work}/upload.txt" || continue
                 case "${name}" in
                   *.br) enc=br ;;
                   *) enc=gzip ;;
                 esac
                 # An assignment, so set -e stops here if the script fails (not an empty header).
-                gui_cache="$(node scripts/cache-policy.mjs header "${name}")"
+                gui_cache="$(node scripts/cache-policy.mjs header "${name}" --target preview)"
                 aws s3 cp "${f}" "${dest}${name}" --only-show-errors \
                   --content-type 'text/javascript' --content-encoding "${enc}" --cache-control "${gui_cache}"
               done
             fi
-            aws s3 sync "${split}/${cls}" "${dest}" --only-show-errors --cache-control "${cache}"
+            # cp, not sync: the split holds only the files to upload, and sync would list the prefix again.
+            aws s3 cp "${split}/${cls}" "${dest}" --recursive --only-show-errors --cache-control "${cache}"
           done <<< "${listing}"
           # Remove what the new build no longer has, with the same rule as production: files of
-          # older builds whose names change with each build stay for 14 days (#2514).
-          prune_listing="$(mktemp)"
+          # older builds whose names change with each build stay for 14 days (#2514). The files
+          # were not all uploaded again, so the prune reads when each was last part of a build from
+          # the history, and writes the new history.
           batches="$(mktemp -d)"
-          aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "${SLUG}/" --output json \
-            --query '{Contents: Contents[].{Key: Key, LastModified: LastModified}}' > "${prune_listing}"
-          node scripts/prune-old-assets.mjs --src "${build}" --listing "${prune_listing}" \
-            --batch-dir "${batches}" --prefix "${SLUG}/"
+          node scripts/prune-old-assets.mjs --src "${build}" --listing "${work}/listing.json" \
+            --batch-dir "${batches}" --prefix "${SLUG}/" \
+            --history "${work}/history.json" --history-out "${work}/history-next.json" \
+            --fingerprint "$(node scripts/preview-upload-plan.mjs fingerprint)"
           for f in "${batches}"/delete-*.json; do
             [ -e "${f}" ] || continue
             errors="$(aws s3api delete-objects --bucket "${BUCKET}" --delete "file://${f}" \
@@ -807,6 +1036,10 @@ jobs:
               echo "::warning::could not remove: ${errors}"
             fi
           done
+          # Last: a deploy stopped before this point leaves the old history, and the next one
+          # compares the ETags again.
+          aws s3 cp "${work}/history-next.json" "${dest}.deploy-history.json" --only-show-errors \
+            --content-type 'application/json' --cache-control 'no-store'
       # Microsoft login returns to window.location.origin + '/auth-redirect.html', i.e. the
       # bucket root, which every preview shares. Only develop writes it, so a branch cannot
       # break the login of the other previews.
@@ -820,20 +1053,10 @@ jobs:
             aws s3 cp "packages/scratch-gui/build/${f}" "s3://${BUCKET}/${f}" --only-show-errors \
               --cache-control 'max-age=0, s-maxage=60'
           done
-      - name: Invalidate /<slug>/*
-        if: steps.check.outputs.enabled == 'true'
-        env:
-          DISTRIBUTION_ID: ${{ vars.PREVIEW_DISTRIBUTION_ID }}
-          SLUG: ${{ steps.slug.outputs.slug }}
-          IS_DEVELOP: ${{ github.ref == 'refs/heads/develop' }}
-        run: |
-          set -euo pipefail
-          paths=("/${SLUG}/*" "/${SLUG}")
-          if [ "${IS_DEVELOP}" = "true" ]; then
-            paths+=("/auth-redirect.html" "/auth-redirect.js")
-          fi
-          aws cloudfront create-invalidation --distribution-id "${DISTRIBUTION_ID}" \
-            --paths "${paths[@]}" --query 'Invalidation.Id' --output text
+      # No CloudFront invalidation for the preview: an invalidation path costs money past the free
+      # 1,000 a month, and every CI run made two (more on develop). The files whose names do not
+      # change are uploaded with s-maxage=60 (scripts/cache-policy.mjs PREVIEW_CACHE_CONTROL,
+      # auth-redirect.* above), so a deploy reaches the preview within about a minute.
       - name: Comment preview URL on PR (once only)
         if: steps.check.outputs.enabled == 'true' && github.event_name == 'pull_request'
         env:

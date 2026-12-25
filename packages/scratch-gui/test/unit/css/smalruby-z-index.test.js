@@ -94,6 +94,7 @@ describe('smalruby-z-index.css', () => {
             'mobile-drawer',
             'mobile-react-modal-overlay',
             'mobile-modal-overlay',
+            'mobile-alerts',
             'google-picker-backdrop',
             'google-picker',
         ]);
@@ -138,6 +139,13 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
     test('the modal overlay is lifted on a phone', () => {
         expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='modal_modal-overlay']")).toEqual({
             value: z('mobile-modal-overlay'),
+            important: true,
+        });
+    });
+
+    test('the alerts are above the modal overlay on a phone (#3120)', () => {
+        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='gui_alerts-container']")).toEqual({
+            value: z('mobile-alerts'),
             important: true,
         });
     });

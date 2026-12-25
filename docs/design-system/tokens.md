@@ -117,7 +117,7 @@
 - **モーダルや幕の重なりを上げるときは、その上に出るもの（Google Picker・アラート・トースト）を表で確かめる。**
   スマホのモーダルの幕を 10000 に上げたとき、Google Picker（既定でおよそ 1001）がその下に隠れてフォルダを選べなくなった。
 - 上流のファイルの元の直書き（`debug-modal.css` の 510・`oldtimey-mode.css` の 500）はそのままにする。上流のファイルに Smalruby が
-  足した行は、マーカーの中でトークンを使う（`menu-bar.css` の新しい版の知らせ）。
+  足した行は、マーカーの中でトークンを使う。
 
 ### PC の画面の層（下から上）
 
@@ -138,7 +138,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-tooltip` | `490` | 吹き出し・ヒントの吹き出し（上流） | |
 | `$z-index-menu-bar` | `491` | メニューバー・課題バー（上流） | |
 | `$z-index-lesson-readiness-offer` | `495` | 「先にじゅんびチェックをする？」 | 自動で出るヒントに隠れないよう吹き出しと課題バーの上、モーダルの下 |
-| `$z-index-menu-bar-balloon` | `500`（= `$z-index-loader`） | メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム・「提出しよう」） | メニューバーの上、モーダルの下 |
+| `$z-index-menu-bar-balloon` | `500`（= `$z-index-loader`） | メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ | メニューバーの上、モーダルの下 |
 | `$z-index-modal-overlay` / `$z-index-modal` | `501` / `510` | モーダルの幕・モーダル（上流） | デバッグのモーダルの幕も 510（上流の直書き） |
 | `$z-index-alerts` | `520` | アラート（スモウルビーで 490 から上げた） | セッション切れをモーダルの上に出す |
 | `$z-index-toast` | `600` | トースト（操作の結果の知らせ・先生の退室依頼） | モーダルとアラートの上 |
@@ -171,6 +171,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
+| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ上流の 520 から上げる） | PC と同じく、モーダルの上に出す。Google Picker の下 |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
 

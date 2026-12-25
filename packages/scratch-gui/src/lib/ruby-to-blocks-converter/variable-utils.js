@@ -256,7 +256,7 @@ const VariableUtils = {
      */
     _listOfParameter(name, index) {
         const analysis = this._context.analysis;
-        const definition = analysis && analysis.procedures.definitions.find((d) => d.name === name && !d.onSelf);
+        const definition = analysis && analysis.procedures.definitions.find((d) => d.name === name);
         if (!definition || index >= definition.requireds.length) return null;
         const originalName = this._toSnakeCaseLowercase(definition.requireds[index]);
         const scopeIndex = this._scopeIndexOfDef(definition.node);
@@ -700,9 +700,17 @@ const VariableUtils = {
         const uses = analysis.variables.uses;
         if (variable.scope === 'global') return uses[`$${variable.name}`] || null;
         if (variable.scope === 'instance') return uses[`@${variable.name}`] || null;
-        const name = variable.originalName || variable.name;
-        const units = analysis.locals;
-        const unit = this._context.currentLocalUnit || 0;
+        return this._localUsesOf(variable.originalName || variable.name, this._context.currentLocalUnit || 0);
+    },
+
+    /**
+     * How the code uses a local in a unit of locals (see `_variableUsesOf`).
+     * @param {string} name - The name of the local.
+     * @param {number} unit - The unit where the local is read.
+     * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
+     */
+    _localUsesOf(name, unit) {
+        const units = this._variableAnalysis().locals;
         if (units.groups[unit] !== 0 || (unit !== 0 && units.splitNames.includes(name))) {
             return units.uses[unit][name] || null;
         }

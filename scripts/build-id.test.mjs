@@ -150,3 +150,20 @@ test('parseArgs reads --commit and the directories', () => {
     assert.throws(() => parseArgs(['node', 'build-id.mjs', '--commit', 'abc']), /directory/);
     assert.throws(() => parseArgs(['node', 'build-id.mjs', '--commit']), /--commit/);
 });
+
+test('stampBuild writes the meta into the English page (en/index.html) too, and leaves it out of the id', async () => {
+    const withEn = {...SAMPLE, 'en/index.html': INDEX};
+    const dir = await makeBuild(withEn);
+    const fresh = await makeBuild(withEn);
+    try {
+        const buildId = await stampBuild(dir, {commitId: 'abc1234'});
+        const html = await readFile(path.join(dir, 'en/index.html'), 'utf8');
+        assert.match(html, new RegExp(`<meta name="${BUILD_ID_META}" content="${buildId}">`));
+        assert.match(html, new RegExp(`<meta name="${COMMIT_ID_META}" content="abc1234">`));
+        // The meta of the English page do not change the id: stamped and fresh give the same one.
+        assert.equal(await computeBuildId(dir), await computeBuildId(fresh));
+    } finally {
+        await rm(dir, {recursive: true, force: true});
+        await rm(fresh, {recursive: true, force: true});
+    }
+});

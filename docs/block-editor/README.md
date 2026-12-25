@@ -1,7 +1,7 @@
 # ブロックエディタ
 
 > **🔧 upstream 改良** — upstream にあるが Smalruby で機能を改良・拡張している
-> **改良点**: ① Ruby 対応ブロックを定義 (`define-ruby-blocks.js`)。② スタックブロックのジェスチャー復旧 (`blocks-gesture-recovery.js`)。③ ブロックスクリーンショット (`blocks-screenshot.js`)。④ ブロックパレット表示の Smalruby 独自トグル (palette-toggle)。⑤ ブロック表示モーダル (block-display-modal) で表示モードを切替可能。
+> **改良点**: ① Ruby 対応ブロックを定義 (`define-ruby-blocks.js`)。② スタックブロックのジェスチャー復旧 (`blocks-gesture-recovery.js`)。③ ブロックスクリーンショット (`blocks-screenshot.js`)。④ ブロックパレット表示の Smalruby 独自トグル (palette-toggle。PC の画面では設定の「便利な機能を使ってみる」が入のときだけ出る。[教科書の画面を崩さない](../design-system/textbook-layout.md))。⑤ ブロック表示モーダル (block-display-modal) で表示モードを切替可能。
 
 ## 概要
 

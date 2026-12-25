@@ -70,6 +70,12 @@
     /* Overrides for react-tabs styling */
     margin: 0 !important;
     border-bottom: 0 !important;
+
+    /* === Smalruby: Start of Japanese tab stacking === */
+    /* The tabs are stacked in the tab list, so the Japanese tab can go under the Ruby tab with a
+       negative z-index and still be pressed (language-tabs.css) */
+    isolation: isolate;
+    /* === Smalruby: End of Japanese tab stacking === */
 }
 
 /* === Smalruby: Start of Ruby tab list container === */
@@ -79,35 +85,29 @@
     align-items: flex-end;
     height: $stage-menu-height;
 }
+
+/* The five tabs are wider than the 250px of upstream. The list is as wide as its tabs, so what comes
+   after it starts after the last tab (the notice of a new version). */
+.tab-list-container .tab-list {
+    width: max-content;
+    min-width: 250px;
+}
+
+/* iPad portrait: the tabs fill the narrow editor column. Do not let them widen it (it pushes the stage) */
+@media (max-width: 1023px) {
+    .tab-list-container .tab-list {
+        width: 250px;
+    }
+}
 /* === Smalruby: End of Ruby tab list container === */
 
 /* === Smalruby: Start of legal links === */
-/* privacy policy / feedback / bug report links on the right of the tabs */
+/* the bug report link on the right of the tabs (Ruby and Japanese tabs only).
+   The privacy policy and feedback are in the "?" menu (docs/design-system/textbook-layout.md). */
 .legal-links {
     margin-left: auto;
     display: flex;
     align-items: flex-end;
-}
-
-.privacy-link {
-    padding: 0 0.5rem 0.25rem;
-    font-size: 0.65rem;
-    color: $text-primary-transparent;
-    text-decoration: none;
-    white-space: nowrap;
-    align-self: flex-end;
-}
-
-.privacy-link:hover {
-    color: $text-primary;
-    text-decoration: underline;
-}
-
-.link-separator {
-    padding: 0 0 0.25rem;
-    font-size: 0.65rem;
-    color: $text-primary-transparent;
-    align-self: flex-end;
 }
 
 .feedback-link {
@@ -125,8 +125,14 @@
 }
 
 @media (max-width: 743px) {
-    .feedback-link,
-    .link-separator {
+    .feedback-link {
+        display: none;
+    }
+}
+/* There is no room for both on a narrow screen: the notice of a new version comes first while it is
+   shown. The bug report can be opened from the "?" menu too. */
+@media (max-width: 1439px) {
+    :global(#update-notification-slot):not(:empty) + .legal-links {
         display: none;
     }
 }
@@ -135,15 +141,11 @@
 /* === Smalruby: Start of iPad portrait legal links cleanup === */
 /*
     iPad mini / iPad portrait (744〜1023px) ではタブ列が狭く、
-    legal-links がタブ列に重なってプライバシーポリシーの先頭文字が
-    隠れる。すべてのリンク (privacy + separator + feedback) を非表示
-    にして整理する。これらは iPad landscape (1024+) や PC では引き続き
-    表示される。プライバシーポリシーは smalruby.app のフッターからも
-    アクセス可能。
+    legal-links がタブ列に重なる。コードの上のリンク（いまは「不具合を報告」
+    だけ）を非表示にして整理する。iPad landscape (1024+) や PC では引き続き
+    表示される。不具合の報告は「?」のメニューの「不具合を報告」からも開ける。
 */
 @media (min-width: 744px) and (max-width: 1023px) {
-    .privacy-link,
-    .link-separator,
     .feedback-link {
         display: none;
     }
@@ -388,8 +390,11 @@ body .alerts-container {
     レッスンモードの課題バー（components/lesson-task-bar/。1 行・2.5rem 固定）は、メニューバーと本体の
     あいだに画面の幅いっぱいで出す。本体（エディタの列 + ステージの列）はその高さの分だけ縮める。
     上の narrow-height（メニューバー 2.5rem）より後ろに置いて上書きする。
+    --lesson-task-bar-height は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ
+    （update-notification.css。課題バーの「ヒント」などをふさがないように）。
 */
 .body-wrapper-with-lesson-task-bar {
+    --lesson-task-bar-height: 2.5rem;
     height: calc(100% - $menu-bar-height - 2.5rem);
 }
 

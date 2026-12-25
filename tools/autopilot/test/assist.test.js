@@ -13,7 +13,7 @@ const {
 } = require('../src/phases');
 const { createAnswerStore, recordHitlQuestions, answerOnce } = require('../src/monitor-answers');
 const { inboxModel, inboxAskCount, INBOX_CLIENT_FNS } = require('../src/monitor-inbox');
-const { assistHandoffText, assistSummary, ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
+const { assistHandoffText, assistSummary, hostHandoffText, ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
 const { resolveRunOutcome, HITL_KINDS, EPIC_CHILD_ALLOWED_HITL } = require('../src/epic-flow');
 const { VALID_HITL_KINDS } = require('../src/contract');
 
@@ -180,4 +180,113 @@ test('ASSIST_CLIENT_FNS can be embedded (no outer references)', () => {
     // eslint-disable-next-line no-new-func
     const fns = new Function(`${ASSIST_CLIENT_FNS.map((f) => f.toString()).join('\n')}; return { assistHandoffText, assistSummary };`)();
     assert.match(fns.assistHandoffText({ issue: 1, title: 't', assist: SESSION }), /#1 t/);
+});
+
+// ---- ホストの Claude に頼む（kind:"host"・#4239） ----
+
+const SHA = 'a'.repeat(64);
+const HOST = {
+    kind: 'host', what: 'Search Console の月次の数字を読んでほしい', estimateMin: 10,
+    instructions: 'notes/host-handoff/0123456789abcdef/INSTRUCTIONS.md', sha256: SHA,
+    aheadDone: '測る項目の一覧を作った',
+};
+
+test('validateResult: assist kind=host needs the instructions path and sha256', () => {
+    assert.deepEqual(validateResult({ ...base, assist: HOST }), { ok: true, errors: [] });
+    const bad = (a) => validateResult({ ...base, assist: { ...HOST, ...a } }).ok;
+    assert.equal(bad({ sha256: undefined }), false);
+    assert.equal(bad({ sha256: 'A'.repeat(64) }), false); // 小文字の 16 進だけ
+    assert.equal(bad({ sha256: 'a'.repeat(63) }), false);
+    assert.equal(bad({ instructions: undefined }), false);
+    assert.equal(bad({ instructions: 'notes/host-handoff/short/INSTRUCTIONS.md' }), false); // 推測できない名前（16 進 16 字以上）
+    assert.equal(bad({ instructions: 'notes/host-handoff/0123456789abcdef/../x/INSTRUCTIONS.md' }), false);
+    assert.equal(bad({ instructions: '/app/notes/host-handoff/0123456789abcdef/INSTRUCTIONS.md' }), false);
+    assert.equal(bad({ instructions: 'notes/host-handoff/0123456789abcdef/RESULT.md' }), false);
+    // host でない頼みには書けない
+    assert.equal(validateResult({ ...base, assist: { ...HUMAN, sha256: SHA } }).ok, false);
+    assert.equal(validateResult({ ...base, assist: { ...SESSION, instructions: HOST.instructions } }).ok, false);
+});
+
+test('assistToQuestions: a host request is finished when the host Claude wrote RESULT.md', () => {
+    const [q] = assistToQuestions(HOST);
+    assert.deepEqual(q.options.map((o) => o.key), ['done']);
+    assert.match(q.options[0].label, /ホスト/);
+    assert.equal(q.recommended, undefined);
+});
+
+test('renderMonitorQuestionsComment: a host request shows what, why, the instructions path and sha256', () => {
+    const body = renderMonitorQuestionsComment(4239, 1, assistToQuestions(HOST), { phase: 'implement', reason: 'GA4 はホストでしか読めない', assist: HOST });
+    assert.ok(body.startsWith('<!-- autopilot-monitor-questions issue=4239 round=1 -->'));
+    assert.match(body, /🖥 autopilot からホストへの頼み/);
+    assert.match(body, /頼み: Search Console/);
+    assert.match(body, /理由: GA4 はホストでしか読めない/);
+    assert.match(body, /path\/to\/smalruby3-editor\/notes\/host-handoff\/0123456789abcdef\/INSTRUCTIONS\.md/);
+    assert.match(body, new RegExp(`sha256: \`${SHA}\``));
+    assert.match(body, /全文/); // 指示書の全文を人間に見せる（q2 の b）
+    assert.match(body, /RESULT\.md/);
+});
+
+test('renderMonitorAnswersForPrompt: after the host request, the worker reads RESULT.md, checks it and removes the directory', () => {
+    const entry = { round: 1, phase: 'implement', assist: HOST, questions: assistToQuestions(HOST),
+        records: [{ q: 'assist', key: 'done', label: 'x', note: null }] };
+    const md = renderMonitorAnswersForPrompt(4239, entry);
+    assert.match(md, /ホストの Claude が頼み（ホストに頼む）を済ませました/);
+    assert.match(md, /notes\/host-handoff\/0123456789abcdef\/RESULT\.md/);
+    assert.match(md, /ディレクトリごと消/);
+});
+
+test('assistSummary: a host request has its own chip in the human-work color', () => {
+    assert.deepEqual(assistSummary(HOST), { chip: '🖥 ホストに頼む', who: 'ホストの Claude 向け', estimate: '約 10 分', tone: 'hand' });
+});
+
+test('hostHandoffText: the prompt for the host Claude checks sha256 and shows the whole instructions first', () => {
+    const t = hostHandoffText({ issue: 4239, title: 'SEO の月次', assist: HOST });
+    assert.match(t, /#4239 SEO の月次/);
+    assert.match(t, /指示書: path\/to\/smalruby3-editor\/notes\/host-handoff\/0123456789abcdef\/INSTRUCTIONS\.md/);
+    assert.match(t, new RegExp(`sha256: ${SHA}`));
+    assert.match(t, /shasum -a 256/);
+    assert.match(t, /一致しなければ何もせず/);
+    assert.match(t, /全文/);
+    assert.match(t, /コマンドの一覧/);
+    assert.match(t, /承認/);
+    assert.match(t, /RESULT\.md/);
+    assert.match(t, /秘密の値/);
+    assert.match(t, /autopilot を動かさない/);
+    // 埋め込める（モジュールの外を参照しない）
+    assert.ok(ASSIST_CLIENT_FNS.includes(hostHandoffText));
+    // eslint-disable-next-line no-new-func
+    const fns = new Function(`${ASSIST_CLIENT_FNS.map((f) => f.toString()).join('\n')}; return { hostHandoffText };`)();
+    assert.equal(fns.hostHandoffText({ issue: 4239, title: 'SEO の月次', assist: HOST }), t);
+});
+
+test('monitor: the assist row has the host button and copies hostHandoffText for kind=host', () => {
+    const { MONITOR_HTML } = require('../src/monitor');
+    // 自前の HTML から script の中身を切り出す（正規表現で HTML を読まない）
+    const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + '<script>'.length, MONITOR_HTML.lastIndexOf('</script>'));
+    assert.match(script, /data-testid="inbox-assist-host">ホストに頼む</);
+    assert.match(script, /function hostHandoffText/);
+    assert.match(script, /kind === 'host' \? hostHandoffText : assistHandoffText/);
+});
+
+test('host request: RESULT.md must not carry production data or personal information into the container', () => {
+    // RESULT.md はコンテナの中（共有の checkout の notes/）に置かれ、worker が読む。本番のデータ・個人情報を写すと、
+    // 「コンテナでは本番のデータを見ない」（.claude/rules/host-handoff.md）を破る
+    const t = hostHandoffText({ issue: 4239, title: 'SEO の月次', assist: HOST });
+    assert.match(t, /本番のデータ/);
+    assert.match(t, /個人情報/);
+    const body = renderMonitorQuestionsComment(4239, 1, assistToQuestions(HOST), { phase: 'implement', assist: HOST });
+    assert.match(body, /本番のデータ/);
+    assert.match(body, /個人情報/);
+});
+
+test('renderMonitorAnswersForPrompt: the host answer tells where the shared checkout is, and the fallback removes the directory too', () => {
+    const done = renderMonitorAnswersForPrompt(4239, { round: 1, phase: 'implement', assist: HOST, questions: assistToQuestions(HOST),
+        records: [{ q: 'assist', key: 'done', label: 'x', note: null }] });
+    assert.match(done, /git rev-parse --path-format=absolute --git-common-dir/);
+    const withFb = { ...HOST, fallback: 'ホストに頼まず、測る段を次の月へ回す' };
+    const fb = renderMonitorAnswersForPrompt(4239, { round: 1, phase: 'implement', assist: withFb, questions: assistToQuestions(withFb),
+        records: [{ q: 'assist', key: 'fallback', label: 'x', note: null }] });
+    assert.match(fb, /取り下げ/);
+    assert.match(fb, /notes\/host-handoff\/0123456789abcdef\//);
+    assert.match(fb, /ディレクトリごと消/);
 });

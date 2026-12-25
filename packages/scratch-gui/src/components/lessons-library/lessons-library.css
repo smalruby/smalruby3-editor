@@ -342,8 +342,7 @@
     margin: -0.5rem;
     border-radius: 0.75rem;
     background-color: $looks-transparent;
-    /* コースの見出し（名前とバー）も見えるように、上を空けてスクロールする */
-    scroll-margin-top: 4rem;
+    /* スクロールの位置は lessons-library.jsx の scrollToFocusedLesson が、コースの見出しも見えるように決める */
 }
 
 .lesson-focused + .lesson {

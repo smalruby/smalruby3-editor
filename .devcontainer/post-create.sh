@@ -117,25 +117,13 @@ if [[ ! -d "${PLUGINS_DIR}/tmux-sensible" ]]; then
 fi
 
 
-# ----- SSH ログイン時の tmux 自動アタッチ -----
-# 端末のある対話ログインのときだけ、tmux の work セッションに入る（無ければ作る）。
-# devpod ssh は SSH_TTY を設定しないので、親が devpod の ssh-server かでも見る。
-# `devpod ssh --command ...` のような端末の無い実行や、autopilot の worker の端末
-# （親が ssh-server ではない）には干渉しない。bin/devc enter（docker exec で tmux に入る）は、
-# この tmux に付いているクライアントの数で「すでに入っているか」を見る。
-# 古い形の設定が残っていれば、消してから書き直す。
+# ----- 以前の SSH ログイン時の tmux 自動アタッチを消す -----
+# 以前は SSH で入ったときに tmux の work セッションへ自動で入る設定を ~/.bash_profile に書いていた。
+# いまは bin/devc enter（docker exec で tmux に入る）だけを使うので要らない。残っていれば消す。
 BASH_PROFILE="${HOME}/.bash_profile"
-TMUX_AUTO_ATTACH='# Auto-attach to tmux on interactive SSH login (devpod devcontainer)
-if [[ -z "${TMUX:-}" ]] && command -v tmux &>/dev/null && [[ -t 0 && -t 1 ]] \
-    && { [[ -n "${SSH_TTY:-}" ]] || ps -o args= -p "${PPID}" 2>/dev/null | grep -q "devpod helper ssh-server"; }; then
-    exec tmux new-session -A -s work
-fi'
-
 if [[ -f "${BASH_PROFILE}" ]]; then
-    sed -i '/^# Auto-attach to tmux on interactive SSH login (devpod devcontainer)$/,/^fi$/d' "${BASH_PROFILE}"
+    sed -i '/^# Auto-attach to tmux on interactive SSH login/,/^fi$/d' "${BASH_PROFILE}"
 fi
-printf '%s\n' "${TMUX_AUTO_ATTACH}" >> "${BASH_PROFILE}"
-echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
 
 # ----- git クレデンシャル -----
 # コンテナには人間の書きこみの権限を置かない。push は Bot (bin/bot-git が自分のヘルパーを

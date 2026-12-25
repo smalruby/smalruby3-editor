@@ -15,22 +15,25 @@ const isStudentInClass = ({ classroomClassName, classroomSeatNumber, classroomTe
 
 /**
  * Decide the next state of the version update notification (the hatched logo
- * and its balloon). While a student is in a class, the notification is held
+ * and the label after the tabs). While a student is in a class, the notification is held
  * back, so that a student does not reload in the middle of a lesson. While a
- * teacher is logged in, it is held back too: the balloon covers the menus a
- * teacher uses in class. A held notification is shown once nothing holds it
- * back: no student is in a class, no teacher is logged in, and the project has
- * no unsaved changes.
+ * teacher is logged in, it is held back too: nothing should pop up on the screen
+ * a teacher uses in class. During class hours (CLASS_HOURS, see
+ * lib/class-hours.js) it is held back as well, so it does not cover what the
+ * textbook shows (docs/design-system/textbook-layout.md). A held notification is
+ * shown once nothing holds it back: no student is in a class, no teacher is
+ * logged in, it is outside class hours, and the project has no unsaved changes.
  * @param {object} state - The current state.
  * @param {boolean} state.shown - Whether the notification is shown.
  * @param {boolean} state.pending - Whether a found update waits to be shown.
  * @param {boolean} state.projectChanged - Whether the project has unsaved changes.
  * @param {boolean} state.studentInClass - Whether a student is in a class.
  * @param {boolean} [state.teacherLoggedIn] - Whether a teacher is logged in.
+ * @param {boolean} [state.classHours] - Whether it is class hours.
  * @returns {{shown: boolean, pending: boolean}} The next state.
  */
-const nextUpdateNotification = ({ shown, pending, projectChanged, studentInClass, teacherLoggedIn }) => {
-    if (studentInClass || teacherLoggedIn) {
+const nextUpdateNotification = ({ shown, pending, projectChanged, studentInClass, teacherLoggedIn, classHours }) => {
+    if (studentInClass || teacherLoggedIn || classHours) {
         return { shown: false, pending: shown || pending };
     }
     if (pending && !projectChanged) {

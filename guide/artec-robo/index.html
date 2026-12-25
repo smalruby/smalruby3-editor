@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<!-- Built by guide/src/build.mjs from docs/extension-smalrubot-s1/guide.ja.md (sha256:44eea9d50847bae5b80d67fccc609dfea09d2e0ed7cc464d7077f4381f340c0b). Do not edit by hand. -->
+<html lang="ja">
+<head>
+<!--__SMALRUBY_GTM__-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アーテックロボの使い方 | スモウルビー</title>
+<meta name="description" content="スモウルビーの拡張機能「アーテックロボ」で、Studuino をブロックや Ruby で動かすための準備・ブロックの意味・プログラムの例（ライントレーサーなど）を、先生と学習者向けにまとめたページです。">
+<link rel="canonical" href="https://smalruby.app/guide/artec-robo/">
+<meta property="og:title" content="アーテックロボの使い方">
+<meta property="og:description" content="スモウルビーの拡張機能「アーテックロボ」で、Studuino をブロックや Ruby で動かすための準備・ブロックの意味・プログラムの例（ライントレーサーなど）を、先生と学習者向けにまとめたページです。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://smalruby.app/guide/artec-robo/">
+<meta property="og:image" content="https://smalruby.app/assets/hatti-greeting.png">
+<meta property="og:site_name" content="スモウルビー">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<link rel="shortcut icon" href="../../static/favicon.ico">
+<style>
+:root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+a{color:var(--action)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
+.head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
+.head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
+.head .crumb{font-size:15px}.head .crumb b{font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:24px 48px 32px}
+h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:700;margin:24px 0 8px}
+.lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
+.try .lbl{text-wrap:pretty}
+.btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
+.secondary{background:#fff;border:1px solid var(--border);color:var(--action)}
+.secondary:hover,.text:hover{background:var(--bg);color:var(--action-dark)}
+.text{color:var(--action);padding:0 .625rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.875rem;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:.5rem;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.band{min-height:4rem;padding:.5rem .875rem;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.band b{font-size:17px;font-weight:700;line-height:1.3}.band span{font-size:12px}
+.card.big .band{min-height:5.5rem}.card.big .band b{font-size:22px}
+.card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
+.card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
+.card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
+.info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
+.info b{font-weight:700}.info .name{color:var(--action)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:#fff}
+th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c{text-align:center}.nowrap{white-space:nowrap}.detail{display:block;font-size:12px}tr.self td{background:#F0F4FB;font-weight:700}
+td a{font-weight:700;white-space:nowrap}
+.flow{font-size:12px;margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);margin:16px 0}
+.tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
+.panel>h2:first-child{margin-top:0}
+.share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
+.qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
+code{font-family:Menlo,Consolas,monospace}
+.sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
+footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
+@media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
+
+section>p,section>ul,section>ol,main>p,main>ul,main>ol{max-width:52em}
+h3{font-size:15px;font-weight:700;margin:20px 0 4px}
+code{background:var(--bg);border-radius:3px;padding:0 3px}
+pre{background:var(--bg);border:1px solid var(--border);border-radius:.5rem;padding:10px 14px;overflow-x:auto;max-width:52em;margin:8px 0}
+pre code{background:none;padding:0;font-size:13px;line-height:1.6}
+blockquote.aside{border-left:4px solid #855CD6;background:var(--bg);border-radius:0 .5rem .5rem 0;margin:16px 0;padding:6px 14px;max-width:52em;font-size:13px}
+blockquote.aside p{margin:4px 0}
+.scroll{margin:8px 0}
+td code{white-space:nowrap}
+@media print{.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<header class="head"><a class="back" href="../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../">使い方</a> › <b>アーテックロボの使い方</b></nav></header>
+<main>
+<div class="title"><h1>アーテックロボの使い方</h1></div>
+<p>スモウルビーの拡張機能「アーテックロボ」を使うと、株式会社アーテックのロボットキットの基板 Studuino®（スタディーノ）を、ブロックや Ruby で動かせます。このページでは、準備のしかた、ブロックの意味、プログラムの例を、先生と学習者向けにまとめます。</p>
+<blockquote class="aside">
+<p><strong>🆕 Smalruby 独自</strong> — アーテックロボの拡張機能は、スモウルビーで足した拡張機能です（前の名前は「スモウルボットS1」）。
+作りの説明（開発者向け）は <a href="https://github.com/smalruby/smalruby3-editor/blob/develop/docs/extension-smalrubot-s1/README.md" target="_blank" rel="noopener"><code>README.md</code><span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> にあります。
+アーテックロボは株式会社アーテックの製品で、Studuino® は同社の登録商標です。</p>
+</blockquote>
+<h2 id="できること">できること</h2>
+<ul>
+<li>LED を点けたり消したりする。</li>
+<li>DC モーターで車を進めたり曲げたりする。サーボモーターでアームを動かす。</li>
+<li>光センサー・赤外線センサー（フォトリフレクタ）・タッチセンサー・音センサーの値を読む。</li>
+<li>中学校の技術・家庭科の「計測・制御」で使う言葉（光センサー、DC モーターなど）で、ブロックを選べる。</li>
+<li><strong>実機が無くても練習できる</strong>: 基板をつないでいないときは、画面の「練習用の基板」でプログラムが動きます。センサーの値はスライダーとボタンで変えられます。</li>
+</ul>
+<h2 id="準備">準備</h2>
+<h3 id="使えるパソコンとブラウザ">使えるパソコンとブラウザ</h3>
+<ul>
+<li>Windows・Chromebook・Mac の <strong>Chrome</strong> か <strong>Edge</strong> で使えます（USB で基板とつなぐために、Web Serial という機能を使います）。</li>
+<li>Mac では、先に PL2303 Serial Driver（USB で基板とつなぐためのアプリ）を入れます。書きこみの画面に案内が出ます。</li>
+<li>iPad・Android では実機とはつなげませんが、練習用の基板は使えます。</li>
+</ul>
+<h3 id="拡張機能を出す">拡張機能を出す</h3>
+<ol>
+<li>画面の左下の「拡張機能を追加」を押す。</li>
+<li><strong>アーテックロボ</strong> を選ぶ（2027-11-30 までは、前の名前の <strong>スモウルボットS1</strong> のカードも出ます。選ぶと同じものが使えます）。</li>
+<li>つなぐ画面が開く。実機が無い人は「アーテックロボ（Studuino）が無い人はこちら」を押すと、練習用の基板で進められます。</li>
+</ol>
+<h3 id="studuino-にファームウェアを書きこむ（先生が-1-回だけ）">Studuino にファームウェアを書きこむ（先生が 1 回だけ）</h3>
+<p>Studuino をスモウルビーとつなぐには、先に基板へ <strong>ファームウェア</strong>（スモウルビーとやりとりするためのプログラム）を書きこみます。新しい Studuino を使うときと、「書きこんで動かす」（Studuino モード）で書きこんだあとに行います。<strong>ブラウザからそのまま書きこめます</strong>（ほかのアプリはいりません。Mac は上の PL2303 Serial Driver だけ）。</p>
+<ol>
+<li>つなぐ画面の下の「ファームウェアを書きこむ（先生用）」を押す。</li>
+<li>画面の案内に従って Studuino を選び、書きこむ。</li>
+<li>書きこみが終わったら、「接続する（生徒用）」でつなぐ。</li>
+</ol>
+<h3 id="ロボットを組み立てる">ロボットを組み立てる</h3>
+<p><a href="https://youtu.be/y5iVRWRg0YY" target="_blank" rel="noopener">ロボットアーム付きライントレーサーを組み立てる動画（スモウルビー解説）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> を見ながら、Studuino・ブロック・LED・センサー・モーター・サーボモーターを組み合わせます。授業では、生徒に組み立ててもらうとよいでしょう。グループで作るときは、アームの係とそのほかの係に分けると進めやすくなります。</p>
+<p>部品は、次のポートにつなぎます。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>部品</th>
+<th>ポート</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LED（左 / 右）</td>
+<td>A0 / A1</td>
+</tr>
+<tr>
+<td>タッチセンサー</td>
+<td>A2</td>
+</tr>
+<tr>
+<td>赤外線センサー（フォトリフレクタ）（左 / 右）</td>
+<td>A4 / A5</td>
+</tr>
+<tr>
+<td>光センサー</td>
+<td>A6</td>
+</tr>
+<tr>
+<td>音センサー</td>
+<td>A7</td>
+</tr>
+<tr>
+<td>DC モーター（左 / 右）</td>
+<td>M1 / M2</td>
+</tr>
+<tr>
+<td>サーボモーター（アーム）</td>
+<td>D10</td>
+</tr>
+</tbody></table></div>
+<p>LED の色は自由です。A0 と A1 につなげば、緑でも白でもかまいません。</p>
+<h2 id="ブロック">ブロック</h2>
+<p>パレットの上から順に説明します。かっこの中は、そのブロックの Ruby の書き方です。</p>
+<h3 id="進める-m1-m2">[進める] (M1, M2)</h3>
+<p><code>studuino.action(:forward)</code></p>
+<p>2 つの DC モーターをいっしょに動かして、車を「進める」「バックさせる」「左に曲げる」「右に曲げる」「止める」ことができます。「止める」を実行するまで <strong>動き続けます</strong>。</p>
+<h3 id="05-秒-進める-m1-m2">(0.5) 秒 [進める] (M1, M2)</h3>
+<p><code>studuino.action(:forward, 0.5)</code></p>
+<p>決めた秒数だけモーターを動かして、止めます。</p>
+<h3 id="1-秒でアーム（サーボモーター-d10）を-90-度に曲げる">(1) 秒でアーム（サーボモーター D10）を (90) 度に曲げる</h3>
+<p><code>studuino.bend_arm(90, 1)</code></p>
+<p>サーボモーターで、決めた秒数をかけてアームを決めた角度にします。真後ろ（0 度）から真正面（180 度）まで決められます。真上は 90 度です。</p>
+<h3 id="光センサー-a6-の値">[光センサー (A6)] の値</h3>
+<p><code>studuino.sensor_value(:light)</code></p>
+<p>センサーの値を読みます。値は 0〜1023 です。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>選ぶもの</th>
+<th>わかること</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>光センサー (A6)</td>
+<td>明るいと大きな値（1000 近く）、暗いと小さな値（100 以下）になる</td>
+</tr>
+<tr>
+<td>赤外線センサー（フォトリフレクタ）(A4) / (A5)</td>
+<td>ライントレーサーで線を見分けるセンサー。黒い線の上では小さな値になる。明るさで値が変わるので、使う前に実際に黒い線の上に置いて値を確かめる</td>
+</tr>
+<tr>
+<td>タッチセンサー (A2)</td>
+<td>押すと 0、はなすと 1</td>
+</tr>
+<tr>
+<td>音センサー (A7)</td>
+<td>大きな音にだけ反応する。静かなときは 0、大きな声や拍手で 200〜400 ぐらい</td>
+</tr>
+<tr>
+<td>左のセンサー (A4) / 右のセンサー (A5)</td>
+<td>前の名前。赤外線センサー（フォトリフレクタ）(A4) / (A5) と同じ</td>
+</tr>
+</tbody></table></div>
+<h3 id="左-のled-左a0-右a1-をオンにする--オフにする">[左] のLED (左:A0, 右:A1) をオンにする / オフにする</h3>
+<p><code>studuino.turn_led_on(:left)</code> / <code>studuino.turn_led_off(:left)</code></p>
+<p>LED を点けたり消したりします。</p>
+<h3 id="左-のdcモーター-左m1-右m2-の速度を-50--にする">[左] のDCモーター (左:M1, 右:M2) の速度を (50) (%) にする</h3>
+<p><code>studuino.set_motor_speed(:left, 50)</code></p>
+<p>DC モーターの速さを決めます。いまの速さは「[左] のDCモーター (左:M1, 右:M2) の速度 (%)」（<code>studuino.motor_speed(:left)</code>）で読めます。</p>
+<h3 id="dcモーター-m1-を-正転させる">DCモーター [M1] を [正転させる]</h3>
+<p><code>studuino.control_motor(:M1, :normal)</code></p>
+<p>DC モーターを 1 つだけ動かします。「正転させる」「逆転させる」「止める」から選びます。秒数つきのブロック「(0.5) 秒 DCモーター [M1] を [正転させる]」（<code>studuino.control_motor(:M1, :normal, 0.5)</code>）は、決めた秒数だけ動かして止めます。</p>
+<h3 id="アーム（サーボモーター-d10）を-0-度調整する">アーム（サーボモーター D10）を (0) 度調整する</h3>
+<p><code>studuino.arm_calibration = 0</code></p>
+<p>アームの角度がずれているときに、-15〜15 度の間で調整します。</p>
+<h2 id="プログラムの例">プログラムの例</h2>
+<h3 id="キーボードで動かす（リモコン）">キーボードで動かす（リモコン）</h3>
+<p>カーソルキー（↑↓←→）で、ロボットを少しずつ動かします。</p>
+<pre><code class="language-ruby">when_key_pressed(&quot;up arrow&quot;) do
+  studuino.action(:forward, 0.5)
+end
+
+when_key_pressed(&quot;down arrow&quot;) do
+  studuino.action(:backward, 0.5)
+end
+
+when_key_pressed(&quot;left arrow&quot;) do
+  studuino.action(:left, 0.5)
+end
+
+when_key_pressed(&quot;right arrow&quot;) do
+  studuino.action(:right, 0.5)
+end
+</code></pre>
+<h3 id="暗くなったら-led-を点ける（計測と制御）">暗くなったら LED を点ける（計測と制御）</h3>
+<p>光センサーで明るさを測り、暗くなったら LED を点けます。</p>
+<pre><code class="language-ruby">when_flag_clicked do
+  loop do
+    if studuino.sensor_value(:light) &lt; 300
+      studuino.turn_led_on(:left)
+    else
+      studuino.turn_led_off(:left)
+    end
+  end
+end
+</code></pre>
+<p>練習用の基板では、光センサーのスライダーを動かすと、LED が点いたり消えたりするのを確かめられます。</p>
+<h3 id="ライントレーサー">ライントレーサー</h3>
+<p>黒い線の上では赤外線センサーの値が小さくなる（ここでは 300 より小さい）ことを使って、線に沿って走らせます。</p>
+<pre><code class="language-ruby">when_flag_clicked do
+  loop do
+    if studuino.sensor_value(:ir_a4) &lt; 300 &amp;&amp; studuino.sensor_value(:ir_a5) &lt; 300
+      studuino.action(:backward, 0.5)
+      studuino.action(:left, 0.5)
+    elsif studuino.sensor_value(:ir_a4) &lt; 300
+      studuino.action(:left)
+    elsif studuino.sensor_value(:ir_a5) &lt; 300
+      studuino.action(:right)
+    else
+      studuino.action(:forward)
+    end
+  end
+end
+</code></pre>
+<ul>
+<li>左と右のどちらのセンサーも線の上に無ければ、前に進む。</li>
+<li>左と右の両方が線の上にあれば、バックしてから左に曲がる（コースによっては、右に曲がるほうがよいこともあります）。</li>
+<li>左のセンサーだけが線の上にあれば、左に曲がる。</li>
+<li>右のセンサーだけが線の上にあれば、右に曲がる。</li>
+</ul>
+<p>300 という値は、教室の明るさや線の色で変わります。先に「[赤外線センサー（フォトリフレクタ）(A4)] の値」を表示して、線の上と線の外で値を確かめてから決めましょう。</p>
+<h2 id="書きこんで動かす（studuino-モード）">書きこんで動かす（Studuino モード）</h2>
+<p>ここまでは、パソコンと USB でつないだまま動かす使い方です。プログラムを Studuino に書きこんで、USB を抜いても動かすこともできます（メニューの「アーテックロボ」→「使い方」→「書きこんで動かす」）。ポートにつなぐ部品を自分で決められます。くわしくは <a href="https://github.com/smalruby/smalruby3-editor/blob/develop/docs/studuino-mode/README.md" target="_blank" rel="noopener">Studuino モード<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> を見てください。</p>
+<h2 id="関連するページ">関連するページ</h2>
+<ul>
+<li><a href="../blocks-and-ruby/">ブロックと Ruby の対応</a> — スモウルビーのブロックと Ruby の書き方</li>
+<li><a href="https://github.com/smalruby/smalruby3-editor/blob/develop/docs/smalruby-language-spec-extensions.ja.md#8-アーテックロボ旧-スモウルボット-s1" target="_blank" rel="noopener">Smalruby 言語仕様 — 拡張機能<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> — アーテックロボの命令の一覧</li>
+<li><a href="https://github.com/smalruby/smalruby3-editor/blob/develop/docs/studuino-mode/README.md" target="_blank" rel="noopener">Studuino モード<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> — Studuino に書きこんで動かす</li>
+</ul>
+
+</main>
+<footer>このページは、スモウルビーのいまの作りに合わせて更新します。原本は <a href="https://github.com/smalruby/smalruby3-editor/blob/develop/docs/extension-smalrubot-s1/guide.ja.md" target="_blank" rel="noopener">GitHub の docs/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> にあります。</footer>
+</body>
+</html>
