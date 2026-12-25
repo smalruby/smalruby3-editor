@@ -1742,8 +1742,6 @@ export default {
         '「{ SOURCE }」はスモウルビーでは使えません。\n比べられるのは、数・文字列・変数・式です（例: @x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.instead':
         '「{ SOURCE }」はスモウルビーでは使えません。\n代わりに { EXAMPLE } と書きます。',
-    'gui.smalruby3.rubyToBlocksConverter.hashCalculate':
-        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュの値を使って計算するときは、先に { CALCULATE } と書いて変数に入れ、次の行に { STORE } と書きます。',
     'gui.smalruby3.rubyToBlocksConverter.hashEach':
         '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュを順に見るときは、{ NAME }.each do |k, v| と書きます（k がキー、v が値）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
