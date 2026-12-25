@@ -194,6 +194,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 - **設定で、利用者が作ったものを見えなくしない**（`.claude/rules/user-content-settings.md`）: diff が設定の入・切・既定の値・
   まとめて戻す操作で何かを隠す・出さないようにしているのに、利用者が作ったもの（作品・バックパックの中身など）が残っているときに
   切にできないようにする扱い（押せない形とツールチップ。スマホ（タッチ）は見た目の非活性だけでよい）が無ければ **[Must]**。
+- **公開したコースを途中で変えない**（`.claude/rules/scratch-gui/lessons.md`）: diff が `packages/scratch-gui/src/lib/lessons/` で、
+  develop にあるコースのレッスン・チャレンジを消す・id を変える・並べかえる・途中にはさむ・必須と発展を変える・必須やレッスンを足すなら
+  **[Must]**。台帳（`published-courses.json`）を直してテストが通っていても、Issue の計画に書いてあっても同じ。
 - **状態をその場で書き換える変更の影響**（`.claude/rules/state-change-impact.md`）: diff が既にある状態
   （DynamoDB の行・属性、localStorage、Redux など）に印を足す・書きかえる・消すなら、その状態を読み書きする所を
   自分でも grep し、PR 本文（か Issue）に**影響の表**（場所・読む / 書く属性・変わるか）と、値がいつ消えるか・残るかがあるかを見る。

@@ -3148,13 +3148,17 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
 
 ### id の決まり
 
-- **id は一度公開したら変えない**。公開した id は `lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS` に持つ。
-  コース・レッスン・チャレンジを足したら、その id もここに足す（足し忘れると `lesson-ids.test.js` が落ちる）。
-- **構成を変えて id が無くなったとき**は、`PUBLISHED_LESSON_IDS` から消さずに、`LESSON_ID_ALIASES`（種類ごとに
-  無くなった id → 今の id）で今の id へつなぐ。行き先がまた無くなったら、その行き先もつなぐ（たどっていく）。
-  対応表は種類ごとで、チャレンジはチャレンジへ、レッスンはレッスンへつなぐ。消したチャレンジは、同じことを学ぶ近いチャレンジへつなぐ。
-- `lesson-ids.test.js` が確かめること: 公開した id がどれも今の id か対応表で開く・今の id がどれも公開した一覧にある・
-  id が種類の中で重ならない・対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
+- **公開したコース・レッスン・チャレンジは、消さない・id を変えない・並びと番号を変えない**。内容の手直しはよい。
+  足すのは互換性があるとき（レッスンの最後に、発展として）だけ。新しいコースを足すのはよい。
+  決まりの正は [`.claude/rules/scratch-gui/lessons.md`](../../.claude/rules/scratch-gui/lessons.md)。
+- 公開した id は `lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS` に、公開した構成（並びと、必須 / 発展）は
+  `test/unit/lib/lessons/published-courses.json` に持つ。足したら両方に書く（忘れるとテストが落ちる。構成は
+  `UPDATE_PUBLISHED_COURSES=1` を付けて `published-courses.test.js` を流すと書かれる）。
+- `LESSON_ID_ALIASES`（無くなった id → 今の id）は、ふだんは空のまま。つないでも、公開したものを消してよいことにはならない。
+- `published-courses.test.js` が確かめること: 公開したレッスン・チャレンジが消えていない・並びと番号と必須が変わっていない・
+  足したチャレンジが発展でレッスンの最後にある。
+- `lesson-ids.test.js` が確かめること: 今の id がどれも公開した一覧にある・id が種類の中で重ならない・
+  対応表の行き先がある・すべてのチャレンジが自分の URL で開く。
 - **小学校・中学校の学年（`audience.grades` が 3〜9 に重なる）のコースを公開したら**、標準課題の学校の種類のページのカタログ
   `assignments/src/pages/site.json` の `courses` にも足し、`node assignments/src/pages/build.mjs` でページを作り直す。
   コースの表示名・言語・教科・学年を変えたときも、`courses` の同じ行を直す（足し忘れ・ずれは `standard-assignments.test.js` が落とす。
@@ -3329,6 +3333,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/lesson-ids.js` | 公開した id（`PUBLISHED_LESSON_IDS`）と、無くなった id → 今の id の対応表（`LESSON_ID_ALIASES`） |
 | `packages/scratch-gui/src/containers/lesson-url-opener.jsx` | 起動のときに `?lesson=` を 1 回だけ開くコンテナ（描画しない）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |
 | `packages/scratch-gui/test/unit/lib/lessons/lesson-url.test.js` / `lesson-ids.test.js` / `test/unit/containers/lesson-url-opener.test.jsx` | URL の読み方・対応表・GA のイベントの unit テストと、公開した id を変えないことのデータのテスト |
+| `packages/scratch-gui/test/unit/lib/lessons/published-courses.test.js` / `published-courses.json` | 公開したコースの構成の台帳と、途中で変えていないかの見張り（上の「id の決まり」） |
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
 | `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |
 | `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |

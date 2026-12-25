@@ -58,7 +58,7 @@ const WHO_LABELS = { teacher: '先生', student: '生徒' };
  * key は worker が選ぶときの名前、label は観点のコメントに書く名前。
  */
 const PERSONA_QUESTIONS = [
-    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。授業の最初の数分で、全員を今日の課題に入れられるか（前回の未提出を先に出さない）。口で言った場所・名前（「上から 2 つ目」「第 3 時の課題」）が、生徒の画面と同じか。' },
+    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。授業の最初の数分で、全員を今日の課題に入れられるか（前回の未提出を先に出さない）。口で言った場所・名前（「上から 2 つ目」「第 3 時の課題」）が、生徒の画面と同じか。単元の途中で、使っているコース・レッスン・チャレンジが消えたり、増えたり、番号や並びが変わったりしないか。' },
     { key: 'function-student', aspect: 'function', label: '機能性', who: 'student', text: '課題に参加して、作って、出すまでに要るものがそろっているか。先生が口で言った場所・名前が、自分の画面で同じ並び・同じ名前で見つかるか。' },
     { key: 'safety-teacher', aspect: 'safety', label: '安全性', who: 'teacher', text: 'まちがって生徒の名前・成績・連絡先などを、生徒や外から見える所に書けてしまわないか。公開の範囲（自分だけ・クラス・みんな）が画面で分かるか。先生だけのものが生徒に返らないか。' },
     { key: 'safety-student', aspect: 'safety', label: '安全性', who: 'student', text: '作品の名前や自由な入力欄に、自分や友だちの本名を書くよう誘っていないか。他人の作品や情報に届かないか。' },

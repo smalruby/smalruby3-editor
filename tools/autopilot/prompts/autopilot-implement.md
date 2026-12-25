@@ -89,6 +89,8 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
   使わなくするときは、`docs/adr/NNNN-<名前>.ja.md` を書き、頭に `- Upstream:` の行を入れる。
   マーカーで囲んで機能を足すだけなら要らない。
 - 仕様が割れる/設計判断が要るなら **実装に踏み込まず**、bug コメント + `AUTOPILOT_HITL` で確認（understand と同様）。
+- **公開したコース・レッスン・チャレンジを消さない・並べかえない**（`.claude/rules/scratch-gui/lessons.md`）。足すのは互換性がある形
+  （レッスンの最後に、発展として）だけ。Issue がこれに反する変更を求めていたら、実装せずに人間に相談する（HITL）。
 - **infra と GUI を同じ PR に入れない**（infra-first・`.claude/rules/infra/development.md`）。Issue の
   ラベルに `🧱 infra` があるかで分ける:
   - **🧱 infra の Issue**: 変更は `infra/**`（と関連 docs）だけ。**後方互換な変更だけ**（ルート・

@@ -386,6 +386,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      書く前に `missingPersonaQuestions(parseReleaseCheckPoints(<本文>), N)` が `[]` になることを確かめる（問いの無い観点を残さない）。
      確認ページは 2 回目から、観点ごとに問いを並べ、機能性・安全性・操作性の 3 つで判定する（どれかが NG なら NG。
      AI の回は AI が、人間の回は人間が、AI の撮った画面を見て判定する）。
+   - **EPIC が `packages/scratch-gui/src/lib/lessons/` を変えていたら**、「公開したコースが、授業の途中の先生と生徒に
+     そのまま使える」の観点を必ず 1 つ入れる（問いは `function-teacher` を選ぶ）。本番の版と比べて、レッスン・チャレンジが
+     消えていない・番号と並び・前の版の ✓ と課題が変わらないことを確かめる。変わっていたら NG
+     （決まりは `.claude/rules/scratch-gui/lessons.md`）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
