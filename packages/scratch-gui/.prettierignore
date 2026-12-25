@@ -976,6 +976,8 @@ test/unit/lib/*
 !test/unit/lib/dncl/
 !test/unit/lib/lessons/
 !test/unit/lib/lessons/**
+# The ledger is written by published-courses.test.js (UPDATE_PUBLISHED_COURSES=1)
+test/unit/lib/lessons/published-courses.json
 !test/unit/lib/mesh-practice/
 !test/unit/lib/mesh-practice/**
 !test/unit/lib/dncl/**
