@@ -19,6 +19,11 @@ const isScriptRunning = (threads, topBlockId) =>
         (thread) => thread.topBlock === topBlockId && thread.status !== THREAD_STATUS_DONE && !thread.isKilled,
     );
 
+/**
+ * Whether a thread still runs (a thread told to stop stays in the list until the next step).
+ * @param {object} thread - A thread of the runtime.
+ * @returns {boolean} True while it runs.
+ */
 const isRunning = (thread) => thread.status !== THREAD_STATUS_DONE && !thread.isKilled;
 const glowIdOf = (thread) => thread.target.blocks.getTopLevelScript(thread.blockGlowInFrame);
 
@@ -184,4 +189,12 @@ const stopFromToolbar = (runtime, target, glowId, { wholeProgram, litThread = nu
     });
 };
 
-export { findGlowingRun, isGlowingRunGone, isScriptRunning, nextGlow, runScriptsInOrder, stopFromToolbar };
+export {
+    findGlowingRun,
+    isGlowingRunGone,
+    isRunning as isThreadRunning,
+    isScriptRunning,
+    nextGlow,
+    runScriptsInOrder,
+    stopFromToolbar,
+};

@@ -15,6 +15,7 @@ import {
 } from '../../lib/dncl/dncl-execution-trace';
 import { isKeepingTrace } from '../../lib/dncl/dncl-keep-trace';
 import { dnclTraceTable } from '../../lib/dncl/dncl-trace-table';
+import { isThreadRunning } from './dncl-run-in-order';
 
 /** The class of the line decoration of a badge (see ruby-tab.css). */
 const RUN_COUNT_CLASS = 'dncl-run-count';
@@ -38,8 +39,6 @@ const STEP_CURRENT_CLASS = 'dncl-step-current';
 const RUN_COUNTS_DECORATIONS_WIDTH = 40;
 /** How often the badges follow the counts while the program runs. */
 const REFRESH_MS = 100;
-// Thread.STATUS_DONE of scratch-vm.
-const THREAD_STATUS_DONE = 4;
 /** Where the browser remembers whether the switch is on. */
 const STORAGE_KEY = 'smalruby:dnclTraceShown';
 
@@ -562,10 +561,7 @@ class DnclRunCounts {
     // Whether the program of the run goes on, or null when the runtime does not tell its threads.
     _isProgramRunning() {
         if (!this._run || !this.vm.runtime.threads) return null;
-        return (
-            this.hasScriptsLeft() ||
-            this._programThreads().some((thread) => !thread.isKilled && thread.status !== THREAD_STATUS_DONE)
-        );
+        return this.hasScriptsLeft() || this._programThreads().some(isThreadRunning);
     }
 
     // The records may not grow when the program starts or ends: the table is made again, and

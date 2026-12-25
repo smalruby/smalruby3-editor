@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import DnclTracePrediction from '../../../../src/components/dncl-trace-table/dncl-trace-prediction.jsx';
 import { DnclRunCounts } from '../../../../src/containers/ruby-tab/dncl-run-counts';
+import { runScriptsInOrder } from '../../../../src/containers/ruby-tab/dncl-run-in-order';
 import { useRuntimeAsking } from '../../../../src/lib/dncl/use-runtime-asking';
 import ja from '../../../../src/locales/ja';
 
@@ -16,7 +17,8 @@ jest.mock('@smalruby/scratch-vm/node_modules/uuid/dist/index.js', () => ({ v4: (
 // (01) x ← 1
 // (02) wait for an input
 // (03) x ← 2
-const LINES = { set: 1, ask: 2, again: 3 };
+// (04) sets x, in a script of its own (`startBothScripts`)
+const LINES = { set: 1, ask: 2, again: 3, later: 4 };
 const setX = (value, extra) => ({
     opcode: 'data_setvariableto',
     next: null,
@@ -89,6 +91,7 @@ let vm = null;
 let view = null;
 let tellTrace = null;
 let lastTrace = null;
+let scriptsRun = null;
 
 // The wiring of ruby-tab.jsx around the panel.
 const Panel = () => {
@@ -128,6 +131,29 @@ const start = (options = {}) =>
         });
         vm.runtime.toggleScript('set', { target: vm.editingTarget, stackClick: true });
     });
+// The program is two scripts, run one by one as ruby-tab.jsx does.
+const startBothScripts = () =>
+    act(() => {
+        const target = vm.editingTarget;
+        target.blocks.createBlock({
+            id: 'later',
+            opcode: 'data_setvariableto',
+            next: null,
+            parent: null,
+            inputs: {},
+            fields: { VARIABLE: { name: 'VARIABLE', id: 'xId', value: 'x' } },
+            shadow: false,
+            topLevel: true,
+        });
+        view.startRun({
+            converter: { getLineForBlockId: (id) => LINES[id] || null },
+            code: '',
+            sourceMap: { isOfRuby: () => true, rubyLineToDnclLine: (line) => line },
+        });
+        scriptsRun = runScriptsInOrder(vm.runtime, ['set', 'later'], (id) =>
+            vm.runtime.toggleScript(id, { target, stackClick: true }),
+        );
+    });
 const answer = () => act(async () => void vm.runtime.emit('ANSWER', '3'));
 const startOtherSprite = () =>
     act(() => {
@@ -141,6 +167,7 @@ const note = () => screen.getByTestId('dncl-trace-run-note').textContent;
 const text = (name) => ja[`gui.dnclTracePrediction.${name}`];
 
 beforeEach(async () => {
+    scriptsRun = null;
     vm = new VirtualMachine();
     const { targets, extensions } = await sb3.deserialize(JSON.parse(JSON.stringify(PROJECT)), vm.runtime);
     await vm.installTargets(targets, extensions, true);
@@ -151,6 +178,7 @@ beforeEach(async () => {
         getEditor: () => null,
         isActive: () => true,
         onTraceChange: (trace) => tellTrace(trace),
+        hasScriptsLeft: () => !!scriptsRun && scriptsRun.isRunning(),
     });
     view.setShown(true);
     render(
@@ -243,6 +271,18 @@ describe('left while it waits for an input: the run goes on, and is recorded to 
         expect({ badges: badges(), values: values() }).toEqual(whole);
     });
 
+    test('ended outside with a later script of the program: that one is recorded too', async () => {
+        startBothScripts();
+        await steps();
+        act(() => view.suspend('x'));
+        await answer();
+        await steps();
+        expect(ExecutionTrace.of(vm.runtime).enabled).toBe(false);
+        comeBack();
+        expect(note()).toBe(text('runNoteRanNoPrediction'));
+        expect(badges()).toEqual([1, 2, 3, 4].map((line) => [line, 1]));
+    });
+
     test('the green flag outside ends it midway, and its own run is not counted', async () => {
         await leave();
         const midway = badges();
@@ -288,6 +328,8 @@ test('left after it ended while another sprite goes on: it is the result', async
     await steps();
     await answer();
     await steps();
+    // In the Japanese tab too: the program ended, not the project.
+    expect(note()).toBe(text('runNoteRanNoPrediction'));
     act(() => view.suspend('x'));
     await steps();
     act(() => view.resume('x'));
