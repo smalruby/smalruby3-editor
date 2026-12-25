@@ -103,6 +103,8 @@ Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシ
 | `packages/scratch-gui/src/lib/ruby-parser.js` | prism-parser を高レベル API でラップ |
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/prism-error-translator.js` | prism の文法のエラーを、日本語の手がかりの文に置きかえる（`end`・かっこの不足、`split(":")` の引用符や `"#{x}"` の `}` の書き忘れなど）。`rules` に無い文は英語のまま出る。文に `#{` を書くと ICU の書式とぶつかるので、値（`{ OPEN }`）で渡す |
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/missing-end-finder.js` | `end` が足りないとき、どの行の `do` / `if` / `while` / `for` / `def` などに `end` が無いかを字下げから探す。prism はいちばん外の `do`（`when_flag_clicked do`）にエラーを付けるので、そのままだと子どもは中の `if` の `end` が抜けていることに気づけない。見つかったら、その行に「N 行目の `if` に合う `end` がありません。中の命令の後に、`if` の行と同じだけ左をあけて `end` を書きましょう。」を 1 つだけ出す（prism の `end` の不足のエラーは出さない）。見つからなければ prism のエラーをそのまま訳して出す |
+| `packages/scratch-gui/src/lib/ruby-to-blocks-converter/syntax-error-hints.js` | prism の文法のエラーの一覧から、見せるエラーの一覧を作る。書き忘れ（`end`・`do`・`if`・`,`）を忘れた行に 1 つだけ言い、そこから続いて出る prism のエラー（余分な `)` など）を省き、残りを `prism-error-translator.js` で訳す |
+| `packages/scratch-gui/src/lib/ruby-to-blocks-converter/missing-opener-finder.js` | `do` や `if` を忘れると、prism はいちばん外の正しい `end` を余分と言う。そこで、`do` の無いブロックの呼び出しの行（`5.times`・`loop`・`koshien.when_connect_game(...)` など）と、下に字下げした命令と `end` がある条件だけの行（`x > 3`）を探し、その行に「`5.times do` のように、`do` を書いてください」と出す。確かに言える形だけを当て、見つからなければ「余分な `end`」の文が、消す前に書き忘れを確かめるよう伝える |
 
 #### Monaco Editor 統合
 

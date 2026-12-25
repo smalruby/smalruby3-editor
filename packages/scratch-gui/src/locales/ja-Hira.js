@@ -732,7 +732,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.stageNoMotionBlocks':
         'ステージがせんたくされています：うごきブロックはつかえません。\nスプライトをせんたくしてからつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.conditionIsNotBoolean':
-        'じょうけんがブーリアンではありません：{SOURCE}\nひかくえんざんし（==、<、>など）をつかってください。',
+        '「{SOURCE}」はじょうけんにつかえません。\nじょうけんには、「はい」か「いいえ」でこたえられるしきをかいてください（れい: x > 3、x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '「{ SOURCE }」はめいれいではないので、ここにはかけません。\nめいれい（れい: move(10)）にかきかえるか、このぎょうをけしてください。',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -778,7 +778,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         '「{NAME}」の{INDEX}ばんめのひきすうには、ほかのよびだしではいれつをわたしています。\nここでも、はいれつをいれたへんすうをわたしてください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
-        'ブロックていぎ「{NAME}」のひきすう#{INDEX}のかたがまちがっています。\nすうち、もじれつ、またはブーリアンのあたいをつかってください。',
+        'ブロックていぎ「{NAME}」のひきすう#{INDEX}のかたがまちがっています。\nすうち、もじれつ、または「はい」か「いいえ」でこたえられるしき（れい: x > 3）をつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」はひきすうなので、あたいをかえられません。\nべつのへんすうにうつしてから、そのへんすうをかえてください（れい: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
@@ -909,7 +909,7 @@ export default {
     'gui.smalruby3.prismError.unexpectedEndOfInput':
         'コードがとちゅうでおわっています。\n`end`、`)`、`]`、`}` がたりないかかくにんしてください。',
     'gui.smalruby3.prismError.unexpectedEnd':
-        'よぶんな `end` があります。\nふようなな `end` をさくじょしてください。',
+        'よぶんな `end` があります。\nけすまえに、うえのぎょうに `do` や `if` のかきわすれがないかかくにんしてください（れい: `5.times do`）。かきわすれがなければ、いらない `end` をけしてください。',
     'gui.smalruby3.prismError.cannotParseExpression':
         'このしきをりかいできません。\nつづりやぶんぽうをかくにんしてください。',
     'gui.smalruby3.prismError.expectedHashRocket':
@@ -922,6 +922,16 @@ export default {
         '`)` がたりません。\n`)` をついかしてひきすうのていぎをとじてください。',
     'gui.smalruby3.prismError.missingEndAt':
         '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
+    'gui.smalruby3.prismError.missingCommaInArray':
+        '`{ TOKEN }` のまえに `,` がありません。\nはいれつのあたいは、`[1, 2]` のように `,` でくぎってください。',
+    'gui.smalruby3.prismError.missingCommaInArgs':
+        '`{ TOKEN }` のまえに `,` がありません。\n`(` と `)` のなかのあたいは `,` でくぎってください。つなげるときは、あいだに `+` をかいてください。',
+    'gui.smalruby3.prismError.missingDoAt':
+        '{ LINE } ぎょうめのさいごに `do` がありません。\n`{ EXAMPLE }` のように、`do` をかいてください。',
+    'gui.smalruby3.prismError.missingIfAt':
+        '{ LINE } ぎょうめのはじめに `if` がありません。\n`{ EXAMPLE }` のように、じょうけんのまえに `if` をかいてください。',
+    'gui.smalruby3.prismError.clauseWithoutOpener':
+        'この `{ TOKEN }` にあう `{ OPENER }` がありません。\nうえのぎょうに `{ OPENER }` のかきわすれがないか、`{ TOKEN }` のまえによぶんな `end` がないかかくにんしてください。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードがおわるべきばしょに、へんすうやメソッドがあります。\n`end` のふそくや、よぶんなめいれいがないかかくにんしてください。',
     'gui.smalruby3.prismError.invalidSymbol':

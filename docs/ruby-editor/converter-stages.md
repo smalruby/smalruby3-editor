@@ -73,6 +73,8 @@ Scratch のブロック
   prism は同じ位置に 2 つのエラーを出すことがある。訳した文と位置が同じものは 1 つだけ出す。
   `end` の不足のエラーは、prism がいちばん外の `do` に付けるので、字下げから `end` の無い開き（`do` / `if` / `for` など）を
   探し（`missing-end-finder.js`）、見つかればその行に 1 つだけ手がかりの文を出す（prism の `end` の不足のエラーは出さない）。
+  余分な `end` や `if` の無い `else` のエラーは、`do` か `if` を忘れた行を探し（`missing-opener-finder.js`）、同じように
+  その行に 1 つだけ出す。`,` の忘れも合わせて、エラーの一覧から手がかりを作るのは `syntax-error-hints.js`。
 - ソースの索引を **1 回だけ** 作る: バイト → 文字の表（いまの `_buildByteToCharMap`）、改行のバイト位置の表（行番号を二分探索で引く。試作で入れた `_newlineByteOffsets`）。
 - ノードの種類名は、本番のビルドでクラス名が変わるので `accept()` で調べる。`node-walk.js` の `nodeTypeName` が、ノードのクラスごとに一度だけ調べて覚える。変換（`visit` が呼ぶ `visitXxxNode` を決めるところも）と分析は、どちらもこれを使う。
 - 「子 → 親」の索引（`node-walk.js` の `parentIndexOf`。`forEachNode` で 1 回たどって作り、`_context.parentOfNode` に置く）。エラーで文を指す処理（`_statementNodeOf`）とコメントの結びつけは、根からたどり直さずにこれを引く。`without_screen_refresh def` を `def` に変えたあとの木で作る。

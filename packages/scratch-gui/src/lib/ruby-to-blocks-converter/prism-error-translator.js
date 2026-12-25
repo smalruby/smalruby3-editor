@@ -72,7 +72,8 @@ const messages = {
         id: 'gui.smalruby3.prismError.unexpectedEndOfInput',
     },
     unexpectedEnd: {
-        defaultMessage: 'Extra `end` found.\nRemove the unnecessary `end`.',
+        defaultMessage:
+            'Extra `end` found.\nBefore deleting it, check the lines above for a missing `do` or `if` (e.g. `5.times do`). If nothing is missing, delete the unnecessary `end`.',
         id: 'gui.smalruby3.prismError.unexpectedEnd',
     },
     cannotParseExpression: {
@@ -124,6 +125,30 @@ const messages = {
             'The `{ KEYWORD }` on line { LINE } has no `end`.' +
             '\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
         id: 'gui.smalruby3.prismError.missingEndAt',
+    },
+    missingCommaInArray: {
+        defaultMessage:
+            'There is no `,` before `{ TOKEN }`.\nSeparate the values of an array with `,`, like `[1, 2]`.',
+        id: 'gui.smalruby3.prismError.missingCommaInArray',
+    },
+    missingCommaInArgs: {
+        defaultMessage:
+            'There is no `,` before `{ TOKEN }`.\nSeparate the values in `(` and `)` with `,`. To join them, write `+` between them.',
+        id: 'gui.smalruby3.prismError.missingCommaInArgs',
+    },
+    missingDoAt: {
+        defaultMessage: 'There is no `do` at the end of line { LINE }.\nWrite `do` there, like `{ EXAMPLE }`.',
+        id: 'gui.smalruby3.prismError.missingDoAt',
+    },
+    missingIfAt: {
+        defaultMessage:
+            'There is no `if` at the beginning of line { LINE }.\nWrite `if` before the condition, like `{ EXAMPLE }`.',
+        id: 'gui.smalruby3.prismError.missingIfAt',
+    },
+    clauseWithoutOpener: {
+        defaultMessage:
+            'There is no `{ OPENER }` for this `{ TOKEN }`.\nCheck for a missing `{ OPENER }` above it, or an extra `end` before it.',
+        id: 'gui.smalruby3.prismError.clauseWithoutOpener',
     },
     unexpectedLocalVariableOrMethod: {
         defaultMessage:
@@ -393,6 +418,12 @@ const rules = [
         pattern: /^unexpected 'end', expecting end-of-input$/,
         key: 'unexpectedEnd',
     },
+    // An `else` with no `if` (issue #4992).
+    {
+        pattern: /^unexpected '(else|elsif|when)', (?:expecting end-of-input|ignoring it)$/,
+        key: 'clauseWithoutOpener',
+        values: (match) => ({ TOKEN: match[1], OPENER: match[1] === 'when' ? 'case' : 'if' }),
+    },
     {
         pattern: /^unexpected '(.+)', (?:expecting end-of-input|ignoring it)$/,
         key: 'unexpectedToken',
@@ -475,6 +506,28 @@ class PrismErrorTranslator {
      */
     missingEndAt(line, keyword) {
         return this._translator(messages.missingEndAt, { LINE: line, KEYWORD: keyword });
+    }
+
+    /**
+     * The hint for a `do` or an `if` that is forgotten, on its line.
+     * @param {number} line - The line (from 1).
+     * @param {string} keyword - `do` or `if`.
+     * @param {string} example - The line as it should be.
+     * @returns {string} The translated message.
+     */
+    missingOpenerAt(line, keyword, example) {
+        const message = keyword === 'do' ? messages.missingDoAt : messages.missingIfAt;
+        return this._translator(message, { LINE: line, EXAMPLE: example });
+    }
+
+    /**
+     * The hint for a `,` that is forgotten.
+     * @param {string} key - `missingCommaInArray` or `missingCommaInArgs`.
+     * @param {string} token - The value after the place of the `,`.
+     * @returns {string} The translated message.
+     */
+    missingCommaAt(key, token) {
+        return this._translator(messages[key], { TOKEN: token });
     }
 }
 
