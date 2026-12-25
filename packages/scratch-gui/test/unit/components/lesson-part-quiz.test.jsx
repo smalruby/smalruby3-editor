@@ -300,6 +300,76 @@ describe('LessonPartQuiz (#2134)', () => {
             expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px', height: '20px' });
         });
 
+        const touch = (type, x, y, pointerId = 1) => {
+            // jsdom の MouseEvent には pointerType・pointerId が無い
+            const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+            Object.defineProperties(event, { pointerType: { value: 'touch' }, pointerId: { value: pointerId } });
+            fireEvent(q('lesson-part-quiz-catcher'), event);
+        };
+
+        test('a finger on the catcher scrolls the Ruby editor and does not answer (#4944)', () => {
+            const onMiss = jest.fn();
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 25, name }], onMiss, onSolve });
+            touch('pointerdown', 300, 400);
+            touch('pointermove', 300, 397);
+            expect(scrollTop).toBe(0);
+            touch('pointermove', 300, 340);
+            touch('pointermove', 300, 300);
+            expect(scrollTop).toBe(100);
+            // もう 1 本の指は動かさない
+            touch('pointermove', 300, 100, 2);
+            touch('pointerup', 300, 300);
+            expect(scrollTop).toBe(100);
+            expect(onMiss).not.toHaveBeenCalled();
+            expect(onSolve).not.toHaveBeenCalled();
+            // 指をはなしたあとは動かない
+            touch('pointermove', 300, 200);
+            expect(scrollTop).toBe(100);
+        });
+
+        test('a tap with a finger answers the line when the finger leaves (#4944)', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
+            touch('pointerdown', 300, 130);
+            expect(onSolve).not.toHaveBeenCalled();
+            touch('pointermove', 302, 133);
+            touch('pointerup', 302, 133);
+            expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
+        test('a cancelled touch does not answer (#4944)', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
+            touch('pointerdown', 300, 130);
+            touch('pointercancel', 300, 130);
+            touch('pointerup', 300, 130);
+            expect(onSolve).not.toHaveBeenCalled();
+        });
+
+        test('the light follows the line when the editor scrolls (#4944)', () => {
+            renderQuiz({ questions: [{ rubyLine: 10, name }] });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '280px' });
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: 40, deltaMode: 0 });
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '240px' });
+        });
+
+        test('a miss keeps the line out of the panel, which grows with the words of the miss (#4944)', () => {
+            renderQuiz({ questions: [{ rubyLine: 10, name }] });
+            // 結果の文が出る前の札は 320 から下。文が出ると 250 から下で、10 行目（280〜300）も真ん中（290〜310）も隠れる
+            q('lesson-part-quiz-panel').getBoundingClientRect = () => ({
+                left: 100,
+                top: q('lesson-part-quiz-feedback') ? 250 : 320,
+                right: 500,
+                bottom: 490,
+                width: 400,
+            });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            // 見えているのは 100〜250。その真ん中
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '165px', height: '20px' });
+        });
+
         test('puts the panel under the sprite pane, not on the lines of the editor (#3352)', () => {
             const pane = document.createElement('div');
             pane.className = 'sprite-selector_sprite-selector_x';

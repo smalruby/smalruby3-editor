@@ -587,6 +587,37 @@ describe('LessonHint container', () => {
         expect(props.onShowHint).toHaveBeenCalledTimes(1);
     });
 
+    describe('the small tag during a question on the lines of the program (#4944)', () => {
+        const { matchMedia } = window;
+        const setPhone = (matches) => {
+            window.matchMedia = () => ({ matches, addEventListener: () => {}, removeEventListener: () => {} });
+        };
+        afterEach(() => {
+            window.matchMedia = matchMedia;
+        });
+        const props = () => ({
+            ...baseProps(),
+            askingLine: true,
+            hint: hintFor(1, { visible: false, minimized: true }),
+        });
+
+        test('is only the page number on a phone, and its name keeps the heading', () => {
+            setPhone(true);
+            const { getByTestId, queryByTestId } = renderContainer(props());
+            expect(getByTestId('lesson-hint-minimized-position')).toHaveTextContent('Hint 2/');
+            expect(queryByTestId('lesson-hint-minimized-heading')).toBeNull();
+            expect(getByTestId('lesson-hint-minimized').getAttribute('aria-label').length).toBeGreaterThan(
+                'Show the hint again Hint 2/9 '.length,
+            );
+        });
+
+        test('keeps the heading on a PC', () => {
+            setPhone(false);
+            const { getByTestId } = renderContainer(props());
+            expect(getByTestId('lesson-hint-minimized-heading')).toBeInTheDocument();
+        });
+    });
+
     test('the small tag glows while the student seems stuck (#2132)', () => {
         const props = { ...baseProps(), nudge: true, hint: hintFor(1, { visible: false, minimized: true }) };
         const { getByTestId } = renderContainer(props);
