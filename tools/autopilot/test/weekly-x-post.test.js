@@ -165,7 +165,7 @@ test('normalizeWeeklyXPostResult: 紹介できる変更が無ければ休む', (
 });
 
 test('weeklyXPostPromptText: 材料と、前に出した Issue の番号を渡す', () => {
-    const t = W.weeklyXPostPromptText('2026-12-28', twoPrs(), { issues: { '2026-12-21': 4500, '2026-12-28': 4600 } });
+    const t = W.weeklyXPostPromptText('2026-12-28', twoPrs(), [{ week: '2026-12-21', issue: 4500 }, { week: '2026-12-28', issue: 4600 }]);
     assert.match(t, /- #40 .*標準課題/);
     assert.match(t, /- #41 .*エディタ/);
     assert.match(t, /#4500/);
@@ -236,29 +236,22 @@ test('findWeeklyXPostIssue: Bot が作った、その週の目印か題のもの
     assert.equal(W.findWeeklyXPostIssue(null, week), null);
 });
 
-test('weeklyXPostPlan: その週の記録か Issue があれば作らない。無ければ作る', () => {
-    const now = Date.parse('2026-12-21T00:00:00Z'); // 月曜 9:00 JST
-    let plan = W.weeklyXPostPlan(now, { issues: { '2026-12-14': 4400 } }, {});
-    assert.equal(plan.action, 'create');
-    assert.equal(plan.week, '2026-12-21');
-    assert.deepEqual(plan.range, { from: '2026-12-14T00:00:00+09:00', to: '2026-12-20T23:59:59+09:00' });
-    assert.deepEqual(plan.record, { issues: { '2026-12-14': 4400 } });
-
-    plan = W.weeklyXPostPlan(now, { issues: { '2026-12-21': 4500 } }, {});
-    assert.equal(plan.action, 'none');
-    assert.equal(plan.issue, 4500);
-
-    plan = W.weeklyXPostPlan(now, null, { issue: 4501 });
-    assert.equal(plan.action, 'none');
-    assert.deepEqual(plan.record, { issues: { '2026-12-21': 4501 } });
+test('pastWeeklyXPostIssues: Bot が作ったこれまでの週の Issue を、閉じたものも古い順に選ぶ', () => {
+    const user = { login: require('../src/phases').getAutopilotBot().login, type: 'Bot' };
+    const of = (number, week, o = {}) => ({ number, title: W.weeklyXPostTitle(week), firstLine: W.weeklyXPostMarker(week), user, ...o });
+    assert.deepEqual(W.pastWeeklyXPostIssues([
+        of(4600, '2026-12-28'), of(4500, '2026-12-21', { state: 'closed', title: '題を直した' }),
+        of(4400, '2026-12-14', { user: { login: 'someone', type: 'User' } }), of(4600, '2026-12-28'),
+    ]), [{ week: '2026-12-21', issue: 4500 }, { week: '2026-12-28', issue: 4600 }]);
+    assert.deepEqual(W.pastWeeklyXPostIssues(null), []);
 });
 
-test('recordWeeklyXPostIssue: 週ごとに足し、古いものは 8 週で捨てる', () => {
-    let rec = null;
-    for (let d = 1; d <= 10; d++) rec = W.recordWeeklyXPostIssue(rec, `2027-01-${String(d).padStart(2, '0')}`, d);
-    assert.equal(Object.keys(rec.issues).length, W.WEEKLY_X_POST_KEEP_WEEKS);
-    assert.equal(rec.issues['2027-01-01'], undefined);
-    assert.equal(rec.issues['2027-01-10'], 10);
+test('weeklyXPostPlan: その週の Issue があれば作らない。無ければ作る。手元の記録は持たない（#4646）', () => {
+    const now = Date.parse('2026-12-21T00:00:00Z');
+    assert.deepEqual(W.weeklyXPostPlan(now), {
+        action: 'create', week: '2026-12-21', range: W.weeklyXPostMaterialRange('2026-12-21'),
+    });
+    assert.deepEqual(W.weeklyXPostPlan(now, { issue: 4501 }), { action: 'none', week: '2026-12-21', issue: 4501 });
 });
 
 test('weeklyXPostIntents / weeklyXPostSummary', () => {

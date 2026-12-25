@@ -3,7 +3,7 @@
  * weekly-x-post.js — 「今週のスモウルビー」の X の文案を、人間待ちの Issue で毎週 1 回出す判断（純粋関数のみ・#4420）。
  *
  * 人間の個人の X のアカウントで、毎週 1 回「今週のスモウルビー」を出す（人間の決定・2026-12-20・#3730）。
- * 毎週月曜日に daemon の組み込みのタスク `weekly-x-post` が、先週 develop にマージした PR のうち使う人に見えるもの
+ * 毎週月曜日に daemon の組みこみのタスク `weekly-x-post` が、先週 develop にマージした PR のうち使う人に見えるもの
  * （レッスン・クラス管理・標準課題・エディタ）を材料に、決まった形の文案を入れた Issue を作る。投稿は人間が行う。
  * ここはその判断（JST の週・材料の分け方・文案・本文・その週の Issue があるか）だけを持つ。
  * 実行（PR を読む・Issue を作る・Project に入れる）は `learn-tasks.js` の `runWeeklyXPost`。
@@ -21,9 +21,6 @@ const { isAutopilotBot, sanitizeForSurface } = require('./phases');
 
 /** 週の区切りのタイムゾーン（JST・分） */
 const WEEKLY_X_POST_TZ_MIN = 540;
-
-/** 週ごとの記録を何週分残すか */
-const WEEKLY_X_POST_KEEP_WEEKS = 8;
 
 /** 本文の 1 行目の目印。開発者ごとに daemon が動いても週に 1 つにするため、担当を入れない */
 const WEEKLY_X_POST_MARKER_PREFIX = '<!-- autopilot-weekly-x-post';
@@ -237,13 +234,13 @@ function normalizeWeeklyXPostResult(result, material) {
  * worker に渡す材料のファイルの文。
  * @param {string} week
  * @param {object} material {@link selectWeeklyMaterial} の戻り値
- * @param {{issues?: object}|null} prev タスクの記録の `weeklyXPost`
+ * @param {{week: string, issue: number}[]} past {@link pastWeeklyXPostIssues} の戻り値
  * @returns {string}
  */
-function weeklyXPostPromptText(week, material, prev) {
+function weeklyXPostPromptText(week, material, past) {
     const labelOf = (k) => CATEGORIES.find((c) => c.key === k).label;
-    const past = Object.entries((prev && prev.issues) || {}).filter(([w]) => w !== week).sort()
-        .slice(-PAST_ISSUES_MAX).map(([w, n]) => `- #${n}（${w}）`);
+    const pastLines = (past || []).filter((p) => p.week !== week)
+        .slice(-PAST_ISSUES_MAX).map((p) => `- #${p.issue}（${p.week}）`);
     return [
         `# 今週のスモウルビー（${week} の週）の材料`, '',
         '## 先週 develop にマージした、使う人に見える PR', '',
@@ -251,7 +248,7 @@ function weeklyXPostPromptText(week, material, prev) {
         '## 画像の候補', '',
         ...(material.images.length ? material.images.map((im) => `- ${im.path}（#${im.pr}）`) : ['- 無い']), '',
         '## 前に出した Issue（同じ話をくり返さない）', '',
-        ...(past.length ? past : ['- まだ無い']), '',
+        ...(pastLines.length ? pastLines : ['- まだ無い']), '',
     ].join('\n');
 }
 
@@ -413,39 +410,34 @@ function findWeeklyXPostIssue(issues, week) {
 }
 
 /**
- * 週ごとの記録に足す（古いものは {@link WEEKLY_X_POST_KEEP_WEEKS} 週で捨てる）。
- * @param {{issues?: object}|null} prev
- * @param {string} week
- * @param {number} issue
- * @returns {{issues: object}}
+ * Issue の一覧から、これまでの週の Issue を古い順に選ぶ（文案の worker に渡し、同じ話をくり返さないため）。
+ * 見分け方は {@link findWeeklyXPostIssue} と同じ。手元に記録を持たない（#4646）。
+ * @param {object[]|null} issues
+ * @returns {{week: string, issue: number}[]}
  */
-function recordWeeklyXPostIssue(prev, week, issue) {
-    const issues = { ...((prev && prev.issues) || {}), [week]: issue };
-    const keep = Object.keys(issues).filter((k) => WEEK_RE.test(k)).sort().slice(-WEEKLY_X_POST_KEEP_WEEKS);
-    return { issues: Object.fromEntries(keep.map((k) => [k, issues[k]])) };
+function pastWeeklyXPostIssues(issues) {
+    const weeks = new Set((issues || []).map((i) => {
+        const m = /week=(\d{4}-\d{2}-\d{2}) -->$/.exec(String((i && i.firstLine) || '').trim())
+            || /（(\d{4}-\d{2}-\d{2})）$/.exec(String((i && i.title) || '').trim());
+        return m && m[1];
+    }).filter(Boolean));
+    return [...weeks].sort().map((week) => ({ week, issue: findWeeklyXPostIssue(issues, week) }))
+        .filter((p) => p.issue != null);
 }
 
 /**
  * すること。
- *  - その週にもう作った記録がある → none（閉じられていても作り直さない。週に 1 つ）
- *  - 記録は無いが、その週の Issue がある → none（記録に足す。ほかの開発者の daemon が作ったものも）
+ *  - その週の Issue がある → none（閉じられていても作り直さない。ほかの開発者の daemon が作ったものも。週に 1 つ）
  *  - それ以外 → create（材料の期間を返す。本文は材料を読んでから {@link renderWeeklyXPostIssue} で作る）
+ * 手元に記録を持たず、毎回 Bot の作った Issue から見つけ直す（{@link findWeeklyXPostIssue}・#4646）。
  * @param {number} nowMs
- * @param {{issues?: object}|null} prev タスクの記録の `weeklyXPost`
  * @param {{issue?: number|null}} [found] Issue の一覧から見つけたもの
- * @returns {{action: 'none'|'create', week: string, issue?: number, range?: {from: string, to: string},
- *   record: {issues: object}}}
+ * @returns {{action: 'none'|'create', week: string, issue?: number, range?: {from: string, to: string}}}
  */
-function weeklyXPostPlan(nowMs, prev, found = {}) {
+function weeklyXPostPlan(nowMs, found = {}) {
     const week = weeklyXPostWeekKey(nowMs);
-    const issues = (prev && prev.issues) || {};
-    if (Number.isInteger(issues[week])) {
-        return { action: 'none', week, issue: issues[week], record: recordWeeklyXPostIssue(prev, week, issues[week]) };
-    }
-    if (Number.isInteger(found.issue)) {
-        return { action: 'none', week, issue: found.issue, record: recordWeeklyXPostIssue(prev, week, found.issue) };
-    }
-    return { action: 'create', week, range: weeklyXPostMaterialRange(week), record: { issues: { ...issues } } };
+    if (Number.isInteger(found.issue)) return { action: 'none', week, issue: found.issue };
+    return { action: 'create', week, range: weeklyXPostMaterialRange(week) };
 }
 
 /**
@@ -466,7 +458,6 @@ function weeklyXPostSummary(plan, number) {
 module.exports = {
     WEEKLY_X_POST_DRAFT_WEIGHT_MAX,
     WEEKLY_X_POST_TZ_MIN,
-    WEEKLY_X_POST_KEEP_WEEKS,
     WEEKLY_X_POST_MARKER_PREFIX,
     WEEKLY_X_POST_SEARCH_PHRASE,
     CATEGORIES,
@@ -483,7 +474,7 @@ module.exports = {
     weeklyXPostTitle,
     renderWeeklyXPostIssue,
     findWeeklyXPostIssue,
-    recordWeeklyXPostIssue,
+    pastWeeklyXPostIssues,
     weeklyXPostPlan,
     weeklyXPostIntents,
     weeklyXPostSummary,
