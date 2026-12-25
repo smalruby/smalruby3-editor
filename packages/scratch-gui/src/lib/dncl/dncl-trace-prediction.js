@@ -112,12 +112,6 @@ const namesSetBy = (s) => [...(s.targets || []), s.target].filter((t) => t && t.
 
 const loopNamesOf = (loop) => [loop.name, ...loop.body.filter(Boolean).flatMap(loopNamesOf)];
 
-// Whether a line in a loop sets a loop variable: the times round are not the ones of the header.
-const setsLoopVariable = (first, loop) => {
-    const names = loopNamesOf(loop);
-    return findStatement(first.body, (s) => namesSetBy(s).some((name) => names.includes(name))) !== null;
-};
-
 /**
  * The names of the functions a part of the JaAST calls, once for each place they are called.
  * @param {*} node - The part: a node, a list of nodes or a value in a node.
@@ -131,6 +125,34 @@ const callsIn = (node) => {
     return inside;
 };
 
+/**
+ * The functions a part of the program calls, with the ones they call in turn.
+ * @param {*} part - The part of the JaAST (`callsIn`).
+ * @param {Map<string, object>} functions - The functions of the program by name.
+ * @returns {{calls: Array<string>, called: Set<string>}} `calls` has a name once for each place that
+ *     calls it, where the lines of a function called are looked at once; `called` the functions.
+ */
+const functionsCalledIn = (part, functions) => {
+    const calls = callsIn(part);
+    const called = new Set();
+    for (let i = 0; i < calls.length; i++) {
+        if (!functions.has(calls[i]) || called.has(calls[i])) continue;
+        called.add(calls[i]);
+        calls.push(...callsIn(functions.get(calls[i]).body));
+    }
+    return { calls, called };
+};
+
+// Whether a line in a loop, or in a function called there, sets a loop variable (the variables are
+// shared): the times round are not the ones of the header.
+const setsLoopVariable = (first, loop, functions) => {
+    const names = loopNamesOf(loop);
+    const { called } = functionsCalledIn(first.body, functions);
+    return [first.body, ...[...called].map((name) => functions.get(name).body)].some(
+        (body) => findStatement(body, (s) => namesSetBy(s).some((name) => names.includes(name))) !== null,
+    );
+};
+
 // The loops of the statements that are in no other loop.
 const outerLoopsOf = (body) => body.flatMap((s) => (isLoop(s) ? [s] : bodiesOf(s).flatMap(outerLoopsOf)));
 
@@ -138,20 +160,13 @@ const outerLoopsOf = (body) => body.flatMap((s) => (isLoop(s) ? [s] : bodiesOf(s
  * The statements whose loops make the rows of the run: the ones of the program or, when only a
  * function it calls once has a loop, the ones of that function.
  * @param {object} program - The JaAST.
+ * @param {Map<string, object>} functions - The functions of the program by name.
  * @returns {?Array<object>} The statements, or null when the times round of a function come among
  *     the others and the rows cannot be told before the run.
  */
-const statementsWithLoops = (program) => {
-    const functions = new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
+const statementsWithLoops = (program, functions) => {
     const main = program.body.filter((s) => s.type !== 'FunctionDef');
-    const calls = callsIn(main);
-    // The functions called by a function that is called are looked at too, each of them once.
-    const called = new Set();
-    for (let i = 0; i < calls.length; i++) {
-        if (!functions.has(calls[i]) || called.has(calls[i])) continue;
-        called.add(calls[i]);
-        calls.push(...callsIn(functions.get(calls[i]).body));
-    }
+    const { calls, called } = functionsCalledIn(main, functions);
     const looping = [...called].filter((name) => hasLoop(functions.get(name).body));
     if (looping.length === 0) {
         if (hasLoop(main)) return main;
@@ -160,23 +175,30 @@ const statementsWithLoops = (program) => {
         return unused ? unused.body : main;
     }
     if (hasLoop(main) || looping.length > 1) return null;
-    return calls.filter((name) => name === looping[0]).length === 1 ? functions.get(looping[0]).body : null;
+    // The function runs once when it, and each function that leads to it, is called in one place.
+    const [name] = looping;
+    const leading = [...called].filter(
+        (one) => one === name || functionsCalledIn(functions.get(one).body, functions).called.has(name),
+    );
+    const runsOnce = leading.every((one) => calls.filter((call) => call === one).length === 1);
+    return runsOnce ? functions.get(name).body : null;
 };
 
 /**
  * The loops of the statements, one after another, when their times round are known before the run.
  * @param {Array<object>} body - The statements (more than one of them has a loop).
+ * @param {Map<string, object>} functions - The functions of the program by name.
  * @returns {?Array<?object>} The loops (`knownLoop`), with `null` for the lines between two of them,
  *     or null when the times of one are not known.
  */
-const knownSequence = (body) => {
+const knownSequence = (body, functions) => {
     const sequence = [];
     const statements = body.filter((s) => s.type !== 'Comment');
     const last = statements.map(isLoop).lastIndexOf(true);
     for (const [index, s] of statements.entries()) {
         if (isLoop(s)) {
             const loop = knownLoop(s);
-            if (!loop || setsLoopVariable(s, loop)) return null;
+            if (!loop || setsLoopVariable(s, loop, functions)) return null;
             sequence.push(loop);
             continue;
         }
@@ -238,17 +260,18 @@ const loopsOf = (lines) => {
     const { program } = parse(lines.join('\n'));
     if (!program || !hasLoop(program.body)) return null;
     const unknown = { loop: null, planned: { rows: null } };
-    const body = statementsWithLoops(program);
+    const functions = new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
+    const body = statementsWithLoops(program, functions);
     if (!body) return unknown;
     const outer = outerLoopsOf(body);
     if (outer.length > 1) {
-        const sequence = knownSequence(body);
+        const sequence = knownSequence(body, functions);
         return sequence ? { loop: null, planned: { rows: loopRowsOf(sequence) } } : unknown;
     }
     const [first] = outer;
     if (hasLoop(first.body)) {
         const loop = knownLoop(first);
-        if (!loop || setsLoopVariable(first, loop)) return unknown;
+        if (!loop || setsLoopVariable(first, loop, functions)) return unknown;
         return { loop: null, planned: { rows: loopRowsOf([loop]) } };
     }
     if (first.type !== 'For') return { loop: null, planned: null };
@@ -259,7 +282,7 @@ const loopsOf = (lines) => {
         end: numberOfNode(first.to),
         step: step === null || first.direction === 'up' ? step : -step,
     };
-    return setsLoopVariable(first, { ...loop, body: [] }) ? unknown : { loop, planned: null };
+    return setsLoopVariable(first, { ...loop, body: [] }, functions) ? unknown : { loop, planned: null };
 };
 
 /**

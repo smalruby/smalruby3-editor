@@ -520,6 +520,7 @@ describe('a function with a loop written before the loop of the program', () => 
             [...FUNCTION, ...MAIN, 'f(1)'],
             [...FUNCTION, '関数 g(n):', '    f(n)', ...MAIN, 'g(1)'],
             [...FUNCTION, 'f(1)', 'f(2)'],
+            [...FUNCTION, '関数 g(n):', '    f(n)', 'g(1)', 'g(2)'],
         ]) {
             const shape = predictionShape(lines);
             const rows = initialPredictionRows(shape);
@@ -529,7 +530,25 @@ describe('a function with a loop written before the loop of the program', () => 
     });
 
     test('with no other loop and called once, the rows are the ones of the function', () => {
-        const shape = predictionShape([...FUNCTION, 'f(1)']);
-        expect(labelsOf(initialPredictionRows(shape))).toEqual(['start', '1', '2', '3', '4', '5', 'end']);
+        for (const lines of [
+            [...FUNCTION, 'f(1)'],
+            [...FUNCTION, '関数 g(n):', '    f(n)', 'g(1)'],
+        ]) {
+            const rows = initialPredictionRows(predictionShape(lines));
+            expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', '4', '5', 'end']);
+        }
+    });
+
+    test('a function called in a loop that sets the loop variable: 3 rows to start, with nothing written', () => {
+        const SETS_I = ['関数 h(n):', '    i = i + n', '関数 g(n):', '    h(n)'];
+        for (const call of ['h(1)', 'g(1)']) {
+            const shape = predictionShape([...SETS_I, ...MAIN, `    ${call}`]);
+            const rows = initialPredictionRows(shape);
+            expect(labelsOf(rows)).toEqual(['start', '1', '2', '3', 'end']);
+            expect(givensOf(shape, rows, 'i')).toEqual([null, null, null, null, null]);
+        }
+        // Not called in the loop, it changes nothing.
+        const shape = predictionShape([...SETS_I, ...MAIN, 'h(1)']);
+        expect(givensOf(shape, initialPredictionRows(shape), 'i')).toEqual([null, '1', '2', null]);
     });
 });
