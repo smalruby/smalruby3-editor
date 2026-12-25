@@ -11,6 +11,7 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 
 /* Non-blocking toast pinned to the top-center of the viewport, above the editor but
    below modals. Only the toast itself takes pointer events.
+   On phones the container moves it right of the side rail (lib/lessons/toast-placement.js).
    top = menu bar (3rem) + lesson task bar (2.5rem, lesson-task-bar.css) + gap, so the
    toast does not cover the task bar while a challenge is open. */
 .toast {
@@ -163,7 +164,10 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     font-size: 15px;
     font-weight: bold;
     cursor: pointer;
-    white-space: nowrap;
+    /* 1 行に 1 つだけ置いても入らない長さのときだけ、枠の外へ出さずに語の区切りで折り返す（狭いスマホ・#4943） */
+    max-width: 100%;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
 }
 
 .next {
@@ -277,4 +281,26 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 .materials {
     margin-top: 10px;
     max-width: 100%;
+}
+
+/* 幅 320px ほどのスマホ: サイドレールの右に収めると狭いので、余白と絵を詰めてボタンが 1 行に入る幅を残す（#4943） */
+@media (max-width: 360px) {
+    .toast {
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .icon {
+        font-size: 28px;
+    }
+
+    /* 「このレッスンは、あと 3 こ」が 1 行に入る大きさ */
+    .detail {
+        font-size: 14px;
+    }
+
+    .next,
+    .close {
+        padding: 8px 12px;
+    }
 }
