@@ -7,7 +7,7 @@ import { LessonHint } from '../../../src/containers/lesson-hint.jsx';
 import analytics from '../../../src/lib/analytics';
 import { challengeCodeFor, defineChallenge, findChallenge, localizeCode } from '../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../src/lib/lessons/hint-blocks';
-import { findHintClearance } from '../../../src/lib/lessons/hint-targets';
+import { computeHintAsidePlacement, findHintClearance } from '../../../src/lib/lessons/hint-targets';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
@@ -17,7 +17,11 @@ jest.mock('../../../src/lib/lessons/hint-blocks', () => ({
 
 jest.mock('../../../src/lib/lessons/hint-targets', () => {
     const actual = jest.requireActual('../../../src/lib/lessons/hint-targets');
-    return { ...actual, findHintClearance: jest.fn(actual.findHintClearance) };
+    return {
+        ...actual,
+        computeHintAsidePlacement: jest.fn(actual.computeHintAsidePlacement),
+        findHintClearance: jest.fn(actual.findHintClearance),
+    };
 });
 
 const applied = [];
@@ -83,6 +87,16 @@ const renderContainer = (props, locale = 'en') =>
     );
 
 const flush = () => act(() => Promise.resolve());
+
+test.each([
+    ['the first page goes', 0, true],
+    ['the other pages do not go', 1, false],
+])('when the balloon hides the script to change, %s to the side of the stage (#4942)', async (name, index, asked) => {
+    computeHintAsidePlacement.mockClear();
+    renderContainer({ ...baseProps(), aside: true, hint: hintFor(index) });
+    await flush();
+    expect(computeHintAsidePlacement.mock.calls.length > 0).toBe(asked);
+});
 
 describe('the mark of a hint page that does not use the palette (#4896)', () => {
     test.each([

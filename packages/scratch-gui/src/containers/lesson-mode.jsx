@@ -152,8 +152,9 @@ const LessonMode = ({
         rubyVersion,
         scratchBlocks,
     });
-    // 始めた画面に、ヒント 1 が直すように言うスクリプトを写す（開いたときに 1 回だけ・#4898）
-    useStartScript({ current, session: hint ? hint.session : 0, scratchBlocks, vm });
+    // 始めた画面に、ヒント 1 が直すように言うスクリプトを写す（開いたときに 1 回だけ・#4898）。どこへ動かしても
+    // スクリプトの頭が吹き出しに隠れるときは、吹き出しのほうをステージの側に出す（#4942）
+    const hintAside = useStartScript({ current, session: hint ? hint.session : 0, scratchBlocks, vm });
 
     // 1. 開こうとしているチャレンジがあれば、新しい作品にする（いまの作品に変更が
     //    あればメニューの「新規」と同じ確認）。新しい作品を頼んだことを ref で覚え、
@@ -551,7 +552,7 @@ const LessonMode = ({
                 toastVisible={toastVisible}
             />
             {/* 小さくしたヒントの札も、手が止まったら光らせる */}
-            <LessonHint nudge={hintNudge} />
+            <LessonHint aside={hintAside} nudge={hintNudge} />
             {/* 手が止まったときの「ヒントを見てみよう」（これも document.body への portal） */}
             <LessonHintNudge visible={hintNudge} />
             {/* 画面の部分の名前の札（これも document.body への portal） */}

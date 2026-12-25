@@ -717,6 +717,32 @@ export const hintViewport = (doc, win) => {
     return { left, top, width: win.innerWidth, height: win.innerHeight };
 };
 
+/**
+ * スクリプトの頭が隠れるときに、吹き出しをステージの側（スクリプトエリアの右）に出す置き方（#4942。頼むのは
+ * use-start-script.js）。旗と停止ボタンが見えるように下の端に寄せる。指す場所から離れるので、しっぽは出さない。
+ * @param {object} args - 引数。
+ * @param {?{left: number, top: number, right: number, bottom: number}} args.codeArea - スクリプトエリア（無ければ null）。
+ * @param {{width: number, height: number}} args.balloon - 吹き出しの大きさ。
+ * @param {{width: number, height: number, left: ?number, top: ?number}} args.viewport - 画面の大きさ（`hintViewport`）。
+ * @param {Array<object>} [args.avoid] - かぶせない矩形（`findHintAvoidRects`）。
+ * @param {number} [args.margin] - 画面の端から空ける幅。
+ * @returns {?{left: number, top: number, side: string, arrow: null}} 置き方。スクリプトエリアの右に入らない・かぶせない
+ *   部品にかかるときは null（呼ぶ側は、ふつうの置き方にする）。
+ */
+export const computeHintAsidePlacement = ({ codeArea, balloon, viewport, avoid = [], margin = 8 }) => {
+    if (!codeArea) return null;
+    const { left, top } = clampHintPosition(
+        { left: viewport.width, top: viewport.height },
+        balloon,
+        viewport,
+        margin,
+    );
+    if (left < codeArea.right) return null;
+    const covers = (r) =>
+        left < r.right && left + balloon.width > r.left && top < r.bottom && top + balloon.height > r.top;
+    return avoid.some(covers) ? null : { left, top, side: HINT_SIDES.CENTER, arrow: null };
+};
+
 // ステージをふさがないために、吹き出しがスクリプトの左の端にかかってよい幅（px）。横に長いスクリプトがあると、
 // スクリプトの左は吹き出しの幅（352px）に少し足りない（1300×800 の「文字をえらぼう」のひらがなで 35px）
 const SCRIPT_EDGE = 40;

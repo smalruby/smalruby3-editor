@@ -77,6 +77,7 @@ const SLOW_TESTS = {
     'test/integration/dncl-problem-form.test.js': 21,
     'test/integration/dncl-typing-indent.test.js': 21,
     'test/integration/smalrubot-s1-connection-flow.test.js': 20,
+    'test/integration/smalruby-lessons-start-script.test.js': 20,
 };
 
 // A new lesson goal test that is not in SLOW_TESTS yet: these run the VM for every locale and are slow.

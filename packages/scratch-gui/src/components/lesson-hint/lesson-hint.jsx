@@ -21,7 +21,9 @@ import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
 import {
     HINT_SIDES,
+    HINT_TARGETS,
     clampHintPosition,
+    computeHintAsidePlacement,
     computeHintPlacement,
     findHintAvoidRects,
     findHintClearance,
@@ -143,12 +145,13 @@ const sameRect = (a, b) =>
  * @param {?string} target - 指す場所。
  * @param {?object} focus - 場所の中の指す 1 つのもの（見つからなければ target を指す）。
  * @param {boolean} noPalette - パレットを使わないページか（ステージをふさがないよう、パレットの上に出してよい）。
+ * @param {boolean} aside - ステージの側に出すか（入らなければ、ふつうの置き方にする）。
  * @param {?object} vm - VM（ステージのスプライトの位置を求める）。
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, placement: ?object, remeasure: Function}} 測った結果。
  */
-const useHintPlacement = (target, focus, noPalette, vm, balloonRef, deps) => {
+const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps) => {
     const [state, setState] = useState({ targetRect: null, placement: null });
     const measure = useCallback(() => {
         const el = balloonRef.current;
@@ -160,19 +163,32 @@ const useHintPlacement = (target, focus, noPalette, vm, balloonRef, deps) => {
         // しっぽをヘッダーの帯の横・閉じるボタンの上に出さないよう、どちらの位置も吹き出しからの相対で渡す
         const header = el.querySelector('[data-testid="lesson-hint-drag-handle"]');
         const close = el.querySelector('[data-testid="lesson-hint-close"]');
-        const placement = computeHintPlacement({
-            target: targetRect,
-            balloon: {
-                width: size.width,
-                height: size.height,
-                header: header ? header.getBoundingClientRect().bottom - size.top : 0,
-                closeLeft: close ? close.getBoundingClientRect().left - size.left : null,
-            },
-            viewport: viewportSize(),
-            sides: focusRect ? focusSides(focus) : preferredSides(target),
-            avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
-            clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
-        });
+        const balloon = {
+            width: size.width,
+            height: size.height,
+            header: header ? header.getBoundingClientRect().bottom - size.top : 0,
+            closeLeft: close ? close.getBoundingClientRect().left - size.left : null,
+        };
+        const viewport = viewportSize();
+        const avoid = findHintAvoidRects(document, target, focusRect ? focus : null);
+        const asidePlacement = aside
+            ? computeHintAsidePlacement({
+                  codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
+                  balloon,
+                  viewport,
+                  avoid,
+              })
+            : null;
+        const placement =
+            asidePlacement ||
+            computeHintPlacement({
+                target: targetRect,
+                balloon,
+                viewport,
+                sides: focusRect ? focusSides(focus) : preferredSides(target),
+                avoid,
+                clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
+            });
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
             prev.placement &&
@@ -183,7 +199,7 @@ const useHintPlacement = (target, focus, noPalette, vm, balloonRef, deps) => {
                 ? prev
                 : { targetRect, placement },
         );
-    }, [target, focus, noPalette, vm, balloonRef]);
+    }, [target, focus, noPalette, aside, vm, balloonRef]);
 
     useLayoutEffect(measure, [measure, ...deps]);
     useEffect(() => {
@@ -305,6 +321,7 @@ const useHintDrag = (balloonRef, deps) => {
 
 const LessonHint = ({
     activityDiagram = null,
+    aside = false,
     blocksError = false,
     blocksXml,
     colorMode,
@@ -340,7 +357,7 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, placement } = useHintPlacement(target, focus, noPalette, vm, balloonRef, [
+    const { targetRect, placement } = useHintPlacement(target, focus, noPalette, aside, vm, balloonRef, [
         index,
         blocksXml,
         renderedTick,
@@ -639,6 +656,8 @@ const LessonHint = ({
 LessonHint.propTypes = {
     // 答えのプログラムから描いたアクティビティ図（components/lesson-activity-diagram）。1 ページ目の文の上に出す
     activityDiagram: PropTypes.node,
+    // 吹き出しをステージの側に出すか（指す場所のそばに出すと、直すスクリプトの頭が隠れるとき・#4942）
+    aside: PropTypes.bool,
     blocksError: PropTypes.bool,
     blocksXml: PropTypes.string,
     colorMode: PropTypes.string,

@@ -7,6 +7,7 @@ import {
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
+    computeHintAsidePlacement,
     computeHintPlacement,
     findHintAvoidRects,
     findHintFocusElement,
@@ -1177,5 +1178,31 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         expect(p.side).toBe(HINT_SIDES.BOTTOM);
         expect(p.left).toBeGreaterThanOrEqual(241);
         expect(p.top).toBeGreaterThanOrEqual(210);
+    });
+});
+
+describe('computeHintAsidePlacement', () => {
+    const codeArea = { left: 313, top: 117, right: 923, bottom: 569 };
+    const balloon = { width: 352, height: 419 };
+    const viewport = { left: 0, top: 86, width: 1300, height: 600 };
+
+    test('puts the balloon beside the code area, at the bottom so that the flag stays in sight (1300x600)', () => {
+        expect(computeHintAsidePlacement({ codeArea, balloon, viewport })).toEqual({
+            left: 940,
+            top: 173,
+            side: HINT_SIDES.CENTER,
+            arrow: null,
+        });
+    });
+
+    test('keeps a high balloon below the task bar', () => {
+        expect(computeHintAsidePlacement({ codeArea, balloon: { width: 352, height: 520 }, viewport }).top).toBe(94);
+    });
+
+    test('is null without room beside the code area, without the code area, or over a panel', () => {
+        expect(computeHintAsidePlacement({ codeArea: { ...codeArea, right: 1040 }, balloon, viewport })).toBeNull();
+        expect(computeHintAsidePlacement({ codeArea: null, balloon, viewport })).toBeNull();
+        const panel = { left: 1000, top: 400, right: 1290, bottom: 590 };
+        expect(computeHintAsidePlacement({ codeArea, balloon, viewport, avoid: [panel] })).toBeNull();
     });
 });
