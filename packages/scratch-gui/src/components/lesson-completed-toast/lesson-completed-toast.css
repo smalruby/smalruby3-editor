@@ -294,6 +294,11 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
         font-size: 28px;
     }
 
+    /* 「ぜんぶできた！」が 1 行に入る大きさ（26px だと「！」だけが次の行に落ちる） */
+    .title {
+        font-size: 24px;
+    }
+
     /* 「このレッスンは、あと 3 こ」が 1 行に入る大きさ */
     .detail {
         font-size: 14px;
