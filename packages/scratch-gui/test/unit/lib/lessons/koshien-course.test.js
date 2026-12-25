@@ -26,6 +26,8 @@ import {
 } from '../../../../src/lib/lessons/courses';
 import { createFacts, evaluateGoal, recordExecution, startRun, validateGoal } from '../../../../src/lib/lessons/goal';
 import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
+import * as koshienRubyTexts from '../../../../src/lib/lessons/koshien-ruby.locale';
+import * as koshienTexts from '../../../../src/lib/lessons/koshien.locale';
 import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
 import jaHira from '../../../../src/locales/ja-Hira';
@@ -76,7 +78,7 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
     });
 
     test('every challenge starts the practice game as player1, with the map and the rival of its lesson (#3327)', () => {
-        // 1〜6 はそうげん・相手 AI は停止。7〜11 は、学ぶことが結果に出るマップと相手 AI
+        // 1〜6 はそうげん・相手の AI は停止。7〜11 は、学ぶことが結果に出るマップと相手の AI
         const expected = {
             'koshien-l7-nearest': ['meadow', 'stop'],
             'koshien-l8-avoid': ['maze', 'stop'],
@@ -94,6 +96,23 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
                 });
             });
     });
+
+    // 生徒がレッスンで読んだ言葉を、練習設定の画面でそのまま見つけられるようにする（#4814）
+    test.each([
+        ['ja', ja, /相手 ?の? ?AI/g, '相手のAI'],
+        // にほんごは分かち書きなので、見出しの「あいてのAI」に空白を入れた形
+        ['jaHira', jaHira, /あいて ?の? ?AI/g, 'あいての AI'],
+    ])(
+        'the texts of both koshien courses call the rival as the practice settings do (%s)',
+        (key, messages, re, name) => {
+            expect(name.replace(' ', '')).toBe(messages['gui.koshienSettingsModal.rival']);
+            [koshienTexts, koshienRubyTexts].forEach((texts) => {
+                const found = Object.values(texts[key]).flatMap((text) => text.match(re) || []);
+                expect(found.length).toBeGreaterThan(0);
+                expect([...new Set(found)]).toEqual([name]);
+            });
+        },
+    );
 
     test('every goal is valid and every challenge has hints and debug tips', () => {
         allChallenges().forEach((c) => {
