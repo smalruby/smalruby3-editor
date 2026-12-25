@@ -51,6 +51,15 @@ const errorsOf = async (lines, { locale = 'ja', version = '2', project = makeSpr
 const HASH = 'X = {a: 1}';
 const ARRAY = 'X = [1, 2]';
 const ONLY_LITERAL_KEYS = '[ ] の中に書けるキーは、:a や "a" のように直接書いたものだけです';
+const HASH_CAN_USE =
+    'ハッシュで使えるのは、X[:a]、X[:a] = 1、X.keys、X.values、X.length、X.empty?、X.key?(:a)、X.each do |k, v| です。';
+const ARRAY_CAN_USE =
+    '配列で使えるのは、X[0]、X[0] = 1、X.length、X.push(1)、X.insert(0, 1)、X.delete_at(0)、X.clear、X.empty?、X.include?(1)、X.index(1)、X.first、X.last、X.max、X.min、X.sort、X.reverse、X.join(",")、X.each do |x| です。';
+// `X[:a] = X[:a] + 1` deletes the old value before it is read, so the value goes in a variable first.
+const calcOfKey = (item, calc, name = '@x') =>
+    `ハッシュの値を使って計算するときは、先に ${name} = ${item} ${calc} と書いて変数に入れ、次の行に ${item} = ${name} と書きます。`;
+const NIL_WITH = (name) =>
+    `nil と比べることはできません。空かどうかを調べるときは、先に ${name} = "" と入れておき、${name} == "" と比べます。`;
 
 // [the line that sets X, the wrong line, what the error tells after "cannot be used in Smalruby"]
 const CASES = [
@@ -111,6 +120,82 @@ const CASES = [
         'say(X.keys)',
         'keys と values はハッシュで使います。配列の要素を順に見るときは X.each do |x| を使います。',
     ],
+    // The rest of right Ruby without a block (issue #4922)
+    ...['+', '-', '*', '/', '%'].flatMap((operator) => [
+        [HASH, `X[:a] ${operator}= 1`, calcOfKey('X[:a]', `${operator} 1`)],
+        [ARRAY, `X[0] ${operator}= 1`, `代わりに X[0] = X[0] ${operator} 1 と書きます。`],
+    ]),
+    [HASH, 'X["a"] += "b"', calcOfKey('X["a"]', '+ "b"')],
+    // `x` is used in the code
+    [HASH, 'X[:a] += x', calcOfKey('X[:a]', '+ x', '@y')],
+    // `X[@i] - @x - 1` would not be the same
+    [ARRAY, 'X[@i + 1] -= @x - 1', '代わりに X[@i + 1] = X[@i + 1] - (@x - 1) と書きます。'],
+    [HASH, 'X[:a] ||= 1', '代わりに X[:a] = 1 unless X.key?(:a) と書きます。'],
+    [HASH, 'X[@k] += 1', `${ONLY_LITERAL_KEYS}（例: X[:a] = 1）。`],
+    [HASH, 'say(X.size)', '代わりに X.length と書きます。'],
+    [HASH, 'say(X.count)', '代わりに X.length と書きます。'],
+    [HASH, 'say(X.keys.size)', '代わりに X.length と書きます。'],
+    [HASH, 'say(X.keys.count)', '代わりに X.length と書きます。'],
+    [HASH, 'say(1) if X.any?', '代わりに !X.empty? と書きます。'],
+    [HASH, 'say(X.sum)', HASH_CAN_USE],
+    [HASH, 'say(X.value?(1))', HASH_CAN_USE],
+    [HASH, 'X.merge!({b: 1})', HASH_CAN_USE],
+    [HASH, 'say(X.count(1))', HASH_CAN_USE],
+    [HASH, 'X.shift', 'ハッシュのキーを 1 つだけ消す書き方はありません。全部を消すときは X = {} と書きます。'],
+    [HASH, 'X.unshift(1)', 'ハッシュにキーと値を足すときは X[:b] = 2 のように書きます。'],
+    [HASH, 'X.nil?', NIL_WITH('@x')],
+    [HASH, 'say(X[:a].nil?)', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
+    [HASH, 'say(1) unless X[:a].nil?', 'ハッシュにキーがあるかを調べるときは X.key?(:a) のように書きます。'],
+    [ARRAY, 'say(X.size)', '代わりに X.length と書きます。'],
+    [ARRAY, 'say(X.count)', '代わりに X.length と書きます。'],
+    [ARRAY, 'say(1) if X.size > 1', '代わりに X.length と書きます。'],
+    [ARRAY, 'say(X.sort.size)', '代わりに X.length と書きます。'],
+    [ARRAY, 'say(X.at(0))', '代わりに X[0] と書きます。'],
+    [ARRAY, 'say(X.fetch(@i))', '代わりに X[@i] と書きます。'],
+    [ARRAY, 'say(X.find_index(1))', '代わりに X.index(1) と書きます。'],
+    [ARRAY, 'say(X.member?(1))', '代わりに X.include?(1) と書きます。'],
+    [ARRAY, 'say(1) if X.any?', '代わりに !X.empty? と書きます。'],
+    [ARRAY, 'say(1) if X.none?', '代わりに X.empty? と書きます。'],
+    [ARRAY, 'say(X.sample)', '代わりに X[rand(X.length)] と書きます。'],
+    // The blocks do not count from the end: `X[-1]` is empty, and nothing is set or inserted there
+    [ARRAY, 'X[-1] += 1', '代わりに X[X.length - 1] = X[X.length - 1] + 1 と書きます。'],
+    [ARRAY, 'say(X.at(-1))', '代わりに X.last と書きます。'],
+    [ARRAY, 'say(X.fetch(-2))', '代わりに X[X.length - 2] と書きます。'],
+    [ARRAY, 'X.insert(-1, 3, 4)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(3)）。'],
+    [ARRAY, 'X[0] -= @b[0]', '代わりに X[0] = X[0] - @b[0] と書きます。'],
+    [ARRAY, 'X.append(1)', '代わりに X.push(1) と書きます。'],
+    // A symbol is an item with `.to_s`, and an item that no block can hold is not told as another one
+    [ARRAY, 'X.append(:b)', '代わりに X.push(:b.to_s) と書きます。'],
+    [ARRAY, 'X.push(:b, :c)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(:b.to_s)）。'],
+    [ARRAY, 'X.unshift([1])', '配列に足すときは、要素を 1 つずつ足します（例: X.insert(0, 1)）。'],
+    [ARRAY, 'X.unshift("b")', '代わりに X.insert(0, "b") と書きます。'],
+    [ARRAY, 'X.prepend(1)', '代わりに X.insert(0, 1) と書きます。'],
+    [
+        ARRAY,
+        'X.pop',
+        '要素を 1 つ消すときは X.delete_at(-1) と書きます。消す前の値を使うときは、先に X.last を変数に入れておきます。',
+    ],
+    [
+        ARRAY,
+        '@x = X.shift',
+        '要素を 1 つ消すときは X.delete_at(0) と書きます。消す前の値を使うときは、先に X.first を変数に入れておきます。',
+    ],
+    [ARRAY, 'X.push(1, 2)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(1)）。'],
+    [ARRAY, 'X.append(@x, 2)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(@x)）。'],
+    [ARRAY, 'X.unshift(1, 2)', '配列に足すときは、要素を 1 つずつ足します（例: X.insert(0, 2)）。'],
+    [ARRAY, 'X.insert(1, 3, 4)', '配列に足すときは、要素を 1 つずつ足します（例: X.insert(1, 4)）。'],
+    [ARRAY, 'X.concat([3, 4])', '配列に足すときは、要素を 1 つずつ足します（例: X.push(3)）。'],
+    [ARRAY, 'X.concat(@b)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(1)）。'],
+    // An item that no block can hold is not in the example.
+    [ARRAY, 'X.push([1], nil)', '配列に足すときは、要素を 1 つずつ足します（例: X.push(1)）。'],
+    [ARRAY, 'say(X.sum)', ARRAY_CAN_USE],
+    [ARRAY, 'say(X.uniq)', ARRAY_CAN_USE],
+    [ARRAY, 'say(X.count(1))', ARRAY_CAN_USE],
+    [ARRAY, 'say(X.first(2))', ARRAY_CAN_USE],
+    [ARRAY, 'say(X[0, 2])', ARRAY_CAN_USE],
+    [ARRAY, 'say(X[0..1])', ARRAY_CAN_USE],
+    [ARRAY, '@b = X + [3]', ARRAY_CAN_USE],
+    [ARRAY, 'say(X.nil?)', NIL_WITH('@x')],
 ];
 const NAMES = ['@h', '$h', 'h'];
 const casesOf = (cases) =>
@@ -189,6 +274,119 @@ describe('the error of right Ruby that has no block', () => {
         });
     });
 
+    // What `instead` tells is made from the code of the student: it has to convert in every case above.
+    test('every line that is told to write instead converts', async () => {
+        const examples = CASES.flatMap(([setting, , hint]) => {
+            const match = hint.match(/^代わりに (.*) と書きます。$/);
+            return match ? [[setting, match[1]]] : [];
+        });
+        expect(examples.length).toBeGreaterThan(20);
+        for (const [setting, example] of examples) {
+            const line = / = |\.push|\.insert/.test(example) ? example : `say(${example})`;
+            expect([line, await errorsOf([setting, line].map((text) => text.replace(/X/g, '@h')))]).toEqual([
+                line,
+                [],
+            ]);
+        }
+    });
+
+    // A block goes on over more lines, so only its first line is quoted.
+    describe('a block that has no loop', () => {
+        const EACH_OF_HASH = 'ハッシュを順に見るときは、X.each do |k, v| と書きます（k がキー、v が値）。';
+        const WITH_INDEX =
+            '番号を使って順に見るときは、X.length.times do |i| と書きます。要素は X[i] で、番号は 0 からです。';
+
+        test.each(
+            casesOf([
+                [HASH, 'X.each do |k|', EACH_OF_HASH],
+                [HASH, 'X.each do |k, v, w|', EACH_OF_HASH],
+                [HASH, 'X.each_pair do |k, v|', EACH_OF_HASH],
+                [HASH, 'X.each_with_index do |k, i|', EACH_OF_HASH],
+                [HASH, 'X.each_key do |k|', '代わりに X.keys.each do |k| と書きます。'],
+                [HASH, 'X.each_value do |a|', '代わりに X.values.each do |a| と書きます。'],
+                [HASH, 'X.map do |k, v|', HASH_CAN_USE],
+                [ARRAY, 'X.each_with_index do |x, i|', WITH_INDEX],
+                [ARRAY, 'X.each_index do |i|', WITH_INDEX],
+                [ARRAY, 'X.reverse_each do |x|', '代わりに X.reverse.each do |x| と書きます。'],
+                [ARRAY, 'X.map do |x|', ARRAY_CAN_USE],
+            ]),
+        )('after %s, %s', async (setting, line, hint) => {
+            expect(await errorsOf([setting, line, '  move(1)', 'end'])).toEqual([
+                expect.objectContaining({
+                    row: 2,
+                    text: `「${line}...」はスモウルビーでは使えません。\n${hint}`,
+                }),
+            ]);
+        });
+    });
+
+    describe('nil?', () => {
+        test.each([
+            'say(@s.nil?)',
+            'say(1) if @s.nil?',
+            'say(1) unless @s.nil?',
+            'say(!@s.nil?)',
+            'say(1) if @x && !@s.nil?',
+            'wait until @s.nil?',
+        ])('%s', async (line) => {
+            const errors = await errorsOf(['@s = "ab"', line]);
+            expect(errors.map(({ row, text }) => [row, text])).toEqual([
+                [2, `「${line}」はスモウルビーでは使えません。\n${NIL_WITH('@s')}`],
+            ]);
+        });
+
+        test('it is told in version 1 too', async () => {
+            const [{ text }] = await errorsOf(['say($s.nil?)'], { version: '1' });
+            expect(text).toContain(NIL_WITH('$s'));
+        });
+    });
+
+    describe('when', () => {
+        const ONE_VALUE =
+            'when に書けるのは、数・文字列・変数・式を 1 つだけです。ほかの分け方をするときは、if と elsif を使います（例: if @s == 1 || @s == 2）。';
+
+        test.each([
+            ['when nil', NIL_WITH('@s')],
+            ['when 1, 2', ONE_VALUE],
+            ['when 1, nil', ONE_VALUE],
+            ['when 1..2', ONE_VALUE],
+            ['when (1..2)', ONE_VALUE],
+            ['when :a', ONE_VALUE],
+            [
+                'when [1]',
+                '配列やハッシュは、まるごと比べられません。中身を 1 つずつ比べるか（例: @a[0] == 1、@h[:a] == 1）、空かどうかを調べます（例: @a.empty?、@h.empty?）。',
+            ],
+            ['when Integer', '比べられるのは、数・文字列・変数・式です（例: @x == 1）。'],
+        ])('%s', async (line, hint) => {
+            const errors = await errorsOf(['@s = 1', 'case @s', line, '  say(1)', 'end']);
+            expect(errors.map(({ row, text }) => [row, text])).toEqual([
+                [3, `「${line}」はスモウルビーでは使えません。\n${hint}`],
+            ]);
+        });
+    });
+
+    test('size in the head of a loop is quoted by itself', async () => {
+        const [{ row, text }] = await errorsOf(['@a = [1, 2]', '@a.size.times do |i|', '  say(i)', 'end']);
+        expect([row, text]).toEqual([
+            2,
+            '「@a.size」はスモウルビーでは使えません。\n代わりに @a.length と書きます。',
+        ]);
+    });
+
+    // Nothing in the code tells what `@z` is: only a method that is right for every kind is told.
+    test.each([
+        ['say(@z.size)', '代わりに @z.length と書きます。'],
+        ['say("abc".size)', '代わりに "abc".length と書きます。'],
+        ['say(answer.size)', '代わりに answer.length と書きます。'],
+        ['@z[0] += 1', '代わりに @z[0] = @z[0] + 1 と書きます。'],
+        ['@z[:a] += 1', calcOfKey('@z[:a]', '+ 1')],
+        ['@z.unshift(1)', '代わりに @z.insert(0, 1) と書きます。'],
+    ])('%s of a name that is not set', async (line, hint) => {
+        expect((await errorsOf([line])).map(({ text }) => text)).toEqual([
+            `「${line}」はスモウルビーでは使えません。\n${hint}`,
+        ]);
+    });
+
     // Every message of these errors is in the three languages: with no message, `onError` throws.
     describe.each(Object.keys(LOCALES))('in %s', (locale) => {
         const CANNOT = {
@@ -201,6 +399,9 @@ describe('the error of right Ruby that has no block', () => {
             const lines = [
                 ...CASES.map(([setting, line]) => [setting, line].map((text) => text.replace(/X/g, '@h'))),
                 ...['@s == nil', '@s == [1]', '@s == self'].map((condition) => [`say(${condition})`]),
+                ['case @s', 'when 1, 2', '  say(1)', 'end'],
+                ['@h = {a: 1}', '@h.each do |k|', '  say(k)', 'end'],
+                ['@a.each_with_index do |x, i|', '  say(x)', 'end'],
             ];
             for (const code of lines) {
                 const [{ text }] = await errorsOf(code, { locale });
@@ -215,6 +416,17 @@ describe('the error of right Ruby that has no block', () => {
         ['@h = {a: 1}', '@h.claer'],
         ['@a = [1, 2]', '@a.delite_at(0)'],
         ['@s = 1', 'mvoe(10)'],
+        ['@a = [1, 2]', '@a.sise'],
+        ['@a = [1, 2]', '@a[0] += foo.bar'],
+        ['@s = 1', 'foo.nil?'],
+        // Not right in Ruby: a string has no `pop`, and its `count` needs what to count
+        ['@s = "abc"', '@s.pop'],
+        ['@s = "abc"', 'say(@s.count)'],
+        ['@s = "abc"', 'say(@s.keys.size)'],
+        ['@s = 1', 'say(true.size)'],
+        // No block has the operator, so there is nothing to write instead
+        ['@a = [1, 2]', '@a[0] **= 2'],
+        ['@a = [1, 2]', '@a[0] ||= 2'],
     ])('after %s, a typing error (%s) still tells to check the spelling', async (setting, line) => {
         const [{ text }] = await errorsOf([setting, line]);
         expect(text).toContain('命令がまちがっています。\nつづりを確認するか');
@@ -223,6 +435,7 @@ describe('the error of right Ruby that has no block', () => {
     // Ruby cannot run these either: a hash and an array have no `first=` and no `to_i=`.
     test.each([
         ['@h = {a: 1}', '@h.first += 1'],
+        ['@h = {a: 1}', '@h.size += 1'],
         ['@a = [1, 2]', '@a.to_i += 1'],
     ])('after %s, %s is still the wrong instruction', async (setting, line) => {
         const [{ text }] = await errorsOf([setting, line]);
@@ -337,6 +550,54 @@ describe('what the errors tell to write works', () => {
             '@a.delete_at(0)',
             '@r_rest = @a.join(",")',
             '@r_whole = @a[0] == "q"',
+            // What the errors of issue #4922 tell
+            '@h[:n] = 1',
+            '@x = @h[:n] + 2',
+            '@h[:n] = @x',
+            '@h[:n] = 9 unless @h.key?(:n)',
+            '@h[:m] = 9 unless @h.key?(:m)',
+            '@r_hash_calc = @h[:n]',
+            '@r_hash_default = @h[:m]',
+            '@r_hash_length = @h.length',
+            '@r_hash_any = !@h.empty?',
+            '@h.values.each do |v|',
+            '  @r_each_value = v',
+            'end',
+            '@b = [5, 6, 7]',
+            '@b[0] = @b[0] - (1 - 3)',
+            '@r_calc = @b[0]',
+            '@r_length = @b.length',
+            '@r_last = @b.last',
+            '@b.delete_at(-1)',
+            '@r_popped = @b.join(",")',
+            '@r_first = @b.first',
+            '@b.delete_at(0)',
+            '@r_shifted = @b.join(",")',
+            '@b.insert(0, "z")',
+            '@b.push(8)',
+            '@r_inserted = @b.join(",")',
+            '@r_index = @b.index(8)',
+            '@r_include = @b.include?(8)',
+            '@r_array_any = !@b.empty?',
+            '@r_sample = @b.include?(@b[rand(@b.length)])',
+            '@r_with_index = ""',
+            '@b.length.times do |i|',
+            '  @r_with_index = @r_with_index + @b[i].to_s',
+            'end',
+            '@r_reverse = ""',
+            '@b.reverse.each do |item|',
+            '  @r_reverse = @r_reverse + item.to_s',
+            'end',
+            '@c = [1, 2, 3]',
+            '@c[@c.length - 1] = @c[@c.length - 1] + 5',
+            '@r_calc_from_end = @c.join(",")',
+            '@r_from_end = @c[@c.length - 2]',
+            '@c.push(:b.to_s)',
+            '@r_symbol = @c.last',
+            '@w = 2',
+            'if @w == 1 || @w == 2',
+            '  @r_when = "yes"',
+            'end',
             '@s = ""',
             '@r_s_empty = @s == ""',
             '@r_s_not_empty = @s != ""',
@@ -366,6 +627,28 @@ describe('what the errors tell to write works', () => {
             item: 'P',
             rest: 'q',
             whole: 'true',
+            hash_calc: '3',
+            hash_default: '9',
+            hash_length: '2',
+            hash_any: 'true',
+            each_value: '9',
+            calc: '7',
+            length: '3',
+            last: '7',
+            popped: '7,6',
+            first: '7',
+            shifted: '6',
+            inserted: 'z,6,8',
+            index: '2',
+            include: 'true',
+            array_any: 'true',
+            sample: 'true',
+            with_index: 'z68',
+            reverse: '86z',
+            calc_from_end: '1,2,8',
+            from_end: '2',
+            symbol: 'b',
+            when: 'yes',
             s_empty: 'true',
             s_not_empty: 'false',
         });

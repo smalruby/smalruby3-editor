@@ -546,8 +546,8 @@ puts("a")
 - **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分には `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`）。
 - **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
-- **`when` の値は 1 つだけ**: `when 1, 2` は同じエラーにする。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
-- **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列（式展開を除く）・値のブロック（`@x`、`1 + 2`、`true` など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・式展開の文字列・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when "a#{@x}"`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行の「命令がまちがっています」のエラー。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
+- **`when` の値は 1 つだけ**: `when 1, 2` はエラーにし、`if` / `elsif` で書くことを伝える（`whenValue`。P17 の表）。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
+- **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列（式展開を除く）・値のブロック（`@x`、`1 + 2`、`true` など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・式展開の文字列・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when "a#{@x}"`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行のエラー。`when` の値のうち Ruby では正しいもの（シンボル・`nil`・配列・ハッシュ・`self`・範囲など）は、代わりの書き方を伝える（P17 の表の `whenError`）。`case` の式と、式展開の文字列は「命令がまちがっています」。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
 
 **往復の例**:
 
@@ -581,7 +581,7 @@ end while @a < 3
 - 引数の名前は `@ruby:block_param:<番号>:<名前>` で残す（1 行に 1 つ）。
 - 生成器はブロック引数を `_bp_<番号>_` と書き、最後に注釈の名前へ置きかえて `do |i|` を付ける。
 - ふつうの引数（`|i|`・`|k, v|`）だけ。既定値（`|i = 1|`）・`|*i|`・`|i; j|` などはエラー（P17 の「引数の形」）。
-- ハッシュの `each` のブロック引数は 0 個か 2 個（`|k, v|`）。0 個（`@h.each do`）も同じブロックにし、ハッシュの組の数だけくり返す（キーと値のリストの注釈も付ける）。コメントの無いブロック（パレットから置いた・コメントを消した）は生成器が `@h.each do` と書くので、変換し直すと注釈付きのブロックに戻る。1 個（`@h.each do |k|`）はその行のエラー（P17 の「ブロック引数の数」）。
+- ハッシュの `each` のブロック引数は 0 個か 2 個（`|k, v|`）。0 個（`@h.each do`）も同じブロックにし、ハッシュの組の数だけくり返す（キーと値のリストの注釈も付ける）。コメントの無いブロック（パレットから置いた・コメントを消した）は生成器が `@h.each do` と書くので、変換し直すと注釈付きのブロックに戻る。1 個（`@h.each do |k|`）はその行のエラーで、`@h.each do |k, v|` と書くことを伝える（P17 の表の `hashEach`）。
 - ハッシュの `each` は、キーと値のリストの ID と名前を `@ruby:list_ref:KEYS:<ID>:<名前>` / `@ruby:list_ref:VALUES:<ID>:<名前>` に残す。隠しフィールド（`KEYS_LIST_ID` など）はワークスペースの XML を通ると消えるので、VM（`scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js`）はコメントからリストを探す。
 
 **往復の例**:
@@ -732,10 +732,32 @@ $a += 1
   | `@s == nil`・`!=` | `compareNil` | 先に `@s = ""` と入れ、`@s == ""` と比べる（配列・ハッシュ・ローカル変数・引数のときは `@x` を例にする） |
   | `@s == [1]`・`{a: 1} == @s`（v2） | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
   | ほかの値（`self`・定数・正規表現）、`nil` との大小、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |
+  | `@a[0] += 1`（`-=`・`*=`・`/=`・`%=` も） | `instead` | `@a[0] = @a[0] + 1` |
+  | `@h[:a] += 1`・`@h["a"] += 1` | `hashCalculate` | `@x = @h[:a] + 1` と、次の行の `@h[:a] = @x`。`@h[:a] = @h[:a] + 1` は勧めない（下） |
+  | `@h[:a] \|\|= 1` | `instead` | `@h[:a] = 1 unless @h.key?(:a)` |
+  | `@a.size`・`@a.count`・`@h.size`・`@h.keys.size`・`@s.size` | `instead` | `@a.length`・`@h.length`・`@s.length` |
+  | `@s.nil?`・`when nil` | `compareNil`（`@h[:a].nil?` は `hashFind`） | `@s == nil` と同じ |
+  | `@a.pop`・`shift` | `arrayTakeOut` | 消すのは `@a.delete_at(-1)`・`@a.delete_at(0)`。値を使うときは、先に `@a.last`・`@a.first` を変数に入れる |
+  | `@a.unshift(1)`・`prepend`・`append` | `instead` | `@a.insert(0, 1)`・`@a.push(1)` |
+  | `@a.push(1, 2)`・`concat([1, 2])`・`insert(0, 1, 2)` | `arrayAddOneByOne` | `@a.push(1)` のように 1 つずつ |
+  | `@a.at(0)`・`fetch(0)`・`find_index(1)`・`member?(1)`・`any?`・`none?`・`sample`・`reverse_each do \|x\|` | `instead` | `@a[0]`・`@a.index(1)`・`@a.include?(1)`・`!@a.empty?`・`@a.empty?`・`@a[rand(@a.length)]`・`@a.reverse.each do \|x\|` |
+  | `@a.each_with_index do`・`each_index do` | `arrayEachIndex` | `@a.length.times do \|i\|` と `@a[i]` |
+  | `@a.map do`・`select`・`sum`・`uniq`・`@a[0..1]` など、ほかの配列のメソッド | `arrayOther` | 配列で使えるものの一覧 |
+  | `@h.each do \|k\|`・`each_pair`・`each_with_index` | `hashEach` | `@h.each do \|k, v\|` |
+  | `@h.each_key do \|k\|`・`each_value do \|v\|` | `instead` | `@h.keys.each do \|k\|`・`@h.values.each do \|v\|` |
+  | `@h.map do`・`merge`・`to_a` など、ほかのハッシュのメソッド | `hashOther` | ハッシュで使えるものの一覧 |
+  | `when 1, 2`・`when 1..5`・`when :a` | `whenValue` | 値は 1 つだけ。`if` と `elsif` を使う（配列・ハッシュは `compareWhole`、`self` などは `compareOther`） |
 
-  つづりの間違い（`@h.lenght`）と、Ruby でも正しくない `@h.first += 1` は「命令がまちがっています」のまま。`!` の付くメソッドは値や要素に使えないので、例では `!` を外す。日本語タブでは、配列をまるごと使う誤り（`arrayValue`・`compareWhole`）の Ruby の例を出さず、日本語の文にする（`detail` の `wholeArray`。`docs/dncl/README.md`）。
+  例を選ぶときの落とし穴（どれも変換はできるが、動かすと Ruby と違う）:
+  - `@h[:a] = @h[:a] + 1` は、代入のブロックが古い値を消してから右を計算するので、足す前の値が無くなる。先に変数に入れる例にする。
+  - `@h.keys.length`・`@a.sort.length`・`@a.reverse.length` は、個数でなく文字数になる。`@h.length`・`@a.length` を勧める。
+  - ローカル変数 `x` への代入は、スプライトの x 座標を変える。例の変数は `@x` にする（コードで使っていれば `@y` など）。
+  - `@a[-1]` は最後の要素にならない（読むと空で、代入・`insert(-1, …)` は何も起きない）。読むときは `@a.last`、`@a[-1] += 1` は `@a[@a.length - 1] = @a[@a.length - 1] + 1` を勧める。`delete_at(-1)` は動く。
+  - 要素がシンボルのときは、`.to_s` を付けて例にする（`@a.append(:b)` → `@a.push(:b.to_s)`）。ブロックに入れられない要素（`[1]`・`nil`）は、`1` に替えて「例:」の文（`arrayAddOneByOne`）で伝える。
+
+  つづりの間違い（`@h.lenght`）と、Ruby でも正しくない `@h.first += 1` は「命令がまちがっています」のまま。`!` の付くメソッドは値や要素に使えないので、例では `!` を外す。変数がふつうの値（数・文字列）と分かっているときは、「命令がまちがっています」のまま（長さと `nil?` を除く）。種類が分からないときは、`pop`・`shift`・`push`・`append`・`unshift`・`each_with_index`・`each_index` のように、配列のメソッドと分かる名前だけを伝える。`Array.new`・`||=`（ハッシュの `@h[:a] ||= 1` を除く）・`**=`・`@a.each(&:x)`・`[1, 2].size` も、まだこの文のまま。日本語タブでは、配列をまるごと使う誤り（`arrayValue`・`arrayOther`・`compareWhole`）と `A[i] += 5` の Ruby の例を出さず、日本語の文にする（`detail` の `wholeArray`・`elementCalculate`。`docs/dncl/README.md`）。
 - **引数の形**: My Block（`def foo(a)`）とブロック引数（`3.times do |i|`）は、ふつうの引数だけ。既定値（`a = 1`）・`*a` / `*`・キーワード（`a:` / `a: 1`）・`**h`・`&blk`・`...`・分けて受ける形（`(a, b)`）・ブロックの中だけの変数（`|i; j|`）・`|i,|` は、書いた値や引数がブロックに残らないので、その引数の行の「命令がまちがっています」にする（`_rejectParameterShape`。`def foo(a = 1)` なら「「def foo(a = 1)」は命令がまちがっています。」）。`initialize` の引数は書いたままスプライトのコメントに残すので対象外（P6）。
-- **ブロック引数の数**: ブロックを受ける呼び出しは、受けるブロック引数の数が決まっている。ハット（`when_flag_clicked do`・`when_key_pressed("a") do`・拡張機能のハット）と `loop` / `repeat` / `with_screen_refresh` は 0、`N.times do |i|`・`@a.each do |x|` は 0 か 1、ハッシュの `each`（`@h.each do |k, v|`）は 0 か 2（0 個は組の数だけくり返す）。ほかの数（`when_key_pressed("a") do |k|`・`3.times do |i, j|`）は、引数を入れる場所がブロックに無いので、呼び出しの行の「命令がまちがっています」にする（シンボルの `.to_s` の案内にはしない。`self.when(:key_pressed, "a") do |x|` も同じ）。ハッシュと分かっている変数（このコードでハッシュを入れた `@h` / `$h` / `h`、またはプロジェクトにハッシュのリストがある変数。どちらも、ハッシュ以外の値（`@h = 0` など）も入れる変数は除く。`hashListsOfReceiver`）の `@h.each do |k|`・`@h.each { |k| ... }`・`@h.each(&:x)`・`@h.each(&blk)` も、その行の「命令がまちがっています」にする。配列の `each` として変換すると、ハッシュの名前の空のリストをくり返して何も起きず、Ruby では `|k|` に `[キー, 値]` の組が入るので動きが合わないため。`each_pair`・`each_key`・`each_with_index`・`map` などほかのくり返しは、ハッシュにも配列にも当たるブロックが無いので同じエラー。My Block の引数（`def foo(h)` の `h`）は、ハッシュかリストか値かをコードから決められないので、`h.each do |x|` は配列（リスト）の `each` として変換する（`h.each do |k, v|` は、ブロック引数が 2 個の配列の `each` になる変換器が無いのでエラー）。ブロックの代わりに渡す値（`@a.each(&:x)`・`@a.each(&blk)`・`3.times(&blk)`・`loop(&blk)`・`when_flag_clicked(&blk)`）は、ブロックに入れる場所が無いので、どの呼び出しでもその行の「命令がまちがっています」にする（中身の無いブロックにして `&:x` を黙って捨てない。`visitCallNode`）。My Block の呼び出しはブロックを受けない（`foo(1) do ... end`・`foo(1, &blk)`・`foo(1, &:x)` もエラー）。ラムダ（`->(a = 1) {}`）と `define_method` はブロックにならないので、引数の形にかかわらずその行のエラー。
+- **ブロック引数の数**: ブロックを受ける呼び出しは、受けるブロック引数の数が決まっている。ハット（`when_flag_clicked do`・`when_key_pressed("a") do`・拡張機能のハット）と `loop` / `repeat` / `with_screen_refresh` は 0、`N.times do |i|`・`@a.each do |x|` は 0 か 1、ハッシュの `each`（`@h.each do |k, v|`）は 0 か 2（0 個は組の数だけくり返す）。ほかの数（`when_key_pressed("a") do |k|`・`3.times do |i, j|`）は、引数を入れる場所がブロックに無いので、呼び出しの行の「命令がまちがっています」にする（シンボルの `.to_s` の案内にはしない。`self.when(:key_pressed, "a") do |x|` も同じ）。ハッシュと分かっている変数（このコードでハッシュを入れた `@h` / `$h` / `h`、またはプロジェクトにハッシュのリストがある変数。どちらも、ハッシュ以外の値（`@h = 0` など）も入れる変数は除く。`hashListsOfReceiver`）の `@h.each do |k|`・`@h.each { |k| ... }`・`@h.each(&:x)`・`@h.each(&blk)` も、その行のエラーにする（`do |k|` は `@h.each do |k, v|` と書くことを伝える `hashEach`。`&` で渡す形は「命令がまちがっています」）。配列の `each` として変換すると、ハッシュの名前の空のリストをくり返して何も起きず、Ruby では `|k|` に `[キー, 値]` の組が入るので動きが合わないため。`each_pair`・`each_key`・`each_with_index`・`map` などほかのくり返しは、ハッシュにも配列にも当たるブロックが無いので同じエラー。My Block の引数（`def foo(h)` の `h`）は、ハッシュかリストか値かをコードから決められないので、`h.each do |x|` は配列（リスト）の `each` として変換する（`h.each do |k, v|` は、ブロック引数が 2 個の配列の `each` になる変換器が無いのでエラー）。ブロックの代わりに渡す値（`@a.each(&:x)`・`@a.each(&blk)`・`3.times(&blk)`・`loop(&blk)`・`when_flag_clicked(&blk)`）は、ブロックに入れる場所が無いので、どの呼び出しでもその行の「命令がまちがっています」にする（中身の無いブロックにして `&:x` を黙って捨てない。`visitCallNode`）。My Block の呼び出しはブロックを受けない（`foo(1) do ... end`・`foo(1, &blk)`・`foo(1, &:x)` もエラー）。ラムダ（`->(a = 1) {}`）と `define_method` はブロックにならないので、引数の形にかかわらずその行のエラー。
 - **ブロックにできない構文の例**: `for`、`break` / `next` / `redo` / `retry`、`rescue` / `ensure`、`alias` / `undef` / `BEGIN` / `END`、`||=` / `&&=`、文字列の式展開 `"#{@a}"`、`private` など。一覧は言語仕様の「サポートされていないRuby構文」。
 - **入力に入れられない値を比べる**: `nil`・配列・ハッシュ・`self`・正規表現・定数を `==`・`!=`・`>`・`<`・`>=`・`<=` の左か右に書く式（`@s == nil`、`[1] == @s`、`@s > self`）は、その文のエラーにする（`operators.js` の `isComparison`・`_isComparable`。文は下の `compareNil`・`compareWhole`・`compareOther`）。そのまま入力に置くと値が消え、`@s == nil` が黙って `@s == 0` に変わるため。`nil` を `""` と注釈で表す形（P2）にはしない。一度も代入していない変数は Scratch では `0` なので、動かすと `@s == nil` が偽になり Ruby と合わない。条件の中（`if @s == nil`・`wait until @s == nil`・`@s == nil && @x`）でも同じエラーにする。`visitCallNode` がその場で投げ、「条件が真偽値ではない」（`==` を使うよう勧める文）にはしない。シンボルとの大小（`nil > :a`）は、P7 の `symbolCannotCompare` のまま。
 - **ブロックにならない値を演算に使う**: 式展開の文字列・シンボル・正規表現（`"a#{@x}"`、`:"a#{@x}"`、`/a#{@x}/`）は値にならない。比べる式（`@b == "a#{@x}"`）やほかの演算・メソッド・My Block の呼び出し・`super(...)` の相手や引数に使うと、入力に置く前にその文の「命令がまちがっています」にする（`visitCallNode`・`_handleSuper`）。終わりの無い範囲（`1..`・`..2`）も同じ（`visitRangeNode`）。範囲の端は「乱数」の数の入力に入るので、数か値のブロック（`@a`・`@a + 1`）だけ。かっこで囲んだ端（`1..(@a + 1)`・`1..((2))`）は、中の 1 つの値を入力に入れる（生成器はかっこを付けずに `1..@a + 1` と書く）。前に置くブロックが要る値（`gets.to_i`・値を返す My Block `foo(3)`）も端にできず、その文のエラーになる。先に変数に入れる（`@n = gets.to_i` のあと `rand(1..@n)`）。端がそれ以外（`rand(self..2)`・`rand(1..:a)`・`rand(nil..2)`・`rand(true..2)`・`rand("a".."z")`・`rand([1]..2)`・`rand((@a = 1)..2)`）の範囲は「乱数」にせず、その文の「命令がまちがっています」にする（`_rangeEndValue`・`_isRangeEnd`）。範囲は `when` の値にもできず、`when` の行の「命令がまちがっています」になる（行の終わりの `when 1..` は、次の行までが範囲になる）。

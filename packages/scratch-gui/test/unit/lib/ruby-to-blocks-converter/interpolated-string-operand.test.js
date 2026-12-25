@@ -98,12 +98,12 @@ describe('RubyToBlocksConverter/a string with #{} as an operand', () => {
 
     // `when 1..` at the end of a line: Ruby takes the next line as the end of the range (`1..say(1)`).
     // A range is no value of `==`; the message quotes the head on one line, not the range cut as `1.....`.
-    test('when 1.. is the wrong instruction', async () => {
+    test('when 1.. is an error', async () => {
         const { ok, errors } = await convert('case @a\nwhen 1..\n  say(1)\nend');
         expect(ok).toBe(false);
         expect(errors).toHaveLength(1);
         expect(errors[0].row).toBe(1);
-        expect(errors[0].text).toContain(wrongInstruction('when 1.. say(1)'));
+        expect(errors[0].text).toContain('"when 1.. say(1)" cannot be used in Smalruby.');
     });
 
     // A string without `#{}` and the values a comparison can hold are kept.

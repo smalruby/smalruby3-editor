@@ -1483,6 +1483,22 @@ export default {
         '"{ SOURCE }" cannot be used in Smalruby.\nA whole array or hash cannot be compared. Compare what is in it one by one (e.g. @a[0] == 1 or @h[:a] == 1), or check whether it is empty (e.g. @a.empty? or @h.empty?).',
     'gui.smalruby3.rubyToBlocksConverter.compareOther':
         '"{ SOURCE }" cannot be used in Smalruby.\nOnly numbers, strings, variables and expressions can be compared (e.g. @x == 1).',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWrite { EXAMPLE } instead.',
+    'gui.smalruby3.rubyToBlocksConverter.hashCalculate':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo calculate with a value of a hash, first put the result in a variable with { CALCULATE }, and then write { STORE } on the next line.',
+    'gui.smalruby3.rubyToBlocksConverter.hashEach':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at all of a hash in order, write { NAME }.each do |k, v| (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo delete one item, write { DELETE }. To use the item, first put { READ } in a variable.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayAddOneByOne':
+        '"{ SOURCE }" cannot be used in Smalruby.\nAdd the items to an array one by one (e.g. { EXAMPLE }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayEachIndex':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order with their numbers, write { NAME }.length.times do |i|. The item is { NAME }[i], and the numbers start from 0.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat an array can use is { NAME }[0], { NAME }[0] = 1, { NAME }.length, { NAME }.push(1), { NAME }.insert(0, 1), { NAME }.delete_at(0), { NAME }.clear, { NAME }.empty?, { NAME }.include?(1), { NAME }.index(1), { NAME }.first, { NAME }.last, { NAME }.max, { NAME }.min, { NAME }.sort, { NAME }.reverse, { NAME }.join(",") and { NAME }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.whenValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nOnly one number, string, variable or expression can be written in when. For other cases, use if and elsif (e.g. if { NAME } == 1 || { NAME } == 2).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
@@ -2342,6 +2358,7 @@ export default {
         '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
     'gui.rubyTab.dnclWholeArrayError':
         'A whole array cannot be calculated or compared. Use its elements one by one, like A[i].',
+    'gui.rubyTab.dnclElementCalculateError': 'To change the value of an element, write it like {example}.',
     'gui.rubyTab.dnclMultipleAssignmentError':
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':

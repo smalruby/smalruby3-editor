@@ -2,7 +2,7 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
-import { comparisonError } from '../form-without-block-errors';
+import { comparisonError, rejectCallWithoutBlock } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import Primitive from '../primitive';
 import { rejectKeyGivenToHash } from '../variable-hash-ops';
@@ -251,6 +251,16 @@ const ExpressionHandlers = {
             args.some((a) => this._isCommandValue(a)) ||
             this._hasLostPreBlock(preBlocks);
 
+        // `@a[0..1]` would become the block of an item whose number is the range, told as wrong at the end (issue #4922)
+        if (
+            !hasCommandValue &&
+            name === '[]' &&
+            args.length === 1 &&
+            nodeTypeName(node.arguments_.arguments_[0]) === 'RangeNode'
+        ) {
+            rejectCallWithoutBlock(this, node, receiver, args);
+        }
+
         let block = null;
         if (!hasCommandValue) {
             block = this.callMethod(receiver, name, args, rubyBlockArgs, rubyBlock, node);
@@ -298,6 +308,10 @@ const ExpressionHandlers = {
             // Block parameters no converter took (`self.when(:key_pressed, "a") do |x|`) are what is wrong too:
             // the call has no place for them (issue #1909). No converter takes both a symbol argument and block
             // parameters, so `.to_s` would not make the call convert (`mesh.when_receive(:a) do |x|`).
+            // A range is a `ruby_*` block, and not what is wrong in `@a.first(0..1)`.
+            const hasUnknown =
+                hasCommandValue ||
+                [receiver, ...args].some((a) => this._isUnconvertedValue(a) && nodeTypeName(a.node) !== 'RangeNode');
             const hasUnconvertedOperand =
                 hasCommandValue ||
                 (rubyBlockArgs && rubyBlockArgs.length > 0) ||
@@ -352,6 +366,8 @@ const ExpressionHandlers = {
             }
 
             if (!hasUnconvertedOperand) rejectKeyGivenToHash(this, node, Boolean(symbolArg));
+            // Before the symbol error too: `@a.push(:a.to_s, :b)` would not convert either.
+            if (!hasUnknown) rejectCallWithoutBlock(this, node, receiver, args);
 
             // Symbol in other contexts → needs .to_s
             if (symbolArg) {
