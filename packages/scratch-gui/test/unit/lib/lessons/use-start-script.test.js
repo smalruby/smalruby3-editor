@@ -164,6 +164,37 @@ describe('useStartScript', () => {
         expect(workspace.scroll).not.toHaveBeenCalled();
     });
 
+    test('leaves the code area alone once the student has taken a block from the palette', () => {
+        const { workspace, ...rest } = setUp();
+        const { rerender } = render(rest);
+        rerender({ ...rest, current: challenge(), session: 1 });
+        document.querySelector('.blocklyFlyout').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        wait(10000);
+        expect(workspace.scroll).not.toHaveBeenCalled();
+    });
+
+    test('still scrolls when the student only turns the wheel over the palette', () => {
+        const { workspace, ...rest } = setUp();
+        const { rerender } = render(rest);
+        rerender({ ...rest, current: challenge(), session: 1 });
+        document.querySelector('.blocklyFlyout').dispatchEvent(new Event('wheel', { bubbles: true }));
+        wait();
+        expect(workspace.scroll).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not keep waiting for the balloon when the student has made it small', () => {
+        const { workspace, ...rest } = setUp();
+        document.querySelector('[data-testid="lesson-hint-blocks"]').innerHTML = '';
+        const { rerender } = render(rest);
+        rerender({ ...rest, current: challenge(), session: 1 });
+        wait(300);
+        expect(workspace.scroll).not.toHaveBeenCalled();
+        document.querySelector('[data-testid="lesson-hint"]').remove();
+        wait(300);
+        expect(workspace.scroll).toHaveBeenCalledTimes(1);
+        expect(workspace.scroll).toHaveBeenCalledWith(100 + (337 - 365), -500 + (129 - 1192));
+    });
+
     test('gives up when the code area is not shown', () => {
         const { workspace, ...rest } = setUp();
         document.querySelector('.blocklySvg').getBoundingClientRect = rectOf(0, 0, 0, 0);

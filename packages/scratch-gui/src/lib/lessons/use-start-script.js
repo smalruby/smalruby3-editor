@@ -13,7 +13,7 @@ const MAX_POLLS = 50;
 // スクリプトエリアを指す吹き出しが、動いたスクリプトをよけるのを待つ回数（吹き出しは 300ms ごとに置き直す）
 const REPLACE_POLLS = 6;
 const CODE_AREA = '[class*="blocks_blocks_"] .blocklySvg';
-
+const PALETTE_BLOCKS = '[class*="blocks_blocks_"] .blocklyFlyout';
 const BALLOON = '[data-testid="lesson-hint"]';
 // 吹き出しの中のブロックの絵（読み取り専用のワークスペースに描かれたブロック）か、描けなかったときの文言
 const BALLOON_BLOCKS = `${BALLOON} [data-testid="lesson-hint-blocks"] [data-id], [data-testid="lesson-hint-blocks-error"]`;
@@ -50,18 +50,24 @@ export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
         let polls = 0;
         let previous = null;
         let checkAt = null;
+        let opened = false;
         const stop = () => {
             window.clearInterval(timer);
-            document.removeEventListener('pointerdown', onTouch, true);
-            document.removeEventListener('wheel', onTouch, true);
+            document.removeEventListener('pointerdown', onPress, true);
+            document.removeEventListener('wheel', onWheel, true);
         };
         const finish = () => {
             doneRef.current = session;
             stop();
         };
-        // 動かす前に生徒がスクリプトエリアを触ったら、もう動かさない
-        const onTouch = (e) => {
-            if (e.target && e.target.closest && e.target.closest(CODE_AREA)) finish();
+        // 動かす前に生徒がスクリプトエリアを触ったら、もう動かさない。パレットのブロックを押したときも同じ（つかんで
+        // 運んでいるあいだに、置く先が動かないように）。パレットをホイールで動かすのは数えない
+        const touched = (e, selector) => Boolean(e.target && e.target.closest && e.target.closest(selector));
+        const onPress = (e) => {
+            if (touched(e, `${CODE_AREA}, ${PALETTE_BLOCKS}`)) finish();
+        };
+        const onWheel = (e) => {
+            if (touched(e, CODE_AREA)) finish();
         };
         // いちばん上のブロックだけの形（下につながるブロックは、同じ g の中の別の g にある）
         const headOf = (block) =>
@@ -92,7 +98,9 @@ export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
             const layout = JSON.stringify([area, balloon]);
             const settled = layout === previous;
             previous = layout;
-            const drawn = balloon && (!hasBlocks || document.querySelector(BALLOON_BLOCKS));
+            if (balloon) opened = true;
+            // 出ていた吹き出しを生徒が小さくしたら、よけるものが無いので待たない
+            const drawn = balloon ? !hasBlocks || document.querySelector(BALLOON_BLOCKS) : opened;
             const ready =
                 checkAt === null ? settled && (drawn || !avoidsBalloon) : settled && drawn && polls >= checkAt;
             const moved = (ready || last) && move(area, avoidsBalloon || checkAt !== null ? balloon : null);
@@ -100,8 +108,8 @@ export const useStartScript = ({ current, session, scratchBlocks, vm }) => {
             else if (moved || last) finish();
         };
         timer = window.setInterval(poll, POLL_MS);
-        document.addEventListener('pointerdown', onTouch, true);
-        document.addEventListener('wheel', onTouch, true);
+        document.addEventListener('pointerdown', onPress, true);
+        document.addEventListener('wheel', onWheel, true);
         return stop;
     }, [hasBlocks, mark, scratchBlocks, session, target, vm]);
 };
