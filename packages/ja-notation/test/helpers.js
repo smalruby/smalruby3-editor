@@ -129,6 +129,7 @@ TABLES.results.keywordCalls = {
     collect: (call, r) => {
         if (call.receiver || call.args.length !== 1 || !hasKeywords(call, ['into'])) return null;
         const target = r.expression(call.keywords.into);
+        if (r.typeOf(call.keywords.into) === 'GlobalVariableReadNode') return r.keep(call.node);
         if (target.type !== 'Name' || !target.name.endsWith('_list')) return null;
         return r.assign(
             { ...target, name: target.name.slice(0, -'_list'.length) },

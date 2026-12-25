@@ -80,6 +80,8 @@ class RubyReader {
         // The statement being read: a table may read a call as an assignment only when the
         // call is the statement itself.
         this.statementNode = null;
+        // The loop a method is called on (`loop.redraw do`): the method is told, not the loop.
+        this.loopReceiver = null;
         this.passthrough = options.passthrough || new Set();
         this.errors = [];
         // Where each error is (character index), to tell whether a RubyCode has one in it.
@@ -263,10 +265,14 @@ class RubyReader {
     }
 
     /**
-     * Note a call the Japanese does not have.
+     * Note a call the Japanese does not have. When it is a method on a loop
+     * the Japanese has (`loop.redraw do`, `3.times.redraw do`), only the method is
+     * told: the loop is not the reason (Issue #5019).
      * @param {object} call - The call (`callOf`).
      */
     failCall(call) {
+        if (call.node === this.loopReceiver) return;
+        if (call.block && this.isLoopCall(callOf(call.receiver))) this.loopReceiver = call.receiver;
         const at = field(call.node, 'messageLoc') || call.node;
         this.fail('unknown-command', `「${call.name}」は日本語では書けない命令です`, at, { name: call.name });
     }
@@ -281,7 +287,6 @@ class RubyReader {
      */
     *raw(node) {
         const { start, end } = this.span(node);
-        this.useCommentsIn(start, end);
         // An error already told at this Ruby (a call the Japanese does not
         // have, `break`, the post-test loop) says why it is kept.
         const told = this.errorStarts.some((at) => at >= start && at < end);
@@ -290,6 +295,18 @@ class RubyReader {
         yield this.scan(node);
         this.rawDepth -= 1;
         if (!told && this.rawDepth === 0 && !this.hasSyntaxErrors) this.failNoForm(node);
+        return this.rubyCode(node);
+    }
+
+    /**
+     * The Ruby of a node as it is written (with the comments in it), without looking for errors
+     * in it.
+     * @param {object} node - The node.
+     * @returns {object} The RubyCode.
+     */
+    rubyCode(node) {
+        const { start, end } = this.span(node);
+        this.useCommentsIn(start, end);
         const { line, column } = this.index.place(start);
         return { type: 'RubyCode', text: this.index.source.substring(start, end), line, column, indent: column };
     }
@@ -785,6 +802,17 @@ class RubyReader {
     }
 
     /**
+     * Whether a call is the head of a loop the Japanese has: `loop` or `n.times`.
+     * @param {?object} call - The call.
+     * @returns {boolean} True if it is.
+     */
+    isLoopCall(call) {
+        if (!call || call.block || !call.args || call.args.length > 0) return false;
+        if (call.name === 'loop') return !call.receiver && !this.functions.has('loop');
+        return call.name === 'times' && Boolean(call.receiver);
+    }
+
+    /**
      * `loop do ... end`, the loop that never ends: `1 == 1 の間繰り返す` (`buildRuby` makes it
      * `loop do` again), or null. A function the program defines with the name is not it.
      * @param {object} call - The call.
@@ -1172,6 +1200,7 @@ class RubyReader {
                 typeOf,
                 unwrap,
                 text: (node) => this.text(node),
+                keep: (node) => this.rubyCode(node),
             };
         }
         return this.helperSet;
@@ -1370,8 +1399,11 @@ class RubyReader {
             // positional arguments would leave the keywords out of the Japanese.
             const table = this.keywordCalls[name];
             const read = table ? table({ ...call, ...call.keywordArgs }, this.helpers()) : null;
-            // An assignment is a statement: only the call that is the statement itself is one.
-            if (read && (read.type !== 'Assign' || node === this.statementNode)) return { ...read, ...where };
+            // An assignment is a statement: only the call that is the statement itself is one. A
+            // call kept as Ruby (`helpers.keep`) stands for such an assignment, so in an expression
+            // the call itself is told too.
+            const isStatement = read && (read.type === 'Assign' || read.type === 'RubyCode');
+            if (read && (!isStatement || node === this.statementNode)) return { ...read, ...where };
         }
         if (call.block || !args) {
             if (!this.isKnownCall(call)) this.failCall(call);
@@ -1539,7 +1571,9 @@ const nameCounters = (program, counterLoops, reservedNames = []) => {
  *   `args` the arguments before the keywords and `keywords` `{keyword: node}`.
  *   A call with keyword arguments is read only here (`calls` is not asked). The reading of a
  *   call that is a statement by itself may be an assignment (`helpers.assign(target, value)`:
- *   `collect(a, into: x)` → `x = 集める(a)`); in an expression, such a reading is not taken.
+ *   `collect(a, into: x)` → `x = 集める(a)`), or the Ruby kept as it is when only its arguments
+ *   are the reason (`helpers.keep(call.node)`, which tells no error: read the arguments first
+ *   with `helpers.expression`); in an expression, such a reading is not taken.
  * @param {object} [options.blockCalls] - `{method: (call, helpers) => ?JaAST}`: a call with
  *   a block with no parameter (`start(name: x) do ... end`), a statement of the program (not
  *   inside another), that the Japanese writes as the call alone (`始める(x)`) with the

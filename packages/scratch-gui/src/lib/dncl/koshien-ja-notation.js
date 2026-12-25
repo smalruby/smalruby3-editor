@@ -185,8 +185,9 @@ const KOSHIEN_FUNCTIONS = {
 // --- Ruby → Japanese (#2733): the blocks of the koshien extension read back ---
 //
 // Only the Ruby the Japanese above writes is read back, so the blocks are not changed by a round
-// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`, a list of the
-// stage, a missing list `nil`) stays a command with no Japanese (`docs/dncl/policy.md`).
+// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`, a missing list
+// `nil`) stays a command with no Japanese (`docs/dncl/policy.md`). With a list of the stage, only
+// the list is told (`assignResult`).
 
 /**
  * Whether a call is a method of `koshien`.
@@ -231,15 +232,17 @@ const hasKeywords = (call, names) => {
 
 /**
  * `変数 = 関数(…)` of a command that puts its result into a list (`result:`), or null when the
- * list is not a variable of the Japanese (a list of the stage, `nil`).
+ * list is not a variable of the Japanese (`nil`). With a list of the stage (`$a`), the command is
+ * kept as Ruby: the list is told as the reason, not the command, which the Japanese has.
  * @param {object} call - The call.
  * @param {object} r - The helpers of ja-notation.
  * @param {string} name - The Japanese.
  * @param {Array<object>} args - The Japanese arguments.
- * @returns {?object} The assignment.
+ * @returns {?object} The assignment (or the Ruby).
  */
 const assignResult = (call, r, name, args) => {
     const target = r.expression(call.keywords.result);
+    if (r.typeOf(call.keywords.result) === 'GlobalVariableReadNode') return r.keep(call.node);
     return target.type === 'Name' ? r.assign(target, r.call(name, args)) : null;
 };
 
