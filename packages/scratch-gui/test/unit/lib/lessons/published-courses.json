@@ -237,5 +237,104 @@
             "ruby5-l2-edit-score",
             "ruby5-l2-write (advanced)"
         ]
+    },
+    "info1-h0-japanese-tab": {
+        "info1-h0-l0": [
+            "info1-h0-l0-readiness"
+        ],
+        "info1-h0-l1": [
+            "info1-h0-l1-open",
+            "info1-h0-l1-run",
+            "info1-h0-l1-edit",
+            "info1-h0-l1-command-list (advanced)",
+            "info1-h0-l1-loop (advanced)"
+        ]
+    },
+    "jun-ni-moshi-kurikaeshi": {
+        "h1-l1": [
+            "h1-l1-swap-trace",
+            "h1-l1-swap-fix",
+            "h1-l1-branch",
+            "h1-l1-branch-order (advanced)"
+        ],
+        "h1-l2": [
+            "h1-l2-sum-trace",
+            "h1-l2-init-fix",
+            "h1-l2-while-rewrite",
+            "h1-l2-doubling (advanced)"
+        ]
+    },
+    "info1-h2-array": {
+        "info1-h2-l1": [
+            "info1-h2-l1-sum",
+            "info1-h2-l1-average",
+            "info1-h2-l1-min",
+            "info1-h2-l1-min-index (advanced)",
+            "info1-h2-l1-previous (advanced)"
+        ]
+    },
+    "info1-h4-function": {
+        "info1-h4-l1": [
+            "info1-h4-l1-define",
+            "info1-h4-l1-test",
+            "info1-h4-l1-use",
+            "info1-h4-l1-boundary (advanced)",
+            "info1-h4-l1-combine (advanced)"
+        ]
+    },
+    "info1-h5-random-simulation": {
+        "info1-h5-l1": [
+            "info1-h5-l1-dice",
+            "info1-h5-l1-count",
+            "info1-h5-l1-queue",
+            "info1-h5-l1-compare (advanced)"
+        ]
+    },
+    "info1-h6-list-data": {
+        "info1-h6-l1": [
+            "info1-h6-l1-search",
+            "info1-h6-l1-join",
+            "info1-h6-l1-missing",
+            "info1-h6-l1-median (advanced)",
+            "info1-h6-l1-quartile (advanced)"
+        ]
+    },
+    "info1-h7-ai-consult": {
+        "info1-h7-l1": [
+            "info1-h7-l1-ask",
+            "info1-h7-l1-check",
+            "info1-h7-l1-judge",
+            "info1-h7-l1-tests (advanced)",
+            "info1-h7-l1-compare (advanced)"
+        ]
+    },
+    "info1-h8-ai-recognition": {
+        "info1-h8-l1": [
+            "info1-h8-l1-record",
+            "info1-h8-l1-hands (advanced)"
+        ],
+        "info1-h8-l2": [
+            "info1-h8-l2-accuracy",
+            "info1-h8-l2-group",
+            "info1-h8-l2-training",
+            "info1-h8-l2-confidence (advanced)"
+        ]
+    },
+    "info1-h9-koshien-ai": {
+        "info1-h9-l1": [
+            "info1-h9-l1-goal",
+            "info1-h9-l1-items",
+            "info1-h9-l1-avoid",
+            "info1-h9-l1-function (advanced)"
+        ]
+    },
+    "info1-h10-sensor-data": {
+        "info1-h10-l1": [
+            "info1-h10-l1-csv",
+            "info1-h10-l1-chart",
+            "info1-h10-l1-correlation",
+            "info1-h10-l1-smooth (advanced)",
+            "info1-h10-l1-deviation (advanced)"
+        ]
     }
 }
