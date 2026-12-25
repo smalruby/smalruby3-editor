@@ -8,6 +8,7 @@ import {
     givenValue,
     initialPredictionRows,
     predictionShape,
+    traceTableInPredictionOrder,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import { runJapanese, stopJapanese } from '../../helpers/run-japanese';
@@ -45,6 +46,15 @@ const SAMPLE_G = [
     '    x = x + i',
     '表示する(x)',
 ].join('\n');
+// Sample J: loops one after another.
+const TWO_LOOPS = [
+    's = 0',
+    'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
+    '    s = s + i',
+    'k を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+    '    s = s + k',
+    '表示する(s)',
+];
 
 const badgesOf = (counts) => counts.map((count, index) => ({ line: index + 1, count }));
 const LABEL_TEXTS = { start: 'はじめ', end: 'おわり' };
@@ -156,15 +166,6 @@ describe('the step of a counting loop runs as the header line of the loop', () =
 
 // A right prediction has no cell that differs, so the learner reads 「全部合いました」.
 describe('loops one after another have the rows of the run in the table to predict', () => {
-    const TWO_LOOPS = [
-        's = 0',
-        'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
-        '    s = s + i',
-        'k を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
-        '    s = s + k',
-        '表示する(s)',
-    ];
-
     test('two loops with numbers: the times round of the second one follow the first', async () => {
         const { table } = await runJapanese(TWO_LOOPS.join('\n'));
         const rows = ['はじめ', '1', '2', '3', '1', '2', 'おわり'];
@@ -243,4 +244,52 @@ describe('loops one after another have the rows of the run in the table to predi
             ng: 0,
         });
     }, 20000);
+});
+
+// The learner reads the two tables side by side, so the 2nd column is the same variable in both.
+describe('the trace table of the run has its columns in the order of the table to predict', () => {
+    const namesOf = ({ columns }) => columns.map((c) => c.name || c.kind);
+
+    test('a loop that sets its loop variable, written again by the run as a loop on a condition', async () => {
+        const ja = [
+            's = 0',
+            'i を 1 から 4 まで 1 ずつ増やしながら繰り返す:',
+            '    s = s + i',
+            '    i = i + 1',
+            '表示する(s)',
+        ].join('\n');
+        const { table } = await runJapanese(ja);
+        const shape = predictionShape(ja.split('\n'));
+        expect(namesOf(shape)).toEqual(['label', 'i', 's', 'output']);
+        // The run alone has the order the lines ran in.
+        expect(namesOf(table)).toEqual(['label', 's', 'i', 'output']);
+        const ordered = traceTableInPredictionOrder(table, shape);
+        expect(namesOf(ordered)).toEqual(namesOf(shape));
+        // A right prediction still matches in every cell.
+        const predicted = predictRight(ja, ordered, {
+            i: ['1', '3', '5', '', '5'],
+            s: ['0', '1', '4', '', '4'],
+            output: ['', '', '', '', '4'],
+        });
+        expect(predicted.ng).toBe(0);
+    }, 20000);
+
+    test.each([
+        ['A', SAMPLE_A, ['label', 'i', 'Data', 'kosu', 'Data[i] > 3', 'output']],
+        ['B', 'x = 1\nx = x * 2\n表示する(x)', ['label', 'x', 'output']],
+        ['C', SAMPLE_C, ['label', 'i', 'j', 's', 'output']],
+        ['D', SAMPLE_D, ['label', 'x', 'x > 1', 'output']],
+        ['G', SAMPLE_G, ['label', 'i', 'x', 'output']],
+        ['J', TWO_LOOPS.join('\n'), ['label', 'i', 'k', 's', 'output']],
+        ['K', SAMPLE_C.replace('j を 1 から 2 まで', 'j を 1 から i まで'), ['label', 'i', 'j', 's', 'output']],
+    ])(
+        'sample %s',
+        async (_name, ja, names) => {
+            const { table } = await runJapanese(ja);
+            const shape = predictionShape(ja.split('\n'));
+            expect(namesOf(shape)).toEqual(names);
+            expect(namesOf(traceTableInPredictionOrder(table, shape))).toEqual(names);
+        },
+        20000,
+    );
 });

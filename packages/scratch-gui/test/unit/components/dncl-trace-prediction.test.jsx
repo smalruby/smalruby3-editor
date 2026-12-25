@@ -125,6 +125,21 @@ describe('DnclTracePrediction', () => {
         expect(screen.getByTestId('dncl-trace-decided').textContent).toContain('(03)');
     });
 
+    test('the trace table of the run has its columns in the order of the table to predict', () => {
+        const [label, i, x, output] = TABLE.columns;
+        const trace = { table: { ...TABLE, columns: [label, x, i, output] }, stale: false };
+        const headsOf = (props) => {
+            const { unmount } = renderIt({ trace, ...props });
+            const heads = screen.getAllByRole('columnheader').map((th) => th.textContent);
+            unmount();
+            return heads.slice(1, 3);
+        };
+        expect(headsOf({ phase: 'compare', prediction: prediction() })).toEqual(['i', 'x']);
+        expect(headsOf({ phase: 'run', prediction: prediction() })).toEqual(['i', 'x']);
+        // Without a prediction there is nothing to compare: the order of the run.
+        expect(headsOf({ phase: 'run', prediction: null })).toEqual(['x', 'i']);
+    });
+
     describe('the text of the step to run follows the run and the prediction', () => {
         const EMPTY = { ...TABLE, rows: [] };
         const noteOf = (props) => {

@@ -12,7 +12,8 @@
 // - Without a loop, one row for each line that changed a value or showed something.
 //
 // Columns: the label (回 / 行), the variables (the loop variables first, then in the order they
-// first changed), the conditions of the `もし` in a loop (真 / 偽), and what was shown (表示).
+// first changed), the conditions of the `もし` in a loop (真 / 偽), and what was shown (表示). With a
+// table to predict, they are shown in its order (`traceTableInPredictionOrder`).
 // A variable column has the name the Japanese program writes (`Data`, `A`): the VM records the
 // Scratch names (`_array_Data_`, `_var_A_`), and the table to predict is compared by that name.
 import { japaneseName } from './ja-notation-table';
