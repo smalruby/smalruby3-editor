@@ -11,14 +11,26 @@ const PART_WORD =
 const IF_CLAUSE = /^(?:else|elsif)\b/;
 const COMPARISON = /[<>]|==|!=|&&|\|\||\?\s*(?:\(.*\))?$/;
 const NOT_COMPARISON = /<<|>>|=>|->/g;
+// The innermost arguments of a call, or an index: what is compared in them is not the condition.
+const ARGUMENTS = /([\w?!])(?:\([^()]*\)|\[[^[\]]*\])/g;
 const ASSIGNMENT = /^[\w@$.[\]]+\s*(?:[-+*/%|&]|\*\*|\|\||&&)?=(?![=~])/;
 // A misspelled keyword before the condition (`untill x > 3`): `if` before it would not be right.
 const WORD_BEFORE_VALUE = /^[A-Za-z]\w*\s+[\w@$"'(]/;
 
 const indentOf = (text) => text.length - text.trimStart().length;
 
+/**
+ * Take the arguments of the calls away (`say(x > 3)` → `say`, `touching?("a")` → `touching?`).
+ * @param {string} text - A line.
+ * @returns {string} The line without them.
+ */
+const withoutArguments = (text) => {
+    const shorter = text.replace(ARGUMENTS, '$1');
+    return shorter === text ? text : withoutArguments(shorter);
+};
+
 const isCondition = (trimmed) =>
-    COMPARISON.test(trimmed.replace(NOT_COMPARISON, '')) &&
+    COMPARISON.test(withoutArguments(trimmed).replace(NOT_COMPARISON, '')) &&
     !PART_WORD.test(trimmed) &&
     !ASSIGNMENT.test(trimmed) &&
     !WORD_BEFORE_VALUE.test(trimmed);
@@ -54,13 +66,15 @@ const conditionIndexOf = (texts, endIndex) => {
  * breaks the program more. Only what can be told from the line itself is found: a call that takes a
  * block, and a condition with a part under it.
  * @param {string} code - The Ruby code (that prism said has an extra `end` or `else`).
+ * @param {number} lastLine - The line of the last extra `end` or `else` (from 1). What is forgotten
+ *   below it is not why it is extra.
  * @returns {{line: number, column: number, keyword: string, example: string}|null} The line (from 1),
  *   the column where the keyword goes (from 0), the keyword and the line as it should be, or null.
  */
-const findMissingOpener = (code) => {
+const findMissingOpener = (code, lastLine) => {
     const lines = code.split('\n');
     const texts = lines.map((line) => blankStringsAndComment(line).trimEnd());
-    for (let i = 0; i < texts.length; i++) {
+    for (let i = 0; i < Math.min(lastLine, texts.length); i++) {
         const trimmed = texts[i].trim();
         const call = trimmed.match(BLOCK_CALL);
         if (!call || PART_WORD.test(trimmed)) continue;
@@ -77,7 +91,7 @@ const findMissingOpener = (code) => {
     for (let i = 0; i < texts.length; i++) {
         if (!/^end\b/.test(texts[i].trim())) continue;
         const index = conditionIndexOf(texts, i);
-        if (index < 0) continue;
+        if (index < 0 || index >= lastLine) continue;
         const column = indentOf(texts[index]);
         const written = lines[index].slice(column, texts[index].length);
         return { line: index + 1, column, keyword: 'if', example: `if ${written}` };

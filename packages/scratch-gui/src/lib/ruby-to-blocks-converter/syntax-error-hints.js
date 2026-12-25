@@ -1,5 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (the hints made from the syntax errors of prism) ===
-import { findMissingEnd } from './missing-end-finder';
+import { blankStringsAndComment, findMissingEnd } from './missing-end-finder';
 import { findMissingOpener } from './missing-opener-finder';
 import { isMissingEndError } from './prism-error-translator';
 
@@ -13,7 +13,7 @@ const ORPHAN = /^unexpected '(end|else|elsif|when)', (?:expecting end-of-input|i
 const ARRAY_COMMA = /; expected a `,` separator for the array elements$/;
 const ARRAY_CLOSE = /expected a `\]` to close the array$/;
 const ARGS_CLOSE =
-    /^unexpected (?:integer|float|string literal|constant|local variable or method|instance variable|global variable); expected a `\)` to close the arguments$/;
+    /^unexpected (?:integer|float|string literal|constant|label|local variable or method|instance variable|global variable|'(?:true|false|nil|:)'); expected a `\)` to close the arguments$/;
 const EXTRA_CLOSE_PAREN = /^unexpected '\)', ignoring it$/;
 // The first value of a text: a string, or a word with its sign (`-1`, `:b`, `@x`, `koshien.player_x`).
 const FIRST_VALUE = /^(?:"[^"]*"|'[^']*'|[-:]?[\w@$.]*\w[?!]?|\S)/;
@@ -41,6 +41,24 @@ const endOfLineAbove = (lines, line) => {
     let above = line - 1;
     while (above > 1 && lines[above - 1].trim() === '') above--;
     return { line: above, column: lines[above - 1].trimEnd().length };
+};
+
+/**
+ * Whether the array that is open at the start of a line is closed on it or on a line below.
+ * @param {Array<string>} lines - The lines of the code.
+ * @param {number} line - The line (from 1).
+ * @returns {boolean} True if its `]` is written.
+ */
+const isArrayClosedFrom = (lines, line) => {
+    let depth = 1;
+    for (const text of lines.slice(line - 1)) {
+        for (const ch of blankStringsAndComment(text)) {
+            if (ch === '[') depth++;
+            else if (ch === ']') depth--;
+            if (depth === 0) return true;
+        }
+    }
+    return false;
 };
 
 /**
@@ -73,7 +91,7 @@ const hintMissingEnd = (errors, code, translator) => {
 const hintMissingOpener = (errors, code, translator) => {
     const orphans = errors.filter(({ message }) => ORPHAN.test(message));
     if (orphans.length === 0) return { hints: [], rest: errors };
-    const opener = findMissingOpener(code);
+    const opener = findMissingOpener(code, Math.max(...orphans.map(({ line }) => line)));
     if (opener) {
         const { line, column, keyword, example } = opener;
         return {
@@ -105,6 +123,7 @@ const hintMissingComma = (errors, code, translator) => {
             ARRAY_COMMA.test(error.message) &&
             error.line > 1 &&
             isFirstOfLine(lines, error) &&
+            !isArrayClosedFrom(lines, error.line) &&
             errors.some(({ message, line }) => ARRAY_CLOSE.test(message) && line >= error.line),
     );
     if (swallowed) {
@@ -120,6 +139,8 @@ const hintMissingComma = (errors, code, translator) => {
         ARGS_CLOSE.test(error.message) &&
         /\s$/.test((lines[error.line - 1] || '').slice(0, error.column)) &&
         !isFirstOfLine(lines, error) &&
+        // `src : 1` has a space before its `:`. It is not a symbol after a forgotten `,`.
+        !/^:\s/.test((lines[error.line - 1] || '').slice(error.column)) &&
         rest.some(({ message, line }) => line === error.line && EXTRA_CLOSE_PAREN.test(message));
     const commas = rest.filter((error) => ARRAY_COMMA.test(error.message) || isArgsComma(error));
     for (const comma of commas) {

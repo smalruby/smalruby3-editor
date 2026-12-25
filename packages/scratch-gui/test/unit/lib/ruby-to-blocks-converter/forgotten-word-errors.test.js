@@ -80,6 +80,13 @@ describe('RubyToBlocksConverter/forgotten words', () => {
             expect(errors[0].row).toBe(0);
             expect(errors[0].text).toContain('`]` が足りません');
         });
+
+        test('an array that is closed is not taken for the one whose `]` is forgotten', async () => {
+            const errors = await errorsOf('@a = [\n  1\n  2\n]\n@b = [1, 2');
+            expect(errors.map(({ row }) => row)).toEqual([2, 4]);
+            expect(errors[0].text).toContain('`2` の前に `,` がありません');
+            expect(errors[1].text).toContain('`]` が足りません');
+        });
     });
 
     test.each([
@@ -99,16 +106,23 @@ describe('RubyToBlocksConverter/forgotten words', () => {
             ['koshien.position(1 2)', '`2`'],
             ['go_to(1, 2 3)', '`3`'],
             ['say("a" @x)', '`@x`'],
+            ['say("a" true)', '`true`'],
+            ['say("a" :b)', '`:b`'],
+            ['koshien.calc_route(result: list("$a") src: koshien.player)', '`src`'],
+            ['koshien.calc_route(src: koshien.player dst: koshien.goal)', '`dst`'],
         ])('%s', async (code, token) => {
             const errors = await errorsOf(code);
             expect(errors).toHaveLength(1);
             expect(errors[0].text).toContain(`${token} の前に \`,\` がありません`);
         });
 
-        test.each(['move(10', 'move(10\nsay("x")', 'move(10 say(1)'])('%s is still a forgotten `)`', async (code) => {
-            const errors = await errorsOf(code);
-            expect(errors[0].text).toContain('`)` が足りません');
-        });
+        test.each(['move(10', 'move(10\nsay("x")', 'move(10 say(1)', 'foo(src : 1)'])(
+            '%s is still a forgotten `)`',
+            async (code) => {
+                const errors = await errorsOf(code);
+                expect(errors[0].text).toContain('`)` が足りません');
+            },
+        );
     });
 
     describe('a forgotten `do`', () => {
@@ -146,6 +160,9 @@ describe('RubyToBlocksConverter/forgotten words', () => {
                 '`if x > 3`',
             ],
             ['when_flag_clicked do\n  touching?("_edge_")\n    move(1)\n  end\nend', 1, '`if touching?("_edge_")`'],
+            ['(x > 3) && (y < 2)\n  move(1)\nend', 0, '`if (x > 3) && (y < 2)`'],
+            // The last `end` is forgotten too, so only the `else` is extra.
+            ['when_flag_clicked do\n  x > 3\n    move(1)\n  else\n    move(2)\n  end', 1, '`if x > 3`'],
         ])('%s', async (code, row, example) => {
             const errors = await errorsOf(code);
             expect(errors).toHaveLength(1);
@@ -176,6 +193,13 @@ describe('RubyToBlocksConverter/forgotten words', () => {
         ['untill x > 3\n  move(1)\nend', 2],
         ['x = y > 3\n  move(1)\nend', 2],
         ['list("a") << 3\n  move(1)\nend', 2],
+        // What is compared is an argument, not the condition of an `if`.
+        ['untill(x > 3)\n  move(1)\nend', 2],
+        ['say(koshien.position(1, 2) == "a")\n  move(1)\nend', 2],
+        ['say(foo() == 1)\n  move(1)\nend', 2],
+        // What is forgotten below the extra `end` is not why it is extra.
+        ['when_flag_clicked do\n  move(1)\nend\nend\nwhen_flag_clicked', 3],
+        ['when_flag_clicked do\n  move(1)\nend\nend\nwhen_flag_clicked do\n  x > 3\n    move(1)\n  end\n', 3],
     ])('%s tells to look for a forgotten word before deleting the extra `end`', async (code, row) => {
         const errors = await errorsOf(code);
         expect(errors).toHaveLength(1);
