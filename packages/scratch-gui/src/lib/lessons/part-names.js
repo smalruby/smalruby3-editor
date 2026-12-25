@@ -10,8 +10,8 @@ export const PART_NAMES_DURATION_MS = 6000;
 // わからなくなるので、外側に置き、ほかの札でも隠さない（small）。外側の札は部分を指すしっぽの付いた吹き出しにし、
 // 押すと部分を押したことにする（札だけを見て押しても、何も起きないことが無いように）。広い部分は中の左上に置く。
 // label は locale の `gui.lessonPartNames.<label>`。名前は Scratch Wiki「Scratchユーザーインターフェース (3.0)」に
-// inBar は課題バーの中のボタン（スマホではバーを横に動かすと、画面の外やサイドレールの下に出ることがある）。
-// 合わせる（Wiki に無い課題バー・ヒント・ルビータブ・背景はスモウルビー独自。docs/lessons/design.md）
+// 合わせる（Wiki に無い課題バー・ヒント・ルビータブ・背景はスモウルビー独自。docs/lessons/design.md）。
+// inBar は課題バーの中のボタン（スマホではバーを横に動かすと、画面の外やサイドレールの下に出ることがある）
 export const PART_NAMES = Object.freeze([
     { target: HINT_TARGETS.TASK_BAR, label: 'taskBar', sides: ['below-center'] },
     { target: HINT_TARGETS.HINT_BUTTON, label: 'hint', sides: ['below', 'left'], small: true, inBar: true },

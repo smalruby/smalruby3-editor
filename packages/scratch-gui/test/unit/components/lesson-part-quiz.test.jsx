@@ -67,6 +67,24 @@ describe('LessonPartQuiz (#2134)', () => {
         expect(onMiss).toHaveBeenCalledWith(1);
     });
 
+    test('the panel stays 16px inside the screen when its width has a fraction (#4936)', () => {
+        // offsetWidth は 407 に丸めるので、それで置くと右の余白が 16px に足りなくなる
+        const width = 407.33;
+        const rectSpy = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            const isPanel = this.getAttribute('data-testid') === 'lesson-part-quiz-panel';
+            const w = isPanel ? width : 0;
+            return { left: 0, top: 0, right: w, bottom: 0, width: w, height: 0 };
+        });
+        const offsetSpy = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(407);
+        // 置き場（エディタ）が画面の外まで続く
+        addPart('ruby-editor', { left: 900, top: 0, right: 1400, bottom: 600 });
+        renderQuiz({ questions: [{ rubyLine: 1, name: { id: 'x', defaultMessage: 'x' } }] });
+        const left = parseFloat(q('lesson-part-quiz-panel').style.left);
+        rectSpy.mockRestore();
+        offsetSpy.mockRestore();
+        expect(window.innerWidth - (left + width / 2)).toBeGreaterThanOrEqual(16);
+    });
+
     describe('with the side rail of a phone (#4936)', () => {
         // レールは受け皿より上の層なので、押したクリックは受け皿ではなくレールのボタンに来る
         let onRailClick;
@@ -115,6 +133,21 @@ describe('LessonPartQuiz (#2134)', () => {
             // 終わったあとは、いつもどおり押せる
             press('sound', { clientX: 28, clientY: 200 });
             expect(onRailClick).toHaveBeenCalledWith('sound');
+        });
+
+        test('after the last press on the rail, the keyboard can use the rail at once', () => {
+            addRail();
+            const { rerender } = renderQuiz({ questions: ['soundsTab'] });
+            press('sound', { clientX: 28, clientY: 200 });
+            rerender(
+                <IntlProvider locale="ja" messages={ja}>
+                    <LessonPartQuiz questions={['soundsTab']} solved={1} onSolve={jest.fn()} />
+                </IntlProvider>,
+            );
+            // Enter はクリックだけを出す（pointerdown は無い）
+            fireEvent.click(q('mobile-side-rail-code'));
+            expect(onRailClick).toHaveBeenCalledTimes(1);
+            expect(onRailClick).toHaveBeenCalledWith('code');
         });
 
         test('a press on another button is a miss and lights the right button above the rail', () => {

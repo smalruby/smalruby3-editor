@@ -96,7 +96,8 @@ const TARGET_SPECS = {
             '[data-testid="mobile-side-rail-sprite"]',
             '[class*="sprite-selector_sprite-selector_"]',
         ],
-        sides: [HINT_SIDES.LEFT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
+        // 右に置くのはサイドレールのボタンを指すときだけ（PC の一覧と SP の開いた一覧は画面の右の端まであって、収まらない）
+        sides: [HINT_SIDES.LEFT, HINT_SIDES.RIGHT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SOUNDS_TAB]: {
         selectors: ['[data-testid="mobile-side-rail-sound"]', '[class*="gui_tab_"]:nth-child(3)'],

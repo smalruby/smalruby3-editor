@@ -164,10 +164,12 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
     const maxWidth = place ? place.maxWidth : null;
     useLayoutEffect(() => {
         const update = () => {
+            // offsetWidth は端数を丸めるので、幅が 407.3px のとき右の余白が足りなくなる。切り上げて測る
+            const panelRect = panelRef.current ? panelRef.current.getBoundingClientRect() : null;
             setPlace(
                 partQuizPanelPlace({
                     viewport: hintViewport(document, window),
-                    panelWidth: panelRef.current ? panelRef.current.offsetWidth : 0,
+                    panelWidth: panelRect ? Math.ceil(panelRect.width) : 0,
                     side: asksLine ? findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document) : null,
                     fallback: findHintTargetRect(
                         asksLine ? HINT_TARGETS.RUBY_EDITOR : HINT_TARGETS.CODE_AREA,
@@ -227,6 +229,8 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
             if (!pressed || !isOnRail(event.target)) return;
             event.preventDefault();
             event.stopPropagation();
+            // click で 1 回の押しが終わる。キーボードの Enter は pointerdown の無い click なので、次からは止めない
+            if (event.type === 'click') pressed = false;
         };
         document.addEventListener('pointerdown', handleRailPointerDown, true);
         document.addEventListener('mousedown', handleRailRest, true);
