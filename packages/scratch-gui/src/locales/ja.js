@@ -1722,6 +1722,12 @@ export default {
         '「{ SOURCE }」はスモウルビーでは使えません。\n[ ] の中に書けるキーは、:a や "a" のように直接書いたものだけです（例: { NAME }[:a] = 1）。',
     'gui.smalruby3.rubyToBlocksConverter.hashOther':
         '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュで使えるのは、{ NAME }[:a]、{ NAME }[:a] = 1、{ NAME }.keys、{ NAME }.values、{ NAME }.length、{ NAME }.empty?、{ NAME }.key?(:a)、{ NAME }.each do |k, v| です。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n取り出せるのは { ARRAY }.first と { ARRAY }.last です。ほかの要素も見るときは、{ ARRAY }.each do |x| と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n要素を順に見るときは、{ ARRAY }.each do |x| と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列の要素を 1 つ取り出して使います（例: { ARRAY }.first.{ CALL }）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
         '「{ SOURCE }」はスモウルビーでは使えません。\n配列から、値を指定して消す書き方はありません。番号で消すときは { NAME }.delete_at(0) のように書きます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayValue':

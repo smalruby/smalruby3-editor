@@ -88,8 +88,9 @@ const executeStringMethod = (args, util, setReturnValue) => {
  * single character, so reconstructing the items from `args.RECEIVER`
  * (e.g. `"31415926"`) is lossy. Walk the block tree instead: when the
  * RECEIVER input is wired to a `data_listcontents` block, look up the
- * list directly and return a copy of `list.value`. Falls back to the
- * space-split heuristic for non-list receivers (e.g. literal strings).
+ * list directly and return a copy of `list.value`. The return value of
+ * `keys` / `values` is such a text too: its items are kept beside it (issue #4931).
+ * Falls back to the space-split heuristic for other receivers (e.g. literal strings).
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility (provides target / thread).
  * @returns {Array<string>} The items array.
@@ -104,6 +105,13 @@ const resolveListReceiverItems = (args, util) => {
             const inputBlockId = block.inputs.RECEIVER.block;
             if (inputBlockId) {
                 const inputBlock = blocks.getBlock(inputBlockId);
+                if (
+                    inputBlock &&
+                    inputBlock.opcode === 'smalrubyRuby_returnValue' &&
+                    Array.isArray(util.thread._smalrubyReturnItems)
+                ) {
+                    return util.thread._smalrubyReturnItems.slice();
+                }
                 if (
                     inputBlock &&
                     inputBlock.opcode === 'data_listcontents' &&
@@ -235,8 +243,8 @@ const executeHashMethod = (args, util, setReturnValue) => {
         case 'keys':
         case 'values':
             // Receiver is list contents from the keys/values sub-list
-            result = string;
-            break;
+            setReturnValue(util, string, resolveListReceiverItems(args, util));
+            return;
         case 'empty?':
             result = string === '';
             break;
