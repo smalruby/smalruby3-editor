@@ -764,8 +764,6 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\nくらべられるのは、かず・もじれつ・へんすう・しきです（れい: @x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.instead':
         '「{ SOURCE }」はスモウルビーではつかえません。\nかわりに { EXAMPLE } とかきます。',
-    'gui.smalruby3.rubyToBlocksConverter.hashCalculate':
-        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュのあたいをつかってけいさんするときは、さきに { CALCULATE } とかいてへんすうにいれ、つぎのぎょうに { STORE } とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.hashEach':
         '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュをじゅんにみるときは、{ NAME }.each do |k, v| とかきます（k がキー、v があたい）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':

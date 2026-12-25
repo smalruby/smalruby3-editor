@@ -737,7 +737,7 @@ $a += 1
   | `@s == [1]`・`{a: 1} == @s`（v2） | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
   | ほかの値（`self`・定数・正規表現）、`nil` との大小、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |
   | `@a[0] += 1`（`-=`・`*=`・`/=`・`%=` も） | `instead` | `@a[0] = @a[0] + 1` |
-  | `@h[:a] += 1`・`@h["a"] += 1` | `hashCalculate` | `@x = @h[:a] + 1` と、次の行の `@h[:a] = @x`。`@h[:a] = @h[:a] + 1` は勧めない（下） |
+  | `@h[:a] += 1`・`@h["a"] += 1` | `instead` | `@h[:a] = @h[:a] + 1` |
   | `@h[:a] \|\|= 1` | `instead` | `@h[:a] = 1 unless @h.key?(:a)` |
   | `@a.size`・`@a.count`・`@h.size`・`@h.keys.size`・`@s.size` | `instead` | `@a.length`・`@h.length`・`@s.length` |
   | `@s.nil?`・`when nil` | `compareNil`（`@h[:a].nil?` は `hashFind`） | `@s == nil` と同じ |
@@ -753,9 +753,8 @@ $a += 1
   | `when 1, 2`・`when 1..5`・`when :a` | `whenValue` | 値は 1 つだけ。`if` と `elsif` を使う（配列・ハッシュは `compareWhole`、`self` などは `compareOther`） |
 
   例を選ぶときの落とし穴（どれも変換はできるが、動かすと Ruby と違う）:
-  - `@h[:a] = @h[:a] + 1` は、代入のブロックが古い値を消してから右を計算するので、足す前の値が無くなる。先に変数に入れる例にする。
   - `@h.keys.length`・`@a.sort.length`・`@a.reverse.length` は、個数でなく文字数になる。`@h.length`・`@a.length` を勧める。
-  - ローカル変数 `x` への代入は、スプライトの x 座標を変える。例の変数は `@x` にする（コードで使っていれば `@y` など）。
+  - ローカル変数 `x` への代入は、スプライトの x 座標を変える。例の変数は `@x` にする。
   - `@a[-1]` は最後の要素にならない（読むと空で、代入・`insert(-1, …)` は何も起きない）。読むときは `@a.last`、`@a[-1] += 1` は `@a[@a.length - 1] = @a[@a.length - 1] + 1` を勧める。`delete_at(-1)` は動く。
   - 要素がシンボルのときは、`.to_s` を付けて例にする（`@a.append(:b)` → `@a.push(:b.to_s)`）。ブロックに入れられない要素（`[1]`・`nil`）は、`1` に替えて「例:」の文（`arrayAddOneByOne`）で伝える。
 
