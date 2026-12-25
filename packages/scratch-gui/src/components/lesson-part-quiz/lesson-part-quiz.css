@@ -112,10 +112,10 @@
 }
 
 /*
-    スマホの横向き（高さ 500px まで。use-is-narrow-screen.js と同じ境目）では、札がエディタの半分より多くを覆うので、
+    スマホの横向き（幅 950px・高さ 500px まで。use-is-narrow-screen.js と同じ境目）では、札がエディタの半分より多くを覆うので、
     余白と文を小さくして、札の上にプログラムの行を 3 行ほど残す（#4944）
 */
-@media (max-height: 500px) {
+@media (max-width: 950px) and (max-height: 500px) {
     .line-panel {
         padding: 0.375rem 0.75rem;
     }
