@@ -79,8 +79,9 @@ const SLOW_TESTS = {
     'test/integration/smalrubot-s1-connection-flow.test.js': 20,
     // Estimated from local runs (about 230 s): it checks seven phone screens in three locales, twice (the lesson and the readiness check).
     'test/integration/smalruby-lesson-phone.test.js': 150,
-    // Estimated from a local run (about 25 s for each of the three locales): it answers the quiz on six phone screens.
-    'test/integration/smalruby-lesson-phone-line-quiz.test.js': 85,
+    // Estimated from a local run (about 25 s for each of the three locales, 20 s for the tablets):
+    // it answers the quiz on six phone screens and four wider ones.
+    'test/integration/smalruby-lesson-phone-line-quiz.test.js': 105,
     // Estimated from a local run (about 35 s): it loads the editor twice in each of the seven tests.
     'test/integration/mobile-portrait.test.js': 35,
 };

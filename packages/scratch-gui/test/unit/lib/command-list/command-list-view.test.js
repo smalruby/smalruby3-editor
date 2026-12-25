@@ -55,19 +55,23 @@ describe('command-list-view: a drawer over the editor', () => {
     });
 });
 
-describe('command-list-view: shown or hidden for a question on the lines (#4944)', () => {
-    test('a phone hides the open drawer while a lesson asks a line', () => {
-        expect(isCommandListShown({ open: true, narrowScreen: true, askingLine: true })).toBe(false);
-        expect(isCommandListShown({ open: true, narrowScreen: true, askingLine: false })).toBe(true);
+describe('command-list-view: shown or hidden for a question on the lines (#4944, #4949)', () => {
+    test('a drawer over the editor is hidden while a lesson asks a line, also on a tablet held upright', () => {
+        const phone = isCommandListOverlay({ narrowScreen: true, narrowEditor: false });
+        const uprightTablet = isCommandListOverlay({ narrowScreen: false, narrowEditor: true });
+        for (const overlay of [phone, uprightTablet]) {
+            expect(isCommandListShown({ open: true, overlay, askingLine: true })).toBe(false);
+            expect(isCommandListShown({ open: true, overlay, askingLine: false })).toBe(true);
+        }
     });
 
-    test('a PC and a tablet keep it', () => {
-        expect(isCommandListShown({ open: true, narrowScreen: false, askingLine: true })).toBe(true);
+    test('a list beside the editor stays', () => {
+        expect(isCommandListShown({ open: true, overlay: false, askingLine: true })).toBe(true);
     });
 
     test('a closed list stays closed', () => {
-        expect(isCommandListShown({ open: false, narrowScreen: false, askingLine: false })).toBe(false);
-        expect(isCommandListShown({ open: false, narrowScreen: true, askingLine: true })).toBe(false);
+        expect(isCommandListShown({ open: false, overlay: false, askingLine: false })).toBe(false);
+        expect(isCommandListShown({ open: false, overlay: true, askingLine: true })).toBe(false);
     });
 });
 

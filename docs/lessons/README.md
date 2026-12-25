@@ -2844,7 +2844,8 @@ partner: {
   `ruby-course.test.js` が往復の変換で確かめる。
 - **何行目でしょう？のスマホの画面**: 受け皿が上に重なり、画面の部品を自分で動かせないので、プログラムが見えるように画面を空ける。
   - 命令一覧（重なる引き出し）は、答えているあいだ出さない（`isCommandListShown`・`isAskingRubyLine`）。ブラウザが覚えている
-    開け閉め（`smalruby:commandListOpen`）は書きかえず、全部答えたら元にもどる。PC とタブレットでは、これまでどおり出す。
+    開け閉め（`smalruby:commandListOpen`）は書きかえず、全部答えたら元にもどる。スマホのほか、iPad の縦向き（768×1024）のように
+    エディタが狭くて一覧が重なる画面でも同じ。一覧がエディタの横に並ぶ画面（820×1180・1024×768・PC）では出したままにする。
   - スプライトの一覧を開いたまま問いが始まったら、一覧を閉じる（`mobile-gui.jsx`）。
   - 指でエディタを縦に動かせる。指のタッチは、はなしたときに答え合わせし、10px より動かしたらスクロールにして答えにしない。
     マウスは、押したときに答え合わせする。最後の行に答えると受け皿が外れるので、その押しのつづきの click は止める
@@ -3402,7 +3403,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/test/integration/smalruby-lesson-task-bar-layout.test.js` | 課題バーが画面の幅いっぱい・ボタンが右端・ステージの列の旗/止める/ステージの大きさが押せる・ページがスクロールしない、中サイズのステージのスプライトの情報が詰まった形でどの入力欄も押せる（大きいステージでは upstream の形）（Selenium・1300×600） |
 | `packages/scratch-gui/test/unit/components/sprite-info-compact.test.jsx` | 中サイズのステージのスプライトの情報（「スプライト」の字なし・x / y が左隣・大きさ / 向きのアイコンとツールチップ en / ja / ja-Hira、小・大は upstream のまま） |
 | `packages/scratch-gui/test/integration/smalruby-lesson-phone.test.js` | スマホの 7 つの画面（320×568〜844×390）で、問いの札が画面に収まる・課題バーの文と全部のボタンが使える・名前の札が重ならずサイドレールに隠れない（日本語・ひらがな・英語）、クイズに最後まで答えられる（Selenium）。じゅんびチェックの札が収まり、最後の問いまで進められる |
-| `packages/scratch-gui/test/integration/smalruby-lesson-phone-line-quiz.test.js` | スマホの 6 つの画面の「何行目でしょう？」で、命令一覧がプログラムを覆わない・正しい行が札の外で光って最後まで答えられる・命令一覧の開け閉めがもどる（日本語・ひらがな・英語）、指でエディタを動かせる・最後の行に指で答えても命令がプログラムに入らない（Selenium） |
+| `packages/scratch-gui/test/integration/smalruby-lesson-phone-line-quiz.test.js` | スマホの 6 つの画面の「何行目でしょう？」で、命令一覧がプログラムを覆わない（縦に持ったタブレット〈768×1024〉も。横に並ぶ画面では出したまま）・正しい行が札の外で光って最後まで答えられる・命令一覧の開け閉めがもどる（日本語・ひらがな・英語）、指でエディタを動かせる・最後の行に指で答えても命令がプログラムに入らない（Selenium） |
 | `packages/scratch-gui/test/integration/smalruby-lessons.test.js` | チャレンジを開く → 課題バー・絞ったパレット → やめる → 元にもどる。「レッスンをおえる」でレッスン表を開かずに出て、プログラムが残り、パレットが全部にもどる（Selenium） |
 | `packages/scratch-gui/test/unit/components/lessons-library.test.jsx` / `test/unit/containers/lessons-library.test.jsx` / `test/unit/components/menu-bar-lessons.test.jsx` | レッスン表（3 つのレッスン・カードの色の帯・✓・コースのバー・検索・言語とコースのボタン・「次はこれ！」・見出しの開閉と丸）、コンテナ、「レッスン」ボタン（吹き出しを出さないこと）の unit テスト |
 | `packages/scratch-gui/test/integration/smalruby-lessons-library.test.js` | メニューから開く → チャレンジを押す → レッスンモード → やめる → レッスン表にもどる・記録に合わせた ✓ とコースの進み具合・検索（Selenium） |
