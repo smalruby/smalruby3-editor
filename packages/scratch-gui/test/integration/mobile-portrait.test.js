@@ -1,6 +1,7 @@
 /**
  * 縦向きのスマホで「このまま使う」を押したあとの画面（#4833）。
  *   - 「ウェルカムをもう一度見る」でウェルカムが出て、ボタンが画面に収まる。
+ *   - ウェルカムの 3 枚のカードが、縦向きでも横向きでも枠からはみ出さない（#4923）。
  *   - 「いまはスマホ用の画面です」の知らせが、1 字ずつ折れて画面をふさがない。
  * 文の折れ方は実際のレイアウトで決まるので、ブラウザで測る。
  */
@@ -16,18 +17,22 @@ const byTestId = (testId) => `//*[@data-testid="${testId}"]`;
 let driver;
 
 // ウィンドウの最小の幅より狭くできるよう、画面の大きさを DevTools で上書きする
-const openEditor = async (width, height) => {
-    await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+const setScreen = (width, height) =>
+    driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
         width,
         height,
         deviceScaleFactor: 1,
         mobile: false,
     });
+
+const openEditor = async (width, height, { locale = 'ja', params = '' } = {}) => {
+    const editorUri = `${uri}?no_beforeunload=1&locale=${locale}${params}`;
+    await setScreen(width, height);
     await driver.sendDevToolsCommand('Emulation.setScrollbarsHidden', { hidden: true });
     // 前の試験で「このまま使う」や知らせを閉じた記録を消してから開く
-    await driver.get(`${uri}?no_beforeunload=1&locale=ja`);
+    await driver.get(editorUri);
     await driver.executeScript('window.localStorage.clear(); window.sessionStorage.clear();');
-    await driver.get(`${uri}?no_beforeunload=1&locale=ja`);
+    await driver.get(editorUri);
     await findByXpath(byTestId('mobile-mode-notice'));
 };
 
@@ -58,6 +63,35 @@ const countLines = (selector) =>
         range.selectNodeContents(document.querySelector(arguments[0]));
         return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;`,
         selector,
+    );
+
+// ウェルカムの 3 枚のカードの置かれ方。
+// margins: 枠とカードの左右のあいだ、cut: 端が切れている文、scrolls: カードの列が横に動く幅
+const measureWelcomeCards = () =>
+    driver.executeScript(
+        `const modal = document.querySelector('[data-testid="welcome-modal"]');
+        const box = (el) => el.getBoundingClientRect();
+        const frame = box(modal.querySelector('[data-testid="welcome-modal-header"]'));
+        const cards = Array.from(modal.querySelectorAll('h3')).map((h) => h.parentElement);
+        const list = cards[0].parentElement;
+        const cut = cards.flatMap((card) =>
+            Array.from(card.querySelectorAll('h3, p'))
+                .filter((el) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    const text = box(range);
+                    return text.left < box(card).left || text.right > box(card).right;
+                })
+                .map((el) => el.textContent),
+        );
+        return {
+            cards: cards.length,
+            cut,
+            left: box(cards[0]).left - frame.left,
+            right: frame.right - box(cards[cards.length - 1]).right,
+            scrolls: list.scrollWidth - list.clientWidth,
+            widths: cards.map((card) => box(card).width),
+        };`,
     );
 
 const measureNotice = async () => ({
@@ -102,6 +136,45 @@ describe('the editor on a phone held in portrait', () => {
         expect(await countLines('[data-testid="welcome-modal-start-lessons"]')).toBe(1);
         await clickXpath(byTestId('welcome-modal-later'));
         expect(await count('welcome-modal')).toBe(0);
+    });
+
+    // ダイアログは開いたまま、画面の大きさだけを変えて測る
+    test.each(['ja', 'ja-Hira', 'en'])('keeps the three welcome cards inside the dialog (%s)', async (locale) => {
+        await openEditor(320, 568, { locale, params: '&welcome=1' });
+        await clickXpath(byTestId('mobile-orientation-gate-dismiss'));
+        await findByXpath(byTestId('welcome-modal'));
+
+        for (const [width, height] of [
+            [320, 568],
+            [375, 667],
+            [414, 896],
+            [500, 800],
+            [568, 320],
+            [667, 375],
+            [844, 390],
+        ]) {
+            await setScreen(width, height);
+            await driver.wait(() => driver.executeScript('return window.innerWidth === arguments[0];', width), 5000);
+            const { cards, cut, left, right, scrolls, widths } = await measureWelcomeCards();
+            // 落ちたときにどの画面か分かるよう、画面の大きさも比べる
+            expect({
+                screen: `${width}x${height}`,
+                cards,
+                cut,
+                insideWithEvenMargins: left >= 8 && Math.abs(left - right) < 1,
+                sameWidth: Math.max(...widths) - Math.min(...widths) < 1,
+                scrolls,
+                usable: await usable(WELCOME_BUTTONS),
+            }).toEqual({
+                screen: `${width}x${height}`,
+                cards: 3,
+                cut: [],
+                insideWithEvenMargins: true,
+                sameWidth: true,
+                scrolls: 0,
+                usable: WELCOME_BUTTONS,
+            });
+        }
     });
 
     test('keeps the notice in one row in landscape (568x320)', async () => {
