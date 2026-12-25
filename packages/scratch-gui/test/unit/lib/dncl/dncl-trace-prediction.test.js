@@ -7,6 +7,7 @@ import {
     phaseAfterRun,
     predictionShape,
     removePredictionRow,
+    traceTableInPredictionOrder,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
 import { dnclTraceTable } from '../../../../src/lib/dncl/dncl-trace-table';
 
@@ -550,5 +551,69 @@ describe('a function with a loop written before the loop of the program', () => 
         // Not called in the loop, it changes nothing.
         const shape = predictionShape([...SETS_I, ...MAIN, 'h(1)']);
         expect(givensOf(shape, initialPredictionRows(shape), 'i')).toEqual([null, '1', '2', null]);
+    });
+});
+
+describe('traceTableInPredictionOrder', () => {
+    const column = (kind, name, key = `${kind}:${name}`) => ({ key, kind, name });
+    const LABEL = column('label', null, 'label');
+    const OUTPUT = column('output', null, 'output');
+    const tableOf = (...columns) => ({
+        mode: 'iteration',
+        columns: [LABEL, ...columns, OUTPUT],
+        rows: [{ label: { kind: 'start', text: null }, line: 1, cells: {} }],
+        truncated: false,
+    });
+    const shape = {
+        columns: [
+            LABEL,
+            column('variable', 'i'),
+            column('variable', 's'),
+            column('condition', 's > 3'),
+            column('condition', 'i > 1'),
+            OUTPUT,
+        ],
+    };
+    const namesOf = (table) => table.columns.map((c) => c.name || c.kind);
+
+    test('puts the variables and the conditions in the order of the prediction, and keeps the rest of the table', () => {
+        const table = tableOf(
+            column('variable', 's', 'var:t:s'),
+            column('variable', 'i', 'var:t:i'),
+            column('condition', 'i > 1', 'cond:4'),
+            column('condition', 's > 3', 'cond:3'),
+        );
+        const ordered = traceTableInPredictionOrder(table, shape);
+        expect(namesOf(ordered)).toEqual(['label', 'i', 's', 's > 3', 'i > 1', 'output']);
+        expect(ordered.columns[1].key).toBe('var:t:i');
+        expect(ordered.rows).toBe(table.rows);
+        expect(namesOf(table)).toEqual(['label', 's', 'i', 'i > 1', 's > 3', 'output']);
+    });
+
+    test('a column the prediction does not have comes after the ones of its kind, in the order of the run', () => {
+        const table = tableOf(
+            column('variable', 'b'),
+            column('variable', 's'),
+            column('variable', 'a'),
+            column('variable', 'i'),
+            column('condition', 'b > 1'),
+        );
+        expect(namesOf(traceTableInPredictionOrder(table, shape))).toEqual([
+            'label',
+            'i',
+            's',
+            'b',
+            'a',
+            'b > 1',
+            'output',
+        ]);
+    });
+
+    test('without a table, or with only what is shown to predict, nothing changes', () => {
+        expect(traceTableInPredictionOrder(null, shape)).toBe(null);
+        const empty = { mode: 'line', columns: [], rows: [], truncated: false };
+        expect(traceTableInPredictionOrder(empty, shape).columns).toEqual([]);
+        const table = tableOf(column('variable', 's'), column('variable', 'i'));
+        expect(namesOf(traceTableInPredictionOrder(table, { columns: [LABEL, OUTPUT] }))).toEqual(namesOf(table));
     });
 });

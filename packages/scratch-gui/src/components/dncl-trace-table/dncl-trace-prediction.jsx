@@ -14,6 +14,7 @@ import {
     comparePrediction,
     givenValue,
     removePredictionRow,
+    traceTableInPredictionOrder,
 } from '../../lib/dncl/dncl-trace-prediction';
 import { lineLabel } from '../../lib/dncl/dncl-trace-table';
 import styles from './dncl-trace-table.css';
@@ -598,12 +599,17 @@ const DnclTracePrediction = ({
             </>
         );
     } else if (phase === 'run') {
+        // The columns are in the order of the table to predict, to read the two side by side.
+        const shownTrace =
+            trace && prediction
+                ? { ...trace, table: traceTableInPredictionOrder(trace.table, prediction.shape) }
+                : trace;
         pane = (
             <>
                 <p className={styles.note} data-testid="dncl-trace-run-note">
                     {intl.formatMessage(runNoteOf({ hasPrediction: !!prediction, trace, stepping, asking }))}
                 </p>
-                <DnclTraceTable trace={trace} pickedRow={pickedRow} onPickLine={onPickLine} embedded />
+                <DnclTraceTable trace={shownTrace} pickedRow={pickedRow} onPickLine={onPickLine} embedded />
                 {prediction && (
                     <div className={styles.actions}>
                         <button

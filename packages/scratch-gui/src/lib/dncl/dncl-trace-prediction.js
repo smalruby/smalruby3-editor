@@ -549,6 +549,29 @@ const comparePrediction = (shape, rows, table) => {
 };
 
 /**
+ * The trace table of the run with its columns in the order of the table to predict, so that the
+ * learner who reads the two side by side finds a variable in the same place. The orders differ when
+ * the run does not set the variables in the order they are written, as a loop whose lines set its
+ * loop variable: the run writes it again as a loop on a condition, which has no loop variable.
+ * @param {?object} table - The trace table of the run (`dnclTraceTable`).
+ * @param {object} shape - The shape (`predictionShape`).
+ * @returns {?object} The table. The kinds of columns stay in their order; a column the prediction
+ *     does not have comes after the others of its kind, in the order of the run.
+ */
+const traceTableInPredictionOrder = (table, shape) => {
+    if (!table) return table;
+    const kinds = [...new Set(table.columns.map((column) => column.kind))];
+    const placeOf = ({ kind, name }) => {
+        const at = shape.columns.findIndex((column) => column.kind === kind && column.name === name);
+        return at < 0 ? shape.columns.length : at;
+    };
+    const columns = [...table.columns].sort(
+        (a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || placeOf(a) - placeOf(b),
+    );
+    return { ...table, columns };
+};
+
+/**
  * The step after a run told its trace table. With a prediction, a run made in ② 実行する goes on
  * to ③ 照らし合わせる. Without one, a run made in ① 予想する goes on to ② 実行する, where the
  * trace table of the run is shown (the learner who only runs the program sees its table, as before
@@ -572,4 +595,5 @@ export {
     phaseAfterRun,
     predictionShape,
     removePredictionRow,
+    traceTableInPredictionOrder,
 };

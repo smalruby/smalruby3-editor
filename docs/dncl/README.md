@@ -160,6 +160,8 @@
   1 回も回らない繰り返し（`i を 3 から 1 まで 1 ずつ増やしながら`）だけのときも、「はじめ」「おわり」の行の形にする。繰り返しの無いプログラムは、値が変わった行・代入した行・表示した行ごとに 1 行（左の列は「行」: `(05)`）。
   1 行に複数の文があるとき（`a ← 1, b ← 2`）は、続けて動いたその行の文を 1 行にまとめる（同じ行をもう一度実行したとき・関数を 2 回呼んだときは別の行）。
 - **列**: 回 / 行 → 変数（繰り返しの変数が先、ほかは値が変わった順。配列は `[3, 7, 2]`）→ 繰り返しの中の `もし` の条件（見出しは `もし` と `ならば` のあいだの式。値は 真 / 偽）→ 表示。
+  予想の表があるときは、変数と条件を**予想の表と同じ順**に並べる（`traceTableInPredictionOrder`。予想の表に無い列は、同じ種類の列のあと）。
+  中の文が繰り返しの変数を書きかえる（`i = i + 1`）繰り返しは、実行すると条件の繰り返し（`の間`）に書き直されて `i` が先頭の列にならず、2 つの表で「左から 2 つ目」が別の変数になるため。
 - その行で変わった値と、その行が代入した値（前と同じ値でも。下の「実行の記録」）は**太字**、変わらなかった値は**薄く**書く（空欄にしない）。
 - 表の行を押す（Enter・スペースでも）と、エディタのその行（その回で最後に動いた行）が光る（`dncl-trace-pick`）。
 - 実行する前は「まだ実行していません。…」。プログラムを変えたら、次に実行するまで表を薄くし、上に「プログラムが変わりました。もう一度実行すると表が新しくなります。」と出す。
@@ -759,7 +761,7 @@ VM の実行の仕組み（見張るブロックの包み方・入力の値の�
 | `packages/scratch-gui/src/lib/dncl/dncl-execution-trace.js` | 純粋関数。ブロック → Ruby の行 → 日本語の行（`executionTraceLines`）・記録に行を付ける（`traceRowsWithLines`）・日本語の行ごとの実行回数（`runCountsByLine`）・札の並び（`runCountBadges`: 回数の無いプログラムの行は 0） |
 | `packages/scratch-gui/src/containers/ruby-tab/dncl-run-counts.js` | 実行回数の札（`DnclRunCounts`）。日本語のプログラムの実行で記録を入れ（`startRun`）、数を行の装飾（`linesDecorationsClassName` の `dncl-run-count` と `dncl-run-count-<数>`）にする。数の文字は、この部品が `<style data-dncl-run-counts>` に数ごとの規則で書く。`BEFORE_STEP` で 0.1 秒ごと・`PROJECT_RUN_STOP` で数を読み直し、`PROJECT_STOP_ALL` で消す。記録が増えたらトレース表を作り直して `onTraceChange` で知らせ、表の行を押したらエディタの行を光らせる（`highlightLine`）。スイッチの保存（`loadRunCountsShown` / `saveRunCountsShown`）。1 行ずつ進める（`startRun({stepping})`・`stepFromNow`・`step`・`runToEnd`。止まった行を `onStepChange` で知らせ、`dncl-step-current` で光らせる）。日本語タブの外にいるあいだ札と表を残す（`suspend` / `resume`。記録はしない）。札と表の実行のスプライト（`runTargetId`） |
 | `packages/scratch-gui/src/lib/dncl/dncl-trace-table.js` | 純粋関数。行の付いた記録からトレース表（`dnclTraceTable`: 列・行・変わった値の印・その値を決めた行と前の値）を作る |
-| `packages/scratch-gui/src/lib/dncl/dncl-trace-prediction.js` | 純粋関数。予想の表の形をプログラムの文から読み（`predictionShape`・`initialPredictionRows`）、予想をトレース表と照らし合わせる（`comparePrediction`） |
+| `packages/scratch-gui/src/lib/dncl/dncl-trace-prediction.js` | 純粋関数。予想の表の形をプログラムの文から読み（`predictionShape`・`initialPredictionRows`）、予想をトレース表と照らし合わせ（`comparePrediction`）、トレース表の列を予想の順に並べる（`traceTableInPredictionOrder`） |
 | `packages/scratch-gui/src/lib/dncl/use-runtime-asking.js` | プログラムが入力を待っているかのフック（`useRuntimeAsking`）。② 実行する の案内に使う |
 | `packages/scratch-gui/src/components/dncl-trace-table/` | トレース表の画面（`DnclTraceTable`）と、その上の 4 つの段と予想の表（`DnclTracePrediction`）、1 行ずつ進めて止まっているあいだの段（`DnclStepBar`） |
 
