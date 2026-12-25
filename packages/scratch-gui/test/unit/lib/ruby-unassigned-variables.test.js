@@ -330,6 +330,18 @@ describe('a hash of the stage read in another sprite', () => {
         },
     );
 
+    // The lists of `@h` of a sprite have the same names as the ones of `$h`: they are not the hash of the stage.
+    test.each(['@h = {a: 1}', '@h = {}\n  @h[:a] = 1'])(
+        'is told when another sprite makes only its own hash: `%s`',
+        async (write) => {
+            await apply(vm, 'Writer', flag(write));
+            expect(toldIn(flag('@x = $h[:a]'))).toEqual(['$h']);
+
+            await apply(vm, 'Stage', flag('$h = {a: 1}'));
+            expect(toldIn(flag('@x = $h[:a]'))).toEqual([]);
+        },
+    );
+
     test('a variable and an array of the stage are read as before', async () => {
         await apply(vm, 'Stage', flag('$l = [1, 2]\n  $m = 5\n  $n += 1'));
         expect(toldIn(flag('say($l[0] + $m)'))).toEqual([]);

@@ -256,11 +256,13 @@ const assignedOutsideCode = (vm, target) => {
         const varNames = scratchNamesOf(name.slice(1));
         // `$h` may be a hash another sprite makes (issue #4905). `@h` is made only by the code of the
         // sprite, which is read: values left from a run before do not make it a hash.
-        if (global) varNames.push(...hashListNamesOf(name.slice(1)));
+        const hashNames = global ? hashListNamesOf(name.slice(1)) : [];
         const owner = global ? stage : target;
         if (owner) {
             const has = Object.values(owner.variables || {}).some(
-                (variable) => varNames.includes(variable.name) && !isNewValue(variable.value),
+                (variable) =>
+                    (varNames.includes(variable.name) || hashNames.includes(variable.name)) &&
+                    !isNewValue(variable.value),
             );
             if (has) return true;
         }
@@ -273,8 +275,11 @@ const assignedOutsideCode = (vm, target) => {
                 const fields = block.fields || {};
                 if (VARIABLE_WRITERS.has(block.opcode))
                     return !!fields.VARIABLE && varNames.includes(fields.VARIABLE.value);
-                if (LIST_WRITERS.has(block.opcode)) return !!fields.LIST && varNames.includes(fields.LIST.value);
-                return false;
+                if (!LIST_WRITERS.has(block.opcode) || !fields.LIST) return false;
+                if (varNames.includes(fields.LIST.value)) return true;
+                // The lists of `@h` of the other sprite have the same names as the ones of `$h`.
+                const own = !other.isStage && !!(other.variables || {})[fields.LIST.id];
+                return !own && hashNames.includes(fields.LIST.value);
             });
         });
     };
