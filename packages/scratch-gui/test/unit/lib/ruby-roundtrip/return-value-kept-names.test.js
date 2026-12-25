@@ -162,6 +162,38 @@ describe('Ruby Roundtrip: the variables that keep the return values of a line (#
         expect(xAfterRun()).toBe(105);
     });
 
+    test('the calls in a method of a module of another sprite keep their values', async () => {
+        await apply(
+            dedent`
+                module M
+                  def foo(n)
+                    return n
+                  end
+
+                  def total
+                    return foo(5) + foo(1)
+                  end
+                end
+
+                class Sprite2
+                  include M
+                end
+            `,
+            'Sprite2',
+        );
+        await apply(dedent`
+            class Sprite1
+              include M
+
+              when_flag_clicked do
+                @x = total
+              end
+            end
+        `);
+        expect(toRuby()).toContain('return foo(5) + foo(1)');
+        expect(xAfterRun()).toBe(6);
+    });
+
     test('skips only the numbers of the methods', async () => {
         await apply(FOO + method('foo_2', 100) + main('@x = foo(1) + foo(2) + foo_2 + foo(3)'));
         expect(keptNames('foo', 'foo_2')).toEqual(['foo_1', 'foo_3']);
