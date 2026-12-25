@@ -81,6 +81,17 @@ describe('findGlowingRun', () => {
         expect(findGlowingRun([], 'method', lit)).toBeNull();
         expect(findGlowingRun([{ ...lit, isKilled: true }], 'method')).toBeNull();
     });
+
+    // A clone shares the blocks of its sprite; only the sprite that is open glows (Issue #4841).
+    test('takes the run of the sprite that glows, not the one of its clone', () => {
+        const clone = { blocks: target.blocks };
+        const cloneRun = { ...threadAt('main', 'body'), target: clone };
+        const run = threadAt('main', 'body');
+        expect(findGlowingRun([cloneRun, run], 'method', null, target)).toBe(run);
+        expect(findGlowingRun([cloneRun], 'method', null, target)).toBeNull();
+        expect(findGlowingRun([cloneRun], 'method', run)).toBeNull();
+        expect(isGlowingRunGone([cloneRun], 'method', run)).toBe(true);
+    });
 });
 
 describe('runScriptsInOrder', () => {

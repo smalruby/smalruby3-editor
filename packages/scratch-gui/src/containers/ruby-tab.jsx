@@ -765,7 +765,10 @@ const RubyTab = (props) => {
 
     const handleScriptGlowOn = useCallback(
         (data) => {
-            litGlowRef.current = { id: data.id, thread: findGlowingRun(vm.runtime.threads, data.id) };
+            litGlowRef.current = {
+                id: data.id,
+                thread: findGlowingRun(vm.runtime.threads, data.id, null, vm.editingTarget),
+            };
             setRunningBlockId(data.id);
         },
         [vm],

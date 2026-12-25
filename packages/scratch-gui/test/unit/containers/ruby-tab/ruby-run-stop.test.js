@@ -81,7 +81,7 @@ describe('Stopping a run inside a method from the toolbar', () => {
         question = null;
         vm.on('SCRIPT_GLOW_ON', ({ id }) => {
             glowId = id;
-            litThread = findGlowingRun(vm.runtime.threads, id);
+            litThread = findGlowingRun(vm.runtime.threads, id, null, vm.editingTarget);
         });
         vm.runtime.on('QUESTION', (text) => {
             question = text;
@@ -176,5 +176,96 @@ describe('Stopping a run inside a method from the toolbar', () => {
         stop();
         step();
         expect(running().map((it) => it.topBlock)).toEqual([topBlockOf('event_whenflagclicked')]);
+    });
+
+    // A clone shares the blocks of its sprite, so the ids of their scripts are the same (Issue #4841).
+    // The thread of the front layer comes first: the sprite, unless the clones went to the front.
+    describe.each([
+        ['behind', false],
+        ['in front of', true],
+    ])('with clones %s the sprite', (_, inFront) => {
+        const CLONES = [
+            'self.when(:flag_clicked) do',
+            '  2.times do',
+            '    create_clone("_myself_")',
+            '  end',
+            'end',
+            '',
+        ];
+        const receive = (...body) => ['self.when(:receive, "go") do', ...body, 'end'];
+        // Who runs which script, in the order of the threads.
+        const runs = () =>
+            running().map(
+                (it) => `${it.target === sprite ? 'sprite' : 'clone'} ${sprite.blocks.getBlock(it.topBlock).opcode}`,
+            );
+        const go = () => {
+            vm.runtime.startHats('event_whenbroadcastreceived', { BROADCAST_OPTION: 'go' });
+            step();
+        };
+        const makeClones = async (lines) => {
+            await apply([...CLONES, ...lines].join('\n'));
+            vm.greenFlag();
+            step();
+            if (inFront) sprite.sprite.clones.slice(1).forEach((clone) => clone.goToFront());
+        };
+        const RECEIVED = 'event_whenbroadcastreceived';
+        const spriteAndClones = inFront
+            ? [`clone ${RECEIVED}`, `clone ${RECEIVED}`, `sprite ${RECEIVED}`]
+            : [`sprite ${RECEIVED}`, `clone ${RECEIVED}`, `clone ${RECEIVED}`];
+
+        test('stops the runs of the sprite and of its clones at once', async () => {
+            await makeClones(receive('  loop do', '    move(1)', '  end'));
+            go();
+            expect(runs()).toEqual(spriteAndClones);
+
+            stop();
+            step();
+            expect(runs()).toEqual([]);
+        });
+
+        test('stops them at once inside a method', async () => {
+            await makeClones([...LOOP, ...receive('  foo')]);
+            go();
+            expect(runs()).toEqual(spriteAndClones);
+            expect(glowId).toBe(topBlockOf('procedures_definition'));
+
+            stop();
+            step();
+            expect(runs()).toEqual([]);
+        });
+
+        test('drops the questions of the clones', async () => {
+            await makeClones(receive('  ask("name?")'));
+            go();
+            expect(runs()).toEqual(spriteAndClones);
+            expect(question).not.toBeNull();
+
+            stop();
+            step();
+            expect(runs()).toEqual([]);
+            expect(question).toBeNull();
+        });
+
+        test('keeps the clones that run another script, in the same method too', async () => {
+            await makeClones([...LOOP, 'self.when(:start_as_a_clone) do', '  foo', 'end', '', ...receive('  foo')]);
+            go();
+            expect(runs()).toEqual([
+                'clone control_start_as_clone',
+                'clone control_start_as_clone',
+                ...spriteAndClones,
+            ]);
+
+            stop();
+            step();
+            expect(runs()).toEqual(['clone control_start_as_clone', 'clone control_start_as_clone']);
+        });
+
+        test('takes the run for gone when only the clones run on', async () => {
+            await makeClones(receive('  loop do', '    move(1)', '  end'));
+            go();
+            vm.runtime.stopForTarget(sprite);
+            expect(runs()).toEqual([`clone ${RECEIVED}`, `clone ${RECEIVED}`]);
+            expect(isGlowingRunGone(vm.runtime.threads, glowId, litThread)).toBe(true);
+        });
     });
 });
