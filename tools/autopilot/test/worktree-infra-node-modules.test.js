@@ -448,6 +448,25 @@ test('prune_infra_store removes entries no worktree links to and keeps the rest 
     }
 });
 
+// macOS ships bash 3.2, which has no BASHPID; under `set -u` the script died there after taking the
+// lock. `unset BASHPID` drops the variable in newer bash too, so CI (Linux) covers the same path.
+test('the shared store works on a bash without BASHPID (macOS bash 3.2)', () => {
+    const env = makeEnv();
+    try {
+        setupMain(env, { mainLock: lockOf(STALE), mainInstalled: installedOf(STALE) });
+        const a = setupWorktree(env, 'wt-a', { wtLock: lockOf(CURRENT) });
+        runShell(env, `unset BASHPID\nlink_infra_node_modules ${JSON.stringify(a)}`);
+        const state = linkState(env, a);
+        assert.strictEqual(state.isSymlink, true);
+        assert.match(state.npmCalls[0], /\.tmp\.\d+ ci /);
+        fs.rmSync(a, { recursive: true, force: true });
+        runShell(env, 'unset BASHPID\nprune_infra_store');
+        assert.deepStrictEqual(storeEntries(env), []);
+    } finally {
+        fs.rmSync(env.root, { recursive: true, force: true });
+    }
+});
+
 test('prune_infra_store skips an entry whose lock is held', () => {
     const env = makeEnv();
     try {

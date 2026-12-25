@@ -2130,11 +2130,14 @@ partner: {
   あるときだけ `shortTitle` / `shortNote` を作る（無ければ `null`）。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は短い文言を持つ。
 - `url` のある教材は題名がリンク（外部リンクのアイコン `ExternalLinkIcon`）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
   （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は、出版社（日経 BP）が書籍を公式に紹介しているページ（`KIRAKIRA_RUBY_URL`）へ飛ぶ。
-- 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
+- 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値（見せていない点の色だけは、地と見分けられるように濃くした）。トークンは
   [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
 - 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、
   「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・
   `containers/lesson-goal-watcher.jsx`）。
+
+教科書会社の教材（`MATERIAL_KINDS.TEXTBOOK`・🌐）はいまは載せていない。教科書の QR コードの先は、その教科書を使う生徒だけのものなので、
+リンクしない（`.claude/rules/education-content.md`）。
 
 いまのコースの教材:
 
@@ -2142,7 +2145,6 @@ partner: {
 |---|---|---|
 | きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
 | きょうからプログラマー（Ruby） | 📖 同じ第 1 章（ブロックのコースと同じ教材） | 同上 |
-| チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/chat/（標準課題の単元の URL） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/sensor-control/ |
 | リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
@@ -3170,7 +3172,11 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
 - **表示名ではなく id を使う**。名前や順番を変えても URL は変わらない。チャレンジの id はコース全体で 1 つに決まるので、
   チャレンジは**その id だけで探す**（コースやレッスンを移しても、古い URL の前の部分が合わなくても開く）。
   チャレンジが見つからなければレッスン、レッスンも無ければコースへ戻る。
-- **作品が変更されていれば、先に確かめる**（メニューの「新規」と同じ「置きかえますか」。`startChallenge` の流れ）。
+- **作品が変更されていれば、先に確かめる**（レッスン表から始めるときと同じ。`startChallenge` の流れ）。共通の確認のモーダル
+  （`docs/design-system/components/confirm.md`）で［置きかえて始める］を押したときだけ始まり、［やめる］・Esc・閉じるでは何も変わらない。
+
+  ![レッスンを始める前の、作品を置きかえる確認](screenshots/1003-lesson-replace-confirm-1280x800.png)
+
   ページを開いたばかりの作品は変更なしなので、ふつうは確かめずに始まる。開くのはページを開いてから 1 回だけで、
   PC 表示とスマホ表示の切りかえでは開き直さない。URL から `?lesson=` は消さないので、再読み込みすると同じチャレンジを始めなおす。
 - **開くときの順序**: URL から開くチャレンジは、ページを開いたときの既定の作品の読みこみの途中で決まる。始め方

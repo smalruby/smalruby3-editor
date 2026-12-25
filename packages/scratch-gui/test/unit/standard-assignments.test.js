@@ -4,6 +4,7 @@
 // 決まりの正は docs/standard-assignments/README.md。
 import { execFileSync } from 'child_process';
 import fs from 'fs';
+import JSZip from 'jszip';
 import path from 'path';
 import {
     lessonTarget,
@@ -28,6 +29,8 @@ const SCHOOL_TYPES = ['es', 'jhs', 'hs'];
 const RESERVED = ['student', 'teacher', 'index', 'src', ...SCHOOL_TYPES];
 const VERSION_DIR_RE = /^v\d/;
 const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
+// 資料の別の形（files の alternates）。いまは Google スライドに直せる PowerPoint だけ
+const FORMATS = ['pptx'];
 // 先生向けのページ（assignments/src/pages/build.mjs が目録から作る）。版のフォルダには入れない
 const TEACHER_PAGE = 'teacher/index.html';
 const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -82,6 +85,12 @@ const expectFile = (f) => {
     expect(['student', 'teacher']).toContain(f.audience);
     // 生徒の画面には student/ だけを出す。資料は聞き手のフォルダに置く
     expect(f.file.startsWith(`${f.audience}/`)).toBe(true);
+    // 別の形は、同じ聞き手のフォルダに、同じ名前で拡張子だけを変えて置く
+    (f.alternates || []).forEach((alt) => {
+        expect(Object.keys(alt).sort()).toEqual(['file', 'format']);
+        expect(FORMATS).toContain(alt.format);
+        expect(alt.file).toBe(f.file.replace(/\.[a-z]+$/, `.${alt.format}`));
+    });
 };
 
 describe('standard assignments (assignments/)', () => {
@@ -326,6 +335,80 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // ワークシートには、Google スライドに直せる PowerPoint（.pptx）も添える。Google Classroom の「生徒ごとにコピーを作成」で
+    // 配り、生徒が Chromebook で書きこめるように。1 ページ = 1 枚のスライド（assignments/src/worksheet-slides.mjs）
+    // 生徒用の .pptx の欄は、原本の書く所と合わせる。Google スライドで開いて見つけたもの:
+    // 枠の中の罫線に行間がそろわない・表の案内文に文字が重なる・全角の空きに欄が無い
+    test('the writing boxes of the student PowerPoint follow the worksheet', async () => {
+        const slideXml = async (id, page) => {
+            const t = times.find((x) => x.id === id);
+            const file = path.join(ROOT, t.unit, t.name, 'student/worksheet.pptx');
+            const zip = await JSZip.loadAsync(fs.readFileSync(file));
+            return zip.file(`ppt/slides/slide${page}.xml`).async('string');
+        };
+        const boxes = (xml) =>
+            (xml.match(/<p:sp>.*?<\/p:sp>/g) || []).map((b) => {
+                const [, x, y] = b.match(/<a:off x="(\d+)" y="(\d+)"/);
+                const [, w, h] = b.match(/<a:ext cx="(\d+)" cy="(\d+)"/);
+                return { ruled: b.includes('<a:lnSpc>'), ...mm({ x, y, w, h }) };
+            });
+        const mm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v) / 36000]));
+
+        // 罫線のある欄は、枠の中のものも全部、行の間を罫線にそろえる
+        for (const [unit, dir] of [
+            ['chat', 'd2-bidirectional-content-8h'],
+            ['sensor-control', 'd3-keisoku-seigyo-10h'],
+        ]) {
+            const html = fs.readFileSync(path.join(ROOT, 'src', dir, 'worksheet.html'), 'utf8');
+            const ruled = [];
+            for (const t of times.filter((x) => x.unit === unit)) {
+                for (let i = 1; i <= t.worksheetPages.length; i++) {
+                    ruled.push(...boxes(await slideXml(t.id, i)).filter((b) => b.ruled));
+                }
+            }
+            expect({ unit, ruled: ruled.length }).toEqual({ unit, ruled: html.match(/class="rules/g).length });
+        }
+
+        // 「相手の班（　班／　さん）　自分が使ったチャットの名前（　）」の 3 か所
+        const review = boxes(await slideXml('chat-evaluate-improve', 1));
+        expect(review.filter((b) => b.y > 182 && b.y < 187 && b.h < 8)).toHaveLength(3);
+        // 「□ そのほか」も、ほかの条件と同じく ✓ を付けられる
+        const design = boxes(await slideXml('chat-design', 1));
+        expect(design.filter((b) => b.w < 4 && b.y > 90 && b.y < 110)).toHaveLength(4);
+        // 「どのセンサーで何をはかる？」の 2 行の案内（下の端 ≒ 118mm）の下から書く
+        const spec = boxes(await slideXml('sensor-control-problem-solving', 2));
+        expect(spec.filter((b) => b.y > 117 && b.y < 121 && b.h > 8)).toHaveLength(3);
+        // 欄どうしは重ならない
+        [review, design, spec].forEach((list) =>
+            list.forEach((a, i) =>
+                list.slice(i + 1).forEach((b) => {
+                    const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+                    const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+                    expect(Math.min(dx, dy)).toBeLessThan(0.5);
+                }),
+            ),
+        );
+    });
+
+    test('each worksheet has the PowerPoint with one slide per worksheet page', async () => {
+        const worksheets = times.flatMap((t) => t.files.filter((f) => f.kind === 'worksheet').map((f) => [t, f]));
+        expect(worksheets.length).toBeGreaterThan(0);
+        for (const [t, f] of worksheets) {
+            expect({ id: t.id, file: f.file, formats: (f.alternates || []).map((a) => a.format) }).toEqual({
+                id: t.id,
+                file: f.file,
+                formats: ['pptx'],
+            });
+            const file = path.join(ROOT, t.unit, t.name, f.alternates[0].file);
+            const zip = await JSZip.loadAsync(fs.readFileSync(file), { checkCRC32: true });
+            const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+            expect({ file, slides: slides.length }).toEqual({ file, slides: t.worksheetPages.length });
+            // 生徒用は書きこむ欄（空のテキストボックス）があり、先生用（記入例）は紙面だけ
+            const xml = (await Promise.all(slides.map((n) => zip.file(n).async('string')))).join('');
+            expect({ file, boxes: xml.includes('txBox="1"') }).toEqual({ file, boxes: f.audience === 'student' });
+        }
+    });
+
     // 2 時間以上の課題は、時間ごとの流れ（`schedule`。1 時間に 1 つ）を持つ。1 時間の課題には `schedule` を書かない
     test('an assignment of 2 hours or more has the flow of each hour', () => {
         times.forEach((t) => {
@@ -490,6 +573,17 @@ describe('standard assignments (assignments/)', () => {
                         t.files.forEach((f) => {
                             expect(links).toContain(`../${t.name}/${f.file}`);
                             expect(fs.existsSync(path.join(ROOT, u.name, t.name, f.file))).toBe(true);
+                            (f.alternates || []).forEach((alt) => {
+                                expect(links).toContain(`../${t.name}/${alt.file}`);
+                                expect(fs.existsSync(path.join(ROOT, u.name, t.name, alt.file))).toBe(true);
+                                // 先生用のスライドは記入例（答え入り）。生徒用と取り違えて配らないよう、名前でそう分かる
+                                const label = html.split(`href="../${t.name}/${alt.file}"`)[1].match(/>([^<]*)</)[1];
+                                expect({ file: alt.file, label }).toEqual({
+                                    file: alt.file,
+                                    label:
+                                        f.audience === 'teacher' ? '記入例のスライド（.pptx）' : 'スライド（.pptx）',
+                                });
+                            });
                         }),
                     );
                 // 生徒の入口（/assignments/<単元>/）と、その URL の QR コード
@@ -497,6 +591,12 @@ describe('standard assignments (assignments/)', () => {
                 expect(html).toContain(`https://smalruby.app/assignments/${u.name}/`);
                 expect(html).toContain(`aria-label="https://smalruby.app/assignments/${u.name}/ のQRコード"`);
                 ['時間ごとの資料', '評価規準', '生徒に配る'].forEach((tab) => expect(html).toContain(`>${tab}</a>`));
+                // PowerPoint があれば、Google スライドで使う手順を添える
+                const hasSlides = times.some((t) => t.unit === u.name && t.files.some((f) => f.alternates));
+                expect({ unit: u.name, howTo: html.includes('「Google スライドとして保存」') }).toEqual({
+                    unit: u.name,
+                    howTo: hasSlides,
+                });
                 // 主ボタンは 1 画面に 1 つ
                 expect(html.match(/class="btn primary"/g)).toHaveLength(1);
             });
@@ -780,8 +880,9 @@ describe('standard assignments (assignments/)', () => {
                     expect(index.units.map((u) => u.name)).toContain(n.unit);
                     // リンクは 1 つ（link）か、教科書会社ごとの表（textbooks）のどちらか
                     expect(Boolean(n.link)).toBe(!n.textbooks);
-                    const links = n.textbooks ? n.textbooks.map((t) => t.link) : [n.link];
-                    expect(links.length).toBeGreaterThan(0);
+                    // 教科書の表はリンクを持たない（会社・教科書名・章・ページだけ）
+                    const links = n.textbooks ? [] : [n.link];
+                    expect(links.length + (n.textbooks || []).length).toBeGreaterThan(0);
                     links.forEach((l) => expect(l.href).toMatch(/^https:\/\//));
                     // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
                     [
@@ -790,7 +891,7 @@ describe('standard assignments (assignments/)', () => {
                         n.text,
                         n.short,
                         ...links.map((l) => l.text),
-                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.topic]),
+                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.book, t.chapter, t.pages]),
                     ].forEach((v) => {
                         expect(typeof v).toBe('string');
                         expect(v.trim()).not.toBe('');
@@ -808,6 +909,10 @@ describe('standard assignments (assignments/)', () => {
                 expect(link).toBeDefined();
                 expect(link.attrs).toContain('rel="noopener"');
                 expect(link.attrs).toContain('target="_blank"');
+                // 価格は 1 人あたり。1 台の価格と読まれないように、条件といつの価格かを一緒に出す
+                expect(html).toContain('生徒1人あたり1,000円〜（税込）');
+                expect(html).toContain('4人で1台のコースを3か月借りる場合');
+                expect(html).toContain('2026年12月時点');
                 // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
                 expect(readPage('chat', TEACHER_PAGE)).not.toContain('<div class="info" data-note="robot-rental">');
             });
@@ -833,21 +938,21 @@ describe('standard assignments (assignments/)', () => {
                 const TEXTBOOKS = [
                     [
                         '開隆堂出版',
-                        'チャットアプリを制作しよう',
-                        'やってみよう！プログラミング',
-                        'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+                        '技術・家庭 技術分野 テクノロジーに希望をのせて',
+                        'D 情報の技術 2-1 双方向性のあるコンテンツのプログラミングによる問題解決',
+                        'p.248〜263',
                     ],
                     [
                         '教育図書',
-                        'PTAバザーの案内マップ',
-                        'D編のプログラム',
-                        'https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html',
+                        '新 技術・家庭 技術分野 明日を創造する',
+                        'D編 情報の技術 2章 技術を生かそう①',
+                        'p.194〜219',
                     ],
                     [
                         '東京書籍',
-                        '学校図書館問い合わせチャットシステム',
-                        '双方向性のあるコンテンツの資料',
-                        'https://tsho.jp/07j/gi/m/',
+                        '新編 新しい技術・家庭 技術分野 未来を創るTechnology',
+                        '4編2章 双方向性のあるコンテンツのプログラミングによる問題解決',
+                        'p.220〜235',
                     ],
                 ];
                 const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
@@ -856,13 +961,28 @@ describe('standard assignments (assignments/)', () => {
                 test('the chat unit lists the three textbooks in one table, in the same form', () => {
                     const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
                     expect(box).toContain('<b>教科書とあわせて使う</b>');
-                    expect(box).toContain('次の教科書の題材は、この単元と同じスモウルビーで進められます。');
-                    const rows = [
-                        ...box.matchAll(
-                            /<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td><td><a href="([^"]*)" target="_blank" rel="noopener">([^<]*)</g,
-                        ),
-                    ].map(([, publisher, topic, href, text]) => [publisher, topic, text, href]);
+                    expect(box).toContain(
+                        'この単元と同じ「双方向性のあるコンテンツのプログラミング」を扱っています。',
+                    );
+                    const ROW =
+                        /<tr><th scope="row">(.*?)<span>(.*?)<\/span><\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g;
+                    const rows = [...box.matchAll(ROW)].map(([, ...cells]) => cells);
                     expect(rows).toEqual(TEXTBOOKS);
+                });
+
+                // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
+                test('no page links to the publishers', () => {
+                    const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
+                    expect(box).not.toMatch(/<a |https?:/);
+                    const pages = [
+                        readPage('chat', TEACHER_PAGE),
+                        readPage('sensor-control', TEACHER_PAGE),
+                        readPage('jhs', 'index.html'),
+                        JSON.stringify(site),
+                    ];
+                    pages.forEach((text) => {
+                        expect(text).not.toMatch(/tsho\.jp|tokyo-shoseki|kairyudo|kyoiku-tosho/);
+                    });
                 });
 
                 test('the table is only on the page of the chat unit', () => {
@@ -884,7 +1004,7 @@ describe('standard assignments (assignments/)', () => {
 
                 test('the student entrance of the chat unit does not show the textbooks', () => {
                     const html = fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8');
-                    TEXTBOOKS.forEach(([, , , href]) => expect(html).not.toContain(href));
+                    TEXTBOOKS.forEach(([publisher]) => expect(html).not.toContain(publisher));
                 });
             });
         });
@@ -1200,6 +1320,8 @@ describe('standard assignments (assignments/)', () => {
                         });
                     });
                 expect(page(u.name)).not.toContain('teacher/');
+                // PowerPoint は先生が Google Classroom で配るもの。生徒の入口には出さない
+                expect(page(u.name)).not.toContain('.pptx');
             });
         });
 
