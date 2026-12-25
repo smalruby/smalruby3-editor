@@ -144,7 +144,7 @@ const RAIL_MENU_SELECTOR = '[data-testid="mobile-side-rail-menu"]';
 const isOnRail = (target) =>
     Boolean(target && target.closest && target.closest(RAIL_SELECTOR) && !target.closest(RAIL_MENU_SELECTOR));
 
-/** 指をこの長さ（px）より縦に動かしたら、押したのではなくスクロールにする。 */
+/** 指をこの長さ（px）より動かしたら、押したのではなくスクロールにする（横に動かしたときも、答えにしない）。 */
 const TOUCH_SLOP = 10;
 
 const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss = null, onSolve }) => {
@@ -292,7 +292,13 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
             event.preventDefault();
             event.stopPropagation();
             if (touchRef.current) return;
-            touchRef.current = { id: event.pointerId, startY: event.clientY, y: event.clientY, scrolling: false };
+            touchRef.current = {
+                id: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                y: event.clientY,
+                scrolling: false,
+            };
         },
         [asksLine, handlePointerDown],
     );
@@ -300,7 +306,8 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
         (event) => {
             const touch = touchRef.current;
             if (!touch || touch.id !== event.pointerId) return;
-            if (!touch.scrolling && Math.abs(event.clientY - touch.startY) <= TOUCH_SLOP) return;
+            const moved = Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY);
+            if (!touch.scrolling && moved <= TOUCH_SLOP) return;
             touch.scrolling = true;
             scrollEditor(touch.y - event.clientY);
             touch.y = event.clientY;

@@ -338,6 +338,18 @@ describe('LessonPartQuiz (#2134)', () => {
             expect(onSolve).toHaveBeenCalledWith(0);
         });
 
+        test('a finger that moves sideways does not answer (#4944)', () => {
+            const onMiss = jest.fn();
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onMiss, onSolve });
+            touch('pointerdown', 400, 130);
+            touch('pointermove', 340, 131);
+            touch('pointerup', 300, 131);
+            expect(scrollTop).toBe(0);
+            expect(onSolve).not.toHaveBeenCalled();
+            expect(onMiss).not.toHaveBeenCalled();
+        });
+
         test('a cancelled touch does not answer (#4944)', () => {
             const onSolve = jest.fn();
             renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
