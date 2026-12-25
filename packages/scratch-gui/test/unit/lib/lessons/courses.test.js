@@ -2925,11 +2925,6 @@ describe('related materials (#2795)', () => {
             ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
         expect(materialsOf('chat-wo-tsukurou')).toEqual([
-            [
-                'kairyudo-twoway-web',
-                MATERIAL_KINDS.TEXTBOOK,
-                'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
-            ],
             ['worksheet-d2-chat', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/chat/'],
         ]);
         expect(materialsOf('jidou-sensor-motor')).toEqual([
@@ -2938,6 +2933,12 @@ describe('related materials (#2795)', () => {
         expect(materialsOf('catch-game-wo-tsukurou')).toEqual([
             ['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
+    });
+
+    // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
+    test('no course links to a textbook publisher', () => {
+        const kinds = COURSES.flatMap((c) => c.materials).map((m) => m.kind);
+        expect(kinds).not.toContain(MATERIAL_KINDS.TEXTBOOK);
     });
 
     test('every material has its title and note in en / ja / ja-Hira', () => {
