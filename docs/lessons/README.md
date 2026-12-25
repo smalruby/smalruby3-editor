@@ -1525,7 +1525,7 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 - 判定の正は**練習ゲームの状態**（拡張機能が出す `KOSHIEN_MOCK_STATE` の、自分のプレイヤーの分）。ブロックの並びは見ない
   （答えの形を決めつけない）。手で 1 つずつ押して動かしても、プログラムで動かしても同じに判定する。
 - **見張りを始めたあとに始まったゲームだけ**を見る。チャレンジを開く前のゲームでゴールしていても「できた」にしない
-  （前のチャレンジのプログラムが動いたままだと、ゴールしたあとも「ターン終了」のたびにゴールした状態が届くため）。
+  （前のチャレンジのプログラムが動いたままだと、ゴールしたあとも、命令を出すとゴールした状態が届くため）。
   新しいゲームは、拡張機能がゲームの無い状態（`game: null`）を出してから始まるので、それを見てから届いた状態だけを使う。
   開いたときにゲームが無ければ、次のゲームから見る。見るのはいちばん新しい状態なので、ゲームを始め直したら新しいゲームで判定する。
 - `goal: true`: ゴールした（`false` ならゴールしていない）。`finished: true`: 自分のゲームが終わった（ゴールか、50 ターンで時間切れ）。
@@ -2377,7 +2377,7 @@ partner: {
 
   | 項目 | 形 | 何をするか |
   |---|---|---|
-  | `koshien` | `{mapId, side, rival, turnInterval}`（どれも省ける） | 甲子園の練習ゲームの設定を入れる。練習設定モーダルと同じ場所（localStorage `smalruby:koshienMockConfig`・`lib/koshien-mock-config.js`）に保存し、書いた項目だけを変える（ほかはいまの設定のまま。値は `normalizeKoshienMockConfig` で正す）。`mapId` = 練習マップ（`meadow` / `canal` / `vault` / `maze`）、`side` = 自分のプレイヤー（1 / 2）、`rival` = 相手 AI（`goal` / `item` / `stop` / `random`）、`turnInterval` = ターン間隔（秒・0〜5）。甲子園の拡張機能（`koshien`）も読みこむ（`extensions` に書かなくてよい）。拡張機能は AI が接続するたびに設定を読むので、次のゲームから効く。設定は チャレンジのあとも残る（モーダルで変えたときと同じ） |
+  | `koshien` | `{mapId, side, rival, turnInterval}`（どれも省ける） | 甲子園の練習ゲームの設定を入れる。練習設定モーダルと同じ場所（localStorage `smalruby:koshienMockConfig`・`lib/koshien-mock-config.js`）に保存し、書いた項目だけを変える（ほかはいまの設定のまま。値は `normalizeKoshienMockConfig` で正す）。`mapId` = 練習マップ（`meadow` / `canal` / `vault` / `maze`）、`side` = 自分のプレイヤー（1 / 2）、`rival` = 相手の AI（`goal` / `item` / `stop` / `random`）、`turnInterval` = ターン間隔（秒・0〜5）。甲子園の拡張機能（`koshien`）も読みこむ（`extensions` に書かなくてよい）。拡張機能は AI が接続するたびに設定を読むので、次のゲームから効く。設定は チャレンジのあとも残る（モーダルで変えたときと同じ） |
 
   入れる順はステージ → `spriteCodes` → `code`。変換は「プログラムを入れる」の `spriteCodes` と同じ（`targetCodeToBlocks` → `apply`）。
   Ruby のバージョンは `setup.rubyVersion` があればそれ、無ければいまの設定。
