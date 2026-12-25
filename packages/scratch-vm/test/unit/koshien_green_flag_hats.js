@@ -11,6 +11,7 @@
  *   - plain when-flag-clicked hats keep starting
  *   - extra connect-game hats report false (already connected) and retire
  *   - a project without any connect-game hat is unaffected
+ *   - the "stop all" block stops the game without blaming the stop button
  *   - after the stop button, clicking the connect-game hat starts over
  *   - clicking the turn-over block shows no value bubble
  */
@@ -217,6 +218,34 @@ test('the stop button keeps the game; the next green flag starts over (#4042)', 
     t.end();
 });
 
+test('the "stop all" block stops the game; the journal does not say a button was pressed (#4079)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm);
+    // [connect-game] -> [get map area] -> [turn over] -> [stop all]
+    target.blocks.createBlock({
+        id: 'stopAll1',
+        opcode: 'control_stop',
+        inputs: {},
+        fields: { STOP_OPTION: { name: 'STOP_OPTION', value: 'all' } },
+        next: null,
+        parent: 'turn1',
+        shadow: false,
+        topLevel: false,
+    });
+    target.blocks.getBlock('turn1').next = 'stopAll1';
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    const state = vm.runtime.koshienMockState;
+    t.equal(state.stopped, true, 'marked stopped by the block');
+    t.equal(state.game.turn, 2, 'the board and the turn are kept');
+    const last = state.journal[state.journal.length - 1].text;
+    t.match(last, /^Stopped the AI because the project was stopped \(/, 'says it was stopped');
+    t.notMatch(last, /button|pressed/, 'nobody pressed the stop button');
+    t.end();
+});
+
 test('after the stop button, clicking the connect-game hat starts over (#4475)', async (t) => {
     const vm = await makeVm();
     const target = buildAiTarget(vm);
@@ -234,7 +263,7 @@ test('after the stop button, clicking the connect-game hat starts over (#4475)',
     t.equal(restarted.stopped, false, 'running again');
     t.match(restarted.journal[0].text, /Game start/, 'a new game from a clean journal');
     t.notOk(
-        restarted.journal.some((e) => /stop button|not accepted/.test(e.text)),
+        restarted.journal.some((e) => /Stopped the AI|not accepted/.test(e.text)),
         'nothing of the old game is left',
     );
     t.equal(restarted.game.turn, 2, 'the script under the hat played turn 1 of the new game');
