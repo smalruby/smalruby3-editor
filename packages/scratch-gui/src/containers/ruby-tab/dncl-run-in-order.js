@@ -33,12 +33,14 @@ const glowIdOf = (thread) => thread.target.blocks.getTopLevelScript(thread.block
  *     made again (leaving the tab), which leaves no block to tell the script by. So is the thread put
  *     in its place when its script was started over (the green flag): the method glows on, with no
  *     SCRIPT_GLOW_ON for the new thread.
- * @param {?object} [target] - The sprite that glows: the one of `litThread` when it is given. Without
- *     either, the run of any sprite is found.
+ * @param {?object} [target] - The sprite that is open. The sprite of `litThread` goes before it: the one
+ *     that glowed when the sprite was switched since. A run that is over within the frame leaves no
+ *     `litThread`. Without either, the run of any sprite is found.
  * @returns {?object} The thread, or null when no run is left.
  */
-const findGlowingRun = (threads, glowId, litThread = null, target = litThread && litThread.target) => {
-    const running = threads.filter((thread) => isRunning(thread) && (!target || thread.target === target));
+const findGlowingRun = (threads, glowId, litThread = null, target = null) => {
+    const glowing = litThread ? litThread.target : target;
+    const running = threads.filter((thread) => isRunning(thread) && (!glowing || thread.target === glowing));
     const isGlowing = (thread) => thread.topBlock === glowId || glowIdOf(thread) === glowId;
     const isStartedOver = (thread) => thread.topBlock === litThread.topBlock;
     const lit = running.includes(litThread) ? litThread : (litThread && running.find(isStartedOver)) || null;
@@ -66,9 +68,11 @@ const nextGlowId = (litThread, glowId) => {
  * @param {Array<object>} threads - The threads of the runtime.
  * @param {string} glowId - The id of the script that glowed.
  * @param {?object} [litThread] - The thread that lit the glow.
+ * @param {?object} [target] - The sprite that is open.
  * @returns {boolean} True when the run is gone.
  */
-const isGlowingRunGone = (threads, glowId, litThread = null) => !findGlowingRun(threads, glowId, litThread);
+const isGlowingRunGone = (threads, glowId, litThread = null, target = null) =>
+    !findGlowingRun(threads, glowId, litThread, target);
 
 /**
  * Run the scripts one by one: the next one starts after the thread of the last one is done.
@@ -131,7 +135,7 @@ const stopFromToolbar = (runtime, target, glowId, { wholeProgram, litThread = nu
         runtime.stopForTarget(target);
         return;
     }
-    const run = findGlowingRun(runtime.threads, glowId, litThread);
+    const run = findGlowingRun(runtime.threads, glowId, litThread, target);
     // A clone shares the blocks of its sprite.
     const runs = run
         ? runtime.threads.filter(
@@ -139,12 +143,12 @@ const stopFromToolbar = (runtime, target, glowId, { wholeProgram, litThread = nu
                   isRunning(thread) && thread.topBlock === run.topBlock && thread.target.blocks === run.target.blocks,
           )
         : [];
-    // Each toggle stops one of them: it takes the first one left. An edge-activated hat has a thread of
-    // its own beside the one started by a click: with the `stackClick` of a run, toggling finds a run
-    // like it and does not start another.
-    runs.forEach(({ topBlock, target: runTarget, stackClick }) =>
-        runtime.toggleScript(topBlock, { target: runTarget, stackClick }),
-    );
+    // `toggleScript` goes by the id of the script alone: it would stop another sprite whose blocks have
+    // the same ids (the same .sprite3 opened twice). Stop the threads themselves, as it does.
+    runs.forEach((thread) => {
+        thread.isKilled = true;
+        runtime.sequencer.retireThread(thread);
+    });
     const stopped = new Set(run ? runs.map((thread) => thread.target) : [target]);
     const busy = new Set(runtime.threads.filter(isRunning).map((thread) => thread.target));
     stopped.forEach((it) => {

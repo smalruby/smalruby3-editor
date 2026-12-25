@@ -267,5 +267,52 @@ describe('Stopping a run inside a method from the toolbar', () => {
             expect(runs()).toEqual([`clone ${RECEIVED}`, `clone ${RECEIVED}`]);
             expect(isGlowingRunGone(vm.runtime.threads, glowId, litThread)).toBe(true);
         });
+
+        // The run that lit the glow is over within the frame: no thread is left to tell the sprite by.
+        test('keeps the clones in the method after a short run of the sprite', async () => {
+            await makeClones([
+                'def foo',
+                '  move(1)',
+                'end',
+                '',
+                'self.when(:start_as_a_clone) do',
+                '  loop do',
+                '    foo',
+                '  end',
+                'end',
+                '',
+                ...receive('  foo'),
+            ]);
+            vm.runtime.startHats('event_whenbroadcastreceived', { BROADCAST_OPTION: 'go' });
+            step(1);
+            expect(glowId).toBe(topBlockOf('procedures_definition'));
+            expect(litThread).toBeNull();
+            expect(isGlowingRunGone(vm.runtime.threads, glowId, litThread, sprite)).toBe(true);
+
+            stop();
+            step();
+            expect(runs()).toEqual(['clone control_start_as_clone', 'clone control_start_as_clone']);
+        });
+    });
+
+    // The same .sprite3 opened twice makes two sprites whose blocks have the same ids.
+    test.each([0, 1])('keeps the other sprite with the same ids running (sprite %i)', async (index) => {
+        await apply(['self.when(:flag_clicked) do', '  loop do', '    move(1)', '  end', 'end'].join('\n'));
+        const project = JSON.parse(vm.toJSON());
+        const json = project.targets.find((it) => !it.isStage);
+        await vm.loadProject({
+            ...project,
+            targets: [...project.targets, { ...json, name: 'Sprite2', layerOrder: 2 }],
+        });
+        const sprites = vm.runtime.targets.filter((it) => !it.isStage);
+        sprite = sprites[index];
+        vm.setEditingTarget(sprite.id);
+        vm.greenFlag();
+        step();
+        expect(running()).toHaveLength(2);
+
+        stop();
+        step();
+        expect(running().map((it) => it.target)).toEqual([sprites[1 - index]]);
     });
 });

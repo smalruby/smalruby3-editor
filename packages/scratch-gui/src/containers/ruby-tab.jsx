@@ -2578,7 +2578,9 @@ const RubyTab = (props) => {
             // A new run (the green flag) has lit up its lines: its own glow takes the button over.
             const japaneseRun = japaneseRunRef.current;
             if (japaneseRun && japaneseRun.isRunning() && japaneseRun.current() !== id) return;
-            if (id && isGlowingRunGone(vm.runtime.threads, id, litThreadOf(id))) handleScriptGlowOff({ id });
+            if (id && isGlowingRunGone(vm.runtime.threads, id, litThreadOf(id), vm.editingTarget)) {
+                handleScriptGlowOff({ id });
+            }
         };
         vm.runtime.on('BEFORE_STEP', handleStep);
         return () => vm.runtime.removeListener('BEFORE_STEP', handleStep);
