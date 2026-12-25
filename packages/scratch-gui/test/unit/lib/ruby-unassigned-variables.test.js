@@ -1,9 +1,15 @@
+import VM from '@smalruby/scratch-vm';
 import { loadPrism } from '../../../src/lib/prism-parser';
+import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 import { assignedOutsideCode, findUnassignedReads, isNewValue } from '../../../src/lib/ruby-unassigned-variables';
 
 /* eslint-env jest */
 // Reads of a variable that is never assigned, told in the Ruby tab (issue #2917).
 require('./setup-prism');
+
+// jsdom has no performance.mark / measure (scratch-vm calls them when it loads)
+if (typeof performance.mark !== 'function') performance.mark = () => {};
+if (typeof performance.measure !== 'function') performance.measure = () => {};
 
 describe('findUnassignedReads', () => {
     let prism;
@@ -195,5 +201,150 @@ describe('assignedOutsideCode', () => {
         const assigned = assignedOutsideCode(vmOf([stage, sprite], [{ id: 'meshV2' }]), sprite);
         expect(assigned('$any')).toBe(true);
         expect(assigned('@any')).toBe(false);
+    });
+
+    // A hash is kept in two lists, `_hash_h_keys_` and `_hash_h_values_` (issue #4905).
+    test('reads `$h` as the hash of the stage too', () => {
+        const stage = target({
+            id: 'stage',
+            isStage: true,
+            variables: {
+                k: { name: '_hash_h_keys_', value: [':a'] },
+                v: { name: '_hash_h_values_', value: [1] },
+                ek: { name: '_hash_e_keys_', value: [] },
+                ev: { name: '_hash_e_values_', value: [] },
+            },
+        });
+        const sprite = target({ id: 's' });
+        const other = target({ id: 'o', blocks: { b1: block('data_deletealloflist', 'LIST', '_hash_g_keys_') } });
+        const assigned = assignedOutsideCode(vmOf([stage, sprite, other]), sprite);
+        expect(assigned('$h')).toBe(true);
+        expect(assigned('$g')).toBe(true);
+        expect(assigned('$e')).toBe(false);
+        expect(assigned('$hh')).toBe(false);
+        expect(assigned('@g')).toBe(false);
+    });
+
+    // Only the code of the sprite makes its `@h`: without `@h = {}` in it, the wave stays, as the words
+    // of the run ("@h にはハッシュが入っていません") do, though the lists keep the values of a run before.
+    test('does not read the values a hash of the sprite keeps from a run before', () => {
+        const sprite = target({
+            id: 's',
+            variables: { k: { name: '_hash_h_keys_', value: [':a'] }, v: { name: '_hash_h_values_', value: [1] } },
+        });
+        const assigned = assignedOutsideCode(vmOf([target({ id: 'stage', isStage: true }), sprite]), sprite);
+        expect(assigned('@h')).toBe(false);
+    });
+});
+
+// The blocks and the lists are the ones the converter makes (issue #4905).
+describe('a hash of the stage read in another sprite', () => {
+    const targetJson = (name, isStage = false) => ({
+        isStage,
+        name,
+        variables: {},
+        lists: {},
+        broadcasts: {},
+        blocks: {},
+        comments: {},
+        costumes: [
+            {
+                name: 'costume1',
+                assetId: 'cd21514d0531fdffb22204e0ec5ed84a',
+                md5ext: 'cd21514d0531fdffb22204e0ec5ed84a.svg',
+                dataFormat: 'svg',
+                rotationCenterX: 0,
+                rotationCenterY: 0,
+            },
+        ],
+        sounds: [],
+        currentCostume: 0,
+        volume: 100,
+        layerOrder: isStage ? 0 : 1,
+    });
+    const flag = (code) => `when_flag_clicked do\n  ${code}\nend\n`;
+    const targetOf = (vm, name) => vm.runtime.targets.find((t) => t.sprite.name === name);
+    const apply = async (vm, name, code) => {
+        vm.setEditingTarget(targetOf(vm, name).id);
+        const converter = await targetCodeToBlocks(vm, targetOf(vm, name), code, null, { version: '2' });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+    };
+
+    let prism;
+    let vm;
+    beforeAll(async () => {
+        prism = await loadPrism();
+    });
+    beforeEach(async () => {
+        vm = new VM();
+        await vm.loadProject({
+            targets: [targetJson('Stage', true), targetJson('Reader'), targetJson('Writer')],
+            monitors: [],
+            extensions: [],
+            meta: { semver: '3.0.0' },
+        });
+    });
+    afterEach(() => {
+        vm.stopAll();
+        vm.runtime.quit();
+    });
+
+    const toldIn = (code) =>
+        findUnassignedReads(prism, code, {
+            assignedElsewhere: assignedOutsideCode(vm, targetOf(vm, 'Reader')),
+        }).map((read) => read.name);
+
+    const READS = [
+        '@x = $h[:a]',
+        '$h.each do |k, v|\n    say(v)\n  end',
+        '@x = $h.key?(:a)',
+        '@x = $h.length',
+        '@x = $h.empty?',
+    ];
+
+    test.each(
+        ['Stage', 'Writer'].flatMap((writer) =>
+            ['$h = {a: 1}', '$h = {}', '$h = {}\n  $h[:a] = 1'].map((write) => [writer, write]),
+        ),
+    )('is not told when %s has `%s`, before and after a run', async (writer, write) => {
+        await apply(vm, writer, flag(write));
+        READS.forEach((read) => expect([read, toldIn(flag(read))]).toEqual([read, []]));
+        expect(toldIn(flag('@x = $hh[:a]'))).toEqual(['$hh']);
+
+        await apply(vm, 'Reader', flag(READS.join('\n  ')));
+        vm.start();
+        vm.greenFlag();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        READS.forEach((read) => expect([read, toldIn(flag(read))]).toEqual([read, []]));
+        expect(toldIn(flag('@x = $hh[:a]'))).toEqual(['$hh']);
+    });
+
+    // `$h.key?(:a)` is left out: it is an error of the conversion when no one makes the hash.
+    test.each(READS.filter((read) => !read.includes('key?')))(
+        'is told when no one makes the hash and others only read it: `%s`',
+        async (read) => {
+            await apply(vm, 'Writer', flag(read));
+            await apply(vm, 'Reader', flag(read));
+            expect(toldIn(flag(read))).toEqual(['$h']);
+        },
+    );
+
+    // The lists of `@h` of a sprite have the same names as the ones of `$h`: they are not the hash of the stage.
+    test.each(['@h = {a: 1}', '@h = {}\n  @h[:a] = 1'])(
+        'is told when another sprite makes only its own hash: `%s`',
+        async (write) => {
+            await apply(vm, 'Writer', flag(write));
+            expect(toldIn(flag('@x = $h[:a]'))).toEqual(['$h']);
+
+            await apply(vm, 'Stage', flag('$h = {a: 1}'));
+            expect(toldIn(flag('@x = $h[:a]'))).toEqual([]);
+        },
+    );
+
+    test('a variable and an array of the stage are read as before', async () => {
+        await apply(vm, 'Stage', flag('$l = [1, 2]\n  $m = 5\n  $n += 1'));
+        expect(toldIn(flag('say($l[0] + $m)'))).toEqual([]);
+        expect(toldIn(flag('say($n)'))).toEqual(['$n']);
     });
 });
