@@ -277,7 +277,10 @@ export const convertHashGet = function (converter, receiver, keyArg) {
 
 /**
  * Convert a hash bracket write (upsert): $a[:key] = value.
- * Generates delete+push pattern (4 blocks).
+ * Generates 4 blocks: add the value, delete the old value and its key, add the key. The value is added first,
+ * because it can read the same hash (as `$a[:n] = $a[:n] + 1`): its old value must still be there (issue #4930).
+ * The new value stays at the end of the values list, so the index of the old pair does not change. When the
+ * key is new, the index is 0 and the deletes do nothing.
  * @param {object} converter - The converter instance.
  * @param {object} receiver - The receiver block (data_variable).
  * @param {*} keyArg - The key argument (symbol or string).
@@ -330,88 +333,40 @@ export const convertHashSet = function (converter, receiver, keyArg, valueArg) {
         valueItem = valueArg;
     }
 
-    // Block 1: delete from values list
-    const deleteValuesBlock = converter._changeBlock(receiver, 'data_deleteoflist', 'statement');
-    delete deleteValuesBlock.fields.VARIABLE;
-    deleteValuesBlock.fields.LIST = {
-        name: 'LIST',
-        id: valuesList.id,
-        value: valuesList.name,
-        variableType: valuesList.type,
-    };
-    const numBlock1 = converter._createBlock('data_itemnumoflist', 'value', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
+    const listFieldOf = (list) => ({
+        LIST: { name: 'LIST', id: list.id, value: list.name, variableType: list.type },
     });
-    converter._addTextInput(numBlock1, 'ITEM', keyStr, 'thing');
-    converter._addNumberInput(deleteValuesBlock, 'INDEX', 'math_integer', numBlock1, 1);
+
+    // Block 1: add the value to the values list
+    const pushValueBlock = converter._changeBlock(receiver, 'data_addtolist', 'statement');
+    delete pushValueBlock.fields.VARIABLE;
+    Object.assign(pushValueBlock.fields, listFieldOf(valuesList));
+    converter._addTextInput(pushValueBlock, 'ITEM', converter._numberToText(valueItem), 'thing');
 
     // Include @ruby:lvar prefix for local variables
     if (variable.scope === 'local') {
         commentMarker = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex},${commentMarker}`;
     }
-    deleteValuesBlock.comment = converter._createComment(commentMarker, deleteValuesBlock.id);
+    pushValueBlock.comment = converter._createComment(commentMarker, pushValueBlock.id);
 
-    // Block 2: delete from keys list
-    const deleteKeysBlock = converter._createBlock('data_deleteoflist', 'statement', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
-    });
-    const numBlock2 = converter._createBlock('data_itemnumoflist', 'value', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
-    });
-    converter._addTextInput(numBlock2, 'ITEM', keyStr, 'thing');
-    converter._addNumberInput(deleteKeysBlock, 'INDEX', 'math_integer', numBlock2, 1);
-    deleteKeysBlock.comment = converter._createComment('@ruby:hash:set:delete:key', deleteKeysBlock.id);
+    // Blocks 2 and 3: delete the old value, then its key
+    const deleteOldItem = (list, marker) => {
+        const deleteBlock = converter._createBlock('data_deleteoflist', 'statement', { fields: listFieldOf(list) });
+        const numBlock = converter._createBlock('data_itemnumoflist', 'value', { fields: listFieldOf(keysList) });
+        converter._addTextInput(numBlock, 'ITEM', keyStr, 'thing');
+        converter._addNumberInput(deleteBlock, 'INDEX', 'math_integer', numBlock, 1);
+        deleteBlock.comment = converter._createComment(marker, deleteBlock.id);
+        return deleteBlock;
+    };
+    const deleteValueBlock = deleteOldItem(valuesList, '@ruby:hash:set:delete:value');
+    const deleteKeyBlock = deleteOldItem(keysList, '@ruby:hash:set:delete:key');
 
-    // Block 3: push key
-    const pushKeyBlock = converter._createBlock('data_addtolist', 'statement', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: keysList.id,
-                value: keysList.name,
-                variableType: keysList.type,
-            },
-        },
-    });
+    // Block 4: add the key to the keys list
+    const pushKeyBlock = converter._createBlock('data_addtolist', 'statement', { fields: listFieldOf(keysList) });
     converter._addTextInput(pushKeyBlock, 'ITEM', keyStr, 'thing');
     pushKeyBlock.comment = converter._createComment('@ruby:hash:set:push:key', pushKeyBlock.id);
 
-    // Block 4: push value
-    const pushValueBlock = converter._createBlock('data_addtolist', 'statement', {
-        fields: {
-            LIST: {
-                name: 'LIST',
-                id: valuesList.id,
-                value: valuesList.name,
-                variableType: valuesList.type,
-            },
-        },
-    });
-    converter._addTextInput(pushValueBlock, 'ITEM', converter._numberToText(valueItem), 'thing');
-    pushValueBlock.comment = converter._createComment('@ruby:hash:set:push:value', pushValueBlock.id);
-
-    return converter._linkBlocks([deleteValuesBlock, deleteKeysBlock, pushKeyBlock, pushValueBlock]);
+    return converter._linkBlocks([pushValueBlock, deleteValueBlock, deleteKeyBlock, pushKeyBlock]);
 };
 
 /**

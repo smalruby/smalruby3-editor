@@ -317,6 +317,8 @@ move(10) if keyboard.pressed?("space")
 say("safe") unless touching?("_edge_")
 ```
 
+Only one value can be written in `when`: two or more values (`when 1, 2`), a range (`when 1..5`) and a symbol (`when :a`) are an error that tells to use `if` and `elsif`.
+
 A condition can be a variable alone (`if @flag`, `while a < 3 && @x`, `until @done || a > 3`, `!@x` and so on). As in Ruby, the variable is false only when it is `false`; `0` and an empty string are true (but Scratch's `=` compares text ignoring case, so the text `"false"` / `"FALSE"` is false too). The blocks make "not ((variable) = (false))", and the "not" block has a comment marker (`@ruby:variable_condition`); blocks → Ruby gives back the variable alone, so it round-trips as written.
 
 ### Loops
@@ -800,8 +802,10 @@ The following Ruby syntax is **NOT supported** in Smalruby:
 - `require` / `require_relative`
 - String interpolation (`"Hello #{name}"`)
 - Multiple assignment (`a, b = 1, 2`)
+- An operator assignment to an item of an array or a value of a hash (`@a[0] += 1`, `@h[:a] += 1`, ...; converting to blocks gives an error that tells what to write instead: `@a[0] = @a[0] + 1`, and for a hash `@x = @h[:a] + 1` and then `@h[:a] = @x` on the next line)
+- `size` of an array, a hash or a string (use `length`), `pop` / `shift` of an array (use `@a.delete_at(-1)` / `@a.delete_at(0)`) and `unshift` (use `@a.insert(0, 1)`); the error tells what to write instead
 - Arguments other than plain ones (a default value of `def foo(a = 1)`, `*args`, keyword arguments `a:` / `a: 1`, `**opts`, `&blk`, `...`, `3.times do |i = 1|` and `do |i; j|`; converting to blocks gives an error that tells the line)
-- A number of block parameters the call does not take (`when_key_pressed("a") do |k|`, `loop do |x|`, `3.times do |i, j|`, ...; a hat and `loop` take none, `N.times` and `each` of an array take none or one, `each` of a hash takes none or two (`do |k, v|`; `do` repeats as many times as the hash has pairs, and `@h.each do |k|` is an error), and a call of a My Block takes no block; converting to blocks gives an error that tells the line)
+- A number of block parameters the call does not take (`when_key_pressed("a") do |k|`, `loop do |x|`, `3.times do |i, j|`, ...; a hat and `loop` take none, `N.times` and `each` of an array take none or one, `each` of a hash takes none or two (`do |k, v|`; `do` repeats as many times as the hash has pairs, and `@h.each do |k|` is an error that tells to write `do |k, v|`), and a call of a My Block takes no block; converting to blocks gives an error that tells the line)
 - A call that passes a value with `&` instead of a block (`@a.each(&:x)`, `@a.each(&blk)`, `3.times(&blk)`, ...; converting to blocks gives an error that tells the line. Write the block with `do ... end`, as in `@a.each do |x|`)
 - A range whose end is not a number or a value (`rand(self..2)`, `rand(1..:a)`, `rand("a".."z")`, ...; converting to blocks gives an error that tells the line. To use `gets` or a method that returns a value as an end, put it in a variable first: `@n = gets.to_i` → `rand(1..@n)`)
 - Iterators with a block other than `each` (`map` / `select` / `each_with_index`, ...; `each` and `N.times do |i|` can be used)

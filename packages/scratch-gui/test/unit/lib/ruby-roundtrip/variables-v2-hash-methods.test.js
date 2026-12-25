@@ -175,7 +175,7 @@ describe('Ruby Roundtrip: V2 hash methods (#1652)', () => {
         await expectRoundTrip(makeConverter(target, runtime, { version: '2' }), target, code);
     });
 
-    // `each` of a hash of the stage takes the key and the value too: `do |k|` is the wrong instruction on
+    // `each` of a hash of the stage takes the key and the value too: `do |k|` is an error on
     // its line, not `each` of an empty list named `h` (issue #1911).
     test('each of a hash of the stage, read in a sprite, takes the key and the value', async () => {
         const stage = runtime.getTargetForStage();
@@ -185,7 +185,7 @@ describe('Ruby Roundtrip: V2 hash methods (#1652)', () => {
 
         expect(await converter.targetCodeToBlocks(target, inFlag(['$h.each do |k|', '  say(k)', 'end']))).toBe(false);
         expect(converter.errors.map((e) => e.row)).toEqual([1]);
-        expect(converter.errors[0].text).toContain('"$h.each do |k|..." is the wrong instruction.');
+        expect(converter.errors[0].text).toContain('"$h.each do |k|..." cannot be used in Smalruby.');
         await expectRoundTrip(
             makeConverter(target, runtime, { version: '2' }),
             target,

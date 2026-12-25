@@ -12,6 +12,8 @@ const convert = async (code) => {
 };
 
 const wrongInstruction = (source) => `"${source}" is the wrong instruction.`;
+// Ruby can run it, so it is not called wrong: the message tells what to write instead (issue #4922).
+const cannotBeUsed = (source) => `"${source}" cannot be used in Smalruby.`;
 
 describe('RubyToBlocksConverter/the number of block parameters', () => {
     test.each([
@@ -29,7 +31,6 @@ describe('RubyToBlocksConverter/the number of block parameters', () => {
         ['loop.with_screen_refresh do |x|', 'loop.with_screen_refresh do |x|...'],
         ['3.times do |i, j|', '3.times do |i, j|...'],
         ['@a.each do |x, y|', '@a.each do |x, y|...'],
-        ['@h.each do |k, v, w|', '@h.each do |k, v, w|...'],
         ['makey.when_key_pressed("SPACE") do |x|', 'makey.when_key_pressed("SPACE") do |x|.....'],
         ['makey.when_key_pressed("SPACE") do |x, y|', 'makey.when_key_pressed("SPACE") do |x, y...'],
         ['makey.when_pressed_in_oder("LEFT UP RIGHT") do |x|', 'makey.when_pressed_in_oder("LEFT UP RIGH...'],
@@ -79,10 +80,21 @@ describe('RubyToBlocksConverter/the number of block parameters', () => {
     // or a block argument, it was taken as `each` of an empty list named after the hash: nothing ran, and in
     // Ruby `|k|` is given the pair `[key, value]` (issue #1911). A hash set in this code, of any scope.
     test.each([
-        ['@h = {a: 1}\n@h.each do |k|\n  say(k)\nend', 1, '@h.each do |k|...'],
-        ['@h = {a: 1}\n@h.each { |k| say(k) }', 1, '@h.each { |k| say(k) }'],
         ['@h = {a: 1}\n@h.each(&:x)', 1, '@h.each(&:x)'],
         ['@h = {a: 1}\n@h.each(&blk)', 1, '@h.each(&blk)'],
+    ])('%s of a hash is the wrong instruction', async (code, row, source) => {
+        const { ok, errors } = await convert(code);
+        expect(ok).toBe(false);
+        expect(errors).toHaveLength(1);
+        expect(errors[0].row).toBe(row);
+        expect(errors[0].text).toContain(wrongInstruction(source));
+    });
+
+    // Ruby can run these, so the message tells to write `@h.each do |k, v|` (issue #4922).
+    test.each([
+        ['@h = {a: 1}\n@h.each do |k, v, w|\n  say(k)\nend', 1, '@h.each do |k, v, w|...'],
+        ['@h = {a: 1}\n@h.each do |k|\n  say(k)\nend', 1, '@h.each do |k|...'],
+        ['@h = {a: 1}\n@h.each { |k| say(k) }', 1, '@h.each { |k| say(k) }'],
         ['$h = {a: 1}\n$h.each do |k|\n  say(k)\nend', 1, '$h.each do |k|...'],
         ['h = {a: 1}\nh.each do |k|\n  say(k)\nend', 1, 'h.each do |k|...'],
         ['@h = {a: 1}\nwhen_flag_clicked do\n  @h.each do |k|\n    say(k)\n  end\nend', 2, '@h.each do |k|...'],
@@ -91,12 +103,12 @@ describe('RubyToBlocksConverter/the number of block parameters', () => {
         ['@h = {a: 1}\n@h.each_with_index do |k, i|\n  say(k)\nend', 1, '@h.each_with_index do |k, i|...'],
         ['@h = {a: 1}\n@h.each_key do |k|\n  say(k)\nend', 1, '@h.each_key do |k|...'],
         ['@h = {a: 1}\n@h.map do |k, v|\n  say(k)\nend', 1, '@h.map do |k, v|...'],
-    ])('%s of a hash is the wrong instruction', async (code, row, source) => {
+    ])('%s of a hash cannot be used', async (code, row, source) => {
         const { ok, errors } = await convert(code);
         expect(ok).toBe(false);
         expect(errors).toHaveLength(1);
         expect(errors[0].row).toBe(row);
-        expect(errors[0].text).toContain(wrongInstruction(source));
+        expect(errors[0].text).toContain(cannotBeUsed(source));
     });
 
     // Set to a number after the hash, `@h` is not a hash, as a hash of the project is not: `each` of it is

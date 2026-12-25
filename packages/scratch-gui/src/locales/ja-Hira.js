@@ -750,8 +750,6 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\n[ ] のなかにかけるキーは、:a や "a" のようにちょくせつかいたものだけです（れい: { NAME }[:a] = 1）。',
     'gui.smalruby3.rubyToBlocksConverter.hashOther':
         '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュでつかえるのは、{ NAME }[:a]、{ NAME }[:a] = 1、{ NAME }.keys、{ NAME }.values、{ NAME }.length、{ NAME }.empty?、{ NAME }.key?(:a)、{ NAME }.each do |k, v| です。',
-    'gui.smalruby3.rubyToBlocksConverter.instead':
-        '「{ SOURCE }」はスモウルビーではつかえません。\nかわりに { EXAMPLE } とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
         '「{ SOURCE }」はスモウルビーではつかえません。\nとりだせるのは { ARRAY }.first と { ARRAY }.last です。ほかのようそもみるときは、{ ARRAY }.each do |x| とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
@@ -770,6 +768,22 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつやハッシュは、まるごとくらべられません。なかみを 1 つずつくらべるか（れい: @a[0] == 1、@h[:a] == 1）、からかどうかをしらべます（れい: @a.empty?、@h.empty?）。',
     'gui.smalruby3.rubyToBlocksConverter.compareOther':
         '「{ SOURCE }」はスモウルビーではつかえません。\nくらべられるのは、かず・もじれつ・へんすう・しきです（れい: @x == 1）。',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nかわりに { EXAMPLE } とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashCalculate':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュのあたいをつかってけいさんするときは、さきに { CALCULATE } とかいてへんすうにいれ、つぎのぎょうに { STORE } とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashEach':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュをじゅんにみるときは、{ NAME }.each do |k, v| とかきます（k がキー、v があたい）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nようそを 1 つけすときは { DELETE } とかきます。けすまえのあたいをつかうときは、さきに { READ } をへんすうにいれておきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayAddOneByOne':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつにたすときは、ようそを 1 つずつたします（れい: { EXAMPLE }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayEachIndex':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nばんごうをつかってじゅんにみるときは、{ NAME }.length.times do |i| とかきます。ようそは { NAME }[i] で、ばんごうは 0 からです。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayOther':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつでつかえるのは、{ NAME }[0]、{ NAME }[0] = 1、{ NAME }.length、{ NAME }.push(1)、{ NAME }.insert(0, 1)、{ NAME }.delete_at(0)、{ NAME }.clear、{ NAME }.empty?、{ NAME }.include?(1)、{ NAME }.index(1)、{ NAME }.first、{ NAME }.last、{ NAME }.max、{ NAME }.min、{ NAME }.sort、{ NAME }.reverse、{ NAME }.join(",")、{ NAME }.each do |x| です。',
+    'gui.smalruby3.rubyToBlocksConverter.whenValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nwhen にかけるのは、かず・もじれつ・へんすう・しきを 1 つだけです。ほかのわけかたをするときは、if と elsif をつかいます（れい: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclassていぎのなかにちょくせつおくことはできません。\nイベントブロック（れい: when_flag_clicked）やメソッドていぎ（def）のなかでつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':
@@ -1743,6 +1757,7 @@ export default {
         '「{name}」は {arrayLine} ぎょうめでははいれつ、{variableLine} ぎょうめではへんすうとしてつかわれています。\nおなじなまえをはいれつとへんすうのりょうほうにはつかえません。どちらかのなまえをかえてください。',
     'gui.rubyTab.dnclWholeArrayError':
         'はいれつは、まるごとけいさんしたりくらべたりできません。A[i] のように、ようそを 1 つずつつかってください。',
+    'gui.rubyTab.dnclElementCalculateError': 'ようそのあたいをかえるときは、{example} とかいてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
