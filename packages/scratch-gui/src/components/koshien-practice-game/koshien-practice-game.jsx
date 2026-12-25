@@ -40,7 +40,7 @@ const messages = defineMessages({
         id: 'gui.koshienPracticeGame.stopped',
         defaultMessage: 'Stopped',
         description:
-            'State of the practice game in its heading: the game is over without the goal, or the stop button stopped the AI',
+            'State of the practice game in its heading: the game is over without the goal, or the AI was stopped (the stop button, the "stop all" block or an error)',
     },
     howToStart: {
         id: 'gui.koshienPracticeGame.howToStart',
@@ -97,8 +97,8 @@ const boardTileSize = ({ width, height, rest }, cells) => {
 /**
  * The state of the game for the small label in the heading.
  * @param {?object} game - The game of the snapshot.
- * @param {boolean} [stopped] - The AI does not run any more though the game is not over (the stop button, or
- *   an error): the board and the journal stay to be read until the next green flag (#4042).
+ * @param {boolean} [stopped] - The AI does not run any more though the game is not over (the stop button, the
+ *   "stop all" block or an error): the board and the journal stay to be read until the next green flag (#4042).
  * @returns {string} One of notStarted, playing, goal, stopped.
  */
 const gameStateOf = (game, stopped = false) => {
