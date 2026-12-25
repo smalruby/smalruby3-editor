@@ -195,6 +195,7 @@ const LessonTaskBar = ({
     const pinCovered = Boolean(hintVisible || toastVisible);
     const pinOpen = pinned && !pinCovered;
     const open = pinOpen || hoverOpen;
+    const pinnedStyle = partNamesVisible ? styles.fullTextPinnedOverNames : styles.fullTextPinned;
 
     // 全文の文の高さを測り、残りを図に使う（図が入るかは文の行数で変わる）。開いたとき・課題が変わったときに測る
     const textRef = useRef(null);
@@ -375,7 +376,7 @@ const LessonTaskBar = ({
             </div>
             {open && (
                 <div
-                    className={pinOpen ? styles.fullTextPinned : styles.fullText}
+                    className={pinOpen ? pinnedStyle : styles.fullText}
                     data-testid="lesson-task-bar-full-text"
                     id={FULL_TEXT_ID}
                 >

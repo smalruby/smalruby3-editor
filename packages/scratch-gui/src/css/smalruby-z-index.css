@@ -35,6 +35,9 @@ $z-index-lesson-readiness-check: 479;
 $z-index-floating-panel: 485;
 /* レッスンの部分の名前の札の幕。動かせるパネルの上、吹き出し（$z-index-tooltip 490）と課題バーの下 */
 $z-index-lesson-part-names: 489;
+/* 名前の札が出ているあいだの、課題バーの全文のパネル（タップで開いたまま）。札が文を隠さないよう札の上。
+   ヒントの吹き出しとは同時に出さないので、吹き出しと同じ層 */
+$z-index-lesson-task-bar-pinned-over-names: $z-index-tooltip;
 /* 「先にじゅんびチェックをする？」。吹き出しと課題バー（491）の上、モーダル（$z-index-modal-overlay 501）の下 */
 $z-index-lesson-readiness-offer: 495;
 /* メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム・「提出しよう」）。メニューバーの上、モーダルの下。

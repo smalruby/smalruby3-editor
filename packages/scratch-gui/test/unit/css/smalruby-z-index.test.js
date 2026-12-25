@@ -82,6 +82,10 @@ describe('smalruby-z-index.css', () => {
         ]);
     });
 
+    test('the full text of the task covers the name labels while they are out, below the menu bar (#4936)', () => {
+        expectBottomToTop(['lesson-part-names', 'lesson-task-bar-pinned-over-names', 'menu-bar']);
+    });
+
     test('the phone layers go up in the documented order', () => {
         expectBottomToTop([
             'mobile-sprite-panel',
