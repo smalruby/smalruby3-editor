@@ -156,7 +156,10 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - 戻すもの: 言語（ブラウザの言語）・色のモードとテーマ・ルビーのバージョン（v2）・表示モード（自動）・舞台の大きさ（中）・
   ルビーのタブの文字の大きさ・命令一覧の開け閉め・便利な機能（切。`smalruby:handyFeatures` に `false` を書く。バックパックが空のときだけ戻すので、跡で入に戻ることはない）・たたんだパレット（開く）。
 - 残すもの: 作品・クラスの記録とログイン・ブロックの表示・自動置換・レッスンの進み。
-- 戻す前に確かめる（`window.confirm`）。
+- 戻す前に、共通の確認のモーダル（[`components/confirm.md`](components/confirm.md) の「共通の確認のモーダル」）で確かめる。PC とスマホで同じ文
+  （`components/menu-bar/textbook-settings-items.jsx` の `askResetDisplay`）。ボタンは［最初に戻す］と［やめる］。
+
+![表示の設定をリセットする前の確認](screenshots/0406-reset-display-confirm.png)
 
 ### すべての設定と記録をリセット
 

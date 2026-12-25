@@ -71,6 +71,7 @@ if (await askConfirm(messages)) replaceProject();
 | Ruby タブで v1 の書き方を見つけた | v1に切りかえる / このまま | `containers/ruby-tab.jsx` |
 | 新しい版の知らせ | 読み込み直す / あとで | `components/menu-bar/menu-bar.jsx` |
 | フィードバックのフォームを開く | フォームを開く / やめる | `lib/feedback-confirm.js` |
+| 表示の設定をリセット（設定のメニュー・スマホのドロワー） | 最初に戻す / やめる | `components/menu-bar/textbook-settings-items.jsx` の `askResetDisplay` |
 | 日本語タブの添字を 1 からに書きかえる | 書きかえる / やめる | `containers/ruby-tab/dncl-index-setting.js` |
 
 ## モーダルの中の確かめる知らせ
@@ -92,6 +93,7 @@ if (await askConfirm(messages)) replaceProject();
 |---|---|---|
 | メッシュで、選ばれていない席のグループにつなぐ | つなぐ | `connection-modal/mesh-v2-scanning-step.jsx` |
 | 「問題の約束」で、ほかの約束を頼む | フォームを開く | `problem-settings-modal/problem-settings-modal.jsx` |
+| 生徒の「クラス」で、スターター・提出物を開いて、保存していない作品を置きかえる | 置きかえて開く | `classroom-modal/student-replace-confirm.jsx` |
 
 ## クラス管理の確認
 

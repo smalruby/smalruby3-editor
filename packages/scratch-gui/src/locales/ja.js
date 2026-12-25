@@ -265,8 +265,10 @@ export default {
     'gui.textbookLayout.resetSettings': '設定のリセット',
     'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだはリセットできません。',
     'gui.textbookLayout.resetDisplay': '表示の設定をリセット...',
+    'gui.textbookLayout.resetConfirmTitle': '表示の設定をリセット',
     'gui.textbookLayout.resetConfirm':
-        '表示の設定をリセットしますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+        '作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+    'gui.textbookLayout.resetConfirmOk': '最初に戻す',
     'gui.textbookLayout.resetAll': 'すべての設定と記録をリセット...',
     // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
     'gui.resetAll.title': 'すべての設定と記録を\u200Bリセットしますか？',
@@ -614,7 +616,6 @@ export default {
     'gui.classroom.googleCourses.empty': 'クラスが見つかりません',
     'gui.classroom.googleCourses.students': '{count}人',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'テンプレートから始める…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': '今のページをテンプレートで置きかえますか？',
     'gui.classroom.evaluation.hint': 'AIの採点は下書きです。決めるのは先生です。',
     'gui.classroom.evaluation.hintMore': '詳しく',
     'gui.classroom.evaluation.hintLess': '閉じる',
@@ -874,6 +875,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': '課題を見る',
     'gui.classroom.studentAssignment.overwriteConfirm':
         '課題のスタータープロジェクトを開きますか？ 今つくっているプロジェクトは置きかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': '置きかえて開く',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトを開けませんでした',
     'gui.classroom.continueChoice.starter': 'スターターから始める',
     'gui.classroom.continueChoice.loadFailed': '提出した作品を開けませんでした',

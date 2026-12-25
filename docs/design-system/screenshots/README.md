@@ -30,6 +30,7 @@
 | `0403-variable-prompt-stage.png` | ステージを選んでいるときの変数を作るモーダル（範囲の選択肢の代わりにお知らせの文。開いたときに入力欄に入るフォーカスの既定の輪も写る。枠（白 25%）はオーバーレイが透けて淡い青に写る。[`../dialogs.md`](../dialogs.md)） |
 | `0404-custom-procedures.png` | ブロックを作るモーダル（開いた直後の状態。定義のブロックの名前の欄が選ばれていて、その上に消すためのオレンジのごみ箱が出ている（scratch-blocks の描き方）。枠（白 25%）はオーバーレイが透けて淡い青に写る。[`../dialogs.md`](../dialogs.md)） |
 | `0405-confirm-dialog.png` | 共通の確認のモーダル（独自。フィードバックのフォームを開く前。[`../components/confirm.md`](../components/confirm.md)） |
+| `0406-reset-display-confirm.png` | 「表示の設定をリセット」の前の確認（共通の確認のモーダル。1300×600 で撮った。[`../textbook-layout.md`](../textbook-layout.md)） |
 | `0501-tabs.png` | エディターのタブ（上流の 3 つだけ。[`../components/tabs.md`](../components/tabs.md)） |
 | `0502-toggle-buttons.png` | 切り替えボタン（ステージの大きさ。[`../components/buttons.md`](../components/buttons.md)） |
 | `0503-input-form.png` | 丸い小さい入力欄（スプライトの情報。[`../components/inputs.md`](../components/inputs.md)） |

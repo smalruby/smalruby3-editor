@@ -242,8 +242,10 @@ export default {
     'gui.textbookLayout.resetSettings': 'せっていのリセット',
     'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、リセットできません。',
     'gui.textbookLayout.resetDisplay': 'ひょうじのせっていをリセット...',
+    'gui.textbookLayout.resetConfirmTitle': 'ひょうじのせっていをリセット',
     'gui.textbookLayout.resetConfirm':
-        'ひょうじのせっていをリセットしますか？ さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
+        'さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
+    'gui.textbookLayout.resetConfirmOk': 'さいしょにもどす',
     'gui.textbookLayout.resetAll': 'すべてのせっていときろくをリセット...',
     // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
     'gui.resetAll.title': 'すべてのせっていときろくを\u200Bリセットしますか？',
@@ -498,6 +500,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': 'かだいをみる',
     'gui.classroom.studentAssignment.overwriteConfirm':
         'かだいのスタータープロジェクトをひらきますか？ いまつくっているプロジェクトはおきかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': 'おきかえてひらく',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトをひらけませんでした',
     'gui.classroom.continueChoice.starter': 'スターターからはじめる',
     'gui.classroom.continueChoice.loadFailed': 'ていしゅつしたさくひんをひらけませんでした',

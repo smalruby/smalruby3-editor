@@ -188,19 +188,19 @@ const curriculumLabel = (curriculum) =>
 // The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
 // part of the unit's versioned contents, so they live in site.json, not in unit.json.
 // A note has one link, or a table of textbooks (textbooks: one row for each publisher, all in the same form).
+// The table has no link: the pages behind the QR codes of a textbook are only for the students who use it.
 const unitNotes = (site, u) =>
     (site.notes || []).filter((n) => n.unit === u.name);
 const renderTextbooks = (n) =>
     `<div class="textbooks" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><p>${esc(n.text)}</p><table>
-<thead><tr><th scope="col">教科書</th><th scope="col">題材</th><th scope="col">教科書会社のページ</th></tr></thead>
+<thead><tr><th scope="col">教科書</th><th scope="col">章</th><th scope="col">ページ</th></tr></thead>
 <tbody>
 ${n.textbooks
     .map(
         (t) =>
-            `<tr><th scope="row">${esc(t.publisher)}</th><td>${esc(t.topic)}</td><td>${extLink(
-                t.link.href,
-                t.link.text,
-            )}</td></tr>`,
+            `<tr><th scope="row">${esc(t.publisher)}<span>${esc(t.book)}</span></th><td>${esc(
+                t.chapter,
+            )}</td><td>${esc(t.pages)}</td></tr>`,
     )
     .join("\n")}
 </tbody></table></div>`;
@@ -488,9 +488,9 @@ const TAB_SCRIPT = `<script>
 const TEACHER_STYLE = `
 .textbooks{border:1px solid var(--border);border-radius:.5rem;padding:12px 16px;margin:16px 0}.textbooks p{margin:4px 0 10px}
 .textbooks th,.textbooks td{padding:8px 12px 8px 0;border:0;border-top:1px solid var(--border);background:none;vertical-align:top;font-size:inherit}
-.textbooks thead th{font-size:.75rem;border-top:0;padding-top:0;padding-bottom:6px}.textbooks tbody th{white-space:nowrap}
+.textbooks thead th{font-size:.75rem;border-top:0;padding-top:0;padding-bottom:6px}.textbooks tbody th span{display:block;font-weight:400}.textbooks td:last-child{white-space:nowrap}
 @media (max-width:640px){.textbooks thead{display:none}.textbooks table,.textbooks tbody,.textbooks tr,.textbooks tbody th,.textbooks td{display:block}
-.textbooks tr{border-top:1px solid var(--border);padding:8px 0}.textbooks tbody th,.textbooks td{border:0;padding:1px 0}.textbooks td a{white-space:normal}}
+.textbooks tr{border-top:1px solid var(--border);padding:8px 0}.textbooks tbody th,.textbooks td{border:0;padding:1px 0}}
 .way{margin:4px 0 0;line-height:1.6}.way b{margin-right:8px}.way span{display:inline-block;margin-right:12px}
 .cap{display:block;font-size:13px;font-weight:700;margin:0 0 2px}.use-for{font-weight:400}
 .tab-row{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:14px 0 16px;padding-top:6px}

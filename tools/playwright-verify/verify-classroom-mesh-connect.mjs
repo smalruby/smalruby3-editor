@@ -211,8 +211,6 @@ try {
     // ---- 生徒(席1): スターターから始める → 接続モーダル ----
     log('student seat1: start from the mesh starter');
     const s1 = await openStudent(code1, 1, 's1');
-    let dialogAction = 'accept';
-    s1.on('dialog', (d) => (dialogAction === 'accept' ? d.accept() : d.dismiss()));
     await shot(s1, 'seat1-choice');
     await s1.click('[data-testid="classroom-start-main"]');
     await waitConnectionModal(s1);
@@ -249,11 +247,13 @@ try {
         vm.renameSprite(target.id, 'かえた名前');
         window.__store.dispatch({ type: 'scratch-gui/project-changed/SET_PROJECT_CHANGED', changed: true });
     });
-    dialogAction = 'dismiss';
     await s1.click('[data-testid="classroom-menu-button"]');
     await s1.waitForSelector('[data-testid="classroom-status-reload-toggle"]', { timeout: 20000 });
     await s1.click('[data-testid="classroom-status-reload-toggle"]');
     await s1.click('[data-testid="classroom-status-reload-starter"]');
+    await s1.waitForSelector('[data-testid="classroom-replace-confirm"]', { timeout: 10000 });
+    await shot(s1, 'seat1-replace-confirm');
+    await s1.click('[data-testid="classroom-replace-confirm-cancel"]');
     await sleep(3000);
     // 断ったので読み込まず、クラスの画面は開いたまま。「つづける」で閉じる。
     await s1.click('[data-testid="classroom-status-continue"]');
