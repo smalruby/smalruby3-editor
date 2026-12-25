@@ -287,7 +287,6 @@ class RubyReader {
      */
     *raw(node) {
         const { start, end } = this.span(node);
-        this.useCommentsIn(start, end);
         // An error already told at this Ruby (a call the Japanese does not
         // have, `break`, the post-test loop) says why it is kept.
         const told = this.errorStarts.some((at) => at >= start && at < end);
@@ -300,12 +299,14 @@ class RubyReader {
     }
 
     /**
-     * The Ruby of a node as it is written, without looking for errors in it.
+     * The Ruby of a node as it is written (with the comments in it), without looking for errors
+     * in it.
      * @param {object} node - The node.
      * @returns {object} The RubyCode.
      */
     rubyCode(node) {
         const { start, end } = this.span(node);
+        this.useCommentsIn(start, end);
         const { line, column } = this.index.place(start);
         return { type: 'RubyCode', text: this.index.source.substring(start, end), line, column, indent: column };
     }

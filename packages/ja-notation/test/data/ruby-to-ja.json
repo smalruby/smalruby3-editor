@@ -430,6 +430,21 @@
             ]
         },
         {
+            "title": "the comments inside a call the table keeps as Ruby are written once (Issue #5019)",
+            "table": "results",
+            "ruby": "collect(\n  # own\n  1, # one\n  into: $x\n) # end\na = 1",
+            "ja": "collect(\n  # own\n  1, # one\n  into: $x\n) # end\na = 1",
+            "errors": [
+                {
+                    "code": "stage-variable",
+                    "message": "ステージの変数（$x）は日本語では書けません",
+                    "line": 4,
+                    "column": 8,
+                    "name": "$x"
+                }
+            ]
+        },
+        {
             "title": "a call with a keyword argument is read by the keyword table",
             "table": "keywords",
             "ruby": "x = 1\nrecord(result: x)",

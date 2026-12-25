@@ -185,8 +185,9 @@ const KOSHIEN_FUNCTIONS = {
 // --- Ruby → Japanese (#2733): the blocks of the koshien extension read back ---
 //
 // Only the Ruby the Japanese above writes is read back, so the blocks are not changed by a round
-// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`, a list of the
-// stage, a missing list `nil`) stays a command with no Japanese (`docs/dncl/policy.md`).
+// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`, a missing list
+// `nil`) stays a command with no Japanese (`docs/dncl/policy.md`). With a list of the stage, only
+// the list is told (`assignResult`).
 
 /**
  * Whether a call is a method of `koshien`.
