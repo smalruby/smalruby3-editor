@@ -119,7 +119,7 @@ const resetDisplayFromDrawer = async () => {
         'The drawer did not open',
     );
     if (!(await driver.findElements(By.css('[data-testid="mobile-drawer-reset-display"]'))).length) {
-        await clickXpath('//*[@data-testid="mobile-drawer"]//button[contains(., "設定")]');
+        await clickXpath('//*[@data-testid="mobile-drawer-toggle-settings"]');
     }
     await clickXpath('//*[@data-testid="mobile-drawer-reset-display"]');
     await clickXpath('//*[@data-testid="confirm-dialog-confirm"]');
