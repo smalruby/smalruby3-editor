@@ -107,8 +107,8 @@ const MyBlocksConverter = {
                 procedure.valueCallNodesBeforeDefinition.push(converter._context.currentNode);
             }
 
-            let callIndex;
-            let callCount;
+            // The number of the variable that keeps the value, when the method is called again later
+            let keptNumber = null;
             // Add comment if procedure has return value and used as value
             if (returnsValue) {
                 // The return value of an earlier call in this line is saved in a variable of the sprite.
@@ -128,13 +128,14 @@ const MyBlocksConverter = {
                 }
                 // How many times the code calls it as a value, from the analysis before converting.
                 const analysis = converter._context.analysis;
-                callCount = (analysis && analysis.procedures.valueCallCounts[name]) || 0;
-                callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
+                const callCount = (analysis && analysis.procedures.valueCallCounts[name]) || 0;
+                const callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
                 converter._context.methodCallIndices[name] = callIndex;
 
                 let commentText = `@ruby:return:${name}`;
                 if (callIndex < callCount) {
-                    commentText += `:${callIndex}`;
+                    keptNumber = converter._keptReturnValueNumber(String(name), callIndex);
+                    commentText += `:${keptNumber}`;
                 }
                 block.comment = converter._createComment(commentText, block.id);
             }
@@ -201,8 +202,8 @@ const MyBlocksConverter = {
                 const resultBlocks = [block];
 
                 let varSuffix = '';
-                if (callIndex < callCount) {
-                    varSuffix = `_${callIndex}`;
+                if (keptNumber !== null) {
+                    varSuffix = `_${keptNumber}`;
 
                     // Create evacuation block: @_return_name_N_ = @_return_name_
                     const targetVariable = converter._lookupOrCreateVariable(`@_return_${name}${varSuffix}_`);

@@ -239,6 +239,11 @@ describe('a symbol in the values of a runtime warning', () => {
                 `${RETURNS}def foo\n  bar\nend\nthink(10 / foo)`,
                 ['foo 0'],
             ],
+            [
+                'two calls in a line and a method of the name that would keep the first (issue #4973)',
+                'def bar(n)\n  return n\nend\ndef bar_1\n  return 7\nend\nthink((bar(5) + bar_1) / bar(0))',
+                ['bar 5', 'bar_1 7', 'bar 0'],
+            ],
             ['a name that ends in a number', 'def bar_1\n  return 0\nend\nthink(10 / bar_1)', ['bar_1 0']],
             ['a name with `?`', 'def zero?\n  return 0\nend\nthink(10 / zero?)', ['zero? 0']],
             ['a name with `_` in front', 'def _end\n  return 0\nend\nthink(10 / _end)', ['_end 0']],

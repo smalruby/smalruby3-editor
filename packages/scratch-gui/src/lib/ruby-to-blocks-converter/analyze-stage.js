@@ -128,6 +128,26 @@ const AnalyzeStage = {
         }
         return null;
     },
+
+    /**
+     * The number of the variable that keeps the return value of a call (`@_return_foo_<N>_`), before
+     * the method is called again. `@_return_foo_1_` is also the return variable of a method `foo_1`, so
+     * the numbers of such methods are not used (issue #4973); without one, it is the index of the call.
+     * @param {string} name - The name of the method.
+     * @param {number} callIndex - The index of the call in the line, from 1.
+     * @returns {number} The number.
+     */
+    _keptReturnValueNumber(name, callIndex) {
+        const analyses = [this._context.analysis, ...this._context.importedAnalyses].filter(Boolean);
+        const isMethod = (number) =>
+            analyses.some(({ procedures }) => procedures.definitions.some((d) => d.name === `${name}_${number}`));
+        let number = 0;
+        for (let i = 0; i < callIndex; i++) {
+            do number++;
+            while (isMethod(number));
+        }
+        return number;
+    },
 };
 
 export default AnalyzeStage;
