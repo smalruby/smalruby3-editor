@@ -5,6 +5,7 @@
  * or that there is nothing to write instead (issues #4909 / #4922). Which lines are errors is decided by the callers.
  */
 import { defineMessages } from 'react-intl';
+import { argumentCopyName } from '../argument-copy-name';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 import { nodeTypeName } from './node-walk';
@@ -727,7 +728,7 @@ export const elementAssignError = function (converter, node, keys, value) {
     }
     // A name that the code does not use. Not a local: `x = 1` moves the sprite.
     const words = new Set(converter._context.sourceCode.match(/\w+/g));
-    const unused = `@${['x', 'y', 'z', 'n'].find((word) => !words.has(word)) || 'new_value'}`;
+    const unused = `@${argumentCopyName((word) => words.has(word))}`;
     return errorOf(converter, node, messages.hashCalculate, {
         CALCULATE: `${unused} = ${calculation}`,
         STORE: `${item} = ${unused}`,

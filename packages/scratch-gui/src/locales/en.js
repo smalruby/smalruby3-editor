@@ -1426,7 +1426,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
         '"{SOURCE}" cannot add a list to a list.\nTo add an item to a list, add the items one by one with push (e.g. {SUGGESTION}).',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
-        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. {COPY} = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
         '"{ SOURCE }" could not be converted to a block.\nCheck the spelling or use a supported value.',
     'gui.smalruby3.rubyToBlocksConverter.variableAndListSameName':

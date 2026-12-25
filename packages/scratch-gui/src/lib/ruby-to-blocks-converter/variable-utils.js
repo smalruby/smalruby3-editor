@@ -675,6 +675,23 @@ const VariableUtils = {
     },
 
     /**
+     * The definition of the method around a node.
+     * @param {?object} node - The prism node.
+     * @returns {?object} The definition of the analysis, or null when the node is in no method.
+     */
+    _definitionAt(node) {
+        const analysis = this._variableAnalysis();
+        if (!analysis || !node) return null;
+        const startOf = ({ location }) => location.startOffset;
+        return (
+            analysis.procedures.definitions.find(
+                ({ node: def }) =>
+                    startOf(def) <= startOf(node) && startOf(node) < startOf(def) + def.location.length,
+            ) || null
+        );
+    },
+
+    /**
      * The Ruby names at a node, for the `detail` of an error: the lists (`@a` / `$a` the code uses as
      * lists, and the parameters of the method around the node that get an array), and all the parameters
      * of that method. The parameters of the other methods are other variables, even with the same name.
@@ -686,13 +703,7 @@ const VariableUtils = {
         if (!analysis) return { listNames: [], parameters: [] };
         const { uses } = analysis.variables;
         const listNames = Object.keys(uses).filter((name) => uses[name].list);
-        const startOf = ({ location }) => location.startOffset;
-        const definition =
-            node &&
-            analysis.procedures.definitions.find(
-                ({ node: def }) =>
-                    startOf(def) <= startOf(node) && startOf(node) < startOf(def) + def.location.length,
-            );
+        const definition = this._definitionAt(node);
         if (!definition) return { listNames, parameters: [] };
         const { name, requireds, optionals } = definition;
         this._listParameterIndexes(name).forEach((index) => {

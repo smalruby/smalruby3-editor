@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import { defineMessages } from 'react-intl';
+import { argumentCopyName } from '../../argument-copy-name';
 import { multiWritePairs } from '../analysis';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
@@ -10,7 +11,7 @@ const messages = defineMessages({
     cannotChangeArgument: {
         defaultMessage:
             '"{NAME}" is an argument, so it cannot be changed.' +
-            '\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+            '\nCopy it to another variable and change that one (e.g. {COPY} = {NAME}).',
         description: 'Error message when an argument of a method (a function in DNCL) is assigned to',
         id: 'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument',
     },
@@ -23,6 +24,39 @@ const messages = defineMessages({
         id: 'gui.smalruby3.rubyToBlocksConverter.listPlusAssign',
     },
 });
+
+// What a list cannot have as an item: no block adds it to a list.
+const NOT_LIST_ITEMS = new Set(['SplatNode', 'HashNode', 'KeywordHashNode', 'RangeNode', 'NilNode']);
+
+/**
+ * The first item in an array literal that can be added to a list. An array in the array is not one
+ * (a list has no list in it), so the item is looked for in it: `[[3]]` → `3` (issue #4907).
+ * @param {object} node - The node of an item, or of the array literal.
+ * @returns {?object} The node of the item, or null when there is none (`[[]]`).
+ */
+const firstListItem = (node) => {
+    const type = nodeTypeName(node);
+    if (type === 'ArrayNode') {
+        for (const element of node.elements) {
+            const item = firstListItem(element);
+            if (item) return item;
+        }
+        return null;
+    }
+    if (type === 'ParenthesesNode') {
+        const statements = node.body ? node.body.body : [];
+        if (statements.length !== 1) return node;
+        // `(1 + 2)` is an item as it is; `([3])` is the array in it.
+        const item = firstListItem(statements[0]);
+        return item === statements[0] ? node : item;
+    }
+    // `[1] + [2]` is an array too.
+    if (type === 'CallNode' && nodeTypeName(node.receiver) === 'ArrayNode') return null;
+    return NOT_LIST_ITEMS.has(type) ? null : node;
+};
+
+// The names that set the place of a sprite: `x = a` in a method is the block "set x to a", not a variable.
+const SPRITE_PLACE_NAMES = ['x', 'y'];
 
 /**
  * Assignment AST handlers for RubyToBlocksConverter.
@@ -135,7 +169,11 @@ const AssignmentHandlers = {
         if (local && local.variable.isArgument) {
             throw new RubyToBlocksConverterError(
                 node,
-                this._translator(messages.cannotChangeArgument, { NAME: varName }),
+                this._translator(messages.cannotChangeArgument, {
+                    // As written: `kouKa` is `kou_ka` in the converter, which is no name in the code.
+                    NAME: String(name),
+                    COPY: this._argumentCopyNameAt(node, String(name)),
+                }),
                 {
                     kind: 'argumentChange',
                     name: String(name),
@@ -144,6 +182,16 @@ const AssignmentHandlers = {
                 },
             );
         }
+    },
+
+    // The variable to copy an argument to: one the method around the node does not use, and that does
+    // not move the sprite.
+    _argumentCopyNameAt(node, argumentName) {
+        const definition = this._definitionAt(node);
+        const source = definition ? this._getSource(definition.node) : argumentName;
+        return argumentCopyName(
+            (name) => SPRITE_PLACE_NAMES.includes(name) || new RegExp(`\\b${name}\\b`).test(source),
+        );
     },
 
     _onVarOpAsgn(name, scope, operator, valueNode, node) {
@@ -202,16 +250,27 @@ const AssignmentHandlers = {
     // Ruby version 1 has no `@lst.push(1)` (it writes `list("@lst")`), so it keeps "the wrong instruction".
     _rejectListPlusAssign(name, operator, valueNode, node) {
         if (String(this.version) === '1') return;
-        if (operator !== '+' || nodeTypeName(valueNode) !== 'ArrayNode' || valueNode.elements.length === 0) return;
-        // `@lst += [*@a]` has no item to push one by one.
-        if (nodeTypeName(valueNode.elements[0]) === 'SplatNode') return;
+        if (operator !== '+' || nodeTypeName(valueNode) !== 'ArrayNode') return;
+        // `@lst += []` and `@lst += [*@a]` have no item to push one by one.
+        const item = firstListItem(valueNode);
+        if (!item) return;
         throw new RubyToBlocksConverterError(
             node,
             this._translator(messages.listPlusAssign, {
                 SOURCE: this._truncateSource(this._getSource(node)),
-                SUGGESTION: `${name}.push(${this._truncateSource(this._getSource(valueNode.elements[0]))})`,
+                SUGGESTION: `${name}.push(${this._listItemSource(item)})`,
             }),
         );
+    },
+
+    // The source of an item to push. The items of `%w[a b]` and `%i[a b]` are written without the quotes
+    // and the colon, and a symbol needs `.to_s` to be an item.
+    _listItemSource(item) {
+        const source = this._truncateSource(this._getSource(item));
+        const type = nodeTypeName(item);
+        if (type === 'StringNode' && !item.openingLoc) return source.includes('"') ? `'${source}'` : `"${source}"`;
+        if (type === 'SymbolNode') return `${item.openingLoc ? '' : ':'}${source}.to_s`;
+        return source;
     },
 
     visitLocalVariableWriteNode(node) {
