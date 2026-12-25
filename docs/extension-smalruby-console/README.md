@@ -165,8 +165,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console-slot.jsx` — 右の列のコンソールの
   置き場（コンソールはステージの子のまま、質問と答えをステージから受け、portal でここに描く）
 - `packages/scratch-gui/src/components/japanese-right-column/japanese-right-column.jsx` — コンソールを出しているとき（と日本語タブ）の右の列
-- `packages/scratch-gui/src/lib/use-strip-link-focus.js` — 下の札のリンクをキーボードで押して札が消えたとき、`>_`（甲子園の札は練習ゲームのボタン）へフォーカスを移す
   （置き場・スプライトと背景の一覧の出し入れ・下の札）
+- `packages/scratch-gui/src/lib/use-strip-link-focus.js` — 下の札のリンクをキーボードで押して札が消えたとき、`>_`（甲子園の札は練習ゲームのボタン）へフォーカスを移す
 - `packages/scratch-gui/src/reducers/smalruby-console.js` — 表示するか・行（警告の行は `key` ごとに 1 行にまとめて回数を数える）・隠しているあいだの行の数
 - `packages/scratch-gui/src/lib/smalruby-console.js` — ほかの画面（日本語タブ）から表示する口
 - `packages/scratch-gui/src/components/mobile-gui/use-console-play-view.js` — スマホで、表示・入力のときに再生の画面へ移す
