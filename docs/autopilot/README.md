@@ -800,13 +800,13 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    - 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
      sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
      いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
-     （本文のある Approve は数えない）、PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ、
-     メッシュに関わる変更（`MESH_PATH_PATTERNS`）なら平日の 8:00〜19:00 でない。**読むだけで、GitHub に何も書かない**。
+     （本文のある Approve は数えない）、PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ。
+     **読むだけで、GitHub に何も書かない**。
    - 通らなければ 409 で理由を返す。モニターはボタンを押せなくして理由を行に出す（直ったら ⋯ の「🔄 もう一度確かめる」）。
      結果は EPIC と topic の SHA の組で覚えるので、新しい全部 OK の結果で SHA が変われば、また押せるようになる。
    - 通れば、行の中に「これを行います: GitHub で PR #N を開く（確かめた topic `abc1234`）」と **「PR を開く」** を出す。
      押すと PR を新しいタブで開く。人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
-     時間の外・`.github/workflows` などのファイルを含む（差分を読んでから Approve）・PR が draft（GitHub で「Ready for review」にしてから）。
+     `.github/workflows` などのファイルを含む（差分を読んでから Approve）・ファイルの一覧を全部読めなかった・PR が draft（GitHub で「Ready for review」にしてから）。
    - 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
    - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
      topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
@@ -827,7 +827,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
      同じ `finishEpicMerge` で閉じる。**開いたままの子は閉じない**（リリース後の作業は EPIC が閉じるのを待って始まるもの。
      閉じるかは人間が決める）。Release Check でない EPIC は開いた子があり得るので、自動では閉じない。
    - 確かめのファイルの一覧（メッシュ・workflow のファイル）は、REST でページを送って全部のファイルを読む
-     （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ `files-incomplete` で断る。
+     （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ、断らずに注意（`files-incomplete`）を添える。
 
 ![全部 OK の EPIC の「GitHub で Approve してマージする」。確かめが通り、行の中に「PR を開く」が出たところ](screenshots/monitor-release-merge-row-light.png)
 

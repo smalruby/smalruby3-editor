@@ -88,17 +88,17 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 
 ## 関連ブロック
 
-| opcode                         | ブロック（ja）                                      | 種類     | 説明                                                       |
-| ------------------------------ | --------------------------------------------------- | -------- | ---------------------------------------------------------- |
-| `smalrubyConsole_print`        | `[TEXT] を表示する`                                 | コマンド | コンソールに 1 行出す                                      |
-| `smalrubyConsole_input`        | `入力する`                                          | 値       | コンソールで答えを待ち、答えを返す                         |
-| `smalrubyConsole_inputInteger` | `整数を入力する`                                    | 値       | コンソールで答えを待ち、答えを整数にして返す               |
-| `smalrubyConsole_makeTable`    | `[LIST] を [COLUMNS] 列の表にする`                  | コマンド | リストを空にし、0 を列の数だけ入れて 1 行の表にする        |
-| `smalrubyConsole_tableItem`    | `[LIST] の [ROW] 行 [COLUMN] 列目`                  | 値       | 表の項目（範囲の外は空）                                   |
-| `smalrubyConsole_setTableItem` | `[LIST] の [ROW] 行 [COLUMN] 列目を [VALUE] にする` | コマンド | 表の項目を変える（範囲の外は何もしない）                   |
-| `smalrubyConsole_tableColumns` | `[LIST] の列の数`                                   | 値       | 「表にする」で決めた列の数（表にする前は 0）               |
-| `smalrubyConsole_histogram`    | `[リスト] の度数分布を表示する（階級の幅 [ ]）`     | コマンド | リストの値の度数分布（ヒストグラム）をコンソールに描く     |
-| `smalrubyConsole_chart`        | `[リスト] を [折れ線グラフ / 棒グラフ] で表示する`  | コマンド | リストの値を順に、折れ線グラフか棒グラフでコンソールに描く |
+| opcode                         | ブロック（ja）      | 種類     | 説明                                         |
+| ------------------------------ | ------------------- | -------- | -------------------------------------------- |
+| `smalrubyConsole_print`        | `[TEXT] を表示する` | コマンド | コンソールに 1 行出す                        |
+| `smalrubyConsole_input`        | `入力する`          | 値       | コンソールで答えを待ち、答えを返す           |
+| `smalrubyConsole_inputInteger` | `整数を入力する`    | 値       | コンソールで答えを待ち、答えを整数にして返す |
+| `smalrubyConsole_makeTable` | `[LIST] を [COLUMNS] 列の表にする` | コマンド | リストを空にし、0 を列の数だけ入れて 1 行の表にする |
+| `smalrubyConsole_tableItem` | `[LIST] の [ROW] 行 [COLUMN] 列目` | 値 | 表の項目（範囲の外は空） |
+| `smalrubyConsole_setTableItem` | `[LIST] の [ROW] 行 [COLUMN] 列目を [VALUE] にする` | コマンド | 表の項目を変える（範囲の外は何もしない） |
+| `smalrubyConsole_tableColumns` | `[LIST] の列の数` | 値 | 「表にする」で決めた列の数（表にする前は 0） |
+| `smalrubyConsole_histogram` | `[リスト] の度数分布を表示する（階級の幅 [ ]）` | コマンド | リストの値の度数分布（ヒストグラム）をコンソールに描く |
+| `smalrubyConsole_chart` | `[リスト] を [折れ線グラフ / 棒グラフ] で表示する` | コマンド | リストの値を順に、折れ線グラフか棒グラフでコンソールに描く |
 
 - `入力する` は「聞いて待つ」の質問（文字なし）として尋ねる。「聞いて待つ」と同じ順番待ちに並び、
   答えは「答え」ブロックにも入る。`整数を入力する` も同じ（「答え」には打ったままの文字が入る）。
@@ -143,15 +143,35 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 
 ## 日本語・Ruby との対応
 
-| 日本語                          | ブロック                                       | Ruby                                   |
-| ------------------------------- | ---------------------------------------------- | -------------------------------------- |
-| `表示する(x)`                   | `(x) を表示する`                               | `console.puts(@x)`                     |
-| `x = 【外部からの入力】`        | `x を (入力する) にする`                       | `@x = console.gets`                    |
-| `x = 【整数を入力】`            | `x を (整数を入力する) にする`                 | `@x = console.gets.to_i`               |
-| `度数分布を表示する(Kekka, 1)`  | `[Kekka] の度数分布を表示する（階級の幅 (1)）` | `console.histogram(@_array_Kekka_, 1)` |
-| `折れ線グラフを表示する(Kekka)` | `[Kekka] を [折れ線グラフ] で表示する`         | `console.line_chart(@_array_Kekka_)`   |
-| `棒グラフを表示する(Kekka)`     | `[Kekka] を [棒グラフ] で表示する`             | `console.bar_chart(@_array_Kekka_)`    |
+| 日本語                   | ブロック                       | Ruby                     |
+| ------------------------ | ------------------------------ | ------------------------ |
+| `表示する(x)`            | `(x) を表示する`               | `puts(@x)`       |
+| `x = 【外部からの入力】` | `x を (入力する) にする`       | `@x = gets`      |
+| `x = 【整数を入力】`     | `x を (整数を入力する) にする` | `@x = gets.to_i` |
+| `度数分布を表示する(Kekka, 1)` | `[Kekka] の度数分布を表示する（階級の幅 (1)）` | `console.histogram(@_array_Kekka_, 1)` |
+| `折れ線グラフを表示する(Kekka)` | `[Kekka] を [折れ線グラフ] で表示する` | `console.line_chart(@_array_Kekka_)` |
+| `棒グラフを表示する(Kekka)` | `[Kekka] を [棒グラフ] で表示する` | `console.bar_chart(@_array_Kekka_)` |
 
+- 前の作品の `((入力する) の切り捨て)` も `gets.to_i`（`【整数を入力】`）として書き出す。
+  Ruby・日本語から変換し直すと `整数を入力する` になる。
+
+- **コンソールの拡張機能が入った作品では、Ruby の `puts` / `gets` がコンソールのブロックになる**。入っていない作品では、
+  `puts` は「1 秒言う」、`gets` は「聞いて待つ」と「答え」のまま。日本語タブで書いた作品には必ず拡張機能が入るので、
+  新しい書き方を覚えなくてよい。`class X < Sprite` の書き出しは変わらない。
+    - 「入っている」は、いまの画面に拡張機能が読み込まれていること（パレットに「コンソール」がある）。日本語タブを開くと読み込まれ、
+      ページを開きなおすまで残る。ブロックを使わずに保存した作品には入らない。
+    - `print` / `p` は、どちらの作品でも「1 秒言う」。
+    - `puts(a, b)` は、値ごとに 1 行ずつ、`(…) を表示する` を並べる。
+    - 入っている作品では、もとが `puts` / `gets` の「1 秒言う」「聞いて待つ」は `say(…, 1)` / `ask("")` と `answer` で書き出す
+      （`puts` のままだと、次の変換でコンソールのブロックに変わってしまうため）。ルビータブを開いているときに拡張機能を足すと、
+      書きかえていない Ruby はその場で書き出しなおす。書きかえた途中の Ruby はそのまま残り、その `puts` / `gets` はコンソールになる。
+- **`console.puts` / `console.gets` は、どの作品でもコンソールのブロックになる**。日本語タブの中の変換はこの形を使う
+  （拡張機能を読み込み終わる前でも「言う」にならないため）。日本語タブからルビータブへ移るときに `puts` / `gets` で書く。
+  拡張機能がまだ入っていないときの書き出しも、この形にする。
+- 判定は `src/lib/smalruby-console-loaded.js` の 1 か所。生成器・変換器・日本語の変換が同じ答えを使う。
+- 補完には、拡張機能が入っているときだけ、`puts`（コンソールに表示する）と `gets`（コンソールで入力する）を出す
+  （`puts`（言う）は出さない）。
+- smalruby3 gem には、まだコンソールの実装が無い。
 - ルビータブでは `console.histogram(@kekka, 1)` / `console.line_chart(@kekka)` / `console.bar_chart(@kekka)`
   （ステージのリストは `$kekka`。Ruby の 1 では `list("@kekka")`）。グラフの種類は Ruby・日本語ではメソッド（関数）の名前で分ける。
 
@@ -159,13 +179,13 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 日本語では要素を `点数[1,2]` と書く（表を作る形と列の数は Ruby と同じ形。[`../smalruby-dncl-spec.ja.md`](../smalruby-dncl-spec.ja.md) の「2 次元配列（表）」）。
 日本語では、11 列以上の表も `0` を列の数だけ並べて書く（Ruby の `[Array.new(12, 0)]` を読んで `0` に戻す。1000 列まで）。列の数がブロックの表と 1000 列より多い表は日本語では書けず、数で書くように伝えるエラーになる。
 
-| ブロック                             | Ruby                         |
-| ------------------------------------ | ---------------------------- |
-| `点数 を 3 列の表にする`             | `@点数 = [[0, 0, 0]]`        |
-| `点数 を (n) 列の表にする`           | `@点数 = [Array.new(@n, 0)]` |
-| `点数 の 2 行 3 列目`                | `@点数[1][2]`                |
-| `点数 の (i) 行 (j) 列目を 5 にする` | `@点数[@i - 1][@j - 1] = 5`  |
-| `点数 の列の数`                      | `@点数[0].length`            |
+| ブロック | Ruby |
+| --- | --- |
+| `点数 を 3 列の表にする` | `@点数 = [[0, 0, 0]]` |
+| `点数 を (n) 列の表にする` | `@点数 = [Array.new(@n, 0)]` |
+| `点数 の 2 行 3 列目` | `@点数[1][2]` |
+| `点数 の (i) 行 (j) 列目を 5 にする` | `@点数[@i - 1][@j - 1] = 5` |
+| `点数 の列の数` | `@点数[0].length` |
 
 - Ruby からブロックにするとき、`@a[i][j]` を表のブロックにするのは、**同じコードに `@a = [[...]]` か
   `@a[i][j] = v` があるリスト**だけ（変換器の解析の印 `table`）。無いリストの `@a[i][j]` は、
@@ -179,15 +199,6 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - 表にできるのはインスタンス変数（`@a`）・グローバル変数（`$a`）のリストだけ。ローカル変数のリストは対象外。
   同じ名前の変数があるリスト（Ruby では `@_a_list_`）も表にできる。
 - 行の数（`@a.length`）は「リストの長さ」のブロックとぶつかるので、表のブロックにしない。
-
-- 前の作品の `((入力する) の切り捨て)` も `console.gets.to_i`（`【整数を入力】`）として書き出す。
-  Ruby・日本語から変換し直すと `整数を入力する` になる。
-
-- **`console.puts` / `console.gets` は、日本語モードとブロックのあいだの形**。ブロックがルビータブを
-  通っても消えないように、ほかの拡張機能と同じく生成器と変換器の対を持つ。
-- **Ruby の `puts` / `gets` はコンソールのブロックにしない**（`puts` はいままでどおり「言う」）。
-  ルビータブは Scratch の部分集合なので、コンソールを Ruby で書く形は案内しない（補完・スニペットに出さない。
-  言語仕様にも載せない）。
 
 ## 主要ファイル
 
@@ -207,6 +218,9 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - `packages/scratch-gui/src/lib/ruby-generator/smalruby-console.js` — ブロック → Ruby
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/smalruby-console.js` — Ruby → ブロック
   （表のリストかは `analysis.js` の `table` の印で決める）
+- `packages/scratch-gui/src/lib/smalruby-console-loaded.js` — 作品にコンソールの拡張機能が入っているか（`puts` / `gets` の意味を決める）
+- `packages/scratch-gui/src/containers/ruby-tab/use-console-ruby-refresh.js` — ルビータブを開いたまま拡張機能を足したときに、Ruby を書き出しなおす
+- `packages/scratch-gui/src/containers/ruby-tab/smalruby-console-snippets.json` — `puts` / `gets` の補完
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` — コンソール（ステージに重ねる。
   VM の `SMALRUBY_CONSOLE_PRINT` と `PROJECT_START` を聞いて行を足す・消す）
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console-chart.jsx` — グラフの行（SVG の 1 枚の絵と見出し）
@@ -237,6 +251,7 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - ブロック ⇔ Ruby: `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-table.test.js`、
   `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-chart-table.test.js`（グラフ・日本語も）
 - グラフの行: `packages/scratch-gui/test/unit/components/smalruby-console-chart.test.jsx`
+- 日本語 ⇔ `puts` / `gets`: `packages/scratch-gui/test/unit/lib/dncl/dncl-bare-console.test.js`
 - 画面: `packages/scratch-gui/test/unit/components/smalruby-console.test.jsx`、
   `packages/scratch-gui/test/unit/components/japanese-right-column.test.jsx`、
   `packages/scratch-gui/test/unit/reducers/smalruby-console-reducer.test.js`、
