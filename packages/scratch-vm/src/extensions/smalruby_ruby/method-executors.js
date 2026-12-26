@@ -74,6 +74,20 @@ const executeStringMethod = (args, util, setReturnValue) => {
             case '*':
                 result = string.repeat(Math.max(0, Math.floor(Number(arg1) || 0)));
                 break;
+            case 'split': {
+                // The items are joined with a space, the form the array methods read. They are also kept
+                // on the thread, so `[n]` of the return value takes the n-th item even when an item has a
+                // space in it (issue #4461).
+                // As Ruby: " " splits at the runs of white space and skips them at both ends, and the
+                // empty items at the end are dropped ("a:b::".split(":") is ["a", "b"]).
+                const separator = String(arg1 === undefined ? ' ' : arg1);
+                const items =
+                    separator === ' ' ? string.trim().split(/\s+/) : string === '' ? [] : string.split(separator);
+                while (items.length > 0 && items[items.length - 1] === '') items.pop();
+                result = items.join(' ');
+                setReturnValue(util, result, items);
+                return;
+            }
             default:
                 result = string;
         }
@@ -89,7 +103,8 @@ const executeStringMethod = (args, util, setReturnValue) => {
  * (e.g. `"31415926"`) is lossy. Walk the block tree instead: when the
  * RECEIVER input is wired to a `data_listcontents` block, look up the
  * list directly and return a copy of `list.value`. The return value of
- * `keys` / `values` is such a text too: its items are kept beside it (issue #4931).
+ * `keys` / `values` is such a text too: its items are kept beside it (issue #4931), and so are those of
+ * `split`, whose items can have a space (issue #4461).
  * Falls back to the space-split heuristic for other receivers (e.g. literal strings).
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility (provides target / thread).
@@ -222,6 +237,13 @@ const executeArrayMethod = (args, util, setReturnValue) => {
             case 'join':
                 result = items.join(arg1 === undefined ? '' : String(arg1));
                 break;
+            case '[]': {
+                // Ruby counts from 0; a negative index counts from the end.
+                const index = Math.floor(Number(arg1) || 0);
+                const item = items[index < 0 ? items.length + index : index];
+                result = item === undefined ? '' : item;
+                break;
+            }
             default:
                 result = items.join(' ');
         }
