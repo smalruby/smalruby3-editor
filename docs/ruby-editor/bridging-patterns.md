@@ -562,6 +562,12 @@ puts("a")
 - **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
 - **`case` の式のメソッドは 1 回だけ呼ぶ**（`case "ab".reverse` / `case foo(1)`）: 呼び出しは `case` の前に 1 回だけ置き、どの `when` もその値を読む（`control-flow.js` の `_caseSubjectAgain`）。式のメソッドブロック（P3）と、その値を控えるブロックには `@ruby:case_subject_call:<case の番号>` を付け、生成器は書かない（式は `case` の行に書くので。`scrub.js` の `isCaseSubjectCall`）。同じ番号の `case` が後ろに無ければ（ブロックの画面で変えた）、ふつうに書く。自分で書いた行には注釈が無いので残る。
+- **`case` の式のブロックを変えたら、変えたあとの式を書く**: 生成器（`control.js` の `controlCase`）は、比べるブロック（`=`）の左から作った式を、注釈の式と比べる。
+  - 書き方のちがい（空白・かっこ・引用符・数の書き方・`self.`・`and` と `&&` など）だけなら、変えていないとみなし、注釈の式をそのまま書く。比べるのは `same-expression.js` の `isSameExpression`（保存した作品を開いた直後は prism がまだ読み込まれていないので、prism を使わない）。`attr_accessor` の変数と、あとで名前が入る `do |i|` の変数は、`scrub.js` の `namesInCaseSubject` で読みかえる。
+  - 違っていて、どの `when` も同じ式なら、その式で `case` を書く。
+  - `when` ごとに式が違えば、`if` / `elsif` で書く。
+  - 書かないブロック（`@ruby:case_subject_call`）の値を読む所には、呼び出しの式を書く（`scrub.js` の `caseSubjectCallCode`）。`if` / `elsif` になったときは、値を読む条件のすべてに呼び出しが入る（`_rv_` のような、書いていない名前を Ruby に出さないため）。
+- **2 つ目より後の `when` の「もし」の下にブロックを足したら**、その「もし」は `when` にせず、`else` の中の `case` として書く（`when` にすると、足したブロックを書く場所が無い）。
 - **`when` の値のメソッドも、`case` の前に全部呼ぶ**: `when "x".upcase` の値は `@_ret<番号>` に控え、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になる（往復で形が変わる）。値を返すメソッド（`when foo(2)`）は書いたとおりに戻る。引数の中のメソッドブロック（`when foo("x".upcase)`）も控えるので、`when foo(@_ret1)` になる。`when "x".upcase + "b"` は `when @_ret1 + "b"` になる（変換しなおせる）。
 - **`when` の値は 1 つだけ**: `when 1, 2` は同じエラーにする。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
 - **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列・値のブロック（`@x`、`1 + 2`、`true`、式展開の文字列など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行の「命令がまちがっています」のエラー。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
