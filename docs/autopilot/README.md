@@ -681,11 +681,17 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
-2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。
+   この worktree に中断したマージ（`MERGE_HEAD`）が残っていて、解消の worker が生きていなければ、先にマージの前へ戻す
+   （`abortMerge`。解消の途中の変更は捨てる）。マージの途中ではない未コミットの変更は触らずに断る。
+2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。topic も develop も取り込み済みでも、
+   取り込むブランチが topic より進んでいて PR が無ければ（前に push のあとで PR 作りに失敗した跡）、PR を作る。
+   Bot のトークンは寿命が 1 時間で、worker を待つあいだに切れるので、書きこみの直前に毎回取り直す。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
 4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
    コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
    topic にマージします」、競合したときは「競合を解いてください」。
+   コメントが書けなかったときは、書けるまで次の tick で書き直す（取り込みの失敗は `state.topicSyncNotices` に本文を覚え、
+   取り込みを始め直したら捨てる。取り込む PR の失敗は追跡を残す）。書き直すだけで、取り込みは始め直さない。
 5. 人間に渡したあとも、取り込む PR が open のあいだは追跡を消さず（`state.topicSyncs` の `handedOff`）、毎 tick
    PR 1 本ぶんだけ読んで見続ける。人間が直して CI が通り `MERGEABLE` になったら、3. と同じく daemon が topic にマージする。
    人間が自分でマージ・クローズしたら追跡をやめる（覚えている topic → develop の PR の mergeable は古いことがあるので、
@@ -2332,7 +2338,9 @@ push しないため、clean に追従できたら daemon がその merge を **
 worker は両側の変更を確かめて解消し（`package-lock.json` は PR 側を採って
 `npm install --package-lock-only --before <3日前>` で作り直す）、lint と関係するテストを通してから
 merge commit を作り、PR があれば push する。daemon は worker の申告だけでなく、merge が完了して base を
-取り込んだこと・PR ブランチのリモートが同じ commit であることを git で確かめる。解消できたら本来の
+取り込んだこと・PR ブランチのリモートが同じ commit であることを git で確かめる。base を取り込んだかは、
+**始めたときに取りこもうとしていた commit**（`MERGE_HEAD`）で見る。解いているあいだに base が進んでも結果を捨てず、
+進んだ分は次の追従に任せる。解消できたら本来の
 フェーズを続け、できなければ merge を中断して元に戻し、コンフリクトしたファイルと理由を添えて
 Blocked + `🙋 HITL` にする。
 

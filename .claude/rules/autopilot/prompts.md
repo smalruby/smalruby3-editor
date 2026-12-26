@@ -92,6 +92,8 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
   `npm install --package-lock-only --before <3日前>` で作り直す。
 - daemon は worker の申告を信じきらず、merge の完了・base の取り込み・PR ブランチへの push を git で
   確かめる（`runConflictResolver`）。確かめられなければ merge を中断して人間へ渡す。
+  base の取り込みは、始めたときの `MERGE_HEAD` の commit で確かめる（終わったときの `origin/<base>` で見ると、
+  解いているあいだに base が進んだだけで結果を捨ててしまう）。
 
 ## 現在地を作る job（current-status）
 

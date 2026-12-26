@@ -315,6 +315,7 @@ function syncIo(over = {}) {
             calls.exec.push([cmd, ...args]);
             return { stdout: args[0] === 'path' ? '/wt/issue-sync-2438\n' : '' };
         },
+        abortMerge: async () => 'none',
         createBranch: async (repo, branch, from) => calls.branch.push({ branch, from }),
         followBaseBranch: async (cwd, branch) => (branch === TOPIC ? { status: 'current', baseRef: `origin/${TOPIC}` }
             : { status: 'conflict', baseRef: 'origin/develop', files: ['a.js'] }),
@@ -753,4 +754,152 @@ test('previewStatus: 同じ check の古い run を外して判定する (#2712)
     const failOld = at({ ...ok('preview-deploy'), conclusion: 'FAILURE' }, '2026-11-24T00:00:00Z');
     const okNew = at(ok('preview-deploy'), '2026-11-24T01:00:00Z');
     assert.equal(ep.previewStatus({ mergeable: 'MERGEABLE', statusCheckRollup: [failOld, okNew] }, { httpStatus: 200 }).state, 'ready');
+});
+
+// === #5071: 解いた結果を捨てない・見えない失敗を残さない ===
+
+const T5071 = { epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2479 };
+const runningState = () => ({ running: new Map(), topicSyncs: { 2438: { running: true } } });
+
+test('#5071 runTopicSync: 書きこみの直前に Bot のトークンを取り直す（worker を待つあいだに切れるため）', async () => {
+    let current = 'old';
+    const used = [];
+    const { deps } = syncIo({
+        token: undefined,
+        botToken: async () => current,
+        createBranch: async (repo, branch, from, tok) => used.push(['branch', tok]),
+        runConflictResolver: async () => { current = 'new'; return { ok: true, summary: 's' }; },
+        createDraftPr: async (repo, args, tok) => { used.push(['pr', tok]); return 2484; },
+    });
+    assert.equal((await em.runTopicSync(T5071, cfg, runningState(), quiet, deps)).ok, true);
+    assert.deepEqual(used, [['branch', 'old'], ['pr', 'new']]);
+});
+
+test('#5071 runTopicSync: 失敗を知らせるコメントも、取り直したトークンで書く', async () => {
+    let current = 'old';
+    const used = [];
+    const { deps } = syncIo({
+        token: undefined,
+        botToken: async () => current,
+        runConflictResolver: async () => { current = 'new'; return { ok: false, reason: 'x' }; },
+        postIssueComment: async (repo, n, body, tok) => used.push(tok),
+    });
+    await em.runTopicSync(T5071, cfg, runningState(), quiet, deps);
+    assert.deepEqual(used, ['new']);
+});
+
+test('#5071 runTopicSync: 中断したマージが残っていたら、追従の前に中断して戻す', async () => {
+    const order = [];
+    const { deps } = syncIo({
+        abortMerge: async (cwd) => { order.push(`abort ${cwd}`); return 'aborted'; },
+        followBaseBranch: async (cwd, branch) => { order.push(branch); return { status: 'followed', baseRef: `origin/${branch}` }; },
+    });
+    assert.equal((await em.runTopicSync(T5071, cfg, runningState(), quiet, deps)).ok, true);
+    assert.deepEqual(order, ['abort /wt/issue-sync-2438', TOPIC, 'develop']);
+});
+
+test('#5071 runTopicSync: 解消の worker がまだ生きていれば、マージを中断しない', async () => {
+    const asked = [];
+    let aborted = false;
+    const { deps } = syncIo({
+        hasSession: (name) => { asked.push(name); return true; },
+        abortMerge: async () => { aborted = true; return 'aborted'; },
+        followBaseBranch: async (cwd, branch) => ({ status: 'skipped-dirty', baseRef: `origin/${branch}`, files: ['a.js'] }),
+    });
+    assert.equal((await em.runTopicSync(T5071, cfg, runningState(), quiet, deps)).ok, false);
+    assert.deepEqual(asked, ['autopilot-resolve-conflict-2438']);
+    assert.equal(aborted, false);
+});
+
+test('#5071 runTopicSync: 追従済みでも、取り込むブランチが topic より進んでいて PR が無ければ PR を作る', async () => {
+    const run = async (ahead) => {
+        const io = syncIo({ followBaseBranch: async (cwd, branch) => ({ status: 'current', baseRef: `origin/${branch}` }) });
+        const exec = io.deps.execFileP;
+        io.deps.execFileP = async (cmd, args) => {
+            const r = await exec(cmd, args);
+            return args[0] === 'rev-list' ? { stdout: `${ahead}\n` } : r;
+        };
+        const state = runningState();
+        const r = await em.runTopicSync(T5071, cfg, state, quiet, io.deps);
+        return { r, state, calls: io.calls };
+    };
+    const ahead = await run(3);
+    assert.deepEqual(ahead.r, { ok: true, pr: 2484 });
+    assert.ok(ahead.calls.exec.some((c) => c[0] === 'git' && c.includes(`origin/${TOPIC}..HEAD`)));
+    assert.ok(ahead.calls.exec.some((c) => c[0] === 'BG' && c[1] === 'push'));
+    assert.equal(ahead.calls.created[0].base, TOPIC);
+    assert.equal(ahead.state.topicSyncs[2438].syncPr, 2484);
+    // topic と同じなら、これまでどおり取り込み済みで終わる
+    const same = await run(0);
+    assert.equal(same.r.ok, true);
+    assert.equal(same.r.pr, undefined);
+    assert.deepEqual(same.calls.created, []);
+    assert.deepEqual(same.state.topicSyncs, {});
+});
+
+test('#5071 失敗の知らせが書けなければ、次の巡回で 1 回だけ書き直す（始め直しはしない）', async () => {
+    const { deps } = syncIo({
+        runConflictResolver: async () => ({ ok: false, reason: '両側の意図が読めない' }),
+        postIssueComment: async () => { throw new Error('HTTP 401'); },
+    });
+    const state = runningState();
+    await em.runTopicSync(T5071, cfg, state, quiet, deps);
+    const failedAt = state.topicSyncFailed[2438];
+    const posts = [];
+    let broken = true;
+    const tick = {
+        botToken: async () => 'new', readToken: 'r',
+        startSync: () => { throw new Error('should not start'); },
+        postIssueComment: async (repo, n, body, tok) => { if (broken) throw new Error('HTTP 401'); posts.push({ n, body, tok }); },
+    };
+    await em.applyEpicTopicSync([], cfg, state, quiet, tick);
+    assert.equal(posts.length, 0);
+    broken = false;
+    // tick と競合の見張りが同時に回っても、二重に書かない
+    await Promise.all([em.applyEpicTopicSync([], cfg, state, quiet, tick), em.applyEpicTopicSync([], cfg, state, quiet, tick)]);
+    await em.applyEpicTopicSync([], cfg, state, quiet, tick);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].n, 2438);
+    assert.equal(posts[0].tok, 'new');
+    assert.match(posts[0].body, /両側の意図が読めない/);
+    // 同じ失敗をくり返さない覚え（#3341）は変えない
+    assert.equal(state.topicSyncFailed[2438], failedAt);
+});
+
+test('#5071 Bot のトークンが取れずに始められなかったときも、失敗として覚えて知らせる', async () => {
+    const { deps } = syncIo({ token: undefined, botToken: async () => { throw new Error('bot-token: x'); } });
+    const state = runningState();
+    const r = await em.runTopicSync(T5071, cfg, state, quiet, deps);
+    assert.equal(r.ok, false);
+    assert.equal(state.running.size, 0);
+    assert.equal(state.topicSyncFailed[2438], cfg.now());
+    const posts = [];
+    await em.applyEpicTopicSync([], cfg, state, quiet, { token: 'b', readToken: 'r', postIssueComment: async (repo, n) => posts.push(n) });
+    assert.deepEqual(posts, [2438]);
+});
+
+test('#5071 取り込みを始め直したら、前の失敗の書けなかった知らせは捨てる', async () => {
+    const { deps } = syncIo();
+    const state = { ...runningState(), topicSyncNotices: { 2438: '前の失敗' } };
+    await em.runTopicSync(T5071, cfg, state, quiet, deps);
+    assert.deepEqual(state.topicSyncNotices, {});
+});
+
+test('#5071 applyEpicTopicSync: 人間に渡すコメントが書けなければ、追跡を残して次の巡回で書き直す', async () => {
+    const state = { running: new Map() };
+    const posts = [];
+    let broken = true;
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async () => failing,
+        listIssueComments: async () => [],
+        postIssueComment: async (repo, n) => { if (broken) throw new Error('HTTP 401'); posts.push(n); },
+    };
+    const target = { epic: 2438, topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 };
+    await em.applyEpicTopicSync([target], cfg, state, quiet, deps);
+    broken = false;
+    // 対象として渡されなくても、追跡から見つけて書き直す
+    await em.applyEpicTopicSync([], cfg, state, quiet, deps);
+    await em.applyEpicTopicSync([], cfg, state, quiet, deps);
+    assert.deepEqual(posts, [2438]);
 });

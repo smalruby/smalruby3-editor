@@ -89,6 +89,8 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   から解決する（autopilot 自身はインストールしない）。
 - CommonJS（`'use strict'` + `require` / `module.exports`）。ESM にしない。
 - `module.exports` はファイル末尾に集約する（既存全ファイルの形）。
+- **長い待ち（worker・`runPhase`）をまたいで同じ Bot のトークンを使わない**。寿命は 1 時間で、`bin/bot-token` は残り 5 分まで
+  同じものを返すので、待つあいだに切れて 401 になる。書きこみの直前に `project.botToken()` を取り直す（#5071）。
 - JSDoc は日本語で「なぜ」を書く（既存スタイル）。定数にも由来 Issue 番号を残す。
 
 ## テスト規約

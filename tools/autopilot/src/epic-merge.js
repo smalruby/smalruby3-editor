@@ -382,6 +382,7 @@ function topicSyncTarget({ epic, topic, base, facts, plan }) {
  */
 async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
     if (!state.topicSyncs) state.topicSyncs = {};
+    await flushTopicSyncNotices(cfg, state, log, deps);
     const byEpic = new Map();
     for (const [k, v] of Object.entries(state.topicSyncs)) byEpic.set(Number(k), { ...v, epic: Number(k) });
     for (const t of targets || []) if (t && t.epic && t.topic) byEpic.set(t.epic, { ...(byEpic.get(t.epic) || {}), ...t });
@@ -444,6 +445,8 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
             } else if (plan.action === 'hitl') {
                 const cause = plan.cause || null;
                 let posted = false;
+                // 書けずに例外で抜けても次の tick でもう一度見るよう、書く前に追跡に載せる（#5071）
+                state.topicSyncs[t.epic] = { ...keep, polled: true };
                 if (shouldPostTopicSyncHandoff(t, plan)) {
                     // メモリに無い（再起動した・前の理由が違う）ときだけ、EPIC のコメントを 1 回読んで目印を確かめる
                     const comments = await listComments(cfg.repo, t.epic, readTok);
@@ -462,6 +465,29 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
         }
     }
     return done;
+}
+
+/**
+ * 書けなかった「取り込みに失敗した」の知らせ（`state.topicSyncNotices`・EPIC ごとに本文）を書き直す（#5071）。
+ * 取り込みの失敗は 1 日は自動で始め直さないので、知らせが書けないままだと人間から見えない。
+ * 書いているあいだに別の呼び出し（tick と競合の見張り）が重ねて書かないよう、先に取り出し、書けなければ戻す。
+ * @param {object} deps { postIssueComment, token, botToken }
+ */
+async function flushTopicSyncNotices(cfg, state, log, deps = {}) {
+    const post = deps.postIssueComment || project.postIssueComment;
+    for (const [epic, body] of Object.entries(state.topicSyncNotices || {})) {
+        if (!(epic in state.topicSyncNotices)) continue;
+        delete state.topicSyncNotices[epic];
+        try {
+            await post(cfg.repo, Number(epic), body, deps.token || await (deps.botToken || project.botToken)());
+            log(`EPIC #${epic}: 書けなかった取り込みの失敗の知らせを書き直しました`);
+        } catch (e) {
+            // 待つあいだに始め直していたら、前の失敗の知らせは戻さない
+            const live = (state.topicSyncs || {})[epic];
+            if (!(epic in state.topicSyncNotices) && !(live && live.running)) state.topicSyncNotices[epic] = body;
+            log(`EPIC #${epic}: 取り込みの失敗の知らせをまた書けません（次の巡回で書き直す）: ${sanitizeForSurface(e.message || '')}`);
+        }
+    }
 }
 
 /**
@@ -489,26 +515,30 @@ function topicSyncHitlBody(t, reason, cause = null) {
  * develop を topic に取り込む PR を作る（#2485・I/O）。`autopilot-resolve-conflict` と同じやり方（merge で解く・
  * rebase しない）。取り込むブランチ（{@link topicSyncBranch}）を topic から作り、専用の worktree で develop を merge し、
  * 競合したら resolve-conflict の worker に解かせ、push して topic 宛ての PR（draft にしない）を作る。
- * 失敗したら EPIC に理由を書いて人間に渡す。
+ * 失敗したら EPIC に理由を書いて人間に渡す。書けなければ覚えて、次の巡回で書き直す（{@link flushTopicSyncNotices}）。
+ * Bot のトークンは書きこみの直前に毎回取る。寿命は 1 時間で、worker を待つあいだに切れるため（#5071）。
  * 取り込む PR がもうある（`t.syncPr`・競合で人間に渡したものをモニターのボタンで解き直す・#3308）ときは、
  * ブランチも PR も作らず、topic と develop の競合をどちらも resolve-conflict の worker に解かせて push だけする。
  * 解けなければ追跡を人間に渡したまま残す（tick が取り込む PR を見続ける）。
  * @param {{epic:number, topic:string, base:string, topicPr:(number|null), syncPr?:(number|null)}} t
- * @param {object} deps { execFileP, followBaseBranch, runConflictResolver, createBranch, createDraftPr,
- *   postIssueComment, worktreeBin, botGitBin, token, readToken, stopLeftovers }
+ * @param {object} deps { execFileP, followBaseBranch, runConflictResolver, abortMerge, hasSession, createBranch, createDraftPr,
+ *   postIssueComment, worktreeBin, botGitBin, token, botToken, stopLeftovers }
  * @returns {Promise<{ok:boolean, pr?:number, reason?:string}>}
  */
 async function runTopicSync(t, cfg, state, log, deps = {}) {
     const exec = deps.execFileP;
     const sync = topicSyncBranch(t.topic, t.base);
     const key = `sync-${t.epic}`;
-    const botTok = deps.token || await project.botToken();
+    const session = `autopilot-resolve-conflict-${t.epic}`;
+    const botTok = async () => deps.token || (deps.botToken || project.botToken)();
     const createBranch = deps.createBranch || project.createBranchFrom;
     const create = deps.createDraftPr || project.createDraftPr;
     const post = deps.postIssueComment || project.postIssueComment;
     const opts = { maxBuffer: 16 * 1024 * 1024 };
     if (!state.topicSyncs) state.topicSyncs = {};
-    if (state.running) state.running.set(t.epic, { phase: 'resolve-conflict', session: `autopilot-resolve-conflict-${t.epic}`, since: (cfg.now || Date.now)() });
+    if (state.running) state.running.set(t.epic, { phase: 'resolve-conflict', session, since: (cfg.now || Date.now)() });
+    // 始め直したので、前の失敗の書けなかった知らせは古い
+    if (state.topicSyncNotices) delete state.topicSyncNotices[t.epic];
     const existing = t.syncPr || null;
     const finish = (res) => {
         if (res.ok && res.pr) state.topicSyncs[t.epic] = { topic: t.topic, base: t.base, topicPr: null, syncPr: res.pr };
@@ -521,21 +551,30 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
         log(`EPIC #${t.epic}: ${t.base} の取り込みに失敗: ${sanitizeForSurface(reason)}`);
         // 競合の見張り（applyEpicTopicConflictWatch）が同じ失敗をすぐ繰り返さないよう覚える（#3341）
         state.topicSyncFailed = { ...(state.topicSyncFailed || {}), [t.epic]: (cfg.now || Date.now)() };
+        // 取り込む PR があるときは目印を付ける（tick の applyEpicTopicSync が同じ競合で書き直さない・#3308）
+        const body = topicSyncHitlBody({ ...t, topicPr: t.topicPr ? { number: t.topicPr } : null }, reason, existing ? 'conflict' : null);
         try {
-            // 取り込む PR があるときは目印を付ける（tick の applyEpicTopicSync が同じ競合で書き直さない・#3308）
-            await post(cfg.repo, t.epic, topicSyncHitlBody({ ...t, topicPr: t.topicPr ? { number: t.topicPr } : null }, reason,
-                existing ? 'conflict' : null), botTok);
-        } catch (e) { log(`EPIC #${t.epic}: comment failed: ${sanitizeForSurface(e.message || '')}`); }
+            await post(cfg.repo, t.epic, body, await botTok());
+        } catch (e) {
+            state.topicSyncNotices = { ...(state.topicSyncNotices || {}), [t.epic]: body };
+            log(`EPIC #${t.epic}: comment failed（次の巡回で書き直す）: ${sanitizeForSurface(e.message || '')}`);
+        }
         return finish({ ok: false, reason });
     };
     try {
         // 取り込むブランチを topic の先頭から作る（もうあれば、下で topic を merge して追いつかせる）
         if (!existing) {
-            await createBranch(cfg.repo, sync, t.topic, botTok).catch((e) => log(`EPIC #${t.epic}: ${sync} はもうあります（${sanitizeForSurface(e.message || '', 120)}）`));
+            await createBranch(cfg.repo, sync, t.topic, await botTok()).catch((e) => log(`EPIC #${t.epic}: ${sync} はもうあります（${sanitizeForSurface(e.message || '', 120)}）`));
         }
         await exec(deps.worktreeBin, ['create', key, '--branch', sync], opts);
         const cwd = String((await exec(deps.worktreeBin, ['path', key], { encoding: 'utf8' })).stdout).trim();
         const say = (m) => log(`EPIC #${t.epic}: ${m}`);
+        // 前の取り込みが解消の途中で止まると、マージの途中のまま残り、毎回 skipped-dirty で断られ続ける（#5071）。
+        // この worktree は取り込み専用なので、worker が生きていなければマージの前に戻す。マージの途中でない変更は触らない
+        if (!(deps.hasSession && deps.hasSession(session))) {
+            const left = await deps.abortMerge(cwd);
+            if (left !== 'none') say(`中断したマージが ${key} に残っていた → ${left === 'aborted' ? 'マージの前に戻した' : '戻せなかった'}`);
+        }
         // 取り込む PR がもうあるときは、手元のブランチを先に origin のブランチへ追いつかせる。worktree は手元に残った
         // ブランチを checkout するので、人間に渡したあとで人間が PR のブランチに push していると、古いまま merge して
         // push が断られる（#3308 のレビュー）
@@ -567,7 +606,10 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
         }
         const follow = await deps.followBaseBranch(cwd, t.base, say, { keepConflict: true });
         if (follow.status === 'skipped-dirty') return await fail('取り込む worktree に未コミットの変更があります');
-        if (follow.status === 'current' && up.status === 'current') {
+        // 追従済みでも、取り込むブランチが topic より進んでいれば、前に push のあとで PR 作りに失敗した跡なので PR を作る（#5071）
+        const ahead = !existing && follow.status === 'current' && up.status === 'current'
+            ? Number(String((await exec('git', ['rev-list', '--count', `${up.baseRef}..HEAD`], { ...opts, cwd })).stdout).trim()) || 0 : 0;
+        if (follow.status === 'current' && up.status === 'current' && !ahead) {
             return finish(existing ? { ok: true, pr: existing } : { ok: true, reason: `${t.topic} は ${t.base} を取り込み済み` });
         }
         if (follow.status === 'conflict') {
@@ -584,7 +626,7 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
             head: sync, base: t.topic, draft: false,
             title: `chore: merge ${t.base} into ${t.topic}`,
             body: renderTopicSyncBody({ epic: t.epic, topic: t.topic, base: t.base, topicPr: t.topicPr, summary }),
-        }, botTok);
+        }, await botTok());
         log(`EPIC #${t.epic}: ${t.base} を取り込む PR #${pr} を ${t.topic} 宛てに作りました`);
         return finish({ ok: true, pr });
     } catch (e) {
