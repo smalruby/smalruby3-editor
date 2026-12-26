@@ -321,8 +321,9 @@ export const namesInCaseSubject = (Generator, block) => {
     for (let b = block; b; b = b.parent ? Generator.getBlock(b.parent) : null) {
         Generator.getRubyMarkers(b).forEach((marker) => {
             const match = marker.match(/^@ruby:block_param:(\d+):(\S+)$/);
-            // The nearest loop has the parameter
-            if (match && !names[`_bp_${match[1]}_`]) names[`_bp_${match[1]}_`] = match[2];
+            // The first parameters of two loops, one in the other, are both `_bp_1_`: the block does not tell
+            // which loop it is of, so all the names are read as it. A name in both is the one of the nearest.
+            if (match && !Object.hasOwn(names, match[2])) names[match[2]] = `_bp_${match[1]}_`;
         });
     }
     return names;

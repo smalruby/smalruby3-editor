@@ -564,6 +564,8 @@ puts("a")
 - **`case` の式のメソッドは 1 回だけ呼ぶ**（`case "ab".reverse` / `case foo(1)`）: 呼び出しは `case` の前に 1 回だけ置き、どの `when` もその値を読む（`control-flow.js` の `_caseSubjectAgain`）。式のメソッドブロック（P3）と、その値を控えるブロックには `@ruby:case_subject_call:<case の番号>` を付け、生成器は書かない（式は `case` の行に書くので。`scrub.js` の `isCaseSubjectCall`）。同じ番号の `case` が後ろに無ければ（ブロックの画面で変えた）、ふつうに書く。自分で書いた行には注釈が無いので残る。
 - **`case` の式のブロックを変えたら、変えたあとの式を書く**: 生成器（`control.js` の `controlCase`）は、比べるブロック（`=`）の左から作った式を、注釈の式と比べる。
   - 書き方のちがい（空白・かっこ・引用符・数の書き方・`self.`・`and` と `&&` など）だけなら、変えていないとみなし、注釈の式をそのまま書く。比べるのは `same-expression.js` の `isSameExpression`（保存した作品を開いた直後は prism がまだ読み込まれていないので、prism を使わない）。`attr_accessor` の変数と、あとで名前が入る `do |i|` の変数は、`scrub.js` の `namesInCaseSubject` で読みかえる。
+  - 数と、数に読める文字列（`1` と `"01"`）は同じとみなす（生成器が `foo("01")` を `foo(1)` と書くため）。文字列どうしは字が全部同じときだけ同じ（`"01".length` を `"1".length` に変えたら、変えたあとの式を書く）。
+  - 二重のくり返しの引数は、ブロックではどちらも `_bp_1_` で見分けられないので、外側の `i` も内側の `j` も同じとみなす（変えていない `case i*j` を `case j * j` と書かないため）。
   - 違っていて、どの `when` も同じ式なら、その式で `case` を書く。
   - `when` ごとに式が違えば、`if` / `elsif` で書く。
   - 書かないブロック（`@ruby:case_subject_call`）の値を読む所には、呼び出しの式を書く（`scrub.js` の `caseSubjectCallCode`）。`if` / `elsif` になったときは、値を読む条件のすべてに呼び出しが入る（`_rv_` のような、書いていない名前を Ruby に出さないため）。

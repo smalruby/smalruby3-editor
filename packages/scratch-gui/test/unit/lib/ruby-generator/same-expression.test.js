@@ -11,9 +11,15 @@ describe('isSameExpression', () => {
         ['"a" \'b\' "#{@c}"', '"ab#{@c}"'],
         ['"a#{ "}" + @a }"', '"a#{"}"+@a}"'],
         ['"1"', '1'],
+        ['"01".to_i', '1.to_i'],
+        ['"1.50"', '1.5'],
+        ['"Infinity"', 'Infinity'],
+        ['"\\u3042\\u{3044 3046}\\x41\\101\\0"', '"あいうAA\0"'],
         ['0x10', '16'],
         ['1_000.50', '1000.5'],
         ['-1', '- 1'],
+        ['-5.abs', '(-5).abs'],
+        ['- 5.abs', '-(5.abs)'],
         ['@a.-(1)', '@a - 1'],
         ['foo 1, "a"', 'foo(1, "a")'],
         ['foo -1', 'foo(-1)'],
@@ -35,6 +41,13 @@ describe('isSameExpression', () => {
         ['x', '"x"'],
         ['1', '-1'],
         ['"a b"', '"ab"'],
+        ['"01"', '"1"'],
+        ['"01".length', '"1".length'],
+        ['"1.0" + @a', '"1" + @a'],
+        ['"01"', '2'],
+        ['-5.abs', '-3.abs'],
+        ['- 5.abs', '- 3.abs'],
+        ['-5.abs', '- 5.abs'],
         ['"(a)"', '"a"'],
         ['"a\\nb"', '"anb"'],
         ["'a\\nb'", '"a\\nb"'],
@@ -60,7 +73,7 @@ describe('isSameExpression', () => {
     });
 
     test('a name written in another way', () => {
-        expect(isSameExpression('_bp_1_ + @x', 'i + self.x', { _bp_1_: 'i', '@x': 'x' })).toBe(true);
-        expect(isSameExpression('_bp_1_', 'j', { _bp_1_: 'i' })).toBe(false);
+        expect(isSameExpression('_bp_1_ + @x', 'i + self.x', { i: '_bp_1_', '@x': 'x' })).toBe(true);
+        expect(isSameExpression('_bp_1_', 'j', { i: '_bp_1_' })).toBe(false);
     });
 });

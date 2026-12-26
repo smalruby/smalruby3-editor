@@ -149,6 +149,22 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
             );
         });
 
+        // The number of both strings is the same, but the strings are not
+        test.each([
+            ['"01".length', '01', '"1".length', '1'],
+            ['"x" + "1.0"', '1.0', '"x" + "1"', '1'],
+            ['- 5.abs', '5', '-(7.abs)', '7'],
+        ])('%s, whose %s was changed', async (before, from, after, to) => {
+            await rubyToBlocksToRuby(converter, target, caseOf(before));
+            allBlocks()
+                .flatMap((b) => Object.values(b.fields))
+                .filter((field) => String(field.value) === from)
+                .forEach((field) => {
+                    field.value = to;
+                });
+            await expectChanged(caseOf(after));
+        });
+
         test('the argument of a method of the program', async () => {
             await rubyToBlocksToRuby(converter, target, `${FOO}\n\n${caseOf('foo(3)')}`);
             const call = blocksOf('procedures_call')[0];
@@ -264,6 +280,13 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
             '1_000',
             '1e3',
             '"1"',
+            '"01"',
+            '"1.0"',
+            '"Infinity"',
+            '"\\u3042"',
+            '-5.abs',
+            '- 5.abs',
+            '"01".length',
             "'ab'.reverse",
             '"ab".reverse()',
             '("ab".reverse)',
@@ -295,6 +318,21 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
 
         test('a block parameter', async () => {
             const code = '3.times do |i|\n  case i\n  when 1\n    move(1)\n  when 2\n    move(2)\n  end\nend';
+            await expectRoundTrip(converter, target, code);
+        });
+
+        // Both parameters are `_1` in the blocks: the block does not tell which loop it is of
+        test.each(['i', 'j', 'i*j'])('%s, a block parameter in two loops', async (subject) => {
+            const code = dedent`
+                3.times do |i|
+                  3.times do |j|
+                    case ${subject}
+                    when 1
+                      move(1)
+                    end
+                  end
+                end
+            `;
             await expectRoundTrip(converter, target, code);
         });
 
