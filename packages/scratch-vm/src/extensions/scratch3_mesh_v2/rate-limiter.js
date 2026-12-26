@@ -16,6 +16,13 @@ class RateLimiter {
         this.lastSendTime = 0;
         this.processing = false;
 
+        // Boost (issue #5221): null, or { intervalMs, maxInFlight, isChanged }
+        this.boost = null;
+        this.boostTimer = null;
+        this.lastStartTime = 0;
+        // Requests waiting for an answer (promises that never reject)
+        this.inFlight = new Set();
+
         // New options for data merging
         this.enableMerge = options.enableMerge || false;
         this.mergeKeyField = options.mergeKeyField || 'key';
@@ -172,11 +179,11 @@ class RateLimiter {
      * @returns {Promise<void>} - A promise that resolves when the queue is empty.
      */
     waitForCompletion() {
-        if (!this.processing && this.queue.length === 0) return Promise.resolve();
+        if (this._isIdle()) return Promise.resolve();
 
         return new Promise((resolve) => {
             const check = () => {
-                if (!this.processing && this.queue.length === 0) {
+                if (this._isIdle()) {
                     resolve();
                 } else {
                     setTimeout(check, 50);
@@ -186,28 +193,89 @@ class RateLimiter {
         });
     }
 
+    _isIdle() {
+        return !this.processing && this.queue.length === 0 && this.inFlight.size === 0;
+    }
+
     /**
-     * Process the queue sequentially respecting the interval.
+     * Send faster for a while: the interval is counted from the start of the
+     * last request, and the next one does not wait for the answer. Data that
+     * has not changed still waits for the normal interval.
+     * @param {object} boost - Options.
+     * @param {number} boost.intervalMs - Interval for changed data.
+     * @param {number} boost.maxInFlight - Requests that may wait for an answer at the same time.
+     * @param {function(object): boolean} boost.isChanged - Whether the data differs from what was sent last.
+     */
+    startBoost(boost) {
+        this.boost = boost;
+        this._pump();
+    }
+
+    /** Back to one request at a time, after the answers of the boosted ones. */
+    endBoost() {
+        if (!this.boost) return;
+        this.boost = null;
+        clearTimeout(this.boostTimer);
+        this.boostTimer = null;
+        this.processQueue();
+    }
+
+    /**
+     * Send what is waiting without the longer wait for unchanged data, and wait
+     * until everything given so far has been answered (or has failed).
+     * @returns {Promise<void>} Never rejects.
+     */
+    async flush() {
+        const waiting = [...this.inFlight];
+        this.queue.forEach((item) => {
+            item.urgent = true;
+            if (!item.done) {
+                item.done = new Promise((resolve) => {
+                    item.markDone = resolve;
+                });
+            }
+            waiting.push(item.done);
+        });
+        if (this.boost) this._pump();
+        await Promise.all(waiting);
+    }
+
+    /**
+     * Start the next request of the queue when its time has come.
      * @private
      */
-    async processQueue() {
-        if (this.processing || this.queue.length === 0) return;
+    _pump() {
+        clearTimeout(this.boostTimer);
+        this.boostTimer = null;
+        if (!this.boost || this.queue.length === 0 || this.inFlight.size >= this.boost.maxInFlight) return;
 
-        this.processing = true;
+        const [item] = this.queue;
+        const dueAt =
+            item.urgent || this.boost.isChanged(item.data)
+                ? this.lastStartTime + this.boost.intervalMs
+                : Math.max(this.lastStartTime, this.lastSendTime) + this.intervalMs;
+        const waitMs = dueAt - Date.now();
+        if (waitMs > 0) {
+            this.boostTimer = setTimeout(() => this._pump(), waitMs);
+            return;
+        }
+        this.queue.shift();
+        this._sendItem(item);
+        this._pump();
+    }
 
-        while (this.queue.length > 0) {
-            const now = Date.now();
-            const timeSinceLastSend = now - this.lastSendTime;
+    /**
+     * Send one item of the queue, and settle its callbacks.
+     * @param {object} item - Item of the queue.
+     * @returns {Promise<void>} Never rejects.
+     * @private
+     */
+    _sendItem(item) {
+        this.requestCount++;
+        this.lastStartTime = Date.now();
+        debug(() => `RateLimiter: Sending request #${this.requestCount} (queue remaining: ${this.queue.length})`);
 
-            if (timeSinceLastSend < this.intervalMs) {
-                // Wait for the interval to pass
-                await new Promise((resolve) => setTimeout(resolve, this.intervalMs - timeSinceLastSend));
-            }
-
-            const item = this.queue.shift();
-            this.requestCount++;
-            debug(() => `RateLimiter: Sending request #${this.requestCount} (queue remaining: ${this.queue.length})`);
-
+        const request = (async () => {
             try {
                 const result = await item.sendFunction(item.data);
                 this.lastSendTime = Date.now();
@@ -217,6 +285,41 @@ class RateLimiter {
             } catch (error) {
                 item.reject(error);
             }
+            this.inFlight.delete(request);
+            if (item.markDone) item.markDone();
+            if (this.boost) this._pump();
+            else this.processQueue();
+        })();
+        this.inFlight.add(request);
+        return request;
+    }
+
+    /**
+     * Process the queue sequentially respecting the interval.
+     * @private
+     */
+    async processQueue() {
+        if (this.boost) {
+            this._pump();
+            return;
+        }
+        // inFlight: requests of a boost that has just ended
+        if (this.processing || this.queue.length === 0 || this.inFlight.size > 0) return;
+
+        this.processing = true;
+
+        while (this.queue.length > 0 && !this.boost) {
+            const now = Date.now();
+            const timeSinceLastSend = now - this.lastSendTime;
+
+            if (timeSinceLastSend < this.intervalMs) {
+                // Wait for the interval to pass
+                await new Promise((resolve) => setTimeout(resolve, this.intervalMs - timeSinceLastSend));
+                // A boost that started meanwhile has taken over the queue
+                if (this.boost || this.queue.length === 0) break;
+            }
+
+            await this._sendItem(this.queue.shift());
         }
 
         this.processing = false;

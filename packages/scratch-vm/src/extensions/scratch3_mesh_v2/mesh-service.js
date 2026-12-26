@@ -18,6 +18,7 @@ const { BroadcastReceiverMixin } = require('./broadcast-receiver');
 const { EventSenderMixin } = require('./event-sender');
 const { GroupLifecycleMixin } = require('./group-lifecycle');
 const { StatusHistoryMixin } = require('./status-history');
+const { BoostMixin } = require('./boost');
 
 /**
  * Parses an environment variable as an integer with validation.
@@ -172,6 +173,9 @@ class MeshV2Service {
          * @private
          */
         this._reportDataBound = this._reportData.bind(this);
+
+        // メッシュブーストモード (#5221)
+        this._initBoost();
 
         this.disconnectCallback = null;
 
@@ -373,6 +377,7 @@ class MeshV2Service {
         this.forgetGroupNodes();
         this.lastSentData = {};
         this.latestQueuedData = {};
+        this._resetBoost();
     }
 }
 
@@ -389,5 +394,6 @@ Object.assign(MeshV2Service.prototype, BroadcastReceiverMixin);
 Object.assign(MeshV2Service.prototype, EventSenderMixin);
 Object.assign(MeshV2Service.prototype, GroupLifecycleMixin);
 Object.assign(MeshV2Service.prototype, StatusHistoryMixin);
+Object.assign(MeshV2Service.prototype, BoostMixin);
 
 module.exports = MeshV2Service;

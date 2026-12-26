@@ -32,12 +32,17 @@ const DataSenderMixin = {
      *   locally AND on the network, or older same-value writes lose to other
      *   nodes' newer writes forever. Bulk sync (sendAllGlobalVariables) stays
      *   delta-filtered.
+     * @param {boolean} [options.initial] - Issue #5221: the first send after
+     *   connecting. It is not counted as something the project wanted to send.
      * @returns {Promise<void>} Resolves when the data is sent or queued.
      */
     async sendData(dataArray, options = {}) {
         if (!this.groupId || !this.client) return;
 
         const force = !!options.force;
+
+        // Count what the project wants to send before anything is dropped or merged.
+        dataArray.forEach((item) => this._noteWantedSend('data', item.key, item.value, !options.initial));
 
         // Delta transmission: Filter out items that haven't changed since they were LAST QUEUED.
         // This avoids redundant mutations if values change back within the rate-limit interval.
@@ -71,10 +76,19 @@ const DataSenderMixin = {
         // cross-node timestamp comparison self-heals within ~1-2s even with
         // clock skew.
         this._seedLocalData(filteredData);
+        await this._queueData(filteredData);
+    },
 
+    /**
+     * Give variables to the rate limiter.
+     * @param {Array} items - Array of {key, value} objects.
+     * @returns {Promise<void>} Resolves when the data is sent. Never rejects.
+     * @private
+     */
+    async _queueData(items) {
         try {
             // Save Promise to track completion (including queue time)
-            this.lastDataSendPromise = this.dataRateLimiter.send(filteredData, this._reportDataBound);
+            this.lastDataSendPromise = this.dataRateLimiter.send(items, this._reportDataBound);
             await this.lastDataSendPromise;
         } catch (error) {
             log.error(`Mesh V2: Failed to send data: ${error}`);
@@ -104,7 +118,7 @@ const DataSenderMixin = {
         // This handles cases where values changed back while an earlier mutation was in flight.
         // Forced items (issue #721) always pass — the per-item tag survives the
         // in-flight race where a completing mutation re-populates lastSentData.
-        const finalPayload = payload.filter((item) => item.force || this.lastSentData[item.key] !== item.value);
+        const finalPayload = payload.filter((item) => item.force || !this._isDataOnServer(item));
 
         if (finalPayload.length === 0) {
             debug(() => 'Mesh V2: Skipping mutation as all data is already up-to-date on server');
@@ -120,6 +134,7 @@ const DataSenderMixin = {
             };
         }
 
+        const writeSeq = this._noteDataStarted(finalPayload);
         try {
             this.costTracking.mutationCount++;
             this.costTracking.reportDataCount++;
@@ -141,18 +156,20 @@ const DataSenderMixin = {
 
             const result = await this.lastDataSendPromise;
 
+            // After leaving the group, the answer is about the previous group.
+            const isCurrent = this._connectionSeq === connectionSeq;
+            // While boosting, a newer write may have been answered already.
+            const accepted = isCurrent ? this._noteDataAnswered(finalPayload, writeSeq, result) : finalPayload;
             // Update last sent data on success
-            finalPayload.forEach((item) => {
+            accepted.forEach((item) => {
                 this.lastSentData[item.key] = item.value;
             });
-            // After leaving the group, the answer is about the previous group.
-            if (this._connectionSeq === connectionSeq) {
-                this._acceptOwnWrites(finalPayload, ownWrites, result);
-            }
+            if (isCurrent) this._acceptOwnWrites(accepted, ownWrites, result);
 
             return result;
         } catch (error) {
             log.error(`Mesh V2: Failed to report data: ${error}`);
+            this._noteDataFailed(finalPayload, writeSeq);
             const reason = this.shouldDisconnectOnError(error);
             if (reason) {
                 this.cleanupAndDisconnect(reason);
@@ -256,7 +273,7 @@ const DataSenderMixin = {
             return;
         }
 
-        await this.sendData(allVariables);
+        await this.sendData(allVariables, { initial: true });
         debug(() => `Mesh V2: Sent ${allVariables.length} global variables`);
     },
 

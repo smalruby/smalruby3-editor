@@ -69,6 +69,7 @@ WebSocket / Polling の判定は `testWebSocket()` で行い、`useWebSocket: fa
 | `name-search-utils.js` | ~55 | グループ名検索のひらがな→hex 変換 |
 | `status-history.js` | ~130 | 状態と履歴のウィンドウ用: 送った・受け取ったメッセージの履歴（メモリに 50 件）と、30 秒に 1 回までの `listNodesInGroup`（#1844）。記録は送受信の try の外・失敗しても送受信に影響させない |
 | `status-snapshot.js` | ~100 | 状態と履歴のウィンドウに渡す値を手元の値だけで作る（通信しない）。ホストは `listNodesInGroup` に入らないので `groupHostId`（サーバーの `hostId`）から足す |
+| `boost.js` | ~550 | メッシュブーストモード（状態・合図・自動で入る条件・ブースト中の送りと読みの決まり）。詳しくは `docs/mesh-v2/README.md` の「メッシュブーストモード」 |
 
 mesh-service.js は **mixin パターン** で各 manager を `Object.assign(MeshV2Service.prototype, XxxMixin)` として集約している (issue #566)。`this.X` 参照はすべて MeshV2Service インスタンスを指すため、外部 API は単一のクラスに見える。
 
@@ -137,6 +138,7 @@ mesh のリグレッション確認には `tools/playwright-verify/` の **ス�
 
 | スクリプト | 検証対象 |
 |-----------|---------|
+| `verify-mesh-v2-boost.mjs` | **下の Step 3・4 とメッシュブースト**。1 つの画面に 2 人分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ブランチのプレビューの URL を `BASE_URL` に渡す） |
 | `mesh-v2-classroom-binding.mjs` | **mesh v2 ↔ クラス管理ドメイン連動の本命リグレッション**。teacher/student 2 タブで参加コード→ `state.scratchGui.meshV2.domain` 一致、接続モーダル入力欄 disabled、解除時の復元 |
 
 実行（dev server 起動 + `.env` の `DEV_BYPASS_TOKEN`/mesh/classroom エンドポイントが前提）:

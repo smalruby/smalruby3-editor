@@ -4,6 +4,7 @@ const debugLogger = require('../../util/debug-logger');
 const debug = debugLogger(process.env.DEBUG);
 const { FIRE_EVENTS, RECORD_EVENTS } = require('./gql-operations');
 const { toMessageValue } = require('./message-value');
+const { BOOST_SIGNAL_NAME } = require('./boost');
 
 /**
  * Outgoing event sender. Scratch の broadcast を mesh 経由で他ノードへ送る。
@@ -23,10 +24,11 @@ const { toMessageValue } = require('./message-value');
 const EventSenderMixin = {
     startEventBatchTimer() {
         this.stopEventBatchTimer();
-        debug(() => `Mesh V2: Starting event batch timer (Interval: ${this.eventBatchInterval}ms)`);
+        const interval = this._eventIntervalMs();
+        debug(() => `Mesh V2: Starting event batch timer (Interval: ${interval}ms)`);
         this.eventBatchTimer = setInterval(() => {
             this.processBatchEvents();
-        }, this.eventBatchInterval);
+        }, interval);
     },
 
     stopEventBatchTimer() {
@@ -37,10 +39,15 @@ const EventSenderMixin = {
     },
 
     async processBatchEvents() {
+        if (this.isBoosting()) {
+            await this._processBoostedEvents();
+            return;
+        }
         if (this.eventQueue.length === 0) return;
 
         // キューから全イベントを取り出す
         const events = this.eventQueue.splice(0);
+        this._noteSentEvents(events);
         debug(() => `Mesh V2: Processing ${events.length} queued events for sending`);
 
         try {
@@ -55,12 +62,26 @@ const EventSenderMixin = {
         }
     },
 
+    /**
+     * Send events in one request.
+     * @param {Array<object>} events - Events to send.
+     * @returns {Promise<boolean>} Whether they were sent.
+     */
     async fireEventsBatch(events) {
-        if (!this.groupId || !this.client || events.length === 0) return;
+        if (!this.groupId || !this.client || events.length === 0) return false;
 
         try {
-            // Wait for last data send to complete
-            await this.lastDataSendPromise;
+            if (this.isBoosting()) {
+                // Several data sends may be on their way: wait for all of them,
+                // so that the variables arrive before the message.
+                const connectionSeq = this._connectionSeq;
+                await this.dataRateLimiter.flush();
+                if (this._connectionSeq !== connectionSeq) return false;
+                events = this._fillBoostSignal(events);
+            } else {
+                // Wait for last data send to complete
+                await this.lastDataSendPromise;
+            }
 
             this.costTracking.mutationCount++;
             this.costTracking.fireEventsCount++;
@@ -89,7 +110,14 @@ const EventSenderMixin = {
                         events: events,
                     },
                 });
-                if (result.data && result.data.recordEventsByNode && result.data.recordEventsByNode.nextSince) {
+                // While boosting, pollEvents reads on from its own position: jumping to
+                // our own events would skip the ones of others that came before them.
+                if (
+                    !this.isBoosting() &&
+                    result.data &&
+                    result.data.recordEventsByNode &&
+                    result.data.recordEventsByNode.nextSince
+                ) {
                     this.lastFetchTime = result.data.recordEventsByNode.nextSince;
                 }
             }
@@ -99,16 +127,17 @@ const EventSenderMixin = {
             if (reason) {
                 this.cleanupAndDisconnect(reason);
             }
-            return;
+            return false;
         }
 
         // 状態と履歴のポップアップ (#1844): 実際に送れたものだけを「送った」に残す。
         // 送信の try の外に置き、記録の失敗が切断の判定（shouldDisconnectOnError）に届かないようにする。
         try {
-            this.recordSentEvents(events);
+            this.recordSentEvents(events.filter(({ eventName }) => eventName !== BOOST_SIGNAL_NAME));
         } catch (error) {
             log.warn(`Mesh V2: Failed to record sent events: ${error}`);
         }
+        return true;
     },
 
     fireEvent(eventName, payload = '') {
@@ -123,6 +152,14 @@ const EventSenderMixin = {
             }
             return;
         }
+
+        // ブーストの合図 (#5221) に使う名前なので、作品からは送れない。
+        if (eventName === BOOST_SIGNAL_NAME) {
+            log.warn(`Mesh V2: ${eventName} is reserved and is not sent`);
+            return;
+        }
+        // まとめる・捨てる前に、作品が送りたかった回数を数える (#5221)
+        this._noteWantedSend('event', eventName, payload);
 
         // ステップ1 (#1843): 1 回のまとめ送り（eventBatchInterval）の中で、同じ名前のメッセージは
         // 値があってもなくても、最後に送ったものだけを、最後に送った位置（下の push）に残す。
