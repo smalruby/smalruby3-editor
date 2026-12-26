@@ -383,6 +383,9 @@ describe('Koshien practice game in the right column', () => {
     // docs/adr/0012-let-space-switch-checkboxes.ja.md: the console of the full screen goes away with the button that
     // closes it: by the keyboard, the focus goes to a button of the bar of the full screen, not behind it (#5076)
     test('closing the console of the full screen by the keyboard keeps the focus in the bar', async () => {
+        // a retry starts in the same browser, which remembers the Japanese mode at the end of the test: `>_` would stay
+        await loadUri(uri);
+        await driver.executeScript(`localStorage.removeItem('smalruby:dnclMode')`);
         await loadUri(`${uri}?locale=ja`);
         await clickByTestId('extension-button');
         await clickText('スモウルビー甲子園');
@@ -432,6 +435,19 @@ describe('Koshien practice game in the right column', () => {
         expect(await focused()).toBe('smalruby-console-button');
         await findByTestId('smalruby-console-button').sendKeys(Key.TAB);
         expect(await focused()).toBe('stage-header-unfullscreen');
+
+        // the program waits for an answer: the stage that comes back asks for it, and its field keeps the focus
+        await leaveFullScreen();
+        await showConsoleInFullScreen();
+        await driver.executeScript(`window.smalruby.vm.runtime.emit('QUESTION', '')`);
+        await waitFor(() => existsByTestId('smalruby-console-input'), 'The console does not ask');
+        await findByTestId('smalruby-console-close').sendKeys(Key.ENTER);
+        await waitForClosed();
+        expect(
+            await driver.executeScript(
+                `return document.activeElement.closest('[class*="question_question-input"]') !== null`,
+            ),
+        ).toBe(true);
         expect(await getLogs()).toEqual([]);
     });
 
