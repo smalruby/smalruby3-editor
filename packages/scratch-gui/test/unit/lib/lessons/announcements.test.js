@@ -117,6 +117,7 @@ describe('validateAnnouncement (#5150)', () => {
             'date',
         ]);
         expect(validateAnnouncement(letter({ date: '2026-13-01' }))).toEqual(['date']);
+        expect(validateAnnouncement(letter({ date: '2026-02-30' }))).toEqual(['date']);
     });
 
     test('the text of a message is up to 200 characters', () => {
@@ -135,6 +136,8 @@ describe('validateAnnouncement (#5150)', () => {
         ]);
         expect(validateAnnouncement(site({ audience: { locales: ['jp'], inClass: null } }))).toEqual(['audience']);
         expect(validateAnnouncement(site({ audience: { locales: null, inClass: 'yes' } }))).toEqual(['audience']);
+        // 何も絞らない相手は、項目の名前の書き誤りとみなす
+        expect(validateAnnouncement(site({ audience: { locale: ['ja'] } }))).toEqual(['audience']);
     });
 });
 

@@ -89,8 +89,12 @@ const isHttps = (value) => typeof value === 'string' && value.startsWith('https:
 // webpack が import した画像は、同じサイトの相対の URL（/static/... など）か data: になる
 const isImage = (value) =>
     value === null || isHttps(value) || (typeof value === 'string' && /^(\/|data:image\/)/.test(value));
-const isDate = (value) =>
-    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+// Date.parse は 2 月 30 日を 3 月 2 日と読むので、読んだ日付が元の文字と同じかまで見る
+const isDate = (value) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const time = Date.parse(value);
+    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+};
 
 const isPeriod = (period) => {
     if (period === null) return true;
@@ -103,6 +107,8 @@ const isPeriod = (period) => {
 const isAudience = (audience) => {
     if (audience === null) return true;
     const { locales = null, inClass = null } = audience;
+    // 何も絞らないなら null にする。項目の名前の書き誤りで、だれにでも出てしまうのを防ぐ
+    if (locales === null && inClass === null) return false;
     const localesOk =
         locales === null ||
         (Array.isArray(locales) && locales.length > 0 && locales.every((locale) => LOCALES.includes(locale)));
