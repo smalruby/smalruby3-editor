@@ -8,7 +8,8 @@ const DIALOG_SELECTOR = '.ReactModalPortal';
  * (docs/adr/0013-keep-tab-inside-the-full-screen.ja.md): it makes them `inert`. They are everything outside the stage,
  * up to the body, but what is painted over the full screen (a higher `z-index`: the window of the mesh, the side rail
  * of the phone). It looks at the page and not at a list of the parts, so a part that is added to the editor later
- * needs nothing here.
+ * needs nothing here, as long as the `z-index` is on the part itself: a window over the stage inside a wrapper that has
+ * none goes `inert` with the wrapper, for the mouse too.
  * @param {boolean} isFullScreen - Whether the stage is in full screen.
  * @returns {Function} The ref (a function, as `Box` takes) of the element that covers the screen in full screen.
  */
@@ -38,11 +39,12 @@ const useFullScreenInert = (isFullScreen) => {
         };
 
         // a part may come later (a toast), or go over the stage later than the stage goes to the full screen (the
-        // window of the mesh changes its class)
+        // window of the mesh changes its class; the phone layout lifts the alerts with a class of the body)
         const observer = new MutationObserver((records) => {
             for (const { type, target, addedNodes } of records) {
-                if (type === 'attributes') update(target);
-                else addedNodes.forEach(watch);
+                if (type === 'childList') addedNodes.forEach(watch);
+                else if (target.contains(stage)) watchAll();
+                else update(target);
             }
         });
         const watch = (node) => {
@@ -51,10 +53,17 @@ const useFullScreenInert = (isFullScreen) => {
             update(node);
         };
 
-        for (let inside = stage; inside !== document.body && inside.parentElement; inside = inside.parentElement) {
-            observer.observe(inside.parentElement, { childList: true });
-            Array.from(inside.parentElement.children).forEach(watch);
-        }
+        const watchAll = () => {
+            for (
+                let inside = stage;
+                inside !== document.body && inside.parentElement;
+                inside = inside.parentElement
+            ) {
+                observer.observe(inside.parentElement, { childList: true, attributeFilter: ['class'] });
+                Array.from(inside.parentElement.children).forEach(watch);
+            }
+        };
+        watchAll();
         return () => {
             observer.disconnect();
             madeInert.forEach((element) => element.removeAttribute('inert'));

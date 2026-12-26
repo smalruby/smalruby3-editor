@@ -65,6 +65,23 @@ describe('useFullScreenInert', () => {
         await waitFor(() => expect(inertParts()).not.toContain('popup'));
     });
 
+    test('gives back a part that a class of the body brings over the stage (the alerts of the phone layout)', async () => {
+        const style = document.createElement('style');
+        style.textContent = '.alerts { z-index: 520; } .phone .alerts { z-index: 10050; }';
+        const alerts = document.createElement('div');
+        alerts.className = 'alerts';
+        document.body.append(style, alerts);
+        render(<Page isFullScreen />);
+        expect(alerts).toHaveAttribute('inert');
+        document.body.classList.add('phone');
+        await waitFor(() => expect(alerts).not.toHaveAttribute('inert'));
+        expect(inertParts()).toContain('editor');
+        document.body.classList.remove('phone');
+        await waitFor(() => expect(alerts).toHaveAttribute('inert'));
+        style.remove();
+        alerts.remove();
+    });
+
     test('makes a part that comes later inert too', async () => {
         const { rerender } = render(<Page isFullScreen />);
         rerender(<Page isFullScreen late />);
