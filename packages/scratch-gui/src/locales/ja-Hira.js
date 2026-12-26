@@ -2146,7 +2146,7 @@ export default {
     'gui.classroom.classAssignments.lessonDateUndecided': 'じゅぎょうび みてい',
     'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
     'gui.classroom.classAssignments.noSeat':
-        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
+        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに つたえてください。',
     'gui.classroom.classAssignments.kickRejected': 'しゅっせきばんごう{seat}の いらいは うけつけられませんでした。',
     'gui.classroom.classAssignments.open': 'かだいの いちらん',
     'gui.classroom.stream.today': 'きょうの かだい',
