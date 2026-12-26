@@ -1709,7 +1709,7 @@ export default {
     'gui.menuBar.koshienMockPanel': 'Show the practice game',
     'gui.koshienSettingsModal.title': 'Koshien practice settings',
     'gui.koshienSettingsModal.map': 'Practice map',
-    'gui.koshienSettingsModal.side': 'Your player',
+    'gui.koshienSettingsModal.side': 'Your player (starting position)',
     'gui.koshienSettingsModal.rival': 'Rival AI',
     'gui.koshienSettingsModal.rivalGoal': 'Heads for the goal',
     'gui.koshienSettingsModal.rivalItem': 'Hunts for items',

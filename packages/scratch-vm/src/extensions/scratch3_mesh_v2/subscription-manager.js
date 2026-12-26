@@ -210,9 +210,15 @@ const SubscriptionManagerMixin = {
             //   cross-node comparison self-heals despite clock skew.
             // - Different value: it is the echo of an OLDER local write
             //   (rapid successive writes) — keep the seed untouched.
+            // Issue #4970: the server also returns the variables sent before, so
+            // the same value may be the PREVIOUS write of it — never go back in
+            // time for that, or an older value of another node wins for a while.
             if (nodeId === this.meshId) {
                 const existing = this.remoteData[nodeId][item.key];
                 if (existing && existing.value !== item.value) {
+                    return;
+                }
+                if (existing && serverTimestamp < this._oldestOwnTime(item.key, existing)) {
                     return;
                 }
             }
@@ -221,6 +227,23 @@ const SubscriptionManagerMixin = {
                 timestamp: serverTimestamp,
             };
         });
+    },
+
+    /**
+     * The time before which a value of this node from the server is an older write.
+     *
+     * - 送信がサーバーに反映されるまで: 書いたときの時刻 (端末の時計)。
+     * - 反映されたあと: サーバーが付けた時刻。返事が前後して届いても戻らない。
+     * - 送信に失敗した・送らなかった書きこみ: 前に反映された時刻まで戻してよい
+     *   (ほかのノードから見える時刻と同じになる)。
+     * @param {string} key - Variable name.
+     * @param {{timestamp: number}} existing - The value this node has now.
+     * @returns {number} Time in milliseconds.
+     * @private
+     */
+    _oldestOwnTime(key, existing) {
+        if (this.pendingOwnWrites.has(key)) return existing.timestamp;
+        return this.acceptedOwnTimes.get(key) || 0;
     },
 
     handleBatchEvent(batchEvent) {

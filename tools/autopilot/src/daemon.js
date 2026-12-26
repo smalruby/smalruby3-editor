@@ -22,6 +22,7 @@ const {
     PHASE_BY_COMMAND,
     DEFAULT_BASE_BRANCH,
     parseBaseBranch,
+    dropBaseDirective,
     resolveBaseRef,
     baseFollowConflictBody,
     resolveConflictFailureBody,
@@ -40,6 +41,7 @@ const {
     selectLeftoversToStop,
     TERMINAL_STATUSES,
     selectClosedAnswerIssues,
+    selectUnlistedAnswerIssues,
     AUTOPILOT_BRANCH_PREFIX,
     parseAssigneeDirective,
     selectActionable,
@@ -219,6 +221,57 @@ async function fastForwardTopicBase(baseBranch, log, deps = {}) {
         log(`${baseBranch} の早送りをしなかった: ${sanitizeForSurface(e.message)}`);
         return { action: 'none', reason: 'error' };
     }
+}
+
+/**
+ * 着手に使う base を決める（#3793）。宣言の base が `topic/...` で、そのブランチがもう無ければ develop に読みかえる。
+ * EPIC の孫の follow-up は EPIC の topic → develop のマージを止めないので、着手の前に topic が消えることがある
+ * （head ブランチは自動で消える）。消えた topic のまま進むと worktree を作れずに Blocked になる。
+ * 次のフェーズや片付けも develop を見るよう、本文の `autopilot-base:` を Bot で消す（書けなくても develop で進める）。
+ * タスクの Issue の本文には触らない（最後に書いた人が Bot になると、次から動かせない・#5042）。
+ * 信用しない人が最後に書いた本文にも触らない（Bot が最後の書き手になると、{@link checkIssueTrust} が次から通してしまう・#2901）。
+ * 有無が分からない（404 でない失敗）ときは、宣言のまま使う。
+ * @param {object} item { issue, kind? }
+ * @param {string|null} declared 宣言 base
+ * @param {object} cfg { repo }
+ * @param {object} state 本文のキャッシュを捨てるのに使う
+ * @param {Function} log
+ * @param {object} [deps] テスト用の差し替え
+ * @returns {Promise<string|null>} base。null は、キャッシュのあとで本文の宣言が変わっていたので、この回は着手しない
+ */
+async function resolveDispatchBase(item, declared, cfg, state, log, deps = {}) {
+    if (!declared) return DEFAULT_BASE_BRANCH;
+    if (!declared.startsWith('topic/')) return declared;
+    const io = {
+        readToken: project.readToken, botToken: project.botToken, branchExists: project.branchExists,
+        getIssueBody: project.getIssueBody, updateIssueBody: project.updateIssueBody,
+        getIssueAuthorship: project.getIssueAuthorship, resolvePermissions: project.resolvePermissions, ...deps,
+    };
+    const readToken = await io.readToken();
+    if (await io.branchExists(cfg.repo, declared, readToken) !== false) return declared;
+    log(`#${item.issue}: 宣言の base ${declared} がもう無いので ${DEFAULT_BASE_BRANCH} 宛てにする`);
+    if (isTaskItem(item)) return DEFAULT_BASE_BRANCH;
+    try {
+        // キャッシュの本文は最大 10 分古い。人間の編集を上書きしないよう取り直す
+        const body = await io.getIssueBody(cfg.repo, item.issue, readToken);
+        if (parseBaseBranch(body) !== declared) {
+            log(`#${item.issue}: 本文の base の宣言が変わっているので、着手を見送って読み直す`);
+            forgetDirectives(state, [item.issue]);
+            return null;
+        }
+        // 本文を取ったあとに書き手を見る（あいだの編集も、最後の書き手として見える）
+        const authorship = await io.getIssueAuthorship(cfg.repo, item.issue, readToken);
+        const permissions = await io.resolvePermissions(cfg.repo, issueTrustLogins(authorship).map((login) => ({ login })), readToken);
+        if (issueTrustPlan(authorship, permissions).action !== 'ok') {
+            log(`#${item.issue}: 本文の書き手を信用できないので、autopilot-base を消さない（${DEFAULT_BASE_BRANCH} で続ける）`);
+            return DEFAULT_BASE_BRANCH;
+        }
+        await io.updateIssueBody(cfg.repo, item.issue, dropBaseDirective(body), await io.botToken());
+        forgetDirectives(state, [item.issue]);
+    } catch (e) {
+        log(`#${item.issue}: 本文の autopilot-base を消せない（${DEFAULT_BASE_BRANCH} で続ける）: ${sanitizeForSurface(e.message || '')}`);
+    }
+    return DEFAULT_BASE_BRANCH;
 }
 
 /**
@@ -1808,6 +1861,12 @@ async function dispatchInScope(item, cfg, state, log) {
             log(`#${item.issue}: Issue 本文を取得できないため ${phase} の dispatch を見送り`);
             return;
         }
+        // base 宣言（Issue 本文の `autopilot-base:`）を implement / PR フェーズの**両方**で解決する。
+        // PR は implement が同じ base で作成しているため、宣言 base は PR の base と一致する（#953。topic が develop に
+        // 入って消えたときは、GitHub が PR の base を develop に付けかえる）。既定は develop。
+        const baseBranch = await resolveDispatchBase(item, directives.base, cfg, state, log);
+        if (!baseBranch) return;
+        if (directives.base) log(`#${item.issue}: base branch = ${baseBranch} (declared: ${directives.base})`);
         // 着手を即可視化（Issue を状態の正に）: In Progress + AI Status=xxxing
         await mark('Status', 'In Progress');
         await mark('AI Status', meta.aiStatus);
@@ -1822,12 +1881,6 @@ async function dispatchInScope(item, cfg, state, log) {
         if (PR_BRANCH_PHASES.has(phase)) {
             pr = item.pr || (await project.findPrForIssue(cfg.repo, item.issue, await project.readToken()) || {}).number;
         }
-        // base 宣言（Issue 本文の `autopilot-base:`）を implement / PR フェーズの**両方**で解決する。
-        // PR は implement が同じ base で作成しているため、宣言 base は PR の base と一致する（#953）。
-        // 既定は develop。
-        let baseBranch = DEFAULT_BASE_BRANCH;
-        const declared = directives.base;
-        if (declared) { baseBranch = declared; log(`#${item.issue}: base branch = ${baseBranch} (declared)`); }
         // 新しいブランチを topic から切るときは、独自のコミットの無い topic を develop へ早送りする（#3905）
         if (!pr) await fastForwardTopicBase(baseBranch, (m) => log(`#${item.issue}: ${m}`));
         const cwd = await ensureWorktree(item.issue, pr, baseBranch);
@@ -2122,7 +2175,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     const io = {
         findItemId: project.findItemId, findPrForIssue: project.findPrForIssue, setField: project.setField,
         postIssueComment: project.postIssueComment, ensureWorktree, followBaseBranch, runConflictResolver,
-        execFileP, getDirectives, syncFaces: (it) => syncFacesAfterIntents(it, [], cfg, log),
+        execFileP, getDirectives, resolveDispatchBase, syncFaces: (it) => syncFacesAfterIntents(it, [], cfg, log),
         stopLeftovers: stopWorktreeLeftovers,
         readToken: project.readToken, botToken: project.botToken, ...deps,
     };
@@ -2155,7 +2208,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         if (!pr) { record('skipped', 'PR がありません'); return; }
         const directives = await io.getDirectives(cfg, state, item.issue, log);
         if (directivesBlockDispatch(directives)) { record('skipped', 'Issue 本文を取得できません'); return; }
-        const baseBranch = directives.base || DEFAULT_BASE_BRANCH;
+        const baseBranch = await io.resolveDispatchBase({ ...(snapshot || {}), ...item }, directives.base, cfg, state, log);
+        if (!baseBranch) { record('skipped', 'Issue 本文の base の宣言が変わりました'); return; }
         const cwd = await io.ensureWorktree(item.issue, pr, baseBranch);
         const follow = await io.followBaseBranch(cwd, baseBranch, (m) => log(`#${item.issue}: ${m}`), { keepConflict: true });
         if (follow.status === 'skipped-dirty') {
@@ -2649,6 +2703,33 @@ function afterContextFor(items, closedSet) {
 }
 
 /**
+ * GitHub で閉じた Issue を 1 回のまとめ読みで確かめ、{@link afterContextFor} の文脈にして返す。
+ * モニターの答えの置き場にあって Project に無い Issue も同じ読み取りで確かめ、閉じていれば項目を片づける（#3795）。
+ * Status が無くボードの読み直し（{@link refreshBoard}）では片づかないため。失敗しても tick は止めない。
+ * @param {object[]} items Project items
+ * @param {object} cfg
+ * @param {object} state { answerStore, running }
+ * @param {Function} log
+ * @param {object} [deps] { getIssueStates, token }（テスト用注入）
+ * @returns {Promise<object>} afterContextFor の戻り値
+ */
+async function checkClosedStates(items, cfg, state, log, deps = {}) {
+    const ctx = afterContextFor(items, new Set());
+    try {
+        const getIssueStates = deps.getIssueStates || project.getIssueStates;
+        const stored = state.answerStore ? state.answerStore.issues() : [];
+        ctx.mergeStates(await getIssueStates(cfg.repo, [
+            ...selectClosedCheckIssues(items, { assignee: cfg.assignee }),
+            ...selectUnlistedAnswerIssues(stored, items),
+        ], deps.token || await project.readToken()));
+        pruneClosedMonitorAnswers(items, state, log, ctx.closedSet);
+    } catch (e) {
+        log(`closed state check failed: ${e.message}`);
+    }
+    return ctx;
+}
+
+/**
  * `autopilot-after` の依存のうち、まだ解けていないものを返す（判定は {@link unresolvedAfterIssues}）。
  * Project 外の依存（closedSet にも statusByIssue にも無い番号）と、Close 済みでもまだ GitHub で開いている
  * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
@@ -3078,21 +3159,14 @@ async function tickInScope(cfg, state, log) {
     // autopilot-assignee ディレクティブ（#938）: itemOwner/ownsItem が使う前に解決しておく
     // （2人以上 assign の item のみ本文 fetch）。
     items = await populateAssigneeDirectives(items, cfg, state, log);
-    // closed 状態の確認は **対象限定のバッチ GraphQL**（非終端 + 🤖 ラベルの item と、担当の New Item）。
+    // closed 状態の確認は **対象限定のバッチ GraphQL**（非終端 + 🤖 ラベルの item・担当の New Item と、
+    // モニターの答えの置き場にあって Project に無い Issue・#3795）。
     // 旧実装のリポジトリ全体 closed 一覧（最大 1000 件 × 毎 tick）は使わない。
     // 拾う判定より先に確かめる（#2540）: 閉じた Issue を stalled 復帰・selectActionable に渡すと、
     // reconcile より先に worker が起き、running に入った item を reconcile が飛ばしてしまう。
-    const closedSet = new Set();
-    // autopilot-after の判定の文脈。stalled の復帰と着手の候補で同じものを使う（#3500）
-    const afterCtx = afterContextFor(items, closedSet);
-    const { mergeStates } = afterCtx;
-    try {
-        mergeStates(await project.getIssueStates(
-            cfg.repo, selectClosedCheckIssues(items, { assignee: cfg.assignee }), await project.readToken(),
-        ));
-    } catch (e) {
-        log(`closed state check failed: ${e.message}`);
-    }
+    // 返るのは autopilot-after の判定の文脈。stalled の復帰と着手の候補で同じものを使う（#3500）
+    const afterCtx = await checkClosedStates(items, cfg, state, log);
+    const { closedSet } = afterCtx;
     // 拾う判定に使う item（閉じた Issue を除く）。Close へそろえるのは下の applyClosedReconcile
     const openItems = excludeClosedItems(items, closedSet);
     // ストール復帰（#995）: In Progress + 実作業系 AI Status のまま worker が不在の item を
@@ -3639,18 +3713,20 @@ async function refreshBoard(cfg, state, log, deps = {}) {
 }
 
 /**
- * モニターの答えの置き場から、Project の Status が終端の Issue の項目を消す（#3786）。
+ * モニターの答えの置き場から、Project の Status が終端の Issue と、Project に無く GitHub で閉じた Issue の項目を消す
+ * （#3786・#3795）。closedSet を持つのは tick だけ（{@link checkClosedStates}）で、ボードの読み直しは Status だけで決める。
  * 判定は phases.js の selectClosedAnswerIssues。worker が実行中の Issue は触らない。
  * @param {object[]} items listItems の結果
  * @param {object} state { answerStore, running }
  * @param {Function} log
+ * @param {Set<number>} [closedSet] GitHub で閉じていると分かった番号
  * @returns {number[]} 消した Issue の番号
  */
-function pruneClosedMonitorAnswers(items, state, log) {
+function pruneClosedMonitorAnswers(items, state, log, closedSet) {
     const store = state && state.answerStore;
     if (!store || typeof store.prune !== 'function') return [];
     const running = state.running || new Map();
-    const targets = selectClosedAnswerIssues(store.issues(), items).filter((n) => !running.has(n));
+    const targets = selectClosedAnswerIssues(store.issues(), items, closedSet).filter((n) => !running.has(n));
     const removed = store.prune(targets);
     if (removed.length) log(`monitor answers: pruned closed issues ${removed.map((n) => `#${n}`).join(', ')}`);
     return removed;
@@ -4549,10 +4625,11 @@ module.exports = {
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
+    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, checkClosedStates, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
     fastForwardTopicBase,
+    resolveDispatchBase,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
