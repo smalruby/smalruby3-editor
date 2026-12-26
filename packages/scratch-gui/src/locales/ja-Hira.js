@@ -1726,11 +1726,10 @@ export default {
     'gui.dnclTracePrediction.rowStart': 'はじめの ',
     'gui.dnclTracePrediction.rowEnd': 'おわりの ',
     'gui.dnclTracePrediction.rowIteration': '{n} かいめの ',
-    'gui.dnclTracePrediction.rowEndOfLoop': '{loop} ばんめのくりかえしのおわりの ',
-    'gui.dnclTracePrediction.rowIterationOfLoop': '{loop} ばんめのくりかえしの {n} かいめの ',
+    'gui.dnclTracePrediction.rowEndOfLoop': '{loop} のくりかえしのおわりの ',
+    'gui.dnclTracePrediction.rowIterationOfLoop': '{loop} のくりかえしの {n} かいめの ',
     'gui.dnclTracePrediction.rowIterationRow': '{n} かいめの {order} ばんめのぎょうの ',
-    'gui.dnclTracePrediction.rowIterationRowOfLoop':
-        '{loop} ばんめのくりかえしの {n} かいめの {order} ばんめのぎょうの ',
+    'gui.dnclTracePrediction.rowIterationRowOfLoop': '{loop} のくりかえしの {n} かいめの {order} ばんめのぎょうの ',
     'gui.dnclTracePrediction.rowLine': '{n} ぎょうめの ',
     'gui.dnclTracePrediction.fixNote':
         'よそうのよみちがいなら「よそうをなおす」、プログラムをまちがえていたらなおして「もういちどじっこうする」をおしましょう。',

@@ -77,15 +77,16 @@ const numberOfNode = (node) => {
  * A loop whose times round are known before the run, with the loops in it.
  * @param {object} s - The loop of the JaAST.
  * @param {Array<string>} names - The loop variables around it.
- * @returns {?object} `{name, start, end, step, body}` (`body`: the loops in it, and `null` for the
- *     lines before, between and after them), or null when the times are not known: a loop on a
- *     condition, not written with numbers, in a `もし`, or left by `返す`.
+ * @returns {?object} `{name, line, start, end, step, body}` (`line`: the line of its header; `body`:
+ *     the loops in it, and `null` for the lines before, between and after them), or null when the times
+ *     are not known: a loop on a condition, not written with numbers, in a `もし`, or left by `返す`.
  */
 const knownLoop = (s, names = []) => {
     if (s.type !== 'For' || names.includes(s.variable.name)) return null;
     const step = numberOfNode(s.step);
     const loop = {
         name: s.variable.name,
+        line: s.line,
         start: numberOfNode(s.from),
         end: numberOfNode(s.to),
         step: step === null || s.direction === 'up' ? step : -step,
@@ -217,16 +218,16 @@ const knownSequence = (body, functions) => {
  * before, between and after its inner loops, and an end row for the lines between two loops that
  * are one after another.
  * @param {Array<?object>} sequence - The loops (`knownSequence`).
- * @returns {?Array<{kind: string, text: ?string, given: object, loop: number}>} The rows between the
- *     start row and the last end row (`given`: the loop variables by name; `loop`: which of the loops one
- *     after another, from 1, for an end row the one before it), or null when there is too much to look at.
+ * @returns {?Array<{kind: string, text: ?string, given: object, loop: number, nextLoop: ?number}>} The rows
+ *     between the start row and the last end row (`given`: the loop variables by name; `loop`: the line of
+ *     the header of the one of the loops one after another it is of, for an end row the one before it, and
+ *     `nextLoop` the one after it), or null when there is too much to look at.
  */
 const loopRowsOf = (sequence) => {
     const rows = [];
     let rounds = 0;
-    let number = 0;
     const isFull = () => rows.length >= MAX_KNOWN_ROWS || rounds >= MAX_KNOWN_ROUNDS;
-    const goRound = (one, label, given) => {
+    const goRound = (one, label, given, line) => {
         const times = timesRound(one);
         for (let i = 0; i < times && !isFull(); i++) {
             rounds++;
@@ -234,22 +235,23 @@ const loopRowsOf = (sequence) => {
                 kind: 'iteration',
                 text: [...label, i + 1].join('-'),
                 given: { ...given, [one.name]: String(one.start + i * one.step) },
-                loop: number,
+                loop: line,
             };
             for (const inner of one.body) {
                 if (inner === null) rows.push(row);
-                else goRound(inner, [...label, i + 1], row.given);
+                else goRound(inner, [...label, i + 1], row.given, line);
             }
         }
     };
-    for (const loop of sequence) {
+    for (const [index, loop] of sequence.entries()) {
         if (isFull()) break;
         if (loop === null) {
-            rows.push({ kind: 'end', text: null, given: {}, loop: number });
+            // The lines between two loops: there is always one before and one after (`knownSequence`).
+            const [before, after] = [sequence[index - 1], sequence[index + 1]];
+            rows.push({ kind: 'end', text: null, given: {}, loop: before.line, nextLoop: after.line });
             continue;
         }
-        number++;
-        goRound(loop, [], {});
+        goRound(loop, [], {}, loop.line);
     }
     return rounds >= MAX_KNOWN_ROUNDS && rows.length < MAX_KNOWN_ROWS ? null : rows;
 };
@@ -391,7 +393,7 @@ const initialRoundsOf = (shape) => {
  * @param {object} shape - The shape.
  * @param {number} index - Which one, from 0.
  * @returns {object} The row. The rows known before the run (`planned`) also give the values of their
- *     loop variables (`given`) and which loop they are of (`loop`), and can be the end row of the lines
+ *     loop variables (`given`) and the line of the loop they are of (`loop`), and can be the end row of the lines
  *     between two loops; a row after their last one goes on with its number (`2-2`, then `2-3`).
  */
 const iterationRow = (shape, index) => {
@@ -406,18 +408,21 @@ const iterationRow = (shape, index) => {
     const added = row([...last.slice(0, -1), Number(last[last.length - 1]) + over].join('-'));
     if (!lastRow) return added;
     // After an end row come the times round of the next loop.
-    return { ...added, loop: lastRow.kind === 'end' ? lastRow.loop + 1 : lastRow.loop };
+    return { ...added, loop: lastRow.kind === 'end' ? lastRow.nextLoop : lastRow.loop };
 };
 
 /**
- * Which of the loops one after another a row is of, when its label alone does not tell it: another
- * loop has a time round with the same number, or it is the end row of the lines between two loops
- * (the end of the run has an end row too).
+ * The line of the header of the loop a row is of, when its label alone does not tell which of the
+ * loops one after another it is: another loop has a time round with the same number, or it is the end
+ * row of the lines between two loops (the end of the run has an end row too). The line is the one shown
+ * in the editor when the table was made; the learner has no need to count the loops, where the inner
+ * ones could be counted too.
  * @param {Array<object>} rows - The rows of the table to predict.
  * @param {number} index - Which row.
- * @returns {?number} The number of the loop from 1, or null when the label is enough.
+ * @returns {?number} The line from 1 (for a row of an inner loop, the one of its outer loop), or null when
+ *     the label is enough.
  */
-const rowLoopNumber = (rows, index) => {
+const rowLoopLine = (rows, index) => {
     const { label, loop } = rows[index];
     if (!loop) return null;
     if (label.kind === 'end') return loop;
@@ -429,7 +434,7 @@ const rowLoopNumber = (rows, index) => {
 /**
  * Which of the rows of one time round a row is, when the time round has more than one: the lines of
  * an outer loop before and after its inner loop (`1`, `1-1`, `1`), or two inner loops in one outer
- * loop (`1-1`, `1-1`). The rows of another of the loops one after another do not count (`rowLoopNumber`).
+ * loop (`1-1`, `1-1`). The rows of another of the loops one after another do not count (`rowLoopLine`).
  * @param {Array<object>} rows - The rows of the table to predict.
  * @param {number} index - Which row.
  * @returns {?number} The order of the row from 1, or null when it is the only one.
@@ -638,7 +643,7 @@ export {
     phaseAfterRun,
     predictionShape,
     removePredictionRow,
-    rowLoopNumber,
+    rowLoopLine,
     rowOrderInRound,
     traceTableInPredictionOrder,
 };
