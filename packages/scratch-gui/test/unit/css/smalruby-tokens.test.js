@@ -6,13 +6,9 @@
 // upstream, would otherwise be found only when a screen that imports the file is built.
 import fs from 'fs';
 import path from 'path';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
-import postcssSimpleVars from 'postcss-simple-vars';
+import { compileCss, compileCssFile } from '../../helpers/compile-css.js';
 
 const TOKENS_PATH = path.resolve(__dirname, '../../../src/css/smalruby-tokens.css');
-
-const compile = (css) => postcss([postcssImport, postcssSimpleVars]).process(css, { from: TOKENS_PATH });
 
 const aliasNames = () => {
     const source = fs.readFileSync(TOKENS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -21,7 +17,7 @@ const aliasNames = () => {
 
 describe('smalruby-tokens.css', () => {
     test('compiles with no unknown variable', async () => {
-        const result = await compile(fs.readFileSync(TOKENS_PATH, 'utf8'));
+        const result = await compileCssFile(TOKENS_PATH);
         // The comments name tokens (`$space`); only the compiled values must have no variable left.
         expect(result.css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\$[\w-]/);
     });
@@ -30,7 +26,7 @@ describe('smalruby-tokens.css', () => {
         const names = aliasNames();
         expect(names.length).toBeGreaterThan(0);
         const probe = names.map((name) => `.${name} { value: $${name}; }`).join('\n');
-        const result = await compile(`@import './smalruby-tokens.css';\n${probe}`);
+        const result = await compileCss(`@import './smalruby-tokens.css';\n${probe}`, TOKENS_PATH);
         const values = {};
         result.root.walkDecls('value', (decl) => {
             values[decl.parent.selector.slice(1)] = decl.value;
@@ -52,9 +48,7 @@ describe('design-system parts', () => {
         'classroom-modal/class-ai-settings.css',
     ])('%s compiles with no unknown variable', async (file) => {
         const partPath = path.resolve(__dirname, '../../../src/components', file);
-        const result = await postcss([postcssImport, postcssSimpleVars]).process(fs.readFileSync(partPath, 'utf8'), {
-            from: partPath,
-        });
+        const result = await compileCssFile(partPath);
         expect(result.css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\$[\w-]/);
     });
 });

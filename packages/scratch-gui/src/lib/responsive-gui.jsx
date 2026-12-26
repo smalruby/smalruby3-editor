@@ -1,9 +1,7 @@
 import React from 'react';
 import MobileGui from '../components/mobile-gui/mobile-gui.jsx';
 import GUI from '../containers/gui.jsx';
-import { DISPLAY_MODE_DESKTOP, DISPLAY_MODE_MOBILE } from './settings/display-mode/index.js';
-import useDisplayMode from './use-display-mode.js';
-import useIsNarrowScreen from './use-is-narrow-screen.js';
+import useIsMobileGui from './use-is-mobile-gui.js';
 
 /**
  * 狭い viewport で <MobileGui>、そうでなければ <GUI> を出し分けるラッパー。
@@ -17,19 +15,7 @@ import useIsNarrowScreen from './use-is-narrow-screen.js';
  * @returns {JSX.Element} 選択された GUI コンポーネント
  */
 const ResponsiveGui = (props) => {
-    const isNarrow = useIsNarrowScreen();
-    const displayMode = useDisplayMode();
-
-    let isMobile;
-    if (displayMode === DISPLAY_MODE_DESKTOP) {
-        isMobile = false;
-    } else if (displayMode === DISPLAY_MODE_MOBILE) {
-        isMobile = true;
-    } else {
-        isMobile = isNarrow;
-    }
-
-    if (isMobile) {
+    if (useIsMobileGui()) {
         return <MobileGui {...props} />;
     }
     return <GUI {...props} />;

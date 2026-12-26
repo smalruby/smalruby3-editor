@@ -169,6 +169,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/computer-file-alert-text/
+!src/components/computer-file-alert-text/**
 !src/components/confirm-dialog/
 !src/components/confirm-dialog/**
 !src/components/computer-file-overwrite-dialog/
@@ -467,6 +469,7 @@ src/lib/*
 !src/lib/google-admin-policy-notice.js
 !src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
+!src/lib/google-drive-save-alert.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
 !src/lib/join-code-history.js
@@ -500,6 +503,7 @@ src/lib/*
 !src/lib/feedback-confirm.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
+!src/lib/use-is-mobile-gui.js
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
 !src/lib/smalrubot-firmware-flasher.js
@@ -641,6 +645,7 @@ test/helpers/*
 !test/helpers/lesson-goal-run.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/compile-css.js
 
 # Level 2: test/integration/*
 test/integration/*
@@ -730,6 +735,7 @@ test/unit/*
 # Level 3: test/unit/components/*
 test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
+!test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
@@ -1101,12 +1107,14 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
+!test/unit/lib/google-drive-save-alert.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
 !test/unit/lib/url-params.test.js
 !test/unit/lib/url-loader-hoc.test.jsx
 !test/unit/lib/project-loader-utils.test.js
 !test/unit/lib/save-target.test.js
+!test/unit/lib/scratch-blocks-comment-icon-patch.test.js
 !test/unit/reducers/save-target-reducer.test.js
 !test/unit/lib/computer-file.test.js
 !test/unit/lib/save-project-to-computer.test.js
@@ -1135,6 +1143,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui.test.jsx
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js

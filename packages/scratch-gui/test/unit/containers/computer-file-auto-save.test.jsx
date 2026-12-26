@@ -6,6 +6,7 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ComputerFileAutoSave from '../../../src/containers/computer-file-auto-save.jsx';
 import { AUTO_SAVE_DELAY_MS } from '../../../src/lib/computer-file-autosave';
+import RubyToBlocksConverterHOC from '../../../src/lib/ruby-to-blocks-converter-hoc.jsx';
 import { detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
 import alertsReducer from '../../../src/reducers/alerts';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file';
@@ -211,5 +212,45 @@ describe('ComputerFileAutoSave', () => {
         await waitDelay();
         expect(window.alert).not.toHaveBeenCalled();
         expect(shownAlertIds(store)).toEqual(['computerFileAutoSaveFailed']);
+    });
+
+    // #3664: 変換のあいだに作品が差しかわると書かずに終わる。apply しないので、変換のロックを外して
+    // おかないと、あとの変換（タブを離れる・緑の旗・保存・提出）がページを読み込み直すまで待ち続ける。
+    test('#3664: a save that ends stale without applying lets the next conversion go on', async () => {
+        let otherTargetCodeToBlocks;
+        const Probe = (props) => {
+            otherTargetCodeToBlocks = props.targetCodeToBlocks;
+            return null;
+        };
+        const WrappedProbe = RubyToBlocksConverterHOC(Probe);
+        renderWithIntl(<WrappedProbe store={store} />);
+
+        const staleApply = jest.fn(async () => {});
+        const nextApply = jest.fn(async () => {});
+        targetCodeToBlocks
+            .mockImplementationOnce(async () => {
+                // 自動保存の変換のあいだに、作品を開いた
+                vm.runtime.emit('PROJECT_LOADED');
+                return { result: true, errors: [], apply: staleApply };
+            })
+            .mockResolvedValueOnce({ result: true, errors: [], apply: nextApply });
+        act(() => {
+            store.dispatch({ type: SET_RUBY, code: 'move(10)' });
+        });
+        await waitDelay();
+        expect(staleApply).not.toHaveBeenCalled();
+        expect(handle.contents).toEqual([]);
+
+        let converter = null;
+        await act(async () => {
+            otherTargetCodeToBlocks(null).then((c) => {
+                converter = c;
+            });
+            await jest.advanceTimersByTimeAsync(1000);
+        });
+        expect(converter).not.toBeNull();
+        expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+        await converter.apply();
+        expect(nextApply).toHaveBeenCalledTimes(1);
     });
 });

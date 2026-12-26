@@ -350,6 +350,22 @@
 }
 
 /*
+ * 5a. アラート（コンピューターのファイルの知らせ・Google ドライブの保存の知らせなど）
+ *
+ * 上流の .alerts-container は画面の幅いっぱい (width: 100%) で、中の知らせを中央に置く。
+ * 縦向き (390px) では幅の広い知らせが画面いっぱいになり、左の 56px がサイドレール
+ * (z-index がアラートより上) の下に入って、文の頭が読めなかった (Issue #4388)。
+ * 容器の左をレールの幅だけ空けて、知らせをレールの右から始める。左右の 8px は
+ * スマホモードの案内の帯 (mobile-mode-notice.css の left: calc(56px + 8px) / right: 8px) とそろえる。
+ * 帯の下へ下げる上下の位置 (mobile-mode-notice.css の margin-top) とは別に効く。
+ */
+:global(body.smalruby-mobile-mode [class*='gui_alerts-container']) {
+    padding-left: calc(56px + 8px);
+    padding-right: 8px;
+    box-sizing: border-box;
+}
+
+/*
  * 5b. レッスンモードの課題バー
  *
  * PC では課題バーをメニューバーと本体のあいだに画面の幅いっぱいで出す

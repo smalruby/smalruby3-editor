@@ -76,3 +76,56 @@ describe('MobileModeNotice (Issue #865)', () => {
         expect(window.localStorage.getItem(DISMISS_STORAGE_KEY)).toBe('true');
     });
 });
+
+// Issue #4358: 帯が出ているあいだは、保存の知らせ（アラート）を帯の下に出す。
+// 帯は body に印（class）と下端の位置（CSS の変数）を出し、CSS がアラートの容器を下げる。
+describe('MobileModeNotice publishes its place for the alerts (Issue #4358)', () => {
+    const VISIBLE_CLASS = 'smalruby-mobile-notice-visible';
+    const BOTTOM_VAR = '--smalruby-mobile-notice-bottom';
+
+    beforeEach(() => {
+        window.localStorage.clear();
+        document.body.classList.remove(VISIBLE_CLASS);
+        document.documentElement.style.removeProperty(BOTTOM_VAR);
+    });
+
+    test('marks the body and sets the bottom of the notice while it is shown', () => {
+        renderWithIntl(<MobileModeNotice />);
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(true);
+        expect(document.documentElement.style.getPropertyValue(BOTTOM_VAR)).toMatch(/^\d+(\.\d+)?px$/);
+    });
+
+    test('clears the mark and the bottom when the notice is dismissed', () => {
+        const { getByTestId } = renderWithIntl(<MobileModeNotice />);
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(true);
+        fireEvent.click(getByTestId('mobile-mode-notice-dismiss'));
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(false);
+        expect(document.documentElement.style.getPropertyValue(BOTTOM_VAR)).toBe('');
+    });
+
+    test('clears the mark when it is unmounted (the screen switches to PC)', () => {
+        const { unmount } = renderWithIntl(<MobileModeNotice />);
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(true);
+        unmount();
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(false);
+        expect(document.documentElement.style.getPropertyValue(BOTTOM_VAR)).toBe('');
+    });
+
+    test('clears the mark when lesson mode starts while the notice is shown', () => {
+        const { rerender } = renderWithIntl(<MobileModeNotice lessonModeActive={false} />);
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(true);
+        rerender(
+            <IntlProvider locale="en" messages={{}}>
+                <MobileModeNotice lessonModeActive />
+            </IntlProvider>,
+        );
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(false);
+        expect(document.documentElement.style.getPropertyValue(BOTTOM_VAR)).toBe('');
+    });
+
+    test('does not mark the body when the notice was dismissed before', () => {
+        window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
+        renderWithIntl(<MobileModeNotice />);
+        expect(document.body.classList.contains(VISIBLE_CLASS)).toBe(false);
+    });
+});
