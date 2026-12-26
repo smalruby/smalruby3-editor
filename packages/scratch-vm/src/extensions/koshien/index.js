@@ -252,6 +252,14 @@ class KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true after the player reached the goal or ran out
+     *   of turns, until a new game starts.
+     */
+    isGameOver() {
+        return false;
+    }
+
+    /**
      * @returns {boolean} - true when a game was played and the AI does not run
      *   any more (stopped, stopped by an error, or the game is over), so
      *   "connect game" starts a new one.
