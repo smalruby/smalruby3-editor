@@ -15,7 +15,9 @@ const {
     normalizeBoardEnrichment,
     phaseForItem,
 } = require('../src/phases');
-const { followBaseBranch, runConflictResolver, resolveInline, dispatchResolveConflict } = require('../src/daemon');
+const { execFile, execFileSync } = require('child_process');
+const { promisify } = require('util');
+const { abortMerge, followBaseBranch, runConflictResolver, resolveInline, dispatchResolveConflict } = require('../src/daemon');
 const { MONITOR_HTML } = require('../src/monitor');
 
 test('resolve-conflict フェーズは AI Status=Resolving Conflicts に対応する', () => {
@@ -274,6 +276,17 @@ test('dispatchResolveConflict: clean に merge できたら worker を起動せ�
     assert.deepEqual(f.writes, []);
 });
 
+test('dispatchResolveConflict: 宣言の topic が消えていれば develop に追従する（#3793）', async () => {
+    const f = dispatchFixture({ follow: { status: 'current', baseRef: 'origin/develop' } });
+    const bases = [];
+    f.deps.getDirectives = async () => ({ base: 'topic/gone-1' });
+    f.deps.resolveDispatchBase = async (item, declared) => { assert.equal(declared, 'topic/gone-1'); return 'develop'; };
+    f.deps.ensureWorktree = async (issue, pr, base) => { bases.push(base); return '/w'; };
+    f.deps.followBaseBranch = async (cwd, base) => { bases.push(base); return { status: 'current', baseRef: 'origin/develop' }; };
+    await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    assert.deepEqual(bases, ['develop', 'develop']);
+});
+
 test('dispatchResolveConflict: PR が無ければ何もしない', async () => {
     const f = dispatchFixture({ follow: { status: 'current', baseRef: 'origin/develop' } });
     f.deps.findPrForIssue = async () => null;
@@ -378,4 +391,73 @@ test('#3506 resolveInline: 止めた印を resolver に渡し、終わったら�
     assert.equal(r.stopped, true);
     assert.equal(state.conflictStops.has(3), false);
     assert.equal(state.running.get(3).phase, 'implement');
+});
+
+// === #5071: 解いているあいだに base が進んでも結果を捨てない・中断したマージを残さない ===
+
+/** worker を起こす前だけ MERGE_HEAD があり、HEAD は `contained` の commit だけを取り込んでいる git */
+function movingBaseFixture({ contained, pr }) {
+    const f = resolverFixture({ pr });
+    let resolved = false;
+    f.p.deps.execFileP = fakeExec([
+        [/^git rev-parse -q --verify MERGE_HEAD/, () => (resolved ? fail('no')() : { stdout: 'startsha\n' })],
+        [/^git merge-base --is-ancestor/, (key) => (contained.some((c) => key.includes(` ${c} HEAD`)) ? { stdout: '' } : fail('not ancestor')())],
+        [/^git rev-parse HEAD/, () => ({ stdout: 'abc\n' })],
+        [/^git rev-parse --abbrev-ref HEAD/, () => ({ stdout: 'topic/autopilot-1\n' })],
+        [/^git rev-parse origin\//, () => ({ stdout: 'abc\n' })],
+    ], f.calls);
+    f.p.deps.runPhase = async () => { resolved = true; return { ok: true }; };
+    return f;
+}
+
+test('#5071 runConflictResolver: 解いているあいだに base が進んでも、始めに取りこむ commit が入っていれば ok', async () => {
+    // origin/develop は進んで HEAD に入っていない。子の PR（pr あり）でも、topic の取り込み（pr なし）でも同じ
+    for (const pr of [10, null]) {
+        const r = await runConflictResolver(movingBaseFixture({ contained: ['startsha'], pr }).p);
+        assert.deepEqual(r, { ok: true, summary: 'lock を作り直した' });
+    }
+});
+
+test('#5071 runConflictResolver: 始めに取りこむ commit が HEAD に無ければ、これまでどおり失敗にする', async () => {
+    const r = await runConflictResolver(movingBaseFixture({ contained: ['origin/develop'], pr: 10 }).p);
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /取り込んでいません/);
+});
+
+/** topic で main を merge してコンフリクトした、本物の git の repo */
+function conflictedRepo(t) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-git-'));
+    t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com',
+        '-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const write = (f, text) => fs.writeFileSync(path.join(cwd, f), text);
+    git('init', '-q', '-b', 'main');
+    write('a', '1\n'); write('b', '1\n');
+    git('add', '.'); git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'topic');
+    write('a', 'topic\n'); git('commit', '-qam', 'topic');
+    git('checkout', '-q', 'main');
+    write('a', 'main\n'); write('b', 'main\n'); git('commit', '-qam', 'main');
+    git('checkout', '-q', 'topic');
+    assert.throws(() => git('merge', 'main'));
+    return { cwd, git, write };
+}
+const realExec = promisify(execFile);
+
+test('#5071 abortMerge: stage したあとに書きかえた解消の途中でも、マージの前に戻す', async (t) => {
+    const { cwd, git, write } = conflictedRepo(t);
+    write('a', 'resolved\n'); git('add', 'a');
+    write('a', 'resolved again\n'); // これだけだと git merge --abort は「not uptodate」で断る
+    assert.equal(await abortMerge(cwd, realExec), 'aborted');
+    assert.equal(git('status', '--porcelain'), '');
+    assert.equal(fs.readFileSync(path.join(cwd, 'a'), 'utf8'), 'topic\n');
+    assert.throws(() => git('rev-parse', '-q', '--verify', 'MERGE_HEAD'));
+});
+
+test('#5071 abortMerge: マージの途中でなければ、未コミットの変更に触らない', async (t) => {
+    const { cwd, git, write } = conflictedRepo(t);
+    git('merge', '--abort');
+    write('b', 'human\n');
+    assert.equal(await abortMerge(cwd, realExec), 'none');
+    assert.equal(fs.readFileSync(path.join(cwd, 'b'), 'utf8'), 'human\n');
 });
