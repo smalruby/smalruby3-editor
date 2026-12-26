@@ -18,12 +18,15 @@
 const IMPASSABLE_CODES = new Set([1, 2, 5]);
 
 /**
- * Parse an "x:y" position string into integer coordinates.
+ * Parse an "x:y" position string into integer coordinates. A blank part is not a
+ * number: `"#{nil}:#{nil}"` is ":", which must be refused, not read as (0, 0).
  * @param {string} position - the "x:y" string.
  * @returns {{x: number, y: number}} - the parsed coordinates (NaN when invalid).
  */
 const parsePosition = (position) => {
-    const [x, y] = String(position).split(':').map(Number);
+    const [x, y] = String(position)
+        .split(':')
+        .map((part) => (part.trim() === '' ? NaN : Number(part)));
     return { x, y };
 };
 

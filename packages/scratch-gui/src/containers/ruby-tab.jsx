@@ -56,6 +56,7 @@ import {
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../lib/dncl/dncl-japanese-visit';
+import { NIL_PLACEMENT_ERROR_ID } from '../lib/dncl/dncl-nil-placement';
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
@@ -1026,13 +1027,6 @@ const RubyTab = (props) => {
         });
     }, []);
 
-    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
-    // does not cover the editor again each time the tab opens.
-    const handleCloseCommandListDrawer = useCallback(() => {
-        saveCommandListOpen(false);
-        setCommandListOpen(false);
-    }, []);
-
     // On a phone held sideways, the trace beside the editor starts with the command list closed, so the
     // lines of the program stay readable in the half-wide editor; the switch opens it again. Not
     // remembered, so a wide screen keeps the list as it was (docs/design-system/code-tab.md).
@@ -1243,6 +1237,8 @@ const RubyTab = (props) => {
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
             // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
             if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
+            // `不定` where the blocks cannot have it (#3371): Japanese too, it says where to write it.
+            if (err.id === NIL_PLACEMENT_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
                 // A Japanese name is a function to define, not a Ruby command.
                 return intl.formatMessage(
@@ -2745,11 +2741,12 @@ const RubyTab = (props) => {
             .filter((err) => err.line <= lines.length)
             .map((err) => {
                 const lineEnd = lines[err.line - 1].length + 1;
-                // A command, a number, `@` / `$` (issue #1674) and a blank `□` (issue #2776) are
-                // marked where they are written.
+                // A command, a number, `@` / `$` (issue #1674), a blank `□` (issue #2776) and a
+                // misplaced `不定` (issue #3371) are marked where they are written.
                 const command =
                     (err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
                         err.id === BLANK_ERROR_ID ||
+                        err.id === NIL_PLACEMENT_ERROR_ID ||
                         err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
                         err.id === FORBIDDEN_PREFIX_ERROR_ID) &&
                     err.column + err.name.length <= lineEnd;
@@ -3235,7 +3232,6 @@ const RubyTab = (props) => {
                                     : null
                             }
                             onInsert={handleInsertCommand}
-                            onClose={handleCloseCommandListDrawer}
                         />
                     </div>
                 )}

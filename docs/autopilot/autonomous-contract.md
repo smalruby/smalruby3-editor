@@ -70,7 +70,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | key | 型 | 説明 |
 |---|---|---|
 | `issue` | number | 対象 Issue 番号 |
-| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`。Issue に結びつかない worker は `task`/`recheck` など） |
+| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`。タスク（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）は `task`、確かめ直しは `recheck`、Issue に結びつかない worker は `learnings` など） |
 | `signal` | string | `done` / `hitl` / `error`（pane トークンと一致させる） |
 | `summary` | string | 人間向け 1 行要約 |
 
@@ -129,7 +129,8 @@ daemon がすること（既に値があるものは上書きしない・閉じ�
 - `🤖 autopilot` を付け、担当がいなければ daemon の担当（`AUTOPILOT_ASSIGNEE`）を付ける。`ask` / `human-task` は 🙋 も付ける。
 - 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
   `autopilot-after: #<親>`（親の PR が開いていて `sameCode` が false でないとき。`human-task` は除く）を足す。
-  topic が develop に入って消えていれば develop 宛て。
+  topic が develop に入って消えていれば develop 宛て。書いたあと、着手の前に topic が消えたときも、着手のときに develop 宛てへ読みかえる
+  （`README.md` の「本文ディレクティブ」）。
 - リリース確認（release-check）の「相談の子」（EPIC の sub-issue で、人間の答えを待ってから直すもの）も `mode:"ask"` で返す。
   `createdSubIssues` には入れない（入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手しうる・#4410）。
   sub-issue にする・本文の `autopilot-base:` を書くのは worker（`createdSubIssues` の子と同じ）。
@@ -233,6 +234,8 @@ worker の結果の `questions` も同じ:
   「一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せる」を足した文をコピーする（`monitor-assist.js` の `hostHandoffText`）。
   その Issue は止まって待ち、人間の「済んだ」で次の worker が `RESULT.md` を読んで確かめてから続け、指示書のディレクトリを消す。
   手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
+  タスクの Issue（Kind=Task）では、daemon が `RESULT.md` の有無を先に確かめ、無ければ worker を起こさずに 🙋 に戻す。モニターの「済んだ」は使わず、人間が GitHub で 🙋 を外す（#4645・
+  `learnings-and-tasks.md` の「タスクの Issue」）。答えのファイルは渡さず、続きの文は `AUTOPILOT_TASK_PROMPT_FILE` に入る。
 - EPIC の流れ（§2.6）でも出してよい（その子だけが止まり、EPIC 全体は止めない）。
 
 `assist`（`contract.js` の `validateAssist` が検証する）:

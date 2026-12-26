@@ -221,12 +221,14 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         });
     });
 
-    test('in the Ruby tab, the switch of the auto-correct stays in the toolbar', () => {
+    // Issue #4881
+    test('in the Ruby tab, only the switch of the auto-correct goes to the menu', () => {
         clientWidth = 300;
         const { container } = render(toolbarElement({ ...baseProps(), dnclMode: false }));
         expect(byTestId(container, 'target-selector')).toBeNull();
-        expect(byTestId(container, 'ruby-toolbar-auto-correct')).toBeInTheDocument();
+        expect(byTestId(container, 'ruby-toolbar-auto-correct')).toBeNull();
         fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
-        expect(container.querySelector('[role="menu"] [role="switch"]')).toBeNull();
+        const items = [...container.querySelectorAll('[role="menu"] [role="switch"]')];
+        expect(items.map((e) => e.dataset.testid)).toEqual(['ruby-toolbar-menu-auto-correct']);
     });
 });

@@ -44,6 +44,8 @@ export default {
     'gui.rubyTab.dnclIndexConfirm.confirm': '書きかえる',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200B指定範囲を\u200B変更',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchから読み込む',
@@ -261,11 +263,39 @@ export default {
     'gui.japaneseTabLock.locked': '今は日本語タブは使えません',
     'gui.japaneseTabLock.switchAnyway': 'それでも使う',
     'gui.textbookLayout.joinClassroom': 'クラスに参加...',
-    'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
-    'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
+    'gui.textbookLayout.resetSettings': '設定のリセット',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだはリセットできません。',
+    'gui.textbookLayout.resetDisplay': '表示の設定をリセット...',
+    'gui.textbookLayout.resetConfirmTitle': '表示の設定をリセット',
     'gui.textbookLayout.resetConfirm':
         '作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
     'gui.textbookLayout.resetConfirmOk': '最初に戻す',
+    'gui.textbookLayout.resetAll': 'すべての設定と記録をリセット...',
+    // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    'gui.resetAll.title': 'すべての設定と記録を\u200Bリセットしますか？',
+    'gui.resetAll.keepsProjects': '保存した作品は消えません。',
+    'gui.resetAll.removes': 'この端末に残っている、次のものが消えます。元には戻せません。',
+    'gui.resetAll.display': '表示の設定（言語・色・ルビーのバージョン・ステージの大きさ・便利な機能など）',
+    'gui.resetAll.lessons': 'レッスンの進み（できたチャレンジ{count}こ）',
+    'gui.resetAll.joined': 'クラスへの参加（{name}・出席番号{seatNumber}）',
+    'gui.resetAll.joinedName': 'クラスへの参加（{name}）',
+    'gui.resetAll.joinedSeat': 'クラスへの参加（出席番号{seatNumber}）',
+    'gui.resetAll.joinedOnly': 'クラスへの参加',
+    'gui.resetAll.leaves': 'クラスから出ます。提出した作品は残ります。',
+    'gui.resetAll.teacherLogin': '先生のログイン',
+    'gui.resetAll.teacherLoginAndGrade': '先生のログインと、総合の評価の設定',
+    'gui.resetAll.overallGrade': '先生が決めた総合の評価の設定',
+    'gui.resetAll.others': 'そのほかの記録（自動置換や練習相手の設定、案内を見た記録など）',
+    'gui.resetAll.keptTitle': '残るもの',
+    'gui.resetAll.kept': 'パソコンやGoogleドライブに保存した作品',
+    'gui.resetAll.unsaved':
+        '開いている作品に、保存していない変更があります。保存するとリセットできます。要らない作品なら、先に新しい作品を作ってください。',
+    'gui.resetAll.save': 'コンピューターに保存する',
+    'gui.resetAll.teacherWork':
+        'クラス管理に、返却していないコメントなどの途中の作業があります。先に終わらせるか、ログアウトしてください。',
+    'gui.resetAll.cancel': 'キャンセル',
+    'gui.resetAll.confirm': 'リセットする',
+    'gui.resetAll.busy': 'リセットしています...',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',
@@ -344,6 +374,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': '参加コード（先生が見せている 6 文字）',
     'gui.classroom.studentJoin.teacherQuestion':
         'あなたは先生ですか？ クラスを作ると、生徒に配る参加コードが出ます。',
+    'gui.classroom.error.joinCodeLength':
+        '参加コードは 6 文字です。先生が出しているコードと見くらべて、もう一度入れてください。',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'この参加コードには、使えない文字が入っています。先生が出しているコードと 1 文字ずつ見くらべて、もう一度入れてください。',
     'gui.classroom.error.invalidJoinCode':
         'この参加コードの課題は見つかりませんでした。先生が出しているコードと 1 文字ずつ見くらべて、もう一度入れてください。',
     'gui.classroom.error.classroomInactive': 'この課題は終わっています。',
@@ -1241,6 +1275,7 @@ export default {
     'gui.classroom.standard.projectExample': '{name}（作品の名前の例）',
     'gui.classroom.standard.schoolAll': 'すべて',
     'gui.classroom.standard.schoolEs': '小学校',
+    'gui.classroom.standard.schoolHs': '高校',
     'gui.classroom.standard.schoolJhs': '中学校',
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
@@ -1521,13 +1556,14 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルを設定しました。',
     'gui.alerts.thumbnailError': 'サムネイルを設定できませんでした。あとでもう一度お試しください。',
 
-    'gui.koshienTestModal.title': 'スモウルビー甲子園のAIを試す',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200B甲子園の\u200BAIを試す',
     'gui.koshienTestModal.tooLong':
         'このAIは大きすぎて、URLでビューアに渡せません。Ruby（.rb）ファイルとして保存し、ビューアから読み込んで試してください。',
     'gui.koshienTestModal.downloadAi': 'AIをファイルに保存',
     'gui.koshienSettingsModal.title': '甲子園の練習設定',
     'gui.koshienSettingsModal.map': '練習マップ',
-    'gui.koshienSettingsModal.side': '自分のプレイヤー',
+    'gui.koshienSettingsModal.side': '自分のプレイヤー（スタート位置）',
     'gui.koshienSettingsModal.rival': '相手のAI',
     'gui.koshienSettingsModal.rivalGoal': 'ゴール優先',
     'gui.koshienSettingsModal.rivalItem': 'アイテム優先',
@@ -1551,6 +1587,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
+    'gui.koshienMockPanel.statusHalted': 'エラーで停止',
     'gui.koshienMockPanel.tipCoordinate': '座標',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -1712,7 +1749,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.stageNoMotionBlocks':
         'ステージが選択されています：動きブロックは使えません。\nスプライトを選択してから使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.conditionIsNotBoolean':
-        '条件がブーリアンではありません：{SOURCE}\n比較演算子（==、<、>など）を使ってください。',
+        '「{SOURCE}」は条件に使えません。\n条件には、「はい」か「いいえ」で答えられる式を書いてください（例: x > 3、x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '「{ SOURCE }」は命令ではないので、ここには書けません。\n命令（例: move(10)）に書きかえるか、この行を消してください。',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1757,7 +1794,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
-        'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、またはブーリアンの値を使ってください。',
+        'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、または「はい」か「いいえ」で答えられる式（例: x > 3）を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
@@ -1884,7 +1921,8 @@ export default {
         '文字列が閉じられていません。\n`"` か `\'` を追加して文字列を閉じてください。',
     'gui.smalruby3.prismError.unexpectedEndOfInput':
         'コードが途中で終わっています。\n`end`、`)`、`]`、`}` が足りないか確認してください。',
-    'gui.smalruby3.prismError.unexpectedEnd': '余分な `end` があります。\n不要な `end` を削除してください。',
+    'gui.smalruby3.prismError.unexpectedEnd':
+        '余分な `end` があります。\n消す前に、上の行に `do` や `if` の書き忘れがないか確認してください（例: `5.times do`）。書き忘れがなければ、いらない `end` を消してください。',
     'gui.smalruby3.prismError.cannotParseExpression': 'この式を理解できません。\nつづりや文法を確認してください。',
     'gui.smalruby3.prismError.expectedHashRocket':
         'ハッシュのキーと値の間に `=>` がありません。\n`=>` を追加するか、`キー:` の書き方を使ってください。',
@@ -1895,8 +1933,44 @@ export default {
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
     'gui.smalruby3.prismError.missingEndAt':
         '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
+    'gui.smalruby3.prismError.missingQuoteAt':
+        '{ LINE } 行目の文字列が閉じられていません。\n`{ EXAMPLE }` のように、文字列の前と後の両方に `{ QUOTE }` を書いてください。',
+    'gui.smalruby3.prismError.missingCommaInArray':
+        '`{ TOKEN }` の前に `,` がありません。\n配列の値は、`[1, 2]` のように `,` で区切ってください。',
+    'gui.smalruby3.prismError.missingCommaInArgs':
+        '`{ TOKEN }` の前に `,` がありません。\n`(` と `)` の中の値は `,` で区切ってください。つなげるときは、あいだに `+` を書いてください。',
+    'gui.smalruby3.prismError.missingDoAt':
+        '{ LINE } 行目の最後に `do` がありません。\n`{ EXAMPLE }` のように、`do` を書いてください。',
+    'gui.smalruby3.prismError.missingIfAt':
+        '{ LINE } 行目の初めに `if` がありません。\n`{ EXAMPLE }` のように、条件の前に `if` を書いてください。',
+    'gui.smalruby3.prismError.clauseWithoutOpener':
+        'この `{ TOKEN }` に合う `{ OPENER }` がありません。\n上の行に `{ OPENER }` の書き忘れがないか、`{ TOKEN }` の前に余分な `end` がないか確認してください。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
+    'gui.smalruby3.prismError.invalidSymbol':
+        '`:` の使い方が正しくありません。\n`:` を文字列として使うときは、`":"` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.unterminatedSymbol':
+        '`:` の後の文字列が閉じられていません。\n`:` を文字列として使うときは、`":"` のように `:` の前と後に `"` を書いてください。',
+    'gui.smalruby3.prismError.unterminatedInterpolatedString':
+        '文字列が閉じられていません。\n文字列は `"` で囲んで、中の `{ OPEN }` は `}` で閉じてください（例: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unclosedInterpolation':
+        '`}` が足りません。\n文字列の中の `{ OPEN }` は `}` で閉じてください（例: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unexpectedToken':
+        'ここに `{ TOKEN }` を書くことはできません。\nその前に `}`、`"`、`(` などの書き忘れがないか、余分な `{ TOKEN }` がないか確認してください。',
+    'gui.smalruby3.prismError.unexpectedValue':
+        'ここに続けて書くことはできません。\nその前に `}`、`"`、`+` などの書き忘れがないか確認してください。',
+    'gui.smalruby3.prismError.missingValue':
+        'ここに入る値（数や文字列など）がありません。\n記号を文字列として使うときは、`","` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.missingMethodName':
+        '`.` の後に命令がありません。\n`.` の後に命令を書いてください。`.` を文字列として使うときは、`"."` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.cannotAssign':
+        '変数に値を入れる書き方が正しくありません。\n`=` や `,` を文字列として使うときは、`"="` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.expectedCloseBracket':
+        '`{ CLOSE }` が足りません。\n`{ OPEN }` を `{ CLOSE }` で閉じてください。',
+    'gui.smalruby3.prismError.unterminatedRegexp':
+        '`/` が閉じられていません。\n`/` を文字列として使うときは、`"/"` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.unfinishedBefore':
+        '`{ TOKEN }` の前が、書きかけになっています。\n`}`、`"`、`)` などの書き忘れがないか確認してください。',
     'gui.smalruby3.prismError.invalidBreak':
         '`break` は繰り返しの中でしか使えません。また、break に当たるブロックはありません。\n繰り返しは「〜まで繰り返す」の条件で止めてください（例: until x > 3 ... end）。',
     'gui.smalruby3.prismError.invalidNext':
@@ -2206,7 +2280,9 @@ export default {
     'gui.smalruby3.blockDisplayModal.operator_mod': '(　) を (　) で割った余り',
     'gui.smalruby3.blockDisplayModal.operator_round': '(　) を四捨五入',
     'gui.smalruby3.blockDisplayModal.operator_mathop': '(　) の [絶対値▼]',
-    'gui.extensionLibrary.showAllExtensions': 'すべての拡張機能を表示',
+    // 折り返しの目印（\u200B）は extension-library.css の .title と .show-all-extensions-text が使う。見出しは上流の訳に足したもの
+    'gui.extensionLibrary.chooseAnExtension': '拡張機能を\u200B選ぶ',
+    'gui.extensionLibrary.showAllExtensions': 'すべての\u200B拡張機能を表示',
 
     // MicroBit More - Tilt gesture labels (override to match microbit extension)
     'mbitMore.gesturesMenu.tiltUp': '上に傾いた',
@@ -3166,7 +3242,6 @@ export default {
     'gui.rubyToolbar.commandList': '命令一覧',
     'gui.rubyToolbar.commandListTitle': 'エディタの左に命令の一覧を出す',
     'gui.commandList.title': '命令一覧',
-    'gui.commandList.close': '命令一覧を閉じる',
     'gui.commandList.search': '命令を探す（例: くりかえす、表示）',
     'gui.commandList.empty': '合う命令がありません。ほかのことばで探してください。',
     'gui.commandList.statement': '文',

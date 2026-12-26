@@ -404,6 +404,7 @@ Follow TDD (Test-Driven Development) approach:
   - 加えて lint を通す。lint は変えたファイルだけ（`bin/lint-changed`）。ルートの `npm run lint`（全体）は流さない。
 - **テストの全体実行は、PR を作って CI で行う。** ローカルで直接関係するテストと lint が通ったら、早めに push して PR を作る。広い範囲の退行は CI の結果で確かめる。
 - **ディレクトリ全体をまとめて流さない。** 例: `test/unit/lib/ruby-to-blocks-converter/`、`test/unit/lib/ruby-roundtrip/`。`npm test`、`npm run test:unit`、`npm run test:integration` もローカルでは流さない。
+- **develop を取りこむ（コンフリクトを解く）ときは、手元でテストと lint を流さない。** CI に任せる（`.claude/rules/parallel-work.md` の「develop を取りこむとき」）。
 - **例外**: 全体を流してその結果を得なければ先へ進めないときだけ、ローカルで全体を流してよい。そのときは、なぜ全体が必要かを PR 本文か報告に書く。
   - 例: CI で落ちたテストを手元で再現しないと原因が分からない。
   - 例: テストの仕組みそのもの（jest の設定、テストのヘルパー）を変えた。
