@@ -403,7 +403,8 @@ test('学びの見直し（#4488）: Issue を作ってページを作らせ、�
         addIssue: async () => 'ITEM',
         applyIntents: async (_c, itemId, intents) => { did.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`).join(',')]); },
         postIssueComment: async (_r, n, body) => { did.push(['comment', n, body.split('\n')[0]]); },
-        editLabels: async (_r, n, _t, diff) => { did.push(['labels', n, diff.add.join(',')]); },
+        editLabels: async (_r, n, t, diff) => { did.push(['labels', n, diff.add.join(','), t]); },
+        listIssueComments: async () => [],
         getIssueMeta: async () => ({ state: issueState }),
         closeIssue: async (_r, n) => { did.push(['close', n]); },
     };
@@ -441,12 +442,55 @@ test('学びの見直し（#4488）: Issue を作ってページを作らせ、�
     assert.match(work, /合意した文/);
     assert.match(work, /Closes #501/);
     assert.equal(LT.learningsResponse(cfg, state).action.action, 'merge');
+    // PR ができたら、address-review が 🙋 を外したときに動ける形（Review・🙋）に渡す（#5055）
+    assert.deepEqual(did.slice(-4), [
+        ['labels', 501, '🙋 HITL', 'issue'], ['labels', 88, '🙋 HITL', 'pr'],
+        ['comment', 88, '<!-- autopilot-learnings-reason-request issue=501 -->'], // 渡し忘れの学び（b）の理由を頼む
+        ['intents', 'ITEM', 'Status=Review,AI Status=null'],
+    ]);
+    const rm = calls.filter((c) => c[0] === 'autopilot-worktree' && c[1] === 'remove');
+    assert.deepEqual(rm, [['autopilot-worktree', 'remove', LT.readPrRecord(root).key]], 'address-review が同じブランチを取り出せるよう、PR を作った worktree を片づける（ブランチは残す）');
 
     // マージで、捨てた学びも含めて片づける
     deps.project = { readToken: async () => 'r', getPrMergeStatus: async () => ({ state: 'closed', merged: true }) };
     await LT.checkLearningsPr(cfg, state, log, deps);
     assert.equal(LT.listLearnings(root).length, 0);
     assert.equal(LT.readReviewRecord(root), null);
+});
+
+test('学びの PR の引き渡し（#5055）: 頼みは 1 回だけ。途中で失敗したら、PR を確かめるときに続きをする', async () => {
+    const { root, cfg, deps } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {} });
+    LT.addLearning(root, { kind: 'intent', areas: ['autopilot'], text: 'A' }, cfg.now(), 'a');
+    const id = LT.listLearnings(root)[0].id;
+    const review = { issue: 7, ids: [id], key: 'learnings-review-7', stage: 'pr', round: 1, url: 'https://claude.ai/artifact/a',
+        agreed: [], rejected: [{ row: 'L1', learningId: id, answer: 'drop', text: 'A', note: '', gap: '' }] };
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-learnings/.review.json'), JSON.stringify(review));
+    const comments = [];
+    const intents = [];
+    let broken = true;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'r', getIssueMeta: async () => ({ state: 'OPEN' }),
+        editLabels: async () => {}, addIssue: async () => 'ITEM',
+        listIssueComments: async () => comments,
+        postIssueComment: async (_r, n, body) => { comments.push({ id: 1, body, user: BOT }); },
+        applyIntents: async (_c, _i, list) => { if (broken) throw new Error('boom'); intents.push(list.map((x) => x.value)); },
+    };
+    deps.result = { issue: 0, phase: 'learnings', signal: 'done', summary: 's', hitl: false, pr: 90 };
+    const state = {};
+    await LT.continueLearningsReview(cfg, state, log, deps);
+    assert.equal(LT.readPrRecord(root).number, 90, '引き渡しに失敗しても、作った PR は覚えておく');
+    assert.equal(LT.readPrRecord(root).handedOff, false);
+    assert.match(LT.learningsResponse(cfg, state).error, /boom/);
+    assert.equal(comments.length, 1);
+    broken = false;
+    deps.project = { readToken: async () => 'r', getPrMergeStatus: async () => ({ state: 'open', merged: false, base: 'develop', files: ['docs/adr/0014-x.ja.md'], checkRuns: [] }) };
+    await LT.checkLearningsPr(cfg, state, log, deps);
+    assert.deepEqual(intents, [['Review', null]]);
+    assert.equal(comments.length, 1, '理由は 2 回頼まない');
+    assert.equal(LT.readPrRecord(root).handedOff, true);
+    await LT.checkLearningsPr(cfg, state, log, deps);
+    assert.equal(intents.length, 1, '渡し終えたら、確かめるだけで何も書かない');
 });
 
 test('学びの見直し: 人間が Issue を閉じていたら記録を消し、学びは残す', async () => {

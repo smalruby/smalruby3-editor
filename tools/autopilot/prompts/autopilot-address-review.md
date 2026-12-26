@@ -31,6 +31,10 @@ Request changes か、モニターの「AI に直してもらう」に書いて�
 Bot は自分の PR に Request changes を出せないので、レビューではなくコメントになっている。これは
 **人間の Request changes と同じ「指示」**として扱う。目印の無いふつうのコメントは、これまでどおり指示ではない。
 
+**学びの PR の理由の答え**（#5055）: 学びの見直しから作った PR では、daemon が変えた・捨てた理由を頼むコメント
+（先頭が `<!-- autopilot-learnings-reason-request`）を書く。それより後の人間のコメントは、理由の答えとして手順 2A で扱う。
+この PR だけの例外で、答えとして使うのは**理由だけ**（学びの文や決めたことを変える頼みには、これまでどおり Request changes が要る）。
+
 
 ## EPIC の流れ（`AUTOPILOT_EPIC_FLOW=1` のとき）
 
@@ -225,7 +229,7 @@ console.log(JSON.stringify({
 モニターの指示コメントだけ（上の 2 つの関数が選ぶ）。行コメントは手順 1 の `tmp/trusted-pr-review-comments-*.json`
 （`reviewId` が選んだレビューの ID のもの）から読む。
 
-**どちらも 1 件も無ければ何もしない**: 「🙋 が外れましたが、まだ対応していない Request changes もモニターの指示も
+**手順 2 と 2A のどれも 1 件も無ければ何もしない**: 「🙋 が外れましたが、まだ対応していない Request changes もモニターの指示も
 無いので何もしていません。直してほしいことはモニターの「AI に直してもらう」に書くか、Request changes で指定してから
 🙋 を外してください」と PR に 1 行コメントして、出口 (b) で終える（マーカーは付けない・コードに触らない）。
 
@@ -290,6 +294,27 @@ ID の表記ゆれ（`Q1` / `q1` / `Question1`、`M1` / `Must1`、`FYI1` / `F1`�
 | **質問** | bot で**返信**する。コードを変える必要があれば変える |
 | **判断がつかない**（意図が曖昧・複数解釈・URL がまとめコメント全体を指していて、どの指摘か分からない） | **人間に質問**（後述 HITL） |
 
+### 2A. 学びの PR の理由の答えを ADR に書き足す（#5055）
+
+```bash
+node -e '
+const fs = require("fs");
+const { selectLearningReasonAnswers } = require("./tools/autopilot/src/learnings.js");
+const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+console.log(JSON.stringify(selectLearningReasonAnswers(read(process.argv[1]), read(process.argv[2])).map((c) => ({ id: c.id, body: c.body })), null, 2));
+' tmp/pr-comments-$AUTOPILOT_ISSUE.json tmp/pr-permissions-$AUTOPILOT_ISSUE.json
+```
+
+- 空なら何もしない（理由の頼みの無いふつうの PR では、いつも空）。
+- 選ばれたコメントごとに、どの学び（L1…・G1）の理由かを読み、PR が足した `docs/adr/*-learnings-review-*.ja.md` のその学びの「理由」を、
+  人間の答えに書きかえる（「理由は聞いていない」「AI の推測」を置きかえる）。言い回しは短くしてよいが、**書いていない理由を足さない**。
+  秘密・個人の名前（login を含む）・本番のデータは書かない。変えるのは ADR だけで、学びの文は変えない。
+- 答えの無い学びは「理由は聞いていない」のまま残す。もう一度頼まない。
+- 理由でないコメント（あいさつ・別の頼み）は ADR に書かず、まとめコメントで扱いを 1 行書く（別の頼みなら、Request changes か
+  モニターの「AI に直してもらう」に書くよう添える）。
+- 扱ったコメントの ID は、理由でなかったものも、手順 3 のまとめコメントの `handled-instructions` に入れる（二重に書き足さないため）。
+- 理由を書き足しただけのときも出口 (a)。理由でないコメントしか無く、ほかの指示も無ければ、まとめコメント（マーカー付き）だけを書いて出口 (b)。`learningDrafts` には入れない（学びはもう見直してある）。
+
 ### 2B. 止まった作業を再開する（`AUTOPILOT_STATUS` が Blocked）
 
 Issue と PR の Blocked コメント（理由）と、その後の人間のコメントを読み（PR は手順 1 の `tmp/trusted-pr-*.json`、
@@ -297,7 +322,7 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ファイルに書いてから `author-permissions --filter` で選んだものだけ）、原因が取り除かれていれば
 止まった作業を続ける。まだ対応していない Request changes やモニターの指示コメントがあれば、それも手順 2 と同じ方法で
 選んで対応し、まとめコメントのマーカーにその ID を残す（Blocked の行でもモニターの「AI に直してもらう」から
-指示が来るため）。原因が残っていれば
+指示が来るため）。学びの PR の理由の答えも、手順 2A と同じ方法で選んで ADR に書き足す。原因が残っていれば
 何が要るかをコメントして出口 (c) で人間に返す。
 
 ### 3. 対応する

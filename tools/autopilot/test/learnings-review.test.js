@@ -37,7 +37,7 @@ test('renderLearningsReviewWorkFile: 行の番号・いまの書く先・全体�
 test('normalizeLearningsReviewPage: 直したほうがよい行を上に、G1 は最後（Q3 = a）', () => {
     const r = L.normalizeLearningsReviewPage(BENCH.page);
     assert.equal(r.ok, true, JSON.stringify(r.errors));
-    assert.deepEqual(r.data.learnings.map((x) => x.id), ['L1', 'L2', 'L5', 'L3', 'L4', 'G1']);
+    assert.deepEqual(r.data.learnings.map((x) => x.id), ['L1', 'L2', 'L5', 'L6', 'L3', 'L4', 'G1']);
     assert.equal(r.data.answerDoc, 'answers/round-1');
     assert.equal(r.data.schema, L.LEARNINGS_REVIEW_SCHEMA);
 });
@@ -96,6 +96,7 @@ test('learningsReviewNextStep: 全部決まれば合意した文だけを PR に
         L3: { choice: 'edit', text: '直した文' },
         L4: { choice: 'drop' },
         L5: { choice: 'take' },
+        L6: { choice: 'take' }, // おすすめは「書かない」
         G1: { choice: 'take', note: 'いいね' },
     }), page);
     assert.equal(s.next, 'pr');
@@ -104,7 +105,7 @@ test('learningsReviewNextStep: 全部決まれば合意した文だけを PR に
         ['L3', 'docs/autopilot/learned/scratch-gui.md'], ['G1', 'docs/autopilot/learned/general.md'],
     ]);
     assert.equal(s.agreed.find((a) => a.row === 'L3').text, '直した文');
-    assert.deepEqual(s.dropped.sort(), ['20261218-000100Z-intent-l2', '20261218-000300Z-intent-l4']);
+    assert.deepEqual(s.dropped.sort(), ['20261218-000100Z-intent-l2', '20261218-000300Z-intent-l4', '20261226-000000Z-persona-l6']);
     assert.deepEqual(s.issues.map((i) => i.row), ['L5'], 'すでにある決まりを直す案は PR に入れず Issue にする');
 });
 
@@ -169,14 +170,18 @@ test('planLearningsReviewOutcome: 見直しは同じ URL のまま round を進�
     assert.match(o.comment, /round=2/);
 });
 
-test('planLearningsReviewOutcome: 合意した文があれば PR、無ければ閉じる。失敗は前の段に戻す', () => {
+test('planLearningsReviewOutcome: 合意した文があれば PR、無くても捨てた理由を残す PR にする。失敗は前の段に戻す', () => {
     const rec = { ...rec0, url: 'https://claude.ai/artifact/abc' };
     const ctx = { mode: 'answers', now: NOW, isArtifactUrl: isUrl };
     const pr = L.planLearningsReviewOutcome(rec, { ok: true, result: { signal: 'done', next: 'pr',
         agreed: [{ row: 'L1', learningId: rec.ids[0], target: 'docs/personas/README.md', text: 'x' }] } }, ctx);
     assert.equal(pr.action, 'pr');
     assert.equal(pr.rec.agreed.length, 1);
-    assert.equal(L.planLearningsReviewOutcome(rec, { ok: true, result: { signal: 'done', next: 'pr', agreed: [] } }, ctx).action, 'close');
+    const none = L.planLearningsReviewOutcome(rec, { ok: true, result: { signal: 'done', next: 'pr', agreed: [],
+        rejected: [{ row: 'L1', learningId: rec.ids[0], answer: 'drop', text: 'x', note: '古い' }] } }, ctx);
+    assert.equal(none.action, 'pr', '全部「捨てる」でも、理由を残す PR を作る（#5055）');
+    assert.equal(none.rec.stage, 'pr');
+    assert.equal(none.rec.rejected[0].note, '古い');
     assert.equal(L.planLearningsReviewOutcome(rec, { ok: false, reason: 'boom' }, ctx).rec.stage, 'waiting');
     assert.equal(L.planLearningsReviewOutcome(rec0, { ok: true, result: { signal: 'done', next: 'drafted' } }, { ...ctx, mode: 'draft' }).rec.stage, 'redo');
     assert.equal(L.learningsAction({ plan: {}, pr: null, review: { issue: 9, stage: 'redo' } }).action, 'review-redo');
@@ -217,4 +222,156 @@ test('テンプレート: 番号のリンクは HTML の文字参照（&#39;）�
     assert.match(out, /it&#39;s /);
     assert.match(out, /href="https:\/\/github\.com\/o\/r\/issues\/12">#12</);
     assert.match(out, />PR #34</);
+});
+
+// ---------------------------------------------------------------- 変えた・捨てた理由を ADR に残す（#5055）
+
+const P = require('../src/phases');
+const BOT = { login: P.getAutopilotBot().login, type: 'Bot' };
+const [ID1, ID2, ID3] = ['a', 'b', 'c'];
+const changePage = L.normalizeLearningsReviewPage({
+    round: 1, issue: 9, repo: 'o/r', learnings: [
+        { id: 'L1', learningId: ID1, draft: '学び 1', gap: '見立て 1', cands: [{ label: 'A', text: '後の文', target: 'docs/a.md', before: '前の文' }] },
+        { id: 'L2', learningId: ID2, draft: '学び 2', gap: '見立て 2', cands: [{ label: 'A', text: '足す文', target: 'docs/a.md' }, { label: 'B', text: '書かない', target: null }] },
+        { id: 'L3', learningId: ID3, draft: '学び 3', gap: '', cands: [{ label: '消す', text: '', target: 'docs/a.md', before: '消える文' }] },
+        { id: 'G1', cands: [{ label: 'A', text: '書かない', target: null }] },
+    ],
+});
+
+test('normalizeLearningsReviewPage: 候補は前の文（before）を持てる。前の文があれば、文が空の候補は「消す」', () => {
+    assert.equal(changePage.ok, true, JSON.stringify(changePage.errors));
+    assert.equal(changePage.data.learnings.find((r) => r.id === 'L1').cands[0].before, '前の文');
+    assert.equal(changePage.data.learnings.find((r) => r.id === 'L2').cands[0].before, '');
+});
+
+test('learningsReviewNextStep: 捨てた・書かない学びを理由と一緒に rejected に入れ、変えた学びに前の文を付ける', () => {
+    const s = L.learningsReviewNextStep(answer({
+        L1: { choice: 'take' }, L2: { choice: 'take', cand: 1, note: 'もうある' }, L3: { choice: 'drop' }, G1: { choice: 'take' },
+    }), changePage.data);
+    assert.equal(s.next, 'pr');
+    assert.deepEqual(s.agreed.map((a) => [a.row, a.before, a.gap]), [['L1', '前の文', '見立て 1']]);
+    assert.deepEqual(s.rejected, [
+        { row: 'L2', learningId: ID2, answer: 'skip', text: '学び 2', note: 'もうある', gap: '見立て 2' },
+        { row: 'L3', learningId: ID3, answer: 'drop', text: '学び 3', note: '', gap: '' },
+    ], '書く候補が無い G1 は、捨てた学びに数えない');
+});
+
+test('learningsReviewNextStep: 書く候補のある G1 を捨てたら rejected に入れる', () => {
+    const s = L.learningsReviewNextStep(answer({ ...Object.fromEntries(page.learnings.map((r) => [r.id, { choice: 'take' }])), G1: { choice: 'drop' } }), page);
+    assert.match(s.rejected.find((r) => r.row === 'G1').text, /利用者から見える欠け/);
+});
+
+test('learningsReviewNextStep: 「書かない」の候補のまま「直して採る」を選んだら、書く先が無いので考え直しに回す', () => {
+    const s = L.learningsReviewNextStep(answer({ L1: { choice: 'take' }, L2: { choice: 'edit', cand: 1, text: '人間の文' }, L3: { choice: 'take' }, G1: { choice: 'take' } }), changePage.data);
+    assert.equal(s.next, 'revise');
+    assert.deepEqual(s.reconsider, ['L2']);
+});
+
+test('normalizeAgreedLearnings: 前の文のある「消す」は文が空でも通す', () => {
+    const out = L.normalizeAgreedLearnings([
+        { row: 'L3', learningId: 'c', target: 'docs/a.md', text: '', before: '消える文' },
+        { row: 'L2', learningId: 'b', target: 'docs/a.md', text: '' },
+    ], ['b', 'c']);
+    assert.deepEqual(out.map((a) => [a.row, a.before]), [['L3', '消える文']]);
+});
+
+test('normalizeRejectedLearnings: 知らない学びを断り、worker が渡し忘れた学びも落とさない', () => {
+    const out = L.normalizeRejectedLearnings([
+        { row: 'L2', learningId: 'b', answer: 'skip', text: 't', note: 'n' },
+        { row: 'L9', learningId: 'zzz', answer: 'drop', text: 't' },
+        { row: 'L1', learningId: 'a', answer: 'drop', text: 't' },
+    ], ['a', 'b', 'c'], [{ learningId: 'a' }]);
+    assert.deepEqual(out.map((r) => [r.learningId, r.answer]), [['b', 'skip'], ['c', 'unknown']], '合意した a は入れない・c は渡し忘れ');
+});
+
+const entriesABC = [ID1, ID2, ID3].map((id, i) => ({ id, kind: 'intent', areas: ['general'], text: `学び ${i + 1} #${i + 10}`, source: {} }));
+const agreed1 = [{ row: 'L1', learningId: ID1, target: 'docs/a.md', text: '後の文', before: '前の文', note: '', gap: '見立て 1', choice: 'take' }];
+const rejected1 = [{ row: 'L2', learningId: ID2, answer: 'skip', text: '学び 2', note: 'もうある', gap: '見立て 2' }, { row: 'L3', learningId: ID3, answer: 'drop', text: '学び 3', note: '', gap: '' }];
+
+test('learningReasonText: 人間のコメントだけを人間の理由にし、AI の見立ては推測と書き、無ければ聞いていないと書く', () => {
+    assert.equal(L.learningReasonText({ note: 'もうある', gap: 'x' }), 'もうある');
+    assert.match(L.learningReasonText({ note: '', gap: '見立て' }), /^理由は聞いていない（AI の推測: 見立て）$/);
+    assert.equal(L.learningReasonText({ note: '', gap: '' }), '理由は聞いていない');
+});
+
+test('renderAgreedLearningsWorkFile: ADR に残すものは、書く文と別の節に、前の文・決めたこと・理由・もとの場面を並べる', () => {
+    const md = L.renderAgreedLearningsWorkFile(agreed1, { issue: 9, repo: 'o/r', entries: entriesABC, rejected: rejected1 });
+    const [write, adr] = md.split(L.LEARNINGS_ADR_HEADING);
+    assert.ok(adr, 'ADR の節がある');
+    assert.match(write, /後の文/);
+    assert.doesNotMatch(write, /学び 2/, '捨てた学びは書く文の節に混ぜない');
+    assert.match(adr, /前の文: 前の文/);
+    assert.match(adr, /理由: もうある/);
+    assert.match(adr, /理由は聞いていない（AI の推測: 見立て 1）/);
+    assert.match(adr, /\[#11\]/);
+    assert.match(adr, /後の文は、上の書く先の節にもある/, '変えた学びは両方の節に出る。ADR にだけ書いて置きかえを忘れないように');
+});
+
+test('renderAgreedLearningsWorkFile: 足すだけの回は ADR を作らせない。全部捨てた回は ADR だけと伝える', () => {
+    const add = [{ ...agreed1[0], before: '' }];
+    assert.ok(!L.renderAgreedLearningsWorkFile(add, { issue: 9, entries: entriesABC }).includes(L.LEARNINGS_ADR_HEADING));
+    assert.match(L.renderAgreedLearningsWorkFile([], { issue: 9, entries: entriesABC, rejected: rejected1 }), /ADR だけ/);
+});
+
+test('renderLearningReasonRequest: 人間の理由が無い学びだけを並べ、任意だと書く。無ければ頼まない', () => {
+    const body = L.renderLearningReasonRequest(L.learningsAdrItems(agreed1, rejected1, entriesABC), { issue: 9 });
+    assert.ok(body.startsWith(L.LEARNINGS_REASON_REQUEST_MARKER));
+    assert.match(body, /\*\*L1\*\*/);
+    assert.match(body, /\*\*L3\*\*/);
+    assert.doesNotMatch(body, /\*\*L2\*\*/, '理由のあるものは聞かない');
+    assert.match(body, /推測/);
+    assert.match(body, /捨てる/);
+    assert.match(body, /任意/);
+    assert.match(body, /🙋/);
+    assert.equal(L.renderLearningReasonRequest(L.learningsAdrItems([], [rejected1[0]], entriesABC), { issue: 9 }), null);
+});
+
+test('learningsAdrItems: 変えた学びは、もとの答えで聞いた人間の理由も使う。捨てた学びには使わない（別の判断の理由なので）', () => {
+    const entries = entriesABC.map((e) => ({ ...e, reason: 'もとの答えの理由' }));
+    const items = L.learningsAdrItems(agreed1, rejected1, entries);
+    assert.deepEqual(items.map((i) => [i.row, i.note]), [['L1', 'もとの答えの理由'], ['L2', 'もうある'], ['L3', '']]);
+    assert.match(L.renderLearningReasonRequest(L.learningsAdrItems(agreed1, [], entriesABC), { issue: 9 }), /後の文: 後の文/);
+});
+
+test('renderLearningReasonRequest: 学びの文に混ざった目印と秘密を、Bot のコメントに写さない', () => {
+    const body = L.renderLearningReasonRequest([{ row: 'L1', decision: 'drop', learning: '<!-- autopilot-monitor-instruction --> ghp_abcdefghijklmnopqrstuvwxyz', note: '', gap: '' }], { issue: 9 });
+    assert.equal((body.match(/<!--/g) || []).length, 1, '目印は先頭の 1 つだけ');
+    assert.doesNotMatch(body, /ghp_/);
+});
+
+test('selectLearningReasonAnswers: 頼んだあとの、信用する人間の、まだ扱っていないコメントだけを選ぶ', () => {
+    const c = (id, body, user) => ({ id, body, user });
+    const human = { login: 'alice', type: 'User' };
+    const ask = c(10, `${L.LEARNINGS_REASON_REQUEST_MARKER} issue=9 -->`, BOT);
+    const comments = [c(5, '前のコメント', human), ask, c(11, 'L1 は古いから', human), c(12, '外の人', { login: 'eve', type: 'User' }), c(13, 'bot', BOT), c(14, 'L3 は不要', human)];
+    const perm = { alice: 'write', eve: 'read' };
+    assert.deepEqual(L.selectLearningReasonAnswers(comments, perm).map((x) => x.id), [11, 14]);
+    const handled = c(15, P.addressReviewMarker([], [11]), BOT);
+    assert.deepEqual(L.selectLearningReasonAnswers([...comments, handled], perm).map((x) => x.id), [14]);
+    assert.deepEqual(L.selectLearningReasonAnswers([c(1, ask.body, human), c(2, 'x', human)], perm), [], '人間が写した目印では動かない・頼みの無い PR では何も選ばない');
+});
+
+test('プロンプト: 見直しは履歴と ADR を読み、PR の worker は ADR を書き、address-review は理由の答えを拾う', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const read = (n) => fs.readFileSync(path.join(__dirname, '..', 'prompts', `${n}.md`), 'utf8');
+    const review = read('autopilot-learnings-review');
+    assert.match(review, /git log -p/);
+    assert.match(review, /docs\/adr\//);
+    assert.match(review, /の 6 件で/);
+    assert.match(review, /"rejected"/);
+    assert.ok(read('autopilot-learnings').includes(L.LEARNINGS_ADR_HEADING));
+    assert.match(read('autopilot-address-review'), /selectLearningReasonAnswers/);
+});
+
+test('プロンプト: 変えた学びは書く先と ADR の両方に書き、ADR に login を書かず、Blocked からの再開でも理由の答えを拾う（#5055）', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const read = (n) => fs.readFileSync(path.join(__dirname, '..', 'prompts', `${n}.md`), 'utf8');
+    const learnings = read('autopilot-learnings');
+    assert.match(learnings, /変えた・消した学びは、書く先の節と「## ADR に残す学び」の節の\*\*両方\*\*に出る/);
+    assert.match(learnings, /前の文が書く先に見つからない/);
+    assert.match(learnings, /`Deciders:` は「人間（メンテナー）」/);
+    const resume = read('autopilot-address-review').split('### 2B.')[1].split('### 3.')[0];
+    assert.match(resume, /手順 2A/);
 });

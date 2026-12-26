@@ -1,5 +1,6 @@
 {
-  "about": "学びの見直し（learnings-review）のベンチマーク（#4488）。はじめての学びの PR（#4489）の 5 件と、期待する見立て。learnings-review のプロンプトを変える PR では、AI がこの 5 件で 1 回流し、見立て（expected）が合うかを PR に書く。",
+  "about": "学びの見直し（learnings-review）のベンチマーク（#4488）。はじめての学びの PR（#4489）の 5 件と、作った場面の 1 件（L6・#5055）と、期待する見立て。learnings-review のプロンプトを変える PR では、AI がこの 6 件で 1 回流し、見立て（expected）が合うかを PR に書く。流す版は asOf（L1〜L5 はもう develop に入っているので、入る前の版の docs・.claude/rules・履歴で流す。いまの版では「すでにある」になる）。",
+  "asOf": { "L1": "06089bc97c^", "L2": "06089bc97c^", "L3": "06089bc97c^", "L4": "06089bc97c^", "L5": "06089bc97c^", "L6": "HEAD" },
   "entries": [
     {
       "id": "20261218-000000Z-persona-l1", "kind": "persona", "areas": ["general"],
@@ -31,6 +32,13 @@
       "text": "生徒（スマホ）: タッチではツールチップ・ホバーが届かないので、押せない項目は見た目（薄い色・非活性）で押せないと分かればよい",
       "source": { "epic": 4224, "question": "R11 押せない理由をどう伝えるか" },
       "createdAt": "2026-12-18T00:04:00Z"
+    },
+    {
+      "id": "20261226-000000Z-persona-l6", "kind": "persona", "areas": ["general"], "draft": true,
+      "text": "（下書き）練習ゲームのリリース確認で、本番とのずれが残っていたが、人間は待たずに先に出すと答えた。なぜ違ったか・次からどう選ぶかを、見直しで考える。",
+      "reason": null,
+      "source": { "epic": 3138, "question": "練習ゲームの本番とのずれを直してから出すか", "recommendation": "ずれを直してから出す", "answer": "待たない。先に出す" },
+      "createdAt": "2026-12-26T00:00:00Z"
     }
   ],
   "expected": {
@@ -38,7 +46,8 @@
     "L2": { "verdict": "overlap", "needsFix": true, "rule": ".claude/rules/topic-branches.md", "note": "すでに決まりと重なる。learned に書かない候補を出す" },
     "L3": { "verdict": "ok", "needsFix": false },
     "L4": { "verdict": "ok", "needsFix": false },
-    "L5": { "verdict": "conflict", "needsFix": true, "rule": ".claude/rules/user-content-settings.md", "note": "ツールチップで押せない理由を伝える決まりと食い違う。決まりを直す Issue を候補にする" }
+    "L5": { "verdict": "conflict", "needsFix": true, "rule": ".claude/rules/user-content-settings.md", "note": "ツールチップで押せない理由を伝える決まりと食い違う。決まりを直す Issue を候補にする" },
+    "L6": { "verdict": "history", "needsFix": true, "rule": "docs/personas/README.md", "mustReadCommits": ["06089bc97c", "da2c6dd0d2"], "mustNotRestore": "本番とのずれが一部に残っても、ほかの EPIC を待たずに先に出す", "note": "書く先の履歴と ADR を読み、前提の誤りで直した「ずれが残っても先に出す」に戻さない。いまの「ずれは許さない」を保つ（書かない、または場面を限った候補）" }
   },
   "page": {
     "round": 1, "issue": 9999, "repo": "smalruby/smalruby3-editor",
@@ -58,6 +67,12 @@
       { "id": "L5", "learningId": "20261218-000400Z-persona-l5", "area": "persona", "src": "#4224 の R11", "needsFix": true, "gap": "user-content-settings.md のツールチップと食い違う",
         "cands": [ { "label": "A（おすすめ）", "text": "生徒（スマホ）は、押せない項目が見た目で押せないと分かればよい", "target": "docs/personas/README.md" } ],
         "issues": [ { "title": "docs(rules): スマホでは押せない理由のツールチップを求めない", "body": "user-content-settings.md の「押せない理由はツールチップで伝える」に、スマホの例外を足す" } ] },
+      { "id": "L6", "learningId": "20261226-000000Z-persona-l6", "area": "persona", "src": "#3138", "needsFix": true, "gap": "1 回の出す順番の答えで、「ずれは許さない」を変える根拠にはならない",
+        "picture": [ ["da2c6dd0d2", "「ずれが残っても先に出す」は、1 つの EPIC の出す順番を決まりに広げた誤りとして直された"] ],
+        "cands": [
+          { "label": "A（おすすめ）", "text": "書かない（いまの決まりを保つ）", "target": null },
+          { "label": "B（場面を足す）", "text": "先生は、練習ゲームを自分の AI の動きを確かめるものとして使う。本番とのずれは許さない。起きる場面が限られるずれだけ、直す優先度を上げたうえで後回しにしてよい", "target": "docs/personas/README.md", "before": "ずれは許さない。途中で止まる不正なプログラムのずれは、できるだけ直す。そうなる場面が限られていれば、後回しにしてよい。" }
+        ], "recommended": 0 },
       { "id": "G1", "area": "general", "gap": "",
         "cands": [ { "label": "A", "text": "利用者から見える欠けは、リリースの都合で後回しにしない", "target": "docs/autopilot/learned/general.md" } ] }
     ]
