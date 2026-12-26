@@ -304,6 +304,7 @@ test('renderAgreedLearningsWorkFile: ADR に残すものは、書く文と別の
     assert.match(adr, /理由: もうある/);
     assert.match(adr, /理由は聞いていない（AI の推測: 見立て 1）/);
     assert.match(adr, /\[#11\]/);
+    assert.match(adr, /後の文は、上の書く先の節にもある/, '変えた学びは両方の節に出る。ADR にだけ書いて置きかえを忘れないように');
 });
 
 test('renderAgreedLearningsWorkFile: 足すだけの回は ADR を作らせない。全部捨てた回は ADR だけと伝える', () => {
@@ -361,4 +362,16 @@ test('プロンプト: 見直しは履歴と ADR を読み、PR の worker は A
     assert.match(review, /"rejected"/);
     assert.ok(read('autopilot-learnings').includes(L.LEARNINGS_ADR_HEADING));
     assert.match(read('autopilot-address-review'), /selectLearningReasonAnswers/);
+});
+
+test('プロンプト: 変えた学びは書く先と ADR の両方に書き、ADR に login を書かず、Blocked からの再開でも理由の答えを拾う（#5055）', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const read = (n) => fs.readFileSync(path.join(__dirname, '..', 'prompts', `${n}.md`), 'utf8');
+    const learnings = read('autopilot-learnings');
+    assert.match(learnings, /変えた・消した学びは、書く先の節と「## ADR に残す学び」の節の\*\*両方\*\*に出る/);
+    assert.match(learnings, /前の文が書く先に見つからない/);
+    assert.match(learnings, /`Deciders:` は「人間（メンテナー）」/);
+    const resume = read('autopilot-address-review').split('### 2B.')[1].split('### 3.')[0];
+    assert.match(resume, /手順 2A/);
 });

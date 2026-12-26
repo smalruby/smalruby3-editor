@@ -981,7 +981,7 @@ function publicSnippet(s) {
 function renderLearningsAdrSection(items, ctx) {
     if (!items.length) return [];
     const lines = [LEARNINGS_ADR_HEADING, '',
-        `ここは書く先に書かない。\`docs/adr/NNNN-learnings-review-${ctx.issue}.ja.md\` の 1 つにまとめる（手順は autopilot-learnings.md）。`, ''];
+        `ここは理由の記録で、書く先には写さない（変えた学びの後の文は、上の書く先の節にもある。そちらは書く先に書く）。\`docs/adr/NNNN-learnings-review-${ctx.issue}.ja.md\` の 1 つにまとめる（手順は autopilot-learnings.md）。`, ''];
     for (const i of items) {
         lines.push(`### ${i.row}`, '', `- 学び: ${publicSnippet(i.learning)}`, `- 決めたこと: ${LEARNING_DECISION_LABELS[i.decision]}`);
         if (i.target) lines.push(`- 書く先: \`${i.target}\``, `- 前の文: ${publicSnippet(i.before)}`);

@@ -313,7 +313,7 @@ console.log(JSON.stringify(selectLearningReasonAnswers(read(process.argv[1]), re
 - 理由でないコメント（あいさつ・別の頼み）は ADR に書かず、まとめコメントで扱いを 1 行書く（別の頼みなら、Request changes か
   モニターの「AI に直してもらう」に書くよう添える）。
 - 扱ったコメントの ID は、理由でなかったものも、手順 3 のまとめコメントの `handled-instructions` に入れる（二重に書き足さないため）。
-- 理由を書き足しただけのときも出口 (a)。`learningDrafts` には入れない（学びはもう見直してある）。
+- 理由を書き足しただけのときも出口 (a)。理由でないコメントしか無く、ほかの指示も無ければ、まとめコメント（マーカー付き）だけを書いて出口 (b)。`learningDrafts` には入れない（学びはもう見直してある）。
 
 ### 2B. 止まった作業を再開する（`AUTOPILOT_STATUS` が Blocked）
 
@@ -322,7 +322,7 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 ファイルに書いてから `author-permissions --filter` で選んだものだけ）、原因が取り除かれていれば
 止まった作業を続ける。まだ対応していない Request changes やモニターの指示コメントがあれば、それも手順 2 と同じ方法で
 選んで対応し、まとめコメントのマーカーにその ID を残す（Blocked の行でもモニターの「AI に直してもらう」から
-指示が来るため）。原因が残っていれば
+指示が来るため）。学びの PR の理由の答えも、手順 2A と同じ方法で選んで ADR に書き足す。原因が残っていれば
 何が要るかをコメントして出口 (c) で人間に返す。
 
 ### 3. 対応する
