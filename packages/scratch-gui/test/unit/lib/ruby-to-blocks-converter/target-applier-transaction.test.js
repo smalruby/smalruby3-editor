@@ -1,3 +1,4 @@
+import VM from '@smalruby/scratch-vm';
 import Blocks from '@smalruby/scratch-vm/src/engine/blocks';
 import Variable from '@smalruby/scratch-vm/src/engine/variable';
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
@@ -184,5 +185,71 @@ describe('RubyToBlocksConverter/TargetApplier transaction (issue #710)', () => {
         expect(Object.keys(target.blocks._blocks).sort()).toEqual([...OLD_BLOCK_IDS].sort());
         expect(target.blocks.getScripts()).toEqual(['oldhat']);
         expect(target.comments.oldcomment).toBeDefined();
+    });
+
+    // Issue #5179: the VM remembers the scripts it glowed in the last frame. When the blocks are made
+    // again while a script runs, the glow of a deleted block was turned off in the workspace that does
+    // not have it any more: the error stopped the update of the glows, and came back every frame.
+    describe('the glow of a running script', () => {
+        let runtime;
+        let glowErrors;
+
+        // As `ScratchBlocks.glowStack`: a block the workspace does not have cannot be glowed.
+        const glowInWorkspace = ({ id }) => {
+            if (!target.blocks.getBlock(id)) {
+                glowErrors.push(id);
+                throw new Error('Tried to glow block that does not exist.');
+            }
+        };
+
+        const runScript = (topBlockId) => ({
+            target,
+            blockGlowInFrame: topBlockId,
+            requestScriptGlowInFrame: true,
+        });
+
+        beforeEach(() => {
+            glowErrors = [];
+            runtime = new VM().runtime;
+            runtime.getTargetForStage = () => stage;
+            runtime.on('SCRIPT_GLOW_ON', glowInWorkspace);
+            runtime.on('SCRIPT_GLOW_OFF', glowInWorkspace);
+            vm.runtime = runtime;
+            target.blocks.runtime = runtime;
+            runtime._editingTarget = target;
+            runtime.threads = [runScript('oldhat')];
+            runtime._updateGlows();
+        });
+
+        test('should glow the new script and forget the deleted one', async () => {
+            await converter.targetCodeToBlocks(target, 'when_flag_clicked do\n  move(10)\nend\n');
+            await converter.applyTargetBlocks(target);
+            const [newHat] = target.blocks.getScripts();
+            const glowOn = jest.fn();
+            runtime.on('SCRIPT_GLOW_ON', glowOn);
+
+            runtime.threads = [runScript(newHat)];
+
+            expect(() => runtime._updateGlows()).not.toThrow();
+            expect(glowErrors).toEqual([]);
+            expect(glowOn).toHaveBeenCalledWith({ id: newHat });
+            expect(runtime._scriptGlowsPreviousFrame).toEqual([newHat]);
+        });
+
+        test('should glow the old script again after a rollback', async () => {
+            await converter.targetCodeToBlocks(target, 'when_flag_clicked do\n  move(10)\nend\n');
+            target.blocks.createBlock = () => {
+                throw new Error('simulated createBlock failure');
+            };
+            await expect(converter.applyTargetBlocks(target)).rejects.toThrow('simulated createBlock failure');
+            const glowOn = jest.fn();
+            runtime.on('SCRIPT_GLOW_ON', glowOn);
+
+            runtime._updateGlows();
+
+            // The workspace is drawn again from the restored blocks, without the glow.
+            expect(glowOn).toHaveBeenCalledWith({ id: 'oldhat' });
+            expect(glowErrors).toEqual([]);
+        });
     });
 });
