@@ -57,9 +57,25 @@ describe('badgePosition', () => {
 
     test('keeps the badge on the stage when the sprite is at its edge', () => {
         const bounds = { left: 200, right: 300, top: 250, bottom: 150 };
-        expect(badgePosition(bounds, stage)).toEqual({ left: 480 - 20, top: 10 });
+        expect(badgePosition(bounds, stage)).toEqual({ left: 480 - 24, top: 10 });
         const low = { left: -300, right: -260, top: -200, bottom: -260 };
-        expect(badgePosition(low, stage)).toEqual({ left: 20, top: 360 - 10 });
+        expect(badgePosition(low, stage)).toEqual({ left: 24, top: 360 - 10 });
+    });
+
+    // The badge "⚠ 99+" is about 45 x 20 pixels at every size of the stage (it is not scaled).
+    test.each([
+        ['small', 240, 180],
+        ['middle', 360, 270],
+        ['large', 480, 360],
+        ['full screen', 1200, 900],
+    ])('keeps the whole badge "⚠ 99+" on the %s stage at each edge', (_name, stageWidth, stageHeight) => {
+        const shown = { ...stage, stageWidth, stageHeight };
+        const topRight = badgePosition({ left: 200, right: 300, top: 250, bottom: 150 }, shown);
+        const bottomLeft = badgePosition({ left: -300, right: -260, top: -200, bottom: -260 }, shown);
+        expect(topRight.left + 45 / 2).toBeLessThanOrEqual(stageWidth);
+        expect(topRight.top - 20 / 2).toBeGreaterThanOrEqual(0);
+        expect(bottomLeft.left - 45 / 2).toBeGreaterThanOrEqual(0);
+        expect(bottomLeft.top + 20 / 2).toBeLessThanOrEqual(stageHeight);
     });
 });
 

@@ -7,10 +7,11 @@
 /** The most count the badge shows: more is "99+". */
 const MOST_SHOWN = 99;
 /**
- * How far the anchor of the badge (its center) stays from the edges of the stage, in pixels: about
- * half of the badge "⚠ 99+", so the badge of a sprite at the edge stays on the stage.
+ * How far the anchor of the badge (its center) stays from the edges of the stage, in pixels: at least
+ * half of the badge "⚠ 99+" (about 45 x 20, the same at every size of the stage), so the whole badge
+ * of a sprite at the edge stays on the stage. The width has a little room for other fonts.
  */
-const EDGE_X = 20;
+const EDGE_X = 24;
 const EDGE_Y = 10;
 
 /**
