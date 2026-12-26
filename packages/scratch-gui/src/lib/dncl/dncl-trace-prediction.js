@@ -11,7 +11,7 @@
 // the end row; without a loop, a row for each line the learner thinks changes a value. Nested loops
 // and loops one after another with numbers have the rows of the trace table (`1-1`, `1-2`, ...; `1`,
 // `2`, `1`, `2`); the others start with 3 rows that stand for the times round of the run in their order.
-import { parse } from '@smalruby/ja-notation';
+import { parse, writeJa } from '@smalruby/ja-notation';
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const MAX_INITIAL_ROUNDS = 20;
@@ -555,6 +555,27 @@ const actualRowOf = (shape, table, rows, index) => {
 };
 
 /**
+ * A condition as the editor writes it. The table to predict is made from the words of the learner, and
+ * the run writes the program again (`x>5`, `x＞5` and `(x > 5)` become `x > 5`).
+ * @param {string} name - The condition.
+ * @returns {string} The condition written again, or as it is when it cannot be read.
+ */
+const writtenCondition = (name) => {
+    const { program } = parse(`もし ${name} ならば:\n    x = 1`);
+    const match = program && CONDITION.exec(writeJa(program));
+    return match ? match[1] : name;
+};
+
+/**
+ * What tells that a column of the table to predict and one of the trace table are the same.
+ * @param {object} column - The column.
+ * @param {string} column.kind - Its kind.
+ * @param {?string} column.name - Its name.
+ * @returns {string} The same text for the same column.
+ */
+const columnId = ({ kind, name }) => `${kind}:${kind === 'condition' ? writtenCondition(name) : name}`;
+
+/**
  * The prediction compared with the trace table of the run.
  * @param {object} shape - The shape.
  * @param {Array<object>} rows - The rows the learner filled.
@@ -565,7 +586,8 @@ const actualRowOf = (shape, table, rows, index) => {
  */
 const comparePrediction = (shape, rows, table) => {
     const actualKeys = new Map();
-    for (const column of (table && table.columns) || []) actualKeys.set(`${column.kind}:${column.name}`, column.key);
+    for (const column of (table && table.columns) || []) actualKeys.set(columnId(column), column.key);
+    const keyOf = new Map(shape.columns.map((column) => [column.key, actualKeys.get(columnId(column))]));
     let ok = 0;
     let ng = 0;
     const cells = rows.map((row, index) => {
@@ -578,7 +600,7 @@ const comparePrediction = (shape, rows, table) => {
                 result[column.key] = { status: 'given', actual: given, line: null, from: null };
                 continue;
             }
-            const key = column.kind === 'output' ? 'output' : actualKeys.get(`${column.kind}:${column.name}`);
+            const key = column.kind === 'output' ? 'output' : keyOf.get(column.key);
             const cell = actualRow && key ? actualRow.cells[key] : null;
             const actual = cell ? cell.text : '';
             const same = normalizePredicted(row.cells[column.key]) === normalizePredicted(actual);
@@ -596,27 +618,40 @@ const comparePrediction = (shape, rows, table) => {
     return { cells, ok, ng };
 };
 
+// The kinds of the columns of a trace table, in their order.
+const COLUMN_KINDS = ['label', 'variable', 'condition', 'output'];
+
 /**
- * The trace table of the run with its columns in the order of the table to predict, so that the
- * learner who reads the two side by side finds a variable in the same place. The orders differ when
- * the run does not set the variables in the order they are written, as a loop whose lines set its
- * loop variable: the run writes it again as a loop on a condition, which has no loop variable.
+ * The trace table of the run with the columns of the table to predict, in its order, so that the
+ * learner who reads the two side by side finds a variable in the same place. The columns differ when
+ * the run never came to a variable or a condition (a line in a `もし` that was never true), and the
+ * orders when it does not set the variables in the order they are written, as a loop whose lines set
+ * its loop variable: the run writes it again as a loop on a condition, which has no loop variable.
  * @param {?object} table - The trace table of the run (`dnclTraceTable`).
  * @param {object} shape - The shape (`predictionShape`).
- * @returns {?object} The table. The kinds of columns stay in their order; a column the prediction
- *     does not have comes after the others of its kind, in the order of the run.
+ * @returns {?object} The table. A variable or a condition only the prediction has is an empty column;
+ *     one the prediction does not have comes after the others of its kind, in the order of the run. A
+ *     table with no rows stays as it is.
  */
 const traceTableInPredictionOrder = (table, shape) => {
-    if (!table) return table;
-    const kinds = [...new Set(table.columns.map((column) => column.kind))];
-    const placeOf = ({ kind, name }) => {
-        const at = shape.columns.findIndex((column) => column.kind === kind && column.name === name);
-        return at < 0 ? shape.columns.length : at;
-    };
-    const columns = [...table.columns].sort(
-        (a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || placeOf(a) - placeOf(b),
+    if (!table || table.rows.length === 0) return table;
+    const predictedIds = shape.columns.map(columnId);
+    const ranIds = new Set(table.columns.map(columnId));
+    const missing = shape.columns.filter(
+        ({ kind }, index) => (kind === 'variable' || kind === 'condition') && !ranIds.has(predictedIds[index]),
     );
-    return { ...table, columns };
+    const places = new Map(
+        [...table.columns, ...missing].map((column) => {
+            const at = predictedIds.indexOf(columnId(column));
+            return [column, at < 0 ? shape.columns.length : at];
+        }),
+    );
+    const columns = [...table.columns, ...missing].sort(
+        (a, b) => COLUMN_KINDS.indexOf(a.kind) - COLUMN_KINDS.indexOf(b.kind) || places.get(a) - places.get(b),
+    );
+    if (missing.length === 0) return { ...table, columns };
+    const emptyCells = Object.fromEntries(missing.map(({ key }) => [key, { text: '', changed: false }]));
+    return { ...table, columns, rows: table.rows.map((row) => ({ ...row, cells: { ...row.cells, ...emptyCells } })) };
 };
 
 /**
