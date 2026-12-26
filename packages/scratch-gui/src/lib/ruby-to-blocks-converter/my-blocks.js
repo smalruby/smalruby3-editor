@@ -582,12 +582,23 @@ const MyBlocksConverter = {
                     b.mutation.proccode = procedure.procCode.join(' ');
                     booleanIndexes.forEach((booleanIndex) => {
                         const input = b.inputs[procedure.argumentIds[booleanIndex]];
+                        // `foo(false)` in the method itself after `if n` left the input empty (issue #5282)
+                        if (!input) return;
                         const inputBlock = converter._context.blocks[input.block];
-                        if (inputBlock) {
-                            if (!inputBlock.shadow && input.shadow) {
-                                converter._context.store.deleteBlock(input.shadow);
-                                input.shadow = null;
-                            }
+                        // `foo(5)` before the argument was known to be a Boolean: the same error as after it,
+                        // as a text block in a Boolean input breaks the code tab (issue #5282)
+                        if (inputBlock && converter._getBlockType(inputBlock) !== 'value_boolean') {
+                            throw new RubyToBlocksConverterError(
+                                converter._context.procedureCallNodes[id],
+                                converter._translator(converterMessages.invalidMyBlockArgumentType, {
+                                    NAME: procedure.name,
+                                    INDEX: booleanIndex + 1,
+                                }),
+                            );
+                        }
+                        if (inputBlock && input.shadow) {
+                            converter._context.store.deleteBlock(input.shadow);
+                            input.shadow = null;
                         }
                     });
                 });

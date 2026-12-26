@@ -98,6 +98,9 @@ describe('Ruby to blocks: a call before the def of the method (issue #2167)', ()
         // The errors of the `def` come first, as when the call was not converted (issue #2167).
         ['a method defined twice', 'f(1)\ndef f(x)\n  say(x)\nend\ndef f(x)\n  say(x)\nend', 5],
         ['an optional argument', 'f(1)\ndef f(x = 1)\n  say(x)\nend', 2],
+        // A text block in a Boolean input breaks the code tab (issue #5282).
+        ['a number to a boolean argument', 'f(5)\ndef f(x)\n  if x\n    say(1)\n  end\nend', 1],
+        ['a variable to a boolean argument', 'f(@a)\ndef f(x)\n  if x\n    say(1)\n  end\nend', 1],
     ])('%s is an error', async (_name, code, line) => {
         expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
         expect(converter.errors[0].row).toBe(line - 1);
