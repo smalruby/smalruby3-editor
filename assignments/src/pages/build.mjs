@@ -12,7 +12,8 @@
 // The pages follow the classroom design system (docs/classroom/ui-ux.md and
 // docs/design-system/components/buttons.md "クラス管理のボタン"). The headings and the order come from
 // the catalog (index.json, unit.json, assignment.json); the school types come from site.json and the
-// comparison with other materials from others.json. See docs/standard-assignments/README.md.
+// comparison with other materials from others.json, and the ties to the course of study from
+// course-of-study.json. See docs/standard-assignments/README.md.
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -217,6 +218,64 @@ const renderShortNote = (n) =>
         n.link ? ` ${extLink(n.link.href, n.link.text)}` : ""
     }</p>`;
 
+// ---- the ties to the course of study (course-of-study.json) ----
+
+// Which items a unit teaches, and what is missing. Page-only guidance, not part of the unit's versioned
+// contents (the same reason as the notes of site.json). names: the name of each item, for the unit card.
+export const courseOfStudyOf = (courseOfStudy, u) => {
+    const entry = courseOfStudy.units.find((c) => c.unit === u.name);
+    if (!entry)
+        throw new Error(
+            `${u.name} is not in assignments/src/pages/course-of-study.json. Add its ties to the course of study.`,
+        );
+    return entry;
+};
+// The page of smalruby.jp that has every item of the school type
+const courseOfStudyMap = (courseOfStudy, school) =>
+    `${courseOfStudy.url}#${school.type}-now`;
+const curriculumNames = (courseOfStudy, u) => {
+    const { names } = courseOfStudyOf(courseOfStudy, u);
+    return u.curriculum.map((c) => `${c.item} ${names[c.item]}`).join("・");
+};
+const renderCourseOfStudyInfo = (courseOfStudy, school) =>
+    `<div class="info" data-course-of-study><b>学習指導要領とのつながり</b><span>どの項目を学べて、どこが足りないかを、項目ごとにまとめています。</span>${extLink(
+        courseOfStudyMap(courseOfStudy, school),
+        `${school.name}の対応を見る（smalruby.jp）`,
+    )}</div>`;
+// rows: the cells of each row, already in HTML
+const renderCosTable = (heads, rows) =>
+    `<div class="scroll"><table>
+<tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr>
+${rows
+    .map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`)
+    .join("\n")}
+</table></div>`;
+// The last tab of a unit page
+const renderCourseOfStudy = (courseOfStudy, school, u) => {
+    const c = courseOfStudyOf(courseOfStudy, u);
+    const items = c.items.map((r) => [
+        esc(r.item),
+        esc(r.learn),
+        `${esc(r.times)}${r.partial ? '<b class="part">一部だけ</b>' : ""}`,
+    ]);
+    const next = c.next.map((n) => [n.grade, n.learn, n.status].map(esc));
+    return `<section class="panel cos" id="course-of-study" role="tabpanel"><h2>学習指導要領とのつながり</h2>
+<p>${esc(c.source)}</p>
+${renderCosTable(["項目", "学ぶこと", "この単元で学ぶ時間"], items)}
+<p><b>補ってほしいこと:</b> ${esc(c.supplement)}</p>
+<details><summary>告示の文を見る</summary><dl class="kokuji">${c.kokuji
+        .map((k) => `<dt>${esc(k.item)}</dt><dd>${esc(k.text)}</dd>`)
+        .join("")}</dl></details>
+<h3>次の学習指導要領（2026年12月の答申）では</h3>
+<p class="lbl">答申にある学習の例と見くらべました。告示で変わることがあります。</p>
+${renderCosTable(["学年・科目", "学ぶこと", "この単元"], next)}
+<p>${extLink(
+        courseOfStudyMap(courseOfStudy, school),
+        `${school.name}のほかの項目と、足りないところを見る（smalruby.jp）`,
+    )}</p>
+</section>`;
+};
+
 // The lesson course of a unit (site.json lessons). The link opens the editor with the stable URL
 // ?lesson=<course id> (docs/lessons/README.md "レッスンを URL で開く"). A unit without a course shows no link.
 // up is the path from the page to the editor ("../../" from a school type page, "../../../" from a unit page).
@@ -282,13 +341,13 @@ const renderEditor = (site) =>
 
 // The card of a unit. The school type pages and the unit pages ("ほかの単元") show the same card.
 // up is the path from the page to assignments/ ("../" from a school type page, "../../" from a unit page).
-const renderUnitCard = (site, school, u, up) =>
+const renderUnitCard = ({ site, courseOfStudy }, school, u, up) =>
     `<div class="card" data-unit="${u.name}"><div class="band" style="background:${school.color}"><b>${esc(
         u.title,
     )}</b><span>${esc(gradeLabel(school, u.grade))}・${esc(u.subject)}・${
         u.hours
     }時間</span></div><div class="card-body"><p>${esc(u.description)}</p><p class="lbl">学習指導要領: ${esc(
-        curriculumLabel(u.curriculum),
+        curriculumNames(courseOfStudy, u),
     )}</p>${unitNotes(site, u).map(renderShortNote).join("")}</div><div class="card-foot"><a class="btn text" href="${up}${
         u.name
     }/teacher/">単元のページ</a><a class="btn text" href="${up}${
@@ -299,6 +358,7 @@ const loadCatalog = (root) => {
     const index = readJson(root, "index.json");
     const site = readJson(HERE, "site.json");
     const others = readJson(HERE, "others.json");
+    const courseOfStudy = readJson(HERE, "course-of-study.json");
     const units = index.units.map((entry) => {
         const unit = readJson(root, entry.name, "unit.json");
         const times = entry.times.map((t) => ({
@@ -307,7 +367,7 @@ const loadCatalog = (root) => {
         }));
         return { ...entry, description: unit.description, times };
     });
-    return { index, site, others, units };
+    return { index, site, others, courseOfStudy, units };
 };
 
 // ---- the entrance ----
@@ -415,14 +475,21 @@ ${sources}
 
 // ---- the school type ----
 
-const renderSchool = ({ index, site, others, units }, school) => {
+// Page-only styles, not in STYLE (which the use guide and the school setup pages share): a long link in the
+// frame wraps on a phone width.
+const WRAP_EXT = "display:inline;white-space:normal";
+const SCHOOL_STYLE = `.info .ext{${WRAP_EXT}}
+`;
+
+const renderSchool = (catalog, school) => {
+    const { index, site, others, courseOfStudy, units } = catalog;
     const own = units.filter((u) => u.schoolType === school.type);
     const courses = schoolCourses(site, school);
     const upcoming = index.upcoming
         .filter((u) => u.schoolType === school.type)
         .sort((a, b) => a.grade - b.grade || a.order - b.order);
     const cards = own
-        .map((u) => renderUnitCard(site, school, u, "../"))
+        .map((u) => renderUnitCard(catalog, school, u, "../"))
         .join("\n");
     const soon = upcoming.length
         ? `<div class="info" data-upcoming><b>準備中</b>${upcoming
@@ -441,6 +508,7 @@ const renderSchool = ({ index, site, others, units }, school) => {
     const body = `<div class="title"><h1>${esc(school.name)}</h1></div>
 <p class="lead">${esc(school.lead)}</p>
 <p class="lbl">${esc(school.courseOfStudy)} ${esc(school.subjects)}</p>
+${renderCourseOfStudyInfo(courseOfStudy, school)}
 ${own.length ? `<div class="cards">\n${cards}\n</div>` : "<p>資料のある単元は、まだありません。</p>"}
 ${soon}
 ${courses.length ? renderCourses(site, school, courses) : renderEditor(site)}
@@ -451,6 +519,7 @@ ${renderComparison(others, school.type)}`;
         canonical: `${site.baseUrl}${school.type}/`,
         crumbs: [{ text: "標準課題", href: "../" }, { text: school.name }],
         body,
+        style: SCHOOL_STYLE,
     });
 };
 
@@ -474,7 +543,7 @@ const TAB_SCRIPT = `<script>
     window.addEventListener('hashchange', show);
     show();
     // 題名の下の案内のリンク: 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
-    Array.prototype.forEach.call(document.querySelectorAll('.way a'), function (a) {
+    Array.prototype.forEach.call(document.querySelectorAll('.way a, [data-to-tab]'), function (a) {
         a.addEventListener('click', function () {
             setTimeout(function () { document.querySelector('.tab-row').scrollIntoView(); }, 0);
         });
@@ -501,6 +570,13 @@ const TEACHER_STYLE = `
 .use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
 .about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
+.cos p{margin:0 0 8px;max-width:52em}.cos table{font-size:14px}.cos .part{display:inline-block;margin-left:6px;font-size:12px;font-weight:700}
+.cos .scroll{margin:0 0 12px}.cos h3{font-size:14px;margin:16px 0 4px}.cos summary{cursor:pointer;color:var(--action);font-weight:700;min-height:36px;display:flex;align-items:center}
+.cos summary::before{content:"▶";font-size:10px;margin-right:6px}.cos details[open] summary::before{content:"▼"}
+.cos .kokuji{margin:0 0 10px;padding:10px 16px;border:1px solid var(--border);border-radius:.5rem;max-width:60em;display:grid;grid-template-columns:max-content 1fr;gap:6px 14px}.cos .kokuji dt{font-weight:700}.cos .kokuji dd{margin:0}
+.cos .ext,.info .ext{${WRAP_EXT}}
+@media (max-width:620px){.cos table,.cos tbody,.cos tr,.cos td{display:block}.cos tr:first-child{display:none}.cos tr{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}.cos tr:last-child{border-bottom:0}
+.cos td{padding:0;border:0}.cos td:first-child{font-size:12px;font-weight:700}.cos td:last-child{font-size:13px}.cos .kokuji{grid-template-columns:1fr;gap:2px}.cos .kokuji dd{margin-bottom:6px}}
 `;
 
 // What to do, in order, in one line under the title. The names of the files differ by unit (a worksheet, a map).
@@ -535,14 +611,14 @@ const renderUse = (site, u) => {
 };
 
 // The other units of the same school type (nothing when the unit is the only one)
-const renderOtherUnits = (site, school, units, u) => {
-    const others = units.filter(
+const renderOtherUnits = (catalog, school, u) => {
+    const others = catalog.units.filter(
         (o) => o.schoolType === school.type && o.name !== u.name,
     );
     return others.length
         ? `<section id="other-units"><h2>${esc(school.name)}のほかの単元</h2>
 <div class="cards">
-${others.map((o) => renderUnitCard(site, school, o, "../../")).join("\n")}
+${others.map((o) => renderUnitCard(catalog, school, o, "../../")).join("\n")}
 </div>
 <p><a class="btn text" href="../../${school.type}/">${esc(school.name)}の標準課題をすべて見る →</a></p>
 </section>
@@ -562,7 +638,8 @@ const renderAbout = ({ about }) =>
     )}</a> <a class="btn text" href="../../../">スモウルビーを開く</a></p>
 </section>`;
 
-const renderTeacher = ({ site, units }, school, u) => {
+const renderTeacher = (catalog, school, u) => {
+    const { site, courseOfStudy } = catalog;
     let hour = 1;
     const rows = u.times
         .map((t) => {
@@ -629,7 +706,9 @@ const renderTeacher = ({ site, units }, school, u) => {
     const teacherFile = firstFile("teacher");
     const body = `<div class="title"><div><h1>${esc(u.title)}</h1><p class="lbl" style="margin:2px 0 0">${esc(
         gradeLabel(school, u.grade),
-    )}・${esc(u.subject)}・${esc(curriculumLabel(u.curriculum))}・${u.hours}時間・版 ${esc(
+    )}・${esc(u.subject)}・<a href="#course-of-study" data-to-tab>学習指導要領 ${esc(
+        curriculumLabel(u.curriculum),
+    )}</a>・${u.hours}時間・版 ${esc(
         u.version,
     )}</p>${renderWay(studentFile, teacherFile)}</div><div class="actions">${lessonLink}<div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${esc(
         site.assignNote,
@@ -639,7 +718,7 @@ ${unitNotes(site, u)
     .map((n) => `${renderNote(n)}\n`)
     .join(
         "",
-    )}<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div></div>
+    )}<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a><a class="tab" role="tab" href="#course-of-study" aria-controls="course-of-study" aria-selected="false">学習指導要領</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
 <tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用<span class="use-for">（${
@@ -663,9 +742,10 @@ ${rubricBody}
     )}#${esc(example)}</code>）。</p></div>
 <div class="qr">${qrSvg(studentUrl, { size: 160, label: `${studentUrl} のQRコード` })}</div></div>
 </section>
+${renderCourseOfStudy(courseOfStudy, school, u)}
 <p class="refs">ここから下は参考です。授業の前に読まなくても使えます。</p>
 ${renderUse(site, u)}
-${renderOtherUnits(site, school, units, u)}${renderAbout(site)}`;
+${renderOtherUnits(catalog, school, u)}${renderAbout(site)}`;
     const text = teacherText(school, u);
     const canonical = `${site.baseUrl}${u.name}/teacher/`;
     return page({
