@@ -119,6 +119,19 @@ describe('Ruby Roundtrip: string methods on the return value of a method (#4974)
         expect(xAfterRun()).toBe(expected);
     });
 
+    // What `split` and `sort` give is a text of the items joined with a space when it is returned, as when it
+    // is put in a variable: `[1]` is a letter, not an item (told in the language spec)
+    test.each([
+        ['split', 'def bar\n  return "ab,cd".split(",")\nend\n\n', 'b'],
+        ['sort', 'def bar\n  @a = [30, 10]\n  return @a.sort\nend\n\n', '0'],
+    ])('the value of %s is read as letters', async (_name, definition, letter) => {
+        const code = definition + main('@x = bar[1]', '@y = bar.length');
+        await apply(code);
+        expect(toRuby()).toBe(code);
+        expect(xAfterRun()).toBe(letter);
+        expect(sprite().lookupVariableByNameAndType('y', '').value).toBe(5);
+    });
+
     test('a method defined after the call', async () => {
         await apply(`${main('@x = bar[1]')}\n\n${BAR.trim()}`);
         expect(xAfterRun()).toBe('b');
