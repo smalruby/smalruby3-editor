@@ -27,6 +27,7 @@
 
 - 取り消せない操作の確認は、この吹き出し（`ConfirmationPrompt`）か、ふつうのモーダル + 主ボタン・副ボタン（[`README.md`](README.md) の「独自の画面で使う形」）にする。
 - 紫の地の上のボタンは、決める方を白い地・紫の文字、やめる方を白い枠・白い文字にする（共通の `confirmation-prompt.css` の形）。削除の確認のように同じ見た目にはしない。
+- ふつうのモーダルで確かめる例は、設定の「すべての設定と記録をリセット」（`components/reset-all-dialog/`。見本: [`0107-reset-all-dialog-1280x800.png`](../screenshots/0107-reset-all-dialog-1280x800.png)）。幅は `$size-dialog-width`、本文は 14px、右下に［キャンセル］（副ボタン）と決める方（主ボタン）。まとめて消す操作なので、はじめのフォーカスは［キャンセル］に置く。決める方を押せないときは、理由と、その場でできること（［コンピューターに保存する］）をオレンジの枠と同じ注意の色で本文の下に出す。
 - フォーカスは紫の地の上なので、白い線 `outline: 2px solid $color-surface; outline-offset: 2px;` を `:focus-visible` で引く（白は紫に対して 4.7:1。上流のプロジェクトの題名の欄の白 25% の輪は 1.56:1 で足りないので使わない。[`README.md`](README.md) の「フォーカス」）。
 - 手本は、コードタブの通知の「すべてのブロックを使う」（`dncl-mode-notice/dncl-mode-notice.jsx`。[`0116-exit-prompt-1280x800.png`](../../dncl/screenshots/0116-exit-prompt-1280x800.png)）。幅は 300px。`ConfirmationPrompt` は最初のフォーカスを選べないので、やめる方の `label` に渡した要素の `ref` から、その `button` にフォーカスを移す（上流の部品は変えない）。
 - 日本語の文は、語の途中で折れないように、文を `lang` の付いた要素で包み（ページの `<html>` に `lang` が無いため）、`text-wrap: balance; word-break: auto-phrase;` を付ける（手本と同じ。対応しないブラウザでは、語の途中で折れることがある）。
@@ -70,7 +71,7 @@ if (await askConfirm(messages)) replaceProject();
 | Ruby タブで v1 の書き方を見つけた | v1に切りかえる / このまま | `containers/ruby-tab.jsx` |
 | 新しい版の知らせ | 読み込み直す / あとで | `components/menu-bar/menu-bar.jsx` |
 | フィードバックのフォームを開く | フォームを開く / やめる | `lib/feedback-confirm.js` |
-| 表示を最初に戻す（設定のメニュー・スマホのドロワー） | 最初に戻す / やめる | `components/menu-bar/textbook-settings-items.jsx` の `askResetDisplay` |
+| 表示の設定をリセット（設定のメニュー・スマホのドロワー） | 最初に戻す / やめる | `components/menu-bar/textbook-settings-items.jsx` の `askResetDisplay` |
 | 日本語タブの添字を 1 からに書きかえる | 書きかえる / やめる | `containers/ruby-tab/dncl-index-setting.js` |
 
 ## モーダルの中の確かめる知らせ

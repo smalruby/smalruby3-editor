@@ -68,7 +68,17 @@
         "koshien.journal.turnOverLast": "ターン終了 (自分: {position} / スコア {score})",
         "koshien.journal.gotItem": "アイテム「{mark}」を取得 ({position})",
         "koshien.journal.goal": "ゴールしました！ 最終スコア {score}",
-        "koshien.journal.timeUp": "{maxTurn}ターンを過ぎました（タイムアップ、スコア {score}）"
+        "koshien.journal.timeUp": "{maxTurn}ターンを過ぎました（タイムアップ、スコア {score}）",
+        "koshien.journal.rivalTurnNext": "相手のターン → ターン{turn} (相手: {position} / スコア {score})",
+        "koshien.journal.rivalTurnLast": "相手のターン (相手: {position} / スコア {score})",
+        "koshien.journal.rivalReachedGoal": "相手がゴールしました（スコア {score}）",
+        "koshien.journal.rivalTimeUp": "相手は{maxTurn}ターンを過ぎました（タイムアップ、スコア {score}）",
+        "koshien.journal.finalScores": "ゲーム終了: 最終スコア 自分 {mine} / 相手 {theirs}",
+        "koshien.journal.positionNotSeen": "まだ見ていない座標（nil）",
+        "koshien.journal.positionNotSeenFutei": "まだ見ていない座標（不定）",
+        "koshien.journal.positionNilItem": "リストの範囲の外の項目（Ruby では nil）",
+        "koshien.journal.positionNilItemFutei": "リストの範囲の外の項目（不定）",
+        "koshien.journal.positionEmpty": "空の座標"
     },
     "ja-Hira": {
         "koshien.name": "こうしえん",
@@ -139,6 +149,16 @@
         "koshien.journal.turnOverLast": "ターンしゅうりょう (じぶん: {position} / スコア {score})",
         "koshien.journal.gotItem": "アイテム「{mark}」をしゅとく ({position})",
         "koshien.journal.goal": "ゴールしました！ さいしゅうスコア {score}",
-        "koshien.journal.timeUp": "{maxTurn}ターンをすぎました（タイムアップ、スコア {score}）"
+        "koshien.journal.timeUp": "{maxTurn}ターンをすぎました（タイムアップ、スコア {score}）",
+        "koshien.journal.rivalTurnNext": "あいてのターン → ターン{turn} (あいて: {position} / スコア {score})",
+        "koshien.journal.rivalTurnLast": "あいてのターン (あいて: {position} / スコア {score})",
+        "koshien.journal.rivalReachedGoal": "あいてがゴールしました（スコア {score}）",
+        "koshien.journal.rivalTimeUp": "あいては{maxTurn}ターンをすぎました（タイムアップ、スコア {score}）",
+        "koshien.journal.finalScores": "ゲームしゅうりょう: さいしゅうスコア じぶん {mine} / あいて {theirs}",
+        "koshien.journal.positionNotSeen": "まだみていないざひょう（nil）",
+        "koshien.journal.positionNotSeenFutei": "まだみていないざひょう（不定）",
+        "koshien.journal.positionNilItem": "リストのはんいのそとのこうもく（Ruby では nil）",
+        "koshien.journal.positionNilItemFutei": "リストのはんいのそとのこうもく（不定）",
+        "koshien.journal.positionEmpty": "からのざひょう"
     }
 }

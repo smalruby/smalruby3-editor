@@ -12,7 +12,7 @@ import { RUBY_COMMAND_LANGUAGE } from '../../../src/lib/command-list/ruby-comman
 import ja from '../../../src/locales/ja';
 
 const renderList = (overrides = {}) => {
-    const props = { language: JA_COMMAND_LANGUAGE, onInsert: jest.fn(), onClose: jest.fn(), ...overrides };
+    const props = { language: JA_COMMAND_LANGUAGE, onInsert: jest.fn(), ...overrides };
     const utils = render(
         <IntlProvider locale="ja" messages={ja}>
             <CommandList {...props} />
@@ -87,11 +87,10 @@ describe('CommandList', () => {
         expect(props.onInsert).toHaveBeenCalledWith(JA_COMMAND_LANGUAGE.commands.find((c) => c.id === 'if'));
     });
 
-    test('has a close button only as a drawer', () => {
+    // The toolbar switch opens and closes the list, so a drawer has no close button of its own (#4523)
+    test('has no close button, even as a drawer', () => {
         expect(byTestId(renderList().container, 'command-list-close')).toBeNull();
-        const { container, props } = renderList({ overlay: true });
-        fireEvent.click(byTestId(container, 'command-list-close'));
-        expect(props.onClose).toHaveBeenCalled();
+        expect(byTestId(renderList({ overlay: true }).container, 'command-list-close')).toBeNull();
     });
 });
 

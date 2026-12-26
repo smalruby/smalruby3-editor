@@ -332,6 +332,8 @@ class RubyBuilder {
                 return { type: 'StringNode', raw: e.raw };
             case 'Boolean':
                 return { type: e.value ? 'TrueNode' : 'FalseNode' };
+            case 'Nil':
+                return { type: 'NilNode' };
             case 'Name':
                 return this.name(e);
             case 'Index':
