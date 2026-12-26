@@ -153,6 +153,8 @@ src/components/*
 !src/components/lesson-progress-confirm/
 !src/components/lesson-progress-confirm/**
 !src/components/koshien-mock-panel/**
+!src/components/mesh-boost-indicator/
+!src/components/mesh-boost-indicator/**
 !src/components/mesh-status-button/
 !src/components/mesh-status-button/**
 !src/components/smalruby-console/
@@ -349,6 +351,7 @@ src/containers/*
 !src/containers/lesson-mode.jsx
 !src/containers/lesson-readiness-check.jsx
 !src/containers/lessons-library.jsx
+!src/containers/mesh-boost-context.jsx
 !src/containers/mesh-status-popup.jsx
 !src/containers/mesh-v2-seat-connect.jsx
 !src/containers/google-drive-saver-hoc.jsx
@@ -483,8 +486,10 @@ src/lib/*
 !src/lib/mesh-v2-seat-label.js
 !src/lib/mesh-v2-seat-snapshot.js
 !src/lib/mesh-v2-status.js
+!src/lib/mesh-boost-screen.js
 !src/lib/mesh-practice/
 !src/lib/mesh-practice/**
+!src/lib/use-mesh-boost-status.js
 !src/lib/use-mesh-v2-presence.js
 !src/lib/smalruby-console.js
 !src/lib/smalruby-console-loaded.js
@@ -806,7 +811,9 @@ test/unit/components/*
 !test/unit/components/lesson-assignment-band.test.jsx
 !test/unit/components/lesson-progress-confirm.test.jsx
 !test/unit/components/mesh-status-popup.test.jsx
+!test/unit/components/mesh-boost-indicator.test.jsx
 !test/unit/components/mesh-status-button.test.jsx
+!test/unit/components/stage-header-mesh-boost.test.jsx
 !test/unit/components/smalruby-console.test.jsx
 !test/unit/components/ruby-script-preview.test.jsx
 !test/unit/components/japanese-right-column.test.jsx
@@ -992,6 +999,7 @@ test/unit/containers/*
 !test/unit/containers/ruby-downloader.test.jsx
 !test/unit/containers/ruby-tab-project-changed.test.js
 !test/unit/containers/stage-header.test.jsx
+!test/unit/containers/mesh-boost-context.test.jsx
 !test/unit/containers/mesh-status-popup.test.jsx
 !test/unit/containers/mesh-practice-partner.test.jsx
 !test/unit/containers/koshien-mock-panel.test.jsx
@@ -1010,6 +1018,7 @@ test/unit/lib/*
 !test/unit/lib/lessons/**
 # The ledger is written by published-courses.test.js (UPDATE_PUBLISHED_COURSES=1)
 test/unit/lib/lessons/published-courses.json
+!test/unit/lib/mesh-boost-screen.test.js
 !test/unit/lib/mesh-practice/
 !test/unit/lib/mesh-practice/**
 !test/unit/lib/dncl/**
