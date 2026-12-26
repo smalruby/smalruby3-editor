@@ -633,6 +633,25 @@ test('practice game: join (text) (other player not seen yet) stops the AI', asyn
     t.end();
 });
 
+test('practice game: a string interpolation of a position not seen yet is not stopped', async (t) => {
+    // `"相手は #{koshien.other_player}"` runs in Ruby: #{ } makes "" of nil.
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinTextAndOtherPlayer, { opcode: 'koshien_setMessage' });
+    markJoins(target, { join: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'the script ended');
+
+    const journal = journalOf(vm);
+    t.same(
+        journal.filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
 test('outside the practice game, join and + behave as Scratch', async (t) => {
     const vm = await makeVm();
     const prims = vm.runtime._primitives;
