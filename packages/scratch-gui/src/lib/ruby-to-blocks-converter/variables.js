@@ -1,4 +1,6 @@
 import { defineMessages } from 'react-intl';
+import { isNumberText } from '../ruby-generator/encoding';
+import { STRING_VALUE_MARKER } from '../ruby-markers';
 import { RubyToBlocksConverterError } from './errors';
 import {
     convertToListBlock,
@@ -64,6 +66,16 @@ const messages = defineMessages({
         id: 'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock',
     },
 });
+
+/**
+ * The marker of an assignment of a string literal that reads as a number (`@a = "12"`), so that it comes
+ * back as a string and `+` keeps its meaning (issue #5229).
+ * @param {object} converter - The converter.
+ * @param {*} value - The converted value of the assignment.
+ * @returns {Array<string>} The marker, or an empty array.
+ */
+const stringValueMarkers = (converter, value) =>
+    converter._isString(value) && isNumberText(value.toString()) ? [STRING_VALUE_MARKER] : [];
 
 /**
  * Variables converter
@@ -534,6 +546,10 @@ const VariablesConverter = {
                             },
                         },
                     });
+                    const [stringMarker] = stringValueMarkers(converter, rh);
+                    if (stringMarker) {
+                        block.comment = converter._createComment(stringMarker, block.id);
+                    }
                     converter._addTextInput(block, 'VALUE', converter._isNumber(rh) ? rh.toString() : rh, '0');
                     variable.dataType = converter._inferDataType(rh);
                     return block;
@@ -551,7 +567,10 @@ const VariablesConverter = {
                         },
                     });
 
-                    const commentText = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`;
+                    const commentText = [
+                        `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`,
+                        ...stringValueMarkers(converter, rh),
+                    ].join(',');
                     block.comment = converter._createComment(commentText, block.id);
 
                     converter._addTextInput(block, 'VALUE', converter._isNumber(rh) ? rh.toString() : rh, '0');
