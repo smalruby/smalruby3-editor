@@ -1170,6 +1170,7 @@ export default {
     'gui.classroom.standard.projectExample': '{name} (an example of the name)',
     'gui.classroom.standard.schoolAll': 'All',
     'gui.classroom.standard.schoolEs': 'Elementary school',
+    'gui.classroom.standard.schoolHs': 'High school',
     'gui.classroom.standard.schoolJhs': 'Junior high school',
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',

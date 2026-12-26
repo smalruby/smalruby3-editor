@@ -1241,6 +1241,7 @@ export default {
     'gui.classroom.standard.projectExample': '{name}（作品の名前の例）',
     'gui.classroom.standard.schoolAll': 'すべて',
     'gui.classroom.standard.schoolEs': '小学校',
+    'gui.classroom.standard.schoolHs': '高校',
     'gui.classroom.standard.schoolJhs': '中学校',
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
