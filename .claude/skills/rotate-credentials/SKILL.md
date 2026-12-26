@@ -9,7 +9,7 @@ argument-hint: "[見張りの Issue の番号]"
 > **ホストの Claude で動かす。devcontainer（autopilot が動く場所）では動かさない。**
 > ホスト用の clone（`path/to/smalruby3-editor-host`）で起動する。方針と手順の正は
 > `docs/github-app-bot/README.md` の「鍵のローテーション」。期限の見張りは autopilot の定期タスク
-> `credential-expiry-check`（同じ README の「期限の見張り」）。
+> `credential-expiry`（同じ README の「期限の見張り」）。
 
 替えるのは**自分の鍵と自分の PAT だけ**。ほかの開発者の鍵は、管理者が `/bot-key-give rotate <login>` で替える。
 目安は 90 日ごとで、鍵と PAT を同じ日にそろえる（見張りの Issue が 1 つで済む）。

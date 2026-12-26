@@ -15,6 +15,7 @@
  */
 
 const fs = require('fs');
+const { StringDecoder } = require('string_decoder');
 const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
@@ -104,6 +105,18 @@ function createAnswerStore(opts = {}) {
             save();
         },
         /**
+         * 答えた質問を、答え待ちに戻す（答えだけでは進められず、daemon が 🙋 を付け直したとき・#4645）。
+         * 答えていなければ何もしない（人間のメモを消さない）。
+         */
+        reopen(issue) {
+            const e = entries[issue];
+            if (!e || e.status !== 'answered') return;
+            Object.assign(e, { status: 'open', drafts: {} });
+            delete e.records;
+            delete e.answeredAt;
+            save();
+        },
+        /**
          * worker を起こすときに取り出す。答えた（answered）ものだけ返す。答えていない質問は、
          * worker を起こし直す（人間が GitHub で 🙋 を外したなど）時点で古くなるので消す。
          * @returns {object|null}
@@ -153,8 +166,10 @@ function readJsonPost(req, res, run) {
         res.end(JSON.stringify(obj));
     };
     if (req.method !== 'POST') { send(405, { error: 'method not allowed' }); return true; }
+    // メモの日本語が 1 文字の途中で分かれて届いても、文字化けさせない（#4647）
+    const utf8 = new StringDecoder('utf8');
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > MAX_BODY_BYTES) req.destroy(); });
+    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > MAX_BODY_BYTES) req.destroy(); });
     req.on('end', () => {
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return send(400, { error: 'invalid json' }); }
@@ -394,15 +409,22 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
     }
     if (!state.monitorReleases) state.monitorReleases = {};
     state.monitorReleases[issue] = { at: (ctx.now || Date.now)(), seenGone: false };
-    // モニターの表示もすぐ追従させる（GraphQL は増やさない）
+    const it = markBoardReleased(state, issue);
+    if (it) {
+        for (const { field, value } of intents) if (field === 'Status') it.status = value;
+    }
+    return { ok: true };
+}
+
+/** 🙋 を外したことを、モニターの表示にもすぐ追従させる（GraphQL は増やさない）。board item（無ければ null）を返す */
+function markBoardReleased(state, issue) {
     const it = boardItem(state, issue);
     if (it) {
         it.hitlLabel = false;
         it.hitl = false;
         if (Array.isArray(it.labels)) it.labels = it.labels.filter((l) => l !== HITL_LABEL);
-        for (const { field, value } of intents) if (field === 'Status') it.status = value;
     }
-    return { ok: true };
+    return it;
 }
 
 function boardItem(state, issue) {
@@ -573,5 +595,5 @@ function deliverMonitorAnswers(issue, cwd, state, deps = {}) {
 
 module.exports = {
     writeQuestionsComment, registerQuestionsOnce, handleQuestionsHttp,
-    releaseHumanGate, delegateOnce, findingsOnce, handleDelegateHttp,
+    releaseHumanGate, markBoardReleased, surfaceError, delegateOnce, findingsOnce, handleDelegateHttp,
     recordHitlQuestions, proceedMonitorAnswer, deliverMonitorAnswers, createAnswerStore, handleAnswerHttp, answerOnce, MAX_BODY_BYTES };
