@@ -146,7 +146,7 @@ const AssignmentHandlers = {
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
-        let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh);
+        let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh, node);
         if (!block) {
             this._restoreContext(saved);
 
@@ -251,6 +251,7 @@ const AssignmentHandlers = {
         preBlocks.push(...split.preBlocks);
 
         let block = this._callConvertersHandler('onVasgn', scope, variable, rh, node);
+        this._rememberSavedValue(variable, valueNode);
         if (block && madeByThisAssignment && this._isHash(rh)) {
             variable.madeForHash = true;
         }

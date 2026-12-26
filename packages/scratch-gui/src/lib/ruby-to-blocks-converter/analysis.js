@@ -64,8 +64,28 @@ const MULTI_WRITE_TARGET_SCOPES = {
 // The values of a multiple assignment that becomes one assignment for each variable: literals only,
 // so that setting the variables one by one is the same as setting them together.
 const MULTI_WRITE_LITERAL_TYPES = new Set(['IntegerNode', 'FloatNode', 'StringNode', 'TrueNode', 'FalseNode']);
-// How the code uses a name. `string` / `notString`: set to a String / to another value.
-const EMPTY_USE = Object.freeze({ list: false, scalar: false, hash: false, string: false, notString: false });
+// How the code uses a name. `string` / `notString`: set to a String / to another value. `unknown`: set to a
+// copy of a variable that nothing tells about. `input`: set to a value made from `gets` or `answer`.
+const EMPTY_USE = Object.freeze({
+    list: false,
+    scalar: false,
+    hash: false,
+    string: false,
+    notString: false,
+    unknown: false,
+    input: false,
+});
+
+/**
+ * One use of a name from its uses in more than one place.
+ * @param {Array<?object>} uses - The uses (`EMPTY_USE`). Those that are not there are left out.
+ * @returns {?object} The use, or null when there is none.
+ */
+const mergeUses = (uses) => {
+    const found = uses.filter(Boolean);
+    if (found.length < 2) return found[0] || null;
+    return Object.fromEntries(Object.keys(EMPTY_USE).map((kind) => [kind, found.some((use) => use[kind])]));
+};
 
 // Methods that return an array, and how many arguments they take: a variable set to one is a list, as in
 // Ruby (issue #5039). `reverse` is of a String too, so it depends on its receiver.
@@ -151,7 +171,7 @@ const withoutParentheses = (node) => {
  * `console.gets` (`【外部からの入力】` of the Japanese mode), `x + "literal"` (so `a = a + "x"` keeps
  * `a` a String, issue #1659), or the value of a method that returns a String (`x.to_s`, `x.upcase`,
  * `"ab".reverse`, `"ab" * 3`, `"1:2".split(":")[0]`, issue #5134).
- * `reverse` and `delete` of a variable depend on the variable: see `receiverVariableOf`.
+ * A value that depends on the variables in it (`@a.reverse`) is not one: see `stringKindOf`.
  * @param {?object} valueNode - The prism node of the value.
  * @returns {boolean} true if the value is a String.
  */
@@ -200,6 +220,105 @@ const receiverVariableOf = (valueNode) => {
     const receiver = withoutParentheses(node.receiver);
     if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(receiver))) return { receiver, method };
     return receiverVariableOf(receiver);
+};
+
+/**
+ * The two sides of `a + b`.
+ * @param {?object} node - A prism node.
+ * @returns {?Array<object>} The nodes of the left and the right side, or null when it is not a `+`.
+ */
+const sidesOfPlus = (node) => {
+    if (nodeTypeName(node) !== 'CallNode' || String(node.name) !== '+' || !node.receiver) return null;
+    const args = node.arguments_ ? node.arguments_.arguments_ : [];
+    return args.length === 1 ? [node.receiver, args[0]] : null;
+};
+const isStringLiteral = (node) => STRING_VALUE_NODE_TYPES.has(nodeTypeName(withoutParentheses(node)));
+
+/**
+ * Whether a value is made from what the user types (`gets`, `answer`, `console.gets`): `gets.split(" ")[0]`,
+ * `@a.reverse` after `@a = gets`. Two such values are added as numbers (issue #5153).
+ * @param {?object} valueNode - The prism node of the value.
+ * @param {function(object): ?object} useOf - How the code uses the variable of a node that reads it.
+ * @returns {boolean} true if it is.
+ */
+const isMadeFromInput = (valueNode, useOf) => {
+    const node = withoutParentheses(valueNode);
+    const type = nodeTypeName(node);
+    if (VARIABLE_READ_NODE_TYPES.has(type)) {
+        const use = useOf(node);
+        return Boolean(use) && use.input;
+    }
+    if (type !== 'CallNode') return false;
+    if (!node.receiver) return !node.arguments_ && STRING_CALLS_WITHOUT_RECEIVER.has(String(node.name));
+    if (String(node.name) === 'gets' && isConsoleReceiver(node.receiver)) return true;
+    const sides = sidesOfPlus(node);
+    if (sides) return !sides.some(isStringLiteral) && sides.every((side) => isMadeFromInput(side, useOf));
+    return isMadeFromInput(node.receiver, useOf);
+};
+
+/**
+ * Whether two values joined with `+` make a String: both are Strings, and not both of them are made from what
+ * the user types, as children write `gets.split(" ")[0] + gets.split(" ")[1]` to add two numbers (issue #5153).
+ * @param {?string} left - The kind of the left side (`stringKindOf`).
+ * @param {?string} right - The kind of the right side.
+ * @returns {boolean} true if they do.
+ */
+const isJoinOfKinds = (left, right) =>
+    [left, right].every((kind) => kind === 'string' || kind === 'input') && [left, right].includes('string');
+
+/**
+ * What is known about a variable as a String (see `stringKindOf`).
+ * @param {?object} use - How the code uses the variable (`EMPTY_USE`), or null when the code does not set it.
+ * @returns {?string} 'string', 'input', 'unknown', or null.
+ */
+const stringKindOfUse = (use) => {
+    if (!use) return 'unknown';
+    if (use.list || use.hash || use.notString) return null;
+    if (!use.string || use.unknown) return 'unknown';
+    return use.input ? 'input' : 'string';
+};
+
+/**
+ * What is known about a value as a String, from its code and how the code uses the variables in it (issue
+ * #5153). The analysis (for a variable set to the value) and the conversion of `+` both use this.
+ * @param {?object} valueNode - The prism node of the value.
+ * @param {function(object): ?object} useOf - How the code uses the variable of a node that reads it
+ *   (`EMPTY_USE`), or null when the code does not set it.
+ * @returns {?string} 'string', 'input' (a String made from what the user types), 'unknown' (a variable that
+ *   nothing tells about), 'unknownSum' (a `+` with such a variable), or null when it is not known to be a String.
+ */
+const stringKindOf = (valueNode, useOf) => {
+    const node = withoutParentheses(valueNode);
+    const stringOrInput = () => (isMadeFromInput(node, useOf) ? 'input' : 'string');
+    if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(node))) {
+        return stringKindOfUse(useOf(node));
+    }
+    const receiverVariable = receiverVariableOf(node);
+    if (receiverVariable) {
+        // `delete` of a list or a hash gives the item. `reverse` of a variable set to anything but a String
+        // may be of an array.
+        const use = useOf(receiverVariable.receiver);
+        if (use && (use.list || use.hash || (use.notString && receiverVariable.method === 'reverse'))) return null;
+        return stringOrInput();
+    }
+    if (isStringValueNode(node)) return stringOrInput();
+    const sides = sidesOfPlus(node);
+    if (sides) {
+        if (isStringLiteral(sides[0])) return 'string';
+        const kinds = sides.map((side) => stringKindOf(side, useOf));
+        if (kinds.includes(null)) return null;
+        if (kinds.some((kind) => kind === 'unknown' || kind === 'unknownSum')) return 'unknownSum';
+        return isJoinOfKinds(...kinds) ? 'string' : null;
+    }
+    // A letter of a string variable (`@a[0]`)
+    if (nodeTypeName(node) === 'CallNode' && String(node.name) === '[]' && node.arguments_) {
+        const receiver = withoutParentheses(node.receiver);
+        if (node.arguments_.arguments_.length === 1 && VARIABLE_READ_NODE_TYPES.has(nodeTypeName(receiver))) {
+            const kind = stringKindOf(receiver, useOf);
+            return kind === 'string' || kind === 'input' ? kind : null;
+        }
+    }
+    return null;
 };
 
 /**
@@ -328,9 +447,11 @@ const variableCollector = (lineOf, isProjectList) => {
     // The assignments of an array that a method returns (`arrayResultOf`), decided in `finish`
     const arrayResults = [];
     const arrayWrites = new Map();
-    // The assignments of `reverse` or `delete` of a variable that give no list: a String when the variable
-    // is one, decided in `decideStringsByReceiver`
-    const receiverValues = [];
+    // The assignments of a value whose kind may depend on other variables (`@b = @a`, `@b = @a.reverse`),
+    // decided in `decideStrings`
+    const stringWrites = [];
+    // Every `=`, to find the variables set to a value made from what the user types
+    const valueWrites = [];
     // The names that are a variable for a command (`show_variable("@a")`) or a setter (`self.a = 1`)
     const variableNames = new Set();
     let nextUnit = 1;
@@ -376,7 +497,9 @@ const variableCollector = (lineOf, isProjectList) => {
         if (INSTANCE_OR_GLOBAL_NODE_TYPES.has(type)) rubyNames.add(String(node.name));
         if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
             const valueType = nodeTypeName(node.value);
-            const result = isProjectList && VALUE_WRITE_NODE_TYPES.has(type) ? arrayResultOf(node.value) : null;
+            const isValueWrite = VALUE_WRITE_NODE_TYPES.has(type);
+            const result = isProjectList && isValueWrite ? arrayResultOf(node.value) : null;
+            if (isValueWrite) valueWrites.push({ name: String(node.name), unit, value: node.value });
             if (result) {
                 arrayResults.push({ name: String(node.name), unit, node, reverseOf: result.reverseOf || null });
             } else if (valueType === 'ArrayNode') {
@@ -385,11 +508,12 @@ const variableCollector = (lineOf, isProjectList) => {
                 mark(node.name, 'hash', unit);
             } else {
                 mark(node.name, 'scalar', unit, node);
-                const receiverVariable = receiverVariableOf(node.value);
-                if (receiverVariable) {
-                    receiverValues.push({ name: String(node.name), unit, ...receiverVariable });
+                if (isStringValueNode(node.value)) {
+                    mark(node.name, 'string', unit);
+                } else if (isValueWrite || receiverVariableOf(node.value) || node.binaryOperator === '+') {
+                    stringWrites.push({ name: String(node.name), unit, value: node.value, isValueWrite });
                 } else {
-                    mark(node.name, isStringValueNode(node.value) ? 'string' : 'notString', unit);
+                    mark(node.name, 'notString', unit);
                 }
             }
         } else if (type === 'MultiWriteNode') {
@@ -424,30 +548,56 @@ const variableCollector = (lineOf, isProjectList) => {
     };
 
     /**
-     * Decide whether each name set to `reverse` or `delete` of a variable is set to a String (issue #5134):
-     * not when the variable is a list or a hash. For `reverse`, not when the code sets the variable to
-     * anything but a String either: it may hold an array. The variable may be set to `reverse` of another
-     * variable too, so go on until nothing changes.
+     * Decide whether each name set to a value that depends on other variables is set to a String (issues #5134
+     * and #5153). The variables may depend on one another, so go on until nothing changes: a use is only added.
      * @param {function(string, number): Array<object>} usesOf - The uses of a name in a unit.
      */
-    const decideStringsByReceiver = (usesOf) => {
-        const isOther = ({ unit, receiver, method }) => {
-            const name = String(receiver.name);
-            const receiverUses = usesOf(name, unit);
-            if (receiverUses.length === 0) return Boolean(isProjectList) && /^[@$]/.test(name) && isProjectList(name);
-            return receiverUses.some((use) => use.list || use.hash || (use.notString && method === 'reverse'));
+    const decideStrings = (usesOf) => {
+        const useIn = (unit) => (readNode) => {
+            const name = String(readNode.name);
+            const use = mergeUses(usesOf(name, unit));
+            if (use) return use;
+            return isProjectList && /^[@$]/.test(name) && isProjectList(name) ? { ...EMPTY_USE, list: true } : null;
         };
-        let rest = receiverValues;
-        let size = -1;
-        while (size !== rest.length) {
-            size = rest.length;
-            rest = rest.filter((value) => {
-                if (!isOther(value)) return true;
-                mark(value.name, 'notString', value.unit);
-                return false;
-            });
-        }
-        rest.forEach(({ name, unit }) => mark(name, 'string', unit));
+        /**
+         * Mark the names set by some assignments until nothing changes.
+         * @param {Array<object>} writes - The assignments.
+         * @param {function(object): ?string} markOf - The use to mark for an assignment, or null for none now.
+         */
+        const markUntilStable = (writes, markOf) => {
+            const done = writes.map(() => new Set());
+            let changed = true;
+            while (changed) {
+                changed = false;
+                for (let i = 0; i < writes.length; i++) {
+                    const use = markOf(writes[i]);
+                    if (use && !done[i].has(use)) {
+                        done[i].add(use);
+                        mark(writes[i].name, use, writes[i].unit);
+                        changed = true;
+                    }
+                }
+            }
+        };
+        markUntilStable(valueWrites, ({ unit, value }) => (isMadeFromInput(value, useIn(unit)) ? 'input' : null));
+
+        const markOfKind = ({ unit, value, isValueWrite }) => {
+            const kind = stringKindOf(value, useIn(unit));
+            // `@a += @b` joins only a String that is not made from what the user types
+            if (kind === null || (kind === 'input' && !isValueWrite && !receiverVariableOf(value)))
+                return 'notString';
+            return kind === 'string' || kind === 'input' ? 'string' : null;
+        };
+        markUntilStable(stringWrites, markOfKind);
+        // What is left depends on a variable that nothing tells about: a copy of it is not known either, and `+`
+        // with it is the number `+`.
+        markUntilStable(stringWrites, (write) => {
+            const use = markOfKind(write);
+            if (use) return use;
+            return write.isValueWrite && stringKindOf(write.value, useIn(write.unit)) === 'unknown'
+                ? 'unknown'
+                : 'notString';
+        });
     };
 
     /**
@@ -520,13 +670,13 @@ const variableCollector = (lineOf, isProjectList) => {
             } else {
                 mark(name, 'scalar', unit, node);
                 if (reverseOf && !givesArray(result)) {
-                    receiverValues.push({ name, unit, receiver: reverseOf, method: 'reverse' });
+                    stringWrites.push({ name, unit, value: node.value, isValueWrite: true });
                 } else {
                     mark(name, 'notString', unit);
                 }
             }
         });
-        decideStringsByReceiver(usesOf);
+        decideStrings(usesOf);
     };
 
     const finish = () => {
@@ -875,7 +1025,7 @@ const classCollector = (lineOf) => {
  * conversion needs. The result is frozen (the conversion must not change it).
  *
  * - `variables`: how the code uses each Ruby name (`@a` / `$a` / `a`): `uses[name]` is
- *   `{list, scalar, hash, string, notString}`; `firstUses[name]` is the earliest line (and node)
+ *   `{list, scalar, hash, string, notString, unknown, input}`; `firstUses[name]` is the earliest line (and node)
  *   where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
  *   the instance and global variables that the code reads or sets; `arrayWrites` has the assignments that
  *   set a list to the array that a method returns (`@a = "1:2".split(":")`, issue #5039).
@@ -937,4 +1087,4 @@ const analyze = (root, { source, isProjectList = null }) => {
     });
 };
 
-export { analyze, isStringValueNode, multiWritePairs };
+export { analyze, EMPTY_USE, isJoinOfKinds, mergeUses, multiWritePairs, stringKindOf, stringKindOfUse };

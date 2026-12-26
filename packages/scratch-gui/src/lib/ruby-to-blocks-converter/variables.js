@@ -81,7 +81,7 @@ const VariablesConverter = {
         };
 
         // Register onXxx handlers
-        converter.registerOnOpAsgn((lh, operator, rh) => {
+        converter.registerOnOpAsgn((lh, operator, rh, node) => {
             let block;
             if (!converter._isString(lh)) {
                 return block;
@@ -96,7 +96,8 @@ const VariablesConverter = {
                 // Check if this is a string-typed variable: use operator_join
                 if (
                     variable.dataType === 'string' ||
-                    (converter._isStringVariable(variable) && converter._isStringOperand(rh))
+                    (converter._isStringVariable(variable) && converter._isStringOperand(rh)) ||
+                    (node && converter._isJoiningAssignment(node, rh))
                 ) {
                     block = converter._createBlock('data_setvariableto', 'statement', {
                         fields: {

@@ -100,6 +100,8 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 hash: false,
                 string: true,
                 notString: false,
+                unknown: false,
+                input: false,
             });
             expect(analysis.variables.uses['@b'].list).toBe(true);
             expect(analysis.variables.uses['@c'].hash).toBe(true);
