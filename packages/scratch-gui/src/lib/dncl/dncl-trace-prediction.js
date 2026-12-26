@@ -12,6 +12,7 @@
 // and loops one after another with numbers have the rows of the trace table (`1-1`, `1-2`, ...; `1`,
 // `2`, `1`, `2`); the others start with 3 rows that stand for the times round of the run in their order.
 import { parse, writeJa } from '@smalruby/ja-notation';
+import { conditionOf } from './dncl-trace-table';
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const MAX_INITIAL_ROUNDS = 20;
@@ -34,7 +35,6 @@ const LOOP_FOR = /^(\S+?)\s*を\s*(\S+?)\s*から\s*(\S+?)\s*まで\s*(\S+?)\s*�
 // `x < 3 の間` (its closing `を繰り返す` is read too, after the loop has been found by its first line).
 const LOOP_ANY = /(?:繰り返す|の間)\s*[:：、，,]?\s*$/;
 const ASSIGN = /^([A-Za-z_぀-ヿ一-鿿][\w぀-ヿ一-鿿]*)\s*(\[[^\]]*\])?\s*(?:=(?!=)|←|＝)/;
-const CONDITION = /もし\s*(.+?)\s*ならば/;
 
 const numberOf = (text) => (NUMBER.test(text) ? Number(text) : null);
 
@@ -112,6 +112,10 @@ const knownLoop = (s, names = []) => {
 const namesSetBy = (s) => [...(s.targets || []), s.target].filter((t) => t && t.type === 'Name').map((t) => t.name);
 
 const loopNamesOf = (loop) => [loop.name, ...loop.body.filter(Boolean).flatMap(loopNamesOf)];
+
+// The functions of the program by name.
+const functionsOf = (program) =>
+    new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
 
 /**
  * The names of the functions a part of the JaAST calls, once for each place they are called.
@@ -269,7 +273,7 @@ const loopsOf = (lines) => {
     const { program } = parse(lines.join('\n'));
     if (!program || !hasLoop(program.body)) return null;
     const unknown = { loop: null, planned: { rows: null } };
-    const functions = new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
+    const functions = functionsOf(program);
     const body = statementsWithLoops(program, functions);
     if (!body) return unknown;
     const outer = outerLoopsOf(body);
@@ -302,8 +306,7 @@ const loopsOf = (lines) => {
  */
 const writtenCondition = (name) => {
     const { program } = parse(`もし ${name} ならば:\n    x = 1`);
-    const match = program && CONDITION.exec(writeJa(program));
-    return match ? match[1] : name;
+    return (program && conditionOf(writeJa(program))) || name;
 };
 
 const conditionLinesIn = (body) =>
@@ -321,7 +324,7 @@ const conditionLinesIn = (body) =>
 const conditionLinesInLoops = (lines) => {
     const { program } = parse(lines.join('\n'));
     if (!program) return null;
-    const functions = new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
+    const functions = functionsOf(program);
     const bodies = outerLoopsOf(program.body).map((loop) => loop.body);
     const { called } = functionsCalledIn(bodies, functions);
     return new Set([...bodies, ...[...called].map((name) => functions.get(name).body)].flatMap(conditionLinesIn));
@@ -401,9 +404,9 @@ const predictionShape = (lines, { fill = 'all' } = {}) => {
             }
             return;
         }
-        const condition = CONDITION.exec(text);
+        const condition = conditionOf(text);
         if (condition) {
-            conditions.push({ name: condition[1], line: index + 1 });
+            conditions.push({ name: condition, line: index + 1 });
             return;
         }
         const assign = ASSIGN.exec(text);

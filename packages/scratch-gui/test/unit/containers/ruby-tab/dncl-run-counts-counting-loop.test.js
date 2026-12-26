@@ -391,4 +391,32 @@ describe('the same condition on two lines of a loop', () => {
             ['真', '', '真'],
         ]);
     }, 20000);
+
+    // The run writes `x>5` again as `x > 5` in the もし, and leaves the words of a comment and a text.
+    test.each([
+        ['a comment', '    # もし x>5 ならば'],
+        ['a comment at the end of a line', '    y = 1  # もし x>5 ならば'],
+        ['a comment on a loop', '    # もし x > 5 ならば 繰り返す'],
+        ['a text', '    表示する("もし x>5 ならば")'],
+    ])(
+        'the words of a condition in %s are not one of the lines',
+        async (_, line) => {
+            const ja = [
+                'x = 5',
+                'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+                line,
+                '    もし x>5 ならば:',
+                '        表示する(x)',
+                '    x = x + 1',
+            ].join('\n');
+            const { table } = await runJapanese(ja);
+            const shape = predictionShape(ja.split('\n'));
+            expect(conditionsOf(shape).map(columnHead)).toEqual(['x>5']);
+            expect(conditionsOf(traceTableInPredictionOrder(table, shape)).map(columnHead)).toEqual(['x > 5']);
+            const [{ key }] = conditionsOf(shape);
+            const { cells } = comparePrediction(shape, initialPredictionRows(shape), table);
+            expect(cells.slice(1, 3).map((row) => row[key].actual)).toEqual(['偽', '真']);
+        },
+        20000,
+    );
 });

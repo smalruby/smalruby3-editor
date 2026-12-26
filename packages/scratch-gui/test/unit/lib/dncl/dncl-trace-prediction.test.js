@@ -865,6 +865,9 @@ describe('the same condition on two lines of a loop', () => {
         const IF = ['もし x > 5 ならば:', '    y = 2'];
         expect(conditionsOf([...LOOP, ...IF])).toEqual(['x > 5']);
         expect(conditionsOf([...LOOP, '# もし x > 5 ならば'])).toEqual(['x > 5']);
+        expect(conditionsOf([...LOOP, '    # もし y > 1 ならば', '    表示する("もし y > 2 ならば")'])).toEqual([
+            'x > 5',
+        ]);
         expect(conditionsOf([...LOOP.slice(0, 1), '    y = 1', ...IF, ...IF])).toEqual(['x > 5']);
         // The one in the loop is the one compared, also when it comes after the other.
         const lines = [...IF, ...LOOP];

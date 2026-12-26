@@ -47,13 +47,16 @@ const lineLabel = (line) => `(${String(line).padStart(2, '0')})`;
 
 const toBoolean = (value) => value === true || value === 'true' || value === 1 || value === '1';
 
+// The `もし` is a word of the program: not one in a comment or in a text (nothing of them starts before it).
+const CONDITION = /^[^#＃/"'「“]*?もし\s*(.+?)\s*ならば/;
+
 /**
  * The words of the condition of a `もし` line, for the head of its column.
  * @param {string} text - The Japanese line.
  * @returns {?string} The condition, or null when the line has no `もし … ならば`.
  */
 const conditionOf = (text) => {
-    const match = /もし\s*(.+?)\s*ならば/.exec(text || '');
+    const match = CONDITION.exec(text || '');
     return match ? match[1] : null;
 };
 
@@ -304,4 +307,4 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     };
 };
 
-export { columnHead, DEFAULT_MAX_ROWS, dnclTraceTable, formatTraceValue, lineLabel };
+export { columnHead, conditionOf, DEFAULT_MAX_ROWS, dnclTraceTable, formatTraceValue, lineLabel };
