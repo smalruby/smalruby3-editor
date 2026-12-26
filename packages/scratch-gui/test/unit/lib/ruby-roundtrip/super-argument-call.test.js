@@ -153,4 +153,66 @@ describe('Ruby Roundtrip: a call in the arguments of super (#5267)', () => {
         expect(converter.errors[0].row).toBe(FIRST_LINE_OF_BAR - 1);
         expect(converter.errors[0].text).toContain(`"${line}" is the wrong instruction.`);
     });
+
+    test.each([
+        ['a number', 'super(5)'],
+        ['a string', 'super("a")'],
+        ['true', 'super(true)'],
+        ['false', 'super(false)'],
+        ['a comparison', 'super(n > 1)'],
+        ['a symbol as a string', 'super(:a.to_s)'],
+    ])('an argument that fits in an input is kept: %s', async (_name, line) => {
+        await expectBody([line, 'move(1)']);
+    });
+
+    // `foo(:a)` was an error, but `super(:a)` came back as `super()` without one (issue #5274).
+    test.each([
+        ['an array', '([1, 2])'],
+        ['an empty array', '([])'],
+        ['a symbol', '(:a)'],
+        ['nil', '(nil)'],
+        ['self', '(self)'],
+        ['keywords', '(a: 1)'],
+        ['a hash', '({ a: 1 })'],
+        ['a regular expression', '(/a/)'],
+    ])('an argument that has no block is the error of any other call: %s', async (_name, args) => {
+        const errorOf = async (code) => {
+            const newConverter = makeConverter(target, runtime, { version: '2' });
+            expect(await newConverter.targetCodeToBlocks(target, code)).toBe(false);
+            expect(newConverter.errors).toHaveLength(1);
+            return newConverter.errors[0];
+        };
+        const superError = await errorOf(program(`super${args}`, 'move(1)'));
+        expect(superError.row).toBe(FIRST_LINE_OF_BAR - 1);
+        expect(superError.text).toContain('invalid type of My Block "bar" argument #1.');
+        // Without `super`, `bar` of the class cannot have the name of the method of the module.
+        const code = program(`foo${args}`, 'move(1)').replace('module Utils\n  def bar', 'module Utils\n  def baz');
+        const callError = await errorOf(code);
+        expect(superError.text).toBe(callError.text.replace('"foo"', '"bar"'));
+    });
+
+    test('the error tells which argument has no block', async () => {
+        const code = program('super(1, nil)', 'move(1)').replace(/bar\(n\)/g, 'bar(n, m)');
+        expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].text).toContain('invalid type of My Block "bar" argument #2.');
+    });
+
+    test.each([
+        ['more arguments than the method of the module', 'super(1, 2)'],
+        ['a call in the argument that is too many', 'super(1, foo(2))'],
+        ['a block argument', 'super(1, &n)'],
+        ['a block', 'super(1) { move(1) }'],
+        ['a block without arguments', 'super { move(1) }'],
+    ])('what the call has no place for is an error, as for any other call: %s', async (_name, line) => {
+        expect(await converter.targetCodeToBlocks(target, program(line, 'move(1)'))).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].row).toBe(FIRST_LINE_OF_BAR - 1);
+        expect(converter.errors[0].text).toContain(`"${line}" is the wrong instruction.`);
+    });
+
+    test('fewer arguments than the method of the module are filled with the defaults', async () => {
+        const output = await rubyToBlocksToRuby(converter, target, program('super()', 'move(1)'));
+        expect(output).toContain('    super("")\n');
+    });
 });

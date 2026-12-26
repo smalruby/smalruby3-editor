@@ -549,7 +549,7 @@ class Sprite1
 end
 ```
 
-`super(引数)` で明示的に引数を渡すこともできます。引数には `super(foo(1))` や `super("ab".reverse.length)` のように、メソッドの値も書けます。
+`super(引数)` で明示的に引数を渡すこともできます。引数には `super(foo(1))` や `super("ab".reverse.length)` のように、メソッドの値も書けます。配列・シンボル・`nil` は渡せず、モジュール側のメソッドより多い引数も書けません（エラーになります）。
 
 ```ruby
 module Utils
