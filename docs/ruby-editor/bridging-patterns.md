@@ -107,7 +107,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 |---|---|---|---|
 | `_<名前>_<番号>_`（例: `_a_1_`） | ローカル変数 `a` | スプライト（ステージ）の変数・リスト | `constants.js` の `LOCAL_VARIABLE_PATTERN`、`variable-utils.js` の `_lookupOrCreateVariableOrList` |
 | `_return_<メソッド>_` | メソッドの戻り値 | スプライトの変数 | `my-blocks.js`、`expressions.js` の `visitReturnNode` |
-| `_return_<メソッド>_<番号>_` | 同じ行の 2 回目より前の呼び出しの戻り値の控え | スプライトの変数 | `my-blocks.js` |
+| `_return_<メソッド>_<番号>_` | 同じ行の 2 回目より前の呼び出しの戻り値の控えと、読む前に同じメソッドがもう一度動くときの控え | スプライトの変数 | `my-blocks.js`、`return-value-temps.js` |
 | `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え。`if` になった `case` の式のメソッドの値にも使う（P12） | スプライト（ステージ）の変数 | `return-value-temps.js`、`ruby-generator/control.js` |
 | `_hash_<名前>_keys_` / `_hash_<名前>_values_` | ハッシュ `@<名前>` のキーと値 | リスト 2 つ | `variable-utils.js` の `_hashKeysListName` / `_hashValuesListName` |
 | `_<名前>_list_`（`_<名前>_list2_` ...）（Ruby では `@_a_list_`） | 同じ名前の変数のとなりにあるリスト `a` | リスト | 生成器 `variables.js` の `rubyBaseNameOfVariable`、変換器 `variable-utils.js` の `_listNameOfAlias` |
@@ -173,6 +173,7 @@ end
 - **定義側**: 最後の式は `_return_foo_ = <値>` のブロックになる（`@ruby:return:foo`）。明示の `return x` は `_return_foo_ = x`（`@ruby:syntax:return @ruby:return:foo`）と「このスクリプトを止める」（`@ruby:syntax:return`）の 2 つになり、定義の先頭に `_return_foo_ = ""`（`@ruby:return:foo:initialize`）が入る（前の呼び出しの値が残らないように）。
 - **呼び出し側**: 値として使う呼び出しは、呼び出しのブロック（`procedures_call`）を文の前に置き、値の場所では変数 `_return_foo_` を読む。両方に `@ruby:return:foo` を付ける。
 - **同じ行で 2 回以上呼ぶとき**（`foo(1) + foo(2)`）: 先の呼び出しの値はあとの呼び出しで上書きされるので、`_return_foo_1_ = _return_foo_` のブロックで控えておき、控えを読む。最後の 1 回より前の呼び出しは `@ruby:return:foo:<番号>` になる。
+- **値を読む前に、同じメソッドがほかの所でもう一度動くとき**（`g(1) + h(2)` で、`h` が中で `g` を呼ぶ）: `_return_g_` も控えの `_return_g_1_` も、`h` の中の文が上書きする。そのときだけ、`g(1)` の値を、ほかの文が使わない番号の控え（`_return_g_<番号>_`・`@ruby:return:g:<番号>`）に入れる（`return-value-temps.js` の `_keepReturnValuesNotOverwritten`）。番号はコードの中で `g` を値として呼ぶ数から始め（文ごとの番号はそれより小さい）、メソッド `g_2` があれば 2 を飛ばす。ループの条件のように同じ呼び出しを 2 回変換しても、同じ番号になる。あいだに `g` が動くかどうかは、分析の段の `procedures.definitions` の `calls`（本体が呼ぶ名前）をたどって決める（`analyze-stage.js` の `_methodsRunInBodiesOf`）。式の中のかっこの `if` の中身（`g(1) + (if … @z = g(2) … end; 1)`）が同じ控えに入れるときも同じ。生成器は番号の控えを書かないので、Ruby には書いたとおりに戻る。
 - **呼び出しのキャッシュ（生成器）**: 生成器は `@ruby:return:foo` の `procedures_call` を書くとき、出力せずに `Generator.returnCallCache_['foo']` へ `foo(3)` を入れる。あとで同じ注釈の変数ブロック（`data_variable`）を書くときにキャッシュから取り出し、変数の代わりに `foo(3)` を書く（`procedure.js` / `data.js`）。控えのブロック（`@ruby:return:foo:1`）と初期化のブロック（`:initialize`）は何も書かない。
 - **保存すると変数ブロックの注釈は外れる**: sb3 は入力の中の変数ブロック（`data_variable`）をブロックにせず値（primitive）として保存し、読み込むときに別の ID のブロックを作り直す。そのため、値の場所の `_return_foo_` に付けた `@ruby:return:foo` は読み込み直すと無くなる（呼び出しのブロックの注釈は残る）。生成器は、注釈の無い変数ブロックでも、名前が `_return_foo_` ならキャッシュの `foo` を、`_return_foo_1_` なら `foo:1` を取り出して呼び出しを書く（`data.js` の `returnCallKeyOfVariable`）。名前は Ruby の名前ではなく変数そのものの名前で見る（Ruby の名前は、ステージでは `$_return_foo_`、`even?` のような `?` / `!` は `_` に置きかわって `@_return_even__` になり、キャッシュの名前と合わない）。値の場所の変数ブロックの注釈だけに頼る橋渡しは、保存と読み込みで壊れる。
 - **`return` があるか**: 定義の中に `return` が 1 つでもあるか（値の無い `return`、`do ... end` や `if` の中の `return` も数える）は、変換の前に分析の段（`procedures.definitions` の `hasReturn`）で `def` ごとに決める。変換の途中に、それまでに作ったブロックの注釈を文字列で探して決めてはいけない（`@ruby:return:foo` を部分一致で探すと、`return` のある `foo_bar` の後に書いた `foo` まで値を返すメソッドになり、初期化のブロックと変数 `_return_foo_` が増えていた）。
@@ -198,10 +199,10 @@ end
 **できないこと**（エラーになる形）:
 
 - 2 つ以上の値を返す `return 1, 2`、配列・ハッシュ・`self` など、ブロックで値にできないものを返す `return [1]`。
-- 値を返す呼び出しと、その値を読むブロックのあいだで、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`、`f` の中の `return g(n) + f(n - 1)`）。中の呼び出しが同じ文をもう一度動かし、`_return_g_`（控えの `_return_g_1_` も）を上書きするので、Ruby と同じ値にならない。文ごとに、値を読む変数ブロックと、同じ印（`@ruby:return:g`）の呼び出しのあいだを調べる（`return-value-temps.js` の `_checkReturnValuesNotOverwritten`）。値をメソッド自身の引数の中だけで読む形（`f(g(n))`・`f(f(n - 1))`）は、呼ぶ前に読むのでエラーにしない。
+- 値を返す呼び出しと、その値を読むブロックのあいだで、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`、`f` の中の `return g(n) + f(n - 1)`）。中の呼び出しが同じ文をもう一度動かし、`_return_g_`（控えの `_return_g_1_` も）を上書きするので、Ruby と同じ値にならない。ほかのメソッドを通して自分に戻る形（`f` の中の `return g(n) + h(n - 1)` で、`h` が `f` を呼ぶ）も、ほかの文と重ならない控えまで上書きするので、同じエラーにする（`_selfCallBetween`）。文ごとに、値を読む変数ブロックと、同じ印（`@ruby:return:g`）の呼び出しのあいだを調べる（`return-value-temps.js` の `_keepReturnValuesNotOverwritten`）。値をメソッド自身の引数の中だけで読む形（`f(g(n))`・`f(f(n - 1))`）は、呼ぶ前に読むのでエラーにしない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
 
-**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`、`ruby-roundtrip/self-call-after-another-call.test.js`。
+**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`、`ruby-roundtrip/self-call-after-another-call.test.js`、`ruby-roundtrip/return-value-overwritten-in-method.test.js`。
 
 ### P3. メソッドブロックの戻り値（文字列・配列・ハッシュのメソッド）
 

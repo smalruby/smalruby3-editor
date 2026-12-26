@@ -745,6 +745,9 @@ const ExpressionHandlers = {
             }
         }
 
+        // The node of the call, as for the call of any other method (`my-blocks.js`)
+        this._context.procedureCallNodes[callBlock.id] = node;
+
         // Track this call for procedure boolean detection
         if (!this._context.procedureCallBlocks[procedure.id]) {
             this._context.procedureCallBlocks[procedure.id] = [];

@@ -177,6 +177,45 @@ const AnalyzeStage = {
         const analysis = this._analyses().find(({ procedures }) => procedures.ofNode.has(defNode));
         return analysis ? analysis.procedures.ofNode.get(defNode) : null;
     },
+
+    /**
+     * The methods that run while the bodies of some methods run: those that they call, those that these
+     * call, and so on (`procedures.definitions`, `calls`). A method given is among them only when one of the
+     * bodies calls it. The names are those of the procedures: a method of a module that `super` calls has a
+     * name of its own (`superMethodMap`).
+     * @param {Array<string>} names - The names of the methods.
+     * @returns {Set<string>} The names of the methods that the bodies run.
+     */
+    _methodsRunInBodiesOf(names) {
+        if (names.length === 0) return new Set();
+        const superMethodMap = this._context.superMethodMap || {};
+        const renamedNameOf = (definition) => {
+            const entry = superMethodMap[definition.name];
+            const moduleDef = entry && this._context.modules[entry.moduleName];
+            return moduleDef && moduleDef.methods.includes(definition.node) ? entry.renamedProcName : null;
+        };
+        const callsOf = Object.create(null);
+        this._analyses().forEach(({ procedures }) => {
+            procedures.definitions.forEach((definition) => {
+                const renamed = renamedNameOf(definition);
+                const name = renamed || definition.name;
+                const calls = [...definition.calls];
+                const superEntry = superMethodMap[definition.name];
+                if (definition.usesSuper && superEntry && !renamed) calls.push(superEntry.renamedProcName);
+                callsOf[name] = [...(callsOf[name] || []), ...calls];
+            });
+        });
+        const found = new Set();
+        const rest = [...names];
+        while (rest.length > 0) {
+            (callsOf[rest.pop()] || []).forEach((name) => {
+                if (!callsOf[name] || found.has(name)) return;
+                found.add(name);
+                rest.push(name);
+            });
+        }
+        return found;
+    },
 };
 
 export default AnalyzeStage;

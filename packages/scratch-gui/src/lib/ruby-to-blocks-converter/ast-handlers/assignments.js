@@ -231,7 +231,7 @@ const AssignmentHandlers = {
         }
         const variable = this._lookupOrCreateVariable(varName);
         // Whether this assignment made the variable: one made only to be set to a hash is left out
-        // at the end when nothing uses it (see `_dropUnusedHashVariables`, issue #1666).
+        // at the end when nothing uses it (see `_dropUnusedVariables`, issue #1666).
         const storeOfVariable = this._savedStore(saved, scope === 'local' ? 'localVariables' : 'variables');
         const madeByThisAssignment = !Object.values(storeOfVariable).includes(variable);
         // Visit the value as a value, like an argument of `say(...)`: a call of a method that returns
@@ -251,7 +251,7 @@ const AssignmentHandlers = {
         let block = this._callConvertersHandler('onVasgn', scope, variable, rh, node);
         this._rememberSavedValue(variable, valueNode);
         if (block && madeByThisAssignment && this._isHash(rh)) {
-            variable.madeForHash = true;
+            variable.droppedIfUnused = true;
         }
         if (!block) {
             this._restoreContext(saved);
