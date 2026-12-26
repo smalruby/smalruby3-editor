@@ -17,6 +17,10 @@ import { chromium } from 'playwright';
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8601/';
 const MODE = process.env.MODE || 'websocket';
 const SCENARIO = process.env.SCENARIO || 'vars';
+if (!['quiet', 'vars', 'messages', 'end'].includes(SCENARIO) || !['websocket', 'polling'].includes(MODE)) {
+    console.log(`SCENARIO か MODE の名前が違う: ${SCENARIO} / ${MODE}`);
+    process.exit(1);
+}
 const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '.screenshots');
 mkdirSync(OUT_DIR, { recursive: true });
 
@@ -342,6 +346,10 @@ try {
         await p1.press(KEYS.sameMessage);
         await wait(2000);
         await measure('1番=同じメッセージのずっと / 2番=30 秒操作なしで変数 / 3番=課題の外でメッセージ', people, 16000, [p1, p3]);
+        // 作品が動いていないと、「入らない」を確かめたことにならない
+        const sending = Object.values(report.rates).map((rates) => rates.map((r) => r.変数 + r.メッセージ >= 0.5));
+        const isRunning = sending.every(([first, , third]) => first && third) && sending[2][1];
+        check('どの場面の作品も動いて、送っている', isRunning, JSON.stringify(sending));
         if (hasBoost) {
             const changes = await Promise.all(people.map((p) => p.eval(() => window.boostChanges.length)));
             check('どれでも入らない', changes.every((n) => n === 0), await statesOf(people));
@@ -378,7 +386,10 @@ try {
                 const last = isMessages ? seen[0].n : seen[0].x;
                 results.push({ last, seen: seen.map((s) => (isMessages ? s.seenN : s.seenX)) });
             }
-            check(label, results.every(({ last, seen }) => seen.every((v) => v === last)), JSON.stringify(results));
+            // キーが効かずに値が動いていないと、古い値のままでもそろって見える
+            const isMoving = new Set(results.map(({ last }) => last)).size === results.length;
+            const isSame = results.every(({ last, seen }) => seen.every((v) => v === last));
+            check(label, isMoving && isSame, JSON.stringify(results));
         };
 
         // 全画面でないあいだは入らない（3 人の操作はある）
