@@ -1,6 +1,7 @@
 const test = require('tap').test;
 const BlockType = require('../../src/extension-support/block-type');
 const KoshienBlocks = require('../../src/extensions/koshien/index.js');
+const translations = require('../../src/extensions/koshien/translations.json');
 
 const createMockRuntime = (mockConfig) => {
     const runtime = {
@@ -190,6 +191,27 @@ test('Koshien Blocks', (t) => {
         st.equal(blocks.targetCoordinate({ TARGET: 'player', COORDINATE: 'position' }), '15:15');
         st.equal(blocks.runtime.koshienMockState.game.mapId, 'canal');
         st.equal(blocks.runtime.koshienMockState.strategy, 'stop');
+        st.end();
+    });
+
+    t.test('the first log line names the rival AI as the practice settings show it (#4279)', (st) => {
+        const labels = { goal: 'ゴール優先', item: 'アイテム優先', stop: '停止', random: 'ランダム' };
+        Object.keys(labels).forEach((rival) => {
+            const runtime = createMockRuntime({ mapId: 'meadow', rival });
+            const english = runtime.formatMessage;
+            // The log follows the language setting, so read the Japanese texts as the editor does.
+            runtime.formatMessage = (message, values) =>
+                english({ ...message, default: translations.ja[message.id] || message.default }, values);
+            runtime.formatMessage.setup = english.setup;
+            const blocks = new KoshienBlocks(runtime);
+            connectDefault(blocks);
+            const first = journalOf(blocks)[0];
+            st.equal(
+                first.text,
+                `ゲーム開始: マップ「そうげん (meadow)」 / プレイヤー1 / 相手のAI: ${labels[rival]}`,
+                `rival ${rival}`,
+            );
+        });
         st.end();
     });
 

@@ -27,7 +27,8 @@ const messages = defineMessages({
     },
     lessonDetail: {
         id: 'gui.lessons.completed.lessonDetail',
-        defaultMessage: 'You finished {count, plural, one {the challenge} other {all # challenges}} of "{name}".',
+        defaultMessage:
+            '{count, plural, one {You finished the challenge of "{name}".} other {You finished all # challenges of "{name}".}}',
         description:
             'Second line of the completed toast when every challenge of the lesson is done and the course has ' +
             'another lesson to do. {name} is the lesson name, {count} the number of its challenges',
@@ -146,6 +147,13 @@ const messages = defineMessages({
         defaultMessage: 'All {count} right on the first try. You know the basics of this course.',
         description: 'Line under "Ready to go!" of the readiness check. {count} is the number of questions',
     },
+    readinessDoneTitle: {
+        id: 'gui.lessons.readiness.doneTitle',
+        defaultMessage: 'Readiness check done',
+        description:
+            'Title of the completed toast of the readiness check when some questions were missed (instead of ' +
+            '"Lesson n complete!": the score and the recommended challenges are the main part)',
+    },
     readinessScore: {
         id: 'gui.lessons.readiness.score',
         defaultMessage: '{correct} of {count} right',
@@ -253,6 +261,11 @@ const LessonCompletedToast = ({
     );
     // 課題クリア（#1599）: 段 1 の「レッスン n ぜんぶできた！」より優先。同じお祝いの形で、丸は課題のチャレンジ
     const lessonDone = assignmentCleared || action !== COMPLETED_ACTIONS.NEXT;
+    // じゅんびチェックでまちがえた問いがある（#4006）: 「ぜんぶできた！」と 🏆・お祝いの色を出さず、
+    // 「じゅんびチェック おわり」＋正解の数とおすすめを主にする（生徒がおすすめを読まずに先へ進まないように）。
+    // 課題クリアは先生の決めた課題の話なので、そちらを優先する
+    const readinessMissed = Boolean(readiness && !readiness.allCorrect && !assignmentCleared);
+    const celebrate = lessonDone && !readinessMissed;
     const dots = assignmentCleared ? assignmentChallenges : challenges;
     const total = dots.length;
     // 「あと n こ」と「全部できた」は必須だけで数える（印の無いレッスンは全部が必須）
@@ -295,11 +308,13 @@ const LessonCompletedToast = ({
     // テーマを選ぶレッスン・発展が残っているレッスンは「ぜんぶ」と言わない
     else if (lessonDone)
         titleMessage = remaining > 0 || advancedRemaining > 0 ? messages.lessonTitleSome : messages.lessonTitle;
+    // クイズ・じゅんびチェックの帯は幅を決め、中をスクロールし、ボタンの行を帯の下に固定する（CSS の .with-quiz）
+    const withQuiz = Boolean(quiz || readiness);
     return (
         <div
             className={classNames(styles.toast, {
-                [styles.lessonDone]: lessonDone,
-                [styles.withQuiz]: quiz || readiness,
+                [styles.lessonDone]: celebrate,
+                [styles.withQuiz]: withQuiz,
             })}
             role="status"
             hidden={hidden}
@@ -309,50 +324,62 @@ const LessonCompletedToast = ({
             data-assignment-cleared={assignmentCleared ? 'true' : 'false'}
             data-challenge-id={challengeId}
             data-has-quiz={quiz ? 'true' : 'false'}
+            data-lesson-done={celebrate ? 'true' : 'false'}
+            data-readiness-missed={readinessMissed ? 'true' : 'false'}
         >
             <span className={styles.icon} aria-hidden="true">
-                {lessonDone ? '🏆' : '🎉'}
+                {readinessMissed ? '📝' : celebrate ? '🏆' : '🎉'}
             </span>
             <div className={styles.body}>
                 <div className={styles.title} data-testid="lesson-completed-toast-title">
                     {assignmentCleared
                         ? intl.formatMessage(messages.assignmentTitle)
-                        : intl.formatMessage(titleMessage, { number: lessonNumber })}
+                        : readinessMissed
+                          ? intl.formatMessage(messages.readinessDoneTitle)
+                          : intl.formatMessage(titleMessage, { number: lessonNumber })}
                 </div>
-                <div className={styles.progress}>
-                    {total > 0 && (
-                        <span className={styles.dots} data-testid="lesson-completed-toast-dots" aria-hidden="true">
-                            {dots.map((c) => (
-                                <span
-                                    key={c.id}
-                                    className={classNames(styles.dot, {
-                                        [styles.dotRequired]: c.required,
-                                        [styles.dotAdvanced]: c.advanced && !c.required,
-                                        [styles.dotCompleted]: c.completed,
-                                        [styles.dotCurrent]: c.id === challengeId,
-                                    })}
-                                    data-testid="lesson-completed-toast-dot"
-                                    data-completed={c.completed ? 'true' : 'false'}
-                                    data-current={c.id === challengeId ? 'true' : 'false'}
-                                    data-advanced={c.advanced ? 'true' : 'false'}
-                                >
-                                    {c.required ? '★' : null}
-                                </span>
-                            ))}
-                        </span>
-                    )}
-                    {lessonDone
-                        ? detail && (
-                              <span className={styles.detail} data-testid="lesson-completed-toast-detail">
-                                  {detail}
-                              </span>
-                          )
-                        : total > 0 && (
-                              <span className={styles.detail} data-testid="lesson-completed-toast-remaining">
-                                  {intl.formatMessage(messages.remaining, { count: remaining })}
-                              </span>
-                          )}
-                </div>
+                {/* まちがえたときは説明の行を出さないので、丸だけが「できた」の印に見えないよう丸も出さない（#4280）。
+                    中の無い行で題の下に余白だけが残らないよう、行ごと出さない */}
+                {!readinessMissed && (
+                    <div className={styles.progress}>
+                        {total > 0 && (
+                            <span
+                                className={styles.dots}
+                                data-testid="lesson-completed-toast-dots"
+                                aria-hidden="true"
+                            >
+                                {dots.map((c) => (
+                                    <span
+                                        key={c.id}
+                                        className={classNames(styles.dot, {
+                                            [styles.dotRequired]: c.required,
+                                            [styles.dotAdvanced]: c.advanced && !c.required,
+                                            [styles.dotCompleted]: c.completed,
+                                            [styles.dotCurrent]: c.id === challengeId,
+                                        })}
+                                        data-testid="lesson-completed-toast-dot"
+                                        data-completed={c.completed ? 'true' : 'false'}
+                                        data-current={c.id === challengeId ? 'true' : 'false'}
+                                        data-advanced={c.advanced ? 'true' : 'false'}
+                                    >
+                                        {c.required ? '★' : null}
+                                    </span>
+                                ))}
+                            </span>
+                        )}
+                        {lessonDone
+                            ? detail && (
+                                  <span className={styles.detail} data-testid="lesson-completed-toast-detail">
+                                      {detail}
+                                  </span>
+                              )
+                            : total > 0 && (
+                                  <span className={styles.detail} data-testid="lesson-completed-toast-remaining">
+                                      {intl.formatMessage(messages.remaining, { count: remaining })}
+                                  </span>
+                              )}
+                    </div>
+                )}
                 {showAdvanced && (
                     <div
                         className={styles.advancedLine}
@@ -439,7 +466,13 @@ const LessonCompletedToast = ({
                         {intl.formatMessage(messages.skipDetail, { number: skip.lessonNumber })}
                     </div>
                 )}
-                <div className={styles.actions}>
+                {/* クイズ・じゅんびチェックの帯は中がスクロールする。ボタンの行は帯の下に固定し、まちがいが多くて帯が
+                    伸びても「次のレッスンへ」「もう少し見る」が初めから見えるようにする（#4278・CSS の .with-quiz .actions） */}
+                <div
+                    className={styles.actions}
+                    data-testid="lesson-completed-toast-actions"
+                    data-pinned={withQuiz ? 'true' : 'false'}
+                >
                     {assignmentCleared && onSubmitAssignment ? (
                         <button
                             type="button"

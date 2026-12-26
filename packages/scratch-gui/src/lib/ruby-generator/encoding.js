@@ -86,7 +86,9 @@ export default function (Generator) {
             sb.push(Generator.escapeChars_[ch] || ch);
         }
         sb.push('"');
-        return sb.join('');
+        // `#{`, `#@x` and `#$x` would start an interpolation in a double-quoted Ruby string (issue #4461).
+        // `#$` is one before a name or the mark of a special global (`$0`, `$!`, `$"` and so on), not `#$%`.
+        return sb.join('').replace(/#(?=\{|@[A-Za-z_@]|\$[A-Za-z_0-9!@;,/\\.~=*$?:"<>&`'+-])/g, '\\#');
     };
 
     return Generator;
