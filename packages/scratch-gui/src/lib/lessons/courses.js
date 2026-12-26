@@ -8402,6 +8402,8 @@ const koshienRubyLesson3 = defineLesson({
         koshienRubyChallenge({
             id: 'koshien-ruby-l3-split',
             card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            // ヒントの絵に split のブロック（Ruby 拡張の「メソッド」）を使う（読み込んでおかないと絵が出ない・#5054）
+            setup: { ...KOSHIEN_INTRO, extensions: ['smalrubyRuby'] },
             steps: [
                 krRuby(
                     'koshien.goal.split(":")[0]        # => "8"\nkoshien.goal.split(":")[1]        # => "9"\n',
