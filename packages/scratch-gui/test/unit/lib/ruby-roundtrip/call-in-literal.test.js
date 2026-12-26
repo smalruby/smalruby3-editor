@@ -85,11 +85,49 @@ describe('Ruby Roundtrip: a call in an array or hash literal (issue #5275)', () 
         ['@h = {a: "1:2".split(":")}', 4, '"@h = {a: "1:2".split(":")}" is the wrong instruction.'],
         ['@a = [(@x; 2)]', 4, '"@a = [(@x; 2)]" is the wrong instruction.'],
         ['say([foo(1)])', 4, '"say([foo(1)])" is the wrong instruction.'],
+        // It was dropped without an error.
+        ['@h = {**foo(1)}', 4, '"@h = {**foo(1)}" is the wrong instruction.'],
+        ['@h = {a: 1, **foo(1)}', 4, '"@h = {a: 1, **foo(1)}" is the wrong instruction.'],
     ])('%s is an error', async (code, row, message) => {
         expect(await converter.targetCodeToBlocks(target, FOO + code)).toBe(false);
         expect(converter.errors).toHaveLength(1);
         expect(converter.errors[0].row).toBe(row);
         expect(converter.errors[0].text).toContain(message);
+    });
+
+    // The first blocks of the scripts, each with those linked after it
+    const scriptsOf = async (code) => {
+        await rubyToBlocksToRuby(converter, target, code);
+        const blocks = target.blocks._blocks;
+        return target.blocks._scripts.map((id) => {
+            const opcodes = [];
+            for (let b = blocks[id]; b; b = blocks[b.next]) opcodes.push(b.opcode);
+            return opcodes;
+        });
+    };
+    const LIST = ['data_deletealloflist', 'data_addtolist'];
+
+    test('a literal on a line alone comes after the last of the commands before it', async () => {
+        expect(await scriptsOf('move(10)\nmove(20)\n[1]')).toEqual([
+            ['motion_movesteps', 'motion_movesteps', ...LIST],
+        ]);
+    });
+
+    // Nothing can be linked after a block that ends a script or a value, and an event or a `def` ends with `end`.
+    test.each([
+        ['loop do\n  move(1)\nend\n[1]', ['control_forever']],
+        ['move(10)\nloop do\n  move(1)\nend\n[1]', ['motion_movesteps', 'control_forever']],
+        ['move(10)\nstop("all")\n[1]', ['motion_movesteps', 'control_stop']],
+        ['1 + 2\n[1]', ['operator_add']],
+        ['when_flag_clicked do\nend\n[1]', ['event_whenflagclicked']],
+        ['when_flag_clicked do\n  move(10)\nend\n[1]', ['event_whenflagclicked', 'motion_movesteps']],
+        ['def bar\n  move(10)\nend\n[1]', ['procedures_definition', 'motion_movesteps']],
+    ])('the literal of %j is a script of its own', async (code, first) => {
+        expect(await scriptsOf(code)).toEqual([first, LIST]);
+    });
+
+    test('a literal after a value does not come back joined to it', async () => {
+        await expectRoundTrip(converter, target, '@x\n"abc"', '@x\n\n"abc"');
     });
 });
 

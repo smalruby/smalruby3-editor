@@ -135,7 +135,6 @@ const ExpressionsLiterals = {
     },
 
     visitHashNode(node) {
-        // Prism HashNode has elements which are AssocNode or AssocSplatNode
         return this._visitHashElements(node);
     },
 
@@ -146,7 +145,8 @@ const ExpressionsLiterals = {
     },
 
     /**
-     * The hash of a HashNode or a KeywordHashNode.
+     * The hash of a HashNode or a KeywordHashNode. The pairs of another hash (`{**a}`, an AssocSplatNode)
+     * have no blocks: they are the error of a wrong instruction, not dropped.
      * @param {object} node - The node.
      * @returns {Primitive|Array} The hash, after the blocks put before it (see `_literalAfter`).
      */
@@ -155,9 +155,8 @@ const ExpressionsLiterals = {
         const elements = new Map();
         node.elements.forEach((element) => {
             // Not constructor.name, which the production build changes
-            if (nodeTypeName(element) === 'AssocNode') {
-                elements.set(this.visit(element.key), this._visitElement(element.value, preBlocks));
-            }
+            if (nodeTypeName(element) !== 'AssocNode') throw this._wrongInstructionError(element);
+            elements.set(this.visit(element.key), this._visitElement(element.value, preBlocks));
         });
         return this._literalAfter(preBlocks, new Primitive('hash', elements, node));
     },

@@ -321,7 +321,7 @@ say(@h.length)
 
 - 同じコードに戻る。
 
-**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や配列を返すメソッド（`{a: "1:2".split(":")}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
+**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。ほかのハッシュの展開（`{**@b}`）は、黙って捨てずに「命令がまちがっています」のエラー（`wrongInstruction`）。値が代入などの命令（`{a: (@a = 1)}`）や配列を返すメソッド（`{a: "1:2".split(":")}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
 
 **テスト**: `ruby-to-blocks-converter/variables/variables-hash-global.test.js`、`ruby-roundtrip/variables-v2-hash.test.js`、`variables-v2-hash-methods.test.js`、`variables-v2-hash-methods-vm.test.js`、`variables-v2-hash-unused-variable.test.js`。
 
@@ -794,7 +794,7 @@ foo.bar(1)
 
 **Ruby で書きたいこと**: 文字列や数だけの行（`"Jimmy"`、`42`、`[1, 2]`）。Ruby では何もしないが、書いてあれば消えないようにしたい。
 
-**Scratch での表し方**: 「何もしない値」のブロックは無いので、変数 `__lit_<番号>__1_` への代入にする（内部の名前 `_lit_<番号>_` がローカル変数の名前の形に変わるため、両側に `_` が 2 つ付く）。注釈は `@ruby:literal:string` / `integer` / `float`。配列はリスト `__lit_<番号>__1_` の「すべて削除」（`@ruby:literal:array`）と「追加する」。生成器は値だけを書く。
+**Scratch での表し方**: 「何もしない値」のブロックは無いので、変数 `__lit_<番号>__1_` への代入にする（内部の名前 `_lit_<番号>_` がローカル変数の名前の形に変わるため、両側に `_` が 2 つ付く）。注釈は `@ruby:literal:string` / `integer` / `float`。配列はリスト `__lit_<番号>__1_` の「すべて削除」（`@ruby:literal:array`）と「追加する」。生成器は値だけを書く。いちばん外側に書いたリテラルは、前の文が命令なら、その列の終わりにつなぐ。前が終わりのブロック（`loop`・`stop("all")`）・値だけの行・イベント・`def` のときはつながず、別のスクリプトにする（`finish.js` の `_convertBareLiterals`）。
 
 **往復の例**:
 
@@ -808,7 +808,7 @@ foo.bar(1)
 
 **できないこと**: シンボルだけの行はエラー（P17）。配列だけの行の要素は数・文字列・値のブロック（`[@x, 1 + 2]`）だけで、ほかの要素（`[(@a = 1)]`、`[:a]`、`[nil]`）はその行の「命令がまちがっています」のエラー。
 
-**テスト**: `ruby-to-blocks-converter/index.test.js`、`ruby-to-blocks-converter/orphan-blocks.test.js`、`ruby-to-blocks-converter/literal-element-not-a-value.test.js`。
+**テスト**: `ruby-to-blocks-converter/index.test.js`、`ruby-to-blocks-converter/orphan-blocks.test.js`、`ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-roundtrip/call-in-literal.test.js`。
 
 ### P19. 拡張機能のメソッドと、標準のブロックの部品を使う引数（メッシュの値つきメッセージ）
 
