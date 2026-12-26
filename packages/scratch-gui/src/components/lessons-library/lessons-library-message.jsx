@@ -29,6 +29,11 @@ const LessonsLibraryMessage = ({ announcement, onRequestClose }) => {
         <Modal
             className={styles.modalContent}
             contentLabel={intl.formatMessage(title)}
+            headerTitle={
+                <span className={styles.title} data-testid="lessons-library-message-title">
+                    {intl.formatMessage(title)}
+                </span>
+            }
             id="lessonsLibraryMessage"
             onRequestClose={onRequestClose}
         >

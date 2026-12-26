@@ -2346,6 +2346,7 @@ partner: {
 | `lessons-library-announcements` | section | いちばん下の「お知らせ」（課題だけの表では出さない） |
 | `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。中に `-label`（札）・`-new`（「新しい」の印）・`-opens`（押すと何が開くか）。画像が無いときは `lessons-library-announcement-icon` |
 | `lessons-library-message` | div | お知らせのメッセージを読む窓の本文 |
+| `lessons-library-message-title` | span | 同じ窓の見出しの題 |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
 | `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
@@ -3425,7 +3426,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 
 | ファイル | 説明 |
 |---------|------|
-| `packages/scratch-gui/src/lib/lessons/images/` | チャレンジの `image` に使う画像（`courses.js` で import する） |
+| `packages/scratch-gui/src/lib/lessons/images/` | チャレンジの `image` に使う画像（`courses.js` で import する）と、お知らせの絵（`announcements.js` で import する） |
 | `packages/scratch-gui/src/lib/lessons/card-color.js` | レッスン表のカードの色の決め方（ブロックをなかまごとに数える・いちばん多いなかま、同数ならメイン） |
 | `packages/scratch-gui/src/lib/lessons/courses.js` | コース・レッスン・チャレンジのデータと検索。locale ごとの Ruby を選ぶ `localizeCode` / `challengeCodeFor` / `challengeCodeCandidates`。ふりかえりのクイズを作る `challengeQuiz` と形を確かめる `validateQuiz` |
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |

@@ -148,6 +148,12 @@ describe('LessonsLibraryAnnouncements (#5150)', () => {
         expect(time).toHaveAttribute('datetime', '2026');
     });
 
+    test('the title of the message is in its own box, so that a long one wraps before the close button (#5152)', () => {
+        const { getByTestId } = renderCards({ announcements: [LETTER] });
+        fireEvent.click(getByTestId('lessons-library-announcement').querySelector('button'));
+        expect(getByTestId('lessons-library-message-title').textContent).toBe(LETTER.title.defaultMessage);
+    });
+
     test('leaves out the cards whose period is over or that are for others', () => {
         const announcements = [
             card({ id: 'over', period: { start: null, end: '2020-01-01' } }),
