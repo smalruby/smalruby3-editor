@@ -72,7 +72,7 @@ const peekBlockCommentText = (util) => {
  * 1. Read the source RECEIVER block (data_listcontents) and use its LIST
  *    field. Survives Blockly XML round-trip because LIST is a standard
  *    Scratch field on data_listcontents.
- * 2. For the return value of `keys` / `values`, use the items kept beside it.
+ * 2. For the return value of `keys` / `values` / `split`, use the items kept beside it.
  * 3. Fall back to args.LIST_ID/LIST_NAME (used by unit tests that bypass
  *    the block container).
  * 4. Final fallback: space-split args.RECEIVER. Lossy but preserves

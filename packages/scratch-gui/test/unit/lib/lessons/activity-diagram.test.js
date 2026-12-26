@@ -9,7 +9,7 @@ import {
     challengeActivityDiagram,
     showsActivityDiagram,
 } from '../../../../src/lib/lessons/activity-diagram/challenge-diagram';
-import { formatFromTable } from '../../../../src/lib/lessons/activity-diagram/labels';
+import { createBlockLabeler, formatFromTable } from '../../../../src/lib/lessons/activity-diagram/labels';
 import {
     DIAGRAM_SHAPES,
     diagramScaleFor,
@@ -56,6 +56,76 @@ const onlyScript = (model) => {
 };
 
 describe('buildActivityModel', () => {
+    describe('Ruby method blocks and their return value (#4726)', () => {
+        const bodyOf = async (code) => onlyScript(await modelOf(`when_flag_clicked do\n${code}\nend\n`)).body;
+
+        test('a method block goes into the block that reads its return value', async () => {
+            expect((await bodyOf('say("a:b".split(":")[1])')).map((node) => node.label)).toEqual([
+                '「a:b」を「:」で分けた1番目と言う',
+            ]);
+            expect((await bodyOf('say("cd".reverse.upcase)')).map((node) => node.label)).toEqual([
+                '「cd」.reverse.upcaseと言う',
+            ]);
+            expect((await bodyOf('say("cd".gsub("c", "d"))')).map((node) => node.label)).toEqual([
+                '「cd」.gsub(「c」, 「d」)と言う',
+            ]);
+        });
+
+        test('it goes into the condition of an if, too', async () => {
+            const body = await bodyOf('if "3:4".split(":")[0].to_i == 3\n  move(10)\nend');
+            expect(body).toHaveLength(1);
+            expect(body[0].yesGuard).toBe('[「3:4」を「:」で分けた0番目を数にした値 = 3]');
+        });
+
+        test('to_i of any item of split is written as a number, not as the floor', async () => {
+            expect((await bodyOf('say("3:4".split(":").first.to_i)')).map((node) => node.label)).toEqual([
+                '「3:4」を「:」で分けたもの.firstを数にした値と言う',
+            ]);
+        });
+
+        test('a method whose value is read again by a later block keeps its block', async () => {
+            // パレットのブロックで組むと、1 つの「戻り値」をいくつものブロックが読める
+            const blocks = await toBlocks('when_flag_clicked do\n  say("ab".reverse)\n  say("cd")\nend\n');
+            const [first, second] = Object.values(blocks).filter((block) => block.opcode === 'looks_say');
+            const reader = first.next === second.id ? first : second;
+            const later = reader === first ? second : first;
+            blocks.again = { ...blocks[reader.inputs.MESSAGE.block], id: 'again', parent: later.id };
+            later.inputs.MESSAGE = { ...later.inputs.MESSAGE, block: 'again' };
+            const model = buildActivityModel(
+                { lanes: [{ id: 'own', label: null, targets: [{ name: null, blocks }] }] },
+                { format: formatJa },
+            );
+            expect(model.lanes[0].targets[0].scripts[0].body.map((node) => node.label)).toEqual([
+                '「ab」.reverse',
+                '戻り値と言う',
+                '戻り値と言う',
+            ]);
+        });
+
+        test('the floor of a number is still written as the floor', async () => {
+            expect((await bodyOf('say(3.7.floor)')).map((node) => node.label)).toEqual(['3.7の切り下げと言う']);
+        });
+
+        test('a loop whose body does not call the method again keeps the method block', async () => {
+            const blocks = await toBlocks(
+                'when_flag_clicked do\n  until "ab".reverse == "x"\n    move(10)\n  end\nend\n',
+            );
+            const loop = Object.values(blocks).find((block) => block.opcode === 'control_repeat_until');
+            const first = blocks[loop.inputs.SUBSTACK.block];
+            // 本体の終わりの、もう一度の呼び出しを外す
+            expect(blocks[first.next].opcode).toBe('smalrubyRuby_stringMethod');
+            first.next = null;
+            const model = buildActivityModel(
+                { lanes: [{ id: 'own', label: null, targets: [{ name: null, blocks }] }] },
+                { format: formatJa },
+            );
+            // 外したブロックは親だけが残るので、帽子のスクリプトだけを見る
+            const { body } = model.lanes[0].targets[0].scripts[0];
+            expect(body[0].label).toBe('「ab」.reverse');
+            expect(body[1].exitGuard).toBe('[戻り値 = 「x」]');
+        });
+    });
+
     test('the ArtecRobo blocks read like the textbook diagram (LED をつける, the sensor name) (#2170)', async () => {
         const code =
             'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:light) < 500\n' +
@@ -183,6 +253,83 @@ describe('buildActivityModel', () => {
         // 名前の引き方が無いときは opcode を書く（図が描けないよりよい）
         const plain = onlyScript(await modelOf('when_flag_clicked do\n  move(10)\nend\n'));
         expect(plain.body).toEqual([{ kind: NODE_KINDS.ACTION, label: 'motion_movesteps' }]);
+    });
+
+    test('usual blocks whose Msg name differs from the opcode read like the palette, too (#3620)', async () => {
+        // eslint-disable-next-line global-require
+        const ScratchBlocks = require('scratch-blocks');
+        ScratchBlocks.ScratchMsgs.setLocale('ja');
+        const msg = ScratchBlocks.Msg;
+        try {
+            const script = onlyScript(
+                await modelOf(
+                    'when_flag_clicked do\n  say("abc".length)\n  say(3.5.round)\n  say("abc".include?("b"))\n' +
+                        '  delete_this_clone\nend\n',
+                    { blockName: (opcode) => msg[opcode.toUpperCase()] || null },
+                ),
+            );
+            expect(script.body.map((n) => n.label)).toEqual([
+                '「abc」 の長さと言う',
+                '3.5 を四捨五入と言う',
+                '「abc」 に 「b」 が含まれると言う',
+                'このクローンを削除する',
+            ]);
+        } finally {
+            ScratchBlocks.ScratchMsgs.setLocale('en');
+        }
+    });
+
+    test('making a clone and setting an effect read like the palette, not the opcode (#3629)', async () => {
+        // eslint-disable-next-line global-require
+        const ScratchBlocks = require('scratch-blocks');
+        const code =
+            'when_flag_clicked do\n  clone\n  create_clone("ネコ")\n  set_sound_effect("pitch", 50)\n' +
+            '  change_sound_effect_by("pan", 10)\n  set_effect("ghost", 50)\n  change_effect_by("color", 25)\nend\n';
+        const labelsIn = async (locale, format) => {
+            ScratchBlocks.ScratchMsgs.setLocale(locale);
+            const msg = ScratchBlocks.Msg;
+            const script = onlyScript(
+                await modelOf(code, { format, blockName: (name) => msg[name.toUpperCase()] || null }),
+            );
+            return script.body.map((n) => n.label);
+        };
+        try {
+            const jaLabels = await labelsIn('ja', formatJa);
+            expect(jaLabels).toEqual([
+                '自分自身 のクローンを作る',
+                '「ネコ」 のクローンを作る',
+                'ピッチ の効果を 50 にする',
+                '左右にパン の効果を 10 ずつ変える',
+                '幽霊 の効果を 50 にする',
+                '色 の効果を 25 ずつ変える',
+            ]);
+            const enLabels = await labelsIn('en', formatEn);
+            expect(enLabels).toEqual([
+                'create clone of myself',
+                'create clone of "ネコ"',
+                'set pitch effect to 50',
+                'change pan left/right effect by 10',
+                'set ghost effect to 50',
+                'change color effect by 25',
+            ]);
+            for (const label of [...jaLabels, ...enLabels]) {
+                expect(label).not.toMatch(/control_|sound_|looks_|_myself_|PITCH|PAN|GHOST|COLOR/);
+            }
+        } finally {
+            ScratchBlocks.ScratchMsgs.setLocale('en');
+        }
+    });
+
+    test('an argument of a custom block is written by its name, and an empty hole is not wrapped twice (#3620)', () => {
+        const { value } = createBlockLabeler({ format: formatEn });
+        const blocks = {
+            arg: { opcode: 'argument_reporter_string_number', fields: { VALUE: { value: 'steps' } } },
+            abs: { opcode: 'operator_mathop', inputs: {}, fields: { OPERATOR: { value: 'abs' } } },
+            letter: { opcode: 'operator_letter_of', inputs: { LETTER: { block: 'arg' } } },
+        };
+        expect(value(blocks, 'arg')).toBe('steps');
+        expect(value(blocks, 'abs')).toBe('abs of ( )');
+        expect(value(blocks, 'letter')).toBe('letter steps of ( )');
     });
 
     test('labels follow the locale', async () => {

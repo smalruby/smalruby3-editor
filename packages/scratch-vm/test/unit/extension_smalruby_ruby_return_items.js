@@ -64,6 +64,13 @@ test('an item with a space is one item', (t) => {
     t.end();
 });
 
+test('the items of split are kept when one has a space', (t) => {
+    const split = { block: 'stringMethod', METHOD: 'split', ARG1: ',' };
+    t.equal(runChain(['a b,c'], [split, array('[]', 0)]).value, 'a b');
+    t.equal(runChain(['a b,c'], [split, array('last')]).value, 'c');
+    t.end();
+});
+
 test('each of keys goes through the items', (t) => {
     const { params } = runChain(['b', 'a'], [KEYS, { block: 'arrayMethodWithBlock', METHOD: 'each' }]);
     t.same(params, ['b', 'a']);

@@ -19,7 +19,7 @@ Smalruby is a Ruby subset with methods corresponding to MIT Scratch 3.0 visual p
 - **`module` and `include` ARE supported** — use to share `def` methods across sprites
 - Loops use `loop do...end`, `N.times do...end`, `while...end`, `until...end`, and `each do |x|...end` on a variable that holds an array or a hash (no `for`)
 - Variables: instance (`@score`), global (`$score`), local (`score`)
-- String interpolation (`"#{var}"`) is NOT supported
+- String interpolation (`"#{x}:#{y}"`) becomes the "join" blocks (see "String interpolation and split")
 - `require`, exception handling (`begin/rescue`) are NOT supported
 - `puts`/`print`/`p` become the "say (value) for 1 second" block (in a project with the console extension, `puts` / `gets` are the output and input of the console)
 - Compound assignment operators `+=`, `-=`, `*=`, `/=`, `%=` ARE supported
@@ -125,7 +125,7 @@ The following cannot be written there. Writing one is an error that points to th
 - An **event handler** (`when_xxx do ... end`) cannot be written inside a block such as `do ... end`, `if` or `loop`, nor inside a method definition (`def`). Move it out of the block (to the top level or directly in the class definition) so that it starts a script of its own
 - A **line with only a value** (just `x`, just `1 + 2`) cannot be written inside a block such as `do ... end`, `if` or `loop`. Use it in a command such as `say(x)`, or set it to a variable. Directly in a method definition (`def`), it cannot be written before the last line either (the value on the last line is the return value, see [Return Values](#return-values))
 - A **line with only a symbol** (just `:a`) is not a command, so it cannot be written inside a block, nor in a method definition before the last line
-- A **line with only a value that no block can hold** (just `self`, a hash `{a: 1}`, a constant `Foo`, a regular expression `/a/`, or a string with `#{x}`) is not a command either, so it cannot be written inside a block, at the top level, nor in a method definition before the last line (a line with only an array `[1]` can still be written inside a block and at the top level)
+- A **line with only a value that no block can hold** (just `self`, a hash `{a: 1}`, a constant `Foo`, or a regular expression `/a/`) is not a command either, so it cannot be written inside a block, at the top level, nor in a method definition before the last line (a line with only an array `[1]` can still be written inside a block and at the top level)
 - A **method definition** (`def ... end`) cannot be written inside a block such as `do ... end`, `if` or `loop`, nor inside another method definition, on any line. Move the whole method, from `def` to its `end`, out of the block (to the top level, or directly in the class or module definition). Directly in a class or module definition, methods (including `def initialize`) and events can be written as before
 
 ```ruby
@@ -225,7 +225,7 @@ end
 |---|---|---|
 | Integer | `42`, `-5`, `0` | |
 | Float | `3.14`, `1.0`, `Float::INFINITY`, `-Float::INFINITY` | A number too big for a Float (`1e400`, `-1e400`) is infinity. Running writes it again as `Float::INFINITY` or `-Float::INFINITY`, which is the same value and can be run again. The string `"Infinity"` stays a string. The other constants of `Float`, such as `Float::NAN`, cannot be used |
-| String | `"hello"` | **Double quotes only**. No interpolation (`#{}`) |
+| String | `"hello"`, `"#{@x}:#{@y}"` | **Double quotes only**. Interpolation (`#{}`) becomes the "join" blocks |
 | Symbol | `:symbol` | Limited use (hash keys, symbol list storage, comparing with `==`, `!=` and `case` / `when`) |
 | Array | `[1, 2, 3]`, `[x, y]` | Used for coordinates in `go_to`, variable storage. `@a.delete(1)`, which deletes by value, and the methods of a string, a number or a hash (`@a.upcase`, `@a.gsub("a", "b")`, `@a.to_i`, `@a.keys`, ...) are not supported on an array variable: the error on the line tells that Smalruby cannot use it and what to write instead (`@a[0].upcase`, ...). `@a.delete_at(0)`, which deletes by index, can be used. The array that a method gives (`@a.sort`, `@a.reverse`, `@h.keys`, `@h.values`, `@s.lines`) can use `first`, `last`, `max`, `min`, `sort`, `reverse`, `join`, `empty?` and `each do \|x\|`. `@a.sort.length`, `@a.sort[1]`, `@h.keys.include?("a")` and so on are such errors too, which tell what to write instead (`@a.length`, `@h.key?("a")`, ...). Comparing it as a whole (`@a.sort == @a`) and calculating with it (`@a.sort + @a.reverse`) are such errors as well |
 | Hash | `{key: val}` | Used for keyword arguments and hash variable storage. Calling a method directly on a hash literal, such as `{a: 1}.keys`, `{a: 1}.values` or `{a: 1}.each do \|k, v\|`, is an error that shows the line when converting to blocks. Put the hash in a variable first: `@h = {a: 1}` → `@h.keys`. A hash variable can use `@h.keys`, `@h.values`, `@h[:a]`, `@h[:a] = 1`, `@h.length`, `@h.empty?`, `@h.key?(:a)` and `@h.each do \|k, v\|`. Other methods on a hash variable (`@h.delete(:a)`, `@h.clear`, `@h.push(1)`, `@h.first`, `@h.sort`, `@h.include?("a")`, `@h.upcase`, ...) are not supported: the error on the line tells that Smalruby cannot use it and what to write instead. To empty a hash, write `@h = {}`. There is no way to delete only one key. A variable, a number or an expression as the key of `@h[...]` or `@h[...] = 1` (`@h[@k]`, `@h[0]`, `@h[@k] = 2`) is such an error too (`@h.key?(@k)` can be used; to look at all of them, use `@h.each do \|k, v\|`). A key is a symbol or a string, and a value is a number, a string, a symbol or an expression (`@x`, `1 + 2`). A hash, an array or `nil` as a value (`@h = {a: {b: 1}}`, `@h = {a: [1, 2]}`) is an error that shows the line when converting to blocks |
@@ -472,7 +472,7 @@ A trailing `true` / `false` is returned as the "(1) = (1)" / "(0) < (0)" block, 
 
 A `return` without a value also returns the string `""` in the blocks. A comment marker (`@ruby:return-bare`) brings it back as `return` (not `return ""`) after a round trip.
 
-A value that no block can hold (`self`, an array `[1, 2]`, a hash, a constant, a regular expression, or a string with `#{x}`) cannot be returned, with `return` or on the last line, so that line is an error (return a number, a string, `true` / `false`, or a variable instead). Written by itself on a line before the last one, it is not a command, so that line is an error too. `return "a", "b"` cannot return more than one value either, so it is an error (return one value).
+A value that no block can hold (`self`, an array `[1, 2]`, a hash, a constant, or a regular expression) cannot be returned, with `return` or on the last line, so that line is an error (return a number, a string, `true` / `false`, or a variable instead). Written by itself on a line before the last one, it is not a command, so that line is an error too. `return "a", "b"` cannot return more than one value either, so it is an error (return one value).
 
 A list (such as `@a` after `@a = []`) has no block that returns it as a list either, so `return @a` and `@a` on the last line are errors (return an item of the list instead, such as `return @a[0]`).
 
@@ -485,6 +485,17 @@ A call of a method that returns a value in the condition of a loop (`while bar(a
 In a method, a call of the method itself after another method call in the same line (`return fib(n - 1) + fib(n - 2)`) is an error. The blocks keep the return value of the earlier call in a variable of the sprite, and the same line run in the call of the method itself would overwrite it, so the value would differ from Ruby (a single call, as in `return fact(n - 1) * n`, can be written).
 
 The value of a string, array or hash method (`"ab".reverse`, `"ab" * 3`, `@a.sort`, ...) is read on the blocks by a "return value" block after the method block. The "return value" block gives the value of the method that ran last, so a statement that uses the values of two or more methods (`say(("ab" * 3).length + "cd".reverse.length)`) first saves each value in a variable of the sprite, `@_ret1`, `@_ret2`, ..., and uses the variables. Back in Ruby, they are written as these assignments (in the condition of `while` / `until`, they are saved again in the loop for every check):
+
+### String interpolation and split
+
+- Interpolation `"#{@x}:#{@y}"` becomes "join" blocks nested to the right (`@x` joined with `":"` joined with `@y`). Back to Ruby, it is the interpolation as written.
+  `#{ }` holds one value (two statements such as `#{@a; @b}` are an error on the line). A number alone (`"#{1}"`) becomes the string `"1"` (`"#{1.0}"` is `"1.0"`). To put `#{` in a text without interpolation, write `"\#{a}"`: it stays `\#` back in Ruby.
+  Interpolation in a symbol `:"a#{@x}"`, a regular expression `/a#{@x}/` and a command `` `a#{@x}` `` stays an error on the line.
+- `"8:9".split(":")` becomes the "method" block of a string of the Ruby extension (`split`), read with the "return value" block. Write one separator (`split` alone is an error).
+  `[0]` of what it gives (`"10:3".split(":")[0]` is `"10"`) becomes the "method" block `[]` of an array: it takes the n-th item, not the n-th letter.
+  `"8:9".split(":")[1].to_i` comes back as written.
+  It splits as Ruby does: the empty items at the end are dropped (`"a:b::".split(":")` gives 2), and `" "` splits at the runs of white space.
+- Put in a variable (`@b = "8:9".split(":")`), it is the items joined with a space (`"8 9"`), not a list.
 
 ```ruby
 say(("ab" * 3).length + "cd".reverse.length)
@@ -805,7 +816,6 @@ The following Ruby syntax is **NOT supported** in Smalruby:
 - `module_function`, `extend` (`module` and `include` are supported)
 - `private` / `protected` / `public` (including `private :foo` and `private def foo ... end`; they are an error wherever they are written, so delete them. For `private def foo ... end`, delete `private` and `def foo ... end` can be used. Calling a method you defined yourself as `def private ... end` is not an error)
 - `require` / `require_relative`
-- String interpolation (`"Hello #{name}"`)
 - Multiple assignment (`a, b = 1, 2`)
 - An operator assignment to an item of an array or a value of a hash (`@a[0] += 1`, `@h[:a] += 1`, ...; converting to blocks gives an error that tells what to write instead: `@a[0] = @a[0] + 1`, `@h[:a] = @h[:a] + 1`)
 - `size` of an array, a hash or a string (use `length`), `pop` / `shift` of an array (use `@a.delete_at(-1)` / `@a.delete_at(0)`) and `unshift` (use `@a.insert(0, 1)`); the error tells what to write instead
