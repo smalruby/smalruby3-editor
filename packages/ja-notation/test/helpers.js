@@ -128,6 +128,10 @@ TABLES.keywords.blockCalls = {
 TABLES.results.keywordCalls = {
     collect: (call, r) => {
         if (call.receiver || call.args.length !== 1 || !hasKeywords(call, ['into'])) return null;
+        if (r.typeOf(call.keywords.into) === 'NilNode') {
+            r.fail('入れる変数がありません', call.keywords.into);
+            return r.keep(call.node);
+        }
         const target = r.expression(call.keywords.into);
         if (r.typeOf(call.keywords.into) === 'GlobalVariableReadNode') return r.keep(call.node);
         if (target.type !== 'Name' || !target.name.endsWith('_list')) return null;

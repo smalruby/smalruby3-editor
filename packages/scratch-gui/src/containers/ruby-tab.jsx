@@ -72,7 +72,7 @@ import {
     UNSUPPORTED_NUMBER_ERROR_ID,
     findBlanks,
 } from '../lib/dncl/dncl-validator';
-import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
+import { BAD_ARGUMENTS_ERROR_ID, RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
 import downloadBlob from '../lib/download-blob';
@@ -1143,6 +1143,8 @@ const RubyTab = (props) => {
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
             // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
             if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
+            // An argument the table tells the reason of (a koshien list not chosen, #5025): Japanese too.
+            if (err.id === BAD_ARGUMENTS_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
                 // A Japanese name is a function to define, not a Ruby command.
                 return intl.formatMessage(

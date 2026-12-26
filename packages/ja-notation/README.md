@@ -55,6 +55,8 @@ Ruby → 日本語では、`keywordCalls` が `helpers.assign(左の変数, 値)
 （呼び出しが文そのもののときだけ。式の中では読まず、日本語では書けない命令として伝えます）。
 命令は日本語にあるのに引数が理由で書けないとき（結果を入れるのがステージの変数 `$x` のとき）は、`helpers.keep(call.node)` を返すと、
 Ruby のまま残し、引数の誤りだけを伝えます。`keep` は引数を読まないので、先に `helpers.expression` で引数を読んでおきます（読まないと誤りが出ません）。
+引数の誤りを表のことばで伝えたいとき（結果を入れる変数が選ばれていない `nil` など）は、その引数を読む代わりに
+`helpers.fail(message, 引数のノード)` を呼びます（`bad-arguments` の誤りの文になる。日本語 → Ruby の `ruby.fail(message)` と同じ）。
 `null` を返すと、命令そのものも書けない命令として伝えます。`keep` も、呼び出しが文そのもののときだけ使われ、式の中では命令そのものも伝えます。
 
 ブロック付きの呼び出し（`koshien.when_connect_game(name: x) do ... end` のような）は、表の `blockCalls` が読むと、
