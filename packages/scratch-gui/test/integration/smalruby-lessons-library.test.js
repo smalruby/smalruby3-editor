@@ -246,4 +246,54 @@ describe('Smalruby Lessons Library', () => {
         ).toBe('けんさく');
         expect(await textByTestId(driver, 'lessons-library-lesson-blocks-l2')).toContain('えらんで たずねよう');
     });
+
+    // 省略（…）された「関連する教材」の題の中の読み上げの文字が、レッスン表の中身を横に広げない。
+    // ブラウザのウィンドウは 500px より狭くできないので、画面の大きさは DevTools で決める
+    test.each(['ja', 'ja-Hira', 'en'])(
+        'the library does not move sideways at the widths of phones (%s)',
+        async (locale) => {
+            const setPhone = (width, height) =>
+                driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+                    width,
+                    height,
+                    deviceScaleFactor: 1,
+                    mobile: true,
+                });
+            try {
+                await setPhone(375, 667);
+                await loadUri(`${uri}?no_beforeunload=1&locale=${locale}`);
+                await findByXpath(byTestId('mobile-side-rail-menu'));
+                await waitForLoadingFinished();
+                await clickByTestId(driver, 'mobile-side-rail-menu');
+                await findByXpath(byTestId('mobile-drawer-lessons'));
+                await clickByTestId(driver, 'mobile-drawer-lessons');
+                await findByXpath(byTestId('lessons-library-content'));
+                // たたんだコースも開いて、全部のコースの「関連する教材」を出す
+                await driver.executeScript(
+                    `document.querySelectorAll('[data-testid^="lessons-library-course-toggle-"][aria-expanded="false"]')
+                        .forEach((el) => el.click());`,
+                );
+                for (const [width, height] of [
+                    [375, 667],
+                    [360, 640],
+                ]) {
+                    await setPhone(width, height);
+                    await driver.sleep(500);
+                    const layout = await driver.executeScript(
+                        `const content = document.querySelector('[data-testid="lessons-library-content"]');
+                        const texts = Array.from(content.querySelectorAll('[data-testid="lesson-materials-text"]'));
+                        return {
+                            innerWidth: window.innerWidth,
+                            overflow: content.scrollWidth - content.clientWidth,
+                            hasOmittedMaterial: texts.some((el) => el.scrollWidth > el.clientWidth),
+                        };`,
+                    );
+                    expect(layout).toEqual({ innerWidth: width, overflow: 0, hasOmittedMaterial: true });
+                }
+            } finally {
+                await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
+            }
+        },
+        60000,
+    );
 });
