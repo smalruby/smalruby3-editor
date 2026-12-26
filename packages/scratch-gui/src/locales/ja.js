@@ -1896,6 +1896,8 @@ export default {
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
     'gui.smalruby3.prismError.missingEndAt':
         '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
+    'gui.smalruby3.prismError.missingQuoteAt':
+        '{ LINE } 行目の文字列が閉じられていません。\n`{ EXAMPLE }` のように、文字列の前と後の両方に `{ QUOTE }` を書いてください。',
     'gui.smalruby3.prismError.missingCommaInArray':
         '`{ TOKEN }` の前に `,` がありません。\n配列の値は、`[1, 2]` のように `,` で区切ってください。',
     'gui.smalruby3.prismError.missingCommaInArgs':

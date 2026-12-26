@@ -1433,6 +1433,8 @@ export default {
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
     'gui.smalruby3.prismError.missingEndAt':
         'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
+    'gui.smalruby3.prismError.missingQuoteAt':
+        'The string on line { LINE } is not closed.\nWrite `{ QUOTE }` both before and after a string, like `{ EXAMPLE }`.',
     'gui.smalruby3.prismError.missingCommaInArray':
         'There is no `,` before `{ TOKEN }`.\nSeparate the values of an array with `,`, like `[1, 2]`.',
     'gui.smalruby3.prismError.missingCommaInArgs':
