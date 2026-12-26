@@ -560,7 +560,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
-| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。`setMute` で、拡張機能が注意を出さない場面を決める。違反はイベントで知らせる |
 | `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
 
 - **入り切り**: 切れているときは元の関数のまま（Ruby モード・ブロックだけの作品の動きと速さは変わらない）。
@@ -576,6 +576,12 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
   `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
   イベントの受け手が例外を投げても、ブロックの実行は止めない（警告をログに出すだけ）。
+- **注意を出さない場面**（`setMute(持ち主, (checkId, items) => 真偽)`）: まちがいではないと拡張機能が分かっている違反は、イベントを出さない。
+  いまは甲子園だけが使う。練習ゲームで自分の AI がゴールしたあと・時間切れのあとは、甲子園の命令が書きこんだリスト
+  （最短経路・範囲内の地形・アイテム）の C1 を出さない。「ずっと」の AI は終わったあとも `最短経路[1]` を読み続けるが、
+  ゴールに着くと最短経路は今いるマスの 1 個だけになるので、うまくいったのにまちがえたように見えるため。
+  対戦中の C1、生徒が自分で作ったリスト（命令が書きこんだリストを空にして作り直したものも）・文字列の C1、ほかのチェックは、
+  終わったあとも出す。次のゲームが始まれば、また出る。
 - **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
 
 | id | チェック | 見張るブロック | `values` |

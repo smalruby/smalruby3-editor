@@ -82,6 +82,7 @@
 - ログの 1 行目は「ゲーム開始: マップ「そうげん (meadow)」 / プレイヤー1 / 相手のAI: 停止」の形。相手の AI は、練習設定の画面と同じ名前（ゴール優先・アイテム優先・停止・ランダム）で出す。点数の欄の「あいて: player2 (停止)」も同じ名前で、ひらがな・英語でも練習設定とそろえる（先生が口で言った名前を、どの画面でも見つけられるようにするため）。
 - ログの文言は言語の設定に合わせる。日本語（`ja`）では漢字かな交じり（例:「移動を予約」「最終スコア」）、にほんご（`ja-Hira`）ではひらがな（例:「いどうをよやく」「さいしゅうスコア」）、ほかの言語では英語。文言は拡張の `translations.json` の `koshien.journal.*` にあり、`MockClient._t()` が `formatMessage` で引く（既定の英語は `index.js` の `JOURNAL_MESSAGES`）。練習ゲームが返すルール違反の文（`error.message`）とマップの名前は、そのまま入れる。ログの行は書いたときの言語のままで、あとで言語を切りかえても書きかえない。
 - 行の頭の番号（T1〜T50）は、その行を書いたときのターン。ターンは 50 までなので、時間切れのときも最後の「ターン終了」と「50ターンを過ぎました（タイムアップ…）」は T50 で、「→ ターン51」は出さない。
+- 日本語タブでは、ゴール・時間切れのあと、甲子園の命令が書きこんだリスト（最短経路・範囲内の地形・アイテム）の「添字は範囲の外です」の注意（コンソール・行の波線・コンソールのボタンの印）を出さない。ゴールに着くと最短経路は今いるマスの 1 個だけになり、「ずっと」の AI が `最短経路[1]` を読み続けても、まちがいではないため。対戦中の注意と、生徒が自分で作ったリストの注意はいつも出る。VM 側は `KoshienBlocks` が、命令の書いた配列を覚えておき（`_writtenItems`）、`RuntimeChecks.setMute` で止める（[`docs/dncl/README.md`](../dncl/README.md) の「実行時の境界チェック（VM 側）」）。
 - ゴール・時間切れのあとも「ずっと」で命令を出し続けるプログラムでは、命令をゲームに送らず、ログに「ゲームは終わりました（もう一度「ゲームサーバへ接続する」か緑の旗を押すと、最初から始まります）」を 1 回だけ出す（盤面・点数・札は変えない）。同じ行がくり返し足されて、結果の行がログの上限（300 行）から押し出されないようにするため。本番は命令のたびに「このラウンドではもう行動できません」になるので、この違いを「練習ゲームと本番の違い」の一覧に載せている。VM 側は `MockClient` が、自分の AI が終わった（`_finished`）あとの命令を `_requireSession` で止める。
 
 #### マスのツールチップ
@@ -327,7 +328,7 @@ end
 
 ## テスト
 
-- VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）、`koshien_ruby_type_check.js`（本番と同じくエラーで止める書き方）
+- VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）、`koshien_ruby_type_check.js`（本番と同じくエラーで止める書き方）、`koshien_end_of_game_warnings.js`（ゲームが終わったあとの日本語タブの注意を実 Runtime で検証）
 - GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/containers/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`、`test/unit/components/koshien-right-column.test.jsx`、`test/unit/components/koshien-practice-differences.test.jsx`（違いの一覧の開け閉めと、docs の表と画面の文が同じか）
 - GUI integration テスト: `packages/scratch-gui/test/integration/koshien-right-column.test.js`（拡張機能を入れる → 右の列が練習ゲーム、`>_` → コンソール → 閉じると練習ゲーム、札 → ステージ → ボタンで戻る、ステージで旗 → ステージのまま）
 - 日本語モード: `packages/scratch-gui/test/unit/lib/dncl/dncl-koshien-*.test.js`（`dncl-koshien-practice-game.test.js` は `docs/dncl/koshien.md` の例の AI が練習ゲームでゴールすることを確かめる）
