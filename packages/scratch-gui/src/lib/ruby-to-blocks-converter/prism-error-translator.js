@@ -126,6 +126,11 @@ const messages = {
             '\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
         id: 'gui.smalruby3.prismError.missingEndAt',
     },
+    missingQuoteAt: {
+        defaultMessage:
+            'The string on line { LINE } is not closed.\nWrite `{ QUOTE }` both before and after a string, like `{ EXAMPLE }`.',
+        id: 'gui.smalruby3.prismError.missingQuoteAt',
+    },
     missingCommaInArray: {
         defaultMessage:
             'There is no `,` before `{ TOKEN }`.\nSeparate the values of an array with `,`, like `[1, 2]`.',
@@ -518,6 +523,20 @@ class PrismErrorTranslator {
     missingOpenerAt(line, keyword, example) {
         const message = keyword === 'do' ? messages.missingDoAt : messages.missingIfAt;
         return this._translator(message, { LINE: line, EXAMPLE: example });
+    }
+
+    /**
+     * The hint for the closing quote of a string that is forgotten, on its line.
+     * @param {number} line - The line of the string (from 1).
+     * @param {string} quote - The quote that opens the string.
+     * @returns {string} The translated message.
+     */
+    missingQuoteAt(line, quote) {
+        return this._translator(messages.missingQuoteAt, {
+            LINE: line,
+            QUOTE: quote,
+            EXAMPLE: `${quote}abc${quote}`,
+        });
     }
 
     /**

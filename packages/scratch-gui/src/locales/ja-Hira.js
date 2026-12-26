@@ -922,6 +922,8 @@ export default {
         '`)` がたりません。\n`)` をついかしてひきすうのていぎをとじてください。',
     'gui.smalruby3.prismError.missingEndAt':
         '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
+    'gui.smalruby3.prismError.missingQuoteAt':
+        '{ LINE } ぎょうめのもじれつがとじられていません。\n`{ EXAMPLE }` のように、もじれつのまえとあとのりょうほうに `{ QUOTE }` をかいてください。',
     'gui.smalruby3.prismError.missingCommaInArray':
         '`{ TOKEN }` のまえに `,` がありません。\nはいれつのあたいは、`[1, 2]` のように `,` でくぎってください。',
     'gui.smalruby3.prismError.missingCommaInArgs':

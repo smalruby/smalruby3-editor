@@ -2,6 +2,7 @@
 import { parentIndexOf } from './node-walk';
 import { unwrapWithoutScreenRefreshDefs } from './screen-refresh-defs';
 import { syntaxErrorHints } from './syntax-error-hints';
+import { syntaxErrorsOf } from './syntax-errors';
 
 /**
  * The parse stage: the index of the source and the tree of prism. Mixed into
@@ -28,13 +29,10 @@ const ParseStage = {
     _parse(prism, code) {
         const parseResult = prism.parse(code);
         if (parseResult.errors.length > 0) {
-            // Prism error locations have startOffset (byte-based) but not startLine/startColumn.
-            // Compute line/column from the byte offset using our byte→char mapping.
-            const errors = parseResult.errors.map((e) => {
-                const { line, column } = this._getLoc({ location: e.location });
-                return { line, column, message: e.message };
-            });
-            syntaxErrorHints(errors, code, this._prismErrorTranslator).forEach(({ line, column, message }) => {
+            const errors = syntaxErrorsOf(prism, code, parseResult.errors);
+            const errorsOf = (source) => syntaxErrorsOf(prism, source);
+            const hints = syntaxErrorHints(errors, code, this._prismErrorTranslator, errorsOf);
+            hints.forEach(({ line, column, message }) => {
                 const error = this._toErrorAnnotation(line, column, message);
                 // Two messages of prism at one place (`unexpected ')', expecting end-of-input` and
                 // `unexpected ')', ignoring it`) may be translated to the same one. Say it once.

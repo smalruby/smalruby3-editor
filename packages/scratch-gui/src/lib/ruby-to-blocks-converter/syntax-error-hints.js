@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (the hints made from the syntax errors of prism) ===
 import { blankStringsAndComment, findMissingEnd } from './missing-end-finder';
 import { findMissingOpener } from './missing-opener-finder';
+import { findMissingQuotes } from './missing-quote-finder';
 import { isMissingEndError } from './prism-error-translator';
 
 /**
@@ -157,14 +158,13 @@ const hintMissingComma = (errors, code, translator) => {
 };
 
 /**
- * The syntax errors to show: the hints for what is forgotten, on the line where it is forgotten, and
- * then the other errors of prism, translated one by one.
+ * The hints for a forgotten `end`, `do`, `if` or `,`, and then the other errors translated one by one.
  * @param {Array<SyntaxError>} errors - The errors of prism.
  * @param {string} code - The Ruby code.
  * @param {object} translator - The PrismErrorTranslator.
  * @returns {Array<SyntaxError>} The errors with their messages translated.
  */
-const syntaxErrorHints = (errors, code, translator) => {
+const hintsOfWords = (errors, code, translator) => {
     const hints = [];
     let rest = errors;
     for (const hint of [hintMissingEnd, hintMissingOpener, hintMissingComma]) {
@@ -173,6 +173,35 @@ const syntaxErrorHints = (errors, code, translator) => {
         rest = result.rest;
     }
     return [...hints, ...rest.map((error) => ({ ...error, message: translator.translate(error.message) }))];
+};
+
+/**
+ * The syntax errors to show: the hints for what is forgotten, on the line where it is forgotten, and
+ * then the other errors of prism, translated one by one.
+ * @param {Array<SyntaxError>} errors - The errors of prism.
+ * @param {string} code - The Ruby code.
+ * @param {object} translator - The PrismErrorTranslator.
+ * @param {function(string): Array<SyntaxError>} errorsOf - Parse a code and give its errors.
+ * @returns {Array<SyntaxError>} The errors with their messages translated.
+ */
+const syntaxErrorHints = (errors, code, translator, errorsOf) => {
+    // A forgotten quote turns the strings and the code below it inside out, so it is found first, and
+    // the other hints are made from the code with the quote.
+    const quotes = findMissingQuotes(code, errors, errorsOf);
+    if (quotes) {
+        return [
+            ...quotes.strings.map(({ line, column, quote }) => ({
+                line,
+                column,
+                message: translator.missingQuoteAt(line, quote),
+            })),
+            ...hintsOfWords(quotes.errors, quotes.code, translator).map((error) => ({
+                ...error,
+                column: quotes.columnOf(error),
+            })),
+        ];
+    }
+    return hintsOfWords(errors, code, translator);
 };
 
 export { syntaxErrorHints };
