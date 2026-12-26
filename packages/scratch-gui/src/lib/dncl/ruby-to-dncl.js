@@ -1,8 +1,9 @@
 // === Smalruby: This file is Smalruby-specific (Ruby to the Japanese of the Japanese mode) ===
 import { rubyToJa } from '@smalruby/ja-notation';
 import { getPrism } from '../prism-parser';
+import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
 import { rubyErrorWords } from './ja-notation-errors';
-import { SMALRUBY_RUBY_TO_JA } from './ja-notation-table';
+import { SMALRUBY_RUBY_TO_JA, SMALRUBY_RUBY_TO_JA_BARE_CONSOLE } from './ja-notation-table';
 import { connectGameRubyErrors } from './koshien-connect-game';
 
 // The types of the Scratch variables that are names in the program (not the messages).
@@ -46,7 +47,8 @@ const reservedNamesOf = (target) => {
  * prism must be loaded first (`loadPrism()` of src/lib/prism-parser.js).
  * @param {string} source - The Ruby source code.
  * @param {?object} [target] - The target of the Ruby: the counters of `n.times`
- *   do not take the names of its variables and of the stage (`reservedNamesOf`).
+ *   do not take the names of its variables and of the stage (`reservedNamesOf`), and
+ *   `puts` / `gets` are the console when its work has the console extension (issue #2378).
  * @returns {object} An object with `dncl` (the Japanese) and `errors` (code
  *   that cannot be written in the Japanese mode, with `line` / `column` of the
  *   Ruby source, `id`, `name` and `message`).
@@ -54,9 +56,10 @@ const reservedNamesOf = (target) => {
 const rubyToDncl = (source, target = null) => {
     const prism = getPrism();
     if (!prism) throw new Error('rubyToDncl: prism is not loaded (call loadPrism() first)');
+    const bareConsole = isSmalrubyConsoleLoaded(target && target.runtime);
     try {
         const result = rubyToJa(source, {
-            ...SMALRUBY_RUBY_TO_JA,
+            ...(bareConsole ? SMALRUBY_RUBY_TO_JA_BARE_CONSOLE : SMALRUBY_RUBY_TO_JA),
             parse: (ruby) => prism.parse(ruby),
             reservedNames: reservedNamesOf(target),
         });

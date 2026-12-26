@@ -1,9 +1,7 @@
-import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
+import { AlertLevels } from '../../../src/lib/alerts/index.jsx';
+import { loadProjectWithChecks, meshV1MigrationAlert } from '../../../src/lib/project-loader-utils';
 import { ProjectLoadError } from '../../../src/lib/url-loader';
-
-const mockIntl = {
-    formatMessage: (msg) => (msg && msg.defaultMessage) || '',
-};
+import alertsReducer, { alertsInitialState } from '../../../src/reducers/alerts';
 
 const PROJECT_DATA = '{"targets":[]}';
 const PREVIOUS_JSON = '{"targets":["previous"]}';
@@ -23,10 +21,12 @@ const makeVm = (overrides = {}) => ({
 
 describe('loadProjectWithChecks', () => {
     let originalAlert;
+    let onMeshV1Checked;
 
     beforeEach(() => {
         originalAlert = window.alert;
         window.alert = jest.fn();
+        onMeshV1Checked = jest.fn();
     });
 
     afterEach(() => {
@@ -36,7 +36,7 @@ describe('loadProjectWithChecks', () => {
     test('successful load: snapshots the current project and loads the new one (no restore)', async () => {
         const vm = makeVm();
 
-        await loadProjectWithChecks(vm, mockIntl, PROJECT_DATA);
+        await loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA);
 
         expect(vm.toJSON).toHaveBeenCalledTimes(1);
         expect(vm.loadProject).toHaveBeenCalledTimes(1);
@@ -52,7 +52,7 @@ describe('loadProjectWithChecks', () => {
                 .mockImplementationOnce(() => Promise.resolve()), // restore succeeds
         });
 
-        await expect(loadProjectWithChecks(vm, mockIntl, PROJECT_DATA)).rejects.toMatchObject({
+        await expect(loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA)).rejects.toMatchObject({
             name: 'ProjectLoadError',
             cause: loadErr,
         });
@@ -71,7 +71,9 @@ describe('loadProjectWithChecks', () => {
                 .mockImplementationOnce(() => Promise.resolve()),
         });
 
-        await expect(loadProjectWithChecks(vm, mockIntl, PROJECT_DATA)).rejects.toBeInstanceOf(ProjectLoadError);
+        await expect(loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA)).rejects.toBeInstanceOf(
+            ProjectLoadError,
+        );
     });
 
     test('failed load with no snapshot available: does not attempt restore', async () => {
@@ -82,7 +84,7 @@ describe('loadProjectWithChecks', () => {
             loadProject: jest.fn(() => Promise.reject(new Error('boom'))),
         });
 
-        await expect(loadProjectWithChecks(vm, mockIntl, PROJECT_DATA)).rejects.toMatchObject({
+        await expect(loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA)).rejects.toMatchObject({
             name: 'ProjectLoadError',
         });
 
@@ -99,7 +101,7 @@ describe('loadProjectWithChecks', () => {
                 .mockImplementationOnce(() => Promise.reject(new Error('restore fail'))), // restore fails
         });
 
-        await expect(loadProjectWithChecks(vm, mockIntl, PROJECT_DATA)).rejects.toMatchObject({
+        await expect(loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA)).rejects.toMatchObject({
             name: 'ProjectLoadError',
             cause: loadErr,
         });
@@ -109,9 +111,41 @@ describe('loadProjectWithChecks', () => {
     test('mesh v1 project: loads with migrateMeshV1ToV2 true', async () => {
         const vm = makeVm({ hasMeshV1Project: jest.fn(() => Promise.resolve(true)) });
 
-        await loadProjectWithChecks(vm, mockIntl, PROJECT_DATA);
+        await loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA);
 
         expect(vm.loadProject).toHaveBeenCalledWith(PROJECT_DATA, { migrateMeshV1ToV2: true });
+        expect(onMeshV1Checked).toHaveBeenCalledTimes(1);
+        expect(onMeshV1Checked).toHaveBeenCalledWith(true);
+        expect(window.alert).not.toHaveBeenCalled();
+    });
+
+    test('mesh v1 project: tells about the migration only after the project is loaded', async () => {
+        const calls = [];
+        const vm = makeVm({
+            hasMeshV1Project: jest.fn(() => Promise.resolve(true)),
+            loadProject: jest.fn(() => Promise.resolve().then(() => calls.push('loaded'))),
+        });
+
+        await loadProjectWithChecks(vm, () => calls.push('told'), PROJECT_DATA);
+
+        expect(calls).toEqual(['loaded', 'told']);
+    });
+
+    test('mesh v1 project that cannot be loaded: does not tell about the migration', async () => {
+        const vm = makeVm({
+            hasMeshV1Project: jest.fn(() => Promise.resolve(true)),
+            loadProject: jest.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(),
+        });
+
+        await expect(loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA)).rejects.toBeTruthy();
+
+        expect(onMeshV1Checked).not.toHaveBeenCalled();
+    });
+
+    test('project without mesh v1: reports it, so an old notice can be closed', async () => {
+        await loadProjectWithChecks(makeVm(), onMeshV1Checked, PROJECT_DATA);
+
+        expect(onMeshV1Checked).toHaveBeenCalledWith(false);
     });
 
     test('koshien project: does not alert and does not force the Ruby version', async () => {
@@ -121,10 +155,25 @@ describe('loadProjectWithChecks', () => {
         const hasKoshienProject = jest.fn(() => Promise.resolve(true));
         const vm = makeVm({ hasKoshienProject });
 
-        await loadProjectWithChecks(vm, mockIntl, PROJECT_DATA);
+        await loadProjectWithChecks(vm, onMeshV1Checked, PROJECT_DATA);
 
         expect(hasKoshienProject).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
         expect(vm.loadProject).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('meshV1MigrationAlert', () => {
+    test('shows the blue notice when the project was migrated, and closes it for the next project', () => {
+        const migrated = alertsReducer(alertsInitialState, meshV1MigrationAlert(true));
+        expect(migrated.alertsList).toHaveLength(1);
+        expect(migrated.alertsList[0]).toMatchObject({
+            alertId: 'meshV1AutoMigrated',
+            level: AlertLevels.INFO_BLUE,
+            closeButton: true,
+        });
+
+        const next = alertsReducer(migrated, meshV1MigrationAlert(false));
+        expect(next.alertsList).toHaveLength(0);
     });
 });

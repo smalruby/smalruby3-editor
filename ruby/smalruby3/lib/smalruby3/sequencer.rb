@@ -2,6 +2,9 @@
 
 module Smalruby3
   class Sequencer
+    # The script running now
+    attr_reader :current_script
+
     def initialize(runtime)
       @runtime = runtime
       @fibers = []
@@ -16,6 +19,7 @@ module Smalruby3
     def step_fibers
       @fibers.each do |fiber|
         next if fiber.done?
+        @current_script = fiber
         fiber.resume
       end
       @fibers.reject!(&:done?)

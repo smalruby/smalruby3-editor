@@ -12,7 +12,7 @@
 - **置かないもの**: 期末のテストの問題・答え・採点の資料、生徒の作品や名前、見本の作品（sb3）とそれを作るスクリプト、
   教科書の本文。これらは非公開の `education` リポジトリにあり、**このリポジトリには決して足しません**。
   原本の中にも、それらへの参照（ファイル名・置き場・出版社名）を書きません。
-- 生成物（PDF・確認用の PNG）は各単元の `out/` にでき、git には入れません。`out/assignments/<単元>/` の下は、公開の置き場（`assignments/<単元>/`）と同じ形（`<時間>/student/`・`<時間>/teacher/`・`teacher/rubric.pdf`）にします。
+- 生成物（PDF・PowerPoint・確認用の PNG）は各単元の `out/` にでき、git には入れません。`out/assignments/<単元>/` の下は、公開の置き場（`assignments/<単元>/`）と同じ形（`<時間>/student/`・`<時間>/teacher/`・`teacher/rubric.pdf`）にします。
 
 [`check-public.mjs`](check-public.mjs) が、原本に公開してはいけない語が残っていないかを検査します。
 描画のスクリプトは PDF を作る前にこれを呼び、語が残っていたら止まります。単独でも流せます。
@@ -27,6 +27,7 @@ node assignments/src/check-public.mjs
 |---|---|---|---|
 | [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `sensor-control`（中学校 技術 D(3) 計測・制御） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
+| [`hs-koshien-2h/`](hs-koshien-2h/) | `koshien`（高校 2 時間の特別授業 スモウルビー甲子園にちょうせん） | `worksheet.html`（練習マップは練習ゲームの `mock-maps.js` を読んで描く） | [`WORKFLOW.md`](hs-koshien-2h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
 | [`hs-info1/`](hs-info1/) | 高校 情報I の 2 単元（まだ公開していない）: `algorithm/`（アルゴリズムとプログラミング・8 時間）・`network/`（ネットワークとデータ・6 時間） | 各単元の `worksheet.html`（「先生用」で記入例と指導メモ）・`rubric.html`（評価規準・ルーブリック・指導計画）。見た目は `worksheet.css`・`rubric.css` を共有 | 下の「高校の単元」 |
@@ -164,6 +165,7 @@ node assignments/src/pages/build.mjs
    ```bash
    node assignments/src/d3-keisoku-seigyo-10h/render-preview.mjs
    node assignments/src/d2-bidirectional-content-8h/render-preview.mjs
+   node assignments/src/hs-koshien-2h/render-preview.mjs
    ```
 
 3. 「はじめの一歩」の画面の写真を撮り直すときは `node assignments/src/first-step/capture-screens.mjs`
@@ -175,9 +177,25 @@ chromium は playwright のもの（`channel: 'chromium'`）を使います。
 ## PDF を作り直す
 
 ```bash
-node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf も作る
-node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf も作る
+node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf と .pptx も作る
+node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf と .pptx も作る
+node assignments/src/hs-koshien-2h/render-assignments.mjs   # .pptx も作る
 node assignments/src/first-step/render.mjs
+```
+
+ワークシートの描画スクリプトは、PDF の横に同じページの PowerPoint（`worksheet.pptx`。Google スライドに直せる）も作る
+（[`worksheet-slides.mjs`](worksheet-slides.mjs) が紙面を撮って記入欄を測り、[`pptx.mjs`](pptx.mjs) が依存なしで .pptx を書く）。
+`--slides-only` を付けると、.pptx だけを作り直す（PDF を変えずに .pptx だけを直したいとき。公開中の PDF を `out/` に写してから公開する）。
+形と記入欄の決まりは [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「ワークシートの PowerPoint」。
+
+**フォント**: 紙面は Noto Sans CJK JP で描く（公開中の PDF もこれ）。無い環境では別の字形になって、紙面が A4 からはみ出す
+（.pptx の描画は「taller than A4」と警告を出す）。devcontainer では `apt-get install fonts-noto-cjk` で入れ、
+`~/.config/fontconfig/fonts.conf` で `Noto Sans JP` を `Noto Sans CJK JP` に向ける。
+
+```xml
+<fontconfig>
+  <alias><family>Noto Sans JP</family><prefer><family>Noto Sans CJK JP</family></prefer></alias>
+</fontconfig>
 ```
 
 できた PDF は各単元の `out/assignments/` に入ります。いま公開しているものと文字が同じかは、
@@ -191,13 +209,14 @@ node assignments/src/first-step/render.mjs
 ```bash
 python3 assignments/src/d3-keisoku-seigyo-10h/publish-assignments.py assignments 1.0.1
 python3 assignments/src/d2-bidirectional-content-8h/publish-assignments.py assignments 1.0.1
+python3 assignments/src/hs-koshien-2h/publish-assignments.py assignments 1.0.1
 python3 assignments/src/first-step/publish.py assignments 1.0.1
 ```
 
 - `assignments/<単元>/v<版>/` に PDF と `unit.json`・`<時間>/assignment.json` を置き、`assignments/<単元>/`（最新）を同じ中身にします。
   `assignments/index.json` の、その単元の項目も書きかえます（ほかの単元・`upcoming`・`moved` はそのまま）。
   既にある版のディレクトリは上書きしません。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
-- 置き方は 3 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
+- 置き方は 4 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
 - `--replace-unreleased`: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
 - 置いたら `packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
 

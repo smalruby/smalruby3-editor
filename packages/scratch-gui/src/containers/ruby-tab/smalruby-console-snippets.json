@@ -1,0 +1,18 @@
+{
+    "puts": {
+        "snippet": "puts(\"${1:こんにちは!}\")",
+        "description": "(こんにちは!) をコンソールに表示する（puts）",
+        "type": "function",
+        "labelJa": "puts（コンソールに表示する）",
+        "filterText": "puts konso-ru コンソール こんにちは hyoujisuru 表示する",
+        "sortText": "02z_puts"
+    },
+    "gets": {
+        "snippet": "gets",
+        "description": "コンソールで入力する（gets）",
+        "type": "variable",
+        "labelJa": "gets（コンソールで入力する）",
+        "filterText": "gets konso-ru コンソール nyuuryokusuru 入力する",
+        "sortText": "06z_gets"
+    }
+}

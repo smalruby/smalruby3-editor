@@ -4,9 +4,9 @@
 // - PUBLISHED_LESSON_IDS: 公開した id。ワークシートの紙や QR に載るので、一度ここに入れた id は消さない。
 //   コース・レッスン・チャレンジを足したら、その id をここに足す（足し忘れると lesson-ids.test.js の
 //   「公開した id」のテストが落ちる）。
-// - LESSON_ID_ALIASES: 構成を変えて無くなった id → 今の id。名前を変えた・ほかのレッスンへ移した・
-//   消したときは、公開した id を一覧から消さずに、ここで今の id へつなぐ（行き先が無いものは、
-//   コースやレッスンの id につないで、その一覧を開かせてもよい）。
+//   公開したコースの中へ足してよいのは、互換性があるときだけ（.claude/rules/scratch-gui/lessons.md）。
+// - LESSON_ID_ALIASES: 無くなった id → 今の id。公開したコース・レッスン・チャレンジは消さない・id を変えないので、
+//   ふだんは空のまま（ここでつなげば消してよい、ということではない。published-courses.test.js が落とす）。
 
 /**
  * 公開した id（種類ごと）。並びは足した順でよい。
@@ -32,6 +32,8 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'ai-ni-miwakesaseyou',
         'guidebook-wo-tsukurou',
         'ai-ni-soudan-shite-tsukurou',
+        'koshien-ni-chousen',
+        'koshien-ni-chousen-ruby',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -74,6 +76,30 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'tm-l1',
         'guide-l1',
         'ai-l1',
+        'koshien-l0',
+        'koshien-l1',
+        'koshien-l2',
+        'koshien-l3',
+        'koshien-l4',
+        'koshien-l5',
+        'koshien-l6',
+        'koshien-l7',
+        'koshien-l8',
+        'koshien-l9',
+        'koshien-l10',
+        'koshien-l11',
+        'koshien-ruby-l0',
+        'koshien-ruby-l1',
+        'koshien-ruby-l2',
+        'koshien-ruby-l3',
+        'koshien-ruby-l4',
+        'koshien-ruby-l5',
+        'koshien-ruby-l6',
+        'koshien-ruby-l7',
+        'koshien-ruby-l8',
+        'koshien-ruby-l9',
+        'koshien-ruby-l10',
+        'koshien-ruby-l11',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -246,6 +272,36 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'ai-l1-fix',
         'ai-l1-ask',
         'ai-l1-touch',
+        'koshien-l0-readiness',
+        'koshien-l1-connect',
+        'koshien-l1-walk',
+        'koshien-l2-by-hand',
+        'koshien-l3-join',
+        'koshien-l3-split',
+        'koshien-l3-position',
+        'koshien-l4-variable',
+        'koshien-l5-route',
+        'koshien-l6-search',
+        'koshien-l7-nearest',
+        'koshien-l8-avoid',
+        'koshien-l9-count',
+        'koshien-l10-alternate',
+        'koshien-l11-final',
+        'koshien-ruby-l0-readiness',
+        'koshien-ruby-l1-connect',
+        'koshien-ruby-l1-walk',
+        'koshien-ruby-l2-by-hand',
+        'koshien-ruby-l3-join',
+        'koshien-ruby-l3-split',
+        'koshien-ruby-l3-position',
+        'koshien-ruby-l4-variable',
+        'koshien-ruby-l5-route',
+        'koshien-ruby-l6-search',
+        'koshien-ruby-l7-nearest',
+        'koshien-ruby-l8-avoid',
+        'koshien-ruby-l9-count',
+        'koshien-ruby-l10-alternate',
+        'koshien-ruby-l11-final',
     ]),
 });
 

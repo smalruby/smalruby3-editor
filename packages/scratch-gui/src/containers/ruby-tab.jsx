@@ -28,6 +28,7 @@ import {
 } from '../lib/command-list/command-list-view';
 import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
+import { askConfirm } from '../lib/confirm-dialog';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -55,7 +56,7 @@ import {
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
-import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
+import { rubyAfterRun, rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
@@ -94,6 +95,8 @@ import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
 import {
+    defaultSmalrubyConsoleAction,
+    hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
@@ -188,6 +191,7 @@ import FuriganaRenderer from './ruby-tab/furigana-renderer';
 import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import styles from './ruby-tab/ruby-tab.css';
+import { useConsoleRubyRefresh } from './ruby-tab/use-console-ruby-refresh';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
 const languageBandMessages = defineMessages({
@@ -224,6 +228,30 @@ const loadAutoCorrectSettings = () => {
 // How long the Japanese tab waits after the last key before it checks that the program can become
 // blocks (Issue #2547): the check converts the whole program, so it is not done on every key.
 const JAPANESE_BLOCKS_CHECK_DELAY_MS = 500;
+
+const v1ConfirmMessages = defineMessages({
+    title: {
+        id: 'gui.rubyTab.v1Confirm.title',
+        defaultMessage: 'Ruby version',
+        description: 'Title of the dialog shown when the code is written in the v1 syntax',
+    },
+    body: {
+        id: 'gui.rubyTab.v1Confirm.body',
+        defaultMessage:
+            'The code you entered uses the "v1" syntax found in textbooks. Switching to "v1" lets you program with the same syntax as the textbook.',
+        description: 'Body of the dialog shown when the code is written in the v1 syntax',
+    },
+    confirm: {
+        id: 'gui.rubyTab.v1Confirm.confirm',
+        defaultMessage: 'Switch to v1',
+        description: 'Button that switches the Ruby version to v1',
+    },
+    cancel: {
+        id: 'gui.rubyTab.v1Confirm.keep',
+        defaultMessage: 'Keep as is',
+        description: 'Button that keeps the Ruby version',
+    },
+});
 
 /**
  * How the auto-correct reads the code: in the Japanese tab, `「…」` is a string
@@ -275,6 +303,7 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        onHideDefaultSmalrubyConsole,
         onRequestPaletteRestore,
         onClearPaletteRestoreRequest,
     } = props;
@@ -416,6 +445,8 @@ const RubyTab = (props) => {
     // challenge as the block palette is (Issue #3041).
     // The koshien commands are listed while the koshien extension is loaded (#2716).
     const koshienLoaded = useExtensionLoaded(vm, 'koshien');
+    // The koshien practice game can be the right column (not in the Studuino mode, whose column is the practice board).
+    const koshienGame = koshienLoaded && !studuinoMode;
     const japaneseCommandList = koshienLoaded ? JA_KOSHIEN_COMMAND_LANGUAGE : JA_COMMAND_LANGUAGE;
     const rubyCommandLanguage = useMemo(
         () => rubyLessonCommandLanguage({ inLesson: lessonMode, allowedBlocks: lessonAllowedBlocks }),
@@ -813,15 +844,13 @@ const RubyTab = (props) => {
         // finished handling the paste.
         pasteListenerRef.current = editor.onDidPaste((event) => {
             if (!dnclModeRef.current) return;
-            setTimeout(() => {
-                if (!dnclModeRef.current || editorRef.current !== editor) return;
+            const isStillEditing = () => dnclModeRef.current && editorRef.current === editor;
+            setTimeout(async () => {
+                if (!isStillEditing()) return;
                 const lineCount = () => (editor.getModel() ? editor.getModel().getLineCount() : 0);
                 const linesBefore = lineCount();
-                const settingWritten = offerDnclIndexSetting({
-                    editor,
-                    range: event.range,
-                    formatMessage: (descriptor, values) => intlRef.current.formatMessage(descriptor, values),
-                });
+                const settingWritten = await offerDnclIndexSetting({ editor, range: event.range });
+                if (!isStillEditing()) return;
                 // The setting is written at the top: the pasted lines moved down by the lines it added.
                 const addedLines = settingWritten ? lineCount() - linesBefore : 0;
                 offerPasteReportRef.current(editor, shiftRangeLines(event.range, addedLines));
@@ -1394,7 +1423,7 @@ const RubyTab = (props) => {
                 } else {
                     // Switching to Ruby: convert DNCL → Ruby
                     const currentDncl = model.getValue();
-                    const ruby = rubyForLeavingDncl(currentDncl, rubyCodeCodeRef.current);
+                    const ruby = rubyForLeavingDncl(currentDncl, rubyCodeCodeRef.current, rubyCodeTargetRef.current);
                     dnclSourceMapRef.current = null;
                     monacoRef.current.editor.setModelLanguage(model, 'smalruby');
                     model.setValue(ruby);
@@ -1598,7 +1627,8 @@ const RubyTab = (props) => {
     // mode comes back, as if the student had never opened it (docs/design-system/textbook-layout.md).
     // Nothing was rewritten, so the Ruby and the blocks are those of before: only the editor goes back
     // to Ruby. The console extension the Japanese mode added stays; the console the Japanese tab showed
-    // gives the stage back, as the Ruby tab does.
+    // gives the stage back, as the Ruby tab does. With the koshien practice game, the console the person
+    // opened or closed is kept (#3741, #4435).
     const leaveJapaneseModeUntouched = useCallback(() => {
         dnclModeRef.current = false;
         dnclSourceMapRef.current = null;
@@ -1622,8 +1652,8 @@ const RubyTab = (props) => {
         setDnclDisplayCode('');
         setDnclMode(false);
         onSetDnclMode(false);
-        onHideSmalrubyConsole?.();
-    }, [onSetDnclMode, onHideSmalrubyConsole]);
+        onHideSmalrubyConsole?.({ koshienGame });
+    }, [onSetDnclMode, onHideSmalrubyConsole, koshienGame]);
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {
@@ -1860,11 +1890,11 @@ const RubyTab = (props) => {
                     // updates via @monaco-editor/react may not take effect
                     // reliably within the same callback.
                     // The Japanese tab keeps the scripts in the written order (issue #2550).
-                    const regenerated = RubyGenerator.targetToCode(vm.editingTarget, {
+                    const regenerated = rubyAfterRun(vm.editingTarget, code, {
                         version: rubyVersion,
-                        keepScriptOrder: dnclModeRef.current,
+                        isJapanese: dnclModeRef.current,
                     });
-                    if (editorRef.current && regenerated !== code) {
+                    if (editorRef.current && regenerated !== null) {
                         // Remember cursor content to restore position after setValue
                         const cursorLine = editorRef.current.getPosition().lineNumber;
                         const cursorContent = editorRef.current.getModel().getLineContent(cursorLine).trim();
@@ -2171,10 +2201,31 @@ const RubyTab = (props) => {
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
     // tab shows it too, B31), and the Ruby tab gives the stage back. The editing target is a dependency
     // so that the console comes back after a project is loaded.
-    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({ dnclMode, dnclModeLocked, activeTabIndex });
+    // With the koshien practice game (not in the Studuino mode, whose column is the practice board), only the
+    // Japanese tab shows the console: leaving it hides the console it showed, so that the game, the stage the
+    // person chose or the console opened with `>_` is back as before the Japanese tab (#3741).
+    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({
+        dnclMode,
+        dnclModeLocked,
+        activeTabIndex,
+        koshienGame,
+    });
+    // The Japanese tab can show the practice game too: choosing another sprite there does not show the console
+    // over the game the person brought back (#4208).
+    const consoleShownByDefaultRef = useRef(false);
     useEffect(() => {
-        if (showsConsoleByDefault) onShowSmalrubyConsole?.();
-    }, [showsConsoleByDefault, editingTarget]);
+        const action = defaultSmalrubyConsoleAction({
+            showsConsoleByDefault,
+            shownBefore: consoleShownByDefaultRef.current,
+            koshienGame,
+        });
+        consoleShownByDefaultRef.current = showsConsoleByDefault;
+        if (action === 'show') {
+            onShowSmalrubyConsole?.();
+        } else if (action === 'hideDefault') {
+            onHideDefaultSmalrubyConsole?.();
+        }
+    }, [showsConsoleByDefault, koshienGame, editingTarget]);
     // The palette of the Japanese mode offers the console blocks (`表示する` / `【外部からの入力】`)
     // from the start, in a new project too (B32). Loading the extension does not change the project:
     // a project saves only the extensions its blocks use.
@@ -2184,9 +2235,19 @@ const RubyTab = (props) => {
             console.error('Failed to load the console extension:', error); // eslint-disable-line no-console
         });
     }, [dnclMode, dnclModeLocked, editingTarget]);
+    // The Ruby tab gives the stage back. With the koshien practice game, it is one of the tabs of the game: only the
+    // console the Japanese tab showed is hidden, what the person opened or closed is kept (#4435, #4732).
     useEffect(() => {
-        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
+        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.({ koshienGame });
     }, [activeTabIndex]);
+    // `puts` / `gets` turn into the console when the extension is added (issue #2378).
+    useConsoleRubyRefresh({
+        vm,
+        active: activeTabIndex === RUBY_TAB_INDEX && !dnclMode && !rubyCode.modified,
+        onRefresh: () => {
+            if (vm.editingTarget) updateRubyCodeTargetState(vm.editingTarget, rubyVersion);
+        },
+    });
     // A lesson that does not allow Japanese gives the stage back too, even when it starts in the
     // Code tab of the Japanese mode (the console shown there would hide the stage of the lesson).
     useEffect(() => {
@@ -2220,8 +2281,15 @@ const RubyTab = (props) => {
         if (dnclEditErrorRef.current && !targetChanged && !rubyChanged) return;
         // Only sync when the Ruby code changed externally (e.g., from blocks)
         // not from our own editor change (which already sets dnclDisplayCode)
+        const japanese = editorRef.current.getValue();
+        let editorRuby = dnclToRuby(japanese).ruby;
+        if (rubyCodeStr && editorRuby !== rubyCodeStr) {
+            // The Ruby of the blocks writes the console as `puts`, the Ruby of the editor as `console.puts`.
+            const bareRuby = rubyForLeavingDncl(japanese, null, rubyCodeTargetRef.current);
+            if (bareRuby === rubyCodeStr) editorRuby = bareRuby;
+        }
         const text = japaneseTextForRuby({
-            editorRuby: dnclToRuby(editorRef.current.getValue()).ruby,
+            editorRuby,
             ruby: rubyCodeStr,
             targetChanged,
             toJapanese: (code) =>
@@ -2480,6 +2548,9 @@ const RubyTab = (props) => {
     // transition (the equivalent hook that used to live in containers/gui.jsx
     // was removed to stop the two pipelines from racing — issue #710).
     const pendingDestinationTabRef = useRef(null);
+    // The question about the v1 code is on the screen (Issue #3118). Until the answer, the effect below does
+    // nothing and keeps prev, so that the changes it was handling (a tab, a sprite) are handled after it.
+    const askingV1Ref = useRef(false);
     useEffect(() => {
         const prev = prevPropsRef.current;
         const savePrev = () => {
@@ -2498,6 +2569,8 @@ const RubyTab = (props) => {
             savePrev();
             return;
         }
+
+        if (askingV1Ref.current) return;
 
         // Japanese text that makes no Ruby is only in the editor: leaving the Japanese tab or
         // the sprite would write the program again from the blocks, and the lines the student
@@ -2641,21 +2714,20 @@ const RubyTab = (props) => {
             const changedTarget = vm.editingTarget && rubyCode.target && vm.editingTarget.id !== targetId;
             if (changedTarget || blocksTabVisible || pendingDestinationTabRef.current !== null) {
                 if (String(rubyVersion) === '2' && !v1PromptDismissed && containsV1Code(rubyCode.code)) {
-                    const message = intlRef.current.formatMessage({
-                        id: 'gui.rubyTab.v1CodeDetected',
-
-                        defaultMessage:
-                            'Switch Ruby version to "v1"?\n\nThe code you entered uses the "v1" syntax found in textbooks. Switching to "v1" lets you program with the same syntax as the textbook.',
+                    askingV1Ref.current = true;
+                    askConfirm(v1ConfirmMessages).then((switchToV1) => {
+                        askingV1Ref.current = false;
+                        // Either answer changes the settings, which runs this effect again.
+                        if (switchToV1) {
+                            // Stay on the Ruby tab after switching versions; the
+                            // version-change flow runs its own conversion.
+                            pendingDestinationTabRef.current = null;
+                            onRevertRubyVersion('1');
+                        } else {
+                            onDismissV1Prompt();
+                        }
                     });
-                    // eslint-disable-next-line no-alert
-                    if (window.confirm(message)) {
-                        // Stay on the Ruby tab after switching versions; the
-                        // version-change flow runs its own conversion.
-                        pendingDestinationTabRef.current = null;
-                        onRevertRubyVersion('1');
-                        return;
-                    }
-                    onDismissV1Prompt();
+                    return;
                 }
                 if (!conversionInFlightRef.current) {
                     conversionInFlightRef.current = true;
@@ -2724,6 +2796,14 @@ const RubyTab = (props) => {
                         });
                 }
             }
+        }
+
+        // The code was made into blocks outside the tab while the question about the v1 code was on the
+        // screen: nothing is left to convert, so go to the tab the user was headed to.
+        if (!modified && pendingDestinationTabRef.current !== null && !conversionInFlightRef.current) {
+            const destination = pendingDestinationTabRef.current;
+            pendingDestinationTabRef.current = null;
+            onActivateTab(destination);
         }
 
         if (!modified) {
@@ -3039,6 +3119,7 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onHideDefaultSmalrubyConsole: PropTypes.func,
     onRequestPaletteRestore: PropTypes.func,
     onClearPaletteRestoreRequest: PropTypes.func,
 };
@@ -3086,7 +3167,8 @@ const mapDispatchToProps = (dispatch) => ({
     onClearExitDnclModeRequest: () => dispatch(clearExternalExitDnclModeRequest()),
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
-    onHideSmalrubyConsole: () => hideSmalrubyConsole(dispatch),
+    onHideSmalrubyConsole: (options) => hideSmalrubyConsole(dispatch, options),
+    onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
     onRequestPaletteRestore: () => dispatch(requestPaletteRestore()),
     onClearPaletteRestoreRequest: () => dispatch(clearPaletteRestoreRequest()),
 });

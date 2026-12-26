@@ -22,8 +22,8 @@ const messages = defineMessages({
     cannotSwitchToV1: {
         id: 'gui.menuBar.cannotSwitchToV1',
         defaultMessage:
-            'Cannot switch to v1 because v2 features (module, class) are in use.' +
-            '\nRemove all module/class definitions first.',
+            'Cannot switch to v1 because v2 features (module, class) are in use. ' +
+            'Remove all module/class definitions first.',
         description: 'Alert message when trying to switch to v1 with v2 features in use',
     },
 });

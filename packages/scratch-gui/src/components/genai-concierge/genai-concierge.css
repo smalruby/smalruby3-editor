@@ -437,6 +437,26 @@ $step-todo: #d3d9e3;
     color: $text-primary-transparent;
 }
 
+/* The text links of the steps (docs/design-system/components/links.md). */
+.link {
+    color: $color-action;
+    text-decoration: underline;
+}
+
+.link:hover {
+    color: $color-action-dark;
+}
+
+.link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+/* On the pale green, $color-action is under 4.5:1. */
+.ok .link {
+    color: $color-action-dark;
+}
+
 /* 「ルビティー（AI）が作った案です」 and Rubytee's explanation (#1282). */
 .byRubytee {
     margin: 6px 0;

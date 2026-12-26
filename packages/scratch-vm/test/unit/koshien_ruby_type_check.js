@@ -242,6 +242,53 @@ const joinTextAndPlayerX = (b, parent) => {
     return 'join';
 };
 
+const INTERPOLATION = '@ruby:interpolation';
+
+// A koshien coordinate reporter of the player.
+const playerCoordinate = (b, id, coordinate, parent) => {
+    b.createBlock({
+        id,
+        opcode: 'koshien_targetCoordinate',
+        inputs: {},
+        fields: {
+            TARGET: { name: 'TARGET', value: 'player' },
+            COORDINATE: { name: 'COORDINATE', value: coordinate },
+        },
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return id;
+};
+
+// join (player x) (join (":") (player y)): `"#{koshien.player_x}:#{koshien.player_y}"` when both
+// joins have the mark of the conversion.
+const joinPosition = (b, parent) => {
+    const join = (id, left, right, owner) => {
+        b.createBlock(textShadow(`${id}S1`, ':', id));
+        b.createBlock(textShadow(`${id}S2`, '', id));
+        b.createBlock({
+            id,
+            opcode: 'operator_join',
+            inputs: {
+                STRING1: { name: 'STRING1', block: left || `${id}S1`, shadow: `${id}S1` },
+                STRING2: { name: 'STRING2', block: right, shadow: `${id}S2` },
+            },
+            fields: {},
+            next: null,
+            parent: owner,
+            shadow: false,
+            topLevel: false,
+        });
+    };
+    playerCoordinate(b, 'px', 'x', 'outer');
+    playerCoordinate(b, 'py', 'y', 'inner');
+    join('inner', null, 'py', 'outer');
+    join('outer', 'px', 'inner', parent);
+    return 'outer';
+};
+
 // ("5") + (1): a number field holding text that looks like a number.
 const addNumberFields = (b, parent) => {
     b.createBlock(numberShadow('shN1', '5', 'add'));
@@ -294,7 +341,7 @@ test('practice game: join (text) (player x) stops the AI and keeps the error in 
     t.match(errors[0].text, /つなぐ/);
     t.match(errors[0].text, /TypeError/);
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /ターン/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /turn/.test(e.text)),
         'the blocks after the error did not run',
     );
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
@@ -315,17 +362,109 @@ test('practice game: the command holding the error does not run either', async (
         'stopped at the join',
     );
     t.notOk(
-        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journal.some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'the message was not sent',
     );
-    t.match(journal[journal.length - 1].text, /エラーでAIを止めました/, 'nothing after the stop');
+    t.match(journal[journal.length - 1].text, /Stopped the AI because of an error/, 'nothing after the stop');
 
     // A block clicked after the stop is not sent either, until the next game.
     vm.runtime._primitives.koshien_setMessage({ MESSAGE: 'hello' });
     t.notOk(
-        journalOf(vm).some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        journalOf(vm).some((e) => e.kind === 'action' && /Message/.test(e.text)),
         'still nothing sent',
     );
+    t.match(journalOf(vm)[journalOf(vm).length - 1].text, /not accepted/, 'it says the command is not accepted');
+    t.end();
+});
+
+const markJoins = (target, texts) => {
+    Object.entries(texts).forEach(([blockId, text]) => {
+        target.createComment(`${blockId}_comment`, blockId, text, 0, 0, 200, 200, true);
+    });
+};
+
+test('practice game: a string interpolation of numbers is not stopped (#4724)', async (t) => {
+    // `"#{koshien.player_x}:#{koshien.player_y}"` runs in Ruby: #{ } makes text of a number.
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinPosition, { opcode: 'koshien_setMessage' });
+    markJoins(target, { outer: INTERPOLATION, inner: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    const journal = journalOf(vm);
+    t.same(
+        journal.filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.ok(
+        journal.some((e) => e.kind === 'action' && /3:2/.test(e.text)),
+        'the position is made of the numbers',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('practice game: the mark is found next to a comment of the student and other marks (#4724)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinPosition);
+    markJoins(target, { outer: `next cell\n${INTERPOLATION}`, inner: `${INTERPOLATION},@ruby:syntax:return` });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.end();
+});
+
+test('practice game: a clone runs the interpolation of its sprite (#4724)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinPosition);
+    markJoins(target, { outer: INTERPOLATION, inner: INTERPOLATION });
+    // The comments are kept by the original only.
+    const clone = target.sprite.createClone();
+    vm.runtime._primitives.koshien_connectGame({ NAME: 'p1' });
+    vm.runtime._pushThread('say', clone);
+    await drainThreads(vm);
+
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error',
+    );
+    t.end();
+});
+
+test('practice game: only the join with the mark is let through (#4724)', async (t) => {
+    // `koshien.player_x + ":#{koshien.player_y}"`: the outer join is a `+`, which Ruby stops.
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinPosition);
+    markJoins(target, { inner: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const errors = journalOf(vm).filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'stopped at the outer join');
+    t.match(errors[0].text, /つなぐ/);
+    t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: a comment of the student that is not the mark still stops (#4724)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinPosition);
+    markJoins(target, { outer: `see ${INTERPOLATION}`, inner: 'position' });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+
+    t.equal(journalOf(vm).filter((e) => e.kind === 'error').length, 1, 'stopped');
     t.end();
 });
 
@@ -381,6 +520,6 @@ test('green flag after a stop starts a clean game', async (t) => {
 
     vm.runtime.greenFlag();
     const first = journalOf(vm)[0];
-    t.match(first.text, /ゲーム開始/, 'a new game started from a clean journal');
+    t.match(first.text, /Game start/, 'a new game started from a clean journal');
     t.end();
 });

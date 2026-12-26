@@ -1,5 +1,6 @@
 import * as Blockly from 'scratch-blocks';
 import Generator from '../generator';
+import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
 import BoostBlocks from './boost.js';
 import ClassWrapper from './class-wrapper.js';
 import CodeFinisher from './code-finisher.js';
@@ -144,6 +145,14 @@ RubyGenerator.init = function (options) {
     // The Japanese tab keeps the scripts in the order they were written: a function may be
     // defined after the main program that calls it (issue #2550).
     this.keepScriptOrder_ = Boolean(options && options.keepScriptOrder);
+    // In a work with the console extension, `puts` / `gets` are the console (issue #2378).
+    // `consoleLoaded` overrides what the work has; `explicitConsole` writes `console.puts` /
+    // `console.gets`, the Ruby the Japanese tab makes.
+    this.consoleLoaded_ =
+        options && typeof options.consoleLoaded === 'boolean'
+            ? options.consoleLoaded
+            : isSmalrubyConsoleLoaded(this.currentTarget_ && this.currentTarget_.runtime);
+    this.explicitConsole_ = !this.consoleLoaded_ || Boolean(options && options.explicitConsole);
     if (this.variableDB_) {
         this.variableDB_.reset();
     } else {

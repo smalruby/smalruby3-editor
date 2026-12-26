@@ -48,6 +48,19 @@ describe('escapeAction (#3484)', () => {
         root.firstChild.setAttribute('aria-busy', 'false');
         expect(escapeAction({ key: 'Escape', keyCode: 27 }, root, someOpen)).toBe('close');
     });
+
+    // A modal of the editor over class management (the notice for teachers, #3494).
+    test('Escape in another modal is left to that modal', () => {
+        document.body.innerHTML =
+            '<div class="ReactModalPortal"><div id="root"><button id="own">x</button></div></div>' +
+            '<div class="ReactModalPortal"><button id="other">y</button></div>';
+        const root = document.getElementById('root');
+        const press = (id) => ({ key: 'Escape', keyCode: 27, target: document.getElementById(id) });
+        expect(escapeAction(press('other'), root, someOpen)).toBe('ignore');
+        expect(escapeAction(press('other'), root, noneOpen)).toBe('ignore');
+        expect(escapeAction(press('own'), root, someOpen)).toBe('close');
+        expect(escapeAction({ key: 'Escape', keyCode: 27, target: document.body }, root, someOpen)).toBe('close');
+    });
 });
 
 describe('describeFocus / findFocusTarget (#3220)', () => {

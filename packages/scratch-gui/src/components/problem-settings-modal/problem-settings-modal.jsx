@@ -7,6 +7,7 @@ import { dnclSettingsSentences } from '../../lib/dncl/dncl-settings';
 import { FEEDBACK_KIND_REQUEST, feedbackFormUrl } from '../../lib/feedback-form';
 import intlShape from '../../lib/intlShape.js';
 import Box from '../box/box.jsx';
+import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
 import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './problem-settings-modal.css';
 
@@ -59,9 +60,14 @@ const messages = defineMessages({
     },
     requestConfirm: {
         defaultMessage:
-            'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
-        description: 'Confirm dialog before the feedback form opens to ask for a rule of the problem',
+            'You cannot add a rule yourself. With the feedback form, you can ask the developers of Smalruby for the rule you want.',
+        description: 'Notice in the popup before the feedback form opens to ask for a rule of the problem',
         id: 'gui.problemSettingsModal.requestConfirm',
+    },
+    requestOpen: {
+        defaultMessage: 'Open the form',
+        description: 'Button of the notice to open the feedback form to ask for a rule of the problem',
+        id: 'gui.problemSettingsModal.requestOpen',
     },
     requestContent: {
         defaultMessage: 'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
@@ -97,19 +103,20 @@ const ProblemSettingsModal = ({ intl, currentPatternId, onDecide, onRequestClose
     }, [choice, onDecide]);
 
     // A rule changes how Smalruby reads the program, so the user cannot add one but can ask for one (#2635).
-    const handleRequest = useCallback(
-        (event) => {
-            event.preventDefault();
-            // eslint-disable-next-line no-alert
-            if (!window.confirm(intl.formatMessage(messages.requestConfirm))) return;
-            const url = feedbackFormUrl({
-                kind: FEEDBACK_KIND_REQUEST,
-                content: intl.formatMessage(messages.requestContent),
-            });
-            window.open(url, '_blank', 'noopener,noreferrer');
-        },
-        [intl],
-    );
+    const [isRequesting, setIsRequesting] = useState(false);
+    const handleRequest = useCallback((event) => {
+        event.preventDefault();
+        setIsRequesting(true);
+    }, []);
+    const handleRequestCancel = useCallback(() => setIsRequesting(false), []);
+    const handleRequestOpen = useCallback(() => {
+        const url = feedbackFormUrl({
+            kind: FEEDBACK_KIND_REQUEST,
+            content: intl.formatMessage(messages.requestContent),
+        });
+        window.open(url, '_blank', 'noopener,noreferrer');
+        setIsRequesting(false);
+    }, [intl]);
 
     const sentences = choice ? dnclSettingsSentences(choice) : [];
 
@@ -168,25 +175,41 @@ const ProblemSettingsModal = ({ intl, currentPatternId, onDecide, onRequestClose
                     onClick={handleRequest}
                 >
                     {intl.formatMessage(messages.request)}
-                    <ExternalLinkIcon />
                 </a>
-                <div className={styles.buttonRow}>
-                    <button
-                        className={styles.cancelButton}
-                        data-testid="problem-settings-modal-cancel"
-                        onClick={onRequestClose}
+                {isRequesting ? (
+                    // In the place of the buttons: one pair of buttons at a time.
+                    <ConfirmNotice
+                        confirmLabel={
+                            <>
+                                {intl.formatMessage(messages.requestOpen)}
+                                <ExternalLinkIcon />
+                            </>
+                        }
+                        testId="problem-settings-modal-request-notice"
+                        onCancel={handleRequestCancel}
+                        onConfirm={handleRequestOpen}
                     >
-                        {intl.formatMessage(messages.cancel)}
-                    </button>
-                    <button
-                        className={styles.okButton}
-                        data-testid="problem-settings-modal-ok"
-                        disabled={!choice}
-                        onClick={handleDecide}
-                    >
-                        {intl.formatMessage(messages.ok)}
-                    </button>
-                </div>
+                        {intl.formatMessage(messages.requestConfirm)}
+                    </ConfirmNotice>
+                ) : (
+                    <div className={styles.buttonRow}>
+                        <button
+                            className={styles.cancelButton}
+                            data-testid="problem-settings-modal-cancel"
+                            onClick={onRequestClose}
+                        >
+                            {intl.formatMessage(messages.cancel)}
+                        </button>
+                        <button
+                            className={styles.okButton}
+                            data-testid="problem-settings-modal-ok"
+                            disabled={!choice}
+                            onClick={handleDecide}
+                        >
+                            {intl.formatMessage(messages.ok)}
+                        </button>
+                    </div>
+                )}
             </Box>
         </Modal>
     );

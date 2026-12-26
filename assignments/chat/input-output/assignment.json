@@ -3,7 +3,7 @@
     "id": "chat-input-output",
     "unit": "chat",
     "name": "input-output",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 2,
     "title": "使用者の働きかけと応答",
     "goal": "使用者の働きかけ（入力）を受け取って、応答（出力）を返すプログラムを作る。",
@@ -40,12 +40,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

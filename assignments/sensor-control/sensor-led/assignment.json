@@ -3,7 +3,7 @@
     "id": "sensor-control-sensor-led",
     "unit": "sensor-control",
     "name": "sensor-led",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 2,
     "title": "機器をつなぎ、センサーと LED をためそう",
     "goal": "スタディーノ（Studuino）にセンサーと LED をつなぎ、赤外線センサー（フォトリフレクタ）の値を数値で読み取り、LED をつけたり消したりする。",
@@ -46,12 +46,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

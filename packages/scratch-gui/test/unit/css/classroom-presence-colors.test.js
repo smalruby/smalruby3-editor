@@ -9,6 +9,7 @@ import path from 'path';
 import postcss from 'postcss';
 import postcssImport from 'postcss-import';
 import postcssSimpleVars from 'postcss-simple-vars';
+import { contrastRatio, hexToRgb } from '../helpers/color-contrast.js';
 
 const TOKENS_PATH = path.resolve(__dirname, '../../../src/css/smalruby-tokens.css');
 const MODAL_CSS_PATH = path.resolve(__dirname, '../../../src/components/classroom-modal/classroom-modal.css');
@@ -34,10 +35,8 @@ const readTokens = async () => {
     return values;
 };
 
-const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-
 const hslOf = (hex) => {
-    const [r, g, b] = rgbOf(hex);
+    const [r, g, b] = hexToRgb(hex);
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
     const d = max - min;
@@ -54,15 +53,7 @@ const hslOf = (hex) => {
     return { h, s, l };
 };
 
-const luminance = (hex) =>
-    rgbOf(hex)
-        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
-
-const contrast = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-};
+const contrast = (a, b) => contrastRatio(hexToRgb(a), hexToRgb(b));
 
 const hueGap = (a, b) => {
     const d = Math.abs(a - b) % 360;

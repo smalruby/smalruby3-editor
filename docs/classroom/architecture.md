@@ -346,7 +346,7 @@ Google のエラーのコードが入る。クラス管理の画面（`classroom
 | コード | 画面 |
 |---|---|
 | `popup_closed`（ポップアップを閉じた）・`access_denied`（許可しなかった） | 何も出さない（先生が自分で選んだため） |
-| `admin_policy_enforced` | 学校（組織）の管理者に許可を頼むよう伝える |
+| `admin_policy_enforced` | 先生への案内の画面を出す（管理者に渡す文をコピーできる。`docs/google-drive/README.md` の「学校の管理者に止められたときの案内」） |
 | `popup_failed_to_open` | ポップアップを許可してやり直すよう伝える |
 | そのほか（`invalid_request` など） | Google アカウントの「サードパーティ製のアプリとサービス」でスモウルビーのアクセスを外してやり直すよう伝える |
 

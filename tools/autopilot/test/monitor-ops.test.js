@@ -90,7 +90,7 @@ test('opUrl: 後ろで続ける操作は async=1 と issue を付ける（URL �
     assert.strictEqual(opUrl('delegate', { background: true, issue: 7 }), '/delegate?async=1&issue=7');
     assert.strictEqual(opUrl('release-check/close', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/close?issue=9&async=1');
     assert.strictEqual(opUrl('tick', { background: true }), '/tick?async=1');
-    assert.strictEqual(opUrl('tasks/run', { query: { id: 'a b' } }), '/tasks/run?id=a%20b');
+    assert.strictEqual(opUrl('log', { query: { id: 'a b' } }), '/log?id=a%20b');
     assert.strictEqual(opUrl('answer', { background: false, issue: 3 }), '/answer');
     assert.strictEqual(opUrl('pause'), '/pause');
 });

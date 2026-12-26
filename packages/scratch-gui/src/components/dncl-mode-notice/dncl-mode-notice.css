@@ -10,15 +10,16 @@
     position: absolute;
     top: 0;
     right: 0;
-    /* Above .blocklyFlyout (z-index: 20): on narrow layouts (iPad portrait)
-       the workspace area is narrower than the banner, which would otherwise
-       slide under the flyout and become unreadable */
-    z-index: 25;
+    /* Above .blocklyFlyout (z-index: 20) and its scrollbar (30), and below the category list (40):
+       on narrow layouts (iPad portrait) the script area is narrower than the banner, which would
+       otherwise slide under them and become unreadable */
+    z-index: 35;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    /* The row of the blocks has long words: it wraps in the script area, not over the palette */
-    max-width: min(32rem, calc(100% - 8px));
+    /* The category list on the left (62px with its borders) is above the notice. Stay 8px on the
+       right of it, and wrap the words that do not fit (iPad portrait) */
+    max-width: min(32rem, calc(100% - 70px));
     pointer-events: none;
 }
 
@@ -75,5 +76,27 @@
 
 .exitButton:focus-visible {
     outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+/* The prompt of the exit button: 確認の吹き出し of docs/design-system/components/confirm.md */
+.promptMessage {
+    white-space: pre-line;
+    text-wrap: balance;
+    /* Break the Japanese between phrases, not in the middle of a word (ignored where not supported) */
+    word-break: auto-phrase;
+}
+
+.prompt .promptButton {
+    white-space: nowrap;
+}
+
+/* The buttons are on the purple of the prompt: the focus is a white line */
+.prompt .promptButton:focus {
+    outline: none;
+}
+
+.prompt .promptButton:focus-visible {
+    outline: 2px solid $color-surface;
     outline-offset: 2px;
 }

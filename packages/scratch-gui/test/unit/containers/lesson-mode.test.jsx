@@ -5,6 +5,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { LessonMode } from '../../../src/containers/lesson-mode.jsx';
 import analytics from '../../../src/lib/analytics';
+import { askConfirm } from '../../../src/lib/confirm-dialog';
 import { applySetup } from '../../../src/lib/lessons/apply-setup';
 import { applyChallengeStart } from '../../../src/lib/lessons/challenge-start';
 import * as courses from '../../../src/lib/lessons/courses';
@@ -12,6 +13,7 @@ import { findChallenge } from '../../../src/lib/lessons/courses';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
+jest.mock('../../../src/lib/confirm-dialog', () => ({ askConfirm: jest.fn() }));
 jest.mock('../../../src/lib/lessons/apply-setup', () => ({
     ...jest.requireActual('../../../src/lib/lessons/apply-setup'),
     applySetup: jest.fn(() => Promise.resolve()),
@@ -62,12 +64,26 @@ const baseProps = () => ({
     vm: { id: 'vm' },
 });
 
-const renderLessonMode = (props) => {
+// 作品を作っている途中（isAnyCreatingNewState）のチャレンジで描くときは、先に作品を表示している状態で描き、
+// チャレンジの新しい作品を頼んでから作り始めた形にする（レッスン表からチャレンジを選んだときと同じ）。
+// `requested: false` は、頼む前から作っていた作品（`?lesson=` で起動したときの、起動時の作品・#3611）
+const renderLessonMode = (props, { requested = true } = {}) => {
+    const startsRequested = requested && props.isAnyCreatingNewState && props.pendingChallengeId;
+    const first = startsRequested
+        ? { ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true }
+        : props;
     const utils = render(
         <IntlProvider locale="en">
-            <LessonMode {...props} />
+            <LessonMode {...first} />
         </IntlProvider>,
     );
+    if (startsRequested) {
+        utils.rerender(
+            <IntlProvider locale="en">
+                <LessonMode {...props} />
+            </IntlProvider>,
+        );
+    }
     const rerender = (next) =>
         utils.rerender(
             <IntlProvider locale="en">
@@ -96,7 +112,8 @@ describe('LessonMode container', () => {
     beforeEach(() => {
         applySetup.mockClear();
         applyChallengeStart.mockClear();
-        jest.spyOn(window, 'confirm').mockReturnValue(true);
+        askConfirm.mockReset();
+        askConfirm.mockResolvedValue(true);
     });
 
     afterEach(() => {
@@ -449,7 +466,7 @@ describe('LessonMode container', () => {
             isShowingProject: false,
             isShowingWithoutId: false,
         };
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderLessonMode(props, { requested: false });
         // 起動のときの既定の作品が表示された
         rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
         await flush();
@@ -472,7 +489,7 @@ describe('LessonMode container', () => {
         const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID };
         const { rerender } = renderLessonMode(props);
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
-        expect(window.confirm).not.toHaveBeenCalled();
+        expect(askConfirm).not.toHaveBeenCalled();
         rerender({ ...props });
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
@@ -497,6 +514,38 @@ describe('LessonMode container', () => {
         await flush();
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
         expect(props.onOpenChallenge).toHaveBeenCalledWith('blocks-l1-quiz', null);
+    });
+
+    // `?lesson=` で起動すると、起動時の作品を読みこんでいるうちにチャレンジが頼まれる。起動時の作品ができたところで
+    // チャレンジの新しい作品を頼むので、起動時の作品には setup を当てない。当てると、チャレンジの作品ができたときに
+    // タブがコードタブへ戻り、開始のプログラムが無いチャレンジ（甲子園の Ruby のレッスン 1 の 1）はそのまま
+    // コードタブで始まっていた（#3611）
+    test('applies the setup to the new project of the challenge, not to the project loading at startup', async () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: CHALLENGE_ID,
+            isAnyCreatingNewState: true,
+            isShowingProject: false,
+            isShowingWithoutId: false,
+        };
+        const { rerender } = renderLessonMode(props, { requested: false });
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        // 起動時の作品ができた: ここでチャレンジの新しい作品を頼む
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+        await flush();
+        expect(applySetup).not.toHaveBeenCalled();
+        expect(props.onOpenChallenge).not.toHaveBeenCalled();
+        // チャレンジの新しい作品を作って、できた
+        rerender({ ...props, isAnyCreatingNewState: true, isShowingProject: false, isShowingWithoutId: false });
+        rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
+        expect(applySetup).toHaveBeenCalledTimes(1);
+        expect(applySetup).toHaveBeenCalledWith({ tab: 'code' }, props.dispatch, props.vm);
+        await flush();
+        await flush();
+        expect(props.onOpenChallenge).toHaveBeenCalledTimes(1);
+        expect(props.onOpenChallenge).toHaveBeenCalledWith(CHALLENGE_ID, null);
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
     test('the control course in the Studuino mode asks to go back to the normal mode first (#3094)', () => {
@@ -528,7 +577,7 @@ describe('LessonMode container', () => {
             isShowingProject: false,
             isShowingWithoutId: false,
         };
-        const { rerender } = renderLessonMode(props);
+        const { rerender } = renderLessonMode(props, { requested: false });
         rerender({ ...props, isAnyCreatingNewState: false, isShowingProject: true, isShowingWithoutId: true });
         await flush();
         expect(props.onOpenStuduinoLessonGuard).toHaveBeenCalledTimes(1);
@@ -557,19 +606,54 @@ describe('LessonMode container', () => {
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
-    test('asks before replacing a changed project and cancels when declined', () => {
-        window.confirm.mockReturnValue(false);
+    test('asks before replacing a changed project and cancels when declined', async () => {
+        askConfirm.mockResolvedValue(false);
         const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID, projectChanged: true };
         renderLessonMode(props);
-        expect(window.confirm).toHaveBeenCalledTimes(1);
+        await flush();
+        expect(askConfirm).toHaveBeenCalledTimes(1);
         expect(props.onCancelStart).toHaveBeenCalledTimes(1);
         expect(props.onRequestNewProject).not.toHaveBeenCalled();
     });
 
-    test('replaces a changed project when the user agrees', () => {
+    test('replaces a changed project when the user agrees', async () => {
         const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID, projectChanged: true };
         renderLessonMode(props);
-        expect(window.confirm).toHaveBeenCalledTimes(1);
+        expect(askConfirm).toHaveBeenCalledTimes(1);
+        expect(askConfirm.mock.calls[0][0].confirm.id).toBe('gui.lessons.replaceConfirm.confirm');
+        // 答えるまでは何も変えない
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        await flush();
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+        expect(props.onCancelStart).not.toHaveBeenCalled();
+    });
+
+    test('asks once while waiting for the answer, even when the screen is drawn again (#3118)', async () => {
+        let answer;
+        askConfirm.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+        const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID, projectChanged: true };
+        const { rerender } = renderLessonMode(props);
+        rerender({ ...props, dnclMode: true });
+        rerender({ ...props, pendingChallengeId: 'blocks-l1-quiz', dnclMode: true });
+        expect(askConfirm).toHaveBeenCalledTimes(1);
+        await act(async () => answer(true));
+        // 答えたときのモードで決める
+        expect(props.onExitDnclMode).toHaveBeenCalledTimes(1);
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+    });
+
+    test('ignores the answer to a start that was cancelled in the meantime (#3118)', async () => {
+        const answers = [];
+        askConfirm.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+        const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID, projectChanged: true };
+        const { rerender } = renderLessonMode(props);
+        rerender({ ...props, pendingChallengeId: null });
+        rerender({ ...props, pendingChallengeId: 'blocks-l1-quiz' });
+        expect(askConfirm).toHaveBeenCalledTimes(2);
+        // 前の問いの答えで、いまの始めるのを取り消さない・始めない
+        await act(async () => answers[0](false));
+        expect(props.onCancelStart).not.toHaveBeenCalled();
+        await act(async () => answers[1](true));
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
@@ -581,8 +665,8 @@ describe('LessonMode container', () => {
         expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
     });
 
-    test('keeps the Japanese mode when replacing the project is declined', () => {
-        window.confirm.mockReturnValue(false);
+    test('keeps the Japanese mode when replacing the project is declined', async () => {
+        askConfirm.mockResolvedValue(false);
         const props = {
             ...baseProps(),
             pendingChallengeId: CHALLENGE_ID,
@@ -590,6 +674,7 @@ describe('LessonMode container', () => {
             dnclMode: true,
         };
         renderLessonMode(props);
+        await flush();
         expect(props.onCancelStart).toHaveBeenCalledTimes(1);
         expect(props.onExitDnclMode).not.toHaveBeenCalled();
     });
@@ -735,7 +820,7 @@ describe('LessonMode container', () => {
                 isShowingWithoutId: true,
             };
             utils.rerender(opened);
-            window.confirm.mockClear();
+            askConfirm.mockClear();
             props.onRequestNewProject.mockClear();
             return { ...utils, opened, vm };
         };
@@ -743,40 +828,40 @@ describe('LessonMode container', () => {
         test('does not ask when the changed project is the one of the previous challenge', async () => {
             const { rerender, opened } = await openFirst();
             rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
-            expect(window.confirm).not.toHaveBeenCalled();
+            expect(askConfirm).not.toHaveBeenCalled();
             expect(opened.onRequestNewProject).toHaveBeenCalledTimes(1);
         });
 
         test('does not ask after "try another challenge" closed the lesson', async () => {
             const { rerender, opened } = await openFirst();
             rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
-            expect(window.confirm).not.toHaveBeenCalled();
+            expect(askConfirm).not.toHaveBeenCalled();
         });
 
         test('asks when choosing the same challenge again after "try another challenge" closed the lesson', async () => {
             const { rerender, opened } = await openFirst();
             rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
-            expect(window.confirm).toHaveBeenCalledTimes(1);
+            expect(askConfirm).toHaveBeenCalledTimes(1);
         });
 
         test('asks when another project replaced the one of the lesson', async () => {
             const { rerender, opened, vm } = await openFirst();
             vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });
             rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
-            expect(window.confirm).toHaveBeenCalledTimes(1);
+            expect(askConfirm).toHaveBeenCalledTimes(1);
         });
 
         test('asks after "End lesson" (the project is outside the lesson from then on)', async () => {
             const { rerender, opened, getByTestId } = await openFirst();
             fireEvent.click(getByTestId('lesson-task-bar-end'));
             rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
-            expect(window.confirm).toHaveBeenCalledTimes(1);
+            expect(askConfirm).toHaveBeenCalledTimes(1);
         });
 
         test('asks when starting the same challenge again (e.g. changing the role)', async () => {
             const { rerender, opened } = await openFirst();
             rerender({ ...opened, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
-            expect(window.confirm).toHaveBeenCalledTimes(1);
+            expect(askConfirm).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -1102,6 +1187,18 @@ describe('LessonMode container: the readiness check (#2299)', () => {
             fromAssignment: false,
             fromReview: true,
         });
+    });
+
+    // 答えないまま「できた！」になると、問いが帯に重なって「次のチャレンジへ」を押せなかった（#4995）
+    test('closes when the challenge is done before it is answered', () => {
+        const props = { ...baseProps(), current: findChallenge('chat-l1-sequence'), readiness: empty };
+        const { getByTestId, queryByTestId, rerender } = renderLessonMode(props);
+        expect(getByTestId('lesson-readiness-offer')).toBeInTheDocument();
+        rerender({ ...props, toastVisible: true });
+        expect(queryByTestId('lesson-readiness-offer')).not.toBeInTheDocument();
+        rerender({ ...props, toastVisible: false });
+        expect(queryByTestId('lesson-readiness-offer')).not.toBeInTheDocument();
+        expect(props.onStartChallenge).not.toHaveBeenCalled();
     });
 
     test('skip closes it; it is not asked again or elsewhere', () => {

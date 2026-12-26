@@ -4,6 +4,7 @@ import * as Blockly from 'scratch-blocks';
 import { rubyMethodNameOfProccode } from '../ruby-method-name';
 import { RubyToBlocksConverterError } from './errors';
 import Primitive from './primitive';
+import { convertToListBlock } from './variable-hash-ops';
 
 const messages = defineMessages({
     invalidMyBlockArgumentType: {
@@ -82,7 +83,7 @@ const MyBlocksConverter = {
     register: function (converter) {
         // Register my-block handler for procedure calls
         converter.registerOnSendMyBlock('self', (params) => {
-            const { name, args, procedure, rubyBlock } = params;
+            const { name, args, procedure, rubyBlock, node } = params;
 
             if (procedure.argumentIds.length !== args.length) return null;
             // A My Block has no place for a block (`foo(1) do ... end`): it was dropped without an error (issue #1909).
@@ -155,6 +156,10 @@ const MyBlocksConverter = {
                 const argumentId = procedure.argumentIds[i];
                 const list = listIndexes.includes(i) ? converter._listOfParameter(name, i) : null;
                 if (list) {
+                    // A local that is a list is read as the variable of the same name until here (issue #3542)
+                    if (converter.version >= 2 && converter._passesLocalList(String(name), node, i)) {
+                        convertToListBlock(converter, messages, arg);
+                    }
                     if (!converter._isBlock(arg) || !converter.isListBlock(arg)) {
                         throw new RubyToBlocksConverterError(
                             converter._context.currentNode,

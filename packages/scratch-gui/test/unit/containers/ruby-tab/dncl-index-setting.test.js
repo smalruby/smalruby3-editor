@@ -36,41 +36,50 @@ const makeEditor = (text, pasted = text) => {
     };
 };
 
-const formatMessage = (descriptor) => descriptor.id;
 const range = { isEmpty: () => false };
 
 describe('offerDnclIndexSetting', () => {
-    test('does not ask without a note on the indexes', () => {
+    test('does not ask without a note on the indexes', async () => {
         const editor = makeEditor('A = [1, 2]\n表示する(A[1])');
-        const confirm = jest.fn(() => true);
-        expect(offerDnclIndexSetting({ editor, range, formatMessage, confirm })).toBe(false);
-        expect(confirm).not.toHaveBeenCalled();
+        const ask = jest.fn(() => Promise.resolve(true));
+        expect(await offerDnclIndexSetting({ editor, range, ask })).toBe(false);
+        expect(ask).not.toHaveBeenCalled();
     });
 
-    test('does not ask when the program says so at its top already', () => {
+    test('does not ask when the program says so at its top already', async () => {
         const editor = makeEditor(`${SENTENCE}\nA = [1]\n# 添字は1から始まる`, '# 添字は1から始まる');
-        const confirm = jest.fn(() => true);
-        expect(offerDnclIndexSetting({ editor, range, formatMessage, confirm })).toBe(false);
-        expect(confirm).not.toHaveBeenCalled();
+        const ask = jest.fn(() => Promise.resolve(true));
+        expect(await offerDnclIndexSetting({ editor, range, ask })).toBe(false);
+        expect(ask).not.toHaveBeenCalled();
     });
 
-    test('changes nothing when the user declines', () => {
+    test('changes nothing when the user declines', async () => {
         const text = 'a = 1\n# 添字は1から始まるものとする\nA = [1, 2]';
         const editor = makeEditor(text, '# 添字は1から始まるものとする\nA = [1, 2]');
-        const confirm = jest.fn(() => false);
-        expect(offerDnclIndexSetting({ editor, range, formatMessage, confirm })).toBe(false);
-        expect(confirm).toHaveBeenCalledWith('gui.rubyTab.dnclIndexSettingConfirm');
+        const ask = jest.fn(() => Promise.resolve(false));
+        expect(await offerDnclIndexSetting({ editor, range, ask })).toBe(false);
+        expect(ask.mock.calls[0][0].confirm.id).toBe('gui.rubyTab.dnclIndexConfirm.confirm');
         expect(editor.executeEdits).not.toHaveBeenCalled();
     });
 
-    test('writes the sentence at the top in one undo step and keeps the indexes', () => {
+    test('writes the sentence at the top in one undo step and keeps the indexes', async () => {
         const text = 'a = 1\n# 添字は1から始まるものとする\nA = [1, 2]\n表示する(A[1])';
         const editor = makeEditor(text, '# 添字は1から始まるものとする\nA = [1, 2]\n表示する(A[1])');
-        expect(offerDnclIndexSetting({ editor, range, formatMessage, confirm: () => true })).toBe(true);
+        expect(await offerDnclIndexSetting({ editor, range, ask: () => Promise.resolve(true) })).toBe(true);
         expect(editor.value()).toBe(`${SENTENCE}\n${text}`);
         expect(editor.pushUndoStop).toHaveBeenCalledTimes(2);
         expect(editor.executeEdits).toHaveBeenCalledTimes(1);
         expect(editor.executeEdits.mock.calls[0][1][0].text).toBe(`${SENTENCE}\n`);
+    });
+
+    test('changes nothing when the editor shows another text by the time of the answer', async () => {
+        const editor = makeEditor('# 添字は1から始まる\nA = [1]');
+        const ask = () => {
+            editor.getModel = () => ({ getValue: () => 'move(10)' });
+            return Promise.resolve(true);
+        };
+        expect(await offerDnclIndexSetting({ editor, range, ask })).toBe(false);
+        expect(editor.executeEdits).not.toHaveBeenCalled();
     });
 });
 

@@ -43,19 +43,29 @@ const methodOfArgument = (method) => ({
 const consoleReceiver = (ruby) => ruby.send(null, 'console', null);
 
 /**
+ * No receiver: Ruby's own `puts` / `gets`, which are the console in a work with the console
+ * extension (issue #2378).
+ * @returns {null} No receiver.
+ */
+const noReceiver = () => null;
+
+/**
  * The function table.
  *
  * `表示する` prints a line in the console. With more than one argument it
  * prints them joined in one line: each argument that is not a string literal
  * is made a string (`.to_s`), so the `+` is a join of strings, not an addition.
+ * @param {function(object): ?object} receiverOf - Makes the receiver of `puts` (`consoleReceiver`,
+ *   or `noReceiver` for Ruby's own `puts`).
+ * @returns {object} The table.
  */
-const functions = {
+const functionsFor = (receiverOf) => ({
     表示する: {
         build: (args, ruby) => {
-            if (args.length <= 1) return ruby.send(consoleReceiver(ruby), 'puts', args);
+            if (args.length <= 1) return ruby.send(receiverOf(ruby), 'puts', args);
             const terms = args.map((arg) => (ruby.isString(arg) ? arg : ruby.send(arg, 'to_s')));
             const joined = terms.slice(1).reduce((left, term) => ruby.send(left, '+', [term]), terms[0]);
-            return ruby.send(consoleReceiver(ruby), 'puts', [joined]);
+            return ruby.send(receiverOf(ruby), 'puts', [joined]);
         },
     },
     含む: {
@@ -82,28 +92,33 @@ const functions = {
     平方根: {
         build: (args, ruby) => (args.length === 1 ? ruby.send(ruby.constant('Math'), 'sqrt', args) : null),
     },
-};
+});
 
 /**
  * An input: the answer typed in the console (`console.gets`), made an integer
  * for `【整数を入力】`.
- * @param {string} kind - `external`, `integer` or `string`.
- * @param {object} ruby - The helpers of ja-notation.
- * @returns {{before: Array<object>, value: object}} The Ruby.
+ * @param {function(object): ?object} receiverOf - Makes the receiver of `gets`, as in `functionsFor`.
+ * @returns {function(string, object): {before: Array<object>, value: object}} The Ruby of a kind of
+ *   input (`external`, `integer` or `string`), made with the helpers of ja-notation.
  */
-const input = (kind, ruby) => {
-    const gets = ruby.send(consoleReceiver(ruby), 'gets', null);
+const inputFor = (receiverOf) => (kind, ruby) => {
+    const gets = ruby.send(receiverOf(ruby), 'gets', null);
     return { before: [], value: kind === 'integer' ? ruby.send(gets, 'to_i') : gets };
 };
 
-/** The options of ja-notation for Smalruby. */
-const SMALRUBY_JA_NOTATION = {
+const jaNotationFor = (receiverOf) => ({
     variable,
     // The koshien commands are not built-ins of the Japanese mode (DNCL_BUILTIN_NAMES).
-    functions: { ...functions, ...KOSHIEN_FUNCTIONS },
-    input,
+    functions: { ...functionsFor(receiverOf), ...KOSHIEN_FUNCTIONS },
+    input: inputFor(receiverOf),
     passthrough: RUBY_LITERALS,
-};
+});
+
+/** The options of ja-notation for Smalruby. */
+const SMALRUBY_JA_NOTATION = jaNotationFor(consoleReceiver);
+
+/** The same with Ruby's own `puts` / `gets`, for a work with the console extension (issue #2378). */
+const SMALRUBY_JA_NOTATION_BARE_CONSOLE = jaNotationFor(noReceiver);
 
 // --- Ruby → Japanese (J4): the same table read the other way ---
 
@@ -176,16 +191,26 @@ const isConsole = (node, r) => {
 };
 
 /**
- * `console.puts(x)` (the console block) that is `表示する`. `puts`, `print`,
- * `p` and `say` without a receiver are the "say" block of the stage, which the
+ * Whether the receiver of a `puts` / `gets` makes it the console: `console`, or none in a work with
+ * the console extension (issue #2378).
+ * @param {?object} receiver - The receiver.
+ * @param {object} r - The helpers of ja-notation.
+ * @param {boolean} bareConsole - Whether the work has the console extension.
+ * @returns {boolean} True if it does.
+ */
+const isConsoleCall = (receiver, r, bareConsole) => (receiver ? isConsole(receiver, r) : bareConsole);
+
+/**
+ * `console.puts(x)` (the console block) that is `表示する`, and `puts(x)` in a work with
+ * the console extension. `print`, `p` and `say` (and `puts` in the other works)
+ * without a receiver are the "say" block of the stage, which the
  * Japanese tab does not have, so `表示する` means only the console (#2623):
  * they are told as commands with no Japanese, and the blocks are not changed.
- * @param {object} call - The call.
- * @param {object} r - The helpers of ja-notation.
- * @returns {?object} The Japanese.
+ * @param {boolean} bareConsole - Whether the work has the console extension.
+ * @returns {function(object, object): ?object} The Japanese of a call.
  */
-const consoleDisplay = (call, r) =>
-    call.receiver && isConsole(call.receiver, r) ? r.call('表示する', displayArgs(call.args, r)) : null;
+const consoleDisplayFor = (bareConsole) => (call, r) =>
+    isConsoleCall(call.receiver, r, bareConsole) ? r.call('表示する', displayArgs(call.args, r)) : null;
 
 /**
  * A method of one value that is a built-in of one argument (`x.to_i` → `整数(x)`).
@@ -195,9 +220,8 @@ const consoleDisplay = (call, r) =>
 const builtinOfReceiver = (name) => (call, r) =>
     call.receiver && call.args.length === 0 ? r.call(name, [r.expression(call.receiver)]) : null;
 
-/** What the calls of Smalruby's Ruby are in the Japanese. */
+/** What the calls of Smalruby's Ruby are in the Japanese (`puts` is added by `rubyToJaFor`). */
 const rubyCalls = {
-    puts: consoleDisplay,
     rand: (call, r) =>
         call.receiver
             ? null
@@ -226,18 +250,19 @@ const rubyCalls = {
 };
 
 /**
- * Whether a node is `console.gets` (the input block of the console).
+ * Whether a node is `console.gets` (the input block of the console), or `gets` in a work with the
+ * console extension.
  * @param {object} node - The node.
  * @param {object} r - The helpers of ja-notation.
+ * @param {boolean} bareConsole - Whether the work has the console extension.
  * @returns {boolean} True if it is.
  */
-const isConsoleInput = (node, r) => {
+const isConsoleInput = (node, r, bareConsole) => {
     const call = r.callOf(node);
     return Boolean(
         call &&
         call.name === 'gets' &&
-        call.receiver &&
-        isConsole(call.receiver, r) &&
+        isConsoleCall(call.receiver, r, bareConsole) &&
         (!call.args || call.args.length === 0),
     );
 };
@@ -247,31 +272,45 @@ const isConsoleInput = (node, r) => {
  * made an integer for `【整数を入力】`. `ask` and `answer` (the question of the
  * stage) are not inputs: the Japanese tab does not have them, so
  * `【外部からの入力】` means only the console (#2623).
+ * @param {boolean} bareConsole - Whether the work has the console extension.
+ * @returns {object} The table entry.
  */
-const rubyInput = {
+const rubyInputFor = (bareConsole) => ({
     kindOfAlone: (value, r) => {
-        if (isConsoleInput(value, r)) return 'external';
+        if (isConsoleInput(value, r, bareConsole)) return 'external';
         const call = r.callOf(value);
-        if (call && call.name === 'to_i' && call.args && call.args.length === 0 && isConsoleInput(call.receiver, r)) {
-            return 'integer';
-        }
-        return null;
+        const isToI = call && call.name === 'to_i' && call.receiver && call.args && call.args.length === 0;
+        return isToI && isConsoleInput(call.receiver, r, bareConsole) ? 'integer' : null;
     },
-};
+});
 
-/** The options of `rubyToJa` (ja-notation) for Smalruby's Ruby. */
-const SMALRUBY_RUBY_TO_JA = {
+const rubyToJaFor = (bareConsole) => ({
     variable: rubyVariable,
     // The koshien methods have names of their own (`map`, `object`, ...): each reads only a
     // call of `koshien` and gives null for any other, so no name of rubyCalls is taken.
-    calls: { ...KOSHIEN_RUBY_CALLS, ...rubyCalls },
+    calls: { ...KOSHIEN_RUBY_CALLS, ...rubyCalls, puts: consoleDisplayFor(bareConsole) },
     keywordCalls: KOSHIEN_RUBY_KEYWORD_CALLS,
     blockCalls: KOSHIEN_RUBY_BLOCK_CALLS,
-    input: rubyInput,
+    input: rubyInputFor(bareConsole),
     passthrough: RUBY_LITERALS,
-};
+});
+
+/** The options of `rubyToJa` (ja-notation) for Smalruby's Ruby. */
+const SMALRUBY_RUBY_TO_JA = rubyToJaFor(false);
+
+/** The same for a work with the console extension, whose `puts` / `gets` are the console (issue #2378). */
+const SMALRUBY_RUBY_TO_JA_BARE_CONSOLE = rubyToJaFor(true);
 
 /** The names of the built-in functions of the Japanese mode, in the order the AI prompt shows them. */
-const DNCL_BUILTIN_NAMES = Object.keys(functions);
+const DNCL_BUILTIN_NAMES = Object.keys(SMALRUBY_JA_NOTATION.functions).filter(
+    (name) => !Object.prototype.hasOwnProperty.call(KOSHIEN_FUNCTIONS, name),
+);
 
-export { DNCL_BUILTIN_NAMES, SMALRUBY_JA_NOTATION, SMALRUBY_RUBY_TO_JA, rubyVariable };
+export {
+    DNCL_BUILTIN_NAMES,
+    SMALRUBY_JA_NOTATION,
+    SMALRUBY_JA_NOTATION_BARE_CONSOLE,
+    SMALRUBY_RUBY_TO_JA,
+    SMALRUBY_RUBY_TO_JA_BARE_CONSOLE,
+    rubyVariable,
+};

@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import { KeyOptions } from './constants';
 import { colorArg, menuInputArg, registerSendTable, textArg } from './send-table';
+import { usesConsole } from './smalruby-console';
 
 const DragMode = ['draggable', 'not draggable'];
 
@@ -164,6 +165,8 @@ const SensingConverter = {
 
         // Gets method (all targets)
         converter.registerOnSend('self', 'gets', 0, () => {
+            // The console in a work with the console extension (smalruby-console.js, issue #2378)
+            if (usesConsole(converter)) return null;
             const askBlock = converter.createBlock('sensing_askandwait', 'statement');
             converter.addTextInput(askBlock, 'QUESTION', '', '');
             askBlock.comment = converter.createComment('@ruby:method:gets', askBlock.id);

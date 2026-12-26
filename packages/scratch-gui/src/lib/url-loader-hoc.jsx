@@ -11,7 +11,7 @@ import { setProjectUnchanged } from '../reducers/project-changed';
 import { doneLoadingUrlProject, getIsShowingWithoutId, restoreProjectState } from '../reducers/project-state';
 import { setProjectTitle } from '../reducers/project-title';
 import intlShape from './intlShape';
-import { loadProjectWithChecks } from './project-loader-utils';
+import { loadProjectWithChecks, meshV1MigrationAlert } from './project-loader-utils';
 import sharedMessages from './shared-messages';
 import { enterStuduinoGuard } from './studuino-lesson-guard';
 import { askStuduinoLoad, confirmStuduinoProjectLoad } from './studuino-load-guard';
@@ -136,7 +136,11 @@ const URLLoaderHOC = function (WrappedComponent) {
                     if (projectAsset) {
                         return this.confirmStuduinoLoad(projectAsset.data).then((load) => {
                             if (!load) throw STUDUINO_LOAD_CANCELLED;
-                            return loadProjectWithChecks(this.props.vm, this.props.intl, projectAsset.data);
+                            return loadProjectWithChecks(
+                                this.props.vm,
+                                this.props.onMeshV1Checked,
+                                projectAsset.data,
+                            );
                         });
                     }
                     throw new UrlLoaderError('Could not find project', 404);
@@ -223,6 +227,7 @@ const URLLoaderHOC = function (WrappedComponent) {
                 onLoadedUrlProject: _onLoadedUrlProjectProp,
                 onLoadingFinished: _onLoadingFinished,
                 onLoadingStarted: _onLoadingStarted,
+                onMeshV1Checked: _onMeshV1Checked,
                 onProjectUnchanged: _onProjectUnchangedProp,
                 onSetProjectTitle: _onSetProjectTitle,
                 openUrlLoaderModal: _openUrlLoaderModalProp,
@@ -259,6 +264,7 @@ const URLLoaderHOC = function (WrappedComponent) {
         onLoadedUrlProject: PropTypes.func,
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
+        onMeshV1Checked: PropTypes.func,
         onProjectUnchanged: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
         onStartSelectingUrlLoad: PropTypes.func,
@@ -308,6 +314,7 @@ const URLLoaderHOC = function (WrappedComponent) {
             dispatch(closeFileMenu());
         },
         onLoadingStarted: () => dispatch(openLoadingProject()),
+        onMeshV1Checked: (hasMeshV1) => dispatch(meshV1MigrationAlert(hasMeshV1)),
         onSetProjectTitle: (title) => dispatch(setProjectTitle(title)),
         openUrlLoaderModal: () => dispatch(openUrlLoaderModal()),
         restorePreviousProjectState: (projectId) => dispatch(restoreProjectState(projectId)),

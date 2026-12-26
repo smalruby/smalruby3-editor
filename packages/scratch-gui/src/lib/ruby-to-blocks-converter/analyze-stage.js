@@ -51,7 +51,7 @@ const AnalyzeStage = {
 
     /**
      * The indexes of the parameters of a method that get an array (issue #2665): a call passes a list
-     * (`goukei(@a)`, `@a` used as a list) or a parameter that gets an array (`goukei(data)` in
+     * (`goukei(@a)`, `@a` or a local used as a list) or a parameter that gets an array (`goukei(data)` in
      * `def heikin(data)` called with an array). In the method, such a parameter is a list.
      * @param {string} name - The name of the method.
      * @returns {Array<number>} The indexes, in order.
@@ -63,6 +63,7 @@ const AnalyzeStage = {
             const found = new Set();
             const getsList = (arg) =>
                 (arg.rubyName && this._kindOfRubyName(arg.rubyName) === 'list') ||
+                this._isLocalListArgument(arg) ||
                 (arg.parameter && found.has(`${arg.parameter.method}:${arg.parameter.index}`));
             const candidates = [];
             Object.keys(callArguments).forEach((method) => {
@@ -86,6 +87,32 @@ const AnalyzeStage = {
             .filter((key) => key.startsWith(prefix) && /^\d+$/.test(key.slice(prefix.length)))
             .map((key) => Number(key.slice(prefix.length)))
             .sort((a, b) => a - b);
+    },
+
+    /**
+     * Whether an argument of a call (`procedures.callArguments`) is a local that the code uses as a
+     * list where the call is (`a = [1, 2]`, `goukei(a)`, issue #3542).
+     * @param {?object} arg - The argument in the analysis.
+     * @returns {boolean} true if it is a local list.
+     */
+    _isLocalListArgument(arg) {
+        if (!arg || !arg.local) return false;
+        const use = this._localUsesOf(arg.local.name, arg.local.unit);
+        return Boolean(use) && use.list;
+    },
+
+    /**
+     * Whether an argument of a call being converted is a local list (`_isLocalListArgument`).
+     * @param {string} name - The name of the method.
+     * @param {object} callNode - The CallNode.
+     * @param {number} index - The index of the argument.
+     * @returns {boolean} true if it is a local list.
+     */
+    _passesLocalList(name, callNode, index) {
+        const analysis = this._context.analysis;
+        const calls = (analysis && analysis.procedures.callArguments[name]) || [];
+        const call = calls.find((c) => c.node === callNode);
+        return Boolean(call) && this._isLocalListArgument(call.args[index]);
     },
 
     /**

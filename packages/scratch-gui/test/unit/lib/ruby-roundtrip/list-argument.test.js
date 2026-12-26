@@ -75,6 +75,21 @@ describe('Ruby Roundtrip: an array to a parameter (#2665)', () => {
                 'end',
             ],
         ],
+        ['a local array (#3542)', [...GOUKEI, '', 'a = [10, 20, 30]', '@r = goukei(a)']],
+        ['a local array in an event', [...GOUKEI, '', 'when_flag_clicked do', '  a = [1, 2]', '  goukei(a)', 'end']],
+        [
+            'a local array and an instance one',
+            ['def f(a)', '  say(a[0])', 'end', '', '@b = [1, 2]', 'b = [3, 4]', 'f(@b)', 'f(b)'],
+        ],
+        [
+            'a local array of another method',
+            ['def f(a)', '  say(a[0])', 'end', '', 'def g', '  a = [1, 2]', '  f(a)', 'end', '', 'g'],
+        ],
+        [
+            'a block parameter with the name of a local array is not the array',
+            ['def f(x)', '  say(x)', 'end', '', 'a = [1, 2]', '@b = [3, 4]', '@b.each do |a|', '  f(a)', 'end'],
+        ],
+        ['a local string', ['def f(x)', '  say(x[0])', 'end', '', 'a = "abc"', 'f(a)']],
     ])('%s', async (_name, lines) => {
         const code = lines.join('\n');
         const expected = code.startsWith('@b = [1, 2]\nf(@b)\n')
@@ -105,11 +120,45 @@ describe('Ruby Roundtrip: an array to a parameter (#2665)', () => {
         expect(repeat.next).toBe(call.id);
     });
 
+    test.each([
+        ['a local array (#3542)', 'def f(x)', 'a = [1, 2]', 'f(a)', '_a_1_'],
+        ['a local array to def self.f', 'def self.f(x)', 'a = [1, 2]', 'f(a)', '_a_1_'],
+        ['an instance array to def self.f', 'def self.f(x)', '@a = [1, 2]', 'self.f(@a)', 'a'],
+        ['a local array of a name in camelCase', 'def f(x)', 'myList = [1, 2]', 'f(myList)', '_my_list_1_'],
+    ])('the method reads the copy of %s', async (_name, def, assignment, call, source) => {
+        const code = [def, '  say(x[0])', 'end', '', assignment, call].join('\n');
+        expect(await converter.targetCodeToBlocks(target, code)).toBeTruthy();
+        await converter.applyTargetBlocks(target);
+        const blocks = Object.values(target.blocks._blocks);
+        expect(blocks.filter((b) => b.opcode === 'operator_letter_of')).toEqual([]);
+        const itemLists = blocks.filter((b) => b.opcode === 'data_itemoflist').map((b) => b.fields.LIST.value);
+        expect(itemLists.sort()).toEqual([source, '_x_2_'].sort());
+        const read = blocks.find((b) => b.opcode === 'data_listcontents');
+        expect(read.fields.LIST.value).toBe(source);
+    });
+
+    test('a block parameter with the name of a local array passes the item (#3542)', async () => {
+        const code = ['def f(x)', '  say(x)', 'end', '', 'a = [1, 2]', '@b = [3]', '@b.each do |a|', '  f(a)', 'end'];
+        await expectRoundTrip(converter, target, code.join('\n'));
+        const lists = Object.values(target.variables).filter((v) => v.type === 'list');
+        expect(lists.map((v) => v.name).sort()).toEqual(['_a_1_', 'b']);
+    });
+
     test('a number to an array parameter is an error', async () => {
         const code = ['def f(a)', '  say(a[0])', 'end', '', '@b = [1, 2]', 'f(@b)', 'f(3)'].join('\n');
         const result = await converter.targetCodeToBlocks(target, code);
         expect(result).toBe(false);
         expect(converter.errors[0].row).toBe(6);
+    });
+
+    test.each([
+        ['a local array', 'def f(x)', 'a = [1, 2]', 'f(a)'],
+        ['an instance array to def self.f', 'def self.f(x)', '@a = [1, 2]', 'self.f(@a)'],
+    ])('a number to a parameter that gets %s is an error (#3542)', async (_name, def, assignment, call) => {
+        const code = [def, '  say(x)', 'end', '', assignment, call, 'f(3)'].join('\n');
+        expect(await converter.targetCodeToBlocks(target, code)).toBeFalsy();
+        expect(converter.errors.map((e) => e.row)).toEqual([6]);
+        expect(converter.errors[0].text).toContain('gets an array in another call');
     });
 
     test('an array literal to an array parameter asks for a variable that holds an array', async () => {
@@ -198,6 +247,35 @@ describe('an array to a parameter when the blocks run (#2665)', () => {
         expect(Number(valueOf(sprite, 'h'))).toBe(20);
         // The array of the caller is not changed
         expect(sprite.lookupVariableByNameAndType('a', 'list').value.map(String)).toEqual(['10', '20', '30']);
+    }, 20000);
+
+    test('a local array, with def and def self (#3542)', async () => {
+        const sprite = await run(
+            [
+                ...GOUKEI,
+                '',
+                'def self.nagasa(data)',
+                '  return data.length',
+                'end',
+                '',
+                'def naka',
+                '  a = [100, 200]',
+                '  return goukei(a)',
+                'end',
+                '',
+                'when_flag_clicked do',
+                '  a = [10, 20, 30]',
+                '  @b = [1, 2]',
+                '  @r = goukei(a)',
+                '  @n = self.nagasa(a)',
+                '  @m = self.nagasa(@b)',
+                '  @i2 = goukei(@b)',
+                '  @k = naka',
+                'end',
+            ].join('\n'),
+        );
+        const values = ['r', 'n', 'm', 'i2', 'k'].map((name) => Number(valueOf(sprite, name)));
+        expect(values).toEqual([60, 3, 2, 3, 300]);
     }, 20000);
 
     test('the program of the Japanese tab', async () => {

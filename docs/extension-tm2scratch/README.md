@@ -54,6 +54,8 @@ Google の **Teachable Machine** で訓練した機械学習モデル（画像�
 
 ![ブロックパレット](screenshots/0101-block-palette-1280x800.png)
 
+ステージの緑の絵は、実物のカメラの代わりに使った Chromium の試験用の映像。実際に使うときは、ここにカメラの映像が映る。
+
 ## 関連ブロック（主要 opcode）
 
 ### 画像分類

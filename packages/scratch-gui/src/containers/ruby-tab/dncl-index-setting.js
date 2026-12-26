@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (take a pasted note on the indexes as the setting) ===
 import { defineMessages } from 'react-intl';
+import { askConfirm } from '../../lib/confirm-dialog';
 import { hasOneBasedIndexNote } from '../../lib/dncl/dncl-index-note';
 import { dnclWithIndexFromOne } from '../../lib/dncl/dncl-settings';
 
@@ -10,10 +11,21 @@ import { dnclWithIndexFromOne } from '../../lib/dncl/dncl-settings';
 // are written: with the setting they mean what the problem says.
 
 const messages = defineMessages({
-    confirm: {
-        id: 'gui.rubyTab.dnclIndexSettingConfirm',
+    title: {
+        id: 'gui.rubyTab.dnclIndexConfirm.title',
+        defaultMessage: 'How to count the indices',
+        description: 'Title of the dialog shown after pasting a program whose array indices start at 1',
+    },
+    body: {
+        id: 'gui.rubyTab.dnclIndexConfirm.body',
         defaultMessage:
-            'The pasted program says that its array indices start at 1. Write "すべての配列の添字は 1 から始まる。" at the top of the program, so that the indices start at 1?',
+            'The pasted program says that its array indices start at 1. "すべての配列の添字は 1 から始まる。" is written at the top of the program, so that the indices start at 1.',
+        description: 'Body of the dialog shown after pasting a program whose array indices start at 1',
+    },
+    confirm: {
+        id: 'gui.rubyTab.dnclIndexConfirm.confirm',
+        defaultMessage: 'Rewrite',
+        description: 'Button that writes the setting at the top of the program',
     },
 });
 
@@ -66,23 +78,19 @@ const replaceEditorText = (editor, after, source) => {
  * @param {object} options - Options.
  * @param {object} options.editor - Monaco editor instance.
  * @param {object} options.range - The pasted range (`onDidPaste` event).
- * @param {function(object, object=): string} options.formatMessage - intl.formatMessage.
- * @param {function(string): boolean} [options.confirm] - Asks yes / no.
- * @returns {boolean} True when the setting was written.
+ * @param {function(object): Promise<boolean>} [options.ask] - Asks with the confirm dialog.
+ * @returns {Promise<boolean>} True when the setting was written.
  */
-const offerDnclIndexSetting = ({
-    editor,
-    range,
-    formatMessage,
-    // eslint-disable-next-line no-alert
-    confirm = (message) => window.confirm(message),
-}) => {
+const offerDnclIndexSetting = async ({ editor, range, ask = askConfirm }) => {
     const model = editor.getModel();
     if (!model || range.isEmpty()) return false;
     if (!hasOneBasedIndexNote(model.getValueInRange(range))) return false;
+    if (dnclWithIndexFromOne(model.getValue()) === null) return false;
+    if (!(await ask(messages))) return false;
+    // The text is read again: it may have changed while the dialog was open.
+    if (editor.getModel() !== model) return false;
     const after = dnclWithIndexFromOne(model.getValue());
     if (after === null) return false;
-    if (!confirm(formatMessage(messages.confirm))) return false;
     return replaceEditorText(editor, after, 'smalruby.dnclIndexSetting');
 };
 

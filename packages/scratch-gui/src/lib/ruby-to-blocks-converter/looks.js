@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import LooksValidation from './looks-validation';
 import { fieldArg, menuArg, numberArg, onSelf, registerSendTable } from './send-table';
+import { usesConsole } from './smalruby-console';
 
 const { validateCostume, validateBackdrop, resolveSymbolArg, createBlockWithMessage } = LooksValidation;
 
@@ -170,6 +171,8 @@ const LooksConverter = {
         ['print', 'puts', 'p'].forEach((methodName) => {
             converter.registerOnSend('sprite', methodName, -1, (params) => {
                 const { args } = params;
+                // The console in a work with the console extension (smalruby-console.js, issue #2378)
+                if (methodName === 'puts' && usesConsole(converter)) return null;
                 if (args.length === 0) return null;
 
                 const isSymbolArg = (arg) => converter._isPrimitive(arg) && arg.type === 'sym';
@@ -228,6 +231,8 @@ const LooksConverter = {
         ['print', 'puts', 'p'].forEach((methodName) => {
             converter.registerOnSend('sprite', methodName, -1, (params) => {
                 const { args } = params;
+                // The console in a work with the console extension (smalruby-console.js, issue #2378)
+                if (methodName === 'puts' && usesConsole(converter)) return null;
                 if (args.length === 0) return null;
                 if (!args.every((arg) => converter._isNumberOrStringOrBlock(arg))) return null;
 

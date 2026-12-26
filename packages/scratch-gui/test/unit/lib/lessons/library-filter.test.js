@@ -217,10 +217,11 @@ describe('groupStatusesByCategory (#2792)', () => {
             { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
             {
                 category: 'apps-and-games',
-                // 小 4 → 小 5〜6 → 小 6 → 中 2（#3702）
+                // 小 4 → 小 5〜6 → 小 5〜高校 → 小 6 → 中 2（#3702）
                 courses: [
                     'chihou-quiz-wo-tsukurou',
                     'catch-game-wo-tsukurou',
+                    'koshien-ni-chousen',
                     'guidebook-wo-tsukurou',
                     'chat-wo-tsukurou',
                 ],

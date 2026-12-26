@@ -4,7 +4,7 @@ AI（autopilot の worker）が迷った判断と見送りの判断を台帳に�
 review・address-review の worker は、判断の前にこの文書を読み、似た場面では人間と同じ判断を選ぶ。
 
 - 仕組み: `docs/autopilot/README.md` の「迷った判断の台帳」。台帳は main checkout の `tmp/autopilot-judgments.jsonl`、
-  確かめるのは daemon の組み込みのタスク `judgment-check`（確かめの Issue とモニターの「答える」）。
+  確かめるのは daemon の組みこみのタスク `judgment-check`（確かめの Issue とモニターの「答える」）。
 - 書き方: 確かめの Issue の worker が、人間の答えを鍵（`<分野>/<種類>`）ごとの節に足す。1 つの答えにつき、
   **「次からはこう考える」の 1〜2 行**と、元になった確かめの Issue の番号を書く。具体例の中身（指摘の全文）は写さない。
 - 答えが「AI の判断で合っている」でも書く（次から迷わなくてよい場面として）。

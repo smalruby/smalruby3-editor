@@ -49,9 +49,11 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 
 - `packages/scratch-gui/src/containers/google-drive-loader-hoc.jsx` — Drive からの読み込み HOC
 - `packages/scratch-gui/src/containers/google-drive-saver-hoc.jsx` — Drive への保存 HOC
+- `packages/scratch-gui/src/containers/google-admin-policy-notice.jsx` — 先生への案内の画面の受け手（`gui.jsx` にいつも置く）
 
 #### コンポーネント
 
+- `packages/scratch-gui/src/components/google-admin-policy-notice/` — 学校の管理者に止められたときの、先生への案内の画面
 - `packages/scratch-gui/src/components/google-drive-save-dialog/` — 保存先フォルダ選択ダイアログ
 
 #### ライブラリ
@@ -59,6 +61,9 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 - `packages/scratch-gui/src/lib/google-drive-api.js` — Drive API クライアント
 - `packages/scratch-gui/src/lib/google-script-loader.js` — Google API JS の動的ロード
 - `packages/scratch-gui/src/lib/google-auth-error.js` — Google のログインのエラーの見分けと知らせの文
+- `packages/scratch-gui/src/lib/google-drive-alerts.js` — 読み込み・保存の失敗のアラートの id と文、エラーからアラートを選ぶ関数
+- `packages/scratch-gui/src/lib/google-admin-policy-notice.js` — 先生への案内の画面を開く入口
+- `packages/scratch-gui/src/lib/google-admin-request.js` — 管理者に渡す文
 - `packages/scratch-gui/src/lib/google-classroom-auth.js` — Google アカウント認証（Classroom 機能と共有）
 
 #### Redux 状態管理
@@ -103,16 +108,58 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 - Picker には **`setAppId`** でプロジェクト番号（OAuth のクライアント ID の頭の数字）を渡す。`drive.file` では、
   スモウルビー以外で作った .sb3 やフォルダを Picker で選んだときに、読み書きできるようにするため。
 
+### 失敗の知らせ
+
+読み込み・保存の失敗は、ブラウザの `alert` ではなく、画面の上のアラート（注意・オレンジ）で出す
+（`src/lib/google-drive-alerts.js`・`src/lib/alerts/index.jsx`。形は [`../design-system/components/alerts.md`](../design-system/components/alerts.md)）。
+
+![保存できなかったときのアラート](screenshots/0102-save-failed-alert-1300x600.png)
+
+| アラートの id | いつ |
+|---|---|
+| `googleDriveNotConfigured` | Google の設定（`.env` のキー）が無い |
+| `googleDriveOpenFailed` | ファイル・フォルダを選ぶ画面を開けない |
+| `googleDriveDownloadFailed` | 選んだファイルをダウンロードできない |
+| `googleDriveInvalidFile` | `.sb3` でないファイルを選んだ・作品として読み込めない |
+| `googleDriveSaveFailed` | 保存（自動保存も）ができない |
+| `googleDriveFilenameRequired` | 「Googleドライブにコピーを保存」でファイル名が空 |
+
+- 文は「何が起きたか → どうすればよいか」。Google やブラウザの英語のエラーの文は画面に出さず、コンソールとログにだけ残す。
+- 読む前に消えないよう、時間では消さない（閉じるボタンで閉じる）。新しい知らせは前のものと置きかわる。
+  保存できたら保存とログインの知らせを、読み込めたら Google ドライブの知らせをすべて閉じる。
+- 「Googleドライブにコピーを保存」のダイアログの知らせ（`googleDriveFilenameRequired`・`googleDriveOpenFailed`）は、ダイアログを閉じたら
+  （保存・キャンセル）閉じる。`googleDriveFilenameRequired` は、ファイル名を入力し始めたときにも閉じる（スマホでは入力欄に重なるため）。
+- スマホでは、ダイアログを開いたまま出る知らせがダイアログの下に隠れないよう、アラートをモーダルの上に出す（`$z-index-mobile-alerts`）。
+
+![スマホで、ダイアログの上に出るアラート](screenshots/0103-open-failed-alert-844x390.png)
+
 ### ログインのエラーの知らせ
 
-Google のエラーの種類で、知らせ（alert）の文を変える（`src/lib/google-auth-error.js`）。
+Google のエラーの種類で、知らせを変える（`src/lib/google-auth-error.js`）。`admin_policy_enforced` は案内の画面、ほかはアラート
+（id は `googleAuthPopupBlocked`・`googleAuthOther`。案内の画面を出せないときは `googleAuthAdminPolicy`）。
 
 | Google のエラー | 知らせ |
 |---|---|
-| `admin_policy_enforced` | 学校の管理者に、スモウルビーを許可してもらうよう伝える |
+| `admin_policy_enforced`（学校の管理者が止めている） | 先生への案内の画面を出す（下の「学校の管理者に止められたときの案内」） |
 | `access_denied`（許可しなかった）・`popup_closed`（閉じた） | 何も出さずに戻す |
 | `popup_failed_to_open` | ブラウザでポップアップを許可してから、もう一度ためすよう伝える |
 | そのほか（`invalid_request` など） | Google アカウントの「サードパーティ製のアプリとサービス」（https://myaccount.google.com/connections ）で Smalruby へのアクセスを外してから、もう一度ためすよう伝える |
+
+### 学校の管理者に止められたときの案内
+
+![学校の先生への案内](screenshots/0101-admin-policy-notice.png)
+
+学校の Google Workspace の管理者がスモウルビーを許可していないと、Google が `admin_policy_enforced` で止める。
+先生が管理者に何を頼めばよいかが分かるよう、案内の画面（「学校の先生へ」）を出し、管理者に渡す文を［コピー］で渡す。
+
+- 出るとき: 読み込み・保存（コピーを保存・直ちに保存）・保存先のフォルダの選択と、クラス管理の Google Classroom の連携。
+  自動保存では出さない（作品を作っている途中にじゃまをしない。保存の状態の表示だけを変える）。
+- 渡す文: アプリの名前・URL・クライアント ID（ビルドの `GOOGLE_CLIENT_ID`）・求めるスコープ・管理コンソールの手順。
+  スコープは、コードで求めている一覧（`DRIVE_SCOPE_LIST` と `CLASSROOM_SCOPE_LIST`）から作るので、スコープを変えても直さなくてよい。
+  **学校の名前・アカウントのメールアドレスなど、個人・学校を特定する値は入れない**。
+- 画面に見えている文と、コピーされる文は同じ。ブラウザがコピーを断ったときは、文を選んだ形にして、手でコピーするよう伝える。
+- ログインが失敗する場所には redux を持たないもの（保存のダイアログ・Classroom のフック）もあるので、
+  `gui.jsx` に置いた受け手が `lib/google-admin-policy-notice.js` に名乗り出て、そこから開く。受け手がいなければアラート（`googleAuthAdminPolicy`）を出す。
 
 ### ログインが invalid_request で止まる
 
