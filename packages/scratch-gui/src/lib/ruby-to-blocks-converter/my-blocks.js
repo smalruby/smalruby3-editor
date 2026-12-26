@@ -127,8 +127,7 @@ const MyBlocksConverter = {
                     );
                 }
                 // How many times the code calls it as a value, from the analysis before converting.
-                const analysis = converter._context.analysis;
-                callCount = (analysis && analysis.procedures.valueCallCounts[name]) || 0;
+                callCount = converter._valueCallCountOf(name);
                 callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
                 converter._context.methodCallIndices[name] = callIndex;
 

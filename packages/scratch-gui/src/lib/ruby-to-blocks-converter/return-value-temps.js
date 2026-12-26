@@ -66,7 +66,10 @@ const ReturnValueTemps = {
     _returnValueTempTaken(n) {
         const context = this._context;
         if (!context.returnValueTempsInSource) {
-            const source = context.rootNode ? this._getSource(context.rootNode) : '';
+            const source = [
+                context.rootNode ? this._getSource(context.rootNode) : '',
+                ...(context.importedModules || []).map(({ code }) => code),
+            ].join('\n');
             const numbers = new Set();
             let match;
             TEMP_NAME_PATTERN.lastIndex = 0;

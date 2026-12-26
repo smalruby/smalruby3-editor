@@ -469,9 +469,10 @@ const TargetApplier = {
                 .filter((block) => block.opcode === 'smalrubyRuby_setListToReturnValue')
                 .map((block) => block.fields.LIST_NAME.value),
         );
-        const analyses = [this._context.analysis, ...this._context.importedAnalyses];
         const isListInCode = (rubyName) =>
-            analyses.some(({ variables }) => Boolean(variables.uses[rubyName] && variables.uses[rubyName].list));
+            this._analyses().some(({ variables }) =>
+                Boolean(variables.uses[rubyName] && variables.uses[rubyName].list),
+            );
         names.forEach((name) => {
             const list = this._context.lists[name];
             if (!list || (list.scope !== 'global' && list.scope !== 'instance')) return;

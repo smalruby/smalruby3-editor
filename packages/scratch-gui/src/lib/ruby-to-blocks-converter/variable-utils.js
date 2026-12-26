@@ -7,6 +7,17 @@ import { RubyToBlocksConverterError } from './errors';
 // How the code uses a name (`variables.uses` of the analysis, `analysis.js`). `string` / `notString`:
 // set to a String / to another value.
 const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false };
+
+/**
+ * One use of a name from its uses in more than one place.
+ * @param {Array<?object>} uses - The uses (`EMPTY_USE`). Those that are not there are left out.
+ * @returns {?object} The use, or null when there is none.
+ */
+const mergeUses = (uses) => {
+    const found = uses.filter(Boolean);
+    if (found.length < 2) return found[0] || null;
+    return Object.fromEntries(Object.keys(EMPTY_USE).map((kind) => [kind, found.some((use) => use[kind])]));
+};
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',
@@ -244,8 +255,9 @@ const VariableUtils = {
      * @returns {?object} The list in the converter's stores, or null when no `def` has the parameter.
      */
     _listOfParameter(name, index) {
-        const analysis = this._context.analysis;
-        const definition = analysis && analysis.procedures.definitions.find((d) => d.name === name);
+        const definition = this._analyses()
+            .flatMap(({ procedures }) => procedures.definitions)
+            .find((d) => d.name === name);
         if (!definition || index >= definition.requireds.length) return null;
         const originalName = this._toSnakeCaseLowercase(definition.requireds[index]);
         const scopeIndex = this._scopeIndexOfDef(definition.node);
@@ -549,13 +561,11 @@ const VariableUtils = {
         const [, prefix, name, number] = match;
         const n = number ? Number(number) : 1;
         const scope = prefix === '$' ? 'global' : 'instance';
-        const analysis = this._variableAnalysis();
-        const names = analysis ? analysis.variables.rubyNames : [];
-        const uses = analysis ? analysis.variables.uses : {};
+        const names = this._usedRubyNames();
         // A name is the user's own when the sprite has it or the code sets it to a number or a string.
         const isTaken = (k) => {
             const aliasName = listAliasName(prefix, name, k);
-            const use = uses[aliasName];
+            const use = this._usesOfRubyName(aliasName);
             return Boolean(use && use.scalar && !use.list) || this._ownerHasVariable(scope, aliasName.slice(1), null);
         };
         let listName = null;
@@ -571,6 +581,24 @@ const VariableUtils = {
     },
 
     /**
+     * The names of the instance and global variables that the code reads or sets, with those of the
+     * modules read from other sprites.
+     * @returns {Array<string>} The Ruby names (`@a`, `$a`).
+     */
+    _usedRubyNames() {
+        return this._analyses().flatMap(({ variables }) => variables.rubyNames);
+    },
+
+    /**
+     * How the code and the modules read from other sprites use `@a` (`$a`).
+     * @param {string} rubyName - The Ruby name (`@a`, `$a`).
+     * @returns {?object} `{list, scalar, hash, string, notString}`, or null when nothing sets the name.
+     */
+    _usesOfRubyName(rubyName) {
+        return mergeUses(this._analyses().map(({ variables }) => variables.uses[rubyName]));
+    },
+
+    /**
      * Whether `@a` (`$a`) is a variable or a list, from everything that is known (issue #1622):
      * `@_a_list_` is a list; then how the code uses the name (`@a = []` / `push` are a list,
      * `@a = 0` / `+= 1` a variable); then what the sprite (or the stage) has: a variable (even
@@ -583,8 +611,7 @@ const VariableUtils = {
         const prefix = rubyName[0];
         if (prefix !== '$' && prefix !== '@') return null;
         if (this._listNameOfAlias(rubyName) !== null) return 'list';
-        const analysis = this._variableAnalysis();
-        const use = analysis && analysis.variables.uses[rubyName];
+        const use = this._usesOfRubyName(rubyName);
         if (use && use.list) return 'list';
         if (use && use.hash) return null;
         if (use && use.scalar) return 'scalar';
@@ -592,13 +619,10 @@ const VariableUtils = {
         const name = rubyName.slice(1);
         // The code also uses `@_a_list_` for the list `a` beside: `@a` is the variable `a`, even when
         // the code only reads it (`say(@a)` and `say(@_a_list_)`).
-        if (analysis) {
-            const names = analysis.variables.rubyNames;
-            for (const other of names) {
-                const match = other.match(LIST_BESIDE_VARIABLE_PATTERN);
-                if (match && match[1] === prefix && match[2] === name && this._listNameOfAlias(other) === name) {
-                    return 'scalar';
-                }
+        for (const other of this._usedRubyNames()) {
+            const match = other.match(LIST_BESIDE_VARIABLE_PATTERN);
+            if (match && match[1] === prefix && match[2] === name && this._listNameOfAlias(other) === name) {
+                return 'scalar';
             }
         }
         if (this._ownerHasVariable(scope, name, Variable.SCALAR_TYPE)) return 'scalar';
@@ -655,9 +679,7 @@ const VariableUtils = {
      * @returns {boolean} true if it does.
      */
     _isArrayWrite(node) {
-        return [this._context.analysis, ...(this._context.importedAnalyses || [])].some(
-            (analysis) => Boolean(analysis) && analysis.variables.arrayWrites.has(node),
-        );
+        return this._analyses().some(({ variables }) => variables.arrayWrites.has(node));
     },
 
     /**
@@ -675,15 +697,26 @@ const VariableUtils = {
     /**
      * Enter the unit of local variables (see `_variableAnalysis`) that a node starts.
      * @param {object} node - The prism node being converted.
-     * @returns {?number} The unit to go back to after the node, or null when the node starts none.
+     * @returns {?{unit: number, analysis: ?object}} The unit to go back to after the node
+     *     (`_leaveLocalUnit`), or null when the node starts none.
      */
     _enterLocalUnit(node) {
-        const analysis = this._variableAnalysis();
-        const units = analysis && analysis.locals;
-        if (!units || !units.unitOfNode.has(node)) return null;
-        const previous = this._context.currentLocalUnit || 0;
-        this._context.currentLocalUnit = units.unitOfNode.get(node);
+        const analysis = this._analyses().find(({ locals }) => locals.unitOfNode.has(node));
+        if (!analysis) return null;
+        const previous = { unit: this._context.currentLocalUnit || 0, analysis: this._context.currentLocalAnalysis };
+        this._context.currentLocalUnit = analysis.locals.unitOfNode.get(node);
+        this._context.currentLocalAnalysis = analysis;
         return previous;
+    },
+
+    /**
+     * Go back to the unit of local variables before `_enterLocalUnit`.
+     * @param {?{unit: number, analysis: ?object}} previous - What `_enterLocalUnit` returned.
+     */
+    _leaveLocalUnit(previous) {
+        if (previous === null) return;
+        this._context.currentLocalUnit = previous.unit;
+        this._context.currentLocalAnalysis = previous.analysis;
     },
 
     /**
@@ -719,11 +752,9 @@ const VariableUtils = {
      * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
      */
     _variableUsesOf(variable) {
-        const analysis = this._variableAnalysis();
-        if (!variable || !analysis) return null;
-        const uses = analysis.variables.uses;
-        if (variable.scope === 'global') return uses[`$${variable.name}`] || null;
-        if (variable.scope === 'instance') return uses[`@${variable.name}`] || null;
+        if (!variable || !this._variableAnalysis()) return null;
+        if (variable.scope === 'global') return this._usesOfRubyName(`$${variable.name}`);
+        if (variable.scope === 'instance') return this._usesOfRubyName(`@${variable.name}`);
         return this._localUsesOf(variable.originalName || variable.name, this._context.currentLocalUnit || 0);
     },
 
@@ -731,23 +762,16 @@ const VariableUtils = {
      * How the code uses a local in a unit of locals (see `_variableUsesOf`).
      * @param {string} name - The name of the local.
      * @param {number} unit - The unit where the local is read.
+     * @param {object} [analysis] - The analysis that has the unit. That of the node being converted by
+     *     default: a module read from another sprite has units of its own.
      * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
      */
-    _localUsesOf(name, unit) {
-        const units = this._variableAnalysis().locals;
+    _localUsesOf(name, unit, analysis = this._context.currentLocalAnalysis || this._variableAnalysis()) {
+        const units = analysis.locals;
         if (units.groups[unit] !== 0 || (unit !== 0 && units.splitNames.includes(name))) {
             return units.uses[unit][name] || null;
         }
-        let found = null;
-        Object.keys(units.uses).forEach((u) => {
-            const use = units.groups[u] === 0 && units.uses[u][name];
-            if (!use) return;
-            if (!found) found = { ...EMPTY_USE };
-            Object.keys(EMPTY_USE).forEach((kind) => {
-                found[kind] = found[kind] || use[kind];
-            });
-        });
-        return found;
+        return mergeUses(Object.keys(units.uses).map((u) => units.groups[u] === 0 && units.uses[u][name]));
     },
 
     /**
