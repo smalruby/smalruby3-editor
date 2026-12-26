@@ -554,6 +554,7 @@ src/lib/*
 !src/lib/url-query.js
 !src/lib/help-menu.js
 !src/lib/menu-item-analytics.js
+!src/lib/stage-full-screen-analytics.js
 
 # Level 3: src/lib/settings/*
 # color-mode/ and theme/ are upstream; only these are Smalruby-only.
@@ -1215,6 +1216,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/run-green-flag.test.js
 !test/unit/lib/help-menu.test.js
 !test/unit/lib/menu-item-analytics.test.js
+!test/unit/lib/stage-full-screen-analytics.test.js
 !test/unit/lib/update-notification.test.js
 
 # Level 3: test/unit/reducers/*

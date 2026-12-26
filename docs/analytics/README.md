@@ -80,9 +80,25 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
 | `menu_item` | `lib/menu-item-analytics.js`（`components/menu/menu.jsx` の `MenuItem` の `analyticsId`・`components/menu-bar/menu-bar.jsx` の「レッスン」「クラス」のボタンから） | [`menu-bar/README.md`](../menu-bar/README.md) の「GA の計測」 | ✅ |
+| `menu_item`（`label` が `stage`） | `lib/stage-full-screen-analytics.js`（`containers/stage-header.jsx` から） | 下の「全画面のボタン」 | ✅（`menu_item` と同じ。設定は足していない） |
 | `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ✅ |
 | `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ✅（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
+
+#### 全画面のボタン（`menu_item`・`label` = `stage`）
+
+ステージの右上の「全画面」のボタンを押した数。どんなときに押されるかを、`action` の名前で分ける。
+
+| `action` | 課題に入っている | メッシュにつながっている |
+|---|---|---|
+| `stage_full_screen` | — | — |
+| `stage_full_screen_class` | ✅ | — |
+| `stage_full_screen_mesh` | — | ✅ |
+| `stage_full_screen_class_mesh` | ✅ | ✅ |
+
+- 全画面から戻したこと・全画面にしていた時間は数えない。先生がクラス管理にログインしているあいだは送らない。
+- スマホの画面の再生（押すと全画面になる）は、このボタンではないので数えない。
+- 押した数の合計は、`label` が `stage` のものを足す。メニューの項目の数を見るときは、`label` が `stage` のものを除く。
 
 ### 項目の一覧（データレイヤー変数 = タグのパラメータ = GA4 のカスタム定義）
 
@@ -199,3 +215,4 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | `lessons` のイベント |
 | `packages/scratch-gui/src/lib/classroom-student-analytics.js` | `classroom_student` のイベント |
 | `packages/scratch-gui/src/lib/menu-item-analytics.js` | `menu_item` のイベント |
+| `packages/scratch-gui/src/lib/stage-full-screen-analytics.js` | `menu_item` のうち、全画面のボタンのイベント |
