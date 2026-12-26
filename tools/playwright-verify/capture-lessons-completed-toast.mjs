@@ -1,6 +1,7 @@
 // Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600),
 // and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109, a course in the lesson table: 1110,
-// the hints and the stage of ことばを予想する AI をつくろう: 1101〜1106).
+// the hints and the stage of ことばを予想する AI をつくろう: 1101〜1106・1111, the places of the hints: 1112〜1115,
+// a hint whose diagram scrolls in its frame: 0410).
 // Only the dev server is needed: each shot opens a fresh page (empty lesson record), opens the
 // challenge and marks challenges done through the debug hook `window.smalruby.lessonGoal`.
 //
@@ -73,6 +74,15 @@ const SHOTS = [
         file: '1002-completed-toast-related-materials-1300x600.png',
         done: ['chat-l1-sequence', 'chat-l1-repeat', 'chat-l1-branch'],
         open: 'chat-l1-read-diagram',
+    },
+    // Not a toast: the first page of the hint, whose diagram is larger than its frame and scrolls in it.
+    {
+        id: '0410',
+        file: '0410-lesson-hint-activity-diagram-scroll-1300x600.png',
+        open: 'chat-l4-group',
+        hint: 1,
+        scrolls: 'lesson-hint-activity-diagram',
+        library: 'chat-wo-tsukurou/chat-l4',
     },
     // じゅんびチェック: the choice for each question (the toast comes from the goal). Wrong ones become「おすすめ」.
     // チャット: the answers are 0, 1, 2, 0 → wrong on どこでしょう？ and 数えよう.
@@ -148,6 +158,39 @@ const SHOTS = [
         id: '1110',
         file: '1110-lm-lessons-library-1300x600.png',
         table: { course: 'kotoba-yosou-ai', category: 'apps-and-games' },
+    },
+    { id: '1111', file: '1111-lm-l2-pairs-hint1-1300x600.png', open: 'lm-l2-pairs', hint: 1, library: 'kotoba-yosou-ai/lm-l2' },
+    // Not toasts: where the hint goes for each group of places (docs/lessons/README.md「グループで決めた置き場所」).
+    // `shows` is what the picture is for: the shot fails without it.
+    {
+        id: '1112',
+        file: '1112-hint-run-group-1300x600.png',
+        open: 'blocks-l3-catch',
+        hint: 6,
+        shows: 'lesson-hint-press-ring',
+        library: 'kyou-kara-programmer/blocks-l3',
+    },
+    {
+        id: '1113',
+        file: '1113-hint-ruby-editor-group-1300x600.png',
+        open: 'ruby1-l1-edit-say',
+        hint: 1,
+        library: 'kyou-kara-programmer-ruby/ruby1-l1',
+    },
+    {
+        id: '1114',
+        file: '1114-hint-sprite-palette-group-1300x600.png',
+        open: 'blocks-l1-broadcast',
+        hint: 2,
+        library: 'kyou-kara-programmer/blocks-l3',
+    },
+    {
+        id: '1115',
+        file: '1115-hint-line-quiz-1300x600.png',
+        open: 'ruby1-l1-read',
+        hint: 1,
+        shows: 'lesson-part-quiz-panel',
+        library: 'kyou-kara-programmer-ruby/ruby1-l1',
     },
     // Not a toast: the lesson table opened from a class lesson assignment (チャットをつくろう レッスン 1, all 4,
     // 1-1 done) with its「おさらい（課題の外）」. The じゅんびチェック missed 数えよう and なかまに合図しよう.
@@ -304,6 +347,32 @@ const pressGreenFlag = async (page) => {
     await page.waitForTimeout(500);
 };
 
+// The faint picture of the sprite at the top right of the code area. Its updates are throttled (watermark.jsx), so when
+// the setup of the challenge replaces the sprite soon after the new project, it stays empty or stays the cat however
+// long we wait. Select the stage and then the sprite again, like a student, to have it drawn.
+const showSpriteWatermark = async (page) => {
+    const matches = () =>
+        page.evaluate(() => {
+            const target = window.smalruby.vm.editingTarget;
+            const img = document.querySelector('[class*="gui_watermark"] img');
+            // No picture on the Ruby and Japanese tabs, where the code area is not shown.
+            if (!img || !img.offsetParent) return true;
+            const { asset } = target.getCostumes()[target.currentCostume];
+            return img.complete && img.naturalWidth > 0 && img.getAttribute('src') === asset.encodeDataURI();
+        });
+    if (await matches()) return;
+    const spriteId = await page.evaluate(() => {
+        const { vm } = window.smalruby;
+        const { id } = vm.editingTarget;
+        vm.setEditingTarget(vm.runtime.getTargetForStage().id);
+        return id;
+    });
+    await page.waitForTimeout(1000);
+    await page.evaluate((id) => window.smalruby.vm.setEditingTarget(id), spriteId);
+    await page.waitForTimeout(1000);
+    if (!(await matches())) throw new Error('the picture of the sprite at the top right of the code area is not loaded');
+};
+
 // Turn the hint (it opens by itself at the start of a challenge) to the given page, from 1.
 const turnHintTo = async (page, number) => {
     await page.locator('[data-testid="lesson-hint-position"]').waitFor({ timeout: 10000 });
@@ -384,6 +453,7 @@ for (const shot of SHOTS) {
             await page.locator(`[data-testid="lessons-library-challenge-${shot.open}"]`).click();
             await page.locator('[data-testid="lessons-library"]').waitFor({ state: 'detached', timeout: 15000 });
             await page.waitForTimeout(4000);
+            await showSpriteWatermark(page);
         } else {
             await page.waitForTimeout(1500);
         }
@@ -424,6 +494,19 @@ for (const shot of SHOTS) {
             if (shot.flag) await pressGreenFlag(page);
             await page.mouse.move(IDLE_MOUSE.x, IDLE_MOUSE.y);
             await page.waitForTimeout(800);
+            // When the hint moves away from under the mouse, the button for sprites or backdrops there opens its menu.
+            await page.waitForFunction(() => !document.querySelector('[class*="action-menu_expanded"]'), null, {
+                timeout: 5000,
+            });
+            await page.waitForTimeout(500);
+            if (shot.shows) await page.locator(`[data-testid="${shot.shows}"]`).first().waitFor({ timeout: 5000 });
+            if (shot.scrolls) {
+                const scrolls = await page.$eval(
+                    `[data-testid="${shot.scrolls}"]`,
+                    (el) => el.scrollHeight > el.clientHeight && el.scrollWidth > el.clientWidth,
+                );
+                if (!scrolls) throw new Error(`${shot.scrolls} does not scroll`);
+            }
             const selector = shot.minimize ? 'lesson-hint-minimized' : 'lesson-hint-position';
             const text = (await page.locator(`[data-testid="${selector}"]`).innerText()).replace(/\s+/g, ' ');
             console.log(`${shot.id}: ${text}`);

@@ -3418,7 +3418,7 @@ partner: {
 | `screenshots/0209-lesson-task-full-text-activity-diagram-too-tall-1300x600.png` | 図が大きくて全文に入らないときの案内の 1 行（テスト用の 8 ブロックの答えで撮影） |
 | `screenshots/0210-lesson-task-full-text-read-diagram-1300x600.png` | 読んで作るチャレンジの課題バー（「読んで作る」の印）と全文の図（撮影のため、「クイズを作ろう」を見本の読んで作るチャレンジに実行時に差し替えた。いまのコースに読んで作るチャレンジは無い） |
 | `screenshots/0211-editor-map-1300x600.png` | 標準課題「はじめの一歩」の「スモウルビーの地図」に使った画面（1300×600 でチャレンジ 2「矢印キーで動かそう」を開き、ヒントを「－」で小さくしたところ。地図はこの写真に 9 つの名前を書きこむ） |
-| `screenshots/0410-lesson-hint-activity-diagram-scroll-1300x600.png` | 同じ大きい図をヒントの 1 ページ目で出したところ（下限の大きさで、図の枠の中をスクロールできる） |
+| `screenshots/0410-lesson-hint-activity-diagram-scroll-1300x600.png` | 大きい図をヒントの 1 ページ目で出したところ（チャット 4-4「`chat-l4-group`」。下限の大きさで、図の枠の中を縦と横にスクロールできる） |
 | `screenshots/0411-lesson-hint-read-diagram-page1-1300x600.png` | 読んで作るチャレンジのヒント 1 ページ目（自動で開く。図・説明・答えは最後のページ）。見本は 0210 と同じ |
 | `screenshots/0412-lesson-hint-read-diagram-page2-1300x600.png` | 同じチャレンジの 2 ページ目（試す） |
 | `screenshots/0413-lesson-hint-read-diagram-answer-1300x600.png` | 同じチャレンジの 3 ページ目（答えのプログラム全体をブロックで描く。置き換えのボタンは無い・おわり） |
@@ -3513,6 +3513,7 @@ partner: {
 
 | ファイル | 説明 |
 |---------|------|
+| `screenshots/1112-hint-run-group-1300x600.png` | 旗を押すページを照らしたところ（`blocks-l3-catch` のヒント 6。旗に輪・ステージが明るい・吹き出しは画面の左下・1300×600） |
 | `screenshots/1113-hint-ruby-editor-group-1300x600.png` | ルビーのエディタを指すページ（吹き出しは画面の右下・指す行に黄色の輪・1300×600） |
 | `screenshots/1114-hint-sprite-palette-group-1300x600.png` | スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600） |
 | `screenshots/1115-hint-line-quiz-1300x600.png` | 「何行目でしょう？」の問いの札が出ているあいだのヒント（`ruby1-l1-read` の 1 ページ目。吹き出しはエディタの右下で、問いの札と行の番号が見える・1300×600） |
