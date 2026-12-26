@@ -1,0 +1,43 @@
+@import '../../css/colors.css';
+@import '../../css/smalruby-tokens.css';
+
+/* お知らせのメッセージを読む窓（#5150）。同意したモックアップの値: 幅 520px・写真は右に幅 90px */
+.modal-content {
+    width: 520px;
+    max-width: calc(100vw - 2rem);
+}
+
+.body {
+    /* 青いオーバーレイが透けないよう、本文に不透明な背景（.claude/rules/scratch-gui/modals.md） */
+    background-color: $color-surface;
+    /* 高さの低い画面でも閉じるボタンが見えたまま、本文だけを送れるように（上の余白 100px とヘッダー 50px を引く） */
+    max-height: calc(100vh - 11rem);
+    overflow-y: auto;
+    padding: $space-dialog;
+    color: $color-text;
+    font-size: $font-size-base;
+    line-height: 1.7;
+}
+
+.image {
+    float: inline-end;
+    width: 5.625rem;
+    height: auto;
+    margin: 0 0 $space-medium 0.75rem;
+    border-radius: $radius-small;
+}
+
+.text {
+    margin: 0;
+    /* 文言の改行をそのまま出す */
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.signature {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin: $space-large 0 0;
+    font-size: $font-size-medium;
+}

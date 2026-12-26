@@ -1,16 +1,44 @@
-// レッスン表のいちばん下の「お知らせ」のカード（#3386）。書籍・ワークシートなどの教材や、応援してくださる企業
-// （その担当者）からのメッセージを、小さなカードで並べる。中身はこのデータだけで決まる: カードを足すときは、ここに 1 つ
-// 足し、文言（題・一言・だれから）を lessons.locale.js の ja / jaHira / en に入れる。画像は無くてもよい（種類のアイコンを出す）。
-// 見せる側は components/lessons-library/lessons-library-announcements.jsx。
+// レッスン表のいちばん下の「お知らせ」のカード（#3386・#5150）。教材の紹介や、作者などからのメッセージを、小さなカードで並べる。
+// 中身はこのデータだけで決まる: カードを足すときは `ANNOUNCEMENTS` に 1 つ足し、文言（題・一言。メッセージは本文と名前も）を
+// lessons.locale.js の ja / jaHira / en に入れる。消すときは、`ANNOUNCEMENTS` から 1 つ外すだけでよい。
+// 画像は無くてもよい（種類のアイコンを出す）。
+// 見せる側は components/lessons-library/lessons-library-announcements.jsx。何を載せてよいかは docs/lessons/announcements.md。
 import { ASSIGNMENTS_URL, KIRAKIRA_RUBY_URL, MATERIAL_KINDS } from './courses';
 import { ja } from './lessons.locale';
 
-/** お知らせの種類。教材の種類（`MATERIAL_KINDS`）に、企業などからのメッセージを足したもの。 */
+/** お知らせの種類（画像が無いときのアイコン）。教材の種類（`MATERIAL_KINDS`）に、メッセージを足したもの。 */
 export const ANNOUNCEMENT_KINDS = Object.freeze({
     ...MATERIAL_KINDS,
-    // 応援してくださる企業・団体（その担当者）からのメッセージ
     MESSAGE: 'message',
 });
+
+/** カードの札（何のお知らせか）。お金や便宜を受けて載せるものは、いつも AD にする。 */
+export const ANNOUNCEMENT_LABELS = Object.freeze({
+    AUTHOR_BOOK: 'author-book',
+    MATERIAL: 'material',
+    INTRO: 'intro',
+    MESSAGE: 'message',
+    AD: 'ad',
+});
+
+/** 押すと何が開くか（カードの最後の行）。 */
+export const ANNOUNCEMENT_OPENS = Object.freeze({
+    // 外のサイト（新しいタブ）
+    SITE: 'site',
+    // スモウルビーの中の、本の紹介ページ（新しいタブ。作りかけの作品を失わないように）
+    PAGE: 'page',
+    // レッスン表の上の窓で、メッセージの全文を読む
+    WINDOW: 'window',
+});
+
+/** 並べてよい枚数。多いとレッスンの一覧のじゃまになる。 */
+export const MAX_ANNOUNCEMENTS = 4;
+
+/** メッセージの本文の長さの上限（日本語の文・改行は数えない）。 */
+export const MAX_BODY_LENGTH = 200;
+
+// 文言がある言語（lessons.locale.js）
+const LOCALES = ['ja', 'ja-Hira', 'en'];
 
 // defaultMessage は ja の文言（courses.js の message と同じ）
 const message = (id) => ({ id, defaultMessage: ja[id] });
@@ -19,19 +47,41 @@ const optionalMessage = (id) => (typeof ja[id] === 'string' ? message(id) : null
 /**
  * お知らせを 1 つ作る。
  * @param {object} spec - 中身。
- * @param {string} spec.id - id（文言のキー `gui.lessons.announcement.<id>.*` に使う）。
+ * @param {string} spec.id - id（文言のキー `gui.lessons.announcement.<id>.*` と、「新しい」の印の記録に使う）。
  * @param {string} spec.kind - 種類（`ANNOUNCEMENT_KINDS`）。
- * @param {?string} [spec.url] - リンク（https だけ。新しいタブで開く）。無ければリンクなし。
- * @param {?string} [spec.image] - 画像（書影・サイトのスクリーンショット・ロゴ）。import した画像か https の URL。無ければアイコン。
- * @returns {object} お知らせ。`title` と `note` は必ず、`from`（だれからか）は文言があるときだけ。
+ * @param {string} spec.label - 札（`ANNOUNCEMENT_LABELS`）。
+ * @param {string} spec.opens - 押すと何が開くか（`ANNOUNCEMENT_OPENS`）。
+ * @param {?string} [spec.url] - 開くページ（https だけ）。メッセージには無い。
+ * @param {?string} [spec.image] - 画像（書影・写真・イラスト）。import した画像か https の URL。無ければアイコン。
+ * @param {?object} [spec.period] - 載せる期間 `{start, end}`（日本時間の `YYYY-MM-DD`。どちらの日も含む。片方は null でよい）。
+ * @param {?object} [spec.audience] - 出す相手 `{locales, inClass}`。`locales` は言語の配列、`inClass` はクラスに参加中か。
+ *   null の項目では絞らない。
+ * @param {?string} [spec.date] - メッセージの日付（`YYYY-MM-DD`）。
+ * @returns {object} お知らせ。`body`（本文）と `from`（名前）は文言があるときだけ。
  */
-export const defineAnnouncement = ({ id, kind, url = null, image = null }) => ({
+export const defineAnnouncement = ({
     id,
     kind,
+    label,
+    opens,
+    url = null,
+    image = null,
+    period = null,
+    audience = null,
+    date = null,
+}) => ({
+    id,
+    kind,
+    label,
+    opens,
     url,
     image,
+    period,
+    audience,
+    date,
     title: message(`gui.lessons.announcement.${id}.title`),
     note: message(`gui.lessons.announcement.${id}.note`),
+    body: optionalMessage(`gui.lessons.announcement.${id}.body`),
     from: optionalMessage(`gui.lessons.announcement.${id}.from`),
 });
 
@@ -39,6 +89,28 @@ const isHttps = (value) => typeof value === 'string' && value.startsWith('https:
 // webpack が import した画像は、同じサイトの相対の URL（/static/... など）か data: になる
 const isImage = (value) =>
     value === null || isHttps(value) || (typeof value === 'string' && /^(\/|data:image\/)/.test(value));
+const isDate = (value) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+const isPeriod = (period) => {
+    if (period === null) return true;
+    const { start = null, end = null } = period;
+    if (start === null && end === null) return false;
+    if (![start, end].every((day) => day === null || isDate(day))) return false;
+    return start === null || end === null || start <= end;
+};
+
+const isAudience = (audience) => {
+    if (audience === null) return true;
+    const { locales = null, inClass = null } = audience;
+    const localesOk =
+        locales === null ||
+        (Array.isArray(locales) && locales.length > 0 && locales.every((locale) => LOCALES.includes(locale)));
+    return localesOk && (inClass === null || typeof inClass === 'boolean');
+};
+
+const isBody = (body) =>
+    Boolean(body && body.defaultMessage) && [...body.defaultMessage.replace(/\n/g, '')].length <= MAX_BODY_LENGTH;
 
 /**
  * お知らせを確かめる（テストで使う）。
@@ -47,16 +119,66 @@ const isImage = (value) =>
  */
 export const validateAnnouncement = (announcement) => {
     const errors = [];
+    const inWindow = announcement.opens === ANNOUNCEMENT_OPENS.WINDOW;
     if (!Object.values(ANNOUNCEMENT_KINDS).includes(announcement.kind)) errors.push('kind');
-    if (!(announcement.url === null || isHttps(announcement.url))) errors.push('url');
+    if (!Object.values(ANNOUNCEMENT_LABELS).includes(announcement.label)) errors.push('label');
+    if (!Object.values(ANNOUNCEMENT_OPENS).includes(announcement.opens)) errors.push('opens');
+    if (inWindow ? announcement.url !== null : !isHttps(announcement.url)) errors.push('url');
     if (!isImage(announcement.image)) errors.push('image');
+    if (!isPeriod(announcement.period)) errors.push('period');
+    if (!isAudience(announcement.audience)) errors.push('audience');
     if (!announcement.title.defaultMessage) errors.push('title');
     if (!announcement.note.defaultMessage) errors.push('note');
+    if (inWindow) {
+        if (!isBody(announcement.body)) errors.push('body');
+        if (!announcement.from || !announcement.from.defaultMessage) errors.push('from');
+        if (!isDate(announcement.date)) errors.push('date');
+    }
     return errors;
 };
 
-/** レッスン表のいちばん下に並べるお知らせ（並び順）。 */
+const JAPAN_OFFSET_MS = 9 * 60 * 60 * 1000;
+// 日本時間の日付（YYYY-MM-DD）。端末の時間帯によらず、同じ時に出し始めて同じ時にやめる
+const japanDay = (now) => new Date(now.getTime() + JAPAN_OFFSET_MS).toISOString().slice(0, 10);
+
+const isInPeriod = (period, today) =>
+    !period || ((!period.start || period.start <= today) && (!period.end || today <= period.end));
+
+const isForAudience = (audience, { locale, inClass }) =>
+    !audience ||
+    ((!audience.locales || audience.locales.includes(locale)) &&
+        (typeof audience.inClass !== 'boolean' || audience.inClass === inClass));
+
+/**
+ * いま、この人に出すお知らせ（期間の外のもの・相手が違うものを除く。順はデータのまま）。
+ * @param {Array<object>} announcements - お知らせ。
+ * @param {object} viewer - 見ている人。
+ * @param {Date} viewer.now - いまの時刻。
+ * @param {string} viewer.locale - 画面の言語。
+ * @param {boolean} viewer.inClass - 生徒としてクラスに参加中か。
+ * @returns {Array<object>} 出すお知らせ。
+ */
+export const visibleAnnouncements = (announcements, { now, locale, inClass }) => {
+    const today = japanDay(now);
+    return announcements.filter(
+        ({ period, audience }) => isInPeriod(period, today) && isForAudience(audience, { locale, inClass }),
+    );
+};
+
+/** レッスン表のいちばん下に並べるお知らせ（並び順。`MAX_ANNOUNCEMENTS` 枚まで）。 */
 export const ANNOUNCEMENTS = Object.freeze([
-    defineAnnouncement({ id: 'kirakira-ruby', kind: ANNOUNCEMENT_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }),
-    defineAnnouncement({ id: 'standard-assignments', kind: ANNOUNCEMENT_KINDS.WORKSHEET, url: ASSIGNMENTS_URL }),
+    defineAnnouncement({
+        id: 'kirakira-ruby',
+        kind: ANNOUNCEMENT_KINDS.BOOK,
+        label: ANNOUNCEMENT_LABELS.AUTHOR_BOOK,
+        opens: ANNOUNCEMENT_OPENS.SITE,
+        url: KIRAKIRA_RUBY_URL,
+    }),
+    defineAnnouncement({
+        id: 'standard-assignments',
+        kind: ANNOUNCEMENT_KINDS.WORKSHEET,
+        label: ANNOUNCEMENT_LABELS.MATERIAL,
+        opens: ANNOUNCEMENT_OPENS.SITE,
+        url: ASSIGNMENTS_URL,
+    }),
 ]);

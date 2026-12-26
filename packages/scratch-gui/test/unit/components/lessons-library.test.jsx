@@ -877,32 +877,32 @@ describe('LessonsLibrary: the announcements at the bottom (#3386)', () => {
         expect(link).toHaveTextContent('Kirakira Ruby Programming');
     });
 
-    test('shows the image when there is one, the icon otherwise, and who it is from', () => {
+    test('shows the image when there is one, the icon otherwise', () => {
         const announcements = [
             {
                 id: 'with-image',
-                kind: 'message',
-                url: null,
+                kind: 'worksheet',
+                label: 'intro',
+                opens: 'site',
+                url: 'https://example.com/',
                 image: 'https://example.com/logo.png',
                 title: { id: 'x.title', defaultMessage: 'Company' },
                 note: { id: 'x.note', defaultMessage: 'Hello!' },
-                from: { id: 'x.from', defaultMessage: 'From the staff' },
             },
             {
                 id: 'no-image',
                 kind: 'book',
-                url: null,
+                label: 'author-book',
+                opens: 'site',
+                url: 'https://example.com/',
                 image: null,
                 title: { id: 'y.title', defaultMessage: 'Book' },
                 note: { id: 'y.note', defaultMessage: 'Read it' },
-                from: null,
             },
         ];
         const { getAllByTestId } = renderLibrary({ announcements });
         const [withImage, noImage] = getAllByTestId('lessons-library-announcement');
         expect(withImage.querySelector('img')).toHaveAttribute('src', 'https://example.com/logo.png');
-        expect(withImage).toHaveTextContent('From the staff');
-        expect(withImage.querySelector('a')).toBeNull();
         expect(noImage.querySelector('img')).toBeNull();
         expect(noImage.querySelector('[data-testid="lessons-library-announcement-icon"]')).toHaveTextContent('📖');
     });

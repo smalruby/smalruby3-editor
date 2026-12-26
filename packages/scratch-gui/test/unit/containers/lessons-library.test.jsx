@@ -5,7 +5,10 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import ConnectedLessonsLibrary, { LessonsLibrary } from '../../../src/containers/lessons-library.jsx';
+import ConnectedLessonsLibrary, {
+    LessonsLibrary,
+    mapStateToProps,
+} from '../../../src/containers/lessons-library.jsx';
 import { normalizeAssignmentLesson } from '../../../src/lib/lessons/assignment-progress';
 import { emptyProgress } from '../../../src/lib/lessons/lesson-progress';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../../../src/reducers/lesson-mode';
@@ -94,6 +97,17 @@ describe('LessonsLibrary container', () => {
         fireEvent.click(getByTestId(`lessons-library-challenge-${CHALLENGE_ID}`));
         expect(store.getActions()).toContainEqual(startChallenge(CHALLENGE_ID));
         expect(store.getActions()).toContainEqual(closeLessonsLibrary());
+    });
+
+    // お知らせの出す相手（#5150）: 生徒としてクラスに参加しているときだけ「参加中」
+    test.each([
+        [{ role: 'student', sessionToken: 'token' }, true],
+        [{ role: 'teacher', sessionToken: 'token' }, false],
+        [{ role: null, sessionToken: null }, false],
+    ])('connected: tells whether the student is in a class (%j)', (classroom, expected) => {
+        const state = buildStore({ visible: false }).getState();
+        const store = configureStore()({ ...state, scratchGui: { ...state.scratchGui, classroom } });
+        expect(mapStateToProps(store.getState()).inClass).toBe(expected);
     });
 
     test('with a focus, shows the lesson of that challenge and marks the next one', () => {

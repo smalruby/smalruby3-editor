@@ -721,15 +721,24 @@ const selectRubyteeAvailable = (state) => {
 };
 
 /**
+ * Whether the user has joined a class as a student.
+ * @param {object} state - root redux state
+ * @returns {boolean} true while joined as a student
+ */
+const selectIsStudentInClass = (state) => {
+    const classroom = state.scratchGui.classroom;
+    return Boolean(classroom && classroom.role === 'student' && classroom.sessionToken);
+};
+
+/**
  * The lesson of the assignment the student has joined (#1599); null when not
  * joined as a student or the assignment has no lesson.
  * @param {object} state - root redux state
  * @returns {?object} normalized lesson setting (lib/lessons/assignment-progress.js)
  */
 const selectStudentLesson = (state) => {
-    const classroom = state.scratchGui.classroom;
-    if (!classroom || classroom.role !== 'student' || !classroom.sessionToken) return null;
-    return classroom.studentLesson || null;
+    if (!selectIsStudentInClass(state)) return null;
+    return state.scratchGui.classroom.studentLesson || null;
 };
 
 export default reducer;
@@ -777,6 +786,7 @@ export {
     setSubmitReminderVisible,
     dismissSubmitReminder,
     selectRubyteeAvailable,
+    selectIsStudentInClass,
     selectStudentLesson,
     STORAGE_KEY as CLASSROOM_SESSION_STORAGE_KEY,
     SET_SESSION as CLASSROOM_SET_SESSION,
