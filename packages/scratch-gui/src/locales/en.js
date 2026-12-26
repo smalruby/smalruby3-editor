@@ -705,6 +705,10 @@ export default {
     'gui.classroom.classList.settings': 'Settings',
     'gui.classroom.classSettings.coTeachersLabel': 'Co-teachers (class-wide)',
     'gui.classroom.classSettings.coTeacherPlaceholder': 'Co-teacher email',
+    'gui.classroom.classSettings.coTeacherHint':
+        'A teacher with a Microsoft account can join as a co-teacher only when the account has an email address.',
+    'gui.classroom.classList.noEmail':
+        "We cannot confirm an email address from your Microsoft account, so you cannot join other teachers' classes as a co-teacher. You can still use your own classes.",
     'gui.classroom.classSettings.addCoTeacher': 'Add',
     'gui.classroom.classSettings.archive': 'Archive',
     'gui.classroom.classSettings.unarchive': 'Unarchive',
