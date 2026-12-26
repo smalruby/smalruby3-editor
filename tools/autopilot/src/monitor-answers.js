@@ -19,12 +19,14 @@ const { StringDecoder } = require('string_decoder');
 const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
-    planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
+    planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL, isTaskItem,
     normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
     normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage, assistToQuestions,
 } = require('./phases');
 const { recheckChoice, planRecheckPark } = require('./recheck');
+
+const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -328,6 +330,8 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
  */
 async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
     const { cfg, state, log } = ctx;
+    // タスクは人間のコメントと人間のゴーサインでだけ動く。ここで答えると、どちらも Bot の名義になる（#5042）
+    if (isTaskItem(boardItem(state, issue))) return { status: 409, body: { error: TASK_GATE_ERROR, issue } };
     if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue, notNow: true } };
     // 「Icebox に置き、N 日後に確かめ直す」を選んだ（#4299）。Status を書くので Project の項目が要る。
     // 分からなければ何も書かずに断る（答えのコメントだけ書いて 🙋 を外すと、ふつうの答えとして worker が動き出す）
@@ -392,6 +396,7 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
     const { cfg, state } = ctx;
     const io = { ...defaultIo(), ...deps };
     const intents = opts.intents || [];
+    if (isTaskItem(boardItem(state, issue))) return { ok: false, error: TASK_GATE_ERROR };
     try {
         const token = await io.botToken();
         const readToken = await io.readToken();

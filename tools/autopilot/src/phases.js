@@ -1350,6 +1350,18 @@ function isTrustedAuthor(user, permissions) {
 }
 
 /**
+ * 書きこみの権限がある**人間**か（純粋関数・#5042）。autopilot の Bot も入れない。
+ * タスク（Kind=Task）は予定どおりに勝手に動くので、コンテナが乗っ取られて Bot の名義で Issue を書かれても
+ * 動かないように、人間の名義だけを信じる。
+ * @param {object|null} user { login, type | __typename }
+ * @param {object|Map} permissions login → 権限
+ * @returns {boolean}
+ */
+function isTrustedHuman(user, permissions) {
+    return !isAppUser(user) && isTrustedAuthor(user, permissions);
+}
+
+/**
  * 目印を信じてよいコメントか（純粋関数・#2900）。autopilot の Bot が書いたものだけ（ほかの bot・外部の人が目印を写しても
  * 信じない）。書いた人の欄が無い形（`user` が undefined・null）も信じない（信用しない側に倒す）。daemon の
  * listIssueComments も worker が REST で読んだコメントも `user` を持つ。目印を読む関数（対応済みの印・review のまとめ・
@@ -1497,21 +1509,52 @@ function issueTrustLogins(authorship) {
  * @param {{author:(object|null), edits:Array<{at:number, editor:(object|null)}>}|null} authorship
  *   {@link normalizeIssueAuthorship} の戻り。読めなかったときは null
  * @param {Object<string,(string|null)>|Map<string,(string|null)>} permissions login → リポジトリの権限
+ * @param {{humanOnly?: boolean}} [opts] humanOnly は、autopilot の Bot も信用しない（タスクの Issue・#5042）。止める理由に author・editor も返す
  * @returns {{action:'ok'}|{action:'unavailable'}|{action:'block', reason:('author'|'edit'), login:(string|null), known:boolean}}
  *   `known` は権限が分かった（問い合わせに成功した）か。分からないときも信用しない
  */
-function issueTrustPlan(authorship, permissions) {
+function issueTrustPlan(authorship, permissions, opts = {}) {
     if (!authorship) return { action: 'unavailable' };
+    const trusted = opts.humanOnly ? isTrustedHuman : isTrustedAuthor;
     const verdict = (user, reason) => {
-        if (isTrustedAuthor(user, permissions)) return null;
+        if (trusted(user, permissions)) return null;
         const login = (user && user.login) || null;
-        return { action: 'block', reason, login, known: login ? permissionOf(permissions, login) !== null : false };
+        const plan = { action: 'block', reason, login, known: login ? permissionOf(permissions, login) !== null : false };
+        if (!opts.humanOnly) return plan;
+        const edit = latestBodyEdit(authorship);
+        const editor = edit ? edit.editor : authorship.author;
+        return { ...plan, humanOnly: true, app: isAppUser(user), author: (authorship.author && authorship.author.login) || null, editor: (editor && editor.login) || null };
     };
     const byAuthor = verdict(authorship.author, 'author');
     if (byAuthor) return byAuthor;
     const last = latestBodyEdit(authorship);
     const byEdit = last ? verdict(last.editor, 'edit') : null;
     return byEdit || { action: 'ok' };
+}
+
+/** login を Issue の文に入れる形にする。Markdown・メンションを混ぜさせない */
+function loginLabel(login) {
+    const raw = String(login || '');
+    return /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない）';
+}
+
+/** タスクの Issue を止めた説明（{@link untrustedIssueBody} の `humanOnly` の分・#5042） */
+function untrustedTaskBody(plan) {
+    const unknown = !plan.app && !plan.known
+        ? ['', '（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、🙋 を外すと確かめ直します。）'] : [];
+    return [
+        UNTRUSTED_ISSUE_MARKER,
+        '🗓 autopilot: このタスクは動かさず **Blocked** にしました。タスク（Kind=Task）は、書きこみの権限がある**人間**が Issue を作り、'
+            + 'いまの本文も人間が書いたときだけ動かします。autopilot の Bot のものも動かしません（乗っ取られたときに、勝手にタスクを増やされないため）。',
+        '',
+        `- 作った人: ${loginLabel(plan.author)}${plan.reason === 'author' ? ' ← 足りない' : ''}`,
+        `- 本文を最後に書いた人: ${loginLabel(plan.editor)}${plan.reason === 'edit' ? ' ← 足りない' : ''}`,
+        ...unknown,
+        '',
+        plan.reason === 'author'
+            ? '**人間の対応**: 中身を確かめ、要るタスクなら、人間の名義で新しい Issue に作り直してください。この Issue は閉じてください。'
+            : '**人間の対応**: 本文を読み、このままでよければ、人間が本文を少しでも編集して保存してから 🙋 を外してください（最後に書いた人が人間になります）。',
+    ].join('\n');
 }
 
 /**
@@ -1521,6 +1564,7 @@ function issueTrustPlan(authorship, permissions) {
  * @returns {string}
  */
 function untrustedIssueBody(plan) {
+    if (plan && plan.humanOnly) return untrustedTaskBody(plan);
     const raw = String((plan && plan.login) || '');
     const who = /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない書き手）';
     // 権限を確かめられなかった（問い合わせの失敗）ときは「権限が無い」と言い切らない
@@ -5810,6 +5854,43 @@ function normalizeHitlUnlabels(node, permissions) {
     return out;
 }
 
+/**
+ * 🙋 の付け外しの記録を、外した人が信じてよい人間かまで読む（純粋関数・#5042）。古い順。
+ * @param {object|null} node timelineItems を持つ Issue
+ * @param {object|Map} permissions login → 権限
+ * @returns {Array<{at:number, removed:boolean, login:(string|null), human:boolean, known:boolean}>}
+ *   known は、だれがしたか・その人の権限が分かっているか（App と、書いた人の無いものは分かっている扱い）
+ */
+function normalizeHitlEvents(node, permissions) {
+    const out = [];
+    for (const n of (node && node.timelineItems && node.timelineItems.nodes) || []) {
+        if (!n || !['LabeledEvent', 'UnlabeledEvent'].includes(n.__typename) || !n.label || n.label.name !== HITL_LABEL) continue;
+        const login = (n.actor && n.actor.login) || null;
+        out.push({
+            at: toMs(n.createdAt), removed: n.__typename === 'UnlabeledEvent', login, human: isTrustedHuman(n.actor, permissions),
+            known: !login || isAppUser(n.actor) || permissionOf(permissions, login) !== null,
+        });
+    }
+    return out;
+}
+
+/**
+ * 🙋 が外れていることを、人間のゴーサインとみなしてよいか（純粋関数・#5042）。見るのは最後の付け外しだけ:
+ * 人間が外したあとに Bot が付けて外し直したものも、最後が Bot なので通さない。
+ *  - `ok`: 書きこみの権限がある人間が外した
+ *  - `block`: Bot・権限の無い人が外した、または外した記録が無い
+ *  - `unavailable`: 外した記録がまだ一覧に出ない・権限を引けなかった（次の tick で見直す）
+ * @param {ReturnType<typeof normalizeHitlEvents>} events
+ * @returns {{action: ('ok'|'block'|'unavailable'), login?: (string|null)}}
+ */
+function hitlReleasePlan(events) {
+    const last = (events || [])[(events || []).length - 1];
+    if (!last) return { action: 'block', login: null };
+    if (last.removed && last.human) return { action: 'ok' };
+    if (!last.removed || !last.known) return { action: 'unavailable' };
+    return { action: 'block', login: last.login };
+}
+
 /** 人間が答えたと見るレビューの状態（下書き PENDING と DISMISSED は答えにしない・#2719） */
 const ANSWER_REVIEW_STATES = new Set(['CHANGES_REQUESTED', 'COMMENTED', 'APPROVED']);
 
@@ -5907,7 +5988,7 @@ function planDelegate(item, opts = {}) {
 const DELEGATE_REFUSAL_MESSAGES = {
     'unknown-item': 'Project に無い Issue です。モニターを更新してから、もう一度押してください',
     'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
-    task: 'タスク（Kind=Task）の Issue は、「AI に任せる」では進みません。予定が来て聞かれたら、「🗓 タスク」の「実行してよい」を押すか、GitHub で 🙋 を外すと AI が行います',
+    task: 'タスク（Kind=Task）の Issue は、「AI に任せる」では進みません。人間が GitHub で 🙋 を外すと、予定どおりに AI が行います',
     running: 'AI が作業中です。終わってから、もう一度押してください',
     'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
@@ -6122,6 +6203,10 @@ module.exports = {
     normalizeIssueAuthorship,
     issueTrustLogins,
     issueTrustPlan,
+    isTrustedHuman,
+    loginLabel,
+    normalizeHitlEvents,
+    hitlReleasePlan,
     untrustedIssueBody,
     hasUntrustedIssueComment,
     monitorInstructionText,
