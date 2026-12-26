@@ -289,6 +289,20 @@ describe('KoshienPracticeGame', () => {
         );
     });
 
+    test('shows the player as stopped by an error after the AI was halted', () => {
+        renderWithIntl(<KoshienPracticeGame snapshot={{ ...fakeSnapshot(), stopped: true, halted: true }} />);
+        expect(screen.getByTestId('koshien-practice-game-me')).toHaveTextContent('stopped by an error');
+        expect(screen.getByTestId('koshien-practice-game-me')).not.toHaveTextContent('playing');
+        // Only the user's AI was stopped; the rival keeps its own status.
+        expect(screen.getByTestId('koshien-practice-game-rival')).toHaveTextContent('playing');
+    });
+
+    test('a halted AI that already reached the goal keeps its status', () => {
+        const snapshot = fakeSnapshot({ pawns: [pawn({ status: 'completed' })] });
+        renderWithIntl(<KoshienPracticeGame snapshot={{ ...snapshot, stopped: true, halted: true }} />);
+        expect(screen.getByTestId('koshien-practice-game-me')).toHaveTextContent('GOAL!');
+    });
+
     test('after the stop button: the board, the turn and the journal stay, and it says stopped (#4042)', () => {
         renderWithIntl(<KoshienPracticeGame snapshot={{ ...fakeSnapshot(), stopped: true }} />, ja, 'ja');
         expect(screen.getByTestId('koshien-practice-game-canvas')).toBeInTheDocument();
@@ -538,6 +552,156 @@ describe('KoshienPracticeGame', () => {
         } finally {
             global.ResizeObserver = saved;
         }
+    });
+
+    // the AI stopped by an error: the log is lower than the error, so its last line hid how the error starts
+    describe('when the AI was stopped by an error (#5139)', () => {
+        const LINE = 20;
+        const errorLines = [
+            { turn: 3, kind: 'error', text: 'A text and a number cannot be added. Use to_s.' },
+            { turn: 3, kind: 'event', text: 'Stopped the AI because of an error' },
+        ];
+        const notice = { turn: 3, kind: 'event', text: 'The commands are not accepted' };
+        const actions = Array.from({ length: 5 }, (_, i) => ({ turn: 2, kind: 'action', text: `action ${i}` }));
+        const running = withJournal(fakeSnapshot(), actions);
+        const haltedWith = (journal) => ({ ...withJournal(fakeSnapshot(), journal), stopped: true, halted: true });
+        const halted = haltedWith([...actions, ...errorLines]);
+        // where the error starts: after the 5 actions
+        const ERROR_TOP = 5 * LINE;
+
+        let savedObserver;
+        let observers;
+        let height;
+        let top;
+
+        // jsdom lays out nothing: a log of 60px, the error is 80px high and the other lines 20px
+        const layOut = () => {
+            const journal = screen.getByTestId('koshien-practice-game-journal');
+            const heightOf = (el) => (el.textContent.includes('cannot be added') ? 4 * LINE : LINE);
+            const topOf = (el) =>
+                Array.from(journal.children)
+                    .slice(0, Array.from(journal.children).indexOf(el))
+                    .reduce((sum, child) => sum + heightOf(child), 0);
+            const scrollHeight = () => Array.from(journal.children).reduce((sum, child) => sum + heightOf(child), 0);
+            const clamp = (value) => Math.max(0, Math.min(value, scrollHeight() - height));
+            Object.defineProperty(journal, 'clientHeight', { configurable: true, get: () => height });
+            Object.defineProperty(journal, 'scrollHeight', { configurable: true, get: scrollHeight });
+            Object.defineProperty(journal, 'scrollTop', {
+                configurable: true,
+                get: () => {
+                    top = clamp(top);
+                    return top;
+                },
+                set: (value) => {
+                    top = clamp(value);
+                },
+            });
+            jest.spyOn(window.HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                return { top: this.parentElement === journal ? 300 + topOf(this) - journal.scrollTop : 300 };
+            });
+            return journal;
+        };
+        const resizeTo = (journal, next) => {
+            height = next;
+            // the browser tells a scroll it did itself (the log got higher), before the resize or after it
+            fireEvent.scroll(journal);
+            act(() => {
+                observers.filter((o) => o.targets.includes(journal)).forEach((o) => o.callback([]));
+            });
+            fireEvent.scroll(journal);
+        };
+        const scrollByHand = (journal, value) => {
+            journal.scrollTop = value;
+            fireEvent.scroll(journal);
+        };
+        const start = () => {
+            const view = render(gameTree(running));
+            const journal = layOut();
+            resizeTo(journal, 60);
+            return { ...view, journal };
+        };
+
+        beforeEach(() => {
+            observers = [];
+            height = 60;
+            top = 0;
+            savedObserver = global.ResizeObserver;
+            global.ResizeObserver = class {
+                constructor(callback) {
+                    this.callback = callback;
+                    this.targets = [];
+                    observers.push(this);
+                }
+                observe(el) {
+                    this.targets.push(el);
+                }
+                disconnect() {
+                    this.targets = [];
+                }
+            };
+        });
+        afterEach(() => {
+            global.ResizeObserver = savedObserver;
+            jest.restoreAllMocks();
+        });
+
+        test('the error starts at the top of the log', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(halted));
+            expect(journal.scrollTop).toBe(ERROR_TOP);
+        });
+
+        test('the error starts at the top when the hidden log is shown again', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(halted));
+            resizeTo(journal, 0);
+            journal.scrollTop = 0;
+            resizeTo(journal, 60);
+            expect(journal.scrollTop).toBe(ERROR_TOP);
+        });
+
+        test('the error is back at the top after the log was widened and narrowed', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(halted));
+            // the whole journal (200) fits: the browser scrolls to the top
+            resizeTo(journal, 300);
+            expect(journal.scrollTop).toBe(0);
+            resizeTo(journal, 60);
+            expect(journal.scrollTop).toBe(ERROR_TOP);
+        });
+
+        test('the reader is not pulled back after scrolling', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(halted));
+            scrollByHand(journal, 30);
+            rerender(gameTree({ ...halted }));
+            expect(journal.scrollTop).toBe(30);
+            resizeTo(journal, 70);
+            expect(journal.scrollTop).toBe(30);
+        });
+
+        test('a line added later (the commands are not accepted) is shown', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(halted));
+            rerender(gameTree(haltedWith([...halted.journal, notice])));
+            expect(journal.scrollTop).toBe(journal.scrollHeight - 60);
+        });
+
+        test('the next game follows its newest line, and its error is shown from the start again', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(halted));
+            rerender(gameTree(running));
+            expect(journal.scrollTop).toBe(journal.scrollHeight - 60);
+            // the same error in the next game: the VM writes new entries
+            rerender(gameTree(haltedWith([...actions, ...errorLines.map((entry) => ({ ...entry }))])));
+            expect(journal.scrollTop).toBe(ERROR_TOP);
+        });
+
+        test('an error line that did not stop the AI does not hold the log', () => {
+            const { journal, rerender } = start();
+            rerender(gameTree(withJournal(fakeSnapshot(), [...actions, ...errorLines])));
+            expect(journal.scrollTop).toBe(journal.scrollHeight - 60);
+        });
     });
 });
 
