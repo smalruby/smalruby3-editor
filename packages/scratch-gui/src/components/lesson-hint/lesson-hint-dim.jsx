@@ -9,8 +9,8 @@ const MASK_ID = 'lesson-hint-dim-mask';
 // 穴の角の丸み（px。輪の `$radius-hint-press` と同じ）
 const HOLE_RADIUS = 6;
 
-const LessonHintDim = ({ look, padding, press = null }) => {
-    const boxes = (press ? [press, ...look] : look).map((r) => ({
+const LessonHintDim = ({ look, padding, press = [] }) => {
+    const boxes = [...press, ...look].map((r) => ({
         x: r.left - padding,
         y: r.top - padding,
         width: r.right - r.left + padding * 2,
@@ -29,13 +29,14 @@ const LessonHintDim = ({ look, padding, press = null }) => {
                 </mask>
                 <rect className={styles.dimFill} width="100%" height="100%" mask={`url(#${MASK_ID})`} />
             </svg>
-            {press ? (
+            {boxes.slice(0, press.length).map(({ x, y, width, height }, i) => (
                 <div
+                    key={i}
                     className={styles.pressRing}
                     data-testid="lesson-hint-press-ring"
-                    style={{ left: boxes[0].x, top: boxes[0].y, width: boxes[0].width, height: boxes[0].height }}
+                    style={{ left: x, top: y, width, height }}
                 />
-            ) : null}
+            ))}
         </>
     );
 };
@@ -52,8 +53,8 @@ LessonHintDim.propTypes = {
     look: PropTypes.arrayOf(rectShape).isRequired,
     // 場所のまわりに空ける幅（px）
     padding: PropTypes.number.isRequired,
-    // 押す場所（キーボードのように画面に無いものは null）
-    press: rectShape,
+    // 押す場所（キーボードのように画面に無いものは入れない）
+    press: PropTypes.arrayOf(rectShape),
 };
 
 export default LessonHintDim;

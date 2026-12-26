@@ -244,8 +244,10 @@ export const defineChallenge = (def) =>
         // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、
         // advanceOn = できたら自分で次のページへ進む操作（`autoAdvanceHints` のレッスンだけ・hint-advance.js）
-        // noPalette = パレットを使わないページ（入れてあるスクリプトを読む・直すだけ）。スクリプトエリアを指す吹き出しを、
-        // ステージをふさがないようパレットの上に出してよい（hint-targets.js の findHintClearance）
+        // alsoTarget = 同じページでもう 1 つ押す場所（スプライトをえらんでから、パレットのブロックを置くページ。吹き出しを
+        // どちらも隠さない所に置く・hint-targets.js の hintGroup）、
+        // noPalette = パレットを使わないページ（入れてあるスクリプトを読む・直すだけ）。スマホで、スクリプトエリアを指す
+        // 吹き出しをパレットの上に出してよい（hint-targets.js の findHintClearance）
         steps: (def.steps || []).map((step) => ({
             title: null,
             target: null,
@@ -254,6 +256,7 @@ export const defineChallenge = (def) =>
             ruby: null,
             spotlight: false,
             advanceOn: null,
+            alsoTarget: null,
             noPalette: false,
             ...step,
         })),
@@ -1375,6 +1378,7 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: {
                         ja: 'when_clicked do\n  broadcast("あいさつ")\nend\n',
                         'ja-Hira': 'when_clicked do\n  broadcast("あいさつ")\nend\n',
@@ -2206,6 +2210,7 @@ const chatLesson3 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL3Code((w) => `when_flag_clicked do\n  ask("${w.ask}")\n  ${w.v} = answer\nend\n`),
                 },
                 {
@@ -2214,6 +2219,7 @@ const chatLesson3 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.message}") do\n  say(${w.v}, 3)\nend\n`),
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
@@ -2283,10 +2289,12 @@ const chatLesson3 = defineLesson({
                 { target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL3Code((w) => `when_key_pressed("space") do\n  broadcast("${w.wave}")\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.wave}") do\n  say("${w.hi}", 2)\nend\n`),
                 },
                 { target: HINT_TARGETS.KEYBOARD },
@@ -2357,7 +2365,7 @@ const chatLesson3 = defineLesson({
             steps: withDiagramFirst('chat-l3-mesh-variable', [
                 connectStep(),
                 roleStep(),
-                { target: HINT_TARGETS.PALETTE },
+                { target: HINT_TARGETS.PALETTE, alsoTarget: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_key_pressed("1") do\n  ${w.myMood} = "${w.happy}"\nend\n`),
@@ -2369,6 +2377,7 @@ const chatLesson3 = defineLesson({
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code(
                         (w) => `when_clicked do\n  say(mesh.sensor_value("${w.partnerMood}"), 2)\nend\n`,
                     ),
@@ -2613,6 +2622,7 @@ const chatLesson4 = defineLesson({
             steps: withDiagramFirst('chat-l4-send-once', [
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL4Code((w) => `when_flag_clicked do\n  ask("${w.ask}")\n  ${w.v} = answer\nend\n`),
                 },
                 {
@@ -2783,6 +2793,7 @@ const chatLesson4 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL4Code(
                         (w) =>
                             `when_flag_clicked do\n  ask("${w.askName}")\n  ${w.nv} = answer\n  ask("${w.ask}")\nend\n`,
@@ -2880,8 +2891,8 @@ const chatLesson4 = defineLesson({
             },
             steps: withDiagramFirst('chat-l4-dm', [
                 connectStep('group'),
-                { target: HINT_TARGETS.CODE_AREA, blocks: chatL4Dm },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL4DmReceive },
+                { target: HINT_TARGETS.CODE_AREA, alsoTarget: HINT_TARGETS.SPRITE_LIST, blocks: chatL4Dm },
+                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL4DmReceive },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -3122,6 +3133,7 @@ const chatLesson5 = defineLesson({
                 roleStep(),
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code(
                         (w) =>
                             `when_receive("${w.partnerMessage}") do\n  say(mesh.sensor_value("${w.partnerMessage}"))\n` +
@@ -3132,7 +3144,7 @@ const chatLesson5 = defineLesson({
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code((w) => `when_clicked do\n  broadcast("${w.myRead}")\nend\n`),
                 },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5ReadSay },
+                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL5ReadSay },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 // 送る側（シマラビ）のプログラムは 4-3 の答えのまま
                 { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
@@ -3197,6 +3209,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5NgStage },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code(
                         (w) => `if ${w.ng}.include?(answer)\n  say("${w.cannotSend}", 2)\nelse\nend\n`,
                     ),
@@ -3259,6 +3272,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code((w) => `when_receive("${w.partnerMessage}") do\nend\n`),
                 },
                 {
@@ -3317,6 +3331,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code((w) => `when_flag_clicked do\n  ask("${w.askPassword}")\nend\n`),
                 },
                 {
@@ -3392,8 +3407,8 @@ const chatLesson5 = defineLesson({
                 // 最初から入っている 4-3 の答え（シマラビが聞いて送り、シマネコが相手のメッセージを言う）。2 つの
                 // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
                 { target: HINT_TARGETS.SPRITE_LIST },
-                { target: HINT_TARGETS.PALETTE, blocks: chatL5StampSend },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5StampReceive },
+                { target: HINT_TARGETS.PALETTE, alsoTarget: HINT_TARGETS.SPRITE_LIST, blocks: chatL5StampSend },
+                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL5StampReceive },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
             ]),

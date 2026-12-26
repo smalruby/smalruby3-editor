@@ -85,11 +85,13 @@ describe('Smalruby Lessons: hint balloon', () => {
         await clickByTestId(driver, 'lesson-hint-next');
         expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('palette');
-        expect(await countByTestId(driver, 'lesson-hint-spotlight')).toBe(1);
+        // 押す場所（パレット）に輪が付き、見る場所（スクリプトエリア）と吹き出しも明るく残る
+        expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(1);
+        expect(await countByTestId(driver, 'lesson-hint-press-ring')).toBe(1);
         await waitForHintBlocks(driver);
         expect(await hintBlockText(driver)).toContain('when this sprite clicked');
-        const side = await attrByTestId(driver, 'lesson-hint', 'data-side');
-        expect(['right', 'bottom', 'inside']).toContain(side);
+        // パレットのグループの置き場所（画面の右下）
+        expect(await attrByTestId(driver, 'lesson-hint', 'data-side')).toBe('right-bottom');
 
         // ヒント 3: 「言う」ブロック（CI の en では、en の課題の文言どおり "Hello!" と言う）
         await clickByTestId(driver, 'lesson-hint-next');
@@ -163,7 +165,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 7');
         await clickByTestId(driver, 'lesson-hint-next');
         expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
-        expect(await countByTestId(driver, 'lesson-hint-spotlight')).toBe(0);
+        expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(0);
         await waitForHintBlocks(driver);
 
         // 「－」で小さくする（閉じない）。課題バーの近くに、いまのページの番号の札が残る（#2131）

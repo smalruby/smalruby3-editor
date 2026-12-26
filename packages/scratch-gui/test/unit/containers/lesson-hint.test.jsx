@@ -7,7 +7,7 @@ import { LessonHint } from '../../../src/containers/lesson-hint.jsx';
 import analytics from '../../../src/lib/analytics';
 import { challengeCodeFor, defineChallenge, findChallenge, localizeCode } from '../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../src/lib/lessons/hint-blocks';
-import { computeHintAsidePlacement, findHintClearance } from '../../../src/lib/lessons/hint-targets';
+import { findHintClearance } from '../../../src/lib/lessons/hint-targets';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
@@ -19,7 +19,6 @@ jest.mock('../../../src/lib/lessons/hint-targets', () => {
     const actual = jest.requireActual('../../../src/lib/lessons/hint-targets');
     return {
         ...actual,
-        computeHintAsidePlacement: jest.fn(actual.computeHintAsidePlacement),
         findHintClearance: jest.fn(actual.findHintClearance),
     };
 });
@@ -88,14 +87,15 @@ const renderContainer = (props, locale = 'en') =>
 
 const flush = () => act(() => Promise.resolve());
 
-test.each([
-    ['the first page goes', 0, true],
-    ['the other pages do not go', 1, false],
-])('when the balloon hides the script to change, %s to the side of the stage (#4942)', async (name, index, asked) => {
-    computeHintAsidePlacement.mockClear();
-    renderContainer({ ...baseProps(), aside: true, hint: hintFor(index) });
+test('a page to choose a sprite and use the palette is told so (#5085)', async () => {
+    const current = findChallenge('blocks-l1-broadcast');
+    const { getByTestId } = renderContainer({
+        ...baseProps(),
+        current,
+        hint: hintFor(1, { step: current.challenge.steps[1] }),
+    });
     await flush();
-    expect(computeHintAsidePlacement.mock.calls.length > 0).toBe(asked);
+    expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
 });
 
 // 図を読むページは、パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではない
@@ -116,7 +116,17 @@ describe('a page to read the diagram points at the stage but is not a page to ru
     });
 });
 
+// スマホ（サイドレールがある画面）だけが見る印
 describe('the mark of a hint page that does not use the palette (#4896)', () => {
+    let rail;
+    beforeEach(() => {
+        rail = document.createElement('div');
+        rail.dataset.testid = 'mobile-side-rail';
+        rail.getBoundingClientRect = () => ({ left: 0, top: 0, right: 60, bottom: 390, width: 60, height: 390 });
+        document.body.appendChild(rail);
+    });
+    afterEach(() => rail.remove());
+
     test.each([
         ['with the mark', 0, true],
         ['without the mark', 1, false],
