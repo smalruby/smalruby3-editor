@@ -72,6 +72,14 @@ const isTabSelected = (d, testId) =>
 const waitForTabSelected = (d, testId) =>
     d.wait(() => isTabSelected(d, testId), 10000, `Tab ${testId} was not selected`);
 
+const waitForCodeTabSelected = (d) =>
+    d.wait(
+        () =>
+            d.executeScript(`return document.querySelector('[role="tab"]').getAttribute('aria-selected') === 'true'`),
+        10000,
+        'The Code tab was not selected',
+    );
+
 const existsByTestId = (d, testId) =>
     d.executeScript(`return document.querySelector('[data-testid="${testId}"]') !== null`);
 
@@ -578,6 +586,36 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(String(await variableValue('終わり'))).not.toBe('1');
     });
 
+    // The "forever" block is `1 == 1 の間繰り返す` (Issue #4982).
+    test('"forever" of the Ruby tab opens in the Japanese tab, runs there and stops', async () => {
+        const counter = () =>
+            driver.executeScript(
+                'const variables = window.smalruby.vm.runtime.targets.flatMap((t) => Object.values(t.variables));' +
+                    "const variable = variables.find((v) => v.name === '数');" +
+                    'return variable ? Number(variable.value) : 0;',
+            );
+        const runningThreads = () => driver.executeScript('return window.smalruby.vm.runtime.threads.length;');
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@数 = 0\nloop do\n  @数 += 1\nend\n');
+        await waitForEditorValue(driver, 'loop do');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await waitForEditorValue(driver, '1 == 1 の間繰り返す:');
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(async () => (await counter()) > 1, 10000, 'The endless loop did not start');
+        const opcodes = await driver.executeScript(
+            'return Object.values(window.smalruby.vm.editingTarget.blocks._blocks).map((b) => b.opcode);',
+        );
+        expect(opcodes).toContain('control_forever');
+        await clickXpath('//img[contains(@class, "stop-all_stop-all")]');
+        await driver.wait(async () => (await runningThreads()) === 0, 10000, 'The endless loop did not stop');
+        const stopped = await counter();
+        // A fixed wait on purpose, as in the test above: the loop must not go on.
+        await driver.sleep(500);
+        expect(await counter()).toBe(stopped);
+    });
+
     test('invalid code blocks DNCL switch and shows errors', async () => {
         await loadInRubyMode(driver);
         await fillInRubyProgram('move(10)\n');
@@ -625,6 +663,64 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         );
 
         await waitForTabSelected(driver, 'gui-tab-ruby');
+    });
+
+    // Issue #5078: `$点` made a variable of the stage on the Code tab, so `@点` has no blocks. The reason
+    // is told on its line (not "not supported in the Japanese tab"), and following it opens the tab.
+    test.each([
+        ['a variable', '$点 = 1', '@点 = 1', '点'],
+        ['a list', '$点 = [1]', '@点 = [1]', '点'],
+        [
+            'a list of koshien',
+            'koshien.calc_route(result: $最短経路)\nkoshien.move_to($最短経路[1])',
+            'koshien.calc_route(result: @最短経路)\nkoshien.move_to(@最短経路[1])',
+            '最短経路',
+        ],
+    ])('%s left on the stage is told by its scope (#5078)', async (_name, before, after, name) => {
+        // Emptying a list is a block the Japanese does not have: the tab must not be locked by it
+        await loadUri(`${uri}?rubyMode=ruby&locale=ja&tab=ruby&japanese_tab_lock_minutes=0`);
+        await fillInRubyProgram(before);
+        await waitForEditorValue(driver, `$${name}`);
+        await clickCodeTab(driver);
+        await waitForCodeTabSelected(driver);
+        expect(
+            await driver.executeScript(
+                `return Object.values(window.smalruby.vm.runtime.getTargetForStage().variables)
+                    .some((variable) => variable.name === '${name}')`,
+            ),
+        ).toBe(true);
+
+        await clickRubyTab(driver);
+        await waitForTabSelected(driver, 'gui-tab-ruby');
+        // The Ruby made from the blocks ends with a newline
+        await waitForEditorValue(driver, `${before}\n`);
+        await fillInRubyProgram(`@a = 1\n${after}\n`);
+        await clickJapaneseTab(driver);
+        await driver.wait(async () => (await getErrors()).length > 0, 15000, 'The error did not appear');
+        await waitForTabSelected(driver, 'gui-tab-ruby');
+        const errors = await getErrors();
+        expect(errors.map(({ line, message }) => ({ line, message }))).toEqual([
+            {
+                line: 2,
+                message:
+                    `「@${name}」、変数のスコープは変更できません。\n` +
+                    '変数をいったん削除してから、正しいスコープで作り直してください。',
+            },
+        ]);
+        // The program is kept
+        expect(await driver.executeScript('return window.monacoEditor.getValue()')).toBe(`@a = 1\n${after}\n`);
+
+        // Deleting the variable of the stage, as the words tell, opens the Japanese tab
+        await driver.executeScript(`
+            const { vm } = window.smalruby;
+            const stage = vm.runtime.getTargetForStage();
+            const variable = Object.values(stage.variables).find(({ name }) => name === '${name}');
+            vm.editingTarget.blocks.deleteAllBlocks();
+            stage.deleteVariable(variable.id);
+        `);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);
     });
 
     // `@` / `$` typed in the Japanese mode are told while typing, at the character (issue #1674).
@@ -921,6 +1017,59 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             window.smalruby.vm.emitWorkspaceUpdate();
         `);
         await waitForTestIdPresence(driver, 'dncl-code-tab-problem', false);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);
+    });
+
+    // Issue #5078: a definition copied on the Code tab makes two functions of the same name, which have
+    // no blocks. The Code tab tells that reason, not "not supported in the Japanese tab".
+    test('two definitions of the same function are told by their name on the Code tab (#5078)', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('def self.foo\nend\n');
+        await waitForEditorValue(driver, 'def self.foo');
+        await clickCodeTab(driver);
+        await waitForCodeTabSelected(driver);
+        // The script area has to show the blocks before and after the copy, or its update undoes the copy
+        const waitForDefinitions = (count) =>
+            driver.wait(
+                () =>
+                    driver.executeScript(`
+                        const ids = Object.values(window.smalruby.vm.editingTarget.blocks._blocks)
+                            .filter((b) => b.opcode === 'procedures_definition').map((b) => b.id);
+                        return ids.length === ${count} && ids.every((id) =>
+                            [...document.querySelectorAll('.blocklyBlockCanvas [data-id]')]
+                                .some((e) => e.getAttribute('data-id') === id));
+                    `),
+                10000,
+                `${count} definitions were not shown`,
+            );
+        await waitForDefinitions(1);
+        await driver.executeScript(`
+            const { blocks } = window.smalruby.vm.editingTarget;
+            const all = Object.values(blocks._blocks);
+            const definition = all.find((b) => b.opcode === 'procedures_definition');
+            const prototype = all.find((b) => b.opcode === 'procedures_prototype');
+            const copy = (block, changes) => ({ ...JSON.parse(JSON.stringify(block)), ...changes });
+            const input = { name: 'custom_block', block: 'copy-prototype', shadow: 'copy-prototype' };
+            blocks.createBlock(copy(definition, { id: 'copy', y: 400, inputs: { custom_block: input } }));
+            blocks.createBlock(copy(prototype, { id: 'copy-prototype', parent: 'copy' }));
+            window.smalruby.vm.emitWorkspaceUpdate();
+        `);
+        await waitForDefinitions(2);
+
+        await clickJapaneseTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-code-tab-problem', true);
+        const detail = await driver.executeScript(
+            `return document.querySelector('[data-testid="dncl-code-tab-problem-detail"]').textContent`,
+        );
+        expect(detail).toBe('「foo」というブロック定義はすでに存在しています。\n別の名前を使ってください。');
+        await waitForCodeTabSelected(driver);
+
+        await driver.executeScript(`
+            window.smalruby.vm.editingTarget.blocks.deleteBlock('copy');
+            window.smalruby.vm.emitWorkspaceUpdate();
+        `);
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
         expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);

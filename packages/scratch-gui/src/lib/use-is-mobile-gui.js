@@ -3,11 +3,10 @@ import useDisplayMode from './use-display-mode.js';
 import useIsNarrowScreen from './use-is-narrow-screen.js';
 
 /**
- * スマホ用の画面 (<MobileGui>) を使うか。
- *
- * ユーザーが表示モードを明示指定している場合 (Issue #865) はそれを優先する:
- * `desktop` は常に PC 用、`mobile` は常にスマホ用、`auto` は viewport 判定。
- * @returns {boolean} スマホ用の画面なら true
+ * いまスマホの画面（<MobileGui>）を出しているかを返す hook。
+ * 表示モードを明示していればそれに従い（`desktop` は PC・`mobile` はスマホ）、`auto` は viewport で決める（Issue #865）。
+ * ResponsiveGui の出し分けと、画面に合わせて文を変える知らせ（#4387）が同じ判断を使う。
+ * @returns {boolean} スマホの画面なら true
  */
 const useIsMobileGui = () => {
     const isNarrow = useIsNarrowScreen();

@@ -115,6 +115,8 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |
 | `mobile-drawer-switch-to-desktop`          | button   | PC モードに切り替える (表示モードを desktop に固定, #865) |
 
+ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存すると、画面の上のアラートに知らせが出る（ドロワーの外・`src/lib/alerts/index.jsx`）。保存中は `google-drive-saving-alert`、保存が済むと `google-drive-saved-alert`（5 秒で消える）。
+
 クラスに参加中は、ドロワーのいちばん上に「提出する」(`classroom-menu-submit`・`data-placement="drawer"`) が出る（定義は [`docs/classroom/testing.md`](../classroom/testing.md) の「メニューバー」）。
 
 ### 3.3 MobileModeNotice (`mobile-mode-notice.jsx`)
@@ -161,7 +163,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | data-testid                  | 要素 | 役割                     |
 | ---------------------------- | ---- | ------------------------ |
 | `mobile-orientation-gate`    | div  | 縦持ち警告オーバーレイ   |
-| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（縦持ちのまま使う） |
+| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（そのタブのあいだ出さない） |
 
 ### 3.8 MobilePaintToolbarToggle (`mobile-paint-toolbar-toggle.jsx`)
 
@@ -345,7 +347,6 @@ ui-ux.md §4 「設計原則」に違反していないかをチェック:
 - [ ] **iPad portrait で横スクロールが出ない**: `document.documentElement.scrollWidth <= window.innerWidth`
 - [ ] **iPad landscape で menu-bar が圧縮される**: `getComputedStyle(menuBar).height` が 40px 程度
 - [ ] **縦持ち時にオーバーレイが出る**: 390×844 で `mobile-orientation-gate` が visible
-- [ ] **「このまま使う」のあとも縦持ちで使える**: 案内バーが画面をふさがず、ウェルカムが開く (`test/integration/mobile-portrait.test.js` が確かめる)
 - [ ] **ドロワーの主要メニューが揃っている**: `mobile-drawer-new` `-save` `-classroom` `-mesh` の visibility
 - [ ] **新規追加要素には data-testid がある**: 該当 PR の diff を grep
 - [ ] **新規追加 CSS は upstream ファイルではマーカーで囲まれている**: `git diff` で `=== Smalruby:` の有無
