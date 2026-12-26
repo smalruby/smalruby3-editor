@@ -98,9 +98,77 @@ describe('Ruby to blocks: a call before the def of the method (issue #2167)', ()
         // The errors of the `def` come first, as when the call was not converted (issue #2167).
         ['a method defined twice', 'f(1)\ndef f(x)\n  say(x)\nend\ndef f(x)\n  say(x)\nend', 5],
         ['an optional argument', 'f(1)\ndef f(x = 1)\n  say(x)\nend', 2],
+        // A text block in a Boolean input breaks the code tab (issue #5282).
+        ['a number to a boolean argument', 'f(5)\ndef f(x)\n  if x\n    say(1)\n  end\nend', 1],
+        ['a variable to a boolean argument', 'f(@a)\ndef f(x)\n  if x\n    say(1)\n  end\nend', 1],
     ])('%s is an error', async (_name, code, line) => {
         expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
         expect(converter.errors[0].row).toBe(line - 1);
+    });
+
+    // `x` of the caller becomes a Boolean argument as when the `def` of `f` comes first (issue #5282).
+    describe('an argument of the caller passed on to a Boolean argument', () => {
+        const F = 'def f(n)\n  if n\n    say(1)\n  end\nend';
+        const G = 'def g(x)\n  f(x)\nend';
+
+        // The calls and the prototypes have the same proccode, and a Boolean input has only a Boolean block.
+        const expectBooleanCalls = (proccodes) => {
+            const blocks = converter._context.blocks;
+            const all = Object.values(blocks);
+            const mutations = (opcode) => all.filter((b) => b.opcode === opcode).map((b) => b.mutation);
+            const prototypes = mutations('procedures_prototype');
+            expect(prototypes.map((m) => m.proccode).sort()).toEqual(proccodes);
+            prototypes.forEach((m) => {
+                const types = m.proccode.split(' ').slice(1);
+                const defaults = types.map((type) => (type === '%b' ? 'false' : ''));
+                expect(JSON.parse(m.argumentdefaults)).toEqual(defaults);
+            });
+            all.filter((b) => b.opcode === 'procedures_call').forEach((call) => {
+                expect(proccodes).toContain(call.mutation.proccode);
+                const types = call.mutation.proccode.split(' ').slice(1);
+                JSON.parse(call.mutation.argumentids).forEach((id, i) => {
+                    const input = call.inputs[id];
+                    if (types[i] !== '%b' || !input) return;
+                    expect(converter._getBlockType(blocks[input.block])).toBe('value_boolean');
+                    expect(input.shadow).toBeNull();
+                });
+            });
+            // No shadow of a changed input is left behind
+            expect(all.filter((b) => b.parent && !blocks[b.parent])).toEqual([]);
+        };
+
+        test.each([
+            ['a method before the def', [G], [F], ['f %b', 'g %b']],
+            ['a method of a method', ['def h(y)\n  g(y)\nend', G], [F], ['f %b', 'g %b', 'h %b']],
+            ['a call of the caller with a Boolean', [G, 'g(1 == 1)'], [F], ['f %b', 'g %b']],
+            [
+                'only the argument passed on',
+                ['def g(x, y)\n  say(y)\n  f(x)\nend', 'g(1 == 1, 2)'],
+                [F],
+                ['f %b', 'g %b %s'],
+            ],
+        ])('%s', async (_name, before, after, proccodes) => {
+            await expectSameAsDefFirst([...before, ...after].join('\n'), [...after, ...before].join('\n'));
+            expectBooleanCalls(proccodes);
+            const callFirst = [...before, ...after].join('\n');
+            converter = makeConverter(target, runtime, { version: '2' });
+            await rubyToBlocksToRuby(converter, target, callFirst);
+            expectBooleanCalls(proccodes);
+        });
+
+        test('another argument of the method itself before the if', async () => {
+            const code = 'def f(a, b)\n  f(b, a)\n  if a\n    move(1)\n  end\nend';
+            const output = await rubyToBlocksToRuby(converter, target, code);
+            expect(output.trim()).toBe(code);
+            expectBooleanCalls(['f %b %b']);
+        });
+
+        test('a call of the caller with a number is an error at that call', async () => {
+            expect(await converter.targetCodeToBlocks(target, `${G}\ng(5)\n${F}`)).toBe(false);
+            expect(converter.errors).toHaveLength(1);
+            expect(converter.errors[0].row).toBe(3);
+            expect(converter.errors[0].text).toContain('invalid type of My Block "g" argument #1.');
+        });
     });
 
     test('a declared procedure whose def the converter never came to is the wrong instruction', async () => {

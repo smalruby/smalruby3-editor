@@ -259,6 +259,11 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(converter._context.analysis.procedures.valueCallCounts.foo).toBe(3);
         });
 
+        test('counts the calls in an array or hash literal, also on a line alone', () => {
+            const { valueCallCounts } = analyzeRuby('[foo(1), foo(2)]\n@h = {a: foo(3)}\n{a: foo(4)}').procedures;
+            expect(valueCallCounts.foo).toBe(4);
+        });
+
         test('counts the calls on the right of a compound assignment (#5271)', () => {
             const analysis = analyzeRuby(dedent`
                 @a += foo(1)

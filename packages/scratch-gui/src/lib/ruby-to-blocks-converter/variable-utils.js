@@ -468,7 +468,15 @@ const VariableUtils = {
         if (!variable) {
             return false;
         }
+        this._makeArgumentBoolean(variable);
+        return true;
+    },
 
+    /**
+     * Make an argument of a method a Boolean one, with the blocks that read it.
+     * @param {object} variable - The variable of the argument.
+     */
+    _makeArgumentBoolean(variable) {
         variable.isBoolean = true;
 
         if (Object.prototype.hasOwnProperty.call(this._context.argumentBlocks, variable.id)) {
@@ -478,7 +486,6 @@ const VariableUtils = {
                 this._setBlockType(b, 'value_boolean');
             });
         }
-        return true;
     },
 
     /**

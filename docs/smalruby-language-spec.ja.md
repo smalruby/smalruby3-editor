@@ -523,7 +523,7 @@ say(("ab" * 3).length + "cd".reverse.length)
 say(@_ret1.length + @_ret2.length)
 ```
 
-1 つだけ使う形（`say("ab".reverse)`・`say("ab".reverse.upcase)`）は、書いたとおりに戻ります。自分で作ったメソッドの引数の中で使う形（`foo("ab".reverse.length) + 1`）も同じです。ただし、同じ文のそのあとで別のメソッドの値を使うと（`@r = foo("ab".reverse.length) + "abc".reverse.length`）、引数の値を変数に入れて、`@_ret1 = "ab".reverse` と `@r = foo(@_ret1.length) + "abc".reverse.length` になります。プログラムの中で使っている `@_retN` の名前は使わずに、次の番号を使います。ステージでは、ステージの変数はすべてのスプライトの変数なので、スプライトの変数と同じ名前を使わずに次の番号を使います（スプライトでも、ステージにある名前は使いません）。同じ文の中で、値を入れたあとにプログラムのメソッドを呼ぶとき（`say("ab".reverse.length + foo)`）は、そのメソッドの中の文が同じ変数を上書きしないように、ほかの文と重ならない番号を使います。その文でメソッド自身を呼ぶと（`return "ab".reverse.length + f(n - 1)`）、エラーになります。入れた値をメソッド自身の引数の中だけで使うとき（`return f("ab".reverse.length + "cd".reverse.length)`）は、呼ぶ前に値を読むので書けます。
+1 つだけ使う形（`say("ab".reverse)`・`say("ab".reverse.upcase)`）は、書いたとおりに戻ります。自分で作ったメソッドの引数の中で使う形（`foo("ab".reverse.length) + 1`）も同じです。配列・ハッシュの要素にも書けます（`@a = [foo(1), foo(2)]`・`@h = {a: "ab".reverse}`）。文字列などのメソッドを 2 つ以上書くと（`@a = ["ab".reverse, "cd".reverse]`）、上と同じように変数に入れて `@a = [@_ret1, @_ret2]` になります。ただし、同じ文のそのあとで別のメソッドの値を使うと（`@r = foo("ab".reverse.length) + "abc".reverse.length`）、引数の値を変数に入れて、`@_ret1 = "ab".reverse` と `@r = foo(@_ret1.length) + "abc".reverse.length` になります。プログラムの中で使っている `@_retN` の名前は使わずに、次の番号を使います。ステージでは、ステージの変数はすべてのスプライトの変数なので、スプライトの変数と同じ名前を使わずに次の番号を使います（スプライトでも、ステージにある名前は使いません）。同じ文の中で、値を入れたあとにプログラムのメソッドを呼ぶとき（`say("ab".reverse.length + foo)`）は、そのメソッドの中の文が同じ変数を上書きしないように、ほかの文と重ならない番号を使います。その文でメソッド自身を呼ぶと（`return "ab".reverse.length + f(n - 1)`）、エラーになります。入れた値をメソッド自身の引数の中だけで使うとき（`return f("ab".reverse.length + "cd".reverse.length)`）は、呼ぶ前に値を読むので書けます。
 
 `return (x + 1)` のように値をかっこで囲むと、かっこの中の値を返します。コメントの印（`@ruby:return-paren`）で、往復するとかっこ付きの `return (x + 1)` に戻ります（`return(1)` は `return (1)` に、`return ((1))` は `return (1)` になります）。かっこの中に 2 行以上（`(move(10); 1)`）や何も書かないもの（`()`）はエラーになります。
 
@@ -552,7 +552,7 @@ class Sprite1
 end
 ```
 
-`super(引数)` で明示的に引数を渡すこともできます。引数には `super(foo(1))` や `super("ab".reverse.length)` のように、メソッドの値も書けます。配列・シンボル・`nil` は渡せず、モジュール側のメソッドより多い引数も書けません（エラーになります）。
+`super(引数)` で明示的に引数を渡すこともできます。引数には `super(foo(1))` や `super("ab".reverse.length)` のように、メソッドの値も書けます。配列・シンボル・`nil` は渡せず、モジュール側のメソッドより多い引数も書けません（エラーになります）。モジュール側の引数が真偽値（`if n` のように使う引数）のときは、ほかのメソッドの呼び出しと同じく、`super(n > 1)` や `super(true)` のような真偽値だけを渡せます（`super(5)` はエラーになります）。
 
 ```ruby
 module Utils

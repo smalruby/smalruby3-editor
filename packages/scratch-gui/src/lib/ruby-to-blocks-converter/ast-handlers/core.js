@@ -310,11 +310,15 @@ const CoreHandlers = {
      * A value made by splitting one statement (e.g. the return value of `"a".reverse`, which
      * comes as an array after its command) is not checked.
      * @param {object} node - The statement node.
-     * @param {object|Array} result - What visiting the statement returned.
+     * @param {object|Array} visited - What visiting the statement returned.
      * @param {string} bodyKind - 'top', 'block' or 'method' (see `statementBodyKind` of the context).
      * @param {boolean} isLast - Whether the statement is the last one in the body.
      */
-    _checkStatementInBody(node, result, bodyKind, isLast) {
+    _checkStatementInBody(node, visited, bodyKind, isLast) {
+        // The calls in a literal come before it (`[foo(1)]`, issue #5275): the literal is what is checked.
+        const { value: lastValue } = this._splitPreBlocksAndValue(visited);
+        const isArrayOrHash = this._isPrimitive(lastValue) && ['array', 'hash'].includes(lastValue.type);
+        const result = isArrayOrHash ? lastValue : visited;
         const blocks = _.isArray(result) ? result : [result];
         const isInterpolated = !result && /^Interpolated/.test(nodeTypeName(node) || '');
         if (bodyKind === 'top') {

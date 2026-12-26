@@ -23,6 +23,8 @@ const RETURN_VALUE_TEMP_TYPE = '';
 const RETURN_CALL_PATTERN = /@ruby:return:\S+$/;
 // The name of the method and the number of the call (`@ruby:return:foo:1`)
 const RETURN_CALL_PARTS_PATTERN = /^@ruby:return:(.+?)(?::(\d+))?$/;
+// The first block of a statement made of a chain of blocks, which read the values one after another
+const CHAIN_STATEMENT_PATTERN = /@ruby:(?:array:literal:\d|hash:literal:\d|hash:set:(?:sym|str))/;
 const TEMP_NAME_PATTERN = /[@$]_ret(\d+)(?![\w?!])/g;
 
 /**
@@ -88,8 +90,9 @@ const ReturnValueTemps = {
 
     /**
      * The blocks in the inputs of a block (or the block itself) that match, not those in the statements of
-     * a C block (see `_returnValueBlocksIn`).
-     * @param {object} block - A block of the statement.
+     * a C block (see `_returnValueBlocksIn`). A literal (`@a = [foo(1), foo(2)]`) and `@h[:a] = ...` are a
+     * chain of blocks: those of all of them are included (issue #5275).
+     * @param {object|Primitive} block - A block of the statement, or an array on a line alone.
      * @param {Function} matches - Whether a block is one to find.
      * @returns {Array<object>} The blocks, in the order of the inputs.
      */
@@ -97,6 +100,10 @@ const ReturnValueTemps = {
         const found = [];
         const walk = (b) => {
             if (!b) return;
+            const comment = this._context.comments[b.comment];
+            if (comment && CHAIN_STATEMENT_PATTERN.test(comment.text)) {
+                for (let n = this._context.blocks[b.next]; n; n = this._context.blocks[n.next]) walk(n);
+            }
             if (matches(b)) {
                 found.push(b);
                 return;
@@ -110,7 +117,8 @@ const ReturnValueTemps = {
             const next = caseMarker ? this._context.blocks[b.inputs.SUBSTACK2.block] : null;
             if (next && this._caseMarkerOf(next) === caseMarker) walk(next);
         };
-        if (this._isBlock(block)) walk(block);
+        const items = this._isPrimitive(block) && block.type === 'array' ? block.value : [block];
+        items.filter((item) => this._isBlock(item)).forEach(walk);
         return found;
     },
 
