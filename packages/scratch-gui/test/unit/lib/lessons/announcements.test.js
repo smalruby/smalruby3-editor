@@ -2,6 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import {
+    ANNOUNCEMENT_KINDS,
     ANNOUNCEMENT_LABELS,
     ANNOUNCEMENT_OPENS,
     ANNOUNCEMENTS,
@@ -95,6 +96,17 @@ describe('the announcements in the data (#5150)', () => {
         expect(site.note.defaultMessage).toBe('チャットアプリづくりを、ブラウザでためせるよ');
         expect(site.from.defaultMessage).toBe('開隆堂出版');
         expect(validateAnnouncement(site)).toEqual([]);
+    });
+
+    // 教科書会社のページは、スモウルビーに特化した次の 1 つだけを載せてよい（.claude/rules/education-content.md）
+    test('the only card that goes to a textbook publisher is the page made for Smalruby (#5166)', () => {
+        const ALLOWED = 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/';
+        const textbooks = ANNOUNCEMENTS.filter((a) => a.kind === ANNOUNCEMENT_KINDS.TEXTBOOK);
+        expect(textbooks.map((a) => a.url)).toEqual([ALLOWED]);
+        const otherHosts = ANNOUNCEMENTS.filter((a) => a.url && a.url !== ALLOWED).map(
+            (a) => new URL(a.url).hostname,
+        );
+        expect([...new Set(otherHosts)]).toEqual(['smalruby.app']);
     });
 
     test('the picture of the site is small and has no metadata (#5166)', () => {
