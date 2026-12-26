@@ -3,6 +3,7 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { isReturnValueRead } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
 import { isKnownListReceiver } from '../variable-hash-ops';
 
@@ -262,10 +263,13 @@ const CoreHandlers = {
      *   line of a block body it was dropped silently (#1550).
      * - a value no block can hold, e.g. `self`, `{a: 1}`, `Foo`, `/a/` or `"#{x}"`, written as a line by itself;
      *   it became a string such as "self", or was dropped (#1553, #1558). This is also checked at the top level.
+     * - a value made from the value of a call, e.g. `bar + 1` or `bar[1]` (`bar` is a method that returns
+     *   a value), written as a line by itself; it comes as an array, and was dropped silently (#5103).
+     *   So does a value on the last line of `begin ... end` or `( ; )`; the error shows that line.
      * A method definition (`def`) does not come here: `visitStatementsNode` has already thrown an error
      * for it (#1554).
-     * A value made by splitting one statement (e.g. the return value of `"a".reverse`, which
-     * comes as an array after its command) is not checked.
+     * The value of the call itself (`bar`, `"a".reverse`), which comes as an array after its command,
+     * is not checked: the line is a command, and comes back as written.
      * @param {object} node - The statement node.
      * @param {object|Array} result - What visiting the statement returned.
      * @param {string} bodyKind - 'top', 'block' or 'method' (see `statementBodyKind` of the context).
@@ -307,6 +311,9 @@ const CoreHandlers = {
             return;
         }
         if (blocks.length !== 1) {
+            if (this._isValueMadeFromCall(blocks[blocks.length - 1])) {
+                throw this._valueAsStatementError(this._lastStatementIn(node));
+            }
             return;
         }
         const Primitive = require('../primitive').default;
@@ -334,6 +341,22 @@ const CoreHandlers = {
         if (isValue || (bodyKind === 'method' && isLiteral)) {
             throw this._valueAsStatementError(node);
         }
+    },
+
+    /**
+     * Whether the last block of a statement that became some blocks is a value made from the value of a call
+     * (`bar + 1`), not the value of the call itself (`bar`, `"a".reverse`, `gets`) (issue #5103).
+     * @param {*} value - The last block of the statement.
+     * @returns {boolean} Whether the value was made from the value of a call.
+     */
+    _isValueMadeFromCall(value) {
+        // A `ruby_*` block is left out: it is reported as an error by itself.
+        if (!this._isValueBlock(value) || this._isRubyBlock(value)) {
+            return false;
+        }
+        const isCallItself =
+            isReturnValueRead(this, value) || ['smalrubyRuby_returnValue', 'sensing_answer'].includes(value.opcode);
+        return !isCallItself;
     },
 
     /**
@@ -392,6 +415,22 @@ const CoreHandlers = {
             return node.body.body;
         }
         return [node.body];
+    },
+
+    /**
+     * The statement that gives the value of a node: the last one in `begin ... end` or in parentheses
+     * (`bar + 1` of `(move(1); bar + 1)`), or the node itself.
+     * @param {object} node - The node of a statement.
+     * @returns {object} The node of the last statement.
+     */
+    _lastStatementIn(node) {
+        let statements = [];
+        if (nodeTypeName(node) === 'ParenthesesNode') {
+            statements = this._parenthesesStatements(node);
+        } else if (nodeTypeName(node) === 'BeginNode' && node.statements) {
+            statements = node.statements.body;
+        }
+        return statements.length > 0 ? this._lastStatementIn(statements[statements.length - 1]) : node;
     },
 
     /**

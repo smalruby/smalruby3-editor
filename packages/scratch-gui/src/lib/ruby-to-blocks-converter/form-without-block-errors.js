@@ -965,7 +965,7 @@ export const hashEachError = function (converter, node) {
  * @returns {?RubyToBlocksConverterError} The error, or null for another call.
  */
 const hashListError = (converter, node, args) => {
-    // `@h.keys[0..1]` may be converted, and which lines are errors is not decided here
+    // `[ ]` with one argument is told later: `@h.keys[0..1]` as a value by itself or as the wrong instruction
     if (!HASH_LIST_METHODS.has(node.name) || (node.name === '[]' && args.length === 1)) return null;
     const hashList = hashListReadBy(converter, node.receiver);
     if (!hashList) return null;

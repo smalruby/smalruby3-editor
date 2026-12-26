@@ -182,6 +182,7 @@ end
 - 2 つ以上の値を返す `return 1, 2`、配列・ハッシュ・`self` など、ブロックで値にできないものを返す `return [1]`。
 - 同じ行で値を控えたあとに、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`）。中の呼び出しが控えを上書きするので、Ruby と同じ値にならない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
+- `do ... end` などの中の、呼び出しの値から作った値だけの行（`bar + 1`・`bar[1]`・`"a".reverse.length`）。呼び出しのブロックと値のブロックの 2 つになり、値のほうを置く場所が無い。値だけの行（`@s[1]`）と同じ `valueAsStatement` のエラーにする（`ast-handlers/core.js` の `_isValueMadeFromCall`）。`bar`・`"a".reverse` だけの行は命令としてそのまま残る。
 
 **テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/return-value-kept-names.test.js`。
 
