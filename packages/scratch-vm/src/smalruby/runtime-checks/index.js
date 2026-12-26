@@ -98,6 +98,8 @@ class RuntimeChecks {
         this._installed = new Map();
         // thread -> (id of an and / or -> the violations waiting for it)
         this._waiting = new WeakMap();
+        // owner -> (checkId, items) => boolean
+        this._mutes = new Map();
     }
 
     static get RUNTIME_CHECK_VIOLATION() {
@@ -171,6 +173,33 @@ class RuntimeChecks {
         }
     }
 
+    /**
+     * Let an extension keep quiet about the violations that are not a mistake of the
+     * student (the practice game of koshien, after it is over). One mute for one owner.
+     * @param {string} owner - Who mutes (an extension id).
+     * @param {?function(string, ?Array): boolean} mute - Given the check id and the items of
+     *   the list the block works on (undefined when it is not C1 / C2 of a list), true to
+     *   not report. null takes the mute away.
+     */
+    setMute(owner, mute) {
+        if (mute) {
+            this._mutes.set(owner, mute);
+        } else {
+            this._mutes.delete(owner);
+        }
+    }
+
+    _isMuted(check, facts) {
+        for (const mute of this._mutes.values()) {
+            try {
+                if (mute(check.id, facts.items)) return true;
+            } catch (e) {
+                log.warn(`runtime check ${check.id}: a mute failed`, e);
+            }
+        }
+        return false;
+    }
+
     _wrap(opcode, original, entries) {
         const report = (args, util, gathered, result, where) => {
             for (const { check, facts, after } of gathered) {
@@ -181,7 +210,8 @@ class RuntimeChecks {
                 } catch (e) {
                     violation = null;
                 }
-                if (violation) this._emit(check, opcode, args, util, violation, where);
+                if (violation && !this._isMuted(check, facts))
+                    this._emit(check, opcode, args, util, violation, where);
             }
         };
         return (args, util) => {
