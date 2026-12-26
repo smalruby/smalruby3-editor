@@ -118,7 +118,7 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
 `parseAfterIssues`。正規表現は `^(?:<!--\s*)?ディレクティブ名:` + `im` フラグ）:
 
 - `autopilot-base: <branch>` — PR 先・worktree 分岐元。バッククォート囲み可・
-  行頭 HTML コメント内も可。
+  行頭 HTML コメント内も可。`topic/...` がもう無ければ、着手のときに daemon が develop に読みかえて行を消す。
 - `autopilot-after: #N [#M ...]` — 依存宣言。カンマ/空白区切り・複数行合算・`#` 省略可・
   重複除去。未完了判定は `unresolvedAfterIssues`（closed でも Project 終端でもないものは
   保守的に「未完了」扱い — 番号 typo に人間が気付けるように）。

@@ -972,7 +972,7 @@ describe('standard assignments (assignments/)', () => {
                     expect(rows).toEqual(TEXTBOOKS);
                 });
 
-                // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
+                // 単元のページには、教科書会社のページへのリンクを足していない（リンク先ごとの決まりは .claude/rules/education-content.md）
                 test('no page links to the publishers', () => {
                     const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
                     expect(box).not.toMatch(/<a |https?:/);

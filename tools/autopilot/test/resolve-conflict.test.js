@@ -276,6 +276,17 @@ test('dispatchResolveConflict: clean に merge できたら worker を起動せ�
     assert.deepEqual(f.writes, []);
 });
 
+test('dispatchResolveConflict: 宣言の topic が消えていれば develop に追従する（#3793）', async () => {
+    const f = dispatchFixture({ follow: { status: 'current', baseRef: 'origin/develop' } });
+    const bases = [];
+    f.deps.getDirectives = async () => ({ base: 'topic/gone-1' });
+    f.deps.resolveDispatchBase = async (item, declared) => { assert.equal(declared, 'topic/gone-1'); return 'develop'; };
+    f.deps.ensureWorktree = async (issue, pr, base) => { bases.push(base); return '/w'; };
+    f.deps.followBaseBranch = async (cwd, base) => { bases.push(base); return { status: 'current', baseRef: 'origin/develop' }; };
+    await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    assert.deepEqual(bases, ['develop', 'develop']);
+});
+
 test('dispatchResolveConflict: PR が無ければ何もしない', async () => {
     const f = dispatchFixture({ follow: { status: 'current', baseRef: 'origin/develop' } });
     f.deps.findPrForIssue = async () => null;

@@ -315,7 +315,7 @@ const scriptLines = (target, version, ruby) => {
 /**
  * The scripts the Japanese cannot write, when the errors are not on the lines of the Ruby (the
  * Japanese makes no Ruby, or the Ruby makes no blocks). Each script is checked with the function
- * definitions (a call needs its definition); a definition that cannot be written is checked alone.
+ * definitions (a call needs its definition) that can be written together.
  * @param {object} params - The target and the check.
  * @param {object} params.target - The target.
  * @param {string|number} params.version - The Ruby version.
@@ -336,10 +336,25 @@ const failingScriptProblems = async ({ target, version, check }) => {
     let goodDefinitions = definitions;
     if (definitions.length > 0 && (await check(rubyOf(definitions)))) {
         goodDefinitions = [];
-        for (const id of definitions) {
-            const error = await check(rubyOf([id]));
-            if (error) failing.set(id, error);
-            else goodDefinitions.push(id);
+        // Checked with the definitions found good: each of two definitions of the same function is good
+        // alone, and without this the scripts checked with both of them would be told instead (#5078).
+        // A definition that calls one written after it is good in the next round.
+        let rest = definitions;
+        let found = true;
+        while (rest.length > 0 && found) {
+            const stillFailing = [];
+            for (const id of rest) {
+                const error = await check(rubyOf(scripts.filter((s) => s === id || goodDefinitions.includes(s))));
+                if (error) {
+                    failing.set(id, error);
+                    stillFailing.push(id);
+                } else {
+                    failing.delete(id);
+                    goodDefinitions.push(id);
+                }
+            }
+            found = stillFailing.length < rest.length;
+            rest = stillFailing;
         }
     }
     for (const id of scripts) {
