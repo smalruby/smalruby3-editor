@@ -105,7 +105,8 @@ export const dnclLanguage = {
     // `and` / `or` / `not` of the standard form, `かつ` … of the DNCL 風の形.
     operators: ['and', 'or', 'not', 'かつ', 'または', 'でない'],
 
-    booleans: ['真', '偽'],
+    // `不定` is Ruby's `nil` (#3141): a constant like 真 / 偽.
+    booleans: ['真', '偽', '不定'],
 
     symbols: /[=><!~?:&|+\-*/^%％÷≦≧←]+/,
 
