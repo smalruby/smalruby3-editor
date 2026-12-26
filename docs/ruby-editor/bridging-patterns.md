@@ -158,6 +158,7 @@ end
 - **呼び出しのキャッシュ（生成器）**: 生成器は `@ruby:return:foo` の `procedures_call` を書くとき、出力せずに `Generator.returnCallCache_['foo']` へ `foo(3)` を入れる。あとで同じ注釈の変数ブロック（`data_variable`）を書くときにキャッシュから取り出し、変数の代わりに `foo(3)` を書く（`procedure.js` / `data.js`）。控えのブロック（`@ruby:return:foo:1`）と初期化のブロック（`:initialize`）は何も書かない。
 - **保存すると変数ブロックの注釈は外れる**: sb3 は入力の中の変数ブロック（`data_variable`）をブロックにせず値（primitive）として保存し、読み込むときに別の ID のブロックを作り直す。そのため、値の場所の `_return_foo_` に付けた `@ruby:return:foo` は読み込み直すと無くなる（呼び出しのブロックの注釈は残る）。生成器は、注釈の無い変数ブロックでも、名前が `_return_foo_` ならキャッシュの `foo` を、`_return_foo_1_` なら `foo:1` を取り出して呼び出しを書く（`data.js` の `returnCallKeyOfVariable`）。名前は Ruby の名前ではなく変数そのものの名前で見る（Ruby の名前は、ステージでは `$_return_foo_`、`even?` のような `?` / `!` は `_` に置きかわって `@_return_even__` になり、キャッシュの名前と合わない）。値の場所の変数ブロックの注釈だけに頼る橋渡しは、保存と読み込みで壊れる。
 - **実行時の警告の「そのときの値」**: `_return_foo_` と控えの `_return_foo_1_` は、値を入れるブロックの `@ruby:return:foo` を見て `foo` と出す（`ruby-runtime-warnings.js` の `methodOfReturnVariable`。`super` の戻り値は `super`）。注釈の形を変えたら、ここも直す。
+- **戻り値に付けたメソッド**: メソッドは配列・ハッシュを返せないので、`foo[1]`・`foo.length`・`foo.include?("b")`・`foo.empty?` は文字列のブロックにする（`variable-hash-ops.js` の `isKnownStringReceiver`）。配列・ハッシュだけのメソッド・`!` の付くメソッド・`foo[:a]`・`foo[1] = "x"` は、変換の前にエラー `returnValue` にする（`form-without-block-errors.js` の `rejectCallOnReturnValue`）。リストのブロックにすると、`_return_foo_` という名前のリストができ、生徒の書いていない `@_return_foo_` がエラーや Ruby に出る。戻り値かどうかは変数の名前ではなく注釈 `@ruby:return:` で見分ける（`isReturnValueRead`。生徒が `@_return_foo_` と書いた変数は別のもの）。配列・ハッシュのメソッドのハンドラーを足すときは、`LIST_OR_HASH_METHODS` にも足す。
 - **`return` があるか**: 定義の中に `return` が 1 つでもあるか（値の無い `return`、`do ... end` や `if` の中の `return` も数える）は、変換の前に分析の段（`procedures.definitions` の `hasReturn`）で `def` ごとに決める。変換の途中に、それまでに作ったブロックの注釈を文字列で探して決めてはいけない（`@ruby:return:foo` を部分一致で探すと、`return` のある `foo_bar` の後に書いた `foo` まで値を返すメソッドになり、初期化のブロックと変数 `_return_foo_` が増えていた）。
 - **`nil` / シンボル / 引数なしの `return` / かっこ**: ブロックに無い値は文字列（入力の文字そのもの。文字列のブロックを別に作らない）にして、`,@ruby:nil` / `,@ruby:symbol:a` / `,@ruby:return-bare` / `,@ruby:return-paren` を `@ruby:return` に足す。
 
@@ -770,6 +771,7 @@ $a += 1
   | `@h.keys.sum`・`@h.values.pop`・`@h.keys.each_with_index do` など、`keys` / `values` への配列のメソッド（`length`・`include?`・`delete` は上の行） | `hashList` | 順に見るのは `@h.each do \|k, v\|`。配列にするのは、先に `@x = []` と書き、`@h.each do \|k, v\|` の中に `@x.push(k)`（値は `v`） |
   | `@a = @h.keys` のあとの `@a.pop`・`@a.map do` など | `hashListInVariable` | `@a = @h.keys` は配列にならない。代わりに `@a = []` と `@a.push(k)` で配列に入れる |
   | `@h.keys.any?`・`none?`、`@a = @h.keys` のあとの `@a.size` | `instead` | `!@h.empty?`・`@h.empty?`・`@h.length` |
+  | メソッドの戻り値への `bar.push(1)`・`bar.first`・`bar.each do`・`bar.sort!`・`bar[:a]`・`bar[0..1]`・`bar[1] = "x"`・`bar[1] += 1` など | `returnValue`（→ P2） | `bar[0]`・`bar.length`・`bar.include?("a")`・`bar.empty?` |
   | `when 1, 2`・`when :a, :b`・`when 1..5` | `whenValue` | 値は 1 つだけ。`if` と `elsif` を使う（配列・ハッシュは `compareWhole`、`self` などは `compareOther`） |
 
   ブロック（`do ... end`・`{ }`）を受けるメソッドは、**ブロックの引数と中を変換する前に**伝える（`visitCallNode`）。`@a.map { |x| x * 2 }` や `@h.map { |(k, v)| v }` は、先に中を変換すると「「x * 2」は値なので…」「命令がまちがっています」になり、`map` が使えないことが伝わらないため。`each`・`N.times` はブロックのあるくり返しなので、中に値だけを書いた誤り（`valueAsStatement`）をそのまま伝える。
@@ -796,7 +798,7 @@ foo.bar(1)
 
 - エラー: 「「foo.bar(1)」は命令がまちがっています。」
 
-**テスト**: `ruby-to-blocks-converter/error-message-hints.test.js`、`form-without-block-message.test.js`、`call-on-array-result.test.js`、`interpolated-string-operand.test.js`、`operators/comparison-non-value.test.js`、`parameter-shape.test.js`、`block-parameter-count.test.js`、`range-end.test.js`、`nested-error-statement.test.js`、`orphan-blocks.test.js`、`visibility-modifiers.test.js`、`ruby.test.js`、`ruby-roundtrip/break-next-redo-retry.test.js`、`begin-rescue.test.js`、`multiple-assignment.test.js`。
+**テスト**: `ruby-to-blocks-converter/error-message-hints.test.js`、`form-without-block-message.test.js`、`call-on-array-result.test.js`、`ruby-roundtrip/return-value-as-string.test.js`、`interpolated-string-operand.test.js`、`operators/comparison-non-value.test.js`、`parameter-shape.test.js`、`block-parameter-count.test.js`、`range-end.test.js`、`nested-error-statement.test.js`、`orphan-blocks.test.js`、`visibility-modifiers.test.js`、`ruby.test.js`、`ruby-roundtrip/break-next-redo-retry.test.js`、`begin-rescue.test.js`、`multiple-assignment.test.js`。
 
 ### P18. 値だけの行（素のリテラル）を代入に変える
 

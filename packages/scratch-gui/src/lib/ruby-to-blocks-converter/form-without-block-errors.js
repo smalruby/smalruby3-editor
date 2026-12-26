@@ -231,6 +231,16 @@ const messages = defineMessages({
             'hash, such as @a.pop. ASSIGN is @a = @h.keys, ARRAY is @a, and ITEM is k or v',
         id: 'gui.smalruby3.rubyToBlocksConverter.hashListInVariable',
     },
+    returnValue: {
+        defaultMessage:
+            '"{ SOURCE }" cannot be used in Smalruby.' +
+            '\nWhat { NAME } returns is a number or a string, not an array or a hash.' +
+            '\nWhat it can use is { NAME }[0], { NAME }.length, { NAME }.include?("a"), { NAME }.empty? and so on.',
+        description:
+            'Error message for a method that the return value of a method has no block for, such as bar.push(1). ' +
+            'NAME is the call of the method (bar)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.returnValue',
+    },
     whenValue: {
         defaultMessage:
             '"{ SOURCE }" cannot be used in Smalruby.' +
@@ -718,6 +728,74 @@ const HASH_LIST_METHODS = new Set([
     ...methodSet('<< at clear delete_at index member? pop reverse! reverse_each shift sort!'),
 ]);
 
+// The methods of an array or a hash that became blocks of a list named after the return value.
+const LIST_OR_HASH_METHODS = new Set([
+    ...HASH_LIST_METHODS,
+    ...HASH_METHODS,
+    ...EACH_OF_HASH_METHODS,
+    ...methodSet('[]= each_key each_value has_key? join key? keys store values'),
+]);
+// `bar + bar` is a calculation, and `bar[0]` is a letter
+['+', '-', '&', '|', '<=>', '[]'].forEach((name) => LIST_OR_HASH_METHODS.delete(name));
+
+/**
+ * Whether a value is the return value of a method that the student wrote (`bar`). It is told by the marker of
+ * the block, not by the name of the variable: the student can use such a name. A method cannot return an array
+ * or a hash, so it is a number or a string (issue #4974).
+ * @param {object} converter - The converter instance.
+ * @param {*} value - A receiver.
+ * @returns {boolean} true if it is.
+ */
+export const isReturnValueRead = function (converter, value) {
+    if (!converter._isBlock(value) || value.opcode !== 'data_variable' || !value.comment) return false;
+    const comment = converter._context.comments[value.comment];
+    return Boolean(comment) && comment.text.startsWith('@ruby:return:');
+};
+
+/**
+ * The error of a call that a return value has no block for.
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The node of the call, or of the change of an item (`bar[1] += 1`).
+ * @returns {RubyToBlocksConverterError} The error.
+ */
+const returnValueError = (converter, node) =>
+    errorOf(converter, node, messages.returnValue, {
+        NAME: shortSource(converter, node.receiver) || converter._truncateSource(converter._getSource(node.receiver)),
+    });
+
+/**
+ * Whether `[ ]` has something other than the number of one letter in it (`bar[:a]`, `bar[0..1]`, `bar[0, 2]`).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode of `[]`.
+ * @param {Array} args - The values of the arguments.
+ * @returns {boolean} true if it has.
+ */
+const isNotLetterIndex = (converter, node, args) =>
+    args.length !== 1 ||
+    converter._isSymbol(args[0]) ||
+    converter._isString(args[0]) ||
+    nodeTypeName(node.arguments_.arguments_[0]) === 'RangeNode';
+
+/**
+ * Reject a call on a return value that only an array or a hash has a block for (`bar.push(1)`, `bar[:a]`). It
+ * became a block of a list named after the variable of the return value, and that name, which the student did
+ * not write, was in the error or in the Ruby that came back (issue #4974).
+ * @param {object} converter - The converter instance.
+ * @param {object} node - The CallNode.
+ * @param {*} receiver - The value of the receiver.
+ * @param {Array} args - The values of the arguments.
+ * @throws {RubyToBlocksConverterError} for such a call.
+ */
+export const rejectCallOnReturnValue = function (converter, node, receiver, args) {
+    if (!isReturnValueRead(converter, receiver)) return;
+    const { name } = node;
+    // `bar.gsub!("a", "b")` changes a variable, and there is none. `!bar` and `bar != 1` are not such a method.
+    const isBang = /\w!$/.test(name);
+    if (isBang || LIST_OR_HASH_METHODS.has(name) || (name === '[]' && isNotLetterIndex(converter, node, args))) {
+        throw returnValueError(converter, node);
+    }
+};
+
 /**
  * The hash whose keys or values a node reads, directly (`h.keys`) or by a variable that is set only to them.
  * @param {object} converter - The converter instance.
@@ -1048,11 +1126,13 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
  * The error of a change of an item with an operator (`@a[0] += 1`, `@h[:a] += 1`).
  * @param {object} converter - The converter instance.
  * @param {object} node - The IndexOperatorWriteNode or the IndexOrWriteNode.
+ * @param {*} receiver - The value of the receiver.
  * @param {Array} keys - The values in `[ ]`.
  * @param {*} value - The value on the right.
  * @returns {RubyToBlocksConverterError} The error.
  */
-export const elementAssignError = function (converter, node, keys, value) {
+export const elementAssignError = function (converter, node, receiver, keys, value) {
+    if (isReturnValueRead(converter, receiver)) return returnValueError(converter, node);
     const wrong = converter._wrongInstructionError(node);
     const variable = converter.version >= 2 && variableReadBy(converter, node.receiver);
     if (!variable || keys.length !== 1 || !isHeld(converter, value)) return wrong;
