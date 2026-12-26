@@ -2858,13 +2858,20 @@ partner: {
   つなぐ・乱数・数学の関数（「(…) の絶対値」）・「(…) の (1) 番目の文字」・触れた など）。数学の関数と「番目の文字」は、
   opcode と scratch-blocks の文言の名前（`OPERATORS_MATHOP`・`OPERATORS_LETTEROF`）が違ってテンプレートを引けないので、
   `labels.js` で文にする（式が入るときは「(x - y)の絶対値」のように ( ) で囲む）。ほかにも名前が違う「長さ」「四捨五入」
-  「含まれる」「このクローンを削除する」「クローンを作る」は、`labels.js` の `MSG_NAMES` で Msg の名前を引く（▼ の「自分自身」も Msg の文言で書く）。効果のブロック（音の「ピッチ の効果を 50 にする」、見た目の「幽霊 の効果を〜」と「〜ずつ変える」）は、テンプレートの %1 が ▼ の効果なので `labels.js` で穴の順を合わせ、▼ の値も Msg の文言で書く。自分で作ったブロックの引数は名前で書く。**対応していないブロック**は処理の箱に、ブロックの文（scratch-blocks の文言の
+  「含まれる」「このクローンを削除する」「クローンを作る」は、`labels.js` の `MSG_NAMES` で Msg の名前を引く（▼ の「自分自身」も Msg の文言で書く）。▼ の値を持つブロックと、穴が 2 つ以上あるブロック（「1 層 手前に出す」「現在の 時」「ステージ の 背景 #」「ピッチ の効果を 50 にする」「(リスト) に (答え) が含まれる」「1 秒で どこかの場所 へ行く」など）は、`labels.js` の `TEMPLATE_ARGS` に、
+  テンプレートの穴の順（ブロックの定義の `args0` の順）と、▼ の値 → Msg の名前を持つ。「回す」の向きの矢印（定義では画像）は「↻ 15 度回す」のように記号で書く。▼ のメニューの「どこかの場所」「ステージ」「次の背景」などは `MENU_MSG_NAMES` で引く。表がブロックの定義（scratch-blocks と、`lib/blocks.js` が入れる「(…) の (…)」・▼ のメニュー）とずれると、単体テスト（`activity-diagram.test.js`）が落ちる。自分で作ったブロックの引数は名前で書く。**対応していないブロック**は処理の箱に、ブロックの文（scratch-blocks の文言の
   テンプレート「背景を %1 にする」に値を入れたもの）を書く。**拡張機能のブロック**（甲子園・micro:bit など）は
   scratch-blocks の文言に無いので、VM が読みこんだ拡張機能の情報（`runtime._blockInfo` のブロックの JSON。パレットに
   出ているのと同じ、いまの言語の文と ▼ の項目）から書く（`extension-blocks.js`）。拡張機能の帽子のブロック（甲子園の
   「プレイヤー名を〜にして、ゲームサーバへ接続する」など）は開始の文にする。拡張機能はチャレンジを始めるときに
   読みこむので、読みこんだ・言語が変わったら図を描き直す（覚えておくキーに拡張機能の文を入れる）。
   文言が引けないときは opcode を書く。
+- **▼ の値の書き方**: 組みこみと拡張機能でそろえる。
+  - 値の穴に入る ▼（メッセージ・スプライトや音の名前、拡張機能のメニュー）は「」で囲む。拡張機能のメニューは、項目の文（いまの言語）を囲む
+    （例「ピン P0 をデジタル出力 「ハイ」 にする」）。組みこみのブロックの、言葉で書くキー（「スペース」「上向き矢印」「どれかの」など。文字のキーは「a」と囲む）と
+    「マウスのポインター」「端」「自分自身」は囲まない。
+  - ブロック自身のフィールドの ▼（音や見た目の効果・数学の関数・甲子園の「ゴール の 座標」・Studuino のセンサーの名前など）は囲まない。
+    ただし、帽子のブロックの、生徒が付けた名前（合図・背景）は囲む。
 - **Ruby のメソッド**（`"10:3".split(":")[0]` など。`method-calls.js`）: 値を返すメソッドは、変換すると「メソッドのブロック」と、
   次のブロックの穴の「戻り値」に分かれる。図では 1 つの文にまとめ、メソッドのブロックだけの箱は出さない。
   - `split` は「〜を「:」で分けたもの」、その `[0]` は「〜を「:」で分けた0番目」（Ruby と同じく 0 から数える）、文字列を返すメソッドの値の `to_i` は
@@ -3540,6 +3547,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/block-activity-diagram/` | 右クリックで開くアクティビティ図のパネル（動かせる・閉じられる） |
 | `packages/scratch-gui/test/unit/lib/lessons/script-diagram.test.js` / `test/unit/containers/block-activity-diagram.test.jsx` | 右クリックで描く図の unit テスト（スクリプトの取り出し・図にできないもの・メニューの項目・開閉・描き直し） |
 | `packages/scratch-gui/test/unit/lib/lessons/activity-diagram.test.js` / `test/unit/components/lesson-activity-diagram.test.jsx` | アクティビティ図の unit テスト（本物の変換でモデル・置き方を確かめる） |
+| `packages/scratch-gui/test/unit/lib/lessons/extension-menu-diagram.test.js` | 拡張機能の ▼ の値の書き方（メニューは「」で囲む・フィールドは囲まない）の unit テスト（ペン・micro:bit・甲子園） |
 | `packages/scratch-gui/src/lib/lessons/insert-sprite-code.js` | 「プログラムを入れる」で `spriteCodes` をそれぞれのスプライトに入れる（いなければライブラリから足す） |
 | `packages/scratch-gui/src/lib/lessons/sprite-names.js` | コースのキャラクター（Shimaraby / Shimacat）の言語ごとの名前（足すときの名前・どの言語の名前でも探す・「スプライトを選ぶ」の一覧。`containers/sprite-library.jsx` がマーカー付きで使う） |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | GA の計測の判断（`stepLessonAnalytics`。前の状態・今の状態・時刻から送るイベントを決める純粋関数）と、ボタンで決まるイベントを送る `sendLessonEvent`（上の「GA の計測」） |
