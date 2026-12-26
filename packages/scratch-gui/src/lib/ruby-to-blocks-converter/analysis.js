@@ -866,6 +866,42 @@ const valueCallCounter = () => {
     return { enter, finish: () => counts };
 };
 
+// The nodes that are a value by themselves, as the last line of a method (issue #5230)
+const LAST_VALUE_NODE_TYPES = new Set([
+    ...VARIABLE_READ_NODE_TYPES,
+    ...STRING_VALUE_NODE_TYPES,
+    'IntegerNode',
+    'FloatNode',
+    'SymbolNode',
+    'TrueNode',
+    'FalseNode',
+    'NilNode',
+    'AndNode',
+    'OrNode',
+]);
+
+// The calls on a receiver that give a value and do nothing else. A call that is not here (a command, or a
+// value that is missing) only leaves the method as it was: one that is not known to return a value yet.
+const VALUE_METHODS = new Set([
+    ...['+', '-', '*', '/', '%', '**', '-@', '!', '==', '!=', '<', '>', '<=', '>=', '=~', '[]'],
+    ...['to_s', 'to_i', 'to_f', 'upcase', 'downcase', 'gsub', 'join', 'reverse', 'length', 'size', 'include?'],
+    ...['round', 'abs', 'floor', 'ceil', 'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'log', 'log10', 'exp'],
+    ...['empty?', 'first', 'last', 'index', 'max', 'min', 'sort', 'key?', 'keys', 'values'],
+]);
+
+/**
+ * Whether the last line of a method is a value, which the method returns (`x + 1`), as far as the code tells.
+ * A call of another method (`g(2)`) is not told: after other lines, its value is not returned (`my-blocks.js`).
+ * @param {object} defNode - The DefNode.
+ * @returns {boolean} true if it is.
+ */
+const endsWithValue = (defNode) => {
+    const node = withoutParentheses(bodyStatements(defNode).slice(-1)[0]);
+    const type = nodeTypeName(node);
+    if (LAST_VALUE_NODE_TYPES.has(type)) return true;
+    return type === 'CallNode' && Boolean(node.receiver) && !node.block && VALUE_METHODS.has(String(node.name));
+};
+
 /**
  * Collect the methods made with `def` (`procedures.definitions`). `ofNode` finds the entry of a
  * DefNode, which `my-blocks.js` reads when it converts the def.
@@ -928,6 +964,7 @@ const definitionCollector = (lineOf, unitOf) => {
                 optionals: names(params && params.optionals),
                 returnsValue: false,
                 hasReturn: false,
+                endsWithValue: endsWithValue(node),
                 usesSuper: false,
                 node,
             };
@@ -1034,10 +1071,10 @@ const classCollector = (lineOf) => {
  *   block of the script) and `splitNames` (locals that are separate in each block of the script).
  * - `procedures`: `valueCallCounts[name]` (calls whose value is used),
  *   `definitions` (the methods made with `def`: the parameters, whether a `return` is in the body
- *   (`hasReturn`) and whether one returns a value (`returnsValue`)), `ofNode` (a DefNode -> its
- *   entry) and `callArguments[name]` (the calls of a method and what each argument is: an instance or
- *   a global variable, a parameter of the method that the call is in, another local (its name and
- *   its unit), or something else).
+ *   (`hasReturn`), whether one returns a value (`returnsValue`) and whether the last line is a value
+ *   (`endsWithValue`)), `ofNode` (a DefNode -> its entry) and `callArguments[name]` (the calls of a
+ *   method and what each argument is: an instance or a global variable, a parameter of the method that
+ *   the call is in, another local (its name and its unit), or something else).
  * - `classes`: `classes` and `modules`, with what is directly in their bodies and their
  *   `structure` (`class-analysis.js`), and `ofNode` (a ClassNode / ModuleNode -> its entry).
  * - `symbols`: every symbol that the code writes (`:name`), the candidates of `$_symbols_`.

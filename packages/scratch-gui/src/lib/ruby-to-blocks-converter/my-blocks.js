@@ -100,11 +100,13 @@ const MyBlocksConverter = {
             });
 
             // A call before the `def` (issue #2167) used as a value: the `def` must return a value,
-            // which it checks when the converter comes to it.
+            // which it checks when the converter comes to it. So must a method that calls itself before the
+            // value of its last line (issue #5230), which it checks at the end of the `def`.
             const returnsValue =
-                converter.isValueContext() && (procedure.hasReturnValue || procedure.declaredBeforeDefinition);
-            if (returnsValue && procedure.declaredBeforeDefinition) {
-                procedure.valueCallNodesBeforeDefinition.push(converter._context.currentNode);
+                converter.isValueContext() &&
+                (procedure.hasReturnValue || procedure.declaredBeforeDefinition || procedure.endsWithValue);
+            if (returnsValue && !procedure.hasReturnValue) {
+                procedure.valueCallNodesToCheck.push(converter._context.currentNode);
             }
 
             let callIndex;
@@ -308,6 +310,12 @@ const MyBlocksConverter = {
             const procedure = converter._createProcedure(procedureName);
             // `without_screen_refresh def` (issue #2114, unwrapped by the parse stage)
             procedure.warp = converter._context.warpDefNodes.has(node);
+            // Known before converting the body, so that a call of the method itself before the first
+            // `return` or the value of the last line is a call that returns a value (issue #5230).
+            const definition = converter._definitionOf(node);
+            if (definition && definition.returnsValue) procedure.hasReturnValue = true;
+            procedure.endsWithValue = Boolean(definition && definition.endsWithValue);
+            procedure.valueCallNodesToCheck = procedure.valueCallNodesToCheck || [];
 
             const customBlock = converter._createBlock('procedures_prototype', 'statement', {
                 shadow: true,
@@ -518,7 +526,6 @@ const MyBlocksConverter = {
                 // sets `@_return_name_`: the method returns a value, so callers can use it as a value,
                 // and its definition starts by resetting that variable to "" before each call, so
                 // that no stale value is left (not needed for the implicit return of the last value).
-                const definition = converter._definitionOf(node);
                 const hasExplicitReturn = Boolean(definition && definition.hasReturn);
                 if (hasExplicitReturn) {
                     procedure.hasReturnValue = true;
@@ -568,11 +575,12 @@ const MyBlocksConverter = {
             }
 
             delete procedure.reservedArgumentIds;
-            // A call before the `def` used as a value, of a method that returns nothing: the same error
-            // as when the `def` comes first (issue #2167).
-            const valueCallsBefore = procedure.valueCallNodesBeforeDefinition;
-            if (!procedure.hasReturnValue && valueCallsBefore && valueCallsBefore.length > 0) {
-                throw converter._wrongInstructionError(valueCallsBefore[0]);
+            // Only for the calls in the `def`: from here `hasReturnValue` tells whether it returns a value.
+            delete procedure.endsWithValue;
+            // A call before the `def` (or in it) used as a value, of a method that returns nothing: the same
+            // error as when the `def` comes first (issue #2167).
+            if (!procedure.hasReturnValue && procedure.valueCallNodesToCheck.length > 0) {
+                throw converter._wrongInstructionError(procedure.valueCallNodesToCheck[0]);
             }
 
             const booleanIndexes = [];

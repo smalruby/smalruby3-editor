@@ -397,12 +397,6 @@ const ExpressionHandlers = {
                 parenthesized = true;
                 valueNode = statements[0];
             }
-            // A `return` with a value makes the method one that returns a value. Mark it now, so that a call
-            // of the method itself in the value (e.g. `return fact(n - 1) * n`) is a call that returns a value.
-            const procedure = this._lookupProcedure(procedureName);
-            if (procedure) {
-                procedure.hasReturnValue = true;
-            }
             // Visit the value as a value, like an argument of `say(...)`: a call of a method that returns
             // a value becomes the call followed by its return variable (issue #1556).
             const savedIsValue = this._context.isValue;

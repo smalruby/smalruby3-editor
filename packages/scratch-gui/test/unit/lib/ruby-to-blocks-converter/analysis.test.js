@@ -278,6 +278,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     optionals: ['b'],
                     returnsValue: true,
                     hasReturn: true,
+                    endsWithValue: false,
                     usesSuper: false,
                 },
                 {
@@ -288,10 +289,36 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     optionals: [],
                     returnsValue: false,
                     hasReturn: false,
+                    endsWithValue: false,
                     usesSuper: false,
                 },
             ]);
             analysis.procedures.definitions.forEach((d) => expect(analysis.procedures.ofNode.get(d.node)).toBe(d));
+        });
+
+        test.each([
+            ['x + 1', true],
+            ['(x)', true],
+            ['@a', true],
+            ['"a#{x}"', true],
+            ['nil', true],
+            ['x.to_s', true],
+            ['x == 1', true],
+            ['@a.first', true],
+            ['Math.sin(x)', true],
+            ['say(x)', false],
+            ['@a.push(x)', false],
+            ['@a = x', false],
+            ['g(x)', false],
+            ['if x == 1\n  2\nend', false],
+            ['return x', false],
+        ])('whether the last line is a value: %s (issue #5230)', (line, expected) => {
+            const { definitions } = analyzeRuby(`def f(x)\n  move(1)\n  ${line}\nend`).procedures;
+            expect(definitions[0].endsWithValue).toBe(expected);
+        });
+
+        test('a method without a line has no value (issue #5230)', () => {
+            expect(analyzeRuby('def f\nend').procedures.definitions[0].endsWithValue).toBe(false);
         });
 
         test('a bare `return` and a `return` in a block are returns of the method', () => {
