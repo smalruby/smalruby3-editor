@@ -2,8 +2,20 @@
 @import '../../css/units.css';
 
 .modalContent {
-    min-width: 500px;
+    /* On a screen narrower than 500px (a phone held upright), as wide as the screen, so that the save button
+       and the close button stay inside. 8px is the border of the shared modal (4px on both sides). */
+    min-width: min(500px, calc(100% - 8px));
     max-width: 600px;
+}
+
+/* The shared modal does not wrap its title. On a phone held upright, wrap it before the close button. */
+@media (max-width: 743px) {
+    .title {
+        max-width: calc(100vw - 6.5rem);
+        line-height: 1.15;
+        text-align: center;
+        text-wrap: balance;
+    }
 }
 
 .body {
@@ -74,6 +86,7 @@
 
 .footer {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
     padding-top: 1rem;

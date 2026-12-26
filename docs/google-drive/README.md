@@ -134,6 +134,7 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
   保存できたら保存とログインの知らせを、読み込めたら Google ドライブの知らせをすべて閉じる。
 - 「Googleドライブにコピーを保存」のダイアログの知らせ（`googleDriveFilenameRequired`・`googleDriveOpenFailed`）は、ダイアログを閉じたら
   （保存・キャンセル）閉じる。`googleDriveFilenameRequired` は、ファイル名を入力し始めたときにも閉じる（スマホでは入力欄に重なるため）。
+- 「Googleドライブにコピーを保存」のダイアログは、幅が 500px より狭い画面（スマホの縦向き）では画面の幅に合わせる。保存と × が画面の外に出ないようにするため。
 - スマホでは、ダイアログを開いたまま出る知らせがダイアログの下に隠れないよう、アラートをモーダルの上に出す（`$z-index-mobile-alerts`）。
 
 ![スマホで、ダイアログの上に出るアラート](screenshots/0103-open-failed-alert-844x390.png)

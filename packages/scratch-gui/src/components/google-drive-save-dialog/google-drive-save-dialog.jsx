@@ -22,6 +22,11 @@ const messages = defineMessages({
         defaultMessage: 'Select a folder in Google Drive',
         description: 'Title for Google Drive folder picker dialog.',
     },
+    title: {
+        id: 'gui.googleDriveSaveDialog.title',
+        defaultMessage: 'Save a copy to Google Drive',
+        description: 'Title for save a copy to Google Drive dialog.',
+    },
 });
 
 class GoogleDriveSaveDialog extends React.Component {
@@ -173,14 +178,13 @@ class GoogleDriveSaveDialog extends React.Component {
             return null;
         }
 
+        const title = this.props.intl.formatMessage(messages.title);
+
         return (
             <Modal
                 className={styles.modalContent}
-                contentLabel={this.props.intl.formatMessage({
-                    id: 'gui.googleDriveSaveDialog.title',
-                    defaultMessage: 'Save a copy to Google Drive',
-                    description: 'Title for save a copy to Google Drive dialog.',
-                })}
+                contentLabel={title}
+                headerTitle={<span className={styles.title}>{title}</span>}
                 id="google-drive-save-dialog"
                 onRequestClose={this.handleCancel}
             >
