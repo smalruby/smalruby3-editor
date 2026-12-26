@@ -458,6 +458,10 @@ end
 - `nil` と比べる式（`@a == nil`・`@a != nil`・`nil == @a`）は、「(a) = ()」の右を空の文字列にし、「=」のブロックに `@ruby:nil` を付ける（`!=` は `@ruby:operator:!=:<番号>,@ruby:nil`）。左の `nil` は右へ移す（`nil == @a` は `@a == nil` に戻る）。生成器は、右がまだ空のときだけ `nil` と書く（利用者が右を書きかえたら、ふつうの「=」として書く）。注釈が無い「(a) = ()」は `@a == ""` のまま。日本語モードでは `nil` を `不定` と書く（`相手 == 不定`）。
   - 甲子園の練習ゲームは、注釈の付いた「=」を `a == nil` として動かす（左が `null`（まだ見ていない座標）か、リストの終わりより後ろの項目なら真）。Scratch の「=」は `null` と `""` を等しいとしないため（`packages/scratch-vm/src/extensions/koshien/index.js` の `_installNilComparison`）。
   - 以前は `@a == nil` の `nil` が消え、黙って `@a == 0` に変わっていた。
+- 数と読める文字列を変数に入れる代入（`@a = "12"`・`a = "-1.5"`・`self.hp = "007"`）は、「(a) を (12) にする」に `@ruby:argument:1:type:String` を付ける（ローカル変数は `@ruby:lvar:a:1,@ruby:argument:1:type:String`）。ブロックの入力は文字列の 12 と数の 12 を見分けず、注釈が無いと `@a = 12` に戻って、あとの `+`（`@a[0] + @a[1]`・`@a + "c"`）の意味が変わるため。
+  - 注釈の無いブロック（ブロックで作った「a を 12 にする」）は `@a = 12`。数と読めない文字列（`"abc"`・`""`）には付けない。「数と読めるか」は、変換器も生成器も `ruby-generator/encoding.js` の `isNumberText` で決める。
+  - 注釈は値ではなく型を覚える。利用者がブロックの 12 を 34 に変えたら `@a = "34"` と書く（`+` は「つなぐ」のブロックのままなので、数に変えると意味がずれる）。値のブロックを入れたら、そのブロックをそのまま書く。
+  - 覚えるのは変数への代入だけ。リスト・ハッシュの要素（`["1", "2"]`）、メソッドの戻り値、`+=` の右、比べる式や `when` の右（`@a == "12"`）の数字だけの文字列は、数に戻る。
 
 **往復の例**:
 
@@ -470,7 +474,7 @@ end
 
 - 戻すと `say("1")` になる（`say` の引数は文字列の入力なので）。ほかは同じ。
 
-**テスト**: `ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
+**テスト**: `ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/number-text-assignment-table.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
 
 ### P10. Scratch に無い演算子
 
@@ -959,7 +963,7 @@ end
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |
 | `@ruby:rand` | `@ruby:rand:n` / `@ruby:rand:float` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` / `rand(@n)` / `rand` | P10 |
 | `@ruby:method` | `@ruby:method:<名前>`（`puts` / `print` / `p` / `gets` / `clone` / `wait` / `with_screen_refresh` / `to_s` / `to_i`）、`@ruby:method:empty?:<番号>` | 変換器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `variable-list-ops.js` | 生成器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `operators-math-gen.js` / `data-list.js`、変換器 `node-utils.js`（型の推定） | `@ruby:method:puts` | P10・P11 |
-| `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float` | 変換器 `looks.js` | 生成器 `looks.js` | `puts(1)` | P11 |
+| `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float`（`puts` など）、`@ruby:argument:1:type:String`（変数への代入。`@ruby:lvar` に足すこともある） | 変換器 `looks.js` / `smalruby-console.js` / `variables.js` | 生成器 `looks.js` / `smalruby-console.js` / `data.js` | `puts(1)`・`@a = "12"` | P9・P11 |
 | `@ruby:syntax` | `+=` / `-=` / `*=` / `/=` / `%=` / `elsif:<番号>` / `if_modifier` / `unless` / `unless_else` / `unless_modifier` / `case:<式>:<番号>` / `while` / `wait_until` / `begin_end` / `return` | 変換器 `variables.js` / `ast-handlers/control-flow.js` / `expressions.js` | 生成器 `data.js` / `control.js` / `scrub.js`、変換器 `my-blocks.js` | `@ruby:syntax:elsif:1` | P2・P12 |
 | `@ruby:loop_condition_call` | `@ruby:loop_condition_call` | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js` | `while bar(@a) < 3` | P12 |
 | `@ruby:case_subject_call` | `@ruby:case_subject_call:<case の番号>` | 変換器 `ast-handlers/control-flow.js` / `return-value-temps.js` | 生成器 `scrub.js` | `case "ab".reverse` | P12 |

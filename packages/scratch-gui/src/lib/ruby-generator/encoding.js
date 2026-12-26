@@ -2,6 +2,13 @@
 import _ from 'lodash';
 
 /**
+ * Whether the generator writes a text as a number (`12` for the text 12, see `numberOrStringToCode`).
+ * @param {string} text - The text.
+ * @returns {boolean} True if it does.
+ */
+export const isNumberText = (text) => text.trim() !== '' && !isNaN(Number(text));
+
+/**
  * Register value encoding and string escaping methods on the RubyGenerator.
  * Handles: quote_, escapeChars_, scalarToCode, listToCode, hashToCode,
  * numberOrStringToCode, nosToCode, scrubNakedValue, isString, isWhiteSpace.
@@ -52,9 +59,8 @@ export default function (Generator) {
     Generator.numberOrStringToCode = function (value) {
         if (Generator.isString(value) && value[0] === '"' && value[value.length - 1] === '"') {
             const s = value.slice(1, value.length - 1);
-            const n = Number(s);
-            if (!isNaN(n) && !(n === 0 && Generator.isWhiteSpace(s))) {
-                return n;
+            if (isNumberText(s)) {
+                return Number(s);
             }
         }
         return value;

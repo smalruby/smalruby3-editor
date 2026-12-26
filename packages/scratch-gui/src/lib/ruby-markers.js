@@ -2,6 +2,12 @@
 
 const MARKER_PREFIX = '@ruby:';
 
+/**
+ * The marker of an assignment whose value is a string literal that reads as a number (`@a = "12"`): the
+ * input of the block does not tell the text 12 from the number 12 (issue #5229).
+ */
+const STRING_VALUE_MARKER = '@ruby:argument:1:type:String';
+
 /** The markers that tell where the comment of the user goes, not how the block is written in Ruby. */
 const COMMENT_POSITION_PREFIX = '@ruby:comment_position:';
 
@@ -209,6 +215,7 @@ const registerRubyMarkers = (Generator) => {
 };
 
 export {
+    STRING_VALUE_MARKER,
     isRubyV2Comment,
     rubyMarkersOf,
     rubyMarkerValueOf,

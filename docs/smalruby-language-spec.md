@@ -247,7 +247,7 @@ count += 1
 
 | Operator | Example | Notes |
 |---|---|---|
-| `=` | `@score = 10` | Assign value to variable |
+| `=` | `@score = 10` | Assign value to variable. A string of digits (`@a = "12"`) becomes "set (a) to (12)" and is still `@a = "12"` when converted back to Ruby |
 | `+=` | `@score += 1` | Increment for numbers, concatenate for strings |
 | `-=` | `@score -= 1` | Decrease variable value |
 | `*=` | `@score *= 2` | Multiply variable value |

@@ -1,3 +1,4 @@
+import { STRING_VALUE_MARKER } from '../ruby-markers';
 import DataListBlocks from './data-list.js';
 import { caseSubjectCallCode } from './scrub.js';
 
@@ -107,7 +108,11 @@ export default function (Generator) {
     };
 
     Generator.data_setvariableto = function (block) {
-        const comment = Generator.getRubyMarkerText(block);
+        // `@a = "12"` keeps a marker, as the input does not tell the text 12 from the number 12 (issue #5229).
+        // It is about the value only: the other markers are read without it.
+        const markers = Generator.getRubyMarkers(block);
+        const comment = markers.filter((marker) => marker !== STRING_VALUE_MARKER).join(',');
+        const assignedCode = (value) => (markers.includes(STRING_VALUE_MARKER) ? value : Generator.nosToCode(value));
         const hasValueInput = block.inputs && block.inputs.VALUE && block.inputs.VALUE.block;
 
         // === Smalruby: Start of bare literal generation ===
@@ -145,7 +150,7 @@ export default function (Generator) {
                     return '';
                 }
                 const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || '0';
-                return `${originalName} = ${Generator.nosToCode(value)}\n`;
+                return `${originalName} = ${assignedCode(value)}\n`;
             }
         }
 
@@ -247,11 +252,11 @@ export default function (Generator) {
         if (variable.startsWith('@') && Generator._attrAccessorNames) {
             const baseName = variable.slice(1);
             if (Generator._attrAccessorNames.has(baseName)) {
-                return `self.${baseName} = ${Generator.nosToCode(value)}\n`;
+                return `self.${baseName} = ${assignedCode(value)}\n`;
             }
         }
         // === Smalruby: End of attr_accessor setter ===
-        return `${variable} = ${Generator.nosToCode(value)}\n`;
+        return `${variable} = ${assignedCode(value)}\n`;
     };
 
     Generator.data_changevariableby = function (block) {
