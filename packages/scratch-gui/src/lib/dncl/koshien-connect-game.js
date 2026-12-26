@@ -146,6 +146,15 @@ const wrapConnectGame = (program, ruby, jaLines) => {
     return { ruby: out.map(({ text }) => text).join('\n'), jaLines: out.map(({ ja }) => ja), errors: [] };
 };
 
+/**
+ * Whether what a program has after an endless loop (`1 == 1 の間繰り返す`) at its top level is a
+ * script of its own, as the blocks have it: nothing can be put below the "forever" block. Not in a
+ * koshien program, whose statements are all in the HAT: they would be lost there.
+ * @param {object} program - The JaAST of the Japanese.
+ * @returns {boolean} True if it is.
+ */
+const scriptEndsAtEndlessLoop = (program) => connectCalls(program).length === 0;
+
 const OUTSIDE_MESSAGE = `「${CONNECT_GAME}」の外にある命令は日本語では書けません。「${CONNECT_GAME}」の下に入れてください`;
 
 /**
@@ -181,4 +190,11 @@ const connectGameRubyErrors = (program) => {
         .sort((a, b) => a.line - b.line);
 };
 
-export { CONNECT_GAME, CONNECT_GAME_ERROR_ID, CONNECT_GAME_FUNCTION, connectGameRubyErrors, wrapConnectGame };
+export {
+    CONNECT_GAME,
+    CONNECT_GAME_ERROR_ID,
+    CONNECT_GAME_FUNCTION,
+    connectGameRubyErrors,
+    scriptEndsAtEndlessLoop,
+    wrapConnectGame,
+};
