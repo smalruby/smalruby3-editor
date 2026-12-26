@@ -675,11 +675,14 @@ const CoreHandlers = {
             this._context.inMyBlockDefinition = inMyBlockDefinition;
         }
         const savedBodyKind = this._context.statementBodyKind;
-        this._context.statementBodyKind = 'block';
+        // The `if` of `elsif` is not a body: it sets the kind for its own bodies, and the statements in the
+        // parentheses of its condition are a value, not lines of a body (`elsif @a < (2 + 1)`, issue #5285).
+        const isElsif = !!node && nodeTypeName(node) === 'IfNode';
+        this._context.statementBodyKind = isElsif ? null : 'block';
         let blocks;
         try {
             blocks = this.visit(node);
-            if (node && nodeTypeName(node) === 'IfNode') {
+            if (isElsif) {
                 // `elsif`: its condition is the statement of the `if` in `else` (issue #1725).
                 blocks = this._saveReturnValuesUsedTwice(blocks, node);
             }
