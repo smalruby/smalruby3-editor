@@ -2198,8 +2198,8 @@ partner: {
   （`defineAnnouncement({id, kind, url, image})`）で、文言は `lessons.locale.js` の `gui.lessons.announcement.<id>.title` /
   `.note` / `.from`（`.from` は任意）。種類は教材の `MATERIAL_KINDS` に `message`（企業などからのメッセージ・💬）を足した
   `ANNOUNCEMENT_KINDS`。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』と標準課題（ワークシート）の 2 つ。
-  企業のメッセージは、データに 1 つ足して文言を入れるだけで出る。クラスの課題のチャレンジだけのレッスン表では出さない
-  （課題に集中できるように）。何を・どう載せるかの方針は [`announcements.md`](announcements.md)（札・期間・中の窓などはまだ作っていない）。
+  企業のメッセージも、しくみの上ではデータに 1 つ足して文言を入れるだけで出る（載せてよいかは下の方針に従う）。
+  クラスの課題のチャレンジだけのレッスン表では出さない（課題に集中できるように）。何を・どう載せるかの方針は [`announcements.md`](announcements.md)（札・期間・中の窓などはまだ作っていない）。
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
@@ -2254,7 +2254,7 @@ partner: {
   `containers/lesson-goal-watcher.jsx`）。
 
 教科書会社の教材（`MATERIAL_KINDS.TEXTBOOK`・🌐）はいまは載せていない。教科書の QR コードの先は、その教科書を使う生徒だけのものなので、
-リンクしない（`.claude/rules/education-content.md`）。リンクしてよいものとの分け方は [`announcements.md`](announcements.md) の「リンクしてよいもの」。
+リンクしない（`.claude/rules/education-content.md`）。
 
 いまのコースの教材:
 
