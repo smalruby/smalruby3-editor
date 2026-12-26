@@ -798,12 +798,21 @@ describe('standard assignments (assignments/)', () => {
 
             test('the build stops with the name of the unit without data', async () => {
                 // jest は .mjs の build.mjs を読めないので、node で流す
-                const script = `
+                const messageOf = (data) => {
+                    const u = { name: 'new-unit', curriculum: [{ item: 'D(9)' }] };
+                    const script = `
                     import { courseOfStudyOf } from ${JSON.stringify(path.join(ROOT, 'src/pages/build.mjs'))};
-                    try { courseOfStudyOf({ units: [] }, { name: 'new-unit' }); } catch (e) { console.log(e.message); }`;
-                const out = execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' });
-                expect(out).toContain('new-unit');
-                expect(out).toContain('course-of-study.json');
+                    try { courseOfStudyOf(${JSON.stringify(data)}, ${JSON.stringify(u)}); } catch (e) { console.log(e.message); }`;
+                    return execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' });
+                };
+                const noUnit = messageOf({ units: [] });
+                expect(noUnit).toContain('new-unit');
+                expect(noUnit).toContain('course-of-study.json');
+                // 項目の名前が無いと、カードに「undefined」と出てしまう
+                const noName = messageOf({ units: [{ unit: 'new-unit', names: {} }] });
+                expect(noName).toContain('new-unit');
+                expect(noName).toContain('D(9)');
+                expect(messageOf({ units: [{ unit: 'new-unit', names: { 'D(9)': '名前' } }] })).toBe('');
             });
 
             test('each unit page has the tab as the last one, with the sentences of the data in order', () => {

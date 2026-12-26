@@ -228,6 +228,12 @@ export const courseOfStudyOf = (courseOfStudy, u) => {
         throw new Error(
             `${u.name} is not in assignments/src/pages/course-of-study.json. Add its ties to the course of study.`,
         );
+    // Without this the card would show "undefined" as the name
+    const unnamed = u.curriculum.find((c) => !entry.names[c.item]);
+    if (unnamed)
+        throw new Error(
+            `${u.name} has no name for ${unnamed.item} in assignments/src/pages/course-of-study.json.`,
+        );
     return entry;
 };
 // The page of smalruby.jp that has every item of the school type
