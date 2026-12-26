@@ -474,6 +474,47 @@ describe('LessonHint', () => {
         });
     });
 
+    describe('a page on the Ruby editor while the "which line?" quiz asks (#5207)', () => {
+        const page = { target: HINT_TARGETS.RUBY_EDITOR };
+        const addPlace = (testId, rect) => addTarget('x', rect).setAttribute('data-testid', testId);
+
+        beforeEach(() => {
+            addPlace('ruby-editor', { left: 241, top: 165, right: 645, bottom: 767 });
+            document
+                .querySelector('[data-testid="ruby-editor"]')
+                .appendChild(addTarget('line-numbers', { left: 241, top: 177, right: 289, bottom: 199 }));
+        });
+
+        test('stands inside the right edge of the editor, and leaves the line numbers', () => {
+            addPlace('lesson-part-quiz-panel', { left: 662, top: 590, right: 928, bottom: 752 });
+            const { getByTestId } = renderHint(page);
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
+            expect(getByTestId('lesson-hint').style.left).toBe('640px');
+            expect(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width')).toBe('346px');
+        });
+
+        test('the blocks and the Ruby are stacked only when the balloon is narrowed, to keep the letters readable', () => {
+            const compare = { ...page, ruby: 'move(10)\n', blocksError: true };
+            addPlace('lesson-part-quiz-panel', { left: 662, top: 590, right: 928, bottom: 752 });
+            const narrow = renderHint(compare);
+            expect(narrow.getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('true');
+            narrow.unmount();
+            const editor = document.querySelector('[data-testid="ruby-editor"]');
+            editor.getBoundingClientRect = () => ({ left: 241, top: 165, right: 921, bottom: 599 });
+            const panel = document.querySelector('[data-testid="lesson-part-quiz-panel"]');
+            panel.getBoundingClientRect = () => ({ left: 938, top: 422, right: 1204, bottom: 584 });
+            const wide = renderHint(compare);
+            expect(wide.getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
+            expect(wide.getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('false');
+        });
+
+        test('without the quiz, it stays on the side of the stage with its own width', () => {
+            const { getByTestId } = renderHint(page);
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('right-bottom');
+            expect(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width')).toBe('');
+        });
+    });
+
     describe('a page to choose a sprite and use the palette (#5085)', () => {
         beforeEach(() => {
             const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 923, bottom: 768 });
