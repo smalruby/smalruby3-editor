@@ -8,6 +8,7 @@
 import dedent from 'dedent';
 import {
     makeSpriteTarget,
+    makeStageTarget,
     makeConverter,
     setupRubyGenerator,
     expectRoundTrip,
@@ -446,6 +447,26 @@ describe('Ruby to blocks: string + from the evidence of the code (issue #1659)',
         ])('a copy of %s stays an error', async (_name, code) => {
             expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
         });
+    });
+
+    // On the stage the values are saved in `$_ret1`: the last value of each decides too (issue #5153).
+    test('the stage: the values of string methods are joined, other values are added', async () => {
+        const code = dedent`
+            $_ret1 = "ab".reverse
+            $_ret2 = "cd".reverse
+            $a = $_ret1 + $_ret2
+            $_ret1 = "ab".max
+            $_ret2 = "cd".max
+            $a = $_ret1 + $_ret2
+        `;
+        ({ target, runtime } = makeStageTarget());
+        converter = makeConverter(target, runtime, { version: '2' });
+        await expectRoundTrip(converter, target, code);
+        expect(
+            opcodesOf()
+                .filter((o) => /^operator_/.test(o))
+                .sort(),
+        ).toEqual(['operator_add', 'operator_join']);
     });
 
     test('a copy of a list or a hash stays an error (issue #5153)', async () => {

@@ -1,23 +1,13 @@
 import { defineMessages } from 'react-intl';
 import * as Blockly from 'scratch-blocks';
 import { blockNameOfRubyMethodName, rubyMethodNameOfProccode } from '../ruby-method-name';
-import { EMPTY_USE, isJoinOfKinds, stringKindOf, stringKindOfUse } from './analysis';
+import { EMPTY_USE, isJoinOfKinds, mergeUses, stringKindOf, stringKindOfUse } from './analysis';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 
 // The variables that save the values of the methods of one statement (`@_ret1`, `return-value-temps.js`)
 const RETURN_VALUE_TEMP_PATTERN = /^_ret\d+$/;
 
-/**
- * One use of a name from its uses in more than one place.
- * @param {Array<?object>} uses - The uses (`EMPTY_USE`). Those that are not there are left out.
- * @returns {?object} The use, or null when there is none.
- */
-const mergeUses = (uses) => {
-    const found = uses.filter(Boolean);
-    if (found.length < 2) return found[0] || null;
-    return Object.fromEntries(Object.keys(EMPTY_USE).map((kind) => [kind, found.some((use) => use[kind])]));
-};
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',
@@ -749,7 +739,7 @@ const VariableUtils = {
      * it is the same variable: in its method, or in the script and its blocks (only in its block
      * when the blocks use the name as different things).
      * @param {object} variable - The variable (or list) in the converter's stores.
-     * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
+     * @returns {?object} The use (`EMPTY_USE`), or null when the code does not set the name.
      */
     _variableUsesOf(variable) {
         if (!variable || !this._variableAnalysis()) return null;
@@ -765,7 +755,7 @@ const VariableUtils = {
      * @param {number} unit - The unit where the local is read.
      * @param {object} [analysis] - The analysis that has the unit. That of the node being converted by
      *     default: a module read from another sprite has units of its own.
-     * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
+     * @returns {?object} The use (`EMPTY_USE`), or null when the code does not set the name.
      */
     _localUsesOf(name, unit, analysis = this._context.currentLocalAnalysis || this._variableAnalysis()) {
         const units = analysis.locals;

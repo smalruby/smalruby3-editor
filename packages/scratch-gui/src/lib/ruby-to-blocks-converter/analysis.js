@@ -76,6 +76,17 @@ const EMPTY_USE = Object.freeze({
     input: false,
 });
 
+/**
+ * One use of a name from its uses in more than one place.
+ * @param {Array<?object>} uses - The uses (`EMPTY_USE`). Those that are not there are left out.
+ * @returns {?object} The use, or null when there is none.
+ */
+const mergeUses = (uses) => {
+    const found = uses.filter(Boolean);
+    if (found.length < 2) return found[0] || null;
+    return Object.fromEntries(Object.keys(EMPTY_USE).map((kind) => [kind, found.some((use) => use[kind])]));
+};
+
 // Methods that return an array, and how many arguments they take: a variable set to one is a list, as in
 // Ruby (issue #5039). `reverse` is of a String too, so it depends on its receiver.
 const ARRAY_RESULT_METHODS = { split: 1, lines: 0, sort: 0, keys: 0, values: 0 };
@@ -544,13 +555,9 @@ const variableCollector = (lineOf, isProjectList) => {
     const decideStrings = (usesOf) => {
         const useIn = (unit) => (readNode) => {
             const name = String(readNode.name);
-            const found = usesOf(name, unit);
-            if (found.length === 0) {
-                return isProjectList && /^[@$]/.test(name) && isProjectList(name)
-                    ? { ...EMPTY_USE, list: true }
-                    : null;
-            }
-            return Object.fromEntries(Object.keys(EMPTY_USE).map((use) => [use, found.some((u) => u[use])]));
+            const use = mergeUses(usesOf(name, unit));
+            if (use) return use;
+            return isProjectList && /^[@$]/.test(name) && isProjectList(name) ? { ...EMPTY_USE, list: true } : null;
         };
         /**
          * Mark the names set by some assignments until nothing changes.
@@ -1080,4 +1087,4 @@ const analyze = (root, { source, isProjectList = null }) => {
     });
 };
 
-export { analyze, EMPTY_USE, isJoinOfKinds, multiWritePairs, stringKindOf, stringKindOfUse };
+export { analyze, EMPTY_USE, isJoinOfKinds, mergeUses, multiWritePairs, stringKindOf, stringKindOfUse };

@@ -127,7 +127,7 @@ Ruby の名前をキーにする表（`variables.uses`・`locals.uses`・`proced
 変換器は `targetCodeToBlocks` で `analyze` を 1 回呼び、表を `_context.analysis` に置いて読む（変換の前の下調べ `_collectVariableUses` / `_countProcedureCallsInNode` は消した）。
 消す前に、変換器と往復のテストに書かれた Ruby（約 3,500 個）で下調べの結果と表を比べ、すべて一致することを確かめた。
 いまは `test/unit/lib/ruby-to-blocks-converter/analysis.test.js` が表の中身を、変換器と往復のテストが表を読んだ変換の結果を確かめる。
-文字列の値か（`isStringValueNode`）と多重代入の組（`multiWritePairs`）は `analysis.js` の 1 か所にあり、変換（`visitMultiWriteNode`）も同じものを使う。
+文字列の値か（`stringKindOf`）と多重代入の組（`multiWritePairs`）は `analysis.js` の 1 か所にあり、変換（`+` の `_areJoinedStrings`・`visitMultiWriteNode`）も同じものを使う。
 
 #### class / module / initialize の構造（`class-analysis.js`）
 
