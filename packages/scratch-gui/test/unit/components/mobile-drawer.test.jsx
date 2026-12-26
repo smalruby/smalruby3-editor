@@ -64,6 +64,21 @@ jest.mock('../../../src/components/google-drive-save-dialog/google-drive-save-di
         ) : null,
 }));
 
+// ドロワーを包む保存の HOC は、渡した指定だけを見る（自動保存の動きは google-drive-saver-hoc.test.jsx）。
+// import のときに呼ばれるので、記録の入れ物は factory の中に作る。
+jest.mock('../../../src/containers/google-drive-saver-hoc.jsx', () => {
+    const receivedOptions = [];
+    return {
+        __esModule: true,
+        receivedOptions,
+        default: (Component, options) => {
+            receivedOptions.push(options);
+            return Component;
+        },
+    };
+});
+const { receivedOptions: saverOptions } = jest.requireMock('../../../src/containers/google-drive-saver-hoc.jsx');
+
 const fakeIntl = {
     locale: 'en',
     formatMessage: (descriptor) => descriptor.defaultMessage,
@@ -110,6 +125,11 @@ const renderWithIntl = (props) => {
         props: merged,
     };
 };
+
+// #3827: スマホの画面の自動保存は、隠れた MenuBar ではなくドロワーが受け持つ
+test('takes the Google Drive auto-save of the mobile screen', () => {
+    expect(saverOptions).toEqual([{ forMobileGui: true }]);
+});
 
 describe('MobileDrawer', () => {
     beforeEach(() => {

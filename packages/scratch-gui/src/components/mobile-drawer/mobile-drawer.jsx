@@ -1023,7 +1023,8 @@ const MobileDrawer = compose(
     injectIntl,
     SBFileUploaderHOC,
     GoogleDriveLoaderHOC,
-    GoogleDriveSaverHOC,
+    // スマホの画面では、隠れている MenuBar ではなくドロワーが自動保存を受け持つ (#3827)
+    (Component) => GoogleDriveSaverHOC(Component, { forMobileGui: true }),
     connect(mapStateToProps, mapDispatchToProps, mergeMenuLessonsProps),
 )(MobileDrawerComponent);
 
