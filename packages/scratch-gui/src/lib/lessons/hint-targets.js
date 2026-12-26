@@ -330,7 +330,13 @@ const FOCUS_SIDES = {
 
 const toRect = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
 const isVisibleRect = (r) => r.right - r.left > 0 && r.bottom - r.top > 0;
-const union = (a, b) =>
+/**
+ * 2 つの矩形を合わせた矩形。
+ * @param {?{left: number, top: number, right: number, bottom: number}} a - 矩形。null なら b だけ。
+ * @param {{left: number, top: number, right: number, bottom: number}} b - 矩形。
+ * @returns {{left: number, top: number, right: number, bottom: number}} 合わせた矩形。
+ */
+export const unionRect = (a, b) =>
     a === null
         ? b
         : {
@@ -399,7 +405,7 @@ export const findHintTargetRect = (target, doc) => {
     let rect = null;
     if (spec.union) {
         visibleRects(doc, spec.selectors).forEach((r) => {
-            rect = union(rect, r);
+            rect = unionRect(rect, r);
         });
     } else {
         for (const selector of spec.selectors) {
@@ -801,7 +807,7 @@ export const findHintClearance = (doc, target, focus = null, noPalette = false) 
         const palette = findHintTargetRect(HINT_TARGETS.PALETTE, doc);
         return palette && { palette };
     }
-    const stage = visibleRects(doc, STAGE_PARTS).reduce(union, null);
+    const stage = visibleRects(doc, STAGE_PARTS).reduce(unionRect, null);
     if (!stage) return null;
     return { stage, scripts: visibleRects(doc, [CODE_SCRIPTS]), panels: visibleRects(doc, AVOID_SELECTORS) };
 };

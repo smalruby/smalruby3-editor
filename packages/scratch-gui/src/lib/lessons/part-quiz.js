@@ -12,6 +12,7 @@ import {
     findRubyLineRowRect,
     isMobileLayout,
     revealRubyLine,
+    unionRect,
 } from './hint-targets';
 import { resolveCodeSprite } from './insert-sprite-code';
 import { PART_NAMES } from './part-names';
@@ -150,13 +151,7 @@ export const partQuizSideRect = (doc) => {
     const list = findHintTargetRect(HINT_TARGETS.SPRITE_LIST, doc);
     if (!list || list.right - list.left >= PANEL_MIN_SIDE_WIDTH || isMobileLayout(doc)) return list;
     const backdrop = findHintTargetRect(HINT_TARGETS.BACKDROP, doc);
-    if (!backdrop) return list;
-    return {
-        left: Math.min(list.left, backdrop.left),
-        top: Math.min(list.top, backdrop.top),
-        right: Math.max(list.right, backdrop.right),
-        bottom: Math.max(list.bottom, backdrop.bottom),
-    };
+    return backdrop ? unionRect(list, backdrop) : list;
 };
 
 /**
