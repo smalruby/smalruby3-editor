@@ -201,7 +201,11 @@ export class SmalrubyAdminStack extends cdk.Stack {
     handlerFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Query'],
       resources: [notificationsTable.tableArn],
-      conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BROADCAST_PARTITION] } },
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BROADCAST_PARTITION] },
+        // ForAllValues だけだと、キーの無い要求にも一致する。
+        'Null': { 'dynamodb:LeadingKeys': 'false' },
+      },
     }));
 
     // --- Custom Domain ---

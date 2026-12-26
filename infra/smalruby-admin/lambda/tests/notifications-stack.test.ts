@@ -41,7 +41,10 @@ describe('お知らせの表の権限とルート (issue #5144)', () => {
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({
       Action: 'dynamodb:Query',
-      Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BROADCAST_PARTITION] } },
+      Condition: {
+        'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BROADCAST_PARTITION] },
+        Null: { 'dynamodb:LeadingKeys': 'false' },
+      },
     });
   });
 
