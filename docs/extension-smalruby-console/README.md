@@ -29,6 +29,9 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   ツールチップは「コンソールを出す / コンソールを隠す」。
 - ボタンを押すと、ステージがコンソールに切りかわる（もう一度押すか、コンソールの［ステージにもどる］で戻る）。
   コンソールを隠しているあいだに表示した行の数を、ボタンに数字で出す。
+- 全画面で［ステージにもどる］をキーボードで押すと、フォーカスは `>_` へ、`>_` も消える画面（コンソールの拡張機能が無い、日本語タブのほか）では
+  全画面をやめるボタンへ移る。`>_` を押して `>_` が消えるときも、全画面をやめるボタンへ移る。マウス・指で押したときは移さない
+  （[ADR 0012](../adr/0012-let-space-switch-checkboxes.ja.md)）。
 - **エディタでは、どのタブでも**、コンソールはステージに重ねず、右の列の高さいっぱいに出す（ステージを隠し、スプライトと背景の一覧は
   札の後ろに隠す。コンソールを使うならコンソールだけ、スプライトや背景を使うならコンソールは出さない。
   [`docs/design-system/code-tab.md`](../design-system/code-tab.md) の「コンソールを出しているときの右の列」）。［ステージにもどる］は出さない
@@ -166,7 +169,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   置き場（コンソールはステージの子のまま、質問と答えをステージから受け、portal でここに描く）
 - `packages/scratch-gui/src/components/japanese-right-column/japanese-right-column.jsx` — コンソールを出しているとき（と日本語タブ）の右の列
   （置き場・スプライトと背景の一覧の出し入れ・下の札）
-- `packages/scratch-gui/src/lib/use-strip-link-focus.js` — 下の札のリンクをキーボードで押して札が消えたとき、`>_`（甲子園の札は練習ゲームのボタン）へフォーカスを移す
+- `packages/scratch-gui/src/lib/use-strip-link-focus.js` — 下の札のリンクをキーボードで押して札が消えたとき、`>_`（甲子園の札は練習ゲームのボタン）へフォーカスを移す。
+  全画面のコンソールを閉じたとき（［ステージにもどる］・`>_`）も使う
 - `packages/scratch-gui/src/reducers/smalruby-console.js` — 表示するか・行（警告の行は `key` ごとに 1 行にまとめて回数を数える）・隠しているあいだの行の数
 - `packages/scratch-gui/src/lib/smalruby-console.js` — ほかの画面（日本語タブ）から表示する口
 - `packages/scratch-gui/src/components/mobile-gui/use-console-play-view.js` — スマホで、表示・入力のときに再生の画面へ移す

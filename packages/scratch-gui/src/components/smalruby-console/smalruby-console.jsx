@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
+import { useStripLinkFocus } from '../../lib/use-strip-link-focus.js';
 import {
     addSmalrubyConsoleLine,
     addSmalrubyConsoleWarning,
@@ -230,6 +231,19 @@ const SmalrubyConsole = ({
         [answer, onAddLine, onQuestionAnswered],
     );
 
+    // the button back to the stage goes away with the console; `>_` goes away too without the console extension
+    const { linkRef: closeRef, notePress } = useStripLinkFocus(
+        'smalruby-console-button',
+        'stage-header-unfullscreen',
+    );
+    const handleClose = useCallback(
+        (e) => {
+            notePress(e);
+            onClose();
+        },
+        [notePress, onClose],
+    );
+
     if (!visible) return null;
     const content = (
         <div
@@ -252,7 +266,8 @@ const SmalrubyConsole = ({
                     <button
                         className={styles.headerButton}
                         data-testid="smalruby-console-close"
-                        onClick={onClose}
+                        onClick={handleClose}
+                        ref={closeRef}
                         type="button"
                     >
                         {intl.formatMessage(messages.close)}

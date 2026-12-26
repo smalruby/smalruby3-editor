@@ -380,6 +380,61 @@ describe('Koshien practice game in the right column', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    // docs/adr/0012-let-space-switch-checkboxes.ja.md: the console of the full screen goes away with the button that
+    // closes it: by the keyboard, the focus goes to a button of the bar of the full screen, not behind it (#5076)
+    test('closing the console of the full screen by the keyboard keeps the focus in the bar', async () => {
+        await loadUri(`${uri}?locale=ja`);
+        await clickByTestId('extension-button');
+        await clickText('スモウルビー甲子園');
+        await sleep(1000);
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        const findByTestId = (testId) => driver.findElement({ css: `[data-testid="${testId}"]` });
+        const focused = () =>
+            driver.executeScript(
+                `return document.activeElement === document.body ? 'body' : document.activeElement.dataset.testid`,
+            );
+        const showConsoleInFullScreen = async () => {
+            if (!(await existsByTestId('smalruby-console'))) await clickByTestId('smalruby-console-button');
+            await waitFor(() => existsByTestId('smalruby-console'), 'The console was not shown');
+            await driver.findElement({ css: '[class*="stage-header_right-section"] button' }).click();
+            await waitFor(() => existsByTestId('smalruby-console-close'), 'The console is not over the stage');
+        };
+        const waitForClosed = () =>
+            waitFor(async () => !(await existsByTestId('smalruby-console')), 'The console was not closed');
+        const leaveFullScreen = async () => {
+            await findByTestId('stage-header-unfullscreen').click();
+            await waitFor(() => existsByTestId('koshien-practice-game-button'), 'The full screen was not left');
+        };
+
+        // only the Koshien: `>_` goes away with the console, so the focus goes to the button out of the full screen
+        for (const testId of ['smalruby-console-close', 'smalruby-console-button']) {
+            await showConsoleInFullScreen();
+            await findByTestId(testId).sendKeys(Key.ENTER);
+            await waitForClosed();
+            expect(await existsByTestId('smalruby-console-button')).toBe(false);
+            expect(await focused()).toBe('stage-header-unfullscreen');
+            await leaveFullScreen();
+        }
+        // by the mouse, the keys go to the project
+        await showConsoleInFullScreen();
+        await findByTestId('smalruby-console-close').click();
+        await waitForClosed();
+        expect(await focused()).toBe('body');
+        await leaveFullScreen();
+
+        // the Japanese tab: `>_` stays, and the next Tab goes to the next button of the bar
+        await clickByTestId('gui-tab-japanese');
+        await waitFor(() => isTabSelected('gui-tab-japanese'), 'The Japanese tab was not opened');
+        await sleep(500);
+        await showConsoleInFullScreen();
+        await findByTestId('smalruby-console-close').sendKeys(Key.ENTER);
+        await waitForClosed();
+        expect(await focused()).toBe('smalruby-console-button');
+        await findByTestId('smalruby-console-button').sendKeys(Key.TAB);
+        expect(await focused()).toBe('stage-header-unfullscreen');
+        expect(await getLogs()).toEqual([]);
+    });
+
     // docs/design-system/code-tab.md「右の列の幅」: the buttons next to the flag do not move (#4040)
     test('switching the column does not move the buttons next to the flag', async () => {
         await loadUri(uri);
