@@ -575,6 +575,8 @@ const MyBlocksConverter = {
             }
 
             delete procedure.reservedArgumentIds;
+            // Only for the calls in the `def`: from here `hasReturnValue` tells whether it returns a value.
+            delete procedure.endsWithValue;
             // A call before the `def` (or in it) used as a value, of a method that returns nothing: the same
             // error as when the `def` comes first (issue #2167).
             if (!procedure.hasReturnValue && procedure.valueCallNodesToCheck.length > 0) {

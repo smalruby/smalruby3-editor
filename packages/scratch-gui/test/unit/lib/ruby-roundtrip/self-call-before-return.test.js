@@ -50,6 +50,9 @@ describe.each(['1', '2'])(
             ['a comparison', def('@x = f(n - 1)', '@x == 1')],
             ['true', def('@x = f(n - 1)', 'true')],
             ['a length', def('@x = f(n - 1)', '"abc".length')],
+            ['a sine', def('@x = f(n - 1)', 'Math.sin(@x)')],
+            ['whether a string is empty', def('@x = f(n - 1)', '@x.empty?')],
+            ['a sum with a call of the method itself', def('move(10)', 'f(n - 1) + 1')],
         ])('the last value: %s', async (_name, code) => {
             await expectRoundTrip(converter, target, code);
         });

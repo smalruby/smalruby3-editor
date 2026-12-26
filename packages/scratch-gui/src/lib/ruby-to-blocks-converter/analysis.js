@@ -885,7 +885,8 @@ const LAST_VALUE_NODE_TYPES = new Set([
 const VALUE_METHODS = new Set([
     ...['+', '-', '*', '/', '%', '**', '-@', '!', '==', '!=', '<', '>', '<=', '>=', '=~', '[]'],
     ...['to_s', 'to_i', 'to_f', 'upcase', 'downcase', 'gsub', 'join', 'reverse', 'length', 'size', 'include?'],
-    ...['round', 'abs', 'floor', 'ceil', 'sqrt'],
+    ...['round', 'abs', 'floor', 'ceil', 'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'log', 'log10', 'exp'],
+    ...['empty?', 'first', 'last', 'index', 'max', 'min', 'sort', 'key?', 'keys', 'values'],
 ]);
 
 /**

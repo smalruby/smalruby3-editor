@@ -304,6 +304,8 @@ describe('RubyToBlocksConverter/Analysis', () => {
             ['nil', true],
             ['x.to_s', true],
             ['x == 1', true],
+            ['@a.first', true],
+            ['Math.sin(x)', true],
             ['say(x)', false],
             ['@a.push(x)', false],
             ['@a = x', false],
