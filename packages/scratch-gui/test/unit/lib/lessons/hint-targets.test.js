@@ -1349,6 +1349,16 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(hintGroup(HINT_TARGETS.STAGE, document)).toEqual(before);
         });
 
+        test('keeps the places while the panel is on the editor (the small stage leaves no room under the sprites)', () => {
+            const places = [HINT_TARGETS.RUBY_EDITOR, HINT_TARGETS.STAGE];
+            const before = places.map((target) => hintGroup(target, document));
+            addEditor(rect(241, 165, 1041, 599), 289);
+            addEl('x', rect(433, 477, 849, 583), { 'data-testid': 'lesson-part-quiz-panel' });
+            const groups = places.map((target) => hintGroup(target, document));
+            expect(groups).toEqual(before);
+            expect(groups.map((group) => hintGroupMaxWidth(group, document))).toEqual([null, null]);
+        });
+
         test('the small screen (MobileGui) still has no group', () => {
             addEditor(editor, 289);
             addEl('x', rect(0, 0, 60, 390), { 'data-testid': 'mobile-side-rail' });

@@ -358,10 +358,13 @@ export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
     if (visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0) return null;
     if (alsoTarget) return TWO_PLACES_GROUP;
     const group = HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
-    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ
-    const asksLine =
-        group && [HINT_TARGETS.PART_QUIZ, HINT_TARGETS.RUBY_EDITOR].every((place) => findHintTargetRect(place, doc));
-    return asksLine ? { ...group, ...LINE_QUIZ_PLACE } : group;
+    if (!group) return null;
+    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ。ステージが小さくて右の列に
+    // 札が入らないとき（part-quiz.js の partQuizPanelPlace）は、札がエディタの下に出る。エディタの右下に置くと札が隠れるので使わない
+    const panel = findHintTargetRect(HINT_TARGETS.PART_QUIZ, doc);
+    const editor = findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, doc);
+    const besideEditor = panel && editor && panel.left >= editor.right;
+    return besideEditor ? { ...group, ...LINE_QUIZ_PLACE } : group;
 };
 
 /**

@@ -501,7 +501,10 @@ describe('LessonHint', () => {
             narrow.unmount();
             const editor = document.querySelector('[data-testid="ruby-editor"]');
             editor.getBoundingClientRect = () => ({ left: 241, top: 165, right: 921, bottom: 599 });
+            const panel = document.querySelector('[data-testid="lesson-part-quiz-panel"]');
+            panel.getBoundingClientRect = () => ({ left: 938, top: 422, right: 1204, bottom: 584 });
             const wide = renderHint(compare);
+            expect(wide.getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
             expect(wide.getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('false');
         });
 
