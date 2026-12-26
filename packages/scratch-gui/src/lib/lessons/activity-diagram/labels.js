@@ -88,10 +88,13 @@ const SOUND_EFFECTS = msgNamesOf('SOUND_EFFECTS', ['PITCH', 'PAN']);
 const NUMBER_NAMES = msgNamesOf('LOOKS_NUMBERNAME', ['number', 'name']);
 
 // パレットの文のテンプレートの %1・%2・… に入る穴（scratch-blocks の定義の args0 の順・#3629・#3803）。
-// 文字列は入力かフィールドの名前、`[フィールドの名前, 表]` は ▼ の値 → Msg の名前（表に無い値はそのまま書く）。
+// 文字列は入力かフィールドの名前、`[フィールドの名前, 表]` は ▼ の値 → Msg の名前（表に無い値はそのまま書く）、
+// `{ text }` は決まった文字（向きの矢印の画像の代わり）。
 // ここに無いブロックは、入力 → フィールドの順で埋める。入力の並びはブロックの作られ方で変わるので、
 // 穴が 2 つ以上あるブロックか、▼ の値を言葉にするブロックは、ここに書く
 const TEMPLATE_ARGS = Object.freeze({
+    motion_turnright: [{ text: '↻' }, 'DEGREES'],
+    motion_turnleft: [{ text: '↺' }, 'DEGREES'],
     motion_gotoxy: ['X', 'Y'],
     motion_glidesecstoxy: ['SECS', 'X', 'Y'],
     motion_glideto: ['SECS', 'TO'],
@@ -459,6 +462,7 @@ export const createBlockLabeler = ({
                 const msgName = ownValue(entry[1], raw);
                 return msgName ? msgText(msgName, raw) : raw;
             }
+            if (entry.text) return entry.text;
             return ownValue(block.fields, entry) ? fieldValue(block, entry) : inputValue(blocks, block, entry);
         });
     };
