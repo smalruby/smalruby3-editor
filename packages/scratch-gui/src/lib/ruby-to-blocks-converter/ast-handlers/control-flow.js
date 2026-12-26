@@ -214,7 +214,6 @@ const ControlFlowHandlers = {
         const after = this._methodCallState();
         // The calls get the same variables as the first time (e.g. `@_return_foo_1_`).
         context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
-        context.savedReturnValueInStatement = callState.savedReturnValueInStatement;
         // A line of the Ruby code stays mapped to the calls that are kept.
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let split;
@@ -222,7 +221,6 @@ const ControlFlowHandlers = {
             split = this._splitPreBlocksAndValue(this._visitAsValue(subjectNode));
         } finally {
             context.methodCallIndices = after.methodCallIndices;
-            context.savedReturnValueInStatement = after.savedReturnValueInStatement;
         }
         this._moveReturnValueSources(split.value, split.preBlocks, subjectCalls);
         split.preBlocks.forEach((b) => this._discardBlock(b));
@@ -524,12 +522,11 @@ const ControlFlowHandlers = {
     /**
      * The state of the return values of the calls in the current line, to visit a condition again
      * as it was visited the first time (see `_conditionCallsAgain`).
-     * @returns {object} The call indices and whether a return value is saved in this line.
+     * @returns {object} The call indices.
      */
     _methodCallState() {
         return {
             methodCallIndices: Object.assign({}, this._context.methodCallIndices),
-            savedReturnValueInStatement: this._context.savedReturnValueInStatement,
         };
     },
 
@@ -552,11 +549,9 @@ const ControlFlowHandlers = {
         const context = this._context;
         const after = {
             methodCallIndices: context.methodCallIndices,
-            savedReturnValueInStatement: context.savedReturnValueInStatement,
         };
         // The calls get the same comments and variables as the first time (e.g. `@_return_bar_1_`).
         context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
-        context.savedReturnValueInStatement = callState.savedReturnValueInStatement;
         // A line of the Ruby code stays mapped to the blocks before the loop.
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let split;
@@ -574,7 +569,6 @@ const ControlFlowHandlers = {
             );
         } finally {
             context.methodCallIndices = after.methodCallIndices;
-            context.savedReturnValueInStatement = after.savedReturnValueInStatement;
             if (nodeToBlockMap) {
                 context.nodeToBlockMap.clear();
                 nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
@@ -720,10 +714,8 @@ const ControlFlowHandlers = {
         const context = this._context;
         const after = {
             methodCallIndices: context.methodCallIndices,
-            savedReturnValueInStatement: context.savedReturnValueInStatement,
         };
         context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
-        context.savedReturnValueInStatement = callState.savedReturnValueInStatement;
         // A line of the Ruby code stays mapped to the blocks in the loop.
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let head;
@@ -731,7 +723,6 @@ const ControlFlowHandlers = {
             head = this._processStatement(node.statements);
         } finally {
             context.methodCallIndices = after.methodCallIndices;
-            context.savedReturnValueInStatement = after.savedReturnValueInStatement;
             if (nodeToBlockMap) {
                 context.nodeToBlockMap.clear();
                 nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
