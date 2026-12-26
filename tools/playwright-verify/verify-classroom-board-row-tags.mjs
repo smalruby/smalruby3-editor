@@ -60,6 +60,7 @@ const classrooms = [
         sortDate: iso(now - 15 * DAY),
         unreturnedCount: 1,
     }),
+    // A short name: there is always room, so its tag must be shown (hiding every tag is not a pass).
     assignment({ classroomId: 'c3', assignmentName: 'アニメーション', joinCode: 'q8wz3e', sortDate: iso(now - 20 * DAY) }),
 ];
 const members = Array.from({ length: 24 }, (_, i) => ({ memberId: `seat-${String(i + 1).padStart(2, '0')}` }));
@@ -150,6 +151,7 @@ try {
                 const name = classrooms.find((c) => c.classroomId === row.id)?.assignmentName;
                 if (row.title !== name) problems.push(`${row.id} title=${row.title}`);
                 if (row.tags.length === 0) problems.push(`${row.id} has no tags`);
+                if (row.id === 'c3' && !row.tags.every((tag) => tag.shown)) problems.push('c3 hides its tag');
                 for (const tag of row.tags) if (tag.cut) problems.push(`${row.id}「${tag.text}」cut: ${tag.part}`);
             }
             if (problems.length) failures++;
