@@ -86,6 +86,11 @@ describe('Ruby Roundtrip: a method that returns a value in the subject of case (
             `,
         ],
         [
+            'in begin ... end while',
+            2,
+            'begin\n  case "ab".reverse\n  when "ba"\n    say("x")\n  when "c"\n    say("y")\n  end\nend while @a < 3',
+        ],
+        [
             'a script',
             1,
             dedent`
@@ -149,6 +154,36 @@ describe('Ruby Roundtrip: a method that returns a value in the subject of case (
         const code = 'case @x\nwhen "x".upcase\n  say("1")\nend';
         const saved = '@_ret1 = "x".upcase\ncase @x\nwhen @_ret1\n  say("1")\nend';
         expect(await rubyToBlocksToRuby(converter, target, code)).toBe(saved);
+    });
+
+    test('the value of a method in an argument in when is saved before the case, and that Ruby comes back the same', async () => {
+        const code = `${FOO}\n\ncase @x\nwhen foo("x".upcase)\n  say("1")\nwhen foo("a".upcase.reverse)\n  say("2")\nend`;
+        const saved =
+            `${FOO}\n\n@_ret1 = "x".upcase\n@_ret2 = "a".upcase.reverse\n` +
+            'case @x\nwhen foo(@_ret1)\n  say("1")\nwhen foo(@_ret2)\n  say("2")\nend';
+        expect(await rubyToBlocksToRuby(converter, target, code)).toBe(saved);
+
+        ({ target, runtime } = makeSpriteTarget());
+        await expectRoundTrip(makeConverter(target, runtime), target, saved);
+    });
+
+    // A method that calls itself: the value of the first call would be overwritten by the second one, as in
+    // `f(n - 1) + f(n - 2)`. One call before the `case` and one in each body are not in the same line.
+    const recursive = (body) => `def f(n)\n  if n < 2\n    return n\n  end\n  ${body}\nend`;
+
+    test('a method that calls itself once in the subject and in each body', async () => {
+        const code = recursive(
+            'case f(n - 1)\n  when 1\n    return f(n - 2)\n  when 3\n    return f(n - 3)\n  end\n  return 2',
+        );
+        await expectRoundTrip(makeConverter(target, runtime, { version: '2' }), target, code);
+    });
+
+    test('a method that calls itself in the subject and in when is an error', async () => {
+        const v2 = makeConverter(target, runtime, { version: '2' });
+        const code = recursive('case f(n - 1)\n  when f(n - 2)\n    return 1\n  end\n  return 2');
+        expect(await v2.targetCodeToBlocks(target, code)).toBeFalsy();
+        expect(v2.errors).toHaveLength(1);
+        expect(v2.errors[0]).toMatchObject({ row: 5, source: 'f(n - 2)' });
     });
 
     test('the call is written when the case after it is no longer a case', async () => {
@@ -251,6 +286,7 @@ describe('the blocks of case with methods run as the Ruby (issue #5115)', () => 
               @a = ""
               @b = ""
               @c = ""
+              @d = ""
               case "ab".reverse
               when "ab"
                 @a = 1
@@ -273,6 +309,12 @@ describe('the blocks of case with methods run as the Ruby (issue #5115)', () => 
               when 6
                 @c = 3
               end
+              case 6
+              when foo("2".reverse)
+                @d = 1
+              when foo("3".reverse)
+                @d = 2
+              end
             end
         `;
         await convertAndApply(sprite, code);
@@ -281,6 +323,6 @@ describe('the blocks of case with methods run as the Ruby (issue #5115)', () => 
         await new Promise((resolve) => setTimeout(resolve, 300));
 
         const value = (name) => String(sprite.lookupVariableByNameAndType(name, '').value);
-        expect(['a', 'b', 'c', 'count'].map(value)).toEqual(['2', '3', '3', '3']);
+        expect(['a', 'b', 'c', 'd', 'count'].map(value)).toEqual(['2', '3', '3', '2', '5']);
     }, 20000);
 });

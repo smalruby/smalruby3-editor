@@ -291,6 +291,10 @@ const ControlFlowHandlers = {
             this._rejectNonValueInCase(currentRh, whenNode, conditionNode);
             preBlocks.push(...rhSplit.preBlocks);
             this._keepReturnValuesInVariables(currentRh);
+            // `when foo("x".upcase)`: the call is written in the line of the `when`, not just after the method block.
+            rhSplit.preBlocks
+                .filter((b) => this._isBlock(b) && b.opcode === 'procedures_call')
+                .forEach((b) => this._keepReturnValuesInVariables(b));
 
             // The statements in the body count their calls again; the calls of the next `when` go on from here,
             // or they would save their values in the variables of the calls before (issue #5115).

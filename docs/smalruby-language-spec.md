@@ -300,6 +300,8 @@ say("safe") unless touching?("_edge_")
 
 A condition can be a variable alone (`if @flag`, `while a < 3 && @x`, `until @done || a > 3`, `!@x` and so on). As in Ruby, the variable is false only when it is `false`; `0` and an empty string are true (but Scratch's `=` compares text ignoring case, so the text `"false"` / `"FALSE"` is false too). The blocks make "not ((variable) = (false))", and the "not" block has a comment marker (`@ruby:variable_condition`); blocks → Ruby gives back the variable alone, so it round-trips as written.
 
+The methods of the subject of `case` (`case "ab".reverse`, `case foo(1)`) are called once, as in Ruby, and come back as written. Unlike Ruby, the methods in the values of all the `when`s are called before the `case`. `when "x".upcase` comes back as the line `@_ret1 = "x".upcase` and `when @_ret1` (`when foo("x".upcase)` becomes `when foo(@_ret1)`, and `when foo(1)` comes back as written). Joining a string, as in `when "x".upcase + "b"`, comes back as `when @_ret1 + "b"`, which is an error when it is converted again.
+
 ### Loops
 
 ```ruby
@@ -456,7 +458,7 @@ A call of a method that returns a value (`return bar`, `return bar(1) + 1`, `ret
 
 A call of a method that returns a value in the condition of a loop (`while bar(a) < 3`, `until bar(a) == 0`, `wait until bar(a) == 0`) is put as a "call the method" block both before the loop and at the end of its body, so that the method is called before every check of the condition, as in Ruby. The call at the end of the body has a comment marker (`@ruby:loop_condition_call`) and is not written by blocks → Ruby, so the round trip gives back the code as written.
 
-In a method, a call of the method itself after another method call in the same line (`return fib(n - 1) + fib(n - 2)`) is an error. The blocks keep the return value of the earlier call in a variable of the sprite, and the same line run in the call of the method itself would overwrite it, so the value would differ from Ruby (a single call, as in `return fact(n - 1) * n`, can be written).
+In a method, a call of the method itself after another method call in the same line (`return fib(n - 1) + fib(n - 2)`) is an error. The blocks keep the return value of the earlier call in a variable of the sprite, and the same line run in the call of the method itself would overwrite it, so the value would differ from Ruby (a single call, as in `return fact(n - 1) * n`, can be written). `case f(n - 1)` with `when f(n - 2)` calls them one after the other, so it is the same error.
 
 The value of a string, array or hash method (`"ab".reverse`, `"ab" * 3`, `@a.sort`, ...) is read on the blocks by a "return value" block after the method block. The "return value" block gives the value of the method that ran last, so a statement that uses the values of two or more methods (`say(("ab" * 3).length + "cd".reverse.length)`) first saves each value in a variable of the sprite, `@_ret1`, `@_ret2`, ..., and uses the variables. Back in Ruby, they are written as these assignments (in the condition of `while` / `until`, they are saved again in the loop for every check):
 
