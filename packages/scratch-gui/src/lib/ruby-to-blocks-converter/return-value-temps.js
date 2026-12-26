@@ -21,6 +21,8 @@ const RETURN_VALUE_OPCODE = 'smalrubyRuby_returnValue';
 const TEMP_PREFIX = '@_ret';
 const RETURN_VALUE_TEMP_TYPE = '';
 const RETURN_CALL_PATTERN = /@ruby:return:\S+$/;
+// The name of the method and the number of the call (`@ruby:return:foo:1`)
+const RETURN_CALL_PARTS_PATTERN = /^@ruby:return:(.+?)(?::(\d+))?$/;
 // The first block of a statement made of a chain of blocks, which read the values one after another
 const CHAIN_STATEMENT_PATTERN = /@ruby:(?:array:literal:\d|hash:literal:\d|hash:set:(?:sym|str))/;
 const TEMP_NAME_PATTERN = /[@$]_ret(\d+)(?![\w?!])/g;
@@ -244,9 +246,10 @@ const ReturnValueTemps = {
     },
 
     /**
-     * The call of the method that is being converted, in the blocks that run between a call and the block
-     * that reads its value. It runs the same statement again, which overwrites the value. A call that reads
-     * the value in its own argument has read it before it runs (issue #5239).
+     * The first call, in the blocks that run between a call and the block that reads its value, that runs the
+     * method being converted: a call of the method itself, or of a method that calls it (issue #5278). It
+     * runs the same statement again, which overwrites the value. A call that reads the value in its own
+     * argument has read it before it runs (issue #5239).
      * @param {Array} blocks - The blocks put before the statement, then the statement.
      * @param {number} callIndex - The index of the block that gives the value.
      * @param {number} readIndex - The index of the block that reads it.
@@ -255,8 +258,12 @@ const ReturnValueTemps = {
     _selfCallBetween(blocks, callIndex, readIndex) {
         const procedureName = this._context.currentProcedureName;
         if (!procedureName) return null;
-        const isSelfCall = (b) => b.opcode === 'procedures_call' && this._procedureNameOfCall(b) === procedureName;
-        return this._blocksRunBy(blocks.slice(callIndex + 1, readIndex)).find(isSelfCall) || null;
+        const runsItself = (b) => {
+            if (b.opcode !== 'procedures_call') return false;
+            const name = this._procedureNameOfCall(b);
+            return name === procedureName || this._methodsRunInBodiesOf([name]).has(procedureName);
+        };
+        return this._blocksRunBy(blocks.slice(callIndex + 1, readIndex)).find(runsItself) || null;
     },
 
     /**
@@ -275,42 +282,164 @@ const ReturnValueTemps = {
     },
 
     /**
-     * Throw an error when a method calls itself between a call of a method of the program and the line that
-     * reads its value (`return g(n) + f(n - 1)` in `f`): the value is kept in a variable of the sprite
-     * (`@_return_g_`, or `@_return_g_1_`), which the same line sets again in the call (issue #5270).
+     * Keep the return values of the methods of the program that a statement reads after they are overwritten.
+     * The value of `g(1)` is kept in a variable of the sprite until the line reads it (`@_return_g_`, or
+     * `@_return_g_1_`). When a method that runs in between calls `g` (`g(1) + h(2)`), or a line in `(...)`
+     * does, the variable is set again: the value is kept in one that no other statement uses (issue #5278).
+     * When the method being converted runs in between (`return g(n) + f(n - 1)` in `f`), the same line sets
+     * that one again too, so it is an error (issue #5270).
      * @param {Array} blocks - The blocks put before the statement, then the statement.
+     * @returns {Array} The blocks, with a "set variable" block after each call whose value was not kept yet.
      */
-    _checkReturnValuesNotOverwritten(blocks) {
-        if (!this._context.currentProcedureName) return;
+    _keepReturnValuesNotOverwritten(blocks) {
         const markerOf = (b) => (this._isBlock(b) ? this._returnCallMarkerOf(b) : null);
         const readsValue = (b) => b.opcode === 'data_variable' && markerOf(b) !== null;
+        // The call -> the blocks that read its value, and the calls whose value is overwritten before a read
+        const readersOf = new Map();
+        const overwritten = new Set();
         blocks.forEach((reader, readIndex) => {
             this._valueBlocksIn(reader, readsValue).forEach((value) => {
                 const callIndex = _.findLastIndex(
                     blocks.slice(0, readIndex),
                     (b) => this._isBlock(b) && b.opcode === 'procedures_call' && markerOf(b) === markerOf(value),
                 );
-                const selfCall = callIndex < 0 ? null : this._selfCallBetween(blocks, callIndex, readIndex);
+                if (callIndex < 0) return;
+                const selfCall = this._selfCallBetween(blocks, callIndex, readIndex);
                 if (selfCall) {
                     throw this._recursiveCallAfterSavedValueError(
                         this._context.procedureCallNodes[selfCall.id] || this._context.currentNode,
                     );
                 }
+                const call = blocks[callIndex];
+                readersOf.set(call, [...(readersOf.get(call) || []), value]);
+                if (this._isReturnValueSetBetween(blocks, callIndex, readIndex, value)) overwritten.add(call);
             });
         });
+        if (overwritten.size === 0) return blocks;
+        return blocks.flatMap((block, i) => {
+            if (!overwritten.has(block)) return [block];
+            const isKept =
+                markerOf(blocks[i + 1]) === markerOf(block) && blocks[i + 1].opcode === 'data_setvariableto';
+            const setBlock = this._keepReturnValueApart(block, isKept ? blocks[i + 1] : null, readersOf.get(block));
+            return isKept ? [block] : [block, setBlock];
+        });
+    },
+
+    /**
+     * Whether the variable that keeps the return value of a call is set again before a block reads it.
+     * @param {Array} blocks - The blocks put before the statement, then the statement.
+     * @param {number} callIndex - The index of the call.
+     * @param {number} readIndex - The index of the block that has the read.
+     * @param {object} value - The block that reads the variable.
+     * @returns {boolean} True if it is, or can be.
+     */
+    _isReturnValueSetBetween(blocks, callIndex, readIndex, value) {
+        const procedureName = this._procedureNameOfCall(blocks[callIndex]);
+        const between = this._blocksRunBy(blocks.slice(callIndex + 1, readIndex));
+        const called = between.filter((b) => b.opcode === 'procedures_call').map((b) => this._procedureNameOfCall(b));
+        if (this._methodsRunInBodiesOf(called).has(procedureName)) return true;
+        const [, , number] = this._returnCallMarkerOf(value).match(RETURN_CALL_PARTS_PATTERN);
+        // `@_return_g_` is set by every call of `g`, and `@_return_g_1_` by the block after a call.
+        if (!number) return called.includes(procedureName);
+        const setsVariable = (b) =>
+            b.opcode === 'data_setvariableto' && b.fields.VARIABLE.id === value.fields.VARIABLE.id;
+        return this._blocksRunBy(blocks.slice(callIndex + 2, readIndex)).some(setsVariable);
+    },
+
+    /**
+     * Keep the return value of a call in a variable that no other statement uses (`@_return_g_<number>_`).
+     * @param {object} call - The procedures_call block.
+     * @param {?object} keptBlock - The block after the call that keeps the value, or null if there is none.
+     * @param {Array<object>} readers - The blocks that read the value.
+     * @returns {object} The block that keeps the value.
+     */
+    _keepReturnValueApart(call, keptBlock, readers) {
+        const marker = this._returnCallMarkerOf(call);
+        const [, name] = marker.match(RETURN_CALL_PARTS_PATTERN);
+        const apartMarker = `@ruby:return:${name}:${this._returnValueNumberApart(name, call)}`;
+        if (apartMarker === marker) return keptBlock;
+
+        const variableFieldOf = (rubyName) => {
+            const variable = this._lookupOrCreateVariable(rubyName);
+            return { name: 'VARIABLE', id: variable.id, value: variable.name, variableType: variable.type };
+        };
+        const field = variableFieldOf(`@_return_${name}_${apartMarker.match(RETURN_CALL_PARTS_PATTERN)[2]}_`);
+        let setBlock = keptBlock;
+        if (setBlock) {
+            // Another statement may use the variable: it is dropped only when none does.
+            this._context.variables[setBlock.fields.VARIABLE.value].droppedIfUnused = true;
+        } else {
+            const source = this._createBlock('data_variable', 'value_variable', {
+                fields: { VARIABLE: variableFieldOf(`@_return_${name}_`) },
+            });
+            setBlock = this._createBlock('data_setvariableto', 'statement', {
+                inputs: { VALUE: { name: 'VALUE', block: source.id } },
+            });
+            source.parent = setBlock.id;
+            setBlock.comment = this._createComment(marker, setBlock.id);
+        }
+        [setBlock, ...readers].forEach((b) => {
+            b.fields = { VARIABLE: { ...field } };
+        });
+        [call, setBlock, ...readers].forEach((b) => {
+            const comment = this._context.comments[b.comment];
+            comment.text = comment.text.replace(RETURN_CALL_PATTERN, apartMarker);
+        });
+        return setBlock;
+    },
+
+    /**
+     * The number of the variable that keeps the return value of a call (`@_return_g_<number>_`). A number that
+     * makes the name of the return value of another method (`@_return_g_2_` of a method `g_2`) is skipped.
+     * @param {string} name - The name of the method.
+     * @param {number} index - Which of the numbers that can be used, from 1.
+     * @returns {number} The number.
+     */
+    _returnValueNumber(name, index) {
+        const isMethod = (n) =>
+            this._analyses().some(({ procedures }) =>
+                procedures.definitions.some((definition) => definition.name === `${name}_${n}`),
+            );
+        let number = 0;
+        for (let left = index; left > 0; left--) {
+            do number++;
+            while (isMethod(number));
+        }
+        return number;
+    },
+
+    /**
+     * The number of the variable that keeps the return value of a call apart. The numbers that count the
+     * calls of a statement (`my-blocks.js`) are those before the count of the calls in the code. The same call
+     * converted again (the condition of a loop) gets the same number.
+     * @param {string} name - The name of the method in the marker.
+     * @param {object} call - The procedures_call block.
+     * @returns {number} The number.
+     */
+    _returnValueNumberApart(name, call) {
+        const context = this._context;
+        if (!context.returnValueNumbersApart) context.returnValueNumbersApart = new Map();
+        const numbers = context.returnValueNumbersApart;
+        const node = context.procedureCallNodes[call.id];
+        if (!numbers.has(node)) {
+            const given = [...numbers.values()].filter((entry) => entry.name === name).length;
+            const index = Math.max(1, this._valueCallCountOf(name)) + given;
+            numbers.set(node, { name, number: this._returnValueNumber(name, index) });
+        }
+        return numbers.get(node).number;
     },
 
     /**
      * Save the return values of a statement in instance variables where a reporter would give the value
      * of another call (see `ReturnValueTemps`).
-     * @param {Array|object} result - What visiting one statement returned: the blocks put before it, then
+     * @param {Array|object} visited - What visiting one statement returned: the blocks put before it, then
      *     the statement (or the value of the last line of a method).
      * @param {object} node - The node of the statement, for an error.
      * @returns {Array|object} The blocks, with a "set variable" block after each call whose value is saved.
      */
-    _saveReturnValuesUsedTwice(result, node) {
-        if (!_.isArray(result) || result.length < 2) return result;
-        this._checkReturnValuesNotOverwritten(result);
+    _saveReturnValuesUsedTwice(visited, node) {
+        if (!_.isArray(visited) || visited.length < 2) return visited;
+        const result = this._keepReturnValuesNotOverwritten(visited);
         const sources = this._context.returnValueSources || {};
         const toSave = this._context.returnValuesToSave || new Set();
         const indexIn = (list, id) => list.findIndex((b) => this._isBlock(b) && b.id === id);

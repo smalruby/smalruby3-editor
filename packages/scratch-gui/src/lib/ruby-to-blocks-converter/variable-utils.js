@@ -931,22 +931,23 @@ const VariableUtils = {
     },
 
     /**
-     * Leave out the variables that were made only to be set to a hash literal and that no block uses.
+     * Leave out the variables marked `droppedIfUnused` that no block uses: those made only to be set to a
+     * hash literal, and those that keep a return value that is kept in another one (`return-value-temps.js`).
      * A hash is kept in two lists (`_hash_h_keys_` / `_hash_h_values_`), but `_onVasgn` makes the
      * variable `h` before it sees that the value is a hash, and the variable would be left in the
      * project, unused (issue #1666). A variable that the project already has stays as it is.
      */
-    _dropUnusedHashVariables() {
-        const madeForHash = [];
+    _dropUnusedVariables() {
+        const candidates = [];
         ['variables', 'localVariables'].forEach((storeName) => {
             Object.keys(this._context[storeName]).forEach((name) => {
                 const variable = this._context[storeName][name];
-                if (variable.madeForHash && !variable.fromTarget && !variable.isArgument) {
-                    madeForHash.push({ storeName, name, id: variable.id });
+                if (variable.droppedIfUnused && !variable.fromTarget && !variable.isArgument) {
+                    candidates.push({ storeName, name, id: variable.id });
                 }
             });
         });
-        if (madeForHash.length === 0) return;
+        if (candidates.length === 0) return;
 
         const usedIds = new Set();
         Object.values(this._context.blocks).forEach((block) => {
@@ -954,7 +955,7 @@ const VariableUtils = {
                 if (field && field.id) usedIds.add(field.id);
             });
         });
-        madeForHash.forEach(({ storeName, name, id }) => {
+        candidates.forEach(({ storeName, name, id }) => {
             if (!usedIds.has(id)) {
                 this._context.store.deleteVariable(storeName, name);
             }

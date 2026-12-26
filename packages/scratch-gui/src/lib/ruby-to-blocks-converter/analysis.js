@@ -977,6 +977,7 @@ const definitionCollector = (lineOf, unitOf) => {
                 hasReturn: false,
                 endsWithValue: endsWithValue(node),
                 usesSuper: false,
+                calls: [],
                 node,
             };
             definitions.push(definition);
@@ -992,7 +993,11 @@ const definitionCollector = (lineOf, unitOf) => {
         const current = open[open.length - 1];
         if (type === 'CallNode') collectCallArguments(node, current);
         if (!current) return;
-        if (type === 'ReturnNode') {
+        if (type === 'CallNode') {
+            const name = String(node.name);
+            const isOwn = !node.receiver || nodeTypeName(node.receiver) === 'SelfNode';
+            if (isOwn && !current.calls.includes(name)) current.calls.push(name);
+        } else if (type === 'ReturnNode') {
             // Any `return` (a bare one too) sets `_return_<name>_`, so the method returns a value and
             // its definition starts by resetting that variable (`@ruby:return:<name>:initialize`).
             current.hasReturn = true;
@@ -1082,8 +1087,8 @@ const classCollector = (lineOf) => {
  *   block of the script) and `splitNames` (locals that are separate in each block of the script).
  * - `procedures`: `valueCallCounts[name]` (calls whose value is used),
  *   `definitions` (the methods made with `def`: the parameters, whether a `return` is in the body
- *   (`hasReturn`), whether one returns a value (`returnsValue`) and whether the last line is a value
- *   (`endsWithValue`)), `ofNode` (a DefNode -> its entry) and `callArguments[name]` (the calls of a
+ *   (`hasReturn`), whether one returns a value (`returnsValue`), whether the last line is a value
+ *   (`endsWithValue`) and the names that the body calls without a receiver (`calls`)), `ofNode` (a DefNode -> its entry) and `callArguments[name]` (the calls of a
  *   method and what each argument is: an instance or a global variable, a parameter of the method that
  *   the call is in, another local (its name and its unit), or something else).
  * - `classes`: `classes` and `modules`, with what is directly in their bodies and their

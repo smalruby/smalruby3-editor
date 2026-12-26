@@ -305,6 +305,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     hasReturn: true,
                     endsWithValue: false,
                     usesSuper: false,
+                    calls: [],
                 },
                 {
                     name: 'bar',
@@ -316,9 +317,24 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     hasReturn: false,
                     endsWithValue: false,
                     usesSuper: false,
+                    calls: ['say'],
                 },
             ]);
             analysis.procedures.definitions.forEach((d) => expect(analysis.procedures.ofNode.get(d.node)).toBe(d));
+        });
+
+        test('collects the names that a method calls without a receiver', () => {
+            const { definitions } = analyzeRuby(dedent`
+                def f(n)
+                  3.times do
+                    @a = g(h(1)) + self.k
+                  end
+                  g(2)
+                  @b.push(n)
+                end
+                m(1)
+            `).procedures;
+            expect([...definitions[0].calls].sort()).toEqual(['g', 'h', 'k']);
         });
 
         test.each([

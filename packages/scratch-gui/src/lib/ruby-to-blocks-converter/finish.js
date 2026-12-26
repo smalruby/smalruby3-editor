@@ -24,7 +24,7 @@ const Finish = {
         this._rejectProceduresNotDefined();
         this._rejectStuduinoProcedureCalls();
 
-        this._dropUnusedHashVariables();
+        this._dropUnusedVariables();
         this._rejectVariableAndListOfSameName();
 
         // Create $_symbols_ list if symbols were collected
