@@ -1,0 +1,91 @@
+name: autopilot-watch
+
+# autopilot の Bot が乗っ取られたときに気づくための、毎日の見張り。
+# コンテナの外で、develop のコードとして動くので、コンテナや Bot からは中身を変えられない。
+# 見つけたら Issue で知らせるだけで、何も直さない。判断は scripts/autopilot-watch/autopilot-watch.mjs
+# （手元でも動く）、見るものと限りは docs/autopilot/compromise.md の「毎日の見張り」。
+
+on:
+  schedule:
+    # 毎日 21:40 UTC = 06:40 JST（GitHub が遅らせることがある）
+    - cron: '40 21 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/autopilot-watch/**'
+      - '.github/workflows/autopilot-watch.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.event_name == 'pull_request' && github.head_ref || 'watch' }}"
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test the autopilot watch
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: Test
+        run: node scripts/ci-annotate-failure.mjs --title 'autopilot-watch tests' -- node --test scripts/autopilot-watch/autopilot-watch.test.mjs
+      # 本物のデータを読めるか（権限が足りているか）を確かめる。知らせは出さない
+      - name: Dry run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci-annotate-failure.mjs --title 'autopilot-watch dry run' -- node scripts/autopilot-watch/autopilot-watch.mjs
+
+  watch:
+    name: Watch the bot
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      # 知らせの Issue
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: Watch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/autopilot-watch/autopilot-watch.mjs --notify
+
+      - name: Tell that the watch could not finish
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="[autopilot-watch] 見張りが最後まで動かなかった"
+          REPO="${{ github.repository }}"
+          BODY="Bot の見張りの workflow が失敗した: ${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}
+
+          見切れなかった分は、次に成功した回がさかのぼって見る（14 日まで）。続けて失敗するときは原因を直す。
+          手で確かめるときは、ホスト用の clone で \`node scripts/autopilot-watch/autopilot-watch.mjs\` を流す。"
+          NUMBER=$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --repo "$REPO" --body "$BODY"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY" --label "🙋 HITL" --assignee takaokouji
+          fi
