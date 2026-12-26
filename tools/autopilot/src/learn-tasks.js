@@ -958,7 +958,7 @@ function readBody(req, cb) {
 
 /**
  * `/learnings*` と `/tasks*` を受ける。受けたら true（daemon の startHttp は先頭でこれを呼ぶ）。
- * タスクの Issue の操作（`POST /tasks`・`POST /tasks/go`）は、先に task-issues-io.js が受ける（#4647）。
+ * タスクの下書き（`POST /tasks/draft`）は、先に task-issues-io.js が受ける（#4647）。
  * @param {object} ctx { cfg, state, log, send, capture, deps }
  */
 function handleLearnTasksHttp(req, res, url, ctx) {

@@ -58,15 +58,15 @@ function taskIssueView(r) {
     const v = (rank, cls, chip, note) => ({ rank, cls, chip, note: note || '' });
     const on = (r.waitingOn || []).map((n) => '#' + Number(n)).join('・');
     if (r.state === 'waiting') return v(0, 'c-human', 'ゴーサイン待ち');
-    if (r.state === 'asked') return v(0, 'c-human', '答え待ち', 'AI の質問か頼みがあります。作業机か Issue で答えると、同じ回の続きを行います');
+    if (r.state === 'asked') return v(0, 'c-human', '答え待ち', 'AI の質問か頼みがあります。Issue にコメントで答えてから 🙋 を外すと、同じ回の続きを行います');
     if (r.state === 'invalid') return v(1, 'c-stop', '予定を読めない', (r.errors || []).join(' ') + ' 本文を直してから 🙋 を外してください');
     if (r.state === 'running') return v(2, 'c-ai', '実行中');
     if (r.state === 'queued') return v(2, 'c-ai', 'まもなく実行', 'ゴーサインが出ています。枠が空いたら始めます');
     if (r.state === 'scheduled') return v(3, 'c-idle', '予定を待つ');
     if (r.state === 'finished') return v(5, 'c-idle', '予定なし', 'もう予定がありません。もう一度行うなら本文の日時を先に書きかえ、要らなければ Issue を閉じてください');
-    if (r.heldBy === 'untrusted') return v(1, 'c-stop', '止めている', '信用する書き手が書いた本文ではないので、読まずに止めています。Issue を確かめてください');
+    if (r.heldBy === 'untrusted') return v(1, 'c-stop', '止めている', r.why || '書きこみの権限がある人間が作り、人間が本文を書いたものだけを動かします。Issue を確かめてください');
     if (r.heldBy === 'blocked') return v(1, 'c-stop', '止めている', 'Blocked です。Issue を確かめて、続けてよければ 🙋 を外してください');
-    if (r.heldBy === 'hitl') return v(4, 'c-idle', '止めてある', '🙋 を付けて止めています。Issue の 🙋 を外すと、次の予定から動きます');
+    if (r.heldBy === 'hitl') return v(4, 'c-idle', '止めてある', '🙋 が付いているので止めています。Issue の 🙋 を外すと、次の予定から動きます');
     if (r.heldBy === 'after') return v(4, 'c-idle', '先の Issue を待つ', (on || '先の Issue') + ' が済むのを待っています');
     if (r.heldBy === 'after-release') return v(4, 'c-idle', 'リリースを待つ', '🚀 after-release が外れるのを待っています');
     return v(4, 'c-idle', '確かめ直す', '書いた人を確かめられませんでした。次の tick で確かめ直します');
@@ -81,7 +81,7 @@ function taskIssueView(r) {
  */
 function renderTaskIssuesHtml(rows, o) {
     if (!(rows || []).length) {
-        return '<div class="muted tk">' + (o.ready === false ? '次の tick で GitHub から読みます' : 'タスクはありません。下の「＋ タスクを作る」で作れます') + '</div>';
+        return '<div class="muted tk">' + (o.ready === false ? '次の tick で GitHub から読みます' : 'タスクはありません。下の「＋ タスクの下書きを作る」から作れます') + '</div>';
     }
     const outcomes = { done: '済んだ', asked: '人間の判断が要った', failed: '失敗' };
     const far = (r) => (r.nextRunAt == null ? Infinity : r.nextRunAt);
@@ -95,13 +95,12 @@ function renderTaskIssuesHtml(rows, o) {
             r.last ? '前回 ' + (outcomes[r.last.outcome] || taskEsc(r.last.outcome)) + ' ' + taskTime(r.last.at, o.now) : ''].filter(Boolean).join(' · ');
         const last = r.last && r.last.summary
             ? '<details data-task-last="' + n + '"' + ((o.open || []).indexOf(n) >= 0 ? ' open' : '') + '><summary>前回の結果</summary><div class="tk-w">' + taskEsc(r.last.summary) + '</div></details>' : '';
-        // 中身を見せずにゴーサインを押させない。見せた回と本文を送り返し、daemon が同じものか確かめる
+        // ゴーサインは人間が GitHub で 🙋 を外す。ここで押せるようにすると Bot の名義になり、動かない（#5042）
         const ask = r.state === 'waiting' && r.ask
             ? '<div class="tk-n">これから行うこと（' + Number(r.ask.run) + ' 回目）</div><div class="tk-w" tabindex="0" data-testid="task-what">' + taskEsc(r.ask.text) + '</div>'
                 + (r.ask.cut ? '<div class="tk-n">長いので途中までです。続きは Issue の本文を読んでから決めてください</div>' : '')
-                + (r.builtin ? '<div class="tk-n">組みこみのタスクです。いちど押すと、本文を変えないかぎり、次からは聞かずに予定どおり行います</div>' : '')
-                + '<div class="tk-a"><button type="button" class="vbtn a-go" data-testid="task-go" data-task-go="' + n + '" data-run="' + Number(r.ask.run)
-                + '" data-sha="' + taskEsc(r.ask.sha) + '" data-op-key="tasks/go:' + n + '">実行してよい</button>'
+                + '<div class="tk-n">動かしてよければ、GitHub で 🙋 を外してください。以後は、本文を変えないかぎり、聞かずに予定どおり行います</div>'
+                + '<div class="tk-a"><a class="vbtn a-go" data-testid="task-go" target="_blank" rel="noopener" href="' + taskEsc(o.repoUrl) + '/issues/' + n + '">GitHub で 🙋 を外す</a>'
                 + '<span class="tk-n">やめるときは、Issue を閉じるか Icebox に置く</span></div>' : '';
         return '<div class="tk" data-testid="task-issue-row" data-issue="' + n + '" data-state="' + taskEsc(r.state) + '"><div class="tk-h"><span class="kind ' + v.cls + '">' + v.chip + '</span>'
             + '<span class="tk-t">' + taskEsc(r.title) + ' <a class="ilink" target="_blank" rel="noopener" href="' + taskEsc(o.repoUrl) + '/issues/' + n + '">#' + n + '</a></span>'
@@ -111,7 +110,7 @@ function renderTaskIssuesHtml(rows, o) {
 }
 
 /**
- * 「＋ タスクを作る」の入力を `POST /tasks` の形にする。足りない・読めないものは daemon が断る。
+ * 「＋ タスクの下書きを作る」の入力を `POST /tasks/draft` の形にする。足りない・読めないものは daemon が断る。
  * @param {object} f { title, prompt, kind, at, time, dow, dom, cron, host }
  * @returns {{title: string, prompt: string, at?: string, cron?: string, where?: string}}
  */

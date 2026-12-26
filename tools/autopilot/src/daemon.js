@@ -1615,7 +1615,9 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
         const permissions = authorship
             ? await io.resolvePermissions(cfg.repo, issueTrustLogins(authorship).map((login) => ({ login })), token)
             : {};
-        plan = issueTrustPlan(authorship, permissions);
+        // タスクは予定どおりに動くので、autopilot の Bot が書いたものも動かさない（#5042）
+        plan = issueTrustPlan(authorship, permissions, { humanOnly: isTaskItem(item) });
+        if (io.onPlan) io.onPlan(plan);
     } catch (e) {
         plan = { action: 'unavailable' };
         log(`#${item.issue}: Issue の書き手を確かめられない: ${sanitizeForSurface(e.message || '')}`);
@@ -3155,12 +3157,11 @@ async function tickInScope(cfg, state, log) {
     await taskIssuesIo.applyTaskIssues(openItems, cfg, state, log, {
         workerCommand,
         planSlots: (cands) => planExtraSlots(cands, cfg, state),
-        checkTrust: (it, capture) => checkIssueTrust(it, cfg, state, log, {
+        checkTrust: (it, capture, onPlan) => checkIssueTrust(it, cfg, state, log, {
+            onPlan,
             getIssueAuthorship: async (...args) => capture(await project.getIssueAuthorship(...args)),
         }),
         unresolvedAfter: (issue, body) => unresolvedAfterFor(issue, parseAfterIssues(body), afterCtx, cfg, log),
-        recordQuestions: (issue, result) => (state.answerStore
-            ? monitorAnswers.recordHitlQuestions(issue, result, { cfg, store: state.answerStore, log }) : null),
         enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
     }).catch((e) => log(`task issue error: ${sanitizeForSurface(e.message || String(e), 300)}`));
     // 人間が手動 merge した leaf（と上の自動マージ）を Close へ前進 + GitHub issue も close（#843 Fix A）
@@ -3964,8 +3965,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
-        // タスクの Issue を作る・ゴーサインを出す（POST /tasks・POST /tasks/go・#4647）。ゴーサインのあとは tick をすぐ走らせる
-        if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
+        if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
         if (learnTasks.handleLearnTasksHttp(req, res, url, { cfg, state, log, send, capture, deps: { workerCommand } })) return;
         if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {

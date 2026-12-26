@@ -6,13 +6,12 @@
  * 予定・ゴーサイン・結果は、ほかのタスクと同じく Issue（Kind=Task）に置く。ここは次の 2 つを持つ:
  *  - 一覧と Issue の本文。autopilot を止めても人間が本文だけで同じことをできるよう、手で行う手順を必ず書く
  *  - 以前の定義（`tools/autopilot/tasks.json` と `tmp/autopilot-tasks.local.json`）から移すときの計画。
- *    何度流しても、もうある Issue は作らない
- * 実行（Issue を作る・Project に入れる）は builtin-tasks-io.js、入口は `bin/autopilot-tasks-to-issues`。
+ *    もうある Issue は、下書きに出さない
+ * 下書きを出すだけで、Issue は人間の名義で作る（Bot が作ったタスクは動かない・#5042）。入口は `bin/autopilot-tasks-to-issues`。
  *
  * I/O・時計・乱数は持ち込まない（時刻は ms epoch を引数で受ける）。
  */
 
-const { isAutopilotBot } = require('./phases');
 const { DEFAULT_TASK_TZ } = require('./tasks');
 const { parseTaskDirectives, formatJstMinute } = require('./task-issues');
 
@@ -84,7 +83,7 @@ const BUILTIN_CATALOG = Object.freeze([
         manual: [
             '題「chore(sns): 今週のスモウルビー（YYYY-MM-DD）」（日付はその週の月曜日）の Issue を、閉じたものも含めて探す。あれば終わり。',
             'GitHub で `is:pr is:merged base:develop merged:<先週の月曜>..<先週の日曜>` を検索し、レッスン・クラス管理・標準課題・エディタの、先生に役立つ変更を 1 つだけ選ぶ。紹介するものが無い週は休む。',
-            '「今週のスモウルビー：」で始め、何ができるようになったかを 95 字までのです・ますの文にする。エディタを変えた週に「画面は変えていません」と書かない。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch と教科書の出版社の名前は使わない。',
+            '「今週のスモウルビー：」で始め、何ができるようになったかを 75 字までのです・ますの文にする。エディタを変えた週に「画面は変えていません」と書かない。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch と教科書の出版社の名前は使わない。',
             '画像を 1 枚選んで投稿する（決まりは `docs/autopilot/learnings-and-tasks.md` の「今週のスモウルビー」）。',
             '手で投稿した週は、その週の Issue が無い。週の途中で autopilot を再開すると、同じ週の Issue が作られることがある。そのときは、投稿せずに閉じる。',
         ],
@@ -148,7 +147,7 @@ function renderBuiltinTaskIssue(name, o = {}) {
 }
 
 function pickByFirstLine(issues, line) {
-    const hits = (issues || []).filter((i) => i && Number.isInteger(i.number) && isAutopilotBot(i.user)
+    const hits = (issues || []).filter((i) => i && Number.isInteger(i.number) && i.byHuman === true
         && String(i.firstLine || '').trim() === line);
     const open = hits.filter((i) => i.state !== 'closed');
     const best = (open.length ? open : hits).sort((x, y) => y.number - x.number)[0];
@@ -156,8 +155,8 @@ function pickByFirstLine(issues, line) {
 }
 
 /**
- * もうある組みこみのタスクの Issue（Bot が作ったものだけを信じる）。開いたものが先。
- * @param {{number: number, state?: string, firstLine?: string, user?: object}[]} issues state が無ければ開いたもの
+ * もうある組みこみのタスクの Issue（書きこみの権限がある人間が作ったもの `byHuman` だけ。Bot のものは動かない・#5042）。開いたものが先。
+ * @param {{number: number, state?: string, firstLine?: string, byHuman?: boolean}[]} issues state が無ければ開いたもの
  * @param {string} name
  * @param {string} assignee
  * @returns {{number: number, open: boolean}|null}

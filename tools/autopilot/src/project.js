@@ -17,7 +17,7 @@ const os = require('os');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
@@ -1317,6 +1317,31 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
 }
 
 /**
+ * 1 つの Issue の 🙋 の付け外しを、した人の権限まで読む（#5042）。タスクを始める直前にだけ呼ぶ（1 回の GraphQL）。
+ * 判断は phases.js の hitlReleasePlan。
+ * @param {string} repo `owner/name`
+ * @param {number} issue
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function, resolvePermissions?:Function}} [deps]
+ * @returns {Promise<object[]>} {@link normalizeHitlEvents} の戻り
+ */
+async function getHitlEvents(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    if (!(Number.isInteger(issue) && issue > 0)) throw new Error(`invalid issue number: ${issue}`);
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ issue(number:${issue}){ `
+        + 'timelineItems(last:100,itemTypes:[LABELED_EVENT,UNLABELED_EVENT]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} actor{ __typename login } } '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }} } }}';
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlEvents' }));
+    const node = res.data && res.data.repository && res.data.repository.issue;
+    if (!node) throw new Error(`#${issue} の 🙋 の記録を読めませんでした`);
+    const actors = node.timelineItems.nodes.map((x) => x && x.actor).filter(Boolean);
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
+    return normalizeHitlEvents(node, permissions);
+}
+
+/**
  * 1 つの Issue の timeline から「🙋 を外した」を読む（#4410）。答えの無い質問がある Issue を止めるか決めるときだけ
  * （質問のコメントが見つかったときだけ）呼ぶので、1 回の GraphQL。timeline は直近 30 件だけ。判定は phases.js の
  * questionsHoldPlan。誰が外したかは問わない（人間の代わりにセッションの AI が Bot で外すこともある）。
@@ -1718,7 +1743,7 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listMergedPullRequests, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,
