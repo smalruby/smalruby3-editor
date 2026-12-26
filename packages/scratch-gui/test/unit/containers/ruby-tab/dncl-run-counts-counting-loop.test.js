@@ -302,6 +302,32 @@ describe('the trace table of the run has its columns in the order of the table t
         expect(predictRight(ja, ordered, values).ng).toBe(0);
     }, 20000);
 
+    // The run writes the program again (`x > 5`) after the table to predict was made.
+    test.each([['x>5'], ['x＞5'], ['(x > 5)'], ['x ≧ 6']])(
+        'the condition written %s has one column, and a right prediction matches',
+        async (condition) => {
+            const ja = [
+                'x = 4',
+                'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+                '    x = x + 1',
+                `    もし ${condition} ならば:`,
+                '        表示する(x)',
+            ].join('\n');
+            const { table } = await runJapanese(ja);
+            const shape = predictionShape(ja.split('\n'));
+            const ordered = traceTableInPredictionOrder(table, shape);
+            expect(ordered.columns.map((c) => c.kind)).toEqual(shape.columns.map((c) => c.kind));
+            const predicted = predictRight(ja, table, {
+                i: ['', '1', '2', '3'],
+                x: ['4', '5', '6', '6'],
+                [condition]: ['', '偽', '真', ''],
+                output: ['', '', '6', ''],
+            });
+            expect(predicted.ng).toBe(0);
+        },
+        20000,
+    );
+
     test('a condition the run never came to has an empty column', async () => {
         const ja = [
             'x = 1',

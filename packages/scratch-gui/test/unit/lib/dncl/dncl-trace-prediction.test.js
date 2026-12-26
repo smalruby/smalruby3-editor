@@ -739,6 +739,26 @@ describe('traceTableInPredictionOrder', () => {
         expect(Object.keys(table.rows[0].cells)).toEqual(['var:t:s']);
     });
 
+    // The editor writes the program again when it runs (`x>5` becomes `x > 5`).
+    test.each([['s>3'], ['s＞3'], ['(s > 3)']])('the condition %s is the one the run writes `s > 3`', (written) => {
+        const ran = tableOf(column('variable', 's'), column('condition', 's > 3', 'cond:3'));
+        ran.rows[0].cells = { 'cond:3': { text: '真', changed: true } };
+        const predicted = { columns: [LABEL, column('variable', 's'), column('condition', written), OUTPUT] };
+        expect(namesOf(traceTableInPredictionOrder(ran, predicted))).toEqual(['label', 's', 's > 3', 'output']);
+    });
+
+    test('conditions that differ, or cannot be read, stay columns of their own', () => {
+        const ran = tableOf(column('condition', 's > 3', 'cond:3'));
+        const predicted = { columns: [LABEL, column('condition', 's >= 3'), column('condition', 's >'), OUTPUT] };
+        expect(namesOf(traceTableInPredictionOrder(ran, predicted))).toEqual([
+            'label',
+            's >= 3',
+            's >',
+            's > 3',
+            'output',
+        ]);
+    });
+
     test('without a table, or with only what is shown to predict, nothing changes', () => {
         expect(traceTableInPredictionOrder(null, shape)).toBe(null);
         const empty = { mode: 'line', columns: [], rows: [], truncated: false };

@@ -11,7 +11,7 @@
 // the end row; without a loop, a row for each line the learner thinks changes a value. Nested loops
 // and loops one after another with numbers have the rows of the trace table (`1-1`, `1-2`, ...; `1`,
 // `2`, `1`, `2`); the others start with 3 rows that stand for the times round of the run in their order.
-import { parse } from '@smalruby/ja-notation';
+import { parse, writeJa } from '@smalruby/ja-notation';
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const MAX_INITIAL_ROUNDS = 20;
@@ -555,6 +555,27 @@ const actualRowOf = (shape, table, rows, index) => {
 };
 
 /**
+ * A condition as the editor writes it. The table to predict is made from the words of the learner, and
+ * the run writes the program again (`x>5`, `x＞5` and `(x > 5)` become `x > 5`).
+ * @param {string} name - The condition.
+ * @returns {string} The condition written again, or as it is when it cannot be read.
+ */
+const writtenCondition = (name) => {
+    const { program } = parse(`もし ${name} ならば:\n    x = 1`);
+    const match = program && CONDITION.exec(writeJa(program));
+    return match ? match[1] : name;
+};
+
+/**
+ * What tells that a column of the table to predict and one of the trace table are the same.
+ * @param {object} column - The column.
+ * @param {string} column.kind - Its kind.
+ * @param {?string} column.name - Its name.
+ * @returns {string} The same text for the same column.
+ */
+const columnId = ({ kind, name }) => `${kind}:${kind === 'condition' ? writtenCondition(name) : name}`;
+
+/**
  * The prediction compared with the trace table of the run.
  * @param {object} shape - The shape.
  * @param {Array<object>} rows - The rows the learner filled.
@@ -565,7 +586,8 @@ const actualRowOf = (shape, table, rows, index) => {
  */
 const comparePrediction = (shape, rows, table) => {
     const actualKeys = new Map();
-    for (const column of (table && table.columns) || []) actualKeys.set(`${column.kind}:${column.name}`, column.key);
+    for (const column of (table && table.columns) || []) actualKeys.set(columnId(column), column.key);
+    const keyOf = new Map(shape.columns.map((column) => [column.key, actualKeys.get(columnId(column))]));
     let ok = 0;
     let ng = 0;
     const cells = rows.map((row, index) => {
@@ -578,7 +600,7 @@ const comparePrediction = (shape, rows, table) => {
                 result[column.key] = { status: 'given', actual: given, line: null, from: null };
                 continue;
             }
-            const key = column.kind === 'output' ? 'output' : actualKeys.get(`${column.kind}:${column.name}`);
+            const key = column.kind === 'output' ? 'output' : keyOf.get(column.key);
             const cell = actualRow && key ? actualRow.cells[key] : null;
             const actual = cell ? cell.text : '';
             const same = normalizePredicted(row.cells[column.key]) === normalizePredicted(actual);
@@ -613,17 +635,19 @@ const COLUMN_KINDS = ['label', 'variable', 'condition', 'output'];
  */
 const traceTableInPredictionOrder = (table, shape) => {
     if (!table || table.rows.length === 0) return table;
-    const isSame = (a) => (b) => a.kind === b.kind && a.name === b.name;
+    const predictedIds = shape.columns.map(columnId);
+    const ranIds = new Set(table.columns.map(columnId));
     const missing = shape.columns.filter(
-        (column) =>
-            (column.kind === 'variable' || column.kind === 'condition') && !table.columns.some(isSame(column)),
+        ({ kind }, index) => (kind === 'variable' || kind === 'condition') && !ranIds.has(predictedIds[index]),
     );
-    const placeOf = (column) => {
-        const at = shape.columns.findIndex(isSame(column));
-        return at < 0 ? shape.columns.length : at;
-    };
+    const places = new Map(
+        [...table.columns, ...missing].map((column) => {
+            const at = predictedIds.indexOf(columnId(column));
+            return [column, at < 0 ? shape.columns.length : at];
+        }),
+    );
     const columns = [...table.columns, ...missing].sort(
-        (a, b) => COLUMN_KINDS.indexOf(a.kind) - COLUMN_KINDS.indexOf(b.kind) || placeOf(a) - placeOf(b),
+        (a, b) => COLUMN_KINDS.indexOf(a.kind) - COLUMN_KINDS.indexOf(b.kind) || places.get(a) - places.get(b),
     );
     if (missing.length === 0) return { ...table, columns };
     const emptyCells = Object.fromEntries(missing.map(({ key }) => [key, { text: '', changed: false }]));
