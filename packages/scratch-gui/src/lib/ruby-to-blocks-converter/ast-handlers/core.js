@@ -540,8 +540,7 @@ const CoreHandlers = {
      * @returns {RubyToBlocksConverterError} The error.
      */
     _jumpNotSupportedError(node, message) {
-        const line = this._getNodeStartLine(node);
-        const lineSource = line ? (this._context.sourceCode.split('\n')[line - 1] || '').trim() : '';
+        const lineSource = this._lineSourceOf(node);
         return new RubyToBlocksConverterError(
             node,
             this._translator(message, { SOURCE: lineSource || this._firstLineSource(node) }),

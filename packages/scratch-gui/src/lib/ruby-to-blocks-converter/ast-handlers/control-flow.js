@@ -166,10 +166,7 @@ const ControlFlowHandlers = {
      * @returns {RubyToBlocksConverterError} The error.
      */
     _caseHeadError(lineNode, lastNode) {
-        const start = this._byteOffsetToCharOffset(lineNode.location.startOffset);
-        const end = this._byteOffsetToCharOffset(lastNode.location.startOffset + lastNode.location.length);
-        const head = this._context.sourceCode
-            .slice(start, end)
+        const head = this._sourceBetween(lineNode, lastNode)
             .replace(/\s*\n\s*/g, ' ')
             .replace(/\(\s+/g, '(')
             .replace(/\s+\)/g, ')');
@@ -705,8 +702,7 @@ const ControlFlowHandlers = {
         }
         if (this._getBlockType(blocks[blocks.length - 1]) === 'terminate') {
             // Nothing can follow it, and Ruby never checks the condition.
-            const line = this._getNodeStartLine(node.predicate);
-            const lineSource = line ? (context.sourceCode.split('\n')[line - 1] || '').trim() : '';
+            const lineSource = this._lineSourceOf(node.predicate);
             throw new RubyToBlocksConverterError(
                 node.predicate,
                 this._translator(messages.beginLoopBodyNeverEnds, {

@@ -61,6 +61,10 @@ const ContextUtils = {
             // The analyses of the modules read from other sprites (`_importModuleFromOtherSprites`),
             // whose defs are not in the tree of this code
             importedAnalyses: [],
+            // The codes and the trees of those modules (`_importedModuleOf` of node-utils.js), since the
+            // locations of their nodes are those of the module's code: {code, byteToChar, root,
+            // parentOfNode, includeNode}
+            importedModules: [],
             // The scope indexes of the methods of modules read from other sprites, which are not in
             // the analysis of this code (`_scopeIndexOfDef`)
             importedScopeIndexes: new Map(),

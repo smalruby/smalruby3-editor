@@ -138,6 +138,19 @@ const AnalyzeStage = {
     },
 
     /**
+     * How many times a method is called as a value (`procedures.valueCallCounts`), in this code and in
+     * the modules read from other sprites.
+     * @param {string} name - The name of the method.
+     * @returns {number} The number of the calls.
+     */
+    _valueCallCountOf(name) {
+        return [this._context.analysis, ...this._context.importedAnalyses].reduce(
+            (count, analysis) => count + ((analysis && analysis.procedures.valueCallCounts[name]) || 0),
+            0,
+        );
+    },
+
+    /**
      * The entry of `procedures.definitions` of a DefNode, from the analysis of this code or of a
      * module read from another sprite.
      * @param {object} defNode - The DefNode.

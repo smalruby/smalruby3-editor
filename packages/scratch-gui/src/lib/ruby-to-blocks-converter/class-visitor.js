@@ -68,7 +68,10 @@ const ClassVisitor = {
                     this._translator(messages.includeNotSupportedInStage),
                 );
             }
-            if (!this._context.modules[statement.name] && !this._importModuleFromOtherSprites(statement.name)) {
+            if (
+                !this._context.modules[statement.name] &&
+                !this._importModuleFromOtherSprites(statement.name, statement.node)
+            ) {
                 throw new RubyToBlocksConverterError(
                     statement.node,
                     this._translator(messages.undefinedModule, { NAME: statement.name }),

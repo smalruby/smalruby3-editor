@@ -213,9 +213,13 @@ export default function (Generator) {
     //   say(_rv_, 2)
     // with:
     //   say(receiver.method, 2)
+    // Code made without `finishTargets` (module-sync.js) calls `inlineReturnValues` itself.
     const originalFinishTargets = Generator.finishTargets.bind(Generator);
     Generator.finishTargets = function (code, options) {
-        code = originalFinishTargets(code, options);
+        return this.inlineReturnValues(originalFinishTargets(code, options));
+    };
+
+    Generator.inlineReturnValues = function (code) {
         // Replace: "  expr.method\n  ...(_rv_)..." → inline expr.method into _rv_
         // Pattern: a line ending with .method_call (optionally with args, and `[n]` after `split`),
         // followed by a line that references _rv_ or _rv_truthy_. The line of a C block
@@ -248,8 +252,7 @@ export default function (Generator) {
             }
             lines.push(line);
         });
-        code = lines.join('\n');
-        return code;
+        return lines.join('\n');
     };
 
     return Generator;

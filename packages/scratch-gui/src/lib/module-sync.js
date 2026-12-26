@@ -66,9 +66,8 @@ export const findTargetsWithModule = (vm, moduleName, excludeTargetId) => {
  */
 export const generateTargetCode = (target, version) => {
     RubyGenerator.initTargets({});
-    return RubyGenerator.targetToCode_(target, {
-        version,
-    });
+    // `targetToCode_` leaves the method blocks (`"ab".reverse`) apart from their return values (`_rv_`)
+    return RubyGenerator.inlineReturnValues(RubyGenerator.targetToCode_(target, { version }));
 };
 
 /**
