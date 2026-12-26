@@ -4,12 +4,13 @@
  * - `handyFeatures`: 設定の「便利な機能を使ってみる」。オンのときだけ、パレットをたたむ ◀・
  *   コードの場所のカメラ・バックパックを出す。端末ごとに localStorage に覚える（入は 'true'、切は 'false'）。
  *   バックパックに中身がある端末は、覚えた値が 'false' でも入で始めて 'true' を覚える。
- *   人間が切にしたとき・「表示を最初に戻す」では 'false' を覚える（バックパックが空のときだけ）。
+ *   人間が切にしたとき・「表示の設定をリセット」では 'false' を覚える（バックパックが空のときだけ）。
  *   URL の `?features=handy` で開いたときは、覚えた値より優先して入で始め、localStorage には書かない
  *   （テスト・確かめの道具・先生が配る URL を一度開いただけで、端末の既定が変わらないように）。
  * - `classroomUsed`: この端末でクラスを一度でも使ったか。使ったら、メニューバーに「クラス」を出す。
  *   クラスの跡（下の CLASSROOM_TRACES）が 1 つでもあれば使ったとみなし、`smalruby:classroomUsed` に記録して
- *   消さない（クラスから抜けても・「表示を最初に戻す」でも消さない）。
+ *   消さない（クラスから抜けても・「表示の設定をリセット」でも消さない）。消すのは「すべての設定と記録をリセット」
+ *   （lib/reset-all.js）だけ。
  *
  * - `backpackHasContents`: バックパックに中身があるか。端末に覚えず、バックパックの置き場（`smalrubyBackpack`）から読む。
  *   中身があるあいだは、便利な機能を切にできない（設定で、利用者が作ったものを見えなくしない）。
@@ -18,6 +19,9 @@
  * - `mobileGui`: いまスマホの画面（MobileGui）か。端末に覚えず、MobileGui が出ているあいだだけ true。
  *   スマホの画面でも、カメラとバックパックは便利な機能の入・切に従う（切りかえはドロワーにある）。
  *   パレットをたたむ ◀ だけは、コードの場所を空けるためにいつも出す（`selectPaletteToggleShown`）。
+ *
+ * - `resetAllOpen`: 「すべての設定と記録をリセット」の確かめの画面（containers/reset-all-dialog.jsx）を開いているか。
+ *   端末に覚えない。
  *
  * 既定（はじめて開いた端末）はどれも false で、教科書と同じ画面になる。
  * 跡の一覧と理由は docs/design-system/textbook-layout.md の「状態の読み書き」。
@@ -49,6 +53,7 @@ import { showPalette } from './palette-visibility.js';
 const SET_HANDY_FEATURES = 'scratch-gui/textbook-layout/SET_HANDY_FEATURES';
 const SET_MOBILE_GUI = 'scratch-gui/textbook-layout/SET_MOBILE_GUI';
 const SET_BACKPACK_HAS_CONTENTS = 'scratch-gui/textbook-layout/SET_BACKPACK_HAS_CONTENTS';
+const SET_RESET_ALL_OPEN = 'scratch-gui/textbook-layout/SET_RESET_ALL_OPEN';
 // クラスの参加（CLASSROOM_SET_SESSION）と先生のログイン（CLASSROOM_SET_TEACHER_LOGGED_IN）も、ここで聞く。
 
 const HANDY_FEATURES_KEY = 'smalruby:handyFeatures';
@@ -166,7 +171,12 @@ const detectTextbookLayout = () => ({
     classroomUsed: detectClassroomUsed(),
 });
 
-const initialState = { ...detectTextbookLayout(), mobileGui: false, backpackHasContents: readBackpackHasContents() };
+const initialState = {
+    ...detectTextbookLayout(),
+    mobileGui: false,
+    backpackHasContents: readBackpackHasContents(),
+    resetAllOpen: false,
+};
 
 const markClassroomUsed = (state) => {
     if (state.classroomUsed) return state;
@@ -194,6 +204,8 @@ const reducer = function (state, action) {
         }
         case SET_MOBILE_GUI:
             return { ...state, mobileGui: !!action.on };
+        case SET_RESET_ALL_OPEN:
+            return { ...state, resetAllOpen: !!action.open };
         case CLASSROOM_SET_SESSION:
             return markClassroomUsed(state);
         case CLASSROOM_SET_TEACHER_LOGGED_IN:
@@ -205,6 +217,8 @@ const reducer = function (state, action) {
 
 const setHandyFeatures = (on) => ({ type: SET_HANDY_FEATURES, on });
 const setMobileGui = (on) => ({ type: SET_MOBILE_GUI, on });
+const openResetAllDialog = () => ({ type: SET_RESET_ALL_OPEN, open: true });
+const closeResetAllDialog = () => ({ type: SET_RESET_ALL_OPEN, open: false });
 
 /**
  * バックパックに中身があるかを知らせる action。中身が入ったら、便利な機能を入にする。
@@ -267,8 +281,10 @@ const selectHandyFeaturesLocked = (state) => {
 export {
     reducer as default,
     initialState as textbookLayoutInitialState,
+    closeResetAllDialog,
     detectTextbookLayout,
     leaveMobileGuiActions,
+    openResetAllDialog,
     selectHandyFeaturesLocked,
     selectHandyFeaturesShown,
     selectPaletteToggleShown,

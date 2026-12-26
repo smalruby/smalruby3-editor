@@ -1,8 +1,9 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
+import { useStripLinkFocus } from '../../lib/use-strip-link-focus.js';
 import { JAPANESE_TAB_INDEX } from '../../reducers/editor-tab.js';
 import { isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
 import { toggleSmalrubyConsole } from '../../reducers/smalruby-console.js';
@@ -73,6 +74,15 @@ const useConsoleExtensionLoaded = (vm) => {
 const SmalrubyConsoleButton = ({ alwaysShown = false, isOpen, unread, vm, onToggle }) => {
     const intl = useIntl();
     const loaded = useConsoleExtensionLoaded(vm);
+    // the button may go away when it hides the console of the full screen
+    const { linkRef, notePress } = useStripLinkFocus('stage-header-unfullscreen');
+    const handleClick = useCallback(
+        (e) => {
+            notePress(e);
+            onToggle();
+        },
+        [notePress, onToggle],
+    );
     if (!loaded && !isOpen && !alwaysShown) return null;
     const title = intl.formatMessage(isOpen ? messages.hide : messages.show);
     return (
@@ -81,7 +91,8 @@ const SmalrubyConsoleButton = ({ alwaysShown = false, isOpen, unread, vm, onTogg
             aria-pressed={isOpen}
             className={classNames(styles.button, { [styles.isOpen]: isOpen })}
             data-testid="smalruby-console-button"
-            onClick={onToggle}
+            onClick={handleClick}
+            ref={linkRef}
             title={title}
             type="button"
         >

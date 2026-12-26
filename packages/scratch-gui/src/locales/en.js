@@ -15,10 +15,23 @@ export default {
     'gui.computerFile.autoSaveFailed':
         'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Click "Save directly" to try again, or use "Save to your computer".',
     'gui.computerFile.needsPermission': 'Click to allow saving to the file and save the project.',
+    'gui.computerFile.openRetry':
+        'Could not open the window to choose a file. Click "Load from your computer" again.',
+    'gui.computerFile.autoSaveConflictMobile':
+        'The file was changed somewhere else (in another tab or app), so automatic saving has stopped. To overwrite the file, use "Save" in the menu (☰). To keep both, use "Save As...".',
+    'gui.computerFile.autoSaveMissingMobile':
+        'The file was not found (it may have been moved, renamed or deleted), so automatic saving has stopped. Use "Save As..." in the menu (☰) to save the project.',
+    'gui.computerFile.autoSaveFailedMobile':
+        'Could not save the project to the file, so automatic saving has stopped. Your project has not been saved yet. Use "Save" in the menu (☰) to try again, or use "Save As...".',
+    'gui.computerFile.openRetryMobile':
+        'Could not open the window to choose a file. Tap "Device" under "Open from" in the menu (☰) again.',
+    'gui.computerFile.writeBlockedMobile':
+        'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save" and "Save As..." in the menu (☰) download the project in this browser.',
     'gui.computerFile.autoSaveStopped': 'Automatic saving has stopped. Click to save the project now.',
     'gui.computerFile.overwriteTitle': 'Overwrite the file',
     'gui.computerFile.overwriteButton': 'Overwrite',
     'gui.computerFile.overwriteCancel': 'Cancel',
+    'gui.sliderModal.title': 'Change slider range',
     // Confirm dialogs (lib/confirm-dialog.js)
     'gui.confirmDialog.cancel': 'Cancel',
     'gui.lessons.replaceConfirm.title': 'Start the lesson',
@@ -263,11 +276,38 @@ export default {
     'gui.japaneseTabLock.locked': 'You cannot use the Japanese tab now',
     'gui.japaneseTabLock.switchAnyway': 'Use it anyway',
     'gui.textbookLayout.joinClassroom': 'Join a class...',
-    'gui.textbookLayout.resetDisplayLocked': 'You cannot put the look back while the backpack has something in it.',
-    'gui.textbookLayout.resetDisplay': 'Put the look back to the start',
+    'gui.textbookLayout.resetSettings': 'Reset settings',
+    'gui.textbookLayout.resetDisplayLocked': 'You cannot reset while the backpack has something in it.',
+    'gui.textbookLayout.resetDisplay': 'Reset display settings...',
+    'gui.textbookLayout.resetConfirmTitle': 'Reset display settings',
     'gui.textbookLayout.resetConfirm':
         'Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
     'gui.textbookLayout.resetConfirmOk': 'Put it back',
+    'gui.textbookLayout.resetAll': 'Reset all settings and records...',
+    'gui.resetAll.title': 'Reset all settings and records?',
+    'gui.resetAll.keepsProjects': 'Projects you saved are not deleted.',
+    'gui.resetAll.removes': 'These are removed from this device. You cannot undo this.',
+    'gui.resetAll.display': 'Display settings (language, colors, Ruby version, stage size, handy features and so on)',
+    'gui.resetAll.lessons': 'Lesson progress ({count, plural, one {# challenge} other {# challenges}} completed)',
+    'gui.resetAll.joined': 'Joining the class ({name}, seat number {seatNumber})',
+    'gui.resetAll.joinedName': 'Joining the class ({name})',
+    'gui.resetAll.joinedSeat': 'Joining the class (seat number {seatNumber})',
+    'gui.resetAll.joinedOnly': 'Joining the class',
+    'gui.resetAll.leaves': 'You leave the class. The work you submitted is kept.',
+    'gui.resetAll.teacherLogin': "The teacher's login",
+    'gui.resetAll.teacherLoginAndGrade': "The teacher's login and the settings of the overall grade",
+    'gui.resetAll.overallGrade': "The teacher's settings of the overall grade",
+    'gui.resetAll.others': 'Other records (auto-correct, practice partner settings, guides you have seen and so on)',
+    'gui.resetAll.keptTitle': 'What stays',
+    'gui.resetAll.kept': 'Projects saved to your computer or Google Drive',
+    'gui.resetAll.unsaved':
+        'The open project has changes that are not saved. Save it to reset. If you do not need it, make a new project first.',
+    'gui.resetAll.save': 'Save to your computer',
+    'gui.resetAll.teacherWork':
+        'Class management has work that is not finished, such as comments you have not returned. Finish it or log out first.',
+    'gui.resetAll.cancel': 'Cancel',
+    'gui.resetAll.confirm': 'Reset',
+    'gui.resetAll.busy': 'Resetting...',
     'gui.menuBar.classroomSubmit': 'Submit',
     'gui.menuBar.classroomSubmitted': 'Submitted ✓',
     'gui.menuBar.classroomReturned': 'Returned ✓',
@@ -331,6 +371,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': 'Join code (the 6 letters your teacher shows)',
     'gui.classroom.studentJoin.teacherQuestion':
         'Are you a teacher? Create a class to get a join code for your students.',
+    'gui.classroom.error.joinCodeLength':
+        'A join code has 6 characters. Check it against the code your teacher shows, and enter it again.',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'This join code has a character that cannot be used. Check it letter by letter against the code your teacher shows, and enter it again.',
     'gui.classroom.error.invalidJoinCode':
         'No assignment has this join code. Check it letter by letter against the code your teacher shows, and enter it again.',
     'gui.classroom.error.classroomInactive': 'This assignment has ended.',
@@ -673,6 +717,10 @@ export default {
     'gui.classroom.classList.settings': 'Settings',
     'gui.classroom.classSettings.coTeachersLabel': 'Co-teachers (class-wide)',
     'gui.classroom.classSettings.coTeacherPlaceholder': 'Co-teacher email',
+    'gui.classroom.classSettings.coTeacherHint':
+        'A teacher with a Microsoft account can join as a co-teacher only when the account has an email address.',
+    'gui.classroom.classList.noEmail':
+        "We cannot confirm an email address from your Microsoft account, so you cannot join other teachers' classes as a co-teacher. You can still use your own classes.",
     'gui.classroom.classSettings.addCoTeacher': 'Add',
     'gui.classroom.classSettings.archive': 'Archive',
     'gui.classroom.classSettings.unarchive': 'Unarchive',
@@ -1431,6 +1479,7 @@ export default {
     'gui.smalruby3.telemetryOptIn.body2':
         'The information we collect includes language selection, blocks usage, and some events like saving, loading, and uploading a project. We DO NOT collect any personal information.',
     'gui.telemetryOptIn.buttonTextNo': 'No, thanks',
+    'gui.extensionLibrary.chooseAnExtension': 'Choose an Extension',
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
     'gui.smalruby3.prismError.missingEndAt':
         'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
@@ -1732,6 +1781,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'playing',
     'gui.koshienMockPanel.statusCompleted': 'GOAL!',
     'gui.koshienMockPanel.statusTimeup': 'time up',
+    'gui.koshienMockPanel.statusHalted': 'stopped by an error',
     'gui.koshienMockPanel.tipCoordinate': 'Cell',
     'gui.koshienMockPanel.tipMap': 'Map',
     'gui.koshienMockPanel.tipItem': 'Item',
@@ -2741,7 +2791,6 @@ export default {
     'gui.rubyToolbar.commandList': 'Command list',
     'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
     'gui.commandList.title': 'Commands',
-    'gui.commandList.close': 'Close the commands',
     'gui.commandList.search': 'Find a command (e.g. repeat, display)',
     'gui.commandList.empty': 'No command matches. Try other words.',
     'gui.commandList.statement': 'stmt',

@@ -30,7 +30,6 @@ const credentialsIo = require('./credentials-io');
 const J = require('./judgment-ledger');
 const judgmentIo = require('./judgment-ledger-io');
 const SEO = require('./seo-monthly');
-const WX = require('./weekly-x-post');
 const R = require('./recheck');
 const TI = require('./task-issues');
 
@@ -278,7 +277,7 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
     const key = `learnings-${stamp}`;
     const ids = review ? review.ids : entries.map((e) => e.id);
     const work = review
-        ? L.renderAgreedLearningsWorkFile(review.agreed || [], { issue: review.issue, url: review.url, repo: cfg.repo, entries })
+        ? L.renderAgreedLearningsWorkFile(review.agreed || [], { issue: review.issue, url: review.url, repo: cfg.repo, entries, rejected: review.rejected || [] })
         : L.renderLearningsWorkFile(entries);
     const run = (async () => {
         try {
@@ -298,8 +297,15 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
             if (r.result.signal !== 'done' || !Number.isInteger(n) || n <= 0) {
                 throw new Error(r.result.error || r.result.reason || 'worker did not report a PR number');
             }
-            writeJson(prRecordPath(root), { number: n, ids, key, review: review ? review.issue : null, createdAt: new Date(cfg.now()).toISOString() });
+            const rec = { number: n, ids, key, review: review ? review.issue : null, createdAt: new Date(cfg.now()).toISOString() };
+            if (review) {
+                rec.handedOff = false;
+                rec.reasonRequest = L.renderLearningReasonRequest(
+                    L.learningsAdrItems(review.agreed || [], review.rejected || [], entries), { issue: review.issue });
+            }
+            writeJson(prRecordPath(root), rec);
             log(`learnings: PR #${n} を作りました（${ids.length} 件）`);
+            await handOffLearningsPr(cfg, s, log, rec, deps);
         } catch (e) {
             s.lastLearningsError = sanitizeForSurface(e.message || String(e), 300);
             log(`learnings: PR の作成に失敗: ${s.lastLearningsError}`);
@@ -312,11 +318,41 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
 }
 
 /**
+ * 見直しから作った学びの PR を、人間のレビュー待ち（Review・🙋）に渡す（#5055）。人間が理由をコメントして 🙋 を外すと、
+ * ふつうの PR と同じく address-review が動く（見直しの Issue は Backlog のままだと、🙋 を外しても何も起きない）。
+ * - PR を作った worktree を先に片づける（同じブランチを 2 つの worktree で取り出せず、address-review が始まらないため。ブランチは残す）
+ * - 🙋 は Issue と PR の両方に、Status を動かす前に付ける（片方でも無いとゲートが開いているとみなされる）
+ * - 理由を頼むコメントは、Bot の目印があれば書かない（1 回だけ）
+ * 途中で失敗したら `handedOff: false` のまま残し、「PR を開く」を押したときに続きをする。どの段も 2 度行ってよい。
+ */
+async function handOffLearningsPr(cfg, s, log, rec, deps = {}) {
+    const root = rootOf(cfg);
+    const io = { ...project, ...(deps.io || {}) };
+    if (rec.handedOff !== false) return; // 見直しを通らない PR・渡し終えた PR
+    try {
+        await (deps.execFileP || execFileP)(path.join(root, 'bin', 'autopilot-worktree'), ['remove', rec.key], { cwd: root });
+        const token = await io.botToken();
+        await io.editLabels(cfg.repo, rec.review, 'issue', { add: [HITL_LABEL] }, token);
+        await io.editLabels(cfg.repo, rec.number, 'pr', { add: [HITL_LABEL] }, token);
+        if (rec.reasonRequest && !L.findLearningReasonRequest(await io.listIssueComments(cfg.repo, rec.number, await io.readToken()))) {
+            await io.postIssueComment(cfg.repo, rec.number, rec.reasonRequest, token);
+        }
+        const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, rec.review, token);
+        await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId,
+            [{ field: 'Status', value: 'Review' }, { field: 'AI Status', value: null }], token);
+        writeJson(prRecordPath(root), { ...rec, handedOff: true });
+    } catch (e) {
+        s.lastLearningsError = `学びの PR #${rec.number} をレビュー待ちに渡せませんでした（「PR を開く」を押すとやり直します）: ${sanitizeForSurface(e.message || String(e), 200)}`;
+        log(`learnings: ${s.lastLearningsError}`);
+    }
+}
+
+/**
  * 学びの PR を確かめる（モニターのボタン・`POST /learnings/check`・#3259）。develop は人間の Approve が必須なので、
  * Bot はマージしない。モニターが PR を開き、人間が GitHub で Approve してマージする。
  * - マージされていたら、PR に入れた学びと記録を消す（学びの worktree も片づける）
  * - 閉じられていたら記録だけ消す（学びは残る＝次に PR にし直せる）
- * - 開いていれば、マージしてよいか（CI・変えたファイル）を返す。読むだけで何も書かない
+ * - 開いていれば、マージしてよいか（CI・変えたファイル）を返す。書くのは、作ったときに失敗した引き渡しの続きだけ（{@link handOffLearningsPr}）
  */
 async function checkLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
@@ -354,6 +390,10 @@ async function checkLearningsPr(cfg, state, log, deps = {}) {
                 merged: Boolean(info.merged), cleared: true, pr: rec.number, url,
                 reason: info.merged ? `PR #${rec.number} はマージされました。学びを片づけました` : `PR #${rec.number} は閉じられていました（学びは残します）`,
             };
+        }
+        if (rec.handedOff === false) {
+            s.lastLearningsError = null;
+            await handOffLearningsPr(cfg, s, log, rec, deps);
         }
         const verdict = L.canMergeLearningsPr({ ...info, checks: L.summarizeChecks(info.checkRuns) });
         return {
@@ -420,16 +460,6 @@ async function runLearningsReviewRound(cfg, state, log, rec, mode, deps = {}) {
     }
     if (!outcome) return null;
     if (outcome.action === 'pr') await startLearningsPr(cfg, state, log, { ...deps, await: true, review: outcome.rec });
-    if (outcome.action === 'close') {
-        // 全部「捨てる」・「書かない」だった: 書くものが無いので、学びを片づけて Issue を閉じる
-        removeLearnings(root, rec.ids);
-        writeReviewRecord(root, null);
-        try {
-            const token = await io.botToken();
-            await io.postIssueComment(cfg.repo, rec.issue, '見直しの答えでは、書く学びがありませんでした（全部「捨てる」か「書かない」）。ためた学びを片づけて閉じます。', token);
-            await io.closeIssue(cfg.repo, rec.issue, token);
-        } catch (e) { log(`learnings-review #${rec.issue}: 閉じられませんでした: ${sanitizeForSurface(e.message, 200)}`); }
-    }
     return outcome;
 }
 
@@ -543,7 +573,7 @@ async function alignToDevelop(cwd, name, log, deps = {}) {
 }
 
 /**
- * 組みこみのタスクを daemon の中で行う（#3355）。どれも何度動かしても同じ結果になる（その月・その週の Issue があれば作らない など）。
+ * 組みこみのタスクを daemon の中で行う（#3355）。どれも何度動かしても同じ結果になる（その月の Issue があれば作らない など）。
  * @param {string} name tasks.js の BUILTIN_TASKS
  * @param {object} cfg
  * @param {object} state daemon の状態
@@ -555,7 +585,6 @@ async function runBuiltinTask(name, cfg, state, log, deps = {}) {
     if (name === 'credential-expiry') return runCredentialExpiryCheck(cfg, log, deps);
     if (name === 'judgment-check') return runJudgmentCheck(cfg, log, deps);
     if (name === 'seo-monthly') return runSeoMonthly(cfg, log, deps);
-    if (name === 'weekly-x-post') return runWeeklyXPost(cfg, state, log, deps);
     if (name === 'recheck') return runRecheck(cfg, state, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${name}` };
 }
@@ -728,86 +757,6 @@ async function runSeoMonthly(cfg, log, deps = {}) {
         log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.month}）`);
     }
     return { signal: 'done', summary: SEO.seoMonthlySummary(plan, number) };
-}
-
-/**
- * その週の「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る（#4420）。判断は weekly-x-post.js の
- * `weeklyXPostPlan`。その週の Issue の探し方は SEO の月次と同じ（手元に記録は持たない・担当で絞らない）。
- * 作るときだけ、先週 develop にマージした PR を読み（読み取りのトークン）、軽い worker に 1 つ選んで文案を書かせる。
- * PR を読めない・worker が落ちた・文案が決まりに合わないときは、決まった文案で作る（週 1 回なので逃さない）。
- * 使う人に見える PR が無い・worker が紹介するものが無いと答えた週は休む（Issue を作らない）。
- * Issue を作る・Project に入れるのは daemon（単一ライター）。worker は結果を返すだけ。
- * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
- * @param {object} state daemon の状態（worker の blocked をモニターに出す）
- * @param {function} log
- * @param {object} [deps] テスト用（io・runWeeklyXPostWorker）と worker の起動（workerCommand）
- * @returns {Promise<{signal: string, summary: string}>}
- */
-async function runWeeklyXPost(cfg, state, log, deps = {}) {
-    const io = { ...project, ...(deps.io || {}) };
-    const name = 'task weekly-x-post';
-    const nowMs = cfg.now();
-    const candidates = await findCandidates(io, cfg, { name: 'weekly-x-post', phrase: WX.WEEKLY_X_POST_SEARCH_PHRASE }, log);
-    if (!candidates) log(`${name}: その週の Issue を探せませんでした（作ります）`);
-    const plan = WX.weeklyXPostPlan(nowMs, { issue: WX.findWeeklyXPostIssue(candidates, WX.weeklyXPostWeekKey(nowMs)) });
-    let number = plan.issue;
-    if (plan.action === 'create') {
-        let material = null;
-        let materialError = false;
-        try {
-            const prs = await io.listMergedPullRequests(cfg.repo,
-                { base: 'develop', from: plan.range.from, to: plan.range.to }, await io.readToken());
-            material = WX.selectWeeklyMaterial(prs);
-        } catch (e) {
-            materialError = true;
-            log(`${name}: 先週の PR を取れませんでした（決まった文案で作ります）: ${sanitizeForSurface(e.message, 200)}`);
-        }
-        const rest = (reason) => ({ signal: 'done', summary: WX.weeklyXPostSummary({ action: 'rest', week: plan.week, reason }) });
-        let post = null;
-        if (material) {
-            if (!material.items.length) return rest('使う人に見える PR が無い');
-            try {
-                const r = await (deps.runWeeklyXPostWorker || runWeeklyXPostWorker)(plan.week, material, WX.pastWeeklyXPostIssues(candidates), cfg, state, log, deps);
-                if (!r.ok) throw new Error(r.reason || 'worker failed');
-                const res = WX.normalizeWeeklyXPostResult(r.result, material);
-                if (res.outcome === 'skip') return rest(res.reason);
-                if (res.outcome === 'invalid') throw new Error(res.errors.join('・'));
-                post = res;
-            } catch (e) {
-                log(`${name}: worker の文案を使えません（決まった文案で作ります）: ${sanitizeForSurface(e.message || String(e), 200)}`);
-            }
-        }
-        const { title, body } = WX.renderWeeklyXPostIssue(plan.week, { material, materialError, post, repo: cfg.repo });
-        const token = await io.botToken();
-        number = await io.createIssue(cfg.repo, {
-            title, body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
-        }, token);
-        try {
-            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
-            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, WX.weeklyXPostIntents(), token);
-        } catch (e) {
-            log(`${name}: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
-        }
-        log(`${name}: 人間待ちの Issue #${number} を作りました（${plan.week} の週）`);
-    }
-    return { signal: 'done', summary: WX.weeklyXPostSummary(plan, number) };
-}
-
-/**
- * 「今週のスモウルビー」の文案を書く worker を 1 つ走らせる（`autopilot-weekly-x-post`）。最新の develop にそろえて始める。
- * @returns {Promise<{ok: boolean, result?: object, reason?: string}>}
- */
-async function runWeeklyXPostWorker(week, material, past, cfg, state, log, deps = {}) {
-    const promptRel = 'tmp/autopilot-weekly-x-post.md';
-    return runDetachedWorker({
-        key: 'weekly-x-post', phase: 'weekly-x-post', skill: 'autopilot-weekly-x-post', cfg, log, state,
-        env: { AUTOPILOT_X_POST_PROMPT_FILE: promptRel },
-        prepare: async (cwd) => {
-            await alignToDevelop(cwd, 'weekly-x-post', log, deps);
-            fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
-            fs.writeFileSync(path.join(cwd, promptRel), WX.weeklyXPostPromptText(week, material, past));
-        },
-    }, deps);
 }
 
 /**

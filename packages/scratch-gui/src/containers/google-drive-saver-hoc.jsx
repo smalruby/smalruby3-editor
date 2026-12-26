@@ -20,14 +20,19 @@ import { projectTitleInitialState, setProjectTitle } from '../reducers/project-t
 
 /**
  * Higher Order Component to provide behavior for saving projects to Google Drive.
+ * The mobile screen draws two of these at once: the MenuBar (hidden by CSS) and
+ * the MobileDrawer. Only the one made for the current screen auto-saves, so the
+ * same file is not written twice (#3827).
  * @param {React.Component} WrappedComponent the component to add Google Drive saving functionality to
+ * @param {object} [options] - Options.
+ * @param {boolean} [options.forMobileGui] - True when the component belongs to the mobile screen (MobileGui).
  * @returns {React.Component} WrappedComponent with Google Drive saving functionality added
  *
  * <GoogleDriveSaverHOC>
  *     <WrappedComponent />
  * </GoogleDriveSaverHOC>
  */
-const GoogleDriveSaverHOC = function (WrappedComponent) {
+const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false } = {}) {
     class GoogleDriveSaverComponent extends React.Component {
         constructor(props) {
             super(props);
@@ -37,6 +42,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 'handleSaveDirectlyToGoogleDrive',
                 'handleCancelGoogleDriveSave',
                 'getProjectFilename',
+                'ownsAutoSave',
                 'scheduleAutoSave',
                 'clearAutoSaveTimeout',
                 'tryToAutoSave',
@@ -58,8 +64,11 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }
 
         componentDidUpdate(prevProps) {
-            // Schedule auto-save when project changes
-            if (this.props.projectChanged && !prevProps.projectChanged) {
+            // Schedule auto-save when project changes. Changing between the
+            // mobile and desktop screens makes the GUI again and drops the
+            // waiting timer, so the new owner takes over the unsaved change (#3827).
+            const becameOwner = this.ownsAutoSave() && !this.ownsAutoSave(prevProps);
+            if (this.props.projectChanged && (!prevProps.projectChanged || becameOwner)) {
                 this.scheduleAutoSave();
             }
         }
@@ -182,12 +191,23 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }
 
         /**
+         * Whether this component is the one that auto-saves on the current
+         * screen (#3827).
+         * @param {object} [props] - The props to look at (the current ones by default).
+         * @returns {boolean} True when this component auto-saves.
+         */
+        ownsAutoSave(props = this.props) {
+            return Boolean(props.mobileGui) === forMobileGui;
+        }
+
+        /**
          * Schedule auto-save after interval
          */
         scheduleAutoSave() {
             // Only auto-save if file is from Google Drive and not already saving
             const isGoogleDriveFile = this.props.googleDriveFile && this.props.googleDriveFile.isGoogleDriveFile;
             if (
+                this.ownsAutoSave() &&
                 isGoogleDriveFile &&
                 this.state.autoSaveTimeoutId === null &&
                 this.state.saveDirectStatus !== 'saving' &&
@@ -424,6 +444,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
                 closeFileMenu: _closeFileMenuProp,
                 intl,
                 locale: _locale,
+                mobileGui: _mobileGui,
                 onCloseGoogleDriveSaveAlerts: _onCloseGoogleDriveSaveAlerts,
                 onShowGoogleDriveAlert: _onShowGoogleDriveAlert,
                 projectTitle: _projectTitle,
@@ -459,6 +480,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
         }),
         intl: intlShape.isRequired,
         locale: PropTypes.string,
+        mobileGui: PropTypes.bool,
         onCloseGoogleDriveSaveAlerts: PropTypes.func,
         onSetGoogleDriveFile: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
@@ -476,6 +498,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent) {
     const mapStateToProps = (state) => ({
         googleDriveFile: state.scratchGui.googleDriveFile,
         locale: state.locales.locale,
+        mobileGui: Boolean(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.mobileGui),
         projectChanged: state.scratchGui.projectChanged,
         projectTitle: state.scratchGui.projectTitle,
         saveProjectSb3: state.scratchGui.vm.saveProjectSb3.bind(state.scratchGui.vm),

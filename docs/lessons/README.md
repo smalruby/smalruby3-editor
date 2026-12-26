@@ -2253,8 +2253,9 @@ partner: {
   「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・
   `containers/lesson-goal-watcher.jsx`）。
 
-教科書会社の教材（`MATERIAL_KINDS.TEXTBOOK`・🌐）はいまは載せていない。教科書の QR コードの先は、その教科書を使う生徒だけのものなので、
-リンクしない（`.claude/rules/education-content.md`）。
+教科書会社のページ（`MATERIAL_KINDS.TEXTBOOK`・🌐）は、スモウルビーに特化したコンテンツの、開隆堂「やってみよう！プログラミング」だけを載せている。
+教科書の該当箇所の教材（QR コードの先・教科書のリンクページ）は、その教科書を使う生徒だけのものなので、リンクしない
+（リンク先ごとの決まりは `.claude/rules/education-content.md`）。
 
 いまのコースの教材:
 
@@ -2262,6 +2263,7 @@ partner: {
 |---|---|---|
 | きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
 | きょうからプログラマー（Ruby） | 📖 同じ第 1 章（ブロックのコースと同じ教材） | 同上 |
+| チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/chat/（標準課題の単元の URL） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/sensor-control/ |
 | スモウルビー甲子園にちょうせん | 📄 ワークシート「スモウルビー甲子園にちょうせん」（高校 2 時間の特別授業。命令の一覧・座標の方眼・作戦シート・練習マップ集） | https://smalruby.app/assignments/koshien/ |
@@ -2435,7 +2437,8 @@ partner: {
   （縦は 10rem まで）。
   - **SP・タッチ**: タッチでは乗せる操作が無いので、課題の文（`button`）のタップで開き、もう一度のタップで
     閉じる。開いているあいだは外（コードエリアも含む）を押す・Esc でも閉じる。キーボードでも課題の文に
-    フォーカスして Enter で開閉できる。乗せて出すのはポインタの種類が `mouse` のときだけ（タッチでも
+    フォーカスして Enter で開閉できる。ルビー・日本語のタブのツールバーの開くメニュー（`⋯`・スプライトの候補）も開いているときは、
+    メニューを全文より手前に出し（`$z-index-ruby-toolbar-popup` = 479）、1 回目の Esc でメニューだけ、次の Esc で全文を閉じる。乗せて出すのはポインタの種類が `mouse` のときだけ（タッチでも
     `pointerover` が来るため）で、マウスで課題の文を押しても開いたままにはしない（離せば消える）。
   - **パネルの置き方**: `position: absolute` でバーの下に、バーと同じ幅（画面の幅）で重ねるので、エディタの列・
     ステージの列の幅も高さも変えない（ステージは押し出さない）。マウスで出しているときは `pointer-events: none`（パネルの上へ動かしても
@@ -2630,7 +2633,7 @@ partner: {
     ツールバーのボタン・スイッチ（▶・命令一覧・自動置換など）を覆うときは、そのすぐ下（エディタの上の端）へ下げる。
     SP の横向き（844×390）では課題バーのすぐ下にツールバーがあり、ヒントが指すスイッチを札が覆って押せなかったため。
     下げた先で命令一覧（開いているとき）にかかるときは、命令一覧の右（エディタの上の端）へ横にずらす。下げ続けると
-    命令一覧の「◀」と検索の欄を覆うため。右に入らないとき・ずらすとステージの列にかかるときは「◀」と検索の欄の下へ下げる。
+    命令一覧の検索の欄を覆うため。右に入らないとき・ずらすとステージの列にかかるときは検索の欄の下へ下げる。
     1300×600 ではコードエリアの右上（タブの行の右）に出る。
   - 小さくしたらスポットライトも消す（照らしたまま操作のじゃまをしない）。札の z-index は 460（タップで開いたままの
     課題の全文のパネル 470 より下で、全文を隠さない）。
@@ -2787,13 +2790,20 @@ partner: {
   つなぐ・乱数・数学の関数（「(…) の絶対値」）・「(…) の (1) 番目の文字」・触れた など）。数学の関数と「番目の文字」は、
   opcode と scratch-blocks の文言の名前（`OPERATORS_MATHOP`・`OPERATORS_LETTEROF`）が違ってテンプレートを引けないので、
   `labels.js` で文にする（式が入るときは「(x - y)の絶対値」のように ( ) で囲む）。ほかにも名前が違う「長さ」「四捨五入」
-  「含まれる」「このクローンを削除する」「クローンを作る」は、`labels.js` の `MSG_NAMES` で Msg の名前を引く（▼ の「自分自身」も Msg の文言で書く）。効果のブロック（音の「ピッチ の効果を 50 にする」、見た目の「幽霊 の効果を〜」と「〜ずつ変える」）は、テンプレートの %1 が ▼ の効果なので `labels.js` で穴の順を合わせ、▼ の値も Msg の文言で書く。自分で作ったブロックの引数は名前で書く。**対応していないブロック**は処理の箱に、ブロックの文（scratch-blocks の文言の
+  「含まれる」「このクローンを削除する」「クローンを作る」は、`labels.js` の `MSG_NAMES` で Msg の名前を引く（▼ の「自分自身」も Msg の文言で書く）。▼ の値を持つブロックと、穴が 2 つ以上あるブロック（「1 層 手前に出す」「現在の 時」「ステージ の 背景 #」「ピッチ の効果を 50 にする」「(リスト) に (答え) が含まれる」「1 秒で どこかの場所 へ行く」など）は、`labels.js` の `TEMPLATE_ARGS` に、
+  テンプレートの穴の順（ブロックの定義の `args0` の順）と、▼ の値 → Msg の名前を持つ。「回す」の向きの矢印（定義では画像）は「↻ 15 度回す」のように記号で書く。▼ のメニューの「どこかの場所」「ステージ」「次の背景」などは `MENU_MSG_NAMES` で引く。表がブロックの定義（scratch-blocks と、`lib/blocks.js` が入れる「(…) の (…)」・▼ のメニュー）とずれると、単体テスト（`activity-diagram.test.js`）が落ちる。自分で作ったブロックの引数は名前で書く。**対応していないブロック**は処理の箱に、ブロックの文（scratch-blocks の文言の
   テンプレート「背景を %1 にする」に値を入れたもの）を書く。**拡張機能のブロック**（甲子園・micro:bit など）は
   scratch-blocks の文言に無いので、VM が読みこんだ拡張機能の情報（`runtime._blockInfo` のブロックの JSON。パレットに
   出ているのと同じ、いまの言語の文と ▼ の項目）から書く（`extension-blocks.js`）。拡張機能の帽子のブロック（甲子園の
   「プレイヤー名を〜にして、ゲームサーバへ接続する」など）は開始の文にする。拡張機能はチャレンジを始めるときに
   読みこむので、読みこんだ・言語が変わったら図を描き直す（覚えておくキーに拡張機能の文を入れる）。
   文言が引けないときは opcode を書く。
+- **▼ の値の書き方**: 組みこみと拡張機能でそろえる。
+  - 値の穴に入る ▼（メッセージ・スプライトや音の名前、拡張機能のメニュー）は「」で囲む。拡張機能のメニューは、項目の文（いまの言語）を囲む
+    （例「ピン P0 をデジタル出力 「ハイ」 にする」）。組みこみのブロックの、言葉で書くキー（「スペース」「上向き矢印」「どれかの」など。文字のキーは「a」と囲む）と
+    「マウスのポインター」「端」「自分自身」は囲まない。
+  - ブロック自身のフィールドの ▼（音や見た目の効果・数学の関数・甲子園の「ゴール の 座標」・Studuino のセンサーの名前など）は囲まない。
+    ただし、帽子のブロックの、生徒が付けた名前（合図・背景）は囲む。
 - **Ruby のメソッド**（`"10:3".split(":")[0]` など。`method-calls.js`）: 値を返すメソッドは、変換すると「メソッドのブロック」と、
   次のブロックの穴の「戻り値」に分かれる。図では 1 つの文にまとめ、メソッドのブロックだけの箱は出さない。
   - `split` は「〜を「:」で分けたもの」、その `[0]` は「〜を「:」で分けた0番目」（Ruby と同じく 0 から数える）、文字列を返すメソッドの値の `to_i` は
@@ -2990,9 +3000,18 @@ partner: {
 レッスン 0 にある（上の、それぞれのコースのチャレンジの節）。
 
 - **問いのパネル**: コードエリアの上に 1 問ずつ出す（`components/lesson-readiness-check/lesson-readiness-check.jsx`・
-  document.body への portal。クリックは止めない）。上に問いのブロックの絵（ヒントの吹き出しと同じ `LessonHintBlocks`。Ruby は
+  document.body への portal。クリックは止めない。ルビー・日本語のタブのツールバーの開くメニュー（`⋯`・スプライトの候補）は、
+  開いているあいだパネルより手前に出る）。上に問いのブロックの絵（ヒントの吹き出しと同じ `LessonHintBlocks`。Ruby は
   `rubyToBlocksXml` で XML にするだけで、作品には入れない）、下にふりかえりのクイズと同じ 3 択（`LessonCompletedQuiz` の
   `oneTry`。見出しは「じゅんびチェック n / 4」）。
+- **パネルの置き場所**（`lesson-readiness-check.jsx` の `placeOf`）:
+  - 左右の真ん中は、コードエリア（ルビー・日本語のタブではエディタ）の真ん中。画面の左右に 1rem の余白を残して中に収め、
+    スマホのサイドレールも隠さない。幅は 36rem で、入らない画面では縮める。
+  - 上は、コードエリアかエディタの上の端の 12px 下。エディタはツールバー（日本語のタブでは言語の名前の帯も）の下にあるので、
+    パネルを出したままツールバーのボタンを押せる。高さはその下の端までで、入りきらない問いはパネルの中を送って読む。
+  - コスチューム・音のタブでは、画面の左右の真ん中で、タブの並びの 12px 下から出す（レッスン中は課題バーの分だけタブが
+    下がるので、測る）。パネルを出したままほかのタブへ移れる。タブがサイドレールにあるスマホでは、上の端は 100px。
+  - タブを切りかえたとき・画面の大きさが変わったときと、300ms ごとに測りなおす（答えの途中は変わらない。最後の問いのあとは測らない）。
 - **拡張機能のブロックを使う問い**: チャレンジの `setup.extensions` にその拡張機能を書く。読み込んでいないとブロックの定義が無く、
   絵が出ない（パネルは setup が済んでから開くので、書いておけば間に合う）。ヒントの `blocks` も同じ（生徒が自分で足す拡張機能は、
   goal の `extension` に書いてあるので要らない）。書き忘れは `courses.test.js` が見つける。
@@ -3456,6 +3475,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/block-activity-diagram/` | 右クリックで開くアクティビティ図のパネル（動かせる・閉じられる） |
 | `packages/scratch-gui/test/unit/lib/lessons/script-diagram.test.js` / `test/unit/containers/block-activity-diagram.test.jsx` | 右クリックで描く図の unit テスト（スクリプトの取り出し・図にできないもの・メニューの項目・開閉・描き直し） |
 | `packages/scratch-gui/test/unit/lib/lessons/activity-diagram.test.js` / `test/unit/components/lesson-activity-diagram.test.jsx` | アクティビティ図の unit テスト（本物の変換でモデル・置き方を確かめる） |
+| `packages/scratch-gui/test/unit/lib/lessons/extension-menu-diagram.test.js` | 拡張機能の ▼ の値の書き方（メニューは「」で囲む・フィールドは囲まない）の unit テスト（ペン・micro:bit・甲子園） |
 | `packages/scratch-gui/src/lib/lessons/insert-sprite-code.js` | 「プログラムを入れる」で `spriteCodes` をそれぞれのスプライトに入れる（いなければライブラリから足す） |
 | `packages/scratch-gui/src/lib/lessons/sprite-names.js` | コースのキャラクター（Shimaraby / Shimacat）の言語ごとの名前（足すときの名前・どの言語の名前でも探す・「スプライトを選ぶ」の一覧。`containers/sprite-library.jsx` がマーカー付きで使う） |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | GA の計測の判断（`stepLessonAnalytics`。前の状態・今の状態・時刻から送るイベントを決める純粋関数）と、ボタンで決まるイベントを送る `sendLessonEvent`（上の「GA の計測」） |
@@ -3527,6 +3547,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/containers/menu-bar-hoc.jsx` | `onOpenLessonsLibrary` / `lessonModeActive`（`lessons button` マーカー）と `onOpenTipsLibrary`（`help menu` マーカー）の供給 |
 | `packages/scratch-gui/test/unit/components/lesson-task-bar.test.jsx` / `test/unit/containers/lesson-mode.test.jsx` | 課題バーとチャレンジを開く流れの unit テスト |
 | `packages/scratch-gui/test/integration/smalruby-lesson-task-bar-full-text.test.js` | 課題バーにマウスを乗せると改行つきの全文（画像も）が出て離すと消える・ヒントの吹き出しが出ていても吹き出しより上に出る・タップで開閉・「ほかのチャレンジへ」でレッスン表（Selenium・1300×600） |
+| `packages/scratch-gui/test/unit/components/ruby-toolbar-escape-with-task-bar.test.jsx` | 課題バーの全文を開いたままツールバーのメニュー（`⋯`・スプライトの候補）を開いたとき、1 回目の Esc でメニューだけ、次の Esc で全文が閉じる |
 | `packages/scratch-gui/test/integration/smalruby-lesson-task-bar-layout.test.js` | 課題バーが画面の幅いっぱい・ボタンが右端・ステージの列の旗/止める/ステージの大きさが押せる・ページがスクロールしない、中サイズのステージのスプライトの情報が詰まった形でどの入力欄も押せる（大きいステージでは upstream の形）（Selenium・1300×600） |
 | `packages/scratch-gui/test/unit/components/sprite-info-compact.test.jsx` | 中サイズのステージのスプライトの情報（「スプライト」の字なし・x / y が左隣・大きさ / 向きのアイコンとツールチップ en / ja / ja-Hira、小・大は upstream のまま） |
 | `packages/scratch-gui/test/integration/smalruby-lessons.test.js` | チャレンジを開く → 課題バー・絞ったパレット → やめる → 元にもどる。「レッスンをおえる」でレッスン表を開かずに出て、プログラムが残り、パレットが全部にもどる（Selenium） |
