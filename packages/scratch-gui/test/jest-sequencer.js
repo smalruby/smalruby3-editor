@@ -31,11 +31,14 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
+    // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
+    'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     // Estimated from runs on a development machine.
     'test/unit/containers/ruby-tab/runtime-stop-block-click-vm.test.js': 6,
     'test/unit/containers/ruby-tab/runtime-stop-hash-key-vm.test.js': 6,
     'test/unit/lib/ruby-roundtrip/symbol-comparison-vm.test.js': 12,
+    'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
     'test/unit/lib/dncl/dncl-python-table.test.js': 6,
     // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.

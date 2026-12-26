@@ -86,6 +86,12 @@ export default function (Generator) {
             return `${receiver}.${method}`;
         }
 
+        // `[n]` of what `split` gives (issue #4461): `"8:9".split(":")[0]`.
+        if (method === '[]') {
+            const index = Generator.valueToCode(block, 'ARG1', Generator.ORDER_NONE) || '0';
+            return `${receiver}[${index}]`;
+        }
+
         // Operator methods: generate infix notation (e.g. receiver * arg). The right side of `*`
         // needs parentheses only for an operator as loose as `*` or looser: `"ab" * a.length`,
         // `"ab" * (1 + 2)`.
@@ -198,14 +204,14 @@ export default function (Generator) {
     Generator.finishTargets = function (code, options) {
         code = originalFinishTargets(code, options);
         // Replace: "  expr.method\n  ...(_rv_)..." → inline expr.method into _rv_
-        // Pattern: a line ending with .method_call (optionally with args),
+        // Pattern: a line ending with .method_call (optionally with args, and `[n]` after `split`),
         // followed by a line that references _rv_ or _rv_truthy_. The line of a C block
         // (`if a * 2 > 3`, `(a * 2).times do`) is not a method block and must stay: moving it
         // into `_rv_` would leave its `end` alone.
         const methodPattern =
             '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
-            '\\S[^\\n]*(?:\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?| \\* [^\\n]+)';
+            '\\S[^\\n]*(?:\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?| \\* [^\\n]+)';
         const producer = new RegExp(`^[ \\t]*(${methodPattern})$`);
         // Process _rv_truthy_ BEFORE _rv_ to avoid partial match
         const consumers = [/^([ \t]*)(.*?)_rv_truthy_/, /^([ \t]*)(.*?)_rv_/];

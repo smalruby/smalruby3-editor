@@ -27,6 +27,7 @@ const {
 } = require('./phases');
 // 学び・タスクの欄（EPIC #2384）。部品は monitor-learn-tasks.js にまとめ、ここは横の欄に埋め込むだけ
 const { LEARN_TASKS_CSS, LEARN_TASKS_HTML, LEARN_TASKS_SCRIPT } = require('./monitor-learn-tasks');
+const { TASK_ISSUE_CLIENT_FNS } = require('./monitor-task-issues');
 // D「作業机＋表」の判断（#2404）
 const { INBOX_CLIENT_FNS, NOW_MODES } = require('./monitor-inbox');
 // 作業机と Issues の仕切りの幅・見出しの「時点」の印（#2681）
@@ -56,7 +57,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -1736,9 +1737,10 @@ function renderStatus(d) {
   document.getElementById('resume').hidden = !d.paused;
   const nh = (d.history || []).length;
   document.getElementById('cnt-hist').textContent = nh;
-  const nt = lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0;
-  document.getElementById('cnt-tasks').textContent = nt;
-  document.getElementById('badge-tasks').classList.toggle('has', Boolean(lastTasks && (lastTasks.invalid || []).length));
+  const tb = taskBadge(lastTasks);
+  document.getElementById('cnt-tasks').textContent = tb.count;
+  document.getElementById('badge-tasks').classList.toggle('has', tb.attention > 0);
+  document.getElementById('badge-tasks').title = 'タスク ' + tb.count + ' 件' + (tb.attention ? '（人間の番・直すもの ' + tb.attention + ' 件）' : '');
   // 起動待ちの間は Project 情報が無く、daemon が 503 で断る操作のボタンを止める（#1510）
   for (const id of ['resume', 'ticknow', 'refreshboard', 'csmake']) {
     const b = document.getElementById(id);
@@ -2397,7 +2399,7 @@ function renderTabs() {
     inbox: inboxAskCount(m) + m.learn.length + lastForYou.counts.total,
     board: (d.epicGroups || []).length,
     hist: (d.history || []).length,
-    tasks: (lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0) + (lastLearn ? lastLearn.count || 0 : 0),
+    tasks: taskBadge(lastTasks).count + (lastLearn ? lastLearn.count || 0 : 0),
   };
   const defs = [['inbox', '作業机'], ['board', 'Issues'], ['hist', '実行履歴'], ['tasks', '学び・タスク']];
   document.getElementById('viewtabs').innerHTML = defs.map(([id, label], i) => '<button type="button" class="tab" role="tab" data-tab="' + id + '"'
@@ -2652,10 +2654,10 @@ async function delegateIssue(issue, btn, key, extra) {
     err: (m) => '#' + issue + ' を任せられませんでした: ' + m });
   refresh();
 }
-// 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・相談中・🧭 でない）で、AI が作業していない。
+// 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・Task・相談中・🧭 でない）で、AI が作業していない。
 // daemon の planDelegate の start と同じ条件（🙋 付きは確かめを付けて送る）
 function canStartBacklog(it, running) {
-  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.aiStatus !== 'Discussing' && !it.tracker
+  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.kind !== 'Task' && it.aiStatus !== 'Discussing' && !it.tracker
     && (it.labels || []).indexOf('🧭 tracking') < 0 && (running || []).indexOf(it.issue) < 0;
 }
 // 「AI に始めてもらう」（#3167）: Status を Sprint Backlog へ動かして AI に渡す（POST /delegate）。

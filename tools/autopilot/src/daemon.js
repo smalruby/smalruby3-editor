@@ -86,6 +86,7 @@ const {
     selectHitlAfterWaitItems,
     selectStaleWaitingItems,
     isTrackerItem,
+    isTaskItem,
     needsPrLinkSticky,
     renderPrLinkSticky,
     PR_LINK_MARKER,
@@ -132,7 +133,7 @@ const {
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
-const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
+const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
 const { createBlockedHub, handleBlockedHttp } = require('./blocked-hub');
 const { monitorHtmlWithToken } = require('./monitor');
 const { checkHttpRequest, parseAllowedHosts } = require('./http-guard');
@@ -148,11 +149,12 @@ const project = require('./project');
 const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
 const learnTasks = require('./learn-tasks');
+const taskIssuesIo = require('./task-issues-io');
 // EPIC 単位の確認（#2385）: 判断は epic-flow.js、実行のつなぎは epic-merge.js
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
     applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
@@ -307,6 +309,25 @@ async function unmergedFiles(cwd, exec) {
 }
 
 /**
+ * merge の途中の worktree を、merge の前に戻す（I/O）。merge の途中でなければ何もしない。
+ * `git merge --abort` は、stage したあとに書きかえたファイルがあると「not uptodate」で断る。worker が解消の途中で
+ * 止まるとこの形になり、merge の途中のまま残って次からの追従がすべて断られた（#5071）。断られたら stage してやり直す
+ * （どちらも解消の途中の変更を捨てる点は同じ）。
+ * @param {string} cwd worktree
+ * @param {Function} [exec] execFileP 相当
+ * @returns {Promise<'none'|'aborted'|'failed'>}
+ */
+async function abortMerge(cwd, exec = execFileP) {
+    const opts = { cwd, maxBuffer: 16 * 1024 * 1024 };
+    const abort = () => exec('git', ['merge', '--abort'], opts);
+    try { await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts); } catch { return 'none'; }
+    try {
+        await abort().catch(async () => { await exec('git', ['add', '-u', '--', ':/'], opts); await abort(); });
+        return 'aborted';
+    } catch { return 'failed'; }
+}
+
+/**
  * worker の起動コマンドを組み立てる（dispatch と resolve-conflict で共有）。
  * env AUTOPILOT_CLAUDE_CMD が最優先（従来互換・その場合は worktree 内のプロンプトを使う）。無ければ
  * settings からフェーズ別に組み立て、スナップショットのプロンプトを --add-dir で許可して使う
@@ -338,8 +359,8 @@ function workerCommand(cfg, phase, cwd) {
 /**
  * merge 途中（base 追従でコンフリクト）の worktree で resolve-conflict の worker を走らせ、
  * 解消できたかを確かめる（#1348）。worker はコンフリクトを解消して merge commit を作り、PR が
- * あれば push する。daemon は worker の申告だけを信じず、merge が完了して base を取り込み、
- * PR があればリモートも同じ commit になっていることを git で確かめる。解消できなければ
+ * あれば push する。daemon は worker の申告だけを信じず、merge が完了して、始めるときに取りこもうとしていた
+ * base の commit（`MERGE_HEAD`）を取り込み、PR があればリモートも同じ commit になっていることを git で確かめる。解消できなければ
  * merge を中断して元に戻す（呼び出し側が人間へ渡す）。
  * 人間が `POST /stop` で止めたら（`p.shouldStop` が true・#3506）、restart せずに merge を中断し、
  * `stopped: true` を付けて返す（呼び出し側が「人間が止めた」と理由を残して人間へ渡す）。
@@ -347,18 +368,20 @@ function workerCommand(cfg, phase, cwd) {
  * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function runConflictResolver(p) {
-    const { issue, cwd, baseBranch, baseRef, files, pr, cfg, log } = p;
+    // ciFix（{pr, file}）は、取り込む PR の CI の直し（#5086）。マージの途中ではなく、push は呼び出し元がする
+    const { issue, cwd, baseBranch, baseRef, files, pr, cfg, log, ciFix } = p;
     const deps = p.deps || {};
     const exec = deps.execFileP || execFileP;
     const run = deps.runPhase || runPhase;
     const phase = 'resolve-conflict';
     const meta = PHASE_BY_COMMAND[phase];
     const opts = { cwd, maxBuffer: 16 * 1024 * 1024 };
-    const abort = async () => {
-        await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts)
-            .then(() => exec('git', ['merge', '--abort'], opts))
-            .catch(() => {});
-    };
+    const abort = () => abortMerge(cwd, exec);
+    // 取りこむ commit は始めるときに決める。worktree は .git を共有しているので、解いているあいだにほかの作業の fetch で
+    // baseRef（origin/develop）が進む。終わったときの baseRef で確かめると、解いた結果ごと断ってしまう（#5071）。
+    // あとから進んだ分は次の巡回で追従する。読めなければ、これまでどおり baseRef で確かめる
+    const target = await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts)
+        .then((r) => String(r.stdout).trim(), () => '') || baseRef;
     const resultDir = path.join(cwd, 'tmp');
     fs.mkdirSync(resultDir, { recursive: true });
     const resultFile = path.join(resultDir, `autopilot-result-${issue}-${phase}.json`);
@@ -373,6 +396,9 @@ async function runConflictResolver(p) {
         AUTOPILOT_BASE_REF: baseRef,
         AUTOPILOT_PR: pr ? String(pr) : '',
         AUTOPILOT_CONFLICT_FILES: (files || []).join('\n'),
+        AUTOPILOT_CONFLICT_MODE: ciFix ? 'ci-fix' : 'merge',
+        AUTOPILOT_SYNC_PR: ciFix ? String(ciFix.pr) : '',
+        AUTOPILOT_CI_FAILURES_FILE: (ciFix && ciFix.file) || '',
     };
     const { command, promptDir } = (deps.workerCommand || workerCommand)(cfg, phase, cwd);
     log(`#${issue}: run ${phase} (${meta.skill}) — ${(files || []).length} files`);
@@ -402,8 +428,12 @@ async function runConflictResolver(p) {
         const merging = await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts).then(() => true, () => false);
         if (merging) return 'merge が完了していません（MERGE_HEAD が残っている）';
         if ((await unmergedFiles(cwd, exec)).length) return '未解消のファイルが残っています';
-        const contains = await exec('git', ['merge-base', '--is-ancestor', baseRef, 'HEAD'], opts).then(() => true, () => false);
-        if (!contains) return `HEAD が ${baseRef} を取り込んでいません`;
+        if (ciFix) {
+            const { stdout } = await exec('git', ['status', '--porcelain', '-uno'], opts);
+            return String(stdout).trim() ? 'コミットしていない変更が残っています' : null;
+        }
+        const contains = await exec('git', ['merge-base', '--is-ancestor', target, 'HEAD'], opts).then(() => true, () => false);
+        if (!contains) return `HEAD が ${baseRef}${target === baseRef ? '' : `（始めたときの ${target.slice(0, 10)}）`} を取り込んでいません`;
         if (pr) {
             const head = String((await exec('git', ['rev-parse', 'HEAD'], opts)).stdout).trim();
             const { stdout: br } = await exec('git', ['rev-parse', '--abbrev-ref', 'HEAD'], opts);
@@ -575,7 +605,7 @@ function readResources(deps = {}) {
 }
 
 /**
- * 並列の計画に数える「実行中の worker」。Issue の worker に、Issue に結びつかない worker
+ * 並列の計画に数える「実行中の worker」。Issue のフェーズの worker に、そうでない worker
  * （タスク・学びの PR・現在地の job）を足す。どれも同じ claude を動かすので全体の上限に数える。
  * @returns {{issue: (number|string), weight: string}[]}
  */
@@ -583,7 +613,8 @@ function runningWorkersForPlan(state) {
     if (!state.weights) state.weights = new Map();
     const issues = [...state.running.entries()].map(([issue, r]) => ({
         issue,
-        weight: state.weights.get(issue)
+        // 解消中は、前のフェーズで覚えた重さ（軽い review など）を使わない（#5086）
+        weight: (r && r.phase !== 'resolve-conflict' && state.weights.get(issue))
             || scheduler.estimateWeight({ phase: r && r.phase }).weight,
     }));
     const extra = learnTasks.runningWorkers(state);
@@ -592,7 +623,7 @@ function runningWorkersForPlan(state) {
 }
 
 /**
- * Issue に結びつかない worker（タスク）を、Issue の worker の計画のあとの残りの枠で始めてよいか決める。
+ * タスクの worker（Kind=Task の Issue・確かめ直し）を、Issue のフェーズの worker の計画のあとの残りの枠で始めてよいか決める。
  * @param {{issue: string, weight: string}[]} cands
  * @returns {string[]} 始めてよい cands の issue
  */
@@ -600,6 +631,30 @@ function planExtraSlots(cands, cfg, state, deps = {}) {
     const limits = currentSchedulerLimits(cfg, state);
     const resources = (deps.readResources || readResources)();
     return scheduler.planSlots({ candidates: cands, running: runningWorkersForPlan(state), limits, resources }).picked;
+}
+
+/**
+ * コンフリクトの解消（develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消）を始めてよいか（#5086）。
+ * 以前は worker の数だけを見て、develop が進むと一度に始まりコンテナが止まった。重い作業として、上限・空きメモリ・負荷で決める。
+ * 返す関数は、true を返したら呼び出し元がすぐ始める前提で、始めた分のメモリを次の判断から引く（すぐには減らないため）。
+ * 断ったことは `state.conflictWait` に残し、planDispatch が重い枠を 1 つ空ける（先に走る dispatch に先を越され続けない）。
+ * @param {string} key 呼び出し元の区別（`merge` / `sync`）。巡回のたびに作り直して、待ちの印を消す
+ * @returns {function(): boolean}
+ */
+function conflictCapacity(cfg, state, key, deps = {}) {
+    state.conflictWait = { ...(state.conflictWait || {}), [key]: false };
+    let started = 0;
+    return () => {
+        const limits = currentSchedulerLimits(cfg, state);
+        const resources = (deps.readResources || readResources)();
+        if (typeof resources.memAvailableMb === 'number') resources.memAvailableMb -= started * limits.heavyMemMb;
+        const ok = scheduler.planSlots({
+            candidates: [{ issue: 'resolve-conflict', weight: 'heavy' }], running: runningWorkersForPlan(state), limits, resources,
+        }).picked.length > 0;
+        if (ok) started += 1;
+        else state.conflictWait[key] = true;
+        return ok;
+    };
 }
 
 /**
@@ -634,7 +689,11 @@ function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, lo
     });
     const running = runningWorkersForPlan(state);
     const resources = (deps.readResources || readResources)();
-    const plan = scheduler.planSlots({ candidates: withWeight, running, limits, resources });
+    // 待っているコンフリクトの解消のために、重い枠を 1 つ残す（conflictCapacity・#5086）
+    const conflictWaiting = Object.values(state.conflictWait || {}).some(Boolean);
+    const planLimits = conflictWaiting ? { ...limits, maxHeavy: Math.max(0, limits.maxHeavy - 1) } : limits;
+    const plan = scheduler.planSlots({ candidates: withWeight, running, limits: planLimits, resources });
+    if (conflictWaiting) plan.reason += '。コンフリクトの解消が待っているので重い枠を 1 つ残す';
     // 同じ優先度で直し・PR の続きを先にしたときは、その理由も上限の窓の理由に出す（#2472・#2935）
     const orderNote = scheduler.describeOrder(ordered);
     if (orderNote) plan.reason += `。順: ${orderNote}`;
@@ -1613,7 +1672,9 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
         const permissions = authorship
             ? await io.resolvePermissions(cfg.repo, issueTrustLogins(authorship).map((login) => ({ login })), token)
             : {};
-        plan = issueTrustPlan(authorship, permissions);
+        // タスクは予定どおりに動くので、autopilot の Bot が書いたものも動かさない（#5042）
+        plan = issueTrustPlan(authorship, permissions, { humanOnly: isTaskItem(item) });
+        if (io.onPlan) io.onPlan(plan);
     } catch (e) {
         plan = { action: 'unavailable' };
         log(`#${item.issue}: Issue の書き手を確かめられない: ${sanitizeForSurface(e.message || '')}`);
@@ -2020,13 +2081,16 @@ function rememberTopicPrOf(state, log) {
  */
 function topicSyncDeps(cfg, state, log, items) {
     const statuses = Object.fromEntries((items || []).map((it) => [it.issue, it.status]));
+    const runDeps = (t) => ({
+        execFileP, followBaseBranch, runConflictResolver, abortMerge, hasSession, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
+        stopLeftovers: () => stopWorktreeLeftovers({ issues: [t.epic], runningIssues: [...state.running.keys()] }, log),
+    });
     return {
-        hasCapacity: () => state.running.size < cfg.concurrency,
+        hasCapacity: conflictCapacity(cfg, state, 'sync'),
         isRunning: (epic) => state.running.has(epic),
-        startSync: (t) => runTopicSync(t, cfg, state, log, {
-            execFileP, followBaseBranch, runConflictResolver, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
-            stopLeftovers: () => stopWorktreeLeftovers({ issues: [t.epic], runningIssues: [...state.running.keys()] }, log),
-        }).catch((e) => {
+        // 取り込む PR の CI が落ちたら、AI が直す（#5086）。例外を投げない
+        startFix: (t) => runTopicSyncFix(t, cfg, state, log, runDeps(t)),
+        startSync: (t) => runTopicSync(t, cfg, state, log, runDeps(t)).catch((e) => {
             // running のまま残すと二度と見直さないので、追跡をやめる（次に子を topic に入れたときに見つけ直す）
             if (state.topicSyncs) delete state.topicSyncs[t.epic];
             log(`EPIC #${t.epic}: topic sync error: ${e.message}`);
@@ -2538,7 +2602,7 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
     const getIssueBody = deps.getIssueBody || project.getIssueBody;
     const postIssueComment = deps.postIssueComment || project.postIssueComment;
     for (const item of items) {
-        if (!item || isTrackerItem(item) || item.status !== 'DoD') continue;
+        if (!item || isTrackerItem(item) || isTaskItem(item) || item.status !== 'DoD') continue;
         if (state.running.has(item.issue)) continue; // live phase が所有中は触らない
         try {
             const pr = await findPrForIssue(cfg.repo, item.issue, readTok);
@@ -3065,7 +3129,7 @@ async function tickInScope(cfg, state, log) {
     // recoverStalledInFlightWorkers・モニター表示が使う cfg.concurrency も全体の上限にそろえる。
     const limits = currentSchedulerLimits(cfg, state);
     cfg.concurrency = limits.maxTotal;
-    // タスクなど Issue に結びつかない worker も全体の上限に数える（runningWorkersForPlan）
+    // タスクなど Issue のフェーズではない worker も全体の上限に数える（runningWorkersForPlan）
     const capacity = Math.max(0, limits.maxTotal - runningWorkersForPlan(state).length);
     // autopilot-after ゲートで待たされている candidate を記録し、後で ⏳ waiting ラベルを
     // 依存状態へ合わせる（true=依存未完了で待ち / false=解決済み）。examined な candidate のみ。
@@ -3132,7 +3196,7 @@ async function tickInScope(cfg, state, log) {
         .catch((e) => log(`epic human release error: ${e.message}`));
     const autoMerged = await applyEpicAutoMerge(items, contexts, cfg, state, log, {
         resolveConflict: (it) => dispatchResolveConflict(it, cfg, state, log),
-        hasCapacity: () => state.running.size < cfg.concurrency,
+        hasCapacity: conflictCapacity(cfg, state, 'merge'),
         patchBoard: (issue, intents) => patchBoardCache(state, issue, intents),
         syncFaces: (it, intents) => syncFacesAfterIntents(it, intents, cfg, log),
         onDecisions: (epic, count) => recordEpicDecisionCount(state, epic, count),
@@ -3148,10 +3212,18 @@ async function tickInScope(cfg, state, log) {
     // topic → develop の PR が develop と競合していたら、develop を topic に取り込む（#2485）
     await applyEpicTopicSync(syncTargets, cfg, state, log, topicSyncDeps(cfg, state, log, items))
         .catch((e) => log(`epic topic sync error: ${e.message}`));
-    // 時刻が来たタスク（1 回・定期）を worker で実行する（fire-and-forget）。Issue の worker を先に計画し、
-    // 残りの枠（全体・重い・空きメモリ）でタスクを始める（planExtraSlots）
-    learnTasks.applyDueTasks(cfg, state, log, { workerCommand, planSlots: (cands) => planExtraSlots(cands, cfg, state) })
-        .catch((e) => log(`task error: ${e.message}`));
+    // タスクの Issue（Kind=Task）: 予定が来たら聞き、ゴーサインが出ていれば実行する（#4644・組みこみも #4646）。
+    // Issue の worker を先に計画し、残りの枠（全体・重い・空きメモリ）で始める（planExtraSlots）
+    await taskIssuesIo.applyTaskIssues(openItems, cfg, state, log, {
+        workerCommand,
+        planSlots: (cands) => planExtraSlots(cands, cfg, state),
+        checkTrust: (it, capture, onPlan) => checkIssueTrust(it, cfg, state, log, {
+            onPlan,
+            getIssueAuthorship: async (...args) => capture(await project.getIssueAuthorship(...args)),
+        }),
+        unresolvedAfter: (issue, body) => unresolvedAfterFor(issue, parseAfterIssues(body), afterCtx, cfg, log),
+        enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
+    }).catch((e) => log(`task issue error: ${sanitizeForSurface(e.message || String(e), 300)}`));
     // 人間が手動 merge した leaf（と上の自動マージ）を Close へ前進 + GitHub issue も close（#843 Fix A）
     await applyMergeProgression(items, cfg, state, log);
     // GitHub で closed な issue（EPIC・人手 close 含む）の Project Status を Close へ整合（#843 Fix B）
@@ -3500,7 +3572,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
             // close リンクに PR が出ない（非デフォルト base 宛て等）item は head ブランチで補完
-            if (!extra.prs.length && PR_SYNC_STATUSES.has(it.status) && !isTrackerItem(it)) {
+            if (!extra.prs.length && PR_SYNC_STATUSES.has(it.status) && !isTrackerItem(it) && !isTaskItem(it)) {
                 try { extra.prs = await listHeadPrs(cfg.repo, it.issue, token); }
                 catch (e) { log(`#${it.issue}: board head pr lookup failed: ${e.message}`); }
             }
@@ -3953,6 +4025,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
+        if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
         if (learnTasks.handleLearnTasksHttp(req, res, url, { cfg, state, log, send, capture, deps: { workerCommand } })) return;
         if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
@@ -4156,6 +4230,11 @@ function startHttp(cfg, state, log, hooks = {}) {
             const phase = url.searchParams.get('phase');
             if (!issue || !PHASE_BY_COMMAND[phase]) return send(400, { error: 'issue and valid phase required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
+            // Kind=Task はどのフェーズの対象でもない（#4642）。割り込みは phaseForItem を通らないので、ここで断る。
+            // tick の一覧を先に見る（俯瞰ボードは、モニターが読まれていないあいだ古いまま・起動の直後は無い）
+            const findIn = (list) => (Array.isArray(list) ? list.find((x) => x && x.issue === issue) : null);
+            const target = findIn(state.itemsCache && state.itemsCache.items) || findIn(state.board && state.board.items);
+            if (isTaskItem(target)) return send(409, { error: 'Kind=Task is not handled by issue phases', issue });
             dispatch({ issue, phase }, cfg, state, log);
             log(`injected #${issue} (${phase})`);
             return send(202, { injected: issue, phase });
@@ -4464,7 +4543,7 @@ async function main(opts = {}) {
 }
 
 module.exports = {
-    currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
+    currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
     main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
@@ -4486,6 +4565,7 @@ module.exports = {
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
     collectContinuationContexts, checkpointEscalationBody, trackerCheckpointEscalationBody,
     followBaseBranch,
+    abortMerge,
     runConflictResolver,
     resolveInline,
     dispatchResolveConflict,

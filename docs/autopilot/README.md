@@ -14,6 +14,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 **状態遷移とそのトリガーの正準表**は [`state-machine.md`](./state-machine.md) を参照
 （全状態の「出口」= 固着が無いことは `tools/autopilot/test/state-machine.test.js` が機械的に担保する）。
 モニターの見た目の決まり（デザインシステム）は [`design-system.md`](./design-system.md)。
+乗っ取られる前提の設計（何を任せ、何を人間が行うか）と毎日の見張りは [`compromise.md`](./compromise.md)。
 
 ---
 
@@ -105,8 +106,9 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 - **Kind**（EPIC / Issue / Task）
   - EPIC: 1 つの PR では終わらない大きな作業。sub-issue に分け、topic ブランチにまとめてから develop へ出す
   - Issue: 1 つの PR で終わる作業。実装から PR・レビューまで進める
-  - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。**まだ autopilot は扱わない**（タスクを Issue から動かす作り直しの途中）。
-    いまの daemon は EPIC 以外をふつうの Issue として実装に回すので、作り直しが入るまで Kind=Task の Issue を Sprint Backlog に置かない
+  - Task: PR を作らず、決まった時刻に行う仕事（一度きり・定期）。フェーズには回さず、作ったときと本文を変えたときに 🙋 を付けて聞き、
+    人間が GitHub で 🙋 を外したら、予定が来るたびに worker が本文のとおりに行う。人間の名義で作ったものだけが動く（書き方は [`learnings-and-tasks.md`](learnings-and-tasks.md) の「タスクの Issue」、
+    状態は [`state-machine.md`](./state-machine.md) の #25）
 - Project の自前の項目は、このほかに Status・AI Status・Priority だけ。人間待ちは `🙋 HITL` のラベル、作業の様子はモニターと AI Status で見る
   （Project に HITL の項目や、作業の様子を書く文字の項目は持たない）
 
@@ -157,13 +159,18 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
 
 - **重さ**（heavy / light）。重さの原因は CPU とメモリ。決め方の順番:
   1. Issue 本文の `autopilot-weight: heavy|light`（行頭のみ・下のディレクティブ表）
-  2. 中身で重さが変わるフェーズ（implement・verify・address-review・resolve-conflict）は、タイトルと本文の
+  2. 中身で重さが変わるフェーズ（implement・verify・address-review）は、タイトルと本文の
      言葉から推測する。表（`LOAD_PATTERNS`）: jest・integration・ブラウザ（playwright / selenium / e2e /
      スクリーンショット）・webpack / build / dev server・`packages/scratch-gui` は重い（2 点）、lint・テスト・
      scratch-vm（tap）は 1 点。docs だけ・`tools/autopilot` は軽い。重い点が 2 以上で重い、軽い点の方が
      大きければ軽い。「テスト」だけでは重くしない（ほとんどの Issue に出るため）
   3. フェーズの既定: implement・verify・release-check（headless の Playwright でプレビューを確かめる）は重い。
-     triage・understand・decompose・discuss・review・address-review・resolve-conflict は軽い
+     triage・understand・decompose・discuss・review・address-review は軽い。
+     resolve-conflict は重い（develop が進むと一度にたくさん始まるため。下の「コンフリクトの解消を始める数」）
+- **コンフリクトの解消を始める数**（`conflictCapacity`）: develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消は、
+  下の表の重い作業の上限・空きメモリ・負荷で始めてよいかを決める。始められないものは待たせ、次の tick で見直す。
+  待っているあいだは、新しく始める重い作業の枠を 1 つ減らして空ける（先に走る dispatch に先を越され続けないため）。
+  モニターの「解消」ボタンは人間が頼んだものなので、待たせずに始める。
 - **計画**（既定。`settings.json` の `scheduler` で変えられる）:
 
   | 設定 | 既定 | 意味 |
@@ -288,10 +295,11 @@ merge 検知）は**一切変わらない**。label healing は外さない・�
 - **学び**: 決定ページで人間の答えが AI のおすすめと違ったときの意図と、人間との確認で分かったレビューの観点を
   `tmp/autopilot-learnings/` にためる。たまったらモニターの操作で `docs/autopilot/learned/<area>.md` にまとめる
   PR を作り、CI が通ったらモニターの操作でマージする。worker は触る分野のものだけ読む。
-- **タスク**: Issue に結びつかない仕事（1 回・決めた時刻・定期）を `tools/autopilot/tasks.json` と
-  `tmp/autopilot-tasks.local.json` に定義し、daemon が時刻に worker で実行する。モニターから作る・いま実行できる。
-- **組み込みのタスク**（daemon が行う。`weekly-x-post` と `recheck` だけは軽い worker も起こす）:
-  - `credential-expiry-check`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
+- **タスクの Issue**（Kind=Task）: 1 回・定期の仕事を Issue の本文に書く。人間が作り、GitHub で 🙋 を外したものだけを、予定どおりに worker が行う（Bot の名義のものは動かさない）。
+  モニターの「🗓 タスク」で一覧を見る・下書きを作ることができる。
+- **組みこみのタスク**（本文に `autopilot-task-builtin:`。worker に文を渡さず daemon が行う。`weekly-x-post` と `recheck` だけは軽い worker も起こす）: ゴーサインの決まりは上と同じ。
+  Issue の下書きは `tools/autopilot/bin/autopilot-tasks-to-issues` で出し、人間の名義で作る。
+  - `credential-expiry`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
   - `seo-monthly`: 毎月 1 日 9:00（JST）に「SEO の月次」の人間待ちの Issue（題 `chore(seo): SEO の月次（YYYY-MM）`）を作る。
     Project #4 で Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`。同じ月の Issue があれば作らない。
   - `weekly-x-post`: 毎週月曜 9:00（JST）に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue
@@ -317,7 +325,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 ```
 
 - **対象**: Status が **Icebox か Backlog** で、自分の daemon の担当（`ownsItem`）の開いた Issue。ほかの Status では確かめない。
-- **いつ**: 組み込みのタスク `recheck`（`tools/autopilot/tasks.json`・毎時 20 分）が、JST の今日がその日以後のものを選ぶ
+- **いつ**: 組みこみのタスク `recheck`（タスクの Issue・毎時 20 分）が、JST の今日がその日以後のものを選ぶ
   （1 回に 3 件まで・日の古い順）。本文に `autopilot-recheck` を含む `🤖 autopilot` の開いた Issue を検索の API で 1 回だけ探し、tick の Project の一覧と重ねる。
 - **確かめる**: Issue ごとに軽い worker（`tools/autopilot/prompts/autopilot-recheck.md`・worktree は `recheck-<N>`）が、読むだけの操作
   （`npm view` など）で条件を確かめ、`ready`（進められる）/ `not-yet`（まだ）/ `unknown`（確かめられない）を結果で返す。
@@ -340,7 +348,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
   目印の `from` と本文の日が違えば、人間が日を書きかえたとみなして本文の日から数え直す。`ready` と `unknown` のあとは、
   人間が本文の日を書きかえるまで確かめない。
 - **次に確かめる日を見る**: Issue の最後の目印のコメント。モニターのタスクの欄の `recheck` の結果（「#4266 まだ（次は 2026-12-26）」）と、
-  その下の「🔁 確かめ直しを待つ Issue」の表（Issue・Status・次の日・回数。タスク `recheck` の前の回が残した一覧で、`GET /tasks` の `rechecks`・#4299）。
+  その下の「🔁 確かめ直しを待つ Issue」の表（Issue・Status・次の日・回数。タスク `recheck` の前の回の結果で、daemon の再起動のあとは次の回まで空。`GET /tasks` の `rechecks`・#4299）。
 - **モニターの答えから置く**（#4299）: worker が「外のものを待つので進められない」と質問するときは、選択肢に
   「Icebox に置き、N 日後に確かめ直す」（`recheck: {days, what}`・形は `autonomous-contract.md` §2.3）を添える。
   人間がそれを選んで「答えて先へ進める」を押すと、daemon が ① 答えのコメント ② 本文の `autopilot-recheck:`（JST の今日から N 日後）と
@@ -566,8 +574,9 @@ worker が自分だけでは進められないもの（Google Cloud のコンソ
 | 人間ゲート（Review / DoD / Blocked / Discussing / Awaiting Continuation / Decomposing / Triaging）・New Item | 🙋 を外す | 🙋 を外したときと同じ（address-review・triage・discuss など） |
 | 分解済みの EPIC（🧭・In Progress / EPIC Decomposed） | 受けない（409 `tracker`）。子が全部済んだら人間が閉じる | — |
 | リリース確認の EPIC（🧭・In Progress / Release Check） | 🙋 を外す（ボタンは「確認の結果を書く」。下の節） | release-check |
-| Backlog の Issue（Kind=EPIC 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
+| Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
 | 人間がする作業（Backlog・Kind=Issue・🙋 付き） | ふだんは受けない（409 `human-work`）。人間が ⋯ の「AI に始めてもらう」で確かめたとき（body `{issue, confirmHumanWork: true}`）だけ、Status を Sprint Backlog にして 🙋 を外す（`start`） | implement |
+| タスク（Kind=Task。どの Status でも） | 受けない（409 `task`）。モニターの答え・🙋 を外す操作も断る。人間が GitHub で 🙋 を外すと、予定どおりに AI が行う | — |
 | 答え待ちの質問がある Issue | 受けない（409 `open-questions`）。「AI の推奨で進める」は `POST /answer` で推奨の選択肢を送る | — |
 | 外しても進める段が無い（例: セッションの作業の In Progress・AI Status 空）・Icebox / Close / Done | 受けない（409 `no-ai-phase` / `resting`） | — |
 
@@ -588,7 +597,7 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
   見出しの件数・内訳には入れない。行のボタンは「**AI に始めてもらう**」（押すと: Sprint Backlog へ動かす。AI が実装して
   develop 宛て（EPIC の子なら topic 宛て）の PR を作る）。ほかの行と同じく「これを行います」で確かめてから送る
   （`forYouModel` の `start`）。
-- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC 以外・Discussing でない・🧭 でない・作業中でない）には
+- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🧭 でない・作業中でない）には
   「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
 - **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
   「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
@@ -677,11 +686,24 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
-2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。
+   この worktree に中断したマージ（`MERGE_HEAD`）が残っていて、解消の worker が生きていなければ、先にマージの前へ戻す
+   （`abortMerge`。解消の途中の変更は捨てる）。マージの途中ではない未コミットの変更は触らずに断る。
+2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。topic も develop も取り込み済みでも、
+   取り込むブランチが topic より進んでいて PR が無ければ（前に push のあとで PR 作りに失敗した跡）、PR を作る。
+   その跡のブランチと topic が競合していれば、topic との競合から worker に解かせる。
+   Bot のトークンは寿命が 1 時間で、worker を待つあいだに切れるので、書きこみの直前に毎回取り直す。
+   始めのトークンが取れなければ、失敗に数えず（1 日止めず）、次の tick で始め直す。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
-4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
-   コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
+   worker は手元でテストと lint を流さない（コンフリクトの印と構文だけを確かめる。テストと lint は CI）。
+   CI が落ちたら、結果が出そろってから、AI が CI のまとめを読んで直し push する。**2 回まで**（`MAX_TOPIC_SYNC_FIXES`・
+   `runTopicSyncFix`）。回数は取り込む PR のコメントの目印 `<!-- autopilot-topic-sync-fix pr=<N> round=<R> -->` で数えるので、
+   再起動しても数え直さない。手元で流してよいテストは落ちた 1 ファイル。2 ファイル以上は AI が軽いと判断できるときだけで、
+   迷ったら人間に確かめる。
+4. 解けない・取り込む PR の CI を AI が直せない（2 回直しても落ちる・途中で人間に確かめたい）・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
+   CI のときは、AI が直そうとして分かったことを添える。コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
    topic にマージします」、競合したときは「競合を解いてください」。
+   コメントが書けなかったときは、書けるまで次の tick で書き直す（取り込みの失敗は `state.topicSyncNotices` に本文を覚え、
+   取り込みを始め直したら捨てる。取り込む PR の失敗は追跡を残す）。書き直すだけで、取り込みは始め直さない。
 5. 人間に渡したあとも、取り込む PR が open のあいだは追跡を消さず（`state.topicSyncs` の `handedOff`）、毎 tick
    PR 1 本ぶんだけ読んで見続ける。人間が直して CI が通り `MERGEABLE` になったら、3. と同じく daemon が topic にマージする。
    人間が自分でマージ・クローズしたら追跡をやめる（覚えている topic → develop の PR の mergeable は古いことがあるので、
@@ -941,8 +963,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     `fyi-skip`・`question-skip`（過去の EPIC から取り込んだ見送り）を足した `JUDGMENT_CATEGORIES`。同じ PR の同じ指摘は 1 回に数える。
   - **しきい値**: 1 つの鍵でまだ聞いていない判断が **3 件**（`DEFAULT_JUDGMENT_ASK_THRESHOLD`）、または台帳の合計が **10 件**
     （`DEFAULT_JUDGMENT_TOTAL_THRESHOLD`）に達したら聞く。1 回に聞く鍵は 5 つまで、1 問に並べる具体例は 3 件まで。
-  - **聞き方**: daemon の組み込みのタスク `judgment-check`（`tools/autopilot/tasks.json`・平日 16:30 JST）が、確かめの Issue
-    （本文の 1 行目 `<!-- autopilot-judgment-check keys=... -->`・Sprint Backlog・🙋）を作り、鍵ごとの質問（「AI の判断で合っている /
+  - **聞き方**: daemon の組みこみのタスク `judgment-check`（タスクの Issue・平日 16:30 JST）が、確かめの Issue
+    （本文の 1 行目 `<!-- autopilot-judgment-check assignee=<担当> keys=... -->`・Sprint Backlog・🙋）を作り、鍵ごとの質問（「AI の判断で合っている /
     人間なら別の案 / 場合による」）をモニターの「答える」に出す。聞いた判断は台帳に `type:"asked"` の印を足して、次から数えない。
     前の確かめの Issue が開いているあいだは、次を出さない。
   - **人間の答え → 手本**: 人間が答えて 🙋 を外すと、その Issue の worker が答えを `docs/autopilot/judgment-persona.md`
@@ -1578,7 +1600,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | アラートの帯 | 認証（Bot のトークンが取れない）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
 | 左「作業机」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。下の「することごとの欄」） |
 | 右「Issues」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。並列の計画は上の帯の worker の札へ移した |
-| 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR・タスクの作成といま実行） |
+| 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR、タスクの Issue の一覧（`monitor-task-issues.js`）・下書き） |
 | 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（下の「下の帯の動作ログ」） |
 
 - **チップの絞り込み**（`monitor-inbox.js` の `boardRows`）: 「人間の番」「AI が作業中」「止まった」は、画面に出ている
@@ -1613,6 +1635,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
   | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
   | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
+  | Kind=Task + 🙋（どの Status でも） | 人間の作業 | Issue を開く | Issue を開く。Bot のコメントを読み、質問があればコメントで答え、よければ GitHub で 🙋 を外す（やめるなら閉じる）。行に AI に渡すボタンは出さない |
   | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
   | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
 
@@ -2121,8 +2144,9 @@ devcontainer の中で動くので、基本は続けてよい。見回り（3 �
 
 **一時停止したら**、モニターの上に「⏸ 止まっている worker」が出る（画面・理由・選択肢）。人間は
 選択肢のボタン・キー（`down enter` など）・文で答える（`POST /blocked/answer`）。herdr に attach して直接
-答えてもよい（画面が進めば待つのをやめる）。Issue に結びつかない worker（現在地の job・タスク・学びの PR）も同じ欄に
-出る（worker の名前で区別し、`POST /blocked/answer` は `{key: "<worker の名前>", ...}`）。resolve-conflict の worker は
+答えてもよい（画面が進めば待つのをやめる）。Issue に結びつかない worker（現在地の job・学びの見直しと PR）と、
+タスクの worker（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）も同じ欄に出る（worker の名前で区別し、
+`POST /blocked/answer` は `{key: "<worker の名前>", ...}`）。resolve-conflict の worker は
 この欄に出さず、従来どおり人間へ渡す（HITL）。**待っているあいだは 60 分の上限（`tMax`）と checkpoint の時計を
 止め、いつまでも待つ**。止まっている worker はモニターだけに出す（現在地には出さない）。
 
@@ -2326,7 +2350,9 @@ push しないため、clean に追従できたら daemon がその merge を **
 worker は両側の変更を確かめて解消し（`package-lock.json` は PR 側を採って
 `npm install --package-lock-only --before <3日前>` で作り直す）、lint と関係するテストを通してから
 merge commit を作り、PR があれば push する。daemon は worker の申告だけでなく、merge が完了して base を
-取り込んだこと・PR ブランチのリモートが同じ commit であることを git で確かめる。解消できたら本来の
+取り込んだこと・PR ブランチのリモートが同じ commit であることを git で確かめる。base を取り込んだかは、
+**始めたときに取りこもうとしていた commit**（`MERGE_HEAD`）で見る。解いているあいだに base が進んでも結果を捨てず、
+進んだ分は次の追従に任せる。解消できたら本来の
 フェーズを続け、できなければ merge を中断して元に戻し、コンフリクトしたファイルと理由を添えて
 Blocked + `🙋 HITL` にする。
 
@@ -2559,7 +2585,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /failures/clear` | モニターの失敗の一覧をすべて消す。`{dismissed: 消した件数}` |
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
 | `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop。止めた Issue は Blocked + 🙋 になり、人間が再開するまで起動し直さない（#3500・「worker を止める」） |
-| `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |
+| `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入。Kind=Task の Issue は 409 で断る |
 | `POST /resolve-conflict?issue=<n>` | PR の base とのコンフリクトを AI に解消させる（モニタの 🔀 解消）。Status と 🙋 は変えない。並行上限の外。実行中なら 409、OPEN の PR が無ければ 409。EPIC の topic → develop の PR は、PR に直接 push せず develop を topic に取り込む PR を作って解く（取り込み中・取り込む PR の CI 待ちなら始め直さず、応答の `message` で何を待っているかを返す。競合で人間に渡した取り込む PR は、PR を作り直さずにそのブランチの競合を解いて push する） |
 | `POST /current-status` | 「🧭 現在地を作る」。現在地の artifact を作り直す worker を 1 つ起動する（202）。走っている間は 409 |
 | `POST /shutdown` | daemon プロセスを安全停止 |
