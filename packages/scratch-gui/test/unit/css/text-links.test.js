@@ -66,6 +66,7 @@ const LINKS = [
     ['japanese-right-column/japanese-right-column.css', '.link'],
     ['problem-settings-modal/problem-settings-modal.css', '.request-link'],
     ['smalrubot-firmware-modal/smalrubot-firmware-modal.css', '.app-store-link'],
+    ['studuino-write-modal/studuino-write-modal.css', '.link'],
     ['welcome-modal/welcome-modal.css', '.link-button'],
 ];
 
@@ -110,9 +111,13 @@ describe('text links of the Smalruby screens (#3121)', () => {
 });
 
 // クラスの無い <a> は、ブラウザの既定の青になる。
-describe('links of the AI concierge', () => {
-    test.each(['genai-copy-step.jsx', 'genai-answer-steps.jsx'])('%s: every link has the link class', (file) => {
-        const source = fs.readFileSync(path.join(COMPONENTS, 'genai-concierge', file), 'utf8');
+describe('every <a> has the link class', () => {
+    test.each([
+        'genai-concierge/genai-copy-step.jsx',
+        'genai-concierge/genai-answer-steps.jsx',
+        'studuino-write-modal/studuino-write-modal.jsx',
+    ])('%s', (file) => {
+        const source = fs.readFileSync(path.join(COMPONENTS, file), 'utf8');
         const tags = source.match(/<a\s[^>]*>/g);
         // 直した行のリンク（data-index）は、まわりの色を引き継ぐ決まり（.changes a）
         const links = tags.filter((tag) => !tag.includes('data-index'));
