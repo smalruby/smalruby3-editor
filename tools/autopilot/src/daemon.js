@@ -22,6 +22,7 @@ const {
     PHASE_BY_COMMAND,
     DEFAULT_BASE_BRANCH,
     parseBaseBranch,
+    dropBaseDirective,
     resolveBaseRef,
     baseFollowConflictBody,
     resolveConflictFailureBody,
@@ -219,6 +220,48 @@ async function fastForwardTopicBase(baseBranch, log, deps = {}) {
         log(`${baseBranch} の早送りをしなかった: ${sanitizeForSurface(e.message)}`);
         return { action: 'none', reason: 'error' };
     }
+}
+
+/**
+ * 着手に使う base を決める（#3793）。宣言の base が `topic/...` で、そのブランチがもう無ければ develop に読みかえる。
+ * EPIC の孫の follow-up は EPIC の topic → develop のマージを止めないので、着手の前に topic が消えることがある
+ * （head ブランチは自動で消える）。消えた topic のまま進むと worktree を作れずに Blocked になる。
+ * 次のフェーズや片付けも develop を見るよう、本文の `autopilot-base:` を Bot で消す（書けなくても develop で進める）。
+ * タスクの Issue の本文には触らない（最後に書いた人が Bot になると、次から動かせない・#5042）。
+ * 有無が分からない（404 でない失敗）ときは、宣言のまま使う。
+ * @param {object} item { issue, kind? }
+ * @param {string|null} declared 宣言 base
+ * @param {object} cfg { repo }
+ * @param {object} state 本文のキャッシュを捨てるのに使う
+ * @param {Function} log
+ * @param {object} [deps] テスト用の差し替え
+ * @returns {Promise<string|null>} base。null は、キャッシュのあとで本文の宣言が変わっていたので、この回は着手しない
+ */
+async function resolveDispatchBase(item, declared, cfg, state, log, deps = {}) {
+    if (!declared) return DEFAULT_BASE_BRANCH;
+    if (!declared.startsWith('topic/')) return declared;
+    const io = {
+        readToken: project.readToken, botToken: project.botToken, branchExists: project.branchExists,
+        getIssueBody: project.getIssueBody, updateIssueBody: project.updateIssueBody, ...deps,
+    };
+    const readToken = await io.readToken();
+    if (await io.branchExists(cfg.repo, declared, readToken) !== false) return declared;
+    log(`#${item.issue}: 宣言の base ${declared} がもう無いので ${DEFAULT_BASE_BRANCH} 宛てにする`);
+    if (isTaskItem(item)) return DEFAULT_BASE_BRANCH;
+    try {
+        // キャッシュの本文は最大 10 分古い。人間の編集を上書きしないよう取り直す
+        const body = await io.getIssueBody(cfg.repo, item.issue, readToken);
+        if (parseBaseBranch(body) !== declared) {
+            log(`#${item.issue}: 本文の base の宣言が変わっているので、着手を見送って読み直す`);
+            forgetDirectives(state, [item.issue]);
+            return null;
+        }
+        await io.updateIssueBody(cfg.repo, item.issue, dropBaseDirective(body), await io.botToken());
+        forgetDirectives(state, [item.issue]);
+    } catch (e) {
+        log(`#${item.issue}: 本文の autopilot-base を消せない（${DEFAULT_BASE_BRANCH} で続ける）: ${sanitizeForSurface(e.message || '')}`);
+    }
+    return DEFAULT_BASE_BRANCH;
 }
 
 /**
@@ -1808,6 +1851,12 @@ async function dispatchInScope(item, cfg, state, log) {
             log(`#${item.issue}: Issue 本文を取得できないため ${phase} の dispatch を見送り`);
             return;
         }
+        // base 宣言（Issue 本文の `autopilot-base:`）を implement / PR フェーズの**両方**で解決する。
+        // PR は implement が同じ base で作成しているため、宣言 base は PR の base と一致する（#953。topic が develop に
+        // 入って消えたときは、GitHub が PR の base を develop に付けかえる）。既定は develop。
+        const baseBranch = await resolveDispatchBase(item, directives.base, cfg, state, log);
+        if (!baseBranch) return;
+        if (directives.base) log(`#${item.issue}: base branch = ${baseBranch} (declared: ${directives.base})`);
         // 着手を即可視化（Issue を状態の正に）: In Progress + AI Status=xxxing
         await mark('Status', 'In Progress');
         await mark('AI Status', meta.aiStatus);
@@ -1822,12 +1871,6 @@ async function dispatchInScope(item, cfg, state, log) {
         if (PR_BRANCH_PHASES.has(phase)) {
             pr = item.pr || (await project.findPrForIssue(cfg.repo, item.issue, await project.readToken()) || {}).number;
         }
-        // base 宣言（Issue 本文の `autopilot-base:`）を implement / PR フェーズの**両方**で解決する。
-        // PR は implement が同じ base で作成しているため、宣言 base は PR の base と一致する（#953）。
-        // 既定は develop。
-        let baseBranch = DEFAULT_BASE_BRANCH;
-        const declared = directives.base;
-        if (declared) { baseBranch = declared; log(`#${item.issue}: base branch = ${baseBranch} (declared)`); }
         // 新しいブランチを topic から切るときは、独自のコミットの無い topic を develop へ早送りする（#3905）
         if (!pr) await fastForwardTopicBase(baseBranch, (m) => log(`#${item.issue}: ${m}`));
         const cwd = await ensureWorktree(item.issue, pr, baseBranch);
@@ -2122,7 +2165,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     const io = {
         findItemId: project.findItemId, findPrForIssue: project.findPrForIssue, setField: project.setField,
         postIssueComment: project.postIssueComment, ensureWorktree, followBaseBranch, runConflictResolver,
-        execFileP, getDirectives, syncFaces: (it) => syncFacesAfterIntents(it, [], cfg, log),
+        execFileP, getDirectives, resolveDispatchBase, syncFaces: (it) => syncFacesAfterIntents(it, [], cfg, log),
         stopLeftovers: stopWorktreeLeftovers,
         readToken: project.readToken, botToken: project.botToken, ...deps,
     };
@@ -2155,7 +2198,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         if (!pr) { record('skipped', 'PR がありません'); return; }
         const directives = await io.getDirectives(cfg, state, item.issue, log);
         if (directivesBlockDispatch(directives)) { record('skipped', 'Issue 本文を取得できません'); return; }
-        const baseBranch = directives.base || DEFAULT_BASE_BRANCH;
+        const baseBranch = await io.resolveDispatchBase({ ...(snapshot || {}), ...item }, directives.base, cfg, state, log);
+        if (!baseBranch) { record('skipped', 'Issue 本文の base の宣言が変わりました'); return; }
         const cwd = await io.ensureWorktree(item.issue, pr, baseBranch);
         const follow = await io.followBaseBranch(cwd, baseBranch, (m) => log(`#${item.issue}: ${m}`), { keepConflict: true });
         if (follow.status === 'skipped-dirty') {
@@ -4553,6 +4597,7 @@ module.exports = {
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
     fastForwardTopicBase,
+    resolveDispatchBase,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
