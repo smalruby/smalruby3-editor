@@ -30,6 +30,13 @@ import {
 const RUBY_SYNTAX_ERROR_ID = 'rubySyntax';
 
 /**
+ * The id of the error of Ruby → Japanese for an argument of a command that the Japanese has, whose
+ * reason is told by the table (`helpers.fail`; the list of a koshien command that is not chosen,
+ * Issue #5025). The UI shows its message as it is, as that of `RUBY_SYNTAX_ERROR_ID`.
+ */
+const BAD_ARGUMENTS_ERROR_ID = 'badArguments';
+
+/**
  * How the errors name each block: in the DNCL-like form (closed by a line of
  * its own) and in the standard form (opened with `:`), and its closing line.
  */
@@ -310,10 +317,20 @@ const rubyErrorWords = (errors) => {
                     message: `Ruby のプログラムに誤りがあるので、日本語にできません（${error.message}）`,
                 };
             }
+            // Not in `wordError`: the Japanese → Ruby direction has errors of this code too (the number
+            // of the arguments), which are told with the lines that cannot be read, without an id.
+            if (error.code === 'bad-arguments') {
+                return {
+                    line: error.line,
+                    column: error.column + 1,
+                    id: BAD_ARGUMENTS_ERROR_ID,
+                    message: error.message,
+                };
+            }
             return wordError(error);
         })
         .filter(Boolean)
         .sort((a, b) => a.line - b.line || a.column - b.column);
 };
 
-export { jaNotationErrors, RUBY_SYNTAX_ERROR_ID, rubyErrorWords };
+export { BAD_ARGUMENTS_ERROR_ID, jaNotationErrors, RUBY_SYNTAX_ERROR_ID, rubyErrorWords };
