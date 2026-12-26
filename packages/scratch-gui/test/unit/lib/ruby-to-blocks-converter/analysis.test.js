@@ -259,6 +259,16 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(converter._context.analysis.procedures.valueCallCounts.foo).toBe(3);
         });
 
+        test('counts the calls in the arguments of a super that is a command (issue #5267)', () => {
+            const analysis = analyzeRuby(dedent`
+                def bar(n, m)
+                  super(foo(1), foo(2))
+                  move(1)
+                end
+            `);
+            expect(analysis.procedures.valueCallCounts.foo).toBe(2);
+        });
+
         test('collects the methods made with `def`', () => {
             const analysis = analyzeRuby(dedent`
                 def foo(a, b = 1)

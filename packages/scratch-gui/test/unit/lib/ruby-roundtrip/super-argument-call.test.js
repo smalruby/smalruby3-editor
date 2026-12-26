@@ -113,6 +113,20 @@ describe('Ruby Roundtrip: a call in the arguments of super (#5267)', () => {
         await expectBody(lines);
     });
 
+    // The value of the first call is saved before the second one, which was not done for a `super` that is a
+    // command: both arguments read the value of the last call, and came back as `super(foo(2), @_return_foo_)`.
+    test.each([
+        ['returned', ['return super(foo(1), foo(2))']],
+        ['the last line', ['super(foo(1), foo(2))']],
+        ['a command', ['super(foo(1), foo(2))', 'move(1)']],
+        ['a command in an if', ['if n > 0', '  super(foo(1), foo(2) + 1)', 'end', 'return 0']],
+        ['a call in the argument of a call', ['super(foo(1), foo(foo(2)))', 'move(1)']],
+    ])('the same method in two arguments: %s', async (_name, lines) => {
+        const code = program(...lines).replace(/bar\(n\)/g, 'bar(n, m)');
+        const output = await rubyToBlocksToRuby(converter, target, code);
+        expect(withoutBlankLines(output)).toBe(withoutBlankLines(code));
+    });
+
     test('the call of the argument runs before super, and super reads its value', async () => {
         expect(await converter.targetCodeToBlocks(target, program('return super(foo(5)) + 1'))).toBe(true);
         const { blocks, comments } = converter._context;
