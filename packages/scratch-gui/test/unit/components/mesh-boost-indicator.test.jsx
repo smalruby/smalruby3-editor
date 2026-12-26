@@ -5,6 +5,7 @@ import { EventEmitter } from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { MeshBoostIndicator } from '../../../src/components/mesh-boost-indicator/mesh-boost-indicator.jsx';
+import { useMeshBoostStatus } from '../../../src/lib/use-mesh-boost-status.js';
 import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
 import jaHira from '../../../src/locales/ja-Hira';
@@ -107,6 +108,29 @@ describe('MeshBoostIndicator (#5222)', () => {
         renderIndicator(vm);
         act(() => vm.change({ state: 'idle', remainingMs: 0 }));
         expect(screen.queryByTestId('mesh-boost-resting')).toBeNull();
+    });
+
+    test('the rest of the last group is not shown, not even once, after connecting again', () => {
+        const vm = makeVm(resting);
+        const shown = [];
+        const Probe = () => {
+            shown.push(useMeshBoostStatus(vm).state);
+            return null;
+        };
+        render(<Probe />);
+        expect(shown).toContain('resting');
+        const connect = (connectionState, event) =>
+            act(() => {
+                vm.mesh.connectionState = connectionState;
+                vm.emit(event);
+            });
+        connect('disconnected', 'PERIPHERAL_DISCONNECTED');
+        // the VM forgets the boost after it has told that it was disconnected
+        act(() => vm.change({ state: 'idle', remainingMs: 0 }));
+        shown.length = 0;
+        connect('connected', 'PERIPHERAL_CONNECTED');
+        expect(shown.length).toBeGreaterThan(0);
+        expect(shown).not.toContain('resting');
     });
 
     test('stops listening when it is unmounted', () => {

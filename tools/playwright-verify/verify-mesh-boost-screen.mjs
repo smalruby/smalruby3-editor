@@ -141,7 +141,8 @@ const runPhone = async () => {
     await page.locator('[aria-label="play"]').first().click();
     await page.waitForTimeout(500);
     check('スマホの再生の画面には出さない', (await page.locator(ROCKET).count()) === 0);
-    check('スマホの再生の画面を全画面と知らせない', !(await contextOf(page)).fullScreen);
+    // 課題に入っていることも見る（何も知らせていないときの初めの値と見分けるため）
+    check('スマホの再生の画面を全画面と知らせない', JSON.stringify(await contextOf(page)) === '{"inAssignment":true,"fullScreen":false}');
     await page.context().close();
 };
 

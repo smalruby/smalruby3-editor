@@ -27,7 +27,11 @@ const useMeshBoostStatus = (vm) => {
     const isBoosting = status.state === 'boosting';
     useEffect(() => {
         const runtime = vm && vm.runtime;
-        if (!connected || !runtime || typeof runtime.on !== 'function') return () => {};
+        if (!connected || !runtime || typeof runtime.on !== 'function') {
+            // forget the last group, or its rocket is drawn once after connecting again
+            setStatus((prev) => (prev.state === IDLE.state ? prev : IDLE));
+            return () => {};
+        }
         const update = () => {
             const next = readStatus(vm);
             setStatus((prev) => (prev.state === next.state && prev.minutes === next.minutes ? prev : next));

@@ -283,7 +283,9 @@ end-to-end 動作確認: [`tools/playwright-verify/verify-classroom-mesh-connect
 | `resumeBoost()` | 休み中に絵を押したとき。始まれば `true`（課題に入っていない・休み中でないときは `false`） |
 | runtime のイベント `MESH_V2_BOOST_CHANGED` | 状態が変わったとき。引数は `getBoostStatus()` と同じ |
 
-end-to-end 動作確認: [`tools/playwright-verify/verify-mesh-v2-boost.mjs`](../../tools/playwright-verify/README.md)。
+**data-testid**: `mesh-boost-boosting`（ブースト中のロケット。押せない）・`mesh-boost-resting`（休み中のロケットのボタン）。
+
+end-to-end 動作確認: [`verify-mesh-v2-boost.mjs`](../../tools/playwright-verify/README.md)（サーバーを通した送りと合図）・[`verify-mesh-boost-screen.mjs`](../../tools/playwright-verify/README.md)（全画面のロケット。サーバーには送らない）。
 
 ### ひとりで使える練習相手
 
