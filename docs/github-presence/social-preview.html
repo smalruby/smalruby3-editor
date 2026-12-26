@@ -13,10 +13,13 @@ h1{font-size:88px;margin:0;letter-spacing:-1px;font-weight:800}
 .url span{opacity:.85;font-weight:400;font-size:22px;margin-left:16px}
 .shot{position:absolute;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.35);overflow:hidden;background:#fff}
 .shot img{display:block}
-.s1{left:700px;top:72px;width:520px;height:300px}
-.s1 img{width:1050px;margin:-96px 0 0 -12px}
-.s2{left:760px;top:330px;width:480px;height:260px}
-.s2 img{width:845px;margin:-119px 0 0 -330px}
+/* Crop only where the screenshot has nothing half-cut: .s1 is the code (lines 1-7) without the empty
+   current line; .s2 runs from right of the palette to the right end of the stage and sprite panes. */
+.s1{left:700px;top:48px;width:520px;height:154px;padding:13px 0;background:#fffffe}
+.s1 .crop{height:154px;overflow:hidden}
+.s1 img{width:1280px;margin:-125px 0 0 -28px}
+.s2{left:700px;top:248px;width:520px;height:346px}
+.s2 img{width:876px;margin:-28px 0 0 -356px}
 </style></head><body>
 <div class="bg"></div>
 <div class="left">
@@ -25,6 +28,6 @@ h1{font-size:88px;margin:0;letter-spacing:-1px;font-weight:800}
   <div class="sub">Free, open-source programming for schools.<br>Blocks and Ruby, side by side, in your browser.</div>
 </div>
 <div class="url">smalruby.app<span>A fork of Scratch 3.0, with thanks</span></div>
-<div class="shot s1"><img src="screenshots/0103-ruby-tab-en-1280x800.png"></div>
+<div class="shot s1"><div class="crop"><img src="screenshots/0103-ruby-tab-en-1280x800.png"></div></div>
 <div class="shot s2"><img src="screenshots/0104-code-tab-en-1280x800.png"></div>
 </body></html>
