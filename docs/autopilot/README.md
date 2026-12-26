@@ -14,6 +14,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 **状態遷移とそのトリガーの正準表**は [`state-machine.md`](./state-machine.md) を参照
 （全状態の「出口」= 固着が無いことは `tools/autopilot/test/state-machine.test.js` が機械的に担保する）。
 モニターの見た目の決まり（デザインシステム）は [`design-system.md`](./design-system.md)。
+乗っ取られる前提の設計（何を任せ、何を人間が行うか）と毎日の見張りは [`compromise.md`](./compromise.md)。
 
 ---
 
