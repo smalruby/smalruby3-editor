@@ -5,6 +5,13 @@ import { RubyToBlocksConverterError } from './errors';
 import { myBlocksMessages } from './my-blocks';
 
 const RETURN_VALUE_OPCODE = 'smalrubyRuby_returnValue';
+
+// The methods that give an array. The value of their blocks is one text with the items ("3 8").
+const ARRAY_RESULT_METHODS = {
+    smalrubyRuby_stringMethod: ['lines'],
+    smalrubyRuby_arrayMethod: ['sort', 'reverse'],
+    smalrubyRuby_hashMethod: ['keys', 'values'],
+};
 const TEMP_PREFIX = '@_ret';
 const RETURN_VALUE_TEMP_TYPE = '';
 const TEMP_NAME_PATTERN = /[@$]_ret(\d+)(?![\w?!])/g;
@@ -30,6 +37,18 @@ const ReturnValueTemps = {
     _recordReturnValueSource(returnValueBlock, methodBlock) {
         if (!this._context.returnValueSources) this._context.returnValueSources = Object.create(null);
         this._context.returnValueSources[returnValueBlock.id] = methodBlock.id;
+    },
+
+    /**
+     * Whether a value is the array that a method gives (`@a.sort`, `@h.keys`, `@s.lines`).
+     * @param {*} value - A receiver.
+     * @returns {boolean} true if it is.
+     */
+    _isArrayReturnValue(value) {
+        if (!this._isBlock(value) || value.opcode !== RETURN_VALUE_OPCODE) return false;
+        const source = this._context.blocks[(this._context.returnValueSources || {})[value.id]];
+        const methods = source && ARRAY_RESULT_METHODS[source.opcode];
+        return Boolean(methods) && methods.includes(source.fields.METHOD.value);
     },
 
     /**

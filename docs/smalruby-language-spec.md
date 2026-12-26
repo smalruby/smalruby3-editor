@@ -29,28 +29,48 @@ Smalruby is a Ruby subset with methods corresponding to MIT Scratch 3.0 visual p
 
 "Key Differences from Standard Ruby" above lists syntax that cannot be written. This section lists code that **can be written but gives a different result from Ruby**. The code is converted to blocks, and the value comes from the Scratch block's calculation.
 
-| Code | Smalruby | Ruby | Why |
-|---|---|---|---|
-| `/` between integers | `7 / 2` → `3.5`, `-7 / 2` → `-3.5` | `3`, `-4` (integer division) | It becomes the "( ) / ( )" block, which is ordinary division. For the integer quotient, write `(7 / 2).to_i` |
-| `.to_i` on a negative number | `(-3.5).to_i` → `-4`, `(-7 / 2.0).to_i` → `-4` | `-3`, `-3` (truncates toward zero) | It becomes the "floor" block, which goes to the smaller integer |
-| `.to_i` on a string with non-number characters | `"12abc".to_i` → `0` | `12` (reads the leading digits) | A string that cannot be read as a whole number becomes 0 |
-| `.round` on a negative half | `(-2.5).round` → `-2` | `-3` (away from zero) | The "round" block rounds halves up (`2.5.round` is `3`, the same as Ruby) |
-| `Math.sin` / `Math.cos` / `Math.tan` and `Math.asin` / `Math.acos` / `Math.atan` | Angles in degrees (`Math.sin(90)` → `1`, `Math.atan(1)` → `45`) | Radians (`Math.sin(90)` → `0.893...`, `Math.atan(1)` → `0.785...`) | The Scratch "sin" and other blocks calculate in degrees |
-| `==` / `<` / `>` between strings | `"a" == "A"` → `true`, `"10" < "9"` → `false` | `false`, `true` | The "=", "<" and ">" blocks ignore upper/lower case and compare strings that read as numbers as numbers (`"1" == 1` is also `true`) |
-| `/` by zero | `1 / 0` → `Infinity` | An error (`ZeroDivisionError`) | The "( ) / ( )" block does not raise an error |
-| `%` by zero | `7 % 0` → `NaN` | An error (`ZeroDivisionError`) | The "( ) mod ( )" block does not raise an error |
-| Calculating with a string that is not a number | `"abc" - 1` → `-1`, `"abc" * 2` → `0` (the string is read as 0) | An error (`NoMethodError`), `"abcabc"` | The "+", "-", "*", "/" and "mod" blocks read a value that is not a number as 0 |
-| `Math.sqrt` of a negative number | `Math.sqrt(-4)` → `NaN` | An error (`Math::DomainError`) | The "sqrt" block does not raise an error |
-| `rand(n)` with n below 1 (n is a variable or an expression) | `rand(@n)` with `@n` of 0 → `-1` or `0` | `rand(0)` is a float from 0 up to 1, `rand(-5)` is 0 to 4 | It becomes the "pick random (0) to (n - 1)" block |
-| Reading with an index out of range (strings and arrays) | `"abc"[5]` → `""`, `[1, 2][5]` → `""` (an empty value) | `nil` | The "letter ( ) of ( )" and "item ( ) of (list)" blocks give an empty value out of range |
-| A negative index | `"abc"[-1]` → `""`, `a[-1]` → `""` (an empty value) | `"c"`, the last item (counted from the end) | The Scratch blocks do not count from the end |
-| An index that is not an integer | `a[1.5]` is `a[1]`, `a[-0.5]` → `""` (rounded down) | `a[1]`, `a[0]` (rounded toward zero) | The blocks with an index round it down |
-| The most items of an array | Up to 200000. `push` on a full array does nothing, and `insert` removes the last item to make room | No limit | A Scratch list has up to 200000 items |
-| Replacing, deleting or inserting with an index out of range | `a[5] = 1`, `a.delete_at(5)` and `a.insert(5, 1)` do nothing | Replacing and inserting grow the array, filling the gap with `nil` | The "replace", "delete" and "insert" blocks do nothing out of range |
+| Code | Smalruby | Ruby | Why | Warning |
+|---|---|---|---|---|
+| `/` between integers | `7 / 2` → `3.5`, `-7 / 2` → `-3.5` | `3`, `-4` (integer division) | It becomes the "( ) / ( )" block, which is ordinary division. For the integer quotient, write `(7 / 2).to_i` | — |
+| `.to_i` on a negative number | `(-3.5).to_i` → `-4`, `(-7 / 2.0).to_i` → `-4` | `-3`, `-3` (truncates toward zero) | It becomes the "floor" block, which goes to the smaller integer | — |
+| `.to_i` on a string with non-number characters | `"12abc".to_i` → `0` | `12` (reads the leading digits) | A string that cannot be read as a whole number becomes 0 | C5 |
+| `.round` on a negative half | `(-2.5).round` → `-2` | `-3` (away from zero) | The "round" block rounds halves up (`2.5.round` is `3`, the same as Ruby) | — |
+| `Math.sin` / `Math.cos` / `Math.tan` and `Math.asin` / `Math.acos` / `Math.atan` | Angles in degrees (`Math.sin(90)` → `1`, `Math.atan(1)` → `45`) | Radians (`Math.sin(90)` → `0.893...`, `Math.atan(1)` → `0.785...`) | The Scratch "sin" and other blocks calculate in degrees | — |
+| `==` / `<` / `>` between strings | `"a" == "A"` → `true`, `"10" < "9"` → `false` | `false`, `true` | The "=", "<" and ">" blocks ignore upper/lower case and compare strings that read as numbers as numbers (`"1" == 1` is also `true`) | — |
+| `/` by zero | `1 / 0` → `Infinity`. A run started on the Ruby tab or the Japanese tab stops at an integer divided by 0 (also by a variable that is 0, `7 / @n`) | An error (`ZeroDivisionError`) | The "( ) / ( )" block does not raise an error (run on the Code tab, it goes on with Infinity) | C3 |
+| `%` by zero | `7 % 0` → `NaN`. A run started on the Ruby tab or the Japanese tab stops at an integer divided by 0 | An error (`ZeroDivisionError`) | The "( ) mod ( )" block does not raise an error (run on the Code tab, it goes on with NaN) | C3 |
+| Calculating with a string that is not a number | `"abc" - 1` → `-1`, `"abc" * 2` → `0`, `"abc" % 2` → `0`, `1 + "abc"` → `1` (the string is read as 0) | An error (`NoMethodError`), `"abcabc"` (repeated), `"abc"` (format), an error (`TypeError`) | The "+", "-", "*", "/" and "mod" blocks read a value that is not a number as 0 | C4 |
+| `Math.sqrt` of a negative number | `Math.sqrt(-4)` → `NaN` | An error (`Math::DomainError`) | The "sqrt" block does not raise an error | C6 |
+| `rand(n)` with n that is not an integer of 1 or more (n is a variable or an expression) | `rand(@n)` with `@n` of 0 → `-1` or `0`, with `@n` of 1.5 → a decimal from 0 to 0.5 | `rand(0)` is a float from 0 up to 1, `rand(-5)` is 0 to 4, `rand(1.5)` is 0, `rand(2.5)` is 0 or 1 (the integer part of n) | It becomes the "pick random (0) to (n - 1)" block (a decimal n - 1 picks a decimal) | C7 |
+| Reading with an index out of range (strings and arrays) | `"abc"[5]` → `""`, `[1, 2][5]` → `""` (an empty value) | `nil` | The "letter ( ) of ( )" and "item ( ) of (list)" blocks give an empty value out of range | C1 |
+| A negative index | `"abc"[-1]` → `""`, `a[-1]` → `""` (an empty value) | `"c"`, the last item (counted from the end) | The Scratch blocks do not count from the end | C1 |
+| `[ ]`, `length`, `include?` and `empty?` on the return value of a method that returns a number | When `bar` returns `123`, `bar[1]` → `"2"` and `bar.length` → `3` (the number is read as letters) | `1` (a binary digit), an error (`NoMethodError`) | The "letter ( ) of ( )", "length of ( )" and similar blocks read a number as a string too | — |
+| An index that is not an integer | `a[1.5]` is `a[1]`, `a[-0.5]` → `""` (rounded down) | `a[1]`, `a[0]` (rounded toward zero) | The blocks with an index round it down | C2 |
+| The most items of an array | Up to 200000. `push` on a full array does nothing, and `insert` removes the last item to make room | No limit | A Scratch list has up to 200000 items | C8 |
+| Replacing, deleting or inserting with an index out of range | `a[5] = 1`, `a.delete_at(5)` and `a.insert(5, 1)` do nothing | Replacing and inserting grow the array, filling the gap with `nil` | The "replace", "delete" and "insert" blocks do nothing out of range | C1 |
 
 `%` gives the same value as Ruby, even with negative numbers (`-7 % 2` → `1`, `7 % -2` → `-1`).
 
-In the Japanese mode, an operation that silently gives a wrong result, such as an index out of range, a division by zero or a calculation with a string that is not a number, is told on the console and with a wavy line in the editor when the program runs (see "実行時の警告" in [`docs/smalruby-dncl-spec.ja.md`](smalruby-dncl-spec.ja.md)). The Ruby mode does not tell it (it works as in the table above).
+The "Warning" column is the check (C1 to C8) that tells it when the program runs (C9 and C10, which are not in the table, are in the table of the words below). In the Japanese mode, an operation that silently gives a wrong result, such as an index out of range, a division by zero or a calculation with a string that is not a number, is told on the console and with a wavy line in the editor when the program runs (see "実行時の警告" in [`docs/smalruby-dncl-spec.ja.md`](smalruby-dncl-spec.ja.md)).
+In the Ruby mode, a program run from the Ruby tab uses the same checks: the warning writes the expression in Ruby (`@list[5]`, `7 / 0`, `"12abc".to_i`; indexes start at 0, but Ruby v1 writes an array as `list("$list")` with its indexes from 1) and adds what the "Ruby" column of the table above says ("In Ruby, it is nil.", "In Ruby, it reads the digits at the start and gives 12.", ...).
+A run started on the Ruby tab or the Japanese tab stops at the first one it tells, and "It goes on ..." in the words of the table below is then "It stopped here." (the table of which runs stop is in "違反で止める" of [`docs/ruby-editor/README.md`](ruby-editor/README.md)).
+A project of blocks only, or one written in Ruby and run from another tab, is neither told nor stopped (it works as in the table above).
+Reading a key that is not in a hash (`@h[:x]`) is told in the same way (C1), and a run started on the Ruby tab stops with `KeyError`. The words are `@h[:x]: @h has no key :x. It stopped here. It stopped because it was run on the Ruby tab: Ruby does not stop here. In Ruby, it is nil. KeyError is what fetch of Ruby raises for a key that is not in the hash.`
+Adding a key (`@h[:x] = 1`) is not a mistake in Ruby (it adds the key), so it is not told. Only when the hash already has the most keys, 200000, a new key cannot be added, and it is told (C8).
+The words are made by `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` (the message keys are `gui.rubyRuntimeWarning.*`).
+
+| Warning | An example of the Ruby mode |
+|---|---|
+| C1 | `@list[5]: the index 5 is out of range. @list has 3 items, so the index goes from 0 to 2. It goes on with an empty value. In Ruby, it is nil.` (a negative index adds "In Ruby, a negative index counts from the end", replacing or inserting out of range adds "In Ruby, the array grows, filling the gap with nil.", and replacing or inserting before the start of the array, `@list[-4] = x` with 3 items, adds "In Ruby, it stops with an IndexError.") |
+| C2 | `@list[1.5]: the index 1.5 is not an integer. ...` (a string index of an array, `@list["x"]`, adds "In Ruby, it stops with a TypeError."; a decimal index below 0, `@list[-0.5]`, adds "In Ruby, a decimal index is rounded toward 0, so it is @list[0].") |
+| C3 | `7 / 0: it cannot divide by 0. It goes on with Infinity as the result. In Ruby, / of an integer by 0 stops with ZeroDivisionError.` (a decimal, `7.5 / 0` or `7 / 0.0`, and Infinity or NaN that an earlier calculation gave, `@inf / 0`, or `@q / 0` after `@q = 1e400`, are Infinity or NaN in Ruby as well: "In Ruby as well, / by 0 gives Infinity when a decimal is in it." A division by NaN, `7.5 / @nan` or `7 % @nan`, is not a division by 0, so it is not told. Running writes the Ruby again from the blocks, but `7 / 0` is not written as `7 / 0.0`. A division by 0 of true or false: `(1 < 2) / 0` adds "In Ruby, true has no /, and it stops with NoMethodError.", `7 / (1 > 2)` adds "In Ruby, a number is not divided by false, and it stops with TypeError.") |
+| C4 | `"abc" - 1: "abc" is not a number. It goes on, calculating with 0. In Ruby, a string has no -, and it stops with NoMethodError. To calculate, make it a number with .to_i or .to_f.` (the same for `/`. What Ruby does differs by the operator and the side of the string: `"abc" * 2` says "In Ruby, * repeats a string, so it is "abcabc". ...", `"abc" % 2` "In Ruby, % puts a value into a string, so it is "abc". ...", and `1 + "abc"` and `2 * "abc"` "In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.") |
+| C5 | `"12abc".to_i: "12abc" is not a number. It goes on with 0. In Ruby, it reads the digits at the start and gives 12.` (nothing is added when Ruby gives 0 as well: `"abc".to_i`, `console.gets.to_i`) |
+| C6 | `Math.sqrt(-4): the square root of the negative number -4 cannot be found. It goes on with NaN. In Ruby, it stops with Math::DomainError.` |
+| C7 | `rand(0): in Smalruby, the n of rand(n) must be an integer of 1 or more. As n is 0, it goes on with -1 or 0. In Ruby, rand(0) gives a decimal from 0 up to 1.` (`rand(-5)`: "picks an integer from 0 to 4."; `rand(1.5)`: "it goes on with a decimal from 0 to 0.5. In Ruby, rand(1.5) gives 0."; `rand(2.5)`: "picks 0 or 1.") |
+| C8 | `@list: an array can have up to 200000 items. ... In Ruby, an array has no such limit.` |
+| C9 | `create_clone("_myself_"): there can be up to 300 clones, and there are already 300. It goes on without making a clone.` (`clone` when it was made with `clone`) |
+| C10 | `switch_costume("no name"): there is no costume "no name". It goes on without doing anything.` (the same for a backdrop, a sound and a sprite; a reporter: `touching?("Dog"): there is no sprite "Dog". It goes on with false.`; a message: `broadcast("x"): no script receives the message "x". ...`) |
 
 ## 2. Program Structure
 
@@ -204,14 +224,14 @@ end
 | Syntax | Example | Notes |
 |---|---|---|
 | Integer | `42`, `-5`, `0` | |
-| Float | `3.14`, `1.0` | |
+| Float | `3.14`, `1.0`, `Float::INFINITY`, `-Float::INFINITY` | A number too big for a Float (`1e400`, `-1e400`) is infinity. Running writes it again as `Float::INFINITY` or `-Float::INFINITY`, which is the same value and can be run again. The string `"Infinity"` stays a string. The other constants of `Float`, such as `Float::NAN`, cannot be used |
 | String | `"hello"`, `"#{@x}:#{@y}"` | **Double quotes only**. Interpolation (`#{}`) becomes the "join" blocks |
-| Symbol | `:symbol` | Limited use (hash keys, symbol list storage) |
-| Array | `[1, 2, 3]`, `[x, y]` | Used for coordinates in `go_to`, variable storage |
-| Hash | `{key: val}` | Used for keyword arguments and hash variable storage. Calling a method directly on a hash literal, such as `{a: 1}.keys`, `{a: 1}.values` or `{a: 1}.each do \|k, v\|`, is an error that shows the line when converting to blocks. Put the hash in a variable first: `@h = {a: 1}` → `@h.keys` |
+| Symbol | `:symbol` | Limited use (hash keys, symbol list storage, comparing with `==`, `!=` and `case` / `when`) |
+| Array | `[1, 2, 3]`, `[x, y]` | Used for coordinates in `go_to`, variable storage. `@a.delete(1)`, which deletes by value, and the methods of a string, a number or a hash (`@a.upcase`, `@a.gsub("a", "b")`, `@a.to_i`, `@a.keys`, ...) are not supported on an array variable: the error on the line tells that Smalruby cannot use it and what to write instead (`@a[0].upcase`, ...). `@a.delete_at(0)`, which deletes by index, can be used. The array that a method gives (`@a.sort`, `@a.reverse`, `@h.keys`, `@h.values`, `@s.lines`) can use `first`, `last`, `max`, `min`, `sort`, `reverse`, `join`, `empty?` and `each do \|x\|`. `@a.sort.length`, `@a.sort[1]`, `@h.keys.include?("a")` and so on are such errors too, which tell what to write instead (`@a.length`, `@h.key?("a")`, ...). Comparing it as a whole (`@a.sort == @a`) and calculating with it (`@a.sort + @a.reverse`) are such errors as well |
+| Hash | `{key: val}` | Used for keyword arguments and hash variable storage. Calling a method directly on a hash literal, such as `{a: 1}.keys`, `{a: 1}.values` or `{a: 1}.each do \|k, v\|`, is an error that shows the line when converting to blocks. Put the hash in a variable first: `@h = {a: 1}` → `@h.keys`. A hash variable can use `@h.keys`, `@h.values`, `@h[:a]`, `@h[:a] = 1`, `@h.length`, `@h.empty?`, `@h.key?(:a)` and `@h.each do \|k, v\|`. Other methods on a hash variable (`@h.delete(:a)`, `@h.clear`, `@h.push(1)`, `@h.first`, `@h.sort`, `@h.include?("a")`, `@h.upcase`, ...) are not supported: the error on the line tells that Smalruby cannot use it and what to write instead. To empty a hash, write `@h = {}`. There is no way to delete only one key. A variable, a number or an expression as the key of `@h[...]` or `@h[...] = 1` (`@h[@k]`, `@h[0]`, `@h[@k] = 2`) is such an error too (`@h.key?(@k)` can be used; to look at all of them, use `@h.each do \|k, v\|`). A key is a symbol or a string, and a value is a number, a string, a symbol or an expression (`@x`, `1 + 2`). A hash, an array or `nil` as a value (`@h = {a: {b: 1}}`, `@h = {a: [1, 2]}`) is an error that shows the line when converting to blocks |
 | Range | `1..10`, `1...10` | Used in `rand()` etc. |
 | true / false | `true`, `false` | In blocks, `true` becomes "(1) = (1)" and `false` becomes "(0) < (0)". A `false` in a Boolean hole (the condition of `if` / `unless` / `until` / `while` / `wait until`, inside `&&` / `\|\|` / `!`, or a Boolean argument of a custom block) becomes an **empty hole** instead (blocks → Ruby writes an empty hole as `false`, so the round trip is stable) |
-| nil | `nil` | |
+| nil | `nil` | Cannot be compared (`@s == nil`, `@s != nil`, ...): it is an error when the code is converted to blocks, because no block stands for `nil`. To check whether a variable is empty, set it to `""` first and compare it with `""` (`@s == ""`). Comparing an array, a hash or `self` (`@s == [1]`) is an error too |
 | Regexp | `/^hello/i` | Used with `=~`/`!~` operators and variable assignment |
 
 ### Variables
@@ -297,6 +317,8 @@ end
 move(10) if keyboard.pressed?("space")
 say("safe") unless touching?("_edge_")
 ```
+
+The value of `when` can be a symbol as well (`when :a` in `case @s`). Only one value can be written in `when`: two or more values (`when 1, 2`) and a range (`when 1..5`) are an error that tells to use `if` and `elsif`.
 
 A condition can be a variable alone (`if @flag`, `while a < 3 && @x`, `until @done || a > 3`, `!@x` and so on). As in Ruby, the variable is false only when it is `false`; `0` and an empty string are true (but Scratch's `=` compares text ignoring case, so the text `"false"` / `"FALSE"` is false too). The blocks make "not ((variable) = (false))", and the "not" block has a comment marker (`@ruby:variable_condition`); blocks → Ruby gives back the variable alone, so it round-trips as written.
 
@@ -385,6 +407,8 @@ end
 | `>=` | `@score >= 100` |
 | `<=` | `timer.value <= 0` |
 
+A symbol can be compared only with `==` and `!=` (`@s == :a`, `@s != :a`). Comparing it with `>`, `<`, `>=` or `<=` (`:a > :b`, `@s >= :a`) is an error when the code is converted to blocks.
+
 ### Arithmetic Operators
 
 | Operator | Example |
@@ -453,6 +477,8 @@ A value that no block can hold (`self`, an array `[1, 2]`, a hash, a constant, o
 A list (such as `@a` after `@a = []`) has no block that returns it as a list either, so `return @a` and `@a` on the last line are errors (return an item of the list instead, such as `return @a[0]`).
 
 A call of a method that returns a value (`return bar`, `return bar(1) + 1`, `return fact(n - 1) * n`) returns the value after the block that calls the method, as `say(bar)` does, so it comes back as written after a round trip. A call of a method that returns no value (one whose last line is a command), or of a method defined after the `return`, cannot be returned, so it is an error.
+
+A method cannot return an array or a hash, so `bar[1]`, `bar.length`, `bar.include?("b")` and `bar.empty?` written directly on a return value read it as a string (`bar[1]` is `"b"` when `bar` returns `"abc"`). When a method returns the value of an array method, such as `return "ab,cd".split(",")` or `return @a.sort`, what it returns is the items joined with a space (`"ab cd"`), so `bar[1]` is the second letter (`"b"`), not the second item, and `bar.length` is the number of letters (`5`), the same as when it is put in a variable (`@b = "ab,cd".split(",")`). Ruby gives `"cd"` and `2`. The methods that only an array or a hash has, and the forms that change the value, such as `bar.push(1)`, `bar.first`, `bar.each do |x|`, `bar[:key]` and `bar[1] = "x"`, cannot be used and are errors.
 
 A call of a method that returns a value in the condition of a loop (`while bar(a) < 3`, `until bar(a) == 0`, `wait until bar(a) == 0`) is put as a "call the method" block both before the loop and at the end of its body, so that the method is called before every check of the condition, as in Ruby. The call at the end of the body has a comment marker (`@ruby:loop_condition_call`) and is not written by blocks → Ruby, so the round trip gives back the code as written.
 
@@ -791,8 +817,10 @@ The following Ruby syntax is **NOT supported** in Smalruby:
 - `private` / `protected` / `public` (including `private :foo` and `private def foo ... end`; they are an error wherever they are written, so delete them. For `private def foo ... end`, delete `private` and `def foo ... end` can be used. Calling a method you defined yourself as `def private ... end` is not an error)
 - `require` / `require_relative`
 - Multiple assignment (`a, b = 1, 2`)
+- An operator assignment to an item of an array or a value of a hash (`@a[0] += 1`, `@h[:a] += 1`, ...; converting to blocks gives an error that tells what to write instead: `@a[0] = @a[0] + 1`, `@h[:a] = @h[:a] + 1`)
+- `size` of an array, a hash or a string (use `length`), `pop` / `shift` of an array (use `@a.delete_at(-1)` / `@a.delete_at(0)`) and `unshift` (use `@a.insert(0, 1)`); the error tells what to write instead
 - Arguments other than plain ones (a default value of `def foo(a = 1)`, `*args`, keyword arguments `a:` / `a: 1`, `**opts`, `&blk`, `...`, `3.times do |i = 1|` and `do |i; j|`; converting to blocks gives an error that tells the line)
-- A number of block parameters the call does not take (`when_key_pressed("a") do |k|`, `loop do |x|`, `3.times do |i, j|`, ...; a hat and `loop` take none, `N.times` and `each` of an array take none or one, `each` of a hash takes none or two (`do |k, v|`; `do` repeats as many times as the hash has pairs, and `@h.each do |k|` is an error), and a call of a My Block takes no block; converting to blocks gives an error that tells the line)
+- A number of block parameters the call does not take (`when_key_pressed("a") do |k|`, `loop do |x|`, `3.times do |i, j|`, ...; a hat and `loop` take none, `N.times` and `each` of an array take none or one, `each` of a hash takes none or two (`do |k, v|`; `do` repeats as many times as the hash has pairs, and `@h.each do |k|` is an error that tells to write `do |k, v|`), and a call of a My Block takes no block; converting to blocks gives an error that tells the line)
 - A call that passes a value with `&` instead of a block (`@a.each(&:x)`, `@a.each(&blk)`, `3.times(&blk)`, ...; converting to blocks gives an error that tells the line. Write the block with `do ... end`, as in `@a.each do |x|`)
 - A range whose end is not a number or a value (`rand(self..2)`, `rand(1..:a)`, `rand("a".."z")`, ...; converting to blocks gives an error that tells the line. To use `gets` or a method that returns a value as an end, put it in a variable first: `@n = gets.to_i` → `rand(1..@n)`)
 - Iterators with a block other than `each` (`map` / `select` / `each_with_index`, ...; `each` and `N.times do |i|` can be used)

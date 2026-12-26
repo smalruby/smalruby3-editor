@@ -150,6 +150,16 @@ const NodeTypeChecks = {
     },
 
     /**
+     * Whether a value is the block of `:a.to_s`. It has the comment of a symbol (`@ruby`:symbol:a), but
+     * it is a text: `:a.to_s + "b"` was an error, and `@s = :a.to_s` made `say(@s)` empty (issue #4908).
+     * @param {*} value - A value.
+     * @returns {boolean} true for the text of a symbol.
+     */
+    _isSymbolText(value) {
+        return this._isBlock(value) && value.opcode === 'operator_join' && Boolean(this._isSymbol(value));
+    },
+
+    /**
      * Get the string value of a symbol node.
      * Works for Prism SymbolNode instances ({unescaped: {value: '...'}}),
      * Primitive('sym', value), and blocks with `@ruby`:symbol: comments.
@@ -215,6 +225,24 @@ const NodeTypeChecks = {
 
     _isNumberOrStringOrBlock(block) {
         return this._isNumber(block) || this._isString(block) || this._isValueBlock(block);
+    },
+
+    /**
+     * Whether a side of a comparison (`==`, `>=`) is something its input can hold: a number, a string,
+     * a block, or a symbol, which becomes its block. `nil`, an array, a hash, `self`, a regular
+     * expression and a constant have no block: put in the input, they were lost, and `@s == nil` came
+     * back as `@s == 0` (issue #4739). The `ruby_*` block of a call that could not be converted
+     * (`foo.bar == 1`) is a block too: it is told as an error by itself, naming `foo.bar`.
+     * @param {*} value - A receiver or an argument.
+     * @returns {boolean} true for a value that can be compared.
+     */
+    _isComparable(value) {
+        return (
+            this._isBlock(value) ||
+            this._isNumber(value) ||
+            this._isString(value) ||
+            (Boolean(this._isPrimitive(value)) && value.type === 'sym')
+        );
     },
 
     isColorOrBlock(colorOrBlock) {

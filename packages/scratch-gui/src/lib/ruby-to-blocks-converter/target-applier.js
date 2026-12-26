@@ -16,6 +16,19 @@ const backdropsMap = new Map(backdropsLibrary.map((b) => [b.name, b]));
  */
 const TargetApplier = {
     /**
+     * Put the names of the symbols in the list `_symbols_` of the stage. A symbol is the place of its
+     * name in the list, so a name that is there keeps its place: the blocks of the other sprites and
+     * the variables that hold a symbol use it. Without the names every symbol was 0 (issue #4721).
+     * @param {object} list - The list `_symbols_`.
+     * @param {Array.<string>} namesBefore - The names in the list before the code was applied.
+     */
+    _applySymbolNames(list, namesBefore) {
+        // The symbols are collected as `:name` and the blocks look for `name`
+        const names = Array.from(this._context.symbols, (symbol) => symbol.slice(1));
+        list.value = Array.from(new Set([...namesBefore, ...(list.value || []), ...names]));
+    },
+
+    /**
      * Apply converted blocks, variables, and comments to the given target.
      * @param {Target} target - VM target to apply blocks to
      * @returns {Promise} Promise that resolves when application is complete
@@ -152,6 +165,11 @@ const TargetApplier = {
             });
         });
 
+        // `$_symbols_ = [...]` in `initialize` of the stage must not take the names of the sprites away
+        const usesSymbolList = this._context.symbols.size > 0 || Boolean(this._context.initializeValues);
+        const symbolList = usesSymbolList && stage.lookupVariableByNameAndType('_symbols_', Variable.LIST_TYPE);
+        const symbolNamesBefore = (symbolList && symbolList.value) || [];
+
         // Apply initialize values to variables/lists
         if (this._context.initializeValues) {
             Object.keys(this._context.initializeValues).forEach((key) => {
@@ -165,6 +183,8 @@ const TargetApplier = {
                 }
             });
         }
+
+        if (symbolList) this._applySymbolNames(symbolList, symbolNamesBefore);
 
         // Update variable IDs in blocks
         Object.keys(this._context.blocks).forEach((blockId) => {

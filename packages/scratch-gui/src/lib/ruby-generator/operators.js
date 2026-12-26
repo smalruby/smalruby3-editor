@@ -298,7 +298,7 @@ export default function (Generator) {
         const comment = Generator.getRubyMarkerText(block);
         if (comment && comment.startsWith('@ruby:symbol:')) {
             const symbolName = comment.slice('@ruby:symbol:'.length);
-            return [`:${symbolName}.to_s`, Generator.ORDER_FUNCTION_CALL];
+            return [`${Generator.symbolToCode(symbolName)}.to_s`, Generator.ORDER_FUNCTION_CALL];
         }
         if (comment === '@ruby:method:to_s') {
             const value = Generator.valueToCode(block, 'STRING1', Generator.ORDER_RECEIVER) || Generator.quote_('');
@@ -342,6 +342,7 @@ export default function (Generator) {
         if (!isNaN(num) && String(num) === String(letter)) {
             return num - 1;
         }
+        if (Generator.isInfinityCode(letter)) return letter;
         return `${letter} - 1`;
     };
 

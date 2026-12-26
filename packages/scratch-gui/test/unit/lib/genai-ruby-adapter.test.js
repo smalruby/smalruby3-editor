@@ -1,8 +1,12 @@
 import { EventEmitter } from 'events';
+import { createIntl } from 'react-intl';
 import { rubyToDncl } from '../../../src/lib/dncl/ruby-to-dncl';
 import { editorErrors, lineDecorations, makeRubyTabAdapterFactory } from '../../../src/lib/genai-ruby-adapter.js';
 import { runTakeover } from '../../../src/lib/genai-takeover.js';
 import { loadPrism } from '../../../src/lib/prism-parser';
+import ja from '../../../src/locales/ja';
+
+const intl = createIntl({ locale: 'ja', messages: ja });
 
 beforeAll(() => loadPrism());
 
@@ -121,7 +125,7 @@ const setup = ({ mode = 'ruby', editorValue = 'move(1)\n', markers = [] } = {}) 
         },
     });
     return {
-        adapter: createAdapter({ vm, intl: null, rubyVersion: '2', scratchBlocks: null }),
+        adapter: createAdapter({ vm, intl, rubyVersion: '2', scratchBlocks: null }),
         vm,
         editor,
         dee,

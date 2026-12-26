@@ -1,7 +1,8 @@
 /* eslint-env jest */
+import { GREEN_FLAG_NOT_STARTED } from '../../../src/containers/ruby-tab/constants';
 import { runGreenFlagWithChangedCode } from '../../../src/lib/run-green-flag.js';
 
-const makeVm = () => ({ start: jest.fn(), greenFlag: jest.fn() });
+const makeVm = () => ({ emit: jest.fn(), start: jest.fn(), greenFlag: jest.fn() });
 
 describe('runGreenFlagWithChangedCode', () => {
     test('変換の入口が無ければ、すぐに動かす', async () => {
@@ -9,6 +10,7 @@ describe('runGreenFlagWithChangedCode', () => {
         await expect(runGreenFlagWithChangedCode({ vm })).resolves.toBe(true);
         expect(vm.start).toHaveBeenCalledTimes(1);
         expect(vm.greenFlag).toHaveBeenCalledTimes(1);
+        expect(vm.emit).not.toHaveBeenCalled();
     });
 
     test('動いているときは vm.start を呼ばない', async () => {
@@ -40,7 +42,7 @@ describe('runGreenFlagWithChangedCode', () => {
         expect(order).toEqual(['convert', 'apply', 'beforeRun', 'start', 'greenFlag']);
     });
 
-    test('変換に失敗したら、当てず・動かさない', async () => {
+    test('変換に失敗したら、当てず・動かさず、始まらなかったことを知らせる（#4704）', async () => {
         const vm = makeVm();
         const apply = jest.fn();
         const beforeRun = jest.fn();
@@ -50,6 +52,7 @@ describe('runGreenFlagWithChangedCode', () => {
         expect(beforeRun).not.toHaveBeenCalled();
         expect(vm.start).not.toHaveBeenCalled();
         expect(vm.greenFlag).not.toHaveBeenCalled();
+        expect(vm.emit).toHaveBeenCalledWith(GREEN_FLAG_NOT_STARTED);
     });
 
     test('当てるのに失敗したら（ブロックは元に戻る）、動かさない', async () => {

@@ -15,7 +15,7 @@ export default function (Generator) {
         const quoted = /^(["']).*\1$/.test(text);
         if ((argumentType === 'Integer' || argumentType === 'Float') && quoted) {
             const value = text.slice(1, -1);
-            if (value !== '' && !isNaN(Number(value))) text = value;
+            if (value !== '' && !isNaN(Number(value))) text = Generator.infinityToCode(value) || value;
         }
         return `${method('puts')}(${text})\n`;
     };

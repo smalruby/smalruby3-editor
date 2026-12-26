@@ -96,15 +96,135 @@ describe('RubyToBlocksConverter/Analysis', () => {
             `);
             expect(analysis.variables.uses['@a']).toEqual({
                 list: false,
+                arrayLiteral: false,
                 scalar: true,
                 hash: false,
                 string: true,
                 notString: false,
+                symbol: false,
+                notSymbol: true,
             });
-            expect(analysis.variables.uses['@b'].list).toBe(true);
+            expect(analysis.variables.uses['@b']).toMatchObject({ list: true, arrayLiteral: true });
             expect(analysis.variables.uses['@c'].hash).toBe(true);
             expect(analysis.variables.rubyNames).toEqual(['@a', '@b', '@c']);
             expect(analysis.variables.firstUses['@a'].scalar.line).toBe(4);
+        });
+
+        test('tells the variables that only get symbols', () => {
+            const { uses } = analyzeRuby(dedent`
+                @a = :a
+                @b = :a
+                @b = 5
+                @c = "c"
+                @e = :a
+                @e += 1
+            `).variables;
+            const symbolUse = (name) => ({ symbol: uses[name].symbol, notSymbol: uses[name].notSymbol });
+            expect(symbolUse('@a')).toEqual({ symbol: true, notSymbol: false });
+            expect(symbolUse('@b')).toEqual({ symbol: true, notSymbol: true });
+            expect(symbolUse('@c')).toEqual({ symbol: false, notSymbol: true });
+            expect(symbolUse('@e')).toEqual({ symbol: true, notSymbol: true });
+        });
+
+        test('tells the variables that are set only to the keys or the values of one hash', () => {
+            const { hashLists } = analyzeRuby(dedent`
+                @a = @h.keys
+                @a = @h.keys
+                b = $h.values
+                @c = @h.keys
+                @c = @h.values
+                @d = @h.keys
+                @d += 1
+                @e = [1]
+                @e = @h.keys
+                f = @h.keys
+                3.times { |f| say(f) }
+                @g = @h.keys.first
+                i = @h.keys
+                for i in 1..3
+                end
+                j = @h.keys
+                @k = @h.keys
+                @k, l = 1, 2
+                def foo(j)
+                end
+            `).variables;
+            expect({ ...hashLists }).toEqual({
+                '@a': { hash: '@h', method: 'keys' },
+                b: { hash: '$h', method: 'values' },
+                '@c': null,
+                '@d': null,
+                '@e': null,
+                f: null,
+                '@g': null,
+                i: null,
+                j: null,
+                '@k': null,
+                l: null,
+            });
+        });
+
+        test('keeps `self.s = ...` apart: it sets `@s` only with attr_accessor', () => {
+            const { uses, selfSetters } = analyzeRuby('self.s = :a\nself.x = 1\nself.x = :a\nself.x == 1').variables;
+            expect({ ...selfSetters }).toEqual({
+                s: { symbol: true, notSymbol: false },
+                x: { symbol: true, notSymbol: true },
+            });
+            expect(uses['@x']).toBeUndefined();
+        });
+
+        test('keeps the numbers of def initialize of a class apart: each can be the place of a symbol', () => {
+            const { uses, initialNumbers } = analyzeRuby(dedent`
+                class Sprite1 < ::Smalruby3::Sprite
+                  def initialize
+                    @a = 2
+                    @a = 1
+                    @b = -1
+                    @c = 1.5
+                    @d = "1"
+                    @e = 0
+                  end
+
+                  def foo
+                    @a = :a
+                    @e = 3
+                  end
+                end
+            `).variables;
+            expect({ ...initialNumbers }).toEqual({ '@a': 2, '@e': 0 });
+            expect(uses['@a']).toMatchObject({ scalar: true, notString: true, symbol: true, notSymbol: false });
+            ['@b', '@c', '@d', '@e'].forEach((name) => expect(uses[name].notSymbol).toBe(true));
+        });
+
+        test('def initialize outside a class is a method like any other', () => {
+            const { uses, initialNumbers } = analyzeRuby('def initialize\n  @a = 1\nend').variables;
+            expect({ ...initialNumbers }).toEqual({});
+            expect(uses['@a'].notSymbol).toBe(true);
+        });
+
+        test('counts a block parameter as another value than a symbol, and not as a use of its own', () => {
+            const { locals } = analyzeRuby(dedent`
+                when_flag_clicked do
+                  s = :a
+                  3.times do |s|
+                    say(s)
+                  end
+                end
+                when_flag_clicked do
+                  s = []
+                end
+                when_flag_clicked do
+                  @l.each do |t|
+                    say(t)
+                  end
+                end
+                when_flag_clicked do
+                  t = []
+                end
+            `);
+            expect(locals.uses[1].s).toMatchObject({ symbol: true, notSymbol: true });
+            // `s` is a variable and a list. `t` is only a list: the parameter does not make two kinds of it
+            expect(locals.splitNames).toEqual(['s']);
         });
 
         test('reports one `@a` used as both a variable and a list', () => {
@@ -460,13 +580,21 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(analysis.symbols).toEqual([':a', ':b']);
         });
 
-        test('has the symbols that the converter puts in `$_symbols_`', async () => {
-            const source = '@a = :b\nsay(@a)\nsay(:c)\n';
+        test.each([
+            ['@a = :b\nsay(@a)\nsay(:c)\n'],
+            ['think(:a, 2)\nputs(:b, :c)\nprint(:d)\np(:e)'],
+            ['say(@a == :a)\nsay(:b != @a)\nsay(:c.to_s)'],
+            ['case :b\nwhen :a\n  say(:c)\nwhen @a\n  say(1)\nwhen :d\n  say(2)\nend'],
+            ['@h = {k: :a}\n@h[:l] = :b\nsay(@h[:m])'],
+            ['self.when(:key_pressed, "a") do\n  $a = :a\nend'],
+            ['class Sprite1 < ::Smalruby3::Sprite\n  attr_accessor :x\n\n  def foo\n    self.x = :a\n  end\nend'],
+        ])('has the symbols that the converter puts in `$_symbols_`, and no other: %j', async (source) => {
             const converter = new RubyToBlocksConverter(null, { version: '2' });
             await converter.targetCodeToBlocks(null, source);
-            const collected = [...converter._context.symbols];
+            expect(converter.errors).toEqual([]);
+            const collected = [...converter._context.symbols].sort();
             expect(collected.length).toBeGreaterThan(0);
-            expect(analyzeRuby(source).symbols).toEqual(expect.arrayContaining(collected));
+            expect(analyzeRuby(source).symbols).toEqual(collected);
         });
     });
 

@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Ruby method extension converter) ===
 import { messages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
+import { hashEachError } from './form-without-block-errors';
 import {
     buildMutation,
     stringMethodArgs,
@@ -10,7 +11,14 @@ import {
     hashMethodArgs,
     hashMethodMenuItems,
 } from './smalruby-ruby-definitions';
-import { convertToListBlock, hashListsOfReceiver, isKnownListReceiver } from './variable-hash-ops';
+import {
+    convertToListBlock,
+    hashListsOfReceiver,
+    isKnownListReceiver,
+    rejectArrayReceiver,
+    rejectHashReceiver,
+} from './variable-hash-ops';
+import { messages as variableMessages } from './variables';
 
 // Set of all registered method names per class
 const STRING_METHODS = new Set(Object.keys(stringMethodArgs));
@@ -22,8 +30,14 @@ const HASH_METHODS = new Set(Object.keys(hashMethodArgs));
  */
 const SmalrubyRubyConverter = {
     register: function (converter) {
+        // --- Helper: whether a symbol is given to a method whose block has no input for one ---
+        // The symbol was dropped, and `@s.delete(:a)` came back as `@s.delete("")` (issue #4707). The line is
+        // left to the error of a symbol, which tells to write `:a.to_s`.
+        const hasSymbolArgument = (args) => args.some((arg) => converter._isPrimitive(arg) && arg.type === 'sym');
+
         // --- Helper: create a class method COMMAND block ---
         const createMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            if (hasSymbolArgument(args)) return null;
             const mutation = buildMutation(
                 method,
                 `${opcode.replace('smalrubyRuby_', '').replace('Method', '')}MethodMenu`,
@@ -54,6 +68,7 @@ const SmalrubyRubyConverter = {
 
         // --- Helper: create a bang method COMMAND block ---
         const createBangMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            if (hasSymbolArgument(args)) return null;
             const varInfo = converter.lookupVariableFromVariableBlock(receiver);
             if (!varInfo) return null;
             const mutation = buildMutation(
@@ -87,14 +102,33 @@ const SmalrubyRubyConverter = {
         // handler (which rewrites the receiver to data_listcontents). Genuine
         // scalar/String variables and string literals are not known lists, so
         // they keep using String#<method> (no regression).
+        // The array that a method gives is a text on the blocks, and String#reverse turned over its
+        // letters (`@a.sort.reverse` was "03 01 1", issue #4931): it is for the Array handler too.
         const declineForListReceiver = (method, receiver) =>
-            ARRAY_METHODS.has(method) && isKnownListReceiver(converter, receiver);
+            ARRAY_METHODS.has(method) &&
+            (isKnownListReceiver(converter, receiver) || converter._isArrayReturnValue(receiver));
+
+        // A hash has no block of these methods, and an array has one only of those in ARRAY_METHODS.
+        const rejectHashOrArray = (method, receiver) => {
+            rejectHashReceiver(converter, receiver);
+            if (!ARRAY_METHODS.has(method)) rejectArrayReceiver(converter);
+        };
+
+        // The methods of a number are blocks of the operators, tried after this: with a hash or an array they
+        // were 0, or a number made of all the items, without saying so.
+        ['to_i', 'round', 'abs', 'floor', 'ceil'].forEach((method) => {
+            converter.registerOnSend(['block', 'variable'], method, 0, ({ receiver }) => {
+                rejectHashOrArray(method, receiver);
+                return null;
+            });
+        });
 
         const registerStringMethod = (method, numArgs) => {
             if (method.endsWith('!')) {
                 converter.registerOnSend(['variable'], method, numArgs, (params) => {
                     const { receiver, args } = params;
                     if (declineForListReceiver(method, receiver)) return null;
+                    rejectHashOrArray(method, receiver);
                     return createBangMethodBlock(
                         'smalrubyRuby_stringMethod',
                         method,
@@ -108,6 +142,7 @@ const SmalrubyRubyConverter = {
                 converter.registerOnSend(['string', 'block', 'variable'], method, numArgs, (params) => {
                     const { receiver, args } = params;
                     if (declineForListReceiver(method, receiver)) return null;
+                    rejectHashOrArray(method, receiver);
                     return createMethodBlock(
                         'smalrubyRuby_stringMethod',
                         method,
@@ -179,6 +214,7 @@ const SmalrubyRubyConverter = {
             if (method.endsWith('!')) {
                 converter.registerOnSend(['variable'], method, numArgs, (params) => {
                     const { receiver, args } = params;
+                    rejectHashReceiver(converter, receiver);
                     return createBangMethodBlock(
                         'smalrubyRuby_arrayMethod',
                         method,
@@ -193,8 +229,9 @@ const SmalrubyRubyConverter = {
                     let { receiver } = params;
                     const { args } = params;
                     rejectArrayLiteralReceiver(method, receiver);
+                    rejectHashReceiver(converter, receiver);
                     // Convert data_variable to data_listcontents for list variables
-                    const result = convertToListBlock(converter, messages, receiver);
+                    const result = convertToListBlock(converter, variableMessages, receiver);
                     if (result.converted) {
                         receiver = result.block;
                     }
@@ -235,6 +272,7 @@ const SmalrubyRubyConverter = {
             converter.registerOnSend(['string', 'block', 'variable', 'hash'], method, 0, (params) => {
                 const { receiver } = params;
                 rejectHashLiteralReceiver(method, receiver);
+                rejectArrayReceiver(converter);
 
                 // For keys/values, reference the correct hash sub-list
                 if (
@@ -289,18 +327,18 @@ const SmalrubyRubyConverter = {
             rejectArrayLiteralReceiver(method, receiver);
             // `each` of a hash takes the key and the value (`do |k, v|`, below) or nothing. With one block
             // parameter or a block argument (`&:x`), it became `each` of an empty list named after the hash,
-            // and in Ruby `|k|` is given the pair `[key, value]`: the line is the wrong instruction instead
-            // (P17, issue #1911). With nothing (`do`), it repeats as many times as the hash has pairs, as the
+            // and in Ruby `|k|` is given the pair `[key, value]`: the line is an error that tells
+            // to write `do |k, v|` instead (P17, issues #1911 / #4922). With nothing (`do`), it repeats as many times as the hash has pairs, as the
             // block of a hash does, and the generator writes that block without its comment this way.
             if (hashListsOfReceiver(converter, receiver)) {
                 const noParameters = !(rubyBlockArgs && rubyBlockArgs.length > 0);
                 if (noParameters && converter._prismNodeType(node.block) === 'BlockNode') {
                     return createHashMethodWithBlock(method, receiver, rubyBlock, null);
                 }
-                throw converter._wrongInstructionError(node);
+                throw hashEachError(converter, node);
             }
             // Convert data_variable to data_listcontents for list variables
-            const result = convertToListBlock(converter, messages, receiver);
+            const result = convertToListBlock(converter, variableMessages, receiver);
             if (result.converted) {
                 receiver = result.block;
             }

@@ -560,7 +560,11 @@ class Blocks {
             if (e.targetType === 'block') {
                 this.runtime.toggleScript(
                     this.getTopLevelScript(e.blockId),
-                    {stackClick: true}
+                    // === Smalruby: Start of block click threads ===
+                    // `blockClick`: a block clicked in the workspace. The runs of the Ruby tab and
+                    // the Japanese tab are stack clicks as well.
+                    {stackClick: true, blockClick: true}
+                    // === Smalruby: End of block click threads ===
                 );
             }
             break;

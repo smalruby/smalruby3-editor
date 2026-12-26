@@ -1450,8 +1450,10 @@ export default {
         'Extra `end` found.\nBefore deleting it, check the lines above for a missing `do` or `if` (e.g. `5.times do`). If nothing is missing, delete the unnecessary `end`.',
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
+    'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
+        '"{SOURCE}" cannot add a list to a list.\nTo add an item to a list, add the items one by one with push (e.g. {SUGGESTION}).',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
-        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
+        '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. {COPY} = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
         '"{ SOURCE }" could not be converted to a block.\nCheck the spelling or use a supported value.',
     'gui.smalruby3.rubyToBlocksConverter.variableAndListSameName':
@@ -1460,6 +1462,14 @@ export default {
         '"{ SOURCE }" is the wrong instruction.\nCheck the spelling or use a supported block.',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) gives a decimal from 0 up to 1).\nTo get a decimal, write rand.',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) is always 0).',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralPair':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) picks 0 or 1).',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
+        'rand({ N }) cannot be used in Smalruby.\nThe n of rand(n) must be an integer of 1 or more (In Ruby, rand({ N }) picks an integer from 0 to { TO }).',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '"{ METHOD }" cannot be used directly on an array literal ([...]).\nPut the array in a variable first (e.g. a = [1, 2]), then use a.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
@@ -1470,6 +1480,64 @@ export default {
         'A string (text) has no block for "{ METHOD }".\nUse it on a list, or write it with other blocks.',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
+    'gui.smalruby3.rubyToBlocksConverter.hashDelete':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThere is no way to delete only one key of a hash. To delete all of them, write { EMPTY }.',
+    'gui.smalruby3.rubyToBlocksConverter.hashClear':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo delete everything in a hash, write { EMPTY }.',
+    'gui.smalruby3.rubyToBlocksConverter.hashAdd':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo add a key and a value to a hash, write it like { NAME }[:b] = 2.',
+    'gui.smalruby3.rubyToBlocksConverter.hashFind':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo check whether a hash has a key, write it like { NAME }.key?(:a).',
+    'gui.smalruby3.rubyToBlocksConverter.hashItems':
+        '"{ SOURCE }" cannot be used in Smalruby.\nUse it on only the keys or only the values of a hash (e.g. { NAME }.keys.{ CALL } or { NAME }.values.{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.hashValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one value out of the hash and use it on that (e.g. { NAME }[:a].{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyRead':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThe key in [ ] can only be one written directly, like :a or "a" (e.g. { NAME }[:a]).\nTo look at all of them in order, use { NAME }.each do |k, v| (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyWrite':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThe key in [ ] can only be one written directly, like :a or "a" (e.g. { NAME }[:a] = 1).',
+    'gui.smalruby3.rubyToBlocksConverter.hashOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat a hash can use is { NAME }[:a], { NAME }[:a] = 1, { NAME }.keys, { NAME }.values, { NAME }.length, { NAME }.empty?, { NAME }.key?(:a) and { NAME }.each do |k, v|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat can be taken out is { ARRAY }.first and { ARRAY }.last. To look at the other items too, use { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order, use { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one item out of the array and use it on that (e.g. { ARRAY }.first.{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate':
+        '"{ SOURCE }" cannot be used in Smalruby.\nA whole array cannot be added or multiplied.\nTo join it as a string, use { ARRAY }.join(","). To put the items in an array, first write { NEW } = [], and write { NEW }.push(x) in { ARRAY }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
+        '"{ SOURCE }" cannot be used in Smalruby.\nThere is no way to delete an item of an array by its value. To delete one by its number, write it like { NAME }.delete_at(0).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTake one item out of the array and use it on that (e.g. { NAME }[0].{ CALL }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayKeys':
+        '"{ SOURCE }" cannot be used in Smalruby.\nkeys and values are for a hash. To look at the items of an array in order, use { NAME }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.compareNil':
+        '"{ SOURCE }" cannot be used in Smalruby.\nNothing can be compared with nil. To check whether it is empty, first write { NAME } = "", and compare it with "", like { NAME } { OPERATOR } "".',
+    'gui.smalruby3.rubyToBlocksConverter.compareWhole':
+        '"{ SOURCE }" cannot be used in Smalruby.\nA whole array or hash cannot be compared. Compare what is in it one by one (e.g. @a[0] == 1 or @h[:a] == 1), or check whether it is empty (e.g. @a.empty? or @h.empty?).',
+    'gui.smalruby3.rubyToBlocksConverter.compareOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nOnly numbers, strings, variables and expressions can be compared (e.g. @x == 1).',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWrite { EXAMPLE } instead.',
+    'gui.smalruby3.rubyToBlocksConverter.hashEach':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at all of a hash in order, write { NAME }.each do |k, v| (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo delete one item, write { DELETE }. To use the item, first put { READ } in a variable.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayAddOneByOne':
+        '"{ SOURCE }" cannot be used in Smalruby.\nAdd the items to an array one by one (e.g. { EXAMPLE }).',
+    'gui.smalruby3.rubyToBlocksConverter.arrayEachIndex':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the items in order with their numbers, write { NAME }.length.times do |i|. The item is { NAME }[i], and the numbers start from 0.',
+    'gui.smalruby3.rubyToBlocksConverter.arrayOther':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat an array can use is { NAME }[0], { NAME }[0] = 1, { NAME }.length, { NAME }.push(1), { NAME }.insert(0, 1), { NAME }.delete_at(0), { NAME }.clear, { NAME }.empty?, { NAME }.include?(1), { NAME }.index(1), { NAME }.first, { NAME }.last, { NAME }.max, { NAME }.min, { NAME }.sort, { NAME }.reverse, { NAME }.join(",") and { NAME }.each do |x|.',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the keys and the values in order, write { NAME }.each do |k, v| (k is the key and v is the value).\nTo make an array of them, first write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v|.',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '"{ SOURCE }" cannot be used in Smalruby.\n{ ASSIGN } does not make an array.\nInstead, write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v| to put them in the array (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.returnValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat { NAME } returns is a number or a string, not an array or a hash.\nWhat it can use is { NAME }[0], { NAME }.length, { NAME }.include?("a"), { NAME }.empty? and so on.',
+    'gui.smalruby3.rubyToBlocksConverter.whenValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nOnly one number, string, variable or expression can be written in when. For other cases, use if and elsif (e.g. if { NAME } == 1 || { NAME } == 2).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
@@ -2297,6 +2365,10 @@ export default {
     'gui.dnclCodeTabProblem.next': 'Next',
     'gui.rubyTab.dnclDoubleSlashHint':
         'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
+    'gui.rubyTab.unassignedVariableHint':
+        '{name}: {name} is never given a value. Is the name misspelled? Ruby in Smalruby reads a variable that is never given a value as 0 (a list as empty).',
+    'gui.rubyTab.unassignedOperatorWriteHint':
+        '{name}: {name} is never given a value before {operator}. Is the name misspelled? Ruby in Smalruby calculates from 0 for a variable that is never given a value.',
     'gui.rubyTab.dnclStringArithmeticHint':
         'With a string, - * / are worked out from the left, so "a" + x - 1 subtracts from the string "a" + x. Put the number part in parentheses, like "a" + (x - 1).',
     'gui.rubyTab.dnclArrayIndexHint':
@@ -2342,6 +2414,17 @@ export default {
         '"{name}" is a function that is not defined. Define it with "関数 {name}(…):".',
     'gui.rubyTab.dnclStringPlusNumberError':
         'To join a string and a number with "+", make the number a string like "文字列({number})" (e.g. {fixed}). You may also write the number in the string, like {inline}.',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) cannot be used. The n of 乱数(n) must be an integer of 1 or more.{decimal, select, yes { To get a decimal, write 乱数().} other {}}',
+    'gui.rubyTab.dnclListPlusAssignError':
+        'An array cannot be added to an array with "+=". To add an element, add the elements one by one with "を追加する" (e.g. {example}).',
+    'gui.rubyTab.dnclArrayAddError':
+        '"{name}" is an array, so "+" and "+=" cannot add an element to it. Add the elements one by one with "を追加する" (e.g. {example}).',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '"{name}" is used as an array on line {arrayLine} and as a variable on line {variableLine}.\nOne name cannot be both an array and a variable. Rename one of them.',
+    'gui.rubyTab.dnclWholeArrayError':
+        'A whole array cannot be calculated or compared. Use its elements one by one, like A[i].',
+    'gui.rubyTab.dnclElementCalculateError': 'To change the value of an element, write it like {example}.',
     'gui.rubyTab.dnclMultipleAssignmentError':
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2577,22 +2660,106 @@ export default {
     'gui.smalrubyConsole.warningCount': ' ({count} times)',
     'gui.smalrubyConsole.goToLine': 'Go to line {label}',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
-        '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+        '{expression}: the index {index} is {stopped, select, yes {{reason, select, notNumber {not a number.} other {not an integer.}} It stopped here.} other {{reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.}}',
     'gui.dnclRuntimeWarning.listLimit':
-        '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+        '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
     'gui.dnclRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. {stopped, select, yes {It stopped here.} other {It goes on, calculating with 0.}}',
     'gui.dnclRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} {stopped, select, yes {It stopped here.} other {It goes on with 0.}}',
     'gui.dnclRuntimeWarning.sqrtOfNegative':
-        '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+        '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+        '{expression}: the n of 乱数(n) must be an integer of 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.}}',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'There can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {No script receives the message {name}.} costume {There is no costume {name}.} backdrop {There is no backdrop {name}.} sound {There is no sound {name}.} other {There is no sprite {name}.}} {stopped, select, yes {It stopped here.} other {{result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}}}',
     'gui.dnclRuntimeWarning.aString': 'the string',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: the index {index} is {stopped, select, yes {{reason, select, notNumber {not a number.} other {not an integer.}} It stopped here.} other {{reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.}}',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {decimal, select, yes {{operation, select, mod {the remainder of dividing by 0 is {result}.} other {it divided by 0, so the result is {result}.}}{stopped, select, yes { It stopped here.} other {}}} other {{operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}}}',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. {stopped, select, yes {It stopped here.} other {It goes on, calculating with 0.}}',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} {stopped, select, yes {It stopped here.} other {It goes on with 0.}}',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: the square root of the negative number {value} cannot be found. {stopped, select, yes {It stopped here.} other {It goes on with {result}.}}',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: in Smalruby, the n of rand(n) must be an integer of 1 or more. {stopped, select, yes {n is {n}. It stopped here.} other {As n is {n}, it goes on with {range, select, pair {-1 or 0} integer {an integer from {to} to 0} upper {a decimal from 0 to {to}} other {a decimal from {to} to 0}}.}}',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: there can be up to {limit} clones, and there are already {limit}. {stopped, select, yes {It stopped here.} other {It goes on without making a clone.}}',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {stopped, select, yes {It stopped here.} other {{result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}}}',
+    'gui.rubyRuntimeWarning.hashKeyNotFound':
+        '{expression}: {name} has no key {key}. {stopped, select, yes {It stopped here.} other {It goes on with an empty value.}}',
+    'gui.rubyRuntimeWarning.notAHash':
+        '{expression}: no hash is put in {name} (put one in such as {name} = {example}). {stopped, select, yes {It stopped here.} other {It goes on with an empty value.}}',
+    'gui.rubyRuntimeWarning.hashLimit':
+        '{expression}: a hash can have up to {limit} keys. {name} already has {length} keys{stopped, select, yes {. It stopped here.} other {, so it goes on without adding {key}.}}',
+    'gui.rubyRuntimeWarning.withNote': '{warning} {note}',
+    'gui.rubyRuntimeWarnings.title': 'Runtime warnings',
+    'gui.rubyRuntimeWarnings.none': 'No warnings.',
+    'gui.rubyRuntimeWarnings.line': 'line {line}',
+    'gui.rubyRuntimeWarnings.stage': 'Stage',
+    'gui.rubyRuntimeWarnings.goTo': 'Go to line {line} of {sprite}',
+    'gui.rubyRuntimeWarnings.showValues': 'Values at that time',
+    'gui.rubyRuntimeWarnings.hideValues': 'Hide the values',
+    'gui.rubyRuntimeWarnings.callers': 'Called from (innermost first)',
+    'gui.rubyRuntimeWarnings.listLength': '{value} ({count} items)',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}  line {line}',
+    'gui.rubyRuntimeWarnings.callersOmitted': '… {count} more calls',
+    'gui.rubyRuntimeWarnings.badge': '{count, plural, one {# runtime warning} other {# runtime warnings}}',
+    'gui.rubyRuntimeWarning.aString': 'the string',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'In Ruby, a negative index counts from the end ({example} is the last {kind, select, string {character} other {item}}), but Smalruby does not count from the end.',
+    'gui.rubyRuntimeWarning.rubyNil': 'In Ruby, it is nil.',
+    'gui.rubyRuntimeWarning.rubyGrow': 'In Ruby, the array grows, filling the gap with nil.',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'In Ruby, it stops with a TypeError.',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'In Ruby, it stops with an IndexError.',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
+    'gui.rubyRuntimeWarning.rubyNotAHash':
+        'In Ruby, a key used on a value that is not a hash (an array, a number, nil, ...) stops with TypeError or NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'In Ruby, a string key used on a string gives that text when the string has it, and nil when it does not.',
+    'gui.rubyRuntimeWarning.rubyHashNoLimit': 'In Ruby, a hash has no such limit.',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
+    'gui.rubyRuntimeWarning.rubyDecimalDivision':
+        'In Ruby as well, {operation, select, mod {%} other {/}} by 0 gives {result} when a decimal is in it.',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
+    'gui.rubyRuntimeWarning.rubyTextNoMethodError':
+        'In Ruby, a string has no {method}, and it stops with NoMethodError. To calculate, make it a number with .to_i or .to_f.',
+    'gui.rubyRuntimeWarning.rubyTextResult':
+        'In Ruby, {operation, select, multiply {* repeats a string} mod {% puts a value into a string} other {+ joins strings}}{known, select, yes {, so it is {ruby}} other {}}. To calculate, make it a number with .to_i or .to_f.',
+    'gui.rubyRuntimeWarning.rubyTextRepeatError':
+        'In Ruby, a string cannot be repeated {count} times, and it stops with {exception}. To calculate, make it a number with .to_i or .to_f.',
+    'gui.rubyRuntimeWarning.rubyToI': 'In Ruby, it reads the digits at the start and gives {ruby}.',
+    'gui.rubyRuntimeWarning.rubyNoMethodError': 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':
+        'In Ruby, {value} has no {method}, and it stops with NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyBooleanTypeError':
+        'In Ruby, a number is not divided by {value}, and it stops with TypeError.',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'In Ruby, it stops with Math::DomainError.',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'In Ruby, rand({n}) {kind, select, decimal {gives a decimal from 0 up to 1.} zero {gives 0.} pair {picks 0 or 1.} other {picks an integer from 0 to {to}.}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        'It stopped because it was run on the Ruby tab: Ruby does not stop here.',
+    'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError is what fetch of Ruby raises for an index out of range.',
+    'gui.rubyRuntimeWarning.stoppedKeyError':
+        'KeyError is what fetch of Ruby raises for a key that is not in the hash.',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',
     'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',
@@ -2740,6 +2907,11 @@ export default {
     'gui.classroom.gradingRubric.summarySentences': 'The sentences are saved.',
     'gui.rubyToolbar.commandList': 'Command list',
     'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
+    'gui.rubyToolbar.step': 'Step',
+    'gui.rubyToolbar.stepTitle': 'Run one line and stop',
+    'gui.rubyToolbar.continueRun': 'Continue',
+    'gui.rubyToolbar.continueRunTitle': 'Go on from where it stopped',
+    'gui.rubyRuntimeStop.where': '({stage, select, yes {Stage} other {{sprite}}}, line {line})',
     'gui.commandList.title': 'Commands',
     'gui.commandList.close': 'Close the commands',
     'gui.commandList.search': 'Find a command (e.g. repeat, display)',

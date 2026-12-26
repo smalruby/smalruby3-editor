@@ -460,23 +460,175 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         // Write the program again and run it on the Japanese tab, as a student does: the run and leaving
         // the tab make the blocks again with new ids, and the green flag on the Code tab still tells the line.
+        // A run of the Japanese tab stops at the violation (Issue #4432), so it never prints "さいご".
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
         await fillInRubyProgram(
             '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n表示する("さいご")\n',
         );
         await waitForEditorValue(driver, '表示する("さいご")');
+        const warningTexts = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-warning"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await driver.wait(
-            async () => (await consoleLines()).some((line) => line.includes('さいご')),
+            async () => (await warningTexts()).some((text) => text.includes('ここで止めました')),
             10000,
-            'The run button did not run the Japanese program',
+            'The run button did not run the Japanese program to the violation',
         );
+        expect((await consoleLines()).some((line) => line.includes('さいご'))).toBe(false);
         await clickCodeTab(driver);
         await runOnCodeTab('The second green flag did not run the Japanese program on the Code tab');
         const numbers = await warningLineNumbers();
         expect(numbers).toHaveLength(1);
         expect(numbers[0]).toContain('4');
+    });
+
+    // The green flag also starts the "when green flag clicked" scripts of the other targets: their
+    // warnings are told even when the editing sprite has no Japanese program (Issue #4128).
+    describe('the green flag with no Japanese program in the editing sprite (Issue #4128)', () => {
+        // The stage clones a sprite that is not there, again and again: the Japanese cannot write it.
+        const addStageScript = () =>
+            driver.executeScript(
+                'const blocks = window.smalruby.vm.runtime.getTargetForStage().blocks;' +
+                    "blocks.createBlock({ id: 'flag4128', opcode: 'event_whenflagclicked', inputs: {}, fields: {}," +
+                    " next: 'forever4128', parent: null, shadow: false, topLevel: true, x: 0, y: 0 });" +
+                    "blocks.createBlock({ id: 'forever4128', opcode: 'control_forever', inputs: { SUBSTACK:" +
+                    " { name: 'SUBSTACK', block: 'clone4128', shadow: null } }, fields: {}, next: null," +
+                    " parent: 'flag4128', shadow: false, topLevel: false });" +
+                    "blocks.createBlock({ id: 'clone4128', opcode: 'control_create_clone_of', inputs: { CLONE_OPTION:" +
+                    " { name: 'CLONE_OPTION', block: 'menu4128', shadow: 'menu4128' } }, fields: {}, next: null," +
+                    " parent: 'forever4128', shadow: false, topLevel: false });" +
+                    "blocks.createBlock({ id: 'menu4128', opcode: 'control_create_clone_of_menu', inputs: {}, fields:" +
+                    " { CLONE_OPTION: { name: 'CLONE_OPTION', value: 'ないスプライト' } }, next: null," +
+                    " parent: 'clone4128', shadow: true, topLevel: false });",
+            );
+        const warnings = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-warning"]\')]' +
+                    '.map((e) => ({ text: e.textContent,' +
+                    ' line: e.querySelector(\'[data-testid="smalruby-console-warning-line"]\') !== null }))',
+            );
+        const expectStageWarning = async (message) => {
+            await driver.executeScript('window.smalruby.vm.greenFlag()');
+            await driver.wait(
+                async () => (await warnings()).some((warning) => warning.text.includes('ないスプライト')),
+                10000,
+                message,
+            );
+            await driver.executeScript('window.smalruby.vm.stopAll()');
+            const told = (await warnings()).filter((warning) => warning.text.includes('ないスプライト'));
+            expect(told).toHaveLength(1);
+            // The block is not in the program of the editor: the warning has no line number.
+            expect(told[0].line).toBe(false);
+        };
+        const openJapaneseTabWithStageScript = async () => {
+            await loadUri(`${uri}?locale=ja&tab=japanese`);
+            await waitForMonacoLanguage(driver, 'dncl');
+            await addStageScript();
+            expect(
+                await driver.executeScript('return window.monacoEditor && window.monacoEditor.getValue().trim()'),
+            ).toBe('');
+        };
+
+        test('the Japanese tab tells the warnings of the other targets', async () => {
+            await openJapaneseTabWithStageScript();
+            await expectStageWarning('The green flag on the Japanese tab did not tell the warning of the stage');
+        });
+
+        test('the Code tab tells the warnings of the other targets', async () => {
+            await openJapaneseTabWithStageScript();
+            await clickCodeTab(driver);
+            await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+            await expectStageWarning('The green flag on the Code tab did not tell the warning of the stage');
+        });
+    });
+
+    // A run that does not start says nothing about the program: the warnings of the last run left on
+    // the console would be taken for those of this one, as on the Ruby tab (Issue #4704).
+    describe('a run of the Japanese tab that does not start clears the console (Issue #4704)', () => {
+        const DIVISION = 'B = 0\n表示する("はじめ")\nA = 7 / B\n';
+        const consoleTexts = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-lines"] [data-kind]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        const waitForWarning = (label) =>
+            driver.wait(
+                async () => (await consoleTexts()).some((text) => text.includes('⚠') && text.includes(label)),
+                10000,
+                `The warning of line ${label} was not told`,
+            );
+        const waitForClearedConsole = (message) =>
+            driver.wait(async () => (await consoleTexts()).length === 0, 10000, message);
+        const waitForAlert = (text) =>
+            driver.wait(
+                () => driver.executeScript('return document.body.innerText.includes(arguments[0])', text),
+                10000,
+                `The alert "${text}" was not shown`,
+            );
+        const pressRunButton = () => clickByTestId(driver, 'ruby-toolbar-execute');
+        // The flag of the stage controls converts the program before the VM starts it.
+        const pressGreenFlag = () =>
+            driver.executeScript('document.querySelector(\'[class*="green-flag_green-flag"]\').click()');
+        const writeProgram = async (program, shown) => {
+            await fillInRubyProgram(program);
+            await waitForEditorValue(driver, shown);
+        };
+        const runToWarning = async () => {
+            await loadUri(`${uri}?locale=ja&tab=japanese`);
+            await waitForMonacoLanguage(driver, 'dncl');
+            await writeProgram(DIVISION, 'A = 7 / B');
+            await pressRunButton();
+            await waitForWarning('(03)');
+            await waitForThreadsDone(driver);
+        };
+        const waitForErrors = () =>
+            driver.wait(async () => (await getErrors()).length > 0, 10000, 'The error was not shown');
+
+        test.each([
+            ['the run button', pressRunButton],
+            ['the green flag', pressGreenFlag],
+        ])('%s with an error of the program, and the next run tells only its own warnings', async (_name, press) => {
+            await runToWarning();
+            await writeProgram('A = 乱数(0)\n', 'A = 乱数(0)');
+            await waitForErrors();
+            await press();
+            await waitForClearedConsole('The warning of the last run stayed after the run that did not start');
+
+            await writeProgram('B = 0\nA = 5 / B\n', 'A = 5 / B');
+            await press();
+            await waitForWarning('(02)');
+            const texts = await consoleTexts();
+            expect(texts).toHaveLength(1);
+            expect(texts[0]).toContain('5 / 0');
+        });
+
+        test.each([
+            ['an empty program', '\n', ''],
+            ['a comment only', '# メモ\n', '# メモ'],
+        ])('the run button with %s', async (_name, program, shown) => {
+            await runToWarning();
+            await writeProgram(program, shown);
+            await driver.wait(
+                async () =>
+                    !(await driver.executeScript('return window.monacoEditor.getValue()')).includes('A = 7 / B'),
+                10000,
+                'The program was not written again',
+            );
+            await pressRunButton();
+            await waitForAlert('この行は実行できません');
+            await waitForClearedConsole('The warning of the last run stayed after the run that did not start');
+        });
+
+        test('the green flag with an empty program', async () => {
+            await runToWarning();
+            await writeProgram('\n', '');
+            await pressGreenFlag();
+            await waitForClearedConsole('The warning of the last run stayed after the green flag');
+        });
     });
 
     // A function definition splits the program into scripts: they run one by one, in the written

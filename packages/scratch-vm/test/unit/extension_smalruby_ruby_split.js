@@ -14,8 +14,9 @@ const makeUtil = (receiverOpcode) => {
         target: { blocks: { getBlock: (id) => blocks[id] } },
     };
 };
-const setReturnValue = (util, value) => {
+const setReturnValue = (util, value, items = null) => {
     util.thread._smalrubyReturnValue = value;
+    util.thread._smalrubyReturnItems = items;
 };
 
 test('split gives the items joined with a space', (t) => {
@@ -57,7 +58,7 @@ test('[] out of the items is empty', (t) => {
 const itemsOf = (receiver, separator) => {
     const util = makeUtil('smalrubyRuby_returnValue');
     executeStringMethod({ METHOD: 'split', RECEIVER: receiver, ARG1: separator }, util, setReturnValue);
-    return util.thread._smalrubyReturnItems.items;
+    return util.thread._smalrubyReturnItems;
 };
 
 test('split drops the empty items at the end, as Ruby does', (t) => {

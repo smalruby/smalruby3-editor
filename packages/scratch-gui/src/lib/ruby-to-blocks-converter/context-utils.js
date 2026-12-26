@@ -29,6 +29,8 @@ const ContextUtils = {
             // ids of the range blocks with an end that is not a number or a value (issue #1906):
             // `rand` does not take them, and they are left as the error of a wrong instruction
             rangesWithWrongEnd: new Set(),
+            // ids of the text blocks "Infinity" that were a number (issue #4718, `_numberToText`)
+            infinityTexts: new Set(),
             elsifCounter: 0,
             caseCounter: 0,
             isValue: false,
@@ -226,7 +228,7 @@ const ContextUtils = {
             return 'nil';
         }
 
-        if (this._isSymbol(receiver)) {
+        if (this._isSymbol(receiver) && !this._isSymbolText(receiver)) {
             return 'symbol';
         }
 

@@ -3,9 +3,13 @@
 // examples stay readable by Smalruby as the DNCL support changes.
 import fs from 'fs';
 import path from 'path';
+import { createIntl } from 'react-intl';
 import { findArrayIndexHints } from '../../../../src/lib/dncl/dncl-array-index-hint';
 import { checkDnclAnswer } from '../../../../src/lib/genai-dncl-answer.js';
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
+import ja from '../../../../src/locales/ja';
+
+const intl = createIntl({ locale: 'ja', messages: ja });
 
 const FIXTURES = path.resolve(__dirname, '../../../fixtures/dncl');
 
@@ -24,7 +28,8 @@ const convert = async (name, code) => {
     return { result, errors: converter.errors, blocks: converter.blocks };
 };
 
-const check = (code) => checkDnclAnswer({ answer: `\`\`\`\n${code}\`\`\``, editingName: 'スプライト1', convert });
+const check = (code) =>
+    checkDnclAnswer({ answer: `\`\`\`\n${code}\`\`\``, editingName: 'スプライト1', convert, intl });
 
 describe('DNCL examples (test/fixtures/dncl)', () => {
     describe.each(['programs', 'formats', 'pitfalls'])('%s/ turn into blocks', (dir) => {

@@ -1,6 +1,7 @@
 // The green flag runs the Japanese program in the Japanese mode, on any tab (Issues #2552, #2858).
 import {
     japaneseGreenFlagRun,
+    japaneseRunStart,
     japaneseRunToKeep,
     japaneseScriptsToRun,
     japaneseScriptsToStart,
@@ -89,5 +90,24 @@ describe('japaneseRunToKeep', () => {
 
     test('keeps nothing when the HOC gave the converter that made no blocks', () => {
         expect(japaneseRunToKeep(run({ result: true, errors: [], apply: () => Promise.resolve() }))).toBe(null);
+    });
+});
+
+describe('japaneseRunStart', () => {
+    test('starts the scripts of the Japanese program when there are some', () => {
+        expect(japaneseRunStart({ greenFlag: true, scriptCount: 2, restartKoshien: false })).toBe('run');
+        expect(japaneseRunStart({ greenFlag: false, scriptCount: 1, restartKoshien: false })).toBe('run');
+    });
+
+    test('starts the koshien game over even without a script to start', () => {
+        expect(japaneseRunStart({ greenFlag: true, scriptCount: 0, restartKoshien: true })).toBe('run');
+    });
+
+    test('watches the scripts of the other sprites the green flag started, with no program in the editing sprite (Issue #4128)', () => {
+        expect(japaneseRunStart({ greenFlag: true, scriptCount: 0, restartKoshien: false })).toBe('watch');
+    });
+
+    test('tells that nothing can be run when the run button finds no script', () => {
+        expect(japaneseRunStart({ greenFlag: false, scriptCount: 0, restartKoshien: false })).toBe('cannot');
     });
 });

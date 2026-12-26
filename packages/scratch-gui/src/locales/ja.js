@@ -1686,6 +1686,14 @@ export default {
         '「{ SOURCE }」は命令がまちがっています。\nつづりを確認するか、対応しているブロックを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while の中にそれだけを書いたときにしか使えません。\nuntil ... / while ... の中にそれだけを書くか、10.times.with_screen_refresh do / loop.with_screen_refresh do を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 以上 1 未満の小数）。\n小数がほしいときは rand と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) はいつも 0）。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralPair':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 か 1 の整数）。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
+        'rand({ N }) はスモウルビーでは使えません。\nrand(n) の n は 1 以上の整数にします（Ruby の rand({ N }) は 0 から { TO } までの整数）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '配列（[...]）に直接「{ METHOD }」は使えません。\n先に配列を変数に入れてから（例: a = [1, 2]）、a.{ METHOD } のように使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
@@ -1696,6 +1704,64 @@ export default {
         '文字列（テキスト）の「{ METHOD }」はブロックにできません。\nリストに使うか、ほかのブロックで書きかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         'ハッシュに直接「{ METHOD }」は使えません。\n先にハッシュを変数（例: @h）に入れてから、@h.{ METHOD } のように使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.hashDelete':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュのキーを 1 つだけ消す書き方はありません。全部を消すときは { EMPTY } と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashClear':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュの中身を全部消すときは { EMPTY } と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashAdd':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュにキーと値を足すときは { NAME }[:b] = 2 のように書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashFind':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュにキーがあるかを調べるときは { NAME }.key?(:a) のように書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashItems':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュは、キーだけか値だけにして使います（例: { NAME }.keys.{ CALL } や { NAME }.values.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュの値を 1 つ取り出して使います（例: { NAME }[:a].{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyRead':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n[ ] の中に書けるキーは、:a や "a" のように直接書いたものだけです（例: { NAME }[:a]）。\n全部を順に見るときは、{ NAME }.each do |k, v| を使います（k がキー、v が値）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyWrite':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n[ ] の中に書けるキーは、:a や "a" のように直接書いたものだけです（例: { NAME }[:a] = 1）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashOther':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュで使えるのは、{ NAME }[:a]、{ NAME }[:a] = 1、{ NAME }.keys、{ NAME }.values、{ NAME }.length、{ NAME }.empty?、{ NAME }.key?(:a)、{ NAME }.each do |k, v| です。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n取り出せるのは { ARRAY }.first と { ARRAY }.last です。ほかの要素も見るときは、{ ARRAY }.each do |x| と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n要素を順に見るときは、{ ARRAY }.each do |x| と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列の要素を 1 つ取り出して使います（例: { ARRAY }.first.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列は、まるごと足したり、かけたりできません。\n文字列にしてつなぐときは、{ ARRAY }.join(",") を使います。配列にまとめるときは、先に { NEW } = [] と書き、{ ARRAY }.each do |x| の中に { NEW }.push(x) と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列から、値を指定して消す書き方はありません。番号で消すときは { NAME }.delete_at(0) のように書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列の要素を 1 つ取り出して使います（例: { NAME }[0].{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayKeys':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nkeys と values はハッシュで使います。配列の要素を順に見るときは { NAME }.each do |x| を使います。',
+    'gui.smalruby3.rubyToBlocksConverter.compareNil':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nnil と比べることはできません。空かどうかを調べるときは、先に { NAME } = "" と入れておき、{ NAME } { OPERATOR } "" と比べます。',
+    'gui.smalruby3.rubyToBlocksConverter.compareWhole':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列やハッシュは、まるごと比べられません。中身を 1 つずつ比べるか（例: @a[0] == 1、@h[:a] == 1）、空かどうかを調べます（例: @a.empty?、@h.empty?）。',
+    'gui.smalruby3.rubyToBlocksConverter.compareOther':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n比べられるのは、数・文字列・変数・式です（例: @x == 1）。',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n代わりに { EXAMPLE } と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashEach':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nハッシュを順に見るときは、{ NAME }.each do |k, v| と書きます（k がキー、v が値）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n要素を 1 つ消すときは { DELETE } と書きます。消す前の値を使うときは、先に { READ } を変数に入れておきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayAddOneByOne':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列に足すときは、要素を 1 つずつ足します（例: { EXAMPLE }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayEachIndex':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n番号を使って順に見るときは、{ NAME }.length.times do |i| と書きます。要素は { NAME }[i] で、番号は 0 からです。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayOther':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n配列で使えるのは、{ NAME }[0]、{ NAME }[0] = 1、{ NAME }.length、{ NAME }.push(1)、{ NAME }.insert(0, 1)、{ NAME }.delete_at(0)、{ NAME }.clear、{ NAME }.empty?、{ NAME }.include?(1)、{ NAME }.index(1)、{ NAME }.first、{ NAME }.last、{ NAME }.max、{ NAME }.min、{ NAME }.sort、{ NAME }.reverse、{ NAME }.join(",")、{ NAME }.each do |x| です。',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nキーと値を順に見るときは、{ NAME }.each do |k, v| と書きます（k がキー、v が値）。\n配列にするときは、先に { ARRAY } = [] と書き、{ NAME }.each do |k, v| の中に { ARRAY }.push({ ITEM }) と書きます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n{ ASSIGN } と書いても、配列にはなりません。\n代わりに { ARRAY } = [] と書き、{ NAME }.each do |k, v| の中に { ARRAY }.push({ ITEM }) と書いて、配列に入れます（k がキー、v が値）。',
+    'gui.smalruby3.rubyToBlocksConverter.returnValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n{ NAME } が返す値は数か文字列で、配列やハッシュにはなりません。\n使えるのは { NAME }[0]、{ NAME }.length、{ NAME }.include?("a")、{ NAME }.empty? などです。',
+    'gui.smalruby3.rubyToBlocksConverter.whenValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\nwhen に書けるのは、数・文字列・変数・式を 1 つだけです。ほかの分け方をするときは、if と elsif を使います（例: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclass定義の中に直接置くことはできません。\nイベントブロック（例: when_flag_clicked）やメソッド定義（def）の中で使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':
@@ -1759,8 +1825,10 @@ export default {
         '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、または「はい」か「いいえ」で答えられる式（例: x > 3）を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
+        '「{SOURCE}」では、リストにリストを足せません。\nリストに要素を足すときは、push で 1 つずつ足してください（例: {SUGGESTION}）。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
-        '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
+        '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: {COPY} = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
         'set_spriteとset_costumes/set_soundsは同時に使えません。\nset_spriteかset_costumes/set_soundsのどちらかを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidSpriteName':
@@ -1818,7 +1886,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotArithmetic':
         '「{ SOURCE }」— シンボルは +、-、*、/ などの計算には使えません。\n{ SUGGESTION } のように .to_s すると計算に使えます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
-        '「{ SOURCE }」— シンボルとシンボル以外の値は >、<、>=、<= で比較できません。\n== で比較するか、.to_s で文字列に変換してください。',
+        '「{ SOURCE }」— シンボルは == と != でだけ比べられます。\n大きさ（>、<、>=、<=）を比べるときは、数を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
         'studuino do ... end（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
@@ -2645,6 +2713,10 @@ export default {
     'gui.dnclCodeTabProblem.next': '次へ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。',
+    'gui.rubyTab.unassignedVariableHint':
+        '{name}: {name} には一度も代入していません。名前をまちがえていませんか。スモウルビーの Ruby では、代入していない変数は 0（リストは空）として読みます。',
+    'gui.rubyTab.unassignedOperatorWriteHint':
+        '{name}: {name} には {operator} の前に一度も代入していません。名前をまちがえていませんか。スモウルビーの Ruby では、代入していない変数は 0 から計算します。',
     'gui.rubyTab.dnclStringArithmeticHint':
         '文字列と - * / を使うと、左から順に計算されます。"a" + x - 1 は、文字列 "a" + x から 1 を引きます。数の計算は "a" + (x - 1) のようにかっこで囲んでください。',
     'gui.rubyTab.dnclArrayIndexHint':
@@ -2688,6 +2760,17 @@ export default {
         '「{name}」は定義されていない関数です。「関数 {name}(…):」で定義してください。',
     'gui.rubyTab.dnclStringPlusNumberError':
         '文字列と数を「+」でつなぐときは、数を「文字列({number})」のように文字列にしてください（例: {fixed}）。数を「{inline}」のように文字列の中に書いてもかまいません。',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) は使えません。乱数(n) の n は 1 以上の整数にします。{decimal, select, yes {小数がほしいときは 乱数() と書きます。} other {}}',
+    'gui.rubyTab.dnclListPlusAssignError':
+        '「+=」では、配列に配列を足せません。要素を足すときは、「を追加する」で 1 つずつ足してください（例: {example}）。',
+    'gui.rubyTab.dnclArrayAddError':
+        '「{name}」は配列なので、「+」や「+=」では要素を足せません。「を追加する」で 1 つずつ足してください（例: {example}）。',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '「{name}」は {arrayLine} 行目では配列、{variableLine} 行目では変数として使われています。\n同じ名前を配列と変数の両方には使えません。どちらかの名前を変えてください。',
+    'gui.rubyTab.dnclWholeArrayError':
+        '配列は、まるごと計算したり比べたりできません。A[i] のように、要素を 1 つずつ使ってください。',
+    'gui.rubyTab.dnclElementCalculateError': '要素の値を変えるときは、{example} と書いてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2963,22 +3046,104 @@ export default {
     'gui.smalrubyConsole.warningCount': '（{count} 回）',
     'gui.smalrubyConsole.goToLine': '{label} の行へ移る',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{stopped, select, yes {ここで止めました。} other {{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
-        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
+        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。} other {整数ではありません。}}{stopped, select, yes {ここで止めました。} other {{reason, select, notNumber {0 として読み、} other {小数点より下を切り捨てて、}}添字 {used} として続けます。}}',
     'gui.dnclRuntimeWarning.listLimit':
-        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
+        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個{stopped, select, yes {です。ここで止めました。} other {なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止めました。} other {結果を {result} として続けます。}}',
     'gui.dnclRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。{stopped, select, yes {ここで止めました。} other {0 として計算して続けます。}}',
     'gui.dnclRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}0 として続けます。',
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}{stopped, select, yes {ここで止めました。} other {0 として続けます。}}',
     'gui.dnclRuntimeWarning.sqrtOfNegative':
-        '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
+        '{expression}: 負の数 {value} の平方根は求められません。{stopped, select, yes {ここで止めました。} other {{result} として続けます。}}',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+        '{expression}: 乱数(n) の n は 1 以上の整数にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} upper {0 から {to} までの小数} other {{to} から 0 までの小数}}にして続けます。}}',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{stopped, select, yes {ここで止めました。} other {{result, select, none {何もせずに続けます。} other {{value} として続けます。}}}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{stopped, select, yes {ここで止めました。} other {{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: 添字 {index} は{stopped, select, yes {{reason, select, notNumber {数ではありません。} other {整数ではありません。}}ここで止めました。} other {{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。}}',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{stopped, select, yes {ここで止めました。} other {{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {decimal, select, yes {{operation, select, mod {0 で割った余りは {result} です。} other {0 で割ったので、結果は {result} です。}}{stopped, select, yes {ここで止めました。} other {}}} other {{operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止めました。} other {結果を {result} として続けます。}}}}',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。{stopped, select, yes {ここで止めました。} other {0 として計算して続けます。}}',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}{stopped, select, yes {ここで止めました。} other {0 として続けます。}}',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: 負の数 {value} の平方根は求められません。{stopped, select, yes {ここで止めました。} other {{result} として続けます。}}',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: スモウルビーでは rand(n) の n は 1 以上の整数にします。n が {n} なので、{stopped, select, yes {ここで止めました。} other {{range, select, pair {-1 か 0 のどちらか} integer {{to} から 0 までのどれかの整数} upper {0 から {to} までの小数} other {{to} から 0 までの小数}}にして続けます。}}',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、{stopped, select, yes {ここで止めました。} other {クローンを作らずに続けます。}}',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{stopped, select, yes {ここで止めました。} other {{result, select, none {何もせずに続けます。} other {{value} として続けます。}}}}',
+    'gui.rubyRuntimeWarning.hashKeyNotFound':
+        '{expression}: {name} に {key} のキーはありません。{stopped, select, yes {ここで止めました。} other {空の値として続けます。}}',
+    'gui.rubyRuntimeWarning.notAHash':
+        '{expression}: {name} にはハッシュが入っていません（{name} = {example} のように入れます）。{stopped, select, yes {ここで止めました。} other {空の値として続けます。}}',
+    'gui.rubyRuntimeWarning.hashLimit':
+        '{expression}: ハッシュのキーは {limit} 個までです。{name} はもう {length} 個なので、{stopped, select, yes {ここで止めました。} other {{key} を足さずに続けます。}}',
+    'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarnings.title': '実行時の警告',
+    'gui.rubyRuntimeWarnings.none': '警告はありません',
+    'gui.rubyRuntimeWarnings.line': '{line} 行',
+    'gui.rubyRuntimeWarnings.stage': 'ステージ',
+    'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} 行へ移る',
+    'gui.rubyRuntimeWarnings.showValues': 'そのときの値',
+    'gui.rubyRuntimeWarnings.hideValues': '値を隠す',
+    'gui.rubyRuntimeWarnings.callers': '呼び出し元（上が内側）',
+    'gui.rubyRuntimeWarnings.listLength': '{value}（{count} 個）',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}　{line} 行',
+    'gui.rubyRuntimeWarnings.callersOmitted': '… ほかに {count} 回の呼び出し',
+    'gui.rubyRuntimeWarnings.badge': '実行時の警告 {count} 回',
+    'gui.rubyRuntimeWarning.aString': '文字列',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'Ruby では負の添字は後ろから数えます（{example} は最後の{kind, select, string {文字} other {要素}}）が、スモウルビーでは後ろから数えません。',
+    'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil になります。',
+    'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、間を nil で埋めて配列を広げます。',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で止まります。',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'Ruby では IndexError で止まります。',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'Ruby では小数の添字は 0 のほうへ切り捨てるので、{name}[{index}] になります。',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
+    'gui.rubyRuntimeWarning.rubyNotAHash':
+        'Ruby では、ハッシュでない値（配列・数・nil など）にキーを使うと、TypeError か NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'Ruby では、文字列に文字列のキーを使うと、その文字が入っていればその文字に、無ければ nil になります。',
+    'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby のハッシュには、この上限はありません。',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',
+    'gui.rubyRuntimeWarning.rubyDecimalDivision':
+        'Ruby でも、小数が入っていれば、0 で{operation, select, mod {割った余り（%）は} other {割る（/）と}} {result} になります。',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
+    'gui.rubyRuntimeWarning.rubyTextNoMethodError':
+        'Ruby では文字列に {method} は無く、NoMethodError で止まります。計算するときは .to_i や .to_f で数にします。',
+    'gui.rubyRuntimeWarning.rubyTextResult':
+        'Ruby では文字列の {operation, select, multiply {* は文字列をくり返すので、{ruby} になります。} mod {% は文字列に値をはめこ{known, select, yes {むので、{ruby} になります。} other {みます。}}} other {+ は文字列をつなぐので、{ruby} になります。}}計算するときは .to_i や .to_f で数にします。',
+    'gui.rubyRuntimeWarning.rubyTextRepeatError':
+        'Ruby では文字列を {count} 回くり返せず、{exception} で止まります。計算するときは .to_i や .to_f で数にします。',
+    'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
+    'gui.rubyRuntimeWarning.rubyNoMethodError': 'Ruby では文字列に {method} は無く、NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':
+        'Ruby では {value} に {method} は無く、NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyBooleanTypeError': 'Ruby では数を {value} で割れず、TypeError で止まります。',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'Ruby では rand({n}) は {kind, select, decimal {0 以上 1 未満の小数になります。} zero {0 になります。} pair {0 か 1 の整数になります。} other {0 から {to} までの整数になります。}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        '止めたのはルビーのタブで実行したからで、Ruby ではここで止まりません。',
+    'gui.rubyRuntimeWarning.stoppedIndexError': 'IndexError は、Ruby の fetch で範囲の外を指したときの例外です。',
+    'gui.rubyRuntimeWarning.stoppedKeyError': 'KeyError は、Ruby の fetch で無いキーを指したときの例外です。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',
@@ -3123,6 +3288,11 @@ export default {
     'gui.classroom.gradingRubric.summarySentences': '基準の文を保存しました。',
     'gui.rubyToolbar.commandList': '命令一覧',
     'gui.rubyToolbar.commandListTitle': 'エディタの左に命令の一覧を出す',
+    'gui.rubyToolbar.step': '1 行ずつ',
+    'gui.rubyToolbar.stepTitle': '1 行だけ進めて止める',
+    'gui.rubyToolbar.continueRun': 'つづける',
+    'gui.rubyToolbar.continueRunTitle': '止めたところから続ける',
+    'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} 行）',
     'gui.commandList.title': '命令一覧',
     'gui.commandList.close': '命令一覧を閉じる',
     'gui.commandList.search': '命令を探す（例: くりかえす、表示）',

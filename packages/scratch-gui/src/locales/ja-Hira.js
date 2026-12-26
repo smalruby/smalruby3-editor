@@ -705,6 +705,14 @@ export default {
         '「{ SOURCE }」はめいれいがまちがっています。\nつづりをかくにんするか、たいおうしているブロックをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while のなかにそれだけをかいたときにしかつかえません。\nuntil ... / while ... のなかにそれだけをかくか、10.times.with_screen_refresh do / loop.with_screen_refresh do をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralDecimal':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 いじょう 1 みまんのしょうすう）。\nしょうすうがほしいときは rand とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralZero':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) はいつも 0）。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralPair':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 か 1 のせいすう）。',
+    'gui.smalruby3.rubyToBlocksConverter.randomLiteralInteger':
+        'rand({ N }) はスモウルビーではつかえません。\nrand(n) の n は 1 いじょうのせいすうにします（Ruby の rand({ N }) は 0 から { TO } までのせいすう）。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         'はいれつ（[...]）にちょくせつ「{ METHOD }」はつかえません。\nさきにはいれつをへんすうにいれてから（れい: a = [1, 2]）、a.{ METHOD } のようにつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
@@ -715,6 +723,64 @@ export default {
         'もじれつ（テキスト）の「{ METHOD }」はブロックにできません。\nリストにつかうか、ほかのブロックでかきかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         'ハッシュにちょくせつ「{ METHOD }」はつかえません。\nさきにハッシュをへんすう（れい: @h）にいれてから、@h.{ METHOD } のようにつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.hashDelete':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュのキーを 1 つだけけすかきかたはありません。ぜんぶをけすときは { EMPTY } とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashClear':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュのなかみをぜんぶけすときは { EMPTY } とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashAdd':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュにキーとあたいをたすときは { NAME }[:b] = 2 のようにかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashFind':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュにキーがあるかをしらべるときは { NAME }.key?(:a) のようにかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashItems':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュは、キーだけかあたいだけにしてつかいます（れい: { NAME }.keys.{ CALL } や { NAME }.values.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュのあたいを 1 つとりだしてつかいます（れい: { NAME }[:a].{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyRead':
+        '「{ SOURCE }」はスモウルビーではつかえません。\n[ ] のなかにかけるキーは、:a や "a" のようにちょくせつかいたものだけです（れい: { NAME }[:a]）。\nぜんぶをじゅんにみるときは、{ NAME }.each do |k, v| をつかいます（k がキー、v があたい）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashKeyWrite':
+        '「{ SOURCE }」はスモウルビーではつかえません。\n[ ] のなかにかけるキーは、:a や "a" のようにちょくせつかいたものだけです（れい: { NAME }[:a] = 1）。',
+    'gui.smalruby3.rubyToBlocksConverter.hashOther':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュでつかえるのは、{ NAME }[:a]、{ NAME }[:a] = 1、{ NAME }.keys、{ NAME }.values、{ NAME }.length、{ NAME }.empty?、{ NAME }.key?(:a)、{ NAME }.each do |k, v| です。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultItem':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nとりだせるのは { ARRAY }.first と { ARRAY }.last です。ほかのようそもみるときは、{ ARRAY }.each do |x| とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultEach':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nようそをじゅんにみるときは、{ ARRAY }.each do |x| とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつのようそを 1 つとりだしてつかいます（れい: { ARRAY }.first.{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayResultCalculate':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつは、まるごとたしたり、かけたりできません。\nもじれつにしてつなぐときは、{ ARRAY }.join(",") をつかいます。はいれつにまとめるときは、さきに { NEW } = [] とかき、{ ARRAY }.each do |x| のなかに { NEW }.push(x) とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayDelete':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつから、あたいをきめてけすかきかたはありません。ばんごうでけすときは { NAME }.delete_at(0) のようにかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつのようそを 1 つとりだしてつかいます（れい: { NAME }[0].{ CALL }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayKeys':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nkeys と values はハッシュでつかいます。はいれつのようそをじゅんにみるときは { NAME }.each do |x| をつかいます。',
+    'gui.smalruby3.rubyToBlocksConverter.compareNil':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nnil とくらべることはできません。からかどうかをしらべるときは、さきに { NAME } = "" といれておき、{ NAME } { OPERATOR } "" とくらべます。',
+    'gui.smalruby3.rubyToBlocksConverter.compareWhole':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつやハッシュは、まるごとくらべられません。なかみを 1 つずつくらべるか（れい: @a[0] == 1、@h[:a] == 1）、からかどうかをしらべます（れい: @a.empty?、@h.empty?）。',
+    'gui.smalruby3.rubyToBlocksConverter.compareOther':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nくらべられるのは、かず・もじれつ・へんすう・しきです（れい: @x == 1）。',
+    'gui.smalruby3.rubyToBlocksConverter.instead':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nかわりに { EXAMPLE } とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashEach':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nハッシュをじゅんにみるときは、{ NAME }.each do |k, v| とかきます（k がキー、v があたい）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayTakeOut':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nようそを 1 つけすときは { DELETE } とかきます。けすまえのあたいをつかうときは、さきに { READ } をへんすうにいれておきます。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayAddOneByOne':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつにたすときは、ようそを 1 つずつたします（れい: { EXAMPLE }）。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayEachIndex':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nばんごうをつかってじゅんにみるときは、{ NAME }.length.times do |i| とかきます。ようそは { NAME }[i] で、ばんごうは 0 からです。',
+    'gui.smalruby3.rubyToBlocksConverter.arrayOther':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつでつかえるのは、{ NAME }[0]、{ NAME }[0] = 1、{ NAME }.length、{ NAME }.push(1)、{ NAME }.insert(0, 1)、{ NAME }.delete_at(0)、{ NAME }.clear、{ NAME }.empty?、{ NAME }.include?(1)、{ NAME }.index(1)、{ NAME }.first、{ NAME }.last、{ NAME }.max、{ NAME }.min、{ NAME }.sort、{ NAME }.reverse、{ NAME }.join(",")、{ NAME }.each do |x| です。',
+    'gui.smalruby3.rubyToBlocksConverter.hashList':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nキーとあたいをじゅんにみるときは、{ NAME }.each do |k, v| とかきます（k がキー、v があたい）。\nはいれつにするときは、さきに { ARRAY } = [] とかき、{ NAME }.each do |k, v| のなかに { ARRAY }.push({ ITEM }) とかきます。',
+    'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
+        '「{ SOURCE }」はスモウルビーではつかえません。\n{ ASSIGN } とかいても、はいれつにはなりません。\nかわりに { ARRAY } = [] とかき、{ NAME }.each do |k, v| のなかに { ARRAY }.push({ ITEM }) とかいて、はいれつにいれます（k がキー、v があたい）。',
+    'gui.smalruby3.rubyToBlocksConverter.returnValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\n{ NAME } がかえすあたいはかずかもじれつで、はいれつやハッシュにはなりません。\nつかえるのは { NAME }[0]、{ NAME }.length、{ NAME }.include?("a")、{ NAME }.empty? などです。',
+    'gui.smalruby3.rubyToBlocksConverter.whenValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\nwhen にかけるのは、かず・もじれつ・へんすう・しきを 1 つだけです。ほかのわけかたをするときは、if と elsif をつかいます（れい: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclassていぎのなかにちょくせつおくことはできません。\nイベントブロック（れい: when_flag_clicked）やメソッドていぎ（def）のなかでつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':
@@ -779,8 +845,10 @@ export default {
         '「{NAME}」の{INDEX}ばんめのひきすうには、ほかのよびだしではいれつをわたしています。\nここでも、はいれつをいれたへんすうをわたしてください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロックていぎ「{NAME}」のひきすう#{INDEX}のかたがまちがっています。\nすうち、もじれつ、または「はい」か「いいえ」でこたえられるしき（れい: x > 3）をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.listPlusAssign':
+        '「{SOURCE}」では、リストにリストをたせません。\nリストにようそをたすときは、push で 1 つずつたしてください（れい: {SUGGESTION}）。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
-        '「{NAME}」はひきすうなので、あたいをかえられません。\nべつのへんすうにうつしてから、そのへんすうをかえてください（れい: x = {NAME}）。',
+        '「{NAME}」はひきすうなので、あたいをかえられません。\nべつのへんすうにうつしてから、そのへんすうをかえてください（れい: {COPY} = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
         'set_spriteとset_costumes/set_soundsはどうじにつかえません。\nset_spriteかset_costumes/set_soundsのどちらかをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidSpriteName':
@@ -840,7 +908,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotArithmetic':
         '「{ SOURCE }」— シンボルは +、-、*、/ などのけいさんにはつかえません。\n{ SUGGESTION } のように .to_s するとけいさんにつかえます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
-        '「{ SOURCE }」— シンボルとシンボルいがいのあたいは >、<、>=、<= でくらべられません。\n== でくらべるか、.to_s でもじれつにへんかんしてください。',
+        '「{ SOURCE }」— シンボルは == と != でだけくらべられます。\nおおきさ（>、<、>=、<=）をくらべるときは、かずをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
         'studuino do ... end（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
@@ -1679,6 +1747,10 @@ export default {
     'gui.dnclCodeTabProblem.next': 'つぎへ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（せいすうのわりざんです）。コメントには # をつかってください。',
+    'gui.rubyTab.unassignedVariableHint':
+        '{name}: {name} にはいちどもだいにゅうしていません。なまえをまちがえていませんか。スモウルビーの Ruby では、だいにゅうしていないへんすうは 0（リストはから）としてよみます。',
+    'gui.rubyTab.unassignedOperatorWriteHint':
+        '{name}: {name} には {operator} のまえにいちどもだいにゅうしていません。なまえをまちがえていませんか。スモウルビーの Ruby では、だいにゅうしていないへんすうは 0 からけいさんします。',
     'gui.rubyTab.dnclStringArithmeticHint':
         'もじれつと - * / をつかうと、ひだりからじゅんにけいさんされます。"a" + x - 1 は、もじれつ "a" + x から 1 をひきます。かずのけいさんは "a" + (x - 1) のようにかっこでかこんでください。',
     'gui.rubyTab.dnclArrayIndexHint':
@@ -1723,6 +1795,17 @@ export default {
         '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…):」でていぎしてください。',
     'gui.rubyTab.dnclStringPlusNumberError':
         'もじれつとかずを「+」でつなぐときは、かずを「文字列({number})」のようにもじれつにしてください（れい: {fixed}）。かずを「{inline}」のようにもじれつのなかにかいてもかまいません。',
+    'gui.rubyTab.dnclRandomLiteralError':
+        '乱数({n}) は つかえません。乱数(n) の n は 1 いじょうの せいすうに します。{decimal, select, yes {しょうすうが ほしい ときは 乱数() と かきます。} other {}}',
+    'gui.rubyTab.dnclListPlusAssignError':
+        '「+=」では、はいれつにはいれつをたせません。ようそをたすときは、「を追加する」で 1 つずつたしてください（れい: {example}）。',
+    'gui.rubyTab.dnclArrayAddError':
+        '「{name}」ははいれつなので、「+」や「+=」ではようそをたせません。「を追加する」で 1 つずつたしてください（れい: {example}）。',
+    'gui.rubyTab.dnclVariableAndArrayError':
+        '「{name}」は {arrayLine} ぎょうめでははいれつ、{variableLine} ぎょうめではへんすうとしてつかわれています。\nおなじなまえをはいれつとへんすうのりょうほうにはつかえません。どちらかのなまえをかえてください。',
+    'gui.rubyTab.dnclWholeArrayError':
+        'はいれつは、まるごとけいさんしたりくらべたりできません。A[i] のように、ようそを 1 つずつつかってください。',
+    'gui.rubyTab.dnclElementCalculateError': 'ようそのあたいをかえるときは、{example} とかいてください。',
     'gui.rubyTab.dnclMultipleAssignmentError':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
@@ -2001,22 +2084,106 @@ export default {
     'gui.smalrubyConsole.warningCount': '（{count} かい）',
     'gui.smalrubyConsole.goToLine': '{label} のぎょうへ うつる',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{stopped, select, yes {ここで とめました。} other {{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
-        '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。',
+        '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。} other {せいすうでは ありません。}}{stopped, select, yes {ここで とめました。} other {{reason, select, notNumber {0 として よみ、} other {しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。}}',
     'gui.dnclRuntimeWarning.listLimit':
-        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}',
+        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こ{stopped, select, yes {です。ここで とめました。} other {なので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}けっかを {result} として つづけます。',
+        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}{stopped, select, yes {ここで とめました。} other {けっかを {result} として つづけます。}}',
     'gui.dnclRuntimeWarning.textInCalculation':
-        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。0 として けいさんして つづけます。',
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。{stopped, select, yes {ここで とめました。} other {0 として けいさんして つづけます。}}',
     'gui.dnclRuntimeWarning.textToInteger':
-        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}0 として つづけます。',
+        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}{stopped, select, yes {ここで とめました。} other {0 として つづけます。}}',
     'gui.dnclRuntimeWarning.sqrtOfNegative':
-        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
+        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{stopped, select, yes {ここで とめました。} other {{result} として つづけます。}}',
     'gui.dnclRuntimeWarning.randomBelowOne':
-        '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+        '{expression}: 乱数(n) の n は 1 いじょうの せいすうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} upper {0 から {to} までの しょうすう} other {{to} から 0 までの しょうすう}}に して つづけます。}}',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'クローンは {limit} こまでです。もう {limit} こ あるので、{stopped, select, yes {ここで とめました。} other {クローンを つくらずに つづけます。}}',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{stopped, select, yes {ここで とめました。} other {{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}}}',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{stopped, select, yes {ここで とめました。} other {{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: そえじ {index} は {stopped, select, yes {{reason, select, notNumber {かずでは ありません。} other {せいすうでは ありません。}}ここで とめました。} other {{reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。}}',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{stopped, select, yes {ここで とめました。} other {{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {decimal, select, yes {{operation, select, mod {0 で わった あまりは {result} です。} other {0 で わったので、けっかは {result} です。}}{stopped, select, yes {ここで とめました。} other {}}} other {{operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}{stopped, select, yes {ここで とめました。} other {けっかを {result} として つづけます。}}}}',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。{stopped, select, yes {ここで とめました。} other {0 として けいさんして つづけます。}}',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}{stopped, select, yes {ここで とめました。} other {0 として つづけます。}}',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{stopped, select, yes {ここで とめました。} other {{result} として つづけます。}}',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: スモウルビーでは rand(n) の n は 1 いじょうの せいすうに します。n が {n} なので、{stopped, select, yes {ここで とめました。} other {{range, select, pair {-1 か 0 の どちらか} integer {{to} から 0 までの どれかの せいすう} upper {0 から {to} までの しょうすう} other {{to} から 0 までの しょうすう}}に して つづけます。}}',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: クローンは {limit} こまでです。もう {limit} こ あるので、{stopped, select, yes {ここで とめました。} other {クローンを つくらずに つづけます。}}',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{stopped, select, yes {ここで とめました。} other {{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}}}',
+    'gui.rubyRuntimeWarning.hashKeyNotFound':
+        '{expression}: {name} に {key} の キーは ありません。{stopped, select, yes {ここで とめました。} other {からの あたいとして つづけます。}}',
+    'gui.rubyRuntimeWarning.notAHash':
+        '{expression}: {name} には ハッシュが はいって いません（{name} = {example} のように いれます）。{stopped, select, yes {ここで とめました。} other {からの あたいとして つづけます。}}',
+    'gui.rubyRuntimeWarning.hashLimit':
+        '{expression}: ハッシュの キーは {limit} こまでです。{name} は もう {length} こなので、{stopped, select, yes {ここで とめました。} other {{key} を たさずに つづけます。}}',
+    'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarnings.title': 'じっこうじの けいこく',
+    'gui.rubyRuntimeWarnings.none': 'けいこくは ありません',
+    'gui.rubyRuntimeWarnings.line': '{line} ぎょう',
+    'gui.rubyRuntimeWarnings.stage': 'ステージ',
+    'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} ぎょうへ うつる',
+    'gui.rubyRuntimeWarnings.showValues': 'そのときの あたい',
+    'gui.rubyRuntimeWarnings.hideValues': 'あたいを かくす',
+    'gui.rubyRuntimeWarnings.callers': 'よびだしもと（うえが うちがわ）',
+    'gui.rubyRuntimeWarnings.listLength': '{value}（{count} こ）',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}　{line} ぎょう',
+    'gui.rubyRuntimeWarnings.callersOmitted': '… ほかに {count} かいの よびだし',
+    'gui.rubyRuntimeWarnings.badge': 'じっこうじの けいこく {count} かい',
+    'gui.rubyRuntimeWarning.aString': 'もじれつ',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'Ruby では ふの そえじは うしろから かぞえます（{example} は さいごの {kind, select, string {もじ} other {ようそ}}）が、スモウルビーでは うしろから かぞえません。',
+    'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil に なります。',
+    'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、あいだを nil で うめて はいれつを ひろげます。',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で とまります。',
+    'gui.rubyRuntimeWarning.rubyIndexError': 'Ruby では IndexError で とまります。',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'Ruby では しょうすうの そえじは 0 の ほうへ きりすてるので、{name}[{index}] に なります。',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
+    'gui.rubyRuntimeWarning.rubyNotAHash':
+        'Ruby では、ハッシュで ない あたい（はいれつ・かず・nil など）に キーを つかうと、TypeError か NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyStringKey':
+        'Ruby では、もじれつに もじれつの キーを つかうと、その もじが はいって いれば その もじに、なければ nil に なります。',
+    'gui.rubyRuntimeWarning.rubyHashNoLimit': 'Ruby の ハッシュには、この じょうげんは ありません。',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',
+    'gui.rubyRuntimeWarning.rubyDecimalDivision':
+        'Ruby でも、しょうすうが はいって いれば、0 で {operation, select, mod {わった あまり（%）は} other {わる（/）と}} {result} に なります。',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'Ruby では もじれつを かずとして よみません。.to_i や .to_f で かずに してから けいさんします。',
+    'gui.rubyRuntimeWarning.rubyTextNoMethodError':
+        'Ruby では もじれつに {method} は なく、NoMethodError で とまります。けいさんする ときは .to_i や .to_f で かずに します。',
+    'gui.rubyRuntimeWarning.rubyTextResult':
+        'Ruby では もじれつの {operation, select, multiply {* は もじれつを くりかえすので、{ruby} に なります。} mod {% は もじれつに あたいを {known, select, yes {はめこむので、{ruby} に なります。} other {はめこみます。}}} other {+ は もじれつを つなぐので、{ruby} に なります。}}けいさんする ときは .to_i や .to_f で かずに します。',
+    'gui.rubyRuntimeWarning.rubyTextRepeatError':
+        'Ruby では もじれつを {count} かい くりかえせず、{exception} で とまります。けいさんする ときは .to_i や .to_f で かずに します。',
+    'gui.rubyRuntimeWarning.rubyToI': 'Ruby では せんとうの すうじを よんで {ruby} に なります。',
+    'gui.rubyRuntimeWarning.rubyNoMethodError':
+        'Ruby では もじれつに {method} は なく、NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyBooleanNoMethodError':
+        'Ruby では {value} に {method} は なく、NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyBooleanTypeError': 'Ruby では かずを {value} で われず、TypeError で とまります。',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で とまります。',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'Ruby では rand({n}) は {kind, select, decimal {0 いじょう 1 みまんの しょうすうに なります。} zero {0 に なります。} pair {0 か 1 の せいすうに なります。} other {0 から {to} までの せいすうに なります。}}',
+    'gui.rubyRuntimeWarning.stoppedRubyGoesOn':
+        'とめたのは ルビーの タブで じっこうしたからで、Ruby では ここで とまりません。',
+    'gui.rubyRuntimeWarning.stoppedIndexError':
+        'IndexError は、Ruby の fetch で はんいの そとを さしたときの れいがいです。',
+    'gui.rubyRuntimeWarning.stoppedKeyError': 'KeyError は、Ruby の fetch で ない キーを さしたときの れいがいです。',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',
@@ -2027,6 +2194,11 @@ export default {
     'gui.mobile.drawer.meshStatus': 'メッシュのじょうたいとりれき',
     'gui.rubyToolbar.commandList': 'めいれいいちらん',
     'gui.rubyToolbar.commandListTitle': 'エディタのひだりにめいれいのいちらんをだす',
+    'gui.rubyToolbar.step': '1ぎょうずつ',
+    'gui.rubyToolbar.stepTitle': '1ぎょうだけすすめてとめる',
+    'gui.rubyToolbar.continueRun': 'つづける',
+    'gui.rubyToolbar.continueRunTitle': 'とめたところからつづける',
+    'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} ぎょう）',
     'gui.commandList.title': 'めいれいいちらん',
     'gui.commandList.close': 'めいれいいちらんをとじる',
     'gui.commandList.search': 'めいれいをさがす（れい: くりかえす、ひょうじ）',

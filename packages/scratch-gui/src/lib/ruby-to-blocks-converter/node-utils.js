@@ -52,6 +52,7 @@ const NodeUtils = {
         if (this._isString(value)) return 'string';
         if (this._isNumber(value)) return 'number';
         if (this._isTrue(value) || this._isFalse(value)) return 'boolean';
+        if (this._isSymbolText(value)) return 'string';
         if (this._isSymbol(value)) return 'symbol';
         // === Smalruby: Start of regex type inference ===
         if (this._isRegexp(value)) return 'regexp';

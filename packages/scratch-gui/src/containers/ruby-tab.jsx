@@ -4,7 +4,7 @@ import { settingsOfSource } from '@smalruby/ja-notation';
 import VM from '@smalruby/scratch-vm';
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
@@ -13,6 +13,7 @@ import CommandList from '../components/command-list/command-list.jsx';
 import commandListMessages from '../components/command-list/messages';
 import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
+import RubyRuntimeWarningsPanel, { isTallPanel } from '../components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
 import RubyToolbar from '../components/ruby-toolbar/ruby-toolbar.jsx';
@@ -30,12 +31,8 @@ import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command
 import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
 import { askConfirm } from '../lib/confirm-dialog';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
-import {
-    japaneseBlockErrors,
-    MULTIPLE_ASSIGNMENT_ERROR_ID,
-    STRING_PLUS_NUMBER_ERROR_ID,
-    withJapaneseErrorIds,
-} from '../lib/dncl/dncl-block-check';
+import { japaneseBlockErrors } from '../lib/dncl/dncl-block-check';
+import { withJapaneseErrorWords } from '../lib/dncl/dncl-block-error-words';
 import {
     callsWithoutDefinition,
     codeTabProblems,
@@ -89,11 +86,13 @@ import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
 import { installRubyInputGate, rubyNeedsConversion } from '../lib/ruby-input-gate';
+import { warningCountsOf } from '../lib/ruby-runtime-warning-badges';
 import { downloadRubyAsImage } from '../lib/ruby-screenshot';
 import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
+import { assignedOutsideCode, findUnassignedReads } from '../lib/ruby-unassigned-variables';
 import {
     defaultSmalrubyConsoleAction,
     hideDefaultSmalrubyConsoleForKoshien,
@@ -128,12 +127,14 @@ import { getLessonAllowedBlocks, getLessonDnclModeAllowed, isLessonMode } from '
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
+    convertedRubyCode,
     rubyCodeShape,
     updateRubyCode,
     updateRubyCodeErrors,
     updateRubyCodeTarget,
     updateRubyFontSize,
 } from '../reducers/ruby-code';
+import { setRubyRuntimeWarningCounts } from '../reducers/ruby-runtime-warning-badges';
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
 import { isStuduinoMode } from '../reducers/studuino-mode';
 import { selectHandyFeaturesShown } from '../reducers/textbook-layout.js';
@@ -155,12 +156,15 @@ import {
     DNCL_SLASH_COMMENT_OWNER,
     DNCL_STRING_ARITHMETIC_OWNER,
     DNCL_BLOCKS_OWNER,
+    RUBY_UNASSIGNED_VARIABLE_OWNER,
+    GREEN_FLAG_NOT_STARTED,
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
 import {
     japaneseScriptsToRun,
     japaneseGreenFlagRun,
+    japaneseRunStart,
     japaneseRunToKeep,
     japaneseScriptsToStart,
     koshienGameToRestart,
@@ -181,16 +185,21 @@ import {
     registerLanguageAndProviders,
 } from './ruby-tab/editor-setup';
 import { JAPANESE_PAPER_THEME, defineEditorThemes } from './ruby-tab/editor-themes';
-import {
-    clearDecoration,
-    highlightLine,
-    highlightLineRange,
-    findExecutableLine,
-} from './ruby-tab/execution-highlighter';
+import { clearDecoration, highlightLineRange, findExecutableLine } from './ruby-tab/execution-highlighter';
 import FuriganaRenderer from './ruby-tab/furigana-renderer';
 import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
+import { RubyRunningLines } from './ruby-tab/ruby-running-lines';
+import { RubyRuntimeWarnings, rubyRunWatched } from './ruby-tab/ruby-runtime-warnings';
+import { RubyStepRun } from './ruby-tab/ruby-step-run';
 import styles from './ruby-tab/ruby-tab.css';
+import { isRunProgramShown } from './ruby-tab/run-applied';
+import {
+    checksAfterLeavingRubyTab,
+    endsStopModeAtStep,
+    isProgramRunning,
+    japaneseStopModeAfterLeaving,
+} from './ruby-tab/run-stop-mode';
 import { useConsoleRubyRefresh } from './ruby-tab/use-console-ruby-refresh';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
@@ -228,6 +237,9 @@ const loadAutoCorrectSettings = () => {
 // How long the Japanese tab waits after the last key before it checks that the program can become
 // blocks (Issue #2547): the check converts the whole program, so it is not done on every key.
 const JAPANESE_BLOCKS_CHECK_DELAY_MS = 500;
+// How long the Ruby tab waits after the last key before it looks for the reads of a variable that
+// is never assigned (Issue #2917), so that a name being typed is not told.
+const UNASSIGNED_CHECK_DELAY_MS = 500;
 
 const v1ConfirmMessages = defineMessages({
     title: {
@@ -276,6 +288,7 @@ const RubyTab = (props) => {
         editingTarget,
         blocksTabVisible,
         onChange,
+        onConvertedRubyCode,
         updateRubyCodeErrorsState,
         updateRubyCodeTargetState,
         targetCodeToBlocks: targetCodeToBlocksHOC,
@@ -303,6 +316,8 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        runtimeWarningFocus,
+        onSetRuntimeWarningCounts,
         onHideDefaultSmalrubyConsole,
         onRequestPaletteRestore,
         onClearPaletteRestoreRequest,
@@ -373,6 +388,26 @@ const RubyTab = (props) => {
     const dnclSourceMapRef = useRef(null);
     // The warnings of a run of the Japanese program on the console and the editor (Issue #2782).
     const runtimeWarningsRef = useRef(null);
+    // The runtime warnings of a run started on the Ruby tab (Issue #2915), and the rows of the
+    // panel under the editor (null before the first run: the panel is not shown).
+    const rubyWarningsRef = useRef(null);
+    // The lines running now of a run of the Ruby tab (Issue #2921).
+    const runningLinesRef = useRef(null);
+    // The step run of the Ruby tab (Issue #2922), and whether the scripts are stopped by it.
+    const stepRunRef = useRef(null);
+    const [stepPaused, setStepPaused] = useState(false);
+    const [rubyWarningRows, setRubyWarningRows] = useState(null);
+    // The keys of the rows whose values at that time are open (Issue #2919). A new run, which
+    // empties the panel, closes them.
+    const [openRubyWarningKeys, setOpenRubyWarningKeys] = useState([]);
+    useEffect(() => {
+        if (!rubyWarningRows || rubyWarningRows.length === 0) setOpenRubyWarningKeys([]);
+    }, [rubyWarningRows]);
+    // The badges "⚠ count" on the stage and in the sprite list follow the rows (Issue #2920): a new
+    // run, which empties the panel, takes them away.
+    useEffect(() => {
+        if (onSetRuntimeWarningCounts) onSetRuntimeWarningCounts(warningCountsOf(rubyWarningRows));
+    }, [rubyWarningRows, onSetRuntimeWarningCounts]);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
@@ -458,6 +493,8 @@ const RubyTab = (props) => {
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
     const [narrowEditor, setNarrowEditor] = useState(false);
     const narrowScreen = useIsNarrowScreen();
+    const narrowScreenRef = useRef(narrowScreen);
+    narrowScreenRef.current = narrowScreen;
     const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
     const blankTabRef = useRef(null);
     const containerRef = useRef(null);
@@ -497,6 +534,10 @@ const RubyTab = (props) => {
     autoCorrectSettingsRef.current = autoCorrectSettings;
     const activeTabIndexRef = useRef(activeTabIndex);
     activeTabIndexRef.current = activeTabIndex;
+    // Set while a badge on the stage goes to the line of another sprite (Issue #4054): the code of
+    // that sprite coming into the editor clears the errors, which must not take the focus either.
+    // It holds the press, so that the end of an earlier press does not clear a later one.
+    const goingFromStageBadgeRef = useRef(null);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const intlRef = useRef(intl);
@@ -552,7 +593,8 @@ const RubyTab = (props) => {
 
     // `focusEditor: false` leaves the focus where it is: the errors cleared after a save or a run
     // started outside the editor (Issue #3662).
-    const clearErrors = ({ focusEditor = true } = {}) => {
+    // A badge on the stage going to a line keeps the focus off the editor (Issue #4054).
+    const clearErrors = ({ focusEditor = !goingFromStageBadgeRef.current } = {}) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
@@ -565,50 +607,10 @@ const RubyTab = (props) => {
         onDismissAlert('rubyVersionChangeFailed');
     };
 
-    // The words of the errors on the Japanese lines. A `+` of a string and a number literal
-    // (Issue #2547) and several variables assigned at once (B21 of #1731) say how to write them,
-    // and a line with `//` tells to use `#` (Issue #1192); the others keep the words of the
-    // converter. The conversion of the Code tab and the check of the blocks while writing both
-    // use it, so they say the same words.
-    const withJapaneseErrorWords = (errors) => {
-        const lines = editorRef.current.getModel().getLinesContent();
-        // The example is the expression the student wrote (B21 of #1731).
-        const stringPlusNumber = (example) =>
-            intlRef.current.formatMessage(
-                {
-                    id: 'gui.rubyTab.dnclStringPlusNumberError',
-                    defaultMessage:
-                        'To join a string and a number with "+", make the number a string like "文字列({number})" (e.g. {fixed}). You may also write the number in the string, like {inline}.',
-                },
-                example,
-            );
-        // `a, b = b, a` is told to assign one by one, not in the words of the blocks.
-        const multipleAssignment = (example) =>
-            example
-                ? intlRef.current.formatMessage(
-                      {
-                          id: 'gui.rubyTab.dnclMultipleAssignmentError',
-                          defaultMessage:
-                              'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
-                      },
-                      { example },
-                  )
-                : intlRef.current.formatMessage({
-                      id: 'gui.rubyTab.dnclMultipleAssignmentErrorNoExample',
-                      defaultMessage:
-                          'Several variables cannot be assigned at once with ",". Assign them one by one.',
-                  });
-        const hint = intlRef.current.formatMessage({
-            id: 'gui.rubyTab.dnclDoubleSlashHint',
-            defaultMessage: 'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
-        });
-        const worded = withJapaneseErrorIds(errors, lines).map((err) => {
-            if (err.id === STRING_PLUS_NUMBER_ERROR_ID) return { ...err, text: stringPlusNumber(err.example) };
-            if (err.id === MULTIPLE_ASSIGNMENT_ERROR_ID) return { ...err, text: multipleAssignment(err.example) };
-            return err;
-        });
-        return withDoubleSlashHint(worded, lines, hint);
-    };
+    // The errors on the Japanese lines of the editor, in the words of the Japanese tab. The conversion of
+    // the Code tab and the check of the blocks while writing both use it, so they say the same words.
+    const inJapaneseWords = (errors) =>
+        withJapaneseErrorWords(errors, editorRef.current.getModel().getLinesContent(), intlRef.current);
 
     const showErrors = (rawErrors) => {
         if (editorRef.current && monacoRef.current) {
@@ -625,7 +627,7 @@ const RubyTab = (props) => {
                 // `//` is integer division in Smalruby DNCL, never a comment,
                 // so a 共通テスト style `//` comment fails to convert. Tell
                 // the user to use `#` on such lines (Issue #1192).
-                errors = withJapaneseErrorWords(errors);
+                errors = inJapaneseWords(errors);
             }
             const markers = errors.map((err) => ({
                 startLineNumber: err.row + 1,
@@ -703,16 +705,6 @@ const RubyTab = (props) => {
             setCanUndo(undoRedoService.canUndo(resource));
             setCanRedo(undoRedoService.canRedo(resource));
         }
-    };
-
-    const doHighlightLine = (lineNumber) => {
-        if (!editorRef.current || !monacoRef.current) return;
-        executingLineDecorationRef.current = highlightLine(
-            editorRef.current,
-            monacoRef.current,
-            lineNumber,
-            executingLineDecorationRef.current,
-        );
     };
 
     const doHighlightLineRange = (startLine, endLine) => {
@@ -795,6 +787,7 @@ const RubyTab = (props) => {
             }
             // Editing the program takes the wavy lines of the last run off (D5 of #2696).
             if (runtimeWarningsRef.current) runtimeWarningsRef.current.clearMarkers();
+            if (rubyWarningsRef.current) rubyWarningsRef.current.clearMarkers();
             if (isAutoCorrectUpdateRef.current) {
                 isAutoCorrectUpdateRef.current = false;
                 dispatchCode(value);
@@ -936,6 +929,26 @@ const RubyTab = (props) => {
 
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
 
+    // "⤼ 1 行ずつ" of the toolbar (Issue #2922): the scripts go on one line of the sprite the editor
+    // shows; with nothing running, the script at the cursor starts stopped on its first line, as the
+    // run button starts it.
+    const handleStep = useCallback(() => {
+        if (!stepRunRef.current || !editorRef.current) return;
+        const done = stepRunRef.current.step(() => {
+            const position = editorRef.current.getPosition();
+            handleExecuteLineRef.current(position ? position.lineNumber : 1, { step: true });
+        });
+        // A run started before (such as on another tab) is lit too, from now on.
+        if (done === 'step' && runningLinesRef.current && !runningLinesRef.current.running) {
+            runningLinesRef.current.start();
+        }
+    }, []);
+
+    // "⏵ つづける": the scripts go on as usual.
+    const handleContinue = useCallback(() => {
+        if (stepRunRef.current) stepRunRef.current.resume();
+    }, []);
+
     const handleToggleCommandList = useCallback(() => {
         setCommandListOpen((open) => {
             saveCommandListOpen(!open);
@@ -990,6 +1003,41 @@ const RubyTab = (props) => {
         const title = props.projectTitle || 'project';
         downloadRubyAsImage(editorRef.current, title, spriteName);
     }, [vm, props.projectTitle]);
+
+    const handleGoToRubyWarning = useCallback((key) => {
+        if (rubyWarningsRef.current) rubyWarningsRef.current.goToRow(key);
+    }, []);
+
+    // A badge on the stage is pressed (Issue #2920): go to the first warning of its sprite, on the
+    // Ruby tab (the warnings come only from runs of the Ruby tab). The line is shown and lit, but the
+    // focus stays off the editor: the arrow keys and the space of a running game would go into the
+    // code and change it (Issue #4054).
+    const rubyWarningRowsRef = useRef(rubyWarningRows);
+    rubyWarningRowsRef.current = rubyWarningRows;
+    // Set when a badge brings the Ruby tab up from another tab: the tab coming into view does not
+    // take the focus to the editor either (read once by the effect of the visibility below).
+    const keepFocusOffEditorOnShowRef = useRef(false);
+    useEffect(() => {
+        if (!runtimeWarningFocus || !rubyWarningsRef.current) return;
+        const row = (rubyWarningRowsRef.current || []).find((r) => r.targetId === runtimeWarningFocus.targetId);
+        if (!row) return;
+        if (activeTabIndexRef.current !== RUBY_TAB_INDEX) {
+            // From the Japanese tab the editor is in view already: it does not come into view.
+            if (!isTextTabIndex(activeTabIndexRef.current)) keepFocusOffEditorOnShowRef.current = true;
+            onActivateTab(RUBY_TAB_INDEX);
+        }
+        // The badge of another sprite switches the editor to it: the errors cleared then keep the
+        // focus off the editor too, until the line is shown.
+        const press = runtimeWarningFocus;
+        goingFromStageBadgeRef.current = press;
+        Promise.resolve(rubyWarningsRef.current.goToRow(row.key, { focus: false })).finally(() => {
+            if (goingFromStageBadgeRef.current === press) goingFromStageBadgeRef.current = null;
+        });
+    }, [runtimeWarningFocus]);
+
+    const handleToggleRubyWarningValues = useCallback((key) => {
+        setOpenRubyWarningKeys((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
+    }, []);
 
     const handleSelectTarget = useCallback(
         (targetId) => {
@@ -1587,7 +1635,7 @@ const RubyTab = (props) => {
                 .getModelMarkers({ owner: 'smalruby', resource: model.uri })
                 .map((marker) => marker.startLineNumber - 1),
         );
-        const markers = withJapaneseErrorWords(errors)
+        const markers = inJapaneseWords(errors)
             .filter((err) => !shownRows.has(err.row))
             .map((err) => ({
                 startLineNumber: err.row + 1,
@@ -1813,7 +1861,7 @@ const RubyTab = (props) => {
     const handleExecuteLine = useCallback(
         // The green flag runs the Japanese program too (Issue #2552): it has stopped everything and
         // started the hat scripts already, so the scripts are started, not toggled.
-        async (lineNumber, { greenFlag = false } = {}) => {
+        async (lineNumber, { greenFlag = false, step = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
             // A run of the Japanese tab keeps the Japanese mode. PROJECT_RUN_START does not tell it when
@@ -1841,8 +1889,20 @@ const RubyTab = (props) => {
             // In DNCL mode, execute all top-level scripts from top to bottom
             // instead of just the cursor line.
             const isDncl = dnclModeRef.current;
+            // Nothing starts: the warnings of the last run are not of this one, on the panel of the
+            // Ruby tab (Issues #4049, #4106) or on the console of the Japanese tab (Issue #4704).
+            // The green flag has cleared the console already (PROJECT_START), and the scripts it
+            // started in the other sprites may have printed on it.
+            const forgetLastRun = () => {
+                if (!isDncl) {
+                    if (rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+                } else if (!greenFlag && runtimeWarningsRef.current) {
+                    runtimeWarningsRef.current.forgetRun();
+                }
+            };
             // The Ruby lacks the Japanese lines with an error: stop as the green flag does (Issue #2560).
             if (isDncl && dnclEditErrorRef.current) {
+                forgetLastRun();
                 onShowAlert('convertJapaneseError');
                 return;
             }
@@ -1853,16 +1913,24 @@ const RubyTab = (props) => {
             // program again from the blocks (Issue #2782).
             const runSourceMap = isDncl ? dnclSourceMapRef.current : null;
             const runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
-            // The checks watch only the Japanese program: the Ruby runs as it is.
+            // The checks of the Japanese tab watch only the Japanese program; the Ruby tab has its own
+            // (Issue #2915), started below when the scripts start.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
+            if (isDncl && rubyWarningsRef.current) rubyWarningsRef.current.forgetRun();
+            if (isDncl && runningLinesRef.current) runningLinesRef.current.stop();
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
+            // The cursor line has no script to run (or the Japanese program is empty).
+            const cannotExecute = () => {
+                forgetLastRun();
+                onShowAlert('cannotExecuteLine');
+            };
 
             if (!targetLine) {
                 // eslint-disable-next-line no-console
                 console.warn('[handleExecuteLine] No non-empty line found');
-                onShowAlert('cannotExecuteLine');
+                cannotExecute();
                 return;
             }
 
@@ -1870,6 +1938,7 @@ const RubyTab = (props) => {
             if (isStartedOver()) return;
 
             if (!converter.result) {
+                forgetLastRun();
                 onShowAlert('convertRubyToBlocksError');
                 updateRubyCodeErrorsState(converter.errors);
                 showErrors(converter.errors);
@@ -1927,6 +1996,25 @@ const RubyTab = (props) => {
                         }
                     }
 
+                    // The editor shows the program of the blocks the run made: the edit is made into
+                    // blocks, and leaving the tab must not make them again. Making them again stopped
+                    // the scripts the run started, while the green flag of the Code tab goes on in the
+                    // other tabs (Issue #4056).
+                    if (
+                        onConvertedRubyCode &&
+                        editorRef.current &&
+                        isRunProgramShown({
+                            editorText: editorRef.current.getValue(),
+                            // Null: the editor shows the Ruby that was run already.
+                            ruby: regenerated === null ? code : regenerated,
+                            dnclMode: dnclModeRef.current,
+                            runText: isDncl ? runJapanese : null,
+                            toJapanese: (ruby) => rubyToDncl(ruby, rubyCodeTargetRef.current).dncl,
+                        })
+                    ) {
+                        onConvertedRubyCode();
+                    }
+
                     if (isDncl) {
                         // Execute the top-level scripts in the written order
                         const blocks = vm.editingTarget.blocks;
@@ -1936,14 +2024,15 @@ const RubyTab = (props) => {
                         // Making the blocks again retired the koshien connect HAT the green flag
                         // had started: start the game over with the new blocks.
                         const restartKoshien = greenFlag && koshienGameToRestart(blocks, vm.runtime);
-                        if (allTopBlocks.length === 0 && !restartKoshien) {
-                            if (!greenFlag) onShowAlert('cannotExecuteLine');
+                        const start = japaneseRunStart({
+                            greenFlag,
+                            scriptCount: allTopBlocks.length,
+                            restartKoshien,
+                        });
+                        if (start === 'cannot') {
+                            cannotExecute();
                             return;
                         }
-
-                        // Highlight all lines
-                        const totalLines = code.split('\n').length;
-                        doHighlightLineRange(1, totalLines);
 
                         // Watch the blocks that silently give a wrong result, such as an index out
                         // of range, and tell them on the console and the editor (Issue #2782).
@@ -1953,9 +2042,20 @@ const RubyTab = (props) => {
                             sourceMap: runSourceMap,
                             japanese: runJapanese,
                         };
+                        // Only a run started on the Japanese tab stops at a violation (Issue #4432).
+                        const stopOnViolation = activeTabIndexRef.current === JAPANESE_TAB_INDEX;
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
-                        if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
+                        if (runtimeWarningsRef.current) {
+                            runtimeWarningsRef.current.startRun({ ...warningsRun, stopOnViolation });
+                        }
+                        // The editing sprite has nothing to run, but the green flag started the scripts
+                        // of the other sprites: their warnings are told without a line (Issue #4128).
+                        if (start === 'watch') return;
+
+                        // Highlight all lines
+                        const totalLines = code.split('\n').length;
+                        doHighlightLineRange(1, totalLines);
 
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
@@ -1977,7 +2077,7 @@ const RubyTab = (props) => {
                     if (!blockId) {
                         // eslint-disable-next-line no-console
                         console.warn(`[handleExecuteLine] No executable block at line ${targetLine}`);
-                        onShowAlert('cannotExecuteLine');
+                        cannotExecute();
                         return;
                     }
 
@@ -1985,32 +2085,51 @@ const RubyTab = (props) => {
                     if (!topBlockId) {
                         // eslint-disable-next-line no-console
                         console.warn(`[handleExecuteLine] No top-level block for ${blockId}`);
-                        onShowAlert('cannotExecuteLine');
+                        cannotExecute();
                         return;
                     }
 
-                    const blocks = vm.editingTarget.blocks;
-                    const lineRange = converter.getLineRangeForTopLevelScript(topBlockId, blocks);
-
                     setExecutingLine(targetLine);
-                    if (lineRange) {
-                        doHighlightLineRange(lineRange.startLine, lineRange.endLine);
-                    } else {
-                        doHighlightLine(targetLine);
+
+                    // Watch the blocks that silently give a wrong result while the script runs, and
+                    // tell them on the panel under the editor (Issue #2915). Stopping the script
+                    // does not start the checks again. When running wrote the Ruby again from the
+                    // blocks in another way, the lines of this conversion are not the
+                    // lines of the editor: they are found from the blocks, as for the green flag.
+                    // The lines the script runs now are lit in the editor (Issue #2921): they take the
+                    // place of lighting the whole script.
+                    if (!isScriptRunning(vm.runtime.threads, topBlockId)) {
+                        const run = regenerated === null ? { converter, code } : {};
+                        if (rubyWarningsRef.current) rubyWarningsRef.current.startRun(run);
+                        if (runningLinesRef.current) runningLinesRef.current.start(run);
                     }
 
                     vm.runtime.toggleScript(topBlockId, {
                         target: vm.editingTarget,
                         stackClick: true,
                     });
+                    // "1 行ずつ" with nothing running starts the script stopped on its first line
+                    // (Issue #2922).
+                    if (step && stepRunRef.current) stepRunRef.current.begin();
                 })
                 .catch((error) => {
                     // eslint-disable-next-line no-console
                     console.error('[handleExecuteLine] Apply error:', error);
+                    // The panel of the Ruby tab stays here, as before Issue #4704.
+                    if (isDncl) forgetLastRun();
                     onShowAlert('convertRubyToBlocksError');
                 });
         },
-        [vm, rubyCode, intl, rubyVersion, onShowAlert, updateRubyCodeErrorsState, onDismissAlert],
+        [
+            vm,
+            rubyCode,
+            intl,
+            rubyVersion,
+            onShowAlert,
+            updateRubyCodeErrorsState,
+            onDismissAlert,
+            onConvertedRubyCode,
+        ],
     );
     const handleExecuteLineRef = useRef(handleExecuteLine);
     handleExecuteLineRef.current = handleExecuteLine;
@@ -2022,7 +2141,6 @@ const RubyTab = (props) => {
         const target = vm.editingTarget;
         if (!target) return;
         const scripts = japaneseScriptsToStart(target.blocks, vm.runtime);
-        if (scripts.length === 0) return;
         if (runtimeWarningsRef.current) {
             const last = lastJapaneseRunRef.current;
             runtimeWarningsRef.current.startRun(
@@ -2035,6 +2153,11 @@ const RubyTab = (props) => {
                           japanese: editorRef.current ? editorRef.current.getValue() : '',
                       },
             );
+        }
+        // With no program in the editing sprite, the checks still watch the scripts the green flag
+        // started in the other sprites (Issue #4128).
+        if (japaneseRunStart({ greenFlag: true, scriptCount: scripts.length, restartKoshien: false }) === 'watch') {
+            return;
         }
         stopJapaneseRun();
         japaneseRunRef.current = runScriptsInOrder(vm.runtime, scripts, (topBlockId) =>
@@ -2056,6 +2179,27 @@ const RubyTab = (props) => {
         vm.addListener('SCRIPT_GLOW_ON', handleScriptGlowOn);
         vm.addListener('SCRIPT_GLOW_OFF', handleScriptGlowOff);
         vm.addListener('VISUAL_REPORT', handleVisualReport);
+
+        rubyWarningsRef.current = new RubyRuntimeWarnings({
+            vm,
+            getEditor: () => editorRef.current,
+            getMonaco: () => monacoRef.current,
+            getIntl: () => intlRef.current,
+            getVersion: () => rubyVersionRef.current,
+            onChange: setRubyWarningRows,
+            isPhone: () => narrowScreenRef.current,
+            selectTarget: (targetId) => vm.setEditingTarget(targetId),
+        });
+
+        runningLinesRef.current = new RubyRunningLines({
+            vm,
+            getEditor: () => editorRef.current,
+            getMonaco: () => monacoRef.current,
+            getVersion: () => rubyVersionRef.current,
+            getEditorTarget: () => rubyCodeTargetRef.current,
+        });
+
+        stepRunRef.current = new RubyStepRun({ vm, onChange: setStepPaused });
 
         runtimeWarningsRef.current = new DnclRuntimeWarnings({
             vm,
@@ -2105,6 +2249,19 @@ const RubyTab = (props) => {
             if (runtimeWarningsRef.current) {
                 runtimeWarningsRef.current.dispose();
                 runtimeWarningsRef.current = null;
+            }
+            if (rubyWarningsRef.current) {
+                rubyWarningsRef.current.dispose();
+                rubyWarningsRef.current = null;
+            }
+            if (runningLinesRef.current) {
+                runningLinesRef.current.dispose();
+                runningLinesRef.current = null;
+            }
+            if (stepRunRef.current) {
+                stepRunRef.current.resume();
+                stepRunRef.current.dispose();
+                stepRunRef.current = null;
             }
             if (blankTabRef.current) {
                 blankTabRef.current.dispose();
@@ -2307,12 +2464,69 @@ const RubyTab = (props) => {
         if (problemFormViewRef.current) problemFormViewRef.current.sync();
     }, [dnclMode]);
 
+    // The runtime checks of the Ruby tab watch only the runs started on the Ruby tab (Issue #2915).
+    // A run started there keeps stopping at a violation on the other tabs while it runs (Issue #4432):
+    // the rule is decided when the run starts. Leaving the Ruby tab with nothing running, or entering
+    // the Japanese mode, stops them. The Japanese mode has its own warnings, so the panel is not shown there.
+    useEffect(() => {
+        if (!rubyWarningsRef.current) return;
+        if (rubyRunWatched({ dnclMode, activeTabIndex })) return;
+        const checks = checksAfterLeavingRubyTab({
+            dnclMode,
+            activeTabIndex,
+            programRunning: isProgramRunning(vm.runtime.threads, japaneseRunRef.current),
+        });
+        if (checks === 'stop') rubyWarningsRef.current.stopChecks();
+        if (runningLinesRef.current) runningLinesRef.current.stop();
+        // The scripts stopped by "1 行ずつ" go on: the other tabs run as Scratch does (Issue #2922).
+        if (stepRunRef.current) stepRunRef.current.resume();
+        // The panel is not shown in the Japanese mode: forget the rows too, so a flush still waiting
+        // or a later wavy line does not bring them back on the Ruby tab (Issue #4049).
+        if (dnclMode) rubyWarningsRef.current.forgetRun();
+    }, [dnclMode, activeTabIndex]);
+
+    // The editor shows another sprite: put the wavy lines of its warnings on it.
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (rubyWarningsRef.current && !dnclModeRef.current) rubyWarningsRef.current.showMarkers();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [rubyCodeTargetId]);
+
     // Leaving the Japanese mode stops the runtime checks and takes their wavy lines off (Issue #2782).
     useEffect(() => {
         if (dnclMode || !runtimeWarningsRef.current) return;
         runtimeWarningsRef.current.stopChecks();
         runtimeWarningsRef.current.clearMarkers();
     }, [dnclMode]);
+
+    // A run of the Japanese tab keeps stopping at a violation on the other tabs while it runs; with
+    // nothing running, the other tabs run as Scratch does (Issue #4432). The warnings are still told.
+    useEffect(() => {
+        if (!dnclMode || !runtimeWarningsRef.current) return;
+        const programRunning = isProgramRunning(vm.runtime.threads, japaneseRunRef.current);
+        if (!japaneseStopModeAfterLeaving({ activeTabIndex, programRunning })) {
+            runtimeWarningsRef.current.endStopMode();
+        }
+    }, [dnclMode, activeTabIndex]);
+
+    // A run that starts on another tab (a block clicked or a key pressed on the Code tab) goes on at a
+    // violation, as Scratch does, even when the last run of the Ruby tab or the Japanese tab stopped
+    // (Issue #4432): the stop mode ends at the first step with nothing running on another tab, which
+    // comes before the scripts of the next run step. The green flag is told by PROJECT_START below.
+    useEffect(() => {
+        const handleBeforeStep = () => {
+            const ends = endsStopModeAtStep({
+                activeTabIndex: activeTabIndexRef.current,
+                programRunning: isProgramRunning(vm.runtime.threads, japaneseRunRef.current),
+            });
+            if (!ends) return;
+            if (rubyWarningsRef.current) rubyWarningsRef.current.stopChecks();
+            if (runtimeWarningsRef.current) runtimeWarningsRef.current.endStopMode();
+        };
+        vm.runtime.on('BEFORE_STEP', handleBeforeStep);
+        return () => vm.runtime.removeListener('BEFORE_STEP', handleBeforeStep);
+    }, [vm]);
 
     // A key or a click on the stage right after editing the Ruby runs the edited program, as the
     // green flag does: the Ruby becomes blocks before the press reaches the VM (Issue #3043).
@@ -2342,6 +2556,24 @@ const RubyTab = (props) => {
         const handleProjectStart = () => {
             greenFlagRunRef.current += 1;
             const state = { dnclMode: dnclModeRef.current, activeTabIndex: activeTabIndexRef.current };
+            // The green flag on the Ruby tab runs with the runtime checks; on the other tabs the
+            // program runs as Scratch runs it (Issue #2915), and the rows of the last run of the Ruby
+            // tab go: they are not the warnings of this run (Issue #4049).
+            if (rubyWarningsRef.current) {
+                if (rubyRunWatched(state)) {
+                    rubyWarningsRef.current.startRun();
+                } else {
+                    rubyWarningsRef.current.forgetRun();
+                }
+            }
+            // The lines running now are lit for the same runs (Issue #2921).
+            if (runningLinesRef.current) {
+                if (rubyRunWatched(state)) {
+                    runningLinesRef.current.start();
+                } else {
+                    runningLinesRef.current.stop();
+                }
+            }
             const run = japaneseGreenFlagRun(state);
             if (run === 'japanese') {
                 handleExecuteLineRef.current(1, { greenFlag: true });
@@ -2352,6 +2584,17 @@ const RubyTab = (props) => {
         };
         vm.addListener('PROJECT_START', handleProjectStart);
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
+    }, [vm]);
+
+    // The green flag did not start the program (the Ruby or the Japanese could not be converted): the
+    // warnings of the last run would be taken for those of this one (Issues #4049, #4704).
+    useEffect(() => {
+        const handleGreenFlagNotStarted = () => {
+            const warnings = dnclModeRef.current ? runtimeWarningsRef.current : rubyWarningsRef.current;
+            if (warnings) warnings.forgetRun();
+        };
+        vm.addListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);
+        return () => vm.removeListener(GREEN_FLAG_NOT_STARTED, handleGreenFlagNotStarted);
     }, [vm]);
 
     // The lock of the Japanese tab (lib/japanese-tab-lock.js): a page opened in the Japanese tab
@@ -2466,6 +2709,56 @@ const RubyTab = (props) => {
         }));
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_STRING_ARITHMETIC_OWNER, markers);
     }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
+
+    // A read of `@a` / `$a` that the program never assigns is likely a misspelled name: the
+    // converter makes a new variable and it reads as 0. Tell it where it is written, a moment
+    // after the last key (Issue #2917). The markers use their own owner so clearing conversion
+    // errors keeps them.
+    useEffect(() => {
+        if (!editorMounted || !editorRef.current || !monacoRef.current) return;
+        const model = editorRef.current.getModel();
+        if (!model) return;
+        const prism = getPrism();
+        const target = rubyCode.target;
+        if (dnclMode || !prism || !target) {
+            monacoRef.current.editor.setModelMarkers(model, RUBY_UNASSIGNED_VARIABLE_OWNER, []);
+            return;
+        }
+        const code = rubyCode.code;
+        const timer = setTimeout(() => {
+            if (!editorRef.current || editorRef.current.getModel() !== model) return;
+            const reads = findUnassignedReads(prism, code, { assignedElsewhere: assignedOutsideCode(vm, target) });
+            const markers = reads
+                .filter((read) => read.line <= model.getLineCount())
+                .map((read) => ({
+                    startLineNumber: read.line,
+                    startColumn: read.startColumn,
+                    endLineNumber: read.line,
+                    endColumn: read.endColumn,
+                    // `@sccore += 1` of a name that is never assigned otherwise (Issue #4051).
+                    message: read.operator
+                        ? intl.formatMessage(
+                              {
+                                  id: 'gui.rubyTab.unassignedOperatorWriteHint',
+                                  defaultMessage:
+                                      '{name}: {name} is never given a value before {operator}. Is the name misspelled? Ruby in Smalruby calculates from 0 for a variable that is never given a value.',
+                              },
+                              { name: read.name, operator: read.operator },
+                          )
+                        : intl.formatMessage(
+                              {
+                                  id: 'gui.rubyTab.unassignedVariableHint',
+                                  defaultMessage:
+                                      '{name}: {name} is never given a value. Is the name misspelled? Ruby in Smalruby reads a variable that is never given a value as 0 (a list as empty).',
+                              },
+                              { name: read.name },
+                          ),
+                    severity: monacoRef.current.MarkerSeverity.Warning,
+                }));
+            monacoRef.current.editor.setModelMarkers(model, RUBY_UNASSIGNED_VARIABLE_OWNER, markers);
+        }, UNASSIGNED_CHECK_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [vm, rubyCode.code, rubyCode.target, dnclMode, prismReady, editorMounted, intl]);
 
     // DNCL that makes no Ruby is told on its lines, whether it was typed or
     // shown from blocks: the post-test loop (Issue #1626), the Ruby commands
@@ -2863,9 +3156,10 @@ const RubyTab = (props) => {
 
         if (isVisible && !prev.isVisible) {
             if (editorRef.current) {
-                editorRef.current.focus();
+                if (!keepFocusOffEditorOnShowRef.current) editorRef.current.focus();
                 editorRef.current.layout();
             }
+            keepFocusOffEditorOnShowRef.current = false;
             onMarkRubyTabUsed();
             try {
                 analytics.event({
@@ -2889,6 +3183,16 @@ const RubyTab = (props) => {
 
     const { code, fontSize } = rubyCode;
 
+    // The panel of the runtime warnings shows after the first run of the Ruby tab (Issue #2915).
+    const showsRubyWarnings = !dnclMode && rubyWarningRows !== null;
+    const showsTallRubyWarnings = showsRubyWarnings && isTallPanel(rubyWarningRows, openRubyWarningKeys);
+
+    // Before the editor lays itself out for the new height, so that it can tell what was in view
+    // (Issue #4703). A hidden tab has no height to fit.
+    useLayoutEffect(() => {
+        if (showsRubyWarnings && isVisible) rubyWarningsRef.current?.keepStopInView();
+    }, [showsRubyWarnings, showsTallRubyWarnings]);
+
     return (
         <>
             <div
@@ -2906,6 +3210,9 @@ const RubyTab = (props) => {
                     onDownloadJapanese={handleDownloadJapanese}
                     onInsertClass={handleInsertClass}
                     onExecuteLine={handleExecuteLine}
+                    onStep={handleStep}
+                    onContinue={handleContinue}
+                    stepPaused={stepPaused}
                     onDismissBubble={handleDismissBubbleStable}
                     isRunning={!!runningBlockId}
                     canUndo={canUndo}
@@ -2971,6 +3278,8 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithBand]: dnclMode || dnclValidating,
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
+                        [styles.editorWrapperWithRuntimePanel]: showsRubyWarnings,
+                        [styles.editorWrapperWithTallRuntimePanel]: showsTallRubyWarnings,
                     })}
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
@@ -3020,6 +3329,17 @@ const RubyTab = (props) => {
                         createAdapter={genaiAdapterRef.current}
                     />
                 </div>
+                {showsRubyWarnings && (
+                    <div className={styles.runtimePanelSlot}>
+                        <RubyRuntimeWarningsPanel
+                            rows={rubyWarningRows}
+                            editingTargetId={rubyCodeTargetId}
+                            openKeys={openRubyWarningKeys}
+                            onGoToRow={handleGoToRubyWarning}
+                            onToggleValues={handleToggleRubyWarningValues}
+                        />
+                    </div>
+                )}
             </div>
             {/* Hidden RubyDownloader for storing download callback */}
             <RubyDownloader
@@ -3029,7 +3349,12 @@ const RubyTab = (props) => {
             >
                 {renderDownloaderChildren}
             </RubyDownloader>
-            <div className={styles.zoomControlsWrapper}>
+            <div
+                className={classNames(styles.zoomControlsWrapper, {
+                    [styles.zoomControlsOverRuntimePanel]: showsRubyWarnings,
+                    [styles.zoomControlsOverTallRuntimePanel]: showsTallRubyWarnings,
+                })}
+            >
                 {handyFeatures && (
                     <button
                         className={styles.zoomButton}
@@ -3094,6 +3419,7 @@ RubyTab.propTypes = {
     onRevertRubyVersion: PropTypes.func,
     onShowAlert: PropTypes.func,
     onDismissAlert: PropTypes.func,
+    onConvertedRubyCode: PropTypes.func,
     onMarkRubyTabUsed: PropTypes.func,
     rubyCode: rubyCodeShape,
     rubyVersion: PropTypes.string,
@@ -3119,6 +3445,8 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onSetRuntimeWarningCounts: PropTypes.func,
+    runtimeWarningFocus: PropTypes.shape({ targetId: PropTypes.string, seq: PropTypes.number }),
     onHideDefaultSmalrubyConsole: PropTypes.func,
     onRequestPaletteRestore: PropTypes.func,
     onClearPaletteRestoreRequest: PropTypes.func,
@@ -3138,6 +3466,7 @@ const mapStateToProps = (state) => ({
     // A lesson that does not allow the Japanese mode (#1741), and the Studuino mode (#3084)
     dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
     studuinoMode: isStuduinoMode(state),
+    runtimeWarningFocus: state.scratchGui.rubyRuntimeWarningBadges?.focus ?? null,
     // The camera shows only with the handy features on, like the one above the blocks (textbook layout)
     handyFeatures: selectHandyFeaturesShown(state),
     // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
@@ -3150,6 +3479,7 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(updateRubyCode(code));
         dispatch(setProjectChanged());
     },
+    onConvertedRubyCode: () => dispatch(convertedRubyCode()),
     updateRubyCodeErrorsState: (errors) => dispatch(updateRubyCodeErrors(errors)),
     updateRubyCodeTargetState: (target, version, code) => dispatch(updateRubyCodeTarget(target, version, code)),
     onRevertRubyVersion: (version) => dispatch(setRubyVersion(version)),
@@ -3167,6 +3497,7 @@ const mapDispatchToProps = (dispatch) => ({
     onClearExitDnclModeRequest: () => dispatch(clearExternalExitDnclModeRequest()),
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
+    onSetRuntimeWarningCounts: (counts) => dispatch(setRubyRuntimeWarningCounts(counts)),
     onHideSmalrubyConsole: (options) => hideSmalrubyConsole(dispatch, options),
     onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
     onRequestPaletteRestore: () => dispatch(requestPaletteRestore()),

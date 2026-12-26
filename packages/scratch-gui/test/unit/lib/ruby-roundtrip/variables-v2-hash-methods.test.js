@@ -175,7 +175,7 @@ describe('Ruby Roundtrip: V2 hash methods (#1652)', () => {
         await expectRoundTrip(makeConverter(target, runtime, { version: '2' }), target, code);
     });
 
-    // `each` of a hash of the stage takes the key and the value too: `do |k|` is the wrong instruction on
+    // `each` of a hash of the stage takes the key and the value too: `do |k|` is an error on
     // its line, not `each` of an empty list named `h` (issue #1911).
     test('each of a hash of the stage, read in a sprite, takes the key and the value', async () => {
         const stage = runtime.getTargetForStage();
@@ -185,7 +185,7 @@ describe('Ruby Roundtrip: V2 hash methods (#1652)', () => {
 
         expect(await converter.targetCodeToBlocks(target, inFlag(['$h.each do |k|', '  say(k)', 'end']))).toBe(false);
         expect(converter.errors.map((e) => e.row)).toEqual([1]);
-        expect(converter.errors[0].text).toContain('"$h.each do |k|..." is the wrong instruction.');
+        expect(converter.errors[0].text).toContain('"$h.each do |k|..." cannot be used in Smalruby.');
         await expectRoundTrip(
             makeConverter(target, runtime, { version: '2' }),
             target,
@@ -246,4 +246,72 @@ describe('Ruby Roundtrip: V2 hash literal values that are not blocks (#1654)', (
             await expectRoundTrip(converter, target, inFlag([line]));
         },
     );
+
+    // `delete` is a method of String here: the symbol was dropped and `@h.delete("")` came back (issue #4707).
+    // The error must not tell to write `@h.delete(:a.to_s)`: that runs and takes no key away.
+    test.each([
+        ['@h = {a: 1}', '@h.delete(:a)'],
+        ['@h = {a: 1}', '@h.delete(:"a b")'],
+        ['@h = {a: 1}', 'say(@h.delete(:a))'],
+        ['@h = {a: 1}', '@h.delete!(:a)'],
+        ['h = {a: 1}', 'h.delete(:a)'],
+        ['$h = {a: 1}', '$h.delete(:a)'],
+    ])('%s then %s is an error on its line, not a silent delete("")', async (hash, line) => {
+        const error = await rubyToBlocksToRuby(converter, target, inFlag([hash, line])).catch((e) => e);
+        expect(error).toBeInstanceOf(Error);
+        expect(error.message).toMatch(/"row":2/);
+        expect(error.message).toMatch(/cannot be used in Smalruby/);
+        expect(error.message).not.toMatch(/to_s/);
+    });
+
+    // The `delete` block of String takes no key away from a hash, and said nothing (issue #4722).
+    test.each([
+        ['@h = {"a" => 1}', '@h.delete("a")'],
+        ['@h = {a: 1}', '@h.delete(:a.to_s)'],
+        ['@h = {a: 1}', '@h.delete(@k)'],
+        ['@h = {a: 1}', '@h.delete(1)'],
+        ['@h = {a: 1}', 'say(@h.delete("a"))'],
+        ['@h = {a: 1}', '@x = @h.delete("a")'],
+        ['@h = {a: 1}', '@h.delete!("a")'],
+        ['h = {a: 1}', 'h.delete("a")'],
+        ['$h = {a: 1}', '$h.delete("a")'],
+    ])('%s then %s is an error on its line, not a delete of a string', async (hash, line) => {
+        const error = await rubyToBlocksToRuby(converter, target, inFlag([hash, line])).catch((e) => e);
+        expect(error).toBeInstanceOf(Error);
+        expect(error.message).toMatch(/"row":2/);
+        expect(error.message).toMatch(/cannot be used in Smalruby/);
+    });
+
+    test.each([
+        ['a string', ['@s = "abc"', '@s.delete("a")']],
+        ['a string, with a bang', ['@s = "abc"', '@s.delete!("a")']],
+        ['a variable that is also set to a string', ['@h = {a: 1}', '@h = "abc"', '@h.delete("a")']],
+        ['a value of a hash', ['@h = {a: "abc"}', '@h[:a].delete("a")']],
+    ])('delete of %s stays the block of a string', async (_name, lines) => {
+        await expectRoundTrip(converter, target, inFlag(lines));
+    });
+
+    // The lists of a hash stay in the project after the name is set to a string: a sprite that only reads
+    // the name must not be told that `delete` of the string is wrong (issue #4722).
+    test.each(['$h', '@h'])(
+        'delete of %s, once a hash and now a string, stays the block of a string',
+        async (name) => {
+            await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+            await expectRoundTrip(converter, target, inFlag([`${name} = "abc"`]));
+            await expectRoundTrip(converter, target, inFlag([`${name}.delete("a")`]));
+            await expectRoundTrip(converter, target, inFlag([`${name}.delete!("a")`]));
+        },
+    );
+
+    test.each(['$h', '@h'])('delete of %s, a hash that only the project has, is an error', async (name) => {
+        await expectRoundTrip(converter, target, inFlag([`${name} = {a: 1}`]));
+        await expect(rubyToBlocksToRuby(converter, target, inFlag([`${name}.delete("a")`]))).rejects.toThrow(
+            /cannot be used in Smalruby/,
+        );
+    });
+
+    test('a symbol given to delete of a string still tells to write .to_s', async () => {
+        const lines = ['@s = "abc"', '@s.delete(:a)'];
+        await expect(rubyToBlocksToRuby(converter, target, inFlag(lines))).rejects.toThrow(/@s\.delete\(:a\.to_s\)/);
+    });
 });

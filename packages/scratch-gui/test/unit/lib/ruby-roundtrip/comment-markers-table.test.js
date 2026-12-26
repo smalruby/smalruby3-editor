@@ -363,6 +363,40 @@ defineBlockRubyTable('A comment of the user on a block with markers', [
     },
     {
         blocks: `${HASH_H}
+            data_addtolist(LIST = @_hash_h_values_, ITEM: "2") ${c('前\n@ruby:hash:set:sym')}
+            data_deleteoflist(LIST = @_hash_h_values_, INDEX: data_itemnumoflist(LIST = @_hash_h_keys_, ITEM: ":a")) #"@ruby:hash:set:delete:value"
+            data_deleteoflist(LIST = @_hash_h_keys_, INDEX: data_itemnumoflist(LIST = @_hash_h_keys_, ITEM: ":a")) #"@ruby:hash:set:delete:key"
+            data_addtolist(LIST = @_hash_h_keys_, ITEM: ":a") #"@ruby:hash:set:push:key"`,
+        ruby: `
+            @h = {a: 1}
+            # 前
+            @h[:a] = 2
+        `,
+    },
+    // The first block of `@h[:a] = 2` taken apart from the others in the block editor: it only adds an item.
+    {
+        name: 'the first block of @h[:a] = 2 alone',
+        blocks: `data_addtolist(LIST = @_hash_h_values_, ITEM: "2") ${c('前\n@ruby:hash:set:sym')}`,
+        ruby: `
+            # 前
+            @_hash_h_values_.push(2)
+        `,
+        only: 'toRuby',
+    },
+    {
+        name: 'the first block of @h[:a] = 2 before another block',
+        blocks: `
+            data_addtolist(LIST = @_hash_h_values_, ITEM: "2") #"@ruby:hash:set:sym"
+            motion_movesteps(STEPS: 10)`,
+        ruby: `
+            @_hash_h_values_.push(2)
+            move(10)
+        `,
+        only: 'toRuby',
+    },
+    // The blocks of `@h[:a] = 2` in the projects saved before issue #4930: they still come back.
+    {
+        blocks: `${HASH_H}
             data_deleteoflist(LIST = @_hash_h_values_, INDEX: data_itemnumoflist(LIST = @_hash_h_keys_, ITEM: ":a")) ${c('前\n@ruby:hash:set:sym')}
             data_deleteoflist(LIST = @_hash_h_keys_, INDEX: data_itemnumoflist(LIST = @_hash_h_keys_, ITEM: ":a")) #"@ruby:hash:set:delete:key"
             data_addtolist(LIST = @_hash_h_keys_, ITEM: ":a") #"@ruby:hash:set:push:key"
@@ -372,6 +406,7 @@ defineBlockRubyTable('A comment of the user on a block with markers', [
             # 前
             @h[:a] = 2
         `,
+        only: 'toRuby',
     },
     {
         blocks: `${HASH_H}

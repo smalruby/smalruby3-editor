@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { MobileSideRailComponent } from '../../../src/components/mobile-side-rail/mobile-side-rail.jsx';
+import { GREEN_FLAG_NOT_STARTED } from '../../../src/containers/ruby-tab/constants';
 import {
     BLOCKS_TAB_INDEX,
     COSTUMES_TAB_INDEX,
@@ -13,6 +14,7 @@ import {
 } from '../../../src/reducers/editor-tab.js';
 
 const makeFakeVm = () => ({
+    emit: jest.fn(),
     start: jest.fn(),
     greenFlag: jest.fn(),
     stopAll: jest.fn(),
@@ -212,6 +214,8 @@ describe('MobileSideRail — 日本語タブ', () => {
             expect(props.onSetFullScreen).not.toHaveBeenCalled();
             expect(props.vm.start).not.toHaveBeenCalled();
             expect(props.vm.greenFlag).not.toHaveBeenCalled();
+            // 前の実行の警告を消すため、始まらなかったことを知らせる（#4704）
+            expect(props.vm.emit).toHaveBeenCalledWith(GREEN_FLAG_NOT_STARTED);
             // まちがいを見せるルビー（日本語）タブを出すため、スプライトタブを閉じる
             expect(props.onSpriteTabActiveChange).toHaveBeenCalledWith(false);
         });

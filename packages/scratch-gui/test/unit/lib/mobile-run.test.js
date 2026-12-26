@@ -1,7 +1,7 @@
 /* eslint-env jest */
 import { startMobileRun } from '../../../src/lib/mobile-run.js';
 
-const makeVm = () => ({ start: jest.fn(), greenFlag: jest.fn() });
+const makeVm = () => ({ start: jest.fn(), emit: jest.fn(), greenFlag: jest.fn() });
 
 describe('startMobileRun', () => {
     test('変換の入口が無ければ、すぐに全画面にして動かす', async () => {

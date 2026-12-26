@@ -71,6 +71,8 @@ test/*
 !test/integration/
 !test/load-test/
 !test/load-test/**
+!test/benchmark/
+!test/benchmark/**
 # npm-managed manifests: keep npm's own formatting
 test/load-test/package.json
 test/load-test/package-lock.json
@@ -124,6 +126,7 @@ test/unit/*
 !test/unit/extension_text2speech_proxy.js
 !test/unit/util_cors-proxy-url.js
 !test/unit/extension_smalruby_ruby_each.js
+!test/unit/extension_smalruby_ruby_return_items.js
 !test/unit/extension_smalruby_console.js
 !test/unit/mesh_service_v2_changed_vars.js
 !test/unit/mesh_service_v2_cost.js
@@ -144,6 +147,10 @@ test/unit/*
 !test/unit/scratch3_mesh_v2_rate_limiter_repro.js
 !test/unit/smalruby_migration.js
 !test/unit/smalruby_runtime_checks.js
+!test/unit/smalruby_runtime_checks_snapshot.js
+!test/unit/smalruby_block_click_threads.js
+!test/unit/smalruby_ran_blocks.js
+!test/unit/smalruby_step_run.js
 
 # Level 3: test/unit/extensions/*
 test/unit/extensions/*

@@ -4,11 +4,19 @@
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
 import { EventEmitter } from 'events';
 import { createIntl } from 'react-intl';
-import { GO_TO_LINE_EVENT, WARNING_EVENT } from '../../../../src/components/smalruby-console/smalruby-console.jsx';
+import {
+    CLEAR_EVENT,
+    GO_TO_LINE_EVENT,
+    WARNING_EVENT,
+} from '../../../../src/components/smalruby-console/smalruby-console.jsx';
 import { DNCL_RUNTIME_WARNING_OWNER } from '../../../../src/containers/ruby-tab/constants';
 import { DnclRuntimeWarnings, FLUSH_MS } from '../../../../src/containers/ruby-tab/dncl-runtime-warnings';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import ja from '../../../../src/locales/ja';
+import smalrubyConsoleReducer, {
+    addSmalrubyConsoleWarning,
+    smalrubyConsoleInitialState,
+} from '../../../../src/reducers/smalruby-console';
 
 const PROGRAM = [
     '回数 = 0',
@@ -77,8 +85,9 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
     const converter = { getLineForBlockId: (id) => (id === 'say' ? sayLine : null) };
     const told = [];
     runtime.on(WARNING_EVENT, (warning) => told.push(warning));
-    const violate = (index = 0, blockId = 'letter') =>
+    const violate = (index = 0, blockId = 'letter', stopped = false) =>
         runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            stopped,
             checkId: 'C1',
             message: 'indexOutOfRange',
             opcode: 'operator_letter_of',
@@ -148,6 +157,28 @@ describe('DnclRuntimeWarnings', () => {
         warnings.dispose();
     });
 
+    // The comments (the markers of the conversion) are on the sprite only, not on its clones.
+    test('tells a text index on a clone as C2, as on its sprite', () => {
+        const { converter, ruby, runtime, sourceMap, told, warnings } = setup();
+        const original = runtime.getTargetById('sprite');
+        original.isOriginal = true;
+        const clone = { id: 'clone', isOriginal: false, blocks: original.blocks, comments: {} };
+        clone.sprite = { clones: [original, clone] };
+        runtime.getTargetById = (id) => (id === 'clone' ? clone : original);
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+        runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            opcode: 'operator_add',
+            blockId: 'plus',
+            targetId: 'clone',
+            values: { operation: 'add', left: 'x', right: 1, notNumber: ['left'], result: '1' },
+        });
+        warnings.flush();
+        expect(told).toEqual([expect.objectContaining({ key: 'C2:line:4', line: 4 })]);
+        warnings.dispose();
+    });
+
     test('counts from 1 with the setting of the indexes from 1 (D8)', () => {
         const japanese = `# すべての配列の添字は 1 から始まる。\n${PROGRAM}`;
         const { converter, ruby, sourceMap, told, violate, warnings } = setup({ japanese });
@@ -190,6 +221,15 @@ describe('DnclRuntimeWarnings', () => {
         notRun.warnings.dispose();
     });
 
+    test('keeps the checks a run of the Ruby tab turned on when it watches no run (#2915)', () => {
+        const { runtime, warnings } = setup();
+        RuntimeChecks.of(runtime).enable();
+        warnings.stopChecks();
+        expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+        RuntimeChecks.of(runtime).disable();
+        warnings.dispose();
+    });
+
     test('takes the wavy lines off when cleared and draws them again on the next violation', () => {
         const { converter, monaco, ruby, sourceMap, violate, warnings } = setup();
         warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
@@ -204,6 +244,41 @@ describe('DnclRuntimeWarnings', () => {
         warnings.dispose();
     });
 
+    // A run that does not start (an error, or nothing to run): the warnings of the last run would be
+    // taken for those of this one (Issue #4704).
+    test('forgets the last run: the console is cleared, and a warning still waiting is not told', () => {
+        const { converter, monaco, ruby, runtime, sourceMap, told, violate, warnings } = setup();
+        const clear = jest.fn();
+        runtime.on(CLEAR_EVENT, clear);
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+        violate(0);
+        warnings.forgetRun();
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(lastMarkers(monaco)).toEqual([]);
+        expect(RuntimeChecks.of(runtime).enabled).toBe(false);
+        jest.advanceTimersByTime(FLUSH_MS * 2);
+        expect(told).toEqual([]);
+
+        // The next run that starts tells its own warnings.
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+        violate(0);
+        warnings.flush();
+        expect(told).toHaveLength(1);
+        warnings.dispose();
+    });
+
+    test('forgetting clears the console with no run to forget (the checks of the Ruby tab stay)', () => {
+        const { runtime, warnings } = setup();
+        const clear = jest.fn();
+        runtime.on(CLEAR_EVENT, clear);
+        RuntimeChecks.of(runtime).enable();
+        warnings.forgetRun();
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+        RuntimeChecks.of(runtime).disable();
+        warnings.dispose();
+    });
+
     test('draws the wavy line again on the line of the code when the program is edited while it runs', () => {
         const { converter, editor, monaco, ruby, sourceMap, violate, warnings } = setup();
         warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
@@ -215,6 +290,115 @@ describe('DnclRuntimeWarnings', () => {
         violate(0);
         expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
         warnings.dispose();
+    });
+
+    describe('stopping at a violation (a run started on the Japanese tab, Issue #4432)', () => {
+        test('a run started on the Japanese tab stops at a violation it tells', () => {
+            const { converter, ruby, runtime, sourceMap, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            const stopWhen = RuntimeChecks.of(runtime).stopOnViolation;
+            expect(typeof stopWhen).toBe('function');
+            expect(
+                stopWhen({
+                    checkId: 'C1',
+                    message: 'indexOutOfRange',
+                    opcode: 'operator_letter_of',
+                    blockId: 'letter',
+                    targetId: 'sprite',
+                    values: { kind: 'string', operation: 'read', index: 0, length: 3 },
+                }),
+            ).toBe(true);
+            // A check without words in the Japanese mode does not stop the program without telling why.
+            expect(stopWhen({ checkId: 'C99', message: 'unknown', blockId: 'letter', targetId: 'sprite' })).toBe(
+                false,
+            );
+            warnings.dispose();
+        });
+
+        test('a run started elsewhere (the green flag on the Code tab) goes on', () => {
+            const { converter, ruby, runtime, sourceMap, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
+            warnings.dispose();
+        });
+
+        test('ending the stop mode keeps the warnings told', () => {
+            const { converter, ruby, runtime, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            warnings.endStopMode();
+            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
+            expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+            violate(0);
+            warnings.flush();
+            expect(told).toHaveLength(1);
+            warnings.dispose();
+        });
+
+        test('the warning it stopped at says it stopped there', () => {
+            const { converter, ruby, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            violate(0, 'letter', true);
+            warnings.flush();
+            expect(told[0].text).toBe(
+                '言う内容[-1]: 添字 -1 は範囲の外です。言う内容 は 3 文字なので、添字は 0 から 2 までです。ここで止めました。',
+            );
+            expect(told[0].stopped).toBe(true);
+            warnings.dispose();
+        });
+
+        test('the violations after the stop mode ended are told on a row that says it goes on (#4711)', () => {
+            const { converter, monaco, ruby, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            violate(0, 'letter', true);
+            warnings.flush();
+            // The user moves to the Code tab and presses the same block twice.
+            warnings.endStopMode();
+            violate(0);
+            warnings.flush();
+            violate(0);
+            warnings.flush();
+
+            const rows = told.reduce(
+                (state, warning) => smalrubyConsoleReducer(state, addSmalrubyConsoleWarning(warning)),
+                smalrubyConsoleInitialState,
+            ).lines;
+            expect(rows).toEqual([
+                expect.objectContaining({
+                    text: expect.stringMatching(/ここで止めました。$/),
+                    label: '(04)',
+                    count: 1,
+                }),
+                expect.objectContaining({
+                    text: expect.stringMatching(/空の文字として続けます。$/),
+                    label: '(04)',
+                    count: 2,
+                }),
+            ]);
+            expect(told.map(({ stopped }) => Boolean(stopped))).toEqual([true, false, false]);
+            // One wavy line on the line, still saying it stopped there.
+            expect(lastMarkers(monaco)).toEqual([
+                expect.objectContaining({
+                    startLineNumber: 4,
+                    message: expect.stringMatching(/ここで止めました。$/),
+                }),
+            ]);
+            warnings.dispose();
+        });
+
+        test('tells the stop and a violation going on before the flush apart (#4711)', () => {
+            const { converter, ruby, sourceMap, told, violate, warnings } = setup();
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOnViolation: true });
+            violate(0, 'letter', true);
+            warnings.endStopMode();
+            violate(0);
+            warnings.flush();
+            expect(told.map(({ stopped, count }) => [Boolean(stopped), count])).toEqual([
+                [true, 1],
+                [false, 1],
+            ]);
+            warnings.dispose();
+        });
     });
 
     test('moves the editor to the line pressed in the console', () => {

@@ -60,6 +60,8 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 |------------|------|------|
 | `ruby-toolbar` | div | ツールバー全体（レッスンのヒントが指す場所 `ruby-toolbar`） |
 | `ruby-toolbar-execute` | button | 実行/停止ボタン |
+| `ruby-toolbar-step` | button | 「⤼ 1 行ずつ」（実行の右。ルビータブのみ。何も動いていなければカーソルの行のスクリプトを始めて最初の行で止める） |
+| `ruby-toolbar-continue` | button | 「⏵ つづける」（「1 行ずつ」で止まっているあいだだけ出る） |
 | `ruby-toolbar-undo` | button | 元に戻す |
 | `ruby-toolbar-redo` | button | やり直す |
 | `ruby-toolbar-search` | button | 検索 |

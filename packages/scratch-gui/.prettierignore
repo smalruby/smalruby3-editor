@@ -209,6 +209,10 @@ src/components/*
 !src/components/ruby-script-preview/**
 !src/components/command-list/
 !src/components/command-list/**
+!src/components/ruby-runtime-warnings/
+!src/components/ruby-runtime-warnings/**
+!src/components/runtime-warning-badge/
+!src/components/runtime-warning-badge/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
 !src/components/toggle-switch/
@@ -273,6 +277,7 @@ src/containers/*
 !src/containers/ruby-tab/**
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
+!src/containers/stage-runtime-warning-badges.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
 !src/containers/dncl-project-mode-sync.jsx
@@ -367,7 +372,15 @@ src/lib/*
 !src/lib/lessons/**
 !src/lib/lesson-dynamic-categories.js
 !src/lib/ruby-markers.js
+!src/lib/ruby-runtime-warning-details.js
+!src/lib/ruby-runtime-warning-badges.js
+!src/lib/ruby-runtime-warning-lines.js
+!src/lib/ruby-runtime-warning-symbols.js
+!src/lib/ruby-runtime-warnings.js
+!src/lib/ruby-unassigned-variables.js
+!src/lib/runtime-warnings.js
 !src/lib/ruby-method-name.js
+!src/lib/argument-copy-name.js
 !src/lib/dncl/**
 !src/lib/ruby-to-blocks-converter/
 !src/lib/ruby-to-blocks-converter/**
@@ -605,6 +618,7 @@ src/reducers/*
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
 !src/reducers/ruby-code.js
+!src/reducers/ruby-runtime-warning-badges.js
 !src/reducers/save-target.js
 !src/reducers/smalrubot-firmware.js
 !src/reducers/smalruby-console.js
@@ -667,6 +681,10 @@ test/integration/*
 !test/integration/ruby-tab-furigana-zoom.test.js
 !test/integration/ruby-tab-ipad-keyboard.test.js
 !test/integration/ruby-tab-monitor-sync.test.js
+!test/integration/ruby-tab-run-tab-switch.test.js
+!test/integration/ruby-tab-runtime-warnings.test.js
+!test/integration/ruby-tab-runtime-warnings-mobile.test.js
+!test/integration/ruby-tab-step-run.test.js
 !test/integration/ruby-tab.test.js
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
@@ -734,6 +752,7 @@ test/unit/components/*
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
+!test/unit/components/runtime-warning-badge.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
@@ -874,6 +893,8 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-rules-fit.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
+!test/unit/components/ruby-toolbar-step.test.jsx
+!test/unit/components/ruby-toolbar-no-stop-switch.test.jsx
 !test/unit/components/ruby-toolbar-sprite-selector-fit.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
@@ -893,6 +914,7 @@ test/unit/containers/*
 !test/unit/containers/smalrubot-firmware-modal.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
+!test/unit/containers/stage-runtime-warning-badges.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
@@ -1014,6 +1036,14 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/url-query.test.js
 !test/unit/lib/feedback-form.test.js
 !test/unit/lib/smalruby-console.test.js
+!test/unit/lib/ruby-runtime-warning-details.test.js
+!test/unit/lib/ruby-runtime-warning-badges.test.js
+!test/unit/lib/ruby-runtime-warning-lines.test.js
+!test/unit/lib/ruby-runtime-warning-symbol-values.test.js
+!test/unit/lib/ruby-runtime-warnings.test.js
+!test/unit/lib/ruby-runtime-warnings-hash.test.js
+!test/unit/lib/ruby-unassigned-variables.test.js
+!test/unit/components/ruby-runtime-warnings.test.jsx
 !test/unit/lib/image-viewer-math.test.js
 !test/unit/lib/auto-correct.test.js
 !test/unit/lib/backpack-api.test.js
@@ -1185,6 +1215,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/studuino-mode-check.test.js
 !test/unit/lib/studuino-compile.test.js
 !test/unit/lib/studuino-wording.test.js
+!test/unit/lib/runtime-warning-docs.test.js
 !test/unit/lib/studuino-write-steps.test.js
 !test/unit/lib/smalruby-original-sprites.test.js
 !test/unit/lib/setup-prism.js
@@ -1202,6 +1233,7 @@ test/unit/lib/lessons/published-courses.json
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
 !test/unit/reducers/bug-report-reducer.test.js
+!test/unit/reducers/ruby-runtime-warning-badges-reducer.test.js
 !test/unit/reducers/textbook-layout-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js
 !test/unit/reducers/smalruby-console-reducer.test.js

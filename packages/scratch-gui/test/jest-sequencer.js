@@ -34,6 +34,10 @@ const SLOW_TESTS = {
     // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
     'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Estimated from runs on a development machine.
+    'test/unit/containers/ruby-tab/runtime-stop-block-click-vm.test.js': 6,
+    'test/unit/containers/ruby-tab/runtime-stop-hash-key-vm.test.js': 6,
+    'test/unit/lib/ruby-roundtrip/symbol-comparison-vm.test.js': 12,
     'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
     'test/unit/lib/dncl/dncl-python-table.test.js': 6,
@@ -46,13 +50,17 @@ const SLOW_TESTS = {
     'test/integration/sounds.test.js': 92,
     'test/integration/costumes.test.js': 86,
     'test/integration/dncl-code-tab-script-order.test.js': 81,
-    'test/integration/dncl-mode-validation.test.js': 80,
+    // Estimated: 95 s before the 5 cases of #4704, which open the page and run the program (about 5 s each).
+    'test/integration/dncl-mode-validation.test.js': 120,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,
     'test/integration/dncl-leave-untouched.test.js': 45,
+    // Estimated from runs on a development machine: the two of the runtime warnings.
+    'test/integration/ruby-tab-runtime-warnings.test.js': 45,
+    'test/integration/ruby-tab-runtime-warnings-mobile.test.js': 30,
     'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,

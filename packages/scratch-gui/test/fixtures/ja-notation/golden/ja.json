@@ -389,8 +389,18 @@
         "row": 4,
         "column": 0,
         "type": "error",
-        "text": "\"a\" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = a).",
-        "source": null
+        "text": "\"a\" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. z = a).",
+        "source": null,
+        "detail": {
+          "kind": "argumentChange",
+          "name": "a",
+          "list": false,
+          "listNames": [],
+          "parameters": [
+            "a",
+            "b"
+          ]
+        }
       }
     ]
   },

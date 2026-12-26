@@ -6,6 +6,12 @@ const MARKER_PREFIX = '@ruby:';
 const COMMENT_POSITION_PREFIX = '@ruby:comment_position:';
 
 /**
+ * The marker that the text "Infinity" in an input is a number (`@ruby`:number:VALUE of `@q = 1e400`,
+ * issue #4718). It is about the text in the input, not about how the block itself is written.
+ */
+const NUMBER_MARKER_PREFIX = '@ruby:number:';
+
+/**
  * The markers whose value is text of the user's program and runs to the end of the line: the source
  * of the subject of `case`, the name of a symbol, the name of a module. A `,` or a space before
  * `@ruby`: inside it is part of the value (a subject such as the string "a `@ruby`:b"), not the start
@@ -153,7 +159,8 @@ const registerRubyMarkers = (Generator) => {
     /**
      * The markers of a block that tell how it is written in Ruby. The comment position markers are
      * left out: they are about the comment of the user (read by `scrub_`), and leaving them out
-     * keeps "the block has only this marker" true when the user adds a comment.
+     * keeps "the block has only this marker" true when the user adds a comment. So are the marks of a
+     * number in an input (read by `isInfinityNumber`).
      * @param {?object} block - The block.
      * @returns {Array<string>} The markers.
      */
@@ -161,7 +168,25 @@ const registerRubyMarkers = (Generator) => {
         if (!block) {
             return [];
         }
-        return rubyMarkersOf(this.getCommentText(block)).filter((marker) => !isCommentPositionMarker(marker));
+        return rubyMarkersOf(this.getCommentText(block)).filter(
+            (marker) => !isCommentPositionMarker(marker) && !marker.startsWith(NUMBER_MARKER_PREFIX),
+        );
+    };
+
+    /**
+     * Whether the text "Infinity" of a text block was a number in Ruby (`@q = 1e400`), not a string: the
+     * block it is put in has the marker of the input (issue #4718).
+     * @param {object} block - The text block.
+     * @returns {boolean} True if it was a number.
+     */
+    Generator.isInfinityNumber = function (block) {
+        const parent = block.parent && this.getBlock(block.parent);
+        if (!parent) return false;
+        return rubyMarkersOf(this.getCommentText(parent)).some((marker) => {
+            if (!marker.startsWith(NUMBER_MARKER_PREFIX)) return false;
+            const input = parent.inputs[marker.slice(NUMBER_MARKER_PREFIX.length)];
+            return Boolean(input) && input.block === block.id;
+        });
     };
 
     /**
@@ -209,6 +234,7 @@ const registerRubyMarkers = (Generator) => {
 };
 
 export {
+    NUMBER_MARKER_PREFIX,
     isRubyV2Comment,
     rubyMarkersOf,
     rubyMarkerValueOf,

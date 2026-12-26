@@ -55,7 +55,6 @@ jest.mock('../../../src/containers/ruby-tab/quick-fix-provider', () => ({
 jest.mock('../../../src/containers/ruby-tab/debug-globals', () => jest.fn());
 jest.mock('../../../src/containers/ruby-tab/execution-highlighter', () => ({
     clearDecoration: jest.fn(),
-    highlightLine: jest.fn(),
     highlightLineRange: jest.fn(),
     findExecutableLine: jest.fn(),
 }));

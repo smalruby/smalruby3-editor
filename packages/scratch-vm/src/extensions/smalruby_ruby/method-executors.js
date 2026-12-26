@@ -85,8 +85,8 @@ const executeStringMethod = (args, util, setReturnValue) => {
                     separator === ' ' ? string.trim().split(/\s+/) : string === '' ? [] : string.split(separator);
                 while (items.length > 0 && items[items.length - 1] === '') items.pop();
                 result = items.join(' ');
-                if (util.thread) util.thread._smalrubyReturnItems = { value: result, items };
-                break;
+                setReturnValue(util, result, items);
+                return;
             }
             default:
                 result = string;
@@ -102,8 +102,10 @@ const executeStringMethod = (args, util, setReturnValue) => {
  * single character, so reconstructing the items from `args.RECEIVER`
  * (e.g. `"31415926"`) is lossy. Walk the block tree instead: when the
  * RECEIVER input is wired to a `data_listcontents` block, look up the
- * list directly and return a copy of `list.value`. Falls back to the
- * space-split heuristic for non-list receivers (e.g. literal strings).
+ * list directly and return a copy of `list.value`. The return value of
+ * `keys` / `values` is such a text too: its items are kept beside it (issue #4931), and so are those of
+ * `split`, whose items can have a space (issue #4461).
+ * Falls back to the space-split heuristic for other receivers (e.g. literal strings).
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility (provides target / thread).
  * @returns {Array<string>} The items array.
@@ -118,15 +120,12 @@ const resolveListReceiverItems = (args, util) => {
             const inputBlockId = block.inputs.RECEIVER.block;
             if (inputBlockId) {
                 const inputBlock = blocks.getBlock(inputBlockId);
-                // The return value of `split` (issue #4461): the items it kept on the thread.
-                const kept = util.thread._smalrubyReturnItems;
                 if (
                     inputBlock &&
                     inputBlock.opcode === 'smalrubyRuby_returnValue' &&
-                    kept &&
-                    kept.value === String((args && args.RECEIVER) || '')
+                    Array.isArray(util.thread._smalrubyReturnItems)
                 ) {
-                    return kept.items.slice();
+                    return util.thread._smalrubyReturnItems.slice();
                 }
                 if (
                     inputBlock &&
@@ -266,8 +265,8 @@ const executeHashMethod = (args, util, setReturnValue) => {
         case 'keys':
         case 'values':
             // Receiver is list contents from the keys/values sub-list
-            result = string;
-            break;
+            setReturnValue(util, string, resolveListReceiverItems(args, util));
+            return;
         case 'empty?':
             result = string === '';
             break;

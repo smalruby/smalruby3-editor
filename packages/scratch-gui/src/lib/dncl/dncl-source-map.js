@@ -152,14 +152,23 @@ class DnclSourceMap {
      *
      * Ruby columns have no DNCL counterpart, so each error is set to cover the
      * whole DNCL line (`column: 0`, `source: null`), and the Ruby the words
-     * quote is replaced by the Japanese line.
+     * quote is replaced by the Japanese line. The lines of the `detail` of an error
+     * (`listLine` / `variableLine`) become the Japanese lines too (issue #4705).
      * @param {Array<object>} errors - Errors with a 0-based Ruby `row`.
      * @returns {Array<object>} Copies of the errors with a 0-based DNCL `row`.
      */
     rubyErrorsToDncl(errors) {
         return errors.map((err) => {
             const row = this.rubyLineToDnclLine(err.row + 1) - 1;
-            return { ...err, row, column: 0, source: null, text: this._quoteJapanese(err, row) };
+            const moved = { ...err, row, column: 0, source: null, text: this._quoteJapanese(err, row) };
+            if (err.detail) {
+                const detail = { ...err.detail };
+                ['listLine', 'variableLine'].forEach((key) => {
+                    if (typeof detail[key] === 'number') detail[key] = this.rubyLineToDnclLine(detail[key]);
+                });
+                moved.detail = detail;
+            }
+            return moved;
         });
     }
 }

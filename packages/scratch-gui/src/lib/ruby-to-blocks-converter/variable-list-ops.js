@@ -4,6 +4,7 @@ import {
     hashListsOfReceiver,
     isKnownListReceiver,
     isKnownStringReceiver,
+    rejectHashReceiver,
     rejectHashValueThatIsNotABlock,
     setListField,
 } from './variable-hash-ops';
@@ -134,6 +135,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'push', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
 
         const { block: listBlock, converted } = convertToListBlock(converter, messages, receiver);
@@ -141,12 +143,13 @@ export const registerListOperations = function (
         if (!recv) return null;
 
         const block = converter._changeBlock(recv, 'data_addtolist', 'statement');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
         return block;
     });
 
     converter.registerOnSend('variable', '<<', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
 
         // convertToListBlock will throw error in v1 if receiver is data_variable
@@ -155,12 +158,13 @@ export const registerListOperations = function (
         if (!recv) return null;
 
         const block = converter._changeBlock(recv, 'data_addtolist', 'statement');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
         return block;
     });
 
     converter.registerOnSend('variable', 'delete_at', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
 
         const { block: listBlock, converted } = convertToListBlock(converter, messages, receiver);
@@ -208,6 +212,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'clear', 0, (params) => {
         const { receiver } = params;
+        rejectHashReceiver(converter, receiver);
 
         const { block: listBlock, converted } = convertToListBlock(converter, messages, receiver);
         const recv = converted ? listBlock : receiver;
@@ -218,6 +223,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'insert', 2, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
         if (!converter._isStringOrBlock(args[1]) && !converter._isNumberOrBlock(args[1])) return null;
 
@@ -228,7 +234,7 @@ export const registerListOperations = function (
 
         const block = converter._changeBlock(recv, 'data_insertatlist', 'statement');
         converter._addNumberInput(block, 'INDEX', 'math_integer', index, 1);
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[1]) ? args[1].toString() : args[1], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[1]), 'thing');
         return block;
     });
 
@@ -253,6 +259,8 @@ export const registerListOperations = function (
             return convertHashSet(converter, receiver, args[0], args[1]);
         }
 
+        // `@h[@k] = 1` set an item of an empty list named after the hash (issue #4800)
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
         if (!converter._isStringOrBlock(args[1]) && !converter._isNumberOrBlock(args[1])) return null;
 
@@ -263,7 +271,7 @@ export const registerListOperations = function (
 
         const block = converter._changeBlock(recv, 'data_replaceitemoflist', 'statement');
         converter._addNumberInput(block, 'INDEX', 'math_integer', index, 1);
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[1]) ? args[1].toString() : args[1], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[1]), 'thing');
         return block;
     });
 
@@ -281,6 +289,7 @@ export const registerListOperations = function (
             return convertHashGet(converter, receiver, args[0]);
         }
 
+        rejectHashReceiver(converter, receiver);
         if (!converter._isNumberOrBlock(args[0])) return null;
         if (isKnownStringReceiver(converter, receiver)) return null;
 
@@ -303,6 +312,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'index', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
         // String#index too, but Scratch has no block for where a text is in a string. A name used
         // only as a string is not a list, so say that instead of "used as a list" (issue #1629).
@@ -318,7 +328,7 @@ export const registerListOperations = function (
         if (!recv) return null;
 
         const block = converter._changeBlock(recv, 'data_itemnumoflist', 'value');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
 
         // Wrap in operator_subtract(result, 1) for 0-indexed return value
         if (converted) {
@@ -425,6 +435,7 @@ export const registerListOperations = function (
 
     converter.registerOnSend('variable', 'include?', 1, (params) => {
         const { receiver, args } = params;
+        rejectHashReceiver(converter, receiver);
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
         if (isKnownStringReceiver(converter, receiver)) return null;
 
@@ -436,7 +447,7 @@ export const registerListOperations = function (
         }
 
         const block = converter._changeBlock(recv, 'data_listcontainsitem', 'value_boolean');
-        converter._addTextInput(block, 'ITEM', converter._isNumber(args[0]) ? args[0].toString() : args[0], 'thing');
+        converter._addTextInput(block, 'ITEM', converter._numberToText(args[0]), 'thing');
         return block;
     });
 

@@ -1,3 +1,5 @@
+import { GREEN_FLAG_NOT_STARTED } from '../containers/ruby-tab/constants';
+
 /**
  * Run the project as the green flag of the PC does: turn the changed Ruby (or Japanese) program into blocks
  * first, apply them, then start the VM and press the green flag. Used by the buttons that run the project
@@ -23,7 +25,11 @@ const runGreenFlagWithChangedCode = async ({
 }) => {
     if (targetCodeToBlocks) {
         const converter = await targetCodeToBlocks(intl);
-        if (!converter.result) return false;
+        if (!converter.result) {
+            // The warnings of the last run are not of this one, as for the green flag of the PC (Issue #4704).
+            vm.emit(GREEN_FLAG_NOT_STARTED);
+            return false;
+        }
         try {
             await converter.apply();
         } catch (error) {
