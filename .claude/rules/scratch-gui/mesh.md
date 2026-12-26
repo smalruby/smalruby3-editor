@@ -139,6 +139,7 @@ mesh のリグレッション確認には `tools/playwright-verify/` の **ス�
 | スクリプト | 検証対象 |
 |-----------|---------|
 | `verify-mesh-v2-boost.mjs` | **下の Step 3・4 とメッシュブースト**。1 つの画面に 2 人分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ブランチのプレビューの URL を `BASE_URL` に渡す） |
+| `verify-mesh-boost-screen.mjs` | **メッシュブーストの画面**（全画面のロケット）。サーバーには送らない（30 秒ほど） |
 | `mesh-v2-classroom-binding.mjs` | **mesh v2 ↔ クラス管理ドメイン連動の本命リグレッション**。teacher/student 2 タブで参加コード→ `state.scratchGui.meshV2.domain` 一致、接続モーダル入力欄 disabled、解除時の復元 |
 
 実行（dev server 起動 + `.env` の `DEV_BYPASS_TOKEN`/mesh/classroom エンドポイントが前提）:

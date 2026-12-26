@@ -11,6 +11,9 @@ import Controls from '../../containers/controls.jsx';
 import MeshStatusButton from '../mesh-status-button/mesh-status-button.jsx';
 import meshStatusButtonStyles from '../mesh-status-button/mesh-status-button.css';
 // === Smalruby: End of mesh status button ===
+// === Smalruby: Start of mesh boost indicator ===
+import MeshBoostIndicator from '../mesh-boost-indicator/mesh-boost-indicator.jsx';
+// === Smalruby: End of mesh boost indicator ===
 // === Smalruby: Start of console button ===
 import SmalrubyConsoleButton from '../smalruby-console/smalruby-console-button.jsx';
 // === Smalruby: End of console button ===
@@ -263,6 +266,9 @@ const StageHeaderComponent = function (props) {
                     {/* === Smalruby: Start of mesh status button === */}
                     <div className={meshStatusButtonStyles.controlsGroup}>
                         <Controls vm={vm} />
+                        {/* === Smalruby: Start of mesh boost indicator === */}
+                        <MeshBoostIndicator vm={vm} />
+                        {/* === Smalruby: End of mesh boost indicator === */}
                         {/* === Smalruby: Start of studuino write button === */}
                         <StuduinoWriteButton />
                         {/* === Smalruby: End of studuino write button === */}

@@ -1,0 +1,63 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 緑の旗・停止の次に置くロケット（docs/design-system/code-tab.md「メッシュブーストのロケット」）。
+   ブースト中は押せない表示なので丸い札、休み中は押せるので枠のあるボタンにして、形で見分ける。 */
+.rocket {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    box-sizing: border-box;
+    height: 2.25rem;
+    margin: 0 0 0 $space-small;
+    padding: 0 9px 0 5px;
+    border: none;
+    font-family: inherit;
+    font-size: 1.125rem;
+    font-weight: $font-weight-bold;
+    line-height: 1;
+    white-space: nowrap;
+    user-select: none;
+}
+
+[dir='rtl'] .rocket {
+    margin: 0 $space-small 0 0;
+    padding: 0 5px 0 9px;
+}
+
+.boosting {
+    border-radius: 1.125rem;
+    background-color: $color-boost-background;
+    color: $color-boost-text;
+}
+
+.resting {
+    border: 1px solid $color-text-muted;
+    border-radius: 6px;
+    background-color: $color-surface;
+    color: $color-text;
+    cursor: pointer;
+}
+
+.resting:hover {
+    background-color: $color-boost-hover;
+}
+
+.resting:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+.icon {
+    display: block;
+    width: 26px;
+    height: 26px;
+}
+
+.unit {
+    font-size: $font-size-small;
+}
+
+.zzz {
+    font-size: $font-size-medium;
+}

@@ -233,7 +233,7 @@ WebSocket を使えない学校の通信では、2 秒に 1 回、前に読ん�
 
 ### メッシュブーストモード
 
-発表などの場面で、グループの全員の送りを 3 分だけ約 5 倍にする。ここに書くのは VM の決まり（`boost.js`）。画面は VM の状態を読んで出す。
+発表などの場面で、グループの全員の送りを 3 分だけ約 5 倍にする。速さと状態は VM（`boost.js`）が決め、画面はその状態を読んで出す。
 
 | 通信 | ふだん | ブースト中 |
 |---|---|---|
@@ -244,6 +244,23 @@ WebSocket を使えない学校の通信では、2 秒に 1 回、前に読ん�
 ブーストに入ったことが無いグループでは、動きと通信の回数はブーストの無いときと同じ。
 
 **状態**: まだ（`idle`）→ ブースト中（`boosting`）→ 休み中（`resting`）。3 分で必ず休みに入る。休みのあいだは自動では入らず、だれかが絵を押したときだけ、また 3 分速くなる。グループを抜けると「まだ」に戻る。
+
+**画面**: ステージが**全画面のときだけ**、緑の旗・停止ボタンの次にロケットを出す。ふだんの画面は変わらない。
+
+| 状態 | 出るもの |
+|---|---|
+| まだ | 何も出さない |
+| ブースト中 | ロケットと残りのおおよその分。3分 = 残り 2:59〜2:00、2分 = 1:59〜1:00、1分 = 0:59〜0:00。押せない |
+| 休み中 | 眠っているロケット。押すと、グループの全員がまた 3 分速くなる |
+
+![ブースト中](screenshots/0208-boost-boosting-1280x800.png)
+
+![休み中](screenshots/0209-boost-resting-1280x800.png)
+
+- 出すのは、生徒として課題に入っていて、メッシュにつながっているときだけ。速くなるのはグループの全員だが、ロケットが出るのは全画面にしている人の画面だけ。
+- 始まった・終わったときに、アラートやモーダルは出さない。
+- スマホの画面（MobileGui）では出さない。スマホは再生するといつも全画面になるので、VM にも「全画面ではない」と知らせる（動かすたびに自動で入らないように）。スマホの人も、グループのだれかが始めたブーストでは速くなる。
+- キーボードで押したときは、ボタンが表示に変わって消えるので、フォーカスを全画面をやめるボタンへ移す。
 
 **自動で入る条件**（全部を満たしたとき。「まだ」からの 1 回だけ）:
 
@@ -280,7 +297,9 @@ WebSocket を使えない学校の通信では、2 秒に 1 回、前に読ん�
 | `resumeBoost()` | 休み中に絵を押したとき。始まれば `true`（課題に入っていない・休み中でないときは `false`） |
 | runtime のイベント `MESH_V2_BOOST_CHANGED` | 状態が変わったとき。引数は `getBoostStatus()` と同じ |
 
-end-to-end 動作確認: [`tools/playwright-verify/verify-mesh-v2-boost.mjs`](../../tools/playwright-verify/README.md)。
+**data-testid**: `mesh-boost-boosting`（ブースト中のロケット。押せない）・`mesh-boost-resting`（休み中のロケットのボタン）。
+
+end-to-end 動作確認: [`verify-mesh-v2-boost.mjs`](../../tools/playwright-verify/README.md)（サーバーを通した送りと合図）・[`verify-mesh-boost-screen.mjs`](../../tools/playwright-verify/README.md)（全画面のロケット。サーバーには送らない）。
 
 ### ひとりで使える練習相手
 
@@ -356,6 +375,7 @@ end-to-end 動作確認: [`tools/playwright-verify/verify-mesh-v2-boost.mjs`](..
 - **出席番号でつながるの決まりとデータ**: `packages/scratch-gui/src/lib/mesh-v2-seat-connect.js`（純粋関数）、`packages/scratch-gui/src/lib/mesh-v2-seat-snapshot.js`（照会と一覧の読み直し）
 - **状態管理**: `packages/scratch-gui/src/reducers/mesh-v2.js`
 - **状態と履歴のウィンドウ**: `packages/scratch-gui/src/components/mesh-status-popup/`、`packages/scratch-gui/src/containers/mesh-status-popup.jsx`、`packages/scratch-gui/src/components/mesh-status-button/`、`packages/scratch-gui/src/components/connection-modal/mesh-v2-open-status-button.jsx`、`packages/scratch-gui/src/lib/mesh-v2-status.js`、`packages/scratch-gui/src/lib/use-mesh-v2-presence.js`
+- **メッシュブーストの画面**: `packages/scratch-gui/src/components/mesh-boost-indicator/`（ロケット）、`packages/scratch-gui/src/lib/use-mesh-boost-status.js`（VM の状態を読む）、`packages/scratch-gui/src/lib/mesh-boost-screen.js`（出す条件と残りの分の決まり）、`packages/scratch-gui/src/containers/mesh-boost-context.jsx`（課題・全画面を VM に知らせる）
 - **ひとりで使える練習相手**: `packages/scratch-gui/src/lib/mesh-practice/`（`partner.js` / `loopback.js` / `storage.js` / `use-mesh-practice-partner.js`）、`packages/scratch-gui/src/components/mesh-practice-partner/`
 - **Ruby 連携**:
   - `packages/scratch-gui/src/lib/ruby-generator/mesh_v2.js` — Ruby コード → mesh ブロック変換
