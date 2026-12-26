@@ -42,8 +42,24 @@
     min-width: 0;
 }
 
+/* 札が最大の幅（36rem）より狭くなるスマホ（サイドレール 56px と左右の余白 1rem ずつを引いた幅）: 中身の幅で分けると、先に描いた左の絵が縮まずに右が切れる。半分ずつに決めて、
+   どちらも縮めて描く */
+@media (max-width: 663px) {
+    .blocks {
+        gap: 0.25rem;
+    }
+
+    .script {
+        display: flex;
+        flex: 1 1 0;
+        justify-content: center;
+    }
+}
+
 .next {
     flex-shrink: 0;
+    /* 狭い札で結果の文の下に折り返したときも右に置く */
+    margin-left: auto;
     min-height: 36px;
     padding: 4px 16px;
     border: 2px solid var(--accent);

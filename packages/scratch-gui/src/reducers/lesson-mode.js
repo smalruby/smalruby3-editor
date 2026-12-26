@@ -14,6 +14,7 @@ import {
     saveProgress,
 } from '../lib/lessons/lesson-progress';
 import { ROLE_SOURCES } from '../lib/lessons/lesson-role';
+import { isRubyLineQuestion } from '../lib/lessons/part-quiz';
 import { isReadDiagram } from '../lib/lessons/read-diagram';
 import {
     emptyReadiness,
@@ -696,6 +697,19 @@ const getCurrentChallenge = (state) => {
 };
 
 /**
+ * ルビータブの行を聞く問い（「何行目でしょう？」）に、まだ答えているところか。このあいだ、プログラムを覆うものをしまう:
+ * エディタに重なる命令一覧（スマホ・縦に持ったタブレット。#4949）と、スマホのスプライトの一覧（#4944）。
+ * @param {object} state - Redux の state。
+ * @returns {boolean} 答えているところなら true。全部答えたあと・レッスンの外は false。
+ */
+const isAskingRubyLine = (state) => {
+    const { lessonMode } = state.scratchGui;
+    const found = lessonMode && lessonMode.challengeId ? findChallenge(lessonMode.challengeId) : null;
+    const quiz = found ? found.challenge.partQuiz : null;
+    return Boolean(quiz) && isRubyLineQuestion(quiz.questions[lessonMode.partQuizSolved || 0]);
+};
+
+/**
  * いまのチャレンジの役（#2061）。役の無いチャレンジ・レッスンモードでないときは null。
  * @param {object} state - Redux の state。
  * @returns {?{role: string, source: string}} 役と、どう決めたか。
@@ -790,6 +804,7 @@ export {
     setLibraryAssignmentOnly,
     isLessonMode,
     getCurrentChallenge,
+    isAskingRubyLine,
     getCurrentRole,
     setLessonRole,
     getLessonAllowedBlocks,

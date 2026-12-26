@@ -114,6 +114,20 @@ describe('findHintTargetRect', () => {
         expect(findHintTargetRect(HINT_TARGETS.COSTUMES_TAB, document)).toEqual(rect(0, 100, 48, 148));
     });
 
+    test('on SP the sprite list is the side rail button, and the balloon sits beside it with a tail (#4936)', () => {
+        addEl('x', rect(4, 318, 51, 359), { 'data-testid': 'mobile-side-rail-sprite' });
+        const target = findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document);
+        expect(target).toEqual(rect(4, 318, 51, 359));
+        const placed = computeHintPlacement({
+            target,
+            balloon: { width: 256, height: 180, header: 38 },
+            viewport: { left: 56, top: 40, width: 375, height: 667 },
+            sides: preferredSides(HINT_TARGETS.SPRITE_LIST),
+        });
+        expect(placed.side).toBe(HINT_SIDES.RIGHT);
+        expect(placed.top + placed.arrow.y).toBe((318 + 359) / 2);
+    });
+
     test('desktop tabs are picked by their order in the tab list', () => {
         const list = document.createElement('ul');
         [rect(0, 0, 100, 40), rect(100, 0, 200, 40), rect(200, 0, 300, 40)].forEach((r) => {
@@ -930,6 +944,40 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         delete window.monaco;
         expect(scrollRubyEditorBy(document, 30)).toBe(false);
         expect(revealRubyLine(document, 1)).toBe(false);
+    });
+
+    test('shows a line in the free part of the editor when the middle is under the question panel (#4944)', () => {
+        // エディタは 120〜560。20px の行。真ん中は 340。行の高さぶんだけ上下にずれる
+        let scrollTop = 0;
+        const editor = {
+            getDomNode: () => document.getElementById('monaco'),
+            getModel: () => ({ getLineCount: () => 40 }),
+            getScrolledVisiblePosition: ({ lineNumber }) => ({
+                top: (lineNumber - 1) * 20 - scrollTop,
+                left: 60,
+                height: 20,
+            }),
+            getScrollTop: () => scrollTop,
+            setScrollTop: (value) => {
+                scrollTop = value;
+            },
+            revealLineInCenter: (line) => {
+                scrollTop = Math.max(0, (line - 1) * 20 - 210);
+            },
+        };
+        window.monaco = { editor: { getEditors: () => [editor] } };
+        // 札が 240 から下を覆う: 見えているのは 120〜240。その真ん中（170〜190）に出す
+        expect(revealRubyLine(document, 20, { left: 100, top: 240, right: 500, bottom: 550 })).toBe(true);
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 170, 900, 190));
+        // 札が 440 から上を覆う: 見えているのは 440〜560
+        revealRubyLine(document, 20, { left: 100, top: 130, right: 500, bottom: 440 });
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 490, 900, 510));
+        // 真ん中が札に隠れなければ、真ん中のまま（PC の右の列の札・下の低い札）
+        revealRubyLine(document, 20, { left: 920, top: 240, right: 1200, bottom: 550 });
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 330, 900, 350));
+        revealRubyLine(document, 20, { left: 100, top: 480, right: 500, bottom: 550 });
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 330, 900, 350));
+        delete window.monaco;
     });
 
     test('a line cut at the edge of the editor is answered by its visible part, but is not lit (#3046)', () => {

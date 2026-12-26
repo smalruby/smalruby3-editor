@@ -6,12 +6,19 @@
 // partQuizSolved）に持ち、goal の `partQuiz` が「できた」を決める。document.body への portal で出す。
 // Ruby のコースの「読む」段（#3046）では、同じ形で「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
 // クリックして答える（行の当たり判定は hint-targets.js の findRubyLineAtPoint）。受け皿がホイールを受けるので、その分を
-// エディタのスクロールに渡す（下のほうの行・問いの札に隠れた行も見られるように）。
+// エディタのスクロールに渡す（下のほうの行・問いの札に隠れた行も見られるように）。指でも同じく動かせるように、
+// 行を聞く問いの指のタッチは、はなしたときに答え合わせし、動かしたらスクロールにする（#4944）。
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
-import { HINT_TARGETS, findHintTargetRect, scrollRubyEditorBy } from '../../lib/lessons/hint-targets';
+import {
+    HINT_TARGETS,
+    findHintTargetRect,
+    findRubyLineRowRect,
+    hintViewport,
+    scrollRubyEditorBy,
+} from '../../lib/lessons/hint-targets';
 import {
     PART_QUIZ_REVEAL_MS,
     isPartQuizAnswer,
@@ -130,10 +137,24 @@ const partNameMessages = defineMessages({
     },
 });
 
+// SP のサイドレールは受け皿より上の層にあるので、レールの中のクリックは document で先に受ける。☰（メニュー）は、
+// PC のメニューバーと同じくクイズのあいだも押せるようにする
+const RAIL_SELECTOR = '[data-testid="mobile-side-rail"]';
+const RAIL_MENU_SELECTOR = '[data-testid="mobile-side-rail-menu"]';
+const isOnRail = (target) =>
+    Boolean(target && target.closest && target.closest(RAIL_SELECTOR) && !target.closest(RAIL_MENU_SELECTOR));
+
+const CATCHER_SELECTOR = '[data-testid="lesson-part-quiz-catcher"]';
+
+/** 指をこの長さ（px）より動かしたら、押したのではなくスクロールにする（横に動かしたときも、答えにしない）。 */
+const TOUCH_SLOP = 10;
+
 const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss = null, onSolve }) => {
     const intl = useIntl();
     const [feedback, setFeedback] = useState(null);
     const [reveal, setReveal] = useState(null);
+    // まちがえた問い（まちがえるたびに新しいオブジェクト。結果の文が出たあとの札を測って光らせるため）
+    const [miss, setMiss] = useState(null);
     const revealTimerRef = useRef(null);
     const panelRef = useRef(null);
     const finished = solved >= questions.length;
@@ -151,12 +172,18 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
     // 問いはコードエリアの下のほう（真ん中）に出す。パレット・タブ・旗・スプライトリストを隠さないため。
     // 行を聞く問いは、右の列（スプライトの一覧）の下に出す。エディタの下に出すと札が行を覆い、答えの行が見えない
     // （#3352。クイズのあいだはスプライトの一覧を使わない）。右の列が無い・狭いとき（スマホの画面など）はエディタの
-    // 下のほう。見つからないときは CSS の既定（画面の下の真ん中）
+    // 下のほう。見つからないときは CSS の既定（画面の下の真ん中）。札の幅は問いと結果の文で変わるので、文が変わる
+    // たびに測って、画面の端（スマホ）からはみ出さないように置き直す
     const [place, setPlace] = useState(null);
-    useEffect(() => {
+    const maxWidth = place ? place.maxWidth : null;
+    useLayoutEffect(() => {
         const update = () => {
+            // offsetWidth は端数を丸めるので、幅が 407.3px のとき右の余白が足りなくなる。切り上げて測る
+            const panelRect = panelRef.current ? panelRef.current.getBoundingClientRect() : null;
             setPlace(
                 partQuizPanelPlace({
+                    viewport: hintViewport(document, window),
+                    panelWidth: panelRect ? Math.ceil(panelRect.width) : 0,
                     side: asksLine ? findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document) : null,
                     fallback: findHintTargetRect(
                         asksLine ? HINT_TARGETS.RUBY_EDITOR : HINT_TARGETS.CODE_AREA,
@@ -169,43 +196,146 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
         update();
         window.addEventListener('resize', update);
         return () => window.removeEventListener('resize', update);
-    }, [asksLine]);
+        // 最大の幅が変わると札の幅も変わる（スマホの向きを変えたとき）ので、測り直す
+    }, [asksLine, feedback, intl, maxWidth, solved]);
 
-    const handlePointerDown = useCallback(
-        (event) => {
-            // 下の部品へ届けない（ドラッグ・フォーカスも始めない）
-            event.preventDefault();
-            event.stopPropagation();
+    // 正しい場所を光らせる。問いの札は結果の文（「ちがうよ」）が出ると高くなるので、出たあとの札を測ってよける（#4944）
+    useLayoutEffect(() => {
+        if (!miss) return;
+        const rect = partQuizRevealRect(
+            miss.question,
+            document,
+            panelRef.current ? panelRef.current.getBoundingClientRect() : null,
+        );
+        if (!rect) return;
+        setReveal(rect);
+        revealTimerRef.current = setTimeout(() => setReveal(null), PART_QUIZ_REVEAL_MS);
+    }, [miss]);
+
+    const judge = useCallback(
+        (point) => {
             if (label === null) return;
             // ほかのスプライト（ネズミ）のプログラムがルビータブに出ているあいだは、行を答え合わせしない（行の番号が
             // 同じでも、聞いているプログラムの行ではない・#3316）。lesson-mode が答えのスプライトにもどすまでの間だけ
             if (isRubyLineQuestion(label) && !editingAnswerSprite) return;
             if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
             setReveal(null);
-            if (isPartQuizAnswer(label, { x: event.clientX, y: event.clientY }, document)) {
+            if (isPartQuizAnswer(label, point, document)) {
                 setFeedback('correct');
                 onSolve(solved);
                 return;
             }
             setFeedback('wrong');
+            setMiss({ question: label });
             if (onMiss) onMiss(solved);
-            const rect = partQuizRevealRect(
-                label,
-                document,
-                panelRef.current ? panelRef.current.getBoundingClientRect() : null,
-            );
-            if (rect) {
-                setReveal(rect);
-                revealTimerRef.current = setTimeout(() => setReveal(null), PART_QUIZ_REVEAL_MS);
-            }
         },
         [editingAnswerSprite, label, onMiss, onSolve, solved],
     );
-    // 行を聞く問いのあいだは、ホイールでルビータブのエディタをスクロールする（受け皿が上に重なっているため）
-    const handleWheel = useCallback((event) => {
-        // deltaMode: 0 = px、1 = 行、2 = ページ
-        const unit = [1, 16, window.innerHeight][event.deltaMode] || 1;
-        scrollRubyEditorBy(document, event.deltaY * unit);
+    const handlePointerDown = useCallback(
+        (event) => {
+            // 下の部品へ届けない（ドラッグ・フォーカスも始めない）
+            event.preventDefault();
+            event.stopPropagation();
+            judge({ x: event.clientX, y: event.clientY });
+        },
+        [judge],
+    );
+    // レールを押した pointerdown で答え合わせをし、その押しのつづき（mousedown・click）もレールに届けない
+    // （答えの「音タブ」を押してタブが切りかわらないように。最後の問いに答えて受け皿が外れたあとの click も止める）。
+    // 受け皿を押したときも、つづきの click を止める。最後の行に答えると、命令一覧がエディタに重なる画面では、受け皿が
+    // 外れた所に命令一覧がもどり、click がその命令を押してプログラムに入れてしまうため（#4944）
+    const railHandlerRef = useRef(null);
+    railHandlerRef.current = finished ? null : handlePointerDown;
+    useEffect(() => {
+        let pressed = false;
+        let catcherPressed = false;
+        const handlePressStart = (event) => {
+            catcherPressed = Boolean(event.target.closest && event.target.closest(CATCHER_SELECTOR));
+            pressed = Boolean(railHandlerRef.current) && isOnRail(event.target);
+            if (pressed) railHandlerRef.current(event);
+        };
+        const handlePressRest = (event) => {
+            // キーボードと element.click() の click（detail が 0）は、押しのつづきではない
+            const afterCatcher = catcherPressed && event.detail > 0;
+            if (!afterCatcher && !(pressed && isOnRail(event.target))) return;
+            event.preventDefault();
+            event.stopPropagation();
+            // click で 1 回の押しが終わる。キーボードの Enter は pointerdown の無い click なので、次からは止めない
+            if (event.type === 'click') {
+                pressed = false;
+                catcherPressed = false;
+            }
+        };
+        document.addEventListener('pointerdown', handlePressStart, true);
+        document.addEventListener('mousedown', handlePressRest, true);
+        document.addEventListener('click', handlePressRest, true);
+        return () => {
+            document.removeEventListener('pointerdown', handlePressStart, true);
+            document.removeEventListener('mousedown', handlePressRest, true);
+            document.removeEventListener('click', handlePressRest, true);
+        };
+    }, []);
+    // 行を聞く問いのあいだは、ホイールと指でルビータブのエディタをスクロールする（受け皿が上に重なっているため）。
+    // 光らせている行があれば、枠も行といっしょに動かす（エディタの外に出たら消す）
+    const scrollEditor = useCallback(
+        (deltaY) => {
+            if (!scrollRubyEditorBy(document, deltaY) || !isRubyLineQuestion(label)) return;
+            setReveal((prev) => (prev ? findRubyLineRowRect(document, label.rubyLine) : prev));
+        },
+        [label],
+    );
+    const handleWheel = useCallback(
+        (event) => {
+            // deltaMode: 0 = px、1 = 行、2 = ページ
+            const unit = [1, 16, window.innerHeight][event.deltaMode] || 1;
+            scrollEditor(event.deltaY * unit);
+        },
+        [scrollEditor],
+    );
+    // 行を聞く問いの指のタッチ（はじめの 1 本だけ）。はなすまで、押したのかスクロールなのか決めない
+    const touchRef = useRef(null);
+    const handleCatcherPointerDown = useCallback(
+        (event) => {
+            if (!asksLine || event.pointerType !== 'touch') {
+                handlePointerDown(event);
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (touchRef.current) return;
+            touchRef.current = {
+                id: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                y: event.clientY,
+                scrolling: false,
+            };
+        },
+        [asksLine, handlePointerDown],
+    );
+    const handleCatcherPointerMove = useCallback(
+        (event) => {
+            const touch = touchRef.current;
+            if (!touch || touch.id !== event.pointerId) return;
+            const moved = Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY);
+            if (!touch.scrolling && moved <= TOUCH_SLOP) return;
+            touch.scrolling = true;
+            scrollEditor(touch.y - event.clientY);
+            touch.y = event.clientY;
+        },
+        [scrollEditor],
+    );
+    const handleCatcherPointerUp = useCallback(
+        (event) => {
+            const touch = touchRef.current;
+            if (!touch || touch.id !== event.pointerId) return;
+            touchRef.current = null;
+            if (!touch.scrolling) judge({ x: event.clientX, y: event.clientY });
+        },
+        [judge],
+    );
+    const handleCatcherPointerCancel = useCallback((event) => {
+        if (touchRef.current && touchRef.current.id === event.pointerId) touchRef.current = null;
     }, []);
     // クリック・右クリックのメニューも下の部品へ届けない
     const swallow = useCallback((event) => {
@@ -216,7 +346,7 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
     if (typeof document === 'undefined') return null;
     const panel = (
         <div
-            className={styles.panel}
+            className={asksLine ? styles.linePanel : styles.panel}
             ref={panelRef}
             data-testid="lesson-part-quiz-panel"
             role="status"
@@ -258,33 +388,45 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
             ) : null}
         </div>
     );
-    return createPortal(
+    // サイドレールの中を光らせるときは、レールの上の層に出す
+    const revealOnRail = Boolean(reveal) && reveal.right <= hintViewport(document, window).left;
+    const revealBox = reveal ? (
+        <div
+            className={revealOnRail ? styles.revealOnRail : styles.reveal}
+            data-testid="lesson-part-quiz-reveal"
+            style={{
+                left: reveal.left,
+                top: reveal.top,
+                width: reveal.right - reveal.left,
+                height: reveal.bottom - reveal.top,
+            }}
+        />
+    ) : null;
+    const quiz = (
         <div className={styles.root} data-testid="lesson-part-quiz">
             {finished ? null : (
                 <div
-                    className={styles.catcher}
+                    className={asksLine ? styles.lineCatcher : styles.catcher}
                     data-testid="lesson-part-quiz-catcher"
-                    onPointerDown={handlePointerDown}
+                    onPointerCancel={handleCatcherPointerCancel}
+                    onPointerDown={handleCatcherPointerDown}
+                    onPointerMove={handleCatcherPointerMove}
+                    onPointerUp={handleCatcherPointerUp}
                     onWheel={asksLine ? handleWheel : null}
                     onMouseDown={swallow}
                     onClick={swallow}
                     onContextMenu={swallow}
                 />
             )}
-            {reveal ? (
-                <div
-                    className={styles.reveal}
-                    data-testid="lesson-part-quiz-reveal"
-                    style={{
-                        left: reveal.left,
-                        top: reveal.top,
-                        width: reveal.right - reveal.left,
-                        height: reveal.bottom - reveal.top,
-                    }}
-                />
-            ) : null}
+            {revealOnRail ? null : revealBox}
             {panel}
-        </div>,
+        </div>
+    );
+    return createPortal(
+        <>
+            {quiz}
+            {revealOnRail ? revealBox : null}
+        </>,
         document.body,
     );
 };

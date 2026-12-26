@@ -132,10 +132,15 @@ $quiz-wrong: hsla(0, 70%, 42%, 1); /* #B62020 */
     border-color: $quiz-wrong;
 }
 
-/* 結果の行（右に「次の問いへ」などを置けるように） */
+/* 結果の行（右に「次の問いへ」などを置けるように）。狭くて結果の文が細長くなるときは、ボタンを下の行に送る */
 .result-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+}
+
+.result-row .result {
+    flex: 1 1 7rem;
 }

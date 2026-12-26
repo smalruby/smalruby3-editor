@@ -1,4 +1,5 @@
-// Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600).
+// Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600),
+// or at the `viewport` of the shot (phones).
 // Only the dev server is needed: each shot opens a fresh page (empty lesson record), opens the
 // challenge and marks challenges done through the debug hook `window.smalruby.lessonGoal`.
 //
@@ -48,6 +49,13 @@ const SHOTS = [
         file: '0108-completed-toast-practice-board-1300x600.png',
         open: 'ctrl-l1-measure',
         extension: 'smalrubotS1',
+    },
+    // On a phone the toast stays right of the side rail (toast-placement.js).
+    {
+        id: '0109',
+        file: '0109-completed-toast-375x667.png',
+        open: 'blocks-l1-arrow-move',
+        viewport: { width: 375, height: 667 },
     },
     // 0-1「どこでしょう？」を 1 回もまちがえずに答えると、「できた！」に「レッスン 1 へ進む」が出る
     // (lessonSkipOffer). The toast comes from the goal, so the quiz is answered instead of markCompleted.
@@ -212,7 +220,7 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 let failed = 0;
 for (const shot of SHOTS) {
     if (ONLY && !ONLY.includes(shot.id)) continue;
-    const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
+    const ctx = await browser.newContext({ viewport: shot.viewport || VIEWPORT, locale: 'ja-JP' });
     const page = await ctx.newPage();
     try {
         if (shot.assignment) {
@@ -247,6 +255,9 @@ for (const shot of SHOTS) {
         } else {
             await page.waitForTimeout(1500);
         }
+        // A phone held upright asks to turn it sideways first: use it as it is.
+        const gate = page.locator('[data-testid="mobile-orientation-gate-dismiss"]');
+        if (await gate.count()) await gate.click();
         // The first challenge of some courses offers the readiness check first: start without it.
         const skip = page.locator('[data-testid="lesson-readiness-offer-skip"]');
         if (await skip.count()) await skip.click();
@@ -270,7 +281,7 @@ for (const shot of SHOTS) {
             await page.waitForTimeout(400);
         }
         // Move the mouse away so no button shows its hover state.
-        await page.mouse.move(1290, 590);
+        await page.mouse.move(page.viewportSize().width - 10, page.viewportSize().height - 10);
         await page.waitForTimeout(300);
         const text = (await toast.innerText()).replace(/\s+/g, ' ');
         console.log(`${shot.id}: ${text}`);

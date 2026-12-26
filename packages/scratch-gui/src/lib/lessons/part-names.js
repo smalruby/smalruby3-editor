@@ -10,10 +10,11 @@ export const PART_NAMES_DURATION_MS = 6000;
 // わからなくなるので、外側に置き、ほかの札でも隠さない（small）。外側の札は部分を指すしっぽの付いた吹き出しにし、
 // 押すと部分を押したことにする（札だけを見て押しても、何も起きないことが無いように）。広い部分は中の左上に置く。
 // label は locale の `gui.lessonPartNames.<label>`。名前は Scratch Wiki「Scratchユーザーインターフェース (3.0)」に
-// 合わせる（Wiki に無い課題バー・ヒント・ルビータブ・背景はスモウルビー独自。docs/lessons/design.md）
+// 合わせる（Wiki に無い課題バー・ヒント・ルビータブ・背景はスモウルビー独自。docs/lessons/design.md）。
+// inBar は課題バーの中のボタン（スマホではバーを横に動かすと、画面の外やサイドレールの下に出ることがある）
 export const PART_NAMES = Object.freeze([
     { target: HINT_TARGETS.TASK_BAR, label: 'taskBar', sides: ['below-center'] },
-    { target: HINT_TARGETS.HINT_BUTTON, label: 'hint', sides: ['below', 'left'], small: true },
+    { target: HINT_TARGETS.HINT_BUTTON, label: 'hint', sides: ['below', 'left'], small: true, inBar: true },
     { target: HINT_TARGETS.CODE_TAB, label: 'codeTab', sides: ['below', 'right'], small: true },
     { target: HINT_TARGETS.COSTUMES_TAB, label: 'costumesTab', sides: ['below', 'right'], small: true },
     { target: HINT_TARGETS.SOUNDS_TAB, label: 'soundsTab', sides: ['below', 'right'], small: true },
@@ -67,6 +68,14 @@ const overlapArea = (a, b) =>
     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+// スマホで、いま見えていない小さな部分か（真ん中がサイドレールの下か画面の外）。横に動かした課題バーの中のボタンと、
+// 画面の外に描かれている停止ボタン（スマホの画面には無い）
+const isOutOfSight = (part, viewport) => {
+    if (!part.small) return false;
+    const center = (part.rect.left + part.rect.right) / 2;
+    return center < viewport.left || center >= viewport.width;
+};
 
 // 札を置いた側から、しっぽを出す札の辺（`top` なら札の上の辺から上の部分を指す）
 const ARROW_ORDER = {
@@ -139,18 +148,21 @@ const candidatesFor = (side, rect, size, gap) => {
  * かぶせない矩形（ヒントの吹き出しなど）に重ならない候補を、部分に近いものから選ぶ。重ならない候補が
  * 無いときは、重なりがいちばん小さいものに置く。小さな部分の札は、しっぽの入るすき間（arrowGap）を空けて外に置き、
  * 部分を指すしっぽ（`arrow`）を返す。
+ * スマホ（左にサイドレールがある画面）では、札をレールの右に置く（レールは札より上の層なので、下に隠れる）。レールの中の
+ * 部分の札は先に、真横にだけ置いてしっぽで指す（縦にずらすと、しっぽが隣のボタンを指す）。せまくて重ならない置き場所が無い札は出さない（#4936）。
  * @param {object} args - 引数。
  * @param {Array<{label: string, rect: object, sides: Array<string>, small: ?boolean}>} args.parts - 部分
  *   （`findPartNameRects`）。先に書いたものから置く。
  * @param {{[label: string]: {width: number, height: number}}} args.sizes - 札の大きさ（label ごと。無い札は置かない）。
- * @param {{width: number, height: number}} args.viewport - 画面の大きさ。
+ * @param {{left: ?number, width: number, height: number}} args.viewport - 画面の大きさ（`left` はサイドレールの幅。
+ *   hint-targets.js の hintViewport）。
  * @param {Array<object>} [args.avoid] - かぶせない矩形。
  * @param {number} [args.gap] - 部分と札のすき間。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @param {number} [args.arrowGap] - 小さな部分と札のすき間（しっぽが入る）。
  * @param {number} [args.arrowEdge] - しっぽを札の角から離す幅。
  * @returns {Array<{label: string, left: number, top: number, width: number, height: number, small: boolean,
- *   arrow: ?{side: string, offset: number}}>} 札の置き場所（`arrow` は小さな部分の札のしっぽ。広い部分は null）。
+ *   arrow: ?{side: string, offset: number}}>} 札の置き場所（`arrow` は小さな部分とレールの中の部分の札のしっぽ。ほかは null）。
  */
 export const computePartNameLayout = ({
     parts,
@@ -162,12 +174,25 @@ export const computePartNameLayout = ({
     arrowGap = 10,
     arrowEdge = 10,
 }) => {
+    const viewportLeft = viewport.left || 0;
+    const onPhone = viewportLeft > 0;
+    const minLeft = viewportLeft + margin;
     const placed = [];
+    const isOnRail = (part) => onPhone && !part.inBar && part.rect.right <= viewportLeft;
+    const ordered = [...parts.filter(isOnRail), ...parts.filter((part) => !isOnRail(part))];
     const smallRects = parts.filter((part) => part.small).map((part) => part.rect);
-    parts.forEach((part) => {
+    ordered.forEach((part) => {
         const size = sizes[part.label];
         if (!size || !(size.width > 0) || !(size.height > 0)) return;
-        const maxLeft = Math.max(margin, viewport.width - size.width - margin);
+        const onRail = isOnRail(part);
+        if (onPhone && !onRail && isOutOfSight(part, viewport)) return;
+        let sides = part.sides;
+        if (onRail) sides = ['right'];
+        // バーの中のボタンの札を横に置くと、となりのボタン（「ガイド」）を隠す
+        else if (onPhone && part.inBar) sides = ['below'];
+        // レールの中の部分の札は、レールの端からしっぽの分だけ空ける
+        const rect = onRail ? { ...part.rect, right: viewportLeft } : part.rect;
+        const maxLeft = Math.max(minLeft, viewport.width - size.width - margin);
         const maxTop = Math.max(margin, viewport.height - size.height - margin);
         const blockers = [
             ...placed,
@@ -177,9 +202,10 @@ export const computePartNameLayout = ({
             ...(part.small ? smallRects : smallRects.filter((r) => r !== part.rect)),
         ];
         let best = null;
-        for (const side of part.sides) {
-            for (const c of candidatesFor(side, part.rect, size, part.small ? arrowGap : gap)) {
-                const left = clamp(c.left, margin, maxLeft);
+        for (const side of sides) {
+            const candidates = candidatesFor(side, rect, size, part.small || onRail ? arrowGap : gap);
+            for (const c of onRail ? candidates.slice(0, 1) : candidates) {
+                const left = clamp(c.left, minLeft, maxLeft);
                 const top = clamp(c.top, margin, maxTop);
                 const box = { left, top, right: left + size.width, bottom: top + size.height };
                 const score = blockers.reduce((sum, b) => sum + overlapArea(box, b), 0);
@@ -188,8 +214,9 @@ export const computePartNameLayout = ({
             }
             if (best && best.score === 0) break;
         }
+        if (onPhone && best.score > 0) return;
         const small = Boolean(part.small);
-        const arrow = small ? arrowFor(best.box, part.rect, best.side, arrowEdge) : null;
+        const arrow = small || onRail ? arrowFor(best.box, part.rect, best.side, arrowEdge) : null;
         placed.push({ ...best.box, label: part.label, small, arrow });
     });
     return placed.map((box) => ({

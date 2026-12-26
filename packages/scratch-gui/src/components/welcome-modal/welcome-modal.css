@@ -236,22 +236,14 @@
     min-height: 40px;
 }
 
-/* SP では 3 カードを横スクロール (scroll-snap) で並べ、縦領域を稼ぐ */
+/* 3 枚を同じ幅で枠の中に収める。minmax(0, 1fr) は、長い英単語でも列が枠より広がらないようにするため */
 .dialog.narrow .cards {
-    display: flex;
-    grid-template-columns: none;
-    gap: 0.75rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin: 0 calc(-1 * $space-large) $space-medium;
-    padding: 0 $space-large $space-medium;
-    -webkit-overflow-scrolling: touch;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $space-medium;
+    margin-bottom: $space-medium;
 }
 
 .dialog.narrow .card {
-    flex: 0 0 35%;
-    max-width: 35%;
-    scroll-snap-align: start;
     padding: 0.75rem $space-medium;
 }
 
@@ -270,4 +262,13 @@
 
 .dialog.narrow .card-desc {
     font-size: $font-size-xsmall;
+}
+
+/* 縦向きのスマホ（「このまま使う」を押したあと）。横に並べると主ボタンの文字が折れるので、PC と同じく縦に積む。
+   縦向きはいちばん広い機種で 440px ほど、横向きはいちばん狭くて 568px なので、横向きには当たらない */
+@media (max-width: 500px) {
+    .dialog.narrow .buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }

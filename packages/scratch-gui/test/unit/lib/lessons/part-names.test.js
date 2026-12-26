@@ -225,6 +225,99 @@ describe('computePartNameLayout', () => {
     });
 });
 
+describe('computePartNameLayout on a phone (#4936)', () => {
+    // 375×667 の縦向き。左の 56px はサイドレール（札より上の層）で、タブと旗はその中のボタン
+    const RAIL = 56;
+    const button = (i) => rect(4, 40 + i * 48, 52, 84 + i * 48);
+    const SMALL = ['greenFlag', 'codeTab', 'costumesTab', 'soundsTab', 'rubyTab'];
+    const parts = [
+        { label: 'taskBar', rect: rect(56, 0, 375, 40), sides: ['below-center'] },
+        { label: 'hint', rect: rect(280, 8, 330, 32), sides: ['below', 'left'], small: true },
+        ...SMALL.map((label, i) => ({ label, rect: button(i), sides: ['below', 'right'], small: true })),
+        { label: 'palette', rect: rect(56, 40, 300, 667), sides: ['inside'] },
+        { label: 'codeArea', rect: rect(300, 40, 600, 667), sides: ['inside'] },
+    ];
+    const sizes = Object.fromEntries(parts.map((p) => [p.label, { width: 12 + 12 * p.label.length, height: 22 }]));
+    const viewport = { left: RAIL, width: 375, height: 667 };
+    const layout = computePartNameLayout({ parts, sizes, viewport });
+
+    test('labels stay to the right of the side rail and inside the screen', () => {
+        expect(layout.length).toBeGreaterThan(0);
+        expect(layout.filter((l) => l.left < RAIL + 4 || l.left + l.width > 371).map((l) => l.label)).toEqual([]);
+    });
+
+    test('labels of the rail buttons sit beside their button and point at it', () => {
+        SMALL.forEach((label, i) => {
+            const l = layout.find((x) => x.label === label);
+            const { top, bottom } = button(i);
+            expect({ label, side: l.arrow.side, points: l.top + l.arrow.offset }).toEqual({
+                label,
+                side: 'left',
+                points: (top + bottom) / 2,
+            });
+        });
+    });
+
+    test('labels do not overlap each other', () => {
+        const hits = layout.flatMap((a, i) =>
+            layout
+                .slice(i + 1)
+                .filter((b) => overlaps(a, b))
+                .map((b) => [a.label, b.label]),
+        );
+        expect(hits).toEqual([]);
+    });
+
+    test('a label with no free place is left out instead of covering another label', () => {
+        const crowded = ['codeTab', 'costumesTab'].map((label) => ({
+            label,
+            rect: rect(4, 0, 52, 24),
+            sides: ['right'],
+            small: true,
+        }));
+        const placed = computePartNameLayout({
+            parts: crowded,
+            sizes: { codeTab: { width: 100, height: 22 }, costumesTab: { width: 100, height: 22 } },
+            viewport: { left: RAIL, width: 200, height: 30 },
+        });
+        expect(placed.map((l) => l.label)).toEqual(['codeTab']);
+    });
+
+    test('the label of a button in the task bar is not put beside it, over the next button', () => {
+        const hint = {
+            label: 'hint',
+            rect: rect(200, 8, 250, 32),
+            sides: ['below', 'left'],
+            small: true,
+            inBar: true,
+        };
+        const args = { parts: [hint], sizes: { hint: { width: 60, height: 22 } }, viewport };
+        expect(computePartNameLayout(args)[0].top).toBeGreaterThan(32);
+        // すぐ下がふさがっていれば（小さくしたヒントの札）、出さない
+        expect(computePartNameLayout({ ...args, avoid: [rect(56, 40, 375, 80)] })).toEqual([]);
+    });
+
+    test('a small part that is drawn out of the screen (the stop button) gets no label', () => {
+        const placed = computePartNameLayout({
+            parts: [{ label: 'stop', rect: rect(500, 40, 532, 72), sides: ['below', 'right'], small: true }],
+            sizes: { stop: { width: 60, height: 22 } },
+            viewport,
+        });
+        expect(placed).toEqual([]);
+    });
+
+    test('a button that is scrolled out of the task bar gets no label', () => {
+        [rect(400, 8, 450, 32), rect(0, 8, 50, 32)].forEach((hintRect) => {
+            const placed = computePartNameLayout({
+                parts: [{ label: 'hint', rect: hintRect, sides: ['below', 'left'], small: true, inBar: true }],
+                sizes: { hint: { width: 60, height: 22 } },
+                viewport,
+            });
+            expect(placed).toEqual([]);
+        });
+    });
+});
+
 describe('clicking a small label', () => {
     const addEl = (tag, attrs, r) => {
         const el = document.createElement(tag);

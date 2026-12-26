@@ -49,6 +49,29 @@ describe('part quiz', () => {
         expect(isPointInRect({ x: 15, y: 15 }, null)).toBe(false);
     });
 
+    test('on a phone, a part cut off by the edge of the screen can be tapped 44px wide (#4936)', () => {
+        document.body.innerHTML =
+            '<div data-testid="mobile-side-rail"></div><div data-testid="lesson-task-bar-hint"></div>';
+        const box = (testId, left, right) => {
+            document.querySelector(`[data-testid="${testId}"]`).getBoundingClientRect = () => ({
+                left,
+                top: 0,
+                right,
+                bottom: 600,
+                width: right - left,
+                height: 600,
+            });
+        };
+        const edge = window.innerWidth;
+        box('lesson-task-bar-hint', edge - 6, edge + 200);
+        box('mobile-side-rail', 0, 56);
+        expect(isPartQuizAnswer('hint', { x: edge - 40, y: 20 }, document)).toBe(true);
+        expect(isPartQuizAnswer('hint', { x: edge - 50, y: 20 }, document)).toBe(false);
+        // PC（サイドレールが無い）では広げない
+        document.querySelector('[data-testid="mobile-side-rail"]').remove();
+        expect(isPartQuizAnswer('hint', { x: edge - 40, y: 20 }, document)).toBe(false);
+    });
+
     test('isPartQuizAnswer looks for the part on the page', () => {
         document.body.innerHTML = '<div data-testid="lesson-task-bar"></div>';
         const bar = document.querySelector('[data-testid="lesson-task-bar"]');
@@ -187,6 +210,42 @@ describe('part quiz', () => {
             expect(partQuizPanelPlace({ side: narrow, fallback: editor, viewportHeight: 600 })).toEqual({
                 left: 450,
                 bottom: 16,
+            });
+        });
+
+        describe('on a phone (#4936)', () => {
+            // 375×667: サイドレール（56px）の右だけが使える。コードエリアはパレットの右で、画面の外まで続く
+            const viewport = { left: 56, width: 375 };
+            const codeArea = { left: 300, top: 40, right: 600, bottom: 667 };
+            const phone = (args) => partQuizPanelPlace({ side: null, viewport, viewportHeight: 667, ...args });
+
+            test('keeps the panel 16px inside the right edge of the screen', () => {
+                const { left, maxWidth } = phone({ fallback: codeArea, panelWidth: 240 });
+                expect(left + 240 / 2).toBe(375 - 16);
+                expect(maxWidth).toBe(375 - 56 - 32);
+            });
+
+            test('keeps the panel 16px to the right of the side rail', () => {
+                const { left } = phone({ fallback: { ...codeArea, left: 56, right: 120 }, panelWidth: 240 });
+                expect(left - 240 / 2).toBe(56 + 16);
+            });
+
+            test('fills the usable width when the panel is wider than it', () => {
+                const { left, maxWidth } = phone({ fallback: codeArea, panelWidth: 500 });
+                expect(left - maxWidth / 2).toBe(56 + 16);
+                expect(left + maxWidth / 2).toBe(375 - 16);
+            });
+
+            test('does not move a panel that is already inside the screen (1300×600)', () => {
+                expect(
+                    partQuizPanelPlace({
+                        side: null,
+                        fallback: editor,
+                        viewport: { left: 0, width: 1300 },
+                        viewportHeight: 600,
+                        panelWidth: 416,
+                    }),
+                ).toEqual({ left: 450, bottom: 16 });
             });
         });
 

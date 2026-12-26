@@ -10,6 +10,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
+import { hintViewport } from '../../lib/lessons/hint-targets';
 import {
     PART_NAMES,
     PART_NAMES_DURATION_MS,
@@ -124,7 +125,7 @@ const LessonPartNames = ({ onClose, timed }) => {
             labels: computePartNameLayout({
                 parts,
                 sizes,
-                viewport: { width: window.innerWidth, height: window.innerHeight },
+                viewport: hintViewport(document, window),
                 avoid,
             }),
         };

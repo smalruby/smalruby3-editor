@@ -341,6 +341,101 @@ describe('LessonReadinessOffer', () => {
     });
 });
 
+describe('without the side rail', () => {
+    let codeArea;
+    let warn;
+
+    beforeEach(() => {
+        codeArea = document.createElement('div');
+        codeArea.className = 'blocks_blocks_test';
+        codeArea.innerHTML = '<svg class="blocklySvg"></svg>';
+        codeArea.firstChild.getBoundingClientRect = () => ({ left: 310, right: 810, top: 92, bottom: 550 });
+        document.body.appendChild(codeArea);
+        warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        warn.mockRestore();
+        codeArea.remove();
+    });
+
+    test('draws the blocks only once when the panel is placed over the code area', () => {
+        const inject = jest.fn(() => {
+            throw new Error('no workspace in jsdom');
+        });
+        const { getByTestId, unmount } = renderCheck({
+            blocksXmls: ['<xml></xml>'],
+            scratchBlocks: { getMainWorkspace: () => null, inject, Theme: jest.fn() },
+        });
+        expect(getByTestId('lesson-readiness-check').style.left).toBe('560px');
+        expect(inject).toHaveBeenCalledTimes(1);
+        // コードエリアを消すと測り直すので、先に外す
+        unmount();
+    });
+});
+
+describe('with the side rail of a phone (#4946)', () => {
+    const innerWidth = window.innerWidth;
+    let rail;
+
+    beforeEach(() => {
+        window.innerWidth = 375;
+        rail = document.createElement('nav');
+        rail.setAttribute('data-testid', 'mobile-side-rail');
+        rail.getBoundingClientRect = () => ({ left: 0, right: 56, top: 0, bottom: 667 });
+        document.body.appendChild(rail);
+    });
+
+    afterEach(() => {
+        rail.remove();
+        window.innerWidth = innerWidth;
+    });
+
+    const renderOffer = () =>
+        render(
+            <IntlProvider locale="en" messages={en}>
+                <LessonReadinessOffer count={4} onSkip={jest.fn()} onYes={jest.fn()} />
+            </IntlProvider>,
+        );
+
+    const turn = (width) => {
+        window.innerWidth = width;
+        fireEvent(window, new Event('resize'));
+    };
+
+    test('the question panel stays right of the rail, also when the screen turns and the rail goes away', () => {
+        jest.useFakeTimers();
+        const { style } = renderCheck().getByTestId('lesson-readiness-check');
+        expect(style.left).toBe('215.5px');
+        expect(style.width).toBe('287px');
+        turn(400);
+        expect(style.left).toBe('228px');
+        expect(style.width).toBe('312px');
+        rail.remove();
+        act(() => {
+            jest.advanceTimersByTime(300);
+        });
+        expect(style.left).toBe('200px');
+        expect(style.width).toBe('368px');
+        jest.useRealTimers();
+    });
+
+    test('the offer stays right of the rail, also when the screen turns and the rail goes away', async () => {
+        const { style } = renderOffer().getByTestId('lesson-readiness-offer');
+        expect(style.left).toBe('215.5px');
+        expect(style.width).toBe('303px');
+        turn(400);
+        expect(style.left).toBe('228px');
+        expect(style.width).toBe('328px');
+        await act(async () => {
+            rail.remove();
+            await Promise.resolve();
+        });
+        expect(style.left).toBe('');
+        expect(style.width).toBe('');
+    });
+});
+
 describe('splitScripts (the question blocks are drawn script by script)', () => {
     test('splits the Ruby at blank lines', () => {
         expect(splitScripts('when_flag_clicked do\n  $n = 0\nend\n\nwhen_clicked do\n  say($n)\nend\n')).toEqual([

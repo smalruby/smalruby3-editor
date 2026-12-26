@@ -6,7 +6,7 @@ import { saveBackpackObject } from '../../lib/backpack-api.js';
 import codePayload from '../../lib/backpack/code-payload.js';
 import ConnectedIntlProvider from '../../lib/connected-intl-provider.jsx';
 import { COSTUMES_TAB_INDEX, JAPANESE_TAB_INDEX } from '../../reducers/editor-tab.js';
-import { isLessonMode } from '../../reducers/lesson-mode.js';
+import { isAskingRubyLine, isLessonMode } from '../../reducers/lesson-mode.js';
 import { setFullScreen } from '../../reducers/mode.js';
 import { leaveMobileGuiActions, setMobileGui } from '../../reducers/textbook-layout.js';
 import MobileDrawer from '../mobile-drawer/mobile-drawer.jsx';
@@ -38,6 +38,7 @@ const MOBILE_BACKPACK_OPEN_CLASS = 'smalruby-mobile-backpack-open';
 
 const MobileGui = ({
     activeTabIndex,
+    askingLine = false,
     consoleVisible,
     handyFeaturesOn,
     isFullScreen,
@@ -65,6 +66,11 @@ const MobileGui = ({
     const handleOpenDrawer = useCallback(() => setDrawerOpen(true), []);
     const handleCloseDrawer = useCallback(() => setDrawerOpen(false), []);
     const handleSpriteTabActiveChange = useCallback((active) => setSpriteTabActive(active), []);
+    // 「何行目でしょう？」の問いのあいだは、サイドレールのボタンも答えとして受けるので、一覧を自分でしまえない。
+    // 開いたまま次のチャレンジで問いが始まると、一覧がプログラムを覆ったままになるため、始まったら閉じる (#4944)
+    useEffect(() => {
+        if (askingLine) setSpriteTabActive(false);
+    }, [askingLine]);
     const handleTogglePaintToolbar = useCallback(() => setPaintToolbarCollapsed((v) => !v), []);
     const handleToggleBackpack = useCallback(() => setBackpackOpen((v) => !v), []);
     // 便利な機能を切にしたら、開いていたバックパックも閉じる（ボタンが消えて閉じられなくなるため）
@@ -363,6 +369,7 @@ const MobileGui = ({
 
 MobileGui.propTypes = {
     activeTabIndex: PropTypes.number.isRequired,
+    askingLine: PropTypes.bool,
     consoleVisible: PropTypes.bool,
     handyFeaturesOn: PropTypes.bool,
     isFullScreen: PropTypes.bool.isRequired,
@@ -375,6 +382,7 @@ MobileGui.propTypes = {
 
 const mapStateToProps = (state) => ({
     activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
+    askingLine: isAskingRubyLine(state),
     consoleVisible: state.scratchGui.smalrubyConsole.visible,
     handyFeaturesOn: !!(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.handyFeatures),
     isFullScreen: state.scratchGui.mode.isFullScreen,

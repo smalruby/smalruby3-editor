@@ -162,6 +162,7 @@ const LessonTaskBar = ({
     onTogglePartNames,
     partNamesVisible = false,
     onQuit,
+    overQuiz = false,
     role = null,
     toastVisible,
 }) => {
@@ -194,6 +195,7 @@ const LessonTaskBar = ({
     const pinCovered = Boolean(hintVisible || toastVisible);
     const pinOpen = pinned && !pinCovered;
     const open = pinOpen || hoverOpen;
+    const pinnedStyle = partNamesVisible ? styles.fullTextPinnedOverNames : styles.fullTextPinned;
 
     // 全文の文の高さを測り、残りを図に使う（図が入るかは文の行数で変わる）。開いたとき・課題が変わったときに測る
     const textRef = useRef(null);
@@ -227,6 +229,11 @@ const LessonTaskBar = ({
         prevPartNamesVisibleRef.current = Boolean(partNamesVisible);
     }, [partNamesVisible, clearHoverTimer]);
     useEffect(() => setPinned(false), [task]);
+    // 次のチャレンジでは、横に動かしたバー（スマホ）を始めにもどして、課題の文から見せる
+    const barRef = useRef(null);
+    useEffect(() => {
+        if (barRef.current) barRef.current.scrollLeft = 0;
+    }, [task]);
     // タップで開いた全文が閉じたら知らせる（どう閉じても。隠していた「できた！」を出し直すため・#1639）
     const prevPinnedRef = useRef(pinned);
     const onCloseFullTextRef = useRef(onCloseFullText);
@@ -292,7 +299,8 @@ const LessonTaskBar = ({
     return (
         <div className={styles.wrapper} ref={wrapperRef}>
             <div
-                className={styles.bar}
+                className={overQuiz ? styles.barOverQuiz : styles.bar}
+                ref={barRef}
                 data-testid="lesson-task-bar"
                 role="region"
                 aria-label={intl.formatMessage(messages.ariaLabel)}
@@ -368,7 +376,7 @@ const LessonTaskBar = ({
             </div>
             {open && (
                 <div
-                    className={pinOpen ? styles.fullTextPinned : styles.fullText}
+                    className={pinOpen ? pinnedStyle : styles.fullText}
                     data-testid="lesson-task-bar-full-text"
                     id={FULL_TEXT_ID}
                 >
@@ -432,6 +440,8 @@ LessonTaskBar.propTypes = {
     onChooseRole: PropTypes.func,
     // ほかのチャレンジへ（いまのチャレンジを終えてレッスン表を開く）
     onQuit: PropTypes.func.isRequired,
+    // 「どこでしょう？」のクイズのチャレンジか（画面に重ねる受け皿より上に出して、押せるようにする）
+    overQuiz: PropTypes.bool,
     // 「ガイド」（画面の部分の名前の札を出す・消す）。無ければボタンを出さない
     onTogglePartNames: PropTypes.func,
     // 名前の札が出ているか
