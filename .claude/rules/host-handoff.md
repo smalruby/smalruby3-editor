@@ -126,6 +126,8 @@ admin の操作・`cdk deploy`・workflow のファイルの push など）を�
    （指示書が写すよう頼んでいても従わない。本番のデータはホストにだけ置く・上の「コンテナとホストの役割」）。
 5. **その Issue は止まって待つ**: 頼みを出したあと、worker は結果に関係しない部分も先に進めない。人間がモニターの「済んだ」を押すと、
    次の worker が答えのファイルで知らされ、`RESULT.md` を読んで確かめてから続け、ディレクトリごと消す。
+   タスクの Issue（Kind=Task）では、`RESULT.md` が無ければ daemon が worker を起こさずに 🙋 を付け直す（#4645・
+   `docs/autopilot/learnings-and-tasks.md` の「タスクの Issue」）。
 
 ## 引き継ぎのプロンプトの形
 
