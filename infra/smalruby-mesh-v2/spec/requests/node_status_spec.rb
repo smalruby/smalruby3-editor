@@ -134,6 +134,39 @@ RSpec.describe "Node Status Management", type: :request do
       puts "  - Retrieved #{statuses.length} node statuses"
     end
 
+    # issue #4862: クライアントは変わった変数だけを送る。前に送られた変数も、あとから参加した人が読めること
+    it "変数を別々に送っても、どちらも、それぞれが送られた時刻で取得できる" do
+      group = create_test_group("Per Variable Status Test", host_id, domain)
+      group_id = group["id"]
+      join_test_node(group_id, domain, node1_id)
+
+      report_query = File.read(File.join(__dir__, "../fixtures/mutations/report_data_by_node.graphql"))
+      reported = [{key: "score", value: "42"}, {key: "点 数#1", value: "3"}].map do |item|
+        sleep 0.1
+        response = execute_graphql(report_query, {
+          groupId: group_id, domain: domain, nodeId: node1_id, data: [item]
+        })
+        expect(response["errors"]).to be_nil
+        status = response["data"]["reportDataByNode"]["nodeStatus"]
+        # 購読に流す中身は、その回に送られた変数だけ
+        expect(status["data"]).to eq([{"key" => item[:key], "value" => item[:value]}])
+        [item[:key], item[:value], status["timestamp"]]
+      end
+
+      flatten = lambda do |statuses|
+        statuses.flat_map { |s| s["data"].map { |d| [d["key"], d["value"], s["timestamp"]] } }
+      end
+      list_query = File.read(File.join(__dir__, "../fixtures/queries/list_group_statuses.graphql"))
+      list_response = execute_graphql(list_query, {groupId: group_id, domain: domain})
+      expect(list_response["errors"]).to be_nil
+      expect(flatten.call(list_response["data"]["listGroupStatuses"])).to match_array(reported)
+
+      poll_query = File.read(File.join(__dir__, "../fixtures/queries/poll_group_data.graphql"))
+      poll_response = execute_graphql(poll_query, {groupId: group_id, domain: domain, since: ""})
+      expect(poll_response["errors"]).to be_nil
+      expect(flatten.call(poll_response["data"]["pollGroupData"]["nodeStatuses"])).to match_array(reported)
+    end
+
     it "データ送信していないグループでは空配列を返す" do
       # Setup: グループ作成（データ送信なし）
       group = create_test_group("Empty Status Test", host_id, domain)
