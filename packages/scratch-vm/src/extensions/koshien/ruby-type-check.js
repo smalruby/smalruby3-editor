@@ -144,6 +144,21 @@ const NO_NILS = new Set();
 const INTERPOLATION_MARKER = '@ruby:interpolation';
 
 /**
+ * The marker the conversion puts on "join (x) ()" made from `x.to_s`.
+ * @type {string}
+ */
+const TO_S_MARKER = '@ruby:method:to_s';
+
+/**
+ * Make each nil input "", as `"#{nil}"` and `nil.to_s` do in Ruby (Scratch makes
+ * the text "null").
+ * @param {object} args - the block's arguments.
+ * @returns {object} - a copy: the runtime reuses args in the next run of the block.
+ */
+const nilsToText = (args) =>
+    Object.fromEntries(Object.entries(args).map(([key, value]) => [key, value === null ? '' : value]));
+
+/**
  * Tell the kind a value has in the generated Ruby.
  * @param {*} value - the value Scratch passes to the block.
  * @param {string} slot - 'text' (an input of "join"), 'number' (an input of
@@ -696,14 +711,16 @@ const checkNilCoordinate = (opcode, args, nils = NO_NILS, mode = EditorMode.BLOC
  * names of the inputs holding an item straight from the map and the block
  * utility. A command (`command: true`) does not run when it stops, as the real
  * game stops before it. A block that has the `exemptMarker` in its comment is not
- * stopped.
+ * stopped. A block that has one of the `nilTextMarkers` gets "" for nil (see nilsToText).
  * @type {Array<{opcode: string, command: (boolean|undefined), exemptMarker: (string|undefined),
+ *   nilTextMarkers: (Array<string>|undefined),
  *   check: function(object, Set<string>, string, Set<string>, object): ?string}>}
  */
 const CHECKED_OPERATORS = [
     {
         opcode: 'operator_join',
         exemptMarker: INTERPOLATION_MARKER,
+        nilTextMarkers: [INTERPOLATION_MARKER, TO_S_MARKER],
         check: (args, nils, mode) => checkJoin(args, nils, mode),
     },
     { opcode: 'operator_add', check: (args, nils, mode, items) => checkArithmetic('+', args, nils, mode, items) },
@@ -738,6 +755,7 @@ module.exports = {
     describePosition,
     isNilListItem,
     isItemLetter,
+    nilsToText,
     CHECKED_OPERATORS,
     NO_NILS,
 };
