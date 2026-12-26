@@ -230,6 +230,40 @@ describe('Smalruby Lessons Library', () => {
         await driver.manage().window().setRect({ width: 1300, height: 600 });
     });
 
+    test('the browser back button closes only the message window, then the library (#5183)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await waitForLoadingFinished();
+        await findByXpath(byTestId('menu-bar-lessons'));
+        await clickByTestId(driver, 'menu-bar-lessons');
+        await findByXpath(byTestId('lessons-library-announcement'));
+
+        // 窓のカードまでスクロールして、本物のクリックで開く
+        const card = await driver.findElement({ css: '[data-testid="lessons-library-announcement"] button' });
+        await driver.executeScript(`arguments[0].scrollIntoView({ block: 'center' })`, card);
+        const cardTop = () => driver.executeScript(`return arguments[0].getBoundingClientRect().top`, card);
+        const topBefore = await cardTop();
+        const openMessage = async () => {
+            await card.click();
+            await findByXpath(byTestId('lessons-library-message'));
+        };
+        const goBack = async () => {
+            await driver.executeScript('window.history.back()');
+            await driver.sleep(500);
+        };
+
+        await openMessage();
+        await goBack();
+        expect(await countByTestId(driver, 'lessons-library-message')).toBe(0);
+        expect(await countByTestId(driver, 'lessons-library')).toBe(1);
+        expect(await cardTop()).toBeCloseTo(topBefore, 0);
+        expect(await driver.executeScript(`return document.activeElement === arguments[0]`, card)).toBe(true);
+
+        await goBack();
+        expect(await countByTestId(driver, 'lessons-library')).toBe(0);
+        // エディターのページに残っている
+        expect(await countByTestId(driver, 'menu-bar-lessons')).toBe(1);
+    });
+
     test('?locale=ja-Hira opens the library in hiragana', async () => {
         await loadUri(`${uri}?no_beforeunload=1&locale=ja-Hira`);
         await waitForLoadingFinished();
