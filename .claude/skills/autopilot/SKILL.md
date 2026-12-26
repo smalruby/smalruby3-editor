@@ -23,7 +23,7 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 | メッセージや Issue 下書きの本文・末尾に `enroll autopilot` | **B: Issue enroll ショートカット** |
 | `check autopilot` / `check autopilot #N` / 「止まってる」「Blocked になってる」等のトラブル | **C: 診断（check-autopilot スキルへ委譲）** |
 | 「EPIC #N を確認したい」「決定ページを作って」・決定ページに答えた | **E: EPIC の決定ページ** |
-| 「毎朝〜して」「〜時に〜して」（Issue に結びつかない仕事） | **E: タスク** |
+| 「毎朝〜して」「〜時に〜して」（決まった時刻に行う仕事。Kind=Task の Issue にする） | **E: タスク** |
 | その他の autopilot に関する質問・操作依頼 | **D: 運用サポート** |
 
 迷ったら daemon の状態（`curl -s localhost:8787/board`）を先に見て、未起動なら A、
@@ -260,9 +260,12 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 
 ### タスク（1 回・定期）
 
-人間が「毎朝〜を確かめて」「明日 9 時に〜して」と言ったら、タスクとして定義する。全員で使うものは
-`tools/autopilot/tasks.json`（PR）、自分だけのものはモニターの「＋ タスクを作る」か
-`tmp/autopilot-tasks.local.json`。書き方は `docs/autopilot/learnings-and-tasks.md` の「タスク」。
+人間が「毎朝〜を確かめて」「明日 9 時に〜して」と言ったら、タスクの Issue（Kind=Task）の**下書き**を作って人間に渡す。
+**Bot の名義（`bin/bot-gh`）で作ったタスク・Bot が 🙋 を外したタスクは動かない**ので、作るのも 🙋 を外すのも人間が GitHub で行う。
+本文の行頭に `autopilot-task-cron:` か `autopilot-task-at:`、残りにさせることを書く。人間が作り、`🙋 HITL` と担当を付け、Project #4 に入れて
+Kind=Task（先に）・Status=Backlog にすると、daemon がすぐに聞く。人間が 🙋 を外すと、予定どおりに行う。
+公開の Issue なので、秘密や個人情報を書かない。組みこみのタスク（期限の見張り・SEO の月次など）の下書きは
+`tools/autopilot/bin/autopilot-tasks-to-issues` で出す。書き方は `docs/autopilot/learnings-and-tasks.md` の「タスク」。
 
 ## 起動/再起動は Claude が実行してよい
 

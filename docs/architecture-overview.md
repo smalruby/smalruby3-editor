@@ -176,7 +176,7 @@ upstream マージ時の競合を最小化するための設計指針：
 | 機能 | ブラウザ (scratch-vm) | ネイティブ (smalruby3 gem) |
 |---|---|---|
 | 標準ブロック (motion / looks / control 等) | ✅ | ✅ |
-| Pen / Music | ✅ | ✅ |
+| Pen / Music / コンソール | ✅ | ✅ |
 | Mesh v2 / Rubytee / Classroom | ✅ | ❌ (ブラウザ依存 API) |
 | Smalrubot S1 / G2S | ✅ | ❌ (Web Serial) |
 | micro:bit / EV3 / BOOST / WeDo | ✅ | ❌ (Web Bluetooth) |

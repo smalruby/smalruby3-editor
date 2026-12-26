@@ -15,7 +15,7 @@
 | ドキュメント | 内容 |
 |---|---|
 | [`architecture.md`](architecture.md) | Runtime / Renderer / Fiber / Asset / 座標系 |
-| [`extensions.md`](extensions.md) | 拡張機能の仕組み (Pen / Music) と新規追加方法 |
+| [`extensions.md`](extensions.md) | 拡張機能の仕組み (Pen / Music / コンソール) と新規追加方法 |
 
 外部参照:
 - [`ruby/smalruby3/README.md`](../../ruby/smalruby3/README.md) — gem の README (インストール手順)
@@ -126,6 +126,7 @@ Smalruby3.start  # イベントループ開始 (省略すると at_exit で自�
 |---|---|
 | `pen.rb` | ペン拡張 (`@sprite.pen` でアクセス) |
 | `music.rb` | 音楽拡張 (ドラム + 21 楽器) |
+| `console.rb` | コンソール拡張 (`puts` / `gets` をターミナルの表示と入力にする) |
 
 詳細は [`extensions.md`](extensions.md) を参照。
 
@@ -172,6 +173,7 @@ Smalruby3.start  # イベントループ開始 (省略すると at_exit で自�
 | 標準ブロック (motion / looks / control / sensing 等) | ✅ | ✅ (DSL として) |
 | **拡張機能 - pen** | ✅ | ✅ (`Extension::Pen`) |
 | **拡張機能 - music** | ✅ | ✅ (`Extension::Music`) |
+| **拡張機能 - コンソール** | ✅ | ✅ (`Extension::Console`。ターミナルに表示し、ターミナルから入力する) |
 | 拡張機能 - その他 (mesh, smalrubot-s1, koshien 等) | ✅ | ❌ (ブラウザ専用 API 依存) |
 | Ruby ↔ Blocks 相互変換 | ❌ | ❌ (gem 単体は Ruby のみ) |
 | ふりがな / DNCL | ❌ | ❌ (Ruby ソース直接実行) |

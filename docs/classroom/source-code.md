@@ -32,6 +32,7 @@ smalruby3-editor/
 │   │   │   │   ├── student-screen-parts.css ← 上の 3 つの部品のスタイル
 │   │   │   │   ├── student-status-view.jsx ← おかえりなさいの画面（主ボタン「つづける」・小さなリンク・「作品を読み込み直す」・「クラスから出る」の確認）
 │   │   │   │   ├── student-leave-confirm.jsx ← 「クラスから出る」の文字リンクとその場の確認（おかえりなさいとストリームの画面で使う）
+│   │   │   │   ├── student-replace-confirm.jsx ← 保存していない作品を置きかえる前の確認（始め方・おかえりなさいのボタンの並びの代わり）
 │   │   │   │   ├── student-start-method.jsx ← 参加したあとの始め方（主ボタン 1 つ + 「ほかの始め方」）#1793
 │   │   │   │   ├── assignment-page-text.jsx ← 課題のページの文を書式（見出し・マーカー・箇条書き・ラベル）にして React の要素で出す
 │   │   │   │   ├── student-assignment-goal.jsx ← レッスンの課題の「ゴール」のカード（チャレンジを N こクリア・★・レッスン・提出）
@@ -141,7 +142,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704
 │   │   │   ├── classroom-teacher-storage-keys.js ← 先生の画面の localStorage のキー（パネルの位置・お知らせの控え・総合評価の設定）。hooks・パネルと reducers/textbook-layout.js が読む
 │   │   │   ├── classroom-seat-selection.js ← 席選択の純粋ロジック（番号入力の検証・ポーリング判定・定数）
-│   │   │   ├── classroom-continue-options.js ← 続きに使える提出物の正規化・参加したあとの始め方を 1 つに決める decideStartMethod（純粋）#1201 #1202 #1793
+│   │   │   ├── classroom-continue-options.js ← 続きに使える提出物の正規化・参加したあとの始め方を 1 つに決める decideStartMethod・先生の［説明］タブの始め方の文の種類を決める assignmentStartKind・プレビューのゴールのカードに渡す設定 lessonForStart（純粋）#1201 #1202 #1793
 │   │   │   ├── classroom-student-steps.js ← 進む順の帯の状態（画面と提出状況からいまの段を決める・純粋）
 │   │   │   ├── classroom-student-analytics.js ← 生徒の参加〜提出の GA の計測（イベントの形・送らない項目・結果の分け方・秒。純粋）#1831
 │   │   │   ├── classroom-mesh-connect.js ← メッシュの接続モーダルを出すか / いま出せるかの判定（純粋）#1251

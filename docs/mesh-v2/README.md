@@ -53,7 +53,11 @@ WebSocket モードでの参加（ホストになる・グループに入る）�
 
 - 購読の準備の合図（AppSync の start_ack）が届くまで「接続中」のままにする（最大 `subscriptionReadyTimeoutMs` = 10 秒）。準備の前に「つながった」にすると、その間にほかの人が送ったメッセージを受け取れないため。
 - 10 秒たっても届かない、または購読がエラーになったときは、購読を 1 回だけ張り直す。それでもだめなら切断して接続を失敗にする（理由 `subscriptionFailed`）。購読が死んだまま「つながった」表示になり、メッセージが来なくなるのを防ぐため。
-- 制限: start_ack のあとも数秒（stg の実測で 3〜6 秒）は、AppSync の側でメッセージの一部が配信されないことがある。WebSocket モードのイベントはサーバーに残らないため、クライアントからは取り直せない。
+- 制限: start_ack のあとも数秒（stg の実測で 3〜6 秒）は、AppSync の側でデータ（変数）やメッセージの一部が配信されないことがある。
+  - **データ**: サーバーに残っている値を、つないでから 2・4・7 秒後（`joinDataSyncDelaysMs`）に取り直し、そのあとは 15 秒ごとの同期で追いつく。問い合わせを待つ間に購読で届いた新しい値は、取り直した古い値で上書きしない。グループを抜けると残りの取り直しは止まる。
+  - **データの取り直しで戻らないもの**: サーバーは、ノードごと・変数ごとに、最後に送られた値と時刻を残す（クライアントは変わった変数だけを送る）。そのため、あとから参加した人も、参加の前に送られた変数を読める。ただし、その端末が 10 分（`MESH_MEMBER_HEARTBEAT_TTL_SECONDS`）のあいだ変数を 1 つも送らないと、その端末の変数はサーバーから取り直せなくなる。その変数がもう一度送られれば届く。
+  - **名前を変えた・消した変数**: 古い名前の値は、その端末がグループを抜けるか、グループが解散するまで残る（10 分送らないあいだも返らない）。参加したままの端末にも同じように残るので、あとから参加した人とそろう。
+  - **メッセージ**: WebSocket モードのイベントはサーバーに残らないため、クライアントからは取り直せない（届かないまま）。
 
 ### クラス管理との連動
 
@@ -303,7 +307,7 @@ end-to-end 動作確認: [`tools/playwright-verify/verify-classroom-mesh-connect
 | `mesh-client.js` | Apollo Client、GraphQL endpoint URL |
 | `gql-operations.js` | GraphQL queries / mutations / subscription 定義 |
 | `network-filter.js` | エラー分類、503 検出、testWebSocket |
-| `periodic-sync.js` | WebSocket モード時の 15 秒 fallback (`fetchAllNodesData`) |
+| `periodic-sync.js` | WebSocket モード時の 15 秒 fallback と、つないだ直後の数回の取り直し (`fetchAllNodesData`) |
 | `polling-client.js` | Polling モードの 2 秒周期 (`pollEvents` / `POLL_GROUP_DATA`) |
 | `subscription-manager.js` | WebSocket subscription 受信 |
 | `heartbeat-manager.js` | host/member heartbeat と接続タイマー |

@@ -22,6 +22,9 @@ import {stageCanvasSize} from '../lib/smalruby-console.js';
 // === Smalruby: Start of studuino practice board in the right column ===
 import {isStuduinoBoardInColumn} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino practice board in the right column ===
+// === Smalruby: Start of koshien practice game in the right column ===
+import {isKoshienGameInColumn} from '../reducers/koshien-mock-panel';
+// === Smalruby: End of koshien practice game in the right column ===
 
 const colorPickerRadius = 20;
 const dragThreshold = 3; // Same as the block drag threshold
@@ -97,6 +100,9 @@ class Stage extends React.Component {
             // === Smalruby: Start of studuino practice board in the right column ===
             this.props.studuinoBoardInColumn !== nextProps.studuinoBoardInColumn ||
             // === Smalruby: End of studuino practice board in the right column ===
+            // === Smalruby: Start of koshien practice game in the right column ===
+            this.props.koshienGameInColumn !== nextProps.koshienGameInColumn ||
+            // === Smalruby: End of koshien practice game in the right column ===
             this.props.isStarted !== nextProps.isStarted;
     }
     componentDidUpdate (prevProps) {
@@ -474,6 +480,9 @@ Stage.propTypes = {
     // === Smalruby: Start of studuino practice board in the right column ===
     studuinoBoardInColumn: PropTypes.bool,
     // === Smalruby: End of studuino practice board in the right column ===
+    // === Smalruby: Start of koshien practice game in the right column ===
+    koshienGameInColumn: PropTypes.bool,
+    // === Smalruby: End of koshien practice game in the right column ===
     useEditorDragStyle: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired
 };
@@ -497,6 +506,10 @@ const mapStateToProps = state => ({
     // the practice board of the Studuino mode fills the right column in place of the stage (#3103)
     studuinoBoardInColumn: isStuduinoBoardInColumn(state),
     // === Smalruby: End of studuino practice board in the right column ===
+    // === Smalruby: Start of koshien practice game in the right column ===
+    // the practice game of the Smalruby Koshien fills the right column in place of the stage (#3640)
+    koshienGameInColumn: isKoshienGameInColumn(state),
+    // === Smalruby: End of koshien practice game in the right column ===
     // Do not use editor drag style in fullscreen or player mode.
     useEditorDragStyle: !(state.scratchGui.mode.isFullScreen || state.scratchGui.mode.isPlayerOnly)
 });

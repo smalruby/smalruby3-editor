@@ -1,3 +1,4 @@
+import { ja as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { ja as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -263,7 +264,8 @@ export default {
     'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
     'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
     'gui.textbookLayout.resetConfirm':
-        '表示を最初の画面に戻しますか？ 作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+        '作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
+    'gui.textbookLayout.resetConfirmOk': '最初に戻す',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',
@@ -581,7 +583,6 @@ export default {
     'gui.classroom.googleCourses.empty': 'クラスが見つかりません',
     'gui.classroom.googleCourses.students': '{count}人',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'テンプレートから始める…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': '今のページをテンプレートで置きかえますか？',
     'gui.classroom.evaluation.hint': 'AIの採点は下書きです。決めるのは先生です。',
     'gui.classroom.evaluation.hintMore': '詳しく',
     'gui.classroom.evaluation.hintLess': '閉じる',
@@ -841,6 +842,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': '課題を見る',
     'gui.classroom.studentAssignment.overwriteConfirm':
         '課題のスタータープロジェクトを開きますか？ 今つくっているプロジェクトは置きかわります。',
+    'gui.classroom.studentAssignment.overwriteOk': '置きかえて開く',
     'gui.classroom.studentAssignment.starterLoadFailed': 'スタータープロジェクトを開けませんでした',
     'gui.classroom.continueChoice.starter': 'スターターから始める',
     'gui.classroom.continueChoice.loadFailed': '提出した作品を開けませんでした',
@@ -860,6 +862,9 @@ export default {
         '参加したとき: ボタンでスターターから始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
     'gui.classroom.teacherDetail.previewStartNone':
         '参加したとき: いまの作品のまま始めます（前回の提出物がある生徒は、どこから始めるか選びます）',
+    'gui.classroom.teacherDetail.previewStartLesson': '参加したとき: 「はじめる」ボタンでレッスン表を開きます',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        '参加したとき: 「はじめる」ボタンでレッスン表を開きます（スターターは「ほかの始め方」から開けます）',
     'gui.classroom.continueChoice.starterDetail': '先生が用意した作品から作る',
     'gui.classroom.continueChoice.keep': 'いまの作品のまま始める',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -869,6 +874,10 @@ export default {
     'gui.classroom.assignmentEditor.openButton': '課題を編集',
     'gui.classroom.assignmentEditor.hint':
         '生徒が参加コードで参加すると、このページが表示され、ボタンでスタータープロジェクトから始めます。',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        '生徒が参加コードで参加すると、このページが表示され、いまの作品のまま始めます。',
+    'gui.classroom.assignmentEditor.hintLesson':
+        '生徒が参加コードで参加すると、このページが表示され、「はじめる」ボタンでレッスン表を開きます。',
     'gui.classroom.assignmentEditor.pageNumber': 'ページ {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'このページの説明を書きます（数行程度）',
     'gui.classroom.assignmentEditor.formatHint':
@@ -1134,6 +1143,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} こをふくむ）',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} を必須にする',
     'gui.classroom.lessonSettings.countLabel': '完了の条件の数',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        '保存したチャレンジは、どれもこのスモウルビーにはありません。このままでは保存できないので、チャレンジを選び直してください。',
     'gui.classroom.lessonSettings.missingChallenges':
         '保存したチャレンジのうち {count} 個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':
@@ -1230,6 +1241,7 @@ export default {
     'gui.classroom.standard.projectExample': '{name}（作品の名前の例）',
     'gui.classroom.standard.schoolAll': 'すべて',
     'gui.classroom.standard.schoolEs': '小学校',
+    'gui.classroom.standard.schoolHs': '高校',
     'gui.classroom.standard.schoolJhs': '中学校',
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
@@ -1523,35 +1535,23 @@ export default {
     'gui.koshienSettingsModal.rivalStop': '停止',
     'gui.koshienSettingsModal.rivalRandom': 'ランダム',
     'gui.koshienSettingsModal.turnInterval': 'ターン間隔(秒)',
-    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバーへ接続したときから使われます。',
+    'gui.koshienSettingsModal.hint': '設定は、次にAIがゲームサーバへ接続したときから使われます。',
     'gui.koshienSettingsModal.save': '保存',
-    'gui.menuBar.koshienMockPanel': '練習ゲームパネル',
-    'gui.koshienMockPanel.title': '甲子園の練習ゲーム',
-    'gui.koshienMockPanel.shrink': '小さくする',
-    'gui.koshienMockPanel.expand': '大きくする',
-    'gui.koshienMockPanel.close': '閉じる',
-    'gui.koshienMockPanel.notConnected':
-        '「プレイヤー名を◯◯にしてゲームサーバーへ接続する」を実行すると、練習ゲームが始まります。',
+    'gui.menuBar.koshienMockPanel': '練習ゲームを出す',
     'gui.koshienMockPanel.viewAll': 'すべて',
     'gui.koshienMockPanel.viewMine': 'じぶん',
     'gui.koshienMockPanel.turn': 'ターン',
-    'gui.koshienMockPanel.gameOver': 'ゲーム終了',
     'gui.koshienMockPanel.you': 'じぶん',
     'gui.koshienMockPanel.rival': 'あいて',
     'gui.koshienMockPanel.score': 'スコア',
     'gui.koshienMockPanel.actionsLeft': 'のこり行動',
-    'gui.koshienMockPanel.canMove': '移動',
     'gui.koshienMockPanel.dynamite': 'ダイナマイト',
     'gui.koshienMockPanel.bomb': 'ばくだん',
     'gui.koshienMockPanel.inWater': '水中！',
     'gui.koshienMockPanel.journal': 'ログ',
-    'gui.koshienMockPanel.expandLog': '🔲 拡大',
-    'gui.koshienMockPanel.shrinkLog': '🔳通常',
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
-    'gui.koshienMockPanel.greenFlag': 'スタート（緑の旗）',
-    'gui.koshienMockPanel.stopAll': '止める',
     'gui.koshienMockPanel.tipCoordinate': '座標',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -1713,7 +1713,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.stageNoMotionBlocks':
         'ステージが選択されています：動きブロックは使えません。\nスプライトを選択してから使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.conditionIsNotBoolean':
-        '条件がブーリアンではありません：{SOURCE}\n比較演算子（==、<、>など）を使ってください。',
+        '「{SOURCE}」は条件に使えません。\n条件には、「はい」か「いいえ」で答えられる式を書いてください（例: x > 3、x == 1）。',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '「{ SOURCE }」は命令ではないので、ここには書けません。\n命令（例: move(10)）に書きかえるか、この行を消してください。',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1758,7 +1758,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
-        'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、またはブーリアンの値を使ってください。',
+        'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、または「はい」か「いいえ」で答えられる式（例: x > 3）を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':
@@ -1885,7 +1885,8 @@ export default {
         '文字列が閉じられていません。\n`"` か `\'` を追加して文字列を閉じてください。',
     'gui.smalruby3.prismError.unexpectedEndOfInput':
         'コードが途中で終わっています。\n`end`、`)`、`]`、`}` が足りないか確認してください。',
-    'gui.smalruby3.prismError.unexpectedEnd': '余分な `end` があります。\n不要な `end` を削除してください。',
+    'gui.smalruby3.prismError.unexpectedEnd':
+        '余分な `end` があります。\n消す前に、上の行に `do` や `if` の書き忘れがないか確認してください（例: `5.times do`）。書き忘れがなければ、いらない `end` を消してください。',
     'gui.smalruby3.prismError.cannotParseExpression': 'この式を理解できません。\nつづりや文法を確認してください。',
     'gui.smalruby3.prismError.expectedHashRocket':
         'ハッシュのキーと値の間に `=>` がありません。\n`=>` を追加するか、`キー:` の書き方を使ってください。',
@@ -1896,8 +1897,44 @@ export default {
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
     'gui.smalruby3.prismError.missingEndAt':
         '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
+    'gui.smalruby3.prismError.missingQuoteAt':
+        '{ LINE } 行目の文字列が閉じられていません。\n`{ EXAMPLE }` のように、文字列の前と後の両方に `{ QUOTE }` を書いてください。',
+    'gui.smalruby3.prismError.missingCommaInArray':
+        '`{ TOKEN }` の前に `,` がありません。\n配列の値は、`[1, 2]` のように `,` で区切ってください。',
+    'gui.smalruby3.prismError.missingCommaInArgs':
+        '`{ TOKEN }` の前に `,` がありません。\n`(` と `)` の中の値は `,` で区切ってください。つなげるときは、あいだに `+` を書いてください。',
+    'gui.smalruby3.prismError.missingDoAt':
+        '{ LINE } 行目の最後に `do` がありません。\n`{ EXAMPLE }` のように、`do` を書いてください。',
+    'gui.smalruby3.prismError.missingIfAt':
+        '{ LINE } 行目の初めに `if` がありません。\n`{ EXAMPLE }` のように、条件の前に `if` を書いてください。',
+    'gui.smalruby3.prismError.clauseWithoutOpener':
+        'この `{ TOKEN }` に合う `{ OPENER }` がありません。\n上の行に `{ OPENER }` の書き忘れがないか、`{ TOKEN }` の前に余分な `end` がないか確認してください。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
+    'gui.smalruby3.prismError.invalidSymbol':
+        '`:` の使い方が正しくありません。\n`:` を文字列として使うときは、`":"` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.unterminatedSymbol':
+        '`:` の後の文字列が閉じられていません。\n`:` を文字列として使うときは、`":"` のように `:` の前と後に `"` を書いてください。',
+    'gui.smalruby3.prismError.unterminatedInterpolatedString':
+        '文字列が閉じられていません。\n文字列は `"` で囲んで、中の `{ OPEN }` は `}` で閉じてください（例: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unclosedInterpolation':
+        '`}` が足りません。\n文字列の中の `{ OPEN }` は `}` で閉じてください（例: `{ EXAMPLE }`）。',
+    'gui.smalruby3.prismError.unexpectedToken':
+        'ここに `{ TOKEN }` を書くことはできません。\nその前に `}`、`"`、`(` などの書き忘れがないか、余分な `{ TOKEN }` がないか確認してください。',
+    'gui.smalruby3.prismError.unexpectedValue':
+        'ここに続けて書くことはできません。\nその前に `}`、`"`、`+` などの書き忘れがないか確認してください。',
+    'gui.smalruby3.prismError.missingValue':
+        'ここに入る値（数や文字列など）がありません。\n記号を文字列として使うときは、`","` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.missingMethodName':
+        '`.` の後に命令がありません。\n`.` の後に命令を書いてください。`.` を文字列として使うときは、`"."` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.cannotAssign':
+        '変数に値を入れる書き方が正しくありません。\n`=` や `,` を文字列として使うときは、`"="` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.expectedCloseBracket':
+        '`{ CLOSE }` が足りません。\n`{ OPEN }` を `{ CLOSE }` で閉じてください。',
+    'gui.smalruby3.prismError.unterminatedRegexp':
+        '`/` が閉じられていません。\n`/` を文字列として使うときは、`"/"` のように `"` で囲んでください。',
+    'gui.smalruby3.prismError.unfinishedBefore':
+        '`{ TOKEN }` の前が、書きかけになっています。\n`}`、`"`、`)` などの書き忘れがないか確認してください。',
     'gui.smalruby3.prismError.invalidBreak':
         '`break` は繰り返しの中でしか使えません。また、break に当たるブロックはありません。\n繰り返しは「〜まで繰り返す」の条件で止めてください（例: until x > 3 ... end）。',
     'gui.smalruby3.prismError.invalidNext':
@@ -2387,6 +2424,7 @@ export default {
 
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'レッスンの課題',
     'gui.lessonTaskBar.position': '{number} / {count}',
     'gui.lessonTaskBar.hint': 'ヒント',
@@ -2489,6 +2527,20 @@ export default {
     'gui.studuinoRightColumn.showTargets': 'スプライトと背景を見る',
     'gui.studuinoRightColumn.shown': 'ステージとスプライトを出しています。',
     'gui.studuinoRightColumn.backToBoard': '練習用の基板にもどす',
+    'gui.koshienRightColumn.hidden': '{name}・ステージは隠れています。',
+    'gui.koshienRightColumn.hiddenStage': 'ステージは隠れています。',
+    'gui.koshienRightColumn.showTargets': 'スプライトと背景を見る',
+    'gui.koshienPracticeGame.title': '練習ゲーム',
+    'gui.koshienPracticeGame.notStarted': 'まだ始めていません',
+    'gui.koshienPracticeGame.playing': '対戦中',
+    'gui.koshienPracticeGame.goal': 'ゴール！',
+    'gui.koshienPracticeGame.stopped': '止めました',
+    'gui.koshienPracticeGame.howToStart':
+        '緑の旗を押すと、練習ゲームが始まります。（「ゲームサーバへ接続する」のブロックから動きます）',
+    'gui.koshienPracticeGame.wideJournal': '広いログ',
+    'gui.koshienPracticeGame.wideJournalTitle': 'ON にすると、ログの欄を縦に広げます',
+    'gui.koshienPracticeGameButton.show': '練習ゲームを出す',
+    'gui.koshienPracticeGameButton.shown': '練習ゲームを出しています',
     'gui.lessonHint.ariaLabel': 'ヒント',
     'gui.lessonHint.position': 'ヒント {number} / {count}',
     'gui.lessonHint.prev': 'もどる',

@@ -358,8 +358,10 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
   CLI では `gh workflow run ci-cd.yml --ref <branch>`（人間のトークンで。Bot は workflow_dispatch ができない）。
 
 GitHub Pages へのプレビュー（`smalruby.jp/smalruby3-editor/<branch>/`・prod の API）と develop 版
-（`smalruby.jp/smalruby3-editor/`）の出力はやめた。gh-pages ブランチに残っている内容は消さずに置いてあり、
-もう更新されない。本番（smalruby.app）は従来どおり `build-and-deploy` が `smalruby/smalruby.app` へ出す。
+（`smalruby.jp/smalruby3-editor/`）の出力はやめた。入口の `smalruby.jp/smalruby3-editor/` は、`?` と `#` を引き継いで
+`https://smalruby.app/` へ転送するページにしてある（gh-pages ブランチの `index.html`）。ほかの残っているファイル
+（旧プレビューの一部など）は消さずに置いてあり、CI からはもう更新されない。本番（smalruby.app）は `build-and-deploy` が
+S3 + CloudFront へ出す（`docs/hosting/README.md`）。
 
 - ブランチ単位の `concurrency` はワークフロー全体のまま（プレフィックスが分かれているので、
   ブランチ間で競合しない）。

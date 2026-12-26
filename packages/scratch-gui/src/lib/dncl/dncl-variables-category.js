@@ -1,6 +1,23 @@
 // === Smalruby: This file is Smalruby-specific (Japanese mode Variables flyout) ===
 
 /**
+ * A view of a workspace whose `getVariablesOfType` answers only the variables / lists of the sprite.
+ * Everything else goes to the real workspace.
+ * @param {object} workspace - The Blockly workspace.
+ * @returns {object} The view.
+ */
+const spriteOnlyWorkspace = (workspace) => {
+    const getVariablesOfType = (type) => workspace.getVariablesOfType(type).filter((variable) => variable.isLocal);
+    return new Proxy(workspace, {
+        get: (target, property) => {
+            if (property === 'getVariablesOfType') return getVariablesOfType;
+            const value = target[property];
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+    });
+};
+
+/**
  * The Variables flyout of the Japanese mode keeps only the variables / lists of the sprite.
  *
  * The Japanese does not write the stage variables / lists (`$a`, docs/dncl/design.md, "ステージの変数は書かない"):
@@ -19,15 +36,7 @@
  */
 const getDnclVariablesCategory = (getVariablesCategory, workspace, isStage) => {
     if (isStage) return [];
-    const getVariablesOfType = (type) => workspace.getVariablesOfType(type).filter((variable) => variable.isLocal);
-    const spriteOnlyWorkspace = new Proxy(workspace, {
-        get: (target, property) => {
-            if (property === 'getVariablesOfType') return getVariablesOfType;
-            const value = target[property];
-            return typeof value === 'function' ? value.bind(target) : value;
-        },
-    });
-    return getVariablesCategory(spriteOnlyWorkspace);
+    return getVariablesCategory(spriteOnlyWorkspace(workspace));
 };
 
-export { getDnclVariablesCategory };
+export { getDnclVariablesCategory, spriteOnlyWorkspace };

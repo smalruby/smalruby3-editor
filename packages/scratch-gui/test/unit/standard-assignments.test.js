@@ -16,6 +16,7 @@ import { findStandardTime } from '../../src/lib/classroom-standard-assignments.j
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
 import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
+import guiJa from '../../src/locales/ja.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -469,6 +470,7 @@ describe('standard assignments (assignments/)', () => {
                 ],
             ],
             ['sensor-control', ['intro', 'sensor-led', 'auto-light', 'motor', 'iot', 'problem-solving']],
+            ['koshien', ['search-goal', 'strategy']],
         ]);
     });
 
@@ -531,7 +533,7 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
-        test('the high school page shows the two upcoming units of 情報I', () => {
+        test('the high school page shows the two upcoming units of 情報I and the koshien special class', () => {
             const hs = index.upcoming.filter((u) => u.schoolType === 'hs');
             // プログラミングの単元は (3) の細かい項目まで書く。メッシュの単元は、データを集めて分析する活動・
             // つながりを設計する活動を足すまでは (3) と (4) の両方を書く（#3617 の Q8・Q10）
@@ -539,7 +541,7 @@ describe('standard assignments (assignments/)', () => {
                 ['情報I (3) ア(イ)・イ(イ)'],
                 ['情報I (3) ア(イ)', '情報I (4)'],
             ]);
-            expect(index.units.filter((u) => u.schoolType === 'hs')).toEqual([]);
+            expect(index.units.filter((u) => u.schoolType === 'hs').map((u) => u.name)).toEqual(['koshien']);
         });
 
         test('the pages call the exam notation 共通テスト用プログラム表記, not DNCL', () => {
@@ -880,8 +882,9 @@ describe('standard assignments (assignments/)', () => {
                     expect(index.units.map((u) => u.name)).toContain(n.unit);
                     // リンクは 1 つ（link）か、教科書会社ごとの表（textbooks）のどちらか
                     expect(Boolean(n.link)).toBe(!n.textbooks);
-                    const links = n.textbooks ? n.textbooks.map((t) => t.link) : [n.link];
-                    expect(links.length).toBeGreaterThan(0);
+                    // 教科書の表はリンクを持たない（会社・教科書名・章・ページだけ）
+                    const links = n.textbooks ? [] : [n.link];
+                    expect(links.length + (n.textbooks || []).length).toBeGreaterThan(0);
                     links.forEach((l) => expect(l.href).toMatch(/^https:\/\//));
                     // 欄が欠けると build.mjs が「undefined」をページに書くので、全部の欄に文字があるかを見る
                     [
@@ -890,7 +893,7 @@ describe('standard assignments (assignments/)', () => {
                         n.text,
                         n.short,
                         ...links.map((l) => l.text),
-                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.topic]),
+                        ...(n.textbooks || []).flatMap((t) => [t.publisher, t.book, t.chapter, t.pages]),
                     ].forEach((v) => {
                         expect(typeof v).toBe('string');
                         expect(v.trim()).not.toBe('');
@@ -937,21 +940,21 @@ describe('standard assignments (assignments/)', () => {
                 const TEXTBOOKS = [
                     [
                         '開隆堂出版',
-                        'チャットアプリを制作しよう',
-                        'やってみよう！プログラミング',
-                        'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+                        '技術・家庭 技術分野 テクノロジーに希望をのせて',
+                        'D 情報の技術 2-1 双方向性のあるコンテンツのプログラミングによる問題解決',
+                        'p.248〜263',
                     ],
                     [
                         '教育図書',
-                        'PTAバザーの案内マップ',
-                        'D編のプログラム',
-                        'https://www.kyoiku-tosho.co.jp/junior-hs/support_r5/program/gijyutsu_4_program.html',
+                        '新 技術・家庭 技術分野 明日を創造する',
+                        'D編 情報の技術 2章 技術を生かそう①',
+                        'p.194〜219',
                     ],
                     [
                         '東京書籍',
-                        '学校図書館問い合わせチャットシステム',
-                        '双方向性のあるコンテンツの資料',
-                        'https://tsho.jp/07j/gi/m/',
+                        '新編 新しい技術・家庭 技術分野 未来を創るTechnology',
+                        '4編2章 双方向性のあるコンテンツのプログラミングによる問題解決',
+                        'p.220〜237',
                     ],
                 ];
                 const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
@@ -960,13 +963,28 @@ describe('standard assignments (assignments/)', () => {
                 test('the chat unit lists the three textbooks in one table, in the same form', () => {
                     const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
                     expect(box).toContain('<b>教科書とあわせて使う</b>');
-                    expect(box).toContain('次の教科書の題材は、この単元と同じスモウルビーで進められます。');
-                    const rows = [
-                        ...box.matchAll(
-                            /<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td><td><a href="([^"]*)" target="_blank" rel="noopener">([^<]*)</g,
-                        ),
-                    ].map(([, publisher, topic, href, text]) => [publisher, topic, text, href]);
+                    expect(box).toContain(
+                        'この単元と同じ「双方向性のあるコンテンツのプログラミング」を扱っています。',
+                    );
+                    const ROW =
+                        /<tr><th scope="row">(.*?)<span>(.*?)<\/span><\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g;
+                    const rows = [...box.matchAll(ROW)].map(([, ...cells]) => cells);
                     expect(rows).toEqual(TEXTBOOKS);
+                });
+
+                // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
+                test('no page links to the publishers', () => {
+                    const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
+                    expect(box).not.toMatch(/<a |https?:/);
+                    const pages = [
+                        readPage('chat', TEACHER_PAGE),
+                        readPage('sensor-control', TEACHER_PAGE),
+                        readPage('jhs', 'index.html'),
+                        JSON.stringify(site),
+                    ];
+                    pages.forEach((text) => {
+                        expect(text).not.toMatch(/tsho\.jp|tokyo-shoseki|kairyudo|kyoiku-tosho/);
+                    });
                 });
 
                 test('the table is only on the page of the chat unit', () => {
@@ -988,7 +1006,7 @@ describe('standard assignments (assignments/)', () => {
 
                 test('the student entrance of the chat unit does not show the textbooks', () => {
                     const html = fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8');
-                    TEXTBOOKS.forEach(([, , , href]) => expect(html).not.toContain(href));
+                    TEXTBOOKS.forEach(([publisher]) => expect(html).not.toContain(publisher));
                 });
             });
         });
@@ -1004,6 +1022,7 @@ describe('standard assignments (assignments/)', () => {
                 ['kyou-kara-programmer', 'kyou-kara-programmer'],
                 ['chat', 'chat-wo-tsukurou'],
                 ['sensor-control', 'jidou-sensor-motor'],
+                ['koshien', 'koshien-ni-chousen'],
             ]);
             site.lessons.forEach((l) => {
                 expect(index.units.map((u) => u.name)).toContain(l.unit);
@@ -1189,6 +1208,8 @@ describe('standard assignments (assignments/)', () => {
                     'chihou-quiz-wo-tsukurou-ruby',
                     'rizumu-wo-tsukurou-ruby',
                     'catch-game-wo-tsukurou-ruby',
+                    'koshien-ni-chousen',
+                    'koshien-ni-chousen-ruby',
                 ],
                 jhs: [
                     'kyou-kara-programmer',
@@ -1196,8 +1217,10 @@ describe('standard assignments (assignments/)', () => {
                     'jidou-sensor-motor',
                     'kotoba-yosou-ai',
                     'kyou-kara-programmer-ruby',
+                    'koshien-ni-chousen',
+                    'koshien-ni-chousen-ruby',
                 ],
-                hs: ['kotoba-yosou-ai'],
+                hs: ['kotoba-yosou-ai', 'koshien-ni-chousen', 'koshien-ni-chousen-ruby'],
             };
             SCHOOL_TYPES.forEach((type) => {
                 const section = lessonSection(readPage(type, 'index.html'));
@@ -1224,13 +1247,14 @@ describe('standard assignments (assignments/)', () => {
             expect(ruby).toContain('Ruby・各教科・小5〜中3');
         });
 
-        test('a school type page without a course opens the editor (Ruby and the Japanese notation too)', () => {
+        // 合うコースの無い学校の種類だけに、エディタを開くボタン（ルビー・日本語の表記も）を代わりに出す
+        test('a school type page without a course opens the editor instead (Ruby and the Japanese notation too)', () => {
             SCHOOL_TYPES.forEach((type) => {
                 const html = readPage(type, 'index.html');
                 const m = html.match(/<section class="try" id="editor">.*?<\/section>/s);
                 const hasCourse = site.courses.some((c) => overlaps(c.grades, SCHOOL_GRADES[type]));
                 expect({ type, editor: !!m }).toEqual({ type, editor: !hasCourse });
-                if (hasCourse) return;
+                if (!m) return;
                 expect(hrefs(m[0])).toEqual(site.editorLinks.map((l) => `../../${l.query}`));
                 expect(html).not.toContain('?lesson=');
             });
@@ -1837,6 +1861,59 @@ describe('standard assignments (assignments/)', () => {
                     JSON.parse(fs.readFileSync(path.join(tmp, 'new-unit/v1.0.0/a/assignment.json'), 'utf8')).title,
                 ).toBe('other');
             });
+        });
+    });
+
+    // 高校生向け・2 時間の甲子園の特別授業（#3329）。1 時間 = 1 課題で、ワークシートは 3〜6 ページの「便利な道具」
+    test('the koshien special class for high school takes 2 hours with 3 to 6 worksheet pages', () => {
+        const unit = readJson('koshien', 'unit.json');
+        expect(unit.schoolType).toBe('hs');
+        expect(unit.hours).toBe(2);
+        expect(unit.times).toEqual(['search-goal', 'strategy']);
+        const [first, second] = unit.times.map((name) => readJson('koshien', name, 'assignment.json'));
+        expect(first.lessons).toEqual([
+            {
+                course: 'koshien-ni-chousen',
+                lessons: ['koshien-l1', 'koshien-l2', 'koshien-l3', 'koshien-l4', 'koshien-l5', 'koshien-l6'],
+            },
+        ]);
+        expect(second.lessons).toEqual([
+            {
+                course: 'koshien-ni-chousen',
+                lessons: ['koshien-l7', 'koshien-l8', 'koshien-l9', 'koshien-l10', 'koshien-l11'],
+            },
+        ]);
+        const pages = [...first.worksheetPages, ...second.worksheetPages];
+        expect(new Set(pages).size).toBe(pages.length);
+        expect(pages.length).toBeGreaterThanOrEqual(3);
+        expect(pages.length).toBeLessThanOrEqual(6);
+        // 2 時間目に作戦シートを提出し、作品は「AI を保存」の .rb
+        expect(second.submit.worksheet).toBe(true);
+        expect(second.submit.project.endsWith('.rb')).toBe(true);
+    });
+
+    // 生徒はワークシートを手もとで見ながら練習設定を操作するので、対戦相手の AI は画面の見出しと同じ言葉で書く
+    test('the koshien worksheet calls the rival by the label of the practice settings', () => {
+        const label = guiJa['gui.koshienSettingsModal.rival'];
+        const names = readPage('src', 'hs-koshien-2h', 'worksheet.html').match(/相手\s*の?\s*AI/g);
+        expect([...new Set(names)]).toEqual([label]);
+    });
+
+    // 座標の方眼（2 ページ）は、地形・経路・アイテムを鉛筆で書き込む。マスが 6mm より小さいと書き込めない
+    test('the cells of the koshien grid to write in are 6mm or larger', () => {
+        const html = readPage('src', 'hs-koshien-2h', 'worksheet.html');
+        const [, width, height] = html.match(/\.grid\.big td\{ width:([\d.]+)mm; height:([\d.]+)mm;/);
+        expect(Number(width)).toBeGreaterThanOrEqual(6);
+        expect(Number(height)).toBe(Number(width));
+        // そうげんと白紙の両方が、この大きさで描かれる
+        expect(html).toContain("draw(document.getElementById('map-meadow'), find('meadow'), 'big', ROUTE);");
+        expect(html).toContain("draw(document.getElementById('map-blank'), null, 'big');");
+    });
+
+    test('the koshien courses link to the worksheet of the special class', () => {
+        ['koshien-ni-chousen', 'koshien-ni-chousen-ruby'].forEach((id) => {
+            const course = COURSES.find((c) => c.id === id);
+            expect(course.materials.map((m) => m.url)).toContain(`${ASSIGNMENTS_URL}koshien/`);
         });
     });
 

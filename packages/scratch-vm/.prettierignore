@@ -96,10 +96,12 @@ test/unit/*
 !test/unit/blocks_operators_regex.js
 !test/unit/runtime_extension_hat_shape.js
 !test/unit/extension_koshien.js
+!test/unit/extension_smalruby_ruby_split.js
 !test/unit/koshien_map_utils.js
 !test/unit/koshien_green_flag_hats.js
 !test/unit/koshien_mock_game.js
 !test/unit/koshien_ruby_type_check.js
+!test/unit/koshien_journal_locale.js
 !test/unit/extension_mesh_v2_delta_repro.js
 !test/unit/extension_mesh_v2_delta.js
 !test/unit/extension_mesh_v2_domain.js
@@ -127,6 +129,7 @@ test/unit/*
 !test/unit/mesh_service_v2_cost.js
 !test/unit/mesh_service_v2_global_vars.js
 !test/unit/mesh_service_v2_integration.js
+!test/unit/mesh_service_v2_join_data_sync.js
 !test/unit/mesh_service_v2_order.js
 !test/unit/mesh_service_v2_order_key.js
 !test/unit/mesh_service_v2_poll_group_data.js

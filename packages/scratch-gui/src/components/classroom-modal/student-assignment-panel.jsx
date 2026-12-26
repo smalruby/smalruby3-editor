@@ -38,6 +38,7 @@ const StudentAssignmentPanel = ({
     isLoading,
     joinedInfo,
     pageIndex,
+    replaceConfirm = null,
     startMethod,
     studentLesson = null,
     onChooseStarter,
@@ -187,6 +188,7 @@ const StudentAssignmentPanel = ({
                     continueOptions={continueOptions}
                     isLoading={isLoading}
                     method={startMethod}
+                    replaceConfirm={replaceConfirm}
                     onKeepCurrent={onClose}
                     onLoadStarter={onChooseStarter}
                     onLoadSubmission={onLoadSubmission}
@@ -212,6 +214,8 @@ const StudentAssignmentPanel = ({
 };
 
 StudentAssignmentPanel.propTypes = {
+    // 作品を置きかえる前の確認。あるあいだはボタンの並びの代わりに出す（#4659）
+    replaceConfirm: PropTypes.node,
     // 「課題を見る」から開き直した（始め方は出さず、最後のページは「とじる」）
     assignmentReopened: PropTypes.bool,
     assignment: PropTypes.shape({

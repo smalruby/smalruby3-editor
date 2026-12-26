@@ -33,6 +33,9 @@ const StageComponent = props => {
         // === Smalruby: Start of studuino practice board in the right column ===
         studuinoBoardInColumn,
         // === Smalruby: End of studuino practice board in the right column ===
+        // === Smalruby: Start of koshien practice game in the right column ===
+        koshienGameInColumn,
+        // === Smalruby: End of koshien practice game in the right column ===
         micIndicator,
         question,
         stageSize,
@@ -57,8 +60,12 @@ const StageComponent = props => {
                     // === Smalruby: End of console ===
                     // === Smalruby: Start of studuino practice board in the right column ===
                     // the practice board of the Studuino mode fills the right column in place of the stage
-                    {[styles.hiddenForConsole]: studuinoBoardInColumn}
+                    {[styles.hiddenForConsole]: studuinoBoardInColumn},
                     // === Smalruby: End of studuino practice board in the right column ===
+                    // === Smalruby: Start of koshien practice game in the right column ===
+                    // the practice game of the Smalruby Koshien fills the right column in place of the stage
+                    {[styles.hiddenForConsole]: koshienGameInColumn}
+                    // === Smalruby: End of koshien practice game in the right column ===
                 )}
                 onDoubleClick={onDoubleClick}
             >
@@ -175,6 +182,9 @@ StageComponent.propTypes = {
     // === Smalruby: Start of studuino practice board in the right column ===
     studuinoBoardInColumn: PropTypes.bool,
     // === Smalruby: End of studuino practice board in the right column ===
+    // === Smalruby: Start of koshien practice game in the right column ===
+    koshienGameInColumn: PropTypes.bool,
+    // === Smalruby: End of koshien practice game in the right column ===
     dragRef: PropTypes.func,
     isColorPicking: PropTypes.bool,
     isFullScreen: PropTypes.bool.isRequired,

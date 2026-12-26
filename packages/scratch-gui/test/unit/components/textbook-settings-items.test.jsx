@@ -1,8 +1,9 @@
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import TextbookSettingsItems, { TextbookJoinItem } from '../../../src/components/menu-bar/textbook-settings-items.jsx';
+import { setConfirmDialogHost } from '../../../src/lib/confirm-dialog';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/lib/classroom-api', () => ({
@@ -69,15 +70,32 @@ describe('TextbookSettingsItems', () => {
         expect(byTestId(container, 'settings-join-classroom')).toBeNull();
     });
 
-    test('puts the look back only after the confirm', () => {
-        const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
-        const { container, types } = renderItems({ handyFeatures: true, classroomUsed: true });
-        fireEvent.click(byTestId(container, 'settings-reset-display'));
-        expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+    test('puts the look back only after the answer of the shared confirm dialog', async () => {
+        const windowConfirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+        const answers = [];
+        const ask = jest.fn(() => new Promise((resolve) => answers.push(resolve)));
+        const unregister = setConfirmDialogHost(ask);
+        try {
+            const { container, types, onRequestClose } = renderItems({ handyFeatures: true, classroomUsed: true });
+            const click = () => fireEvent.click(byTestId(container, 'settings-reset-display'));
+            click();
+            expect(onRequestClose).toHaveBeenCalledTimes(1);
+            const question = ask.mock.calls[0][0];
+            expect(question.title.id).toBe('gui.textbookLayout.resetDisplay');
+            expect(question.body.id).toBe('gui.textbookLayout.resetConfirm');
+            expect(question.confirm.id).toBe('gui.textbookLayout.resetConfirmOk');
+            await act(async () => answers[0](false));
+            expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
 
-        confirm.mockReturnValue(true);
-        fireEvent.click(byTestId(container, 'settings-reset-display'));
-        expect(types()).toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+            click();
+            // Nothing changes while the dialog waits for the answer
+            expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+            await act(async () => answers[1](true));
+            expect(types()).toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
+            expect(windowConfirm).not.toHaveBeenCalled();
+        } finally {
+            unregister();
+        }
     });
 
     test('marks nothing as disabled while the backpack is empty', () => {
@@ -112,7 +130,8 @@ describe('TextbookSettingsItems', () => {
         });
 
         test('greys out putting the look back, tells why on hover, and shows no notice', () => {
-            const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+            const ask = jest.fn(() => Promise.resolve(true));
+            const unregister = setConfirmDialogHost(ask);
             const { container, store, types, onRequestClose, onClickSettingsButton } = renderItems(locked);
             const item = byTestId(container, 'settings-reset-display');
             const li = item.closest('li');
@@ -120,7 +139,8 @@ describe('TextbookSettingsItems', () => {
             expect(li.getAttribute('title')).toBe('You cannot put the look back while the backpack has something in it.');
             expect(li.className).toMatch(/disabled/);
             fireEvent.click(item);
-            expect(confirm).not.toHaveBeenCalled();
+            unregister();
+            expect(ask).not.toHaveBeenCalled();
             expect(types()).not.toContain('scratch-gui/StageSize/SET_STAGE_SIZE');
             expect(types()).not.toContain('scratch-gui/alerts/SHOW_ALERT');
             expect(store.getActions()).toEqual([]);
