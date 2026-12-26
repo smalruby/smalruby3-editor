@@ -5590,6 +5590,17 @@ $seat-tile-min: 36px;
     color: hsla(225, 15%, 40%, 1);
 }
 
+.class-settings-co-teacher-hint,
+.class-list-no-email {
+    margin: 0;
+    font-size: 0.8rem;
+    color: hsla(225, 15%, 40%, 1);
+}
+
+.class-settings-co-teacher-hint {
+    flex-basis: 100%;
+}
+
 .co-teacher-chip-email {
     padding: 0.2rem 0.2rem 0.2rem 0.7rem;
     font-size: 0.8rem;

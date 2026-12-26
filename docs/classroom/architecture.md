@@ -395,7 +395,7 @@ erDiagram
 1 つの課題を作成者（`teacherSub`）に加えて複数の先生で共同管理できる（クラス（学級）単位の共同管理は後述の `ClassroomGroups` 側で行う）。
 
 - 招待は **email** で行い `coTeacherEmails: string[]`（正規化: 小文字）に保持する。ログイン前の相手も指定でき、Google / Microsoft の混在も可。
-- 先生トークン検証 (`verifyTeacherIdToken`) は `{sub, email}` を返す。Google は `email_verified` のときのみ email を採用、Microsoft は `email` / `preferred_username`。
+- 先生トークン検証 (`verifyTeacherIdToken`) は `{sub, email}` を返す。Google は `email_verified` のときのみ email を採用、Microsoft は `xms_edov`（メールの確認済みの印）が真のときのみ `email` を採用する。採用できるメールが無い先生は、自分の課題・クラスは使えるが、共同の先生としては照合されない。
 - 所有権判定は `canManageClassroom(classroom, identity)` = 「`teacherSub === sub` または `coTeacherEmails` に自分の email が含まれる」。全ての先生向け操作で使用。co-teacher は owner と**完全同等**（課題削除・共同管理者の追加/解除も可）。
 - 作成者は `teacherSub` で管理され `coTeacherEmails` には含めないため、co-teacher API から作成者を外すことはできない（管理者ゼロを防止）。
 - `GET /classrooms` は次の 3 つの和集合: owner 分（`teacherSub-index`）、課題単位の co-taught 分（**逆引き索引** `ClassroomCoTeacherIndex` → `BatchGetItem`）、**管理できるクラス（所有 + 共同管理）に属する課題**（管理クラスを列挙し、クラスごとに `groupId-index` を Query）。3 つ目は作成者を問わず拾うので、共同管理者にはオーナーが作った課題が、オーナーには共同管理者が作った課題が見える。各課題は `role`（owner / co-teacher）を返し、フロントの「共同管理」バッジに使う。

@@ -2,9 +2,7 @@ import React from 'react';
 import MobileGui from '../components/mobile-gui/mobile-gui.jsx';
 import { ClassroomTeacherModalAboveGui } from '../containers/classroom-teacher-modal-host.jsx';
 import GUI from '../containers/gui.jsx';
-import useDisplayMode from './use-display-mode.js';
-import { isMobileGuiShown } from './use-is-mobile-gui.js';
-import useIsNarrowScreen from './use-is-narrow-screen.js';
+import useIsMobileGui from './use-is-mobile-gui.js';
 
 /**
  * 狭い viewport で <MobileGui>、そうでなければ <GUI> を出し分けるラッパー。
@@ -21,11 +19,7 @@ import useIsNarrowScreen from './use-is-narrow-screen.js';
  * @returns {JSX.Element} 選択された GUI コンポーネント
  */
 const ResponsiveGui = (props) => {
-    const isNarrow = useIsNarrowScreen();
-    const displayMode = useDisplayMode();
-
-    // The same rule as the sentences that name the menu of the phone screen (#4630).
-    const isMobile = isMobileGuiShown(displayMode, isNarrow);
+    const isMobile = useIsMobileGui();
 
     return (
         <ClassroomTeacherModalAboveGui>
