@@ -368,7 +368,7 @@ const ControlFlowHandlers = {
         const saved = this._saveContext();
 
         const preBlocks = [];
-        const callState = this._methodCallState();
+        const callState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         let cond = this._processCondition(node.predicate);
         const split = this._splitPreBlocksAndValue(cond);
         cond = split.value;
@@ -479,7 +479,7 @@ const ControlFlowHandlers = {
         const saved = this._saveContext();
 
         const preBlocks = [];
-        const callState = this._methodCallState();
+        const callState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         let cond = this._processCondition(node.predicate);
         const split = this._splitPreBlocksAndValue(cond);
         cond = split.value;
@@ -541,7 +541,8 @@ const ControlFlowHandlers = {
      * generator does not write them: the condition is written once, as in Ruby.
      * @param {object} node - The condition node.
      * @param {Array} preBlocks - The blocks put before the loop by the first visit of the condition.
-     * @param {object} callState - The state before the first visit (see `_methodCallState`).
+     * @param {object} callState - The state before the first visit (see `_methodCallState`), with
+     *     `returnValueTemps` (see `_copyOfReturnValueTemps`).
      * @returns {Array} The statement blocks to put at the end of the body (none if no call).
      */
     _conditionCallsAgain(node, preBlocks, callState) {
@@ -562,10 +563,14 @@ const ControlFlowHandlers = {
         try {
             // Two return values in the condition are saved in variables again too (issue #1725), so
             // the condition reads the values of this check, not of the first one.
+            // The lines in `(...)` save theirs in the same variables as the first time, or the condition gets
+            // other variables than the statement of the loop (issue #5228).
+            const again = this._withReturnValueTempsKept(
+                () => this._processCondition(node),
+                callState.returnValueTemps,
+            );
             split = this._splitPreBlocksAndValue(
-                this._withReturnValueTempsKept(() =>
-                    this._saveReturnValuesUsedTwice(this._processCondition(node), node),
-                ),
+                this._withReturnValueTempsKept(() => this._saveReturnValuesUsedTwice(again, node)),
             );
         } finally {
             context.methodCallIndices = after.methodCallIndices;

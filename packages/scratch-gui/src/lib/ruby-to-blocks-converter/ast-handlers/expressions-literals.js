@@ -169,7 +169,7 @@ const ExpressionsLiterals = {
         // Parenthesized expression e.g. (1), (x + 1), (a; b; c)
         // Delegate to the inner StatementsNode so chaining/sequencing is handled correctly
         if (node.body) {
-            return this.visit(node.body);
+            return this._visitStatementsInExpression(node, node.body);
         }
         return new Primitive('nil', null, node);
     },

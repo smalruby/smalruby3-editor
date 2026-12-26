@@ -172,14 +172,23 @@ const CoreHandlers = {
         // Only the statements directly in a block body are checked: a nested body sets it again.
         const bodyKind = this._context.statementBodyKind;
         this._context.statementBodyKind = null;
+        // The value of `(...)` in an expression: the statement outside saves the return values (#5228).
+        const isOperand = this._context.operandStatements === node;
+        this._context.operandStatements = null;
+        const savedReturnValueOutside = this._context.savedReturnValueInStatement;
+        let leavesReturnValues = false;
         const blocks = [];
         node.body.forEach((childNode, index) => {
+            const isLast = index === node.body.length - 1;
+            this._context.currentStatement = { node: childNode, isOperand: isOperand && isLast };
             // Reset per-statement operator indices so each statement's operators are independently indexed.
             // This ensures `1 != 50\n2 != 60` produces two blocks both with index :1, while
             // `1 != 50 && 2 != 60` (a single expression) produces indices :1 and :2.
             // Note: literalCallIndices are NOT reset per-statement - they accumulate across statements.
-            this._context.methodCallIndices = Object.create(null);
-            this._context.savedReturnValueInStatement = false;
+            // The lines in `(...)` of an expression are a part of the statement outside, which still has
+            // to read the values saved before them (`foo(1) + (foo(2) + foo(3))`, issue #5228).
+            if (!isOperand) this._context.methodCallIndices = Object.create(null);
+            this._context.savedReturnValueInStatement = isOperand && savedReturnValueOutside;
             if (bodyKind && bodyKind !== 'top' && nodeTypeName(childNode) === 'DefNode') {
                 // On any line, not only on the first one (#1554). The body of a class is not a block
                 // body (`bodyKind` is null), so a method written directly in a class is still converted;
@@ -190,9 +199,11 @@ const CoreHandlers = {
                 );
             }
             // A statement that uses two return values saves them in variables first (issue #1725).
-            const block = this._saveReturnValuesUsedTwice(this.visit(childNode), childNode);
+            let block = this.visit(childNode);
+            leavesReturnValues = isOperand && isLast && this._isValueBlock(_.isArray(block) ? _.last(block) : block);
+            if (!leavesReturnValues) block = this._saveReturnValuesUsedTwice(block, childNode);
             if (bodyKind) {
-                this._checkStatementInBody(childNode, block, bodyKind, index === node.body.length - 1);
+                this._checkStatementInBody(childNode, block, bodyKind, isLast);
             }
             this._checkStatementHasHandler(childNode, block);
             if (_.isArray(block)) {
@@ -205,6 +216,8 @@ const CoreHandlers = {
         });
         this._context.inMyBlockDefinition = savedInMyBlockDefinition;
         this._context.statementBodyKind = bodyKind;
+        // Not linked: the statement outside has to see each block (#5228), and links them.
+        if (leavesReturnValues) return blocks;
 
         let prevBlock = null;
         const result = [];
@@ -249,6 +262,23 @@ const CoreHandlers = {
             }
         });
         return result;
+    },
+
+    /**
+     * Visit the statements of `(...)` or `begin ... end`. When it is a part of an expression, the
+     * return values of its last line are read by the statement outside together with those of the other
+     * parts, so that statement saves them (`_saveReturnValuesUsedTwice`): saved here, they were given
+     * the same variables as the others (issue #5228). When it is a statement by itself, its lines are
+     * saved one by one as any other line.
+     * @param {object} node - The ParenthesesNode or the BeginNode.
+     * @param {object} statements - The StatementsNode in it.
+     * @returns {*} What visiting the statements returned.
+     */
+    _visitStatementsInExpression(node, statements) {
+        const current = this._context.currentStatement;
+        const isStatement = !!current && current.node === node && !current.isOperand;
+        this._context.operandStatements = isStatement ? null : statements;
+        return this.visit(statements);
     },
 
     /**
@@ -579,7 +609,7 @@ const CoreHandlers = {
 
     visitBeginNode(node) {
         this._checkNoExceptionHandling(node);
-        return this.visit(node.statements);
+        return this._visitStatementsInExpression(node, node.statements);
     },
 
     visitRescueModifierNode(node) {

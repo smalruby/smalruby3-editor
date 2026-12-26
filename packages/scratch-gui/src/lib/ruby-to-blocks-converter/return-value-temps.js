@@ -196,11 +196,11 @@ const ReturnValueTemps = {
         });
         if (saved.length === 0) return result;
 
-        // A call of a method of the program (`foo`) after a saved value, before the statement reads it.
+        // What runs after a saved value, before the statement reads it: a call of a method of the program
+        // (`foo`), and the lines before the last one in `(...)`, which have saved values of their own.
         const firstSaved = Math.min(...saved.map(({ sourceId }) => indexIn(result, sourceId)));
-        const callsAfterSaved = result
-            .slice(firstSaved + 1, -1)
-            .filter((b) => this._isBlock(b) && b.opcode === 'procedures_call');
+        const afterSaved = this._blocksRunBy(result.slice(firstSaved + 1, -1));
+        const callsAfterSaved = afterSaved.filter((b) => b.opcode === 'procedures_call');
         const procedureName = this._context.currentProcedureName;
         const recursive =
             procedureName && callsAfterSaved.find((b) => this._procedureNameOfCall(b) === procedureName);
@@ -217,7 +217,7 @@ const ReturnValueTemps = {
         const exclusive = callsAfterSaved.length > 0;
 
         const blocks = result.slice();
-        const usedInStatement = new Set();
+        const usedInStatement = this._returnValueTempsSetBy(afterSaved);
         // The variable of each call: the subject of a `case` is read by every `when`, and is saved once.
         const fieldOfSource = new Map();
         const saveValueOf = (sourceId) => {
@@ -255,6 +255,40 @@ const ReturnValueTemps = {
     },
 
     /**
+     * The blocks that run with some statements: those linked after them and those in their bodies.
+     * @param {Array} statements - The statements (a value among them is skipped).
+     * @returns {Array<object>} The statement blocks.
+     */
+    _blocksRunBy(statements) {
+        const found = new Set();
+        const rest = statements.filter((b) => this._isBlock(b));
+        while (rest.length > 0) {
+            const b = rest.pop();
+            if (!b || found.has(b)) continue;
+            found.add(b);
+            if (b.next) rest.push(this._context.blocks[b.next]);
+            Object.keys(b.inputs || {}).forEach((name) => {
+                if (name.startsWith('SUBSTACK')) rest.push(this._context.blocks[b.inputs[name].block]);
+            });
+        }
+        return [...found];
+    },
+
+    /**
+     * The numbers of the saved return values (`@_retN`) that some blocks set.
+     * @param {Array<object>} blocks - The blocks.
+     * @returns {Set<number>} The numbers.
+     */
+    _returnValueTempsSetBy(blocks) {
+        const numbers = new Set();
+        blocks.forEach((b) => {
+            const match = b.opcode === 'data_setvariableto' && /^_ret(\d+)$/.exec(b.fields.VARIABLE.value);
+            if (match) numbers.add(Number(match[1]));
+        });
+        return numbers;
+    },
+
+    /**
      * The name of the method a `procedures_call` block calls.
      * @param {object} block - The procedures_call block.
      * @returns {string} The name (the first word of its proccode).
@@ -269,18 +303,30 @@ const ReturnValueTemps = {
      * of a loop made again at the end of its body save the values in the same variables as the
      * statement of the loop, which gives its numbers after them.
      * @param {Function} fn - The function.
+     * @param {{given: Set<number>, reserved: Set<number>}} [state] - The numbers to run the function with
+     *     (see `_copyOfReturnValueTemps`), instead of those given until now.
      * @returns {*} What the function returned.
      */
-    _withReturnValueTempsKept(fn) {
-        const { given, reserved } = this._returnValueTemps();
-        const keptGiven = new Set(given);
-        const keptReserved = new Set(reserved);
+    _withReturnValueTempsKept(fn, state = this._returnValueTemps()) {
+        const kept = this._copyOfReturnValueTemps();
+        this._context.returnValueTempsGiven = new Set(state.given);
+        this._context.returnValueTempsReserved = new Set(state.reserved);
         try {
             return fn();
         } finally {
-            this._context.returnValueTempsGiven = keptGiven;
-            this._context.returnValueTempsReserved = keptReserved;
+            this._context.returnValueTempsGiven = kept.given;
+            this._context.returnValueTempsReserved = kept.reserved;
         }
+    },
+
+    /**
+     * A copy of the numbers of saved return values given so far, to run a function with them later
+     * (see `_withReturnValueTempsKept`).
+     * @returns {{given: Set<number>, reserved: Set<number>}} The two sets.
+     */
+    _copyOfReturnValueTemps() {
+        const { given, reserved } = this._returnValueTemps();
+        return { given: new Set(given), reserved: new Set(reserved) };
     },
 };
 

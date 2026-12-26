@@ -216,6 +216,164 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 say(@_ret2 + @_ret3)
             `,
         ],
+        [
+            'inside and outside parentheses (#5228)',
+            'say("ab".reverse + ("cd".reverse + "ef".reverse))',
+            dedent`
+                @_ret1 = "ab".reverse
+                @_ret2 = "cd".reverse
+                @_ret3 = "ef".reverse
+                say(@_ret1 + (@_ret2 + @_ret3))
+            `,
+        ],
+        [
+            'numbers inside and outside parentheses (#5228)',
+            'say("ab".reverse.length + ("abc".reverse.length + "abcd".reverse.length))',
+            dedent`
+                @_ret1 = "ab".reverse
+                @_ret2 = "abc".reverse
+                @_ret3 = "abcd".reverse
+                say(@_ret1.length + (@_ret2.length + @_ret3.length))
+            `,
+        ],
+        [
+            'two pairs of parentheses, and the next line starts from @_ret1 again (#5228)',
+            dedent`
+                say(("ab".reverse + "cd".reverse) + ("ef".reverse + "gh".reverse))
+                say("ij".reverse + ("kl".reverse + "mn".reverse))
+            `,
+            dedent`
+                @_ret1 = "ab".reverse
+                @_ret2 = "cd".reverse
+                @_ret3 = "ef".reverse
+                @_ret4 = "gh".reverse
+                say(@_ret1 + @_ret2 + (@_ret3 + @_ret4))
+                @_ret1 = "ij".reverse
+                @_ret2 = "kl".reverse
+                @_ret3 = "mn".reverse
+                say(@_ret1 + (@_ret2 + @_ret3))
+            `,
+        ],
+        [
+            'a chain in parentheses (#5228)',
+            'say(("ab".reverse.upcase) + "cd".reverse)',
+            dedent`
+                @_ret1 = "ab".reverse.upcase
+                @_ret2 = "cd".reverse
+                say(@_ret1 + @_ret2)
+            `,
+        ],
+        [
+            // foo saves its values in @_ret1 and @_ret2 after those in the parentheses are saved.
+            'a method of the program called after parentheses (#5228)',
+            dedent`
+                def self.foo
+                  say("x".reverse + "y".reverse)
+                  return 1
+                end
+                say(("ab".reverse.length + "cd".reverse.length) + foo)
+            `,
+            dedent`
+                def self.foo
+                  @_ret1 = "x".reverse
+                  @_ret2 = "y".reverse
+                  say(@_ret1 + @_ret2)
+                  return 1
+                end
+
+                @_ret3 = "ab".reverse
+                @_ret4 = "cd".reverse
+                say(@_ret3.length + @_ret4.length + foo)
+            `,
+        ],
+        [
+            // The line before the last one in the parentheses saves values of its own, while "ab".reverse
+            // still has to be read.
+            'two lines in parentheses (#5228)',
+            'say("ab".reverse + (@x = "gh".reverse + "ij".reverse; "cd".reverse + "ef".reverse))',
+            dedent`
+                @_ret3 = "ab".reverse
+                @_ret1 = "gh".reverse
+                @_ret2 = "ij".reverse
+                @x = @_ret1 + @_ret2
+                @_ret4 = "cd".reverse
+                @_ret5 = "ef".reverse
+                say(@_ret3 + (@_ret4 + @_ret5))
+            `,
+        ],
+        [
+            'begin and end in an expression (#5228)',
+            dedent`
+                say("ab".reverse + begin
+                  "cd".reverse + "ef".reverse
+                end)
+            `,
+            dedent`
+                @_ret1 = "ab".reverse
+                @_ret2 = "cd".reverse
+                @_ret3 = "ef".reverse
+                say(@_ret1 + (@_ret2 + @_ret3))
+            `,
+        ],
+        [
+            'the lines of begin and end as a statement each start from @_ret1 (#5228)',
+            dedent`
+                begin
+                  say("ab".reverse + "cd".reverse)
+                  say("ef".reverse + ("gh".reverse + "ij".reverse))
+                end
+            `,
+            dedent`
+                @_ret1 = "ab".reverse
+                @_ret2 = "cd".reverse
+                say(@_ret1 + @_ret2)
+                @_ret1 = "ef".reverse
+                @_ret2 = "gh".reverse
+                @_ret3 = "ij".reverse
+                say(@_ret1 + (@_ret2 + @_ret3))
+            `,
+        ],
+        [
+            // The calls made again at the end of the body are not written.
+            'parentheses in the condition of a while (#5228)',
+            dedent`
+                while ("ab".reverse + "cd".reverse) == ("ef".reverse + "gh".reverse)
+                  move(10)
+                end
+            `,
+            dedent`
+                @_ret1 = "ab".reverse
+                @_ret2 = "cd".reverse
+                @_ret3 = "ef".reverse
+                @_ret4 = "gh".reverse
+                while @_ret1 + @_ret2 == @_ret3 + @_ret4
+                  move(10)
+                end
+            `,
+        ],
+        [
+            // The generator writes the calls of the subject (@_ret1 to @_ret3) in the line of the `case`.
+            'parentheses in the subject and a when of a case (#5228)',
+            dedent`
+                case "ab".reverse + ("cd".reverse + "ef".reverse)
+                when "x"
+                  move(1)
+                when "g".reverse + ("h".reverse + "i".reverse)
+                  move(2)
+                end
+            `,
+            dedent`
+                @_ret4 = "g".reverse
+                @_ret5 = "h".reverse
+                @_ret6 = "i".reverse
+                case "ab".reverse + ("cd".reverse + "ef".reverse)
+                when "x"
+                  move(1)
+                when @_ret4 + (@_ret5 + @_ret6)
+                  move(2)
+                end
+            `,
+        ],
     ])('%s', async (_name, code, expected) => {
         await expectRoundTrip(converter, target, code, expected);
         expect(expected).not.toContain('_rv_');
@@ -244,6 +402,57 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
         expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
         expect(converter.errors).toHaveLength(1);
         expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
+    });
+
+    test('a call of the method itself after parentheses with saved values is an error (#5228)', async () => {
+        const code = dedent`
+            def self.f(n)
+              return ("ab".reverse.length + "cd".reverse.length) + f(n - 1)
+            end
+        `;
+        expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
+    });
+
+    // Methods of the program: the value of an earlier call is saved in `@_return_foo_1_`. The calls in
+    // parentheses were counted from 1 again, so the value of the call outside was overwritten.
+    test.each([
+        ['a call outside and one in parentheses', '@r = foo(1) + (foo(20) + foo(300))'],
+        ['two pairs of parentheses', '@r = foo(1) + foo(20) - (foo(300) + foo(4000))'],
+        [
+            'begin and end',
+            '@r = foo(1) + (foo(20) + foo(300)) + foo(4000)',
+            '@r = foo(1) + begin foo(20) + foo(300) end + foo(4000)',
+        ],
+    ])('calls of a method of the program: %s (#5228)', async (_name, line, written = line) => {
+        const withDef = (statement) => `def self.foo(n)\n  return n + 1\nend\n\n${statement}`;
+        await expectRoundTrip(converter, target, withDef(written), withDef(line));
+    });
+
+    test('a call of the method itself in parentheses after another call of it is an error (#5228)', async () => {
+        const code = dedent`
+            def self.fib(n)
+              return fib(n - 1) + (fib(n - 2))
+            end
+        `;
+        expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].text).toContain('calls "fib" in "fib" after another method call');
+    });
+
+    test('a call of the method itself after a line in parentheses that has read its values is not an error (#5228)', async () => {
+        const code = dedent`
+            def self.foo(n)
+              return n + 1
+            end
+
+            def self.f(n)
+              return 1 + (@x = foo(1) + foo(2); f(n - 1))
+            end
+        `;
+        await converter.targetCodeToBlocks(target, code);
+        expect(converter.errors).toEqual([]);
     });
 
     test('a line with two return values takes only the method just before it', () => {
@@ -314,6 +523,10 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
         const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
         vm.setEditingTarget(sprite.id);
         const code = [
+            'def self.foo(n)',
+            '  return n + 1',
+            'end',
+            '',
             'when_flag_clicked do',
             '  @length = ("ab" * 3).length + "cd".reverse.length',
             '  @chain = ("ab" * 2).length + "cd".reverse.upcase.length',
@@ -324,6 +537,23 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
             '    @s = @s + "a"',
             '  end',
             '  @loop_length = @s.length',
+            '  @nested = "ab".reverse + ("cd".reverse + "ef".reverse)',
+            '  @nested_length = "ab".reverse.length + ("abc".reverse.length + "abcd".reverse.length)',
+            '  @pairs = ("ab".reverse + "cd".reverse) + ("ef".reverse + "gh".reverse)',
+            '  @t = "a"',
+            '  while (@t.reverse.length + @t.upcase.length) + (@t.reverse.length + @t.upcase.length) < 13',
+            '    @t = @t + "a"',
+            '  end',
+            '  @t_length = @t.length',
+            '  case "ab".reverse + ("cd".reverse + "ef".reverse)',
+            '  when "x"',
+            '    @case = 1',
+            '  when "badcfe"',
+            '    @case = 2',
+            '  end',
+            '  @calls = foo(1) + (foo(20) + foo(300))',
+            '  @call_pairs = (foo(1) + foo(20)) + (foo(300) + foo(4000))',
+            '  @call_lines = foo(1) + (@u = foo(20) + foo(300); foo(4000))',
             'end',
         ].join('\n');
         const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
@@ -338,6 +568,49 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
         expect(value('length')).toBe(8);
         expect(value('chain')).toBe(6);
         expect(value('loop_length')).toBe(4);
+        // Values inside and outside parentheses (#5228).
+        expect(value('nested')).toBe('badcfe');
+        expect(value('nested_length')).toBe(9);
+        expect(value('pairs')).toBe('badcfehg');
+        expect(value('t_length')).toBe(4);
+        expect(value('case')).toBe('2');
+        expect(value('calls')).toBe(324);
+        expect(value('call_pairs')).toBe(4325);
+        expect(value('call_lines')).toBe(4003);
+    }, 20000);
+
+    test('a line in parentheses in the condition of a loop saves in the same variables at each check (#5228)', async () => {
+        vm = new VM();
+        await vm.loadProject({
+            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
+            monitors: [],
+            extensions: [],
+            meta: { semver: '3.0.0' },
+        });
+        const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
+        vm.setEditingTarget(sprite.id);
+        // The value of the condition is 7 + @i. `foo` in the line before makes its variable used by no other line.
+        const code = [
+            'def self.foo(n)',
+            '  return n + 1',
+            'end',
+            '',
+            'when_flag_clicked do',
+            '  @i = 0',
+            '  while @i + (@v = "abc".reverse.length + foo(1); "ab".reverse.length + "abcde".reverse.length) < 9',
+            '    @i += 1',
+            '  end',
+            'end',
+        ].join('\n');
+        const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+
+        vm.start();
+        vm.greenFlag();
+        await sleep(300);
+
+        expect(sprite.lookupVariableByNameAndType('i', '').value).toBe(2);
     }, 20000);
 });
 
