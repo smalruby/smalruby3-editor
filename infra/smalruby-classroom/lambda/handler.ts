@@ -8286,13 +8286,12 @@ async function handleReportSharedAssignment(
 
 /** ClassroomNotifications の 1 つのパーティションを、新しい順に全部読む。 */
 const queryNotificationPartition = (partition: string): Promise<Record<string, unknown>[]> =>
-  paginateAll(startKey => new QueryCommand({
+  queryAll({
     TableName: NOTIFICATIONS_TABLE,
     KeyConditionExpression: 'teacherSub = :sub',
     ExpressionAttributeValues: { ':sub': partition },
     ScanIndexForward: false,
-    ...(startKey ? { ExclusiveStartKey: startKey } : {}),
-  }));
+  });
 
 /** いま出している全員へのお知らせの本体（新しい順）。 */
 async function loadActiveBroadcasts(): Promise<Record<string, unknown>[]> {
@@ -8300,7 +8299,8 @@ async function loadActiveBroadcasts(): Promise<Record<string, unknown>[]> {
   return (await queryNotificationPartition(BROADCAST_PARTITION)).filter(item => isBroadcastActive(item, now));
 }
 
-async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroadcast[]> {
+/** 先生に出す全員へのお知らせ。読めなかったときは null（空の配列は「いま出すものが無い」）。 */
+async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroadcast[] | null> {
   try {
     const [items, marks] = await Promise.all([
       loadActiveBroadcasts(),
@@ -8310,8 +8310,9 @@ async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroa
     return items.map(item => toTeacherBroadcast(item, markById.get(item.notificationId)));
   } catch (err) {
     // 足した読み取りの失敗で、これまでの受信箱まで読めなくしない（fail-open）。
+    // 画面は結果を覚えるので、「お知らせ無し」と取りちがえて大事なお知らせを消さないよう null で知らせる。
     console.error('Failed to load broadcasts:', err);
-    return [];
+    return null;
   }
 }
 

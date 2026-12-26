@@ -136,6 +136,12 @@ describe('全員へのお知らせ (issue #5143)', () => {
       expect(data.broadcasts.map((b: Row) => b.notificationId)).toEqual(['starts-now']);
     });
 
+    test('知らない category は news として返す', async () => {
+      rows = [broadcast('b1', { category: 'event' })];
+      const data = await list();
+      expect(data.broadcasts[0].category).toBe('news');
+    });
+
     test('自分の印だけを重ね、別の先生の印は混ざらない', async () => {
       rows = [
         broadcast('b1'),
@@ -165,13 +171,13 @@ describe('全員へのお知らせ (issue #5143)', () => {
       expect(after.unreadCount).toBe(1);
     });
 
-    test.each([ALL, MY_MARKS])('%s を読めなくても、受信箱は返す', async (partition) => {
+    test.each([ALL, MY_MARKS])('%s を読めなくても受信箱は返し、broadcasts は「無い」と見分けられる null にする', async (partition) => {
       const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
       rows = [{ teacherSub: ME, notificationId: 'n1', title: 't', createdAt: 'c' }, broadcast('b1')];
       failPartition = partition;
       const data = await list();
       expect(data.unreadCount).toBe(1);
-      expect(data.broadcasts).toEqual([]);
+      expect(data.broadcasts).toBeNull();
       expect(errorLog).toHaveBeenCalled();
     });
   });
@@ -193,6 +199,13 @@ describe('全員へのお知らせ (issue #5143)', () => {
       expect(updates[0].UpdateExpression).toContain('readAt = if_not_exists(readAt, :now)');
       expect(updates[0].UpdateExpression).not.toContain('dismissedAt');
       expect(updates[0].ExpressionAttributeValues).toEqual({ ':now': NOW.toISOString(), ':ttl': TTL });
+    });
+
+    test('お知らせに ttl が無ければ、印の ttl は endsAt にする', async () => {
+      const endsAt = '2027-01-31T00:00:00.000Z';
+      rows = [broadcast('b1', { ttl: undefined, endsAt })];
+      await mark({ notificationIds: ['b1'], read: true });
+      expect(updates[0].ExpressionAttributeValues[':ttl']).toBe(Date.parse(endsAt) / 1000);
     });
 
     test('閉じた印は読んだ印と別で、一度に両方も書ける', async () => {
