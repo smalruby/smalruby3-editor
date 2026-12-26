@@ -2196,13 +2196,14 @@ partner: {
   （書影・写真・イラスト。無ければ種類のアイコン）、右に札・「新しい」の印・題・一言・押すと何が開くか。カードのどこを押しても開く。
   - **中身**: `lib/lessons/announcements.js` の `ANNOUNCEMENTS`（`defineAnnouncement({...})`）。文言は `lessons.locale.js` の
     `gui.lessons.announcement.<id>.title` / `.note`（メッセージは `.body`（本文）と `.from`（名前）も）を ja / jaHira / en に入れる。
-    **消すときは `ANNOUNCEMENTS` から 1 つ外すだけ**でよい。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』と
-    標準課題（ワークシート）の 2 つ。4 枚（`MAX_ANNOUNCEMENTS`）を超えるとテストが落ちる。
+    **消すときは `ANNOUNCEMENTS` から 1 つ外すだけ**でよい。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』・
+    標準課題（ワークシート）・スモウルビーの作者からのメッセージの 3 つ。4 枚（`MAX_ANNOUNCEMENTS`）を超えるとテストが落ちる。
   - **札**（`label`・`ANNOUNCEMENT_LABELS`）: 作者の本・教材・紹介・メッセージ・広告。
   - **押すと開くもの**（`opens`・`ANNOUNCEMENT_OPENS`）: `site` = 外のサイト（「ほかのサイトが開くよ」）、`page` = スモウルビーの
     本の紹介ページ（「本の紹介ページが開くよ」）、`window` = 中の窓（「この画面で読めるよ」）。`site` と `page` は新しいタブで開く。
   - **メッセージの窓**: `components/lessons-library/lessons-library-message.jsx`（共有のモーダル）。本文は 200 字まで
     （`MAX_BODY_LENGTH`）、写真かイラスト 1 枚（無くてもよい）・名前・日付（`date`）。閉じるとレッスン表に戻る。
+    日付は `YYYY-MM-DD` か、年だけの `YYYY`（「2026年」のように出す。文言は `gui.lessonsLibrary.announcements.year`）。
   - **「新しい」の印**: 一度も押していないカードに付け、押すと消す。端末に覚える（`lib/lessons/announcements-seen.js`）。
     覚えられない端末では、レッスン表を開いているあいだだけ消える。
   - **期間**（`period: {start, end}`）: 日本時間の日付で、どちらの日も含む。片方だけでもよい。外れたら出さない。
@@ -2212,6 +2213,8 @@ partner: {
     文言を入れるだけで出るが、載せてよいかはこの方針に従う。
 
   ![レッスン表のいちばん下のお知らせ（1300×600）](screenshots/0312-lessons-library-announcements-1300x600.png)
+
+  ![メッセージの窓（1300×600）](screenshots/0313-lessons-library-message-1300x600.png)
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
@@ -3207,6 +3210,9 @@ partner: {
 | `screenshots/0310-lessons-library-genre-nav-1300x600.png` | ジャンルのリンクで「ハードウェア」を押したところ。ハードウェアの見出しまでスクロールし、リンクに白い地と緑の輪の印が付く。万歩計（小 6）が先 |
 | `screenshots/0311-lessons-library-800x600.png` | 800×600 の狭い窓。チャレンジのカードが 3 列に折り返し、はみ出さない |
 | `screenshots/0312-lessons-library-announcements-1300x600.png` | レッスン表のいちばん下のお知らせ。札・「新しい」の印・押すと何が開くか |
+| `screenshots/0313-lessons-library-message-1300x600.png` | お知らせのメッセージ（スモウルビーの作者から）を窓で開いたところ |
+| `screenshots/0314-lessons-library-announcements-375x667.png` | レッスン表のいちばん下のお知らせ（SP 縦 375×667。カードは縦に並ぶ） |
+| `screenshots/0315-lessons-library-message-375x667.png` | 同じメッセージを SP 縦で開いたところ（窓は画面いっぱい） |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・1-4 のクイズ（選ぶ前）・関連する教材・次のレッスンへ） |

@@ -11,6 +11,9 @@ import { currentChallengeFocus } from '../../../../src/lib/lessons/lesson-progre
 import { en, ja, jaHira } from '../../../../src/lib/lessons/lessons.locale';
 import { CURRENT_CARD_POSITION, currentCardScrollTop } from '../../../../src/lib/lessons/library-fold';
 
+// 画像の import は、テストでは決まった文字に置きかわる。webpack が返す形（同じサイトの相対の URL）にそろえる
+jest.mock('../../../../src/lib/lessons/images/announcement-takao.png', () => '/static/assets/announcement-takao.png');
+
 const COURSES = [
     defineCourse({
         id: 'blocks-course',

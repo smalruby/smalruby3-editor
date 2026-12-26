@@ -1,4 +1,6 @@
 /* eslint-env jest */
+import fs from 'fs';
+import path from 'path';
 import {
     ANNOUNCEMENT_LABELS,
     ANNOUNCEMENT_OPENS,
@@ -13,6 +15,9 @@ import {
     loadSeenAnnouncements,
     markAnnouncementSeen,
 } from '../../../../src/lib/lessons/announcements-seen';
+
+// 画像の import は、テストでは決まった文字に置きかわる。webpack が返す形（同じサイトの相対の URL）にそろえる
+jest.mock('../../../../src/lib/lessons/images/announcement-takao.png', () => '/static/assets/announcement-takao.png');
 
 const text = (id, defaultMessage) => ({ id, defaultMessage });
 
@@ -60,6 +65,35 @@ describe('the announcements in the data (#5150)', () => {
         const byId = Object.fromEntries(ANNOUNCEMENTS.map((a) => [a.id, a]));
         expect(byId['kirakira-ruby']).toMatchObject({ label: 'author-book', opens: 'site' });
         expect(byId['standard-assignments']).toMatchObject({ label: 'material', opens: 'site' });
+    });
+
+    test('the message from the developer opens in a window, with no end and for everyone (#5152)', () => {
+        const message = ANNOUNCEMENTS.find((a) => a.id === 'takao');
+        expect(message).toMatchObject({
+            kind: 'message',
+            label: 'message',
+            opens: 'window',
+            url: null,
+            image: '/static/assets/announcement-takao.png',
+            period: null,
+            audience: null,
+            date: '2026',
+        });
+        expect(validateAnnouncement(message)).toEqual([]);
+    });
+
+    test('the picture of the developer is a small circle without metadata (#5152)', () => {
+        const file = fs.readFileSync(
+            path.resolve(__dirname, '../../../../src/lib/lessons/images/announcement-takao.png'),
+        );
+        const chunks = [];
+        for (let at = 8; at < file.length; at += file.readUInt32BE(at) + 12) {
+            chunks.push(file.toString('latin1', at + 4, at + 8));
+        }
+        expect([...new Set(chunks)]).toEqual(['IHDR', 'IDAT', 'IEND']);
+        // 窓での幅 90px の 2 倍。円の外を透明にするので、透明度を持つ色の形（6 = RGBA）にする
+        expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([180, 180]);
+        expect(file[25]).toBe(6);
     });
 });
 
@@ -118,6 +152,13 @@ describe('validateAnnouncement (#5150)', () => {
         ]);
         expect(validateAnnouncement(letter({ date: '2026-13-01' }))).toEqual(['date']);
         expect(validateAnnouncement(letter({ date: '2026-02-30' }))).toEqual(['date']);
+    });
+
+    test('the date of a message can be only the year, but the period needs the days (#5152)', () => {
+        expect(validateAnnouncement(letter({ date: '2026' }))).toEqual([]);
+        expect(validateAnnouncement(letter({ date: '26' }))).toEqual(['date']);
+        expect(validateAnnouncement(letter({ date: '2026-12' }))).toEqual(['date']);
+        expect(validateAnnouncement(site({ period: { start: '2026', end: null } }))).toEqual(['period']);
     });
 
     test('the text of a message is up to 200 characters', () => {

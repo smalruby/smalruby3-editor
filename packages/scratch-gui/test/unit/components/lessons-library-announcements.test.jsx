@@ -92,6 +92,7 @@ describe('LessonsLibraryAnnouncements (#5150)', () => {
             'opens.page',
             'opens.window',
             'new',
+            'year',
         ].forEach((key) => expect(typeof messages[`gui.lessonsLibrary.announcements.${key}`]).toBe('string'));
     });
 
@@ -133,6 +134,18 @@ describe('LessonsLibraryAnnouncements (#5150)', () => {
         expect(isNew(el)).toBe(false);
         fireEvent.keyDown(message, { key: 'Escape', code: 'Escape', keyCode: 27 });
         expect(queryByTestId('lessons-library-message')).toBeNull();
+    });
+
+    test.each([
+        ['ja', ja, '2026年'],
+        ['ja-Hira', jaHira, '2026ねん'],
+        ['en', en, '2026'],
+    ])('the date of a message can be only the year in %s (#5152)', (locale, messages, expected) => {
+        const { getByTestId } = renderCards({ announcements: [{ ...LETTER, date: '2026' }] }, { locale, messages });
+        fireEvent.click(getByTestId('lessons-library-announcement').querySelector('button'));
+        const time = getByTestId('lessons-library-message').querySelector('time');
+        expect(time.textContent).toBe(expected);
+        expect(time).toHaveAttribute('datetime', '2026');
     });
 
     test('leaves out the cards whose period is over or that are for others', () => {
