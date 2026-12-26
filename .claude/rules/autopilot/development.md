@@ -56,7 +56,6 @@ paths:
 | `src/judgment-ledger.js` / `src/judgment-ledger-io.js` | AI が迷った判断・見送りの判断の台帳（鍵 `<分野>/<種類>`・しきい値・確かめの質問と Issue の計画）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-judgments.jsonl`）の読み書き（#4281）。人間に聞くのは daemon の組みこみのタスク `judgment-check`（`learn-tasks.js`） | 純粋関数の側に I/O・時計を持ち込まない。種類・しきい値を変えたら `docs/autopilot/README.md` の「迷った判断の台帳」も直す |
 | `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
 | `src/seo-monthly.js` | 「SEO の月次」の人間待ちの Issue の判断の**純粋関数**（JST の月・その月の Issue の見分け・本文・`seoMonthlyPlan`・#4238）。実行は `learn-tasks.js` の `runSeoMonthly` | phases.js と同じ（I/O・時計・乱数なし） |
-| `src/weekly-x-post.js` | 「今週のスモウルビー」の X の文案の人間待ちの Issue の判断の**純粋関数**（JST の週・材料の PR の分け方・文案・本文・`weeklyXPostPlan`・#4420）。実行は `learn-tasks.js` の `runWeeklyXPost` | phases.js と同じ（I/O・時計・乱数なし）。文案は worker が書き、決まり（X の長さ・UTM・Scratch と出版社の名前を使わない・エディタを変えた週に「変えていない」と書かない）は `normalizeWeeklyXPostResult` で検査してテストで守る |
 | `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |
 | `src/task-issues.js` | タスクの Issue（Kind=Task）の本文の予定（`autopilot-task-at:` など）と、Bot の目印（`<!-- autopilot-task … -->`）の判断の**純粋関数**（形の誤りの文・次の予定と回数・本文の sha256 とゴーサイン・次にすることの `taskStepPlan`・コメントの文・#4643・#4644）。cron の読み方は `tasks.js` を使う | phases.js と同じ（I/O・時計・乱数なし。sha256 の計算はしてよい）。次の予定・回数を daemon の状態ファイルに持たない（Bot の目印が正）。🙋 を付ける前に `waiting` の目印を書かない（`taskGoState` は 🙋 が無いことをゴーサインと読む） |
 | `src/task-issues-io.js` | タスクの Issue を動かす I/O（読む・🙋 で聞く・worker を起こす / 組みこみを動かす・結果を書く・#4644）。daemon の tick から `applyTaskIssues`、HTTP から `handleTaskIssuesHttp`（`POST /tasks/draft`・#4647）だけを呼ぶ | 判断を書かない（task-issues.js へ）。書く順（🙋 → `waiting` の目印、`running` の目印 → worker）と読む順（コメント → 🙋 と本文 → 書き手）を変えない。始める直前に、最後に 🙋 を外した人を `hitlReleasePlan` で確かめる（書きこみの権限がある人間だけ・#5042）。Bot の名義でタスクを作る・ゴーサインを出す口を足さない。メモリの控えを正にしない |
@@ -89,6 +88,8 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   から解決する（autopilot 自身はインストールしない）。
 - CommonJS（`'use strict'` + `require` / `module.exports`）。ESM にしない。
 - `module.exports` はファイル末尾に集約する（既存全ファイルの形）。
+- **長い待ち（worker・`runPhase`）をまたいで同じ Bot のトークンを使わない**。寿命は 1 時間で、`bin/bot-token` は残り 5 分まで
+  同じものを返すので、待つあいだに切れて 401 になる。書きこみの直前に `project.botToken()` を取り直す（#5071）。
 - JSDoc は日本語で「なぜ」を書く（既存スタイル）。定数にも由来 Issue 番号を残す。
 
 ## テスト規約

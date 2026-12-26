@@ -197,6 +197,8 @@ src/components/*
 !src/components/mobile-orientation-gate/**
 !src/components/mobile-paint-toolbar-toggle/
 !src/components/mobile-paint-toolbar-toggle/**
+!src/components/reset-all-dialog/
+!src/components/reset-all-dialog/**
 !src/components/mobile-side-rail/
 !src/components/mobile-side-rail/**
 !src/components/mobile-sprite-panel/
@@ -262,7 +264,6 @@ src/components/connection-modal/*
 # Level 3: src/components/menu-bar/*
 src/components/menu-bar/*
 !src/components/menu-bar/textbook-settings-items.jsx
-!test/unit/components/textbook-settings-items.test.jsx
 
 # ============================================================
 # Level 2: src/containers/*
@@ -273,6 +274,7 @@ src/containers/*
 !src/containers/ruby-tab/**
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
+!src/containers/reset-all-dialog.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
 !src/containers/dncl-project-mode-sync.jsx
@@ -393,6 +395,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/reset-display.js
+!src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
 !src/lib/classroom-assignment-text.js
 !src/lib/classroom-assignment-goal.js
@@ -856,6 +859,8 @@ test/unit/components/*
 !test/unit/components/mobile-bottom-tabs.test.jsx
 !test/unit/components/mobile-console-play-view.test.jsx
 !test/unit/components/mobile-drawer.test.jsx
+!test/unit/components/reset-all-dialog.test.jsx
+!test/unit/components/textbook-settings-items.test.jsx
 !test/unit/components/mobile-gui.test.jsx
 !test/unit/components/mobile-mode-notice.test.jsx
 !test/unit/components/mobile-orientation-gate.test.jsx
@@ -877,9 +882,12 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-settings-pattern.test.jsx
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
 !test/unit/components/ruby-toolbar-rules-fit.test.jsx
+!test/unit/components/ruby-toolbar-more-menu-close.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
 !test/unit/components/ruby-toolbar-sprite-selector-fit.test.jsx
+!test/unit/components/ruby-toolbar-auto-correct-fit.test.jsx
+!test/unit/components/ruby-toolbar-japanese-auto-correct-fit.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js
@@ -909,6 +917,7 @@ test/unit/containers/*
 !test/unit/containers/backpack.test.jsx
 !test/unit/containers/lesson-mode.test.jsx
 !test/unit/containers/lesson-hint.test.jsx
+!test/unit/containers/extension-library-title.test.jsx
 !test/unit/containers/lessons-library.test.jsx
 !test/unit/containers/tips-library.test.jsx
 !test/unit/containers/welcome-modal-hoc.test.jsx
@@ -1040,6 +1049,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/reset-display.test.js
+!test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
@@ -1124,6 +1134,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/containers/ruby-tab-v1-prompt.test.jsx
 !test/unit/lib/feedback-confirm.test.js
 !test/unit/containers/computer-file-prompts.test.jsx
+!test/unit/containers/reset-all-dialog.test.jsx
 !test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js

@@ -88,10 +88,15 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 - resolve-conflict は **Status を動かさない割り込み**。結果の `nextStatus` / `nextAiStatus` は null にし、
   daemon も `applyResult` を通さない（AI Status は daemon が解消前の値に戻す）。新しい割り込み型の
   フェーズを足すときも、`phaseForItem` に遷移を足さず、同じ形（daemon の専用 dispatch）にする。
+- 解消の worker は**手元でテストと lint を流さない**（コンフリクトの印と構文だけ。テストと lint は CI・#5086）。取り込む PR の
+  CI の直し（`AUTOPILOT_CONFLICT_MODE=ci-fix`）も同じプロンプトが行い、push は daemon がする。手元のテストの決まりは
+  `.claude/rules/parallel-work.md` の「develop を取りこむとき」。
 - 解消は **merge で行う**（rebase・force push をしない）。lock ファイルは手で編集せず、PR 側を採って
   `npm install --package-lock-only --before <3日前>` で作り直す。
 - daemon は worker の申告を信じきらず、merge の完了・base の取り込み・PR ブランチへの push を git で
   確かめる（`runConflictResolver`）。確かめられなければ merge を中断して人間へ渡す。
+  base の取り込みは、始めたときの `MERGE_HEAD` の commit で確かめる（終わったときの `origin/<base>` で見ると、
+  解いているあいだに base が進んだだけで結果を捨ててしまう）。
 
 ## 現在地を作る job（current-status）
 
@@ -113,7 +118,7 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
 `parseAfterIssues`。正規表現は `^(?:<!--\s*)?ディレクティブ名:` + `im` フラグ）:
 
 - `autopilot-base: <branch>` — PR 先・worktree 分岐元。バッククォート囲み可・
-  行頭 HTML コメント内も可。
+  行頭 HTML コメント内も可。`topic/...` がもう無ければ、着手のときに daemon が develop に読みかえて行を消す。
 - `autopilot-after: #N [#M ...]` — 依存宣言。カンマ/空白区切り・複数行合算・`#` 省略可・
   重複除去。未完了判定は `unresolvedAfterIssues`（closed でも Project 終端でもないものは
   保守的に「未完了」扱い — 番号 typo に人間が気付けるように）。
