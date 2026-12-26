@@ -724,8 +724,7 @@ const ExpressionHandlers = {
             }
         }
 
-        // Create procedures_call block directly (not via callMethod) to avoid
-        // side effects like argument boolean type conversion
+        // Create procedures_call block directly (not via callMethod): the module method is renamed
         const callBlock = this._createBlock('procedures_call', 'statement', {
             mutation: {
                 argumentids: JSON.stringify(procedure.argumentIds),
@@ -739,18 +738,25 @@ const ExpressionHandlers = {
         // Add arguments as inputs
         for (let i = 0; i < procedure.argumentIds.length; i++) {
             const inputId = procedure.argumentIds[i];
+            const isBoolean = procedure.argumentVariables[i].isBoolean;
+            // `super()`: an empty Boolean input is `false`. Its default is the string "false" (issue #5282).
+            if (isBoolean && i >= args.length) continue;
             const arg = i < args.length ? args[i] : procedure.argumentDefaults[i];
-            if (this._isNumberOrBlock(arg) || this._isStringOrBlock(arg)) {
+            // A text block in a Boolean input breaks the code tab (issue #5282). As for any other call,
+            // `_isFalseOrBooleanBlock` makes an argument of the caller a Boolean one, so it is checked
+            // only for a Boolean input.
+            if (isBoolean && this._isFalseOrBooleanBlock(arg)) {
+                this._addBooleanInput(callBlock, inputId, arg);
+            } else if (!isBoolean && (this._isNumberOrBlock(arg) || this._isStringOrBlock(arg))) {
                 this._addTextInput(
                     callBlock,
                     inputId,
                     this._isNumber(arg) ? arg.toString() : arg,
                     procedure.argumentDefaults[i] || '',
                 );
-            } else if (this._isFalse(arg)) {
-                // boolean false: don't add input (default)
             } else {
-                // `super([1, 2])`, `super(:a)`, `super(nil)`: no block to put in the input (issue #5274)
+                // `super([1, 2])`, `super(:a)`, `super(nil)`: no block to put in the input (issue #5274).
+                // `super(5)` for a Boolean input.
                 throw new RubyToBlocksConverterError(
                     node,
                     this._translator(converterMessages.invalidMyBlockArgumentType, {
