@@ -24,6 +24,9 @@ export const ROOT = path.resolve(HERE, '..');
 const REPO = path.resolve(ROOT, '..');
 
 const BASE_URL = 'https://smalruby.app/guide/';
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+// The names of the lesson courses, the same as in the editor (standard-assignments.test.js compares them with courses.js)
+const COURSES = readJson(path.join(REPO, 'assignments/src/pages/site.json')).courses;
 const GITHUB_BLOB = 'https://github.com/smalruby/smalruby3-editor/blob/develop/';
 
 // The guides. dir is the URL (smalruby.app/guide/<dir>/): do not change it once published.
@@ -47,7 +50,21 @@ export const GUIDES = [
         band: '#0FBD8C',
         summary: 'Studuino を準備して、ブロックや Ruby で動かす。計測・制御の授業で使えます。',
     },
+    {
+        dir: 'kirakira-ruby',
+        source: 'docs/lessons/kirakira-ruby.ja.md',
+        title: '小学生から楽しむ きらきら Ruby プログラミング',
+        description:
+            'スモウルビーの作者が書いた本『小学生から楽しむ きらきら Ruby プログラミング』の紹介です。いまのスモウルビーの画面とちがうところと、本の章に合うレッスンも案内します。',
+        band: '#B92F66',
+        summary: 'スモウルビーの作者が書いた本の紹介。いまの画面とちがうところと、本の章に合うレッスン。',
+        // The page of a book: the cover and the buttons on top, and the lessons of each chapter (renderBook)
+        book: 'kirakira-ruby.json',
+    },
 ];
+
+// Where the lessons of each chapter go in the Markdown of a book
+const CHAPTERS_MARK = '<!-- book:lessons -->';
 
 // The parts the other pages do not have: the parts of a Markdown page (code, quotes, lists, small headings)
 const GUIDE_STYLE = `
@@ -61,6 +78,17 @@ blockquote.aside p{margin:4px 0}
 .scroll{margin:8px 0}
 td code{white-space:nowrap}
 @media print{.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}pre{white-space:pre-wrap}}
+`;
+
+// The parts of the page of a book only (the agreed mockup of #3402: the cover on the left, on top on a phone)
+const BOOK_STYLE = `
+.book{display:grid;grid-template-columns:240px 1fr;gap:28px;align-items:start}
+.book img{display:block;width:100%;height:auto;border-radius:4px;box-shadow:0 6px 10px rgba(0,0,0,.2)}
+.book h1{font-size:26px;margin:6px 0 8px}.book .actions{margin-top:16px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid #8A90A5;border-radius:4px;padding:0 6px;color:#4A5066}
+.chapters a{white-space:normal}.chapters td:first-child{white-space:nowrap}
+@media (max-width:620px){.book{grid-template-columns:1fr;gap:16px}.book img{max-width:180px}
+td:first-child{min-width:5.5em}td code{white-space:normal}}
 `;
 
 const extAnchor = (href, html) => `<a href="${esc(href)}" target="_blank" rel="noopener">${html}${EXT}</a>`;
@@ -94,6 +122,8 @@ const renderer = (source, dir) => {
     };
     r.table = (header, body) =>
         `<div class="scroll"><table>\n<thead>\n${header}</thead>\n${body ? `<tbody>${body}</tbody>` : ''}</table></div>\n`;
+    // The comments of the Markdown are notes for the people who write it: keep only the mark of a book
+    r.html = (html) => (html.startsWith('<!--') && !html.startsWith(CHAPTERS_MARK) ? '' : html);
     r.blockquote = (quote) => `<blockquote class="aside">\n${quote}</blockquote>\n`;
     return r;
 };
@@ -113,7 +143,46 @@ export const renderMarkdown = (markdown, source, dir) =>
         headerIds: true,
     });
 
-const page = ({ depth, title, description, canonical, crumbs, body, footer, stamp }) => {
+// The lessons of each chapter. guide-pages.test.js compares the chapters with the related materials of courses.js.
+const renderChapters = (book) => {
+    const link = (id) => {
+        const course = COURSES.find((c) => c.course === id);
+        if (!course) throw new Error(`The course ${id} is not in assignments/src/pages/site.json`);
+        return `<a href="../../?lesson=${encodeURIComponent(id)}">${esc(course.name)}</a>`;
+    };
+    const rows = book.chapters.map(
+        (c) =>
+            `<tr><td>第 ${c.chapter} 章</td><td>${esc(c.note)}</td><td>${c.courses.map(link).join('<br>')}</td></tr>`,
+    );
+    return `<div class="scroll"><table class="chapters">
+<thead><tr><th>本の章</th><th>本でできること</th><th>レッスン</th></tr></thead>
+<tbody>
+${rows.join('\n')}
+</tbody></table></div>`;
+};
+
+/**
+ * The body of the page of a book. The text before the first h2 of the Markdown goes next to the cover.
+ * @param {object} guide - The guide (GUIDES).
+ * @param {string} markdown - The Markdown.
+ * @returns {string} The HTML.
+ */
+const renderBook = (guide, markdown) => {
+    const book = readJson(path.join(HERE, guide.book));
+    const html = renderMarkdown(markdown, guide.source, guide.dir);
+    const sections = html.indexOf('<h2');
+    if (sections < 0 || !html.includes(CHAPTERS_MARK)) throw new Error(`${guide.source}: no h2 or no ${CHAPTERS_MARK}`);
+    const { file, alt, width, height } = book.cover;
+    return `<div class="book"><img src="${esc(file)}" alt="${esc(alt)}" width="${width}" height="${height}">
+<div><span class="tag">${esc(book.tag)}</span>
+<h1>${esc(guide.title)}</h1>
+${html.slice(0, sections)}<p>${esc(book.authors)}<br>${esc(book.publication)}</p>
+<div class="actions"><a class="btn primary" href="${esc(book.publisherUrl)}" target="_blank" rel="noopener">出版社のページで見る${EXT}</a><a class="btn secondary" href="../../">スモウルビーを開く</a></div>
+</div></div>
+${html.slice(sections).replace(CHAPTERS_MARK, () => renderChapters(book))}`;
+};
+
+const page = ({ depth, title, description, canonical, crumbs, body, footer, stamp, style = '' }) => {
     const up = '../'.repeat(depth);
     const crumbHtml = crumbs
         .map((c, i) => (i === crumbs.length - 1 ? `<b>${esc(c.text)}</b>` : `<a href="${c.href}">${esc(c.text)}</a>`))
@@ -130,7 +199,7 @@ ${gtm.PLACEHOLDER}
 <link rel="canonical" href="${esc(canonical)}">
 ${seoMeta({ title, description, url: canonical, type: depth ? 'article' : 'website' })}
 <link rel="shortcut icon" href="${up}../static/favicon.ico">
-<style>${STYLE}${GUIDE_STYLE}</style>
+<style>${STYLE}${GUIDE_STYLE}${style}</style>
 </head>
 <body>
 <header class="head"><a class="back" href="${up}../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト">${crumbHtml}</nav></header>
@@ -151,7 +220,10 @@ const renderGuide = (guide) => {
         description: guide.description,
         canonical: `${BASE_URL}${guide.dir}/`,
         crumbs: [{ text: '使い方', href: '../' }, { text: guide.title }],
-        body: `<div class="title"><h1>${esc(guide.title)}</h1></div>\n${renderMarkdown(markdown, guide.source, guide.dir)}`,
+        body: guide.book
+            ? renderBook(guide, markdown)
+            : `<div class="title"><h1>${esc(guide.title)}</h1></div>\n${renderMarkdown(markdown, guide.source, guide.dir)}`,
+        style: guide.book ? BOOK_STYLE : '',
         // scripts/check-guide-sources.mjs compares it with the source, with node only (the commit hook)
         stamp: sourceStamp(guide.source, markdown),
         footer: `このページは、スモウルビーのいまの作りに合わせて更新します。原本は ${extAnchor(
@@ -185,7 +257,7 @@ ${cards}
         depth: 0,
         title: '使い方',
         description:
-            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方を、先生と学習者向けにまとめています。',
+            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方、本『きらきら Ruby プログラミング』の紹介を、先生と学習者向けにまとめています。',
         canonical: BASE_URL,
         crumbs: [{ text: '使い方' }],
         body,

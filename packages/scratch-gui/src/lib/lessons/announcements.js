@@ -3,8 +3,9 @@
 // lessons.locale.js の ja / jaHira / en に入れる。消すときは、`ANNOUNCEMENTS` から 1 つ外すだけでよい。
 // 画像は無くてもよい（種類のアイコンを出す）。
 // 見せる側は components/lessons-library/lessons-library-announcements.jsx。何を載せてよいかは docs/lessons/announcements.md。
-import { ASSIGNMENTS_URL, KIRAKIRA_RUBY_URL, MATERIAL_KINDS } from './courses';
+import { ASSIGNMENTS_URL, MATERIAL_KINDS } from './courses';
 import takaoImage from './images/announcement-takao.png';
+import kirakiraRubyCover from './images/kirakira-ruby-cover.jpg';
 import { ja } from './lessons.locale';
 
 /** お知らせの種類（画像が無いときのアイコン）。教材の種類（`MATERIAL_KINDS`）に、メッセージを足したもの。 */
@@ -31,6 +32,9 @@ export const ANNOUNCEMENT_OPENS = Object.freeze({
     // レッスン表の上の窓で、メッセージの全文を読む
     WINDOW: 'window',
 });
+
+/** きらきら Ruby 本の紹介ページ（guide/src/build.mjs が作る。本の画面の違いと、章に合うレッスンも案内する）。 */
+export const KIRAKIRA_RUBY_PAGE_URL = 'https://smalruby.app/guide/kirakira-ruby/';
 
 /** 並べてよい枚数。多いとレッスンの一覧のじゃまになる。 */
 export const MAX_ANNOUNCEMENTS = 4;
@@ -87,9 +91,14 @@ export const defineAnnouncement = ({
 });
 
 const isHttps = (value) => typeof value === 'string' && value.startsWith('https://');
-// webpack が import した画像は、同じサイトの相対の URL（/static/... など）か data: になる
+// webpack が import した画像は、同じサイトの URL（/static/... や static/...）か data: になる。
+// ほかのサイトの https でない URL（http: や //）と、画像でないもの（javascript: など）は断る
 const isImage = (value) =>
-    value === null || isHttps(value) || (typeof value === 'string' && /^(\/|data:image\/)/.test(value));
+    value === null ||
+    isHttps(value) ||
+    (typeof value === 'string' &&
+        value !== '' &&
+        (value.startsWith('data:image/') || !/^(\/\/|[a-z][a-z0-9+.-]*:)/i.test(value)));
 // Date.parse は 2 月 30 日を 3 月 2 日と読むので、読んだ日付が元の文字と同じかまで見る
 const isDate = (value) => {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -185,8 +194,10 @@ export const ANNOUNCEMENTS = Object.freeze([
         id: 'kirakira-ruby',
         kind: ANNOUNCEMENT_KINDS.BOOK,
         label: ANNOUNCEMENT_LABELS.AUTHOR_BOOK,
-        opens: ANNOUNCEMENT_OPENS.SITE,
-        url: KIRAKIRA_RUBY_URL,
+        opens: ANNOUNCEMENT_OPENS.PAGE,
+        url: KIRAKIRA_RUBY_PAGE_URL,
+        // 人間が撮った表紙の写真を縮めたもの（撮影の情報は消してある・docs/lessons/announcements.md）
+        image: kirakiraRubyCover,
     }),
     defineAnnouncement({
         id: 'standard-assignments',

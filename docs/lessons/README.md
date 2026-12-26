@@ -2212,9 +2212,16 @@ partner: {
   - **方針**: 何を・どう載せるかは [`announcements.md`](announcements.md)。企業などからのメッセージも、しくみの上ではデータに 1 つ足して
     文言を入れるだけで出るが、載せてよいかはこの方針に従う。
 
+  - **きらきら Ruby 本の紹介ページ**: 本のカードは `https://smalruby.app/guide/kirakira-ruby/`（`KIRAKIRA_RUBY_PAGE_URL`）を開く。
+    書影・解説・著者・出版社のページへのボタン・いまの画面とちがうところ・章に合うレッスンを載せる。文の原本は
+    [`kirakira-ruby.ja.md`](kirakira-ruby.ja.md)、書誌と章の対応は `guide/src/kirakira-ruby.json`、作り方は
+    [`../docs-site/README.md`](../docs-site/README.md) の「本の紹介ページ」。コースの「関連する教材」の章のリンクは、出版社のページのまま。
+
   ![レッスン表のいちばん下のお知らせ（1300×600）](screenshots/0312-lessons-library-announcements-1300x600.png)
 
   ![メッセージの窓（1300×600）](screenshots/0313-lessons-library-message-1300x600.png)
+
+  ![きらきら Ruby 本の紹介ページ（1280×800）](screenshots/0320-kirakira-ruby-page-1280x800.png)
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
@@ -3214,6 +3221,8 @@ partner: {
 | `screenshots/0313-lessons-library-message-1300x600.png` | お知らせのメッセージ（スモウルビーの作者から）を窓で開いたところ |
 | `screenshots/0314-lessons-library-announcements-375x667.png` | レッスン表のいちばん下のお知らせ（SP 縦 375×667。カードは縦に並ぶ） |
 | `screenshots/0315-lessons-library-message-375x667.png` | 同じメッセージを SP 縦で開いたところ（窓は画面いっぱい） |
+| `screenshots/0320-kirakira-ruby-page-1280x800.png` | きらきら Ruby 本の紹介ページ（PC・ページ全体） |
+| `screenshots/0321-kirakira-ruby-page-375x667.png` | 同じページ（スマホの幅・ページ全体） |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・1-4 のクイズ（選ぶ前）・関連する教材・次のレッスンへ） |
@@ -3512,6 +3521,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lessons-library/lessons-library-announcements.jsx` | レッスン表のいちばん下の「お知らせ」のカード |
 | `packages/scratch-gui/src/components/lessons-library/lessons-library-message.jsx` | お知らせのメッセージを読む窓 |
 | `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`）と、いま出すものの決め方（`visibleAnnouncements`・純粋関数） |
+| `packages/scratch-gui/src/lib/lessons/images/kirakira-ruby-cover.jpg` | お知らせの本のカードの書影（幅 360px。撮影の情報は消してある） |
+| `docs/lessons/kirakira-ruby.ja.md`・`guide/src/kirakira-ruby.json` | きらきら Ruby 本の紹介ページの原本（文）と、書誌・章とコースの対応 |
 | `packages/scratch-gui/src/lib/lessons/announcements-seen.js` | 一度押したお知らせの記録（`smalruby:lessonAnnouncementsSeen`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/test/unit/lib/lessons/announcements.test.js` | お知らせの枚数・期間・相手・データの検査・押した記録の unit テスト |

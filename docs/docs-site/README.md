@@ -27,6 +27,7 @@
 | `https://smalruby.app/guide/` | （`guide/src/build.mjs` の中） | 使い方（一覧） |
 | `https://smalruby.app/guide/blocks-and-ruby/` | `docs/ruby-editor/blocks-and-ruby.ja.md` | ブロックと Ruby の対応 |
 | `https://smalruby.app/guide/artec-robo/` | `docs/extension-smalrubot-s1/guide.ja.md` | アーテックロボの使い方 |
+| `https://smalruby.app/guide/kirakira-ruby/` | `docs/lessons/kirakira-ruby.ja.md` と `guide/src/kirakira-ruby.json` | 小学生から楽しむ きらきら Ruby プログラミング（本の紹介） |
 
 - **URL は一度出したら変えない**（標準課題・学校で導入すると同じ考え方）。ページの名前（`dir`）は `guide/src/build.mjs` の `GUIDES` にある。
 - エディターの拡張機能の一覧のアーテックロボ（と前の名前のスモウルボットS1）のカードの「?」（`helpLink`）は、`/guide/artec-robo/` を開く
@@ -45,6 +46,19 @@
 
 - 相対のリンクの先のファイルが無いと、ビルドが落ちる（リンク切れのまま出さない）。
 - 表は横に動かせる枠（`.scroll`）で包む（スマホの幅で表がはみ出さない）。
+- 原本の HTML のコメント（書く人向けのメモ）は、公開のページに出さない。
+
+## 本の紹介ページ
+
+`GUIDES` の項目に `book`（`guide/src/` の JSON）があるページは、頭に書影・札・著者・ボタンを並べる（`renderBook`）。レッスン表のお知らせの本のカードが開く。
+
+- **文**は Markdown。最初の `##` より前の文が、書影の横の解説になる。`<!-- book:lessons -->` の所に、章とレッスンの表が入る。
+- **書誌・書影・章とコースの対応**は JSON。対応の正は `courses.js` の「関連する教材」（`kirakira-ruby-ch*`）で、JSON とずれると
+  `guide-pages.test.js` が落ちる。コースを足す・教材を変えるときは、JSON も直して作り直す。コースの名前は `assignments/src/pages/site.json` から取る。
+- **書影**（`guide/kirakira-ruby/cover.jpg`・幅 720px）は、撮影の情報（Exif など）を消した写真を使う（テストで確かめる）。
+  元の写真はリポジトリに入れない。本の中身（ページ）の写しは載せない（`docs/lessons/announcements.md` の「画像を使ってよいもの」）。
+- 「いまの画面とちがうところ」には、確かめられるものだけを書く。「本が出たころの書き方」は、エディターが本の書き方として見分けるもの
+  （`v1-detection.js`）に限る（テストで確かめる）。
 
 ## ページを足すとき
 
@@ -64,6 +78,7 @@
 | ファイル | 役割 |
 |---|---|
 | `guide/src/build.mjs` | `docs/` の原本から公開のページを作る（`--check` で確かめる） |
+| `guide/src/kirakira-ruby.json` | 本の紹介ページの書誌・書影・章とコースの対応 |
 | `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと、`repo-checks.yml` が流す `npm run lint:guide`） |
 | `guide/index.html`・`guide/<dir>/index.html` | 作ったもの。smalruby.app の `/guide/` に出る |
 | `packages/scratch-gui/webpack.config.js`（マーカー `guide pages`） | `guide/` を `guide/` へコピーし、GTM を差しこむ（`guide/src/` は出さない） |
