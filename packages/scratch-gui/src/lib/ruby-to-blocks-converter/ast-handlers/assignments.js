@@ -63,7 +63,8 @@ const AssignmentHandlers = {
 
         const operator = node.binaryOperator;
 
-        let rh = this.visit(node.value);
+        // A value, as in an assignment (see `_onVasgn`, issue #5271)
+        let rh = this._visitAsValue(node.value);
         split = this._splitPreBlocksAndValue(rh);
         rh = split.value;
         preBlocks.push(...split.preBlocks);
@@ -141,7 +142,8 @@ const AssignmentHandlers = {
             }
         }
 
-        let rh = this.visit(valueNode);
+        // A value, as in an assignment (see `_onVasgn`, issue #5271)
+        let rh = this._visitAsValue(valueNode);
         const split = this._splitPreBlocksAndValue(rh);
         rh = split.value;
         preBlocks.push(...split.preBlocks);
@@ -221,7 +223,6 @@ const AssignmentHandlers = {
             const savedBeforeWriter = this._saveContext();
             // The value is visited again below, so the calls in it must be counted from the same index again.
             const savedMethodCallIndices = Object.assign({}, this._context.methodCallIndices);
-            const savedReturnValueInStatement = this._context.savedReturnValueInStatement;
             const block = this.callMethod(null, writeName, [this.visit(valueNode)], rubyBlockArgs, rubyBlock, node);
             if (block) {
                 return block;
@@ -229,7 +230,6 @@ const AssignmentHandlers = {
             // Not a writer method: drop what visiting the value made, as it is visited again below.
             this._restoreContext(savedBeforeWriter);
             this._context.methodCallIndices = savedMethodCallIndices;
-            this._context.savedReturnValueInStatement = savedReturnValueInStatement;
         }
         const variable = this._lookupOrCreateVariable(varName);
         // Whether this assignment made the variable: one made only to be set to a hash is left out
@@ -238,14 +238,7 @@ const AssignmentHandlers = {
         const madeByThisAssignment = !Object.values(storeOfVariable).includes(variable);
         // Visit the value as a value, like an argument of `say(...)`: a call of a method that returns
         // a value (e.g. `x = bar(1)`, `x = super`) becomes the call followed by its return variable (#1568).
-        const savedIsValue = this._context.isValue;
-        this._context.isValue = true;
-        let rh;
-        try {
-            rh = this.visit(valueNode);
-        } finally {
-            this._context.isValue = savedIsValue;
-        }
+        let rh = this._visitAsValue(valueNode);
         const split = this._splitPreBlocksAndValue(rh);
         rh = split.value;
         preBlocks.push(...split.preBlocks);
