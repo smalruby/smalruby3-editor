@@ -273,8 +273,15 @@ const TargetApplier = {
             const oldScripts = target.blocks._scripts.slice();
             const oldComments = target.comments;
 
+            const runtime = this.vm.runtime;
+            const canQuietGlow = Boolean(runtime) && typeof runtime.quietGlow === 'function';
+
             try {
                 Object.keys(target.blocks._blocks).forEach((blockId) => {
+                    // As the `delete` event of the workspace does: the VM must forget the glow of a
+                    // running script, or it asks the workspace every frame to turn off the glow of a
+                    // block that is gone, and the new script does not glow (Issue #5179).
+                    if (canQuietGlow) runtime.quietGlow(blockId);
                     target.blocks.deleteBlock(blockId);
                 });
                 target.comments = {};
