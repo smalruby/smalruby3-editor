@@ -23,6 +23,8 @@ const DEFAULT_MAX_ROWS = 500;
 
 const PRINT_OPCODES = new Set(['smalrubyConsole_print']);
 const IF_OPCODES = new Set(['control_if', 'control_if_else']);
+/** The head of the column of a condition whose line is not known (the values are written 真 / 偽). */
+const CONDITION_NAME = '条件';
 
 /**
  * A value of a variable or a list, as the table writes it.
@@ -207,9 +209,12 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
             current.outputLine = r.jaLine || null;
         }
         if (IF_OPCODES.has(r.opcode) && stack.length > 0 && r.inputs && 'CONDITION' in r.inputs) {
-            const key = `cond:${r.jaLine}`;
+            // Without a line, the conditions are told apart by their blocks.
+            const key = r.jaLine ? `cond:${r.jaLine}` : `cond:block:${r.blockId}`;
             if (!conditions.has(key)) {
-                const name = conditionOf(lineText ? lineText(r.jaLine) : '') || lineLabel(r.jaLine);
+                const name = r.jaLine
+                    ? conditionOf(lineText ? lineText(r.jaLine) : '') || lineLabel(r.jaLine)
+                    : CONDITION_NAME;
                 conditions.set(key, { key, kind: 'condition', name });
             }
             current.conditions.set(key, toBoolean(r.inputs.CONDITION));

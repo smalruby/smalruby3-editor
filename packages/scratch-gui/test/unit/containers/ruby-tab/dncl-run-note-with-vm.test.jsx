@@ -364,3 +364,19 @@ test('left after it ended: it is still the result', async () => {
     act(() => view.resume('x'));
     expect(note()).toBe(text('runNoteRanNoPrediction'));
 });
+
+test('a program whose blocks have no line of the Japanese: no badge, and the text tells it (#5123)', async () => {
+    start({ sourceMap: { isOfRuby: () => false, rubyLineToDnclLine: (line) => line } });
+    await steps();
+    await answer();
+    await steps();
+    expect(badges()).toEqual([]);
+    expect(note()).toBe(text('runNoteRanWithoutLines'));
+    // The next run with its lines tells the result as usual.
+    start();
+    await steps();
+    await answer();
+    await steps();
+    expect(badges()).not.toEqual([]);
+    expect(note()).toBe(text('runNoteRanNoPrediction'));
+});

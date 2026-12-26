@@ -158,6 +158,13 @@ const messages = defineMessages({
         description:
             'Text of the step to run after a run that changed and showed nothing, when there is a table to predict',
     },
+    runNoteRanWithoutLines: {
+        id: 'gui.dnclTracePrediction.runNoteRanWithoutLines',
+        defaultMessage:
+            'This is the result of the run. The run counts of the lines could not be shown for this program.',
+        description:
+            'Text of the step to run after the run of a program whose blocks are not matched with the lines of the Japanese: no line has its run count',
+    },
     runNoteInterrupted: {
         id: 'gui.dnclTracePrediction.runNoteInterrupted',
         defaultMessage: 'The run stopped partway. Press ▶ Run again.',
@@ -297,7 +304,8 @@ const isFilled = (prediction) =>
  * predict it does not tell of comparing.
  * @param {object} state - The state of the panel.
  * @param {boolean} state.hasPrediction - Whether a table to predict was made.
- * @param {?object} state.trace - The trace table of the run (`{table, stale, running, interrupted}`).
+ * @param {?object} state.trace - The trace table of the run (`{table, stale, running, interrupted,
+ *     withoutLines}`).
  * @param {boolean} state.stepping - Whether the program waits after a line.
  * @param {boolean} state.asking - Whether a program waits for an input.
  * @returns {object} The message.
@@ -312,8 +320,10 @@ const runNoteOf = ({ hasPrediction, trace, stepping, asking }) => {
     if (!trace || trace.stale) return hasPrediction ? messages.runNote : messages.runNoteNoPrediction;
     // The table has only the values up to there: it is not told as the result.
     if (trace.interrupted) return messages.runNoteInterrupted;
-    if (!hasPrediction) return messages.runNoteRanNoPrediction;
-    return trace.table.rows.length > 0 ? messages.runNoteRan : messages.runNoteRanNothing;
+    if (hasPrediction && trace.table.rows.length === 0) return messages.runNoteRanNothing;
+    // Why no line has its run count.
+    if (trace.withoutLines) return messages.runNoteRanWithoutLines;
+    return hasPrediction ? messages.runNoteRan : messages.runNoteRanNoPrediction;
 };
 
 const DnclTracePrediction = ({
@@ -753,6 +763,8 @@ DnclTracePrediction.propTypes = {
         running: PropTypes.bool,
         // The table was cut before the program ended (the Japanese tab was left meanwhile).
         interrupted: PropTypes.bool,
+        // No block of the program has a Japanese line: no line has its run count.
+        withoutLines: PropTypes.bool,
     }),
     pickedRow: PropTypes.number,
     // The program run one line at a time waits after a line (「1 行進める」「最後まで」).

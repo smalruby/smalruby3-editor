@@ -217,6 +217,19 @@ describe('DnclTracePrediction', () => {
             expect(withPrediction).not.toContain('Compare with my prediction');
         });
 
+        test('after a run whose blocks have no line: the run counts could not be put, with or without a prediction', () => {
+            const trace = { table: TABLE, stale: false, running: false, withoutLines: true };
+            for (const note of both({ trace })) {
+                expect(note).toContain('result of the run');
+                expect(note).toContain('could not be shown');
+            }
+            // What to do next comes first.
+            for (const note of both({ trace: { ...trace, stale: true } })) expect(note).toContain('Press ▶ Run');
+            for (const note of both({ trace: { ...trace, interrupted: true } }))
+                expect(note).toContain('stopped partway');
+            for (const note of both({ trace: { ...trace, running: true } })) expect(note).toContain('running');
+        });
+
         test('after a run cut midway: run it again, not the result, and nothing to compare', () => {
             for (const table of [TABLE, EMPTY]) {
                 for (const note of both({ trace: { table, stale: false, running: false, interrupted: true } })) {
@@ -267,7 +280,7 @@ describe('DnclTracePrediction', () => {
 
     test('the texts of the step to run are in the three languages', () => {
         const ids = Object.keys(en).filter((id) => id.startsWith('gui.dnclTracePrediction.runNote'));
-        expect(ids).toHaveLength(11);
+        expect(ids).toHaveLength(12);
         for (const locale of [ja, jaHira]) {
             for (const id of ids) expect(locale[id]).toEqual(expect.any(String));
             const withoutPrediction = ids.filter((id) => id.endsWith('NoPrediction'));
