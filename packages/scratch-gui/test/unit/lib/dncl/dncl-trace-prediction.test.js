@@ -7,7 +7,7 @@ import {
     phaseAfterRun,
     predictionShape,
     removePredictionRow,
-    rowLoopNumber,
+    rowLoopLine,
     rowOrderInRound,
     traceTableInPredictionOrder,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
@@ -540,19 +540,19 @@ describe('loops one after another', () => {
         });
     });
 
-    describe('which loop a row is of', () => {
-        const loopsIn = (rows) => rows.map((row, index) => rowLoopNumber(rows, index));
+    describe('the line of the loop a row is of', () => {
+        const loopsIn = (rows) => rows.map((row, index) => rowLoopLine(rows, index));
         const rowsFor = (lines) => initialPredictionRows(predictionShape(lines));
 
         test('is told only for a number that a row of another loop has too', () => {
-            expect(loopsIn(rowsFor([...loopOf('i', 3), ...loopOf('k', 2)]))).toEqual([null, 1, 1, null, 2, 2, null]);
+            expect(loopsIn(rowsFor([...loopOf('i', 3), ...loopOf('k', 2)]))).toEqual([null, 1, 1, null, 3, 3, null]);
             expect(loopsIn(rowsFor(loopOf('i', 3)))).toEqual([null, null, null, null, null]);
         });
 
         test('is told for the end row of the lines between two loops, not for the end of the run', () => {
             const rows = rowsFor([...loopOf('i', 1), '表示する(0)', ...loopOf('k', 1)]);
             expect(labelsOf(rows)).toEqual(['start', '1', 'end', '1', 'end']);
-            expect(loopsIn(rows)).toEqual([null, 1, 1, 2, null]);
+            expect(loopsIn(rows)).toEqual([null, 1, 1, 4, null]);
         });
 
         test('is not told for the rows of nested loops, also with lines around the inner loop', () => {
@@ -575,7 +575,7 @@ describe('loops one after another', () => {
             ];
             const rows = rowsFor(lines);
             expect(labelsOf(rows)).toEqual(['start', '1', '1-1', '2', '2-1', '1', 'end']);
-            expect(loopsIn(rows)).toEqual([null, 1, null, null, null, 2, null]);
+            expect(loopsIn(rows)).toEqual([null, 1, null, null, null, 5, null]);
         });
 
         test('is told once the rows of the next loop are added, when the table starts with only 3 rows', () => {
@@ -585,7 +585,13 @@ describe('loops one after another', () => {
             for (let i = 0; i < 13; i++) rows = addPredictionRow(shape, rows);
             expect(labelsOf(rows).slice(-3)).toEqual(['15', '1', 'end']);
             expect(loopsIn(rows).slice(0, 3)).toEqual([null, 1, null]);
-            expect(loopsIn(rows).slice(-3)).toEqual([null, 2, null]);
+            expect(loopsIn(rows).slice(-3)).toEqual([null, 3, null]);
+        });
+
+        test('is the line in the editor, with comments and empty lines before the loop', () => {
+            const rows = rowsFor(['# はじめ', '', ...loopOf('i', 1), '', '# つぎ', ...loopOf('k', 1)]);
+            expect(labelsOf(rows)).toEqual(['start', '1', '1', 'end']);
+            expect(loopsIn(rows)).toEqual([null, 3, 7, null]);
         });
 
         test('a row added is of the last loop, also when that loop never goes round', () => {
@@ -593,7 +599,7 @@ describe('loops one after another', () => {
             const shape = predictionShape([...loopOf('i', 1), '表示する(0)', never, '    表示する(k)']);
             const rows = addPredictionRow(shape, initialPredictionRows(shape));
             expect(labelsOf(rows)).toEqual(['start', '1', 'end', '1', 'end']);
-            expect(loopsIn(rows)).toEqual([null, 1, 1, 2, null]);
+            expect(loopsIn(rows)).toEqual([null, 1, 1, 4, null]);
         });
     });
 });

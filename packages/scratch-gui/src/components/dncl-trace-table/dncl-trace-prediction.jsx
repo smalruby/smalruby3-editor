@@ -14,7 +14,7 @@ import {
     comparePrediction,
     givenValue,
     removePredictionRow,
-    rowLoopNumber,
+    rowLoopLine,
     rowOrderInRound,
     traceTableInPredictionOrder,
 } from '../../lib/dncl/dncl-trace-prediction';
@@ -233,15 +233,15 @@ const messages = defineMessages({
     },
     rowEndOfLoop: {
         id: 'gui.dnclTracePrediction.rowEndOfLoop',
-        defaultMessage: 'At the end of loop {loop},',
+        defaultMessage: 'At the end of the loop on line {loop},',
         description:
-            'Name of the row of the lines between two loops one after another (loop: which loop is before them, from 1)',
+            'Name of the row of the lines between two loops one after another (loop: the line of the loop before them, as (06))',
     },
     rowIterationOfLoop: {
         id: 'gui.dnclTracePrediction.rowIterationOfLoop',
-        defaultMessage: 'In time {n} of loop {loop},',
+        defaultMessage: 'In time {n} of the loop on line {loop},',
         description:
-            'Name of a time round of a loop, when another loop of the program has the same time (loop: which loop, from 1)',
+            'Name of a time round of a loop, when another loop of the program has the same time (loop: the line of the loop, as (06))',
     },
     rowIterationRow: {
         id: 'gui.dnclTracePrediction.rowIterationRow',
@@ -251,9 +251,9 @@ const messages = defineMessages({
     },
     rowIterationRowOfLoop: {
         id: 'gui.dnclTracePrediction.rowIterationRowOfLoop',
-        defaultMessage: 'In row {order} of time {n} of loop {loop},',
+        defaultMessage: 'In row {order} of time {n} of the loop on line {loop},',
         description:
-            'Name of a row of a time round that has more than one row, when another loop of the program has the same time (order: which of the rows, loop: which loop, from 1)',
+            'Name of a row of a time round that has more than one row, when another loop of the program has the same time (order: which of the rows, from 1; loop: the line of the loop, as (06))',
     },
     rowLine: {
         id: 'gui.dnclTracePrediction.rowLine',
@@ -354,7 +354,8 @@ const DnclTracePrediction = ({
     const rowName = (row, index) => {
         if (row.label.kind === 'start') return intl.formatMessage(messages.rowStart);
         if (row.label.kind === 'line') return intl.formatMessage(messages.rowLine, { n: index + 1 });
-        const loop = rowLoopNumber(prediction.rows, index);
+        const loopLine = rowLoopLine(prediction.rows, index);
+        const loop = loopLine === null ? null : lineLabel(loopLine);
         if (row.label.kind === 'end') {
             return intl.formatMessage(loop === null ? messages.rowEnd : messages.rowEndOfLoop, { loop });
         }

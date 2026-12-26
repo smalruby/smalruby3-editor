@@ -275,7 +275,7 @@ describe('DnclTracePrediction', () => {
         }
     });
 
-    describe('the names of the rows tell which loop they are of', () => {
+    describe('the names of the rows tell the line of the loop they are of', () => {
         const JA = { locale: 'ja', messages: ja };
         const forLoop = (name, end, body) => [
             `${name} を 1 から ${end} まで 1 ずつ増やしながら繰り返す:`,
@@ -306,11 +306,11 @@ describe('DnclTracePrediction', () => {
             renderIt({ prediction: made(J) }, JA);
             expect(namesOfS()).toEqual([
                 'はじめの s',
-                '1 番目の繰り返しの 1 回めの s',
-                '1 番目の繰り返しの 2 回めの s',
+                '(02) の繰り返しの 1 回めの s',
+                '(02) の繰り返しの 2 回めの s',
                 '3 回めの s',
-                '2 番目の繰り返しの 1 回めの s',
-                '2 番目の繰り返しの 2 回めの s',
+                '(04) の繰り返しの 1 回めの s',
+                '(04) の繰り返しの 2 回めの s',
                 'おわりの s',
             ]);
             expect(new Set(inputNames()).size).toBe(inputNames().length);
@@ -318,7 +318,7 @@ describe('DnclTracePrediction', () => {
 
         test('with a line between them: the end of the first loop has its own name too', () => {
             renderIt({ prediction: made(J2) }, JA);
-            expect(namesOfS()).toContain('1 番目の繰り返しのおわりの s');
+            expect(namesOfS()).toContain('(02) の繰り返しのおわりの s');
             expect(namesOfS()).toContain('おわりの s');
             expect(new Set(inputNames()).size).toBe(inputNames().length);
         });
@@ -326,8 +326,8 @@ describe('DnclTracePrediction', () => {
         test('a row added is of the last loop', () => {
             const { shape, rows } = made(J);
             renderIt({ prediction: { shape, rows: addPredictionRow(shape, rows) } }, JA);
-            expect(namesOfS()).toContain('1 番目の繰り返しの 3 回めの s');
-            expect(namesOfS()).toContain('2 番目の繰り返しの 3 回めの s');
+            expect(namesOfS()).toContain('(02) の繰り返しの 3 回めの s');
+            expect(namesOfS()).toContain('(04) の繰り返しの 3 回めの s');
             expect(new Set(inputNames()).size).toBe(inputNames().length);
         });
 
@@ -380,10 +380,11 @@ describe('DnclTracePrediction', () => {
             expect(new Set(inputNames()).size).toBe(inputNames().length);
         });
 
-        test('followed by a loop with the same number: the names tell the loop and the row', () => {
-            renderIt({ prediction: made([...AROUND, ...forLoop('m', 1, ['s = s + m'])]) }, JA);
-            expect(namesOfS()).toContain('1 番目の繰り返しの 1 回めの 2 番目の行の s');
-            expect(namesOfS()).toContain('2 番目の繰り返しの 1 回めの s');
+        test('followed by a loop with the same number: the names tell the line of the loop and the row', () => {
+            renderIt({ prediction: made([...AROUND, ...forLoop('m', 2, ['s = s + m']), '表示する(s)']) }, JA);
+            expect(namesOfS()).toContain('(01) の繰り返しの 1 回めの 2 番目の行の s');
+            // The third loop from the top: a count of the outer loops only would call it the second.
+            expect(namesOfS()).toContain('(06) の繰り返しの 1 回めの s');
             expect(new Set(inputNames()).size).toBe(inputNames().length);
         });
 
@@ -446,9 +447,9 @@ describe('DnclTracePrediction', () => {
                 ['iteration', '2', 5, '7', '9'],
             ];
             expect(decidedFor(J, runOfJ, 4)).toMatch(
-                /^2 番目の繰り返しの 1 回めの s は \(05\) の行で決まりました（6 → 7）。/,
+                /^\(04\) の繰り返しの 1 回めの s は \(05\) の行で決まりました（6 → 7）。/,
             );
-            expect(decidedFor(J, runOfJ, 1)).toMatch(/^1 番目の繰り返しの 1 回めの s は \(03\) /);
+            expect(decidedFor(J, runOfJ, 1)).toMatch(/^\(02\) の繰り返しの 1 回めの s は \(03\) /);
             expect(decidedFor(A, runOfJ.slice(0, 4), 1)).toMatch(/^1 回めの s は \(03\) /);
         });
 
