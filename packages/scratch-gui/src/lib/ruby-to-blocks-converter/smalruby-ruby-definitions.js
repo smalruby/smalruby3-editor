@@ -110,6 +110,18 @@ const stringMethodArgs = {
             ARG2: { type: 'string', defaultValue: 'r' },
         },
     },
+    split: {
+        text: 'String [RECEIVER] . [METHOD] ( [ARG1] )',
+        arguments: {
+            RECEIVER: { type: 'string', defaultValue: '8:9' },
+            METHOD: {
+                type: 'string',
+                menu: 'stringMethodMenu',
+                defaultValue: 'split',
+            },
+            ARG1: { type: 'string', defaultValue: ':' },
+        },
+    },
     'reverse!': {
         text: 'String [RECEIVER] . [METHOD]',
         arguments: {
@@ -181,6 +193,7 @@ const stringMethodMenuItems = {
         ['lines', 'lines'],
         ['delete', 'delete'],
         ['gsub', 'gsub'],
+        ['split', 'split'],
         ['reverse!', 'reverse!'],
         ['delete!', 'delete!'],
         ['gsub!', 'gsub!'],
@@ -278,6 +291,18 @@ const arrayMethodArgs = {
             ARG1: { type: 'string', defaultValue: '' },
         },
     },
+    '[]': {
+        text: 'Array [RECEIVER] . [METHOD] ( [ARG1] )',
+        arguments: {
+            RECEIVER: { type: 'string', defaultValue: 'list' },
+            METHOD: {
+                type: 'string',
+                menu: 'arrayMethodMenu',
+                defaultValue: '[]',
+            },
+            ARG1: { type: 'number', defaultValue: 0 },
+        },
+    },
     'sort!': {
         text: 'Array [RECEIVER] . [METHOD]',
         arguments: {
@@ -320,6 +345,7 @@ const arrayMethodMenuItems = {
         ['last', 'last'],
         ['empty?', 'empty?'],
         ['join', 'join'],
+        ['[]', '[]'],
         ['sort!', 'sort!'],
         ['reverse!', 'reverse!'],
     ],

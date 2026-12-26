@@ -123,7 +123,7 @@ const studentPage = async ({ viewport, locale, status, lesson = null, verifyDela
         // スマホモードの一度きりの案内・ようこその吹き出しは測定の邪魔なので出さない。
         window.localStorage.setItem('smalruby:mobileModeNoticeDismissed', 'true');
     }, stored);
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}`, { waitUntil: 'load' });
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}`, { waitUntil: 'load', timeout: 90000 });
     await page
         .locator('[data-testid="classroom-menu-button"]:visible, [data-testid="mobile-side-rail-menu"]:visible')
         .first()
@@ -408,7 +408,7 @@ if (DOCS_SHOTS) {
     {
         const ctx = await browser.newContext({ viewport: PC });
         const page = await ctx.newPage();
-        await page.goto(`${BASE}/?no_beforeunload=1&locale=ja`, { waitUntil: 'load' });
+        await page.goto(`${BASE}/?no_beforeunload=1&locale=ja`, { waitUntil: 'load', timeout: 90000 });
         await page.locator(stageRow).waitFor({ timeout: 60000 });
         await page.waitForTimeout(800);
         await page.locator(stageRow).screenshot({ path: resolve(DOCS_DIR, '0310-submission-thumbnail-button-hidden.png') });

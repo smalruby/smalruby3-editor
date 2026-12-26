@@ -107,7 +107,9 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-mesh-status`                | button   | メッシュの状態と履歴のウィンドウを開く (meshV2 ロード時) |
 | `mobile-drawer-classroom-management`       | button   | クラス管理 (教師モード)                                 |
 | `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-pressed`。バックパックに中身があるあいだは `aria-disabled`) |
-| `mobile-drawer-reset-display`              | button   | 表示を最初に戻す (確かめてから。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
+| `mobile-drawer-toggle-settings-reset`      | button   | 設定のリセットの開閉 (中に下の 2 つ)                     |
+| `mobile-drawer-reset-all`                  | button   | すべての設定と記録をリセット (確かめの画面 `reset-all-dialog` を開く。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
+| `mobile-drawer-reset-display`              | button   | 表示の設定をリセット (確かめてから。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
 | `mobile-drawer-toggle-${key}`              | button   | アコーディオン開閉 (`language` / `ruby-version` など)    |
 | `mobile-drawer-locale-${code}`             | button   | locale 選択 (`ja` / `ja-Hira` / `en` ほか)               |
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |
@@ -184,18 +186,18 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `ruby-toolbar-menu-insert-class`              | div    | クラス挿入                 |
 | `ruby-toolbar-menu-preview`                   | div    | プレビュー                 |
 | `ruby-toolbar-menu-auto-correct-settings`     | div    | 自動置換設定               |
+| `ruby-toolbar-menu-auto-correct`              | div    | 自動置換のスイッチの項目（ツールバーに入りきらないときだけ。日本語タブではひらがなの表示の 744×1133 など） |
 | `ruby-toolbar-rules`                          | button | 行番号と罫線のスイッチ（日本語タブ） |
 | `ruby-toolbar-menu-rules`                     | div    | 行番号と罫線のスイッチの項目（日本語タブ・⋯ メニュー） |
 | `ruby-toolbar-run-counts`                     | button | 実行回数とトレースのスイッチ（日本語タブ） |
 | `ruby-toolbar-menu-run-counts`                | div    | 実行回数とトレースのスイッチの項目（日本語タブ・⋯ メニュー） |
-| `ruby-toolbar-menu-auto-correct`              | div    | 自動置換のスイッチの項目（日本語タブ・⋯ メニュー） |
 | `ruby-toolbar-prev-sprite`                    | button | 前のスプライト             |
 | `ruby-toolbar-next-sprite`                    | button | 次のスプライト             |
 | `ruby-toolbar-sprite-search`                  | input  | スプライト検索 (SP 非表示) |
 
 `ruby-toolbar-prev-sprite` / `ruby-toolbar-next-sprite` / `ruby-toolbar-sprite-search` は、ツールバーが欄に入りきらないとき（768×1024 の iPad の縦持ちで、日本語の表示のときなど）は DOM から外れる（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。
 
-768×1024・834×1112・1024×768 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる。それでも入りきらなければ `ruby-toolbar-run-counts`、`ruby-toolbar-auto-correct` の順に外れ、同じ形の `ruby-toolbar-menu-run-counts`・`ruby-toolbar-menu-auto-correct` で切りかえる（画面ごとの表は `docs/dncl/README.md` の「日本語タブのツールバーとメニュー」）。
+768×1024・834×1112・1024×768 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる。それでも入りきらなければ `ruby-toolbar-run-counts`、（部品のあいだの余白を半分にしても足りないとき）`ruby-toolbar-auto-correct` の順に外れ、同じ形の `ruby-toolbar-menu-run-counts`・`ruby-toolbar-menu-auto-correct` で切りかえる（画面ごとの表は `docs/dncl/README.md` の「日本語タブのツールバーとメニュー」）。
 
 ### 3.10 PaletteToggle (`palette-toggle.jsx`)
 

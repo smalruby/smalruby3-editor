@@ -10,6 +10,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import {
     DIAGRAM_SHAPES,
     FONT_SIZE,
+    linesWithBreakSpaces,
     MIN_DIAGRAM_SCALE,
     RECEIVE_NOTCH,
     SEND_TIP,
@@ -28,14 +29,15 @@ const messages = defineMessages({
 const LINE_HEIGHT = 15;
 const SMALL_LINE_HEIGHT = 14;
 
-// 行の並びを、cy を真ん中にして縦に並べる
-const Lines = ({ lines, x, cy, anchor = 'middle', small = false }) => {
+// 行の並びを、cy を真ん中にして縦に並べる。text（折り返す前の文）があれば、折り返しで落とした空白を
+// 行の終わりに戻す（行の文字をつなげて読んだときに英語の語がくっつかないように・#3620）
+const Lines = ({ lines, text = null, x, cy, anchor = 'middle', small = false }) => {
     const lineHeight = small ? SMALL_LINE_HEIGHT : LINE_HEIGHT;
     const size = small ? SMALL_FONT_SIZE : FONT_SIZE;
     const top = cy - (lines.length * lineHeight) / 2;
     return (
         <text className={small ? styles.smallText : styles.text} textAnchor={anchor}>
-            {lines.map((line, i) => (
+            {linesWithBreakSpaces(text, lines).map((line, i) => (
                 <tspan key={i} x={x} y={top + lineHeight * i + (lineHeight + size) / 2 - 2}>
                     {line}
                 </tspan>
@@ -49,6 +51,7 @@ Lines.propTypes = {
     cy: PropTypes.number.isRequired,
     lines: PropTypes.arrayOf(PropTypes.string).isRequired,
     small: PropTypes.bool,
+    text: PropTypes.string,
     x: PropTypes.number.isRequired,
 };
 
@@ -107,7 +110,7 @@ const Shape = ({ shape }) => {
                 <g data-shape={type}>
                     <circle className={styles.solid} cx={cx} cy={cy} r={w / 2} />
                     {shape.lines && shape.lines.length > 0 ? (
-                        <Lines lines={shape.lines} x={x + w + 6} cy={cy} anchor="start" small />
+                        <Lines lines={shape.lines} text={shape.label} x={x + w + 6} cy={cy} anchor="start" small />
                     ) : null}
                 </g>
             );
@@ -122,21 +125,21 @@ const Shape = ({ shape }) => {
             return (
                 <g data-shape={type}>
                     <rect className={styles.shape} x={x} y={y} width={w} height={h} rx={Math.min(h / 2, 12)} />
-                    <Lines lines={shape.lines} x={cx} cy={cy} />
+                    <Lines lines={shape.lines} text={shape.label} x={cx} cy={cy} />
                 </g>
             );
         case DIAGRAM_SHAPES.SEND:
             return (
                 <g data-shape={type} data-direction={shape.direction}>
                     <polygon className={styles.shape} points={sendOutline(shape)} />
-                    <Lines lines={shape.lines} x={textCenterX(shape)} cy={cy} />
+                    <Lines lines={shape.lines} text={shape.label} x={textCenterX(shape)} cy={cy} />
                 </g>
             );
         case DIAGRAM_SHAPES.RECEIVE:
             return (
                 <g data-shape={type} data-notch={shape.notch}>
                     <polygon className={styles.shape} points={receiveOutline(shape)} />
-                    <Lines lines={shape.lines} x={textCenterX(shape)} cy={cy} />
+                    <Lines lines={shape.lines} text={shape.label} x={textCenterX(shape)} cy={cy} />
                 </g>
             );
         case DIAGRAM_SHAPES.DECISION:
@@ -148,6 +151,7 @@ const Shape = ({ shape }) => {
                 <g data-shape={type}>
                     <Lines
                         lines={shape.lines}
+                        text={shape.label}
                         x={shape.anchor === 'end' ? x + w : x}
                         cy={cy}
                         anchor={shape.anchor}

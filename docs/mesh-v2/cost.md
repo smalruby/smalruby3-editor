@@ -179,13 +179,13 @@ Pipeline: `checkGroupExists` (GetItem) -> `updateNodeTTL` (UpdateItem)
 
 Timing: Up to every **1 second** per node (rate-limited by `dataRateLimiter`). With merge enabled, rapid updates to the same variable are batched into a single request.
 
-Pipeline: `checkGroupExists` (GetItem) -> `reportDataByNode` (PutItem)
+Pipeline: `checkGroupExists` (GetItem) -> `reportDataByNode` (UpdateItem)
 
 | Billable Element | Count | Unit Cost | Subtotal |
 |-----------------|-------|-----------|----------|
 | AppSync Request | 1 | $0.000004 | $0.000004 |
 | DynamoDB Read (GetItem, group check) | 1 RRU | $0.000000285 | $0.000000285 |
-| DynamoDB Write (PutItem, ~250-400B) | 1 WRU | $0.000001425 | $0.000001425 |
+| DynamoDB Write (UpdateItem, row up to 1KB) | 1 WRU | $0.000001425 | $0.000001425 |
 | **Per request** | | | **$0.00000571** |
 | **Per second (worst case)** | | | **$0.00000571** |
 | **Per minute (worst case)** | | | **$0.0003426** |
@@ -193,6 +193,32 @@ Pipeline: `checkGroupExists` (GetItem) -> `reportDataByNode` (PutItem)
 
 > "Worst case" = continuous updates every second (e.g., a forever block setting a variable).
 > With merge, if the same variable is updated multiple times within 1 second, only 1 request is sent.
+
+#### Row size and write cost
+
+The row keeps every variable the node has sent (`var#<name>`), so that nodes joining later can read them.
+DynamoDB charges an update by the size of the **whole row**, not by the changed part.
+
+Estimate: ~330 bytes for the keys and the last report, plus ~50 bytes per variable (3-character Japanese name,
+5-digit value), updating one variable at a time.
+
+| Variables sent by the node so far | Row size | WRU per update |
+|---|---|---|
+| 1 | ~0.4KB | 1 |
+| 5 | ~0.6KB | 1 |
+| 14 | ~1.0KB | 1 |
+| 15-35 | ~1.0-2.0KB | 2 |
+| 50 | ~2.7KB | 3 |
+
+- Up to about 14 variables, the cost is the same as in the table above.
+- When all variables change every second, the row holds them twice (last report + `var#`), and reaches 2 WRU at about 10 variables.
+- Long text values count by their size: a 10KB value makes every later update of that node cost about 10 more WRU,
+  even when another variable changes.
+- Each extra WRU is +$0.000001425 per request. The row is also copied to `GroupIdIndex` (not counted in the tables
+  of this document), so the actual increase is twice that: +$0.00000285. In the WebSocket scenario below
+  (1800 updates), 30 variables per node add about $0.005 per session.
+- Reads (`listGroupStatuses` / `pollGroupData`) are charged per 4KB of the whole group: 5 nodes with 30 variables
+  are ~9KB = 3 RRU, within the 1-10 RRU assumed below.
 
 #### WebSocket Subscription Delivery (Receiver Side)
 
@@ -333,7 +359,7 @@ Items are automatically deleted by DynamoDB TTL. Active storage is minimal.
 |-----------|------|-----|-------------------|
 | Group metadata | ~300B | Host heartbeat TTL (150s) | 1 |
 | Node record | ~150B | Member heartbeat TTL (600s) | M (members) |
-| Node status (sensor data) | ~250-400B | Member heartbeat TTL (600s) | M (members) |
+| Node status (sensor data) | ~0.4KB + ~50B per variable | Member heartbeat TTL (600s) | M (members) |
 | Node reverse-lookup | ~150B | Member heartbeat TTL (600s) | M (members) |
 | Event record | ~150B | Event TTL (10s) | transient |
 
@@ -451,7 +477,7 @@ Same assumptions, but using HTTPS polling instead of WebSocket.
 | `dissolveGroup` | Mutation | Lambda | 1 GetItem + 1 Query + (1+3M) DeleteItems | Yes |
 | `renewHeartbeat` | Mutation | Pipeline (JS) | 1 GetItem + 1 UpdateItem | No |
 | `sendMemberHeartbeat` | Mutation | Pipeline (JS) | 1 GetItem + 1 UpdateItem | No |
-| `reportDataByNode` | Mutation | Pipeline (JS) | 1 GetItem + 1 PutItem | No |
+| `reportDataByNode` | Mutation | Pipeline (JS) | 1 GetItem + 1 UpdateItem | No |
 | `fireEventsByNode` | Mutation | Pipeline (JS) | 1 GetItem + None (pass-through) | No |
 | `recordEventsByNode` | Mutation | Lambda | 1 GetItem + BatchWrite (E items) | Yes |
 | `listGroupsByDomain` | Query | Direct (JS) | 1 Query | No |

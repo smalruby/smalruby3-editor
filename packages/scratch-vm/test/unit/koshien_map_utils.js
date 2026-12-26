@@ -10,6 +10,11 @@ test('koshien map-utils', (t) => {
     t.test('parsePosition / formatPosition', (st) => {
         st.same(mu.parsePosition('3:4'), { x: 3, y: 4 });
         st.equal(mu.formatPosition(3, 4), '3:4');
+        st.same(mu.parsePosition('0:0'), { x: 0, y: 0 });
+        // A blank part is not a number (Number('') is 0).
+        st.same(mu.parsePosition(':'), { x: NaN, y: NaN });
+        st.same(mu.parsePosition('3:'), { x: 3, y: NaN });
+        st.same(mu.parsePosition(': '), { x: NaN, y: NaN });
         st.end();
     });
 

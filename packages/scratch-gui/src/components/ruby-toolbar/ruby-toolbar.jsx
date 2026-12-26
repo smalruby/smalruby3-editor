@@ -1,4 +1,5 @@
 import VM from '@smalruby/scratch-vm';
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
@@ -36,21 +37,26 @@ const RubyToolbar = (props) => {
     //      (docs/dncl/README.md の「設定（冒頭の説明文）」).
     //    - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
     //      chosen from the sprite pane beside the stage.
-    // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
-    //    upright). It is a switch item of the ⋯ menu then.
-    // 3, 4. Issue #4651: the switches of the run counts and of the auto-correct of the Japanese tab, switch items
-    //    of the ⋯ menu as well (the iPads, and the small phones by Issue #4671).
+    // 2. A switch, on a 768px iPad held upright. It is a switch item of the ⋯ menu then.
+    //    - Issue #4345: the line numbers and the rules of the Japanese tab.
+    //    - Issue #4881: 自動置換 of the Ruby tab, during a lesson. The switch of the list of the commands, which
+    //      the lesson adds, stays because the hints point at it.
+    // 3. Issue #4651: the switch of the run counts of the Japanese tab, a switch item of the ⋯ menu as well (the
+    //    iPads, and the small phones by Issue #4671).
+    // 4. (3 in the Ruby tab) Nothing leaves: the spaces between the parts get narrow (the longer words of ja-Hira
+    //    on an iPad held upright). The letters and the buttons keep their size.
+    // 5. Issue #4651, #4888: 自動置換 of the Japanese tab too (ja-Hira on a 744px iPad mini held upright).
     const [fitLevel, setFitLevel] = useState(0);
     const fitLevelRef = useRef(0);
+    const renderedFitLevelRef = useRef(0);
     const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
-    const maxLevel = maxFitLevel({ dnclMode: !!dnclMode });
+    const maxLevel = maxFitLevel(!!dnclMode);
     const middleOutOfToolbar = fitLevel >= 1;
     const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
     const runCountsOutOfToolbar = !!dnclMode && fitLevel >= 3;
-    const autoCorrectOutOfToolbar = !!dnclMode && fitLevel >= 4;
-    // The level the toolbar on the screen was rendered with: the measures are of that toolbar
-    const renderedLevelRef = useRef(0);
+    const narrowSpaces = fitLevel >= (dnclMode ? 4 : 3);
+    const autoCorrectOutOfToolbar = fitLevel >= (dnclMode ? 5 : 2);
     // What had the focus in the toolbar before the parts moved: a part that leaves would take the focus with it
     const focusBeforeMoveRef = useRef(null);
     // Parts that change the width of the toolbar: the switch of the list of the commands, and 「1 行進める」 of the
@@ -68,9 +74,10 @@ const RubyToolbar = (props) => {
 
     const measureMiddle = useCallback(() => {
         const toolbar = toolbarRef.current;
-        // The parts are about to move: the toolbar is measured after they have moved. Measured now, the width
-        // without a part would be taken for the width with it, and the next part would not leave
-        if (!toolbar || renderedLevelRef.current !== fitLevelRef.current) return;
+        // The parts are about to move (a lesson has just started, 「1 行進める」 came): the toolbar is measured after
+        // they have moved. Measured now, the width without a part would be taken for the width with it, and the
+        // next part would not leave
+        if (!toolbar || renderedFitLevelRef.current !== fitLevelRef.current) return;
         const next = nextFitLevel({
             level: fitLevelRef.current,
             max: maxLevel,
@@ -83,7 +90,6 @@ const RubyToolbar = (props) => {
     }, [placeParts, maxLevel]);
 
     useLayoutEffect(() => {
-        renderedLevelRef.current = fitLevel;
         // The focus goes to ⋯, where the part has gone (the switch of the run counts leaves when it is pressed
         // on a 1024px screen, because 「1 行進める」 comes)
         const focused = focusBeforeMoveRef.current;
@@ -102,6 +108,7 @@ const RubyToolbar = (props) => {
     // locale). The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not
     // see it.
     useLayoutEffect(() => {
+        renderedFitLevelRef.current = fitLevel;
         measureMiddle();
     }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, hasStepLine, measureMiddle]);
 
@@ -178,6 +185,15 @@ const RubyToolbar = (props) => {
             document.removeEventListener('focusin', handleFocusIn);
         };
     }, [showMoreMenu]);
+
+    // Issue #4522: the focus moving out of ⋯ and the menu (Tab past the last item) closes it. A focus that goes
+    // nowhere (another window) keeps it open, as a mouse user left it
+    const handleMoreMenuBlur = useCallback((e) => {
+        const next = e.relatedTarget;
+        const wrapper = moreMenuRef.current;
+        if (!next || !wrapper || wrapper.contains(next) || next.contains(wrapper)) return;
+        setShowMoreMenu(false);
+    }, []);
 
     const handleSearch = useCallback(() => {
         if (props.onDismissBubble) props.onDismissBubble();
@@ -300,6 +316,11 @@ const RubyToolbar = (props) => {
         if (props.onToggleAutoCorrect) props.onToggleAutoCorrect();
     }, [props]);
 
+    const handleToggleAutoCorrectFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        handleToggleAutoCorrect();
+    }, [handleToggleAutoCorrect]);
+
     const handleToggleMoreMenu = useCallback(() => {
         setShowMoreMenu((prev) => !prev);
     }, []);
@@ -354,11 +375,6 @@ const RubyToolbar = (props) => {
         setShowMoreMenu(false);
         handleToggleRunCounts();
     }, [handleToggleRunCounts]);
-
-    const handleToggleAutoCorrectFromMenu = useCallback(() => {
-        setShowMoreMenu(false);
-        handleToggleAutoCorrect();
-    }, [handleToggleAutoCorrect]);
 
     // Issue #4445, #4472: the items of the menu are divs, so that Tab reaches them and Enter / Space press them
     // as on a button. Enter presses at keydown and Space at keyup, as a button does: if Space pressed at
@@ -426,8 +442,8 @@ const RubyToolbar = (props) => {
         </div>
     );
 
-    // Issue #4345, #4651: a switch that is out of the toolbar, as an item of the menu of the Japanese tab. The
-    // same track as the switch, so that ON / OFF can be seen
+    // Issue #4345, #4651, #4881: a switch that is out of the toolbar, as an item of the menu. The same track as
+    // the switch, so that ON / OFF can be seen
     const renderMenuSwitch = ({ testId, checked, onToggle, onToggleByKey, title, label }) => (
         <div
             className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
@@ -444,9 +460,23 @@ const RubyToolbar = (props) => {
         </div>
     );
 
+    // In the menus of both tabs
+    const autoCorrectSwitchItem = renderMenuSwitch({
+        testId: 'ruby-toolbar-menu-auto-correct',
+        checked: props.autoCorrectEnabled,
+        onToggle: handleToggleAutoCorrectFromMenu,
+        onToggleByKey: pressMenuItemByKey(handleToggleAutoCorrectFromMenu),
+        title: autoCorrectTitle,
+        label: messages.autoCorrectSwitch,
+    });
+
     return (
         // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
-        <div className={styles.toolbar} data-testid="ruby-toolbar" ref={toolbarRef}>
+        <div
+            className={classNames(styles.toolbar, { [styles.modNarrowSpaces]: narrowSpaces })}
+            data-testid="ruby-toolbar"
+            ref={toolbarRef}
+        >
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button
@@ -647,7 +677,11 @@ const RubyToolbar = (props) => {
 
             {/* More Menu Part */}
             <div className={styles.toolbarPart}>
-                <div className={styles.moreMenuWrapper} ref={moreMenuRef}>
+                <div
+                    className={styles.moreMenuWrapper}
+                    ref={moreMenuRef}
+                    onBlur={handleMoreMenuBlur}
+                >
                     <button
                         className={styles.iconButton}
                         data-testid="ruby-toolbar-more-menu"
@@ -660,6 +694,12 @@ const RubyToolbar = (props) => {
                     </button>
                     {showMoreMenu && !props.dnclMode && (
                         <div className={styles.moreMenu} role="menu">
+                            {autoCorrectOutOfToolbar && (
+                                <>
+                                    {autoCorrectSwitchItem}
+                                    <div className={styles.moreMenuSeparator} role="separator" />
+                                </>
+                            )}
                             <div
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-download"
@@ -723,15 +763,7 @@ const RubyToolbar = (props) => {
                                     title: messages.runCountsSwitchTitle,
                                     label: messages.runCountsSwitch,
                                 })}
-                            {autoCorrectOutOfToolbar &&
-                                renderMenuSwitch({
-                                    testId: 'ruby-toolbar-menu-auto-correct',
-                                    checked: props.autoCorrectEnabled,
-                                    onToggle: handleToggleAutoCorrectFromMenu,
-                                    onToggleByKey: pressMenuItemByKey(handleToggleAutoCorrectFromMenu),
-                                    title: autoCorrectTitle,
-                                    label: messages.autoCorrectSwitch,
-                                })}
+                            {autoCorrectOutOfToolbar && autoCorrectSwitchItem}
                             {(rulesOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
                                 <div className={styles.moreMenuSeparator} role="separator" />
                             )}

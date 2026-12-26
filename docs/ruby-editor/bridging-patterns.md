@@ -16,6 +16,24 @@
 - 書ける・書けないが変わったら言語仕様を、表し方が変わったらこの文書を直す。両方変わることが多い。
 - 日本語モード（DNCL）の表し方は [`docs/dncl/`](../dncl/) の担当。日本語 ⇔ Ruby の橋渡しは、あとで「[日本語モード側の橋渡し](#日本語モード側の橋渡し)」に足す。
 
+## 設計の方針（Ruby の書き方を、Scratch のブロックで見せる）
+
+スモウルビーの Ruby は、**極力 Scratch と互換にする**。学習者が「Ruby のこの書き方は、Scratch のブロックではこうなる」と
+見くらべて、Ruby という言語の理解を深めるため。書き方を足す・直す・エラーにするかを決めるときは、次の順で考える。
+
+1. **ブロックで見せられるか**: その Ruby の書き方の意味を、いまある Scratch のブロックで表せるなら、エラーにせずに変換する。
+   同じ意味の書き方は、同じブロックにする（`"abc"[1]` と `@s[1]` は、どちらも「( ) の (2) 番目の文字」）。
+2. **ブロックを読んで意味が分かるか**: 変換したブロックを見て、元の Ruby が何をするかを説明できる形にする。
+   説明できないブロックの組み合わせになるなら、変換せずに、書ける形を伝えるエラーにする。
+3. **元の Ruby に戻るか**: ブロックから Ruby に戻したとき、書いたとおりの Ruby になる（`_return_foo_` のような、
+   学習者が書いていない名前を、戻した Ruby にもエラーの文にも出さない）。
+4. **値の違いは許す。ただし黙らない**: 計算はブロック（scratch-vm）がするので、Ruby のインタプリタと値が少し違ってよい
+   （範囲の外の添字が `nil` でなく空の値になる など）。違いは言語仕様の
+   「[Ruby との違い（注意）](../smalruby-language-spec.ja.md#ruby-との違い注意)」の表に、ブロックの側の理由と一緒に書く。
+
+- 値をインタプリタに合わせるためだけに、Scratch に無いブロックを足したり、ブロックの見た目を分かりにくくしたりしない。
+- 案を人間に出すときは、案ごとに「どのブロックになるか」と「Ruby に戻したときの形」を添える。
+
 ## 全体の流れ
 
 ```
@@ -212,9 +230,11 @@ say(("ab" * 3).length + "cd".reverse.length)
 say(@_ret1.length + @_ret2.length)
 ```
 
-**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。
+**split**: `"8:9".split(":")` は文字列のメソッド `split`（区切りは 1 つ。`split` だけはエラー）。値は項目を空白でつないだ文字列（配列のメソッドが読む形）で、VM は分けた項目をスレッドにも控える。分けたものの `[n]`（`"10:3".split(":")[0]`）は、文字の添字（`operator_letter_of`）ではなく配列のメソッド `[]` にする（受け手が `split` の戻り値ブロックのときだけ。`returnValueSources` で見分ける）。VM の `[]` は控えた項目の n 番目を返すので、項目に空白があっても 1 つの項目のまま。生成器は `受け手[n]` と書き、後処理はメソッドのあとの `[n]` も 1 つの呼び出しとして埋めこむので、`koshien.goal.split(":")[0].to_i` は書いたとおりに戻る。
 
-**テスト**: `ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
+**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。`@b = "8:9".split(":")` は項目を空白でつないだ文字列の変数になり、リストにはならない。
+
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
 
 ### P4. 配列とリスト
 
@@ -257,7 +277,7 @@ say(@_a_list_[0])
 
 - 「a の（a の長さ）番目を削除する」になり、動かすと `a` は `1, 2` になる。同じコードに戻る。
 
-**できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列（式展開の文字列 `"a#{@x}"` は除く）・値のブロック（`@x`、`1 + 2`、`true` など）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列・ハッシュ・`self`、値を返すメソッドの呼び出し `[foo(1)]`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
+**できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列・値のブロック（`@x`、`1 + 2`、`true` など）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列・ハッシュ・`self`、値を返すメソッドの呼び出し `[foo(1)]`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
 
 **テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-item-number-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
 
@@ -426,6 +446,9 @@ end
 - `true` は「`1 = 1`」（`@ruby:literal:true:<番号>`）、`false` は「`0 < 0`」（`@ruby:literal:false:<番号>`）。生成器は注釈を見て `true` / `false` に戻す。番号は同じ形が並んでも区別するため。
 - 条件に変数だけを書く（`if @f`）と「`(@f = "false")` ではない」（`@ruby:variable_condition`）にする。Ruby では `nil` と `false` だけが偽で、変数をそのまま条件にすると 0 や `""` も偽になるため。注釈は `if` やループではなく、条件の中の「ではない」ブロックに付ける（`while a < 3 && x` のように条件の一部だけが変数のとき、その部分だけを `x` に戻すため）。
 - `nil` は形にできるブロックが無い。戻り値では文字列 `""` と `@ruby:nil`（→ P2）。
+- `nil` と比べる式（`@a == nil`・`@a != nil`・`nil == @a`）は、「(a) = ()」の右を空の文字列にし、「=」のブロックに `@ruby:nil` を付ける（`!=` は `@ruby:operator:!=:<番号>,@ruby:nil`）。左の `nil` は右へ移す（`nil == @a` は `@a == nil` に戻る）。生成器は、右がまだ空のときだけ `nil` と書く（利用者が右を書きかえたら、ふつうの「=」として書く）。注釈が無い「(a) = ()」は `@a == ""` のまま。日本語モードでは `nil` を `不定` と書く（`相手 == 不定`）。
+  - 甲子園の練習ゲームは、注釈の付いた「=」を `a == nil` として動かす（左が `null`（まだ見ていない座標）か、リストの終わりより後ろの項目なら真）。Scratch の「=」は `null` と `""` を等しいとしないため（`packages/scratch-vm/src/extensions/koshien/index.js` の `_installNilComparison`）。
+  - 以前は `@a == nil` の `nil` が消え、黙って `@a == 0` に変わっていた。
 
 **往復の例**:
 
@@ -457,6 +480,7 @@ end
 | `rand` / `rand()` | `0 から 1.0 までの乱数` | `@ruby:rand:float` |
 | `x.empty?` | `(x の長さ) = 0`（リストならリストの長さ） | 2 つに `@ruby:method:empty?:<番号>` |
 | `x.to_s` | `x と ""` をつなぐ | `@ruby:method:to_s` |
+| `"#{x}:#{y}"`（式展開） | `x と (":" と y)` をつなぐ（右へ入れ子。値 1 つだけなら `x と ""`） | つなぐブロックすべてに `@ruby:interpolation` |
 | `"3".to_i` | `"3"` の切り下げ | `@ruby:method:to_i` |
 | `self.direction += 15` / `-= 15` | 右に回す / 左に回す | `@ruby:operator:+=` / `@ruby:operator:-=` |
 
@@ -473,9 +497,12 @@ say(-@a)
 say(@a.to_s)
 say("3".to_i)
 say(@a.empty?)
+say("#{@x}:#{@y}")
 ```
 
 - 同じコードに戻る。
+
+**式展開の決まり**: 変換器（`ast-handlers/expressions-literals.js` の `visitInterpolatedStringNode`）は、文字の部分と `#{ }` の値を右へ入れ子のつなぐブロックにし、すべてに `@ruby:interpolation` を付ける。生成器（`ruby-generator/operators.js`）は、注釈のあるつなぐブロックの `STRING2` を、注釈のあるつなぐブロックが続くあいだたどり、`text` の部分はそのまま、ほかの値は `#{...}` で書く。文字列を書き出す `quote_`（`ruby-generator/encoding.js`）は、式展開になる `#{`・`#@x`・`#$x` の `#` をいつも `\#` にする（式展開でない文字のブロックの `#{a}` も `"\#{a}"` になり、読みこむと文字のまま）。注釈が無いと `x + (":" + y)` になり、x が数のとき Ruby では動かないため。`#{ }` の中は値 1 つだけで、数だけの所は文字にまとめる（`"#{1}"` は `"1"`、`"#{1.0}"` は Ruby と同じ `"1.0"` に戻る）。2 つの文（`#{a; b}`）・命令は、その文の「命令がまちがっています」（P17）。シンボル・正規表現・コマンドの式展開は、これまでどおり P17。
 
 **テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`unary-minus.test.js`、`rand-integer.test.js`、`rand-value-and-float.test.js`。
 
@@ -531,7 +558,7 @@ puts("a")
 - **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
 - **`when` の値は 1 つだけ**: `when 1, 2` は同じエラーにする。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
-- **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列（式展開を除く）・値のブロック（`@x`、`1 + 2`、`true` など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・式展開の文字列・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when "a#{@x}"`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行の「命令がまちがっています」のエラー。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
+- **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列・値のブロック（`@x`、`1 + 2`、`true`、式展開の文字列など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行の「命令がまちがっています」のエラー。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
 
 **往復の例**:
 
@@ -700,8 +727,8 @@ $a += 1
 - **特別な文で知らせるもの**: シンボルの計算・比べる（P7）、配列・ハッシュのリテラルへのメソッド（P4・P5）、戻り値（P2）、変数とリストの名前（P4）、変数の種類（P15）、class / module（P6）、`with_screen_refresh` の場所、v1 で使えない構文など。メッセージは `converter-errors.js` と各変換器ファイルの `defineMessages`、日本語は `src/locales/ja.js`。
 - **引数の形**: My Block（`def foo(a)`）とブロック引数（`3.times do |i|`）は、ふつうの引数だけ。既定値（`a = 1`）・`*a` / `*`・キーワード（`a:` / `a: 1`）・`**h`・`&blk`・`...`・分けて受ける形（`(a, b)`）・ブロックの中だけの変数（`|i; j|`）・`|i,|` は、書いた値や引数がブロックに残らないので、その引数の行の「命令がまちがっています」にする（`_rejectParameterShape`。`def foo(a = 1)` なら「「def foo(a = 1)」は命令がまちがっています。」）。`initialize` の引数は書いたままスプライトのコメントに残すので対象外（P6）。
 - **ブロック引数の数**: ブロックを受ける呼び出しは、受けるブロック引数の数が決まっている。ハット（`when_flag_clicked do`・`when_key_pressed("a") do`・拡張機能のハット）と `loop` / `repeat` / `with_screen_refresh` は 0、`N.times do |i|`・`@a.each do |x|` は 0 か 1、ハッシュの `each`（`@h.each do |k, v|`）は 0 か 2（0 個は組の数だけくり返す）。ほかの数（`when_key_pressed("a") do |k|`・`3.times do |i, j|`）は、引数を入れる場所がブロックに無いので、呼び出しの行の「命令がまちがっています」にする（シンボルの `.to_s` の案内にはしない。`self.when(:key_pressed, "a") do |x|` も同じ）。ハッシュと分かっている変数（このコードでハッシュを入れた `@h` / `$h` / `h`、またはプロジェクトにハッシュのリストがある変数。どちらも、ハッシュ以外の値（`@h = 0` など）も入れる変数は除く。`hashListsOfReceiver`）の `@h.each do |k|`・`@h.each { |k| ... }`・`@h.each(&:x)`・`@h.each(&blk)` も、その行の「命令がまちがっています」にする。配列の `each` として変換すると、ハッシュの名前の空のリストをくり返して何も起きず、Ruby では `|k|` に `[キー, 値]` の組が入るので動きが合わないため。`each_pair`・`each_key`・`each_with_index`・`map` などほかのくり返しは、ハッシュにも配列にも当たるブロックが無いので同じエラー。My Block の引数（`def foo(h)` の `h`）は、ハッシュかリストか値かをコードから決められないので、`h.each do |x|` は配列（リスト）の `each` として変換する（`h.each do |k, v|` は、ブロック引数が 2 個の配列の `each` になる変換器が無いのでエラー）。ブロックの代わりに渡す値（`@a.each(&:x)`・`@a.each(&blk)`・`3.times(&blk)`・`loop(&blk)`・`when_flag_clicked(&blk)`）は、ブロックに入れる場所が無いので、どの呼び出しでもその行の「命令がまちがっています」にする（中身の無いブロックにして `&:x` を黙って捨てない。`visitCallNode`）。My Block の呼び出しはブロックを受けない（`foo(1) do ... end`・`foo(1, &blk)`・`foo(1, &:x)` もエラー）。ラムダ（`->(a = 1) {}`）と `define_method` はブロックにならないので、引数の形にかかわらずその行のエラー。
-- **ブロックにできない構文の例**: `for`、`break` / `next` / `redo` / `retry`、`rescue` / `ensure`、`alias` / `undef` / `BEGIN` / `END`、`||=` / `&&=`、文字列の式展開 `"#{@a}"`、`private` など。一覧は言語仕様の「サポートされていないRuby構文」。
-- **ブロックにならない値を演算に使う**: 式展開の文字列・シンボル・正規表現（`"a#{@x}"`、`:"a#{@x}"`、`/a#{@x}/`）は値にならない。比べる式（`@b == "a#{@x}"`）やほかの演算・メソッド・My Block の呼び出し・`super(...)` の相手や引数に使うと、入力に置く前にその文の「命令がまちがっています」にする（`visitCallNode`・`_handleSuper`）。終わりの無い範囲（`1..`・`..2`）も同じ（`visitRangeNode`）。範囲の端は「乱数」の数の入力に入るので、数か値のブロック（`@a`・`@a + 1`）だけ。かっこで囲んだ端（`1..(@a + 1)`・`1..((2))`）は、中の 1 つの値を入力に入れる（生成器はかっこを付けずに `1..@a + 1` と書く）。前に置くブロックが要る値（`gets.to_i`・値を返す My Block `foo(3)`）も端にできず、その文のエラーになる。先に変数に入れる（`@n = gets.to_i` のあと `rand(1..@n)`）。端がそれ以外（`rand(self..2)`・`rand(1..:a)`・`rand(nil..2)`・`rand(true..2)`・`rand("a".."z")`・`rand([1]..2)`・`rand((@a = 1)..2)`）の範囲は「乱数」にせず、その文の「命令がまちがっています」にする（`_rangeEndValue`・`_isRangeEnd`）。範囲は `when` の値にもできず、`when` の行の「命令がまちがっています」になる（行の終わりの `when 1..` は、次の行までが範囲になる）。
+- **ブロックにできない構文の例**: `for`、`break` / `next` / `redo` / `retry`、`rescue` / `ensure`、`alias` / `undef` / `BEGIN` / `END`、`||=` / `&&=`、シンボルや正規表現の式展開 `:"#{@a}"`、`private` など。一覧は言語仕様の「サポートされていないRuby構文」。
+- **ブロックにならない値を演算に使う**: 式展開のあるシンボル・正規表現・コマンド（`:"a#{@x}"`、`/a#{@x}/`、`` `a#{@x}` ``）は値にならない（式展開の文字列 `"a#{@x}"` はつなぐブロックになる・P10）。比べる式（`@b == :"a#{@x}"`）やほかの演算・メソッド・My Block の呼び出し・`super(...)` の相手や引数に使うと、入力に置く前にその文の「命令がまちがっています」にする（`visitCallNode`・`_handleSuper`）。終わりの無い範囲（`1..`・`..2`）も同じ（`visitRangeNode`）。範囲の端は「乱数」の数の入力に入るので、数か値のブロック（`@a`・`@a + 1`）だけ。かっこで囲んだ端（`1..(@a + 1)`・`1..((2))`）は、中の 1 つの値を入力に入れる（生成器はかっこを付けずに `1..@a + 1` と書く）。前に置くブロックが要る値（`gets.to_i`・値を返す My Block `foo(3)`）も端にできず、その文のエラーになる。先に変数に入れる（`@n = gets.to_i` のあと `rand(1..@n)`）。端がそれ以外（`rand(self..2)`・`rand(1..:a)`・`rand(nil..2)`・`rand(true..2)`・`rand("a".."z")`・`rand([1]..2)`・`rand((@a = 1)..2)`）の範囲は「乱数」にせず、その文の「命令がまちがっています」にする（`_rangeEndValue`・`_isRangeEnd`）。範囲は `when` の値にもできず、`when` の行の「命令がまちがっています」になる（行の終わりの `when 1..` は、次の行までが範囲になる）。
 
 **往復の例**: なし（エラーになり、ブロックは作られない）。
 
@@ -729,7 +756,7 @@ foo.bar(1)
 
 - 同じコードに戻る。
 
-**できないこと**: シンボルだけの行はエラー（P17）。配列だけの行の要素は数・文字列（式展開の文字列は除く）・値のブロック（`[@x, 1 + 2]`）だけで、ほかの要素（`[(@a = 1)]`、`[:a]`、`[nil]`）はその行の「命令がまちがっています」のエラー。
+**できないこと**: シンボルだけの行はエラー（P17）。配列だけの行の要素は数・文字列・値のブロック（`[@x, 1 + 2]`）だけで、ほかの要素（`[(@a = 1)]`、`[:a]`、`[nil]`）はその行の「命令がまちがっています」のエラー。
 
 **テスト**: `ruby-to-blocks-converter/index.test.js`、`ruby-to-blocks-converter/orphan-blocks.test.js`、`ruby-to-blocks-converter/literal-element-not-a-value.test.js`。
 
@@ -870,7 +897,7 @@ end
 | `@ruby:return` | `@ruby:return:<メソッド>`、`:<番号>`（控え）、`:initialize`（初期化） | 変換器 `my-blocks.js` / `ast-handlers/expressions.js` | 生成器 `data.js` / `procedure.js` / `control.js`、変換器 `finish.js`（`ruby_*` を残してよいか） | `@ruby:return:foo:1` | P2 |
 | `@ruby:return-bare` | `,@ruby:return-bare`（`@ruby:return` に足す） | 変換器 `expressions.js` | 生成器 `data.js` | `return` | P2 |
 | `@ruby:return-paren` | `,@ruby:return-paren` | 変換器 `expressions.js` | 生成器 `data.js` | `return (x + 1)` | P2 |
-| `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す） | 変換器 `my-blocks.js` / `expressions.js` | 生成器 `data.js` | `return nil` | P2・P9 |
+| `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す。`nil` と比べる「=」には単独か `@ruby:operator:!=` に足す） | 変換器 `my-blocks.js` / `expressions.js` / `operators.js` | 生成器 `data.js` / `operators.js`、VM `koshien/index.js`（練習ゲーム） | `return nil`・`@a == nil` | P2・P9 |
 | `@ruby:list_arg` | `@ruby:list_arg:<メソッド>:<引数>` | 変換器 `my-blocks.js` | 生成器 `data-list.js` / `control.js`（何も書かない） | `@ruby:list_arg:goukei:data` | P22 |
 | `@ruby:array` | `literal:<個数>` / `literal:element` / `index` / `index:or` / `delete_at:last`（読むだけ: `delete_at:random` / `insert:last` / `insert:random`） | 変換器 `variables.js` / `variable-list-ops.js` / `variable-hash-ops.js` / `operators.js` / `operators-math.js` | 生成器 `data-list.js` / `operators.js` / `operators-math-gen.js` | `@ruby:array:literal:3` | P4 |
 | `@ruby:list_ref` | `@ruby:list_ref:KEYS\|VALUES:<リストの ID>:<名前>` | 変換器 `smalruby-ruby.js` | VM `scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js` | `@ruby:list_ref:KEYS:abc:_hash_h_keys_` | P13 |
@@ -885,6 +912,7 @@ end
 | `@ruby:literal` | `true:<番号>` / `false:<番号>` / `string` / `integer` / `float` / `array` | 変換器 `ast-handlers/expressions-literals.js` / `finish.js` | 生成器 `operators.js` / `data.js` / `data-list.js`、変換器 `node-type-checks.js` / `block-utils.js` | `@ruby:literal:true:1` | P9・P18 |
 | `@ruby:variable_condition` | `@ruby:variable_condition` | 変換器 `node-utils.js` | 生成器 `operators.js` | `if @f` | P9 |
 | `@ruby:operator` | `>=:<番号>` / `<=:<番号>` / `!=:<番号>` / `=~:<番号>[:receiver]` / `!~:<番号>[:receiver]` / `+=` / `-=` | 変換器 `operators.js` / `motion.js` | 生成器 `operators.js` / `motion.js` | `@ruby:operator:>=:1` | P8・P10 |
+| `@ruby:interpolation` | `@ruby:interpolation` | 変換器 `ast-handlers/expressions-literals.js` | 生成器 `operators.js` | `"#{@x}:#{@y}"` | P10 |
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |
 | `@ruby:rand` | `@ruby:rand:n` / `@ruby:rand:float` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` / `rand(@n)` / `rand` | P10 |
 | `@ruby:method` | `@ruby:method:<名前>`（`puts` / `print` / `p` / `gets` / `clone` / `wait` / `with_screen_refresh` / `to_s` / `to_i`）、`@ruby:method:empty?:<番号>` | 変換器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `variable-list-ops.js` | 生成器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `operators-math-gen.js` / `data-list.js`、変換器 `node-utils.js`（型の推定） | `@ruby:method:puts` | P10・P11 |

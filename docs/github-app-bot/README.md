@@ -61,11 +61,14 @@ Repository permissions:
 | Contents | Read and write | コミット push・ブランチ作成 |
 | Pull requests | Read and write | PR 作成・マージ・コメント |
 | Issues | Read and write | Issue コメント・作成 |
-| Workflows | Read and write | `.github/workflows/*` を変更する push に必要 |
 | Commit statuses | Read-only | `gh pr checks` |
 | Checks | Read-only | `gh pr checks`（check runs） |
-| Actions | Read-only | `gh run` で CI ログ参照（任意） |
+| Actions | Read and write | CI の結果を読む・落ちたジョブを流し直す（`gh run rerun`） |
 | Metadata | Read-only | 必須（自動） |
+
+**Workflows の権限は付けない**。コンテナが乗っ取られたときに、Bot の鍵で CI を書きかえられないようにするため。
+`.github/workflows/` を変えるコミットは、人間が差分を読んで push する（`.claude/rules/github-app-bot.md` の「workflow のファイルを変える PR」）。
+いま付いている権限は `gh api /apps/smalruby3-editor-bot -q .permissions` で確かめられる。
 
 Organization permissions（GitHub Projects v2 を操作する場合のみ）:
 
@@ -168,7 +171,7 @@ bin/bot-token --whoami                         # app=... / installation token ok
 ほかの開発者の鍵を替えるときは、下の節の手順で新しい鍵を渡してから、古い鍵を消す。
 
 ふだんは、**ホストの Claude のスキル `/rotate-credentials`** で行う（`.claude/skills/rotate-credentials/SKILL.md`）。
-自分の鍵とコンテナの読むだけの PAT を同じ日に取り替え、`rotated-at` を書き、コンテナと daemon を起動しなおして確かめ、
+自分の鍵とコンテナの読むだけの PAT を同じ日に取り替え、`rotated-at` を書き、コンテナを作り直して daemon を起動し、確かめ、
 古い鍵と PAT を消し、admin の PAT の期限（`bin/gh-admin --whoami` の `expires`）も見て、見張りの Issue に結果を書く。
 手順の【AI】はホストの Claude が行い、【人間】は AI が案内して人間が行う。鍵と PAT の中身は読まない・会話に出さない。
 下の手順は、スキルが鍵について行うことの中身と、スキルを使わないときの手順。
@@ -189,7 +192,7 @@ bin/bot-token --whoami                         # app=... / installation token ok
 
 ### 期限の見張り
 
-- autopilot の定期タスク `credential-expiry-check`（週 1 回・月曜 8:30 JST）が、Bot の鍵と読むだけの PAT の期限を見張る。
+- autopilot の組みこみのタスク `credential-expiry`（週 1 回・月曜 8:30 JST）が、Bot の鍵と読むだけの PAT の期限を見張る。
   残りが 14 日を切ると、daemon が人間待ちの Issue（🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）を作り、7 日・0 日を切ったときに
   コメントを足す。取り替えはホストのスキル `/rotate-credentials` で行う。しくみは `docs/autopilot/learnings-and-tasks.md` の
   「鍵と読むだけの PAT の期限の見張り」。

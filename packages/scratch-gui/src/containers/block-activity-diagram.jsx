@@ -9,6 +9,7 @@ import { useIntl } from 'react-intl';
 import { useSelector, useStore } from 'react-redux';
 import BlockActivityDiagram from '../components/block-activity-diagram/block-activity-diagram.jsx';
 import { en } from '../lib/lessons/activity-diagram/activity-diagram.locale';
+import { extensionBlocksOf } from '../lib/lessons/activity-diagram/extension-blocks';
 import { scriptActivityDiagram } from '../lib/lessons/activity-diagram/script-diagram';
 import { lessonAnalyticsSnapshot, sendActivityDiagramEvent } from '../lib/lessons/lesson-analytics';
 
@@ -134,10 +135,17 @@ const BlockActivityDiagramContainer = () => {
         return scriptActivityDiagram(target.blocks._blocks, opened.blockId, {
             format,
             blockName: msg ? (opcode) => msg[opcode.toUpperCase()] || null : null,
+            // Ruby のメソッドを読むブロックは、ワークスペースの文では何の値か分からないので、拡張機能の情報から文を作る
+            extensionBlock: extensionBlocksOf(vm.runtime._blockInfo),
             // 拡張機能のブロックの文は Msg に無いので、ワークスペースのブロックの文を使う
             blockText: (block) => {
                 const live = liveBlock(block);
                 return live ? live.toString() : null;
+            },
+            // `.to_i` と `.floor` は同じブロックなので、変換器が付けた注釈で見分ける
+            commentText: (block) => {
+                const comment = block.comment && target.comments ? target.comments[block.comment] : null;
+                return comment ? comment.text : null;
             },
             // 拡張機能の「〜とき」のように opcode で分からない帽子は、上につながらない形で見分ける
             isHat: (block) => {

@@ -127,6 +127,11 @@ const messages = defineMessages({
         defaultMessage: 'time up',
         description: 'Player status: ran out of turns',
     },
+    statusHalted: {
+        id: 'gui.koshienMockPanel.statusHalted',
+        defaultMessage: 'stopped by an error',
+        description: 'Player status: the AI program was stopped by an error',
+    },
     tipCoordinate: {
         id: 'gui.koshienMockPanel.tipCoordinate',
         defaultMessage: 'Cell',

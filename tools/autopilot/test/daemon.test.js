@@ -1002,14 +1002,17 @@ test('applyDodHandoffs: idempotent — existing handoff comment is not reposted'
     assert.equal(deps.calls.posted.length, 0);
 });
 
-test('applyDodHandoffs: skips non-DoD, EPIC, no-PR, and running items', async () => {
+test('applyDodHandoffs: skips non-DoD, EPIC, Task, no-PR, and running items', async () => {
     const items = [
         { issue: 1, status: 'Review', kind: 'Issue' }, // not DoD
         { issue: 2, status: 'DoD', kind: 'EPIC' }, // EPIC
         { issue: 3, status: 'DoD', kind: 'Issue' }, // no PR
         { issue: 4, status: 'DoD', kind: 'Issue' }, // running
+        { issue: 5, status: 'DoD', kind: 'Task' }, // Kind=Task（#4642）
     ];
-    const deps = makeDodDeps({ prByIssue: { 4: { number: 404, branch: 'b' } }, issueBody: { 4: '## DoD\n- [ ] y' } });
+    const pr = { number: 404, branch: 'b' };
+    const body = '## DoD\n- [ ] y';
+    const deps = makeDodDeps({ prByIssue: { 4: pr, 5: pr }, issueBody: { 4: body, 5: body } });
     const state = { running: new Map([[4, { phase: 'address-review' }]]) };
     await applyDodHandoffs(items, makeCfg(), state, () => {}, deps);
     assert.equal(deps.calls.posted.length, 0);
@@ -1447,6 +1450,43 @@ test('refreshBoard: 閉じた Issue の答え・質問をモニターの答え�
     });
     assert.deepEqual(answerStore.list().map((q) => q.issue).sort(), [2, 3]);
     assert.ok(logs.some((m) => /#1/.test(m) && /monitor answers/.test(m)));
+});
+
+test('checkClosedStates: Project に無い閉じた Issue の答えも、同じまとめ読みで確かめて片づける（#3795）', async () => {
+    const { checkClosedStates } = require('../src/daemon');
+    const { createAnswerStore } = require('../src/monitor-answers');
+    const cfg = makeCfg();
+    const qs = [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a' }];
+    const answerStore = createAnswerStore({ now: () => 0 });
+    for (const n of [2, 3, 4, 5]) answerStore.setQuestions(n, { phase: 'triage', round: 1, questions: qs });
+    const state = { running: new Map([[5, {}]]), answerStore };
+    const items = [{ issue: 2, status: 'Sprint Backlog', kind: 'Issue', title: 'b', labels: ['🤖 autopilot'] }];
+    const calls = [];
+    // 2: Project にある（Close へそろってから消す）・3: 閉じた・4: 開いている・5: 閉じたが worker が実行中
+    const getIssueStates = async (_repo, nums) => {
+        calls.push(nums);
+        return { 2: 'CLOSED', 3: 'CLOSED', 4: 'OPEN', 5: 'CLOSED' };
+    };
+    const ctx = await checkClosedStates(items, cfg, state, () => {}, { token: 't', getIssueStates });
+    assert.deepEqual(calls, [[2, 3, 4, 5]]); // 読み取りは 1 回のまま
+    assert.deepEqual([...ctx.closedSet].sort(), [2, 3, 5]);
+    assert.deepEqual(answerStore.issues().sort(), [2, 4, 5]);
+});
+
+test('checkClosedStates: 読み取りに失敗したら何も消さず、tick を止めない（#3795）', async () => {
+    const { checkClosedStates } = require('../src/daemon');
+    const { createAnswerStore } = require('../src/monitor-answers');
+    const answerStore = createAnswerStore({ now: () => 0 });
+    answerStore.setQuestions(3, { phase: 'triage', round: 1, questions: [] });
+    const logs = [];
+    const ctx = await checkClosedStates([], makeCfg(), { running: new Map(), answerStore }, (m) => logs.push(m), {
+        token: 't', getIssueStates: async () => { throw new Error('boom'); },
+    });
+    assert.equal(ctx.closedSet.size, 0);
+    assert.deepEqual(answerStore.issues(), [3]);
+    assert.ok(logs.some((m) => /closed state check failed: boom/.test(m)));
+    // 置き場が無い daemon でも動く
+    await checkClosedStates([], makeCfg(), { running: new Map() }, () => {}, { token: 't', getIssueStates: async () => ({}) });
 });
 
 test('refreshBoard: ⏳ の行だけに、tick が知ったまだ済んでいない先行 Issue（waitingOn）を載せる（#2934）', async () => {
@@ -3679,4 +3719,34 @@ test('startHttp: POST /failures/dismiss・/failures/clear で失敗の一覧を�
 test('boardResponse: actionLog が無ければ actions は空（#2873）', () => {
     const b = boardResponse({ concurrency: 1 }, { running: new Map() });
     assert.deepStrictEqual(b.actions, { failures: [], jobs: [] });
+});
+
+test('startHttp POST /inject: Kind=Task の Issue はフェーズを起こさずに 409 で断る（#4642）', async () => {
+    const cfg = { ...makeCfg(), port: 0, assignee: null, concurrency: 1, now: () => 1 };
+    const state = { paused: false, running: new Map(), board: { items: [{ issue: 9, kind: 'Task', status: 'Sprint Backlog' }] } };
+    const { server, port } = await startTestHttp(cfg, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'POST', '/inject?issue=9&phase=implement');
+        assert.strictEqual(status, 409);
+        assert.match(body.error, /Kind=Task/);
+        assert.strictEqual(state.running.size, 0);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp POST /inject: 俯瞰ボードがまだ無い・古いときも、tick の一覧で Kind=Task を見て断る（#4642）', async () => {
+    const task = { issue: 9, kind: 'Task', status: 'Sprint Backlog' };
+    for (const board of [null, { items: [{ ...task, kind: 'Issue' }] }]) {
+        const cfg = { ...makeCfg(), port: 0, assignee: null, concurrency: 1, now: () => 1 };
+        const state = { paused: false, running: new Map(), board, itemsCache: { items: [task], at: 1 } };
+        const { server, port } = await startTestHttp(cfg, state);
+        try {
+            const { status } = await httpRequestJson(port, 'POST', '/inject?issue=9&phase=implement');
+            assert.strictEqual(status, 409);
+            assert.strictEqual(state.running.size, 0);
+        } finally {
+            await new Promise((r) => server.close(r));
+        }
+    }
 });
