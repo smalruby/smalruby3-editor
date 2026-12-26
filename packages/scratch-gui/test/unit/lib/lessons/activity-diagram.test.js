@@ -320,6 +320,196 @@ describe('buildActivityModel', () => {
         }
     });
 
+    describe('blocks with a dropdown read like the palette (#3803)', () => {
+        // eslint-disable-next-line global-require
+        const ScratchBlocks = require('scratch-blocks');
+        const blockName = (name) => ScratchBlocks.Msg[name.toUpperCase()] || null;
+
+        afterEach(() => ScratchBlocks.ScratchMsgs.setLocale('en'));
+
+        const code = [
+            'when_flag_clicked do',
+            '  go_layers(1, "forward")',
+            '  go_layers(2, "backward")',
+            '  go_to_layer("front")',
+            '  self.rotation_style = "left-right"',
+            '  self.drag_mode = "not draggable"',
+            '  say(Time.now.hour)',
+            '  say(costume_number)',
+            '  say(backdrop_name)',
+            '  say(stage.backdrop_number)',
+            '  say(sprite("ネコ").x)',
+            '  say(stage.variable("てんすう"))',
+            '  go_to("_random_")',
+            '  glide("_random_", secs: 1)',
+            '  switch_backdrop("next backdrop")',
+            '  next_backdrop',
+            '  stop("other scripts in sprite")',
+            'end',
+            '',
+        ].join('\n');
+
+        const labelsIn = async (locale, format) => {
+            ScratchBlocks.ScratchMsgs.setLocale(locale);
+            return onlyScript(await modelOf(code, { format, blockName })).body.map((n) => n.label);
+        };
+
+        test('in Japanese', async () => {
+            const labels = await labelsIn('ja', formatJa);
+            expect(labels).toEqual([
+                '1 層 手前に出す',
+                '2 層 奥に下げる',
+                '最前面 へ移動する',
+                '回転方法を 左右のみ にする',
+                'ドラッグ できない ようにする',
+                '現在の 時と言う',
+                'コスチュームの 番号と言う',
+                '背景の 名前と言う',
+                'ステージ の 背景 #と言う',
+                '「ネコ」 の x座標と言う',
+                'ステージ の てんすうと言う',
+                'どこかの場所 へ行く',
+                '1 秒で どこかの場所 へ行く',
+                '背景を 次の背景 にする',
+                '次の背景にする',
+                'スプライトの他のスクリプトを止める',
+            ]);
+            // 英語の内部の値が残らない（x座標 の x だけが英字）
+            for (const label of labels) expect(label.replace('x座標', '')).not.toMatch(/[A-Za-z_]/);
+        });
+
+        test('in English', async () => {
+            const labels = await labelsIn('en', formatEn);
+            expect(labels).toEqual([
+                'go forward 1 layers',
+                'go backward 2 layers',
+                'go to front layer',
+                'set rotation style left-right',
+                'set drag mode not draggable',
+                'say current hour',
+                'say costume number',
+                'say backdrop name',
+                'say backdrop # of Stage',
+                'say x position of "ネコ"',
+                'say てんすう of Stage',
+                'go to random position',
+                'glide 1 secs to random position',
+                'switch backdrop to next backdrop',
+                'next backdrop',
+                'stop other scripts in sprite',
+            ]);
+        });
+
+        // scratch-blocks の定義（穴の順と ▼ の項目）と、labels.js の表がずれていないこと
+        const definitionOf = (opcode) => {
+            let json = null;
+            try {
+                ScratchBlocks.Blocks[opcode].init.call({
+                    jsonInit: (definition) => {
+                        json = definition;
+                    },
+                });
+            } catch (e) {
+                return null; // JSON を使わない定義（control_stop など）は、上のテストで確かめる
+            }
+            return json;
+        };
+        // labels.js が自分の文で書くブロックと、パレットに出ない古いブロック
+        const WRITTEN_BY_LABELS = [
+            'data_changevariableby',
+            'data_listcontents',
+            'data_setvariableto',
+            'data_variable',
+            'event_whenbroadcastreceived',
+            'event_whenkeypressed',
+            'looks_sayforsecs',
+            'looks_thinkforsecs',
+            'operator_mathop',
+        ];
+        const OBSOLETE = ['control_for_each', 'motion_align_scene'];
+        const isMenu = (json) => json.message0 === '%1';
+        const isDropdown = (arg) => arg.type === 'field_dropdown';
+        const isField = (arg) => isDropdown(arg) || arg.type === 'field_variable';
+
+        test.each([
+            ['ja', formatJa],
+            ['en', formatEn],
+        ])('every such block of scratch-blocks follows its definition (%s)', (locale, format) => {
+            ScratchBlocks.ScratchMsgs.setLocale(locale);
+            const labeler = createBlockLabeler({ format, blockName });
+            const checked = [];
+            Object.keys(ScratchBlocks.Blocks)
+                .filter((opcode) =>
+                    /^(motion|looks|sound|event|control|sensing|data)_|^operator_(mathop|contains)$/.test(opcode),
+                )
+                .filter((opcode) => !WRITTEN_BY_LABELS.includes(opcode) && !OBSOLETE.includes(opcode))
+                .forEach((opcode) => {
+                    const json = definitionOf(opcode);
+                    if (!json || !json.args0 || isMenu(json)) return;
+                    if (json.args0.length < 2 && !json.args0.some(isField)) return;
+                    const dropdown = json.args0.find(isDropdown);
+                    const options = dropdown ? dropdown.options : [[null, null]];
+                    options.forEach(([text, raw]) => {
+                        const blocks = { block: { opcode, inputs: {}, fields: {} } };
+                        const { inputs, fields } = blocks.block;
+                        const texts = json.args0.map((arg, i) => {
+                            if (isDropdown(arg)) {
+                                fields[arg.name] = { value: raw };
+                                return text;
+                            }
+                            if (isField(arg)) {
+                                fields[arg.name] = { value: 'リスト' };
+                                return 'リスト';
+                            }
+                            return String(i + 1);
+                        });
+                        // 入力の並びは、ブロックの作られ方で変わるので、わざと定義と逆にする
+                        json.args0
+                            .map((arg, i) => [arg, i])
+                            .filter(([arg]) => !isField(arg))
+                            .reverse()
+                            .forEach(([arg, i]) => {
+                                blocks[arg.name] = {
+                                    opcode: 'math_number',
+                                    shadow: true,
+                                    fields: { NUM: { value: String(i + 1) } },
+                                };
+                                inputs[arg.name] = { block: arg.name, shadow: arg.name };
+                            });
+                        const expected = json.message0.replace(/%(\d+)/g, (match, n) => texts[Number(n) - 1]);
+                        const label = labeler.hat(blocks, 'block') || labeler.statement(blocks, 'block');
+                        expect(`${opcode}: ${label}`).toBe(`${opcode}: ${expected}`);
+                    });
+                    checked.push(opcode);
+                });
+            // 定義の形が変わって何も確かめなくなったら気づけるようにする
+            expect(checked).toEqual(
+                expect.arrayContaining([
+                    'data_insertatlist',
+                    'data_listcontainsitem',
+                    'data_replaceitemoflist',
+                    'event_whengreaterthan',
+                    'looks_goforwardbackwardlayers',
+                    'motion_glidesecstoxy',
+                    'sensing_current',
+                    'sound_seteffectto',
+                ]),
+            );
+        });
+
+        test('a value that is not in the dropdown is written as it is', () => {
+            const { statement } = createBlockLabeler({ format: formatEn, blockName });
+            const blocks = {
+                block: {
+                    opcode: 'looks_gotofrontback',
+                    inputs: {},
+                    fields: { FRONT_BACK: { value: 'constructor' } },
+                },
+            };
+            expect(statement(blocks, 'block')).toBe('go to constructor layer');
+        });
+    });
+
     test('an argument of a custom block is written by its name, and an empty hole is not wrapped twice (#3620)', () => {
         const { value } = createBlockLabeler({ format: formatEn });
         const blocks = {
