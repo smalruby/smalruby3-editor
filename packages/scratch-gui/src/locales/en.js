@@ -2256,6 +2256,7 @@ export default {
     'gui.lessonsLibrary.announcements.opens.site': 'Opens another site',
     'gui.lessonsLibrary.announcements.opens.page': 'Opens a page about the book',
     'gui.lessonsLibrary.announcements.opens.window': 'Read it right here',
+    'gui.lessonsLibrary.announcements.year': '{year}',
     'gui.lessonsLibrary.recommended': 'Recommended',
     'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',

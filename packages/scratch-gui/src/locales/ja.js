@@ -2593,6 +2593,7 @@ export default {
     'gui.lessonsLibrary.announcements.opens.site': 'ほかのサイトが開くよ',
     'gui.lessonsLibrary.announcements.opens.page': '本の紹介ページが開くよ',
     'gui.lessonsLibrary.announcements.opens.window': 'この画面で読めるよ',
+    'gui.lessonsLibrary.announcements.year': '{year}年',
     'gui.lessonsLibrary.recommended': 'おすすめ',
     'gui.lessonsLibrary.advanced': '発展',
     'gui.lessonsLibrary.required': '必須',

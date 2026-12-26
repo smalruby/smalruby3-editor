@@ -1633,6 +1633,7 @@ export default {
     'gui.lessonsLibrary.announcements.opens.site': 'ほかの サイトが ひらくよ',
     'gui.lessonsLibrary.announcements.opens.page': 'ほんの しょうかいページが ひらくよ',
     'gui.lessonsLibrary.announcements.opens.window': 'この がめんで よめるよ',
+    'gui.lessonsLibrary.announcements.year': '{year}ねん',
     'gui.lessonsLibrary.recommended': 'おすすめ',
     'gui.lessonsLibrary.advanced': 'はってん',
     'gui.lessonsLibrary.required': 'ひっす',
