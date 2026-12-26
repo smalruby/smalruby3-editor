@@ -2798,6 +2798,12 @@ partner: {
   「プレイヤー名を〜にして、ゲームサーバへ接続する」など）は開始の文にする。拡張機能はチャレンジを始めるときに
   読みこむので、読みこんだ・言語が変わったら図を描き直す（覚えておくキーに拡張機能の文を入れる）。
   文言が引けないときは opcode を書く。
+- **▼ の値の書き方**: 組みこみと拡張機能でそろえる。
+  - 値の穴に入る ▼（メッセージ・スプライトや音の名前、拡張機能のメニュー）は「」で囲む。拡張機能のメニューは、項目の文（いまの言語）を囲む
+    （例「ピン P0 をデジタル出力 「ハイ」 にする」）。組みこみのブロックの、言葉で書くキー（「スペース」「上向き矢印」「どれかの」など。文字のキーは「a」と囲む）と
+    「マウスのポインター」「端」「自分自身」は囲まない。
+  - ブロック自身のフィールドの ▼（音や見た目の効果・数学の関数・甲子園の「ゴール の 座標」・Studuino のセンサーの名前など）は囲まない。
+    ただし、帽子のブロックの、生徒が付けた名前（合図・背景）は囲む。
 - **Ruby のメソッド**（`"10:3".split(":")[0]` など。`method-calls.js`）: 値を返すメソッドは、変換すると「メソッドのブロック」と、
   次のブロックの穴の「戻り値」に分かれる。図では 1 つの文にまとめ、メソッドのブロックだけの箱は出さない。
   - `split` は「〜を「:」で分けたもの」、その `[0]` は「〜を「:」で分けた0番目」（Ruby と同じく 0 から数える）、文字列を返すメソッドの値の `to_i` は
@@ -3469,6 +3475,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/block-activity-diagram/` | 右クリックで開くアクティビティ図のパネル（動かせる・閉じられる） |
 | `packages/scratch-gui/test/unit/lib/lessons/script-diagram.test.js` / `test/unit/containers/block-activity-diagram.test.jsx` | 右クリックで描く図の unit テスト（スクリプトの取り出し・図にできないもの・メニューの項目・開閉・描き直し） |
 | `packages/scratch-gui/test/unit/lib/lessons/activity-diagram.test.js` / `test/unit/components/lesson-activity-diagram.test.jsx` | アクティビティ図の unit テスト（本物の変換でモデル・置き方を確かめる） |
+| `packages/scratch-gui/test/unit/lib/lessons/extension-menu-diagram.test.js` | 拡張機能の ▼ の値の書き方（メニューは「」で囲む・フィールドは囲まない）の unit テスト（ペン・micro:bit・甲子園） |
 | `packages/scratch-gui/src/lib/lessons/insert-sprite-code.js` | 「プログラムを入れる」で `spriteCodes` をそれぞれのスプライトに入れる（いなければライブラリから足す） |
 | `packages/scratch-gui/src/lib/lessons/sprite-names.js` | コースのキャラクター（Shimaraby / Shimacat）の言語ごとの名前（足すときの名前・どの言語の名前でも探す・「スプライトを選ぶ」の一覧。`containers/sprite-library.jsx` がマーカー付きで使う） |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | GA の計測の判断（`stepLessonAnalytics`。前の状態・今の状態・時刻から送るイベントを決める純粋関数）と、ボタンで決まるイベントを送る `sendLessonEvent`（上の「GA の計測」） |
