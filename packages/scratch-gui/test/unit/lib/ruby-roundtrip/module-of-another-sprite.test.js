@@ -197,4 +197,118 @@ describe('include of a module of another sprite', () => {
         const opcodeAt = (line) => sprite1.blocks.getBlock(converter.getBlockIdForLine(line)).opcode;
         expect([5, 6].map(opcodeAt)).toEqual(['event_whenflagclicked', 'event_whenflagclicked']);
     });
+
+    describe('the comments in the module (issue #5114)', () => {
+        const commentsOf = (target) =>
+            Object.values(target.comments)
+                .map(({ text, blockId }) => {
+                    const block = blockId ? target.blocks.getBlock(blockId) : null;
+                    return `${block ? block.opcode : null}: ${text}`;
+                })
+                .sort();
+
+        test.each([
+            ['in a method and at the end of a line', ['def foo', '  # inside', '  say("ab") # tail', 'end']],
+            ['before a method', ['# about foo', '# more', 'def foo', '  move(1)', 'end']],
+            [
+                'before the second method',
+                ['def bar', '  move(1)', 'end', '', '# about foo', 'def foo', '  bar # call', 'end'],
+            ],
+            [
+                'in the lines of a loop, an if and a case',
+                [
+                    'def foo',
+                    '  3.times do # first',
+                    '    # in loop',
+                    '    move(1)',
+                    '  end',
+                    '  if @a > 1 # cond',
+                    '    move(2)',
+                    '  end # last',
+                    '  case @a',
+                    '  when 1 # one',
+                    '    move(3)',
+                    '  end',
+                    'end',
+                ],
+            ],
+            ['of Japanese', ['def foo', '  # あいう😀', '  say("え") # お', '  # か', '  move(1)', 'end']],
+            ['with a return value', ['def foo', '  # rev', '  say("ab".reverse) # tail', 'end']],
+        ])('%s: the same blocks have them in both sprites', async (_name, lines) => {
+            // The lines of this code have comments too, at the numbers of the lines of the module
+            const main = classOf(
+                'Sprite1',
+                '',
+                '# script',
+                'when_flag_clicked do # hat',
+                '  # call',
+                '  foo # tail of call',
+                'end',
+            );
+            await apply(sprite1, `${moduleOf(...lines)}\n${main}`);
+            const expected = { comments: commentsOf(sprite1), code: generateTargetCode(sprite1, '2') };
+            await load();
+            await apply(sprite2, `${moduleOf(...lines)}\n${classOf('Sprite2')}`);
+            const written = generateTargetCode(sprite2, '2');
+            await apply(sprite1, main);
+            expect({ comments: commentsOf(sprite1), code: generateTargetCode(sprite1, '2') }).toEqual(expected);
+            await syncModules(vm, sprite1, null, '2');
+            expect(generateTargetCode(sprite2, '2')).toBe(written);
+            expect(written).toContain(lines.find((l) => l.includes('#')).trim());
+        });
+
+        test.each([
+            ['before the method', ['# c', '# d', 'def foo', '  move(10)', 'end']],
+            ['at the end of the line of the method', ['def foo # c', '  move(10)', 'end']],
+            ['both', ['# c', 'def foo # d', '  move(10)', 'end']],
+            ['before the second method', ['def bar', '  move(1)', 'end', '', '# c', 'def foo', '  bar', 'end']],
+            [
+                'before a method without screen refresh',
+                ['# c', 'without_screen_refresh def foo', '  move(10)', 'end'],
+            ],
+            [
+                'before a method that `super` calls',
+                ['# c', 'def foo # d', '  move(10)', 'end'],
+                // The generator writes an empty line at the end of the class
+                ['', '# e', 'def foo', '  super', 'end', ''],
+            ],
+        ])('%s: written in the module, not in the class', async (_name, lines, mainLines = CALL_FOO) => {
+            const main = classOf('Sprite1', ...mainLines);
+            const code = `${moduleOf(...lines)}\n${main}`;
+            await apply(sprite1, code);
+            expect(generateTargetCode(sprite1, '2').trim()).toBe(code);
+            // The same when the module is read from another sprite
+            await load();
+            await apply(sprite2, `${moduleOf(...lines)}\n${classOf('Sprite2')}`);
+            await apply(sprite1, main);
+            expect(generateTargetCode(sprite1, '2').trim()).toBe(code);
+        });
+
+        test('before the module stays in the sprite that has it', async () => {
+            const module = `# about Utils\n${moduleOf('def foo', '  move(1) # c', 'end')}`;
+            await apply(sprite2, `${module}\n${classOf('Sprite2')}`);
+            await apply(sprite1, classOf('Sprite1', ...CALL_FOO));
+            await syncModules(vm, sprite1, null, '2');
+            expect(generateTargetCode(sprite2, '2')).toContain(module);
+        });
+
+        test('of two modules go to the blocks of each module', async () => {
+            const modules = ['A', 'B'].map((name) =>
+                [
+                    `module ${name}`,
+                    `  # about ${name}`,
+                    `  def do_${name.toLowerCase()}`,
+                    `    move(1) # in ${name}`,
+                    '  end',
+                    'end',
+                    '',
+                ].join('\n'),
+            );
+            const main = (name) => `class ${name} < ::Smalruby3::Sprite\n  include A\n  include B\nend`;
+            await apply(sprite2, `${modules.join('\n')}\n${main('Sprite2')}`);
+            await apply(sprite1, main('Sprite1'));
+            const code = generateTargetCode(sprite1, '2');
+            modules.forEach((module) => expect(code).toContain(module));
+        });
+    });
 });

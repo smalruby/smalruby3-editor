@@ -63,7 +63,9 @@ const ContextUtils = {
             importedAnalyses: [],
             // The codes and the trees of those modules (`_importedModuleOf` of node-utils.js), since the
             // locations of their nodes are those of the module's code: {code, byteToChar, root,
-            // parentOfNode, includeNode}
+            // parentOfNode, includeNode, comments, lineToNodeMap, containerNodeRanges}. The last three
+            // are for the comments in the module (`_associateSourceComments`). `newlineBytes` is added
+            // when the lines of the module are first needed (`_withImportedCode`)
             importedModules: [],
             // The scope indexes of the methods of modules read from other sprites, which are not in
             // the analysis of this code (`_scopeIndexOfDef`)

@@ -91,6 +91,9 @@ const ModuleVisitor = {
             root,
             parentOfNode: parentIndexOf(root),
             includeNode,
+            comments: parseResult.comments,
+            lineToNodeMap: new Map(),
+            containerNodeRanges: [],
         });
         this._analyzeImported(root, moduleCode);
         let moduleNode = null;
