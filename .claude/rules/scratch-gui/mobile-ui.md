@@ -27,7 +27,7 @@ description: "SP (スマホ) / iPad 対応のレビュー観点・影響範囲�
 `packages/scratch-gui/src/lib/use-is-narrow-screen.js` の matchMedia で MobileGui / desktop GUI を出し分ける:
 
 ```js
-const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-height: 500px)';
+const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-height: 500px)';
 ```
 
 | viewport                  | 出るモード                            |

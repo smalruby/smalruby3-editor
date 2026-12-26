@@ -52,12 +52,13 @@ const messages = defineMessages({
         id: 'gui.classroom.lessonCourses.juniorHigh',
     },
     challenges: {
-        defaultMessage: '{total} challenges',
+        defaultMessage: '{total, plural, one {# challenge} other {# challenges}}',
         description: 'Assignment editor: number of challenges of a course in the course list',
         id: 'gui.classroom.lessonCourses.challenges',
     },
     challengesAdvanced: {
-        defaultMessage: '{total} challenges ({required} required · {advanced} advanced)',
+        defaultMessage:
+            '{total, plural, one {# challenge} other {# challenges}} ({required} required · {advanced} advanced)',
         description: 'Assignment editor: number of challenges of a course with required and advanced ones',
         id: 'gui.classroom.lessonCourses.challengesAdvanced',
     },

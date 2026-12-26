@@ -7,8 +7,13 @@ import {
     isClassAssignmentDateUndecided,
     lessonDateLabel,
 } from '../../lib/classroom-class-assignments.js';
-import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import {
+    classAssignmentsClassNameOf,
+    classAssignmentsYearOf,
+    formatStudentClassName,
+} from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
+import useIsMobileGui from '../../lib/use-is-mobile-gui.js';
 import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
@@ -69,7 +74,8 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
- * @param {?number} props.classYear - クラスの年度（参加したときの値。無ければクラス名だけ）
+ * @param {?string} props.classDisplayName - クラスの名前（ストリーム・おかえりなさいと同じ値）。一覧の応答に名前があればそちらを使う（#4196）
+ * @param {?number} props.classYear - クラスの年度（参加したときの値）。一覧の応答に年度があればそちらを使う（#3915）
  * @param {?string} props.currentClassroomId - いま開いている課題
  * @param {?string} props.currentName - いま開いている課題の名前（保存期限が切れたことを知らせる 1 行に出す・#3877）
  * @param {?string} props.error - エラーの文
@@ -92,6 +98,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  */
 const StudentClassAssignments = ({
     classAssignments,
+    classDisplayName = null,
     classYear = null,
     currentClassroomId,
     currentName = null,
@@ -113,6 +120,8 @@ const StudentClassAssignments = ({
     onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
+    // The phone screen has no [Save to your computer]: name the menu of that screen (#4630).
+    const isMobileGui = useIsMobileGui();
     // 同じ授業日の課題は、先生の［授業］と同じく標準課題の第何時で並べる（#3874）。第何時は目録（index.json）で
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
     const assignmentItems =
@@ -126,6 +135,11 @@ const StudentClassAssignments = ({
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
     const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    // 一覧の枠に並ぶ行（トピックの見出し・課題・「これからの課題」の行）の数。3 行以上あるときだけ、
+    // 低い窓で縮めても 2 行ほどは見えるよう min-height を付ける（#3863）。少ないときに付けると、PC でも枠の中に空白ができる。
+    const sectionLines = (sections) =>
+        sections.reduce((n, section) => n + (section.topic ? 1 : 0) + section.assignments.length, 0);
+    const listLines = sectionLines(past) + (laterCount > 0 ? 1 + (laterOpen ? sectionLines(later) : 0) : 0);
     const renderSections = (sections) =>
         sections.map((section) => (
             <section className={styles.section} key={section.topic || ''}>
@@ -173,7 +187,14 @@ const StudentClassAssignments = ({
                 <p className={styles.confirmBody} data-testid="class-assignment-switch-confirm-body">
                     {/* 保存期限の切れた課題には提出できないので、提出を勧めず、手元に残す道を案内する（#3877）。
                         提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
-                    {fromExpired ? (
+                    {fromExpired && isMobileGui ? (
+                        <FormattedMessage
+                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed."
+                            description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period, on the phone screen; [File] → [Save As...] are the menu names of the phone screen"
+                            id="gui.classroom.classAssignments.confirm.bodyExpiredMobile"
+                            values={{ name: switchConfirm.fromName || '' }}
+                        />
+                    ) : fromExpired ? (
                         <FormattedMessage
                             defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period"
@@ -263,7 +284,13 @@ const StudentClassAssignments = ({
         <div className={styles.screen} data-testid="student-class-assignments">
             <div className={partStyles.welcomeInfo}>
                 <span className={partStyles.welcomeInfoText}>
-                    {formatStudentClassName(classAssignments?.className || '', classYear, intl)}
+                    {/* 一覧の応答に名前が無いとき（古い API・壊れた値）は、ストリーム・おかえりなさいと同じく
+                        参加したときの名前に戻す（見出しを空にしない・#4196） */}
+                    {formatStudentClassName(
+                        classAssignmentsClassNameOf(classAssignments, classDisplayName),
+                        classAssignmentsYearOf(classAssignments, classYear),
+                        intl,
+                    )}
                 </span>
                 <span className={partStyles.welcomeInfoSeparator}>・</span>
                 <span className={partStyles.welcomeInfoFixed}>
@@ -349,6 +376,18 @@ const StudentClassAssignments = ({
                             )}
                         </span>
                         <span className={styles.todayName}>{today.assignment.name}</span>
+                        {/* 授業日が今日でない課題（今日の授業日の課題が無い日・📌 で別の日の課題にしたとき）は、
+                            一覧の行と同じ書き方で授業日を添える（#4364） */}
+                        {today.dateLabel && (
+                            <span className={styles.rowDate} data-testid="class-assignments-today-date">
+                                <FormattedMessage
+                                    defaultMessage="Lesson date {date}"
+                                    description="Lesson date of a row in the student class assignment list (e.g. 10/27)"
+                                    id="gui.classroom.classAssignments.lessonDate"
+                                    values={{ date: today.dateLabel }}
+                                />
+                            </span>
+                        )}
                         <StatusBadge status={today.assignment.status} />
                     </div>
                     {today.assignment.classroomId === currentClassroomId ? (
@@ -376,7 +415,11 @@ const StudentClassAssignments = ({
                     )}
                 </div>
             )}
-            <div className={styles.list} data-testid="class-assignments-list">
+            <div
+                className={styles.list}
+                data-shrink-guard={listLines >= 3 ? 'true' : null}
+                data-testid="class-assignments-list"
+            >
                 {renderSections(past)}
                 {laterCount > 0 && (
                     <div className={styles.later}>
@@ -509,6 +552,8 @@ StudentClassAssignments.propTypes = {
         topics: PropTypes.arrayOf(PropTypes.string),
         assignments: PropTypes.arrayOf(PropTypes.object),
     }),
+    // クラスの名前（ストリーム・おかえりなさいと同じ値。一覧の応答に名前が無いときに使う・#4196）
+    classDisplayName: PropTypes.string,
     // クラスの年度（ほかの生徒の画面と同じく、クラス名の後ろに「2026年度」と付ける）
     classYear: PropTypes.number,
     currentClassroomId: PropTypes.string,

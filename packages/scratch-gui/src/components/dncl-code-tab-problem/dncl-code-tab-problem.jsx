@@ -17,7 +17,8 @@ const messages = defineMessages({
     headingMany: {
         id: 'gui.dnclCodeTabProblem.headingMany',
         description: 'Heading of the row of the code tab when some blocks cannot be written in Japanese',
-        defaultMessage: 'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
+        defaultMessage:
+            '{count, plural, one {There is # block} other {There are # blocks}} that cannot be written in Japanese ({index} / {count})',
     },
     alone: {
         id: 'gui.dnclCodeTabProblem.alone',

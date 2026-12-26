@@ -18,7 +18,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         migrateGroups: () => Promise.resolve({}),
     },
 }));
-jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn() }));
+jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn(), warn: jest.fn() }));
 
 const group = { groupId: 'g1', name: '技術' };
 const creation = (id, over = {}) => ({

@@ -204,7 +204,8 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.copyOpen',
     },
     partsLabel: {
-        defaultMessage: 'Split into {count} parts. Paste and send them one at a time, in order.',
+        defaultMessage:
+            'Split into {count, plural, one {# part} other {# parts}}. Paste and send them one at a time, in order.',
         description: 'Shown when the question was split into parts',
         id: 'gui.genaiConcierge.partsLabel',
     },
@@ -214,7 +215,7 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.copyPart',
     },
     charCount: {
-        defaultMessage: '{count} characters',
+        defaultMessage: '{count, plural, one {# character} other {# characters}}',
         description: 'Length of the question',
         id: 'gui.genaiConcierge.charCount',
     },
@@ -279,7 +280,7 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.checkNext',
     },
     promptCount: {
-        defaultMessage: 'Question: {count} characters',
+        defaultMessage: 'Question: {count, plural, one {# character} other {# characters}}',
         description: 'Length of the whole question (shown instead of its text)',
         id: 'gui.genaiConcierge.promptCount',
     },
@@ -428,7 +429,7 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.problemClassDef',
     },
     problemRaw: {
-        defaultMessage: '{count} places do not become ordinary blocks',
+        defaultMessage: '{count, plural, one {# place does} other {# places do}} not become ordinary blocks',
         description: 'Problem: some lines would stay as "Ruby" blocks',
         id: 'gui.genaiConcierge.problemRaw',
     },
@@ -438,7 +439,7 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.problemClassDefCode',
     },
     problemRawCode: {
-        defaultMessage: '{count} places are written in a way Smalruby cannot use',
+        defaultMessage: '{count, plural, one {# place is} other {# places are}} written in a way Smalruby cannot use',
         description: 'Ruby tab: problem: some lines are written in a way Smalruby cannot run',
         id: 'gui.genaiConcierge.problemRawCode',
     },
@@ -468,12 +469,14 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.reflectionLabel',
     },
     reflectionHint: {
-        defaultMessage: '{count} more characters and you can press "Put these blocks in"',
+        defaultMessage:
+            '{count, plural, one {# more character} other {# more characters}} and you can press "Put these blocks in"',
         description: 'Under the reflection while it is too short ({count}: characters still needed)',
         id: 'gui.genaiConcierge.reflectionHint',
     },
     reflectionHintCode: {
-        defaultMessage: '{count} more characters and you can press "Use this code"',
+        defaultMessage:
+            '{count, plural, one {# more character} other {# more characters}} and you can press "Use this code"',
         description: 'Under the reflection in the Ruby tab while it is too short ({count}: characters still needed)',
         id: 'gui.genaiConcierge.reflectionHintCode',
     },
@@ -545,18 +548,19 @@ const messages = defineMessages({
     },
     takeoverFailed: {
         defaultMessage:
-            'Rubytee rewrote it {count} times, but it still could not be turned into blocks. Build it yourself, or ask again.',
+            'Rubytee rewrote it {count, plural, one {# time} other {# times}}, but it still could not be turned into blocks. Build it yourself, or ask again.',
         description: 'When none of the versions Rubytee made turned into blocks ({count}: tries)',
         id: 'gui.genaiConcierge.takeoverFailed',
     },
     takeoverFailedCode: {
         defaultMessage:
-            'Rubytee rewrote it {count} times, but a problem is still left. Write it yourself, or ask again.',
+            'Rubytee rewrote it {count, plural, one {# time} other {# times}}, but a problem is still left. Write it yourself, or ask again.',
         description: 'Ruby tab: when none of the versions Rubytee made passed the check ({count}: tries)',
         id: 'gui.genaiConcierge.takeoverFailedCode',
     },
     takeoverErrorRate: {
-        defaultMessage: 'You have used Rubytee many times. Try again in about {minutes} minutes.',
+        defaultMessage:
+            'You have used Rubytee many times. Try again in about {minutes, plural, one {# minute} other {# minutes}}.',
         description: 'Rubytee refused: too many requests ({minutes}: minutes to wait)',
         id: 'gui.genaiConcierge.takeoverErrorRate',
     },
@@ -623,7 +627,7 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.linesTitle',
     },
     linesCount: {
-        defaultMessage: '{added} lines added, {changed} changed, {removed} removed',
+        defaultMessage: '{added, plural, one {# line} other {# lines}} added, {changed} changed, {removed} removed',
         description: 'Ruby tab: how many lines the AI code adds, changes and removes, before it is put in',
         id: 'gui.genaiConcierge.linesCount',
     },
@@ -633,7 +637,7 @@ const messages = defineMessages({
         id: 'gui.genaiConcierge.linesNone',
     },
     linesDone: {
-        defaultMessage: '{added} lines were added and {changed} changed.',
+        defaultMessage: '{added, plural, one {# line was} other {# lines were}} added and {changed} changed.',
         description: 'Ruby tab: how many lines the AI version added and changed, once it is in',
         id: 'gui.genaiConcierge.linesDone',
     },

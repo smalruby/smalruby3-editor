@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useId } from 'react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import isImeComposing from '../../lib/ime-composing.js';
 import ClassroomButton from './classroom-button.jsx';
@@ -41,21 +41,44 @@ const StudentJoinForm = ({
     errorActionLabel,
     errorActionHandler,
     errorTitle,
+    initialCode,
     isLoading,
     joinCodeHistory,
     noBackButton,
     onBack,
+    onCodeChange,
     onJoin,
     onTeacherLink,
 }) => {
     const intl = useIntl();
-    const [code, setCode] = React.useState('');
+    // Starts from the code kept outside <GUI> (#4144): a switch PC <-> mobile makes this form again.
+    const [code, setCodeState] = React.useState(() => initialCode || '');
+    const setCode = useCallback(
+        (next) => {
+            setCodeState(next);
+            if (onCodeChange) onCodeChange(next);
+        },
+        [onCodeChange],
+    );
     const inputId = useId();
     const historyId = useId();
+    // Made again with a code typed so far (#4365, a switch PC <-> mobile): the student goes on
+    // typing where they stopped. The input is centered, so a click in its middle would put the
+    // next letter in the middle of the code: focus it with the caret at the end instead.
+    const inputRef = useRef(null);
+    useEffect(() => {
+        const input = inputRef.current;
+        if (!input || !input.value) return;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+    }, []); // Only when the form is made
 
-    const handleCodeChange = useCallback((e) => {
-        setCode(normalizeJoinCodeInput(e.target.value));
-    }, []);
+    const handleCodeChange = useCallback(
+        (e) => {
+            setCode(normalizeJoinCodeInput(e.target.value));
+        },
+        [setCode],
+    );
 
     const handleSubmit = useCallback(() => {
         if (code.trim().length === 6) {
@@ -74,12 +97,15 @@ const StudentJoinForm = ({
         [code, onJoin],
     );
 
-    const handleHistorySelect = useCallback((e) => {
-        const selectedCode = e.target.value;
-        if (selectedCode) {
-            setCode(selectedCode);
-        }
-    }, []);
+    const handleHistorySelect = useCallback(
+        (e) => {
+            const selectedCode = e.target.value;
+            if (selectedCode) {
+                setCode(selectedCode);
+            }
+        },
+        [setCode],
+    );
 
     const hasHistory = Array.isArray(joinCodeHistory) && joinCodeHistory.length > 0;
 
@@ -116,6 +142,7 @@ const StudentJoinForm = ({
                     id={inputId}
                     maxLength={6}
                     placeholder="○○○○○○"
+                    ref={inputRef}
                     spellCheck={false}
                     type="text"
                     value={code}
@@ -233,6 +260,7 @@ StudentJoinForm.propTypes = {
     errorActionHandler: PropTypes.func,
     errorActionLabel: PropTypes.string,
     errorTitle: PropTypes.string,
+    initialCode: PropTypes.string,
     isLoading: PropTypes.bool,
     joinCodeHistory: PropTypes.arrayOf(
         PropTypes.shape({
@@ -245,6 +273,7 @@ StudentJoinForm.propTypes = {
     ),
     noBackButton: PropTypes.bool,
     onBack: PropTypes.func,
+    onCodeChange: PropTypes.func,
     onJoin: PropTypes.func.isRequired,
     onTeacherLink: PropTypes.func,
 };

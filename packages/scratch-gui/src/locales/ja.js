@@ -340,10 +340,6 @@ export default {
     'gui.classroom.teacherLogin.prompt': 'Googleでログイン',
     'gui.classroom.teacherLogin.description': 'Googleアカウントでログインして、クラスを管理します。',
     'gui.classroom.teacherLogin.button': 'Googleでログイン',
-    'gui.classroom.teacherDashboard.title': 'あなたのクラス',
-    'gui.classroom.teacherDashboard.empty': 'クラスがありません。作成してはじめましょう！',
-    'gui.classroom.teacherDashboard.details': '詳細',
-    'gui.classroom.teacherDashboard.create': '課題を作成',
     'gui.classroom.teacherCreate.name': 'クラス名',
     'gui.classroom.teacherCreate.count': '人数',
     'gui.classroom.teacherCreate.submit': '作成',
@@ -384,7 +380,9 @@ export default {
     'gui.classroom.error.classroomInactiveJoin':
         'この課題は終わっています。いまの課題の参加コードを、先生に聞いてください。',
     'gui.classroom.error.classroomInactiveSubmit':
-        'この課題は終わったので、提出できません。作品は［ファイル］→［コンピューターに保存する］で残して、先生に知らせてください。',
+        'この課題は終わったので、提出できません。作品は［ファイル］→［コンピューターに保存する］で残して、先生に伝えてください。',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'この課題は終わったので、提出できません。作品は［ファイル］→［名前をつけて保存...］で残して、先生に伝えてください。',
     'gui.classroom.studentStatus.teacherComment': '先生から',
     'gui.classroom.previousComment.context': '前回の課題「{assignmentName}」',
     'gui.classroom.previousComment.contextNoName': '前回の課題',
@@ -474,8 +472,6 @@ export default {
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': '今日の課題にもどる',
     'gui.classroom.submitDone.backToTodayNote': '『{name}』',
-    'gui.classroom.teacherDashboard.logout': 'ログアウト',
-    'gui.classroom.teacherDashboard.studentCountSuffix': '人',
     'gui.classroom.teacherDetail.archive': 'アーカイブする',
     'gui.classroom.teacherDetail.archiveClassroom': '課題をアーカイブ',
     'gui.classroom.teacherDetail.archiveConfirm':
@@ -525,6 +521,9 @@ export default {
     'gui.classroom.error.title': 'エラーが発生しました',
     'gui.classroom.error.joinTitle': '参加できませんでした',
     'gui.classroom.error.switchSeatTitle': '席を切りかえられませんでした',
+    'gui.classroom.error.urlJoinKept':
+        'いまの課題（{assignmentName}）のままです。URLの課題は開けませんでした。{reason}',
+    'gui.classroom.error.urlJoinKeptNoName': 'いまの課題のままです。URLの課題は開けませんでした。{reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'この課題にはいま参加コードがないので、ここでは出席番号を選びなおせません。先生に出席番号を伝えてください。',
     'gui.classroom.error.seatTaken': 'この席はすでに使われています。別の席を選んでください。',
@@ -533,6 +532,14 @@ export default {
     'gui.classroom.alert.rejoin': '参加しなおす',
     'gui.classroom.teacherSessionExpiredBanner': 'ログインが切れました。',
     'gui.classroom.alert.relogin': 'ログインしなおす',
+    'gui.classroom.error.networkUnreachableStudent':
+        'サーバーにつながりませんでした。インターネットにつながっているか確かめて、直らなければ先生に伝えてください。',
+    'gui.classroom.error.uploadFailedSubmit':
+        '作品を送れませんでした。少し待ってから、もう一度提出してください。直らなければ、作品は［ファイル］→［コンピューターに保存する］で残して、先生に伝えてください。',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        '作品を送れませんでした。少し待ってから、もう一度提出してください。直らなければ、作品は［ファイル］→［名前をつけて保存...］で残して、先生に伝えてください。',
+    'gui.classroom.error.uploadFailed':
+        'ファイルをアップロードできませんでした。少し待ってから、もう一度試してください。',
     'gui.classroom.error.networkUnreachable':
         'サーバーに接続できませんでした。ネットワークやファイアウォールの設定で {host}（HTTPS / 443）への通信が許可されているかご確認ください。',
     'gui.classroom.error.googleTokenExpired':
@@ -611,11 +618,6 @@ export default {
     'gui.classroom.teacherCreate.assignmentName': '課題名',
     'gui.classroom.teacherCreate.importSource': 'インポート元: {source}',
     'gui.classroom.teacherCreate.footerHint': '',
-    'gui.classroom.googleImport': 'Google Classroom からインポート',
-    'gui.classroom.googleCourses.title': 'Google Classroom のクラス',
-    'gui.classroom.googleCourses.import': 'インポート',
-    'gui.classroom.googleCourses.empty': 'クラスが見つかりません',
-    'gui.classroom.googleCourses.students': '{count}人',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'テンプレートから始める…',
     'gui.classroom.evaluation.hint': 'AIの採点は下書きです。決めるのは先生です。',
     'gui.classroom.evaluation.hintMore': '詳しく',
@@ -654,6 +656,7 @@ export default {
     'gui.classroom.board.tagCleared': 'クリア {cleared}',
     'gui.classroom.board.tagUnreturned': '返却していない {count}',
     'gui.classroom.board.currentTitle': 'いまの課題',
+    'gui.classroom.board.currentMark': 'いまの課題',
     'gui.classroom.board.tagNow': 'いま {count} 人',
     'gui.classroom.board.pin': '今日の課題にする',
     'gui.classroom.board.pinExpired': '保存期限の切れた課題は、今日の課題にできません',
@@ -672,6 +675,8 @@ export default {
     'gui.classroom.board.nowLegendEntry': '{name}（{count} 人）',
     'gui.classroom.board.nowLegendNone': '— = 開いていない',
     'gui.classroom.board.currentEmpty': 'まだ課題がありません。［授業］の［＋ 作成 ▾］から作れます。',
+    'gui.classroom.board.currentExpired':
+        '保存期限の切れた課題しかありません。［授業］の［＋ 作成 ▾］から新しい課題を作れます。',
     'gui.classroom.board.currentCounts': '参加 {joined} / {capacity}・提出 {submitted}',
     'gui.classroom.board.currentCountsLesson': '参加 {joined} / {capacity}・クリア {cleared}',
     'gui.classroom.board.currentFullscreen': '全画面で映す',
@@ -982,6 +987,8 @@ export default {
     'gui.classroom.board.laterToggle': 'これからの課題（{count}）',
     'gui.classroom.board.archivedExpires': '保存期限: {date}',
     'gui.classroom.board.retentionExpired': '保存期限切れ',
+    'gui.classroom.board.retentionExpiredBanner':
+        '保存期限切れ（{date}）。まもなく自動で削除されます。ダウンロードして保存してください。',
     'gui.classroom.board.restore': '元に戻す',
     'gui.classroom.board.downloadClass': '全課題の提出物をダウンロード',
     'gui.classroom.shared.levelElementary': '小学校',
@@ -1122,7 +1129,6 @@ export default {
     'gui.classroom.management.microsoftLoginButton': 'Microsoftでログイン',
     'gui.classroom.management.sidebarTitle': 'あなたのクラス・課題',
     'gui.classroom.management.loading': '読み込み中...',
-    'gui.classroom.management.googleImport': 'GC からインポート',
     'gui.classroom.management.logout': 'ログアウト',
     'gui.classroom.management.googleCoursesTitle': 'Google Classroomからインポート',
     'gui.classroom.management.noCourses': 'クラスが見つかりません',
@@ -1151,8 +1157,8 @@ export default {
     'gui.classroom.statusIcon.occupied': '使用中',
     'gui.classroom.teacherDetail.assignmentNameLabel': '課題名',
     'gui.classroom.teacherDetail.seatNumber': '出席番号{number}',
-    'gui.classroom.teacherDashboard.expiresAt': '有効期限: {date}',
     'gui.classroom.teacherDetail.expiresAt': '保存期限: {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline': '保存期限切れ（{date}）。まもなく自動で削除されます。',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Enter か欄の外をクリックで保存',
     'gui.classroom.teacherDetail.assignmentNameSaved': '保存しました',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': '保存できませんでした',
@@ -1237,6 +1243,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDateToday': '今日にする',
     'gui.classroom.teacherDetail.lessonDatePick': '日付を選ぶ',
     'gui.classroom.classList.nextLessonUndecided': '次の授業日は未定（授業日が未定の課題 {count} 件）',
+    'gui.classroom.board.currentUnscheduled':
+        '今日の課題が決まっていません。［授業］で課題の 📌 を押して、今日の課題を決めます。',
     'gui.classroom.board.currentUndecided':
         '授業日が決まった課題はまだありません。授業をする日に、［授業］で課題を開いて［今日にする］を押します。',
     'gui.classroom.board.standardCreated':
@@ -3192,6 +3200,8 @@ export default {
         '「{name}」の作品は、提出したあとに変えたところをまだ提出していません。移ると、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.bodyExpired':
         '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［コンピューターに保存する］で保存してください。移ると、いまの作品は閉じます。',
+    'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
+        '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［名前をつけて保存...］で保存してください。移ると、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.move': '移る',
     'gui.classroom.classAssignments.currentExpired':
         'いまの課題「{name}」は保存期限が過ぎました。ほかの課題を選んでください。',

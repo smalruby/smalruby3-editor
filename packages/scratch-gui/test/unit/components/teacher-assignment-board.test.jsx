@@ -91,6 +91,25 @@ describe('TeacherAssignmentBoard — archived assignments section (issue #1051)'
         expect(byTestId('classroom-board-archived-row-c2').textContent).toContain('Kept until');
     });
 
+    test('the archived row writes the retention date in the UI language, not the browser language (#4138)', () => {
+        const expiresAt = '2026-09-29T00:00:00.000Z';
+        render(
+            <IntlProvider locale="ja">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    archivedClassrooms={[
+                        classroom({ classroomId: 'c2', assignmentName: '課題2', status: 'archived', expiresAt }),
+                    ]}
+                    initialTab="classwork"
+                />
+            </IntlProvider>,
+        );
+        fireEvent.click(byTestId('classroom-board-archived-toggle'));
+        expect(byTestId('classroom-board-archived-row-c2').textContent).toContain(
+            new Intl.DateTimeFormat('ja').format(new Date(expiresAt)),
+        );
+    });
+
     test('restore button reports the classroomId to onRestoreClassroom', () => {
         const props = defaultProps();
         props.archivedClassrooms = [classroom({ classroomId: 'c2', status: 'archived' })];
@@ -215,6 +234,29 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(byTestId('classroom-board-retention-c1').textContent).toContain('Kept until');
     });
 
+    test.each(['ja', 'ja-Hira', 'en'])(
+        'more than 7 days left: the grey line inside writes the date with the year in %s (#4193)',
+        (locale) => {
+            // 年をまたぐ期限でも年が読めるように、近い方・切れた方・課題詳細と同じ年つきの書式にする。
+            const expiresAt = inDays(20);
+            const date = new Date(expiresAt);
+            const withYear = new Intl.DateTimeFormat(locale).format(date);
+            render(
+                <IntlProvider locale={locale}>
+                    <TeacherAssignmentBoard
+                        {...defaultProps()}
+                        classrooms={[classroom({ expiresAt })]}
+                        initialTab="classwork"
+                    />
+                </IntlProvider>,
+            );
+            openRow('c1');
+            const line = byTestId('classroom-board-retention-c1').textContent;
+            expect(line).toContain(withYear);
+            expect(withYear).toContain(String(date.getFullYear()));
+        },
+    );
+
     test('within 7 days: a small red mark on the closed row and the warning inside', () => {
         renderBoard({ classrooms: [classroom({ expiresAt: inDays(5) })] });
         // R5: the meaning of the mark is visible on the row, not only in a tooltip.
@@ -238,6 +280,101 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         expect(expired.textContent).not.toContain('Kept until');
         // ほかの行の「⚠ 保存期限: {date}」は変えない。
         expect(byTestId('classroom-board-expiry-mark-c2').textContent).toContain('Kept until');
+    });
+
+    test('the expired and the near marks differ by kind and icon, not only by words (#3903)', () => {
+        const expiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', expiresAt }),
+                classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: inDays(5) }),
+            ],
+        });
+        const expired = byTestId('classroom-board-expiry-mark-c1');
+        const near = byTestId('classroom-board-expiry-mark-c2');
+        // 近い = 淡い赤の札と ⚠、切れた = 灰色の札と砂時計（案 A）。
+        expect(expired.getAttribute('data-expiry')).toBe('expired');
+        expect(near.getAttribute('data-expiry')).toBe('near');
+        expect(expired.querySelector('[data-icon="hourglass"]')).toBeInTheDocument();
+        expect(expired.querySelector('[data-icon="warning"]')).not.toBeInTheDocument();
+        expect(near.querySelector('[data-icon="warning"]')).toBeInTheDocument();
+        expect(near.querySelector('[data-icon="hourglass"]')).not.toBeInTheDocument();
+        // 期限の切れた行だけ、名前と日付を薄くする（dim=on）。
+        expect(byTestId('classroom-board-row-c1').getAttribute('data-expired')).toBe('true');
+        expect(byTestId('classroom-board-row-c2').getAttribute('data-expired')).toBeNull();
+    });
+
+    test('opening an expired row shows a grey line in the past tense, not the red warning (#4043)', () => {
+        const expiresAt = new Date(Date.now() - 60 * 1000).toISOString();
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', expiresAt }),
+                classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: inDays(5) }),
+            ],
+        });
+        openRow('c1');
+        const expired = byTestId('classroom-board-expiry-c1');
+        // 切れた = 灰色の 1 行と砂時計（札と同じ）。「{日付} に削除されます」の未来の形にしない。
+        expect(expired.getAttribute('data-expiry')).toBe('expired');
+        expect(expired.textContent).toContain('Past retention date');
+        expect(expired.textContent).toContain('deleted automatically soon');
+        expect(expired.textContent).not.toContain('will be deleted automatically on');
+        expect(expired.textContent).not.toContain('⚠');
+        expect(expired.querySelector('[data-icon="hourglass"]')).toBeInTheDocument();
+        // 行が消えるまでは提出の一覧を読めるので、［全作品ダウンロード］は残す。
+        expect(byTestId('classroom-board-download-c1')).toBeInTheDocument();
+        // 期限が近い行の赤い警告は変えない。
+        openRow('c2');
+        const near = byTestId('classroom-board-expiry-c2');
+        expect(near.getAttribute('data-expiry')).toBe('near');
+        expect(near.textContent).toContain('will be deleted automatically on');
+    });
+
+    test('the expired row download button still downloads that one assignment (#4043)', () => {
+        const onDownloadClassAll = jest.fn();
+        renderBoard({
+            classrooms: [classroom({ expiresAt: new Date(Date.now() - 60 * 1000).toISOString() })],
+            onDownloadClassAll,
+        });
+        openRow('c1');
+        fireEvent.click(byTestId('classroom-board-download-c1'));
+        expect(onDownloadClassAll).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }), [
+            expect.objectContaining({ classroomId: 'c1' }),
+        ]);
+    });
+
+    test('the opened line writes the date with the year in the UI language and the same hint (#4138)', () => {
+        const pastAt = new Date(Date.now() - 2 * DAY).toISOString();
+        const nearAt = inDays(5);
+        // 画面の言葉（ja）の書式で、年つきの日付。ブラウザの言葉（toLocaleDateString）に従わない。
+        const jaDate = (iso) => new Intl.DateTimeFormat('ja').format(new Date(iso));
+        const jaShortDate = (iso) => new Intl.DateTimeFormat('ja', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+        render(
+            <IntlProvider locale="ja">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    classrooms={[
+                        classroom({ classroomId: 'c1', expiresAt: pastAt }),
+                        classroom({ classroomId: 'c2', assignmentName: '課題2', expiresAt: nearAt }),
+                    ]}
+                    initialTab="classwork"
+                />
+            </IntlProvider>,
+        );
+        openRow('c1');
+        const expired = byTestId('classroom-board-expiry-c1').textContent;
+        openRow('c2');
+        const near = byTestId('classroom-board-expiry-c2').textContent;
+        expect(expired).toContain(`(${jaDate(pastAt)})`);
+        expect(near).toContain(`on ${jaDate(nearAt)}.`);
+        // 近い方と切れた方で、ダウンロードのヒントの言い方をそろえる。
+        expect(expired).toContain('Download them to keep a copy.');
+        expect(near).toContain('Download them to keep a copy.');
+        expect(expired).not.toContain('Download the submissions');
+        // 閉じた行の札は幅が狭いので、月/日のまま（年つきの日付にしない）。
+        const mark = byTestId('classroom-board-expiry-mark-c2').textContent;
+        expect(mark).toContain(jaShortDate(nearAt));
+        expect(mark).not.toContain(jaDate(nearAt));
     });
 
     test('the warning download button downloads that one assignment', () => {
@@ -573,6 +710,18 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
         // The warning is on the deadline card (#1960): the record's entry has no ⚠ mark.
         expect(byTestId('classroom-board-stream-item-expiring-b').textContent).not.toContain('⚠');
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'true');
+    });
+
+    test('an assignment with no readable creation date is listed, not the empty message (#4363)', () => {
+        renderStream({
+            classrooms: [classroom({ classroomId: 'n', assignmentName: '日付なし', createdAt: undefined })],
+            archivedClassrooms: [],
+        });
+        expect(byTestId('classroom-board-stream-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-stream-item-created-n').textContent).toContain(
+            'Created the assignment "日付なし"',
+        );
+        expect(byTestId('classroom-board-stream-date-created-n').textContent).toMatch(/^Created\s*-$/);
     });
 
     test('an empty class shows the empty message', () => {
@@ -981,6 +1130,47 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         renderStream({ classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })] });
         expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
+    });
+
+    test('only assignments without a readable date: tells to press 📌, not [Set to today] (#4194)', () => {
+        const noDate = { classroomId: 'n1', groupId: 'g1', assignmentName: '日付なし', status: 'active' };
+        const { unmount } = renderStream({ classrooms: [noDate] });
+        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-undecided')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
+        expect(byTestId('classroom-board-current-unscheduled')).not.toHaveTextContent('[Set to today]');
+        unmount();
+
+        // Mixed with an expired one: still the 📌 words, not "past their retention date".
+        renderStream({
+            classrooms: [
+                classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() }),
+                noDate,
+            ],
+        });
+        expect(byTestId('classroom-board-current-expired')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
+    });
+
+    test('only expired assignments: says they are past retention, not "no assignments" (#3918)', () => {
+        renderStream({
+            classrooms: [classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() })],
+        });
+        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-undecided')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-current-expired')).toHaveTextContent('past their retention date');
+        expect(byTestId('classroom-board-current-expired')).toHaveTextContent('+ Create');
+    });
+
+    test('the next deadline on the grey line has the year, like the classwork rows (#4362)', () => {
+        // Many months ahead, so the year is not the current one in December.
+        const expiresAt = new Date(Date.now() + 400 * DAY);
+        renderStream({
+            classrooms: [classroom({ assignmentName: '年をまたぐ', expiresAt: expiresAt.toISOString() })],
+        });
+        const next = byTestId('classroom-board-retention-card-next');
+        expect(next.textContent).toContain(new Intl.DateTimeFormat('en').format(expiresAt));
+        expect(next.textContent).toContain(String(expiresAt.getFullYear()));
     });
 
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
@@ -1934,5 +2124,52 @@ describe('TeacherAssignmentBoard — the same order as the student list (#3809)'
     test('no "Upcoming assignments" heading when nothing is upcoming', () => {
         renderBoard({ classrooms: [classroom({ classroomId: 'd7', sortDate: local(2026, 12, 7) })] });
         expect(byTestId('classroom-board-later-toggle-none')).not.toBeInTheDocument();
+    });
+});
+
+describe('TeacherAssignmentBoard — the current assignment with no lesson today (#4364)', () => {
+    // 3 日前の授業日（利用者の時間帯の 0 時）。今日の授業日の課題は無い。
+    const daysAgo = (n) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - n);
+        return d.toISOString();
+    };
+    const rowIds = () =>
+        [...document.querySelectorAll('[data-testid^="classroom-board-row-"]')]
+            .map((el) => el.dataset.testid)
+            .filter((id) => /^classroom-board-row-c\d$/.test(id));
+    const classrooms = [
+        classroom({ classroomId: 'c1', assignmentName: 'い', sortDate: daysAgo(3) }),
+        classroom({ classroomId: 'c2', assignmentName: 'あ', sortDate: daysAgo(3) }),
+        classroom({ classroomId: 'c3', assignmentName: 'う', sortDate: daysAgo(7) }),
+    ];
+
+    test('the current one is first with the「Current assignment」mark, like the band of the student list', () => {
+        renderBoard({ classrooms });
+        // いまの課題は、同じ日なら名前の順で先のあ（生徒の帯と同じ）。残りは過ぎた課題の新しい順。
+        expect(rowIds()).toEqual(['classroom-board-row-c2', 'classroom-board-row-c1', 'classroom-board-row-c3']);
+        expect(byTestId('classroom-board-current-mark-c2')).toHaveTextContent('Current assignment');
+        expect(byTestId('classroom-board-current-mark-c1')).toBeNull();
+        expect(byTestId('classroom-board-current-mark-c3')).toBeNull();
+    });
+
+    test('the name shows the whole name as a tooltip, as it can be cut short by the marks (#4627)', () => {
+        renderBoard({
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: 'RC3904 くり返しで図形をかこう', sortDate: daysAgo(3) }),
+                classroom({ classroomId: 'c2', assignmentName: '', className: '1 組', sortDate: daysAgo(7) }),
+            ],
+        });
+        expect(byTestId('classroom-board-name-c1')).toHaveTextContent('RC3904 くり返しで図形をかこう');
+        expect(byTestId('classroom-board-name-c1')).toHaveAttribute('title', 'RC3904 くり返しで図形をかこう');
+        // 課題の名前が無いときはクラスの名前（行に出す文と同じ）。
+        expect(byTestId('classroom-board-name-c2')).toHaveAttribute('title', '1 組');
+    });
+
+    test('with 📌 there is no「Current assignment」mark, and the pinned one is first', () => {
+        renderBoard({ classrooms, group: { ...defaultProps().group, todayAssignmentId: 'c3' } });
+        expect(rowIds()).toEqual(['classroom-board-row-c3', 'classroom-board-row-c1', 'classroom-board-row-c2']);
+        expect(document.querySelector('[data-testid^="classroom-board-current-mark-"]')).toBeNull();
     });
 });

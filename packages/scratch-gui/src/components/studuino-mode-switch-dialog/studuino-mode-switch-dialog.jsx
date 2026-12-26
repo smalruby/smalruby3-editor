@@ -97,7 +97,7 @@ const StuduinoModeSwitchDialog = ({ count, toStuduino, onCancel, onClearAndSwitc
                 <p className={styles.warning} data-testid="studuino-mode-switch-dialog-warning">
                     <StuduinoWarningIcon className={styles.warningIcon} />
                     <FormattedMessage
-                        defaultMessage="{count} blocks can not be used, so the mode can not be switched."
+                        defaultMessage="{count, plural, one {# block can} other {# blocks can}} not be used, so the mode can not be switched."
                         description="Message of the dialog shown when the mode can not be switched"
                         id="gui.studuinoMode.switchDialog.message"
                         values={{ count }}

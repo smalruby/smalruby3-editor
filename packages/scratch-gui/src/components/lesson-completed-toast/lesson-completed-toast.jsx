@@ -56,14 +56,16 @@ const messages = defineMessages({
     },
     advancedInvite: {
         id: 'gui.lessons.completed.advancedInvite',
-        defaultMessage: '☆ You can also try the {count} advanced challenges.',
+        defaultMessage:
+            '☆ You can also try {count, plural, one {the advanced challenge} other {the # advanced challenges}}.',
         description:
             'Line on the completed toast when the required challenges of the lesson are done and some advanced ' +
             '(optional, marked ☆) challenges are left. {count} is the number of advanced challenges not done',
     },
     advancedDone: {
         id: 'gui.lessons.completed.advancedDone',
-        defaultMessage: '☆ You did the {count} advanced challenges too. Amazing!',
+        defaultMessage:
+            '☆ You did {count, plural, one {the advanced challenge} other {the # advanced challenges}} too. Amazing!',
         description:
             'Line on the completed toast when the advanced (optional, marked ☆) challenges of the lesson are done ' +
             'too. {count} is the number of advanced challenges',

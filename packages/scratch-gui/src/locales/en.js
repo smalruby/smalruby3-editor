@@ -88,11 +88,13 @@ export default {
         'Writes the program to Studuino. The green flag tries the program on the practice board here.',
     'gui.studuinoMode.categoryName': 'ArtecRobo',
     'gui.studuinoMode.portSettingsButton': 'Port Settings',
-    'gui.studuinoMode.unusableBlocks': '{count} blocks can not be used in the Studuino mode',
+    'gui.studuinoMode.unusableBlocks':
+        '{count, plural, one {# block} other {# blocks}} can not be used in the Studuino mode',
     'gui.studuinoMode.unusableBlocksClose': 'Close',
     'gui.studuinoMode.switchDialog.toStuduinoTitle': 'Switch to the Studuino mode',
     'gui.studuinoMode.switchDialog.toNormalTitle': 'Switch to the normal mode',
-    'gui.studuinoMode.switchDialog.message': '{count} blocks can not be used, so the mode can not be switched.',
+    'gui.studuinoMode.switchDialog.message':
+        '{count, plural, one {# block can} other {# blocks can}} not be used, so the mode can not be switched.',
     'gui.studuinoMode.switchDialog.showBlocks': 'Show the blocks',
     'gui.studuinoMode.switchDialog.clearAndSwitch': 'Delete all and switch…',
     'gui.studuinoMode.switchDialog.cancel': 'Cancel',
@@ -117,7 +119,8 @@ export default {
     'gui.studuinoWrite.step.compile': 'Make the program for Studuino',
     'gui.studuinoWrite.step.write': 'Write to Studuino',
     'gui.studuinoWrite.noFlag': 'Put a "when green flag clicked" block. It runs when Studuino is turned on.',
-    'gui.studuinoWrite.unusableBlocks': '{count} blocks can not be used. Fix them and try again.',
+    'gui.studuinoWrite.unusableBlocks':
+        '{count, plural, one {# block can not be used. Fix it and try again.} other {# blocks can not be used. Fix them and try again.}}',
     'gui.studuinoWrite.notice.usedFlag': 'This "when green flag clicked" script runs on Studuino.',
     'gui.studuinoWrite.notice.unusedFlag':
         'This "when green flag clicked" script is not used. Studuino runs only one. Put them together.',
@@ -323,10 +326,6 @@ export default {
     'gui.classroom.teacherLogin.prompt': 'Sign in with Google',
     'gui.classroom.teacherLogin.description': 'Sign in with your Google account to manage classrooms.',
     'gui.classroom.teacherLogin.button': 'Sign in with Google',
-    'gui.classroom.teacherDashboard.title': 'Your Classrooms',
-    'gui.classroom.teacherDashboard.empty': 'No classrooms yet. Create one to get started!',
-    'gui.classroom.teacherDashboard.details': 'Details',
-    'gui.classroom.teacherDashboard.create': 'Create an assignment',
     'gui.classroom.teacherCreate.name': 'Classroom Name',
     'gui.classroom.teacherCreate.count': 'Number of Students',
     'gui.classroom.teacherCreate.submit': 'Create',
@@ -370,6 +369,8 @@ export default {
         'This assignment has ended. Ask your teacher for the join code of the current assignment.',
     'gui.classroom.error.classroomInactiveSubmit':
         'This assignment has ended, so you cannot submit. Keep your project with [File] → [Save to your computer], and tell your teacher.',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'This assignment has ended, so you cannot submit. Keep your project with [File] → [Save As...], and tell your teacher.',
     'gui.classroom.studentStatus.teacherComment': 'From your teacher',
     'gui.classroom.previousComment.context': 'Last time: {assignmentName}',
     'gui.classroom.previousComment.contextNoName': 'Last time',
@@ -462,8 +463,6 @@ export default {
     'gui.classroom.submitDone.continue': 'Continue',
     'gui.classroom.submitDone.backToToday': "Back to today's assignment",
     'gui.classroom.submitDone.backToTodayNote': '"{name}"',
-    'gui.classroom.teacherDashboard.logout': 'Logout',
-    'gui.classroom.teacherDashboard.studentCountSuffix': ' students',
     'gui.classroom.teacherDetail.archive': 'Archive',
     'gui.classroom.teacherDetail.archiveClassroom': 'Archive the assignment',
     'gui.classroom.teacherDetail.archiveConfirm':
@@ -515,6 +514,10 @@ export default {
     'gui.classroom.error.title': 'An error occurred',
     'gui.classroom.error.joinTitle': 'Could not join',
     'gui.classroom.error.switchSeatTitle': 'Could not switch seats',
+    'gui.classroom.error.urlJoinKept':
+        'You are still in the current assignment ({assignmentName}). The assignment of the link could not be opened. {reason}',
+    'gui.classroom.error.urlJoinKeptNoName':
+        'You are still in the current assignment. The assignment of the link could not be opened. {reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'This assignment has no join code now, so you cannot pick your seat again here. Please tell your teacher your seat number.',
     'gui.classroom.error.seatTaken': 'This seat is already taken. Please choose a different seat.',
@@ -523,6 +526,13 @@ export default {
     'gui.classroom.alert.rejoin': 'Rejoin',
     'gui.classroom.teacherSessionExpiredBanner': 'Your login has expired.',
     'gui.classroom.alert.relogin': 'Log in again',
+    'gui.classroom.error.networkUnreachableStudent':
+        'Could not connect to the server. Check that you are connected to the internet, and if it does not get better, tell your teacher.',
+    'gui.classroom.error.uploadFailedSubmit':
+        'Could not send your project. Wait a moment and submit it again. If it does not get better, keep your project with [File] → [Save to your computer], and tell your teacher.',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        'Could not send your project. Wait a moment and submit it again. If it does not get better, keep your project with [File] → [Save As...], and tell your teacher.',
+    'gui.classroom.error.uploadFailed': 'Could not upload the file. Please wait a moment and try again.',
     'gui.classroom.error.networkUnreachable':
         'Could not connect to the server. Please check that your network or firewall allows access to {host} (HTTPS / port 443).',
     'gui.classroom.error.generic': 'An unexpected error occurred. Please try again.',
@@ -585,11 +595,6 @@ export default {
     'gui.classroom.teacherCreate.assignmentName': 'Assignment Name',
     'gui.classroom.teacherCreate.importSource': 'Importing from: {source}',
     'gui.classroom.teacherCreate.footerHint': '',
-    'gui.classroom.googleImport': 'Import from Google Classroom',
-    'gui.classroom.googleCourses.title': 'Google Classroom Courses',
-    'gui.classroom.googleCourses.import': 'Import',
-    'gui.classroom.googleCourses.empty': 'No courses found',
-    'gui.classroom.googleCourses.students': '{count} students',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'Start from a template…',
     'gui.classroom.evaluation.hint': 'AI grades are drafts. You make the final call.',
     'gui.classroom.evaluation.hintMore': 'More',
@@ -625,6 +630,7 @@ export default {
     'gui.classroom.board.tagCleared': 'Cleared {cleared}',
     'gui.classroom.board.tagUnreturned': 'Not returned {count}',
     'gui.classroom.board.currentTitle': 'Current assignment',
+    'gui.classroom.board.currentMark': 'Current assignment',
     'gui.classroom.board.tagNow': 'Now {count}',
     'gui.classroom.board.pin': "Make it today's assignment",
     'gui.classroom.board.pinExpired': "An assignment past its retention date cannot be today's assignment",
@@ -643,6 +649,8 @@ export default {
     'gui.classroom.board.nowLegendEntry': '{name} ({count})',
     'gui.classroom.board.nowLegendNone': '— = not open',
     'gui.classroom.board.currentEmpty': 'No assignments yet. Create one with "+ Create" on the Classwork tab.',
+    'gui.classroom.board.currentExpired':
+        'All assignments are past their retention date. Create a new one with "+ Create" on the Classwork tab.',
     'gui.classroom.board.currentCounts': 'Joined {joined} of {capacity} · Submitted {submitted}',
     'gui.classroom.board.currentCountsLesson': 'Joined {joined} of {capacity} · Cleared {cleared}',
     'gui.classroom.board.currentFullscreen': 'Show on the full screen',
@@ -778,7 +786,7 @@ export default {
     'gui.classroom.classList.reviewMore': '+{count} more',
     'gui.classroom.classList.create': 'Create a class',
     'gui.classroom.classList.yearLabel': '{year} school year',
-    'gui.classroom.classList.assignmentCount': '{count} assignments',
+    'gui.classroom.classList.assignmentCount': '{count, plural, one {# assignment} other {# assignments}}',
     'gui.classroom.classList.loadingAssignments': 'Loading assignments…',
     'gui.classroom.classForm.nameLabel': 'Class name (required)',
     'gui.classroom.classForm.namePlaceholder': 'e.g. Technology',
@@ -789,7 +797,7 @@ export default {
     'gui.classroom.classForm.countPlaceholder': 'e.g. 40',
     'gui.classroom.classList.createDialogSubmit': 'Create',
     'gui.classroom.classList.loading': 'Loading…',
-    'gui.classroom.classList.studentCount': '{count} students',
+    'gui.classroom.classList.studentCount': '{count, plural, one {# student} other {# students}}',
     'gui.classroom.classList.genaiSummary': 'Generative AI: {service}',
     'gui.classroom.classList.genaiOther': 'Other',
     'gui.classroom.classList.gcBadge': 'Google Classroom',
@@ -941,6 +949,8 @@ export default {
     'gui.classroom.board.laterToggle': 'Upcoming assignments ({count})',
     'gui.classroom.board.archivedExpires': 'Kept until {date}',
     'gui.classroom.board.retentionExpired': 'Past retention date',
+    'gui.classroom.board.retentionExpiredBanner':
+        'Past retention date ({date}). It will be deleted automatically soon. Download them to keep a copy.',
     'gui.classroom.board.restore': 'Restore',
     'gui.classroom.board.downloadClass': 'Download all submissions',
     'gui.classroom.shared.levelElementary': 'Elementary school',
@@ -1006,8 +1016,8 @@ export default {
     'gui.classroom.shared.loadMore': 'Load more',
     'gui.classroom.shared.unlistedBadge': 'Unlisted',
     'gui.classroom.shared.gradesBadge': 'Grade {grades}',
-    'gui.classroom.shared.cardMeta': 'by {author} — imported {count} times',
-    'gui.classroom.shared.cardMetaNoAuthor': 'imported {count} times',
+    'gui.classroom.shared.cardMeta': 'by {author} — imported {count, plural, one {# time} other {# times}}',
+    'gui.classroom.shared.cardMetaNoAuthor': 'imported {count, plural, one {# time} other {# times}}',
     'gui.classroom.shared.reportTitle': 'Report this assignment?',
     'gui.classroom.shared.reportReasonLabel': 'Reason for the report',
     'gui.classroom.shared.reportReasonHint': '(required, up to 200 characters)',
@@ -1050,7 +1060,6 @@ export default {
     'gui.classroom.management.microsoftLoginButton': 'Sign in with Microsoft',
     'gui.classroom.management.sidebarTitle': 'Your Classes & Assignments',
     'gui.classroom.management.loading': 'Loading...',
-    'gui.classroom.management.googleImport': 'GC Import',
     'gui.classroom.management.logout': 'Logout',
     'gui.classroom.management.googleCoursesTitle': 'Import from Google Classroom',
     'gui.classroom.management.noCourses': 'No classes found',
@@ -1076,8 +1085,9 @@ export default {
     'gui.classroom.statusIcon.occupied': 'In use',
     'gui.classroom.teacherDetail.assignmentNameLabel': 'Assignment Name',
     'gui.classroom.teacherDetail.seatNumber': 'Seat {number}',
-    'gui.classroom.teacherDashboard.expiresAt': 'Expires: {date}',
-    'gui.classroom.teacherDetail.expiresAt': 'Kept until: {date}',
+    'gui.classroom.teacherDetail.expiresAt': 'Kept until {date}',
+    'gui.classroom.teacherDetail.retentionExpiredInline':
+        'Past retention date ({date}). It will be deleted automatically soon.',
     'gui.classroom.teacherDetail.assignmentNameSaveHint': 'Press Enter or click outside the field to save',
     'gui.classroom.teacherDetail.assignmentNameSaved': 'Saved',
     'gui.classroom.teacherDetail.assignmentNameSaveFailed': "Couldn't save",
@@ -1106,7 +1116,7 @@ export default {
     'gui.classroom.lessonSettings.allChallengesMissing':
         'None of the saved challenges are in this version of Smalruby. You cannot save until you choose challenges again.',
     'gui.classroom.lessonSettings.missingChallenges':
-        '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
+        '{count, plural, one {# saved challenge is not in this version of Smalruby. It is not counted and is removed when you save.} other {# saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.}}',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'This course is not in this version of Smalruby. The setting is kept as it is; choose another course to change it.',
     'gui.classroom.lessonSettings.requiredOn': 'Required (A)',
@@ -1118,9 +1128,9 @@ export default {
     'gui.classroom.lessonCourses.elementaryMiddle': 'Grades 3–4',
     'gui.classroom.lessonCourses.elementaryUpper': 'Grades 5–6',
     'gui.classroom.lessonCourses.juniorHigh': 'Junior high',
-    'gui.classroom.lessonCourses.challenges': '{total} challenges',
+    'gui.classroom.lessonCourses.challenges': '{total, plural, one {# challenge} other {# challenges}}',
     'gui.classroom.lessonCourses.challengesAdvanced':
-        '{total} challenges ({required} required · {advanced} advanced)',
+        '{total, plural, one {# challenge} other {# challenges}} ({required} required · {advanced} advanced)',
     'gui.classroom.lessonCourses.equipment.microbit': 'Needs a micro:bit',
     'gui.classroom.lessonCourses.equipment.studuino': 'Needs a Studuino',
     'gui.classroom.lessonCourses.empty': 'No course matches. Choose "All" to see every course.',
@@ -1139,8 +1149,10 @@ export default {
     'gui.classroom.lessonSettings.droppedNotice':
         'Progress students already sent stays, but challenges that are no longer chosen are not counted.',
     'gui.classroom.lessonScoring.summary': 'Lesson points: {total} (★ {required})',
-    'gui.classroom.lessonScoring.perChallenge': 'Each challenge: {points} pts',
-    'gui.classroom.lessonScoring.perChallengeSplit': 'Required: {required} pts each · Others: {optional} pts each',
+    'gui.classroom.lessonScoring.perChallenge':
+        'Each challenge: {points, plural, one {{points} pt} other {{points} pts}}',
+    'gui.classroom.lessonScoring.perChallengeSplit':
+        'Required: {required, plural, one {{required} pt} other {{required} pts}} each · Others: {optional, plural, one {{optional} pt} other {{optional} pts}} each',
     'gui.classroom.lessonScoring.title': 'Lesson points',
     'gui.classroom.lessonScoring.total': 'Full marks',
     'gui.classroom.lessonScoring.requiredPoints': 'Points for doing all required (★)',
@@ -1165,6 +1177,8 @@ export default {
     'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
     'gui.classroom.classList.nextLessonUndecided':
         'Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)',
+    'gui.classroom.board.currentUnscheduled':
+        "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an assignment to make it today's assignment.",
     'gui.classroom.board.currentUndecided':
         'No assignment has a lesson date yet. On the day of the lesson, open the assignment on the Classwork tab and press [Set to today].',
     'gui.classroom.board.standardCreated':
@@ -1238,13 +1252,16 @@ export default {
     'gui.classroom.evaluation.status.return': 'Returning the comments ({done}/{total})',
     'gui.classroom.evaluation.status.openWork': 'Opening the work',
     'gui.classroom.evaluation.status.saveScoring': 'Saving the lesson points of {name}',
-    'gui.classroom.evaluation.status.loadDone': 'Loaded {count} submissions.',
-    'gui.classroom.evaluation.status.loadProgressDone': 'Loaded the progress of {lessons} assignments.',
-    'gui.classroom.evaluation.status.gradeDone': 'The AI graded {count} submissions.',
+    'gui.classroom.evaluation.status.loadDone': 'Loaded {count, plural, one {# submission} other {# submissions}}.',
+    'gui.classroom.evaluation.status.loadProgressDone':
+        'Loaded the progress of {lessons, plural, one {# assignment} other {# assignments}}.',
+    'gui.classroom.evaluation.status.gradeDone':
+        'The AI graded {count, plural, one {# submission} other {# submissions}}.',
     'gui.classroom.evaluation.status.gradeDoneInconsistent':
-        'The AI graded {count} submissions. {inconsistent} works have the same shape but different grades (check them).',
-    'gui.classroom.evaluation.status.commentDone': 'The AI drafted {count} comments.',
-    'gui.classroom.evaluation.status.returnDone': 'Returned {count} comments.',
+        'The AI graded {count, plural, one {# submission} other {# submissions}}. {inconsistent, plural, one {# work has the same shape as another but a different grade (check it).} other {# works have the same shape but different grades (check them).}}',
+    'gui.classroom.evaluation.status.commentDone':
+        'The AI drafted {count, plural, one {# comment} other {# comments}}.',
+    'gui.classroom.evaluation.status.returnDone': 'Returned {count, plural, one {# comment} other {# comments}}.',
     'gui.classroom.evaluation.status.loadFailed': 'Could not load the submissions.',
     'gui.classroom.evaluation.status.gradeFailed': 'The AI grading stopped on the way.',
     'gui.classroom.evaluation.status.commentFailed': 'The AI comment drafts stopped on the way.',
@@ -1256,7 +1273,7 @@ export default {
     'gui.classroom.evaluation.running.return': 'Returning',
     'gui.classroom.evaluation.status.gradebook': 'Loading the gradebook ({done}/{total})',
     'gui.classroom.evaluation.status.confirm': 'Confirming the grades of {name}',
-    'gui.classroom.evaluation.status.confirmDone': 'Confirmed {count} grades.',
+    'gui.classroom.evaluation.status.confirmDone': 'Confirmed {count, plural, one {# grade} other {# grades}}.',
     'gui.classroom.evaluation.status.confirmFailed': 'Could not confirm the grades.',
     'gui.classroom.evaluation.running.confirm': 'Confirming',
     'gui.classroom.evaluation.saveFailed':
@@ -1284,12 +1301,12 @@ export default {
     'gui.classroom.gradingShapes.arrived': "The rubric is ready, so let's check the grades shape by shape.",
     'gui.classroom.gradingShapes.arrivedUngraded':
         'The rubric is ready. After [Grade Everyone], check here that each shape has the same grade.',
-    'gui.classroom.gradingShapes.count': '{count} works ({seats})',
+    'gui.classroom.gradingShapes.count': '{count, plural, one {# work} other {# works}} ({seats})',
     'gui.classroom.gradingShapes.now': 'Now: {grades}',
     'gui.classroom.gradingShapes.mixed': 'Same shape, different grades',
     'gui.classroom.gradingShapes.gradeLabel': 'This shape is',
     'gui.classroom.gradingShapes.choose': 'Choose',
-    'gui.classroom.gradingShapes.apply': 'Give to {count} works',
+    'gui.classroom.gradingShapes.apply': 'Give to {count, plural, one {# work} other {# works}}',
     'gui.classroom.gradingShapes.works': 'Show the works ({count})',
     'gui.classroom.gradingShapes.seat': 'Seat {seat}',
     'gui.classroom.gradingShapes.noScripts': '(No script added to the starter)',
@@ -1324,7 +1341,7 @@ export default {
     'gui.classroom.gradebook.seat': 'Seat',
     'gui.classroom.gradebook.countsRow': 'Count',
     'gui.classroom.gradebook.stateNone': 'Not graded',
-    'gui.classroom.gradebook.stateDraft': '{drafts} AI drafts, not confirmed',
+    'gui.classroom.gradebook.stateDraft': '{drafts, plural, one {# AI draft} other {# AI drafts}}, not confirmed',
     'gui.classroom.gradebook.stateConfirmed': 'Confirmed {graded}',
     'gui.classroom.gradebook.stateRubric': 'Rubric',
     'gui.classroom.gradebook.stateLoading': 'Loading…',
@@ -2309,7 +2326,7 @@ export default {
     'gui.dnclModeNotice.exitCancel': 'Cancel',
     'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
     'gui.dnclCodeTabProblem.headingMany':
-        'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
+        '{count, plural, one {There is # block} other {There are # blocks}} that cannot be written in Japanese ({index} / {count})',
     'gui.dnclCodeTabProblem.alone': 'The "{name}" block is put by itself.',
     'gui.dnclCodeTabProblem.aloneValue': 'A value block is put by itself.',
     'gui.dnclCodeTabProblem.aloneVariable': 'The variable "{name}" is put by itself.',
@@ -2432,9 +2449,10 @@ export default {
     'gui.genaiConcierge.serviceUse': 'Use this',
     'gui.genaiConcierge.serviceChange': 'Change the generative AI',
     'gui.genaiConcierge.copyOpen': 'Copy and open {name}',
-    'gui.genaiConcierge.partsLabel': 'Split into {count} parts. Paste and send them one at a time, in order.',
+    'gui.genaiConcierge.partsLabel':
+        'Split into {count, plural, one {# part} other {# parts}}. Paste and send them one at a time, in order.',
     'gui.genaiConcierge.copyPart': 'Copy part {number}',
-    'gui.genaiConcierge.charCount': '{count} characters',
+    'gui.genaiConcierge.charCount': '{count, plural, one {# character} other {# characters}}',
     'gui.genaiConcierge.split': 'The AI said it is too long, or it could not be pasted',
     'gui.genaiConcierge.copied': 'Copied. Paste it into the generative AI (Ctrl+V) and send it.',
     'gui.genaiConcierge.copiedGoBack': 'Copied. Go back to the generative AI tab, paste it (Ctrl+V) and send it.',
@@ -2447,7 +2465,7 @@ export default {
     'gui.genaiConcierge.checkCopy': 'Copy and open {name}',
     'gui.genaiConcierge.checkPaste': 'Paste it into {name} (Ctrl+V) and send it',
     'gui.genaiConcierge.checkNext': 'When the answer comes, press "Next"',
-    'gui.genaiConcierge.promptCount': 'Question: {count} characters',
+    'gui.genaiConcierge.promptCount': 'Question: {count, plural, one {# character} other {# characters}}',
     'gui.genaiConcierge.promptShow': 'See or edit it',
     'gui.genaiConcierge.promptHide': 'Hide it',
     'gui.genaiConcierge.pasteQuestion': "Paste {name}'s whole answer",
@@ -2479,9 +2497,11 @@ export default {
     'gui.genaiConcierge.problemMissingCostumeNone': 'There is no costume "{name}"',
     'gui.genaiConcierge.problemOtherSprite': 'It also changes "{sprite}". Ask for only "{only}"',
     'gui.genaiConcierge.problemClassDef': 'A class definition ({source}) cannot become blocks',
-    'gui.genaiConcierge.problemRaw': '{count} places do not become ordinary blocks',
+    'gui.genaiConcierge.problemRaw':
+        '{count, plural, one {# place does} other {# places do}} not become ordinary blocks',
     'gui.genaiConcierge.problemClassDefCode': 'A class definition ({source}) cannot be used in Smalruby',
-    'gui.genaiConcierge.problemRawCode': '{count} places are written in a way Smalruby cannot use',
+    'gui.genaiConcierge.problemRawCode':
+        '{count, plural, one {# place is} other {# places are}} written in a way Smalruby cannot use',
     'gui.genaiConcierge.rubyShow': 'See the Ruby',
     'gui.genaiConcierge.rubyHide': 'Hide the Ruby',
     'gui.genaiConcierge.kind.wrongAnswer': 'The answer is wrong',
@@ -2495,8 +2515,10 @@ export default {
     'gui.genaiConcierge.programShow': 'See the program',
     'gui.genaiConcierge.programHide': 'Hide the program',
     'gui.genaiConcierge.reflectionLabel': 'In one line of your own words, write what will change (required)',
-    'gui.genaiConcierge.reflectionHint': '{count} more characters and you can press "Put these blocks in"',
-    'gui.genaiConcierge.reflectionHintCode': '{count} more characters and you can press "Use this code"',
+    'gui.genaiConcierge.reflectionHint':
+        '{count, plural, one {# more character} other {# more characters}} and you can press "Put these blocks in"',
+    'gui.genaiConcierge.reflectionHintCode':
+        '{count, plural, one {# more character} other {# more characters}} and you can press "Use this code"',
     'gui.genaiConcierge.applyReplaces': 'Putting them in replaces the blocks of {names}.',
     'gui.genaiConcierge.apply': 'Put these blocks in',
     'gui.genaiConcierge.self': 'Build it myself',
@@ -2513,10 +2535,11 @@ export default {
     'gui.genaiConcierge.takeoverCancel': 'Stop',
     'gui.genaiConcierge.takeoverBy': 'Rubytee (an AI) made this version. Check that it does what you want.',
     'gui.genaiConcierge.takeoverFailed':
-        'Rubytee rewrote it {count} times, but it still could not be turned into blocks. Build it yourself, or ask again.',
+        'Rubytee rewrote it {count, plural, one {# time} other {# times}}, but it still could not be turned into blocks. Build it yourself, or ask again.',
     'gui.genaiConcierge.takeoverFailedCode':
-        'Rubytee rewrote it {count} times, but a problem is still left. Write it yourself, or ask again.',
-    'gui.genaiConcierge.takeoverErrorRate': 'You have used Rubytee many times. Try again in about {minutes} minutes.',
+        'Rubytee rewrote it {count, plural, one {# time} other {# times}}, but a problem is still left. Write it yourself, or ask again.',
+    'gui.genaiConcierge.takeoverErrorRate':
+        'You have used Rubytee many times. Try again in about {minutes, plural, one {# minute} other {# minutes}}.',
     'gui.genaiConcierge.takeoverErrorTooLong': 'The program is too long to leave to Rubytee.',
     'gui.genaiConcierge.takeoverErrorInput': 'The program has words that cannot be sent to Rubytee.',
     'gui.genaiConcierge.takeoverError': 'Could not reach Rubytee. Wait a little and try again.',
@@ -2530,9 +2553,11 @@ export default {
     'gui.genaiConcierge.changesLegend':
         'The blocks with a pink frame are added, a dashed one changed. Click a line to go to its block.',
     'gui.genaiConcierge.linesTitle': "Lines the AI's version adds, changes or removes",
-    'gui.genaiConcierge.linesCount': '{added} lines added, {changed} changed, {removed} removed',
+    'gui.genaiConcierge.linesCount':
+        '{added, plural, one {# line} other {# lines}} added, {changed} changed, {removed} removed',
     'gui.genaiConcierge.linesNone': 'No line is added, changed or removed.',
-    'gui.genaiConcierge.linesDone': '{added} lines were added and {changed} changed.',
+    'gui.genaiConcierge.linesDone':
+        '{added, plural, one {# line was} other {# lines were}} added and {changed} changed.',
     'gui.genaiConcierge.linesLegend':
         'The lines with a bar by the line numbers are added, those with a dashed bar changed. Lines removed have no mark.',
     'gui.genaiConcierge.changeAdded': '"{block}" is added',
@@ -2608,14 +2633,14 @@ export default {
     'gui.smalrubyConsole.showButton': 'Show the console',
     'gui.smalrubyConsole.hideButton': 'Hide the console',
     'gui.smalrubyConsole.warning': 'Warning',
-    'gui.smalrubyConsole.warningCount': ' ({count} times)',
+    'gui.smalrubyConsole.warningCount': ' ({count, plural, one {{count} time} other {{count} times}})',
     'gui.smalrubyConsole.goToLine': 'Go to line {label}',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length, plural, one {{length} character} other {{length} characters}},} other {{name} has {length, plural, one {{length} item} other {{length} items}},}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
         '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
     'gui.dnclRuntimeWarning.listLimit':
-        '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+        '{expression}: an array can have up to {limit} items. {name} already has {length, plural, one {{length} item} other {{length} items}}, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
     'gui.dnclRuntimeWarning.divisionByZero':
         '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
     'gui.dnclRuntimeWarning.textInCalculation':
@@ -2639,7 +2664,7 @@ export default {
     'gui.classroom.legacyImport.heading': 'Import grades from an earlier CSV',
     'gui.classroom.legacyImport.lead':
         'Grades and reasons are saved as your grades and confirmed. Assignments are matched by name.',
-    'gui.classroom.legacyImport.row': '{name}: {count} grades',
+    'gui.classroom.legacyImport.row': '{name}: {count, plural, one {# grade} other {# grades}}',
     'gui.classroom.legacyImport.overwrite':
         'This assignment already has grades. They are replaced for the seats in the file.',
     'gui.classroom.legacyImport.unmatched': 'Not found in this class (not imported): {names}',
@@ -2648,7 +2673,7 @@ export default {
     'gui.classroom.legacyImport.run': 'Import',
     'gui.classroom.legacyImport.cancel': 'Cancel',
     'gui.classroom.legacyImport.running': 'Importing…',
-    'gui.classroom.legacyImport.done': 'Imported {count} assignments.',
+    'gui.classroom.legacyImport.done': 'Imported {count, plural, one {# assignment} other {# assignments}}.',
     'gui.classroom.legacyImport.failed': 'Could not import: {names}',
     'gui.classroom.overallGrade.exportCsv': 'Export the overall grade CSV',
     'gui.classroom.overallGrade.assignmentsHeading': 'Assignments and weights',
@@ -2670,7 +2695,7 @@ export default {
     'gui.classroom.overallChart.sab': 'S+A+B {count} ({percent})',
     'gui.classroom.overallChart.sabTarget': 'target {min}% or more',
     'gui.classroom.overallChart.off': 'Below the target',
-    'gui.classroom.overallChart.graded': 'Of {graded} seats with an overall grade',
+    'gui.classroom.overallChart.graded': 'Of {graded, plural, one {# seat} other {# seats}} with an overall grade',
     'gui.classroom.overallChart.now': 'Now',
     'gui.classroom.overallChart.before': 'When opened',
     'gui.classroom.overallChart.dots': 'Averages',
@@ -2693,7 +2718,8 @@ export default {
     'gui.classroom.gradingRubric.copyChoose': 'Choose…',
     'gui.classroom.gradingRubric.copyClass': 'Class',
     'gui.classroom.gradingRubric.copyDo': 'Copy',
-    'gui.classroom.gradingRubric.copyExamples': '{count} examples are copied with it.',
+    'gui.classroom.gradingRubric.copyExamples':
+        '{count, plural, one {# example is} other {# examples are}} copied with it.',
     'gui.classroom.gradingRubric.copyNone': 'This assignment has no description and no rubric.',
     'gui.classroom.gradingRubric.copyTitle': 'Copy the description and rubric from another assignment',
     'gui.classroom.gradingRubric.copyWarn': 'The rubric of this assignment is replaced by the copied one.',
@@ -2717,7 +2743,7 @@ export default {
     'gui.classroom.gradingRubric.draft': 'Ask the AI to Draft the Sentences',
     'gui.classroom.gradingRubric.editRubric': 'Rework the Rubric',
     'gui.classroom.gradingRubric.examplesNote':
-        '{count} examples (the right grades) are saved with it and given to the AI when grading.',
+        '{count, plural, one {# example (the right grade) is} other {# examples (the right grades) are}} saved with it and given to the AI when grading.',
     'gui.classroom.gradingRubric.fairness': 'Fairness check',
     'gui.classroom.gradingRubric.fairnessNone': 'Nothing to ask: similar works get the same grade.',
     'gui.classroom.gradingRubric.fairnessNoWorks': 'There are no works to check for fairness.',
@@ -2725,7 +2751,8 @@ export default {
     'gui.classroom.gradingRubric.proposedNotice': 'The AI has proposed grades. Choose the right grade for each work.',
     'gui.classroom.gradingRubric.chooseHint': 'Choose the right grade',
     'gui.classroom.gradingRubric.fairnessRun': 'Ask the AI to Check Fairness',
-    'gui.classroom.gradingRubric.groupAsk': 'Change the other {count} works of the group “{group}” to {grade} too?',
+    'gui.classroom.gradingRubric.groupAsk':
+        'Change the other {count, plural, one {work} other {# works}} of the group “{group}” to {grade} too?',
     'gui.classroom.gradingRubric.groupNo': 'Only This One',
     'gui.classroom.gradingRubric.groupYes': 'Change {count} More',
     'gui.classroom.gradingRubric.hasRubric': 'This assignment has a rubric. You can grade everyone with it now.',
@@ -2736,10 +2763,12 @@ export default {
     'gui.classroom.gradingRubric.noExample': 'No example (the AI’s guess)',
     'gui.classroom.gradingRubric.notLoaded': 'Load the submissions (step 1) to see the representative works.',
     'gui.classroom.gradingRubric.openWork': 'Open the Work',
-    'gui.classroom.gradingRubric.propose': 'Ask the AI to Propose Grades for the {count} Works',
+    'gui.classroom.gradingRubric.propose':
+        'Ask the AI to Propose Grades for {count, plural, one {the # Work} other {the # Works}}',
     'gui.classroom.gradingRubric.reason': 'Reason (a few words, optional)',
-    'gui.classroom.gradingRubric.repMeta': '{size} works · seat {seat}',
-    'gui.classroom.gradingRubric.reps': 'Representative works ({done}/{total}) — {works} works in {groups} groups',
+    'gui.classroom.gradingRubric.repMeta': '{size, plural, one {# work} other {# works}} · seat {seat}',
+    'gui.classroom.gradingRubric.reps':
+        'Representative works ({done}/{total}) — {works, plural, one {# work} other {# works}} in {groups, plural, one {# group} other {# groups}}',
     'gui.classroom.gradingRubric.repsHint':
         'Give each one the right grade and a short reason. Press a row to open it.',
     'gui.classroom.gradingRubric.save': 'Save the Rubric',
@@ -2770,7 +2799,7 @@ export default {
         'From your right grades, it drafts the S/A/B/C sentences. You fix them and save.',
     'gui.classroom.gradingRubric.summaryDescribe': 'Description: {text}',
     'gui.classroom.gradingRubric.summaryExamples': 'Right grades given: {done}/{total}',
-    'gui.classroom.gradingRubric.summaryFairness': 'Answered {count} questions',
+    'gui.classroom.gradingRubric.summaryFairness': 'Answered {count, plural, one {# question} other {# questions}}',
     'gui.classroom.gradingRubric.summarySentences': 'The sentences are saved.',
     'gui.rubyToolbar.commandList': 'Command list',
     'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
@@ -2805,6 +2834,8 @@ export default {
         'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
     'gui.classroom.classAssignments.confirm.bodyExpired':
         'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed.',
+    'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed.',
     'gui.classroom.classAssignments.confirm.move': 'Move',
     'gui.classroom.classAssignments.currentExpired':
         'The storage period of your current assignment “{name}” has ended. Choose another assignment.',

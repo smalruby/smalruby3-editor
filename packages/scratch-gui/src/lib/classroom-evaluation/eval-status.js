@@ -63,7 +63,7 @@ const evalStatusMessages = defineMessages({
         id: 'gui.classroom.evaluation.status.confirm',
     },
     confirmDone: {
-        defaultMessage: 'Confirmed {count} grades.',
+        defaultMessage: 'Confirmed {count, plural, one {# grade} other {# grades}}.',
         description: 'Grading screen: result after confirming the grades of an assignment (#2424)',
         id: 'gui.classroom.evaluation.status.confirmDone',
     },
@@ -83,27 +83,27 @@ const evalStatusMessages = defineMessages({
         id: 'gui.classroom.evaluation.status.saveScoring',
     },
     loadDone: {
-        defaultMessage: 'Loaded {count} submissions.',
+        defaultMessage: 'Loaded {count, plural, one {# submission} other {# submissions}}.',
         description: 'Grading screen: result after reading the submissions (#2419)',
         id: 'gui.classroom.evaluation.status.loadDone',
     },
     loadProgressDone: {
-        defaultMessage: 'Loaded the progress of {lessons} assignments.',
+        defaultMessage: 'Loaded the progress of {lessons, plural, one {# assignment} other {# assignments}}.',
         description: 'Grading screen: result after reading only lesson progress (no work is submitted, #2419)',
         id: 'gui.classroom.evaluation.status.loadProgressDone',
     },
     gradeDone: {
-        defaultMessage: 'The AI graded {count} submissions.',
+        defaultMessage: 'The AI graded {count, plural, one {# submission} other {# submissions}}.',
         description: 'Grading screen: result after the AI grading (#2419)',
         id: 'gui.classroom.evaluation.status.gradeDone',
     },
     commentDone: {
-        defaultMessage: 'The AI drafted {count} comments.',
+        defaultMessage: 'The AI drafted {count, plural, one {# comment} other {# comments}}.',
         description: 'Grading screen: result after the AI comment drafts (#2419)',
         id: 'gui.classroom.evaluation.status.commentDone',
     },
     returnDone: {
-        defaultMessage: 'Returned {count} comments.',
+        defaultMessage: 'Returned {count, plural, one {# comment} other {# comments}}.',
         description: 'Grading screen: result after returning the comments (#2419)',
         id: 'gui.classroom.evaluation.status.returnDone',
     },
@@ -114,8 +114,7 @@ const evalStatusMessages = defineMessages({
     },
     gradeDoneInconsistent: {
         defaultMessage:
-            'The AI graded {count} submissions. {inconsistent} works have the same shape but different grades ' +
-            '(check them).',
+            'The AI graded {count, plural, one {# submission} other {# submissions}}. {inconsistent, plural, one {# work has the same shape as another but a different grade (check it).} other {# works have the same shape but different grades (check them).}}',
         description:
             'Grading screen: result after the AI grading when works of the same shape (the same added scripts) ' +
             'got different grades; they are marked to check',

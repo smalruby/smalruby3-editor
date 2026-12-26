@@ -73,6 +73,12 @@ $color-error: #c62828;
 $color-error-background: #fff1f2;
 $color-error-border: #f2a7ac;
 $color-error-strong: #a1121b;
+/* 保存期限の切れた課題の札（クラス管理の［授業］の行・#3903）。もう対処できないので赤にせず、灰色の地に沈める（R4）。
+   文字は地に 5.2:1・白に 6.1:1 */
+$color-expired-background: #eceef3;
+$color-expired-text: #5c6275;
+/* 保存期限の切れた行の地（名前・日付・札を薄くした行の後ろ） */
+$color-expired-row-background: #fafbfc;
 /* 白い文字を載せるオレンジの塗り（退室依頼の［承認］）。上流の $error-primary（#FF8C1A）は
    白に 2.3:1 で読めないので、同じ色相の濃いほう（#B35900・白に 4.8:1） */
 $color-attention-action: #b35900;

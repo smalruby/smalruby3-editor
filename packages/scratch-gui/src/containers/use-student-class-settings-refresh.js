@@ -2,6 +2,22 @@ import { useEffect, useRef } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
 import { setRubyteeEnabled, setStudentGenai, setSubmissionStatus } from '../reducers/classroom.js';
+import { isSessionDeadError } from './classroom-error-utils.js';
+
+// The check sent when the page opened ({token, answer}), for the one other reader below.
+let pageLoadCheck = null;
+
+/**
+ * Take the answer of the session check sent when the page opened, so that the automatic welcome back
+ * screen (#4531) does not send the same request again. Taken once.
+ * @param {string} token - the student's session
+ * @returns {?Promise<object>} the verify-session answer (null when it was not sent for this session)
+ */
+export const takePageLoadSessionCheck = (token) => {
+    const held = pageLoadCheck;
+    pageLoadCheck = null;
+    return held && held.token === token ? held.answer : null;
+};
 
 /**
  * Read the class's AI settings (generative AI #1279, Rubytee #1278) and this
@@ -26,8 +42,9 @@ const useStudentClassSettingsRefresh = ({ role, sessionToken, dispatch }) => {
     useEffect(() => {
         const { role: loadRole, sessionToken: token } = atLoad.current;
         if (loadRole !== 'student' || !token) return;
-        classroomAPI
-            .verifySession(token)
+        const answer = classroomAPI.verifySession(token);
+        pageLoadCheck = { token, answer };
+        answer
             .then((result) => {
                 if (token !== tokenRef.current) return;
                 dispatch(setStudentGenai(result.genai));
@@ -40,7 +57,7 @@ const useStudentClassSettingsRefresh = ({ role, sessionToken, dispatch }) => {
             })
             .catch((err) => {
                 if (token !== tokenRef.current) return;
-                if (err && (err.status === 401 || err.status === 410)) {
+                if (isSessionDeadError(err)) {
                     dispatch(setStudentGenai(null));
                     dispatch(setRubyteeEnabled(false));
                 }

@@ -24,6 +24,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-phase-teacher-google-courses` | 先生: GC コース一覧 |
 | `classroom-phase-teacher-post-assignment` | 先生: 課題配信 |
 | `classroom-phase-student-join` | 生徒: 参加コード入力 |
+| `classroom-seat-restoring` | 生徒: 番号選びの途中で画面が作り直されたとき、参加コードで照会し直すあいだの読みこみ中の形（参加の画面の代わり） |
 | `classroom-phase-student-seat` | 生徒: 席番号選択 |
 | `classroom-phase-student-joined` | 生徒: 参加完了 |
 | `classroom-phase-student-status` | 生徒: ステータス |
@@ -66,14 +67,14 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `classroom-detail-assignment-name` | input[type=text] | 課題名（1 行・blur / Enter で保存） |
-| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470） |
+| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470）。保存期限の切れた課題には出ない（#4194） |
 | `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
 | `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
 | `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
 | `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
 | `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
 | `classroom-detail-two-pane` | div | 課題詳細の「✕ ＋ 課題名」の行より下（左の列と右の列）。［説明］のタブではこの枠 1 本だけがスクロールする（#3434） |
-| `classroom-detail-expires-at` | div | 保存期限（ふだんは灰色。残り 7 日以内は `classroom-retention-banner` を含む） |
+| `classroom-detail-expires-at` | div | 保存期限（ふだんは灰色。残り 7 日以内は `classroom-retention-banner` を含む。`data-expiry="near"`（残り 7 日以内）/ `"expired"`（期限切れ）） |
 | `classroom-detail-project` | button | タブの行の右の［⛶ 映す］（tablist の外）。`classroom-projection` を開く |
 | `classroom-detail-more-menu` | button | タブの行の右端の⋮（tablist の外。一覧は `classroom-detail-more-menu-list`） |
 | `classroom-download-progress` | span | ⋮の左の全作品ダウンロードの進み具合（`n/m`・ダウンロード中のみ） |
@@ -188,7 +189,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-step-band-{step}` | span | 帯の札（`step` = `join` / `seat` / `start` / `make` / `submit`）。`data-state` = `done`（すんだ・薄い緑）/ `now`（いま・青・`aria-current="step"`）/ `todo`（まだ・灰色）。押せない |
 | `classroom-step-band-{step}-state` | span | 札の状態の文字（「（済み）」「（いま）」「（まだ）」）。画面には見えず、読み上げだけに出す |
 | `student-class-assignments` | div | 生徒の課題の一覧（EPIC #2704）。帯の ③ は「課題を選ぶ」 |
-| `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` | div / button / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」 |
+| `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` / `class-assignments-today-date` | div / button / span / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」・帯の授業日（授業日が今日でないときだけ） |
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
 | `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
@@ -197,7 +198,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
 | `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
-| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」 |
+| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」（スマホの画面では［ファイル］→［名前をつけて保存...］） |
 | `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
 | `class-assignment-switch-move` | button | いまの課題の保存期限が切れているときの主ボタン［移る］（［提出しないで移る］［提出してから移る］の代わり） |
 | `classroom-open-class-assignments` | button | 小さなリンク「課題の一覧」。おかえりなさい・参加完了・ストリーム・参加した直後と移った直後の課題パネルの、主ボタンの下の導線の行の左 |
@@ -535,6 +536,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
 | `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |
 | `classroom-board-current-undecided` | p | 授業日が未定の課題しか無いクラスのいまの課題カードの案内（#3470） |
+| `classroom-board-current-unscheduled` | p | 期限内の課題が授業日の読めない課題だけ（期限切れと混ざるときも）のクラスのいまの課題カードの案内。［今日にする］ではなく行の 📌 を押す案内（#4194） |
+| `classroom-board-current-expired` | p | 保存期限の切れた課題しか無いクラスのいまの課題カードの案内（#3918） |
 | `classroom-board-retention-card` | section | ストリームの左の「保存期限」カード。`data-urgent="true"` は 7 日以内に消える課題があるとき（赤） |
 | `classroom-board-retention-card-item-{classroomId}` | button | 7 日以内に消える課題（押すとストリームの行と同じく［授業］でその課題へ） |
 | `classroom-board-retention-card-none` | p | 「7 日以内に消える課題はありません。」（灰色） |
@@ -569,6 +572,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-error` | p | 標準課題を読み込めなかった |
 | `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
 | `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
+| `classroom-board-name-{classroomId}` | span | 課題の行の名前（切れたときは `title` に全文） |
+| `classroom-board-current-mark-{classroomId}` | span | 課題の行の「いまの課題」（📌 が無いとき、生徒の一覧の帯に出るいまの課題の行だけ） |
 | `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
 | `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
 | `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |
@@ -612,7 +617,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
 | `classroom-board-now-legend` / `classroom-board-now-legend-{classroomId}` | ul / li | 凡例（課題名と人数・「— = 開いていない」） |
 | `classroom-board-now-loading` / `classroom-board-now-failed` | p | 読み込み中・読めなかったときの 1 行 |
-| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の小さな赤い印（⚠ +「保存期限: 日付」。保存期限 7 日以内のときだけ。期限が切れた課題は ⚠ +「保存期限切れ」） |
+| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の保存期限の札（保存期限 7 日以内のときだけ）。`data-expiry="near"` は淡い赤の札（⚠ +「保存期限: 日付」・印は `data-icon="warning"`）、`data-expiry="expired"` は期限の切れた灰色の札（砂時計 +「保存期限切れ」・印は `data-icon="hourglass"`）。期限の切れた行の `classroom-board-row-{classroomId}` には `data-expired="true"` が付く（名前と日付を薄くする） |
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
 | `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
@@ -630,10 +635,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-archived-list` | ul | アーカイブ済み課題の行一覧 |
 | `classroom-board-archived-row-{classroomId}` | li | アーカイブ済み課題行（保存期限を表示） |
 | `classroom-board-restore-{classroomId}` | button | アーカイブ済み課題の「元に戻す」 |
-| `classroom-board-expiry-{classroomId}` | div | 開いた中の自動削除の警告（保存期限 7 日以内のときだけ・赤） |
-| `classroom-board-download-{classroomId}` | button | 警告の「全作品ダウンロード」（その課題だけ） |
+| `classroom-board-expiry-{classroomId}` | div | 開いた中の保存期限の 1 行（保存期限 7 日以内のときだけ）。`data-expiry="near"` は赤の自動削除の警告（⚠ +「{日付} に自動で削除されます」）、`data-expiry="expired"` は期限の切れた課題の灰色の 1 行（砂時計 +「保存期限切れ（{日付}）。まもなく自動で削除されます」・印は `data-icon="hourglass"`） |
+| `classroom-board-download-{classroomId}` | button | 開いた中の「全作品ダウンロード」（その課題だけ。期限の切れた課題でも出る） |
 | `classroom-board-download-class` | button (menuitem) | ⋮の「全課題の提出物をダウンロード」（active + アーカイブ済みを 1 つの zip に） |
-| `classroom-retention-banner` | div | 課題詳細の保存期限の赤い警告（残り 7 日以内のときだけ・保存期限の右） |
+| `classroom-retention-banner` | div | 課題詳細の保存期限の赤い警告（残り 7 日以内のときだけ・保存期限の右）。期限が切れた課題では赤にせず、灰色の地と砂時計（`[data-icon="hourglass"]`）の「保存期限切れ（{日付}）。まもなく自動で削除されます。」 |
 | `classroom-retention-banner-download` | button | 警告の中の「全作品ダウンロード」 |
 | `classroom-share-assignment` | button | 課題詳細の「この課題を共有」（みんなの課題フォームを開く） |
 | `shared-form` | form | みんなの課題の共有フォーム |

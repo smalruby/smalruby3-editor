@@ -559,3 +559,47 @@ describe('ClassroomAPI.getGroupPresence (#2989)', () => {
         expect(data).toEqual({ seats: [{ seatNumber: 3, classroomId: 'c1' }] });
     });
 });
+
+describe('ClassroomAPI.uploadToPresignedUrl failures (#4366)', () => {
+    const url = 'https://bucket.s3.ap-northeast-1.amazonaws.com/submissions/x.sb3?X-Amz-Signature=abc';
+
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn();
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    test('a failed response is flagged as an upload error with its status, without an HTTP status', async () => {
+        global.fetch.mockResolvedValue({ ok: false, status: 503 });
+        let thrown;
+        try {
+            await classroomAPI.uploadToPresignedUrl(url, 'data', 'application/octet-stream');
+        } catch (err) {
+            thrown = err;
+        }
+        expect(thrown.isUploadError).toBe(true);
+        expect(thrown.uploadStatus).toBe(503);
+        // `status` would read as the classroom API's answer (401 = session gone, 5xx = server problem).
+        expect(thrown.status).toBeUndefined();
+    });
+
+    test('an unreachable storage is flagged as a network error with the storage host', async () => {
+        global.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+        let thrown;
+        try {
+            await classroomAPI.uploadToPresignedUrl(url, 'data', 'application/octet-stream');
+        } catch (err) {
+            thrown = err;
+        }
+        expect(thrown.isUploadError).toBe(true);
+        expect(thrown.isNetworkError).toBe(true);
+        expect(thrown.endpointHost).toBe('bucket.s3.ap-northeast-1.amazonaws.com');
+    });
+
+    test('a successful upload resolves', async () => {
+        global.fetch.mockResolvedValue({ ok: true, status: 200 });
+        await expect(classroomAPI.uploadToPresignedUrl(url, 'data', 'image/png')).resolves.toBeUndefined();
+    });
+});

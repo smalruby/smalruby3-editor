@@ -11,6 +11,7 @@ import classroomAPI from '../lib/classroom-api.js';
 import { CLASSROOM_STUDENT_EVENTS, secondsSince } from '../lib/classroom-student-analytics.js';
 import { activeNow } from '../lib/lessons/lesson-analytics.js';
 import { getProjectThumbnail } from '../lib/store-project-thumbnail.js';
+import { isMobileGuiNow } from '../lib/use-is-mobile-gui.js';
 import {
     clearClassroomSession,
     clearSubmissionThumbnail,
@@ -18,7 +19,7 @@ import {
     setStudentSubmitting,
     setSubmissionStatus,
 } from '../reducers/classroom.js';
-import translateError from './classroom-error-utils.js';
+import { logSessionCleared, translateStudentError } from './classroom-error-utils.js';
 
 // Server-side limit of each screenshotLabels entry (#1239).
 const MAX_SCREENSHOT_LABEL_LENGTH = 100;
@@ -264,10 +265,11 @@ const useStudentSubmit = ({
             setSubmitProgress(null);
             trackResult(err.status === 401 ? 'expired' : 'error');
             if (err.status === 401) {
+                logSessionCleared('the submit answered', err);
                 dispatch(clearClassroomSession());
-                showSessionExpiredError(translateError(intl, err, 'session'));
+                showSessionExpiredError(translateStudentError(intl, err, 'session'));
             } else {
-                showError(translateError(intl, err, 'submit'));
+                showError(translateStudentError(intl, err, 'submit', { narrowScreen: isMobileGuiNow() }));
             }
         } finally {
             setIsLoading(false);

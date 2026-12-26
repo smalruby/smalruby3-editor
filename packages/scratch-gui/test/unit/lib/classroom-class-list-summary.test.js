@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import {
     currentAssignmentFor,
+    currentEmptyReason,
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
@@ -144,6 +145,24 @@ describe('currentAssignmentFor (the stream card, #1960)', () => {
         expect(currentAssignmentFor([], NOW)).toBeNull();
     });
 
+    test('the same day goes by the session number first, then by name (#3920)', () => {
+        const numberOf = { b3: 3, a5: 5 };
+        // 名前順なら a5 が先だが、第何時の小さい b3 を選ぶ。
+        const current = currentAssignmentFor([c('a5', 0), c('b3', 0)], NOW, { numberOf });
+        expect(current.classroom.classroomId).toBe('b3');
+        expect(current.isToday).toBe(true);
+        // 第何時が分からない課題は、番号のある課題の後ろ。分からないもの同士は名前順。
+        expect(
+            currentAssignmentFor([c('a', 0), c('z4', 0)], NOW, { numberOf: { z4: 4 } }).classroom.classroomId,
+        ).toBe('z4');
+        expect(currentAssignmentFor([c('y', 0), c('x', 0)], NOW, { numberOf: {} }).classroom.classroomId).toBe('x');
+        // 日数の差のほうが先に効く（第何時は同じ日のときだけの決め手）。
+        expect(
+            currentAssignmentFor([c('near9', 1), c('far1', 3)], NOW, { numberOf: { near9: 9, far1: 1 } }).classroom
+                .classroomId,
+        ).toBe('near9');
+    });
+
     test('counts the day in Japan time: a morning lesson stored as UTC is still today', () => {
         // Stored as local midnight (the date input) → the day before in UTC.
         const midnight = new Date(2026, 10, 15, 0, 0, 0).toISOString();
@@ -194,6 +213,12 @@ describe('lesson dates left undecided (#3470)', () => {
         ).toBe(2);
         expect(undecidedLessonCountFor(null, 'g1')).toBe(0);
     });
+
+    test('does not count an undecided assignment whose keeping time is over (#4139)', () => {
+        const list = [undecided('a', { expiresAt: at(-1) }), undecided('b', { expiresAt: at(30) }), undecided('c')];
+        expect(undecidedLessonCountFor(list, 'g1', NOW)).toBe(2);
+        expect(undecidedLessonCountFor([undecided('a', { expiresAt: at(-1) })], 'g1', NOW)).toBe(0);
+    });
 });
 
 describe('isAssignmentExpired (#3875)', () => {
@@ -236,5 +261,63 @@ describe('currentAssignmentFor skips expired assignments (#3875)', () => {
 
     test('returns null when every assignment has expired', () => {
         expect(currentAssignmentFor([c('cat', 0, { expiresAt: at(-1) })], NOW)).toBeNull();
+    });
+});
+
+describe('currentEmptyReason (#3918)', () => {
+    const a = (id, over = {}) => ({ classroomId: id, groupId: 'g1', assignmentName: id, sortDate: at(0), ...over });
+
+    test('no assignments at all is "none"', () => {
+        expect(currentEmptyReason([], NOW)).toBe('none');
+        expect(currentEmptyReason(null, NOW)).toBe('none');
+        expect(currentEmptyReason([a('x', { status: 'archived', expiresAt: at(-1) })], NOW)).toBe('none');
+    });
+
+    test('only expired assignments is "expired", not "none"', () => {
+        expect(currentEmptyReason([a('x', { expiresAt: at(-1) }), a('y', { expiresAt: at(-5) })], NOW)).toBe(
+            'expired',
+        );
+        // An undecided one whose keeping time is over is still expired.
+        expect(currentEmptyReason([a('u', { lessonDateUndecided: true, expiresAt: at(-1) })], NOW)).toBe('expired');
+    });
+
+    test('an undecided assignment still kept wins over the expired ones', () => {
+        expect(
+            currentEmptyReason(
+                [a('x', { expiresAt: at(-1) }), a('u', { lessonDateUndecided: true, expiresAt: at(30) })],
+                NOW,
+            ),
+        ).toBe('undecided');
+        expect(currentEmptyReason([a('u', { lessonDateUndecided: true })], NOW)).toBe('undecided');
+    });
+
+    // 日付の読めない課題には［今日にする］が無いので、未定（undecided）と分ける（#4194）。
+    test('an assignment still kept without a readable date is "unscheduled", not "none" (#4139・#4194)', () => {
+        const noDate = (id, over = {}) => ({ classroomId: id, groupId: 'g1', assignmentName: id, ...over });
+        expect(currentEmptyReason([noDate('n')], NOW)).toBe('unscheduled');
+        expect(currentEmptyReason([noDate('n', { expiresAt: at(30) })], NOW)).toBe('unscheduled');
+        expect(currentEmptyReason([noDate('n', { sortDate: 'not a date' })], NOW)).toBe('unscheduled');
+    });
+
+    test('an unreadable assignment mixed with expired ones is "unscheduled", not "expired" (#4139・#4194)', () => {
+        const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(30) };
+        expect(currentEmptyReason([a('x', { expiresAt: at(-1) }), noDate], NOW)).toBe('unscheduled');
+    });
+
+    test('an undecided assignment still kept wins over an unreadable one (#4194)', () => {
+        const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(30) };
+        expect(currentEmptyReason([noDate, a('u', { lessonDateUndecided: true })], NOW)).toBe('undecided');
+        expect(
+            currentEmptyReason([a('x', { expiresAt: at(-1) }), noDate, a('u', { lessonDateUndecided: true })], NOW),
+        ).toBe('undecided');
+        // An expired undecided one does not count: only the unreadable one is left.
+        expect(currentEmptyReason([noDate, a('u', { lessonDateUndecided: true, expiresAt: at(-1) })], NOW)).toBe(
+            'unscheduled',
+        );
+    });
+
+    test('an expired assignment without a readable date is still "expired" (#4139)', () => {
+        const noDate = { classroomId: 'n', groupId: 'g1', assignmentName: 'n', expiresAt: at(-1) };
+        expect(currentEmptyReason([noDate], NOW)).toBe('expired');
     });
 });

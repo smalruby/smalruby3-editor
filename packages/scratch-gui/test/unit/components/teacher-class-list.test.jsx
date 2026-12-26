@@ -191,6 +191,13 @@ describe('TeacherClassList', () => {
         );
     });
 
+    test('a class with one student says "1 student" in English (#4363)', () => {
+        renderList({ groups: [group({ studentCount: 1 })] });
+        const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
+        expect(summary).toHaveTextContent('1 student');
+        expect(summary).not.toHaveTextContent('1 students');
+    });
+
     test('leaves the generative AI out of the summary when it is not used', () => {
         renderList({ groups: [group({ studentCount: 8, genai: { enabled: false } })] });
         const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
@@ -779,6 +786,12 @@ describe('TeacherClassList — while loading (#3572)', () => {
         expect(byTestId('classroom-class-next-g1')).toHaveTextContent('No assignments yet');
         expect(byTestId('classroom-class-list-assignments-loading')).toBeNull();
         expect(byTestId('classroom-class-card-g1').querySelector('[aria-busy="true"]')).toBeNull();
+    });
+
+    test('a class with one assignment says "1 assignment" in English (#4363)', () => {
+        renderList({ classrooms: [{ classroomId: 'c1', groupId: 'g1' }], classroomsLoaded: true });
+        expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('1 assignment');
+        expect(byTestId('classroom-class-summary-g1')).not.toHaveTextContent('1 assignments');
     });
 
     test('a class with assignments shows their count once they arrived', () => {

@@ -16,7 +16,7 @@ const messages = defineMessages({
     detail: {
         id: 'gui.lessons.readiness.offerDetail',
         defaultMessage:
-            'It checks what this course uses with {count} questions. If you miss one, it recommends a challenge.',
+            'It checks what this course uses with {count, plural, one {# question} other {# questions}}. If you miss one, it recommends a challenge.',
         description: 'Second line of the readiness check offer. {count} is the number of questions',
     },
     yes: {

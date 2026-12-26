@@ -39,6 +39,11 @@ import reducer, {
     openTeacherModal,
     closeTeacherModal,
     teacherLoggedOut,
+    setStudentJoinCodeDraft,
+    setStudentSeatDraft,
+    openWelcomeBackAutomatically,
+    settleWelcomeBack,
+    clearWelcomeBackPrecheck,
 } from '../../../src/reducers/classroom';
 
 const STORAGE_KEY = 'smalruby:classroom';
@@ -878,6 +883,117 @@ describe('classroom reducer', () => {
         test('クラスから出るとしまう', () => {
             const state = reducer(classroomInitialState, setSubmitReminderVisible(true));
             expect(reducer(state, clearClassroomSession()).submitReminderVisible).toBe(false);
+        });
+    });
+
+    describe('drafts of the student join screen (#4144)', () => {
+        const withDrafts = () =>
+            reducer(
+                reducer(
+                    reducer(undefined, setStudentJoinCodeDraft('abc123')),
+                    setStudentSeatDraft({ joinCode: 'abc123', selectedSeat: 5 }),
+                ),
+                openClassroomModal(),
+            );
+
+        test('start empty', () => {
+            const state = reducer(undefined, { type: 'unknown' });
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are kept', () => {
+            const state = withDrafts();
+            expect(state.studentJoinCodeDraft).toBe('abc123');
+            expect(state.studentSeatDraft).toEqual({ joinCode: 'abc123', selectedSeat: 5 });
+        });
+
+        test('are forgotten when the modal closes', () => {
+            const state = reducer(withDrafts(), closeClassroomModal());
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are forgotten when the student joins', () => {
+            const state = reducer(
+                withDrafts(),
+                setClassroomSession({ role: 'student', classroomId: 'c1', sessionToken: 'tok', seatNumber: 5 }),
+            );
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are not saved to localStorage', () => {
+            reducer(
+                withDrafts(),
+                setClassroomSession({ role: 'student', classroomId: 'c1', sessionToken: 'tok', seatNumber: 5 }),
+            );
+            expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('Draft');
+        });
+    });
+
+    // 読み直したあと「おかえりなさい」を自動で出す（#4531）。ページを開いたあと 1 回だけ。
+    describe('welcome back opened automatically (#4531)', () => {
+        const precheck = { sessionToken: 'tok', session: { valid: true } };
+        const pending = { ...classroomInitialState, role: 'student', sessionToken: 'tok', welcomeBackPending: true };
+
+        test('is pending only when the page opened with a held session', () => {
+            expect(classroomInitialState.welcomeBackPending).toBe(false);
+            window.localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({ role: 'student', sessionToken: 'tok', classroomId: 'c1' }),
+            );
+            jest.isolateModules(() => {
+                const fresh = jest.requireActual('../../../src/reducers/classroom');
+                expect(fresh.classroomInitialState.welcomeBackPending).toBe(true);
+            });
+        });
+
+        test('opens the modal with the answers of the checks, marked as opened automatically', () => {
+            expect(reducer(pending, openWelcomeBackAutomatically(precheck))).toMatchObject({
+                modalVisible: true,
+                modalOpenedAutomatically: true,
+                welcomeBackPending: false,
+                welcomeBackPrecheck: precheck,
+            });
+        });
+
+        test('closing forgets both, and opening from the menu is not automatic', () => {
+            const closed = reducer(reducer(pending, openWelcomeBackAutomatically(precheck)), closeClassroomModal());
+            expect(closed).toMatchObject({ modalOpenedAutomatically: false, welcomeBackPrecheck: null });
+            expect(reducer(closed, openClassroomModal()).modalOpenedAutomatically).toBe(false);
+        });
+
+        test.each([
+            ['opening the modal', openClassroomModal()],
+            ['asking to submit', requestStudentSubmit('menu_bar')],
+            ['leaving the class', clearClassroomSession()],
+            ['deciding not to open', settleWelcomeBack()],
+        ])('%s ends the wait', (_label, action) => {
+            expect(reducer(pending, action).welcomeBackPending).toBe(false);
+        });
+
+        test('the answers are used once', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            expect(reducer(opened, clearWelcomeBackPrecheck())).toMatchObject({
+                modalVisible: true,
+                modalOpenedAutomatically: true,
+                welcomeBackPrecheck: null,
+            });
+        });
+
+        test('the answers are never persisted', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            reducer(opened, setSubmissionStatus('submitted', '2026-12-23T01:00:00Z'));
+            expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('welcomeBackPrecheck');
+        });
+
+        test('the marks of this page are never persisted', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            reducer(opened, setSubmissionStatus('submitted', '2026-12-23T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(stored).not.toHaveProperty('welcomeBackPending');
+            expect(stored).not.toHaveProperty('modalOpenedAutomatically');
         });
     });
 });

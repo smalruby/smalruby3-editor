@@ -93,7 +93,7 @@ const StuduinoUnusableBlocks = ({ normalModeMarks, settings, studuinoMode, vm, o
             >
                 <StuduinoWarningIcon />
                 <FormattedMessage
-                    defaultMessage="{count} blocks can not be used in the Studuino mode"
+                    defaultMessage="{count, plural, one {# block} other {# blocks}} can not be used in the Studuino mode"
                     description="Banner that shows how many blocks can not be used in the Studuino mode"
                     id="gui.studuinoMode.unusableBlocks"
                     values={{ count: blocks.length }}

@@ -13,6 +13,14 @@
     background-color: white;
 }
 
+/* エディタの外に置いたクラス管理が落ちたとき（#3878）、再読み込みの画面でページ全体をおおう。
+   <GUI> の中で落ちたときに <GUI> の代わりに出る画面と同じ見た目にする。 */
+.above-gui-crash {
+    position: fixed;
+    inset: 0;
+    z-index: $z-index-classroom-crash;
+}
+
 /* The shared Modal's header ("戻る" on the left, title in the middle) is replaced by
    .header below, so the upstream Modal is not changed (#1956 Q2). */
 .modal-header-hidden {

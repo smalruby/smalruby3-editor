@@ -1,4 +1,8 @@
-import { buildAssignmentSections, buildSidebarSections } from '../../../src/lib/classroom-group-utils';
+import {
+    buildAssignmentSections,
+    buildSidebarSections,
+    compareLessonOrder,
+} from '../../../src/lib/classroom-group-utils';
 
 describe('buildSidebarSections', () => {
     const groups = [
@@ -59,6 +63,47 @@ describe('buildSidebarSections', () => {
     });
 });
 
+describe('compareLessonOrder (#4140)', () => {
+    const key = (over) => ({ date: '2026-12-10', number: Infinity, name: '', made: 0, id: '', ...over });
+    const sorted = (kind, list) =>
+        list
+            .slice()
+            .sort((a, b) => compareLessonOrder(kind, a, b))
+            .map((k) => k.id);
+
+    test('upcoming: date, session number, name, then the id, all ascending', () => {
+        const list = [
+            key({ id: 'z', name: 'あ', date: '2026-12-11' }),
+            key({ id: 'b', name: 'い', made: 1 }),
+            key({ id: 'a', name: 'い', made: 1 }),
+            key({ id: 'c', name: 'う', number: 1 }),
+            key({ id: 'd', name: 'あ', made: 9 }),
+        ];
+        expect(sorted('upcoming', list)).toEqual(['c', 'd', 'a', 'b', 'z']);
+    });
+
+    test('past: the same keys, all the other way', () => {
+        const list = [
+            key({ id: 'z', name: 'あ', date: '2026-12-11' }),
+            key({ id: 'b', name: 'い', made: 1 }),
+            key({ id: 'a', name: 'い', made: 1 }),
+            key({ id: 'c', name: 'う', number: 1 }),
+            key({ id: 'd', name: 'あ', made: 9 }),
+        ];
+        expect(sorted('past', list)).toEqual(['z', 'b', 'a', 'd', 'c']);
+    });
+
+    test('undecided: session number, the time made, then the id (not the name)', () => {
+        const list = [
+            key({ id: 'b', name: 'あ', made: 2 }),
+            key({ id: 'y', name: 'い', made: 1 }),
+            key({ id: 'x', name: 'う', made: 1 }),
+            key({ id: 'n', name: 'え', number: 3, made: 5 }),
+        ];
+        expect(sorted('undecided', list)).toEqual(['n', 'x', 'y', 'b']);
+    });
+});
+
 describe('buildAssignmentSections', () => {
     const local = (y, m, d, s = 0) => new Date(y, m - 1, d, 9, 0, s).toISOString();
     // 今日 = 2026-12-14（利用者の時間帯）。
@@ -96,6 +141,68 @@ describe('buildAssignmentSections', () => {
         );
         expect(ids(sections[0].current)).toEqual(['d21', 'd14', 'd7']);
         expect(sections[0].later).toEqual([]);
+    });
+
+    describe('no 📌 and no lesson today: the current assignment comes first like the student band (#4364)', () => {
+        // 生徒の一覧は、いまの課題（いちばん近い授業日の課題）を帯（いちばん上）に出す。先生の［授業］も
+        // いまの課題をいちばん上に置き、同じ日のほかの課題の上下を生徒の一覧とそろえる。
+        const numberOf = { s1: 1, s2: 2, s3: 3 };
+
+        test('a past day: the current one (the smallest session) first, the rest of the day newest first', () => {
+            const sections = buildAssignmentSections(
+                [
+                    { classroomId: 's1', sortDate: local(2026, 12, 10) },
+                    { classroomId: 's2', sortDate: local(2026, 12, 10) },
+                    { classroomId: 's3', sortDate: local(2026, 12, 10) },
+                    { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                    { classroomId: 'd21', sortDate: local(2026, 12, 21) },
+                ],
+                [],
+                { now, numberOf, currentId: 's1' },
+            );
+            expect(ids(sections[0].current)).toEqual(['s1', 's3', 's2', 'd7']);
+            expect(ids(sections[0].later)).toEqual(['d21']);
+        });
+
+        test('a later day: the current one goes up from「これからの課題」, the rest of the day stays there', () => {
+            const sections = buildAssignmentSections(
+                [
+                    { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                    { classroomId: 's2', sortDate: local(2026, 12, 15) },
+                    { classroomId: 's1', sortDate: local(2026, 12, 15) },
+                ],
+                [],
+                { now, numberOf, currentId: 's1' },
+            );
+            expect(ids(sections[0].current)).toEqual(['s1', 'd7']);
+            expect(ids(sections[0].later)).toEqual(['s2']);
+        });
+
+        test('a lesson today keeps the order of today (the current one is already first)', () => {
+            const sections = buildAssignmentSections(
+                [
+                    { classroomId: 's2', sortDate: local(2026, 12, 14) },
+                    { classroomId: 's1', sortDate: local(2026, 12, 14) },
+                    { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                ],
+                [],
+                { now, numberOf, currentId: 's1' },
+            );
+            expect(ids(sections[0].current)).toEqual(['s1', 's2', 'd7']);
+        });
+
+        test('📌 wins over the current one', () => {
+            const sections = buildAssignmentSections(
+                [
+                    { classroomId: 's1', sortDate: local(2026, 12, 10) },
+                    { classroomId: 's2', sortDate: local(2026, 12, 10) },
+                    { classroomId: 'd7', sortDate: local(2026, 12, 7) },
+                ],
+                [],
+                { now, numberOf, todayId: 'd7', currentId: 's1' },
+            );
+            expect(ids(sections[0].current)).toEqual(['d7', 's2', 's1']);
+        });
     });
 
     test('an expired assignment of today is not in the today group (#3875)', () => {

@@ -14,6 +14,12 @@ jest.mock('../../../src/components/mobile-gui/mobile-gui.jsx', () => {
     return MockMobileGui;
 });
 
+// Class management above <GUI> (#3878) needs redux; its own test is responsive-gui-teacher-modal.test.jsx.
+jest.mock('../../../src/containers/classroom-teacher-modal-host.jsx', () => {
+    const MockAboveGui = ({ children }) => children; // eslint-disable-line react/prop-types
+    return { __esModule: true, default: () => null, ClassroomTeacherModalAboveGui: MockAboveGui };
+});
+
 // Mock the matchMedia hook so we control narrow-screen state without resetting modules.
 const mockUseIsNarrowScreen = jest.fn();
 jest.mock('../../../src/lib/use-is-narrow-screen.js', () => ({

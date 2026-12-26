@@ -495,7 +495,7 @@ erDiagram
 | 場所（関数） | 読む属性 | 何に使うか |
 |---|---|---|
 | `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
-| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決める |
+| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない |
 | `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked`・`movedAt` | 先生の［いまの様子］。`movedAt` のある行を除き、席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
 | `handleLookupClassroom` | `memberId`（`kicked` を除く） | 参加の画面の使用中の席 |
 | `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |
@@ -512,7 +512,7 @@ erDiagram
 **課題を移ったあとも、移る前の行とトークンは生きて残る**（一覧から移ったときも、参加コードの URL で同じクラスの別の課題に入ったときも）。同じ `classSeatId` で戻ってきたときに行を使い直すため。
 そのため、移る前の課題のトークンを持つ画面（別のブラウザ・開いたままのタブ）が verify-session を呼ぶと、
 `touchMembershipActivity` が移る前の行の `lastActiveAt` を新しくする。presence は `movedAt` のある行を数えないので、移る前の課題に戻って見えない。
-メンバー一覧は `movedAt` を返すだけで、着席に数えないのは GUI の受け持ち（GUI が `movedAt` を見るまでは、移る前の課題で最長 1 時間「着席中」に見える）。
+メンバー一覧は `movedAt` を返すだけで、着席に数えないのは GUI の受け持ち（`isMemberSeated` が `movedAt` のある行を「着席中」に数えない）。
 移る前の行に何かを足す・変えるときは、**presence とメンバー一覧の 2 つの経路**の両方を見る（片方だけを直すと、もう片方に古い状態が残る）。
 
 **verify-session が呼ばれるとき**: 生徒がページを開いたとき・クラスの画面（モーダル）を開いたとき・提出するとき。定期的には呼ばない。
@@ -794,7 +794,7 @@ erDiagram
 - **クラス単位の列挙は必ず `groupId` 起点**（トピック追従・人数の波及・前回コメント再掲・同名課題のオートナンバリング）。クラスのオーナーの `teacherSub` で引くと、共同管理者が作った課題を取りこぼす。例外は **クラスに属さない（v1 の）課題**を扱う `POST /classroom-groups/migrate` で、そこは引く手がかりが呼び出し元の `teacherSub` しか無い
 - **トピック**（`PATCH /classroom-groups/{groupId}/topics`、body `{action: add|remove|rename, name, to?}`）: クラスの `topics` 配列を管理。**rename / remove はクラス内の課題の `topic` へ一括追従**（rename は付け替え、remove は解除）。追従は `groupId` で課題を引くので、共同管理者が作った課題（`teacherSub` がクラスのオーナーと異なる）も取り残さない。課題の作成・更新で新しいトピック名を使うとクラスの一覧へ自動追加される
 - **AI 評価の日次上限**: 先生ごとに `EVAL_DAILY_LIMIT`（既定 200 呼び出し/日。35 人のクラスの全員の採点 1 回 ≈ 4 呼び出しなので、クラスが 4〜6 つの先生が採点・コメント・基準づくりを何度かやり直しても足りる）を DynamoDB のアトミックカウンタ（`Classrooms` テーブルの予約キー `eval-quota#<teacherSub>#<日付>`、TTL 2 日）で永続的に強制。インスタンス内メモリの時間窓（`EVAL_RATE_LIMIT_*`）は高速な一次ゲートとして併用
-- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面（先生の［授業］）はトピックごとに、生徒の課題の一覧と同じ並び（今日 → 授業日が今日より前の課題の新しい順 →「これからの課題」）で表示する（[ui-ux.md](ui-ux.md) の［授業］）。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
+- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面（先生の［授業］）はトピックごとに、生徒の課題の一覧と同じ並び（今日 → 授業日が今日より前の課題の新しい順 →「これからの課題」）で表示する（📌 が無いときは、生徒の一覧の帯に出るいまの課題をいちばん上に置き、「いまの課題」の札を付ける。[ui-ux.md](ui-ux.md) の［授業］）。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
 
 #### クラスの課題を選ぶ（設計・EPIC #2704）
 
@@ -855,7 +855,7 @@ erDiagram
   4. どれも無い → `todo`
 - 列挙はほかのクラス単位の処理と同じく `groupId` 起点で、`queryAll` で最後のページまで辿る。
 - 移る前の課題の行とトークンは残る（同じ `classSeatId` で戻れるように）。そのため、前の課題のトークンを持つ別のブラウザの画面が verify-session を呼ぶと、前の行の `lastActiveAt` が新しくなる。これで［いまの様子］が前の課題に戻らないよう、移るときに前の行へ `movedAt` を書き、`presence` はその行を数えない。verify-session（`lastActiveAt` の更新）は `movedAt` を消さない。印は、その課題へ戻る移動・参加し直し（どちらも行をまるごと書き直す）と、席を立つ（行を消す）で消える。前のデプロイの行には印が無く、これまでと同じに動く。移ったあとも生徒が別のブラウザで前の課題を本当に使い続けると、先生の画面では移った先にいるように見える（いちばん新しい「移る」の操作を正とする）。
-- 移ったあとも、移る前の課題の行の `lastActiveAt` は残るので、その課題のメンバータブ・状況のパネルでは最長 1 時間「着席中」のままになる（着席の判定は目安で正確さは求めない前提のまま）。前の行には `movedAt` が付くので、`members` の応答でその行を見分けられる（GUI はそれを着席に数えない）。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題）で見る。
+- 移ると、移る前の課題の自分の行に「移った」印 `movedAt` が付く（行とトークンは残す）。members の API はこの値を返し、先生の画面の着席の判定（`isMemberSeated`）は `movedAt` のある行を「着席中」に数えない。そのため、移る前の課題のメンバータブ・状況のパネルでは、移ったすぐあとから「未着席」になる。移って戻る・参加し直すと行が書き直されて印は消える。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題。`movedAt` のある行は数えない）で見る。
 - `switch` の席の取り合いは、`join` と同じ条件付き書きこみ（`attribute_not_exists(memberId) OR kicked = :true OR classSeatId = :csid`）で行う。
 - 課題ごとの座席数・kick・退室依頼・提出のデータの形は変えない。退室依頼の記録（`ClassroomKickRequests`）の形も変えない。移る先への依頼は上の `switch/kick-request` で作る（参加コードを生徒に渡さないため）。
 

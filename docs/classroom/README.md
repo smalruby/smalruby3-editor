@@ -63,7 +63,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 - 先生がメンバーを Remove すると、対象の生徒は次にクラスモーダルを開いたタイミングで「先生によって課題から退室させられました」と通知され、自動で出席番号選択画面に戻ります。同じ課題の席を即座に選び直して再参加できます。
 - 生徒は seat 選択画面で「使用中」の席をタップして、先生に退室を依頼できます。先生は課題詳細の座席バッジ + メンバー詳細パネルで「承認 (kick)」「却下」を選べます。
 - 生徒の課題への参加状態は localStorage に永続化されており、ブラウザ再起動・新タブ・classcode URL の再オープンでも保持されます (旧仕様: sessionStorage)。
-- 異なる classcode URL を開くと、古い席はサーバー側でも自動で leave されます。
+- 異なる classcode URL を開くと、古い席はサーバー側でも自動で leave されます。ただし URL の参加コードを照会できなかった（通信の失敗・サーバーのエラー）ときは、席を空けずにいまの課題のおかえりなさいに戻り、エラーを出します。
 
 ## 「にほんご」（ひらがな）の設定のときの言語
 
@@ -78,7 +78,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 | 標準課題の課題のページの見出し | `ja`（中身の題・めあてが漢字の文なので、そろえる） |
 | 先生の画面の「生徒に見える内容（プレビュー）」のゴールの欄（レッスンの課題・標準課題） | エディタの言語のまま（`ja-Hira` ならひらがな。生徒の画面のゴールと同じ文）。プレビューの先生向けの注記（「参加したとき: …」など）は `ja`（漢字） |
 
-- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
+- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む。`<GUI>` の外の置き場 `ClassroomTeacherModalAboveGui` は、自分の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
 - 包んだ中では `intl.locale` が `ja` になるので、生徒が読む文の言語（レッスンの説明）は `intl.locale` ではなく、エディタの本来の言語（Redux の `locales.locale`）で決める（`useTeacherAssignment` の `editorLocale`）。
 - 包んだ中の「生徒に見える部分」（プレビューのゴールの欄）は、`ClassroomStudentIntl`（`src/components/classroom-modal/classroom-student-intl.jsx`）で包みなおす。`ClassroomTeacherIntl` が包むときにエディタの本来の言語と文言を `EditorIntlContext` で渡し、`ClassroomStudentIntl` はその言語の `IntlProvider` で包む（包みなおしていないとき・ほかの言語ではそのまま出す）。
 - ⚙ 設定のメニューの「クラス管理...」（`gui.menuBar.classroomManagement`）は、生徒の画面と同じメニューにあるが、押すと先生のログインに入る先生の画面の入り口なので、右端の先生のメニューの「クラス管理」とそろえて漢字で出す。upstream のファイル `settings-menu.jsx` を変えずに済むよう、包まずに `ja-Hira.js` の訳を `ja.js` と同じ「クラス管理...」にしている。モバイルのドロワーの設定の「クラス管理...」（`src/components/mobile-drawer/mobile-drawer.jsx`）も同じキーを使うので、同じく漢字になる。ほかの `gui.menuBar.classroom*`（生徒の「クラス」など）は生徒の画面なので、ひらがなのまま（この項目だけが例外）。

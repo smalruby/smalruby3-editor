@@ -125,6 +125,12 @@ const useStandardSource = (standardSource, { baseUrl, fetchFn } = {}) => {
 export default useStandardSource;
 
 /**
+ * 目録（index.json）を 1 回読む（フックを使えない所で使う。useStandardIndex と同じ覚えを使う）。
+ * @returns {Promise<?object>} index.json（読めなければ null）
+ */
+export const loadStandardIndex = () => loadIndex(defaultStandardBaseUrl(), (url) => fetch(url));
+
+/**
  * 目録（index.json）を読む。課題の一覧が「📘 第 N 時」の札を付けるのに使う（standardMarkNumbers）。
  * @param {boolean} enabled - 読むか（標準課題から作った課題があるときだけ読む）
  * @param {object} [options] - options

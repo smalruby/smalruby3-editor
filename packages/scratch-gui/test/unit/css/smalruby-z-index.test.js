@@ -96,9 +96,15 @@ describe('smalruby-z-index.css', () => {
             'mobile-react-modal-overlay',
             'mobile-modal-overlay',
             'mobile-alerts',
+            'mobile-toast',
             'google-picker-backdrop',
             'google-picker',
         ]);
+    });
+
+    test('the crash page of class management above the editor covers the editor on a PC and a phone (#3878)', () => {
+        expect(z('classroom-crash')).toBeGreaterThan(z('stage-wrapper-overlay'));
+        expect(z('classroom-crash')).toBeGreaterThan(z('mobile-drawer'));
     });
 
     test('the orientation gate is on the layer of the modal overlay', () => {
@@ -144,13 +150,6 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
         });
     });
 
-    test('the alerts are above the modal overlay on a phone (#3120)', () => {
-        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='gui_alerts-container']")).toEqual({
-            value: z('mobile-alerts'),
-            important: true,
-        });
-    });
-
     test('the Picker and its background use the Picker layers on a phone', () => {
         expect(zIndexOf(root, 'body.smalruby-mobile-mode .picker-dialog-bg')).toEqual({
             value: z('google-picker-backdrop'),
@@ -158,6 +157,17 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
         });
         expect(zIndexOf(root, 'body.smalruby-mobile-mode .picker-dialog)')).toEqual({
             value: z('google-picker'),
+            important: true,
+        });
+    });
+
+    test('the alerts and the toasts are above the modal overlay on a phone (#3120, #4143)', () => {
+        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='gui_alerts-container']")).toEqual({
+            value: z('mobile-alerts'),
+            important: true,
+        });
+        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='classroom-toast_region']")).toEqual({
+            value: z('mobile-toast'),
             important: true,
         });
     });

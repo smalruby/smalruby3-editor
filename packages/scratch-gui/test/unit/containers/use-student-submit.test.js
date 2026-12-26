@@ -23,6 +23,11 @@ jest.mock('../../../src/lib/blocks-screenshot.js', () => ({
     renderBlocksToCanvas: (...args) => mockRender(...args),
 }));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: jest.fn() } }));
+const mockLogWarn = jest.fn();
+jest.mock('../../../src/lib/log.js', () => ({
+    __esModule: true,
+    default: { warn: (...args) => mockLogWarn(...args) },
+}));
 
 const target = (id, name) => ({
     id,
@@ -305,6 +310,24 @@ describe('useStudentSubmit — GA の submit_result (#1831)', () => {
         expect(track).toHaveBeenCalledWith('submit_result', expect.objectContaining({ result: 'error' }));
     });
 
+    // セッションを消すときは、理由をコンソールに残す (#3907)。
+    test('401 なら expired で、セッションを消し、理由をコンソールに残す', async () => {
+        mockCreateSubmission.mockRejectedValue({ status: 401, body: {} });
+        mockLogWarn.mockClear();
+        const track = jest.fn();
+        const hook = setup([target('t0', 'ねこ')], { track });
+        act(() => hook.result.current.handleStartSubmit());
+        await confirm(hook);
+        expect(track).toHaveBeenCalledWith('submit_result', expect.objectContaining({ result: 'expired' }));
+        expect(hookDeps.dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'scratch-gui/classroom/CLEAR_SESSION' }),
+        );
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
+    });
+
     test('「やめる」は cancel', () => {
         const track = jest.fn();
         const hook = setup([target('t0', 'ねこ')], { track });
@@ -421,6 +444,59 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         expect(submittedActions()).toEqual([]);
         expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
         expect(hookDeps.showError).toHaveBeenCalled();
+    });
+
+    test('S3 のアップロードの失敗では英語の文を出さず、提出の失敗の訳の文を出す (#4366)', async () => {
+        mockUpload.mockRejectedValueOnce(
+            Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 }),
+        );
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(hookDeps.showError).toHaveBeenCalledTimes(1);
+        const [message] = hookDeps.showError.mock.calls[0];
+        expect(message).not.toContain('Upload failed');
+        expect(message).toContain('[File] → [Save to your computer]');
+        expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
+    });
+
+    describe('どちらの画面のメニューで案内するかは、表示モードの設定にも従う (#4630)', () => {
+        const originalMatchMedia = window.matchMedia;
+        const narrow = (matches) => {
+            window.matchMedia = jest.fn().mockImplementation((query) => ({ matches, media: query }));
+        };
+        const uploadFails = () =>
+            mockUpload.mockRejectedValueOnce(
+                Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 }),
+            );
+        const message = async () => {
+            const hook = setup([target('t0', 'ねこ')]);
+            await submit(hook);
+            return hookDeps.showError.mock.calls[0][0];
+        };
+        afterEach(() => {
+            window.localStorage.clear();
+            window.matchMedia = originalMatchMedia;
+        });
+
+        test('自動: 狭い画面ならスマホの画面のメニュー', async () => {
+            narrow(true);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save As...]');
+        });
+
+        test('PC モードに固定: 狭い画面でも PC の画面のメニュー', async () => {
+            window.localStorage.setItem('smalruby:displayMode', 'desktop');
+            narrow(true);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save to your computer]');
+        });
+
+        test('スマホモードに固定: 広い画面でもスマホの画面のメニュー', async () => {
+            window.localStorage.setItem('smalruby:displayMode', 'mobile');
+            narrow(false);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save As...]');
+        });
     });
 
     test('確定に失敗したらエラーにし、「提出済み」にしない', async () => {

@@ -685,10 +685,11 @@ export const en = {
     [`${C}koshien-ruby-l3-join.step3`]:
         'koshien.player_x is a number. + cannot join a number and text, so make it text with to_s first. (koshien.player_x + 1).to_s adds, then makes text.',
     [`${C}koshien-ruby-l3-join.step4`]:
-        '"#{x}:#{y}" puts the values in #{ } into the text (interpolation): no to_s or + needed. Repeat 5 times with 5.times do ... end. Going down adds 1 to y.',
+        // { } は ICU の引数の印なので、' で囲んで文字にする（画面には ' は出ない）
+        "\"#'{x}':#'{y}'\" puts the values in #'{ }' into the text (interpolation): no to_s or + needed. Repeat 5 times with 5.times do ... end. Going down adds 1 to y.",
     [`${C}koshien-ruby-l3-join.step5`]: 'Run it with the green flag. Reach the goal and it is done!',
     [`${C}koshien-ruby-l3-join.debug1`]:
-        'Interpolation becomes the "join" blocks. Check that the text starts and ends with ", and that each #{ has its }.',
+        'Interpolation becomes the "join" blocks. Check that the text starts and ends with ", and that each #\'{ has its }\'.',
     [`${C}koshien-ruby-l3-join.debug2`]:
         'The log shows the position you tried to move to. If it is like "41:2", check that you add 1 before making it text.',
     [`${C}koshien-ruby-l3-split.name`]: 'Split a position',
