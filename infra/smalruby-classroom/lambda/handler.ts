@@ -69,6 +69,7 @@ import {
   toTeacherBroadcast,
   type TeacherBroadcast,
 } from './broadcast-lib';
+import { inboxPartitions, mergeInboxes } from './inbox-lib';
 import {
   classAssignmentStatus,
   isValidClassSeatId,
@@ -8316,21 +8317,25 @@ async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroa
   }
 }
 
-async function handleListNotifications(
-  identity: TeacherIdentity,
-): Promise<APIGatewayProxyStructuredResultV2> {
-  const [result, broadcasts] = await Promise.all([
+/** 自分宛ての個別のお知らせ（sub の受信箱と、共同の先生としてメールに届いた分）を新しい順に読む。 */
+async function loadInbox(identity: TeacherIdentity): Promise<Record<string, unknown>[]> {
+  const results = await Promise.all(inboxPartitions(identity.sub, identity.email).map(partition =>
     docClient.send(new QueryCommand({
       TableName: NOTIFICATIONS_TABLE,
       KeyConditionExpression: 'teacherSub = :sub',
-      ExpressionAttributeValues: { ':sub': identity.sub },
+      ExpressionAttributeValues: { ':sub': partition },
       // notificationId starts with the ISO createdAt → newest first.
       ScanIndexForward: false,
       Limit: NOTIFICATION_LIST_LIMIT,
-    })),
-    listBroadcastsFor(identity),
-  ]);
-  const notifications = (result.Items || []).map(item => ({
+    }))));
+  return mergeInboxes(results.map(result => result.Items || []), NOTIFICATION_LIST_LIMIT);
+}
+
+async function handleListNotifications(
+  identity: TeacherIdentity,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const [inbox, broadcasts] = await Promise.all([loadInbox(identity), listBroadcastsFor(identity)]);
+  const notifications = inbox.map(item => ({
     notificationId: item.notificationId,
     type: item.type || 'admin_message',
     title: item.title,
@@ -8358,14 +8363,7 @@ async function handleMarkNotificationsRead(
     // No explicit ids = mark everything currently unread, bounded by the
     // same window the list endpoint shows, so "open panel → clear badge"
     // stays consistent with what the teacher actually saw.
-    const result = await docClient.send(new QueryCommand({
-      TableName: NOTIFICATIONS_TABLE,
-      KeyConditionExpression: 'teacherSub = :sub',
-      ExpressionAttributeValues: { ':sub': identity.sub },
-      ScanIndexForward: false,
-      Limit: NOTIFICATION_LIST_LIMIT,
-    }));
-    ids = (result.Items || [])
+    ids = (await loadInbox(identity))
       .filter(item => !item.readAt)
       .map(item => String(item.notificationId));
   } else if (
@@ -8383,23 +8381,29 @@ async function handleMarkNotificationsRead(
   }
 
   const now = new Date().toISOString();
+  const partitions = inboxPartitions(identity.sub, identity.email);
   let updated = 0;
   for (const notificationId of ids) {
-    try {
-      await docClient.send(new UpdateCommand({
-        TableName: NOTIFICATIONS_TABLE,
-        // The key includes the caller's own teacherSub, so a teacher can
-        // never touch another teacher's rows regardless of the ids sent.
-        Key: { teacherSub: identity.sub, notificationId },
-        UpdateExpression: 'SET readAt = if_not_exists(readAt, :now)',
-        // Never create phantom rows for ids that don't exist (TTL races).
-        ConditionExpression: 'attribute_exists(notificationId)',
-        ExpressionAttributeValues: { ':now': now },
-      }));
-      updated += 1;
-    } catch (err) {
-      if ((err as { name?: string }).name !== 'ConditionalCheckFailedException') throw err;
-    }
+    // 同じお知らせが sub とメールの両方に届いていることがある。両方に付け、1 件と数える。
+    const marked = await Promise.all(partitions.map(async (teacherSub) => {
+      try {
+        await docClient.send(new UpdateCommand({
+          TableName: NOTIFICATIONS_TABLE,
+          // The key is built from the caller's own identity, so a teacher can
+          // never touch another teacher's rows regardless of the ids sent.
+          Key: { teacherSub, notificationId },
+          UpdateExpression: 'SET readAt = if_not_exists(readAt, :now)',
+          // Never create phantom rows for ids that don't exist (TTL races).
+          ConditionExpression: 'attribute_exists(notificationId)',
+          ExpressionAttributeValues: { ':now': now },
+        }));
+        return true;
+      } catch (err) {
+        if ((err as { name?: string }).name !== 'ConditionalCheckFailedException') throw err;
+        return false;
+      }
+    }));
+    if (marked.includes(true)) updated += 1;
   }
   return { statusCode: 200, body: JSON.stringify({ updated }) };
 }

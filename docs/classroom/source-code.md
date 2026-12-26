@@ -214,7 +214,7 @@ CDK スタック定義。以下のリソースを作成:
 | `validateRubyteeSetting()` / `rubyteeSettingOf()` | クラスのルビティー設定 `rubytee`（`enabled` / `confirmed`）の検証（保存済みの値に部分更新を重ねる）と読み出し（未設定は無効・`confirmed` の無い既存の設定は `false`）#1275 #1411 |
 | `studentAiSettingsOf()` | 生徒向け応答に載せるクラスの AI 設定（`confirmed` を除く）#1275 |
 | `validateScreenshotLabels()` | 提出の任意項目 `screenshotLabels`（スプライト名の配列）の検証 #1239 |
-| `handleListNotifications()` | お知らせ一覧 + 未読数 (EPIC #1111) |
+| `handleListNotifications()` | お知らせ一覧 + 未読数 (EPIC #1111)。共同の先生としてメールに届いた分も合わせる（`lambda/inbox-lib.ts`） |
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
 | `handleMarkBroadcasts()` | 全員へのお知らせに「読んだ」「閉じた」の印を付ける（行の形は `lambda/broadcast-lib.ts`） |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |

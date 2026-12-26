@@ -33,6 +33,9 @@ import {
   buildRestorePlan, matchSnapshot, PlannedItem, RestorePlanInput, Snapshot,
 } from './restore-plan';
 import { buildOverview, buildRestoreFacets, ClassroomRow } from './classroom-overview';
+import {
+  BROADCAST_PARTITION, isUtcTimestamp, managerInboxPartitions, mapBroadcastForAdmin, normalizeLink,
+} from './notification-lib';
 
 // --- Configuration ---
 
@@ -432,7 +435,7 @@ async function handleSetSharedRecommendation(
     // ケースは通知の重複で、先生側では既読で流せる無害な事象。
     const authorSub = typeof item.authorSub === 'string' ? item.authorSub : '';
     if (authorSub) {
-      await putNotification(authorSub, {
+      await putNotification([authorSub], {
         type: 'shared_recommended',
         title: 'あなたの課題が推薦されました',
         body: `「${String(item.title)}」が運営の推薦を受けました。みんなの課題への全体公開を検討してみませんか？`,
@@ -612,7 +615,7 @@ async function fetchGroup(groupId: string): Promise<Record<string, unknown> | nu
 /**
  * POST/DELETE /admin/classrooms/{classroomId}/recommend-sharing — flag an
  * assignment as "worth sharing to みんなの課題" (or withdraw the flag).
- * Flagging notifies the owning teacher through the notification center
+ * Flagging notifies the teachers who manage it through the notification center
  * (#1111); the teacher's own share flow (CC BY consent) stays the only
  * publication path — admins never publish on a teacher's behalf.
  */
@@ -655,7 +658,7 @@ async function handleSetSharingRecommendation(
     // POST では通知が重複しうる（SPA の busy 無効化で実質防止・最悪ケースは
     // 重複通知で無害 — #1110 と同じ割り切り）。
     const title = String(item.assignmentName || item.className || '課題');
-    await putNotification(teacherSub, {
+    await putNotification(await managerInboxes(item), {
       type: 'share_suggestion',
       title: 'この課題、みんなの課題に共有しませんか？',
       body: `「${title}」が内容の充実した課題として運営のおすすめに選ばれました。課題一覧の「共有」から、全国の先生に共有できます。`,
@@ -1076,41 +1079,52 @@ async function handleSetClassroomGroupStatus(
 
 // --- お知らせ (notification center, EPIC #1111) ---
 
-/**
- * Notification link targets the teacher UI knows how to open. Kept as a
- * whitelist so a typo'd kind can never be stored (the editor ignores
- * unknown kinds, but the audit trail should stay clean).
- * - 'classroom': open the referenced assignment in its class board context
- * - 'shared-mine': open みんなの課題 の「自分の投稿」 (#1110 recommendation)
- */
-const NOTIFICATION_LINK_KINDS = new Set(['classroom', 'shared-mine']);
+/** 課題を管理する先生（持ち主・共同の先生。クラスの分も含む）の受信箱。 */
+async function managerInboxes(classroom: Record<string, unknown>): Promise<string[]> {
+  const groupId = typeof classroom.groupId === 'string' ? classroom.groupId : '';
+  return managerInboxPartitions(classroom, await fetchGroup(groupId));
+}
+
+/** 保存できる行き先にする。通せない行き先は 400（書き込みの経路が増えても、ここを必ず通す）。 */
+function requireLink(link: unknown): Record<string, unknown> {
+  const normalized = normalizeLink(link);
+  if (!normalized) {
+    throw new ValidationError('Unsupported link');
+  }
+  return normalized;
+}
+
+/** createdAt で始まる SK。Query が新しい順に返せる。 */
+const newNotificationId = (createdAt: string): string => `${createdAt}#${randomUUID()}`;
+
+/** お知らせの ttl（Unix 秒）。 */
+const notificationTtl = (fromMs: number): number =>
+  Math.floor(fromMs / 1000) + NOTIFICATION_TTL_DAYS * 24 * 60 * 60;
 
 /**
- * Write one notice into the teacher's inbox (single-writer: only this stack
+ * Write one notice into the teachers' inboxes (single-writer: only this stack
  * ever creates rows; the classroom API lists/marks-read them).
- * @param teacherSub - recipient (resolved internally, never sent by the SPA)
+ *
+ * どの宛先にも同じ notificationId で書く。共同の先生はメールでしか分からず、
+ * 持ち主と同じ人かをここでは見分けられないので、読む側が id で 1 件にまとめる。
+ * @param partitions - recipients' inboxes (resolved internally, never sent by the SPA)
  * @param fields - type/title/body/link + the acting admin's email
  * @returns the created notificationId
  */
 async function putNotification(
-  teacherSub: string,
+  partitions: string[],
   fields: {
     type: string;
     title: string;
     body: string;
-    link: Record<string, unknown> | null;
+    link: Record<string, unknown>;
     createdBy: string;
   },
 ): Promise<string> {
-  // Validate here (not at each call site) so every future send path — e.g.
-  // the recommendation notices of #1110/#1106 — goes through the whitelist.
-  if (fields.link && !NOTIFICATION_LINK_KINDS.has(String(fields.link.kind))) {
-    throw new ValidationError('Unsupported link kind');
-  }
+  const link = requireLink(fields.link);
   const createdAt = new Date().toISOString();
-  // createdAt-prefixed sort key → the inbox Query returns newest first.
-  const notificationId = `${createdAt}#${randomUUID()}`;
-  await docClient.send(new PutCommand({
+  const notificationId = newNotificationId(createdAt);
+  await Promise.all(partitions.map(teacherSub => docClient.send(new PutCommand({
     TableName: NOTIFICATIONS_TABLE,
     Item: {
       teacherSub,
@@ -1118,27 +1132,17 @@ async function putNotification(
       type: fields.type,
       title: fields.title,
       body: fields.body,
-      ...(fields.link ? { link: fields.link } : {}),
+      link,
       createdBy: fields.createdBy,
       createdAt,
-      ttl: Math.floor(Date.now() / 1000) + NOTIFICATION_TTL_DAYS * 24 * 60 * 60,
+      ttl: notificationTtl(Date.parse(createdAt)),
     },
-  }));
+  }))));
   return notificationId;
 }
 
-/**
- * POST /admin/notifications — send a notice to the teacher who owns the
- * given classroom. The SPA sends a classroomId, never a teacherSub: subs
- * stay internal (same principle as authorSub in the shared projections).
- */
-async function handleSendNotification(
-  identity: AdminIdentity, body: Record<string, unknown>,
-): Promise<APIGatewayProxyStructuredResultV2> {
-  const classroomId = typeof body.classroomId === 'string' ? body.classroomId.trim() : '';
-  if (!classroomId) {
-    throw new ValidationError('classroomId is required');
-  }
+/** 題と本文を確かめる（個別・全員へのお知らせで同じ上限）。 */
+function requireNotificationText(body: Record<string, unknown>): { title: string; message: string } {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   if (!title || title.length > MAX_NOTIFICATION_TITLE_LENGTH) {
     throw new ValidationError(`title is required (at most ${MAX_NOTIFICATION_TITLE_LENGTH} characters)`);
@@ -1147,28 +1151,151 @@ async function handleSendNotification(
   if (!message || message.length > MAX_NOTIFICATION_MESSAGE_LENGTH) {
     throw new ValidationError(`message is required (at most ${MAX_NOTIFICATION_MESSAGE_LENGTH} characters)`);
   }
+  return { title, message };
+}
+
+/**
+ * POST /admin/notifications — send a notice to the teachers who manage the
+ * given classroom (owner and co-teachers). The SPA sends a classroomId, never
+ * a teacherSub: subs stay internal (same principle as authorSub in the shared projections).
+ */
+async function handleSendNotification(
+  identity: AdminIdentity, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const classroomId = typeof body.classroomId === 'string' ? body.classroomId.trim() : '';
+  if (!classroomId) {
+    throw new ValidationError('classroomId is required');
+  }
+  const { title, message } = requireNotificationText(body);
 
   const result = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
   }));
-  const teacherSub = result.Item && typeof result.Item.teacherSub === 'string'
-    ? result.Item.teacherSub
-    : '';
-  if (!teacherSub) {
+  if (!result.Item || typeof result.Item.teacherSub !== 'string' || !result.Item.teacherSub) {
     throw new NotFoundError('Classroom not found');
   }
 
-  const notificationId = await putNotification(teacherSub, {
+  const recipients = await managerInboxes(result.Item);
+  const notificationId = await putNotification(recipients, {
     type: 'admin_message',
     title,
     body: message,
     link: { kind: 'classroom', classroomId },
     createdBy: identity.email,
   });
-  audit('notification.send', identity, { classroomId, type: 'admin_message' });
+  audit('notification.send', identity, {
+    classroomId, type: 'admin_message', recipientCount: recipients.length,
+  });
 
   return { statusCode: 201, body: JSON.stringify({ notificationId }) };
+}
+
+// --- 全員へのお知らせ (EPIC #3859・issue #5144) ---
+
+/** POST /admin/notifications/broadcasts — 全員の先生へのお知らせを作る。 */
+async function handleSendBroadcast(
+  identity: AdminIdentity, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { category, startsAt, endsAt } = body;
+  if (category !== 'important' && category !== 'news') {
+    throw new ValidationError('category must be "important" or "news"');
+  }
+  const { title, message } = requireNotificationText(body);
+  if (!isUtcTimestamp(startsAt) || !isUtcTimestamp(endsAt)) {
+    throw new ValidationError('startsAt and endsAt are required (UTC, e.g. 2027-01-10T03:00:00.000Z)');
+  }
+  const now = Date.now();
+  if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+    throw new ValidationError('endsAt must be after startsAt');
+  }
+  if (Date.parse(endsAt) <= now) {
+    throw new ValidationError('endsAt must be in the future');
+  }
+  const link = body.link === undefined || body.link === null ? null : requireLink(body.link);
+  if (link?.kind === 'classroom') {
+    // 1 つの課題は、管理する先生にしか開けない。
+    throw new ValidationError('A broadcast cannot link to a classroom');
+  }
+
+  const createdAt = new Date(now).toISOString();
+  const item = {
+    teacherSub: BROADCAST_PARTITION,
+    notificationId: newNotificationId(createdAt),
+    category,
+    title,
+    body: message,
+    startsAt,
+    endsAt,
+    ...(link ? { link } : {}),
+    createdBy: identity.email,
+    createdAt,
+    // 期間の途中で行が消えないよう、終わりの日から数える。
+    ttl: notificationTtl(Date.parse(endsAt)),
+  };
+  await docClient.send(new PutCommand({ TableName: NOTIFICATIONS_TABLE, Item: item }));
+  audit('notification.sendBroadcast', identity, {
+    notificationId: item.notificationId, category, startsAt, endsAt,
+  });
+  return { statusCode: 201, body: JSON.stringify(mapBroadcastForAdmin(item, now)) };
+}
+
+/** GET /admin/notifications/broadcasts — これから・出ている・終わった・取り消したものを新しい順に返す。 */
+async function handleListBroadcasts(identity: AdminIdentity): Promise<APIGatewayProxyStructuredResultV2> {
+  const items: Record<string, unknown>[] = [];
+  let lastKey: Record<string, unknown> | undefined;
+  do {
+    const page = await docClient.send(new QueryCommand({
+      TableName: NOTIFICATIONS_TABLE,
+      KeyConditionExpression: 'teacherSub = :partition',
+      ExpressionAttributeValues: { ':partition': BROADCAST_PARTITION },
+      ScanIndexForward: false,
+      ExclusiveStartKey: lastKey,
+    }));
+    items.push(...(page.Items || []));
+    lastKey = page.LastEvaluatedKey;
+  } while (lastKey);
+  audit('notification.listBroadcasts', identity, {});
+  const now = Date.now();
+  return {
+    statusCode: 200,
+    body: JSON.stringify({ broadcasts: items.map(item => mapBroadcastForAdmin(item, now)) }),
+  };
+}
+
+/**
+ * POST /admin/notifications/broadcasts/cancel — 取り消す。行は消さずに canceledAt を書く。
+ * id に `#` と `:` が入るので、パスではなく本文で受け取る。
+ */
+async function handleCancelBroadcast(
+  identity: AdminIdentity, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { notificationId } = body;
+  if (typeof notificationId !== 'string' || !notificationId || notificationId.length > 200) {
+    throw new ValidationError('notificationId is required');
+  }
+  const now = Date.now();
+  let result;
+  try {
+    result = await docClient.send(new UpdateCommand({
+      TableName: NOTIFICATIONS_TABLE,
+      Key: { teacherSub: BROADCAST_PARTITION, notificationId },
+      // 2 回取り消しても、最初の日時と行った人を残す。
+      UpdateExpression:
+        'SET canceledAt = if_not_exists(canceledAt, :now), canceledBy = if_not_exists(canceledBy, :email)',
+      // UpdateItem は行が無ければ作るので、無い id の行を作らない。
+      ConditionExpression: 'attribute_exists(notificationId)',
+      ExpressionAttributeValues: { ':now': new Date(now).toISOString(), ':email': identity.email },
+      ReturnValues: 'ALL_NEW',
+    }));
+  } catch (err) {
+    if ((err as { name?: string }).name === 'ConditionalCheckFailedException') {
+      throw new NotFoundError('Broadcast not found');
+    }
+    throw err;
+  }
+  audit('notification.cancelBroadcast', identity, { notificationId });
+  return { statusCode: 200, body: JSON.stringify(mapBroadcastForAdmin(result.Attributes || {}, now)) };
 }
 
 // --- ddb-archive snapshot helpers ---
@@ -1488,6 +1615,15 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
 
     } else if (method === 'POST' && path === '/admin/notifications') {
       result = await handleSendNotification(identity, body);
+
+    } else if (method === 'POST' && path === '/admin/notifications/broadcasts') {
+      result = await handleSendBroadcast(identity, body);
+
+    } else if (method === 'GET' && path === '/admin/notifications/broadcasts') {
+      result = await handleListBroadcasts(identity);
+
+    } else if (method === 'POST' && path === '/admin/notifications/broadcasts/cancel') {
+      result = await handleCancelBroadcast(identity, body);
 
     } else {
       throw new NotFoundError('Not found');
