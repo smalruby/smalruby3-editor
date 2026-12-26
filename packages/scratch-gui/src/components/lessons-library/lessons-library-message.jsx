@@ -16,6 +16,16 @@ const messages = defineMessages({
 });
 
 /**
+ * 窓の中で押した Tab を、後ろのレッスン表のモーダルへ伝えない（#5186）。
+ * 窓は React の木ではレッスン表の中にあるので、伝わると、レッスン表の `react-modal` も Tab を受ける。Safari では
+ * `react-modal` が自分でフォーカスを動かすので、フォーカスがレッスン表の「戻る」へ出てしまう。
+ * @param {object} event - React の keydown。窓の `react-modal` が先に受けている。
+ */
+const keepTabInWindow = (event) => {
+    if (event.key === 'Tab') event.stopPropagation();
+};
+
+/**
  * メッセージの窓。
  * @param {object} props - props。
  * @param {object} props.announcement - お知らせ（`opens` が `window` のもの）。
@@ -34,31 +44,33 @@ const LessonsLibraryMessage = ({ announcement, closeRef = null, onRequestClose }
         };
     }, [closeRef, onRequestClose]);
     return (
-        <Modal
-            className={styles.modalContent}
-            contentLabel={intl.formatMessage(title)}
-            headerTitle={
-                <span className={styles.title} data-testid="lessons-library-message-title">
-                    {intl.formatMessage(title)}
-                </span>
-            }
-            id="lessonsLibraryMessage"
-            onRequestClose={onRequestClose}
-        >
-            <div className={styles.body} data-testid="lessons-library-message">
-                {image ? <img className={styles.image} src={image} alt="" /> : null}
-                <p className={styles.text}>{intl.formatMessage(body)}</p>
-                <p className={styles.signature}>
-                    <span>{intl.formatMessage(from)}</span>
-                    {/* 日付だけの値なので、端末の時間帯で前の日にずれないように UTC で読む */}
-                    <time dateTime={date}>
-                        {isYearOnly(date)
-                            ? intl.formatMessage(messages.year, { year: date })
-                            : intl.formatDate(date, { dateStyle: 'long', timeZone: 'UTC' })}
-                    </time>
-                </p>
-            </div>
-        </Modal>
+        <div onKeyDown={keepTabInWindow}>
+            <Modal
+                className={styles.modalContent}
+                contentLabel={intl.formatMessage(title)}
+                headerTitle={
+                    <span className={styles.title} data-testid="lessons-library-message-title">
+                        {intl.formatMessage(title)}
+                    </span>
+                }
+                id="lessonsLibraryMessage"
+                onRequestClose={onRequestClose}
+            >
+                <div className={styles.body} data-testid="lessons-library-message">
+                    {image ? <img className={styles.image} src={image} alt="" /> : null}
+                    <p className={styles.text}>{intl.formatMessage(body)}</p>
+                    <p className={styles.signature}>
+                        <span>{intl.formatMessage(from)}</span>
+                        {/* 日付だけの値なので、端末の時間帯で前の日にずれないように UTC で読む */}
+                        <time dateTime={date}>
+                            {isYearOnly(date)
+                                ? intl.formatMessage(messages.year, { year: date })
+                                : intl.formatDate(date, { dateStyle: 'long', timeZone: 'UTC' })}
+                        </time>
+                    </p>
+                </div>
+            </Modal>
+        </div>
     );
 };
 

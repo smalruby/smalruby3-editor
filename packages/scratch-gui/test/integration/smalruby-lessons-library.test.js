@@ -4,6 +4,7 @@
  * と、記録（localStorage）に合わせた「できた」と進み具合の表示。
  */
 import path from 'path';
+import { Key } from 'selenium-webdriver';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const { findByXpath, getDriver, getLogs, loadUri, waitForLoadingFinished } = new SeleniumHelper();
@@ -262,6 +263,65 @@ describe('Smalruby Lessons Library', () => {
         expect(await countByTestId(driver, 'lessons-library')).toBe(0);
         // エディターのページに残っている
         expect(await countByTestId(driver, 'menu-bar-lessons')).toBe(1);
+    });
+
+    // Safari の UA のとき、react-modal は自分でフォーカスを動かす（headless の既定の UA も Safari と見なされる）
+    test.each([
+        [
+            'Chrome',
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+        ],
+        [
+            'Safari',
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+                'Version/18.0 Safari/605.1.15',
+        ],
+    ])('the message window can be used with the keyboard only (%s, #5186)', async (_name, userAgent) => {
+        const originalUserAgent = await driver.executeScript('return navigator.userAgent');
+        await driver.sendDevToolsCommand('Network.setUserAgentOverride', { userAgent });
+        try {
+            await loadUri(`${uri}?no_beforeunload=1`);
+            await waitForLoadingFinished();
+            await findByXpath(byTestId('menu-bar-lessons'));
+            await clickByTestId(driver, 'menu-bar-lessons');
+            await findByXpath(byTestId('lessons-library-announcement'));
+            expect(await driver.executeScript('return navigator.userAgent')).toBe(userAgent);
+
+            const card = await driver.findElement({ css: '[data-testid="lessons-library-announcement"] button' });
+            const press = (...keys) =>
+                driver
+                    .actions()
+                    .sendKeys(...keys)
+                    .perform();
+            const pressShiftTab = () =>
+                driver.actions().keyDown(Key.SHIFT).sendKeys(Key.TAB).keyUp(Key.SHIFT).perform();
+            const focusIsInWindow = () =>
+                driver.executeScript(
+                    `return document.querySelector('[data-testid="lessons-library-message"]')
+                        .closest('.scratch-editor-modal').contains(document.activeElement);`,
+                );
+
+            for (const closeKey of [Key.ENTER, Key.SPACE]) {
+                await driver.executeScript(`arguments[0].focus()`, card);
+                await press(Key.ENTER);
+                await findByXpath(byTestId('lessons-library-message'));
+                for (const pressKey of [() => press(Key.TAB), pressShiftTab, () => press(Key.TAB, Key.TAB)]) {
+                    await pressKey();
+                    expect(await focusIsInWindow()).toBe(true);
+                }
+                expect(await driver.executeScript(`return document.activeElement.getAttribute('aria-label')`)).toBe(
+                    'Close',
+                );
+                await press(closeKey);
+                await driver.sleep(300);
+                // 窓だけが閉じ、同じキーでカードをもう一度押さない
+                expect(await countByTestId(driver, 'lessons-library-message')).toBe(0);
+                expect(await countByTestId(driver, 'lessons-library')).toBe(1);
+                expect(await driver.executeScript(`return document.activeElement === arguments[0]`, card)).toBe(true);
+            }
+        } finally {
+            await driver.sendDevToolsCommand('Network.setUserAgentOverride', { userAgent: originalUserAgent });
+        }
     });
 
     test('?locale=ja-Hira opens the library in hiragana', async () => {
