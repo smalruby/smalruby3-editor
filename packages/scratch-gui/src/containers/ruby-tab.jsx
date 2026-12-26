@@ -56,6 +56,7 @@ import {
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
+import { firstErrorText, rubyTabBlockErrors } from '../lib/dncl/dncl-ruby-block-errors';
 import { rubyAfterRun, rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
@@ -1349,19 +1350,22 @@ const RubyTab = (props) => {
                     }
 
                     // Dry-run blocks conversion (no apply — no side effects)
-                    const converter = await targetCodeToBlocks(vm, rubyCode.target, rubyResult.ruby, intl, {
-                        version: rubyVersion,
-                    });
+                    const convert = (ruby) =>
+                        targetCodeToBlocks(vm, rubyCode.target, ruby, intl, { version: rubyVersion });
+                    const converter = await convert(rubyResult.ruby);
                     if (!converter.result) {
                         if (onCannotWrite) {
-                            onCannotWrite({ texts: [dnclValidationErrorMessage] });
+                            onCannotWrite({ texts: [firstErrorText(converter.errors, dnclValidationErrorMessage)] });
                             return false;
                         }
-                        const errors = converter.errors.map((err) => ({
-                            ...err,
-                            text: dnclValidationErrorMessage,
-                        }));
-                        showErrors(errors);
+                        showErrors(
+                            await rubyTabBlockErrors({
+                                ruby: currentRuby,
+                                backErrors: converter.errors,
+                                convert,
+                                fallback: dnclValidationErrorMessage,
+                            }),
+                        );
                         return false;
                     }
                     dryRun = { ruby: currentRuby, dncl: dnclResult.dncl, sourceMap: rubyResult.sourceMap };
@@ -1488,7 +1492,9 @@ const RubyTab = (props) => {
                         const converter = await targetCodeToBlocks(vm, target, back.ruby, intl, {
                             version: rubyVersion,
                         });
-                        return converter.result ? null : { text: dnclValidationErrorMessage };
+                        return converter.result
+                            ? null
+                            : { text: firstErrorText(converter.errors, dnclValidationErrorMessage) };
                     },
                 });
             }
