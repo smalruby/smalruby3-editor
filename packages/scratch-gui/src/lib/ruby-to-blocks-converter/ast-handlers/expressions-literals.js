@@ -129,36 +129,64 @@ const ExpressionsLiterals = {
     },
 
     visitArrayNode(node) {
-        return new Primitive(
-            'array',
-            node.elements.map((childNode) => this.visit(childNode)),
-            node,
-        );
+        const preBlocks = [];
+        const elements = node.elements.map((childNode) => this._visitElement(childNode, preBlocks));
+        return this._literalAfter(preBlocks, new Primitive('array', elements, node));
     },
 
     visitHashNode(node) {
         // Prism HashNode has elements which are AssocNode or AssocSplatNode
-        // Use toJSON().type instead of constructor.name for production build compatibility
-        const elements = new Map();
-        node.elements.forEach((element) => {
-            if (element.toJSON().type === 'AssocNode') {
-                elements.set(this.visit(element.key), this.visit(element.value));
-            }
-        });
-        return new Primitive('hash', elements, node);
+        return this._visitHashElements(node);
     },
 
     visitKeywordHashNode(node) {
         // Prism KeywordHashNode is used for keyword arguments without braces, e.g. foo(secs: 5)
         // Elements are AssocNode with SymbolNode keys
-        // Use toJSON().type instead of constructor.name for production build compatibility
+        return this._visitHashElements(node);
+    },
+
+    /**
+     * The hash of a HashNode or a KeywordHashNode.
+     * @param {object} node - The node.
+     * @returns {Primitive|Array} The hash, after the blocks put before it (see `_literalAfter`).
+     */
+    _visitHashElements(node) {
+        const preBlocks = [];
         const elements = new Map();
         node.elements.forEach((element) => {
-            if (element.toJSON().type === 'AssocNode') {
-                elements.set(this.visit(element.key), this.visit(element.value));
+            // Not constructor.name, which the production build changes
+            if (nodeTypeName(element) === 'AssocNode') {
+                elements.set(this.visit(element.key), this._visitElement(element.value, preBlocks));
             }
         });
-        return new Primitive('hash', elements, node);
+        return this._literalAfter(preBlocks, new Primitive('hash', elements, node));
+    },
+
+    /**
+     * Visit an element of an array or a value of a hash as a value. The blocks that call the methods in it
+     * (`[foo(1)]`) go before the literal (issue #5275).
+     * @param {object} node - The node of the element.
+     * @param {Array} preBlocks - The blocks put before the literal; those of the element are added.
+     * @returns {*} The value of the element. When a value is written before it (`[(a; b)]`), or it is an array
+     *     that a method returns (`["1:2".split(":")]`), what the visit returned as it is: an array is no
+     *     element of a list, so it is an error, as `[[1]]` is.
+     */
+    _visitElement(node, preBlocks) {
+        const result = this._visitAsValue(node);
+        const split = this._splitPreBlocksAndValue(result);
+        if (this._hasLostPreBlock(split.preBlocks) || this._isArrayReturnValue(split.value)) return result;
+        preBlocks.push(...split.preBlocks);
+        return split.value;
+    },
+
+    /**
+     * An array or a hash after the blocks that must run before it, as the visit of a call returns them.
+     * @param {Array} preBlocks - The blocks.
+     * @param {Primitive} literal - The array or the hash.
+     * @returns {Primitive|Array} The literal alone when there is no block.
+     */
+    _literalAfter(preBlocks, literal) {
+        return preBlocks.length > 0 ? [...preBlocks, literal] : literal;
     },
 
     visitNilNode(node) {

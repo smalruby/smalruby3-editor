@@ -857,6 +857,9 @@ const valueCallCounter = () => {
             setRole(node.value, VALUE);
         } else if (type === 'ReturnNode') {
             setRoleOfEach(argumentsOf(node), VALUE);
+        } else if (type === 'ArrayNode' || type === 'HashNode') {
+            // The elements of a literal on a line alone (`[foo(1)]`) are values too (issue #5275).
+            setRoleOfEach(childNodesOf(node), VALUE);
         } else {
             // Every child, so that no kind of node hides a call (the `when` of a `case`, issue #2014).
             setRoleOfEach(childNodesOf(node), STATEMENT);

@@ -212,6 +212,7 @@ end
 - 生成器は戻り値ブロックを `_rv_` と書き、最後に直前の行のメソッド呼び出しを `_rv_` の場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理 `inlineReturnValues`）。あいだに `#` のコメントの行があっても埋めこみ、コメントは上に残す。
 - 1 つの文の中で 2 つ以上の値を使うとき（`("ab" * 3).length + "cd".reverse.length`）は「最後に動いた」が正しくないので、それぞれの値をスプライトの変数 `@_ret1` / `@_ret2` に控える（`return-value-temps.js`）。コードで使っている `@_retN` の番号は飛ばす。
 - 式の中のかっこ（`"ab".reverse + ("cd".reverse + "ef".reverse)`）と `begin ... end` の値は、かっこの中では控えず、外の文がまとめて控える（`core.js` の `_visitStatementsInExpression`）。中と外を別々に控えると、同じ番号が重なって値が上書きされる。番号は文ごとに `@_ret1` から使う。
+- 配列・ハッシュのリテラルの要素の呼び出し（`@a = [foo(1), "ab".reverse]`）は、リテラルを作るブロックの列の前に置く（`expressions-literals.js` の `_visitElement`）。リテラルと `@h[:a] = ...` は 1 つの文が続きのブロックの列になるので、値を 2 つ以上使うかは列の全部のブロックを見て決める（`_valueBlocksIn`）。`@a = ["ab".reverse, "cd".reverse]` は `@a = [@_ret1, @_ret2]` になる。
 - 自分で作ったメソッドの引数の中の値（`foo("ab".reverse.length)`）は、呼び出しのブロックのすぐ前にメソッドブロックがあるので「戻り値」のままでよい。ただし、生成器は `foo(...)` をその値を読む行に書くので、呼び出しからその行までのあいだに別の行を書くとき（`foo("ab".reverse.length) + "abc".reverse.length`）は `"ab".reverse` を埋めこめない。そのときだけ `@_ret<番号>` に控える（`_isCallWrittenAfterAnotherLine`）。行を書かないブロック（値を返す呼び出しとその控え・`case` の式の呼び出し・配列の引数の写し）は数えない。`case` の式の中の値は `case` の行に書くので、`when` の値を控える行があっても控えない。引数は呼び出しが動く前に読むので、`f` の中の `f("ab".reverse.length) + "abc".reverse.length` と `f("ab".reverse.length + "abc".reverse.length)` は「自分を呼ぶ」エラーにしない。
 
 **往復の例**:
@@ -288,9 +289,9 @@ say(@_a_list_[0])
 
 - 「a の（a の長さ）番目を削除する」になり、動かすと `a` は `1, 2` になる。同じコードに戻る。
 
-**できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列・値のブロック（`@x`、`1 + 2`、`true` など）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列・ハッシュ・`self`、値を返すメソッドの呼び出し `[foo(1)]`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
+**できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列・値のブロック（`@x`、`1 + 2`、`true` など）・値を返すメソッドの呼び出し（`[foo(1)]`、`["ab".reverse]`）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列（配列を返すメソッド `["1:2".split(":")]` も）・ハッシュ・`self`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
 
-**テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-item-number-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
+**テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-roundtrip/call-in-literal.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-item-number-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
 
 ### P5. ハッシュ
 
@@ -320,7 +321,7 @@ say(@h.length)
 
 - 同じコードに戻る。
 
-**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や値を返すメソッドの呼び出し（`{a: foo(1)}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
+**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や配列を返すメソッド（`{a: "1:2".split(":")}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
 
 **テスト**: `ruby-to-blocks-converter/variables/variables-hash-global.test.js`、`ruby-roundtrip/variables-v2-hash.test.js`、`variables-v2-hash-methods.test.js`、`variables-v2-hash-methods-vm.test.js`、`variables-v2-hash-unused-variable.test.js`。
 

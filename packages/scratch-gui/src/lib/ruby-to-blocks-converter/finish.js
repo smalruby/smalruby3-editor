@@ -68,7 +68,9 @@ const Finish = {
                 }
                 // Link last converted block to the previous block's chain
                 if (newBlocks.length > 0) {
-                    const prev = newBlocks[newBlocks.length - 1];
+                    let prev = newBlocks[newBlocks.length - 1];
+                    // The blocks before a literal come as a chain (the calls of `[foo(1)]`, issue #5275).
+                    if (this._isBlock(prev) && this._isStatementBlock(prev)) prev = this._lastBlock(prev);
                     if (this._isBlock(prev) && !prev.next) {
                         prev.next = arr[0].id;
                         arr[0].parent = prev.id;
