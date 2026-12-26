@@ -20,6 +20,7 @@ import {
     findRubyLineRowRect,
     focusSides,
     hintGroup,
+    hintGroupMaxWidth,
     hintRing,
     hintViewport,
     preferredSides,
@@ -1293,6 +1294,83 @@ describe('hint groups: the place to press decides the place to look at and the p
         expect(hintGroup(HINT_TARGETS.RUBY_TOOLBAR, document, null, focus(HINT_FOCUS.RUBY_RUN)).corner).toBe(
             HINT_CORNERS.LEFT,
         );
+    });
+
+    describe('the question panel of the "which line?" quiz is shown under the sprites (#5207)', () => {
+        const panel = rect(938, 422, 1204, 584);
+        const editor = rect(241, 165, 921, 599);
+        // Monaco の行の番号（ルビータブのエディタの中）
+        const addEditor = (r, numbersRight) => {
+            const el = addEl('x', r, { 'data-testid': 'ruby-editor' });
+            el.appendChild(addEl('line-numbers', rect(r.left, r.top, numbersRight, r.top + 22)));
+        };
+        const quizGroup = () => {
+            addEl('x', panel, { 'data-testid': 'lesson-part-quiz-panel' });
+            return hintGroup(HINT_TARGETS.RUBY_EDITOR, document);
+        };
+
+        test('a page on the Ruby editor goes to the bottom of the editor, not over the panel', () => {
+            addEditor(editor, 289);
+            const group = quizGroup();
+            expect(group).toMatchObject({ look: HINT_TARGETS.RUBY_EDITOR, corner: HINT_CORNERS.CODE_AREA });
+            [
+                { width: 500, height: 395 },
+                { width: 352, height: 188 },
+            ].forEach((balloon) => {
+                const placed = computeHintCornerPlacement({
+                    corner: group.corner,
+                    balloon,
+                    viewport,
+                    codeArea: findHintTargetRect(group.area, document),
+                });
+                expect(placed.left + balloon.width).toBe(916);
+                expect(placed.left + balloon.width).toBeLessThan(panel.left);
+                expect(placed.left).toBeGreaterThan(289);
+            });
+        });
+
+        test('the pages to run and see go to the same place, as the left side would hide the line numbers', () => {
+            addEditor(editor, 289);
+            quizGroup();
+            [HINT_TARGETS.STAGE, HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.KEYBOARD].forEach((target) =>
+                expect(hintGroup(target, document)).toMatchObject({
+                    look: HINT_TARGETS.STAGE,
+                    lookPanels: true,
+                    corner: HINT_CORNERS.CODE_AREA,
+                    area: HINT_TARGETS.RUBY_EDITOR,
+                }),
+            );
+            expect(hintGroup(HINT_TARGETS.PART_QUIZ, document)).toBeNull();
+        });
+
+        test('the "where is it?" quiz of lesson 0 (no Ruby editor) keeps the places', () => {
+            const before = hintGroup(HINT_TARGETS.STAGE, document);
+            quizGroup();
+            expect(hintGroup(HINT_TARGETS.STAGE, document)).toEqual(before);
+        });
+
+        test('the small screen (MobileGui) still has no group', () => {
+            addEditor(editor, 289);
+            addEl('x', rect(0, 0, 60, 390), { 'data-testid': 'mobile-side-rail' });
+            expect(quizGroup()).toBeNull();
+        });
+
+        test('the balloon is narrowed to leave the line numbers of the editor', () => {
+            addEditor(rect(241, 165, 645, 767), 289);
+            // 645 - 5（右の端）- 289（行の番号）- 5（番号との間）
+            expect(hintGroupMaxWidth(quizGroup(), document)).toBe(346);
+        });
+
+        test('the balloon is not narrowed too much to read in a very narrow editor', () => {
+            addEditor(rect(241, 165, 400, 767), 289);
+            expect(hintGroupMaxWidth(quizGroup(), document)).toBe(256);
+        });
+
+        test('the balloon is not narrowed without the panel, or without the line numbers', () => {
+            expect(hintGroupMaxWidth(quizGroup(), document)).toBeNull();
+            expect(hintGroupMaxWidth(null, document)).toBeNull();
+            expect(hintGroupMaxWidth(hintGroup(HINT_TARGETS.STAGE, document), document)).toBeNull();
+        });
     });
 
     test('the tabs and the lesson task bar are not in a group (they keep the balloon beside the place)', () => {

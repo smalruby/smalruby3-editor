@@ -62,7 +62,7 @@ export const HINT_SIDES = Object.freeze({
 
 /**
  * グループで決めた吹き出しの置き場所（画面の下）。`left-bottom` はパレットの側の角、`right-bottom` はステージの側の角、
- * `code-area-bottom` はスクリプトエリアの右下（パレットもスプライトエリアも隠さない）。
+ * `code-area-bottom` はスクリプトエリア（ルビータブではエディタ）の右下（パレットもスプライトエリアも隠さない）。
  */
 export const HINT_CORNERS = Object.freeze({
     LEFT: 'left-bottom',
@@ -114,7 +114,16 @@ const HINT_GROUPS = [
 
 // スプライトエリアでえらんでから、パレットのブロックを置くページ（`steps[].alsoTarget`）。左右のどちらの角に置いても
 // 押す場所が隠れるので、スクリプトエリアの右下に置く
-const TWO_PLACES_GROUP = { look: HINT_TARGETS.CODE_AREA, corner: HINT_CORNERS.CODE_AREA };
+const TWO_PLACES_GROUP = {
+    look: HINT_TARGETS.CODE_AREA,
+    corner: HINT_CORNERS.CODE_AREA,
+    area: HINT_TARGETS.CODE_AREA,
+};
+
+// 「何行目でしょう？」の問いの札が右の列の下に出ているあいだの、ルビータブのページ（#5207）。画面の右下に置くと問いの札が、
+// 左下に置くとエディタの行の番号が隠れて答えられないので、どのグループもエディタの右下に置く。番号にかからない幅にする
+// （hintGroupMaxWidth）。見る場所はグループのまま
+const LINE_QUIZ_PLACE = { corner: HINT_CORNERS.CODE_AREA, area: HINT_TARGETS.RUBY_EDITOR, keepLineNumbers: true };
 
 // Blockly のワークスペースは吹き出しの中にもあるので、コードタブの Blocks の中に限る
 const BLOCKS = '[class*="blocks_blocks_"]';
@@ -341,13 +350,18 @@ const visibleRects = (doc, selectors, shownOnly = false) =>
  * @param {?string} [alsoTarget] - 同じページでもう 1 つ押す場所。
  * @param {?object} [focus] - 指す 1 つのもの。命令一覧を見せるページは、一覧がルビータブの左にあって左の角に置くと隠れるので、
  *   グループを使わない。
- * @returns {?{look: string, lookPanels: ?boolean, corner: string}} グループ。無ければ null。
+ * @returns {?{look: string, lookPanels: ?boolean, corner: string, area: ?string, keepLineNumbers: ?boolean}} グループ。
+ *   `area` は `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。無ければ null。
  */
 export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
     if (focus && focus.kind === HINT_FOCUS.RUBY_COMMAND_LIST) return null;
     if (visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0) return null;
     if (alsoTarget) return TWO_PLACES_GROUP;
-    return HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
+    const group = HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
+    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ
+    const asksLine =
+        group && [HINT_TARGETS.PART_QUIZ, HINT_TARGETS.RUBY_EDITOR].every((place) => findHintTargetRect(place, doc));
+    return asksLine ? { ...group, ...LINE_QUIZ_PLACE } : group;
 };
 
 /**
@@ -818,8 +832,26 @@ export const hintViewport = (doc, win) => {
     return { left, top, width: win.innerWidth, height: win.innerHeight };
 };
 
-// スクリプトエリアの右下に置くとき、その右の端から空ける幅（px。人間がモックアップで決めた値）
+// スクリプトエリア（エディタ）の右下に置くとき、その右の端から空ける幅（px。人間がモックアップで決めた値）
 const CODE_AREA_GAP = 5;
+// 行の番号にかからないように狭めるときの、いちばん狭い幅（px。スマホの吹き出しの幅の 16rem と同じ）
+const NARROWEST_BALLOON = 256;
+
+/**
+ * 吹き出しの幅の上限。エディタの行の番号を残すグループ（`keepLineNumbers`）で、番号の右からエディタの右の端までの幅。
+ * 授業の画面（1300×600）では吹き出しの幅（最大 500px）より広く、1024×768 のようにエディタが狭いときに効く。
+ * @param {?{area: ?string, keepLineNumbers: ?boolean}} group - グループ（`hintGroup`）。
+ * @param {Document} doc - 探す document。
+ * @returns {?number} 幅の上限（px）。決めないときは null。
+ */
+export const hintGroupMaxWidth = (group, doc) => {
+    if (!group || !group.keepLineNumbers) return null;
+    const area = findHintTargetRect(group.area, doc);
+    const numbers = visibleRects(doc, ['[data-testid="ruby-editor"] .line-numbers']);
+    if (!area || numbers.length === 0) return null;
+    const numbersRight = Math.max(...numbers.map((r) => r.right));
+    return Math.max(area.right - CODE_AREA_GAP - numbersRight - CODE_AREA_GAP, NARROWEST_BALLOON);
+};
 
 /**
  * グループで決めた置き場所（画面の下）に置く。下の端は画面の下から margin にそろえ、高い吹き出しでも課題バーに
@@ -828,7 +860,8 @@ const CODE_AREA_GAP = 5;
  * @param {string} args.corner - 置き場所（`HINT_CORNERS`）。
  * @param {{width: number, height: number}} args.balloon - 吹き出しの大きさ。
  * @param {{width: number, height: number, left: ?number, top: ?number}} args.viewport - 画面の大きさ（`hintViewport`）。
- * @param {?{right: number}} [args.codeArea] - スクリプトエリア（`HINT_CORNERS.CODE_AREA` のとき。出ていなければ右の角）。
+ * @param {?{right: number}} [args.codeArea] - `HINT_CORNERS.CODE_AREA` のときの、スクリプトエリアかエディタ（グループの
+ *   `area`）。出ていなければ右の角。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: null}} 置き方。
  */

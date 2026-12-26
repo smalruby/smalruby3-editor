@@ -17,6 +17,7 @@
 // lesson-hint-minimized.jsx）。子どもはヒントを読んで操作するときに閉じてしまい、手順を見失っていたため。
 // 枠・しっぽ・ヘッダー・ボタンの見た目は共通の吹き出し（components/balloon）を使う。
 // document.body に portal で出す（エディタの列のレイアウトに影響しない）。
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -34,6 +35,7 @@ import {
     findHintTargetRect,
     focusSides,
     hintGroup,
+    hintGroupMaxWidth,
     hintRing,
     hintViewport,
     preferredSides,
@@ -156,11 +158,17 @@ const sameRect = (a, b) =>
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, alsoRect: ?object, lookRects: ?Array<object>, placement: ?object,
- *   remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を見る場所
- *   （グループの無い場所は null）。
+ *   maxWidth: ?number, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
+ *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
-    const [state, setState] = useState({ targetRect: null, alsoRect: null, lookRects: null, placement: null });
+    const [state, setState] = useState({
+        targetRect: null,
+        alsoRect: null,
+        lookRects: null,
+        placement: null,
+        maxWidth: null,
+    });
     const measure = useCallback(() => {
         const el = balloonRef.current;
         if (!el || typeof document === 'undefined') return;
@@ -182,12 +190,13 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         const group = reading ? null : hintGroup(target, document, alsoTarget, focus);
         const lookRects = group ? findHintLookRects(group, document) : null;
         const alsoRect = group && alsoTarget ? findHintTargetRect(alsoTarget, document) : null;
+        const maxWidth = hintGroupMaxWidth(group, document);
         const placement = group
             ? computeHintCornerPlacement({
                   corner: group.corner,
                   balloon,
                   viewport,
-                  codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
+                  codeArea: findHintTargetRect(group.area, document),
               })
             : computeHintPlacement({
                   target: targetRect,
@@ -200,6 +209,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
             sameRect(prev.alsoRect, alsoRect) &&
+            prev.maxWidth === maxWidth &&
             JSON.stringify(prev.lookRects) === JSON.stringify(lookRects) &&
             prev.placement &&
             prev.placement.left === placement.left &&
@@ -207,11 +217,12 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
             prev.placement.side === placement.side &&
             JSON.stringify(prev.placement.arrow) === JSON.stringify(placement.arrow)
                 ? prev
-                : { targetRect, alsoRect, lookRects, placement },
+                : { targetRect, alsoRect, lookRects, placement, maxWidth },
         );
     }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
 
-    useLayoutEffect(measure, [measure, ...deps]);
+    // 幅の上限が決まると吹き出しの大きさが変わるので、測り直す
+    useLayoutEffect(measure, [measure, state.maxWidth, ...deps]);
     useEffect(() => {
         window.addEventListener('resize', measure);
         const timer = window.setInterval(measure, 300);
@@ -228,6 +239,9 @@ const viewportSize = () => hintViewport(document, window);
 
 // 画面の端から空ける幅（px。hint-targets.js の置き方の margin と同じ）
 const VIEWPORT_MARGIN = 8;
+
+// ブロックの絵と Ruby を横に並べる吹き出しの幅（px。lesson-hint.css の .balloon-compare と同じ 31.25rem）
+const COMPARE_WIDTH = 500;
 
 // ドラッグとみなすまでに動かす距離（px）。ヘッダーを押しただけの手ぶれで吹き出しを動かさない
 const DRAG_THRESHOLD = 4;
@@ -368,7 +382,7 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, alsoRect, lookRects, placement } = useHintPlacement(
+    const { targetRect, alsoRect, lookRects, placement, maxWidth } = useHintPlacement(
         target,
         focus,
         alsoTarget,
@@ -454,11 +468,15 @@ const LessonHint = ({
     // 下の端が画面の外に出る。上の端は hintViewport の top でバーの下にそろえる）
     const viewport = viewportSize();
     if (viewport.top > 0) balloonStyle.maxHeight = viewport.height - viewport.top - 2 * VIEWPORT_MARGIN;
+    // 吹き出しの種類ごとの幅（css の max-width）より狭いときだけ効く
+    if (maxWidth) balloonStyle['--hint-max-width'] = `${maxWidth}px`;
     // ルビータブの場所は、周りを暗くせずに輪で指す（スポットライトの代わり）
     const ring = hintRing(target) && targetRect;
     const showRuby = Boolean(ruby) && !lastResort;
     // ブロックの絵と Ruby を横に並べるときは、吹き出しを広げる
     const compare = showRuby && Boolean(blocksXml || blocksError);
+    // 幅を狭めたときは、横に並べると字が読めないほど縮むので、縦に重ねる（スマホの幅と同じ）
+    const stacked = Boolean(maxWidth) && maxWidth < COMPARE_WIDTH;
     let balloonClassName = styles.balloon;
     if (hasDiagram) balloonClassName = styles.balloonWide;
     if (compare) balloonClassName = styles.balloonCompare;
@@ -636,7 +654,11 @@ const LessonHint = ({
                                 </p>
                             ) : null}
                             {compare ? (
-                                <div className={styles.compare} data-testid="lesson-hint-compare">
+                                <div
+                                    className={classNames(styles.compare, { [styles.compareStacked]: stacked })}
+                                    data-testid="lesson-hint-compare"
+                                    data-stacked={stacked ? 'true' : 'false'}
+                                >
                                     <div className={styles.compareBlocks}>{blocksPart}</div>
                                     <div className={styles.compareRuby}>
                                         <LessonHintRuby ruby={ruby} />
