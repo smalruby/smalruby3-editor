@@ -67,6 +67,10 @@ const notice = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+/** sub の受信箱への書き込みだけ（メールの受信箱は handler-co-teacher-notifications.test.ts で確かめる）。 */
+const toOwnInbox = (updates: Array<Record<string, unknown>>) =>
+  updates.filter(u => (u.Key as Record<string, unknown>).teacherSub === 'dev-test-teacher');
+
 describe('お知らせセンター (EPIC #1111)', () => {
   let handler: (event: unknown) => Promise<{ statusCode?: number; body?: string }>;
 
@@ -147,7 +151,7 @@ describe('お知らせセンター (EPIC #1111)', () => {
       }));
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body || '{}')).toEqual({ updated: 2 });
-      expect(updates).toHaveLength(2);
+      expect(toOwnInbox(updates)).toHaveLength(2);
       expect(updates[0].Key).toEqual({ teacherSub: 'dev-test-teacher', notificationId: 'n1' });
       // Never create phantom rows; never overwrite an earlier readAt.
       expect(updates[0].ConditionExpression).toContain('attribute_exists');
@@ -175,7 +179,7 @@ describe('お知らせセンター (EPIC #1111)', () => {
       }));
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body || '{}')).toEqual({ updated: 2 });
-      expect(updates.map(u => (u.Key as Record<string, unknown>).notificationId)).toEqual(['n3', 'n1']);
+      expect(toOwnInbox(updates).map(u => (u.Key as Record<string, unknown>).notificationId)).toEqual(['n3', 'n1']);
     });
 
     test('ids that vanished (TTL race) are skipped, not errors', async () => {

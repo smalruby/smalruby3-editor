@@ -6,6 +6,7 @@ import * as lambdaNodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as apigatewayv2Integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as apigatewayv2Authorizers from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
@@ -13,6 +14,7 @@ import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as path from 'path';
 import { Construct } from 'constructs';
 
+import { BROADCAST_PARTITION } from '../lambda/notification-lib';
 import { resolveCorsOrigins } from './cors-origins';
 import {
   ZONE_RECORDS_ID,
@@ -190,11 +192,21 @@ export class SmalrubyAdminStack extends cdk.Stack {
 
     // お知らせ (notification center, EPIC #1111): this stack is the single
     // WRITER of teacher notices; reads happen through the classroom API with
-    // the teacher's own auth. Write-only grant keeps that asymmetry honest.
+    // the teacher's own auth. Write-only grant keeps that asymmetry honest;
+    // 読めるのは全員へのお知らせだけ（運営の一覧に要る。先生の受信箱は読めない）。
     const notificationsTable = dynamodb.Table.fromTableAttributes(this, 'NotificationsRef', {
       tableName: `ClassroomNotifications${stageSuffix}`,
     });
     notificationsTable.grantWriteData(handlerFn);
+    handlerFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Query'],
+      resources: [notificationsTable.tableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BROADCAST_PARTITION] },
+        // ForAllValues だけだと、キーの無い要求にも一致する。
+        'Null': { 'dynamodb:LeadingKeys': 'false' },
+      },
+    }));
 
     // --- Custom Domain ---
 
@@ -310,6 +322,10 @@ export class SmalrubyAdminStack extends cdk.Stack {
 
     // お知らせ送信 (notification center #1111)
     addRoute('/admin/notifications', [apigatewayv2.HttpMethod.POST]);
+    // 全員へのお知らせ (#5144)
+    addRoute('/admin/notifications/broadcasts',
+      [apigatewayv2.HttpMethod.GET, apigatewayv2.HttpMethod.POST]);
+    addRoute('/admin/notifications/broadcasts/cancel', [apigatewayv2.HttpMethod.POST]);
 
     // Single-operator tool: a human never needs more than a couple of
     // requests per second, so throttle hard to cap the API-GW request bill an
