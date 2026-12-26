@@ -351,6 +351,51 @@ const joinTextAndOtherPlayer = (b, parent) => {
     return 'join';
 };
 
+// join ("相手は ") (variable p), or join (variable p) (variable p) with `both`.
+const joinTextAndVariable = (b, parent, { both = false } = {}) => {
+    const variable = (id) =>
+        b.createBlock({
+            id,
+            opcode: 'data_variable',
+            inputs: {},
+            fields: { VARIABLE: { name: 'VARIABLE', id: 'varP', value: 'p' } },
+            next: null,
+            parent: 'join',
+            shadow: false,
+            topLevel: false,
+        });
+    b.createBlock(textShadow('shS1', '相手は ', 'join'));
+    b.createBlock(textShadow('shS2', '', 'join'));
+    if (both) {
+        variable('var1');
+    }
+    variable('var2');
+    b.createBlock({
+        id: 'join',
+        opcode: 'operator_join',
+        inputs: {
+            STRING1: { name: 'STRING1', block: both ? 'var1' : 'shS1', shadow: 'shS1' },
+            STRING2: { name: 'STRING2', block: 'var2', shadow: 'shS2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'join';
+};
+
+// join (other player's position) (""): not seen yet at the start.
+const joinOtherPlayerAndBlank = (b, parent) => {
+    joinTextAndOtherPlayer(b, parent);
+    b.getBlock('join').inputs = {
+        STRING1: { name: 'STRING1', block: 'op', shadow: 'shS1' },
+        STRING2: { name: 'STRING2', block: 'shS2', shadow: 'shS2' },
+    };
+    return 'join';
+};
+
 const INTERPOLATION = '@ruby:interpolation';
 
 // A koshien coordinate reporter of the player.
@@ -436,6 +481,12 @@ const drainThreads = async (vm) => {
 };
 
 const journalOf = (vm) => (vm.runtime.koshienMockState && vm.runtime.koshienMockState.journal) || [];
+
+// The lines of the messages the AI sent.
+const messagesOf = (vm) =>
+    journalOf(vm)
+        .filter((e) => e.kind === 'action' && /Message/.test(e.text))
+        .map((e) => e.text);
 
 test('practice game: join (text) (player x) stops the AI and keeps the error in the journal', async (t) => {
     const vm = await makeVm();
@@ -648,7 +699,74 @@ test('practice game: a string interpolation of a position not seen yet is not st
         [],
         'no error',
     );
+    t.same(messagesOf(vm), ['Message "相手は "'], 'nil is "" in the text, not "null"');
     t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('practice game: nil in a variable is "" in a string interpolation', async (t) => {
+    // `@p = koshien.other_player` then `"相手は #{@p}"`.
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinTextAndVariable, { opcode: 'koshien_setMessage' });
+    target.createVariable('varP', 'p', '');
+    target.variables.varP.value = null;
+    markJoins(target, { join: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(messagesOf(vm), ['Message "相手は "']);
+
+    // The same block shows the value again once the variable holds one.
+    target.variables.varP.value = '3:4';
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(messagesOf(vm), ['Message "相手は 3:4"']);
+    t.equal(target.variables.varP.value, '3:4', 'the variable is not changed');
+    t.end();
+});
+
+test('practice game: nil on both sides of a string interpolation is ""', async (t) => {
+    // `"#{@p}#{@p}"`
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, (b, parent) => joinTextAndVariable(b, parent, { both: true }), {
+        opcode: 'koshien_setMessage',
+    });
+    target.createVariable('varP', 'p', '');
+    target.variables.varP.value = null;
+    markJoins(target, { join: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(messagesOf(vm), ['Message ""']);
+    t.end();
+});
+
+test('practice game: nil alone in a string interpolation, and nil.to_s, are ""', async (t) => {
+    // `"#{koshien.other_player}"` and `koshien.other_player.to_s` are both join (x) ("").
+    for (const marker of [INTERPOLATION, '@ruby:method:to_s']) {
+        const vm = await makeVm();
+        const target = buildAiTarget(vm, joinOtherPlayerAndBlank, { opcode: 'koshien_setMessage' });
+        markJoins(target, { join: marker });
+
+        vm.runtime.greenFlag();
+        await drainThreads(vm);
+        t.same(messagesOf(vm), ['Message ""'], marker);
+    }
+    t.end();
+});
+
+test('outside the practice game, a string interpolation of nil behaves as Scratch', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, joinTextAndVariable, { withHat: false });
+    target.createVariable('varP', 'p', '');
+    target.variables.varP.value = null;
+    markJoins(target, { join: INTERPOLATION });
+    const said = [];
+    vm.runtime.on('SAY', (_target, _type, text) => said.push(text));
+
+    vm.runtime._pushThread('say', target);
+    await drainThreads(vm);
+    t.ok(said.includes('相手は null'), 'the Scratch text');
     t.end();
 });
 
@@ -2256,6 +2374,43 @@ test('practice game: an item of a list given to move is shown as it is (#4069)',
         errors.map((e) => e.text),
         ['move (20:20): 移動できない座標です'],
     );
+    t.end();
+});
+
+// get map area (join (VALUE x) (join (":") (VALUE y))) with VALUE = the other player:
+// `koshien.get_map_area("#{koshien.other_player_x}:#{koshien.other_player_y}")`.
+const mapAreaAtOtherPlayer = (b, id, parent) => {
+    const position = joinPosition(b, id);
+    b.getBlock('px').fields.TARGET.value = 'other_player';
+    b.getBlock('py').fields.TARGET.value = 'other_player';
+    b.createBlock(textShadow('shPos', '', id));
+    b.createBlock({
+        id,
+        opcode: 'koshien_getMapArea',
+        inputs: { POSITION: { name: 'POSITION', block: position, shadow: 'shPos' } },
+        fields: {},
+        next: 'turn',
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+};
+
+test('practice game: a position made of nil by a string interpolation is refused, not (0, 0)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, mapAreaAtOtherPlayer);
+    markJoins(target, { outer: INTERPOLATION, inner: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(
+        journalOf(vm)
+            .filter((e) => e.kind === 'error')
+            .map((e) => e.text),
+        ['get map (:): 指定された座標はマップ上に存在しません'],
+    );
+    t.equal(vm.runtime._primitives.koshien_map({ POSITION: '0:0' }), -1, 'the corner is not revealed');
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
     t.end();
 });
 

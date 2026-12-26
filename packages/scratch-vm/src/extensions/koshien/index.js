@@ -9,6 +9,7 @@ const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
 const {
     CHECKED_OPERATORS,
+    nilsToText,
     NO_NILS,
     checkNilCoordinate,
     describePosition,
@@ -1300,7 +1301,7 @@ class KoshienBlocks {
         if (!primitives) {
             return;
         }
-        CHECKED_OPERATORS.forEach(({ opcode, check, command, exemptMarker }) => {
+        CHECKED_OPERATORS.forEach(({ opcode, check, command, exemptMarker, nilTextMarkers }) => {
             const current = primitives[opcode];
             if (typeof current !== 'function') {
                 return;
@@ -1321,6 +1322,14 @@ class KoshienBlocks {
                         if (command) {
                             return;
                         }
+                    }
+                    // The markers are looked up only when an input is nil.
+                    if (
+                        nilTextMarkers &&
+                        Object.values(args).includes(null) &&
+                        nilTextMarkers.some((marker) => blockHasMarker(args, util, marker))
+                    ) {
+                        return original(nilsToText(args), util);
                     }
                 }
                 return original(args, util);
