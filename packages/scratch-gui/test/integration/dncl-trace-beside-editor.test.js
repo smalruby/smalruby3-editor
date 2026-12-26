@@ -98,6 +98,13 @@ const resetDisplayFromDrawer = async () => {
     await waitForJapaneseEditor(driver, true);
 };
 
+// The toolbar of the phone has no room for the switch of the run counts and the trace: it is an item of the ⋯
+// menu there (Issue #5127).
+const turnTraceOff = async () => {
+    await clickXpath('//*[@data-testid="ruby-toolbar-more-menu"]');
+    await clickXpath('//*[@data-testid="ruby-toolbar-menu-run-counts"]');
+};
+
 describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -112,7 +119,7 @@ describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => 
         await waitForFontSize(12);
         await driver.wait(async () => (await measure()).hidden <= 0, 10000, 'A line is cut at the right');
 
-        await clickXpath('//*[@data-testid="ruby-toolbar-run-counts"]');
+        await turnTraceOff();
         await waitForFontSize(16);
     });
 
@@ -137,7 +144,7 @@ describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => 
         await resetDisplayFromDrawer();
         await waitForFontSize(12);
 
-        await clickXpath('//*[@data-testid="ruby-toolbar-run-counts"]');
+        await turnTraceOff();
         await waitForFontSize(16);
     });
 

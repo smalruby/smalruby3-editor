@@ -1,8 +1,8 @@
 /* eslint-env jest */
-// The parts of the toolbar leave it one by one when the toolbar does not fit in its column: first the middle
-// part (the rules of the problem of the Japanese tab, Issue #3556; the sprite selector of the Ruby tab,
-// Issue #4326), then the switches of the Japanese tab: the line numbers and the rules (Issue #4345), the run
-// counts and the trace, and the auto-correct (Issue #4651).
+// The parts of the toolbar leave it one by one when the toolbar does not fit in its column. The Japanese tab:
+// first the switch of the run counts and the trace (Issue #5127), then the rules of the problem (Issue #3556),
+// the switch of the line numbers and the rules (Issue #4345) and the switch of the auto-correct (Issue #4651).
+// The Ruby tab: the sprite selector (Issue #4326).
 import { maxFitLevel, nextFitLevel } from '../../../src/components/ruby-toolbar/toolbar-fit.js';
 
 describe('maxFitLevel', () => {

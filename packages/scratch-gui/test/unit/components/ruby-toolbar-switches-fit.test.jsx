@@ -1,8 +1,10 @@
 /* eslint-env jest */
 // Issue #4651: with the switch of the run counts and the trace, the toolbar of the Japanese tab was wider than
 // its column on an iPad even after the rules of the problem (#3556) and the switch of the line numbers and the
-// rules (#4345) had left it, and ⋯ was hidden under the stage column. The switch of the run counts and then the
-// switch of the auto-correct go to ⋯ too, until the toolbar fits.
+// rules (#4345) had left it, and ⋯ was hidden under the stage column. The switch of the run counts and the switch
+// of the auto-correct go to ⋯ too, until the toolbar fits.
+// Issue #5127: the switch of the run counts goes first, so that the parts that were there before it stay where
+// they were in the lessons that do not use it.
 import '@testing-library/jest-dom';
 import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
@@ -38,9 +40,9 @@ const byTestId = (container, id) => container.querySelector(`[data-testid="${id}
 
 // The parts that can leave the toolbar, in the order they leave, and their widths
 const PARTS = [
+    ['ruby-toolbar-run-counts', 162],
     ['ruby-tab-problem-settings', 140],
     ['ruby-toolbar-rules', 135],
-    ['ruby-toolbar-run-counts', 162],
     ['ruby-toolbar-auto-correct', 106],
 ];
 const STEP_LINE_WIDTH = 90;
@@ -88,6 +90,36 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         global.ResizeObserver = OriginalResizeObserver;
         window.matchMedia = originalMatchMedia;
         jest.restoreAllMocks();
+    });
+
+    // Issue #5127: the columns around the widths where a part leaves. Without the switch of the run counts, the
+    // whole toolbar is 712px, and 572px without the rules of the problem
+    test.each([
+        [508, ['ruby-toolbar-auto-correct']],
+        [570, ['ruby-toolbar-auto-correct']],
+        [572, ['ruby-toolbar-rules', 'ruby-toolbar-auto-correct']],
+        [710, ['ruby-toolbar-rules', 'ruby-toolbar-auto-correct']],
+        [712, ['ruby-tab-problem-settings', 'ruby-toolbar-rules', 'ruby-toolbar-auto-correct']],
+        [872, ['ruby-tab-problem-settings', 'ruby-toolbar-rules', 'ruby-toolbar-auto-correct']],
+        [874, PARTS.map(([id]) => id)],
+    ])('in a column of %ipx, the parts that were there before the switch of the run counts stay', (width, parts) => {
+        clientWidth = width;
+        const { container } = render(toolbarElement({ ...baseProps(), runCountsShown: false }));
+        expect(partsIn(container)).toEqual(parts);
+    });
+
+    test('only the switch of the run counts is in the menu, over the separator, when the rest fits', () => {
+        clientWidth = 800;
+        const props = { ...baseProps(), runCountsShown: false };
+        const { container } = render(toolbarElement(props));
+        fireEvent.click(byTestId(container, 'ruby-toolbar-more-menu'));
+        expect(byTestId(container, 'ruby-toolbar-menu-problem-settings')).toBeNull();
+        expect(byTestId(container, 'ruby-toolbar-menu-rules')).toBeNull();
+        const item = byTestId(container, 'ruby-toolbar-menu-run-counts');
+        expect(item.previousElementSibling).toBeNull();
+        expect(item.nextElementSibling).toHaveAttribute('role', 'separator');
+        fireEvent.click(item);
+        expect(props.onToggleRunCounts).toHaveBeenCalledTimes(1);
     });
 
     test('the switch of the run counts goes to the menu, and toggles there', () => {
@@ -153,9 +185,9 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         expect(partsIn(container)).toEqual([]);
         resize(530);
         expect(partsIn(container)).toEqual(ids.slice(3));
-        resize(690);
+        resize(665);
         expect(partsIn(container)).toEqual(ids.slice(2));
-        resize(830);
+        resize(805);
         expect(partsIn(container)).toEqual(ids.slice(1));
         resize(970);
         expect(partsIn(container)).toEqual(ids);
@@ -175,9 +207,9 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         expect(partsIn(container)).toEqual(ids.slice(1));
     });
 
-    // Turning the run counts on brings 「1 行進める」, and the switch that was pressed leaves the toolbar (1024px)
+    // Turning the run counts on brings 「1 行進める」, and the switch that was pressed leaves the toolbar
     test('the focus goes to ⋯ when the switch that has it leaves the toolbar', () => {
-        clientWidth = 644;
+        clientWidth = 900;
         const props = baseProps();
         const { container, rerender } = render(toolbarElement(props));
         const runCounts = byTestId(container, 'ruby-toolbar-run-counts');
@@ -188,7 +220,7 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
     });
 
     test('the focus outside the toolbar stays there when a switch leaves the toolbar', () => {
-        clientWidth = 644;
+        clientWidth = 900;
         const props = baseProps();
         const { container, rerender } = render(toolbarElement(props));
         rerender(toolbarElement({ ...props, onStepLine: jest.fn() }));
@@ -217,7 +249,7 @@ describe('ruby-toolbar: the switches of the Japanese tab when the toolbar does n
         test('the switches stay in the toolbar when it fits', () => {
             clientWidth = 786;
             const { container } = render(toolbarElement({ ...baseProps(), onStepLine: jest.fn() }));
-            expect(partsIn(container)).toEqual(['ruby-toolbar-run-counts', 'ruby-toolbar-auto-correct']);
+            expect(partsIn(container)).toEqual(['ruby-toolbar-rules', 'ruby-toolbar-auto-correct']);
         });
     });
 

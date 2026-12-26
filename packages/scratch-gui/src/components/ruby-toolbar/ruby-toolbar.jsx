@@ -30,24 +30,25 @@ const RubyToolbar = (props) => {
     const toolbarRef = useRef(null);
 
     // Parts of the toolbar leave it one by one when the toolbar is wider than its column (toolbar-fit.js):
-    // 1. The middle part.
+    // 1. Issue #4651, #5127: the switch of the run counts of the Japanese tab, a switch item of the ⋯ menu then. It
+    //    goes first, so that the parts that were there before it stay where they were.
+    // 2. The middle part (the first and only one of the Ruby tab).
     //    - Issue #3556: the rules of the problem of the Japanese tab (a middle or large stage on a 1024px
     //      screen). The green band shows them as letters and the ⋯ menu changes them
     //      (docs/dncl/README.md の「設定（冒頭の説明文）」).
     //    - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
     //      chosen from the sprite pane beside the stage.
-    // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
-    //    upright). It is a switch item of the ⋯ menu then.
-    // 3, 4. Issue #4651: the switches of the run counts and of the auto-correct of the Japanese tab, switch items
-    //    of the ⋯ menu as well (the iPads, and the small phones by Issue #4671).
+    // 3. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
+    //    upright), a switch item of the ⋯ menu as well.
+    // 4. Issue #4651: the switch of the auto-correct of the Japanese tab, a switch item of the ⋯ menu as well.
     const [fitLevel, setFitLevel] = useState(0);
     const fitLevelRef = useRef(0);
     const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
     const maxLevel = maxFitLevel({ dnclMode: !!dnclMode });
-    const middleOutOfToolbar = fitLevel >= 1;
-    const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
-    const runCountsOutOfToolbar = !!dnclMode && fitLevel >= 3;
+    const runCountsOutOfToolbar = !!dnclMode && fitLevel >= 1;
+    const middleOutOfToolbar = fitLevel >= (dnclMode ? 2 : 1);
+    const rulesOutOfToolbar = !!dnclMode && fitLevel >= 3;
     const autoCorrectOutOfToolbar = !!dnclMode && fitLevel >= 4;
     // The level the toolbar on the screen was rendered with: the measures are of that toolbar
     const renderedLevelRef = useRef(0);
@@ -704,7 +705,8 @@ const RubyToolbar = (props) => {
                                     {intl.formatMessage(messages.changeProblemSettings)}
                                 </div>
                             )}
-                            {/* The switches that are out of the toolbar, in the order they leave it */}
+                            {/* The switches that are out of the toolbar, in the order they have in the toolbar: the items
+                                that were there before the switch of the run counts stay above it (Issue #5127) */}
                             {rulesOutOfToolbar &&
                                 renderMenuSwitch({
                                     testId: 'ruby-toolbar-menu-rules',
@@ -732,7 +734,7 @@ const RubyToolbar = (props) => {
                                     title: autoCorrectTitle,
                                     label: messages.autoCorrectSwitch,
                                 })}
-                            {(rulesOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
+                            {(runCountsOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
                                 <div className={styles.moreMenuSeparator} role="separator" />
                             )}
                             <div

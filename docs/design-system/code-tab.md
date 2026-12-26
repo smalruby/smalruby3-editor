@@ -327,7 +327,7 @@
 
 | 部分・状態 | 値 | トークン | 理由 |
 |---|---|---|---|
-| 出し入れ | ツールバーのスイッチ「実行回数とトレース」（「行番号と罫線」の右）。ツールチップは「実行した回数を行番号の横に、変数の値の変化を表に出す」。札は読むモードのときだけ出し、トレースの欄は書くモードでも出したまま（エディタの高さを変えない。振る舞いは [`../dncl/design.md`](../dncl/design.md) の「出し入れ」） | `.switch` | 1 つのものの表示 / 非表示なのでスイッチ（[`components/buttons.md`](components/buttons.md) の「スイッチ」） |
+| 出し入れ | ツールバーのスイッチ「実行回数とトレース」（「行番号と罫線」の右。入りきらない幅では、最初に `⋯` メニューへ移す・[`components/menus.md`](components/menus.md)）。ツールチップは「実行した回数を行番号の横に、変数の値の変化を表に出す」。札は読むモードのときだけ出し、トレースの欄は書くモードでも出したまま（エディタの高さを変えない。振る舞いは [`../dncl/design.md`](../dncl/design.md) の「出し入れ」） | `.switch` | 1 つのものの表示 / 非表示なのでスイッチ（[`components/buttons.md`](components/buttons.md) の「スイッチ」） |
 | 置き場 | 左の列の中、エディタの下。境目は `1px solid $ui-black-transparent`。地は `$ui-white` | `$color-border`・`$color-surface` | 行番号と表の行を縦に並べて見られる |
 | 実行回数の札 | 行番号の右（Monaco の行の装飾の欄。スイッチを入れているあいだは `lineDecorationsWidth` を 40px にして空けておく）。太字 11px・行の高さ 16px・最小の幅 30px・中央寄せ・角丸 8px・地 `$looks-light-transparent`・文字 `$looks-secondary`（ダークは `#c7b3f2`）。実行する前は空。0 回の札は不透明度 0.35 | `$looks-light-transparent`・`$looks-secondary` | 「(05) は何回」と行番号と一緒に言える。罫線と文字の位置が動かない（数を行の右の端に出す・地の濃さで出す、の案より読みやすかった） |
 | 実行しているいまの行 | 行の地 `#fff1c2`（ダークは `#4a3f18`）。エディタの行の装飾 `dncl-step-current`。実行しているあいだプログラム全体にかかる薄い紫（`executing-line`）より前に出す（装飾の `zIndex: 1`。CSS の `z-index` だと文字の上に出て文字が隠れる） | `$color-trace-current` | 1 行ずつ進めたとき、表に増えた行と対で見る |
