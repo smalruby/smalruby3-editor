@@ -214,18 +214,7 @@ const ExpressionHandlers = {
         preBlocks.push(...split.preBlocks);
 
         const name = node.name;
-        const savedIsValue = this._context.isValue;
-        this._context.isValue = true;
-        const args = (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
-            const result = this.visit(childNode);
-            if (this._isMissingOperand(childNode, result)) {
-                throw this._wrongInstructionError(node);
-            }
-            const s = this._splitPreBlocksAndValue(result);
-            preBlocks.push(...s.preBlocks);
-            return s.value;
-        });
-        this._context.isValue = savedIsValue;
+        const args = this._visitArguments(node, preBlocks);
 
         let rubyBlockArgs;
         if (node.block && node.block.parameters) {
@@ -646,6 +635,25 @@ const ExpressionHandlers = {
     },
 
     /**
+     * Visit the arguments of a call or of `super(...)` as values.
+     * @param {object} node - The CallNode or the SuperNode.
+     * @param {Array} preBlocks - Gets what has to be put before the call (the calls in the arguments).
+     * @returns {Array} The values of the arguments.
+     */
+    _visitArguments(node, preBlocks) {
+        return (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
+            const result = this._visitAsValue(childNode);
+            // `super("a#{@x}")`: put in an input, nothing stopped with a JavaScript error (issue #1885).
+            if (this._isMissingOperand(childNode, result)) {
+                throw this._wrongInstructionError(node);
+            }
+            const split = this._splitPreBlocksAndValue(result);
+            preBlocks.push(...split.preBlocks);
+            return split.value;
+        });
+    },
+
+    /**
      * Common handler for SuperNode and ForwardingSuperNode.
      * @param {object} node - AST node
      * @param {boolean} isForwarding - true for bare super (forward all args)
@@ -700,16 +708,7 @@ const ExpressionHandlers = {
             }
         } else {
             // Explicit arguments from super(a, b, ...)
-            args = (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
-                const result = this._visitAsValue(childNode);
-                // `super("a#{@x}")`: put in an input, nothing stopped with a JavaScript error (issue #1885).
-                if (this._isMissingOperand(childNode, result)) {
-                    throw this._wrongInstructionError(node);
-                }
-                const split = this._splitPreBlocksAndValue(result);
-                preBlocks.push(...split.preBlocks);
-                return split.value;
-            });
+            args = this._visitArguments(node, preBlocks);
             // `super(@x = 1)`: a command has no value to pass, and was lost without an error (issue #5267).
             if (args.some((arg) => this._isCommandValue(arg)) || this._hasLostPreBlock(preBlocks)) {
                 throw this._wrongInstructionError(node);
