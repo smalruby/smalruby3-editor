@@ -258,6 +258,78 @@ const isCaseSubjectCall = (Generator, block) => {
 };
 
 /**
+ * The statements that run before a block, the nearest first: those before the statement that holds it,
+ * and those before each C block that holds that.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @yields {object} The statement.
+ */
+const statementsBefore = function* (Generator, block) {
+    for (let child = block; child; ) {
+        const parent = child.parent ? Generator.getBlock(child.parent) : null;
+        if (parent && parent.next === child.id) yield parent;
+        child = parent;
+    }
+};
+
+const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
+
+/**
+ * The code of the subject of a `case` that a block reads the value of: the block that calls a method of the
+ * subject, or that saves its value, is not written (see `isCaseSubjectCall`), so the call is written
+ * where its value is read (issue #5133).
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - A smalrubyRuby_returnValue block, or a data_variable block of a saved value.
+ * @returns {?Array} The code and its order, or null when the value is not of such a block.
+ */
+export const caseSubjectCallCode = (Generator, block) => {
+    const isVariable = block.opcode === 'data_variable';
+    if (isVariable && !/^_ret\d+$/.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
+    for (const statement of statementsBefore(Generator, block)) {
+        if (isVariable) {
+            if (
+                statement.opcode === 'data_setvariableto' &&
+                Generator.getFieldId(statement, 'VARIABLE') === Generator.getFieldId(block, 'VARIABLE')
+            ) {
+                if (!isCaseSubjectCall(Generator, statement)) return null;
+                return Generator.blockToCode(Generator.getBlock(statement.inputs.VALUE.block));
+            }
+        } else if (METHOD_OPCODE_PATTERN.test(statement.opcode)) {
+            if (!isCaseSubjectCall(Generator, statement)) return null;
+            const order =
+                Generator.getFieldValue(statement, 'METHOD') === '*'
+                    ? Generator.ORDER_MULTIPLICATIVE
+                    : Generator.ORDER_FUNCTION_CALL;
+            return [Generator[statement.opcode](statement).trim(), order];
+        }
+    }
+    return null;
+};
+
+/**
+ * The names that the generator writes in another way than the text of the subject of a `case` has them:
+ * the instance variables of `attr_accessor`, and the block parameters, that get their names later.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The if block of the `case`.
+ * @returns {object} The names, for `isSameExpression`.
+ */
+export const namesInCaseSubject = (Generator, block) => {
+    const names = {};
+    (Generator._attrAccessorNames || []).forEach((name) => {
+        names[`@${name}`] = name;
+    });
+    for (let b = block; b; b = b.parent ? Generator.getBlock(b.parent) : null) {
+        Generator.getRubyMarkers(b).forEach((marker) => {
+            const match = marker.match(/^@ruby:block_param:(\d+):(\S+)$/);
+            // The first parameters of two loops, one in the other, are both `_bp_1_`: the block does not tell
+            // which loop it is of, so all the names are read as it. A name in both is the one of the nearest.
+            if (match && !Object.hasOwn(names, match[2])) names[match[2]] = `_bp_${match[1]}_`;
+        });
+    }
+    return names;
+};
+
+/**
  * The comments of the blocks in the inputs of a block, without the comment of the block itself.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.

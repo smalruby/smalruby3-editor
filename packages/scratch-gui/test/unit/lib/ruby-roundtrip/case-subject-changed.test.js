@@ -1,0 +1,357 @@
+// === Smalruby: This file is Smalruby-specific (the blocks of the subject of case changed, issue #5133) ===
+/**
+ * The line of a `case` was written from the text the converter kept in its marker
+ * (`@ruby`:syntax:case:<subject>:<number>), so a subject changed on the blocks screen came back as it
+ * was before, and the change was lost when that Ruby was converted again (issue #5133).
+ */
+import dedent from 'dedent';
+import RubyGenerator from '../../../../src/lib/ruby-generator';
+import {
+    expectRoundTrip,
+    makeConverter,
+    makeSpriteTarget,
+    rubyToBlocksToRuby,
+    setupRubyGenerator,
+} from '../../helpers/ruby-roundtrip-helper';
+
+const FOO = dedent`
+    def self.foo(a)
+      return a * 2
+    end
+`;
+const caseOf = (subject, whens = ['1', '2']) =>
+    `case ${subject}\n${whens.map((when, i) => `when ${when}\n  move(${i + 1})\n`).join('')}end`;
+
+describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133)', () => {
+    let target, runtime, converter;
+
+    beforeEach(() => {
+        ({ target, runtime } = makeSpriteTarget());
+        setupRubyGenerator();
+        converter = makeConverter(target, runtime);
+    });
+
+    const allBlocks = () => Object.values(target.blocks._blocks);
+    const blocksOf = (opcode) => allBlocks().filter((b) => b.opcode === opcode);
+    const inputOf = (block, name) => target.blocks.getBlock(block.inputs[name].block);
+
+    // The blocks on the left of the `==` of each `when`, in order
+    const subjects = () => {
+        const found = [];
+        let block = allBlocks().find(
+            (b) =>
+                /^control_if/.test(b.opcode) && !/^control_if/.test(target.blocks.getBlock(b.parent)?.opcode || ''),
+        );
+        while (block && /^control_if/.test(block.opcode)) {
+            found.push(inputOf(inputOf(block, 'CONDITION'), 'OPERAND1'));
+            block = block.inputs.SUBSTACK2 ? inputOf(block, 'SUBSTACK2') : null;
+        }
+        return found;
+    };
+
+    const createVariable = (name) => target.createVariable(`id-${name}`, name, '');
+    // The menu of a variable block: another variable
+    const chooseVariable = (block, name) => Object.assign(block.fields.VARIABLE, { id: `id-${name}`, value: name });
+
+    const generate = () => RubyGenerator.targetToCode(target, { version: converter.version }).trim();
+    // The Ruby of the changed blocks, that comes back the same when it is converted again
+    const expectChanged = async (expected) => {
+        expect(generate()).toBe(expected);
+        ({ target, runtime } = makeSpriteTarget());
+        await expectRoundTrip(makeConverter(target, runtime), target, expected);
+    };
+
+    describe('the same subject in every when is a case', () => {
+        test('a variable', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('@a'));
+            createVariable('b');
+            subjects().forEach((b) => chooseVariable(b, 'b'));
+            await expectChanged(caseOf('@b'));
+        });
+
+        test('a variable with a new name', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('@a'));
+            const variable = Object.values(target.variables).find((v) => v.name === 'a');
+            variable.name = 'b';
+            subjects().forEach((b) => {
+                b.fields.VARIABLE.value = 'b';
+            });
+            await expectChanged(caseOf('@b'));
+        });
+
+        test('a number', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('3'));
+            subjects().forEach((b) => {
+                b.fields.TEXT.value = '4';
+            });
+            await expectChanged(caseOf('4'));
+        });
+
+        test('a string', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('"a b"'));
+            subjects().forEach((b) => {
+                b.fields.TEXT.value = 'ab';
+            });
+            await expectChanged(caseOf('"ab"'));
+        });
+
+        test('a number in an expression', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('(@a + 1) * 2'));
+            subjects().forEach((b) => {
+                inputOf(b, 'NUM2').fields.NUM.value = '3';
+            });
+            await expectChanged(caseOf('(@a + 1) * 3'));
+        });
+
+        test('the order of the calculation', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('(@a + @b) * @c', ['1']));
+            const multiply = subjects()[0];
+            const add = inputOf(multiply, 'NUM1');
+            const [a, b, c] = [inputOf(add, 'NUM1'), inputOf(add, 'NUM2'), inputOf(multiply, 'NUM2')];
+            const connect = (parent, name, child) => {
+                parent.inputs[name].block = child.id;
+                child.parent = parent.id;
+            };
+            const equals = target.blocks.getBlock(multiply.parent);
+            connect(equals, 'OPERAND1', add);
+            connect(add, 'NUM1', a);
+            connect(add, 'NUM2', multiply);
+            connect(multiply, 'NUM1', b);
+            connect(multiply, 'NUM2', c);
+            await expectChanged(caseOf('@a + @b * @c', ['1']));
+        });
+
+        test('the string of a method', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('"ab".reverse', ['"ba"', '"x"']));
+            inputOf(blocksOf('smalrubyRuby_stringMethod')[0], 'RECEIVER').fields.TEXT.value = 'cd';
+            await expectChanged(caseOf('"cd".reverse', ['"ba"', '"x"']));
+        });
+
+        test.each([
+            ['a chain of methods', '"ab".reverse.upcase', '"cd".reverse.upcase'],
+            ['two methods', '"ab".reverse + "x".upcase', '"cd".reverse + "x".upcase'],
+            ['a method that needs parentheses', '("ab" * 3).length', '("cd" * 3).length'],
+        ])('the string of %s', async (_name, before, after) => {
+            await rubyToBlocksToRuby(converter, target, caseOf(before));
+            blocksOf('text')
+                .filter((b) => b.fields.TEXT.value === 'ab')
+                .forEach((b) => {
+                    b.fields.TEXT.value = 'cd';
+                });
+            await expectChanged(caseOf(after));
+        });
+
+        test('the string of a method whose value is saved, with a method in when', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('"ab".reverse', ['"x".upcase', '"y".upcase']));
+            blocksOf('text').find((b) => b.fields.TEXT.value === 'ab').fields.TEXT.value = 'cd';
+            await expectChanged(
+                `@_ret2 = "x".upcase\n@_ret3 = "y".upcase\n${caseOf('"cd".reverse', ['@_ret2', '@_ret3'])}`,
+            );
+        });
+
+        // The number of both strings is the same, but the strings are not
+        test.each([
+            ['"01".length', '01', '"1".length', '1'],
+            ['"x" + "1.0"', '1.0', '"x" + "1"', '1'],
+            ['- 5.abs', '5', '-(7.abs)', '7'],
+        ])('%s, whose %s was changed', async (before, from, after, to) => {
+            await rubyToBlocksToRuby(converter, target, caseOf(before));
+            allBlocks()
+                .flatMap((b) => Object.values(b.fields))
+                .filter((field) => String(field.value) === from)
+                .forEach((field) => {
+                    field.value = to;
+                });
+            await expectChanged(caseOf(after));
+        });
+
+        test('the argument of a method of the program', async () => {
+            await rubyToBlocksToRuby(converter, target, `${FOO}\n\n${caseOf('foo(3)')}`);
+            const call = blocksOf('procedures_call')[0];
+            Object.values(inputOf(call, Object.keys(call.inputs)[0]).fields)[0].value = '4';
+            await expectChanged(`${FOO}\n\n${caseOf('foo(4)')}`);
+        });
+
+        test('a method in the argument of a method of the program', async () => {
+            await rubyToBlocksToRuby(converter, target, `${FOO}\n\n${caseOf('foo("ab".reverse)')}`);
+            blocksOf('text').find((b) => b.fields.TEXT.value === 'ab').fields.TEXT.value = 'cd';
+            await expectChanged(`${FOO}\n\n${caseOf('foo("cd".reverse)')}`);
+        });
+
+        test('with else and comments', async () => {
+            const code = (subject) =>
+                `# memo\ncase ${subject}\nwhen 1 # one\n  move(1)\n# two\nwhen 2\n  move(2)\nelse\n  move(3)\nend`;
+            await rubyToBlocksToRuby(converter, target, code('@a'));
+            createVariable('b');
+            subjects().forEach((b) => chooseVariable(b, 'b'));
+            await expectChanged(code('@b'));
+        });
+    });
+
+    describe('another subject in some of the whens is an if', () => {
+        test('the first when', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('@a'));
+            createVariable('b');
+            chooseVariable(subjects()[0], 'b');
+            await expectChanged('if @b == 1\n  move(1)\nelsif @a == 2\n  move(2)\nend');
+        });
+
+        test('a later when, with else and comments', async () => {
+            const code = '# memo\ncase @a\nwhen 1 # one\n  move(1)\n# two\nwhen 2\n  move(2)\nelse\n  move(3)\nend';
+            await rubyToBlocksToRuby(converter, target, code);
+            createVariable('b');
+            chooseVariable(subjects()[1], 'b');
+            expect(generate()).toBe(
+                '# memo\nif @a == 1 # one\n  move(1)\n# two\nelsif @b == 2\n  move(2)\nelse\n  move(3)\nend',
+            );
+        });
+
+        test('an expression', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('@a > 1', ['@b', '@c']));
+            chooseVariable(inputOf(subjects()[1], 'OPERAND1'), 'b');
+            const id = Object.values(target.variables).find((v) => v.name === 'b').id;
+            inputOf(subjects()[1], 'OPERAND1').fields.VARIABLE.id = id;
+            expect(generate()).toBe('if @a > 1 == @b\n  move(1)\nelsif @b > 1 == @c\n  move(2)\nend');
+        });
+
+        // `_rv_` (the value of the method called last) is not Ruby
+        test('a method: every condition that reads its value has the call', async () => {
+            await rubyToBlocksToRuby(converter, target, caseOf('"ab".reverse', ['"x"', '"y"', '"z"']));
+            const [first] = subjects();
+            Object.assign(first, { opcode: 'text', fields: { TEXT: { name: 'TEXT', value: 'c' } }, inputs: {} });
+            expect(generate()).toBe(
+                'if "c" == "x"\n  move(1)\nelsif "ab".reverse == "y"\n  move(2)\nelsif "ab".reverse == "z"\n  move(3)\nend',
+            );
+        });
+
+        test('a method of the program: every condition that reads its value has the call', async () => {
+            await rubyToBlocksToRuby(converter, target, `${FOO}\n\n${caseOf('foo(1)', ['2', '3', 'foo(4)'])}`);
+            createVariable('b');
+            const [first] = subjects();
+            chooseVariable(first, 'b');
+            delete target.comments[first.comment];
+            expect(generate()).toBe(
+                `${FOO}\n\nif @b == 2\n  move(1)\nelsif foo(1) == 3\n  move(2)\nelsif foo(1) == foo(4)\n  move(3)\nend`,
+            );
+        });
+    });
+
+    test('the change comes back in a second case only', async () => {
+        await rubyToBlocksToRuby(converter, target, `${caseOf('"ab".reverse')}\n${caseOf('"cd".reverse')}`);
+        inputOf(blocksOf('smalrubyRuby_stringMethod')[1], 'RECEIVER').fields.TEXT.value = 'x';
+        await expectChanged(`${caseOf('"ab".reverse')}\n${caseOf('"x".reverse')}`);
+    });
+
+    test('a block put after the if of a later when is not lost', async () => {
+        await rubyToBlocksToRuby(converter, target, `${caseOf('@a')}\nmove(9)`);
+        const [first] = blocksOf('control_if_else');
+        const second = inputOf(first, 'SUBSTACK2');
+        const added = target.blocks.getBlock(first.next);
+        Object.assign(first, { next: null });
+        Object.assign(second, { next: added.id });
+        Object.assign(added, { parent: second.id });
+        await expectChanged(
+            'case @a\nwhen 1\n  move(1)\nelse\n  case @a\n  when 2\n    move(2)\n  end\n  move(9)\nend',
+        );
+    });
+
+    // Not changed: the text of the marker is written, not the one the generator makes
+    describe('a subject written in another way than the generator does comes back as it is', () => {
+        test.each([
+            '@a+1',
+            '(@a)',
+            '((@a))',
+            '@a + (1 * 2)',
+            '(@a - 1) - 2',
+            '1 + (2 + @a)',
+            '2*(@a+1)',
+            '- @a',
+            "'ab'",
+            "'a\"b'",
+            '"a" "b"',
+            '"a#{ @a }b"',
+            '1',
+            '-1',
+            '+1',
+            '1.0',
+            '1.50',
+            '0x10',
+            '0b11',
+            '1_000',
+            '1e3',
+            '"1"',
+            '"01"',
+            '"1.0"',
+            '"Infinity"',
+            '"\\u3042"',
+            '-5.abs',
+            '- 5.abs',
+            '"01".length',
+            "'ab'.reverse",
+            '"ab".reverse()',
+            '("ab".reverse)',
+            '"n"+"ab".reverse',
+            '"ab".gsub("a","b")',
+            '"ab".length()',
+            '"ab"&.length',
+            '@a.-(1)',
+            'self.x',
+            'not @a > 1',
+            '@a > 1 and @b > 2',
+            '@a > 1 or (@b > 2 and @c > 3)',
+            '@a>=1',
+            '@a!=1',
+            '(@a > 1) == true',
+            'Keyboard.pressed?("a")',
+            'Mouse.x',
+            'rand( 1..6 )',
+        ])('%s', async (subject) => {
+            await expectRoundTrip(converter, target, caseOf(subject));
+        });
+
+        test.each(['foo 1', 'foo( 1 )', 'self.foo(1)', 'foo(1)+foo(2)', 'foo("ab".reverse())'])(
+            '%s',
+            async (subject) => {
+                await expectRoundTrip(converter, target, `${FOO}\n\n${caseOf(subject)}`);
+            },
+        );
+
+        test('a block parameter', async () => {
+            const code = '3.times do |i|\n  case i\n  when 1\n    move(1)\n  when 2\n    move(2)\n  end\nend';
+            await expectRoundTrip(converter, target, code);
+        });
+
+        // Both parameters are `_1` in the blocks: the block does not tell which loop it is of
+        test.each(['i', 'j', 'i*j'])('%s, a block parameter in two loops', async (subject) => {
+            const code = dedent`
+                3.times do |i|
+                  3.times do |j|
+                    case ${subject}
+                    when 1
+                      move(1)
+                    end
+                  end
+                end
+            `;
+            await expectRoundTrip(converter, target, code);
+        });
+
+        test.each(['@x', 'self.x', 'x'])('%s of attr_accessor', async (subject) => {
+            const code = dedent`
+                class Sprite1 < ::Smalruby3::Sprite
+                  attr_accessor :x_pos
+
+                  when_flag_clicked do
+                    case ${subject.replace('x', 'x_pos')}
+                    when 1
+                      move(1)
+                    end
+                  end
+                end
+            `;
+            Object.assign(target, { sprite: { name: 'Sprite1' } });
+            runtime.targets = [target];
+            await expectRoundTrip(makeConverter(target, runtime, { version: '2' }), target, code);
+        });
+    });
+});

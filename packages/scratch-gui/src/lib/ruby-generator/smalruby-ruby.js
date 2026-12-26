@@ -1,4 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
+import { caseSubjectCallCode } from './scrub.js';
 
 /**
  * Define Ruby code generator for Smalruby Ruby Extension Blocks
@@ -186,7 +187,7 @@ export default function (Generator) {
 
     // --- Return value (REPORTER) ---
     Generator.smalrubyRuby_returnValue = function (block) {
-        return ['_rv_', returnValueOrder(block)];
+        return caseSubjectCallCode(Generator, block) || ['_rv_', returnValueOrder(block)];
     };
 
     // --- Return value truthy? (BOOLEAN) ---
