@@ -260,3 +260,35 @@ describe('dnclTraceTable: a value set again to the same value', () => {
         expect(changed(table)).toEqual([['var:t:a'], ['var:t:b']]);
     });
 });
+
+// The source map does not match the Ruby the blocks were made from (a sprite whose variables were
+// renamed by a copy): the records have no Japanese line at all (#5123).
+describe('dnclTraceTable: records without a line', () => {
+    const withoutLines = (records) => records.map((r) => ({ ...r, jaLine: null }));
+
+    test('the head of a condition is 条件, and no text has (null)', () => {
+        const table = dnclTraceTable(withoutLines(countRecords()), { lineText });
+        expect(table.columns.filter((c) => c.kind === 'condition').map((c) => c.name)).toEqual(['条件']);
+        expect(JSON.stringify(table)).not.toContain('(null)');
+        expect(table.rows.map((r) => r.line)).toEqual([null, null, null, null, null]);
+    });
+
+    test('two conditions have a column each', () => {
+        const other = (condition) => ({ ...ifRec(5, condition), blockId: 'other' });
+        const records = [enter(3), ifRec(4, true), other(false), enter(3), ifRec(4, false), other(true), exit(3)];
+        const table = dnclTraceTable(withoutLines(records), { lineText });
+        expect(table.columns.filter((c) => c.kind === 'condition').map((c) => c.name)).toEqual(['条件', '条件']);
+        expect(texts(table)).toEqual([
+            ['1', '真', '偽', ''],
+            ['2', '偽', '真', ''],
+        ]);
+    });
+
+    test('without a loop, the rows have no line to tell', () => {
+        const table = dnclTraceTable(withoutLines([set(1, 'a', 1), print(2, '1')]), { lineText });
+        expect(table.rows.map((r) => r.label)).toEqual([
+            { kind: 'line', text: '' },
+            { kind: 'line', text: '' },
+        ]);
+    });
+});
