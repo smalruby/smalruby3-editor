@@ -168,7 +168,7 @@ bin/bot-token --whoami                         # app=... / installation token ok
 ほかの開発者の鍵を替えるときは、下の節の手順で新しい鍵を渡してから、古い鍵を消す。
 
 ふだんは、**ホストの Claude のスキル `/rotate-credentials`** で行う（`.claude/skills/rotate-credentials/SKILL.md`）。
-自分の鍵とコンテナの読むだけの PAT を同じ日に取り替え、`rotated-at` を書き、コンテナと daemon を起動しなおして確かめ、
+自分の鍵とコンテナの読むだけの PAT を同じ日に取り替え、`rotated-at` を書き、コンテナを作り直して daemon を起動し、確かめ、
 古い鍵と PAT を消し、admin の PAT の期限（`bin/gh-admin --whoami` の `expires`）も見て、見張りの Issue に結果を書く。
 手順の【AI】はホストの Claude が行い、【人間】は AI が案内して人間が行う。鍵と PAT の中身は読まない・会話に出さない。
 下の手順は、スキルが鍵について行うことの中身と、スキルを使わないときの手順。
