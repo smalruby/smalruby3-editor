@@ -124,6 +124,17 @@ const OTHER_PLACEMENTS = [
         xml: [`<block type="control_repeat"><value name="TIMES">${num('', 'math_whole_number')}</value></block>`],
     },
     {
+        name: 'control_forever with a block in it',
+        xml: [
+            `<block type="control_forever"><statement name="SUBSTACK"><block type="smalrubyConsole_print">
+            <value name="TEXT">${text('a')}</value></block></statement></block>`,
+        ],
+    },
+    {
+        name: 'control_forever with another script after it',
+        xml: ['<block type="control_forever"/>', '<block type="control_if"/>'],
+    },
+    {
         name: 'control_if with a block in it',
         xml: [
             `<block type="control_if"><statement name="SUBSTACK"><block type="smalrubyConsole_print">
@@ -241,6 +252,7 @@ describe('every block of the palette of the Japanese mode, as a student tries it
         const names = PLACEMENTS.map((p) => p.name.split(' ')[0]);
         [
             'control_repeat',
+            'control_forever',
             'control_if',
             'operator_add',
             'operator_mathop',

@@ -165,6 +165,8 @@ src/components/*
 !src/components/mesh-practice-partner/**
 !src/components/studuino-practice-board/
 !src/components/studuino-practice-board/**
+!src/components/right-column-strip/
+!src/components/right-column-strip/**
 !src/components/studuino-right-column/
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
@@ -394,6 +396,7 @@ src/lib/*
 !src/lib/class-hours.js
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
+!src/lib/release-button-focus.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -542,6 +545,7 @@ src/lib/*
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
 !src/lib/update-notification.js
@@ -745,7 +749,7 @@ test/unit/components/*
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/koshien-right-column.test.jsx
-!test/unit/components/koshien-right-column-strip.test.js
+!test/unit/components/right-column-strip.test.js
 !test/unit/components/koshien-names.test.jsx
 !test/unit/components/koshien-practice-differences.test.jsx
 !test/unit/components/koshien-practice-game-redraw.test.jsx
@@ -1043,6 +1047,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/japanese-tab-lock.test.js
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
+!test/unit/lib/release-button-focus.test.jsx
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
