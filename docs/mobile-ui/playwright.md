@@ -52,6 +52,9 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2
 | iPad landscape           | 1024×768    | desktop GUI (高さ調整)     | 21–22                  |
 | Desktop reference        | 1280×800    | desktop GUI (upstream)     | 24                     |
 
+iPad は横で使う想定なので、iPad landscape を基準に確かめる。iPad portrait・iPad mini portrait は、操作が続けられることだけを見る
+（見た目の崩れは NG にしない・[`ui-ux.md`](ui-ux.md) §3）。
+
 ```js
 // Playwright (test runner)
 await page.setViewportSize({ width: 844, height: 390 });   // iPhone 14 横
@@ -115,6 +118,8 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |
 | `mobile-drawer-switch-to-desktop`          | button   | PC モードに切り替える (表示モードを desktop に固定, #865) |
 
+ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存すると、画面の上のアラートに知らせが出る（ドロワーの外・`src/lib/alerts/index.jsx`）。保存中は `google-drive-saving-alert`、保存が済むと `google-drive-saved-alert`（5 秒で消える）。
+
 クラスに参加中は、ドロワーのいちばん上に「提出する」(`classroom-menu-submit`・`data-placement="drawer"`) が出る（定義は [`docs/classroom/testing.md`](../classroom/testing.md) の「メニューバー」）。
 
 ### 3.3 MobileModeNotice (`mobile-mode-notice.jsx`)
@@ -161,7 +166,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | data-testid                  | 要素 | 役割                     |
 | ---------------------------- | ---- | ------------------------ |
 | `mobile-orientation-gate`    | div  | 縦持ち警告オーバーレイ   |
-| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（縦持ちのまま使う） |
+| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（そのタブのあいだ出さない） |
 
 ### 3.8 MobilePaintToolbarToggle (`mobile-paint-toolbar-toggle.jsx`)
 
@@ -342,7 +347,8 @@ ui-ux.md §4 「設計原則」に違反していないかをチェック:
 
 - [ ] **MobileGui への切替が 844×390 で発火する**: `mobile-side-rail` が出るか
 - [ ] **MobileGui 切替が 768×1024 (iPad portrait) で発火しない**: `mobile-side-rail` が DOM に存在しない
-- [ ] **iPad portrait で横スクロールが出ない**: `document.documentElement.scrollWidth <= window.innerWidth`
+- [ ] **iPad landscape で横スクロールが出ない**: `document.documentElement.scrollWidth <= window.innerWidth`
+- [ ] **iPad portrait で操作が続けられる**: 切替・レイアウトの CSS を変えたときだけ見る。目安は、タブ・緑の旗・スプライトの一覧・ツールバーの `⋯` が、画面の外に出たり隠れたりして押せなくなっていないこと。見た目の崩れ (ボタンの端が切れる など) は NG にしない
 - [ ] **iPad landscape で menu-bar が圧縮される**: `getComputedStyle(menuBar).height` が 40px 程度
 - [ ] **縦持ち時にオーバーレイが出る**: 390×844 で `mobile-orientation-gate` が visible
 - [ ] **「このまま使う」のあとも縦持ちで使える**: 案内バーが画面をふさがず、ウェルカムが開く (`test/integration/mobile-portrait.test.js` が確かめる)

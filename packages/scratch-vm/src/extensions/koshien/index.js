@@ -2,6 +2,7 @@ const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
 const TargetType = require('../../extension-support/target-type');
 const Variable = require('../../engine/variable');
+const RuntimeChecks = require('../../smalruby/runtime-checks');
 const log = require('../../util/log');
 const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT, MAX_TURN } = require('./mock-game');
@@ -62,8 +63,9 @@ const JOURNAL_MESSAGES = {
     rivalStop: 'Stands still',
     rivalRandom: 'Moves randomly',
     haltedByError: 'Stopped the AI because of an error (the real game stops here, too)',
+    // Also shown when the "stop all" block stopped the project: do not say that a button was pressed.
     stoppedByUser:
-        'Stopped the AI because the stop button was pressed (run "connect game server" or press the green flag to start over)',
+        'Stopped the AI because the project was stopped (run "connect game server" or press the green flag to start over)',
     gameOver: 'The game is over (run "connect game server" or press the green flag to start over)',
     notAccepting: 'Commands are not accepted. Start over from "connect game server" or the green flag',
     notConnected: '{label}: run "connect game server with the player name [NAME]" first',
@@ -270,6 +272,14 @@ class KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true after the player reached the goal or ran out
+     *   of turns, until a new game starts.
+     */
+    isGameOver() {
+        return false;
+    }
+
+    /**
      * @returns {boolean} - true when a game was played and the AI does not run
      *   any more (stopped, stopped by an error, or the game is over), so
      *   "connect game" starts a new one.
@@ -284,7 +294,7 @@ class KoshienClient {
     haltWithError() {}
 
     /**
-     * Stop the AI because the stop button was pressed.
+     * Stop the AI because the project was stopped (the stop button or the "stop all" block).
      */
     stopByUser() {}
 }
@@ -353,12 +363,20 @@ class MockClient extends KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true after the player reached the goal or ran out
+     *   of turns, until a new game starts.
+     */
+    isGameOver() {
+        return Boolean(this._session) && (this._finished || this._session.over);
+    }
+
+    /**
      * @returns {boolean} - true when a game was played and the AI does not run
      *   any more: "connect game" then starts a new game, as the green flag does
      *   (#4475).
      */
     canRestart() {
-        return Boolean(this._session) && (this._halted || this._stopped || this._finished || this._session.over);
+        return Boolean(this._session) && (this._halted || this._stopped || this.isGameOver());
     }
 
     /**
@@ -382,7 +400,7 @@ class MockClient extends KoshienClient {
     }
 
     /**
-     * The stop button: keep the board, the scores and the journal as they are
+     * The stop button or the "stop all" block: keep the board, the scores and the journal as they are
      * so the student can read how the AI moved, and mark the game stopped;
      * the next green flag or "connect game" starts a new game (#4042, #4475). Before connecting, after
      * an error, after the end of the game or a second stop, nothing changes.
@@ -514,7 +532,7 @@ class MockClient extends KoshienClient {
             strategy: this._strategy,
             finished: this._finished,
             // The AI does not run any more though the game is not over: the
-            // stop button was pressed, or the AI was stopped by an error.
+            // project was stopped (the stop button or the "stop all" block), or the AI was stopped by an error.
             stopped: this._stopped || this._halted,
             // Stopped by an error (haltWithError): the player's status says so.
             halted: this._halted,
@@ -1264,7 +1282,7 @@ class KoshienBlocks {
         //   - green flag (PROJECT_START): re-run the AI from the beginning
         //   - another project (RUNTIME_DISPOSED): drop the old game
         // (connect_game also resets, see MockClient.connect.)
-        // The stop button (PROJECT_STOP_ALL) keeps the board, the scores and
+        // The stop button and the "stop all" block (PROJECT_STOP_ALL) keep the board, the scores and
         // the journal, so the student can read how the AI moved (#4042).
         // The green flag also fires the connect-game hat: the AI script under
         // "connect game server" runs from the start, like a real match.
@@ -1278,7 +1296,28 @@ class KoshienBlocks {
             this.runtime.on('RUNTIME_DISPOSED', this._resetMockWorld);
         }
 
+        // The contents the commands wrote into the lists (the arrays, not the list
+        // variables: a list the student emptied or replaced is the student's).
+        this._writtenItems = new WeakSet();
+
         this._installRubyTypeChecks();
+        this._muteWarningsAfterGame();
+    }
+
+    /**
+     * After the game is over, a "forever" AI keeps reading the lists the commands
+     * wrote, and the shortest route has only the cell it is on: an index out of
+     * range (C1) is then not a mistake, so the Japanese mode does not warn (#5162).
+     */
+    _muteWarningsAfterGame() {
+        if (!this.runtime) {
+            return;
+        }
+        RuntimeChecks.of(this.runtime).setMute(
+            EXTENSION_ID,
+            (checkId, items) =>
+                checkId === 'C1' && Boolean(items) && this._client.isGameOver() && this._writtenItems.has(items),
+        );
     }
 
     /**
@@ -2071,6 +2110,7 @@ class KoshienBlocks {
             return;
         }
         list.value = values.slice();
+        this._writtenItems.add(list.value);
         list._monitorUpToDate = false;
     }
 

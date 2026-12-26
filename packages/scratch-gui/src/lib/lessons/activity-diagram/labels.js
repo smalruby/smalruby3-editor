@@ -66,19 +66,118 @@ const MSG_NAMES = Object.freeze({
     operator_contains: 'OPERATORS_CONTAINS',
     control_delete_this_clone: 'CONTROL_DELETETHISCLONE',
     control_create_clone_of: 'CONTROL_CREATECLONEOF',
+    sound_seteffectto: 'SOUND_SETEFFECTO',
+    // LOOKS_NEXTBACKDROP は「背景を (次の背景) にする」の ▼ の項目
+    looks_nextbackdrop: 'LOOKS_NEXTBACKDROP_BLOCK',
 });
 
-// 効果のブロック: テンプレート「%1 の効果を %2 にする」の %1 は ▼ の効果（フィールド）で、入力より先に来るので、
-// 入力 → フィールドの順で穴を埋める generic では書けない（#3629）。opcode → [Msg の名前, 値の入力]
-const EFFECT_BLOCKS = Object.freeze({
-    sound_seteffectto: ['SOUND_SETEFFECTO', 'VALUE'],
-    sound_changeeffectby: ['SOUND_CHANGEEFFECTBY', 'VALUE'],
-    looks_seteffectto: ['LOOKS_SETEFFECTTO', 'VALUE'],
-    looks_changeeffectby: ['LOOKS_CHANGEEFFECTBY', 'CHANGE'],
+// ▼ の値 → Msg の名前（値を大文字にして、記号を除いた名前のもの）
+const msgNamesOf = (prefix, values) =>
+    Object.fromEntries(values.map((value) => [value, `${prefix}_${value.replace(/[^A-Za-z]/g, '').toUpperCase()}`]));
+
+const LOOKS_EFFECTS = msgNamesOf('LOOKS_EFFECT', [
+    'COLOR',
+    'FISHEYE',
+    'WHIRL',
+    'PIXELATE',
+    'MOSAIC',
+    'BRIGHTNESS',
+    'GHOST',
+]);
+const SOUND_EFFECTS = msgNamesOf('SOUND_EFFECTS', ['PITCH', 'PAN']);
+const NUMBER_NAMES = msgNamesOf('LOOKS_NUMBERNAME', ['number', 'name']);
+
+// パレットの文のテンプレートの %1・%2・… に入る穴（scratch-blocks の定義の args0 の順・#3629・#3803）。
+// 文字列は入力かフィールドの名前、`[フィールドの名前, 表]` は ▼ の値 → Msg の名前（表に無い値はそのまま書く）、
+// `{ text }` は決まった文字（向きの矢印の画像の代わり）。
+// ここに無いブロックは、入力 → フィールドの順で埋める。入力の並びはブロックの作られ方で変わるので、
+// 穴が 2 つ以上あるブロックか、▼ の値を言葉にするブロックは、ここに書く
+const TEMPLATE_ARGS = Object.freeze({
+    motion_turnright: [{ text: '↻' }, 'DEGREES'],
+    motion_turnleft: [{ text: '↺' }, 'DEGREES'],
+    motion_gotoxy: ['X', 'Y'],
+    motion_glidesecstoxy: ['SECS', 'X', 'Y'],
+    motion_glideto: ['SECS', 'TO'],
+    motion_setrotationstyle: [
+        ['STYLE', msgNamesOf('MOTION_SETROTATIONSTYLE', ['left-right', "don't rotate", 'all around'])],
+    ],
+    looks_seteffectto: [['EFFECT', LOOKS_EFFECTS], 'VALUE'],
+    looks_changeeffectby: [['EFFECT', LOOKS_EFFECTS], 'CHANGE'],
+    looks_gotofrontback: [['FRONT_BACK', msgNamesOf('LOOKS_GOTOFRONTBACK', ['front', 'back'])]],
+    looks_goforwardbackwardlayers: [
+        ['FORWARD_BACKWARD', msgNamesOf('LOOKS_GOFORWARDBACKWARDLAYERS', ['forward', 'backward'])],
+        'NUM',
+    ],
+    looks_costumenumbername: [['NUMBER_NAME', NUMBER_NAMES]],
+    looks_backdropnumbername: [['NUMBER_NAME', NUMBER_NAMES]],
+    sound_seteffectto: [['EFFECT', SOUND_EFFECTS], 'VALUE'],
+    sound_changeeffectby: [['EFFECT', SOUND_EFFECTS], 'VALUE'],
+    event_whengreaterthan: [
+        ['WHENGREATERTHANMENU', msgNamesOf('EVENT_WHENGREATERTHAN', ['LOUDNESS', 'TIMER'])],
+        'VALUE',
+    ],
+    control_stop: [
+        [
+            'STOP_OPTION',
+            {
+                all: 'CONTROL_STOP_ALL',
+                'this script': 'CONTROL_STOP_THIS',
+                'other scripts in sprite': 'CONTROL_STOP_OTHER',
+            },
+        ],
+    ],
+    sensing_coloristouchingcolor: ['COLOR', 'COLOR2'],
+    sensing_setdragmode: [['DRAG_MODE', msgNamesOf('SENSING_SETDRAGMODE', ['draggable', 'not draggable'])]],
+    sensing_current: [
+        [
+            'CURRENTMENU',
+            msgNamesOf('SENSING_CURRENT', ['YEAR', 'MONTH', 'DATE', 'DAYOFWEEK', 'HOUR', 'MINUTE', 'SECOND']),
+        ],
+    ],
+    // ▼ には、相手の変数の名前も入る（表に無いので、そのまま書く）
+    sensing_of: [
+        [
+            'PROPERTY',
+            {
+                ...msgNamesOf('SENSING_OF', [
+                    'x position',
+                    'y position',
+                    'direction',
+                    'costume name',
+                    'size',
+                    'volume',
+                    'backdrop name',
+                ]),
+                'costume #': 'SENSING_OF_COSTUMENUMBER',
+                'backdrop #': 'SENSING_OF_BACKDROPNUMBER',
+            },
+        ],
+        'OBJECT',
+    ],
+    operator_contains: ['STRING1', 'STRING2'],
+    data_addtolist: ['ITEM', 'LIST'],
+    data_deleteoflist: ['INDEX', 'LIST'],
+    data_insertatlist: ['ITEM', 'INDEX', 'LIST'],
+    data_replaceitemoflist: ['INDEX', 'LIST', 'ITEM'],
+    data_itemoflist: ['INDEX', 'LIST'],
+    data_itemnumoflist: ['ITEM', 'LIST'],
+    data_listcontainsitem: ['LIST', 'ITEM'],
 });
 
-// 効果の ▼ の値 → Msg の名前（音は SOUND_EFFECTS_*、見た目は LOOKS_EFFECT_*）
-const effectMsgName = (opcode, raw) => (/^sound_/.test(opcode) ? `SOUND_EFFECTS_${raw}` : `LOOKS_EFFECT_${raw}`);
+// ▼ のメニューのシャドウの、内部の値のままでは読めない項目 → Msg の名前
+const MENU_MSG_NAMES = Object.freeze({
+    motion_goto_menu: { _random_: 'MOTION_GOTO_RANDOM' },
+    motion_glideto_menu: { _random_: 'MOTION_GLIDETO_RANDOM' },
+    motion_pointtowards_menu: { _random_: 'MOTION_POINTTOWARDS_RANDOM' },
+    sensing_of_object_menu: { _stage_: 'SENSING_OF_STAGE' },
+    looks_backdrops: {
+        'next backdrop': 'LOOKS_NEXTBACKDROP',
+        'previous backdrop': 'LOOKS_PREVIOUSBACKDROP',
+        'random backdrop': 'LOOKS_RANDOMBACKDROP',
+    },
+});
+
+const ownValue = (table, key) => (table && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null);
 
 // 「自分自身 のクローンを作る」の ▼ の値
 const CLONE_MYSELF = '_myself_';
@@ -285,6 +384,8 @@ export const createBlockLabeler = ({
     const menuValue = (opcode, raw) => {
         if (OBJECT_MESSAGES[raw]) return f(OBJECT_MESSAGES[raw]);
         if (raw === CLONE_MYSELF) return msgText('CONTROL_CREATECLONEOF_MYSELF', raw);
+        const msgName = ownValue(MENU_MSG_NAMES[opcode], raw);
+        if (msgName) return msgText(msgName, raw);
         if (/key/i.test(opcode) && KEY_MESSAGES[raw]) return f(KEY_MESSAGES[raw]);
         if (raw === '') return empty();
         return literal(raw);
@@ -344,24 +445,38 @@ export const createBlockLabeler = ({
             .replace(/\s+/g, ' ')
             .trim();
 
-    // 効果のブロック（「ピッチ の効果を 50 にする」）
-    const effectText = (blocks, block) => {
-        const text = workspaceText(blocks, block);
-        if (text) return text;
-        const [msgName, valueInput] = EFFECT_BLOCKS[block.opcode];
-        const template = msgText(msgName, null);
-        if (!template) return block.opcode;
-        const raw = fieldValue(block, 'EFFECT');
-        return fillTemplate(template, [
-            msgText(effectMsgName(block.opcode, raw), raw),
-            inputValue(blocks, block, valueInput),
-        ]);
+    // テンプレートの穴に入れる文を、%1 から順に並べる
+    const templateArgs = (blocks, block) => {
+        const names = TEMPLATE_ARGS[block.opcode];
+        if (!names) {
+            return [
+                ...Object.keys(block.inputs || {})
+                    .filter((name) => !/^SUBSTACK/.test(name))
+                    .map((name) => inputValue(blocks, block, name)),
+                ...Object.keys(block.fields || {}).map((name) => fieldValue(block, name)),
+            ];
+        }
+        return names.map((entry) => {
+            if (Array.isArray(entry)) {
+                const raw = fieldValue(block, entry[0]);
+                const msgName = ownValue(entry[1], raw);
+                return msgName ? msgText(msgName, raw) : raw;
+            }
+            if (entry.text) return entry.text;
+            return ownValue(block.fields, entry) ? fieldValue(block, entry) : inputValue(blocks, block, entry);
+        });
+    };
+
+    // ブロックの文のテンプレート。「止める」は定義が JSON でなく、文言（en は「stop」、ja は空白）の後ろに ▼ が付く
+    const templateOf = (opcode) => {
+        const template = blockName ? blockName(MSG_NAMES[opcode] || opcode) : null;
+        return template && opcode === 'control_stop' ? `${template} %1` : template;
     };
 
     const keyName = (raw) => (KEY_MESSAGES[raw] ? f(KEY_MESSAGES[raw]) : raw);
 
     // 対応していないブロック: ブロックの文（blockText）があればそれを、無ければテンプレートの %n に
-    // 穴（入力 → フィールドの順）の値を入れる
+    // 穴の値を入れる
     const generic = (blocks, block) => {
         const text = workspaceText(blocks, block);
         if (text) return text;
@@ -374,15 +489,9 @@ export const createBlockLabeler = ({
                 return raw;
             });
         }
-        const template = blockName ? blockName(MSG_NAMES[block.opcode] || block.opcode) : null;
+        const template = templateOf(block.opcode);
         if (!template) return (blockText && blockText(block)) || block.opcode;
-        const args = [
-            ...Object.keys(block.inputs || {})
-                .filter((name) => !/^SUBSTACK/.test(name))
-                .map((name) => inputValue(blocks, block, name)),
-            ...Object.keys(block.fields || {}).map((name) => String(block.fields[name].value)),
-        ];
-        return fillTemplate(template, args);
+        return fillTemplate(template, templateArgs(blocks, block));
     };
 
     const fieldValue = (block, name) => {
@@ -478,7 +587,6 @@ export const createBlockLabeler = ({
                     action: studuinoName('action', fieldValue(block, 'ACTION')),
                 });
             default:
-                if (EFFECT_BLOCKS[block.opcode]) return effectText(blocks, block);
                 if (isMethodBlock(block)) return workspaceText(blocks, block) || methodText(blocks, block);
                 return generic(blocks, block);
         }

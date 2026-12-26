@@ -15,9 +15,7 @@ import useIsMobileGui from './use-is-mobile-gui.js';
  * @returns {JSX.Element} 選択された GUI コンポーネント
  */
 const ResponsiveGui = (props) => {
-    const isMobile = useIsMobileGui();
-
-    if (isMobile) {
+    if (useIsMobileGui()) {
         return <MobileGui {...props} />;
     }
     return <GUI {...props} />;

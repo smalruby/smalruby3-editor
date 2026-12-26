@@ -28,6 +28,16 @@
     min-width: 0;
 }
 
+/*
+ * 帯が出ているあいだは、アラート（Google ドライブへの保存中・保存済みの知らせなど）を
+ * 帯の下に出す (Issue #4358)。上流の .alerts-container は margin-top: 53px（PC のメニューバーの下）で、
+ * スマホでは帯（top 8px）と重なる。帯の下端は MobileModeNotice が CSS の変数に入れる。
+ * 帯が無いとき（閉じた・PC の画面）は印が無いので、いまの位置のまま。
+ */
+:global(body.smalruby-mobile-notice-visible [class*='gui_alerts-container']) {
+    margin-top: max(53px, calc(var(--smalruby-mobile-notice-bottom, 60px) + 8px));
+}
+
 .actions {
     display: flex;
     align-items: center;
@@ -104,7 +114,7 @@
 
 /*
  * 縦向きのスマホ（いちばん広い機種で 440px ほど。横向きはいちばん狭くて 568px）では、
- * 1 列に並べると文の幅が残らず 1 字ずつ折れる。文と × を上の段、ボタンを下の段に分ける。
+ * 1 列に並べると文の幅が残らず 1 字ずつ折れる。文と × を上の段、ボタンを下の段に分ける (Issue #4358)。
  */
 @media (max-width: 500px) {
     .notice {
