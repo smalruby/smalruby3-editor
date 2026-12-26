@@ -40,6 +40,7 @@ const {
     selectLeftoversToStop,
     TERMINAL_STATUSES,
     selectClosedAnswerIssues,
+    selectUnlistedAnswerIssues,
     AUTOPILOT_BRANCH_PREFIX,
     parseAssigneeDirective,
     selectActionable,
@@ -2649,6 +2650,33 @@ function afterContextFor(items, closedSet) {
 }
 
 /**
+ * GitHub で閉じた Issue を 1 回のまとめ読みで確かめ、{@link afterContextFor} の文脈にして返す。
+ * モニターの答えの置き場にあって Project に無い Issue も同じ読み取りで確かめ、閉じていれば項目を片づける（#3795）。
+ * Status が無くボードの読み直し（{@link refreshBoard}）では片づかないため。失敗しても tick は止めない。
+ * @param {object[]} items Project items
+ * @param {object} cfg
+ * @param {object} state { answerStore, running }
+ * @param {Function} log
+ * @param {object} [deps] { getIssueStates, token }（テスト用注入）
+ * @returns {Promise<object>} afterContextFor の戻り値
+ */
+async function checkClosedStates(items, cfg, state, log, deps = {}) {
+    const ctx = afterContextFor(items, new Set());
+    try {
+        const getIssueStates = deps.getIssueStates || project.getIssueStates;
+        const stored = state.answerStore ? state.answerStore.issues() : [];
+        ctx.mergeStates(await getIssueStates(cfg.repo, [
+            ...selectClosedCheckIssues(items, { assignee: cfg.assignee }),
+            ...selectUnlistedAnswerIssues(stored, items),
+        ], deps.token || await project.readToken()));
+        pruneClosedMonitorAnswers(items, state, log, ctx.closedSet);
+    } catch (e) {
+        log(`closed state check failed: ${e.message}`);
+    }
+    return ctx;
+}
+
+/**
  * `autopilot-after` の依存のうち、まだ解けていないものを返す（判定は {@link unresolvedAfterIssues}）。
  * Project 外の依存（closedSet にも statusByIssue にも無い番号）と、Close 済みでもまだ GitHub で開いている
  * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
@@ -3078,21 +3106,14 @@ async function tickInScope(cfg, state, log) {
     // autopilot-assignee ディレクティブ（#938）: itemOwner/ownsItem が使う前に解決しておく
     // （2人以上 assign の item のみ本文 fetch）。
     items = await populateAssigneeDirectives(items, cfg, state, log);
-    // closed 状態の確認は **対象限定のバッチ GraphQL**（非終端 + 🤖 ラベルの item と、担当の New Item）。
+    // closed 状態の確認は **対象限定のバッチ GraphQL**（非終端 + 🤖 ラベルの item・担当の New Item と、
+    // モニターの答えの置き場にあって Project に無い Issue・#3795）。
     // 旧実装のリポジトリ全体 closed 一覧（最大 1000 件 × 毎 tick）は使わない。
     // 拾う判定より先に確かめる（#2540）: 閉じた Issue を stalled 復帰・selectActionable に渡すと、
     // reconcile より先に worker が起き、running に入った item を reconcile が飛ばしてしまう。
-    const closedSet = new Set();
-    // autopilot-after の判定の文脈。stalled の復帰と着手の候補で同じものを使う（#3500）
-    const afterCtx = afterContextFor(items, closedSet);
-    const { mergeStates } = afterCtx;
-    try {
-        mergeStates(await project.getIssueStates(
-            cfg.repo, selectClosedCheckIssues(items, { assignee: cfg.assignee }), await project.readToken(),
-        ));
-    } catch (e) {
-        log(`closed state check failed: ${e.message}`);
-    }
+    // 返るのは autopilot-after の判定の文脈。stalled の復帰と着手の候補で同じものを使う（#3500）
+    const afterCtx = await checkClosedStates(items, cfg, state, log);
+    const { closedSet } = afterCtx;
     // 拾う判定に使う item（閉じた Issue を除く）。Close へそろえるのは下の applyClosedReconcile
     const openItems = excludeClosedItems(items, closedSet);
     // ストール復帰（#995）: In Progress + 実作業系 AI Status のまま worker が不在の item を
@@ -3639,18 +3660,20 @@ async function refreshBoard(cfg, state, log, deps = {}) {
 }
 
 /**
- * モニターの答えの置き場から、Project の Status が終端の Issue の項目を消す（#3786）。
+ * モニターの答えの置き場から、Project の Status が終端の Issue と、Project に無く GitHub で閉じた Issue の項目を消す
+ * （#3786・#3795）。closedSet を持つのは tick だけ（{@link checkClosedStates}）で、ボードの読み直しは Status だけで決める。
  * 判定は phases.js の selectClosedAnswerIssues。worker が実行中の Issue は触らない。
  * @param {object[]} items listItems の結果
  * @param {object} state { answerStore, running }
  * @param {Function} log
+ * @param {Set<number>} [closedSet] GitHub で閉じていると分かった番号
  * @returns {number[]} 消した Issue の番号
  */
-function pruneClosedMonitorAnswers(items, state, log) {
+function pruneClosedMonitorAnswers(items, state, log, closedSet) {
     const store = state && state.answerStore;
     if (!store || typeof store.prune !== 'function') return [];
     const running = state.running || new Map();
-    const targets = selectClosedAnswerIssues(store.issues(), items).filter((n) => !running.has(n));
+    const targets = selectClosedAnswerIssues(store.issues(), items, closedSet).filter((n) => !running.has(n));
     const removed = store.prune(targets);
     if (removed.length) log(`monitor answers: pruned closed issues ${removed.map((n) => `#${n}`).join(', ')}`);
     return removed;
@@ -4549,7 +4572,7 @@ module.exports = {
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
+    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, checkClosedStates, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
     fastForwardTopicBase,
