@@ -67,6 +67,7 @@ export const GUIDES = [
 const CHAPTERS_MARK = '<!-- book:lessons -->';
 
 // The parts the other pages do not have: the parts of a Markdown page (code, quotes, lists, small headings)
+// The code in a table wraps: code that does not wrap takes the width, and the first column becomes one letter wide
 const GUIDE_STYLE = `
 section>p,section>ul,section>ol,main>p,main>ul,main>ol{max-width:52em}
 h3{font-size:15px;font-weight:700;margin:20px 0 4px}
@@ -76,7 +77,7 @@ pre code{background:none;padding:0;font-size:13px;line-height:1.6}
 blockquote.aside{border-left:4px solid #855CD6;background:var(--bg);border-radius:0 .5rem .5rem 0;margin:16px 0;padding:6px 14px;max-width:52em;font-size:13px}
 blockquote.aside p{margin:4px 0}
 .scroll{margin:8px 0}
-td code{white-space:nowrap}
+td:first-child{min-width:5.5em}
 @media print{.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}pre{white-space:pre-wrap}}
 `;
 
@@ -87,8 +88,7 @@ const BOOK_STYLE = `
 .book h1{font-size:26px;margin:6px 0 8px}.book .actions{margin-top:16px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid #8A90A5;border-radius:4px;padding:0 6px;color:#4A5066}
 .chapters a{white-space:normal}.chapters td:first-child{white-space:nowrap}
-@media (max-width:620px){.book{grid-template-columns:1fr;gap:16px}.book img{max-width:180px}
-td:first-child{min-width:5.5em}td code{white-space:normal}}
+@media (max-width:620px){.book{grid-template-columns:1fr;gap:16px}.book img{max-width:180px}}
 `;
 
 const extAnchor = (href, html) => `<a href="${esc(href)}" target="_blank" rel="noopener">${html}${EXT}</a>`;
