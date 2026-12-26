@@ -7,6 +7,7 @@
  * ("Shimaraby" and "Shimaraby2") with no program in the one being edited.
  */
 import path from 'path';
+import { By, until } from 'selenium-webdriver';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
@@ -85,5 +86,33 @@ describe('Lessons: opening a challenge from the lesson URL (#3615)', () => {
         expect(project.names).toHaveLength(1);
         expect(project.editing).toBe(project.names[0]);
         if (program) expect(project.blocks).toBeGreaterThan(0);
+    });
+
+    // The koshien extension is not loaded yet when the page opens. Without it the question blocks have
+    // no definition, and the question is shown without its picture (#5054)
+    test('the readiness check of the koshien Ruby course draws the blocks of every question', async () => {
+        await openByUrl('koshien-ni-chousen-ruby/koshien-ruby-l0/koshien-ruby-l0-readiness');
+        await waitForLesson('koshien-ruby-l0-readiness');
+        for (let index = 0; index < 4; index++) {
+            const panel = `[data-testid="lesson-readiness-check"][data-index="${index}"]`;
+            await driver.wait(
+                () =>
+                    driver.executeScript(
+                        'return document.querySelectorAll(arguments[0]).length > 0;',
+                        `${panel} [data-testid="lesson-hint-blocks"] .blocklyBlockCanvas path`,
+                    ),
+                30000,
+                `question ${index + 1} has no picture of its blocks`,
+            );
+            await driver.executeScript(
+                'document.querySelector(arguments[0]).click();',
+                `${panel} [data-testid="lesson-quiz-choice"]`,
+            );
+            const next = await driver.wait(
+                until.elementLocated(By.css(`${panel} [data-testid="lesson-readiness-check-next"]`)),
+                10000,
+            );
+            await driver.executeScript('arguments[0].click();', next);
+        }
     });
 });

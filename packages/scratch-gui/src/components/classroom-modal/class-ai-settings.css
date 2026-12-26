@@ -130,6 +130,7 @@
 /* $color-action is 4.1:1, so they take the darker blue (4.65:1), as buttons do on the pale blue hover. */
 .links a {
     color: $color-action-dark;
+    text-decoration: underline;
 }
 
 .unconfirmed {
@@ -219,6 +220,14 @@
     white-space: nowrap;
     font-size: $font-size-small;
     color: $color-action-dark;
+    text-decoration: underline;
+}
+
+.links a:focus-visible,
+.link-button:focus-visible,
+.try-link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 .unsaved {

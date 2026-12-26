@@ -61,7 +61,7 @@ function epicSem(group, members, runningIssues) {
  * 人間の番ではないので出さない。
  *
  * 人間待ちの各行には「人間が何を待たれているか」の札（tag）を付ける。「そのほか」のような
- * あいまいな札にしない（全部が同じ札だと読む意味が無い）。決める順は、止まった → 続きの確認 →
+ * あいまいな札にしない（全部が同じ札だと読む意味が無い）。決める順は、Kind=Task（人間の作業）→ 止まった → 続きの確認 →
  * 相談中 → レビュー → DoD の確認 → 分解案の確認 → 分解待ち → 分解済みの EPIC（子が全部済めば topic の確認、まだなら見守り）→
  * 人間の作業 → 着手待ち → 人間の番（どれにも当たらないとき）。
  * @param {object} board /board の応答
@@ -98,6 +98,8 @@ function inboxModel(board, learnings) {
         const sub = it.subIssues || {};
         // 🧭 tracker は未分解の EPIC にも付いていることがあるので、それだけでは分解済みと見ない
         const decomposed = (dg && dg.code === 'tracker') || ai === 'EPIC Decomposed' || sub.total > 0;
+        // Kind=Task は 🙋 を外しても AI が進まない（#4642）。どの Status でも、止まった・レビュー・着手待ちなどの札にしない
+        if (it.kind === 'Task') return { key: 'human', tag: 'work', label: '人間の作業' };
         if (s === 'Blocked') return { key: 'stop', tag: 'blocked', label: '止まった' };
         // リリース確認（#2430）: 🙋 ありは人間がプレビューで確かめる番
         if (ai === 'Release Check' && it.hitl) return { key: 'human', tag: 'release', label: 'リリース確認' };

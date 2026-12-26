@@ -1,3 +1,4 @@
+import { en as koshienPracticeDifferencesMessages } from '../components/koshien-practice-differences/koshien-practice-differences.locale.js';
 import { en as activityDiagramMessages } from '../lib/lessons/activity-diagram/activity-diagram.locale.js';
 import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
@@ -30,6 +31,7 @@ export default {
     'gui.computerFile.overwriteTitle': 'Overwrite the file',
     'gui.computerFile.overwriteButton': 'Overwrite',
     'gui.computerFile.overwriteCancel': 'Cancel',
+    'gui.sliderModal.title': 'Change slider range',
     // Confirm dialogs (lib/confirm-dialog.js)
     'gui.confirmDialog.cancel': 'Cancel',
     'gui.lessons.replaceConfirm.title': 'Start the lesson',
@@ -274,10 +276,38 @@ export default {
     'gui.japaneseTabLock.locked': 'You cannot use the Japanese tab now',
     'gui.japaneseTabLock.switchAnyway': 'Use it anyway',
     'gui.textbookLayout.joinClassroom': 'Join a class...',
-    'gui.textbookLayout.resetDisplayLocked': 'You cannot put the look back while the backpack has something in it.',
-    'gui.textbookLayout.resetDisplay': 'Put the look back to the start',
+    'gui.textbookLayout.resetSettings': 'Reset settings',
+    'gui.textbookLayout.resetDisplayLocked': 'You cannot reset while the backpack has something in it.',
+    'gui.textbookLayout.resetDisplay': 'Reset display settings...',
+    'gui.textbookLayout.resetConfirmTitle': 'Reset display settings',
     'gui.textbookLayout.resetConfirm':
-        'Put the look of the editor back to the first screen? Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
+        'Your work is kept. The language, colors, Ruby version, stage size and handy features go back to the start.',
+    'gui.textbookLayout.resetConfirmOk': 'Put it back',
+    'gui.textbookLayout.resetAll': 'Reset all settings and records...',
+    'gui.resetAll.title': 'Reset all settings and records?',
+    'gui.resetAll.keepsProjects': 'Projects you saved are not deleted.',
+    'gui.resetAll.removes': 'These are removed from this device. You cannot undo this.',
+    'gui.resetAll.display': 'Display settings (language, colors, Ruby version, stage size, handy features and so on)',
+    'gui.resetAll.lessons': 'Lesson progress ({count, plural, one {# challenge} other {# challenges}} completed)',
+    'gui.resetAll.joined': 'Joining the class ({name}, seat number {seatNumber})',
+    'gui.resetAll.joinedName': 'Joining the class ({name})',
+    'gui.resetAll.joinedSeat': 'Joining the class (seat number {seatNumber})',
+    'gui.resetAll.joinedOnly': 'Joining the class',
+    'gui.resetAll.leaves': 'You leave the class. The work you submitted is kept.',
+    'gui.resetAll.teacherLogin': "The teacher's login",
+    'gui.resetAll.teacherLoginAndGrade': "The teacher's login and the settings of the overall grade",
+    'gui.resetAll.overallGrade': "The teacher's settings of the overall grade",
+    'gui.resetAll.others': 'Other records (auto-correct, practice partner settings, guides you have seen and so on)',
+    'gui.resetAll.keptTitle': 'What stays',
+    'gui.resetAll.kept': 'Projects saved to your computer or Google Drive',
+    'gui.resetAll.unsaved':
+        'The open project has changes that are not saved. Save it to reset. If you do not need it, make a new project first.',
+    'gui.resetAll.save': 'Save to your computer',
+    'gui.resetAll.teacherWork':
+        'Class management has work that is not finished, such as comments you have not returned. Finish it or log out first.',
+    'gui.resetAll.cancel': 'Cancel',
+    'gui.resetAll.confirm': 'Reset',
+    'gui.resetAll.busy': 'Resetting...',
     'gui.menuBar.classroomSubmit': 'Submit',
     'gui.menuBar.classroomSubmitted': 'Submitted ✓',
     'gui.menuBar.classroomReturned': 'Returned ✓',
@@ -341,6 +371,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': 'Join code (the 6 letters your teacher shows)',
     'gui.classroom.studentJoin.teacherQuestion':
         'Are you a teacher? Create a class to get a join code for your students.',
+    'gui.classroom.error.joinCodeLength':
+        'A join code has 6 characters. Check it against the code your teacher shows, and enter it again.',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'This join code has a character that cannot be used. Check it letter by letter against the code your teacher shows, and enter it again.',
     'gui.classroom.error.invalidJoinCode':
         'No assignment has this join code. Check it letter by letter against the code your teacher shows, and enter it again.',
     'gui.classroom.error.classroomInactive': 'This assignment has ended.',
@@ -569,7 +603,6 @@ export default {
     'gui.classroom.googleCourses.empty': 'No courses found',
     'gui.classroom.googleCourses.students': '{count} students',
     'gui.classroom.assignmentEditor.templatePlaceholder': 'Start from a template…',
-    'gui.classroom.assignmentEditor.templateOverwriteConfirm': 'Replace the current pages with the template?',
     'gui.classroom.evaluation.hint': 'AI grades are drafts. You make the final call.',
     'gui.classroom.evaluation.hintMore': 'More',
     'gui.classroom.evaluation.hintLess': 'Less',
@@ -818,6 +851,7 @@ export default {
     'gui.classroom.studentAssignment.viewButton': 'View Assignment',
     'gui.classroom.studentAssignment.overwriteConfirm':
         'Open the assignment starter project? Your current project will be replaced.',
+    'gui.classroom.studentAssignment.overwriteOk': 'Replace and open',
     'gui.classroom.studentAssignment.starterLoadFailed': 'Failed to open the starter project',
     'gui.classroom.continueChoice.starter': 'Start from the starter',
     'gui.classroom.continueChoice.loadFailed': 'Failed to open the submitted project',
@@ -837,6 +871,10 @@ export default {
         'On join: students start from the starter with a button (students with an earlier submission choose where to start)',
     'gui.classroom.teacherDetail.previewStartNone':
         'On join: students start with the open project (students with an earlier submission choose where to start)',
+    'gui.classroom.teacherDetail.previewStartLesson':
+        'On join: students open the lesson list with the "Start" button',
+    'gui.classroom.teacherDetail.previewStartLessonStarter':
+        'On join: students open the lesson list with the "Start" button (the starter is under "Other ways to start")',
     'gui.classroom.continueChoice.starterDetail': 'Make it from the project your teacher prepared',
     'gui.classroom.continueChoice.keep': 'Start with the project as it is',
     'gui.classroom.continueChoice.confirmPrevious':
@@ -846,6 +884,10 @@ export default {
     'gui.classroom.assignmentEditor.openButton': 'Edit Assignment',
     'gui.classroom.assignmentEditor.hint':
         'Students see these pages when they join with the class code, and start from the starter project with a button.',
+    'gui.classroom.assignmentEditor.hintNoStarter':
+        'Students see these pages when they join with the class code, and start with the open project.',
+    'gui.classroom.assignmentEditor.hintLesson':
+        'Students see these pages when they join with the class code, and open the lesson list with the "Start" button.',
     'gui.classroom.assignmentEditor.pageNumber': 'Page {number}',
     'gui.classroom.assignmentEditor.pageTextPlaceholder': 'Write instructions for this page (a few lines)',
     'gui.classroom.assignmentEditor.formatHint':
@@ -1073,6 +1115,8 @@ export default {
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence} (including {required} ★)',
     'gui.classroom.lessonSettings.requiredMarkLabel': 'Make {challenge} required',
     'gui.classroom.lessonSettings.countLabel': 'Number of challenges to complete',
+    'gui.classroom.lessonSettings.allChallengesMissing':
+        'None of the saved challenges are in this version of Smalruby. You cannot save until you choose challenges again.',
     'gui.classroom.lessonSettings.missingChallenges':
         '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
     'gui.classroom.lessonSettings.unknownCourseWarning':
@@ -1170,6 +1214,7 @@ export default {
     'gui.classroom.standard.projectExample': '{name} (an example of the name)',
     'gui.classroom.standard.schoolAll': 'All',
     'gui.classroom.standard.schoolEs': 'Elementary school',
+    'gui.classroom.standard.schoolHs': 'High school',
     'gui.classroom.standard.schoolJhs': 'Junior high school',
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',
@@ -1430,9 +1475,24 @@ export default {
     'gui.smalruby3.telemetryOptIn.body2':
         'The information we collect includes language selection, blocks usage, and some events like saving, loading, and uploading a project. We DO NOT collect any personal information.',
     'gui.telemetryOptIn.buttonTextNo': 'No, thanks',
+    'gui.extensionLibrary.chooseAnExtension': 'Choose an Extension',
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
     'gui.smalruby3.prismError.missingEndAt':
         'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
+    'gui.smalruby3.prismError.missingQuoteAt':
+        'The string on line { LINE } is not closed.\nWrite `{ QUOTE }` both before and after a string, like `{ EXAMPLE }`.',
+    'gui.smalruby3.prismError.missingCommaInArray':
+        'There is no `,` before `{ TOKEN }`.\nSeparate the values of an array with `,`, like `[1, 2]`.',
+    'gui.smalruby3.prismError.missingCommaInArgs':
+        'There is no `,` before `{ TOKEN }`.\nSeparate the values in `(` and `)` with `,`. To join them, write `+` between them.',
+    'gui.smalruby3.prismError.missingDoAt':
+        'There is no `do` at the end of line { LINE }.\nWrite `do` there, like `{ EXAMPLE }`.',
+    'gui.smalruby3.prismError.missingIfAt':
+        'There is no `if` at the beginning of line { LINE }.\nWrite `if` before the condition, like `{ EXAMPLE }`.',
+    'gui.smalruby3.prismError.clauseWithoutOpener':
+        'There is no `{ OPENER }` for this `{ TOKEN }`.\nCheck for a missing `{ OPENER }` above it, or an extra `end` before it.',
+    'gui.smalruby3.prismError.unexpectedEnd':
+        'Extra `end` found.\nBefore deleting it, check the lines above for a missing `do` or `if` (e.g. `5.times do`). If nothing is missing, delete the unnecessary `end`.',
     'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
         'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
@@ -1531,6 +1591,29 @@ export default {
         '"{ SOURCE }" cannot be made into blocks, because there is no block for exception handling (rescue / else / ensure).\nDelete rescue / else / ensure and the commands after them, and write only the commands that run when nothing goes wrong.',
     'gui.smalruby3.rubyToBlocksConverter.beginLoopBodyNeverEnds':
         '"{ SOURCE }" cannot be made into blocks, because the commands between begin and end end with a command that nothing can follow (loop do ... end, return, stop and so on), so the condition is never checked.\nWrite the commands without begin ... end and the condition after end.',
+    'gui.smalruby3.prismError.invalidSymbol':
+        '`:` is not used correctly.\nTo use `:` as a string, put `"` around it, like `":"`.',
+    'gui.smalruby3.prismError.unterminatedSymbol':
+        'The string after `:` is not closed.\nTo use `:` as a string, put `"` before and after it, like `":"`.',
+    'gui.smalruby3.prismError.unterminatedInterpolatedString':
+        'The string is not closed.\nPut `"` around the string, and close `{ OPEN }` in it with `}` (e.g. `{ EXAMPLE }`).',
+    'gui.smalruby3.prismError.unclosedInterpolation':
+        '`}` is missing.\nClose `{ OPEN }` in the string with `}` (e.g. `{ EXAMPLE }`).',
+    'gui.smalruby3.prismError.unexpectedToken':
+        '`{ TOKEN }` cannot be here.\nCheck for a missing `}`, `"` or `(` before it, or an extra `{ TOKEN }`.',
+    'gui.smalruby3.prismError.unexpectedValue':
+        'This cannot follow what is before it.\nCheck for a missing `}`, `"` or `+` before it.',
+    'gui.smalruby3.prismError.missingValue':
+        'A value (a number, a string and so on) is missing here.\nTo use a symbol as a string, put `"` around it, like `","`.',
+    'gui.smalruby3.prismError.missingMethodName':
+        'There is no command after `.`.\nWrite a command after `.`. To use `.` as a string, put `"` around it, like `"."`.',
+    'gui.smalruby3.prismError.cannotAssign':
+        'A value cannot be put in a variable this way.\nTo use `=` or `,` as a string, put `"` around it, like `"="`.',
+    'gui.smalruby3.prismError.expectedCloseBracket': '`{ CLOSE }` is missing.\nClose `{ OPEN }` with `{ CLOSE }`.',
+    'gui.smalruby3.prismError.unterminatedRegexp':
+        '`/` is not closed.\nTo use `/` as a string, put `"` around it, like `"/"`.',
+    'gui.smalruby3.prismError.unfinishedBefore':
+        'What is before `{ TOKEN }` is not finished.\nCheck for a missing `}`, `"` or `)`.',
     'gui.smalruby3.prismError.invalidBreak':
         '`break` can be used only in a loop, and there is no block for break.\nStop the loop with its condition instead (e.g. until x > 3 ... end, the "repeat until" block).',
     'gui.smalruby3.prismError.invalidNext':
@@ -1668,43 +1751,33 @@ export default {
     'gui.menuBar.tutorials': 'Tutorials',
     'gui.menuBar.koshienEntryForm': 'Entry Form',
     'gui.menuBar.koshienSettings': 'Practice settings',
-    'gui.menuBar.koshienMockPanel': 'Practice game panel',
+    'gui.menuBar.koshienMockPanel': 'Show the practice game',
     'gui.koshienSettingsModal.title': 'Koshien practice settings',
     'gui.koshienSettingsModal.map': 'Practice map',
-    'gui.koshienSettingsModal.side': 'Your player',
+    'gui.koshienSettingsModal.side': 'Your player (starting position)',
     'gui.koshienSettingsModal.rival': 'Rival AI',
     'gui.koshienSettingsModal.rivalGoal': 'Heads for the goal',
     'gui.koshienSettingsModal.rivalItem': 'Hunts for items',
     'gui.koshienSettingsModal.rivalStop': 'Stands still',
     'gui.koshienSettingsModal.rivalRandom': 'Moves randomly',
     'gui.koshienSettingsModal.turnInterval': 'Turn interval (sec)',
-    'gui.koshienSettingsModal.hint': 'The settings apply the next time your AI connects to the game server.',
+    'gui.koshienSettingsModal.hint': 'The settings apply the next time your AI runs "connect game server".',
     'gui.koshienSettingsModal.save': 'Save',
-    'gui.koshienMockPanel.title': 'Koshien practice game',
-    'gui.koshienMockPanel.shrink': 'Shrink',
-    'gui.koshienMockPanel.expand': 'Expand',
-    'gui.koshienMockPanel.close': 'Close',
-    'gui.koshienMockPanel.notConnected': 'Run "connect to game server" to start a practice game.',
     'gui.koshienMockPanel.viewAll': 'All',
     'gui.koshienMockPanel.viewMine': 'My AI',
     'gui.koshienMockPanel.turn': 'Turn',
-    'gui.koshienMockPanel.gameOver': 'Game over',
     'gui.koshienMockPanel.you': 'You',
     'gui.koshienMockPanel.rival': 'Rival',
     'gui.koshienMockPanel.score': 'Score',
     'gui.koshienMockPanel.actionsLeft': 'Actions left',
-    'gui.koshienMockPanel.canMove': 'Move left',
     'gui.koshienMockPanel.dynamite': 'Dynamite',
     'gui.koshienMockPanel.bomb': 'Bombs',
     'gui.koshienMockPanel.inWater': 'In water!',
     'gui.koshienMockPanel.journal': 'Log',
-    'gui.koshienMockPanel.expandLog': '🔲 Expand',
-    'gui.koshienMockPanel.shrinkLog': '🔳 Normal',
     'gui.koshienMockPanel.statusPlaying': 'playing',
     'gui.koshienMockPanel.statusCompleted': 'GOAL!',
     'gui.koshienMockPanel.statusTimeup': 'time up',
-    'gui.koshienMockPanel.greenFlag': 'Go (green flag)',
-    'gui.koshienMockPanel.stopAll': 'Stop',
+    'gui.koshienMockPanel.statusHalted': 'stopped by an error',
     'gui.koshienMockPanel.tipCoordinate': 'Cell',
     'gui.koshienMockPanel.tipMap': 'Map',
     'gui.koshienMockPanel.tipItem': 'Item',
@@ -2058,6 +2131,7 @@ export default {
     'gui.libraryCategories.gettingStarted': 'Getting Started',
     ...lessonsMessages,
     ...activityDiagramMessages,
+    ...koshienPracticeDifferencesMessages,
     'gui.lessonTaskBar.ariaLabel': 'Lesson task',
     'gui.lessonTaskBar.position': '{number} of {count}',
     'gui.lessonTaskBar.hint': 'Hint',
@@ -2161,6 +2235,20 @@ export default {
     'gui.studuinoRightColumn.showTargets': 'See the sprites and backdrops',
     'gui.studuinoRightColumn.shown': 'The stage and the sprites are shown.',
     'gui.studuinoRightColumn.backToBoard': 'Back to the practice board',
+    'gui.koshienRightColumn.hidden': '{name} and the stage are hidden.',
+    'gui.koshienRightColumn.hiddenStage': 'The stage is hidden.',
+    'gui.koshienRightColumn.showTargets': 'See the sprites and backdrops',
+    'gui.koshienPracticeGame.title': 'Practice game',
+    'gui.koshienPracticeGame.notStarted': 'Not started',
+    'gui.koshienPracticeGame.playing': 'Playing',
+    'gui.koshienPracticeGame.goal': 'Goal!',
+    'gui.koshienPracticeGame.stopped': 'Stopped',
+    'gui.koshienPracticeGame.howToStart':
+        'Press the green flag to start the practice game. (It starts from the "connect game server" block.)',
+    'gui.koshienPracticeGame.wideJournal': 'Wide log',
+    'gui.koshienPracticeGame.wideJournalTitle': 'When ON, the log is made higher',
+    'gui.koshienPracticeGameButton.show': 'Show the practice game',
+    'gui.koshienPracticeGameButton.shown': 'The practice game is shown',
     'gui.lessonHint.ariaLabel': 'Hint',
     'gui.lessonHint.position': 'Hint {number} of {count}',
     'gui.lessonHint.prev': 'Back',
@@ -2699,7 +2787,6 @@ export default {
     'gui.rubyToolbar.commandList': 'Command list',
     'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
     'gui.commandList.title': 'Commands',
-    'gui.commandList.close': 'Close the commands',
     'gui.commandList.search': 'Find a command (e.g. repeat, display)',
     'gui.commandList.empty': 'No command matches. Try other words.',
     'gui.commandList.statement': 'stmt',

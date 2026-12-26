@@ -31,6 +31,12 @@ const STAGE_RANK = Object.freeze({ none: 0, notice: 1, week: 2, expired: 3 });
 /** 人間待ちの Issue の目印（本文の 1 行目）。開発者ごとに daemon が動くので、担当を入れて分ける */
 const CREDENTIAL_ALERT_MARKER_PREFIX = '<!-- autopilot-credential-rotation';
 
+/** 閉じた・🙋 を外した Issue も探すときの search API の句。どの題（{@link renderAlertIssue}）にも入る */
+const CREDENTIAL_ALERT_SEARCH_PHRASE = '取り替える';
+
+/** どの対象をどの段まで知らせたかの目印（本文の 2 行目と、足したコメントの 1 行目） */
+const CREDENTIAL_NOTICE_MARKER_PREFIX = '<!-- autopilot-credential-notice ';
+
 /** 見張る対象の表示名 */
 const CREDENTIAL_NAMES = Object.freeze({
     'bot-key': 'Bot の鍵',
@@ -168,6 +174,37 @@ function credentialAlertMarker(assignee) {
     return `${CREDENTIAL_ALERT_MARKER_PREFIX}${who ? ` assignee=${who}` : ''} -->`;
 }
 
+/** 知らせる段の書きかた: `<id>:<段>@<期限>`。期限も書くのは、取り替えて期限が延びたら、知らせていないものに戻すため */
+function credentialNoticeMarker(due) {
+    return `${CREDENTIAL_NOTICE_MARKER_PREFIX}stages=${due.map((c) => `${c.id}:${stageForDays(c.daysLeft)}@${c.expiresAt}`).join(',')} -->`;
+}
+
+/** 決まった行だけで目印を読む。無ければ null */
+function parseCredentialNotice(line) {
+    const m = /^<!-- autopilot-credential-notice stages=([a-z0-9:@,-]+) -->$/.exec(String(line || '').trim());
+    if (!m) return null;
+    const out = {};
+    for (const part of m[1].split(',')) {
+        const x = /^([a-z0-9-]+):(notice|week|expired)@(\d{4}-\d{2}-\d{2})$/.exec(part);
+        if (x) out[x[1]] = { stage: x[2], expiresAt: x[3] };
+    }
+    return out;
+}
+
+/**
+ * どの対象を、どの段まで知らせたか（純粋関数・#4646）。Bot の Issue の本文の 2 行目と、Bot のコメントの 1 行目の目印を
+ * 古い順に重ねる。手元に記録を持たないので、daemon を作り直しても同じ段を 2 度知らせない。
+ * @param {string} issueBody Bot が作った Issue の本文
+ * @param {{body: string, user: object}[]} comments 古い順
+ * @returns {Object<string, {stage: string, expiresAt: string}>|null} 目印が 1 つも無い（この形より前の Issue）なら null
+ */
+function credentialNotices(issueBody, comments) {
+    const lines = [String(issueBody || '').split(/\r?\n/)[1],
+        ...(comments || []).filter((c) => c && isAutopilotBot(c.user)).map((c) => String(c.body || '').split(/\r?\n/)[0])];
+    const found = lines.map(parseCredentialNotice).filter(Boolean);
+    return found.length ? Object.assign({}, ...found) : null;
+}
+
 function namesJoined(list) {
     const names = list.map((c) => c.name);
     return names.length <= 1 ? (names[0] || '') : `${names.slice(0, -1).join('、')}と${names[names.length - 1]}`;
@@ -182,14 +219,15 @@ function namesJoined(list) {
 function renderAlertIssue(due, opts = {}) {
     const earliest = [...due].sort((a, b) => a.daysLeft - b.daysLeft)[0];
     const month = earliest ? earliest.expiresAt.slice(0, 7) : '';
-    const title = `chore(security): ${namesJoined(due)}を取り替える（${month}）`;
+    const title = `chore(security): ${namesJoined(due)}を${CREDENTIAL_ALERT_SEARCH_PHRASE}（${month}）`;
     const rows = due.map((c) => `| ${c.name} | ${c.expiresAt} | ${c.daysLeft} 日${c.source === 'key-mtime' ? '（鍵のファイルの更新日から推定）' : ''} |`);
     const body = [
         credentialAlertMarker(opts.assignee),
+        credentialNoticeMarker(due),
         '',
         '## 目的',
         '',
-        `${namesJoined(due)}の期限が近づいています（autopilot の定期タスク \`credential-expiry-check\` が見つけました）。`,
+        `${namesJoined(due)}の期限が近づいています（autopilot の定期タスク \`credential-expiry\` が見つけました）。`,
         '取り替えは**ホスト**で人間が行います（ホストの Claude のスキル `/rotate-credentials`）。コンテナでは行いません。',
         '',
         '| 対象 | 期限 | 残り |',
@@ -225,54 +263,47 @@ function renderAlertComment(stage, due) {
 }
 
 /**
- * 期限の一覧と前の知らせの記録から、すること（純粋関数）。
- *  - 残りが 14 日を切ったものが無い → none（記録は消す）
- *  - 開いた Issue が無い → create（14 日を切った時点の段で作る）
- *  - 開いた Issue があり、段が進んだ（7 日・0 日を切った）か、知らせていない対象が 14 日を切った → comment
- *    （同じ段・同じ対象で 2 度書かない）
- *  - それ以外 → none（記録は今の段と対象に合わせる。取り替えで段が下がったあと、もう一方が進んだら知らせるため）
+ * 期限の一覧と、開いた知らせの Issue から、すること（純粋関数）。
+ *  - 残りが 14 日を切ったものが無い → none
+ *  - 開いた Issue が無い → create（いまの段で作る）
+ *  - 開いた Issue があり、まだ知らせていない段（14 日・7 日・0 日）に進んだ対象がある → comment（その対象だけ）
+ *  - それ以外 → none（同じ段・同じ対象で 2 度書かない）
  * @param {{credentials: object[]}} report
- * @param {{issue?: number, stage?: string, ids?: string[]}|null} prev 前の記録（daemon のタスクの記録に持つ）
- * @param {{issueOpen?: boolean, assignee?: string}} opts 前の Issue が開いているか（daemon が確かめる）
+ * @param {{issue: number, notices: (object|null)}|null} open 開いた Issue と、知らせた段（{@link credentialNotices}）。
+ *   notices が null なら、どの対象も 14 日の知らせは済んだとみなす（目印の無い古い Issue）
+ * @param {{assignee?: string}} [opts]
  * @returns {{action: 'none'|'create'|'comment', stage: string, due: object[], title?: string,
- *   body?: string, comment?: string, issue?: number, record: object|null}}
+ *   body?: string, comment?: string, issue?: number}}
  */
-function credentialAlertPlan(report, prev, opts = {}) {
+function credentialAlertPlan(report, open, opts = {}) {
     const due = ((report && report.credentials) || [])
         .filter((c) => c.status === 'ok' && stageForDays(c.daysLeft) !== 'none')
         .sort((a, b) => a.daysLeft - b.daysLeft);
-    const stage = due.length ? stageForDays(due[0].daysLeft) : 'none';
-    if (stage === 'none') return { action: 'none', stage, due, record: null };
-    const ids = due.map((c) => c.id);
-    const p = prev && Number.isInteger(prev.issue) ? prev : null;
-    if (!p || !opts.issueOpen) {
-        const { title, body } = renderAlertIssue(due, opts);
-        return { action: 'create', stage, due, title, body, record: { stage, ids } };
-    }
-    const record = { issue: p.issue, stage, ids };
-    // 前の記録に対象が無ければ（古い形の記録）、そのときの対象は分からないので新しい対象とはみなさない
-    const known = Array.isArray(p.ids) ? p.ids : ids;
-    const advanced = (STAGE_RANK[stage] || 0) > (STAGE_RANK[p.stage] || 0);
-    const fresh = due.filter((c) => !known.includes(c.id));
-    if (advanced || fresh.length) {
-        const stageOf = advanced ? stage : stageForDays(fresh[0].daysLeft);
-        return { action: 'comment', stage, due, issue: p.issue,
-            comment: renderAlertComment(stageOf, advanced ? due : fresh), record };
-    }
-    return { action: 'none', stage, due, issue: p.issue, record };
+    if (!due.length) return { action: 'none', stage: 'none', due };
+    const stage = stageForDays(due[0].daysLeft);
+    if (!open) return { action: 'create', stage, due, ...renderAlertIssue(due, opts) };
+    const told = (c) => {
+        if (!open.notices) return 'notice';
+        const n = open.notices[c.id];
+        return n && n.expiresAt === c.expiresAt ? n.stage : 'none';
+    };
+    const fresh = due.filter((c) => STAGE_RANK[stageForDays(c.daysLeft)] > STAGE_RANK[told(c)]);
+    if (!fresh.length) return { action: 'none', stage, due, issue: open.issue };
+    const comment = [credentialNoticeMarker(fresh), renderAlertComment(stageForDays(fresh[0].daysLeft), fresh)].join('\n');
+    return { action: 'comment', stage, due, issue: open.issue, comment };
 }
 
 /**
  * 開いた Issue の一覧から、この担当の人間待ちの Issue（Bot が作り、本文の 1 行目が目印のもの）を選ぶ（純粋関数）。
- * daemon の記録が無い（消えた）ときに、二重に Issue を作らないために使う。書いた人は Bot だけを信じる。
- * @param {{number: number, firstLine?: string, user?: object}[]} issues
+ * 二重に Issue を作らないために使う（手元に記録は持たない・#4646）。書いた人は Bot だけを信じる。
+ * @param {{number: number, state?: string, firstLine?: string, user?: object}[]} issues state が無ければ開いたもの
  * @param {string} [assignee]
  * @returns {number|null} いちばん新しい（番号の大きい）Issue の番号
  */
 function pickCredentialAlertIssue(issues, assignee) {
     const marker = credentialAlertMarker(assignee);
     const hits = (issues || [])
-        .filter((i) => i && Number.isInteger(i.number) && String(i.firstLine || '').trim() === marker && isAutopilotBot(i.user))
+        .filter((i) => i && Number.isInteger(i.number) && i.state !== 'closed' && String(i.firstLine || '').trim() === marker && isAutopilotBot(i.user))
         .map((i) => i.number);
     return hits.length ? Math.max(...hits) : null;
 }
@@ -300,6 +331,7 @@ module.exports = {
     BOT_KEY_ROTATION_DAYS,
     ALERT_STAGES,
     CREDENTIAL_ALERT_MARKER_PREFIX,
+    CREDENTIAL_ALERT_SEARCH_PHRASE,
     CREDENTIAL_NAMES,
     parseTokenExpirationHeader,
     isOkResponseHead,
@@ -312,6 +344,7 @@ module.exports = {
     renderAlertIssue,
     renderAlertComment,
     credentialAlertPlan,
+    credentialNotices,
     pickCredentialAlertIssue,
     credentialAlertIntents,
     credentialSummary,

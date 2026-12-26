@@ -3,7 +3,7 @@
  * seo-monthly.js — 「SEO の月次」の人間待ちの Issue を毎月 1 回出す判断（純粋関数のみ・#4238）。
  *
  * smalruby.jp と smalruby.app の SEO を、毎月 1 回「測る → 読む → 決める → 直す」のループで回す
- * （人間の決定・2026-12-19）。記録は smalruby3-editor の Issue に置く。毎月 1 日に daemon の組み込みのタスク
+ * （人間の決定・2026-12-19）。記録は smalruby3-editor の Issue に置く。毎月 1 日に daemon の組みこみのタスク
  * `seo-monthly` が、その月の Issue を作る。ここはその判断（月が変わったか・その月の Issue があるか・本文）だけを持つ。
  * 実行（Issue を作る・Project に入れる）は `learn-tasks.js` の `runSeoMonthly`。
  *
@@ -17,9 +17,6 @@ const { isAutopilotBot } = require('./phases');
 
 /** 月の区切りのタイムゾーン（JST・分） */
 const SEO_MONTHLY_TZ_MIN = 540;
-
-/** 月ごとの記録を何か月分残すか（先月の Issue を本文に入れるのに使う。1 年 + 1 か月） */
-const SEO_MONTHLY_KEEP_MONTHS = 13;
 
 /** 本文の 1 行目の目印。開発者ごとに daemon が動いても月に 1 つにするため、担当を入れない */
 const SEO_MONTHLY_MARKER_PREFIX = '<!-- autopilot-seo-monthly';
@@ -131,45 +128,20 @@ function findSeoMonthlyIssue(issues, month) {
 }
 
 /**
- * 月ごとの記録に足す（古いものは {@link SEO_MONTHLY_KEEP_MONTHS} か月で捨てる）。
- * @param {{issues?: object}|null} prev
- * @param {string} month
- * @param {number} issue
- * @returns {{issues: object}}
- */
-function recordSeoMonthlyIssue(prev, month, issue) {
-    const issues = { ...((prev && prev.issues) || {}), [month]: issue };
-    const keep = Object.keys(issues).filter((k) => MONTH_RE.test(k)).sort().slice(-SEO_MONTHLY_KEEP_MONTHS);
-    return { issues: Object.fromEntries(keep.map((k) => [k, issues[k]])) };
-}
-
-/**
  * すること。
- *  - その月にもう作った記録がある → none（閉じられていても作り直さない。月に 1 つ）
- *  - 記録は無いが、その月の Issue がある → none（記録に足す。ほかの開発者の daemon が作ったもの、
- *    閉じたもの・🙋 を外したものも）
- *  - それ以外 → create（先月の Issue は記録か、見つけた先月の Issue から）
+ *  - その月の Issue がある → none（ほかの開発者の daemon が作ったもの、閉じたもの・🙋 を外したものも。月に 1 つ）
+ *  - それ以外 → create（見つけた先月の Issue を本文に入れる）
+ * 手元に記録を持たず、毎回 Bot の作った Issue から見つけ直す（{@link findSeoMonthlyIssue}・#4646）。
  * @param {number} nowMs
- * @param {{issues?: object}|null} prev タスクの記録の `seoMonthly`
  * @param {{issue?: number|null, prevIssue?: number|null}} [found] Issue の一覧から見つけたもの（daemon が
  *   開いた人間待ちの一覧と search で探す。閉じたものも入る）
- * @returns {{action: 'none'|'create', month: string, issue?: number, prevIssue?: number|null,
- *   title?: string, body?: string, record: {issues: object}}}
+ * @returns {{action: 'none'|'create', month: string, issue?: number, prevIssue?: number|null, title?: string, body?: string}}
  */
-function seoMonthlyPlan(nowMs, prev, found = {}) {
+function seoMonthlyPlan(nowMs, found = {}) {
     const month = seoMonthKey(nowMs);
-    const issues = (prev && prev.issues) || {};
-    if (Number.isInteger(issues[month])) {
-        return { action: 'none', month, issue: issues[month], record: recordSeoMonthlyIssue(prev, month, issues[month]) };
-    }
-    if (Number.isInteger(found.issue)) {
-        return { action: 'none', month, issue: found.issue, record: recordSeoMonthlyIssue(prev, month, found.issue) };
-    }
-    const prevMonth = previousMonthKey(month);
-    const prevIssue = Number.isInteger(issues[prevMonth]) ? issues[prevMonth]
-        : (Number.isInteger(found.prevIssue) ? found.prevIssue : null);
-    const { title, body } = renderSeoMonthlyIssue(month, { prevIssue });
-    return { action: 'create', month, prevIssue, title, body, record: { issues: { ...issues } } };
+    if (Number.isInteger(found.issue)) return { action: 'none', month, issue: found.issue };
+    const prevIssue = Number.isInteger(found.prevIssue) ? found.prevIssue : null;
+    return { action: 'create', month, prevIssue, ...renderSeoMonthlyIssue(month, { prevIssue }) };
 }
 
 /**
@@ -188,7 +160,6 @@ function seoMonthlySummary(plan, number) {
 
 module.exports = {
     SEO_MONTHLY_TZ_MIN,
-    SEO_MONTHLY_KEEP_MONTHS,
     SEO_MONTHLY_MARKER_PREFIX,
     SEO_MONTHLY_SEARCH_PHRASE,
     seoMonthKey,
@@ -197,7 +168,6 @@ module.exports = {
     seoMonthlyTitle,
     renderSeoMonthlyIssue,
     findSeoMonthlyIssue,
-    recordSeoMonthlyIssue,
     seoMonthlyPlan,
     seoMonthlyIntents,
     seoMonthlySummary,

@@ -5,7 +5,7 @@
  * 人間の決め（2026-12-19）: リリース確認の「おまかせでよい」に AI の判断（ai-decision）が EPIC ごとに 50〜60 件出て、
  * 人間が確認しきれない。そこで ai-decision は確認ページから外し（`release-page.js`）、かわりに AI が**迷った判断**
  * （おすすめを選んだが、人間なら別の案を選ぶかもしれないもの）と**見送りの判断**を、この台帳に書きためる。
- * 同じ鍵（または台帳の合計）が一定の数に達したら、daemon の組み込みのタスク（`judgment-check`）が人間に質問を出す。
+ * 同じ鍵（または台帳の合計）が一定の数に達したら、daemon の組みこみのタスク（`judgment-check`）が人間に質問を出す。
  * 人間の答えは、AI から見た人間の判断の手本（{@link JUDGMENT_PERSONA_DOC}）に書き、review・address-review が読む。
  * 台帳 → 確かめ → 手本 → 判断、のサイクルで、人間が判断する数を減らす。
  *
@@ -15,6 +15,7 @@
  * I/O・時計・乱数は持ち込まない（置き場の読み書きは `judgment-ledger-io.js`）。
  */
 
+const { isAutopilotBot } = require('./phases');
 const { normalizeAreas } = require('./learnings');
 const { FYI_CATEGORIES } = require('./fyi-skips');
 const { findEpicDecisionsComment, parseEpicDecisionsData } = require('./epic-flow');
@@ -49,9 +50,31 @@ const MAX_TEXT = 600;
 const REF_RE = /^[A-Za-z]{1,4}\d{1,4}$/;
 const KEY_RE = /^[a-z0-9][a-z0-9-]*\/[a-z0-9-]+$/;
 
-/** 確かめの Issue の本文の 1 行目の目印 */
-function judgmentCheckMarker(keys) {
-    return `<!-- autopilot-judgment-check keys=${(keys || []).join(',')} -->`;
+/** 確かめの Issue を探すときの search API の句。どの題（{@link judgmentCheckPlan}）にも入る */
+const JUDGMENT_CHECK_SEARCH_PHRASE = 'AI の迷った判断を確かめる';
+
+const JUDGMENT_CHECK_MARKER_RE = /^<!-- autopilot-judgment-check (?:assignee=(\S+) )?keys=\S* -->$/;
+
+/** 確かめの Issue の本文の 1 行目の目印。台帳は開発者ごとなので、担当も書く（#4646） */
+function judgmentCheckMarker(keys, assignee) {
+    const who = String(assignee || '').replace(/[^A-Za-z0-9_.-]/g, '');
+    return `<!-- autopilot-judgment-check ${who ? `assignee=${who} ` : ''}keys=${(keys || []).join(',')} -->`;
+}
+
+/**
+ * 一覧から、この担当の開いた確かめの Issue（Bot が作ったもの）を選ぶ（純粋関数・#4646）。担当の無い目印（この形より前の
+ * もの）は、だれの担当でも当てはまるとみなす（二重に聞かない側）。
+ * @param {{number: number, state?: string, firstLine?: string, user?: object}[]} issues state が無ければ開いたもの
+ * @param {string} [assignee]
+ * @returns {number|null} いちばん新しい Issue の番号
+ */
+function pickJudgmentCheckIssue(issues, assignee) {
+    const hits = (issues || []).filter((i) => {
+        if (!i || !Number.isInteger(i.number) || i.state === 'closed' || !isAutopilotBot(i.user)) return false;
+        const m = JUDGMENT_CHECK_MARKER_RE.exec(String(i.firstLine || '').trim());
+        return Boolean(m) && (!m[1] || !assignee || m[1] === assignee);
+    }).map((i) => i.number);
+    return hits.length ? Math.max(...hits) : null;
 }
 
 const oneLine = (s, max = MAX_TEXT) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -240,20 +263,19 @@ function judgmentQuestions(groups) {
 /**
  * 確かめのタスクの計画（純粋関数）。前に出した確かめの Issue が開いていれば待つ（二重に聞かない）。
  * @param {object[]} entries 台帳
- * @param {{issue?:number, keys?:string[]}|null} prev 前の確かめの記録
- * @param {{issueOpen?:boolean, threshold?:number, totalThreshold?:number}} [opts]
+ * @param {{openIssue?:(number|null), assignee?:string, threshold?:number, totalThreshold?:number}} [opts] openIssue は開いた確かめの Issue
  * @returns {{action:'none'|'wait'|'create', issue?:number, title?:string, body?:string, questions?:object[],
  *   asked?:Array<{key:string, ids:string[]}>, keys?:string[], pending:number}}
  */
-function judgmentCheckPlan(entries, prev, opts = {}) {
+function judgmentCheckPlan(entries, opts = {}) {
     const pending = pendingJudgmentGroups(entries).reduce((n, g) => n + g.count, 0);
-    if (prev && Number.isInteger(prev.issue) && opts.issueOpen) return { action: 'wait', issue: prev.issue, pending };
+    if (Number.isInteger(opts.openIssue)) return { action: 'wait', issue: opts.openIssue, pending };
     const groups = dueJudgmentGroups(entries, opts);
     if (!groups.length) return { action: 'none', pending };
     const keys = groups.map((g) => g.key);
-    const title = `chore(autopilot): AI の迷った判断を確かめる（${keys.join('・')}）`;
+    const title = `chore(autopilot): ${JUDGMENT_CHECK_SEARCH_PHRASE}（${keys.join('・')}）`;
     const body = [
-        judgmentCheckMarker(keys),
+        judgmentCheckMarker(keys, opts.assignee),
         '## AI の迷った判断・見送りの確かめ',
         '',
         'autopilot の worker が迷った判断と見送りの判断を台帳（`tmp/autopilot-judgments.jsonl`）にためています。',
@@ -316,7 +338,9 @@ module.exports = {
     DEFAULT_JUDGMENT_TOTAL_THRESHOLD,
     MAX_EXAMPLES,
     MAX_KEYS_PER_CHECK,
+    JUDGMENT_CHECK_SEARCH_PHRASE,
     judgmentCheckMarker,
+    pickJudgmentCheckIssue,
     judgmentKey,
     judgmentId,
     newJudgmentEntry,

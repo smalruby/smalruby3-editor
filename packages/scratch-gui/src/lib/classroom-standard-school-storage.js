@@ -7,7 +7,7 @@
 const STORAGE_KEY = 'smalruby:classroom:standardSchool';
 
 /**
- * @returns {?string} the remembered school type ('all' / 'es' / 'jhs' …) or null.
+ * @returns {?string} the remembered school type ('all' / 'es' / 'jhs' / 'hs') or null.
  */
 const loadStandardSchool = () => {
     try {

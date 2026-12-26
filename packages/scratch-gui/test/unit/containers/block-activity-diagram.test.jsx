@@ -64,18 +64,24 @@ const makeBlocks = (message = 'やあ') => ({
 
 const LESSON_MODE_CLOSED = { courseId: null, lessonId: null, challengeId: null, fromAssignment: false };
 
-const setup = ({ lessonMode = LESSON_MODE_CLOSED, teacherLoggedIn = false } = {}) => {
+const setup = ({
+    lessonMode = LESSON_MODE_CLOSED,
+    teacherLoggedIn = false,
+    blocks = makeBlocks(),
+    blockInfo = [],
+    getBlockById = () => null,
+} = {}) => {
     analytics.event.mockClear();
     const registry = makeRegistry();
     const scratchBlocks = {
         ContextMenuRegistry: { registry, ScopeType: { BLOCK: 'block' } },
-        getMainWorkspace: () => ({ getBlockById: () => null }),
+        getMainWorkspace: () => ({ getBlockById }),
         Msg: {},
     };
-    const sprite = { id: 'cat', isStage: false, getName: () => 'ネコ', blocks: { _blocks: makeBlocks() } };
+    const sprite = { id: 'cat', isStage: false, getName: () => 'ネコ', blocks: { _blocks: blocks } };
     const vm = new EventEmitter();
     vm.editingTarget = sprite;
-    vm.runtime = { getTargetById: (id) => (id === 'cat' ? sprite : null) };
+    vm.runtime = { getTargetById: (id) => (id === 'cat' ? sprite : null), _blockInfo: blockInfo };
     const store = createStore(() => ({
         scratchGui: {
             vm,
@@ -140,6 +146,53 @@ describe('BlockActivityDiagramContainer', () => {
         expect(screen.getByTestId('block-activity-diagram-body')).toHaveTextContent('「やあ」と言う');
         fireEvent.click(screen.getByTestId('block-activity-diagram-close'));
         expect(screen.queryByTestId('block-activity-diagram')).toBeNull();
+    });
+
+    test('an extension block that reads a Ruby method has the method in its text (#4726)', () => {
+        // 旗が押されたとき → 「ab」.reverse → (戻り値) に移動する（甲子園の拡張機能）
+        const blocks = {
+            hat: { ...makeBlocks().hat, next: 'method' },
+            method: {
+                id: 'method',
+                opcode: 'smalrubyRuby_stringMethod',
+                parent: 'hat',
+                next: 'move',
+                fields: { METHOD: { name: 'METHOD', value: 'reverse' } },
+                inputs: { RECEIVER: { name: 'RECEIVER', block: 'msg', shadow: 'msg' } },
+            },
+            msg: { ...makeBlocks('ab').msg, parent: 'method' },
+            move: {
+                id: 'move',
+                opcode: 'koshien_moveTo',
+                parent: 'method',
+                next: null,
+                fields: {},
+                inputs: { POSITION: { name: 'POSITION', block: 'value', shadow: null } },
+            },
+            value: {
+                id: 'value',
+                opcode: 'smalrubyRuby_returnValue',
+                parent: 'move',
+                next: null,
+                fields: {},
+                inputs: {},
+            },
+        };
+        const json = {
+            type: 'koshien_moveTo',
+            message0: '座標 %1 に移動する',
+            args0: [{ type: 'input_value', name: 'POSITION' }],
+        };
+        const texts = { method: '文字列 ab . reverse', move: '座標 (戻り値) に移動する', value: '戻り値' };
+        const { registry } = setup({
+            blocks,
+            blockInfo: [{ id: 'koshien', blocks: [{ json, info: { blockType: 'command' } }] }],
+            getBlockById: (id) => (texts[id] ? { previousConnection: {}, toString: () => texts[id] } : null),
+        });
+        act(() => registry.getItem(MENU_ITEM_ID).callback({ block: block({ id: 'move' }) }));
+        const body = screen.getByTestId('block-activity-diagram-body');
+        expect(body).toHaveTextContent('座標 「ab」.reverse に移動する');
+        expect(body).not.toHaveTextContent('戻り値');
     });
 
     test('Escape closes the panel', () => {

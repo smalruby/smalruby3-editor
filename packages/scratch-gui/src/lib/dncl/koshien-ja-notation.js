@@ -185,8 +185,10 @@ const KOSHIEN_FUNCTIONS = {
 // --- Ruby → Japanese (#2733): the blocks of the koshien extension read back ---
 //
 // Only the Ruby the Japanese above writes is read back, so the blocks are not changed by a round
-// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`, a list of the
-// stage, a missing list `nil`) stays a command with no Japanese (`docs/dncl/policy.md`).
+// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`) stays a command
+// with no Japanese (`docs/dncl/policy.md`). With a list of the stage, or a list that is not chosen
+// (`nil`), only the list is told (`assignResult`); a map variable that is not chosen likewise
+// (`readMapFrom`).
 
 /**
  * Whether a call is a method of `koshien`.
@@ -229,18 +231,49 @@ const hasKeywords = (call, names) => {
     return keys.length === names.length && names.every((name) => keys.includes(name));
 };
 
+const NO_LIST_MESSAGE = '結果を入れるリストが選ばれていません。コードタブのブロックでリストを選んでください。';
+
 /**
  * `変数 = 関数(…)` of a command that puts its result into a list (`result:`), or null when the
- * list is not a variable of the Japanese (a list of the stage, `nil`).
+ * list is not a variable of the Japanese. With a list of the stage (`$a`), or a list that is not
+ * chosen in the block (`nil`), the command is kept as Ruby: the list is told as the reason, not the
+ * command, which the Japanese has.
  * @param {object} call - The call.
  * @param {object} r - The helpers of ja-notation.
  * @param {string} name - The Japanese.
  * @param {Array<object>} args - The Japanese arguments.
- * @returns {?object} The assignment.
+ * @returns {?object} The assignment (or the Ruby).
  */
 const assignResult = (call, r, name, args) => {
+    if (r.typeOf(call.keywords.result) === 'NilNode') {
+        r.fail(NO_LIST_MESSAGE, call.keywords.result);
+        return r.keep(call.node);
+    }
     const target = r.expression(call.keywords.result);
+    if (r.typeOf(call.keywords.result) === 'GlobalVariableReadNode') return r.keep(call.node);
     return target.type === 'Name' ? r.assign(target, r.call(name, args)) : null;
+};
+
+const NO_MAP_MESSAGE = 'マップ情報を読み込む変数が選ばれていません。コードタブのブロックで変数を選んでください。';
+
+const readMapFromCall = readCommand('保存したマップ情報', 2);
+
+/**
+ * `保存したマップ情報(座標, マップ)`. When the variable is not chosen in the block (`nil`, the default
+ * of the block), the variable is told as the reason, not `nil`, which the block does not show
+ * (Issue #5051). It is a value, so the call is still read and only the `nil` is kept as Ruby
+ * (`keep(call.node)` is only for a statement by itself).
+ * @param {object} call - The call.
+ * @param {object} r - The helpers of ja-notation.
+ * @returns {?object} The reading.
+ */
+const readMapFrom = (call, r) => {
+    if (!isKoshienCall(call, r) || call.args.length !== 2 || r.typeOf(call.args[1]) !== 'NilNode') {
+        return readMapFromCall(call, r);
+    }
+    const [position, map] = call.args;
+    r.fail(NO_MAP_MESSAGE, map);
+    return r.call('保存したマップ情報', [r.expression(position), r.keep(map)]);
 };
 
 /** The Japanese name of each value of the menu of `地形・アイテム`. */
@@ -251,7 +284,7 @@ const KOSHIEN_RUBY_CALLS = {
     get_map_area: readCommand('マップ情報を取得する', 1),
     map: readCommand('マップ情報', 1),
     map_all: readCommand('すべてのマップ情報', 0),
-    map_from: readCommand('保存したマップ情報', 2),
+    map_from: readMapFrom,
     move_to: readCommand('移動する', 1),
     set_dynamite: readCommand('ダイナマイトを置く', 1),
     set_bomb: readCommand('爆弾を置く', 1),

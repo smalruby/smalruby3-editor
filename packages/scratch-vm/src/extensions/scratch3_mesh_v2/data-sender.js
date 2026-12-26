@@ -66,9 +66,10 @@ const DataSenderMixin = {
         // waiting for the AppSync echo round-trip (RateLimiter 1s + network).
         // Local broadcast fires synchronously, so the echo would arrive too
         // late for a when_receive handler reading its own just-set variable.
-        // The seed uses the client clock; handleDataUpdate normalizes the
-        // timestamp to server time when the echo arrives, so cross-node
-        // timestamp comparison self-heals within ~1-2s even with clock skew.
+        // The seed uses the client clock; the mutation's answer (_reportData)
+        // or the echo (handleDataUpdate) replaces it with the server time, so
+        // cross-node timestamp comparison self-heals within ~1-2s even with
+        // clock skew.
         this._seedLocalData(filteredData);
 
         try {
@@ -94,6 +95,11 @@ const DataSenderMixin = {
     async _reportData(payload) {
         if (!this.groupId || !this.client) return;
 
+        const connectionSeq = this._connectionSeq;
+        // The queue merges by key, so the payload has the latest write of each
+        // key. A write made from here on is a new one and stays pending.
+        const ownWrites = new Map(payload.map(({ key }) => [key, this.pendingOwnWrites.get(key)]));
+
         // Final delta check: Filter out items that haven't changed since the LAST SUCCESSFUL transmission.
         // This handles cases where values changed back while an earlier mutation was in flight.
         // Forced items (issue #721) always pass — the per-item tag survives the
@@ -102,6 +108,7 @@ const DataSenderMixin = {
 
         if (finalPayload.length === 0) {
             debug(() => 'Mesh V2: Skipping mutation as all data is already up-to-date on server');
+            this._settleOwnWrites(ownWrites);
             return {
                 data: {
                     reportDataByNode: {
@@ -138,6 +145,10 @@ const DataSenderMixin = {
             finalPayload.forEach((item) => {
                 this.lastSentData[item.key] = item.value;
             });
+            // After leaving the group, the answer is about the previous group.
+            if (this._connectionSeq === connectionSeq) {
+                this._acceptOwnWrites(finalPayload, ownWrites, result);
+            }
 
             return result;
         } catch (error) {
@@ -150,7 +161,44 @@ const DataSenderMixin = {
                 return;
             }
             throw error;
+        } finally {
+            this._settleOwnWrites(ownWrites);
         }
+    },
+
+    /**
+     * Issue #4970: take the server time of the writes the server has accepted.
+     * @param {Array} items - Array of {key, value} objects that were sent.
+     * @param {Map} ownWrites - The write of each key in the payload.
+     * @param {object} result - The result of REPORT_DATA.
+     * @private
+     */
+    _acceptOwnWrites(items, ownWrites, result) {
+        const acceptedAt = new Date(result?.data?.reportDataByNode?.nodeStatus?.timestamp).getTime();
+        if (Number.isNaN(acceptedAt)) return;
+
+        items.forEach(({ key }) => {
+            this.acceptedOwnTimes.set(key, acceptedAt);
+            // Keep the seed when a newer write of the same key is waiting.
+            const write = ownWrites.get(key);
+            if (write && this.pendingOwnWrites.get(key) === write) {
+                this.remoteData[this.meshId][key].timestamp = acceptedAt;
+            }
+        });
+    },
+
+    /**
+     * Issue #4970: the writes are no longer on their way (accepted, failed or
+     * not needed). Newer writes of the same keys stay pending.
+     * @param {Map} ownWrites - The write of each key in the payload.
+     * @private
+     */
+    _settleOwnWrites(ownWrites) {
+        ownWrites.forEach((write, key) => {
+            if (this.pendingOwnWrites.get(key) === write) {
+                this.pendingOwnWrites.delete(key);
+            }
+        });
     },
 
     /**
@@ -169,6 +217,8 @@ const DataSenderMixin = {
                 value: item.value,
                 timestamp: Date.now(),
             };
+            // A new object per write, to tell it from the later writes of the key.
+            this.pendingOwnWrites.set(item.key, {});
         });
     },
 

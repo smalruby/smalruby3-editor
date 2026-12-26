@@ -12,7 +12,7 @@ module Smalruby3
     FRAME_TIME = 1.0 / FPS
     MAX_CLONES = 300
 
-    attr_reader :keyboard, :mouse, :clock, :renderer, :sequencer, :asset_manager
+    attr_reader :keyboard, :mouse, :clock, :renderer, :sequencer, :asset_manager, :console
     attr_reader :stage, :sprites
     attr_accessor :answer
 
@@ -26,6 +26,7 @@ module Smalruby3
       @mouse = IO::Mouse.new
       @clock = IO::Clock.new
       @asset_manager = AssetManager.new
+      @console = Extension::Console.new(self)
       @renderer = nil
       @running = false
       @answer = ""

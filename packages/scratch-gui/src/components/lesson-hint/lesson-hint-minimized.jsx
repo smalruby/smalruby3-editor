@@ -40,12 +40,8 @@ const STAGE_COLUMN = '[class*="gui_stage-and-target-wrapper_"]';
 // 札で覆わない部品。ルビータブ（日本語タブも同じツールバー）のボタン・スイッチ。SP の横向きでは課題バーのすぐ下に
 // ツールバーがあり、札がヒントの指す「命令一覧」のスイッチを覆って押せなかった（R1 の 0-4・#3376）。
 // 隠れているタブのボタンは大きさが 0 なので toRect が外す
-// 命令一覧の見出しの「◀」と検索の欄も覆わない。ツールバーの下へ下げた札が「◀」を覆っていた（#3384）
-const TOOLBAR_CONTROLS = [
-    '[data-testid="ruby-toolbar"] button',
-    '[data-testid="command-list-close"]',
-    '[data-testid="command-list-search"]',
-].join(', ');
+// 命令一覧の検索の欄も覆わない（#3384）
+const TOOLBAR_CONTROLS = ['[data-testid="ruby-toolbar"] button', '[data-testid="command-list-search"]'].join(', ');
 
 // 札がかかるなら右へよけるパネル（開いている命令一覧）。下へ下げ続けると命令一覧の中の部品にかかるので、
 // 命令一覧の右（エディタの上の端）へ横にずらす（#3384）

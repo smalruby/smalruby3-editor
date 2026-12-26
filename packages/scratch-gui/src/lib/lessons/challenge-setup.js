@@ -18,7 +18,7 @@ const DEFAULT_SETUP_BY_LANGUAGE = {
  */
 export const setupForChallenge = (course, challenge) => ({
     ...(DEFAULT_SETUP_BY_LANGUAGE[course.language] || {}),
-    // コースの setup（小学生向けの Ruby のコースのふりがなモードなど・#3045）
+    // コースの setup（Ruby のコースのふりがなモードなど・#3045・#4462）
     ...(course.setup || {}),
     ...(challenge.setup || {}),
 });

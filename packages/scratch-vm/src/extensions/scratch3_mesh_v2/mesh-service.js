@@ -68,6 +68,7 @@ class MeshV2Service {
         this.connectionTimer = null;
         this.heartbeatTimer = null;
         this.dataSyncTimer = null;
+        this.joinDataSyncTimers = [];
         this.pollingTimer = null;
 
         // Last data send promise to track completion of the most recent data transmission
@@ -78,6 +79,11 @@ class MeshV2Service {
 
         // Data from other nodes: { nodeId: { key: { value: string, timestamp: number } } }
         this.remoteData = {};
+        // 自分の変数の時刻 (issue #4970)。古い返事で、自分の新しい書きこみの時刻を戻さないために持つ。
+        // まだサーバーに反映されていない書きこみ: 変数名 → 書きこみごとの目印
+        this.pendingOwnWrites = new Map();
+        // サーバーに反映された最後の書きこみ: 変数名 → サーバーの時刻
+        this.acceptedOwnTimes = new Map();
 
         // 状態と履歴のポップアップ (#1844): 送った・受け取ったメッセージ（新しい順・50 件まで）と、
         // listNodesInGroup で知ったグループのノード一覧（30 秒に 1 回まで問い合わせる）
@@ -122,6 +128,9 @@ class MeshV2Service {
             3600000, // max: 1 hour
         );
         log.info(`Mesh V2: Periodic data sync interval set to ${this.periodicDataSyncInterval}ms`);
+        // issue #4663: WebSocket でつないだあと、早めにデータを取り直す時刻。start_ack の
+        // あと 3〜6 秒 (stg の実測) は配信されないことがあるので、最後の 1 回はその後にする。
+        this.joinDataSyncDelaysMs = [2000, 4000, 7000];
 
         // Event queue limits
         this.MAX_EVENT_QUEUE_SIZE = 100; // 最大100イベント
@@ -359,6 +368,8 @@ class MeshV2Service {
         this.isHost = false;
         this.groupHostId = null;
         this.remoteData = {};
+        this.pendingOwnWrites.clear();
+        this.acceptedOwnTimes.clear();
         this.forgetGroupNodes();
         this.lastSentData = {};
         this.latestQueuedData = {};

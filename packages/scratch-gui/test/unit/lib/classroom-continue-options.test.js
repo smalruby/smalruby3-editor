@@ -4,9 +4,13 @@
  */
 import {
     CONTINUE_KINDS,
+    assignmentStartKind,
     decideStartMethod,
+    lessonForStart,
+    needsChallengeReselection,
     normalizeContinueOptions,
 } from '../../../src/lib/classroom-continue-options.js';
+import { COURSES } from '../../../src/lib/lessons/courses.js';
 
 const item = (over = {}) => ({
     classroomId: 'c1',
@@ -97,6 +101,74 @@ describe('decideStartMethod (#1793 始め方を 1 つに決める)', () => {
                 others: ['current', 'previous', 'starter'],
             });
             expect(decide(none, { lesson: true, hasStarter: true }).others).toEqual(['starter']);
+        });
+    });
+});
+
+describe('assignmentStartKind — 先生に見せる「参加したとき」の始め方 (#4685)', () => {
+    const lesson = { courseId: 'kyou-kara-programmer', challengeIds: ['blocks-l1-key-sound'] };
+
+    test('レッスンが無ければ、スターターの有無で決める', () => {
+        expect(assignmentStartKind({ hasStarter: false, lesson: null })).toBe('keep');
+        expect(assignmentStartKind({ hasStarter: true, lesson: null })).toBe('starter');
+    });
+
+    test('レッスンがあれば、スターターがあってもレッスン表から始まる', () => {
+        expect(assignmentStartKind({ hasStarter: false, lesson })).toBe('lesson');
+        expect(assignmentStartKind({ hasStarter: true, lesson })).toBe('lessonWithStarter');
+    });
+
+    test('チャレンジが 0 このレッスンは、レッスンの課題とみなさない', () => {
+        expect(assignmentStartKind({ hasStarter: true, lesson: { ...lesson, challengeIds: [] } })).toBe('starter');
+    });
+
+    describe('保存済みのチャレンジが、いまのコースから無くなった課題 (#4690)', () => {
+        const gone = { ...lesson, challengeIds: ['gone-1', 'gone-2'] };
+        const emptyDraft = { ...lesson, challengeIds: [] };
+
+        test('全部無くなり、まだ選び直していなければ、保存済みの設定で決める（生徒はレッスン表から始まる）', () => {
+            expect(assignmentStartKind({ lesson: emptyDraft, savedLesson: gone })).toBe('lesson');
+            expect(assignmentStartKind({ hasStarter: true, lesson: emptyDraft, savedLesson: gone })).toBe(
+                'lessonWithStarter',
+            );
+        });
+
+        test('「レッスンを使わない」にしたら、レッスンなしとして決める', () => {
+            expect(assignmentStartKind({ lesson: null, savedLesson: gone })).toBe('keep');
+            expect(assignmentStartKind({ hasStarter: true, lesson: null, savedLesson: gone })).toBe('starter');
+        });
+
+        test('別のコースにしてチャレンジを 0 こにしたら、レッスンの課題とみなさない', () => {
+            const otherCourse = { ...emptyDraft, courseId: COURSES.find((c) => c.id !== lesson.courseId).id };
+            expect(assignmentStartKind({ lesson: otherCourse, savedLesson: gone })).toBe('keep');
+        });
+
+        test('一部だけが無い課題・全部ある課題でチャレンジを 0 こにしたら、レッスンの課題とみなさない', () => {
+            const partlyGone = { ...lesson, challengeIds: [...lesson.challengeIds, 'gone-1'] };
+            expect(assignmentStartKind({ lesson: emptyDraft, savedLesson: partlyGone })).toBe('keep');
+            expect(assignmentStartKind({ lesson: emptyDraft, savedLesson: lesson })).toBe('keep');
+        });
+
+        test('コースがこのスモウルビーに無ければ、下書きに残る保存済みのチャレンジで決める', () => {
+            const unknown = { courseId: 'no-such-course', challengeIds: ['x'] };
+            expect(assignmentStartKind({ lesson: unknown, savedLesson: unknown })).toBe('lesson');
+        });
+
+        test('カードに渡す設定は、チャレンジだけ保存済みのもので、ほかは下書きの値 (#4697)', () => {
+            const draft = { ...emptyDraft, submitWork: true };
+            expect(needsChallengeReselection(draft, gone)).toBe(true);
+            expect(lessonForStart(draft, gone)).toEqual({ ...draft, challengeIds: gone.challengeIds });
+        });
+
+        test('選び直したあと・「レッスンを使わない」・未保存の課題では、下書きをそのまま渡す (#4697)', () => {
+            for (const [draft, saved] of [
+                [lesson, gone],
+                [null, gone],
+                [emptyDraft, null],
+            ]) {
+                expect(needsChallengeReselection(draft, saved)).toBe(false);
+                expect(lessonForStart(draft, saved)).toBe(draft);
+            }
         });
     });
 });

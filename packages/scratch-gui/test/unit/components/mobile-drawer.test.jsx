@@ -1,9 +1,10 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { MobileDrawerComponent, mapStateToProps } from '../../../src/components/mobile-drawer/mobile-drawer.jsx';
+import { setConfirmDialogHost } from '../../../src/lib/confirm-dialog';
 
 // SB3Downloader と TurboMode は connect されたコンテナで、テスト時に
 // Redux Provider 無しで描画すると store エラーになる。render-prop の wrapper として
@@ -63,6 +64,21 @@ jest.mock('../../../src/components/google-drive-save-dialog/google-drive-save-di
         ) : null,
 }));
 
+// ドロワーを包む保存の HOC は、渡した指定だけを見る（自動保存の動きは google-drive-saver-hoc.test.jsx）。
+// import のときに呼ばれるので、記録の入れ物は factory の中に作る。
+jest.mock('../../../src/containers/google-drive-saver-hoc.jsx', () => {
+    const receivedOptions = [];
+    return {
+        __esModule: true,
+        receivedOptions,
+        default: (Component, options) => {
+            receivedOptions.push(options);
+            return Component;
+        },
+    };
+});
+const { receivedOptions: saverOptions } = jest.requireMock('../../../src/containers/google-drive-saver-hoc.jsx');
+
 const fakeIntl = {
     locale: 'en',
     formatMessage: (descriptor) => descriptor.defaultMessage,
@@ -98,6 +114,7 @@ const baseProps = () => ({
     handyFeaturesLocked: false,
     onToggleHandyFeatures: jest.fn(),
     onResetDisplay: jest.fn(),
+    onOpenResetAll: jest.fn(),
     intl: fakeIntl,
 });
 
@@ -112,6 +129,11 @@ const renderWithIntl = (props) => {
         props: merged,
     };
 };
+
+// #3827: スマホの画面の自動保存は、隠れた MenuBar ではなくドロワーが受け持つ
+test('takes the Google Drive auto-save of the mobile screen', () => {
+    expect(saverOptions).toEqual([{ forMobileGui: true }]);
+});
 
 describe('MobileDrawer', () => {
     beforeEach(() => {
@@ -441,13 +463,41 @@ describe('MobileDrawer', () => {
             const openSettings = (props) => {
                 const r = renderWithIntl(props);
                 fireEvent.click(r.getByTestId('mobile-drawer-toggle-settings'));
+                fireEvent.click(r.getByTestId('mobile-drawer-toggle-settings-reset'));
                 return r;
             };
 
             test('are inside settings, not before it is opened', () => {
                 const { queryByTestId } = renderWithIntl();
                 expect(queryByTestId('mobile-drawer-handy-features')).toBeNull();
+                expect(queryByTestId('mobile-drawer-toggle-settings-reset')).toBeNull();
+            });
+
+            test('keeps the two resets folded in one item until it is opened', () => {
+                const { getByTestId, queryByTestId } = renderWithIntl();
+                fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
                 expect(queryByTestId('mobile-drawer-reset-display')).toBeNull();
+                expect(queryByTestId('mobile-drawer-reset-all')).toBeNull();
+                fireEvent.click(getByTestId('mobile-drawer-toggle-settings-reset'));
+                expect(getByTestId('mobile-drawer-reset-display')).toBeInTheDocument();
+                expect(getByTestId('mobile-drawer-reset-all')).toBeInTheDocument();
+            });
+
+            test('closes the drawer and opens the dialog that asks before resetting everything', () => {
+                const { getByTestId, props } = openSettings();
+                fireEvent.click(getByTestId('mobile-drawer-reset-all'));
+                expect(props.onClose).toHaveBeenCalledTimes(1);
+                expect(props.onOpenResetAll).toHaveBeenCalledTimes(1);
+            });
+
+            test('greys out resetting everything while the backpack has something in it', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
+                const item = getByTestId('mobile-drawer-reset-all');
+                expect(item).toHaveAttribute('aria-disabled', 'true');
+                expect(item).toHaveAttribute('title', 'You cannot reset while the backpack has something in it.');
+                fireEvent.click(item);
+                expect(props.onOpenResetAll).not.toHaveBeenCalled();
+                expect(props.onClose).not.toHaveBeenCalled();
             });
 
             test('turns the handy features on and closes the drawer', () => {
@@ -481,47 +531,47 @@ describe('MobileDrawer', () => {
                 expect(props.onClose).not.toHaveBeenCalled();
             });
 
-            test('puts the look back after asking', () => {
-                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-                try {
+            describe('putting the look back', () => {
+                let ask;
+                let unregister;
+                beforeEach(() => {
+                    ask = jest.fn();
+                    unregister = setConfirmDialogHost(ask);
+                });
+                afterEach(() => unregister());
+
+                test('puts the look back after asking in the shared confirm dialog', async () => {
+                    ask.mockResolvedValue(true);
                     const { getByTestId, props } = openSettings();
-                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
-                    expect(confirmSpy).toHaveBeenCalledTimes(1);
+                    await act(async () => {
+                        fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    });
+                    expect(ask).toHaveBeenCalledTimes(1);
+                    expect(ask.mock.calls[0][0].confirm.id).toBe('gui.textbookLayout.resetConfirmOk');
                     expect(props.onResetDisplay).toHaveBeenCalledTimes(1);
                     expect(props.onClose).toHaveBeenCalledTimes(1);
-                } finally {
-                    confirmSpy.mockRestore();
-                }
-            });
+                });
 
-            test('keeps the look when the answer is no', () => {
-                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
-                try {
+                test('keeps the look when the answer is no', async () => {
+                    ask.mockResolvedValue(false);
                     const { getByTestId, props } = openSettings();
-                    fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    await act(async () => {
+                        fireEvent.click(getByTestId('mobile-drawer-reset-display'));
+                    });
+                    expect(ask).toHaveBeenCalledTimes(1);
                     expect(props.onResetDisplay).not.toHaveBeenCalled();
-                } finally {
-                    confirmSpy.mockRestore();
-                }
-            });
+                });
 
-            test('greys out putting the look back while the backpack has something in it', () => {
-                const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-                try {
+                test('greys out putting the look back while the backpack has something in it', () => {
                     const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
                     const item = getByTestId('mobile-drawer-reset-display');
                     expect(item).toHaveAttribute('aria-disabled', 'true');
-                    expect(item).toHaveAttribute(
-                        'title',
-                        'You cannot put the look back while the backpack has something in it.',
-                    );
+                    expect(item).toHaveAttribute('title', 'You cannot reset while the backpack has something in it.');
                     fireEvent.click(item);
-                    expect(confirmSpy).not.toHaveBeenCalled();
+                    expect(ask).not.toHaveBeenCalled();
                     expect(props.onResetDisplay).not.toHaveBeenCalled();
                     expect(props.onClose).not.toHaveBeenCalled();
-                } finally {
-                    confirmSpy.mockRestore();
-                }
+                });
             });
 
             test('reads the switch and the lock from the same state as the PC settings menu', () => {
@@ -563,7 +613,7 @@ describe('MobileDrawer', () => {
             expect(ids).toEqual([
                 'toggle-settings-language',
                 'handy-features',
-                'reset-display',
+                'toggle-settings-reset',
                 'toggle-settings-ruby',
                 'classroom-management',
             ]);

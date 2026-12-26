@@ -101,7 +101,8 @@ const sequence = (l, blocks, firstId, seen) => {
     let id = firstId;
     while (id && blocks[id] && !seen.has(id)) {
         seen.add(id);
-        nodes.push(nodeOf(l, blocks, id, seen));
+        // 次のブロックの文にまとめたメソッドのブロックは描かない（#4726）
+        if (!l.isFolded(blocks, id)) nodes.push(nodeOf(l, blocks, id, seen));
         id = blocks[id].next;
     }
     return nodes;
@@ -175,7 +176,7 @@ export const scriptsOf = (blocks, labeler) => {
  * @param {object} input - もとのデータ。
  * @param {Array<object>} input.lanes - `[{id, label, targets: [{name, blocks}]}]`。blocks の代わりに
  *   `scripts`（作り済みのスクリプト。練習相手のレーン）を持ってもよい。
- * @param {object} options - 文の作り方（`createBlockLabeler` と同じ `format` / `blockName`）。
+ * @param {object} options - 文の作り方（`createBlockLabeler` と同じ `format` / `blockName` / `extensionBlock`）。
  * @returns {object} モデル（上の形）。
  */
 export const buildActivityModel = ({ lanes }, options) => {
