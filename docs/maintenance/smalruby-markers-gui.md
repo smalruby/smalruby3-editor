@@ -77,7 +77,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | meshV2 classroom binding | クラス状態に応じて Mesh v2 ドメインを参加コードに固定する常時マウントの binding |
 | `src/components/gui/gui.jsx` | mesh status popup | メッシュの「状態と履歴」ウィンドウ（`containers/mesh-status-popup.jsx`）の import と、エディターとプレイヤーのツリー（`StageWrapper` 内）への常時マウント（`docs/mesh-v2/README.md`） |
 | `src/components/stage-header/stage-header.jsx` | mesh status button | 緑の旗・停止（`Controls`）とメッシュのボタン（`MeshStatusButton`）を 1 つのまとまり（`controlsGroup`）に入れる。通常表示と全画面の 2 か所 + import |
-| `src/components/stage-header/stage-header.jsx` | console button | コンソールのボタン（`SmalrubyConsoleButton`）をメッシュのボタンの後ろに置く。通常表示と全画面の 2 か所 + import |
+| `src/components/stage-header/stage-header.jsx` | console button | コンソールのボタン（`SmalrubyConsoleButton`）をメッシュのボタンの後ろに置く。通常表示と全画面の 2 か所 + import。全画面をやめるボタンに `data-testid`（`stage-header-unfullscreen`。キーボードでコンソールを閉じたあとのフォーカスの行き先）を付ける 1 か所 |
 | `src/components/stage-header/stage-header.jsx` | koshien practice game button | 甲子園の練習ゲームのボタン（`KoshienPracticeGameButton`・`components/koshien-practice-game-button/`）を、通常表示の `>_` の右に置く（全画面には置かない）+ import |
 | `src/components/stage-header/stage-header.jsx` | studuino write button | Studuino モード（書きこんで動かす）のときだけ、旗・止めるの後ろに「Studuino に書きこむ」のボタン（`StuduinoWriteButton`）を置く。通常表示と全画面の 2 か所 + import |
 | `src/components/stage-header/stage-header.jsx` | right column top | エディタ（全画面・プレーヤーでない）のとき（`asHighAsTabs`）、通常表示の `.stage-menu-wrapper` に `.as-high-as-tabs` を付ける（分割代入と propType も） |
@@ -91,6 +91,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/stage/stage.jsx` | studuino practice board in the right column | 練習用の基板を右の列に出しているあいだ（`studuinoBoardInColumn`）、ステージを `.hidden-for-console` で隠す（大きさは保つ）。分割代入・class・propTypes |
 | `src/containers/stage.jsx` | studuino practice board in the right column | `studuinoBoardInColumn` を `isStuduinoBoardInColumn(state)`（`reducers/studuino-mode.js`）にマップ・`shouldComponentUpdate` の比較・propTypes・import |
 | `src/components/gui/gui.jsx` | koshien practice game in the right column | スプライトと背景の一覧を `KoshienRightColumn`（`components/koshien-right-column/`）で包む（`StuduinoRightColumn` の内側）。甲子園の拡張機能を入れたら、練習ゲームを右の列の高さいっぱいに出し、一覧を下の札の後ろに隠す（`docs/design-system/code-tab.md` の「甲子園の練習ゲームの右の列」）。import と配置 |
+| `src/components/gui/gui.jsx` | release button focus | 右の列（`stageAndTargetWrapper` の `<aside>`）の `onClick` に `releaseButtonFocus`（`lib/release-button-focus.js`）を付け、マウスか指で押したボタンのフォーカスを外す（続けて押した `Space` をゲームに届けるため。import と合わせて 2 ペア。`docs/adr/0012-let-space-switch-checkboxes.ja.md`） |
 | `src/components/stage/stage.jsx` | koshien practice game in the right column | 練習ゲームを右の列に出しているあいだ（`koshienGameInColumn`）、ステージを `.hidden-for-console` で隠す（大きさは保つ）。分割代入・class・propTypes |
 | `src/containers/stage.jsx` | koshien practice game in the right column | `koshienGameInColumn` を `isKoshienGameInColumn(state)`（`reducers/koshien-mock-panel.js`）にマップ・`shouldComponentUpdate` の比較・propTypes・import |
 | `src/components/menu-bar/menu-bar.jsx` | mesh status popup | メッシュのメニューの「状態と履歴を見る」（`menu-bar-mesh-status`）と、`openMeshV2StatusPopup` の import・`onOpenMeshV2StatusPopup` の dispatch と propType |
@@ -203,6 +204,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/direction-picker.jsx` | compact middle sprite info | `labelIcon` prop をコンポーネントへ渡す（propType も） |
 | `src/components/stage-selector/stage-selector.jsx` | middle stage selector without header | `hideHeader` prop: 渡されたら見出し「ステージ」（`.header`）を描かず、`.no-header` のクラスを付ける（分割代入・className・render・propType の 4 ペア。`docs/stage/README.md`） |
 | `src/components/stage-selector/stage-selector.css` | middle stage selector without header | 見出しが無いときの背景の絵の上の余白（`.no-header .costume-canvas`） |
+| `src/components/sprite-selector/sprite-selector.jsx` | sprite pane above the back strip | 情報の欄と一覧を `.info-and-list` の div で包む（開きと閉じの 2 ペア）。「スプライトを選ぶ」のメニューは包みの外 |
+| `src/components/sprite-selector/sprite-selector.css` | sprite pane above the back strip | `.info-and-list` はふだん `display: contents`（配置を変えない）。Studuino モードで「練習用の基板にもどす」の札が下に出ているあいだ（`data-back-strip`。`studuino-right-column.jsx`）だけ、札の手前で止まりスクロールする箱にする |
 | `src/components/target-pane/target-pane.jsx` | middle stage selector without header | 中サイズのステージ（`STAGE_DISPLAY_SIZES.middle`）のとき StageSelector に `hideHeader` を渡す。SP のスプライトのパネルは `keepStageSelectorHeader` で見出しを残す（分割代入・JSX・propType の 3 ペア） |
 | `test/integration/backdrops.test.js` / `test/integration/sounds.test.js` | middle stage selector without header | 中サイズのステージ（既定）では見出し「Stage」が無いので、ステージを選ぶのに見出しの代わりに列の「Backdrops」の行（`.label`）を押す |
 | `src/components/target-pane/target-pane.jsx` | mobile-sprite-panel suppress-library | MobileSpritePanel が同一ツリーで TargetPane を再描画する際の SpriteLibrary 二重表示を `hideSpriteLibrary` prop で抑止 (issue #572 Phase 2-F) |
@@ -259,6 +262,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/alerts/index.jsx` | Smalrubot S1 renamed alert | 移行期間の前の名前のカード（スモウルボットS1）を選んだときの、名前が変わったことの知らせ（`smalrubotS1Renamed`。2027-11-30 の期限のあとに消す） |
 | `src/lib/alerts/index.jsx` | studuino mode japanese alert | Studuino モード（書きこんで動かす）と日本語モードが重なったときの知らせ（`studuinoJapaneseUnavailable`。`containers/studuino-japanese-guard.jsx` が出す・`docs/studuino-mode/README.md`） |
 | `src/lib/alerts/index.jsx` | computer file alerts | パソコンのファイルの保存の知らせ（自動保存を止めた・書きこみを止めた端末でダウンロードにした・書けなかった。`computerFile*`。注意・閉じるボタン・時間では消さない）。`computerFileMessages` の import と、置きかえ合う id の一覧（`containers/computer-file-auto-save.jsx`・`containers/computer-file-prompts.jsx` が出す・`docs/computer-file/README.md`） |
+| `src/lib/alerts/index.jsx` | google drive save alerts | Google ドライブへの保存中・保存済みの知らせ（`googleDriveSaving`・`googleDriveSaved`。文はメニューバーと同じ id。スマホの画面のドロワー `components/mobile-drawer` が出す・`docs/mobile-ui/ui-ux.md`） |
 | `src/components/alerts/alert.jsx` | classroom session expired | セッション失効アラートの表示側 |
 | `src/components/alerts/alert.css` | classroom session expired | 「参加しなおす」のボタンを、ひらがなでも 1 行に収める（幅を文字に合わせて広げる） |
 | `src/containers/alert.jsx` | classroom session expired | セッション失効アラートのコンテナ側（4 ペア）。先生のログイン切れの帯（`showRejoin` が `teacher`）は `ClassroomTeacherIntl` で包む（`ja-Hira` でも漢字で出す。`inTeacherIntl` で二重に包まない） |
@@ -391,7 +395,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/project-saver-hoc.jsx` | react 18 lifecycle rename | `componentWillMount` → `UNSAFE_componentWillMount` |
 | `src/lib/project-saver-hoc.jsx` | reject with error | アセットの保存の失敗を `new Error(response.code)` で reject する（upstream は文字列） |
 | `src/lib/sb-file-uploader-hoc.jsx` | load project with checks | 読み込みを `loadProjectWithChecks`（`project-loader-utils`）に通す（import・呼び出し・`hasMeshV1Project` の propType・メッシュ v1 のお知らせを出す `onMeshV1Checked` の propType と分割代入と mapDispatchToProps）。upstream の形を注記 |
-| `src/lib/sb-file-uploader-hoc.jsx` | open computer file | 「コンピューターから読み込む」を、使える環境では `showOpenFilePicker` で開き（`lib/open-computer-file.js`）、`.sb3` なら書きこみの許可を画面を出さずに確かめ（許可は「直ちに保存」を押したときに聞く）、読み込みを名乗って（`claimLoad`）、読み込みのあとにそのファイルにつなぐ（`connectLoadedComputerFile`）。import・`handleStartSelectingFileUpload` の分かれ道・`handlePickedComputerFile`・`onload` の名乗りとつなぎ・`removeFileObjects` の後片付け（`docs/computer-file/README.md`・ADR 0009） |
+| `src/lib/sb-file-uploader-hoc.jsx` | open computer file | 「コンピューターから読み込む」を、使える環境では `showOpenFilePicker` で開き（`lib/open-computer-file.js`）、`.sb3` なら書きこみの許可を画面を出さずに確かめ（許可は「直ちに保存」を押したときに聞く）、読み込みを名乗って（`claimLoad`）、読み込みのあとにそのファイルにつなぐ（`connectLoadedComputerFile`）。import・`handleStartSelectingFileUpload` の分かれ道・`handlePickedComputerFile`・`onload` の名乗りとつなぎ・`removeFileObjects` の後片付け・選ぶ画面が止められた・失敗したあとに押しなおしてもらう知らせ（`onAskToOpenAgain` の propType・mapDispatchToProps・render の分割代入）（`docs/computer-file/README.md`・ADR 0009） |
 | `src/lib/sb-file-uploader-hoc.jsx` | shared file upload owner | 小さい画面の引き出し（`mobile-drawer.jsx`）と `<GUI>` の両方に HOC があるので、読み込みを頼んだ HOC だけがファイルの読み込みの状態を扱い、ほかは取り消さない（モジュールの変数・`handleChange` で持ち主にする所・`handleFinishedLoadingUpload` で持ち主でなければ何もしない所・`removeFileObjects` で外す所の 4 ペア。`handleChange` の所は字下げが 2 段深い） |
 | `src/lib/sb-file-uploader-hoc.jsx` | skip file dialog in test mode | テストのときはファイルの選択画面を開かない（`isTest` の分岐・propType・mapStateToProps） |
 | `src/lib/sb-file-uploader-hoc.jsx` | studuino lesson load guard | 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品を選んだら、置きかえる前に確かめる（#3111。import・bindAll・`handleChange` の「作品を置きかえますか」のあとの読みこみを `uploadUnlessStuduinoGuarded` で包む所（2 ペア）と、そのメソッド・propType・mapStateToProps・mapDispatchToProps・render の分割代入の 9 ペア）。包む所の中の `clear Google Drive state on file upload` と upstream の `requestProjectUpload` は字下げが 1 段深い |

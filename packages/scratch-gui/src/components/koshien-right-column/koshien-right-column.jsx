@@ -5,11 +5,12 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
+import { useStripLinkFocus } from '../../lib/use-strip-link-focus.js';
 import { showKoshienStage, isKoshienGameInColumn } from '../../reducers/koshien-mock-panel.js';
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
 import KoshienPracticeGame from '../koshien-practice-game/koshien-practice-game.jsx';
+import wrapStyles from '../right-column-strip/right-column-strip.css';
 import styles from '../studuino-right-column/studuino-right-column.css';
-import koshienStyles from './koshien-right-column.css';
 
 // the runtime event of the koshien extension on every change of the practice game (KoshienBlocks.MOCK_STATE_EVENT)
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
@@ -81,7 +82,15 @@ const KoshienRightColumn = ({
         return () => vm.runtime.removeListener(MOCK_STATE_EVENT, handleState);
     }, [vm]);
 
-    const handleShowStage = useCallback(() => onShowStage(), [onShowStage]);
+    // the strip goes away with its link: the button that brings the game back takes the focus of the keyboard
+    const { linkRef, notePress } = useStripLinkFocus('koshien-practice-game-button');
+    const handleShowStage = useCallback(
+        (e) => {
+            notePress(e);
+            onShowStage();
+        },
+        [notePress, onShowStage],
+    );
 
     const width = `calc(${getStageDimensions(stageSize, false).width}px + ${STAGE_BORDERS})`;
     return (
@@ -106,10 +115,10 @@ const KoshienRightColumn = ({
             </div>
             {gameInColumn ? (
                 <div
-                    className={classNames(stripStyles.strip, koshienStyles.strip)}
+                    className={classNames(stripStyles.strip, wrapStyles.strip)}
                     data-testid="koshien-right-column-strip"
                 >
-                    <span className={koshienStyles.program} data-testid="koshien-right-column-program">
+                    <span className={wrapStyles.program} data-testid="koshien-right-column-program">
                         {isStage ? (
                             intl.formatMessage(messages.hiddenStage)
                         ) : (
@@ -118,7 +127,7 @@ const KoshienRightColumn = ({
                                 values={{
                                     // the name is cut with "…" when long: the title shows all of it (#4117)
                                     name: (
-                                        <b className={koshienStyles.name} title={targetName || null}>
+                                        <b className={wrapStyles.name} title={targetName || null}>
                                             {targetName || ''}
                                         </b>
                                     ),
@@ -130,6 +139,7 @@ const KoshienRightColumn = ({
                         className={stripStyles.link}
                         data-testid="koshien-right-column-show-targets"
                         onClick={handleShowStage}
+                        ref={linkRef}
                         type="button"
                     >
                         {intl.formatMessage(messages.showTargets)}

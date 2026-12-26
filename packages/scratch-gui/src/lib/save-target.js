@@ -7,6 +7,8 @@
 //   - 自動保存（#3512）のために、書く前にファイルの更新時刻を比べ（ほかのタブ・アプリが変えていたら書かない）、
 //     自動保存では許可を確かめ、人が押した保存では許可が無ければ書く前に聞く（#3657）。
 //     止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
+//   - 読み込みの直後は、人の入力（押す・キー・落とす）が来るまで（長くても SETTLE_AFTER_LOAD_MS）変更を数えない（#3521）。
+//     scratch-blocks が開いた作品のブロックのコメントを描くときに、人の操作なしで PROJECT_CHANGED を出すため。
 //   - 決まりの正は docs/computer-file/README.md の「保存先（save target）の決まり」と「受け入れのパターン」。
 import { clearGoogleDriveFile, setGoogleDriveFile } from '../reducers/google-drive-file';
 import { setProjectUnchanged } from '../reducers/project-changed';
@@ -32,6 +34,20 @@ import {
 import { checkWritePermission, requestWritePermission } from './computer-file';
 
 const controllers = new WeakMap();
+
+// 読み込みの直後に変更を数えない時間の上限（#3521）。scratch-blocks の描きなおし（block_comment_collapse・
+// block_comment_move）は、手元で読み込みの約 0.1〜0.2 秒あとに出る。遅い PC でも入るよう長めにとり、
+// 人の入力が来たらすぐやめる（人の編集は入力のあとに来るので落とさない）
+const SETTLE_AFTER_LOAD_MS = 2000;
+// 人の入力。これが来たら、読み込みの直後の待ちをやめる
+const USER_INPUT_EVENTS = ['pointerdown', 'keydown', 'drop'];
+
+/**
+ * 人の入力を聞く相手（ブラウザでは window）。
+ * @returns {?object} addEventListener を持つもの。無ければ null。
+ */
+const getInputTarget = () =>
+    typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null;
 
 /**
  * 書かなかった・書いたの結果。
@@ -70,9 +86,13 @@ class SaveTargetController {
         this.writing = null;
         this.queued = null;
         this.queuedPromise = null;
+        // 読み込みの直後の待ちが終わる時刻（Date.now）。0 なら待っていない
+        this.settleUntil = 0;
+        this.inputTarget = null;
         this.handleProjectLoaded = this.handleProjectLoaded.bind(this);
         this.handleProjectChanged = this.handleProjectChanged.bind(this);
         this.handleStoreChange = this.handleStoreChange.bind(this);
+        this.handleUserInput = this.handleUserInput.bind(this);
     }
 
     attach() {
@@ -80,6 +100,10 @@ class SaveTargetController {
         this.attached = true;
         if (this.vm.runtime) this.vm.runtime.on('PROJECT_LOADED', this.handleProjectLoaded);
         if (typeof this.vm.on === 'function') this.vm.on('PROJECT_CHANGED', this.handleProjectChanged);
+        this.inputTarget = getInputTarget();
+        if (this.inputTarget) {
+            USER_INPUT_EVENTS.forEach((type) => this.inputTarget.addEventListener(type, this.handleUserInput, true));
+        }
         if (typeof this.store.subscribe === 'function') {
             const rubyCode = this.getState().scratchGui.rubyCode;
             this.lastRubyCode = rubyCode ? rubyCode.code : null;
@@ -96,6 +120,12 @@ class SaveTargetController {
         if (typeof this.vm.removeListener === 'function') {
             this.vm.removeListener('PROJECT_CHANGED', this.handleProjectChanged);
         }
+        if (this.inputTarget) {
+            USER_INPUT_EVENTS.forEach((type) =>
+                this.inputTarget.removeEventListener(type, this.handleUserInput, true),
+            );
+        }
+        this.inputTarget = null;
     }
 
     /**
@@ -108,6 +138,8 @@ class SaveTargetController {
         this.lastModified = null;
         this.changeCount = 0;
         this.savedChangeCount = 0;
+        // 開いた作品を描きなおすあいだの PROJECT_CHANGED は、人の変更ではないので数えない（#3521）
+        this.settleUntil = Date.now() + SETTLE_AFTER_LOAD_MS;
         // 名乗った読み込みは、名乗ったあとに出た最初の PROJECT_LOADED の世代を自分のものにする
         const ticket = this.latestTicket;
         if (ticket && ticket.loadedGeneration === null) ticket.loadedGeneration = this.generation;
@@ -117,11 +149,31 @@ class SaveTargetController {
     }
 
     /**
+     * 人が押した・キーを打った・落とした。読み込みの直後の待ちをやめる（このあとの変更は人の変更として数える）。
+     */
+    handleUserInput() {
+        this.settleUntil = 0;
+    }
+
+    /**
+     * 読み込みの直後で、まだ人の入力が無いか（#3521）。
+     * @returns {boolean} 待っているあいだなら true。
+     */
+    isSettlingAfterLoad() {
+        if (!this.settleUntil) return false;
+        if (Date.now() < this.settleUntil) return true;
+        this.settleUntil = 0;
+        return false;
+    }
+
+    /**
      * 作品が変わった（VM の PROJECT_CHANGED）。作品を見せているときだけ数える（読み込みの途中の変化は数えない）。
+     * 読み込みの直後に、人の入力より先に来たものも数えない（scratch-blocks の描きなおし・#3521）。
      */
     handleProjectChanged() {
         const projectState = this.getState().scratchGui.projectState;
         if (projectState && !getIsShowingProject(projectState.loadingState)) return;
+        if (this.isSettlingAfterLoad()) return;
         this.noteChange();
     }
 

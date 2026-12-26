@@ -349,6 +349,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                         </span>
                     ))}
                     <input
+                        aria-describedby={`co-teacher-hint-${group.groupId}`}
                         data-testid="classroom-class-settings-co-teacher-input"
                         disabled={isLoading}
                         placeholder={intl.formatMessage({
@@ -373,6 +374,17 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                             id="gui.classroom.classSettings.addCoTeacher"
                         />
                     </button>
+                    <p
+                        className={styles.classSettingsCoTeacherHint}
+                        data-testid="classroom-class-settings-co-teacher-hint"
+                        id={`co-teacher-hint-${group.groupId}`}
+                    >
+                        <FormattedMessage
+                            defaultMessage="A teacher with a Microsoft account can join as a co-teacher only when the account has an email address."
+                            description="Hint under the co-teacher email input of the class settings"
+                            id="gui.classroom.classSettings.coTeacherHint"
+                        />
+                    </p>
                 </div>
                 <ClassAiSettings
                     changed={changedAiSettings(group, aiDraft)}
@@ -658,6 +670,7 @@ const TeacherClassList = ({
     groups,
     groupsLoaded = true,
     isLoading,
+    lacksEmail = false,
     onCreateClassWithAssignment,
     onOpenUngrouped,
     onSelectGroup,
@@ -888,6 +901,15 @@ const TeacherClassList = ({
                     />
                 </ClassroomButton>
             </div>
+            {lacksEmail ? (
+                <p className={styles.classListNoEmail} data-testid="classroom-class-list-no-email">
+                    <FormattedMessage
+                        defaultMessage="We cannot confirm an email address from your Microsoft account, so you cannot join other teachers' classes as a co-teacher. You can still use your own classes."
+                        description="Note on the class list for a teacher whose Microsoft account has no confirmed email"
+                        id="gui.classroom.classList.noEmail"
+                    />
+                </p>
+            ) : null}
             {listingArchived ? null : (
                 <TeacherReviewBand
                     classrooms={classrooms}
@@ -1012,6 +1034,8 @@ TeacherClassList.propTypes = {
     /** The class list has arrived (#3572). Until then the whole loading shape, not 「まだクラスがありません」. */
     groupsLoaded: PropTypes.bool,
     isLoading: PropTypes.bool,
+    /** The teacher's Microsoft account has no email that co-teachers are matched by. */
+    lacksEmail: PropTypes.bool,
     onCreateClassWithAssignment: PropTypes.func.isRequired,
     onOpenUngrouped: PropTypes.func.isRequired,
     onSelectGroup: PropTypes.func.isRequired,
