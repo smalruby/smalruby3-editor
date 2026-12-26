@@ -165,6 +165,11 @@ describe('Ruby to blocks: string + from the evidence of the code (issue #1659)',
                 ['reverse of a string variable', '@a = "xy"\n@b = @a.reverse\nsay(@b + "b")'],
                 ['reverse of itself', '@a = "xy"\n@a = @a.reverse\nsay(@a + "b")'],
                 ['reverse of a reverse', '@a = "xy"\n@b = @a.reverse\n@c = @b.reverse\nsay(@c + "b")'],
+                ['delete of a string variable', '@a = "xy"\n@b = @a.delete("x")\nsay(@b + "b")'],
+                ['delete of a variable never set', '@b = @a.delete("x")\nsay(@b + "b")'],
+                ['delete, then reverse', '@a = "xy"\n@b = @a.delete("x").reverse\nsay(@b + "b")'],
+                ['reverse, then delete', '@a = "xy"\n@b = @a.reverse.delete("x")\nsay(@b + "b")'],
+                ['delete of an item', '@a = "xy"\n@b = @a[0].delete("x")\nsay(@b + "b")'],
                 [
                     'reverse of an argument',
                     dedent`
@@ -223,8 +228,26 @@ describe('Ruby to blocks: string + from the evidence of the code (issue #1659)',
             ['sort', '@a = [1, 2]\n@b = @a.sort\nsay(@b + "b")'],
             ['reverse', '@a = [1, 2]\n@b = @a.reverse\nsay(@b + "b")'],
             ['reverse, a string too', '@a = [1, 2]\n@b = ""\n@b = @a.reverse\nsay(@b + "b")'],
+            // `delete` of an array or a hash gives the item, which may be a number
+            ['delete', '@a = [1, 2]\n@b = @a.delete(1)\nsay(@b + "b")'],
+            ['delete, then reverse', '@a = [1, 2]\n@b = @a.delete(1).reverse\nsay(@b + "b")'],
         ])('%s of a list stays an error', async (_name, code) => {
             expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
+        });
+
+        test('delete of a hash stays an error, and the number + as before', async () => {
+            const code = '@h = {"a" => 1}\n@b = @h.delete("a")';
+            expect(await converter.targetCodeToBlocks(target, `${code}\nsay(@b + "b")`)).toBe(false);
+
+            ({ target, runtime } = makeSpriteTarget());
+            converter = makeConverter(target, runtime, { version: '2' });
+            await expectRoundTrip(converter, target, `${code}\n@c = "x"\nsay(@b + @c)`);
+            expect(opcodesOf()).toContain('operator_add');
+        });
+
+        test('delete of a list that only the project has stays an error', async () => {
+            target.createVariable('l', 'l', 'list');
+            expect(await converter.targetCodeToBlocks(target, '@b = @l.delete(1)\nsay(@b + "b")')).toBe(false);
         });
     });
 

@@ -47,9 +47,12 @@ const STRING_VALUE_NODE_TYPES = new Set(['StringNode', 'InterpolatedStringNode']
 // Calls without a receiver whose value is always a String (issue #1659).
 // `console.gets` is also one (`isConsoleReceiver`, issue #2610).
 const STRING_CALLS_WITHOUT_RECEIVER = new Set(['gets', 'answer']);
-// Methods whose value is always a String, and how many arguments they take (issue #5134). `reverse`, `*`,
-// `+` and `[]` depend on the receiver (`isStringValueNode`).
-const STRING_RESULT_METHODS = { to_s: [0], upcase: [0], downcase: [0], delete: [1], gsub: [2], join: [0, 1] };
+// Methods whose value is always a String, and how many arguments they take (issue #5134). `reverse`, `delete`,
+// `*`, `+` and `[]` depend on the receiver (`isStringValueNode`).
+const STRING_RESULT_METHODS = { to_s: [0], upcase: [0], downcase: [0], gsub: [2], join: [0, 1] };
+// Methods of a String that an array (and a hash, `delete`) has too, and how many arguments they take: the
+// value is a String when the receiver is one (`receiverVariableOf`).
+const STRING_OR_ARRAY_METHODS = { reverse: 0, delete: 1 };
 // Methods that return an array of Strings, whose items (`"1:2".split(":")[0]`) are Strings.
 const STRING_ARRAY_METHODS = new Set(['split', 'lines']);
 // The variables a multiple assignment can set, and the kind of each (issue #1814).
@@ -148,7 +151,7 @@ const withoutParentheses = (node) => {
  * `console.gets` (`【外部からの入力】` of the Japanese mode), `x + "literal"` (so `a = a + "x"` keeps
  * `a` a String, issue #1659), or the value of a method that returns a String (`x.to_s`, `x.upcase`,
  * `"ab".reverse`, `"ab" * 3`, `"1:2".split(":")[0]`, issue #5134).
- * `reverse` of a variable is a String or an array: see `arrayResultOf`.
+ * `reverse` and `delete` of a variable depend on the variable: see `receiverVariableOf`.
  * @param {?object} valueNode - The prism node of the value.
  * @returns {boolean} true if the value is a String.
  */
@@ -167,6 +170,8 @@ const isStringValueNode = (valueNode) => {
     if (name === 'reverse') return args.length === 0 && isStringValueNode(node.receiver);
     if (args.length !== 1) return false;
     if (name === '+') return STRING_VALUE_NODE_TYPES.has(nodeTypeName(args[0]));
+    // Only a variable holds an array or a hash that has `delete`
+    if (name === 'delete') return !VARIABLE_READ_NODE_TYPES.has(nodeTypeName(withoutParentheses(node.receiver)));
     if (name === '*') return isStringValueNode(node.receiver);
     if (name !== '[]') return false;
     const receiver = withoutParentheses(node.receiver);
@@ -176,6 +181,25 @@ const isStringValueNode = (valueNode) => {
             Boolean(receiver.receiver) &&
             STRING_ARRAY_METHODS.has(String(receiver.name)))
     );
+};
+
+/**
+ * The variable that decides whether a value is a String (issue #5134): `@a` of `@a.reverse`,
+ * `@a.delete("x")` and `@a.delete("x").reverse`.
+ * @param {?object} valueNode - The prism node of the value.
+ * @returns {?object} `{receiver, method}`, the node of the variable and the method called on it, or null
+ *   when the value is not such a call.
+ */
+const receiverVariableOf = (valueNode) => {
+    const node = withoutParentheses(valueNode);
+    if (nodeTypeName(node) !== 'CallNode' || !node.receiver || node.block) return null;
+    const method = String(node.name);
+    const count = node.arguments_ ? node.arguments_.arguments_.length : 0;
+    if (!Object.prototype.hasOwnProperty.call(STRING_OR_ARRAY_METHODS, method)) return null;
+    if (STRING_OR_ARRAY_METHODS[method] !== count) return null;
+    const receiver = withoutParentheses(node.receiver);
+    if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(receiver))) return { receiver, method };
+    return receiverVariableOf(receiver);
 };
 
 /**
@@ -304,9 +328,9 @@ const variableCollector = (lineOf, isProjectList) => {
     // The assignments of an array that a method returns (`arrayResultOf`), decided in `finish`
     const arrayResults = [];
     const arrayWrites = new Map();
-    // The assignments of `reverse` of a variable that give no list: a String when the variable is one,
-    // decided in `decideReversedStrings`
-    const reversedValues = [];
+    // The assignments of `reverse` or `delete` of a variable that give no list: a String when the variable
+    // is one, decided in `decideStringsByReceiver`
+    const receiverValues = [];
     // The names that are a variable for a command (`show_variable("@a")`) or a setter (`self.a = 1`)
     const variableNames = new Set();
     let nextUnit = 1;
@@ -361,9 +385,9 @@ const variableCollector = (lineOf, isProjectList) => {
                 mark(node.name, 'hash', unit);
             } else {
                 mark(node.name, 'scalar', unit, node);
-                const { reverseOf } = arrayResultOf(node.value) || {};
-                if (reverseOf) {
-                    reversedValues.push({ name: String(node.name), unit, reverseOf });
+                const receiverVariable = receiverVariableOf(node.value);
+                if (receiverVariable) {
+                    receiverValues.push({ name: String(node.name), unit, ...receiverVariable });
                 } else {
                     mark(node.name, isStringValueNode(node.value) ? 'string' : 'notString', unit);
                 }
@@ -400,22 +424,27 @@ const variableCollector = (lineOf, isProjectList) => {
     };
 
     /**
-     * Decide whether each name set to `reverse` of a variable is set to a String (issue #5134): not when the
-     * code sets the variable to something else. The variable may be set to `reverse` of another variable
-     * too, so go on until nothing changes.
+     * Decide whether each name set to `reverse` or `delete` of a variable is set to a String (issue #5134):
+     * not when the variable is a list or a hash. For `reverse`, not when the code sets the variable to
+     * anything but a String either: it may hold an array. The variable may be set to `reverse` of another
+     * variable too, so go on until nothing changes.
      * @param {function(string, number): Array<object>} usesOf - The uses of a name in a unit.
      */
-    const decideReversedStrings = (usesOf) => {
-        let rest = reversedValues;
+    const decideStringsByReceiver = (usesOf) => {
+        const isOther = ({ unit, receiver, method }) => {
+            const name = String(receiver.name);
+            const receiverUses = usesOf(name, unit);
+            if (receiverUses.length === 0) return Boolean(isProjectList) && /^[@$]/.test(name) && isProjectList(name);
+            return receiverUses.some((use) => use.list || use.hash || (use.notString && method === 'reverse'));
+        };
+        let rest = receiverValues;
         let size = -1;
         while (size !== rest.length) {
             size = rest.length;
-            rest = rest.filter(({ name, unit, reverseOf }) => {
-                const isOther = usesOf(String(reverseOf.name), unit).some(
-                    (use) => use.notString || use.list || use.hash,
-                );
-                if (isOther) mark(name, 'notString', unit);
-                return !isOther;
+            rest = rest.filter((value) => {
+                if (!isOther(value)) return true;
+                mark(value.name, 'notString', value.unit);
+                return false;
             });
         }
         rest.forEach(({ name, unit }) => mark(name, 'string', unit));
@@ -491,13 +520,13 @@ const variableCollector = (lineOf, isProjectList) => {
             } else {
                 mark(name, 'scalar', unit, node);
                 if (reverseOf && !givesArray(result)) {
-                    reversedValues.push({ name, unit, reverseOf });
+                    receiverValues.push({ name, unit, receiver: reverseOf, method: 'reverse' });
                 } else {
                     mark(name, 'notString', unit);
                 }
             }
         });
-        decideReversedStrings(usesOf);
+        decideStringsByReceiver(usesOf);
     };
 
     const finish = () => {
