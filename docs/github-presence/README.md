@@ -59,6 +59,9 @@ node docs/github-presence/tools/render-social-preview.cjs "$PWD/docs/github-pres
   コードのタブへ切りかえ、緑の旗で動かしたコマを `f000.png` から順に撮る。ようこその吹き出しは CSS で隠す。
 - `make-gif.cjs` は、コマを縮めて 255 色にし、前のコマと同じ画素を透明にして GIF を小さくする（1 つ 250 KB ほど）。
 - social preview は `social-preview.html` を描いたもの。文や切り抜きを変えるときは HTML を直して描き直す。
+  - 切り抜きは、ステージ・コード・ブロックが途中で切れない所で切る（コードのタブはステージの右端まで、ルビーのタブは空の行の手前まで）。
+    0103・0104 を撮り直して配置が変わったら、`.s1`・`.s2` の幅と `margin` も合わせる。
+  - 描いたら、幅 600px ほどに縮めても見て、不自然な切れ目が無いことを確かめる。
 - コンテナの中では、外への通信がプロキシを通るので、`capture-demo.cjs` は `HTTPS_PROXY` を chromium に渡す。
 
 ## 主要ファイル
