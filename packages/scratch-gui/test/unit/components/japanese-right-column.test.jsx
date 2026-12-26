@@ -12,6 +12,7 @@ import {
     mergeJapaneseRightColumnProps,
 } from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
 import en from '../../../src/locales/en';
+import { withCutText } from '../../helpers/cut-text';
 
 const renderColumn = (props) =>
     render(
@@ -118,14 +119,19 @@ describe('JapaneseRightColumn', () => {
         );
     });
 
-    // #4117: a long name is cut with "…" in the strip; the title shows the whole name on hover
-    test('the name in the strip has the whole name as its title', () => {
+    // the line is cut with "…" when the name is long: a tap (and the mouse, #4117) shows all of it (#5119)
+    test('a tap on the cut line in the strip shows the whole line', () => {
         const longName = 'とてもとてもとてもながいなまえのスプライトですよ';
-        renderColumn({ targetName: longName });
-        const strip = screen.getByTestId('japanese-right-column-strip');
-        // on the line that is cut (it draws the "…"), not only on the name
-        expect(strip.querySelector('[title]')).toHaveAttribute('title', longName);
-        expect(strip.querySelector('[title]')).toContainElement(strip.querySelector('b'));
+        withCutText(() => {
+            renderColumn({ targetName: longName });
+            const strip = screen.getByTestId('japanese-right-column-strip');
+            expect(strip.querySelector('[title]')).toBeNull();
+            // on the line that is cut (it draws the "…"), not only on the name
+            const line = screen.getByTestId('japanese-right-column-program');
+            fireEvent.click(line);
+            expect(screen.getByTestId('truncated-text-tooltip').textContent).toBe(line.textContent);
+            expect(line).toHaveTextContent(longName);
+        });
     });
 
     test('no title on the name of the stage', () => {

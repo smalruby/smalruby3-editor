@@ -7,6 +7,7 @@ import { getStageDimensions } from '../../lib/screen-utils.js';
 import { isKoshienColumnActive, isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
 import { setSmalrubyConsoleVisible } from '../../reducers/smalruby-console.js';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import styles from './japanese-right-column.css';
 
 const messages = defineMessages({
@@ -106,17 +107,14 @@ const JapaneseRightColumn = ({
             </div>
             {column ? (
                 <div className={styles.strip} data-testid="japanese-right-column-strip">
-                    <span
-                        className={styles.program}
-                        // the line is cut with "…" when the name is long (the "…" is drawn by this span, not by
-                        // the name): the title shows the whole name on all of it (#4117)
-                        title={isStage ? null : targetName || null}
-                    >
+                    {/* cut with "…" when the name is long (the "…" is drawn by the line, not by the name): the
+                        mouse and a tap on all of it show the whole line (#5119) */}
+                    <TruncatedText className={styles.program} data-testid="japanese-right-column-program">
                         <FormattedMessage
                             {...messages.program}
                             values={{ name: <b className={styles.name}>{name}</b> }}
                         />
-                    </span>
+                    </TruncatedText>
                     <button
                         aria-expanded={!linkOpens}
                         className={styles.link}

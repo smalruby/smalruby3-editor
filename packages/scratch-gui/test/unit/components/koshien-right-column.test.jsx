@@ -18,6 +18,7 @@ import KoshienPracticeGame, {
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
 import ja from '../../../src/locales/ja';
+import { withCutText } from '../../helpers/cut-text';
 
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
 
@@ -108,16 +109,22 @@ describe('KoshienRightColumn', () => {
         expect(screen.getByTestId('koshien-right-column-strip')).toContainElement(program);
     });
 
-    // #4117: a long name is cut with "…" in the strip; the title shows the whole name on hover
-    test('the name in the strip has the whole name as its title', () => {
+    // a long name is cut with "…" in the strip: a tap (and the mouse, #4117) shows all of it (#5119)
+    test('a tap on the cut name in the strip shows the whole name', () => {
         const longName = 'とてもとてもとてもながいなまえのスプライトですよ';
-        renderWithIntl(
-            <KoshienRightColumn gameInColumn stageSize="small" targetName={longName}>
-                <div>sprites</div>
-            </KoshienRightColumn>,
-        );
-        const program = screen.getByTestId('koshien-right-column-program');
-        expect(program.querySelector('b')).toHaveAttribute('title', longName);
+        withCutText(() => {
+            renderWithIntl(
+                <KoshienRightColumn gameInColumn stageSize="small" targetName={longName}>
+                    <div>sprites</div>
+                </KoshienRightColumn>,
+            );
+            const name = screen.getByTestId('koshien-right-column-program').querySelector('b');
+            expect(name).toHaveTextContent(longName);
+            // the title of the browser would be shown on top of it
+            expect(name).not.toHaveAttribute('title');
+            fireEvent.click(name);
+            expect(screen.getByTestId('truncated-text-tooltip')).toHaveTextContent(longName);
+        });
     });
 
     test('no title on the strip while the stage is edited', () => {

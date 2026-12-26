@@ -140,6 +140,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-lesson-readiness-offer` | `495` | 「先にじゅんびチェックをする？」 | 自動で出るヒントに隠れないよう吹き出しと課題バーの上、モーダルの下 |
 | `$z-index-menu-bar-balloon` | `500`（= `$z-index-loader`） | メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ | メニューバーの上、モーダルの下 |
 | `$z-index-modal-overlay` / `$z-index-modal` | `501` / `510` | モーダルの幕・モーダル（上流） | デバッグのモーダルの幕も 510（上流の直書き） |
+| `$z-index-truncated-text` | `511` | 「…」で省略した文字の全体（[`components/truncated-text.md`](components/truncated-text.md)） | モーダルの中の文字にも使うので、モーダルの上、アラートの下 |
 | `$z-index-alerts` | `520` | アラート（スモウルビーで 490 から上げた） | セッション切れをモーダルの上に出す |
 | `$z-index-toast` | `600` | トースト（操作の結果の知らせ・先生の退室依頼） | モーダルとアラートの上 |
 | `$z-index-drag-layer` | `1000` | ドラッグの層（上流） | |
@@ -171,6 +172,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
+| `$z-index-mobile-truncated-text` | `10001` | 「…」で省略した文字の全体（スマホのときだけ 511 から上げる） | モーダルの幕の上、アラートの下 |
 | `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ上流の 520 から上げる） | PC と同じく、モーダルの上に出す。Google Picker の下 |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |

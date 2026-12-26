@@ -38,6 +38,8 @@ $z-index-lesson-readiness-offer: 495;
 /* メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ。メニューバーの上、モーダルの下。
    上流の読みこみ中（$z-index-loader 500）と同じ層 */
 $z-index-menu-bar-balloon: $z-index-loader;
+/* 「…」で省略した文字の全体（truncated-text）。モーダルの中の文字にも使うので、モーダルの上、アラートの下 */
+$z-index-truncated-text: 511;
 /* トースト（操作の結果の知らせ）。モーダル（$z-index-modal 510）と上流のアラート（$z-index-alerts 520）の上 */
 $z-index-toast: 600;
 /* Ruby タブの値の吹き出し（式の値を見せる）。position: fixed でエディタの外へも出る。上流のドラッグの層と同じ */
@@ -79,6 +81,8 @@ $z-index-mobile-drawer: 9501;
 $z-index-mobile-react-modal-overlay: 9999;
 /* 共有の Modal の幕とウェルカム。react-modal の幕の上。モーダルのあいだはサイドレールを押せない */
 $z-index-mobile-modal-overlay: 10000;
+/* 「…」で省略した文字の全体（truncated-text）。スマホで上げたモーダルの幕の上、アラートの下 */
+$z-index-mobile-truncated-text: 10001;
 /* アラート。スマホではモーダルの幕が 10000 なので、PC と同じくモーダルの上に出るように上げる */
 $z-index-mobile-alerts: 10050;
 /* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
