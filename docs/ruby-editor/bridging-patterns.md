@@ -572,6 +572,7 @@ puts("a")
 | `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`） |
 | `return x` | 戻り値の代入＋止める | `@ruby:syntax:return`（→ P2） |
 
+- **条件の中のかっこは値**（`elsif @a < (2 + 1)`）: `elsif` は「でなければ」の中の「もし」になるが、条件は `if` の条件と同じく値として変換し、中身の行としては検査しない（`ast-handlers/core.js` の `_processStatement`）。要らないかっこは戻らない（`elsif @a < 2 + 1`）。かっこの中で条件の前に命令を書いた形（`elsif (@c = 5; @a < 3)`）は、`else` の中の `@c = 5` と `if @a < 3` に戻る。
 - **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分には `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`）。
 - **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
@@ -613,7 +614,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 
