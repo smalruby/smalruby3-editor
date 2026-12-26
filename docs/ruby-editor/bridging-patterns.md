@@ -561,6 +561,8 @@ puts("a")
 - **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分には `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`）。
 - **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
+- **`case` の式のメソッドは 1 回だけ呼ぶ**（`case "ab".reverse` / `case foo(1)`）: 呼び出しは `case` の前に 1 回だけ置き、どの `when` もその値を読む（`control-flow.js` の `_caseSubjectAgain`）。式のメソッドブロック（P3）と、その値を控えるブロックには `@ruby:case_subject_call:<case の番号>` を付け、生成器は書かない（式は `case` の行に書くので。`scrub.js` の `isCaseSubjectCall`）。同じ番号の `case` が後ろに無ければ（ブロックの画面で変えた）、ふつうに書く。自分で書いた行には注釈が無いので残る。
+- **`when` の値のメソッドも、`case` の前に全部呼ぶ**: `when "x".upcase` の値は `@_ret<番号>` に控え、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になる（往復で形が変わる）。値を返すメソッド（`when foo(2)`）は書いたとおりに戻る。引数の中のメソッドブロック（`when foo("x".upcase)`）も控えるので、`when foo(@_ret1)` になる。`when "x".upcase + "b"` は `when @_ret1 + "b"` になり、変換しなおせない（メソッドの値を入れた変数に文字列をつなぐ形 `@_ret1 + "b"` が、`case` に限らず変換できないため）。
 - **`when` の値は 1 つだけ**: `when 1, 2` は同じエラーにする。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
 - **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列・値のブロック（`@x`、`1 + 2`、`true`、式展開の文字列など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行の「命令がまちがっています」のエラー。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
 
@@ -585,7 +587,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 
@@ -925,6 +927,7 @@ end
 | `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float` | 変換器 `looks.js` | 生成器 `looks.js` | `puts(1)` | P11 |
 | `@ruby:syntax` | `+=` / `-=` / `*=` / `/=` / `%=` / `elsif:<番号>` / `if_modifier` / `unless` / `unless_else` / `unless_modifier` / `case:<式>:<番号>` / `while` / `wait_until` / `begin_end` / `return` | 変換器 `variables.js` / `ast-handlers/control-flow.js` / `expressions.js` | 生成器 `data.js` / `control.js` / `scrub.js`、変換器 `my-blocks.js` | `@ruby:syntax:elsif:1` | P2・P12 |
 | `@ruby:loop_condition_call` | `@ruby:loop_condition_call` | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js` | `while bar(@a) < 3` | P12 |
+| `@ruby:case_subject_call` | `@ruby:case_subject_call:<case の番号>` | 変換器 `ast-handlers/control-flow.js` / `return-value-temps.js` | 生成器 `scrub.js` | `case "ab".reverse` | P12 |
 | `@ruby:begin_loop_body` | `,@ruby:begin_loop_body`（ほかの注釈に足す） | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js` | `begin ... end while` | P12 |
 | `@ruby:block_param` | `@ruby:block_param:<番号>:<名前>`（1 行に 1 つ） | 変換器 `smalruby-ruby.js` / `control.js` | 生成器 `smalruby-ruby.js` | `@ruby:block_param:1:i` | P13 |
 | `@ruby:comment_position` | `<利用者の文>\n@ruby:comment_position:inline`、`<前の文>\n<うしろの文>\n@ruby:comment_position:inline:last`、中に命令を入れるブロックの最初の行なら `@ruby:comment_position:start` を足す | 変換器 `comment-handler.js` | 生成器 `scrub.js` / `control.js`（`when` / `elsif`）、`src/lib/scratch-blocks-comment-icon-patch.js` | `move(10) # ...` | P14 |

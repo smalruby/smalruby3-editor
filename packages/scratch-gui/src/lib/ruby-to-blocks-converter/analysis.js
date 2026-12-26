@@ -605,6 +605,13 @@ const valueCallCounter = () => {
         } else if (CONDITION_NODE_TYPES.has(type)) {
             setRole(node.predicate, VALUE);
             [node.statements, node.subsequent, node.elseClause].forEach((c) => setRole(c, STATEMENT));
+        } else if (type === 'CaseNode') {
+            // The subject and the values of `when` are compared as values (issue #5115).
+            setRole(node.predicate, VALUE);
+            [...node.conditions, node.elseClause].forEach((c) => setRole(c, STATEMENT));
+        } else if (type === 'WhenNode') {
+            setRoleOfEach(node.conditions, VALUE);
+            setRole(node.statements, STATEMENT);
         } else if (VALUE_WRITE_NODE_TYPES.has(type)) {
             setRole(node.value, VALUE);
         } else if (type === 'ReturnNode') {
