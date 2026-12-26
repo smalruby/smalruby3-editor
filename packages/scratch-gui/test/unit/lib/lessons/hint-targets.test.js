@@ -3,20 +3,24 @@
  */
 import { COURSES } from '../../../../src/lib/lessons/courses';
 import {
+    HINT_CORNERS,
     HINT_FOCUS,
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
     computeHintAsidePlacement,
+    computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
     findHintFocusElement,
     findHintFocusRect,
     findHintClearance,
+    findHintLookRects,
     findHintTargetRect,
     findRubyLineAtPoint,
     findRubyLineRowRect,
     focusSides,
+    hintGroup,
     hintRing,
     hintViewport,
     preferredSides,
@@ -1231,5 +1235,89 @@ describe('computeHintAsidePlacement', () => {
         expect(computeHintAsidePlacement({ codeArea: null, balloon, viewport })).toBeNull();
         const panel = { left: 1000, top: 400, right: 1290, bottom: 590 };
         expect(computeHintAsidePlacement({ codeArea, balloon, viewport, avoid: [panel] })).toBeNull();
+    });
+});
+
+describe('hint groups: the place to press decides the place to look at and the place of the balloon (#4975)', () => {
+    const viewport = { left: 0, top: 80, width: 1300, height: 600 };
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test('the flag, the stage, the keyboard and the practice panels are one group, on the side of the palette', () => {
+        [
+            HINT_TARGETS.GREEN_FLAG,
+            HINT_TARGETS.STOP_BUTTON,
+            HINT_TARGETS.STAGE,
+            HINT_TARGETS.KEYBOARD,
+            HINT_TARGETS.PRACTICE_PARTNER,
+            HINT_TARGETS.PRACTICE_BOARD,
+            HINT_TARGETS.PRACTICE_GAME,
+        ].forEach((target) => expect(hintGroup(target, document).corner).toBe(HINT_CORNERS.LEFT));
+    });
+
+    test('the other places are not in a group yet (they keep the balloon beside the place)', () => {
+        [
+            HINT_TARGETS.PALETTE,
+            HINT_TARGETS.CODE_AREA,
+            HINT_TARGETS.SPRITE_LIST,
+            HINT_TARGETS.RUBY_EDITOR,
+            HINT_TARGETS.RUBY_TOOLBAR,
+            HINT_TARGETS.ROLE_PICKER,
+            null,
+        ].forEach((target) => expect(hintGroup(target, document)).toBeNull());
+    });
+
+    test('the small screen (MobileGui, with the side rail) has no groups', () => {
+        addEl('x', rect(0, 0, 60, 390), { 'data-testid': 'mobile-side-rail' });
+        expect(hintGroup(HINT_TARGETS.GREEN_FLAG, document)).toBeNull();
+        expect(hintGroup(HINT_TARGETS.STAGE, document)).toBeNull();
+    });
+
+    test('the places to look at are the stage and the open practice panels, not a closed panel', () => {
+        const group = hintGroup(HINT_TARGETS.GREEN_FLAG, document);
+        expect(findHintLookRects(group, document)).toEqual([]);
+        const stage = rect(930, 124, 1292, 396);
+        const board = rect(698, 132, 922, 440);
+        addEl('stage_stage-wrapper_x', stage);
+        addEl('x', rect(700, 100, 760, 130), { 'data-testid': 'lesson-practice-partner-open' });
+        expect(findHintLookRects(group, document)).toEqual([stage]);
+        addEl('x', board, { 'data-testid': 'studuino-practice-board' });
+        expect(findHintLookRects(group, document)).toEqual([stage, board]);
+        expect(findHintLookRects(null, document)).toEqual([]);
+    });
+
+    test('a stage hidden behind the practice game (visibility: hidden) is neither pointed at nor looked at', () => {
+        const game = rect(930, 116, 1292, 546);
+        addEl('stage_stage-wrapper_x', rect(0, 0, 362, 272), { style: 'visibility: hidden' });
+        addEl('x', game, { 'data-testid': 'koshien-practice-game' });
+        expect(findHintTargetRect(HINT_TARGETS.STAGE, document)).toBeNull();
+        expect(findHintLookRects(hintGroup(HINT_TARGETS.PRACTICE_GAME, document), document)).toEqual([game]);
+    });
+
+    test('the balloon stands 8px from the bottom and from its side of the screen, without a tail', () => {
+        const balloon = { width: 352, height: 188 };
+        expect(computeHintCornerPlacement({ corner: HINT_CORNERS.LEFT, balloon, viewport })).toEqual({
+            left: 8,
+            top: 404,
+            side: HINT_CORNERS.LEFT,
+            arrow: null,
+        });
+        expect(computeHintCornerPlacement({ corner: HINT_CORNERS.RIGHT, balloon, viewport })).toEqual({
+            left: 940,
+            top: 404,
+            side: HINT_CORNERS.RIGHT,
+            arrow: null,
+        });
+    });
+
+    test('a tall balloon does not go above 88px (8px under the lesson task bar)', () => {
+        const placed = computeHintCornerPlacement({
+            corner: HINT_CORNERS.LEFT,
+            balloon: { width: 352, height: 700 },
+            viewport,
+        });
+        expect(placed.top).toBe(88);
     });
 });

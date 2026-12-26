@@ -58,6 +58,10 @@ $color-suggestion-background: $color-info-background;
    上流の朱色（$red-tertiary・#E64D00）は淡い地に 3.5:1 で足りないので濃くしたもの（地に 5.9:1・白に 6.5:1） */
 $color-emphasis: #a33d00;
 $color-emphasis-background: $ui-alert-orange;
+/* レッスンのヒントで照らすとき（押す場所・見る場所・吹き出しの 3 つを残して暗くする・#4975）: 残りを暗くする黒と、
+   押す場所を囲む黄色の輪。暗くしても画面の中身が読める濃さ（人間がモックアップで 50% に決めた） */
+$color-hint-dim: hsla(0, 0%, 0%, 0.5);
+$color-hint-press: #f2b500;
 /* 文の中のマーカー（課題のページの `*ことば*`）。黄色の蛍光ペンの地。本文の文字（$color-text）は地に 5.6:1 */
 $color-highlight-background: #fff59d;
 /* 取り消せる操作の確認（「アーカイブしますか？」「退室させますか？」「採点を離れますか？」）の
@@ -200,6 +204,9 @@ $size-stepper-marker: 1.625rem;
 $size-stepper-line: 2px;
 /* タブの最小の幅 80px（クラス管理のタブ。「形」のような 1 文字のタブも押しやすい幅にそろえる） */
 $size-tab-min-width: 5rem;
+/* レッスンのヒントで、押す場所を囲む輪の太さ 4px と角の丸み 6px（#4975） */
+$size-hint-press-ring: 4px;
+$radius-hint-press: 6px;
 /* AI を使うボタンの虹色の枠の太さ（#2518） */
 $size-ai-border: 2px;
 /* 命令一覧（エディタの左。docs/design-system/components/command-list.md）: 一覧の幅 240px・行の上下の余白 4px・

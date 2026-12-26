@@ -1,6 +1,8 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonHint from '../../../src/components/lesson-hint/lesson-hint.jsx';
@@ -409,7 +411,84 @@ describe('LessonHint', () => {
 
         const noPlace = renderHint({ spotlight: true, target: HINT_TARGETS.KEYBOARD });
         expect(noPlace.queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
-        expect(noPlace.getByTestId('lesson-hint').getAttribute('data-side')).toBe('center');
+        expect(noPlace.queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+        expect(noPlace.getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
+    });
+
+    describe('a page of the group of the flag and the stage (#4975)', () => {
+        const FLAG = { left: 930, top: 86, right: 962, bottom: 118 };
+        const STAGE = { left: 930, top: 124, right: 1292, bottom: 396 };
+        const holesOf = (dim) =>
+            Array.from(dim.querySelectorAll('[data-hole]')).map((el) =>
+                ['x', 'y', 'width', 'height'].map((name) => Number(el.getAttribute(name))),
+            );
+
+        beforeEach(() => {
+            addTarget('green-flag_green-flag_x', FLAG);
+            addTarget('stage_stage-wrapper_x', STAGE);
+        });
+
+        test('leaves the place to press and the place to look at lit, and puts a ring on the place to press', () => {
+            const { getByTestId, queryByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.GREEN_FLAG });
+            expect(holesOf(getByTestId('lesson-hint-dim'))).toEqual([
+                [926, 82, 40, 40],
+                [926, 120, 370, 280],
+            ]);
+            const ring = getByTestId('lesson-hint-press-ring');
+            expect([ring.style.left, ring.style.top, ring.style.width]).toEqual(['926px', '82px', '40px']);
+            // 1 つだけを照らすスポットライトは重ねない（見る場所まで暗くなる）
+            expect(queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
+        });
+
+        test('only the balloon is shown when the page is not lit', () => {
+            const { getByTestId, queryByTestId } = renderHint({ target: HINT_TARGETS.GREEN_FLAG });
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+            expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
+        });
+
+        test('for the keyboard, the stage stays lit and there is no ring (nothing on the screen to press)', () => {
+            const { getByTestId, queryByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.KEYBOARD });
+            expect(holesOf(getByTestId('lesson-hint-dim'))).toEqual([[926, 120, 370, 280]]);
+            expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
+        });
+
+        test('the first page does not go to the side of the stage, where it would hide the stage', () => {
+            addTarget('blocks_blocks_x', { left: 0, top: 80, right: 600, bottom: 760 }).innerHTML =
+                '<svg class="blocklySvg"></svg>';
+            const svg = document.querySelector('.blocklySvg');
+            svg.getBoundingClientRect = () => ({
+                left: 0,
+                top: 80,
+                right: 600,
+                bottom: 760,
+                width: 600,
+                height: 680,
+            });
+            const { getByTestId } = renderHint({ aside: true, target: HINT_TARGETS.STAGE });
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
+        });
+
+        test('on the small screen (MobileGui) the play button is lit as before', () => {
+            addTarget('x', { left: 0, top: 0, right: 60, bottom: 390 }).dataset.testid = 'mobile-side-rail';
+            addTarget('x', { left: 8, top: 300, right: 52, bottom: 344 }).dataset.testid = 'mobile-side-rail-play';
+            const { getByTestId, queryByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.GREEN_FLAG });
+            expect(getByTestId('lesson-hint-spotlight').style.left).toBe('4px');
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).not.toBe('left-bottom');
+        });
+
+        test('the dark part and the ring let the presses through', () => {
+            const css = fs.readFileSync(
+                path.resolve(__dirname, '../../../src/components/lesson-hint/lesson-hint.css'),
+                'utf8',
+            );
+            ['.dim', '.press-ring'].forEach((selector) => {
+                const rule = css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];
+                expect(rule).toContain(selector);
+                expect(rule).toContain('pointer-events: none');
+            });
+        });
     });
 
     test('with a focus, the spotlight lights the one thing to press, and the pane when it is not found', () => {
@@ -655,7 +734,7 @@ describe('LessonHint', () => {
         const setup = (props = {}) => {
             window.innerWidth = 1000;
             window.innerHeight = 600;
-            const utils = renderHint({ target: HINT_TARGETS.KEYBOARD, ...props });
+            const utils = renderHint({ target: null, ...props });
             const balloon = utils.getByTestId('lesson-hint');
             balloon.getBoundingClientRect = () => {
                 const left = parseFloat(balloon.style.left) || 0;
@@ -675,7 +754,7 @@ describe('LessonHint', () => {
 
         test('moves the balloon by the drag (mouse) and hides the tail', () => {
             const { balloon, handle } = setup();
-            // 場所が無いので真ん中: (1000-300)/2, (600-200)/2
+            // 指す場所の無いページなので真ん中: (1000-300)/2, (600-200)/2
             expect(balloon.style.left).toBe('350px');
             expect(balloon.style.top).toBe('200px');
             drag(handle, { x: 400, y: 210 }, { x: 300, y: 110 });
@@ -729,7 +808,7 @@ describe('LessonHint', () => {
                     <LessonHint
                         count={7}
                         index={2}
-                        target={HINT_TARGETS.KEYBOARD}
+                        target={null}
                         title={title}
                         onClose={jest.fn()}
                         onInsertCode={jest.fn()}
