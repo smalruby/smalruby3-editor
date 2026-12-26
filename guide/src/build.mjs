@@ -122,6 +122,8 @@ const renderer = (source, dir) => {
     };
     r.table = (header, body) =>
         `<div class="scroll"><table>\n<thead>\n${header}</thead>\n${body ? `<tbody>${body}</tbody>` : ''}</table></div>\n`;
+    // The comments of the Markdown are notes for the people who write it: keep only the mark of a book
+    r.html = (html) => (html.startsWith('<!--') && !html.startsWith(CHAPTERS_MARK) ? '' : html);
     r.blockquote = (quote) => `<blockquote class="aside">\n${quote}</blockquote>\n`;
     return r;
 };
@@ -255,7 +257,7 @@ ${cards}
         depth: 0,
         title: '使い方',
         description:
-            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方を、先生と学習者向けにまとめています。',
+            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方、本『きらきら Ruby プログラミング』の紹介を、先生と学習者向けにまとめています。',
         canonical: BASE_URL,
         crumbs: [{ text: '使い方' }],
         body,

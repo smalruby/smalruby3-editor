@@ -28,6 +28,14 @@ const GUIDES = [
         source: 'docs/extension-smalrubot-s1/guide.ja.md',
         h2: ['できること', '準備', 'ブロック', 'プログラムの例', '関連するページ'],
     },
+    {
+        dir: 'kirakira-ruby',
+        title: '小学生から楽しむ きらきら Ruby プログラミング',
+        source: 'docs/lessons/kirakira-ruby.ja.md',
+        h2: ['いまの画面とちがうところ', '本のつづきを、レッスンで'],
+        // 本の紹介のページは、ほかの使い方のページへつながない（つなぐ先はレッスンと出版社）
+        linksToGuides: false,
+    },
 ];
 
 describe('guide pages (guide/src/build.mjs)', () => {
@@ -62,9 +70,9 @@ describe('guide pages (guide/src/build.mjs)', () => {
         });
 
         test('wraps the tables so that a wide one scrolls on a phone', () => {
-            const tables = [...html.matchAll(/<table>/g)].length;
+            const tables = [...html.matchAll(/<table[ >]/g)].length;
             expect(tables).toBeGreaterThan(0);
-            expect([...html.matchAll(/<div class="scroll"><table>/g)]).toHaveLength(tables);
+            expect([...html.matchAll(/<div class="scroll"><table[ >]/g)]).toHaveLength(tables);
         });
 
         test('links to the other guide by its public URL, and to the rest of docs/ on GitHub', () => {
@@ -73,8 +81,10 @@ describe('guide pages (guide/src/build.mjs)', () => {
             links.forEach((h) =>
                 expect({ h, relativeMd: /^(?!https?:)[^#]*\.md(#|$)/.test(h) }).toEqual({ h, relativeMd: false }),
             );
-            const other = GUIDES.find((o) => o.dir !== dir);
-            expect(links).toContain(`../${other.dir}/`);
+            if (g.linksToGuides !== false) {
+                const other = GUIDES.find((o) => o.dir !== dir);
+                expect(links).toContain(`../${other.dir}/`);
+            }
             links
                 .filter((h) => h.startsWith(GITHUB_DOCS))
                 .forEach((h) => {
@@ -84,6 +94,14 @@ describe('guide pages (guide/src/build.mjs)', () => {
                         exists: true,
                     });
                 });
+        });
+
+        test('does not publish the notes for the people who write the Markdown', () => {
+            // 残ってよいコメントは、ページの頭の印（sha256）と GTM の置き場だけ
+            const comments = [...html.matchAll(/<!--(.*)/g)].map((m) => m[1]);
+            expect(comments.filter((c) => !/^( Built by guide\/src\/build\.mjs |__SMALRUBY_GTM__)/.test(c))).toEqual(
+                [],
+            );
         });
 
         test('opens the links out of smalruby.app in a new tab', () => {
@@ -110,9 +128,6 @@ describe('guide pages (guide/src/build.mjs)', () => {
         };
 
         test('shows the cover, the tag, the authors and the two buttons', () => {
-            expect(html).toContain('<title>小学生から楽しむ きらきら Ruby プログラミング | スモウルビー</title>');
-            expect([...html.matchAll(/<h1[ >]/g)]).toHaveLength(1);
-            expect(html).toContain('<link rel="canonical" href="https://smalruby.app/guide/kirakira-ruby/">');
             expect(html).toMatch(/<img src="cover\.jpg" alt="[^"]+" width="720" height="\d+">/);
             expect(html).toContain('作者の本');
             expect(html).toContain('著: 高尾宏治・藤村健吾');
@@ -180,8 +195,8 @@ describe('guide pages (guide/src/build.mjs)', () => {
     describe('the list of the guides (/guide/)', () => {
         const html = readPage('index.html');
 
-        test('links to the page of the book', () => {
-            expect(hrefs(html)).toContain('kirakira-ruby/');
+        test('names the book in the description for search', () => {
+            expect(html).toMatch(/<meta name="description" content="[^"]*きらきら Ruby[^"]*">/);
         });
 
         test('links to every guide', () => {
