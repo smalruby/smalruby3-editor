@@ -83,7 +83,7 @@ const KoshienSettingsModal = (props) => {
                 <label className={styles.field}>
                     <span className={styles.label}>
                         <FormattedMessage
-                            defaultMessage="Your player"
+                            defaultMessage="Your player (starting position)"
                             description="Label for the koshien player side field"
                             id="gui.koshienSettingsModal.side"
                         />

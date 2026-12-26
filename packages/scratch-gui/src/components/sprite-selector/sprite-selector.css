@@ -129,3 +129,44 @@
     background: black;
     filter: opacity(15%) brightness(0%);
 }
+
+/* === Smalruby: Start of sprite pane above the back strip === */
+/*
+    情報の欄と一覧の包み。ふだんは箱を作らず、配置を変えない。
+    Studuino モードで「練習用の基板にもどす」の札が下に出ているあいだ（studuino-right-column.jsx の
+    data-back-strip）だけ、札の手前で止まる箱にする。.scroll-wrapper の高さは情報の欄を 6rem とみなすが、
+    ステージの大では 2 段でそれより高く、一覧が札にかぶさるため。
+    「スプライトを選ぶ」のメニューは箱の上へ開くので、切れないように包みの外に置く。
+*/
+.info-and-list {
+    display: contents;
+}
+
+[data-back-strip="true"] .info-and-list {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    /* 情報の欄と 1 段の一覧も入らない低い列（授業の PC の 1300×600 の大）では、全体をスクロールする */
+    overflow-y: auto;
+    border-top-left-radius: $space;
+    border-top-right-radius: $space;
+}
+
+[data-back-strip="true"] .info-and-list > * {
+    flex-shrink: 0;
+}
+
+[data-back-strip="true"] .scroll-wrapper {
+    flex: 1 0 0;
+    height: auto;
+    /* スプライト 1 段（.sprite-wrapper の 4rem と上下の余白、.items-wrapper の上の余白）。これより高くすると、
+       中のステージ（授業の PC の 1300×600）でも全体がスクロールし、余分なスクロールバーが情報の欄を狭くする */
+    min-height: calc(4rem + $space * 1.5);
+}
+
+/* 1 段が min-height にちょうど入るように（札の高さはフォントで変わり、中のステージでは数 px しか余らない） */
+[data-back-strip="true"] .items-wrapper {
+    padding-bottom: 0;
+}
+/* === Smalruby: End of sprite pane above the back strip === */
