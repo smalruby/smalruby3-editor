@@ -30,6 +30,7 @@ const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unk
 const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan, topicConflictButtonPlan,
+    MAX_TOPIC_SYNC_FIXES, topicSyncFixMarker, countTopicSyncFixes,
     topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
     epicConflictSyncTarget, isEpicBoardItem, shouldWatchTopicConflicts, selectTopicConflictWatch, topicPrForEpic, topicConflictSyncTarget,
 } = require('./epic-pr');
@@ -406,11 +407,20 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 const f = await getFacts(cfg.repo, topicPr.number, readTok);
                 topicPr = { number: topicPr.number, mergeable: (f && f.mergeable) || null };
             }
-            const plan = topicSyncPlan({ topicPr, syncPr });
+            // AI が CI を直した回数（#5086）。メモリに無い（再起動した・取り込みを解き直した）ときだけ、目印を読んで数える。
+            // もう人間に渡した PR は、使い切ったものとして AI が直し始めない
+            let fixes = t.handedOff && t.hitlCause === 'ci' ? MAX_TOPIC_SYNC_FIXES : t.fixes;
+            if (deps.startFix && fixes == null && topicSyncPlan({ topicPr, syncPr, fixes: 0 }).action === 'fix') {
+                fixes = hasTopicSyncHandoffComment(await listComments(cfg.repo, t.epic, readTok), t.syncPr, 'ci')
+                    ? MAX_TOPIC_SYNC_FIXES
+                    : countTopicSyncFixes(await listComments(cfg.repo, t.syncPr, readTok), t.syncPr);
+            }
+            const plan = topicSyncPlan({ topicPr, syncPr, ...(deps.startFix && fixes != null ? { fixes } : {}) });
             // 読んでいるあいだに、もう 1 つの呼び出し（tick と競合の見張り・#3341）が取り込みを始めていたら触らない
             // （二重に始めない・running の追跡を上書きしない）
             if (state.topicSyncs[t.epic] && state.topicSyncs[t.epic].running) continue;
             const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null,
+                ...(fixes == null || t.handedOff ? {} : { fixes }), ...(t.fixNotes ? { fixNotes: t.fixNotes } : {}),
                 // 人間に渡したことは、取り込む PR を見ているあいだ残す（同じコメントを書き直さない・#3306）
                 ...(t.handedOff ? { handedOff: true, hitlCause: t.hitlCause || null } : {}) };
             if (plan.action === 'none') {
@@ -436,6 +446,16 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                     deps.startSync({ epic: t.epic, topic: t.topic, base: t.base, topicPr: topicPr.number });
                 } else {
                     state.topicSyncs[t.epic] = { ...keep, polled: true };
+                }
+            } else if (plan.action === 'fix') {
+                // 始められないときは追跡を残し、次の巡回で見直す
+                const busy = deps.isRunning && deps.isRunning(t.epic);
+                if (!busy && (!deps.hasCapacity || deps.hasCapacity())) {
+                    state.topicSyncs[t.epic] = { ...keep, running: true };
+                    log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr}: ${plan.reason}`);
+                    deps.startFix({ epic: t.epic, topic: t.topic, base: t.base, syncPr: t.syncPr, fixes, fixNotes: t.fixNotes || [] });
+                } else {
+                    state.topicSyncs[t.epic] = keep;
                 }
             } else if (plan.action === 'merge') {
                 await merge(cfg.repo, t.syncPr, deps.token || await project.botToken());
@@ -508,6 +528,8 @@ function topicSyncHitlBody(t, reason, cause = null) {
         `🙋 \`${t.base}\` を topic ブランチ \`${t.topic}\` に取り込めませんでした（${sanitizeForSurface(reason || '', 300)}）。`,
         '',
         todo,
+        ...(cause === 'ci' && (t.fixNotes || []).length
+            ? ['', 'AI が直そうとして分かったこと:', ...t.fixNotes.map((n) => `- ${sanitizeForSurface(n, 500).replace(/\s*\n\s*/g, ' ')}`)] : []),
     ].join('\n');
 }
 
@@ -650,6 +672,76 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
 }
 
 /**
+ * 取り込む PR の CI が落ちたときに、resolve-conflict の worker に 1 回直させて push する（#5086）。
+ * 手元で全部のテストを流さず CI に任せるので、落ちたら CI のまとめを読んで直す。回数は始める前に PR へ目印で残す
+ * （途中で落ちても数え、直し続けない）。直せなければ残りの回数を使わず、理由を持って次の巡回で人間に渡す。
+ * 例外は投げない。
+ * @param {{epic:number, topic:string, base:string, syncPr:number, fixes:number, fixNotes:string[]}} t
+ * @param {object} deps {@link runTopicSync} と同じもの + { deliverCiFailures }
+ * @returns {Promise<{ok:boolean, reason?:string}>}
+ */
+async function runTopicSyncFix(t, cfg, state, log, deps = {}) {
+    const exec = deps.execFileP;
+    const sync = topicSyncBranch(t.topic, t.base);
+    const key = `sync-${t.epic}`;
+    const session = `autopilot-resolve-conflict-${t.epic}`;
+    const botTok = async () => deps.token || (deps.botToken || project.botToken)();
+    const post = deps.postIssueComment || project.postIssueComment;
+    const deliver = deps.deliverCiFailures || project.deliverCiFailures;
+    const round = t.fixes + 1;
+    const opts = { maxBuffer: 16 * 1024 * 1024 };
+    if (!state.topicSyncs) state.topicSyncs = {};
+    state.running.set(t.epic, { phase: 'resolve-conflict', session, since: (cfg.now || Date.now)() });
+    const finish = (fixes, note) => {
+        state.topicSyncs[t.epic] = { topic: t.topic, base: t.base, topicPr: null, syncPr: t.syncPr, fixes,
+            fixNotes: note ? [...(t.fixNotes || []), note] : (t.fixNotes || []) };
+    };
+    let cwd = null;
+    let start = null;
+    try {
+        try {
+            await post(cfg.repo, t.syncPr, `${topicSyncFixMarker(t.syncPr, round)}\n🔧 CI が落ちたので、AI が直します（${round}/${MAX_TOPIC_SYNC_FIXES} 回目）。`, await botTok());
+        } catch (e) {
+            log(`EPIC #${t.epic}: CI の直しを始められません（次の巡回でやり直す）: ${sanitizeForSurface(e.message || '')}`);
+            finish(t.fixes);
+            return { ok: false, reason: 'comment failed' };
+        }
+        await exec(deps.worktreeBin, ['create', key, '--branch', sync], opts);
+        cwd = String((await exec(deps.worktreeBin, ['path', key], { encoding: 'utf8' })).stdout).trim();
+        if (!(deps.hasSession && deps.hasSession(session))) await deps.abortMerge(cwd);
+        const own = await deps.followBaseBranch(cwd, sync, (m) => log(`EPIC #${t.epic}: ${m}`));
+        if (own.status === 'conflict' || own.status === 'skipped-dirty') {
+            throw new Error(`${sync} を origin の ${sync} に追いつかせられません（${own.status}）`);
+        }
+        const head = async () => String((await exec('git', ['rev-parse', 'HEAD'], { ...opts, cwd })).stdout).trim();
+        start = await head();
+        const file = await deliver(cfg.repo, t.syncPr, cwd, t.epic, deps.readToken || await project.readToken());
+        const r = await deps.runConflictResolver({
+            issue: t.epic, cwd, baseBranch: t.base, baseRef: `origin/${t.base}`, files: [], pr: null, cfg, log,
+            ciFix: { pr: t.syncPr, file },
+            shouldStop: () => state.conflictStops instanceof Set && state.conflictStops.has(t.epic),
+        });
+        if (!r.ok) throw new Error(r.reason || '直せませんでした');
+        // commit が無いのは、一時的な失敗と見て CI を流し直したとき。push するものは無い
+        if (await head() !== start) await exec(deps.botGitBin, ['push', 'origin', `HEAD:refs/heads/${sync}`], { ...opts, cwd });
+        log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr} の CI を直した（${round}/${MAX_TOPIC_SYNC_FIXES} 回目）。CI を待つ`);
+        finish(round, r.summary);
+        return { ok: true };
+    } catch (e) {
+        const reason = sanitizeForSurface(e.message || String(e));
+        log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr} の CI を直せません → 人間に渡す: ${reason}`);
+        // この worktree は取り込み専用。push していない直しかけを残すと、次の取り込みが断られるので戻す
+        if (cwd && start) await exec('git', ['reset', '--hard', start], { ...opts, cwd }).catch(() => {});
+        finish(MAX_TOPIC_SYNC_FIXES, reason);
+        return { ok: false, reason };
+    } finally {
+        if (state.conflictStops instanceof Set) state.conflictStops.delete(t.epic);
+        state.running.delete(t.epic);
+        if (deps.stopLeftovers) deps.stopLeftovers();
+    }
+}
+
+/**
  * モニターの解消ボタン（POST /resolve-conflict）を EPIC の行で押したとき、topic → develop の PR のコンフリクトを
  * develop を topic に取り込む経路（{@link runTopicSync}）で解く（#2536・I/O）。相手かどうかは
  * {@link epicConflictSyncTarget}。read は EPIC の OPEN の PR 1 件の `gh pr view` だけ（EPIC でなければ読まない）。
@@ -746,6 +838,6 @@ async function applyEpicTopicConflictWatch(boardItems, cfg, state, log, deps = {
 
 module.exports = {
     appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, topicSyncHitlBody,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, topicSyncHitlBody,
     applyEpicTopicConflictWatch,
 };

@@ -154,7 +154,7 @@ const taskIssuesIo = require('./task-issues-io');
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
     applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
@@ -368,7 +368,8 @@ function workerCommand(cfg, phase, cwd) {
  * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function runConflictResolver(p) {
-    const { issue, cwd, baseBranch, baseRef, files, pr, cfg, log } = p;
+    // ciFix（{pr, file}）は、取り込む PR の CI の直し（#5086）。マージの途中ではなく、push は呼び出し元がする
+    const { issue, cwd, baseBranch, baseRef, files, pr, cfg, log, ciFix } = p;
     const deps = p.deps || {};
     const exec = deps.execFileP || execFileP;
     const run = deps.runPhase || runPhase;
@@ -395,6 +396,9 @@ async function runConflictResolver(p) {
         AUTOPILOT_BASE_REF: baseRef,
         AUTOPILOT_PR: pr ? String(pr) : '',
         AUTOPILOT_CONFLICT_FILES: (files || []).join('\n'),
+        AUTOPILOT_CONFLICT_MODE: ciFix ? 'ci-fix' : 'merge',
+        AUTOPILOT_SYNC_PR: ciFix ? String(ciFix.pr) : '',
+        AUTOPILOT_CI_FAILURES_FILE: (ciFix && ciFix.file) || '',
     };
     const { command, promptDir } = (deps.workerCommand || workerCommand)(cfg, phase, cwd);
     log(`#${issue}: run ${phase} (${meta.skill}) — ${(files || []).length} files`);
@@ -424,6 +428,10 @@ async function runConflictResolver(p) {
         const merging = await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts).then(() => true, () => false);
         if (merging) return 'merge が完了していません（MERGE_HEAD が残っている）';
         if ((await unmergedFiles(cwd, exec)).length) return '未解消のファイルが残っています';
+        if (ciFix) {
+            const { stdout } = await exec('git', ['status', '--porcelain', '-uno'], opts);
+            return String(stdout).trim() ? 'コミットしていない変更が残っています' : null;
+        }
         const contains = await exec('git', ['merge-base', '--is-ancestor', target, 'HEAD'], opts).then(() => true, () => false);
         if (!contains) return `HEAD が ${baseRef}${target === baseRef ? '' : `（始めたときの ${target.slice(0, 10)}）`} を取り込んでいません`;
         if (pr) {
@@ -605,7 +613,8 @@ function runningWorkersForPlan(state) {
     if (!state.weights) state.weights = new Map();
     const issues = [...state.running.entries()].map(([issue, r]) => ({
         issue,
-        weight: state.weights.get(issue)
+        // 解消中は、前のフェーズで覚えた重さ（軽い review など）を使わない（#5086）
+        weight: (r && r.phase !== 'resolve-conflict' && state.weights.get(issue))
             || scheduler.estimateWeight({ phase: r && r.phase }).weight,
     }));
     const extra = learnTasks.runningWorkers(state);
@@ -622,6 +631,30 @@ function planExtraSlots(cands, cfg, state, deps = {}) {
     const limits = currentSchedulerLimits(cfg, state);
     const resources = (deps.readResources || readResources)();
     return scheduler.planSlots({ candidates: cands, running: runningWorkersForPlan(state), limits, resources }).picked;
+}
+
+/**
+ * コンフリクトの解消（develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消）を始めてよいか（#5086）。
+ * 以前は worker の数だけを見て、develop が進むと一度に始まりコンテナが止まった。重い作業として、上限・空きメモリ・負荷で決める。
+ * 返す関数は、true を返したら呼び出し元がすぐ始める前提で、始めた分のメモリを次の判断から引く（すぐには減らないため）。
+ * 断ったことは `state.conflictWait` に残し、planDispatch が重い枠を 1 つ空ける（先に走る dispatch に先を越され続けない）。
+ * @param {string} key 呼び出し元の区別（`merge` / `sync`）。巡回のたびに作り直して、待ちの印を消す
+ * @returns {function(): boolean}
+ */
+function conflictCapacity(cfg, state, key, deps = {}) {
+    state.conflictWait = { ...(state.conflictWait || {}), [key]: false };
+    let started = 0;
+    return () => {
+        const limits = currentSchedulerLimits(cfg, state);
+        const resources = (deps.readResources || readResources)();
+        if (typeof resources.memAvailableMb === 'number') resources.memAvailableMb -= started * limits.heavyMemMb;
+        const ok = scheduler.planSlots({
+            candidates: [{ issue: 'resolve-conflict', weight: 'heavy' }], running: runningWorkersForPlan(state), limits, resources,
+        }).picked.length > 0;
+        if (ok) started += 1;
+        else state.conflictWait[key] = true;
+        return ok;
+    };
 }
 
 /**
@@ -656,7 +689,11 @@ function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, lo
     });
     const running = runningWorkersForPlan(state);
     const resources = (deps.readResources || readResources)();
-    const plan = scheduler.planSlots({ candidates: withWeight, running, limits, resources });
+    // 待っているコンフリクトの解消のために、重い枠を 1 つ残す（conflictCapacity・#5086）
+    const conflictWaiting = Object.values(state.conflictWait || {}).some(Boolean);
+    const planLimits = conflictWaiting ? { ...limits, maxHeavy: Math.max(0, limits.maxHeavy - 1) } : limits;
+    const plan = scheduler.planSlots({ candidates: withWeight, running, limits: planLimits, resources });
+    if (conflictWaiting) plan.reason += '。コンフリクトの解消が待っているので重い枠を 1 つ残す';
     // 同じ優先度で直し・PR の続きを先にしたときは、その理由も上限の窓の理由に出す（#2472・#2935）
     const orderNote = scheduler.describeOrder(ordered);
     if (orderNote) plan.reason += `。順: ${orderNote}`;
@@ -2044,13 +2081,16 @@ function rememberTopicPrOf(state, log) {
  */
 function topicSyncDeps(cfg, state, log, items) {
     const statuses = Object.fromEntries((items || []).map((it) => [it.issue, it.status]));
+    const runDeps = (t) => ({
+        execFileP, followBaseBranch, runConflictResolver, abortMerge, hasSession, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
+        stopLeftovers: () => stopWorktreeLeftovers({ issues: [t.epic], runningIssues: [...state.running.keys()] }, log),
+    });
     return {
-        hasCapacity: () => state.running.size < cfg.concurrency,
+        hasCapacity: conflictCapacity(cfg, state, 'sync'),
         isRunning: (epic) => state.running.has(epic),
-        startSync: (t) => runTopicSync(t, cfg, state, log, {
-            execFileP, followBaseBranch, runConflictResolver, abortMerge, hasSession, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
-            stopLeftovers: () => stopWorktreeLeftovers({ issues: [t.epic], runningIssues: [...state.running.keys()] }, log),
-        }).catch((e) => {
+        // 取り込む PR の CI が落ちたら、AI が直す（#5086）。例外を投げない
+        startFix: (t) => runTopicSyncFix(t, cfg, state, log, runDeps(t)),
+        startSync: (t) => runTopicSync(t, cfg, state, log, runDeps(t)).catch((e) => {
             // running のまま残すと二度と見直さないので、追跡をやめる（次に子を topic に入れたときに見つけ直す）
             if (state.topicSyncs) delete state.topicSyncs[t.epic];
             log(`EPIC #${t.epic}: topic sync error: ${e.message}`);
@@ -3156,7 +3196,7 @@ async function tickInScope(cfg, state, log) {
         .catch((e) => log(`epic human release error: ${e.message}`));
     const autoMerged = await applyEpicAutoMerge(items, contexts, cfg, state, log, {
         resolveConflict: (it) => dispatchResolveConflict(it, cfg, state, log),
-        hasCapacity: () => state.running.size < cfg.concurrency,
+        hasCapacity: conflictCapacity(cfg, state, 'merge'),
         patchBoard: (issue, intents) => patchBoardCache(state, issue, intents),
         syncFaces: (it, intents) => syncFacesAfterIntents(it, intents, cfg, log),
         onDecisions: (epic, count) => recordEpicDecisionCount(state, epic, count),
@@ -4503,7 +4543,7 @@ async function main(opts = {}) {
 }
 
 module.exports = {
-    currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
+    currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
     main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
