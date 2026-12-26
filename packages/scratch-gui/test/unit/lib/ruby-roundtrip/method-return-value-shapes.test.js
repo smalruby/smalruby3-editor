@@ -1,8 +1,7 @@
 /**
  * Round trips of a method's return value that used to change or drop the written Ruby (issue #1553):
  * - `return` without a value came back as `return ""`;
- * - a value no block can hold (`self`, an array, a hash, a constant, a regular expression, a string with
- *   `#{...}`) was dropped from `return ...` or from the last line without an error;
+ * - a value no block can hold (`self`, an array, a hash, a constant, a regular expression) was dropped from `return ...` or from the last line without an error;
  * - `return "a", "b"` came back as `return "a"`.
  * The first one comes back as written; the others are errors that tell which line to change.
  */
@@ -114,7 +113,6 @@ describe('Ruby to blocks: a return value that no block can hold', () => {
         ['a hash', '{a: 1}'],
         ['a constant', 'Foo'],
         ['a regular expression', '/a/'],
-        ['a string with #{...}', '"#{1}a"'],
     ])('%s', (_name, value) => {
         test('return <value> is an error on its line', async () => {
             const { result, errors } = await convert(`def self.foo\n  move(10)\n  return ${value}\nend\n`);

@@ -268,7 +268,7 @@ ${courses
 </div>
 </section>`;
 
-// The editor links of a school type page without a course (hs).
+// The editor links of a school type page without a course.
 const renderEditor = (site) =>
     `<section class="try" id="editor"><h2>スモウルビーを開く</h2>
 <p class="lbl">この学校の種類のレッスンは、まだありません。エディタを開いて、ブロック・Ruby・日本語の表記で書けます。</p>
