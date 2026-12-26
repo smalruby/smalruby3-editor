@@ -685,7 +685,9 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    （`abortMerge`。解消の途中の変更は捨てる）。マージの途中ではない未コミットの変更は触らずに断る。
 2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。topic も develop も取り込み済みでも、
    取り込むブランチが topic より進んでいて PR が無ければ（前に push のあとで PR 作りに失敗した跡）、PR を作る。
+   その跡のブランチと topic が競合していれば、topic との競合から worker に解かせる。
    Bot のトークンは寿命が 1 時間で、worker を待つあいだに切れるので、書きこみの直前に毎回取り直す。
+   始めのトークンが取れなければ、失敗に数えず（1 日止めず）、次の tick で始め直す。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
 4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
    コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が

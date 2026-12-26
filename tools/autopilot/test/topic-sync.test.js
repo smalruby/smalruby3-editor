@@ -866,16 +866,55 @@ test('#5071 失敗の知らせが書けなければ、次の巡回で 1 回だ�
     assert.equal(state.topicSyncFailed[2438], failedAt);
 });
 
-test('#5071 Bot のトークンが取れずに始められなかったときも、失敗として覚えて知らせる', async () => {
-    const { deps } = syncIo({ token: undefined, botToken: async () => { throw new Error('bot-token: x'); } });
+test('#5071 Bot のトークンが取れずに始められなかったら、失敗と数えずに次の巡回で始め直す', async () => {
+    let broken = true;
+    const { calls, deps } = syncIo({ token: undefined, botToken: async () => { if (broken) throw new Error('bot-token: x'); return 'new'; } });
     const state = runningState();
     const r = await em.runTopicSync(T5071, cfg, state, quiet, deps);
     assert.equal(r.ok, false);
     assert.equal(state.running.size, 0);
-    assert.equal(state.topicSyncFailed[2438], cfg.now());
-    const posts = [];
-    await em.applyEpicTopicSync([], cfg, state, quiet, { token: 'b', readToken: 'r', postIssueComment: async (repo, n) => posts.push(n) });
-    assert.deepEqual(posts, [2438]);
+    // まだ何もしていないので、1 日止める覚え（#3341）にも、人間への知らせにもしない
+    assert.equal((state.topicSyncFailed || {})[2438], undefined);
+    assert.deepEqual(calls.posts, []);
+    assert.deepEqual(state.topicSyncNotices || {}, {});
+    broken = false;
+    const started = [];
+    await em.applyEpicTopicSync([], cfg, state, quiet, {
+        token: 'b', readToken: 'r', startSync: (t) => started.push(t),
+        getPrMergeFacts: async (repo, n) => ({ number: n, state: 'OPEN', mergeable: 'CONFLICTING' }),
+    });
+    assert.deepEqual(started, [T5071]);
+});
+
+test('#5071 runTopicSync: 前の失敗で残ったブランチが topic と競合しても、topic との競合から解いて PR を作る', async () => {
+    const resolved = [];
+    const { calls, deps } = syncIo({
+        followBaseBranch: async (cwd, branch, say, o = {}) => {
+            assert.equal(o.keepConflict, true);
+            return { status: 'conflict', baseRef: `origin/${branch}`, files: ['a.js'] };
+        },
+        runConflictResolver: async (q) => { resolved.push(q.baseBranch); return { ok: true, summary: `${q.baseBranch} を解いた` }; },
+    });
+    assert.deepEqual(await em.runTopicSync(T5071, cfg, runningState(), quiet, deps), { ok: true, pr: 2484 });
+    assert.deepEqual(resolved, [TOPIC, 'develop']);
+    assert.equal(calls.posts.length, 0);
+});
+
+test('#5071 runTopicSync: topic に早送りしただけで中身が無ければ、空の PR を作らずに取り込み済みで終わる', async () => {
+    const { calls, deps } = syncIo({
+        followBaseBranch: async (cwd, branch) => ({ status: branch === TOPIC ? 'followed' : 'current', baseRef: `origin/${branch}` }),
+    });
+    const r = await em.runTopicSync(T5071, cfg, runningState(), quiet, deps);
+    assert.equal(r.ok, true);
+    assert.deepEqual(calls.created, []);
+});
+
+test('#5071 runTopicSync: 取り込む PR があって追従済みでも、前に push で失敗した跡があるかもしれないので push する', async () => {
+    const { calls, deps } = syncIo({ followBaseBranch: async (cwd, branch) => ({ status: 'current', baseRef: `origin/${branch}` }) });
+    const r = await em.runTopicSync({ ...T5071, syncPr: 2484 }, cfg, runningState(), quiet, deps);
+    assert.deepEqual(r, { ok: true, pr: 2484 });
+    assert.ok(calls.exec.some((c) => c[0] === 'BG' && c.includes(`HEAD:refs/heads/${TOPIC}-sync-develop`)));
+    assert.deepEqual(calls.created, []);
 });
 
 test('#5071 取り込みを始め直したら、前の失敗の書けなかった知らせは捨てる', async () => {

@@ -564,7 +564,16 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
     try {
         // 取り込むブランチを topic の先頭から作る（もうあれば、下で topic を merge して追いつかせる）
         if (!existing) {
-            await createBranch(cfg.repo, sync, t.topic, await botTok()).catch((e) => log(`EPIC #${t.epic}: ${sync} はもうあります（${sanitizeForSurface(e.message || '', 120)}）`));
+            let tok;
+            try { tok = await botTok(); } catch (e) {
+                // まだ何もしていないので、1 日止める失敗（#3341）に数えず、追跡を残して次の巡回で始め直す（#5071）
+                const reason = sanitizeForSurface(e.message || '');
+                log(`EPIC #${t.epic}: Bot のトークンが取れず、${t.base} の取り込みを始められません（次の巡回で始め直す）: ${reason}`);
+                state.topicSyncs[t.epic] = { topic: t.topic, base: t.base, syncPr: null, polled: true,
+                    topicPr: t.topicPr ? { number: t.topicPr, mergeable: null } : null };
+                return { ok: false, reason };
+            }
+            await createBranch(cfg.repo, sync, t.topic, tok).catch((e) => log(`EPIC #${t.epic}: ${sync} はもうあります（${sanitizeForSurface(e.message || '', 120)}）`));
         }
         await exec(deps.worktreeBin, ['create', key, '--branch', sync], opts);
         const cwd = String((await exec(deps.worktreeBin, ['path', key], { encoding: 'utf8' })).stdout).trim();
@@ -595,9 +604,10 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
             if (r.ok && r.summary) summaries.push(r.summary);
             return r;
         };
-        // 取り込む PR の競合（topic が進んだ）は、PR がもうあるときだけ解く。無いときはブランチを topic から作るので起きない
-        const up = await deps.followBaseBranch(cwd, t.topic, say, existing ? { keepConflict: true } : {});
-        if (up.status === 'skipped-dirty' || (up.status === 'conflict' && !existing)) {
+        // topic との競合も解く。取り込む PR があるときのほか、前に PR 作りで失敗して残ったブランチでも、
+        // そのあと topic が進むと起きる（解かないと、始め直すたびに同じところで止まる・#5071）
+        const up = await deps.followBaseBranch(cwd, t.topic, say, { keepConflict: true });
+        if (up.status === 'skipped-dirty') {
             return await fail(`${sync} を ${t.topic} に追いつかせられません（${up.status}）`);
         }
         if (up.status === 'conflict') {
@@ -606,11 +616,11 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
         }
         const follow = await deps.followBaseBranch(cwd, t.base, say, { keepConflict: true });
         if (follow.status === 'skipped-dirty') return await fail('取り込む worktree に未コミットの変更があります');
-        // 追従済みでも、取り込むブランチが topic より進んでいれば、前に push のあとで PR 作りに失敗した跡なので PR を作る（#5071）
-        const ahead = !existing && follow.status === 'current' && up.status === 'current'
-            ? Number(String((await exec('git', ['rev-list', '--count', `${up.baseRef}..HEAD`], { ...opts, cwd })).stdout).trim()) || 0 : 0;
-        if (follow.status === 'current' && up.status === 'current' && !ahead) {
-            return finish(existing ? { ok: true, pr: existing } : { ok: true, reason: `${t.topic} は ${t.base} を取り込み済み` });
+        // 追従済みでも、前に push や PR 作りで失敗した跡がありうる（#5071）。取り込む PR があれば push し（最新なら何も起きない）、
+        // 無ければ、取り込むブランチが topic より進んでいるときだけ push して PR を作る
+        if (follow.status === 'current' && !existing) {
+            const ahead = Number(String((await exec('git', ['rev-list', '--count', `${up.baseRef}..HEAD`], { ...opts, cwd })).stdout).trim());
+            if (!ahead) return finish({ ok: true, reason: `${t.topic} は ${t.base} を取り込み済み` });
         }
         if (follow.status === 'conflict') {
             const r = await resolve(t.base, follow);
@@ -619,7 +629,7 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
         const summary = summaries.join('\n');
         await exec(deps.botGitBin, ['push', 'origin', `HEAD:refs/heads/${sync}`], { ...opts, cwd });
         if (existing) {
-            log(`EPIC #${t.epic}: 取り込む PR #${existing} のブランチの競合を解いて push しました（CI のあと ${t.topic} にマージする）`);
+            log(`EPIC #${t.epic}: 取り込む PR #${existing} のブランチを追従させて push しました（CI のあと ${t.topic} にマージする）`);
             return finish({ ok: true, pr: existing });
         }
         const pr = await create(cfg.repo, {
