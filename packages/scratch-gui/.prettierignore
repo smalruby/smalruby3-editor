@@ -388,6 +388,7 @@ src/lib/*
 !src/lib/libraries/
 # Individual Smalruby files
 !src/lib/auto-correct.js
+!src/lib/user-project-title.js
 !src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
 !src/lib/backpack-local-storage.js
@@ -669,6 +670,7 @@ test/integration/*
 !test/integration/dncl-keep-error-text.test.js
 !test/integration/dncl-empty-target.test.js
 !test/integration/dncl-window-resize.test.js
+!test/integration/project-title-window-resize.test.js
 !test/integration/dncl-problem-form.test.js
 !test/integration/dncl-settings-pattern.test.js
 !test/integration/dncl-typing-indent.test.js
@@ -1229,6 +1231,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/tutorial-url-analytics.test.js
 !test/unit/lib/mobile-run.test.js
 !test/unit/lib/run-green-flag.test.js
+!test/unit/lib/titled-hoc-remount.test.jsx
 !test/unit/lib/help-menu.test.js
 !test/unit/lib/menu-item-analytics.test.js
 !test/unit/lib/update-notification.test.js

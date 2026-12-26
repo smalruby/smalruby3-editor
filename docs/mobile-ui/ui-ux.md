@@ -65,6 +65,13 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-hei
 - **MobileGui は別コンポーネントに分離**: desktop GUI の一部だけを CSS で隠すアプローチでは「右ペインも見えないのに React tree には残る → 余計なリスナーや HMR コスト」が累積するため、MobileGui を独立したコンポーネントにして一度差し替える方式にした。
 - **iPad は desktop GUI のまま**: iPad は横幅 768〜1024px 程度あり、MobileGui の縦タブ集約より desktop の従来 UI のほうが学習コストが低い。なので iPad は desktop GUI に CSS/レイアウト調整を当てる方針。
 
+### 画面が入れかわっても残すもの: 作品の名前
+
+PC の画面とスマホの画面が入れかわると、GUI の部品は作り直される。`lib/titled-hoc.jsx` は作り直しのときに、
+Redux の名前が利用者の付けた名前なら残し、空か既定の名前（「スモウルビーのプロジェクト」）なら、いまの言葉の既定の名前を入れる。
+言葉の切りかえでも GUI は作り直されるので、既定の名前かどうかは、いまの言葉だけでなく全部の言葉の既定の名前と比べて決める
+（`lib/user-project-title.js`）。
+
 ### ユーザーによる表示モードの固定 (Issue #865)
 
 viewport 自動判定に加えて、**ユーザーが表示モードを明示指定して固定できる**。Chromebook のズーム等で意図せずスマホモードに入ってしまったユーザーが、自力で PC モードへ抜け出すための逃げ道。
