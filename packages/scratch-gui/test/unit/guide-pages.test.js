@@ -23,7 +23,26 @@ const GUIDES = [
         source: 'docs/extension-smalrubot-s1/guide.ja.md',
         h2: ['できること', '準備', 'ブロック', 'プログラムの例', '関連するページ'],
     },
+    {
+        dir: 'first-screen',
+        title: '最初の画面の変わったところ',
+        source: 'docs/design-system/first-screen.ja.md',
+        h2: [
+            '「クラス」が見えないとき',
+            'カメラ・バックパック・パレットをたたむボタンを使うとき',
+            '端末ごとに画面が違うとき',
+            '関連するページ',
+        ],
+        // 「関連するページ」のほかの節には、いまの画面の絵を付ける
+        images: true,
+    },
 ];
+
+// PNG の大きさ（IHDR の幅と高さ）
+const pngSize = (file) => {
+    const png = fs.readFileSync(file);
+    return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+};
 
 describe('guide pages (guide/src/build.mjs)', () => {
     test('the pages on disk are built from docs/', () => {
@@ -85,6 +104,71 @@ describe('guide pages (guide/src/build.mjs)', () => {
             [...html.matchAll(/<a [^>]*href="(https?:[^"]*)"[^>]*>/g)]
                 .filter((m) => !m[1].startsWith('https://smalruby.app/'))
                 .forEach((m) => expect(m[0]).toContain('target="_blank" rel="noopener"'));
+        });
+    });
+
+    describe.each(GUIDES.filter((g) => g.images).map((g) => [g.dir, g]))('the images of /guide/%s/', (dir, g) => {
+        const html = readPage(dir, 'index.html');
+        const images = [...html.matchAll(/<img ([^>]*)>/g)].map((m) =>
+            Object.fromEntries([...m[1].matchAll(/([a-z]+)="([^"]*)"/g)].map((a) => [a[1], a[2]])),
+        );
+
+        test('every section but the last one shows the screen', () => {
+            const sections = html.split(/<h2 id=/).slice(1, g.h2.length);
+            expect(sections.map((s) => s.includes('<img '))).toEqual(sections.map(() => true));
+        });
+
+        test('the images are published next to the page, with a text and their size', () => {
+            expect(images.length).toBeGreaterThan(0);
+            images.forEach((i) => {
+                expect(i.src).toMatch(/^images\/[\w-]+\.png$/);
+                expect(i.alt).not.toBe('');
+                // 大きさが無いと、読みこむあいだに文がずれる
+                const { width, height } = pngSize(path.join(ROOT, dir, i.src));
+                expect({ src: i.src, width: i.width, height: i.height }).toEqual({
+                    src: i.src,
+                    width: String(width),
+                    height: String(height),
+                });
+            });
+        });
+
+        test('no image is left unused', () => {
+            const files = fs.readdirSync(path.join(ROOT, dir, 'images')).sort();
+            expect([...new Set(images.map((i) => i.src.replace('images/', '')))].sort()).toEqual(files);
+        });
+    });
+
+    describe('renderImage stops the build', () => {
+        const render = (href, alt) =>
+            execFileSync(
+                'node',
+                [
+                    '--input-type=module',
+                    '-e',
+                    `import { renderImage } from ${JSON.stringify(path.join(ROOT, 'src/build.mjs'))};
+                    process.stdout.write(renderImage(${JSON.stringify(href)}, ${JSON.stringify(alt)}, 'docs/design-system/first-screen.ja.md', 'first-screen'));`,
+                ],
+                { stdio: 'pipe', encoding: 'utf8' },
+            );
+        const image = '../../guide/first-screen/images/join-class.png';
+
+        test('but not for an image with a text next to the page', () => {
+            expect(render(image, '設定のメニュー')).toContain('src="images/join-class.png" alt="設定のメニュー"');
+        });
+
+        test('when the image has no text', () => {
+            expect(() => render(image, '')).toThrow('has no text');
+        });
+
+        test('when the image is not next to the page', () => {
+            expect(() => render('screenshots/0406-reset-display-confirm.png', '確認')).toThrow(
+                'is not a PNG in guide/first-screen/images/',
+            );
+        });
+
+        test('when the image does not exist', () => {
+            expect(() => render('../../guide/first-screen/images/none.png', '無い画像')).toThrow('ENOENT');
         });
     });
 

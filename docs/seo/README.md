@@ -31,6 +31,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | `/guide/` | 使い方（一覧） | スモウルビー 使い方、スモウルビー Ruby 書き方 | Smalruby guide | 使い方を探している先生・学習者。各ページへ |
 | `/guide/blocks-and-ruby/` | ブロックと Ruby の対応 | Scratch Ruby 変換、ブロック Ruby 対応表、ブロックからテキスト プログラミング | Scratch blocks to Ruby | ブロックから Ruby へ進みたい先生・学習者 |
 | `/guide/artec-robo/` | アーテックロボの使い方 | アーテックロボ プログラミング、Studuino Ruby、Studuino ブラウザ、計測・制御 ライントレーサー | Studuino Ruby | アーテックロボを授業で使う技術科の先生 |
+| `/guide/first-screen/` | 最初の画面の変わったところ | スモウルビー クラス 参加 出ない、スモウルビー バックパック、スモウルビー 画面 戻す | Smalruby first screen | 画面が変わって困っている先生。お知らせのボタンからも来る |
 | `/mesh-self-sensor.html` | メッシュの変更のお知らせ | スモウルビー メッシュ センサーの値 | — | 使っている先生への知らせ |
 
 - 英語の語は、エディターの英語の入口（`/en/`）と、smalruby.jp/en/（英語の紹介のページ）・GitHub の英語の README（`docs/github-presence/`）が受ける。smalruby.app に英語の紹介のページは作らない。

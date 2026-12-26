@@ -47,6 +47,15 @@ export const GUIDES = [
         band: '#0FBD8C',
         summary: 'Studuino を準備して、ブロックや Ruby で動かす。計測・制御の授業で使えます。',
     },
+    {
+        dir: 'first-screen',
+        source: 'docs/design-system/first-screen.ja.md',
+        title: '最初の画面の変わったところ',
+        description:
+            'スモウルビーの最初の画面を教科書に近づけました。「クラス」・カメラ・バックパックの出し方と、端末ごとに違う画面をそろえるしかたを、いまの画面の絵で先生向けにまとめたページです。',
+        band: '#855CD6',
+        summary: '「クラス」・カメラ・バックパックの出し方と、端末ごとに違う画面のそろえ方。先生向けです。',
+    },
 ];
 
 // The parts the other pages do not have: the parts of a Markdown page (code, quotes, lists, small headings)
@@ -60,6 +69,7 @@ blockquote.aside{border-left:4px solid #855CD6;background:var(--bg);border-radiu
 blockquote.aside p{margin:4px 0}
 .scroll{margin:8px 0}
 td code{white-space:nowrap}
+.shot{display:block;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
 @media print{.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}pre{white-space:pre-wrap}}
 `;
 
@@ -85,6 +95,30 @@ export const resolveLink = (href, source, fromDir) => {
     return { href: `${GITHUB_BLOB}${encodeURI(target)}${hash ? `#${hash}` : ''}`, external: true };
 };
 
+/**
+ * An image of a guide. The images live next to the page (guide/<dir>/images/), so that there is one copy:
+ * the Markdown points to them from docs/, and they show on GitHub too.
+ * They are taken at 2x, so the page shows them at half their size (smaller on a phone).
+ * @param {string} href - The image in the Markdown.
+ * @param {string} alt - The text of the image.
+ * @param {string} source - The Markdown file (relative to the repository).
+ * @param {string} dir - The dir of the page.
+ * @returns {string} The HTML.
+ */
+export const renderImage = (href, alt, source, dir) => {
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(source), decodeURI(href)));
+    const base = `guide/${dir}/`;
+    if (!target.startsWith(`${base}images/`) || !target.endsWith('.png')) {
+        throw new Error(`${source}: the image ${href} is not a PNG in ${base}images/`);
+    }
+    if (!alt) throw new Error(`${source}: the image ${href} has no text`);
+    const png = fs.readFileSync(path.join(REPO, target));
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    // alt comes escaped from marked
+    return `<img class="shot" src="${esc(target.slice(base.length))}" alt="${alt}" width="${width}" height="${height}" style="width:${Math.round(width / 2)}px" loading="lazy">`;
+};
+
 const renderer = (source, dir) => {
     const r = new marked.Renderer();
     r.heading = (text, level, raw, slugger) => `<h${level} id="${esc(slugger.slug(raw))}">${text}</h${level}>\n`;
@@ -92,6 +126,7 @@ const renderer = (source, dir) => {
         const link = resolveLink(href, source, dir);
         return link.external ? extAnchor(link.href, text) : `<a href="${esc(link.href)}">${text}</a>`;
     };
+    r.image = (href, title, text) => renderImage(href, text, source, dir);
     r.table = (header, body) =>
         `<div class="scroll"><table>\n<thead>\n${header}</thead>\n${body ? `<tbody>${body}</tbody>` : ''}</table></div>\n`;
     r.blockquote = (quote) => `<blockquote class="aside">\n${quote}</blockquote>\n`;
@@ -185,7 +220,7 @@ ${cards}
         depth: 0,
         title: '使い方',
         description:
-            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方を、先生と学習者向けにまとめています。',
+            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方、最初の画面の変わったところを、先生と学習者向けにまとめています。',
         canonical: BASE_URL,
         crumbs: [{ text: '使い方' }],
         body,
