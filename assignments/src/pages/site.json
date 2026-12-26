@@ -72,7 +72,8 @@
     "lessons": [
         { "unit": "kyou-kara-programmer", "course": "kyou-kara-programmer" },
         { "unit": "chat", "course": "chat-wo-tsukurou" },
-        { "unit": "sensor-control", "course": "jidou-sensor-motor" }
+        { "unit": "sensor-control", "course": "jidou-sensor-motor" },
+        { "unit": "koshien", "course": "koshien-ni-chousen" }
     ],
     "courses": [
         { "course": "kyou-kara-programmer", "name": "きょうからプログラマー", "language": "ブロック", "subject": "各教科", "grades": [3, 9] },
@@ -87,7 +88,9 @@
         { "course": "seitakakkei-wo-kakou-ruby", "name": "正多角形をかこう（Ruby）", "language": "Ruby", "subject": "算数", "grades": [5, 6] },
         { "course": "chihou-quiz-wo-tsukurou-ruby", "name": "ちほうクイズをつくろう（Ruby）", "language": "Ruby", "subject": "社会", "grades": [5, 6] },
         { "course": "rizumu-wo-tsukurou-ruby", "name": "リズムをつくろう（Ruby）", "language": "Ruby", "subject": "音楽", "grades": [5, 6] },
-        { "course": "catch-game-wo-tsukurou-ruby", "name": "キャッチゲームをつくろう（Ruby）", "language": "Ruby", "subject": "学級活動", "grades": [5, 6] }
+        { "course": "catch-game-wo-tsukurou-ruby", "name": "キャッチゲームをつくろう（Ruby）", "language": "Ruby", "subject": "学級活動", "grades": [5, 6] },
+        { "course": "koshien-ni-chousen", "name": "スモウルビー甲子園にちょうせん", "language": "ブロック", "subject": "各教科", "grades": [5, 12] },
+        { "course": "koshien-ni-chousen-ruby", "name": "スモウルビー甲子園にちょうせん（Ruby）", "language": "Ruby", "subject": "各教科", "grades": [5, 12] }
     ],
     "entranceLesson": "kyou-kara-programmer",
     "editorLinks": [

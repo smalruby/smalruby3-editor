@@ -95,4 +95,4 @@ const findMissingEnd = (code) => {
     return { line, column, keyword };
 };
 
-export { findMissingEnd };
+export { blankStringsAndComment, findMissingEnd };
