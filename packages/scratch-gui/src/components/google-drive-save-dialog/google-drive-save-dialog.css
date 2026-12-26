@@ -8,13 +8,16 @@
     max-width: 600px;
 }
 
-/* The shared modal does not wrap its title. On a phone held upright, wrap it before the close button. */
+/* The shared modal does not wrap its title. On a phone held upright, wrap it before the close button,
+   at the marks (U+200B) in the Japanese title instead of inside a word. */
 @media (max-width: 743px) {
     .title {
         max-width: calc(100vw - 6.5rem);
         line-height: 1.15;
         text-align: center;
         text-wrap: balance;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
     }
 }
 

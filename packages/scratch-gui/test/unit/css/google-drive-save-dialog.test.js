@@ -40,5 +40,7 @@ describe('the dialog that saves a copy to Google Drive', () => {
         // Both sides of the centered title: the close button (28px), its ring (2px), the padding (16px)
         // and the border of the dialog (4px)
         expect(Number(rem) * 16).toBeGreaterThanOrEqual(2 * (28 + 2 + 16 + 4));
+        // At the marks (U+200B) in the Japanese title, not inside a word
+        expect(declarationsOf('.title')['word-break']).toBe('keep-all');
     });
 });

@@ -178,13 +178,16 @@ class GoogleDriveSaveDialog extends React.Component {
             return null;
         }
 
-        const title = this.props.intl.formatMessage(messages.title);
-
         return (
             <Modal
                 className={styles.modalContent}
-                contentLabel={title}
-                headerTitle={<span className={styles.title}>{title}</span>}
+                // The marks to wrap at (U+200B) are for the header only, not for the name of the dialog
+                contentLabel={this.props.intl.formatMessage(messages.title).replace(/\u200B/g, '')}
+                headerTitle={
+                    <span className={styles.title}>
+                        <FormattedMessage {...messages.title} />
+                    </span>
+                }
                 id="google-drive-save-dialog"
                 onRequestClose={this.handleCancel}
             >
