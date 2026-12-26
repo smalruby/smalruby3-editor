@@ -360,6 +360,8 @@ prism の解析の関数は外から受けとり（`rubyToJa(source, { parse, ..
   結果をステージのリストに入れる甲子園の命令（`koshien.calc_route(result: $a)`・`locate_objects`）は、命令は日本語にあるので `stage-variable` だけを伝える。
   結果のリストを選んでいないとき（ブロックの既定。`koshien.calc_route(result: nil)`）も、`koshien`・`calc_route`・`nil` は伝えず、
   「結果を入れるリストが選ばれていません。コードタブのブロックでリストを選んでください。」だけを `nil` の位置に伝える。
+  マップの変数を選んでいないとき（ブロックの既定。`koshien.map_from("0:0", nil)`）も同じで、式の中でも `koshien`・`map_from`・`nil` は伝えず、
+  「マップ情報を読み込む変数が選ばれていません。コードタブのブロックで変数を選んでください。」だけを `nil` の位置に伝える。
   命令そのものが無いとき（`move($a)`）と、結果をリストに入れる命令を値として使ったとき（`@b = koshien.calc_route(result: $a)`）は、命令とステージの変数の両方を伝える。
 - 誤り: 日本語モードに無い命令（`unknown-command`。`(` の付いた名前、括弧の無いメソッド、受け手のあるメソッド、`xxx do` の `xxx`、`break` / `next` / `redo` / `retry`）、
   数の書き方（`bad-number`）、後判定の繰り返し（`post-test-loop`。`begin` と `end while` の行）、日本語に無い書き方（`no-ja-form`。上の `RubyCode`）、ステージの変数（`stage-variable`）、日本語にある命令の引数の誤り（`bad-arguments`。文は表が決める）、Ruby の文法の誤り（`ruby-syntax`）。行と列は Ruby の行。
@@ -391,7 +393,7 @@ ja-notation の誤りは `ja-notation-errors.js` が、生徒に見えている�
 | `missing-parentheses`（引数無しで呼べる表の関数を `()` 無しで書いた。`x = 乱数`） | 「「乱数()」のように「()」を付けてください」（ja-notation の文のまま。変数として読んで書いたとおりに動かないのを防ぐ。プログラムで値を入れた同じ名前の変数と、`関数` で定義した名前は対象外） |
 | `no-ja-form` | 「「case」は日本語タブでは書けません。ルビータブでは書けます。」（`unsupportedNotation`。Ruby → 日本語だけ） |
 | `stage-variable` | 「ステージの変数（$a）は日本語タブでは書けません。ルビータブでは書けます。」（`stageVariable`。Ruby → 日本語だけ） |
-| `bad-arguments`（命令は日本語にあり、引数だけが理由） | 表の文のまま（Ruby → 日本語では `badArguments`。例は「結果を入れるリストが選ばれていません。…」） |
+| `bad-arguments`（命令は日本語にあり、引数だけが理由） | 表の文のまま（Ruby → 日本語では `badArguments`。例は「結果を入れるリストが選ばれていません。…」「マップ情報を読み込む変数が選ばれていません。…」） |
 | `unclosed` / `empty-block` / `block`（閉じのことば・`そうでなければ`） | 下の「閉じ忘れのエラー」の文 |
 | そのほか（読めない字句・式が要る など） | ja-notation の文のまま（「「//」が読めません」など） |
 
