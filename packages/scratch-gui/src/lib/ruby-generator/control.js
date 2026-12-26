@@ -5,6 +5,7 @@ import {
     caseSubjectStatementCode,
     isLoopConditionCall,
     namesInCaseSubject,
+    savedCaseCallName,
     statementsBefore,
     userCommentParts,
     withTrailingComment,
@@ -166,7 +167,7 @@ export default function (Generator) {
         const taken = new Set(
             targets.filter(Boolean).flatMap((t) => Object.values(t.variables || {}).map((v) => v.name)),
         );
-        const given = new Set([...Generator.savedCaseCalls_.values()].map(({ name }) => name));
+        const given = new Set([...Generator.savedCaseCalls_.values()].flatMap((names) => [...names.values()]));
         for (let n = 1; ; n++) {
             const name = Generator.makeVariableName(target.isStage, `_ret${n}`);
             if (!taken.has(`_ret${n}`) && !given.has(name)) return name;
@@ -180,7 +181,8 @@ export default function (Generator) {
      * @param {object} firstBlock - The if block of the `case`.
      * @param {Array<object>} whens - Its `when`s (see `whensOfCase`).
      * @param {object} calls - The calls that waited in the cache before the `case`.
-     * @returns {Array<string>} The conditions.
+     * @returns {{conditions: Array<string>, names: object}} The conditions, and the variables of the calls that
+     *     waited in the cache.
      */
     const conditionsWithSavedCalls = function (firstBlock, whens, calls) {
         const readCondition = ({ block }, cache) =>
@@ -206,27 +208,54 @@ export default function (Generator) {
                 if (marker && savedCalls.delete(marker[1])) saved.unshift({ statement, call: marker[1] });
             }
         }
-        const isSavedHere = ({ statement }) => {
-            const known = Generator.savedCaseCalls_.get(statement.id);
-            return !known || known.ifId === firstBlock.id;
-        };
-        const cache = { ...calls };
-        const lines = saved.filter(isSavedHere).map(({ statement, call }) => {
-            const code = call ? calls[call] : caseSubjectStatementCode(Generator, statement)[0];
-            const known = Generator.savedCaseCalls_.get(statement.id);
-            const variable =
-                statement.opcode === 'data_setvariableto' &&
-                Generator.variableName(Generator.getFieldId(statement, 'VARIABLE'));
-            const name = (known && known.name) || variable || nextSavedCallName();
-            Generator.savedCaseCalls_.set(statement.id, { name, ifId: firstBlock.id });
-            if (call) cache[call] = name;
-            return `${name} = ${code}\n`;
+        const names = {};
+        const lines = [];
+        const savedHere = Generator.savedCaseCalls_.get(firstBlock.id) || new Map();
+        Generator.savedCaseCalls_.set(firstBlock.id, savedHere);
+        saved.forEach(({ statement, call }) => {
+            let name = savedCaseCallName(Generator, firstBlock, statement);
+            if (!name || savedHere.has(statement.id)) {
+                const code = call ? calls[call] : caseSubjectStatementCode(Generator, statement)[0];
+                const variable =
+                    statement.opcode === 'data_setvariableto' &&
+                    Generator.variableName(Generator.getFieldId(statement, 'VARIABLE'));
+                name = name || variable || nextSavedCallName();
+                savedHere.set(statement.id, name);
+                lines.push(`${name} = ${code}\n`);
+            }
+            if (call) names[call] = name;
         });
         Generator.codeBeforeBlock_.set(firstBlock.id, lines.join(''));
 
-        const conditions = whens.map((when) => readCondition(when, cache));
+        const conditions = whens.map((when) => readCondition(when, { ...calls, ...names }));
         Generator.returnCallCache_ = rest;
-        return conditions;
+        return { conditions, names };
+    };
+
+    /**
+     * A function that writes the bodies of a `case`. Only one of the bodies runs, so each of them has the calls
+     * that wait in the cache, and reads the variables of those that were saved before the `if`.
+     * @param {object} names - The variables of the saved calls (see `conditionsWithSavedCalls`).
+     * @returns {{write: function(object, string): string, finish: function(): void}} `write` writes a body, and
+     *     `finish` takes the calls that the bodies read out of the cache.
+     */
+    const bodyWriterOf = function (names) {
+        const waiting = Generator.returnCallCache_ || {};
+        const read = new Set(Object.keys(names));
+        const write = (block, name) => {
+            const { code, used } = readWithCalls(
+                { ...waiting, ...names },
+                () => Generator.statementToCode(block, name) || '',
+            );
+            used.forEach((call) => read.add(call));
+            return code;
+        };
+        const finish = () => {
+            Generator.returnCallCache_ = Object.fromEntries(
+                Object.entries(waiting).filter(([call]) => !read.has(call)),
+            );
+        };
+        return { write, finish };
     };
 
     /**
@@ -253,18 +282,20 @@ export default function (Generator) {
     const controlCase = function (firstBlock, caseInfo) {
         const { whens, calls } = whensOfCase(firstBlock, caseInfo);
         const subject = subjectOfCase(whens, caseInfo);
-        const conditions = subject === null ? conditionsWithSavedCalls(firstBlock, whens, calls) : null;
+        const { conditions, names } =
+            subject === null ? conditionsWithSavedCalls(firstBlock, whens, calls) : { conditions: null, names: {} };
+        const bodies = bodyWriterOf(names);
         const last = whens[whens.length - 1].block;
         const parts = whens.map(({ block, condBlock, value }, i) => {
-            const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
+            const branch = bodies.write(block, 'SUBSTACK');
             const line = conditions
                 ? `${i === 0 ? 'if' : 'elsif'} ${conditions[i]}\n`
                 : `when ${Generator.nosToCode(value)}\n`;
             // The comment of the `==` block is the comment of the line of the `when`.
             return `${lineWithComment(condBlock, line)}${branch}`;
         });
-        const elseBranch =
-            last.opcode === 'control_if_else' ? Generator.statementToCode(last, 'SUBSTACK2') || '' : '';
+        const elseBranch = last.opcode === 'control_if_else' ? bodies.write(last, 'SUBSTACK2') : '';
+        bodies.finish();
         if (elseBranch) parts.push(`else\n${elseBranch}`);
         return `${subject === null ? '' : `case ${subject}\n`}${parts.join('')}end\n`;
     };

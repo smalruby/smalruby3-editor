@@ -134,8 +134,8 @@ RubyGenerator.ORDER_OVERRIDES.push([RubyGenerator.ORDER_RECEIVER, RubyGenerator.
 RubyGenerator.init = function (options) {
     this.definitions_ = {};
     this.returnCallCache_ = {}; // Clear return value call cache
-    // A `case` written as an `if` calls its methods in the lines before (control.js, issue #5219): the name of
-    // the variable of each call by the id of its block, the lines by the id of the `if`, and the calls
+    // A `case` written as an `if` calls its methods in the lines before (control.js, issue #5219): by the id of
+    // the `if`, the names of the variables (by the id of the block of the call) and the lines; and the calls
     // that a condition reads while it is looked at.
     this.savedCaseCalls_ = new Map();
     this.codeBeforeBlock_ = new Map();

@@ -191,14 +191,14 @@ export default function (Generator) {
 
             // Check if this is the last block in procedure definition
             if (block._isLastReturnInProcedure) {
-                // Check if there's a cached super call for this method
+                // Check if there's a cached super call for this method. Another call can wait there: one that a
+                // changed `case` does not read any more (issue #5219), which is not the value of the method.
                 const returnMethodMatch = comment.match(/@ruby:return:([^:,\s]+)/);
-                if (
+                const cachedCall =
                     returnMethodMatch &&
                     Generator.returnCallCache_ &&
-                    Generator.returnCallCache_[returnMethodMatch[1]]
-                ) {
-                    const cachedCall = Generator.returnCallCache_[returnMethodMatch[1]];
+                    Generator.returnCallCache_[returnMethodMatch[1]];
+                if (cachedCall && /^super\b/.test(cachedCall)) {
                     delete Generator.returnCallCache_[returnMethodMatch[1]];
                     return `${cachedCall}\n`;
                 }

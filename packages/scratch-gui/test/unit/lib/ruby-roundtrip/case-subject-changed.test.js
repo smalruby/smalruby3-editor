@@ -320,8 +320,18 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
                 );
             });
 
-            test('the later when left in else reads the same value', async () => {
-                await rubyToBlocksToRuby(converter, target, `${caseOf('"ab".reverse', ['1', '2', '3'])}\nmove(9)`);
+            test.each([
+                ['a method of a string', '"ab".reverse', '@_ret1 = "ab".reverse', '@_ret1'],
+                // Not `@_return_foo_`, the variable of the value that the method returned last
+                ['a method of the program', 'foo(1)', '@_ret1 = foo(1)', '@_ret1'],
+                [
+                    'the same method two times',
+                    'foo(1) + foo(2)',
+                    '@_ret1 = foo(1)\n@_ret2 = foo(2)',
+                    '@_ret1 + @_ret2',
+                ],
+            ])('the later when left in else reads the same value: %s', async (_name, subject, saved, value) => {
+                await rubyToBlocksToRuby(converter, target, `${FOO}\n\n${caseOf(subject, ['1', '2', '3'])}\nmove(9)`);
                 setVariable(subjects()[1], 'b');
                 const first = blocksOf('control_if_else').find((b) => b.next);
                 const second = inputOf(first, 'SUBSTACK2');
@@ -331,8 +341,47 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
                 Object.assign(third, { next: added.id });
                 Object.assign(added, { parent: third.id });
                 await expectChanged(
-                    '@_ret1 = "ab".reverse\nif @_ret1 == 1\n  move(1)\nelsif @b == 2\n  move(2)\nelse\n' +
-                        '  case @_ret1\n  when 3\n    move(3)\n  end\n  move(9)\nend',
+                    `${FOO}\n\n${saved}\nif ${value} == 1\n  move(1)\nelsif @b == 2\n  move(2)\nelse\n` +
+                        `  case ${value}\n  when 3\n    move(3)\n  end\n  move(9)\nend`,
+                );
+            });
+
+            // A line in one body does not run for the other body
+            test.each([
+                ['a method of a string', '"ab".reverse'],
+                ['a method of the program', 'foo(1)'],
+            ])('copies of a case in two whens have lines of their own: %s', async (_name, subject) => {
+                await rubyToBlocksToRuby(converter, target, `${FOO}\n\n${caseOf(subject)}`);
+                const first = blocksOf('control_if_else')[0];
+                const second = inputOf(first, 'SUBSTACK2');
+                const copy = (id, parent, prefix) => {
+                    const block = JSON.parse(JSON.stringify(target.blocks.getBlock(id)));
+                    Object.assign(block, { id: `${prefix}${id}`, parent });
+                    if (block.comment) {
+                        const comment = target.comments[block.comment];
+                        block.comment = `${prefix}${block.comment}`;
+                        target.comments[block.comment] = { ...comment, id: block.comment, blockId: block.id };
+                    }
+                    target.blocks._blocks[block.id] = block;
+                    Object.values(block.inputs).forEach((input) => {
+                        const isShadow = input.shadow === input.block;
+                        input.block = copy(input.block, block.id, prefix);
+                        input.shadow = isShadow ? input.block : null;
+                    });
+                    return block.id;
+                };
+                const copies = ['x', 'y'].map((prefix) => copy(first.id, null, prefix));
+                [first, second].forEach((when, i) => {
+                    const move = inputOf(when, 'SUBSTACK');
+                    move.next = copies[i];
+                    target.blocks.getBlock(copies[i]).parent = move.id;
+                    setVariable(inputOf(inputOf(when, 'CONDITION'), 'OPERAND1'), 'b');
+                    setVariable(inputOf(inputOf(target.blocks.getBlock(copies[i]), 'CONDITION'), 'OPERAND1'), 'c');
+                });
+                const body = (n) =>
+                    `  @_ret${n} = ${subject}\n  if @c == 1\n    move(1)\n  elsif @_ret${n} == 2\n    move(2)\n  end\n`;
+                await expectChanged(
+                    `${FOO}\n\ncase @b\nwhen 1\n  move(1)\n${body(1)}when 2\n  move(2)\n${body(2)}end`,
                 );
             });
 
@@ -353,6 +402,16 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
                 setVariable(first, 'b');
                 setVariable(second, 'c');
                 expect(generate()).toBe(`${FOO}\n\nif @b == 1\n  move(1)\nelsif @c == 2\n  move(2)\nend`);
+            });
+
+            // The call that was not written came back as the last value of the method, in the place of `2`
+            test('a method that no condition reads is not the last value of the method', async () => {
+                const code = (subject) =>
+                    `def f(n)\n  if n < 2\n    return n\n  end\n  case ${subject}\n  when 1\n    move(1)\n  when 5\n    move(2)\n  end\n  2\nend`;
+                converter = makeConverter(target, runtime, { version: '2' });
+                await rubyToBlocksToRuby(converter, target, code('f(n - 1)'));
+                blocksOf('operator_equals').forEach((b) => setVariable(inputOf(b, 'OPERAND1'), 'b'));
+                expect(generate()).toBe(code('@b'));
             });
 
             test('a method that calls itself', async () => {

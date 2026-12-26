@@ -299,6 +299,23 @@ export const caseSubjectStatementCode = (Generator, statement) => {
 };
 
 /**
+ * The variable that has the value of a method of the subject of a `case`, when the call is in the line before
+ * an `if` (control.js, issue #5219). Only the lines that run before the block are looked at: a line in the
+ * body of another `when` does not run.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block that reads the value, or the `if` itself.
+ * @param {object} statement - The block that calls the method, or that saves its value.
+ * @returns {?string} The name in Ruby, or null when there is no such line.
+ */
+export const savedCaseCallName = (Generator, block, statement) => {
+    for (let b = block; b; b = b.parent ? Generator.getBlock(b.parent) : null) {
+        const names = Generator.savedCaseCalls_?.get(b.id);
+        if (names && names.has(statement.id)) return names.get(statement.id);
+    }
+    return null;
+};
+
+/**
  * The code of the subject of a `case` that a block reads the value of: the block that calls a method of the
  * subject, or that saves its value, is not written (see `isCaseSubjectCall`), so the call is written
  * where its value is read (issue #5133), or the variable that has its value when the `case` was written as an
@@ -319,8 +336,8 @@ export const caseSubjectCallCode = (Generator, block) => {
         if (isSource(statement)) {
             if (!isCaseSubjectCall(Generator, statement)) return null;
             if (Generator.caseSubjectReads_) Generator.caseSubjectReads_.add(statement);
-            const saved = Generator.savedCaseCalls_?.get(statement.id);
-            return saved ? [saved.name, Generator.ORDER_ATOMIC] : caseSubjectStatementCode(Generator, statement);
+            const saved = savedCaseCallName(Generator, block, statement);
+            return saved ? [saved, Generator.ORDER_ATOMIC] : caseSubjectStatementCode(Generator, statement);
         }
     }
     return null;
