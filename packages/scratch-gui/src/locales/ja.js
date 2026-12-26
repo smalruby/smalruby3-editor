@@ -1528,7 +1528,7 @@ export default {
     'gui.koshienTestModal.downloadAi': 'AIをファイルに保存',
     'gui.koshienSettingsModal.title': '甲子園の練習設定',
     'gui.koshienSettingsModal.map': '練習マップ',
-    'gui.koshienSettingsModal.side': '自分のプレイヤー',
+    'gui.koshienSettingsModal.side': '自分のプレイヤー（スタート位置）',
     'gui.koshienSettingsModal.rival': '相手のAI',
     'gui.koshienSettingsModal.rivalGoal': 'ゴール優先',
     'gui.koshienSettingsModal.rivalItem': 'アイテム優先',
