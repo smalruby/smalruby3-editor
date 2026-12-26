@@ -522,13 +522,23 @@ const StuduinoWriteModal = ({
                         id="gui.studuinoWrite.license"
                         values={{
                             library: (
-                                <a href={LIBRARY_URL} rel="noopener noreferrer" target="_blank">
+                                <a
+                                    className={styles.link}
+                                    href={LIBRARY_URL}
+                                    rel="noopener noreferrer"
+                                    target="_blank"
+                                >
                                     Artec
                                     <ExternalLinkIcon />
                                 </a>
                             ),
                             smalruby: (
-                                <a href={SMALRUBY_SOURCE_URL} rel="noopener noreferrer" target="_blank">
+                                <a
+                                    className={styles.link}
+                                    href={SMALRUBY_SOURCE_URL}
+                                    rel="noopener noreferrer"
+                                    target="_blank"
+                                >
                                     GitHub
                                     <ExternalLinkIcon />
                                 </a>
