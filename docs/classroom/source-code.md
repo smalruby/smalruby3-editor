@@ -216,6 +216,7 @@ CDK スタック定義。以下のリソースを作成:
 | `validateScreenshotLabels()` | 提出の任意項目 `screenshotLabels`（スプライト名の配列）の検証 #1239 |
 | `handleListNotifications()` | お知らせ一覧 + 未読数 (EPIC #1111) |
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
+| `handleMarkBroadcasts()` | 全員へのお知らせに「読んだ」「閉じた」の印を付ける（行の形は `lambda/broadcast-lib.ts`） |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |
 | `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断）。いまの課題の TTL が切れていても返し、`currentExpired` で知らせる |
 | `hasTaughtAssignment()` / `taughtByAssignment()` | 課題ごとの「授業をしたか」（`taught`）。参加の行を件数だけ数える Query（`Select: 'COUNT'`・外した行は除く・失敗は `false`）。一覧では同時に 16 件まで #3812 |
