@@ -2191,15 +2191,27 @@ partner: {
   - 値と理由は `design.md` の「いまやっているチャレンジ」。
 - **いちばん下の余白**: 表のいちばん下に、表（スクロールする領域）の高さの半分の余白を置く
   （`lessons-library-bottom-space`。CSS の `height: 50%`）。いちばん下のチャレンジも、上から 1/3 あたりまで上げられる。
-- **お知らせ（いちばん下のカード）**: 余白の上に「お知らせ」の領域を置き、書籍・ワークシート・応援してくださる企業からの
-  メッセージなどを小さなカードで並べる（`components/lessons-library/lessons-library-announcements.jsx`。幅 180px を目安に
-  折り返す）。カードは画像（書影・サイトのスクリーンショット・ロゴ。無ければ種類のアイコン）・題・一言・だれから（任意）・
-  リンク（新しいタブで開く。`ExternalLinkIcon`）。中身は `lib/lessons/announcements.js` の `ANNOUNCEMENTS`
-  （`defineAnnouncement({id, kind, url, image})`）で、文言は `lessons.locale.js` の `gui.lessons.announcement.<id>.title` /
-  `.note` / `.from`（`.from` は任意）。種類は教材の `MATERIAL_KINDS` に `message`（企業などからのメッセージ・💬）を足した
-  `ANNOUNCEMENT_KINDS`。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』と標準課題（ワークシート）の 2 つ。
-  企業のメッセージも、しくみの上ではデータに 1 つ足して文言を入れるだけで出る（載せてよいかは下の方針に従う）。
-  クラスの課題のチャレンジだけのレッスン表では出さない（課題に集中できるように）。何を・どう載せるかの方針は [`announcements.md`](announcements.md)（札・期間・中の窓などはまだ作っていない）。
+- **お知らせ（いちばん下のカード）**: 余白の上に「お知らせ」の領域を置き、教材の紹介や作者などからのメッセージを小さなカードで
+  並べる（`components/lessons-library/lessons-library-announcements.jsx`。幅 210px を目安に折り返す）。カードは、左に画像
+  （書影・写真・イラスト。無ければ種類のアイコン）、右に札・「新しい」の印・題・一言・押すと何が開くか。カードのどこを押しても開く。
+  - **中身**: `lib/lessons/announcements.js` の `ANNOUNCEMENTS`（`defineAnnouncement({...})`）。文言は `lessons.locale.js` の
+    `gui.lessons.announcement.<id>.title` / `.note`（メッセージは `.body`（本文）と `.from`（名前）も）を ja / jaHira / en に入れる。
+    **消すときは `ANNOUNCEMENTS` から 1 つ外すだけ**でよい。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』と
+    標準課題（ワークシート）の 2 つ。4 枚（`MAX_ANNOUNCEMENTS`）を超えるとテストが落ちる。
+  - **札**（`label`・`ANNOUNCEMENT_LABELS`）: 作者の本・教材・紹介・メッセージ・広告。
+  - **押すと開くもの**（`opens`・`ANNOUNCEMENT_OPENS`）: `site` = 外のサイト（「ほかのサイトが開くよ」）、`page` = スモウルビーの
+    本の紹介ページ（「本の紹介ページが開くよ」）、`window` = 中の窓（「この画面で読めるよ」）。`site` と `page` は新しいタブで開く。
+  - **メッセージの窓**: `components/lessons-library/lessons-library-message.jsx`（共有のモーダル）。本文は 200 字まで
+    （`MAX_BODY_LENGTH`）、写真かイラスト 1 枚（無くてもよい）・名前・日付（`date`）。閉じるとレッスン表に戻る。
+  - **「新しい」の印**: 一度も押していないカードに付け、押すと消す。端末に覚える（`lib/lessons/announcements-seen.js`）。
+    覚えられない端末では、レッスン表を開いているあいだだけ消える。
+  - **期間**（`period: {start, end}`）: 日本時間の日付で、どちらの日も含む。片方だけでもよい。外れたら出さない。
+  - **相手**（`audience: {locales, inClass}`）: 画面の言語と、生徒としてクラスに参加中か（`selectIsStudentInClass`）で絞る。
+  - 出すものが無ければ、領域ごと出さない。クラスの課題のチャレンジだけのレッスン表でも出さない（課題に集中できるように）。
+  - **方針**: 何を・どう載せるかは [`announcements.md`](announcements.md)。企業などからのメッセージも、しくみの上ではデータに 1 つ足して
+    文言を入れるだけで出るが、載せてよいかはこの方針に従う。
+
+  ![レッスン表のいちばん下のお知らせ（1300×600）](screenshots/0312-lessons-library-announcements-1300x600.png)
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
@@ -2329,7 +2341,8 @@ partner: {
 | `lessons-library-content` | div | 表のスクロールする領域 |
 | `lessons-library-bottom-space` | div | いちばん下の余白（表の高さの半分） |
 | `lessons-library-announcements` | section | いちばん下の「お知らせ」（課題だけの表では出さない） |
-| `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。画像が無いときは `lessons-library-announcement-icon` |
+| `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。中に `-label`（札）・`-new`（「新しい」の印）・`-opens`（押すと何が開くか）。画像が無いときは `lessons-library-announcement-icon` |
+| `lessons-library-message` | div | お知らせのメッセージを読む窓の本文 |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
 | `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
@@ -3193,6 +3206,7 @@ partner: {
 | `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）とジャンルの色の地、コース名の横の教科・学年の印（コースはたたんである）。上の段はジャンルへのリンク |
 | `screenshots/0310-lessons-library-genre-nav-1300x600.png` | ジャンルのリンクで「ハードウェア」を押したところ。ハードウェアの見出しまでスクロールし、リンクに白い地と緑の輪の印が付く。万歩計（小 6）が先 |
 | `screenshots/0311-lessons-library-800x600.png` | 800×600 の狭い窓。チャレンジのカードが 3 列に折り返し、はみ出さない |
+| `screenshots/0312-lessons-library-announcements-1300x600.png` | レッスン表のいちばん下のお知らせ。札・「新しい」の印・押すと何が開くか |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・1-4 のクイズ（選ぶ前）・関連する教材・次のレッスンへ） |
@@ -3489,8 +3503,11 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lesson-task-bar/` | 課題バー（1 行・40px） |
 | `packages/scratch-gui/src/components/lessons-library/` | レッスン表（モーダル） |
 | `packages/scratch-gui/src/components/lessons-library/lessons-library-announcements.jsx` | レッスン表のいちばん下の「お知らせ」のカード |
-| `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`） |
+| `packages/scratch-gui/src/components/lessons-library/lessons-library-message.jsx` | お知らせのメッセージを読む窓 |
+| `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`）と、いま出すものの決め方（`visibleAnnouncements`・純粋関数） |
+| `packages/scratch-gui/src/lib/lessons/announcements-seen.js` | 一度押したお知らせの記録（`smalruby:lessonAnnouncementsSeen`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
+| `packages/scratch-gui/test/unit/lib/lessons/announcements.test.js` | お知らせの枚数・期間・相手・データの検査・押した記録の unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
@@ -3543,4 +3560,5 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |
 | localStorage | `smalruby:lessonSpotlightSeen` | チャレンジ ID → はじめて開いた日時（ヒントのスポットライトを 2 回目から出さないため） |
+| localStorage | `smalruby:lessonAnnouncementsSeen` | 一度押したお知らせの id の配列（「新しい」の印を出さないため） |
 | localStorage | `smalruby:tutorialSeen` | レッスン表を開くと `true` を書く（`tutorial-onboarding` reducer の `markTutorialSeen`）。いまは読む画面が無い（「レッスン」ボタンの下の吹き出しは出さないため） |

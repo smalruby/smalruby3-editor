@@ -37,7 +37,7 @@ import {
     startLessonsFocus,
 } from '../lib/lessons/lesson-progress';
 import { assignmentReviewChallenges, challengeOpenContext, recommendedChallengeIds } from '../lib/lessons/readiness';
-import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom';
+import { requestStudentSubmit, selectIsStudentInClass, selectStudentLesson } from '../reducers/classroom';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../reducers/lesson-mode';
 import { closeLessonsLibrary } from '../reducers/modals';
 
@@ -48,6 +48,7 @@ const LessonsLibrary = ({
     currentChallengeId = null,
     focusChallengeId = null,
     focusTarget = null,
+    inClass = false,
     lesson = null,
     onReloadProgress,
     onRequestClose,
@@ -137,6 +138,7 @@ const LessonsLibrary = ({
             colorMode={colorMode}
             courses={courses}
             currentChallengeId={current ? current.challengeId : null}
+            inClass={inClass}
             progress={progress}
             recommendedChallengeIds={recommendedIds}
             requiredChallengeIds={lesson ? lesson.requiredChallengeIds : []}
@@ -165,6 +167,8 @@ LessonsLibrary.propTypes = {
     focusChallengeId: PropTypes.string,
     // focusChallengeId を URL（?lesson=）で入れたとき、URL が指したもの（'course' / 'lesson'・#4613）。「次のチャレンジ」では null
     focusTarget: PropTypes.oneOf(['course', 'lesson']),
+    // 生徒としてクラスに参加中か（お知らせの出す相手を絞る・#5150）
+    inClass: PropTypes.bool,
     // 参加している課題のレッスンの設定（assignment-progress.js の normalizeAssignmentLesson）。無ければ null
     lesson: PropTypes.shape({
         courseId: PropTypes.string.isRequired,
@@ -192,6 +196,7 @@ LessonsLibrary.propTypes = {
 const mapStateToProps = (state) => ({
     assignmentName: state.scratchGui.classroom ? state.scratchGui.classroom.assignmentName : null,
     assignmentOnly: Boolean(state.scratchGui.lessonMode.libraryAssignmentOnly),
+    inClass: selectIsStudentInClass(state),
     lesson: selectStudentLesson(state),
     submitted: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.submissionStatus),
     colorMode: state.scratchGui.settings.colorMode,
@@ -215,5 +220,5 @@ const mapDispatchToProps = (dispatch) => ({
     onSubmitAssignment: () => dispatch(requestStudentSubmit('lessons_library')),
 });
 
-export { LessonsLibrary };
+export { LessonsLibrary, mapStateToProps };
 export default connect(mapStateToProps, mapDispatchToProps)(LessonsLibrary);

@@ -926,6 +926,7 @@ const LessonsLibrary = ({
     progress,
     colorMode = DEFAULT_MODE,
     currentChallengeId = null,
+    inClass = false,
     initialLanguage = LANGUAGES.BLOCKS,
     focusCourseId = null,
     focusLessonId = null,
@@ -1213,7 +1214,9 @@ const LessonsLibrary = ({
                         />
                     ) : null}
                     {/* お知らせ（#3386）。課題のチャレンジだけの表では、課題に集中できるよう出さない */}
-                    {assignmentChallengeIds ? null : <LessonsLibraryAnnouncements announcements={announcements} />}
+                    {assignmentChallengeIds ? null : (
+                        <LessonsLibraryAnnouncements announcements={announcements} inClass={inClass} />
+                    )}
                     {/* 表の高さの半分の余白（#3386）。いちばん下のチャレンジも上から 1/3 あたりまで上げられるように */}
                     <div
                         className={styles.bottomSpace}
@@ -1229,6 +1232,8 @@ const LessonsLibrary = ({
 LessonsLibrary.propTypes = {
     // いちばん下のお知らせ（lib/lessons/announcements.js の ANNOUNCEMENTS・テストで差しかえる）
     announcements: PropTypes.arrayOf(PropTypes.object),
+    // 生徒としてクラスに参加中か（お知らせの出す相手を絞る・#5150）
+    inClass: PropTypes.bool,
     // クラスの課題の帯（components/lesson-assignment-band）。検索の帯の下に出す。課題に参加していなければ null
     assignmentBand: PropTypes.node,
     // 課題のチャレンジだけを出すときの id（「はじめる」で開いたとき）。null ならコース全体

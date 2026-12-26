@@ -72,6 +72,7 @@ describe('ANNOUNCEMENTS (#3386)', () => {
         ANNOUNCEMENTS.forEach((announcement) => {
             expect(validateAnnouncement(announcement)).toEqual([]);
             const ids = [announcement.title.id, announcement.note.id];
+            if (announcement.body) ids.push(announcement.body.id);
             if (announcement.from) ids.push(announcement.from.id);
             ids.forEach((id) => {
                 expect(typeof ja[id]).toBe('string');
