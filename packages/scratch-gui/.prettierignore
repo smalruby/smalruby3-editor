@@ -635,6 +635,7 @@ test/helpers/*
 !test/helpers/ignorable-severe-logs.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
+!test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js

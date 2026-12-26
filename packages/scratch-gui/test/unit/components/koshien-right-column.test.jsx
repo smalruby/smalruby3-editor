@@ -18,19 +18,9 @@ import KoshienPracticeGame, {
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
 import ja from '../../../src/locales/ja';
+import { withCutText } from '../../helpers/cut-text';
 
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
-
-// jsdom has no layout: says that every text is cut with "…"
-const withCutText = (check) => {
-    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth');
-    Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
-    try {
-        check();
-    } finally {
-        Object.defineProperty(Element.prototype, 'scrollWidth', original);
-    }
-};
 
 const pawn = (overrides) => ({
     side: 1,

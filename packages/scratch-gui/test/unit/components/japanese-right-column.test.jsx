@@ -12,6 +12,7 @@ import {
     mergeJapaneseRightColumnProps,
 } from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
 import en from '../../../src/locales/en';
+import { withCutText } from '../../helpers/cut-text';
 
 const renderColumn = (props) =>
     render(
@@ -21,17 +22,6 @@ const renderColumn = (props) =>
             </JapaneseRightColumn>
         </IntlProvider>,
     );
-
-// jsdom has no layout: says that every text is cut with "…"
-const withCutText = (check) => {
-    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth');
-    Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
-    try {
-        check();
-    } finally {
-        Object.defineProperty(Element.prototype, 'scrollWidth', original);
-    }
-};
 
 describe('JapaneseRightColumn', () => {
     test('shows the sprites and backdrops as they are outside the Japanese tab', () => {
