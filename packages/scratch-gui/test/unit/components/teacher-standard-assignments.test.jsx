@@ -7,6 +7,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import publishedIndex from '../../../../../assignments/index.json';
 import TeacherStandardAssignments from '../../../src/components/classroom-modal/teacher-standard-assignments.jsx';
 import { STANDARD_SCHOOL_STORAGE_KEY } from '../../../src/lib/classroom-standard-school-storage.js';
 import ja from '../../../src/locales/ja.js';
@@ -124,6 +125,15 @@ describe('TeacherStandardAssignments — the high school units (#5050)', () => {
             ['jhs', '中学校'],
             ['hs', '高校'],
         ]);
+    });
+
+    // 新しい学校の種類の単元を公開したのに、この画面に足し忘れると「hs」のように出るのを見張る。
+    test('offers every school type of the published catalog', async () => {
+        await renderHs();
+        const offered = [...schoolSelect().options].map((o) => o.value);
+        const published = [...new Set(publishedIndex.units.map((u) => u.schoolType))];
+        expect(published).toContain('hs');
+        expect(offered).toEqual(expect.arrayContaining(published));
     });
 
     test('the row of a high school unit names the school, not "hs"', async () => {

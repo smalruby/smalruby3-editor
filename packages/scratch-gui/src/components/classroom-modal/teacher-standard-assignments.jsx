@@ -41,6 +41,7 @@ import { TeacherSubView } from './teacher-view-layout.jsx';
 
 export { standardMessages, standardTextMessages };
 
+// 学校の種類の名前。絞り込みの選択肢もこの並びで作るので、種類を足すのはここだけでよい。
 const SCHOOL_MESSAGES = {
     es: standardMessages.schoolEs,
     jhs: standardMessages.schoolJhs,
@@ -526,9 +527,11 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                         onChange={handleSchoolChange}
                     >
                         <option value="all">{intl.formatMessage(standardMessages.schoolAll)}</option>
-                        <option value="es">{intl.formatMessage(standardMessages.schoolEs)}</option>
-                        <option value="jhs">{intl.formatMessage(standardMessages.schoolJhs)}</option>
-                        <option value="hs">{intl.formatMessage(standardMessages.schoolHs)}</option>
+                        {Object.entries(SCHOOL_MESSAGES).map(([type, message]) => (
+                            <option key={type} value={type}>
+                                {intl.formatMessage(message)}
+                            </option>
+                        ))}
                     </select>
                 </label>
                 <span className={styles.standardMuted}>
