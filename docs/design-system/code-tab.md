@@ -119,6 +119,7 @@
 |---|---|---|---|
 | ステージ（`.stage`） | 枠 `$stage-standard-border-width`（0.0625rem）`solid $ui-black-transparent`・角丸 `$space`・はみ出しを隠す・枠は大きさに含めない（`content-box`） | `$color-border`・`$radius-medium` | 一致（480×360px + 枠 1px・8px） |
 | 全画面（`.stage.full-screen`） | 枠 `$stage-full-screen-border-width`（0.1875rem）`solid rgb(126, 133, 151)`（直書き）。まわり（`.stage-wrapper.full-screen`）は地 `$ui-white`・余白 `$stage-full-screen-stage-padding`・`z-index: $z-index-stage-wrapper-overlay` | | （撮っていない） |
+| 全画面の間の `Tab` | 裏の部品へは行かない（`inert`）。全画面より上の層（メッシュの窓・スマホのサイドレール）へは行く | | [ADR 0013](../adr/0013-keep-tab-inside-the-full-screen.ja.md) |
 | 色を拾う間（`.color-picker-background`） | ステージに `rgba(0, 0, 0, 0.55)` を重ねる | | |
 | ドラッグ中のスプライト（`.dragging-sprite`） | 影 `drop-shadow(5px 5px 5px $ui-black-transparent)`・`z-index: $z-index-dragging-sprite` | | |
 | 一覧で選んだスプライトを知らせる枠（`.frame`。`containers/target-highlight.jsx`） | 地 `$looks-transparent`・枠 `2px solid $looks-secondary`・角丸 0.5rem。0.75 秒で消える | `$color-primary-transparent`・`$color-primary`・`$radius-medium` | |

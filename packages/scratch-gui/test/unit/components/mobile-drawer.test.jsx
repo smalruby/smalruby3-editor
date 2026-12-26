@@ -151,6 +151,14 @@ describe('MobileDrawer', () => {
         expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
+    test('takes the closed drawer, which is only out of the screen, out of the order of Tab', () => {
+        const closed = renderWithIntl({ open: false });
+        expect(closed.getByTestId('mobile-drawer')).toHaveAttribute('inert');
+        closed.unmount();
+        const opened = renderWithIntl({ open: true });
+        expect(opened.getByTestId('mobile-drawer')).not.toHaveAttribute('inert');
+    });
+
     describe('File > Open from accordion', () => {
         test('open-from is collapsed initially (children hidden)', () => {
             const { queryByTestId } = renderWithIntl();
