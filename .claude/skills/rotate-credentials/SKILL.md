@@ -115,21 +115,28 @@ mv container-token.new container-token && chmod 600 container-token && ls -l ~/.
 pbcopy < /dev/null   # クリップボードを空にする
 ```
 
-## 5. コンテナと daemon を起動しなおす【AI】→【人間】が承認
+## 5. コンテナを作り直し、daemon を起動する【AI】→【人間】が承認
 
-`GH_TOKEN` はコンテナを起動したときに渡るので、起動しなおす。コンテナで作業中のもの（autopilot の worker など）が
-止まるので、**起動しなおしてよいかを人間に聞いてから**行う（autopilot のモニターで、走っている worker が無いかを見てもらう）。
+止めて起動するだけにせず、**コンテナを作り直す**。乗っ取られていても気づかないことがあるので、鍵を替える日に、
+コンテナの中に仕込まれたものも一緒に消す（`docs/autopilot/compromise.md` の「定期の作り直し」）。新しい `GH_TOKEN` もここで渡る。
+
+- コンテナの中のもの（`/root`。Claude のログイン・会話の記録・tmux など）は消える。共有の checkout（`/app`）・memory・
+  named volume（`node_modules` など）は残る。
+- コンテナで作業中のもの（autopilot の worker・人間やセッションの作業）も止まる。**作り直してよいかを人間に聞いてから**行う
+  （autopilot のモニターで走っている worker が無いか、`/app` の外に残したいものが無いかを見てもらう）。
 
 ```bash
-bin/devc stop                     # ホスト用の clone で
-bin/devc up                       # 新しい GH_TOKEN を渡して起動する
+bin/devc down                     # ホスト用の clone で。コンテナを消す
+bin/devc up                       # 作り直し、新しい GH_TOKEN を渡して起動する
 ```
+
+- 起動したら、【人間】が `bin/devc enter` で入り、`claude` でログインしなおす（autopilot の worker もこのログインを使うので、daemon より先に行う）。
 
 - 既定（ホスト用の clone と同じ親ディレクトリの `smalruby3-editor`）でない workspace は、`--workspace <共有の checkout>` を付ける。
 
 - `bin/devc up` が止まったら（共有の checkout が origin/develop と違う・外への規則が効いていないなど）、出た理由を人間に見せて止まる。
 
-autopilot の daemon も起動しなおす（コンテナを止めると daemon も止まる）。【AI】がホスト用の clone から
+そのあと、autopilot の daemon を起動する（コンテナを消すと daemon も止まる）。【AI】がホスト用の clone から
 `bin/devc exec` でコンテナの中に流す（新しい `GH_TOKEN` を名前だけで渡す。daemon は herdr で切り離して動くので、
 コマンドが終わっても残る）:
 
@@ -183,6 +190,18 @@ bin/gh-admin --whoami       # expires の行に期限が出る（値は出ない
   「トークンは 3 経路」と `.claude/rules/github-app-bot.md`。Variables・Secrets・Environments の読み書きだけ）。
 - admin の PAT を持っていない人は、この手順を飛ばす。
 
+### 毎日の見張りが動いているかを見る【AI】
+
+Bot は見張りの workflow を止められるので、人間の側から確かめる。
+
+```bash
+gh workflow view autopilot-watch.yml --repo smalruby/smalruby3-editor | head -3
+gh run list --repo smalruby/smalruby3-editor --workflow autopilot-watch.yml --branch develop --limit 5
+node scripts/autopilot-watch/autopilot-watch.mjs     # いまの様子（読むだけ）
+```
+
+- 最後に成功した回が 3 日より前・止められている・何か見つかったときは、人間に見せて止まる（`docs/autopilot/compromise.md` の「知らせが来たら」）。
+
 ## 9. 見張りの Issue に結果を書く【AI】→ Issue を閉じる【人間】
 
 コメントは Bot ではなく人間の名義になる（ホストの `gh`）。値・指紋は書かない。文の例:
@@ -193,7 +212,7 @@ gh issue comment <Issue の番号> --repo smalruby/smalruby3-editor --body-file 
 
 - Bot の鍵: 新しい鍵に替え、古い鍵を消した。`rotated-at` は <今日の日付>（次の期限 <90 日後>）。
 - 読むだけの PAT: 作り直し、古いものを消した（期限 <4 で見た日>）。
-- コンテナを起動しなおし、`bin/bot-token --whoami` と `bin/credential-expiry` で確かめた。
+- コンテナを作り直し、`bin/bot-token --whoami` と `bin/credential-expiry` で確かめた。
 - admin の PAT: 期限 <日付>（<問題なし / 作り直しを勧めた / 持っていない>）。
 EOF
 ```
