@@ -267,7 +267,7 @@ const CoreHandlers = {
     /**
      * Go on counting the calls of the statement outside after a line in its `(...)`. The lines in an `if` or a
      * loop there count theirs from 1, so the calls before and after the `(...)` got the same number, and the
-     * later one overwrote the value of the earlier one: `g(1) + (if @a > 1 ... end; g(3))` (issue #5278).
+     * later one overwrote the value of the earlier one: `g(1) + (if x > 1 ... end; g(3))` (issue #5278).
      * @param {object} before - The numbers given before the line (`methodCallIndices`).
      */
     _keepMethodCallIndices(before) {
