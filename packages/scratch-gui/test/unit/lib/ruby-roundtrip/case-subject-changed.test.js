@@ -321,7 +321,7 @@ describe('Ruby Roundtrip: the blocks of the subject of case changed (issue #5133
             await expectRoundTrip(converter, target, code);
         });
 
-        // Both parameters are `_1` in the blocks: the block does not tell which loop it is of
+        // Both parameters are `_1` in the blocks: their markers tell which loop they are of (issue #5164)
         test.each(['i', 'j', 'i*j'])('%s, a block parameter in two loops', async (subject) => {
             const code = dedent`
                 3.times do |i|

@@ -17,6 +17,8 @@ const {
     executeNumberMethodWithBlock,
 } = require('./block-method-executors');
 
+const { getBlockParam } = require('./block-params');
+
 const blockIconURI = require('./ruby-logo-icon-uri');
 
 const setupTranslations = () => {
@@ -111,12 +113,7 @@ class SmalrubyRubyBlocks {
     // --- Block parameter ---
 
     blockParam(args, util) {
-        const param = args.PARAM || '_1';
-        const params = util.thread._smalrubyBlockParams;
-        if (params && params[param] !== undefined) {
-            return params[param];
-        }
-        return '';
+        return getBlockParam(args, util);
     }
 
     // --- Method execution blocks (per class) ---

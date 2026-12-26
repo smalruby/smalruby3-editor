@@ -142,7 +142,7 @@ export default function (Generator) {
      * @returns {?string} The subject, or null when the `when`s do not have the same one: it is not a `case`.
      */
     const subjectOfCase = function (whens, caseInfo) {
-        const names = namesInCaseSubject(Generator, whens[0].block);
+        const names = namesInCaseSubject(Generator);
         const [{ subject }] = whens;
         if (whens.some((when) => !isSameExpression(when.subject, subject, names))) return null;
         return !subject || isSameExpression(subject, caseInfo.subject, names) ? caseInfo.subject : subject;

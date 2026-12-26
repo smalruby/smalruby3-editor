@@ -45,6 +45,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
   - `stringMethod`, `arrayMethod`, `hashMethod` — メソッド実行ディスパッチ
   - `arrayMethodWithBlock`, `hashMethodWithBlock` — ブロック付きメソッド
   - `blockParam` — ブロック内の引数取得 (`_1`, `_2` ...)
+- `packages/scratch-vm/src/extensions/smalruby_ruby/block-params.js` — ブロック内の引数の値を、くり返しごとに持つ・読む
 - `packages/scratch-vm/src/extensions/smalruby_ruby/translations.json` — i18n
 - メソッド実装は別ファイルに分割（要追加調査: string-methods.js, array-methods.js, hash-methods.js 等）
 
@@ -81,6 +82,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 - `setListToReturnValue` のフィールド `LIST_NAME` は、リストの id ではなく名前を持つ（甲子園の「リストに保存する」と同じ）。コードタブでリストの名前を変えても、ブロックの名前は変わらない
 - Ruby の真偽値判定（`nil`, `false`, 空文字を「偽」、それ以外を「真」）を `returnValueTruthy` で再現
 - ブロック内引数 (`_1`, `_2`) は Ruby 2.7+ の Numbered Block Parameters を意識
+- 二重のくり返しでは、どちらの引数も `_1` になる。引数の値はくり返しごとに持ち、どのくり返しの引数かは注釈の名前で見分ける（決まりは [`bridging-patterns.md`](../ruby-editor/bridging-patterns.md) の P13）
 
 ## 設定・データ永続化
 
@@ -88,7 +90,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 ## テスト
 
-- VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js` ほか
+- VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js`・`extension_smalruby_ruby_nested_block_params.js` ほか
 
 ## 関連ドキュメント
 
