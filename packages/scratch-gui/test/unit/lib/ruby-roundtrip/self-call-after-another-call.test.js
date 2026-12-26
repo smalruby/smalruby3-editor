@@ -38,6 +38,11 @@ describe('Ruby Roundtrip: a call of the method itself after another call in the 
         ['the value of the last line', ['g(n) + f(n - 1)']],
         ['an assignment', ['@x = g(n) + f(n - 1)', 'return @x']],
         ['the condition of an if', ['if g(n) > f(n - 1)', '  return n', 'end', 'return 1']],
+        [
+            'the condition of an elsif',
+            ['if n > 9', '  return 1', 'elsif g(n) > f(n - 1)', '  return n', 'end', 'return 2'],
+            10,
+        ],
         ['the condition of a while', ['while g(n) < f(n - 1)', '  move(1)', 'end', 'return n']],
         ['the subject of a case', ['case g(n)', 'when f(n - 1)', '  move(1)', 'end', 'return n'], 9],
         ['parentheses', ['return g(n) + (f(n - 1) + 1)']],
@@ -52,6 +57,20 @@ describe('Ruby Roundtrip: a call of the method itself after another call in the 
         expect(converter.errors).toHaveLength(1);
         expect(converter.errors[0].row).toBe(row);
         expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
+    });
+
+    test('super before the call of the method itself is an error, and after it is not', async () => {
+        const withSuper = (line) =>
+            [
+                ...['module M', '  def f(n)', '    return n * 10', '  end', 'end', ''],
+                ...['class Sprite1', '  include M', '', '  def f(n)', '    if n < 1', '      return 0', '    end'],
+                ...[`    return ${line}`, '  end', 'end'],
+            ].join('\n');
+        expect(await converter.targetCodeToBlocks(target, withSuper('super(n) + f(n - 1)'))).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].row).toBe(13);
+        expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
+        expect(await converter.targetCodeToBlocks(target, withSuper('f(n - 1) + super(n)'))).toBe(true);
     });
 
     test.each([
