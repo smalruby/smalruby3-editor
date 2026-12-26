@@ -217,6 +217,15 @@ decompose / release-check が sub-issue を作る）ので、**worker が終わ�
 `autopilot-after` 待ちの Issue が動き出したり、`autopilot-base` 指定の Issue が既定 base で
 作業を始めたりしないため。
 
+**宣言の topic が先に消えていたとき**: 着手（PR のコンフリクトの解消を含む）のたびに、`autopilot-base: topic/...` の
+ブランチがリモートにあるかを確かめる。無ければ develop 宛てに読みかえ、本文の `autopilot-base:` の行を Bot が消す
+（`resolveDispatchBase`・`dropBaseDirective`）。follow-up は EPIC の孫なので EPIC の topic → develop のマージを止めず、
+着手の前に topic が消えることがあるため。有無を確かめられなかったとき（404 でない失敗）は宣言のまま進む。
+develop 宛てになった Issue は EPIC の流れから外れ、マージは人間が行う。Kind=Task の Issue は本文を書きかえない
+（最後に書いた人が Bot になると動かせなくなる）。信用しない人が最後に書いた本文も書きかえない
+（Bot が最後の書き手になると、書き手の確かめが次から通ってしまう）。「ベースブランチ」の節で宣言した本文は、節を残して
+`autopilot-base: develop` を頭に足す。
+
 ### 🧭 tracking ラベル（分解済み親のトラッカー化）
 
 sub-issue に分解済みの親（Kind=EPIC）には daemon が **`🧭 tracking` ラベル**を付与する。
