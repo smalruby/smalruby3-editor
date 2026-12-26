@@ -62,6 +62,14 @@ import {
 } from './submission-lib';
 import { ttlWithinClassroom } from './retention-lib';
 import {
+  BROADCAST_PARTITION,
+  broadcastMarkTtl,
+  broadcastReadPartition,
+  isBroadcastActive,
+  toTeacherBroadcast,
+  type TeacherBroadcast,
+} from './broadcast-lib';
+import {
   classAssignmentStatus,
   isValidClassSeatId,
   latestPresenceBySeat,
@@ -8274,18 +8282,53 @@ async function handleReportSharedAssignment(
 // This API is deliberately read-only for teachers (list + mark-read): the
 // single writer stays on the admin side, so notices cannot be forged from
 // the editor.
+// 全員へのお知らせ（issue #5143）は同じ表の別のパーティションに置く（形は broadcast-lib.ts）。
+
+/** ClassroomNotifications の 1 つのパーティションを、新しい順に全部読む。 */
+const queryNotificationPartition = (partition: string): Promise<Record<string, unknown>[]> =>
+  paginateAll(startKey => new QueryCommand({
+    TableName: NOTIFICATIONS_TABLE,
+    KeyConditionExpression: 'teacherSub = :sub',
+    ExpressionAttributeValues: { ':sub': partition },
+    ScanIndexForward: false,
+    ...(startKey ? { ExclusiveStartKey: startKey } : {}),
+  }));
+
+/** いま出している全員へのお知らせの本体（新しい順）。 */
+async function loadActiveBroadcasts(): Promise<Record<string, unknown>[]> {
+  const now = Date.now();
+  return (await queryNotificationPartition(BROADCAST_PARTITION)).filter(item => isBroadcastActive(item, now));
+}
+
+async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroadcast[]> {
+  try {
+    const [items, marks] = await Promise.all([
+      loadActiveBroadcasts(),
+      queryNotificationPartition(broadcastReadPartition(identity.sub)),
+    ]);
+    const markById = new Map(marks.map(mark => [mark.notificationId, mark]));
+    return items.map(item => toTeacherBroadcast(item, markById.get(item.notificationId)));
+  } catch (err) {
+    // 足した読み取りの失敗で、これまでの受信箱まで読めなくしない（fail-open）。
+    console.error('Failed to load broadcasts:', err);
+    return [];
+  }
+}
 
 async function handleListNotifications(
   identity: TeacherIdentity,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const result = await docClient.send(new QueryCommand({
-    TableName: NOTIFICATIONS_TABLE,
-    KeyConditionExpression: 'teacherSub = :sub',
-    ExpressionAttributeValues: { ':sub': identity.sub },
-    // notificationId starts with the ISO createdAt → newest first.
-    ScanIndexForward: false,
-    Limit: NOTIFICATION_LIST_LIMIT,
-  }));
+  const [result, broadcasts] = await Promise.all([
+    docClient.send(new QueryCommand({
+      TableName: NOTIFICATIONS_TABLE,
+      KeyConditionExpression: 'teacherSub = :sub',
+      ExpressionAttributeValues: { ':sub': identity.sub },
+      // notificationId starts with the ISO createdAt → newest first.
+      ScanIndexForward: false,
+      Limit: NOTIFICATION_LIST_LIMIT,
+    })),
+    listBroadcastsFor(identity),
+  ]);
   const notifications = (result.Items || []).map(item => ({
     notificationId: item.notificationId,
     type: item.type || 'admin_message',
@@ -8295,8 +8338,9 @@ async function handleListNotifications(
     readAt: item.readAt || null,
     createdAt: item.createdAt,
   }));
+  // unreadCount は受信箱だけの数。broadcasts を知らない古い画面のバッジを変えないため。
   const unreadCount = notifications.filter(n => !n.readAt).length;
-  return { statusCode: 200, body: JSON.stringify({ notifications, unreadCount }) };
+  return { statusCode: 200, body: JSON.stringify({ notifications, unreadCount, broadcasts }) };
 }
 
 async function handleMarkNotificationsRead(
@@ -8357,6 +8401,49 @@ async function handleMarkNotificationsRead(
     }
   }
   return { statusCode: 200, body: JSON.stringify({ updated }) };
+}
+
+/**
+ * POST /notifications/broadcasts/mark — 全員へのお知らせに、自分の「読んだ」「閉じた」の印を付ける。
+ * 印を付けられるのは、いま出しているお知らせだけ。ほかの id は黙って飛ばす（既読の API と同じ）。
+ */
+async function handleMarkBroadcasts(
+  identity: TeacherIdentity,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { notificationIds } = body;
+  if (
+    !Array.isArray(notificationIds) ||
+    notificationIds.length === 0 ||
+    notificationIds.length > NOTIFICATION_LIST_LIMIT ||
+    !notificationIds.every(id => typeof id === 'string' && id.length <= 200)
+  ) {
+    throw new ValidationError(
+      `notificationIds must be a non-empty array of at most ${NOTIFICATION_LIST_LIMIT} strings`,
+    );
+  }
+  // 印は付けるだけで外せない。false を黙って無視すると外れたように見えるので 400 にする。
+  const flags = [body.read, body.dismissed].filter(flag => flag !== undefined);
+  if (flags.length === 0 || flags.some(flag => flag !== true)) {
+    throw new ValidationError('read or dismissed must be true');
+  }
+  const marks = [
+    ...(body.read ? ['readAt = if_not_exists(readAt, :now)'] : []),
+    ...(body.dismissed ? ['dismissedAt = if_not_exists(dismissedAt, :now)'] : []),
+  ];
+
+  const ids = new Set(notificationIds);
+  const targets = (await loadActiveBroadcasts()).filter(item => ids.has(item.notificationId));
+  const now = new Date().toISOString();
+  await Promise.all(targets.map(item => docClient.send(new UpdateCommand({
+    TableName: NOTIFICATIONS_TABLE,
+    // キーは自分の印のパーティションに固定。お知らせの本体にも、ほかの先生の印にも届かない。
+    Key: { teacherSub: broadcastReadPartition(identity.sub), notificationId: item.notificationId },
+    UpdateExpression: `SET ${marks.join(', ')}, #ttl = :ttl`,
+    ExpressionAttributeNames: { '#ttl': 'ttl' },
+    ExpressionAttributeValues: { ':now': now, ':ttl': broadcastMarkTtl(item) },
+  }))));
+  return { statusCode: 200, body: JSON.stringify({ updated: targets.length }) };
 }
 
 // --- Main handler ---
@@ -8432,6 +8519,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
       result = await handleMarkNotificationsRead(identity, body);
+
+    } else if (method === 'POST' && path === '/notifications/broadcasts/mark') {
+      const token = extractBearerToken(event.headers?.authorization);
+      const identity = await verifyTeacherIdToken(token);
+      result = await handleMarkBroadcasts(identity, body);
 
     // --- みんなの課題 (shared assignment library) routes (own root path) ---
     } else if (method === 'POST' && path === '/shared-assignments') {
