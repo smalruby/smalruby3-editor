@@ -124,6 +124,26 @@ const SmalrubyRubyConverter = {
         ['reverse', 'upcase', 'downcase', 'lines'].forEach((m) => registerStringMethod(m, 0));
         // 1-arg string methods
         registerStringMethod('delete', 1);
+        registerStringMethod('split', 1);
+        // `[n]` of what `split` gives (`"10:3".split(":")[0]`) is the n-th item, not the n-th letter
+        // (issue #4461): the method block `[]` of an array, whose receiver is the return value of `split`.
+        converter.registerOnSend(['block'], '[]', 1, (params) => {
+            const { receiver, args } = params;
+            if (!converter._isBlock(receiver) || receiver.opcode !== 'smalrubyRuby_returnValue') return null;
+            const sources = converter._context.returnValueSources || {};
+            const source = converter._context.blocks[sources[receiver.id]];
+            if (!source || source.opcode !== 'smalrubyRuby_stringMethod') return null;
+            if (!source.fields.METHOD || source.fields.METHOD.value !== 'split') return null;
+            if (!converter._isNumberOrBlock(args[0])) return null;
+            return createMethodBlock(
+                'smalrubyRuby_arrayMethod',
+                '[]',
+                receiver,
+                args,
+                arrayMethodArgs,
+                arrayMethodMenuItems,
+            );
+        });
         // String#* — only for string literal receivers to avoid conflict with numeric *
         converter.registerOnSend(['string'], '*', 1, (params) => {
             const { receiver, args } = params;

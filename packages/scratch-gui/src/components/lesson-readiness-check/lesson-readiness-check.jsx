@@ -5,7 +5,7 @@
 // 選んだもの・進んだ数は Redux（reducers/lesson-mode.js の readinessChoice / readinessAnswered）に持つ。
 // document.body への portal で出す（クリックは止めない。パネルの外の画面はふつうに使える）。
 import PropTypes from 'prop-types';
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
 import { HINT_TARGETS, findHintTargetRect, hintViewport } from '../../lib/lessons/hint-targets';
@@ -33,12 +33,33 @@ const messages = defineMessages({
     },
 });
 
+// 「次の問いへ」をパネルの上の端に寄せるときに空けるすき間（px）
+const REVEAL_MARGIN = 8;
+
 // パネルを出す場所: コードエリアの上のほう（真ん中）。スマホではサイドレールの右に収める。どちらも無ければ CSS の既定
 const measurePlace = () =>
     readinessCheckPlace({
         codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
         viewport: hintViewport(document, window),
     });
+
+/**
+ * パネルの中をスクロールして、「次の問いへ」と、その下の解説が見えるようにする（ブロックの絵が高い問いでは、
+ * 授業のパソコンの 1300×600 でパネルの下に隠れ、生徒が次に何をすればよいか分からずに止まるため）。
+ * 解説まで入りきらないときは、「次の問いへ」が見えることを優先する。全部見えているときは動かさない。
+ * @param {HTMLElement} panel - 問いのパネル（自分でスクロールする）。
+ * @param {HTMLElement} next - 「次の問いへ」のボタン。
+ */
+const revealNext = (panel, next) => {
+    const end = panel.scrollHeight - panel.clientHeight;
+    const nextTop = next.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+    const top = Math.min(end, Math.max(nextTop - REVEAL_MARGIN, 0));
+    if (top <= panel.scrollTop) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // jsdom には scrollTo が無い
+    if (panel.scrollTo) panel.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+    else panel.scrollTop = top;
+};
 
 const LessonReadinessCheck = ({
     blocksXmls = [],
@@ -54,12 +75,26 @@ const LessonReadinessCheck = ({
     const intl = useIntl();
     const place = useMeasuredPlace(measurePlace);
 
+    const panelRef = useRef(null);
+    const nextRef = useRef(null);
+    // 次の問いは初めから見せる
+    useLayoutEffect(() => {
+        if (panelRef.current) panelRef.current.scrollTop = 0;
+    }, [index]);
+    // 答えたら「次の問いへ」を見せる。答えたあとにブロックの絵が描かれた・画面の大きさが変わったときも見せなおす
+    const answered = choice !== null;
+    const drawnCount = scratchBlocks ? blocksXmls.length : 0;
+    useEffect(() => {
+        if (answered && panelRef.current && nextRef.current) revealNext(panelRef.current, nextRef.current);
+    }, [answered, drawnCount, index, place]);
+
     if (typeof document === 'undefined' || index >= questions.length) return null;
     const question = questions[index];
     const last = index === questions.length - 1;
     const title = intl.formatMessage(messages.title, { number: index + 1, count: questions.length });
     return createPortal(
         <div
+            ref={panelRef}
             className={styles.panel}
             data-testid="lesson-readiness-check"
             data-index={index}
@@ -95,8 +130,9 @@ const LessonReadinessCheck = ({
                 selected={choice}
                 onChoose={onChoose}
                 action={
-                    choice === null ? null : (
+                    answered ? (
                         <button
+                            ref={nextRef}
                             type="button"
                             className={styles.next}
                             onClick={onNext}
@@ -105,7 +141,7 @@ const LessonReadinessCheck = ({
                         >
                             {intl.formatMessage(last ? messages.finish : messages.next)}
                         </button>
-                    )
+                    ) : null
                 }
             />
         </div>,
