@@ -5,7 +5,7 @@
 
 ## 概要
 
-スマートフォン（横向き）と iPad（portrait/landscape）でも Smalruby を快適に使えるようにする一連の対応。viewport ベースで自動的にモードを切り替え、URL パラメータでのオプトインは設けない。
+スマートフォン（横向き）と iPad（横向き。縦でも使える）で Smalruby を快適に使えるようにする一連の対応。viewport ベースで自動的にモードを切り替え、URL パラメータでのオプトインは設けない。
 
 - **MobileGui**: スマホ横向き専用に再構成された UI（左サイドレール・下部タブ・ドロワー型のブロックパレット）
 - **narrow-desktop**: 744〜1023px の desktop GUI に当たる CSS 調整（iPad mini, iPad portrait, 縦が低い iPad landscape）

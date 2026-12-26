@@ -345,7 +345,7 @@ ui-ux.md §4 「設計原則」に違反していないかをチェック:
 - [ ] **MobileGui への切替が 844×390 で発火する**: `mobile-side-rail` が出るか
 - [ ] **MobileGui 切替が 768×1024 (iPad portrait) で発火しない**: `mobile-side-rail` が DOM に存在しない
 - [ ] **iPad landscape で横スクロールが出ない**: `document.documentElement.scrollWidth <= window.innerWidth`
-- [ ] **iPad portrait で操作が続けられる**: 切替・レイアウトの CSS を変えたときだけ見る。見た目の崩れ (ボタンの端が切れる など) は NG にしない
+- [ ] **iPad portrait で操作が続けられる**: 切替・レイアウトの CSS を変えたときだけ見る。目安は、タブ・緑の旗・スプライトの一覧・ツールバーの `⋯` が、画面の外に出たり隠れたりして押せなくなっていないこと。見た目の崩れ (ボタンの端が切れる など) は NG にしない
 - [ ] **iPad landscape で menu-bar が圧縮される**: `getComputedStyle(menuBar).height` が 40px 程度
 - [ ] **縦持ち時にオーバーレイが出る**: 390×844 で `mobile-orientation-gate` が visible
 - [ ] **ドロワーの主要メニューが揃っている**: `mobile-drawer-new` `-save` `-classroom` `-mesh` の visibility
