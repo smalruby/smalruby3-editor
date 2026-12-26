@@ -2,12 +2,18 @@
 @import '../../css/smalruby-tokens.css';
 
 /*
-    レッスン表のいちばん下の「お知らせ」（#3386）。同意したモックアップ（いちばん下の領域＝小さなカードを並べる）の値:
-    白い箱（角丸 10px・細い枠）の中に「お知らせ」の札と、幅 180px を目安に折り返す小さなカード。カードの地と字の色は
+    レッスン表のいちばん下の「お知らせ」（#3386）。同意したモックアップ（#3386・#5150）の値:
+    白い箱（角丸 10px・細い枠）の中に「お知らせ」の見出しと、幅 210px を目安に折り返す小さなカード。カードの地と字の色は
     「関連する教材」（components/lesson-materials）と同じ薄い青にそろえ、教材の紹介だと分かるようにする。
 */
 $announcement-ink: hsla(206, 54%, 40%, 1); /* #2F6F9F（lesson-materials の $materials-ink） */
 $announcement-bg: hsla(205, 56%, 93%, 1); /* #E5F0F8（lesson-materials の $materials-bg） */
+
+/* 「新しい」の印。モックアップで同意した緑（白い文字に 5.3:1）。色だけでなく「新しい」の文字で伝える */
+$announcement-new: #0b7a5a;
+/* 札の枠と文字（白い地に 8:1） */
+$announcement-tag-border: #8a90a5;
+$announcement-tag-ink: #4a5066;
 
 .announcements {
     margin: 1.5rem 0 0.5rem;
@@ -27,70 +33,117 @@ $announcement-bg: hsla(205, 56%, 93%, 1); /* #E5F0F8（lesson-materials の $mat
 
 .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(11.25rem, 100%), 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(13.125rem, 100%), 1fr));
+    gap: 0.625rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.card {
+.item {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
     min-width: 0;
-    padding: 0.5rem 0.625rem;
-    border-radius: 0.5rem;
-    background-color: $announcement-bg;
-    font-size: 0.78rem;
-    line-height: 1.4;
 }
 
-/* 書影・サイトのスクリーンショット・ロゴ。縦横の比はそのまま、小さな枠に収める */
-.image {
+/* カード全体が 1 つのリンク・ボタン */
+.card {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: 0.625rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.625rem;
+    border: none;
+    border-radius: 0.5rem;
+    background-color: $announcement-bg;
+    color: $color-text;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.card:hover,
+.card:focus-visible {
+    outline: 2px solid $announcement-ink;
+}
+
+.card:focus-visible {
+    outline-offset: 2px;
+}
+
+.picture {
+    display: flex;
     flex-shrink: 0;
-    width: 3rem;
-    height: 3rem;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 4.125rem;
+    overflow: hidden;
     border-radius: 0.25rem;
     background-color: $ui-white;
+}
+
+/* 書影・写真・イラスト。縦横の比はそのまま、小さな枠に収める */
+.image {
+    width: 100%;
+    height: 100%;
     object-fit: contain;
 }
 
 .icon {
-    flex-shrink: 0;
-    font-size: 1.25rem;
-    line-height: 1.2;
+    font-size: 1.75rem;
+    line-height: 1;
 }
 
 .text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 0.125rem;
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.title {
-    color: $announcement-ink;
-    font-size: 0.8125rem;
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.375rem;
+}
+
+.tag {
+    padding: 0 0.375rem;
+    border: 1px solid $announcement-tag-border;
+    border-radius: 0.25rem;
+    background-color: $ui-white;
+    color: $announcement-tag-ink;
+    font-size: 0.75rem;
     font-weight: bold;
 }
 
-a.title {
+.tag-new {
+    border-color: $announcement-new;
+    background-color: $announcement-new;
+    color: $ui-white;
+}
+
+.title {
+    color: $announcement-ink;
+    font-weight: bold;
+    line-height: 1.4;
     text-decoration: underline;
 }
 
-a.title:focus-visible {
-    outline: 2px solid $announcement-ink;
-    outline-offset: 2px;
-    border-radius: 2px;
-}
-
-.note {
-    color: $text-primary;
-}
-
+/* だれのものか（紹介するものの会社） */
 .from {
-    color: $color-text-muted;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
+}
+
+/* 押すと何が開くか。薄い青の地に 4.5:1 以上になる濃さにする */
+.opens {
+    color: $color-text;
+    font-size: 0.75rem;
 }
