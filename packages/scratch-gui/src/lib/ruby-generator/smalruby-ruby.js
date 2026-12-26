@@ -123,66 +123,88 @@ export default function (Generator) {
     Generator.smalrubyRuby_arrayMethod = generateMethodCall;
     Generator.smalrubyRuby_hashMethod = generateMethodCall;
 
-    // --- Helper: resolve block parameter names from comment ---
-    const resolveBlockParams = function (block, branch) {
-        let paramStr = '';
-        let resolvedBranch = branch;
-        const params = [];
-        Generator.getRubyMarkers(block).forEach((marker) => {
-            const match = marker.match(/^@ruby:block_param:(\d+):(\S+)$/);
-            if (match) {
-                const [, idx, name] = match;
-                resolvedBranch = resolvedBranch.replace(new RegExp(`_bp_${idx}_`, 'g'), name);
-                params.push(name);
+    // --- Helpers: the names of block parameters, from the comment of the loop ---
+    /**
+     * @param {object} loop - A block of a method with a block (`times`, `each`).
+     * @returns {Map<string, string>} The names of its parameters by their numbers, in order.
+     */
+    const blockParamNames = function (loop) {
+        return new Map(
+            Generator.getRubyMarkers(loop)
+                .map((marker) => marker.match(/^@ruby:block_param:(\d+):(\S+)$/))
+                .filter(Boolean)
+                .map(([, idx, name]) => [idx, name]),
+        );
+    };
+
+    /**
+     * The name of the parameter that a value block is of. The parameters of a loop in a loop have the same
+     * number, so it is of the nearest loop whose parameter has the name in the marker of the block
+     * (issue #5164), or else of the nearest loop that has a parameter with the number (moved there on the blocks
+     * screen, or without a marker). The VM reads its value in the same way (block-params.js).
+     * @param {object} block - A smalrubyRuby_blockParam block.
+     * @param {string} idx - Its number.
+     * @returns {?string} The name, or null when it is in no such loop.
+     */
+    const nameOfBlockParam = function (block, idx) {
+        const lvar = Generator.getRubyMarkers(block)
+            .map((marker) => marker.match(/^@ruby:lvar:([^:,]+)/))
+            .find(Boolean);
+        let nearest = null;
+        let child = block;
+        while (child && child.parent) {
+            const parent = Generator.getBlock(child.parent);
+            const substack = parent && parent.inputs && parent.inputs.SUBSTACK;
+            // The receiver of a loop (`i.times do |j|`) is outside of it
+            if (substack && substack.block === child.id) {
+                const name = blockParamNames(parent).get(idx);
+                if (name && lvar && name === lvar[1]) return name;
+                nearest = nearest || name || null;
             }
-        });
-        if (params.length > 0) {
-            paramStr = ` |${params.join(', ')}|`;
+            child = parent;
         }
-        return { paramStr, branch: resolvedBranch };
+        return nearest;
     };
 
     // The body is the SUBSTACK, so `end` closes it here. The next block is the statement after the
     // loop: `isStatement` (for hat blocks, whose next block is the body) would put it inside (#1628).
-    const blockMethodCode = function (call, resolved) {
-        return `${call} do${resolved.paramStr}\n${resolved.branch}end\n`;
+    const blockMethodCode = function (block, call) {
+        const names = [...blockParamNames(block).values()];
+        const params = names.length > 0 ? ` |${names.join(', ')}|` : '';
+        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
+        return `${call} do${params}\n${branch}end\n`;
     };
 
     // --- Array method with block (CONDITIONAL, C-shape) ---
     Generator.smalrubyRuby_arrayMethodWithBlock = function (block) {
         const receiver = Generator.valueToCode(block, 'RECEIVER', Generator.ORDER_RECEIVER) || Generator.quote_('');
         const method = Generator.getFieldValue(block, 'METHOD') || 'each';
-        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
-        const resolved = resolveBlockParams(block, branch);
 
-        return blockMethodCode(`${receiver}.${method}`, resolved);
+        return blockMethodCode(block, `${receiver}.${method}`);
     };
 
     // --- Hash method with block (CONDITIONAL, C-shape) ---
     Generator.smalrubyRuby_hashMethodWithBlock = function (block) {
         const receiver = Generator.valueToCode(block, 'RECEIVER', Generator.ORDER_RECEIVER) || Generator.quote_('');
         const method = Generator.getFieldValue(block, 'METHOD') || 'each';
-        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
-        const resolved = resolveBlockParams(block, branch);
 
-        return blockMethodCode(`${receiver}.${method}`, resolved);
+        return blockMethodCode(block, `${receiver}.${method}`);
     };
 
     // --- Number method with block (CONDITIONAL, C-shape) ---
     Generator.smalrubyRuby_numberMethodWithBlock = function (block) {
         const receiver = Generator.valueToCode(block, 'RECEIVER', Generator.ORDER_RECEIVER) || '0';
         const method = Generator.getFieldValue(block, 'METHOD') || 'times';
-        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
-        const resolved = resolveBlockParams(block, branch);
 
-        return blockMethodCode(`${receiver}.${method}`, resolved);
+        return blockMethodCode(block, `${receiver}.${method}`);
     };
 
     // --- Block parameter (REPORTER) ---
     Generator.smalrubyRuby_blockParam = function (block) {
         const param = Generator.getFieldValue(block, 'PARAM') || '_1';
         const idx = param.replace('_', '');
-        return [`_bp_${idx}_`, Generator.ORDER_ATOMIC];
+        // In no loop that has it (put there on the blocks screen), it has no name
+        return [nameOfBlockParam(block, idx) || `_bp_${idx}_`, Generator.ORDER_ATOMIC];
     };
 
     // --- Return value (REPORTER) ---

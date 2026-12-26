@@ -73,7 +73,7 @@ describe('isSameExpression', () => {
     });
 
     test('a name written in another way', () => {
-        expect(isSameExpression('_bp_1_ + @x', 'i + self.x', { i: '_bp_1_', '@x': 'x' })).toBe(true);
-        expect(isSameExpression('_bp_1_', 'j', { i: '_bp_1_' })).toBe(false);
+        expect(isSameExpression('i + @x', 'i + self.x', { '@x': 'x' })).toBe(true);
+        expect(isSameExpression('@y', 'x', { '@x': 'x' })).toBe(false);
     });
 });

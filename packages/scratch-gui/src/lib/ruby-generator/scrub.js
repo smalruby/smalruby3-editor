@@ -308,26 +308,12 @@ export const caseSubjectCallCode = (Generator, block) => {
 
 /**
  * The names that the generator writes in another way than the text of the subject of a `case` has them:
- * the instance variables of `attr_accessor`, and the block parameters, that get their names later.
+ * the instance variables of `attr_accessor`.
  * @param {object} Generator - The RubyGenerator.
- * @param {object} block - The if block of the `case`.
  * @returns {object} The names, for `isSameExpression`.
  */
-export const namesInCaseSubject = (Generator, block) => {
-    const names = {};
-    (Generator._attrAccessorNames || []).forEach((name) => {
-        names[`@${name}`] = name;
-    });
-    for (let b = block; b; b = b.parent ? Generator.getBlock(b.parent) : null) {
-        Generator.getRubyMarkers(b).forEach((marker) => {
-            const match = marker.match(/^@ruby:block_param:(\d+):(\S+)$/);
-            // The first parameters of two loops, one in the other, are both `_bp_1_`: the block does not tell
-            // which loop it is of, so all the names are read as it. A name in both is the one of the nearest.
-            if (match && !Object.hasOwn(names, match[2])) names[match[2]] = `_bp_${match[1]}_`;
-        });
-    }
-    return names;
-};
+export const namesInCaseSubject = (Generator) =>
+    Object.fromEntries([...(Generator._attrAccessorNames || [])].map((name) => [`@${name}`, name]));
 
 /**
  * The comments of the blocks in the inputs of a block, without the comment of the block itself.

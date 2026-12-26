@@ -405,7 +405,7 @@ const isSameText = (a, b) => {
  * @param {string} a - The Ruby code of an expression.
  * @param {string} b - The other one.
  * @param {object} names - The names written in another way in one of them (`{ '@x': 'x' }`: the reader of
- *   `attr_accessor :x`; `{ i: '_bp_1_' }`: a block parameter).
+ *   `attr_accessor :x`).
  * @returns {boolean} True if they are.
  */
 export const isSameExpression = (a, b, names = {}) =>
