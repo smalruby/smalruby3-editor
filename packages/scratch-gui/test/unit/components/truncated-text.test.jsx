@@ -73,6 +73,13 @@ describe('TruncatedText', () => {
         expect(tooltip()).toBeNull();
     });
 
+    test('pressing the whole text leaves the focus on the cut text (the blur would hide it)', () => {
+        renderName();
+        tap(screen.getByTestId('name'));
+        // false: the default of the browser, which moves the focus, is prevented (jsdom does not move it)
+        expect(fireEvent.mouseDown(tooltip())).toBe(false);
+    });
+
     test('the mouse shows the same whole text while it is on the text, and a click keeps it', () => {
         renderName();
         const name = screen.getByTestId('name');

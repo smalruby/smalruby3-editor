@@ -23,6 +23,12 @@ const tooltipPosition = (anchor, size, viewport) => {
     return { left: Math.max(WINDOW_MARGIN, Math.min(anchor.left, maxLeft)), top };
 };
 
+/**
+ * Keeps the focus on the cut text when the whole text is pressed: the blur would hide it.
+ * @param {Event} e - The mousedown event (a tap sends it too).
+ */
+const keepFocus = (e) => e.preventDefault();
+
 const isCut = (element) => Boolean(element) && element.scrollWidth > element.clientWidth;
 
 /**
@@ -180,6 +186,7 @@ const TruncatedText = ({ as: Tag = 'span', children, className = null, ...rest }
                           data-testid="truncated-text-tooltip"
                           ref={tooltipRef}
                           style={position || { visibility: 'hidden' }}
+                          onMouseDown={keepFocus}
                       >
                           <span className={styles.text}>{children}</span>
                       </span>,
