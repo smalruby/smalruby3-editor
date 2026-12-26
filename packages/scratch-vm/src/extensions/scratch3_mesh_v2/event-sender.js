@@ -91,29 +91,17 @@ const EventSenderMixin = {
                     `(Protocol: ${this.useWebSocket ? 'WebSocket' : 'Polling'})`,
             );
 
-            if (this.useWebSocket) {
-                await this.client.mutate({
-                    mutation: FIRE_EVENTS,
-                    variables: {
-                        groupId: this.groupId,
-                        domain: this.domain,
-                        nodeId: this.meshId,
-                        events: events,
-                    },
-                });
-            } else {
-                const result = await this.client.mutate({
-                    mutation: RECORD_EVENTS,
-                    variables: {
-                        groupId: this.groupId,
-                        domain: this.domain,
-                        nodeId: this.meshId,
-                        events: events,
-                    },
-                });
-                if (this._isAnswerOfLeftGroup(connectionSeq)) return false;
-                this._correctPollStart(result.data?.recordEventsByNode?.nextSince);
-            }
+            const result = await this.client.mutate({
+                mutation: this.useWebSocket ? FIRE_EVENTS : RECORD_EVENTS,
+                variables: {
+                    groupId: this.groupId,
+                    domain: this.domain,
+                    nodeId: this.meshId,
+                    events: events,
+                },
+            });
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return false;
+            if (!this.useWebSocket) this._correctPollStart(result.data?.recordEventsByNode?.nextSince);
         } catch (error) {
             log.error(`Mesh V2: Failed to fire batch events: ${error}`);
             if (this._isAnswerOfLeftGroup(connectionSeq)) return false;

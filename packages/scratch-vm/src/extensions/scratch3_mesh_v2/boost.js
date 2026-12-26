@@ -89,7 +89,8 @@ const BoostMixin = {
 
     /** Forget what belongs to the group. */
     _forgetBoostGroup() {
-        // このグループで一度でもブーストに入ったか。入るまでは、受け取りの動きも前と変えない。
+        // このグループで一度でもブーストに入ったか。入るまでは、追いこしへの備え（変数・WebSocket の
+        // メッセージ）を働かせない。
         this._boostUsed = false;
         this._boostEndsAt = 0;
         this._boostSignal = null; // 自分が始めたブースト: { id, kind, nextAt, repeats }
@@ -305,8 +306,8 @@ const BoostMixin = {
 
     /**
      * ブースト中は前の返事を待たずに送り、ポーリングでは少し戻って読む（#5237）ので、古いものが
-     * あとに届くことがある。同じ名前のメッセージは
-     * まとめ送りでも最後のものだけを残すので、新しいもののあとに届いた古いものは流さない。
+     * あとに届くことがある。同じ名前のメッセージはまとめ送りでも最後のものだけを残すので、
+     * 新しいもののあとに届いた古いものは流さない。
      * 入り直した人は連番が 1 に戻るので、時刻と連番の両方が古いときだけ「古い」とする。
      * @param {object} event - A received event.
      * @returns {boolean} Whether a newer one of the same name has been received.

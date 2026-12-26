@@ -142,6 +142,44 @@ const notFound = () => Object.assign(new Error('GraphQL error: Group not found')
         });
     });
 
+    test(`${mode}: a message of the next group does not wait for a variable of the previous one`, async (t) => {
+        let sends = 0;
+        // The second variable fails long after the node has left.
+        const latency = (kind) =>
+            kind === 'data' && ++sends === 2 ? Object.assign(notFound(), { wait: 6000 }) : 100;
+        await inWorld({ useWebSocket, latency }, async (st, world) => {
+            const a = world.join('a');
+            const reasons = [];
+            a.setDisconnectCallback((reason) => reasons.push(reason));
+            a.sendData([{ key: 'x', value: '1' }]);
+            a.sendData([{ key: 'x', value: '2' }]);
+            await world.clock.advance(2000);
+            st.equal(sends, 2, 'the second one is on its way');
+            a.cleanupAndDisconnect('left');
+            world.enter(a);
+            a.fireEvent('new');
+            await world.clock.advance(1500);
+            st.equal(world.count(useWebSocket ? 'events' : 'record'), 1, 'the message is sent');
+            await world.clock.advance(6000);
+            st.same(reasons, ['left']);
+        })(t);
+    });
+
+    test(
+        `${mode}: a message sent to the previous group is not in the history of the next one`,
+        inWorld({ useWebSocket, latency: () => 3000 }, async (t, world) => {
+            const a = world.join('a');
+            a.fireEvent('old');
+            await world.clock.advance(1100);
+            t.equal(world.count(useWebSocket ? 'events' : 'record'), 1, 'it is on its way');
+            a.cleanup();
+            a.clearMessageHistory(); // as createGroup and joinGroup do
+            world.enter(a);
+            await world.clock.advance(4000);
+            t.same(a.getMessageHistory(), []);
+        }),
+    );
+
     test(
         `${mode}: a late answer does not hide a variable from the next group`,
         inWorld({ useWebSocket, latency: () => 400 }, async (t, world) => {
