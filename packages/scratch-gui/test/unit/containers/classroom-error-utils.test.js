@@ -491,7 +491,7 @@ describe('submit failures on the phone screen (#4630)', () => {
     });
 });
 
-describe('the sentences of the submit confirmation say 伝えて (#4630)', () => {
+describe('the sentences for students say 伝えて (#4630, #5246)', () => {
     // eslint-disable-next-line global-require
     const ja = require('../../../src/locales/ja.js').default;
     // eslint-disable-next-line global-require
@@ -509,6 +509,16 @@ describe('the sentences of the submit confirmation say 伝えて (#4630)', () =>
         expect(ja[id]).toContain('先生に伝えてください');
         expect(jaHira[id]).toContain('せんせいにつたえてください');
         expect(en[id]).toContain('tell your teacher');
+    });
+
+    // クラス管理の生徒の文は「先生に伝えて」にそろえる（課題の一覧の席が無いときのお知らせなど・#5246）
+    test('no classroom sentence says 先生に知らせて (#5246)', () => {
+        const offenders = (messages, pattern) =>
+            Object.keys(messages).filter((id) => id.startsWith('gui.classroom') && pattern.test(messages[id]));
+        expect(offenders(ja, /先生に知らせて/)).toEqual([]);
+        expect(offenders(jaHira, /せんせいに\s*しらせて/)).toEqual([]);
+        expect(ja['gui.classroom.classAssignments.noSeat']).toContain('先生に伝えてください');
+        expect(jaHira['gui.classroom.classAssignments.noSeat']).toContain('せんせいに つたえてください');
     });
 
     test('the phone sentences name the menu of the phone screen', () => {
