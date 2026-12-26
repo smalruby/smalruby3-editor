@@ -185,10 +185,11 @@ AnnouncementCard.propTypes = {
  * 「お知らせ」の領域。いま出すお知らせが無ければ何も出さない。
  * @param {object} props - props。
  * @param {Array<object>} props.announcements - お知らせ（lib/lessons/announcements.js の `defineAnnouncement`）。
+ * @param {?object} props.closeMessageRef - メッセージの窓を開いているあいだ、窓を閉じる関数を入れる ref（#5183）。
  * @param {boolean} props.inClass - 生徒としてクラスに参加中か（出す相手を絞るため）。
  * @returns {?React.ReactElement} 領域。
  */
-const LessonsLibraryAnnouncements = ({ announcements, inClass = false }) => {
+const LessonsLibraryAnnouncements = ({ announcements, closeMessageRef = null, inClass = false }) => {
     const intl = useIntl();
     // 開いているあいだに日付が変わっても、読んでいるものを消さない
     const [now] = useState(() => new Date());
@@ -218,7 +219,11 @@ const LessonsLibraryAnnouncements = ({ announcements, inClass = false }) => {
                 ))}
             </ul>
             {openedMessage ? (
-                <LessonsLibraryMessage announcement={openedMessage} onRequestClose={handleCloseMessage} />
+                <LessonsLibraryMessage
+                    announcement={openedMessage}
+                    closeRef={closeMessageRef}
+                    onRequestClose={handleCloseMessage}
+                />
             ) : null}
         </section>
     );
@@ -226,6 +231,7 @@ const LessonsLibraryAnnouncements = ({ announcements, inClass = false }) => {
 
 LessonsLibraryAnnouncements.propTypes = {
     announcements: PropTypes.arrayOf(announcementShape).isRequired,
+    closeMessageRef: PropTypes.shape({ current: PropTypes.func }),
     inClass: PropTypes.bool,
 };
 

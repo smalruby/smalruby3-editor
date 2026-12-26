@@ -914,3 +914,131 @@ describe('LessonsLibrary: the announcements at the bottom (#3386)', () => {
         expect(queryByTestId('lessons-library-announcements')).toBeNull();
     });
 });
+
+describe('LessonsLibrary: the browser back button and the message window (#5183)', () => {
+    const text = (id, defaultMessage) => ({ id, defaultMessage });
+    const LETTER = {
+        id: 'letter',
+        kind: 'message',
+        label: 'message',
+        opens: 'window',
+        url: null,
+        image: null,
+        period: null,
+        audience: null,
+        date: '2026-12-01',
+        title: text('letter.title', 'A letter'),
+        note: text('letter.note', 'A note'),
+        body: text('letter.body', 'The whole letter'),
+        from: text('letter.from', 'A tester'),
+    };
+
+    // 本物のコンテナと同じように、閉じたら描かない
+    const LibraryHost = () => {
+        const [visible, setVisible] = React.useState(true);
+        const handleClose = React.useCallback(() => setVisible(false), []);
+        return (
+            <Provider store={store}>
+                <IntlProvider locale="en" messages={en} onError={() => {}}>
+                    {visible ? (
+                        <LessonsLibrary
+                            announcements={[LETTER]}
+                            courses={COURSES}
+                            progress={emptyProgress()}
+                            onRequestClose={handleClose}
+                            onSelectChallenge={jest.fn()}
+                        />
+                    ) : null}
+                </IntlProvider>
+            </Provider>
+        );
+    };
+
+    // 本物の履歴で「戻る」（jsdom は popstate をあとから出す）
+    const goBack = () =>
+        act(
+            () =>
+                new Promise((resolve) => {
+                    window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true });
+                    window.history.back();
+                }),
+        );
+
+    const openMessage = ({ getByTestId }) => {
+        const button = getByTestId('lessons-library-announcement').querySelector('button');
+        button.focus();
+        fireEvent.click(button);
+        expect(getByTestId('lessons-library-message')).toBeInTheDocument();
+        return button;
+    };
+
+    const openLibrary = () => {
+        window.history.pushState('editor', 'editor');
+        return render(<LibraryHost />);
+    };
+
+    test('back closes only the message window, and the next back closes the library', async () => {
+        const utils = openLibrary();
+        const content = utils.getByTestId('lessons-library');
+        const button = openMessage(utils);
+        await goBack();
+        expect(utils.queryByTestId('lessons-library-message')).toBeNull();
+        // 作り直さない（スクロールの位置が残る）
+        expect(utils.getByTestId('lessons-library')).toBe(content);
+        expect(button).toHaveFocus();
+        await goBack();
+        expect(utils.queryByTestId('lessons-library')).toBeNull();
+        expect(window.history.state).toBe('editor');
+    });
+
+    test('the window can be opened and closed with back again and again', async () => {
+        const utils = openLibrary();
+        for (let i = 0; i < 2; i++) {
+            openMessage(utils);
+            await goBack();
+            expect(utils.queryByTestId('lessons-library-message')).toBeNull();
+            expect(utils.getByTestId('lessons-library')).toBeInTheDocument();
+        }
+        await goBack();
+        expect(utils.queryByTestId('lessons-library')).toBeNull();
+        expect(window.history.state).toBe('editor');
+    });
+
+    test.each([
+        [
+            'the close button',
+            () =>
+                fireEvent.click(
+                    document
+                        .querySelector('[data-testid="lessons-library-message"]')
+                        .parentElement.querySelector('[role="button"]'),
+                ),
+        ],
+        [
+            'Esc',
+            () =>
+                fireEvent.keyDown(document.querySelector('[data-testid="lessons-library-message"]'), {
+                    key: 'Escape',
+                    code: 'Escape',
+                    keyCode: 27,
+                }),
+        ],
+    ])('after closing the window with %s, back closes the library', async (_name, close) => {
+        const utils = openLibrary();
+        openMessage(utils);
+        close();
+        expect(utils.queryByTestId('lessons-library-message')).toBeNull();
+        expect(utils.getByTestId('lessons-library')).toBeInTheDocument();
+        await goBack();
+        expect(utils.queryByTestId('lessons-library')).toBeNull();
+        // 履歴はレッスン表の段（エディターのページの中）
+        expect(window.history.state).toBe('modal-lessonsLibrary');
+    });
+
+    test('without the window, back closes the library as before', async () => {
+        const utils = openLibrary();
+        await goBack();
+        expect(utils.queryByTestId('lessons-library')).toBeNull();
+        expect(window.history.state).toBe('editor');
+    });
+});

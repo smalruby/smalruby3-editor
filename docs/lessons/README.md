@@ -2205,6 +2205,9 @@ partner: {
     本の紹介ページ（「本の紹介ページが開くよ」）、`window` = 中の窓（「この画面で読めるよ」）。`site` と `page` は新しいタブで開く。
   - **メッセージの窓**: `components/lessons-library/lessons-library-message.jsx`（共有のモーダル）。本文は 200 字まで
     （`MAX_BODY_LENGTH`）、写真かイラスト 1 枚（無くてもよい）・名前・日付（`date`）。閉じるとレッスン表に戻る。
+    ブラウザ（スマホ・タブレット）の「戻る」でも、窓だけを閉じてレッスン表を残す。もう一度「戻る」を押すとレッスン表が閉じる。
+    共有のモーダル（`containers/modal.jsx`・upstream）は、重ねて開いたものがどれも「戻る」で閉じようとするので、窓を開いている
+    あいだはレッスン表の側（`lessons-library.jsx` の `closeMessageRef`）が受けて、窓だけを閉じる。
     日付は `YYYY-MM-DD` か、年だけの `YYYY`（「2026年」のように出す。文言は `gui.lessonsLibrary.announcements.year`）。
   - **「新しい」の印**: 一度も押していないカードに付け、押すと消す。端末に覚える（`lib/lessons/announcements-seen.js`）。
     覚えられない端末では、レッスン表を開いているあいだだけ消える。
