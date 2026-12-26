@@ -128,6 +128,41 @@ describe('BroadcastsView', () => {
         expect(screen.getByTestId('broadcast-same')).toBeInTheDocument();
     });
 
+    test('一覧の読み直しも失敗したあとは、確かめるときに読み直して、同じものがあれば知らせる', async () => {
+        mockSendBroadcast.mockRejectedValue(new Error('Failed to fetch'));
+        await renderView();
+        fill();
+        click('broadcast-check');
+        mockFetchBroadcasts.mockRejectedValue(new Error('Failed to fetch'));
+        click('broadcast-send');
+        await waitFor(() => expect(screen.getByTestId('broadcast-list-error')).toBeInTheDocument());
+
+        let resolveList;
+        mockFetchBroadcasts.mockReturnValue(new Promise(resolve => {
+            resolveList = resolve;
+        }));
+        click('broadcast-check');
+        // 読めるまでは、確かめられていないことを出す。
+        expect(screen.getByTestId('broadcast-unverified')).toBeInTheDocument();
+        resolveList({broadcasts: [
+            row('landed', 'active', {
+                category: 'important', title: 'クラス管理が止まります', body: '1 時間だけです。'
+            })
+        ]});
+        await waitFor(() => expect(screen.getByTestId('broadcast-same')).toBeInTheDocument());
+        expect(screen.queryByTestId('broadcast-unverified')).not.toBeInTheDocument();
+    });
+
+    test('出し始める日を直すと、終わりの日の理由も消える', async () => {
+        await renderView();
+        fill();
+        change('broadcast-start', '2099-12-28');
+        click('broadcast-check');
+        expect(screen.getByTestId('broadcast-error-endDate')).toBeInTheDocument();
+        change('broadcast-start', '2099-12-26');
+        expect(screen.queryByTestId('broadcast-error-endDate')).not.toBeInTheDocument();
+    });
+
     test('API が断ったときは、その理由を出して書いたものを残す', async () => {
         mockSendBroadcast.mockRejectedValue(Object.assign(new Error('title is required'), {status: 400}));
         await renderView();

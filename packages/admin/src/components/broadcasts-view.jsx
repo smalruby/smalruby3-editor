@@ -249,7 +249,8 @@ const BroadcastsView = () => {
     const handleChange = useCallback(e => {
         const {name, value} = e.target;
         setForm(prev => ({...prev, [name]: value}));
-        setErrors(prev => ({...prev, [name]: ''}));
+        // 終わりの日の理由は、出し始める日との前後でも出る。
+        setErrors(prev => ({...prev, [name]: '', ...(name === 'startDate' ? {endDate: ''} : {})}));
         setSent(false);
     }, []);
 
@@ -259,7 +260,10 @@ const BroadcastsView = () => {
         setPending(result.payload);
         setSendError('');
         setSent(false);
-    }, [form]);
+        // 通信が切れると、送信と一覧の読み直しが一緒に失敗しやすい。
+        // 古い一覧のままだと、届いていたお知らせを見落として 2 件目を送れてしまう。
+        if (result.payload && listError) loadList();
+    }, [form, listError, loadList]);
 
     const handleBack = useCallback(() => setPending(null), []);
 
@@ -431,6 +435,12 @@ const BroadcastsView = () => {
                                     className="admin-error"
                                     data-testid="broadcast-same"
                                 >{'同じ内容のお知らせが、もう一覧にあります。送ると 2 件になります。'}</p>
+                            ) : null}
+                            {listError || !items ? (
+                                <p
+                                    className="admin-error"
+                                    data-testid="broadcast-unverified"
+                                >{'一覧を読めていないので、同じ内容のお知らせがもうあるかを確かめられていません。'}</p>
                             ) : null}
                             <div className="admin-actions">
                                 <button
