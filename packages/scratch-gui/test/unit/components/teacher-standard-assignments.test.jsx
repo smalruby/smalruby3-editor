@@ -9,6 +9,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherStandardAssignments from '../../../src/components/classroom-modal/teacher-standard-assignments.jsx';
 import { STANDARD_SCHOOL_STORAGE_KEY } from '../../../src/lib/classroom-standard-school-storage.js';
+import ja from '../../../src/locales/ja.js';
 
 const BASE = 'http://localhost/assignments/';
 const INDEX = {
@@ -75,6 +76,82 @@ describe('TeacherStandardAssignments — the school type chosen last time (#3431
         await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
         fireEvent.change(schoolSelect(), { target: { value: 'es' } });
         expect(window.localStorage.getItem(STANDARD_SCHOOL_STORAGE_KEY)).toBe('es');
+    });
+});
+
+describe('TeacherStandardAssignments — the high school units (#5050)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    const HS_INDEX = {
+        units: [
+            ...INDEX.units,
+            {
+                name: 'koshien',
+                version: '1.0.0',
+                title: 'High school',
+                schoolType: 'hs',
+                times: [{ id: 'koshien-one', name: 'one', number: 1, title: 'HS one' }],
+            },
+        ],
+    };
+    const hsFetch = (url) =>
+        Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(url.endsWith('index.json') ? HS_INDEX : { title: 'x', files: [] }),
+        });
+    const renderHs = async () => {
+        const result = render(
+            <IntlProvider locale="ja" messages={ja}>
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    fetchFn={hsFetch}
+                    onCancel={jest.fn()}
+                    onCreate={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        return result;
+    };
+    const shownUnits = () =>
+        HS_INDEX.units.map((u) => u.name).filter((name) => screen.queryByTestId(`classroom-standard-series-${name}`));
+
+    test('offers the high school after the junior high school', async () => {
+        await renderHs();
+        expect([...schoolSelect().options].map((o) => [o.value, o.textContent])).toEqual([
+            ['all', 'すべて'],
+            ['es', '小学校'],
+            ['jhs', '中学校'],
+            ['hs', '高校'],
+        ]);
+    });
+
+    test('the row of a high school unit names the school, not "hs"', async () => {
+        await renderHs();
+        expect(screen.getByTestId('classroom-standard-series-koshien')).toHaveTextContent('高校・版 1.0.0');
+    });
+
+    test('each school type shows only its own units', async () => {
+        await renderHs();
+        expect(shownUnits()).toEqual(['es-a', 'jhs-b', 'koshien']);
+        for (const [value, units] of [
+            ['hs', ['koshien']],
+            ['jhs', ['jhs-b']],
+            ['es', ['es-a']],
+            ['all', ['es-a', 'jhs-b', 'koshien']],
+        ]) {
+            fireEvent.change(schoolSelect(), { target: { value } });
+            expect(shownUnits()).toEqual(units);
+        }
+    });
+
+    test('starts with the high school again after the teacher chose it', async () => {
+        const { unmount } = await renderHs();
+        fireEvent.change(schoolSelect(), { target: { value: 'hs' } });
+        unmount();
+        await renderHs();
+        expect(schoolSelect()).toHaveValue('hs');
+        expect(shownUnits()).toEqual(['koshien']);
     });
 });
 
