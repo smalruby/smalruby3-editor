@@ -3,6 +3,7 @@ const log = require('../../util/log');
 const debugLogger = require('../../util/debug-logger');
 const debug = debugLogger(process.env.DEBUG);
 const { POLL_GROUP_DATA } = require('./gql-operations');
+const { BOOST_MAX_IN_FLIGHT } = require('./boost');
 
 /**
  * Polling client. WebSocket が使えない環境向けに、`pollGroupData` (issue #554)
@@ -20,11 +21,12 @@ const PollingClientMixin = {
         this._clearPollingTimer();
         if (!this.groupId) return;
 
-        debug(() => `Mesh V2: Starting event polling (Interval: ${this.pollingIntervalSeconds}s)`);
+        const interval = this._pollingIntervalMs();
+        debug(() => `Mesh V2: Starting event polling (Interval: ${interval}ms)`);
 
         this.pollingTimer = setInterval(() => {
             this.pollEvents();
-        }, this.pollingIntervalSeconds * 1000);
+        }, interval);
     },
 
     /**
@@ -61,14 +63,19 @@ const PollingClientMixin = {
      */
     async pollEvents() {
         if (!this.groupId || !this.client || this.useWebSocket) return;
+        // ブースト中 (#5221) は前の返事を待たずに読むので、重なる数に上限を付ける
+        if (this.isBoosting() && this._pollsInFlight >= BOOST_MAX_IN_FLIGHT) return;
 
         if (!this.lastFetchTime) {
             log.warn('Mesh V2: pollEvents called but lastFetchTime is empty. Falling back to current time.');
             this.lastFetchTime = new Date().toISOString();
         }
 
-        debug(() => `Mesh V2: pollGroupData for group ${this.groupId}. since=${this.lastFetchTime}`);
+        const since = this._pollSince();
+        const connectionSeq = this._connectionSeq;
+        debug(() => `Mesh V2: pollGroupData for group ${this.groupId}. since=${since}`);
 
+        this._pollsInFlight++;
         try {
             this.costTracking.queryCount++;
             const result = await this.client.query({
@@ -76,10 +83,13 @@ const PollingClientMixin = {
                 variables: {
                     groupId: this.groupId,
                     domain: this.domain,
-                    since: this.lastFetchTime,
+                    since,
                 },
                 fetchPolicy: 'network-only',
             });
+
+            // 抜けたあとに届いた返事は、次のグループのものではない (#5221)
+            if (this._boostUsed && this._connectionSeq !== connectionSeq) return;
 
             if (result.data && result.data.pollGroupData) {
                 const { events, nodeStatuses } = result.data.pollGroupData;
@@ -92,23 +102,33 @@ const PollingClientMixin = {
                 if (events && events.length > 0) {
                     debug(() => `Mesh V2: Polled ${events.length} events`);
 
+                    // ALWAYS update lastFetchTime from the LAST event in the result (including our own)
+                    // to ensure we don't fetch the same events again. Do it before playing them: a boost
+                    // signal in the events starts reading from here (#5221).
+                    let newEvents = events;
+                    if (this._boostUsed) {
+                        newEvents = this._takeNewPolledEvents(events);
+                    } else {
+                        const lastEvent = events[events.length - 1];
+                        if (lastEvent.cursor) {
+                            this.lastFetchTime = lastEvent.cursor;
+                        }
+                    }
+
                     // Filter out events from self and sort by timestamp to preserve order
-                    const otherEvents = events.filter((event) => event.firedByNodeId !== this.meshId);
+                    const otherEvents = this._takeBoostSignals(
+                        newEvents.filter((event) => event.firedByNodeId !== this.meshId),
+                    );
 
                     if (otherEvents.length > 0) {
                         this._queueEventsForPlayback(otherEvents);
-                    }
-
-                    // ALWAYS update lastFetchTime from the LAST event in the result (including our own)
-                    // to ensure we don't fetch the same events again.
-                    const lastEvent = events[events.length - 1];
-                    if (lastEvent.cursor) {
-                        this.lastFetchTime = lastEvent.cursor;
                     }
                 }
             }
         } catch (error) {
             log.error(`Mesh V2: Event polling failed: ${error}`);
+        } finally {
+            this._pollsInFlight--;
         }
     },
 };
