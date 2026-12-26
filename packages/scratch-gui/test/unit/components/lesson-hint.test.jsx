@@ -402,6 +402,14 @@ describe('LessonHint', () => {
             expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
         });
 
+        test.each([
+            ['the editor', HINT_TARGETS.RUBY_EDITOR],
+            ['the toolbar', HINT_TARGETS.RUBY_TOOLBAR],
+        ])('a page of the Ruby tab (%s) is not darkened, even on another tab', (name, target) => {
+            const { queryByTestId } = renderHint({ spotlight: true, target });
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+        });
+
         test('on the small screen (MobileGui) the play button is lit as before', () => {
             addTarget('x', { left: 0, top: 0, right: 60, bottom: 390 }).dataset.testid = 'mobile-side-rail';
             addTarget('x', { left: 8, top: 300, right: 52, bottom: 344 }).dataset.testid = 'mobile-side-rail-play';
@@ -581,6 +589,8 @@ describe('LessonHint', () => {
 
     test('re-measures when the target appears later (tab switch)', () => {
         const { getByTestId, queryByTestId } = renderHint({ spotlight: true });
+        // 押す場所も見る場所も出ていないあいだは、明るく残すものが無いので暗くしない（画面が全部暗くなる）
+        expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
         expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
         addTarget('blocks_blocks_x', { left: 0, top: 0, right: 800, bottom: 600 }).appendChild(
             (() => {

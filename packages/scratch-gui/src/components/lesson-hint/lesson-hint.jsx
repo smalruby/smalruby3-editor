@@ -482,7 +482,7 @@ const LessonHint = ({
                     }}
                 />
             ) : null}
-            {spotlight && lookRects && !ring ? (
+            {spotlight && lookRects && !hintRing(target) ? (
                 <LessonHintDim
                     look={lookRects}
                     padding={SPOTLIGHT_PADDING}
