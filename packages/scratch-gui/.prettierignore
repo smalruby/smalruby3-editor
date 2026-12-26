@@ -633,6 +633,7 @@ test/__mocks__/*
 test/helpers/*
 !test/helpers/expect-to-equal-blocks.js
 !test/helpers/ignorable-severe-logs.js
+!test/helpers/japanese-tab-helper.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
 !test/helpers/menu-xpaths.js

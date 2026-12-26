@@ -4,6 +4,7 @@
  */
 import path from 'path';
 import { By } from 'selenium-webdriver';
+import { setViewport, waitForJapaneseEditor } from '../helpers/japanese-tab-helper';
 import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -21,40 +22,6 @@ const STEPS = LINES - 1;
 
 let driver;
 
-// The window is made larger by its frame, so the page itself has the size.
-const setViewport = async (width, height) => {
-    await driver.manage().window().setRect({ width, height });
-    const inner = await driver.executeScript('return [window.innerWidth, window.innerHeight];');
-    await driver
-        .manage()
-        .window()
-        .setRect({ width: width + (width - inner[0]), height: height + (height - inner[1]) });
-    await driver.wait(
-        () =>
-            driver.executeScript(
-                'return window.innerWidth === arguments[0] && window.innerHeight === arguments[1]',
-                width,
-                height,
-            ),
-        10000,
-        `The page did not become ${width}x${height}`,
-    );
-};
-
-const waitForJapaneseEditor = (phone) =>
-    driver.wait(
-        () =>
-            driver.executeScript(
-                `const editor = window.monacoEditor;
-                const rail = document.querySelector('[data-testid="mobile-side-rail"]');
-                return Boolean(rail) === arguments[0] && Boolean(editor && editor.getModel()) &&
-                    document.contains(editor.getDomNode()) && editor.getModel().getLanguageId() === 'dncl';`,
-                phone,
-            ),
-        20000,
-        'The Japanese tab did not open',
-    );
-
 const openJapaneseTab = async (width, height, phone) => {
     await loadUri(URL);
     await driver.executeScript(`
@@ -63,10 +30,10 @@ const openJapaneseTab = async (width, height, phone) => {
         window.localStorage.setItem('smalruby:mobileModeNoticeDismissed', 'true');
     `);
     await loadUri(URL);
-    await waitForJapaneseEditor(false);
+    await waitForJapaneseEditor(driver, false);
     // loadUri sets the size of the window, so the page gets its size after it.
-    await setViewport(width, height);
-    await waitForJapaneseEditor(phone);
+    await setViewport(driver, width, height);
+    await waitForJapaneseEditor(driver, phone);
     await fillInRubyProgram(PROGRAM);
 };
 

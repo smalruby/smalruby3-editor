@@ -4,6 +4,7 @@
  */
 import path from 'path';
 import { By } from 'selenium-webdriver';
+import { setViewport, waitForJapaneseEditor } from '../helpers/japanese-tab-helper';
 import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
@@ -24,21 +25,6 @@ const PROGRAM = [
 ].join('\n');
 
 let driver;
-
-// The window is made larger by its frame, so the page itself has the size.
-const setViewport = async (width, height) => {
-    await driver.manage().window().setRect({ width, height });
-    const inner = await driver.executeScript('return [window.innerWidth, window.innerHeight];');
-    await driver
-        .manage()
-        .window()
-        .setRect({ width: width + (width - inner[0]), height: height + (height - inner[1]) });
-    await driver.wait(
-        () => driver.executeScript('return window.innerWidth === arguments[0]', width),
-        10000,
-        `The page did not become ${width}px wide`,
-    );
-};
 
 /**
  * The font size of the editor, and by how many px the right end of the longest line is hidden
@@ -73,20 +59,6 @@ const waitForFontSize = (expected) =>
         `The font size of the editor did not become ${expected}`,
     );
 
-const waitForJapaneseEditor = (phone) =>
-    driver.wait(
-        () =>
-            driver.executeScript(
-                `const editor = window.monacoEditor;
-                const rail = document.querySelector('[data-testid="mobile-side-rail"]');
-                return Boolean(rail) === arguments[0] && Boolean(editor && editor.getModel()) &&
-                    document.contains(editor.getDomNode()) && editor.getModel().getLanguageId() === 'dncl';`,
-                phone,
-            ),
-        20000,
-        'The Japanese tab did not open',
-    );
-
 const openJapaneseTab = async (width, height, phone) => {
     const url = `${uri}?locale=ja&tab=japanese&no_beforeunload=1&class_hours=off`;
     await loadUri(url);
@@ -97,11 +69,11 @@ const openJapaneseTab = async (width, height, phone) => {
         window.localStorage.setItem('smalruby:mobileModeNoticeDismissed', 'true');
     `);
     await loadUri(url);
-    await waitForJapaneseEditor(false);
+    await waitForJapaneseEditor(driver, false);
     // loadUri sets the size of the window, so the page gets its size after it. The phone layout
     // makes the editor anew.
-    await setViewport(width, height);
-    await waitForJapaneseEditor(phone);
+    await setViewport(driver, width, height);
+    await waitForJapaneseEditor(driver, phone);
     await fillInRubyProgram(PROGRAM);
 };
 
@@ -123,7 +95,7 @@ const resetDisplayFromDrawer = async () => {
     }
     await clickXpath('//*[@data-testid="mobile-drawer-reset-display"]');
     await clickXpath('//*[@data-testid="confirm-dialog-confirm"]');
-    await waitForJapaneseEditor(true);
+    await waitForJapaneseEditor(driver, true);
 };
 
 describe('The editor beside the trace of the Japanese tab (Issue #4806)', () => {
