@@ -261,7 +261,8 @@ const readMapFromCall = readCommand('保存したマップ情報', 2);
 /**
  * `保存したマップ情報(座標, マップ)`. When the variable is not chosen in the block (`nil`, the default
  * of the block), the variable is told as the reason, not `nil`, which the block does not show
- * (Issue #5051). It is a value, so the call is still read (`keep` is only for a statement by itself).
+ * (Issue #5051). It is a value, so the call is still read and only the `nil` is kept as Ruby
+ * (`keep(call.node)` is only for a statement by itself).
  * @param {object} call - The call.
  * @param {object} r - The helpers of ja-notation.
  * @returns {?object} The reading.
