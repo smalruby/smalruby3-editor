@@ -89,7 +89,8 @@ describe('お知らせセンター (EPIC #1111)', () => {
     test('returns the caller-scoped inbox with unreadCount', async () => {
       mockSend.mockImplementation(async (command) => {
         expect(command.constructor.name).toBe('QueryCommand');
-        expect(command.input.ExpressionAttributeValues[':sub']).toBe('dev-test-teacher');
+        // 全員へのお知らせと印は別のパーティション（handler-broadcasts.test.ts で確かめる）。
+        if (command.input.ExpressionAttributeValues[':sub'] !== 'dev-test-teacher') return { Items: [] };
         expect(command.input.ScanIndexForward).toBe(false);
         return {
           Items: [
@@ -121,7 +122,7 @@ describe('お知らせセンター (EPIC #1111)', () => {
       mockSend.mockResolvedValue({ Items: [] });
       const res = await handler(makeEvent('GET', '/notifications', { token: DEV_TOKEN }));
       expect(res.statusCode).toBe(200);
-      expect(JSON.parse(res.body || '{}')).toEqual({ notifications: [], unreadCount: 0 });
+      expect(JSON.parse(res.body || '{}')).toEqual({ notifications: [], unreadCount: 0, broadcasts: [] });
     });
   });
 

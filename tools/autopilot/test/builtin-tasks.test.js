@@ -21,7 +21,6 @@ test('組みこみの一覧: BUILTIN_TASKS の全部があり、予定は古い 
         'credential-expiry': ['30 8 * * 1', 'assignee'],
         'judgment-check': ['30 16 * * 1-5', 'assignee'],
         'seo-monthly': ['0 9 1 * *', 'repo'],
-        'weekly-x-post': ['0 9 * * 1', 'repo'],
         recheck: ['20 * * * *', 'assignee'],
     });
 });
@@ -44,7 +43,7 @@ test('renderBuiltinTaskIssue: 本文から同じ予定を読み戻せ、人間�
 const REPO_ROOT = path.join(__dirname, '../../..');
 const manualOf = (name) => B.renderBuiltinTaskIssue(name, { assignee: 'alice' }).body.split('## 人間が手で行うとき')[1];
 
-test('手で行う手順: 最後に、行った日付と結果をその Issue へ書く（5 つとも）', () => {
+test('手で行う手順: 最後に、行った日付と結果をその Issue へ書く（どれも）', () => {
     for (const b of B.BUILTIN_CATALOG) {
         const last = (manualOf(b.name).match(/^\d+\. .*$/gm) || []).pop();
         assert.match(last, /日付.*結果.*この Issue にコメント/, b.name);
@@ -71,16 +70,12 @@ test('手で行う手順: judgment-check は、再開のあとにもう一度聞
     assert.match(manualOf('judgment-check'), /再開.*もう一度聞/);
 });
 
-test('手で行う手順: 途中で終わったときも書き、書く先は作った Issue ではなくこのタスクの Issue だと分かる（5 つとも）', () => {
+test('手で行う手順: 途中で終わったときも書き、書く先は作った Issue ではなくこのタスクの Issue だと分かる（どれも）', () => {
     for (const b of B.BUILTIN_CATALOG) {
         const last = (manualOf(b.name).match(/^\d+\. .*$/gm) || []).pop();
         assert.match(last, /することが無かったときも/, b.name);
         assert.match(last, /この手順が書いてある Issue/, b.name);
     }
-});
-
-test('手で行う手順: weekly-x-post は、再開のあとに投稿済みの週の Issue が作られることがあると伝える', () => {
-    assert.match(manualOf('weekly-x-post'), /再開.*同じ週の Issue.*投稿せずに/);
 });
 
 test('手で行う手順: recheck は、PR が開いている Issue を daemon と同じく Blocked に戻す（Sprint Backlog は PR を作り直す）', () => {
@@ -103,7 +98,7 @@ test('pickBuiltinTaskIssue: 人間が作った、同じ組みこみのもの。�
 
 const plan = (o = {}) => B.taskMigrationPlan({ assignee: 'alice', issues: [], local: [], taskState: {}, nowMs: NOW, ...o });
 
-test('taskMigrationPlan: 組みこみ 5 つを作る。手元で止めたもの・予定を変えたものは、それに従う', () => {
+test('taskMigrationPlan: 組みこみを全部作る。手元で止めたもの・予定を変えたものは、それに従う', () => {
     assert.deepEqual(plan().map((s) => [s.id, s.action]), B.BUILTIN_CATALOG.map((b) => [b.legacyId, 'create']));
     const steps = plan({ local: [
         { id: 'recheck', enabled: false },

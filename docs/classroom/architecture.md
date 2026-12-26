@@ -220,8 +220,9 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/teacher/evaluation-quota` | 自分（先生）の今日の AI 評価の使用量 `{quota: {used, limit, resetsAt}}`。数を読むだけで増やさない（まだ使っていない日は `used: 0`） |
 | `GET` | `/classrooms/{id}/grading` | 課題の採点（下記「課題の採点（grading）」）。`{grading}`、無ければ `{grading: null}`。認可は `PUT /assignment` と同じ（所有者か共同管理者・ほかは 401）。アーカイブ済みの課題も読める（無い課題は 404） |
 | `PUT` | `/classrooms/{id}/grading` | 課題の採点の保存。本文の `rubric` / `grades` / `confirmedAt` のうち**送ったキーだけ**を置きかえる（どれも無い本文は 400）。レスポンスは `{grading}`（保存後）。認可は `PUT /assignment` と同じ。active な課題だけ（ほかは 404） |
-| `GET` | `/notifications` | お知らせ一覧（EPIC #1111）。自分宛て（teacherSub）の直近 50 件 + `unreadCount` を返す。書き込みは admin スタックのみ（単一ライター） |
-| `POST` | `/notifications/mark-read` | お知らせ既読化。`{notificationIds?}` — 省略時は一覧窓（直近 50 件）の未読を全既読化（パネルを開いたらバッジが消える UX） |
+| `GET` | `/notifications` | お知らせ一覧（EPIC #1111）。自分宛て（teacherSub）の直近 50 件 + `unreadCount` を返す。書き込みは admin スタックのみ（単一ライター）。全員へのお知らせのうち、いま出しているものを別の項目 `broadcasts` に新しい順で返す（読めなかったときは `null`。`unreadCount` には数えない。形は下記「全員へのお知らせ」） |
+| `POST` | `/notifications/mark-read` | お知らせ既読化。`{notificationIds?}` — 省略時は一覧窓（直近 50 件）の未読を全既読化（パネルの「すべて既読にする」） |
+| `POST` | `/notifications/broadcasts/mark` | 全員へのお知らせに、自分の「読んだ」「閉じた」の印を付ける。`{notificationIds, read?: true, dismissed?: true}`（id は 1〜50 件。`read` と `dismissed` は片方か両方で、`true` だけ。ほかは 400）。いま出しているお知らせの id だけに付け、ほかの id は飛ばす。レスポンスは `{updated}`（印を付けた件数） |
 
 ### みんなの課題 (共有課題ライブラリ・先生 ID Token 認証)
 
@@ -582,10 +583,49 @@ erDiagram
 
 **GSI なし** — 宛先 (PK) への Query だけで受信箱になる。
 
-- **単一ライター**: 書き込みは admin スタック（`POST /admin/notifications`、名前規約 import + write-only grant）のみ。classroom API は一覧と既読化だけを提供するので、エディタ側からお知らせを偽造できない
+- **単一ライター**: お知らせの本体を書くのは admin スタック（`POST /admin/notifications`、名前規約 import + write-only grant）のみ。classroom API は一覧と、既読・閉じた印だけを提供するので、エディタ側からお知らせを偽造できない
 - 宛先の `teacherSub` は admin SPA に出さず、admin API が classroomId から解決する
-- `link.kind` は whitelist（現在 `classroom` のみ）。エディタは未知の kind を無視する（前方互換）
-- GUI は先生モーダルのヘッダーの 🔔 から一覧を開く。パネルを開いた時点で mark-read（全件）が走りバッジが消える。60 秒間隔でポーリング
+- `link.kind` は whitelist（`classroom` / `shared-mine`）。エディタは未知の kind を無視する（前方互換）
+- GUI は先生モーダルのヘッダーの 🔔 から一覧を開く。取得の間隔と既読にする操作は [`ui-ux.md`](ui-ux.md) を参照
+
+#### 全員へのお知らせ（EPIC #3859）
+
+同じ表の、先生の受信箱とは別のパーティションに置く。形と判断の正は `infra/smalruby-classroom/lambda/broadcast-lib.ts`。
+
+| 行 | `teacherSub` (PK) | `notificationId` (SK) | ほかの項目 | 書くのは |
+|---|---|---|---|---|
+| お知らせの本体 | `broadcast#all` | 受信箱と同じ形（`createdAt` + `#` + UUID） | 下の表 | admin のスタックだけ |
+| 先生ごとの印 | `broadcast-read#<先生の sub>` | 本体と同じ id | `readAt`・`dismissedAt`（ISO8601。付けた印だけ）・`ttl`（本体と同じ値） | classroom の `POST /notifications/broadcasts/mark` だけ |
+
+本体の項目:
+
+| 項目 | 必須 | 中身 |
+|---|---|---|
+| `category` | ✅ | `important`（大事なお知らせ）/ `news`（新しいこと）。知らない値は `news` として返す |
+| `title` / `body` | ✅ | 題と本文 |
+| `startsAt` / `endsAt` | ✅ | 出す期間。UTC の ISO8601（`2027-01-10T03:00:00.000Z`）。`startsAt` は含み、`endsAt` は含まない。無い・読めないときは出さない |
+| `link` | | 行き先。種類の確かめは書く側（admin）が行い、classroom API はそのまま返す |
+| `canceledAt` | | 取り消した日時。あれば出さない（行は消さない） |
+| `createdAt` / `createdBy` | ✅ | 作った日時と、送った admin の email（`createdBy` は API では返さない） |
+| `ttl` | ✅ | Unix timestamp（秒）。`endsAt` より後にする。先に行が消えると、期間の途中で出なくなる |
+
+`GET /notifications` の `broadcasts` の 1 件は `{notificationId, category, title, body, link, startsAt, endsAt, readAt, dismissedAt, createdAt}`。`link`・`readAt`・`dismissedAt` は無ければ `null`。
+
+読み書きする所:
+
+| 場所 | 本体 | 印 | 受信箱 |
+|---|---|---|---|
+| classroom `handleListNotifications` | 読む | 自分の分を読む | 読む（直近 50 件） |
+| classroom `handleMarkBroadcasts` | 読む（いま出しているかを確かめる） | 自分の分を書く | — |
+| classroom `handleMarkNotificationsRead` | — | — | `readAt` を書く |
+| admin `putNotification` | — | — | 書く |
+| GUI `use-teacher-notifications.js` | — | — | API から読み、その日の分を localStorage に置く |
+
+- **受信箱に混ぜない理由**: 受信箱の Query は件数の上限つきで新しい順に読む。印や全員へのお知らせを同じパーティションに置くと、個別のお知らせが押し出される。
+- **古い画面**: `broadcasts` を読まない画面のために、`notifications` と `unreadCount` の意味は変えない。`POST /notifications/mark-read`（すべて既読）も、全員へのお知らせには印を付けない。
+- **先生は本体を書けない**: 印のキーはサーバーが先生の sub から作る。`UpdateItem` は行が無いと作るので、`broadcast#all` への `UpdateItem` は IAM でも Deny する。
+- **印が消えるとき**: `ttl` で消える。取り消したお知らせの印は残るが、本体を返さないので見えない。`readAt`・`dismissedAt` は最初の日時を残し、外す API は無い。
+- **読めなかったとき**: 全員へのお知らせか印の読み取りが失敗したら、`broadcasts` を `null` にして受信箱は返す。空の配列は「いま出すものが無い」なので、画面は `null` のとき前の結果を消さない・覚えない。
 
 ### 退室依頼の先生への通知（ポーリング方針）
 
