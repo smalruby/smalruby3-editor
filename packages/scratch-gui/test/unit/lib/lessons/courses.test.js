@@ -2990,6 +2990,11 @@ describe('related materials (#2795)', () => {
             ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
         expect(materialsOf('chat-wo-tsukurou')).toEqual([
+            [
+                'kairyudo-twoway-web',
+                MATERIAL_KINDS.TEXTBOOK,
+                'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+            ],
             ['worksheet-d2-chat', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/chat/'],
         ]);
         expect(materialsOf('jidou-sensor-motor')).toEqual([
@@ -3000,10 +3005,14 @@ describe('related materials (#2795)', () => {
         ]);
     });
 
-    // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
-    test('no course links to a textbook publisher', () => {
-        const kinds = COURSES.flatMap((c) => c.materials).map((m) => m.kind);
-        expect(kinds).not.toContain(MATERIAL_KINDS.TEXTBOOK);
+    // 教科書の該当箇所の教材（QR コードの先・教科書のリンクページ）は、その教科書を使う生徒だけのもの。
+    // 教科書会社のページは、スモウルビーに特化した次の 1 つだけを載せてよい（.claude/rules/education-content.md）
+    test('the only link to a textbook publisher is the page made for Smalruby', () => {
+        const ALLOWED = 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/';
+        const materials = COURSES.flatMap((c) => c.materials);
+        expect(materials.filter((m) => m.kind === MATERIAL_KINDS.TEXTBOOK).map((m) => m.url)).toEqual([ALLOWED]);
+        const otherHosts = materials.filter((m) => m.url && m.url !== ALLOWED).map((m) => new URL(m.url).hostname);
+        expect([...new Set(otherHosts)].sort()).toEqual(['bookplus.nikkei.com', 'smalruby.app']);
     });
 
     test('every material has its title and note in en / ja / ja-Hira', () => {

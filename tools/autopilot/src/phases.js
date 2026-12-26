@@ -277,6 +277,24 @@ function parseBaseBranch(body) {
 }
 
 /**
+ * 本文から base の宣言を消す（純粋関数・#3793）。宣言の topic が先に消えた Issue を develop 宛てに戻すのに使う。
+ * 行頭の `autopilot-base:` だけを消し、文の途中の言及は残す（{@link parseBaseBranch} が反応する形と同じ）。
+ * 複数行の HTML コメントの頭・最後の行にあるときは `<!--`・`-->` を残す（閉じが消えると、続く本文が全部隠れる）。
+ * 消してもなお宣言が残る（「ベースブランチ」の節）ときは、人間の文を消さずに `autopilot-base: develop` を頭に置く。
+ * @param {string} body Issue 本文
+ * @param {string} [defaultBase] 既定 base
+ * @returns {string}
+ */
+function dropBaseDirective(body, defaultBase = DEFAULT_BASE_BRANCH) {
+    const rest = String(body || '')
+        .replace(/^<!--[ \t]*autopilot-base:[^\n]*?-->[ \t]*(?:\r?\n|$)?/gim, '')
+        .replace(/^(<!--[ \t]*)?autopilot-base:.*?(-->.*)?(\r?\n|$)/gim,
+            (m, open, close, eol) => (open ? `<!--${eol}` : '') + (close ? close + eol : ''))
+        .replace(/^(?:[ \t]*\r?\n)+/, '');
+    return parseBaseBranch(rest) ? `autopilot-base: ${defaultBase}\n\n${rest}` : rest;
+}
+
+/**
  * Issue 本文から `autopilot-after:` ディレクティブ（着手順の依存宣言）を抽出する（純粋関数）。
  *
  * `autopilot-after: #123` と宣言すると、その Issue（依存）が完了（GitHub closed または
@@ -5724,14 +5742,30 @@ function pruneMonitorReleases(releases, items) {
  * `take` でだけ消えるので、worker が二度と起きない Issue（閉じた・PR がマージされた・セッションが引き取った）では
  * 答えた質問が残り続ける。Project の Status が終端（{@link TERMINAL_STATUSES}）の Issue を選ぶ。
  * GitHub で閉じた Issue は、tick の closed 整合（`applyClosedReconcile`）が Close にそろえるので、ここでは Status だけを見る。
- * 開いている Issue（答え済みで worker を待っているもの）と、Project に見つからない Issue は残す。
+ * Project に見つからない Issue（アーカイブされた・入れていない）は Status が無いので、GitHub で閉じていると
+ * 分かったもの（closedSet）だけを選ぶ（#3795）。開いている Issue（答え済みで worker を待っているもの）は残す。
  * @param {Array<number|string>} storeIssues 置き場にある Issue の番号
  * @param {object[]} items listItems の結果
+ * @param {Set<number>|number[]} [closedSet] GitHub で閉じていると分かった番号
  * @returns {number[]} 片づける Issue の番号
  */
-function selectClosedAnswerIssues(storeIssues, items) {
+function selectClosedAnswerIssues(storeIssues, items, closedSet) {
+    const closed = closedSet instanceof Set ? closedSet : new Set(closedSet || []);
     const statusByIssue = new Map((items || []).filter(Boolean).map((it) => [it.issue, it.status]));
-    return (storeIssues || []).map(Number).filter((n) => TERMINAL_STATUSES.has(statusByIssue.get(n)));
+    return (storeIssues || []).map(Number)
+        .filter((n) => (statusByIssue.has(n) ? TERMINAL_STATUSES.has(statusByIssue.get(n)) : closed.has(n)));
+}
+
+/**
+ * 置き場にあって Project に無い Issue を選ぶ（純粋関数・#3795）。{@link selectClosedCheckIssues} は Project の item しか
+ * 見ないので、これを足して閉じたかを確かめる。閉じていれば片づくので、残るのは開いているものだけ（数は少ない）。
+ * @param {Array<number|string>} storeIssues 置き場にある Issue の番号
+ * @param {object[]} items listItems の結果
+ * @returns {number[]} state を確認すべき Issue の番号
+ */
+function selectUnlistedAnswerIssues(storeIssues, items) {
+    const listed = new Set((items || []).filter(Boolean).map((it) => it.issue));
+    return (storeIssues || []).map(Number).filter((n) => !listed.has(n));
 }
 
 /**
@@ -6104,6 +6138,7 @@ module.exports = {
     monitorQuestionsView,
     pruneMonitorReleases,
     selectClosedAnswerIssues,
+    selectUnlistedAnswerIssues,
     withMonitorReleases,
     normalizeDelegateBody,
     itemHasHitl,
@@ -6130,6 +6165,7 @@ module.exports = {
     workerLaunchCommand,
     DEFAULT_BASE_BRANCH,
     parseBaseBranch,
+    dropBaseDirective,
     parseAfterIssues,
     directivesOnFetchFailure,
     directivesBlockDispatch,

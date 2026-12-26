@@ -10,7 +10,11 @@ import KoshienSettingsModal from '../../../src/components/koshien-settings-modal
 // eslint-disable-next-line import/first
 import { RIVAL_STRATEGIES, loadKoshienMockConfig } from '../../../src/lib/koshien-mock-config.js';
 // eslint-disable-next-line import/first
+import en from '../../../src/locales/en';
+// eslint-disable-next-line import/first
 import ja from '../../../src/locales/ja';
+// eslint-disable-next-line import/first
+import jaHira from '../../../src/locales/ja-Hira';
 
 // Avoid react-modal portal/store complexity: render the modal body inline.
 jest.mock('../../../src/containers/modal.jsx', () => {
@@ -74,6 +78,26 @@ describe('KoshienSettingsModal', () => {
         expect(getByTestId('koshien-settings-side')).toHaveValue('2');
         expect(getByTestId('koshien-settings-rival')).toHaveValue('random');
         expect(getByTestId('koshien-settings-turn-interval')).toHaveValue(2);
+    });
+
+    // Switching player1 / player2 swaps the starting positions, so the heading has to say so (#5095).
+    test.each([
+        ['ja', ja, '自分のプレイヤー（スタート位置）'],
+        ['ja-Hira', jaHira, 'じぶんのプレイヤー（スタートいち）'],
+        ['en', en, 'Your player (starting position)'],
+        ['the default message', {}, 'Your player (starting position)'],
+    ])('the heading of the player field tells the starting position (%s)', (_name, messages, heading) => {
+        const { getByTestId } = render(
+            <IntlProvider locale="en" messages={messages} onError={() => {}}>
+                <KoshienSettingsModal onRequestClose={jest.fn()} />
+            </IntlProvider>,
+        );
+        const label = getByTestId('koshien-settings-side').closest('label');
+        expect(label.querySelector('span').textContent).toBe(heading);
+        expect([...getByTestId('koshien-settings-side').options].map((option) => option.textContent)).toEqual([
+            'player1',
+            'player2',
+        ]);
     });
 
     // The log is written by the VM (koshien.journal.rival* in extensions/koshien/translations.json) and the names on the

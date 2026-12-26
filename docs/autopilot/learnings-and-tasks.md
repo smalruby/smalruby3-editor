@@ -183,7 +183,7 @@ autopilot-task-where: host
 
 ### 組みこみのタスク（`autopilot-task-builtin:`）
 
-Issue の文を worker に渡さず、daemon が決まったコード（`learn-tasks.js` の `runBuiltinTask`）で行うタスク（`weekly-x-post` と `recheck` だけは軽い worker も起こすが、GitHub に書くのは daemon）。予定・ゴーサイン・結果は、
+Issue の文を worker に渡さず、daemon が決まったコード（`learn-tasks.js` の `runBuiltinTask`）で行うタスク（`recheck` だけは軽い worker も起こすが、GitHub に書くのは daemon）。予定・ゴーサイン・結果は、
 ほかのタスクと同じく Issue に置く。
 
 | 名前 | 予定（JST） | Issue の数 | すること |
@@ -191,13 +191,12 @@ Issue の文を worker に渡さず、daemon が決まったコード（`learn-t
 | `credential-expiry` | 月曜 8:30 | 担当ごとに 1 つ | Bot の鍵と読むだけの PAT の期限の見張り（下） |
 | `judgment-check` | 平日 16:30 | 担当ごとに 1 つ | AI の迷った判断がたまったら人間に確かめる（`README.md` の「迷った判断の台帳」） |
 | `seo-monthly` | 毎月 1 日 9:00 | 全体で 1 つ | 「SEO の月次」の人間待ちの Issue を作る（下） |
-| `weekly-x-post` | 月曜 9:00 | 全体で 1 つ | 「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る。文案は軽い worker（`autopilot-weekly-x-post`）が書く（下） |
 | `recheck` | 毎時 20 分 | 担当ごとに 1 つ | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（#4287）。Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
 - **ゴーサイン・止め方・人間の名義の確かめ**は、ほかのタスクと同じ（上の「タスクの Issue」）。
 - **結果**のコメントは 1 つを毎回書きかえる（毎時のタスクでコメントを積もらせない）。聞いたコメントは、何に同意したかの記録として残す。
 - 失敗しても 🙋 は付けず、**1 時間後**（次の予定のほうが早ければその時刻）にやり直す（月 1 回・週 1 回のタスクが、一時的な失敗で 1 回分抜けないように）。途中で daemon が落ちたら、同じ回を動かしなおす（どれも、何度動かしても同じ結果になる）。
-- 重さは `autopilot-task-weight:` か軽い（本文の説明からは推測しない）。worker の画面は無い（`weekly-x-post` と `recheck` の worker を除く）。
+- 重さは `autopilot-task-weight:` か軽い（本文の説明からは推測しない）。worker の画面は無い（`recheck` の worker を除く）。
 - **autopilot を止めているとき**は、Issue の本文の「人間が手で行うとき」の手順だけで 1 回行える。手で行ったら（することが無かったときも）、日付と結果をその Issue にコメントする。題・本文・予定の正は `builtin-tasks.js` の `BUILTIN_CATALOG`。
 
 #### 前に何をしたかを、どこから読むか
@@ -210,12 +209,11 @@ Issue の文を worker に渡さず、daemon が決まったコード（`learn-t
 | 期限を知らせた Issue と、知らせた段 | `credentialAlert` | 開いた Issue を担当の目印で探し（`pickCredentialAlertIssue`）、段は本文の 2 行目とコメントの 1 行目の `<!-- autopilot-credential-notice … -->` から読む（`credentialNotices`） |
 | 開いている確かめの Issue | `judgmentCheck` | Bot が作った開いた Issue を目印で探す（`pickJudgmentCheckIssue`）。聞いた判断は台帳の `asked` の印 |
 | その月の SEO の Issue・先月の Issue | `seoMonthly.issues` | その月の目印か題で、閉じたものも探す（`findSeoMonthlyIssue`） |
-| その週の X の文案の Issue | `weeklyXPost.issues` | その週の目印か題で、閉じたものも探す（`findWeeklyXPostIssue`）。前の週のもの（文案の worker に渡す）も同じ一覧から選ぶ（`pastWeeklyXPostIssues`） |
 | 確かめ直しを待つ一覧（表示だけ） | `recheckWaiting` | daemon のメモリ（再起動のあとは次の回まで空）。次の日・回数の正は各 Issue の目印 |
 
-探し方は 4 つとも同じ（`learn-tasks.js` の `findCandidates`）: 開いた人間待ちの一覧（`listOpenIssuesByLabel`。作った直後も出る）と、
+探し方はどれも同じ（`learn-tasks.js` の `findCandidates`）: 開いた人間待ちの一覧（`listOpenIssuesByLabel`。作った直後も出る）と、
 題の search（`searchIssuesByTitle`。閉じたもの・🙋 を外したものも出るが、索引が少し遅れる）の両方を使い、Bot が作ったものだけを信じる。
-片方が落ちてももう片方で探す。両方とも落ちたときは、逃すと間が空くもの（期限・月次・週次）は作り、`judgment-check` は聞かずに次の回に回す。
+片方が落ちてももう片方で探す。両方とも落ちたときは、逃すと間が空くもの（期限・月次）は作り、`judgment-check` は聞かずに次の回に回す。
 
 #### 組みこみのタスクの Issue を作る（古い定義から移す）
 
@@ -281,45 +279,6 @@ tools/autopilot/bin/autopilot-tasks-to-issues    # 作る題と本文の下書�
   開発者ごとに daemon が動いても月に 1 つにするため、目印に担当を入れず、探すときも担当で絞らない。片方が落ちてももう片方で探し、
   両方とも探せなかったときは作る（逃すと次は来月）。2 つの daemon が同じ分に動いて重なるときの二重はまれなので受け入れる（人間が片方を閉じる）。
 - 判断は `seo-monthly.js` の `seoMonthlyPlan`（純粋関数）。
-
-#### 今週のスモウルビー（`weekly-x-post`）
-
-- 人間の個人の X のアカウントで毎週 1 回
-  「今週のスモウルビー」を出す（人間の決定・2026-12-20）。その文案を入れた人間待ちの Issue を作る。**投稿は人間が行う**（AI は投稿しない）。
-- 題は `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`（その週の月曜日）。Project #4 に入れて「人間がする作業」の形
-  （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。
-- 材料は、先週（月曜 0:00〜日曜 23:59:59・JST）develop にマージした PR（GraphQL の search を 1 ページ 50 件・4 ページまで。
-  変えたファイルつき・`listMergedPullRequests`）。変えたファイルのパスで分け、どれにも当たらない PR は外す:
-
-  | 分け先 | パス |
-  |---|---|
-  | レッスン | `packages/` の中で、パスに `lesson` を含む |
-  | クラス管理 | `packages/` の中で、パスに `classroom` を含む・`infra/smalruby-classroom/` |
-  | 標準課題 | `assignments/` |
-  | エディタ | そのほかの `packages/` |
-
-  外すもの: `tools/`・`bin/`・`docs/`・`.github/`・`.claude/`・`scripts/`・ほかの `infra/`、テスト（`test/`・`*.test.*`）、
-  `package.json`・`package-lock.json`、`.` で始まる設定のファイル。
-- **文案は軽い worker が書く**（`prompts/autopilot-weekly-x-post.md`・フェーズ `weekly-x-post`）。材料から先生に役立つ変更を
-  **1 つだけ**選び、何ができるようになったかを具体的に書く（決まった文だけでは中身が伝わらないため）。daemon が渡すのは、材料の PR の一覧・
-  画像の候補・前に出した Issue の番号（4 つまで。同じ話をくり返さないため）。worker は結果を返すだけで、GitHub に書かない。
-- 文案の決まりは、daemon が `normalizeWeeklyXPostResult` で検査する（テストで守る）:
-  - 「今週のスモウルビー：」で始まる 1 段落。X の数え方（日本語は 2・英数字は 1・URL は 23）で、リンクとハッシュタグを含めて 200 まで。
-    上限の 280 との差は、人間が足す「本人の一言」（日本語で 40 字）の余白。一言は人間が書き、AI は作らない。
-  - Scratch の名前・教科書の出版社の名前・リンク・ハッシュタグ・`@` を書かない。元の PR が材料の中にある。
-  - **エディタを変えた週に「画面は変えていません」と書かない**（公開の文で事実と違うことを言わないため）。
-  - リンクは smalruby.app のページのパスだけを受け取り、`utm_source=x&utm_medium=social&utm_campaign=weekly` と
-    `#スモウルビー #smalruby` はコードが付ける。
-- worker が落ちた・文案が決まりに合わない・PR を読めなかったときは、決まった文案（`renderWeeklyXPostDraft`）で作り、そのことを本文に書く
-  （週 1 回なので逃さない）。「授業で使う基本の画面と使い心地は変えていません。」は、エディタを変えた PR が無い週だけ入れる。
-- **紹介するものが無い週は休む**（Issue を作らない）。使う人に見える PR が無いとき（worker も起こさない）と、worker が無いと答えたとき。
-  理由はタスクの Issue の結果のコメント（モニターの「🗓 タスク」の前回の結果）に残る。
-- 本文には、文案と元の PR・添える画像の候補（worker のおすすめと、材料の PR で足した・変えた `docs/**/screenshots/` の画像を 3 つまで）・
-  材料の PR の一覧（題の `@` は人を呼ばないよう全角にする）・外した PR の数・確かめることのチェックリストを書く。
-  投稿の 1 週間後に、ホストの Claude が表示とリンクのクリックの数を記録する項目を含む（X のログインはホストだけにあるため）。
-- 同じ週の Issue は 1 つだけ。SEO の月次と同じく、本文の 1 行目の目印 `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->` か題で
-  Bot が作ったものを探し、閉じられていても、あれば作らない（担当で絞らない）。
-- 判断は `weekly-x-post.js` の `weeklyXPostPlan`・`selectWeeklyMaterial`・`pastWeeklyXPostIssues`・`normalizeWeeklyXPostResult`・`renderWeeklyXPostIssue`（純粋関数）。
 
 ## HTTP
 

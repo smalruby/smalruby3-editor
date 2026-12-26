@@ -5,6 +5,19 @@
     width: 360px;
 }
 
+/* === Smalruby: Start of slider title wrap === */
+/* Wrap a long title before the close button. The shared modal does not wrap its title, which is
+   centered, so keep the button, its ring, the padding and the border clear on both sides. */
+.title {
+    max-width: calc(min(360px, 100vw) - 6.25rem);
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+/* === Smalruby: End of slider title wrap === */
+
 .body {
     background: $ui-white;
     padding: 1.5rem 2.25rem;

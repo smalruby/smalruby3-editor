@@ -143,6 +143,16 @@ export const renderAlert = (report) =>
         '見ているものの説明は `docs/autopilot/compromise.md` の「毎日の見張り」。',
     ].join('\n');
 
+/** メールで読む人のための短い文。メールの画面で、開かなくても何が見つかったかが分かるようにする */
+export const renderMailComment = (findings) =>
+    [
+        `@${HUMANS[0]} Bot のふだんと違う動きを ${findings.length} 件見つけました。**乗っ取りの疑いがあるものとして確かめてください。**`,
+        '',
+        ...findings.map((f) => `- ${f}`),
+        '',
+        '心当たりが無ければ、コンテナを止めてください（ホスト用の clone で `bin/devc stop`）。続きは、この Issue の本文の「人間がすること」。',
+    ].join('\n');
+
 // ---- ここから下は GitHub の読み書き ----
 
 const REPO = process.env.GITHUB_REPOSITORY || 'smalruby/smalruby3-editor';
@@ -236,11 +246,17 @@ const scan = (now) => {
     return { findings, counts, tasks: tasks.length, commits: commits.length, guardFiles, since };
 };
 
-/** 開いている知らせがあればコメントを足し、無ければ作る。担当を付けるので、人間にメールが届く */
-const notify = (body) => {
+/**
+ * 開いている知らせがあればコメントを足し、無ければ作る。
+ * 担当を付けて作っただけでは、メールに「割り当てられた」としか出ないので、見つけたものをメンションつきのコメントでも書く。
+ */
+export const notify = ({ findings, body }, { pages, gh }) => {
     const mine = pages(`repos/${REPO}/issues?state=open&creator=github-actions[bot]&per_page=100`).find((i) => i.title === ALERT_TITLE);
     if (mine) gh(['issue', 'comment', String(mine.number), '--repo', REPO, '--body', body]);
-    else gh(['issue', 'create', '--repo', REPO, '--title', ALERT_TITLE, '--body', body, '--label', HITL_LABEL, '--assignee', HUMANS[0]]);
+    else {
+        const url = gh(['issue', 'create', '--repo', REPO, '--title', ALERT_TITLE, '--body', body, '--label', HITL_LABEL, '--assignee', HUMANS[0]]).trim();
+        gh(['issue', 'comment', url, '--repo', REPO, '--body', renderMailComment(findings)]);
+    }
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -250,5 +266,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## autopilot の見張り\n\n${report}\n`);
     // 見つけても成功で終える。失敗は「見切れなかった」ことだけを表し、次の回が前に見終えた所から見直す
-    if (result.findings.length && process.argv.includes('--notify')) notify(renderAlert(report));
+    if (result.findings.length && process.argv.includes('--notify')) {
+        notify({ findings: result.findings, body: renderAlert(report) }, { pages, gh });
+    }
 }
