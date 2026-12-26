@@ -1758,6 +1758,8 @@ export default {
         '「{ SOURCE }」はスモウルビーでは使えません。\nキーと値を順に見るときは、{ NAME }.each do |k, v| と書きます（k がキー、v が値）。\n配列にするときは、先に { ARRAY } = [] と書き、{ NAME }.each do |k, v| の中に { ARRAY }.push({ ITEM }) と書きます。',
     'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
         '「{ SOURCE }」はスモウルビーでは使えません。\n{ ASSIGN } と書いても、配列にはなりません。\n代わりに { ARRAY } = [] と書き、{ NAME }.each do |k, v| の中に { ARRAY }.push({ ITEM }) と書いて、配列に入れます（k がキー、v が値）。',
+    'gui.smalruby3.rubyToBlocksConverter.returnValue':
+        '「{ SOURCE }」はスモウルビーでは使えません。\n{ NAME } が返す値は数か文字列で、配列やハッシュにはなりません。\n使えるのは { NAME }[0]、{ NAME }.length、{ NAME }.include?("a")、{ NAME }.empty? などです。',
     'gui.smalruby3.rubyToBlocksConverter.whenValue':
         '「{ SOURCE }」はスモウルビーでは使えません。\nwhen に書けるのは、数・文字列・変数・式を 1 つだけです。ほかの分け方をするときは、if と elsif を使います（例: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':

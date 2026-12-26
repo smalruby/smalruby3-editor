@@ -777,6 +777,8 @@ export default {
         '「{ SOURCE }」はスモウルビーではつかえません。\nキーとあたいをじゅんにみるときは、{ NAME }.each do |k, v| とかきます（k がキー、v があたい）。\nはいれつにするときは、さきに { ARRAY } = [] とかき、{ NAME }.each do |k, v| のなかに { ARRAY }.push({ ITEM }) とかきます。',
     'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
         '「{ SOURCE }」はスモウルビーではつかえません。\n{ ASSIGN } とかいても、はいれつにはなりません。\nかわりに { ARRAY } = [] とかき、{ NAME }.each do |k, v| のなかに { ARRAY }.push({ ITEM }) とかいて、はいれつにいれます（k がキー、v があたい）。',
+    'gui.smalruby3.rubyToBlocksConverter.returnValue':
+        '「{ SOURCE }」はスモウルビーではつかえません。\n{ NAME } がかえすあたいはかずかもじれつで、はいれつやハッシュにはなりません。\nつかえるのは { NAME }[0]、{ NAME }.length、{ NAME }.include?("a")、{ NAME }.empty? などです。',
     'gui.smalruby3.rubyToBlocksConverter.whenValue':
         '「{ SOURCE }」はスモウルビーではつかえません。\nwhen にかけるのは、かず・もじれつ・へんすう・しきを 1 つだけです。ほかのわけかたをするときは、if と elsif をつかいます（れい: if { NAME } == 1 || { NAME } == 2）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':

@@ -1534,6 +1534,8 @@ export default {
         '"{ SOURCE }" cannot be used in Smalruby.\nTo look at the keys and the values in order, write { NAME }.each do |k, v| (k is the key and v is the value).\nTo make an array of them, first write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v|.',
     'gui.smalruby3.rubyToBlocksConverter.hashListInVariable':
         '"{ SOURCE }" cannot be used in Smalruby.\n{ ASSIGN } does not make an array.\nInstead, write { ARRAY } = [], and write { ARRAY }.push({ ITEM }) in { NAME }.each do |k, v| to put them in the array (k is the key and v is the value).',
+    'gui.smalruby3.rubyToBlocksConverter.returnValue':
+        '"{ SOURCE }" cannot be used in Smalruby.\nWhat { NAME } returns is a number or a string, not an array or a hash.\nWhat it can use is { NAME }[0], { NAME }.length, { NAME }.include?("a"), { NAME }.empty? and so on.',
     'gui.smalruby3.rubyToBlocksConverter.whenValue':
         '"{ SOURCE }" cannot be used in Smalruby.\nOnly one number, string, variable or expression can be written in when. For other cases, use if and elsif (e.g. if { NAME } == 1 || { NAME } == 2).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':

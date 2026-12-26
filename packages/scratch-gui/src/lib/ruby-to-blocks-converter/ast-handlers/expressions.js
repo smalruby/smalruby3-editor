@@ -6,6 +6,7 @@ import {
     comparisonError,
     rejectArrayResultInOperator,
     rejectCallOnArrayResult,
+    rejectCallOnReturnValue,
     rejectCallWithoutBlock,
 } from '../form-without-block-errors';
 import { nodeTypeName } from '../node-walk';
@@ -246,6 +247,8 @@ const ExpressionHandlers = {
         const hasUnknownOperand = () =>
             hasCommandValue ||
             [receiver, ...args].some((a) => this._isUnconvertedValue(a) && nodeTypeName(a.node) !== 'RangeNode');
+
+        rejectCallOnReturnValue(this, node, receiver, args);
 
         // The body of `@a.map { |x| x * 2 }` is a value, and `|(k, v)|` has no place in the blocks: told first,
         // they would not say that `map` cannot be used (issue #4935). `each` is a loop, whose body is what is wrong.

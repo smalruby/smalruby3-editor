@@ -70,10 +70,10 @@ const AssignmentHandlers = {
      */
     visitIndexOperatorWriteNode(node) {
         const visitValue = (child) => this._splitPreBlocksAndValue(this._visitAsValue(child)).value;
-        visitValue(node.receiver);
+        const receiver = visitValue(node.receiver);
         const keys = (node.arguments_ ? node.arguments_.arguments_ : []).map(visitValue);
         const value = visitValue(node.value);
-        throw elementAssignError(this, node, keys, value);
+        throw elementAssignError(this, node, receiver, keys, value);
     },
 
     // `@h[:a] ||= 1`
