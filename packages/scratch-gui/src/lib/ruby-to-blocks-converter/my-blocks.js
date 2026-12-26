@@ -72,6 +72,93 @@ const copyIntoParameterList = (converter, name, list, source) => {
 };
 
 /**
+ * The mutation of the prototype of a procedure.
+ * @param {object} procedure - The procedure.
+ * @returns {object} The mutation.
+ */
+const prototypeMutation = (procedure) => ({
+    argumentdefaults: JSON.stringify(procedure.argumentDefaults),
+    argumentids: JSON.stringify(procedure.argumentIds),
+    argumentnames: JSON.stringify(procedure.argumentNames),
+    children: [],
+    proccode: procedure.procCode.join(' '),
+    tagName: 'mutation',
+    warp: procedure.warp ? 'true' : 'false',
+});
+
+/**
+ * Find the argument of a method that a block reads.
+ * @param {object} converter - The converter.
+ * @param {object} block - The block.
+ * @returns {?object} The procedure of the method and the variable of the argument, or null.
+ */
+const argumentReadBy = (converter, block) => {
+    const { procedures, argumentBlocks } = converter._context;
+    for (const procedure of Object.values(procedures)) {
+        const variable = procedure.argumentVariables.find((v) => (argumentBlocks[v.id] || []).includes(block.id));
+        if (variable) return { procedure, variable };
+    }
+    return null;
+};
+
+/**
+ * Write the Boolean arguments of a procedure into its prototype and the calls made before they were known
+ * to be Boolean ones (in the method itself, or before the `def`).
+ * @param {object} converter - The converter.
+ * @param {object} procedure - The procedure, whose `def` the converter has come to.
+ */
+const updateBooleanArguments = (converter, procedure) => {
+    const { blocks, procedureCallBlocks, procedureCallNodes, store } = converter._context;
+    const booleanIndexes = [];
+    procedure.argumentVariables.forEach((v, i) => {
+        if (v.isBoolean) {
+            booleanIndexes.push(i);
+            procedure.procCode[i + 1] = '%b';
+            procedure.argumentDefaults[i] = 'false';
+            procedure.argumentBlocks[i].opcode = 'argument_reporter_boolean';
+            converter._setBlockType(procedure.argumentBlocks[i], 'value_boolean');
+        }
+    });
+    if (booleanIndexes.length === 0) return;
+
+    (procedureCallBlocks[procedure.id] || []).forEach((id) => {
+        const call = blocks[id];
+        call.mutation.proccode = procedure.procCode.join(' ');
+        booleanIndexes.forEach((booleanIndex) => {
+            const input = call.inputs[procedure.argumentIds[booleanIndex]];
+            // `foo(false)` in the method itself after `if n` left the input empty (issue #5282)
+            if (!input) return;
+            const inputBlock = blocks[input.block];
+            if (!inputBlock) return;
+            if (converter._getBlockType(inputBlock) !== 'value_boolean') {
+                // `foo(x)` in a method before the `def` of `foo`: `x` becomes a Boolean argument, as it does
+                // after the `def`. Otherwise (`foo(5)`) it is the same error as after the `def`, as a text
+                // block in a Boolean input breaks the code tab (issue #5282).
+                const argument = argumentReadBy(converter, inputBlock);
+                if (!argument) {
+                    throw new RubyToBlocksConverterError(
+                        procedureCallNodes[id],
+                        converter._translator(converterMessages.invalidMyBlockArgumentType, {
+                            NAME: procedure.name,
+                            INDEX: booleanIndex + 1,
+                        }),
+                    );
+                }
+                converter._makeArgumentBoolean(argument.variable);
+                updateBooleanArguments(converter, argument.procedure);
+                const prototype = blocks[argument.procedure.argumentBlocks[0].parent];
+                // The method being converted gets its mutation at the end of its `def`
+                if (prototype.mutation) prototype.mutation = prototypeMutation(argument.procedure);
+            }
+            if (input.shadow) {
+                store.deleteBlock(input.shadow);
+                input.shadow = null;
+            }
+        });
+    });
+};
+
+/**
  * My Blocks converter
  */
 const MyBlocksConverter = {
@@ -562,57 +649,8 @@ const MyBlocksConverter = {
                 throw converter._wrongInstructionError(procedure.valueCallNodesToCheck[0]);
             }
 
-            const booleanIndexes = [];
-            procedure.argumentVariables.forEach((v, i) => {
-                if (v.isBoolean) {
-                    booleanIndexes.push(i);
-                    procedure.procCode[i + 1] = '%b';
-                    procedure.argumentDefaults[i] = 'false';
-                    procedure.argumentBlocks[i].opcode = 'argument_reporter_boolean';
-                    converter._setBlockType(procedure.argumentBlocks[i], 'value_boolean');
-                }
-            });
-
-            if (
-                booleanIndexes.length > 0 &&
-                Object.prototype.hasOwnProperty.call(converter._context.procedureCallBlocks, procedure.id)
-            ) {
-                converter._context.procedureCallBlocks[procedure.id].forEach((id) => {
-                    const b = converter._context.blocks[id];
-                    b.mutation.proccode = procedure.procCode.join(' ');
-                    booleanIndexes.forEach((booleanIndex) => {
-                        const input = b.inputs[procedure.argumentIds[booleanIndex]];
-                        // `foo(false)` in the method itself after `if n` left the input empty (issue #5282)
-                        if (!input) return;
-                        const inputBlock = converter._context.blocks[input.block];
-                        // `foo(5)` before the argument was known to be a Boolean: the same error as after it,
-                        // as a text block in a Boolean input breaks the code tab (issue #5282)
-                        if (inputBlock && converter._getBlockType(inputBlock) !== 'value_boolean') {
-                            throw new RubyToBlocksConverterError(
-                                converter._context.procedureCallNodes[id],
-                                converter._translator(converterMessages.invalidMyBlockArgumentType, {
-                                    NAME: procedure.name,
-                                    INDEX: booleanIndex + 1,
-                                }),
-                            );
-                        }
-                        if (inputBlock && input.shadow) {
-                            converter._context.store.deleteBlock(input.shadow);
-                            input.shadow = null;
-                        }
-                    });
-                });
-            }
-
-            customBlock.mutation = {
-                argumentdefaults: JSON.stringify(procedure.argumentDefaults),
-                argumentids: JSON.stringify(procedure.argumentIds),
-                argumentnames: JSON.stringify(procedure.argumentNames),
-                children: [],
-                proccode: procedure.procCode.join(' '),
-                tagName: 'mutation',
-                warp: procedure.warp ? 'true' : 'false',
-            };
+            updateBooleanArguments(converter, procedure);
+            customBlock.mutation = prototypeMutation(procedure);
 
             return block;
         });
