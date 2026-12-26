@@ -9,6 +9,7 @@ import { showKoshienStage, isKoshienGameInColumn } from '../../reducers/koshien-
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
 import KoshienPracticeGame from '../koshien-practice-game/koshien-practice-game.jsx';
 import styles from '../studuino-right-column/studuino-right-column.css';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import koshienStyles from './koshien-right-column.css';
 
 // the runtime event of the koshien extension on every change of the practice game (KoshienBlocks.MOCK_STATE_EVENT)
@@ -116,11 +117,11 @@ const KoshienRightColumn = ({
                             <FormattedMessage
                                 {...messages.hidden}
                                 values={{
-                                    // the name is cut with "…" when long: the title shows all of it (#4117)
+                                    // cut with "…" when long: the mouse and a tap show all of it (#5119)
                                     name: (
-                                        <b className={koshienStyles.name} title={targetName || null}>
+                                        <TruncatedText as="b" className={koshienStyles.name}>
                                             {targetName || ''}
-                                        </b>
+                                        </TruncatedText>
                                     ),
                                 }}
                             />
