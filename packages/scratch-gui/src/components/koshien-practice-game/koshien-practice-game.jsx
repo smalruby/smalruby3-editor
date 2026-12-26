@@ -139,6 +139,29 @@ const lastEntryKeyOf = (snapshot) => {
 };
 
 /**
+ * The line of the error that stopped the AI. The VM writes it when it marks the game halted; after it, only
+ * lines of the kind "event" come.
+ * @param {?object} snapshot - The latest mock state of the VM (or null).
+ * @returns {number} The index of the entry in the journal, or -1 when no error stopped the AI.
+ */
+const haltErrorIndexOf = (snapshot) => {
+    if (!snapshot || !snapshot.halted) return -1;
+    return (snapshot.journal || []).map((entry) => entry.kind).lastIndexOf('error');
+};
+
+/**
+ * Scrolls the journal so that a line starts at its top. Only the journal is scrolled: scrollIntoView could move
+ * the page around it, too.
+ * @param {HTMLElement} journal - The element of the journal.
+ * @param {HTMLElement} line - The element of the line in it.
+ */
+const scrollToLine = (journal, line) => {
+    const distance = line.getBoundingClientRect().top - journal.getBoundingClientRect().top - journal.clientTop;
+    // rounded down: the top of the letters is not cut
+    journal.scrollTop = Math.floor(journal.scrollTop + distance);
+};
+
+/**
  * Follows the size of an element.
  * @param {object} ref - The ref of the element.
  * @returns {{width: number, height: number, measured: boolean}} The width and the height in pixels, and
@@ -263,31 +286,66 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
     const hasGame = Boolean(game);
     // the last entry the journal was scrolled to (see lastEntryKeyOf)
     const followedEntryRef = useRef(null);
+    // the entry of the error that stopped the AI the journal was scrolled to: the entry itself, because the
+    // next game can stop at an error with the same words
+    const followedErrorRef = useRef(null);
+    // the element of that error while the AI is stopped by it (null in any other game)
+    const errorLineRef = useRef(null);
+    // where the journal was scrolled to show the error and its height then, or null once the reader scrolled it
+    const errorPlaceRef = useRef(null);
+    const showError = useCallback(() => {
+        const el = journalRef.current;
+        scrollToLine(el, errorLineRef.current);
+        // read back: the browser keeps it within the journal
+        errorPlaceRef.current = { top: el.scrollTop, height: el.clientHeight };
+    }, []);
+    const handleJournalScroll = useCallback(() => {
+        const el = journalRef.current;
+        const place = errorPlaceRef.current;
+        // With another height, it is the browser that scrolled (a higher journal has less to scroll): the
+        // observer of the size, told after this, shows the error again.
+        if (!place || el.clientHeight !== place.height) return;
+        if (Math.abs(el.scrollTop - place.top) > 1) errorPlaceRef.current = null;
+    }, []);
     useEffect(() => {
         // Keep the newest entry in view while the game runs. After the game, follow only the entries added at
         // the end (the goal, the game is over), then let the journal be read: it is not pulled back (#4202).
+        // When an error stopped the AI, show how the error starts instead: it says what is wrong, and it is
+        // longer than the journal is high (#5139).
         const el = journalRef.current;
         if (!el) return;
+        const errorIndex = haltErrorIndexOf(snapshot);
+        errorLineRef.current = errorIndex < 0 ? null : el.children[errorIndex];
         const key = lastEntryKeyOf(snapshot);
-        if (game && game.over && key === followedEntryRef.current) return;
+        if (errorIndex >= 0 && snapshot.journal[errorIndex] !== followedErrorRef.current) {
+            followedErrorRef.current = snapshot.journal[errorIndex];
+            followedEntryRef.current = key;
+            showError();
+            return;
+        }
+        if (game && (game.over || errorIndex >= 0) && key === followedEntryRef.current) return;
         followedEntryRef.current = key;
+        errorPlaceRef.current = null;
         el.scrollTop = el.scrollHeight;
-    }, [snapshot, game]);
+    }, [snapshot, game, showError]);
 
     // In the Japanese tab the column is hidden and the scroll of the journal goes back to the top: when it is
-    // shown again, show the newest entry (#4202). A resize while it is shown (the wide log) does not move it.
+    // shown again, show the newest entry (#4202), or the error that stopped the AI (#5139). A resize while it is
+    // shown (the wide log) does not move it, but the error stays at the top until the journal is scrolled: a
+    // higher journal scrolls back by itself, and would hide the error when it is low again.
     useEffect(() => {
         const el = journalRef.current;
         if (!el || typeof ResizeObserver === 'undefined') return () => {};
         let shown = el.clientHeight > 0;
         const observer = new ResizeObserver(() => {
             const now = el.clientHeight > 0;
-            if (now && !shown) el.scrollTop = el.scrollHeight;
+            if (now && errorLineRef.current && (!shown || errorPlaceRef.current)) showError();
+            else if (now && !shown) el.scrollTop = el.scrollHeight;
             shown = now;
         });
         observer.observe(el);
         return () => observer.disconnect();
-    }, [hasGame]);
+    }, [hasGame, showError]);
 
     const me = game && game.pawns.find((pawn) => pawn.isUser);
     const rival = game && game.pawns.find((pawn) => !pawn.isUser);
@@ -342,9 +400,12 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
             ],
         };
     }
-    const statusLabel = (status) => {
+    const statusLabel = (status, halted = false) => {
         if (status === 'completed') return intl.formatMessage(panelMessages.statusCompleted);
         if (status === 'timeup') return intl.formatMessage(panelMessages.statusTimeup);
+        // The user's AI was stopped by an error: the game is kept for reading
+        // but nothing runs any more, so it is no longer "playing".
+        if (halted) return intl.formatMessage(panelMessages.statusHalted);
         return intl.formatMessage(panelMessages.statusPlaying);
     };
 
@@ -436,7 +497,9 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                 <div className={styles.pawnMe} data-testid="koshien-practice-game-me">
                                     <div className={styles.pawnName}>
                                         {`${intl.formatMessage(panelMessages.you)}: ${me.name} (player${me.side})`}
-                                        <span className={styles.pawnStatus}>{` ${statusLabel(me.status)}`}</span>
+                                        <span className={styles.pawnStatus}>
+                                            {` ${statusLabel(me.status, Boolean(snapshot.halted))}`}
+                                        </span>
                                     </div>
                                     <div>
                                         {`${intl.formatMessage(panelMessages.score)} ${me.score} / (${me.x}:${me.y})`}
@@ -471,7 +534,12 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                         <div className={styles.journalTitle} ref={journalTitleRef}>
                             {intl.formatMessage(panelMessages.journal)}
                         </div>
-                        <div className={styles.journal} data-testid="koshien-practice-game-journal" ref={journalRef}>
+                        <div
+                            className={styles.journal}
+                            data-testid="koshien-practice-game-journal"
+                            ref={journalRef}
+                            onScroll={handleJournalScroll}
+                        >
                             {(snapshot.journal || []).map((entry, i) => (
                                 <div
                                     className={
@@ -512,6 +580,8 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
 KoshienPracticeGame.propTypes = {
     snapshot: PropTypes.shape({
         connected: PropTypes.bool,
+        halted: PropTypes.bool,
+        stopped: PropTypes.bool,
         strategy: PropTypes.string,
         game: PropTypes.object,
         myMap: PropTypes.array,

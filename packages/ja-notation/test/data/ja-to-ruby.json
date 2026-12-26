@@ -624,6 +624,13 @@
             "ja": "1 == 1 の間繰り返す:\n    x = 1\n\ny = 2",
             "ruby": "loop do\n  x = 1\nend\n\ny = 2",
             "jaLines": [1, 2, 2, 3, 4]
+        },
+        {
+            "title": "不定 is nil, a value not decided yet (#3141)",
+            "table": "none",
+            "ja": "もし a == 不定 ならば:\n    a = 1\nb = a != 不定",
+            "ruby": "if a == nil\n  a = 1\nend\nb = a != nil",
+            "jaLines": [1, 2, 2, 3]
         }
     ]
 }

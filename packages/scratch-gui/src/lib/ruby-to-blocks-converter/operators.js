@@ -28,6 +28,29 @@ const OPERATORS_SENDS = [
 ];
 
 /**
+ * The marker of an "=" block that compares with `nil` (issue #3141). The generator writes `nil`
+ * for its right side while that is still empty.
+ * @type {string}
+ */
+const NIL_MARKER = '@ruby:nil';
+
+/**
+ * Take `nil` out of `a == nil` / `nil == a` (and `!=`): there is no block for `nil`, so it
+ * becomes an empty right side of "=" with `@ruby:nil` on the "=" block. `nil` on the left goes
+ * to the right.
+ * @param {object} converter - The converter.
+ * @param {*} receiver - The left side.
+ * @param {*} rh - The right side.
+ * @returns {?{receiver: *, rh: string}} The sides to use, or null when neither is nil (or both).
+ */
+const nilComparison = (converter, receiver, rh) => {
+    const leftNil = converter.isNil(receiver);
+    const rightNil = converter.isNil(rh);
+    if (leftNil === rightNil) return null;
+    return { receiver: rightNil ? receiver : rh, rh: '' };
+};
+
+/**
  * Operators converter
  */
 const OperatorsConverter = {
@@ -106,12 +129,15 @@ const OperatorsConverter = {
         });
 
         converter.registerOnSend('any', '!=', 1, (params) => {
-            const { receiver, args, name } = params;
+            const { args, name } = params;
             let rh = args[0];
             if (_.isArray(rh)) {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
             }
+            const nilSide = nilComparison(converter, params.receiver, rh);
+            const receiver = nilSide ? nilSide.receiver : params.receiver;
+            if (nilSide) rh = nilSide.rh;
 
             const index = (converter._context.methodCallIndices[name] || 0) + 1;
             converter._context.methodCallIndices[name] = index;
@@ -126,7 +152,10 @@ const OperatorsConverter = {
                 '',
             );
             converter._addTextInput(equalsBlock, 'OPERAND2', converter._isNumber(rh) ? rh.toString() : rh, '50');
-            equalsBlock.comment = converter._createComment(commentText, equalsBlock.id);
+            equalsBlock.comment = converter._createComment(
+                nilSide ? `${commentText},${NIL_MARKER}` : commentText,
+                equalsBlock.id,
+            );
 
             const block = converter._createBlock('operator_not', 'value_boolean');
             converter._addInput(block, 'OPERAND', equalsBlock);
@@ -247,11 +276,17 @@ const OperatorsConverter = {
 
         ['>', '<', '=='].forEach((operator) => {
             converter.registerOnSend('any', operator, 1, (params) => {
-                const { receiver, args, node } = params;
+                const { args, node } = params;
+                let receiver = params.receiver;
                 let rh = args[0];
                 if (_.isArray(rh)) {
                     if (rh.length !== 1) return null;
                     rh = rh[0];
+                }
+                const nilSide = operator === '==' ? nilComparison(converter, receiver, rh) : null;
+                if (nilSide) {
+                    receiver = nilSide.receiver;
+                    rh = nilSide.rh;
                 }
 
                 // For >, <: reject symbol args (Ruby raises ArgumentError for mixed types)
@@ -280,6 +315,7 @@ const OperatorsConverter = {
                     '',
                 );
                 converter._addTextInput(block, 'OPERAND2', converter._isNumber(rh) ? rh.toString() : rh, '50');
+                if (nilSide) block.comment = converter._createComment(NIL_MARKER, block.id);
                 return block;
             });
         });

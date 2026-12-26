@@ -49,11 +49,24 @@ const playEveryLine = (blocks) => {
         client.turnOver();
     }
     client.turnOver();
+    const first = texts(blocks);
+    // The user's goal, then the turns of the rival; positions without a value.
+    client.connect('p1');
+    client.getMapArea(null);
+    client.moveTo('');
+    client.turnOver();
+    client.getMapArea('', { nilItem: true });
+    [client._session._pawn(1).x, client._session._pawn(1).y] = client._session.goal;
+    client.turnOver();
+    const second = texts(blocks);
     // Before connecting, in another runtime (connecting clears the journal).
     const before = new KoshienBlocks({ ...blocks.runtime });
     before.getInfo();
     before._mockClient.getMapArea('3:2');
-    return texts(blocks).concat(before._mockClient._journal.map((e) => e.text));
+    return first.concat(
+        second,
+        before._mockClient._journal.map((e) => e.text),
+    );
 };
 
 const KANJI = /[一-鿿]/;
@@ -73,6 +86,12 @@ test('ja: the journal is written in kanji and kana', (t) => {
     t.match(all, /先に「プレイヤー名を◯◯にして、ゲームサーバへ接続する」を実行してください/);
     t.match(all, /50ターンを過ぎました（タイムアップ、スコア /);
     t.match(all, /ゲームは終わりました/);
+    t.match(all, /マップ取得 \(まだ見ていない座標（nil）\)/);
+    t.match(all, /移動 \(空の座標\)/);
+    t.match(all, /マップ取得 \(リストの範囲の外の項目（Ruby では nil）\)/);
+    t.match(all, /相手のターン → ターン4 \(相手: /);
+    t.match(all, /相手は50ターンを過ぎました（タイムアップ、スコア /);
+    t.match(all, /ゲーム終了: 最終スコア 自分 -?\d+ \/ 相手 -?\d+/);
     for (const word of ['よやく', 'さいしゅう', 'じぶん', 'さきに', 'ばくだん', 'すぎました']) {
         t.notOk(all.includes(word), `no hiragana-only word "${word}"`);
     }
@@ -82,7 +101,14 @@ test('ja: the journal is written in kanji and kana', (t) => {
 test('ja-Hira: the journal is written in hiragana only', (t) => {
     const lines = playEveryLine(createBlocks('ja-Hira'));
     // The map name comes from the map data: leave it out of the check.
-    const all = lines.join('\n').replace(/マップ「[^」]*」/g, 'マップ「」');
+    // So do the error messages, which come from the mock game.
+    const all = lines
+        .map((line) => line.replace(/(\)): (移動できない座標です|指定された座標はマップ上に存在しません)$/, '$1'))
+        .join('\n')
+        .replace(/マップ「[^」]*」/g, 'マップ「」');
+    t.match(all, /マップしゅとく \(まだみていないざひょう（nil）\)/);
+    t.match(all, /あいてのターン → ターン4 \(あいて: /);
+    t.match(all, /ゲームしゅうりょう: さいしゅうスコア じぶん /);
     t.match(all, /ゲームかいし: マップ「/);
     t.match(all, /マップしゅとく \(3:2\)/);
     t.match(all, /いどうをよやく \(4:2\)/);
@@ -156,7 +182,10 @@ test('default: the journal is in English', (t) => {
     t.match(all, /Game start: map "/);
     t.match(all, /Move reserved \(4:2\)/);
     t.match(all, /End of turn → turn 2 \(you: /);
-    t.notOk(/[぀-ヿ]/.test(all.replace(/map "[^"]*"/g, '')), 'no Japanese besides the map name');
+    t.notOk(
+        /[぀-ヿ]/.test(all.replace(/map "[^"]*"|\): .*です$|\): .*ません$/gm, '')),
+        'no Japanese besides the map name and the messages of the mock game',
+    );
     t.end();
 });
 

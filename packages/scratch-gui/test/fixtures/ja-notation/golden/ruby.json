@@ -296,7 +296,7 @@
     }
   },
   "ruby-0560bfb414": {
-    "ja": "a = $b + c + 平方根(4)\nもし a > 1 and not a == 2 ならば:\n    a = nil",
+    "ja": "a = $b + c + 平方根(4)\nもし a > 1 and not a == 2 ならば:\n    a = 不定",
     "errors": [
       {
         "line": 1,
@@ -308,9 +308,9 @@
       {
         "line": 3,
         "column": 8,
-        "id": "unsupportedNotation",
+        "id": "nilPlacement",
         "name": "nil",
-        "message": "「nil」は日本語タブでは書けません。ルビータブでは書けます。"
+        "message": "「nil」は日本語タブでは「==」か「!=」で比べるときと「return nil」（不定 を返す）だけに書けます"
       }
     ],
     "back": {

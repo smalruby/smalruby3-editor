@@ -794,6 +794,13 @@
                     "name": "loop do"
                 }
             ]
+        },
+        {
+            "title": "nil is 不定 (#3141)",
+            "table": "none",
+            "ruby": "a = 0\nif a == nil\n  a = 1\nend\nb = nil != a",
+            "ja": "a = 0\nもし a == 不定 ならば:\n    a = 1\nb = 不定 != a",
+            "errors": []
         }
     ]
 }

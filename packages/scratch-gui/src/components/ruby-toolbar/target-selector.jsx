@@ -132,6 +132,9 @@ const TargetSelector = (props) => {
             // read the native event; keyCode 229 covers browsers that omit it.
             if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
             if (e.key === 'Escape') {
+                // Issue #4872: while the list is open, Escape closes only the list, not the pinned full text of
+                // the lesson task bar (it listens on the document).
+                if (showDropdown) e.stopPropagation();
                 setCommandValue('');
                 setShowDropdown(false);
                 e.target.blur();
@@ -139,7 +142,7 @@ const TargetSelector = (props) => {
                 handleSelectTarget(filteredTargets[0].id);
             }
         },
-        [filteredTargets, handleSelectTarget],
+        [filteredTargets, handleSelectTarget, showDropdown],
     );
 
     const handleSelectTargetFromDropdown = useCallback(
