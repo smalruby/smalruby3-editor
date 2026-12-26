@@ -525,6 +525,27 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
         await expectRoundTrip(converter, target, withFoo(line));
     });
 
+    test('a method in the argument of a call in the subject of a case is not saved (#5239)', async () => {
+        // The subject is written in the line of the `case`, after the line that saves the value of the `when`.
+        await expectRoundTrip(
+            converter,
+            target,
+            withFoo(dedent`
+                case foo("ab".reverse.length)
+                when "abc".reverse.length
+                  move(1)
+                end
+            `),
+            withFoo(dedent`
+                @_ret1 = "abc".reverse
+                case foo("ab".reverse.length)
+                when @_ret1.length
+                  move(1)
+                end
+            `),
+        );
+    });
+
     test('the copy of an array into a parameter is not a line between (#5239)', async () => {
         const again = makeSpriteTarget();
         await expectRoundTrip(
@@ -561,6 +582,25 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 def self.f(n)
                   @_ret1 = "ab".reverse
                   return f(@_ret1.length) + "abc".reverse.length
+                end
+            `,
+        );
+    });
+
+    test('a call of the method itself with two methods in its argument is not an error (#5239)', async () => {
+        await expectRoundTrip(
+            converter,
+            target,
+            dedent`
+                def self.f(n)
+                  return f("ab".reverse.length + "abc".reverse.length)
+                end
+            `,
+            dedent`
+                def self.f(n)
+                  @_ret1 = "ab".reverse
+                  @_ret2 = "abc".reverse
+                  return f(@_ret1.length + @_ret2.length)
                 end
             `,
         );
@@ -663,6 +703,21 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
             '  return n + 1',
             'end',
             '',
+            // The method calls itself after it read the values saved in its argument (#5239).
+            'def self.f(n)',
+            '  if n > 5',
+            '    return 1',
+            '  end',
+            '  return n + f("ab".reverse.length + "abc".reverse.length + n)',
+            'end',
+            '',
+            'def self.g(n)',
+            '  if n > 5',
+            '    return 1',
+            '  end',
+            '  return g(("ab" * (n + 1)).length) + ("abc" * (n + 1)).length',
+            'end',
+            '',
             'when_flag_clicked do',
             '  @length = ("ab" * 3).length + "cd".reverse.length',
             '  @chain = ("ab" * 2).length + "cd".reverse.upcase.length',
@@ -693,6 +748,8 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
             '  @arg = foo("ab".reverse.length) + "abc".reverse.length',
             '  @args = foo("ab".reverse.length) + foo("abc".reverse.length)',
             '  @arg_and_two = foo("ab".reverse.length) + "abc".reverse.length + "abcde".reverse.length',
+            '  @recursive_two = f(0)',
+            '  @recursive_arg = g(0)',
             'end',
         ].join('\n');
         const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
@@ -720,6 +777,8 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
         expect(value('arg')).toBe(6);
         expect(value('args')).toBe(7);
         expect(value('arg_and_two')).toBe(11);
+        expect(value('recursive_two')).toBe(6);
+        expect(value('recursive_arg')).toBe(13);
     }, 20000);
 
     test('a line in parentheses in the condition of a loop saves in the same variables at each check (#5228)', async () => {

@@ -255,11 +255,14 @@ const ReturnValueTemps = {
                 const sourceId = sources[reporter.id];
                 const sourceIndex = sourceId ? indexIn(result, sourceId) : -1;
                 if (sourceIndex < 0) return;
+                // The subject of a `case` is written in the line of the `case` with the methods in it.
+                const isWrittenApart =
+                    this._isWrittenAsLine(result[sourceIndex]) && this._isCallWrittenAfterAnotherLine(result, i);
                 if (
                     reporters.some((other) => sources[other.id] !== sourceId) ||
                     sourceIndex !== i - 1 ||
                     toSave.has(reporter.id) ||
-                    this._isCallWrittenAfterAnotherLine(result, i)
+                    isWrittenApart
                 ) {
                     saved.push({ reporter, sourceId, sourceIndex, readIndex: i });
                 }
