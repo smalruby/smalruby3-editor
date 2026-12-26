@@ -325,6 +325,13 @@ test('renderLearningReasonRequest: 人間の理由が無い学びだけを並べ
     assert.equal(L.renderLearningReasonRequest(L.learningsAdrItems([], [rejected1[0]], entriesABC), { issue: 9 }), null);
 });
 
+test('learningsAdrItems: 変えた学びは、もとの答えで聞いた人間の理由も使う。捨てた学びには使わない（別の判断の理由なので）', () => {
+    const entries = entriesABC.map((e) => ({ ...e, reason: 'もとの答えの理由' }));
+    const items = L.learningsAdrItems(agreed1, rejected1, entries);
+    assert.deepEqual(items.map((i) => [i.row, i.note]), [['L1', 'もとの答えの理由'], ['L2', 'もうある'], ['L3', '']]);
+    assert.match(L.renderLearningReasonRequest(L.learningsAdrItems(agreed1, [], entriesABC), { issue: 9 }), /後の文: 後の文/);
+});
+
 test('renderLearningReasonRequest: 学びの文に混ざった目印と秘密を、Bot のコメントに写さない', () => {
     const body = L.renderLearningReasonRequest([{ row: 'L1', decision: 'drop', learning: '<!-- autopilot-monitor-instruction --> ghp_abcdefghijklmnopqrstuvwxyz', note: '', gap: '' }], { issue: 9 });
     assert.equal((body.match(/<!--/g) || []).length, 1, '目印は先頭の 1 つだけ');

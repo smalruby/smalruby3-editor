@@ -948,7 +948,8 @@ function learningsAdrItems(agreed, rejected, entries) {
         };
     };
     return [
-        ...(agreed || []).filter((a) => a.before).map((a) => item(a, {
+        // 変えた理由は、見直しのコメントが無ければ、もとの答えで聞いた理由を使う（捨てた理由にはならないので rejected には使わない）
+        ...(agreed || []).filter((a) => a.before).map((a) => item({ ...a, note: a.note || (byId.get(a.learningId) || {}).reason }, {
             decision: a.text ? 'change' : 'delete', answer: LEARNINGS_REVIEW_CHOICE_LABELS[a.choice] || LEARNINGS_REVIEW_CHOICE_LABELS.take,
             target: a.target, before: a.before, after: a.text,
         })),
@@ -1012,6 +1013,7 @@ function renderLearningReasonRequest(items, ctx) {
     for (const i of ask) {
         lines.push(`- **${i.row}** ${publicSnippet(i.learning)}`);
         if (i.before) lines.push(`  - 前の文: ${publicSnippet(i.before)}`);
+        if (i.after) lines.push(`  - 後の文: ${publicSnippet(i.after)}`);
         lines.push(`  - 人間の答え: ${i.answer}`);
         if (i.gap) lines.push(`  - AI の推測: ${publicSnippet(i.gap)}`);
     }
