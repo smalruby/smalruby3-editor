@@ -453,10 +453,18 @@ describe('the error of right Ruby that has no block', () => {
         expect(text).toContain(`${name}.index(:a.to_s)`);
     });
 
-    test.each(['@h.keys[0..1]', 'say(@h.keys.first)', 'say(@h.keys.join(","))'])(
-        '%s is still converted',
+    test.each(['@h.keys', 'say(@h.keys.first)', 'say(@h.keys.join(","))'])('%s is still converted', async (line) => {
+        expect(await errorsOf(['@h = {a: 1}', line])).toEqual([]);
+    });
+
+    // It was converted without an error, but `[0..1]` was dropped: only `@h.keys` came back (#5103)
+    test.each(['@h.keys[0..1]', '@h.values[0..1]'])(
+        '%s by itself is told as a value, like @s[0..1]',
         async (line) => {
-            expect(await errorsOf(['@h = {a: 1}', line])).toEqual([]);
+            const errors = await errorsOf(['@h = {a: 1}', line]);
+            expect(errors.map(({ row, text }) => [row, text])).toEqual([
+                [2, expect.stringContaining(`「${line}」は値なので、それだけを命令として書くことはできません。`)],
+            ]);
         },
     );
 
