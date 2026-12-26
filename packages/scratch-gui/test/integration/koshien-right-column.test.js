@@ -8,7 +8,7 @@ import path from 'path';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
-const { clickText, clickXpath, getDriver, getLogs, loadUri } = seleniumHelper;
+const { clickText, clickXpath, getDriver, getLogs, Key, loadUri } = seleniumHelper;
 
 const uri = path.resolve(__dirname, '../../build/index.html');
 
@@ -76,6 +76,53 @@ const setStageSize = async (title) => {
     await clickXpath(`//*[@title="${title}"]`);
     await sleep(300);
 };
+
+// shows a match in the practice game, with the player in or out of the water, as the extension does
+const showPracticeGame = async (inWater) => {
+    await driver.executeScript(
+        `
+        const pawn = {
+            x: 1, y: 1, score: 30, status: 'playing', dynamiteLeft: 2, bombLeft: 2,
+            actionsUsed: 0, actionsLimit: 2, canMove: true, inWater: false,
+        };
+        window.smalruby.vm.runtime.emit('KOSHIEN_MOCK_STATE', {
+            connected: true,
+            strategy: 'goal',
+            myMap: Array.from({ length: 17 }, () => Array(17).fill(-1)),
+            game: {
+                turn: 3,
+                maxTurn: 50,
+                over: false,
+                goal: [15, 15],
+                rows: Array(17).fill('0'.repeat(17)),
+                pawns: [
+                    { ...pawn, side: 1, isUser: true, name: 'player1', inWater: arguments[0] },
+                    { ...pawn, side: 2, isUser: false, name: 'rival', x: 15 },
+                ],
+                fiend: { x: 8, y: 8, state: 'normal' },
+            },
+            journal: [{ turn: 1, kind: 'action', text: 'マップ取得 (1:1)' }],
+        });
+    `,
+        inWater,
+    );
+    await sleep(100);
+};
+
+// the places of what must not move when the wide log is turned, and the heights of the pawns and of the journal
+const practiceGamePlaces = () =>
+    driver.executeScript(`
+        const rect = (name) => {
+            const el = document.querySelector('[data-testid="koshien-practice-game-' + name + '"]');
+            const r = el.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+        };
+        return {
+            fixed: { board: rect('canvas'), turn: rect('turn'), wide: rect('wide-journal') },
+            pawns: rect('pawns')[3],
+            journal: rect('journal')[3],
+        };
+    `);
 
 const STAGE_SIZES = ['Switch to small stage', 'Switch to middle stage', 'Switch to large stage'];
 const WINDOWS = [
@@ -285,6 +332,125 @@ describe('Koshien practice game in the right column', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    // docs/adr/0012-let-space-switch-checkboxes.ja.md: a button of the column pressed by the mouse gives the keys back
+    // to the project; pressed by the keyboard it keeps the focus (#4984)
+    test('the buttons keep the focus only when they are pressed by the keyboard', async () => {
+        await loadUri(uri);
+        await addKoshienExtension();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        const findByTestId = (testId) => driver.findElement({ css: `[data-testid="${testId}"]` });
+        const focused = () =>
+            driver.executeScript(
+                `return document.activeElement === document.body ? 'body' : document.activeElement.dataset.testid`,
+            );
+
+        // a real click of the mouse, not `element.click()`
+        await findByTestId('smalruby-console-button').click();
+        await waitFor(() => existsByTestId('smalruby-console'), '`>_` did not show the console');
+        expect(await focused()).toBe('body');
+        await findByTestId('koshien-practice-game-button').click();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+        expect(await focused()).toBe('body');
+
+        await findByTestId('smalruby-console-button').sendKeys(Key.ENTER);
+        await waitFor(() => existsByTestId('smalruby-console'), '`>_` was not pressed by Enter');
+        expect(await focused()).toBe('smalruby-console-button');
+
+        // the links of the strips go away when they are pressed: by the keyboard, the focus goes to the button that
+        // brings the column back; by the mouse, the keys go to the project (#5017)
+        await findByTestId('japanese-right-column-show-targets').sendKeys(Key.ENTER);
+        await waitFor(async () => !(await existsByTestId('smalruby-console')), 'The strip did not hide the console');
+        expect(await focused()).toBe('smalruby-console-button');
+        await findByTestId('koshien-practice-game-button').click();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+        await findByTestId('koshien-right-column-show-targets').sendKeys(Key.ENTER);
+        await waitFor(
+            async () => !(await existsByTestId('koshien-right-column-game')),
+            'The strip did not hide the practice game',
+        );
+        expect(await focused()).toBe('koshien-practice-game-button');
+        await findByTestId('koshien-practice-game-button').click();
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+        await findByTestId('koshien-right-column-show-targets').click();
+        await waitFor(
+            async () => !(await existsByTestId('koshien-right-column-game')),
+            'The strip did not hide the practice game',
+        );
+        expect(await focused()).toBe('body');
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // docs/adr/0012-let-space-switch-checkboxes.ja.md: the console of the full screen goes away with the button that
+    // closes it: by the keyboard, the focus goes to a button of the bar of the full screen, not behind it (#5076)
+    test('closing the console of the full screen by the keyboard keeps the focus in the bar', async () => {
+        // a retry starts in the same browser, which remembers the Japanese mode at the end of the test: `>_` would stay
+        await loadUri(uri);
+        await driver.executeScript(`localStorage.removeItem('smalruby:dnclMode')`);
+        await loadUri(`${uri}?locale=ja`);
+        await clickByTestId('extension-button');
+        await clickText('スモウルビー甲子園');
+        await sleep(1000);
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        const findByTestId = (testId) => driver.findElement({ css: `[data-testid="${testId}"]` });
+        const focused = () =>
+            driver.executeScript(
+                `return document.activeElement === document.body ? 'body' : document.activeElement.dataset.testid`,
+            );
+        const showConsoleInFullScreen = async () => {
+            if (!(await existsByTestId('smalruby-console'))) await clickByTestId('smalruby-console-button');
+            await waitFor(() => existsByTestId('smalruby-console'), 'The console was not shown');
+            await driver.findElement({ css: '[class*="stage-header_right-section"] button' }).click();
+            await waitFor(() => existsByTestId('smalruby-console-close'), 'The console is not over the stage');
+        };
+        const waitForClosed = () =>
+            waitFor(async () => !(await existsByTestId('smalruby-console')), 'The console was not closed');
+        const leaveFullScreen = async () => {
+            await findByTestId('stage-header-unfullscreen').click();
+            await waitFor(() => existsByTestId('koshien-practice-game-button'), 'The full screen was not left');
+        };
+
+        // only the Koshien: `>_` goes away with the console, so the focus goes to the button out of the full screen
+        for (const testId of ['smalruby-console-close', 'smalruby-console-button']) {
+            await showConsoleInFullScreen();
+            await findByTestId(testId).sendKeys(Key.ENTER);
+            await waitForClosed();
+            expect(await existsByTestId('smalruby-console-button')).toBe(false);
+            expect(await focused()).toBe('stage-header-unfullscreen');
+            await leaveFullScreen();
+        }
+        // by the mouse, the keys go to the project
+        await showConsoleInFullScreen();
+        await findByTestId('smalruby-console-close').click();
+        await waitForClosed();
+        expect(await focused()).toBe('body');
+        await leaveFullScreen();
+
+        // the Japanese tab: `>_` stays, and the next Tab goes to the next button of the bar
+        await clickByTestId('gui-tab-japanese');
+        await waitFor(() => isTabSelected('gui-tab-japanese'), 'The Japanese tab was not opened');
+        await sleep(500);
+        await showConsoleInFullScreen();
+        await findByTestId('smalruby-console-close').sendKeys(Key.ENTER);
+        await waitForClosed();
+        expect(await focused()).toBe('smalruby-console-button');
+        await findByTestId('smalruby-console-button').sendKeys(Key.TAB);
+        expect(await focused()).toBe('stage-header-unfullscreen');
+
+        // the program waits for an answer: the stage that comes back asks for it, and its field keeps the focus
+        await leaveFullScreen();
+        await showConsoleInFullScreen();
+        await driver.executeScript(`window.smalruby.vm.runtime.emit('QUESTION', '')`);
+        await waitFor(() => existsByTestId('smalruby-console-input'), 'The console does not ask');
+        await findByTestId('smalruby-console-close').sendKeys(Key.ENTER);
+        await waitForClosed();
+        expect(
+            await driver.executeScript(
+                `return document.activeElement.closest('[class*="question_question-input"]') !== null`,
+            ),
+        ).toBe(true);
+        expect(await getLogs()).toEqual([]);
+    });
+
     // docs/design-system/code-tab.md「右の列の幅」: the buttons next to the flag do not move (#4040)
     test('switching the column does not move the buttons next to the flag', async () => {
         await loadUri(uri);
@@ -324,6 +490,64 @@ describe('Koshien practice game in the right column', () => {
                         game.scrollWidth <= game.clientWidth + 1;
                 `);
                 expect({ where, fits }).toEqual({ where, fits: true });
+            }
+        }
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // docs/design-system/code-tab.md「ログを広げる」: the hidden pawns are still measured, so the board, the scores
+    // and the switch stay where they are when the switch is turned off, even when the pawns became higher or lower
+    // while the log was wide (#4221)
+    test('turning the wide log off does not move the board after the pawns changed their height', async () => {
+        await loadUri(`${uri}?locale=ja`);
+        await clickByTestId('extension-button');
+        await clickText('スモウルビー甲子園');
+        await sleep(1000);
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The practice game is not in the column');
+        // the Ruby tab puts the VM in window.smalruby
+        await clickByTestId('gui-tab-ruby');
+        await waitFor(() => driver.executeScript('return !!window.smalruby?.vm'), 'The VM is not exposed');
+        await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
+        await waitFor(() => isCodeTabSelected(), 'The Code tab was not opened');
+        await waitFor(() => existsByTestId('koshien-right-column-game'), 'The game did not come back');
+
+        const small = '小さいステージに切り替える';
+        const middle = '中サイズのステージに切り替える';
+        const large = '大きなステージに切り替え';
+        const turnWideLog = async () => {
+            await clickByTestId('koshien-practice-game-wide-journal');
+            await sleep(100);
+        };
+        for (const rect of [
+            { width: 1300, height: 600 },
+            { width: 1920, height: 1080 },
+        ]) {
+            await driver.manage().window().setRect(rect);
+            await sleep(500);
+            for (const [from, to] of [
+                [small, middle],
+                [middle, large],
+                [large, small],
+            ]) {
+                const where = `${rect.width}x${rect.height}, ${from} -> ${to}`;
+                await setStageSize(from);
+                await showPracticeGame(false);
+                const shown = await practiceGamePlaces();
+                await turnWideLog();
+                const wide = await practiceGamePlaces();
+                // the pawns give their place to the log, and nothing else moves
+                expect({ where, higher: wide.journal > shown.journal }).toEqual({ where, higher: true });
+                expect({ where, fixed: wide.fixed }).toEqual({ where, fixed: shown.fixed });
+
+                // into the water, and the column as wide as the other stage: the lines of the pawns wrap differently
+                await showPracticeGame(true);
+                await setStageSize(to);
+                const before = await practiceGamePlaces();
+                await turnWideLog();
+                const after = await practiceGamePlaces();
+                expect({ where, fixed: after.fixed }).toEqual({ where, fixed: before.fixed });
+                // the hidden pawns are laid out as the shown ones
+                expect({ where, pawns: after.pawns }).toEqual({ where, pawns: before.pawns });
             }
         }
         expect(await getLogs()).toEqual([]);

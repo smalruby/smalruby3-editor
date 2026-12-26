@@ -411,3 +411,43 @@ describe('verifyMicrosoftIdToken', () => {
       .rejects.toThrow('Microsoft authentication is not configured');
   });
 });
+
+describe('verifyMicrosoftIdToken email', () => {
+  afterEach(() => {
+    delete process.env.MICROSOFT_CLIENT_ID;
+    jest.resetModules();
+  });
+
+  const MS_ISS = 'https://login.microsoftonline.com/common/v2.0';
+  const verifyWith = async (claims: Record<string, unknown>) => {
+    process.env.MICROSOFT_CLIENT_ID = 'ms-client';
+    jest.resetModules();
+    const jose = require('jose');
+    jose.jwtVerify.mockResolvedValueOnce({ payload: { iss: MS_ISS, oid: 'ms-oid-1', ...claims } });
+    const { verifyMicrosoftIdToken: fresh } = require('../handler');
+    return fresh('whatever');
+  };
+
+  test.each([[true], ['true'], ['1'], [1]])('uses the email when xms_edov is %p', async (edov) => {
+    const id = await verifyWith({ email: ' T@Example.COM ', xms_edov: edov });
+    expect(id.email).toBe('t@example.com');
+  });
+
+  test.each([[false], ['false'], ['0'], [0], [''], [null], ['yes'], [undefined]])(
+    'has no email when xms_edov is %p',
+    async (edov) => {
+      const id = await verifyWith({ email: 't@example.com', xms_edov: edov });
+      expect(id).toMatchObject({ sub: 'ms-oid-1', email: null });
+    },
+  );
+
+  test('never falls back to preferred_username', async () => {
+    expect((await verifyWith({ preferred_username: 't@example.com' })).email).toBeNull();
+    expect((await verifyWith({ preferred_username: 't@example.com', xms_edov: true })).email).toBeNull();
+  });
+
+  test('ignores a value that is not an email address', async () => {
+    expect((await verifyWith({ email: 'not-an-email', xms_edov: true })).email).toBeNull();
+    expect((await verifyWith({ email: 123, xms_edov: true })).email).toBeNull();
+  });
+});

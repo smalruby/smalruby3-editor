@@ -165,10 +165,14 @@ src/components/*
 !src/components/mesh-practice-partner/**
 !src/components/studuino-practice-board/
 !src/components/studuino-practice-board/**
+!src/components/right-column-strip/
+!src/components/right-column-strip/**
 !src/components/studuino-right-column/
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/computer-file-alert-text/
+!src/components/computer-file-alert-text/**
 !src/components/confirm-dialog/
 !src/components/confirm-dialog/**
 !src/components/computer-file-overwrite-dialog/
@@ -394,6 +398,7 @@ src/lib/*
 !src/lib/class-hours.js
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
+!src/lib/release-button-focus.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -431,6 +436,7 @@ src/lib/*
 !src/lib/classroom-retention.js
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
+!src/lib/microsoft-verified-email.js
 !src/lib/classroom-teacher-escape.js
 !src/lib/classroom-escape-layers.js
 !src/lib/ime-composing.js
@@ -470,6 +476,7 @@ src/lib/*
 !src/lib/google-admin-policy-notice.js
 !src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
+!src/lib/google-drive-save-alert.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
 !src/lib/join-code-history.js
@@ -504,6 +511,7 @@ src/lib/*
 !src/lib/feedback-confirm.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
+!src/lib/use-is-mobile-gui.js
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
 !src/lib/smalrubot-firmware-flasher.js
@@ -544,6 +552,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
 !src/lib/update-notification.js
@@ -646,6 +655,7 @@ test/helpers/*
 !test/helpers/lesson-goal-run.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/compile-css.js
 
 # Level 2: test/integration/*
 test/integration/*
@@ -738,6 +748,7 @@ test/unit/*
 # Level 3: test/unit/components/*
 test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
+!test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
@@ -750,7 +761,7 @@ test/unit/components/*
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/koshien-right-column.test.jsx
-!test/unit/components/koshien-right-column-strip.test.js
+!test/unit/components/right-column-strip.test.js
 !test/unit/components/koshien-names.test.jsx
 !test/unit/components/koshien-practice-differences.test.jsx
 !test/unit/components/koshien-practice-game-redraw.test.jsx
@@ -1048,6 +1059,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/japanese-tab-lock.test.js
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
+!test/unit/lib/release-button-focus.test.jsx
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
@@ -1059,6 +1071,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-menu-submit.test.js
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
+!test/unit/lib/microsoft-verified-email.test.js
 !test/unit/lib/classroom-teacher-escape.test.js
 !test/unit/lib/classroom-escape-layers.test.js
 !test/unit/lib/ime-composing.test.js
@@ -1116,12 +1129,14 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
+!test/unit/lib/google-drive-save-alert.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
 !test/unit/lib/url-params.test.js
 !test/unit/lib/url-loader-hoc.test.jsx
 !test/unit/lib/project-loader-utils.test.js
 !test/unit/lib/save-target.test.js
+!test/unit/lib/scratch-blocks-comment-icon-patch.test.js
 !test/unit/reducers/save-target-reducer.test.js
 !test/unit/lib/computer-file.test.js
 !test/unit/lib/save-project-to-computer.test.js
@@ -1151,6 +1166,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui.test.jsx
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js

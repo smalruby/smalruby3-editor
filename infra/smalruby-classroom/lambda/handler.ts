@@ -698,6 +698,17 @@ export async function verifyGoogleIdToken(idToken: string): Promise<TeacherIdent
   }
 }
 
+/**
+ * The email of a Microsoft user, or null. Only an email Microsoft marks as
+ * verified (`xms_edov`) is used. The claim arrives as a boolean or as a string
+ * depending on the account type; anything unexpected counts as not verified.
+ */
+function verifiedMicrosoftEmail(payload: Record<string, unknown>): string | null {
+  const verified = [true, 'true', '1', 1].includes(payload.xms_edov as string | number | boolean);
+  const { email } = payload;
+  return verified && typeof email === 'string' && email.includes('@') ? normalizeEmail(email) : null;
+}
+
 export async function verifyMicrosoftIdToken(idToken: string): Promise<TeacherIdentity> {
   if (!MICROSOFT_CLIENT_ID) {
     throw new AuthError('Microsoft authentication is not configured');
@@ -716,10 +727,7 @@ export async function verifyMicrosoftIdToken(idToken: string): Promise<TeacherId
     if (!oid) {
       throw new AuthError('Invalid Microsoft token payload');
     }
-    // Microsoft puts the email in `email` or, failing that, `preferred_username`
-    // (which is the UPN, normally an email address).
-    const rawEmail = (payload.email || payload.preferred_username) as string | undefined;
-    const email = rawEmail && rawEmail.includes('@') ? normalizeEmail(rawEmail) : null;
+    const email = verifiedMicrosoftEmail(payload as Record<string, unknown>);
     return { sub: oid, email };
   } catch (err) {
     if (err instanceof AuthError) throw err;
