@@ -20,6 +20,9 @@ const MENU_RUBY_VERSION = 'rubyVersionMenu';
 // === Smalruby: Start of display mode menu ===
 const MENU_DISPLAY_MODE = 'displayModeMenu';
 // === Smalruby: End of display mode menu ===
+// === Smalruby: Start of reset settings menu ===
+const MENU_RESET_SETTINGS = 'resetSettingsMenu';
+// === Smalruby: End of reset settings menu ===
 // === Smalruby: Start of extension menus ===
 const MENU_KOSHIEN = 'koshienMenu';
 const MENU_MESH_V2 = 'meshV2Menu';
@@ -74,6 +77,9 @@ const rootMenu = new Menu('root')
             // === Smalruby: Start of display mode menu ===
             .addChild(new Menu(MENU_DISPLAY_MODE))
             // === Smalruby: End of display mode menu ===
+            // === Smalruby: Start of reset settings menu ===
+            .addChild(new Menu(MENU_RESET_SETTINGS))
+            // === Smalruby: End of reset settings menu ===
     )
     .addChild(new Menu(MENU_FILE))
     .addChild(new Menu(MENU_EDIT))
@@ -105,6 +111,9 @@ const initialState = {
     // === Smalruby: Start of display mode menu ===
     [MENU_DISPLAY_MODE]: false,
     // === Smalruby: End of display mode menu ===
+    // === Smalruby: Start of reset settings menu ===
+    [MENU_RESET_SETTINGS]: false,
+    // === Smalruby: End of reset settings menu ===
     // === Smalruby: Start of extension menus ===
     [MENU_KOSHIEN]: false,
     [MENU_MESH_V2]: false,
@@ -235,6 +244,10 @@ const openDisplayModeMenu = () => openMenu(MENU_DISPLAY_MODE);
 const closeDisplayModeMenu = () => closeMenu(MENU_DISPLAY_MODE);
 const displayModeMenuOpen = state => state.scratchGui.menus[MENU_DISPLAY_MODE];
 // === Smalruby: End of display mode menu ===
+// === Smalruby: Start of reset settings menu ===
+const openResetSettingsMenu = () => openMenu(MENU_RESET_SETTINGS);
+const resetSettingsMenuOpen = state => state.scratchGui.menus[MENU_RESET_SETTINGS];
+// === Smalruby: End of reset settings menu ===
 
 // === Smalruby: Start of extension menus ===
 const openKoshienMenu = () => openMenu(MENU_KOSHIEN);
@@ -302,6 +315,10 @@ export {
     closeDisplayModeMenu,
     displayModeMenuOpen,
     // === Smalruby: End of display mode menu ===
+    // === Smalruby: Start of reset settings menu ===
+    openResetSettingsMenu,
+    resetSettingsMenuOpen,
+    // === Smalruby: End of reset settings menu ===
     // === Smalruby: Start of extension menus ===
     openKoshienMenu,
     closeKoshienMenu,

@@ -113,7 +113,7 @@
 | 追加 | 中身 | ファイル | マーカー |
 |---|---|---|---|
 | ロゴ | 画像をスモウルビーのロゴに替える（大きさは上流のまま）。日付でロゴを替える上流の仕組みを止める | `menu-bar.jsx` | `replace Scratch logos with Smalruby logo`・`remove time-travel logo switching` |
-| 設定の中身 | クラス管理・表示モード・v1 への切り替え・便利な機能を使ってみる・クラスに参加・表示を最初に戻すなど（足した 3 つは `textbook-settings-items.jsx`）。並びは使う人で分けて区切る（[`textbook-layout.md`](textbook-layout.md) の「設定のメニューの並び」） | `settings-menu.jsx`・`preference-menu.jsx` | `classroom management menu`・`display mode menu`・`v1 switch prevention`・`settings menu order` |
+| 設定の中身 | クラス管理・表示モード・v1 への切り替え・便利な機能を使ってみる・クラスに参加・設定のリセットなど（足した 3 つは `textbook-settings-items.jsx`）。並びは使う人で分けて区切る（[`textbook-layout.md`](textbook-layout.md) の「設定のメニューの並び」） | `settings-menu.jsx`・`preference-menu.jsx` | `classroom management menu`・`display mode menu`・`v1 switch prevention`・`settings menu order` |
 | 「?」のメニュー | チュートリアル・デバッグはメニューバーに並べず「?」のメニューの先頭に入れる。区切りで分けた 3 つのまとまり（チュートリアル・デバッグ / 不具合を報告・フィードバックを送信 / ウェルカム・スモウルビーについて・プライバシーポリシー・バージョン）。並びは `lib/help-menu.js` の `HELP_MENU_SECTIONS`（[`../menu-bar/README.md`](../menu-bar/README.md)）。「?」はいつも出す | `menu-bar.jsx`・`gui.jsx` | `help menu`・`about menu` |
 | レッスン | 上流のチュートリアルの場所（区切りの間）に、同じ形（`.menu-bar-item.no-offset.hoverable` + `.help-icon`）で置く。文字のクラスは `.learn-label`（上流の `.tutorials-label` の名前を変えたもの。`@media (max-width: 1024px)` の規則も同じ） | `menu-bar.jsx`・`menu-bar.css` | `lessons button` |
 | 2 本目の区切りと右のまとまり | レッスンのあとに 2 本目の `Divider` を置き、その後ろに新しい `.file-group` を作って、下のメッシュ・smalrubot・クラス・甲子園を並べる | `menu-bar.jsx` | マーカー無し |
