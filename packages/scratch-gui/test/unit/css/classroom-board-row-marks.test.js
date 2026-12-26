@@ -69,6 +69,9 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         expect(tags.overflow).toBe('hidden');
         expect(tags['max-height']).toBeDefined();
         expect(declsOf('.board-row-tags::before').width).toBe('0');
+        // 幅 0 の先頭の項目は、札の並びと同じ高さを持つ。高さが無いと、最初の札から折り返したときに
+        // 1 行目の高さが 0 になり、隠すはずの 2 行目の札が途中で切れて見える（#5245）。
+        expect(declsOf('.board-row-tags::before').height).toBe(tags['max-height']);
         // 数の札があるときは、数の札の側で右へ寄せる（右端との間を空けない）。
         expect(declsOf('.board-row-tags + .board-row-trailing')['margin-left']).toBe('0');
         // 名前は縮むが、右端より縮みにくい。
