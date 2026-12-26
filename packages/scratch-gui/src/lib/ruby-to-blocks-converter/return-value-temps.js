@@ -2,7 +2,7 @@
 import _ from 'lodash';
 import { rubyMethodNameOfProccode } from '../ruby-method-name';
 import { RubyToBlocksConverterError } from './errors';
-import { myBlocksMessages } from './my-blocks';
+import { LIST_ARGUMENT_MARKER, myBlocksMessages } from './my-blocks';
 
 /**
  * The marker of a block that calls a method of the subject of a `case` (`@ruby`:case_subject_call:<number>,
@@ -20,6 +20,7 @@ export const isMethodBlock = (block) => !!block && /^smalrubyRuby_\w+Method$/.te
 const RETURN_VALUE_OPCODE = 'smalrubyRuby_returnValue';
 const TEMP_PREFIX = '@_ret';
 const RETURN_VALUE_TEMP_TYPE = '';
+const RETURN_CALL_PATTERN = /@ruby:return:\S+$/;
 const TEMP_NAME_PATTERN = /[@$]_ret(\d+)(?![\w?!])/g;
 
 /**
@@ -32,6 +33,10 @@ const TEMP_NAME_PATTERN = /[@$]_ret(\d+)(?![\w?!])/g;
  * `"cd".reverse`. Each of those calls now saves its return value in an instance variable of its own
  * (`@_ret1 = "ab" * 3`), and the statement reads the variables (issue #1725). A return value used once,
  * just after its call (`say("ab".reverse.upcase)`), stays a reporter.
+ *
+ * The call of a method of the program is written where its value is read, not where its block is. When a
+ * line is written between them (`foo("ab".reverse.length) + "cd".reverse.length`), the return value in its
+ * argument is saved too, or the generator could not write `"ab".reverse` there (issue #5239).
  * @mixes RubyToBlocksConverter
  */
 const ReturnValueTemps = {
@@ -76,10 +81,21 @@ const ReturnValueTemps = {
      * @returns {Array<object>} The reporters, in the order of the inputs.
      */
     _returnValueBlocksIn(block) {
+        return this._valueBlocksIn(block, (b) => b.opcode === RETURN_VALUE_OPCODE);
+    },
+
+    /**
+     * The blocks in the inputs of a block (or the block itself) that match, not those in the statements of
+     * a C block (see `_returnValueBlocksIn`).
+     * @param {object} block - A block of the statement.
+     * @param {Function} matches - Whether a block is one to find.
+     * @returns {Array<object>} The blocks, in the order of the inputs.
+     */
+    _valueBlocksIn(block, matches) {
         const found = [];
         const walk = (b) => {
             if (!b) return;
-            if (b.opcode === RETURN_VALUE_OPCODE) {
+            if (matches(b)) {
                 found.push(b);
                 return;
             }
@@ -166,6 +182,60 @@ const ReturnValueTemps = {
     },
 
     /**
+     * The marker of a block that calls a method of the program for its value, that keeps the value aside or
+     * that reads it (`@ruby`:return:foo:1).
+     * @param {object} block - The block.
+     * @returns {?string} The marker, or null.
+     */
+    _returnCallMarkerOf(block) {
+        const comment = this._context.comments[block.comment];
+        const match = comment && comment.text.match(RETURN_CALL_PATTERN);
+        return match ? match[0] : null;
+    },
+
+    /**
+     * Whether the generator writes a line for a block put before a statement. The call of a method of the
+     * program is written where its value is read, the calls of the subject of a `case` in the line of the
+     * `case`, and the copy of an array into a parameter is not written.
+     * @param {*} block - The block.
+     * @returns {boolean} True if it does.
+     */
+    _isWrittenAsLine(block) {
+        if (!this._isBlock(block)) return false;
+        const comment = this._context.comments[block.comment];
+        if (!comment) return true;
+        return (
+            this._returnCallMarkerOf(block) === null &&
+            !comment.text.startsWith(CASE_SUBJECT_CALL_MARKER) &&
+            !comment.text.startsWith(LIST_ARGUMENT_MARKER)
+        );
+    },
+
+    /**
+     * Whether a line is written between the call of a method of the program and the line the call is
+     * written in, which is the one that reads its value (issue #5239).
+     * @param {Array} blocks - The blocks put before the statement, then the statement.
+     * @param {number} callIndex - The index of a block.
+     * @returns {boolean} True if so. False for a block that is not such a call.
+     */
+    _isCallWrittenAfterAnotherLine(blocks, callIndex) {
+        const call = blocks[callIndex];
+        const marker = call.opcode === 'procedures_call' ? this._returnCallMarkerOf(call) : null;
+        if (!marker) return false;
+        const readsValue = (b) => b.opcode === 'data_variable' && this._returnCallMarkerOf(b) === marker;
+        for (let i = callIndex + 1; i < blocks.length - 1; i++) {
+            // The value is an argument of another call, which is written where its own value is read.
+            const isRead = this._valueBlocksIn(blocks[i], readsValue).length > 0;
+            if (isRead && blocks[i].opcode === 'procedures_call' && !this._isWrittenAsLine(blocks[i])) {
+                return this._isCallWrittenAfterAnotherLine(blocks, i);
+            }
+            if (isRead) return false;
+            if (this._isWrittenAsLine(blocks[i])) return true;
+        }
+        return false;
+    },
+
+    /**
      * Save the return values of a statement in instance variables where a reporter would give the value
      * of another call (see `ReturnValueTemps`).
      * @param {Array|object} result - What visiting one statement returned: the blocks put before it, then
@@ -185,12 +255,16 @@ const ReturnValueTemps = {
                 const sourceId = sources[reporter.id];
                 const sourceIndex = sourceId ? indexIn(result, sourceId) : -1;
                 if (sourceIndex < 0) return;
+                // The subject of a `case` is written in the line of the `case` with the methods in it.
+                const isWrittenApart =
+                    this._isWrittenAsLine(result[sourceIndex]) && this._isCallWrittenAfterAnotherLine(result, i);
                 if (
                     reporters.some((other) => sources[other.id] !== sourceId) ||
                     sourceIndex !== i - 1 ||
-                    toSave.has(reporter.id)
+                    toSave.has(reporter.id) ||
+                    isWrittenApart
                 ) {
-                    saved.push({ reporter, sourceId });
+                    saved.push({ reporter, sourceId, sourceIndex, readIndex: i });
                 }
             });
         });
@@ -202,8 +276,14 @@ const ReturnValueTemps = {
         const afterSaved = this._blocksRunBy(result.slice(firstSaved + 1, -1));
         const callsAfterSaved = afterSaved.filter((b) => b.opcode === 'procedures_call');
         const procedureName = this._context.currentProcedureName;
+        // A call that reads the value in its argument has read it before it runs (issue #5239).
         const recursive =
-            procedureName && callsAfterSaved.find((b) => this._procedureNameOfCall(b) === procedureName);
+            procedureName &&
+            saved.some(({ sourceIndex, readIndex }) =>
+                this._blocksRunBy(result.slice(sourceIndex + 1, readIndex)).some(
+                    (b) => b.opcode === 'procedures_call' && this._procedureNameOfCall(b) === procedureName,
+                ),
+            );
         if (recursive) {
             // The call of the method itself would run this statement again and overwrite the values.
             throw new RubyToBlocksConverterError(

@@ -33,7 +33,7 @@ const messages = defineMessages({
 });
 
 /** The marker of the blocks that copy an array into the list of a parameter (issue #2665). */
-const LIST_ARGUMENT_MARKER = '@ruby:list_arg';
+export const LIST_ARGUMENT_MARKER = '@ruby:list_arg';
 
 /**
  * The fields of a list block.

@@ -212,6 +212,7 @@ end
 - 生成器は戻り値ブロックを `_rv_` と書き、最後に直前の行のメソッド呼び出しを `_rv_` の場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理 `inlineReturnValues`）。あいだに `#` のコメントの行があっても埋めこみ、コメントは上に残す。
 - 1 つの文の中で 2 つ以上の値を使うとき（`("ab" * 3).length + "cd".reverse.length`）は「最後に動いた」が正しくないので、それぞれの値をスプライトの変数 `@_ret1` / `@_ret2` に控える（`return-value-temps.js`）。コードで使っている `@_retN` の番号は飛ばす。
 - 式の中のかっこ（`"ab".reverse + ("cd".reverse + "ef".reverse)`）と `begin ... end` の値は、かっこの中では控えず、外の文がまとめて控える（`core.js` の `_visitStatementsInExpression`）。中と外を別々に控えると、同じ番号が重なって値が上書きされる。番号は文ごとに `@_ret1` から使う。
+- 自分で作ったメソッドの引数の中の値（`foo("ab".reverse.length)`）は、呼び出しのブロックのすぐ前にメソッドブロックがあるので「戻り値」のままでよい。ただし、生成器は `foo(...)` をその値を読む行に書くので、呼び出しからその行までのあいだに別の行を書くとき（`foo("ab".reverse.length) + "abc".reverse.length`）は `"ab".reverse` を埋めこめない。そのときだけ `@_ret<番号>` に控える（`_isCallWrittenAfterAnotherLine`）。行を書かないブロック（値を返す呼び出しとその控え・`case` の式の呼び出し・配列の引数の写し）は数えない。`case` の式の中の値は `case` の行に書くので、`when` の値を控える行があっても控えない。引数は呼び出しが動く前に読むので、`f` の中の `f("ab".reverse.length) + "abc".reverse.length` と `f("ab".reverse.length + "abc".reverse.length)` は「自分を呼ぶ」エラーにしない。
 
 **往復の例**:
 
