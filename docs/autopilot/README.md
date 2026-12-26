@@ -159,13 +159,18 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
 
 - **重さ**（heavy / light）。重さの原因は CPU とメモリ。決め方の順番:
   1. Issue 本文の `autopilot-weight: heavy|light`（行頭のみ・下のディレクティブ表）
-  2. 中身で重さが変わるフェーズ（implement・verify・address-review・resolve-conflict）は、タイトルと本文の
+  2. 中身で重さが変わるフェーズ（implement・verify・address-review）は、タイトルと本文の
      言葉から推測する。表（`LOAD_PATTERNS`）: jest・integration・ブラウザ（playwright / selenium / e2e /
      スクリーンショット）・webpack / build / dev server・`packages/scratch-gui` は重い（2 点）、lint・テスト・
      scratch-vm（tap）は 1 点。docs だけ・`tools/autopilot` は軽い。重い点が 2 以上で重い、軽い点の方が
      大きければ軽い。「テスト」だけでは重くしない（ほとんどの Issue に出るため）
   3. フェーズの既定: implement・verify・release-check（headless の Playwright でプレビューを確かめる）は重い。
-     triage・understand・decompose・discuss・review・address-review・resolve-conflict は軽い
+     triage・understand・decompose・discuss・review・address-review は軽い。
+     resolve-conflict は重い（develop が進むと一度にたくさん始まるため。下の「コンフリクトの解消を始める数」）
+- **コンフリクトの解消を始める数**（`conflictCapacity`）: develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消は、
+  下の表の重い作業の上限・空きメモリ・負荷で始めてよいかを決める。始められないものは待たせ、次の tick で見直す。
+  待っているあいだは、新しく始める重い作業の枠を 1 つ減らして空ける（先に走る dispatch に先を越され続けないため）。
+  モニターの「解消」ボタンは人間が頼んだものなので、待たせずに始める。
 - **計画**（既定。`settings.json` の `scheduler` で変えられる）:
 
   | 設定 | 既定 | 意味 |
@@ -689,8 +694,13 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    Bot のトークンは寿命が 1 時間で、worker を待つあいだに切れるので、書きこみの直前に毎回取り直す。
    始めのトークンが取れなければ、失敗に数えず（1 日止めず）、次の tick で始め直す。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
-4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
-   コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
+   worker は手元でテストと lint を流さない（コンフリクトの印と構文だけを確かめる。テストと lint は CI）。
+   CI が落ちたら、結果が出そろってから、AI が CI のまとめを読んで直し push する。**2 回まで**（`MAX_TOPIC_SYNC_FIXES`・
+   `runTopicSyncFix`）。回数は取り込む PR のコメントの目印 `<!-- autopilot-topic-sync-fix pr=<N> round=<R> -->` で数えるので、
+   再起動しても数え直さない。手元で流してよいテストは落ちた 1 ファイル。2 ファイル以上は AI が軽いと判断できるときだけで、
+   迷ったら人間に確かめる。
+4. 解けない・取り込む PR の CI を AI が直せない（2 回直しても落ちる・途中で人間に確かめたい）・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
+   CI のときは、AI が直そうとして分かったことを添える。コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
    topic にマージします」、競合したときは「競合を解いてください」。
    コメントが書けなかったときは、書けるまで次の tick で書き直す（取り込みの失敗は `state.topicSyncNotices` に本文を覚え、
    取り込みを始め直したら捨てる。取り込む PR の失敗は追跡を残す）。書き直すだけで、取り込みは始め直さない。

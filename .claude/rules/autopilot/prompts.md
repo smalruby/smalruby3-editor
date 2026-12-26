@@ -88,6 +88,9 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 - resolve-conflict は **Status を動かさない割り込み**。結果の `nextStatus` / `nextAiStatus` は null にし、
   daemon も `applyResult` を通さない（AI Status は daemon が解消前の値に戻す）。新しい割り込み型の
   フェーズを足すときも、`phaseForItem` に遷移を足さず、同じ形（daemon の専用 dispatch）にする。
+- 解消の worker は**手元でテストと lint を流さない**（コンフリクトの印と構文だけ。テストと lint は CI・#5086）。取り込む PR の
+  CI の直し（`AUTOPILOT_CONFLICT_MODE=ci-fix`）も同じプロンプトが行い、push は daemon がする。手元のテストの決まりは
+  `.claude/rules/parallel-work.md` の「develop を取りこむとき」。
 - 解消は **merge で行う**（rebase・force push をしない）。lock ファイルは手で編集せず、PR 側を採って
   `npm install --package-lock-only --before <3日前>` で作り直す。
 - daemon は worker の申告を信じきらず、merge の完了・base の取り込み・PR ブランチへの push を git で
