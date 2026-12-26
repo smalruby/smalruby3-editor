@@ -73,8 +73,10 @@ const ContextUtils = {
             listParameters: null,
             // The list blocks that read `@a` / `$a` of Ruby version 2 (issue #1622)
             listReadBlockIds: new Set(),
-            // The unit of locals being converted (issue #1630)
+            // The unit of locals being converted (issue #1630), and the analysis that has it (null for
+            // that of this code)
             currentLocalUnit: 0,
+            currentLocalAnalysis: null,
         };
         // What the conversion writes (blocks, comments, variables, ...) is in one BlockStore, which
         // records the writes so that a conversion attempt can be rolled back (see `_saveContext`).

@@ -237,17 +237,19 @@ export default function (Generator) {
         // A line gets only the method line just before it, once: `_rv_` is the value of the method that
         // ran last, so a second `_rv_` in the line must not take the method line before that one (it
         // would write `say("b".reverse + "a".reverse)` for blocks that give "b" twice).
+        // The comment of the line (`# memo`) is between the method line and it, and stays above it.
+        const isComment = (line) => /^[ \t]*#/.test(line);
         const lines = [];
         code.split('\n').forEach((line) => {
-            const previous = lines.length > 0 ? lines[lines.length - 1].match(producer) : null;
+            let at = lines.length - 1;
+            while (at >= 0 && isComment(lines[at])) at--;
+            const previous = at >= 0 && !isComment(line) ? lines[at].match(producer) : null;
             const consumer = previous && consumers.find((re) => re.test(line));
             if (consumer) {
                 // The parentheses that the expression needs are already around `_rv_`: it told the
                 // outer block the order of the expression (`returnValueOrder`).
-                lines[lines.length - 1] = line.replace(
-                    consumer,
-                    (match, indent, before) => `${indent}${before}${previous[1]}`,
-                );
+                lines.splice(at, 1);
+                lines.push(line.replace(consumer, (match, indent, before) => `${indent}${before}${previous[1]}`));
                 return;
             }
             lines.push(line);

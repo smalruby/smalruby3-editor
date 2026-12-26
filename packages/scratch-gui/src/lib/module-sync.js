@@ -91,7 +91,8 @@ export const extractModuleCode = (code, moduleName) => {
  */
 export const replaceModuleCode = (code, moduleName, newModuleCode) => {
     const regex = new RegExp(`^module ${moduleName}\\n[\\s\\S]*?^end\\n`, 'm');
-    return code.replace(regex, newModuleCode);
+    // A function, so that `$$` and `$&` in a string of the module are not read as patterns
+    return code.replace(regex, () => newModuleCode);
 };
 
 /**

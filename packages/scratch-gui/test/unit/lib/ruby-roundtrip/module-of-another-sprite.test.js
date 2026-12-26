@@ -107,8 +107,30 @@ describe('include of a module of another sprite', () => {
             'a method called twice as a value',
             ['def bar(n)', '  n + 1', 'end', '', 'def foo', '  say(bar(1) + bar(2))', 'end'],
         ],
-    ])('%s: the same blocks as the module written in the sprite', async (_name, lines) => {
-        const main = classOf('Sprite1', ...CALL_FOO);
+        [
+            'an array given to a parameter',
+            ['def bar(data)', '  say(data.length)', 'end', '', 'def foo', '  @a = [1, 2]', '  bar(@a)', 'end'],
+        ],
+        [
+            'a local array given to a parameter',
+            ['def bar(data)', '  say(data.length)', 'end', '', 'def foo', '  a = [1, 2]', '  bar(a)', 'end'],
+        ],
+        [
+            'an array of the sprite given to a parameter',
+            ['def bar(data)', '  say(data.length)', 'end'],
+            ['', 'when_flag_clicked do', '  @a = [1, 2]', '  bar(@a)', 'end'],
+        ],
+        [
+            'a string read before the method that sets it',
+            ['def bar', '  say(@a.length)', 'end', '', 'def foo', '  @a = "ab"', '  bar', 'end'],
+        ],
+        [
+            'a local with the name of a list of the script',
+            ['def foo', '  a = @x', '  say(a.length)', 'end'],
+            ['', 'when_flag_clicked do', '  a = [5]', '  say(a.length)', '  foo', 'end'],
+        ],
+    ])('%s: the same blocks as the module written in the sprite', async (_name, lines, mainLines = CALL_FOO) => {
+        const main = classOf('Sprite1', ...mainLines);
         await apply(sprite1, `${moduleOf(...lines)}\n${main}`);
         const expected = { trees: treesOf(sprite1), variables: variablesOf(sprite1) };
         await load();
@@ -132,6 +154,21 @@ describe('include of a module of another sprite', () => {
         const code = generateTargetCode(sprite2, '2');
         expect(code).toContain('say("y")');
         expect(code).toContain('say("cd".upcase)');
+    });
+
+    test('a changed module with `$$` in a string goes to the other sprite as it is', async () => {
+        await apply(sprite2, `${moduleOf('def foo', '  say("x")', 'end')}\n${classOf('Sprite2')}`);
+        await apply(sprite1, `${moduleOf('def foo', '  say("$$ $& x")', 'end')}\n${classOf('Sprite1')}`);
+        await syncModules(vm, sprite1, null, '2');
+        expect(generateTargetCode(sprite2, '2')).toContain('say("$$ $& x")');
+    });
+
+    test('a return value after a comment can be read by include', async () => {
+        const lines = ['def foo', '  # not "cd".reverse', '  say("ab".reverse)', 'end'];
+        await apply(sprite2, `${moduleOf(...lines)}\n${classOf('Sprite2')}`);
+        expect(generateTargetCode(sprite2, '2')).toContain(moduleOf(...lines));
+        await apply(sprite1, classOf('Sprite1', ...CALL_FOO));
+        expect(generateTargetCode(sprite1, '2')).toContain('say("ab".reverse)');
     });
 
     test('an error in the module quotes the module, at the line of include', async () => {

@@ -103,7 +103,7 @@ const ConvertStage = {
                 throw new Error(`not supported node type: ${typeName}`);
             }
         } finally {
-            if (previousLocalUnit !== null) this._context.currentLocalUnit = previousLocalUnit;
+            this._leaveLocalUnit(previousLocalUnit);
         }
 
         if (result && !this._context.nodeToBlockMap.has(node)) {
