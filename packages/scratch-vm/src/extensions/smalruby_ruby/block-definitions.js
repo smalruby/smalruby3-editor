@@ -106,6 +106,21 @@ const stringMethodArgumentsByMethod = {
             ARG2: { type: ArgumentType.STRING, defaultValue: 'r' },
         },
     },
+    split: {
+        text: 'String [RECEIVER] . [METHOD] ( [ARG1] )',
+        arguments: {
+            RECEIVER: {
+                type: ArgumentType.STRING,
+                defaultValue: '8:9',
+            },
+            METHOD: {
+                type: ArgumentType.STRING,
+                menu: 'stringMethodMenu',
+                defaultValue: 'split',
+            },
+            ARG1: { type: ArgumentType.STRING, defaultValue: ':' },
+        },
+    },
     'reverse!': {
         text: 'String [RECEIVER] . [METHOD]',
         arguments: {
@@ -179,6 +194,7 @@ const stringMethodMenuItems = [
     ['lines', 'lines'],
     ['delete', 'delete'],
     ['gsub', 'gsub'],
+    ['split', 'split'],
     ['reverse!', 'reverse!'],
     ['delete!', 'delete!'],
     ['gsub!', 'gsub!'],
@@ -299,6 +315,21 @@ const arrayMethodArgumentsByMethod = {
             ARG1: { type: ArgumentType.STRING, defaultValue: '' },
         },
     },
+    '[]': {
+        text: 'Array [RECEIVER] . [METHOD] ( [ARG1] )',
+        arguments: {
+            RECEIVER: {
+                type: ArgumentType.STRING,
+                defaultValue: 'list',
+            },
+            METHOD: {
+                type: ArgumentType.STRING,
+                menu: 'arrayMethodMenu',
+                defaultValue: '[]',
+            },
+            ARG1: { type: ArgumentType.NUMBER, defaultValue: 0 },
+        },
+    },
     'sort!': {
         text: 'Array [RECEIVER] . [METHOD]',
         arguments: {
@@ -340,6 +371,7 @@ const arrayMethodMenuItems = [
     ['last', 'last'],
     ['empty?', 'empty?'],
     ['join', 'join'],
+    ['[]', '[]'],
     ['sort!', 'sort!'],
     ['reverse!', 'reverse!'],
 ];
@@ -406,6 +438,7 @@ const menus = {
             { text: 'lines', value: 'lines' },
             { text: 'delete', value: 'delete' },
             { text: 'gsub', value: 'gsub' },
+            { text: 'split', value: 'split' },
             { text: 'reverse!', value: 'reverse!' },
             { text: 'delete!', value: 'delete!' },
             { text: 'gsub!', value: 'gsub!' },
@@ -423,6 +456,7 @@ const menus = {
             { text: 'last', value: 'last' },
             { text: 'empty?', value: 'empty?' },
             { text: 'join', value: 'join' },
+            { text: '[]', value: '[]' },
             { text: 'sort!', value: 'sort!' },
             { text: 'reverse!', value: 'reverse!' },
         ],

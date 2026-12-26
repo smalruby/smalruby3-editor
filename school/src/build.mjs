@@ -412,7 +412,7 @@ const CHROME_WHERE = 'デバイス › Chrome › 設定 › ユーザーとブ�
 // Microsoft (docs/school-setup/README.md, 4)
 const MICROSOFT = {
     f: ['classroom'],
-    text: 'クラス管理の先生が Microsoft のアカウントでログインします。求める権限は openid・profile（サインインとプロフィールの読み取り）だけです。ユーザーがアプリに同意できない設定のときは、スモウルビーに管理者の同意を与えてください。',
+    text: 'クラス管理の先生が Microsoft のアカウントでログインします。求める権限は openid・profile・email（サインインと、プロフィール・メールアドレスの読み取り）だけです。ユーザーがアプリに同意できない設定のときは、スモウルビーに管理者の同意を与えてください。',
     where: 'Microsoft Entra 管理センター › エンタープライズ アプリケーション › 同意とアクセス許可 › ユーザーの同意設定',
 };
 

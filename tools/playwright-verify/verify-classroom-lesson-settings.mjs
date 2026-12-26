@@ -5,7 +5,11 @@
 // Checks: the ✕ of the open panels (#1770), the red retention banner (#1774), choosing a course / lessons / challenges / ★ / completion / submit /
 // scoring, the PUT payload's `lesson`, the unsaved marks, the dropped-progress
 // notice, an unknown course, and R6 (the save button bottom ≤ 600, the page
-// and the modal body do not scroll, only the challenge list frame scrolls).
+// and the modal body do not scroll, only the challenge list frame scrolls), and
+// that the hint above the pages and「参加したとき」say how students of a lesson
+// assignment start, with and without a starter, in ja / ja-Hira / en (#4685), also
+// while every saved challenge has left the course (#4690), where the goal card and the
+// warning also match the student screen and the save (#4697).
 //
 //   node verify-classroom-lesson-settings.mjs                 # headless, asserts
 //   DOCS_SHOTS=1 node verify-classroom-lesson-settings.mjs    # + docs/classroom/screenshots
@@ -47,7 +51,20 @@ const classrooms = [
     assignment({ classroomId: 'c2', assignmentName: '取り込んだ課題', joinCode: 'kx7p2m' }),
     // #1774: the deadline is within 7 days, so the red retention banner is shown (R4).
     assignment({ classroomId: 'c3', assignmentName: '期限の近い課題', joinCode: 'pq3r8s', expiresAt: iso(now + 5 * DAY) }),
+    // #4685: a lesson and a starter.
+    assignment({ classroomId: 'c4', assignmentName: 'スターターもある課題', joinCode: 'st4rt4' }),
+    // #4690: every saved challenge has left the course, without and with a starter.
+    assignment({ classroomId: 'c5', assignmentName: 'チャレンジが無くなった課題', joinCode: 'gn5abc' }),
+    assignment({ classroomId: 'c6', assignmentName: 'チャレンジが無くなったスターターの課題', joinCode: 'gn6abc' }),
 ];
+const goneLesson = {
+    courseId: 'kyou-kara-programmer',
+    challengeIds: ['gone-1', 'gone-2'],
+    requiredChallengeIds: [],
+    completion: { type: 'all' },
+    submitWork: false,
+    scoring: null,
+};
 const savedLessons = {
     c1: null,
     c2: {
@@ -59,6 +76,20 @@ const savedLessons = {
         scoring: null,
     },
     c3: null,
+    c4: {
+        courseId: 'kyou-kara-programmer',
+        challengeIds: ['blocks-l1-key-sound', 'blocks-l1-arrow-move'],
+        requiredChallengeIds: ['blocks-l1-key-sound'],
+        completion: { type: 'all' },
+        submitWork: true,
+        scoring: null,
+    },
+    c5: goneLesson,
+    c6: goneLesson,
+};
+const starters = {
+    c4: { starterKey: 'starters/c4.sb3', starterUrl: 'https://example.com/c4.sb3' },
+    c6: { starterKey: 'starters/c6.sb3', starterUrl: 'https://example.com/c6.sb3' },
 };
 const puts = [];
 
@@ -73,6 +104,8 @@ const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
+// Without this the call reaches the real API on a branch preview (BASE=...), and its 401 signs the teacher out.
+await page.route('**/classroom-groups/g1/presence', (r) => r.fulfill({ json: { seats: [] } }));
 await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>
     r.fulfill({
@@ -99,7 +132,7 @@ await page.route(/\/classrooms\/c\d\/assignment$/, (r) => {
         return r.fulfill({ json: { imageUploadUrls: [], starterUploadUrl: null, lesson: savedLessons[id] } });
     }
     return r.fulfill({
-        json: { assignment: { pages: [{ text: 'レッスンを進めよう。' }] }, lesson: savedLessons[id] },
+        json: { assignment: { pages: [{ text: 'レッスンを進めよう。' }], ...starters[id] }, lesson: savedLessons[id] },
     });
 });
 
@@ -135,6 +168,47 @@ const describe = (m) =>
 const r6 = (m) => m.bottom !== null && m.bottom <= m.vh && m.pageOk && m.bodyOk;
 const text = (id) => page.$eval(tid(id), (el) => el.textContent);
 
+// #4685: the two sentences on how students start, and whether the hint stays on one line.
+const LESSON_START = { ja: '「はじめる」ボタンでレッスン表を開きます', en: 'open the lesson list with the "Start" button' };
+const OPEN_PROJECT = { ja: 'いまの作品のまま始めます', en: 'start with the open project' };
+const STARTER_PLACE = { ja: '「ほかの始め方」から開けます', en: 'under "Other ways to start"' };
+const startTexts = async () => ({
+    hint: await text('classroom-assignment-editor-hint'),
+    start: await text('classroom-description-preview-start'),
+    hintLines: await page.$eval(tid('classroom-assignment-editor-hint'), (el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    }),
+});
+const bothSay = (t, part) => t.hint.includes(part) && t.start.includes(part) && t.hintLines === 1;
+
+// #4697: the goal card and the warning while every saved challenge has left the course. The card
+// and「参加したとき」must be inside every frame that clips them, and in the window.
+const GONE_TEXTS = {
+    ja: ['レッスンを進めて、ゴールを目指そう', 'チャレンジを選び直してください'],
+    en: ['Go through the lessons and meet the goal', 'You cannot save until you choose challenges again'],
+};
+const goneCard = async (locale) => {
+    const card = await text('classroom-description-preview-lesson');
+    const warning = await text('classroom-lesson-missing-challenges');
+    const cut = await page.evaluate(() =>
+        ['classroom-description-preview-lesson', 'classroom-description-preview-start'].filter((id) => {
+            const el = document.querySelector(`[data-testid="${id}"]`);
+            const { top, bottom } = el.getBoundingClientRect();
+            if (bottom > window.innerHeight + 1) return true;
+            for (let p = el.parentElement; p; p = p.parentElement) {
+                if (getComputedStyle(p).overflowY === 'visible') continue;
+                const r = p.getBoundingClientRect();
+                if (top < r.top - 1 || bottom > r.bottom + 1) return true;
+            }
+            return false;
+        }),
+    );
+    const ok = card.includes(GONE_TEXTS[locale][0]) && warning.includes(GONE_TEXTS[locale][1]) && cut.length === 0;
+    return [ok, `${card} / ${warning} / cut: ${cut.join(',') || 'none'}`];
+};
+
 const openDescription = async (id) => {
     await page.locator(tid(`classroom-board-row-toggle-${id}`)).click();
     await page.locator(tid(`classroom-board-open-${id}`)).click();
@@ -151,8 +225,8 @@ const backToBoard = async () => {
     await page.waitForTimeout(500);
 };
 
-try {
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&devlogin=stub-token`, { waitUntil: 'load' });
+const openClasswork = async (locale) => {
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
     await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
@@ -162,12 +236,18 @@ try {
     await page.waitForSelector(tid('classroom-board'), { timeout: 20000 });
     await page.locator(tid('classroom-board-tab-classwork')).click();
     await page.waitForTimeout(500);
+};
+
+try {
+    await openClasswork('ja');
 
     // 1. No lesson yet: folded, 1-line summary.
     await openDescription('c1');
     let m = await measure();
     record('folded: レッスンを使わない', (await text('classroom-lesson-summary')).includes('レッスンを使わない') && r6(m), describe(m));
     await shot('folded-none');
+    let t = await startTexts();
+    record('no lesson: starts with the open project', bothSay(t, OPEN_PROJECT.ja), JSON.stringify(t));
 
     // 2. Open, choose the course from the list (#2794): every challenge comes in
     // with the lesson's default marks, and only the course list frame scrolls.
@@ -197,6 +277,8 @@ try {
         `course-list=${courseList.size} ${describe(m)}`,
     );
     await shot('course-picked');
+    t = await startTexts();
+    record('lesson chosen, not saved: both sentences follow', bothSay(t, LESSON_START.ja) && puts.length === 0, JSON.stringify(t));
     // The steps below build the choice from none: uncheck every lesson first.
     const lessonBoxes = await page.$$('[data-testid^="classroom-lesson-lesson-"]');
     for (const box of lessonBoxes) if (await box.isChecked()) await box.click();
@@ -356,6 +438,78 @@ try {
     record('near deadline, panel open: R6', r6(m) && m.panelBottom <= m.vh, describe(m));
     await shot('near-deadline-panel-open');
     await page.keyboard.press('Escape');
+
+    // 9. #4685: with a starter too, and in every language (the teacher's screen is ja in ja-Hira).
+    for (const [locale, shown] of [['ja', 'ja'], ['ja-Hira', 'ja'], ['en', 'en']]) {
+        await openClasswork(locale);
+        for (const id of ['c1', 'c4']) {
+            await openDescription(id);
+            t = await startTexts();
+            m = await measure();
+            record(
+                `${locale} ${id === 'c4' ? 'lesson and starter' : 'lesson only'}: starts in the lesson list, one line, R6`,
+                bothSay(t, LESSON_START[shown]) && t.start.includes(STARTER_PLACE[shown]) === (id === 'c4') && r6(m),
+                `${JSON.stringify(t)} ${describe(m)}`,
+            );
+            await shot(`start-${locale}-${id}`);
+            await backToBoard();
+        }
+    }
+
+    // 10. #4690: every saved challenge has left the course. Students still start in the lesson
+    // list (their screen reads the saved lesson), so both sentences say so until the teacher
+    // chooses again.
+    await openClasswork('ja');
+    for (const id of ['c5', 'c6']) {
+        await openDescription(id);
+        t = await startTexts();
+        m = await measure();
+        record(
+            `challenges gone, ${id === 'c6' ? 'with' : 'no'} starter: starts in the lesson list, one line, R6`,
+            bothSay(t, LESSON_START.ja) && t.start.includes(STARTER_PLACE.ja) === (id === 'c6') && r6(m),
+            `${JSON.stringify(t)} ${describe(m)}`,
+        );
+        record(`challenges gone (${id}): goal card and warning, not cut off`, ...(await goneCard('ja')));
+        await shot(`challenges-gone-${id}`);
+        await page.locator(tid('classroom-lesson-toggle')).click();
+        await page.waitForTimeout(300);
+        await shot(`challenges-gone-${id}-panel`);
+        const firstChallenge = page.locator('[data-testid^="classroom-lesson-challenge-"]').first();
+        await firstChallenge.click();
+        const chosen = await text('classroom-description-preview-lesson');
+        const chosenWarning = await text('classroom-lesson-missing-challenges');
+        record(
+            `challenges gone (${id}), one chosen again: the card counts it, the usual warning`,
+            chosen.includes('チャレンジを 1 こクリア') && chosenWarning.includes('保存すると設定から外れます'),
+            `${chosen} / ${chosenWarning}`,
+        );
+        await firstChallenge.click();
+        record(`challenges gone (${id}), back to none: as opened`, ...(await goneCard('ja')));
+        await firstChallenge.click();
+        t = await startTexts();
+        record(`challenges gone (${id}), one chosen again: still the lesson list`, bothSay(t, LESSON_START.ja), JSON.stringify(t));
+        await page.locator(tid('classroom-lesson-course-none')).click();
+        t = await startTexts();
+        const cardGone = !(await page.$(tid('classroom-description-preview-lesson')));
+        record(`challenges gone (${id}), no lesson chosen: no goal card`, cardGone);
+        const without = id === 'c6' ? 'スターター' : OPEN_PROJECT.ja;
+        record(
+            `challenges gone (${id}), no lesson chosen: both sentences follow`,
+            bothSay(t, without) && !t.hint.includes(LESSON_START.ja) && !t.start.includes(LESSON_START.ja),
+            JSON.stringify(t),
+        );
+        await page.keyboard.press('Escape');
+        await backToBoard();
+    }
+    await openClasswork('en');
+    for (const id of ['c5', 'c6']) {
+        await openDescription(id);
+        m = await measure();
+        const [ok, detail] = await goneCard('en');
+        record(`en: challenges gone (${id}): goal card and warning, not cut off, R6`, ok && r6(m), `${detail} ${describe(m)}`);
+        await shot(`challenges-gone-en-${id}`);
+        await backToBoard();
+    }
 } catch (e) {
     record('script', false, e.stack);
     await shot('error');

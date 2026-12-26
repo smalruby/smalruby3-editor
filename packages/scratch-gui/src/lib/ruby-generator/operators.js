@@ -62,6 +62,19 @@ export default function (Generator) {
         return [`${Generator.nosToCode(operand1)} < ${Generator.nosToCode(operand2)}`, order];
     };
 
+    // === Smalruby: Start of nil comparison ===
+    /**
+     * The right side of "=" with `@ruby:nil` (issue #3141): `nil` while it is still empty, as the
+     * converter made it from `a == nil`. When the user changed it, it is written as it is.
+     * @param {object} block - The "=" block.
+     * @param {string} code - The Ruby of the right side.
+     * @returns {string} `nil` or the code.
+     */
+    const nilOr = function (block, code) {
+        return code === Generator.quote_('') && Generator.hasRubyMarker(block, '@ruby:nil') ? 'nil' : code;
+    };
+    // === Smalruby: End of nil comparison ===
+
     Generator.operator_equals = function (block) {
         const comment = Generator.getRubyMarkerText(block);
         if (comment) {
@@ -69,7 +82,9 @@ export default function (Generator) {
             let methodName = null;
             let index = null;
             for (const part of commentParts) {
-                if (part.startsWith('@ruby:method:empty?:')) {
+                if (part === '@ruby:nil') {
+                    continue;
+                } else if (part.startsWith('@ruby:method:empty?:')) {
                     methodName = 'empty?';
                     index = part.substring(20);
                 } else if (part.startsWith('@ruby:operator:!=:')) {
@@ -101,7 +116,7 @@ export default function (Generator) {
                 const operand2 = Generator.valueToCode(block, 'OPERAND2', order) || 0;
                 Generator.notEqualsCallCache_[index] = {
                     lhs: Generator.nosToCode(operand1),
-                    rhs: Generator.nosToCode(operand2),
+                    rhs: nilOr(block, Generator.nosToCode(operand2)),
                 };
                 return [`@ruby:operator:!=:${index}`, order];
             } else if (methodName === '>=') {
@@ -114,7 +129,7 @@ export default function (Generator) {
         const order = Generator.ORDER_EQUALS;
         const operand1 = Generator.valueToCode(block, 'OPERAND1', order) || 0;
         const operand2 = Generator.valueToCode(block, 'OPERAND2', order) || 0;
-        return [`${Generator.nosToCode(operand1)} == ${Generator.nosToCode(operand2)}`, order];
+        return [`${Generator.nosToCode(operand1)} == ${nilOr(block, Generator.nosToCode(operand2))}`, order];
     };
 
     /**
@@ -255,7 +270,46 @@ export default function (Generator) {
         return [`!${operand}`, order];
     };
 
+    /**
+     * A string with `#{...}` from the chain of joins the converter made (each marked `@ruby:interpolation`,
+     * nested to the right: join(x, join(":", y)) is `"#{x}:#{y}"`). A text in the chain is written as it is
+     * (`quote_` escapes `#{`, `#@` and `#$`); any other value is written in `#{...}`.
+     * @param {object} block - The outer operator_join block with the mark.
+     * @returns {string} The Ruby string.
+     */
+    const interpolationCode = function (block) {
+        const parts = [];
+        const addPart = (owner, name) => {
+            const input = owner.inputs && owner.inputs[name];
+            const child = input && Generator.getBlock(input.block);
+            if (!child) return;
+            if (child.opcode === 'text') {
+                const value = String(Generator.getFieldValue(child, 'TEXT') || '');
+                parts.push(Generator.quote_(value).slice(1, -1));
+                return;
+            }
+            const code = Generator.valueToCode(owner, name, Generator.ORDER_NONE) || '';
+            parts.push(`#{${code}}`);
+        };
+        let current = block;
+        for (;;) {
+            addPart(current, 'STRING1');
+            const input = current.inputs && current.inputs.STRING2;
+            const next = input && Generator.getBlock(input.block);
+            if (next && next.opcode === 'operator_join' && Generator.hasRubyMarker(next, '@ruby:interpolation')) {
+                current = next;
+            } else {
+                addPart(current, 'STRING2');
+                break;
+            }
+        }
+        return `"${parts.join('')}"`;
+    };
+
     Generator.operator_join = function (block) {
+        if (Generator.hasRubyMarker(block, '@ruby:interpolation')) {
+            return [interpolationCode(block), Generator.ORDER_ATOMIC];
+        }
         const comment = Generator.getRubyMarkerText(block);
         if (comment && comment.startsWith('@ruby:symbol:')) {
             const symbolName = comment.slice('@ruby:symbol:'.length);

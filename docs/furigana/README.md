@@ -52,9 +52,12 @@ Ruby タブの **ruby-toolbar** 内にある「ふりがな」モード切替ボ
   - `packages/scratch-gui/src/containers/ruby-tab/constants.js` — `FURIGANA_ENABLED_KEY = 'smalruby:furiganaEnabled'`
   - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — モード切替ボタン
   - `packages/scratch-gui/src/components/ruby-toolbar/icon--furigana.svg` — 「ふ」アイコン
+  - 読みはコードより長くなることがある。前の読みと重なるときは右へずらし、行の右端より先まで伸びたら、
+    ViewZone の `minWidthInPx` で横のスクロールの幅を広げて、最後の読みまで見えるようにする
 - **テスト**:
-  - `packages/scratch-gui/test/unit/lib/furigana-annotator.test.js` — 63 件のユニットテスト
+  - `packages/scratch-gui/test/unit/lib/furigana-annotator.test.js` — ユニットテスト（甲子園は、コースの答えとヒントに出る命令のすべてに読みがあることも確かめる）
   - `packages/scratch-gui/test/unit/lib/furigana-annotator-perf.test.js` — パフォーマンス計測
+  - `packages/scratch-gui/test/unit/containers/ruby-tab/furigana-renderer.test.js` — 読みの置き方（重ならない・右端まで見える）
 
 ### scratch-vm
 

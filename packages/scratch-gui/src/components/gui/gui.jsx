@@ -81,6 +81,9 @@ import LessonGoalWatcher from '../../containers/lesson-goal-watcher.jsx';
 // === Smalruby: Start of backpack contents watcher ===
 import BackpackContentsWatcher from '../../containers/backpack-contents-watcher.jsx';
 // === Smalruby: End of backpack contents watcher ===
+// === Smalruby: Start of reset all dialog ===
+import ResetAllDialog from '../../containers/reset-all-dialog.jsx';
+// === Smalruby: End of reset all dialog ===
 // === Smalruby: Start of studuino practice board ===
 import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx';
 // === Smalruby: End of studuino practice board ===
@@ -158,6 +161,12 @@ import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.
 // === Smalruby: Start of studuino practice board in the right column ===
 import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
 // === Smalruby: End of studuino practice board in the right column ===
+// === Smalruby: Start of koshien practice game in the right column ===
+import KoshienRightColumn from '../koshien-right-column/koshien-right-column.jsx';
+// === Smalruby: End of koshien practice game in the right column ===
+// === Smalruby: Start of release button focus ===
+import {releaseButtonFocus} from '../../lib/release-button-focus.js';
+// === Smalruby: End of release button focus ===
 // === Smalruby: Start of feedback link confirm ===
 import {openFeedbackFormAfterConfirm} from '../../lib/feedback-confirm.js';
 // === Smalruby: End of feedback link confirm ===
@@ -675,6 +684,10 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of backpack contents watcher === */}
                     <BackpackContentsWatcher />
                     {/* === Smalruby: End of backpack contents watcher === */}
+                    {/* === Smalruby: Start of reset all dialog === */}
+                    {/* 「すべての設定と記録をリセット」の確かめの画面（開いているときだけ描く） */}
+                    <ResetAllDialog />
+                    {/* === Smalruby: End of reset all dialog === */}
                     {/* === Smalruby: Start of block activity diagram === */}
                     <BlockActivityDiagram />
                     {/* === Smalruby: End of block activity diagram === */}
@@ -1109,6 +1122,9 @@ const GUIComponent = props => {
                             aria-label={intl.formatMessage(ariaMessages.stageAndTarget)}
                             className={classNames(styles.stageAndTargetWrapper, styles[stageSize])}
                             element="aside"
+                            // === Smalruby: Start of release button focus ===
+                            onClick={releaseButtonFocus}
+                            // === Smalruby: End of release button focus ===
                         >
                             <StageWrapper
                                 isFullScreen={isFullScreen}
@@ -1137,6 +1153,9 @@ const GUIComponent = props => {
                                 {/* === Smalruby: Start of studuino practice board in the right column === */}
                                 <StuduinoRightColumn stageSize={stageSize}>
                                 {/* === Smalruby: End of studuino practice board in the right column === */}
+                                {/* === Smalruby: Start of koshien practice game in the right column === */}
+                                <KoshienRightColumn stageSize={stageSize}>
+                                {/* === Smalruby: End of koshien practice game in the right column === */}
                                 <Box
                                     className={styles.targetWrapper}
                                     role="region"
@@ -1150,6 +1169,9 @@ const GUIComponent = props => {
                                         onNewBackdropClick={onNewLibraryBackdropClick}
                                     />
                                 </Box>
+                                {/* === Smalruby: Start of koshien practice game in the right column === */}
+                                </KoshienRightColumn>
+                                {/* === Smalruby: End of koshien practice game in the right column === */}
                                 {/* === Smalruby: Start of studuino practice board in the right column === */}
                                 </StuduinoRightColumn>
                                 {/* === Smalruby: End of studuino practice board in the right column === */}

@@ -6,8 +6,11 @@
 }
 
 /* One line under the console: whose program is edited, and the way to the sprites. It has the look of
-   the header of the backpack on the left (backpack.css), with its bottom at the bottom of the window (#3197). */
+   the header of the backpack on the left (backpack.css), with its bottom at the bottom of the window (#3197).
+   Its text does not widen the column (the name is cut with an ellipsis): the column is as wide as with the
+   stage, so the buttons next to the green flag do not move (#4040). */
 .strip {
+    contain: inline-size;
     display: flex;
     flex-shrink: 0;
     align-items: center;

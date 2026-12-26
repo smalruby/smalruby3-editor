@@ -96,6 +96,27 @@ export const wrapText = (text, maxWidth, size = FONT_SIZE) => {
     return lines;
 };
 
+/**
+ * 折り返した行に、折り返しで落とした空白を戻す（行の終わりに 1 つ足す）。画面では行が分かれて見えるが、
+ * 行（SVG の tspan）の文字をつなげて読む道具（文字の選択・コピー・読み上げ・ページの文の確認）では、
+ * 空白が無いと英語の語がくっつく（「with the」「player」→「theplayer」・#3620）。
+ * @param {?string} text - 折り返す前の文。
+ * @param {string[]} lines - `wrapText(text, …)` の行。
+ * @returns {string[]} 行（折り返しで空白を落とした行は、終わりに空白が付く）。
+ */
+export const linesWithBreakSpaces = (text, lines) => {
+    if (typeof text !== 'string') return lines;
+    let pos = 0;
+    return lines.map((line, i) => {
+        const at = text.indexOf(line, pos);
+        if (at < 0) return line;
+        pos = at + line.length;
+        // 空白のところで折り返したときは、次の行が空白で始まる（wrapText）ので足さない（空白が 2 つにならないように）
+        const next = lines[i + 1];
+        return i < lines.length - 1 && text[pos] === ' ' && !next.startsWith(' ') ? `${line} ` : line;
+    });
+};
+
 const linesWidth = (lines, size = FONT_SIZE) => Math.max(0, ...lines.map((l) => textWidth(l, size)));
 
 // --- 大きさを測る（cx から左右にどれだけ出るか・高さ・入ってくる矢印の先が上からどれだけ下か）---

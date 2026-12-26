@@ -59,7 +59,7 @@ export const fetchStandardAssignment = (baseUrl, ref, fetchFn = fetch) =>
 
 /**
  * @param {?object} index - index.json
- * @param {string} schoolType - 'all' / 'es' / 'jhs'
+ * @param {string} schoolType - 'all' / 'es' / 'jhs' / 'hs'
  * @returns {Array<object>} 学校の種類で絞った単元（`units`）
  */
 export const filterUnitsBySchool = (index, schoolType) => {

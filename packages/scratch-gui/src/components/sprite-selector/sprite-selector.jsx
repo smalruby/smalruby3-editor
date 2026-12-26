@@ -81,6 +81,9 @@ const SpriteSelectorComponent = function (props) {
             {...componentProps}
         >
 
+            {/* === Smalruby: Start of sprite pane above the back strip === */}
+            <div className={styles.infoAndList}>
+            {/* === Smalruby: End of sprite pane above the back strip === */}
             <SpriteInfo
                 direction={selectedSprite.direction}
                 disabled={spriteInfoDisabled}
@@ -112,6 +115,9 @@ const SpriteSelectorComponent = function (props) {
                 onExportSprite={onExportSprite}
                 onSelectSprite={onSelectSprite}
             />
+            {/* === Smalruby: Start of sprite pane above the back strip === */}
+            </div>
+            {/* === Smalruby: End of sprite pane above the back strip === */}
             <ActionMenu
                 className={styles.addButton}
                 img={spriteIcon}

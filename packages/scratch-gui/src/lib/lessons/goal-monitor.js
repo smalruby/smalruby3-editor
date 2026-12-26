@@ -279,7 +279,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     let koshienState = null;
     // 見張りを始めたあとに新しいゲームが始まったか。新しいゲームは、拡張機能の reset（game が null の状態）を
     // 出してから始まる。それまでに届いた状態は前のゲームのもの（ゴールしたあとも、動いたままのプログラムが
-    // 「ターン終了」を呼ぶたびにゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
+    // 命令を出すと、ゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
     let koshienFresh = !(runtime.koshienMockState && runtime.koshienMockState.game);
 
     const runFor = (thread) => {

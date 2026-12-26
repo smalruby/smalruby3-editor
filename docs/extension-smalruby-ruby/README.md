@@ -60,8 +60,8 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 | opcode | 説明 |
 |---|---|
-| `stringMethod` | 文字列メソッド呼び出し（`upcase`, `length`, `split` など）|
-| `arrayMethod` | 配列メソッド呼び出し（`length`, `first`, `last`, `reverse` など）|
+| `stringMethod` | 文字列メソッド呼び出し（`upcase`, `gsub`, `split` など）。`split` の値は項目を空白でつないだ文字列で、分けた項目はスレッドにも控える |
+| `arrayMethod` | 配列メソッド呼び出し（`first`, `last`, `reverse`, `[]` など）。`[]` は `split` の値の n 番目の項目（`"10:3".split(":")[0]` は `"10"`。負の数は後ろから） |
 | `arrayMethodWithBlock` | ブロック付き配列メソッド（`each`, `map`, `select` など）|
 | `hashMethod` | ハッシュメソッド呼び出し |
 | `hashMethodWithBlock` | ブロック付きハッシュメソッド |

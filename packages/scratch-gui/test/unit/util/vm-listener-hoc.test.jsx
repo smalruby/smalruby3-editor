@@ -191,4 +191,58 @@ describe('VMListenerHOC', () => {
         eventTriggers.keyup({key: 'Dead', keyCode: 10, target: document});
         expect(vm.postIOData).toHaveBeenLastCalledWith('keyboard', {key: 10, isDown: false});
     });
+
+    // === Smalruby: Start of checkboxes by Space ===
+    describe('keyup outside of the body', () => {
+        let eventTriggers;
+
+        const inputOf = type => {
+            const input = document.createElement('input');
+            input.type = type;
+            return input;
+        };
+        const releaseSpaceOn = target => {
+            const event = {key: ' ', keyCode: 32, target, preventDefault: jest.fn()};
+            eventTriggers.keyup(event);
+            return event;
+        };
+
+        beforeEach(() => {
+            eventTriggers = {};
+            document.addEventListener = jest.fn((event, cb) => {
+                eventTriggers[event] = cb;
+            });
+            vm.postIOData = jest.fn();
+            const WrappedComponent = vmListenerHOC(() => (<div />));
+            render(
+                <WrappedComponent
+                    attachKeyboardEvents
+                    store={store}
+                    vm={vm}
+                />
+            );
+        });
+
+        test('Space released on a checkbox is left to the browser, which presses it', () => {
+            expect(releaseSpaceOn(inputOf('checkbox')).preventDefault).not.toHaveBeenCalled();
+        });
+
+        test('Space released on a checkbox still goes to the vm', () => {
+            // pressed elsewhere (the stage), then released on the checkbox: the key must not stay down
+            eventTriggers.keydown({key: ' ', keyCode: 32, target: document.body, preventDefault: jest.fn()});
+            expect(vm.postIOData).toHaveBeenLastCalledWith('keyboard', {key: ' ', isDown: true});
+            releaseSpaceOn(inputOf('checkbox'));
+            expect(vm.postIOData).toHaveBeenLastCalledWith('keyboard', {key: ' ', isDown: false});
+        });
+
+        test.each([
+            ['a button', () => document.createElement('button')],
+            ['a radio button', () => inputOf('radio')],
+            ['a text input', () => inputOf('text')],
+            ['the workspace', () => document.createElementNS('http://www.w3.org/2000/svg', 'svg')]
+        ])('Space released on %s is cancelled as before', (_name, create) => {
+            expect(releaseSpaceOn(create()).preventDefault).toHaveBeenCalledTimes(1);
+        });
+    });
+    // === Smalruby: End of checkboxes by Space ===
 });

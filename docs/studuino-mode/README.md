@@ -1115,6 +1115,7 @@ Content-Type: application/json
   - 逆の向き（Studuino モード → 通常モード）は、書きこみが終わるとポートを閉じるので起きない。
 - モーダルの下に、ライブラリ（GPL）のソースの入手先（アーテック社の配布元）・スモウルビーのソース・
   ［このプログラムの C++ を保存する］（Lambda が返した `source` を `studuino_program.ino` で保存）・商標の表記を出す。
+  リンクはどれも同じ青い文字リンク（[`design-system/components/links.md`](../design-system/components/links.md)）。
 - API の場所は webpack で埋めこむ `STUDUINO_COMPILE_ENDPOINT`（`.env`・GitHub Actions）。無いときは「ここでは書きこめません」。
 - data-testid: `studuino-write-modal`（本文）、`studuino-write-step-check` / `-compile` / `-write`（`data-status` に todo・doing・done・failed）、
   `studuino-write-step-number`（番号の丸）、
@@ -1186,6 +1187,11 @@ Content-Type: application/json
 - **下の札**: 「〈スプライト名〉・ステージは隠れています。［スプライトと背景を見る］」。押すと、基板の代わりにステージと
   一覧を見せ、札が「ステージとスプライトを出しています。［練習用の基板にもどす］」に変わる（コスチューム・音を見たい人の
   逃げ道）。どちらを見せているかはタブを移ってもそのまま。通常モードにもどして、また Studuino モードにすると基板から出す。
+  文は省略せず、列が狭いとき（ステージの小・中）は折り返す（とても長い名前だけは名前を「…」で省略し、マウスを置くと名前の全体が出る）。
+  ステージと一覧を見せているあいだ、スプライトの情報の欄と一覧は札の手前で止まり、札にかぶさらない。入りきらない分はスクロールで見る
+  （ふつうは一覧だけ。1300×600 のステージの大のように、情報の欄も入りきらない低い列では、情報の欄と一覧をまとめて）。
+  キーボードで押すと、フォーカスはもう片方の札のリンクへ移る。マウスで押したあとはどこにも移さず、続けて押した `Space` はゲームに届く
+  （右の列のほかのボタンと同じ。[`ADR 0012`](../adr/0012-let-space-switch-checkboxes.ja.md)）。
 - ステージは隠しているあいだも大きさを保ったまま動く（`visibility: hidden`。サムネイルとモニターのため。コンソールと同じ）。
 - レッスンの「できた！」とヒントの吹き出しは、このパネルを避ける・指す
   （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
@@ -1367,6 +1373,7 @@ Lambda が返す hex は、GPL のライブラリと利用者のプログラム�
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/firmware-ports.js` — ファームウェアのピンの番号と DC モーターの回し方の値（通常のブロックと部品のブロックで共有）
 - `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` — Studuino モードの練習用の基板
 - `packages/scratch-gui/src/components/studuino-right-column/studuino-right-column.jsx` — Studuino モードの右の列（基板・下の札。VM の状態を受けて基板を描く）
+- `packages/scratch-gui/src/components/right-column-strip/right-column-strip.css` — 下の札の文の折り返し（甲子園の練習ゲームの札と共有）
 - `packages/scratch-gui/src/lib/studuino-practice-state.js` — 練習用の基板の状態を VM から読む関数
 - `packages/scratch-gui/src/reducers/studuino-mode.js` の `stageShown`・`isStuduinoBoardInColumn` — 右の列に基板を出すか（ステージを隠す条件にも使う）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings.js` — 状態とポートの設定（保存の形・読みこみの直し・`runtime.extensionStorage` の読み書き・イベント `STUDUINO_SETTINGS_CHANGED`）

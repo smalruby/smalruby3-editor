@@ -403,6 +403,21 @@ class MockGame {
     }
 
     /**
+     * Resolve one turn without the user's AI. Like the real game server, the
+     * round goes on after one pawn finishes until both are done or the turn
+     * limit passes; the caller drives the rest of the round with this (the
+     * rival's actions are played by the caller beforehand).
+     * @returns {boolean} - true when a turn was resolved, false once over.
+     */
+    advanceTurn() {
+        if (this._over) {
+            return false;
+        }
+        this._resolveTurn();
+        return true;
+    }
+
+    /**
      * Resolve the whole turn in the same order a real match does:
      * fiend moves first, then reserved pawn actions apply, then goals and the
      * turn limit, then scoring, then dynamite goes off, then the next turn.
@@ -845,6 +860,8 @@ class MockGame {
         return {
             mapId: this._mapId,
             turn: this._turn,
+            // the last turn of a match: the GUI shows "turn N / maxTurn" from it (its own 50 is only a fallback) (#4094)
+            maxTurn: MAX_TURN,
             over: this._over,
             goal: this._goal.slice(),
             rows,
