@@ -915,45 +915,54 @@ describe('LessonsLibrary: the announcements at the bottom (#3386)', () => {
     });
 });
 
+// メッセージの窓（#5183・#5186 のテストで使う）
+const text = (id, defaultMessage) => ({ id, defaultMessage });
+const LETTER = {
+    id: 'letter',
+    kind: 'message',
+    label: 'message',
+    opens: 'window',
+    url: null,
+    image: null,
+    period: null,
+    audience: null,
+    date: '2026-12-01',
+    title: text('letter.title', 'A letter'),
+    note: text('letter.note', 'A note'),
+    body: text('letter.body', 'The whole letter'),
+    from: text('letter.from', 'A tester'),
+};
+
+// 本物のコンテナと同じように、閉じたら描かない
+const LibraryHost = () => {
+    const [visible, setVisible] = React.useState(true);
+    const handleClose = React.useCallback(() => setVisible(false), []);
+    return (
+        <Provider store={store}>
+            <IntlProvider locale="en" messages={en} onError={() => {}}>
+                {visible ? (
+                    <LessonsLibrary
+                        announcements={[LETTER]}
+                        courses={COURSES}
+                        progress={emptyProgress()}
+                        onRequestClose={handleClose}
+                        onSelectChallenge={jest.fn()}
+                    />
+                ) : null}
+            </IntlProvider>
+        </Provider>
+    );
+};
+
+const openMessage = ({ getByTestId }) => {
+    const button = getByTestId('lessons-library-announcement').querySelector('button');
+    button.focus();
+    fireEvent.click(button);
+    expect(getByTestId('lessons-library-message')).toBeInTheDocument();
+    return button;
+};
+
 describe('LessonsLibrary: the browser back button and the message window (#5183)', () => {
-    const text = (id, defaultMessage) => ({ id, defaultMessage });
-    const LETTER = {
-        id: 'letter',
-        kind: 'message',
-        label: 'message',
-        opens: 'window',
-        url: null,
-        image: null,
-        period: null,
-        audience: null,
-        date: '2026-12-01',
-        title: text('letter.title', 'A letter'),
-        note: text('letter.note', 'A note'),
-        body: text('letter.body', 'The whole letter'),
-        from: text('letter.from', 'A tester'),
-    };
-
-    // 本物のコンテナと同じように、閉じたら描かない
-    const LibraryHost = () => {
-        const [visible, setVisible] = React.useState(true);
-        const handleClose = React.useCallback(() => setVisible(false), []);
-        return (
-            <Provider store={store}>
-                <IntlProvider locale="en" messages={en} onError={() => {}}>
-                    {visible ? (
-                        <LessonsLibrary
-                            announcements={[LETTER]}
-                            courses={COURSES}
-                            progress={emptyProgress()}
-                            onRequestClose={handleClose}
-                            onSelectChallenge={jest.fn()}
-                        />
-                    ) : null}
-                </IntlProvider>
-            </Provider>
-        );
-    };
-
     // 本物の履歴で「戻る」（jsdom は popstate をあとから出す）
     const goBack = () =>
         act(
@@ -963,14 +972,6 @@ describe('LessonsLibrary: the browser back button and the message window (#5183)
                     window.history.back();
                 }),
         );
-
-    const openMessage = ({ getByTestId }) => {
-        const button = getByTestId('lessons-library-announcement').querySelector('button');
-        button.focus();
-        fireEvent.click(button);
-        expect(getByTestId('lessons-library-message')).toBeInTheDocument();
-        return button;
-    };
 
     const openLibrary = () => {
         window.history.pushState('editor', 'editor');
@@ -1040,5 +1041,83 @@ describe('LessonsLibrary: the browser back button and the message window (#5183)
         await goBack();
         expect(utils.queryByTestId('lessons-library')).toBeNull();
         expect(window.history.state).toBe('editor');
+    });
+});
+
+describe('LessonsLibrary: the message window with the keyboard only (#5186)', () => {
+    const CHROME_UA =
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+    const SAFARI_UA =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+        'Version/18.0 Safari/605.1.15';
+
+    let spies;
+    beforeEach(() => {
+        // jsdom は大きさを計算しない。react-modal が「見えている」と判断できるように、大きさを持たせる
+        spies = [
+            jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(10),
+            jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(10),
+        ];
+    });
+    afterEach(() => spies.forEach((spy) => spy.mockRestore()));
+
+    const useUserAgent = (ua) => spies.push(jest.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(ua));
+    // react-modal は keyCode で Tab を見分ける
+    const pressTab = (shiftKey = false) =>
+        fireEvent.keyDown(document.activeElement, { key: 'Tab', code: 'Tab', keyCode: 9, shiftKey });
+    const windowOf = ({ getByTestId }) => getByTestId('lessons-library-message').closest('.scratch-editor-modal');
+    const closeButtonOf = (utils) => windowOf(utils).querySelector('[role="button"]');
+
+    test.each([
+        ['Enter', 'Enter'],
+        ['Space', ' '],
+    ])('%s on the close button closes only the window and focuses the card again', (_name, key) => {
+        const utils = render(<LibraryHost />);
+        const card = openMessage(utils);
+        const closeButton = closeButtonOf(utils);
+        closeButton.focus();
+        fireEvent.keyDown(closeButton, { key });
+        expect(utils.queryByTestId('lessons-library-message')).toBeNull();
+        expect(utils.getByTestId('lessons-library')).toBeInTheDocument();
+        expect(card).toHaveFocus();
+    });
+
+    test.each([
+        ['Chrome', CHROME_UA],
+        ['Safari', SAFARI_UA],
+    ])('Tab and Shift+Tab never leave the window (%s)', (_name, ua) => {
+        useUserAgent(ua);
+        const utils = render(<LibraryHost />);
+        openMessage(utils);
+        const content = windowOf(utils);
+        expect(content).toHaveFocus();
+        // 開いてすぐの Tab は、ブラウザが次（✕）へ動かす。後ろのレッスン表が横取りしない
+        pressTab();
+        expect(content).toContainElement(document.activeElement);
+        for (const shiftKey of [true, true, false, false, true]) {
+            pressTab(shiftKey);
+            expect(closeButtonOf(utils)).toHaveFocus();
+        }
+    });
+
+    test('Tab in the library itself still wraps around while no window is open', () => {
+        useUserAgent(SAFARI_UA);
+        const utils = render(<LibraryHost />);
+        const library = utils.getByTestId('lessons-library').closest('.scratch-editor-modal');
+        library.focus();
+        pressTab(true);
+        const last = document.activeElement;
+        expect(last).not.toBe(library);
+        pressTab();
+        const first = document.activeElement;
+        expect(first).toHaveTextContent('Back');
+        pressTab(true);
+        expect(last).toHaveFocus();
+        // 窓を開いて閉じたあとも同じ
+        openMessage(utils);
+        fireEvent.click(closeButtonOf(utils));
+        first.focus();
+        pressTab(true);
+        expect(last).toHaveFocus();
     });
 });

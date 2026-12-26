@@ -100,6 +100,8 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 | ホバー（`.large`） | `transform: scale(1.1, 1.1)`・輪が 4px に | | 一致（輪 4px・`matrix(1.1, 0, 0, 1.1, 0, 0)`） |
 | 押した・選ばれた・押せない・フォーカス | — | | |
 
+キーボードでは `Enter` と `Space` で押せる（上流は `div role="button"` でキーを受けないので、マーカー `close button keyboard` で足している）。
+
 ## クラス管理のボタン（`classroom-modal/classroom-button.jsx`）
 
 スモウルビー独自。クラス管理（先生）と生徒の「クラス」のボタンは、どれも同じクラス（`classroom-modal.css` の `.primary-button` / `.secondary-button` / `.text-button` / `.danger-button`）を使う。新しく書くときは、このクラスを選ぶ `ClassroomButton` の `variant` で書く。形は上の「主ボタン・副ボタン」（Scratch のダイアログのボタン）にそろえ、主の色だけクラス管理の操作の青（`$color-action`）にする。
