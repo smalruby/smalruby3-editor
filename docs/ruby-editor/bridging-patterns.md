@@ -108,7 +108,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 | `_<名前>_<番号>_`（例: `_a_1_`） | ローカル変数 `a` | スプライト（ステージ）の変数・リスト | `constants.js` の `LOCAL_VARIABLE_PATTERN`、`variable-utils.js` の `_lookupOrCreateVariableOrList` |
 | `_return_<メソッド>_` | メソッドの戻り値 | スプライトの変数 | `my-blocks.js`、`expressions.js` の `visitReturnNode` |
 | `_return_<メソッド>_<番号>_` | 同じ行の 2 回目より前の呼び出しの戻り値の控え | スプライトの変数 | `my-blocks.js` |
-| `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え | スプライト（ステージ）の変数 | `return-value-temps.js` |
+| `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え。`if` になった `case` の式のメソッドの値にも使う（P12） | スプライト（ステージ）の変数 | `return-value-temps.js`、`ruby-generator/control.js` |
 | `_hash_<名前>_keys_` / `_hash_<名前>_values_` | ハッシュ `@<名前>` のキーと値 | リスト 2 つ | `variable-utils.js` の `_hashKeysListName` / `_hashValuesListName` |
 | `_<名前>_list_`（`_<名前>_list2_` ...）（Ruby では `@_a_list_`） | 同じ名前の変数のとなりにあるリスト `a` | リスト | 生成器 `variables.js` の `rubyBaseNameOfVariable`、変換器 `variable-utils.js` の `_listNameOfAlias` |
 | `_symbols_`（ステージ） | 使われたシンボル | ステージのリスト | `variable-utils.js` の `_symbolToBlock` |
@@ -569,8 +569,13 @@ puts("a")
   - 書き方のちがい（空白・かっこ・引用符・数の書き方・`self.`・`and` と `&&` など）だけなら、変えていないとみなし、注釈の式をそのまま書く。比べるのは `same-expression.js` の `isSameExpression`（保存した作品を開いた直後は prism がまだ読み込まれていないので、prism を使わない）。`attr_accessor` の変数は、`scrub.js` の `namesInCaseSubject` で読みかえる。
   - 数と、数に読める文字列（`1` と `"01"`）は同じとみなす（生成器が `foo("01")` を `foo(1)` と書くため）。文字列どうしは字が全部同じときだけ同じ（`"01".length` を `"1".length` に変えたら、変えたあとの式を書く）。
   - 違っていて、どの `when` も同じ式なら、その式で `case` を書く。
-  - `when` ごとに式が違えば、`if` / `elsif` で書く。
-  - 書かないブロック（`@ruby:case_subject_call`）の値を読む所には、呼び出しの式を書く（`scrub.js` の `caseSubjectCallCode`）。`if` / `elsif` になったときは、値を読む条件のすべてに呼び出しが入る（`_rv_` のような、書いていない名前を Ruby に出さないため）。
+  - `when` ごとに式が違えば、`if` / `elsif` で書く。式のメソッドは、ブロックと同じく 1 回だけ呼ぶ: 前の行に `@_ret1 = foo(1)` と書き、条件では `@_ret1` を読む（`control.js` の `conditionsWithSavedCalls`）。
+    - 名前は、このスプライト・ステージ・ほかのスプライトの変数に無い番号にする（ステージでは `$_ret1`）。ブロックが値をもう `@_ret<番号>` に控えていれば、その名前を使う。
+    - 式の計算は条件に残る（`foo(1) + foo(2)` は `@_ret1 = foo(1)`・`@_ret2 = foo(2)` と `if @_ret1 + @_ret2 == 1`）。メソッドを続けて書いた形（`"ab".reverse.upcase`）と引数の中のメソッドは、1 行にまとめる。
+    - どの条件も値を読まないメソッドは書かない。1 つの `when` の値だけのメソッド（`when foo(4)`）は、その条件に書く。
+    - 控えた名前は、前の行が必ず動く所（その `if` の条件と中身）でだけ読む（`scrub.js` の `savedCaseCallName`）。`else` に残った `when` は同じ `@_ret1` を読み、2 つの `when` に入れた同じ `case` の写しは、それぞれが前の行を持つ。
+    - 前の行ができると 1 つの命令ではなくなるので、`case ... end if @c` は `if @c` ... `end` にする（`unless` も同じ）。
+  - `case` のままのときに、書かないブロック（`@ruby:case_subject_call`）の値を読む所には、呼び出しの式を書く（`scrub.js` の `caseSubjectCallCode`）。`_rv_` のような、書いていない名前を Ruby に出さないため。
 - **2 つ目より後の `when` の「もし」の下にブロックを足したら**、その「もし」は `when` にせず、`else` の中の `case` として書く（`when` にすると、足したブロックを書く場所が無い）。
 - **`when` の値のメソッドも、`case` の前に全部呼ぶ**: `when "x".upcase` の値は `@_ret<番号>` に控え、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になる（往復で形が変わる）。値を返すメソッド（`when foo(2)`）は書いたとおりに戻る。引数の中のメソッドブロック（`when foo("x".upcase)`）も控えるので、`when foo(@_ret1)` になる。`when "x".upcase + "b"` は `when @_ret1 + "b"` になる（変換しなおせる）。
 - **`when` の値は 1 つだけ**: `when 1, 2` は同じエラーにする。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
@@ -597,7 +602,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 

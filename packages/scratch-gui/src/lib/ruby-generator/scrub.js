@@ -264,7 +264,7 @@ const isCaseSubjectCall = (Generator, block) => {
  * @param {object} block - The block.
  * @yields {object} The statement.
  */
-const statementsBefore = function* (Generator, block) {
+export const statementsBefore = function* (Generator, block) {
     for (let child = block; child; ) {
         const parent = child.parent ? Generator.getBlock(child.parent) : null;
         if (parent && parent.next === child.id) yield parent;
@@ -275,9 +275,51 @@ const statementsBefore = function* (Generator, block) {
 const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
 
 /**
+ * The code of the value of a block that calls a method of the subject of a `case`, or that saves its value.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} statement - The block that calls the method, or a data_setvariableto block.
+ * @returns {Array} The code and its order.
+ */
+export const caseSubjectStatementCode = (Generator, statement) => {
+    // The calls in the code are written in it: they are not read by the condition itself
+    const reads = Generator.caseSubjectReads_;
+    Generator.caseSubjectReads_ = null;
+    try {
+        if (statement.opcode === 'data_setvariableto') {
+            return Generator.blockToCode(Generator.getBlock(statement.inputs.VALUE.block));
+        }
+        const order =
+            Generator.getFieldValue(statement, 'METHOD') === '*'
+                ? Generator.ORDER_MULTIPLICATIVE
+                : Generator.ORDER_FUNCTION_CALL;
+        return [Generator[statement.opcode](statement).trim(), order];
+    } finally {
+        Generator.caseSubjectReads_ = reads;
+    }
+};
+
+/**
+ * The variable that has the value of a method of the subject of a `case`, when the call is in the line before
+ * an `if` (control.js, issue #5219). Only the lines that run before the block are looked at: a line in the
+ * body of another `when` does not run.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block that reads the value, or the `if` itself.
+ * @param {object} statement - The block that calls the method, or that saves its value.
+ * @returns {?string} The name in Ruby, or null when there is no such line.
+ */
+export const savedCaseCallName = (Generator, block, statement) => {
+    for (let b = block; b; b = b.parent ? Generator.getBlock(b.parent) : null) {
+        const names = Generator.savedCaseCalls_?.get(b.id);
+        if (names && names.has(statement.id)) return names.get(statement.id);
+    }
+    return null;
+};
+
+/**
  * The code of the subject of a `case` that a block reads the value of: the block that calls a method of the
  * subject, or that saves its value, is not written (see `isCaseSubjectCall`), so the call is written
- * where its value is read (issue #5133).
+ * where its value is read (issue #5133), or the variable that has its value when the `case` was written as an
+ * `if` with the call in the line before (issue #5219).
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - A smalrubyRuby_returnValue block, or a data_variable block of a saved value.
  * @returns {?Array} The code and its order, or null when the value is not of such a block.
@@ -285,22 +327,17 @@ const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
 export const caseSubjectCallCode = (Generator, block) => {
     const isVariable = block.opcode === 'data_variable';
     if (isVariable && !/^_ret\d+$/.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
+    const isSource = (statement) =>
+        isVariable
+            ? statement.opcode === 'data_setvariableto' &&
+              Generator.getFieldId(statement, 'VARIABLE') === Generator.getFieldId(block, 'VARIABLE')
+            : METHOD_OPCODE_PATTERN.test(statement.opcode);
     for (const statement of statementsBefore(Generator, block)) {
-        if (isVariable) {
-            if (
-                statement.opcode === 'data_setvariableto' &&
-                Generator.getFieldId(statement, 'VARIABLE') === Generator.getFieldId(block, 'VARIABLE')
-            ) {
-                if (!isCaseSubjectCall(Generator, statement)) return null;
-                return Generator.blockToCode(Generator.getBlock(statement.inputs.VALUE.block));
-            }
-        } else if (METHOD_OPCODE_PATTERN.test(statement.opcode)) {
+        if (isSource(statement)) {
             if (!isCaseSubjectCall(Generator, statement)) return null;
-            const order =
-                Generator.getFieldValue(statement, 'METHOD') === '*'
-                    ? Generator.ORDER_MULTIPLICATIVE
-                    : Generator.ORDER_FUNCTION_CALL;
-            return [Generator[statement.opcode](statement).trim(), order];
+            if (Generator.caseSubjectReads_) Generator.caseSubjectReads_.add(statement);
+            const saved = savedCaseCallName(Generator, block, statement);
+            return saved ? [saved, Generator.ORDER_ATOMIC] : caseSubjectStatementCode(Generator, statement);
         }
     }
     return null;
@@ -422,7 +459,9 @@ export default function (Generator) {
             // A value-only line (`@a # c`) is a value block by itself: its code has no line break.
             code = `${code} # ${inlineComment.trim()}`;
         }
-        const written = commentCode + code + nextCode + endCode;
+        // The calls of a `case` written as an `if` (control.js) are before the comments of the `if` (issue #5219)
+        const codeBefore = this.codeBeforeBlock_?.get(block.id) || '';
+        const written = codeBefore + commentCode + code + nextCode + endCode;
         // A method of a module goes to the code of the module with its comments (issue #5114)
         if (block._moduleNameInScrub) {
             const moduleName = block._moduleNameInScrub;

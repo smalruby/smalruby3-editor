@@ -337,4 +337,58 @@ describe('the blocks of case with methods run as the Ruby (issue #5115)', () => 
         const value = (name) => String(sprite.lookupVariableByNameAndType(name, '').value);
         expect(['a', 'b', 'c', 'd', 'count'].map(value)).toEqual(['2', '3', '3', '2', '5']);
     }, 20000);
+
+    // The `case` whose first `when` has another subject is an `if`: that Ruby calls the methods once too (issue #5219)
+    test.each(['1', '2'])(
+        'a method is called once after a case became an if, in version %s',
+        async (version) => {
+            const sprite = await loadSprite();
+            const define = version === '1' ? 'def self.foo(n)' : 'def foo(n)';
+            const hat = version === '1' ? 'self.when(:flag_clicked) do' : 'when_flag_clicked do';
+            const code = [
+                `${define}\n  @count += 1\n  return n * 2\nend\n\n${hat}`,
+                '  @count = 0\n  @a = 0\n  @b = 0',
+                '  case foo(1)\n  when 5\n    @a = 1\n  when 6\n    @a = 2\n  when 2\n    @a = 3\n  end',
+                '  case "ab".reverse.upcase\n  when "5"\n    @b = 1\n  when "x"\n    @b = 2\n  when "BA"\n    @b = 3\n  end\nend',
+            ].join('\n');
+            const convert = async (ruby) => {
+                const converter = await targetCodeToBlocks(vm, sprite, ruby, null, { version });
+                expect(converter.errors).toEqual([]);
+                await converter.apply();
+            };
+            const run = async () => {
+                vm.start();
+                vm.greenFlag();
+                await new Promise((resolve) => setTimeout(resolve, 200));
+                return ['count', 'a', 'b'].map((name) => String(sprite.lookupVariableByNameAndType(name, '').value));
+            };
+
+            await convert(code);
+            const blocks = sprite.blocks._blocks;
+            const count = sprite.lookupVariableByNameAndType('count', '');
+            Object.values(blocks)
+                .filter((b) => b.opcode === 'operator_equals')
+                .filter((b) => String(blocks[b.inputs.OPERAND2.block].fields.TEXT?.value) === '5')
+                .forEach((b) => {
+                    delete sprite.comments[blocks[b.inputs.OPERAND1.block].comment];
+                    Object.assign(blocks[b.inputs.OPERAND1.block], {
+                        opcode: 'data_variable',
+                        fields: { VARIABLE: { name: 'VARIABLE', id: count.id, value: 'count', variableType: '' } },
+                        inputs: {},
+                        comment: null,
+                    });
+                });
+            sprite.blocks.resetCache();
+            expect(await run()).toEqual(['1', '3', '3']);
+
+            const changed = generateTargetCode(sprite, version);
+            expect(changed).toContain('  @_ret1 = foo(1)\n  if @count == 5\n');
+            expect(changed).toContain('  @_ret2 = "ab".reverse.upcase\n  if @count == 5\n');
+            expect(changed.match(/foo\(1\)/g)).toHaveLength(1);
+            await convert(changed);
+            expect(generateTargetCode(sprite, version)).toBe(changed);
+            expect(await run()).toEqual(['1', '3', '3']);
+        },
+        20000,
+    );
 });
