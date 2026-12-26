@@ -85,11 +85,13 @@ describe('Smalruby Lessons: hint balloon', () => {
         await clickByTestId(driver, 'lesson-hint-next');
         expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('palette');
-        expect(await countByTestId(driver, 'lesson-hint-spotlight')).toBe(1);
+        // 押す場所（パレット）に輪が付き、見る場所（スクリプトエリア）と吹き出しも明るく残る
+        expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(1);
+        expect(await countByTestId(driver, 'lesson-hint-press-ring')).toBe(1);
         await waitForHintBlocks(driver);
         expect(await hintBlockText(driver)).toContain('when this sprite clicked');
-        const side = await attrByTestId(driver, 'lesson-hint', 'data-side');
-        expect(['right', 'bottom', 'inside']).toContain(side);
+        // パレットのグループの置き場所（画面の右下）
+        expect(await attrByTestId(driver, 'lesson-hint', 'data-side')).toBe('right-bottom');
 
         // ヒント 3: 「言う」ブロック（CI の en では、en の課題の文言どおり "Hello!" と言う）
         await clickByTestId(driver, 'lesson-hint-next');
@@ -163,7 +165,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 7');
         await clickByTestId(driver, 'lesson-hint-next');
         expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
-        expect(await countByTestId(driver, 'lesson-hint-spotlight')).toBe(0);
+        expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(0);
         await waitForHintBlocks(driver);
 
         // 「－」で小さくする（閉じない）。課題バーの近くに、いまのページの番号の札が残る（#2131）
@@ -283,6 +285,72 @@ describe('Smalruby Lessons: hint balloon', () => {
         await clickByTestId(driver, 'lesson-task-bar-quit');
 
         // 既知の無害なログ (Google Drive の初期化失敗など) は getLogs() が除く
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('a page to press the flag keeps the flag, the stage and the hint lit, and the screen still works (#4975)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        await driver.executeScript(`window.localStorage.removeItem(${JSON.stringify(SPOTLIGHT_SEEN_KEY)})`);
+        // ヒント 6 が「緑の旗を押して、ネズミをにがそう」（旗を指し、照らすページ）
+        await startChallenge(driver, 'blocks-l3-catch');
+        await findByXpath(byTestId('lesson-hint'));
+        for (let i = 0; i < 5; i++) await clickByTestId(driver, 'lesson-hint-next');
+        expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('green-flag');
+        await findByXpath(byTestId('lesson-hint-press-ring'));
+        await driver.sleep(500);
+
+        const seen = await driver.executeScript(`
+            const rect = (selector) => {
+                const r = document.querySelector(selector).getBoundingClientRect();
+                return {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
+            };
+            const flag = rect('[class*="green-flag_green-flag_"]');
+            const stage = rect('[class*="stage_stage-wrapper_"]');
+            const hint = rect('[data-testid="lesson-hint"]');
+            const ring = rect('[data-testid="lesson-hint-press-ring"]');
+            const holes = Array.from(document.querySelectorAll('[data-testid="lesson-hint-dim"] [data-hole]'), (el) => {
+                const r = {left: Number(el.getAttribute('x')), top: Number(el.getAttribute('y'))};
+                return {...r, right: r.left + Number(el.getAttribute('width')), bottom: r.top + Number(el.getAttribute('height'))};
+            });
+            // 点を押したときに受け取るのが、暗い幕・輪でないか
+            const at = (x, y) => {
+                const el = document.elementFromPoint(x, y);
+                return Boolean(el) && !el.closest('[data-testid="lesson-hint-dim"], [data-testid="lesson-hint-press-ring"]');
+            };
+            const area = rect('[class*="blocks_blocks_"]');
+            return {flag, stage, hint, ring, holes, vh: window.innerHeight,
+                darkPress: at(area.right - 40, area.top + 60),
+                flagPress: at((flag.left + flag.right) / 2, (flag.top + flag.bottom) / 2)};`);
+        const contains = (outer, inner) =>
+            outer.left <= inner.left &&
+            outer.top <= inner.top &&
+            outer.right >= inner.right &&
+            outer.bottom >= inner.bottom;
+        const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        expect(contains(seen.ring, seen.flag)).toBe(true);
+        expect(seen.holes.some((hole) => contains(hole, seen.flag))).toBe(true);
+        expect(seen.holes.some((hole) => contains(hole, seen.stage))).toBe(true);
+        // 吹き出しは左下で、旗にもステージにも重ならない
+        expect(Math.round(seen.hint.left)).toBe(8);
+        expect(Math.round(seen.vh - seen.hint.bottom)).toBe(8);
+        expect(overlaps(seen.hint, seen.flag)).toBe(false);
+        expect(overlaps(seen.hint, seen.stage)).toBe(false);
+        expect(seen.darkPress).toBe(true);
+        expect(seen.flagPress).toBe(true);
+
+        // 暗いあいだに、暗い所のタブを本当に押せる
+        const dark = await driver.findElement({ css: '[class*="gui_tab_"]:nth-child(2)' });
+        await driver.actions().move({ origin: dark }).click().perform();
+        await driver.wait(
+            () => driver.executeScript(`return document.querySelectorAll('[class*="selector_wrapper_"]').length > 0`),
+            10000,
+            'the costumes tab did not open under the dark part',
+        );
+        expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(1);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
         expect(await getLogs()).toEqual([]);
     });
 

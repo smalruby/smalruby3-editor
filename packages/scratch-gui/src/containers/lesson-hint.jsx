@@ -23,13 +23,21 @@ import LessonActivityDiagram from '../components/lesson-activity-diagram/lesson-
 import LessonHintMinimized from '../components/lesson-hint/lesson-hint-minimized.jsx';
 import LessonHint from '../components/lesson-hint/lesson-hint.jsx';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
-import { LANGUAGES, challengeCodeCandidates, isAnswerHidden, localizeCode } from '../lib/lessons/courses';
+import {
+    LANGUAGES,
+    RUBY_STEP_KIND,
+    UNDERSTAND_STEP_KIND,
+    challengeCodeCandidates,
+    isAnswerHidden,
+    localizeCode,
+} from '../lib/lessons/courses';
 import { EDITOR_TABS } from '../lib/lessons/goal';
 import { rubyToBlocksXml } from '../lib/lessons/hint-blocks';
 import { hintStepTitle, isSeatedStudent } from '../lib/lessons/hint-text';
 import { findSpriteByName, insertSpriteCodes, resolveCodeSprite } from '../lib/lessons/insert-sprite-code';
 import { LESSON_EVENTS, sendLessonEvent } from '../lib/lessons/lesson-analytics';
 import { roleStepNote } from '../lib/lessons/lesson-role';
+import { isReadDiagram } from '../lib/lessons/read-diagram';
 import { useHintAutoAdvance } from '../lib/lessons/use-hint-auto-advance';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { colorModeMap } from '../lib/settings/color-mode';
@@ -83,6 +91,8 @@ const LessonHintContainer = ({
         vm,
     });
     const blocks = hint && hint.visible && hint.step ? localizeCode(hint.step.blocks, intl.locale) : null;
+    // 絵の前提の Ruby（描かずに変数の型だけを伝える。「ことばを予想する AI」3-3 の「(文) と (文字)」・#3633）
+    const given = blocks && hint.step.given ? localizeCode(hint.step.given, intl.locale) : null;
     // 変換した XML は Ruby ごとに覚える（もどる・進めるで同じブロックを変換し直さない）。
     // 変換の結果は Ruby のバージョンでも変わるので、キーに含める
     const cacheRef = useRef(new Map());
@@ -96,7 +106,7 @@ const LessonHintContainer = ({
 
     useEffect(() => {
         if (!blocks) return () => {};
-        const cacheKey = `${rubyVersion}\n${blocks}`;
+        const cacheKey = `${rubyVersion}\n${given || ''}\n${blocks}`;
         const cached = cacheRef.current.get(cacheKey);
         if (cached) {
             setRendered({ blocks, xml: cached.xml, error: cached.error });
@@ -104,7 +114,7 @@ const LessonHintContainer = ({
         }
         let cancelled = false;
         const target = vm && vm.editingTarget ? vm.editingTarget : null;
-        rubyToBlocksXml(vm, target, blocks, intl, { version: rubyVersion })
+        rubyToBlocksXml(vm, target, blocks, intl, { version: rubyVersion, ...(given ? { given } : {}) })
             .then(({ xml, errors }) => {
                 if (errors.length > 0) {
                     // eslint-disable-next-line no-console
@@ -124,7 +134,7 @@ const LessonHintContainer = ({
         return () => {
             cancelled = true;
         };
-    }, [blocks, intl, rubyVersion, vm]);
+    }, [blocks, given, intl, rubyVersion, vm]);
 
     const insertChallengeCode = useCallback(async () => {
         // 答えを見せないコース（#4437）では入れない（ボタンも出ない・getCurrentHint の code が null）
@@ -229,6 +239,7 @@ const LessonHintContainer = ({
             // チャレンジを開き直したら、ドラッグした位置や「置き換えますか？」を持ち越さない
             key={hint.session}
             activityDiagram={activityDiagram ? <LessonActivityDiagram layout={activityDiagram} /> : null}
+            alsoTarget={step ? step.alsoTarget || null : null}
             blocksError={blocksReady && rendered.error}
             blocksXml={blocksReady ? rendered.xml : null}
             colorMode={colorMode}
@@ -248,11 +259,18 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
-            ruby={step ? localizeCode(step.ruby, intl.locale) : null}
+            // 図を読むページ（「図を理解しよう」の 1 ページ目と、読んで作るチャレンジの全部のページ）
+            reading={isReadDiagram(current.challenge) || Boolean(step && step.kind === UNDERSTAND_STEP_KIND)}
+            ruby={
+                step
+                    ? localizeCode(step.ruby, intl.locale) || (step.kind === RUBY_STEP_KIND ? blocks : null) || null
+                    : null
+            }
             scratchBlocks={scratchBlocks}
             spotlight={hint.spotlight}
             target={step ? step.target : null}
             focus={step ? step.focus || null : null}
+            noPalette={Boolean(step && step.noPalette)}
             tip={wrongPlaceTip}
             vm={vm}
             title={hintStepTitle(step, { inClassroom })}

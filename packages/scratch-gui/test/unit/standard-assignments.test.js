@@ -1215,11 +1215,12 @@ describe('standard assignments (assignments/)', () => {
                     'kyou-kara-programmer',
                     'chat-wo-tsukurou',
                     'jidou-sensor-motor',
+                    'kotoba-yosou-ai',
                     'kyou-kara-programmer-ruby',
                     'koshien-ni-chousen',
                     'koshien-ni-chousen-ruby',
                 ],
-                hs: ['koshien-ni-chousen', 'koshien-ni-chousen-ruby'],
+                hs: ['kotoba-yosou-ai', 'koshien-ni-chousen', 'koshien-ni-chousen-ruby'],
             };
             SCHOOL_TYPES.forEach((type) => {
                 const section = lessonSection(readPage(type, 'index.html'));
@@ -1257,6 +1258,7 @@ describe('standard assignments (assignments/)', () => {
                 expect(hrefs(m[0])).toEqual(site.editorLinks.map((l) => `../../${l.query}`));
                 expect(html).not.toContain('?lesson=');
             });
+            expect(site.editorLinks.map((l) => l.query)).toContain('?tab=ruby');
         });
 
         test('the entrance opens the editor and the first lesson', () => {

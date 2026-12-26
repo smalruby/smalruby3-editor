@@ -7,6 +7,8 @@ import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale'
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 import { en as koshienRubyEn, ja as koshienRubyJa, jaHira as koshienRubyJaHira } from './koshien-ruby.locale';
 import { en as koshienEn, ja as koshienJa, jaHira as koshienJaHira } from './koshien.locale';
+// The strings of the course "ことばを予想する AI をつくろう" are in lm.locale.js (spread after the chat strings).
+import { en as lmEn, ja as lmJa, jaHira as lmJaHira } from './lm.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
@@ -463,6 +465,7 @@ export const ja = {
     'gui.lessons.progressConfirm.back': '戻る',
     'gui.lessons.progressConfirm.clear': '消す',
     ...chatJa,
+    ...lmJa,
     ...controlJa,
     ...polygonJa,
     ...microbitJa,
@@ -946,6 +949,7 @@ export const jaHira = {
     'gui.lessons.progressConfirm.back': 'もどる',
     'gui.lessons.progressConfirm.clear': 'けす',
     ...chatJaHira,
+    ...lmJaHira,
     ...controlJaHira,
     ...polygonJaHira,
     ...microbitJaHira,
@@ -1349,8 +1353,10 @@ export const en = {
         'You finished {count} of the challenges of "{name}". That is enough for this lesson.',
     'gui.lessons.completed.courseDetail': 'That was every lesson in "{course}".',
     'gui.lessons.completed.lessonTitleAdvanced': 'Lesson {number}: advanced ones done too!',
-    'gui.lessons.completed.advancedInvite': '☆ You can also try the {count} advanced challenges.',
-    'gui.lessons.completed.advancedDone': '☆ You did the {count} advanced challenges too. Amazing!',
+    'gui.lessons.completed.advancedInvite':
+        '☆ You can also try {count, plural, one {# advanced challenge} other {the # advanced challenges}}.',
+    'gui.lessons.completed.advancedDone':
+        '☆ You did the {count, plural, one {advanced challenge} other {# advanced challenges}} too. Amazing!',
     'gui.lessons.completed.next': 'Next challenge',
     'gui.lessons.completed.nextLesson': 'Next lesson',
     'gui.lessons.completed.library': 'Go to the lessons',
@@ -1382,9 +1388,9 @@ export const en = {
     'gui.lessons.readiness.offerYes': 'Take the check',
     'gui.lessons.readiness.offerSkip': 'Start this challenge',
     'gui.lessons.assignment.label': 'Assignment',
-    'gui.lessons.assignment.conditionAll': 'Goal: all {count}',
-    'gui.lessons.assignment.conditionCount': 'Goal: {count}, including ★',
-    'gui.lessons.assignment.conditionCountNoRequired': 'Goal: {count}',
+    'gui.lessons.assignment.conditionAll': 'Goal: {count, plural, one {# challenge} other {all #}}',
+    'gui.lessons.assignment.conditionCount': 'Goal: {count, plural, one {# challenge (★)} other {#, including ★}}',
+    'gui.lessons.assignment.conditionCountNoRequired': 'Goal: {count, plural, one {# challenge} other {#}}',
     'gui.lessons.assignment.remaining': '{count} more to clear the assignment',
     'gui.lessons.assignment.requiredRemaining': '★ {count} left',
     'gui.lessons.assignment.bandRemaining': '{total} more (★ {required}) to clear the assignment',
@@ -1417,6 +1423,7 @@ export const en = {
     'gui.lessons.progressConfirm.back': 'Back',
     'gui.lessons.progressConfirm.clear': 'Clear',
     ...chatEn,
+    ...lmEn,
     ...controlEn,
     ...polygonEn,
     ...microbitEn,

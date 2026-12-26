@@ -1,6 +1,8 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonHint from '../../../src/components/lesson-hint/lesson-hint.jsx';
@@ -137,6 +139,33 @@ describe('LessonHint', () => {
         unmount();
         const second = renderHint({ index: 1, activityDiagram: diagram });
         expect(second.queryByTestId('lesson-hint-activity-diagram')).toBeNull();
+    });
+
+    // 「Ruby で読む」のページ（#2108）: ブロックと並べて同じプログラムの Ruby を文で出す
+    test('shows the Ruby of the page only when it is given', () => {
+        const { queryByTestId, queryAllByTestId, rerender } = renderHint({
+            ruby: 'when_clicked do\n  say(@文)\nend\n',
+        });
+        expect(queryByTestId('lesson-hint-ruby')).not.toBeNull();
+        expect(queryAllByTestId('lesson-hint-ruby-line').map((el) => el.textContent)).toEqual([
+            'when_clicked do',
+            '  say(@文)',
+            'end',
+        ]);
+        rerender(
+            <IntlProvider locale="en" messages={en}>
+                <LessonHint
+                    count={7}
+                    index={1}
+                    target={HINT_TARGETS.PALETTE}
+                    title={title}
+                    onClose={jest.fn()}
+                    onNext={jest.fn()}
+                    onPrev={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+        expect(queryByTestId('lesson-hint-ruby')).toBeNull();
     });
 
     test('back is disabled on the first hint and next on the last', () => {
@@ -319,22 +348,157 @@ describe('LessonHint', () => {
         blocks.appendChild(flyout);
 
         const lit = renderHint({ spotlight: true });
-        const hole = lit.getByTestId('lesson-hint-spotlight');
+        const hole = lit.getByTestId('lesson-hint-press-ring');
         expect(hole.style.left).toBe('-4px');
         expect(hole.style.width).toBe('308px');
-        expect(lit.getByTestId('lesson-hint').getAttribute('data-side')).toBe('right');
+        expect(lit.getByTestId('lesson-hint').getAttribute('data-side')).toBe('right-bottom');
         lit.unmount();
 
         const notLit = renderHint({ spotlight: false });
-        expect(notLit.queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
+        expect(notLit.queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
         notLit.unmount();
 
         const noPlace = renderHint({ spotlight: true, target: HINT_TARGETS.KEYBOARD });
         expect(noPlace.queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
-        expect(noPlace.getByTestId('lesson-hint').getAttribute('data-side')).toBe('center');
+        expect(noPlace.queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+        expect(noPlace.getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
     });
 
-    test('with a focus, the spotlight lights the one thing to press, and the pane when it is not found', () => {
+    describe('a page of the group of the flag and the stage (#4975)', () => {
+        const FLAG = { left: 930, top: 86, right: 962, bottom: 118 };
+        const STAGE = { left: 930, top: 124, right: 1292, bottom: 396 };
+        const holesOf = (dim) =>
+            Array.from(dim.querySelectorAll('[data-hole]')).map((el) =>
+                ['x', 'y', 'width', 'height'].map((name) => Number(el.getAttribute(name))),
+            );
+
+        beforeEach(() => {
+            addTarget('green-flag_green-flag_x', FLAG);
+            addTarget('stage_stage-wrapper_x', STAGE);
+        });
+
+        test('leaves the place to press and the place to look at lit, and puts a ring on the place to press', () => {
+            const { getByTestId, queryByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.GREEN_FLAG });
+            expect(holesOf(getByTestId('lesson-hint-dim'))).toEqual([
+                [926, 82, 40, 40],
+                [926, 120, 370, 280],
+            ]);
+            const ring = getByTestId('lesson-hint-press-ring');
+            expect([ring.style.left, ring.style.top, ring.style.width]).toEqual(['926px', '82px', '40px']);
+            // 1 つだけを照らすスポットライトは重ねない（見る場所まで暗くなる）
+            expect(queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
+        });
+
+        test('only the balloon is shown when the page is not lit', () => {
+            const { getByTestId, queryByTestId } = renderHint({ target: HINT_TARGETS.GREEN_FLAG });
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+            expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
+        });
+
+        test('for the keyboard, the stage stays lit and there is no ring (nothing on the screen to press)', () => {
+            const { getByTestId, queryByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.KEYBOARD });
+            expect(holesOf(getByTestId('lesson-hint-dim'))).toEqual([[926, 120, 370, 280]]);
+            expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
+        });
+
+        test.each([
+            ['the editor', HINT_TARGETS.RUBY_EDITOR],
+            ['the toolbar', HINT_TARGETS.RUBY_TOOLBAR],
+        ])('a page of the Ruby tab (%s) is not darkened, even on another tab', (name, target) => {
+            const { queryByTestId } = renderHint({ spotlight: true, target });
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+        });
+
+        test('on the small screen (MobileGui) the play button is lit as before', () => {
+            addTarget('x', { left: 0, top: 0, right: 60, bottom: 390 }).dataset.testid = 'mobile-side-rail';
+            addTarget('x', { left: 8, top: 300, right: 52, bottom: 344 }).dataset.testid = 'mobile-side-rail-play';
+            const { getByTestId, queryByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.GREEN_FLAG });
+            expect(getByTestId('lesson-hint-spotlight').style.left).toBe('4px');
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).not.toBe('left-bottom');
+        });
+
+        test('the dark part and the ring let the presses through', () => {
+            const css = fs.readFileSync(
+                path.resolve(__dirname, '../../../src/components/lesson-hint/lesson-hint.css'),
+                'utf8',
+            );
+            ['.dim', '.press-ring'].forEach((selector) => {
+                const rule = css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];
+                expect(rule).toContain(selector);
+                expect(rule).toContain('pointer-events: none');
+            });
+        });
+    });
+
+    describe('on the small screen (MobileGui), a hint for the code area with a long script (#4756, #5085)', () => {
+        const { innerWidth, innerHeight } = window;
+        afterEach(() => {
+            window.innerWidth = innerWidth;
+            window.innerHeight = innerHeight;
+        });
+
+        // 844x390 の「ことばを予想する AI」3-2 の並び（headless chromium で測った値。ステージは閉じている）
+        const place = (props) => {
+            window.innerWidth = 844;
+            window.innerHeight = 390;
+            addTarget('x', { left: 0, top: 41, right: 56, bottom: 390 }).dataset.testid = 'mobile-side-rail';
+            addTarget('blocks_blocks_x', { left: 57, top: 41, right: 845, bottom: 391 }).innerHTML =
+                '<svg class="blocklySvg"><g class="blocklyFlyout"></g><g class="blocklyWorkspace">' +
+                '<g class="blocklyBlockCanvas"><g class="blocklyBlock"></g></g></g></svg>';
+            const setRect = (selector, r) => {
+                document.querySelector(selector).getBoundingClientRect = () => ({
+                    ...r,
+                    width: r.right - r.left,
+                    height: r.bottom - r.top,
+                });
+            };
+            setRect('.blocklySvg', { left: 57, top: 41, right: 845, bottom: 391 });
+            setRect('.blocklyFlyout', { left: 118, top: 41, right: 369, bottom: 391 });
+            setRect('.blocklyBlock', { left: 393, top: 53, right: 571, bottom: 286 });
+            addTarget('green-flag_green-flag_x', { left: 844, top: 42, right: 876, bottom: 74 });
+            const size = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                return this.getAttribute('data-testid') === 'lesson-hint'
+                    ? { left: 0, top: 0, right: 352, bottom: 334, width: 352, height: 334 }
+                    : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+            });
+            const { getByTestId } = renderHint({ target: HINT_TARGETS.CODE_AREA, ...props });
+            const left = parseFloat(getByTestId('lesson-hint').style.left);
+            size.mockRestore();
+            return left;
+        };
+
+        test('a page that does not use the palette (noPalette) goes to the left edge, over the palette', () => {
+            expect(place({ noPalette: true })).toBe(64);
+        });
+    });
+
+    describe('a page to choose a sprite and use the palette (#5085)', () => {
+        beforeEach(() => {
+            const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 923, bottom: 768 });
+            blocks.appendChild(addTarget('blocklySvg', { left: 0, top: 117, right: 923, bottom: 700 }));
+            blocks.appendChild(addTarget('blocklyFlyout', { left: 62, top: 117, right: 313, bottom: 700 }));
+            addTarget('sprite-selector_sprite-selector_x', { left: 930, top: 404, right: 1212, bottom: 700 });
+        });
+        const page = { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE };
+
+        test('puts the balloon at the bottom of the code area', () => {
+            const { getByTestId, queryByTestId } = renderHint(page);
+            expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
+            expect(getByTestId('lesson-hint').style.left).toBe('918px');
+            expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+        });
+
+        test('puts a ring on both places, and leaves them and the code area lit', () => {
+            const { getByTestId, getAllByTestId } = renderHint({ ...page, spotlight: true });
+            expect(getAllByTestId('lesson-hint-press-ring').map((el) => el.style.left)).toEqual(['926px', '58px']);
+            const holes = getByTestId('lesson-hint-dim').querySelectorAll('[data-hole]');
+            expect(Array.from(holes, (el) => el.getAttribute('x'))).toEqual(['926', '58', '309']);
+        });
+    });
+
+    test('with a focus, the ring is on the one thing to press, or on the pane when it is not found', () => {
         const blocks = addTarget('blocks_blocks_x', { left: 0, top: 0, right: 800, bottom: 600 });
         blocks.innerHTML = '<svg class="blocklyFlyout"><g class="motion_movesteps blocklyBlock"></g></svg>';
         const setRect = (el, r) => {
@@ -345,7 +509,7 @@ describe('LessonHint', () => {
         const focus = { kind: HINT_FOCUS.PALETTE_BLOCK, opcode: 'motion_movesteps', category: 'motion' };
 
         const lit = renderHint({ spotlight: true, focus });
-        const hole = lit.getByTestId('lesson-hint-spotlight');
+        const hole = lit.getByTestId('lesson-hint-press-ring');
         expect(hole.style.left).toBe('66px');
         expect(hole.style.top).toBe('106px');
         expect(hole.style.width).toBe('122px');
@@ -353,7 +517,7 @@ describe('LessonHint', () => {
 
         // パレットに無いブロック（なかまのボタンも無い）: パレットの場所を照らす
         const fallback = renderHint({ spotlight: true, focus: { ...focus, opcode: 'looks_say', category: 'x' } });
-        const pane = fallback.getByTestId('lesson-hint-spotlight');
+        const pane = fallback.getByTestId('lesson-hint-press-ring');
         expect(pane.style.left).toBe('56px');
         expect(pane.style.width).toBe('248px');
     });
@@ -424,8 +588,10 @@ describe('LessonHint', () => {
     });
 
     test('re-measures when the target appears later (tab switch)', () => {
-        const { getByTestId } = renderHint({ spotlight: true });
-        expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('center');
+        const { getByTestId, queryByTestId } = renderHint({ spotlight: true });
+        // 押す場所も見る場所も出ていないあいだは、明るく残すものが無いので暗くしない（画面が全部暗くなる）
+        expect(queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
+        expect(queryByTestId('lesson-hint-press-ring')).not.toBeInTheDocument();
         addTarget('blocks_blocks_x', { left: 0, top: 0, right: 800, bottom: 600 }).appendChild(
             (() => {
                 const el = document.createElement('div');
@@ -444,8 +610,7 @@ describe('LessonHint', () => {
         act(() => {
             jest.advanceTimersByTime(400);
         });
-        expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('right');
-        expect(getByTestId('lesson-hint-spotlight')).toBeInTheDocument();
+        expect(getByTestId('lesson-hint-press-ring').style.top).toBe('96px');
     });
 
     test('draws the blocks in a read-only workspace and gives the editor workspace back', () => {
@@ -577,7 +742,7 @@ describe('LessonHint', () => {
         const setup = (props = {}) => {
             window.innerWidth = 1000;
             window.innerHeight = 600;
-            const utils = renderHint({ target: HINT_TARGETS.KEYBOARD, ...props });
+            const utils = renderHint({ target: null, ...props });
             const balloon = utils.getByTestId('lesson-hint');
             balloon.getBoundingClientRect = () => {
                 const left = parseFloat(balloon.style.left) || 0;
@@ -597,7 +762,7 @@ describe('LessonHint', () => {
 
         test('moves the balloon by the drag (mouse) and hides the tail', () => {
             const { balloon, handle } = setup();
-            // 場所が無いので真ん中: (1000-300)/2, (600-200)/2
+            // 指す場所の無いページなので真ん中: (1000-300)/2, (600-200)/2
             expect(balloon.style.left).toBe('350px');
             expect(balloon.style.top).toBe('200px');
             drag(handle, { x: 400, y: 210 }, { x: 300, y: 110 });
@@ -607,19 +772,10 @@ describe('LessonHint', () => {
         });
 
         test('a balloon that pointed at a place loses its tail once dragged, but the spotlight stays', () => {
-            const blocks = addTarget('blocks_blocks_x', { left: 0, top: 0, right: 800, bottom: 600 });
-            const flyout = document.createElement('div');
-            flyout.className = 'blocklyFlyout';
-            flyout.getBoundingClientRect = () => ({
-                left: 0,
-                top: 100,
-                right: 300,
-                bottom: 600,
-                width: 300,
-                height: 500,
-            });
-            blocks.appendChild(flyout);
-            const { balloon, handle, getByTestId } = setup({ target: HINT_TARGETS.PALETTE, spotlight: true });
+            // しっぽがあるのは、グループの無い場所（どこでしょうのクイズなど）だけ
+            addTarget('x', { left: 100, top: 150, right: 400, bottom: 550 }).dataset.testid =
+                'lesson-part-quiz-panel';
+            const { balloon, handle, getByTestId } = setup({ target: HINT_TARGETS.PART_QUIZ, spotlight: true });
             expect(balloon.querySelector('[data-balloon-arrow]')).not.toBeNull();
             drag(handle, { x: 400, y: 210 }, { x: 450, y: 260 });
             expect(balloon.querySelector('[data-balloon-arrow]')).toBeNull();
@@ -651,7 +807,7 @@ describe('LessonHint', () => {
                     <LessonHint
                         count={7}
                         index={2}
-                        target={HINT_TARGETS.KEYBOARD}
+                        target={null}
                         title={title}
                         onClose={jest.fn()}
                         onInsertCode={jest.fn()}

@@ -65,6 +65,38 @@
             "chat-l5-stamp"
         ]
     },
+    "kotoba-yosou-ai": {
+        "lm-l0": [
+            "lm-l0-readiness"
+        ],
+        "lm-l1": [
+            "lm-l1-make",
+            "lm-l1-teach",
+            "lm-l1-look",
+            "lm-l1-random"
+        ],
+        "lm-l2": [
+            "lm-l2-letters",
+            "lm-l2-pairs",
+            "lm-l2-learn"
+        ],
+        "lm-l3": [
+            "lm-l3-collect",
+            "lm-l3-pick",
+            "lm-l3-make"
+        ],
+        "lm-l4": [
+            "lm-l4-two",
+            "lm-l4-span",
+            "lm-l4-continue"
+        ],
+        "lm-l5": [
+            "lm-l5-measure",
+            "lm-l5-reply",
+            "lm-l5-mine",
+            "lm-l5-review"
+        ]
+    },
     "jidou-sensor-motor": {
         "ctrl-l0": [
             "ctrl-l0-readiness"
