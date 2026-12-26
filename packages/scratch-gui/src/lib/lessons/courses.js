@@ -247,7 +247,7 @@ export const defineChallenge = (def) =>
         // alsoTarget = 同じページでもう 1 つ押す場所（スプライトをえらんでから、パレットのブロックを置くページ。吹き出しを
         // どちらも隠さない所に置く・hint-targets.js の hintGroup）、
         // noPalette = パレットを使わないページ（入れてあるスクリプトを読む・直すだけ）。スマホで、スクリプトエリアを指す
-        // 吹き出しをパレットの上に出してよい（hint-targets.js の findHintClearance）
+        // 吹き出しを、ステージをふさがないようパレットの上に出してよい（hint-targets.js の findHintClearance）
         steps: (def.steps || []).map((step) => ({
             title: null,
             target: null,

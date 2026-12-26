@@ -777,13 +777,78 @@ describe('computeHintPlacement', () => {
 });
 
 // グループの置き場所を使わないスマホで使う置き方
-describe('computeHintPlacement: a hint for the code area does not hide the palette', () => {
+describe('computeHintPlacement: a hint for the code area does not hide the stage', () => {
     const sides = preferredSides(HINT_TARGETS.CODE_AREA);
     const boxOf = (p, b) => rect(p.left, p.top, p.left + b.width, p.top + b.height);
     const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const vp1300 = { width: 1300, height: 800, top: 80 };
+    const vp1366 = { width: 1366, height: 768, top: 80 };
+    const stage1300 = rect(930, 86, 1292, 396);
+    const stage1366 = rect(996, 86, 1358, 396);
+    const place = ({ balloon, viewport, stage, scripts, panels = [] }) =>
+        computeHintPlacement({
+            target: rect(313, 117, stage.left - 8, viewport.height - 32),
+            balloon,
+            viewport,
+            sides,
+            avoid: [...panels, ...scripts],
+            clearance: { stage, scripts, panels },
+        });
+
+    test('among equal candidates, one off the stage is chosen first', () => {
+        const scripts = [rect(325, 109, 910, 431), rect(325, 447, 450, 520)];
+        const balloon = { width: 352, height: 200 };
+        const box = boxOf(place({ balloon, viewport: vp1300, stage: stage1300, scripts }), balloon);
+        expect(overlaps(box, stage1300)).toBe(false);
+        scripts.forEach((s) => expect(overlaps(box, s)).toBe(false));
+    });
+
+    test('the left edge is used also when nothing keeps clear of the scripts (1024x768, #4898)', () => {
+        const balloon = { width: 352, height: 672 };
+        const viewport = { width: 1024, height: 768, top: 80 };
+        const p = computeHintPlacement({
+            target: rect(313, 117, 647, 769),
+            balloon,
+            viewport,
+            sides,
+            avoid: [rect(337, 129, 760, 380)],
+            clearance: { stage: rect(654, 86, 1016, 396), scripts: [rect(337, 129, 760, 380)], panels: [] },
+        });
+        expect(p.left).toBe(8);
+    });
+
+    test.each([
+        ['3-2 ja-Hira 1366x768', 560, vp1366, stage1366, [rect(358, 93, 943, 415), rect(358, 536, 846, 858)]],
+        ['3-2 ja-Hira 1300x800', 560, vp1300, stage1300, [rect(325, 109, 910, 431), rect(325, 552, 813, 874)]],
+        ['3-2 en 1300x800', 558, vp1300, stage1300, [rect(343, 111, 892, 432), rect(343, 554, 779, 875)]],
+        [
+            '5-3 ja-Hira 1300x800',
+            212,
+            vp1300,
+            stage1300,
+            [rect(343, -141, 757, 251), rect(343, 283, 892, 383), rect(343, 416, 831, 737), rect(343, 769, 546, 883)],
+        ],
+    ])(
+        '%s: only the left edge of the scripts is covered, not the stage',
+        (name, height, viewport, stage, scripts) => {
+            const balloon = { width: 352, height };
+            const p = place({ balloon, viewport, stage, scripts });
+            expect(p).toMatchObject({ left: 8, top: 129, side: HINT_SIDES.INSIDE, arrow: null });
+            expect(overlaps(boxOf(p, balloon), stage)).toBe(false);
+        },
+    );
+
+    test('when the scripts would be hidden more than their edge, the balloon goes where it went before', () => {
+        const scripts = [rect(270, 109, 910, 431), rect(270, 447, 800, 900)];
+        const balloon = { width: 352, height: 560 };
+        expect(place({ balloon, viewport: vp1300, stage: stage1300, scripts })).toMatchObject({
+            left: 922,
+            top: 129,
+        });
+    });
 
     // キャッチゲームの「得点をつけよう」のヒント 3（1024x768）。スクリプトの左に吹き出しがちょうど入る
-    test('a page that may use the palette goes off the palette (#4896)', () => {
+    test('a page that may use the palette goes off the palette, even over the stage (#4896)', () => {
         const palette = rect(1, 117, 313, 769);
         const scripts = [rect(367, 287, 592, 639)];
         const balloon = { width: 352, height: 575 };
@@ -795,7 +860,7 @@ describe('computeHintPlacement: a hint for the code area does not hide the palet
             avoid: scripts,
         };
         expect(computeHintPlacement(args).left).toBe(8);
-        const box = boxOf(computeHintPlacement({ ...args, clearance: palette }), balloon);
+        const box = boxOf(computeHintPlacement({ ...args, clearance: { palette } }), balloon);
         expect(overlaps(box, palette)).toBe(false);
         expect(overlaps(box, scripts[0])).toBe(false);
     });
@@ -810,34 +875,55 @@ describe('computeHintPlacement: a hint for the code area does not hide the palet
         };
         const before = computeHintPlacement(args);
         expect(before.left).toBe(8);
-        expect(computeHintPlacement({ ...args, clearance: rect(1, 117, 313, 769) })).toEqual(before);
+        expect(computeHintPlacement({ ...args, clearance: { palette: rect(1, 117, 313, 769) } })).toEqual(before);
+    });
+
+    test('a panel is never covered, not even its edge', () => {
+        const scripts = [rect(343, 111, 892, 432), rect(343, 554, 779, 875)];
+        const balloon = { width: 352, height: 558 };
+        const panels = [rect(340, 450, 600, 540)];
+        expect(place({ balloon, viewport: vp1300, stage: stage1300, scripts, panels }).left).toBeGreaterThan(600);
     });
 });
 
 describe('findHintClearance', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
+        addEl('stage_stage-wrapper_abc', rect(930, 124, 1292, 396));
+        addEl('green-flag_green-flag_abc', rect(930, 86, 962, 118));
+        addEl('stop-all_stop-all_abc', rect(966, 86, 998, 118));
+    });
+
+    test('a marked page (noPalette) for the code area keeps the stage, the flag and the stop button clear', () => {
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toEqual({
+            stage: rect(930, 86, 1292, 396),
+            scripts: [],
+            panels: [],
+        });
+    });
+
+    test('a page without the mark may use the palette, so it keeps the palette clear, not the stage (#4896)', () => {
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toBeNull();
         const blocks = addEl('blocks_blocks_abc', rect(0, 86, 922, 800));
         blocks.appendChild(addEl('blocklyToolbox', rect(1, 117, 62, 716)));
         blocks.appendChild(addEl('blocklyFlyout', rect(62, 117, 313, 769)));
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toEqual({ palette: rect(1, 117, 313, 769) });
     });
 
-    test('a page for the code area may use the palette, so it keeps the palette clear (#4896)', () => {
-        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toEqual(rect(1, 117, 313, 769));
-        document.body.innerHTML = '';
-        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toBeNull();
-    });
-
-    test('a marked page (noPalette) may cover the palette', () => {
-        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toBeNull();
-    });
-
-    test('other targets and one block in the code area are placed as before', () => {
+    test('other targets (the flag has the balloon over the stage) are placed as before', () => {
         [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE, HINT_TARGETS.PALETTE, null].forEach((target) =>
-            expect(findHintClearance(document, target)).toBeNull(),
+            expect(findHintClearance(document, target, null, true)).toBeNull(),
         );
+    });
+
+    test('pointing at one block in the code area is placed as before', () => {
         const focus = { kind: HINT_FOCUS.CODE_BLOCK, opcode: 'motion_movesteps' };
-        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, focus)).toBeNull();
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, focus, true)).toBeNull();
+    });
+
+    test('without the stage on the screen there is nothing to keep clear', () => {
+        document.body.innerHTML = '';
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toBeNull();
     });
 });
 

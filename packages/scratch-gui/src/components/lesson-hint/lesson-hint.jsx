@@ -150,7 +150,7 @@ const sameRect = (a, b) =>
  * @param {?string} target - 指す場所。
  * @param {?object} focus - 場所の中の指す 1 つのもの（見つからなければ target を指す）。
  * @param {?string} alsoTarget - 同じページでもう 1 つ押す場所。
- * @param {boolean} noPalette - パレットを使わないページか（パレットの上に出してよい）。
+ * @param {boolean} noPalette - パレットを使わないページか（スマホで、ステージをふさがないようパレットの上に出してよい）。
  * @param {boolean} reading - 図を読むページか（グループの置き場所を使わない）。
  * @param {?object} vm - VM（ステージのスプライトの位置を求める）。
  * @param {object} balloonRef - 吹き出しの ref。
@@ -698,7 +698,7 @@ LessonHint.propTypes = {
     }),
     lastResort: PropTypes.bool,
     mediaPath: PropTypes.string,
-    // パレットを使わないページか（`steps[].noPalette`。スマホで、パレットの上に出してよい）
+    // パレットを使わないページか（`steps[].noPalette`。スマホで、ステージをふさがないようパレットの上に出してよい）
     noPalette: PropTypes.bool,
     // 文言の下に添える一言（message descriptor）。読んで作るチャレンジの 1 ページ目の「答えは最後のページ」など
     note: PropTypes.object,

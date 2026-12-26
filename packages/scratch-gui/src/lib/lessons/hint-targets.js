@@ -737,20 +737,38 @@ export const findHintAvoidRects = (doc, target, focus = null) => {
     return visibleRects(doc, [...AVOID_SELECTORS, ...((spec && spec.avoid) || []), ...focusAvoid]);
 };
 
+// ステージと、その上の旗・停止ボタン
+const STAGE_PARTS = [
+    '[class*="stage_stage-wrapper_"]',
+    '[class*="green-flag_green-flag_"]',
+    '[class*="stop-all_stop-all_"]',
+];
+
 /**
- * スクリプトエリアを指すヒントで、スクリプトのほかに、できるだけふさがないパレット（使うブロックが吹き出しに隠れないように・
- * #4896）。グループの置き場所を使わないスマホで見る。パレットを使わないページ（`steps[].noPalette`）と、ブロック 1 つを
- * 指すヒントは、指すもののそばに出すほうが大事なので見ない。
+ * スクリプトエリアを指すヒントで、スクリプトのほかに、できるだけふさがないもの。グループの置き場所を使わないスマホで見る
+ * （`hintGroup`）。ページの印（`steps[].noPalette`）で分ける。
+ * - 印の無いページ（パレットのブロックを使うかもしれない）: パレット。使うブロックが吹き出しに隠れないようにする（#4896）。
+ * - 印のあるページ（入れてあるスクリプトを読む・直すだけ）: ステージ（旗・停止ボタンも）。チャレンジを始めて自動で開く
+ *   ヒントがステージのロボットをふさぐと、押すことも見ることもできない（#4756）。パレットの上には出してよい。
+ * ほかの場所を指すヒント（旗の下に出すとステージにかかる）と、ブロック 1 つを指すヒントは、指すもののそばに
+ * 出すほうが大事なので見ない。
  * @param {Document} doc - 探す document。
  * @param {?string} target - 指す場所。
  * @param {?object} [focus] - 指す 1 つのもの（見つかったとき）。
  * @param {boolean} [noPalette] - パレットを使わないページか。
- * @returns {?{left: number, top: number, right: number, bottom: number}} パレットの矩形（viewport 座標）。見ないときは null。
+ * @returns {?object} 印の無いページは `{palette}`、印のあるページは `{stage, scripts, panels}`（ステージ・置いてある
+ *   スクリプト・かぶせないパネル）。どれも viewport 座標の矩形。見ないときは null。
  */
-export const findHintClearance = (doc, target, focus = null, noPalette = false) =>
-    !doc || target !== HINT_TARGETS.CODE_AREA || focus || noPalette
-        ? null
-        : findHintTargetRect(HINT_TARGETS.PALETTE, doc);
+export const findHintClearance = (doc, target, focus = null, noPalette = false) => {
+    if (!doc || target !== HINT_TARGETS.CODE_AREA || focus) return null;
+    if (!noPalette) {
+        const palette = findHintTargetRect(HINT_TARGETS.PALETTE, doc);
+        return palette && { palette };
+    }
+    const stage = visibleRects(doc, STAGE_PARTS).reduce(union, null);
+    if (!stage) return null;
+    return { stage, scripts: visibleRects(doc, [CODE_SCRIPTS]), panels: visibleRects(doc, AVOID_SELECTORS) };
+};
 
 /**
  * 指す場所ごとの、吹き出しを置く側の候補（先に書いたものを優先）。
@@ -824,6 +842,10 @@ export const computeHintCornerPlacement = ({ corner, balloon, viewport, codeArea
     };
 };
 
+// ステージをふさがないために、吹き出しがスクリプトの左の端にかかってよい幅（px）。横に長いスクリプトがあると、
+// スクリプトの左は吹き出しの幅（352px）に少し足りない（1300×800 の「文字をえらぼう」のひらがなで 35px）
+const SCRIPT_EDGE = 40;
+
 /**
  * 吹き出しの置き方を決める。指す場所の横（右 → 左）に収まらないときは下（→ 上）に、
  * それも収まらないときは指す場所の中に置く。場所が無ければ画面の真ん中。
@@ -839,8 +861,9 @@ export const computeHintCornerPlacement = ({ corner, balloon, viewport, codeArea
  *   縦（横に置くとき）・横（縦に置くとき）にずらし、それでもかぶれば指す場所から離す方向にずらす。指す場所に
  *   かからない置き方を先に選び、無ければ指す場所にかかる面積がいちばん小さいもの、それも無ければ、かぶせない
  *   ことはあきらめて今までどおりに置く。指す場所が無い（真ん中に置く）ときも、かぶれば横・縦にずらす。
- * @param {?object} [args.clearance] - できるだけふさがないパレットの矩形（`findHintClearance`）。指す場所の中に
- *   置くときに、`avoid` をよけた置き方のうち、それにかからないものを先に選ぶ。無ければ、かかっても `avoid` をよける。
+ * @param {?object} [args.clearance] - できるだけふさがないパレットかステージ（`findHintClearance`）。指す場所の中に
+ *   置くときに、`avoid` をよけた置き方のうち、それにかからないものを先に選ぶ。無ければ、ステージのときだけ、スクリプトの
+ *   左の端に少しだけ（`SCRIPT_EDGE` まで）かけて画面の左の端に置く。それもできなければ、かかっても `avoid` をよける。
  * @param {number} [args.gap] - 指す場所と吹き出しのすき間。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: ?{x: number, y: number}}}
@@ -902,7 +925,12 @@ export const computeHintPlacement = ({
         Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     const clearOf = (p, rects) => rects.every((a) => overlapArea(boxOf(p), a) === 0);
     const clearOfAvoid = (p) => clearOf(p, avoid);
-    const clearOfKept = (p) => !clearance || clearOf(p, [clearance]);
+    const clearOfKept = (p) => !clearance || clearOf(p, [clearance.stage || clearance.palette]);
+    // スクリプトにかかっても、左の端だけか（スクリプトの始まりが吹き出しの右の端の近くにある）
+    const onlyScriptEdges = (p) =>
+        clearance.scripts.every(
+            (s) => overlapArea(boxOf(p), s) === 0 || p.left + balloon.width - s.left <= SCRIPT_EDGE,
+        );
     // かぶせない部品をよける置き方の候補（ずらす向きの順。`vertical` なら縦を先に）
     const shifts = (base, vertical) => {
         const tries = [base];
@@ -968,7 +996,7 @@ export const computeHintPlacement = ({
     if (avoid.length > 0) {
         // かぶせない部品があるとき: 候補ごとに、そのままの置き方とずらした置き方を試す
         let best = null;
-        // 指す場所の中に置く候補（どれも同じ点）のうち、パレットにかからない最初のもの
+        // 指す場所の中に置く候補（どれも同じ点）のうち、パレット（ステージ）にかからない最初のもの
         let insideOffKept = null;
         for (const side of order) {
             const make = candidates[side];
@@ -985,8 +1013,15 @@ export const computeHintPlacement = ({
                 if (cost === Infinity && !insideOffKept && clearOfKept(p)) insideOffKept = p;
             }
         }
-        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないときだけ、パレットをよける
-        if (clearance && insideOffKept && best.cost === Infinity) return insideOffKept;
+        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないとき・よけられる所が 1 つも無いとき（1024×768 の
+        // 横に長いスクリプト）だけ、パレット（ステージ）をよける
+        if (clearance && (!best || best.cost === Infinity)) {
+            if (insideOffKept) return insideOffKept;
+            if (clearance.stage) {
+                const edge = settle(minLeft, target.top + gap, HINT_SIDES.INSIDE, null);
+                if (clearOfKept(edge) && clearOf(edge, clearance.panels) && onlyScriptEdges(edge)) return edge;
+            }
+        }
         if (best) return best.p;
     }
     for (const side of order) {

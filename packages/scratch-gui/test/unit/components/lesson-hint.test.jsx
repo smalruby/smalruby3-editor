@@ -424,6 +424,48 @@ describe('LessonHint', () => {
         });
     });
 
+    describe('on the small screen (MobileGui), a hint for the code area with a long script (#4756, #5085)', () => {
+        const { innerWidth, innerHeight } = window;
+        afterEach(() => {
+            window.innerWidth = innerWidth;
+            window.innerHeight = innerHeight;
+        });
+
+        // 844x390 の「ことばを予想する AI」3-2 の並び（headless chromium で測った値。ステージは閉じている）
+        const place = (props) => {
+            window.innerWidth = 844;
+            window.innerHeight = 390;
+            addTarget('x', { left: 0, top: 41, right: 56, bottom: 390 }).dataset.testid = 'mobile-side-rail';
+            addTarget('blocks_blocks_x', { left: 57, top: 41, right: 845, bottom: 391 }).innerHTML =
+                '<svg class="blocklySvg"><g class="blocklyFlyout"></g><g class="blocklyWorkspace">' +
+                '<g class="blocklyBlockCanvas"><g class="blocklyBlock"></g></g></g></svg>';
+            const setRect = (selector, r) => {
+                document.querySelector(selector).getBoundingClientRect = () => ({
+                    ...r,
+                    width: r.right - r.left,
+                    height: r.bottom - r.top,
+                });
+            };
+            setRect('.blocklySvg', { left: 57, top: 41, right: 845, bottom: 391 });
+            setRect('.blocklyFlyout', { left: 118, top: 41, right: 369, bottom: 391 });
+            setRect('.blocklyBlock', { left: 393, top: 53, right: 571, bottom: 286 });
+            addTarget('green-flag_green-flag_x', { left: 844, top: 42, right: 876, bottom: 74 });
+            const size = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                return this.getAttribute('data-testid') === 'lesson-hint'
+                    ? { left: 0, top: 0, right: 352, bottom: 334, width: 352, height: 334 }
+                    : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+            });
+            const { getByTestId } = renderHint({ target: HINT_TARGETS.CODE_AREA, ...props });
+            const left = parseFloat(getByTestId('lesson-hint').style.left);
+            size.mockRestore();
+            return left;
+        };
+
+        test('a page that does not use the palette (noPalette) goes to the left edge, over the palette', () => {
+            expect(place({ noPalette: true })).toBe(64);
+        });
+    });
+
     describe('a page to choose a sprite and use the palette (#5085)', () => {
         beforeEach(() => {
             const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 923, bottom: 768 });

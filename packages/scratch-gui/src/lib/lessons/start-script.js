@@ -9,7 +9,7 @@ const AREA_MARGIN_LEFT = 24;
 const AREA_MARGIN_TOP = 12;
 // 吹き出しの右に置くときに空ける幅
 const BALLOON_GAP = 12;
-// 右に入りきらないときに、吹き出しがスクリプトの左の端にかかってよい幅
+// 右に入りきらないときに、吹き出しがスクリプトの左の端にかかってよい幅（hint-targets.js の SCRIPT_EDGE と同じ考え）
 const BALLOON_EDGE = 40;
 
 const definitionName = (blocks, block) => {
