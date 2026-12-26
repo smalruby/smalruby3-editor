@@ -20,7 +20,7 @@ const { getDriver, loadUri } = seleniumHelper;
 
 const uri = `${path.resolve(__dirname, '../../build/index.html')}?no_beforeunload=1`;
 
-// レッスン 1（うごかしてみよう）・レッスン 3（おぼえて つたえよう）のチャレンジ
+// レッスン 1（うごかしてみよう。必須の 4 つ。発展の「まちがいをなおそう」は入れない）・レッスン 3（おぼえて つたえよう）のチャレンジ
 const LESSON1 = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
 const LESSON3 = [
     'blocks-l1-count',
@@ -97,15 +97,22 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
         expect(await (await driver.findElement({ css: byTestId('lesson-completed-toast-title') })).getText()).toBe(
             'You did it!',
         );
-        // Lesson 1 has 4 challenges and only the first one is done
+        // Lesson 1 has 4 required challenges and only the first one is done. The dots also show
+        // the advanced "fix the bug" challenge (5th), which "N more" does not count
         expect(
             await (await driver.findElement({ css: byTestId('lesson-completed-toast-remaining') })).getText(),
         ).toBe('3 more in this lesson');
         const dots = await driver.executeScript(
             `return Array.from(document.querySelectorAll('[data-testid="lesson-completed-toast-dot"]'))
-                .map((d) => d.dataset.completed + '/' + d.dataset.current);`,
+                .map((d) => d.dataset.completed + '/' + d.dataset.current + '/' + d.dataset.advanced);`,
         );
-        expect(dots).toEqual(['true/true', 'false/false', 'false/false', 'false/false']);
+        expect(dots).toEqual([
+            'true/true/false',
+            'false/false/false',
+            'false/false/false',
+            'false/false/false',
+            'false/false/true',
+        ]);
         expect(await (await driver.findElement({ css: byTestId('lesson-completed-toast-close') })).getText()).toBe(
             'Keep looking',
         );
@@ -177,10 +184,13 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
         await loadWithEmptyRecord();
         await completeLesson(LESSON1, SECOND);
 
+        // 発展の「まちがいをなおそう」（#3704）が残っているので「ぜんぶ」とは言わない（必須はみなできた）
         const title = await waitForTestId('lesson-completed-toast-title');
-        expect(await title.getText()).toBe('Lesson 1 complete!');
+        expect(await title.getText()).toBe('Lesson 1 cleared!');
         const detail = await driver.findElement({ css: byTestId('lesson-completed-toast-detail') });
-        expect(await detail.getText()).toBe(`You finished all ${LESSON1.length} challenges of "Let's Move".`);
+        expect(await detail.getText()).toBe(
+            `You finished ${LESSON1.length} of the challenges of "Let's Move". That is enough for this lesson.`,
+        );
         const next = await driver.findElement({ css: byTestId('lesson-completed-toast-next') });
         expect(await next.getText()).toBe('Next lesson');
         expect(await next.getAttribute('data-action')).toBe('otherLessons');

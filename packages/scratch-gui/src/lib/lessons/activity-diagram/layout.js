@@ -12,6 +12,7 @@
 //   高さまで下げる。
 // スクリプトは横に並べ、スプライトが 2 つ以上ならスプライトの名前を上に書く。レーンが 2 つ以上
 // （メッシュの練習相手がいるとき）は見出しつきのスイムレーンにする。
+import { OPERATOR_SYMBOLS } from './labels';
 import { messageKey, NODE_KINDS } from './model';
 
 export const DIAGRAM_SHAPES = Object.freeze({
@@ -65,8 +66,41 @@ const charWidth = (ch, size) => (/[⺀-￿]/.test(ch) ? size : size * 0.6);
 export const textWidth = (text, size = FONT_SIZE) =>
     Array.from(text).reduce((sum, ch) => sum + charWidth(ch, size), 0);
 
+// 比べる・計算する記号（labels.js の OPERATOR_SYMBOLS）。記号と右の値を別の行に分けると、
+// 「[人感センサーの値 =」「1]」のように条件の式が切れて見えるので、記号の直後の空白では折らない（記号の前で折る）
+const OPERATOR_WORDS = new Set(OPERATOR_SYMBOLS);
+
+// 折ってよい空白のうち最も後ろの位置（無ければ -1）。行の頭の空白では折らない
+const breakableSpace = (text) => {
+    for (let i = text.length - 1; i > 0; i--) {
+        if (text[i] === ' ') {
+            const before = text.slice(0, i);
+            if (!OPERATOR_WORDS.has(before.slice(before.lastIndexOf(' ') + 1))) return i;
+        }
+    }
+    return -1;
+};
+
+// 行の頭に置かない字（行頭禁則）。字の境で折るときに、これが次の行の頭に来るなら、前の行の最後の字も
+// いっしょに送る。ひらがなで読む子には、「センサ」「ー」のように折ると別の語に見えるため
+const NO_LINE_START = new Set(
+    Array.from(
+        'ー々ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ、。，．,.・：；:;！？!?）」』】〕〉》］｝)]}',
+    ),
+);
+
+// 字の境で折るときの、前の行に残す字の数（line の字の列のうち先頭から）。次の行の頭（chars[cut]、
+// 最後まで残すときは次の字 next）が行頭禁則の字なら、前の行の字を 1 つずつ次の行へ送る。前の行には 1 字は残す
+const charBreak = (chars, next) => {
+    let cut = chars.length;
+    while (cut > 1 && NO_LINE_START.has(cut === chars.length ? next : chars[cut])) cut--;
+    return cut;
+};
+
 /**
  * 文を幅に収まるように行に分ける（日本語はどこでも、英語はできるだけ空白で切る）。
+ * 比べる・計算する記号と、その右の値は同じ行に残す。行の頭に空白と、長音記号・小さい字・くり返しの記号・
+ * 句読点・閉じかっこ（行頭禁則の字）を置かない。
  * @param {string} text - 文。
  * @param {number} maxWidth - 1 行の幅の上限。
  * @param {number} [size] - 字の大きさ。
@@ -79,15 +113,19 @@ export const wrapText = (text, maxWidth, size = FONT_SIZE) => {
     Array.from(text).forEach((ch) => {
         const w = charWidth(ch, size);
         if (line !== '' && width + w > maxWidth) {
-            const space = line.lastIndexOf(' ');
-            if (space > 0 && ch !== ' ') {
+            // あふれた字が空白なら、その空白（行の終わり）でも折れる
+            const space = breakableSpace(ch === ' ' ? `${line} ` : line);
+            if (space > 0) {
                 lines.push(line.slice(0, space));
                 line = line.slice(space + 1);
             } else {
-                lines.push(line);
-                line = '';
+                const chars = Array.from(line);
+                const cut = charBreak(chars, ch);
+                lines.push(chars.slice(0, cut).join('').trimEnd());
+                line = chars.slice(cut).join('').trimStart();
             }
             width = textWidth(line, size);
+            if (line === '' && ch === ' ') return;
         }
         line += ch;
         width += w;

@@ -15,6 +15,7 @@ import {
     assignableCourses,
     courseChallengeCounts,
     courseEquipment,
+    courseUsesGenai,
     pickerCourses,
 } from '../../lib/classroom-course-picker.js';
 import { COURSES, courseAudienceLabel, courseCategoryMessage } from '../../lib/lessons/courses.js';
@@ -70,6 +71,23 @@ const messages = defineMessages({
         defaultMessage: 'Needs a Studuino',
         description: 'Assignment editor: the course needs a Studuino board (Artec robot)',
         id: 'gui.classroom.lessonCourses.equipment.studuino',
+    },
+    akadako: {
+        defaultMessage: 'Needs an AkaDako',
+        description: 'Assignment editor: the course needs an AkaDako board',
+        id: 'gui.classroom.lessonCourses.equipment.akadako',
+    },
+    genai: {
+        defaultMessage: 'Uses generative AI',
+        description:
+            'Assignment editor: the course uses "Ask generative AI" (the class must be set to use generative AI)',
+        id: 'gui.classroom.lessonCourses.genai',
+    },
+    metaSeparator: {
+        defaultMessage: ' · ',
+        description:
+            'Assignment editor: separator between the audience, equipment and generative AI marks on a course row',
+        id: 'gui.classroom.lessonCourses.metaSeparator',
     },
     empty: {
         defaultMessage: 'No course matches. Choose "All" to see every course.',
@@ -128,9 +146,11 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
         [
             courseAudienceLabel(course, intl),
             ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
+            courseUsesGenai(course) && intl.formatMessage(messages.genai),
         ]
             .filter(Boolean)
-            .join('・');
+            // 学年の文（gui.lessons.audience.label）と同じ区切り（en「 · 」・ja「・」）にそろえる（#4386）
+            .join(intl.formatMessage(messages.metaSeparator));
 
     return (
         <div className={styles.lessonCoursePicker} data-testid="classroom-lesson-course">

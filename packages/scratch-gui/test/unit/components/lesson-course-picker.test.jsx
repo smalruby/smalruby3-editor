@@ -9,12 +9,15 @@ import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
 import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
+import { teacherIntlOverride } from '../../../src/lib/classroom-teacher-intl.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
+import en from '../../../src/locales/en.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 
-const renderField = (draft, onChange = jest.fn()) => {
+const renderField = (draft, onChange = jest.fn(), { locale = 'ja', messages = ja } = {}) => {
     const utils = render(
-        <IntlProvider locale="ja" messages={ja}>
+        <IntlProvider locale={locale} messages={messages}>
             <LessonSettingsField draft={draft} saved={null} onChange={onChange} />
         </IntlProvider>,
     );
@@ -39,6 +42,44 @@ describe('コースの一覧（#2794）', () => {
         expect(getByTestId('classroom-lesson-course-kyou-kara-programmer')).not.toHaveTextContent('が要る');
     });
 
+    test('「AI に相談してつくろう」の行に「生成AI を使う」を出す。ほかのコースには出さない（#4357）', () => {
+        const { getByTestId } = renderField(null);
+        expect(getByTestId('classroom-lesson-course-ai-ni-soudan-shite-tsukurou')).toHaveTextContent('生成AI を使う');
+        expect(getByTestId('classroom-lesson-course-ai-ni-miwakesaseyou')).not.toHaveTextContent('生成AI を使う');
+        expect(getByTestId('classroom-lesson-course-jidou-sensor-motor')).not.toHaveTextContent('生成AI を使う');
+    });
+
+    describe('学年と印を 1 種類の区切りでつなぐ（#4386）', () => {
+        const metaOf = (getByTestId, id) =>
+            // 行のボタンの最後の span が、学年と印の文（名前・チャレンジの数・この文の順）
+            getByTestId(`classroom-lesson-course-${id}`).lastElementChild.textContent;
+
+        test('en は「 · 」でつなぐ', () => {
+            const { getByTestId } = renderField(null, jest.fn(), { locale: 'en', messages: en });
+            expect(metaOf(getByTestId, 'ai-ni-soudan-shite-tsukurou')).toBe(
+                'All subjects · Grade 6 · Uses generative AI',
+            );
+            expect(metaOf(getByTestId, 'jidou-sensor-motor')).toBe('Technology · Grade 9 · Needs a Studuino');
+            expect(metaOf(getByTestId, 'jidou-sensor-motor')).not.toContain('・');
+        });
+
+        test('ja は「・」でつなぐ（前と同じ）', () => {
+            const { getByTestId } = renderField(null);
+            expect(metaOf(getByTestId, 'ai-ni-soudan-shite-tsukurou')).toBe('各教科・小学 6 年生・生成AI を使う');
+        });
+
+        test('ja-Hira も「・」でつなぐ（先生の画面なので ja の文言で出る・#3750）', () => {
+            const editorLocales = {
+                locale: 'ja-Hira',
+                messages: jaHira,
+                messagesByLocale: { ja, 'ja-Hira': jaHira },
+            };
+            const { getByTestId } = renderField(null, jest.fn(), teacherIntlOverride(editorLocales));
+            expect(metaOf(getByTestId, 'jidou-sensor-motor')).not.toContain(' · ');
+            expect(metaOf(getByTestId, 'jidou-sensor-motor').split('・')).toHaveLength(3);
+        });
+    });
+
     test('対象とカテゴリのチップで絞る', () => {
         const { getByTestId } = renderField(null);
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-middle'));
@@ -49,6 +90,7 @@ describe('コースの一覧（#2794）', () => {
         expect(rowIds(getByTestId)).toEqual([
             'kyou-kara-programmer',
             'rizumu-wo-tsukurou',
+            'sensor-robot-wo-ugokasou',
             'chihou-quiz-wo-tsukurou',
         ]);
 
@@ -56,18 +98,28 @@ describe('コースの一覧（#2794）', () => {
         fireEvent.click(getByTestId('classroom-lesson-course-category-hardware'));
         expect(rowIds(getByTestId)).toEqual(['jidou-sensor-motor']);
 
+        // 小 4〜6 の「センサーでロボットを動かそう」（#3699）は、小 3〜4 にも小 5〜6 にも出る
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-middle'));
-        expect(getByTestId('classroom-lesson-course-empty')).toBeInTheDocument();
+        expect(rowIds(getByTestId)).toEqual(['sensor-robot-wo-ugokasou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-upper'));
-        expect(rowIds(getByTestId)).toEqual(['manpokei-wo-tsukurou']);
+        expect(rowIds(getByTestId)).toEqual(['manpokei-wo-tsukurou', 'sensor-robot-wo-ugokasou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-category-all'));
         expect(rowIds(getByTestId)).toEqual([
             'kyou-kara-programmer',
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
+            'sensor-robot-wo-ugokasou',
+            // 小 6 の「ならべかえ・さがす」（#3700）
+            'narabekae-sagasu',
             'catch-game-wo-tsukurou',
+            // 小学校の B4「ガイドブックをつくろう」（小学 6 年・#3702）
+            'guidebook-wo-tsukurou',
+            // 小学校の B5「AI に相談してつくろう」（小学 6 年・#3703）
+            'ai-ni-soudan-shite-tsukurou',
+            // 小学校の B3「AI に見分けさせよう」（小学 5〜6 年・#3701）
+            'ai-ni-miwakesaseyou',
             // Ruby のコース R1（小学 5 年生〜中学 3 年生・レッスン 1〜3 が入って課題に選べる・#3046）
             'kyou-kara-programmer-ruby',
             // Ruby のコース R2（算数・小学 5〜6 年生・#3048）
@@ -96,6 +148,7 @@ describe('コースの一覧（#2794）', () => {
             'jidou-sensor-motor',
             'kyou-kara-programmer',
             'rizumu-wo-tsukurou',
+            'sensor-robot-wo-ugokasou',
             'chihou-quiz-wo-tsukurou',
         ]);
     });

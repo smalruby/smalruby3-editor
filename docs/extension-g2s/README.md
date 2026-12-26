@@ -33,6 +33,15 @@ I2C デバイスのドライバ（VL53L0X 距離センサ、ADXL345 加速度セ
 
 - `packages/scratch-gui/src/lib/libraries/extensions/g2s/` — 拡張機能登録（アイコン、descriptions）
 - `packages/scratch-gui/src/lib/ruby-generator/g2s.js` — g2s ブロック → Ruby 変換
+- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/g2s.js` — Ruby（`akadako.`）→ g2s ブロック変換
+
+### ▼ のメニューの 2 つの形（Ruby ⇔ ブロック）
+
+- レポーターを受けないメニュー（`acceptReporters: false`。接続先・ピン・入力のバイアス・バイトの型・エンディアン・演算子・
+  ボードの状態）は、VM が**ブロック自身の ▼ のフィールド**（引数の名前。`CONNECTOR` など）にする。Ruby からブロックにするときも
+  フィールドに入れる。メニューのブロック（`g2s_menu_*`）を入力に入れると、ワークスペースはその値を読めず、▼ の最初の項目を描く。
+- レポーターを受けるメニュー（色・レベル・くり返しのモードなど）は、入力の中のメニューのブロック（`g2s_menu_*`）にする。
+- Ruby の生成は、入力（古い変換器で作った作品）→ フィールドの順に読む。
 
 ### scratch-vm
 

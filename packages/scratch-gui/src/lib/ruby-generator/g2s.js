@@ -4,6 +4,19 @@
  * @returns {object} same as param.
  */
 export default function (Generator) {
+    /**
+     * The code of a menu that does not take a reporter (`acceptReporters: false`): the VM makes it a
+     * dropdown field of the block itself. A project of an older converter has it as a menu block in
+     * an input, so the input is read first.
+     * @param {object} block - The block.
+     * @param {string} name - The name of the argument (`CONNECTOR`).
+     * @param {string} defaultValue - The value when the block has neither.
+     * @returns {string} The code (a quoted string).
+     */
+    const fieldMenuCode = (block, name, defaultValue) =>
+        Generator.valueToCode(block, name, Generator.ORDER_NONE) ||
+        Generator.quote_(Generator.getFieldValue(block, name, defaultValue));
+
     // --- Board connection ---
 
     Generator.g2s_connectBoard = function () {
@@ -20,7 +33,7 @@ export default function (Generator) {
 
     Generator.g2s_boardStateChanged = function (block) {
         block.isStatement = true;
-        const state = Generator.valueToCode(block, 'STATE', Generator.ORDER_NONE) || Generator.quote_('connected');
+        const state = fieldMenuCode(block, 'STATE', 'connected');
         return `akadako.when_board_state_changed(${state}) do\n`;
     };
 
@@ -65,31 +78,31 @@ export default function (Generator) {
     };
 
     Generator.g2s_digitalLevelSet = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const level = Generator.valueToCode(block, 'LEVEL', Generator.ORDER_NONE) || Generator.quote_('true');
         return `akadako.set_digital_level(${connector}, ${level})\n`;
     };
 
     Generator.g2s_digitalIsHigh = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         return [`akadako.digital_high?(${connector})`, Generator.ORDER_FUNCTION_CALL];
     };
 
     Generator.g2s_digitalLevelChanged = function (block) {
         block.isStatement = true;
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const level = Generator.valueToCode(block, 'LEVEL', Generator.ORDER_NONE) || Generator.quote_('true');
         return `akadako.when_digital_level_changed(${connector}, ${level}) do\n`;
     };
 
     Generator.g2s_inputBiasSet = function (block) {
-        const pin = Generator.valueToCode(block, 'PIN', Generator.ORDER_NONE) || Generator.quote_('10');
-        const bias = Generator.valueToCode(block, 'BIAS', Generator.ORDER_NONE) || Generator.quote_('none');
+        const pin = fieldMenuCode(block, 'PIN', '10');
+        const bias = fieldMenuCode(block, 'BIAS', 'none');
         return `akadako.set_input_bias(${pin}, ${bias})\n`;
     };
 
     Generator.g2s_analogLevelSet = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const level = Generator.valueToCode(block, 'LEVEL', Generator.ORDER_NONE) || '0';
         return `akadako.set_pwm_duty(${connector}, ${level})\n`;
     };
@@ -97,14 +110,14 @@ export default function (Generator) {
     // --- Servo + IR ---
 
     Generator.g2s_servoTurn = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const angle = Generator.valueToCode(block, 'ANGLE', Generator.ORDER_NONE) || '90';
         const speed = Generator.valueToCode(block, 'SPEED', Generator.ORDER_NONE) || '100';
         return `akadako.servo_turn(${connector}, ${angle}, ${speed})\n`;
     };
 
     Generator.g2s_sendIrRemote = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const n = Generator.valueToCode(block, 'N', Generator.ORDER_NONE) || Generator.quote_('1');
         return `akadako.send_ir_remote(${connector}, ${n})\n`;
     };
@@ -191,13 +204,13 @@ export default function (Generator) {
     // --- NeoPixel LED ---
 
     Generator.g2s_neoPixelConfigStrip = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const length = Generator.valueToCode(block, 'LENGTH', Generator.ORDER_NONE) || '3';
         return `akadako.neopixel_config(${connector}, ${length})\n`;
     };
 
     Generator.g2s_neoPixelSetColor = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const position = Generator.valueToCode(block, 'POSITION', Generator.ORDER_NONE) || '1';
         const color = Generator.valueToCode(block, 'COLOR', Generator.ORDER_NONE) || Generator.quote_('0xff, 0, 0');
         const brightness = Generator.valueToCode(block, 'BRIGHTNESS', Generator.ORDER_NONE) || '50';
@@ -205,14 +218,14 @@ export default function (Generator) {
     };
 
     Generator.g2s_neoPixelFillColor = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const color = Generator.valueToCode(block, 'COLOR', Generator.ORDER_NONE) || Generator.quote_('0xff, 0, 0');
         const brightness = Generator.valueToCode(block, 'BRIGHTNESS', Generator.ORDER_NONE) || '50';
         return `akadako.neopixel_fill_color(${connector}, ${color}, ${brightness})\n`;
     };
 
     Generator.g2s_neoPixelShiftColor = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         const n = Generator.valueToCode(block, 'N', Generator.ORDER_NONE) || '1';
         const loopMode = Generator.valueToCode(block, 'LOOP_MODE', Generator.ORDER_NONE) || Generator.quote_('true');
         return `akadako.neopixel_shift_color(${connector}, ${n}, ${loopMode})\n`;
@@ -235,7 +248,7 @@ export default function (Generator) {
     };
 
     Generator.g2s_neoPixelClear = function (block) {
-        const connector = Generator.valueToCode(block, 'CONNECTOR', Generator.ORDER_NONE) || Generator.quote_('10');
+        const connector = fieldMenuCode(block, 'CONNECTOR', '10');
         return `akadako.neopixel_clear(${connector})\n`;
     };
 
@@ -281,8 +294,8 @@ export default function (Generator) {
     Generator.g2s_readBytesAs = function (block) {
         const array =
             Generator.valueToCode(block, 'ARRAY', Generator.ORDER_NONE) || Generator.quote_('0x00, 0xFF, 0xFF, 0x00');
-        const type = Generator.valueToCode(block, 'TYPE', Generator.ORDER_NONE) || Generator.quote_('Int16');
-        const endian = Generator.valueToCode(block, 'ENDIAN', Generator.ORDER_NONE) || Generator.quote_('little');
+        const type = fieldMenuCode(block, 'TYPE', 'Int16');
+        const endian = fieldMenuCode(block, 'ENDIAN', 'little');
         return [`akadako.read_bytes_as(${array}, ${type}, ${endian})`, Generator.ORDER_FUNCTION_CALL];
     };
 
@@ -290,14 +303,14 @@ export default function (Generator) {
 
     Generator.g2s_int64Operation = function (block) {
         const left = Generator.valueToCode(block, 'LEFT', Generator.ORDER_NONE) || Generator.quote_('0x01');
-        const op = Generator.valueToCode(block, 'OP', Generator.ORDER_NONE) || Generator.quote_('+');
+        const op = fieldMenuCode(block, 'OP', '+');
         const right = Generator.valueToCode(block, 'RIGHT', Generator.ORDER_NONE) || Generator.quote_('0x02');
         return [`akadako.int64_op(${left}, ${op}, ${right})`, Generator.ORDER_FUNCTION_CALL];
     };
 
     Generator.g2s_bitOperation = function (block) {
         const left = Generator.valueToCode(block, 'LEFT', Generator.ORDER_NONE) || Generator.quote_('0x03');
-        const op = Generator.valueToCode(block, 'OP', Generator.ORDER_NONE) || Generator.quote_('&');
+        const op = fieldMenuCode(block, 'OP', '&');
         const right = Generator.valueToCode(block, 'RIGHT', Generator.ORDER_NONE) || Generator.quote_('0x01');
         return [`akadako.bit_op(${left}, ${op}, ${right})`, Generator.ORDER_FUNCTION_CALL];
     };

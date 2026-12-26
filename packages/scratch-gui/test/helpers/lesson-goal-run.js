@@ -25,6 +25,8 @@ if (typeof performance.measure !== 'function') performance.measure = () => {};
 const EXPECTED_VM_WARNINGS = [
     /^No storage module present; cannot load /,
     /^Central dispatch replacing existing service provider for /,
+    // TM2Scratch（#3701）は読み込むときにカメラを数えるが、jsdom には navigator.mediaDevices が無い
+    /^Failed to enumerate media devices/,
 ];
 // eslint-disable-next-line no-console
 const consoleLog = console.log;
@@ -174,6 +176,9 @@ export const insert = async (vm, target, code) => {
 // ステージのプログラムのチャレンジ 4 は 1 秒の待ちが 6 回ある
 export const WAIT_FOR_GOAL_MS = 9000;
 
+// goal が「足したスプライト」（`target: 'added'`・#3767）を見るか
+const goalLooksAtAddedSprites = (goal) => /"target":"added"/.test(JSON.stringify(goal));
+
 // チャレンジの code（または codeOverride）をその locale の新しい作品に入れ、goal の見張りを付けて動かす準備をする。
 // codeOverride は code の Ruby か、ほかのスプライトにも入れるときは `{code, sprites: {名前: Ruby}}`。
 // 戻り値の ctx でチャレンジの操作をし、isSatisfied() で「できた」かを見る
@@ -185,7 +190,13 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
     // 操作で押すスプライトの名前も、役に合わせて入れかえる
     const roleName = (name) => (role === ROLES.SHIMACAT ? swapRoleText(name) : name);
     const vm = new VM();
-    await vm.loadProject(projectFor(locale, { sprites: challenge.spriteCodes.map((s) => s.sprite) }));
+    // 足したスプライトを見る goal では、始めの作品（setup.sprites）にいない spriteCodes のスプライトは生徒が足すもの。
+    // 授業と同じく、見張りを付けたあとで作品に足す
+    const startSprites = (challenge.setup && challenge.setup.sprites) || null;
+    const isAddedLater = (name) =>
+        goalLooksAtAddedSprites(challenge.goal) && startSprites !== null && !startSprites.includes(name);
+    const spriteNames = challenge.spriteCodes.map((s) => s.sprite);
+    await vm.loadProject(projectFor(locale, { sprites: spriteNames.filter((name) => !isAddedLater(name)) }));
     // 始めるときに読み込む拡張機能（3-3 のメッシュ）。プログラムを入れる前に読み込む
     for (const id of (challenge.setup && challenge.setup.extensions) || []) {
         await loadExtension(vm, id);
@@ -199,12 +210,13 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
         await insert(vm, stage, localizeCode(challenge.setup.stageCode, locale));
     }
     if (codeOverride === null) {
-        for (const { sprite: name, code } of challenge.spriteCodes) {
+        for (const { sprite: name, code } of challenge.spriteCodes.filter(({ sprite: n }) => !isAddedLater(n))) {
             const target = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === name);
             await insert(vm, target, localizeCode(code, locale));
         }
     }
-    for (const [name, code] of Object.entries(spriteOverrides)) {
+    // あとで足すスプライトの上書きは、足したあとで入れる
+    for (const [name, code] of Object.entries(spriteOverrides).filter(([n]) => !isAddedLater(n))) {
         const target = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === name);
         await insert(vm, target, code);
     }
@@ -233,6 +245,12 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
     attachGoalMonitor(vm, challenge.goal, () => {
         satisfied = true;
     });
+    for (const { sprite: name, code } of challenge.spriteCodes.filter(({ sprite: n }) => isAddedLater(n))) {
+        await vm.addSprite(JSON.stringify(sprite(name, [])));
+        const target = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === name);
+        if (codeOverride === null) await insert(vm, target, localizeCode(code, locale));
+        if (spriteOverrides[name]) await insert(vm, target, spriteOverrides[name]);
+    }
     vm.start();
 
     const ctx = {

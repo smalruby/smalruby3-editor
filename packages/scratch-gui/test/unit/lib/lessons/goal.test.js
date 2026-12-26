@@ -598,6 +598,30 @@ describe('result conditions on the snapshot', () => {
         });
     });
 
+    describe('list ascending (#3700)', () => {
+        const goal = [{ type: 'list', name: ['カード', 'cards'], length: { gte: 5 }, ascending: true }];
+        const cards = (value) => snapshot({ variables: [{ name: 'カード', type: 'list', value, isStage: true }] });
+
+        test('passes when the items are in order from the smallest, compared like Scratch', () => {
+            expect(satisfied(goal, createFacts(), cards([1, 3, 5, 7, 8]))).toBe(true);
+            // numbers typed as text are compared as numbers (10 comes after 9), and the same number may repeat
+            expect(satisfied(goal, createFacts(), cards(['1', '3', '3', '9', '10']))).toBe(true);
+        });
+
+        test('fails when the items are not in order, or the list is too short', () => {
+            expect(satisfied(goal, createFacts(), cards([8, 3, 7, 1, 5]))).toBe(false);
+            expect(satisfied(goal, createFacts(), cards([1, 3, 5, 8, 7]))).toBe(false);
+            expect(satisfied(goal, createFacts(), cards([1, 3, 5]))).toBe(false);
+        });
+
+        test('validateGoal checks that ascending is true or false', () => {
+            expect(validateGoal(goal)).toEqual([]);
+            expect(validateGoal([{ type: 'list', name: 'a', ascending: 'yes' }])).toEqual([
+                'goal[0]: list.ascending must be true or false',
+            ]);
+        });
+    });
+
     test('sprites counts original sprites', () => {
         const goal = [{ type: 'sprites', min: 2 }];
         expect(satisfied(goal, createFacts(), snapshot({ spriteCount: 1 }))).toBe(false);
@@ -813,7 +837,7 @@ describe('validateGoal', () => {
             'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
-            "goal[2]: trigger.target must be 'stage' or 'sprite'",
+            "goal[2]: trigger.target must be 'stage', 'sprite' or 'added'",
             'goal[3]: said needs text, equalsAnswer, equalsVariable, answer or variable',
             'goal[4]: variable.name is required',
             'goal[5]: sprites.min must be a positive integer',
@@ -1496,7 +1520,7 @@ describe('anyOf and a trigger with hat fields or a list of triggers (#2852)', ()
         ]);
         expect(validateGoal(uses([null, { hat: 'h' }]))).toEqual(['goal[0].trigger[0]: trigger must be an object']);
         expect(validateGoal(uses([{ target: 'x' }]))).toEqual([
-            "goal[0].trigger[0]: trigger.target must be 'stage' or 'sprite'",
+            "goal[0].trigger[0]: trigger.target must be 'stage', 'sprite' or 'added'",
         ]);
         expect(validateGoal(uses({ hat: 'h', fields: 'LEFT' }))).toEqual([
             'goal[0]: trigger.fields must be an object of matchers',
@@ -1610,6 +1634,61 @@ describe('koshien（練習ゲームの状態）', () => {
         ]);
         expect(validateGoal([{ type: 'koshien', items: [] }])).toEqual([
             'goal[0]: koshien.items must be an object of item marks to matchers',
+        ]);
+    });
+});
+
+describe("target 'added': only the sprites that were not there when the watch began (#3767)", () => {
+    const shop = { targetId: 'shop', isStage: false, added: true };
+    const tree = { targetId: 'tree', isStage: false };
+
+    test('a uses trigger with target added counts only the runs of an added sprite', () => {
+        const goal = [{ type: 'uses', trigger: { ...received('つぎへ'), target: 'added' }, blocks: ['looks_show'] }];
+        const facts = createFacts();
+        // 始めからいた木が「つぎへ」で出ても数えない
+        run(facts, received('つぎへ'), [['looks_show']], tree);
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, received('つぎへ'), [['looks_show']], shop);
+        expect(satisfied(goal, facts)).toBe(true);
+    });
+
+    test('the stage is never an added sprite', () => {
+        const goal = [{ type: 'uses', trigger: { ...flag, target: 'added' }, blocks: ['looks_switchbackdropto'] }];
+        const facts = createFacts();
+        run(facts, flag, [['looks_switchbackdropto']], { targetId: 'stage', isStage: true, added: true });
+        expect(satisfied(goal, facts)).toBe(false);
+    });
+
+    test('said with a trigger of target added looks only at what an added sprite said', () => {
+        const goal = [{ type: 'said', trigger: { ...clicked, target: 'added' }, text: /パン屋/ }];
+        const facts = createFacts();
+        const treeRun = run(facts, clicked, [['looks_sayforsecs']], tree);
+        recordSay(facts, { ...tree, text: 'パン屋さんだよ', run: treeRun });
+        expect(satisfied(goal, facts)).toBe(false);
+        const shopRun = run(facts, clicked, [['looks_sayforsecs']], shop);
+        recordSay(facts, { ...shop, text: 'パン屋さんだよ', run: shopRun });
+        expect(satisfied(goal, facts)).toBe(true);
+    });
+
+    test('said.target added looks only at what an added sprite said', () => {
+        const goal = [{ type: 'said', text: 'hi', target: 'added' }];
+        const facts = createFacts();
+        recordSay(facts, { ...tree, text: 'hi' });
+        expect(satisfied(goal, facts)).toBe(false);
+        recordSay(facts, { ...shop, text: 'hi' });
+        expect(satisfied(goal, facts)).toBe(true);
+    });
+
+    test('validateGoal accepts target added and rejects other said targets', () => {
+        expect(
+            validateGoal([
+                { type: 'uses', trigger: { ...flag, target: 'added' }, blocks: ['looks_show'] },
+                { type: 'said', text: 'hi', target: 'added' },
+                { type: 'said', text: 'hi', target: 'stage' },
+            ]),
+        ).toEqual([]);
+        expect(validateGoal([{ type: 'said', text: 'hi', target: 'clone' }])).toEqual([
+            "goal[0]: said.target must be 'stage', 'sprite' or 'added'",
         ]);
     });
 });

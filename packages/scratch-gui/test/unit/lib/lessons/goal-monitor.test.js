@@ -724,3 +724,63 @@ describe('練習ゲームの状態（甲子園）', () => {
         expect(takeSnapshot(vm, {}, {}, {}, mockState({ score: 7 })).koshien.score).toBe(7);
     });
 });
+
+describe('attachGoalMonitor and the sprites added after the watch began (#3767)', () => {
+    const receivedHat = { opcode: 'event_whenbroadcastreceived', fields: { BROADCAST_OPTION: { value: 'つぎへ' } } };
+    const clickHat = { opcode: 'event_whenthisspriteclicked', fields: {} };
+    let tree;
+    let vm;
+    let runtime;
+
+    beforeEach(() => {
+        tree = makeTarget({ id: 'tree', blocks: { recv: receivedHat, click: clickHat } });
+        tree.sprite = { clones: [tree] };
+        vm = makeVm([makeTarget({ id: 'stage', isStage: true }), tree]);
+        runtime = vm.runtime;
+        runtime._primitives.looks_show = jest.fn();
+        runtime._primitives.looks_sayforsecs = jest.fn();
+    });
+
+    const goal = [
+        {
+            type: 'uses',
+            trigger: { hat: 'event_whenbroadcastreceived', message: 'つぎへ', target: 'added' },
+            blocks: ['looks_show'],
+        },
+    ];
+
+    test('a sprite that was there at the start (and its clones) is not an added sprite', () => {
+        const onSatisfied = jest.fn();
+        attachGoalMonitor(vm, goal, onSatisfied);
+        exec(runtime, hatThread(tree, 'recv'), 'looks_show');
+        const clone = { ...makeTarget({ id: 'tree-clone', blocks: { recv: receivedHat } }), isOriginal: false };
+        clone.sprite = tree.sprite;
+        runtime.targets.push(clone);
+        exec(runtime, hatThread(clone, 'recv'), 'looks_show');
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+    });
+
+    test('a sprite added after the watch began is an added sprite', () => {
+        const onSatisfied = jest.fn();
+        attachGoalMonitor(vm, goal, onSatisfied);
+        const shop = makeTarget({ id: 'shop', blocks: { recv: receivedHat } });
+        runtime.targets.push(shop);
+        exec(runtime, hatThread(shop, 'recv'), 'looks_show');
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+    });
+
+    test('what an added sprite said is marked as said by an added sprite', () => {
+        const onSatisfied = jest.fn();
+        attachGoalMonitor(vm, [{ type: 'said', text: 'パン屋さんだよ', target: 'added' }], onSatisfied);
+        runtime.emit('SAY', tree, 'say', 'パン屋さんだよ');
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+        const shop = makeTarget({ id: 'shop', blocks: { click: clickHat } });
+        runtime.targets.push(shop);
+        runtime.emit('SAY', shop, 'say', 'パン屋さんだよ');
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+    });
+});

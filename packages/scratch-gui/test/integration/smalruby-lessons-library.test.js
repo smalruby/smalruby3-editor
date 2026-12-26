@@ -79,15 +79,15 @@ describe('Smalruby Lessons Library', () => {
         await driver.executeScript(`document.querySelector('[data-testid="lessons-library-search"] button').click()`);
         await driver.sleep(300);
         expect(await countByTestId(driver, 'lessons-library-no-match')).toBe(0);
-        // レッスン 0 の 8 つ（コースの数には入れない・#2134）+ 13
-        expect((await visibleChallengeIds(driver)).length).toBe(21);
+        // レッスン 0 の 8 つ（コースの数には入れない・#2134）+ 必須 13 + 発展 1（レッスン 1 の「まちがいをなおそう」）
+        expect((await visibleChallengeIds(driver)).length).toBe(22);
 
         // チャレンジを押す → レッスン表が閉じてレッスンモードに入る
         await clickByTestId(driver, `lessons-library-challenge-${CHALLENGE_ID}`);
         await findByXpath(byTestId('lesson-task-bar'));
         await driver.sleep(1000);
         expect(await countByTestId(driver, 'lessons-library')).toBe(0);
-        expect(await textByTestId(driver, 'lesson-task-bar-position')).toBe('3 of 4');
+        expect(await textByTestId(driver, 'lesson-task-bar-position')).toBe('3 of 5');
 
         // 別のタブが書いた記録のつもりで localStorage に 2 つ入れておく
         const progress = {
@@ -158,6 +158,7 @@ describe('Smalruby Lessons Library', () => {
             'motion',
             'looks',
             'control',
+            'motion', // レッスン 1 の 5（発展）「まちがいをなおそう」
             'motion',
             'control',
             'sensing',

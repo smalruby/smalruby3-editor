@@ -65,6 +65,24 @@ export const ja = {
     [`${C}rhythm-l1-ending.quiz.choice3`]: '2 拍',
     [`${C}rhythm-l1-ending.quiz.explanation`]:
         '4 分音符が 1 拍なので、その半分の 8 分音符は 0.5 拍。本や Ruby のプログラムで 4 分音符を 0.25 と書くときは、8 分音符は 0.125 になるよ。',
+    // まちがいをなおそう（#3704）
+    [`${C}rhythm-l1-fix.name`]: 'まちがいをなおそう',
+    [`${C}rhythm-l1-fix.task`]:
+        '「タン・タン・タン・ウン」を 4 小節鳴らすはずのプログラムに、まちがいがあるよ。\n何小節鳴るか予想して聞いてから、なおそう',
+    [`${C}rhythm-l1-fix.step1`]:
+        'プログラムを読んで、何小節鳴るか予想しよう。予想したら、緑の旗を押して、小節を数えながら聞いてみよう。',
+    [`${C}rhythm-l1-fix.step2`]:
+        '4 小節鳴らしたいのに、3 小節で終わったね。予想・鳴らしたい数とちがったところが、まちがい。「繰り返す」の回数を 4 になおそう。',
+    [`${C}rhythm-l1-fix.step3`]: '緑の旗を押して、4 小節鳴るか聞いてみよう。',
+    [`${C}rhythm-l1-fix.debug1`]: '小節の数が変わらないときは、「繰り返す」の数を 4 にしたか見よう。',
+    [`${C}rhythm-l1-fix.debug2`]:
+        'リズムがくずれたときは、「繰り返す」の中のドラムと休みを動かしていないか見よう。中身は「タン・タン・タン・ウン」のままでいいよ。',
+    [`${C}rhythm-l1-fix.quiz.question`]: 'まちがいをなおせたね。思ったとおりに鳴らないとき、はじめにすることは？',
+    [`${C}rhythm-l1-fix.quiz.choice1`]: 'ブロックを全部消して、はじめから作り直す',
+    [`${C}rhythm-l1-fix.quiz.choice2`]: '何が鳴るか予想して聞き、予想とちがうところを探す',
+    [`${C}rhythm-l1-fix.quiz.choice3`]: '音を大きくする',
+    [`${C}rhythm-l1-fix.quiz.explanation`]:
+        '予想する → 実行する → 照らし合わせる → 直す。予想とちがったところに、まちがいがかくれているよ。',
 
     [`${C}rhythm-l1-together.name`]: '2 つの楽器をいっしょに鳴らそう',
     [`${C}rhythm-l1-together.task`]:
@@ -157,6 +175,26 @@ export const jaHira = {
     [`${C}rhythm-l1-ending.quiz.choice3`]: '2 はく',
     [`${C}rhythm-l1-ending.quiz.explanation`]:
         '4 ぶおんぷが 1 はくなので、その はんぶんの 8 ぶおんぷは 0.5 はく。ほんや Ruby の プログラムで 4 ぶおんぷを 0.25 と かく ときは、8 ぶおんぷは 0.125 に なるよ。',
+    // まちがいをなおそう（#3704）
+    [`${C}rhythm-l1-fix.name`]: 'まちがいを なおそう',
+    [`${C}rhythm-l1-fix.task`]:
+        '「タン・タン・タン・ウン」を 4 しょうせつ ならす はずの プログラムに、まちがいが あるよ。\nなんしょうせつ なるか よそうして きいてから、なおそう',
+    [`${C}rhythm-l1-fix.step1`]:
+        'プログラムを よんで、なんしょうせつ なるか よそうしよう。よそうしたら、みどりの はたを おして、しょうせつを かぞえながら きいて みよう。',
+    [`${C}rhythm-l1-fix.step2`]:
+        '4 しょうせつ ならしたいのに、3 しょうせつで おわったね。よそう・ならしたい かずと ちがった ところが、まちがい。「くりかえす」の かいすうを 4 に なおそう。',
+    [`${C}rhythm-l1-fix.step3`]: 'みどりの はたを おして、4 しょうせつ なるか きいて みよう。',
+    [`${C}rhythm-l1-fix.debug1`]:
+        'しょうせつの かずが かわらない ときは、「くりかえす」の かずを 4 に したか みよう。',
+    [`${C}rhythm-l1-fix.debug2`]:
+        'リズムが くずれた ときは、「くりかえす」の なかの ドラムと やすみを うごかして いないか みよう。なかみは「タン・タン・タン・ウン」の ままで いいよ。',
+    [`${C}rhythm-l1-fix.quiz.question`]:
+        'まちがいを なおせたね。おもった とおりに ならない とき、はじめに する ことは？',
+    [`${C}rhythm-l1-fix.quiz.choice1`]: 'ブロックを ぜんぶ けして、はじめから つくりなおす',
+    [`${C}rhythm-l1-fix.quiz.choice2`]: 'なにが なるか よそうして きき、よそうと ちがう ところを さがす',
+    [`${C}rhythm-l1-fix.quiz.choice3`]: 'おとを おおきく する',
+    [`${C}rhythm-l1-fix.quiz.explanation`]:
+        'よそうする → じっこうする → てらしあわせる → なおす。よそうと ちがった ところに、まちがいが かくれて いるよ。',
 
     [`${C}rhythm-l1-together.name`]: '2 つの がっきを いっしょに ならそう',
     [`${C}rhythm-l1-together.task`]:
@@ -245,6 +283,27 @@ export const en = {
     [`${C}rhythm-l1-ending.quiz.choice3`]: '2 beats',
     [`${C}rhythm-l1-ending.quiz.explanation`]:
         'A quarter note is 1 beat, so an eighth note, half of it, is 0.5 beats. When books or Ruby programs write a quarter note as 0.25, an eighth note is 0.125.',
+    // まちがいをなおそう（#3704）
+    [`${C}rhythm-l1-fix.name`]: 'Fix the Bug',
+    [`${C}rhythm-l1-fix.task`]:
+        'This program should play "tan, tan, tan, rest" for 4 measures, but it has a bug.\nPredict how many measures it plays, listen, and then fix it',
+    [`${C}rhythm-l1-fix.step1`]:
+        'Read the program and predict how many measures it plays. Then click the green flag and count the measures as you listen.',
+    [`${C}rhythm-l1-fix.step2`]:
+        'You wanted 4 measures, but it ended after 3. The part that differs from your prediction and your goal is the bug. Fix the number of "repeat" to 4.',
+    [`${C}rhythm-l1-fix.step3`]: 'Click the green flag and listen: it plays 4 measures.',
+    [`${C}rhythm-l1-fix.debug1`]:
+        'If the number of measures does not change, check that the number of "repeat" is 4.',
+    [`${C}rhythm-l1-fix.debug2`]:
+        'If the rhythm breaks, check that you did not move the drums and the rest inside "repeat". Keep them as "tan, tan, tan, rest".',
+    [`${C}rhythm-l1-fix.quiz.question`]:
+        'You fixed the bug. What do you do first when a program does not sound as you expect?',
+    [`${C}rhythm-l1-fix.quiz.choice1`]: 'Delete all the blocks and start over',
+    [`${C}rhythm-l1-fix.quiz.choice2`]:
+        'Predict what it plays, listen, and look for what differs from the prediction',
+    [`${C}rhythm-l1-fix.quiz.choice3`]: 'Turn up the volume',
+    [`${C}rhythm-l1-fix.quiz.explanation`]:
+        'Predict, run, compare, and fix. The bug hides where the result differs from your prediction.',
 
     [`${C}rhythm-l1-together.name`]: 'Play Two Instruments Together',
     [`${C}rhythm-l1-together.task`]:
