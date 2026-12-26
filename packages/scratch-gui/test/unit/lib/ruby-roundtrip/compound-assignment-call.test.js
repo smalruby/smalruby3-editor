@@ -122,7 +122,7 @@ describe('A method call on the right of a compound assignment when the blocks ru
         vm.runtime.quit();
     });
 
-    test('the variables get the same values as in Ruby', async () => {
+    test('the variables get the values of the calls', async () => {
         vm = new VM();
         await vm.loadProject({
             targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
@@ -141,9 +141,23 @@ describe('A method call on the right of a compound assignment when the blocks ru
               if n < 1
                 return 0
               end
-              t = n
-              t += total(n - 1)
+              t = total(n - 1)
+              t += n
               return t
+            end
+
+            def total_after_set(n)
+              if n < 1
+                return 0
+              end
+              t = n
+              t += total_after_set(n - 1)
+              return t
+            end
+
+            def bump(n)
+              @changed = 100
+              return n
             end
 
             when_flag_clicked do
@@ -166,7 +180,11 @@ describe('A method call on the right of a compound assignment when the blocks ru
               @text += foo(1)
               self.x += foo(29)
               self.y -= foo(9)
-              @total = total(1)
+              @total = 1
+              @total += total(3)
+              @total_after_set = total_after_set(3)
+              @changed = 1
+              @changed += bump(1)
             end
         `;
         const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
@@ -187,6 +205,10 @@ describe('A method call on the right of a compound assignment when the blocks ru
         expect(value('text')).toBe('a2');
         expect(sprite.x).toBe(30);
         expect(sprite.y).toBe(-10);
-        expect(value('total')).toBe(1);
+        expect(value('total')).toBe(7);
+        // Not the values of Ruby (6 and 2): the call runs before the variable is read, as in
+        // `t = t + total(n - 1)`. The language spec tells about both (the differences from Ruby).
+        expect(value('total_after_set')).toBe(4);
+        expect(value('changed')).toBe(101);
     }, 20000);
 });
