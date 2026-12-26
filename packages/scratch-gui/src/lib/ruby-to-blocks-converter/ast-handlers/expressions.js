@@ -214,18 +214,7 @@ const ExpressionHandlers = {
         preBlocks.push(...split.preBlocks);
 
         const name = node.name;
-        const savedIsValue = this._context.isValue;
-        this._context.isValue = true;
-        const args = (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
-            const result = this.visit(childNode);
-            if (this._isMissingOperand(childNode, result)) {
-                throw this._wrongInstructionError(node);
-            }
-            const s = this._splitPreBlocksAndValue(result);
-            preBlocks.push(...s.preBlocks);
-            return s.value;
-        });
-        this._context.isValue = savedIsValue;
+        const args = this._visitArguments(node, preBlocks);
 
         let rubyBlockArgs;
         if (node.block && node.block.parameters) {
@@ -646,10 +635,30 @@ const ExpressionHandlers = {
     },
 
     /**
+     * Visit the arguments of a call or of `super(...)` as values.
+     * @param {object} node - The CallNode or the SuperNode.
+     * @param {Array} preBlocks - Gets what has to be put before the call (the calls in the arguments).
+     * @returns {Array} The values of the arguments.
+     */
+    _visitArguments(node, preBlocks) {
+        return (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
+            const result = this._visitAsValue(childNode);
+            // `super("a#{@x}")`: put in an input, nothing stopped with a JavaScript error (issue #1885).
+            if (this._isMissingOperand(childNode, result)) {
+                throw this._wrongInstructionError(node);
+            }
+            const split = this._splitPreBlocksAndValue(result);
+            preBlocks.push(...split.preBlocks);
+            return split.value;
+        });
+    },
+
+    /**
      * Common handler for SuperNode and ForwardingSuperNode.
      * @param {object} node - AST node
      * @param {boolean} isForwarding - true for bare super (forward all args)
-     * @returns {object} procedures_call block
+     * @returns {object|Array} The procedures_call block, after the calls in its arguments and before the
+     *     read of its value if there are any
      */
     _handleSuper(node, isForwarding) {
         // Validate: v1 not supported
@@ -682,8 +691,15 @@ const ExpressionHandlers = {
             );
         }
 
+        // A My Block has no place for a block (`super(1) { ... }`, `super(&a)`), as for any other call (issue #5274).
+        if (node.block) {
+            throw this._wrongInstructionError(node);
+        }
+
         // Build arguments
         let args;
+        // The calls in the arguments (`foo(1)` of `super(foo(1))`), which run before the call of super
+        const preBlocks = [];
         if (isForwarding) {
             // Forward all arguments from the current method
             const currentProc = this._lookupProcedure(procedureName);
@@ -697,17 +713,15 @@ const ExpressionHandlers = {
             }
         } else {
             // Explicit arguments from super(a, b, ...)
-            const savedIsValue = this._context.isValue;
-            this._context.isValue = true;
-            args = (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
-                const result = this.visit(childNode);
-                // `super("a#{@x}")`: put in an input, nothing stopped with a JavaScript error (issue #1885).
-                if (this._isMissingOperand(childNode, result)) {
-                    throw this._wrongInstructionError(node);
-                }
-                return result;
-            });
-            this._context.isValue = savedIsValue;
+            args = this._visitArguments(node, preBlocks);
+            // `super(@x = 1)`: a command has no value to pass, and was lost without an error (issue #5267).
+            if (args.some((arg) => this._isCommandValue(arg)) || this._hasLostPreBlock(preBlocks)) {
+                throw this._wrongInstructionError(node);
+            }
+            // `super(1, 2)` to a method of one argument: the rest was lost without an error (issue #5274).
+            if (args.length > procedure.argumentIds.length) {
+                throw this._wrongInstructionError(node);
+            }
         }
 
         // Create procedures_call block directly (not via callMethod) to avoid
@@ -736,7 +750,14 @@ const ExpressionHandlers = {
             } else if (this._isFalse(arg)) {
                 // boolean false: don't add input (default)
             } else {
-                this._addInput(callBlock, inputId, arg, null);
+                // `super([1, 2])`, `super(:a)`, `super(nil)`: no block to put in the input (issue #5274)
+                throw new RubyToBlocksConverterError(
+                    node,
+                    this._translator(converterMessages.invalidMyBlockArgumentType, {
+                        NAME: procedureName,
+                        INDEX: i + 1,
+                    }),
+                );
             }
         }
 
@@ -749,11 +770,11 @@ const ExpressionHandlers = {
         // Attach @ruby:super or @ruby:super:forwarding comment
         const commentText = isForwarding ? '@ruby:super:forwarding' : '@ruby:super';
         if (this.isValueContext()) {
-            return this._superValueBlocks(node, callBlock, commentText, superInfo, procedure);
+            return [...preBlocks, ...this._superValueBlocks(node, callBlock, commentText, superInfo, procedure)];
         }
         callBlock.comment = this._createComment(commentText, callBlock.id);
 
-        return callBlock;
+        return preBlocks.length > 0 ? [...preBlocks, callBlock] : callBlock;
     },
 
     /**

@@ -199,10 +199,10 @@ end
 **できないこと**（エラーになる形）:
 
 - 2 つ以上の値を返す `return 1, 2`、配列・ハッシュ・`self` など、ブロックで値にできないものを返す `return [1]`。
-- 同じ行で値を控えたあとに、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`）。中の呼び出しが控えを上書きするので、Ruby と同じ値にならない。
+- 値を返す呼び出しと、その値を読むブロックのあいだで、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`、`f` の中の `return g(n) + f(n - 1)`）。中の呼び出しが同じ文をもう一度動かし、`_return_g_`（控えの `_return_g_1_` も）を上書きするので、Ruby と同じ値にならない。文ごとに、値を読む変数ブロックと、同じ印（`@ruby:return:g`）の呼び出しのあいだを調べる（`return-value-temps.js` の `_checkReturnValuesNotOverwritten`）。値をメソッド自身の引数の中だけで読む形（`f(g(n))`・`f(f(n - 1))`）は、呼ぶ前に読むのでエラーにしない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
 
-**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`、`ruby-roundtrip/compound-assignment-call.test.js`。
+**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`、`ruby-roundtrip/self-call-after-another-call.test.js`、`ruby-roundtrip/compound-assignment-call.test.js`。
 
 ### P3. メソッドブロックの戻り値（文字列・配列・ハッシュのメソッド）
 
@@ -344,7 +344,7 @@ say(@h.length)
   - 注釈の部分は、かっこの外の `,` で区切って読む（`super=(foo(1)),attr=hp` の `super(foo(1))` もそのまま戻る）。
 - **class の中の順**: 生成器は class の中を `set_xxx`・`def initialize`・`include`・`attr_accessor`・スクリプトの順に書く。変換器は書いた順を持たないので、ほかの順に書いたコード（`attr_accessor` を `def initialize` より先に書くなど）は、往復するとこの順になる。この順に書いたコードは同じコードに戻る。
 - **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる（v2）。そろえるのは、編集した Ruby をブロックへ変える HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply したあと。Ruby タブを離れるときだけでなく、保存・緑の旗など HOC を通る変換のどれでもそろう。この code に無い module を `include` すると、ほかのスプライトのブロックから module の Ruby を作って読みこみ、同じスプライトに書いたときと同じブロックにする（`_importModuleFromOtherSprites`）。名前（メソッドの呼び出し・`@a`・`$a`）の使われ方は、いまのコードと読みこんだ module の両方の分析から見る（`_analyses`）。読みこんだ module のノードの位置は、その module のコードの位置（`_importedModuleOf`）。エラーの文には module のコードを出し、エラーの行は `include` の行にする。module の中の `#` コメントも、同じスプライトに書いたときと同じブロックに付ける（→ P14）。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
-- **super**: スプライトのメソッドが module の同じ名前のメソッドを `super` で呼ぶとき、module 側の定義を `_super_<メソッド>_<番号>_` に名前を変えて作り、`@ruby:module_source:<module 名>:super_of:<元の名前>` を付ける。`super` はその定義の呼び出しブロックになり、`@ruby:super`（引数あり）か `@ruby:super:forwarding`（引数なし）を付ける。値として使う `super` は `,@ruby:return:<名前>` も付く（→ P2）。
+- **super**: スプライトのメソッドが module の同じ名前のメソッドを `super` で呼ぶとき、module 側の定義を `_super_<メソッド>_<番号>_` に名前を変えて作り、`@ruby:module_source:<module 名>:super_of:<元の名前>` を付ける。`super` はその定義の呼び出しブロックになり、`@ruby:super`（引数あり）か `@ruby:super:forwarding`（引数なし）を付ける。値として使う `super` は `,@ruby:return:<名前>` も付く（→ P2）。引数の中の呼び出し（`super(foo(1))`・`super("ab".reverse.length)`）のブロックは、ふつうの呼び出しと同じく `super` の呼び出しの前に置く。値でない引数（`super(@x = 1)`・`super(move(1))`）、module のメソッドより多い引数（`super(1, 2)`）、ブロック（`super(1) { ... }`・`super(&a)`）は「命令がまちがっています」にする。入力に入らない値（`super([1, 2])`・`super(:a)`・`super(nil)`）は、ふつうの呼び出しと同じ `invalidMyBlockArgumentType` のエラーにする。足りない引数は既定の値で埋める（`super()` → `super("")`）。
 - **Ruby v1 に戻せない**: `@ruby:class` / `@ruby:module_source` があるプロジェクトは、設定で Ruby v1 に切りかえられない（`settings-menu.jsx` / `mobile-drawer.jsx`）。
 
 **往復の例**:
@@ -400,7 +400,7 @@ end
 
 **できないこと**（エラーになる形）: class の中に直接書いた命令（`wrongInstructionInClass`）、ステージの class に別の親クラス（`invalidStageSuperclass`）、`initialize` の中の代入以外の文（`invalidInitializeBody`）、スプライトの `initialize` での `$x =`（`wrongVariableScopeInInitialize`）、入れ子の module、module の中の `def` 以外、`module_function`、`extend`、ステージでの module / include、Ruby v1 での class / module。
 
-**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
+**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-roundtrip/super-argument-call.test.js`（`super` の引数の中の呼び出し）、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
 
 ### P7. シンボル
 

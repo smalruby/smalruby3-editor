@@ -122,7 +122,7 @@ Ruby の名前をキーにする表（`variables.uses`・`locals.uses`・`proced
 
 「値として呼ばれる」は、変換が値として変換する所で決める。
 ノードごとに「文として見る」「値として見る」を子に配り、値として見た `CallNode` を数える
-（引数・レシーバー・条件・`x = ...` の値・`return` の値が値、`do ... end` の中・`if` の中が文。ほかのノードは、すべての子を親と同じに見る）。
+（引数（`super(...)` の引数も）・レシーバー・条件・`x = ...` の値・`return` の値が値、`do ... end` の中・`if` の中が文。ほかのノードは、すべての子を親と同じに見る）。
 
 変換器は `targetCodeToBlocks` で `analyze` を 1 回呼び、表を `_context.analysis` に置いて読む（変換の前の下調べ `_collectVariableUses` / `_countProcedureCallsInNode` は消した）。
 消す前に、変換器と往復のテストに書かれた Ruby（約 3,500 個）で下調べの結果と表を比べ、すべて一致することを確かめた。

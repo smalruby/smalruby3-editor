@@ -236,6 +236,63 @@ const ReturnValueTemps = {
     },
 
     /**
+     * The call of the method that is being converted, in the blocks that run between a call and the block
+     * that reads its value. It runs the same statement again, which overwrites the value. A call that reads
+     * the value in its own argument has read it before it runs (issue #5239).
+     * @param {Array} blocks - The blocks put before the statement, then the statement.
+     * @param {number} callIndex - The index of the block that gives the value.
+     * @param {number} readIndex - The index of the block that reads it.
+     * @returns {?object} The procedures_call block, or null.
+     */
+    _selfCallBetween(blocks, callIndex, readIndex) {
+        const procedureName = this._context.currentProcedureName;
+        if (!procedureName) return null;
+        const isSelfCall = (b) => b.opcode === 'procedures_call' && this._procedureNameOfCall(b) === procedureName;
+        return this._blocksRunBy(blocks.slice(callIndex + 1, readIndex)).find(isSelfCall) || null;
+    },
+
+    /**
+     * The error of a method that calls itself between another call and the line that reads its value.
+     * @param {object} node - The node to show.
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _recursiveCallAfterSavedValueError(node) {
+        return new RubyToBlocksConverterError(
+            node,
+            this._translator(myBlocksMessages.recursiveCallAfterSavedValue, {
+                SOURCE: this._getSource(node),
+                NAME: this._context.currentProcedureName,
+            }),
+        );
+    },
+
+    /**
+     * Throw an error when a method calls itself between a call of a method of the program and the line that
+     * reads its value (`return g(n) + f(n - 1)` in `f`): the value is kept in a variable of the sprite
+     * (`@_return_g_`, or `@_return_g_1_`), which the same line sets again in the call (issue #5270).
+     * @param {Array} blocks - The blocks put before the statement, then the statement.
+     */
+    _checkReturnValuesNotOverwritten(blocks) {
+        if (!this._context.currentProcedureName) return;
+        const markerOf = (b) => (this._isBlock(b) ? this._returnCallMarkerOf(b) : null);
+        const readsValue = (b) => b.opcode === 'data_variable' && markerOf(b) !== null;
+        blocks.forEach((reader, readIndex) => {
+            this._valueBlocksIn(reader, readsValue).forEach((value) => {
+                const callIndex = _.findLastIndex(
+                    blocks.slice(0, readIndex),
+                    (b) => this._isBlock(b) && b.opcode === 'procedures_call' && markerOf(b) === markerOf(value),
+                );
+                const selfCall = callIndex < 0 ? null : this._selfCallBetween(blocks, callIndex, readIndex);
+                if (selfCall) {
+                    throw this._recursiveCallAfterSavedValueError(
+                        this._context.procedureCallNodes[selfCall.id] || this._context.currentNode,
+                    );
+                }
+            });
+        });
+    },
+
+    /**
      * Save the return values of a statement in instance variables where a reporter would give the value
      * of another call (see `ReturnValueTemps`).
      * @param {Array|object} result - What visiting one statement returned: the blocks put before it, then
@@ -245,6 +302,7 @@ const ReturnValueTemps = {
      */
     _saveReturnValuesUsedTwice(result, node) {
         if (!_.isArray(result) || result.length < 2) return result;
+        this._checkReturnValuesNotOverwritten(result);
         const sources = this._context.returnValueSources || {};
         const toSave = this._context.returnValuesToSave || new Set();
         const indexIn = (list, id) => list.findIndex((b) => this._isBlock(b) && b.id === id);
@@ -275,24 +333,9 @@ const ReturnValueTemps = {
         const firstSaved = Math.min(...saved.map(({ sourceId }) => indexIn(result, sourceId)));
         const afterSaved = this._blocksRunBy(result.slice(firstSaved + 1, -1));
         const callsAfterSaved = afterSaved.filter((b) => b.opcode === 'procedures_call');
-        const procedureName = this._context.currentProcedureName;
-        // A call that reads the value in its argument has read it before it runs (issue #5239).
-        const recursive =
-            procedureName &&
-            saved.some(({ sourceIndex, readIndex }) =>
-                this._blocksRunBy(result.slice(sourceIndex + 1, readIndex)).some(
-                    (b) => b.opcode === 'procedures_call' && this._procedureNameOfCall(b) === procedureName,
-                ),
-            );
-        if (recursive) {
+        if (saved.some(({ sourceIndex, readIndex }) => this._selfCallBetween(result, sourceIndex, readIndex))) {
             // The call of the method itself would run this statement again and overwrite the values.
-            throw new RubyToBlocksConverterError(
-                node || this._context.currentNode,
-                this._translator(myBlocksMessages.recursiveCallAfterSavedValue, {
-                    SOURCE: this._getSource(node || this._context.currentNode),
-                    NAME: procedureName,
-                }),
-            );
+            throw this._recursiveCallAfterSavedValueError(node || this._context.currentNode);
         }
         const exclusive = callsAfterSaved.length > 0;
 

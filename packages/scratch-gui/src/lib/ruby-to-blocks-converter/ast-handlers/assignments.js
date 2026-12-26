@@ -223,7 +223,6 @@ const AssignmentHandlers = {
             const savedBeforeWriter = this._saveContext();
             // The value is visited again below, so the calls in it must be counted from the same index again.
             const savedMethodCallIndices = Object.assign({}, this._context.methodCallIndices);
-            const savedReturnValueInStatement = this._context.savedReturnValueInStatement;
             const block = this.callMethod(null, writeName, [this.visit(valueNode)], rubyBlockArgs, rubyBlock, node);
             if (block) {
                 return block;
@@ -231,7 +230,6 @@ const AssignmentHandlers = {
             // Not a writer method: drop what visiting the value made, as it is visited again below.
             this._restoreContext(savedBeforeWriter);
             this._context.methodCallIndices = savedMethodCallIndices;
-            this._context.savedReturnValueInStatement = savedReturnValueInStatement;
         }
         const variable = this._lookupOrCreateVariable(varName);
         // Whether this assignment made the variable: one made only to be set to a hash is left out

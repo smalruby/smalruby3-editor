@@ -846,7 +846,8 @@ const valueCallCounter = () => {
             }
             return;
         }
-        if (type === 'CallNode') {
+        // `super(foo(1), foo(2))` too: its arguments are values, as those of any other call (issue #5267).
+        if (type === 'CallNode' || type === 'SuperNode') {
             setRoleOfEach(argumentsOf(node), VALUE);
             if (node.block && node.block.body) setRole(node.block.body, STATEMENT);
             setRole(node.receiver, VALUE);
