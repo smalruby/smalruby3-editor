@@ -273,15 +273,17 @@ const TargetApplier = {
             const oldScripts = target.blocks._scripts.slice();
             const oldComments = target.comments;
 
+            // A script that glowed in the last frame is glowed off in the next one by its id:
+            // gone by then, scratch-blocks throws for it, and the runtime fails every frame
+            // (Issue #4550: the green flag while the Japanese program waits after a line).
+            // Quiet the glows of the scripts taken away, as deleting a block in Blockly does.
             const runtime = this.vm.runtime;
-            const canQuietGlow = Boolean(runtime) && typeof runtime.quietGlow === 'function';
+            if (runtime && typeof runtime.quietGlow === 'function') {
+                oldScripts.forEach((topBlockId) => runtime.quietGlow(topBlockId));
+            }
 
             try {
                 Object.keys(target.blocks._blocks).forEach((blockId) => {
-                    // As the `delete` event of the workspace does: the VM must forget the glow of a
-                    // running script, or it asks the workspace every frame to turn off the glow of a
-                    // block that is gone, and the new script does not glow (Issue #5179).
-                    if (canQuietGlow) runtime.quietGlow(blockId);
                     target.blocks.deleteBlock(blockId);
                 });
                 target.comments = {};
