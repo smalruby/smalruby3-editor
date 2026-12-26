@@ -1552,6 +1552,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
+    'gui.koshienMockPanel.statusHalted': 'エラーで停止',
     'gui.koshienMockPanel.tipCoordinate': '座標',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',

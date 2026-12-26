@@ -40,6 +40,7 @@
 //   Number   { value }            the digits as a decimal number (`017` is `17`)
 //   String   { raw }              the literal as written, with its quotes
 //   Boolean  { value }            真 / 偽
+//   Nil      {}                   不定 (Ruby's `nil`: a value not decided yet)
 //   Name     { name }
 //   Index    { target, index }
 //   ArrayLiteral { elements }
@@ -47,7 +48,7 @@
 //   Unary    { operator: '-' | '+' | 'not', operand, parens? }
 //            (`parens`: `readRuby` saw the operand of `not` in parentheses; `writeJa` keeps them)
 //   Binary   { operator, left, right }  operator: + - * / ÷ % == != < <= > >= and or .. ...
-//   RubyCode { text }             Ruby with no Japanese form (`$g`, `nil`), as written
+//   RubyCode { text }             Ruby with no Japanese form (`$g`, `:a`), as written
 //
 // A sign binds tighter than `÷`: `-a ÷ 2` is Binary(÷, Unary(-, a), 2) and means
 // `(-a) ÷ 2` (`-7 ÷ 2` is `-4`), as `parse` reads it. `-(a ÷ 2)` is Unary(-, Binary(÷, a, 2)).
@@ -74,6 +75,7 @@ const EXPRESSION_TYPES = [
     'Number',
     'String',
     'Boolean',
+    'Nil',
     'Name',
     'Index',
     'ArrayLiteral',
@@ -83,4 +85,11 @@ const EXPRESSION_TYPES = [
     'RubyCode',
 ];
 
-export { EXPRESSION_TYPES, STATEMENT_TYPES };
+/**
+ * The word of Ruby's `nil`: a value not decided yet (a position of the koshien game not seen yet).
+ * Neither the examples of the exam nor DNCL have one; `不定` is the word the maintainers chose
+ * (issue #3141).
+ */
+const NIL_WORD = '不定';
+
+export { EXPRESSION_TYPES, NIL_WORD, STATEMENT_TYPES };
