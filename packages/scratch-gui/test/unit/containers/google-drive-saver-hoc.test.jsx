@@ -12,6 +12,7 @@ import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file.js';
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed.js';
 import saveTargetReducer from '../../../src/reducers/save-target.js';
+import textbookLayoutReducer, { setMobileGui } from '../../../src/reducers/textbook-layout.js';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 // Mock google-drive-api module
@@ -664,6 +665,132 @@ describe('GoogleDriveSaverHOC', () => {
                 for (let i = 0; i < 10; i++) await Promise.resolve();
             });
             expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
+        });
+    });
+
+    // #3827: on the mobile screen the hidden MenuBar and the MobileDrawer both
+    // use this HOC. Only the one for the current screen may auto-save, or the
+    // same file is written twice.
+    describe('auto-save on the mobile screen (#3827)', () => {
+        const flush = async () => {
+            for (let i = 0; i < 10; i++) await Promise.resolve();
+        };
+
+        let realStore;
+        let menuBar;
+        let drawer;
+
+        const passAutoSaveTime = async () => {
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+                await flush();
+            });
+        };
+
+        const edit = () => {
+            act(() => {
+                realStore.dispatch(setProjectChanged());
+            });
+        };
+
+        const renderBoth = ({ mobileGui }) => {
+            const fakeVm = { saveProjectSb3: jest.fn().mockResolvedValue(new ArrayBuffer(8)) };
+            realStore = createStore(
+                combineReducers({
+                    scratchGui: combineReducers({
+                        projectState: (s = { loadingState: 'SHOWING_WITH_ID' }) => s,
+                        projectChanged: projectChangedReducer,
+                        projectTitle: (s = 'original') => s,
+                        vm: (s = fakeVm) => s,
+                        googleDriveFile: googleDriveFileReducer,
+                        textbookLayout: textbookLayoutReducer,
+                    }),
+                    locales: (s = { locale: 'en' }) => s,
+                }),
+                {
+                    scratchGui: {
+                        googleDriveFile: {
+                            fileId: 'original-id',
+                            fileName: 'original.sb3',
+                            folderId: null,
+                            isGoogleDriveFile: true,
+                        },
+                    },
+                },
+            );
+            realStore.dispatch(setMobileGui(mobileGui));
+            const targetCodeToBlocks = jest.fn().mockResolvedValue({
+                result: true,
+                apply: jest.fn().mockResolvedValue(),
+            });
+            const MenuBar = GoogleDriveSaverHOC((p) => {
+                menuBar = p;
+                return <div />;
+            });
+            const Drawer = GoogleDriveSaverHOC(
+                (p) => {
+                    drawer = p;
+                    return <div />;
+                },
+                { forMobileGui: true },
+            );
+            renderWithIntl(
+                <>
+                    <MenuBar store={realStore} targetCodeToBlocks={targetCodeToBlocks} />
+                    <Drawer store={realStore} targetCodeToBlocks={targetCodeToBlocks} />
+                </>,
+            );
+        };
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            googleDriveAPI.updateFile.mockResolvedValue({});
+        });
+
+        test('writes the file once, from the drawer, when the mobile screen is shown', async () => {
+            renderBoth({ mobileGui: true });
+            edit();
+
+            await passAutoSaveTime();
+
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
+            expect(drawer.googleDriveSaveDirectStatus).toBe('saved');
+            expect(menuBar.googleDriveSaveDirectStatus).toBe('idle');
+        });
+
+        test('writes the file once, from the menu bar, when the desktop screen is shown', async () => {
+            renderBoth({ mobileGui: false });
+            edit();
+
+            await passAutoSaveTime();
+
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
+            expect(menuBar.googleDriveSaveDirectStatus).toBe('saved');
+            expect(drawer.googleDriveSaveDirectStatus).toBe('idle');
+        });
+
+        test('does not overwrite the original while the drawer saves a copy', async () => {
+            renderBoth({ mobileGui: true });
+            let finishUpload;
+            googleDriveAPI.uploadFile.mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finishUpload = resolve;
+                }),
+            );
+            edit();
+
+            let saving;
+            await act(async () => {
+                saving = drawer.onSaveToGoogleDrive('copy.sb3', null);
+                await flush();
+            });
+            await passAutoSaveTime();
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
+
+            await act(async () => {
+                finishUpload({ id: 'copy-id' });
+                await saving;
+            });
         });
     });
 });
