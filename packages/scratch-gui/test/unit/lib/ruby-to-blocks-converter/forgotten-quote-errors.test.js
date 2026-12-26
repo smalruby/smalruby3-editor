@@ -76,6 +76,8 @@ describe('RubyToBlocksConverter/forgotten quotes', () => {
         ['a string after one of two lines', '@a = "a\nb"\nsay("c)\nsay("d")', 2],
         ['a string after a heredoc', '@a = <<~TEXT\n  "a\nTEXT\nsay("c)\nsay("d")', 3],
         ['a string after a quote in a comment', "# don't \"\nsay(\"c)\nsay('d')", 1],
+        ['a string after a quote in a `=begin` comment', '=begin\n"\n=end\nsay("a)\nsay("b")', 3],
+        ['a string after one of two lines that ends with a `?`', '@a = "a\nb?"\nsay("c)\nmove(1)', 2],
         ['a string after escaped and nested quotes', 'say("\\"")\nsay(\'"\')\nsay("#{"a"}")\nsay("c)\nsay("d")', 3],
     ])('%s: only the line of the forgotten quote is said', async (_name, code, row) => {
         const errors = await errorsOf(code);
@@ -142,6 +144,10 @@ describe('RubyToBlocksConverter/forgotten quotes', () => {
             ['a quote in the other quotes', "say('\"')\nmove(1"],
             ['a string in an interpolation', 'say("#{"a"}")\nmove(1'],
             ['an interpolation that is not closed', 'say("#{@x")\nmove(1)'],
+            ['an interpolation that is not closed, above a string', 'say("点は #{@x")\nsay("b")'],
+            ['an interpolation that is not closed, after a `+`', 'say("a + b #{@x")\nsay("b")\nsay("c")'],
+            ['a string of two lines that ends with a `?`', 'say("Hello,\nhow are you?" 2)\nsay("d")'],
+            ['a string of two lines that ends with a `!`', 'say("Hello,\nworld!", 2\nsay("d")'],
             ['a forgotten `end`', 'when_flag_clicked do\n  @a = "a\nb"\n  if @x > 1\n    move(1)\nend'],
         ])('%s', async (_name, code) => {
             const errors = await errorsOf(code);

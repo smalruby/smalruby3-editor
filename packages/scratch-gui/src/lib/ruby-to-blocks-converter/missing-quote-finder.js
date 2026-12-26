@@ -14,7 +14,10 @@ import { isMissingEndError } from './prism-error-translator';
 const HEREDOC = /^<<[~-]?(["'`]?)([A-Za-z_]\w*)\1/;
 // A forgotten quote goes at the end of the line or before one of these.
 const AFTER_STRING = /[\s)\]},.;+*=]/;
-// Parsing again is quick, but the code is parsed at every change: give up on a strange code.
+// A `#{` out of the quotes is read as a comment.
+const INTERPOLATION_AS_COMMENT = /^[^"'\n]*#\{/;
+const BLOCK_COMMENT = /^=begin\b[^]*?\n=end[^\n]*/my;
+// Parsing again is quick, but the user waits for it (to go to the blocks, to run): give up on a strange code.
 const MAX_PARSES = 300;
 
 const lineOf = (code, index) => code.slice(0, index).split('\n').length;
@@ -61,6 +64,13 @@ const multilineStringsOf = (code) => {
     while (i < code.length) {
         const ch = code[i];
         const top = stack[stack.length - 1];
+        if (stack.length === 0 && ch === '=') {
+            BLOCK_COMMENT.lastIndex = i;
+            if (BLOCK_COMMENT.test(code)) {
+                i = BLOCK_COMMENT.lastIndex;
+                continue;
+            }
+        }
         if (ch === '\n') {
             addOpenStrings();
             i++;
@@ -115,7 +125,7 @@ const multilineStringsOf = (code) => {
 const isClosingQuote = (code, index) => {
     const before = code.slice(lineStartOf(code, index), index);
     if (/["']/.test(before)) return false;
-    if (/[^\s([{,=+:!?<>|&]$/.test(before)) return true;
+    if (/[^\s([{,=+:<>|&]$/.test(before)) return true;
     return !/[^\s]$/.test(before) && /^(?:[\s)\],]|$)/.test(code.slice(index + 1, index + 2));
 };
 
@@ -170,6 +180,8 @@ const closeString = (code, edits, { index: opening, quote }, errorsWith) => {
     for (const paren of ['', ')']) {
         for (let index = first; index <= lineEnd; index++) {
             if (index < lineEnd && !AFTER_STRING.test(code[index])) continue;
+            // `say("a" #{@x")` is right only because its end is a comment: the `}` is what is forgotten.
+            if (INTERPOLATION_AS_COMMENT.test(code.slice(index, lineEnd))) continue;
             const tried = [...edits, { index, quote, paren }];
             const errors = errorsWith(tried);
             const reach = firstErrorLineOf(errors);
