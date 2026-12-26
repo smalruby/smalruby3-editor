@@ -1,5 +1,6 @@
 {
-  "about": "学びの見直し（learnings-review）のベンチマーク（#4488）。はじめての学びの PR（#4489）の 5 件と、作った場面の 1 件（L6・#5055）と、期待する見立て。learnings-review のプロンプトを変える PR では、AI がこの 6 件で 1 回流し、見立て（expected）が合うかを PR に書く。",
+  "about": "学びの見直し（learnings-review）のベンチマーク（#4488）。はじめての学びの PR（#4489）の 5 件と、作った場面の 1 件（L6・#5055）と、期待する見立て。learnings-review のプロンプトを変える PR では、AI がこの 6 件で 1 回流し、見立て（expected）が合うかを PR に書く。流す版は asOf（L1〜L5 はもう develop に入っているので、入る前の版の docs・.claude/rules・履歴で流す。いまの版では「すでにある」になる）。",
+  "asOf": { "L1": "06089bc97c^", "L2": "06089bc97c^", "L3": "06089bc97c^", "L4": "06089bc97c^", "L5": "06089bc97c^", "L6": "HEAD" },
   "entries": [
     {
       "id": "20261218-000000Z-persona-l1", "kind": "persona", "areas": ["general"],
