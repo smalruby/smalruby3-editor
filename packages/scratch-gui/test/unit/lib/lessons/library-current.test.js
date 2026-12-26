@@ -1,12 +1,6 @@
 // レッスン表を開き直したときの「いまやっている」チャレンジ（#3386）
 import { ANNOUNCEMENTS, validateAnnouncement } from '../../../../src/lib/lessons/announcements';
-import {
-    ASSIGNMENTS_URL,
-    defineCourse,
-    defineLesson,
-    KIRAKIRA_RUBY_URL,
-    LANGUAGES,
-} from '../../../../src/lib/lessons/courses';
+import { ASSIGNMENTS_URL, defineCourse, defineLesson, LANGUAGES } from '../../../../src/lib/lessons/courses';
 import { currentChallengeFocus } from '../../../../src/lib/lessons/lesson-progress';
 import { en, ja, jaHira } from '../../../../src/lib/lessons/lessons.locale';
 import { CURRENT_CARD_POSITION, currentCardScrollTop } from '../../../../src/lib/lessons/library-fold';
@@ -64,7 +58,7 @@ describe('currentCardScrollTop (#3386)', () => {
 describe('ANNOUNCEMENTS (#3386)', () => {
     test('starts with the book and the standard worksheets', () => {
         const byId = Object.fromEntries(ANNOUNCEMENTS.map((a) => [a.id, a]));
-        expect(byId['kirakira-ruby'].url).toBe(KIRAKIRA_RUBY_URL);
+        expect(byId['kirakira-ruby'].url).toBe('https://smalruby.app/guide/kirakira-ruby/');
         expect(byId['standard-assignments'].url).toBe(ASSIGNMENTS_URL);
     });
 

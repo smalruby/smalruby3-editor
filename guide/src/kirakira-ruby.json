@@ -1,0 +1,15 @@
+{
+    "tag": "作者の本",
+    "authors": "著: 高尾宏治・藤村健吾／監修: まつもとゆきひろ",
+    "publication": "日経 BP・2020 年・B5・180 ページ",
+    "publisherUrl": "https://bookplus.nikkei.com/atcl/catalog/20/P60510/",
+    "cover": { "file": "cover.jpg", "alt": "本の表紙", "width": 720, "height": 1026 },
+    "chapters": [
+        { "chapter": 1, "note": "学んだことのまとめが読めるよ", "courses": ["kyou-kara-programmer", "kyou-kara-programmer-ruby"] },
+        { "chapter": 2, "note": "電子オルガンを作れるよ", "courses": ["rizumu-wo-tsukurou", "rizumu-wo-tsukurou-ruby"] },
+        { "chapter": 3, "note": "なぞなぞゲームを作れるよ", "courses": ["chihou-quiz-wo-tsukurou", "chihou-quiz-wo-tsukurou-ruby"] },
+        { "chapter": 4, "note": "シューティングゲームを作れるよ", "courses": ["catch-game-wo-tsukurou", "catch-game-wo-tsukurou-ruby"] },
+        { "chapter": 5, "note": "きれいな模様をかけるよ", "courses": ["seitakakkei-wo-kakou", "seitakakkei-wo-kakou-ruby"] },
+        { "chapter": 6, "note": "「だるまさんが転んだ」を作れるよ", "courses": ["manpokei-wo-tsukurou"] }
+    ]
+}

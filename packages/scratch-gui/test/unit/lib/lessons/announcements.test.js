@@ -56,9 +56,14 @@ describe('the announcements in the data (#5150)', () => {
         expect(ANNOUNCEMENTS.length).toBeLessThanOrEqual(MAX_ANNOUNCEMENTS);
     });
 
-    test('the book and the worksheets open another site, with their labels', () => {
+    test('the book opens its page with the cover, the worksheets open another site (#5151)', () => {
         const byId = Object.fromEntries(ANNOUNCEMENTS.map((a) => [a.id, a]));
-        expect(byId['kirakira-ruby']).toMatchObject({ label: 'author-book', opens: 'site' });
+        expect(byId['kirakira-ruby']).toMatchObject({
+            label: 'author-book',
+            opens: 'page',
+            url: 'https://smalruby.app/guide/kirakira-ruby/',
+        });
+        expect(byId['kirakira-ruby'].image).toEqual(expect.any(String));
         expect(byId['standard-assignments']).toMatchObject({ label: 'material', opens: 'site' });
     });
 });
@@ -106,6 +111,15 @@ describe('validateAnnouncement (#5150)', () => {
         expect(validateAnnouncement(site())).toEqual([]);
         expect(validateAnnouncement(site({ opens: ANNOUNCEMENT_OPENS.PAGE }))).toEqual([]);
         expect(validateAnnouncement(letter())).toEqual([]);
+    });
+
+    test('an image is an imported file (a path on this site) or an https URL (#5151)', () => {
+        ['static/assets/cover.jpg', '/static/assets/cover.jpg', 'https://example.com/a.png'].forEach((image) =>
+            expect({ image, errors: validateAnnouncement(site({ image })) }).toEqual({ image, errors: [] }),
+        );
+        ['', 'http://example.com/a.png', '//example.com/a.png', 'javascript:alert(1)'].forEach((image) =>
+            expect({ image, errors: validateAnnouncement(site({ image })) }).toEqual({ image, errors: ['image'] }),
+        );
     });
 
     test('a link needs a URL, and a message needs the text, the name and the date', () => {
