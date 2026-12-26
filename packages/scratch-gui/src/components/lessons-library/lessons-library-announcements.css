@@ -137,6 +137,11 @@ $announcement-tag-ink: #4a5066;
     text-decoration: underline;
 }
 
+/* だれのものか（紹介するものの会社） */
+.from {
+    font-size: 0.75rem;
+}
+
 /* 押すと何が開くか。薄い青の地に 4.5:1 以上になる濃さにする */
 .opens {
     color: $color-text;

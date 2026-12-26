@@ -764,7 +764,7 @@ describe('LessonsLibrary: the review section', () => {
             const materials = materialsIn(getByTestId, 'chat-wo-tsukurou');
             expect(materials).toBeVisible();
             fireEvent.click(materials.querySelector('[data-testid="lesson-materials-link"]'));
-            expect(onOpenMaterial).toHaveBeenCalledWith('chat-wo-tsukurou', 'worksheet-d2-chat');
+            expect(onOpenMaterial).toHaveBeenCalledWith('chat-wo-tsukurou', 'kairyudo-twoway-web');
         });
 
         test('a course without materials has no carousel', () => {
@@ -870,6 +870,7 @@ describe('LessonsLibrary: the announcements at the bottom (#3386)', () => {
         expect(cards.map((c) => c.getAttribute('data-announcement-id'))).toEqual([
             'kirakira-ruby',
             'standard-assignments',
+            'kairyudo-twoway-web',
             'takao',
         ]);
         const link = cards[0].querySelector('a');
