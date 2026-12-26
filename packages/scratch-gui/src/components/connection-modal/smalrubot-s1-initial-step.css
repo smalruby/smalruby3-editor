@@ -1,3 +1,5 @@
+@import '../../css/smalruby-tokens.css';
+
 .activityArea {
     display: flex;
     flex-direction: column;
@@ -108,14 +110,19 @@
     padding: 0;
     border: none;
     background: none;
-    color: hsla(215, 70%, 45%, 1);
+    color: $color-action;
     font-size: 0.75rem;
     text-decoration: underline;
     cursor: pointer;
 }
 
 .teacherLink:hover {
-    color: hsla(215, 100%, 35%, 1);
+    color: $color-action-dark;
+}
+
+.teacherLink:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 .teacherNote {

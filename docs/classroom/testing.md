@@ -374,7 +374,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-summary-{course\|challenges\|completion\|submit}` | span | 要約の各値。保存した値から変えたものは `data-changed="true"`（オレンジ色） |
 | `classroom-lesson-unsaved` | span | 「保存していません」（レッスンの設定を変えたときだけ） |
 | `classroom-lesson-unknown-course` | p | このスモウルビーに無いコースの警告（みんなの課題のコピーなど） |
-| `classroom-lesson-missing-challenges` | p | 保存したチャレンジのうち、このスモウルビーのコースに無いものの警告（数えない・保存すると外れる） |
+| `classroom-lesson-missing-challenges` | p | 保存したチャレンジのうち、このスモウルビーのコースに無いものの警告（数えない・保存すると外れる。全部無く、選び直していないときは、選び直しが要ると言う） |
 | `classroom-lesson-panel` | div | 開いたレッスン欄（ページの列の上に重ねる・開いたときだけある。高さは中身に合わせる） |
 | `classroom-lesson-close` | button | 開いたレッスン欄の右上の ✕（`aria-label`「閉じる」。閉じたら開閉ボタンにフォーカスを戻す） |
 | `classroom-lesson-description-question` | div | 「ページの説明をレッスンの説明で上書きしますか？」（レッスン欄を閉じたとき、変えたレッスンの説明文と 1 ページめが違うときだけ） |
@@ -411,6 +411,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-start-others-toggle` | button | 小さなリンク「ほかの始め方」（`aria-expanded`）。ほかに始め方が無いときは描画しない |
 | `classroom-start-others` | div | 開いたときに同じ行に並ぶ残りの始め方 |
 | `classroom-start-other-{kind}` | button | 残りの始め方の小さなリンク（`kind` = `current` / `previous` / `starter` / `keep`） |
+| `classroom-replace-confirm` | div (`role="alertdialog"`) | 保存していない作品を置きかえる前の確認。始め方（参加完了・課題パネル）と「おかえりなさい」のボタンの並びの代わりに出る |
+| `classroom-replace-confirm-confirm` | button | 確認の［置きかえて開く］ |
+| `classroom-replace-confirm-cancel` | button | 確認の［やめる］（Esc も同じ。元の並びに戻る） |
 
 ### 課題パネル（生徒）
 
@@ -704,13 +707,14 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-reuse-copy-{classroomId}` | button | このクラスに複製 |
 | `classroom-tab-description` | button | 課題詳細の「説明」タブ（新しく作った課題の初回のみアクティブ。それ以外は `classroom-tab-members` が既定） |
 | `classroom-description-editor` | div | 説明タブの課題編集フォーム（埋め込み） |
+| `classroom-assignment-editor-hint` | p | フォームの最上段の案内 1 行（レッスン・スターターの有無で文言が変わる） |
 | `classroom-description-preview` | div | 右ペインの生徒視点プレビュー |
 | `classroom-description-preview-body` | div | プレビュー本文（テキスト+画像） |
 | `classroom-description-preview-text` | div | プレビューのページ本文（生徒の課題パネルと同じ書式） |
 | `classroom-description-preview-empty` | p | どのページも空のときの 1 行「ページを書くとここに出ます」（本文・ページ送り・「参加したとき」の代わり） |
 | `classroom-description-preview-prev` / `-next` | button | プレビューのページ送り |
-| `classroom-description-preview-start` | div | プレビュー下の「参加したとき: …」（スターターの有無で文言が変わる） |
-| `classroom-description-preview-lesson` | div | プレビュー下のゴールのカードの入れ物（レッスンを紐付けたときだけ） |
+| `classroom-description-preview-start` | div | プレビュー下の「参加したとき: …」（レッスン・スターターの有無で文言が変わる） |
+| `classroom-description-preview-lesson` | div | プレビュー下のゴールのカードの入れ物（レッスンを紐付けたときだけ。保存済みのチャレンジが全部コースから無くなった課題でも、選び直すまで出す） |
 | `classroom-description-preview-goal` | section | 生徒に出るのと同じゴールのカード（中は `-count` / `-lessons` / `-next`。保存前の設定で出す） |
 | `classroom-avatar-email` | span | アカウントメニュー内のユーザーメール（OIDC トークンに email がある場合のみ。旧 `classroom-teacher-email` は廃止） |
 | `classroom-board-create-cancel` / `classroom-board-reuse-cancel` | button | インラインフォームのキャンセル |

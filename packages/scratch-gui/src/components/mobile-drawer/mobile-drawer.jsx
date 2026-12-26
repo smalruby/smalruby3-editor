@@ -40,7 +40,7 @@ import { setRubyVersion } from '../../reducers/settings.js';
 import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
-import { textbookSettingsMessages } from '../menu-bar/textbook-settings-items.jsx';
+import { askResetDisplay, textbookSettingsMessages } from '../menu-bar/textbook-settings-items.jsx';
 import closeIcon from './icon--close.svg';
 import styles from './mobile-drawer.css';
 
@@ -477,13 +477,11 @@ const MobileDrawerComponent = ({
         onToggleHandyFeatures(!handyFeatures);
         onClose();
     }, [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onClose]);
-    const handleClickResetDisplay = useCallback(() => {
+    const handleClickResetDisplay = useCallback(async () => {
         if (handyFeaturesLocked) return;
         onClose();
-        // eslint-disable-next-line no-alert
-        if (!window.confirm(intl.formatMessage(textbookSettingsMessages.resetConfirm))) return;
-        onResetDisplay(supportedLocales);
-    }, [handyFeaturesLocked, intl, onClose, onResetDisplay, supportedLocales]);
+        if (await askResetDisplay()) onResetDisplay(supportedLocales);
+    }, [handyFeaturesLocked, onClose, onResetDisplay, supportedLocales]);
 
     if (typeof document === 'undefined') {
         return null;

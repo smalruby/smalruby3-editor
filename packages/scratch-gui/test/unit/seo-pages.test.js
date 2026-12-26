@@ -149,7 +149,7 @@ describe('pages for search (scripts/seo/pages.json)', () => {
     });
 
     test('the student entries of the units have a description too', () => {
-        ['chat', 'kyou-kara-programmer', 'sensor-control'].forEach((unit) => {
+        ['chat', 'kyou-kara-programmer', 'sensor-control', 'koshien'].forEach((unit) => {
             const html = read(`assignments/${unit}/index.html`);
             expect({ unit, description: metaContent(html, 'description') }).toEqual({
                 unit,

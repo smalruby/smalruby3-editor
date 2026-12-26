@@ -13,6 +13,7 @@ import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { isClassroomConfigured } from '../../lib/classroom-api';
+import { askConfirm } from '../../lib/confirm-dialog';
 import { detectLocale } from '../../lib/detect-locale.js';
 import { resetDisplay } from '../../lib/reset-display.js';
 import { openClassroomModal } from '../../reducers/classroom';
@@ -36,10 +37,15 @@ const messages = defineMessages({
     },
     resetConfirm: {
         defaultMessage:
-            'Put the look of the editor back to the first screen? Your work is kept. ' +
+            'Your work is kept. ' +
             'The language, colors, Ruby version, stage size and handy features go back to the start.',
-        description: 'Confirm before putting the look of the editor back to the first screen',
+        description: 'Body of the confirm dialog before putting the look of the editor back to the first screen',
         id: 'gui.textbookLayout.resetConfirm',
+    },
+    resetConfirmOk: {
+        defaultMessage: 'Put it back',
+        description: 'Button of the confirm dialog that puts the look of the editor back to the first screen',
+        id: 'gui.textbookLayout.resetConfirmOk',
     },
     handyFeaturesLocked: {
         defaultMessage: 'You cannot turn this off while the backpack has something in it.',
@@ -52,6 +58,17 @@ const messages = defineMessages({
         id: 'gui.textbookLayout.resetDisplayLocked',
     },
 });
+
+/**
+ * 「表示を最初に戻す」の前に、共通の確認のモーダルで聞く（スマホのドロワーも同じ）。
+ * @returns {Promise<boolean>} 戻すなら true。
+ */
+const askResetDisplay = () =>
+    askConfirm({
+        title: messages.resetDisplay,
+        body: messages.resetConfirm,
+        confirm: messages.resetConfirmOk,
+    });
 
 // The check sits in a box as wide as the icons of the other items, so the words line up.
 const CheckSlot = ({ checked }) => (
@@ -87,18 +104,17 @@ const TextbookSettingsItems = ({
         [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onRequestClose],
     );
     const handleReset = useCallback(
-        (e) => {
+        async (e) => {
             if (handyFeaturesLocked) {
                 // 便利な機能と同じく、押せないあいだはメニューを閉じない
                 if (e) e.stopPropagation();
                 return;
             }
             onRequestClose();
-            // eslint-disable-next-line no-alert
-            if (!window.confirm(intl.formatMessage(messages.resetConfirm))) return;
-            onResetDisplay();
+            // 待つあいだにバックパックに中身が入ったときは、resetDisplay が何もしない（lib/reset-display.js）
+            if (await askResetDisplay()) onResetDisplay();
         },
-        [handyFeaturesLocked, intl, onRequestClose, onResetDisplay],
+        [handyFeaturesLocked, onRequestClose, onResetDisplay],
     );
 
     // 押せないあいだは、メニューのほかの押せない項目（menu-bar.jsx の <MenuItem className={styles.disabled}>）と
@@ -207,4 +223,4 @@ const TextbookJoinItem = connect(
 )(TextbookJoinItemComponent);
 
 export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(TextbookSettingsItems);
-export { messages as textbookSettingsMessages, TextbookJoinItem };
+export { askResetDisplay, messages as textbookSettingsMessages, TextbookJoinItem };

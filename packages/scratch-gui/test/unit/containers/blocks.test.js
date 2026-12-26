@@ -1,4 +1,5 @@
 import {Blocks} from '../../../src/containers/blocks.jsx';
+import {installDnclVariableMenu, setDnclVariableMenuNarrowed} from '../../../src/lib/dncl/dncl-variable-menu';
 
 describe('Blocks container onWorkspaceUpdate', () => {
     let instance;
@@ -117,3 +118,37 @@ describe('Blocks container getVariablesCategory (#2641)', () => {
     });
 });
 // === Smalruby: End of DNCL stage variables in the palette ===
+
+// === Smalruby: Start of DNCL variable menu ===
+describe('Blocks container and the menus of the variables (#3540)', () => {
+    class FieldVariable {
+        getOptions () {
+            return [['stage', 'stage-id'], ['sprite', 'sprite-id']];
+        }
+        getValue () {
+            return 'sprite-id';
+        }
+        getSourceBlock () {
+            const getVariableById = id => ({getType: () => '', isLocal: id === 'sprite-id'});
+            return {workspace: {getVariableMap: () => ({getVariableById})}};
+        }
+    }
+    const menuAfterUpdate = ({dnclMode, studuinoMode}) => {
+        const props = {dnclMode, studuinoMode, isVisible: true};
+        Blocks.prototype.componentDidUpdate.call({props}, props);
+        return new FieldVariable().getOptions(false).map(option => option[0]);
+    };
+
+    beforeAll(() => installDnclVariableMenu({Blocks: {}, FieldVariable}, {editingTarget: {isStage: false}}));
+    afterAll(() => setDnclVariableMenuNarrowed(false));
+
+    test('the Japanese mode leaves the stage variables out', () => {
+        expect(menuAfterUpdate({dnclMode: true, studuinoMode: false})).toEqual(['sprite']);
+    });
+
+    test('the Studuino mode and the other modes keep the upstream menu', () => {
+        expect(menuAfterUpdate({dnclMode: true, studuinoMode: true})).toEqual(['stage', 'sprite']);
+        expect(menuAfterUpdate({dnclMode: false, studuinoMode: false})).toEqual(['stage', 'sprite']);
+    });
+});
+// === Smalruby: End of DNCL variable menu ===

@@ -104,6 +104,7 @@ describe('LessonsLibrary', () => {
             'seitakakkei-wo-kakou',
             'chihou-quiz-wo-tsukurou',
             'catch-game-wo-tsukurou',
+            'koshien-ni-chousen',
             'chat-wo-tsukurou',
             'kotoba-yosou-ai',
             'manpokei-wo-tsukurou',
@@ -764,7 +765,7 @@ describe('LessonsLibrary: the review section', () => {
             const materials = materialsIn(getByTestId, 'chat-wo-tsukurou');
             expect(materials).toBeVisible();
             fireEvent.click(materials.querySelector('[data-testid="lesson-materials-link"]'));
-            expect(onOpenMaterial).toHaveBeenCalledWith('chat-wo-tsukurou', 'kairyudo-twoway-web');
+            expect(onOpenMaterial).toHaveBeenCalledWith('chat-wo-tsukurou', 'worksheet-d2-chat');
         });
 
         test('a course without materials has no carousel', () => {

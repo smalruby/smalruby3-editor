@@ -203,6 +203,19 @@ describe('LessonCompletedToast', () => {
         expect(getByTestId('lesson-completed-toast-next')).toHaveTextContent('Go to the lessons');
     });
 
+    test('a lesson of 1 challenge does not say "all 1 challenges" (#4279)', () => {
+        const props = { action: 'otherLessons', challenges: [{ id: 'a', completed: true }], challengeId: 'a' };
+        const { getByTestId } = renderToast(props);
+        expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent(
+            'You finished the challenge of "Let\'s Move".',
+        );
+        expect(getByTestId('lesson-completed-toast-detail')).not.toHaveTextContent('all 1 challenges');
+        const ja1 = renderToast(props, { locale: 'ja', messages: ja });
+        expect(ja1.getAllByTestId('lesson-completed-toast-detail')[1]).toHaveTextContent(
+            '「うごかしてみよう」の 1 こ、全部できました',
+        );
+    });
+
     test('omits the next button without onNextChallenge but keeps "Keep looking"', () => {
         const { getByTestId, queryByTestId } = renderToast({ onNextChallenge: undefined });
         expect(queryByTestId('lesson-completed-toast-next')).not.toBeInTheDocument();
@@ -395,6 +408,125 @@ describe('LessonCompletedToast: the readiness check result', () => {
         expect(buttons[0]).toHaveTextContent('Programmer from Today 3-1');
         fireEvent.click(buttons[0]);
         expect(onOpenRecommended).toHaveBeenCalledWith('blocks-l1-count');
+    });
+
+    // じゅんびチェックのレッスン（レッスン 0 の 1 こ）を終えた「できた！」（#4006）
+    const readinessDone = (readiness, props = {}) =>
+        renderToast({
+            action: 'otherLessons',
+            challengeId: 'r',
+            challenges: [{ id: 'r', completed: true }],
+            lessonNumber: 0,
+            readiness,
+            onOpenRecommended: jest.fn(),
+            ...props,
+        });
+
+    test.each([
+        [0, 4],
+        [1, 4],
+        [3, 4],
+    ])('%i of %i right: no "complete!" and no trophy, the score is the main', (correctCount, total) => {
+        const { getByTestId, queryByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        const toast = getByTestId('lesson-completed-toast');
+        expect(toast).toHaveAttribute('data-readiness-missed', 'true');
+        expect(toast).toHaveAttribute('data-lesson-done', 'false');
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Readiness check done');
+        expect(toast).not.toHaveTextContent('🏆');
+        expect(toast).not.toHaveTextContent('complete!');
+        expect(queryByTestId('lesson-completed-toast-detail')).not.toBeInTheDocument();
+        expect(queryByTestId('lesson-completed-toast-remaining')).not.toBeInTheDocument();
+        expect(getByTestId('lesson-readiness-result-score')).toHaveTextContent(`${correctCount} of ${total} right`);
+    });
+
+    // 説明の行の無い丸が 1 つだけ残ると「できた」の印に見えるので、まちがえたときは丸の行を出さない（#4280）
+    test.each([
+        [0, 4],
+        [1, 4],
+        [3, 4],
+    ])('%i of %i right: no progress dots under the title', (correctCount, total) => {
+        const { getByTestId, queryByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        expect(queryByTestId('lesson-completed-toast-dots')).not.toBeInTheDocument();
+        expect(queryByTestId('lesson-completed-toast-dot')).not.toBeInTheDocument();
+        // 丸の行ごと出さない（中の無い行で題の下に余白だけが残らない）
+        expect(getByTestId('lesson-completed-toast-title').nextElementSibling).not.toBeEmptyDOMElement();
+    });
+
+    // 1300×600 でまちがいが多いと帯が画面の下まで伸びる。ボタンの行を帯の下に固定し、中身だけをスクロールする（#4278）
+    test.each([
+        [0, 4],
+        [1, 4],
+    ])('%i of %i right: the buttons are pinned to the bottom of the toast', (correctCount, total) => {
+        const { getByTestId } = readinessDone({ allCorrect: false, correctCount, total, recommended });
+        const actions = getByTestId('lesson-completed-toast-actions');
+        expect(actions).toHaveAttribute('data-pinned', 'true');
+        expect(actions).toContainElement(getByTestId('lesson-completed-toast-next'));
+        expect(actions).toContainElement(getByTestId('lesson-completed-toast-close'));
+    });
+
+    test('a toast without a quiz or a readiness check does not pin the buttons', () => {
+        const { getByTestId } = renderToast({ action: 'next' });
+        expect(getByTestId('lesson-completed-toast-actions')).toHaveAttribute('data-pinned', 'false');
+    });
+
+    test('the pinned buttons stay at the bottom of the scrolling toast (CSS)', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\.with-quiz \.actions\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/position:\s*sticky/);
+        expect(rule[1]).toMatch(/bottom:/);
+        expect(rule[1]).toMatch(/background-color:/);
+    });
+
+    // Tab のフォーカスが、固定したボタンの行の後ろに隠れない（#4730）。jsdom はスクロールを測れないので CSS を確かめる
+    test('the scrolling toast keeps the height of the pinned buttons free for the focus (CSS)', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\n\.with-quiz\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        const padding = rule[1].match(/scroll-padding-bottom:\s*calc\(([^;]*)\);/);
+        expect(padding).not.toBeNull();
+        // 行の高さ = 行の上の余白 + ボタンの高さ + 帯の下の padding。行と同じ変数から作る
+        const actions = css.match(/\.with-quiz \.actions\s*\{([^}]*)\}/)[1];
+        const buttons = css.match(/\n\.next,\s*\.close\s*\{([^}]*)\}/)[1];
+        expect(actions).toMatch(/padding:\s*var\(--toast-actions-gap\) 0 var\(--toast-padding-bottom\)/);
+        expect(buttons).toMatch(/min-height:\s*var\(--toast-button-height\)/);
+        expect(padding[1]).toContain('var(--toast-actions-gap)');
+        expect(padding[1]).toContain('var(--toast-button-height)');
+        expect(padding[1]).toContain('var(--toast-padding-bottom)');
+    });
+
+    test('all right keeps "Lesson 0 complete!" with the trophy', () => {
+        const { getByTestId } = readinessDone({ allCorrect: true, correctCount: 4, total: 4, recommended: [] });
+        const toast = getByTestId('lesson-completed-toast');
+        expect(toast).toHaveAttribute('data-readiness-missed', 'false');
+        expect(toast).toHaveAttribute('data-lesson-done', 'true');
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 0 complete!');
+        expect(toast).toHaveTextContent('🏆');
+        expect(getByTestId('lesson-completed-toast-detail')).toBeInTheDocument();
+        const dots = getByTestId('lesson-completed-toast-dots').children;
+        expect(dots).toHaveLength(1);
+        expect(dots[0]).toHaveAttribute('data-completed', 'true');
+    });
+
+    test('a cleared assignment still wins over a missed readiness check', () => {
+        const { getByTestId } = readinessDone(
+            { allCorrect: false, correctCount: 1, total: 4, recommended },
+            { assignmentCleared: true },
+        );
+        expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-readiness-missed', 'false');
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Assignment cleared!');
+    });
+
+    test('the "readiness check done" title is in ja, ja-Hira and en', () => {
+        expect(ja['gui.lessons.readiness.doneTitle']).toBe('じゅんびチェック おわり');
+        expect(jaHira['gui.lessons.readiness.doneTitle']).toBe('じゅんびチェック おわり');
+        expect(en['gui.lessons.readiness.doneTitle']).toBe('Readiness check done');
     });
 
     test('no readiness, no result', () => {
