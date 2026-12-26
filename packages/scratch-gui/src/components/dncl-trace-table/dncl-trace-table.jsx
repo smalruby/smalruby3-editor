@@ -9,6 +9,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import { columnHead } from '../../lib/dncl/dncl-trace-table';
 import styles from './dncl-trace-table.css';
 
 const messages = defineMessages({
@@ -100,7 +101,7 @@ const DnclTraceTable = ({ trace, pickedRow, onPickLine, embedded }) => {
             return intl.formatMessage(table.mode === 'line' ? messages.line : messages.iteration);
         }
         if (column.kind === 'output') return intl.formatMessage(messages.output);
-        return column.name;
+        return columnHead(column);
     };
     const labelOf = (row) => {
         if (row.label.kind === 'start') return intl.formatMessage(messages.start);

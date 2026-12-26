@@ -10,6 +10,7 @@ import {
     predictionShape,
     traceTableInPredictionOrder,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
+import { columnHead } from '../../../../src/lib/dncl/dncl-trace-table';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import { runJapanese, stopJapanese } from '../../helpers/run-japanese';
 
@@ -358,6 +359,63 @@ describe('the trace table of the run has its columns in the order of the table t
             const shape = predictionShape(ja.split('\n'));
             expect(namesOf(shape)).toEqual(names);
             expect(namesOf(traceTableInPredictionOrder(table, shape))).toEqual(names);
+        },
+        20000,
+    );
+});
+
+describe('the same condition on two lines of a loop', () => {
+    const conditionsOf = ({ columns }) => columns.filter(({ kind }) => kind === 'condition');
+
+    test('has a column for each line in both tables, compared with the value of its line', async () => {
+        const ja = [
+            'x = 5',
+            'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+            '    もし x>5 ならば:',
+            '        表示する(x)',
+            '    そうでなくもし x > 5 ならば:',
+            '        表示する(0)',
+            '    x = x + 1',
+            '    もし x > 5 ならば:',
+            '        表示する(i)',
+        ].join('\n');
+        const { table } = await runJapanese(ja);
+        const shape = predictionShape(ja.split('\n'));
+        expect(conditionsOf(shape).map(columnHead)).toEqual(['x>5 (03)', 'x > 5 (05)', 'x > 5 (08)']);
+        const ran = conditionsOf(traceTableInPredictionOrder(table, shape));
+        expect(ran.map(({ line }) => line)).toEqual([3, 5, 8]);
+        const { cells } = comparePrediction(shape, initialPredictionRows(shape), table);
+        const actualOf = (row) => conditionsOf(shape).map(({ key }) => row[key].actual);
+        expect(cells.slice(1, 3).map(actualOf)).toEqual([
+            ['偽', '偽', '真'],
+            ['真', '', '真'],
+        ]);
+    }, 20000);
+
+    // The run writes `x>5` again as `x > 5` in the もし, and leaves the words of a comment and a text.
+    test.each([
+        ['a comment', '    # もし x>5 ならば'],
+        ['a comment at the end of a line', '    y = 1  # もし x>5 ならば'],
+        ['a comment on a loop', '    # もし x > 5 ならば 繰り返す'],
+        ['a text', '    表示する("もし x>5 ならば")'],
+    ])(
+        'the words of a condition in %s are not one of the lines',
+        async (_, line) => {
+            const ja = [
+                'x = 5',
+                'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+                line,
+                '    もし x>5 ならば:',
+                '        表示する(x)',
+                '    x = x + 1',
+            ].join('\n');
+            const { table } = await runJapanese(ja);
+            const shape = predictionShape(ja.split('\n'));
+            expect(conditionsOf(shape).map(columnHead)).toEqual(['x>5']);
+            expect(conditionsOf(traceTableInPredictionOrder(table, shape)).map(columnHead)).toEqual(['x > 5']);
+            const [{ key }] = conditionsOf(shape);
+            const { cells } = comparePrediction(shape, initialPredictionRows(shape), table);
+            expect(cells.slice(1, 3).map((row) => row[key].actual)).toEqual(['偽', '真']);
         },
         20000,
     );

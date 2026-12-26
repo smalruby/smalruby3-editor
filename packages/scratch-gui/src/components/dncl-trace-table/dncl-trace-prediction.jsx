@@ -18,7 +18,7 @@ import {
     rowOrderInRound,
     traceTableInPredictionOrder,
 } from '../../lib/dncl/dncl-trace-prediction';
-import { lineLabel } from '../../lib/dncl/dncl-trace-table';
+import { columnHead, lineLabel } from '../../lib/dncl/dncl-trace-table';
 import styles from './dncl-trace-table.css';
 import DnclTraceTable from './dncl-trace-table.jsx';
 
@@ -353,7 +353,7 @@ const DnclTracePrediction = ({
             );
         }
         if (column.kind === 'output') return intl.formatMessage({ id: 'gui.dnclTraceTable.output' });
-        return column.name;
+        return columnHead(column);
     };
     const labelOf = (row, index) => {
         if (row.label.kind === 'start') return intl.formatMessage({ id: 'gui.dnclTraceTable.start' });
@@ -380,7 +380,7 @@ const DnclTracePrediction = ({
         return intl.formatMessage(loop === null ? messages.rowIteration : messages.rowIterationOfLoop, values);
     };
     const nameOf = (column) =>
-        column.kind === 'output' ? intl.formatMessage({ id: 'gui.dnclTraceTable.output' }) : column.name;
+        column.kind === 'output' ? intl.formatMessage({ id: 'gui.dnclTraceTable.output' }) : columnHead(column);
 
     const handleStep = useCallback((e) => onPhase(e.currentTarget.getAttribute('data-step')), [onPhase]);
     const handleFill = useCallback((e) => setFill(e.currentTarget.value), []);
