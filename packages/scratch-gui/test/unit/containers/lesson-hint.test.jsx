@@ -98,6 +98,24 @@ test.each([
     expect(computeHintAsidePlacement.mock.calls.length > 0).toBe(asked);
 });
 
+// 図を読むページは、パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではない
+describe('a page to read the diagram points at the stage but is not a page to run (#4975)', () => {
+    test.each([
+        ['the first page of a challenge with a diagram', 'chat-l1-sequence', 0, false],
+        ['the first page of a read-and-build challenge', 'chat-l1-read-diagram', 0, false],
+        ['the page to try of a read-and-build challenge', 'chat-l1-read-diagram', 1, false],
+        ['the answer of a read-and-build challenge', 'chat-l1-read-diagram', 2, false],
+        ['a page to click the stage', CHALLENGE_ID, 5, true],
+    ])('%s', async (name, id, index, corner) => {
+        const current = findChallenge(id);
+        const step = current.challenge.steps[index];
+        expect(step.target).toBe('stage');
+        const { getByTestId } = renderContainer({ ...baseProps(), current, hint: hintFor(index, { step }) });
+        await flush();
+        expect(getByTestId('lesson-hint').getAttribute('data-side') === 'left-bottom').toBe(corner);
+    });
+});
+
 describe('the mark of a hint page that does not use the palette (#4896)', () => {
     test.each([
         ['with the mark', 0, true],

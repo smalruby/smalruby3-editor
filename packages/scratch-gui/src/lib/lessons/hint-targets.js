@@ -2,7 +2,7 @@
 // 場所の名前はチャレンジのデータ（courses.js）が使い、DOM の探し方と置き方は吹き出しの部品
 // （components/lesson-hint/）が使う。置き方は純粋関数にして unit テストで確かめる。
 
-/** 指す場所の名前。`keyboard` は場所の無いもの（画面の真ん中に出す）。 */
+/** 指す場所の名前。`keyboard` は場所の無いもの（画面の左下に出す。スマホでは真ん中）。 */
 export const HINT_TARGETS = Object.freeze({
     PALETTE: 'palette',
     CODE_AREA: 'code-area',
@@ -70,7 +70,8 @@ const STAGE_WRAPPER = '[class*="stage_stage-wrapper_"]';
 
 // 押す場所のグループ → 押した結果を見る場所と、吹き出しの置き場所（#4975）。押す場所と見る場所のどちらも隠れない所を、
 // グループごとに 1 つに決めておく（ページごとに空きを探すと、見る場所を隠す・ページで場所が変わる、が起きた）。
-// 表に無い場所は、指す場所のそばに置く（computeHintPlacement）。残りのグループは #5085 で足す
+// 表に無い場所と、図を読むページ（lesson-hint.jsx の reading）は、指す場所のそばに置く（computeHintPlacement）。
+// 残りのグループは #5085 で足す
 const HINT_GROUPS = [
     {
         // 動かして見る: 旗（と、となりの停止ボタン）・ステージ・キーボード・練習用のパネルを使い、ステージとパネルを見る

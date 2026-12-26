@@ -152,13 +152,14 @@ const sameRect = (a, b) =>
  * @param {?object} focus - 場所の中の指す 1 つのもの（見つからなければ target を指す）。
  * @param {boolean} noPalette - パレットを使わないページか（ステージをふさがないよう、パレットの上に出してよい）。
  * @param {boolean} aside - ステージの側に出すか（入らなければ、ふつうの置き方にする）。
+ * @param {boolean} reading - 図を読むページか（グループの置き場所を使わない）。
  * @param {?object} vm - VM（ステージのスプライトの位置を求める）。
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, lookRects: ?Array<object>, placement: ?object, remeasure: Function}} 測った結果。
  *   `lookRects` は押した結果を見る場所（グループの無い場所は null）。
  */
-const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps) => {
+const useHintPlacement = (target, focus, noPalette, aside, reading, vm, balloonRef, deps) => {
     const [state, setState] = useState({ targetRect: null, lookRects: null, placement: null });
     const measure = useCallback(() => {
         const el = balloonRef.current;
@@ -179,7 +180,7 @@ const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps)
         const viewport = viewportSize();
         const avoid = findHintAvoidRects(document, target, focusRect ? focus : null);
         // 置き場所をグループで決めてあれば、いつもそこに置く（ステージの側へ出す頼みより先。見るステージを隠さない）
-        const group = hintGroup(target, document);
+        const group = reading ? null : hintGroup(target, document);
         const lookRects = group ? findHintLookRects(group, document) : null;
         const cornerPlacement = group
             ? computeHintCornerPlacement({ corner: group.corner, balloon, viewport })
@@ -215,7 +216,7 @@ const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps)
                 ? prev
                 : { targetRect, lookRects, placement },
         );
-    }, [target, focus, noPalette, aside, vm, balloonRef]);
+    }, [target, focus, noPalette, aside, reading, vm, balloonRef]);
 
     useLayoutEffect(measure, [measure, ...deps]);
     useEffect(() => {
@@ -357,6 +358,7 @@ const LessonHint = ({
     noPalette = false,
     note = null,
     onPrev,
+    reading = false,
     ruby = null,
     scratchBlocks,
     spotlight = false,
@@ -373,14 +375,16 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, lookRects, placement } = useHintPlacement(target, focus, noPalette, aside, vm, balloonRef, [
-        index,
-        blocksXml,
-        renderedTick,
-        hasDiagram,
-        wrongPlaceTip,
-        ruby,
-    ]);
+    const { targetRect, lookRects, placement } = useHintPlacement(
+        target,
+        focus,
+        noPalette,
+        aside,
+        reading,
+        vm,
+        balloonRef,
+        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby],
+    );
     const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
         index,
         blocksXml,
@@ -708,6 +712,9 @@ LessonHint.propTypes = {
     onInsertCode: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onPrev: PropTypes.func.isRequired,
+    // 図を読むページか。パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではないので、
+    // グループの置き場所（左下 = パレットの上）を使わない（#4975）
+    reading: PropTypes.bool,
     // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース。「ことばを予想する AI」の「Ruby で読む」のページは、
     // そのページの `blocks`）
     ruby: PropTypes.string,
