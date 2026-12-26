@@ -12,7 +12,7 @@
 
 ## ユーザーストーリー
 
-- **小学生**として、家の iPad（portrait/landscape）でスモウルビーを開いて、PC と同じように作品を作りたい
+- **小学生**として、家の iPad（横向き）でスモウルビーを開いて、PC と同じように作品を作りたい
 - **スマホしか持っていない子**として、横向きにしたら最低限の作品制作ができてほしい（iPhone で完結したい）
 - **教師**として、教室の iPad と PC で同じ作品ファイルを行き来できるようにしたい
 - **縦持ちスマホで開いた子**として、「横向きにしてください」と画面に案内が出てほしい
@@ -35,6 +35,9 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-height: 500px)';
 | Desktop (1280×800) | desktop GUI (upstream 通常) |
 
 `useIsNarrowScreen` の matchMedia がリアルタイムに反応するため、ブラウザリサイズ・端末回転に追従する。
+
+iPad は**横で使う想定**にしている。縦でも使えるが、縦だけの見た目の崩れ（ボタンの端が切れる など）は直さない。
+対応するのは、縦では操作ができず作業が続けられないときだけ。
 
 ### MobileGui の主要画面
 
@@ -109,7 +112,7 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-height: 500px)';
 
 `gui.css` / `gui.jsx` / `menu-bar.css` / `playground/index.css` / `mobile-*` コンポーネント / `responsive-gui*` / `use-is-narrow-screen*` / `palette-toggle/` を変更した場合、または新しいモーダルやボタンを追加した場合は、**SP と iPad のリグレッション確認が必要**。
 
-詳細は `.claude/rules/scratch-gui/mobile-ui.md` の「6. 開発・レビュー時のチェックリスト」を参照。
+詳細は `.claude/rules/scratch-gui/mobile-ui.md` の「2. レビュー観点」を参照。
 
 ## 関連 Issue / PR
 

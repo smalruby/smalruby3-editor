@@ -43,6 +43,11 @@
     2. upstream（scratch.mit.edu）でも同じ症状が出るか。出るなら Smalruby だけの問題ではない。
 - headless の Playwright のスクリーンショットは、描画の合成で起きる劣化を写せない。実機の Safari で確かめる。
 
+## iPad は横で使う想定にする（縦の見た目の崩れは NG にしない）
+
+- iPad の縦（幅 744〜1023px の縦長の画面）の**見た目だけの崩れ**は、レビュー・リリース確認で NG（Must）にせず、観点にも直しの Issue にもしない。
+  縦では操作ができず作業が続けられないときだけ対応する。決まりの正は `.claude/rules/scratch-gui/mobile-ui.md` の「iPad は横で使う想定にする」。
+
 ## upstream への追従を軽く保つ
 
 - upstream の Scratch を定期的に取り込むので、upstream のファイルとぶつかりやすい直しは、あとの手間を大きくする。
