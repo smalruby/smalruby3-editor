@@ -24,9 +24,36 @@ const findBlockId = (args, util) => {
 };
 
 /**
+ * The Ruby markers in a comment. A comment of the student can be on the same block, so
+ * only the lines that start with `@ruby:` are read; markers on one line are joined with
+ * `,` or a space. `ruby-markers.js` of scratch-gui reads them the same way, except that it
+ * does not split a marker whose value is program text (`@ruby:symbol:...`): none is looked up here.
+ * @param {?object} comment - The comment.
+ * @returns {Array<string>} The markers.
+ */
+const markersOf = (comment) => {
+    if (!comment || typeof comment.text !== 'string') return [];
+    return comment.text
+        .split('\n')
+        .filter((line) => line.startsWith('@ruby:'))
+        .flatMap((line) => line.split(/(?:,|\s+)(?=@ruby:)/));
+};
+
+/**
+ * The comments for the blocks of a target. A clone shares the blocks of its sprite,
+ * but only the original keeps the comments.
+ * @param {object} target - The target.
+ * @returns {?object} The comments by id.
+ */
+const commentsOf = (target) => {
+    const clones = target.sprite && target.sprite.clones;
+    const original = Array.isArray(clones) && clones.find((clone) => clone.isOriginal);
+    return (original || target).comments;
+};
+
+/**
  * Whether the block running with `args` has a Ruby marker in its comment (such as
- * `@ruby:rand:n`, which the conversion puts on the block of `乱数(n)`). The marker is
- * one line of the comment: a comment of the student can be on the same block.
+ * `@ruby:rand:n`, which the conversion puts on the block of `乱数(n)`).
  * @param {object} args - The argument object passed to the primitive.
  * @param {object} util - The block utility.
  * @param {string} marker - The marker.
@@ -35,10 +62,11 @@ const findBlockId = (args, util) => {
 const blockHasMarker = (args, util, marker) => {
     const target = util && util.target;
     const blockId = findBlockId(args, util);
-    if (!target || !blockId || !target.blocks || !target.comments) return false;
+    if (!target || !blockId || !target.blocks) return false;
+    const comments = commentsOf(target);
     const block = target.blocks.getBlock(blockId);
-    const comment = block && block.comment ? target.comments[block.comment] : null;
-    return Boolean(comment && typeof comment.text === 'string' && comment.text.split('\n').includes(marker));
+    if (!comments || !block || !block.comment) return false;
+    return markersOf(comments[block.comment]).includes(marker);
 };
 
 module.exports = { blockHasMarker, findBlockId };

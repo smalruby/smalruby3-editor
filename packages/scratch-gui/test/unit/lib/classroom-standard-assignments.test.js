@@ -136,7 +136,10 @@ describe('initialStandardSchool', () => {
     });
 
     test('back to all when the remembered type is not in the catalog', () => {
-        expect(initialStandardSchool(INDEX, 'hs')).toBe('all');
+        // 高校の単元（koshien）が入ったので、高校の単元を除いた一覧で確かめる
+        const noHighSchool = { ...INDEX, units: INDEX.units.filter((u) => u.schoolType !== 'hs') };
+        expect(initialStandardSchool(noHighSchool, 'hs')).toBe('all');
+        expect(initialStandardSchool(INDEX, 'hs')).toBe('hs');
         expect(initialStandardSchool({ units: [{ name: 'x', schoolType: 'es' }] }, 'jhs')).toBe('all');
         expect(initialStandardSchool(INDEX, null)).toBe('all');
         expect(initialStandardSchool(null, 'jhs')).toBe('all');

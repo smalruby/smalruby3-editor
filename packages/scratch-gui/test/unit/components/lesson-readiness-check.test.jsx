@@ -216,6 +216,113 @@ describe('LessonReadinessCheck place', () => {
     });
 });
 
+// 答えたあとの「次の問いへ」を見えるようにする（#5049）。jsdom は大きさを測れないので、パネルとボタンの大きさを決めて渡す
+describe('LessonReadinessCheck keeps the next button in sight', () => {
+    const PANEL_TOP = 100;
+    // パネルの見える高さと中身の高さ、中身の上の端からの「次の問いへ」の場所
+    let layout;
+    let scrollTo;
+    let originals;
+
+    const element = (props) => (
+        <IntlProvider locale="en" messages={en}>
+            <LessonReadinessCheck
+                colorMode="default"
+                index={0}
+                mediaPath="./static/blocks-media/"
+                onChoose={jest.fn()}
+                onNext={jest.fn()}
+                questions={questions}
+                {...props}
+            />
+        </IntlProvider>
+    );
+
+    beforeEach(() => {
+        layout = { clientHeight: 400, scrollHeight: 520, nextTop: 430 };
+        const proto = window.HTMLElement.prototype;
+        originals = {
+            matchMedia: window.matchMedia,
+            rect: proto.getBoundingClientRect,
+            scrollTo: proto.scrollTo,
+        };
+        scrollTo = jest.fn(function ({ top }) {
+            this.scrollTop = top;
+        });
+        proto.scrollTo = scrollTo;
+        Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => layout.clientHeight });
+        Object.defineProperty(proto, 'scrollHeight', { configurable: true, get: () => layout.scrollHeight });
+        proto.getBoundingClientRect = function () {
+            const panel = this.closest('[data-testid="lesson-readiness-check"]');
+            const isNext = this.dataset.testid === 'lesson-readiness-check-next';
+            const top = isNext ? PANEL_TOP + layout.nextTop - panel.scrollTop : PANEL_TOP;
+            const height = isNext ? 36 : layout.clientHeight;
+            return { top, bottom: top + height, left: 0, right: 100, width: 100, height };
+        };
+    });
+
+    afterEach(() => {
+        const proto = window.HTMLElement.prototype;
+        // clientHeight / scrollHeight は Element.prototype のもの（ここで足した上書きだけを消す）
+        delete proto.clientHeight;
+        delete proto.scrollHeight;
+        proto.getBoundingClientRect = originals.rect;
+        if (originals.scrollTo) proto.scrollTo = originals.scrollTo;
+        else delete proto.scrollTo;
+        window.matchMedia = originals.matchMedia;
+    });
+
+    test('answering scrolls the panel to its end, where the next button and the explanation are', () => {
+        const { getByTestId, rerender } = render(element());
+        expect(scrollTo).not.toHaveBeenCalled();
+        rerender(element({ choice: 0 }));
+        expect(scrollTo).toHaveBeenCalledWith({ top: 120, behavior: 'smooth' });
+        expect(getByTestId('lesson-readiness-check').scrollTop).toBe(120);
+    });
+
+    test('does not scroll the next button out at the top when the explanation is long', () => {
+        layout = { clientHeight: 100, scrollHeight: 700, nextTop: 430 };
+        const { rerender } = render(element());
+        rerender(element({ choice: 0 }));
+        const { top } = scrollTo.mock.calls[0][0];
+        expect(top).toBeLessThanOrEqual(430);
+        expect(top + 100).toBeGreaterThanOrEqual(430 + 36);
+    });
+
+    test('scrolls without motion when the user asks for less motion', () => {
+        window.matchMedia = jest.fn(() => ({ matches: true }));
+        const { rerender } = render(element());
+        rerender(element({ choice: 0 }));
+        expect(scrollTo).toHaveBeenCalledWith({ top: 120, behavior: 'auto' });
+    });
+
+    test('scrolls again when the block picture is drawn after answering', () => {
+        // 絵は描けなくてよい（LessonHintBlocks は描けなければ警告だけを出す）
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        const scratchBlocks = {};
+        const { rerender } = render(element({ choice: 0, scratchBlocks }));
+        scrollTo.mockClear();
+        layout = { clientHeight: 400, scrollHeight: 700, nextTop: 610 };
+        rerender(element({ choice: 0, scratchBlocks, blocksXmls: ['<xml></xml>'] }));
+        expect(scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'smooth' });
+        warn.mockRestore();
+    });
+
+    test('does not scroll when everything fits', () => {
+        layout = { clientHeight: 520, scrollHeight: 520, nextTop: 430 };
+        const { rerender } = render(element());
+        rerender(element({ choice: 0 }));
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    test('going to the next question shows it from the top', () => {
+        const { getByTestId, rerender } = render(element({ choice: 0 }));
+        getByTestId('lesson-readiness-check').scrollTop = 120;
+        rerender(element({ index: 1 }));
+        expect(getByTestId('lesson-readiness-check').scrollTop).toBe(0);
+    });
+});
+
 describe('LessonReadinessOffer', () => {
     test('asks and calls yes / skip', () => {
         const onYes = jest.fn();
