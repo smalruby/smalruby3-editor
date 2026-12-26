@@ -1,6 +1,6 @@
 # ワークシートの直し方（計測・制御（sensor-control））
 
-**`worksheet.html` が原本**。PDF は HTML から作る（PDF・PNG は git に入れない）。
+**`worksheet.html` が原本**。PDF と PowerPoint（`.pptx`）は HTML から作る（PDF・PowerPoint・PNG は `out/` にでき、git に入れない。公開の置き場へは公開スクリプトが写す）。HTML を直したら、PDF と一緒に `.pptx` も作り直す。
 全体の決まり（公開してよいもの・版の上げ方）は [`../README.md`](../README.md)。
 
 ```

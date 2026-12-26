@@ -74,8 +74,9 @@ const saveAndOpen = async (dncl) => {
     setupRubyGenerator();
     RubyGenerator.currentTarget = spriteOf(opened);
     const ruby = RubyGenerator.targetToCode(spriteOf(opened), { version: '2' }).trim();
+    const back = rubyToDncl(ruby, spriteOf(opened)).dncl;
     opened.runtime.quit();
-    return rubyToDncl(ruby).dncl;
+    return back;
 };
 
 const INDEX_FROM_ONE = '# すべての配列の添字は 1 から始まる。';

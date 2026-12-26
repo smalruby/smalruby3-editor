@@ -4,8 +4,8 @@
 import {
     GOOGLE_AUTH_ERROR_KIND,
     GOOGLE_CONNECTIONS_URL,
-    alertGoogleAuthError,
     createGoogleAuthError,
+    googleAuthErrorAlertId,
     googleAuthErrorKind,
     googleAuthErrorMessage,
 } from '../../../src/lib/google-auth-error';
@@ -75,29 +75,21 @@ describe('googleAuthErrorMessage', () => {
     });
 });
 
-describe('alertGoogleAuthError', () => {
-    let alertSpy;
-
-    beforeEach(() => {
-        alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+describe('googleAuthErrorAlertId', () => {
+    test.each([
+        ['admin_policy_enforced', 'googleAuthAdminPolicy'],
+        ['popup_failed_to_open', 'googleAuthPopupBlocked'],
+        ['invalid_request', 'googleAuthOther'],
+    ])('%s shows the alert %s', (code, alertId) => {
+        expect(googleAuthErrorAlertId(createGoogleAuthError(code, 'x'))).toBe(alertId);
     });
 
-    afterEach(() => {
-        alertSpy.mockRestore();
+    test('is empty when the user did not allow or closed the popup', () => {
+        expect(googleAuthErrorAlertId(createGoogleAuthError('access_denied', 'x'))).toBe('');
+        expect(googleAuthErrorAlertId(createGoogleAuthError('popup_closed', 'x'))).toBe('');
     });
 
-    test('alerts the message and reports it handled the error', () => {
-        expect(alertGoogleAuthError(intl, createGoogleAuthError('invalid_request', 'x'))).toBe(true);
-        expect(alertSpy).toHaveBeenCalledTimes(1);
-    });
-
-    test('handles a quiet error without an alert', () => {
-        expect(alertGoogleAuthError(intl, createGoogleAuthError('access_denied', 'x'))).toBe(true);
-        expect(alertSpy).not.toHaveBeenCalled();
-    });
-
-    test('leaves other errors to the caller', () => {
-        expect(alertGoogleAuthError(intl, new Error('boom'))).toBe(false);
-        expect(alertSpy).not.toHaveBeenCalled();
+    test('is null for an error that did not come from the Google sign-in', () => {
+        expect(googleAuthErrorAlertId(new Error('boom'))).toBeNull();
     });
 });

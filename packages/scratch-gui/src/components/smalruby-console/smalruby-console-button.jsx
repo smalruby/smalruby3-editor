@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { JAPANESE_TAB_INDEX } from '../../reducers/editor-tab.js';
+import { isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
 import { toggleSmalrubyConsole } from '../../reducers/smalruby-console.js';
 import consoleIcon from './icon--console.svg';
 import styles from './smalruby-console-button.css';
@@ -61,7 +62,8 @@ const useConsoleExtensionLoaded = (vm) => {
  * project that prints nothing could not show the console again once hidden).
  * The number is how many lines were printed while the console was hidden.
  * @param {object} props - The props.
- * @param {boolean} props.alwaysShown - Whether to show it without the extension (the Japanese tab).
+ * @param {boolean} props.alwaysShown - Whether to show it without the extension (the Japanese tab, and the
+ * practice game of the Smalruby Koshien in the right column).
  * @param {boolean} props.isOpen - Whether the console is shown.
  * @param {number} props.unread - The lines printed while hidden.
  * @param {?object} props.vm - The VM.
@@ -102,14 +104,17 @@ SmalrubyConsoleButton.propTypes = {
 };
 
 const mapStateToProps = (state) => ({
-    alwaysShown: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX,
+    // the practice game of the Smalruby Koshien in the right column gives way to the console (#3640)
+    alwaysShown: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX || isKoshienGameAvailable(state),
     isOpen: state.scratchGui.smalrubyConsole.visible,
     unread: state.scratchGui.smalrubyConsole.unread,
 });
 
 const mapDispatchToProps = (dispatch) => ({
+    // closing the console keeps it hidden by the user, with the koshien practice game too: the column is then the
+    // game or the stage the person chose (#4435)
     onToggle: () => dispatch(toggleSmalrubyConsole()),
 });
 
-export { SmalrubyConsoleButton };
+export { SmalrubyConsoleButton, mapDispatchToProps as mapSmalrubyConsoleButtonDispatchToProps };
 export default connect(mapStateToProps, mapDispatchToProps)(SmalrubyConsoleButton);

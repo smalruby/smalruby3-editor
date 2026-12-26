@@ -9,7 +9,8 @@
 */
 $materials-ink: hsla(206, 54%, 40%, 1); /* #2F6F9F（モックアップの --promo。白地で約 5.6:1・下の地の上で約 4.7:1） */
 $materials-bg: hsla(205, 56%, 93%, 1); /* #E5F0F8（モックアップの --promo-soft） */
-$materials-dot: hsla(253, 41%, 89%, 1); /* #DDD8EC（モックアップの --line） */
+/* 見せていない点。上の地の上で約 3.1:1。灰みにして、濃い青のいまの点と見分ける（#3289） */
+$materials-dot: hsla(206, 12%, 53%, 1); /* #798996 */
 
 .materials {
     display: flex;

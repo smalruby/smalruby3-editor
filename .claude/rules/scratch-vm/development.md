@@ -210,7 +210,8 @@ Smalruby 拡張の `builtinExtensions` への登録経路は **2 系統**存在�
 加えて `map-utils.js` / `mock-game.js` / `mock-maps.js` / `mock-rival.js` に分割されている。
 バックエンドへは **`KoshienClient` インターフェース越しにのみ**アクセスし、既定実装は
 `MockClient`（練習用モックゲーム）。ゲーム状態はランタイムイベント `KOSHIEN_MOCK_STATE` で
-GUI へ通知し、緑旗/停止（`PROJECT_START` / `PROJECT_STOP_ALL`）でモック世界をリセットする。
+GUI へ通知し、緑旗（`PROJECT_START`）と別の作品を開いたとき（`RUNTIME_DISPOSED`）でモック世界をリセットする。
+停止（`PROJECT_STOP_ALL`）はリセットせず、盤面とログを残して `stopped` にする（`MockClient.stopByUser()`）。
 この分離を壊す実装（ブロックから直接ネットワーク/ゲーム状態を触る）は逸脱。
 
 ## Mesh Networking v2

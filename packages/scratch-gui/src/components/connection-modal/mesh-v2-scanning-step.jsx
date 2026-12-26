@@ -5,6 +5,7 @@ import React from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { describeSeatGroup, needsSeatJoinConfirm } from '../../lib/mesh-v2-seat-label.js';
 import Box from '../box/box.jsx';
+import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
 import styles from './connection-modal.css';
 import Dots from './dots.jsx';
 import refreshIcon from './icons/refresh.svg';
@@ -32,9 +33,14 @@ const messages = defineMessages({
     },
     notChosenConfirm: {
         defaultMessage:
-            'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Do you still want to join?',
-        description: 'Confirm before a student joins a mesh group made for other seat numbers',
+            'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Check with your teacher before you connect.',
+        description: 'Notice in the modal before a student joins a mesh group made for other seat numbers',
         id: 'gui.connection.meshV2Scanning.notChosenConfirm',
+    },
+    notChosenConnect: {
+        defaultMessage: 'Connect',
+        description: 'Button of the notice to join a mesh group made for other seat numbers anyway',
+        id: 'gui.connection.meshV2Scanning.notChosenConnect',
     },
 });
 
@@ -109,20 +115,34 @@ HiraganaNameSearch.propTypes = {
 const MeshV2ScanningStep = (props) => {
     const intl = useIntl();
     const { mySeat, onConnecting, peripheralList } = props;
+    // The group for other seats the student picked: asked in the modal before joining.
+    const [askedId, setAskedId] = React.useState(null);
+    const findNotChosen = React.useCallback(
+        (peripheralId) =>
+            peripheralList.find((p) => p.peripheralId === peripheralId && needsSeatJoinConfirm(p.seatInfo, mySeat)),
+        [mySeat, peripheralList],
+    );
+    const asked = askedId === null ? null : findNotChosen(askedId);
     const handleConnecting = React.useCallback(
         (peripheralId) => {
-            const peripheral = peripheralList.find((p) => p.peripheralId === peripheralId);
-            if (peripheral && needsSeatJoinConfirm(peripheral.seatInfo, mySeat)) {
-                const message = intl.formatMessage(messages.notChosenConfirm, {
-                    seats: describeSeatGroup(peripheral.seatInfo).seats,
-                    mySeat: mySeat.seat,
-                });
-                if (!window.confirm(message)) return; // eslint-disable-line no-alert
+            if (findNotChosen(peripheralId)) {
+                setAskedId(peripheralId);
+                return;
             }
+            setAskedId(null);
             if (onConnecting) onConnecting(peripheralId);
         },
-        [intl, mySeat, onConnecting, peripheralList],
+        [findNotChosen, onConnecting],
     );
+    const handleAskedCancel = React.useCallback(() => setAskedId(null), []);
+    const handleAskedConfirm = React.useCallback(() => {
+        setAskedId(null);
+        if (onConnecting) onConnecting(askedId);
+    }, [askedId, onConnecting]);
+    // The list changes while asking (the host left, "Refresh"): the question ends with its group.
+    React.useEffect(() => {
+        if (askedId !== null && !asked) setAskedId(null);
+    }, [asked, askedId]);
     return (
         <Box className={styles.body}>
             <Box className={styles.activityArea}>
@@ -165,33 +185,54 @@ const MeshV2ScanningStep = (props) => {
                     </Box>
                 )}
             </Box>
-            <HiraganaNameSearch
-                hiraganaInput={props.hiraganaInput}
-                onHiraganaClear={props.onHiraganaClear}
-                onHiraganaInput={props.onHiraganaInput}
-            />
-            <Box className={styles.bottomArea}>
-                <Dots className={styles.bottomAreaItem} counter={0} total={3} />
-                <Box className={classNames(styles.bottomAreaItem, styles.buttonRow)}>
-                    {props.onBack && (
-                        <button className={styles.connectionButton} onClick={props.onBack}>
-                            <FormattedMessage
-                                defaultMessage="Back"
-                                description="Button to go back to initial step"
-                                id="gui.connection.scanning.backButton"
-                            />
-                        </button>
-                    )}
-                    <button className={styles.connectionButton} onClick={props.onRefresh}>
-                        <FormattedMessage
-                            defaultMessage="Refresh"
-                            description="Button in prompt for starting a search"
-                            id="gui.connection.search"
-                        />
-                        <img className={styles.buttonIconRight} src={refreshIcon} />
-                    </button>
-                </Box>
-            </Box>
+            {asked ? (
+                // In the place of the search and the buttons: one pair of buttons at a time, and the modal
+                // does not grow over the class PC (600px high).
+                <div className={styles.notChosenSection}>
+                    <ConfirmNotice
+                        confirmLabel={intl.formatMessage(messages.notChosenConnect)}
+                        key={askedId}
+                        testId="meshV2-not-chosen"
+                        onCancel={handleAskedCancel}
+                        onConfirm={handleAskedConfirm}
+                    >
+                        {intl.formatMessage(messages.notChosenConfirm, {
+                            seats: describeSeatGroup(asked.seatInfo).seats,
+                            mySeat: mySeat.seat,
+                        })}
+                    </ConfirmNotice>
+                </div>
+            ) : (
+                <>
+                    <HiraganaNameSearch
+                        hiraganaInput={props.hiraganaInput}
+                        onHiraganaClear={props.onHiraganaClear}
+                        onHiraganaInput={props.onHiraganaInput}
+                    />
+                    <Box className={styles.bottomArea}>
+                        <Dots className={styles.bottomAreaItem} counter={0} total={3} />
+                        <Box className={classNames(styles.bottomAreaItem, styles.buttonRow)}>
+                            {props.onBack && (
+                                <button className={styles.connectionButton} onClick={props.onBack}>
+                                    <FormattedMessage
+                                        defaultMessage="Back"
+                                        description="Button to go back to initial step"
+                                        id="gui.connection.scanning.backButton"
+                                    />
+                                </button>
+                            )}
+                            <button className={styles.connectionButton} onClick={props.onRefresh}>
+                                <FormattedMessage
+                                    defaultMessage="Refresh"
+                                    description="Button in prompt for starting a search"
+                                    id="gui.connection.search"
+                                />
+                                <img className={styles.buttonIconRight} src={refreshIcon} />
+                            </button>
+                        </Box>
+                    </Box>
+                </>
+            )}
         </Box>
     );
 };

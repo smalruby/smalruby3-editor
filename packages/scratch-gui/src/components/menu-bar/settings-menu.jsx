@@ -1,7 +1,7 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, {useCallback, useMemo} from 'react';
-import {FormattedMessage, useIntl} from 'react-intl';
+import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
 
 import LanguageMenu from './language-menu.jsx';
@@ -47,6 +47,7 @@ import TextbookSettingsItems, {TextbookJoinItem} from './textbook-settings-items
 // === Smalruby: End of textbook layout ===
 // === Smalruby: Start of v1 switch prevention ===
 import {isRubyV2Comment} from '../../lib/ruby-markers.js';
+import {showAlertWithTimeout} from '../../reducers/alerts.js';
 // === Smalruby: End of v1 switch prevention ===
 import {
     colorModeMenuOpen,
@@ -69,6 +70,7 @@ const enabledColorModes = [DEFAULT_MODE, HIGH_CONTRAST_MODE];
 
 const SettingsMenu = ({
     // === Smalruby: Start of v1 switch prevention ===
+    onShowCannotSwitchToV1Alert,
     vm,
     // === Smalruby: End of v1 switch prevention ===
     canChangeLanguage,
@@ -104,9 +106,6 @@ const SettingsMenu = ({
     onRequestOpen,
     settingsMenuOpen
 }) => {
-    // === Smalruby: Start of v1 switch prevention ===
-    const intl = useIntl();
-    // === Smalruby: End of v1 switch prevention ===
     // === Smalruby: Start of display mode menu ===
     // 表示モード (auto / PC / スマホ) の現在値と切替ハンドラ (Issue #865)。
     // 他の設定メニュー (テーマ / Ruby バージョン) と同じ PreferenceMenu の
@@ -145,15 +144,14 @@ const SettingsMenu = ({
                 return Object.values(target.comments).some(comment => isRubyV2Comment(comment.text));
             });
             if (hasV2Features) {
-                // eslint-disable-next-line no-alert
-                alert(intl.formatMessage(rubyVersionMessages.cannotSwitchToV1));
+                onShowCannotSwitchToV1Alert();
                 return;
             }
         }
         // === Smalruby: End of v1 switch prevention ===
         // === Smalruby: Start of ruby version menu ===
         onChangeRubyVersion(rubyVersion);
-    }, [intl, vm, onChangeRubyVersion]);
+    }, [vm, onChangeRubyVersion, onShowCannotSwitchToV1Alert]);
     // === Smalruby: End of ruby version menu ===
 
     return (
@@ -357,6 +355,9 @@ SettingsMenu.propTypes = {
     // === Smalruby: Start of ruby version menu ===
     onChangeRubyVersion: PropTypes.func,
     // === Smalruby: End of ruby version menu ===
+    // === Smalruby: Start of v1 switch prevention ===
+    onShowCannotSwitchToV1Alert: PropTypes.func,
+    // === Smalruby: End of v1 switch prevention ===
     onRequestOpenTheme: PropTypes.func,
     // === Smalruby: Start of ruby version menu ===
     onRequestOpenRubyVersion: PropTypes.func,
@@ -424,6 +425,13 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
         ownProps.onRequestClose();
         persistTheme(theme);
     },
+    // === Smalruby: Start of v1 switch prevention ===
+    onShowCannotSwitchToV1Alert: () => {
+        // Close the menu, so it does not cover the alert
+        ownProps.onRequestClose();
+        showAlertWithTimeout(dispatch, 'cannotSwitchToV1');
+    },
+    // === Smalruby: End of v1 switch prevention ===
     // === Smalruby: Start of ruby version menu ===
     onChangeRubyVersion: rubyVersion => {
         dispatch(setRubyVersion(rubyVersion));

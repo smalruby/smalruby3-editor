@@ -36,7 +36,7 @@
 | 左右に分ける（`display: flex; justify-content: space-between`）。左は `.main-menu`（のこりの幅を使う）、右は `.account-info-group` | | |
 | 重なり順 `$z-index-menu-bar`（491。`gui/gui.css` の `.menu-bar-position`） | | 一致（491） |
 
-メニューバーから開くメニューは `.menu-bar-menu`（`margin-top: $menu-bar-height`・`z-index: $z-index-menu-bar`）でメニューバーの下に出る。メニューそのものの値は [`components/menus.md`](components/menus.md)。メニューバーから出す吹き出し（新しい版の知らせ・ウェルカム）は `$z-index-menu-bar-balloon`（500）で、メニューバーの上・モーダルの下。層の表は [`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)。
+メニューバーから開くメニューは `.menu-bar-menu`（`margin-top: $menu-bar-height`・`z-index: $z-index-menu-bar`）でメニューバーの下に出る。メニューそのものの値は [`components/menus.md`](components/menus.md)。メニューバーから出す吹き出し（ウェルカムなど）は `$z-index-menu-bar-balloon`（500）で、メニューバーの上・モーダルの下。層の表は [`tokens.md` の「重なり順（z-index）」](tokens.md#重なり順z-index)。
 
 ## 項目の並べ方（`.menu-bar-item`）
 
@@ -121,7 +121,7 @@
 | クラス・先生のメニュー | クラスのボタン（その端末が一度クラスを使ってから出す。同じ `.file-group` の中の `.menu-bar-item.no-offset.hoverable`。余白 `0 0.25rem` で、となりのメッシュ・smalrubot とそろえる）と、先生がログインしているときのメニュー（`.teacher-menu`: 外の余白 `0 .25rem`・余白 `0 0.5rem`） | `menu-bar.jsx`・`menu-bar.css` | `classroom button`・`classroom teacher menu` |
 | 保存の状態 | `.save-status`（0.75rem・白・不透明度 0.9）。Google ドライブの保存の失敗は `.save-directly-button-auth-error`（オレンジで点滅） | `menu-bar.css` | `Google Drive save status`・`improved auth_error UX` |
 | 読み取り専用の題 | Google ドライブの読み取り専用のプロジェクトでは題を押せない（`.title-field:disabled`: 枠を実線・不透明度 0.7） | `project-title-input.css` | `read-only project title for Google Drive` |
-| 新しい版のお知らせ | 緑の吹き出し（`.update-tooltip`: 地 `$ui-green`・ホバー `$ui-green-2`・角丸 0.5rem） | `menu-bar.css` | `version update notification` |
+| 新しい版のお知らせ | ロゴがハッチに変わり、日本語のタブの後ろに緑の札（矢印なし・地 `$ui-green`・ホバー `$ui-green-2`・角丸 0.5rem・上へ 0.25rem 揺れる）。メニューの項目とエディタにかけない（[`../menu-bar/README.md`](../menu-bar/README.md) の「新しい版の知らせ」） | `menu-bar.jsx`・`gui.jsx`・`update-notification/` | `version update notification UI`・`version update notification slot` |
 | アーテックロボ | 拡張機能を読みこんだときだけ出るメニュー（2 本目の区切りのあとの `.file-group` に `.no-offset` で置く）。中身は使い方の 2 択（つないで動かす／書きこんで動かす）と入出力の設定。ファームウェアの書きこみは置かない（先生の作業なので、接続の画面の「先生用」と失敗の画面だけ）。値は下の「使い方を選ぶ項目と札」 | `menu-bar.jsx`・`studuino-mode-menu/` | `smalrubot firmware menu`・`studuino mode menu` |
 | 甲子園 | 甲子園の拡張を読み込んだときだけ出るメニュー（同じ `.file-group` に `.no-offset` で置く） | `menu-bar.jsx` | マーカー無し |
 | ようこそ | 「?」の左の吹き出し | `menu-bar.jsx` | `welcome tooltip` |

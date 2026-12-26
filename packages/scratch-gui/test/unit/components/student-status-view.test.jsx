@@ -107,6 +107,13 @@ describe('StudentStatusView: おかえりなさい (#1794)', () => {
         expect(screen.getByTestId('classroom-status-continue-note')).toBeInTheDocument();
     });
 
+    test('the question before replacing the work takes the place of the buttons (#4659)', () => {
+        renderView({ hasStarter: true, replaceConfirm: <div data-testid="t-replace" /> });
+        expect(screen.getByTestId('t-replace')).toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-status-continue')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-leave')).not.toBeInTheDocument();
+    });
+
     test('there is no submit button on this screen', () => {
         renderView({ classroomState: baseState({ submissionStatus: 'submitted' }) });
         expect(screen.queryByTestId('classroom-submit-button')).toBeNull();

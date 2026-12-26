@@ -3,7 +3,7 @@
     "id": "sensor-control-intro",
     "unit": "sensor-control",
     "name": "intro",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "number": 1,
     "title": "計測・制御システムとスモウルビー",
     "goal": "単元の見通しをもち、計測・制御システムの言葉と流れ（計測 → 判断 → 仕事のくり返し）と、スモウルビーの画面を知る。",
@@ -43,12 +43,24 @@
         {
             "file": "student/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "student"
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         },
         {
             "file": "teacher/worksheet.pdf",
             "kind": "worksheet",
-            "audience": "teacher"
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
         }
     ]
 }

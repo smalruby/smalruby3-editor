@@ -28,13 +28,14 @@
 
 /* === Smalruby: Start of right column top === */
 /*
-    With the practice board of the Studuino mode or the console in the right column, the column starts
-    at the top of the script area on the left (#3197). In a short window the tabs are lower (gui.css,
-    max-height: 800px), and so is this header then: the buttons (2rem + 2px) still fit, and the board
-    does not cover them.
+    With the practice board of the Studuino mode, the practice game of the Koshien or the console in the
+    right column, the column starts at the top of the script area on the left (#3197). In a short window
+    the tabs are lower (gui.css, max-height: 800px), and so is this header of the editor then, whatever the
+    column shows: the buttons (2rem + 2px) still fit, the board does not cover them, and they do not move
+    up and down when the column shows the stage again (#4040).
 */
 @media (max-height: 800px) {
-    .stage-header-wrapper .stage-menu-wrapper.column-in-use {
+    .stage-header-wrapper .stage-menu-wrapper.as-high-as-tabs {
         height: 2.25rem;
         padding-top: 0.0625rem;
         padding-bottom: 0.0625rem;

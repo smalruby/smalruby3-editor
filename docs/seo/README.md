@@ -25,6 +25,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | `/assignments/kyou-kara-programmer/teacher/` | きょうからプログラマー（先生用） | 小学校 プログラミング はじめて 授業 | — | 単元の名前・題材で探した先生 |
 | `/assignments/chat/teacher/` | 双方向性のあるコンテンツ（チャット・先生用） | 双方向性のあるコンテンツ チャット 授業、技術科 ネットワーク プログラミング 教材 | — | D(2) の題材で探した先生 |
 | `/assignments/sensor-control/teacher/` | 計測・制御（先生用） | 計測・制御 プログラミング 授業、技術科 センサー モーター 教材 | — | D(3) の題材で探した先生 |
+| `/assignments/koshien/teacher/` | スモウルビー甲子園にちょうせん（先生用） | スモウルビー甲子園 授業、情報I プログラミング ワークシート、高校 プログラミング 特別授業 | — | 高校の特別授業の題材で探した先生 |
 | `/school/` | 学校で導入する | プログラミング ソフト 学校 導入 設定、スモウルビー フィルタリング 許可、Chromebook プログラミング 設定 | — | 導入の準備をしている先生・管理業者 |
 | `/school/mesh/` | メッシュの説明 | プログラミング 通信 複数 PC、スモウルビー メッシュ、Scratch 通信 授業 | Smalruby mesh | 端末どうしの通信を授業で使いたい先生 |
 | `/guide/` | 使い方（一覧） | スモウルビー 使い方、スモウルビー Ruby 書き方 | Smalruby guide | 使い方を探している先生・学習者。各ページへ |
@@ -119,10 +120,10 @@ smalruby.app を検索するのは、ほぼ日本の子ども・先生。そこ�
 
 | サイト | プロパティの種類 | 所有の確認 | sitemap |
 |---|---|---|---|
-| smalruby.app | ドメイン（`smalruby.app`）をおすすめ。`api.`・`preview.` も含めて見られる | DNS の TXT レコード。ゾーンは Route 53 の `smalruby.app`（`infra/smalruby-web-hosting`。`docs/hosting/README.md`）。人間がコンソールで TXT を足す（CDK が持たないレコードなので、デプロイで消えない） | `https://smalruby.app/sitemap.xml` を「サイトマップ」で送る |
-| smalruby.jp | URL プレフィックス（`https://smalruby.jp/`）か ドメイン | GitHub Pages なので、HTML ファイル（`google<…>.html`）を置くか DNS の TXT。作業はホストで行う | ホストで作った sitemap を送る |
+| smalruby.app | ドメイン（`smalruby.app`）。`api.`・`preview.` も含めて見られる | **済み（2026-12-19）**。DNS の TXT レコード。ゾーンは Route 53 の `smalruby.app`（`infra/smalruby-web-hosting`。`docs/hosting/README.md`）。TXT は CDK が持たないレコードなので、デプロイで消えない | **済み（2026-12-21 に送信）**。`https://smalruby.app/sitemap.xml` |
+| smalruby.jp | URL プレフィックス（`https://smalruby.jp/`）か ドメイン | **済み（2026-12-19）**。やり直すときは、GitHub Pages なので HTML ファイル（`google<…>.html`）を置くか DNS の TXT。作業はホストで行う | **済み（2026-12-19 に送信）**。ホストで作った sitemap |
 
-手順（smalruby.app）:
+手順（smalruby.app。やり直すとき）:
 
 1. 人間が Search Console（`https://search.google.com/search-console`）で「プロパティを追加」→「ドメイン」に `smalruby.app` を入れ、表示された TXT の値を控える。
 2. 人間が Route 53 の `smalruby.app` のホストゾーンに、名前 `smalruby.app`・種類 TXT・値（控えたもの）のレコードを足す。

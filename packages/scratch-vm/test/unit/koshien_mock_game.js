@@ -1,5 +1,5 @@
 const test = require('tap').test;
-const { MockGame, RULE_ERRORS } = require('../../src/extensions/koshien/mock-game');
+const { MAX_TURN, MockGame, RULE_ERRORS } = require('../../src/extensions/koshien/mock-game');
 
 // A small handmade board for precise scenarios.
 //   - p1 starts (1,1), p2 starts (7,1)
@@ -312,6 +312,14 @@ test('Koshien mock game engine', (t) => {
         st.equal(game.step(1, 3, 1).error.code, 'already_finished');
         st.equal(game.say(1, 'hi').error.code, 'already_finished');
         st.equal(game.finishTurn(1).info.status, 'completed', 'turn over stays harmless');
+        st.end();
+    });
+
+    // the GUI shows "turn N / last turn" from this value: the last turn is kept only here (#4094)
+    t.test('snapshot reports the last turn of the match', (st) => {
+        const game = makeGame();
+        st.equal(game.snapshot().maxTurn, MAX_TURN);
+        st.equal(MAX_TURN, 50, 'the 50 turns of the published rules');
         st.end();
     });
 

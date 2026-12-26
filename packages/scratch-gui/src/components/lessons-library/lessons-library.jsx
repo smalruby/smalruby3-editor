@@ -458,7 +458,7 @@ ChallengeCard.propTypes = {
 };
 
 // 見出しのボタンを Space で開閉する。ボタンは Space を離したときに押される（click）が、GUI の
-// vm-listener-hoc.jsx が document の keyup をすべて preventDefault するため、Space では click が起きない
+// vm-listener-hoc.jsx がボタンの上の keyup を preventDefault するため、Space では click が起きない
 // （Enter は keydown で click が起きるので押せる）。ここで keyup を止めて自分で開閉する（click と二重にならない）
 const handleSpaceKeyUp = (event, toggle) => {
     if (event.key !== ' ') return;

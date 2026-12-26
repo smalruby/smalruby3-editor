@@ -7,6 +7,16 @@ import failImage from '../assets/icon--error.svg';
 // === Smalruby: Start of computer file alerts ===
 import {computerFileMessages} from '../computer-file';
 // === Smalruby: End of computer file alerts ===
+// === Smalruby: Start of Google Drive alerts ===
+import {GOOGLE_AUTH_ALERT, GOOGLE_CONNECTIONS_URL, googleAuthErrorMessages} from '../google-auth-error';
+import {GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_ALERT_IDS, googleDriveAlertMessages} from '../google-drive-alerts';
+// === Smalruby: End of Google Drive alerts ===
+// === Smalruby: Start of ruby alerts ===
+import {messages as rubyVersionMessages} from '../settings/ruby-version/index.js';
+// === Smalruby: End of ruby alerts ===
+// === Smalruby: Start of mesh v1 migration alert ===
+import sharedMessages from '../shared-messages';
+// === Smalruby: End of mesh v1 migration alert ===
 
 const AlertTypes = keyMirror({
     STANDARD: null,
@@ -43,6 +53,35 @@ const computerFileAlert = (alertId, message, testId) => ({
     level: AlertLevels.WARN
 });
 // === Smalruby: End of computer file alerts ===
+
+// === Smalruby: Start of Google Drive alerts ===
+// Google ドライブの失敗の知らせ（#3120。lib/google-drive-alerts.js）。読む前に消えないよう、時間では消さない。
+// 新しい知らせは前のものと置きかえる。あとで保存・読み込みができたら、HOC が閉じる
+const googleDriveAlert = (alertId, message, values) => ({
+    alertId,
+    clearList: GOOGLE_DRIVE_ALERT_IDS,
+    closeButton: true,
+    content: (
+        <span data-testid={`google-drive-alert-${alertId}`}>
+            <FormattedMessage
+                {...message}
+                values={values}
+            />
+        </span>
+    ),
+    level: AlertLevels.WARN
+});
+
+const googleConnectionsLink = (
+    <a
+        href={GOOGLE_CONNECTIONS_URL}
+        rel="noopener noreferrer"
+        target="_blank"
+    >
+        {GOOGLE_CONNECTIONS_URL}
+    </a>
+);
+// === Smalruby: End of Google Drive alerts ===
 
 const alerts = [
     // === Smalruby: Start of ruby alerts ===
@@ -457,8 +496,41 @@ const alerts = [
         level: AlertLevels.INFO_BLUE,
         maxDisplaySecs: 10,
         showSwitchToJapanese: true
-    }
+    },
     // === Smalruby: End of Japanese tab lock alert ===
+    // === Smalruby: Start of Google Drive alerts ===
+    ...Object.values(GOOGLE_DRIVE_ALERT).map(alertId => googleDriveAlert(alertId, googleDriveAlertMessages[alertId])),
+    ...Object.entries(GOOGLE_AUTH_ALERT).map(([kind, alertId]) =>
+        googleDriveAlert(alertId, googleAuthErrorMessages[kind], {url: googleConnectionsLink})),
+    // === Smalruby: End of Google Drive alerts ===
+    // === Smalruby: Start of ruby alerts ===
+    {
+        alertId: 'cannotSwitchToV1',
+        clearList: ['cannotSwitchToV1'],
+        closeButton: true,
+        content: (
+            <span data-testid="cannot-switch-to-v1-alert">
+                <FormattedMessage {...rubyVersionMessages.cannotSwitchToV1} />
+            </span>
+        ),
+        level: AlertLevels.WARN,
+        maxDisplaySecs: 10
+    },
+    // === Smalruby: End of ruby alerts ===
+    // === Smalruby: Start of mesh v1 migration alert ===
+    {
+        // lib/project-loader-utils.js shows it, and closes it when another project is loaded
+        alertId: 'meshV1AutoMigrated',
+        clearList: ['meshV1AutoMigrated'],
+        closeButton: true,
+        content: (
+            <span data-testid="mesh-v1-migrated-alert">
+                <FormattedMessage {...sharedMessages.meshV1AutoMigrated} />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE
+    }
+    // === Smalruby: End of mesh v1 migration alert ===
 ];
 
 export {

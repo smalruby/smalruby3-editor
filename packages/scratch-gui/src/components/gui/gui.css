@@ -85,6 +85,20 @@
     align-items: flex-end;
     height: $stage-menu-height;
 }
+
+/* The five tabs are wider than the 250px of upstream. The list is as wide as its tabs, so what comes
+   after it starts after the last tab (the notice of a new version). */
+.tab-list-container .tab-list {
+    width: max-content;
+    min-width: 250px;
+}
+
+/* iPad portrait: the tabs fill the narrow editor column. Do not let them widen it (it pushes the stage) */
+@media (max-width: 1023px) {
+    .tab-list-container .tab-list {
+        width: 250px;
+    }
+}
 /* === Smalruby: End of Ruby tab list container === */
 
 /* === Smalruby: Start of legal links === */
@@ -112,6 +126,13 @@
 
 @media (max-width: 743px) {
     .feedback-link {
+        display: none;
+    }
+}
+/* There is no room for both on a narrow screen: the notice of a new version comes first while it is
+   shown. The bug report can be opened from the "?" menu too. */
+@media (max-width: 1439px) {
+    :global(#update-notification-slot):not(:empty) + .legal-links {
         display: none;
     }
 }
@@ -369,8 +390,11 @@ body .alerts-container {
     レッスンモードの課題バー（components/lesson-task-bar/。1 行・2.5rem 固定）は、メニューバーと本体の
     あいだに画面の幅いっぱいで出す。本体（エディタの列 + ステージの列）はその高さの分だけ縮める。
     上の narrow-height（メニューバー 2.5rem）より後ろに置いて上書きする。
+    --lesson-task-bar-height は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ
+    （update-notification.css。課題バーの「ヒント」などをふさがないように）。
 */
 .body-wrapper-with-lesson-task-bar {
+    --lesson-task-bar-height: 2.5rem;
     height: calc(100% - $menu-bar-height - 2.5rem);
 }
 

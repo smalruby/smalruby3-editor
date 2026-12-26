@@ -2,7 +2,7 @@
 
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された拡張機能
 
-- **Smalruby ランタイム対応**: ❌（smalruby3 gem 側には、このブロックに相当する API が無い）
+- **Smalruby ランタイム対応**: ✅（`puts` / `gets` がターミナルの表示と入力になる）
 - **デフォルト表示**: ✅（拡張機能ライブラリにデフォルトで表示される）
 
 ## 概要
@@ -44,11 +44,20 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - 日本語タブはコンソールを既定にする（タブからは `src/lib/smalruby-console.js` の
   `showSmalrubyConsole(dispatch)` / `hideSmalrubyConsole(dispatch)` を呼ぶ）。人が隠したこと（ボタン・
   ［ステージにもどる］）は Redux の `hiddenByUser` に残り、`showSmalrubyConsole` はそれを上書きしない
-  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。
+  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。ただし甲子園の練習ゲームを右の列に出すときは、
+  ルビータブも練習ゲームのタブの 1 つなので、日本語タブが出したコンソールだけを隠す（`hideSmalrubyConsole(dispatch, { koshienGame: true })`）。
+  人が `>_` で出したコンソールはルビータブでも出したまま、人が閉じたコンソールはルビータブを通っても日本語タブで出さない（`hiddenByUser` を残す）。
+  日本語タブで人が閉じたあと、プログラムの入力待ちで出たコンソールは、人が出したものと同じ扱いにする（`shownByDefault` が立たないので、ルビータブでも残る）。
 - 日本語モードのあいだ（最後に開いた文字のタブが日本語タブ）は、ルビータブ以外のどのタブでもコンソールを既定にする
   （`shouldShowSmalrubyConsoleByDefault`）。そのため、コードタブのままブラウザを読み込み直しても、コンソールが出る。
   `hiddenByUser` は作品に保存しないので、読み込み直すと、人が隠していたコンソールもまた出る。
   日本語モードを許さないレッスンでは出さない（日本語モードのコードタブでそのレッスンを始めたときも、ステージに戻す）。
+  甲子園の練習ゲームを右の列に出すとき（甲子園の拡張機能を入れ、Studuino モードでない）は、日本語タブだけでコンソールを既定にする。
+  日本語タブが出したコンソールは Redux の `shownByDefault` で分かり、日本語タブを離れると
+  `hideDefaultSmalrubyConsoleForKoshien(dispatch)` で隠す（人が `>_` で出したコンソールは残す。`docs/extension-koshien/README.md` の「タブ」）。
+  甲子園の練習ゲームがあっても、人が隠したコンソールは日本語タブでも隠す（B08 と同じ）。`>_` で閉じたとき、コンソールの下の札でスプライトと背景を見せたとき、
+  練習ゲームのボタン・メニューで練習ゲームに切りかえたときは `hiddenByUser` を立て、人が `>_` で出すまでコンソールを出さない
+  （右の列は人がした操作のとおりに出す。`docs/extension-koshien/README.md` の「タブ」）。
 - 日本語モードのあいだは、拡張機能を**いつも読み込む**（`shouldLoadSmalrubyConsoleExtension` /
   `loadSmalrubyConsoleExtension`）。新しい作品でも、コードタブのパレットに「コンソール」が出て、
   `表示する` / `【外部からの入力】` にあたるブロックを選べる。読み込むだけでブロックは足さない。
@@ -106,18 +115,31 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 
 | 日本語                   | ブロック                       | Ruby                     |
 | ------------------------ | ------------------------------ | ------------------------ |
-| `表示する(x)`            | `(x) を表示する`               | `console.puts(@x)`       |
-| `x = 【外部からの入力】` | `x を (入力する) にする`       | `@x = console.gets`      |
-| `x = 【整数を入力】`     | `x を (整数を入力する) にする` | `@x = console.gets.to_i` |
+| `表示する(x)`            | `(x) を表示する`               | `puts(@x)`       |
+| `x = 【外部からの入力】` | `x を (入力する) にする`       | `@x = gets`      |
+| `x = 【整数を入力】`     | `x を (整数を入力する) にする` | `@x = gets.to_i` |
 
-- 前の作品の `((入力する) の切り捨て)` も `console.gets.to_i`（`【整数を入力】`）として書き出す。
+- 前の作品の `((入力する) の切り捨て)` も `gets.to_i`（`【整数を入力】`）として書き出す。
   Ruby・日本語から変換し直すと `整数を入力する` になる。
 
-- **`console.puts` / `console.gets` は、日本語モードとブロックのあいだの形**。ブロックがルビータブを
-  通っても消えないように、ほかの拡張機能と同じく生成器と変換器の対を持つ。
-- **Ruby の `puts` / `gets` はコンソールのブロックにしない**（`puts` はいままでどおり「言う」）。
-  ルビータブは Scratch の部分集合なので、コンソールを Ruby で書く形は案内しない（補完・スニペットに出さない。
-  言語仕様にも載せない）。
+- **コンソールの拡張機能が入った作品では、Ruby の `puts` / `gets` がコンソールのブロックになる**。入っていない作品では、
+  `puts` は「1 秒言う」、`gets` は「聞いて待つ」と「答え」のまま。日本語タブで書いた作品には必ず拡張機能が入るので、
+  新しい書き方を覚えなくてよい。`class X < Sprite` の書き出しは変わらない。
+    - 「入っている」は、いまの画面に拡張機能が読み込まれていること（パレットに「コンソール」がある）。日本語タブを開くと読み込まれ、
+      ページを開きなおすまで残る。ブロックを使わずに保存した作品には入らない。
+    - `print` / `p` は、どちらの作品でも「1 秒言う」。
+    - `puts(a, b)` は、値ごとに 1 行ずつ、`(…) を表示する` を並べる。
+    - 入っている作品では、もとが `puts` / `gets` の「1 秒言う」「聞いて待つ」は `say(…, 1)` / `ask("")` と `answer` で書き出す
+      （`puts` のままだと、次の変換でコンソールのブロックに変わってしまうため）。ルビータブを開いているときに拡張機能を足すと、
+      書きかえていない Ruby はその場で書き出しなおす。書きかえた途中の Ruby はそのまま残り、その `puts` / `gets` はコンソールになる。
+- **`console.puts` / `console.gets` は、どの作品でもコンソールのブロックになる**。日本語タブの中の変換はこの形を使う
+  （拡張機能を読み込み終わる前でも「言う」にならないため）。日本語タブからルビータブへ移るときに `puts` / `gets` で書く。
+  拡張機能がまだ入っていないときの書き出しも、この形にする。
+- 判定は `src/lib/smalruby-console-loaded.js` の 1 か所。生成器・変換器・日本語の変換が同じ答えを使う。
+- 補完には、拡張機能が入っているときだけ、`puts`（コンソールに表示する）と `gets`（コンソールで入力する）を出す
+  （`puts`（言う）は出さない）。
+- smalruby3 gem では、`puts` / `gets`（`console.puts` / `console.gets` も）はいつもターミナルの表示と入力になる
+  （Ruby のファイルだけでは、拡張機能が入っているかが分からないため。[`docs/smalruby3-gem/extensions.md`](../smalruby3-gem/extensions.md) の「コンソール拡張」）。
 
 ## 主要ファイル
 
@@ -134,6 +156,9 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - `packages/scratch-gui/src/lib/libraries/extensions/smalruby-console/` — 拡張機能ライブラリのエントリ
 - `packages/scratch-gui/src/lib/ruby-generator/smalruby-console.js` — ブロック → Ruby
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/smalruby-console.js` — Ruby → ブロック
+- `packages/scratch-gui/src/lib/smalruby-console-loaded.js` — 作品にコンソールの拡張機能が入っているか（`puts` / `gets` の意味を決める）
+- `packages/scratch-gui/src/containers/ruby-tab/use-console-ruby-refresh.js` — ルビータブを開いたまま拡張機能を足したときに、Ruby を書き出しなおす
+- `packages/scratch-gui/src/containers/ruby-tab/smalruby-console-snippets.json` — `puts` / `gets` の補完
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` — コンソール（ステージに重ねる。
   VM の `SMALRUBY_CONSOLE_PRINT` と `PROJECT_START` を聞いて行を足す・消す）
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console-button.jsx` — ステージの上のボタン
@@ -148,6 +173,10 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   `src/components/stage-header/stage-header.jsx`・`src/components/stage/stage.css`・
   `src/components/gui/gui.jsx`（`docs/maintenance/smalruby-markers-gui.md`）
 
+### smalruby3 gem
+
+- `ruby/smalruby3/lib/smalruby3/extension/console.rb` — ターミナルの表示と入力
+
 ### infra
 
 なし。
@@ -160,6 +189,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 
 - VM: `packages/scratch-vm/test/unit/extension_smalruby_console.js`
 - ブロック ⇔ Ruby: `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-table.test.js`
+- 日本語 ⇔ `puts` / `gets`: `packages/scratch-gui/test/unit/lib/dncl/dncl-bare-console.test.js`
+- gem: `ruby/smalruby3/test/console_test.rb`
 - 画面: `packages/scratch-gui/test/unit/components/smalruby-console.test.jsx`、
   `packages/scratch-gui/test/unit/components/japanese-right-column.test.jsx`、
   `packages/scratch-gui/test/unit/reducers/smalruby-console-reducer.test.js`、

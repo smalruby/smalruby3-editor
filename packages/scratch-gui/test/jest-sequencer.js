@@ -31,7 +31,10 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
+    // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
+    'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
     // Estimated from a local run (7.3 s): it waits in the real VM for the rhythm with the bug not to satisfy the goal.
     'test/unit/lib/lessons/fix-challenges.test.js': 8,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
@@ -70,6 +73,7 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson0.test.js': 30,
     'test/integration/localization.test.js': 29,
     'test/integration/studuino-japanese-mode.test.js': 29,
+    'test/integration/koshien-right-column.test.js': 37,
     'test/integration/backpack.test.js': 25,
     'test/integration/dncl-keep-error-text.test.js': 25,
     'test/integration/smalruby-lessons-en.test.js': 25,

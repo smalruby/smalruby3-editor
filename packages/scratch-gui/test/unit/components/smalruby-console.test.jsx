@@ -5,7 +5,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { EventEmitter } from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { SmalrubyConsoleButton } from '../../../src/components/smalruby-console/smalruby-console-button.jsx';
+import {
+    mapSmalrubyConsoleButtonDispatchToProps,
+    SmalrubyConsoleButton,
+} from '../../../src/components/smalruby-console/smalruby-console-button.jsx';
 import { SmalrubyConsoleSlot } from '../../../src/components/smalruby-console/smalruby-console-slot.jsx';
 import {
     CLEAR_EVENT,
@@ -193,5 +196,11 @@ describe('SmalrubyConsoleButton', () => {
         expect(screen.queryByTestId('smalruby-console-button-unread')).toBeNull();
         fireEvent.click(button);
         expect(onToggle).toHaveBeenCalled();
+    });
+
+    test('the toggle is the same with the koshien practice game (#4435)', () => {
+        const dispatch = jest.fn();
+        mapSmalrubyConsoleButtonDispatchToProps(dispatch).onToggle();
+        expect(dispatch).toHaveBeenCalledWith({ type: 'scratch-gui/smalruby-console/TOGGLE' });
     });
 });

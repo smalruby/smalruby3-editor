@@ -152,9 +152,11 @@ describe('Smalruby Lessons: hint balloon', () => {
         // 2 回目に開いたチャレンジでは、spotlight のヒントでも周りを暗くしない
         await clickByTestId(driver, 'lesson-task-bar-quit');
         await driver.sleep(500);
-        // プログラムを入れたので作品に変更がある → 「保存しますか」の確認を自動で OK にする
-        await driver.executeScript('window.confirm = () => true;');
+        // プログラムを入れたので作品に変更がある → 置きかえの確認が出る。決めるまで始まらない
         await startChallenge(driver, CHALLENGE_ID);
+        await findByXpath(byTestId('confirm-dialog'));
+        expect(await countByTestId(driver, 'lesson-task-bar')).toBe(0);
+        await clickByTestId(driver, 'confirm-dialog-confirm');
         await findByXpath(byTestId('lesson-task-bar'));
         // 2 回目も 1 ページ目が自動で開く
         await findByXpath(byTestId('lesson-hint'));
@@ -203,7 +205,6 @@ describe('Smalruby Lessons: hint balloon', () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 800 });
         await waitForLoadingFinished();
-        await driver.executeScript('window.confirm = () => true;');
         await startChallenge(driver, CHALLENGE_ID);
         await findByXpath(byTestId('lesson-task-bar'));
         await findByXpath(byTestId('lesson-hint'));
@@ -289,7 +290,6 @@ describe('Smalruby Lessons: hint balloon', () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });
         await waitForLoadingFinished();
-        await driver.executeScript('window.confirm = () => true;');
         await startChallenge(driver, CHALLENGE_ID);
         await findByXpath(byTestId('lesson-task-bar'));
         await findByXpath(byTestId('lesson-hint'));

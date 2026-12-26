@@ -3,6 +3,7 @@
  *
  *   out/assignments/chat/<時間>/student/worksheet.pdf  … 生徒用（その時間のページだけ）
  *   out/assignments/chat/<時間>/teacher/worksheet.pdf  … 先生用（答え・指導メモ入り）
+ *   out/assignments/chat/<時間>/<聞き手>/worksheet.pptx … 同じページの PowerPoint（Google スライドに直せる。../worksheet-slides.mjs）
  *   out/assignments/chat/teacher/rubric.pdf            … 評価規準・ルーブリック（rubric.html から）
  *
  * out/assignments/ の下は、公開の置き場（assignments/<単元>/）と同じ形にする。出力先の out/ は git に入れない。
@@ -11,7 +12,8 @@
  * 紙面の画像は高解像度（deviceScaleFactor 6〜12）で撮ってあり、そのまま PDF にすると大きいので、
  * 印刷に要る解像度（紙面での大きさ × SCALE）まで縮めてから PDF にする。原本の HTML と画像は変えない。
  *
- * 実行: node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs
+ * 実行: node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs [--slides-only]
+ *   --slides-only: .pptx だけを作る（PDF と rubric.pdf を作り直さない）
  * 注意: chromium は channel 指定が必要（headless_shell はこの環境で SIGSEGV）。
  */
 import { chromium } from 'playwright';
@@ -19,6 +21,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { assertPublic } from '../check-public.mjs';
+import { writeWorksheetSlides } from '../worksheet-slides.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const UNIT = 'chat';
@@ -70,9 +73,16 @@ const downscaleImages = async (page) => {
 assertPublic(DIR);
 
 const HTML = `${DIR}/worksheet.html`;
+const SLIDES_ONLY = process.argv.includes('--slides-only');
 
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--no-sandbox', '--disable-gpu', '--disable-web-security', '--allow-file-access-from-files'] });
 try {
+    await writeWorksheetSlides(b, { html: HTML, hours: HOURS, outDir: OUT, sheets: 12, title: '双方向性のあるコンテンツのプログラミングによる問題解決 ワークシート' });
+    if (SLIDES_ONLY) {
+        await b.close();
+        console.log('done (slides only)');
+        process.exit(0);
+    }
     for (const teacher of [false, true]) {
         const p = await b.newPage({ viewport: { width: 1000, height: 1400 } });
         await p.goto(`file://${HTML}`, { waitUntil: 'load' });

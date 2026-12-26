@@ -469,15 +469,13 @@ describe('save target', () => {
     });
 
     describe('a failed load restores the previous project and its target', () => {
-        const intl = { formatMessage: (m) => (m && m.defaultMessage) || '' };
-
         test('computer file is restored with its changes', async () => {
             const handle = await connectA();
             vm.emit('PROJECT_CHANGED');
             vm.loadProject
                 .mockImplementationOnce(() => Promise.reject(new Error('broken')))
                 .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
-            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toMatchObject({
+            await expect(loadProjectWithChecks(vm, jest.fn(), 'broken')).rejects.toMatchObject({
                 name: 'ProjectLoadError',
             });
             expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'a.sb3', dirtyCount: 1 });
@@ -490,7 +488,7 @@ describe('save target', () => {
             vm.loadProject
                 .mockImplementationOnce(() => Promise.reject(new Error('broken')))
                 .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
-            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toBeTruthy();
+            await expect(loadProjectWithChecks(vm, jest.fn(), 'broken')).rejects.toBeTruthy();
             expect(store.getState().scratchGui.googleDriveFile).toMatchObject({
                 fileId: 'id1',
                 fileName: 'drive.sb3',
@@ -507,7 +505,7 @@ describe('save target', () => {
             vm.loadProject
                 .mockImplementationOnce(() => Promise.reject(new Error('broken')))
                 .mockImplementationOnce(() => Promise.reject(new Error('restore failed')));
-            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toBeTruthy();
+            await expect(loadProjectWithChecks(vm, jest.fn(), 'broken')).rejects.toBeTruthy();
             // 画面の作品が A の中身と同じとは言えないので、A に書かない
             expect(saveTargetOf(store).kind).toBe('none');
             expect(store.getState().scratchGui.googleDriveFile.isGoogleDriveFile).toBe(false);
@@ -706,11 +704,10 @@ describe('save target', () => {
         test('a failed load keeps the time of the file (no false conflict after restore)', async () => {
             const handle = makeHandle({ lastModified: 100 });
             await openWithTime(handle);
-            const intl = { formatMessage: (m) => (m && m.defaultMessage) || '' };
             vm.loadProject
                 .mockImplementationOnce(() => Promise.reject(new Error('broken')))
                 .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
-            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toBeTruthy();
+            await expect(loadProjectWithChecks(vm, jest.fn(), 'broken')).rejects.toBeTruthy();
             handle.lastModified = 120; // ほかで変わった
             const result = await controller.save({ getContent: () => 'x', autosave: true });
             expect(result.reason).toBe('conflict');

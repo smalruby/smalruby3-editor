@@ -17,16 +17,30 @@ import isImeComposing from './ime-composing.js';
 const BUSY_DIALOG_SELECTOR = '[role="dialog"][aria-busy="true"]';
 
 /**
+ * Whether the key was pressed in another modal shown over class management
+ * (the editor's notice for teachers, #3494). react-modal keeps the focus in the
+ * modal on top, and each modal has its own portal.
+ * @param {KeyboardEvent} event - the keydown
+ * @param {?Element} root - the class management screen
+ * @returns {boolean} true when that modal should take the key
+ */
+const isInOtherModal = (event, root) => {
+    const portal = event.target && event.target.closest && event.target.closest('.ReactModalPortal');
+    return Boolean(root && portal && !portal.contains(root));
+};
+
+/**
  * What an Escape keydown does in the teacher's class management.
  * @param {KeyboardEvent} event - the keydown
  * @param {?Element} root - the class management screen
  * @param {?{top: Function}} layers - what is open over it (classroom-escape-layers.js)
- * @returns {string} 'ignore' (not Escape), 'compose' (ends an IME conversion only),
+ * @returns {string} 'ignore' (not Escape, or pressed in another modal), 'compose' (ends an IME conversion only),
  *   'blocked' (a dialog that cannot close now), 'close' (closes the innermost
  *   open part), or 'none' (nothing is open: class management stays)
  */
 const escapeAction = (event, root, layers) => {
     if (!event || event.key !== 'Escape') return 'ignore';
+    if (isInOtherModal(event, root)) return 'ignore';
     if (isImeComposing(event)) return 'compose';
     if (root && root.querySelector(BUSY_DIALOG_SELECTOR)) return 'blocked';
     return layers && layers.top() ? 'close' : 'none';

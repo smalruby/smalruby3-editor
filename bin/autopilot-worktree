@@ -413,7 +413,8 @@ acquire_dir_lock() {
         sleep 1
         waited=$((waited + 1))
     done
-    echo "${BASHPID}" > "${lockdir}/pid"
+    # macOS の bash 3.2 には BASHPID が無い（`set -u` で止まる）ので、無ければ $$ を使う
+    echo "${BASHPID:-$$}" > "${lockdir}/pid"
 }
 
 release_dir_lock() {
@@ -430,7 +431,7 @@ ensure_infra_store() {
         return 0
     fi
     rm -rf "${store}"
-    local tmp="${store}.tmp.${BASHPID}"
+    local tmp="${store}.tmp.${BASHPID:-$$}"
     rm -rf "${tmp}"
     mkdir -p "${tmp}"
     cp "${proj_dir}/package.json" "${lock}" "${tmp}/"

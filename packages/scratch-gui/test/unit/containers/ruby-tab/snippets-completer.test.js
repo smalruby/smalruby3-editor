@@ -549,4 +549,34 @@ describe('Studuino (Smalrubot S1) snippets (#2190)', () => {
             expect(item.filterText).toContain('smalrubot');
         }
     });
+
+    describe('puts / gets in a work with the console extension (#2378)', () => {
+        const labelsOf = (loaded, word) => {
+            const vm = { extensionManager: { isExtensionLoaded: (id) => loaded && id === 'smalrubyConsole' } };
+            const text = `self.when(:flag_clicked) do\n  ${word}`;
+            const result = new SnippetsCompleter(vm).provideCompletionItems(
+                createModel(word, text, 2, 3 + word.length),
+                { lineNumber: 2, column: 3 + word.length },
+                {},
+                {},
+                createMonacoMock(),
+            );
+            return result.suggestions
+                .filter((s) => s.insertText.startsWith(word))
+                .map((s) => (typeof s.label === 'string' ? s.label : s.label.label));
+        };
+
+        test('should show puts as the console only', () => {
+            expect(labelsOf(true, 'puts')).toEqual(['puts（コンソールに表示する）']);
+        });
+
+        test('should show gets of the console', () => {
+            expect(labelsOf(true, 'gets')).toEqual(['gets（コンソールで入力する）']);
+        });
+
+        test('should keep puts as say without the extension', () => {
+            expect(labelsOf(false, 'puts')).toEqual(['puts（言う）']);
+            expect(labelsOf(false, 'gets')).toEqual([]);
+        });
+    });
 });
