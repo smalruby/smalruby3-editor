@@ -137,6 +137,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `smalruby-console-lines` / `smalruby-console-line` | div | 行の一覧 / 1 行 |
 | `smalruby-console-input` | input | 答えの入力（`入力する` の待ちのあいだだけ） |
 | `smalruby-console-clear` / `smalruby-console-close` | button | 行を消す / ステージに戻す |
+| `stage-header-unfullscreen` | button | 全画面の上の帯の、全画面をやめるボタン（`stage-header.jsx`） |
 | `ruby-toolbar-menu-copy-problem-form` | div | 行番号と罫線つきでコピー（日本語モードのみ） |
 
 ### Target Selector (`target-selector.jsx`)

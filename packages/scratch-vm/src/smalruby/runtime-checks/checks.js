@@ -47,6 +47,8 @@ const listFacts = (operation, lengthOffset) => (args, util) => {
         length: list.value.length,
         lengthOffset,
         name: list.name,
+        // Which list it is, for RuntimeChecks.setMute (not in the violation).
+        items: list.value,
     };
 };
 

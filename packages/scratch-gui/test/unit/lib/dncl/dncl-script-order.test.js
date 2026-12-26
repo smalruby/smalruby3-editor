@@ -58,6 +58,25 @@ describe('DNCL → blocks → DNCL keeps the order of the scripts', () => {
         expect(rubyInScriptOrder(null, 'console.puts(1)\n', '2')).toBe('console.puts(1)\n');
     });
 
+    // Nothing can be put below the "forever" block, so the lines after it are another script.
+    test('the lines after an endless loop stay after it, with no blank line (#4982)', async () => {
+        const endless = dedent`
+            a = 0
+            1 == 1 の間繰り返す:
+                a = a + 1
+            b = 2
+            1 == 1 の間繰り返す:
+                b = b + 1
+            関数 二倍(n):
+                n * 2 を返す
+            表示する(二倍(3))
+        `;
+        const ruby = rubyInScriptOrder(target, await rubyTabRuby(endless), '2');
+        expect(rubyToDncl(ruby).dncl).toBe(`${endless}\n`);
+        const opcodes = Object.values(target.blocks._blocks).map((block) => block.opcode);
+        expect(opcodes.filter((opcode) => opcode === 'control_forever')).toHaveLength(2);
+    });
+
     test('a function defined first stays first', async () => {
         const first = dedent`
             関数 二倍(n):

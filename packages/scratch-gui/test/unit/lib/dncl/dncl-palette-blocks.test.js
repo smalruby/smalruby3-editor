@@ -30,6 +30,7 @@ beforeAll(() => loadPrism());
 // `@L = [1, 2]` before a list block makes `@L` a list.
 const PALETTE = {
     control_repeat: '3.times do\n  @a += 1\nend',
+    control_forever: 'loop do\n  @a += 1\nend',
     control_repeat_until: 'until @a > 1\n  @a += 1\nend',
     control_if: 'if @a > 1\n  @a = 0\nend',
     control_if_else: 'if @a > 1\n  @a = 0\nelse\n  @a = 1\nend',
@@ -155,6 +156,16 @@ describe('the palette of the Japanese mode (#2629)', () => {
     test('has the blocks of the table, and no other', () => {
         const palette = [...staticPaletteOpcodes(), ...dynamicPaletteOpcodes(), ...CONSOLE_OPCODES];
         expect([...new Set(palette)].sort()).toEqual(Object.keys(PALETTE).sort());
+    });
+
+    test('the control blocks keep the order of the palette (#4982)', () => {
+        expect(staticPaletteOpcodes().filter((opcode) => opcode.startsWith('control_'))).toEqual([
+            'control_repeat',
+            'control_forever',
+            'control_if',
+            'control_if_else',
+            'control_repeat_until',
+        ]);
     });
 
     test('has none of the blocks the Japanese cannot write', () => {

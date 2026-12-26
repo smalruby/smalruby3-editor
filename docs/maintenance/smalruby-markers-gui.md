@@ -77,7 +77,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | meshV2 classroom binding | クラス状態に応じて Mesh v2 ドメインを参加コードに固定する常時マウントの binding |
 | `src/components/gui/gui.jsx` | mesh status popup | メッシュの「状態と履歴」ウィンドウ（`containers/mesh-status-popup.jsx`）の import と、エディターとプレイヤーのツリー（`StageWrapper` 内）への常時マウント（`docs/mesh-v2/README.md`） |
 | `src/components/stage-header/stage-header.jsx` | mesh status button | 緑の旗・停止（`Controls`）とメッシュのボタン（`MeshStatusButton`）を 1 つのまとまり（`controlsGroup`）に入れる。通常表示と全画面の 2 か所 + import |
-| `src/components/stage-header/stage-header.jsx` | console button | コンソールのボタン（`SmalrubyConsoleButton`）をメッシュのボタンの後ろに置く。通常表示と全画面の 2 か所 + import |
+| `src/components/stage-header/stage-header.jsx` | console button | コンソールのボタン（`SmalrubyConsoleButton`）をメッシュのボタンの後ろに置く。通常表示と全画面の 2 か所 + import。全画面をやめるボタンに `data-testid`（`stage-header-unfullscreen`。キーボードでコンソールを閉じたあとのフォーカスの行き先）を付ける 1 か所 |
 | `src/components/stage-header/stage-header.jsx` | koshien practice game button | 甲子園の練習ゲームのボタン（`KoshienPracticeGameButton`・`components/koshien-practice-game-button/`）を、通常表示の `>_` の右に置く（全画面には置かない）+ import |
 | `src/components/stage-header/stage-header.jsx` | studuino write button | Studuino モード（書きこんで動かす）のときだけ、旗・止めるの後ろに「Studuino に書きこむ」のボタン（`StuduinoWriteButton`）を置く。通常表示と全画面の 2 か所 + import |
 | `src/components/stage-header/stage-header.jsx` | right column top | エディタ（全画面・プレーヤーでない）のとき（`asHighAsTabs`）、通常表示の `.stage-menu-wrapper` に `.as-high-as-tabs` を付ける（分割代入と propType も） |
@@ -91,6 +91,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/stage/stage.jsx` | studuino practice board in the right column | 練習用の基板を右の列に出しているあいだ（`studuinoBoardInColumn`）、ステージを `.hidden-for-console` で隠す（大きさは保つ）。分割代入・class・propTypes |
 | `src/containers/stage.jsx` | studuino practice board in the right column | `studuinoBoardInColumn` を `isStuduinoBoardInColumn(state)`（`reducers/studuino-mode.js`）にマップ・`shouldComponentUpdate` の比較・propTypes・import |
 | `src/components/gui/gui.jsx` | koshien practice game in the right column | スプライトと背景の一覧を `KoshienRightColumn`（`components/koshien-right-column/`）で包む（`StuduinoRightColumn` の内側）。甲子園の拡張機能を入れたら、練習ゲームを右の列の高さいっぱいに出し、一覧を下の札の後ろに隠す（`docs/design-system/code-tab.md` の「甲子園の練習ゲームの右の列」）。import と配置 |
+| `src/components/gui/gui.jsx` | release button focus | 右の列（`stageAndTargetWrapper` の `<aside>`）の `onClick` に `releaseButtonFocus`（`lib/release-button-focus.js`）を付け、マウスか指で押したボタンのフォーカスを外す（続けて押した `Space` をゲームに届けるため。import と合わせて 2 ペア。`docs/adr/0012-let-space-switch-checkboxes.ja.md`） |
 | `src/components/stage/stage.jsx` | koshien practice game in the right column | 練習ゲームを右の列に出しているあいだ（`koshienGameInColumn`）、ステージを `.hidden-for-console` で隠す（大きさは保つ）。分割代入・class・propTypes |
 | `src/containers/stage.jsx` | koshien practice game in the right column | `koshienGameInColumn` を `isKoshienGameInColumn(state)`（`reducers/koshien-mock-panel.js`）にマップ・`shouldComponentUpdate` の比較・propTypes・import |
 | `src/components/menu-bar/menu-bar.jsx` | mesh status popup | メッシュのメニューの「状態と履歴を見る」（`menu-bar-mesh-status`）と、`openMeshV2StatusPopup` の import・`onOpenMeshV2StatusPopup` の dispatch と propType |
@@ -203,6 +204,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/direction-picker.jsx` | compact middle sprite info | `labelIcon` prop をコンポーネントへ渡す（propType も） |
 | `src/components/stage-selector/stage-selector.jsx` | middle stage selector without header | `hideHeader` prop: 渡されたら見出し「ステージ」（`.header`）を描かず、`.no-header` のクラスを付ける（分割代入・className・render・propType の 4 ペア。`docs/stage/README.md`） |
 | `src/components/stage-selector/stage-selector.css` | middle stage selector without header | 見出しが無いときの背景の絵の上の余白（`.no-header .costume-canvas`） |
+| `src/components/sprite-selector/sprite-selector.jsx` | sprite pane above the back strip | 情報の欄と一覧を `.info-and-list` の div で包む（開きと閉じの 2 ペア）。「スプライトを選ぶ」のメニューは包みの外 |
+| `src/components/sprite-selector/sprite-selector.css` | sprite pane above the back strip | `.info-and-list` はふだん `display: contents`（配置を変えない）。Studuino モードで「練習用の基板にもどす」の札が下に出ているあいだ（`data-back-strip`。`studuino-right-column.jsx`）だけ、札の手前で止まりスクロールする箱にする |
 | `src/components/target-pane/target-pane.jsx` | middle stage selector without header | 中サイズのステージ（`STAGE_DISPLAY_SIZES.middle`）のとき StageSelector に `hideHeader` を渡す。SP のスプライトのパネルは `keepStageSelectorHeader` で見出しを残す（分割代入・JSX・propType の 3 ペア） |
 | `test/integration/backdrops.test.js` / `test/integration/sounds.test.js` | middle stage selector without header | 中サイズのステージ（既定）では見出し「Stage」が無いので、ステージを選ぶのに見出しの代わりに列の「Backdrops」の行（`.label`）を押す |
 | `src/components/target-pane/target-pane.jsx` | mobile-sprite-panel suppress-library | MobileSpritePanel が同一ツリーで TargetPane を再描画する際の SpriteLibrary 二重表示を `hideSpriteLibrary` prop で抑止 (issue #572 Phase 2-F) |

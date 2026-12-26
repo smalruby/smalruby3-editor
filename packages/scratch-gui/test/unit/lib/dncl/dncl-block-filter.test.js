@@ -17,12 +17,12 @@ describe('isDnclAllowedBlock', () => {
         expect(isDnclAllowedBlock('operator_random')).toBe(true);
     });
 
-    test('allows control_if and control_repeat but not control_forever or control_wait', () => {
+    test('allows the loops, also control_forever (#4982), and control_if but not control_wait', () => {
         expect(isDnclAllowedBlock('control_if')).toBe(true);
         expect(isDnclAllowedBlock('control_if_else')).toBe(true);
         expect(isDnclAllowedBlock('control_repeat')).toBe(true);
         expect(isDnclAllowedBlock('control_repeat_until')).toBe(true);
-        expect(isDnclAllowedBlock('control_forever')).toBe(false);
+        expect(isDnclAllowedBlock('control_forever')).toBe(true);
         expect(isDnclAllowedBlock('control_wait')).toBe(false);
         expect(isDnclAllowedBlock('control_wait_until')).toBe(false);
         expect(isDnclAllowedBlock('control_stop')).toBe(false);

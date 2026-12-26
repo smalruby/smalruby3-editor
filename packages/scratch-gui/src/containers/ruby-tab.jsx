@@ -57,6 +57,7 @@ import { NIL_PLACEMENT_ERROR_ID } from '../lib/dncl/dncl-nil-placement';
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
+import { firstErrorText, rubyTabBlockErrors } from '../lib/dncl/dncl-ruby-block-errors';
 import { rubyAfterRun, rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
@@ -73,7 +74,7 @@ import {
     UNSUPPORTED_NUMBER_ERROR_ID,
     findBlanks,
 } from '../lib/dncl/dncl-validator';
-import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
+import { BAD_ARGUMENTS_ERROR_ID, RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
 import downloadBlob from '../lib/download-blob';
@@ -1137,6 +1138,8 @@ const RubyTab = (props) => {
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
             // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
             if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
+            // An argument the table tells the reason of (a koshien list not chosen, #5025): Japanese too.
+            if (err.id === BAD_ARGUMENTS_ERROR_ID) return err.message;
             // `不定` where the blocks cannot have it (#3371): Japanese too, it says where to write it.
             if (err.id === NIL_PLACEMENT_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
@@ -1343,19 +1346,22 @@ const RubyTab = (props) => {
                     }
 
                     // Dry-run blocks conversion (no apply — no side effects)
-                    const converter = await targetCodeToBlocks(vm, rubyCode.target, rubyResult.ruby, intl, {
-                        version: rubyVersion,
-                    });
+                    const convert = (ruby) =>
+                        targetCodeToBlocks(vm, rubyCode.target, ruby, intl, { version: rubyVersion });
+                    const converter = await convert(rubyResult.ruby);
                     if (!converter.result) {
                         if (onCannotWrite) {
-                            onCannotWrite({ texts: [dnclValidationErrorMessage] });
+                            onCannotWrite({ texts: [firstErrorText(converter.errors, dnclValidationErrorMessage)] });
                             return false;
                         }
-                        const errors = converter.errors.map((err) => ({
-                            ...err,
-                            text: dnclValidationErrorMessage,
-                        }));
-                        showErrors(errors);
+                        showErrors(
+                            await rubyTabBlockErrors({
+                                ruby: currentRuby,
+                                backErrors: converter.errors,
+                                convert,
+                                fallback: dnclValidationErrorMessage,
+                            }),
+                        );
                         return false;
                     }
                     dryRun = { ruby: currentRuby, dncl: dnclResult.dncl, sourceMap: rubyResult.sourceMap };
@@ -1482,7 +1488,9 @@ const RubyTab = (props) => {
                         const converter = await targetCodeToBlocks(vm, target, back.ruby, intl, {
                             version: rubyVersion,
                         });
-                        return converter.result ? null : { text: dnclValidationErrorMessage };
+                        return converter.result
+                            ? null
+                            : { text: firstErrorText(converter.errors, dnclValidationErrorMessage) };
                     },
                 });
             }

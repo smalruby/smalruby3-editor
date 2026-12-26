@@ -1754,15 +1754,8 @@
     }
   },
   "ruby-0a32d06e0c": {
-    "ja": "a < 1 の間繰り返す:\n    loop do # forever\n      move(1)\n    end",
+    "ja": "a < 1 の間繰り返す:\n    1 == 1 の間繰り返す: # forever\n        move(1)",
     "errors": [
-      {
-        "line": 2,
-        "column": 3,
-        "id": "unsupportedCommand",
-        "name": "loop",
-        "message": "「loop」は日本語タブでは書けない命令です。ルビータブでは書けます。"
-      },
       {
         "line": 3,
         "column": 5,
@@ -1775,15 +1768,8 @@
       "ruby": null,
       "errors": [
         {
-          "line": 2,
-          "column": 5,
-          "id": "unsupportedCommand",
-          "name": "loop",
-          "message": "「loop」は日本語タブでは書けない命令です。ルビータブでは書けます。"
-        },
-        {
           "line": 3,
-          "column": 7,
+          "column": 9,
           "id": "unsupportedCommand",
           "name": "move",
           "message": "「move」は日本語タブでは書けない命令です。ルビータブでは書けます。"
@@ -1968,15 +1954,8 @@
     }
   },
   "ruby-6da82361be": {
-    "ja": "関数 f(x):\n    a < 1 の間繰り返す:\n        loop do\n          [1, 2].each do |y|\n            if @a\n              move(y)\n            end\n          end\n        end",
+    "ja": "関数 f(x):\n    a < 1 の間繰り返す:\n        1 == 1 の間繰り返す:\n            [1, 2].each do |y|\n              if @a\n                move(y)\n              end\n            end",
     "errors": [
-      {
-        "line": 3,
-        "column": 5,
-        "id": "unsupportedCommand",
-        "name": "loop",
-        "message": "「loop」は日本語タブでは書けない命令です。ルビータブでは書けます。"
-      },
       {
         "line": 4,
         "column": 14,
@@ -1996,29 +1975,22 @@
       "ruby": null,
       "errors": [
         {
-          "line": 3,
-          "column": 9,
-          "id": "unsupportedCommand",
-          "name": "loop",
-          "message": "「loop」は日本語タブでは書けない命令です。ルビータブでは書けます。"
-        },
-        {
           "line": 4,
-          "column": 18,
+          "column": 20,
           "id": "unsupportedCommand",
           "name": "each",
           "message": "「each」は日本語タブでは書けない命令です。ルビータブでは書けます。"
         },
         {
           "line": 5,
-          "column": 16,
+          "column": 18,
           "id": "forbiddenPrefix",
           "name": "@",
           "message": "日本語タブでは変数に「@」は使えません"
         },
         {
           "line": 6,
-          "column": 15,
+          "column": 17,
           "id": "unsupportedCommand",
           "name": "move",
           "message": "「move」は日本語タブでは書けない命令です。ルビータブでは書けます。"

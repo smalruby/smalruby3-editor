@@ -34,9 +34,11 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
  * - `results`: an array is `名前_list`; `x = 集める(a)` writes the result into
  *   `x` (`collect(a, into: x_list)`), the second argument of `探す(a, B)` is an
  *   array, `選ぶ(a)` says why its argument is wrong when it is not a string.
+ * - `scripts`: the statements after an endless loop of the program are a script of their own.
  */
 const TABLES = {
     none: {},
+    scripts: { scriptEndsAtEndlessLoop: () => true },
     plain: {
         functions: {
             表示する: { build: (args, ruby) => ruby.send(null, 'puts', args) },
@@ -126,7 +128,12 @@ TABLES.keywords.blockCalls = {
 TABLES.results.keywordCalls = {
     collect: (call, r) => {
         if (call.receiver || call.args.length !== 1 || !hasKeywords(call, ['into'])) return null;
+        if (r.typeOf(call.keywords.into) === 'NilNode') {
+            r.fail('入れる変数がありません', call.keywords.into);
+            return r.keep(call.node);
+        }
         const target = r.expression(call.keywords.into);
+        if (r.typeOf(call.keywords.into) === 'GlobalVariableReadNode') return r.keep(call.node);
         if (target.type !== 'Name' || !target.name.endsWith('_list')) return null;
         return r.assign(
             { ...target, name: target.name.slice(0, -'_list'.length) },

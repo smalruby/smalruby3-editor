@@ -53,6 +53,11 @@ Ruby → 日本語はキーワード引数で終わる呼び出しを表の `key
 結果を引数の変数に書き込む Ruby（`koshien.calc_route(result: x)` のような）は、日本語では値を返す関数として書きます（`x = 最短経路()`）。
 Ruby → 日本語では、`keywordCalls` が `helpers.assign(左の変数, 値)` を返すと、その呼び出しを代入の文として読みます
 （呼び出しが文そのもののときだけ。式の中では読まず、日本語では書けない命令として伝えます）。
+命令は日本語にあるのに引数が理由で書けないとき（結果を入れるのがステージの変数 `$x` のとき）は、`helpers.keep(call.node)` を返すと、
+Ruby のまま残し、引数の誤りだけを伝えます。`keep` は引数を読まないので、先に `helpers.expression` で引数を読んでおきます（読まないと誤りが出ません）。
+引数の誤りを表のことばで伝えたいとき（結果を入れる変数が選ばれていない `nil` など）は、その引数を読む代わりに
+`helpers.fail(message, 引数のノード)` を呼びます（`bad-arguments` の誤りの文になる。日本語 → Ruby の `ruby.fail(message)` と同じ）。
+`null` を返すと、命令そのものも書けない命令として伝えます。`keep` も、呼び出しが文そのもののときだけ使われ、式の中では命令そのものも伝えます。
 
 ブロック付きの呼び出し（`koshien.when_connect_game(name: x) do ... end` のような）は、表の `blockCalls` が読むと、
 日本語では呼び出しだけの 1 行と、その下に同じ字下げで並ぶブロックの中の文になります（`end` の行は日本語にありません。
@@ -66,6 +71,10 @@ Ruby → 日本語では、`keywordCalls` が `helpers.assign(左の変数, 値)
 プログラムが `関数 名前(…):` で定義した関数は、表の同じ名前の関数より先に使います（人が作った関数を、黙って表の関数に置きかえない）。
 関数の引数は Ruby のローカル変数なので、表の `variable` を通しません。大文字で始まる引数（`関数 goukei(Data):`）は、Ruby では前に `_` を付けた名前（`def goukei(_Data)`）にし、
 Ruby → 日本語では、関数の引数のうち `_` と大文字で始まるものを `_` を外した名前に戻します（[`src/parameter-name.js`](src/parameter-name.js)。関数の外のローカル変数 `_A` はそのままです）。
+
+終わらない繰り返し `1 == 1 の間繰り返す` は Ruby の `loop do ... end` です（両方向）。同じ中身の中で後ろに文が続くとき（コメントと関数の定義は除く）は
+`while 1 == 1` にします（`loop` の後ろに文を置けない処理系のため）。いちばん外の段で後ろの文を別のかたまりとして残せる処理系は、表の
+`scriptEndsAtEndlessLoop: (program) => true` で、そこも `loop do` にできます。
 
 ## JaAST の形
 
@@ -104,6 +113,7 @@ npm run test:unit --workspace=packages/ja-notation
 - `plain`: `表示する` が `puts`、`整数(x)` が `x.to_i`（引数の要る関数）
 - `gets`: 入力が `gets` だけの値（`x = gets`、`【整数を入力】` は `gets.to_i`）。Ruby → 日本語では、入力だけを代入する行を入力として読む（表の `input.kindOfAlone`）
 - `keywords`: Ruby がキーワード引数をとる関数（`記録する(x)` は `record(result: x)`、`置く(a, b, c)` は `place(a, at: b, size: c)`）
+- `scripts`: いちばん外の段の終わらない繰り返しの後ろの文を、別のかたまりとして残す（`scriptEndsAtEndlessLoop`）
 - `results`: 配列は `名前_list`。`x = 集める(a)` は結果を `x` に書き込む（`collect(a, into: x_list)`）、`探す(a, B)` の 2 つ目は配列、`選ぶ(a)` は文字列でない引数の理由を言う
 
 誤りは `{code, message, line, column, name?}` をそのまま比べます（`message` もライブラリの出力です）。

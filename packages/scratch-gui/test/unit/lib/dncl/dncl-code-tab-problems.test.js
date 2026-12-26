@@ -3,6 +3,7 @@
 import {
     callsWithoutDefinition,
     codeTabProblems,
+    failingScriptProblems,
     findCulprit,
     isValueOpcode,
     problemWords,
@@ -11,6 +12,7 @@ import {
     scriptLines,
 } from '../../../../src/lib/dncl/dncl-code-tab-problems';
 import { rubyInScriptOrder } from '../../../../src/lib/dncl/dncl-script-order';
+import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
@@ -271,5 +273,64 @@ describe('scriptLines and the errors of the blocks (with the generator)', () => 
     test('is null for a Ruby that is not the one of the blocks', async () => {
         const target = await spriteOf('@a = 1\n');
         expect(scriptLines(target, 2, '@a = 2\n')).toBeNull();
+    });
+
+    // Issue #5078: the reason names the function defined twice, so the block shown has to be the
+    // definition, not another script that only comes with it.
+    describe('two definitions of the same function', () => {
+        /**
+         * Copy the definition block of a function (without the blocks under it), as pasting it does.
+         * @param {object} target - The target.
+         * @param {string} name - The name of the function.
+         */
+        const copyDefinition = (target, name) => {
+            const all = Object.values(target.blocks._blocks);
+            const prototype = all.find((b) => b.opcode === 'procedures_prototype' && b.mutation.proccode === name);
+            const copy = (block, changes) => ({ ...JSON.parse(JSON.stringify(block)), ...changes });
+            const input = { name: 'custom_block', block: 'copy-prototype', shadow: 'copy-prototype' };
+            const definition = target.blocks.getBlock(prototype.parent);
+            target.blocks.createBlock(
+                copy(definition, { id: 'copy', next: null, y: 400, inputs: { custom_block: input } }),
+            );
+            target.blocks.createBlock(copy(prototype, { id: 'copy-prototype', parent: 'copy' }));
+        };
+
+        /**
+         * The blocks told for a target, with the check of the Ruby tab (Ruby → Japanese → Ruby → blocks).
+         * @param {object} target - The target.
+         * @returns {Promise<Array<object>>} The problems.
+         */
+        const problemsOf = (target) =>
+            failingScriptProblems({
+                target,
+                version: 2,
+                check: async (ruby) => {
+                    const japanese = rubyToDncl(ruby, target);
+                    if (japanese.errors.length > 0) return japanese.errors[0];
+                    const converter = makeConverter(target, target.runtime, { version: 2 });
+                    const result = await converter.targetCodeToBlocks(target, dnclToRuby(japanese.dncl).ruby);
+                    return result ? null : converter.errors[0];
+                },
+            });
+
+        test.each([
+            ['alone', 'def self.foo\nend\n'],
+            ['with other scripts', 'def self.foo\n  @x = 1\nend\n\n@a = 1\n\nself.foo\n'],
+            [
+                'that calls a function defined after it',
+                'def self.foo\n  self.bar\nend\n\ndef self.bar\n  @x = 1\nend\n\n@a = 1\n\nself.foo\n',
+            ],
+        ])('%s: one of the definitions is told, and nothing else', async (_name, ruby) => {
+            const target = await spriteOf(ruby);
+            expect(await problemsOf(target)).toEqual([]);
+
+            copyDefinition(target, 'foo');
+            const problems = await problemsOf(target);
+            expect(problems).toHaveLength(1);
+            const block = target.blocks.getBlock(problems[0].blockId);
+            expect(block.opcode).toBe('procedures_definition');
+            expect(target.blocks.getBlock(block.inputs.custom_block.block).mutation.proccode).toBe('foo');
+            expect(problems[0].error.text).toContain('foo');
+        });
     });
 });

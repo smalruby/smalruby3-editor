@@ -207,6 +207,11 @@ describe('dnclToRuby', () => {
             expect(errors).toEqual([{ line: 1, column: 1, message: '「含む」の引数の数が違います' }]);
         });
 
+        test('an error of the arguments does not hide the other errors (Issue #5025)', () => {
+            const { errors } = dnclToRuby('含む(s, a, b)\nx = 乱数');
+            expect(errors.map((e) => e.line)).toEqual([1, 2]);
+        });
+
         test('same-name nesting: 表示する(乱数(乱数(1..10)))', () => {
             expect(convert('表示する(乱数(乱数(1..10)))')).toBe('console.puts(rand(rand(1..10)))');
         });
