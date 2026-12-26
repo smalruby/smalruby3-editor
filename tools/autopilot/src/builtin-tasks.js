@@ -28,7 +28,7 @@ const NOT_MIGRATED = Object.freeze({
 
 const NEW_ISSUE_STEPS = '作った Issue に担当と `🙋 HITL` を付け、Project に入れて Status を Backlog、Kind を Issue にする。';
 
-/** 5 つに共通の、手で行う手順の最後の行。だれがいつ行ったかを、あとから分かるようにする（#4818） */
+/** 組みこみのタスクに共通の、手で行う手順の最後の行。だれがいつ行ったかを、あとから分かるようにする（#4818） */
 const RECORD_RESULT_STEP = '行ったら（することが無かったときも）、日付と結果（作った・直したものがあれば、その番号も）を、この Issue にコメントする（作った Issue ではなく、この手順が書いてある Issue）。';
 
 /**
@@ -74,18 +74,6 @@ const BUILTIN_CATALOG = Object.freeze([
             '先月の「SEO の月次」の Issue があれば、本文の「読む」の「先月の月次の Issue は見つかりませんでした」の行に、その番号を書く。無ければ（最初の月など）そのままでよい。',
             'その題と本文で、コンテナの `bin/bot-gh issue create` で Issue を作る。人間の名義で作ると autopilot が見つけられず、再開したあとに同じ月の Issue をもう 1 つ作ることがある。',
             NEW_ISSUE_STEPS,
-        ],
-    },
-    {
-        name: 'weekly-x-post', legacyId: 'weekly-x-post', scope: 'repo', cron: '0 9 * * 1',
-        label: '今週のスモウルビーの X の文案の Issue を作る',
-        what: '先週 develop に入った PR のうち使う人に見えるものから、「今週のスモウルビー」の X の文案の Issue を作る。投稿は人間が行う。その週の Issue がもうあれば（閉じていても）作らない。紹介するものが無い週も作らない。',
-        manual: [
-            '題「chore(sns): 今週のスモウルビー（YYYY-MM-DD）」（日付はその週の月曜日）の Issue を、閉じたものも含めて探す。あれば終わり。',
-            'GitHub で `is:pr is:merged base:develop merged:<先週の月曜>..<先週の日曜>` を検索し、レッスン・クラス管理・標準課題・エディタの、先生に役立つ変更を 1 つだけ選ぶ。紹介するものが無い週は休む。',
-            '「今週のスモウルビー：」で始め、何ができるようになったかを 75 字までのです・ますの文にする。エディタを変えた週に「画面は変えていません」と書かない。リンクは `https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly`。Scratch と教科書の出版社の名前は使わない。',
-            '画像を 1 枚選んで投稿する（決まりは `docs/autopilot/learnings-and-tasks.md` の「今週のスモウルビー」）。',
-            '手で投稿した週は、その週の Issue が無い。週の途中で autopilot を再開すると、同じ週の Issue が作られることがある。そのときは、投稿せずに閉じる。',
         ],
     },
     {

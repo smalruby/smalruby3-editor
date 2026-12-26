@@ -98,6 +98,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/connection-modal/connection-modal.jsx` | mesh header design system | メッシュの接続のモーダルだけ、ヘッダーの題を太字 1.2rem にし（`.mesh-v2-header-title`）、ヘルプをヘッダーに置かず、どの画面でも本文の下に `MeshV2HelpRow`（`mesh-v2-help-row.jsx`・`meshV2-help`）を出す。その import と `extensionId` の propType（`docs/design-system/components/modal.md` の「つなぐ画面」） |
 | `src/components/gui/gui.jsx` | lesson goal watcher | レッスンモードのあいだ VM を見張り、チャレンジの「できた」を判定して記録・「できた！」を出す常時マウントのコンテナ（`containers/lesson-goal-watcher.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | backpack contents watcher | バックパックに中身があるかを `textbookLayout.backpackHasContents` に知らせ続ける常時マウントのコンテナ（`containers/backpack-contents-watcher.jsx`）の import と配置。中身があるあいだは便利な機能を切にできない（`docs/design-system/textbook-layout.md`） |
+| `src/components/gui/gui.jsx` | reset all dialog | 「すべての設定と記録をリセット」の確かめの画面（`containers/reset-all-dialog.jsx`。開いているときだけ描く）の import と配置（`docs/design-system/textbook-layout.md`） |
 | `src/components/gui/gui.jsx` | block activity diagram | ブロックを右クリック →「アクティビティ図」の項目をブロックのメニューに足し、そのスクリプトの図をパネルに描く常時マウントのコンテナ（`containers/block-activity-diagram.jsx`）の import と配置 |
 | `src/components/gui/gui.jsx` | studuino practice board | Studuino の拡張機能を読みこんだときだけ出す練習用の基板のパネル（`containers/studuino-practice-board.jsx`。document.body への portal。通常モードだけ。Studuino モードの基板は右の列）の import と配置。MobileGui には置かない |
 | `src/components/gui/gui.jsx` | save target | 保存先（パソコンのファイル・Google ドライブ）を VM につなぐ常時マウントのコンテナ（`containers/save-target-sync.jsx`。何も描かない。作品が差しかわったら保存先を外す・`docs/computer-file/README.md`）と、つながったパソコンのファイルへの自動保存（`containers/computer-file-auto-save.jsx`。何も描かない）、保存の知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手（`containers/computer-file-prompts.jsx`）の import と配置。MobileGui も中でこの GUI を描くので、スマホでも働く |
@@ -179,6 +180,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/prompt.jsx` | default local scope in Japanese mode | prop `defaultLocal` が真で範囲の選択肢を出すとき、「変数を作る」「リストを作る」の既定を「このスプライトのみ」にする（メッセージは全体のまま。日本語モードはステージの変数を書けない。`docs/dncl/README.md` の「関連ブロック」・issue #2641）。state の初期値と propTypes の 2 箇所 |
 | `src/containers/prompt.jsx` | IME composition guard | 変数・リスト・ブロック作成ダイアログで IME 変換確定の Enter が OK にならないようにする (issue #1167) |
 | `src/containers/slider-prompt.jsx` | IME composition guard | スライダー範囲設定で IME 変換確定の Enter が OK にならないようにする (issue #1167) |
+| `src/components/slider-prompt/slider-prompt.jsx` / `slider-prompt.css` / `test/unit/containers/slider-prompt.test.jsx` | slider title wrap | スライダーの範囲の画面の長い見出し（ひらがな）を、閉じるボタンの手前で折り返す。`headerTitle` で見出しを包み（`.title`）、`contentLabel` から折り返しの目印（U+200B）を外す（`docs/design-system/components/modal.md` の「長い見出し」） |
 | `src/containers/list-monitor.jsx` | IME composition guard | ステージ上のリスト編集で IME 変換確定の Enter が新規項目挿入にならないようにする (issue #1167) |
 | `src/components/prompt/prompt.jsx` | upstream warning fixes | `Modal` に必須の `id`（`prompt`）を渡す。upstream は渡しておらず prop type 警告が出る (issue #1499) |
 | `src/components/record-modal/record-modal.jsx` | upstream warning fixes | `Modal` に必須の `id`（`recordModal`）を渡す (issue #1499) |
@@ -278,6 +280,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/library/library.jsx` | extension library key | 拡張機能の項目のキーに `extensionId` を使う |
 | `src/containers/extension-library.jsx` | Smalrubot S1 legacy card | 移行期間（2027-11-30 まで）だけ、アーテックロボのカードの後ろに前の名前のカード「スモウルボットS1」を差しこみ、選ばれたら同じ拡張機能 `smalrubotS1` を読みこんで知らせを出す（import・`handleItemSelect`・render・propTypes・mapDispatchToProps の 5 ペア。処理は `src/lib/libraries/extensions/smalrubot-s1/legacy-card.jsx`） |
 | `src/components/library/library.jsx` | modal header actions | `headerActions` を `Modal` に渡す（prop と propType） |
+| `src/components/library/library.jsx` | library header title | `headerTitle` を `Modal` に渡す（prop と propType）。渡すのは拡張機能を選ぶ画面だけ |
 | `src/components/modal/modal.jsx` | modal header actions | ヘッダーの右のボタン置き場 `headerActions`（拡張機能のライブラリ・甲子園のテストのモーダルが使う）。描画と propType |
 | `src/components/modal/modal.css` | modal header actions | `.header-item-actions`（`headerActions` の置き場。LTR / RTL の余白） |
 | `src/components/modal/modal.jsx` | modal header title | `headerTitle` があれば `contentLabel` の代わりに題に出す（機器の接続のモーダルが使う）。描画と propType |
@@ -339,8 +342,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/settings-menu.jsx` | block display menu | 設定のメニューの「ブロックの表示...」の項目と、それを開く dispatch |
 | `src/components/menu-bar/settings-menu.jsx` | smalruby settings menu items | 上の機能のアイコンの import と、分割代入・propTypes のまとまり |
 | `src/components/menu-bar/settings-menu.jsx` | settings menu test id | 設定のメニューの `data-testid="settings-menu"` |
-| `src/components/menu-bar/settings-menu.jsx` | textbook layout | 便利な機能・クラスに参加・表示を最初に戻すの項目 `textbook-settings-items.jsx`（`TextbookSettingsItems`・`TextbookJoinItem`）の import（1 ペア。差しこむ所は `settings menu order` のペアの中。`docs/design-system/textbook-layout.md`・ADR 0011） |
-| `src/components/menu-bar/settings-menu.jsx` | settings menu order | 表示モードの下から最後まで。使う人で分けた並び（生徒 → 便利な機能 → 先生 → 使っていないもの）と、区切りの `MenuSection`。クラスに参加・便利な機能と表示を最初に戻すを差しこみ、クラス管理・ルビー・ブロック表示のペアをこの中に入れる（ブロック表示に `data-testid="settings-block-display"`）。`docs/design-system/textbook-layout.md` の「設定のメニューの並び」 |
+| `src/components/menu-bar/settings-menu.jsx` | textbook layout | 便利な機能・クラスに参加・設定のリセットの項目 `textbook-settings-items.jsx`（`TextbookSettingsItems`・`TextbookJoinItem`）の import（1 ペア。差しこむ所は `settings menu order` のペアの中。`docs/design-system/textbook-layout.md`・ADR 0011） |
+| `src/components/menu-bar/settings-menu.jsx` | settings menu order | 表示モードの下から最後まで。使う人で分けた並び（生徒 → 便利な機能 → 先生 → 使っていないもの）と、区切りの `MenuSection`。クラスに参加・便利な機能・設定のリセットを差しこみ、クラス管理・ルビー・ブロック表示のペアをこの中に入れる（ブロック表示に `data-testid="settings-block-display"`）。`docs/design-system/textbook-layout.md` の「設定のメニューの並び」 |
 | `src/components/menu-bar/preference-menu.jsx` | settings menu order | `PreferenceMenu` が `className` を受けて `MenuItem`（`<li>`）に渡す（分割代入・`MenuItem` の prop・propTypes の 3 ペア）。区切りの `MenuSection` が先頭の項目に付ける線を、先頭がサブメニュー（ルビー）のときも出すため |
 | `src/components/menu-bar/menu-bar.jsx` | textbook layout | `isClassHours` の import と `classroomUsed` の propType（1 行のマーカー）。ようこその吹き出しを授業の時間に出さない条件と、「クラス」を一度使ってから出す条件は、それぞれ `welcome tooltip`・`classroom button` のペアの中 |
 | `src/components/gui/gui.jsx` | textbook layout | 「?」に「フィードバック」「プライバシーポリシー」を足す（メッセージと項目）。バックパックを便利な機能のときだけ出す。`handyFeatures` の分割代入・propType（1 行のマーカー）。コードの上は `legal links` のペアの中で「不具合を報告」だけをルビーと日本語のタブに出す |
@@ -359,12 +362,14 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/gui.jsx` | Japanese tab lock | タブの切りかえ（クリックと矢印キー）を `activateTabUnlessJapaneseLocked` に通す（import と `onActivateTab`。2 ペア） |
 | `src/containers/blocks.jsx` | Japanese tab lock | 日本語で書けないブロックを置いた・クリックしたときに使えない時刻を書く作業場の listener（import と `attachVM`。2 ペア） |
 | `src/containers/extension-library.jsx` | Japanese tab lock | 日本語モードで使えない拡張機能を足したときに使えない時刻を書く（import と `handleItemSelect`。2 ペア） |
+| `src/reducers/menus.js` | reset settings menu | 「設定のリセット」のサブメニューの開閉（定数・rootMenu・initialState・open / selector・export） |
 | `src/reducers/menus.js` | ruby version menu | 「Ruby のバージョン」のサブメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
 | `src/reducers/menus.js` | menu toggle | メニューを押すたびに開閉する `TOGGLE_MENU`（reducer・`toggleMenu`・`toggleEditMenu` / `toggleFileMenu` / `toggleSettingsMenu`） |
 | `src/reducers/menus.js` | extension menus | 甲子園・メッシュ・スモウルボットのメニューの開閉（定数・rootMenu・initialState・open / close / selector・export） |
 | `src/reducers/modals.js` | url loader and koshien modals | URL ローダー・甲子園のテスト・甲子園の設定のモーダル（定数・初期状態・open / close・export）。upstream の `closeConnectionModal` と export の順を変えたところに注記 |
 | `src/reducers/modals.js` | welcome modal | 初めての人向けのウェルカムモーダル `welcomeModal`（定数・初期状態・open / close・export） |
 | `src/containers/extension-library.jsx` | show all extensions | 拡張機能を選ぶ画面の「すべての拡張機能を表示」（`defaultHidden` の拡張を隠す・`?showAllExtensions=`・チェックボックス・`connect` の import と Redux への接続）。upstream は `connect` しないことの注記 |
+| `src/containers/extension-library.jsx` | extension library title wrap | 縦のスマホで見出しを「戻る」とチェックのあいだで折り返す。`headerTitle` で見出しを包み（`extension-library.css` の `.title`）、`title` から折り返しの目印（U+200B）を外す（`docs/design-system/components/modal.md` の「長い見出し」） |
 | `src/containers/extension-library.jsx` | extension translations | 拡張機能の `setFormatMessage` と `translationMap` を constructor で読む |
 | `src/lib/libraries/extensions/index.jsx` | smalruby extensions | スモウルボット・メッシュ・micro:bit More・甲子園のアイコンの import とエントリ（Mesh v1 は終わったので載せない） |
 | `src/lib/libraries/extensions/index.jsx` | hidden by default | upstream の拡張のうち、はじめは隠すもの（`defaultHidden: true`・6 か所） |

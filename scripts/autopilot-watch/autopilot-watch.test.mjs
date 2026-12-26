@@ -13,6 +13,7 @@ import {
     isGuardPath,
     isTaskBody,
     lookbackFrom,
+    notify,
     renderAlert,
     renderReport,
 } from './autopilot-watch.mjs';
@@ -142,4 +143,32 @@ test('知らせの文に、人間がすることと見た範囲を入れる', ()
     assert.match(report, /\*\*1 件見つかりました/);
     assert.match(renderAlert(report), /人間がすること/);
     assert.ok(ALERT_TITLE);
+});
+
+const fakeGh = (open) => {
+    const calls = [];
+    return {
+        calls,
+        pages: () => open,
+        gh: (args) => {
+            calls.push(args);
+            return 'https://github.com/o/r/issues/7\n';
+        },
+    };
+};
+
+test('初めての知らせは、Issue を作り、見つけたものをメンションつきのコメントでも書く', () => {
+    const io = fakeGh([]);
+    notify({ findings: ['タスクの #1 を作ったのが人間ではない'], body: '本文' }, io);
+    assert.deepEqual(io.calls.map((c) => c.slice(0, 2).join(' ')), ['issue create', 'issue comment']);
+    assert.equal(io.calls[1][2], 'https://github.com/o/r/issues/7');
+    const comment = io.calls[1].at(-1);
+    assert.match(comment, /^@takaokouji /);
+    assert.match(comment, /タスクの #1 を作ったのが人間ではない/);
+});
+
+test('開いている知らせがあれば、コメントを 1 つ足すだけ', () => {
+    const io = fakeGh([{ number: 7, title: ALERT_TITLE }]);
+    notify({ findings: ['x'], body: '本文' }, io);
+    assert.deepEqual(io.calls.map((c) => c.slice(0, 3).join(' ')), ['issue comment 7']);
 });
