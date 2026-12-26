@@ -274,6 +274,49 @@ describe('the trace table of the run has its columns in the order of the table t
         expect(predicted.ng).toBe(0);
     }, 20000);
 
+    test('sample Q: a variable that never gets a value has an empty column', async () => {
+        const ja = [
+            'x = 1',
+            'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
+            '    もし x > 5 ならば:',
+            '        k = 1',
+            '    x = x + 1',
+            '表示する(x)',
+        ].join('\n');
+        const { table } = await runJapanese(ja);
+        const shape = predictionShape(ja.split('\n'));
+        expect(namesOf(shape)).toEqual(['label', 'i', 'x', 'k', 'x > 5', 'output']);
+        // Without a table to predict, the run has only the variables that got a value.
+        expect(namesOf(table)).toEqual(['label', 'i', 'x', 'x > 5', 'output']);
+        const ordered = traceTableInPredictionOrder(table, shape);
+        expect(namesOf(ordered)).toEqual(namesOf(shape));
+        expect(column(ordered, 'k')).toEqual(['', '', '', '', '']);
+        // `k` left empty is right, with the table of the run and with the one shown.
+        const values = {
+            i: ['', '1', '2', '3', '4'],
+            x: ['1', '2', '3', '4', '4'],
+            'x > 5': ['', '偽', '偽', '偽', ''],
+            output: ['', '', '', '', '4'],
+        };
+        expect(predictRight(ja, table, values).ng).toBe(0);
+        expect(predictRight(ja, ordered, values).ng).toBe(0);
+    }, 20000);
+
+    test('a condition the run never came to has an empty column', async () => {
+        const ja = [
+            'x = 1',
+            'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+            '    もし x > 5 ならば:',
+            '        もし x > 8 ならば:',
+            '            表示する(x)',
+            '    x = x + 1',
+        ].join('\n');
+        const { table } = await runJapanese(ja);
+        const shape = predictionShape(ja.split('\n'));
+        expect(namesOf(table)).toEqual(['label', 'i', 'x', 'x > 5', 'output']);
+        expect(namesOf(traceTableInPredictionOrder(table, shape))).toEqual(namesOf(shape));
+    }, 20000);
+
     test.each([
         ['A', SAMPLE_A, ['label', 'i', 'Data', 'kosu', 'Data[i] > 3', 'output']],
         ['B', 'x = 1\nx = x * 2\n表示する(x)', ['label', 'x', 'output']],

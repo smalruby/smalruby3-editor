@@ -646,7 +646,7 @@ const DnclTracePrediction = ({
             </>
         );
     } else if (phase === 'run') {
-        // The columns are in the order of the table to predict, to read the two side by side.
+        // The columns are the ones of the table to predict, in its order, to read the two side by side.
         const shownTrace =
             trace && prediction
                 ? { ...trace, table: traceTableInPredictionOrder(trace.table, prediction.shape) }

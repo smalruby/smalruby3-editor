@@ -714,9 +714,29 @@ describe('traceTableInPredictionOrder', () => {
             's',
             'b',
             'a',
+            's > 3',
+            'i > 1',
             'b > 1',
             'output',
         ]);
+    });
+
+    test('a variable or a condition the run never came to has an empty column', () => {
+        const table = tableOf(column('variable', 's', 'var:t:s'));
+        table.rows[0].cells = { 'var:t:s': { text: '1', changed: true } };
+        const ordered = traceTableInPredictionOrder(table, shape);
+        expect(namesOf(ordered)).toEqual(['label', 'i', 's', 's > 3', 'i > 1', 'output']);
+        expect(ordered.columns.map((c) => ordered.rows[0].cells[c.key])).toEqual([
+            undefined,
+            { text: '', changed: false },
+            { text: '1', changed: true },
+            { text: '', changed: false },
+            { text: '', changed: false },
+            undefined,
+        ]);
+        // The table of the run is not touched.
+        expect(namesOf(table)).toEqual(['label', 's', 'output']);
+        expect(Object.keys(table.rows[0].cells)).toEqual(['var:t:s']);
     });
 
     test('without a table, or with only what is shown to predict, nothing changes', () => {

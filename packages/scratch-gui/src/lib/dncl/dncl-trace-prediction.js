@@ -596,27 +596,38 @@ const comparePrediction = (shape, rows, table) => {
     return { cells, ok, ng };
 };
 
+// The kinds of the columns of a trace table, in their order.
+const COLUMN_KINDS = ['label', 'variable', 'condition', 'output'];
+
 /**
- * The trace table of the run with its columns in the order of the table to predict, so that the
- * learner who reads the two side by side finds a variable in the same place. The orders differ when
- * the run does not set the variables in the order they are written, as a loop whose lines set its
- * loop variable: the run writes it again as a loop on a condition, which has no loop variable.
+ * The trace table of the run with the columns of the table to predict, in its order, so that the
+ * learner who reads the two side by side finds a variable in the same place. The columns differ when
+ * the run never came to a variable or a condition (a line in a `もし` that was never true), and the
+ * orders when it does not set the variables in the order they are written, as a loop whose lines set
+ * its loop variable: the run writes it again as a loop on a condition, which has no loop variable.
  * @param {?object} table - The trace table of the run (`dnclTraceTable`).
  * @param {object} shape - The shape (`predictionShape`).
- * @returns {?object} The table. The kinds of columns stay in their order; a column the prediction
- *     does not have comes after the others of its kind, in the order of the run.
+ * @returns {?object} The table. A variable or a condition only the prediction has is an empty column;
+ *     one the prediction does not have comes after the others of its kind, in the order of the run. A
+ *     table with no rows stays as it is.
  */
 const traceTableInPredictionOrder = (table, shape) => {
-    if (!table) return table;
-    const kinds = [...new Set(table.columns.map((column) => column.kind))];
-    const placeOf = ({ kind, name }) => {
-        const at = shape.columns.findIndex((column) => column.kind === kind && column.name === name);
+    if (!table || table.rows.length === 0) return table;
+    const isSame = (a) => (b) => a.kind === b.kind && a.name === b.name;
+    const missing = shape.columns.filter(
+        (column) =>
+            (column.kind === 'variable' || column.kind === 'condition') && !table.columns.some(isSame(column)),
+    );
+    const placeOf = (column) => {
+        const at = shape.columns.findIndex(isSame(column));
         return at < 0 ? shape.columns.length : at;
     };
-    const columns = [...table.columns].sort(
-        (a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || placeOf(a) - placeOf(b),
+    const columns = [...table.columns, ...missing].sort(
+        (a, b) => COLUMN_KINDS.indexOf(a.kind) - COLUMN_KINDS.indexOf(b.kind) || placeOf(a) - placeOf(b),
     );
-    return { ...table, columns };
+    if (missing.length === 0) return { ...table, columns };
+    const emptyCells = Object.fromEntries(missing.map(({ key }) => [key, { text: '', changed: false }]));
+    return { ...table, columns, rows: table.rows.map((row) => ({ ...row, cells: { ...row.cells, ...emptyCells } })) };
 };
 
 /**
