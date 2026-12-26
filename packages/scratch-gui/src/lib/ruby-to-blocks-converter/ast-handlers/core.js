@@ -263,10 +263,10 @@ const CoreHandlers = {
      *   line of a block body it was dropped silently (#1550).
      * - a value no block can hold, e.g. `self`, `{a: 1}`, `Foo`, `/a/` or `"#{x}"`, written as a line by itself;
      *   it became a string such as "self", or was dropped (#1553, #1558). This is also checked at the top level.
-     * A method definition (`def`) does not come here: `visitStatementsNode` has already thrown an error
-     * for it (#1554).
      * - a value made from the value of a call, e.g. `bar + 1` or `bar[1]` (`bar` is a method that returns
      *   a value), written as a line by itself; it comes as an array, and was dropped silently (#5103).
+     * A method definition (`def`) does not come here: `visitStatementsNode` has already thrown an error
+     * for it (#1554).
      * The value of the call itself (`bar`, `"a".reverse`), which comes as an array after its command,
      * is not checked: the line is a command, and comes back as written.
      * @param {object} node - The statement node.
