@@ -71,6 +71,8 @@ class MeshV2Service {
         this.dataSyncTimer = null;
         this.joinDataSyncTimers = [];
         this.pollingTimer = null;
+        this._pollsInFlight = 0;
+        this._forgetPolledEvents();
 
         // Last data send promise to track completion of the most recent data transmission
         this.lastDataSendPromise = Promise.resolve();
@@ -377,6 +379,8 @@ class MeshV2Service {
         this.forgetGroupNodes();
         this.lastSentData = {};
         this.latestQueuedData = {};
+        // 次のグループのメッセージが、前のグループの変数の返事を待たないようにする (#5237)
+        this.lastDataSendPromise = Promise.resolve();
         this._resetBoost();
     }
 }

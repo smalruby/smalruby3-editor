@@ -57,7 +57,7 @@ WebSocket / Polling の判定は `testWebSocket()` で行い、`useWebSocket: fa
 | `gql-operations.js` | ~290 | GraphQL queries / mutations / subscription の定義 |
 | `network-filter.js` | ~170 | エラー分類, 503 検出, testWebSocket |
 | `periodic-sync.js` | ~70 | WebSocket モード時の 15 秒 fallback (`fetchAllNodesData`) |
-| `polling-client.js` | ~110 | Polling モードの 2 秒周期 (`pollEvents` / `POLL_GROUP_DATA`) |
+| `polling-client.js` | ~210 | Polling モードの 2 秒周期 (`pollEvents` / `POLL_GROUP_DATA`)。読む位置の決まり（2 秒戻って読み、読んだものを除く。自分の送りで進めない）もここ |
 | `subscription-manager.js` | ~100 | WebSocket subscription 受信 (`onMessageInGroup`) と dispatch |
 | `heartbeat-manager.js` | ~140 | host/member heartbeat と接続タイマー |
 | `data-sender.js` | ~230 | グローバル変数送信 (REPORT_DATA), `getRemoteVariable`。ブロックを通らない変更（モニターのスライダー）は `sendChangedGlobalVariables` が毎フレーム（`BEFORE_STEP`）見つけて同じ rate limit で送る |
@@ -69,7 +69,7 @@ WebSocket / Polling の判定は `testWebSocket()` で行い、`useWebSocket: fa
 | `name-search-utils.js` | ~55 | グループ名検索のひらがな→hex 変換 |
 | `status-history.js` | ~130 | 状態と履歴のウィンドウ用: 送った・受け取ったメッセージの履歴（メモリに 50 件）と、30 秒に 1 回までの `listNodesInGroup`（#1844）。記録は送受信の try の外・失敗しても送受信に影響させない |
 | `status-snapshot.js` | ~100 | 状態と履歴のウィンドウに渡す値を手元の値だけで作る（通信しない）。ホストは `listNodesInGroup` に入らないので `groupHostId`（サーバーの `hostId`）から足す |
-| `boost.js` | ~550 | メッシュブーストモード（状態・合図・自動で入る条件・ブースト中の送りと読みの決まり）。詳しくは `docs/mesh-v2/README.md` の「メッシュブーストモード」 |
+| `boost.js` | ~530 | メッシュブーストモード（状態・合図・自動で入る条件・ブースト中の送りの決まり）。詳しくは `docs/mesh-v2/README.md` の「メッシュブーストモード」 |
 
 mesh-service.js は **mixin パターン** で各 manager を `Object.assign(MeshV2Service.prototype, XxxMixin)` として集約している (issue #566)。`this.X` 参照はすべて MeshV2Service インスタンスを指すため、外部 API は単一のクラスに見える。
 
