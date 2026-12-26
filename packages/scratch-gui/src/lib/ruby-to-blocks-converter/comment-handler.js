@@ -104,10 +104,27 @@ const CommentHandler = {
     /**
      * Associate extracted source comments with blocks or create workspace comments.
      * Called after all blocks have been created in targetCodeToBlocks.
+     * The comments in the modules read from other sprites go to the blocks of the modules, as when the
+     * module is written in this code (issue #5114). Without them `syncModules` would take the comments
+     * away from the sprite that has the module too.
      * @param {object} parseResult - The prism parse result
      * @param {string} sourceCode - The original source code
      */
     _associateSourceComments(parseResult, sourceCode) {
+        this._associateCommentsOfCode(parseResult, sourceCode);
+        this._context.importedModules.forEach((imported) => {
+            this._withImportedCode(imported, () =>
+                this._associateCommentsOfCode({ value: imported.root, comments: imported.comments }, imported.code),
+            );
+        });
+    },
+
+    /**
+     * Associate the comments of one code (this code, or that of a module read from another sprite).
+     * @param {object} parseResult - The prism parse result
+     * @param {string} sourceCode - The source code
+     */
+    _associateCommentsOfCode(parseResult, sourceCode) {
         const sourceComments = this._extractSourceComments(parseResult, sourceCode);
         if (sourceComments.length === 0) {
             return;

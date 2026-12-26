@@ -13,7 +13,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 加えて以下の補助機能も提供：
 
-- **戻り値ブロック**: メソッドからの戻り値を扱う仕組み（`returnValue`, `returnValueTruthy`）
+- **戻り値ブロック**: メソッドからの戻り値を扱う仕組み（`returnValue`, `returnValueTruthy`, `setListToReturnValue`）
 - **ブロックパラメータ**: ブロック内で受け取る引数 (`_1`, `_2` ...) を取得する仕組み (`blockParam`)
 
 ## ユーザーストーリー
@@ -45,6 +45,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
   - `stringMethod`, `arrayMethod`, `hashMethod` — メソッド実行ディスパッチ
   - `arrayMethodWithBlock`, `hashMethodWithBlock` — ブロック付きメソッド
   - `blockParam` — ブロック内の引数取得 (`_1`, `_2` ...)
+- `packages/scratch-vm/src/extensions/smalruby_ruby/block-params.js` — ブロック内の引数の値を、くり返しごとに持つ・読む
 - `packages/scratch-vm/src/extensions/smalruby_ruby/translations.json` — i18n
 - メソッド実装は別ファイルに分割（要追加調査: string-methods.js, array-methods.js, hash-methods.js 等）
 
@@ -60,13 +61,14 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 | opcode | 説明 |
 |---|---|
-| `stringMethod` | 文字列メソッド呼び出し（`upcase`, `gsub`, `split` など）。`split` の値は項目を空白でつないだ文字列で、分けた項目はスレッドにも控える |
+| `stringMethod` | 文字列メソッド呼び出し（`upcase`, `gsub`, `split` など）。`split` の値は項目を空白でつないだ文字列で、分けた項目はスレッドにも控える（`lines`・`sort`・`reverse`・`keys`・`values` も同じ） |
 | `arrayMethod` | 配列メソッド呼び出し（`first`, `last`, `reverse`, `[]` など）。`[]` は `split` の値の n 番目の項目（`"10:3".split(":")[0]` は `"10"`。負の数は後ろから） |
 | `arrayMethodWithBlock` | ブロック付き配列メソッド（`each`, `map`, `select` など）|
 | `hashMethod` | ハッシュメソッド呼び出し |
 | `hashMethodWithBlock` | ブロック付きハッシュメソッド |
 | `returnValue` | メソッドの戻り値取得 |
 | `returnValueTruthy` | 戻り値の真偽（Ruby 流: nil/false/'' のみ偽）|
+| `setListToReturnValue` | リスト [LIST_NAME] を戻り値にする。直前のメソッドが配列を返すなら、その項目でリストの中身を全部入れかえる（`$a = "10:3".split(":")`）。配列でない値は 1 項目、値が無ければ空になる。リストが無ければ何もしない |
 | `blockParam` | ブロック内引数取得 (`_1`, `_2` ...) |
 
 > 各ブロックの Ruby 表現は [`docs/smalruby-language-spec-extensions.ja.md`](../smalruby-language-spec-extensions.ja.md) を参照。
@@ -74,8 +76,13 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 ## Ruby のセマンティクスとの関係
 
 - 戻り値は **スレッドローカル** (`util.thread._smalrubyReturnValue`) に保存される
+- 配列を返すメソッドの項目は、スレッドに 2 つに分けて控える（どちらも `{value, items}`）。値の文字列からは、空白を含む項目を分けなおせないため
+  - `_smalrubyReturnItems`: `split` だけが書く。続けて書いたメソッド（`split(":")[0]`・`split(":").first`）が読む
+  - `_smalrubyReturnArray`: `split`・`lines`・`sort`・`reverse`・`keys`・`values` が書き、ほかのメソッドは消す。`setListToReturnValue` のためだけのもので、戻り値の計算には使わない（使うと `"10:03".split(":").sort.first` のような、もうある作品の値が変わる）
+- `setListToReturnValue` のフィールド `LIST_NAME` は、リストの id ではなく名前を持つ（甲子園の「リストに保存する」と同じ）。コードタブでリストの名前を変えても、ブロックの名前は変わらない
 - Ruby の真偽値判定（`nil`, `false`, 空文字を「偽」、それ以外を「真」）を `returnValueTruthy` で再現
 - ブロック内引数 (`_1`, `_2`) は Ruby 2.7+ の Numbered Block Parameters を意識
+- 二重のくり返しでは、どちらの引数も `_1` になる。引数の値はくり返しごとに持ち、どのくり返しの引数かは注釈の名前で見分ける（決まりは [`bridging-patterns.md`](../ruby-editor/bridging-patterns.md) の P13）
 
 ## 設定・データ永続化
 
@@ -83,7 +90,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 ## テスト
 
-- VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js` ほか
+- VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js`・`extension_smalruby_ruby_nested_block_params.js` ほか
 
 ## 関連ドキュメント
 

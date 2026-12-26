@@ -3,6 +3,7 @@ import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
 import { nodeTypeName } from '../node-walk';
+import { CASE_SUBJECT_CALL_MARKER, isMethodBlock } from '../return-value-temps';
 import ControlFlowDef from './control-flow-def';
 
 // The marker of the blocks that call the methods of the condition of a loop again at the end of
@@ -166,10 +167,7 @@ const ControlFlowHandlers = {
      * @returns {RubyToBlocksConverterError} The error.
      */
     _caseHeadError(lineNode, lastNode) {
-        const start = this._byteOffsetToCharOffset(lineNode.location.startOffset);
-        const end = this._byteOffsetToCharOffset(lastNode.location.startOffset + lastNode.location.length);
-        const head = this._context.sourceCode
-            .slice(start, end)
+        const head = this._sourceBetween(lineNode, lastNode)
             .replace(/\s*\n\s*/g, ' ')
             .replace(/\(\s+/g, '(')
             .replace(/\s+\)/g, ')');
@@ -202,6 +200,40 @@ const ControlFlowHandlers = {
         throw this._caseHeadError(lineNode, valueNode);
     },
 
+    /**
+     * The value of the subject of a `case` for one more `when`: the same blocks as the first time, that read
+     * the values of the calls made the first time. The calls of this visit are dropped, so the methods
+     * are called once (issue #5115).
+     * @param {object} subjectNode - The node of the subject.
+     * @param {Array} subjectCalls - The blocks put before the `case` by the first visit.
+     * @param {object} callState - The state before the first visit (see `_methodCallState`).
+     * @returns {*} The value.
+     */
+    _caseSubjectAgain(subjectNode, subjectCalls, callState) {
+        const context = this._context;
+        const after = this._methodCallState();
+        // The calls get the same variables as the first time (e.g. `@_return_foo_1_`).
+        context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
+        context.savedReturnValueInStatement = callState.savedReturnValueInStatement;
+        // A line of the Ruby code stays mapped to the calls that are kept.
+        const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
+        let split;
+        try {
+            split = this._splitPreBlocksAndValue(this._visitAsValue(subjectNode));
+        } finally {
+            context.methodCallIndices = after.methodCallIndices;
+            context.savedReturnValueInStatement = after.savedReturnValueInStatement;
+        }
+        this._moveReturnValueSources(split.value, split.preBlocks, subjectCalls);
+        split.preBlocks.forEach((b) => this._discardBlock(b));
+        this._forgetRemovedBlocks();
+        if (nodeToBlockMap && subjectCalls.length > 0) {
+            context.nodeToBlockMap.clear();
+            nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
+        }
+        return split.value;
+    },
+
     visitCaseNode(node) {
         const subjectNode = node.predicate;
         if (!subjectNode) {
@@ -214,20 +246,21 @@ const ControlFlowHandlers = {
         }
         const saved = this._saveContext();
 
-        const subjectResult = this._visitAsValue(subjectNode);
-        const subjectSplit = this._splitPreBlocksAndValue(subjectResult);
+        const callState = this._methodCallState();
+        const subjectSplit = this._splitPreBlocksAndValue(this._visitAsValue(subjectNode));
         this._rejectNonValueInCase(subjectSplit.value, node, subjectNode);
-        const preBlocks = subjectSplit.preBlocks;
-        // Each `when` visits the subject again (a block can be used only once), so drop this one.
-        if (this._isBlock(subjectSplit.value)) {
-            this._discardBlock(subjectSplit.value);
-        }
+        // The subject is calculated once, before the first `when`: its methods are called once, as in Ruby.
+        const subjectCalls = subjectSplit.preBlocks;
+        const preBlocks = [...subjectCalls];
 
         const subjectSource = this._getSource(subjectNode);
 
         this._context.caseCounter++;
         const caseIndex = this._context.caseCounter;
         const commentText = `@ruby:syntax:case:${subjectSource}:${caseIndex}`;
+        subjectCalls.filter(isMethodBlock).forEach((b) => {
+            b.comment = this._createComment(`${CASE_SUBJECT_CALL_MARKER}:${caseIndex}`, b.id);
+        });
 
         const whenNodes = node.conditions;
         const elseNode = node.elseClause;
@@ -247,11 +280,9 @@ const ControlFlowHandlers = {
                 throw this._caseHeadError(whenNode, whenNode.conditions[whenNode.conditions.length - 1]);
             }
 
-            // Re-process subject for each 'when' to avoid reusing the same block
-            const currentSubjectResult = this._visitAsValue(subjectNode);
-            const currentSubjectSplit = this._splitPreBlocksAndValue(currentSubjectResult);
-            const currentSubject = currentSubjectSplit.value;
-            preBlocks.push(...currentSubjectSplit.preBlocks);
+            // A block can be used only once, so each `when` after the first one has its own blocks of the value
+            const currentSubject =
+                index === 0 ? subjectSplit.value : this._caseSubjectAgain(subjectNode, subjectCalls, callState);
 
             const conditionNode = whenNode.conditions[0];
             const rhResult = this._visitAsValue(conditionNode);
@@ -259,8 +290,17 @@ const ControlFlowHandlers = {
             const currentRh = rhSplit.value;
             this._rejectNonValueInCase(currentRh, whenNode, conditionNode);
             preBlocks.push(...rhSplit.preBlocks);
+            this._keepReturnValuesInVariables(currentRh);
+            // `when foo("x".upcase)`: the call is written in the line of the `when`, not just after the method block.
+            rhSplit.preBlocks
+                .filter((b) => this._isBlock(b) && b.opcode === 'procedures_call')
+                .forEach((b) => this._keepReturnValuesInVariables(b));
 
+            // The statements in the body count their calls again; the calls of the next `when` go on from here,
+            // or they would save their values in the variables of the calls before (issue #5115).
+            const headState = this._methodCallState();
             const body = this._processStatement(whenNode.statements);
+            Object.assign(this._context, headState);
 
             // Create subject == rh block
             const condBlock = this._createBlock('operator_equals', 'value_boolean');
@@ -705,8 +745,7 @@ const ControlFlowHandlers = {
         }
         if (this._getBlockType(blocks[blocks.length - 1]) === 'terminate') {
             // Nothing can follow it, and Ruby never checks the condition.
-            const line = this._getNodeStartLine(node.predicate);
-            const lineSource = line ? (context.sourceCode.split('\n')[line - 1] || '').trim() : '';
+            const lineSource = this._lineSourceOf(node.predicate);
             throw new RubyToBlocksConverterError(
                 node.predicate,
                 this._translator(messages.beginLoopBodyNeverEnds, {

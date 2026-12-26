@@ -10,6 +10,7 @@ import {
     methodCallsOf,
     methodNameOf,
     returnValueIdsIn,
+    SET_LIST_OPCODE,
     valueInputIds,
 } from './method-calls';
 
@@ -184,9 +185,7 @@ export const createBlockLabeler = ({
         }
         const input = (name) => inputValue(blocks, block, name);
         if (isReturnValueBlock(block)) {
-            const source = callsOf(blocks).sources.get(id);
-            if (source) return methodText(blocks, blocks[source]);
-            return (blockText && blockText(block)) || f('returnValue');
+            return methodTextOf(blocks, id) || (blockText && blockText(block)) || f('returnValue');
         }
         if (SYMBOL_OPERATORS[opcode]) {
             const [symbol, left, right] = SYMBOL_OPERATORS[opcode];
@@ -279,6 +278,12 @@ export const createBlockLabeler = ({
         if (method === '[]') return `${receiver}[${args.join(', ')}]`;
         if (method === '*') return `${receiver} × ${args.join(', ')}`;
         return `${receiver}.${method}${args.length > 0 ? `(${args.join(', ')})` : ''}`;
+    };
+
+    // 「戻り値」を読むブロックの id から、その値を返すメソッドの文。まとめられないときは null
+    const methodTextOf = (blocks, id) => {
+        const source = callsOf(blocks).sources.get(id);
+        return source ? methodText(blocks, blocks[source]) : null;
     };
 
     // ▼のメニューのシャドウの値（メッセージ・キー・触れる相手など）
@@ -439,6 +444,11 @@ export const createBlockLabeler = ({
                 return f('broadcastAndWait', { name: input('BROADCAST_INPUT') });
             case 'data_setvariableto':
                 return f('setVariable', { variable: fieldValue(block, 'VARIABLE'), value: input('VALUE') });
+            case SET_LIST_OPCODE:
+                return f('setList', {
+                    list: fieldValue(block, 'LIST_NAME'),
+                    value: methodTextOf(blocks, id) || f('returnValue'),
+                });
             case 'data_changevariableby':
                 return f('changeVariable', { variable: fieldValue(block, 'VARIABLE'), value: input('VALUE') });
             case 'control_wait':

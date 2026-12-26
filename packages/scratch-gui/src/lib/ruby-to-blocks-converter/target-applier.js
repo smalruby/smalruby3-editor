@@ -11,6 +11,26 @@ const costumesMap = new Map(costumesLibrary.map((c) => [c.name, c]));
 const soundsMap = new Map(soundsLibrary.map((s) => [s.name, s]));
 const backdropsMap = new Map(backdropsLibrary.map((b) => [b.name, b]));
 
+// The fields that point at a variable (not at a list) by its name, without its id: `sensing_of`, the
+// `reverse!` of a string, `koshien.map_from` and the menu of the mesh (issue #5039).
+const VARIABLE_NAME_FIELDS = new Set(['VARIABLE', 'PROPERTY', 'MAP', 'variableNames']);
+
+/**
+ * Whether a block uses a variable, by its id or by its name.
+ * @param {object} block - The block.
+ * @param {object} variable - The variable.
+ * @returns {boolean} true if it does.
+ */
+const usesVariable = (block, variable) =>
+    Object.keys(block.fields || {}).some((name) => {
+        const field = block.fields[name];
+        if (!field) return false;
+        if (field.id === variable.id) return true;
+        const isName =
+            VARIABLE_NAME_FIELDS.has(name) || (name === 'RECEIVER' && block.opcode === 'smalrubyRuby_stringMethod');
+        return isName && !field.id && field.value === variable.name;
+    });
+
 /**
  * Mixin for applying blocks to a VM target.
  */
@@ -309,6 +329,8 @@ const TargetApplier = {
                 );
             });
 
+            this._deleteVariablesReplacedByLists(target, stage);
+
             // `studuino do ... end` sets the port settings of Studuino mode (#2218, #3155)
             this._applyStuduinoSettings();
 
@@ -430,6 +452,41 @@ const TargetApplier = {
             if (classInfo && typeof this.vm.emitTargetsUpdate === 'function') {
                 this.vm.emitTargetsUpdate();
             }
+        });
+    },
+
+    /**
+     * Delete the variable `a` that `$a = "10:3".split(":")` had before it set the list `a` (issue #5039),
+     * when no block of the project uses it any more. With both, the list is `$_a_list_` in Ruby. Code that
+     * names the list beside the variable (`$_a_list_ = ...`, or `list(...)` of version 1) keeps both. A
+     * cloud variable is kept: its value is shared with the others who run the project.
+     * @param {Target} target - The VM target the blocks were applied to.
+     * @param {Target} stage - The stage.
+     */
+    _deleteVariablesReplacedByLists(target, stage) {
+        const names = new Set(
+            Object.values(this._context.blocks)
+                .filter((block) => block.opcode === 'smalrubyRuby_setListToReturnValue')
+                .map((block) => block.fields.LIST_NAME.value),
+        );
+        const isListInCode = (rubyName) =>
+            this._analyses().some(({ variables }) =>
+                Boolean(variables.uses[rubyName] && variables.uses[rubyName].list),
+            );
+        names.forEach((name) => {
+            const list = this._context.lists[name];
+            if (!list || (list.scope !== 'global' && list.scope !== 'instance')) return;
+            if (!isListInCode(this._rubyNameOfVariable(list))) return;
+            const owner = list.scope === 'global' ? stage : target;
+            const variable = Object.values(owner.variables).find(
+                (v) => v.name === name && v.type === Variable.SCALAR_TYPE,
+            );
+            if (!variable || variable.isCloud) return;
+            const targets = (this.vm.runtime && this.vm.runtime.targets) || [target, stage];
+            const isUsed = targets.some((t) =>
+                Object.values(t.blocks._blocks).some((block) => usesVariable(block, variable)),
+            );
+            if (!isUsed) owner.deleteVariable(variable.id);
         });
     },
 };

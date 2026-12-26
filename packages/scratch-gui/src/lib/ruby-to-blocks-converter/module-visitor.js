@@ -3,7 +3,8 @@ import { findTargetsWithModule, generateTargetCode, extractModuleCode } from '..
 import RubyParser from '../ruby-parser';
 import { messages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
-import { nodeTypeName } from './node-walk';
+import { byteToCharMapOf } from './node-utils';
+import { nodeTypeName, parentIndexOf } from './node-walk';
 import { unwrapWithoutScreenRefreshDefs } from './screen-refresh-defs';
 
 /**
@@ -58,9 +59,10 @@ const ModuleVisitor = {
      * generates Ruby code from the found sprite, extracts the module definition,
      * parses it, and stores the DefNodes in this._context.modules.
      * @param {string} moduleName - The module name to import
+     * @param {object} includeNode - The node of `include`, where an error in the module is shown
      * @returns {boolean} true if the module was successfully imported
      */
-    _importModuleFromOtherSprites(moduleName) {
+    _importModuleFromOtherSprites(moduleName, includeNode) {
         if (!this.vm || !this.vm.runtime) return false;
 
         const currentTargetId = this._context.target ? this._context.target.id : null;
@@ -83,6 +85,16 @@ const ModuleVisitor = {
         // The parsed result should be: ProgramNode > StatementsNode > [ModuleNode]
         const root = parseResult.value;
         unwrapWithoutScreenRefreshDefs(root).forEach((def) => this._context.warpDefNodes.add(def));
+        this._context.importedModules.push({
+            code: moduleCode,
+            byteToChar: byteToCharMapOf(moduleCode),
+            root,
+            parentOfNode: parentIndexOf(root),
+            includeNode,
+            comments: parseResult.comments,
+            lineToNodeMap: new Map(),
+            containerNodeRanges: [],
+        });
         this._analyzeImported(root, moduleCode);
         let moduleNode = null;
         if (root.statements && root.statements.body) {

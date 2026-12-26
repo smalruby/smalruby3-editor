@@ -3,18 +3,7 @@
  * Each class (Array, Number, etc.) has its own executor function.
  */
 
-/**
- * Set block params on the current thread for blockParam REPORTER.
- * @param {object} util - Block utility.
- * @param {string} key - Parameter key (e.g., '_1').
- * @param {*} value - The value to set.
- */
-const setBlockParam = (util, key, value) => {
-    if (!util.thread._smalrubyBlockParams) {
-        util.thread._smalrubyBlockParams = {};
-    }
-    util.thread._smalrubyBlockParams[key] = value;
-};
+const { commentTextOf, setBlockParam } = require('./block-params');
 
 /**
  * Look up a list variable by id+name (defensive — id is authoritative,
@@ -54,15 +43,8 @@ const peekReceiverBlock = (util) => {
  * @returns {string} Comment text.
  */
 const peekBlockCommentText = (util) => {
-    const target = util.target;
     if (!util.thread || typeof util.thread.peekStack !== 'function') return '';
-    if (!target || !target.blocks || typeof target.blocks.getBlock !== 'function') return '';
-    const blockId = util.thread.peekStack();
-    if (!blockId) return '';
-    const block = target.blocks.getBlock(blockId);
-    if (!block || !block.comment || !target.comments) return '';
-    const comment = target.comments[block.comment];
-    return (comment && comment.text) || '';
+    return commentTextOf(util.target, util.thread.peekStack());
 };
 
 /**
@@ -147,17 +129,13 @@ const parseListRefsFromComment = (commentText) => {
     const refs = {};
     if (!commentText) return refs;
     // Format: @ruby:list_ref:<KEY>:<id>:<name>
-    // <id> contains arbitrary chars including colons; we split on the last
-    // colon by anchoring the prefix and capturing the remainder.
+    // <id> is random and can have colons; <name> (`_hash_h_keys_`) has none.
     const re = /@ruby:list_ref:([A-Z_]+):([^\n]+)/g;
     let m;
     while ((m = re.exec(commentText)) !== null) {
         const key = m[1];
         const rest = m[2];
-        // rest is "<id>:<name>". Names cannot contain newlines but may contain
-        // colons in theory; ids are random short strings without ":\n". We split
-        // on the LAST ":" to allow colons in name (defensive).
-        const idx = rest.indexOf(':');
+        const idx = rest.lastIndexOf(':');
         if (idx < 0) continue;
         const id = rest.slice(0, idx);
         const name = rest.slice(idx + 1);

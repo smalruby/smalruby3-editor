@@ -240,6 +240,82 @@ export const caseInfoOf = (Generator, block) => {
 };
 
 /**
+ * Whether a block calls a method of the subject of a `case` after it, or saves its value
+ * (`@ruby`:case_subject_call:<number>, issue #5115): it is not written, as the subject is written in the
+ * line of the `case`. When the `case` is not there (changed on the blocks screen), it is written.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @returns {boolean} True if it is not written.
+ */
+const isCaseSubjectCall = (Generator, block) => {
+    const id = Generator.rubyMarkerValue(block, '@ruby:case_subject_call:');
+    if (id === null) return false;
+    for (let b = Generator.getBlock(block.next); b; b = Generator.getBlock(b.next)) {
+        const caseInfo = caseInfoOf(Generator, b);
+        if (caseInfo && caseInfo.id === id) return true;
+    }
+    return false;
+};
+
+/**
+ * The statements that run before a block, the nearest first: those before the statement that holds it,
+ * and those before each C block that holds that.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @yields {object} The statement.
+ */
+const statementsBefore = function* (Generator, block) {
+    for (let child = block; child; ) {
+        const parent = child.parent ? Generator.getBlock(child.parent) : null;
+        if (parent && parent.next === child.id) yield parent;
+        child = parent;
+    }
+};
+
+const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
+
+/**
+ * The code of the subject of a `case` that a block reads the value of: the block that calls a method of the
+ * subject, or that saves its value, is not written (see `isCaseSubjectCall`), so the call is written
+ * where its value is read (issue #5133).
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - A smalrubyRuby_returnValue block, or a data_variable block of a saved value.
+ * @returns {?Array} The code and its order, or null when the value is not of such a block.
+ */
+export const caseSubjectCallCode = (Generator, block) => {
+    const isVariable = block.opcode === 'data_variable';
+    if (isVariable && !/^_ret\d+$/.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
+    for (const statement of statementsBefore(Generator, block)) {
+        if (isVariable) {
+            if (
+                statement.opcode === 'data_setvariableto' &&
+                Generator.getFieldId(statement, 'VARIABLE') === Generator.getFieldId(block, 'VARIABLE')
+            ) {
+                if (!isCaseSubjectCall(Generator, statement)) return null;
+                return Generator.blockToCode(Generator.getBlock(statement.inputs.VALUE.block));
+            }
+        } else if (METHOD_OPCODE_PATTERN.test(statement.opcode)) {
+            if (!isCaseSubjectCall(Generator, statement)) return null;
+            const order =
+                Generator.getFieldValue(statement, 'METHOD') === '*'
+                    ? Generator.ORDER_MULTIPLICATIVE
+                    : Generator.ORDER_FUNCTION_CALL;
+            return [Generator[statement.opcode](statement).trim(), order];
+        }
+    }
+    return null;
+};
+
+/**
+ * The names that the generator writes in another way than the text of the subject of a `case` has them:
+ * the instance variables of `attr_accessor`.
+ * @param {object} Generator - The RubyGenerator.
+ * @returns {object} The names, for `isSameExpression`.
+ */
+export const namesInCaseSubject = (Generator) =>
+    Object.fromEntries([...(Generator._attrAccessorNames || [])].map((name) => [`@${name}`, name]));
+
+/**
  * The comments of the blocks in the inputs of a block, without the comment of the block itself.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.
@@ -271,6 +347,9 @@ export default function (Generator) {
         // A block that calls a method of the condition of a loop again at the end of its body is not
         // written: the condition is written once, as in Ruby (issue #1606).
         if (!this.isConnectedValue(block) && isLoopConditionCall(this.getCommentText(block))) {
+            return this.blockToCode(this.getBlock(block.next));
+        }
+        if (!this.isConnectedValue(block) && isCaseSubjectCall(this, block)) {
             return this.blockToCode(this.getBlock(block.next));
         }
         // The body of `begin ... end while cond` before the loop is written once, in the loop (issue #1610).
@@ -343,7 +422,18 @@ export default function (Generator) {
             // A value-only line (`@a # c`) is a value block by itself: its code has no line break.
             code = `${code} # ${inlineComment.trim()}`;
         }
-        return commentCode + code + nextCode + endCode;
+        const written = commentCode + code + nextCode + endCode;
+        // A method of a module goes to the code of the module with its comments (issue #5114)
+        if (block._moduleNameInScrub) {
+            const moduleName = block._moduleNameInScrub;
+            delete block._moduleNameInScrub;
+            if (!this._moduleMethodCodes[moduleName]) {
+                this._moduleMethodCodes[moduleName] = [];
+            }
+            this._moduleMethodCodes[moduleName].push(written);
+            return '';
+        }
+        return written;
     };
 
     return Generator;

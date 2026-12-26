@@ -4,6 +4,19 @@ import { rubyMethodNameOfProccode } from '../ruby-method-name';
 import { RubyToBlocksConverterError } from './errors';
 import { myBlocksMessages } from './my-blocks';
 
+/**
+ * The marker of a block that calls a method of the subject of a `case` (`@ruby`:case_subject_call:<number>,
+ * the number of the `case`), or saves its value: the subject is written in the line of the `case` (issue #5115).
+ */
+export const CASE_SUBJECT_CALL_MARKER = '@ruby:case_subject_call';
+
+/**
+ * Whether a block calls a method of a string, an array or a hash (`"ab".reverse`).
+ * @param {*} block - The block.
+ * @returns {boolean} True if it does.
+ */
+export const isMethodBlock = (block) => !!block && /^smalrubyRuby_\w+Method$/.test(block.opcode);
+
 const RETURN_VALUE_OPCODE = 'smalrubyRuby_returnValue';
 const TEMP_PREFIX = '@_ret';
 const RETURN_VALUE_TEMP_TYPE = '';
@@ -33,7 +46,32 @@ const ReturnValueTemps = {
     },
 
     /**
+     * Make the return value reporters of a value read the calls of an earlier visit of the same node.
+     * @param {*} value - The value of the later visit.
+     * @param {Array} calls - The blocks put before the statement by the later visit.
+     * @param {Array} earlierCalls - Those of the earlier visit, in the same order.
+     */
+    _moveReturnValueSources(value, calls, earlierCalls) {
+        const sources = this._context.returnValueSources || {};
+        this._returnValueBlocksIn(value).forEach((reporter) => {
+            const index = calls.findIndex((b) => this._isBlock(b) && b.id === sources[reporter.id]);
+            if (index >= 0) this._recordReturnValueSource(reporter, earlierCalls[index]);
+        });
+    },
+
+    /**
+     * Have the return values in a value saved in variables, even one that is used once just after its
+     * call: the generator can write the call only in the first line of a statement, not in its `when`.
+     * @param {*} value - The value.
+     */
+    _keepReturnValuesInVariables(value) {
+        if (!this._context.returnValuesToSave) this._context.returnValuesToSave = new Set();
+        this._returnValueBlocksIn(value).forEach((b) => this._context.returnValuesToSave.add(b.id));
+    },
+
+    /**
      * The return value reporters in the inputs of a block, not those in the statements of a C block.
+     * The `when`s of a `case` are compared before a statement runs, so those of all of them are included.
      * @param {object} block - A block of the statement.
      * @returns {Array<object>} The reporters, in the order of the inputs.
      */
@@ -50,6 +88,9 @@ const ReturnValueTemps = {
                 const input = b.inputs[name];
                 if (input && input.block) walk(this._context.blocks[input.block]);
             });
+            const caseMarker = b.inputs && b.inputs.SUBSTACK2 ? this._caseMarkerOf(b) : null;
+            const next = caseMarker ? this._context.blocks[b.inputs.SUBSTACK2.block] : null;
+            if (next && this._caseMarkerOf(next) === caseMarker) walk(next);
         };
         if (this._isBlock(block)) walk(block);
         return found;
@@ -66,7 +107,10 @@ const ReturnValueTemps = {
     _returnValueTempTaken(n) {
         const context = this._context;
         if (!context.returnValueTempsInSource) {
-            const source = context.rootNode ? this._getSource(context.rootNode) : '';
+            const source = [
+                context.rootNode ? this._getSource(context.rootNode) : '',
+                ...(context.importedModules || []).map(({ code }) => code),
+            ].join('\n');
             const numbers = new Set();
             let match;
             TEMP_NAME_PATTERN.lastIndex = 0;
@@ -132,6 +176,7 @@ const ReturnValueTemps = {
     _saveReturnValuesUsedTwice(result, node) {
         if (!_.isArray(result) || result.length < 2) return result;
         const sources = this._context.returnValueSources || {};
+        const toSave = this._context.returnValuesToSave || new Set();
         const indexIn = (list, id) => list.findIndex((b) => this._isBlock(b) && b.id === id);
         const saved = [];
         result.forEach((consumer, i) => {
@@ -140,7 +185,11 @@ const ReturnValueTemps = {
                 const sourceId = sources[reporter.id];
                 const sourceIndex = sourceId ? indexIn(result, sourceId) : -1;
                 if (sourceIndex < 0) return;
-                if (reporters.length >= 2 || sourceIndex !== i - 1) {
+                if (
+                    reporters.some((other) => sources[other.id] !== sourceId) ||
+                    sourceIndex !== i - 1 ||
+                    toSave.has(reporter.id)
+                ) {
                     saved.push({ reporter, sourceId });
                 }
             });
@@ -169,7 +218,9 @@ const ReturnValueTemps = {
 
         const blocks = result.slice();
         const usedInStatement = new Set();
-        saved.forEach(({ reporter, sourceId }) => {
+        // The variable of each call: the subject of a `case` is read by every `when`, and is saved once.
+        const fieldOfSource = new Map();
+        const saveValueOf = (sourceId) => {
             const variable = this._lookupOrCreateVariable(this._nextReturnValueTempName(usedInStatement, exclusive));
             const variableField = {
                 name: 'VARIABLE',
@@ -183,10 +234,19 @@ const ReturnValueTemps = {
                 inputs: { VALUE: { name: 'VALUE', block: value.id } },
             });
             value.parent = setBlock.id;
-            blocks.splice(indexIn(blocks, sourceId) + 1, 0, setBlock);
+            const sourceIndex = indexIn(blocks, sourceId);
+            const sourceComment = this._context.comments[blocks[sourceIndex].comment];
+            if (sourceComment && sourceComment.text.startsWith(CASE_SUBJECT_CALL_MARKER)) {
+                setBlock.comment = this._createComment(sourceComment.text, setBlock.id);
+            }
+            blocks.splice(sourceIndex + 1, 0, setBlock);
+            fieldOfSource.set(sourceId, variableField);
+        };
+        saved.forEach(({ reporter, sourceId }) => {
+            if (!fieldOfSource.has(sourceId)) saveValueOf(sourceId);
             // The reporter keeps its place in the statement and reads the variable instead.
             reporter.opcode = 'data_variable';
-            reporter.fields = { VARIABLE: { ...variableField } };
+            reporter.fields = { VARIABLE: { ...fieldOfSource.get(sourceId) } };
             reporter.inputs = {};
             this._context.store.setBlockType(reporter.id, 'value_variable');
             delete sources[reporter.id];

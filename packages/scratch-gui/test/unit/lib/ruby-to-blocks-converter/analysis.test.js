@@ -549,3 +549,56 @@ describe('parentIndexOf', () => {
         ]);
     });
 });
+
+describe('arrays that a method returns (#5039)', () => {
+    const analyzeV2 = (source, projectLists = []) =>
+        analyze(parse(source), { source, isProjectList: (name) => projectLists.includes(name) });
+    const kindOf = (use) => ['list', 'scalar', 'hash'].filter((kind) => use && use[kind]).join('+');
+
+    test.each([
+        ['@a = "1:2".split(":")', 'list'],
+        ['@a = ("1:2".split(":"))', 'list'],
+        ['@a = @b.sort', 'list'],
+        ['@a = "x".lines', 'list'],
+        ['@a = "1:2".split(":").reverse', 'list'],
+        ['@b = [1]\n@a = @b.reverse', 'list'],
+        ['@a = @c.reverse\n@c = @b.reverse\n@b = [1]', 'list'],
+        ['@a = "1:2".split(":")\n@a = @a.reverse', 'list'],
+        ['@a = "1:2".split(":")\n@a.push(1)', 'list'],
+        // As before
+        ['@a = @a.reverse', 'scalar'],
+        ['@a = @c.reverse\n@c = @a.reverse', 'scalar'],
+        ['@a = @b.reverse\n@b = "x"', 'scalar'],
+        ['@a = @c.reverse\n@c = "1:2".split(":")\n@c = "x"', 'scalar'],
+        ['@a = "1:2".split(":")\n@a = "abc".reverse', 'scalar'],
+        ['@a = "1:2".split(":")\nself.a = "x"', 'scalar'],
+        ['@a = "1:2".split(":")\nhide_variable("@a")', 'scalar'],
+        ['@a ||= "1:2".split(":")', 'scalar'],
+        ['@a = "1:2".split', 'scalar'],
+    ])('%s', (source, kind) => {
+        expect(kindOf(analyzeV2(source).variables.uses['@a'])).toBe(kind);
+    });
+
+    test('reverse of a name that only the project has', () => {
+        expect(kindOf(analyzeV2('@a = @b.reverse', ['@b']).variables.uses['@a'])).toBe('list');
+        expect(kindOf(analyzeV2('@a = @a.reverse', ['@a']).variables.uses['@a'])).toBe('list');
+        expect(kindOf(analyzeV2('@a = @b.reverse').variables.uses['@a'])).toBe('scalar');
+    });
+
+    test('a local is decided where it is the same local', () => {
+        const { locals } = analyzeV2(
+            'def foo\n  a = "1:2".split(":")\nend\n\ndef bar\n  a = "1:2".split(":")\n  a = "x"\nend',
+        );
+        expect([1, 2].map((unit) => kindOf(locals.uses[unit].a))).toEqual(['list', 'scalar']);
+        // The script and its blocks share a local, so a string in one makes it a string in the other
+        const shared = analyzeV2('a = "x"\n3.times do\n  a = "1:2".split(":")\nend').locals;
+        expect(shared.splitNames).toEqual([]);
+        expect(kindOf(shared.uses[1].a)).toBe('scalar');
+    });
+
+    test('without isProjectList (Ruby version 1) it is a variable', () => {
+        const { variables } = analyzeRuby('@a = "1:2".split(":")');
+        expect(kindOf(variables.uses['@a'])).toBe('scalar');
+        expect(variables.arrayWrites.size).toBe(0);
+    });
+});

@@ -1,4 +1,5 @@
 import DataListBlocks from './data-list.js';
+import { caseSubjectCallCode } from './scrub.js';
 
 // === Smalruby: Start of return variable read without its marker ===
 const RETURN_VARIABLE_PATTERN = /^_return_(.+)_$/;
@@ -31,6 +32,9 @@ const returnCallKeyOfVariable = (cache, name) => {
  */
 export default function (Generator) {
     Generator.data_variable = function (block) {
+        const subjectCall = caseSubjectCallCode(Generator, block);
+        if (subjectCall) return subjectCall;
+
         let variable = Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
         const comment = Generator.getRubyMarkerText(block);
 

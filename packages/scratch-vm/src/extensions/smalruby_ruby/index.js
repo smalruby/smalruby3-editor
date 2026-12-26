@@ -4,13 +4,20 @@ const translations = require('./translations.json');
 
 const { getBlocks, menus } = require('./block-definitions');
 
-const { executeStringMethod, executeArrayMethod, executeHashMethod } = require('./method-executors');
+const {
+    executeStringMethod,
+    executeArrayMethod,
+    executeHashMethod,
+    returnValueItems,
+} = require('./method-executors');
 
 const {
     executeArrayMethodWithBlock,
     executeHashMethodWithBlock,
     executeNumberMethodWithBlock,
 } = require('./block-method-executors');
+
+const { getBlockParam } = require('./block-params');
 
 const blockIconURI = require('./ruby-logo-icon-uri');
 
@@ -20,6 +27,9 @@ const setupTranslations = () => {
         Object.assign(localeSetup.translations[localeSetup.locale], translations[localeSetup.locale]);
     }
 };
+
+// The most items a list has, as the blocks of the lists (`Scratch3DataBlocks.LIST_ITEM_LIMIT`).
+const LIST_ITEM_LIMIT = 200000;
 
 class SmalrubyRubyBlocks {
     static get CATEGORY_NAME() {
@@ -87,15 +97,23 @@ class SmalrubyRubyBlocks {
         return true;
     }
 
+    /**
+     * Replace the whole content of a list with what the last method returned.
+     * @param {object} args - Block arguments.
+     * @param {string} args.LIST_NAME - The name of the list.
+     * @param {object} util - Block utility.
+     */
+    setListToReturnValue(args, util) {
+        const list = util.target.lookupVariableByNameAndType(args.LIST_NAME, Variable.LIST_TYPE);
+        if (!list) return;
+        list.value = returnValueItems(util, this._getReturnValue(util)).slice(0, LIST_ITEM_LIMIT);
+        list._monitorUpToDate = false;
+    }
+
     // --- Block parameter ---
 
     blockParam(args, util) {
-        const param = args.PARAM || '_1';
-        const params = util.thread._smalrubyBlockParams;
-        if (params && params[param] !== undefined) {
-            return params[param];
-        }
-        return '';
+        return getBlockParam(args, util);
     }
 
     // --- Method execution blocks (per class) ---
@@ -124,12 +142,20 @@ class SmalrubyRubyBlocks {
         executeNumberMethodWithBlock(args, util, this._setReturnValue);
     }
 
-    // --- Variable names menu ---
+    // --- Variable and list names menus ---
 
     getVariableNamesMenuItems() {
+        return this._getNamesMenuItems(Variable.SCALAR_TYPE);
+    }
+
+    getListNamesMenuItems() {
+        return this._getNamesMenuItems(Variable.LIST_TYPE);
+    }
+
+    _getNamesMenuItems(type) {
         const sprite = this.runtime.getEditingTarget();
         if (!sprite) return [' '];
-        return [' '].concat(sprite.getAllVariableNamesInScopeByType(Variable.SCALAR_TYPE));
+        return [' '].concat(sprite.getAllVariableNamesInScopeByType(type));
     }
 }
 

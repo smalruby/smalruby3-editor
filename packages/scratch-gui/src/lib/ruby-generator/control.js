@@ -1,4 +1,12 @@
-import { beginLoopBodyOf, caseInfoOf, isLoopConditionCall, userCommentParts, withTrailingComment } from './scrub.js';
+import { isSameExpression } from './same-expression.js';
+import {
+    beginLoopBodyOf,
+    caseInfoOf,
+    isLoopConditionCall,
+    namesInCaseSubject,
+    userCommentParts,
+    withTrailingComment,
+} from './scrub.js';
 
 /**
  * Define Ruby code generator for Control Blocks
@@ -74,30 +82,94 @@ export default function (Generator) {
 
     const getCaseInfo = (block) => caseInfoOf(Generator, block);
 
-    const controlCaseInternal = function (block, caseInfo) {
-        const condBlock = caseInfo.condBlock;
-        const rh = Generator.valueToCode(condBlock, 'OPERAND2', Generator.ORDER_NONE);
-        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
+    /**
+     * Read code from blocks with the calls of the methods that wait in the cache (`returnCallCache_`), and
+     * leave the calls there: every `when` reads the subject of its `case`.
+     * @param {object} calls - The calls.
+     * @param {Set<string>} used - The names of the calls that were read are added to it.
+     * @param {function(): string} read - Reads the code.
+     * @returns {string} What it returned.
+     */
+    const readWithCalls = function (calls, used, read) {
+        Generator.returnCallCache_ = { ...calls };
+        const code = read();
+        Object.keys(calls)
+            .filter((name) => !Object.hasOwn(Generator.returnCallCache_, name))
+            .forEach((name) => used.add(name));
+        return code;
+    };
 
-        // The comment of the `==` block is the comment of the line of the `when`.
-        let result = `${lineWithComment(condBlock, `when ${Generator.nosToCode(rh)}\n`)}${branch}`;
-
-        if (block.opcode === 'control_if_else') {
-            const substack2 = block.inputs.SUBSTACK2;
-            if (substack2 && substack2.block) {
-                const nextBlock = Generator.getBlock(substack2.block);
-                const nextCaseInfo = nextBlock ? getCaseInfo(nextBlock) : null;
-                if (nextCaseInfo && nextCaseInfo.subject === caseInfo.subject && nextCaseInfo.id === caseInfo.id) {
-                    result += controlCaseInternal(nextBlock, nextCaseInfo);
-                } else {
-                    const elseBranch = Generator.statementToCode(block, 'SUBSTACK2') || '';
-                    if (elseBranch) {
-                        result += `else\n${elseBranch}`;
-                    }
-                }
-            }
+    /**
+     * The `when`s of a `case`, in order: the if block and the next ones in its else with the same marker.
+     * The values are read before the bodies are written: the blocks call the methods of all of them before
+     * the `case`, and a call of the same method in a body would take the place of theirs (issue #5115).
+     * @param {object} firstBlock - The if block of the `case`.
+     * @param {object} caseInfo - Its `case` (see `caseInfoOf`).
+     * @returns {Array<object>} The if blocks (`block`), the `==` blocks (`condBlock`), the values (`value`), the
+     *     subjects that the blocks have now (`subject`) and the conditions (`condition`).
+     */
+    const whensOfCase = function (firstBlock, caseInfo) {
+        const whens = [];
+        const calls = Generator.returnCallCache_ || {};
+        const used = new Set();
+        const read = (block, name) =>
+            readWithCalls(calls, used, () => Generator.valueToCode(block, name, Generator.ORDER_NONE));
+        for (let block = firstBlock, info = caseInfo; block; ) {
+            const condBlock = info.condBlock;
+            whens.push({
+                block,
+                condBlock,
+                subject: String(Generator.nosToCode(read(condBlock, 'OPERAND1'))),
+                value: read(condBlock, 'OPERAND2'),
+                condition: read(block, 'CONDITION'),
+            });
+            const substack2 = block.opcode === 'control_if_else' ? block.inputs.SUBSTACK2 : null;
+            block = substack2 && substack2.block ? Generator.getBlock(substack2.block) : null;
+            // A block after the if would be lost in a `when`: the if is written in the `else`.
+            info = block && !block.next ? getCaseInfo(block) : null;
+            if (!info || info.subject !== caseInfo.subject || info.id !== caseInfo.id) break;
         }
-        return result;
+        Generator.returnCallCache_ = Object.fromEntries(Object.entries(calls).filter(([name]) => !used.has(name)));
+        return whens;
+    };
+
+    /**
+     * The subject to write in the line of a `case` (issue #5133): the text of the marker, as it was written in
+     * Ruby, while the blocks are still the same expression; the expression of the blocks when they
+     * were changed on the blocks screen.
+     * @param {Array<object>} whens - The `when`s (see `whensOfCase`).
+     * @param {object} caseInfo - The `case` (see `caseInfoOf`).
+     * @returns {?string} The subject, or null when the `when`s do not have the same one: it is not a `case`.
+     */
+    const subjectOfCase = function (whens, caseInfo) {
+        const names = namesInCaseSubject(Generator);
+        const [{ subject }] = whens;
+        if (whens.some((when) => !isSameExpression(when.subject, subject, names))) return null;
+        return !subject || isSameExpression(subject, caseInfo.subject, names) ? caseInfo.subject : subject;
+    };
+
+    /**
+     * The code of an if block with the marker of a `case`: `case` / `when`, or `if` / `elsif` when the `when`s do
+     * not have the same subject any more.
+     * @param {object} firstBlock - The if block.
+     * @param {object} caseInfo - Its `case` (see `caseInfoOf`).
+     * @returns {string} The code.
+     */
+    const controlCase = function (firstBlock, caseInfo) {
+        const whens = whensOfCase(firstBlock, caseInfo);
+        const subject = subjectOfCase(whens, caseInfo);
+        const last = whens[whens.length - 1].block;
+        const parts = whens.map(({ block, condBlock, value, condition }, i) => {
+            const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
+            const ifLine = `${i === 0 ? 'if' : 'elsif'} ${condition}\n`;
+            const line = subject === null ? ifLine : `when ${Generator.nosToCode(value)}\n`;
+            // The comment of the `==` block is the comment of the line of the `when`.
+            return `${lineWithComment(condBlock, line)}${branch}`;
+        });
+        const elseBranch =
+            last.opcode === 'control_if_else' ? Generator.statementToCode(last, 'SUBSTACK2') || '' : '';
+        if (elseBranch) parts.push(`else\n${elseBranch}`);
+        return `${subject === null ? '' : `case ${subject}\n`}${parts.join('')}end\n`;
     };
 
     const getUnlessInfo = function (block) {
@@ -135,12 +207,7 @@ export default function (Generator) {
 
     Generator.control_if = function (block) {
         const caseInfo = getCaseInfo(block);
-        if (caseInfo) {
-            const content = controlCaseInternal(block, caseInfo);
-            if (content) {
-                return `case ${caseInfo.subject}\n${content}end\n`;
-            }
-        }
+        if (caseInfo) return controlCase(block, caseInfo);
         const unlessInfo = getUnlessInfo(block);
         if (unlessInfo) {
             const operator = getUnlessCondition(block);
@@ -243,12 +310,7 @@ export default function (Generator) {
 
     Generator.control_if_else = function (block) {
         const caseInfo = getCaseInfo(block);
-        if (caseInfo) {
-            const content = controlCaseInternal(block, caseInfo);
-            if (content) {
-                return `case ${caseInfo.subject}\n${content}end\n`;
-            }
-        }
+        if (caseInfo) return controlCase(block, caseInfo);
         const unlessInfo = getUnlessInfo(block);
         if (unlessInfo && unlessInfo.hasElse) {
             const operator = getUnlessCondition(block);
