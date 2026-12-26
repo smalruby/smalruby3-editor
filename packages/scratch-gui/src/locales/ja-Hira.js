@@ -542,7 +542,7 @@ export default {
     'gui.koshienTestModal.downloadAi': 'AIを ファイルに ほぞん',
     'gui.koshienSettingsModal.title': 'こうしえんのれんしゅうせってい',
     'gui.koshienSettingsModal.map': 'れんしゅうマップ',
-    'gui.koshienSettingsModal.side': 'じぶんのプレイヤー',
+    'gui.koshienSettingsModal.side': 'じぶんのプレイヤー（スタートいち）',
     'gui.koshienSettingsModal.rival': 'あいてのAI',
     'gui.koshienSettingsModal.rivalGoal': 'ゴールゆうせん',
     'gui.koshienSettingsModal.rivalItem': 'アイテムゆうせん',
