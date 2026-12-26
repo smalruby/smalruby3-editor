@@ -27,6 +27,7 @@
 | `https://smalruby.app/guide/` | （`guide/src/build.mjs` の中） | 使い方（一覧） |
 | `https://smalruby.app/guide/blocks-and-ruby/` | `docs/ruby-editor/blocks-and-ruby.ja.md` | ブロックと Ruby の対応 |
 | `https://smalruby.app/guide/artec-robo/` | `docs/extension-smalrubot-s1/guide.ja.md` | アーテックロボの使い方 |
+| `https://smalruby.app/guide/first-screen/` | `docs/design-system/first-screen.ja.md` | 最初の画面の変わったところ（先生へのお知らせの行き先） |
 
 - **URL は一度出したら変えない**（標準課題・学校で導入すると同じ考え方）。ページの名前（`dir`）は `guide/src/build.mjs` の `GUIDES` にある。
 - エディターの拡張機能の一覧のアーテックロボ（と前の名前のスモウルボットS1）のカードの「?」（`helpLink`）は、`/guide/artec-robo/` を開く
@@ -46,6 +47,15 @@
 - 相対のリンクの先のファイルが無いと、ビルドが落ちる（リンク切れのまま出さない）。
 - 表は横に動かせる枠（`.scroll`）で包む（スマホの幅で表がはみ出さない）。
 
+## 画像
+
+- 画像は `guide/<dir>/images/` に置き、原本から相対のパス（例: `../../guide/first-screen/images/join-class.png`）で指す。
+  `docs/` に写しを置かないので、ずれない。GitHub で原本を読むときも出る。
+- 2 倍の大きさの PNG で撮る。ビルド（`renderImage`）が大きさを読み、半分の大きさで出す（スマホでは幅に合わせて縮む）。
+  説明の文（alt）が無い・置き場が違うと、ビルドが落ちる。
+- 「最初の画面の変わったところ」の画像は `guide/src/capture-first-screen-images.mjs` で撮る。設定のメニューや最初の画面を変えたら
+  撮り直し、`node guide/src/build.mjs` を流す。
+
 ## ページを足すとき
 
 1. 原本を `docs/<feature>/` に、検索で見つかる前提で書く（題名・1〜2 文の説明・見出し・ページどうしのリンク）。
@@ -64,6 +74,8 @@
 | ファイル | 役割 |
 |---|---|
 | `guide/src/build.mjs` | `docs/` の原本から公開のページを作る（`--check` で確かめる） |
+| `guide/src/capture-first-screen-images.mjs` | 「最初の画面の変わったところ」の画像を、いまの画面から撮る |
+| `guide/<dir>/images/` | ページの画像（サイトにも出る） |
 | `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと、`repo-checks.yml` が流す `npm run lint:guide`） |
 | `guide/index.html`・`guide/<dir>/index.html` | 作ったもの。smalruby.app の `/guide/` に出る |
 | `packages/scratch-gui/webpack.config.js`（マーカー `guide pages`） | `guide/` を `guide/` へコピーし、GTM を差しこむ（`guide/src/` は出さない） |

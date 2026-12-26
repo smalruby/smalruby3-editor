@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<!-- Built by guide/src/build.mjs from docs/design-system/first-screen.ja.md (sha256:805b8271fc333493eb2fdaa1f96e2bd4c95a50145633065806b6605220d04006). Do not edit by hand. -->
+<html lang="ja">
+<head>
+<!--__SMALRUBY_GTM__-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>最初の画面の変わったところ | スモウルビー</title>
+<meta name="description" content="スモウルビーの最初の画面を教科書に近づけました。「クラス」・カメラ・バックパックの出し方と、端末ごとに違う画面をそろえるしかたを、いまの画面の絵で先生向けにまとめたページです。">
+<link rel="canonical" href="https://smalruby.app/guide/first-screen/">
+<meta property="og:title" content="最初の画面の変わったところ">
+<meta property="og:description" content="スモウルビーの最初の画面を教科書に近づけました。「クラス」・カメラ・バックパックの出し方と、端末ごとに違う画面をそろえるしかたを、いまの画面の絵で先生向けにまとめたページです。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://smalruby.app/guide/first-screen/">
+<meta property="og:image" content="https://smalruby.app/assets/hatti-greeting.png">
+<meta property="og:site_name" content="スモウルビー">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<link rel="shortcut icon" href="../../static/favicon.ico">
+<style>
+:root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+a{color:var(--action)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
+.head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
+.head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
+.head .crumb{font-size:15px}.head .crumb b{font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:24px 48px 32px}
+h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:700;margin:24px 0 8px}
+.lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-wrap:pretty}
+.try .lbl{text-wrap:pretty}
+.btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
+.secondary{background:#fff;border:1px solid var(--border);color:var(--action)}
+.secondary:hover,.text:hover{background:var(--bg);color:var(--action-dark)}
+.text{color:var(--action);padding:0 .625rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.875rem;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:.5rem;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.band{min-height:4rem;padding:.5rem .875rem;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.band b{font-size:17px;font-weight:700;line-height:1.3}.band span{font-size:12px}
+.card.big .band{min-height:5.5rem}.card.big .band b{font-size:22px}
+.card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
+.card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
+.card-foot .btn{min-height:32px}
+.card-foot .lesson .lbl{padding:0 0 4px .625rem}
+.info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
+.info b{font-weight:700}.info .name{color:var(--action)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
+.scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:#fff}
+th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c{text-align:center}.nowrap{white-space:nowrap}.detail{display:block;font-size:12px}tr.self td{background:#F0F4FB;font-weight:700}
+td a{font-weight:700;white-space:nowrap}
+.flow{font-size:12px;margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);margin:16px 0}
+.tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
+.panel>h2:first-child{margin-top:0}
+.share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
+.qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
+code{font-family:Menlo,Consolas,monospace}
+.sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
+footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
+@media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+@media (max-width:620px){.actions .lesson .btn{white-space:normal;padding-top:6px;padding-bottom:6px}}
+@media (max-width:620px){#times table,#times tbody,#times tr,#times td{display:block}#times tr:first-child{display:none}
+#times tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}
+#times tr:last-child{border-bottom:0}#times td{padding:0;border:0}#times td:nth-child(n+3){grid-column:2;font-size:13px}
+#times td:nth-child(3)::before{content:"生徒用 ";font-size:12px}#times td:nth-child(4)::before{content:"先生用 ";font-size:12px}}
+
+section>p,section>ul,section>ol,main>p,main>ul,main>ol{max-width:52em}
+h3{font-size:15px;font-weight:700;margin:20px 0 4px}
+code{background:var(--bg);border-radius:3px;padding:0 3px}
+pre{background:var(--bg);border:1px solid var(--border);border-radius:.5rem;padding:10px 14px;overflow-x:auto;max-width:52em;margin:8px 0}
+pre code{background:none;padding:0;font-size:13px;line-height:1.6}
+blockquote.aside{border-left:4px solid #855CD6;background:var(--bg);border-radius:0 .5rem .5rem 0;margin:16px 0;padding:6px 14px;max-width:52em;font-size:13px}
+blockquote.aside p{margin:4px 0}
+.scroll{margin:8px 0}
+td code{white-space:nowrap}
+.shot{display:block;max-width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem;margin:8px 0}
+@media print{.head{-webkit-print-color-adjust:exact;print-color-adjust:exact}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<header class="head"><a class="back" href="../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../">使い方</a> › <b>最初の画面の変わったところ</b></nav></header>
+<main>
+<div class="title"><h1>最初の画面の変わったところ</h1></div>
+<p>教科書の手順を追いやすいように、スモウルビーを開いたときに見えるボタンを減らし、教科書の画面に近づけました。<strong>なくなった機能はありません。</strong> このページでは、見えなくなったものの出し方を、いまの画面で説明します。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>困ったこと</th>
+<th>押すところ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>「クラス」が見えない</td>
+<td>設定 →「クラスに参加...」</td>
+</tr>
+<tr>
+<td>カメラ・バックパック・パレットをたたむボタンを使いたい</td>
+<td>設定 →「便利な機能を使ってみる」</td>
+</tr>
+<tr>
+<td>端末ごとに画面が違う</td>
+<td>設定 →「表示を最初に戻す」</td>
+</tr>
+</tbody></table></div>
+<p>「設定」は、画面の左上にあります（画面の幅が狭いと、文字が消えて歯車の絵だけになります）。スマホの画面では、左上の「☰」を押すと出るメニューの中にあります。</p>
+<h2 id="「クラス」が見えないとき">「クラス」が見えないとき</h2>
+<p>クラスを一度も使っていない端末では、上のメニューに「クラス」が出ません。<strong>設定 →「クラスに参加...」</strong> を押すと、参加コードを入れる画面が開きます。</p>
+<p><img class="shot" src="images/join-class.png" alt="設定のメニューを開いたところ。「クラスに参加...」をオレンジの枠で囲んでいる" width="960" height="732" style="width:480px" loading="lazy"></p>
+<p>クラスを一度使うと、次からは上のメニューに「クラス」が出ます。設定の「クラスに参加...」は、代わりに出なくなります。</p>
+<p><img class="shot" src="images/class-in-menu-bar.png" alt="上のメニューに出た「クラス」をオレンジの枠で囲んでいる" width="1000" height="168" style="width:500px" loading="lazy"></p>
+<ul>
+<li>先生の端末に「クラス」が出ていても、生徒の端末には出ていないことがあります。初めての授業では「設定から入る」と伝えてください。</li>
+<li>スマホの画面では、「☰」のメニューの「クラス」から、いつでも入れます。</li>
+</ul>
+<h2 id="カメラ・バックパック・パレットをたたむボタンを使うとき">カメラ・バックパック・パレットをたたむボタンを使うとき</h2>
+<p><strong>設定 →「便利な機能を使ってみる」</strong> を押すと、3 つがまとめて出ます。もう一度押すと、元に戻ります。</p>
+<p><img class="shot" src="images/handy-features-menu.png" alt="設定のメニューを開いたところ。「便利な機能を使ってみる」をオレンジの枠で囲んでいる" width="960" height="732" style="width:480px" loading="lazy"></p>
+<p><img class="shot" src="images/handy-features-on.png" alt="便利な機能を出した画面。1 はパレットの右の端、2 はコードの右下、3 はコードの下にある" width="1820" height="1120" style="width:910px" loading="lazy"></p>
+<ol>
+<li><strong>パレットをたたむボタン</strong>: ブロックの一覧をたたんで、コードの場所を広くします。</li>
+<li><strong>カメラ</strong>: 作ったブロックを画像にして保存します。説明の資料を作るときに使えます。</li>
+<li><strong>バックパック</strong>: ブロックやスプライトなどを入れておき、ほかの作品で使えます。</li>
+</ol>
+<ul>
+<li>一度出すと、同じ端末の同じブラウザでは、次に開いたときも出ます。</li>
+<li>バックパックに中身があるあいだは、元に戻せません。中身が見えなくならないようにするためです。</li>
+<li>スマホの画面では、パレットをたたむボタンはいつも出ています。</li>
+</ul>
+<h2 id="端末ごとに画面が違うとき">端末ごとに画面が違うとき</h2>
+<p>前に使った人の設定が残っていると、端末ごとに画面が違います。<strong>設定 →「表示を最初に戻す」</strong> を押し、確かめの画面で「最初に戻す」を押すと、表示の設定が最初に戻ります。<strong>作品は消えません。</strong></p>
+<p><img class="shot" src="images/reset-display.png" alt="設定のメニューを開いたところ。「表示を最初に戻す」をオレンジの枠で囲んでいる" width="960" height="732" style="width:480px" loading="lazy"></p>
+<ul>
+<li>戻るもの: 言語・色・ルビーのバージョン・ステージの大きさ・便利な機能など。</li>
+<li>変わらないもの: 作品・クラスの記録・ブロックの表示の設定。上のメニューに出た「クラス」も、そのまま残ります。</li>
+<li>バックパックに中身があるあいだは、押せません。先にバックパックの中身を消してください。中身が要るときは、戻さずにそのまま使ってください。</li>
+</ul>
+<h2 id="関連するページ">関連するページ</h2>
+<ul>
+<li><a href="../blocks-and-ruby/">ブロックと Ruby の対応</a> — ブロックと Ruby の行き来のしかたと、よく使うブロックの Ruby の書き方</li>
+</ul>
+
+</main>
+<footer>このページは、スモウルビーのいまの作りに合わせて更新します。原本は <a href="https://github.com/smalruby/smalruby3-editor/blob/develop/docs/design-system/first-screen.ja.md" target="_blank" rel="noopener">GitHub の docs/<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a> にあります。</footer>
+</body>
+</html>

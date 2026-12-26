@@ -5,6 +5,7 @@
 ## 配置場所
 
 各機能のスクリーンショットは **`docs/<feature>/screenshots/`** 配下に置く。**例外なく統一する**。
+（smalruby.app に公開するページの画像だけは、ページの隣の `images/` に置く。使い方のページは [`docs-site/`](docs-site/README.md) の「画像」）
 
 ```
 docs/
