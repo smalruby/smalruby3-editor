@@ -303,18 +303,30 @@ const ReturnValueTemps = {
      * of a loop made again at the end of its body save the values in the same variables as the
      * statement of the loop, which gives its numbers after them.
      * @param {Function} fn - The function.
+     * @param {{given: Set<number>, reserved: Set<number>}} [state] - The numbers to run the function with
+     *     (see `_copyOfReturnValueTemps`), instead of those given until now.
      * @returns {*} What the function returned.
      */
-    _withReturnValueTempsKept(fn) {
-        const { given, reserved } = this._returnValueTemps();
-        const keptGiven = new Set(given);
-        const keptReserved = new Set(reserved);
+    _withReturnValueTempsKept(fn, state = this._returnValueTemps()) {
+        const kept = this._copyOfReturnValueTemps();
+        this._context.returnValueTempsGiven = new Set(state.given);
+        this._context.returnValueTempsReserved = new Set(state.reserved);
         try {
             return fn();
         } finally {
-            this._context.returnValueTempsGiven = keptGiven;
-            this._context.returnValueTempsReserved = keptReserved;
+            this._context.returnValueTempsGiven = kept.given;
+            this._context.returnValueTempsReserved = kept.reserved;
         }
+    },
+
+    /**
+     * A copy of the numbers of saved return values given so far, to run a function with them later
+     * (see `_withReturnValueTempsKept`).
+     * @returns {{given: Set<number>, reserved: Set<number>}} The two sets.
+     */
+    _copyOfReturnValueTemps() {
+        const { given, reserved } = this._returnValueTemps();
+        return { given: new Set(given), reserved: new Set(reserved) };
     },
 };
 

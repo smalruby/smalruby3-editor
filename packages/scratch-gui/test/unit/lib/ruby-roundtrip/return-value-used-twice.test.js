@@ -415,6 +415,46 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
         expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
     });
 
+    // Methods of the program: the value of an earlier call is saved in `@_return_foo_1_`. The calls in
+    // parentheses were counted from 1 again, so the value of the call outside was overwritten.
+    test.each([
+        ['a call outside and one in parentheses', '@r = foo(1) + (foo(20) + foo(300))'],
+        ['two pairs of parentheses', '@r = foo(1) + foo(20) - (foo(300) + foo(4000))'],
+        [
+            'begin and end',
+            '@r = foo(1) + (foo(20) + foo(300)) + foo(4000)',
+            '@r = foo(1) + begin foo(20) + foo(300) end + foo(4000)',
+        ],
+    ])('calls of a method of the program: %s (#5228)', async (_name, line, written = line) => {
+        const withDef = (statement) => `def self.foo(n)\n  return n + 1\nend\n\n${statement}`;
+        await expectRoundTrip(converter, target, withDef(written), withDef(line));
+    });
+
+    test('a call of the method itself in parentheses after another call of it is an error (#5228)', async () => {
+        const code = dedent`
+            def self.fib(n)
+              return fib(n - 1) + (fib(n - 2))
+            end
+        `;
+        expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
+        expect(converter.errors).toHaveLength(1);
+        expect(converter.errors[0].text).toContain('calls "fib" in "fib" after another method call');
+    });
+
+    test('a call of the method itself after a line in parentheses that has read its values is not an error (#5228)', async () => {
+        const code = dedent`
+            def self.foo(n)
+              return n + 1
+            end
+
+            def self.f(n)
+              return 1 + (@x = foo(1) + foo(2); f(n - 1))
+            end
+        `;
+        await converter.targetCodeToBlocks(target, code);
+        expect(converter.errors).toEqual([]);
+    });
+
     test('a line with two return values takes only the method just before it', () => {
         // Blocks made on the screen: both reporters give the value of "cd".reverse, so the Ruby must not
         // read as `"cd".reverse + "ab".reverse`.
@@ -483,6 +523,10 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
         const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
         vm.setEditingTarget(sprite.id);
         const code = [
+            'def self.foo(n)',
+            '  return n + 1',
+            'end',
+            '',
             'when_flag_clicked do',
             '  @length = ("ab" * 3).length + "cd".reverse.length',
             '  @chain = ("ab" * 2).length + "cd".reverse.upcase.length',
@@ -507,6 +551,9 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
             '  when "badcfe"',
             '    @case = 2',
             '  end',
+            '  @calls = foo(1) + (foo(20) + foo(300))',
+            '  @call_pairs = (foo(1) + foo(20)) + (foo(300) + foo(4000))',
+            '  @call_lines = foo(1) + (@u = foo(20) + foo(300); foo(4000))',
             'end',
         ].join('\n');
         const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
@@ -527,6 +574,43 @@ describe('Two return values in one statement when the blocks run (#1725)', () =>
         expect(value('pairs')).toBe('badcfehg');
         expect(value('t_length')).toBe(4);
         expect(value('case')).toBe('2');
+        expect(value('calls')).toBe(324);
+        expect(value('call_pairs')).toBe(4325);
+        expect(value('call_lines')).toBe(4003);
+    }, 20000);
+
+    test('a line in parentheses in the condition of a loop saves in the same variables at each check (#5228)', async () => {
+        vm = new VM();
+        await vm.loadProject({
+            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
+            monitors: [],
+            extensions: [],
+            meta: { semver: '3.0.0' },
+        });
+        const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
+        vm.setEditingTarget(sprite.id);
+        // The value of the condition is 7 + @i. `foo` in the line before makes its variable used by no other line.
+        const code = [
+            'def self.foo(n)',
+            '  return n + 1',
+            'end',
+            '',
+            'when_flag_clicked do',
+            '  @i = 0',
+            '  while @i + (@v = "abc".reverse.length + foo(1); "ab".reverse.length + "abcde".reverse.length) < 9',
+            '    @i += 1',
+            '  end',
+            'end',
+        ].join('\n');
+        const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+
+        vm.start();
+        vm.greenFlag();
+        await sleep(300);
+
+        expect(sprite.lookupVariableByNameAndType('i', '').value).toBe(2);
     }, 20000);
 });
 

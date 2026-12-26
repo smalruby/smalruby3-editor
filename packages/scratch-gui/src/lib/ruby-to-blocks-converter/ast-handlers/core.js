@@ -175,6 +175,7 @@ const CoreHandlers = {
         // The value of `(...)` in an expression: the statement outside saves the return values (#5228).
         const isOperand = this._context.operandStatements === node;
         this._context.operandStatements = null;
+        const savedReturnValueOutside = this._context.savedReturnValueInStatement;
         let leavesReturnValues = false;
         const blocks = [];
         node.body.forEach((childNode, index) => {
@@ -184,8 +185,10 @@ const CoreHandlers = {
             // This ensures `1 != 50\n2 != 60` produces two blocks both with index :1, while
             // `1 != 50 && 2 != 60` (a single expression) produces indices :1 and :2.
             // Note: literalCallIndices are NOT reset per-statement - they accumulate across statements.
-            this._context.methodCallIndices = Object.create(null);
-            this._context.savedReturnValueInStatement = false;
+            // The lines in `(...)` of an expression are a part of the statement outside, which still has
+            // to read the values saved before them (`foo(1) + (foo(2) + foo(3))`, issue #5228).
+            if (!isOperand) this._context.methodCallIndices = Object.create(null);
+            this._context.savedReturnValueInStatement = isOperand && savedReturnValueOutside;
             if (bodyKind && bodyKind !== 'top' && nodeTypeName(childNode) === 'DefNode') {
                 // On any line, not only on the first one (#1554). The body of a class is not a block
                 // body (`bodyKind` is null), so a method written directly in a class is still converted;
