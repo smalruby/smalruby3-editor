@@ -133,7 +133,7 @@ const {
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
-const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
+const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
 const { createBlockedHub, handleBlockedHttp } = require('./blocked-hub');
 const { monitorHtmlWithToken } = require('./monitor');
 const { checkHttpRequest, parseAllowedHosts } = require('./http-guard');
@@ -309,6 +309,25 @@ async function unmergedFiles(cwd, exec) {
 }
 
 /**
+ * merge の途中の worktree を、merge の前に戻す（I/O）。merge の途中でなければ何もしない。
+ * `git merge --abort` は、stage したあとに書きかえたファイルがあると「not uptodate」で断る。worker が解消の途中で
+ * 止まるとこの形になり、merge の途中のまま残って次からの追従がすべて断られた（#5071）。断られたら stage してやり直す
+ * （どちらも解消の途中の変更を捨てる点は同じ）。
+ * @param {string} cwd worktree
+ * @param {Function} [exec] execFileP 相当
+ * @returns {Promise<'none'|'aborted'|'failed'>}
+ */
+async function abortMerge(cwd, exec = execFileP) {
+    const opts = { cwd, maxBuffer: 16 * 1024 * 1024 };
+    const abort = () => exec('git', ['merge', '--abort'], opts);
+    try { await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts); } catch { return 'none'; }
+    try {
+        await abort().catch(async () => { await exec('git', ['add', '-u', '--', ':/'], opts); await abort(); });
+        return 'aborted';
+    } catch { return 'failed'; }
+}
+
+/**
  * worker の起動コマンドを組み立てる（dispatch と resolve-conflict で共有）。
  * env AUTOPILOT_CLAUDE_CMD が最優先（従来互換・その場合は worktree 内のプロンプトを使う）。無ければ
  * settings からフェーズ別に組み立て、スナップショットのプロンプトを --add-dir で許可して使う
@@ -340,8 +359,8 @@ function workerCommand(cfg, phase, cwd) {
 /**
  * merge 途中（base 追従でコンフリクト）の worktree で resolve-conflict の worker を走らせ、
  * 解消できたかを確かめる（#1348）。worker はコンフリクトを解消して merge commit を作り、PR が
- * あれば push する。daemon は worker の申告だけを信じず、merge が完了して base を取り込み、
- * PR があればリモートも同じ commit になっていることを git で確かめる。解消できなければ
+ * あれば push する。daemon は worker の申告だけを信じず、merge が完了して、始めるときに取りこもうとしていた
+ * base の commit（`MERGE_HEAD`）を取り込み、PR があればリモートも同じ commit になっていることを git で確かめる。解消できなければ
  * merge を中断して元に戻す（呼び出し側が人間へ渡す）。
  * 人間が `POST /stop` で止めたら（`p.shouldStop` が true・#3506）、restart せずに merge を中断し、
  * `stopped: true` を付けて返す（呼び出し側が「人間が止めた」と理由を残して人間へ渡す）。
@@ -356,11 +375,12 @@ async function runConflictResolver(p) {
     const phase = 'resolve-conflict';
     const meta = PHASE_BY_COMMAND[phase];
     const opts = { cwd, maxBuffer: 16 * 1024 * 1024 };
-    const abort = async () => {
-        await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts)
-            .then(() => exec('git', ['merge', '--abort'], opts))
-            .catch(() => {});
-    };
+    const abort = () => abortMerge(cwd, exec);
+    // 取りこむ commit は始めるときに決める。worktree は .git を共有しているので、解いているあいだにほかの作業の fetch で
+    // baseRef（origin/develop）が進む。終わったときの baseRef で確かめると、解いた結果ごと断ってしまう（#5071）。
+    // あとから進んだ分は次の巡回で追従する。読めなければ、これまでどおり baseRef で確かめる
+    const target = await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts)
+        .then((r) => String(r.stdout).trim(), () => '') || baseRef;
     const resultDir = path.join(cwd, 'tmp');
     fs.mkdirSync(resultDir, { recursive: true });
     const resultFile = path.join(resultDir, `autopilot-result-${issue}-${phase}.json`);
@@ -404,8 +424,8 @@ async function runConflictResolver(p) {
         const merging = await exec('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], opts).then(() => true, () => false);
         if (merging) return 'merge が完了していません（MERGE_HEAD が残っている）';
         if ((await unmergedFiles(cwd, exec)).length) return '未解消のファイルが残っています';
-        const contains = await exec('git', ['merge-base', '--is-ancestor', baseRef, 'HEAD'], opts).then(() => true, () => false);
-        if (!contains) return `HEAD が ${baseRef} を取り込んでいません`;
+        const contains = await exec('git', ['merge-base', '--is-ancestor', target, 'HEAD'], opts).then(() => true, () => false);
+        if (!contains) return `HEAD が ${baseRef}${target === baseRef ? '' : `（始めたときの ${target.slice(0, 10)}）`} を取り込んでいません`;
         if (pr) {
             const head = String((await exec('git', ['rev-parse', 'HEAD'], opts)).stdout).trim();
             const { stdout: br } = await exec('git', ['rev-parse', '--abbrev-ref', 'HEAD'], opts);
@@ -2028,7 +2048,7 @@ function topicSyncDeps(cfg, state, log, items) {
         hasCapacity: () => state.running.size < cfg.concurrency,
         isRunning: (epic) => state.running.has(epic),
         startSync: (t) => runTopicSync(t, cfg, state, log, {
-            execFileP, followBaseBranch, runConflictResolver, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
+            execFileP, followBaseBranch, runConflictResolver, abortMerge, hasSession, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
             stopLeftovers: () => stopWorktreeLeftovers({ issues: [t.epic], runningIssues: [...state.running.keys()] }, log),
         }).catch((e) => {
             // running のまま残すと二度と見直さないので、追跡をやめる（次に子を topic に入れたときに見つけ直す）
@@ -4505,6 +4525,7 @@ module.exports = {
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
     collectContinuationContexts, checkpointEscalationBody, trackerCheckpointEscalationBody,
     followBaseBranch,
+    abortMerge,
     runConflictResolver,
     resolveInline,
     dispatchResolveConflict,
