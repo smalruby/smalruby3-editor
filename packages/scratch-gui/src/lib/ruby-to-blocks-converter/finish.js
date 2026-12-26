@@ -66,13 +66,14 @@ const Finish = {
                     arr[j].next = arr[j + 1].id;
                     arr[j + 1].parent = arr[j].id;
                 }
-                // Link last converted block to the previous block's chain
-                if (newBlocks.length > 0) {
-                    const prev = newBlocks[newBlocks.length - 1];
-                    if (this._isBlock(prev) && !prev.next) {
-                        prev.next = arr[0].id;
-                        arr[0].parent = prev.id;
-                    }
+                // Link the first one to the end of the chain of the previous block (the calls of `[foo(1)]`
+                // come as a chain, issue #5275). A literal after an event, a `def`, a value or a block that
+                // ends a script (`loop`) is a script of its own.
+                const prev = newBlocks[newBlocks.length - 1];
+                const tail = this._isBlock(prev) && this._isStatementBlock(prev) ? this._lastBlock(prev) : null;
+                if (tail && this._getBlockType(tail) === 'statement') {
+                    tail.next = arr[0].id;
+                    arr[0].parent = tail.id;
                 }
                 newBlocks.push(...arr);
             } else {
