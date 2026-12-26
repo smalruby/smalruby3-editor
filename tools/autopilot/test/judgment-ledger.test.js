@@ -79,18 +79,32 @@ test('judgmentQuestions: 1 問に数件の具体例を並べ、モニターの�
     assert.deepEqual(q[0].options.map((o) => o.key), ['a', 'b', 'c']);
 });
 
-test('judgmentCheckPlan: 前に出した確かめの Issue が開いていれば出さない。たまっていれば Issue と聞いた印を作る', () => {
+test('judgmentCheckPlan: 開いた確かめの Issue があれば出さない。たまっていれば Issue と聞いた印を作る', () => {
     const es = [entry({ ref: 'Q1' }), entry({ ref: 'Q2' }), entry({ ref: 'Q3' })];
-    assert.equal(J.judgmentCheckPlan(es, { issue: 9, keys: [] }, { issueOpen: true }).action, 'wait');
-    assert.equal(J.judgmentCheckPlan([], null, {}).action, 'none');
-    const p = J.judgmentCheckPlan(es, null, { threshold: 3, assignee: 'me' });
+    assert.equal(J.judgmentCheckPlan(es, { openIssue: 9 }).action, 'wait');
+    assert.equal(J.judgmentCheckPlan([], {}).action, 'none');
+    const p = J.judgmentCheckPlan(es, { threshold: 3, assignee: 'me' });
     assert.equal(p.action, 'create');
     assert.match(p.title, /^chore\(autopilot\): /);
-    assert.match(p.body, /<!-- autopilot-judgment-check keys=scratch-gui\/wording -->/);
+    assert.ok(p.title.includes(J.JUDGMENT_CHECK_SEARCH_PHRASE));
+    assert.match(p.body, /^<!-- autopilot-judgment-check assignee=me keys=scratch-gui\/wording -->/);
     assert.match(p.body, /docs\/autopilot\/judgment-persona\.md/);
     assert.equal(p.questions.length, 1);
     assert.deepEqual(p.asked.map((a) => [a.key, a.ids.length]), [['scratch-gui/wording', 3]]);
     assert.deepEqual(J.judgmentCheckIntents(), [{ field: 'Status', value: 'Sprint Backlog' }, { field: 'Kind', value: 'Issue' }]);
+});
+
+test('pickJudgmentCheckIssue: Bot が作った、同じ担当（古い目印は担当なし）の開いたもの（#4646）', () => {
+    const bot = { login: require('../src/phases').getAutopilotBot().login, type: 'Bot' };
+    const m = (who) => J.judgmentCheckMarker(['a/b'], who);
+    assert.equal(J.pickJudgmentCheckIssue([
+        { number: 1, firstLine: m('me'), user: bot, state: 'open' },
+        { number: 2, firstLine: m('me'), user: bot, state: 'closed' },
+        { number: 3, firstLine: m('you'), user: bot },
+        { number: 4, firstLine: m('me'), user: { login: 'x', type: 'User' } },
+    ], 'me'), 1);
+    assert.equal(J.pickJudgmentCheckIssue([{ number: 5, firstLine: '<!-- autopilot-judgment-check keys=a/b -->', user: bot }], 'me'), 5);
+    assert.equal(J.pickJudgmentCheckIssue([], 'me'), null);
 });
 
 test('decisionsToJudgments: EPIC の決定待ちから見送り（not-adopted）を取り込み、ai-decision は取り込まない', () => {
