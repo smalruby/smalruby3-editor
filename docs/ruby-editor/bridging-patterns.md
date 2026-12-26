@@ -608,10 +608,12 @@ end while @a < 3
   - 同じ名前のくり返しが無い（ブロックの画面でほかのくり返しへ動かした）・値ブロックに注釈が無いときは、その番号の引数を持つ、いちばん内側のくり返しの引数とみなす。
   - くり返しの回数や対象（`i.times do |j|` の `i`）は、そのくり返しの外にあるとみなす。
   - 生成器（`ruby-generator/smalruby-ruby.js` の `nameOfBlockParam`）と VM（`scratch-vm/src/extensions/smalruby_ruby/block-params.js`）が同じ決まりで選ぶ。片方を変えたら、もう片方も変える。
+  - くり返しの注釈は、同じ行にほかの注釈がコンマでつながることがある（`begin ... end while` の中のくり返しは `@ruby:block_param:1:i,@ruby:begin_loop_body`）。行の完全一致で探さない。
+  - 1 つだけ違う所がある。値ブロックの名前で決まらず、内側のくり返しに `@ruby:block_param` が無い（パレットから置いた）とき、VM は内側のくり返しの値を読み、生成器は名前のある外側のくり返しの引数を書く。
 - VM は、引数の値をくり返しごとに（スタックのフレームに）持つ。内側が終わると、外側の値が読める。
 - ふつうの引数（`|i|`・`|k, v|`）だけ。既定値（`|i = 1|`）・`|*i|`・`|i; j|` などはエラー（P17 の「引数の形」）。
 - ハッシュの `each` のブロック引数は 0 個か 2 個（`|k, v|`）。0 個（`@h.each do`）も同じブロックにし、ハッシュの組の数だけくり返す（キーと値のリストの注釈も付ける）。コメントの無いブロック（パレットから置いた・コメントを消した）は生成器が `@h.each do` と書くので、変換し直すと注釈付きのブロックに戻る。1 個（`@h.each do |k|`）はその行のエラー（P17 の「ブロック引数の数」）。
-- ハッシュの `each` は、キーと値のリストの ID と名前を `@ruby:list_ref:KEYS:<ID>:<名前>` / `@ruby:list_ref:VALUES:<ID>:<名前>` に残す。隠しフィールド（`KEYS_LIST_ID` など）はワークスペースの XML を通ると消えるので、VM（`scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js`）はコメントからリストを探す。
+- ハッシュの `each` は、キーと値のリストの ID と名前を `@ruby:list_ref:KEYS:<ID>:<名前>` / `@ruby:list_ref:VALUES:<ID>:<名前>` に残す。隠しフィールド（`KEYS_LIST_ID` など）はワークスペースの XML を通ると消えるので、VM（`scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js`）はコメントからリストを探す。ID には `:` が入ることがあるので、最後の `:` で ID と名前に分ける。
 
 **往復の例**:
 

@@ -83,6 +83,19 @@ describe('Ruby Roundtrip: the parameters of a loop in a loop (issue #5164)', () 
                 end
             `,
         ],
+        [
+            'in the body of begin ... end while',
+            dedent`
+                begin
+                  3.times do |i|
+                    3.times do |j|
+                      move(i * j)
+                    end
+                  end
+                  @a += 1
+                end while @a < 3
+            `,
+        ],
         ['the same name', '3.times do |i|\n  3.times do |i|\n    move(i)\n  end\n  move(i)\nend'],
         [
             'in the if of the inner loop',
@@ -204,7 +217,9 @@ describe('the blocks of a loop in a loop run as the Ruby (issue #5164)', () => {
         await converter.apply();
         vm.start();
         vm.greenFlag();
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        for (let i = 0; i < 200 && vm.runtime.threads.length > 0; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
 
         const value = (name) => String(sprite.lookupVariableByNameAndType(name, '').value);
         expect(['r', 's', 't'].map(value)).toEqual(['0001020/1011121/', '5758', '10 20 21 30 31 32 ']);

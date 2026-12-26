@@ -5,6 +5,7 @@ const Runtime = require('../../src/engine/runtime');
 const Sprite = require('../../src/sprites/sprite');
 const RenderedTarget = require('../../src/sprites/rendered-target');
 const SmalrubyRuby = require('../../src/extensions/smalruby_ruby/index');
+const Variable = require('../../src/engine/variable');
 
 /**
  * A sprite with a script, whose blocks are run by the real sequencer.
@@ -16,7 +17,7 @@ const setup = () => {
     runtime.currentStepTime = Runtime.THREAD_STEP_INTERVAL;
     const extension = new SmalrubyRuby(runtime);
     const log = [];
-    ['blockParam', 'arrayMethodWithBlock', 'numberMethodWithBlock'].forEach((name) => {
+    ['blockParam', 'arrayMethodWithBlock', 'hashMethodWithBlock', 'numberMethodWithBlock'].forEach((name) => {
         runtime._primitives[`smalrubyRuby_${name}`] = (args, util) => extension[name](args, util);
     });
     runtime._primitives.test_log = (args) => {
@@ -100,6 +101,19 @@ test('the parameter of the outer loop is read in the inner loop', (t) => {
     t.end();
 });
 
+test('the marker of a loop can have other markers after it on its line', (t) => {
+    const { number, param, times, logOf, run } = setup();
+    // The loops in the body of `begin ... end while`
+    const inner = times(number(2), 'j,@ruby:begin_loop_body', logOf(param(1, 'i'), param(1, 'j')));
+    t.same(run(times(number(2), 'i,@ruby:begin_loop_body', inner)), [
+        [0, 0],
+        [0, 1],
+        [1, 0],
+        [1, 1],
+    ]);
+    t.end();
+});
+
 test('the parameter of the outer loop is read after the inner loop', (t) => {
     const { chain, number, param, times, logOf, run } = setup();
     const inner = times(number(3), 'j', logOf(param(1, 'j')));
@@ -138,6 +152,27 @@ test('blocks without markers in one loop work as before', (t) => {
     const { chain, number, param, times, logOf, run } = setup();
     // After the loop, the last value stays
     t.same(run(chain(times(number(2), null, logOf(param(1))), logOf(param(1)))), [[0], [1], [1]]);
+    t.end();
+});
+
+test('each of a hash whose lists have ids with a colon', (t) => {
+    const { add, target, param, logOf, run } = setup();
+    // The ids are random, and have a `:` in about a third of the hashes
+    const lists = { KEYS: ['a:b:', '_hash_h_keys_', ['p', 'q']], VALUES: [':c', '_hash_h_values_', [5, 6]] };
+    const markers = Object.entries(lists).map(([key, [id, name, items]]) => {
+        target.variables[id] = new Variable(id, name, Variable.LIST_TYPE, false);
+        target.variables[id].value = items;
+        return `@ruby:list_ref:${key}:${id}:${name}`;
+    });
+    const top = add('smalrubyRuby_hashMethodWithBlock', {
+        inputs: { SUBSTACK: logOf(param(1, 'k'), param(2, 'v')) },
+        fields: { METHOD: 'each' },
+        comment: [...markers, '@ruby:block_param:1:k', '@ruby:block_param:2:v'].join('\n'),
+    });
+    t.same(run(top), [
+        ['p', 5],
+        ['q', 6],
+    ]);
     t.end();
 });
 

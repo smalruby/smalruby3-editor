@@ -26,6 +26,18 @@ const commentTextOf = (target, blockId) => {
 };
 
 /**
+ * The `@ruby:*` markers of a comment text. A line can have some, joined with `,` or a space: a loop in the
+ * body of `begin ... end while` has `@ruby:block_param:1:i,@ruby:begin_loop_body`.
+ * @param {string} text - Comment text.
+ * @returns {Array<string>} The markers.
+ */
+const markersOf = (text) =>
+    text
+        .split('\n')
+        .filter((line) => line.startsWith('@ruby:'))
+        .flatMap((line) => line.split(/[, ](?=@ruby:)/));
+
+/**
  * Keep the value of a parameter of the loop that is running (the one on the top of the stack).
  * @param {object} util - Block utility.
  * @param {string} key - Parameter key (e.g., '_1').
@@ -80,7 +92,7 @@ const getBlockParam = (args, util) => {
     if (loops.length > 1) {
         const name = nameOfRunningBlockParam(args, util);
         const marker = `@ruby:block_param:${key.replace('_', '')}:${name}`;
-        const named = name && loops.find(({ id }) => commentTextOf(target, id).split('\n').includes(marker));
+        const named = name && loops.find(({ id }) => markersOf(commentTextOf(target, id)).includes(marker));
         if (named) return named.value;
     }
     if (loops.length > 0) return loops[0].value;
