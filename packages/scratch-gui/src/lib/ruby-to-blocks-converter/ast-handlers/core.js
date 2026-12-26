@@ -197,7 +197,9 @@ const CoreHandlers = {
                 );
             }
             // A statement that uses two return values saves them in variables first (issue #1725).
+            const indicesBefore = this._context.methodCallIndices;
             let block = this.visit(childNode);
+            if (isOperand) this._keepMethodCallIndices(indicesBefore);
             leavesReturnValues = isOperand && isLast && this._isValueBlock(_.isArray(block) ? _.last(block) : block);
             if (!leavesReturnValues) block = this._saveReturnValuesUsedTwice(block, childNode);
             if (bodyKind) {
@@ -260,6 +262,19 @@ const CoreHandlers = {
             }
         });
         return result;
+    },
+
+    /**
+     * Go on counting the calls of the statement outside after a line in its `(...)`. The lines in an `if` or a
+     * loop there count theirs from 1, so the calls before and after the `(...)` got the same number, and the
+     * later one overwrote the value of the earlier one: `g(1) + (if @a > 1 ... end; g(3))` (issue #5278).
+     * @param {object} before - The numbers given before the line (`methodCallIndices`).
+     */
+    _keepMethodCallIndices(before) {
+        const after = this._context.methodCallIndices;
+        Object.keys(before).forEach((name) => {
+            after[name] = Math.max(after[name] || 0, before[name]);
+        });
     },
 
     /**

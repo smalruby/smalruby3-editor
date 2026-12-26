@@ -104,18 +104,19 @@ const MyBlocksConverter = {
                 procedure.valueCallNodesToCheck.push(converter._context.currentNode);
             }
 
-            let callIndex;
-            let callCount;
+            // The number of the variable that keeps the value until the line reads it, when another call may follow
+            let keptNumber = null;
             // Add comment if procedure has return value and used as value
             if (returnsValue) {
                 // How many times the code calls it as a value, from the analysis before converting.
-                callCount = converter._valueCallCountOf(name);
-                callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
+                const callCount = converter._valueCallCountOf(name);
+                const callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
                 converter._context.methodCallIndices[name] = callIndex;
+                if (callIndex < callCount) keptNumber = converter._returnValueNumber(name, callIndex);
 
                 let commentText = `@ruby:return:${name}`;
-                if (callIndex < callCount) {
-                    commentText += `:${callIndex}`;
+                if (keptNumber !== null) {
+                    commentText += `:${keptNumber}`;
                 }
                 block.comment = converter._createComment(commentText, block.id);
             }
@@ -182,8 +183,8 @@ const MyBlocksConverter = {
                 const resultBlocks = [block];
 
                 let varSuffix = '';
-                if (callIndex < callCount) {
-                    varSuffix = `_${callIndex}`;
+                if (keptNumber !== null) {
+                    varSuffix = `_${keptNumber}`;
 
                     // Create evacuation block: @_return_name_N_ = @_return_name_
                     const targetVariable = converter._lookupOrCreateVariable(`@_return_${name}${varSuffix}_`);

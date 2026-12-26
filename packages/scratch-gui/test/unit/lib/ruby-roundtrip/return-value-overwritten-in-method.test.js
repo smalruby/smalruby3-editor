@@ -88,6 +88,32 @@ const PROGRAMS = [
         ),
         111,
     ],
+    [
+        'a call after an if in parentheses',
+        program(G, start('@a = 2', '@r = g(1) + (if @a > 1', '  @z = 2', 'end; g(3))')),
+        40,
+    ],
+    [
+        'a call after a loop in parentheses',
+        program(G, start('@i = 0', '@r = g(1) + (until @i > 2', '  @i += 1', 'end; g(3))')),
+        40,
+    ],
+    [
+        'a call after an if in parentheses, in another one',
+        program(
+            G,
+            start(
+                ...['@a = 2', '@r = g(1) + (if @a > 1', '  @y = g(5) + (if @a > 1', '    @z = g(2)', '  end; g(6))'],
+                'end; g(3)) + g(4)',
+            ),
+        ),
+        80,
+    ],
+    [
+        'a method named as a number of another one',
+        program(G, def('g_2(n)', 'return n'), start('@r = g_2(5) + g(g(g(1)))')),
+        1005,
+    ],
 ];
 
 describe('Ruby Roundtrip: a method called again before its value is read (#5278)', () => {
@@ -101,7 +127,7 @@ describe('Ruby Roundtrip: a method called again before its value is read (#5278)
     });
 
     // Those with a line in parentheses are written in more lines by the generator before this issue too
-    test.each(PROGRAMS.filter(([, code]) => !code.includes('; 1)')))(
+    test.each(PROGRAMS.filter(([, code]) => !code.includes('end; ')))(
         'comes back as written: %s',
         async (_name, code) => {
             await expectRoundTrip(converter, target, code, null, { version: '2' });
@@ -121,6 +147,12 @@ describe('Ruby Roundtrip: a method called again before its value is read (#5278)
         expect(converter.errors).toHaveLength(1);
         expect(converter.errors[0].row).toBe(row);
         expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
+    });
+
+    test('a call after an if in parentheses comes back as the call written there', async () => {
+        const code = program(G, start('@a = 2', '@r = g(1) + (if @a > 1', '  @z = 2', 'end; g(3))'));
+        const written = program(G, start('@a = 2', 'if @a > 1', '  @z = 2', 'end', '@r = g(1) + g(3)'));
+        await expectRoundTrip(converter, target, code, written, { version: '2' });
     });
 
     test('methods that call each other are not an error when the call comes first', async () => {

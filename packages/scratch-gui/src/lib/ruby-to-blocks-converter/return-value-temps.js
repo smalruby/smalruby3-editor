@@ -286,7 +286,7 @@ const ReturnValueTemps = {
     _keepReturnValuesNotOverwritten(blocks) {
         const markerOf = (b) => (this._isBlock(b) ? this._returnCallMarkerOf(b) : null);
         const readsValue = (b) => b.opcode === 'data_variable' && markerOf(b) !== null;
-        // The call -> the blocks that read its value after it is overwritten, and those that do not
+        // The call -> the blocks that read its value, and the calls whose value is overwritten before a read
         const readersOf = new Map();
         const overwritten = new Set();
         blocks.forEach((reader, readIndex) => {
@@ -381,8 +381,28 @@ const ReturnValueTemps = {
     },
 
     /**
+     * The number of the variable that keeps the return value of a call (`@_return_g_<number>_`). A number that
+     * makes the name of the return value of another method (`@_return_g_2_` of a method `g_2`) is skipped.
+     * @param {string} name - The name of the method.
+     * @param {number} index - Which of the numbers that can be used, from 1.
+     * @returns {number} The number.
+     */
+    _returnValueNumber(name, index) {
+        const isMethod = (n) =>
+            this._analyses().some(({ procedures }) =>
+                procedures.definitions.some((definition) => definition.name === `${name}_${n}`),
+            );
+        let number = 0;
+        for (let left = index; left > 0; left--) {
+            do number++;
+            while (isMethod(number));
+        }
+        return number;
+    },
+
+    /**
      * The number of the variable that keeps the return value of a call apart. The numbers that count the
-     * calls of a statement (`my-blocks.js`) are below the count of the calls in the code. The same call
+     * calls of a statement (`my-blocks.js`) are those before the count of the calls in the code. The same call
      * converted again (the condition of a loop) gets the same number.
      * @param {string} name - The name of the method in the marker.
      * @param {object} call - The procedures_call block.
@@ -394,15 +414,9 @@ const ReturnValueTemps = {
         const numbers = context.returnValueNumbersApart;
         const node = context.procedureCallNodes[call.id];
         if (!numbers.has(node)) {
-            const given = [...numbers.values()].filter((entry) => entry.name === name).map(({ number }) => number);
-            // `@_return_g_2_` is the return value of a method `g_2` too.
-            const isMethod = (n) =>
-                this._analyses().some(({ procedures }) =>
-                    procedures.definitions.some((definition) => definition.name === `${name}_${n}`),
-                );
-            let number = Math.max(1, this._valueCallCountOf(name));
-            while (given.includes(number) || isMethod(number)) number++;
-            numbers.set(node, { name, number });
+            const given = [...numbers.values()].filter((entry) => entry.name === name).length;
+            const index = Math.max(1, this._valueCallCountOf(name)) + given;
+            numbers.set(node, { name, number: this._returnValueNumber(name, index) });
         }
         return numbers.get(node).number;
     },
