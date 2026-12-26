@@ -2,17 +2,12 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import * as Blockly from 'scratch-blocks';
 import { rubyMethodNameOfProccode } from '../ruby-method-name';
+import { messages as converterMessages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
 import Primitive from './primitive';
 import { convertToListBlock } from './variable-hash-ops';
 
 const messages = defineMessages({
-    invalidMyBlockArgumentType: {
-        defaultMessage:
-            'invalid type of My Block "{NAME}" argument #{INDEX}.\nUse a number, string, or boolean value.',
-        description: 'Error message when My Block argument has invalid type',
-        id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
-    },
     listArgumentNotArray: {
         defaultMessage:
             'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
@@ -176,7 +171,7 @@ const MyBlocksConverter = {
                 }
                 throw new RubyToBlocksConverterError(
                     converter._context.currentNode,
-                    converter._translator(messages.invalidMyBlockArgumentType, { NAME: name, INDEX: i + 1 }),
+                    converter._translator(converterMessages.invalidMyBlockArgumentType, { NAME: name, INDEX: i + 1 }),
                 );
             });
 
