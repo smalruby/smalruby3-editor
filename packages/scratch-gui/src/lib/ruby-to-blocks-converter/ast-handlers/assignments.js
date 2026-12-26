@@ -250,7 +250,7 @@ const AssignmentHandlers = {
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
-        let block = this._callConvertersHandler('onVasgn', scope, variable, rh);
+        let block = this._callConvertersHandler('onVasgn', scope, variable, rh, node);
         if (block && madeByThisAssignment && this._isHash(rh)) {
             variable.madeForHash = true;
         }

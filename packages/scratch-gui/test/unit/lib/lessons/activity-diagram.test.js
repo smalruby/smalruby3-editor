@@ -71,6 +71,30 @@ describe('buildActivityModel', () => {
             ]);
         });
 
+        test('it goes into the block that sets a list to the return value (#5039)', async () => {
+            expect((await bodyOf('$a = "10:3".split(":")\nsay($a[0])')).map((node) => node.label)[0]).toBe(
+                'リスト「a」を「10:3」を「:」で分けたものにする',
+            );
+            expect((await bodyOf('$b = [3, 1]\n$a = $b.sort')).map((node) => node.label).pop()).toBe(
+                'リスト「a」をb.sortにする',
+            );
+        });
+
+        test('a set list block without a method before it says the return value (#5039)', async () => {
+            const blocks = await toBlocks('when_flag_clicked do\n  $a = "ab".split("")\nend\n');
+            const hat = Object.values(blocks).find((block) => block.opcode === 'event_whenflagclicked');
+            const method = blocks[hat.next];
+            hat.next = method.next;
+            method.next = null;
+            const model = buildActivityModel(
+                { lanes: [{ id: 'own', label: null, targets: [{ name: null, blocks }] }] },
+                { format: formatJa },
+            );
+            expect(model.lanes[0].targets[0].scripts[0].body.map((node) => node.label)).toEqual([
+                'リスト「a」を戻り値にする',
+            ]);
+        });
+
         test('it goes into the condition of an if, too', async () => {
             const body = await bodyOf('if "3:4".split(":")[0].to_i == 3\n  move(10)\nend');
             expect(body).toHaveLength(1);

@@ -59,6 +59,12 @@ const MULTI_WRITE_LITERAL_TYPES = new Set(['IntegerNode', 'FloatNode', 'StringNo
 // How the code uses a name. `string` / `notString`: set to a String / to another value.
 const EMPTY_USE = Object.freeze({ list: false, scalar: false, hash: false, string: false, notString: false });
 
+// Methods that return an array, and how many arguments they take: a variable set to one is a list, as in
+// Ruby (issue #5039). `reverse` is of a String too, so it depends on its receiver.
+const ARRAY_RESULT_METHODS = { split: 1, lines: 0, sort: 0, keys: 0, values: 0 };
+// Commands that take the name of a variable (not of a list) as a string.
+const VARIABLE_NAME_COMMANDS = new Set(['show_variable', 'hide_variable']);
+
 // Where a call is counted as a call whose value is used (see `procedures`): the places that the
 // conversion visits as values.
 const VALUE_WRITE_NODE_TYPES = new Set([
@@ -170,6 +176,30 @@ const multiWritePairs = (node) => {
 };
 
 /**
+ * What a prism node of a value says about an array that a method returns (issue #5039).
+ * @param {?object} node - The prism node of the value.
+ * @returns {?object} `{}` for a call that returns an array (`"1:2".split(":")`, `@a.sort`),
+ *   `{reverseOf}` for `reverse` of the variable of the node `reverseOf`, which returns an array when the
+ *   variable is a list, or null for any other value.
+ */
+const arrayResultOf = (node) => {
+    // `@a = ("1:2".split(":"))`
+    if (nodeTypeName(node) === 'ParenthesesNode') {
+        const statements = node.body && node.body.body;
+        return statements && statements.length === 1 ? arrayResultOf(statements[0]) : null;
+    }
+    if (nodeTypeName(node) !== 'CallNode' || !node.receiver || node.block) return null;
+    const name = String(node.name);
+    const count = node.arguments_ ? node.arguments_.arguments_.length : 0;
+    if (Object.prototype.hasOwnProperty.call(ARRAY_RESULT_METHODS, name)) {
+        return ARRAY_RESULT_METHODS[name] === count ? {} : null;
+    }
+    if (name !== 'reverse' || count > 0) return null;
+    if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(node.receiver))) return { reverseOf: node.receiver };
+    return arrayResultOf(node.receiver);
+};
+
+/**
  * The value of a prism string (`unescaped` of a symbol or a string).
  * @param {*} unescaped - The `unescaped` of the node.
  * @returns {string} The string.
@@ -228,9 +258,12 @@ const readOnlyMap = (map) =>
 /**
  * Collect the uses of the variables (`variables`, `locals`).
  * @param {function(object): number} lineOf - The line of a node.
+ * @param {?function(string): boolean} isProjectList - Whether the project has the list of a Ruby name
+ *   (`@a` / `$a`) and no variable of that name, or null when an array that a method returns is kept as a
+ *   string (Ruby version 1).
  * @returns {object} `{enter, finish, unitStartedBy, unitOf}`.
  */
-const variableCollector = (lineOf) => {
+const variableCollector = (lineOf, isProjectList) => {
     // The tables keyed by Ruby names have no prototype, so that `__proto__` or `constructor` is a
     // name like any other (issue #2034).
     const uses = Object.create(null);
@@ -242,6 +275,11 @@ const variableCollector = (lineOf) => {
     const namesOfUnit = { 0: new Set() };
     const firstUses = Object.create(null);
     const rubyNames = new Set();
+    // The assignments of an array that a method returns (`arrayResultOf`), decided in `finish`
+    const arrayResults = [];
+    const arrayWrites = new Map();
+    // The names that are a variable for a command (`show_variable("@a")`) or a setter (`self.a = 1`)
+    const variableNames = new Set();
     let nextUnit = 1;
 
     const mark = (name, use, unit, node) => {
@@ -285,7 +323,10 @@ const variableCollector = (lineOf) => {
         if (INSTANCE_OR_GLOBAL_NODE_TYPES.has(type)) rubyNames.add(String(node.name));
         if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
             const valueType = nodeTypeName(node.value);
-            if (valueType === 'ArrayNode') {
+            const result = isProjectList && VALUE_WRITE_NODE_TYPES.has(type) ? arrayResultOf(node.value) : null;
+            if (result) {
+                arrayResults.push({ name: String(node.name), unit, node, reverseOf: result.reverseOf || null });
+            } else if (valueType === 'ArrayNode') {
                 mark(node.name, 'list', unit, node);
             } else if (valueType === 'HashNode') {
                 mark(node.name, 'hash', unit);
@@ -298,6 +339,18 @@ const variableCollector = (lineOf) => {
                 mark(target.name, 'scalar', unit, target);
                 mark(target.name, isStringValueNode(value) ? 'string' : 'notString', unit);
             });
+        } else if (type === 'CallNode' && !node.receiver && VARIABLE_NAME_COMMANDS.has(String(node.name))) {
+            const args = node.arguments_ ? node.arguments_.arguments_ : [];
+            args.filter((arg) => nodeTypeName(arg) === 'StringNode').forEach((arg) =>
+                variableNames.add(unescapedValue(arg.unescaped)),
+            );
+        } else if (
+            type === 'CallNode' &&
+            nodeTypeName(node.receiver) === 'SelfNode' &&
+            /^[A-Za-z_]\w*=$/.test(String(node.name))
+        ) {
+            // `self.a = x` of `attr_accessor :a` sets the variable `@a`.
+            variableNames.add(`@${String(node.name).slice(0, -1)}`);
         } else if (
             type === 'CallNode' &&
             LIST_ONLY_METHODS.has(String(node.name)) &&
@@ -312,7 +365,81 @@ const variableCollector = (lineOf) => {
         }
     };
 
+    /**
+     * Decide whether each name set to an array that a method returns is a list (issue #5039). It is a list
+     * when every assignment of the name gives an array, and it is a variable as before when the code also
+     * sets it to a string or a number (`@a = ""`), or `reverse` is of a string.
+     */
+    const decideArrayResults = () => {
+        const isRubyName = (name) => name[0] === '$' || name[0] === '@';
+        const usedInScript = new Set(arrayResults.filter(({ unit }) => unit === 0).map(({ name }) => name));
+        // The units where a local of a name in a unit is the same local (see `locals`).
+        const unitsOf = (name, unit) => {
+            if (unitGroups[unit] !== 0) return [unit];
+            if (unit !== 0 && !usedInScript.has(name) && !localUses[0][name]) return [unit];
+            return Object.keys(unitGroups).filter((u) => unitGroups[u] === 0);
+        };
+        const keyOf = (name, unit) => (isRubyName(name) ? name : `${unitsOf(name, unit)[0]}:${name}`);
+        const usesOf = (name, unit) =>
+            isRubyName(name)
+                ? [uses[name]].filter(Boolean)
+                : unitsOf(name, unit)
+                      .map((u) => localUses[u][name])
+                      .filter(Boolean);
+        const isUsedAs = (kind, name, unit) => usesOf(name, unit).some((use) => use[kind]);
+
+        const results = arrayResults.map((result) => ({ ...result, key: keyOf(result.name, result.unit) }));
+        const resultKeys = new Set(results.map(({ key }) => key));
+        const candidates = new Set(
+            results
+                .filter(
+                    ({ name, unit }) =>
+                        !isUsedAs('scalar', name, unit) && !isUsedAs('hash', name, unit) && !variableNames.has(name),
+                )
+                .map(({ key }) => key),
+        );
+        const lists = new Set();
+        const givesArray = ({ reverseOf, unit }) => {
+            if (!reverseOf) return true;
+            const name = String(reverseOf.name);
+            const key = keyOf(name, unit);
+            if (lists.has(key) || isUsedAs('list', name, unit)) return true;
+            if (resultKeys.has(key) ? !candidates.has(key) : usesOf(name, unit).length > 0) return false;
+            return isRubyName(name) && isProjectList(name);
+        };
+        // `reverse` of a name depends on the other names: take the names that have an array for sure, then
+        // the ones that follow from them, and leave out a name with an assignment that gives no array, until
+        // nothing changes.
+        let size = -1;
+        while (size !== candidates.size) {
+            size = candidates.size;
+            lists.clear();
+            let found = -1;
+            while (found !== lists.size) {
+                found = lists.size;
+                results
+                    .filter((result) => candidates.has(result.key) && givesArray(result))
+                    .forEach(({ key }) => lists.add(key));
+            }
+            results
+                .filter((result) => !lists.has(result.key) || !givesArray(result))
+                .forEach(({ key }) => {
+                    candidates.delete(key);
+                });
+        }
+        results.forEach(({ name, unit, node, key }) => {
+            if (candidates.has(key)) {
+                mark(name, 'list', unit, node);
+                arrayWrites.set(node, true);
+            } else {
+                mark(name, 'scalar', unit, node);
+                mark(name, 'notString', unit);
+            }
+        });
+    };
+
     const finish = () => {
+        decideArrayResults();
         // A local that the script outside the blocks does not use, and that its blocks use as
         // different things (a string in one event, a list in another), is a separate local in each
         // block: it gets a scope index for each block (`_localScopeIndex`).
@@ -345,7 +472,12 @@ const variableCollector = (lineOf) => {
             .sort((a, b) => a.variableLine - b.variableLine);
 
         return {
-            variables: { uses, firstUses, rubyNames: [...rubyNames].sort() },
+            variables: {
+                uses,
+                firstUses,
+                rubyNames: [...rubyNames].sort(),
+                arrayWrites: readOnlyMap(arrayWrites),
+            },
             locals: { unitOfNode: readOnlyMap(unitOfNode), uses: localUses, groups: unitGroups, splitNames },
             errors: conflicts,
             namesOfUnit,
@@ -647,7 +779,8 @@ const classCollector = (lineOf) => {
  * - `variables`: how the code uses each Ruby name (`@a` / `$a` / `a`): `uses[name]` is
  *   `{list, scalar, hash, string, notString}`; `firstUses[name]` is the earliest line (and node)
  *   where an instance or a global variable is used as a list / a scalar; `rubyNames` the names of
- *   the instance and global variables that the code reads or sets.
+ *   the instance and global variables that the code reads or sets; `arrayWrites` has the assignments that
+ *   set a list to the array that a method returns (`@a = "1:2".split(":")`, issue #5039).
  * - `locals`: the units of local variables: `unitOfNode` (the node that starts a unit -> its id),
  *   `uses[unit][name]`, `groups[unit]` (whose locals the unit sees: itself for a method, 0 for a
  *   block of the script) and `splitNames` (locals that are separate in each block of the script).
@@ -665,15 +798,16 @@ const classCollector = (lineOf) => {
  * @param {object} root - The root prism node (`parse(...).value`).
  * @param {object} options - Options.
  * @param {string} options.source - The Ruby source of the tree (to find the lines).
+ * @param {?function(string): boolean} options.isProjectList - See `variableCollector`.
  * @returns {object} The frozen `Analysis`.
  */
-const analyze = (root, { source }) => {
+const analyze = (root, { source, isProjectList = null }) => {
     const findLine = lineFinderOf(source || '');
     const lineOf = (node) =>
         node && node.location && typeof node.location.startOffset === 'number'
             ? findLine(node.location.startOffset)
             : 1;
-    const variables = variableCollector(lineOf);
+    const variables = variableCollector(lineOf, isProjectList);
     const calls = valueCallCounter();
     const definitions = definitionCollector(lineOf, variables.unitOf);
     const classes = classCollector(lineOf);

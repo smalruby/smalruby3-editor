@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the analysis stage, docs/ruby-editor/converter-stages.md) ===
 import { analyze } from './analysis';
+import { Variable } from './constants';
 
 /**
  * The analysis stage: the frozen `Analysis` of `analysis.js`, which the later stages read. Mixed
@@ -17,11 +18,32 @@ const AnalyzeStage = {
      * @param {string} code - The Ruby code.
      */
     _analyze(root, code) {
-        this._context.analysis = analyze(root, { source: code });
+        this._context.analysis = analyze(root, this._analyzeOptions(code));
         // `studuino do ... end` (the port settings of Studuino mode) is read before converting (#2218, #3155)
         this._analyzeStuduino(root);
         // One `@a` used as both a variable and a list is an error (issues #1593 / #1622)
         this._rejectRubyNameOfVariableAndList();
+    },
+
+    /**
+     * The options of `analyze`. Ruby version 2 makes a list of the array that a method returns
+     * (`@a = "1:2".split(":")`, issue #5039); version 1 has no array.
+     * @param {string} code - The Ruby code.
+     * @returns {object} The options.
+     */
+    _analyzeOptions(code) {
+        if (this.version < 2) return { source: code };
+        const isProjectList = (rubyName) => {
+            const scope = rubyName[0] === '$' ? 'global' : 'instance';
+            const has = (name, type) => this._ownerHasVariable(scope, name, type);
+            const name = rubyName.slice(1);
+            if (has(name, Variable.SCALAR_TYPE)) return false;
+            if (has(name, Variable.LIST_TYPE)) return true;
+            // `@_a_list_` is the list `a` beside the variable `a` (`_listNameOfAlias`)
+            const alias = name.match(/^_(.+)_list\d*_$/);
+            return Boolean(alias) && has(alias[1], Variable.LIST_TYPE) && has(alias[1], Variable.SCALAR_TYPE);
+        };
+        return { source: code, isProjectList };
     },
 
     /**
@@ -31,7 +53,7 @@ const AnalyzeStage = {
      * @param {string} code - The module's code.
      */
     _analyzeImported(root, code) {
-        this._context.importedAnalyses.push(analyze(root, { source: code }));
+        this._context.importedAnalyses.push(analyze(root, this._analyzeOptions(code)));
     },
 
     /**

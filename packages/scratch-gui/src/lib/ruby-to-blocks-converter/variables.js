@@ -273,7 +273,7 @@ const VariablesConverter = {
             return null;
         });
 
-        converter.registerOnVasgn((scope, variable, rh) => {
+        converter.registerOnVasgn((scope, variable, rh, node) => {
             if (
                 (scope === 'global' || scope === 'instance' || (scope === 'local' && !variable.isArgument)) &&
                 converter._isPrimitive(rh) &&
@@ -297,14 +297,7 @@ const VariablesConverter = {
                 // has no place in a list: it used to become `0`, with its blocks left behind. Leave the
                 // assignment to the error of a wrong instruction, as `say(@a = 1)` (issue #1865).
                 if (!elements.every((elem) => converter._isNumberOrStringOrBlock(elem))) return null;
-                let prefixedName;
-                if (variable.scope === 'global') {
-                    prefixedName = `$${variable.name}`;
-                } else if (variable.scope === 'instance') {
-                    prefixedName = `@${variable.name}`;
-                } else {
-                    prefixedName = variable.originalName;
-                }
+                const prefixedName = converter._rubyNameOfVariable(variable);
                 const listVar = converter._lookupOrCreateList(prefixedName);
 
                 // Create clear block
@@ -352,6 +345,23 @@ const VariablesConverter = {
                 return converter._linkBlocks(blocks);
             }
 
+            // `@a = "10:3".split(":")` (issue #5039): the list is set to the return value of the method block
+            // before it. The analysis decided that the name is a list.
+            if (converter._isArrayWrite(node) && converter._isArrayReturnValue(rh)) {
+                const list = converter._lookupOrCreateList(converter._rubyNameOfVariable(variable));
+                const block = converter._createBlock('smalrubyRuby_setListToReturnValue', 'statement');
+                converter._addField(block, 'LIST_NAME', list.name);
+                if (scope === 'local') {
+                    block.comment = converter._createComment(
+                        `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`,
+                        block.id,
+                    );
+                }
+                // The block reads the return value by itself: drop the reporter.
+                converter._discardValue(rh);
+                return block;
+            }
+
             if (
                 (scope === 'global' || scope === 'instance' || (scope === 'local' && !variable.isArgument)) &&
                 converter._isHash(rh)
@@ -381,14 +391,7 @@ const VariablesConverter = {
                 hashEntries.forEach((value) => {
                     rejectHashValueThatIsNotABlock(converter, messages, value);
                 });
-                let prefixedName;
-                if (variable.scope === 'global') {
-                    prefixedName = `$${variable.name}`;
-                } else if (variable.scope === 'instance') {
-                    prefixedName = `@${variable.name}`;
-                } else {
-                    prefixedName = variable.originalName;
-                }
+                const prefixedName = converter._rubyNameOfVariable(variable);
                 const keysListName = converter._hashKeysListName(prefixedName);
                 const valuesListName = converter._hashValuesListName(prefixedName);
                 const keysList = converter._lookupOrCreateList(keysListName);

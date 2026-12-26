@@ -1,6 +1,23 @@
 const Variable = require('../../engine/variable');
 
 /**
+ * Keep the items of the array that a method returned on the thread, next to the return value.
+ *
+ * The return value of such a method is one string, the items joined with a space, so an item that has a
+ * space in it cannot be found again from the string. "set list to return value" takes the items from here
+ * (issue #5039). A method that does not return an array forgets the items of the method before it.
+ *
+ * The return values themselves must not depend on these items, or the projects made before would give
+ * other values. The methods after `split` read `_smalrubyReturnItems`, which only `split` sets.
+ * @param {object} util - Block utility (has util.thread).
+ * @param {*} value - The return value.
+ * @param {?Array} items - The items, or null when the method does not return an array.
+ */
+const keepReturnItems = (util, value, items) => {
+    if (util.thread) util.thread._smalrubyReturnArray = items ? { value, items } : null;
+};
+
+/**
  * Execute a string method block.
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility (has util.target, util.thread).
@@ -11,6 +28,7 @@ const executeStringMethod = (args, util, setReturnValue) => {
     const arg1 = args.ARG1;
     const arg2 = args.ARG2;
     let result;
+    let returnItems = null;
 
     if (method.endsWith('!')) {
         // Bang method: receiver is variable name
@@ -18,6 +36,7 @@ const executeStringMethod = (args, util, setReturnValue) => {
         const target = util.target;
         const variable = target.lookupVariableByNameAndType(variableName, Variable.SCALAR_TYPE);
         if (!variable) {
+            keepReturnItems(util, '', null);
             setReturnValue(util, '');
             return;
         }
@@ -61,6 +80,8 @@ const executeStringMethod = (args, util, setReturnValue) => {
                     .filter((_, i, a) => i < a.length - 1 || _ !== '')
                     .map((l) => `${l}\n`)
                     .join(' ');
+                // As Ruby: the last line has no new line when the string does not end with one.
+                returnItems = string.match(/[^\n]*\n|[^\n]+$/g) || [];
                 break;
             case 'delete':
                 result = string
@@ -86,12 +107,14 @@ const executeStringMethod = (args, util, setReturnValue) => {
                 while (items.length > 0 && items[items.length - 1] === '') items.pop();
                 result = items.join(' ');
                 if (util.thread) util.thread._smalrubyReturnItems = { value: result, items };
+                returnItems = items;
                 break;
             }
             default:
                 result = string;
         }
     }
+    keepReturnItems(util, result, returnItems);
     setReturnValue(util, result);
 };
 
@@ -151,6 +174,39 @@ const resolveListReceiverItems = (args, util) => {
 };
 
 /**
+ * The items of the receiver to put in a list: as `resolveListReceiverItems`, but the items of any array that
+ * the method before returned, not of `split` only (`"b c:a".split(":").sort.reverse`).
+ * @param {object} args - Block arguments.
+ * @param {object} util - Block utility (provides target / thread).
+ * @returns {Array} The items array.
+ */
+const resolveReturnedItems = (args, util) => {
+    const blocks = util.target && util.target.blocks;
+    const block = blocks && util.thread && blocks.getBlock(util.thread.peekStack());
+    const input = block && block.inputs && block.inputs.RECEIVER && blocks.getBlock(block.inputs.RECEIVER.block);
+    const kept = util.thread && util.thread._smalrubyReturnArray;
+    if (
+        input &&
+        input.opcode === 'smalrubyRuby_returnValue' &&
+        kept &&
+        kept.value === String((args && args.RECEIVER) || '')
+    ) {
+        return kept.items.slice();
+    }
+    return resolveListReceiverItems(args, util);
+};
+
+/**
+ * Sort items as Ruby does: as numbers when they all are, or as strings.
+ * @param {Array} items - The items.
+ * @returns {Array} The sorted items (a new array), as they are written ("03").
+ */
+const sortItems = (items) =>
+    items.every((item) => !isNaN(Number(item)))
+        ? items.slice().sort((a, b) => Number(a) - Number(b))
+        : items.slice().sort();
+
+/**
  * Execute an array method block.
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility.
@@ -166,6 +222,7 @@ const executeArrayMethod = (args, util, setReturnValue) => {
         const target = util.target;
         const listVar = target.lookupVariableByNameAndType(variableName, Variable.LIST_TYPE);
         if (!listVar) {
+            keepReturnItems(util, '', null);
             setReturnValue(util, '');
             return;
         }
@@ -189,12 +246,14 @@ const executeArrayMethod = (args, util, setReturnValue) => {
             default:
                 result = items.join(' ');
         }
+        keepReturnItems(util, result, null);
         setReturnValue(util, result);
     } else {
         // Non-bang method: prefer list-aware resolution, fall back to
         // space-split for non-list receivers (e.g. literal strings).
         const items = resolveListReceiverItems(args, util);
         let result;
+        let returnItems = null;
         switch (method) {
             case 'max': {
                 if (items.length === 0) {
@@ -221,10 +280,12 @@ const executeArrayMethod = (args, util, setReturnValue) => {
             case 'sort': {
                 const nums = items.map(Number);
                 result = nums.every((n) => !isNaN(n)) ? nums.sort((a, b) => a - b).join(' ') : items.sort().join(' ');
+                returnItems = sortItems(resolveReturnedItems(args, util));
                 break;
             }
             case 'reverse':
                 result = items.slice().reverse().join(' ');
+                returnItems = resolveReturnedItems(args, util).reverse();
                 break;
             case 'first':
                 result = items.length > 0 ? items[0] : '';
@@ -248,6 +309,7 @@ const executeArrayMethod = (args, util, setReturnValue) => {
             default:
                 result = items.join(' ');
         }
+        keepReturnItems(util, result, returnItems);
         setReturnValue(util, result);
     }
 };
@@ -262,11 +324,13 @@ const executeHashMethod = (args, util, setReturnValue) => {
     const method = args.METHOD;
     const string = String(args.RECEIVER || '');
     let result;
+    let returnItems = null;
     switch (method) {
         case 'keys':
         case 'values':
             // Receiver is list contents from the keys/values sub-list
             result = string;
+            returnItems = resolveReturnedItems(args, util);
             break;
         case 'empty?':
             result = string === '';
@@ -274,11 +338,27 @@ const executeHashMethod = (args, util, setReturnValue) => {
         default:
             result = string;
     }
+    keepReturnItems(util, result, returnItems);
     setReturnValue(util, result);
+};
+
+/**
+ * The items to put in a list for the return value of the thread: the items of the array that the last
+ * method returned, or the value itself as one item. No value (nil, or `first` of an empty array) is an
+ * empty list.
+ * @param {object} util - Block utility (has util.thread).
+ * @param {*} value - The return value.
+ * @returns {Array} The items (a new array).
+ */
+const returnValueItems = (util, value) => {
+    const kept = util.thread._smalrubyReturnArray;
+    if (kept && kept.value === value) return kept.items.slice();
+    return value === '' ? [] : [value];
 };
 
 module.exports = {
     executeStringMethod,
     executeArrayMethod,
     executeHashMethod,
+    returnValueItems,
 };
