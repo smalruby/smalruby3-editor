@@ -165,8 +165,7 @@
 }
 
 /* フォーカス: デザインシステムの形（2px の紫の線を 2px 外に） */
-.primary-button:focus-visible,
-.link-button:focus-visible {
+.primary-button:focus-visible {
     outline: 2px solid $color-primary;
     outline-offset: 2px;
 }
@@ -182,15 +181,21 @@
     padding: $space-medium 0.75rem;
     border: none;
     background: transparent;
-    color: $color-primary;
+    color: $color-action;
     cursor: pointer;
     font-size: $font-size-dialog;
     text-decoration: underline;
     min-height: 44px;
 }
 
+.link-button:hover,
 .link-button:active {
-    color: $color-primary-dark;
+    color: $color-action-dark;
+}
+
+.link-button:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 /* ============================================================

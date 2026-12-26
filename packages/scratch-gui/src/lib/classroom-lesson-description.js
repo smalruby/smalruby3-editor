@@ -113,8 +113,8 @@ export const buildLessonDescription = ({ course, draft, locale }) => {
 const isBlank = (text) => !(text || '').trim();
 
 /**
- * "The page is empty": no page has text or an image — the same check as
- * applying a template (an image-only page is the teacher's, so it is asked).
+ * "The page is empty": no page has text or an image
+ * (an image-only page is the teacher's, so it is asked).
  * @param {Array<object>} pages - editor pages
  * @returns {boolean} whether the pages have no content
  */

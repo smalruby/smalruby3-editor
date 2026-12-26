@@ -41,7 +41,12 @@ import { TeacherSubView } from './teacher-view-layout.jsx';
 
 export { standardMessages, standardTextMessages };
 
-const SCHOOL_MESSAGES = { es: standardMessages.schoolEs, jhs: standardMessages.schoolJhs };
+// 学校の種類の名前。絞り込みの選択肢もこの並びで作るので、種類を足すのはここだけでよい。
+const SCHOOL_MESSAGES = {
+    es: standardMessages.schoolEs,
+    jhs: standardMessages.schoolJhs,
+    hs: standardMessages.schoolHs,
+};
 
 /**
  * 作成済みの時間の札（#3432）。済んだ知らせの緑（$color-success*）。2 つ以上なら数も出す。
@@ -522,8 +527,11 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                         onChange={handleSchoolChange}
                     >
                         <option value="all">{intl.formatMessage(standardMessages.schoolAll)}</option>
-                        <option value="es">{intl.formatMessage(standardMessages.schoolEs)}</option>
-                        <option value="jhs">{intl.formatMessage(standardMessages.schoolJhs)}</option>
+                        {Object.entries(SCHOOL_MESSAGES).map(([type, message]) => (
+                            <option key={type} value={type}>
+                                {intl.formatMessage(message)}
+                            </option>
+                        ))}
                     </select>
                 </label>
                 <span className={styles.standardMuted}>

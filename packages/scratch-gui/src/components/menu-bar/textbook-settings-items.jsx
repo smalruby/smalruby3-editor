@@ -5,20 +5,30 @@
 // - 便利な機能を使ってみる: パレットをたたむ・カメラ・バックパックを出す。既定は切。
 //   バックパックに中身があるあいだは切にできないので、非活性にしてホバーで理由を出す。
 // - クラスに参加...: クラスを一度も使っていない端末の入口（メニューバーのクラスは、一度使うまで出さない）。
-// - 表示を最初に戻す: 作品は消さずに、表示の設定だけを最初に戻す。
-//   バックパックに中身があるあいだは戻せないので、便利な機能と同じく非活性にしてホバーで理由を出す（アラートは出さない）。
+// - 設定のリセット: 次の 2 つを入れたサブメニュー。
+//   - 表示の設定をリセット...: 作品は消さずに、表示の設定だけを最初に戻す。
+//   - すべての設定と記録をリセット...: 共用の端末で、前に使った人の跡を全部消す（確かめの画面を開く）。
+//   バックパックに中身があるあいだは戻せないので、2 つとも便利な機能と同じく非活性にしてホバーで理由を出す
+//   （アラートは出さない）。サブメニューそのものは、いつも開ける。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { isClassroomConfigured } from '../../lib/classroom-api';
+import { askConfirm } from '../../lib/confirm-dialog';
 import { detectLocale } from '../../lib/detect-locale.js';
 import { resetDisplay } from '../../lib/reset-display.js';
 import { openClassroomModal } from '../../reducers/classroom';
-import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
-import { MenuItem } from '../menu/menu.jsx';
+import { openResetSettingsMenu, resetSettingsMenuOpen } from '../../reducers/menus.js';
+import {
+    openResetAllDialog,
+    selectHandyFeaturesLocked,
+    toggleHandyFeaturesActions,
+} from '../../reducers/textbook-layout.js';
+import { MenuItem, Submenu } from '../menu/menu.jsx';
 import check from './check.svg';
+import dropdownCaret from './dropdown-caret.svg';
 import menuBarStyles from './menu-bar.css';
 import styles from './settings-menu.css';
 
@@ -29,17 +39,37 @@ const messages = defineMessages({
         description: 'Settings menu item that shows the handy features (fold the palette, camera, backpack)',
         id: 'gui.textbookLayout.handyFeatures',
     },
+    resetSettings: {
+        defaultMessage: 'Reset settings',
+        description: 'Settings menu item that holds the two resets (the display settings, everything)',
+        id: 'gui.textbookLayout.resetSettings',
+    },
+    resetAll: {
+        defaultMessage: 'Reset all settings and records...',
+        description: 'Settings menu item that removes every setting and record of this device after asking',
+        id: 'gui.textbookLayout.resetAll',
+    },
     resetDisplay: {
-        defaultMessage: 'Put the look back to the start',
+        defaultMessage: 'Reset display settings...',
         description: 'Settings menu item that puts the look of the editor back to the first screen',
         id: 'gui.textbookLayout.resetDisplay',
     },
+    resetConfirmTitle: {
+        defaultMessage: 'Reset display settings',
+        description: 'Title of the confirm dialog before putting the look of the editor back to the first screen',
+        id: 'gui.textbookLayout.resetConfirmTitle',
+    },
     resetConfirm: {
         defaultMessage:
-            'Put the look of the editor back to the first screen? Your work is kept. ' +
+            'Your work is kept. ' +
             'The language, colors, Ruby version, stage size and handy features go back to the start.',
-        description: 'Confirm before putting the look of the editor back to the first screen',
+        description: 'Body of the confirm dialog before putting the look of the editor back to the first screen',
         id: 'gui.textbookLayout.resetConfirm',
+    },
+    resetConfirmOk: {
+        defaultMessage: 'Put it back',
+        description: 'Button of the confirm dialog that puts the look of the editor back to the first screen',
+        id: 'gui.textbookLayout.resetConfirmOk',
     },
     handyFeaturesLocked: {
         defaultMessage: 'You cannot turn this off while the backpack has something in it.',
@@ -47,11 +77,22 @@ const messages = defineMessages({
         id: 'gui.textbookLayout.handyFeaturesLocked',
     },
     resetDisplayLocked: {
-        defaultMessage: 'You cannot put the look back while the backpack has something in it.',
-        description: 'Tooltip of the item that puts the look back while it cannot be pressed because of the backpack',
+        defaultMessage: 'You cannot reset while the backpack has something in it.',
+        description: 'Tooltip of the two resets while they cannot be pressed because of the backpack',
         id: 'gui.textbookLayout.resetDisplayLocked',
     },
 });
+
+/**
+ * 「表示の設定をリセット」の前に、共通の確認のモーダルで聞く（スマホのドロワーも同じ）。
+ * @returns {Promise<boolean>} 戻すなら true。
+ */
+const askResetDisplay = () =>
+    askConfirm({
+        title: messages.resetConfirmTitle,
+        body: messages.resetConfirm,
+        confirm: messages.resetConfirmOk,
+    });
 
 // The check sits in a box as wide as the icons of the other items, so the words line up.
 const CheckSlot = ({ checked }) => (
@@ -68,9 +109,13 @@ const TextbookSettingsItems = ({
     className,
     handyFeatures,
     handyFeaturesLocked,
+    isRtl,
+    onOpenResetAll,
+    onOpenResetSettings,
     onRequestClose,
     onResetDisplay,
     onToggleHandyFeatures,
+    resetSettingsOpen,
 }) => {
     const intl = useIntl();
     const handleToggle = useCallback(
@@ -87,25 +132,43 @@ const TextbookSettingsItems = ({
         [handyFeatures, handyFeaturesLocked, onToggleHandyFeatures, onRequestClose],
     );
     const handleReset = useCallback(
-        (e) => {
+        async (e) => {
             if (handyFeaturesLocked) {
                 // 便利な機能と同じく、押せないあいだはメニューを閉じない
                 if (e) e.stopPropagation();
                 return;
             }
             onRequestClose();
-            // eslint-disable-next-line no-alert
-            if (!window.confirm(intl.formatMessage(messages.resetConfirm))) return;
-            onResetDisplay();
+            // 待つあいだにバックパックに中身が入ったときは、resetDisplay が何もしない（lib/reset-display.js）
+            if (await askResetDisplay()) onResetDisplay();
         },
-        [handyFeaturesLocked, intl, onRequestClose, onResetDisplay],
+        [handyFeaturesLocked, onRequestClose, onResetDisplay],
+    );
+    const handleResetAll = useCallback(
+        (e) => {
+            if (handyFeaturesLocked) {
+                if (e) e.stopPropagation();
+                return;
+            }
+            onRequestClose();
+            onOpenResetAll();
+        },
+        [handyFeaturesLocked, onOpenResetAll, onRequestClose],
+    );
+    // ほかのサブメニュー（preference-menu.jsx）と同じく、押したら開く（ホバーでも開く・menu.css）
+    const handleOpenResets = useCallback(
+        (e) => {
+            e.stopPropagation();
+            onOpenResetSettings();
+        },
+        [onOpenResetSettings],
     );
 
     // 押せないあいだは、メニューのほかの押せない項目（menu-bar.jsx の <MenuItem className={styles.disabled}>）と
     // 同じ形にする: <li> に .disabled（不透明度 0.5）と、理由のツールチップ（title）を付ける
     // （docs/design-system/components/menus.md）。押しても何もせず、メニューも閉じない。アラートは出さない。
     // className は MenuSection が区切りの印（menuSection）を付けるときに渡す。先頭の項目に付ける。
-    // 「表示を最初に戻す」も同じ形にする（区切りの印は付けない）。
+    // 「設定のリセット」の中の 2 つも同じ形にする（区切りの印は付けない）。
     const lockedProps = (title, itemClassName) => ({
         'aria-disabled': true,
         className: classNames(itemClassName, menuBarStyles.disabled),
@@ -126,16 +189,36 @@ const TextbookSettingsItems = ({
                     <FormattedMessage {...messages.handyFeatures} />
                 </div>
             </MenuItem>
-            <MenuItem
-                analyticsId="settings_reset_display"
-                closeOnClick={!handyFeaturesLocked}
-                onClick={handleReset}
-                {...(handyFeaturesLocked ? lockedProps(messages.resetDisplayLocked) : {})}
-            >
-                <div className={styles.option} data-testid="settings-reset-display">
+            <MenuItem closeOnClick={false} expanded={resetSettingsOpen}>
+                <div className={styles.option} data-testid="settings-reset" onClick={handleOpenResets}>
                     <CheckSlot />
-                    <FormattedMessage {...messages.resetDisplay} />
+                    <span className={styles.submenuLabel}>
+                        <FormattedMessage {...messages.resetSettings} />
+                    </span>
+                    <img className={styles.expandCaret} src={dropdownCaret} />
                 </div>
+                <Submenu place={isRtl ? 'left' : 'right'}>
+                    <MenuItem
+                        analyticsId="settings_reset_display"
+                        closeOnClick={!handyFeaturesLocked}
+                        onClick={handleReset}
+                        {...(handyFeaturesLocked ? lockedProps(messages.resetDisplayLocked) : {})}
+                    >
+                        <div className={styles.option} data-testid="settings-reset-display">
+                            <FormattedMessage {...messages.resetDisplay} />
+                        </div>
+                    </MenuItem>
+                    <MenuItem
+                        analyticsId="settings_reset_all"
+                        closeOnClick={!handyFeaturesLocked}
+                        onClick={handleResetAll}
+                        {...(handyFeaturesLocked ? lockedProps(messages.resetDisplayLocked) : {})}
+                    >
+                        <div className={styles.option} data-testid="settings-reset-all">
+                            <FormattedMessage {...messages.resetAll} />
+                        </div>
+                    </MenuItem>
+                </Submenu>
             </MenuItem>
         </>
     );
@@ -145,20 +228,28 @@ TextbookSettingsItems.propTypes = {
     className: PropTypes.string,
     handyFeatures: PropTypes.bool,
     handyFeaturesLocked: PropTypes.bool,
+    isRtl: PropTypes.bool,
+    onOpenResetAll: PropTypes.func.isRequired,
+    onOpenResetSettings: PropTypes.func.isRequired,
     onRequestClose: PropTypes.func.isRequired,
     onResetDisplay: PropTypes.func.isRequired,
     onToggleHandyFeatures: PropTypes.func.isRequired,
+    resetSettingsOpen: PropTypes.bool,
 };
 
 const mapStateToProps = (state) => ({
     handyFeatures: state.scratchGui.textbookLayout.handyFeatures,
     handyFeaturesLocked: selectHandyFeaturesLocked(state),
+    isRtl: state.locales.isRtl,
+    resetSettingsOpen: resetSettingsMenuOpen(state),
     supportedLocales: Object.keys(state.locales.messagesByLocale),
 });
 
 const mapDispatchToProps = (dispatch) => ({
     // 切にしたとき、たたんだままのパレットが戻せなくならないように開く（スマホのドロワーと同じ）。
     onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
+    onOpenResetAll: () => dispatch(openResetAllDialog()),
+    onOpenResetSettings: () => dispatch(openResetSettingsMenu()),
     dispatch,
 });
 
@@ -207,4 +298,4 @@ const TextbookJoinItem = connect(
 )(TextbookJoinItemComponent);
 
 export default connect(mapStateToProps, mapDispatchToProps, mergeProps)(TextbookSettingsItems);
-export { messages as textbookSettingsMessages, TextbookJoinItem };
+export { askResetDisplay, messages as textbookSettingsMessages, TextbookJoinItem };

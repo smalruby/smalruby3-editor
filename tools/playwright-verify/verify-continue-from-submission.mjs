@@ -3,7 +3,7 @@
 // stg の classroom API（`GET /classrooms/{id}/continuable-submissions`）が必要。dev server は stg を向けて起動する（プレビュー URL は本番 API）。
 //
 // 参加しただけでは何も読み込まない。生徒が選択肢を押したときだけ 1 回読み込み、上書き確認
-// （window.confirm）も出ない — を各場面で確かめる。
+// （classroom-replace-confirm。出ると読み込みが始まらず、続きの確かめで落ちる）も出ない — を各場面で確かめる。
 //
 //   先生: クラス + 課題1 を作る
 //   生徒(席1): 課題1 に参加 → スプライト名を目印に変えて提出 → 名前を変える →
@@ -246,6 +246,11 @@ try {
     await s1a.waitForSelector('[data-testid="classroom-status-reload-current"]', { timeout: 20000 });
     await shot(s1a, 'a1-seat1-status-open-submitted');
     await s1a.click('[data-testid="classroom-status-reload-current"]');
+    // 名前を変えて保存していないので、置きかえる前の確認が出る。答えるまでは読み込まない (#4659)
+    await s1a.waitForSelector('[data-testid="classroom-replace-confirm"]', { timeout: 10000 });
+    assert(!(await spriteNames(s1a)).includes(MARKER), 'nothing is loaded before the answer');
+    await shot(s1a, 'a1-seat1-replace-confirm');
+    await s1a.click('[data-testid="classroom-replace-confirm-confirm"]');
     await waitSprite(s1a, MARKER);
     assert(true, `current submission reloaded (sprite "${MARKER}")`);
 

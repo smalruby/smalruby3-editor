@@ -93,9 +93,7 @@ Google の `sub`（数値文字列）と Microsoft の `oid`（UUID）は自然�
 
 | URI | 用途 |
 |-----|------|
-| `http://localhost:8601/auth-redirect.html` | ローカル開発 |
 | `https://smalruby.app/auth-redirect.html` | 本番 |
-| `https://smalruby.jp/smalruby3-editor/auth-redirect.html` | GitHub Pages の旧ブランチプレビュー（prod の API）。出力を止めたので新しいビルドは出ない。残っている旧プレビューのログイン用 |
 | `https://preview.smalruby.app/auth-redirect.html` | S3 + CloudFront のブランチプレビュー（stg の API）。全ブランチで共有し、develop のデプロイがバケットのルートに置く |
 
 ### アプリケーション設定
@@ -105,3 +103,4 @@ Google の `sub`（数値文字列）と Microsoft の `oid`（UUID）は自然�
 | Application ID | `0cf0f36a-2ee8-4904-a31e-68e956197775` |
 | サポートされるアカウント | 任意の組織 + 個人 |
 | プラットフォーム | SPA |
+| ID トークンの省略可能なクレーム | `email`・`xms_edov`（共同の先生の照合に使う。外すと Microsoft の先生は共同の先生として入れない） |

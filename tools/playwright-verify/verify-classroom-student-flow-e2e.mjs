@@ -549,6 +549,8 @@ try {
     await checkFit(s1, 's1 作品を読み込み直す');
     await shot(s1, 's1-a2-reload');
     await clickTid(s1, 'classroom-status-reload-starter');
+    // 保存していない変更があれば、置きかえる前の確認がクラスの画面の中に出る (#4659)
+    if (await waitTid(s1, 'classroom-replace-confirm', 2000).catch(() => null)) await clickTid(s1, 'classroom-replace-confirm-confirm');
     record('s1 課題 2: スターターを読み込み直せる', await waitSprite(s1, STARTER_MARKER));
     record('s1 課題 2: 読み込むとクラスの画面を閉じる', !(await exists(s1, 'classroom-modal')));
     // クラスから出る（確認）

@@ -31,7 +31,10 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
+    // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
+    'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
     'test/unit/lib/dncl/dncl-python-table.test.js': 6,
     // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.
@@ -43,14 +46,15 @@ const SLOW_TESTS = {
     'test/integration/sounds.test.js': 92,
     'test/integration/costumes.test.js': 86,
     'test/integration/dncl-code-tab-script-order.test.js': 81,
-    'test/integration/dncl-mode-validation.test.js': 80,
+    // Estimated: 80 s for 26 tests, and 4 more of about the same length were added (#5078).
+    'test/integration/dncl-mode-validation.test.js': 92,
+    'test/integration/studuino-mode.test.js': 69,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,
     'test/integration/dncl-leave-untouched.test.js': 45,
-    'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,
     'test/integration/smalruby-lesson1-challenges-5-8.test.js': 39,
@@ -68,6 +72,7 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson0.test.js': 30,
     'test/integration/localization.test.js': 29,
     'test/integration/studuino-japanese-mode.test.js': 29,
+    'test/integration/koshien-right-column.test.js': 37,
     'test/integration/backpack.test.js': 25,
     'test/integration/dncl-keep-error-text.test.js': 25,
     'test/integration/smalruby-lessons-en.test.js': 25,

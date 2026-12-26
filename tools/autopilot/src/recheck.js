@@ -6,7 +6,7 @@
  * 人間が Icebox / Backlog に置いた Issue の本文の行頭に、確かめ直す日と条件を書く:
  *   autopilot-recheck: 2026-12-23
  *   autopilot-recheck-what: <何を確かめるか（1 行）>
- * 日が来たら、daemon の組み込みのタスク `recheck`（実行は learn-tasks.js の `runRecheck`）が
+ * 日が来たら、daemon の組みこみのタスク `recheck`（実行は learn-tasks.js の `runRecheck`）が
  * 軽い worker（`autopilot-recheck`）に条件を確かめさせ、結果に応じて daemon が書く:
  *  - 進められる（ready）→ Status を Sprint Backlog に戻す
  *  - まだ（not-yet）   → 次の日を決めて置きなおす（間隔は 3 日から倍に、30 日まで）

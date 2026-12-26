@@ -42,19 +42,10 @@ export function response(ctx) {
     util.error(ctx.error.message, ctx.error.type);
   }
 
-  const nodeStatuses = ctx.result.items
-    .filter(item => item.sk && item.sk.endsWith('#STATUS'))
-    .map(item => ({
-      nodeId: item.nodeId,
-      groupId: item.groupId,
-      domain: item.domain,
-      data: item.data || [],
-      timestamp: item.timestamp
-    }));
-
   // PollGroupData 型を構築 (前段の stash.events と結合)
   return {
     events: ctx.stash.events || [],
-    nodeStatuses: nodeStatuses
+    // CDK が末尾に連結する js/shared/nodeStatuses.js で定義される (issue #4862)
+    nodeStatuses: meshNodeStatuses(ctx.result.items)
   };
 }

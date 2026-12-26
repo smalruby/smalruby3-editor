@@ -1,5 +1,6 @@
 @import '../../css/colors.css';
 @import '../../css/units.css';
+@import '../../css/smalruby-tokens.css';
 
 /* The space over the popup: the 100px of the shared modal, smaller on a short screen. */
 $top-space: 100px;
@@ -143,6 +144,15 @@ $frame-height: calc($library-header-height + 8px);
 .request-link {
     align-self: flex-start;
     font-size: 0.8rem;
-    color: hsla(163, 85%, 28%, 1); /* darker than $ui-green-2, to be read on white */
+    color: $color-action;
     text-decoration: underline;
+}
+
+.request-link:hover {
+    color: $color-action-dark;
+}
+
+.request-link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }

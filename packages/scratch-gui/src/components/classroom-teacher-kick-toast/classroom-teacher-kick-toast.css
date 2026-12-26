@@ -127,6 +127,10 @@
     cursor: pointer;
 }
 
+.link:hover {
+    color: $color-action-dark;
+}
+
 .error {
     padding: 0.25rem 0.75rem;
     color: $color-attention-action;

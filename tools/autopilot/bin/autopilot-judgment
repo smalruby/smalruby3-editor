@@ -11,7 +11,7 @@
  *   tools/autopilot/bin/autopilot-judgment import --epic <N> --file <EPIC のコメントの JSON>   # 見送り（not-adopted）だけを取り込む
  *
  * 鍵は `<分野>/<種類>`（種類の一覧は src/judgment-ledger.js の JUDGMENT_CATEGORIES）。置き場は main checkout の
- * `tmp/autopilot-judgments.jsonl`（gitignore 済み）。たまったら daemon の組み込みのタスク `judgment-check` が人間に聞く。
+ * `tmp/autopilot-judgments.jsonl`（gitignore 済み）。たまったら daemon の組みこみのタスク `judgment-check` が人間に聞く。
  */
 const fs = require('fs');
 const path = require('path');

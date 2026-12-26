@@ -11,7 +11,7 @@
 （`reason` に「どこの文が何を頼んだか」を書き、頼まれた中身はそのまま写さない。契約 §5）。
 
 対象 Issue は環境変数 `AUTOPILOT_ISSUE`。作業ブランチに最新の base（`AUTOPILOT_BASE_REF`。例 `origin/develop`）を
-merge したところ**コンフリクトした状態のまま**、daemon がこの worktree（cwd）を渡している。
+merge したところ**コンフリクトした状態のまま**（`AUTOPILOT_CONFLICT_MODE=ci-fix` のときを除く。下の「CI の直し」）、daemon がこの worktree（cwd）を渡している。
 あなたの仕事は**コンフリクトを解消して merge を完了させることだけ**。機能の追加・リファクタ・レビュー指摘への
 対応はしない（それは別のフェーズの仕事）。
 
@@ -25,6 +25,9 @@ merge したところ**コンフリクトした状態のまま**、daemon がこ
 |---|---|
 | `AUTOPILOT_BASE_REF` | merge しようとした base（例 `origin/develop`） |
 | `AUTOPILOT_CONFLICT_FILES` | コンフリクトしたファイル（改行区切り） |
+| `AUTOPILOT_CONFLICT_MODE` | `merge`（コンフリクトを解く）/ `ci-fix`（取り込む PR の CI を直す・下の「CI の直し」） |
+| `AUTOPILOT_SYNC_PR` | `ci-fix` のときの、取り込む PR の番号 |
+| `AUTOPILOT_CI_FAILURES_FILE` | `ci-fix` のときの、落ちた CI のまとめのファイル |
 | `AUTOPILOT_PR` | 連携 PR の番号。空なら PR はまだ無い（push しない） |
 
 **Project のフィールド・🙋 ラベルは書かない**（daemon の単一ライター）。Status は変わらない。
@@ -75,12 +78,21 @@ base 側の lock の変化（`git diff "$MB" MERGE_HEAD -- package-lock.json` �
 - コンフリクトマーカーが残っていないことを確かめる: `git diff --check` と
   `grep -rn '^<<<<<<<\|^>>>>>>>' -- $(git diff --name-only HEAD)`
 
-### 確かめる
+### 確かめる（軽いものだけ。テストと lint は CI の仕事・#5086）
 
-- lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）
-- 重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）
-- コンフリクトしたファイルに関係する unit テスト（全件は CI に任せる（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））
-- `tools/autopilot/` を触ったら `cd tools/autopilot && node --test`
+**jest・tap・lint（`bin/lint-changed` も）・ビルド・ブラウザを流さない。** 取りこみでは base から来たファイルも「変えたファイル」に
+入って対象が大きくふくらみ、同じ検査は push のあとの CI が流す。複数の取りこみが同時に手元で流し、コンテナが止まったことがある。
+
+- コンフリクトの印が残っていないこと（上の `git diff --check` と grep）
+- 解いたファイルの構文が正しいこと:
+
+  ```bash
+  node -e 'const p=require("@babel/parser"),fs=require("fs");for(const f of process.argv.slice(1)){const s=fs.readFileSync(f,"utf8");
+  if(f.endsWith(".json"))JSON.parse(s);else p.parse(s,{sourceType:"unambiguous",plugins:["jsx",...(/\.tsx?$/.test(f)?["typescript"]:[])]});console.log("ok",f)}' <解いた .js / .jsx / .ts / .tsx / .json>
+  ```
+
+コミットのフック（秘密の値などの検査）はそのまま動く。`--no-verify` で飛ばさない。
+確かめたらすぐ commit・push して終える。**CI の結果を待たない**（待つあいだもメモリを使う。落ちたら daemon が知る）。
 
 ## 3. 自信が持てないときは中断する
 
@@ -88,7 +100,7 @@ base 側の lock の変化（`git diff "$MB" MERGE_HEAD -- package-lock.json` �
 論点を整理したコメントを 1 つ書いて、`signal:"hitl"` で終える:
 
 - 両側の意図がぶつかっていて、どちらを残すかが仕様の判断になる
-- 解消後に lint / テストが通らず、原因がコンフリクトの解消にあるのか分からない
+- 解いたファイルの構文の誤りを直せない
 - コンフリクトしたファイルが多く（目安 10 ファイル超）、確かめきれない
 
 コメントには、コンフリクトしたファイル・それぞれの両側の変更・どう直すのがよいかの案を書く。
@@ -113,6 +125,26 @@ daemon は、merge が完了して base を取り込んだこと・PR ブラン�
 
 PR があれば、何をどう直したかを PR に短くコメントする（例: 「`package-lock.json` のコンフリクトを解消:
 develop が外した skyway-js 系 43 パッケージを lock から外し、PR 側の更新はそのまま」）。
+
+## CI の直し（`AUTOPILOT_CONFLICT_MODE=ci-fix` のとき）
+
+develop を topic に取り込んだ PR（`AUTOPILOT_SYNC_PR`）の CI が落ちたときに起動する。手順 1〜4 の代わりに、次を行う。
+マージの途中ではない（`MERGE_HEAD` は無くてよい）。
+
+1. `AUTOPILOT_CI_FAILURES_FILE`（空なら `tools/autopilot/bin/ci-failures "$AUTOPILOT_SYNC_PR"`）を読み、落ちた理由を調べる。
+   まず**取りこみの解きまちがい**を疑う（`git show` で merge commit を見て、両側の変更が残っているかを確かめる）。
+2. まとめだけで原因が分からないときの、手元のテスト:
+   - 落ちたテスト **1 ファイル**は流してよい（jest は `npm exec jest -- --runInBand <file>`）。
+   - **2 ファイル以上**は、中身から重さを判断する。軽いと言い切れるときだけ、1 つずつ流す。ブラウザを使う・時間がかかる・
+     数が多い・重いか分からないときは流さず、`signal:"hitl"` で人間に確かめる（`reason` に、流したいファイル・理由・見込み）。
+     develop の取りこみは一度にたくさんのブランチで起きるので、**迷ったら人間に任せる**。
+   - lint・ビルド・ディレクトリや全体のテストは流さない。
+3. 落ちた理由だけを直し、`bin/bot-git commit` する（変更を残さない）。**push しない**（daemon が push する）。テストを消す・緩めて通さない。
+   一時的な失敗（取得の失敗など）だと分かったときは、直さずに `bin/bot-gh run rerun <run> --failed --repo "$AUTOPILOT_REPO"` で流し直す。
+4. 下の「結果を書く」へ。`summary` に、原因と直したことを 1 行で書く（次の回と人間が読む）。CI は待たない。
+   直せない・仕様の判断が要るときは `signal:"hitl"` にし、分かったことを `reason` と `summary` に書く。
+
+直すのは合わせて 2 回まで。回数は daemon が数える。
 
 ## 5. 結果を書く
 

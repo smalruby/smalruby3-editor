@@ -204,10 +204,15 @@ const GenaiCopyStep = ({
                 )}
                 <p className={styles.small}>
                     <FormattedMessage {...messages.promptCount} values={{ count: prompt.length }} />{' '}
-                    <a href="#" data-testid="genai-prompt-toggle" onClick={handleTogglePrompt}>
+                    <a
+                        className={styles.link}
+                        href="#"
+                        data-testid="genai-prompt-toggle"
+                        onClick={handleTogglePrompt}
+                    >
                         <FormattedMessage {...(promptOpen ? messages.promptHide : messages.promptShow)} />
                     </a>{' '}
-                    <a href="#" data-testid="genai-split" onClick={handleSplit}>
+                    <a className={styles.link} href="#" data-testid="genai-split" onClick={handleSplit}>
                         <FormattedMessage {...messages.split} />
                     </a>
                 </p>
@@ -222,13 +227,18 @@ const GenaiCopyStep = ({
                 {(aiOpened || canChangeService) && (
                     <p className={styles.small}>
                         {aiOpened && (
-                            <a href="#" data-testid="genai-reopen" onClick={handleReopen}>
+                            <a className={styles.link} href="#" data-testid="genai-reopen" onClick={handleReopen}>
                                 <FormattedMessage {...messages.reopen} values={{ name }} />
                                 <ExternalLinkIcon />
                             </a>
                         )}{' '}
                         {canChangeService && (
-                            <a href="#" data-testid="genai-service-change" onClick={handleChangeService}>
+                            <a
+                                className={styles.link}
+                                href="#"
+                                data-testid="genai-service-change"
+                                onClick={handleChangeService}
+                            >
                                 <FormattedMessage {...messages.serviceChange} />
                             </a>
                         )}

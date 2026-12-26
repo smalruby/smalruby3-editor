@@ -228,13 +228,14 @@ try {
     await shot('created-panel-open', '0256-detail-lesson-create.png');
 
     // 3. Changing the lesson rewrites the generated text (no question).
+    // The first lesson comes with its default marks (4 required), so one click leaves 3.
     await page.locator(tid('classroom-lesson-required-blocks-l1-key-sound')).click();
     await page.locator(tid('classroom-lesson-submit-yes')).click();
     await page.waitForTimeout(200);
     text0 = await pageText();
     record(
         'generated text follows the lesson',
-        text0.includes('★ のついたチャレンジ 1 こは') && text0.includes('作品をつくって提出しよう'),
+        text0.includes('★ のついたチャレンジ 3 こは') && text0.includes('作品をつくって提出しよう'),
         JSON.stringify(text0),
     );
     await page.locator(tid('classroom-lesson-close')).click();

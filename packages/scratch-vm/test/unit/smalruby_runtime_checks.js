@@ -323,6 +323,40 @@ test('a violation listener that throws does not stop the block', (t) => {
     t.end();
 });
 
+test('setMute: a violation is not reported while its owner mutes it', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push([e.checkId, e.values.name]));
+    const lists = { a: { name: 'A', value: ['x'] }, b: { name: 'B', value: ['x'] } };
+    const util = { target: { id: 'sprite', lookupOrCreateList: (id) => lists[id] }, thread: null };
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const readBoth = () => {
+        events.length = 0;
+        for (const id of ['a', 'b']) {
+            const result = runtime._primitives.data_itemoflist({ LIST: { id, name: id }, INDEX: 2 }, util);
+            t.equal(result, '', 'the block keeps its result');
+        }
+        return events.slice();
+    };
+    const both = [
+        ['C1', 'A'],
+        ['C1', 'B'],
+    ];
+
+    t.same(readBoth(), both);
+    checks.setMute('game', (checkId, items) => checkId === 'C1' && items === lists.a.value);
+    t.same(readBoth(), [['C1', 'B']], 'only the list of the owner is muted');
+    checks.setMute('game', () => {
+        throw new Error('mute');
+    });
+    t.same(readBoth(), both, 'a mute that throws mutes nothing');
+    checks.setMute('game', null);
+    t.same(readBoth(), both, 'the mute is taken away');
+    checks.disable();
+    t.end();
+});
+
 const makeProject = () => ({
     targets: [
         {
@@ -552,6 +586,32 @@ test('enabled: C3 to C7 are reported and the blocks keep their results', (t) => 
         'the marker tells 整数(x) from 切り捨て(x)',
     );
     t.same(events[6].values, { n: 0, to: -1 });
+    checks.disable();
+    t.end();
+});
+
+test('enabled: the marker is found for a clone and next to another marker (#4724)', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const args = { OPERATOR: 'floor', NUM: 'abc' };
+    const util = utilWithBlock(args, 'floor-block', '@ruby:method:to_i,@ruby:return:foo');
+    runtime._primitives.operator_mathop(args, util);
+    // A clone shares the blocks of its sprite, but has no comments of its own.
+    const original = Object.assign({ isOriginal: true }, util.target);
+    util.target = { id: 'clone', blocks: original.blocks, comments: {}, isOriginal: false };
+    util.target.sprite = { clones: [original, util.target] };
+    runtime._primitives.operator_mathop(args, util);
+
+    t.same(
+        events.map((e) => [e.checkId, e.targetId, e.values.source]),
+        [
+            ['C5', 'sprite', 'to_i'],
+            ['C5', 'clone', 'to_i'],
+        ],
+    );
     checks.disable();
     t.end();
 });

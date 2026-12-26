@@ -126,11 +126,11 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | トークン | 値 | 何を出すか | なぜその順か |
 |---|---|---|---|
 | （ツールボックス）〜 `$z-index-stage-question` | `40`〜`49` | ブロックの画面・ステージの部品 | 上流の層（下の「上流の層」） |
-| `$z-index-ruby-toolbar-popup` | `100` | Ruby タブのツールバーの開くメニュー | Ruby のエディタ（Monaco）の上 |
 | `$z-index-lesson-quiz-shield` | `459` | レッスンのクイズのあいだの受け皿 | 下の画面を押せなくし、上のヒント・課題バーは押せるようにする |
 | `$z-index-lesson-hint-minimized` | `460` | 小さくしたヒントの札・「ヒントを見てみよう」 | 受け皿の上、課題バーの全文の下（全文を隠さない） |
 | `$z-index-lesson-task-bar-pinned` | `470` | 課題バーの全文のパネル（開いたまま） | 小さくしたヒントの札の上 |
-| `$z-index-lesson-readiness-check` | `479` | じゅんびチェックのパネル | 課題バーの全文の上、「できた！」の下 |
+| `$z-index-lesson-readiness-check` | `471` | じゅんびチェックのパネル | 課題バーの全文の上、ツールバーの開くメニューの下（問いを出したままメニューを開いても、項目が隠れない） |
+| `$z-index-ruby-toolbar-popup` | `479` | Ruby タブ・日本語タブのツールバーの開くメニュー（スプライトの候補・`⋯`） | エディタ（Monaco）と、開いたままの課題バーの全文・じゅんびチェックのパネルの上（出したままキーボードでメニューを開いても、項目が隠れない）。「できた！」の下 |
 | `$z-index-card` | `480` | チュートリアルのカード・「できた！」など（上流） | |
 | `$z-index-tooltip-overlay` | `481` | 吹き出しの幕（上流） | |
 | `$z-index-floating-panel` | `485` | 動かせるパネルの幕（先生のパネル・アクティビティ図） | メニューバーのメニューとモーダルの下。マウスの操作は後ろへ通す |
@@ -164,7 +164,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 |---|---|---|---|
 | `$z-index-mobile-sprite-panel` | `100` | スプライトのタブの一覧 | タブの中身（Blockly のツールボックス 40 など）を覆う |
 | `$z-index-mobile-paint-toolbar-toggle` | `100` | 絵のエディタのツールバーを開け閉めするボタン | 絵のエディタの上の段（1 + sticky）の上 |
-| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ドラッグの層（1000）の下 |
+| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ツールバーの開くメニュー（`$z-index-ruby-toolbar-popup` の 479）とドラッグの層（1000）の下 |
 | `$z-index-mobile-bar` | `9000` | 上のバー・下のタブ | タブの中身・エディタ・Monaco の上 |
 | `$z-index-mobile-side-rail` | `9200` | 左のサイドレール | バーの上 |
 | `$z-index-mobile-notice` | `9300` | スマホの使い方の案内 | サイドレールの上、ドロワーの下（操作を塞がない） |
@@ -250,8 +250,8 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-primary` | `$looks-secondary` | 主ボタンの塗り・選ばれた状態・メニューバー |
 | `$color-primary-dark` | `$looks-secondary-dark` | 主の色の上の枠・押したときの塗り |
 | `$color-primary-transparent` | `$looks-transparent` | フォーカスの輪・ホバーの枠 |
-| `$color-action` | `$motion-tertiary` | 青を主の色にしている独自の画面（クラス管理）の主ボタン・文字リンク・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$membership-blue` |
-| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
+| `$color-action` | `$motion-tertiary` | 独自の画面の文字リンク（どの画面でも。[`components/links.md`](components/links.md)）と、青を主の色にしている独自の画面（クラス管理）の主ボタン・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$color-action-dark` |
+| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: 文字リンクのホバー、クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
 | `$color-text` | `$text-primary` | 本文の文字 |
 | `$color-text-muted` | `$text-primary-transparent` | 補助の文字 |
 | `$color-surface` | `$ui-white` | 本文・カード・モーダルの本文の背景 |

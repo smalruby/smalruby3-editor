@@ -69,6 +69,17 @@ describe('StudentStartMethod', () => {
         expect(h.onKeepCurrent).toHaveBeenCalledTimes(1);
     });
 
+    test('作品を置きかえる確認があるあいだは、主ボタンとリンクの代わりに確認だけを出す (#4659)', () => {
+        const { getByTestId, queryByTestId } = renderMethod({
+            ...handlers(),
+            method: { main: 'starter', others: ['keep'] },
+            replaceConfirm: <div data-testid="t-replace" />,
+        });
+        expect(getByTestId('classroom-start-method')).toContainElement(getByTestId('t-replace'));
+        expect(queryByTestId('classroom-start-main')).not.toBeInTheDocument();
+        expect(queryByTestId('classroom-start-others-toggle')).not.toBeInTheDocument();
+    });
+
     test('主ボタンが「はじめる」でほかに無ければ、「ほかの始め方」は出さない', () => {
         const h = handlers();
         const { getByTestId, queryByTestId } = renderMethod({

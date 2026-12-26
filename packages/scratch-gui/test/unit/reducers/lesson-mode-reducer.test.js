@@ -420,17 +420,22 @@ describe('lesson-mode reducer: hints', () => {
     ];
     let findChallengeSpy;
     let extra = {};
+    let extraCourse = {};
+    let extraLesson = {};
 
     beforeEach(() => {
         window.localStorage.clear();
         extra = {};
+        extraCourse = {};
+        extraLesson = {};
         const courses = require('../../../src/lib/lessons/courses');
         const real = courses.findChallenge;
         findChallengeSpy = jest.spyOn(courses, 'findChallenge').mockImplementation((id) => {
             const found = real(id);
             if (!found) return found;
             return {
-                ...found,
+                course: { ...found.course, ...extraCourse },
+                lesson: { ...found.lesson, ...extraLesson },
                 challenge: { ...found.challenge, steps: STEPS, debug: [], code: null, ...extra },
             };
         });
@@ -529,6 +534,38 @@ describe('lesson-mode reducer: hints', () => {
         expect(getCurrentHint(wrap(state)).count).toBe(4);
         extra = { debug: [{ id: 'd1' }], code: null };
         expect(getCurrentHint(wrap(state)).count).toBe(4);
+    });
+
+    test('a course that hides the answer keeps the debug tips but drops the code (#4437)', () => {
+        extraCourse = { hideAnswer: true };
+        extra = { debug: [{ id: 'd1' }], code: 'move(10)\n' };
+        let state = withSteps(reducer(lessonModeInitialState, openChallenge('blocks-l1-click-say')));
+        expect(getCurrentHint(wrap(state)).count).toBe(4);
+        state = reducer(state, nextHint());
+        state = reducer(state, nextHint());
+        state = reducer(state, nextHint());
+        expect(getCurrentHint(wrap(state))).toEqual(
+            expect.objectContaining({ index: 3, lastResort: true, debug: [{ id: 'd1' }], code: null }),
+        );
+    });
+
+    test('a course that hides the answer has no last-resort page when there are no debug tips (#4437)', () => {
+        extraCourse = { hideAnswer: true };
+        extra = { debug: [], code: 'move(10)\n' };
+        const state = withSteps(reducer(lessonModeInitialState, openChallenge('blocks-l1-click-say')));
+        expect(getCurrentHint(wrap(state)).count).toBe(3);
+        expect(getCurrentHint(wrap(state)).code).toBeNull();
+    });
+
+    test('the lesson and the challenge can override hideAnswer of the course (#4437)', () => {
+        extraCourse = { hideAnswer: true };
+        extraLesson = { hideAnswer: false };
+        extra = { debug: [], code: 'move(10)\n' };
+        const state = withSteps(reducer(lessonModeInitialState, openChallenge('blocks-l1-click-say')));
+        expect(getCurrentHint(wrap(state)).code).toBe('move(10)\n');
+        extra = { debug: [], code: 'move(10)\n', hideAnswer: true };
+        expect(getCurrentHint(wrap(state)).code).toBeNull();
+        expect(getCurrentHint(wrap(state)).count).toBe(3);
     });
 
     test('showHint works for a challenge with only a last-resort page', () => {

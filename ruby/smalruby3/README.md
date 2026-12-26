@@ -30,6 +30,12 @@ require "smalruby3"
 # Your Smalruby script here
 ```
 
+### Console
+
+In a sprite or the stage, `puts` prints a line in the terminal, and `gets` waits for a line typed in
+the terminal (the window keeps moving while it waits). `gets` returns the line without the newline.
+See `examples/08_console.rb`.
+
 ## Development
 
 ```bash

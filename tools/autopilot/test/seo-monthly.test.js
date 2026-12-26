@@ -63,48 +63,19 @@ test('findSeoMonthlyIssue: Bot が作った、その月の目印か題のもの�
     assert.equal(S.findSeoMonthlyIssue(null, month), null);
 });
 
-test('seoMonthlyPlan: 記録もその月の開いた Issue も無ければ作る。先月の Issue を本文に入れる', () => {
+test('seoMonthlyPlan: その月の Issue が無ければ作る。見つけた先月の Issue（閉じていても）を本文に入れる', () => {
     const now = Date.parse('2026-12-31T15:00:00Z'); // 2027-01-01 0:00 JST
-    const plan = S.seoMonthlyPlan(now, { issues: { '2026-12': 4300 } }, {});
-    assert.equal(plan.action, 'create');
-    assert.equal(plan.month, '2027-01');
-    assert.equal(plan.prevIssue, 4300);
-    assert.equal(plan.title, 'chore(seo): SEO の月次（2027-01）');
-    assert.match(plan.body, /#4300/);
-    assert.deepEqual(plan.record, { issues: { '2026-12': 4300 } });
+    const p = S.seoMonthlyPlan(now, { issue: null, prevIssue: 4300 });
+    assert.equal(p.action, 'create');
+    assert.equal(p.month, '2027-01');
+    assert.equal(p.prevIssue, 4300);
+    assert.match(p.body, /#4300/);
+    assert.equal(S.seoMonthlyPlan(now).prevIssue, null);
 });
 
-test('seoMonthlyPlan: 先月の記録が無ければ、見つけた先月の Issue（閉じていても）を使う', () => {
-    const now = Date.parse('2027-01-01T00:00:00Z');
-    const plan = S.seoMonthlyPlan(now, null, { prevIssue: 4301 });
-    assert.equal(plan.action, 'create');
-    assert.equal(plan.prevIssue, 4301);
-});
-
-test('seoMonthlyPlan: その月にもう作っていれば（閉じていても）作らない', () => {
-    const now = Date.parse('2027-01-10T00:00:00Z');
-    const plan = S.seoMonthlyPlan(now, { issues: { '2027-01': 4400 } }, {});
-    assert.equal(plan.action, 'none');
-    assert.equal(plan.issue, 4400);
-    assert.deepEqual(plan.record, { issues: { '2027-01': 4400 } });
-});
-
-test('seoMonthlyPlan: 記録が無くても、その月の Issue（閉じた・🙋 を外したものも）があれば作らず記録する', () => {
-    const now = Date.parse('2027-01-10T00:00:00Z');
-    const plan = S.seoMonthlyPlan(now, {}, { issue: 4401 });
-    assert.equal(plan.action, 'none');
-    assert.equal(plan.issue, 4401);
-    assert.deepEqual(plan.record, { issues: { '2027-01': 4401 } });
-});
-
-test('recordSeoMonthlyIssue: 月ごとに足し、古いものは 13 か月で捨てる', () => {
-    let rec = null;
-    for (let m = 1; m <= 12; m++) rec = S.recordSeoMonthlyIssue(rec, `2026-${String(m).padStart(2, '0')}`, m);
-    rec = S.recordSeoMonthlyIssue(rec, '2027-01', 13);
-    rec = S.recordSeoMonthlyIssue(rec, '2027-02', 14);
-    assert.equal(Object.keys(rec.issues).length, 13);
-    assert.equal(rec.issues['2026-01'], undefined);
-    assert.equal(rec.issues['2027-02'], 14);
+test('seoMonthlyPlan: その月の Issue（閉じた・🙋 を外したものも）があれば作らない。手元の記録は持たない（#4646）', () => {
+    const p = S.seoMonthlyPlan(Date.parse('2026-12-31T15:00:00Z'), { issue: 4400 });
+    assert.deepEqual(p, { action: 'none', month: '2027-01', issue: 4400 });
 });
 
 test('seoMonthlyIntents: 人間がする作業の形（Backlog・Issue）', () => {

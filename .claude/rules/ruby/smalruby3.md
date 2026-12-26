@@ -207,7 +207,7 @@ ruby/smalruby3/
 ├── lib/smalruby3/
 │   ├── render/      # SDL2 描画 (Renderer, Drawable, Skin, Silhouette, Collision)
 │   ├── io/          # 入出力 (Keyboard, Mouse, Clock)
-│   └── extension/   # 拡張機能 (Pen, Music)
+│   └── extension/   # 拡張機能 (Pen, Music, Console)
 ├── test/            # minitest
 ├── examples/        # サンプルプログラム
 └── assets/          # テスト用アセット

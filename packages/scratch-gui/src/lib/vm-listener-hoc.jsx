@@ -128,6 +128,12 @@ const vmListenerHOC = function (WrappedComponent) {
                 isDown: false
             });
 
+            // === Smalruby: Start of checkboxes by Space ===
+            // A browser presses a checkbox by Space in the default action of the keyup, so leave it to the browser.
+            // Upstream cancels it like the others, and a checkbox cannot be switched by the keyboard.
+            if (e.target instanceof HTMLInputElement && e.target.type === 'checkbox') return;
+            // === Smalruby: End of checkboxes by Space ===
+
             // E.g., prevent scroll.
             if (e.target !== document && e.target !== document.body) {
                 e.preventDefault();

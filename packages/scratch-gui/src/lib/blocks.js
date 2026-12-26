@@ -10,6 +10,9 @@ import {installImeCompositionPatch} from './scratch-blocks-ime-patch.js';
 // === Smalruby: Start of DNCL mathop menu import ===
 import {installDnclMathopMenu} from './dncl/dncl-mathop-menu.js';
 // === Smalruby: End of DNCL mathop menu import ===
+// === Smalruby: Start of DNCL variable menu import ===
+import {installDnclVariableMenu} from './dncl/dncl-variable-menu.js';
+// === Smalruby: End of DNCL variable menu import ===
 
 /**
  * Connect scratch blocks with the vm
@@ -366,6 +369,10 @@ export default function (vm) {
     // === Smalruby: Start of DNCL mathop menu ===
     installDnclMathopMenu(ScratchBlocks);
     // === Smalruby: End of DNCL mathop menu ===
+
+    // === Smalruby: Start of DNCL variable menu ===
+    installDnclVariableMenu(ScratchBlocks, vm);
+    // === Smalruby: End of DNCL variable menu ===
 
     return ScratchBlocks;
 }

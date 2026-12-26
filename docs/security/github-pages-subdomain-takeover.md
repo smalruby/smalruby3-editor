@@ -113,8 +113,8 @@ dig +short smalruby.jp CAA
 |---|---|---|---|
 | `smalruby.app` | — | — | ⚪ Pages は無効 — 本番は CloudFront へ移した。リポジトリは残し、組織の Verified domain と TXT も残す（他のアカウントに `smalruby.app` を取らせないため）。見張りの Pages の検査からは外した |
 | `smalruby.github.com` | `smalruby.jp` | https://smalruby.jp/ | 🟢 現役 — 静的ランディング |
-| `smalruby3-editor` | (なし) | smalruby.jp/smalruby3-editor/ | 🟡 更新停止 — 旧 develop 版・ブランチプレビューの配信。CI は出力しなくなった（プレビューは `preview.smalruby.app` へ移行）。既存の内容は残している |
-| `smalruby3-gui` | (なし) | smalruby.jp/smalruby3-gui/ | 🟡 archive 済 — smalruby3-editor monorepo 統合後の後継誘導ページ |
+| `smalruby3-editor` | (なし) | smalruby.jp/smalruby3-editor/ | 🟡 更新停止・入口は転送 — `index.html` は `?` と `#` を引き継いで `https://smalruby.app/` へ転送する。CI は出力しなくなった（プレビューは `preview.smalruby.app` へ移行）。旧プレビューの一部など、ほかのファイルは残している |
+| `smalruby3-gui` | (なし) | smalruby.jp/smalruby3-gui/ | 🟡 archive 済・転送だけ — `index.html` と `404.html` が `?` と `#` を引き継いで `https://smalruby.app/` へ転送する |
 | `dxruby_sdl` | (なし) | smalruby.jp/dxruby_sdl/ | 🟡 active だが長期放置 — 歴史的資産として配信維持 (HTTPS 強制化のみ実施) |
 
 cname なしの 3 つは `smalruby.github.io/<repo>/` 経由で配信される。`smalruby.github.io` は smalruby org 専用 namespace なので別組織が claim できない。

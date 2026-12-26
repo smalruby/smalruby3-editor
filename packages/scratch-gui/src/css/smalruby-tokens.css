@@ -23,8 +23,8 @@ $color-primary: $looks-secondary;
 $color-primary-dark: $looks-secondary-dark;
 /* 主の色の淡いほう: フォーカスの輪・ホバーの枠 */
 $color-primary-transparent: $looks-transparent;
-/* 操作の青: クラス管理など青を主の色にしている独自の画面の主ボタン・文字リンク・選ばれたタブ・
-   フォーカス。上流の青 $motion-primary（白に 2.9:1）は白い文字が読めないので、濃いほう（白に 4.7:1） */
+/* 操作の青: 独自の画面の文字リンク（どの画面でも）と、クラス管理など青を主の色にしている画面の
+   主ボタン・選ばれたタブ・フォーカス。上流の青 $motion-primary（白に 2.9:1）は白い文字が読めないので、濃いほう（白に 4.7:1） */
 $color-action: $motion-tertiary;
 /* 操作の青の濃いほう: 操作の青のボタンの枠・ホバー・押したとき（上流の $membership-blue・白に 5.4:1） */
 $color-action-dark: $membership-blue;

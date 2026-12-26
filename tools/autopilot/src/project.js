@@ -17,7 +17,7 @@ const os = require('os');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
@@ -686,6 +686,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // 作った時刻（定期のタスクの、最初の予定の起点・#4644）
+        ...(j.created_at ? { createdAt: j.created_at } : {}),
     };
 }
 
@@ -1030,47 +1032,6 @@ async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
 }
 
 /**
- * 期間に base へマージした PR を、変えたファイルつきで GraphQL の search から取る（読み取り・#4420）。
- * 「今週のスモウルビー」の材料に週 1 回だけ使う。1 ページ 50 件・ファイルは PR ごとに 100 件まで
- * （それより多い PR は先頭の 100 件で分ける）。ページは `maxPages`（既定 4・200 件）で止める。
- * @param {string} repo `owner/name`
- * @param {{base: string, from: string, to: string, maxPages?: number}} q from / to は search の `merged:` に渡す時刻
- * @param {string} token
- * @param {{gh?: Function}} [deps]
- * @returns {Promise<{number: number, title: string, url: string, mergedAt: string, files: {path: string, changeType: string}[]}[]>}
- */
-async function listMergedPullRequests(repo, q, token, deps = {}) {
-    const ghFn = deps.gh || gh;
-    const search = `repo:${repo} is:pr is:merged base:${q.base} merged:${q.from}..${q.to}`;
-    const query = 'query($q:String!,$after:String){search(query:$q,type:ISSUE,first:50,after:$after){'
-        + 'pageInfo{hasNextPage endCursor} nodes{... on PullRequest{number title url mergedAt '
-        + 'files(first:100){nodes{path changeType}}}}}}';
-    const maxPages = Number.isInteger(q.maxPages) && q.maxPages > 0 ? q.maxPages : 4;
-    const out = [];
-    let after = null;
-    for (let page = 0; page < maxPages; page++) {
-        const args = ['api', 'graphql', '-f', `query=${query}`, '-f', `q=${search}`];
-        if (after) args.push('-f', `after=${after}`);
-        // GraphQL の search は GraphQL の点数を使い、search の二次の上限にも当たりうる。週 1 回の材料のために
-        // 読み取りのトークン全体を 1 時間「使い切り」にしないよう、渡したトークンだけで流す（落ちたら決まった文案で作る）
-        const raw = await ghFn(args, { token, caller: 'listMergedPullRequests', exactToken: true });
-        const res = JSON.parse(String(raw || '{}'));
-        const s = (res.data && res.data.search) || {};
-        for (const n of s.nodes || []) {
-            if (!n || !Number.isInteger(n.number)) continue;
-            out.push({
-                number: n.number, title: n.title || '', url: n.url || '', mergedAt: n.mergedAt || '',
-                files: ((n.files && n.files.nodes) || []).filter(Boolean).map((f) => ({ path: f.path, changeType: f.changeType })),
-            });
-        }
-        const info = s.pageInfo || {};
-        if (!info.hasNextPage || !info.endCursor) break;
-        after = info.endCursor;
-    }
-    return out;
-}
-
-/**
  * Issue にプレーンなコメントを投稿する（bot 名義）。
  * daemon が run 失敗で Blocked にするとき「何が起きたか・人間は何をすべきか」を残すのに使う
  * （#816。コメント無しで 🙋 だけ付くと人間が状況を把握できない）。
@@ -1151,8 +1112,9 @@ async function listClosedIssueNumbers(repo, token, deps = {}) {
 /**
  * 指定 issue 番号群の open/closed 状態を **バッチ GraphQL（alias）** で一括確認する。
  * closed 整合（#843）のための定常経路: リポジトリ全体の closed 一覧（最大 1000 件 ×
- * 毎 tick）を取得する代わりに、**Project 上の非終端 item + autopilot-after 依存先だけ**を
- * 確認する（問い合わせ対象の限定）。存在しない番号は結果に含まれない。
+ * 毎 tick）を取得する代わりに、**Project 上の非終端 item + autopilot-after 依存先 +
+ * モニターの答えの置き場にあって Project に無い Issue だけ**を確認する（問い合わせ対象の限定）。
+ * 存在しない番号は結果に含まれない。
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
@@ -1312,6 +1274,31 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
         .map((x) => x && x.actor && x.actor.__typename === 'User' ? x.actor : null));
     const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
     return { issue: normalizeHitlUnlabels(repoData.i || null, permissions), pr: normalizeHitlUnlabels(repoData.p || null, permissions) };
+}
+
+/**
+ * 1 つの Issue の 🙋 の付け外しを、した人の権限まで読む（#5042）。タスクを始める直前にだけ呼ぶ（1 回の GraphQL）。
+ * 判断は phases.js の hitlReleasePlan。
+ * @param {string} repo `owner/name`
+ * @param {number} issue
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function, resolvePermissions?:Function}} [deps]
+ * @returns {Promise<object[]>} {@link normalizeHitlEvents} の戻り
+ */
+async function getHitlEvents(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    if (!(Number.isInteger(issue) && issue > 0)) throw new Error(`invalid issue number: ${issue}`);
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ issue(number:${issue}){ `
+        + 'timelineItems(last:100,itemTypes:[LABELED_EVENT,UNLABELED_EVENT]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} actor{ __typename login } } '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }} } }}';
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlEvents' }));
+    const node = res.data && res.data.repository && res.data.repository.issue;
+    if (!node) throw new Error(`#${issue} の 🙋 の記録を読めませんでした`);
+    const actors = node.timelineItems.nodes.map((x) => x && x.actor).filter(Boolean);
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
+    return normalizeHitlEvents(node, permissions);
 }
 
 /**
@@ -1715,8 +1702,8 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listMergedPullRequests, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, listHeadPrs, getRateLimit,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

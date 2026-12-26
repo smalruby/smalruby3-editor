@@ -56,6 +56,7 @@ describe('smalruby-z-index.css', () => {
             'lesson-hint-minimized',
             'lesson-task-bar-pinned',
             'lesson-readiness-check',
+            'ruby-toolbar-popup',
             'card',
             'tooltip-overlay',
             'floating-panel',

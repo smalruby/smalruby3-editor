@@ -33,6 +33,10 @@
     cursor: pointer;
 }
 
+.link:hover {
+    color: $color-action-dark;
+}
+
 .link:focus-visible {
     outline: 2px solid $color-action;
     outline-offset: 2px;
