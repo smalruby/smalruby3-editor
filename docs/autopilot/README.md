@@ -222,7 +222,8 @@ decompose / release-check が sub-issue を作る）ので、**worker が終わ�
 （`resolveDispatchBase`・`dropBaseDirective`）。follow-up は EPIC の孫なので EPIC の topic → develop のマージを止めず、
 着手の前に topic が消えることがあるため。有無を確かめられなかったとき（404 でない失敗）は宣言のまま進む。
 develop 宛てになった Issue は EPIC の流れから外れ、マージは人間が行う。Kind=Task の Issue は本文を書きかえない
-（最後に書いた人が Bot になると動かせなくなる）。「ベースブランチ」の節で宣言した本文は、節を残して
+（最後に書いた人が Bot になると動かせなくなる）。信用しない人が最後に書いた本文も書きかえない
+（Bot が最後の書き手になると、書き手の確かめが次から通ってしまう）。「ベースブランチ」の節で宣言した本文は、節を残して
 `autopilot-base: develop` を頭に足す。
 
 ### 🧭 tracking ラベル（分解済み親のトラッカー化）

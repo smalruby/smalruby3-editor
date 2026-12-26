@@ -29,20 +29,32 @@ test('dropBaseDirective: 複数行の HTML コメントを壊さない', () => {
     assert.ok(out.startsWith('<!--'));
 });
 
+test('dropBaseDirective: 宣言がコメントの最後の行にあるときは、コメントの閉じを残す（残さないと本文が全部隠れる）', () => {
+    assert.strictEqual(
+        dropBaseDirective(`<!--\nautopilot-after: #10\nautopilot-base: ${TOPIC} -->\n本文`),
+        '<!--\nautopilot-after: #10\n-->\n本文',
+    );
+    assert.strictEqual(dropBaseDirective(`<!--\r\nautopilot-base: ${TOPIC} -->\r\n本文`), '<!--\r\n-->\r\n本文');
+});
+
 test('dropBaseDirective: 「ベースブランチ」の節の宣言が残るときは develop を明示する', () => {
     const body = `## ベースブランチ\n\n\`${TOPIC}\`\n`;
     assert.strictEqual(parseBaseBranch(dropBaseDirective(body)), 'develop');
     assert.ok(dropBaseDirective(body).endsWith(body));
 });
 
+const user = (login) => ({ login, type: 'User' });
+
 /** resolveDispatchBase の差し替え。exists は branchExists の答え、body はいまの本文 */
-function fixture({ exists, body = `autopilot-base: ${TOPIC}\n\n本文`, updateFails = false }) {
+function fixture({ exists, body = `autopilot-base: ${TOPIC}\n\n本文`, updateFails = false, editor = 'owner' }) {
     const calls = { exists: [], updates: [], logs: [] };
     const state = { directives: new Map([[7, { base: TOPIC, after: [] }]]) };
     const deps = {
         readToken: async () => 'r', botToken: async () => 'b',
         branchExists: async (repo, branch) => { calls.exists.push(branch); return exists; },
         getIssueBody: async () => body,
+        getIssueAuthorship: async () => ({ author: user('owner'), edits: [{ at: 1, editor: user(editor) }] }),
+        resolvePermissions: async () => ({ owner: 'admin', stranger: 'read' }),
         updateIssueBody: async (repo, n, text, token) => {
             if (updateFails) throw new Error('boom');
             calls.updates.push([n, text, token]);
@@ -92,5 +104,11 @@ test('resolveDispatchBase: キャッシュのあとで人間が base を書き�
 test('resolveDispatchBase: タスクの Issue の本文は書きかえない（最後に書いた人が Bot になると動かなくなる）', async () => {
     const f = fixture({ exists: false });
     assert.strictEqual(await f.run(TOPIC, { issue: 7, kind: 'Task' }), 'develop');
+    assert.deepStrictEqual(f.calls.updates, []);
+});
+
+test('resolveDispatchBase: 信用しない人が最後に書いた本文は書きかえない（Bot が最後の書き手になると、次から信用してしまう）', async () => {
+    const f = fixture({ exists: false, editor: 'stranger' });
+    assert.strictEqual(await f.run(TOPIC), 'develop');
     assert.deepStrictEqual(f.calls.updates, []);
 });

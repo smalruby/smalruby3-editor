@@ -228,6 +228,7 @@ async function fastForwardTopicBase(baseBranch, log, deps = {}) {
  * （head ブランチは自動で消える）。消えた topic のまま進むと worktree を作れずに Blocked になる。
  * 次のフェーズや片付けも develop を見るよう、本文の `autopilot-base:` を Bot で消す（書けなくても develop で進める）。
  * タスクの Issue の本文には触らない（最後に書いた人が Bot になると、次から動かせない・#5042）。
+ * 信用しない人が最後に書いた本文にも触らない（Bot が最後の書き手になると、{@link checkIssueTrust} が次から通してしまう・#2901）。
  * 有無が分からない（404 でない失敗）ときは、宣言のまま使う。
  * @param {object} item { issue, kind? }
  * @param {string|null} declared 宣言 base
@@ -242,7 +243,8 @@ async function resolveDispatchBase(item, declared, cfg, state, log, deps = {}) {
     if (!declared.startsWith('topic/')) return declared;
     const io = {
         readToken: project.readToken, botToken: project.botToken, branchExists: project.branchExists,
-        getIssueBody: project.getIssueBody, updateIssueBody: project.updateIssueBody, ...deps,
+        getIssueBody: project.getIssueBody, updateIssueBody: project.updateIssueBody,
+        getIssueAuthorship: project.getIssueAuthorship, resolvePermissions: project.resolvePermissions, ...deps,
     };
     const readToken = await io.readToken();
     if (await io.branchExists(cfg.repo, declared, readToken) !== false) return declared;
@@ -255,6 +257,13 @@ async function resolveDispatchBase(item, declared, cfg, state, log, deps = {}) {
             log(`#${item.issue}: 本文の base の宣言が変わっているので、着手を見送って読み直す`);
             forgetDirectives(state, [item.issue]);
             return null;
+        }
+        // 本文を取ったあとに書き手を見る（あいだの編集も、最後の書き手として見える）
+        const authorship = await io.getIssueAuthorship(cfg.repo, item.issue, readToken);
+        const permissions = await io.resolvePermissions(cfg.repo, issueTrustLogins(authorship).map((login) => ({ login })), readToken);
+        if (issueTrustPlan(authorship, permissions).action !== 'ok') {
+            log(`#${item.issue}: 本文の書き手を信用できないので、autopilot-base を消さない（${DEFAULT_BASE_BRANCH} で続ける）`);
+            return DEFAULT_BASE_BRANCH;
         }
         await io.updateIssueBody(cfg.repo, item.issue, dropBaseDirective(body), await io.botToken());
         forgetDirectives(state, [item.issue]);

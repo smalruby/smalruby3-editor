@@ -279,7 +279,7 @@ function parseBaseBranch(body) {
 /**
  * 本文から base の宣言を消す（純粋関数・#3793）。宣言の topic が先に消えた Issue を develop 宛てに戻すのに使う。
  * 行頭の `autopilot-base:` だけを消し、文の途中の言及は残す（{@link parseBaseBranch} が反応する形と同じ）。
- * 複数行の HTML コメントの頭にあるときは `<!--` を残す（続くディレクティブとコメントの閉じを壊さない）。
+ * 複数行の HTML コメントの頭・最後の行にあるときは `<!--`・`-->` を残す（閉じが消えると、続く本文が全部隠れる）。
  * 消してもなお宣言が残る（「ベースブランチ」の節）ときは、人間の文を消さずに `autopilot-base: develop` を頭に置く。
  * @param {string} body Issue 本文
  * @param {string} [defaultBase] 既定 base
@@ -288,7 +288,8 @@ function parseBaseBranch(body) {
 function dropBaseDirective(body, defaultBase = DEFAULT_BASE_BRANCH) {
     const rest = String(body || '')
         .replace(/^<!--[ \t]*autopilot-base:[^\n]*?-->[ \t]*(?:\r?\n|$)?/gim, '')
-        .replace(/^(<!--[ \t]*)?autopilot-base:[^\n]*(?:\n|$)/gim, (m, open) => (open ? '<!--\n' : ''))
+        .replace(/^(<!--[ \t]*)?autopilot-base:.*?(-->.*)?(\r?\n|$)/gim,
+            (m, open, close, eol) => (open ? `<!--${eol}` : '') + (close ? close + eol : ''))
         .replace(/^(?:[ \t]*\r?\n)+/, '');
     return parseBaseBranch(rest) ? `autopilot-base: ${defaultBase}\n\n${rest}` : rest;
 }
