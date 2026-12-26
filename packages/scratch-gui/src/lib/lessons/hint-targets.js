@@ -351,6 +351,13 @@ const visibleRects = (doc, selectors, shownOnly = false) =>
         .filter(isVisibleRect);
 
 /**
+ * スマホの画面（MobileGui。サイドレールがある）か。
+ * @param {Document} doc - 探す document。
+ * @returns {boolean} スマホの画面なら true。
+ */
+export const isMobileLayout = (doc) => visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0;
+
+/**
  * 押す場所のグループ。スマホ（MobileGui。サイドレールがある）はステージが画面の外にあり、置き場所の決まりが合わないので、
  * グループを使わない（指す場所のそばに置く）。
  * @param {?string} target - 指す場所（`HINT_TARGETS`）。
@@ -363,11 +370,11 @@ const visibleRects = (doc, selectors, shownOnly = false) =>
  */
 export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
     if (focus && focus.kind === HINT_FOCUS.RUBY_COMMAND_LIST) return null;
-    if (visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0) return null;
+    if (isMobileLayout(doc)) return null;
     if (alsoTarget) return TWO_PLACES_GROUP;
     const group = HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
     if (!group) return null;
-    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ。ステージが小さくて右の列に
+    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ。右の列が無い・狭くて
     // 札が入らないとき（part-quiz.js の partQuizPanelPlace）は、札がエディタの下に出る。エディタの右下に置くと札が隠れるので使わない
     const panel = findHintTargetRect(HINT_TARGETS.PART_QUIZ, doc);
     const editor = findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, doc);
