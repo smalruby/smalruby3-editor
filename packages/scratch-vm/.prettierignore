@@ -131,6 +131,7 @@ test/unit/*
 !test/unit/mesh_service_v2_join_data_sync.js
 !test/unit/mesh_service_v2_order.js
 !test/unit/mesh_service_v2_order_key.js
+!test/unit/mesh_service_v2_own_write_time.js
 !test/unit/mesh_service_v2_poll_group_data.js
 !test/unit/mesh_service_v2_polling.js
 !test/unit/mesh_service_v2_status_history.js
