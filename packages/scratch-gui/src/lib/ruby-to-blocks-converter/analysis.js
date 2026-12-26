@@ -100,6 +100,13 @@ const VALUE_WRITE_NODE_TYPES = new Set([
     'InstanceVariableWriteNode',
     'GlobalVariableWriteNode',
 ]);
+// `@a += foo(1)`, `self.size += foo(1)`
+const OPERATOR_WRITE_NODE_TYPES = new Set([
+    'LocalVariableOperatorWriteNode',
+    'InstanceVariableOperatorWriteNode',
+    'GlobalVariableOperatorWriteNode',
+    'CallOperatorWriteNode',
+]);
 const CONDITION_NODE_TYPES = new Set(['IfNode', 'UnlessNode', 'WhileNode', 'UntilNode']);
 const STATEMENT = 'statement';
 const VALUE = 'value';
@@ -853,7 +860,7 @@ const valueCallCounter = () => {
         } else if (type === 'WhenNode') {
             setRoleOfEach(node.conditions, VALUE);
             setRole(node.statements, STATEMENT);
-        } else if (VALUE_WRITE_NODE_TYPES.has(type)) {
+        } else if (VALUE_WRITE_NODE_TYPES.has(type) || OPERATOR_WRITE_NODE_TYPES.has(type)) {
             setRole(node.value, VALUE);
         } else if (type === 'ReturnNode') {
             setRoleOfEach(argumentsOf(node), VALUE);

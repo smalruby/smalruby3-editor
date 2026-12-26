@@ -259,6 +259,16 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(converter._context.analysis.procedures.valueCallCounts.foo).toBe(3);
         });
 
+        test('counts the calls on the right of a compound assignment (#5271)', () => {
+            const analysis = analyzeRuby(dedent`
+                @a += foo(1)
+                $a -= foo(1)
+                a *= foo(1)
+                self.size += foo(1)
+            `);
+            expect(analysis.procedures.valueCallCounts.foo).toBe(4);
+        });
+
         test('collects the methods made with `def`', () => {
             const analysis = analyzeRuby(dedent`
                 def foo(a, b = 1)
