@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT (see tools/autopilot/LICENSE)
+'use strict';
+/**
+ * autopilot-tasks-to-issues — 組みこみのタスクと手元の古い定義の、Issue（Kind=Task）の下書きを出す（#4646・#5042）。
+ *
+ *   tools/autopilot/bin/autopilot-tasks-to-issues [--assignee <login>] [--repo <owner/name>] [--root <path>]
+ *
+ * 何も書かない。タスクは人間の名義の Issue しか動かないので、作るのは人間（か、下書きを認めてもらったホストの AI が人間の名義で）。
+ * --assignee の既定は環境変数 AUTOPILOT_ASSIGNEE。
+ */
+const path = require('path');
+const { mainRootOf } = require('../src/fyi-skips-io');
+const { draftTasks } = require('../src/builtin-tasks-io');
+
+const o = { repo: 'smalruby/smalruby3-editor', assignee: process.env.AUTOPILOT_ASSIGNEE || null };
+const argv = process.argv.slice(2);
+while (argv.length) {
+    const a = argv.shift();
+    if (a === '--apply' || a === '--local') {
+        process.stderr.write(`autopilot-tasks-to-issues: ${a} はありません。Bot の名義で作ったタスクは動かないので、下書きを見て人間の名義で作ってください\n`);
+        process.exit(2);
+    }
+    if (['--assignee', '--repo', '--root'].includes(a) && argv.length) o[a.slice(2)] = argv.shift();
+    else { process.stderr.write(`autopilot-tasks-to-issues: 分からない引数: ${a}（使い方はこのファイルの頭）\n`); process.exit(2); }
+}
+o.root = o.root ? path.resolve(o.root) : mainRootOf(process.cwd());
+o.nowMs = Date.now();
+
+draftTasks(o, { out: (l) => process.stdout.write(`${l}\n`) })
+    .then((r) => { process.exitCode = r.ok ? 0 : 1; })
+    .catch((e) => { process.stderr.write(`autopilot-tasks-to-issues: ${e.message}\n`); process.exitCode = 1; });

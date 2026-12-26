@@ -2,11 +2,13 @@
 // at the lesson PC size (1300x600). The classroom API is stubbed with page.route, so no login
 // or stg data is needed — only the dev server (which serves the repository's assignments/).
 //
-// The assignment keeps an old version of a standard assignment, so the tab shows the notice
-// of the new version. Checks the materials (the teacher one tagged「先生だけ」), the id and
-// version in the advanced settings, the differences, and that［新しい版の内容にする］changes
-// only the editor until［課題を保存］sends the new version. Measures (R6) the bottom of
-// ［課題を保存］and that the page and the modal's main do not scroll.
+// The assignment keeps the version in the repository's catalog. A newer version of the unit is
+// stubbed on top of it (index.json and its assignment.json, with one more lesson), so the tab
+// shows the notice of the new version whatever versions the repository has. Checks the materials
+// (the teacher one tagged「先生だけ」), the id and version in the advanced settings, the
+// differences, and that［新しい版の内容にする］changes only the editor until［課題を保存］sends
+// the new version. Measures (R6) the bottom of［課題を保存］and that the page and the modal's
+// main do not scroll.
 // Takes the docs screenshots with DOCS_SHOTS=1.
 //
 //   node verify-classroom-standard-description.mjs                 # headless, asserts
@@ -30,9 +32,25 @@ mkdirSync(SHOT_DIR, { recursive: true });
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString();
-// 0.1.0 of this standard assignment has a teacher script; index.json has 0.1.2, whose lessons differ.
-const ID = 'es-pg-kyou-kara-programmer-01-first-step';
-const OLD = '0.1.0';
+// This standard assignment has a teacher script and no starter.
+const UNIT = 'kyou-kara-programmer';
+const TIME = 'first-step';
+const ID = `${UNIT}-${TIME}`;
+const ADDED_LESSON = 'blocks-l2';
+const fetchJson = async (path) => {
+    const res = await fetch(`${BASE}/assignments/${path}`);
+    if (!res.ok) throw new Error(`${path}: ${res.status}`);
+    return res.json();
+};
+const index = await fetchJson('index.json');
+const unit = index.units.find((u) => u.name === UNIT);
+const OLD = unit.version;
+const NEW = OLD.replace(/\d+$/, (n) => String(Number(n) + 1));
+const newAssignment = await fetchJson(`${UNIT}/v${OLD}/${TIME}/assignment.json`);
+newAssignment.version = NEW;
+newAssignment.lessons[0].lessons.push(ADDED_LESSON);
+unit.version = NEW;
+unit.times.find((t) => t.name === TIME).contentVersion = NEW;
 const source = { id: ID, version: OLD };
 const classrooms = [
     {
@@ -100,6 +118,9 @@ await page.route(/\/classrooms\/c1\/assignment$/, (r) => {
     return r.fulfill({ json: { assignment: { pages }, standardSource: classrooms[0].standardSource } });
 });
 
+await page.route('**/assignments/index.json', (r) => r.fulfill({ json: index }));
+await page.route(`**/assignments/${UNIT}/v${NEW}/${TIME}/assignment.json`, (r) => r.fulfill({ json: newAssignment }));
+
 const tid = (id) => `[data-testid="${id}"]`;
 const shot = async (name, docsName) => {
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-3037-${name}${LOCALE === 'ja' ? '' : `-${LOCALE}`}.png`) });
@@ -156,7 +177,7 @@ try {
     const teacher = files.filter((f) => f.audience === 'teacher');
     record(
         'notice of the new version and the materials',
-        r6ok(m) && teacher.length === 1 && files.every((f) => f.href.includes(`/assignments/${ID}/${OLD}/`)),
+        r6ok(m) && teacher.length === 1 && files.every((f) => f.href.includes(`/assignments/${UNIT}/v${OLD}/${TIME}/`)),
         `${r6(m)} notice=${await text('classroom-standard-new-version')} files=${files.map((f) => f.text).join(' / ')}`,
     );
     const previewNote = await text('classroom-description-preview-teacher-files');
@@ -219,7 +240,7 @@ try {
     const sent = put[0] && put[0].standardSource;
     record(
         '［課題を保存］keeps the new version',
-        put.length === 1 && sent && sent.id === ID && sent.version !== OLD && !/teacher/.test(JSON.stringify(put[0].pages)),
+        put.length === 1 && sent && sent.id === ID && sent.version === NEW && !/teacher/.test(JSON.stringify(put[0].pages)),
         `PUT standardSource=${JSON.stringify(sent)}`,
     );
 } finally {

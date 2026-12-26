@@ -118,6 +118,7 @@ const ClassroomTeacherModal = ({
         onMicrosoftLogin,
         isMicrosoftAuthAvailable,
         authProvider,
+        lacksEmail,
         onTeacherLogout,
         onSelectClassroom,
         onBackToDashboard,
@@ -494,6 +495,7 @@ const ClassroomTeacherModal = ({
                         groups={groups || []}
                         groupsLoaded={groupsLoaded !== false}
                         isLoading={isLoading}
+                        lacksEmail={lacksEmail}
                         onCreateClassWithAssignment={onCreateClassWithAssignment}
                         onOpenUngrouped={onSelectClassroom}
                         onSelectGroup={onSelectGroup}

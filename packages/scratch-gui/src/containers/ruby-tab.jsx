@@ -53,9 +53,11 @@ import {
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../lib/dncl/dncl-japanese-visit';
+import { NIL_PLACEMENT_ERROR_ID } from '../lib/dncl/dncl-nil-placement';
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
+import { firstErrorText, rubyTabBlockErrors } from '../lib/dncl/dncl-ruby-block-errors';
 import { rubyAfterRun, rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
@@ -72,7 +74,7 @@ import {
     UNSUPPORTED_NUMBER_ERROR_ID,
     findBlanks,
 } from '../lib/dncl/dncl-validator';
-import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
+import { BAD_ARGUMENTS_ERROR_ID, RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
 import downloadBlob from '../lib/download-blob';
@@ -95,6 +97,8 @@ import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
 import {
+    defaultSmalrubyConsoleAction,
+    hideDefaultSmalrubyConsoleForKoshien,
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
     shouldLoadSmalrubyConsoleExtension,
@@ -301,6 +305,7 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        onHideDefaultSmalrubyConsole,
         onRequestPaletteRestore,
         onClearPaletteRestoreRequest,
     } = props;
@@ -442,6 +447,8 @@ const RubyTab = (props) => {
     // challenge as the block palette is (Issue #3041).
     // The koshien commands are listed while the koshien extension is loaded (#2716).
     const koshienLoaded = useExtensionLoaded(vm, 'koshien');
+    // The koshien practice game can be the right column (not in the Studuino mode, whose column is the practice board).
+    const koshienGame = koshienLoaded && !studuinoMode;
     const japaneseCommandList = koshienLoaded ? JA_KOSHIEN_COMMAND_LANGUAGE : JA_COMMAND_LANGUAGE;
     const rubyCommandLanguage = useMemo(
         () => rubyLessonCommandLanguage({ inLesson: lessonMode, allowedBlocks: lessonAllowedBlocks }),
@@ -938,13 +945,6 @@ const RubyTab = (props) => {
         });
     }, []);
 
-    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
-    // does not cover the editor again each time the tab opens.
-    const handleCloseCommandListDrawer = useCallback(() => {
-        saveCommandListOpen(false);
-        setCommandListOpen(false);
-    }, []);
-
     const handleInsertCommand = useCallback(
         (command) => {
             if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
@@ -1138,6 +1138,10 @@ const RubyTab = (props) => {
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
             // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
             if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
+            // An argument the table tells the reason of (a koshien list not chosen, #5025): Japanese too.
+            if (err.id === BAD_ARGUMENTS_ERROR_ID) return err.message;
+            // `不定` where the blocks cannot have it (#3371): Japanese too, it says where to write it.
+            if (err.id === NIL_PLACEMENT_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
                 // A Japanese name is a function to define, not a Ruby command.
                 return intl.formatMessage(
@@ -1342,19 +1346,22 @@ const RubyTab = (props) => {
                     }
 
                     // Dry-run blocks conversion (no apply — no side effects)
-                    const converter = await targetCodeToBlocks(vm, rubyCode.target, rubyResult.ruby, intl, {
-                        version: rubyVersion,
-                    });
+                    const convert = (ruby) =>
+                        targetCodeToBlocks(vm, rubyCode.target, ruby, intl, { version: rubyVersion });
+                    const converter = await convert(rubyResult.ruby);
                     if (!converter.result) {
                         if (onCannotWrite) {
-                            onCannotWrite({ texts: [dnclValidationErrorMessage] });
+                            onCannotWrite({ texts: [firstErrorText(converter.errors, dnclValidationErrorMessage)] });
                             return false;
                         }
-                        const errors = converter.errors.map((err) => ({
-                            ...err,
-                            text: dnclValidationErrorMessage,
-                        }));
-                        showErrors(errors);
+                        showErrors(
+                            await rubyTabBlockErrors({
+                                ruby: currentRuby,
+                                backErrors: converter.errors,
+                                convert,
+                                fallback: dnclValidationErrorMessage,
+                            }),
+                        );
                         return false;
                     }
                     dryRun = { ruby: currentRuby, dncl: dnclResult.dncl, sourceMap: rubyResult.sourceMap };
@@ -1481,7 +1488,9 @@ const RubyTab = (props) => {
                         const converter = await targetCodeToBlocks(vm, target, back.ruby, intl, {
                             version: rubyVersion,
                         });
-                        return converter.result ? null : { text: dnclValidationErrorMessage };
+                        return converter.result
+                            ? null
+                            : { text: firstErrorText(converter.errors, dnclValidationErrorMessage) };
                     },
                 });
             }
@@ -1622,7 +1631,8 @@ const RubyTab = (props) => {
     // mode comes back, as if the student had never opened it (docs/design-system/textbook-layout.md).
     // Nothing was rewritten, so the Ruby and the blocks are those of before: only the editor goes back
     // to Ruby. The console extension the Japanese mode added stays; the console the Japanese tab showed
-    // gives the stage back, as the Ruby tab does.
+    // gives the stage back, as the Ruby tab does. With the koshien practice game, the console the person
+    // opened or closed is kept (#3741, #4435).
     const leaveJapaneseModeUntouched = useCallback(() => {
         dnclModeRef.current = false;
         dnclSourceMapRef.current = null;
@@ -1646,8 +1656,8 @@ const RubyTab = (props) => {
         setDnclDisplayCode('');
         setDnclMode(false);
         onSetDnclMode(false);
-        onHideSmalrubyConsole?.();
-    }, [onSetDnclMode, onHideSmalrubyConsole]);
+        onHideSmalrubyConsole?.({ koshienGame });
+    }, [onSetDnclMode, onHideSmalrubyConsole, koshienGame]);
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {
@@ -2195,10 +2205,31 @@ const RubyTab = (props) => {
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
     // tab shows it too, B31), and the Ruby tab gives the stage back. The editing target is a dependency
     // so that the console comes back after a project is loaded.
-    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({ dnclMode, dnclModeLocked, activeTabIndex });
+    // With the koshien practice game (not in the Studuino mode, whose column is the practice board), only the
+    // Japanese tab shows the console: leaving it hides the console it showed, so that the game, the stage the
+    // person chose or the console opened with `>_` is back as before the Japanese tab (#3741).
+    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({
+        dnclMode,
+        dnclModeLocked,
+        activeTabIndex,
+        koshienGame,
+    });
+    // The Japanese tab can show the practice game too: choosing another sprite there does not show the console
+    // over the game the person brought back (#4208).
+    const consoleShownByDefaultRef = useRef(false);
     useEffect(() => {
-        if (showsConsoleByDefault) onShowSmalrubyConsole?.();
-    }, [showsConsoleByDefault, editingTarget]);
+        const action = defaultSmalrubyConsoleAction({
+            showsConsoleByDefault,
+            shownBefore: consoleShownByDefaultRef.current,
+            koshienGame,
+        });
+        consoleShownByDefaultRef.current = showsConsoleByDefault;
+        if (action === 'show') {
+            onShowSmalrubyConsole?.();
+        } else if (action === 'hideDefault') {
+            onHideDefaultSmalrubyConsole?.();
+        }
+    }, [showsConsoleByDefault, koshienGame, editingTarget]);
     // The palette of the Japanese mode offers the console blocks (`表示する` / `【外部からの入力】`)
     // from the start, in a new project too (B32). Loading the extension does not change the project:
     // a project saves only the extensions its blocks use.
@@ -2208,8 +2239,10 @@ const RubyTab = (props) => {
             console.error('Failed to load the console extension:', error); // eslint-disable-line no-console
         });
     }, [dnclMode, dnclModeLocked, editingTarget]);
+    // The Ruby tab gives the stage back. With the koshien practice game, it is one of the tabs of the game: only the
+    // console the Japanese tab showed is hidden, what the person opened or closed is kept (#4435, #4732).
     useEffect(() => {
-        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
+        if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.({ koshienGame });
     }, [activeTabIndex]);
     // `puts` / `gets` turn into the console when the extension is added (issue #2378).
     useConsoleRubyRefresh({
@@ -2462,11 +2495,12 @@ const RubyTab = (props) => {
             .filter((err) => err.line <= lines.length)
             .map((err) => {
                 const lineEnd = lines[err.line - 1].length + 1;
-                // A command, a number, `@` / `$` (issue #1674) and a blank `□` (issue #2776) are
-                // marked where they are written.
+                // A command, a number, `@` / `$` (issue #1674), a blank `□` (issue #2776) and a
+                // misplaced `不定` (issue #3371) are marked where they are written.
                 const command =
                     (err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
                         err.id === BLANK_ERROR_ID ||
+                        err.id === NIL_PLACEMENT_ERROR_ID ||
                         err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
                         err.id === FORBIDDEN_PREFIX_ERROR_ID) &&
                     err.column + err.name.length <= lineEnd;
@@ -2933,7 +2967,6 @@ const RubyTab = (props) => {
                                     : null
                             }
                             onInsert={handleInsertCommand}
-                            onClose={handleCloseCommandListDrawer}
                         />
                     </div>
                 )}
@@ -3090,6 +3123,7 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onHideDefaultSmalrubyConsole: PropTypes.func,
     onRequestPaletteRestore: PropTypes.func,
     onClearPaletteRestoreRequest: PropTypes.func,
 };
@@ -3137,7 +3171,8 @@ const mapDispatchToProps = (dispatch) => ({
     onClearExitDnclModeRequest: () => dispatch(clearExternalExitDnclModeRequest()),
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
-    onHideSmalrubyConsole: () => hideSmalrubyConsole(dispatch),
+    onHideSmalrubyConsole: (options) => hideSmalrubyConsole(dispatch, options),
+    onHideDefaultSmalrubyConsole: () => hideDefaultSmalrubyConsoleForKoshien(dispatch),
     onRequestPaletteRestore: () => dispatch(requestPaletteRestore()),
     onClearPaletteRestoreRequest: () => dispatch(clearPaletteRestoreRequest()),
 });

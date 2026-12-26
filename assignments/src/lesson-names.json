@@ -3,7 +3,8 @@
     "courses": {
         "kyou-kara-programmer": "きょうからプログラマー",
         "chat-wo-tsukurou": "チャットをつくろう",
-        "jidou-sensor-motor": "自動でセンサーとモーターでうごかそう"
+        "jidou-sensor-motor": "自動でセンサーとモーターでうごかそう",
+        "koshien-ni-chousen": "スモウルビー甲子園にちょうせん"
     },
     "lessons": {
         "blocks-l0": "スモウルビーをたんけんしよう",
@@ -15,7 +16,9 @@
         "ctrl-l2": "自動で動かそう",
         "ctrl-l3": "モーターで動かそう",
         "ctrl-l4": "はなれた場所から計測・制御しよう（IoT）",
-        "ctrl-l5": "計測・制御システムを作ろう"
+        "ctrl-l5": "計測・制御システムを作ろう",
+        "koshien-l1": "ゲームにつなごう",
+        "koshien-l7": "近いアイテムを取りながら"
     },
     "challenges": {
         "chat-l3-local-message": "メッセージと変数を分けて送ろう（同じコンピューターの中）",

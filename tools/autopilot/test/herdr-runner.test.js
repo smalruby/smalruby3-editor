@@ -278,7 +278,7 @@ test('monitor: 止まっている worker の欄を埋め込み、script が構�
     assert.ok(m[1].includes("runOp({ op: 'blocked/answer'"));
 });
 
-test('hub: Issue に結びつかない worker（issue=0）は worker の名前で分けて答えられる', () => {
+test('hub: issue=0 の worker（タスク・現在地の job など）は worker の名前で分けて答えられる', () => {
     const hub = createBlockedHub();
     hub.channel(0, 'task', 'autopilot-task-a').open({ reason: 'NG', screen: 'x', options: [] });
     hub.channel(0, 'current-status', 'autopilot-current-status-8787').open({ reason: 'NG', screen: 'y', options: [] });

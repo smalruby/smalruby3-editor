@@ -21,7 +21,8 @@ const LIGHT = 'light';
 /**
  * フェーズごとの重さの既定。implement・verify はテスト・ビルド・ブラウザを動かすので重い。
  * release-check も headless の Playwright でプレビューを確かめるので重い（同時に始まるリリース確認を
- * 重いの上限で絞る・#4370。人間が「既定で重い」を選んだ）。読む・書くだけのフェーズは軽い。
+ * 重いの上限で絞る・#4370。人間が「既定で重い」を選んだ）。resolve-conflict は、develop が進むと一度に
+ * たくさん始まってコンテナが止まったので重い（#5086）。読む・書くだけのフェーズは軽い。
  * ここに無いフェーズは {@link DEFAULT_PHASE_WEIGHT}。
  */
 const PHASE_WEIGHTS = {
@@ -32,7 +33,7 @@ const PHASE_WEIGHTS = {
     review: LIGHT,
     'address-review': LIGHT,
     docs: LIGHT,
-    'resolve-conflict': LIGHT,
+    'resolve-conflict': HEAVY,
     implement: HEAVY,
     verify: HEAVY,
     'release-check': HEAVY,
@@ -43,7 +44,7 @@ const DEFAULT_PHASE_WEIGHT = LIGHT;
  * Issue の中身で重さが変わるフェーズ。ここに無いフェーズ（triage など）は中身に関係なく
  * フェーズの既定を使う（Issue に「jest」と書いてあっても triage は jest を流さない）。
  */
-const CONTENT_SENSITIVE_PHASES = new Set(['implement', 'verify', 'address-review', 'resolve-conflict']);
+const CONTENT_SENSITIVE_PHASES = new Set(['implement', 'verify', 'address-review']);
 
 /**
  * 重さのパターンの表。`re` がタイトルか本文に当たれば `score` を足す。

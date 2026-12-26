@@ -93,13 +93,21 @@ export const KoshienTestModal = (props) => {
         </Button>
     );
 
+    // 折り返しの目印（U+200B）は見た目のためのものなので、読み上げの名前には入れない
+    const title = intl.formatMessage(messages.title).replace(/\u200B/g, '');
+
     return (
         <Modal
             className={styles.modalContent}
-            contentLabel={intl.formatMessage(messages.title)}
+            contentLabel={title}
             fullScreen
             headerActions={headerActions}
             headerClassName={styles.header}
+            headerTitle={
+                <span className={styles.title}>
+                    <FormattedMessage {...messages.title} />
+                </span>
+            }
             id="koshienTestModal"
             loading={loading}
             onRequestClose={onRequestClose}
@@ -127,13 +135,7 @@ export const KoshienTestModal = (props) => {
                         </Button>
                     </div>
                 )}
-                <iframe
-                    key={iframeKey}
-                    className={styles.iframe}
-                    src={iframeSrc}
-                    title={intl.formatMessage(messages.title)}
-                    onLoad={handleLoad}
-                />
+                <iframe key={iframeKey} className={styles.iframe} src={iframeSrc} title={title} onLoad={handleLoad} />
             </Box>
         </Modal>
     );

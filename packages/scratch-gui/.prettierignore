@@ -135,6 +135,14 @@ src/components/*
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
 !src/components/koshien-settings-modal/**
+!src/components/koshien-practice-game/
+!src/components/koshien-practice-game/**
+!src/components/koshien-practice-game-button/
+!src/components/koshien-practice-game-button/**
+!src/components/koshien-right-column/
+!src/components/koshien-right-column/**
+!src/components/koshien-practice-differences/
+!src/components/koshien-practice-differences/**
 !src/components/koshien-mock-panel/
 !src/components/lesson-completed-toast/
 !src/components/lesson-completed-toast/**
@@ -157,6 +165,8 @@ src/components/*
 !src/components/mesh-practice-partner/**
 !src/components/studuino-practice-board/
 !src/components/studuino-practice-board/**
+!src/components/right-column-strip/
+!src/components/right-column-strip/**
 !src/components/studuino-right-column/
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
@@ -189,6 +199,8 @@ src/components/*
 !src/components/mobile-orientation-gate/**
 !src/components/mobile-paint-toolbar-toggle/
 !src/components/mobile-paint-toolbar-toggle/**
+!src/components/reset-all-dialog/
+!src/components/reset-all-dialog/**
 !src/components/mobile-side-rail/
 !src/components/mobile-side-rail/**
 !src/components/mobile-sprite-panel/
@@ -203,6 +215,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/toggle-switch/
+!src/components/toggle-switch/**
 !src/components/update-notification/
 !src/components/update-notification/**
 !src/components/url-loader-modal/
@@ -252,7 +266,6 @@ src/components/connection-modal/*
 # Level 3: src/components/menu-bar/*
 src/components/menu-bar/*
 !src/components/menu-bar/textbook-settings-items.jsx
-!test/unit/components/textbook-settings-items.test.jsx
 
 # ============================================================
 # Level 2: src/containers/*
@@ -263,6 +276,7 @@ src/containers/*
 !src/containers/ruby-tab/**
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
+!src/containers/reset-all-dialog.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/dncl-paste-report.jsx
 !src/containers/dncl-project-mode-sync.jsx
@@ -376,13 +390,16 @@ src/lib/*
 !src/lib/backpack-local-storage.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
+!src/lib/koshien-rival-messages.js
 !src/lib/koshien-test-url.js
 !src/lib/avatar-initials.js
 !src/lib/classroom-api.js
 !src/lib/class-hours.js
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
+!src/lib/release-button-focus.js
 !src/lib/reset-display.js
+!src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
 !src/lib/classroom-assignment-text.js
 !src/lib/classroom-assignment-goal.js
@@ -419,6 +436,7 @@ src/lib/*
 !src/lib/classroom-retention.js
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
+!src/lib/microsoft-verified-email.js
 !src/lib/classroom-teacher-escape.js
 !src/lib/classroom-escape-layers.js
 !src/lib/ime-composing.js
@@ -532,6 +550,7 @@ src/lib/*
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
 !src/lib/update-notification.js
@@ -664,6 +683,7 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/koshien-right-column.test.js
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
@@ -734,6 +754,11 @@ test/unit/components/*
 !test/unit/components/loading.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
+!test/unit/components/koshien-right-column.test.jsx
+!test/unit/components/right-column-strip.test.js
+!test/unit/components/koshien-names.test.jsx
+!test/unit/components/koshien-practice-differences.test.jsx
+!test/unit/components/koshien-practice-game-redraw.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
@@ -746,7 +771,6 @@ test/unit/components/*
 !test/unit/components/smalrubot-firmware-modal.test.jsx
 !test/unit/components/genai-copy-step.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
-!test/unit/components/koshien-mock-panel.test.jsx
 !test/unit/components/koshien-settings-modal.test.jsx
 !test/unit/components/lesson-settings-field-close.test.jsx
 !test/unit/components/floating-panel-dismiss.test.jsx
@@ -823,6 +847,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-koshien.test.jsx
 !test/unit/components/menu-bar-menu-item-analytics.test.jsx
 !test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
@@ -842,6 +867,8 @@ test/unit/components/*
 !test/unit/components/mobile-bottom-tabs.test.jsx
 !test/unit/components/mobile-console-play-view.test.jsx
 !test/unit/components/mobile-drawer.test.jsx
+!test/unit/components/reset-all-dialog.test.jsx
+!test/unit/components/textbook-settings-items.test.jsx
 !test/unit/components/mobile-gui.test.jsx
 !test/unit/components/mobile-mode-notice.test.jsx
 !test/unit/components/mobile-orientation-gate.test.jsx
@@ -854,6 +881,7 @@ test/unit/components/*
 !test/unit/components/welcome-tooltip.test.jsx
 !test/unit/components/welcome-modal.test.jsx
 !test/unit/components/project-title-input.test.jsx
+!test/unit/components/toggle-switch.test.jsx
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
@@ -862,9 +890,12 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-settings-pattern.test.jsx
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
 !test/unit/components/ruby-toolbar-rules-fit.test.jsx
+!test/unit/components/ruby-toolbar-more-menu-close.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
 !test/unit/components/ruby-toolbar-sprite-selector-fit.test.jsx
+!test/unit/components/ruby-toolbar-auto-correct-fit.test.jsx
+!test/unit/components/ruby-toolbar-japanese-auto-correct-fit.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js
@@ -894,6 +925,7 @@ test/unit/containers/*
 !test/unit/containers/backpack.test.jsx
 !test/unit/containers/lesson-mode.test.jsx
 !test/unit/containers/lesson-hint.test.jsx
+!test/unit/containers/extension-library-title.test.jsx
 !test/unit/containers/lessons-library.test.jsx
 !test/unit/containers/tips-library.test.jsx
 !test/unit/containers/welcome-modal-hoc.test.jsx
@@ -985,6 +1017,8 @@ test/unit/lib/*
 !test/unit/lib/dncl/
 !test/unit/lib/lessons/
 !test/unit/lib/lessons/**
+# The ledger is written by published-courses.test.js (UPDATE_PUBLISHED_COURSES=1)
+test/unit/lib/lessons/published-courses.json
 !test/unit/lib/mesh-practice/
 !test/unit/lib/mesh-practice/**
 !test/unit/lib/dncl/**
@@ -1023,7 +1057,9 @@ test/unit/lib/*
 !test/unit/lib/japanese-tab-lock.test.js
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
+!test/unit/lib/release-button-focus.test.jsx
 !test/unit/lib/reset-display.test.js
+!test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
@@ -1033,6 +1069,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-menu-submit.test.js
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
+!test/unit/lib/microsoft-verified-email.test.js
 !test/unit/lib/classroom-teacher-escape.test.js
 !test/unit/lib/classroom-escape-layers.test.js
 !test/unit/lib/ime-composing.test.js
@@ -1111,6 +1148,7 @@ test/unit/lib/*
 !test/unit/containers/ruby-tab-v1-prompt.test.jsx
 !test/unit/lib/feedback-confirm.test.js
 !test/unit/containers/computer-file-prompts.test.jsx
+!test/unit/containers/reset-all-dialog.test.jsx
 !test/unit/lib/computer-file-autosave.test.js
 !test/unit/reducers/project-state-restore.test.js
 !test/unit/lib/insert-class.test.js

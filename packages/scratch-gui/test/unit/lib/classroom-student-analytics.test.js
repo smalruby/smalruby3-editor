@@ -132,6 +132,8 @@ describe('joinCodeResult', () => {
         [{ status: 403, message: 'This assignment is no longer active' }, 'closed'],
         // An archived assignment answers 404 with this message (#1944).
         [{ status: 404, message: 'This classroom is no longer active' }, 'closed'],
+        // A code with characters that no code uses (docs/classroom/ui-ux.md の join_code).
+        [{ status: 400, message: 'Join code contains invalid characters' }, 'error'],
         [{ isNetworkError: true }, 'error'],
         [{ status: 500 }, 'error'],
     ])('%o → %s', (err, expected) => {

@@ -150,6 +150,7 @@ const LessonMode = ({
     const activityDiagram = useChallengeActivityDiagram(current ? current.challenge : null, {
         rubyVersion,
         scratchBlocks,
+        vm,
     });
 
     // 1. 開こうとしているチャレンジがあれば、新しい作品にする（いまの作品に変更が
@@ -167,6 +168,8 @@ const LessonMode = ({
     // チャレンジは、「ほかのチャレンジへ」などでレッスンを閉じたあとに同じチャレンジを選びなおしたとき、始めなおしとして
     // 確認するのに使う（取り組み中のプログラムが消えるため）。「レッスンをおえる」で消す（そのあとはレッスンの外の作品として扱う）
     const lessonProjectRef = useRef(null);
+    // チャレンジのために新しい作品を頼んだ回数（2. で、頼むより前に作り始めていた作品を見分ける・#3611）
+    const newProjectRequestsRef = useRef(0);
     // いま出している置きかえの問い（#3118）。答えを待つあいだに、始めるのが取り消された・別の問いに変わったら、
     // 前の問いの答えは使わない
     const replaceQuestionRef = useRef(null);
@@ -208,6 +211,7 @@ const LessonMode = ({
         // から（作品の置きかえを断ったときは変えない）、ふりがなモードに戻す
         const start = () => {
             if (startRef.current.dnclMode) startRef.current.onExitDnclMode();
+            newProjectRequestsRef.current += 1;
             startRef.current.onRequestNewProject();
         };
         if (!needsConfirm) {
@@ -234,6 +238,10 @@ const LessonMode = ({
 
     // 2. 新しい作品ができたら setup を適用してレッスンモードに入る（titled-hoc と同じ
     //    「作成中 → 表示中」の遷移で検出する）
+    // いま作っている作品を作り始めたときに、新しい作品を何回頼んでいたか。できたときにそれより多く頼んでいたら、
+    // その作品は頼むより前に作り始めていたもの（`?lesson=` で起動したときの、起動時の作品）なので setup を当てない。
+    // 当てると、頼んだ作品ができたときに project-fetcher-hoc がタブをコードタブに戻し、setup のタブが消える（#3611）
+    const requestsAtCreatingRef = useRef(0);
     const pendingRef = useRef(pendingChallengeId);
     pendingRef.current = pendingChallengeId;
     // setup のプログラムの変換に使う（effect をこれらの変化で走らせ直さないよう ref で持つ）
@@ -243,9 +251,13 @@ const LessonMode = ({
     const roleInputRef = useRef({ mySeat, pendingRole, pendingRoleSource, rolePair });
     roleInputRef.current = { mySeat, pendingRole, pendingRoleSource, rolePair };
     useEffect(() => {
+        if (!wasCreatingRef.current && isAnyCreatingNewState) {
+            requestsAtCreatingRef.current = newProjectRequestsRef.current;
+        }
         const finished = wasCreatingRef.current && !isAnyCreatingNewState && isShowingWithoutId;
         wasCreatingRef.current = isAnyCreatingNewState;
         if (!finished || pendingChallengeId === null) return;
+        if (newProjectRequestsRef.current > requestsAtCreatingRef.current) return;
         const found = findChallenge(pendingChallengeId);
         if (!found) return;
         const challengeId = pendingChallengeId;
@@ -457,6 +469,10 @@ const LessonMode = ({
         );
     }, [assignmentLesson, fromAssignment, fromReview, offer, onStartChallenge]);
     const handleOfferSkip = useCallback(() => setOffer(null), []);
+    // 答えないまま課題ができたら、問いを閉じる（「このまま始める」と同じ）。帯に重なって「次のチャレンジへ」を押せなくなるため
+    useEffect(() => {
+        if (toastVisible) setOffer(null);
+    }, [toastVisible]);
     const offerCount = offer ? findChallenge(offer.checkChallengeId).challenge.readinessCheck.questions.length : 0;
 
     const handleHint = useCallback(() => {

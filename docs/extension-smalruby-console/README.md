@@ -29,6 +29,10 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   ツールチップは「コンソールを出す / コンソールを隠す」。
 - ボタンを押すと、ステージがコンソールに切りかわる（もう一度押すか、コンソールの［ステージにもどる］で戻る）。
   コンソールを隠しているあいだに表示した行の数を、ボタンに数字で出す。
+- 全画面で［ステージにもどる］をキーボードで押すと、フォーカスは `>_` へ、`>_` も消える画面（コンソールの拡張機能が無い、日本語タブのほか）では
+  全画面をやめるボタンへ移る。`>_` を押して `>_` が消えるときも、全画面をやめるボタンへ移る。
+  「聞いて待つ」の答えを待っているあいだは、もどったステージの答えの欄へ移る。マウス・指で押したときは移さない
+  （[ADR 0012](../adr/0012-let-space-switch-checkboxes.ja.md)）。
 - **エディタでは、どのタブでも**、コンソールはステージに重ねず、右の列の高さいっぱいに出す（ステージを隠し、スプライトと背景の一覧は
   札の後ろに隠す。コンソールを使うならコンソールだけ、スプライトや背景を使うならコンソールは出さない。
   [`docs/design-system/code-tab.md`](../design-system/code-tab.md) の「コンソールを出しているときの右の列」）。［ステージにもどる］は出さない
@@ -44,11 +48,20 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - 日本語タブはコンソールを既定にする（タブからは `src/lib/smalruby-console.js` の
   `showSmalrubyConsole(dispatch)` / `hideSmalrubyConsole(dispatch)` を呼ぶ）。人が隠したこと（ボタン・
   ［ステージにもどる］）は Redux の `hiddenByUser` に残り、`showSmalrubyConsole` はそれを上書きしない
-  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。
+  （コードタブから戻っても隠したまま）。`hideSmalrubyConsole`（ルビータブ）はこれを忘れる。ただし甲子園の練習ゲームを右の列に出すときは、
+  ルビータブも練習ゲームのタブの 1 つなので、日本語タブが出したコンソールだけを隠す（`hideSmalrubyConsole(dispatch, { koshienGame: true })`）。
+  人が `>_` で出したコンソールはルビータブでも出したまま、人が閉じたコンソールはルビータブを通っても日本語タブで出さない（`hiddenByUser` を残す）。
+  日本語タブで人が閉じたあと、プログラムの入力待ちで出たコンソールは、人が出したものと同じ扱いにする（`shownByDefault` が立たないので、ルビータブでも残る）。
 - 日本語モードのあいだ（最後に開いた文字のタブが日本語タブ）は、ルビータブ以外のどのタブでもコンソールを既定にする
   （`shouldShowSmalrubyConsoleByDefault`）。そのため、コードタブのままブラウザを読み込み直しても、コンソールが出る。
   `hiddenByUser` は作品に保存しないので、読み込み直すと、人が隠していたコンソールもまた出る。
   日本語モードを許さないレッスンでは出さない（日本語モードのコードタブでそのレッスンを始めたときも、ステージに戻す）。
+  甲子園の練習ゲームを右の列に出すとき（甲子園の拡張機能を入れ、Studuino モードでない）は、日本語タブだけでコンソールを既定にする。
+  日本語タブが出したコンソールは Redux の `shownByDefault` で分かり、日本語タブを離れると
+  `hideDefaultSmalrubyConsoleForKoshien(dispatch)` で隠す（人が `>_` で出したコンソールは残す。`docs/extension-koshien/README.md` の「タブ」）。
+  甲子園の練習ゲームがあっても、人が隠したコンソールは日本語タブでも隠す（B08 と同じ）。`>_` で閉じたとき、コンソールの下の札でスプライトと背景を見せたとき、
+  練習ゲームのボタン・メニューで練習ゲームに切りかえたときは `hiddenByUser` を立て、人が `>_` で出すまでコンソールを出さない
+  （右の列は人がした操作のとおりに出す。`docs/extension-koshien/README.md` の「タブ」）。
 - 日本語モードのあいだは、拡張機能を**いつも読み込む**（`shouldLoadSmalrubyConsoleExtension` /
   `loadSmalrubyConsoleExtension`）。新しい作品でも、コードタブのパレットに「コンソール」が出て、
   `表示する` / `【外部からの入力】` にあたるブロックを選べる。読み込むだけでブロックは足さない。
@@ -157,6 +170,8 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   置き場（コンソールはステージの子のまま、質問と答えをステージから受け、portal でここに描く）
 - `packages/scratch-gui/src/components/japanese-right-column/japanese-right-column.jsx` — コンソールを出しているとき（と日本語タブ）の右の列
   （置き場・スプライトと背景の一覧の出し入れ・下の札）
+- `packages/scratch-gui/src/lib/use-strip-link-focus.js` — 下の札のリンクをキーボードで押して札が消えたとき、`>_`（甲子園の札は練習ゲームのボタン）へフォーカスを移す。
+  全画面のコンソールを閉じたとき（［ステージにもどる］・`>_`）も使う
 - `packages/scratch-gui/src/reducers/smalruby-console.js` — 表示するか・行（警告の行は `key` ごとに 1 行にまとめて回数を数える）・隠しているあいだの行の数
 - `packages/scratch-gui/src/lib/smalruby-console.js` — ほかの画面（日本語タブ）から表示する口
 - `packages/scratch-gui/src/components/mobile-gui/use-console-play-view.js` — スマホで、表示・入力のときに再生の画面へ移す

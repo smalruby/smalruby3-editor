@@ -145,6 +145,34 @@ describe('PrismErrorTranslator', () => {
         });
     });
 
+    describe('typos of split and of the interpolation (#4725)', () => {
+        test.each([
+            ['invalid symbol', '`":"`'],
+            ['unterminated symbol; expected a closing delimiter for the interpolated symbol', '`":"`'],
+            ['unterminated string; expected a closing delimiter for the interpolated string', '`#{`'],
+            ['expected a `}` to close the embedded expression', '`"#{x}"`'],
+            ["unexpected ')', expecting end-of-input", '`)` cannot be here'],
+            ["unexpected ')', ignoring it", '`)` cannot be here'],
+            ['unexpected string literal, expecting end-of-input', 'cannot follow'],
+            ["unexpected 'end', assuming it is closing the parent 'do'..'end' block", 'before `end` is not finished'],
+            ['expected a matching `]`', 'Close `[` with `]`'],
+            ["unexpected ','; expected an argument", '`","`'],
+        ])('%s', (message, hint) => {
+            const result = translator.translate(message);
+            expect(result).toContain(hint);
+            expect(result).not.toMatch(/\{ \w+ \}/);
+        });
+
+        test('keeps the messages of an extra or a missing end', () => {
+            const extraEnd = translator.translate("unexpected 'end', ignoring it");
+            expect(extraEnd).toMatch(/Extra `end`/);
+            expect(translator.translate("unexpected 'end', expecting end-of-input")).toBe(extraEnd);
+            expect(translator.translate('unexpected local variable or method, expecting end-of-input')).toMatch(
+                /Unexpected variable or method/,
+            );
+        });
+    });
+
     describe('fallback for unknown messages', () => {
         test('returns original message for unrecognized errors', () => {
             const msg = 'some unknown prism error message';

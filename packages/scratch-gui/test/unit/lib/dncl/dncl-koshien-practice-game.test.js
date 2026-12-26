@@ -150,7 +150,8 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
     const expectGoal = (state) => {
         expect(state.finished).toBe(true);
         expect(state.journal.filter((j) => j.kind === 'error')).toEqual([]);
-        expect(state.journal.some((j) => /ゴールしました/.test(j.text))).toBe(true);
+        // The VM has no language setting here, so the journal is in English (#4209).
+        expect(state.journal.some((j) => /Reached the goal!/.test(j.text))).toBe(true);
     };
 
     test.each(['meadow', 'canal', 'vault', 'maze'])(
@@ -162,8 +163,47 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
         60000,
     );
 
+    test('an AI with the "forever" block reaches the goal too (#4982)', async () => {
+        const { sprite } = await loadJapanese(
+            [
+                'ゲームに接続する("player1")',
+                '1 == 1 の間繰り返す:',
+                '    もし 自分の座標() != ゴールの座標() ならば:',
+                '        マップ情報を取得する(自分の座標())',
+                '        経路 = ゴールまでの最短経路()',
+                '        移動する(経路[1])',
+                '    ターンを終了する()',
+            ].join('\n'),
+        );
+        expect(Object.values(sprite.blocks._blocks).map((b) => b.opcode)).toContain('control_forever');
+        expectGoal(await play('meadow'));
+    }, 60000);
+
+    test('a position not seen yet is 不定 in the practice game, as nil is in the real game (#3141)', async () => {
+        await loadJapanese(
+            [
+                'ゲームに接続する("player1")',
+                'もし 相手の座標() == 不定 ならば:',
+                '⎿  メッセージを出す("まだ見ていない")',
+                'もし 相手の座標() != 不定 ならば:',
+                '⎿  メッセージを出す("見た")',
+                'もし 自分の座標() == 不定 ならば:',
+                '⎿  メッセージを出す("自分が不定")',
+                '自分の座標() != ゴールの座標() の間繰り返す:',
+                '｜  マップ情報を取得する(自分の座標())',
+                '｜  経路 = ゴールまでの最短経路()',
+                '｜  移動する(経路[1])',
+                '⎿  ターンを終了する()',
+            ].join('\n'),
+        );
+        const state = await play('meadow');
+        expectGoal(state);
+        const messages = state.journal.filter((j) => /^Message /.test(j.text)).map((j) => j.text);
+        expect(messages).toEqual(['Message "まだ見ていない"']);
+    }, 60000);
+
     test('the docs have the example AIs (#2735)', () => {
-        expect(docsExamples().map(([name]) => name)).toEqual(['goal', 'items', 'functions']);
+        expect(docsExamples().map(([name]) => name)).toEqual(['goal', 'items', 'functions', 'avoid']);
     });
 
     describe.each(docsExamples())('the example AI "%s" of the docs (#2735)', (name, japanese) => {

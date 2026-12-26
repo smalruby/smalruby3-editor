@@ -1,5 +1,5 @@
 const test = require('tap').test;
-const { MockGame, RULE_ERRORS } = require('../../src/extensions/koshien/mock-game');
+const { MAX_TURN, MockGame, RULE_ERRORS } = require('../../src/extensions/koshien/mock-game');
 
 // A small handmade board for precise scenarios.
 //   - p1 starts (1,1), p2 starts (7,1)
@@ -315,6 +315,14 @@ test('Koshien mock game engine', (t) => {
         st.end();
     });
 
+    // the GUI shows "turn N / last turn" from this value: the last turn is kept only here (#4094)
+    t.test('snapshot reports the last turn of the match', (st) => {
+        const game = makeGame();
+        st.equal(game.snapshot().maxTurn, MAX_TURN);
+        st.equal(MAX_TURN, 50, 'the 50 turns of the published rules');
+        st.end();
+    });
+
     t.test('snapshot reports the items each pawn took and the turn it reached the goal', (st) => {
         const game = makeGame();
         game.join(1, 'p1');
@@ -567,5 +575,34 @@ test('Koshien mock game engine', (t) => {
         st.end();
     });
 
+    t.end();
+});
+
+// --- After the user's goal: the rest of the round -------------------------
+// Like the real game server, the round only ends when both pawns are done or
+// the 50 turn limit passes; a finished pawn's own turn over does not advance
+// the round, so the client drives the rest with advanceTurn().
+test('advanceTurn keeps the round going after the user finished', (t) => {
+    const game = makeTierGame();
+    game.step(1, 4, 1);
+    game.finishTurn(1);
+    t.equal(game.pawnAt(1).state, 'completed', 'the user reached the goal');
+    t.notOk(game.over, 'the rival is still playing, so the round goes on');
+
+    const before = game.turn;
+    game.finishTurn(1);
+    t.equal(game.turn, before, 'a finished pawn ending its turn does not advance the round');
+
+    t.equal(game.advanceTurn(), true, 'advanceTurn resolves a turn');
+    t.equal(game.turn, before + 1, 'the turn goes on');
+    while (game.advanceTurn()) {
+        // keep going until the round is over
+    }
+    t.ok(game.over, 'the round ends');
+    t.equal(game.turn, 51, 'it ends after turn 50');
+    t.equal(game.pawnAt(2).state, 'timeup', 'the rival that never reached the goal timed up');
+    t.ok(game.stateOf(2).score <= -70, 'the -70 time-up penalty is applied to the rival');
+    t.equal(game.advanceTurn(), false, 'nothing more happens once the round is over');
+    t.equal(game.turn, 51);
     t.end();
 });

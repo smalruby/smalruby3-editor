@@ -20,6 +20,13 @@ describe('RubyGenerator', () => {
                 '"!\\"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"'; // eslint-disable-line
             expect(RubyGenerator.quote_(arg)).toEqual(expected);
         });
+
+        // A text with `#{` is not an interpolation (issue #4461): `#{`, `#@x` and `#$x` are escaped.
+        test('escape # of #{, #@x and #$x', async () => {
+            expect(RubyGenerator.quote_('#{a} #@b #@@c #$d #$0 # #a #$% #@ ')).toEqual(
+                '"\\#{a} \\#@b \\#@@c \\#$d \\#$0 # #a #$% #@ "',
+            );
+        });
     });
 
     describe('spriteName', () => {
