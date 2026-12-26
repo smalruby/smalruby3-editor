@@ -155,6 +155,26 @@ const translateError = (intl, err, context = 'general') => {
             id: 'gui.classroom.error.classroomInactive',
         });
     }
+    // The server checks the join code before looking it up and answers 400 in
+    // English (`validateJoinCode`), e.g. for a `?classcode=` URL of 7 letters
+    // (#4327). Only for joining: the same check guards the teacher's passcode.
+    if (context === 'join' && /^Join code must be \d+ characters$/.test(msg)) {
+        return intl.formatMessage({
+            defaultMessage:
+                'A join code has 6 characters. Check it against the code your teacher shows, and enter it again.',
+            description: 'Error when the join code a student used does not have 6 characters',
+            id: 'gui.classroom.error.joinCodeLength',
+        });
+    }
+    if (context === 'join' && msg === 'Join code contains invalid characters') {
+        return intl.formatMessage({
+            defaultMessage:
+                'This join code has a character that cannot be used. Check it letter by letter against the code ' +
+                'your teacher shows, and enter it again.',
+            description: 'Error when the join code a student used has a character that join codes do not use',
+            id: 'gui.classroom.error.joinCodeInvalidChars',
+        });
+    }
     if (context === 'join' && (status === 404 || msg.includes('Invalid join code'))) {
         return intl.formatMessage({
             // Say what happened and what to do (#1924 C12, #1963): no assignment has
