@@ -519,7 +519,7 @@ class Sprite1
 end
 ```
 
-`super(args)` can also pass arguments explicitly.
+`super(args)` can also pass arguments explicitly. An argument can be the value of a method, as in `super(foo(1))` or `super("ab".reverse.length)`.
 
 ```ruby
 module Utils
