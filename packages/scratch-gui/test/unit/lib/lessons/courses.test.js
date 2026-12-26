@@ -301,6 +301,65 @@ describe('readiness check (#2299)', () => {
     });
 });
 
+describe('the pictures of the question and hint blocks (#5054)', () => {
+    // 初めからブロックの定義があるもの（ブロックの opcode の頭。note・matrix は音符と LED の影のブロック）。ほかは拡張機能の id
+    const CORE = new Set(
+        'argument colour control data event looks math matrix motion note operator procedures sensing sound text'.split(
+            ' ',
+        ),
+    );
+    const extensionsIn = (xml) => [
+        ...new Set(
+            [...xml.matchAll(/<(?:block|shadow) [^>]*type="([A-Za-z0-9]+)/g)]
+                .map((m) => m[1])
+                .filter((id) => !CORE.has(id)),
+        ),
+    ];
+    const missingIn = async (blocks, loaded) => {
+        const { xml } = await rubyToBlocksXml(null, null, localizeCode(blocks, 'ja'), null);
+        return extensionsIn(xml).filter((id) => !loaded.includes(id));
+    };
+    const loadedAtStart = (course, challenge) => {
+        const { extensions = [], koshien } = setupForChallenge(course, challenge);
+        // `koshien`（練習設定）の setup は甲子園の拡張機能も読み込む（apply-setup.js）
+        return koshien ? [...extensions, 'koshien'] : extensions;
+    };
+    const all = COURSES.flatMap((course) =>
+        courseLessons(course)
+            .flatMap((lesson) => lesson.challenges)
+            .map((challenge) => ({ id: challenge.id, course, challenge })),
+    );
+
+    // 絵のブロックの拡張機能を読み込んでおかないと、ブロックの定義が無くて絵が出ない（LessonHintBlocks）
+    test.each(all.filter(({ challenge }) => challenge.readinessCheck))(
+        '$id loads the extensions of its question blocks at the start',
+        async ({ course, challenge }) => {
+            const loaded = loadedAtStart(course, challenge);
+            for (const q of challenge.readinessCheck.questions) {
+                const missing = await missingIn(q.blocks, loaded);
+                expect({ question: q.baseChallengeId, missing }).toEqual({
+                    question: q.baseChallengeId,
+                    missing: [],
+                });
+            }
+        },
+    );
+
+    test('the hints use only the extensions loaded at the start, or the ones the student adds', async () => {
+        const found = [];
+        for (const { id, course, challenge } of all) {
+            // 生徒が自分で足す拡張機能は、goal の `extension` に書いてある
+            const added = challenge.goal.filter((g) => g.type === 'extension').map((g) => g.id);
+            const loaded = [...loadedAtStart(course, challenge), ...added];
+            for (const [index, step] of challenge.steps.entries()) {
+                const missing = step.blocks ? await missingIn(step.blocks, loaded) : [];
+                if (missing.length > 0) found.push({ id, hint: index + 1, missing });
+            }
+        }
+        expect(found).toEqual([]);
+    });
+});
+
 describe('lesson courses', () => {
     test('the first course is the blocks course "きょうからプログラマー"', () => {
         const course = findCourse('kyou-kara-programmer');
