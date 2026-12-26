@@ -19,6 +19,7 @@ jest.mock('../../src/lib/google-auth.js', () => ({
 jest.mock('../../src/components/shared-assignments-view.jsx', () => () => null);
 jest.mock('../../src/components/classrooms-view.jsx', () => () => null);
 jest.mock('../../src/components/bug-reports-view.jsx', () => () => null);
+jest.mock('../../src/components/broadcasts-view.jsx', () => () => null);
 
 import App from '../../src/components/app.jsx';
 
@@ -119,6 +120,9 @@ describe('App auth flow', () => {
 
         fireEvent.click(screen.getByTestId('admin-nav-classrooms'));
         expect(screen.getByRole('heading', {level: 2})).toHaveTextContent('クラス・課題');
+
+        fireEvent.click(screen.getByTestId('admin-nav-broadcasts'));
+        expect(screen.getByRole('heading', {level: 2})).toHaveTextContent('お知らせを送る');
 
         fireEvent.click(screen.getByTestId('admin-nav-shared'));
         expect(screen.getByRole('heading', {level: 2})).toHaveTextContent('みんなの課題');

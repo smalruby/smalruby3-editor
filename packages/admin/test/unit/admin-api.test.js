@@ -1,4 +1,12 @@
-import {fetchMe, hasIdToken, request, setIdToken} from '../../src/lib/admin-api.js';
+import {
+    cancelBroadcast,
+    fetchBroadcasts,
+    fetchMe,
+    hasIdToken,
+    request,
+    sendBroadcast,
+    setIdToken
+} from '../../src/lib/admin-api.js';
 
 describe('admin-api', () => {
     beforeEach(() => {
@@ -81,5 +89,30 @@ describe('session expiry broadcast (401)', () => {
         await expect(request('GET', '/admin/me')).rejects.toMatchObject({status: 403});
         expect(listener).not.toHaveBeenCalled();
         window.removeEventListener('smalruby-admin:unauthorized', listener);
+    });
+});
+
+describe('全員へのお知らせ (#5148)', () => {
+    beforeEach(() => {
+        setIdToken('token-1');
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true, status: 200, json: () => Promise.resolve({})
+        });
+    });
+
+    test('一覧・送信・取り消しのパスと本文', async () => {
+        await fetchBroadcasts();
+        await sendBroadcast({category: 'news'});
+        await cancelBroadcast('2026-12-24T00:00:00.000Z#id');
+        const calls = global.fetch.mock.calls.map(([url, init]) => [init.method, url, init.body || null]);
+        expect(calls).toEqual([
+            ['GET', expect.stringMatching(/\/admin\/notifications\/broadcasts$/), null],
+            ['POST', expect.stringMatching(/\/admin\/notifications\/broadcasts$/), '{"category":"news"}'],
+            [
+                'POST',
+                expect.stringMatching(/\/admin\/notifications\/broadcasts\/cancel$/),
+                '{"notificationId":"2026-12-24T00:00:00.000Z#id"}'
+            ]
+        ]);
     });
 });

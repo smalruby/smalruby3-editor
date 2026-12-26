@@ -510,3 +510,179 @@ body {
     color: white;
     border-color: hsl(260, 60%, 55%);
 }
+
+/* --- 全員へのお知らせ --- */
+.admin-broadcast-layout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1.5rem 2rem;
+    max-width: 70rem;
+}
+
+.admin-broadcast-form {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.admin-broadcast-kind {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid hsl(220, 15%, 85%);
+    border-radius: 0.5rem;
+    background: white;
+}
+
+.admin-broadcast-form input[type="text"],
+.admin-broadcast-form input[type="date"],
+.admin-broadcast-form textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.5rem;
+    border: 1px solid hsl(220, 15%, 75%);
+    border-radius: 0.4rem;
+    font: inherit;
+}
+
+.admin-broadcast-form label > [aria-invalid="true"][aria-describedby] {
+    border-color: hsl(10, 70%, 45%);
+}
+
+.admin-broadcast-field-error {
+    color: hsl(10, 70%, 35%);
+    font-size: 0.85rem;
+}
+
+.admin-broadcast-dates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    align-items: start;
+    gap: 0.75rem;
+}
+
+.admin-broadcast-privacy {
+    margin: 0;
+}
+
+.admin-actions .admin-broadcast-primary {
+    padding: 0.6rem 1rem;
+    border-color: hsl(215, 60%, 46%);
+    background: hsl(215, 60%, 46%);
+    color: white;
+    font-weight: bold;
+}
+
+.admin-actions .admin-broadcast-primary:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.admin-broadcast-confirm {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid hsl(30, 100%, 55%);
+    border-radius: 0.5rem;
+    background: hsl(33, 100%, 94%);
+}
+
+.admin-broadcast-preview {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-broadcast-preview h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.admin-broadcast-preview .admin-meta {
+    margin: 0.75rem 0 0.25rem;
+}
+
+/* 先生の画面の帯（注意のアラートと同じ橙）。 */
+.admin-broadcast-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid hsl(30, 100%, 55%);
+    border-radius: 0.5rem;
+    background: hsl(33, 100%, 94%);
+}
+
+.admin-broadcast-tag {
+    padding: 0 0.4rem;
+    border: 1px solid hsl(30, 100%, 55%);
+    border-radius: 0.25rem;
+    color: hsl(30, 100%, 24%);
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+.admin-broadcast-band-title {
+    flex: 1 1 12rem;
+    font-weight: bold;
+}
+
+.admin-broadcast-more {
+    color: hsl(215, 60%, 46%);
+    font-weight: bold;
+}
+
+.admin-broadcast-item {
+    border: 1px solid hsl(220, 15%, 85%);
+    border-radius: 0.5rem;
+    background: white;
+    overflow: hidden;
+}
+
+.admin-broadcast-item-heading {
+    padding: 0.4rem 0.75rem 0.25rem;
+    background: hsl(228, 33%, 97%);
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+.admin-broadcast-item-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.6rem 0.75rem;
+}
+
+.admin-broadcast-dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: hsl(215, 60%, 46%);
+}
+
+.admin-broadcast-detail {
+    padding: 0.75rem;
+}
+
+.admin-broadcast-detail p,
+.admin-broadcast-body {
+    margin: 0.4rem 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.admin-broadcast-go {
+    display: inline-block;
+    padding: 0.5rem 0.9rem;
+    border-radius: 0.25rem;
+    background: hsl(215, 60%, 46%);
+    color: white;
+    font-weight: bold;
+}
