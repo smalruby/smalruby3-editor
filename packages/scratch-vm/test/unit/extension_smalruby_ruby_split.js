@@ -108,7 +108,7 @@ test('the list does not share its items with the return value', (t) => {
     executeStringMethod({ METHOD: 'split', RECEIVER: '1:2', ARG1: ':' }, util, setReturnValue);
     setList(util);
     list.value.push('3');
-    t.same(util.thread._smalrubyReturnItems.items, ['1', '2']);
+    t.same(util.thread._smalrubyReturnArray.items, ['1', '2']);
     t.end();
 });
 
@@ -126,6 +126,31 @@ test('setListToReturnValue takes the items of sort, reverse, lines, keys and val
     t.same(items(executeStringMethod, { METHOD: 'lines', RECEIVER: 'x\ny z' }), ['x\n', 'y z']);
     t.same(items(executeHashMethod, { METHOD: 'keys' }), ['b c', 'a b']);
     t.same(items(executeHashMethod, { METHOD: 'values' }), ['b c', 'a b']);
+    t.end();
+});
+
+// もうある作品のブロックの値は変えない: 分けた項目をそのまま読むのは、`split` のすぐあとのメソッドだけ (#5039)
+test('the value of a method after sort, reverse or lines is as before', (t) => {
+    const valueOf = (...steps) => {
+        const { util } = makeListUtil('smalrubyRuby_returnValue');
+        steps.forEach(([execute, METHOD, args]) =>
+            execute({ METHOD, RECEIVER: util.thread._smalrubyReturnValue, ...args }, util, setReturnValue),
+        );
+        return util.thread._smalrubyReturnValue;
+    };
+    const split = (RECEIVER) => [executeStringMethod, 'split', { RECEIVER, ARG1: ':' }];
+    t.equal(valueOf(split('10:03'), [executeArrayMethod, 'sort'], [executeArrayMethod, 'first']), '3');
+    t.equal(valueOf(split('b c:a b'), [executeArrayMethod, 'reverse'], [executeArrayMethod, 'first']), 'a');
+    t.equal(valueOf([executeStringMethod, 'lines', { RECEIVER: 'x y\nz' }], [executeArrayMethod, 'last']), 'z\n');
+    t.equal(valueOf([executeHashMethod, 'keys', { RECEIVER: 'a b' }], [executeArrayMethod, 'first']), 'a');
+    // リストに入れるときは、メソッドを続けても項目のまま
+    const { util, list } = makeListUtil('smalrubyRuby_returnValue');
+    executeStringMethod({ METHOD: 'split', RECEIVER: 'b c:a b', ARG1: ':' }, util, setReturnValue);
+    ['sort', 'reverse'].forEach((METHOD) =>
+        executeArrayMethod({ METHOD, RECEIVER: util.thread._smalrubyReturnValue }, util, setReturnValue),
+    );
+    setList(util);
+    t.same(list.value, ['b c', 'a b']);
     t.end();
 });
 

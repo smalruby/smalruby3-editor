@@ -457,8 +457,9 @@ const TargetApplier = {
 
     /**
      * Delete the variable `a` that `$a = "10:3".split(":")` had before it set the list `a` (issue #5039),
-     * when no block of the project uses it any more. With both, the list is `$_a_list_` in Ruby. A cloud
-     * variable is kept: its value is shared with the others who run the project.
+     * when no block of the project uses it any more. With both, the list is `$_a_list_` in Ruby. Code that
+     * names the list beside the variable (`$_a_list_ = ...`, or `list(...)` of version 1) keeps both. A
+     * cloud variable is kept: its value is shared with the others who run the project.
      * @param {Target} target - The VM target the blocks were applied to.
      * @param {Target} stage - The stage.
      */
@@ -468,9 +469,13 @@ const TargetApplier = {
                 .filter((block) => block.opcode === 'smalrubyRuby_setListToReturnValue')
                 .map((block) => block.fields.LIST_NAME.value),
         );
+        const analyses = [this._context.analysis, ...this._context.importedAnalyses];
+        const isListInCode = (rubyName) =>
+            analyses.some(({ variables }) => Boolean(variables.uses[rubyName] && variables.uses[rubyName].list));
         names.forEach((name) => {
             const list = this._context.lists[name];
             if (!list || (list.scope !== 'global' && list.scope !== 'instance')) return;
+            if (!isListInCode(this._rubyNameOfVariable(list))) return;
             const owner = list.scope === 'global' ? stage : target;
             const variable = Object.values(owner.variables).find(
                 (v) => v.name === name && v.type === Variable.SCALAR_TYPE,

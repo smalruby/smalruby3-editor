@@ -169,8 +169,8 @@ describe('on the VM', () => {
         setupRubyGenerator();
         return target;
     };
-    const apply = async (target, code) => {
-        const converter = await targetCodeToBlocks(vm, target, code, null, { version: '2' });
+    const apply = async (target, code, version = '2') => {
+        const converter = await targetCodeToBlocks(vm, target, code, null, { version });
         expect(converter.errors).toEqual([]);
         await converter.apply();
     };
@@ -179,9 +179,9 @@ describe('on the VM', () => {
         vm.greenFlag();
         await sleep(300);
     };
-    const toRuby = (target) => {
+    const toRuby = (target, version = '2') => {
         RubyGenerator.currentTarget = target;
-        return RubyGenerator.targetToCode(target, { version: '2' }).trim();
+        return RubyGenerator.targetToCode(target, { version }).trim();
     };
     const valueOf = (target, name, type = '') => {
         const variable = target.lookupVariableByNameAndType(name, type);
@@ -357,6 +357,19 @@ describe('on the VM', () => {
             // It comes back the same once more
             await apply(target, toRuby(target));
             expect(toRuby(target)).toBe('$_a_list_ = "10:3".split(":")\nsay($_a_list_[0])');
+        });
+
+        // Only `$a = ...` replaces the variable `a`: code that names the list beside it keeps both.
+        test.each([
+            ['2', '$_a_list_ = "10:3".split(":")'],
+            ['1', 'list("$_a_list_").replace("10:3".split(":"))'],
+        ])('the variable is kept when the code of version %s names the list itself', async (version, code) => {
+            const target = await load({ stage: { ...stageWithA, lists: { la: ['a', []] } } });
+            await apply(target, code, version);
+            const stage = vm.runtime.getTargetForStage();
+            expect(kinds(stage, 'a')).toEqual(['', 'list']);
+            expect(valueOf(stage, 'a')).toBe('10 3');
+            expect(toRuby(target, version)).toBe(code);
         });
 
         test('a list of literals does not delete the variable, as before', async () => {

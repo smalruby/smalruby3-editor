@@ -75,7 +75,9 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 ## Ruby のセマンティクスとの関係
 
 - 戻り値は **スレッドローカル** (`util.thread._smalrubyReturnValue`) に保存される
-- 配列を返すメソッドの項目は `util.thread._smalrubyReturnItems`（`{value, items}`）に控える。値の文字列からは、空白を含む項目を分けなおせないため。配列を返さないメソッドは控えを消す
+- 配列を返すメソッドの項目は、スレッドに 2 つに分けて控える（どちらも `{value, items}`）。値の文字列からは、空白を含む項目を分けなおせないため
+  - `_smalrubyReturnItems`: `split` だけが書く。続けて書いたメソッド（`split(":")[0]`・`split(":").first`）が読む
+  - `_smalrubyReturnArray`: `split`・`lines`・`sort`・`reverse`・`keys`・`values` が書き、ほかのメソッドは消す。`setListToReturnValue` のためだけのもので、戻り値の計算には使わない（使うと `"10:03".split(":").sort.first` のような、もうある作品の値が変わる）
 - `setListToReturnValue` のフィールド `LIST_NAME` は、リストの id ではなく名前を持つ（甲子園の「リストに保存する」と同じ）。コードタブでリストの名前を変えても、ブロックの名前は変わらない
 - Ruby の真偽値判定（`nil`, `false`, 空文字を「偽」、それ以外を「真」）を `returnValueTruthy` で再現
 - ブロック内引数 (`_1`, `_2`) は Ruby 2.7+ の Numbered Block Parameters を意識

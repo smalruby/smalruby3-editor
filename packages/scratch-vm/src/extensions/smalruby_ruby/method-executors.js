@@ -4,15 +4,17 @@ const Variable = require('../../engine/variable');
  * Keep the items of the array that a method returned on the thread, next to the return value.
  *
  * The return value of such a method is one string, the items joined with a space, so an item that has a
- * space in it cannot be found again from the string. The blocks that need the items (`[n]`, `first`,
- * "set list to return value") take them from here. A method that does not return an array forgets the
- * items of the method before it.
+ * space in it cannot be found again from the string. "set list to return value" takes the items from here
+ * (issue #5039). A method that does not return an array forgets the items of the method before it.
+ *
+ * The return values themselves must not depend on these items, or the projects made before would give
+ * other values. The methods after `split` read `_smalrubyReturnItems`, which only `split` sets.
  * @param {object} util - Block utility (has util.thread).
  * @param {*} value - The return value.
  * @param {?Array} items - The items, or null when the method does not return an array.
  */
 const keepReturnItems = (util, value, items) => {
-    if (util.thread) util.thread._smalrubyReturnItems = items ? { value, items } : null;
+    if (util.thread) util.thread._smalrubyReturnArray = items ? { value, items } : null;
 };
 
 /**
@@ -104,6 +106,7 @@ const executeStringMethod = (args, util, setReturnValue) => {
                     separator === ' ' ? string.trim().split(/\s+/) : string === '' ? [] : string.split(separator);
                 while (items.length > 0 && items[items.length - 1] === '') items.pop();
                 result = items.join(' ');
+                if (util.thread) util.thread._smalrubyReturnItems = { value: result, items };
                 returnItems = items;
                 break;
             }
@@ -169,6 +172,39 @@ const resolveListReceiverItems = (args, util) => {
     const string = String((args && args.RECEIVER) || '');
     return string === '' ? [] : string.split(' ');
 };
+
+/**
+ * The items of the receiver to put in a list: as `resolveListReceiverItems`, but the items of any array that
+ * the method before returned, not of `split` only (`"b c:a".split(":").sort.reverse`).
+ * @param {object} args - Block arguments.
+ * @param {object} util - Block utility (provides target / thread).
+ * @returns {Array} The items array.
+ */
+const resolveReturnedItems = (args, util) => {
+    const blocks = util.target && util.target.blocks;
+    const block = blocks && util.thread && blocks.getBlock(util.thread.peekStack());
+    const input = block && block.inputs && block.inputs.RECEIVER && blocks.getBlock(block.inputs.RECEIVER.block);
+    const kept = util.thread && util.thread._smalrubyReturnArray;
+    if (
+        input &&
+        input.opcode === 'smalrubyRuby_returnValue' &&
+        kept &&
+        kept.value === String((args && args.RECEIVER) || '')
+    ) {
+        return kept.items.slice();
+    }
+    return resolveListReceiverItems(args, util);
+};
+
+/**
+ * Sort items as Ruby does: as numbers when they all are, or as strings.
+ * @param {Array} items - The items.
+ * @returns {Array} The sorted items (a new array), as they are written ("03").
+ */
+const sortItems = (items) =>
+    items.every((item) => !isNaN(Number(item)))
+        ? items.slice().sort((a, b) => Number(a) - Number(b))
+        : items.slice().sort();
 
 /**
  * Execute an array method block.
@@ -243,15 +279,13 @@ const executeArrayMethod = (args, util, setReturnValue) => {
             }
             case 'sort': {
                 const nums = items.map(Number);
-                const isNumbers = nums.every((n) => !isNaN(n));
-                // The items are kept as they are written ("03"), as `sort!` does.
-                returnItems = isNumbers ? items.slice().sort((a, b) => Number(a) - Number(b)) : items.slice().sort();
-                result = isNumbers ? nums.sort((a, b) => a - b).join(' ') : returnItems.join(' ');
+                result = nums.every((n) => !isNaN(n)) ? nums.sort((a, b) => a - b).join(' ') : items.sort().join(' ');
+                returnItems = sortItems(resolveReturnedItems(args, util));
                 break;
             }
             case 'reverse':
-                returnItems = items.slice().reverse();
-                result = returnItems.join(' ');
+                result = items.slice().reverse().join(' ');
+                returnItems = resolveReturnedItems(args, util).reverse();
                 break;
             case 'first':
                 result = items.length > 0 ? items[0] : '';
@@ -296,7 +330,7 @@ const executeHashMethod = (args, util, setReturnValue) => {
         case 'values':
             // Receiver is list contents from the keys/values sub-list
             result = string;
-            returnItems = resolveListReceiverItems(args, util);
+            returnItems = resolveReturnedItems(args, util);
             break;
         case 'empty?':
             result = string === '';
@@ -317,7 +351,7 @@ const executeHashMethod = (args, util, setReturnValue) => {
  * @returns {Array} The items (a new array).
  */
 const returnValueItems = (util, value) => {
-    const kept = util.thread._smalrubyReturnItems;
+    const kept = util.thread._smalrubyReturnArray;
     if (kept && kept.value === value) return kept.items.slice();
     return value === '' ? [] : [value];
 };
