@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import intlShape from '../../lib/intlShape';
@@ -38,6 +38,14 @@ const messages = defineMessages({
         id: 'gui.mobile.modeNotice.close',
     },
 });
+
+/**
+ * 帯が出ているあいだ body に付ける印と、帯の下端の位置（px）を入れる CSS の変数 (Issue #4358)。
+ * アラート（Google ドライブへの保存中・保存済みの知らせなど）は画面の上に出るので、帯と重なる。
+ * CSS（mobile-mode-notice.css）がこの印と変数を見て、アラートの容器を帯の下へ下げる。
+ */
+const VISIBLE_BODY_CLASS = 'smalruby-mobile-notice-visible';
+const BOTTOM_CSS_VAR = '--smalruby-mobile-notice-bottom';
 
 const wasDismissed = () => {
     if (typeof window === 'undefined' || !window.localStorage) return false;
@@ -78,6 +86,30 @@ const MobileModeNoticeComponent = ({ intl, lessonModeActive }) => {
         if (lessonModeActive && visible) dismiss();
     }, [lessonModeActive, visible, dismiss]);
 
+    const noticeRef = useRef(null);
+    const shown = visible && !lessonModeActive;
+    useLayoutEffect(() => {
+        if (!shown || typeof document === 'undefined') return;
+        const root = document.documentElement;
+        const publishBottom = () => {
+            const el = noticeRef.current;
+            if (!el) return;
+            root.style.setProperty(BOTTOM_CSS_VAR, `${Math.ceil(el.getBoundingClientRect().bottom)}px`);
+        };
+        document.body.classList.add(VISIBLE_BODY_CLASS);
+        publishBottom();
+        // 文の折り返し（縦向き・横向きの切りかえ）で帯の高さが変わるので、測り直す。
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishBottom);
+        if (observer && noticeRef.current) observer.observe(noticeRef.current);
+        window.addEventListener('resize', publishBottom);
+        return () => {
+            if (observer) observer.disconnect();
+            window.removeEventListener('resize', publishBottom);
+            document.body.classList.remove(VISIBLE_BODY_CLASS);
+            root.style.removeProperty(BOTTOM_CSS_VAR);
+        };
+    }, [shown]);
+
     const handleSwitchToDesktop = useCallback(() => {
         // PC モードへ固定 (localStorage 保存)。ResponsiveGui がイベントを受けて
         // desktop GUI に切り替える。以後この案内も不要なので dismiss も記録する。
@@ -85,12 +117,12 @@ const MobileModeNoticeComponent = ({ intl, lessonModeActive }) => {
         dismiss();
     }, [dismiss]);
 
-    if (typeof document === 'undefined' || !visible || lessonModeActive) {
+    if (typeof document === 'undefined' || !shown) {
         return null;
     }
 
     return createPortal(
-        <div className={styles.notice} role="status" data-testid="mobile-mode-notice">
+        <div ref={noticeRef} className={styles.notice} role="status" data-testid="mobile-mode-notice">
             <span className={styles.body}>
                 <FormattedMessage {...messages.body} />
             </span>

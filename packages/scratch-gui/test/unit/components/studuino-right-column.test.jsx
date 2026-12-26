@@ -4,9 +4,10 @@
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import EventEmitter from 'events';
-import React from 'react';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import { StuduinoRightColumn } from '../../../src/components/studuino-right-column/studuino-right-column.jsx';
+import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
 import { STUDUINO_MODE_STATE_EVENT } from '../../../src/lib/studuino-practice-state';
 import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
@@ -233,6 +234,16 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
         expect(onShowStage).toHaveBeenCalled();
     });
 
+    // 長い名前は「…」で切るので、マウスを置くと名前の全体が出る（甲子園の札と同じ・#4061）
+    test('the name in the strip has the whole name as its title', () => {
+        const longName = 'とても長い名前のスプライト'.repeat(4);
+        const { vm } = makeStuduinoVm();
+        renderColumn({ vm, targetName: longName }, ja, 'ja');
+        const name = screen.getByTestId('studuino-right-column-strip').querySelector('b');
+        expect(name).toHaveTextContent(longName);
+        expect(name).toHaveAttribute('title', longName);
+    });
+
     test('says the stage is hidden while the stage is edited', () => {
         const { vm } = makeStuduinoVm();
         renderColumn({ vm, isStage: true });
@@ -250,6 +261,63 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
         );
         fireEvent.click(screen.getByTestId('studuino-right-column-show-board'));
         expect(onShowBoard).toHaveBeenCalled();
+    });
+
+    // sprite-selector.css stops the info and the list of the sprites above the strip with this mark (#5018)
+    test('marks the sprites only while the strip back to the board is under them', () => {
+        const { vm } = makeStuduinoVm();
+        const marked = (props) => {
+            const { unmount } = renderColumn({ vm, ...props });
+            const mark = screen.getByTestId('studuino-right-column-targets').getAttribute('data-back-strip');
+            unmount();
+            return mark;
+        };
+        expect(marked({ boardInColumn: false, backStripVisible: true })).toBe('true');
+        expect(marked({ boardInColumn: true, backStripVisible: false })).toBeNull();
+        expect(marked({ boardInColumn: false, backStripVisible: false })).toBeNull();
+    });
+
+    // the link pressed goes away with its strip (docs/adr/0012-let-space-switch-checkboxes.ja.md, #4984)
+    describe('the focus after a link of the strip is pressed', () => {
+        const Column = () => {
+            const [boardInColumn, setBoardInColumn] = useState(true);
+            return (
+                <IntlProvider locale="en" messages={en}>
+                    <aside onClick={releaseButtonFocus}>
+                        <StuduinoRightColumn
+                            backStripVisible={!boardInColumn}
+                            boardInColumn={boardInColumn}
+                            stageSize="middle"
+                            vm={makeStuduinoVm().vm}
+                            onShowBoard={() => setBoardInColumn(true)}
+                            onShowStage={() => setBoardInColumn(false)}
+                        />
+                    </aside>
+                </IntlProvider>
+            );
+        };
+        // `detail` is the count of the clicks: 0 when the click comes from a key
+        const press = (testId, detail) => {
+            const link = screen.getByTestId(testId);
+            link.focus();
+            fireEvent.click(link, { detail });
+        };
+
+        test('goes to the link of the other strip when it is pressed by the keyboard', () => {
+            render(<Column />);
+            press('studuino-right-column-show-targets', 0);
+            expect(screen.getByTestId('studuino-right-column-show-board')).toHaveFocus();
+            press('studuino-right-column-show-board', 0);
+            expect(screen.getByTestId('studuino-right-column-show-targets')).toHaveFocus();
+        });
+
+        test('goes to no link when it is pressed by the mouse, so that Space goes to the project', () => {
+            render(<Column />);
+            press('studuino-right-column-show-targets', 1);
+            expect(document.body).toHaveFocus();
+            press('studuino-right-column-show-board', 1);
+            expect(document.body).toHaveFocus();
+        });
     });
 
     test('keeps the column as it is out of the Studuino mode', () => {

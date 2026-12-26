@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -15,6 +16,7 @@ import {
     setStuduinoStageShown,
 } from '../../reducers/studuino-mode.js';
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
+import wrapStyles from '../right-column-strip/right-column-strip.css';
 import StuduinoModePracticeBoard from '../studuino-practice-board/studuino-mode-practice-board.jsx';
 import styles from './studuino-right-column.css';
 
@@ -104,7 +106,9 @@ const StuduinoRightColumn = ({
         return () => vm.runtime.removeListener(STUDUINO_MODE_STATE_EVENT, handleState);
     }, [vm]);
 
-    // the link pressed goes away with its strip: move the focus to the link of the other strip
+    // the link pressed goes away with its strip: move the focus to the link of the other strip. Not after a press by
+    // the mouse or a finger (`detail` is the count of the clicks, 0 by a key): the next keys go to the project, as
+    // after the other buttons of the column (lib/release-button-focus.js)
     useEffect(() => {
         if (!switchedRef.current) return;
         switchedRef.current = false;
@@ -118,28 +122,44 @@ const StuduinoRightColumn = ({
         },
         [vm],
     );
-    const handleShowStage = useCallback(() => {
-        switchedRef.current = true;
-        onShowStage();
-    }, [onShowStage]);
-    const handleShowBoard = useCallback(() => {
-        switchedRef.current = true;
-        onShowBoard();
-    }, [onShowBoard]);
+    const handleShowStage = useCallback(
+        (e) => {
+            switchedRef.current = e.detail === 0;
+            onShowStage();
+        },
+        [onShowStage],
+    );
+    const handleShowBoard = useCallback(
+        (e) => {
+            switchedRef.current = e.detail === 0;
+            onShowBoard();
+        },
+        [onShowBoard],
+    );
 
     // at least as wide as the stage (the column keeps its width), and as wide as the column when it is wider (#3103)
     const width = `calc(${getStageDimensions(stageSize, false).width}px + ${STAGE_BORDERS})`;
     let strip = null;
     if (boardInColumn) {
         strip = (
-            <div className={stripStyles.strip} data-testid="studuino-right-column-strip">
-                <span className={stripStyles.program}>
+            <div
+                className={classNames(stripStyles.strip, wrapStyles.strip)}
+                data-testid="studuino-right-column-strip"
+            >
+                <span className={wrapStyles.program}>
                     {isStage ? (
                         intl.formatMessage(messages.hiddenStage)
                     ) : (
                         <FormattedMessage
                             {...messages.hidden}
-                            values={{ name: <b className={stripStyles.name}>{targetName || ''}</b> }}
+                            values={{
+                                // the name is cut with "…" when long: the title shows all of it
+                                name: (
+                                    <b className={wrapStyles.name} title={targetName || null}>
+                                        {targetName || ''}
+                                    </b>
+                                ),
+                            }}
                         />
                     )}
                 </span>
@@ -156,8 +176,11 @@ const StuduinoRightColumn = ({
         );
     } else if (backStripVisible) {
         strip = (
-            <div className={stripStyles.strip} data-testid="studuino-right-column-strip">
-                <span className={stripStyles.program}>{intl.formatMessage(messages.shown)}</span>
+            <div
+                className={classNames(stripStyles.strip, wrapStyles.strip)}
+                data-testid="studuino-right-column-strip"
+            >
+                <span className={wrapStyles.program}>{intl.formatMessage(messages.shown)}</span>
                 <button
                     className={stripStyles.link}
                     data-testid="studuino-right-column-show-board"
@@ -179,6 +202,8 @@ const StuduinoRightColumn = ({
             ) : null}
             <div
                 className={boardInColumn ? null : stripStyles.targets}
+                // the info and the list of the sprites stop above the strip (sprite-selector.css, #5018)
+                data-back-strip={!boardInColumn && backStripVisible ? 'true' : null}
                 data-testid="studuino-right-column-targets"
                 hidden={boardInColumn}
             >

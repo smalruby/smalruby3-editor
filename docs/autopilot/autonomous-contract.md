@@ -129,7 +129,8 @@ daemon がすること（既に値があるものは上書きしない・閉じ�
 - `🤖 autopilot` を付け、担当がいなければ daemon の担当（`AUTOPILOT_ASSIGNEE`）を付ける。`ask` / `human-task` は 🙋 も付ける。
 - 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
   `autopilot-after: #<親>`（親の PR が開いていて `sameCode` が false でないとき。`human-task` は除く）を足す。
-  topic が develop に入って消えていれば develop 宛て。
+  topic が develop に入って消えていれば develop 宛て。書いたあと、着手の前に topic が消えたときも、着手のときに develop 宛てへ読みかえる
+  （`README.md` の「本文ディレクティブ」）。
 - リリース確認（release-check）の「相談の子」（EPIC の sub-issue で、人間の答えを待ってから直すもの）も `mode:"ask"` で返す。
   `createdSubIssues` には入れない（入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手しうる・#4410）。
   sub-issue にする・本文の `autopilot-base:` を書くのは worker（`createdSubIssues` の子と同じ）。
