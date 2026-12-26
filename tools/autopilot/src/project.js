@@ -1153,8 +1153,9 @@ async function listClosedIssueNumbers(repo, token, deps = {}) {
 /**
  * 指定 issue 番号群の open/closed 状態を **バッチ GraphQL（alias）** で一括確認する。
  * closed 整合（#843）のための定常経路: リポジトリ全体の closed 一覧（最大 1000 件 ×
- * 毎 tick）を取得する代わりに、**Project 上の非終端 item + autopilot-after 依存先だけ**を
- * 確認する（問い合わせ対象の限定）。存在しない番号は結果に含まれない。
+ * 毎 tick）を取得する代わりに、**Project 上の非終端 item + autopilot-after 依存先 +
+ * モニターの答えの置き場にあって Project に無い Issue だけ**を確認する（問い合わせ対象の限定）。
+ * 存在しない番号は結果に含まれない。
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
