@@ -693,7 +693,7 @@ describe('GoogleDriveSaverHOC', () => {
             });
         };
 
-        const renderBoth = ({ mobileGui }) => {
+        const setUp = () => {
             const fakeVm = { saveProjectSb3: jest.fn().mockResolvedValue(new ArrayBuffer(8)) };
             realStore = createStore(
                 combineReducers({
@@ -718,7 +718,6 @@ describe('GoogleDriveSaverHOC', () => {
                     },
                 },
             );
-            realStore.dispatch(setMobileGui(mobileGui));
             const targetCodeToBlocks = jest.fn().mockResolvedValue({
                 result: true,
                 apply: jest.fn().mockResolvedValue(),
@@ -734,12 +733,46 @@ describe('GoogleDriveSaverHOC', () => {
                 },
                 { forMobileGui: true },
             );
+            const saverProps = { store: realStore, targetCodeToBlocks };
+            return { MenuBar, Drawer, saverProps };
+        };
+
+        const renderBoth = ({ mobileGui }) => {
+            const { MenuBar, Drawer, saverProps } = setUp();
+            realStore.dispatch(setMobileGui(mobileGui));
             renderWithIntl(
                 <>
-                    <MenuBar store={realStore} targetCodeToBlocks={targetCodeToBlocks} />
-                    <Drawer store={realStore} targetCodeToBlocks={targetCodeToBlocks} />
+                    <MenuBar {...saverProps} />
+                    <Drawer {...saverProps} />
                 </>,
             );
+        };
+
+        // Like ResponsiveGui and MobileGui: changing the screen makes the whole
+        // GUI again, and the mobile screen tells the store in an effect.
+        const renderScreen = ({ mobile }) => {
+            const { MenuBar, Drawer, saverProps } = setUp();
+            const DesktopScreen = () => <MenuBar {...saverProps} />;
+            const MobileScreen = () => {
+                React.useEffect(() => {
+                    realStore.dispatch(setMobileGui(true));
+                    return () => realStore.dispatch(setMobileGui(false));
+                }, []);
+                return (
+                    <>
+                        <MenuBar {...saverProps} />
+                        <Drawer {...saverProps} />
+                    </>
+                );
+            };
+            let setMobile;
+            const Screen = () => {
+                const [isMobile, setIsMobile] = React.useState(mobile);
+                setMobile = setIsMobile;
+                return isMobile ? <MobileScreen /> : <DesktopScreen />;
+            };
+            renderWithIntl(<Screen />);
+            return (next) => act(() => setMobile(next));
         };
 
         beforeEach(() => {
@@ -767,6 +800,38 @@ describe('GoogleDriveSaverHOC', () => {
             expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
             expect(menuBar.googleDriveSaveDirectStatus).toBe('saved');
             expect(drawer.googleDriveSaveDirectStatus).toBe('idle');
+        });
+
+        test('saves the waiting change from the drawer after changing to the mobile screen', async () => {
+            const changeScreen = renderScreen({ mobile: false });
+            edit();
+            changeScreen(true);
+
+            await passAutoSaveTime();
+
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
+            expect(drawer.googleDriveSaveDirectStatus).toBe('saved');
+        });
+
+        test('saves the waiting change from the menu bar after changing to the desktop screen', async () => {
+            const changeScreen = renderScreen({ mobile: true });
+            edit();
+            changeScreen(false);
+
+            await passAutoSaveTime();
+
+            expect(googleDriveAPI.updateFile).toHaveBeenCalledTimes(1);
+            expect(menuBar.googleDriveSaveDirectStatus).toBe('saved');
+        });
+
+        test('writes nothing after changing the screen without a change', async () => {
+            const changeScreen = renderScreen({ mobile: false });
+            changeScreen(true);
+            changeScreen(false);
+
+            await passAutoSaveTime();
+
+            expect(googleDriveAPI.updateFile).not.toHaveBeenCalled();
         });
 
         test('does not overwrite the original while the drawer saves a copy', async () => {

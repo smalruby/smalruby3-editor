@@ -64,8 +64,11 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         }
 
         componentDidUpdate(prevProps) {
-            // Schedule auto-save when project changes
-            if (this.props.projectChanged && !prevProps.projectChanged) {
+            // Schedule auto-save when project changes. Changing between the
+            // mobile and desktop screens makes the GUI again and drops the
+            // waiting timer, so the new owner takes over the unsaved change (#3827).
+            const becameOwner = this.ownsAutoSave() && !this.ownsAutoSave(prevProps);
+            if (this.props.projectChanged && (!prevProps.projectChanged || becameOwner)) {
                 this.scheduleAutoSave();
             }
         }
@@ -190,10 +193,11 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         /**
          * Whether this component is the one that auto-saves on the current
          * screen (#3827).
+         * @param {object} [props] - The props to look at (the current ones by default).
          * @returns {boolean} True when this component auto-saves.
          */
-        ownsAutoSave() {
-            return Boolean(this.props.mobileGui) === forMobileGui;
+        ownsAutoSave(props = this.props) {
+            return Boolean(props.mobileGui) === forMobileGui;
         }
 
         /**
