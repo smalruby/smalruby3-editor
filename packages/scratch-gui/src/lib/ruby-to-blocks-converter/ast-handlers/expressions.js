@@ -691,6 +691,11 @@ const ExpressionHandlers = {
             );
         }
 
+        // A My Block has no place for a block (`super(1) { ... }`, `super(&a)`), as for any other call (issue #5274).
+        if (node.block) {
+            throw this._wrongInstructionError(node);
+        }
+
         // Build arguments
         let args;
         // The calls in the arguments (`foo(1)` of `super(foo(1))`), which run before the call of super
@@ -711,6 +716,10 @@ const ExpressionHandlers = {
             args = this._visitArguments(node, preBlocks);
             // `super(@x = 1)`: a command has no value to pass, and was lost without an error (issue #5267).
             if (args.some((arg) => this._isCommandValue(arg)) || this._hasLostPreBlock(preBlocks)) {
+                throw this._wrongInstructionError(node);
+            }
+            // `super(1, 2)` to a method of one argument: the rest was lost without an error (issue #5274).
+            if (args.length > procedure.argumentIds.length) {
                 throw this._wrongInstructionError(node);
             }
         }
@@ -741,7 +750,14 @@ const ExpressionHandlers = {
             } else if (this._isFalse(arg)) {
                 // boolean false: don't add input (default)
             } else {
-                this._addInput(callBlock, inputId, arg, null);
+                // `super([1, 2])`, `super(:a)`, `super(nil)`: no block to put in the input (issue #5274)
+                throw new RubyToBlocksConverterError(
+                    node,
+                    this._translator(converterMessages.invalidMyBlockArgumentType, {
+                        NAME: procedureName,
+                        INDEX: i + 1,
+                    }),
+                );
             }
         }
 

@@ -22,6 +22,12 @@ const messages = defineMessages({
         description: 'Error message for converting ruby to block when find the wrong instruction',
         id: 'gui.smalruby3.rubyToBlocksConverter.wrongInstruction',
     },
+    invalidMyBlockArgumentType: {
+        defaultMessage:
+            'invalid type of My Block "{NAME}" argument #{INDEX}.\nUse a number, string, or boolean value.',
+        description: 'Error message when My Block argument has invalid type',
+        id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
+    },
     arrayLiteralReceiver: {
         defaultMessage:
             '"{ METHOD }" cannot be used directly on an array literal ([...]).' +
