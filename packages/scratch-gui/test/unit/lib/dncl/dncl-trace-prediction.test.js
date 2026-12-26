@@ -578,6 +578,16 @@ describe('loops one after another', () => {
             expect(loopsIn(rows)).toEqual([null, 1, null, null, null, 5, null]);
         });
 
+        test('is the one of the outer loop for a row of an inner loop, as its number starts with the outer one', () => {
+            const nested = (name, inner) => [
+                `${name} を 1 から 1 まで 1 ずつ増やしながら繰り返す:`,
+                ...loopOf(inner, 1).map((line) => `    ${line}`),
+            ];
+            const rows = rowsFor([...nested('i', 'j'), ...nested('k', 'm')]);
+            expect(labelsOf(rows)).toEqual(['start', '1-1', '1-1', 'end']);
+            expect(loopsIn(rows)).toEqual([null, 1, 4, null]);
+        });
+
         test('is told once the rows of the next loop are added, when the table starts with only 3 rows', () => {
             const shape = predictionShape([...loopOf('i', 15), ...loopOf('k', 15)]);
             let rows = initialPredictionRows(shape);
