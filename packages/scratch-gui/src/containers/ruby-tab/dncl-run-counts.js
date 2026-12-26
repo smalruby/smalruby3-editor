@@ -98,9 +98,10 @@ class DnclRunCounts {
      * @param {function(): ?object} options.getEditor - The Monaco editor.
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
      * @param {function(?object)} [options.onTraceChange] - Told the trace table of the run
-     *     (`{table, stale, truncated, running, interrupted}`, see `dnclTraceTable`; `running` while
-     *     the program goes on or waits after a line; `interrupted` when the table was cut before the
-     *     program ended), or null when there is none.
+     *     (`{table, stale, truncated, running, interrupted, withoutLines}`, see `dnclTraceTable`;
+     *     `running` while the program goes on or waits after a line; `interrupted` when the table was
+     *     cut before the program ended; `withoutLines` when no block of the program has a Japanese
+     *     line, so there is no badge), or null when there is none.
      * @param {function(?object)} [options.onStepChange] - Told where a run stepped one line at a
      *     time stopped (`{line, count}`: the line that ran and the number of the step), or null
      *     when it does not wait.
@@ -487,18 +488,28 @@ class DnclRunCounts {
         const rows = table.rows;
         const running = this._running;
         const interrupted = this._interrupted;
+        const withoutLines =
+            this._run.programLines.size === 0 && records.some((r) => r.targetId === this._run.targetId);
         const shape = JSON.stringify([
             rows.length,
             table.columns.length,
             truncated,
             running,
             interrupted,
+            withoutLines,
             rows[rows.length - 1] || null,
         ]);
         if (shape === this._traceShape) return;
         this._traceShape = shape;
-        // Told only when it was cut: most runs are not.
-        this._tellTrace({ table, stale: false, truncated, running, ...(interrupted ? { interrupted } : {}) });
+        // Told only when it was cut, or has no line: most runs are not.
+        this._tellTrace({
+            table,
+            stale: false,
+            truncated,
+            running,
+            ...(interrupted ? { interrupted } : {}),
+            ...(withoutLines ? { withoutLines } : {}),
+        });
     }
 
     _tellTrace(value) {
