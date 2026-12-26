@@ -238,6 +238,9 @@ const StageHeaderComponent = function (props) {
             <div className={styles.unselectWrapper}>
                 <Button
                     className={styles.stageButton}
+                    // === Smalruby: Start of console button ===
+                    data-testid="stage-header-unfullscreen"
+                    // === Smalruby: End of console button ===
                     onClick={onSetStageUnFull}
                     onKeyPress={onKeyPress}
                 >

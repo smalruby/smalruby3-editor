@@ -3,7 +3,8 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { EventEmitter } from 'events';
-import React from 'react';
+import PropTypes from 'prop-types';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import {
     mapSmalrubyConsoleButtonDispatchToProps,
@@ -17,6 +18,7 @@ import {
     SmalrubyConsole,
     WARNING_EVENT,
 } from '../../../src/components/smalruby-console/smalruby-console.jsx';
+import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
 import en from '../../../src/locales/en';
 
 const makeVm = (loaded = true) => {
@@ -202,5 +204,95 @@ describe('SmalrubyConsoleButton', () => {
         const dispatch = jest.fn();
         mapSmalrubyConsoleButtonDispatchToProps(dispatch).onToggle();
         expect(dispatch).toHaveBeenCalledWith({ type: 'scratch-gui/smalruby-console/TOGGLE' });
+    });
+});
+
+// The console over the stage (the full screen): the buttons that close it go away with it (#5076,
+// docs/adr/0012-let-space-switch-checkboxes.ja.md).
+describe('the focus after the console of the full screen is closed', () => {
+    // `asking`: the program waits for an answer, and the stage asks once the console is closed (components/question/)
+    const FullScreen = ({ asking = false, loaded = true }) => {
+        const [visible, setVisible] = useState(true);
+        const [vm] = useState(() => makeVm(loaded));
+        return (
+            <IntlProvider locale="en" messages={en}>
+                <aside onClick={releaseButtonFocus}>
+                    <SmalrubyConsoleButton
+                        isOpen={visible}
+                        unread={0}
+                        vm={vm}
+                        onToggle={() => setVisible((shown) => !shown)}
+                    />
+                    <button data-testid="stage-header-unfullscreen" type="button" />
+                    {asking && !visible ? <input autoFocus data-testid="stage-question" /> : null}
+                    <SmalrubyConsole
+                        lines={[]}
+                        visible={visible}
+                        vm={vm}
+                        onAddLine={jest.fn()}
+                        onClear={jest.fn()}
+                        onClose={() => setVisible(false)}
+                    />
+                </aside>
+            </IntlProvider>
+        );
+    };
+    FullScreen.propTypes = { asking: PropTypes.bool, loaded: PropTypes.bool };
+    // `detail` is the count of the clicks: 0 when the click comes from a key
+    const press = (testId, detail) => {
+        const button = screen.getByTestId(testId);
+        button.focus();
+        fireEvent.click(button, { detail });
+    };
+
+    test('goes to `>_` when the button back to the stage is pressed by the keyboard', () => {
+        render(<FullScreen />);
+        press('smalruby-console-close', 0);
+        expect(screen.queryByTestId('smalruby-console')).toBeNull();
+        expect(screen.getByTestId('smalruby-console-button')).toHaveFocus();
+    });
+
+    test('goes to the button out of the full screen when `>_` goes away too', () => {
+        render(<FullScreen loaded={false} />);
+        press('smalruby-console-close', 0);
+        expect(screen.queryByTestId('smalruby-console-button')).toBeNull();
+        expect(screen.getByTestId('stage-header-unfullscreen')).toHaveFocus();
+    });
+
+    test('goes to the button out of the full screen when `>_` is pressed by the keyboard and goes away', () => {
+        render(<FullScreen loaded={false} />);
+        press('smalruby-console-button', 0);
+        expect(screen.queryByTestId('smalruby-console-button')).toBeNull();
+        expect(screen.getByTestId('stage-header-unfullscreen')).toHaveFocus();
+    });
+
+    test('stays on `>_` when it is pressed by the keyboard and stays', () => {
+        render(<FullScreen />);
+        press('smalruby-console-button', 0);
+        expect(screen.queryByTestId('smalruby-console')).toBeNull();
+        expect(screen.getByTestId('smalruby-console-button')).toHaveFocus();
+    });
+
+    test.each([
+        ['the button back to the stage', 'smalruby-console-close', true],
+        ['the button back to the stage, without `>_`', 'smalruby-console-close', false],
+        ['`>_` that goes away', 'smalruby-console-button', false],
+    ])('stays in the answer that the stage asks for when %s is pressed by the keyboard', (_, testId, loaded) => {
+        render(<FullScreen asking loaded={loaded} />);
+        press(testId, 0);
+        expect(screen.queryByTestId('smalruby-console')).toBeNull();
+        expect(screen.getByTestId('stage-question')).toHaveFocus();
+    });
+
+    test.each([
+        ['the button back to the stage', 'smalruby-console-close', true],
+        ['the button back to the stage, without `>_`', 'smalruby-console-close', false],
+        ['`>_`', 'smalruby-console-button', true],
+        ['`>_` that goes away', 'smalruby-console-button', false],
+    ])('goes nowhere when %s is pressed by the mouse, so that Space goes to the project', (_, testId, loaded) => {
+        render(<FullScreen loaded={loaded} />);
+        press(testId, 1);
+        expect(screen.queryByTestId('smalruby-console')).toBeNull();
+        expect(document.body).toHaveFocus();
     });
 });
