@@ -2,7 +2,7 @@
 // 場所の名前はチャレンジのデータ（courses.js）が使い、DOM の探し方と置き方は吹き出しの部品
 // （components/lesson-hint/）が使う。置き方は純粋関数にして unit テストで確かめる。
 
-/** 指す場所の名前。`keyboard` は場所の無いもの（画面の真ん中に出す）。 */
+/** 指す場所の名前。`keyboard` は場所の無いもの（画面の左下に出す。スマホでは真ん中）。 */
 export const HINT_TARGETS = Object.freeze({
     PALETTE: 'palette',
     CODE_AREA: 'code-area',
@@ -35,18 +35,20 @@ export const HINT_TARGETS = Object.freeze({
     KEYBOARD: 'keyboard',
 });
 
-// 吹き出しをかぶせない部品（出ているときだけ）。練習相手のパネルはボタンを押しながらヒントを読むので、
-// 吹き出しで隠さない（#1643）。練習用の基板のパネルも、スライダーを動かしながらヒントを読むので隠さない（#2170）。コスチュームタブ・音タブの左の一覧（components/asset-panel/selector.jsx）も、
-// ヒントを読みながら絵や音をえらぶので隠さない（タブの下に置くと一覧にかぶり、2 つめの絵が見えなかった・#2146）
-const AVOID_SELECTORS = [
+// 開いている練習用のパネル（練習相手・基板・甲子園の練習ゲーム）
+const PRACTICE_PANELS = [
     '[data-testid="lesson-practice-partner"]',
     '[data-testid="studuino-practice-board"]',
     // Studuino モードの練習用の基板（右の列・components/studuino-practice-board/studuino-mode-practice-board.jsx）
     '[data-testid="studuino-mode-practice-board"]',
     // スモウルビー甲子園の練習ゲーム（右の列）。旗を押したあとに見る盤面を、旗を指す吹き出しが隠していた（#4979）
     '[data-testid="koshien-practice-game"]',
-    '[class*="selector_wrapper_"]',
 ];
+
+// 吹き出しをかぶせない部品（出ているときだけ）。練習相手のパネルはボタンを押しながらヒントを読むので、
+// 吹き出しで隠さない（#1643）。練習用の基板のパネルも、スライダーを動かしながらヒントを読むので隠さない（#2170）。コスチュームタブ・音タブの左の一覧（components/asset-panel/selector.jsx）も、
+// ヒントを読みながら絵や音をえらぶので隠さない（タブの下に置くと一覧にかぶり、2 つめの絵が見えなかった・#2146）
+const AVOID_SELECTORS = [...PRACTICE_PANELS, '[class*="selector_wrapper_"]'];
 
 /** 吹き出しを置く側。`inside` は指す場所の中、`center` は画面の真ん中（矢印なし）。 */
 export const HINT_SIDES = Object.freeze({
@@ -57,6 +59,35 @@ export const HINT_SIDES = Object.freeze({
     INSIDE: 'inside',
     CENTER: 'center',
 });
+
+/** グループで決めた吹き出しの置き場所（画面の下の角）。`left-bottom` はパレットの側、`right-bottom` はステージの側。 */
+export const HINT_CORNERS = Object.freeze({
+    LEFT: 'left-bottom',
+    RIGHT: 'right-bottom',
+});
+
+const STAGE_WRAPPER = '[class*="stage_stage-wrapper_"]';
+
+// 押す場所のグループ → 押した結果を見る場所と、吹き出しの置き場所（#4975）。押す場所と見る場所のどちらも隠れない所を、
+// グループごとに 1 つに決めておく（ページごとに空きを探すと、見る場所を隠す・ページで場所が変わる、が起きた）。
+// 表に無い場所と、図を読むページ（lesson-hint.jsx の reading）は、指す場所のそばに置く（computeHintPlacement）。
+// 残りのグループは #5085 で足す
+const HINT_GROUPS = [
+    {
+        // 動かして見る: 旗（と、となりの停止ボタン）・ステージ・キーボード・練習用のパネルを使い、ステージとパネルを見る
+        press: [
+            HINT_TARGETS.GREEN_FLAG,
+            HINT_TARGETS.STOP_BUTTON,
+            HINT_TARGETS.STAGE,
+            HINT_TARGETS.KEYBOARD,
+            HINT_TARGETS.PRACTICE_PARTNER,
+            HINT_TARGETS.PRACTICE_BOARD,
+            HINT_TARGETS.PRACTICE_GAME,
+        ],
+        look: [STAGE_WRAPPER, ...PRACTICE_PANELS],
+        corner: HINT_CORNERS.LEFT,
+    },
+];
 
 // Blockly のワークスペースは吹き出しの中にもあるので、コードタブの Blocks の中に限る
 const BLOCKS = '[class*="blocks_blocks_"]';
@@ -94,7 +125,8 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.LEFT, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.STAGE]: {
-        selectors: ['[class*="stage_stage-wrapper_"]'],
+        selectors: [STAGE_WRAPPER],
+        shownOnly: true,
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SPRITE_LIST]: {
@@ -264,11 +296,35 @@ const union = (a, b) =>
               bottom: Math.max(a.bottom, b.bottom),
           };
 
-const visibleRects = (doc, selectors) =>
+// 練習ゲームなどを右の列に出しているあいだ、ステージは大きさを持ったまま画面の左上に隠れている（visibility: hidden）。
+// `shownOnly` なら、それを除く（隠れた所を指す・照らさないように）
+const isShown = (el) => el.ownerDocument.defaultView.getComputedStyle(el).visibility !== 'hidden';
+const visibleRects = (doc, selectors, shownOnly = false) =>
     selectors
         .flatMap((selector) => Array.from(doc.querySelectorAll(selector)))
+        .filter((el) => !shownOnly || isShown(el))
         .map((el) => toRect(el.getBoundingClientRect()))
         .filter(isVisibleRect);
+
+/**
+ * 押す場所のグループ。スマホ（MobileGui。サイドレールがある）はステージが画面の外にあり、置き場所の決まりが合わないので、
+ * グループを使わない（指す場所のそばに置く）。
+ * @param {?string} target - 指す場所（`HINT_TARGETS`）。
+ * @param {Document} doc - 探す document。
+ * @returns {?{press: Array<string>, look: Array<string>, corner: string}} グループ。無ければ null。
+ */
+export const hintGroup = (target, doc) => {
+    if (visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0) return null;
+    return HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
+};
+
+/**
+ * 押した結果を見る場所の矩形（viewport 座標。出ているものだけ）。照らすときに、押す場所と一緒に明るく残す。
+ * @param {?{look: Array<string>}} group - グループ（`hintGroup`）。
+ * @param {Document} doc - 探す document。
+ * @returns {Array<{left: number, top: number, right: number, bottom: number}>} 矩形。
+ */
+export const findHintLookRects = (group, doc) => (group ? visibleRects(doc, group.look, true) : []);
 
 /**
  * 指す場所の矩形（viewport 座標）を DOM から探す。
@@ -287,7 +343,7 @@ export const findHintTargetRect = (target, doc) => {
         });
     } else {
         for (const selector of spec.selectors) {
-            const found = visibleRects(doc, [selector]);
+            const found = visibleRects(doc, [selector], spec.shownOnly);
             if (found.length > 0) {
                 rect = found[0];
                 break;
@@ -750,6 +806,27 @@ export const computeHintAsidePlacement = ({ codeArea, balloon, viewport, avoid =
         left < r.right && left + balloon.width > r.left && top < r.bottom && top + balloon.height > r.top;
     return avoid.some(covers) ? null : { left, top, side: HINT_SIDES.CENTER, arrow: null };
 };
+
+/**
+ * グループで決めた置き場所（画面の下の角）に置く。下の端は画面の下から margin にそろえ、高い吹き出しでも課題バーに
+ * かからない（`hintViewport` の top の下）。指す場所から離れるので、しっぽは出さない。
+ * @param {object} args - 引数。
+ * @param {string} args.corner - 置き場所（`HINT_CORNERS`）。
+ * @param {{width: number, height: number}} args.balloon - 吹き出しの大きさ。
+ * @param {{width: number, height: number, left: ?number, top: ?number}} args.viewport - 画面の大きさ（`hintViewport`）。
+ * @param {number} [args.margin] - 画面の端から空ける幅。
+ * @returns {{left: number, top: number, side: string, arrow: null}} 置き方。
+ */
+export const computeHintCornerPlacement = ({ corner, balloon, viewport, margin = 8 }) => ({
+    ...clampHintPosition(
+        { left: corner === HINT_CORNERS.RIGHT ? viewport.width : 0, top: viewport.height },
+        balloon,
+        viewport,
+        margin,
+    ),
+    side: corner,
+    arrow: null,
+});
 
 // ステージをふさがないために、吹き出しがスクリプトの左の端にかかってよい幅（px）。横に長いスクリプトがあると、
 // スクリプトの左は吹き出しの幅（352px）に少し足りない（1300×800 の「文字をえらぼう」のひらがなで 35px）

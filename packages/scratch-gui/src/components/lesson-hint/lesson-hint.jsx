@@ -1,5 +1,7 @@
 // レッスンモードのヒントの吹き出し。指す場所（lib/lessons/hint-targets.js）のそばに出し、
 // 中に本物のブロック（LessonHintBlocks）を描く。spotlight のときは周りを暗くして指す場所を照らす。
+// 押す場所のグループが決まっているページ（hint-targets.js の hintGroup）は、決まった角に置き、照らすときは押す場所・
+// 見る場所・吹き出しの 3 つを残して暗くする（lesson-hint-dim.jsx・#4975）。
 // Ruby のコースでは、ブロックの絵の右に同じプログラムの Ruby（LessonHintRuby）を並べ、ルビータブの場所
 // （エディタの行・ツールバー）は周りを暗くせずに黄色の輪で指す（hint-targets.js の hintRing）。
 // 最後のページは「うまく動かないときは」と「正解のプログラムを確認する」（最後の手段）。押すと吹き出しの中で
@@ -24,12 +26,15 @@ import {
     HINT_TARGETS,
     clampHintPosition,
     computeHintAsidePlacement,
+    computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
     findHintClearance,
     findHintFocusRect,
+    findHintLookRects,
     findHintTargetRect,
     focusSides,
+    hintGroup,
     hintRing,
     hintViewport,
     preferredSides,
@@ -40,6 +45,7 @@ import BalloonButton from '../balloon/balloon-button.jsx';
 import BalloonHeader from '../balloon/balloon-header.jsx';
 import Balloon, { BALLOON_VARIANTS } from '../balloon/balloon.jsx';
 import LessonHintBlocks from './lesson-hint-blocks.jsx';
+import LessonHintDim from './lesson-hint-dim.jsx';
 import LessonHintRuby from './lesson-hint-ruby.jsx';
 import styles from './lesson-hint.css';
 
@@ -146,13 +152,15 @@ const sameRect = (a, b) =>
  * @param {?object} focus - 場所の中の指す 1 つのもの（見つからなければ target を指す）。
  * @param {boolean} noPalette - パレットを使わないページか（ステージをふさがないよう、パレットの上に出してよい）。
  * @param {boolean} aside - ステージの側に出すか（入らなければ、ふつうの置き方にする）。
+ * @param {boolean} reading - 図を読むページか（グループの置き場所を使わない）。
  * @param {?object} vm - VM（ステージのスプライトの位置を求める）。
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
- * @returns {{targetRect: ?object, placement: ?object, remeasure: Function}} 測った結果。
+ * @returns {{targetRect: ?object, lookRects: ?Array<object>, placement: ?object, remeasure: Function}} 測った結果。
+ *   `lookRects` は押した結果を見る場所（グループの無い場所は null）。
  */
-const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps) => {
-    const [state, setState] = useState({ targetRect: null, placement: null });
+const useHintPlacement = (target, focus, noPalette, aside, reading, vm, balloonRef, deps) => {
+    const [state, setState] = useState({ targetRect: null, lookRects: null, placement: null });
     const measure = useCallback(() => {
         const el = balloonRef.current;
         if (!el || typeof document === 'undefined') return;
@@ -171,15 +179,23 @@ const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps)
         };
         const viewport = viewportSize();
         const avoid = findHintAvoidRects(document, target, focusRect ? focus : null);
-        const asidePlacement = aside
-            ? computeHintAsidePlacement({
-                  codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
-                  balloon,
-                  viewport,
-                  avoid,
-              })
+        // 置き場所をグループで決めてあれば、いつもそこに置く（ステージの側へ出す頼みより先。見るステージを隠さない）
+        const group = reading ? null : hintGroup(target, document);
+        const lookRects = group ? findHintLookRects(group, document) : null;
+        const cornerPlacement = group
+            ? computeHintCornerPlacement({ corner: group.corner, balloon, viewport })
             : null;
+        const asidePlacement =
+            aside && !group
+                ? computeHintAsidePlacement({
+                      codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
+                      balloon,
+                      viewport,
+                      avoid,
+                  })
+                : null;
         const placement =
+            cornerPlacement ||
             asidePlacement ||
             computeHintPlacement({
                 target: targetRect,
@@ -191,15 +207,16 @@ const useHintPlacement = (target, focus, noPalette, aside, vm, balloonRef, deps)
             });
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
+            JSON.stringify(prev.lookRects) === JSON.stringify(lookRects) &&
             prev.placement &&
             prev.placement.left === placement.left &&
             prev.placement.top === placement.top &&
             prev.placement.side === placement.side &&
             JSON.stringify(prev.placement.arrow) === JSON.stringify(placement.arrow)
                 ? prev
-                : { targetRect, placement },
+                : { targetRect, lookRects, placement },
         );
-    }, [target, focus, noPalette, aside, vm, balloonRef]);
+    }, [target, focus, noPalette, aside, reading, vm, balloonRef]);
 
     useLayoutEffect(measure, [measure, ...deps]);
     useEffect(() => {
@@ -341,6 +358,7 @@ const LessonHint = ({
     noPalette = false,
     note = null,
     onPrev,
+    reading = false,
     ruby = null,
     scratchBlocks,
     spotlight = false,
@@ -357,14 +375,16 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, placement } = useHintPlacement(target, focus, noPalette, aside, vm, balloonRef, [
-        index,
-        blocksXml,
-        renderedTick,
-        hasDiagram,
-        wrongPlaceTip,
-        ruby,
-    ]);
+    const { targetRect, lookRects, placement } = useHintPlacement(
+        target,
+        focus,
+        noPalette,
+        aside,
+        reading,
+        vm,
+        balloonRef,
+        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby],
+    );
     const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
         index,
         blocksXml,
@@ -469,7 +489,10 @@ const LessonHint = ({
                     }}
                 />
             ) : null}
-            {spotlight && targetRect && !ring ? (
+            {spotlight && lookRects ? (
+                <LessonHintDim look={lookRects} padding={SPOTLIGHT_PADDING} press={targetRect} />
+            ) : null}
+            {spotlight && targetRect && !ring && !lookRects ? (
                 <div
                     className={styles.spotlight}
                     data-testid="lesson-hint-spotlight"
@@ -689,6 +712,9 @@ LessonHint.propTypes = {
     onInsertCode: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onPrev: PropTypes.func.isRequired,
+    // 図を読むページか。パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではないので、
+    // グループの置き場所（左下 = パレットの上）を使わない（#4975）
+    reading: PropTypes.bool,
     // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース。「ことばを予想する AI」の「Ruby で読む」のページは、
     // そのページの `blocks`）
     ruby: PropTypes.string,

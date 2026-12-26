@@ -26,6 +26,7 @@ import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use
 import {
     LANGUAGES,
     RUBY_STEP_KIND,
+    UNDERSTAND_STEP_KIND,
     challengeCodeCandidates,
     isAnswerHidden,
     localizeCode,
@@ -36,6 +37,7 @@ import { hintStepTitle, isSeatedStudent } from '../lib/lessons/hint-text';
 import { findSpriteByName, insertSpriteCodes, resolveCodeSprite } from '../lib/lessons/insert-sprite-code';
 import { LESSON_EVENTS, sendLessonEvent } from '../lib/lessons/lesson-analytics';
 import { roleStepNote } from '../lib/lessons/lesson-role';
+import { isReadDiagram } from '../lib/lessons/read-diagram';
 import { useHintAutoAdvance } from '../lib/lessons/use-hint-auto-advance';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { colorModeMap } from '../lib/settings/color-mode';
@@ -258,6 +260,8 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
+            // 図を読むページ（「図を理解しよう」の 1 ページ目と、読んで作るチャレンジの全部のページ）
+            reading={isReadDiagram(current.challenge) || Boolean(step && step.kind === UNDERSTAND_STEP_KIND)}
             ruby={
                 step
                     ? localizeCode(step.ruby, intl.locale) || (step.kind === RUBY_STEP_KIND ? blocks : null) || null

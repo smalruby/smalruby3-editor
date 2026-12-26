@@ -285,6 +285,33 @@
     pointer-events: none;
 }
 
+/*
+    押す場所・見る場所・吹き出しの 3 つを残して暗くする（lesson-hint-dim.jsx）と、押す場所の黄色の輪。
+    pointer-events: none なので、暗い所の下もそのまま操作できる。
+*/
+.dim {
+    position: fixed;
+    z-index: $z-index-tooltip-overlay;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.dim-fill {
+    fill: $color-hint-dim;
+}
+
+.press-ring {
+    position: fixed;
+    z-index: $z-index-tooltip-overlay;
+    box-sizing: border-box;
+    border: $size-hint-press-ring solid $color-hint-press;
+    border-radius: $radius-hint-press;
+    pointer-events: none;
+}
+
 /* SP 横（667px）でパレット（右端 ≈ 373px）の右に収まる幅にする */
 @media (max-width: 768px) {
     .balloon {
