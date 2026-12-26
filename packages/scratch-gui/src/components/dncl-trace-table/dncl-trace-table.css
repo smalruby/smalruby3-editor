@@ -5,7 +5,9 @@
 .trace {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    /* The height left in the panel (.tracePanel of ruby-tab.css) by the band of the step. */
+    flex: 1;
+    min-height: 0;
     box-sizing: border-box;
     background-color: $color-surface;
     color: $text-primary;
@@ -262,6 +264,7 @@
    (docs/design-system/code-tab.md の「1 行進める」). */
 .stepBar {
     display: flex;
+    flex-shrink: 0;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;

@@ -633,6 +633,7 @@ test/__mocks__/*
 test/helpers/*
 !test/helpers/expect-to-equal-blocks.js
 !test/helpers/ignorable-severe-logs.js
+!test/helpers/japanese-tab-helper.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
 !test/helpers/menu-xpaths.js
@@ -655,6 +656,7 @@ test/integration/*
 !test/integration/dncl-empty-target.test.js
 !test/integration/dncl-window-resize.test.js
 !test/integration/dncl-trace-beside-editor.test.js
+!test/integration/dncl-step-bar-fits.test.js
 !test/integration/dncl-problem-form.test.js
 !test/integration/dncl-settings-pattern.test.js
 !test/integration/dncl-typing-indent.test.js

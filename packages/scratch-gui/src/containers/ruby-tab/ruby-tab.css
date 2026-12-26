@@ -200,7 +200,11 @@ $trace-height: 38%;
     font-size: 16px !important;
 }
 
+/* A column: while the program stepped one line at a time waits, the band of the step takes its height
+   from the trace under it (.trace of dncl-trace-table.css), and the last row stays in the window. */
 .tracePanel {
+    display: flex;
+    flex-direction: column;
     position: absolute;
     left: 0;
     right: 0;
