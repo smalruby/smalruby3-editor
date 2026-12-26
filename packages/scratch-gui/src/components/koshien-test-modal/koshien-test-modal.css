@@ -27,6 +27,30 @@
     font-size: 0.75rem;
 }
 
+/* 狭い画面では、見出しを左右のボタン（「もどる」「さいよみこみ」）のあいだで折り返す。共有のモーダルの見出しは
+   折り返さず、ボタンの下へのびるため。見出しは中央に置くので、広い方のボタンの幅を左右の両方で空ける。
+   日本語は語の途中で切らず、翻訳に入れた折り返しの目印（U+200B）で折り返す。
+   右のボタンは、言葉を残して絵をしまう（言葉だけで何が起きるか分かるように） */
+@media (max-width: 743px) {
+    .title {
+        max-width: calc(100vw - 12rem);
+        font-size: 0.875rem;
+        line-height: 1.15;
+        text-align: center;
+        text-wrap: balance;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+    }
+
+    .reload-button {
+        padding-inline: 0.5rem;
+    }
+
+    .reload-button img {
+        display: none;
+    }
+}
+
 .too-long-banner {
     display: flex;
     align-items: center;

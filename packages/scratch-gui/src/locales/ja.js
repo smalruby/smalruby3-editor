@@ -44,6 +44,8 @@ export default {
     'gui.rubyTab.dnclIndexConfirm.confirm': '書きかえる',
     'gui.modal.reload': '再読み込み',
     'gui.modal.stop': '中止',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200B指定範囲を\u200B変更',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchから読み込む',
@@ -261,11 +263,39 @@ export default {
     'gui.japaneseTabLock.locked': '今は日本語タブは使えません',
     'gui.japaneseTabLock.switchAnyway': 'それでも使う',
     'gui.textbookLayout.joinClassroom': 'クラスに参加...',
-    'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだは戻せません。',
-    'gui.textbookLayout.resetDisplay': '表示を最初に戻す',
+    'gui.textbookLayout.resetSettings': '設定のリセット',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックに中身があるあいだはリセットできません。',
+    'gui.textbookLayout.resetDisplay': '表示の設定をリセット...',
+    'gui.textbookLayout.resetConfirmTitle': '表示の設定をリセット',
     'gui.textbookLayout.resetConfirm':
         '作品はそのまま残ります。言語・色・ルビーのバージョン・ステージの大きさ・便利な機能が最初に戻ります。',
     'gui.textbookLayout.resetConfirmOk': '最初に戻す',
+    'gui.textbookLayout.resetAll': 'すべての設定と記録をリセット...',
+    // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    'gui.resetAll.title': 'すべての設定と記録を\u200Bリセットしますか？',
+    'gui.resetAll.keepsProjects': '保存した作品は消えません。',
+    'gui.resetAll.removes': 'この端末に残っている、次のものが消えます。元には戻せません。',
+    'gui.resetAll.display': '表示の設定（言語・色・ルビーのバージョン・ステージの大きさ・便利な機能など）',
+    'gui.resetAll.lessons': 'レッスンの進み（できたチャレンジ{count}こ）',
+    'gui.resetAll.joined': 'クラスへの参加（{name}・出席番号{seatNumber}）',
+    'gui.resetAll.joinedName': 'クラスへの参加（{name}）',
+    'gui.resetAll.joinedSeat': 'クラスへの参加（出席番号{seatNumber}）',
+    'gui.resetAll.joinedOnly': 'クラスへの参加',
+    'gui.resetAll.leaves': 'クラスから出ます。提出した作品は残ります。',
+    'gui.resetAll.teacherLogin': '先生のログイン',
+    'gui.resetAll.teacherLoginAndGrade': '先生のログインと、総合の評価の設定',
+    'gui.resetAll.overallGrade': '先生が決めた総合の評価の設定',
+    'gui.resetAll.others': 'そのほかの記録（自動置換や練習相手の設定、案内を見た記録など）',
+    'gui.resetAll.keptTitle': '残るもの',
+    'gui.resetAll.kept': 'パソコンやGoogleドライブに保存した作品',
+    'gui.resetAll.unsaved':
+        '開いている作品に、保存していない変更があります。保存するとリセットできます。要らない作品なら、先に新しい作品を作ってください。',
+    'gui.resetAll.save': 'コンピューターに保存する',
+    'gui.resetAll.teacherWork':
+        'クラス管理に、返却していないコメントなどの途中の作業があります。先に終わらせるか、ログアウトしてください。',
+    'gui.resetAll.cancel': 'キャンセル',
+    'gui.resetAll.confirm': 'リセットする',
+    'gui.resetAll.busy': 'リセットしています...',
     'gui.menuBar.classroomSubmit': '提出する',
     'gui.menuBar.classroomSubmitted': '提出済み ✓',
     'gui.menuBar.classroomReturned': '返却済み ✓',
@@ -344,6 +374,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': '参加コード（先生が見せている 6 文字）',
     'gui.classroom.studentJoin.teacherQuestion':
         'あなたは先生ですか？ クラスを作ると、生徒に配る参加コードが出ます。',
+    'gui.classroom.error.joinCodeLength':
+        '参加コードは 6 文字です。先生が出しているコードと見くらべて、もう一度入れてください。',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'この参加コードには、使えない文字が入っています。先生が出しているコードと 1 文字ずつ見くらべて、もう一度入れてください。',
     'gui.classroom.error.invalidJoinCode':
         'この参加コードの課題は見つかりませんでした。先生が出しているコードと 1 文字ずつ見くらべて、もう一度入れてください。',
     'gui.classroom.error.classroomInactive': 'この課題は終わっています。',
@@ -1523,13 +1557,14 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルを設定しました。',
     'gui.alerts.thumbnailError': 'サムネイルを設定できませんでした。あとでもう一度お試しください。',
 
-    'gui.koshienTestModal.title': 'スモウルビー甲子園のAIを試す',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200B甲子園の\u200BAIを試す',
     'gui.koshienTestModal.tooLong':
         'このAIは大きすぎて、URLでビューアに渡せません。Ruby（.rb）ファイルとして保存し、ビューアから読み込んで試してください。',
     'gui.koshienTestModal.downloadAi': 'AIをファイルに保存',
     'gui.koshienSettingsModal.title': '甲子園の練習設定',
     'gui.koshienSettingsModal.map': '練習マップ',
-    'gui.koshienSettingsModal.side': '自分のプレイヤー',
+    'gui.koshienSettingsModal.side': '自分のプレイヤー（スタート位置）',
     'gui.koshienSettingsModal.rival': '相手のAI',
     'gui.koshienSettingsModal.rivalGoal': 'ゴール優先',
     'gui.koshienSettingsModal.rivalItem': 'アイテム優先',
@@ -1553,6 +1588,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
+    'gui.koshienMockPanel.statusHalted': 'エラーで停止',
     'gui.koshienMockPanel.tipCoordinate': '座標',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -2245,7 +2281,9 @@ export default {
     'gui.smalruby3.blockDisplayModal.operator_mod': '(　) を (　) で割った余り',
     'gui.smalruby3.blockDisplayModal.operator_round': '(　) を四捨五入',
     'gui.smalruby3.blockDisplayModal.operator_mathop': '(　) の [絶対値▼]',
-    'gui.extensionLibrary.showAllExtensions': 'すべての拡張機能を表示',
+    // 折り返しの目印（\u200B）は extension-library.css の .title と .show-all-extensions-text が使う。見出しは上流の訳に足したもの
+    'gui.extensionLibrary.chooseAnExtension': '拡張機能を\u200B選ぶ',
+    'gui.extensionLibrary.showAllExtensions': 'すべての\u200B拡張機能を表示',
 
     // MicroBit More - Tilt gesture labels (override to match microbit extension)
     'mbitMore.gesturesMenu.tiltUp': '上に傾いた',
@@ -3134,7 +3172,6 @@ export default {
     'gui.rubyToolbar.commandList': '命令一覧',
     'gui.rubyToolbar.commandListTitle': 'エディタの左に命令の一覧を出す',
     'gui.commandList.title': '命令一覧',
-    'gui.commandList.close': '命令一覧を閉じる',
     'gui.commandList.search': '命令を探す（例: くりかえす、表示）',
     'gui.commandList.empty': '合う命令がありません。ほかのことばで探してください。',
     'gui.commandList.statement': '文',

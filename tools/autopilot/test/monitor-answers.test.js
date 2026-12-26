@@ -11,7 +11,7 @@ const path = require('path');
 const {
     monitorQuestionsMarker, monitorAnswerMarker, planMonitorQuestionsComment, renderMonitorQuestionsComment,
     normalizeMonitorAnswerBody, planMonitorAnswer, planMonitorAnswerComments, renderMonitorAnswersForPrompt,
-    monitorQuestionsView, pruneMonitorReleases, selectClosedAnswerIssues, withMonitorReleases, hitlLabelAction, labelActions,
+    monitorQuestionsView, pruneMonitorReleases, selectClosedAnswerIssues, selectUnlistedAnswerIssues, withMonitorReleases, hitlLabelAction, labelActions,
     phasePromptCommand, phaseForItem, HITL_LABEL,
 } = require('../src/phases');
 const {
@@ -172,6 +172,20 @@ test('selectClosedAnswerIssues: 終端 Status の Issue だけを選び、開い
     assert.deepEqual(selectClosedAnswerIssues(['7', '9'], items), [7]);
     assert.deepEqual(selectClosedAnswerIssues([], items), []);
     assert.deepEqual(selectClosedAnswerIssues([7], null), []);
+});
+
+test('selectClosedAnswerIssues: Project に無い Issue は、GitHub で閉じているものだけを選ぶ（#3795）', () => {
+    const items = [{ issue: 7, status: 'Close' }, { issue: 9, status: 'Blocked' }];
+    // 9 は Project にあるので、閉じていても Status を見る（tick の closed 整合が Close にそろえてから消す）
+    assert.deepEqual(selectClosedAnswerIssues([7, 9, 11, '12'], items, new Set([9, 11])), [7, 11]);
+    assert.deepEqual(selectClosedAnswerIssues([11], null, [11]), [11]);
+});
+
+test('selectUnlistedAnswerIssues: 置き場にあって Project に無い Issue だけを選ぶ（#3795）', () => {
+    const items = [{ issue: 7, status: 'Close' }, null, { issue: 9, status: 'Blocked' }];
+    assert.deepEqual(selectUnlistedAnswerIssues([7, 9, 11, '12'], items), [11, 12]);
+    assert.deepEqual(selectUnlistedAnswerIssues([], items), []);
+    assert.deepEqual(selectUnlistedAnswerIssues(undefined, null), []);
 });
 
 test('store: prune で閉じた Issue の答え・質問を消し、ファイルにも残さない（#3786）', () => {

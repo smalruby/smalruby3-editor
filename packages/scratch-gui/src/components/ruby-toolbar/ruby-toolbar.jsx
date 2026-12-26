@@ -1,4 +1,5 @@
 import VM from '@smalruby/scratch-vm';
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useIntl } from 'react-intl';
@@ -18,7 +19,7 @@ import iconUndo from './icon--undo.svg';
 import messages from './messages.js';
 import styles from './ruby-toolbar.css';
 import TargetSelector from './target-selector.jsx';
-import { nextFitLevel } from './toolbar-fit.js';
+import { maxFitLevel, nextFitLevel } from './toolbar-fit.js';
 
 const RubyToolbar = (props) => {
     const intl = useIntl();
@@ -35,15 +36,22 @@ const RubyToolbar = (props) => {
     //      (docs/dncl/README.md の「設定（冒頭の説明文）」).
     //    - Issue #4326: the sprite selector of the Ruby tab (a 768px iPad held upright). The sprites are still
     //      chosen from the sprite pane beside the stage.
-    // 2. Issue #4345: the switch of the line numbers and the rules of the Japanese tab (a 768px iPad held
-    //    upright). It is a switch item of the ⋯ menu then.
+    // 2. A switch, on a 768px iPad held upright. It is a switch item of the ⋯ menu then.
+    //    - Issue #4345: the line numbers and the rules of the Japanese tab.
+    //    - Issue #4881: 自動置換 of the Ruby tab, during a lesson. The switch of the list of the commands, which
+    //      the lesson adds, stays because the hints point at it.
+    // 3. Nothing leaves: the spaces between the parts get narrow (the longer words of ja-Hira on an iPad held
+    //    upright). The letters and the buttons keep their size.
+    // 4. Issue #4888: 自動置換 of the Japanese tab too (ja-Hira on a 744px iPad mini held upright).
     const [fitLevel, setFitLevel] = useState(0);
     const fitLevelRef = useRef(0);
+    const renderedFitLevelRef = useRef(0);
     const fullWidthsRef = useRef([]);
     const { dnclMode, problemSettingsPatternId, onProblemSettingsPlaceChange } = props;
-    const maxFitLevel = dnclMode ? 2 : 1;
     const middleOutOfToolbar = fitLevel >= 1;
     const rulesOutOfToolbar = !!dnclMode && fitLevel >= 2;
+    const autoCorrectOutOfToolbar = fitLevel >= (dnclMode ? 4 : 2);
+    const narrowSpaces = fitLevel >= 3;
     // Parts that change the width of the toolbar of the Ruby tab
     const hasCommandList = !!props.onToggleCommandList;
 
@@ -56,16 +64,19 @@ const RubyToolbar = (props) => {
     const measureMiddle = useCallback(() => {
         const toolbar = toolbarRef.current;
         if (!toolbar) return;
+        // The parts have not moved yet (a lesson has just started): the toolbar is measured after they have.
+        // Measuring now would remember a wrong width and stop before the toolbar fits
+        if (renderedFitLevelRef.current !== fitLevelRef.current) return;
         const next = nextFitLevel({
             level: fitLevelRef.current,
-            max: maxFitLevel,
+            max: maxFitLevel(!!dnclMode),
             scrollWidth: toolbar.scrollWidth,
             clientWidth: toolbar.clientWidth,
             fullWidths: fullWidthsRef.current,
         });
         fullWidthsRef.current = next.fullWidths;
         placeParts(next.level);
-    }, [placeParts, maxFitLevel]);
+    }, [dnclMode, placeParts]);
 
     // Measure again with every part in the toolbar when they or the locale change: their widths change.
     useLayoutEffect(() => {
@@ -78,6 +89,7 @@ const RubyToolbar = (props) => {
     // locale). The toolbar is contained, so a wider content does not resize it and the ResizeObserver does not
     // see it.
     useLayoutEffect(() => {
+        renderedFitLevelRef.current = fitLevel;
         measureMiddle();
     }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
 
@@ -124,6 +136,28 @@ const RubyToolbar = (props) => {
             document.removeEventListener('mousedown', handleClickOutside);
         };
     }, [showMoreMenu]);
+
+    // Issue #4522: the keyboard closes the menu too. Escape (on ⋯ or an item) closes it and puts the focus
+    // back on ⋯; the focus moving out of ⋯ and the menu (Tab past the last item) closes it. A focus that
+    // goes nowhere (another window) keeps it open, as a mouse user left it
+    const handleMoreMenuKeyDown = useCallback(
+        (e) => {
+            if (e.key !== 'Escape' || !showMoreMenu) return;
+            e.preventDefault();
+            // Issue #4872: one Escape closes one thing. The pinned full text of the lesson task bar listens on
+            // the document, so it would close together with the menu.
+            e.stopPropagation();
+            setShowMoreMenu(false);
+            if (moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
+        },
+        [showMoreMenu],
+    );
+
+    const handleMoreMenuBlur = useCallback((e) => {
+        const next = e.relatedTarget;
+        if (!next || !moreMenuRef.current || moreMenuRef.current.contains(next)) return;
+        setShowMoreMenu(false);
+    }, []);
 
     const handleSearch = useCallback(() => {
         if (props.onDismissBubble) props.onDismissBubble();
@@ -246,6 +280,11 @@ const RubyToolbar = (props) => {
         if (props.onToggleAutoCorrect) props.onToggleAutoCorrect();
     }, [props]);
 
+    const handleToggleAutoCorrectFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        handleToggleAutoCorrect();
+    }, [handleToggleAutoCorrect]);
+
     const handleToggleMoreMenu = useCallback(() => {
         setShowMoreMenu((prev) => !prev);
     }, []);
@@ -344,6 +383,27 @@ const RubyToolbar = (props) => {
           : messages.executeLine;
     // === Smalruby: End of DNCL execute button label ===
 
+    const autoCorrectTitle = intl.formatMessage(
+        props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff,
+    );
+
+    // Issue #4881, #4888: 自動置換, when it is out of the toolbar. The same track as the switch, so that ON / OFF
+    // can be seen
+    const autoCorrectSwitchItem = (
+        <div
+            className={`${styles.moreMenuItem} ${styles.moreMenuSwitchItem}`}
+            data-testid="ruby-toolbar-menu-auto-correct"
+            aria-checked={!!props.autoCorrectEnabled}
+            {...menuItemKeyProps(pressMenuItemByKey(handleToggleAutoCorrectFromMenu))}
+            role="switch"
+            onClick={handleToggleAutoCorrectFromMenu}
+            title={autoCorrectTitle}
+        >
+            <SwitchTrack />
+            {intl.formatMessage(messages.autoCorrectSwitch)}
+        </div>
+    );
+
     const autoCorrectSettingsItem = (
         <div
             className={styles.moreMenuItem}
@@ -358,7 +418,11 @@ const RubyToolbar = (props) => {
 
     return (
         // The data-testid is where the hint of a lesson points at (lib/lessons/hint-targets.js RUBY_TOOLBAR)
-        <div className={styles.toolbar} data-testid="ruby-toolbar" ref={toolbarRef}>
+        <div
+            className={classNames(styles.toolbar, { [styles.modNarrowSpaces]: narrowSpaces })}
+            data-testid="ruby-toolbar"
+            ref={toolbarRef}
+        >
             {/* Run Part */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button
@@ -443,17 +507,17 @@ const RubyToolbar = (props) => {
 
             {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
                 can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
-            <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
-                <ToggleSwitch
-                    checked={props.autoCorrectEnabled}
-                    data-testid="ruby-toolbar-auto-correct"
-                    label={intl.formatMessage(messages.autoCorrectSwitch)}
-                    onClick={handleToggleAutoCorrect}
-                    title={intl.formatMessage(
-                        props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff,
-                    )}
-                />
-            </div>
+            {!autoCorrectOutOfToolbar && (
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+                    <ToggleSwitch
+                        checked={props.autoCorrectEnabled}
+                        data-testid="ruby-toolbar-auto-correct"
+                        label={intl.formatMessage(messages.autoCorrectSwitch)}
+                        onClick={handleToggleAutoCorrect}
+                        title={autoCorrectTitle}
+                    />
+                </div>
+            )}
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
@@ -532,7 +596,12 @@ const RubyToolbar = (props) => {
 
             {/* More Menu Part */}
             <div className={styles.toolbarPart}>
-                <div className={styles.moreMenuWrapper} ref={moreMenuRef}>
+                <div
+                    className={styles.moreMenuWrapper}
+                    ref={moreMenuRef}
+                    onKeyDown={handleMoreMenuKeyDown}
+                    onBlur={handleMoreMenuBlur}
+                >
                     <button
                         className={styles.iconButton}
                         data-testid="ruby-toolbar-more-menu"
@@ -545,6 +614,12 @@ const RubyToolbar = (props) => {
                     </button>
                     {showMoreMenu && !props.dnclMode && (
                         <div className={styles.moreMenu} role="menu">
+                            {autoCorrectOutOfToolbar && (
+                                <>
+                                    {autoCorrectSwitchItem}
+                                    <div className={styles.moreMenuSeparator} role="separator" />
+                                </>
+                            )}
                             <div
                                 className={styles.moreMenuItem}
                                 data-testid="ruby-toolbar-menu-download"
@@ -606,6 +681,7 @@ const RubyToolbar = (props) => {
                                     {intl.formatMessage(messages.rulesSwitch)}
                                 </div>
                             )}
+                            {autoCorrectOutOfToolbar && autoCorrectSwitchItem}
                             {(rulesOutOfToolbar || (middleOutOfToolbar && props.onOpenProblemSettings)) && (
                                 <div className={styles.moreMenuSeparator} role="separator" />
                             )}

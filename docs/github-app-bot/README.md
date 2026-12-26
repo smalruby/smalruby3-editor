@@ -61,11 +61,14 @@ Repository permissions:
 | Contents | Read and write | コミット push・ブランチ作成 |
 | Pull requests | Read and write | PR 作成・マージ・コメント |
 | Issues | Read and write | Issue コメント・作成 |
-| Workflows | Read and write | `.github/workflows/*` を変更する push に必要 |
 | Commit statuses | Read-only | `gh pr checks` |
 | Checks | Read-only | `gh pr checks`（check runs） |
-| Actions | Read-only | `gh run` で CI ログ参照（任意） |
+| Actions | Read and write | CI の結果を読む・落ちたジョブを流し直す（`gh run rerun`） |
 | Metadata | Read-only | 必須（自動） |
+
+**Workflows の権限は付けない**。コンテナが乗っ取られたときに、Bot の鍵で CI を書きかえられないようにするため。
+`.github/workflows/` を変えるコミットは、人間が差分を読んで push する（`.claude/rules/github-app-bot.md` の「workflow のファイルを変える PR」）。
+いま付いている権限は `gh api /apps/smalruby3-editor-bot -q .permissions` で確かめられる。
 
 Organization permissions（GitHub Projects v2 を操作する場合のみ）:
 

@@ -17,6 +17,7 @@
 //   block after it (Issue #2556), but the closing line shows the end plainly.
 //
 // The comments are written with the comment mark of the settings (`//` or `#`).
+import { NIL_WORD } from './ja-ast.js';
 import { each, run } from './run.js';
 import { settingsOf, writeComment } from './settings.js';
 import { tableNamesOf } from './tables.js';
@@ -87,6 +88,8 @@ const expression = function* (e, isTable) {
             return e.raw;
         case 'Boolean':
             return e.value ? '真' : '偽';
+        case 'Nil':
+            return NIL_WORD;
         case 'Name':
             return e.name;
         case 'RubyCode':
