@@ -67,6 +67,7 @@ describe('smalruby-z-index.css', () => {
             'menu-bar-balloon',
             'modal-overlay',
             'modal',
+            'truncated-text',
             'alerts',
             'toast',
         ]);
@@ -84,6 +85,7 @@ describe('smalruby-z-index.css', () => {
             'mobile-drawer',
             'mobile-react-modal-overlay',
             'mobile-modal-overlay',
+            'mobile-truncated-text',
             'mobile-alerts',
             'google-picker-backdrop',
             'google-picker',

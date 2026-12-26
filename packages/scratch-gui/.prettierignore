@@ -219,6 +219,8 @@ src/components/*
 !src/components/ruby-toolbar/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
+!src/components/truncated-text/
+!src/components/truncated-text/**
 !src/components/update-notification/
 !src/components/update-notification/**
 !src/components/url-loader-modal/
@@ -646,6 +648,7 @@ test/helpers/*
 !test/helpers/ignorable-severe-logs.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
+!test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
@@ -882,6 +885,7 @@ test/unit/components/*
 !test/unit/components/welcome-modal.test.jsx
 !test/unit/components/project-title-input.test.jsx
 !test/unit/components/toggle-switch.test.jsx
+!test/unit/components/truncated-text.test.jsx
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
