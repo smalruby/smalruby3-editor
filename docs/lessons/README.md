@@ -2764,6 +2764,10 @@ partner: {
   - 表に無い場所（コスチュームタブ・音タブ・コードタブ・ルビータブ・課題バー・役のボタン・どこでしょうのクイズ）も、下の「指す場所」の
     決まりで、そのそばに置く。
     決まった形の表は [`docs/design-system/components/lesson-hint.md`](../design-system/components/lesson-hint.md)。
+
+    ![ルビーのエディタを指すページ（吹き出しは右下・1300×600）](screenshots/1113-hint-ruby-editor-group-1300x600.png)
+
+    ![スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600）](screenshots/1114-hint-sprite-palette-group-1300x600.png)
 - **指す場所**: `target` の場所を DOM から探し（`lib/lessons/hint-targets.js` の `findHintTargetRect`。
   Smalruby の部品は data-testid（SP のサイドレール `mobile-side-rail-*`・拡張機能のボタン `extension-button`）、
   upstream の部品は data-testid を持たないので CSS Modules のクラス名の接頭辞 `<css ファイル名>_<クラス名>_`
@@ -3491,6 +3495,8 @@ partner: {
 
 | ファイル | 説明 |
 |---------|------|
+| `screenshots/1113-hint-ruby-editor-group-1300x600.png` | ルビーのエディタを指すページ（吹き出しは画面の右下・指す行に黄色の輪・1300×600） |
+| `screenshots/1114-hint-sprite-palette-group-1300x600.png` | スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600） |
 | `screenshots/0509-challenge9-hint-1300x600.png` | チャレンジ 9「なかまに合図しよう」のヒント 1（スプライトリストを照らす） |
 | `screenshots/0510-challenge10-hint-1300x600.png` | チャレンジ 10「しゃべらせよう」のヒント 1（拡張機能のボタンを照らす） |
 | `screenshots/0511-challenge11-hint-1300x600.png` | チャレンジ 11「メッセージをためよう」のヒント 1（「リストを作る」） |
