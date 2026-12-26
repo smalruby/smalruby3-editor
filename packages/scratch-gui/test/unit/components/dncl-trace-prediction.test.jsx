@@ -230,6 +230,14 @@ describe('DnclTracePrediction', () => {
             for (const note of both({ trace: { ...trace, running: true } })) expect(note).toContain('running');
         });
 
+        test('after a run whose blocks have no line that changed and showed nothing: with a prediction, nothing to compare', () => {
+            const [withPrediction, without] = both({
+                trace: { table: EMPTY, stale: false, running: false, withoutLines: true },
+            });
+            expect(withPrediction).toContain('no value to compare');
+            expect(without).toContain('could not be shown');
+        });
+
         test('after a run cut midway: run it again, not the result, and nothing to compare', () => {
             for (const table of [TABLE, EMPTY]) {
                 for (const note of both({ trace: { table, stale: false, running: false, interrupted: true } })) {
