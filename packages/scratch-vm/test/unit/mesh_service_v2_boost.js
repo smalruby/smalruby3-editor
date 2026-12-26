@@ -562,6 +562,61 @@ test(
     }),
 );
 
+// Several requests are on their way when a node leaves: their answers are about the previous group.
+[true, false].forEach((useWebSocket) => {
+    const mode = useWebSocket ? 'WebSocket' : 'polling';
+
+    test(`${mode}: late failures disconnect once, and not from the next group`, async (t) => {
+        const notFound = Object.assign(new Error('GraphQL error: Group not found'), { wait: 1000 });
+        let fail = false;
+        await inWorld({ useWebSocket, latency: () => (fail ? notFound : 100) }, async (st, world) => {
+            const a = world.join('a');
+            const reasons = [];
+            a.setDisconnectCallback((reason) => reasons.push(reason));
+            const failTwo = async () => {
+                fail = true;
+                const before = world.requests.length;
+                a.fireEvent('move', `${before}`);
+                await world.clock.advance(210);
+                setVar(a, before);
+                await world.clock.advance(10);
+                fail = false;
+                const kinds = world.requests.slice(before).map(({ kind }) => kind);
+                st.ok(kinds.includes('data') && kinds.some((kind) => kind === 'events' || kind === 'record'));
+            };
+            await boost(world, a);
+            await failTwo();
+            a.cleanupAndDisconnect('left');
+            world.enter(a);
+            await world.clock.advance(3000);
+            st.same(reasons, ['left'], 'it stays in the next group');
+            st.equal(a.groupId, 'group1');
+
+            await boost(world, a);
+            await failTwo();
+            await world.clock.advance(3000);
+            st.same(reasons, ['left', 'expired'], 'one disconnection for the failures of one group');
+        })(t);
+    });
+});
+
+test(
+    'an answer of the previous group does not hide a variable from the new one',
+    inWorld({ latency: () => 400 }, async (t, world) => {
+        const a = world.join('a');
+        await boost(world, a);
+        setVar(a, '7', 'score');
+        await world.clock.advance(210);
+        a.cleanup();
+        await world.clock.advance(2000);
+        world.rows = {};
+        world.enter(a);
+        a.sendData([{ key: 'score', value: '7' }], { initial: true });
+        await world.clock.advance(3000);
+        t.equal(world.rows.a && world.rows.a.score.value, '7');
+    }),
+);
+
 // ---- Polling ---------------------------------------------------------------
 
 test(

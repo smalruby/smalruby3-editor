@@ -70,13 +70,14 @@ const EventSenderMixin = {
     async fireEventsBatch(events) {
         if (!this.groupId || !this.client || events.length === 0) return false;
 
+        const connectionSeq = this._connectionSeq;
+        const wasBoosting = this.isBoosting();
         try {
-            if (this.isBoosting()) {
+            if (wasBoosting) {
                 // Several data sends may be on their way: wait for all of them,
                 // so that the variables arrive before the message.
-                const connectionSeq = this._connectionSeq;
                 await this.dataRateLimiter.flush();
-                if (this._connectionSeq !== connectionSeq) return false;
+                if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return false;
                 events = this._fillBoostSignal(events);
             } else {
                 // Wait for last data send to complete
@@ -110,6 +111,7 @@ const EventSenderMixin = {
                         events: events,
                     },
                 });
+                if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return false;
                 // While boosting, pollEvents reads on from its own position: jumping to
                 // our own events would skip the ones of others that came before them.
                 if (
@@ -123,6 +125,7 @@ const EventSenderMixin = {
             }
         } catch (error) {
             log.error(`Mesh V2: Failed to fire batch events: ${error}`);
+            if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return false;
             const reason = this.shouldDisconnectOnError(error);
             if (reason) {
                 this.cleanupAndDisconnect(reason);

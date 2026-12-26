@@ -78,7 +78,7 @@ class World {
     constructor({ useWebSocket = true, latency = () => 180 } = {}) {
         this.clock = installClock();
         this.useWebSocket = useWebSocket;
-        this.latency = latency; // (kind, count) => ms, or Infinity, or an Error to answer
+        this.latency = latency; // (kind, count) => ms, or Infinity, or an Error (after its `wait` ms) to answer
         this.requests = [];
         this.rows = {};
         this.events = [];
@@ -166,7 +166,7 @@ class World {
         const latency = this.latency(kind, count, variables);
         return new Promise((resolve, reject) => {
             if (latency === Infinity) return;
-            const wait = latency instanceof Error ? 50 : latency;
+            const wait = latency instanceof Error ? latency.wait || 50 : latency;
             // The request reaches the server on the way, the answer comes back after that.
             setTimeout(() => {
                 const data = latency instanceof Error ? null : this._handle(kind, variables);

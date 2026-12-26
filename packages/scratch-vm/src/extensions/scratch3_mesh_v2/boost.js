@@ -165,6 +165,18 @@ const BoostMixin = {
         this.runtime.emit(BOOST_CHANGED_EVENT, this.getBoostStatus());
     },
 
+    /**
+     * Several boosted requests may still be on their way when the node leaves.
+     * Their answers must not touch the next group. (Without a boost the answers
+     * are handled as before.)
+     * @param {boolean} wasBoosting - Whether the node was boosting when it sent the request.
+     * @param {number} connectionSeq - `_connectionSeq` when it sent the request.
+     * @returns {boolean} true when the answer has to be ignored.
+     */
+    _isAnswerOfLeftGroup(wasBoosting, connectionSeq) {
+        return wasBoosting && this._connectionSeq !== connectionSeq;
+    },
+
     // ---- 始める・終わる -----------------------------------------------------
 
     _startOwnBoost(kind) {

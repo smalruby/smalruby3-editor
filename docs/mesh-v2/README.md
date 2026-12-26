@@ -255,12 +255,13 @@ end-to-end 動作確認: [`tools/playwright-verify/verify-classroom-mesh-connect
 - 変数: 返事のサーバーの時刻を比べ、先に送った値があとに書かれていたら、最後の値を送り直す。受け取る側は、時刻の古い値を捨てる。
 - メッセージ: 同じ名前の新しいものを受け取ったあとに届いた古いものは流さない。ちがう名前のメッセージどうしは、届いた順に流す。
 - ポーリング: サーバーは秒の単位の時刻と送り主の時計で並べるので、2 秒戻って読み、読んだものを除く。
+- グループを抜けたとき: 返事を待っていた送りが、抜けたあとに何本か返ってくる。前のグループのものなので、成功も失敗も使わない（次のグループを切断しない・「送った」と数えない）。
 
 **画面から使う口**（`vm.runtime.peripheralExtensions.meshV2`）:
 
 | 口 | 中身 |
 |---|---|
-| `setBoostContext({ inAssignment, fullScreen })` | 課題に入っているか・全画面かを知らせる。変わるたびに両方を渡す |
+| `setBoostContext({ inAssignment, fullScreen })` | 課題に入っているか・全画面かを知らせる。変わるたびに両方を渡す。拡張を足した直後はどちらも「いいえ」なので、そのときにも渡す |
 | `getBoostStatus()` | `{ state, remainingMs }` |
 | `resumeBoost()` | 休み中に絵を押したとき。始まれば `true`（課題に入っていない・休み中でないときは `false`） |
 | runtime のイベント `MESH_V2_BOOST_CHANGED` | 状態が変わったとき。引数は `getBoostStatus()` と同じ |
