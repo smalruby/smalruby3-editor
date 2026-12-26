@@ -8270,6 +8270,8 @@ const koshienRubyLesson0 = defineLesson({
             id: KR_READINESS,
             card: KR_EXTENSIONS,
             task: challengeMessage(KR_READINESS, 'task'),
+            // 問いの絵に甲子園のブロックを使う（読み込んでおかないと絵が出ない・#5054）。練習設定は変えない
+            setup: { extensions: ['koshien'] },
             readinessCheck: {
                 questions: [
                     // 3:2 から 2 ターン、右へ 1 マスずつ: 5:2

@@ -301,6 +301,44 @@ describe('readiness check (#2299)', () => {
     });
 });
 
+describe('the pictures of the question blocks (#5054)', () => {
+    // 初めからブロックの定義があるカテゴリ（ブロックの opcode の頭）。ほかは拡張機能の id
+    const CORE = new Set(
+        'argument colour control data event looks math motion operator procedures sensing sound text'.split(' '),
+    );
+    const extensionsIn = (xml) => [
+        ...new Set(
+            [...xml.matchAll(/<(?:block|shadow) [^>]*type="([A-Za-z0-9]+)/g)]
+                .map((m) => m[1])
+                .filter((id) => !CORE.has(id)),
+        ),
+    ];
+    const checks = COURSES.flatMap((course) =>
+        courseLessons(course)
+            .flatMap((lesson) => lesson.challenges)
+            .filter((challenge) => challenge.readinessCheck)
+            .map((challenge) => ({ id: challenge.id, course, challenge })),
+    );
+
+    // 問いのブロックの拡張機能を読み込んでおかないと、ブロックの定義が無くて絵が出ない（LessonHintBlocks）
+    test.each(checks)(
+        '$id loads the extensions of its question blocks at the start',
+        async ({ course, challenge }) => {
+            const { extensions = [], koshien } = setupForChallenge(course, challenge);
+            // `koshien`（練習設定）の setup は甲子園の拡張機能も読み込む（apply-setup.js）
+            const loaded = koshien ? [...extensions, 'koshien'] : extensions;
+            for (const q of challenge.readinessCheck.questions) {
+                const { xml } = await rubyToBlocksXml(null, null, localizeCode(q.blocks, 'ja'), null);
+                const missing = extensionsIn(xml).filter((id) => !loaded.includes(id));
+                expect({ question: q.baseChallengeId, missing }).toEqual({
+                    question: q.baseChallengeId,
+                    missing: [],
+                });
+            }
+        },
+    );
+});
+
 describe('lesson courses', () => {
     test('the first course is the blocks course "きょうからプログラマー"', () => {
         const course = findCourse('kyou-kara-programmer');
