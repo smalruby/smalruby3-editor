@@ -236,9 +236,10 @@ export const createBlockLabeler = ({
         if (block.shadow) {
             const extension = extensionBlock ? extensionBlock(opcode) : null;
             const raw = String(firstFieldValue(block));
-            // 拡張機能の ▼ のメニュー（`<拡張機能>_menu_<名前>`）は、項目の文（いまの言語）で書く
+            // 拡張機能の ▼ のメニュー（`<拡張機能>_menu_<名前>`）は、項目の文（いまの言語）を、組みこみの ▼ と同じく
+            // 「」で囲んで書く。ブロック自身のフィールドの ▼（「ゴール の 座標」）は、組みこみの効果などと同じく囲まない
             const text = extension ? dropdownText((extension.json.args0 || [])[0], raw) : null;
-            return text === null ? menuValue(opcode, raw) : text;
+            return text ? literal(text) : menuValue(opcode, raw);
         }
         return generic(blocks, block);
     };
