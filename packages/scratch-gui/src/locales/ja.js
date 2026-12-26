@@ -733,6 +733,10 @@ export default {
     'gui.classroom.classList.settings': '設定',
     'gui.classroom.classSettings.coTeachersLabel': '共同管理者（クラス単位）',
     'gui.classroom.classSettings.coTeacherPlaceholder': '共同管理者のメール',
+    'gui.classroom.classSettings.coTeacherHint':
+        'Microsoftのアカウントの先生は、アカウントにメールアドレスが登録されていないと、共同管理者として入れません。',
+    'gui.classroom.classList.noEmail':
+        'お使いのMicrosoftのアカウントからメールアドレスを確かめられないため、ほかの先生のクラスに共同管理者として入れません。自分のクラスは使えます。',
     'gui.classroom.classSettings.addCoTeacher': '追加',
     'gui.classroom.classSettings.archive': 'アーカイブ',
     'gui.classroom.classSettings.unarchive': 'もどす',
