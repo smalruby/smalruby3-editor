@@ -323,7 +323,9 @@ daemon の tick が、担当の Kind=Task（終端と Icebox を除く。ほか�
 見直しの worker（`learnings-review`）と学びの PR の worker（`learnings`）は、`current-status` と同じく Issue に結びつかない worker
 （`AUTOPILOT_ISSUE=0`・`PHASE_BY_COMMAND` に入れない）で、モニターのボタンからだけ起こす。段（`reviewing` / `waiting` / `redo` / `pr`）は
 `tmp/autopilot-learnings/.review.json` に持つ。daemon が worker の途中で止まって `reviewing` のまま残っても、モニターのボタンは
-ページがあれば「答えを送った」、無ければ「やり直す」になる（`learningsAction`・`learningsReviewMode`。出口を失わない）。出口は、学びの PR の `Closes`（マージで閉じる）か、人間が閉じること
+ページがあれば「答えを送った」、無ければ「やり直す」になる（`learningsAction`・`learningsReviewMode`。出口を失わない）。
+学びの PR ができたら、daemon が Issue と PR の両方に 🙋 を付けてから **Review**（AI Status は空）に移す（`handOffLearningsPr`・#5055）。
+ここからはふつうの PR の人間のレビュー待ちと同じで、🙋 を外すと address-review が動く（新しい遷移は足していない）。出口は、学びの PR の `Closes`（マージで閉じる）か、人間が閉じること
 （閉じたあとにボタンを押すと、daemon は記録を消し、学びを残す）。
 
 ---

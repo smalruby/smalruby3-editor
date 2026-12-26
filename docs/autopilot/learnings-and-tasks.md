@@ -51,18 +51,27 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
    （題 `docs(autopilot): ためた学び N 件を見直す`・本文に学びの一覧ともとの場面へのリンク・id の印
    `<!-- autopilot-learnings-review ids=… -->`・Kind=Issue・Status=Backlog・🙋・担当は daemon の担当）。
    続けて worker（`prompts/autopilot-learnings-review.md`）が、学び 1 件ごとに**関係する PR の全体像**（元の EPIC・topic → develop の PR・
-   問いと答えに出てくる Issue と PR・そのあとの人間の答え・すでにある決まり）を読み、なぜずれたか・本当の学びの候補・書く先・
+   問いと答えに出てくる Issue と PR・そのあとの人間の答え・すでにある決まり・**書く先のファイルの履歴**（`git log -p`）・関係する学びの ADR）を読み、なぜずれたか・本当の学びの候補・書く先・
    すでにある決まりとの重なりや食い違いを、ページ（artifact・テンプレートは `tools/autopilot/templates/learnings-review/`）にまとめる。
+   前提が誤りで直した・消した決まりは、似た答えがまた来ても同じ形に戻さない（戻す案には、前の理由がいまは当てはまらない根拠を書く）。
    直したほうがよい学びが上、ずれの無いものは短く、最後に全部を通して見た学び（G1）。daemon が Issue に URL を書き、🙋 で人間に渡す。
 3. **人間と話す**: 人間はページで学びごとに「採る・直して採る・考え直して・捨てる」を選んで「答えを送る」を押し、
    モニターの「📨 答えを送った」を押す。worker が答え（db の `answers/round-N`）を読み、`bin/learnings-review-page.js --answer` で次の段を決める:
    「考え直して」か答えていない行があれば、**同じ URL のページ**を直して次の回にする（前の答えとコメントは残す）。全部が決まったら次へ。
-   すでにある決まりを直す案は、PR に入れずに Issue を作る（PR は `docs/` だけのまま）。全部「捨てる」なら学びを片づけて Issue を閉じる。
+   すでにある決まりを直す案は、PR に入れずに Issue を作る（PR は `docs/` だけのまま）。
 4. **PR にする**: daemon が合意した文だけを作業メモにして、worker（`prompts/autopilot-learnings.md`）に書かせる。PR の題は日本語、本文に
    学びごとのもとの場面・見直しの Issue・ページへのリンクと `Closes #<見直しの Issue>` を入れる。
+   - **変えた・捨てた理由は ADR に残す**: すでにある決まりを変えた・消した学びと、捨てた・「書かない」にした学びがあれば、同じ PR に ADR を
+     1 つ入れる（`docs/adr/README.md` の「学びを変えた・捨てた理由」）。作業メモでは「ADR に残す学び」の節に分けて渡す（`learningsAdrItems`）。
+     `learned/*.md` とペルソナの docs には経緯を書かない。全部「捨てる」・「書かない」の回も、ADR だけの PR にする。
+   - **理由を頼む**: PR ができると daemon が、人間の理由が無い学びを並べたコメントを PR に 1 回だけ書く（目印 `<!-- autopilot-learnings-reason-request`・
+     `renderLearningReasonRequest`）。答えは任意で、無ければ ADR に「理由は聞いていない」のまま残る。
+   - **渡し方**: daemon は PR を作った worktree を片づけ（ブランチは残す）、Issue と PR に 🙋 を付けて、見直しの Issue を Status=Review にする。
+     人間が PR に理由をコメントして 🙋 を外すと、address-review が ADR に書き足して 🙋 で戻す（`selectLearningReasonAnswers`）。
+     コメントだけでは動かない。Request changes も、ふつうの PR と同じく扱う。渡すのに失敗したら、次の「PR を開く」でやり直す。
 5. **人間が GitHub で Approve してマージする**（#3259）: 同じボタンが「👀 PR #N を開く（GitHub で Approve してマージ）」になる。
    develop のルールセットは人間の Approve を 1 つ必須にしているので、Bot はマージしない。押すと PR を新しいタブで開き、
-   daemon が CI と変えたファイルを確かめて欄に出す（読むだけ）。PR が変えてよいのは `docs/` と `.claude/` だけで、
+   daemon が CI と変えたファイルを確かめて欄に出す。PR が変えてよいのは `docs/` と `.claude/` だけで、
    それ以外が入っていたら「マージしてよい」とは出さない。人間が GitHub で Approve してマージしたあと、もう一度押すと、
    daemon がマージを見て PR に入れた学び（「捨てる」にしたものも）と見直しの記録を置き場から消す。PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
 

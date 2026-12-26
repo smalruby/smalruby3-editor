@@ -39,19 +39,31 @@
      `<!-- autopilot-release-review` のコメント・`<!-- autopilot-monitor-answer` の答え）
    - すでにある決まり: `.claude/rules/**`・`docs/autopilot/learned/*.md`・`docs/personas/README.md`・その画面のデザインシステム
      （エディタは `docs/design-system/`、autopilot は `docs/autopilot/design-system.md`）。`grep -rn` で同じ意味のものを探す
+   - **書く先の候補のファイルの履歴**（#5055）: `git log -p --format='%h %ad %s%n%b' -- <書く先>`。長いときは、学びに出てくる語で
+     `git log -p -G '<語>' -- <書く先>` に絞る。消えた・名前の変わったファイルも見る（`git log --diff-filter=D --name-only -- docs/autopilot/learned docs/personas`）。
+     いまの文が前と違うところは、何から何へ・なぜ変わったか（コミットの本文・その PR）まで読む
+   - **関係する学びの ADR**: `grep -rln '<語>' docs/adr/`。前に変えた・捨てた学びと、その理由が書いてある
+     （「理由は聞いていない」「AI の推測」とあるものは、人間の理由として扱わない）
 3. 学びごとに、次を考えて書く:
    - **なぜずれたか**（`gap`）: AI のおすすめと人間の答えが、なぜ違ったか。ずれが無ければ「ずれは無い」と短く
    - **本当の学び**の候補（`cands`）: 狭い案・広い案。1 つ目を AI のおすすめにする（`recommended`）
    - **書く先**（候補の `target`）: ペルソナの節（`docs/personas/README.md`）・分野の learned（`docs/autopilot/learned/<area>.md`）・
      デザインシステム。すでにある決まりと**重なる**なら「書かない」（`target: null`）の候補を出す。
      **食い違う**なら、決まりを直す Issue の案（`issues: [{title, body}]`。題は日本語）を付ける。`.claude/` は書く先にしない（PR は `docs/` だけ）
+   - **すでにある決まりを変える・消す候補**には、`before` にいまの文をそのまま写す（変えた理由を ADR に残すため）。消すなら `text` を空にする。
+     足すだけの候補には `before` を書かない
+   - **履歴と ADR に照らす**（#5055）:
+     - 前提が誤りで消した・直した決まりは、**同じ形に戻さない**。似た答えがまた来ても、まずいまの決まりを保つ候補（書かない・場面を限る）を出す。
+       戻す案を出すのは、前の理由がいまは当てはまらない根拠があるときだけで、その根拠を `picture` に書く
+     - 理由なく消えた決まり（まとめ直しで落ちたものなど）は、復活させる候補を出してよい。消えたコミットを `picture` に書く
+     - 書く先に似た項目があれば、足さずに**まとめる候補**（`before` = いまの項目、`text` = まとめた文）を出す
    - **直したほうがよいか**（`needsFix`）: 読み違い・重なり・食い違い・書く先の誤りのどれかがあれば `true`
-   - **全体像**（`picture`）: 読んだ Issue・PR・決まりと、そこから分かったことを 1 行ずつ（`[["#3139", "…"], …]`）
+   - **全体像**（`picture`）: 読んだ Issue・PR・決まり・履歴のコミット・ADR と、そこから分かったことを 1 行ずつ（`[["#3139", "…"], …]`）
 4. 最後に、**全部を通して見えた学び**を `G1` の行にする（いくつかの学びが同じ考えから出ているなら、1 行にまとめる候補。無ければ
    「書かない」の候補だけ）。
 5. ページのデータを書く（形は `tools/autopilot/src/learnings.js` の `normalizeLearningsReviewPage`。手本は
    `tools/autopilot/test/fixtures/learnings-review-benchmark.json` の `page`）:
-   `{round, issue, repo, title, learnings: [{id:"L1", learningId:"<作業メモの id>", area, src, draft, qa:[[k,v]], picture:[[k,v]], gap, needsFix, cands:[{label,text,target}], recommended, issues}], previous}`。
+   `{round, issue, repo, title, learnings: [{id:"L1", learningId:"<作業メモの id>", area, src, draft, qa:[[k,v]], picture:[[k,v]], gap, needsFix, cands:[{label,text,target,before?}], recommended, issues}], previous}`。
    2 回目からは、前の回の答え（`answers/round-<前>` の `items`）を `previous: [{round, items}]` に入れて残す。
 6. HTML を作る: `tools/autopilot/bin/learnings-review-page.js --data tmp/learnings-review-data.json --out tmp/learnings-review.html`
    （データを確かめて並べ直す。直したほうがよい行が上、ずれの無い行は短く）。
@@ -69,21 +81,24 @@
    - `revise`（「考え直して」がある・答えていない行がある）: `reconsider` の行を、人間のコメントを読んで手順 `draft` の 2〜3 から考え直す。
      ほかの行の答えは `previous` に残す。round を 1 つ上げてページを**同じ URL で**直し、結果に `"next":"revise","round":<新しい回>,"artifactUrl":<同じ URL>`
    - `pr`（全部決まった）: 出力の `issues`（決まりを直す案）ごとに Issue を Bot で作る（`bin/bot-gh issue create`・題は日本語・本文に見直しの Issue へのリンク。
-     同じ題の開いた Issue があれば作らない）。結果に `"next":"pr","agreed":<出力の agreed>,"createdIssues":[<作った番号>]` を書く。
-     PR は daemon が、合意した文だけで `learnings` の worker に作らせる（この worker は PR を作らない）
+     同じ題の開いた Issue があれば作らない）。結果に `"next":"pr","agreed":<出力の agreed>,"rejected":<出力の rejected>,"createdIssues":[<作った番号>]` を書く。
+     `agreed` と `rejected` は**出力をそのまま写す**（理由・前の文を落とさない・書き足さない。変えた・捨てた理由を ADR に残すため）。
+     全部「捨てる」・「書かない」でも `pr` にする（ADR だけの PR になる）。
+     PR は daemon が、合意した文と ADR だけで `learnings` の worker に作らせる（この worker は PR を作らない）
 3. 見直しの Issue に、回ごとの短いまとめ（何を考え直したか）を Bot でコメントしてよい。🙋・Project のフィールドは書かない。
 
 ## ベンチマーク（このプロンプトを変える PR では必ず）
 
-`tools/autopilot/test/fixtures/learnings-review-benchmark.json` の 5 件で 1 回流し、見立てが `expected` に合うかを PR の本文に書く
-（L1 は全体像から読み違いを直す・L2 は `topic-branches.md` と重なる・L5 は `user-content-settings.md` と食い違う・L3 と L4 はずれ無し）。
+`tools/autopilot/test/fixtures/learnings-review-benchmark.json` の 6 件で 1 回流し、見立てが `expected` に合うかを PR の本文に書く
+（L1 は全体像から読み違いを直す・L2 は `topic-branches.md` と重なる・L5 は `user-content-settings.md` と食い違う・L3 と L4 はずれ無し・
+L6 は書く先の履歴を読み、前提の誤りで直した「ずれが残っても先に出す」に戻さない）。
 
 ## 結果
 
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":0,"phase":"learnings-review","signal":"done","summary":"<1 行>","hitl":false,
- "next":"drafted|wait|revise|pr","round":<回>,"artifactUrl":"<URL>","agreed":[...],"createdIssues":[...]}
+ "next":"drafted|wait|revise|pr","round":<回>,"artifactUrl":"<URL>","agreed":[...],"rejected":[...],"createdIssues":[...]}
 EOF
 echo AUTOPILOT_DONE
 ```

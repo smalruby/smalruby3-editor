@@ -155,6 +155,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-host dir=… -->`（`HOST_MARKER_PREFIX`・`task-issues.js`） | タスクの結果のコメント（`asked`）の 2 行目。ホストへの頼みの置き場（#4645）。**書くのは daemon だけ** | `latestHostHandoff`（同じ回の最後の結果のコメントの 2 行目だけを読む） |
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
+| `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、

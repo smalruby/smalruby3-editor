@@ -22,7 +22,9 @@
  * I/O・時計・乱数は持ち込まない（時刻は引数で受ける）。
  */
 
-const { touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface } = require('./phases');
+const {
+    touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface, isAutopilotMarkerComment, isTrustedHuman, handledInstructionIds,
+} = require('./phases');
 
 /** 学びをためる置き場（repo 相対・gitignore 済みの tmp/ 配下） */
 const LEARNINGS_DIR = 'tmp/autopilot-learnings';
@@ -496,7 +498,7 @@ function learningsAction(s) {
     // develop は人間の Approve が必須なので、Bot はマージしない。押すと PR を開き、CI を確かめる（#3259）
     if (s.pr && s.pr.number) return { action: 'merge', label: `👀 PR #${s.pr.number} を開く（GitHub で Approve してマージ）`, disabled: false };
     // 見直しの途中（#4488）: 人間がページで答えを送ったら押す。押すと worker が答えを読み、見直すか PR にする
-    // worker が動いていないのに `reviewing`・`close` のまま（daemon が途中で止まった）なら、出口を失わないよう
+    // worker が動いていないのに `reviewing`・`close`（いまは作らない古い段）のまま（daemon が途中で止まった）なら、出口を失わないよう
     // ページがあれば答えを読み直し、無ければ作り直す（learningsReviewMode と同じ分け方）
     const r = s.review;
     const interrupted = r && (r.stage === 'reviewing' || r.stage === 'close');
@@ -729,6 +731,7 @@ function sortLearningsReviewRows(rows) {
 /**
  * ページのデータの形を確かめてそろえる（純粋関数）。worker が書いたデータをテンプレートに埋める前に通す。
  * 行の並びは {@link sortLearningsReviewRows}。候補の書く先は docs/ の Markdown か null（書かない）だけを受ける。
+ * すでにある決まりを変える候補は `before`（いまの文）を持つ。`before` があって `text` が空なら「消す」。
  * @param {object} d
  * @returns {{ok: true, data: object}|{ok: false, errors: string[]}}
  */
@@ -751,11 +754,13 @@ function normalizeLearningsReviewPage(d) {
             label: String((c && c.label) || '').slice(0, 80),
             text: String((c && c.text) || '').trim().slice(0, 2000),
             target: c && c.target != null && c.target !== '' ? String(c.target) : null,
+            // すでにある決まりを変える・消す候補だけが持つ、いまの文（#5055）。変えた理由を ADR に残すために使う
+            before: c && c.target ? String(c.before || '').trim().slice(0, 2000) : '',
         }));
         if (!cands.length) errors.push(`${id}: cands must be a non-empty array`);
         for (const c of cands) {
             if (c.target != null && !LEARNINGS_REVIEW_TARGET_RE.test(c.target)) errors.push(`${id}: target must be docs/**.md or null (${c.target})`);
-            if (c.target != null && !c.text) errors.push(`${id}: a candidate with a target needs text`);
+            if (c.target != null && !c.text && !c.before) errors.push(`${id}: a candidate with a target needs text (or before to delete)`);
         }
         const recommended = Number.isInteger(r.recommended) && r.recommended >= 0 && r.recommended < cands.length ? r.recommended : 0;
         out.push({
@@ -814,24 +819,40 @@ function normalizeLearningsReviewAnswer(doc, round) {
  *  - `revise`: 「考え直して」が 1 つでもある、または答えていない行・文の無い「直して採る」がある → 同じページで見直す
  *  - `pr`: 全部が決まった → 合意した文（`agreed`）だけを `learnings` の worker に渡す
  * 「採る」は選んだ候補（無ければ AI のおすすめ）の文と書く先、「直して採る」は人間が直した文と候補の書く先を使う。
- * 書く先が null の候補（「書かない」）を採ったものと「捨てる」は `dropped` に入れる（マージで片づける）。
+ * 書く先が null の候補（「書かない」）を採ったものと「捨てる」は `dropped`（マージで片づける id）と、理由つきの `rejected` に入れる
+ * （ADR に残す・#5055）。全部を通した行は、書く候補があったのに書かなかったときだけ `rejected` に入れる。
+ * 書く先の無い候補のまま「直して採る」を選んだものは、書く先が決まらないので考え直しに回す。
  * @param {object|null} answer {@link normalizeLearningsReviewAnswer} の結果
  * @param {object} page {@link normalizeLearningsReviewPage} の data
- * @returns {{next: 'wait'|'revise'|'pr', reconsider: string[], missing: string[], agreed: object[], dropped: string[], issues: object[]}}
+ * @returns {{next: 'wait'|'revise'|'pr', reconsider: string[], missing: string[], agreed: object[], dropped: string[], rejected: object[], issues: object[]}}
  */
 function learningsReviewNextStep(answer, page) {
-    const res = { next: 'wait', reconsider: [], missing: [], agreed: [], dropped: [], issues: [] };
+    const res = { next: 'wait', reconsider: [], missing: [], agreed: [], dropped: [], rejected: [], issues: [] };
     if (!answer) return res;
+    const reject = (row, a, kind) => {
+        if (row.learningId) res.dropped.push(row.learningId);
+        const written = row.cands.find((c) => c.target);
+        if (!row.learningId && !written) return;
+        res.rejected.push({
+            row: row.id, learningId: row.learningId, answer: kind, text: row.draft || (written || row.cands[0]).text, note: a.note || '', gap: row.gap,
+        });
+    };
     for (const row of (page && page.learnings) || []) {
         const a = answer.items[row.id];
         if (!a) { res.missing.push(row.id); continue; }
         if (a.choice === 'rethink') { res.reconsider.push(row.id); continue; }
-        if (a.choice === 'drop') { if (row.learningId) res.dropped.push(row.learningId); continue; }
+        if (a.choice === 'drop') { reject(row, a, 'drop'); continue; }
         const cand = row.cands[a.cand != null && a.cand < row.cands.length ? a.cand : row.recommended] || row.cands[0];
         const text = a.choice === 'edit' ? a.text : cand.text;
         if (a.choice === 'edit' && !text) { res.missing.push(row.id); continue; }
-        if (!cand.target) { if (row.learningId) res.dropped.push(row.learningId); }
-        else res.agreed.push({ row: row.id, learningId: row.learningId, target: cand.target, text, note: a.note || '' });
+        if (!cand.target && a.choice === 'edit') { res.reconsider.push(row.id); continue; }
+        if (!cand.target) reject(row, a, 'skip');
+        else {
+            res.agreed.push({
+                row: row.id, learningId: row.learningId, target: cand.target, text, note: a.note || '',
+                before: cand.before, gap: row.gap, choice: a.choice,
+            });
+        }
         for (const iss of row.issues || []) res.issues.push({ row: row.id, title: iss.title, body: String(iss.body || '') });
     }
     res.next = res.reconsider.length || res.missing.length ? 'revise' : 'pr';
@@ -854,10 +875,170 @@ function normalizeAgreedLearnings(agreed, ids) {
         if (learningId != null && !known.has(learningId)) continue;
         const target = String(a.target || '');
         const text = String(a.text || '').trim().slice(0, 2000);
-        if (!LEARNINGS_REVIEW_TARGET_RE.test(target) || !text) continue;
-        out.push({ row: String(a.row || ''), learningId, target, text, note: String(a.note || '').slice(0, 2000) });
+        const before = String(a.before || '').trim().slice(0, 2000);
+        if (!LEARNINGS_REVIEW_TARGET_RE.test(target) || (!text && !before)) continue;
+        out.push({
+            row: String(a.row || ''), learningId, target, text, note: String(a.note || '').slice(0, 2000),
+            before, gap: String(a.gap || '').slice(0, 2000), choice: a.choice === 'edit' ? 'edit' : 'take',
+        });
     }
     return out;
+}
+
+/**
+ * 見直しの worker の結果で渡された「捨てた・書かない」学びを、daemon が受け取る前にそろえる（純粋関数・#5055）。
+ * 見直しに入れたのに合意にも `rejected` にも無い学びは、`unknown` として足す（worker の渡し忘れで、理由の記録が黙って消えないように）。
+ * @param {*} rejected
+ * @param {string[]} ids
+ * @param {object[]} agreed {@link normalizeAgreedLearnings} の結果
+ * @returns {object[]}
+ */
+function normalizeRejectedLearnings(rejected, ids, agreed) {
+    const known = new Set(ids || []);
+    const seen = new Set((agreed || []).map((a) => a.learningId).filter(Boolean));
+    const out = [];
+    for (const r of Array.isArray(rejected) ? rejected : []) {
+        if (!r || typeof r !== 'object') continue;
+        const learningId = r.learningId == null ? null : String(r.learningId);
+        if (learningId != null && (!known.has(learningId) || seen.has(learningId))) continue;
+        if (learningId == null && r.row !== LEARNINGS_REVIEW_OVERALL_ID) continue;
+        if (learningId != null) seen.add(learningId);
+        out.push({
+            row: String(r.row || ''), learningId, answer: ['drop', 'skip'].includes(r.answer) ? r.answer : 'unknown',
+            text: String(r.text || '').trim().slice(0, 2000), note: String(r.note || '').trim().slice(0, 2000), gap: String(r.gap || '').slice(0, 2000),
+        });
+    }
+    for (const id of known) if (!seen.has(id)) out.push({ row: '', learningId: id, answer: 'unknown', text: '', note: '', gap: '' });
+    return out;
+}
+
+// ---------------------------------------------------------------- 変えた・捨てた理由を ADR に残す（#5055）
+//
+// learned/*.md とペルソナの docs には経緯を書かない。そのかわり、すでにある決まりを変えた・消した学びと、捨てた・
+// 「書かない」にした学びの理由を、見直し 1 回につき 1 つの ADR に残す。次の見直しがそれを読み、一度直した誤りに戻さない。
+// 人間の理由が無いものは、学びの PR で 1 回だけ頼む（答えは任意）。答えは address-review が ADR に書き足す。
+
+/** 作業メモの、ADR に書くものの節の見出し（プロンプト `autopilot-learnings.md` と同じ） */
+const LEARNINGS_ADR_HEADING = '## ADR に残す学び';
+
+/** 理由を頼むコメントの目印（学びの PR に 1 つ・書くのは daemon だけ） */
+const LEARNINGS_REASON_REQUEST_MARKER = '<!-- autopilot-learnings-reason-request';
+
+/** 決めたことの表示名（change / delete は合意した学び、ほかは {@link normalizeRejectedLearnings} の answer） */
+const LEARNING_DECISION_LABELS = {
+    change: 'すでにある決まりを変えた', delete: 'すでにある決まりを消した',
+    drop: '捨てる', skip: '書かない', unknown: '書かなかった（答えを読み取れていない）',
+};
+
+/**
+ * ADR に残す学びを集める（純粋関数）。足しただけの学びは入れない（空なら ADR を作らない）。
+ * @param {object[]} agreed {@link normalizeAgreedLearnings} の結果
+ * @param {object[]} rejected {@link normalizeRejectedLearnings} の結果
+ * @param {object[]} entries ためた学び
+ * @returns {Array<{row:string, decision:string, answer:string, learning:string, target:?string, before:string, after:string,
+ *   note:string, gap:string, refs:number[]}>}
+ */
+function learningsAdrItems(agreed, rejected, entries) {
+    const byId = new Map((entries || []).map((e) => [e.id, e]));
+    const item = (x, rest) => {
+        const e = byId.get(x.learningId);
+        return {
+            row: x.row || x.learningId || '', learning: (e && e.text) || x.text || '', note: x.note || '', gap: x.gap || '',
+            refs: e ? learningIssueRefs(e) : [], target: null, before: '', after: '', ...rest,
+        };
+    };
+    return [
+        ...(agreed || []).filter((a) => a.before).map((a) => item(a, {
+            decision: a.text ? 'change' : 'delete', answer: LEARNINGS_REVIEW_CHOICE_LABELS[a.choice] || LEARNINGS_REVIEW_CHOICE_LABELS.take,
+            target: a.target, before: a.before, after: a.text,
+        })),
+        ...(rejected || []).map((r) => item(r, { decision: r.answer, answer: LEARNING_DECISION_LABELS[r.answer] })),
+    ];
+}
+
+/**
+ * ADR に書く理由（純粋関数）。人間のコメントだけを人間の理由とし、AI の見立ては推測と分かるように書く。
+ * @param {{note?: string, gap?: string}} item
+ * @returns {string}
+ */
+function learningReasonText(item) {
+    if (item.note) return item.note;
+    return item.gap ? `理由は聞いていない（AI の推測: ${item.gap}）` : '理由は聞いていない';
+}
+
+/** 公開の場所（ADR・PR のコメント）に写す 1 項目。秘密を伏せ、機械の目印になる HTML コメントを崩す */
+function publicSnippet(s) {
+    return draftSnippet(s, 1000).replace(/<!--/g, '&lt;!--');
+}
+
+/**
+ * 作業メモの「ADR に残す学び」の節（純粋関数）。無ければ空。
+ * @param {object[]} items {@link learningsAdrItems} の結果
+ * @param {{issue: number, repo: string}} ctx
+ * @returns {string[]}
+ */
+function renderLearningsAdrSection(items, ctx) {
+    if (!items.length) return [];
+    const lines = [LEARNINGS_ADR_HEADING, '',
+        `ここは書く先に書かない。\`docs/adr/NNNN-learnings-review-${ctx.issue}.ja.md\` の 1 つにまとめる（手順は autopilot-learnings.md）。`, ''];
+    for (const i of items) {
+        lines.push(`### ${i.row}`, '', `- 学び: ${publicSnippet(i.learning)}`, `- 決めたこと: ${LEARNING_DECISION_LABELS[i.decision]}`);
+        if (i.target) lines.push(`- 書く先: \`${i.target}\``, `- 前の文: ${publicSnippet(i.before)}`);
+        if (i.after) lines.push(`- 後の文: ${publicSnippet(i.after)}`);
+        lines.push(`- 理由: ${publicSnippet(learningReasonText(i))}`);
+        if (i.refs.length) lines.push(`- もとの場面: ${i.refs.map((n) => `[#${n}](https://github.com/${ctx.repo}/issues/${n})`).join('・')}`);
+        lines.push('');
+    }
+    return lines;
+}
+
+/**
+ * 学びの PR で、人間の理由が無い学びの理由を頼むコメント（純粋関数）。頼むものが無ければ null。
+ * @param {object[]} items {@link learningsAdrItems} の結果
+ * @param {{issue: number}} ctx 見直しの Issue
+ * @returns {string|null}
+ */
+function renderLearningReasonRequest(items, ctx) {
+    const ask = (items || []).filter((i) => !i.note);
+    if (!ask.length) return null;
+    const lines = [
+        `${LEARNINGS_REASON_REQUEST_MARKER} issue=${ctx.issue} -->`,
+        '### 理由があれば、できれば追加してください（任意）',
+        '',
+        '次の学びは、変えた・捨てた理由をまだ聞いていません。理由があると、次の見直しの精度が上がります。',
+        '答えなくても、このまま Approve してマージできます（ADR には「理由は聞いていない」と残ります）。',
+        '',
+    ];
+    for (const i of ask) {
+        lines.push(`- **${i.row}** ${publicSnippet(i.learning)}`);
+        if (i.before) lines.push(`  - 前の文: ${publicSnippet(i.before)}`);
+        lines.push(`  - 人間の答え: ${i.answer}`);
+        if (i.gap) lines.push(`  - AI の推測: ${publicSnippet(i.gap)}`);
+    }
+    lines.push('', `答え方: この PR に「${ask[0].row}: （理由）」のように一言でコメントし、🙋 HITL のラベルを外してください。AI が ADR に書き足して、また 🙋 で戻します。`,
+        'コメントだけでは AI は動きません。');
+    return lines.join('\n');
+}
+
+/** 理由を頼むコメントを、autopilot の Bot がもう書いたか（純粋関数） */
+function findLearningReasonRequest(comments) {
+    return (comments || []).find((c) => isAutopilotMarkerComment(c) && String(c.body || '').startsWith(LEARNINGS_REASON_REQUEST_MARKER)) || null;
+}
+
+/**
+ * address-review が ADR に書き足す、理由の答えのコメントを選ぶ（純粋関数）。頼んだコメントより後の、書きこみの権限がある
+ * 人間のコメントのうち、まだ扱っていないもの（`addressReviewMarker` の handled-instructions で見る）。頼みの無い PR では空。
+ * @param {Array<{id:(number|string), body?:string, user?:object}>} comments PR の会話コメント
+ * @param {object|Map} permissions login → 権限
+ * @returns {object[]} 古い順
+ */
+function selectLearningReasonAnswers(comments, permissions) {
+    const request = findLearningReasonRequest(comments);
+    if (!request) return [];
+    const handled = handledInstructionIds(comments);
+    return comments
+        .filter((c) => c && Number(c.id) > Number(request.id) && isTrustedHuman(c.user, permissions) && !handled.has(Number(c.id)))
+        .sort((a, b) => Number(a.id) - Number(b.id));
 }
 
 /**
@@ -881,19 +1062,22 @@ function learningsReviewMode(rec) {
 
 /**
  * 合意した文を `learnings` の worker に渡す作業メモ（純粋関数）。書く先ごとに、合意した文だけを並べる。
+ * 変えた・捨てた学びと理由は、書く文と混ざらないよう最後の {@link LEARNINGS_ADR_HEADING} の節に分ける（#5055）。
  * @param {object[]} agreed {@link normalizeAgreedLearnings} の結果
- * @param {{issue: number, url?: string|null, repo?: string, entries?: object[]}} ctx
+ * @param {{issue: number, url?: string|null, repo?: string, entries?: object[], rejected?: object[]}} ctx
  * @returns {string}
  */
 function renderAgreedLearningsWorkFile(agreed, ctx) {
     const repo = ctx.repo || 'smalruby/smalruby3-editor';
     const byId = new Map((ctx.entries || []).map((e) => [e.id, e]));
+    const adr = learningsAdrItems(agreed, ctx.rejected, ctx.entries);
     const lines = [
         '<!-- autopilot-learnings-work reviewed=1 -->',
         '# 見直しで合意した学び（書く先ごと）',
         '',
         `学びの見直し: #${ctx.issue}${ctx.url ? `（ページ: ${ctx.url}）` : ''}。PR の本文に \`Closes #${ctx.issue}\` を入れる。`,
         '**ここにある文だけを、書かれた書く先に書く**（言い回しは同じ節のほかの項目にそろえてよいが、意味を変えない・足さない）。',
+        ...(agreed && agreed.length ? [] : ['書く文は無い。**ADR だけ**の PR を作る。']),
         '',
     ];
     const byTarget = new Map();
@@ -904,7 +1088,9 @@ function renderAgreedLearningsWorkFile(agreed, ctx) {
     for (const target of [...byTarget.keys()].sort()) {
         lines.push(`## \`${target}\``, '');
         for (const a of byTarget.get(target)) {
-            lines.push(`### ${a.row}${a.learningId ? `（${a.learningId}）` : ''}`, '', a.text, '');
+            lines.push(`### ${a.row}${a.learningId ? `（${a.learningId}）` : ''}`, '');
+            if (a.before) lines.push(`${a.text ? '次の文を、下の文に置きかえる' : '次の文を消す'}: ${a.before}`, '');
+            if (a.text) lines.push(a.text, '');
             if (a.note) lines.push(`- 人間のコメント: ${a.note}`);
             const e = a.learningId ? byId.get(a.learningId) : null;
             const refs = e ? learningIssueRefs(e) : [];
@@ -912,6 +1098,7 @@ function renderAgreedLearningsWorkFile(agreed, ctx) {
             lines.push('');
         }
     }
+    lines.push(...renderLearningsAdrSection(adr, { issue: ctx.issue, repo }));
     return lines.join('\n');
 }
 
@@ -920,13 +1107,13 @@ function renderAgreedLearningsWorkFile(agreed, ctx) {
  *  - 下書き・見直し（`next` が `drafted` / `revise`）: artifact の URL を受けて `waiting` にし、Issue に URL を書いて 🙋
  *  - 答えがまだ（`wait`）: `waiting` のまま。何も書かない
  *  - 全部決まった（`pr`）: 合意した文（{@link normalizeAgreedLearnings}）を記録して `pr` にし、PR の worker を起こす。
- *    合意した文が 1 つも無ければ（全部「捨てる」・「書かない」）`close`（学びを片づけ、Issue を閉じる）
+ *    合意した文が 1 つも無くても（全部「捨てる」・「書かない」）、捨てた理由を残す ADR だけの PR を作る（#5055）
  *  - 失敗: 前の段に戻す（URL があれば `waiting`、無ければ `redo`）。理由を残す
  * worker の URL は artifact の URL の形のときだけ受ける。2 回目からは前と同じ URL を使う（同じページを直す）。
  * @param {object} rec いまの記録 `{issue, ids, key, stage, round, url}`
  * @param {{ok: boolean, result?: object, reason?: string}} run worker の結果
  * @param {{mode: 'draft'|'answers', now: number, isArtifactUrl: function}} ctx
- * @returns {{rec: object, action: 'comment'|'none'|'pr'|'close'|'failed', comment?: string, error?: string}}
+ * @returns {{rec: object, action: 'comment'|'none'|'pr'|'failed', comment?: string, error?: string}}
  */
 function planLearningsReviewOutcome(rec, run, ctx) {
     const base = { ...rec, updatedAt: new Date(ctx.now).toISOString() };
@@ -952,8 +1139,8 @@ function planLearningsReviewOutcome(rec, run, ctx) {
     if (next === 'pr') {
         const agreed = normalizeAgreedLearnings(r.agreed, rec.ids);
         const createdIssues = (Array.isArray(r.createdIssues) ? r.createdIssues : []).filter((n) => Number.isInteger(n) && n > 0);
-        const nextRec = { ...base, stage: agreed.length ? 'pr' : 'close', agreed, createdIssues, lastError: null };
-        return { rec: nextRec, action: agreed.length ? 'pr' : 'close' };
+        const rejected = normalizeRejectedLearnings(r.rejected, rec.ids, agreed);
+        return { rec: { ...base, stage: 'pr', agreed, rejected, createdIssues, lastError: null }, action: 'pr' };
     }
     return fail(`unknown next: ${next}`);
 }
@@ -993,6 +1180,14 @@ module.exports = {
     normalizeLearningsReviewAnswer,
     learningsReviewNextStep,
     normalizeAgreedLearnings,
+    normalizeRejectedLearnings,
+    LEARNINGS_ADR_HEADING,
+    LEARNINGS_REASON_REQUEST_MARKER,
+    learningsAdrItems,
+    learningReasonText,
+    renderLearningReasonRequest,
+    findLearningReasonRequest,
+    selectLearningReasonAnswers,
     learningsReviewIds,
     learningsReviewMode,
     renderAgreedLearningsWorkFile,

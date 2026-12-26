@@ -15,7 +15,8 @@ worktree（develop から切った新しいブランチ）に、**合意した�
 置いている。見直しの Issue は `AUTOPILOT_LEARNINGS_REVIEW_ISSUE`、ページは `AUTOPILOT_ARTIFACT_URL`。`AUTOPILOT_ISSUE` は `0`。
 
 作業メモの先頭が `<!-- autopilot-learnings-work reviewed=1 -->` なら、**書く先ごとに合意した文だけを、その書く先に書く**
-（意味を変えない・足さない。「捨てる」にした学びは作業メモに無い）。書く先は `docs/` の中だけ。下の手順 2〜3.5 の形
+（意味を変えない・足さない）。「次の文を、下の文に置きかえる」「次の文を消す」とあれば、その文を書く先から探して置きかえる・消す。
+変えた・捨てた学びは「## ADR に残す学び」の節に分けてある。**書く先には書かず、手順 3.7 の ADR だけに書く**。書く先は `docs/` の中だけ。下の手順 2〜3.5 の形
 （節・箇条書き・License）は同じ。先頭が `reviewed=1` でない（古い形の）作業メモなら、下の手順のとおり分野ごとにまとめ直す。
 
 学びは 3 種類ある:
@@ -38,13 +39,25 @@ worktree（develop から切った新しいブランチ）に、**合意した�
 3.5 **`## persona` の群**は、`docs/personas/README.md` の「## 人間の判断から分かったこと」の節だけを書き直す（ほかの節は変えない）。
    中は「先生は〜」「生徒は〜」で始まる短い箇条書き（1 項目 1〜2 行・「次からはこう考える」の形）。同じ意味のものはまとめる。
    同じ節のほかの項目と同じく、項目の終わりに場面の注記（「（〜のリリース確認）」の形）を付ける。
-4. 変えるのは作業メモの書く先（`docs/autopilot/learned/`・`docs/personas/README.md` の上の節・デザインシステムの docs）だけ。ほかのファイル（プロンプト・コード・`.claude/`）は変えない。
+3.7 **ADR**（#5055）: 作業メモに「## ADR に残す学び」の節があるときだけ、見直し 1 回につき 1 つ書く。無ければ作らない。
+   - ファイルは `docs/adr/NNNN-learnings-review-<見直しの Issue>.ja.md`。番号は `docs/adr/` のいちばん大きい番号 + 1。
+     書き方は `docs/adr/README.md`（「学びを変えた・捨てた理由」）と `template.ja.md`。`Status: accepted`、`Upstream:` の行は書かない
+   - 「## 決定」に、学びごとの小見出し（L1…と学びの短い名前）を置き、**前の文**（変えた・消したとき）・**決めたこと**・**理由**・
+     **もとの場面**（Issue の番号のリンク）を短く書く。次の見直しが `grep` で見つけられるよう、学びに出てくる語をそのまま残す
+   - 「## 選択肢」と「## 各選択肢の良い点と悪い点」は省いてよい（学びごとの候補は見直しのページにあり、ページへのリンクを置く）
+   - **理由は作業メモの「理由」だけを書く。AI が作らない**。「理由は聞いていない」はそのまま残し、「AI の推測」は推測と分かるように書く
+   - 作業メモに「前の文」が無いのに、同じ意味の項目とまとめて、すでにある文を書きかえたときは、その前の文と後の文も ADR に足し、
+     理由を「同じ意味の項目とまとめた」と書く
+   - 秘密・個人の名前（GitHub の login を含む）・本番のデータを書かない。混ざっていたら除いて書く
+   - 人間に理由を頼むコメントは daemon が PR に書く（この worker は書かない）
+4. 変えるのは作業メモの書く先と ADR（`docs/autopilot/learned/`・`docs/personas/README.md` の上の節・デザインシステムの docs・`docs/adr/` の新しい 1 つ）だけ。ほかのファイル（プロンプト・コード・`.claude/`）は変えない。
 5. コミット（`bin/bot-git commit`、`docs(autopilot): ...` の Conventional Commits・小文字始まり）→
    `bin/bot-git push -u origin HEAD` → develop 宛ての PR を作る:
    `bin/bot-gh pr create --repo "$AUTOPILOT_REPO" --base develop --title "docs(autopilot): ..." --body-file <file>`。
    題の `docs(autopilot):` の後ろは**日本語**にする（例: `docs(autopilot): 見直しで合意した学び 4 件を書く`）。
    本文は日本語で、書く先ごとに足した・まとめた項目を短く並べ、**学びごとに、もとの場面（作業メモの「もとの場面」のリンク）・
-   見直しの Issue・ページへのリンク**を書く。見直しの Issue があれば `Closes #<AUTOPILOT_LEARNINGS_REVIEW_ISSUE>` を入れる。
+   見直しの Issue・ページへのリンク**を書く。ADR を書いたら、そのパスも書く。ADR だけの PR なら、題は
+   `docs(autopilot): 見直しで捨てた学び N 件の理由を残す` の形にする。見直しの Issue があれば `Closes #<AUTOPILOT_LEARNINGS_REVIEW_ISSUE>` を入れる。
    **マージはしない**（CI のあと、人間が GitHub で Approve してマージする）。
 6. 同じブランチの PR がもうあれば、新しく作らずその番号を使う（冪等）。
 

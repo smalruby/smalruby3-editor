@@ -67,10 +67,10 @@ for(const L of rows){
  if(L.picture&&L.picture.length)h+=`<details${L.needsFix?' open':''}><summary>AI が読んだ全体像</summary><table>${L.picture.map(([k,v])=>`<tr><td>${T(k)}</td><td>${T(v)}</td></tr>`).join('')}</table></details>`;
  if(L.gap)h+=`<div class="gap"><b>何がずれたか:</b> ${T(L.gap)}</div>`;
  for(const p of prevOf(L.id))h+=`<div class="prev">${esc(p.round)} 回目の答え: ${esc((LC.find(c=>c[0]===p.a.choice)||[])[1]||p.a.choice)}${p.a.text?`「${esc(p.a.text)}」`:''}${p.a.note?` — ${esc(p.a.note)}`:''}</div>`;
- h+=`<p style="margin:10px 0 0"><b>本当の学び（候補）</b></p><div class="cands">${L.cands.map((c,i)=>`<label><input type="radio" name="c-${esc(L.id)}" value="${i}" data-cand="${esc(L.id)}"${i===L.recommended?' data-rec="1"':''}>${esc(c.label)}: ${T(c.text)}<br><small>書く先: ${c.target?esc(c.target):'書かない'}</small></label>`).join('')}</div>`;
+ h+=`<p style="margin:10px 0 0"><b>本当の学び（候補）</b></p><div class="cands">${L.cands.map((c,i)=>`<label><input type="radio" name="c-${esc(L.id)}" value="${i}" data-cand="${esc(L.id)}"${i===L.recommended?' data-rec="1"':''}>${esc(c.label)}: ${c.text?T(c.text):'（消す）'}${c.before?`<br><small>いまの文: ${T(c.before)}</small>`:''}<br><small>書く先: ${c.target?esc(c.target):'書かない'}</small></label>`).join('')}</div>`;
  if(L.issues&&L.issues.length)h+=`<p style="font-size:14px">決まりを直す Issue の案: ${L.issues.map(i=>esc(i.title)).join(' / ')}</p>`;
  h+=`<div class="choices">${LC.map(([v,l])=>`<button type="button" data-id="${esc(L.id)}" data-v="${v}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>`;
- h+=`<textarea data-id="${esc(L.id)}" data-f="text" placeholder="「直して採る」のときの文"></textarea><textarea data-id="${esc(L.id)}" data-f="note" placeholder="コメント（任意）"></textarea></section>`;
+ h+=`<textarea data-id="${esc(L.id)}" data-f="text" placeholder="「直して採る」のときの文"></textarea><textarea data-id="${esc(L.id)}" data-f="note" placeholder="理由・コメント（任意）。変える・捨てる理由があると、次の見直しの精度が上がります"></textarea></section>`;
 }
 root.innerHTML=h;
 const ans={};let db=null,ref=null,submitted=false,timer=null;
