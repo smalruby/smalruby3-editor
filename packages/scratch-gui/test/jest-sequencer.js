@@ -43,7 +43,8 @@ const SLOW_TESTS = {
     'test/integration/sounds.test.js': 92,
     'test/integration/costumes.test.js': 86,
     'test/integration/dncl-code-tab-script-order.test.js': 81,
-    'test/integration/dncl-mode-validation.test.js': 80,
+    // Estimated: 80 s for 26 tests, and 4 more of about the same length were added (#5078).
+    'test/integration/dncl-mode-validation.test.js': 92,
     'test/integration/studuino-mode.test.js': 69,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
