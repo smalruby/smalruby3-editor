@@ -1,7 +1,7 @@
 /**
  * Integration tests for the first screen of a lesson challenge（始めた画面に写るスクリプト・#4898）.
  * 始めからスクリプトがいくつも入っているチャレンジで、ヒント 1 が直すように言うスクリプトの頭が、スクリプトエリアに写り、
- * 吹き出しに隠れない（左の端の 40px まで）。低い画面では、吹き出しがステージの側に出る（#4942）。生徒が動かした位置は、タブを切りかえてもどっても変わらない。
+ * 吹き出しに隠れない（左の端の 40px まで）。パレットを指すヒントの吹き出しは、いつも画面の右下に出る（#5085）。生徒が動かした位置は、タブを切りかえてもどっても変わらない。
  */
 import path from 'path';
 import SeleniumHelper from '../helpers/selenium-helper';
@@ -96,18 +96,19 @@ describe('Smalruby Lessons: the script of hint 1 is on the first screen', () => 
         expect({ shown: isHeadShown(m), m }).toEqual({ shown: true, m });
     });
 
-    test('2-2 on a low screen moves the balloon to the side of the stage', async () => {
-        // どこへ動かしても頭が吹き出しに隠れる高さ（授業のパソコンの 1300×600 と同じくらいの画面の中身）にする
+    test('2-2 on a low screen keeps the balloon at the bottom right of the screen on both pages', async () => {
+        // 授業のパソコンの 1300×600 と同じくらいの画面の中身にする
         const chrome = await driver.executeScript('return window.outerHeight - window.innerHeight;');
         const size = { width: 1300, height: 600 + chrome };
         const m = await startAndWait('lm-l2-pairs', 'procedures_definition', 'learn', size);
         expect({ shown: isHeadShown(m), m }).toEqual({ shown: true, m });
         expect(m.balloon.l).toBeGreaterThanOrEqual(m.area.r);
 
-        // 2 ページ目の吹き出しはパレットのそばにもどる。直しているスクリプトを丸ごと隠さない
+        // 2 ページ目も右下のまま。直しているスクリプトを隠さない
         await driver.executeScript(`document.querySelector('[data-testid="lesson-hint-next"]').click();`);
-        await driver.wait(async () => (await measure('procedures_definition', 'learn')).balloon.l < m.area.r, 5000);
+        await driver.sleep(1000);
         const next = await measure('procedures_definition', 'learn');
-        expect(next.head.r).toBeGreaterThan(next.balloon.r);
+        expect({ shown: isHeadShown(next), next }).toEqual({ shown: true, next });
+        expect(next.balloon.l).toBeGreaterThanOrEqual(next.area.r);
     });
 });

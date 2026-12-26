@@ -8,7 +8,6 @@ import {
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
-    computeHintAsidePlacement,
     computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
@@ -80,6 +79,30 @@ describe('hint targets: data', () => {
             expect(step.target).toBe(HINT_TARGETS.CODE_AREA);
             expect(step.focus).toBeNull();
         });
+    });
+
+    test('alsoTarget marks the pages that choose a sprite and then use a block of the palette (#5085)', () => {
+        const pages = allSteps();
+        const marked = pages.filter(({ step }) => step.alsoTarget);
+        expect(marked).toHaveLength(18);
+        marked.forEach(({ step }) => {
+            const places = [step.target, step.alsoTarget];
+            expect(places).toContain(HINT_TARGETS.SPRITE_LIST);
+            expect(places.some((p) => [HINT_TARGETS.PALETTE, HINT_TARGETS.CODE_AREA].includes(p))).toBe(true);
+        });
+        // 文言が「**〜をえらんで**」と、スプライトを先にえらばせるのに、ブロックの場所だけを指すページが無い
+        const forgotten = pages.filter(
+            ({ step }) =>
+                [HINT_TARGETS.PALETTE, HINT_TARGETS.CODE_AREA].includes(step.target) &&
+                !step.alsoTarget &&
+                /\*\*[^*]+をえら(んで|びなおして)\*\*/.test(ja[step.title.id]),
+        );
+        expect(forgotten.map(({ where }) => where)).toEqual([]);
+        // スプライトエリアを指すページで絵のあるものは、置くブロックの絵（最初から入っているものの説明の 1 ページを除く）
+        const withBlocks = pages.filter(
+            ({ step }) => step.target === HINT_TARGETS.SPRITE_LIST && step.blocks && !step.alsoTarget,
+        );
+        expect(withBlocks.map(({ where }) => where)).toEqual(['chat-l5-ng-word 5']);
     });
 
     test('a page that asks to press the robot points at the stage, not at the flag (#4896)', () => {
@@ -753,7 +776,7 @@ describe('computeHintPlacement', () => {
     });
 });
 
-// 矩形は、ことばを予想する AI のコースを headless chromium で開いて測った値
+// グループの置き場所を使わないスマホで使う置き方
 describe('computeHintPlacement: a hint for the code area does not hide the stage', () => {
     const sides = preferredSides(HINT_TARGETS.CODE_AREA);
     const boxOf = (p, b) => rect(p.left, p.top, p.left + b.width, p.top + b.height);
@@ -1212,33 +1235,7 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
     });
 });
 
-describe('computeHintAsidePlacement', () => {
-    const codeArea = { left: 313, top: 117, right: 923, bottom: 569 };
-    const balloon = { width: 352, height: 419 };
-    const viewport = { left: 0, top: 86, width: 1300, height: 600 };
-
-    test('puts the balloon beside the code area, at the bottom so that the flag stays in sight (1300x600)', () => {
-        expect(computeHintAsidePlacement({ codeArea, balloon, viewport })).toEqual({
-            left: 940,
-            top: 173,
-            side: HINT_SIDES.CENTER,
-            arrow: null,
-        });
-    });
-
-    test('keeps a high balloon below the task bar', () => {
-        expect(computeHintAsidePlacement({ codeArea, balloon: { width: 352, height: 520 }, viewport }).top).toBe(94);
-    });
-
-    test('is null without room beside the code area, without the code area, or over a panel', () => {
-        expect(computeHintAsidePlacement({ codeArea: { ...codeArea, right: 1040 }, balloon, viewport })).toBeNull();
-        expect(computeHintAsidePlacement({ codeArea: null, balloon, viewport })).toBeNull();
-        const panel = { left: 1000, top: 400, right: 1290, bottom: 590 };
-        expect(computeHintAsidePlacement({ codeArea, balloon, viewport, avoid: [panel] })).toBeNull();
-    });
-});
-
-describe('hint groups: the place to press decides the place to look at and the place of the balloon (#4975)', () => {
+describe('hint groups: the place to press decides the place to look at and the place of the balloon (#4975, #5085)', () => {
     const viewport = { left: 0, top: 80, width: 1300, height: 600 };
 
     afterEach(() => {
@@ -1249,6 +1246,7 @@ describe('hint groups: the place to press decides the place to look at and the p
         [
             HINT_TARGETS.GREEN_FLAG,
             HINT_TARGETS.STOP_BUTTON,
+            HINT_TARGETS.RUBY_TOOLBAR,
             HINT_TARGETS.STAGE,
             HINT_TARGETS.KEYBOARD,
             HINT_TARGETS.PRACTICE_PARTNER,
@@ -1257,14 +1255,55 @@ describe('hint groups: the place to press decides the place to look at and the p
         ].forEach((target) => expect(hintGroup(target, document).corner).toBe(HINT_CORNERS.LEFT));
     });
 
-    test('the other places are not in a group yet (they keep the balloon beside the place)', () => {
+    test.each([
+        ['the sprites and the stage area', [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.BACKDROP], HINT_CORNERS.LEFT],
         [
-            HINT_TARGETS.PALETTE,
-            HINT_TARGETS.CODE_AREA,
-            HINT_TARGETS.SPRITE_LIST,
-            HINT_TARGETS.RUBY_EDITOR,
-            HINT_TARGETS.RUBY_TOOLBAR,
+            'the palette, the extension button and the code area',
+            [HINT_TARGETS.PALETTE, HINT_TARGETS.EXTENSION_BUTTON, HINT_TARGETS.CODE_AREA],
+            HINT_CORNERS.RIGHT,
+        ],
+    ])('%s are one group, whose result is seen in the code area', (name, targets, corner) => {
+        targets.forEach((target) =>
+            expect(hintGroup(target, document)).toMatchObject({ look: HINT_TARGETS.CODE_AREA, corner }),
+        );
+    });
+
+    test('the Ruby editor is both pressed and looked at, on the side of the stage', () => {
+        expect(hintGroup(HINT_TARGETS.RUBY_EDITOR, document)).toMatchObject({
+            look: HINT_TARGETS.RUBY_EDITOR,
+            corner: HINT_CORNERS.RIGHT,
+        });
+    });
+
+    test('a page that uses both the sprites and the palette has its own place, in either order', () => {
+        [
+            [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.PALETTE],
+            [HINT_TARGETS.PALETTE, HINT_TARGETS.SPRITE_LIST],
+        ].forEach(([target, also]) =>
+            expect(hintGroup(target, document, also)).toMatchObject({
+                look: HINT_TARGETS.CODE_AREA,
+                corner: HINT_CORNERS.CODE_AREA,
+            }),
+        );
+    });
+
+    test('the page to look at the command list stays beside the switch, as the list is at the left of the Ruby tab (#5085)', () => {
+        const focus = (kind) => ({ kind });
+        expect(hintGroup(HINT_TARGETS.RUBY_TOOLBAR, document, null, focus(HINT_FOCUS.RUBY_COMMAND_LIST))).toBeNull();
+        expect(hintGroup(HINT_TARGETS.RUBY_TOOLBAR, document, null, focus(HINT_FOCUS.RUBY_RUN)).corner).toBe(
+            HINT_CORNERS.LEFT,
+        );
+    });
+
+    test('the tabs and the lesson task bar are not in a group (they keep the balloon beside the place)', () => {
+        [
+            HINT_TARGETS.COSTUMES_TAB,
+            HINT_TARGETS.SOUNDS_TAB,
+            HINT_TARGETS.CODE_TAB,
+            HINT_TARGETS.RUBY_TAB,
+            HINT_TARGETS.TASK_BAR,
             HINT_TARGETS.ROLE_PICKER,
+            HINT_TARGETS.PART_QUIZ,
             null,
         ].forEach((target) => expect(hintGroup(target, document)).toBeNull());
     });
@@ -1273,6 +1312,18 @@ describe('hint groups: the place to press decides the place to look at and the p
         addEl('x', rect(0, 0, 60, 390), { 'data-testid': 'mobile-side-rail' });
         expect(hintGroup(HINT_TARGETS.GREEN_FLAG, document)).toBeNull();
         expect(hintGroup(HINT_TARGETS.STAGE, document)).toBeNull();
+        expect(hintGroup(HINT_TARGETS.PALETTE, document)).toBeNull();
+        expect(hintGroup(HINT_TARGETS.PALETTE, document, HINT_TARGETS.SPRITE_LIST)).toBeNull();
+    });
+
+    test('the place to look at of the palette is the code area, without the palette and the practice panels', () => {
+        const blocks = addEl('blocks_blocks_x', rect(0, 86, 922, 600));
+        blocks.appendChild(addEl('blocklySvg', rect(0, 117, 922, 568)));
+        blocks.appendChild(addEl('blocklyFlyout', rect(62, 117, 313, 568)));
+        addEl('x', rect(698, 132, 922, 440), { 'data-testid': 'lesson-practice-partner' });
+        expect(findHintLookRects(hintGroup(HINT_TARGETS.PALETTE, document), document)).toEqual([
+            rect(313, 117, 922, 568),
+        ]);
     });
 
     test('the places to look at are the stage and the open practice panels, not a closed panel', () => {
@@ -1310,6 +1361,19 @@ describe('hint groups: the place to press decides the place to look at and the p
             side: HINT_CORNERS.RIGHT,
             arrow: null,
         });
+    });
+
+    test('for two places, the right edge of the balloon stands 5px inside the code area (1300x600)', () => {
+        const args = { corner: HINT_CORNERS.CODE_AREA, balloon: { width: 352, height: 333 }, viewport };
+        const codeArea = rect(313, 117, 923, 601);
+        expect(computeHintCornerPlacement({ ...args, codeArea })).toEqual({
+            left: 566,
+            top: 259,
+            side: HINT_CORNERS.CODE_AREA,
+            arrow: null,
+        });
+        // スクリプトエリアが出ていないとき（ほかのタブ）は、ステージの側の角
+        expect(computeHintCornerPlacement(args).left).toBe(940);
     });
 
     test('a tall balloon does not go above 88px (8px under the lesson task bar)', () => {

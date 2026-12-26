@@ -25,7 +25,6 @@ import {
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
-    computeHintAsidePlacement,
     computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
@@ -150,17 +149,18 @@ const sameRect = (a, b) =>
  * するので、resize のほかに短い間隔でも測り直す（変わったときだけ state を更新する）。
  * @param {?string} target - 指す場所。
  * @param {?object} focus - 場所の中の指す 1 つのもの（見つからなければ target を指す）。
- * @param {boolean} noPalette - パレットを使わないページか（ステージをふさがないよう、パレットの上に出してよい）。
- * @param {boolean} aside - ステージの側に出すか（入らなければ、ふつうの置き方にする）。
+ * @param {?string} alsoTarget - 同じページでもう 1 つ押す場所。
+ * @param {boolean} noPalette - パレットを使わないページか（スマホで、ステージをふさがないようパレットの上に出してよい）。
  * @param {boolean} reading - 図を読むページか（グループの置き場所を使わない）。
  * @param {?object} vm - VM（ステージのスプライトの位置を求める）。
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
- * @returns {{targetRect: ?object, lookRects: ?Array<object>, placement: ?object, remeasure: Function}} 測った結果。
- *   `lookRects` は押した結果を見る場所（グループの無い場所は null）。
+ * @returns {{targetRect: ?object, alsoRect: ?object, lookRects: ?Array<object>, placement: ?object,
+ *   remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を見る場所
+ *   （グループの無い場所は null）。
  */
-const useHintPlacement = (target, focus, noPalette, aside, reading, vm, balloonRef, deps) => {
-    const [state, setState] = useState({ targetRect: null, lookRects: null, placement: null });
+const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
+    const [state, setState] = useState({ targetRect: null, alsoRect: null, lookRects: null, placement: null });
     const measure = useCallback(() => {
         const el = balloonRef.current;
         if (!el || typeof document === 'undefined') return;
@@ -178,35 +178,28 @@ const useHintPlacement = (target, focus, noPalette, aside, reading, vm, balloonR
             closeLeft: close ? close.getBoundingClientRect().left - size.left : null,
         };
         const viewport = viewportSize();
-        const avoid = findHintAvoidRects(document, target, focusRect ? focus : null);
-        // 置き場所をグループで決めてあれば、いつもそこに置く（ステージの側へ出す頼みより先。見るステージを隠さない）
-        const group = reading ? null : hintGroup(target, document);
+        // 置き場所をグループで決めてあれば、いつもそこに置く
+        const group = reading ? null : hintGroup(target, document, alsoTarget, focus);
         const lookRects = group ? findHintLookRects(group, document) : null;
-        const cornerPlacement = group
-            ? computeHintCornerPlacement({ corner: group.corner, balloon, viewport })
-            : null;
-        const asidePlacement =
-            aside && !group
-                ? computeHintAsidePlacement({
-                      codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
-                      balloon,
-                      viewport,
-                      avoid,
-                  })
-                : null;
-        const placement =
-            cornerPlacement ||
-            asidePlacement ||
-            computeHintPlacement({
-                target: targetRect,
-                balloon,
-                viewport,
-                sides: focusRect ? focusSides(focus) : preferredSides(target),
-                avoid,
-                clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
-            });
+        const alsoRect = group && alsoTarget ? findHintTargetRect(alsoTarget, document) : null;
+        const placement = group
+            ? computeHintCornerPlacement({
+                  corner: group.corner,
+                  balloon,
+                  viewport,
+                  codeArea: findHintTargetRect(HINT_TARGETS.CODE_AREA, document),
+              })
+            : computeHintPlacement({
+                  target: targetRect,
+                  balloon,
+                  viewport,
+                  sides: focusRect ? focusSides(focus) : preferredSides(target),
+                  avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
+                  clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
+              });
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
+            sameRect(prev.alsoRect, alsoRect) &&
             JSON.stringify(prev.lookRects) === JSON.stringify(lookRects) &&
             prev.placement &&
             prev.placement.left === placement.left &&
@@ -214,9 +207,9 @@ const useHintPlacement = (target, focus, noPalette, aside, reading, vm, balloonR
             prev.placement.side === placement.side &&
             JSON.stringify(prev.placement.arrow) === JSON.stringify(placement.arrow)
                 ? prev
-                : { targetRect, lookRects, placement },
+                : { targetRect, alsoRect, lookRects, placement },
         );
-    }, [target, focus, noPalette, aside, reading, vm, balloonRef]);
+    }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
 
     useLayoutEffect(measure, [measure, ...deps]);
     useEffect(() => {
@@ -338,7 +331,7 @@ const useHintDrag = (balloonRef, deps) => {
 
 const LessonHint = ({
     activityDiagram = null,
-    aside = false,
+    alsoTarget = null,
     blocksError = false,
     blocksXml,
     colorMode,
@@ -375,11 +368,11 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, lookRects, placement } = useHintPlacement(
+    const { targetRect, alsoRect, lookRects, placement } = useHintPlacement(
         target,
         focus,
+        alsoTarget,
         noPalette,
-        aside,
         reading,
         vm,
         balloonRef,
@@ -489,8 +482,12 @@ const LessonHint = ({
                     }}
                 />
             ) : null}
-            {spotlight && lookRects ? (
-                <LessonHintDim look={lookRects} padding={SPOTLIGHT_PADDING} press={targetRect} />
+            {spotlight && lookRects && !hintRing(target) ? (
+                <LessonHintDim
+                    look={lookRects}
+                    padding={SPOTLIGHT_PADDING}
+                    press={[targetRect, alsoRect].filter(Boolean)}
+                />
             ) : null}
             {spotlight && targetRect && !ring && !lookRects ? (
                 <div
@@ -679,8 +676,8 @@ const LessonHint = ({
 LessonHint.propTypes = {
     // 答えのプログラムから描いたアクティビティ図（components/lesson-activity-diagram）。1 ページ目の文の上に出す
     activityDiagram: PropTypes.node,
-    // 吹き出しをステージの側に出すか（指す場所のそばに出すと、直すスクリプトの頭が隠れるとき・#4942）
-    aside: PropTypes.bool,
+    // 同じページでもう 1 つ押す場所（`steps[].alsoTarget`。スプライトをえらんでから、パレットのブロックを置くページ）
+    alsoTarget: PropTypes.string,
     blocksError: PropTypes.bool,
     blocksXml: PropTypes.string,
     colorMode: PropTypes.string,
@@ -701,7 +698,7 @@ LessonHint.propTypes = {
     }),
     lastResort: PropTypes.bool,
     mediaPath: PropTypes.string,
-    // パレットを使わないページか（`steps[].noPalette`。ステージをふさがないよう、パレットの上に出してよい）
+    // パレットを使わないページか（`steps[].noPalette`。スマホで、ステージをふさがないようパレットの上に出してよい）
     noPalette: PropTypes.bool,
     // 文言の下に添える一言（message descriptor）。読んで作るチャレンジの 1 ページ目の「答えは最後のページ」など
     note: PropTypes.object,

@@ -547,6 +547,7 @@ describe('lesson courses', () => {
                     ruby: null,
                     spotlight: true,
                     advanceOn: null,
+                    alsoTarget: null,
                     noPalette: false,
                 },
                 {
@@ -557,6 +558,7 @@ describe('lesson courses', () => {
                     ruby: null,
                     spotlight: false,
                     advanceOn: null,
+                    alsoTarget: null,
                     noPalette: false,
                 },
             ],
