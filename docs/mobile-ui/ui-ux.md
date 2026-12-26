@@ -117,7 +117,7 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 | パーツ              | data-testid                                | 役割                                                                                              |
 | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | ハンバーガー (☰)    | `mobile-side-rail-menu`                    | ドロワー (`MobileDrawer`) を開く                                                                  |
-| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: PC の旗と同じく、書きかえた Ruby（日本語）を先にブロックへ変えてから（`src/lib/mobile-run.js`）全画面ステージ起動 + `vm.start()` + `vm.greenFlag()`。まちがいがあれば全画面にせず、ルビー（日本語）タブでまちがいを知らせる / ⏹: `vm.stopAll()` + 全画面解除 |
+| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: PC の旗と同じく、書きかえた Ruby（日本語）を先にブロックへ変えてから（`src/lib/mobile-run.js`）全画面ステージ起動 + `vm.start()` + `vm.greenFlag()`。まちがいがあれば全画面にせず、ルビー（日本語）タブでまちがいを知らせる / ⏹: `vm.stopAll()` + 全画面解除。プログラムが動き終わったあとの ⏹ は、日本語タブの実行回数とトレース表を残す（`src/lib/dncl/dncl-keep-trace.js`。`docs/dncl/README.md` の「はじめからにする」） |
 | コード              | `mobile-side-rail-code`                    | upstream `BLOCKS_TAB_INDEX` に切替                                                                |
 | コスチューム        | `mobile-side-rail-costume`                 | upstream `COSTUMES_TAB_INDEX` に切替                                                              |
 | 音                  | `mobile-side-rail-sound`                   | upstream `SOUNDS_TAB_INDEX` に切替                                                                |
@@ -169,7 +169,7 @@ PC の画面では、このハンドル・カメラ・バックパックは「�
 
 | パーツ                       | data-testid                                | 役割                                              |
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| 停止ボタン (⏹ 赤)            | `mobile-side-rail-play`                    | サイドレールに残る。タップで全画面解除 + `vm.stopAll()` |
+| 停止ボタン (⏹ 赤)            | `mobile-side-rail-play`                    | サイドレールに残る。タップで全画面解除 + `vm.stopAll()`（動き終わったあとは、日本語タブの実行回数とトレース表を残す） |
 | ステージ menu の緑旗・赤丸   | upstream `.green-flag` / `.stop-all`       | 全画面でも使える                                  |
 | 全画面解除トグル (右上)      | upstream `.full-screen-button`             | upstream のまま                                    |
 
@@ -315,7 +315,7 @@ iPad は `useIsNarrowScreen` の閾値超え (短辺 ≥ 744 かつ高さ > 500)
 - `editor-wrapper` の flex を緩めて stage 列 (~250px) に収める
 - コードの上の付帯リンク（いまは「不具合を報告」だけ。フィードバックとプライバシーポリシーは「?」メニュー）は狭幅で破綻するので隠す
 - `stageSize` は `'small'` 強制 (gui.jsx 内の Smalruby マーカー)
-- ルビータブ・日本語タブのツールバーはエディタの欄を押し広げない。入りきらないときは真ん中の部品（ルビータブはスプライト切替、日本語タブは問題の約束）を外す（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。768×1024 の日本語タブは、それでも入りきらないので「行番号と罫線」のスイッチも `⋯` メニューへ移す（`docs/dncl/README.md`）
+- ルビータブ・日本語タブのツールバーはエディタの欄を押し広げない。入りきらないときは真ん中の部品（ルビータブはスプライト切替、日本語タブは問題の約束）を外す（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。iPad とスマホの横向きの日本語タブは、それでも入りきらないときに「行番号と罫線」「実行回数とトレース」「自動置換」のスイッチも、この順で入りきるまで `⋯` メニューへ移す（`docs/dncl/README.md`）
 
 → ブロック編集 + スプライト + ステージの三分割が、横スクロールなしで成立する。
 

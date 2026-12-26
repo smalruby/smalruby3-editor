@@ -53,6 +53,12 @@ const SLOW_TESTS = {
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,
     'test/integration/dncl-leave-untouched.test.js': 45,
+    // Estimated from a local run (#4802, #4985, #4988): not measured on CI yet.
+    'test/integration/dncl-run-counts-tabs.test.js': 160,
+    // Estimated from a local run (#4806): not measured on CI yet.
+    'test/integration/dncl-trace-beside-editor.test.js': 35,
+    // Estimated from a local run (#5124): not measured on CI yet.
+    'test/integration/dncl-step-bar-fits.test.js': 33,
     'test/integration/studuino-mode.test.js': 41,
     'test/integration/studuino-lesson-guard.test.js': 40,
     'test/integration/block-palette.test.js': 39,
@@ -61,6 +67,8 @@ const SLOW_TESTS = {
     'test/integration/backdrops.test.js': 37,
     'test/integration/smalruby-lessons-hint.test.js': 37,
     'test/integration/ruby-tab.test.js': 36,
+    // Estimated from a local run (#4803, #4829): not measured on CI yet.
+    'test/integration/ruby-tab-run-left-midway.test.js': 50,
     'test/integration/smalruby-lessons-library.test.js': 36,
     'test/integration/ruby-tab-completion-and-indent.test.js': 34,
     'test/integration/lesson-goal.test.js': 33,

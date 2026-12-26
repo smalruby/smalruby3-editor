@@ -174,6 +174,74 @@ $language-band-height: 1.75rem;
     left: $size-command-list-width;
 }
 
+/* The trace table of the Japanese tab (docs/design-system/code-tab.md の「日本語タブのトレースと実行回数」):
+   under the editor, so a line number and a row of the table are read one over the other. The editor
+   and the command list end over it. On a phone (held sideways, with no height to spare) it is right
+   of the editor, half and half. */
+$trace-height: 38%;
+
+.editorWrapperWithTrace {
+    bottom: $trace-height;
+}
+
+.commandListSlotWithTrace {
+    bottom: $trace-height;
+}
+
+.editorWrapperWithTraceBeside {
+    right: 50%;
+}
+
+/* The letters are 12px here (dncl-editor-beside-trace.js), and Monaco gives its hidden textarea the
+   same size inline. Safari on iOS zooms the page in when a text field under 16px takes the focus, so
+   the textarea keeps 16px. During a composition (.ime-input) it is shown over the line, in the size of
+   the letters. */
+.editorWrapperWithTraceBeside :global(.monaco-editor .inputarea:not(.ime-input)) {
+    font-size: 16px !important;
+}
+
+/* A column: while the program stepped one line at a time waits, the band of the step takes its height
+   from the trace under it (.trace of dncl-trace-table.css), and the last row stays in the window. */
+.tracePanel {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: $trace-height;
+    border-top: 1px solid $color-border;
+    box-sizing: border-box;
+}
+
+.tracePanelBeside {
+    top: calc(3rem + $language-band-height + var(--dncl-paste-report-height, 0px));
+    left: 50%;
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid $color-border;
+}
+
+.zoomControlsWithTrace {
+    bottom: calc($trace-height + 31px);
+}
+
+.zoomControlsWithTraceBeside {
+    right: calc(50% + 31px);
+}
+
+/* The line that ran, while the program stepped one line at a time waits
+   (docs/design-system/code-tab.md の「実行しているいまの行」). */
+.editorWrapper :global(.dncl-step-current) {
+    background-color: $color-trace-current;
+}
+
+/* The line of the editor picked from a row of the trace table. */
+.editorWrapper :global(.dncl-trace-pick) {
+    background-color: $color-trace-pick;
+    box-shadow: inset 3px 0 0 $looks-secondary;
+}
+
 /* Override Monaco Editor find widget position */
 .editorWrapper :global(.monaco-editor .find-widget) {
     right: 48px !important;
@@ -234,6 +302,46 @@ $language-band-height: 1.75rem;
     left: calc(100% - 1ch + 0.3em);
     border-left: 2px solid $text-primary;
     pointer-events: none;
+}
+
+/* The run counts of the Japanese tab: a badge right of the line number of each line of the program
+   (docs/design-system/code-tab.md の「日本語タブのトレースと実行回数」). The number is written by the
+   style sheet of dncl-run-counts.js (one rule for each number). */
+.editorWrapper :global(.dncl-run-count)::before {
+    position: absolute;
+    top: 50%;
+    left: 4px;
+    min-width: 30px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    transform: translateY(-50%);
+    border-radius: 8px;
+    background-color: $looks-light-transparent;
+    color: $looks-secondary;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.editorWrapper :global(.dncl-run-count-zero)::before {
+    opacity: 0.35;
+}
+
+/* After the program was changed, until the next run: the counts of the last run, faint. */
+.editorWrapper :global(.dncl-run-count-stale)::before {
+    opacity: 0.5;
+}
+
+.editorWrapper :global(.dncl-run-count-zero.dncl-run-count-stale)::before {
+    opacity: 0.2;
+}
+
+/* The write mode has no badges (they stay as decorations to move with the edited lines). */
+.editorWrapper :global(.dncl-run-count-hidden)::before {
+    display: none;
 }
 
 /* Value report bubble */

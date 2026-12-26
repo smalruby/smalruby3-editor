@@ -54,7 +54,7 @@
 
 ## スイッチ（独自。`toggle-switch/toggle-switch.jsx`）
 
-上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`、甲子園の練習ゲームの「広いログ」・`koshien-practice-game-wide-journal`）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
+上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`、甲子園の練習ゲームの「広いログ」・`koshien-practice-game-wide-journal`。これから日本語タブのツールバーに「実行回数とトレース」を足す・[`../code-tab.md`](../code-tab.md) の「日本語タブのトレースと実行回数」）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
 
 - **共有の部品**: `packages/scratch-gui/src/components/toggle-switch/toggle-switch.jsx` の `ToggleSwitch`（`checked`・`label`・`title`・`data-testid`・`onClick`）を使う。見た目は同じディレクトリの `toggle-switch.css` だけに書き、使う所の CSS に写しを作らない。高さは `size` で選ぶ（既定の `medium` は 32px でツールバー用、`small` は 24px で文字の行に並べるとき用）。メニューの項目をスイッチにするときは、項目に `role="switch"` と `aria-checked` を付け、直下に `SwitchTrack`（トラックとつまみだけ）を置く。クラス管理の先生の画面（`class-ai-settings.jsx`）は、色と大きさが違う別の部品のまま。
 - **切り替えボタンとの使い分け**: 2 つ以上の**並んだ選択肢から 1 つ選ぶ**（ステージの大きさ・スプライトの表示する / しない）は切り替えボタン。**1 つのことの ON / OFF だけ**で、ラベルに「何を」を書けば足りるもの（「行番号と罫線」「命令一覧」「自動置換」）はスイッチ。スイッチのラベルには「表示する」「使う」のような動詞を付けず、ON で何が見える・何が効くかの名前だけを書く（VS Code の設定と同じ）。

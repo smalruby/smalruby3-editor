@@ -9,6 +9,10 @@
  *    - Ruby tab: on a 768px iPad held upright, the sprites are chosen from the sprite pane beside the stage.
  * 2. The switch of the line numbers and the rules of the Japanese tab (Issue #4345): on a 768px iPad held
  *    upright, it is a switch item of the ⋯ menu, under 「問題の約束を変える…」.
+ * 3. The switch of the run counts and the trace of the Japanese tab (Issue #4651), a switch item of ⋯ as well.
+ * 4. The switch of the auto-correct of the Japanese tab (Issue #4651), a switch item of ⋯ as well: on a 768px
+ *    iPad held upright, while 「1 行進める」 is shown.
+ * The phones move the same parts in the same order (Issue #4671): a 667px phone held sideways needs the third.
  *
  * The toolbar is measured with the next part in it (`scrollWidth`); the width is remembered while the part is
  * out, and the part comes back when the toolbar is that wide again. The last part out comes back first.
@@ -31,4 +35,12 @@ const nextFitLevel = ({ level, max, scrollWidth, clientWidth, fullWidths }) => {
     return { level, fullWidths };
 };
 
-export { nextFitLevel };
+/**
+ * How many parts can leave the toolbar.
+ * @param {object} screen - What the toolbar is shown in.
+ * @param {boolean} screen.dnclMode - Whether it is the toolbar of the Japanese tab.
+ * @returns {number} The number of the parts.
+ */
+const maxFitLevel = ({ dnclMode }) => (dnclMode ? 4 : 1);
+
+export { maxFitLevel, nextFitLevel };

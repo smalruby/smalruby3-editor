@@ -666,7 +666,9 @@ class RubyBuilder {
     /**
      * `i を 1 から 10 まで 1 ずつ増やしながら繰り返す`: the variable is set to
      * the start, and the loop runs while it has not passed the end, adding the
-     * step at the end of each time.
+     * step at the end of each time. The step is written on the header line, so
+     * its Ruby line comes from the header line too: a run counts it there, and
+     * the value it gives belongs to the next time round (the trace table).
      * @param {object} s - The For.
      * @yields {object} The walks of its parts (./run.js).
      * @returns {Array<object>} The assignment and the loop.
@@ -683,7 +685,7 @@ class RubyBuilder {
         }
         const init = yield this.write(variable, yield this.expression(s.from));
         const increment = yield this.opWrite(variable, '+', step);
-        increment.jaLine = s.closeLine;
+        increment.jaLine = s.line;
         const body = yield this.statements(s.body);
         body.push(increment);
         const loop = {

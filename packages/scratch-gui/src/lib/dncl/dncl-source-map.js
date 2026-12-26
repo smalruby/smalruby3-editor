@@ -20,6 +20,44 @@ const cut = (text) => (text.length > QUOTE_LENGTH ? `${text.slice(0, QUOTE_LENGT
 const jaCodeOfLine = (line) =>
     codeOfLine(line.replace(/^\s*\(\s*\d+(?:-\d+)*\s*\)/, '').replace(/^[\s｜|│⎿└]*/, '')).trim();
 
+/** The most pairs of lines `matchLines` compares; past them, lines are matched in their order. */
+const MAX_MATCH_CELLS = 4000000;
+
+/**
+ * The lines of `to` the lines of `from` are: the longest common subsequence of the two.
+ * @param {Array<string>} from - The lines.
+ * @param {Array<string>} to - The other lines.
+ * @returns {Array<?number>} For each line of `from`, the 0-based index of its line in `to`, or null.
+ */
+const matchLines = (from, to) => {
+    const n = from.length;
+    const m = to.length;
+    if (n * m > MAX_MATCH_CELLS) return from.map((line, i) => (i < m && to[i] === line ? i : null));
+    // lengths[i][j]: the longest common lines of from[i..] and to[j..].
+    const lengths = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+            lengths[i][j] =
+                from[i] === to[j] ? lengths[i + 1][j + 1] + 1 : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+        }
+    }
+    const matched = new Array(n).fill(null);
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+        if (from[i] === to[j]) {
+            matched[i] = j;
+            i++;
+            j++;
+        } else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
+            i++;
+        } else {
+            j++;
+        }
+    }
+    return matched;
+};
+
 /**
  * Source map for DNCL ↔ Ruby line position mapping.
  *
@@ -80,6 +118,35 @@ class DnclSourceMap {
      */
     get jaLines() {
         return this._jaLines;
+    }
+
+    /**
+     * This map put on the lines of another Ruby: the Japanese of the editor written again after a
+     * run (`a = 1, b = 2` becomes 2 lines), while the blocks keep the lines of the Ruby that was
+     * run. The lines of the two Ruby are matched by their text (the longest common lines); a line
+     * of the other Ruby that matches none takes the Japanese line of the matched line above it.
+     * @param {string} ruby - The other Ruby.
+     * @returns {?DnclSourceMap} The map from the lines of `ruby` to the Japanese of this map, or
+     *     null when this map has not the Ruby it was made from.
+     */
+    forRuby(ruby) {
+        if (this.isOfRuby(ruby)) return this;
+        if (!this._rubyLines || typeof ruby !== 'string') return null;
+        const from = ruby.split('\n').map((line) => line.trim());
+        const to = this._rubyLines.map((line) => line.trim());
+        const matched = matchLines(from, to);
+        let previous = null;
+        const rubyToDncl = matched.map((at) => {
+            if (at !== null) previous = this._rubyToDncl[at];
+            return previous;
+        });
+        // The lines above the first matched one take the Japanese line of the first matched one.
+        const first = rubyToDncl.find((line) => line !== null) || 1;
+        return new DnclSourceMap(
+            rubyToDncl.map((line) => (line === null ? first : line)),
+            this._dnclToRuby.length,
+            this._jaLines ? { ja: this._jaLines.join('\n'), ruby } : { ruby },
+        );
     }
 
     /**

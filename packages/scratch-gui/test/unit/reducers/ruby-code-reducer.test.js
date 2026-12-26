@@ -1,5 +1,5 @@
 import RubyGenerator from '../../../src/lib/ruby-generator';
-import rubyCodeReducer, { updateRubyCodeTarget } from '../../../src/reducers/ruby-code';
+import rubyCodeReducer, { updateRubyCodeTarget, updateRubyFontSize } from '../../../src/reducers/ruby-code';
 
 describe('ruby-code reducer: updateRubyCodeTarget', () => {
     let spy;
@@ -29,5 +29,28 @@ describe('ruby-code reducer: updateRubyCodeTarget', () => {
         expect(state.target).toBe(target);
         expect(state.modified).toBe(false);
         expect(spy).not.toHaveBeenCalled();
+    });
+});
+
+// The size alone does not tell a default size the user zoomed to from the first one (Issue #4987).
+describe('ruby-code reducer: updateRubyFontSize', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('starts with a default size that nobody chose', () => {
+        const state = rubyCodeReducer(undefined, { type: 'init' });
+        expect(state.defaultFontSizeChosen).toBe(false);
+    });
+
+    test('knows that the user zoomed to the default size', () => {
+        const state = rubyCodeReducer(undefined, updateRubyFontSize(16, { defaultChosen: true }));
+        expect(state.fontSize).toBe(16);
+        expect(state.defaultFontSizeChosen).toBe(true);
+    });
+
+    test('forgets it when the size is set without saying so', () => {
+        const chosen = rubyCodeReducer(undefined, updateRubyFontSize(16, { defaultChosen: true }));
+        const state = rubyCodeReducer(chosen, updateRubyFontSize(16));
+        expect(state.fontSize).toBe(16);
+        expect(state.defaultFontSizeChosen).toBe(false);
     });
 });

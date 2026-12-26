@@ -1,4 +1,6 @@
+import { editorFontSize } from '../../../src/containers/ruby-tab/dncl-editor-beside-trace';
 import { resetDisplay } from '../../../src/lib/reset-display.js';
+import rubyCodeReducer, { updateRubyFontSize } from '../../../src/reducers/ruby-code';
 
 describe('reset-display', () => {
     beforeEach(() => window.localStorage.clear());
@@ -43,5 +45,28 @@ describe('reset-display', () => {
         expect(window.localStorage.getItem('smalruby:handyFeatures')).toBe('true');
         // The item cannot be pressed then (textbook-settings-items.jsx), so no notice is shown either
         expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    // On a phone held sideways the editor beside the trace starts with smaller letters (Issue #4987).
+    test.each([
+        ['16px chosen with the zoom buttons', 16, true],
+        ['14px', 14, false],
+        ['12px', 12, false],
+    ])('puts the letters of the editor back to the first size from %s', (_name, fontSize, defaultChosen) => {
+        let rubyCode = rubyCodeReducer(undefined, updateRubyFontSize(fontSize, { defaultChosen }));
+        const shownSize = (besideTrace) =>
+            editorFontSize({
+                besideTrace,
+                fontSize: rubyCode.fontSize,
+                defaultSizeChosen: rubyCode.defaultFontSizeChosen,
+            });
+        expect(shownSize(true)).toBe(fontSize);
+
+        resetDisplay((action) => {
+            rubyCode = rubyCodeReducer(rubyCode, action);
+        }, 'ja');
+
+        expect(shownSize(true)).toBe(12);
+        expect(shownSize(false)).toBe(16);
     });
 });

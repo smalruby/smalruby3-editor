@@ -9,6 +9,7 @@ import {
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
+    startsClosedBesideTrace,
 } from '../../../../src/lib/command-list/command-list-view';
 
 describe('command-list-view: open or closed', () => {
@@ -51,6 +52,20 @@ describe('command-list-view: a drawer over the editor', () => {
 
     test('not beside a wide editor', () => {
         expect(isCommandListOverlay({ narrowScreen: false, narrowEditor: false })).toBe(false);
+    });
+});
+
+describe('command-list-view: beside the trace on a phone', () => {
+    test('starts closed when the trace is shown on a phone held sideways', () => {
+        expect(startsClosedBesideTrace({ narrowScreen: true, traceShown: true })).toBe(true);
+    });
+
+    test('stays as it is on a wide screen with the trace', () => {
+        expect(startsClosedBesideTrace({ narrowScreen: false, traceShown: true })).toBe(false);
+    });
+
+    test('stays as it is on a phone without the trace', () => {
+        expect(startsClosedBesideTrace({ narrowScreen: true, traceShown: false })).toBe(false);
     });
 });
 

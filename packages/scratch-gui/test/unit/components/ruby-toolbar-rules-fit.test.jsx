@@ -89,7 +89,8 @@ describe('ruby-toolbar: the switch of the line numbers and the rules when the to
     const contentWidth = (toolbar) =>
         450 +
         (toolbar.querySelector('[data-testid="ruby-tab-problem-settings"]') ? 140 : 0) +
-        (toolbar.querySelector('[data-testid="ruby-toolbar-rules"]') ? 110 : 0);
+        (toolbar.querySelector('[data-testid="ruby-toolbar-rules"]') ? 110 : 0) +
+        (toolbar.querySelector('[data-testid="ruby-toolbar-step-line"]') ? 90 : 0);
 
     beforeEach(() => {
         clientWidth = 508;
@@ -272,6 +273,29 @@ describe('ruby-toolbar: the switch of the line numbers and the rules when the to
         clientWidth = 700;
         act(() => observers.forEach((o) => o.callback([])));
         expect(byTestId(container, 'ruby-toolbar-rules')).toBeInTheDocument();
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeInTheDocument();
+    });
+
+    // 「1 行進める」 comes and goes with the switch of the run counts and the trace. The toolbar keeps its width
+    // then, so the ResizeObserver does not call: the toolbar measures again by itself
+    test('the toolbar is measured again when the button to run one line comes and goes', () => {
+        clientWidth = 760;
+        const props = baseProps();
+        const { container, rerender } = renderToolbar(props);
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeInTheDocument();
+
+        const rerenderToolbar = (onStepLine) =>
+            rerender(
+                <IntlProvider locale="ja" messages={ja}>
+                    <RubyToolbar {...props} onStepLine={onStepLine} />
+                </IntlProvider>,
+            );
+        rerenderToolbar(jest.fn());
+        expect(byTestId(container, 'ruby-toolbar-step-line')).toBeInTheDocument();
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeNull();
+        expect(byTestId(container, 'ruby-toolbar-rules')).toBeInTheDocument();
+
+        rerenderToolbar(null);
         expect(byTestId(container, 'ruby-tab-problem-settings')).toBeInTheDocument();
     });
 

@@ -1688,6 +1688,93 @@ export default {
     'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
     'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
     'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
+    'gui.rubyToolbar.runCountsSwitch': 'じっこうかいすうとトレース',
+    'gui.rubyToolbar.runCountsSwitchTitle':
+        'じっこうしたかいすうをぎょうばんごうのよこに、へんすうのあたいのへんかをひょうにだす',
+    'gui.dnclTraceTable.label': 'トレースひょう',
+    'gui.dnclTraceTable.iteration': 'かい',
+    'gui.dnclTraceTable.line': 'ぎょう',
+    'gui.dnclTraceTable.output': 'ひょうじ',
+    'gui.dnclTraceTable.start': 'はじめ',
+    'gui.dnclTraceTable.end': 'おわり',
+    'gui.dnclTraceTable.notRun':
+        'まだじっこうしていません。▶（じっこう）をおすと、ここにへんすうのあたいのへんかがでます。',
+    'gui.dnclStepBar.status': 'いま {line} をじっこうしたところ（{count} ほめ）',
+    'gui.dnclStepBar.step': '1 ぎょうすすめる',
+    'gui.dnclStepBar.toEnd': 'さいごまで',
+    'gui.rubyToolbar.stepLine': '1 ぎょうすすめる',
+    'gui.rubyToolbar.stepLineTitle': '1 ぎょうだけじっこうしてとまる',
+    'gui.dnclTraceTable.noChanges': 'あたいがかわったぎょうも、ひょうじしたぎょうもありませんでした。',
+    'gui.dnclTraceTable.noChangesYet': 'まだあたいがかわったぎょうも、ひょうじしたぎょうもありません。',
+    'gui.dnclTraceTable.stale': 'プログラムがかわりました。もういちどじっこうするとひょうがあたらしくなります。',
+    'gui.dnclTraceTable.truncated': 'じっこうがながいので、はじめのぶぶんだけをひょうにしました。',
+    'gui.dnclTraceTable.legend':
+        'ふとじは、そのぎょうでかわったあたいです。ひょうのぎょうをおすと、エディタのそのぎょうがひかります。',
+    'gui.dnclTracePrediction.steps': 'てじゅん',
+    'gui.dnclTracePrediction.predict': 'よそうする',
+    'gui.dnclTracePrediction.run': 'じっこうする',
+    'gui.dnclTracePrediction.compare': 'てらしあわせる',
+    'gui.dnclTracePrediction.fix': 'なおす',
+    'gui.dnclTracePrediction.fillLabel': 'よそうでうめるもの',
+    'gui.dnclTracePrediction.fillAll': 'ひょうをぜんぶ',
+    'gui.dnclTracePrediction.fillOutput': 'ひょうじされるものだけ',
+    'gui.dnclTracePrediction.make': 'よそうのひょうをつくる',
+    'gui.dnclTracePrediction.remake': 'プログラムからつくりなおす',
+    'gui.dnclTracePrediction.predictNoteAll':
+        'じっこうするまえに、ひょうをてでうめるつもりでへんすうのあたいをよそうしてかきましょう（はいいろはかいてあるもの）。',
+    'gui.dnclTracePrediction.predictNoteOutput': 'じっこうするまえに、ひょうじされるものをよそうしてかきましょう。',
+    'gui.dnclTracePrediction.addRow': '＋ ぎょうをたす',
+    'gui.dnclTracePrediction.removeRow': '− ぎょうをへらす',
+    'gui.dnclTracePrediction.toRun': 'つぎへ: じっこうする',
+    'gui.dnclTracePrediction.runNote': 'ツールバーの ▶（じっこう）をおしましょう。じっこうしたら、てらしあわせます。',
+    'gui.dnclTracePrediction.runNoteNoPrediction':
+        'ツールバーの ▶（じっこう）をおしましょう。さきによそうしたいときは、① でよそうのひょうをつくりましょう。',
+    'gui.dnclTracePrediction.runNoteRunning': 'じっこうしています。おわったら、てらしあわせます。',
+    'gui.dnclTracePrediction.runNoteRunningNoPrediction': 'じっこうしています。',
+    'gui.dnclTracePrediction.runNoteAsking':
+        'プログラムがにゅうりょくをまっています。コンソールにあたいをにゅうりょくしましょう。',
+    'gui.dnclTracePrediction.runNoteStepping':
+        '「1 ぎょうすすめる」で 1 ぎょうずつ、「さいごまで」でのこりをじっこうします。おわったらてらしあわせます。',
+    'gui.dnclTracePrediction.runNoteSteppingNoPrediction':
+        '「1 ぎょうすすめる」で 1 ぎょうずつ、「さいごまで」でのこりをじっこうします。',
+    'gui.dnclTracePrediction.runNoteRan':
+        'じっこうしたけっかです。「よそうとてらしあわせる」でくらべられます。もういちどじっこうするときは、▶（じっこう）をおしましょう。',
+    'gui.dnclTracePrediction.runNoteRanNoPrediction':
+        'じっこうしたけっかです。よそうとくらべたいときは、① でよそうのひょうをつくりましょう。',
+    'gui.dnclTracePrediction.runNoteRanNothing':
+        'じっこうしましたが、てらしあわせるあたいがありません。プログラムをみなおして、もういちど ▶（じっこう）をおしましょう。',
+    'gui.dnclTracePrediction.runNoteRanWithoutLines':
+        'じっこうしたけっかです。このプログラムには、ぎょうごとのじっこうかいすうをつけられませんでした。',
+    'gui.dnclTracePrediction.runNoteInterrupted':
+        'じっこうがとちゅうでおわりました。もういちど ▶（じっこう）をおしましょう。',
+    'gui.dnclTracePrediction.toCompare': 'よそうとてらしあわせる',
+    'gui.dnclTracePrediction.noPrediction':
+        'まだよそうがありません。さきに「よそうのひょうをつくる」をおしてかきましょう。',
+    'gui.dnclTracePrediction.notRunYet': 'さきにプログラムをじっこうしてから、てらしあわせましょう。',
+    'gui.dnclTracePrediction.summary': 'あったらん: {ok}　ちがったらん: {ng}',
+    'gui.dnclTracePrediction.allMatched': 'ぜんぶあいました。プログラムをただしくよめています。',
+    'gui.dnclTracePrediction.compareLegend':
+        'オレンジのらんをおすと、そのあたいをきめたぎょうがエディタでひかります。',
+    'gui.dnclTracePrediction.actual': 'じっさい: {value}',
+    'gui.dnclTracePrediction.blank': '（から）',
+    'gui.dnclTracePrediction.decided':
+        '{row}{name} は {line} のぎょうできまりました（{from} → {value}）。エディタでひかっているぎょうをよみなおしてみましょう。',
+    'gui.dnclTracePrediction.decidedNoFrom':
+        '{row}{name} は {line} のぎょうできまりました（{value}）。エディタでひかっているぎょうをよみなおしてみましょう。',
+    'gui.dnclTracePrediction.rowStart': 'はじめの ',
+    'gui.dnclTracePrediction.rowEnd': 'おわりの ',
+    'gui.dnclTracePrediction.rowIteration': '{n} かいめの ',
+    'gui.dnclTracePrediction.rowEndOfLoop': '{loop} のくりかえしのおわりの ',
+    'gui.dnclTracePrediction.rowIterationOfLoop': '{loop} のくりかえしの {n} かいめの ',
+    'gui.dnclTracePrediction.rowIterationRow': '{n} かいめの {order} ばんめのぎょうの ',
+    'gui.dnclTracePrediction.rowIterationRowOfLoop': '{loop} のくりかえしの {n} かいめの {order} ばんめのぎょうの ',
+    'gui.dnclTracePrediction.rowLine': '{n} ぎょうめの ',
+    'gui.dnclTracePrediction.fixNote':
+        'よそうのよみちがいなら「よそうをなおす」、プログラムをまちがえていたらなおして「もういちどじっこうする」をおしましょう。',
+    'gui.dnclTracePrediction.fixPrediction': 'よそうをなおす',
+    'gui.dnclTracePrediction.fixRun': 'もういちどじっこうする',
+    'gui.dnclTracePrediction.toFix': 'つぎへ: なおす',
+    'gui.dnclTracePrediction.cellLabel': '{row}{name}',
     'gui.confirmNotice.cancel': 'やめる',
     'gui.problemSettingsModal.title': 'もんだいのやくそく',
     'gui.problemSettingsModal.explanation':

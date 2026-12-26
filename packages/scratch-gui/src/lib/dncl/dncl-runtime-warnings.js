@@ -7,7 +7,7 @@
 import { defineMessages } from 'react-intl';
 import { rubyMarkersOf } from '../ruby-markers';
 import { jaCodeOfLine } from './dncl-source-map';
-import { rubyVariable } from './ja-notation-table';
+import { japaneseName } from './ja-notation-table';
 
 const messages = defineMessages({
     indexOutOfRange: {
@@ -74,14 +74,6 @@ const messages = defineMessages({
  * To add a check, add its words here and in the locales (`describe` builds the values).
  */
 const DESCRIBERS = {};
-
-/**
- * The Japanese name of a Scratch variable or list of the Japanese mode:
- * `_array_A_` and `_var_A_` are `A`.
- * @param {string} name - The Scratch name.
- * @returns {string} The Japanese name.
- */
-const japaneseName = (name) => rubyVariable(`@${name}`) || name;
 
 /**
  * The index as the program counts it. The VM index starts at 1; the program counts

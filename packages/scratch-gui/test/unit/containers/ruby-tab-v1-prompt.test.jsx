@@ -48,6 +48,7 @@ const makeStore = () => {
             getTargetForStage: () => null,
             on: jest.fn(),
             off: jest.fn(),
+            prependListener: jest.fn(),
             removeListener: jest.fn(),
         },
         editingTarget: target,

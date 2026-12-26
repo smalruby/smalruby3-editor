@@ -60,6 +60,19 @@ const isNarrowEditor = (editorWidth) => editorWidth > 0 && editorWidth < COMMAND
 const isCommandListOverlay = ({ narrowScreen, narrowEditor }) => !!narrowScreen || !!narrowEditor;
 
 /**
+ * Whether the command list closes when the trace is shown beside the editor on a
+ * phone held sideways: the drawer over the half-wide editor would leave the lines
+ * of the program too narrow to read (docs/design-system/code-tab.md の「スマホ（横向き）」).
+ * It closes without being remembered, so the switch opens it again and a wide
+ * screen keeps it as it was.
+ * @param {object} view - The view.
+ * @param {boolean} view.narrowScreen - Whether the screen is a phone's (useIsNarrowScreen).
+ * @param {boolean} view.traceShown - Whether the trace of the Japanese tab is shown.
+ * @returns {boolean} Whether it starts closed.
+ */
+const startsClosedBesideTrace = ({ narrowScreen, traceShown }) => !!narrowScreen && !!traceShown;
+
+/**
  * The lines of a command the list shows: the lines as they are written, but
  * not the lines of the body that are only a blank (the indented `□` under
  * `もし □ ならば:`). So the commands that start alike differ in the list
@@ -78,4 +91,5 @@ export {
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
+    startsClosedBesideTrace,
 };
