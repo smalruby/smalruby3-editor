@@ -64,6 +64,23 @@ describe('Ruby Roundtrip: a calculation in parentheses in a condition (issue #52
         await roundTrip(write('@a < (g(1) + 1)'), write('@a < g(1) + 1'));
     });
 
+    // `elsif` has no place for the command before the condition, so it is written back as an `if` in `else`
+    test('a command before the condition in the parentheses of elsif', async () => {
+        const code = PLACES[1][1]('(@c = 5; @a < 3)');
+        const written = lines(
+            'if @b == 1',
+            '  move(2)',
+            'else',
+            '  @c = 5',
+            '  if @a < 3',
+            '    move(1)',
+            '  end',
+            'end',
+        );
+        await roundTrip(code, written);
+        await roundTrip(written);
+    });
+
     // The value of `case` is kept as written in a comment, so it keeps the parentheses
     test('case / when', async () => {
         const write = (subject, value) => lines(`case ${subject}`, `when ${value}`, '  move(1)', 'end');
