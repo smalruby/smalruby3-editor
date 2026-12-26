@@ -33,6 +33,12 @@ import {
     pinnedTodayAssignment,
     streamTodayAssignment,
 } from '../../lib/classroom-today-assignment.js';
+import {
+    TODAY_LESSON_REASON,
+    showsCurrentFullscreen,
+    suggestTodayLesson,
+    todayLessonCandidates,
+} from '../../lib/classroom-today-lesson.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
@@ -51,6 +57,7 @@ import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherPresenceTab, { PRESENCE_REFRESH_MS } from './teacher-presence-tab.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import TeacherStandardAssignments, { standardMessages } from './teacher-standard-assignments.jsx';
+import TeacherTodayLessonCard from './teacher-today-lesson-card.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
 import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
@@ -1159,6 +1166,7 @@ BoardLoading.propTypes = {
  * screen: join code, seats and counts). Joined / submitted come from the same summary as the opened row.
  * @param {object} props - component props
  * @param {?{classroom: object, date: string}} props.current - the current assignment
+ * @param {string} [props.fullscreenVariant] - secondary when the「今日の授業」card above has the main button (R2)
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
@@ -1166,7 +1174,15 @@ BoardLoading.propTypes = {
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen, onShowFullscreen, summary }) => {
+const CurrentAssignmentCard = ({
+    current,
+    fullscreenVariant = 'primary',
+    hasUndecided,
+    loading = false,
+    onOpen,
+    onShowFullscreen,
+    summary,
+}) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
@@ -1297,7 +1313,7 @@ const CurrentAssignmentCard = ({ current, hasUndecided, loading = false, onOpen,
                 <ClassroomButton
                     className={styles.streamCardButton}
                     dataTestId="classroom-board-current-fullscreen"
-                    variant="primary"
+                    variant={fullscreenVariant}
                     onClick={handleFullscreen}
                 >
                     <span aria-hidden="true">{'⛶ '}</span>
@@ -1321,6 +1337,8 @@ CurrentAssignmentCard.propTypes = {
         date: PropTypes.string.isRequired,
         pinned: PropTypes.bool,
     }),
+    /** The「今日の授業」card above has the stream's main button (R2・#3815): then this one is secondary. */
+    fullscreenVariant: PropTypes.oneOf(['primary', 'secondary']),
     hasUndecided: PropTypes.bool,
     /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
     loading: PropTypes.bool,
@@ -1427,20 +1445,24 @@ const TeacherAssignmentBoard = ({
     allClassrooms,
     allGroups,
     archivedClassrooms,
+    canPostToGoogle = false,
     classrooms,
     classroomsLoaded = true,
     downloadProgress,
     error,
     errorTitle,
     group,
+    initialChosenTodayId = null,
     initialOpenId,
     initialTab,
     isLoading,
     onCreateAssignmentInClass,
+    onChosenTodayChange,
     onCreateFromStandard,
     onDownloadClassAll,
     onLoadAssignmentSummary,
     onLoadGroupPresence,
+    onMakeTodayLesson,
     onRestoreClassroom,
     onReuseAssignment,
     onSelectClassroom,
@@ -1454,6 +1476,7 @@ const TeacherAssignmentBoard = ({
     rowMemory,
     screenMemory,
     shared,
+    showGoogleWords = false,
 }) => {
     const intl = useIntl();
     // ［ストリーム］［授業］(Google Classroom). A class opens on the stream (B5);
@@ -1498,6 +1521,33 @@ const TeacherAssignmentBoard = ({
         numberOf: standardTimeNumbers(classrooms, standardIndex),
         todayId: pinnedId,
     });
+    // 「今日の授業」のカード（#3815）: C1〜C6 で決めた課題。［ほかの課題にする］で選んだ課題があればそれ。
+    // 選んだ課題はコンテナが覚える（#4268）: ［⛶ 全画面で映す］は課題の画面へ移ってボードを外すので、
+    // ボードの中だけに持つと、映して戻ったときにおすすめへ戻ってしまう。
+    const [chosenTodayId, setChosenTodayIdState] = useState(initialChosenTodayId);
+    const setChosenTodayId = useCallback(
+        (id) => {
+            setChosenTodayIdState(id);
+            if (onChosenTodayChange) onChosenTodayChange(id);
+        },
+        [onChosenTodayChange],
+    );
+    const todayNow = Date.now();
+    const todayChoices = todayLessonCandidates(
+        sections.flatMap((section) => section.classrooms),
+        todayNow,
+    );
+    const chosenToday = chosenTodayId ? todayChoices.find((c) => c.classroomId === chosenTodayId) : null;
+    const todaySuggestion =
+        tab === 'stream'
+            ? chosenToday
+                ? { classroom: chosenToday, reason: TODAY_LESSON_REASON.CHOSEN, previous: null }
+                : suggestTodayLesson(classrooms, {
+                      now: todayNow,
+                      numberOf: standardTimeNumbers(classrooms, standardIndex),
+                      todayId: pinnedId,
+                  })
+            : null;
     // 「これからの課題」は先生の画面では開いておく（準備で触るため・#3809）。閉じたトピックだけを覚える。
     const [closedLater, setClosedLater] = useState({});
     const handleToggleLater = useCallback((e) => {
@@ -2259,15 +2309,33 @@ const TeacherAssignmentBoard = ({
                                 : null}
                         </span>
                     </div>
+                    <TeacherTodayLessonCard
+                        canPostToGoogle={canPostToGoogle}
+                        choices={todayChoices}
+                        isLoading={isLoading}
+                        now={todayNow}
+                        showGoogleWords={showGoogleWords}
+                        suggestion={todaySuggestion}
+                        todayId={pinnedId}
+                        onChoose={setChosenTodayId}
+                        onDone={setPinToast}
+                        onMakeTodayLesson={onMakeTodayLesson || null}
+                        onOpen={onSelectClassroom}
+                        onShowFullscreen={handleProjectCurrent}
+                    />
                     <div className={styles.streamColumns}>
                         <div className={styles.streamSide}>
                             <CurrentAssignmentCard
                                 current={current}
+                                fullscreenVariant={todaySuggestion ? 'secondary' : 'primary'}
                                 hasUndecided={(classrooms || []).some(isLessonDateUndecided)}
                                 loading={!classroomsLoaded}
                                 summary={current ? summaries[current.classroom.classroomId] : null}
                                 onOpen={onSelectClassroom}
-                                onShowFullscreen={handleProjectCurrent}
+                                // 2 つのカードが別の課題を出すあいだは、今日の授業でない参加コードを映さない（#4099）。
+                                onShowFullscreen={
+                                    showsCurrentFullscreen(todaySuggestion, current) ? handleProjectCurrent : null
+                                }
                             />
                             <RetentionCard retention={retention} onOpen={handleOpenRetentionEntry} />
                         </div>
@@ -2714,6 +2782,8 @@ TeacherAssignmentBoard.propTypes = {
     allClassrooms: PropTypes.arrayOf(PropTypes.object),
     allGroups: PropTypes.arrayOf(PropTypes.object),
     archivedClassrooms: PropTypes.arrayOf(PropTypes.object),
+    /** A Google teacher whose class is linked to a Google Classroom course: offer posting today's lesson (#3815). */
+    canPostToGoogle: PropTypes.bool,
     /** The assignment list has arrived (#3572). Until then the loading shape, not 「まだ課題がありません」. */
     classroomsLoaded: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
@@ -2724,11 +2794,15 @@ TeacherAssignmentBoard.propTypes = {
     error: PropTypes.string,
     errorTitle: PropTypes.string,
     group: PropTypes.object.isRequired,
+    /** The assignment chosen with［ほかの課題にする］, kept by the container (#4268). */
+    initialChosenTodayId: PropTypes.string,
     /** The assignment row to open when the board mounts (back from its detail with ✕). */
     initialOpenId: PropTypes.string,
     initialTab: PropTypes.oneOf(['stream', 'classwork', 'now']),
     isLoading: PropTypes.bool,
     onCreateAssignmentInClass: PropTypes.func.isRequired,
+    /** (classroomId|null) => void: the assignment chosen for「今日の授業」changed (#4268). */
+    onChosenTodayChange: PropTypes.func,
     /** 標準課題から作る (#3036): (group, creations) => Promise<number>。渡さなければメニューに出さない。 */
     onCreateFromStandard: PropTypes.func,
     onDownloadClassAll: PropTypes.func,
@@ -2759,6 +2833,10 @@ TeacherAssignmentBoard.propTypes = {
     onUpdateGroup: PropTypes.func,
     onUpdateGroupTopics: PropTypes.func.isRequired,
     shared: PropTypes.object,
+    /** ［今日の授業にする］(#3815): (classroom, {postToGoogle}) => Promise<?{posted}>. */
+    onMakeTodayLesson: PropTypes.func,
+    /** The teacher signed in with Google; otherwise no Google Classroom words (#3815). */
+    showGoogleWords: PropTypes.bool,
 };
 
 export default TeacherAssignmentBoard;

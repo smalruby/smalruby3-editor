@@ -54,7 +54,7 @@ import TeacherGradingShapes, { ShapeDots, ShapeTags, shapeMessages, shapedCells 
 import TeacherLegacyImport from './teacher-legacy-import.jsx';
 import TeacherOverallGrade from './teacher-overall-grade.jsx';
 import { TeacherScreen } from './teacher-view-layout.jsx';
-import useEscapeLayer from './use-escape-layer.js';
+import useDismissMenu from './use-dismiss-menu.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const evalMessages = defineMessages({
@@ -303,28 +303,15 @@ EvalStatus.propTypes = {
 const ExportMenu = ({ disabled, onExportAuditCsv, onExportEvaluationCsv }) => {
     const [open, setOpen] = useState(false);
     const rootRef = useRef(null);
-
-    useEffect(() => {
-        if (!open) return;
-        const handleOutside = (e) => {
-            if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
-        };
-        document.addEventListener('mousedown', handleOutside);
-        return () => document.removeEventListener('mousedown', handleOutside);
-    }, [open]);
+    // A click outside closes the list. Escape closes it too in the teacher's class
+    // management, the focus back on the toggle (#3484, use-dismiss-menu.js).
+    useDismissMenu(open, setOpen, rootRef);
     // A busy run disables the toggle; don't leave the list floating over it.
     useEffect(() => {
         if (disabled) setOpen(false);
     }, [disabled]);
 
     const handleToggle = useCallback(() => setOpen((prev) => !prev), []);
-    // Escape closes the list in the teacher's class management, the focus back on the toggle (#3484).
-    const handleClose = useCallback(() => setOpen(false), []);
-    const findToggle = useCallback(
-        () => (rootRef.current ? rootRef.current.querySelector('[aria-haspopup]') : null),
-        [],
-    );
-    useEscapeLayer(open, handleClose, { opener: findToggle });
     const handleEvaluation = useCallback(() => {
         setOpen(false);
         onExportEvaluationCsv();

@@ -21,6 +21,7 @@ const defaultProps = () => ({
     isOpen: false,
     notifications: [],
     unreadCount: 0,
+    onClose: jest.fn(),
     onMarkAllRead: jest.fn(),
     onOpenLink: jest.fn(),
     onShowAll: jest.fn(),
@@ -136,6 +137,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
                             isOpen={isOpen}
                             notifications={many(1)}
                             unreadCount={1}
+                            onClose={() => setOpen(false)}
                             onToggle={() => setOpen((v) => !v)}
                         />
                     </TeacherEscapeScope>
@@ -170,5 +172,65 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
         expect(screen.getByTestId('classroom-notifications-mark-all-read')).toBeDisabled();
         expect(screen.getByTestId('classroom-notifications-open-all')).toBeEnabled();
+    });
+
+    // #4335: ほかのメニュー（⋮・＋ 作成・アバター・［ほかの課題にする］）と同じく、外側のクリックで閉じる。
+    const OpenablePanel = () => {
+        const [isOpen, setOpen] = React.useState(true);
+        return (
+            <IntlProvider locale="en">
+                <div>
+                    <button data-testid="outside" type="button">
+                        {'outside'}
+                    </button>
+                    <TeacherNotifications
+                        {...defaultProps()}
+                        isOpen={isOpen}
+                        notifications={many(2)}
+                        unreadCount={2}
+                        onClose={() => setOpen(false)}
+                        onToggle={() => setOpen((v) => !v)}
+                    />
+                </div>
+            </IntlProvider>
+        );
+    };
+
+    test('外側のクリックでパネルを閉じる (#4335)', () => {
+        render(<OpenablePanel />);
+        expect(screen.getByTestId('classroom-notifications-panel')).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByTestId('outside'));
+        expect(screen.queryByTestId('classroom-notifications-panel')).toBeNull();
+    });
+
+    test('パネルの中のクリックでは閉じない。ベルの押し直しで閉じて、また開かない (#4335)', () => {
+        render(<OpenablePanel />);
+        fireEvent.mouseDown(screen.getByTestId('classroom-notification-item-id-0'));
+        fireEvent.mouseDown(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.mouseDown(screen.getByTestId('classroom-notifications-open-all'));
+        expect(screen.getByTestId('classroom-notifications-panel')).toBeInTheDocument();
+        const bell = screen.getByTestId('classroom-notifications-button');
+        fireEvent.mouseDown(bell);
+        fireEvent.click(bell);
+        expect(screen.queryByTestId('classroom-notifications-panel')).toBeNull();
+    });
+
+    test('閉じているときの外側のクリックでは onClose も onToggle も呼ばない (#4335)', () => {
+        const onClose = jest.fn();
+        const onToggle = jest.fn();
+        renderNotifications({ onClose, onToggle });
+        fireEvent.mouseDown(document.body);
+        expect(onClose).not.toHaveBeenCalled();
+        expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    test('外側のクリックでは onToggle ではなく onClose を呼ぶ (#4335)', () => {
+        const onClose = jest.fn();
+        const onToggle = jest.fn();
+        renderNotifications({ isOpen: true, onClose, onToggle });
+        fireEvent.mouseDown(document.body);
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onToggle).not.toHaveBeenCalled();
     });
 });

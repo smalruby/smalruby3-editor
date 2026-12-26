@@ -40,6 +40,16 @@ const renderScreen = (props = {}) =>
     );
 
 describe('StudentClassAssignments (EPIC #2704)', () => {
+    test('the reflection link at the top right opens the reflection, and is hidden without the handler (#3816)', () => {
+        const onOpenReflection = jest.fn();
+        const { unmount } = renderScreen({ onOpenReflection });
+        fireEvent.click(screen.getByTestId('class-assignments-reflection'));
+        expect(onOpenReflection).toHaveBeenCalled();
+        unmount();
+        renderScreen();
+        expect(screen.queryByTestId('class-assignments-reflection')).toBeNull();
+    });
+
     test('shows the pinned assignment above the list and moves to it', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
@@ -65,6 +75,17 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
         expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
         expect(screen.getByTestId('class-assignment-row-a0')).toHaveTextContent('10/13');
+    });
+
+    // 「未提出」の札はふりかえりの見出しだけで使う。課題の一覧の凡例は 4 つの状態のまま（#4270）
+    test('the legend lists the four statuses of the list, without "Not submitted" of the reflection (#4270)', () => {
+        renderScreen();
+        const legend = screen.getByTestId('class-assignments-legend');
+        const statuses = Array.from(legend.querySelectorAll('[data-testid="class-assignment-status"]')).map((el) =>
+            el.getAttribute('data-status'),
+        );
+        expect(statuses).toEqual(['todo', 'inProgress', 'submitted', 'returned']);
+        expect(legend).not.toHaveTextContent('Not submitted');
     });
 
     test("today's assignment is only in the band; past rows come newest first (#3808)", () => {
@@ -179,6 +200,11 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             expect(onSelect).toHaveBeenCalledWith(data.assignments[1]);
         });
 
+        test('hides the reflection link, which cannot read the own submissions from the expired assignment (#3816)', () => {
+            renderScreen({ classAssignments: live, currentName: 'はじめに', onOpenReflection: jest.fn() });
+            expect(screen.queryByTestId('class-assignments-reflection')).toBeNull();
+        });
+
         test('without the name of the current assignment, says it without the name', () => {
             renderScreen({ classAssignments: live, currentName: null });
             expect(screen.getByTestId('class-assignments-expired')).toHaveTextContent(
@@ -268,7 +294,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         todayAssignmentId: 'pin',
         assignments: [
             { classroomId: 'pin', name: '今日', topic: null, sortDate: '2026-12-16', status: 'todo' },
-            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無ければ、あとで作った第 3 時が新しいほう。
+            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無くても、名前の逆の順で第 5 時が先（#4140）。
             {
                 classroomId: 's5',
                 name: '第5時',
@@ -304,10 +330,11 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         expect(global.fetch.mock.calls[0][0]).toMatch(/index\.json$/);
     });
 
-    test('keeps the server order when the catalog cannot be read', async () => {
+    test('goes by the name (newest first) when the catalog cannot be read, like the teacher board (#4140)', async () => {
         global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
         await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-        expect(rowIds()).toEqual(['s3', 's5']);
+        // 第何時が分からなければ名前で比べ、過ぎた課題は逆の順（サーバーの順ではない）。
+        expect(rowIds()).toEqual(['s5', 's3']);
     });
 });

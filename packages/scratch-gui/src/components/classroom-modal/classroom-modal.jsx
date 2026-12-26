@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
@@ -21,6 +21,7 @@ import {
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
+import StudentReflection from './student-reflection.jsx';
 import StudentReplaceConfirm from './student-replace-confirm.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
@@ -29,6 +30,7 @@ import StudentStepBand from './student-step-band.jsx';
 import StudentSubmitConfirm from './student-submit-confirm.jsx';
 import StudentSubmitDone from './student-submit-done.jsx';
 import StudentTextLink from './student-text-link.jsx';
+import useKeepFocusInside from './use-keep-focus-inside.js';
 
 const messages = defineMessages({
     title: {
@@ -113,6 +115,12 @@ const ClassroomModal = ({
     onCancelSwitchKick,
     onConfirmSwitchKick,
     onOpenClassAssignments,
+    reflection = null,
+    reflectionInitialIndex = 0,
+    onCloseReflection,
+    onReflectionIndexChange,
+    onOpenReflection,
+    onRetryReflection,
     onSelectClassAssignment,
     onSubmitPrevious,
     onSubmitThenSwitch,
@@ -185,6 +193,10 @@ const ClassroomModal = ({
         onTrack?.(CLASSROOM_STUDENT_EVENTS.LEAVE_CLASS, { result: 'confirm' });
         return onLeaveClassroom();
     }, [onTrack, onLeaveClassroom]);
+    // 押したボタンが中身と一緒に消えたら、フォーカスを画面の土台へ戻す（Esc が効くように・#4847）。
+    // 土台は共通の modal.jsx（upstream）の要素なので、本文からたどる。
+    const bodyRef = useRef(null);
+    useKeepFocusInside(() => bodyRef.current && bodyRef.current.closest('.ReactModal__Content'));
 
     return (
         <Modal
@@ -193,7 +205,11 @@ const ClassroomModal = ({
             id="classroomModal"
             onRequestClose={onDismiss || onClose}
         >
-            <Box className={`${styles.body} ${styles.studentBody}`} data-testid="classroom-modal">
+            <Box
+                className={`${styles.body} ${styles.studentBody}`}
+                componentRef={bodyRef}
+                data-testid="classroom-modal"
+            >
                 {/* Where the student is (#1792): replaces the "what to do next" text. */}
                 <StudentStepBand
                     assignmentReopened={assignmentReopened}
@@ -233,8 +249,21 @@ const ClassroomModal = ({
                     />
                 )}
 
+                {/* ふりかえり（#3816）: 課題の一覧の［▶ ふりかえり］で、一覧の代わりに出す */}
+                {phase === 'student-class-assignments' && reflection && (
+                    <StudentReflection
+                        error={reflection.error}
+                        initialIndex={reflectionInitialIndex}
+                        isLoading={reflection.isLoading}
+                        slides={reflection.slides}
+                        onBack={onCloseReflection}
+                        onIndexChange={onReflectionIndexChange || null}
+                        onRetry={onRetryReflection}
+                    />
+                )}
+
                 {/* Phase: student-class-assignments (EPIC #2704) */}
-                {phase === 'student-class-assignments' && (
+                {phase === 'student-class-assignments' && !reflection && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
                         classYear={typeof classroomState?.classYear === 'number' ? classroomState.classYear : null}
@@ -253,6 +282,7 @@ const ClassroomModal = ({
                         onCancelSwitch={onCancelSwitch}
                         onCancelSwitchKick={onCancelSwitchKick}
                         onConfirmSwitchKick={onConfirmSwitchKick}
+                        onOpenReflection={onOpenReflection || null}
                         onSelect={onSelectClassAssignment}
                         onSubmitThenSwitch={onSubmitThenSwitch}
                         onSwitchWithoutSubmit={onSwitchWithoutSubmit}
@@ -468,6 +498,17 @@ ClassroomModal.propTypes = {
     onCancelSwitchKick: PropTypes.func,
     onConfirmSwitchKick: PropTypes.func,
     onOpenClassAssignments: PropTypes.func,
+    // ふりかえり（#3816）: 開いていれば {slides, isLoading, error}
+    reflection: PropTypes.shape({
+        slides: PropTypes.arrayOf(PropTypes.object),
+        isLoading: PropTypes.bool,
+        error: PropTypes.string,
+    }),
+    onCloseReflection: PropTypes.func,
+    onOpenReflection: PropTypes.func,
+    onReflectionIndexChange: PropTypes.func,
+    reflectionInitialIndex: PropTypes.number,
+    onRetryReflection: PropTypes.func,
     onSelectClassAssignment: PropTypes.func,
     // 「前回の作品を出す」「この作品を出す」 (previous / current)
     onSubmitPrevious: PropTypes.func,

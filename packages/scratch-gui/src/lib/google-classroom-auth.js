@@ -8,7 +8,8 @@
 import { createGoogleAuthError } from './google-auth-error';
 import { loadAllGoogleScripts } from './google-script-loader';
 
-export const CLASSROOM_SCOPE_LIST = [
+// The scopes a token must carry before we use it.
+const REQUIRED_CLASSROOM_SCOPE_LIST = [
     'https://www.googleapis.com/auth/classroom.courses.readonly',
     'https://www.googleapis.com/auth/classroom.rosters.readonly',
     // Required to create course work (= post an assignment). Google shows one
@@ -16,6 +17,13 @@ export const CLASSROOM_SCOPE_LIST = [
     // this one off — the posting call then fails inside Google (issue #1175).
     'https://www.googleapis.com/auth/classroom.coursework.students',
 ];
+
+// Lets a post of today's lesson go into the assignment's topic (#3824). Asked
+// for, but optional: a teacher who unticks only this one still posts, just
+// without a topic (the server falls back), so we never ask them again for it.
+const CLASSROOM_TOPICS_SCOPE = 'https://www.googleapis.com/auth/classroom.topics';
+
+export const CLASSROOM_SCOPE_LIST = [...REQUIRED_CLASSROOM_SCOPE_LIST, CLASSROOM_TOPICS_SCOPE];
 
 const CLASSROOM_SCOPES = CLASSROOM_SCOPE_LIST.join(' ');
 
@@ -126,12 +134,13 @@ const _requestToken = (prompt) =>
  * may not expose the helper; assume granted then so we never block a teacher on
  * a check we cannot perform.
  * @param {object} response - GIS token response.
- * @returns {boolean} True when all classroom scopes were granted.
+ * `classroom.topics` is not checked: it is optional (#3824).
+ * @returns {boolean} True when all required classroom scopes were granted.
  */
 const _hasAllScopes = (response) => {
     const oauth2 = window.google && window.google.accounts && window.google.accounts.oauth2;
     if (!oauth2 || typeof oauth2.hasGrantedAllScopes !== 'function') return true;
-    return oauth2.hasGrantedAllScopes(response, ...CLASSROOM_SCOPE_LIST);
+    return oauth2.hasGrantedAllScopes(response, ...REQUIRED_CLASSROOM_SCOPE_LIST);
 };
 
 /**

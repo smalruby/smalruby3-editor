@@ -35,6 +35,12 @@ const messages = defineMessages({
         description: 'Status badge of an assignment in the student class assignment list: returned by the teacher',
         id: 'gui.classroom.classAssignments.status.returned',
     },
+    notSubmitted: {
+        defaultMessage: 'Not submitted',
+        description:
+            'Status badge in the student reflection (#4270): the student did not submit the work of this lesson (gray)',
+        id: 'gui.classroom.classAssignments.status.notSubmitted',
+    },
     noTopic: {
         defaultMessage: 'No topic',
         description: 'Heading of the assignments without a topic in the student class assignment list',
@@ -42,25 +48,28 @@ const messages = defineMessages({
     },
 });
 
-const STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned'];
+// 課題の一覧の状態（凡例に並べる）。札は、ふりかえりの見出しだけで使う「未提出」も描ける（#4270）。
+const LIST_STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned'];
+const STATUS_KEYS = [...LIST_STATUS_KEYS, 'notSubmitted'];
 
 /**
  * 状態の札（色だけで伝えないよう文字を入れる）。
  * @param {object} props - component props
- * @param {string} props.status - todo / inProgress / submitted / returned
+ * @param {?string} [props.dataTestId] - data-testid（null なら付けない。ふりかえりの場所を取るだけの札・#4820）
+ * @param {string} props.status - todo / inProgress / submitted / returned / notSubmitted（ふりかえりだけ・#4270）
  * @returns {React.ReactElement} the badge
  */
-const StatusBadge = ({ status }) => {
+const StatusBadge = ({ dataTestId = 'class-assignment-status', status }) => {
     const intl = useIntl();
     const key = STATUS_KEYS.includes(status) ? status : 'todo';
     return (
-        <span className={styles.statusBadge} data-status={key} data-testid="class-assignment-status">
+        <span className={styles.statusBadge} data-status={key} data-testid={dataTestId}>
             {intl.formatMessage(messages[key])}
         </span>
     );
 };
 
-StatusBadge.propTypes = { status: PropTypes.string };
+StatusBadge.propTypes = { dataTestId: PropTypes.string, status: PropTypes.string };
 
 /**
  * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）。同じクラス（学級）の課題を、上から「今日の課題」の帯 →
@@ -85,6 +94,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {Function} props.onCancelSwitch - 確認で［やめる］
  * @param {Function} props.onCancelSwitchKick - 退室依頼をやめる
  * @param {Function} props.onConfirmSwitchKick - 退室依頼を送る (reason)
+ * @param {?Function} props.onOpenReflection - ［▶ ふりかえり］（#3816）。無ければ出さない
  * @param {Function} props.onSelect - 課題を選ぶ (assignment)
  * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
  * @param {Function} props.onSwitchWithoutSubmit - 確認で［提出しないで移る］
@@ -108,6 +118,7 @@ const StudentClassAssignments = ({
     onCancelSwitch,
     onCancelSwitchKick,
     onConfirmSwitchKick,
+    onOpenReflection = null,
     onSelect,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
@@ -274,6 +285,23 @@ const StudentClassAssignments = ({
                         values={{ seat: seatLabel }}
                     />
                 </span>
+                {/* ふりかえり（#3816）: 一覧の右上。自分の作品を第 1 時から 1 枚ずつ見る。主ボタンと並べないので文字のリンク。
+                    いまの課題の保存期限が切れたとき（#3877）は、口（my-class-submissions）がいまの課題から読めないので出さない */}
+                {onOpenReflection && assignmentItems.length > 0 && !classAssignments?.currentExpired && (
+                    <span className={styles.reflectionLink}>
+                        <StudentTextLink
+                            dataTestId="class-assignments-reflection"
+                            disabled={isLoading}
+                            onClick={onOpenReflection}
+                        >
+                            <FormattedMessage
+                                defaultMessage="▶ Reflection"
+                                description="Link at the top right of the student class assignment list: look back at your own work of the lessons one by one (#3816)"
+                                id="gui.classroom.classAssignments.reflection"
+                            />
+                        </StudentTextLink>
+                    </span>
+                )}
             </div>
             {/* いまの課題の保存期限が切れた（#3877）: 理由を 1 行出し、下のいつもの一覧から期限内の課題を選んでもらう */}
             {classAssignments?.currentExpired && (
@@ -412,7 +440,7 @@ const StudentClassAssignments = ({
                     description="Label of the legend of the status badges in the student class assignment list"
                     id="gui.classroom.classAssignments.legend"
                 />
-                {STATUS_KEYS.map((key) => (
+                {LIST_STATUS_KEYS.map((key) => (
                     <StatusBadge key={key} status={key} />
                 ))}
                 <span>
@@ -537,6 +565,8 @@ StudentClassAssignments.propTypes = {
     onCancelSwitch: PropTypes.func.isRequired,
     onCancelSwitchKick: PropTypes.func.isRequired,
     onConfirmSwitchKick: PropTypes.func.isRequired,
+    // ［▶ ふりかえり］（#3816）。無ければ出さない
+    onOpenReflection: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
     onSubmitThenSwitch: PropTypes.func.isRequired,
     onSwitchWithoutSubmit: PropTypes.func.isRequired,

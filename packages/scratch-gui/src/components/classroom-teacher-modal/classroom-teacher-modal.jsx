@@ -10,6 +10,7 @@ import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { createEscapeLayers } from '../../lib/classroom-escape-layers.js';
+import { isGoogleShareBlocked } from '../../lib/classroom-google-share.js';
 import {
     describeFocus,
     findFocusTarget,
@@ -56,6 +57,16 @@ const messagesBreadcrumbs = defineMessages({
 });
 
 const messages = { title: breadcrumbMessages.top };
+
+/**
+ * The assignment chosen for「今日の授業」that the board of `groupId` starts from (#4268): only the
+ * class it was chosen in gets it back.
+ * @param {{groupId: ?string, chosenTodayId: ?string}} boardTab - the kept tab of the class
+ * @param {?string} groupId - the class shown
+ * @returns {?string} the chosen assignment's id, or null
+ */
+const keptChosenToday = (boardTab, groupId) =>
+    (boardTab && boardTab.groupId === groupId && boardTab.chosenTodayId) || null;
 
 /**
  * 共有ステップ (#1106 バナー CTA) を載せるボードのグループを選ぶ。
@@ -186,6 +197,7 @@ const ClassroomTeacherModal = ({
         onBackFromGroupManage,
         onCreateGroup,
         onUpdateGroup,
+        onMakeTodayLesson,
         evaluation,
         shared,
         notificationsCenter,
@@ -219,8 +231,17 @@ const ClassroomTeacherModal = ({
     // assignment detail comes back to［授業］with that assignment's row open (#2089).
     // Hiding class management (Esc,「← エディタに戻る」) unmounts this screen, so the
     // tab is also kept in the container's ref and read back when it is shown again (#3232).
+    // `chosenTodayId`: the assignment chosen with［ほかの課題にする］on the「今日の授業」card. Projecting
+    // it (［⛶ 全画面で映す］) opens the assignment's screen and unmounts the board, so it is kept here
+    // for the class, not in the board (#4268). Leaving the class or opening another forgets it.
     const [boardTab, setBoardTab] = useState(
-        () => (boardTabMemoryRef && boardTabMemoryRef.current) || { groupId: null, tab: 'stream', openId: null },
+        () =>
+            (boardTabMemoryRef && boardTabMemoryRef.current) || {
+                groupId: null,
+                tab: 'stream',
+                openId: null,
+                chosenTodayId: null,
+            },
     );
     useEffect(() => {
         if (boardTabMemoryRef) boardTabMemoryRef.current = boardTab;
@@ -229,21 +250,45 @@ const ClassroomTeacherModal = ({
     const selectedClassroomId = selectedClassroom ? selectedClassroom.classroomId : null;
     const handleCloseDetail = useCallback(() => {
         // Opened from a seat of［いまの様子］(#2989): back to that tab, not to［授業］.
-        setBoardTab((prev) =>
-            prev.groupId === selectedGroupId && prev.tab === 'now'
-                ? { groupId: selectedGroupId, tab: 'now', openId: null }
-                : { groupId: selectedGroupId, tab: 'classwork', openId: selectedClassroomId },
-        );
+        setBoardTab((prev) => {
+            const chosenTodayId = keptChosenToday(prev, selectedGroupId);
+            return prev.groupId === selectedGroupId && prev.tab === 'now'
+                ? { groupId: selectedGroupId, tab: 'now', openId: null, chosenTodayId }
+                : { groupId: selectedGroupId, tab: 'classwork', openId: selectedClassroomId, chosenTodayId };
+        });
         onBackToDashboard();
     }, [selectedGroupId, selectedClassroomId, onBackToDashboard]);
     const handleBoardOpenRowUsed = useCallback(() => setBoardTab((prev) => ({ ...prev, openId: null })), []);
     const handleBoardTabChange = useCallback(
-        (tab) => setBoardTab({ groupId: selectedGroupId, tab, openId: null }),
+        (tab) =>
+            setBoardTab((prev) => ({
+                groupId: selectedGroupId,
+                tab,
+                openId: null,
+                chosenTodayId: keptChosenToday(prev, selectedGroupId),
+            })),
         [selectedGroupId],
     );
-    // Leaving the class (the class list clears selectedGroup) forgets the tab.
+    // ［ほかの課題にする］on the「今日の授業」card (on the stream), or back to the suggestion (null).
+    const handleChosenTodayChange = useCallback(
+        (chosenTodayId) =>
+            setBoardTab((prev) =>
+                prev.groupId === selectedGroupId
+                    ? { ...prev, chosenTodayId: chosenTodayId || null }
+                    : { groupId: selectedGroupId, tab: 'stream', openId: null, chosenTodayId: chosenTodayId || null },
+            ),
+        [selectedGroupId],
+    );
+    // Leaving the class (the class list clears selectedGroup) forgets the tab. Another class
+    // forgets the chosen assignment (the tab is already read only for the same class).
     useEffect(() => {
-        if (!selectedGroupId) setBoardTab({ groupId: null, tab: 'stream', openId: null });
+        if (selectedGroupId) {
+            setBoardTab((prev) =>
+                prev.chosenTodayId && prev.groupId !== selectedGroupId ? { ...prev, chosenTodayId: null } : prev,
+            );
+        } else {
+            setBoardTab({ groupId: null, tab: 'stream', openId: null, chosenTodayId: null });
+        }
     }, [selectedGroupId]);
 
     // Opening a class scopes the board to its assignments (GC style).
@@ -283,7 +328,12 @@ const ClassroomTeacherModal = ({
             }
             evaluation.handleRequestLeave(() => {
                 evaluation.handleBackFromEvaluation();
-                setBoardTab({ groupId: evalGroup.groupId, tab, openId: null });
+                setBoardTab((prev) => ({
+                    groupId: evalGroup.groupId,
+                    tab,
+                    openId: null,
+                    chosenTodayId: keptChosenToday(prev, evalGroup.groupId),
+                }));
                 onSelectGroup(evalGroup);
             }, 'leave');
         },
@@ -691,6 +741,7 @@ const ClassroomTeacherModal = ({
                         group={selectedGroup}
                         initialOpenId={boardTab.groupId === selectedGroup.groupId ? boardTab.openId : null}
                         initialTab={boardTab.groupId === selectedGroup.groupId ? boardTab.tab : 'stream'}
+                        initialChosenTodayId={keptChosenToday(boardTab, selectedGroup.groupId)}
                         isLoading={isLoading}
                         shared={shared}
                         onCreateAssignmentInClass={onCreateAssignmentInClass}
@@ -705,9 +756,17 @@ const ClassroomTeacherModal = ({
                         onShowGrading={evaluation ? handleShowGradingFromClass : null}
                         onInitialOpenUsed={handleBoardOpenRowUsed}
                         onTabChange={handleBoardTabChange}
+                        onChosenTodayChange={handleChosenTodayChange}
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        onMakeTodayLesson={onMakeTodayLesson}
+                        canPostToGoogle={
+                            authProvider === 'google' &&
+                            !!selectedGroup.googleClassroomCourseId &&
+                            !isGoogleShareBlocked(googleCourseAccess, selectedGroup)
+                        }
+                        showGoogleWords={authProvider === 'google'}
                         rowMemory={boardRowMemory}
                         screenMemory={screenMemory}
                     />
@@ -773,6 +832,7 @@ const ClassroomTeacherModal = ({
                                 isOpen={notificationsCenter.isOpen}
                                 notifications={notificationsCenter.notifications}
                                 unreadCount={notificationsCenter.unreadCount}
+                                onClose={notificationsCenter.handleCloseNotifications}
                                 onMarkAllRead={notificationsCenter.handleMarkAllRead}
                                 onOpenLink={notificationsCenter.handleOpenLink}
                                 onShowAll={notificationsCenter.handleShowAll}

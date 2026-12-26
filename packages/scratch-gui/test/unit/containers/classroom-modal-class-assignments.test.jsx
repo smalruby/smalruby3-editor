@@ -14,6 +14,7 @@ import {
     loadPendingKickRequest,
     savePendingKickRequest,
 } from '../../../src/lib/classroom-kick-request-storage.js';
+import { forgetStudentView } from '../../../src/lib/classroom-student-view-memory.js';
 
 const mockApi = {
     verifySession: jest.fn(),
@@ -21,6 +22,7 @@ const mockApi = {
     switchClassroom: jest.fn(),
     createSwitchKickRequest: jest.fn(),
     getSwitchKickRequest: jest.fn(),
+    listMyClassSubmissions: jest.fn(),
 };
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
@@ -128,6 +130,8 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         mockApi.listClassAssignments.mockResolvedValue(list);
         window.localStorage.clear();
         clearPendingKickRequest();
+        // 作り直しの覚え（#4271）はモジュールの中にあり、開いたまま外したテストのあとに残る。テストごとに忘れる
+        forgetStudentView();
     });
 
     test('opens the list and reads it with the session', async () => {
@@ -138,6 +142,198 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockProps.phase).toBe('student-class-assignments');
         expect(mockApi.listClassAssignments).toHaveBeenCalledWith('tok1', 'a1');
         expect(mockProps.classAssignments).toEqual(list);
+    });
+
+    test('the reflection reads the own submissions, shows the slides and closes when the list is left (#3816)', async () => {
+        mockApi.listMyClassSubmissions.mockResolvedValue({
+            groupId: 'g1',
+            topics: [],
+            assignments: [
+                {
+                    classroomId: 'a1',
+                    name: 'はじめに',
+                    topic: null,
+                    sortDate: '2026-10-20',
+                    status: 'submitted',
+                    submission: {
+                        thumbnailUrl: 'u',
+                        screenshotUrls: [],
+                        screenshotLabels: null,
+                        teacherComment: null,
+                    },
+                },
+            ],
+        });
+        renderModal();
+        await act(async () => {
+            await mockProps.onOpenClassAssignments();
+        });
+        expect(mockProps.reflection).toBeNull();
+        await act(async () => {
+            await mockProps.onOpenReflection();
+        });
+        expect(mockApi.listMyClassSubmissions).toHaveBeenCalledWith('tok1', 'a1');
+        expect(mockProps.reflection.isLoading).toBe(false);
+        expect(mockProps.reflection.slides.map((x) => x.classroomId)).toEqual(['a1']);
+        act(() => mockProps.onCloseReflection());
+        expect(mockProps.reflection).toBeNull();
+        // 開いたまま一覧を離れたら閉じる（次に一覧を開いたときは一覧から）
+        await act(async () => {
+            await mockProps.onOpenReflection();
+        });
+        expect(mockProps.reflection).not.toBeNull();
+        act(() => mockProps.onBackFromClassAssignments());
+        expect(mockProps.reflection).toBeNull();
+    });
+
+    test('a failed read of the reflection is shown as an error to retry (#3816)', async () => {
+        mockApi.listMyClassSubmissions.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }));
+        renderModal();
+        await act(async () => {
+            await mockProps.onOpenClassAssignments();
+        });
+        await act(async () => {
+            await mockProps.onOpenReflection();
+        });
+        expect(mockProps.reflection).toEqual({ slides: [], isLoading: false, error: 'failed' });
+    });
+
+    describe('the screen is made again while the modal stays open (#4271)', () => {
+        // 画面の大きさを変えて PC の画面とスマホの画面が入れかわると、GUI ごと作り直され、このモーダルも
+        // 作り直される（ResponsiveGui）。閉じたのではないので、ふりかえりと見ていた回をそのまま残す。
+        const submissions = {
+            groupId: 'g1',
+            topics: [],
+            assignments: ['a1', 'a2'].map((classroomId) => ({
+                classroomId,
+                name: classroomId,
+                topic: null,
+                sortDate: '2026-10-20',
+                status: 'submitted',
+                submission: { thumbnailUrl: 'u', screenshotUrls: [], screenshotLabels: null, teacherComment: null },
+            })),
+        };
+        const renderOpen = (state) => {
+            // 同じ classroom の間は同じ物を返す（useSelector が毎回ちがう物を受け取ると描画が止まらない）
+            const progress = {};
+            let last = null;
+            const store = mockStore(() => {
+                if (!last || last.scratchGui.classroom !== state.classroom) {
+                    last = {
+                        scratchGui: {
+                            classroom: state.classroom,
+                            vm: null,
+                            projectTitle: '',
+                            projectChanged: false,
+                            lessonMode: { progress },
+                        },
+                    };
+                }
+                return last;
+            });
+            const tree = () => (
+                <Provider store={store}>
+                    <IntlProvider locale="en">
+                        <ClassroomModal key={state.key} />
+                    </IntlProvider>
+                </Provider>
+            );
+            const view = render(tree());
+            return { rerender: () => view.rerender(tree()), unmount: () => view.unmount() };
+        };
+        const openReflection = async () => {
+            await act(async () => {
+                await mockProps.onOpenClassAssignments();
+            });
+            await act(async () => {
+                await mockProps.onOpenReflection();
+            });
+            act(() => mockProps.onReflectionIndexChange(1));
+        };
+
+        beforeEach(() => {
+            mockApi.listMyClassSubmissions.mockResolvedValue(submissions);
+        });
+
+        test('keeps the reflection and the slide seen, without checking the session again', async () => {
+            const state = { classroom: { ...session, modalVisible: true }, key: 'gui' };
+            const view = renderOpen(state);
+            await act(async () => {});
+            await openReflection();
+            const verifyCalls = mockApi.verifySession.mock.calls.length;
+            // PC の画面 → スマホの画面（別の木に作り直す）
+            state.key = 'mobile';
+            await act(async () => view.rerender());
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.reflection.slides.map((x) => x.classroomId)).toEqual(['a1', 'a2']);
+            expect(mockProps.reflectionInitialIndex).toBe(1);
+            expect(mockProps.classAssignments).toEqual(list);
+            expect(mockApi.verifySession.mock.calls.length).toBe(verifyCalls);
+            expect(mockApi.listMyClassSubmissions).toHaveBeenCalledTimes(1);
+            // もう一度（スマホ → PC）
+            state.key = 'gui';
+            await act(async () => view.rerender());
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.reflectionInitialIndex).toBe(1);
+            // 一覧へもどってから作り直しても、一覧のまま
+            act(() => mockProps.onCloseReflection());
+            state.key = 'mobile';
+            await act(async () => view.rerender());
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockProps.reflection).toBeNull();
+            // もどるの行き先も同じ
+            act(() => mockProps.onBackFromClassAssignments());
+            expect(mockProps.phase).toBe('student-status');
+            view.unmount();
+        });
+
+        test('made again while the list is still being read: reads it again', async () => {
+            // groupId が無いと、おかえりなさいでクラスの流れ（一覧と同じ口）を読まない
+            const state = { classroom: { ...session, groupId: null, modalVisible: true }, key: 'gui' };
+            const view = renderOpen(state);
+            await act(async () => {});
+            mockApi.listClassAssignments.mockReturnValueOnce(new Promise(() => {}));
+            act(() => {
+                mockProps.onOpenClassAssignments();
+            });
+            mockApi.listClassAssignments.mockClear();
+            state.key = 'mobile';
+            await act(async () => view.rerender());
+            expect(mockProps.phase).toBe('student-class-assignments');
+            expect(mockApi.listClassAssignments).toHaveBeenCalledWith('tok1', 'a1');
+            expect(mockProps.classAssignments).toEqual(list);
+            view.unmount();
+        });
+
+        test('closing the modal and opening it again starts at the welcome back screen, as before', async () => {
+            const state = { classroom: { ...session, modalVisible: true }, key: 'gui' };
+            const view = renderOpen(state);
+            await act(async () => {});
+            await openReflection();
+            // 閉じる: 閉じた状態でモーダルが外れる
+            state.classroom = { ...session, modalVisible: false };
+            view.unmount();
+            state.classroom = { ...session, modalVisible: true };
+            mockApi.verifySession.mockClear();
+            const again = renderOpen(state);
+            await act(async () => {});
+            expect(mockProps.phase).toBe('student-status');
+            expect(mockProps.reflection).toBeNull();
+            expect(mockApi.verifySession).toHaveBeenCalledTimes(1);
+            again.unmount();
+        });
+
+        test('the welcome back screen made again checks the session again, as before', async () => {
+            const state = { classroom: { ...session, modalVisible: true }, key: 'gui' };
+            const view = renderOpen(state);
+            await act(async () => {});
+            mockApi.verifySession.mockClear();
+            state.key = 'mobile';
+            await act(async () => view.rerender());
+            expect(mockProps.phase).toBe('student-status');
+            expect(mockApi.verifySession).toHaveBeenCalledTimes(1);
+            view.unmount();
+        });
     });
 
     test('the welcome back screen reads the class stream: today is the pinned one, previous is the joined one (#3810)', async () => {
