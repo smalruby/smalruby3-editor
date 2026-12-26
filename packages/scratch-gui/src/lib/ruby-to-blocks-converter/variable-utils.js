@@ -14,6 +14,12 @@ const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_listcontainsitem',
     'data_listcontents',
 ]);
+// The methods whose return value is an array, by the block of the method (issue #5039).
+const METHODS_RETURNING_ARRAY = {
+    smalrubyRuby_stringMethod: ['split', 'lines'],
+    smalrubyRuby_arrayMethod: ['sort', 'reverse'],
+    smalrubyRuby_hashMethod: ['keys', 'values'],
+};
 // The Ruby name of a list beside a variable of the same name: `@_a_list_` is the list `a` (issue #1622).
 // `@_a_list2_`, `@_a_list3_`, ... are the same list when the sprite has `_a_list_` too (issue #1707).
 const LIST_BESIDE_VARIABLE_PATTERN = /^([$@])_(.+)_list(?:([2-9]|[1-9]\d+))?_$/;
@@ -629,6 +635,41 @@ const VariableUtils = {
                 VARIABLE_LINE: conflict.variableLine,
             }),
         );
+    },
+
+    /**
+     * The Ruby name of a variable of the converter's stores (`$a`, `@a`, or `a` of a local).
+     * @param {object} variable - The variable.
+     * @returns {string} The Ruby name.
+     */
+    _rubyNameOfVariable(variable) {
+        if (variable.scope === 'global') return `$${variable.name}`;
+        if (variable.scope === 'instance') return `@${variable.name}`;
+        return variable.originalName;
+    },
+
+    /**
+     * Whether an assignment sets a list to the array that a method returns, decided by the analysis stage
+     * of this code or of a module read from another sprite (issue #5039).
+     * @param {?object} node - The node of the assignment.
+     * @returns {boolean} true if it does.
+     */
+    _isArrayWrite(node) {
+        return [this._context.analysis, ...(this._context.importedAnalyses || [])].some(
+            (analysis) => Boolean(analysis) && analysis.variables.arrayWrites.has(node),
+        );
+    },
+
+    /**
+     * Whether a converted value is the return value of a method that returns an array (issue #5039).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isArrayReturnValue(value) {
+        if (!this._isBlock(value) || value.opcode !== 'smalrubyRuby_returnValue') return false;
+        const source = this._context.blocks[(this._context.returnValueSources || {})[value.id]];
+        const methods = source && METHODS_RETURNING_ARRAY[source.opcode];
+        return Boolean(methods && source.fields.METHOD) && methods.includes(source.fields.METHOD.value);
     },
 
     /**

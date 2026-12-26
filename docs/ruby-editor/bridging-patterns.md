@@ -232,9 +232,16 @@ say(@_ret1.length + @_ret2.length)
 
 **split**: `"8:9".split(":")` は文字列のメソッド `split`（区切りは 1 つ。`split` だけはエラー）。値は項目を空白でつないだ文字列（配列のメソッドが読む形）で、VM は分けた項目をスレッドにも控える。分けたものの `[n]`（`"10:3".split(":")[0]`）は、文字の添字（`operator_letter_of`）ではなく配列のメソッド `[]` にする（受け手が `split` の戻り値ブロックのときだけ。`returnValueSources` で見分ける）。VM の `[]` は控えた項目の n 番目を返すので、項目に空白があっても 1 つの項目のまま。生成器は `受け手[n]` と書き、後処理はメソッドのあとの `[n]` も 1 つの呼び出しとして埋めこむので、`koshien.goal.split(":")[0].to_i` は書いたとおりに戻る。
 
-**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。`@b = "8:9".split(":")` は項目を空白でつないだ文字列の変数になり、リストにはならない。
+**配列を変数に入れる**: `$a = "10:3".split(":")` は、メソッドブロックと「リスト [a] を戻り値にする」（`smalrubyRuby_setListToReturnValue`）になり、`$a` はリストになる。`sort`・`reverse`（配列のとき）・`lines`・`keys`・`values` も同じ。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
+- 変数かリストかは、変換の前に分析が決める（`analysis.js` の `decideArrayResults`）。その名前への代入が全部、配列を返すメソッド（か配列リテラル）のときだけリストにする。文字列や数も入れる（`@a = ""`）・`+=` を使う・`show_variable("@a")` がある・`self.a =` がある名前は、項目を空白でつないだ文字列の変数にする。`reverse` は受け手がリストかどうかで決まる。
+- 右辺は配列リテラルのようにブロックを項目の数だけ並べられない（項目の数は動かすまで分からない）ので、専用のブロックが要る。ローカル変数には、ほかの代入と同じく `@ruby:lvar:<名前>:<番号>` を付ける。
+- 前からあった同じ名前の変数は、どのブロックも使っていなければ反映のときに消す（`target-applier.js` の `_deleteVariablesReplacedByLists`）。残すと、Ruby に戻したときに `$_a_list_`（→ P4）になってしまうため。
+- v1 は配列が無いので文字列の変数のまま。このブロックは `list("$a").replace("10:3".split(":"))` と書き、読み戻せる。
+
+**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
+
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）。
 
 ### P4. 配列とリスト
 

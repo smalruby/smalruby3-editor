@@ -86,9 +86,11 @@ const SmalrubyRubyConverter = {
         // decline (return null) to let dispatch fall through to the Array
         // handler (which rewrites the receiver to data_listcontents). Genuine
         // scalar/String variables and string literals are not known lists, so
-        // they keep using String#<method> (no regression).
+        // they keep using String#<method> (no regression). The array that a method
+        // returns (`"a:b".split(":").reverse`) is not a String either (#5039).
         const declineForListReceiver = (method, receiver) =>
-            ARRAY_METHODS.has(method) && isKnownListReceiver(converter, receiver);
+            ARRAY_METHODS.has(method) &&
+            (isKnownListReceiver(converter, receiver) || converter._isArrayReturnValue(receiver));
 
         const registerStringMethod = (method, numArgs) => {
             if (method.endsWith('!')) {
@@ -218,6 +220,19 @@ const SmalrubyRubyConverter = {
         // bang methods
         registerArrayMethod('sort!', 0);
         registerArrayMethod('reverse!', 0);
+
+        // `list("$a").replace("10:3".split(":"))`: how the block of `$a = "10:3".split(":")` is written in
+        // version 1, which has no array (issue #5039).
+        converter.registerOnSend(['variable'], 'replace', 1, (params) => {
+            const { receiver, args } = params;
+            if (converter.version >= 2 || !converter._isBlock(receiver)) return null;
+            if (receiver.opcode !== 'data_listcontents' || !converter._isArrayReturnValue(args[0])) return null;
+            const block = converter._createBlock('smalrubyRuby_setListToReturnValue', 'statement');
+            converter._addField(block, 'LIST_NAME', receiver.fields.LIST.value);
+            converter._discardValue(receiver);
+            converter._discardValue(args[0]);
+            return block;
+        });
 
         // --- Helper: reject a hash literal receiver ({a: 1}.keys, {a: 1}.each, ...) ---
         // Scratch has no reporter for a hash literal, so the hash would be lost and the

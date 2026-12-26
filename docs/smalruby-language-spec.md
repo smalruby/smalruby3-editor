@@ -469,7 +469,11 @@ The value of a string, array or hash method (`"ab".reverse`, `"ab" * 3`, `@a.sor
   `[0]` of what it gives (`"10:3".split(":")[0]` is `"10"`) becomes the "method" block `[]` of an array: it takes the n-th item, not the n-th letter.
   `"8:9".split(":")[1].to_i` comes back as written.
   It splits as Ruby does: the empty items at the end are dropped (`"a:b::".split(":")` gives 2), and `" "` splits at the runs of white space.
-- Put in a variable (`@b = "8:9".split(":")`), it is the items joined with a space (`"8 9"`), not a list.
+- Put in a variable (`@b = "8:9".split(":")`), it is an array, as in Ruby. In blocks it is the "method" block and the block "set list [b] to return value", and `b` is a list: `@b[0]` is `"8"` and `@b.length` is 2.
+  The other methods that return an array are the same: `sort`, `reverse` (of an array), `lines`, `keys` and `values`.
+  - When the code also sets the variable to a string or a number (both `@b = ""` and `@b = "8:9".split(":")`), it is a variable with the items joined with a space (`"8 9"`).
+  - A variable `b` that was there before is deleted when no block uses it. When another sprite or so uses it, it stays, and the list is `@_b_list_` in Ruby.
+  - Ruby version 1 has no array, so the variable is a string. The block is written `list("@b").replace("8:9".split(":"))`.
 
 ```ruby
 say(("ab" * 3).length + "cd".reverse.length)

@@ -194,6 +194,19 @@ export default function (Generator) {
         return ['_rv_truthy_', returnValueOrder(block)];
     };
 
+    // --- Set a list to the return value (COMMAND) ---
+    // `$a = "10:3".split(":")` (issue #5039). Version 1 has no array.
+    Generator.smalrubyRuby_setListToReturnValue = function (block) {
+        const lvar = Generator.getRubyMarkers(block)
+            .map((marker) => marker.match(/^@ruby:lvar:([^:]+):\d+$/))
+            .find(Boolean);
+        const name = lvar ? lvar[1] : Generator.listNameByName(Generator.getFieldValue(block, 'LIST_NAME'));
+        // The list is not chosen yet, or it is not there: the block does nothing, so only the method is left.
+        if (!name) return '_rv_\n';
+        if (String(Generator.version) === '1') return `list(${Generator.quote_(name)}).replace(_rv_)\n`;
+        return `${name} = _rv_\n`;
+    };
+
     // --- Post-processing: inline _rv_ references ---
     // Override finishTargets to replace patterns like:
     //   receiver.method

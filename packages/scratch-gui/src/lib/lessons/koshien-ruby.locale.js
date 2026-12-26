@@ -127,7 +127,7 @@ export const ja = {
     [`${C}koshien-ruby-l3-split.step5`]:
         '緑の旗で動かそう。split(":") で分けた x と y を使ってゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-split.debug1`]:
-        'koshien.goal[0] だと 1 文字目なので、"10:3" の x が "1" になってしまうよ。split(":") で分けよう。分けた値は変数に入れずに、split(":")[0] のように続けて書こう。変数に入れてから [0] を付けると、2 けたの座標がずれるよ。',
+        'koshien.goal[0] だと 1 文字目なので、"10:3" の x が "1" になってしまうよ。split(":") で分けよう。分けたものは配列（リスト）だよ。split(":")[0] のように続けて書いても、$pos = koshien.goal.split(":") と変数に入れてから $pos[0] と書いてもよいよ。',
     [`${C}koshien-ruby-l3-split.debug2`]:
         'くらべる両方が数かを確かめよう。ルビータブの練習ゲームでは to_i が無くても進むことがあるけど、本物の甲子園（「AIを試す」「AIを保存」）の Ruby では "8" と 8 が同じにならず、ゴールを通りすぎて止まらないよ。',
     [`${C}koshien-ruby-l3-position.name`]: '座標の命令を使おう',
@@ -418,7 +418,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l3-split.step5`]:
         'みどりのはたで うごかそう。split(":") で わけた x と y を つかって ゴールしたら「できた！」',
     [`${C}koshien-ruby-l3-split.debug1`]:
-        'koshien.goal[0] だと 1 もじめなので、"10:3" の x が "1" に なって しまうよ。split(":") で わけよう。わけた あたいは へんすうに いれずに、split(":")[0] のように つづけて かこう。へんすうに いれてから [0] を つけると、2 けたの ざひょうが ずれるよ。',
+        'koshien.goal[0] だと 1 もじめなので、"10:3" の x が "1" に なって しまうよ。split(":") で わけよう。わけた ものは はいれつ（リスト）だよ。split(":")[0] のように つづけて かいても、$pos = koshien.goal.split(":") と へんすうに いれてから $pos[0] と かいても よいよ。',
     [`${C}koshien-ruby-l3-split.debug2`]:
         'くらべる りょうほうが かずかを たしかめよう。ルビータブの れんしゅうゲームでは to_i が なくても すすむ ことが あるけど、ほんものの こうしえん（「AIをためす」「AIをほぞん」）の Ruby では "8" と 8 が おなじに ならず、ゴールを とおりすぎて とまらないよ。',
     [`${C}koshien-ruby-l3-position.name`]: 'ざひょうの めいれいを つかおう',
@@ -704,7 +704,7 @@ export const en = {
     [`${C}koshien-ruby-l3-split.step5`]:
         'Run it with the green flag. Reach the goal with the x and y from split(":") and it is done!',
     [`${C}koshien-ruby-l3-split.debug1`]:
-        'koshien.goal[0] is the 1st letter, so x of "10:3" would be "1". Use split(":"), and write [0] right after it, like split(":")[0]. If you put the split value in a variable first, [0] is wrong for a position with 2 digits.',
+        'koshien.goal[0] is the 1st letter, so x of "10:3" would be "1". Use split(":"), which gives an array (a list). You can write [0] right after it, like split(":")[0], or put it in a variable first, $pos = koshien.goal.split(":"), and write $pos[0].',
     [`${C}koshien-ruby-l3-split.debug2`]:
         'Check that both sides are numbers. The practice game in the Ruby tab may go on without to_i, but in the Ruby of the real Koshien ("Test AI" and "Save AI") "8" and 8 are never the same, and you pass the goal and do not stop.',
     [`${C}koshien-ruby-l3-position.name`]: 'Use the position commands',

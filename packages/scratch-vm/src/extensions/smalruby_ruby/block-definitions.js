@@ -499,11 +499,15 @@ const menus = {
         acceptReporters: false,
         items: 'getVariableNamesMenuItems',
     },
+    listNames: {
+        acceptReporters: false,
+        items: 'getListNamesMenuItems',
+    },
 };
 
 /**
  * Build the blocks array for getInfo().
- * Organized by class: String, Array, Hash, Number, block param, return value.
+ * Organized by class: String, Array, Hash, Number, block param, return value, list.
  * @returns {Array} Block definitions.
  */
 const getBlocks = () => [
@@ -639,6 +643,21 @@ const getBlocks = () => [
         }),
         blockType: BlockType.BOOLEAN,
         disableMonitor: true,
+    },
+    // --- Set a list to the return value (COMMAND) ---
+    // The field has the name of the list. It is not `LIST`, which the VM takes as the field of a
+    // variable with an id, not as the menu of an extension.
+    {
+        opcode: 'setListToReturnValue',
+        text: formatMessage({
+            id: 'smalrubyRuby.setListToReturnValue',
+            default: 'set list [LIST_NAME] to return value',
+            description: 'Replace the content of a list with the array that the last Ruby method call returned',
+        }),
+        blockType: BlockType.COMMAND,
+        arguments: {
+            LIST_NAME: { type: ArgumentType.STRING, menu: 'listNames', defaultValue: ' ' },
+        },
     },
 ];
 
