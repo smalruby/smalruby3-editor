@@ -159,13 +159,18 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
 
 - **重さ**（heavy / light）。重さの原因は CPU とメモリ。決め方の順番:
   1. Issue 本文の `autopilot-weight: heavy|light`（行頭のみ・下のディレクティブ表）
-  2. 中身で重さが変わるフェーズ（implement・verify・address-review・resolve-conflict）は、タイトルと本文の
+  2. 中身で重さが変わるフェーズ（implement・verify・address-review）は、タイトルと本文の
      言葉から推測する。表（`LOAD_PATTERNS`）: jest・integration・ブラウザ（playwright / selenium / e2e /
      スクリーンショット）・webpack / build / dev server・`packages/scratch-gui` は重い（2 点）、lint・テスト・
      scratch-vm（tap）は 1 点。docs だけ・`tools/autopilot` は軽い。重い点が 2 以上で重い、軽い点の方が
      大きければ軽い。「テスト」だけでは重くしない（ほとんどの Issue に出るため）
   3. フェーズの既定: implement・verify・release-check（headless の Playwright でプレビューを確かめる）は重い。
-     triage・understand・decompose・discuss・review・address-review・resolve-conflict は軽い
+     triage・understand・decompose・discuss・review・address-review は軽い。
+     resolve-conflict は重い（develop が進むと一度にたくさん始まるため。下の「コンフリクトの解消を始める数」）
+- **コンフリクトの解消を始める数**（`conflictCapacity`）: develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消は、
+  下の表の重い作業の上限・空きメモリ・負荷で始めてよいかを決める。始められないものは待たせ、次の tick で見直す。
+  待っているあいだは、新しく始める重い作業の枠を 1 つ減らして空ける（先に走る dispatch に先を越され続けないため）。
+  モニターの「解消」ボタンは人間が頼んだものなので、待たせずに始める。
 - **計画**（既定。`settings.json` の `scheduler` で変えられる）:
 
   | 設定 | 既定 | 意味 |
@@ -211,6 +216,15 @@ decompose / release-check が sub-issue を作る）ので、**worker が終わ�
 一度も取得できていない Issue はその tick では dispatch しない（次 tick で取り直す）。
 `autopilot-after` 待ちの Issue が動き出したり、`autopilot-base` 指定の Issue が既定 base で
 作業を始めたりしないため。
+
+**宣言の topic が先に消えていたとき**: 着手（PR のコンフリクトの解消を含む）のたびに、`autopilot-base: topic/...` の
+ブランチがリモートにあるかを確かめる。無ければ develop 宛てに読みかえ、本文の `autopilot-base:` の行を Bot が消す
+（`resolveDispatchBase`・`dropBaseDirective`）。follow-up は EPIC の孫なので EPIC の topic → develop のマージを止めず、
+着手の前に topic が消えることがあるため。有無を確かめられなかったとき（404 でない失敗）は宣言のまま進む。
+develop 宛てになった Issue は EPIC の流れから外れ、マージは人間が行う。Kind=Task の Issue は本文を書きかえない
+（最後に書いた人が Bot になると動かせなくなる）。信用しない人が最後に書いた本文も書きかえない
+（Bot が最後の書き手になると、書き手の確かめが次から通ってしまう）。「ベースブランチ」の節で宣言した本文は、節を残して
+`autopilot-base: develop` を頭に足す。
 
 ### 🧭 tracking ラベル（分解済み親のトラッカー化）
 
@@ -292,15 +306,11 @@ merge 検知）は**一切変わらない**。label healing は外さない・�
   PR を作り、CI が通ったらモニターの操作でマージする。worker は触る分野のものだけ読む。
 - **タスクの Issue**（Kind=Task）: 1 回・定期の仕事を Issue の本文に書く。人間が作り、GitHub で 🙋 を外したものだけを、予定どおりに worker が行う（Bot の名義のものは動かさない）。
   モニターの「🗓 タスク」で一覧を見る・下書きを作ることができる。
-- **組みこみのタスク**（本文に `autopilot-task-builtin:`。worker に文を渡さず daemon が行う。`weekly-x-post` と `recheck` だけは軽い worker も起こす）: ゴーサインの決まりは上と同じ。
+- **組みこみのタスク**（本文に `autopilot-task-builtin:`。worker に文を渡さず daemon が行う。`recheck` だけは軽い worker も起こす）: ゴーサインの決まりは上と同じ。
   Issue の下書きは `tools/autopilot/bin/autopilot-tasks-to-issues` で出し、人間の名義で作る。
   - `credential-expiry`: Bot の鍵と読むだけの PAT の期限が近づいたら、人間待ちの Issue を作る（週 1 回）。
   - `seo-monthly`: 毎月 1 日 9:00（JST）に「SEO の月次」の人間待ちの Issue（題 `chore(seo): SEO の月次（YYYY-MM）`）を作る。
     Project #4 で Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`。同じ月の Issue があれば作らない。
-  - `weekly-x-post`: 毎週月曜 9:00（JST）に「今週のスモウルビー」の X の文案を入れた人間待ちの Issue
-    （題 `chore(sns): 今週のスモウルビー（YYYY-MM-DD）`）を作る。材料は先週 develop にマージした PR のうち使う人に見えるもので、
-    軽い worker が先生に役立つ変更を 1 つ選んで書く。紹介するものが無い週は作らない。
-    投稿は人間が行う。同じ週の Issue があれば作らない（`learnings-and-tasks.md` の「今週のスモウルビー」）。
   - `recheck`: 毎時 20 分に、確かめ直す日が来た Icebox / Backlog の Issue を確かめる（下の「外のものを待つ Issue の確かめ直し」）。
     条件を調べるのは Issue ごとの軽い worker（`autopilot-recheck`）で、書くのは daemon。
     本文は smalruby.jp と smalruby.app の「測る（ホストの Claude が Search Console と GA4 を読む）→ 読む（先月の月次へのリンク）→
@@ -488,6 +498,8 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
    置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
 5. worker が二度と起きない Issue（閉じた・PR がマージされた）の項目は、ボードを読み直すとき（起動時の最初の読み直しを含む）に
    Project の Status が終端（Close / Done）なら置き場と `monitorQuestions` から消す（`selectClosedAnswerIssues`）。
+   Project に無い Issue（アーカイブされた・`bin/autopilot-ask` で聞いたが Project に入れていない）は、tick の閉じたかの確かめ
+   （`checkClosedStates`）のまとめ読みに番号を足して確かめ、GitHub で閉じていれば消す（開いていれば残す）。
 
 **画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
 選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
@@ -681,11 +693,24 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
-2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。
+   この worktree に中断したマージ（`MERGE_HEAD`）が残っていて、解消の worker が生きていなければ、先にマージの前へ戻す
+   （`abortMerge`。解消の途中の変更は捨てる）。マージの途中ではない未コミットの変更は触らずに断る。
+2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。topic も develop も取り込み済みでも、
+   取り込むブランチが topic より進んでいて PR が無ければ（前に push のあとで PR 作りに失敗した跡）、PR を作る。
+   その跡のブランチと topic が競合していれば、topic との競合から worker に解かせる。
+   Bot のトークンは寿命が 1 時間で、worker を待つあいだに切れるので、書きこみの直前に毎回取り直す。
+   始めのトークンが取れなければ、失敗に数えず（1 日止めず）、次の tick で始め直す。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
-4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
-   コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
+   worker は手元でテストと lint を流さない（コンフリクトの印と構文だけを確かめる。テストと lint は CI）。
+   CI が落ちたら、結果が出そろってから、AI が CI のまとめを読んで直し push する。**2 回まで**（`MAX_TOPIC_SYNC_FIXES`・
+   `runTopicSyncFix`）。回数は取り込む PR のコメントの目印 `<!-- autopilot-topic-sync-fix pr=<N> round=<R> -->` で数えるので、
+   再起動しても数え直さない。手元で流してよいテストは落ちた 1 ファイル。2 ファイル以上は AI が軽いと判断できるときだけで、
+   迷ったら人間に確かめる。
+4. 解けない・取り込む PR の CI を AI が直せない（2 回直しても落ちる・途中で人間に確かめたい）・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
+   CI のときは、AI が直そうとして分かったことを添える。コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
    topic にマージします」、競合したときは「競合を解いてください」。
+   コメントが書けなかったときは、書けるまで次の tick で書き直す（取り込みの失敗は `state.topicSyncNotices` に本文を覚え、
+   取り込みを始め直したら捨てる。取り込む PR の失敗は追跡を残す）。書き直すだけで、取り込みは始め直さない。
 5. 人間に渡したあとも、取り込む PR が open のあいだは追跡を消さず（`state.topicSyncs` の `handedOff`）、毎 tick
    PR 1 本ぶんだけ読んで見続ける。人間が直して CI が通り `MERGEABLE` になったら、3. と同じく daemon が topic にマージする。
    人間が自分でマージ・クローズしたら追跡をやめる（覚えている topic → develop の PR の mergeable は古いことがあるので、
@@ -2332,7 +2357,9 @@ push しないため、clean に追従できたら daemon がその merge を **
 worker は両側の変更を確かめて解消し（`package-lock.json` は PR 側を採って
 `npm install --package-lock-only --before <3日前>` で作り直す）、lint と関係するテストを通してから
 merge commit を作り、PR があれば push する。daemon は worker の申告だけでなく、merge が完了して base を
-取り込んだこと・PR ブランチのリモートが同じ commit であることを git で確かめる。解消できたら本来の
+取り込んだこと・PR ブランチのリモートが同じ commit であることを git で確かめる。base を取り込んだかは、
+**始めたときに取りこもうとしていた commit**（`MERGE_HEAD`）で見る。解いているあいだに base が進んでも結果を捨てず、
+進んだ分は次の追従に任せる。解消できたら本来の
 フェーズを続け、できなければ merge を中断して元に戻し、コンフリクトしたファイルと理由を添えて
 Blocked + `🙋 HITL` にする。
 

@@ -14,6 +14,7 @@ import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { EXPIRED_TAG_KEY, EXPIRED_TAG_VALUE, parseAfterExpiryRetentionDays } from '../lambda/retention-lib';
+import { BROADCAST_PARTITION } from '../lambda/broadcast-lib';
 
 import { resolveCorsOrigins } from './cors-origins';
 import {
@@ -610,6 +611,14 @@ export class ClassroomStack extends cdk.Stack {
     // なく必要最小限だけ grant して「エディタからお知らせを偽造できない」を
     // IAM でも担保する（レビュー指摘）。
     this.notificationsTable.grant(handlerFn, 'dynamodb:Query', 'dynamodb:UpdateItem');
+    // UpdateItem は行が無ければ作る。全員へのお知らせの本体（issue #5143）は
+    // 全部の先生に出るので、この Lambda からは書けないことを IAM でも守る。
+    handlerFn.addToRolePolicy(new iam.PolicyStatement({
+      effect: iam.Effect.DENY,
+      actions: ['dynamodb:UpdateItem'],
+      resources: [this.notificationsTable.tableArn],
+      conditions: { 'ForAnyValue:StringEquals': { 'dynamodb:LeadingKeys': [BROADCAST_PARTITION] } },
+    }));
     // relay の表は読み取りだけ（書き込み権限は渡さない）
     handlerFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:BatchGetItem', 'dynamodb:Query'],
@@ -962,6 +971,13 @@ export class ClassroomStack extends cdk.Stack {
 
     this.api.addRoutes({
       path: '/notifications/mark-read',
+      methods: [apigatewayv2.HttpMethod.POST],
+      integration,
+    });
+
+    // 全員へのお知らせの「読んだ・閉じた」の印（issue #5143）
+    this.api.addRoutes({
+      path: '/notifications/broadcasts/mark',
       methods: [apigatewayv2.HttpMethod.POST],
       integration,
     });
