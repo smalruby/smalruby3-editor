@@ -20,6 +20,7 @@ beforeAll(() => loadPrism());
 
 const OUTSIDE = '「ゲームに接続する」の外にある命令は日本語では書けません。「ゲームに接続する」の下に入れてください';
 const PLACE = '「ゲームに接続する」は、プログラムの 1 行目に 1 回だけ書いてください';
+const NO_LIST = '結果を入れるリストが選ばれていません。コードタブのブロックでリストを選んでください。';
 
 describe('Ruby → Japanese: the koshien commands (#2733)', () => {
     test.each([
@@ -160,8 +161,6 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
     test.each([
         // A coordinate of the menu of the target block (not written by the Japanese).
         ['@a = koshien.player_x', 'player_x'],
-        // A list that is not chosen.
-        ['koshien.calc_route(result: nil)', 'calc_route'],
         // A value of the menu of the objects that is not one.
         ['@a = koshien.object("foo")', 'object'],
         // A command that puts its result into a list, in an expression.
@@ -169,6 +168,36 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
     ])('%s has no Japanese', (ruby, name) => {
         const { errors } = rubyToDncl(ruby);
         expect(errors.map((e) => e.name)).toContain(name);
+    });
+
+    // Issue #5025: the Japanese has these commands, so the list that is not chosen is the only reason.
+    test.each([
+        ['koshien.calc_route(result: nil)', [28]],
+        ['koshien.calc_route(result: nil, src: "0:0", dst: "3:5", except_cells: nil)', [28]],
+        ['koshien.locate_objects(result: nil, sq_size: 5, cent: "0:0", objects: "ab")', [32]],
+    ])('a list that is not chosen is told, not the command: %s', (ruby, columns) => {
+        expect(rubyToDncl(ruby)).toEqual({
+            dncl: ruby,
+            errors: columns.map((column) => ({ line: 1, column, id: 'badArguments', message: NO_LIST })),
+        });
+    });
+
+    test('another reason in the arguments is told with the list that is not chosen', () => {
+        const ruby = 'koshien.calc_route(result: nil, src: $a, dst: "3:5", except_cells: nil)';
+        expect(rubyToDncl(ruby).errors.map((e) => e.id)).toEqual(['badArguments', 'stageVariable']);
+    });
+
+    test('each command with no list in the HAT is told on its line', () => {
+        const ruby = dedent`
+            koshien.when_connect_game(name: "player1") do
+              koshien.calc_route(result: nil)
+              koshien.locate_objects(result: nil, sq_size: 5, cent: "0:0", objects: "ab")
+            end
+        `;
+        expect(rubyToDncl(ruby).errors.map(({ line, message }) => [line, message])).toEqual([
+            [2, NO_LIST],
+            [3, NO_LIST],
+        ]);
     });
 
     test('a list of the stage is told as a variable of the stage', () => {

@@ -30,6 +30,13 @@ import {
 const RUBY_SYNTAX_ERROR_ID = 'rubySyntax';
 
 /**
+ * The id of the error for an argument of a command that the Japanese has, whose reason is told by
+ * the table (`helpers.fail`; the list of a koshien command that is not chosen, Issue #5025). The
+ * UI shows its message as it is, as that of `RUBY_SYNTAX_ERROR_ID`.
+ */
+const BAD_ARGUMENTS_ERROR_ID = 'badArguments';
+
+/**
  * How the errors name each block: in the DNCL-like form (closed by a line of
  * its own) and in the standard form (opened with `:`), and its closing line.
  */
@@ -115,6 +122,8 @@ const wordError = (error) => {
                 name: error.name,
                 message: stageVariableMessage(error.name),
             };
+        case 'bad-arguments':
+            return { ...at, id: BAD_ARGUMENTS_ERROR_ID, message: error.message };
         case 'unknown-command':
             return {
                 ...at,
@@ -316,4 +325,4 @@ const rubyErrorWords = (errors) => {
         .sort((a, b) => a.line - b.line || a.column - b.column);
 };
 
-export { jaNotationErrors, RUBY_SYNTAX_ERROR_ID, rubyErrorWords };
+export { BAD_ARGUMENTS_ERROR_ID, jaNotationErrors, RUBY_SYNTAX_ERROR_ID, rubyErrorWords };

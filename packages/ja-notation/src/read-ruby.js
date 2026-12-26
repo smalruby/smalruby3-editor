@@ -218,7 +218,7 @@ class RubyReader {
     /**
      * Note an error at a node or a location.
      * @param {string} code - `unknown-command`, `bad-number`, `post-test-loop`, `no-ja-form`,
-     *   `stage-variable` or `ruby-syntax`.
+     *   `stage-variable`, `bad-arguments` or `ruby-syntax`.
      * @param {string} message - The message.
      * @param {object} at - The node or location.
      * @param {object} [detail] - More (`name`).
@@ -1201,6 +1201,7 @@ class RubyReader {
                 unwrap,
                 text: (node) => this.text(node),
                 keep: (node) => this.rubyCode(node),
+                fail: (message, node) => this.fail('bad-arguments', message, node),
             };
         }
         return this.helperSet;
@@ -1573,7 +1574,9 @@ const nameCounters = (program, counterLoops, reservedNames = []) => {
  *   call that is a statement by itself may be an assignment (`helpers.assign(target, value)`:
  *   `collect(a, into: x)` → `x = 集める(a)`), or the Ruby kept as it is when only its arguments
  *   are the reason (`helpers.keep(call.node)`, which tells no error: read the arguments first
- *   with `helpers.expression`); in an expression, such a reading is not taken.
+ *   with `helpers.expression`, or tell the reason in the words of the caller at the argument
+ *   with `helpers.fail(message, node)`: `bad-arguments`); in an expression, such a reading is
+ *   not taken.
  * @param {object} [options.blockCalls] - `{method: (call, helpers) => ?JaAST}`: a call with
  *   a block with no parameter (`start(name: x) do ... end`), a statement of the program (not
  *   inside another), that the Japanese writes as the call alone (`始める(x)`) with the

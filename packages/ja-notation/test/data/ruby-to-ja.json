@@ -452,6 +452,41 @@
             ]
         },
         {
+            "title": "a table tells why an argument cannot be written (Issue #5025)",
+            "table": "results",
+            "ruby": "collect(1, into: nil)",
+            "ja": "collect(1, into: nil)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "入れる変数がありません",
+                    "line": 1,
+                    "column": 17
+                }
+            ]
+        },
+        {
+            "title": "the reason a table tells is told with the call in an expression (Issue #5025)",
+            "table": "results",
+            "ruby": "y = collect(1, into: nil)",
+            "ja": "y = collect(1, into: nil)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「collect」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 4,
+                    "name": "collect"
+                },
+                {
+                    "code": "bad-arguments",
+                    "message": "入れる変数がありません",
+                    "line": 1,
+                    "column": 21
+                }
+            ]
+        },
+        {
             "title": "the comments inside a call the table keeps as Ruby are written once (Issue #5019)",
             "table": "results",
             "ruby": "collect(\n  # own\n  1, # one\n  into: $x\n) # end\na = 1",
