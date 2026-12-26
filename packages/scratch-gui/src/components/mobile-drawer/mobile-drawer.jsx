@@ -588,6 +588,8 @@ const MobileDrawerComponent = ({
             />
             <aside
                 className={classNames(styles.drawer, { [styles.open]: open })}
+                // 閉じているあいだは画面の外にあるだけなので、Tab で中へ入らないようにする
+                inert={open ? null : ''}
                 role="dialog"
                 aria-modal="true"
                 aria-label={intl.formatMessage(messages.drawerTitle)}
