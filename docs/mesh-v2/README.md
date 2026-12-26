@@ -429,13 +429,13 @@ Mesh 拡張機能のブロックは「メッセージ送信」「他ノードの
 
 ### localStorage
 
-- `meshV2:domain` — ユーザー固有のドメイン名（CRC32 ハッシュベース）
+- `mesh_v2_domain` — ユーザー固有のドメイン名（CRC32 ハッシュベース）
 - `smalruby:meshPracticePartner` — ひとりで使える練習相手の設定（`{version: 1, projects: {'id:<作品 ID>': 設定}}`、20 作品まで）。作品の ID が無い作品は sessionStorage の同じキー（`{version: 1, settings: 設定}`）。作品には入れない
 
 ### URL パラメータ
 
-- `?force_polling=1` — Polling モード強制
-- `?mesh_debug=1` — mesh 通信のデバッグログを表示
+- `?force_polling=1` — Polling モード強制（前からの名前 `?mesh_polling=1` も使える）
+- `?mesh=<ドメイン>` — ドメインを指定する（localStorage より優先）
 
 ## コスト
 
