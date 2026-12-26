@@ -1,12 +1,12 @@
 import { defineMessages } from 'react-intl';
 import * as Blockly from 'scratch-blocks';
 import { blockNameOfRubyMethodName, rubyMethodNameOfProccode } from '../ruby-method-name';
+import { EMPTY_USE, isJoinOfKinds, stringKindOf, stringKindOfUse } from './analysis';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 
-// How the code uses a name (`variables.uses` of the analysis, `analysis.js`). `string` / `notString`:
-// set to a String / to another value.
-const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false };
+// The variables that save the values of the methods of one statement (`@_ret1`, `return-value-temps.js`)
+const RETURN_VALUE_TEMP_PATTERN = /^_ret\d+$/;
 
 /**
  * One use of a name from its uses in more than one place.
@@ -592,7 +592,7 @@ const VariableUtils = {
     /**
      * How the code and the modules read from other sprites use `@a` (`$a`).
      * @param {string} rubyName - The Ruby name (`@a`, `$a`).
-     * @returns {?object} `{list, scalar, hash, string, notString}`, or null when nothing sets the name.
+     * @returns {?object} The use (`EMPTY_USE`), or null when nothing sets the name.
      */
     _usesOfRubyName(rubyName) {
         return mergeUses(this._analyses().map(({ variables }) => variables.uses[rubyName]));
@@ -753,6 +753,7 @@ const VariableUtils = {
      */
     _variableUsesOf(variable) {
         if (!variable || !this._variableAnalysis()) return null;
+        if (variable.savedValueUse) return variable.savedValueUse;
         if (variable.scope === 'global') return this._usesOfRubyName(`$${variable.name}`);
         if (variable.scope === 'instance') return this._usesOfRubyName(`@${variable.name}`);
         return this._localUsesOf(variable.originalName || variable.name, this._context.currentLocalUnit || 0);
@@ -794,7 +795,7 @@ const VariableUtils = {
     _isUsedOnlyAsString(variable) {
         if (!variable || variable.isArgument) return false;
         const use = this._variableUsesOf(variable);
-        return Boolean(use) && use.string && !use.notString && !use.list && !use.hash;
+        return Boolean(use) && use.string && !use.notString && !use.unknown && !use.list && !use.hash;
     },
 
     /**
@@ -843,6 +844,93 @@ const VariableUtils = {
             return Boolean(variable) && variable.dataType === 'string';
         }
         return this._getBlockDataType(operand) === 'string';
+    },
+
+    /**
+     * How the code uses the variable of a node that reads it, with what the converter has seen it holding.
+     * @param {object} readNode - The prism node that reads a variable.
+     * @returns {?object} The use (`EMPTY_USE`), or null when the code does not set the variable.
+     */
+    _useOfReadNode(readNode) {
+        const name = String(readNode.name);
+        let variable;
+        if (/^[@$]/.test(name)) {
+            const found = this._context.variables[name.slice(1)];
+            const scope = name[0] === '$' ? 'global' : 'instance';
+            variable = found && found.scope === scope ? found : { name: name.slice(1), scope };
+        } else {
+            const currentScope = this._getCurrentScope();
+            const local = currentScope && currentScope.localVars[this._toSnakeCaseLowercase(name)];
+            variable = local ? local.variable : { name, scope: 'local' };
+            if (variable.isArgument) return null;
+        }
+        const use = this._variableUsesOf(variable);
+        if (variable.dataType) {
+            const kind = variable.dataType === 'string' ? 'string' : 'notString';
+            return { ...EMPTY_USE, [kind]: true, input: Boolean(use) && use.input };
+        }
+        if (!use && this._kindOfVariable(variable) === 'list') return { ...EMPTY_USE, list: true };
+        return use;
+    },
+
+    /**
+     * What is known about one side of `+` as a String (`stringKindOf` of the analysis).
+     * @param {*} operand - The converted side (a value or a block).
+     * @param {object} node - The prism node of the side.
+     * @returns {?string} 'string', 'input', or another value when it is not known to be a String.
+     */
+    _stringKindOfOperand(operand, node) {
+        // A `+` that was made into a join
+        if (this._isString(operand) || (this._isBlock(operand) && operand.opcode === 'operator_join'))
+            return 'string';
+        return stringKindOf(node, (readNode) => this._useOfReadNode(readNode));
+    },
+
+    /**
+     * Whether both sides of `+` are Strings, so that it is a join (issue #5153). Two values made from `gets` or
+     * `answer` are not joined: see `isJoinOfKinds`.
+     * @param {Array<*>} operands - The converted sides (values or blocks).
+     * @param {Array<object>} nodes - The prism nodes of the sides.
+     * @returns {boolean} true if they are.
+     */
+    _areJoinedStrings(operands, nodes) {
+        return isJoinOfKinds(...operands.map((operand, i) => this._stringKindOfOperand(operand, nodes[i])));
+    },
+
+    /**
+     * Whether `@a += x` joins two Strings (see `_areJoinedStrings`).
+     * @param {object} node - The prism node of the assignment, which has the name of the variable.
+     * @param {*} operand - The converted value (a value or a block).
+     * @returns {boolean} true if it does.
+     */
+    _isJoiningAssignment(node, operand) {
+        return isJoinOfKinds(
+            stringKindOfUse(this._useOfReadNode(node)),
+            this._stringKindOfOperand(operand, node.value),
+        );
+    },
+
+    /**
+     * Remember what `@_ret1 = "ab".reverse` sets the variable to. The generator uses the same names in every
+     * statement and sets them just before the statement that reads them, so the last value tells the kind, not
+     * all the values that the code sets the name to (issue #5153).
+     * @param {object} variable - The variable in the converter's stores.
+     * @param {object} valueNode - The prism node of the value.
+     */
+    _rememberSavedValue(variable, valueNode) {
+        if (variable.scope === 'local' || !RETURN_VALUE_TEMP_PATTERN.test(variable.name)) return;
+        const kind = stringKindOf(valueNode, (readNode) => this._useOfReadNode(readNode));
+        variable.savedValueUse = null;
+        const use = this._variableUsesOf(variable);
+        const isString = kind === 'string' || kind === 'input';
+        variable.savedValueUse = {
+            ...EMPTY_USE,
+            ...use,
+            string: isString,
+            notString: !isString,
+            unknown: false,
+            input: kind === 'input',
+        };
     },
 
     /**
