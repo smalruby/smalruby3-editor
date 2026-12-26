@@ -373,7 +373,7 @@ const VariableUtils = {
         });
         procedure.declaredBeforeDefinition = true;
         procedure.callNodesBeforeDefinition = [];
-        procedure.valueCallNodesBeforeDefinition = [];
+        procedure.valueCallNodesToCheck = [];
         return procedure;
     },
 

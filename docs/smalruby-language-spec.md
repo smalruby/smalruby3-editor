@@ -460,6 +460,8 @@ A call of a method that returns a value in the condition of a loop (`while bar(a
 
 In a method, a call of the method itself after another method call in the same line (`return fib(n - 1) + fib(n - 2)`) is an error. The blocks keep the return value of the earlier call in a variable of the sprite, and the same line run in the call of the method itself would overwrite it, so the value would differ from Ruby (a single call, as in `return fact(n - 1) * n`, can be written). `case f(n - 1)` with `when f(n - 2)` calls them one after the other, so it is the same error.
 
+In a method, a line that uses the value of the method itself (`x = f(n - 1)`, `if f(n - 1) == 1`, `case f(n - 1)`) can come before the `return` with a value or the value of the last line. Using the value of a method that returns no value is an error.
+
 The value of a string, array or hash method (`"ab".reverse`, `"ab" * 3`, `@a.sort`, ...) is read on the blocks by a "return value" block after the method block. The "return value" block gives the value of the method that ran last, so a statement that uses the values of two or more methods (`say(("ab" * 3).length + "cd".reverse.length)`) first saves each value in a variable of the sprite, `@_ret1`, `@_ret2`, ..., and uses the variables. Back in Ruby, they are written as these assignments (in the condition of `while` / `until`, they are saved again in the loop for every check):
 
 ### String interpolation and split
