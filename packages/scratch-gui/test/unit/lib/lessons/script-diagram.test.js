@@ -101,6 +101,19 @@ describe('scriptActivityDiagram', () => {
         expect(diagram.model.lanes[0].targets[0].scripts[0].body[0].label).toBe('(10) 歩動かす');
     });
 
+    test('a block that reads a Ruby method is not written with the text on the workspace (#4726)', async () => {
+        const blocks = await toBlocks('when_flag_clicked do\n  move("3:4".split(":")[0].to_i)\nend\n');
+        const diagram = scriptActivityDiagram(blocks, idOf(blocks, 'motion_movesteps'), {
+            format,
+            blockName: (opcode) => ({ motion_movesteps: '%1 歩動かす' })[opcode],
+            // ワークスペースの文は、どのメソッドの値かを書かない
+            blockText: () => '((戻り値) の 切り下げ) 歩動かす',
+        });
+        expect(diagram.model.lanes[0].targets[0].scripts[0].body.map((node) => node.label)).toEqual([
+            '「3:4」を「:」で分けた0番目を数にした値 歩動かす',
+        ]);
+    });
+
     test('a hat the opcode does not tell (an extension hat) becomes the start with isHat', async () => {
         const blocks = await toBlocks('when_flag_clicked do\n  move(10)\nend\n');
         const hat = idOf(blocks, 'event_whenflagclicked');
@@ -162,5 +175,26 @@ describe('scriptActivityDiagram', () => {
         const [script] = scriptActivityDiagram(blocks, 'call', { format }).model.lanes[0].targets[0].scripts;
         expect(script.start).toBe('ジャンプ (高さ)の定義');
         expect(script.body).toEqual([{ kind: NODE_KINDS.ACTION, label: 'ジャンプ 10' }]);
+    });
+
+    // `.to_i` も `.floor` も「切り下げ」のブロックになり、ちがいは変換器が付ける注釈だけ（#4993）
+    test.each([
+        ['$b = $a.to_i', 'aを数にした値'],
+        ['move($a.to_i)', 'aを数にした値'],
+        ['move($a.floor)', '((a) の 切り下げ) 歩動かす'],
+        ['$b = $a.floor', 'aの切り下げ'],
+    ])('%s says %s', async (line, text) => {
+        const converter = new RubyToBlocksConverter(null, { version: '2' });
+        expect(await converter.targetCodeToBlocks(null, `when_flag_clicked do\n  ${line}\nend\n`)).toBe(true);
+        const { blocks } = converter;
+        const comments = converter._context.comments;
+        const diagram = scriptActivityDiagram(blocks, idOf(blocks, 'operator_mathop'), {
+            format,
+            blockName: (opcode) => ({ motion_movesteps: '%1 歩動かす' })[opcode],
+            // ワークスペースの文は、to_i も「切り下げ」と出る
+            blockText: () => '((a) の 切り下げ) 歩動かす',
+            commentText: (block) => (comments[block.comment] ? comments[block.comment].text : null),
+        });
+        expect(diagram.model.lanes[0].targets[0].scripts[0].body[0].label).toContain(text);
     });
 });

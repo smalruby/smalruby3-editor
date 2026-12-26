@@ -136,6 +136,14 @@ const NUMBER_FIELD_ZERO = /^[\s+\-.]*$/;
 const NO_NILS = new Set();
 
 /**
+ * The marker the conversion puts on each "join" made from a string interpolation
+ * (`"#{x}:#{y}"`). The generated Ruby is the interpolation again, and `#{ }` makes text
+ * of any value, so Ruby never stops there.
+ * @type {string}
+ */
+const INTERPOLATION_MARKER = '@ruby:interpolation';
+
+/**
  * Tell the kind a value has in the generated Ruby.
  * @param {*} value - the value Scratch passes to the block.
  * @param {string} slot - 'text' (an input of "join"), 'number' (an input of
@@ -398,8 +406,8 @@ const stopsWith = (error) => (error ? `${error} で止まります` : 'エラー
 const checkJoin = (args, nils = NO_NILS, mode = EditorMode.BLOCKS) => {
     const left = args.STRING1;
     const right = args.STRING2;
-    // `x.to_s` is made into "join (x) ()" with a marker the runtime cannot see:
-    // never stop a join with a blank side.
+    // `x.to_s` is made into "join (x) ()", which Ruby runs fine, and a student builds
+    // the same blocks without a marker: never stop a join with a blank side.
     if (left === '' || right === '') {
         const leftNil = nils.has('STRING1');
         const rightNil = nils.has('STRING2');
@@ -687,12 +695,17 @@ const checkNilCoordinate = (opcode, args, nils = NO_NILS, mode = EditorMode.BLOC
  * item past the end of a list, the mode the run was started from, the
  * names of the inputs holding an item straight from the map and the block
  * utility. A command (`command: true`) does not run when it stops, as the real
- * game stops before it.
- * @type {Array<{opcode: string, command: (boolean|undefined),
+ * game stops before it. A block that has the `exemptMarker` in its comment is not
+ * stopped.
+ * @type {Array<{opcode: string, command: (boolean|undefined), exemptMarker: (string|undefined),
  *   check: function(object, Set<string>, string, Set<string>, object): ?string}>}
  */
 const CHECKED_OPERATORS = [
-    { opcode: 'operator_join', check: (args, nils, mode) => checkJoin(args, nils, mode) },
+    {
+        opcode: 'operator_join',
+        exemptMarker: INTERPOLATION_MARKER,
+        check: (args, nils, mode) => checkJoin(args, nils, mode),
+    },
     { opcode: 'operator_add', check: (args, nils, mode, items) => checkArithmetic('+', args, nils, mode, items) },
     {
         opcode: 'operator_subtract',

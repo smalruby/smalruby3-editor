@@ -23,7 +23,7 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, isTaskItem, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
     permissionOf, parseBaseBranch, toMs, sanitizeForSurface,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
@@ -265,7 +265,7 @@ function isAfterReleaseItem(item, opts = {}) {
  * @returns {boolean}
  */
 function releaseCheckReady(tracker, boardItems, opts = {}) {
-    if (!tracker || !Array.isArray(tracker.labels) || !tracker.labels.includes(TRACKING_LABEL)) return false;
+    if (!tracker || isTaskItem(tracker) || !Array.isArray(tracker.labels) || !tracker.labels.includes(TRACKING_LABEL)) return false;
     if (tracker.status !== 'In Progress' || tracker.aiStatus !== 'EPIC Decomposed') return false;
     const { total = 0, completed = 0 } = tracker.subIssues || {};
     if (!(total > 0)) return false;
