@@ -2377,6 +2377,43 @@ test('practice game: an item of a list given to move is shown as it is (#4069)',
     t.end();
 });
 
+// get map area (join (VALUE x) (join (":") (VALUE y))) with VALUE = the other player:
+// `koshien.get_map_area("#{koshien.other_player_x}:#{koshien.other_player_y}")`.
+const mapAreaAtOtherPlayer = (b, id, parent) => {
+    const position = joinPosition(b, id);
+    b.getBlock('px').fields.TARGET.value = 'other_player';
+    b.getBlock('py').fields.TARGET.value = 'other_player';
+    b.createBlock(textShadow('shPos', '', id));
+    b.createBlock({
+        id,
+        opcode: 'koshien_getMapArea',
+        inputs: { POSITION: { name: 'POSITION', block: position, shadow: 'shPos' } },
+        fields: {},
+        next: 'turn',
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+};
+
+test('practice game: a position made of nil by a string interpolation is refused, not (0, 0)', async (t) => {
+    const vm = await makeVm();
+    const target = buildCommandTarget(vm, mapAreaAtOtherPlayer);
+    markJoins(target, { outer: INTERPOLATION, inner: INTERPOLATION });
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(
+        journalOf(vm)
+            .filter((e) => e.kind === 'error')
+            .map((e) => e.text),
+        ['get map (:): 指定された座標はマップ上に存在しません'],
+    );
+    t.equal(vm.runtime._primitives.koshien_map({ POSITION: '0:0' }), -1, 'the corner is not revealed');
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
 test('practice game: the Japanese mode calls a position not seen yet 不定 in the refusal lines (#4069)', async (t) => {
     const vm = await makeVm();
     vm.runtime.getKoshienEditorMode = () => 'japanese';
