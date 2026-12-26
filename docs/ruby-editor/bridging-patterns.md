@@ -198,10 +198,10 @@ end
 **できないこと**（エラーになる形）:
 
 - 2 つ以上の値を返す `return 1, 2`、配列・ハッシュ・`self` など、ブロックで値にできないものを返す `return [1]`。
-- 同じ行で値を控えたあとに、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`）。中の呼び出しが控えを上書きするので、Ruby と同じ値にならない。
+- 値を返す呼び出しと、その値を読むブロックのあいだで、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`、`f` の中の `return g(n) + f(n - 1)`）。中の呼び出しが同じ文をもう一度動かし、`_return_g_`（控えの `_return_g_1_` も）を上書きするので、Ruby と同じ値にならない。文ごとに、値を読む変数ブロックと、同じ印（`@ruby:return:g`）の呼び出しのあいだを調べる（`return-value-temps.js` の `_checkReturnValuesNotOverwritten`）。値をメソッド自身の引数の中だけで読む形（`f(g(n))`・`f(f(n - 1))`）は、呼ぶ前に読むのでエラーにしない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
 
-**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`。
+**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`、`ruby-roundtrip/self-call-after-another-call.test.js`。
 
 ### P3. メソッドブロックの戻り値（文字列・配列・ハッシュのメソッド）
 

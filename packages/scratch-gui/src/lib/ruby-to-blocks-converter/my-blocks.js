@@ -113,21 +113,6 @@ const MyBlocksConverter = {
             let callCount;
             // Add comment if procedure has return value and used as value
             if (returnsValue) {
-                // The return value of an earlier call in this line is saved in a variable of the sprite.
-                // A call of the method itself would run this line again inside and overwrite it, so
-                // `return fib(n - 1) + fib(n - 2)` would not give the value of Ruby.
-                if (
-                    name === converter._context.currentProcedureName &&
-                    converter._context.savedReturnValueInStatement
-                ) {
-                    throw new RubyToBlocksConverterError(
-                        converter._context.currentNode,
-                        converter._translator(messages.recursiveCallAfterSavedValue, {
-                            SOURCE: converter._getSource(converter._context.currentNode),
-                            NAME: name,
-                        }),
-                    );
-                }
                 // How many times the code calls it as a value, from the analysis before converting.
                 callCount = converter._valueCallCountOf(name);
                 callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
@@ -239,7 +224,6 @@ const MyBlocksConverter = {
                     sourceBlock.parent = evacuationBlock.id;
                     evacuationBlock.comment = converter._createComment(commentText, evacuationBlock.id);
                     resultBlocks.push(evacuationBlock);
-                    converter._context.savedReturnValueInStatement = true;
                 }
 
                 const variable = converter._lookupOrCreateVariable(`@_return_${name}${varSuffix}_`);
