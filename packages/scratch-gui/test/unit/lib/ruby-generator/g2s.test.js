@@ -555,4 +555,61 @@ describe('RubyGenerator/G2S', () => {
         const [code] = RubyGenerator.g2s_menu_irRemoteMenuN(block);
         expect(code).toEqual('"5"');
     });
+
+    // --- Menus that are a field of the block (acceptReporters: false) ---
+
+    describe('a menu that is a field of the block', () => {
+        const blockWithFields = (fields) => ({
+            ...makeBlock('b1'),
+            fields: Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, { name, value }])),
+        });
+
+        beforeEach(() => {
+            RubyGenerator.valueToCode = jest.fn().mockReturnValue('');
+        });
+
+        test('digitalIsHigh reads the connector of the field', () => {
+            const [code] = RubyGenerator.g2s_digitalIsHigh(blockWithFields({ CONNECTOR: 'A' }));
+            expect(code).toEqual('akadako.digital_high?("A")');
+        });
+
+        test('neoPixelFillColor reads the connector of the field', () => {
+            RubyGenerator.valueToCode = jest.fn((block, name) => (name === 'COLOR' ? '"0xff, 0, 0"' : ''));
+            expect(RubyGenerator.g2s_neoPixelFillColor(blockWithFields({ CONNECTOR: '7' }))).toEqual(
+                'akadako.neopixel_fill_color("7", "0xff, 0, 0", 50)\n',
+            );
+        });
+
+        test.each([
+            [
+                'g2s_boardStateChanged',
+                { STATE: 'disconnected' },
+                'akadako.when_board_state_changed("disconnected") do\n',
+            ],
+            ['g2s_digitalLevelSet', { CONNECTOR: '6' }, 'akadako.set_digital_level("6", "true")\n'],
+            ['g2s_inputBiasSet', { PIN: '9', BIAS: 'pullUp' }, 'akadako.set_input_bias("9", "pullUp")\n'],
+            ['g2s_analogLevelSet', { CONNECTOR: '11' }, 'akadako.set_pwm_duty("11", 0)\n'],
+            ['g2s_servoTurn', { CONNECTOR: '9' }, 'akadako.servo_turn("9", 90, 100)\n'],
+            ['g2s_sendIrRemote', { CONNECTOR: '6' }, 'akadako.send_ir_remote("6", "1")\n'],
+            ['g2s_neoPixelConfigStrip', { CONNECTOR: '7' }, 'akadako.neopixel_config("7", 3)\n'],
+            ['g2s_neoPixelClear', { CONNECTOR: '7' }, 'akadako.neopixel_clear("7")\n'],
+        ])('%s reads the field', (opcode, fields, expected) => {
+            expect(RubyGenerator[opcode](blockWithFields(fields))).toEqual(expected);
+        });
+
+        test.each([
+            ['g2s_readBytesAs', { TYPE: 'Uint16', ENDIAN: 'big' }, '"Uint16", "big")'],
+            ['g2s_int64Operation', { OP: '-' }, '"-", '],
+            ['g2s_bitOperation', { OP: '|' }, '"|", '],
+        ])('%s reads the field', (opcode, fields, part) => {
+            const [code] = RubyGenerator[opcode](blockWithFields(fields));
+            expect(code).toContain(part);
+        });
+
+        test('the menu block of an input (a project of an older converter) is read first', () => {
+            RubyGenerator.valueToCode = jest.fn((block, name) => (name === 'CONNECTOR' ? '"B"' : ''));
+            const [code] = RubyGenerator.g2s_digitalIsHigh(blockWithFields({ CONNECTOR: 'A' }));
+            expect(code).toEqual('akadako.digital_high?("B")');
+        });
+    });
 });

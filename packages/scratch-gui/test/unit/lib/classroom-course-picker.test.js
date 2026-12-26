@@ -7,6 +7,7 @@ import {
     assignableCourses,
     courseChallengeCounts,
     courseEquipment,
+    courseUsesGenai,
     filterCourses,
     matchesAudience,
     pickerCourses,
@@ -151,6 +152,39 @@ describe('courseEquipment', () => {
         expect(byId['jidou-sensor-motor']).toEqual(['studuino']);
         expect(byId['kyou-kara-programmer']).toEqual([]);
         expect(byId['chat-wo-tsukurou']).toEqual([]);
+    });
+});
+
+describe('courseUsesGenai (#4357)', () => {
+    test('ヒントが「生成AI に相談」を照らすチャレンジがあれば、生成AI を使う', () => {
+        const c = course('c', [6, 6], 'basics', [
+            {
+                id: 'l1',
+                challenges: [
+                    { id: 'a', steps: [{ target: 'green-flag' }], goal: [] },
+                    { id: 'b', steps: [{ target: 'genai', spotlight: true }], goal: [] },
+                ],
+            },
+        ]);
+        expect(courseUsesGenai(c)).toBe(true);
+    });
+
+    test('ヒントが「生成AI に相談」を照らさなければ、使わない（ヒントの無いチャレンジも）', () => {
+        const c = course('c', [6, 6], 'basics', [
+            {
+                id: 'l1',
+                challenges: [
+                    { id: 'a', steps: [{ target: 'green-flag' }], goal: [] },
+                    { id: 'b', goal: [] },
+                ],
+            },
+        ]);
+        expect(courseUsesGenai(c)).toBe(false);
+    });
+
+    test('いまのコース: 「AI に相談してつくろう」だけが生成AI を使う', () => {
+        const ids = COURSES.filter(courseUsesGenai).map((c) => c.id);
+        expect(ids).toEqual(['ai-ni-soudan-shite-tsukurou']);
     });
 });
 

@@ -1,10 +1,15 @@
-import { menuInputArg, numberArg, registerSendTable, textArg } from './send-table';
+import { fieldArg, menuInputArg, numberArg, registerSendTable, textArg } from './send-table';
 
 const TM = 'tm';
 
 // A menu of TM2Scratch: any string as it is, or any block (a hat takes only a string).
 const tmMenu = (input, menu, defaultValue, { stringOnly = false } = {}) =>
     menuInputArg(input, `tm2scratch_menu_${menu}`, menu, defaultValue, { anyBlock: true, stringOnly });
+// A menu of TM2Scratch that does not take a reporter (`acceptReporters: false`: the video and the
+// classification on/off): the VM makes it a dropdown field of the block itself (named as the
+// argument), not a menu block in an input. Put into a menu block, the value is not drawn (the
+// workspace shows the first item). It takes only a string.
+const tmField = (field) => fieldArg(field);
 const labelArg = (menu, defaultValue, options) => tmMenu('LABEL', menu, defaultValue, options);
 
 // The calls of `tm.xxx` that map one to one onto a block (send-table.js).
@@ -64,7 +69,7 @@ const TM_SENDS = [
     {
         name: 'toggle_classification',
         opcode: 'tm2scratch_toggleClassification',
-        args: [tmMenu('CLASSIFICATION_STATE', 'classification_menu', 'off')],
+        args: [tmField('CLASSIFICATION_STATE')],
     },
     {
         name: 'classification_interval=',
@@ -77,7 +82,7 @@ const TM_SENDS = [
         args: [numberArg('CONFIDENCE_THRESHOLD', 0.5)],
     },
     { name: 'confidence_threshold', opcode: 'tm2scratch_getConfidenceThreshold', type: 'value' },
-    { name: 'video_toggle', opcode: 'tm2scratch_videoToggle', args: [tmMenu('VIDEO_STATE', 'video_menu', 'off')] },
+    { name: 'video_toggle', opcode: 'tm2scratch_videoToggle', args: [tmField('VIDEO_STATE')] },
     { name: 'switch_camera', opcode: 'tm2scratch_switchCamera', args: [tmMenu('DEVICE', 'mediadevices', '')] },
 ].map((row) => ({ receiver: TM, changesReceiver: true, ...row }));
 

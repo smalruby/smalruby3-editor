@@ -4,7 +4,9 @@
  * (issue #2090); ruby-to-blocks-converter/g2s.test.js has one test for each call.
  *
  * The menus take only a string (as it is), except the color of `neopixel_set_color` (kept as it
- * was). The number arguments take a number or a value block (a string is an error: g2s.test.js).
+ * was). A menu that does not take a reporter (`acceptReporters: false`: the connectors, the pins,
+ * ...) is a field of the block itself (`CONNECTOR = "10"`), as the VM makes it a dropdown of the
+ * block; the others are a menu block in an input. The number arguments take a number or a value block (a string is an error: g2s.test.js).
  */
 import { defineBlockRubyTable } from '../../helpers/block-ruby-table';
 
@@ -48,7 +50,7 @@ const rows = [
     { blocks: 'g2s_disconnectBoard', ruby: 'akadako.disconnect_board' },
     {
         blocks: `
-            g2s_boardStateChanged(STATE: ${menu('boardStateMenu', 'disconnected')})
+            g2s_boardStateChanged(STATE = "disconnected")
             motion_movesteps(STEPS: 10)
         `,
         ruby: `
@@ -59,56 +61,56 @@ const rows = [
     },
     ...reporters,
     {
-        blocks: `g2s_digitalLevelSet(CONNECTOR: ${menu('digitalLevelSetConnectorMenu', '6')}, LEVEL: ${menu('digitalLevelMenu', 'false')})`,
+        blocks: `g2s_digitalLevelSet(CONNECTOR = "6", LEVEL: ${menu('digitalLevelMenu', 'false')})`,
         ruby: 'akadako.set_digital_level("6", "false")',
     },
     {
-        blocks: say(`g2s_digitalIsHigh(CONNECTOR: ${menu('digitalConnectorMenu', '10')})`),
+        blocks: say(`g2s_digitalIsHigh(CONNECTOR = "10")`),
         ruby: 'say(akadako.digital_high?("10"))',
     },
     {
-        blocks: `g2s_digitalLevelChanged(CONNECTOR: ${menu('digitalConnectorMenu', '11')}, LEVEL: ${menu('digitalLevelMenu', 'true')})`,
+        blocks: `g2s_digitalLevelChanged(CONNECTOR = "11", LEVEL: ${menu('digitalLevelMenu', 'true')})`,
         ruby: 'akadako.when_digital_level_changed("11", "true") do\nend',
     },
     {
-        blocks: `g2s_inputBiasSet(PIN: ${menu('inputPinsMenu', '10')}, BIAS: ${menu('inputBiasMenu', 'pullUp')})`,
+        blocks: `g2s_inputBiasSet(PIN = "10", BIAS = "pullUp")`,
         ruby: 'akadako.set_input_bias("10", "pullUp")',
     },
     {
-        blocks: `g2s_analogLevelSet(CONNECTOR: ${menu('pwmConnectorMenu', '10')}, LEVEL: 50)`,
+        blocks: `g2s_analogLevelSet(CONNECTOR = "10", LEVEL: 50)`,
         ruby: 'akadako.set_pwm_duty("10", 50)',
     },
     {
-        blocks: `g2s_analogLevelSet(CONNECTOR: ${menu('pwmConnectorMenu', '10')}, LEVEL: $l)`,
+        blocks: `g2s_analogLevelSet(CONNECTOR = "10", LEVEL: $l)`,
         ruby: 'akadako.set_pwm_duty("10", $l)',
     },
     {
-        blocks: `g2s_servoTurn(CONNECTOR: ${menu('servoConnectorMenu', '11')}, ANGLE: 90, SPEED: 100)`,
+        blocks: `g2s_servoTurn(CONNECTOR = "11", ANGLE: 90, SPEED: 100)`,
         ruby: 'akadako.servo_turn("11", 90, 100)',
     },
     {
-        blocks: `g2s_sendIrRemote(CONNECTOR: ${menu('irRemoteMenuConnector', '10')}, N: ${menu('irRemoteMenuN', '2')})`,
+        blocks: `g2s_sendIrRemote(CONNECTOR = "10", N: ${menu('irRemoteMenuN', '2')})`,
         ruby: 'akadako.send_ir_remote("10", "2")',
     },
     { blocks: 'g2s_whenShaken\nmotion_movesteps(STEPS: 10)', ruby: 'akadako.when_shaken do\n  move(10)\nend' },
     {
-        blocks: `g2s_neoPixelConfigStrip(CONNECTOR: ${menu('neoPixelConnectorMenu', '10')}, LENGTH: 3)`,
+        blocks: `g2s_neoPixelConfigStrip(CONNECTOR = "10", LENGTH: 3)`,
         ruby: 'akadako.neopixel_config("10", 3)',
     },
     {
-        blocks: `g2s_neoPixelSetColor(CONNECTOR: ${menu('neoPixelConnectorMenu', '10')}, POSITION: 1, COLOR: ${menu('neoPixelColorMenuSimple', '0, 0xff, 0')}, BRIGHTNESS: 50)`,
+        blocks: `g2s_neoPixelSetColor(CONNECTOR = "10", POSITION: 1, COLOR: ${menu('neoPixelColorMenuSimple', '0, 0xff, 0')}, BRIGHTNESS: 50)`,
         ruby: 'akadako.neopixel_set_color("10", 1, "0, 0xff, 0", 50)',
     },
     {
-        blocks: `g2s_neoPixelSetColor(CONNECTOR: ${menu('neoPixelConnectorMenu', '10')}, POSITION: $p, COLOR: $c, BRIGHTNESS: $b)`,
+        blocks: `g2s_neoPixelSetColor(CONNECTOR = "10", POSITION: $p, COLOR: $c, BRIGHTNESS: $b)`,
         ruby: 'akadako.neopixel_set_color("10", $p, $c, $b)',
     },
     {
-        blocks: `g2s_neoPixelFillColor(CONNECTOR: ${menu('neoPixelConnectorMenu', '10')}, COLOR: ${menu('neoPixelColorMenu', '0xff, 0, 0')}, BRIGHTNESS: 50)`,
+        blocks: `g2s_neoPixelFillColor(CONNECTOR = "10", COLOR: ${menu('neoPixelColorMenu', '0xff, 0, 0')}, BRIGHTNESS: 50)`,
         ruby: 'akadako.neopixel_fill_color("10", "0xff, 0, 0", 50)',
     },
     {
-        blocks: `g2s_neoPixelShiftColor(CONNECTOR: ${menu('neoPixelConnectorMenu', '10')}, N: 1, LOOP_MODE: ${menu('neoPixelShiftColorLoopModeMenu', 'false')})`,
+        blocks: `g2s_neoPixelShiftColor(CONNECTOR = "10", N: 1, LOOP_MODE: ${menu('neoPixelShiftColorLoopModeMenu', 'false')})`,
         ruby: 'akadako.neopixel_shift_color("10", 1, "false")',
     },
     {
@@ -121,7 +123,7 @@ const rows = [
     },
     { blocks: 'g2s_neoPixelShow', ruby: 'akadako.neopixel_show' },
     {
-        blocks: `g2s_neoPixelClear(CONNECTOR: ${menu('neoPixelConnectorMenu', '10')})`,
+        blocks: `g2s_neoPixelClear(CONNECTOR = "10")`,
         ruby: 'akadako.neopixel_clear("10")',
     },
     {
@@ -142,17 +144,15 @@ const rows = [
     },
     { blocks: say('g2s_lengthOfNumbers(ARRAY: $a)'), ruby: 'say(akadako.numbers_length($a))' },
     {
-        blocks: say(
-            `g2s_readBytesAs(ARRAY: "0x00, 0xFF", TYPE: ${menu('bytesTypeMenu', 'Uint16')}, ENDIAN: ${menu('endianMenu', 'big')})`,
-        ),
+        blocks: say(`g2s_readBytesAs(ARRAY: "0x00, 0xFF", TYPE = "Uint16", ENDIAN = "big")`),
         ruby: 'say(akadako.read_bytes_as("0x00, 0xFF", "Uint16", "big"))',
     },
     {
-        blocks: say(`g2s_int64Operation(LEFT: "0x01", OP: ${menu('int64OperationMenu', '-')}, RIGHT: $r)`),
+        blocks: say(`g2s_int64Operation(LEFT: "0x01", OP = "-", RIGHT: $r)`),
         ruby: 'say(akadako.int64_op("0x01", "-", $r))',
     },
     {
-        blocks: say(`g2s_bitOperation(LEFT: "0x03", OP: ${menu('bitOperationMenu', '|')}, RIGHT: "0x01")`),
+        blocks: say(`g2s_bitOperation(LEFT: "0x03", OP = "|", RIGHT: "0x01")`),
         ruby: 'say(akadako.bit_op("0x03", "|", "0x01"))',
     },
     { blocks: say('g2s_bitNot(VALUE: "0x01")'), ruby: 'say(akadako.bit_not("0x01"))' },

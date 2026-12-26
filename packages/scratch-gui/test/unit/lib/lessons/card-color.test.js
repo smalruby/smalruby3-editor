@@ -97,7 +97,7 @@ describe('the card colors of the courses', () => {
     );
 
     // Issue #1543 の表（数えた結果）。決め方を変えずにチャレンジの中身が変わったら、ここも見直す
-    test('the 13 cards of the first course have the colors of the table', () => {
+    test('the 14 cards of the first course have the colors of the table', () => {
         expect(
             Object.fromEntries(COURSES[0].lessons.flatMap((l) => l.challenges).map((c) => [c.id, c.card.category])),
         ).toEqual({
@@ -105,6 +105,8 @@ describe('the card colors of the courses', () => {
             'blocks-l1-arrow-move': 'motion',
             'blocks-l1-click-say': 'looks',
             'blocks-l1-repeat': 'control',
+            // まちがいをなおそう（#3704）
+            'blocks-l1-fix-arrow': 'motion',
             'blocks-l2-chase': 'motion',
             'blocks-l1-if': 'control',
             'blocks-l1-ask-answer': 'sensing',

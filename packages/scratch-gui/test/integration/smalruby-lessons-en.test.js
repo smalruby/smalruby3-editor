@@ -147,7 +147,7 @@ describe('Smalruby Lessons in the English UI', () => {
             await driver.executeScript('return window.smalruby.vm.editingTarget.sprite.sounds.map(s => s.name);'),
         ).toEqual(['Meow']);
         await openChallenge('blocks-l1-key-sound');
-        expect(await textByTestId('lesson-task-bar-position')).toBe('1 of 4');
+        expect(await textByTestId('lesson-task-bar-position')).toBe('1 of 5');
 
         await insertProgramFromHints(4);
         await waitForSpriteOpcode('Sprite1', 'sound_playuntildone');

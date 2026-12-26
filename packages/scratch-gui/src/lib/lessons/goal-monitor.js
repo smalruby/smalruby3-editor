@@ -67,6 +67,23 @@ export const readKoshienPlayer = (state) => {
 
 const originalTargets = (runtime) => (runtime.targets || []).filter((target) => target.isOriginal !== false);
 
+// クローンは、もとのスプライトのターゲット（scratch-vm では sprite.clones の 1 つめ）の id で見る
+const originalIdOf = (target) => {
+    if (!target) return null;
+    if (target.isOriginal === false && target.sprite && Array.isArray(target.sprite.clones)) {
+        const original = target.sprite.clones[0];
+        if (original) return original.id;
+    }
+    return target.id;
+};
+
+/**
+ * 見張りを始めたときにいたスプライト・ステージの id（goal の `target: 'added'` の判定用・#3767）。
+ * @param {object} runtime - VM の runtime。
+ * @returns {Set<string>} ターゲット id。
+ */
+export const takeStartTargetIds = (runtime) => new Set(originalTargets(runtime).map((target) => target.id));
+
 const costumeCount = (target) => {
     if (typeof target.getCostumes === 'function') return target.getCostumes().length;
     return target.sprite && Array.isArray(target.sprite.costumes) ? target.sprite.costumes.length : 0;
@@ -270,6 +287,9 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     const runs = new WeakMap();
     const baselineCostumes = takeCostumeCounts(runtime);
     const baselinePositions = takePositions(runtime);
+    // 始めからいたスプライト。あとから足した（コピーした）スプライトのスクリプト・言ったことを「足した」として記録する
+    const startTargetIds = takeStartTargetIds(runtime);
+    const isAdded = (target) => Boolean(target) && !target.isStage && !startTargetIds.has(originalIdOf(target));
     let dirty = true;
     let detached = false;
     // 最後にブロックを動かした run。「言う」「聞いて待つ」は、見張りが呼ばれたすぐあとに同じブロックの中で
@@ -285,7 +305,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     const runFor = (thread) => {
         let run = runs.get(thread);
         if (!run) {
-            run = startRun(facts, describeThread(thread, runtime));
+            run = startRun(facts, { ...describeThread(thread, runtime), added: isAdded(thread.target) });
             runs.set(thread, run);
         }
         return run;
@@ -307,6 +327,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         recordSay(facts, {
             targetId: target ? target.id : null,
             isStage: Boolean(target && target.isStage),
+            added: isAdded(target),
             text,
             variables: readScalarVariables(runtime, target),
             // ちがうスプライトの run なら、言ったスクリプトは分からない（ブロックの外から出た 'SAY'）

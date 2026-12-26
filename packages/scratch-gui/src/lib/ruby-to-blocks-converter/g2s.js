@@ -1,11 +1,16 @@
-import { menuInputArg, numberArg, registerSendTable, textArg, unchecked } from './send-table';
+import { fieldArg, menuInputArg, numberArg, registerSendTable, textArg, unchecked } from './send-table';
 
 const AKADAKO = 'akadako';
 
-// A menu of AkaDako: a string as it is (not a block).
+// A menu of AkaDako that takes a reporter (`acceptReporters: true`): a string as it is (not a
+// block), put into the menu block of the input.
 const g2sMenu = (input, menu, defaultValue) =>
     menuInputArg(input, `g2s_menu_${menu}`, menu, defaultValue, { stringOnly: true });
-const neoPixelConnectorArg = () => g2sMenu('CONNECTOR', 'neoPixelConnectorMenu', '10');
+// A menu of AkaDako that does not take a reporter (`acceptReporters: false`): the VM makes it a
+// dropdown field of the block itself (named as the argument), not a menu block in an input.
+// Put into a menu block, the value is not drawn (the workspace shows the first item).
+const g2sField = (field) => fieldArg(field);
+const neoPixelConnectorArg = () => g2sField('CONNECTOR');
 // A color of NeoPixel: anything, as it is (a string or a block).
 const anyColorArg = (menu) => unchecked(menuInputArg('COLOR', `g2s_menu_${menu}`, menu, '0xff, 0, 0'));
 
@@ -49,50 +54,47 @@ const G2S_SENDS = [
         name: 'when_board_state_changed',
         opcode: 'g2s_boardStateChanged',
         hat: true,
-        args: [g2sMenu('STATE', 'boardStateMenu', 'connected')],
+        args: [g2sField('STATE')],
     },
     ...REPORTERS,
     // Digital and analog I/O
     {
         name: 'set_digital_level',
         opcode: 'g2s_digitalLevelSet',
-        args: [
-            g2sMenu('CONNECTOR', 'digitalLevelSetConnectorMenu', '10'),
-            g2sMenu('LEVEL', 'digitalLevelMenu', 'true'),
-        ],
+        args: [g2sField('CONNECTOR'), g2sMenu('LEVEL', 'digitalLevelMenu', 'true')],
     },
     {
         name: 'digital_high?',
         opcode: 'g2s_digitalIsHigh',
         type: 'value_boolean',
-        args: [g2sMenu('CONNECTOR', 'digitalConnectorMenu', '10')],
+        args: [g2sField('CONNECTOR')],
     },
     {
         name: 'when_digital_level_changed',
         opcode: 'g2s_digitalLevelChanged',
         hat: true,
-        args: [g2sMenu('CONNECTOR', 'digitalConnectorMenu', '10'), g2sMenu('LEVEL', 'digitalLevelMenu', 'true')],
+        args: [g2sField('CONNECTOR'), g2sMenu('LEVEL', 'digitalLevelMenu', 'true')],
     },
     {
         name: 'set_input_bias',
         opcode: 'g2s_inputBiasSet',
-        args: [g2sMenu('PIN', 'inputPinsMenu', '10'), g2sMenu('BIAS', 'inputBiasMenu', 'none')],
+        args: [g2sField('PIN'), g2sField('BIAS')],
     },
     {
         name: 'set_pwm_duty',
         opcode: 'g2s_analogLevelSet',
-        args: [g2sMenu('CONNECTOR', 'pwmConnectorMenu', '10'), numberArg('LEVEL', 0)],
+        args: [g2sField('CONNECTOR'), numberArg('LEVEL', 0)],
     },
     // Servo and IR
     {
         name: 'servo_turn',
         opcode: 'g2s_servoTurn',
-        args: [g2sMenu('CONNECTOR', 'servoConnectorMenu', '10'), numberArg('ANGLE', 90), numberArg('SPEED', 100)],
+        args: [g2sField('CONNECTOR'), numberArg('ANGLE', 90), numberArg('SPEED', 100)],
     },
     {
         name: 'send_ir_remote',
         opcode: 'g2s_sendIrRemote',
-        args: [g2sMenu('CONNECTOR', 'irRemoteMenuConnector', '10'), g2sMenu('N', 'irRemoteMenuN', '1')],
+        args: [g2sField('CONNECTOR'), g2sMenu('N', 'irRemoteMenuN', '1')],
     },
     { name: 'when_shaken', opcode: 'g2s_whenShaken', hat: true },
     // NeoPixel LED
@@ -179,24 +181,20 @@ const G2S_SENDS = [
         name: 'read_bytes_as',
         opcode: 'g2s_readBytesAs',
         type: 'value',
-        args: [
-            textArg('ARRAY', '0x00, 0xFF, 0xFF, 0x00'),
-            g2sMenu('TYPE', 'bytesTypeMenu', 'Int16'),
-            g2sMenu('ENDIAN', 'endianMenu', 'little'),
-        ],
+        args: [textArg('ARRAY', '0x00, 0xFF, 0xFF, 0x00'), g2sField('TYPE'), g2sField('ENDIAN')],
     },
     // Bitwise
     {
         name: 'int64_op',
         opcode: 'g2s_int64Operation',
         type: 'value',
-        args: [textArg('LEFT', '0x01'), g2sMenu('OP', 'int64OperationMenu', '＋'), textArg('RIGHT', '0x02')],
+        args: [textArg('LEFT', '0x01'), g2sField('OP'), textArg('RIGHT', '0x02')],
     },
     {
         name: 'bit_op',
         opcode: 'g2s_bitOperation',
         type: 'value',
-        args: [textArg('LEFT', '0x03'), g2sMenu('OP', 'bitOperationMenu', '&'), textArg('RIGHT', '0x01')],
+        args: [textArg('LEFT', '0x03'), g2sField('OP'), textArg('RIGHT', '0x01')],
     },
     { name: 'bit_not', opcode: 'g2s_bitNot', type: 'value', args: [textArg('VALUE', '0x01')] },
 ].map((row) => ({ receiver: AKADAKO, changesReceiver: true, ...row }));

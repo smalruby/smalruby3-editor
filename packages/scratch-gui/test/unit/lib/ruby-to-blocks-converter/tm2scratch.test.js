@@ -1,5 +1,9 @@
 import RubyToBlocksConverter from '../../../../src/lib/ruby-to-blocks-converter';
-import { convertAndExpectToEqualBlocks, expectedInfo } from '../../../helpers/expect-to-equal-blocks';
+import {
+    convertAndExpectRubyBlockError,
+    convertAndExpectToEqualBlocks,
+    expectedInfo,
+} from '../../../helpers/expect-to-equal-blocks';
 
 const makeMenuInput = (inputName, menuOpcode, fieldName, value) => ({
     name: inputName,
@@ -160,14 +164,7 @@ describe('RubyToBlocksConverter/TM2Scratch', () => {
         await convertAndExpectToEqualBlocks(converter, target, 'tm.toggle_classification("on")', [
             {
                 opcode: 'tm2scratch_toggleClassification',
-                inputs: [
-                    makeMenuInput(
-                        'CLASSIFICATION_STATE',
-                        'tm2scratch_menu_classification_menu',
-                        'classification_menu',
-                        'on',
-                    ),
-                ],
+                fields: [{ name: 'CLASSIFICATION_STATE', value: 'on' }],
             },
         ]);
     });
@@ -212,7 +209,7 @@ describe('RubyToBlocksConverter/TM2Scratch', () => {
         await convertAndExpectToEqualBlocks(converter, target, 'tm.video_toggle("on")', [
             {
                 opcode: 'tm2scratch_videoToggle',
-                inputs: [makeMenuInput('VIDEO_STATE', 'tm2scratch_menu_video_menu', 'video_menu', 'on')],
+                fields: [{ name: 'VIDEO_STATE', value: 'on' }],
             },
         ]);
     });
@@ -224,5 +221,10 @@ describe('RubyToBlocksConverter/TM2Scratch', () => {
                 inputs: [makeMenuInput('DEVICE', 'tm2scratch_menu_mediadevices', 'mediadevices', 'abc123')],
             },
         ]);
+    });
+
+    // A menu that does not take a reporter is a field of the block itself: it takes only a string.
+    test.each(['tm.video_toggle(v)', 'tm.toggle_classification(v)'])('%s is an error', async (code) => {
+        await convertAndExpectRubyBlockError(converter, target, `v = "on"\n${code}`);
     });
 });

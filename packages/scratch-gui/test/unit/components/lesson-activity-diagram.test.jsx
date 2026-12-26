@@ -160,14 +160,14 @@ describe('linesWithBreakSpaces (#3620)', () => {
         expect(linesWithBreakSpaces(null, ['a', 'b'])).toEqual(['a', 'b']);
     });
 
+    test('gives the text back wherever the line is broken around a space', () => {
+        Array.from({ length: 40 }, (_, k) => `${'a'.repeat(k + 1)} b`).forEach((text) => {
+            expect(linesWithBreakSpaces(text, wrapText(text, 120)).join('')).toBe(text);
+        });
+    });
+
     test('adds no second space when the next line starts with the space (broken just at the space)', () => {
-        // 空白のところであふれると、wrapText は次の行を空白から始める
-        const text = Array.from({ length: 40 }, (_, k) => `${'a'.repeat(k + 1)} b`).find((one) =>
-            wrapText(one, 120)
-                .slice(1)
-                .some((line) => line.startsWith(' ')),
-        );
-        expect(text).toBeDefined();
-        expect(linesWithBreakSpaces(text, wrapText(text, 120)).join('')).toBe(text);
+        // いまの wrapText は行を空白から始めないが、そういう行を渡されても空白を 2 つにしない
+        expect(linesWithBreakSpaces('aaa b', ['aaa', ' b'])).toEqual(['aaa', ' b']);
     });
 });

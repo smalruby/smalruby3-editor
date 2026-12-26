@@ -31,6 +31,45 @@ export const L4_SEND_REPEAT =
     'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
     '    broadcast("シマラビのメッセージ")\n    ask($シマラビのメッセージ)\n  end\nend\n';
 
+// カメラと Teachable Machine のモデルを使わない jest で、TM2Scratch（#3701）の見分けた結果を差しかえる。
+// モデルの URL を入れるブロックは何もしない（ネットワークにつながない）。label は AI が見分けたクラス（'' なら何も
+// 見分けていない）、confidence はクラスごとの確度。「画像ラベル [ ] を受け取ったとき」は、見分けたクラスが変わったときに
+// 動くハット（「どれか」ならどのクラスでも）。戻り値の see で、見分けた結果を変える
+const stubClassifier = (vm) => {
+    const state = { label: '', confidence: {} };
+    const anyLabels = ['のどれか', 'any'];
+    const primitives = vm.runtime._primitives;
+    primitives.tm2scratch_setImageClassificationModelURL = () => {};
+    primitives.tm2scratch_getImageLabel = () => state.label;
+    primitives.tm2scratch_whenReceived = (args) =>
+        state.label !== '' && (anyLabels.includes(args.LABEL) || args.LABEL === state.label);
+    primitives.tm2scratch_imageLabelConfidence = (args) => state.confidence[args.LABEL] || 0;
+    vm.runtime.targets.forEach((target) => target.blocks.resetCache());
+    return {
+        see: async (label, confidence = { [label]: 1 }) => {
+            state.label = label;
+            state.confidence = confidence;
+            await sleep(150);
+        },
+    };
+};
+// TM2Scratch のクラスの名前（courses.js の TM_WORDS と同じ）
+const TM_LABELS = {
+    ja: { rock: 'グー', paper: 'パー', none: 'なし' },
+    'ja-Hira': { rock: 'グー', paper: 'パー', none: 'なし' },
+    en: { rock: 'rock', paper: 'paper', none: 'nothing' },
+};
+// 旗で動かしてから、見分けた結果を順に変える（see は [クラスの名前の key, 確度] の並び）
+const tmRun = async (vm, locale, sees) => {
+    const classifier = stubClassifier(vm);
+    vm.greenFlag();
+    await sleep(100);
+    for (const [key, confidence] of sees) {
+        const label = TM_LABELS[locale][key];
+        await classifier.see(label, { [label]: confidence });
+    }
+};
+
 // micro:bit をつながない jest で、micro:bit More のブロック（ハット・センサー）の関数を差しかえる。make は
 // 差しかえた関数（引数を受けて値を返す）。戻り値の set で、関数が見る値を変える
 const stubMicrobit = (vm, name, initial, make = (state) => (args) => state.value === args.DIRECTION) => {
@@ -57,6 +96,34 @@ const shakeMicrobit = async (vm, times) => {
     }
 };
 
+// AkaDako をつながない jest で、g2s のセンサー・カラー LED のブロックの関数を差しかえる（#3699）。センサーは
+// state.value を返し、LED のブロックは何もしない（つないでいないと待ちのまま終わらないため）。旗で動かし、
+// 動いているあいだにセンサーの値を before → after と変える
+const sensorRun = async (vm, sensors) => {
+    ['neoPixelFillColor', 'neoPixelSetColor', 'neoPixelShow', 'neoPixelClear'].forEach((name) => {
+        vm.runtime._primitives[`g2s_${name}`] = () => {};
+    });
+    const states = sensors.map(({ name, before }) => {
+        const state = { value: before };
+        vm.runtime._primitives[`g2s_${name}`] = () => state.value;
+        return state;
+    });
+    vm.runtime.targets.forEach((target) => target.blocks.resetCache());
+    vm.greenFlag();
+    await sleep(100);
+    // after は 1 つの値か、順に変える値の並び
+    const steps = Math.max(...sensors.map(({ after }) => [].concat(after).length));
+    for (let step = 0; step < steps; step += 1) {
+        sensors.forEach(({ after }, i) => {
+            const values = [].concat(after);
+            states[i].value = values[Math.min(step, values.length - 1)];
+        });
+        await sleep(100);
+    }
+};
+const SENSOR_DARK = { name: 'getAnalogBrightness', before: 80, after: 10 };
+const SENSOR_COME = { name: 'motionSensorValue', before: 0, after: 1 };
+
 // 音楽のブロックは拍の数だけ待つ（既定のテンポ 60 では 1 拍 1 秒）。テンポは作品（ステージ）のもの
 export const rhythmFlag = async (vm, stage) => {
     stage.tempo = 500;
@@ -69,6 +136,9 @@ const REGION_ANSWERS = {
     'ja-Hira': ['ちゅうごく', 'とうほく', 'しこく'],
     en: ['Chugoku', 'Tohoku', 'Shikoku'],
 };
+
+// 「AI に相談してつくろう」の 4 で答える食べ物（locale ごと・#3703）
+const AI_FOOD = { ja: 'りんご', 'ja-Hira': 'りんご', en: 'apples' };
 
 // チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
 export const OPERATIONS = {
@@ -84,6 +154,11 @@ export const OPERATIONS = {
         await click();
     },
     'blocks-l1-repeat': async ({ press }) => press('1'),
+    // まちがいをなおそう（#3704）: 2 と同じく上と下の矢印キーを押す
+    'blocks-l1-fix-arrow': async ({ press }) => {
+        await press('ArrowUp');
+        await press('ArrowDown');
+    },
     'blocks-l1-if': async ({ vm, touch }) => {
         vm.greenFlag();
         await sleep(150);
@@ -316,10 +391,19 @@ export const OPERATIONS = {
         tilt.set('RIGHT');
         await sleep(100);
     },
+    // コース「センサーでロボットを動かそう」（#3699）: 旗で動かし、ボタン・明るさ・人感の値を変える
+    'sensor-l1-button': async ({ vm }) => sensorRun(vm, [{ name: 'digitalIsHigh', before: false, after: true }]),
+    'sensor-l1-night-light': async ({ vm }) => sensorRun(vm, [SENSOR_DARK]),
+    'sensor-l1-fix': async ({ vm }) => sensorRun(vm, [SENSOR_COME]),
+    // 明るい → 少し暗い → とても暗い
+    'sensor-l1-colors': async ({ vm }) =>
+        sensorRun(vm, [{ name: 'getAnalogBrightness', before: 80, after: [45, 10] }]),
+    'sensor-l1-and': async ({ vm }) => sensorRun(vm, [SENSOR_DARK, SENSOR_COME]),
     // コース「リズムをつくろう」（#2796）: 旗で鳴らす。テストを速くするため、テンポを最大（500）にする
     'rhythm-l1-beat': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-repeat': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-ending': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-fix': async ({ vm, stage }) => rhythmFlag(vm, stage),
     'rhythm-l1-together': async ({ vm, stage }) => rhythmFlag(vm, stage),
     // 旗で楽器をえらんでから、1・2・3 のキーでド・レ・ミ
     'rhythm-l1-melody': async ({ vm, stage, press }) => {
@@ -328,6 +412,58 @@ export const OPERATIONS = {
         await press('1');
         await press('2');
         await press('3');
+    },
+    // コース「AI に見分けさせよう」（#3701）: 旗で動かし、AI が見分けた結果（クラスと確度）を変える
+    'tm-l1-teach': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 1],
+            ['paper', 1],
+        ]),
+    'tm-l1-say': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 1],
+            ['paper', 1],
+        ]),
+    'tm-l1-fix': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 1],
+            ['none', 1],
+        ]),
+    'tm-l1-confidence': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 0.95],
+            ['rock', 0.4],
+        ]),
+    'tm-l1-unsure': async ({ vm, locale }) =>
+        tmRun(vm, locale, [
+            ['rock', 0.95],
+            ['paper', 0.6],
+        ]),
+    // コース「ならべかえ・さがす」（#3700）: 旗を押す。3 と 5 は、聞かれたさがす数に答える
+    'sort-l1-list': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(200);
+    },
+    'sort-l1-search': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(300);
+    },
+    'sort-l1-count': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('7');
+        await sleep(300);
+        vm.greenFlag();
+        await answer('1');
+        await sleep(300);
+    },
+    'sort-l1-sort': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(500);
+    },
+    'sort-l1-binary': async ({ vm, answer }) => {
+        vm.greenFlag();
+        await answer('8');
+        await sleep(300);
     },
     // コース「ちほうクイズをつくろう」（#2797）: 旗で聞かれた問題に答える。答えは locale ごと（REGION_ANSWERS）
     'region-l1-ask': async ({ vm, answer, locale }) => {
@@ -371,4 +507,50 @@ export const OPERATIONS = {
     'catch-l1-catch': async ({ vm, cat }) => catchRun(vm, cat, 300),
     'catch-l1-score': async ({ vm, cat }) => catchRun(vm, cat, 500),
     'catch-l1-clone': async ({ vm, cat }) => catchRun(vm, cat, 2500),
+    // コース「AI に相談してつくろう」（#3703）
+    'ai-l1-walk': async ({ vm }) => vm.greenFlag(),
+    'ai-l1-greet': async ({ click }) => click(),
+    // レンダラーが無いので、右の端に触れたことを x 座標で決める。歩くのを待たないように、ターボモードで動かす
+    'ai-l1-fix': async ({ vm, cat }) => {
+        cat.isTouchingObject = (object) => object === '_edge_' && cat.x > 190;
+        vm.setTurboMode(true);
+        vm.greenFlag();
+        await sleep(300);
+    },
+    'ai-l1-ask': async ({ click, answer, locale }) => {
+        await click();
+        await answer(AI_FOOD[locale]);
+    },
+    'ai-l1-touch': async ({ vm, touch }) => {
+        vm.greenFlag();
+        await sleep(150);
+        touch(true);
+        await sleep(150);
+    },
+    // コース「ガイドブックをつくろう」（#3702）。code（建物の答え）は作品のネコ（Sprite1）に入り、木・矢印・ボタン・
+    // 足した場所は spriteCodes のスプライトに入る。旗ではじめのページにしてから、矢印を押してページを進める
+    'guide-l1-intro': async ({ clickSprite }) => clickSprite('Sprite1'),
+    'guide-l1-signal': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+    },
+    'guide-l1-fix': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+        await clickSprite('Tree1');
+    },
+    'guide-l1-back': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+        await clickSprite('Button2');
+    },
+    'guide-l1-more': async ({ vm, clickSprite }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await clickSprite('Arrow1');
+        await clickSprite('Bananas');
+    },
 };
