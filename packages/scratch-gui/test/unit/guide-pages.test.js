@@ -139,6 +139,39 @@ describe('guide pages (guide/src/build.mjs)', () => {
         });
     });
 
+    describe('renderImage stops the build', () => {
+        const render = (href, alt) =>
+            execFileSync(
+                'node',
+                [
+                    '--input-type=module',
+                    '-e',
+                    `import { renderImage } from ${JSON.stringify(path.join(ROOT, 'src/build.mjs'))};
+                    process.stdout.write(renderImage(${JSON.stringify(href)}, ${JSON.stringify(alt)}, 'docs/design-system/first-screen.ja.md', 'first-screen'));`,
+                ],
+                { stdio: 'pipe', encoding: 'utf8' },
+            );
+        const image = '../../guide/first-screen/images/join-class.png';
+
+        test('but not for an image with a text next to the page', () => {
+            expect(render(image, '設定のメニュー')).toContain('src="images/join-class.png" alt="設定のメニュー"');
+        });
+
+        test('when the image has no text', () => {
+            expect(() => render(image, '')).toThrow('has no text');
+        });
+
+        test('when the image is not next to the page', () => {
+            expect(() => render('screenshots/0406-reset-display-confirm.png', '確認')).toThrow(
+                'is not a PNG in guide/first-screen/images/',
+            );
+        });
+
+        test('when the image does not exist', () => {
+            expect(() => render('../../guide/first-screen/images/none.png', '無い画像')).toThrow('ENOENT');
+        });
+    });
+
     describe('the list of the guides (/guide/)', () => {
         const html = readPage('index.html');
 

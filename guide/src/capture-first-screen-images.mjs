@@ -68,7 +68,8 @@ const SHOTS = [
     },
     {
         file: 'class-in-menu-bar.png',
-        clip: { x: 0, y: 0, width: 800, height: 84 },
+        // From 「編集」 to 「クラス」 only: with the whole menu bar, the words are too small to read on a phone
+        clip: { x: 284, y: 0, width: 500, height: 84 },
         storage: { 'smalruby:classroomUsed': 'true' },
         run: async (page) => frame(page, [page.locator(CLASSROOM).first()]),
     },
