@@ -85,6 +85,21 @@ describe('DnclTracePrediction', () => {
         expect(steps[0].getAttribute('aria-selected')).toBe('true');
     });
 
+    test('the same condition on two lines of a loop is told apart by its line, in the heads and in the names', () => {
+        const shape = predictionShape([
+            'i を 1 から 1 まで 1 ずつ増やしながら繰り返す:',
+            '    もし i > 5 ならば:',
+            '        表示する(i)',
+            '    もし i > 5 ならば:',
+            '        表示する(i)',
+        ]);
+        renderIt({ prediction: { shape, rows: initialPredictionRows(shape) } });
+        const heads = screen.getAllByRole('columnheader').map((th) => th.textContent);
+        expect(heads.slice(2, 4)).toEqual(['i > 5 (02)', 'i > 5 (04)']);
+        expect(screen.getAllByLabelText(/i > 5 \(02\)/)).toHaveLength(3);
+        expect(screen.getAllByLabelText(/i > 5 \(04\)/)).toHaveLength(3);
+    });
+
     test('before a table to predict is made, makes one for what to fill', () => {
         const onMake = jest.fn();
         renderIt({ onMake });

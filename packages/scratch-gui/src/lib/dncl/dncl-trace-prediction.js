@@ -295,13 +295,81 @@ const loopsOf = (lines) => {
 };
 
 /**
+ * A condition as the editor writes it. The table to predict is made from the words of the learner, and
+ * the run writes the program again (`x>5`, `x＞5` and `(x > 5)` become `x > 5`).
+ * @param {string} name - The condition.
+ * @returns {string} The condition written again, or as it is when it cannot be read.
+ */
+const writtenCondition = (name) => {
+    const { program } = parse(`もし ${name} ならば:\n    x = 1`);
+    const match = program && CONDITION.exec(writeJa(program));
+    return match ? match[1] : name;
+};
+
+const conditionLinesIn = (body) =>
+    body.flatMap((s) => [
+        ...(s.type === 'If' ? s.branches.map((branch) => branch.line) : []),
+        ...bodiesOf(s).flatMap(conditionLinesIn),
+    ]);
+
+/**
+ * The lines of the conditions the run can check in a loop: the ones in the loops of the program and
+ * in the functions called there.
+ * @param {Array<string>} lines - The Japanese lines of the program.
+ * @returns {?Set<number>} The 1-based lines, or null when the program cannot be read.
+ */
+const conditionLinesInLoops = (lines) => {
+    const { program } = parse(lines.join('\n'));
+    if (!program) return null;
+    const functions = new Map(program.body.filter((s) => s.type === 'FunctionDef').map((s) => [s.name, s]));
+    const bodies = outerLoopsOf(program.body).map((loop) => loop.body);
+    const { called } = functionsCalledIn(bodies, functions);
+    return new Set([...bodies, ...[...called].map((name) => functions.get(name).body)].flatMap(conditionLinesIn));
+};
+
+/**
+ * The columns of the conditions. The same condition on two lines of a loop is a column for each
+ * line, as in the trace table of the run; a line out of the loops adds none to it.
+ * @param {Array<string>} lines - The Japanese lines of the program.
+ * @param {Array<{name: string, line: number}>} found - The lines with a condition, from the first one.
+ * @param {number} firstLoop - The line of the first loop: only the conditions after it have a column.
+ * @returns {Array<object>} The columns (`line`, `order` and `numbered` as in `dnclTraceTable`).
+ */
+const conditionColumns = (lines, found, firstLoop) => {
+    const groups = new Map();
+    for (const { name, line } of found) {
+        const written = writtenCondition(name);
+        const group = groups.get(written) || [];
+        group.push({ name, line, order: group.length + 1 });
+        groups.set(written, group);
+    }
+    const inLoops = [...groups.values()].some((group) => group.length > 1) ? conditionLinesInLoops(lines) : null;
+    return [...groups.values()]
+        .flatMap((group) => {
+            const after = group.filter(({ line }) => line > firstLoop);
+            const inLoop = inLoops ? after.filter(({ line }) => inLoops.has(line)) : after;
+            const shown = inLoop.length > 0 ? inLoop : after.slice(0, 1);
+            return shown.map((one) => ({ ...one, numbered: shown.length > 1 }));
+        })
+        .sort((a, b) => a.line - b.line)
+        .map(({ name, line, order, numbered }) => ({
+            key: order > 1 ? `cond:${name}#${order}` : `cond:${name}`,
+            kind: 'condition',
+            name,
+            line,
+            order,
+            numbered,
+        }));
+};
+
+/**
  * The shape of the table to predict, read from the program before it runs.
  * @param {Array<string>} lines - The Japanese lines of the program.
  * @param {object} [options] - The options.
  * @param {string} [options.fill] - What the learner fills: `all` (the whole table, the default) or
  *     `output` (only what is shown, as the "predict before you run" questions of the junior high school).
  * @returns {{mode: string, fill: string, columns: Array<object>, loop: ?object, planned: ?object}} `mode` is `iteration`
- *     or `line` as in `dnclTraceTable`. A column is `{key, kind, name}`. `loop` is the counting
+ *     or `line` as in `dnclTraceTable`. A column is `{key, kind, name}` (a condition: `conditionColumns`). `loop` is the counting
  *     loop `{name, start, end, step}` (the numbers are null when they are not written as numbers).
  *     `planned` is set when the rows are not only the times round of one loop (`loopsOf`).
  */
@@ -335,7 +403,7 @@ const predictionShape = (lines, { fill = 'all' } = {}) => {
         }
         const condition = CONDITION.exec(text);
         if (condition) {
-            if (firstLoop >= 0 && index > firstLoop) addTo(conditions, condition[1]);
+            conditions.push({ name: condition[1], line: index + 1 });
             return;
         }
         const assign = ASSIGN.exec(text);
@@ -356,11 +424,7 @@ const predictionShape = (lines, { fill = 'all' } = {}) => {
         columns: [
             label,
             ...names.map((name) => ({ key: `var:${name}`, kind: 'variable', name })),
-            ...(mode === 'iteration' ? conditions : []).map((name) => ({
-                key: `cond:${name}`,
-                kind: 'condition',
-                name,
-            })),
+            ...(mode === 'iteration' ? conditionColumns(lines, conditions, firstLoop + 1) : []),
             output,
         ],
     };
@@ -555,25 +619,15 @@ const actualRowOf = (shape, table, rows, index) => {
 };
 
 /**
- * A condition as the editor writes it. The table to predict is made from the words of the learner, and
- * the run writes the program again (`x>5`, `x＞5` and `(x > 5)` become `x > 5`).
- * @param {string} name - The condition.
- * @returns {string} The condition written again, or as it is when it cannot be read.
- */
-const writtenCondition = (name) => {
-    const { program } = parse(`もし ${name} ならば:\n    x = 1`);
-    const match = program && CONDITION.exec(writeJa(program));
-    return match ? match[1] : name;
-};
-
-/**
  * What tells that a column of the table to predict and one of the trace table are the same.
  * @param {object} column - The column.
  * @param {string} column.kind - Its kind.
  * @param {?string} column.name - Its name.
+ * @param {number} [column.order] - Which of the lines with the same condition it is of.
  * @returns {string} The same text for the same column.
  */
-const columnId = ({ kind, name }) => `${kind}:${kind === 'condition' ? writtenCondition(name) : name}`;
+const columnId = ({ kind, name, order = 1 }) =>
+    kind === 'condition' ? `${kind}:${writtenCondition(name)}#${order}` : `${kind}:${name}`;
 
 /**
  * The prediction compared with the trace table of the run.
@@ -586,7 +640,11 @@ const columnId = ({ kind, name }) => `${kind}:${kind === 'condition' ? writtenCo
  */
 const comparePrediction = (shape, rows, table) => {
     const actualKeys = new Map();
-    for (const column of (table && table.columns) || []) actualKeys.set(columnId(column), column.key);
+    const conditionLines = new Map();
+    for (const column of (table && table.columns) || []) {
+        actualKeys.set(columnId(column), column.key);
+        if (column.kind === 'condition') conditionLines.set(column.key, column.line);
+    }
     const keyOf = new Map(shape.columns.map((column) => [column.key, actualKeys.get(columnId(column))]));
     let ok = 0;
     let ng = 0;
@@ -603,13 +661,15 @@ const comparePrediction = (shape, rows, table) => {
             const key = column.kind === 'output' ? 'output' : keyOf.get(column.key);
             const cell = actualRow && key ? actualRow.cells[key] : null;
             const actual = cell ? cell.text : '';
+            // The value of a condition is decided on its own line, not on the last line of the row.
+            const line = cell && (cell.line || (actual && conditionLines.get(key)));
             const same = normalizePredicted(row.cells[column.key]) === normalizePredicted(actual);
             if (same) ok++;
             else ng++;
             result[column.key] = {
                 status: same ? 'ok' : 'ng',
                 actual,
-                line: (cell && cell.line) || (actualRow && actualRow.line) || null,
+                line: line || (actualRow && actualRow.line) || null,
                 from: cell && cell.changed && typeof cell.from === 'string' ? cell.from : null,
             };
         }
@@ -631,11 +691,13 @@ const COLUMN_KINDS = ['label', 'variable', 'condition', 'output'];
  * @param {object} shape - The shape (`predictionShape`).
  * @returns {?object} The table. A variable or a condition only the prediction has is an empty column;
  *     one the prediction does not have comes after the others of its kind, in the order of the run. A
- *     table with no rows stays as it is.
+ *     table with no rows stays as it is. The head of a condition has its line in both tables or in none
+ *     (`numbered`), also when the run came to only one of the lines with that condition.
  */
 const traceTableInPredictionOrder = (table, shape) => {
     if (!table || table.rows.length === 0) return table;
     const predictedIds = shape.columns.map(columnId);
+    const numberedIds = new Set(predictedIds.filter((_, index) => shape.columns[index].numbered));
     const ranIds = new Set(table.columns.map(columnId));
     const missing = shape.columns.filter(
         ({ kind }, index) => (kind === 'variable' || kind === 'condition') && !ranIds.has(predictedIds[index]),
@@ -646,9 +708,11 @@ const traceTableInPredictionOrder = (table, shape) => {
             return [column, at < 0 ? shape.columns.length : at];
         }),
     );
-    const columns = [...table.columns, ...missing].sort(
-        (a, b) => COLUMN_KINDS.indexOf(a.kind) - COLUMN_KINDS.indexOf(b.kind) || places.get(a) - places.get(b),
-    );
+    const columns = [...table.columns, ...missing]
+        .sort((a, b) => COLUMN_KINDS.indexOf(a.kind) - COLUMN_KINDS.indexOf(b.kind) || places.get(a) - places.get(b))
+        .map((column) =>
+            !column.numbered && numberedIds.has(columnId(column)) ? { ...column, numbered: true } : column,
+        );
     if (missing.length === 0) return { ...table, columns };
     const emptyCells = Object.fromEntries(missing.map(({ key }) => [key, { text: '', changed: false }]));
     return { ...table, columns, rows: table.rows.map((row) => ({ ...row, cells: { ...row.cells, ...emptyCells } })) };

@@ -57,6 +57,31 @@ const conditionOf = (text) => {
     return match ? match[1] : null;
 };
 
+/**
+ * The head of the column of a variable or a condition. The same condition on two lines is a column
+ * for each line, told apart by the line: `x > 5 (03)`.
+ * @param {object} column - The column.
+ * @param {string} column.name - The variable or the condition.
+ * @param {number} [column.line] - The 1-based line of the condition.
+ * @param {boolean} [column.numbered] - Whether another column has the same condition.
+ * @returns {string} The words of the head.
+ */
+const columnHead = ({ name, line, numbered }) => (numbered && line ? `${name} ${lineLabel(line)}` : name);
+
+/**
+ * Which of the lines of the program with the same condition a line is. The lines may move between the
+ * prediction and the run, so the columns of the two tables are matched by this order.
+ * @param {string} name - The condition of the line.
+ * @param {number} line - The 1-based line.
+ * @param {function(number): string} lineText - The text of a Japanese line.
+ * @returns {number} The order from 1.
+ */
+const conditionOrder = (name, line, lineText) => {
+    let order = 1;
+    for (let before = 1; before < line; before++) if (conditionOf(lineText(before)) === name) order++;
+    return order;
+};
+
 const variableKey = (change) => `var:${change.targetId}:${change.id}`;
 
 /**
@@ -69,7 +94,9 @@ const variableKey = (change) => `var:${change.targetId}:${change.id}`;
  * @param {number} [options.maxRows] - The most rows.
  * @returns {{mode: string, columns: Array<object>, rows: Array<object>, truncated: boolean}} The
  *     table. `mode` is `iteration` or `line`. A column is `{key, kind, name}` (`kind`: label,
- *     variable, condition, output; `name` is null for label and output). A row is
+ *     variable, condition, output; `name` is null for label and output); the one of a condition also
+ *     has its `line`, its `order` among the lines with the same condition (`conditionOrder`) and
+ *     `numbered`, whether another column has the same condition (`columnHead`). A row is
  *     `{label: {kind, text}, line, cells}` (`label.kind`: start, iteration, end, line), and
  *     `cells[key]` is `{text, changed}`; a changed value also has `line` (the Japanese line of its
  *     last change in that row) and `from` (its value before the row), and a shown text its `line`.
@@ -216,7 +243,12 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
                 const name = r.jaLine
                     ? conditionOf(lineText ? lineText(r.jaLine) : '') || lineLabel(r.jaLine)
                     : CONDITION_NAME;
-                conditions.set(key, { key, kind: 'condition', name });
+                const column = { key, kind: 'condition', name };
+                if (r.jaLine) {
+                    column.line = r.jaLine;
+                    column.order = lineText ? conditionOrder(name, r.jaLine, lineText) : 1;
+                }
+                conditions.set(key, column);
             }
             current.conditions.set(key, toBoolean(r.inputs.CONDITION));
         }
@@ -230,7 +262,11 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     const columns = [
         { key: 'label', kind: 'label', name: null },
         ...variables.values(),
-        ...conditions.values(),
+        ...[...conditions.values()].map((column, _, all) =>
+            all.some((other) => other !== column && other.name === column.name)
+                ? { ...column, numbered: true }
+                : column,
+        ),
         { key: 'output', kind: 'output', name: null },
     ];
     return {
@@ -268,4 +304,4 @@ const dnclTraceTable = (records, { lineText, targetId = null, maxRows = DEFAULT_
     };
 };
 
-export { DEFAULT_MAX_ROWS, dnclTraceTable, formatTraceValue, lineLabel };
+export { columnHead, DEFAULT_MAX_ROWS, dnclTraceTable, formatTraceValue, lineLabel };

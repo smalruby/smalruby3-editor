@@ -11,7 +11,7 @@ import {
     rowOrderInRound,
     traceTableInPredictionOrder,
 } from '../../../../src/lib/dncl/dncl-trace-prediction';
-import { dnclTraceTable } from '../../../../src/lib/dncl/dncl-trace-table';
+import { columnHead, dnclTraceTable } from '../../../../src/lib/dncl/dncl-trace-table';
 
 // A program written for the test (not a problem of the common test):
 // (01) Data = [3, 7, 2]
@@ -765,5 +765,130 @@ describe('traceTableInPredictionOrder', () => {
         expect(traceTableInPredictionOrder(empty, shape).columns).toEqual([]);
         const table = tableOf(column('variable', 's'), column('variable', 'i'));
         expect(namesOf(traceTableInPredictionOrder(table, { columns: [LABEL, OUTPUT] }))).toEqual(namesOf(table));
+    });
+});
+
+describe('the same condition on two lines of a loop', () => {
+    const PROGRAM = [
+        'x = 5',
+        'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+        '    もし x > 5 ならば:',
+        '        表示する(x)',
+        '    x = x + 1',
+        '    もし x > 5 ならば:',
+        '        表示する(i)',
+    ];
+    const check = (jaLine, value) => rec(jaLine, { opcode: 'control_if', inputs: { CONDITION: value } });
+    const show = (jaLine, value) => rec(jaLine, { opcode: 'smalrubyConsole_print', inputs: { TEXT: String(value) } });
+    const round = () => rec(2, { blockId: 'loop', opcode: 'control_while', branch: 1, loop: true });
+    const left = () => rec(2, { blockId: 'loop', opcode: 'control_while', loop: true });
+    const RUN = [
+        set(1, 'x', 5),
+        set(2, 'i', 1),
+        round(),
+        check(3, false),
+        set(5, 'x', 6),
+        check(6, true),
+        show(7, 1),
+        set(2, 'i', 2),
+        round(),
+        check(3, true),
+        show(4, 6),
+        set(5, 'x', 7),
+        check(6, true),
+        show(7, 2),
+        set(2, 'i', 3),
+        left(),
+    ];
+    const tableOf = (records, lines = PROGRAM) => dnclTraceTable(records, { lineText: (n) => lines[n - 1] || '' });
+    const headsOf = ({ columns }) => columns.map((c) => (c.name ? columnHead(c) : c.kind));
+    const conditionsOf = (lines) => headsOf({ columns: predictionShape(lines).columns.filter(isCondition) });
+    const isCondition = ({ kind }) => kind === 'condition';
+    const HEADS = ['label', 'i', 'x', 'x > 5 (03)', 'x > 5 (06)', 'output'];
+
+    test('has a column for each line in both tables, with the line in its head', () => {
+        const shape = predictionShape(PROGRAM);
+        expect(headsOf(shape)).toEqual(HEADS);
+        expect(new Set(shape.columns.map((c) => c.key)).size).toBe(HEADS.length);
+        expect(headsOf(traceTableInPredictionOrder(tableOf(RUN), shape))).toEqual(HEADS);
+    });
+
+    test('without a table to predict, the trace table has the lines in the heads too', () => {
+        expect(headsOf(tableOf(RUN)).slice(3, 5)).toEqual(['x > 5 (03)', 'x > 5 (06)']);
+    });
+
+    test('each column is compared with the value of its own line, which is the line that decided it', () => {
+        const shape = predictionShape(PROGRAM);
+        const [first, second] = shape.columns.filter(isCondition).map((c) => c.key);
+        const rows = initialPredictionRows(shape);
+        rows[1].cells = { [first]: '偽', [second]: '偽' };
+        rows[2].cells = { [first]: '偽', [second]: '真' };
+        const { cells } = comparePrediction(shape, rows, tableOf(RUN));
+        expect(cells[1][first]).toMatchObject({ status: 'ok', actual: '偽' });
+        expect(cells[1][second]).toMatchObject({ status: 'ng', actual: '真', line: 6 });
+        expect(cells[2][first]).toMatchObject({ status: 'ng', actual: '真', line: 3 });
+        expect(cells[2][second]).toMatchObject({ status: 'ok', actual: '真' });
+    });
+
+    test('they are matched by their order, however they are written and when the lines have moved', () => {
+        const written = ['', ...PROGRAM.map((line) => line.replace('x > 5', 'x>5'))];
+        written[6] = written[6].replace('x>5', '(x > 5)');
+        const shape = predictionShape(written);
+        expect(headsOf(shape).slice(3, 5)).toEqual(['x>5 (04)', '(x > 5) (07)']);
+        const ordered = traceTableInPredictionOrder(tableOf(RUN), shape);
+        expect(headsOf(ordered)).toEqual(HEADS);
+        const [first, second] = shape.columns.filter(isCondition).map((c) => c.key);
+        const [row] = comparePrediction(shape, initialPredictionRows(shape), tableOf(RUN)).cells.slice(1);
+        expect([row[first].actual, row[second].actual]).toEqual(['偽', '真']);
+    });
+
+    test('when the run comes only to the second line, the first one is the empty column', () => {
+        const lines = [
+            'i を 1 から 1 まで 1 ずつ増やしながら繰り返す:',
+            '    もし i > 3 ならば:',
+            '        もし x > 5 ならば:',
+            '            y = 1',
+            '    もし x > 5 ならば:',
+            '        y = 2',
+        ];
+        const loop = (branch) => rec(1, { blockId: 'loop', opcode: 'control_while', branch, loop: true });
+        const table = tableOf([set(1, 'i', 1), loop(1), check(2, false), check(5, false), loop(null)], lines);
+        const shape = predictionShape(lines);
+        const ordered = traceTableInPredictionOrder(table, shape);
+        const conditions = ordered.columns.filter(isCondition);
+        expect(headsOf({ columns: conditions })).toEqual(['i > 3', 'x > 5 (03)', 'x > 5 (05)']);
+        expect(conditions.map((c) => ordered.rows[0].cells[c.key].text)).toEqual(['偽', '', '偽']);
+    });
+
+    test('a line that is not in a loop, or is a comment, has no column more', () => {
+        const LOOP = ['i を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '    もし x > 5 ならば:', '        y = 1'];
+        const IF = ['もし x > 5 ならば:', '    y = 2'];
+        expect(conditionsOf([...LOOP, ...IF])).toEqual(['x > 5']);
+        expect(conditionsOf([...LOOP, '# もし x > 5 ならば'])).toEqual(['x > 5']);
+        expect(conditionsOf([...LOOP.slice(0, 1), '    y = 1', ...IF, ...IF])).toEqual(['x > 5']);
+        // The one in the loop is the one compared, also when it comes after the other.
+        const lines = [...IF, ...LOOP];
+        const loop = (branch) => rec(3, { blockId: 'loop', opcode: 'control_while', branch, loop: true });
+        const shape = predictionShape(lines);
+        const { key } = shape.columns.find(isCondition);
+        const table = tableOf([check(1, false), set(3, 'i', 1), loop(1), check(4, true), loop(null)], lines);
+        const { cells } = comparePrediction(shape, initialPredictionRows(shape), table);
+        expect(cells[1][key].actual).toBe('真');
+    });
+
+    test('a function called in the loop, and そうでなくもし, have their own columns', () => {
+        expect(
+            conditionsOf([
+                'i を 1 から 2 まで 1 ずつ増やしながら繰り返す:',
+                '    もし x > 5 ならば:',
+                '        y = 1',
+                '    そうでなくもし x > 5 ならば:',
+                '        y = 2',
+                '    f()',
+                '関数 f():',
+                '    もし x > 5 ならば:',
+                '        y = 3',
+            ]),
+        ).toEqual(['x > 5 (02)', 'x > 5 (04)', 'x > 5 (08)']);
     });
 });
