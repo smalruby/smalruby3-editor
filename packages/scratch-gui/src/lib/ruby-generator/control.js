@@ -74,30 +74,43 @@ export default function (Generator) {
 
     const getCaseInfo = (block) => caseInfoOf(Generator, block);
 
-    const controlCaseInternal = function (block, caseInfo) {
-        const condBlock = caseInfo.condBlock;
-        const rh = Generator.valueToCode(condBlock, 'OPERAND2', Generator.ORDER_NONE);
-        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
-
-        // The comment of the `==` block is the comment of the line of the `when`.
-        let result = `${lineWithComment(condBlock, `when ${Generator.nosToCode(rh)}\n`)}${branch}`;
-
-        if (block.opcode === 'control_if_else') {
-            const substack2 = block.inputs.SUBSTACK2;
-            if (substack2 && substack2.block) {
-                const nextBlock = Generator.getBlock(substack2.block);
-                const nextCaseInfo = nextBlock ? getCaseInfo(nextBlock) : null;
-                if (nextCaseInfo && nextCaseInfo.subject === caseInfo.subject && nextCaseInfo.id === caseInfo.id) {
-                    result += controlCaseInternal(nextBlock, nextCaseInfo);
-                } else {
-                    const elseBranch = Generator.statementToCode(block, 'SUBSTACK2') || '';
-                    if (elseBranch) {
-                        result += `else\n${elseBranch}`;
-                    }
-                }
-            }
+    /**
+     * The `when`s of a `case`, in order: the if block and the next ones in its else with the same marker.
+     * The values are read before the bodies are written: the blocks call the methods of all of them before
+     * the `case`, and a call of the same method in a body would take the place of theirs (issue #5115).
+     * @param {object} block - The if block of the `case`.
+     * @param {object} caseInfo - Its `case` (see `caseInfoOf`).
+     * @returns {Array<{block: object, condBlock: object, value: string}>} The if blocks, the `==` blocks and the values.
+     */
+    const whensOfCase = function (block, caseInfo) {
+        const whens = [];
+        for (let b = block, info = caseInfo; b; ) {
+            const condBlock = info.condBlock;
+            whens.push({
+                block: b,
+                condBlock,
+                value: Generator.valueToCode(condBlock, 'OPERAND2', Generator.ORDER_NONE),
+            });
+            const substack2 = b.opcode === 'control_if_else' ? b.inputs.SUBSTACK2 : null;
+            b = substack2 && substack2.block ? Generator.getBlock(substack2.block) : null;
+            info = b ? getCaseInfo(b) : null;
+            if (!info || info.subject !== caseInfo.subject || info.id !== caseInfo.id) break;
         }
-        return result;
+        return whens;
+    };
+
+    const controlCaseInternal = function (firstBlock, caseInfo) {
+        const whens = whensOfCase(firstBlock, caseInfo);
+        const last = whens[whens.length - 1].block;
+        const parts = whens.map(({ block, condBlock, value }) => {
+            const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
+            // The comment of the `==` block is the comment of the line of the `when`.
+            return `${lineWithComment(condBlock, `when ${Generator.nosToCode(value)}\n`)}${branch}`;
+        });
+        const elseBranch =
+            last.opcode === 'control_if_else' ? Generator.statementToCode(last, 'SUBSTACK2') || '' : '';
+        if (elseBranch) parts.push(`else\n${elseBranch}`);
+        return parts.join('');
     };
 
     const getUnlessInfo = function (block) {

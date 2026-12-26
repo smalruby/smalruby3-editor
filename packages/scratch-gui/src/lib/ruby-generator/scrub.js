@@ -240,6 +240,24 @@ export const caseInfoOf = (Generator, block) => {
 };
 
 /**
+ * Whether a block calls a method of the subject of a `case` after it, or saves its value
+ * (`@ruby`:case_subject_call:<number>, issue #5115): it is not written, as the subject is written in the
+ * line of the `case`. When the `case` is not there (changed on the blocks screen), it is written.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @returns {boolean} True if it is not written.
+ */
+const isCaseSubjectCall = (Generator, block) => {
+    const id = Generator.rubyMarkerValue(block, '@ruby:case_subject_call:');
+    if (id === null) return false;
+    for (let b = Generator.getBlock(block.next); b; b = Generator.getBlock(b.next)) {
+        const caseInfo = caseInfoOf(Generator, b);
+        if (caseInfo && caseInfo.id === id) return true;
+    }
+    return false;
+};
+
+/**
  * The comments of the blocks in the inputs of a block, without the comment of the block itself.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.
@@ -271,6 +289,9 @@ export default function (Generator) {
         // A block that calls a method of the condition of a loop again at the end of its body is not
         // written: the condition is written once, as in Ruby (issue #1606).
         if (!this.isConnectedValue(block) && isLoopConditionCall(this.getCommentText(block))) {
+            return this.blockToCode(this.getBlock(block.next));
+        }
+        if (!this.isConnectedValue(block) && isCaseSubjectCall(this, block)) {
             return this.blockToCode(this.getBlock(block.next));
         }
         // The body of `begin ... end while cond` before the loop is written once, in the loop (issue #1610).

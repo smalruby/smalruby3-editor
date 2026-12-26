@@ -181,8 +181,16 @@ const ContextUtils = {
                 delete block.comment;
             }
         });
-        // These are not snapshotted, so drop the IDs of the blocks removed above; otherwise a later
-        // pass (e.g. turning an argument into a boolean one) looks the block up and gets undefined.
+        this._forgetRemovedBlocks();
+    },
+
+    /**
+     * Drop the IDs of removed blocks from the lists of the blocks of the arguments and of the calls. They
+     * are not snapshotted; otherwise a later pass (e.g. turning an argument into a boolean one) looks the
+     * block up and gets undefined.
+     */
+    _forgetRemovedBlocks() {
+        const exists = (blockId) => Object.prototype.hasOwnProperty.call(this._context.blocks, blockId);
         ['argumentBlocks', 'procedureCallBlocks'].forEach((key) => {
             const byId = this._context[key];
             if (!byId) return;
