@@ -1329,7 +1329,7 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(hintGroup(HINT_TARGETS.STAGE, document)).toEqual(before);
         });
 
-        test('keeps the places while the panel is on the editor (the small stage leaves no room under the sprites)', () => {
+        test('keeps the places while the panel is on the editor (no room in the right column)', () => {
             const places = [HINT_TARGETS.RUBY_EDITOR, HINT_TARGETS.STAGE];
             const before = places.map((target) => hintGroup(target, document));
             addEditor(rect(241, 165, 1041, 599), 289);
