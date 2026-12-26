@@ -31,8 +31,8 @@ const BOOST_MAX_IN_FLIGHT = 3;
 
 // 途中から入った人のために、合図を送り直す間隔。
 const SIGNAL_REPEAT_MS = 60 * 1000;
-// ポーリングでは、メッセージを送り続けている人は合図を読み飛ばすことがある（自分が送ると、読む位置が
-// そこまで進む）ので、始めのうちに何度か送り直す。秒の端数をずらして、いつも同じ所で外さない。
+// ポーリングでは、時計の進んだ端末が、つないだ直後の合図を読めないことがある（読み始める位置が端末の時計で
+// 決まる）ので、始めのうちに何度か送り直す。秒の端数をずらして、いつも同じ所で外さない。
 const POLLING_FIRST_REPEATS_MS = [2700, 6100, 11300];
 const SIGNAL_RETRY_MS = 1000;
 // 残りがこれより短ければ、送り直しても意味が無い。
@@ -50,10 +50,6 @@ const INPUT_TIMEOUT_MS = 30 * 1000;
 const MAX_REMEMBERED_NAMES = 1000;
 // サーバーの時刻の差がこれより小さい 2 つの書きこみは、どちらが残ったか分からないとみなす。
 const SAME_TIME_MS = 20;
-// ポーリングで読む位置を戻す幅。保存の時刻は秒の単位なので、同じ秒のほかの人のメッセージを拾える。
-const POLL_REWIND_MS = 2000;
-// pollGroupData が 1 回で返すメッセージの上限（サーバーの limit）
-const POLL_EVENT_LIMIT = 100;
 
 /** ブーストの状態が変わったときに runtime が出すイベント。引数は getBoostStatus() の値。 */
 const BOOST_CHANGED_EVENT = 'MESH_V2_BOOST_CHANGED';
@@ -70,8 +66,6 @@ const parseSignal = (payload) => {
     return remainingMs > 0 ? { id: match[1], kind: match[2], remainingMs } : null;
 };
 
-const pollKey = (since) => (since.startsWith('EVENT#') ? since : `EVENT#${since}`);
-
 const BoostMixin = {
     /** Set up the state. Called once by the constructor. */
     _initBoost() {
@@ -82,7 +76,6 @@ const BoostMixin = {
         this._inputSnapshot = null;
         // 抜ける前の書きこみの返事と混ざらないよう、番号は戻さない
         this._dataWriteSeq = 0;
-        this._pollsInFlight = 0;
         this._boostEventsInFlight = 0;
         this._forgetBoostGroup();
         this._boostTickBound = this._boostTick.bind(this);
@@ -113,10 +106,6 @@ const BoostMixin = {
 
         this._startedData = new Map(); // 変数名 → 最後に送り始めた { seq, value }
         this._answeredData = new Map(); // 変数名 → 返事のあった書きこみのうち、最後の { seq, time }
-
-        this._pollFloor = '';
-        this._pollWasFull = false;
-        this._polledCursors = new Set();
     },
 
     /** Leaving the group: back to idle, with the normal intervals. */
@@ -165,18 +154,6 @@ const BoostMixin = {
         this.runtime.emit(BOOST_CHANGED_EVENT, this.getBoostStatus());
     },
 
-    /**
-     * Several boosted requests may still be on their way when the node leaves.
-     * Their answers must not touch the next group. (Without a boost the answers
-     * are handled as before.)
-     * @param {boolean} wasBoosting - Whether the node was boosting when it sent the request.
-     * @param {number} connectionSeq - `_connectionSeq` when it sent the request.
-     * @returns {boolean} true when the answer has to be ignored.
-     */
-    _isAnswerOfLeftGroup(wasBoosting, connectionSeq) {
-        return wasBoosting && this._connectionSeq !== connectionSeq;
-    },
-
     // ---- 始める・終わる -----------------------------------------------------
 
     _startOwnBoost(kind) {
@@ -198,7 +175,6 @@ const BoostMixin = {
         this._boostState = 'boosting';
         this._setBoostEnd(remainingMs);
         if (!wasBoosting) {
-            if (!this._boostUsed) this._pollFloor = this.lastFetchTime;
             this._boostUsed = true;
             this.dataRateLimiter.startBoost({
                 intervalMs: Math.min(BOOST_DATA_INTERVAL_MS, this.dataRateLimiter.intervalMs),
@@ -290,8 +266,8 @@ const BoostMixin = {
     },
 
     /**
-     * Take the signals (and, once boosted, the messages that a newer one of the
-     * same name has already passed) out of the received events.
+     * Take the signals (and, when polling or once boosted, the messages that a
+     * newer one of the same name has already passed) out of the received events.
      * @param {Array<object>} events - Events from other nodes.
      * @returns {Array<object>} The events to play.
      */
@@ -302,7 +278,8 @@ const BoostMixin = {
             if (signal) this._receiveBoostSignal(signal);
             return false;
         });
-        return this._boostUsed ? messages.filter((event) => !this._isPassedMessage(event)) : messages;
+        const canBePassed = this._boostUsed || !this.useWebSocket;
+        return canBePassed ? messages.filter((event) => !this._isPassedMessage(event)) : messages;
     },
 
     _receiveBoostSignal({ id, kind, remainingMs }) {
@@ -327,7 +304,8 @@ const BoostMixin = {
     },
 
     /**
-     * ブースト中は前の返事を待たずに送るので、届く順番が入れかわることがある。同じ名前のメッセージは
+     * ブースト中は前の返事を待たずに送り、ポーリングでは少し戻って読む（#5237）ので、古いものが
+     * あとに届くことがある。同じ名前のメッセージは
      * まとめ送りでも最後のものだけを残すので、新しいもののあとに届いた古いものは流さない。
      * 入り直した人は連番が 1 に戻るので、時刻と連番の両方が古いときだけ「古い」とする。
      * @param {object} event - A received event.
@@ -544,54 +522,6 @@ const BoostMixin = {
         if (items.length === 0) return;
         debug(() => `Mesh V2: Sending again, an older write was kept: ${JSON.stringify(items)}`);
         this._queueData(items);
-    },
-
-    // ---- ポーリング ---------------------------------------------------------
-
-    /**
-     * The place to go back to while boosting. Go back a little and drop the ones
-     * already read: the server keeps the events by second and by the sender's
-     * clock, so events can appear before the last one we read.
-     * @returns {string} A place at or before lastFetchTime.
-     * @private
-     */
-    _rewoundPollPosition() {
-        const last = this.lastFetchTime;
-        const match = /^EVENT#(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\+00:00|Z)#/.exec(last);
-        if (!match) return last;
-        const rewound = new Date(Date.parse(`${match[1]}Z`) - POLL_REWIND_MS).toISOString().slice(0, 19);
-        // ブーストの前に読んだものは「読んだ」と覚えていないので、そこより前には戻らない
-        const floor = pollKey(this._pollFloor);
-        return `EVENT#${rewound}` > floor ? `EVENT#${rewound}` : floor;
-    },
-
-    /**
-     * @returns {string} `since` of pollGroupData.
-     * @private
-     */
-    _pollSince() {
-        // 1 回の上限まで返ってきたら、戻らずに先へ進む（同じ所を読み続けない）
-        return this.isBoosting() && !this._pollWasFull ? this._rewoundPollPosition() : this.lastFetchTime;
-    },
-
-    /**
-     * Drop the events that were already read, and move the reading position forward.
-     * @param {Array<object>} events - Events of pollGroupData.
-     * @returns {Array<object>} The new ones.
-     * @private
-     */
-    _takeNewPolledEvents(events) {
-        const fresh = events.filter(({ cursor }) => !cursor || !this._polledCursors.has(cursor));
-        fresh.forEach(({ cursor }) => cursor && this._polledCursors.add(cursor));
-        this._pollWasFull = events.length >= POLL_EVENT_LIMIT;
-        const last = events.length > 0 && events[events.length - 1].cursor;
-        if (last && last > pollKey(this.lastFetchTime)) this.lastFetchTime = last;
-        // もう戻らない所のものは忘れる
-        const since = pollKey(this._rewoundPollPosition());
-        this._polledCursors.forEach((cursor) => {
-            if (cursor <= since) this._polledCursors.delete(cursor);
-        });
-        return fresh;
     },
 };
 

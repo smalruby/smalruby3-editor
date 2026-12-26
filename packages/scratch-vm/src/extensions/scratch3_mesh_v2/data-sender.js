@@ -110,7 +110,6 @@ const DataSenderMixin = {
         if (!this.groupId || !this.client) return;
 
         const connectionSeq = this._connectionSeq;
-        const wasBoosting = this.isBoosting();
         // The queue merges by key, so the payload has the latest write of each
         // key. A write made from here on is a new one and stays pending.
         const ownWrites = new Map(payload.map(({ key }) => [key, this.pendingOwnWrites.get(key)]));
@@ -156,22 +155,20 @@ const DataSenderMixin = {
             });
 
             const result = await this.lastDataSendPromise;
-            if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return result;
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return result;
 
-            // After leaving the group, the answer is about the previous group.
-            const isCurrent = this._connectionSeq === connectionSeq;
             // While boosting, a newer write may have been answered already.
-            const accepted = isCurrent ? this._noteDataAnswered(finalPayload, writeSeq, result) : finalPayload;
+            const accepted = this._noteDataAnswered(finalPayload, writeSeq, result);
             // Update last sent data on success
             accepted.forEach((item) => {
                 this.lastSentData[item.key] = item.value;
             });
-            if (isCurrent) this._acceptOwnWrites(accepted, ownWrites, result);
+            this._acceptOwnWrites(accepted, ownWrites, result);
 
             return result;
         } catch (error) {
             log.error(`Mesh V2: Failed to report data: ${error}`);
-            if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return;
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return;
             this._noteDataFailed(finalPayload, writeSeq);
             const reason = this.shouldDisconnectOnError(error);
             if (reason) {

@@ -77,12 +77,12 @@ const EventSenderMixin = {
                 // Several data sends may be on their way: wait for all of them,
                 // so that the variables arrive before the message.
                 await this.dataRateLimiter.flush();
-                if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return false;
-                events = this._fillBoostSignal(events);
             } else {
                 // Wait for last data send to complete
                 await this.lastDataSendPromise;
             }
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return false;
+            if (wasBoosting) events = this._fillBoostSignal(events);
 
             this.costTracking.mutationCount++;
             this.costTracking.fireEventsCount++;
@@ -111,21 +111,12 @@ const EventSenderMixin = {
                         events: events,
                     },
                 });
-                if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return false;
-                // While boosting, pollEvents reads on from its own position: jumping to
-                // our own events would skip the ones of others that came before them.
-                if (
-                    !this.isBoosting() &&
-                    result.data &&
-                    result.data.recordEventsByNode &&
-                    result.data.recordEventsByNode.nextSince
-                ) {
-                    this.lastFetchTime = result.data.recordEventsByNode.nextSince;
-                }
+                if (this._isAnswerOfLeftGroup(connectionSeq)) return false;
+                this._correctPollStart(result.data?.recordEventsByNode?.nextSince);
             }
         } catch (error) {
             log.error(`Mesh V2: Failed to fire batch events: ${error}`);
-            if (this._isAnswerOfLeftGroup(wasBoosting, connectionSeq)) return false;
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return false;
             const reason = this.shouldDisconnectOnError(error);
             if (reason) {
                 this.cleanupAndDisconnect(reason);

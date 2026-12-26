@@ -96,6 +96,20 @@ const report = await page.evaluate(async () => {
                 names(node),
             );
 
+            // ふだんの速さで 2 人が送り続けても、欠けない・2 回流れない（#5237）
+            nodes.forEach((s) => (s.played = []));
+            let usual = 0;
+            nodes.forEach((s) => {
+                s.script = (frame) => {
+                    if (frame % 30 === 0 && usual < 24) s.fireEvent(`u${usual++}`);
+                };
+            });
+            await wait(18000);
+            nodes.forEach((s) => (s.script = null));
+            const heard = nodes.flatMap(names);
+            check('ふだんも 2 人が送り続けて欠けない', new Set(heard).size === usual, `${new Set(heard).size}/${usual}`);
+            check('ふだんも同じメッセージが 2 回流れない', heard.length === new Set(heard).size, heard.length);
+
             // 自動で入る。入る前の回数も測る
             host.setBoostContext({ inAssignment: true, fullScreen: true });
             host.runtime.emit('KEY_PRESSED', 'a');
