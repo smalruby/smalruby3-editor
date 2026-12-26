@@ -300,7 +300,7 @@ say("safe") unless touching?("_edge_")
 
 A condition can be a variable alone (`if @flag`, `while a < 3 && @x`, `until @done || a > 3`, `!@x` and so on). As in Ruby, the variable is false only when it is `false`; `0` and an empty string are true (but Scratch's `=` compares text ignoring case, so the text `"false"` / `"FALSE"` is false too). The blocks make "not ((variable) = (false))", and the "not" block has a comment marker (`@ruby:variable_condition`); blocks → Ruby gives back the variable alone, so it round-trips as written.
 
-The methods of the subject of `case` (`case "ab".reverse`, `case foo(1)`) are called once, as in Ruby, and come back as written. Unlike Ruby, the methods in the values of all the `when`s are called before the `case`. `when "x".upcase` comes back as the line `@_ret1 = "x".upcase` and `when @_ret1` (`when foo("x".upcase)` becomes `when foo(@_ret1)`, and `when foo(1)` comes back as written). Joining a string, as in `when "x".upcase + "b"`, comes back as `when @_ret1 + "b"`, which is an error when it is converted again.
+The methods of the subject of `case` (`case "ab".reverse`, `case foo(1)`) are called once, as in Ruby, and come back as written. Unlike Ruby, the methods in the values of all the `when`s are called before the `case`. `when "x".upcase` comes back as the line `@_ret1 = "x".upcase` and `when @_ret1` (`when foo("x".upcase)` becomes `when foo(@_ret1)`, and `when foo(1)` comes back as written). Joining a string, as in `when "x".upcase + "b"`, comes back as `when @_ret1 + "b"`.
 
 ### Loops
 

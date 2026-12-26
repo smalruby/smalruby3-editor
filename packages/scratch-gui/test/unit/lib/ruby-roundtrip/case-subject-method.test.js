@@ -156,6 +156,18 @@ describe('Ruby Roundtrip: a method that returns a value in the subject of case (
         expect(await rubyToBlocksToRuby(converter, target, code)).toBe(saved);
     });
 
+    // `@_ret1 + "b"` is the string + (issue #5134)
+    test.each([
+        ['a string after the method', '"x".upcase + "b"', '@_ret1 + "b"'],
+        ['strings on both sides', '"a" + "x".upcase + "b"', '"a" + @_ret1 + "b"'],
+    ])('%s in when is saved before the case, and that Ruby comes back the same', async (_name, value, joined) => {
+        const saved = `@_ret1 = "x".upcase\ncase @x\nwhen ${joined}\n  say("1")\nend`;
+        expect(await rubyToBlocksToRuby(converter, target, `case @x\nwhen ${value}\n  say("1")\nend`)).toBe(saved);
+
+        ({ target, runtime } = makeSpriteTarget());
+        await expectRoundTrip(makeConverter(target, runtime), target, saved);
+    });
+
     test('the value of a method in an argument in when is saved before the case, and that Ruby comes back the same', async () => {
         const code = `${FOO}\n\ncase @x\nwhen foo("x".upcase)\n  say("1")\nwhen foo("a".upcase.reverse)\n  say("2")\nend`;
         const saved =
