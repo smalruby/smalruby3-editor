@@ -22,7 +22,8 @@
  * or from a statement that cannot be placed in a block body (#1544), which is now an error:
  * - an event (hat) inside `do ... end` / `if` / `def`: it and its body were lost;
  * - a value written as a line by itself (`x`, `1 + 2`) after another statement in a block body;
- * - a method definition (`def`) in a block body or a method body, on any line (#1554).
+ * - a method definition (`def`) in a block body or a method body, on any line (#1554);
+ * - a value made from the return value of a method (`bar + 1`, `bar[1]`), on a line by itself (#5103).
  */
 import dedent from 'dedent';
 import {
@@ -506,6 +507,89 @@ describe('RubyToBlocksConverter: no orphan blocks', () => {
             expect(ruby).toBe(code);
             expect(findOrphans(converter._context.blocks, converter._context.comments)).toEqual([]);
             expect(findOrphans(target.blocks._blocks, target.comments)).toEqual([]);
+        });
+
+        // #5103: the call of `bar` and the value are two blocks, so the line was dropped without an error.
+        describe('a line that only calculates with a return value', () => {
+            const methods = dedent`
+                def bar
+                  return "abc"
+                end
+
+                def baz(n)
+                  return n
+                end
+
+                @a = [1, 2]
+            `;
+            const inEvent = (line) => `${methods}\n\nwhen_flag_clicked do\n  move(1)\n  ${line}\n  move(2)\nend`;
+            const inIfOfMethod = (line) => `${methods}\n\ndef foo\n  if @x == 1\n    ${line}\n  end\n  move(2)\nend`;
+
+            test.each([
+                ['bar + 1'],
+                ['1 + bar'],
+                ['bar == 1'],
+                ['bar[1]'],
+                ['bar.to_s'],
+                ['bar.length'],
+                ['bar.empty?'],
+                ['bar.include?("a")'],
+                ['bar + bar'],
+                ['!(bar == 1)'],
+                ['baz(bar) + 1'],
+                ['@a[bar]'],
+                ['rand(bar)'],
+                ['bar.upcase + "a"'],
+                ['"a".reverse + "b"'],
+                ['"a".reverse.length'],
+                ['gets + "a"'],
+            ])('%s is an error', async (line) => {
+                const inEventResult = await convertWithErrors(inEvent(line));
+                expect(inEventResult.result).toBe(false);
+                expect(inEventResult.converter.errors).toHaveLength(1);
+                expect(inEventResult.converter.errors[0].row).toBe(12);
+                expect(inEventResult.converter.errors[0].text).toContain(`"${line}" is a value`);
+
+                const inIfResult = await convertWithErrors(inIfOfMethod(line));
+                expect(inIfResult.result).toBe(false);
+                expect(inIfResult.converter.errors).toHaveLength(1);
+                expect(inIfResult.converter.errors[0].row).toBe(12);
+                expect(inIfResult.converter.errors[0].text).toContain(`"${line}" is a value`);
+            });
+
+            test.each([['@a[bar]'], ['rand(bar)']])(
+                '%s before the last line of a method is an error that shows the line',
+                async (line) => {
+                    const { converter } = await convertWithErrors(`${methods}\n\ndef foo\n  ${line}\n  move(2)\nend`);
+                    expect(converter.errors).toHaveLength(1);
+                    expect(converter.errors[0].row).toBe(11);
+                    expect(converter.errors[0].text).toContain(`"${line}" is a value`);
+                },
+            );
+
+            test.each([
+                ['bar'],
+                ['baz(1)'],
+                ['baz(bar)'],
+                ['bar.reverse'],
+                ['"a".reverse'],
+                ['say(bar + 1)'],
+                ['x = bar + 1'],
+                ['bar if bar == 1'],
+            ])('%s is still converted and comes back', async (line) => {
+                const { ruby } = await convert(inEvent(line));
+                expect(ruby).toContain(`\n  move(1)\n  ${line}\n  move(2)\n`);
+            });
+
+            test('it is still the return value on the last line of a method', async () => {
+                const { ruby } = await convert(`${methods}\n\ndef foo\n  move(2)\n  bar + 1\nend`);
+                expect(ruby).toContain('def foo\n  move(2)\n  bar + 1\nend');
+            });
+
+            test('it is still a script of its own at the top level', async () => {
+                const { ruby } = await convert(`${methods}\n\nbar + 1`);
+                expect(ruby).toMatch(/\nbar \+ 1$/);
+            });
         });
 
         // A method definition in a block body is an error on any line (#1554): it used to be an error
