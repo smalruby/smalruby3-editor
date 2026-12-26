@@ -25,6 +25,8 @@ export const HINT_TARGETS = Object.freeze({
     PRACTICE_PARTNER: 'practice-partner',
     // アーテックロボの練習用の基板のパネル（たたんでいるときは小さな「練習用の基板」のボタン・#2170）
     PRACTICE_BOARD: 'practice-board',
+    // スモウルビー甲子園の練習ゲーム（右の列・#4979）。出しているあいだステージは隠れるので、ステージの代わりに指す
+    PRACTICE_GAME: 'practice-game',
     // 課題バーの役のボタン（役のあるチャレンジの「役を決めよう」のページ）
     ROLE_PICKER: 'role-picker',
     // 「どこでしょう？」のクイズの問い（components/lesson-part-quiz/・#2134）
@@ -47,6 +49,8 @@ const AVOID_SELECTORS = [
     '[data-testid="studuino-practice-board"]',
     // Studuino モードの練習用の基板（右の列・components/studuino-practice-board/studuino-mode-practice-board.jsx）
     '[data-testid="studuino-mode-practice-board"]',
+    // スモウルビー甲子園の練習ゲーム（右の列）。旗を押したあとに見る盤面を、旗を指す吹き出しが隠していた（#4979）
+    '[data-testid="koshien-practice-game"]',
     '[class*="selector_wrapper_"]',
     // 「生成AI に相談」のパネル。ヒントを読みながら相談文をコピーしたり答えを貼ったりするので隠さない（#3703）
     '[data-testid="genai-panel"]',
@@ -92,6 +96,10 @@ const TARGET_SPECS = {
         // 変えよう」のように、置いてあるブロックを指して操作させるヒントで、そのブロックが吹き出しに隠れないように
         // （#2146）。パレットのブロックは別の svg（.blocklyFlyout）なので入らない
         avoid: [CODE_SCRIPTS],
+    },
+    [HINT_TARGETS.PRACTICE_GAME]: {
+        selectors: ['[data-testid="koshien-practice-game"]'],
+        sides: [HINT_SIDES.LEFT, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.STAGE]: {
         selectors: ['[class*="stage_stage-wrapper_"]'],

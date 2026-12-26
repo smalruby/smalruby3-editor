@@ -14,6 +14,8 @@ import { en as info1H8En, ja as info1H8Ja, jaHira as info1H8JaHira } from './inf
 import { en as info1H9En, ja as info1H9Ja, jaHira as info1H9JaHira } from './info1-h9.locale';
 import { en as info1H10En, ja as info1H10Ja, jaHira as info1H10JaHira } from './info1-h10.locale';
 import { en as info1En, ja as info1Ja, jaHira as info1JaHira } from './info1.locale';
+import { en as koshienRubyEn, ja as koshienRubyJa, jaHira as koshienRubyJaHira } from './koshien-ruby.locale';
+import { en as koshienEn, ja as koshienJa, jaHira as koshienJaHira } from './koshien.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
@@ -44,6 +46,9 @@ export const ja = {
     'gui.lessons.material.worksheet-d2-chat.note': 'スモウルビーのワークシートで、チャットの作り方をふりかえろう',
     'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「計測・制御」',
     'gui.lessons.material.worksheet-d3-control.note': 'スモウルビーのワークシートで、計測と制御をふりかえろう',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'ワークシート「スモウルビー甲子園にちょうせん」',
+    'gui.lessons.material.worksheet-hs-koshien.note':
+        '命令の一覧・座標の方眼・作戦シート・練習マップを印刷して、画面の横に置こう',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'きほん',
     'gui.lessons.courseCategory.sound-and-shapes': '音と図形',
@@ -420,6 +425,7 @@ export const ja = {
     'gui.lessons.readiness.finish': '結果を見る',
     'gui.lessons.readiness.ok': 'じゅんび OK！',
     'gui.lessons.readiness.okDetail': '{count} 問とも 1 回で正解。このコースの土台はばっちりだね。',
+    'gui.lessons.readiness.doneTitle': 'じゅんびチェック おわり',
     'gui.lessons.readiness.score': '{correct} / {count} 問 正解',
     'gui.lessons.readiness.recommended': 'おすすめ',
     'gui.lessons.readiness.recommendedDetail':
@@ -470,6 +476,8 @@ export const ja = {
     ...rhythmJa,
     ...regionJa,
     ...catchJa,
+    ...koshienJa,
+    ...koshienRubyJa,
     ...rubyJa,
     ...info1Ja,
     ...ruby2Ja,
@@ -510,6 +518,9 @@ export const jaHira = {
     'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「けいそく・せいぎょ」',
     'gui.lessons.material.worksheet-d3-control.note':
         'スモウルビーの ワークシートで、けいそくと せいぎょを ふりかえろう',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'ワークシート「スモウルビーこうしえんに ちょうせん」',
+    'gui.lessons.material.worksheet-hs-koshien.note':
+        'めいれいの いちらん・ざひょうの ほうがん・さくせんシート・れんしゅうマップを いんさつして、がめんの よこに おこう',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'きほん',
     'gui.lessons.courseCategory.sound-and-shapes': 'おと と ずけい',
@@ -903,6 +914,7 @@ export const jaHira = {
     'gui.lessons.readiness.finish': 'けっかを みる',
     'gui.lessons.readiness.ok': 'じゅんび OK！',
     'gui.lessons.readiness.okDetail': '{count} もんとも 1 かいで せいかい。この コースの どだいは ばっちりだね。',
+    'gui.lessons.readiness.doneTitle': 'じゅんびチェック おわり',
     'gui.lessons.readiness.score': '{correct} / {count} もん せいかい',
     'gui.lessons.readiness.recommended': 'おすすめ',
     'gui.lessons.readiness.recommendedDetail':
@@ -953,6 +965,8 @@ export const jaHira = {
     ...rhythmJaHira,
     ...regionJaHira,
     ...catchJaHira,
+    ...koshienJaHira,
+    ...koshienRubyJaHira,
     ...rubyJaHira,
     ...info1JaHira,
     ...ruby2JaHira,
@@ -990,6 +1004,9 @@ export const en = {
     'gui.lessons.material.worksheet-d3-control.title': 'Worksheet "Measurement and Control"',
     'gui.lessons.material.worksheet-d3-control.note':
         'Look back on measurement and control with the Smalruby worksheet',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'Worksheet "Take on Smalruby Koshien"',
+    'gui.lessons.material.worksheet-hs-koshien.note':
+        'Print the command list, coordinate grid, strategy sheet and practice maps, and keep them beside your screen',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'Basics',
     'gui.lessons.courseCategory.sound-and-shapes': 'Sound and Shapes',
@@ -1345,7 +1362,8 @@ export const en = {
     'gui.lessons.completed.title': 'You did it!',
     'gui.lessons.completed.remaining': '{count} more in this lesson',
     'gui.lessons.completed.lessonTitle': 'Lesson {number} complete!',
-    'gui.lessons.completed.lessonDetail': 'You finished all {count} challenges of "{name}".',
+    'gui.lessons.completed.lessonDetail':
+        '{count, plural, one {You finished the challenge of "{name}".} other {You finished all # challenges of "{name}".}}',
     'gui.lessons.completed.lessonTitleSome': 'Lesson {number} cleared!',
     'gui.lessons.completed.lessonDetailSome':
         'You finished {count} of the challenges of "{name}". That is enough for this lesson.',
@@ -1373,6 +1391,7 @@ export const en = {
     'gui.lessons.readiness.finish': 'See the result',
     'gui.lessons.readiness.ok': 'Ready to go!',
     'gui.lessons.readiness.okDetail': 'All {count} right on the first try. You know the basics of this course.',
+    'gui.lessons.readiness.doneTitle': 'Readiness check done',
     'gui.lessons.readiness.score': '{correct} of {count} right',
     'gui.lessons.readiness.recommended': 'Recommended',
     'gui.lessons.readiness.recommendedDetail':
@@ -1424,6 +1443,8 @@ export const en = {
     ...rhythmEn,
     ...regionEn,
     ...catchEn,
+    ...koshienEn,
+    ...koshienRubyEn,
     ...rubyEn,
     ...info1En,
     ...ruby2En,

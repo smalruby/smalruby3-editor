@@ -31,6 +31,11 @@ export const standardMessages = defineMessages({
         description: 'School type of a standard assignment: junior high school',
         id: 'gui.classroom.standard.schoolJhs',
     },
+    schoolHs: {
+        defaultMessage: 'High school',
+        description: 'School type of a standard assignment: high school',
+        id: 'gui.classroom.standard.schoolHs',
+    },
     goal: {
         defaultMessage: 'Goal',
         description: 'The goal of a standard assignment (also written on the page of the created assignment)',
