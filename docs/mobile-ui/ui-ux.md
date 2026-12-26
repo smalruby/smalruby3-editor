@@ -3,8 +3,8 @@
 > **対象**: スマホ (横向き) と iPad (portrait/landscape)。一般 PC ブラウザでも viewport を縮めれば同じ条件で発火する
 > **検証 viewport**:
 > - スマホ横向き: 844×390 (iPhone 14)
-> - iPad portrait: 768×1024、iPad mini portrait: 744×1133
-> - iPad landscape: 1024×768
+> - iPad landscape: 1024×768 (iPad は横で使う想定。こちらを基準にする)
+> - iPad portrait: 768×1024、iPad mini portrait: 744×1133 (操作が続けられることだけを見る。見た目の崩れは直さない)
 > - desktop reference: 1280×800
 
 このドキュメントは、Smalruby を **スマホ・タブレット (iPad) で操作可能にする一連の対応** の設計意図と data-testid をまとめたもの。タイトルどおり SP (smartphone) を主目的とするが、**iPad の調整も SP 対応の一部として同じドキュメント内で扱う**（フォーム要因が同根のため）。
@@ -309,6 +309,8 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 
 iPad は `useIsNarrowScreen` の閾値超え (短辺 ≥ 744 かつ高さ > 500) なので **upstream desktop GUI が出る**。ただし viewport が狭い (744〜1023px 幅 / もしくは 800px 以下の高さ) ので、上記 §1 の **iPad モード調整** が当たる。MobileGui には行かない。
 
+iPad は**横で使う想定**にする。縦 (幅 744〜1023px の縦長の画面) は、いまある調整のまま使えるようにしておくが、**見た目の崩れは直さない**。対応するのは、縦では操作ができず作業が続けられないときだけ。縦を使えなくする変更 (縦持ちの画面で止める など) はしない。
+
 ### 3.1 iPad portrait (768×1024)
 
 ![iPad portrait](screenshots/20-ipad-portrait-768x1024.png)
@@ -368,7 +370,7 @@ SP/iPad 対応で確立した運用ルール。今後の改善も以下を踏襲
 5. **隠すより「再構成」を優先**
    `display: none` で誤魔化すと React tree が無駄に肥大する。専用コンポーネント (MobileSideRail / MobileDrawer など) に分離して、必要な機能だけ並べ直すこと。
 6. **iPad は desktop GUI のまま、CSS で詰める**
-   iPad ユーザーは PC 由来の操作慣れがあるので、独自 UI に変えるよりも desktop GUI を縮める方が学習コストが低い。
+   iPad ユーザーは PC 由来の操作慣れがあるので、独自 UI に変えるよりも desktop GUI を縮める方が学習コストが低い。横で使う想定にし、縦だけの見た目の崩れは直さない (§3)。
 7. **タッチ操作のフィッツの法則を意識**
    SP/iPad のタップ要素は最低 44px × 44px を確保する。Blockly 内のような触れない要素を除き、新規追加要素は data-testid + 44px 以上で作る。
 8. **`data-testid` は必ず付ける**

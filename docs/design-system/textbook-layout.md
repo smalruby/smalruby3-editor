@@ -305,4 +305,5 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
   - `japanese_tab_lock_minutes` は分の数（例 `?japanese_tab_lock_minutes=0` で押せなくしない）。読めない値は無視して、ビルドの値か既定の 35 にする。
   - 押せない状態を作るときは、開いたあとに `localStorage.setItem('smalruby:japaneseUnusableAt', String(Date.now()))`。
 - 便利な機能を入にする: URL に `?features=handy` を付ける（その画面のあいだだけ。端末には覚えない。ほかの `features` の値と `?features=classroom,handy` のように並べられる）。端末に覚えさせるときは、設定のメニューの「便利な機能を使ってみる」、または `localStorage.setItem('smalruby:handyFeatures', 'true')`。
-- 確かめる大きさ: 1366×768（見える縦は約 600）と、ふつうの PC。スマホ（844×390）と iPad（768×1024・1024×768）も見る。
+- 確かめる大きさ: 1366×768（見える縦は約 600）と、ふつうの PC。スマホ（844×390）と iPad の横（1024×768）も見る。
+  iPad の縦（768×1024）は見た目の崩れを NG にしない（操作ができないときだけ直す・[`docs/mobile-ui/ui-ux.md`](../mobile-ui/ui-ux.md) の「3. iPad / 中サイズ desktop GUI」）。

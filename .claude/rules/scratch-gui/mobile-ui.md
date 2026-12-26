@@ -41,6 +41,15 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-height: 500px)';
 
 URL パラメータ `?mobile_gui=1` のような **オプトインフラグは設けない**。viewport で自動判定する方針を変えない。
 
+### iPad は横で使う想定にする（人間の決め・2026-12-26）
+
+- iPad は**横で使う想定**にする。確かめるのも、直すのも、横（1024×768）を基準にする。
+- iPad の縦（幅 744〜1023px の縦長の画面）の**見た目の崩れは気にしない**（ボタンの端が切れる・札が少し重なる など）。
+  レビュー・リリース確認で **NG（Must）にせず、観点にも直しの Issue にもしない**。
+- 対応するのは、どうしても必要なときだけ。例: 縦では操作ができず、作業が続けられない。迷ったら人間に聞く。
+- **縦を使えなくする変更はしない**（縦持ちの画面で止める など。縦持ちゲートはスマホだけ）。いまある縦の調整の CSS も、この決まりを理由に消さない。
+- なぜ: 縦の見た目だけの直しが、レビューとリリース確認でくり返し NG になっていた。縦は使えればよく、NG というほどではない。
+
 ---
 
 ## 2. レビュー観点 (PR を作る・レビューするとき)
@@ -77,7 +86,7 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 ### 2.3 PR 説明・レビューコメントで触れるべき項目
 
 - どの viewport プリセットで動作確認したか (`docs/mobile-ui/playwright.md` §2 のプリセット名で記述)
-- iPad portrait / iPad landscape にも影響あるかどうか、ない場合はその根拠
+- iPad landscape にも影響あるかどうか、ない場合はその根拠。iPad portrait は、操作ができなくなる影響があるときだけ書く（§1 の「iPad は横で使う想定にする」）
 - 上記 §2.2 の設計原則に違反していないか
 - 新しい `data-testid` を追加した場合、`docs/mobile-ui/playwright.md` §3 の表に追記したか
 
@@ -87,7 +96,7 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 
 **SP / iPad 関連の動作確認は必ず [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) を最初に参照する。** viewport プリセット、data-testid 一覧、共通操作パターン、リグレッションチェックリストはすべてそちらに集約してある。重複を避けるためここでは要点のみ:
 
-- viewport プリセット: iPhone 14 横 (844×390)、iPad portrait (768×1024)、iPad landscape (1024×768) を最低限カバー
+- viewport プリセット: iPhone 14 横 (844×390)、iPad landscape (1024×768) を最低限カバー。iPad portrait (768×1024) は、切替・レイアウトの CSS を変えたときに、操作が続けられることだけを見る（見た目の崩れは NG にしない・§1）
 - MobileGui への切替確認: `mobile-side-rail` testid の visibility
 - iPad モードの切替確認: 768×1024 で `mobile-side-rail` が DOM に **存在しない**こと + upstream menu-bar が visible
 - 縦持ちゲート: 390×844 で `mobile-orientation-gate` が出ること
