@@ -870,6 +870,7 @@ describe('LessonsLibrary: the announcements at the bottom (#3386)', () => {
         expect(cards.map((c) => c.getAttribute('data-announcement-id'))).toEqual([
             'kirakira-ruby',
             'standard-assignments',
+            'takao',
         ]);
         const link = cards[0].querySelector('a');
         expect(link).toHaveAttribute('target', '_blank');

@@ -4,6 +4,7 @@
 // 画像は無くてもよい（種類のアイコンを出す）。
 // 見せる側は components/lessons-library/lessons-library-announcements.jsx。何を載せてよいかは docs/lessons/announcements.md。
 import { ASSIGNMENTS_URL, MATERIAL_KINDS } from './courses';
+import takaoImage from './images/announcement-takao.png';
 import kirakiraRubyCover from './images/kirakira-ruby-cover.jpg';
 import { ja } from './lessons.locale';
 
@@ -60,7 +61,7 @@ const optionalMessage = (id) => (typeof ja[id] === 'string' ? message(id) : null
  * @param {?object} [spec.period] - 載せる期間 `{start, end}`（日本時間の `YYYY-MM-DD`。どちらの日も含む。片方は null でよい）。
  * @param {?object} [spec.audience] - 出す相手 `{locales, inClass}`。`locales` は言語の配列、`inClass` はクラスに参加中か。
  *   null の項目では絞らない。
- * @param {?string} [spec.date] - メッセージの日付（`YYYY-MM-DD`）。
+ * @param {?string} [spec.date] - メッセージの日付（`YYYY-MM-DD`。年だけなら `YYYY`）。
  * @returns {object} お知らせ。`body`（本文）と `from`（名前）は文言があるときだけ。
  */
 export const defineAnnouncement = ({
@@ -105,6 +106,13 @@ const isDate = (value) => {
     return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 };
 
+/**
+ * メッセージの日付が年だけか。
+ * @param {?string} date - 日付。
+ * @returns {boolean} `YYYY` の形なら true。
+ */
+export const isYearOnly = (date) => typeof date === 'string' && /^\d{4}$/.test(date);
+
 const isPeriod = (period) => {
     if (period === null) return true;
     const { start = null, end = null } = period;
@@ -147,7 +155,7 @@ export const validateAnnouncement = (announcement) => {
     if (inWindow) {
         if (!isBody(announcement.body)) errors.push('body');
         if (!announcement.from || !announcement.from.defaultMessage) errors.push('from');
-        if (!isDate(announcement.date)) errors.push('date');
+        if (!isYearOnly(announcement.date) && !isDate(announcement.date)) errors.push('date');
     }
     return errors;
 };
@@ -197,5 +205,14 @@ export const ANNOUNCEMENTS = Object.freeze([
         label: ANNOUNCEMENT_LABELS.MATERIAL,
         opens: ANNOUNCEMENT_OPENS.SITE,
         url: ASSIGNMENTS_URL,
+    }),
+    // 文はスモウルビーの作者が書いた。AI は文を変えない（docs/lessons/announcements.md）
+    defineAnnouncement({
+        id: 'takao',
+        kind: ANNOUNCEMENT_KINDS.MESSAGE,
+        label: ANNOUNCEMENT_LABELS.MESSAGE,
+        opens: ANNOUNCEMENT_OPENS.WINDOW,
+        image: takaoImage,
+        date: '2026',
     }),
 ]);

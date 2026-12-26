@@ -29,6 +29,11 @@ export const ja = {
     'gui.lessons.announcement.kirakira-ruby.note': 'Ruby のコースの続きを、本で学べるよ',
     'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの標準課題（ワークシート）',
     'gui.lessons.announcement.standard-assignments.note': '授業でそのまま使えるワークシート',
+    'gui.lessons.announcement.takao.title': 'スモウルビー開発者のたかおさんから',
+    'gui.lessons.announcement.takao.note': 'プログラミングを楽しんでほしいな',
+    'gui.lessons.announcement.takao.body':
+        'こんにちは、スモウルビー開発者のたかおさんです。私はプログラミングが大好きです。ゲーム、文章、画像、動画。仕事で使うものから趣味のものまで、プログラミングでいろいろなものを作れます。もっと多くの人に知って、好きになってほしくて、スモウルビーを開発しています。慣れるまでには少し時間がかかるけど、できるようになると、いいことがたくさんあります。ぜひスモウルビーで、プログラミングを楽しんでください。',
+    'gui.lessons.announcement.takao.from': 'スモウルビー開発者のたかおさん',
     'gui.lessons.material.kirakira-ruby-ch1.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 1 章',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学ぶことが、本の第 1 章にまとまっているよ',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '『きらきらRuby』第1章',
@@ -488,6 +493,11 @@ export const jaHira = {
     'gui.lessons.announcement.kirakira-ruby.note': 'Ruby の コースの つづきを、ほんで まなべるよ',
     'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの ひょうじゅん かだい（ワークシート）',
     'gui.lessons.announcement.standard-assignments.note': 'じゅぎょうで そのまま つかえる ワークシート',
+    'gui.lessons.announcement.takao.title': 'スモウルビー かいはつしゃの たかおさんから',
+    'gui.lessons.announcement.takao.note': 'プログラミングを たのしんで ほしいな',
+    'gui.lessons.announcement.takao.body':
+        'こんにちは、スモウルビー かいはつしゃの たかおさんです。わたしは プログラミングが だいすきです。ゲーム、ぶんしょう、がぞう、どうが。しごとで つかう ものから しゅみの ものまで、プログラミングで いろいろな ものを つくれます。もっと おおくの ひとに しって、すきに なって ほしくて、スモウルビーを かいはつ しています。なれるまでには すこし じかんが かかるけど、できるように なると、いい ことが たくさん あります。ぜひ スモウルビーで、プログラミングを たのしんで ください。',
+    'gui.lessons.announcement.takao.from': 'スモウルビー かいはつしゃの たかおさん',
     'gui.lessons.material.kirakira-ruby-ch1.title':
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 1 しょう',
     'gui.lessons.material.kirakira-ruby-ch1.note':
@@ -968,6 +978,11 @@ export const en = {
     'gui.lessons.announcement.kirakira-ruby.note': 'Keep learning Ruby with the book',
     'gui.lessons.announcement.standard-assignments.title': 'Smalruby standard assignments (worksheets)',
     'gui.lessons.announcement.standard-assignments.note': 'Worksheets you can use in class as they are',
+    'gui.lessons.announcement.takao.title': 'From Takao-san, the developer of Smalruby',
+    'gui.lessons.announcement.takao.note': 'I hope you enjoy programming',
+    'gui.lessons.announcement.takao.body':
+        "Hello, I'm Takao-san, the developer of Smalruby. I love programming. Games, writing, pictures, videos: from things for work to things for fun, you can make all kinds of things with programming. I develop Smalruby because I want more people to get to know programming and come to love it. It takes a little time to get used to, but once you can do it, lots of good things happen. I hope you enjoy programming with Smalruby.",
+    'gui.lessons.announcement.takao.from': 'Takao-san, the developer of Smalruby',
     'gui.lessons.material.kirakira-ruby-ch1.title': 'The book "Kirakira Ruby Programming", Chapter 1',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learn in this course is in Chapter 1 of the book',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '"Kirakira Ruby", Ch. 1',
