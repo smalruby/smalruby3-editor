@@ -1,6 +1,6 @@
 // レッスン表のいちばん下の「お知らせ」（#3386・#5150）。教材の紹介や、作者などからのメッセージを、小さなカードで並べる
 // （中身は lib/lessons/announcements.js のデータ）。カード = 画像（無ければ種類のアイコン）・札（何のお知らせか）・
-// 「新しい」の印（一度押すと消える）・題・一言・押すと何が開くか。カードのどこを押しても開く。
+// 「新しい」の印（一度押すと消える）・題・一言・だれのものか（文言があるとき）・押すと何が開くか。カードのどこを押しても開く。
 // ページは新しいタブで開き、メッセージはレッスン表の上の窓（lessons-library-message.jsx）で読む。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -87,7 +87,7 @@ const announcementIcon = (kind) => materialIcon(kind) || MESSAGE_ICON;
 
 const AnnouncementCard = ({ announcement, isNew, onOpen }) => {
     const intl = useIntl();
-    const { id, image, kind, label, opens, url } = announcement;
+    const { from, id, image, kind, label, opens, url } = announcement;
     const inWindow = opens === ANNOUNCEMENT_OPENS.WINDOW;
     const handleClick = useCallback(() => onOpen(announcement), [announcement, onOpen]);
     const content = (
@@ -120,6 +120,12 @@ const AnnouncementCard = ({ announcement, isNew, onOpen }) => {
                     {inWindow ? null : <ExternalLinkIcon />}
                 </span>
                 <span className={styles.note}>{intl.formatMessage(announcement.note)}</span>
+                {/* メッセージの名前は、窓の中に出す */}
+                {from && !inWindow ? (
+                    <span className={styles.from} data-testid="lessons-library-announcement-from">
+                        {intl.formatMessage(from)}
+                    </span>
+                ) : null}
                 <span className={styles.opens} data-testid="lessons-library-announcement-opens">
                     {intl.formatMessage(opensMessages[opens])}
                 </span>

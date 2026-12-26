@@ -1,10 +1,11 @@
 // レッスン表のいちばん下の「お知らせ」のカード（#3386・#5150）。教材の紹介や、作者などからのメッセージを、小さなカードで並べる。
-// 中身はこのデータだけで決まる: カードを足すときは `ANNOUNCEMENTS` に 1 つ足し、文言（題・一言。メッセージは本文と名前も）を
-// lessons.locale.js の ja / jaHira / en に入れる。消すときは、`ANNOUNCEMENTS` から 1 つ外すだけでよい。
+// 中身はこのデータだけで決まる: カードを足すときは `ANNOUNCEMENTS` に 1 つ足し、文言（題・一言。メッセージは本文と名前も、
+// ほかの会社のものは会社の名前も）を lessons.locale.js の ja / jaHira / en に入れる。消すときは、`ANNOUNCEMENTS` から 1 つ外すだけでよい。
 // 画像は無くてもよい（種類のアイコンを出す）。
 // 見せる側は components/lessons-library/lessons-library-announcements.jsx。何を載せてよいかは docs/lessons/announcements.md。
 import { ASSIGNMENTS_URL, MATERIAL_KINDS } from './courses';
 import takaoImage from './images/announcement-takao.png';
+import kairyudoTwowayWebImage from './images/kairyudo-twoway-web.png';
 import kirakiraRubyCover from './images/kirakira-ruby-cover.jpg';
 import { ja } from './lessons.locale';
 
@@ -62,7 +63,7 @@ const optionalMessage = (id) => (typeof ja[id] === 'string' ? message(id) : null
  * @param {?object} [spec.audience] - 出す相手 `{locales, inClass}`。`locales` は言語の配列、`inClass` はクラスに参加中か。
  *   null の項目では絞らない。
  * @param {?string} [spec.date] - メッセージの日付（`YYYY-MM-DD`。年だけなら `YYYY`）。
- * @returns {object} お知らせ。`body`（本文）と `from`（名前）は文言があるときだけ。
+ * @returns {object} お知らせ。`body`（本文）と `from`（だれからか。メッセージの名前・紹介するものの会社）は文言があるときだけ。
  */
 export const defineAnnouncement = ({
     id,
@@ -205,6 +206,16 @@ export const ANNOUNCEMENTS = Object.freeze([
         label: ANNOUNCEMENT_LABELS.MATERIAL,
         opens: ANNOUNCEMENT_OPENS.SITE,
         url: ASSIGNMENTS_URL,
+    }),
+    defineAnnouncement({
+        id: 'kairyudo-twoway-web',
+        kind: ANNOUNCEMENT_KINDS.TEXTBOOK,
+        label: ANNOUNCEMENT_LABELS.INTRO,
+        opens: ANNOUNCEMENT_OPENS.SITE,
+        // 教科書会社のページで、お知らせからリンクしてよいのはこの 1 件だけ（.claude/rules/education-content.md）
+        url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+        // サイトの画面から、エディターの所だけを切り出して縮めたもの（人間の判断で載せる・docs/lessons/announcements.md）
+        image: kairyudoTwowayWebImage,
     }),
     // 文はスモウルビーの作者が書いた。AI は文を変えない（docs/lessons/announcements.md）
     defineAnnouncement({

@@ -55,6 +55,15 @@ const NOON = new Date('2026-12-26T12:00:00+09:00');
 const idsOf = (list, options = {}) =>
     visibleAnnouncements(list, { now: NOON, locale: 'ja', inClass: false, ...options }).map((a) => a.id);
 
+// PNG に入っている塊の名前（撮影の情報などが残っていないかを見る）
+const pngChunks = (file) => {
+    const chunks = [];
+    for (let at = 8; at < file.length; at += file.readUInt32BE(at) + 12) {
+        chunks.push(file.toString('latin1', at + 4, at + 8));
+    }
+    return chunks;
+};
+
 describe('the announcements in the data (#5150)', () => {
     test('has no more than 4 cards', () => {
         expect(MAX_ANNOUNCEMENTS).toBe(4);
@@ -70,6 +79,30 @@ describe('the announcements in the data (#5150)', () => {
         });
         expect(byId['kirakira-ruby'].image).toEqual(expect.any(String));
         expect(byId['standard-assignments']).toMatchObject({ label: 'material', opens: 'site' });
+    });
+
+    test('the programming site of Kairyudo is introduced with its picture and the name of the company (#5166)', () => {
+        const site = ANNOUNCEMENTS.find((a) => a.id === 'kairyudo-twoway-web');
+        expect(site).toMatchObject({
+            label: 'intro',
+            opens: 'site',
+            url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+            image: expect.any(String),
+            period: null,
+            audience: null,
+        });
+        expect(site.title.defaultMessage).toBe('やってみよう！プログラミング');
+        expect(site.note.defaultMessage).toBe('チャットアプリづくりを、ブラウザでためせるよ');
+        expect(site.from.defaultMessage).toBe('開隆堂出版');
+        expect(validateAnnouncement(site)).toEqual([]);
+    });
+
+    test('the picture of the site is small and has no metadata (#5166)', () => {
+        const file = fs.readFileSync(
+            path.resolve(__dirname, '../../../../src/lib/lessons/images/kairyudo-twoway-web.png'),
+        );
+        expect([...new Set(pngChunks(file))]).toEqual(['IHDR', 'IDAT', 'IEND']);
+        expect(file.readUInt32BE(16)).toBe(360);
     });
 
     test('the message from the developer opens in a window, with no end and for everyone (#5152)', () => {
@@ -91,11 +124,7 @@ describe('the announcements in the data (#5150)', () => {
         const file = fs.readFileSync(
             path.resolve(__dirname, '../../../../src/lib/lessons/images/announcement-takao.png'),
         );
-        const chunks = [];
-        for (let at = 8; at < file.length; at += file.readUInt32BE(at) + 12) {
-            chunks.push(file.toString('latin1', at + 4, at + 8));
-        }
-        expect([...new Set(chunks)]).toEqual(['IHDR', 'IDAT', 'IEND']);
+        expect([...new Set(pngChunks(file))]).toEqual(['IHDR', 'IDAT', 'IEND']);
         // 窓での幅 90px の 2 倍。円の外を透明にするので、透明度を持つ色の形（6 = RGBA）にする
         expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([180, 180]);
         expect(file[25]).toBe(6);

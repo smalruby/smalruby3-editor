@@ -29,6 +29,9 @@ export const ja = {
     'gui.lessons.announcement.kirakira-ruby.note': 'Ruby のコースの続きを、本で学べるよ',
     'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの標準課題（ワークシート）',
     'gui.lessons.announcement.standard-assignments.note': '授業でそのまま使えるワークシート',
+    'gui.lessons.announcement.kairyudo-twoway-web.title': 'やってみよう！プログラミング',
+    'gui.lessons.announcement.kairyudo-twoway-web.note': 'チャットアプリづくりを、ブラウザでためせるよ',
+    'gui.lessons.announcement.kairyudo-twoway-web.from': '開隆堂出版',
     'gui.lessons.announcement.takao.title': 'スモウルビー開発者のたかおさんから',
     'gui.lessons.announcement.takao.note': 'プログラミングを楽しんでほしいな',
     'gui.lessons.announcement.takao.body':
@@ -495,6 +498,9 @@ export const jaHira = {
     'gui.lessons.announcement.kirakira-ruby.note': 'Ruby の コースの つづきを、ほんで まなべるよ',
     'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの ひょうじゅん かだい（ワークシート）',
     'gui.lessons.announcement.standard-assignments.note': 'じゅぎょうで そのまま つかえる ワークシート',
+    'gui.lessons.announcement.kairyudo-twoway-web.title': 'やってみよう！プログラミング',
+    'gui.lessons.announcement.kairyudo-twoway-web.note': 'チャットアプリづくりを、ブラウザで ためせるよ',
+    'gui.lessons.announcement.kairyudo-twoway-web.from': 'かいりゅうどう しゅっぱん',
     'gui.lessons.announcement.takao.title': 'スモウルビー かいはつしゃの たかおさんから',
     'gui.lessons.announcement.takao.note': 'プログラミングを たのしんで ほしいな',
     'gui.lessons.announcement.takao.body':
@@ -983,6 +989,9 @@ export const en = {
     'gui.lessons.announcement.kirakira-ruby.note': 'Keep learning Ruby with the book',
     'gui.lessons.announcement.standard-assignments.title': 'Smalruby standard assignments (worksheets)',
     'gui.lessons.announcement.standard-assignments.note': 'Worksheets you can use in class as they are',
+    'gui.lessons.announcement.kairyudo-twoway-web.title': "Let's Try Programming!",
+    'gui.lessons.announcement.kairyudo-twoway-web.note': 'Try making a chat app in your browser',
+    'gui.lessons.announcement.kairyudo-twoway-web.from': 'Kairyudo (textbook publisher)',
     'gui.lessons.announcement.takao.title': 'From Takao-san, the developer of Smalruby',
     'gui.lessons.announcement.takao.note': 'I hope you enjoy programming',
     'gui.lessons.announcement.takao.body':

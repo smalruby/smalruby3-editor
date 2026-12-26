@@ -77,6 +77,18 @@ describe('LessonsLibraryAnnouncements (#5150)', () => {
         ]);
     });
 
+    test('a card with a link tells who made it when the data has the name (#5166)', () => {
+        const from = text('a.from', 'テスト用の会社');
+        const { getAllByTestId } = renderCards({
+            announcements: [card({ id: 'a', from }), card({ id: 'b' }), LETTER],
+        });
+        const names = getAllByTestId('lessons-library-announcement').map(
+            (el) => within(el).queryByTestId('lessons-library-announcement-from')?.textContent,
+        );
+        // メッセージの名前は、窓の中に出す
+        expect(names).toEqual(['テスト用の会社', undefined, undefined]);
+    });
+
     test.each([
         ['ja', ja],
         ['ja-Hira', jaHira],

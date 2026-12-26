@@ -2193,11 +2193,13 @@ partner: {
   （`lessons-library-bottom-space`。CSS の `height: 50%`）。いちばん下のチャレンジも、上から 1/3 あたりまで上げられる。
 - **お知らせ（いちばん下のカード）**: 余白の上に「お知らせ」の領域を置き、教材の紹介や作者などからのメッセージを小さなカードで
   並べる（`components/lessons-library/lessons-library-announcements.jsx`。幅 210px を目安に折り返す）。カードは、左に画像
-  （書影・写真・イラスト。無ければ種類のアイコン）、右に札・「新しい」の印・題・一言・押すと何が開くか。カードのどこを押しても開く。
+  （書影・写真・イラスト・サイトの画面の一部。無ければ種類のアイコン）、右に札・「新しい」の印・題・一言・だれのものか（ほかの会社のものだけ）・押すと何が開くか。
+  カードのどこを押しても開く。
   - **中身**: `lib/lessons/announcements.js` の `ANNOUNCEMENTS`（`defineAnnouncement({...})`）。文言は `lessons.locale.js` の
-    `gui.lessons.announcement.<id>.title` / `.note`（メッセージは `.body`（本文）と `.from`（名前）も）を ja / jaHira / en に入れる。
+    `gui.lessons.announcement.<id>.title` / `.note`（メッセージは `.body`（本文）と `.from`（名前）も、ほかの会社のものは `.from`（会社の名前）も）を ja / jaHira / en に入れる。
     **消すときは `ANNOUNCEMENTS` から 1 つ外すだけ**でよい。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』・
-    標準課題（ワークシート）・スモウルビーの作者からのメッセージの 3 つ。4 枚（`MAX_ANNOUNCEMENTS`）を超えるとテストが落ちる。
+    標準課題（ワークシート）・開隆堂出版の「やってみよう！プログラミング」・スモウルビーの作者からのメッセージの 4 つで、
+    上限の 4 枚（`MAX_ANNOUNCEMENTS`）。超えるとテストが落ちるので、次に足すときは 1 つ外す。
   - **札**（`label`・`ANNOUNCEMENT_LABELS`）: 作者の本・教材・紹介・メッセージ・広告。
   - **押すと開くもの**（`opens`・`ANNOUNCEMENT_OPENS`）: `site` = 外のサイト（「ほかのサイトが開くよ」）、`page` = スモウルビーの
     本の紹介ページ（「本の紹介ページが開くよ」）、`window` = 中の窓（「この画面で読めるよ」）。`site` と `page` は新しいタブで開く。
@@ -2275,7 +2277,8 @@ partner: {
   「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・
   `containers/lesson-goal-watcher.jsx`）。
 
-教科書会社のページ（`MATERIAL_KINDS.TEXTBOOK`・🌐）は、スモウルビーに特化したコンテンツの、開隆堂「やってみよう！プログラミング」だけを載せている。
+教科書会社のページ（`MATERIAL_KINDS.TEXTBOOK`・🌐）は、スモウルビーに特化したコンテンツの、開隆堂「やってみよう！プログラミング」だけを載せている
+（レッスン表の「お知らせ」のカードにも載せている）。
 教科書の該当箇所の教材（QR コードの先・教科書のリンクページ）は、その教科書を使う生徒だけのものなので、リンクしない
 （リンク先ごとの決まりは `.claude/rules/education-content.md`）。
 
@@ -2353,7 +2356,7 @@ partner: {
 | `lessons-library-content` | div | 表のスクロールする領域 |
 | `lessons-library-bottom-space` | div | いちばん下の余白（表の高さの半分） |
 | `lessons-library-announcements` | section | いちばん下の「お知らせ」（課題だけの表では出さない） |
-| `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。中に `-label`（札）・`-new`（「新しい」の印）・`-opens`（押すと何が開くか）。画像が無いときは `lessons-library-announcement-icon` |
+| `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。中に `-label`（札）・`-new`（「新しい」の印）・`-from`（だれのものか。あるときだけ）・`-opens`（押すと何が開くか）。画像が無いときは `lessons-library-announcement-icon` |
 | `lessons-library-message` | div | お知らせのメッセージを読む窓の本文 |
 | `lessons-library-message-title` | span | 同じ窓の見出しの題 |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
@@ -3524,6 +3527,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lessons-library/lessons-library-message.jsx` | お知らせのメッセージを読む窓 |
 | `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`）と、いま出すものの決め方（`visibleAnnouncements`・純粋関数） |
 | `packages/scratch-gui/src/lib/lessons/images/kirakira-ruby-cover.jpg` | お知らせの本のカードの書影（幅 360px。撮影の情報は消してある） |
+| `packages/scratch-gui/src/lib/lessons/images/kairyudo-twoway-web.png` | お知らせの「やってみよう！プログラミング」のカードの絵（サイトの画面からエディターの所だけを切り出したもの。幅 360px） |
 | `docs/lessons/kirakira-ruby.ja.md`・`guide/src/kirakira-ruby.json` | きらきら Ruby 本の紹介ページの原本（文）と、書誌・章とコースの対応 |
 | `packages/scratch-gui/src/lib/lessons/announcements-seen.js` | 一度押したお知らせの記録（`smalruby:lessonAnnouncementsSeen`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
