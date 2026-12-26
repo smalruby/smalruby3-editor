@@ -82,10 +82,30 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
 
 Issue 1 つがタスク 1 つ。人間が GitHub だけで足す・直す・止めることができ、autopilot が動かなくても、本文を読めば人間が行える。
 
-作り方は 2 つ。モニターの「🗓 タスク」の「＋ タスクを作る」は、下の 1〜2 をまとめて行う（Status は Backlog・🙋 なし）。GitHub で作るときは:
+#### 人間の名義だけで動く
+
+autopilot のコンテナは乗っ取られうる。乗っ取られると、Bot の名義で Issue を作る・書きかえる・🙋 を外すことが、だれにでもできてしまう。
+決まった時刻に勝手に動くタスクがそれに従うと、外から好きな指示を入れられる。そこで、次の 3 つがどれも**書きこみの権限がある人間**のときだけ動かす
+（Bot の名義は、autopilot 自身の Bot でも通さない。判断は `phases.js` の `issueTrustPlan` の `humanOnly` と `hitlReleasePlan`）。
+
+| 見るもの | 違ったとき |
+|---|---|
+| Issue を作った人・本文を最後に書いた人 | 動かさずに Blocked + 🙋。理由と直し方をコメントする |
+| 最後に 🙋 を外した人（始める直前に毎回見る） | 動かさずに 🙋 を付け直し、もう一度聞く。質問・頼みの答え待ちのときは、答え待ちのまま付け直す |
+| 権限や履歴を読めない（通信の失敗など） | 決めつけずに見送り、次の tick でもう一度見る |
+
+- 目的: 乗っ取られた Bot の名義だけでは、タスクを足す・変える・始めることができないようにする。
+- 限り: 確かめるのはコンテナの中の daemon なので、daemon そのものを書きかえられたら効かない。そのときに頼るのは外の守り
+  （develop の承認の必須・外への通信の制限・ホストに置いた権限）で、これはその手前の足しの守り。
+- だから、モニターからはタスクを作る・ゴーサインを出す・質問に答えることができない（モニターの操作は Bot の名義で書くため）。どれも GitHub で行う。
+
+#### 作り方
+
+モニターの「🗓 タスク」の「＋ タスクの下書きを作る」は、題と本文を整えて、GitHub の「新しい Issue」の画面を開くリンクを出す（Issue は作らない）。
+人間が GitHub で作り、下の 2 を行う。下書きを使わないときは:
 
 1. Issue を作り、本文の**行頭**に予定を書く。残りの本文が「させること」になる。
-2. Project #4 に入れて **Kind=Task** にし、担当を、動かす daemon の担当にする（Status は Icebox・Close・Done のほかなら何でもよい）。
+2. `🙋 HITL` を付け、Project #4 に入れて **Kind=Task** にし（Status より先に Kind。空のままだと、ふつうの Issue として扱われる）、担当を、動かす daemon の担当にする（Status は Icebox・Close・Done のほかなら何でもよい）。
 
 ```text
 autopilot-task-at: 2026-12-27 09:00        # 一度きり（JST）
@@ -95,33 +115,33 @@ autopilot-task-weight: heavy               # 任意。並列の計画の重さ�
 autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。下の「組みこみのタスク」
 ```
 
+- **ゴーサインは、作ったときと本文が変わったときだけ**。予定を待たずにすぐ、daemon が「これから行うこと・予定」をコメントし、🙋 を付けて聞く。
+  人間が GitHub で 🙋 を外すと、予定が来るたびに聞かずに実行する。毎回聞くと、読まずに外す癖がつき、本当に見てほしい変更を見落とすため。
+- **止める**ときは 🙋 を付ける（外すと、逃した回を重ねずに次の予定から続く）か、閉じるか、Icebox に置く。
 - **`autopilot-task-builtin:` と `autopilot-task-where:` は一緒に書けない**。組みこみは daemon の中（コンテナ）で動くので、ホストでは行えない。
   一緒に書くと動かさず、どちらの行を消せばよいかをコメントして 🙋 で止まる。
-- **予定が来たら**、daemon が「これから行うこと・予定・前回の結果」をコメントし、🙋 を付ける。**🙋 を外すと実行する**（毎回聞く）。
-  「これから行うこと」は本文から予定の行（コードブロックの外の `autopilot-task-…:`）だけを除いたもの。ほかの `autopilot-…:` の行も、
+- 「これから行うこと」は本文から予定の行（コードブロックの外の `autopilot-task-…:`）だけを除いたもの。ほかの `autopilot-…:` の行も、
   閉じた HTML コメントの後ろに文が続く予定の行も、worker に渡るので見せる（モニターも同じ）。予定の行の後ろの ` # 説明` は、行ごと見せない。
   worker には渡るので、させることは ` # ` の後ろに書かない。
   コメントではコードブロックに入れて、素の文のまま出す。Markdown として描くと、リンクの定義（`[//]: # (文)`）・使われていない脚注・
   コードブロックの始まりの行の文・表の余った列が画面に出ず、見えない指示にゴーサインを出してしまうため。そのかわり、リンクは押せない。
   GitHub はコードブロックを折り返さないので、長い行は横に送って読む（見出しにもそう書く。モニターは折り返す）。
-  モニターの「🗓 タスク」の「実行してよい」でも外せる。モニターに見せた回と本文（sha256）を daemon が GitHub で読み直して比べ、
-  違っていれば外さずに断る。質問・頼みの答え待ち（`asked`）の 🙋 は、このボタンでは外さない。
   外したあとに本文が変わっていたら、実行せずにもう一度聞く（コメントの目印の sha256 で見る）。
 - **結果**は daemon が同じ Issue にコメントする。一度きりは済んだら閉じる。定期は開いたまま次の予定を待つ。
-- **質問・頼みが返ったら** 🙋 を付けて開いたまま残す。答えて 🙋 を外すと、同じ回の続きを行う。
+- **質問・頼みが返ったら**、中身を結果のコメントに書き、🙋 を付けて開いたまま残す。人間が GitHub でコメントして答え、🙋 を外すと、同じ回の続きを行う。
 - **ホストでしかできない作業**（`autopilot-task-where: host`、または worker が `assist` の `kind:"host"` を返したとき）は、worker が指示書を書き、
-  daemon が結果のコメントに指示書のパスと sha256 を載せて 🙋 で待つ。人間がホストの Claude に渡し、`RESULT.md` ができたら
-  「済んだ」を押す（か GitHub で 🙋 を外す）。worker が `RESULT.md` を確かめ、daemon がその回を済みにする（一度きりは閉じ、定期は次の予定へ）。
+  daemon が結果のコメントに指示書のパス・sha256・ホストの Claude に貼る文を載せて 🙋 で待つ。人間がホストの Claude に貼り、`RESULT.md` ができたら
+  GitHub で 🙋 を外す。worker が `RESULT.md` を確かめ、daemon がその回を済みにする（一度きりは閉じ、定期は次の予定へ）。
   それまで、同じ回をもう一度頼まず、次の回も重ねない。
-  - **`RESULT.md` が無いまま** 🙋 が外れたら、worker を起こさずに 🙋 を付け直し、「結果がありません」と 1 度だけコメントする（「済んだ」はまた押せる）。
-  - `RESULT.md` なしで進めたいときは、モニターの「AI のおすすめで進めて」（頼みに代わりの案があるとき）か、そのコメントのあとに
-    どうするかを書いてから 🙋 を外す。
+  - **`RESULT.md` が無いまま** 🙋 が外れたら、worker を起こさずに 🙋 を付け直し、「結果がありません」と 1 度だけコメントする（できたら、また外す）。
+  - `RESULT.md` なしで進めたい・頼みを取り下げたいときは、そのコメントのあとに、どうするかを書いてから 🙋 を外す。
   - worker が `RESULT.md` を確かめたうえで質問を返したら、指示書のディレクトリは残す。答えの続きの worker には、頼みが済んでいることを伝える。
   - `RESULT.md`・コメントに、秘密の値・本番のデータ・個人情報を書かない（手順の正は `.claude/rules/host-handoff.md`）。
-- **失敗したら**、一度きりは 🙋 で残す（もう一度行うときは `autopilot-task-at:` を先の日時に書きかえる）。定期は次に聞くときに前回の結果として出る。
+- **失敗したら**、一度きりも定期も 🙋 で止める（一度きりをもう一度行うときは `autopilot-task-at:` を先の日時に書きかえる。定期は 🙋 を外すと次の予定から続く）。
+  聞かずに動くので、止めないと失敗をくり返しても人間が気づかない。
   実行の途中で daemon が落ちたときも失敗にし、同じ回をもう一度は動かさない（どこまで済んだか分からないため）。
-- **止める**ときは、閉じるか Icebox に置く。逃した回が何回あっても、聞くのは 1 回だけ。
-- **信用する書き手**の Issue・本文だけを動かす（ほかは Blocked + 🙋）。worker に渡すコメントも信用する書き手のものだけ。
+- 逃した回が何回あっても、動かすのは 1 回だけ。
+- worker が指示として従うのは、本文と人間のコメントだけ。Bot のコメントは「資料」として分けて渡し、題は渡さない（題の変更は、だれが変えたかを見ていないため）。
 - 次の予定・回数・始めたかどうかは **Bot のコメントの目印が正**。daemon の手元のファイルには持たない。状態の表は
   `state-machine.md` の「タスクの実行」。
 - 作業の worktree は Issue ごとに作り、閉じる・Icebox に置く・担当や Kind を変えると消す（コミットしていない変更・push していない
@@ -138,12 +158,12 @@ autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。�
 |---|---|
 | `issue` / `title` / `status` | 番号・題・Project の Status |
 | `state` | `scheduled`（予定を待つ）/ `waiting`（ゴーサイン待ち）/ `queued`（ゴーサインが出て、枠が空くのを待つ）/ `running` / `asked`（質問・頼みの答え待ち）/ `finished`（もう予定が無い）/ `held`（止めている）/ `invalid`（予定を読めない） |
-| `heldBy` | `held` の理由: `hitl`（組みこみのタスクを、人間が 🙋 で止めている）/ `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked`（Blocked + 🙋。聞いた・答えを待つ 🙋 のときは `waiting` / `asked` になる）/ `untrusted`（信用しない書き手）/ `unavailable`（書き手を確かめられない） |
+| `heldBy` | `held` の理由: `hitl`（人間が 🙋 で止めている）/ `after`（`waitingOn` の Issue を待つ）/ `after-release` / `blocked`（Blocked + 🙋。聞いた・答えを待つ 🙋 のときは `waiting` / `asked` になる）/ `untrusted`（人間の名義でない。`why` に、だれが書いたか）/ `unavailable`（書き手を確かめられない） |
 | `waitingOn` / `errors` | 待っている Issue の番号 / 予定の誤りの文（人間にそのまま見せられる） |
 | `type` | `once` / `cron`。予定を読めていないとき（`held`・`invalid`）は null |
 | `at` / `cron` / `where` / `weight` / `builtin` | 本文の値（`at` は ms epoch）。無ければ null |
 | `run` / `nextRunAt` | 次に実行する回（待っている・実行中はその回）/ その予定（ms epoch。無ければ null） |
-| `ask` | ゴーサイン待ちのときだけ `{run, sha, text, cut}`。`text` はこれから行うこと、`cut` は長くて切ったか。「実行してよい」は `run` と `sha` を送り返す |
+| `ask` | ゴーサイン待ちのときだけ `{run, text, cut}`。`text` はこれから行うこと、`cut` は長くて切ったか |
 | `last` | 前回の結果 `{run, at, outcome: "done"\|"asked"\|"failed", summary}`。無ければ null |
 
 応答の `issuesReady` は、起動してから 1 回でも読めたか（false なら「まだ読んでいない」、true で空なら「タスクが無い」）。
@@ -174,9 +194,7 @@ Issue の文を worker に渡さず、daemon が決まったコード（`learn-t
 | `weekly-x-post` | 月曜 9:00 | 全体で 1 つ | 「今週のスモウルビー」の X の文案を入れた人間待ちの Issue を作る。文案は軽い worker（`autopilot-weekly-x-post`）が書く（下） |
 | `recheck` | 毎時 20 分 | 担当ごとに 1 つ | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（#4287）。Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
-- **ゴーサインは毎回は聞かない**。Issue を作ったときと、本文（予定）を変えたときだけ、**予定を待たずにすぐ** 🙋 を付けて聞く。
-  本文の文は worker に渡さないので、毎回確かめるものが無い。予定の日に聞くと、月 1 回のタスクが人間の気づくまで遅れる。
-- **止める**ときは 🙋 を付ける（`GET /tasks` では `held`・`heldBy: "hitl"`）か、閉じる。🙋 を外すと続きから動く。
+- **ゴーサイン・止め方・人間の名義の確かめ**は、ほかのタスクと同じ（上の「タスクの Issue」）。
 - **結果**のコメントは 1 つを毎回書きかえる（毎時のタスクでコメントを積もらせない）。聞いたコメントは、何に同意したかの記録として残す。
 - 失敗しても 🙋 は付けず、**1 時間後**（次の予定のほうが早ければその時刻）にやり直す（月 1 回・週 1 回のタスクが、一時的な失敗で 1 回分抜けないように）。途中で daemon が落ちたら、同じ回を動かしなおす（どれも、何度動かしても同じ結果になる）。
 - 重さは `autopilot-task-weight:` か軽い（本文の説明からは推測しない）。worker の画面は無い（`weekly-x-post` と `recheck` の worker を除く）。
@@ -202,14 +220,12 @@ Issue の文を worker に渡さず、daemon が決まったコード（`learn-t
 #### 組みこみのタスクの Issue を作る（古い定義から移す）
 
 ```bash
-tools/autopilot/bin/autopilot-tasks-to-issues                    # dry-run。作る題と本文を出す
-tools/autopilot/bin/autopilot-tasks-to-issues --apply            # 組みこみのタスクの Issue を作る
-tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自作のタスクも移す（公開の Issue になる）
+tools/autopilot/bin/autopilot-tasks-to-issues    # 作る題と本文の下書きを出す（何も書かない）
 ```
 
-- 担当は `--assignee <login>` か環境変数 `AUTOPILOT_ASSIGNEE`。開発者が増えたときも、その人の担当で流すと、担当ごとの 3 つだけが作られる。
-- 何度流しても増えない。もうあるものは作らず、Project に入れそこねたものは直す。閉じてあるものは、人間が止めたとみなして作り直さない（開きなおす）。
-- 🙋 は付けない。作ったあと、daemon が 1 度だけ聞く。
+- 下書きを出すだけで、GitHub にも手元の定義にも書かない。Bot が作ったタスクは動かないので、**人間の名義で** Issue を作り、上の「作り方」の 2 を行う。
+- 担当は `--assignee <login>` か環境変数 `AUTOPILOT_ASSIGNEE`。開発者が増えたときも、その人の担当で流すと、担当ごとの 3 つだけが出る。
+- 人間が作ったものがもうあれば出さない（Bot が作ったものは、動かないので数えない）。閉じてあるものは、人間が止めたとみなして出さない（開きなおす）。
 - 以前の手元の定義（`tmp/autopilot-tasks.local.json`）で止めた（`enabled: false`）・予定を変えた組みこみは、下の表のとおりに扱う。
   道具は、もうある Issue を閉じたり本文を書きかえたりしない（人間が決める）。手元の定義に残すものは、理由と直し方を流すたびに（dry-run でも）出す。
 
@@ -314,8 +330,7 @@ tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自�
 | `POST /learnings/pr` | 学びの見直しの Issue を作って見直しの worker を起こす。見直しの途中なら続きを進める（答えを読む・やり直す・合意した文で PR を作る）（`?force=1` で件数が少なくても） |
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの Issue（`issues`。形は上の「タスクの Issue」）と、確かめ直しを待つ Issue（`rechecks`） |
-| `POST /tasks` | タスクの Issue を作り、Project に Kind=Task・Status=Backlog・担当つきで入れる（body: `{title, prompt, at?, cron?, where?, weight?}`。`at` と `cron` はどちらか 1 つ・日本時間。`weight` は `heavy` / `light` で、本文に `autopilot-task-weight:` を書く）。次の tick で一覧に出る |
-| `POST /tasks/go` | 「実行してよい」（body: `{issue, run, sha}`）。🙋 を外し、続けて tick を流す。応答の `starts` は、すぐ始まるか（組みこみは予定より前に聞くので false のことがある）。回・本文が変わっていれば 409 |
+| `POST /tasks/draft` | タスクの Issue の下書きを返す（GitHub には書かない。body: `{title, prompt, at?, cron?, where?, weight?}`。`at` と `cron` はどちらか 1 つ・日本時間。`weight` は `heavy` / `light` で、本文に `autopilot-task-weight:` を書く）。応答は `{title, body, url, hasBody}`。`url` は GitHub の「新しい Issue」の画面（🙋 と担当つき）。本文が長いと `url` に入らず `hasBody` が false になるので、`body` を貼る |
 | `GET /tasks/log?id=<id>` | 実行中のタスクの pane（`id` は `issue:<番号>`。組みこみは画面が無いことを返す） |
 
 `GET` は手元のファイルとメモリを読むだけで GitHub に触らない。GitHub に触るのはボタンの操作だけ。
@@ -326,11 +341,11 @@ tools/autopilot/bin/autopilot-tasks-to-issues --apply --local    # 手元の自�
 |---|---|
 | `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか・見直しの Issue とページの行・答えから次の段 |
 | `tools/autopilot/src/tasks.js` | タスクの予定の計算（純粋関数）: cron の読み方・次の実行・重さ・組みこみのタスクの名前 |
-| `tools/autopilot/src/builtin-tasks.js` / `builtin-tasks-io.js` | 組みこみのタスクの Issue の題・本文・手で行う手順と、古い定義から移す計画（純粋関数） / その I/O |
-| `tools/autopilot/bin/autopilot-tasks-to-issues` | 組みこみのタスクの Issue を作る・古い定義から移す CLI |
+| `tools/autopilot/src/builtin-tasks.js` / `builtin-tasks-io.js` | 組みこみのタスクの Issue の題・本文・手で行う手順と、下書きの計画（純粋関数） / その I/O |
+| `tools/autopilot/bin/autopilot-tasks-to-issues` | 組みこみのタスクと古い定義の、Issue の下書きを出す CLI |
 | `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組みこみのタスクの実行・HTTP） |
 | `tools/autopilot/src/task-issues.js` | タスクの Issue の判断（純粋関数）: 本文の予定・目印・次にすること・コメントの文・`GET /tasks` の行 |
-| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす / 組みこみを動かす・結果を書く・`POST /tasks`・`POST /tasks/go`） |
+| `tools/autopilot/src/task-issues-io.js` | タスクの Issue の I/O（読む・聞く・worker を起こす / 組みこみを動かす・結果を書く・`POST /tasks/draft`） |
 | `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄（HTML・見た目・操作） |

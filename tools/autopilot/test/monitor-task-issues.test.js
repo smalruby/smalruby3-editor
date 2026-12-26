@@ -11,7 +11,7 @@ const NOW = jst('2026-12-28T09:05');
 const O = { now: NOW, repoUrl: 'https://github.com/o/r' };
 const row = (o = {}) => ({ issue: 5, title: 'T', status: 'Backlog', state: 'scheduled', heldBy: null, waitingOn: [], errors: [],
     type: 'cron', at: null, cron: '0 9 * * 1', where: null, weight: null, builtin: null, run: 3, nextRunAt: jst('2027-01-04T09:00'), last: null, ask: null, ...o });
-const ask = { run: 3, sha: 'a'.repeat(64), text: '1. 数を読む\n2. 書く', cut: false };
+const ask = { run: 3, text: '1. 数を読む\n2. 書く', cut: false };
 
 test('taskCronLabel: よく使う予定は日本語、ほかは cron のまま', () => {
     for (const [cron, label] of [['0 9 * * *', '毎日 9:00'], ['30 8 * * 1-5', '平日 8:30'], ['0 9 * * 1', '毎週月曜 9:00'], ['0 9 * * 7', '毎週日曜 9:00'],
@@ -45,20 +45,21 @@ test('renderTaskIssuesHtml: 人間の番 → 直す → 実行中 → 予定の�
     assert.deepStrictEqual([...html.matchAll(/data-testid="task-issue-row" data-issue="(\d+)"/g)].map((m) => Number(m[1])), [7, 6, 4, 3, 2, 1]);
 });
 
-test('renderTaskIssuesHtml: 「実行してよい」はゴーサイン待ちだけに出し、行うことを見せ、見せた回と本文の sha256 を持つ', () => {
+test('renderTaskIssuesHtml: ゴーサイン待ちだけに、行うことと GitHub で 🙋 を外すリンクを出す。押して外すボタンは無い（#5042）', () => {
     const html = V.renderTaskIssuesHtml([row({ state: 'waiting', ask })], O);
     assert.match(html, /1\. 数を読む\n2\. 書く/);
-    assert.match(html, new RegExp(`data-task-go="5" data-run="3" data-sha="${ask.sha}" data-op-key="tasks/go:5"`));
+    assert.match(html, /<a [^>]*data-testid="task-go"[^>]*href="https:\/\/github\.com\/o\/r\/issues\/5"/);
+    assert.match(html, /聞かずに予定どおり/);
     assert.doesNotMatch(html, /途中まで/);
     assert.match(V.renderTaskIssuesHtml([row({ state: 'waiting', ask: { ...ask, cut: true } })], O), /途中まで/);
     for (const state of ['scheduled', 'asked', 'invalid', 'queued', 'running', 'held']) {
-        assert.doesNotMatch(V.renderTaskIssuesHtml([row({ state })], O), /data-task-go/, state);
+        assert.doesNotMatch(V.renderTaskIssuesHtml([row({ state })], O), /task-go/, state);
     }
+    assert.doesNotMatch(MONITOR_HTML, /data-task-go|tasks\/go/);
 });
 
-test('renderTaskIssuesHtml: 組みこみは、いちど押すと次から聞かないことを、ボタンのそばで伝える', () => {
-    assert.match(V.renderTaskIssuesHtml([row({ state: 'waiting', ask, builtin: 'seo-monthly' })], O), /次からは聞かずに/);
-    assert.doesNotMatch(V.renderTaskIssuesHtml([row({ state: 'waiting', ask })], O), /次からは聞かずに/);
+test('taskIssueView: 書き手で止めたときは、だれが書いたかを出す（#5042）', () => {
+    assert.match(V.taskIssueView(row({ state: 'held', heldBy: 'untrusted', why: '作った人: x[bot]' })).note, /x\[bot\]/);
 });
 
 test('renderTaskIssuesHtml: 題・行うこと・前回の結果・誤りの文の HTML を効かせない', () => {
@@ -96,5 +97,5 @@ test('MONITOR_HTML: 埋め込む関数はモジュールの外を参照しない
     for (const fn of V.TASK_ISSUE_CLIENT_FNS) assert.ok(MONITOR_HTML.includes(String(fn)), fn.name);
     ctx.rows = [row({ state: 'waiting', ask, last: { run: 2, at: NOW, outcome: 'failed', summary: 's' } })];
     ctx.o = O;
-    assert.match(vm.runInContext('renderTaskIssuesHtml(rows, o)', ctx), /実行してよい/);
+    assert.match(vm.runInContext('renderTaskIssuesHtml(rows, o)', ctx), /GitHub で 🙋 を外す/);
 });

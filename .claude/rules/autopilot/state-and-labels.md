@@ -49,6 +49,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | `🙋 HITL` ラベル（Issue/PR 両面） | **daemon のみ**（face sync） | プロンプトは `hitl` / `signal=hitl` で希望を伝える（`hitlDesireFromResult`） |
 | Issue / PR への副作用（コメント・PR 作成・sub-issue 作成・commit・sub-issue の assignee / `🤖 autopilot` ラベル） | **プロンプト（worker）** | Issue 自体のプロパティは Project 状態と別物（#914） |
 | follow-up の Issue（worker が作ったもの）の Project・担当・`🤖 autopilot`・🙋・本文の `autopilot-base:` / `autopilot-after:` | **daemon のみ**（`applyFollowUpEnroll`） | worker は Issue を作って結果の `followUps` で渡すだけ。判断は `followUpEnrollPlan`（#3785） |
+| 消えた topic を指す本文の `autopilot-base:`（着手のとき） | **daemon のみ**（`resolveDispatchBase`） | 消すだけ。Kind=Task と、信用しない人が最後に書いた本文は書きかえない（#3793） |
 | PR の Draft/Ready・sticky コメント・その他投影ラベル | **daemon**（PR 投影・face sync） | Project が真実、PR 側は読み取り投影 |
 
 逸脱例: プロンプトが `gh project item-edit` を直接叩く / daemon 以外が 🙋 を付け外しする
@@ -140,6 +141,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
 | `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
 | `<!-- autopilot-topic-sync-handoff pr=N cause=C -->`（`topicSyncHandoffMarker`・`epic-pr.js`） | develop を topic に取り込む PR を人間に渡したときの EPIC へのコメント（#3306）。**書くのは daemon だけ**（`applyEpicTopicSync`） | `shouldPostTopicSyncHandoff`（メモリの `handedOff` と理由）→ 無ければ `hasTopicSyncHandoffComment`（Bot の同じ目印があれば書かない） |
+| `<!-- autopilot-topic-sync-fix pr=N round=R -->`（`topicSyncFixMarker`・`epic-pr.js`） | develop を topic に取り込む PR の CI を、AI が直し始めた印（取り込む PR へのコメント・#5086）。直した回数の正。**書くのは daemon だけ**（`runTopicSyncFix`） | `countTopicSyncFixes`（Bot の同じ PR の目印を数える。2 回で人間に渡す） |
 | `<!-- autopilot-credential-rotation assignee=<担当> -->`（`credentialAlertMarker`・`credentials.js`） | 鍵と読むだけの PAT の期限が近づいたときの人間待ちの Issue の本文の 1 行目（#3355）。**書くのは daemon だけ**（組みこみのタスク `credential-expiry`） | `pickCredentialAlertIssue`（同じ担当の目印で Bot が作った開いた Issue があれば作らない） |
 | `<!-- autopilot-credential-notice stages=<対象>:<段>@<期限>,… -->`（`credentialNoticeMarker`・`credentials.js`） | 上の Issue の本文の 2 行目と、足したコメントの 1 行目。どの対象をどの段まで知らせたか（#4646）。**書くのは daemon だけ** | `credentialNotices` → `credentialAlertPlan`（同じ期限・同じ段は 2 度知らせない） |
 | `<!-- autopilot-judgment-check assignee=<担当> keys=… -->`（`judgmentCheckMarker`・`judgment-ledger.js`） | AI の迷った判断の確かめの Issue の本文の 1 行目（#4281）。**書くのは daemon だけ**（組みこみのタスク `judgment-check`） | `pickJudgmentCheckIssue`（同じ担当の開いた Issue があれば聞かない）と、台帳の `asked` の印 |
@@ -148,12 +150,13 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-recheck at=… from=… attempt=N state=S -->`（`recheckMarker`・`recheck.js`） | 外のものを待つ Issue の確かめ直しの結果のコメントの 1 行目（#4287）。次に確かめる日と回数の正。**書くのは daemon だけ**（組みこみのタスク `recheck`） | Bot の最後の目印（`latestRecheckRecord`）の次の日が来るまで確かめない・書かない（`recheckSchedule` / `selectDueRechecks`）。`ready` / `unknown` のあとは本文の日が変わるまで書かない |
 | `<!-- autopilot-release-verify-blocked round=N state=S -->`（`releaseVerifyBlockedMarker`・`release-check.js`） | リリース確認の AI の回（verify）でプレビューが無くて 🙋 で返すときの、トラッカーへの理由と次にすること（#3599）。**書くのは worker**（`bin/release-verify-blocked`） | `planReleaseVerifyBlockedPost` — 同じ round・同じ理由の Bot のコメントがあれば書かない |
 | `<!-- autopilot-release-ai-redo from=N -->`（`releaseAiRedoMarker`・`release-check.js`） | 人間の回に入ったリリース確認を、round N から AI の回でやり直す指示（#3944）。**書くのは daemon だけ**（`POST /release-check/ai-redo`。CLI は `tools/autopilot/bin/release-ai-redo`）。AI の回の判定は目印より後の結果だけで行う（`aiReleaseStartRound`） | `planReleaseAiRedo` — 同じ N の Bot の目印があれば書かない。AI の回のあいだ・観点が無いときは書かない |
-| `<!-- autopilot-task run=… at=… next=… state=S sha=… -->`（`taskMarker`・`task-issues.js`） | タスクの Issue（Kind=Task）のゴーサイン・開始・結果のコメントの 1 行目（#4644）。次の予定・回数・始めたかどうかの正。**書くのは daemon だけ**（`task-issues-io.js`） | `taskStepPlan`（Bot の最後の目印と 🙋 と本文の sha256）。`running` が残っていて worker がいなければ、もう一度は動かさない。組みこみは結果のコメント 1 つを書きかえる（#4646） |
-| `<!-- autopilot-task-migrated id=… -->`（`MIGRATED_MARKER_PREFIX`・`builtin-tasks.js`） | 以前の手元の定義から移したタスクの Issue の本文の 1 行目（#4646）。**書くのは `bin/autopilot-tasks-to-issues` だけ** | `taskMigrationPlan`（同じ id の Bot の Issue があれば作らない） |
+| `<!-- autopilot-task run=… at=… next=… state=S sha=… -->`（`taskMarker`・`task-issues.js`） | タスクの Issue（Kind=Task）のゴーサイン・開始・結果のコメントの 1 行目（#4644）。次の予定・回数・始めたかどうかの正。**書くのは daemon だけ**（`task-issues-io.js`） | `taskStepPlan`（Bot の最後の目印と 🙋 と本文の sha256）。始める前に、最後に 🙋 を外した人も見る（`hitlReleasePlan`・#5042）。`running` が残っていて worker がいなければ、もう一度は動かさない。組みこみは結果のコメント 1 つを書きかえる（#4646） |
+| `<!-- autopilot-task-migrated id=… -->`（`MIGRATED_MARKER_PREFIX`・`builtin-tasks.js`） | 以前の手元の定義から移したタスクの Issue の本文の 1 行目（#4646）。`bin/autopilot-tasks-to-issues` が下書きに入れ、**人間が Issue に貼る** | `taskMigrationPlan`（書きこみの権限がある人間が作った同じ id の Issue があれば、下書きを出さない） |
+| `<!-- autopilot-task-release-refused -->`（`task-issues.js`） | 質問・頼みの答え待ちのタスクで、🙋 を外したのが書きこみの権限がある人間でなかったときの説明（#5042）。**書くのは daemon だけ** | 書くたびに 🙋 を付け直すので、また外されるまで次は書かない。機械は読まない |
 | `<!-- autopilot-task-host dir=… -->`（`HOST_MARKER_PREFIX`・`task-issues.js`） | タスクの結果のコメント（`asked`）の 2 行目。ホストへの頼みの置き場（#4645）。**書くのは daemon だけ** | `latestHostHandoff`（同じ回の最後の結果のコメントの 2 行目だけを読む） |
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
-| `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
+| `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
 `screenComments` で信用しない書き手のものを捨てる）からだけ読み、コメント・レビューの書き手の判定は `isTrustedAuthor`
