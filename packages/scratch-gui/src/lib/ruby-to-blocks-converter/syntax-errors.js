@@ -1,5 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (the syntax errors of prism at their lines and columns) ===
 
+const NEWLINE = 10;
+
 /**
  * The syntax errors of a code. prism gives only the offset of an error, in bytes of UTF-8.
  * @param {object} prism - The loaded prism.
@@ -12,9 +14,13 @@ const syntaxErrorsOf = (prism, code, prismErrors = prism.parse(code).errors) => 
     if (prismErrors.length === 0) return [];
     const bytes = new TextEncoder().encode(code);
     const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-    return prismErrors.map(({ message, location }) => {
-        const before = decoder.decode(bytes.slice(0, location.startOffset)).split('\n');
-        return { message, line: before.length, column: before[before.length - 1].length };
+    const lineStarts = [0];
+    bytes.forEach((byte, i) => byte === NEWLINE && lineStarts.push(i + 1));
+    return prismErrors.map(({ message, location: { startOffset } }) => {
+        // Only the line of the error is decoded: a code with a forgotten quote has hundreds of errors.
+        const line = lineStarts.filter((start) => start <= startOffset).length;
+        const column = decoder.decode(bytes.subarray(lineStarts[line - 1], startOffset)).length;
+        return { message, line, column };
     });
 };
 
