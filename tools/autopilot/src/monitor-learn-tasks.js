@@ -51,9 +51,9 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
       <table><thead><tr><th>Issue</th><th>Status</th><th>次</th><th>回数</th></tr></thead>
         <tbody id="lt-recheck-rows"></tbody></table>
     </details>
-    <details class="tk-sub" data-testid="tasks-create-panel"><summary>＋ タスクを作る</summary>
+    <details class="tk-sub" data-testid="tasks-create-panel"><summary>＋ タスクの下書きを作る</summary>
       <form id="lt-task-form" data-testid="tasks-create-form">
-        <div class="tk-n">この内容で、だれでも読める Issue（Kind=Task）を作ります。パスワードや個人情報は書かないでください。予定が来ると AI が聞き、「実行してよい」を押すと行います。</div>
+        <div class="tk-n">題と本文の下書きを作ります。Issue は、人間が GitHub で作ります（autopilot が作ったタスクは動きません）。だれでも読めるので、パスワードや個人情報は書かないでください。</div>
         <label>題<input name="title" maxlength="200" placeholder="例: 今週の不具合報告を数える" required></label>
         <label>AI にさせること<textarea name="prompt" maxlength="20000" placeholder="何を・どこまで・どう確かめるか。この文だけで人間も行えるように書く" required></textarea></label>
         <div class="tk-when">
@@ -65,8 +65,14 @@ const LEARN_TASKS_HTML = `<div id="learntasks" data-testid="learn-tasks">
           <label data-when="cron" hidden>cron（分 時 日 月 曜日・日本時間）<input name="cron" placeholder="例: 0 9 * * 1,4"></label>
         </div>
         <label class="tk-check"><input name="host" type="checkbox">ホストでしかできない作業</label>
-        <div class="tk-a"><button type="submit" class="vbtn a-go" data-testid="tasks-create" data-op-key="tasks">Issue を作る</button></div>
+        <div class="tk-a"><button type="submit" class="vbtn a-go" data-testid="tasks-create" data-op-key="tasks/draft">下書きを作る</button></div>
         <div id="lt-task-msg" class="lt-err" role="alert"></div>
+        <div id="lt-task-draft" data-testid="tasks-draft" hidden>
+          <div class="tk-n">1. <a id="lt-draft-link" class="ilink" target="_blank" rel="noopener">GitHub で新しい Issue を開き</a>、中身を確かめて作る<span id="lt-draft-paste">（長いので、本文は下の文を貼る）</span></div>
+          <div class="tk-n">2. Issue の右の Projects で Project に入れ、Kind を Task、そのあと Status を Backlog にする</div>
+          <div class="tk-n">3. AI が「これから行うこと」をコメントしたら、読んで 🙋 を外す</div>
+          <label>本文<textarea id="lt-draft-body" readonly></textarea></label>
+        </div>
       </form>
     </details>
   </details>
@@ -126,15 +132,9 @@ function ltRenderIssues(t) {
   box.innerHTML = renderTaskIssuesHtml(t.issues, Object.assign(o, { open }));
   applyBusy();
 }
-document.getElementById('lt-issue-rows').onclick = async (ev) => {
+document.getElementById('lt-issue-rows').onclick = (ev) => {
   const log = ev.target.closest('[data-task-log]');
-  if (log) { ltOpenLog(log.dataset.taskLog); return; }
-  const b = ev.target.closest('[data-task-go]');
-  if (!b) return;
-  const n = Number(b.dataset.taskGo);
-  await runOp({ op: 'tasks/go', issue: n, btn: b, body: { issue: n, run: Number(b.dataset.run), sha: b.dataset.sha },
-    ok: (r) => '#' + n + ' のゴーサインを出しました。' + (r.starts ? 'AI が始めます' : '予定の時刻に行います'), err: (m) => '#' + n + ' のゴーサインを出せませんでした: ' + m });
-  ltRefresh();
+  if (log) ltOpenLog(log.dataset.taskLog);
 };
 async function ltOpenLog(id) {
   const t = await fetch('/tasks/log?id=' + encodeURIComponent(id)).then((r) => r.text()).catch(() => '');
@@ -174,13 +174,19 @@ document.getElementById('lt-task-form').onsubmit = async (ev) => {
   const form = ev.target;
   const f = form.elements;
   const msg = document.getElementById('lt-task-msg');
+  const draft = document.getElementById('lt-task-draft');
   msg.textContent = '';
-  await runOp({ op: 'tasks', btn: form.querySelector('button[type=submit]'), body: taskInputFrom({ title: f.title.value, prompt: f.prompt.value,
+  draft.hidden = true;
+  await runOp({ op: 'tasks/draft', btn: form.querySelector('button[type=submit]'), body: taskInputFrom({ title: f.title.value, prompt: f.prompt.value,
     kind: f.kind.value, at: f.at.value, time: f.time.value, dow: f.dow.value, dom: f.dom.value, cron: f.cron.value, host: f.host.checked }),
-    ok: (r) => 'タスクの Issue #' + r.issue + ' を作りました。次の tick で一覧に出ます',
-    err: (m) => { msg.textContent = m; return 'タスクを作れませんでした: ' + m; },
-    onOk: () => { form.reset(); ltShowWhen(); } });
-  ltRefresh();
+    ok: (r) => {
+      document.getElementById('lt-draft-link').href = r.url;
+      document.getElementById('lt-draft-paste').hidden = r.hasBody;
+      document.getElementById('lt-draft-body').value = r.body;
+      draft.hidden = false;
+      return '下書きを作りました。GitHub で Issue を作ってください';
+    },
+    err: (m) => { msg.textContent = m; return '下書きを作れませんでした: ' + m; } });
 };
 // 「いつ」の選び方に合う欄だけを出す
 function ltShowWhen() {

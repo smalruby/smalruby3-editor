@@ -9,6 +9,7 @@ const { MockGame, ACT_LIMIT, MAX_TURN } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
 const { CHECKED_OPERATORS } = require('./ruby-type-check');
+const { blockHasMarker } = require('../../smalruby/runtime-checks/block-id');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -1167,7 +1168,7 @@ class KoshienBlocks {
         if (!primitives) {
             return;
         }
-        CHECKED_OPERATORS.forEach(({ opcode, check }) => {
+        CHECKED_OPERATORS.forEach(({ opcode, check, exemptMarker }) => {
             const current = primitives[opcode];
             if (typeof current !== 'function') {
                 return;
@@ -1176,7 +1177,8 @@ class KoshienBlocks {
             const checked = (args, util) => {
                 if (this._client.isPracticeRunning()) {
                     const message = check(args);
-                    if (message) {
+                    // The marker is looked up only when the check would stop the AI.
+                    if (message && !(exemptMarker && blockHasMarker(args, util, exemptMarker))) {
                         this._haltOnRubyError(message);
                     }
                 }

@@ -223,10 +223,9 @@ test('isTaskDue: ちょうどの時刻から・予定が無ければ動かさな
     assert.strictEqual(T.isTaskDue(null, 1000), false);
 });
 
-test('taskGoState: worker に渡すタスクは毎回ゴーサインが要り、本文が変わったら聞き直す', () => {
-    const task = taskOf(MONDAY);
+test('taskGoState: 作ったときと本文が変わったときだけゴーサインが要る', () => {
     const waiting = { run: 1, at: 0, next: 0, state: 'waiting', sha: SHA_A };
-    const go = (record, sha, hitl) => T.taskGoState(task, record, { sha, hitl });
+    const go = (record, sha, hitl) => T.taskGoState(record, { sha, hitl });
     assert.strictEqual(go(null, SHA_A, false), 'ask');
     assert.strictEqual(go(waiting, SHA_A, true), 'waiting');
     assert.strictEqual(go(waiting, SHA_A, false), 'go');
@@ -234,17 +233,11 @@ test('taskGoState: worker に渡すタスクは毎回ゴーサインが要り、
     assert.strictEqual(go(waiting, SHA_B, true), 'ask');
     // 🙋 の有無が分からないときは動かさない
     assert.strictEqual(go(waiting, SHA_A, undefined), 'waiting');
-    for (const state of ['done', 'asked', 'failed']) assert.strictEqual(go({ ...waiting, state }, SHA_A, false), 'ask');
-});
-
-test('taskGoState: 組みこみは、作ったときと本文が変わったときだけゴーサインが要る', () => {
-    const task = taskOf(MONDAY, 'autopilot-task-builtin: recheck');
-    const done = { run: 1, at: 0, next: 0, state: 'done', sha: SHA_A };
-    assert.strictEqual(T.taskGoState(task, null, { sha: SHA_A, hitl: false }), 'ask');
-    assert.strictEqual(T.taskGoState(task, done, { sha: SHA_A, hitl: false }), 'go');
-    assert.strictEqual(T.taskGoState(task, done, { sha: SHA_A, hitl: true }), 'waiting');
-    assert.strictEqual(T.taskGoState(task, done, { sha: SHA_B, hitl: false }), 'ask');
-    assert.strictEqual(T.taskGoState(task, { ...done, state: 'waiting' }, { sha: SHA_A, hitl: true }), 'waiting');
+    for (const state of ['done', 'asked', 'failed']) {
+        assert.strictEqual(go({ ...waiting, state }, SHA_A, false), 'go');
+        assert.strictEqual(go({ ...waiting, state }, SHA_A, true), 'waiting');
+        assert.strictEqual(go({ ...waiting, state }, SHA_B, false), 'ask');
+    }
 });
 
 const step = (body, record, over = {}) => {
@@ -255,7 +248,8 @@ const step = (body, record, over = {}) => {
 test('taskStepPlan: 目印と 🙋 から次にすることを決める', () => {
     const at = jst('2026-12-28T09:00');
     const rec = { run: 2, at, next: at, state: 'waiting', sha: SHA_A };
-    assert.strictEqual(step(MONDAY, null, { nowMs: jst('2026-12-21T08:59') }).action, 'idle');
+    // 予定を待たずに、作ったらすぐ聞く
+    assert.strictEqual(step(MONDAY, null, { nowMs: jst('2026-12-21T08:59') }).action, 'ask');
     assert.deepStrictEqual(step(MONDAY, null), { action: 'ask', run: 1, next: jst('2026-12-21T09:00'), changed: false });
     assert.strictEqual(step(MONDAY, rec, { hitl: true }).action, 'waiting');
     assert.strictEqual(step(MONDAY, rec, { hitl: undefined }).action, 'waiting');
@@ -265,8 +259,7 @@ test('taskStepPlan: 目印と 🙋 から次にすることを決める', () => 
     assert.strictEqual(step(MONDAY, { ...rec, state: 'running' }).action, 'interrupted');
 });
 
-test('taskStepPlan: 組みこみは、予定を待たずに最初に 1 回だけ聞き、そのあとは予定どおり動かす（#4646）', () => {
-    const body = `${MONDAY}\nautopilot-task-builtin: recheck`;
+for (const [name, body] of [['worker に渡すタスク', MONDAY], ['組みこみ', `${MONDAY}\nautopilot-task-builtin: recheck`]]) test(`taskStepPlan: ${name}は、予定を待たずに最初に 1 回だけ聞き、そのあとは予定どおり動かす（#4646・#5042）`, () => {
     const early = { nowMs: jst('2026-12-20T01:00') };
     const first = jst('2026-12-21T09:00');
     assert.deepStrictEqual(step(body, null, early), { action: 'ask', run: 1, next: first, changed: false });
@@ -297,8 +290,7 @@ test('nextRunAfterResult: 失敗した組みこみは 1 時間後にやり直す
     assert.strictEqual(T.nextRunAfterResult(taskOf('autopilot-task-at: 2027-01-01 09:00', 'autopilot-task-builtin: seo-monthly'), at, 'failed'), null);
 });
 
-test('taskStepPlan: 組みこみは、本文が変わったらすぐ聞き直し、🙋 が付いているあいだは止まる（#4646）', () => {
-    const body = `${MONDAY}\nautopilot-task-builtin: recheck`;
+for (const [name, body] of [['worker に渡すタスク', MONDAY], ['組みこみ', `${MONDAY}\nautopilot-task-builtin: recheck`]]) test(`taskStepPlan: ${name}は、本文が変わったらすぐ聞き直し、🙋 が付いているあいだは止まる（#4646・#5042）`, () => {
     const rec = { run: 3, at: jst('2026-12-21T09:01'), next: jst('2026-12-28T09:00'), state: 'done', sha: SHA_A };
     assert.deepStrictEqual(step(body, { ...rec, sha: SHA_B }, { nowMs: jst('2026-12-22T00:00') }),
         { action: 'ask', run: 4, next: jst('2026-12-28T09:00'), changed: true });
@@ -336,8 +328,9 @@ test('taskStepPlan: 人間の答えを待つ回は、次の予定が来ても重
     // 本文を直して答えたら、聞き直してから続ける
     const nowMs = jst('2026-12-22T10:00');
     assert.deepStrictEqual(step(MONDAY, { ...asked, sha: SHA_B }, { nowMs }), { action: 'ask', run: 2, next: nowMs, changed: true });
-    // 一度きりの日時を先に延ばしたら、その日まで待つ
-    assert.strictEqual(step('autopilot-task-at: 2027-01-10 09:00', { ...asked, next: null, sha: SHA_B }).action, 'idle');
+    // 一度きりの日時を先に延ばしても、本文が変わったのですぐ聞く（動かすのはその日）
+    const later = step('autopilot-task-at: 2027-01-10 09:00', { ...asked, next: null, sha: SHA_B });
+    assert.deepStrictEqual([later.action, later.next], ['ask', jst('2027-01-10T09:00')]);
 });
 
 test('taskOutcome: 結果の signal を目印の状態にする', () => {
@@ -416,7 +409,7 @@ test('聞くコメント: 本文の偽の目印は、どの読み手にも目印
     const comments = [{ body: ask, user: BOT }];
     assert.deepStrictEqual(T.latestTaskRecord(comments), WAITING);
     assert.strictEqual(T.latestTaskResult(comments), null);
-    assert.strictEqual(T.latestHostHandoff(comments, 5, 1), null);
+    assert.strictEqual(T.latestHostHandoff(comments, 1), null);
     assert.ok(!ask.includes('&lt;'));
 });
 
@@ -463,34 +456,12 @@ test('taskIssueFromInput: 足りない・読めない入力は、人間に見せ
     assert.match(errs(null), /題/);
 });
 
-test('taskApprovePlan: 見せた回・見せた本文のゴーサインを待っているときだけ 🙋 を外す', () => {
-    const rec = { run: 3, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
-    const ok = { state: 'OPEN', hitl: true, sha: SHA_A };
-    const want = { run: 3, sha: SHA_A };
-    assert.strictEqual(T.taskApprovePlan(rec, ok, want).action, 'release');
-    assert.strictEqual(T.taskApprovePlan(rec, { ...ok, hitl: false }, want).action, 'already');
-    for (const [r, now, w] of [
-        [rec, { ...ok, sha: SHA_B }, want], // 聞いたあとに本文が変わった
-        [{ ...rec, sha: SHA_B }, { ...ok, sha: SHA_B }, want], // 画面が古い本文を見せている
-        [{ ...rec, run: 4 }, ok, want], // 画面が前の回を見せている
-        [{ ...rec, state: 'asked' }, ok, want], // 質問の答え待ちの 🙋 を外さない
-        [{ ...rec, state: 'running' }, { ...ok, hitl: false }, want],
-        [null, ok, want],
-        [rec, { ...ok, state: 'CLOSED' }, want],
-        [rec, ok, {}],
-    ]) {
-        const p = T.taskApprovePlan(r, now, w);
-        assert.strictEqual(p.action, 'refuse');
-        assert.ok(p.message);
-    }
-});
-
 test('taskIssueRow: ゴーサイン待ちのときだけ、これから行うことと本文の sha256 を出す', () => {
     const task = taskOf(MONDAY);
     const record = { run: 1, at: jst('2026-12-28T09:00'), next: jst('2026-12-28T09:00'), state: 'waiting', sha: SHA_A };
     const f = { issue: 5, title: 't', status: 'Backlog', task, record, sha: SHA_A, what: T.taskWhatText(`${MONDAY}\n\n数を読む`), step: 'waiting' };
     const row = T.taskIssueRow(f, { running: false });
-    assert.deepStrictEqual(row.ask, { run: 1, sha: SHA_A, text: '数を読む', cut: false });
+    assert.deepStrictEqual(row.ask, { run: 1, text: '数を読む', cut: false });
     assert.strictEqual(T.taskIssueRow({ ...f, step: 'idle' }, { running: false }).ask, null);
     assert.strictEqual(T.taskIssueRow({ ...f, held: 'untrusted' }, { running: false }).ask, null);
     assert.deepStrictEqual(T.taskWhatText('あ'.repeat(2001)), { text: 'あ'.repeat(2000), cut: true });
@@ -527,16 +498,16 @@ test('latestHostHandoff: Bot の目印だけを信じ、同じ回の最後の頼
     const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
     const rec = { run: 2, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
     const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
-    const body = T.renderTaskResultComment(rec, { type: 'once', summary: 's', host });
-    assert.equal(T.latestHostHandoff([{ body, user: bot }], 5, 2).dir, dir);
-    assert.equal(T.latestHostHandoff([{ body, user: { login: 'alice', type: 'User' } }], 5, 2), null);
-    assert.equal(T.latestHostHandoff([{ body, user: bot }], 5, 3), null);
+    const body = T.renderTaskResultComment(rec, { type: 'once', summary: 's', issue: 5, assist: host });
+    assert.equal(T.latestHostHandoff([{ body, user: bot }], 2).dir, dir);
+    assert.equal(T.latestHostHandoff([{ body, user: { login: 'alice', type: 'User' } }], 2), null);
+    assert.equal(T.latestHostHandoff([{ body, user: bot }], 3), null);
     // そのあとに別の質問が返っていれば、頼みはもう済んでいる
     const question = T.renderTaskResultComment(rec, { type: 'once', summary: 's' });
-    assert.equal(T.latestHostHandoff([{ body, user: bot }, { body: question, user: bot }], 5, 2), null);
+    assert.equal(T.latestHostHandoff([{ body, user: bot }, { body: question, user: bot }], 2), null);
     // 要約に目印の形の文があっても、頼みとみなさない
     const fake = T.renderTaskResultComment(rec, { type: 'once', summary: `x\n<!-- autopilot-task-host dir=${dir} -->` });
-    assert.equal(T.latestHostHandoff([{ body: fake, user: bot }], 5, 2), null);
+    assert.equal(T.latestHostHandoff([{ body: fake, user: bot }], 2), null);
 });
 
 test('settledHostDir: 頼みのあとに別の結果が書いてあるときだけ、その回の置き場を返す（#4645）', () => {
@@ -544,7 +515,7 @@ test('settledHostDir: 頼みのあとに別の結果が書いてあるときだ�
     const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
     const rec = { run: 2, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
     const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
-    const ask = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', host }), user: bot };
+    const ask = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', issue: 5, assist: host }), user: bot };
     const question = { body: T.renderTaskResultComment(rec, { type: 'once', summary: 's' }), user: bot };
     assert.equal(T.settledHostDir([ask, question], 2), dir);
     assert.equal(T.settledHostDir([ask], 2), null);
@@ -559,9 +530,9 @@ test('latestHostHandoff: 説明のあとの答えは人のコメントだけ。�
     const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
     const rec = { run: 1, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
     const host = { kind: 'host', instructions: `${dir}/INSTRUCTIONS.md`, sha256: 'b'.repeat(64) };
-    const base = [{ body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', host }), user: bot },
+    const base = [{ body: T.renderTaskResultComment(rec, { type: 'once', summary: 's', issue: 5, assist: host }), user: bot },
         { body: T.renderHostMissingComment(dir), user: bot }];
-    const replied = (user) => T.latestHostHandoff([...base, { body: 'x', user }], 5, 1).replied;
+    const replied = (user) => T.latestHostHandoff([...base, { body: 'x', user }], 1).replied;
     assert.equal(replied({ login: 'alice', type: 'User' }), true);
     for (const u of [null, undefined, { login: 'github-actions[bot]', type: 'Bot' }, { login: 'other[bot]', type: 'Bot' }]) {
         assert.equal(replied(u), false);

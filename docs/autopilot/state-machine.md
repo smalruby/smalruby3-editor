@@ -236,7 +236,7 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | 22b | In Progress / **Awaiting Continuation** / 任意（🧭 トラッカー） | リリース確認の区切り（#4353・#4446）: release-check の worker が soft-limit で止まった | 🙋 なし（daemon は区切りの結果で 🙋 を付けない・`resolveRunOutcome`）→ **A: release-check を続きから**（トラッカーの段は release-check だけなので、続きのファイルの phase によらない。読めないときも、分解の前の古い phase のときも release-check で、implement には倒さない・#4446）/ 🙋 あり → H: 外す（モニターの「続きを始めてもらう」も受ける・`planDelegate`）→ A: release-check。続けて区切った回数が上限を超えると、Blocked にせず（トラッカーの Blocked は 🙋 を外しても再開しない）**D: 🙋 を付けて止める**（Awaiting Continuation のまま。`checkpointEscalationAction`・#4451）→ この行の 🙋 ありへ | #16b / #16c / #16（release-check の結果どおり）/ #22b（🙋 あり） |
 | 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict（worktree が汚れて追従できなければ Blocked + 🙋・#14・#3841）、CI 失敗・Request changes は #24 へ | Close / #24 / #14 |
 | 24 | In Progress / **Addressing Comments** / なし | EPIC の流れの Must の直し（review が Must を残した・CI 失敗） | **A: address-review**（自動の直し）。worker 不在なら #11 の stalled 復帰も同じ | In Progress + Self-Reviewing（#9 → review）/ 3 回直しても Must が残れば Blocked + 🙋（#14・EPIC の決定待ちに載る） |
-| 25 | **Kind=Task**（全状態・🧭 の有無も問わない） | タスクの Issue（一度きり・定期の仕事。PR を作らない） | H: Issue close → **D: closed-reconcile**（#18）/ H: Status・Kind を変える（Kind を Issue / EPIC に直せば、その Status の行に戻る。Icebox に置けば止まる）/ 担当の Issue で予定が来た → **D: タスクの実行**（`selectTaskIssueItems` → `taskStepPlan`・#4644。下の「タスクの実行」）。A（フェーズ）と、ほかの D は無い | Close（一度きりが済んだ）/ Status はそのまま（定期・返事を待つ）/ Blocked + 🙋（信用しない書き手）/ 人間の決定 |
+| 25 | **Kind=Task**（全状態・🧭 の有無も問わない） | タスクの Issue（一度きり・定期の仕事。PR を作らない） | H: Issue close → **D: closed-reconcile**（#18）/ H: Status・Kind を変える（Kind を Issue / EPIC に直せば、その Status の行に戻る。Icebox に置けば止まる）/ 担当の Issue（人間の名義のものだけ） → **D: 聞く・実行する**（`selectTaskIssueItems` → `taskStepPlan`・#4644。下の「タスクの実行」）。A（フェーズ）と、ほかの D は無い | Close（一度きりが済んだ）/ Status はそのまま（定期・返事を待つ）/ Blocked + 🙋（人間の名義でない）/ 人間の決定 |
 
 ### Kind=Task（#25）
 
@@ -246,11 +246,11 @@ worker を起こす・Project のフィールドを書く経路も外す（判�
 - stalled 復帰（#11）・stuck 検知（→ Blocked）・merge-progression（#17）・自動マージ（#23）・リリース確認（#16〜#16c）・
   確かめ直し（#20）・モニターの「AI に任せる」（409 `task`）・`POST /inject`（409）。
 - 表のほかの行は、Kind=Task でない item のもの。Kind が空の item は、これまでどおり Kind=Issue と同じに動く。
-- daemon は、予定・ゴーサイン・結果のどれでも Project のフィールドを変えない（正は本文・Bot の目印・🙋）。書くのは、信用しない書き手の
+- daemon は、予定・ゴーサイン・結果のどれでも Project のフィールドを変えない（正は本文・Bot の目印・🙋）。書くのは、人間の名義でない
   Issue を Blocked にするとき、Issue が閉じたあとに Status を Close にそろえるとき（#18）、人間がモニターで
-  答え・コンフリクトの解消・優先度の ▲▼ を押したときだけ。
+  コンフリクトの解消・優先度の ▲▼ を押したときだけ。モニターの答え・🙋 を外す操作は断る（Bot の名義で外れるため）。
 - 人間が手で流す CLI（`autopilot <phase> <issue>`）は Kind を見ないので、Kind=Task の Issue には使わない。
-- 🙋 付きの Kind=Task は、モニターで「人間の作業」に出る（`humanWaitReason` の `hand`）。ゴーサインは「🗓 タスク」の「実行してよい」か、
+- 🙋 付きの Kind=Task は、モニターで「人間の作業」に出る（`humanWaitReason` の `hand`）。ゴーサインは、書きこみの権限がある人間が
   GitHub で 🙋 を外すこと。先の Issue やリリースを待つもの（⏳・`🚀 after-release`）は、ほかと同じく依存待ち。
 
 #### タスクの実行（#4644）
@@ -260,28 +260,23 @@ daemon の tick が、担当の Kind=Task（終端と Icebox を除く。ほか�
 
 | 最後の目印 | 🙋 | すること | 次の目印 |
 |---|---|---|---|
-| 無い・`done`・`failed` | 任意 | 予定が来たら、🙋 を付けて聞く。来ていなければ何もしない | `waiting` |
-| `waiting`（本文が同じ） | あり | 人間を待つ（次の予定が来ても重ねない） | — |
-| `waiting`（本文が同じ） | なし | 目印を書きかえてから worker を起こす | `running` |
-| `waiting`（本文が変わった） | 任意 | 実行せずに、もう一度聞く | `waiting` |
+| 無い・本文が変わった | 任意 | **予定を待たずにすぐ** 🙋 を付けて聞く（実行はしない） | `waiting` |
+| `waiting`（本文が同じ） | あり | 人間を待つ | — |
+| `done`・`failed`（本文が同じ） | あり | 人間が止めている・失敗で止まっている（`paused`）。動かさない | — |
+| `waiting`・`done`・`failed`（本文が同じ） | なし | 予定が来たら、目印を書きかえてから worker を起こす。来ていなければ何もしない | `running` |
 | `running`（この daemon の worker が動いている） | — | 終わったら結果を書く | `done` / `asked` / `failed` |
 | `running`（worker がいない = 途中で落ちた） | 任意 | **もう一度は動かさない**。失敗として書く | `failed` |
 | `asked` | あり | 人間の答えを待つ（次の予定が来ても重ねない） | — |
 | `asked` | なし | 同じ回の続きを行う（本文が変わっていれば、先に聞き直す） | `running` / `waiting` |
 | `asked`（ホストへの頼み・#4645） | なし。`RESULT.md` も、代わりの答えも無い | worker を起こさずに 🙋 を付け直して待つ（`hostHandoffStep` の `missing`） | — |
 
-- 一度きりは `done` で Issue を閉じ、`failed` は 🙋 で残す。定期はどちらでも開いたまま、次の予定を待つ。
+- **始める直前に、最後に 🙋 を外した人を毎回見る**（`hitlReleasePlan`）。書きこみの権限がある人間でなければ始めず、🙋 を付け直して聞き直す
+  （`asked` のときは説明だけを書いて `asked` のまま）。確かめられなければ見送る。
+- 一度きりは `done` で Issue を閉じる。定期は開いたまま次の予定を待つ。`failed` は、どちらも 🙋 で止める。
 - 書く順は「🙋 → `waiting`」「`running` → worker の起動」。途中で落ちても、人間を待たずに動く・二重に動くことが無い。
 - `⏳`（`autopilot-after`）・`🚀 after-release` のあいだは聞かない。予定の形が誤っていれば、誤りを 1 度だけ書いて 🙋。
 
-**組みこみのタスク**（`autopilot-task-builtin:`・#4646）は、毎回は聞かず、決まったコードを daemon の中で動かす（`taskStepPlan` の `builtinStepPlan`）:
-
-| 最後の目印 | 🙋 | すること | 次の目印 |
-|---|---|---|---|
-| 無い・本文が変わった | 任意 | **予定を待たずにすぐ** 🙋 を付けて聞く | `waiting` |
-| `waiting`（本文が同じ） | あり | 人間を待つ | — |
-| `done`・`failed`（本文が同じ） | あり | 人間が止めている（`paused`）。動かさない | — |
-| `waiting`・`done`・`failed`（本文が同じ） | なし | 予定が来たら動かし、結果のコメントを書きかえる。来ていなければ何もしない | `done` / `failed` |
+**組みこみのタスク**（`autopilot-task-builtin:`・#4646）も同じ表で動き、worker の代わりに決まったコードを daemon の中で動かして、結果のコメント 1 つを書きかえる。違いは次の 2 つ:
 
 - `failed` の次の予定は 1 時間後（cron の次の予定のほうが早ければそちら・`nextRunAfterResult`）。🙋 は付けない。
 - `running` の目印は書かない。どれも何度動かしても同じ結果になるので、途中で落ちたら同じ回を動かしなおす。

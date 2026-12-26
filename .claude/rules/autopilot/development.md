@@ -59,9 +59,9 @@ paths:
 | `src/weekly-x-post.js` | 「今週のスモウルビー」の X の文案の人間待ちの Issue の判断の**純粋関数**（JST の週・材料の PR の分け方・文案・本文・`weeklyXPostPlan`・#4420）。実行は `learn-tasks.js` の `runWeeklyXPost` | phases.js と同じ（I/O・時計・乱数なし）。文案は worker が書き、決まり（X の長さ・UTM・Scratch と出版社の名前を使わない・エディタを変えた週に「変えていない」と書かない）は `normalizeWeeklyXPostResult` で検査してテストで守る |
 | `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |
 | `src/task-issues.js` | タスクの Issue（Kind=Task）の本文の予定（`autopilot-task-at:` など）と、Bot の目印（`<!-- autopilot-task … -->`）の判断の**純粋関数**（形の誤りの文・次の予定と回数・本文の sha256 とゴーサイン・次にすることの `taskStepPlan`・コメントの文・#4643・#4644）。cron の読み方は `tasks.js` を使う | phases.js と同じ（I/O・時計・乱数なし。sha256 の計算はしてよい）。次の予定・回数を daemon の状態ファイルに持たない（Bot の目印が正）。🙋 を付ける前に `waiting` の目印を書かない（`taskGoState` は 🙋 が無いことをゴーサインと読む） |
-| `src/task-issues-io.js` | タスクの Issue を動かす I/O（読む・🙋 で聞く・worker を起こす / 組みこみを動かす・結果を書く・#4644）。daemon の tick から `applyTaskIssues`、HTTP から `handleTaskIssuesHttp`（`POST /tasks`・`POST /tasks/go`・#4647）だけを呼ぶ | 判断を書かない（task-issues.js へ）。書く順（🙋 → `waiting` の目印、`running` の目印 → worker）と読む順（コメント → 🙋 と本文 → 書き手）を変えない。メモリの控えを正にしない |
+| `src/task-issues-io.js` | タスクの Issue を動かす I/O（読む・🙋 で聞く・worker を起こす / 組みこみを動かす・結果を書く・#4644）。daemon の tick から `applyTaskIssues`、HTTP から `handleTaskIssuesHttp`（`POST /tasks/draft`・#4647）だけを呼ぶ | 判断を書かない（task-issues.js へ）。書く順（🙋 → `waiting` の目印、`running` の目印 → worker）と読む順（コメント → 🙋 と本文 → 書き手）を変えない。始める直前に、最後に 🙋 を外した人を `hitlReleasePlan` で確かめる（書きこみの権限がある人間だけ・#5042）。Bot の名義でタスクを作る・ゴーサインを出す口を足さない。メモリの控えを正にしない |
 | `src/monitor-task-issues.js` | モニターの「🗓 タスク」の一覧の判断と HTML・作るフォームの値の直し方の**純粋関数**（#4647）。`TASK_ISSUE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける）。題・本文・結果を `taskEsc` を通さずに HTML に入れない |
-| `src/builtin-tasks.js` / `src/builtin-tasks-io.js` | 組みこみのタスクの一覧・Issue の本文（手で行う手順つき）・古い定義から移す計画の**純粋関数** / Issue を作る I/O（`bin/autopilot-tasks-to-issues`・#4646） | 組みこみを足すときは `tasks.js` の `BUILTIN_TASKS`・`BUILTIN_CATALOG`・`runBuiltinTask` を対で足す。前に何をしたかを手元のファイルに持たない（Bot の目印から見つけ直す）。何度動かしても同じ結果になるように作る（途中で落ちたら動かしなおすため） |
+| `src/builtin-tasks.js` / `src/builtin-tasks-io.js` | 組みこみのタスクの一覧・Issue の本文（手で行う手順つき）・下書きの計画の**純粋関数** / 下書きを出す I/O（GitHub に書かない。`bin/autopilot-tasks-to-issues`・#4646） | 組みこみを足すときは `tasks.js` の `BUILTIN_TASKS`・`BUILTIN_CATALOG`・`runBuiltinTask` を対で足す。前に何をしたかを手元のファイルに持たない（Bot の目印から見つけ直す）。何度動かしても同じ結果になるように作る（途中で落ちたら動かしなおすため） |
 | `src/credentials-io.js` | 期限の事実を集める I/O（応答の頭・`rotated-at`・鍵のファイルの更新日時）と `bin/credential-expiry` の本体 | 判断を書かない（credentials.js へ）。`.pem` の中身・トークンの値を読まない・出さない。PAT の頭は `gh` の `exactToken` で読む（Bot へ切りかえない） |
 | `src/learn-tasks.js` | 学びの I/O・組みこみのタスクの実行（`runBuiltinTask`）・Issue のフェーズではない worker（`runDetachedWorker`）・`/learnings*` `/tasks*`。daemon の startHttp と `task-issues-io.js` からだけ呼ぶ | 判断を書かない（learnings.js・credentials.js などへ）。タスクの記録をファイルに書かない。GitHub は project.js 経由 |
 
@@ -89,6 +89,8 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   から解決する（autopilot 自身はインストールしない）。
 - CommonJS（`'use strict'` + `require` / `module.exports`）。ESM にしない。
 - `module.exports` はファイル末尾に集約する（既存全ファイルの形）。
+- **長い待ち（worker・`runPhase`）をまたいで同じ Bot のトークンを使わない**。寿命は 1 時間で、`bin/bot-token` は残り 5 分まで
+  同じものを返すので、待つあいだに切れて 401 になる。書きこみの直前に `project.botToken()` を取り直す（#5071）。
 - JSDoc は日本語で「なぜ」を書く（既存スタイル）。定数にも由来 Issue 番号を残す。
 
 ## テスト規約
