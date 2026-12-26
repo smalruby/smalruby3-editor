@@ -2275,8 +2275,9 @@ partner: {
   「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・
   `containers/lesson-goal-watcher.jsx`）。
 
-教科書会社の教材（`MATERIAL_KINDS.TEXTBOOK`・🌐）はいまは載せていない。教科書の QR コードの先は、その教科書を使う生徒だけのものなので、
-リンクしない（`.claude/rules/education-content.md`）。
+教科書会社のページ（`MATERIAL_KINDS.TEXTBOOK`・🌐）は、スモウルビーに特化したコンテンツの、開隆堂「やってみよう！プログラミング」だけを載せている。
+教科書の該当箇所の教材（QR コードの先・教科書のリンクページ）は、その教科書を使う生徒だけのものなので、リンクしない
+（リンク先ごとの決まりは `.claude/rules/education-content.md`）。
 
 いまのコースの教材:
 
@@ -2284,6 +2285,7 @@ partner: {
 |---|---|---|
 | きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | https://bookplus.nikkei.com/atcl/catalog/20/P60510/（出版社の紹介ページ。どの章も同じ） |
 | きょうからプログラマー（Ruby） | 📖 同じ第 1 章（ブロックのコースと同じ教材） | 同上 |
+| チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/chat/（標準課題の単元の URL） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/sensor-control/ |
 | スモウルビー甲子園にちょうせん | 📄 ワークシート「スモウルビー甲子園にちょうせん」（高校 2 時間の特別授業。命令の一覧・座標の方眼・作戦シート・練習マップ集） | https://smalruby.app/assignments/koshien/ |
