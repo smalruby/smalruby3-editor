@@ -323,6 +323,40 @@ test('a violation listener that throws does not stop the block', (t) => {
     t.end();
 });
 
+test('setMute: a violation is not reported while its owner mutes it', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push([e.checkId, e.values.name]));
+    const lists = { a: { name: 'A', value: ['x'] }, b: { name: 'B', value: ['x'] } };
+    const util = { target: { id: 'sprite', lookupOrCreateList: (id) => lists[id] }, thread: null };
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const readBoth = () => {
+        events.length = 0;
+        for (const id of ['a', 'b']) {
+            const result = runtime._primitives.data_itemoflist({ LIST: { id, name: id }, INDEX: 2 }, util);
+            t.equal(result, '', 'the block keeps its result');
+        }
+        return events.slice();
+    };
+    const both = [
+        ['C1', 'A'],
+        ['C1', 'B'],
+    ];
+
+    t.same(readBoth(), both);
+    checks.setMute('game', (checkId, items) => checkId === 'C1' && items === lists.a.value);
+    t.same(readBoth(), [['C1', 'B']], 'only the list of the owner is muted');
+    checks.setMute('game', () => {
+        throw new Error('mute');
+    });
+    t.same(readBoth(), both, 'a mute that throws mutes nothing');
+    checks.setMute('game', null);
+    t.same(readBoth(), both, 'the mute is taken away');
+    checks.disable();
+    t.end();
+});
+
 const makeProject = () => ({
     targets: [
         {

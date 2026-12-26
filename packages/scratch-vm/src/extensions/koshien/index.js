@@ -2,6 +2,7 @@ const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
 const TargetType = require('../../extension-support/target-type');
 const Variable = require('../../engine/variable');
+const RuntimeChecks = require('../../smalruby/runtime-checks');
 const log = require('../../util/log');
 const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT, MAX_TURN } = require('./mock-game');
@@ -251,6 +252,14 @@ class KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true after the player reached the goal or ran out
+     *   of turns, until a new game starts.
+     */
+    isGameOver() {
+        return false;
+    }
+
+    /**
      * @returns {boolean} - true when a game was played and the AI does not run
      *   any more (stopped, stopped by an error, or the game is over), so
      *   "connect game" starts a new one.
@@ -329,12 +338,20 @@ class MockClient extends KoshienClient {
     }
 
     /**
+     * @returns {boolean} - true after the player reached the goal or ran out
+     *   of turns, until a new game starts.
+     */
+    isGameOver() {
+        return Boolean(this._session) && (this._finished || this._session.over);
+    }
+
+    /**
      * @returns {boolean} - true when a game was played and the AI does not run
      *   any more: "connect game" then starts a new game, as the green flag does
      *   (#4475).
      */
     canRestart() {
-        return Boolean(this._session) && (this._halted || this._stopped || this._finished || this._session.over);
+        return Boolean(this._session) && (this._halted || this._stopped || this.isGameOver());
     }
 
     /**
@@ -1112,7 +1129,28 @@ class KoshienBlocks {
             this.runtime.on('RUNTIME_DISPOSED', this._resetMockWorld);
         }
 
+        // The contents the commands wrote into the lists (the arrays, not the list
+        // variables: a list the student emptied or replaced is the student's).
+        this._writtenItems = new WeakSet();
+
         this._installRubyTypeChecks();
+        this._muteWarningsAfterGame();
+    }
+
+    /**
+     * After the game is over, a "forever" AI keeps reading the lists the commands
+     * wrote, and the shortest route has only the cell it is on: an index out of
+     * range (C1) is then not a mistake, so the Japanese mode does not warn (#5162).
+     */
+    _muteWarningsAfterGame() {
+        if (!this.runtime) {
+            return;
+        }
+        RuntimeChecks.of(this.runtime).setMute(
+            EXTENSION_ID,
+            (checkId, items) =>
+                checkId === 'C1' && Boolean(items) && this._client.isGameOver() && this._writtenItems.has(items),
+        );
     }
 
     /**
@@ -1620,6 +1658,7 @@ class KoshienBlocks {
             return;
         }
         list.value = values.slice();
+        this._writtenItems.add(list.value);
         list._monitorUpToDate = false;
     }
 
