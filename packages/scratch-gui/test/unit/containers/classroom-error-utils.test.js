@@ -491,7 +491,7 @@ describe('submit failures on the phone screen (#4630)', () => {
     });
 });
 
-describe('the sentences of the submit confirmation say 伝えて (#4630)', () => {
+describe('the sentences for students say 伝えて (#4630, #5246)', () => {
     // eslint-disable-next-line global-require
     const ja = require('../../../src/locales/ja.js').default;
     // eslint-disable-next-line global-require
