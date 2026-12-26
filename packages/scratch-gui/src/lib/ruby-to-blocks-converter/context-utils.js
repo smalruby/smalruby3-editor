@@ -26,6 +26,10 @@ const ContextUtils = {
             returnValueSources: Object.create(null),
             // the numbers of `@_retN` the code already uses (issue #1725), found when first needed
             returnValueTempsInSource: null,
+            // The StatementsNode of `(...)` / `begin ... end` in an expression, whose return values the
+            // statement outside saves (issue #5228), and the statement being visited: {node, isOperand}
+            operandStatements: null,
+            currentStatement: null,
             // ids of the range blocks with an end that is not a number or a value (issue #1906):
             // `rand` does not take them, and they are left as the error of a wrong instruction
             rangesWithWrongEnd: new Set(),
