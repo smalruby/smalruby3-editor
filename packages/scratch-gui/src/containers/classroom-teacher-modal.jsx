@@ -18,6 +18,7 @@ import {
     unsavedMemberCommentDrafts,
 } from '../lib/classroom-teacher-work.js';
 import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
+import { lacksVerifiedMicrosoftEmail } from '../lib/microsoft-verified-email.js';
 import { getUrlParams } from '../lib/url-params.js';
 import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts.js';
 import {
@@ -492,6 +493,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onMicrosoftLogin: teacher.handleMicrosoftLogin,
         isMicrosoftAuthAvailable: teacher.isMicrosoftAuthAvailable,
         authProvider: teacher.authProvider,
+        lacksEmail: lacksVerifiedMicrosoftEmail(teacher.authProvider, teacher.idToken),
         onTeacherLogout: handleTeacherLogoutWithReduxClear,
         onSelectClassroom: teacher.handleSelectClassroom,
         onBackToDashboard: teacher.handleBackToDashboard,

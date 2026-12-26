@@ -59,11 +59,30 @@ describe('isMobileGuiNow (#4630)', () => {
     });
 });
 
-describe('useIsMobileGui (#4630)', () => {
+describe('useIsMobileGui (#4387, #4630)', () => {
     const originalMatchMedia = window.matchMedia;
     afterEach(() => {
         window.localStorage.clear();
         window.matchMedia = originalMatchMedia;
+    });
+
+    test('follows the viewport in auto mode', () => {
+        mockMatchMedia(true);
+        expect(renderHook(() => useIsMobileGui()).result.current).toBe(true);
+        mockMatchMedia(false);
+        expect(renderHook(() => useIsMobileGui()).result.current).toBe(false);
+    });
+
+    test('the PC mode is never the small screen', () => {
+        persistDisplayMode('desktop');
+        mockMatchMedia(true);
+        expect(renderHook(() => useIsMobileGui()).result.current).toBe(false);
+    });
+
+    test('the smartphone mode is always the small screen', () => {
+        persistDisplayMode('mobile');
+        mockMatchMedia(false);
+        expect(renderHook(() => useIsMobileGui()).result.current).toBe(true);
     });
 
     test('follows the display mode like ResponsiveGui', () => {

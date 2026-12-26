@@ -564,6 +564,26 @@ describe('TeacherClassList', () => {
     });
 });
 
+describe('TeacherClassList — co-teachers who sign in with Microsoft', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    test('the class settings tell that a Microsoft teacher needs an email address', () => {
+        renderList();
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        const hint = byTestId('classroom-class-settings-co-teacher-hint');
+        expect(hint).toHaveTextContent('Microsoft');
+        expect(byTestId('classroom-class-settings-co-teacher-input')).toHaveAttribute('aria-describedby', hint.id);
+    });
+
+    test('tells a teacher without a usable email, and nobody else', () => {
+        const { unmount } = renderList({ lacksEmail: true });
+        expect(byTestId('classroom-class-list-no-email')).toBeInTheDocument();
+        unmount();
+        renderList();
+        expect(byTestId('classroom-class-list-no-email')).not.toBeInTheDocument();
+    });
+});
+
 describe('TeacherClassList — archived classes section (issue #1051)', () => {
     const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 

@@ -6,7 +6,8 @@ import useIsNarrowScreen, { NARROW_SCREEN_QUERY } from './use-is-narrow-screen.j
 /**
  * Whether the phone screen (MobileGui) is shown: the display mode chosen by the user wins
  * (`desktop` → PC screen, `mobile` → phone screen), and `auto` follows the narrow-screen query (#865).
- * The one rule ResponsiveGui and the sentences that name a menu share, so they never disagree (#4630).
+ * The one rule ResponsiveGui and the sentences that name a menu (the classroom ones and the computer
+ * file alerts) share, so they never disagree (#4387, #4630).
  * @param {string} displayMode - DISPLAY_MODE_AUTO | DISPLAY_MODE_DESKTOP | DISPLAY_MODE_MOBILE
  * @param {boolean} isNarrow - whether the viewport matches NARROW_SCREEN_QUERY
  * @returns {boolean} true when the phone screen is shown
