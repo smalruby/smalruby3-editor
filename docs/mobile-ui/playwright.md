@@ -195,7 +195,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 
 `ruby-toolbar-prev-sprite` / `ruby-toolbar-next-sprite` / `ruby-toolbar-sprite-search` は、ツールバーが欄に入りきらないとき（768×1024 の iPad の縦持ちで、日本語の表示のときなど）は DOM から外れる（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。
 
-768×1024・834×1112・1024×768 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる。それでも入りきらなければ `ruby-toolbar-run-counts`、`ruby-toolbar-auto-correct` の順に外れ、同じ形の `ruby-toolbar-menu-run-counts`・`ruby-toolbar-menu-auto-correct` で切りかえる（画面ごとの表は `docs/dncl/README.md` の「日本語タブのツールバーとメニュー」）。
+日本語タブのツールバーが入りきらないときは、`ruby-toolbar-run-counts`、問題の約束（`ruby-tab-problem-settings`）、`ruby-toolbar-rules`、`ruby-toolbar-auto-correct` の順にツールバーから外れ、`⋯` メニューの `ruby-toolbar-menu-run-counts`・`ruby-toolbar-menu-problem-settings`・`ruby-toolbar-menu-rules`・`ruby-toolbar-menu-auto-correct` で操作する（スイッチの項目は `role="switch"`・`aria-checked`）。1280×800 でも `ruby-toolbar-run-counts` は `⋯` の中（画面ごとの表は `docs/dncl/README.md` の「日本語タブのツールバーとメニュー」）。
 
 ### 3.10 PaletteToggle (`palette-toggle.jsx`)
 
