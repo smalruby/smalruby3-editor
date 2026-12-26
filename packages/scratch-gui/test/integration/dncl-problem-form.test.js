@@ -44,9 +44,9 @@ const rulesSwitchOn = (d) =>
         `return document.querySelector('[data-testid="ruby-toolbar-rules"]').getAttribute('aria-checked')`,
     );
 
-// The width of the tests (1024px) has no room for the switch beside 「実行回数とトレース」: it is an item of
-// the ⋯ menu there (Issue #4345, ruby-toolbar-rules-fit.test.jsx). These tests press the switch of the toolbar,
-// so the window is made wide enough to have it.
+// On a narrow screen the switch is an item of the ⋯ menu (Issue #4345, ruby-toolbar-rules-fit.test.jsx), and the
+// width of the tests (1024px) is close to that. These tests press the switch of the toolbar, so the window is made
+// wide enough to have it.
 const widenForRulesSwitch = async (d) => {
     await d.manage().window().setRect({ width: 1400, height: 960 });
     await waitFor(d, () => existsByTestId(d, 'ruby-toolbar-rules'), 'The switch did not come back to the toolbar');

@@ -86,7 +86,7 @@ const RubyToolbar = (props) => {
     useLayoutEffect(() => {
         renderedLevelRef.current = fitLevel;
         // The focus goes to ⋯, where the part has gone (the switch of the run counts leaves when it is pressed
-        // on a 1024px screen, because 「1 行進める」 comes)
+        // on a 1366px screen, because 「1 行進める」 comes)
         const focused = focusBeforeMoveRef.current;
         focusBeforeMoveRef.current = null;
         if (focused && !focused.isConnected && moreMenuButtonRef.current) moreMenuButtonRef.current.focus();
@@ -705,8 +705,8 @@ const RubyToolbar = (props) => {
                                     {intl.formatMessage(messages.changeProblemSettings)}
                                 </div>
                             )}
-                            {/* The switches that are out of the toolbar, in the order they have in the toolbar: the items
-                                that were there before the switch of the run counts stay above it (Issue #5127) */}
+                            {/* The switches that are out of the toolbar. Not in the order they leave it: the items that
+                                were there before the switch of the run counts stay above it (Issue #5127) */}
                             {rulesOutOfToolbar &&
                                 renderMenuSwitch({
                                     testId: 'ruby-toolbar-menu-rules',
