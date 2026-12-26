@@ -567,6 +567,25 @@ describe('RubyToBlocksConverter: no orphan blocks', () => {
                 },
             );
 
+            // The error showed the whole `begin ... end`, and told to write `say(begin move(3) bar + 1 end)`.
+            test.each([
+                ['begin\n    move(3)\n    bar + 1\n  end', 2, 'bar + 1'],
+                ['begin\n    move(3)\n    @x\n  end', 2, '@x'],
+                ['begin\n    bar + 1\n  end', 1, 'bar + 1'],
+                ['(move(3); bar + 1)', 0, 'bar + 1'],
+                ['((bar + 1))', 0, 'bar + 1'],
+            ])('the error of %j shows the line of the value', async (lines, offset, value) => {
+                const inEventResult = await convertWithErrors(inEvent(lines));
+                expect(inEventResult.converter.errors).toHaveLength(1);
+                expect(inEventResult.converter.errors[0].row).toBe(12 + offset);
+                expect(inEventResult.converter.errors[0].text).toContain(`"${value}" is a value`);
+
+                const inMethod = await convertWithErrors(`${methods}\n\ndef foo\n  ${lines}\n  move(2)\nend`);
+                expect(inMethod.converter.errors).toHaveLength(1);
+                expect(inMethod.converter.errors[0].row).toBe(11 + offset);
+                expect(inMethod.converter.errors[0].text).toContain(`"${value}" is a value`);
+            });
+
             test.each([
                 ['bar'],
                 ['baz(1)'],

@@ -265,6 +265,7 @@ const CoreHandlers = {
      *   it became a string such as "self", or was dropped (#1553, #1558). This is also checked at the top level.
      * - a value made from the value of a call, e.g. `bar + 1` or `bar[1]` (`bar` is a method that returns
      *   a value), written as a line by itself; it comes as an array, and was dropped silently (#5103).
+     *   So does a value on the last line of `begin ... end` or `( ; )`; the error shows that line.
      * A method definition (`def`) does not come here: `visitStatementsNode` has already thrown an error
      * for it (#1554).
      * The value of the call itself (`bar`, `"a".reverse`), which comes as an array after its command,
@@ -311,7 +312,7 @@ const CoreHandlers = {
         }
         if (blocks.length !== 1) {
             if (this._isValueMadeFromCall(blocks[blocks.length - 1])) {
-                throw this._valueAsStatementError(node);
+                throw this._valueAsStatementError(this._lastStatementIn(node));
             }
             return;
         }
@@ -414,6 +415,22 @@ const CoreHandlers = {
             return node.body.body;
         }
         return [node.body];
+    },
+
+    /**
+     * The statement that gives the value of a node: the last one in `begin ... end` or in parentheses
+     * (`bar + 1` of `(move(1); bar + 1)`), or the node itself.
+     * @param {object} node - The node of a statement.
+     * @returns {object} The node of the last statement.
+     */
+    _lastStatementIn(node) {
+        let statements = [];
+        if (nodeTypeName(node) === 'ParenthesesNode') {
+            statements = this._parenthesesStatements(node);
+        } else if (nodeTypeName(node) === 'BeginNode' && node.statements) {
+            statements = node.statements.body;
+        }
+        return statements.length > 0 ? this._lastStatementIn(statements[statements.length - 1]) : node;
     },
 
     /**
