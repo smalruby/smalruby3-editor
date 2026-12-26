@@ -13,6 +13,11 @@ const REPO = path.resolve(__dirname, '../../../..');
 const ROOT = path.join(REPO, 'guide');
 const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+// ページの CSS から @media の中を除いたもの（どの幅でも効く決まり）
+const baseCss = (html) =>
+    html
+        .slice(html.indexOf('<style>'), html.indexOf('</style>'))
+        .replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
 const GITHUB_DOCS = 'https://github.com/smalruby/smalruby3-editor/blob/develop/docs/';
 
 const GUIDES = [
@@ -73,6 +78,18 @@ describe('guide pages (guide/src/build.mjs)', () => {
             const tables = [...html.matchAll(/<table[ >]/g)].length;
             expect(tables).toBeGreaterThan(0);
             expect([...html.matchAll(/<div class="scroll"><table[ >]/g)]).toHaveLength(tables);
+        });
+
+        test('keeps the first column of a table readable at every width, not only on a phone', () => {
+            // 折り返さないコードが幅を取ると、1 列目が 1〜2 文字ずつの縦書きになる。幅の決まりは @media の外に置く
+            const css = baseCss(html);
+            expect(css).toMatch(/td:first-child\{min-width:5\.5em\}/);
+            expect(css).not.toMatch(/td code\{[^}]*white-space:nowrap/);
+        });
+
+        test('centers the mark of a new tab on the text', () => {
+            // .ext は flex なので、vertical-align は効かない
+            expect(baseCss(html)).toMatch(/\.ext\{[^}]*display:inline-flex;align-items:center/);
         });
 
         test('links to the other guide by its public URL, and to the rest of docs/ on GitHub', () => {
