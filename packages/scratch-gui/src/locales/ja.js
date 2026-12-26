@@ -1158,6 +1158,7 @@ export default {
     'gui.classroom.lessonCourses.elementaryMiddle': '小 3〜4',
     'gui.classroom.lessonCourses.elementaryUpper': '小 5〜6',
     'gui.classroom.lessonCourses.juniorHigh': '中学',
+    'gui.classroom.lessonCourses.highSchool': '高校',
     'gui.classroom.lessonCourses.challenges': '{total} チャレンジ',
     'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（必須 {required}・発展 {advanced}）',
     'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit が要る',
@@ -2684,6 +2685,7 @@ export default {
         '後判定の繰り返し（先に 1 回動かしてから条件を確かめる繰り返し）は日本語では書けません。最初の 1 回をループの前に書いてから、「〜の間繰り返す」にしてください。ルビータブでは書けます。',
     'gui.rubyTab.dnclStageVariableError':
         'ステージの変数（{name}）は日本語タブでは書けません。ルビータブでは書けます。',
+    'gui.rubyTab.dnclTableColumnsError': '表の列の数は、変数や計算ではなく、1 から 1000 までの数で書いてください。',
     'gui.rubyTab.dnclUndefinedFunctionError':
         '「{name}」は定義されていない関数です。「関数 {name}(…):」で定義してください。',
     'gui.rubyTab.dnclStringPlusNumberError':
@@ -2962,6 +2964,12 @@ export default {
     'gui.smalrubyConsole.warning': '注意',
     'gui.smalrubyConsole.warningCount': '（{count} 回）',
     'gui.smalrubyConsole.goToLine': '{label} の行へ移る',
+    'gui.smalrubyConsole.chart.histogram': '{name} の度数分布（{count} 個・階級の幅 {width}）',
+    'gui.smalrubyConsole.chart.line': '{name} の折れ線グラフ（{count} 個）',
+    'gui.smalrubyConsole.chart.bar': '{name} の棒グラフ（{count} 個）',
+    'gui.smalrubyConsole.chart.skipped': '数でない値 {count} 個は数えていません。',
+    'gui.smalrubyConsole.chart.thinned': 'リストが長いので、{step} 個ごとに描いています。',
+    'gui.smalrubyConsole.chart.empty': '描ける数がありません。',
     'gui.dnclRuntimeWarning.indexOutOfRange':
         '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
@@ -2978,6 +2986,8 @@ export default {
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.dnclRuntimeWarning.tableOutOfRange':
+        '{expression}: 表の範囲の外です。{state, select, notTable {{name} はまだ表になっていません。} empty {{name} には行がありません。} other {{name} の行は {first} から {lastRow} まで、列は {first} から {lastColumn} までです。}}{operation, select, read {空の値として続けます。} other {何もせずに続けます。}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',

@@ -19,6 +19,7 @@
 // The comments are written with the comment mark of the settings (`//` or `#`).
 import { each, run } from './run.js';
 import { settingsOf, writeComment } from './settings.js';
+import { tableNamesOf } from './tables.js';
 
 /** The spaces of one level of indent. */
 const INDENT = '    ';
@@ -74,10 +75,11 @@ const precedenceOf = (e) => {
 /**
  * Write an expression.
  * @param {object} e - The JaAST expression.
+ * @param {function(string): boolean} isTable - Whether an array is a table (`A[i,j]`).
  * @yields {object} The writings of its parts (./run.js).
  * @returns {string} The Japanese.
  */
-const expression = function* (e) {
+const expression = function* (e, isTable) {
     switch (e.type) {
         case 'Number':
             return e.value;
@@ -89,16 +91,21 @@ const expression = function* (e) {
             return e.name;
         case 'RubyCode':
             return e.text;
-        case 'Index':
-            return `${yield operand(e.target, PRIMARY)}[${yield expression(e.index)}]`;
+        case 'Index': {
+            const row = e.target;
+            if (row.type === 'Index' && row.target.type === 'Name' && isTable(row.target.name)) {
+                return `${row.target.name}[${yield expression(row.index, isTable)},${yield expression(e.index, isTable)}]`;
+            }
+            return `${yield operand(e.target, PRIMARY, isTable)}[${yield expression(e.index, isTable)}]`;
+        }
         case 'ArrayLiteral':
-            return `[${(yield each(e.elements, expression)).join(', ')}]`;
+            return `[${(yield each(e.elements, (x) => expression(x, isTable))).join(', ')}]`;
         case 'Call':
-            return `${e.name}(${(yield each(e.args, expression)).join(', ')})`;
+            return `${e.name}(${(yield each(e.args, (x) => expression(x, isTable))).join(', ')})`;
         case 'Unary':
-            return yield unary(e);
+            return yield unary(e, isTable);
         case 'Binary':
-            return yield binary(e);
+            return yield binary(e, isTable);
         default:
             throw new Error(`ja-notation: cannot write ${e.type}`);
     }
@@ -108,27 +115,31 @@ const expression = function* (e) {
  * Write an operand, in parentheses when it binds less than its place needs.
  * @param {object} e - The JaAST expression.
  * @param {number} needed - The precedence the place needs.
+ * @param {function(string): boolean} isTable - Whether an array is a table (`A[i,j]`).
  * @yields {object} The writing of the expression (./run.js).
  * @returns {string} The Japanese.
  */
-const operand = function* (e, needed) {
-    const text = yield expression(e);
+const operand = function* (e, needed, isTable) {
+    const text = yield expression(e, isTable);
     return precedenceOf(e) < needed ? `(${text})` : text;
 };
 
 /**
  * A sign or `not`.
  * @param {object} e - The Unary.
+ * @param {function(string): boolean} isTable - Whether an array is a table (`A[i,j]`).
  * @yields {object} The writing of its operand (./run.js).
  * @returns {string} The Japanese.
  */
-const unary = function* (e) {
+const unary = function* (e, isTable) {
     // `parens`: the operand was written in parentheses (`!(a > 10)`), which are
     // kept so a student does not read `not a > 10` as `(not a) > 10`.
-    if (e.operator === 'not') return `not ${yield operand(e.operand, e.parens ? PRIMARY : PRECEDENCE.not)}`;
+    if (e.operator === 'not') return `not ${yield operand(e.operand, e.parens ? PRIMARY : PRECEDENCE.not, isTable)}`;
     // `- -5` and `-(-a)` are written with parentheses.
     const inner =
-        e.operand.type === 'Unary' ? `(${yield expression(e.operand)})` : yield operand(e.operand, PRECEDENCE.sign);
+        e.operand.type === 'Unary'
+            ? `(${yield expression(e.operand, isTable)})`
+            : yield operand(e.operand, PRECEDENCE.sign, isTable);
     return `${e.operator}${inner}`;
 };
 
@@ -143,10 +154,11 @@ const isNegated = (e) => e.type === 'Unary' && e.operator === '-' && e.operand.t
  * A binary operator: the left side may be of the same precedence (the
  * operators are read from the left), the right side binds tighter.
  * @param {object} e - The Binary.
+ * @param {function(string): boolean} isTable - Whether an array is a table (`A[i,j]`).
  * @yields {object} The writings of its sides (./run.js).
  * @returns {string} The Japanese.
  */
-const binary = function* (e) {
+const binary = function* (e, isTable) {
     // The left sides of a long chain (`a and b and ... and z`) are followed in
     // a loop, so the text is not made again and again through the chain.
     const needsOf = (b) => {
@@ -159,7 +171,7 @@ const binary = function* (e) {
         current = current.left;
         chain.push(current);
     }
-    let text = yield operand(current.left, needsOf(current).left);
+    let text = yield operand(current.left, needsOf(current).left, isTable);
     // A negated name or expression before `÷` is written in parentheses (`(-a) ÷ 2`,
     // `(-a) * 3 ÷ 2`), so a student does not read it as `-(a ÷ 2)`. A negative number
     // stays as it is (`-7 ÷ 2`).
@@ -168,7 +180,7 @@ const binary = function* (e) {
     if (beforeQuotient && isNegated(current.left)) text = `(${text})`;
     for (let i = chain.length - 1; i >= 0; i--) {
         const b = chain[i];
-        const right = yield operand(b.right, needsOf(b).own + 1);
+        const right = yield operand(b.right, needsOf(b).own + 1, isTable);
         text =
             b.operator === '..' || b.operator === '...'
                 ? `${text}${b.operator}${right}`
@@ -188,8 +200,21 @@ class JaWriter {
     constructor(program) {
         this.blank = Array.isArray(program.blankLines) ? new Set(program.blankLines) : null;
         this.settings = settingsOf(program);
+        this.tables = tableNamesOf(program);
+        // The parameters of the function being written: one of the name of a table is not the table.
+        this.params = [];
+        this.isTable = (name) => this.tables.has(name) && !this.params.includes(name);
         // `{kind: 'line' | 'blank' | 'close', text, keep, comment}` per line.
         this.entries = [];
+    }
+
+    /**
+     * Write an expression.
+     * @param {object} e - The JaAST expression.
+     * @returns {object} The writing of it (./run.js).
+     */
+    expression(e) {
+        return expression(e, this.isTable);
     }
 
     /**
@@ -247,19 +272,23 @@ class JaWriter {
                 yield this.ifStatement(s, depth);
                 return;
             case 'While':
-                yield this.block(s, depth, `${yield expression(s.condition)} の間繰り返す:`);
+                yield this.block(s, depth, `${yield this.expression(s.condition)} の間繰り返す:`);
                 return;
             case 'For': {
                 const way = s.direction === 'down' ? '減らしながら' : '増やしながら';
                 const head =
-                    `${s.variable.name} を ${yield expression(s.from)} から ${yield expression(s.to)} まで ` +
-                    `${yield expression(s.step)} ずつ${way}繰り返す:`;
+                    `${s.variable.name} を ${yield this.expression(s.from)} から ${yield this.expression(s.to)} まで ` +
+                    `${yield this.expression(s.step)} ずつ${way}繰り返す:`;
                 yield this.block(s, depth, head);
                 return;
             }
-            case 'FunctionDef':
+            case 'FunctionDef': {
+                const around = this.params;
+                this.params = s.params;
                 yield this.block(s, depth, `関数 ${s.name}(${s.params.join(', ')}):`);
+                this.params = around;
                 return;
+            }
             case 'Comment':
                 this.push(depth, writeComment(s.text, this.settings), null, { isComment: true });
                 return;
@@ -280,19 +309,19 @@ class JaWriter {
     *simple(s) {
         switch (s.type) {
             case 'Assign':
-                return `${yield expression(s.target)} = ${yield expression(s.value)}`;
+                return `${yield this.expression(s.target)} = ${yield this.expression(s.value)}`;
             case 'OpAssign':
-                return `${yield expression(s.target)} ${s.operator}= ${yield expression(s.value)}`;
+                return `${yield this.expression(s.target)} ${s.operator}= ${yield this.expression(s.value)}`;
             case 'MultiAssign':
-                return `${(yield each(s.targets, expression)).join(', ')} = ${(yield each(s.values, expression)).join(', ')}`;
+                return `${(yield each(s.targets, (e) => this.expression(e))).join(', ')} = ${(yield each(s.values, (e) => this.expression(e))).join(', ')}`;
             case 'Input':
-                return `${yield expression(s.target)} = ${INPUTS[s.kind]}`;
+                return `${yield this.expression(s.target)} = ${INPUTS[s.kind]}`;
             case 'ExpressionStatement':
-                return yield expression(s.expression);
+                return yield this.expression(s.expression);
             case 'Return':
-                return s.value ? `${yield expression(s.value)} を返す` : '返す';
+                return s.value ? `${yield this.expression(s.value)} を返す` : '返す';
             case 'Append':
-                return `${yield expression(s.target)} に ${yield expression(s.value)} を追加する`;
+                return `${yield this.expression(s.target)} に ${yield this.expression(s.value)} を追加する`;
             default:
                 throw new Error(`ja-notation: cannot write ${s.type}`);
         }
@@ -350,7 +379,7 @@ class JaWriter {
             const branch = s.branches[i];
             if (i > 0) this.gap(last + 1, branch.line - 1);
             const word = i === 0 ? 'もし' : 'そうでなくもし';
-            const condition = yield expression(branch.condition);
+            const condition = yield this.expression(branch.condition);
             this.push(depth, `${word} ${condition} ならば:`, i === 0 ? s.comment : branch.comment);
             last = yield this.body(branch.body, depth + 1, branch.line);
             if (!JaWriter.hasLine(branch.body)) empty = true;

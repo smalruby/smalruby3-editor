@@ -7281,6 +7281,171 @@ const ruby4Lesson2 = defineLesson({
     ],
 });
 
+// 高校の情報Ⅰのコース H2「配列で合計・平均・最大・最小」（#3681・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 添字が 1 から始まる 1 次元の配列を読み書きする。対象は高 1。どのプログラムも冒頭に「すべての配列の添字は 1 から始まる。」の
+// 説明文を書き、共通テストと同じく `Tensu[1]` が 1 つ目の要素になる。必須の 3 つで合計・平均・最小（最大を読んで書きかえる）を、
+// 発展の 2 つで最小の値の**添字**と同じ値のときの扱い（`<` と `<=`）、1 つ前の要素を使う式（`Kion[i - 1]`）を学ぶ。
+// 2 次元配列は扱わない（日本語モードの 2 次元配列 #3676 ができたら、発展のチャレンジとしてあとで足す）。
+// 判定は H0 と同じく結果で見る（コンソールに何を表示したか）。書きかえる前のプログラムが表示しない値にして、動かしただけでは
+// できたにならないようにする。共通テストの問題は写さず、表記をまねた自作のプログラムだけにする（#3617 の Q6）。知識は
+// ふりかえりのクイズで確かめる（Q9）
+const H2_PRINT = 'smalrubyConsole_print';
+const h2Print = (text) => ({ opcode: H2_PRINT, args: { TEXT: text } });
+const h2RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H2_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H2_CLICK = { click: 'any' };
+// 「もし」を使って表示した（「もし … ならば:」でも「そうでなければ」つきでもよい）。1 回の実行の中で見る
+// （`together`。前に動かした記録と、値だけを書いて表示した記録を合わせて、できたにしない）
+const h2PrintInIf = (value) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].map((opcode) => [
+        { type: 'uses', trigger: H2_CLICK, together: true, blocks: [opcode, h2Print(value)] },
+    ]),
+});
+// 冒頭の説明文（日本語モードの「添字が 1 から始まる問題」。Ruby にすると添字を 1 ずらす）
+const H2_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 5 人の小テストの点数（10 点満点）。合計 30・平均 6・最大 9・最小 4（2 番目と 5 番目の 2 人）。後ろの人の添字（5）を
+// 最小の値（4）とちがう数にして、添字ではなく値を表示したときに 1-4 ができたにならないようにする
+const H2_TENSU = '@_array_Tensu_ = [7, 4, 9, 6, 4]\n';
+const H2_TENSU_JA = 'Tensu = [7, 4, 9, 6, 4]\n';
+const H2_SUM_LOOP = (body) => `@goukei = 0\n@i = 1\nwhile @i <= @_array_Tensu_.length\n  ${body}\n  @i += 1\nend\n`;
+const H2_SUM_LOOP_JA = (body) =>
+    `goukei = 0\ni を 1 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n    ${body}\n`;
+const H2_ADD = '@goukei = @goukei + @_array_Tensu_[@i - 1]';
+const H2_ADD_JA = 'goukei = goukei + Tensu[i]';
+const H2_SUM_START = `${H2_NOTE}${H2_TENSU}${H2_SUM_LOOP('console.puts(@_array_Tensu_[@i - 1])')}console.puts(@goukei)\n`;
+const H2_SUM_START_JA = `${H2_NOTE}${H2_TENSU_JA}${H2_SUM_LOOP_JA('表示する(Tensu[i])')}表示する(goukei)\n`;
+const H2_SUM_CODE = `${H2_NOTE}${H2_TENSU}${H2_SUM_LOOP(H2_ADD)}console.puts(@goukei)\n`;
+const H2_SUM_JA = `${H2_NOTE}${H2_TENSU_JA}${H2_SUM_LOOP_JA(H2_ADD_JA)}表示する(goukei)\n`;
+const H2_AVERAGE_CODE = `${H2_NOTE}${H2_TENSU}${H2_SUM_LOOP(H2_ADD)}@heikin = @goukei / @_array_Tensu_.length\nconsole.puts(@heikin)\n`;
+const H2_AVERAGE_JA = `${H2_NOTE}${H2_TENSU_JA}${H2_SUM_LOOP_JA(H2_ADD_JA)}heikin = goukei / 要素数(Tensu)\n表示する(heikin)\n`;
+// 1 つ目の要素を仮の答えにして、2 つ目からくらべる（`op` は比べる記号）
+const h2Extreme = (name, op) =>
+    `${H2_NOTE}${H2_TENSU}@${name} = @_array_Tensu_[0]\n@i = 2\nwhile @i <= @_array_Tensu_.length\n` +
+    `  if @_array_Tensu_[@i - 1] ${op} @${name}\n    @${name} = @_array_Tensu_[@i - 1]\n  end\n  @i += 1\nend\n` +
+    `console.puts(@${name})\n`;
+const h2ExtremeJa = (name, op) =>
+    `${H2_NOTE}${H2_TENSU_JA}${name} = Tensu[1]\ni を 2 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n` +
+    `    もし Tensu[i] ${op} ${name} ならば:\n        ${name} = Tensu[i]\n表示する(${name})\n`;
+// 最小の値の添字（`op` が `<` なら同じ値の前のほう、`<=` なら後ろのほう）
+const h2MinIndex = (op) =>
+    `${H2_NOTE}${H2_TENSU}@saisho = 1\n@i = 2\nwhile @i <= @_array_Tensu_.length\n` +
+    `  if @_array_Tensu_[@i - 1] ${op} @_array_Tensu_[@saisho - 1]\n    @saisho = @i\n  end\n  @i += 1\nend\n` +
+    'console.puts(@saisho)\n';
+const h2MinIndexJa = (op) =>
+    `${H2_NOTE}${H2_TENSU_JA}saisho = 1\ni を 2 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n` +
+    `    もし Tensu[i] ${op} Tensu[saisho] ならば:\n        saisho = i\n表示する(saisho)\n`;
+// 6 日の最高気温。前の日との差は 4・-1・4・0・2 で、前の日より上がった日は 3 日（同じ 19 度の日は数えない）
+const H2_KION = '@_array_Kion_ = [12, 16, 15, 19, 19, 21]\n';
+const H2_KION_JA = 'Kion = [12, 16, 15, 19, 19, 21]\n';
+const H2_PREV_START =
+    `${H2_NOTE}${H2_KION}@i = 2\nwhile @i <= @_array_Kion_.length\n` +
+    '  console.puts(@_array_Kion_[@i - 1] - @_array_Kion_[@i - 1 - 1])\n  @i += 1\nend\n';
+const H2_PREV_START_JA =
+    `${H2_NOTE}${H2_KION_JA}i を 2 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    表示する(Kion[i] - Kion[i - 1])\n';
+const H2_PREV_CODE =
+    `${H2_NOTE}${H2_KION}@kaisu = 0\n@i = 2\nwhile @i <= @_array_Kion_.length\n` +
+    '  if @_array_Kion_[@i - 1] > @_array_Kion_[@i - 1 - 1]\n    @kaisu = @kaisu + 1\n  end\n  @i += 1\nend\n' +
+    'console.puts(@kaisu)\n';
+const H2_PREV_JA =
+    `${H2_NOTE}${H2_KION_JA}kaisu = 0\ni を 2 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Kion[i] > Kion[i - 1] ならば:\n        kaisu = kaisu + 1\n表示する(kaisu)\n';
+const H2_CARD = { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS };
+
+const info1H2Lesson1 = defineLesson({
+    id: 'info1-h2-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 合計を求めよう: 要素を 1 つずつ表示するくり返しを、goukei に足していくように書きかえ、合計 30 を表示した
+        {
+            id: 'info1-h2-l1-sum',
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-sum', 'task'),
+            setup: { code: H2_SUM_START },
+            steps: withTitles('info1-h2-l1-sum', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(1), ruby: H2_SUM_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: H2_SUM_JA },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-sum', 2),
+            goal: [{ type: 'uses', trigger: H2_CLICK, blocks: [h2Print(30)] }],
+            quiz: challengeQuiz('info1-h2-l1-sum', 1),
+            code: H2_SUM_CODE,
+        },
+        // 1-2 平均を求めよう: 合計を要素数でわった平均 6 を表示した
+        {
+            id: 'info1-h2-l1-average',
+            // 平均の変数（heikin）を足すので、変数のなかまのブロックがいちばん多い
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h2-l1-average', 'task'),
+            setup: { code: H2_SUM_CODE },
+            steps: withTitles('info1-h2-l1-average', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(6), ruby: H2_AVERAGE_JA },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-average', 2),
+            goal: [{ type: 'uses', trigger: H2_CLICK, blocks: [h2Print(6)] }],
+            quiz: challengeQuiz('info1-h2-l1-average', 2),
+            code: H2_AVERAGE_CODE,
+        },
+        // 1-3 最大から最小へ: 最大の値 9 を求めるプログラムを読み、最小の値 4 を求めるように書きかえた
+        {
+            id: 'info1-h2-l1-min',
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-min', 'task'),
+            setup: { code: h2Extreme('saidai', '>') },
+            steps: withTitles('info1-h2-l1-min', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(3), ruby: h2ExtremeJa('saidai', '>') },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: h2ExtremeJa('saisho', '<') },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-min', 2),
+            goal: [h2PrintInIf(4)],
+            quiz: challengeQuiz('info1-h2-l1-min', 0),
+            code: h2Extreme('saisho', '<'),
+        },
+        // 1-4 最小の値の添字（発展）: 同じ最小の 4 点が 2 人。前の人の番号 2 を表示するプログラムを、後ろの人の番号 5 を
+        // 表示するように書きかえた（`<` を `<=` に）
+        {
+            id: 'info1-h2-l1-min-index',
+            advanced: true,
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-min-index', 'task'),
+            setup: { code: h2MinIndex('<') },
+            steps: withTitles('info1-h2-l1-min-index', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: h2MinIndexJa('<') },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(5), ruby: h2MinIndexJa('<=') },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-min-index', 2),
+            goal: [h2PrintInIf(5)],
+            quiz: challengeQuiz('info1-h2-l1-min-index', 1),
+            code: h2MinIndex('<='),
+        },
+        // 1-5 1 つ前の要素とくらべよう（発展）: 前の日との差を表示するプログラムを、前の日より上がった日の数 3 を
+        // 表示するように書きかえた（`Kion[i] > Kion[i - 1]`）
+        {
+            id: 'info1-h2-l1-previous',
+            advanced: true,
+            card: H2_CARD,
+            task: challengeMessage('info1-h2-l1-previous', 'task'),
+            setup: { code: H2_PREV_START },
+            steps: withTitles('info1-h2-l1-previous', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(4), ruby: H2_PREV_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h2RubyLine(4), ruby: H2_PREV_JA },
+                H2_RUN,
+            ]),
+            debug: debugTips('info1-h2-l1-previous', 2),
+            goal: [h2PrintInIf(3)],
+            quiz: challengeQuiz('info1-h2-l1-previous', 2),
+            code: H2_PREV_CODE,
+        },
+    ],
+});
+
 // コース「キャッチゲームをつくろう（Ruby）」（R5・Ruby のコース・#3051・EPIC #2806）。ブロックのコース「キャッチゲームを
 // つくろう」（#2798）の Ruby 版。イベント（旗・矢印キー・`until`・`if touching?`）とクローン（`create_clone`・
 // `when_start_as_a_clone`・`delete_this_clone`）を、R1〜R4 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
@@ -7549,6 +7714,1762 @@ const ruby5Lesson2 = defineLesson({
             ],
             code: R5_L2_WRITE,
             spriteCodes: R5_SPRITE_CODES,
+        },
+    ],
+});
+
+// コース H1「順に・もし・くり返し」（高校の情報Ⅰ・日本語タブ・#3680・EPIC #3617）。中学校までの順次・分岐・反復を、
+// 共通テスト用プログラム表記（日本語タブ）で読み、手でトレース表を書いて予想してから動かし、照らし合わせて直す
+// （「予想 → 実行 → 照らし合わせ → 直す」）。プログラムは Ruby で持ち、日本語タブには日本語にして見せる（数える繰り返しは
+// `while` と `+= 1` で書くと「〜ずつ増やしながら繰り返す」に戻る）。表示は「表示する」（コンソール）。判定はどれも
+// 結果（変数の値）で見て、プログラムの形は見ない。知識はふりかえりのクイズで確かめる（#3617 の Q9）。
+// 問題は共通テストの問題を写さず、表記をまねた自作のもの（Q6）
+const H1_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+const h1Var = (name, value) => ({ type: 'variable', name, value });
+// a と b の値を入れかえる（t を使う）。誤りの形は t を使わずに a = b・b = a と書いたもの（どちらも 5 になる）
+const H1_SHOW_AB = 'console.puts("a=" + @a.to_s + " b=" + @b.to_s)\n';
+const H1_SWAP = `@a = 3\n@b = 5\n@t = @a\n@a = @b\n@b = @t\n${H1_SHOW_AB}`;
+const H1_SWAP_BUG = `@a = 3\n@b = 5\n@a = @b\n@b = @a\n${H1_SHOW_AB}`;
+// 点数（ten）から評価（hyouka）を決める。条件は上から順に調べ、最初に当てはまった枝だけを実行する
+const h1Branch = (ten, [first, firstGrade], [second, secondGrade]) =>
+    `@ten = ${ten}\nif @ten >= ${first}\n  @hyouka = "${firstGrade}"\nelsif @ten >= ${second}\n` +
+    `  @hyouka = "${secondGrade}"\nelse\n  @hyouka = "C"\nend\nconsole.puts(@ten.to_s + " -> " + @hyouka.to_s)\n`;
+const H1_BRANCH = h1Branch(75, [80, 'A'], [60, 'B']);
+const H1_BRANCH_C = h1Branch(50, [80, 'A'], [60, 'B']);
+// 条件の順の誤り: ten >= 60 を先に調べるので、90 点でも B になる
+const H1_BRANCH_ORDER_BUG = h1Branch(90, [60, 'B'], [80, 'A']);
+const H1_BRANCH_ORDER = h1Branch(90, [80, 'A'], [60, 'B']);
+// 1 から 5 までの合計。初期化（goukei = 0）をくり返しの中に書いた誤りの形は、最後の i（5）だけが残る
+const H1_SHOW_SUM = 'console.puts("goukei=" + @goukei.to_s)\n';
+const H1_SUM = `@goukei = 0\n@i = 1\nwhile @i <= 5\n  @goukei = @goukei + @i\n  @i += 1\nend\n${H1_SHOW_SUM}`;
+const H1_SUM_INIT_BUG = `@i = 1\nwhile @i <= 5\n  @goukei = 0\n  @goukei = @goukei + @i\n  @i += 1\nend\n${H1_SHOW_SUM}`;
+// 条件の繰り返し: 1, 2, 3, ... と足して、合計が 100 を超えたら止める（i = 14・goukei = 105）。i の初期化と増分を
+// 自分で置く。増分を足す前に置くか後に置くかで i の初期値が変わるので、判定は合計だけを見る
+const H1_WHILE =
+    '@goukei = 0\n@i = 0\nwhile @goukei <= 100\n  @i = @i + 1\n  @goukei = @goukei + @i\nend\n' +
+    'console.puts(@i.to_s + " goukei=" + @goukei.to_s)\n';
+// 発展: 1 から 2 倍をくり返し、1000 を超えるまでの回数（10 回で 1024）
+const H1_DOUBLING =
+    '@x = 1\n@kaisu = 0\nwhile @x <= 1000\n  @x = @x * 2\n  @kaisu = @kaisu + 1\nend\n' +
+    'console.puts(@kaisu.to_s + " " + @x.to_s)\n';
+// ヒントの 3 ページ（文言はチャレンジごと）: トレースは 表を書く → 予想する → 動かして照らし合わせる、
+// 直すは 動かして予想とちがうところを見る → 表で行を見つける → 直して動かす
+// カードの色は、できあがりのプログラムでいちばん多いブロックの種類（card-color.test.js）。日本語のプログラムは代入と
+// 計算が多いので、変数か演算になる（「もし」は比べる演算と変数が同じ数なので、main の演算で決める）
+const h1Steps = (id) =>
+    withTitles(id, [{ target: HINT_TARGETS.RUBY_EDITOR }, { target: HINT_TARGETS.RUBY_EDITOR }, H1_RUN]);
+const info1H1Lesson1 = defineLesson({
+    id: 'h1-l1',
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 順に（トレース）: 値の入れかえを、a・b・t の表で 1 行ずつ追う
+        {
+            id: 'h1-l1-swap-trace',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l1-swap-trace', 'task'),
+            setup: { code: H1_SWAP },
+            steps: h1Steps('h1-l1-swap-trace'),
+            debug: debugTips('h1-l1-swap-trace', 1),
+            goal: [h1Var('a', 5), h1Var('b', 3)],
+            quiz: challengeQuiz('h1-l1-swap-trace', 0),
+            code: H1_SWAP,
+        },
+        // 1-2 順に（直す）: t を使わない入れかえは、a = b で 3 が消えて、どちらも 5 になる
+        {
+            id: 'h1-l1-swap-fix',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l1-swap-fix', 'task'),
+            setup: { code: H1_SWAP_BUG },
+            steps: h1Steps('h1-l1-swap-fix'),
+            debug: debugTips('h1-l1-swap-fix', 2),
+            goal: [h1Var('a', 5), h1Var('b', 3)],
+            quiz: challengeQuiz('h1-l1-swap-fix', 1),
+            code: H1_SWAP,
+        },
+        // 1-3 もし（トレース → 書きかえる）: 75 点で通る枝を表で追い、点数を 60 より小さくして C になることを予想して確かめる
+        {
+            id: 'h1-l1-branch',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('h1-l1-branch', 'task'),
+            setup: { code: H1_BRANCH },
+            steps: h1Steps('h1-l1-branch'),
+            debug: debugTips('h1-l1-branch', 2),
+            goal: [h1Var('ten', { lt: 60 }), h1Var('hyouka', 'C')],
+            quiz: challengeQuiz('h1-l1-branch', 1),
+            code: H1_BRANCH_C,
+        },
+        // 1-4（発展）もし（直す）: 条件の順の誤り。90 点のまま A になるように、条件の順を直す
+        {
+            id: 'h1-l1-branch-order',
+            advanced: true,
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('h1-l1-branch-order', 'task'),
+            setup: { code: H1_BRANCH_ORDER_BUG },
+            steps: h1Steps('h1-l1-branch-order'),
+            debug: debugTips('h1-l1-branch-order', 2),
+            goal: [h1Var('ten', 90), h1Var('hyouka', 'A')],
+            quiz: challengeQuiz('h1-l1-branch-order', 2),
+            code: H1_BRANCH_ORDER,
+        },
+    ],
+});
+const info1H1Lesson2 = defineLesson({
+    id: 'h1-l2',
+    allowDnclMode: true,
+    challenges: [
+        // 2-1 数える繰り返し（トレース）: 1 から 5 までの合計を、i と goukei の表で 1 回ずつ追う
+        {
+            id: 'h1-l2-sum-trace',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
+            task: challengeMessage('h1-l2-sum-trace', 'task'),
+            setup: { code: H1_SUM },
+            steps: h1Steps('h1-l2-sum-trace'),
+            debug: debugTips('h1-l2-sum-trace', 1),
+            goal: [h1Var('goukei', 15)],
+            quiz: challengeQuiz('h1-l2-sum-trace', 1),
+            code: H1_SUM,
+        },
+        // 2-2 初期化の場所（直す）: goukei = 0 をくり返しの中に書くと、くり返すたびに 0 にもどる
+        {
+            id: 'h1-l2-init-fix',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l2-init-fix', 'task'),
+            setup: { code: H1_SUM_INIT_BUG },
+            steps: h1Steps('h1-l2-init-fix'),
+            debug: debugTips('h1-l2-init-fix', 2),
+            goal: [h1Var('goukei', 15)],
+            quiz: challengeQuiz('h1-l2-init-fix', 0),
+            code: H1_SUM,
+        },
+        // 2-3 条件の繰り返しに書きかえる: 「合計が 100 を超えるまで」は回数が分からないので「〜の間繰り返す」で書く。
+        // i の初期化と増分を自分で置く
+        {
+            id: 'h1-l2-while-rewrite',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
+            task: challengeMessage('h1-l2-while-rewrite', 'task'),
+            setup: { code: H1_SUM },
+            steps: withTitles('h1-l2-while-rewrite', [
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                H1_RUN,
+            ]),
+            debug: debugTips('h1-l2-while-rewrite', 2),
+            goal: [h1Var('goukei', 105)],
+            quiz: challengeQuiz('h1-l2-while-rewrite', 2),
+            code: H1_WHILE,
+        },
+        // 2-4（発展）白紙から書く: 1 から 2 倍をくり返し、1000 を超えるまでの回数を数える
+        {
+            id: 'h1-l2-doubling',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('h1-l2-doubling', 'task'),
+            steps: withTitles('h1-l2-doubling', [
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                { target: HINT_TARGETS.RUBY_EDITOR },
+                H1_RUN,
+            ]),
+            debug: debugTips('h1-l2-doubling', 2),
+            goal: [h1Var('x', 1024), h1Var('kaisu', 10)],
+            quiz: challengeQuiz('h1-l2-doubling', 0),
+            code: H1_DOUBLING,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H0「日本語タブをたんけんしよう」（#3679・EPIC #3617）。日本語タブ（日本語モード・共通テスト用プログラム表記）で
+// 書く最初のコース。対象は高 1。入口は 2 つで、じゅんびチェック（レッスン 0）で分ける: 中学校までにブロックで順次・くり返し・
+// もし・変数を学んだ生徒は「じゅんび OK」でそのままレッスン 1 へ、初めての生徒はまちがえた問いのブロックのチャレンジが
+// 「おすすめ」に出るので、そちらから始める。レッスン 1 は、日本語タブで使う部分（タブ・エディタ・▶・命令一覧・行番号）を
+// 1 チャレンジで 1 つずつさわる。プログラムは「表示する」でコンソールに出す（日本語タブにはステージの「言う」が無い）。
+// 判定は結果で見る（コンソールに何を表示したか = 「(…) を表示する」の値）。共通テストの問題は写さず、表記をまねた自作の
+// プログラムだけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H0_READINESS = 'info1-h0-l0-readiness';
+const H0_PRINT = 'smalrubyConsole_print';
+const h0Print = (text) => ({ opcode: H0_PRINT, args: { TEXT: text } });
+const h0RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H0_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H0_CLICK = { click: 'any' };
+const H0_HELLO = 'こんにちは';
+const H0_OPEN_CODE = `console.puts("${H0_HELLO}")\n`;
+const H0_OPEN_JA = `表示する("${H0_HELLO}")\n`;
+const H0_RUN_CODE = 'console.puts("おはよう")\nconsole.puts("こんにちは")\nconsole.puts("こんばんは")\n';
+const H0_RUN_JA = '表示する("おはよう")\n表示する("こんにちは")\n表示する("こんばんは")\n';
+const H0_EDIT_ANSWER = 'console.puts("はじめまして")\n';
+const H0_IF_START = '@tensu = 80\nconsole.puts(@tensu)\n';
+const H0_IF_CODE = '@tensu = 80\nconsole.puts(@tensu)\nif @tensu >= 60\n  console.puts("合格")\nend\n';
+const H0_IF_JA = 'tensu = 80\n表示する(tensu)\nもし tensu >= 60 ならば:\n    表示する("合格")\n';
+const h0LoopCode = (last) => `@i = 1\nwhile @i <= ${last}\n  console.puts(@i)\n  @i += 1\nend\n`;
+const H0_LOOP_JA = 'i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)\n';
+
+const info1H0Lesson0 = defineLesson({
+    id: 'info1-h0-l0',
+    warmup: true,
+    // コースの既定で日本語タブを開くので、レッスン 0 でも日本語タブを使ってよいことにする（書いていないと日本語タブに
+    // 鍵がかかり、じゅんびチェックがルビータブへはじかれて開く）
+    allowDnclMode: true,
+    challenges: [
+        {
+            id: H0_READINESS,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage(H0_READINESS, 'task'),
+            readinessCheck: {
+                questions: [
+                    // 順次: 上から順に 1 つずつ動く（押したら話そう）
+                    readinessQuestion(
+                        H0_READINESS,
+                        'blocks-l1-click-say',
+                        0,
+                        'when_clicked do\n  say("こんにちは", 2)\n  say("またね", 2)\nend\n',
+                    ),
+                    // くり返し: 10 歩を 10 回で 100 歩（くり返そう）
+                    readinessQuestion(
+                        H0_READINESS,
+                        'blocks-l1-repeat',
+                        1,
+                        'when_flag_clicked do\n  10.times do\n    move(10)\n  end\nend\n',
+                    ),
+                    // もし: 条件に合わないときは何もしない（もし〜なら）
+                    readinessQuestion(
+                        H0_READINESS,
+                        'blocks-l1-if',
+                        2,
+                        'when_flag_clicked do\n  if touching?("_edge_")\n    say("はしだ！", 2)\n  end\nend\n',
+                    ),
+                    // 変数: 旗で 0 にもどし、押すたびに 1 ずつふやす（数えよう）。変数の名前は問いの文の言葉に合わせる
+                    readinessQuestion(H0_READINESS, 'blocks-l1-count', 1, {
+                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
+                        'ja-Hira':
+                            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
+                        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
+                    }),
+                ],
+            },
+            goal: [{ type: 'readinessCheck', count: 4 }],
+        },
+    ],
+});
+
+const info1H0Lesson1 = defineLesson({
+    id: 'info1-h0-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    // 1 ページで 1 つの操作を指し、できたら自分で次のページへ進む（ほかのコースのレッスン 0 と同じ）
+    autoAdvanceHints: true,
+    challenges: [
+        // 1-1 日本語タブをひらこう: コードタブのブロックで始め、日本語タブで同じプログラムが日本語で書かれているのを見比べ、
+        // 日本語タブのまま緑の旗で動かした
+        {
+            id: 'info1-h0-l1-open',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h0-l1-open', 'task'),
+            // ブロックと見比べるので、コードタブで始める（コースの既定は日本語タブ）
+            setup: { tab: 'code', code: H0_OPEN_CODE },
+            steps: withTitles('info1-h0-l1-open', [
+                { target: HINT_TARGETS.JAPANESE_TAB, spotlight: true, advanceOn: { tab: 'japanese' } },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: h0RubyLine(1),
+                    blocks: H0_OPEN_CODE,
+                    ruby: H0_OPEN_JA,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('info1-h0-l1-open', 1),
+            goal: [
+                { type: 'uses', trigger: H0_CLICK, blocks: [h0Print(H0_HELLO)] },
+                { type: 'tab', tab: 'japanese' },
+            ],
+            quiz: challengeQuiz('info1-h0-l1-open', 1),
+            code: H0_OPEN_CODE,
+        },
+        // 1-2 ▶ で動かそう（順次）: 3 行が上から順に表示される。最後の行まで動いたらできた
+        {
+            id: 'info1-h0-l1-run',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h0-l1-run', 'task'),
+            setup: { code: H0_RUN_CODE },
+            steps: withTitles('info1-h0-l1-run', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H0_RUN_JA },
+                // 試す操作のページを最後にする（できたら吹き出しが閉じる）
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-run', 1),
+            goal: [{ type: 'uses', trigger: H0_CLICK, blocks: [h0Print('こんばんは')] }],
+            quiz: challengeQuiz('info1-h0-l1-run', 0),
+            code: H0_RUN_CODE,
+        },
+        // 1-3 書きかえよう: 「」の中の文字を書きかえて動かした（もとの「こんにちは」でない文字を表示した。文字は何でもよい）
+        {
+            id: 'info1-h0-l1-edit',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h0-l1-edit', 'task'),
+            setup: { code: H0_OPEN_CODE },
+            steps: withTitles('info1-h0-l1-edit', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H0_OPEN_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-edit', 2),
+            goal: [{ type: 'uses', trigger: H0_CLICK, blocks: [h0Print({ ne: H0_HELLO })] }],
+            quiz: challengeQuiz('info1-h0-l1-edit', 2),
+            code: H0_EDIT_ANSWER,
+        },
+        // 1-4 命令一覧から入れよう（発展）: 命令一覧の「もし … ならば:」を入れ、60 点以上なら「合格」と表示した
+        // （1 回の実行の中で見る。`表示する("合格")` だけを別に動かしても通さない）
+        {
+            id: 'info1-h0-l1-command-list',
+            advanced: true,
+            // 帯の色はいちばん多いなかま（変数）、覚えるのは「もし」（制御）
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
+            task: challengeMessage('info1-h0-l1-command-list', 'task'),
+            setup: { code: H0_IF_START },
+            steps: withTitles('info1-h0-l1-command-list', [
+                // 命令一覧はエディタの左にはじめから開いている（ブラウザが覚えた開閉）。試す操作（▶）のページを最後に置くので、
+                // スイッチを指すページは作らず、文で一覧の場所を言う
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: h0RubyLine(2),
+                    blocks: H0_IF_CODE,
+                    ruby: H0_IF_JA,
+                },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-command-list', 2),
+            goal: [
+                {
+                    type: 'anyOf',
+                    options: ['control_if', 'control_if_else'].map((opcode) => [
+                        { type: 'uses', trigger: H0_CLICK, together: true, blocks: [opcode, h0Print('合格')] },
+                    ]),
+                },
+            ],
+            quiz: challengeQuiz('info1-h0-l1-command-list', 1),
+            code: H0_IF_CODE,
+        },
+        // 1-5 行番号で読もう（発展）: 1 から 5 まで表示するくり返しを読み、10 まで表示するように書きかえた。くり返し
+        // （「i を … 繰り返す」は while = control_repeat_until）の中で 10 を表示したかを見る（表示する(10) の 1 行では通さない）
+        {
+            id: 'info1-h0-l1-loop',
+            advanced: true,
+            // 帯の色はいちばん多いなかま（変数）、覚えるのはくり返し（制御）
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL },
+            task: challengeMessage('info1-h0-l1-loop', 'task'),
+            setup: { code: h0LoopCode(5) },
+            steps: withTitles('info1-h0-l1-loop', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H0_LOOP_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h0-l1-loop', 2),
+            goal: [
+                { type: 'uses', trigger: H0_CLICK, together: true, blocks: ['control_repeat_until', h0Print(10)] },
+            ],
+            quiz: challengeQuiz('info1-h0-l1-loop', 2),
+            code: h0LoopCode(10),
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H4「関数で整理し、テストで確かめる」（#3683・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 問題文で「用意されている」とされる関数を自分で `関数 名前(引数):` で定義して使い、期待する値と比べるテストで確かめる。
+// 対象は高 1。必須の 3 つで、関数を定義する・テストを書く・関数でプログラムを整理する（配列の最大を `大きいほう` で求める）を、
+// 発展の 2 つで、テストで境目（「10 人以上」の `>` と `>=`）の誤りを見つける・関数の中で関数を使う、を学ぶ。
+// テストは「期待する値と同じなら ok を 1 ふやす」の `もし` を並べ、最後に ok（通ったテストの数）を表示する形にそろえる。
+// 判定は H2 と同じく結果（コンソールに何を表示したか）で見る。書きかえる前のプログラムが表示しない値にして、動かしただけでは
+// できたにならないようにする。関数の名前は日本語（共通テストの問題文の関数と同じく）、変数は H2 と同じくローマ字。
+// 共通テストの問題は写さず、表記をまねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H4_PRINT = 'smalrubyConsole_print';
+const h4Print = (text) => ({ opcode: H4_PRINT, args: { TEXT: text } });
+const h4RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H4_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H4_CLICK = { click: 'any' };
+// 関数を呼んで（`procedures_call`）、`もし` で分けて、決めた値を表示した（`もし … ならば:` でも `そうでなければ` つきでもよい）。
+// H4 の判定はどれも 1 回の実行の中で見る（`together`。試しに動かした実行と、まちがえた実行の記録を合わせて、できたにしない）
+const h4CallAndPrint = (value) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].map((opcode) => [
+        {
+            type: 'uses',
+            trigger: H4_CLICK,
+            together: true,
+            blocks: [opcode, 'procedures_call', h4Print(value)],
+        },
+    ]),
+});
+// テストを 3 つ（`もし` を 3 回）動かして、関数を呼び、通ったテストの数 3 を表示した。`passed` は、テストの比較（`==`）で
+// 関数の値と期待する値がそろったことを見る条件（始めのプログラムにテストが 3 つある 1-4・1-5 で、関数を直さずにテストの
+// 期待する値を書きかえる・表示する値に 1 を足す、ではできたにならないようにする）
+const h4AllTestsPass = (passed = []) => ({
+    type: 'uses',
+    trigger: H4_CLICK,
+    together: true,
+    blocks: [{ opcode: 'control_if', count: 3 }, 'procedures_call', ...passed, h4Print(3)],
+});
+// テストの比較 `関数(…) == 期待する値` で、両方が value になった（そのテストが通った）のを count 回以上
+const h4TestPassed = (value, count = 1) => ({
+    opcode: 'operator_equals',
+    args: { OPERAND1: value, OPERAND2: value },
+    ...(count > 1 ? { count } : {}),
+});
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる。配列を使う 1-3 のほかは添字を使わない）
+const H4_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 問題文の関数「大きいほう(a, b) は、a と b のうち大きいほうの値を返す」
+const H4_BIGGER = 'def 大きいほう(a, b)\n  if a > b\n    return a\n  else\n    return b\n  end\nend\n';
+const H4_BIGGER_JA =
+    '関数 大きいほう(a, b):\n    もし a > b ならば:\n        a を返す\n    そうでなければ:\n        b を返す\n';
+// テスト: 関数の値が期待する値と同じなら、ok を 1 ふやす
+const h4Test = (call, expected) => `if ${call} == ${expected}\n  @ok = @ok + 1\nend\n`;
+const h4TestJa = (call, expected) => `もし ${call} == ${expected} ならば:\n    ok = ok + 1\n`;
+const h4Tests = (tests) =>
+    `@ok = 0\n${tests.map(([call, expected]) => h4Test(call, expected)).join('')}console.puts(@ok)\n`;
+const h4TestsJa = (tests) =>
+    `ok = 0\n${tests.map(([call, expected]) => h4TestJa(call, expected)).join('')}表示する(ok)\n`;
+// 1-1: 「大きいほう」が a をそのまま返す（3 を表示する）。直すと 8 を表示する
+const H4_DEFINE_START = `${H4_NOTE}def 大きいほう(a, b)\n  return a\nend\nconsole.puts(大きいほう(3, 8))\n`;
+const H4_DEFINE_START_JA = `${H4_NOTE}関数 大きいほう(a, b):\n    a を返す\n表示する(大きいほう(3, 8))\n`;
+const H4_DEFINE_CODE = `${H4_NOTE}${H4_BIGGER}console.puts(大きいほう(3, 8))\n`;
+const H4_DEFINE_JA = `${H4_NOTE}${H4_BIGGER_JA}表示する(大きいほう(3, 8))\n`;
+// 1-2: テスト 2 つ（2 を表示する）に、同じ値のテストを足して 3 つにする
+const H4_TESTS_2 = [
+    ['大きいほう(3, 8)', 8],
+    ['大きいほう(8, 3)', 8],
+];
+const H4_TESTS_3 = [...H4_TESTS_2, ['大きいほう(5, 5)', 5]];
+const H4_TEST_START = `${H4_NOTE}${H4_BIGGER}${h4Tests(H4_TESTS_2)}`;
+const H4_TEST_START_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4TestsJa(H4_TESTS_2)}`;
+const H4_TEST_CODE = `${H4_NOTE}${H4_BIGGER}${h4Tests(H4_TESTS_3)}`;
+const H4_TEST_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4TestsJa(H4_TESTS_3)}`;
+// 1-3: H2 の 1-3 と同じ、5 人の小テストの点数の最大（9）。`もし` で入れかえるくり返しを、関数の呼び出し 1 行にまとめる
+// （くり返しは i が 2〜5 の 4 回なので、関数を 4 回呼ぶ）
+const H4_TENSU =
+    '@_array_Tensu_ = [7, 4, 9, 6, 4]\n@saidai = @_array_Tensu_[0]\n@i = 2\nwhile @i <= @_array_Tensu_.length\n';
+const H4_TENSU_JA =
+    'Tensu = [7, 4, 9, 6, 4]\nsaidai = Tensu[1]\ni を 2 から 要素数(Tensu) まで 1 ずつ増やしながら繰り返す:\n';
+const H4_USE_START =
+    `${H4_NOTE}${H4_BIGGER}${H4_TENSU}  if @_array_Tensu_[@i - 1] > @saidai\n    @saidai = @_array_Tensu_[@i - 1]\n  end\n` +
+    '  @i += 1\nend\nconsole.puts(@saidai)\n';
+const H4_USE_START_JA =
+    `${H4_NOTE}${H4_BIGGER_JA}${H4_TENSU_JA}    もし Tensu[i] > saidai ならば:\n        saidai = Tensu[i]\n` +
+    '表示する(saidai)\n';
+const H4_USE_CODE =
+    `${H4_NOTE}${H4_BIGGER}${H4_TENSU}  @saidai = 大きいほう(@saidai, @_array_Tensu_[@i - 1])\n  @i += 1\nend\n` +
+    'console.puts(@saidai)\n';
+const H4_USE_JA = `${H4_NOTE}${H4_BIGGER_JA}${H4_TENSU_JA}    saidai = 大きいほう(saidai, Tensu[i])\n表示する(saidai)\n`;
+// 1-4: 問題文「入場料は 1 人 500 円。10 人以上の団体は 1 人 400 円」。`>` のままだと 10 人のテストだけ通らない（2 を表示する）
+const h4Fee = (op) =>
+    `def 料金(ninzu)\n  if ninzu ${op} 10\n    return ninzu * 400\n  else\n    return ninzu * 500\n  end\nend\n`;
+const h4FeeJa = (op) =>
+    `関数 料金(ninzu):\n    もし ninzu ${op} 10 ならば:\n        ninzu * 400 を返す\n    そうでなければ:\n        ninzu * 500 を返す\n`;
+const H4_FEE_TESTS = [
+    ['料金(3)', 1500],
+    ['料金(10)', 4000],
+    ['料金(12)', 4800],
+];
+const H4_FEE_START = `${H4_NOTE}${h4Fee('>')}${h4Tests(H4_FEE_TESTS)}`;
+const H4_FEE_START_JA = `${H4_NOTE}${h4FeeJa('>')}${h4TestsJa(H4_FEE_TESTS)}`;
+const H4_FEE_CODE = `${H4_NOTE}${h4Fee('>=')}${h4Tests(H4_FEE_TESTS)}`;
+const H4_FEE_JA = `${H4_NOTE}${h4FeeJa('>=')}${h4TestsJa(H4_FEE_TESTS)}`;
+// 1-5: 問題文「いちばん大きい(a, b, c) は、3 つのうちいちばん大きい値を返す」。a と b だけをくらべていると、
+// いちばん大きい値が c のテストだけ通らない（2 を表示する）
+const h4Biggest = (body) => `def いちばん大きい(a, b, c)\n  return ${body}\nend\n`;
+const h4BiggestJa = (body) => `関数 いちばん大きい(a, b, c):\n    ${body} を返す\n`;
+const H4_BIGGEST_TESTS = [
+    ['いちばん大きい(1, 2, 3)', 3],
+    ['いちばん大きい(3, 2, 1)', 3],
+    ['いちばん大きい(2, 3, 1)', 3],
+];
+const H4_BIGGEST_START = `${H4_NOTE}${H4_BIGGER}${h4Biggest('大きいほう(a, b)')}${h4Tests(H4_BIGGEST_TESTS)}`;
+const H4_BIGGEST_START_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4BiggestJa('大きいほう(a, b)')}${h4TestsJa(H4_BIGGEST_TESTS)}`;
+const H4_BIGGEST_CODE = `${H4_NOTE}${H4_BIGGER}${h4Biggest('大きいほう(大きいほう(a, b), c)')}${h4Tests(H4_BIGGEST_TESTS)}`;
+const H4_BIGGEST_JA = `${H4_NOTE}${H4_BIGGER_JA}${h4BiggestJa('大きいほう(大きいほう(a, b), c)')}${h4TestsJa(H4_BIGGEST_TESTS)}`;
+// カードの色は、できあがりのブロックでいちばん多いなかま（docs/lessons/design.md の「カード」）。
+// テストの ok と関数の引数で変数がいちばん多い。1-1 だけはテストが無く（表示するだけ）、関数の定義と呼び出し（作ったブロック・
+// 拡張の色に数える）がいちばん多い。覚えるメインは `もし` の制御
+const H4_CARD = { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL };
+
+const info1H4Lesson1 = defineLesson({
+    id: 'info1-h4-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 用意された関数を定義しよう: a をそのまま返す「大きいほう」を、大きいほうの値を返すように直し、8 を表示した
+        {
+            id: 'info1-h4-l1-define',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('info1-h4-l1-define', 'task'),
+            setup: { code: H4_DEFINE_START },
+            steps: withTitles('info1-h4-l1-define', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(2), ruby: H4_DEFINE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(3), ruby: H4_DEFINE_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-define', 2),
+            goal: [h4CallAndPrint(8)],
+            quiz: challengeQuiz('info1-h4-l1-define', 2),
+            code: H4_DEFINE_CODE,
+        },
+        // 1-2 テストで確かめよう: 期待する値とくらべるテスト 2 つに、同じ値（5 と 5）のテストを足し、通った数 3 を表示した
+        {
+            id: 'info1-h4-l1-test',
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-test', 'task'),
+            setup: { code: H4_TEST_START },
+            steps: withTitles('info1-h4-l1-test', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(8), ruby: H4_TEST_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(12), ruby: H4_TEST_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-test', 2),
+            goal: [h4AllTestsPass()],
+            quiz: challengeQuiz('info1-h4-l1-test', 1),
+            code: H4_TEST_CODE,
+        },
+        // 1-3 関数で整理しよう: 最大を求めるくり返しの `もし` を「大きいほう」の呼び出し 1 行にまとめ、9 を表示した
+        // （関数を 4 回呼んだ）
+        {
+            id: 'info1-h4-l1-use',
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-use', 'task'),
+            setup: { code: H4_USE_START },
+            steps: withTitles('info1-h4-l1-use', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_USE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_USE_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-use', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H4_CLICK,
+                    together: true,
+                    blocks: [{ opcode: 'procedures_call', count: 4 }, h4Print(9)],
+                },
+            ],
+            quiz: challengeQuiz('info1-h4-l1-use', 0),
+            code: H4_USE_CODE,
+        },
+        // 1-4 テストで誤りを見つけよう（発展）: 10 人のテストだけ通らない「料金」の `>` を `>=` に直し、3 を表示した
+        {
+            id: 'info1-h4-l1-boundary',
+            advanced: true,
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-boundary', 'task'),
+            setup: { code: H4_FEE_START },
+            steps: withTitles('info1-h4-l1-boundary', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_FEE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(3), ruby: H4_FEE_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-boundary', 2),
+            // 10 人のテスト（料金(10) == 4000）が通った
+            goal: [h4AllTestsPass([h4TestPassed(4000)])],
+            quiz: challengeQuiz('info1-h4-l1-boundary', 1),
+            code: H4_FEE_CODE,
+        },
+        // 1-5 関数の中で関数を使おう（発展）: 「いちばん大きい」を「大きいほう」を 2 回使って直し、3 を表示した
+        {
+            id: 'info1-h4-l1-combine',
+            advanced: true,
+            card: H4_CARD,
+            task: challengeMessage('info1-h4-l1-combine', 'task'),
+            setup: { code: H4_BIGGEST_START },
+            steps: withTitles('info1-h4-l1-combine', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(10), ruby: H4_BIGGEST_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h4RubyLine(8), ruby: H4_BIGGEST_JA },
+                H4_RUN,
+            ]),
+            debug: debugTips('info1-h4-l1-combine', 2),
+            // 期待する値がどれも 3 のテストが 3 つとも通った
+            goal: [h4AllTestsPass([h4TestPassed(3, 3)])],
+            quiz: challengeQuiz('info1-h4-l1-combine', 2),
+            code: H4_BIGGEST_CODE,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H5「乱数でシミュレーションしよう」（#3684・EPIC #3617）。日本語タブで、乱数を使って起こることをまねる。
+// サイコロ（乱数の範囲）→ 度数を配列に数える（回数を増やすと度数がそろってくる）→ 待ち行列（1 分ずつ時間を進めるモデル）→
+// 値を変えて結果を比べる（発展）の順。グラフの拡張機能（#3694）はまだ無いので、分布は配列に数えた度数を表示して見る。
+// 出力・▶ の押し方・判定の形は H0 と同じ（コンソールの「表示する」・ハットの無いプログラム・結果で見る）。
+// 共通テストの問題は写さず、表記をまねた自作のプログラムだけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H5_DICE_START = 'console.puts(rand(6))\n';
+const H5_DICE_CODE = 'console.puts(rand(6) + 1)\n';
+// 度数: kaisuu 回サイコロをふって、出た目（0〜5）の度数を配列 Kaisu に数え、1〜6 の目の度数を表示する
+const h5CountCode = (kaisuu) =>
+    `@kaisuu = ${kaisuu}\n@_array_Kaisu_ = [0, 0, 0, 0, 0, 0]\n@i = 1\nwhile @i <= @kaisuu\n` +
+    '  @me = rand(6)\n  @_array_Kaisu_[@me] = @_array_Kaisu_[@me] + 1\n  @i += 1\nend\n' +
+    '@k = 0\nwhile @k <= 5\n  console.puts((@k + 1).to_s + "の目: " + @_array_Kaisu_[@k].to_s)\n  @k += 1\nend\n';
+// 待ち行列: 1 分ごとに、10 分の kuru の確率で 1 人来て、並んでいれば 10 分の deru の確率で 1 人の会計が済む。60 分のあいだの
+// 待つ人数（matsu）の最大（saidai）を表示する。1 分の中の処理（来る → 済む → 最大を更新）を `pad` だけ字下げして返す
+const h5QueueMinute = (pad) =>
+    [
+        'while @fun <= 60',
+        '  if rand(10) < @kuru',
+        '    @matsu = @matsu + 1',
+        '  end',
+        '  if @matsu > 0 && rand(10) < @deru',
+        '    @matsu = @matsu - 1',
+        '  end',
+        '  if @matsu > @saidai',
+        '    @saidai = @matsu',
+        '  end',
+        '  @fun += 1',
+        'end',
+    ]
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+const h5QueueCode = (kuru) =>
+    `@kuru = ${kuru}\n@deru = 4\n@matsu = 0\n@saidai = 0\n@fun = 1\n${h5QueueMinute('')}console.puts(@saidai)\n`;
+// 値を変えて比べる（発展）: kuru を 1 から 5 まで変えながら同じ 60 分をまね、kuru ごとの最大を表示する
+const H5_COMPARE_CODE =
+    '@deru = 4\n@kuru = 1\nwhile @kuru <= 5\n  @matsu = 0\n  @saidai = 0\n  @fun = 1\n' +
+    `${h5QueueMinute('  ')}  console.puts(@kuru.to_s + ": " + @saidai.to_s)\n  @kuru += 1\nend\n`;
+// 吹き出しに出す日本語（答えのプログラムを日本語タブで見た形。`and` は日本語タブがそう書く形）
+const H5_DICE_JA = '表示する(乱数(6) + 1)\n';
+const H5_COUNT_JA =
+    'kaisuu = 600\nKaisu = [0, 0, 0, 0, 0, 0]\ni を 1 から kaisuu まで 1 ずつ増やしながら繰り返す:\n' +
+    '    me = 乱数(6)\n    Kaisu[me] = Kaisu[me] + 1\nk を 0 から 5 まで 1 ずつ増やしながら繰り返す:\n' +
+    '    表示する(k + 1, "の目: ", Kaisu[k])\n';
+const h5QueueMinuteJa = (pad) =>
+    [
+        'fun を 1 から 60 まで 1 ずつ増やしながら繰り返す:',
+        '    もし 乱数(10) < kuru ならば:',
+        '        matsu = matsu + 1',
+        '    もし matsu > 0 and 乱数(10) < deru ならば:',
+        '        matsu = matsu - 1',
+        '    もし matsu > saidai ならば:',
+        '        saidai = matsu',
+    ]
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+const H5_QUEUE_JA = `kuru = 4\nderu = 4\nmatsu = 0\nsaidai = 0\n${h5QueueMinuteJa('')}表示する(saidai)\n`;
+const H5_COMPARE_JA =
+    'deru = 4\nkuru を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    matsu = 0\n    saidai = 0\n' +
+    `${h5QueueMinuteJa('    ')}    表示する(kuru, ": ", saidai)\n`;
+
+const info1H5Lesson1 = defineLesson({
+    id: 'info1-h5-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 サイコロをふろう: 乱数(6) は 0〜5。+ 1 して 1〜6 の目にし、1〜6 のどれかを表示した（+ が動いた）。
+        // 乱数の範囲（0〜5）も見る。乱数(6 + 1)（debug1 のまちがい・0〜6）は + が動き、1〜6 を表示した回に通ってしまうため
+        {
+            id: 'info1-h5-l1-dice',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h5-l1-dice', 'task'),
+            setup: { code: H5_DICE_START },
+            steps: withTitles('info1-h5-l1-dice', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_DICE_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-dice', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: [
+                        { opcode: 'operator_random', args: { FROM: 0, TO: 5 } },
+                        'operator_add',
+                        h0Print({ gte: 1, lte: 6 }),
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-dice', 2),
+            code: H5_DICE_CODE,
+        },
+        // 1-2 度数を数えよう: 60 回を 600 回にふやして、1 回の実行で 600 回以上数えた（配列の要素の置きかえが 600 回動いた）
+        {
+            id: 'info1-h5-l1-count',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h5-l1-count', 'task'),
+            setup: { code: h5CountCode(60) },
+            steps: withTitles('info1-h5-l1-count', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H5_COUNT_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_COUNT_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-count', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: [{ opcode: 'data_replaceitemoflist', count: 600 }, H0_PRINT],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-count', 1),
+            code: h5CountCode(600),
+        },
+        // 1-3 レジの待ち行列: 1 分ずつ時間を進めるモデルを読み、来る確率 kuru を会計の確率 deru と同じ 4 にして動かした
+        // （動かした結果の値は乱数で変わるので見ない。kuru の値と、動いて表示したことを見る）
+        {
+            id: 'info1-h5-l1-queue',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('info1-h5-l1-queue', 'task'),
+            setup: { code: h5QueueCode(3) },
+            steps: withTitles('info1-h5-l1-queue', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H5_QUEUE_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_QUEUE_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-queue', 2),
+            goal: [
+                { type: 'variable', name: 'kuru', target: 'sprite', value: { gte: 4 } },
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: ['control_repeat_until', 'operator_random', H0_PRINT],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-queue', 0),
+            code: h5QueueCode(4),
+        },
+        // 1-4 値を変えて比べよう（発展）: kuru を 1 から 5 まで変えるくり返しで包み、1 回の実行で 5 つの結果を表示した。
+        // もとのプログラムにも 60 分のくり返しと乱数があるので、それが動いたことだけでは「表示する」を 5 行書いただけでも通る。
+        // 60 分のまねは 1 回で乱数を 60〜120 回使うので、5 回まねた（乱数が 300 回以上動いた）ことを見る
+        {
+            id: 'info1-h5-l1-compare',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('info1-h5-l1-compare', 'task'),
+            setup: { code: h5QueueCode(3) },
+            // 書きかえるのは、いまのプログラムの (01) の kuru = 3（答えでは (02) の kuru のくり返しになる）
+            steps: withTitles('info1-h5-l1-compare', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(1), ruby: H5_COMPARE_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h5-l1-compare', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H0_CLICK,
+                    together: true,
+                    blocks: [
+                        'control_repeat_until',
+                        { opcode: 'operator_random', count: 300 },
+                        { opcode: H0_PRINT, count: 5 },
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h5-l1-compare', 1),
+            code: H5_COMPARE_CODE,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H6「リストでデータを探して整理しよう」（#3685・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 配列（リスト）に入れた表のデータを探して整理する（データベースの入口・#3617 の Q14）。対象は高 1。必須の 3 つで、
+// 番号で探す（3 件目の記録と、町の番号が 3 の記録はちがう）・2 つの表を番号で対応づけて人口でわってくらべる・
+// 欠ける値（記録できなかった -1）を除いて平均を出す（中 3 のコースで赤外線センサーではかった明るさ）を、発展の 2 つで、
+// 用意された並べ替えのあとに中央値と四分位数を出す、を学ぶ。表は、同じ添字の要素を 1 行とする配列の組で表す（2 次元配列は
+// 発展の扱いなので使わない・#3617 の分け方の直し）。
+// 判定は H2 と同じく結果（コンソールに何を表示したか）で見る。書きかえる前のプログラムが表示しない値にし、探す・わる・
+// 並べ替える命令が動いたことも見て、値だけを書いて表示してもできたにならないようにする。共通テストの問題は写さず、表記を
+// まねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H6_PRINT = 'smalrubyConsole_print';
+const h6Print = (text) => ({ opcode: H6_PRINT, args: { TEXT: text } });
+const h6RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H6_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H6_CLICK = { click: 'any' };
+// `もし` で分けて（`そうでなければ` つきでもよい）、ほかに `blocks` を動かし、決めた値を表示した。1 回の実行の中で見る
+// （`together`。前に動かした記録と、値だけを書いて表示した記録を合わせて、できたにしない）。H8 のレッスン 2 でも使う
+const h6PrintInIf = (value, blocks = []) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].map((opcode) => [
+        { type: 'uses', trigger: H6_CLICK, together: true, blocks: [opcode, ...blocks, h6Print(value)] },
+    ]),
+});
+// 並べ替えで、要素の入れかえ（配列の要素の置きかえ）を 10 回以上動かした（このデータでは 11 回入れかえ、置きかえは 22 回）
+const H6_SORTED = { opcode: 'data_replaceitemoflist', count: 10 };
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる）
+const H6_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 町 1〜5 の人口（千人）の表と、図書館の貸し出しの記録（町の番号と冊数（千冊）。記録の順は町の番号の順ではない）。
+// 町ごとの冊数は 町 1 が 60・町 2 が 100・町 3 が 40・町 4 が 80・町 5 が 45。1 人あたりは 3・2・4・2・1.5 で、
+// 冊数でくらべると町 2、人口でわってくらべると町 3。人口を記録の順（Jinko[i]）で引くと町 5 になる
+const H6_JINKO = '@_array_Jinko_ = [20, 50, 10, 40, 30]\n';
+const H6_JINKO_JA = 'Jinko = [20, 50, 10, 40, 30]\n';
+const H6_KIROKU = '@_array_Machi_ = [3, 1, 5, 2, 4]\n@_array_Kashi_ = [40, 60, 45, 100, 80]\n';
+const H6_KIROKU_JA = 'Machi = [3, 1, 5, 2, 4]\nKashi = [40, 60, 45, 100, 80]\n';
+// 1-1: 3 件目の記録（町 5 の 45）を表示している。町の番号が 3 の記録を探すと 40
+const H6_SEARCH_START = `${H6_NOTE}${H6_KIROKU}console.puts(@_array_Kashi_[2])\n`;
+const H6_SEARCH_START_JA = `${H6_NOTE}${H6_KIROKU_JA}表示する(Kashi[3])\n`;
+const H6_SEARCH_CODE =
+    `${H6_NOTE}${H6_KIROKU}@i = 1\nwhile @i <= @_array_Machi_.length\n  if @_array_Machi_[@i - 1] == 3\n` +
+    '    console.puts(@_array_Kashi_[@i - 1])\n  end\n  @i += 1\nend\n';
+const H6_SEARCH_JA =
+    `${H6_NOTE}${H6_KIROKU_JA}i を 1 から 要素数(Machi) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Machi[i] == 3 ならば:\n        表示する(Kashi[i])\n';
+// 1-2: 冊数がいちばん多い町（2）を表示している。人口の表を町の番号で引いて 1 人あたりにすると町 3
+const H6_JOIN_HEAD = `${H6_NOTE}${H6_JINKO}${H6_KIROKU}@ichiban = 0\n@saidai = 0\n@i = 1\nwhile @i <= @_array_Machi_.length\n`;
+const H6_JOIN_HEAD_JA =
+    `${H6_NOTE}${H6_JINKO_JA}${H6_KIROKU_JA}ichiban = 0\nsaidai = 0\n` +
+    'i を 1 から 要素数(Machi) まで 1 ずつ増やしながら繰り返す:\n';
+const H6_JOIN_TAIL = '    @ichiban = @_array_Machi_[@i - 1]\n  end\n  @i += 1\nend\nconsole.puts(@ichiban)\n';
+const H6_JOIN_TAIL_JA = '        ichiban = Machi[i]\n表示する(ichiban)\n';
+const H6_JOIN_START = `${H6_JOIN_HEAD}  if @_array_Kashi_[@i - 1] > @saidai\n    @saidai = @_array_Kashi_[@i - 1]\n${H6_JOIN_TAIL}`;
+const H6_JOIN_START_JA = `${H6_JOIN_HEAD_JA}    もし Kashi[i] > saidai ならば:\n        saidai = Kashi[i]\n${H6_JOIN_TAIL_JA}`;
+const H6_JOIN_CODE =
+    `${H6_JOIN_HEAD}  @hitori = @_array_Kashi_[@i - 1] / @_array_Jinko_[@_array_Machi_[@i - 1] - 1]\n` +
+    `  if @hitori > @saidai\n    @saidai = @hitori\n${H6_JOIN_TAIL}`;
+const H6_JOIN_JA =
+    `${H6_JOIN_HEAD_JA}    hitori = Kashi[i] / Jinko[Machi[i]]\n    もし hitori > saidai ならば:\n` +
+    `        saidai = hitori\n${H6_JOIN_TAIL_JA}`;
+// 1-3: 中 3 のコースで、天井に向けた赤外線センサーで 1 時間ごとにはかった教室の明るさ。記録できなかった時は -1。
+// -1 も入れて平均すると 158 / 6（約 26.3）、除くと 160 / 4 = 40
+const H6_AKARUSA = '@_array_Akarusa_ = [30, 40, -1, 50, -1, 40]\n';
+const H6_AKARUSA_JA = 'Akarusa = [30, 40, -1, 50, -1, 40]\n';
+const H6_MISSING_START =
+    `${H6_NOTE}${H6_AKARUSA}@goukei = 0\n@i = 1\nwhile @i <= @_array_Akarusa_.length\n` +
+    '  @goukei = @goukei + @_array_Akarusa_[@i - 1]\n  @i += 1\nend\n@heikin = @goukei / @_array_Akarusa_.length\n' +
+    'console.puts(@heikin)\n';
+const H6_MISSING_START_JA =
+    `${H6_NOTE}${H6_AKARUSA_JA}goukei = 0\ni を 1 から 要素数(Akarusa) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    goukei = goukei + Akarusa[i]\nheikin = goukei / 要素数(Akarusa)\n表示する(heikin)\n';
+const H6_MISSING_CODE =
+    `${H6_NOTE}${H6_AKARUSA}@goukei = 0\n@kosu = 0\n@i = 1\nwhile @i <= @_array_Akarusa_.length\n` +
+    '  if @_array_Akarusa_[@i - 1] != -1\n    @goukei = @goukei + @_array_Akarusa_[@i - 1]\n    @kosu = @kosu + 1\n' +
+    '  end\n  @i += 1\nend\n@heikin = @goukei / @kosu\nconsole.puts(@heikin)\n';
+const H6_MISSING_JA =
+    `${H6_NOTE}${H6_AKARUSA_JA}goukei = 0\nkosu = 0\ni を 1 から 要素数(Akarusa) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Akarusa[i] != -1 ならば:\n        goukei = goukei + Akarusa[i]\n        kosu = kosu + 1\n' +
+    'heikin = goukei / kosu\n表示する(heikin)\n';
+// 1-4・1-5: 7 人の 1 週間の読書の時間（分）を、用意された並べ替え（となりどうしをくらべて入れかえる）で小さい順にする。
+// 並べ替えると 30, 40, 60, 75, 90, 120, 200。中央値は 4 番目の 75（平均は約 87.9。200 分の人に引っぱられる）、
+// 第 1 四分位数は前半 3 つの真ん中の 40、第 3 四分位数は後半 3 つの真ん中の 120。並べ替えないと 4 番目は 200
+const H6_SORT =
+    '@_array_Jikan_ = [120, 30, 60, 200, 90, 40, 75]\n@n = @_array_Jikan_.length\n@i = 1\nwhile @i <= @n - 1\n' +
+    '  @j = 1\n  while @j <= @n - @i\n    if @_array_Jikan_[@j - 1] > @_array_Jikan_[@j]\n' +
+    '      @kari = @_array_Jikan_[@j - 1]\n      @_array_Jikan_[@j - 1] = @_array_Jikan_[@j]\n' +
+    '      @_array_Jikan_[@j] = @kari\n    end\n    @j += 1\n  end\n  @i += 1\nend\n';
+const H6_SORT_JA =
+    'Jikan = [120, 30, 60, 200, 90, 40, 75]\nn = 要素数(Jikan)\ni を 1 から n - 1 まで 1 ずつ増やしながら繰り返す:\n' +
+    '    j を 1 から n - i まで 1 ずつ増やしながら繰り返す:\n        もし Jikan[j] > Jikan[j + 1] ならば:\n' +
+    '            kari = Jikan[j]\n            Jikan[j] = Jikan[j + 1]\n            Jikan[j + 1] = kari\n';
+const H6_MEDIAN_START = `${H6_NOTE}${H6_SORT}console.puts(@_array_Jikan_[0])\n`;
+const H6_MEDIAN_START_JA = `${H6_NOTE}${H6_SORT_JA}表示する(Jikan[1])\n`;
+const H6_MEDIAN_CODE = `${H6_NOTE}${H6_SORT}console.puts(@_array_Jikan_[((@n + 1) / 2).to_i - 1])\n`;
+const H6_MEDIAN_JA = `${H6_NOTE}${H6_SORT_JA}表示する(Jikan[(n + 1) ÷ 2])\n`;
+const H6_QUARTILE_CODE = `${H6_NOTE}${H6_SORT}console.puts(@_array_Jikan_[1])\nconsole.puts(@_array_Jikan_[5])\n`;
+const H6_QUARTILE_JA = `${H6_NOTE}${H6_SORT_JA}表示する(Jikan[2])\n表示する(Jikan[6])\n`;
+const H6_CARD = { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS };
+// 1-3〜1-5 は合計・個数・並べ替えの添字と入れかえで、変数のブロックがいちばん多い（覚えるメインは配列）
+const H6_CARD_VARIABLES = { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS };
+
+const info1H6Lesson1 = defineLesson({
+    id: 'info1-h6-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 番号で探そう: 3 件目の記録を表示しているプログラムを、町の番号が 3 の記録を探して冊数 40 を表示するように直した
+        {
+            id: 'info1-h6-l1-search',
+            card: H6_CARD,
+            task: challengeMessage('info1-h6-l1-search', 'task'),
+            setup: { code: H6_SEARCH_START },
+            steps: withTitles('info1-h6-l1-search', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(4), ruby: H6_SEARCH_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(5), ruby: H6_SEARCH_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-search', 2),
+            goal: [h6PrintInIf(40)],
+            quiz: challengeQuiz('info1-h6-l1-search', 1),
+            code: H6_SEARCH_CODE,
+        },
+        // 1-2 2 つの表を対応づけよう: 冊数がいちばん多い町を、人口の表を町の番号で引いて 1 人あたりの冊数でくらべ、町 3 を表示した
+        {
+            id: 'info1-h6-l1-join',
+            card: H6_CARD,
+            task: challengeMessage('info1-h6-l1-join', 'task'),
+            setup: { code: H6_JOIN_START },
+            steps: withTitles('info1-h6-l1-join', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(2), ruby: H6_JOIN_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(8), ruby: H6_JOIN_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-join', 2),
+            goal: [h6PrintInIf(3, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h6-l1-join', 2),
+            code: H6_JOIN_CODE,
+        },
+        // 1-3 欠けた値を除こう: 記録できなかった -1 も入れて平均しているプログラムを、-1 を除いて平均 40 を表示するように直した
+        {
+            id: 'info1-h6-l1-missing',
+            card: H6_CARD_VARIABLES,
+            task: challengeMessage('info1-h6-l1-missing', 'task'),
+            setup: { code: H6_MISSING_START },
+            steps: withTitles('info1-h6-l1-missing', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(2), ruby: H6_MISSING_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(6), ruby: H6_MISSING_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-missing', 2),
+            goal: [h6PrintInIf(40)],
+            quiz: challengeQuiz('info1-h6-l1-missing', 0),
+            code: H6_MISSING_CODE,
+        },
+        // 1-4 中央値を出そう（発展）: 並べ替えたあとの最小を表示しているプログラムを、真ん中の値 75 を表示するように直した
+        {
+            id: 'info1-h6-l1-median',
+            advanced: true,
+            card: H6_CARD_VARIABLES,
+            task: challengeMessage('info1-h6-l1-median', 'task'),
+            setup: { code: H6_MEDIAN_START },
+            steps: withTitles('info1-h6-l1-median', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(6), ruby: H6_MEDIAN_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(10), ruby: H6_MEDIAN_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-median', 2),
+            goal: [h6PrintInIf(75, [H6_SORTED])],
+            quiz: challengeQuiz('info1-h6-l1-median', 1),
+            code: H6_MEDIAN_CODE,
+        },
+        // 1-5 四分位数を出そう（発展）: 中央値を表示しているプログラムを、第 1 四分位数 40 と第 3 四分位数 120 を表示するように直した
+        {
+            id: 'info1-h6-l1-quartile',
+            advanced: true,
+            card: H6_CARD_VARIABLES,
+            task: challengeMessage('info1-h6-l1-quartile', 'task'),
+            setup: { code: H6_MEDIAN_CODE },
+            steps: withTitles('info1-h6-l1-quartile', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(10), ruby: H6_MEDIAN_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(10), ruby: H6_QUARTILE_JA },
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h6-l1-quartile', 2),
+            goal: [h6PrintInIf(120, [H6_SORTED, h6Print(40)])],
+            quiz: challengeQuiz('info1-h6-l1-quartile', 2),
+            code: H6_QUARTILE_CODE,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H7「AI に頼んで作り、確かめて直そう」（#3686・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 生成AI（「AI に相談」）に頼んでプログラムを作り、確かめて直す。文部科学省の資料の新しい「プログラミング的思考」の
+// ③AI に指示する → ④妥当性を検討する → ⑤検証・改善する → ⑥責任をもって判断する、に当たる。対象は高 1。
+// 小中で「予想 → 直す」を済ませた生徒なので、④と⑥に時間を使う（#3617 の分け方の直し）。AI に頼むのは 1-1 だけにし、
+// 1-2 からは「AI の答え」を始めのプログラムに入れておく（生成AI の答えは毎回変わるので、同じ誤りを全員で確かめるため。
+// 生成AI を使わないクラスでも進められる）。誤りは、生成AI の答えにありそうな「動くし、もっともらしい」ものにする。
+// 必須の 3 つで、条件を書いて頼む・手で求めた値とくらべて初期値の誤りを見つける・頼んでいない条件を見つけて使うかを決める、を、
+// 発展の 2 つで、AI が作ったテストに足りない場合を足す・2 つの答えがちがう値を探して選ぶ、を学ぶ。
+// 判定は H4 と同じく結果（表示した値）と動いた命令で見る（AI に相談したかは見ない）。共通テストの問題は写さず、表記を
+// まねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H7_PRINT = 'smalrubyConsole_print';
+const h7Print = (text) => ({ opcode: H7_PRINT, args: { TEXT: text } });
+const h7RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H7_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// 日本語タブの ▶・緑の旗は、ハットの無いプログラムを押して動かす（どちらも `click: 'any'` で数える）
+const H7_CLICK = { click: 'any' };
+// `もし` で分けて（`そうでなければ` つきでもよい）、`choices` のどれか 1 組の命令を動かした。1 回の実行の中で見る
+// （`together`。試しに動かした実行と、まちがえた実行の記録を合わせて、できたにしない）
+const h7UsesInIf = (...choices) => ({
+    type: 'anyOf',
+    options: ['control_if', 'control_if_else'].flatMap((opcode) =>
+        choices.map((blocks) => [{ type: 'uses', trigger: H7_CLICK, together: true, blocks: [opcode, ...blocks] }]),
+    ),
+});
+// 変数に value を入れた（計算した値を表示したことを見る。表示する値だけを書きかえても、できたにならない）
+const h7Set = (value) => ({ opcode: 'data_setvariableto', args: { VALUE: value } });
+// テストの比較 `関数(…) == 期待する値` で、両方が value になった（そのテストが通った）のを count 回以上
+const h7TestPassed = (value, count) => ({
+    opcode: 'operator_equals',
+    args: { OPERAND1: value, OPERAND2: value },
+    count,
+});
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる）
+const H7_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 1-1: 7 日の最高気温（度）。30 度以上は 31・30・33・35 の 4 日（ちょうど 30 度を入れないと 3 日）。始めは要素数の 7 を表示する
+const H7_ASK_HEAD = `${H7_NOTE}@_array_Kion_ = [28, 31, 30, 33, 29, 35, 27]\n`;
+const H7_ASK_START = `${H7_ASK_HEAD}console.puts(@_array_Kion_.length)\n`;
+const H7_ASK_CODE =
+    `${H7_ASK_HEAD}@nissu = 0\n@i = 1\nwhile @i <= @_array_Kion_.length\n  if @_array_Kion_[@i - 1] >= 30\n` +
+    '    @nissu = @nissu + 1\n  end\n  @i += 1\nend\nconsole.puts(@nissu)\n';
+const H7_ASK_JA =
+    `${H7_NOTE}Kion = [28, 31, 30, 33, 29, 35, 27]\nnissu = 0\ni を 1 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Kion[i] >= 30 ならば:\n        nissu = nissu + 1\n表示する(nissu)\n';
+// 1-2: 5 日の最低気温（度）はどれも 0 より低い。最大の始めの値を 0 にした答えは 0 を表示する（正しくは -2）
+const h7Max = (first) =>
+    `${H7_NOTE}@_array_Kion_ = [-5, -3, -8, -2, -6]\n@saidai = ${first}\n@i = 1\nwhile @i <= @_array_Kion_.length\n` +
+    '  if @_array_Kion_[@i - 1] > @saidai\n    @saidai = @_array_Kion_[@i - 1]\n  end\n  @i += 1\nend\nconsole.puts(@saidai)\n';
+const h7MaxJa = (first) =>
+    `${H7_NOTE}Kion = [-5, -3, -8, -2, -6]\nsaidai = ${first}\ni を 1 から 要素数(Kion) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    もし Kion[i] > saidai ならば:\n        saidai = Kion[i]\n表示する(saidai)\n';
+const H7_CHECK_START = h7Max('0');
+const H7_CHECK_START_JA = h7MaxJa('0');
+const H7_CHECK_CODE = h7Max('@_array_Kion_[0]');
+const H7_CHECK_JA = h7MaxJa('Kion[1]');
+// 1-3: 頼んだ条件は「手伝える日数が 2 日以上」だけ（4 人）。AI の答えは、頼んでいない「2 年生以上」も条件にして 2 人になる
+const h7Count = (condition) =>
+    `${H7_NOTE}@_array_Nen_ = [1, 2, 1, 3, 2, 1]\n@_array_Nissu_ = [3, 2, 2, 1, 4, 1]\n@ninzu = 0\n@i = 1\n` +
+    `while @i <= @_array_Nissu_.length\n  if ${condition}\n    @ninzu = @ninzu + 1\n  end\n  @i += 1\nend\n` +
+    'console.puts(@ninzu)\n';
+const h7CountJa = (condition) =>
+    `${H7_NOTE}Nen = [1, 2, 1, 3, 2, 1]\nNissu = [3, 2, 2, 1, 4, 1]\nninzu = 0\n` +
+    `i を 1 から 要素数(Nissu) まで 1 ずつ増やしながら繰り返す:\n    もし ${condition} ならば:\n` +
+    '        ninzu = ninzu + 1\n表示する(ninzu)\n';
+const H7_JUDGE_START = h7Count('@_array_Nissu_[@i - 1] >= 2 && @_array_Nen_[@i - 1] >= 2');
+const H7_JUDGE_START_JA = h7CountJa('Nissu[i] >= 2 and Nen[i] >= 2');
+const H7_JUDGE_CODE = h7Count('@_array_Nissu_[@i - 1] >= 2');
+const H7_JUDGE_JA = h7CountJa('Nissu[i] >= 2');
+// 1-4: 1 年の日数。AI の答えは 4 で割り切れるかだけを見る。AI のテスト 3 つ（2024・2023・2000）は全部通るが、2100 年は 365 日。
+// 2000 年のテストは、100 で割り切れる年を全部 365 日にする直し方の誤りを見つける
+const h7Days = (condition) =>
+    `def 日数(toshi)\n  if ${condition}\n    return 366\n  else\n    return 365\n  end\nend\n`;
+const h7DaysJa = (condition) =>
+    `関数 日数(toshi):\n    もし ${condition} ならば:\n        366 を返す\n    そうでなければ:\n        365 を返す\n`;
+const H7_LEAP_TESTS_3 = [
+    [2024, 366],
+    [2023, 365],
+    [2000, 366],
+];
+const H7_LEAP_TESTS_4 = [...H7_LEAP_TESTS_3, [2100, 365]];
+const h7Tests = (tests) =>
+    `@ok = 0\n${tests.map(([toshi, days]) => `if 日数(${toshi}) == ${days}\n  @ok = @ok + 1\nend\n`).join('')}` +
+    'console.puts(@ok)\n';
+const h7TestsJa = (tests) =>
+    `ok = 0\n${tests.map(([toshi, days]) => `もし 日数(${toshi}) == ${days} ならば:\n    ok = ok + 1\n`).join('')}` +
+    '表示する(ok)\n';
+const H7_TESTS_START = `${H7_NOTE}${h7Days('toshi % 4 == 0')}${h7Tests(H7_LEAP_TESTS_3)}`;
+const H7_TESTS_START_JA = `${H7_NOTE}${h7DaysJa('toshi ％ 4 == 0')}${h7TestsJa(H7_LEAP_TESTS_3)}`;
+const H7_TESTS_CODE = `${H7_NOTE}${h7Days('toshi % 400 == 0 || toshi % 4 == 0 && toshi % 100 != 0')}${h7Tests(H7_LEAP_TESTS_4)}`;
+const H7_TESTS_JA = `${H7_NOTE}${h7DaysJa('toshi ％ 400 == 0 or toshi ％ 4 == 0 and toshi ％ 100 != 0')}${h7TestsJa(
+    H7_LEAP_TESTS_4,
+)}`;
+// 1-5: 1 人分の金額を 100 円単位に切り上げる 2 つの答え。250 円ならどちらも 300 円。100 円で割り切れる金額だけ、
+// プランA は 100 円多くなる（50 から 300 まで 50 円ずつでは 100・200・300）
+const H7_PLANS =
+    `${H7_NOTE}def プランA(x)\n  return (x / 100).to_i * 100 + 100\nend\n` +
+    'def プランB(x)\n  return (x / 100).ceil * 100\nend\n';
+const H7_PLANS_JA =
+    `${H7_NOTE}関数 プランA(x):\n    x ÷ 100 * 100 + 100 を返す\n` +
+    '関数 プランB(x):\n    切り上げ(x / 100) * 100 を返す\n';
+const H7_COMPARE_START = `${H7_PLANS}console.puts(プランA(250))\nconsole.puts(プランB(250))\n`;
+const H7_COMPARE_START_JA = `${H7_PLANS_JA}表示する(プランA(250))\n表示する(プランB(250))\n`;
+const H7_COMPARE_CODE =
+    `${H7_PLANS}@kingaku = 50\nwhile @kingaku <= 300\n  if プランA(@kingaku) != プランB(@kingaku)\n` +
+    '    console.puts(@kingaku)\n  end\n  @kingaku += 50\nend\n';
+const H7_COMPARE_JA =
+    `${H7_PLANS_JA}kingaku を 50 から 300 まで 50 ずつ増やしながら繰り返す:\n` +
+    '    もし プランA(kingaku) != プランB(kingaku) ならば:\n        表示する(kingaku)\n';
+// カードの色は、できあがりのブロックでいちばん多いなかま。1-1〜1-3 は配列の読み書き、1-4 はテストの個数と引数の変数が
+// いちばん多く、覚えるメインは `もし` の制御。1-5 は 2 つの関数の計算と比較の演算がメイン（変数と同じ数）
+const H7_CARD = { category: CATEGORIES.LISTS, main: CATEGORIES.CONTROL };
+const H7_CARD_TESTS = { category: CATEGORIES.VARIABLES, main: CATEGORIES.CONTROL };
+const H7_CARD_COMPARE = { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS };
+
+const info1H7Lesson1 = defineLesson({
+    id: 'info1-h7-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 条件を書いて AI に頼もう: 入力・求めるもの・境目・表示の形を書いて頼み、読んで予想してから入れて、4 を表示した
+        {
+            id: 'info1-h7-l1-ask',
+            card: H7_CARD,
+            task: challengeMessage('info1-h7-l1-ask', 'task'),
+            setup: { code: H7_ASK_START },
+            steps: withTitles('info1-h7-l1-ask', [
+                { target: HINT_TARGETS.GENAI, spotlight: true },
+                { target: HINT_TARGETS.GENAI },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(5), ruby: H7_ASK_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-ask', 3),
+            goal: [h7UsesInIf([h7Print(4)])],
+            quiz: challengeQuiz('info1-h7-l1-ask', 1),
+            code: H7_ASK_CODE,
+        },
+        // 1-2 AI の答えを、手で求めた値とくらべよう: 最大の始めの値が 0 の答えを直し、-2 を変数に入れて表示した。
+        // -2 より低い値も変数に入れた（始めの値を、手で求めた -2 そのものにしただけでは、くらべて求めていない）
+        {
+            id: 'info1-h7-l1-check',
+            card: H7_CARD,
+            task: challengeMessage('info1-h7-l1-check', 'task'),
+            setup: { code: H7_CHECK_START },
+            steps: withTitles('info1-h7-l1-check', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(2), ruby: H7_CHECK_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(3), ruby: H7_CHECK_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(3), ruby: H7_CHECK_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-check', 2),
+            goal: [h7UsesInIf([h7Set({ lt: -2 }), h7Set(-2), h7Print(-2)])],
+            quiz: challengeQuiz('info1-h7-l1-check', 2),
+            code: H7_CHECK_CODE,
+        },
+        // 1-3 頼んでいない条件を見つけよう: 学年の条件をはずし、数えた 4 を表示した（`ninzu += 1` で数えてもよい。
+        // 増やす命令は、i の 6 回と人数の 4 回で 10 回）
+        {
+            id: 'info1-h7-l1-judge',
+            card: H7_CARD,
+            task: challengeMessage('info1-h7-l1-judge', 'task'),
+            setup: { code: H7_JUDGE_START },
+            steps: withTitles('info1-h7-l1-judge', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(6), ruby: H7_JUDGE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(6), ruby: H7_JUDGE_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-judge', 2),
+            goal: [h7UsesInIf([h7Set(4), h7Print(4)], [{ opcode: 'data_changevariableby', count: 10 }, h7Print(4)])],
+            quiz: challengeQuiz('info1-h7-l1-judge', 0),
+            code: H7_JUDGE_CODE,
+        },
+        // 1-4 AI のテストも確かめよう（発展）: 2100 年のテストを足し、日数 を直して、4 つのテストが全部通った
+        {
+            id: 'info1-h7-l1-tests',
+            advanced: true,
+            card: H7_CARD_TESTS,
+            task: challengeMessage('info1-h7-l1-tests', 'task'),
+            setup: { code: H7_TESTS_START },
+            steps: withTitles('info1-h7-l1-tests', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(8), ruby: H7_TESTS_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(14), ruby: H7_TESTS_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(3), ruby: H7_TESTS_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-tests', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: H7_CLICK,
+                    together: true,
+                    blocks: [
+                        { opcode: 'control_if', count: 4 },
+                        'procedures_call',
+                        h7TestPassed(366, 2),
+                        h7TestPassed(365, 2),
+                        h7Print(4),
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('info1-h7-l1-tests', 1),
+            code: H7_TESTS_CODE,
+        },
+        // 1-5 2 つの答えをくらべて選ぼう（発展）: 6 つの金額で 2 つの関数をくらべ、答えがちがう 100・200・300 を表示した
+        {
+            id: 'info1-h7-l1-compare',
+            advanced: true,
+            card: H7_CARD_COMPARE,
+            task: challengeMessage('info1-h7-l1-compare', 'task'),
+            setup: { code: H7_COMPARE_START },
+            steps: withTitles('info1-h7-l1-compare', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(6), ruby: H7_COMPARE_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h7RubyLine(7), ruby: H7_COMPARE_JA },
+                H7_RUN,
+            ]),
+            debug: debugTips('info1-h7-l1-compare', 2),
+            goal: [h7UsesInIf([{ opcode: 'procedures_call', count: 12 }, h7Print(100), h7Print(200), h7Print(300)])],
+            quiz: challengeQuiz('info1-h7-l1-compare', 2),
+            code: H7_COMPARE_CODE,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H8「AI の認識を使ってみよう」（#3687・EPIC #3617）。レッスン 1 で TM2Scratch（Teachable Machine の
+// モデル）に手の形を見分けさせ、正解と AI の答えをリストに記録する。レッスン 2 で、記録から正解率・左手だけの正解率・
+// 学習に使った写真のかたより・確度の線引きを、日本語タブ（共通テスト用プログラム表記）で評価する。対象は高 1。
+// 日本語モードは TM2Scratch のブロックを書けない（日本語で書けないブロックは扱わない・docs/dncl/policy.md）ので、レッスン 1 だけ
+// コードタブのブロックで作る。レッスン 2 は 10 回の記録を始めのプログラムに入れておくので、カメラが無くてもできる。
+// 判定は、レッスン 1 が 1 回の実行で記録したこと、レッスン 2 が H6 と同じく結果（コンソールに表示した値）で見る。
+// 共通テストの問題は写さず、表記をまねた自作の問題だけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H8_TM = 'tm2scratch';
+// コードタブで始める（コースの既定は日本語タブ）。rubyMode が null なら、ブロックのコースと同じくモードを決めない
+const H8_CODE_TAB = Object.freeze({ tab: 'code', rubyMode: null, extensions: [H8_TM] });
+// 拡張機能の見本のモデル（scratch3_tm2scratch の image_classification_sample_model_url）
+const H8_SAMPLE_URL = 'https://teachablemachine.withgoogle.com/models/0rX_3hoH/';
+const H8_MODEL_URL_PATTERN = '^\\s*https://teachablemachine\\.withgoogle\\.com/models/[^/\\s]+/?\\s*$';
+const H8_TIMES = 6;
+const H8_WORDS = {
+    ja: {
+        hands: '$手',
+        answers: '$正解',
+        predictions: '$AIの答え',
+        askHand: '右手？ 左手？',
+        askAnswer: 'カメラに手を見せたまま、正解を入力してね',
+    },
+    'ja-Hira': {
+        hands: '$て',
+        answers: '$せいかい',
+        predictions: '$AIのこたえ',
+        askHand: 'みぎて？ ひだりて？',
+        askAnswer: 'カメラに てを みせたまま、せいかいを にゅうりょくしてね',
+    },
+    en: {
+        hands: '$hands',
+        answers: '$answers',
+        predictions: '$ai_answers',
+        askHand: 'Right or left hand?',
+        askAnswer: 'Keep your hand in front of the camera and type the correct answer',
+    },
+};
+// 旗でモデルの URL を入れてリストを空にし、6 回、正解を聞いて、正解と AI の答え（画像ラベル）をリストに足す。拡張機能は
+// 見分けた結果を 1 秒で消して見分け直し、そのあいだ画像ラベルは空になるので、先に「画像を分類する」で見分けさせてから読む。
+// withHand なら、右手か左手かも先に聞いて記録する
+const h8Record = (withHand) =>
+    Object.fromEntries(
+        Object.entries(H8_WORDS).map(([locale, w]) => {
+            const lists = [...(withHand ? [w.hands] : []), w.answers, w.predictions];
+            const askHand = withHand ? `    ask("${w.askHand}")\n    ${w.hands}.push(answer)\n` : '';
+            return [
+                locale,
+                `when_flag_clicked do\n  tm.set_image_classification_model_url("${H8_SAMPLE_URL}")\n` +
+                    `${lists.map((list) => `  ${list}.clear\n`).join('')}  ${H8_TIMES}.times do\n${askHand}` +
+                    `    ask("${w.askAnswer}")\n    tm.classify_video_image\n    ${w.answers}.push(answer)\n` +
+                    `    ${w.predictions}.push(tm.image_label)\n  end\nend\n`,
+            ];
+        }),
+    );
+const H8_RECORD = h8Record(false);
+const H8_HANDS = h8Record(true);
+const H8_SET_MODEL = `when_flag_clicked do\n  tm.set_image_classification_model_url("${H8_SAMPLE_URL}")\nend\n`;
+// 1 回の実行で、モデルの URL を入れ、`asks` 回聞いて答えをリストに足し、AI の答えも足した。AI が何も見分けないと
+// 画像ラベルは空なので、空でない項目が答えの数より多い（= 1 回は見分けた）ことを見る
+const h8Recorded = (asks, more = []) => ({
+    type: 'uses',
+    trigger: { hat: 'event_whenflagclicked' },
+    together: true,
+    blocks: [
+        { opcode: `${H8_TM}_setImageClassificationModelURL`, args: { URL: { matches: H8_MODEL_URL_PATTERN } } },
+        { opcode: 'sensing_askandwait', count: asks },
+        { opcode: `${H8_TM}_getImageLabel`, count: H8_TIMES },
+        { opcode: 'data_addtolist', args: { ITEM: { matches: '\\S' } }, count: asks + 1 },
+        ...more,
+    ],
+});
+const H8_CARD_RECORD = { category: CATEGORIES.LISTS, main: CATEGORIES.EXTENSIONS };
+
+const info1H8Lesson1 = defineLesson({
+    id: 'info1-h8-l1',
+    // コードタブのレッスン。日本語モードにすると TM2Scratch のブロックがパレットから消えるので、日本語タブは使わせない
+    challenges: [
+        // 1-1 AI の答えを記録しよう: カメラに手を見せて正解を入力するたびに、正解と AI の答えをリストに 1 つずつ足した
+        {
+            id: 'info1-h8-l1-record',
+            card: H8_CARD_RECORD,
+            task: challengeMessage('info1-h8-l1-record', 'task'),
+            setup: H8_CODE_TAB,
+            steps: withTitles('info1-h8-l1-record', [
+                { target: HINT_TARGETS.PALETTE, blocks: H8_SET_MODEL },
+                { target: HINT_TARGETS.PALETTE },
+                { target: HINT_TARGETS.CODE_AREA, blocks: H8_RECORD },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('info1-h8-l1-record', 2),
+            goal: [h8Recorded(H8_TIMES)],
+            quiz: challengeQuiz('info1-h8-l1-record', 1),
+            code: H8_RECORD,
+        },
+        // 1-2 右手と左手でくらべよう（発展）: 右手の写真だけで学習させたモデルに入れかえ、右手か左手かも記録した。
+        // 学習はサイトで生徒がするので、自分のモデルに入れかえたかは見ない（答えのプログラムは見本のモデル）
+        {
+            id: 'info1-h8-l1-hands',
+            advanced: true,
+            card: H8_CARD_RECORD,
+            task: challengeMessage('info1-h8-l1-hands', 'task'),
+            setup: { ...H8_CODE_TAB, code: H8_RECORD },
+            steps: withTitles('info1-h8-l1-hands', [
+                // Teachable Machine（別のサイト）で学習させるページは、課題を指す
+                { target: HINT_TARGETS.TASK_BAR },
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.CODE_AREA, blocks: H8_HANDS },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('info1-h8-l1-hands', 2),
+            goal: [h8Recorded(H8_TIMES * 2, [{ opcode: 'sensing_askandwait', distinct: 'QUESTION', count: 2 }])],
+            quiz: challengeQuiz('info1-h8-l1-hands', 2),
+            code: H8_HANDS,
+        },
+    ],
+});
+
+// レッスン 2 の記録: ほとんど右手の写真（2-3 の表）で学習させた AI に、右手と左手を 5 回ずつ見せた 10 回分。右手は 5 回とも正解、左手は
+// 2 回だけ正解なので、全体の正解率は 70%、左手だけだと 40%
+const H8_TE = '@_array_Te_ = ["右", "右", "左", "右", "左", "左", "右", "左", "右", "左"]\n';
+const H8_TE_JA = 'Te = ["右", "右", "左", "右", "左", "左", "右", "左", "右", "左"]\n';
+const H8_SEIKAI = '["グー", "パー", "グー", "パー", "パー", "グー", "グー", "パー", "パー", "グー"]';
+const H8_YOSOKU = '["グー", "パー", "グー", "パー", "グー", "パー", "グー", "グー", "パー", "グー"]';
+const H8_KIROKU = `@_array_Seikai_ = ${H8_SEIKAI}\n@_array_Yosoku_ = ${H8_YOSOKU}\n`;
+const H8_KIROKU_JA = `Seikai = ${H8_SEIKAI}\nYosoku = ${H8_YOSOKU}\n`;
+// 確度。0.8 以上は 8 回で 7 回正解（87.5%）、0.9 以上は 5 回で全部正解
+const H8_KAKUDO_VALUES = '[0.95, 0.9, 0.8, 0.99, 0.55, 0.7, 0.92, 0.82, 0.97, 0.85]';
+const H8_KAKUDO = `@_array_Kakudo_ = ${H8_KAKUDO_VALUES}\n`;
+const H8_KAKUDO_JA = `Kakudo = ${H8_KAKUDO_VALUES}\n`;
+// 1 番目から最後まで見るくり返し。中の文（body）は字下げなしで書く
+const h8Indent = (text, pad) => text.replace(/^(?=.)/gm, pad);
+const h8Loop = (name, body) => `@i = 1\nwhile @i <= @_array_${name}_.length\n${h8Indent(body, '  ')}  @i += 1\nend\n`;
+const h8LoopJa = (name, body) =>
+    `i を 1 から 要素数(${name}) まで 1 ずつ増やしながら繰り返す:\n${h8Indent(body, '    ')}`;
+const h8If = (condition, body) => `if ${condition}\n${h8Indent(body, '  ')}end\n`;
+const h8IfJa = (condition, body) => `もし ${condition} ならば:\n${h8Indent(body, '    ')}`;
+const H8_ADD_KAZU = '@kazu = @kazu + 1\n';
+const H8_ADD_KAZU_JA = 'kazu = kazu + 1\n';
+const H8_MATCH = h8If('@_array_Seikai_[@i - 1] == @_array_Yosoku_[@i - 1]', H8_ADD_KAZU);
+const H8_MATCH_JA = h8IfJa('Seikai[i] == Yosoku[i]', H8_ADD_KAZU_JA);
+// 2-1: 正解かどうかを見ずに全部を数えている（100）。もし で正解だけを数えると 70
+const h8Accuracy = (body) =>
+    `${H6_NOTE}${H8_KIROKU}@kazu = 0\n${h8Loop('Seikai', body)}console.puts(@kazu / @_array_Seikai_.length * 100)\n`;
+const h8AccuracyJa = (body) =>
+    `${H6_NOTE}${H8_KIROKU_JA}kazu = 0\n${h8LoopJa('Seikai', body)}表示する(kazu / 要素数(Seikai) * 100)\n`;
+// 2-2・2-4: 見た数 kosu と、正解した数 kazu を数える（show は、わり算の前に表示するもの）
+const H8_COUNT = `@kosu = @kosu + 1\n${H8_MATCH}`;
+const H8_COUNT_JA = `kosu = kosu + 1\n${H8_MATCH_JA}`;
+const h8Rate = (data, body, show = '') =>
+    `${H6_NOTE}${data}${H8_KIROKU}@kosu = 0\n@kazu = 0\n${h8Loop('Seikai', body)}${show}` +
+    'console.puts(@kazu / @kosu * 100)\n';
+const h8RateJa = (data, body, show = '') =>
+    `${H6_NOTE}${data}${H8_KIROKU_JA}kosu = 0\nkazu = 0\n${h8LoopJa('Seikai', body)}${show}` +
+    '表示する(kazu / kosu * 100)\n';
+const H8_LEFT = '@_array_Te_[@i - 1] == "左"';
+const H8_LEFT_JA = 'Te[i] == "左"';
+const H8_SHOW_KOSU = 'console.puts(@kosu)\n';
+const H8_SHOW_KOSU_JA = '表示する(kosu)\n';
+const H8_CONFIDENCE_CODE = h8Rate(H8_KAKUDO, h8If('@_array_Kakudo_[@i - 1] >= 0.8', H8_COUNT), H8_SHOW_KOSU);
+const H8_CONFIDENCE_JA = h8RateJa(H8_KAKUDO_JA, h8IfJa('Kakudo[i] >= 0.8', H8_COUNT_JA), H8_SHOW_KOSU_JA);
+// 2-3: 学習に使った写真の表（手・形・枚数）。全部で 200 枚、左手は 20 枚（10%）
+const H8_PHOTOS =
+    '@_array_Te_ = ["右", "右", "左", "左"]\n@_array_Katachi_ = ["グー", "パー", "グー", "パー"]\n' +
+    '@_array_Maisu_ = [92, 88, 8, 12]\n';
+const H8_PHOTOS_JA =
+    'Te = ["右", "右", "左", "左"]\nKatachi = ["グー", "パー", "グー", "パー"]\nMaisu = [92, 88, 8, 12]\n';
+const H8_TOTAL = '@goukei = @goukei + @_array_Maisu_[@i - 1]\n';
+const H8_TOTAL_JA = 'goukei = goukei + Maisu[i]\n';
+const H8_TRAINING_START = `${H6_NOTE}${H8_PHOTOS}@goukei = 0\n${h8Loop('Maisu', H8_TOTAL)}console.puts(@goukei)\n`;
+const H8_TRAINING_START_JA = `${H6_NOTE}${H8_PHOTOS_JA}goukei = 0\n${h8LoopJa('Maisu', H8_TOTAL_JA)}表示する(goukei)\n`;
+const H8_TRAINING_CODE =
+    `${H6_NOTE}${H8_PHOTOS}@goukei = 0\n@hidari = 0\n` +
+    `${h8Loop('Maisu', H8_TOTAL + h8If(H8_LEFT, '@hidari = @hidari + @_array_Maisu_[@i - 1]\n'))}` +
+    'console.puts(@hidari / @goukei * 100)\n';
+const H8_TRAINING_JA =
+    `${H6_NOTE}${H8_PHOTOS_JA}goukei = 0\nhidari = 0\n` +
+    `${h8LoopJa('Maisu', H8_TOTAL_JA + h8IfJa(H8_LEFT_JA, 'hidari = hidari + Maisu[i]\n'))}` +
+    '表示する(hidari / goukei * 100)\n';
+const h8Editor = (line, ruby) => ({ target: HINT_TARGETS.RUBY_EDITOR, focus: h6RubyLine(line), ruby });
+
+const info1H8Lesson2 = defineLesson({
+    id: 'info1-h8-l2',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 2-1 正解率を求めよう: 全部を数えて 100 を表示しているプログラムを、正解した回だけを数えて 70 を表示するように直した
+        {
+            id: 'info1-h8-l2-accuracy',
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-accuracy', 'task'),
+            setup: { code: h8Accuracy(H8_ADD_KAZU) },
+            steps: withTitles('info1-h8-l2-accuracy', [
+                h8Editor(3, h8AccuracyJa(H8_ADD_KAZU_JA)),
+                h8Editor(6, h8AccuracyJa(H8_MATCH_JA)),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-accuracy', 2),
+            goal: [h6PrintInIf(70, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h8-l2-accuracy', 1),
+            code: h8Accuracy(H8_MATCH),
+        },
+        // 2-2 左手だけの正解率を求めよう: 全体の正解率 70 を表示しているプログラムを、左手の記録だけの 40 を表示するように直した
+        {
+            id: 'info1-h8-l2-group',
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-group', 'task'),
+            setup: { code: h8Rate(H8_TE, H8_COUNT) },
+            steps: withTitles('info1-h8-l2-group', [
+                h8Editor(2, h8RateJa(H8_TE_JA, H8_COUNT_JA)),
+                h8Editor(8, h8RateJa(H8_TE_JA, h8IfJa(H8_LEFT_JA, H8_COUNT_JA))),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-group', 2),
+            goal: [h6PrintInIf(40, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h8-l2-group', 0),
+            code: h8Rate(H8_TE, h8If(H8_LEFT, H8_COUNT)),
+        },
+        // 2-3 学習の写真のかたよりを調べよう: 写真の合計 200 を表示しているプログラムを、左手の写真の割合 10 を表示するように直した
+        {
+            id: 'info1-h8-l2-training',
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-training', 'task'),
+            setup: { code: H8_TRAINING_START },
+            steps: withTitles('info1-h8-l2-training', [
+                h8Editor(4, H8_TRAINING_START_JA),
+                h8Editor(9, H8_TRAINING_JA),
+                h8Editor(11, H8_TRAINING_JA),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-training', 2),
+            goal: [h6PrintInIf(10, ['operator_divide'])],
+            quiz: challengeQuiz('info1-h8-l2-training', 2),
+            code: H8_TRAINING_CODE,
+        },
+        // 2-4 自信がないときは答えさせない（発展）: 確度が 0.8 以上の記録だけを数え、答えた回数 8 と、その正解率 87.5 を表示した
+        {
+            id: 'info1-h8-l2-confidence',
+            advanced: true,
+            card: H6_CARD,
+            task: challengeMessage('info1-h8-l2-confidence', 'task'),
+            setup: { code: h8Rate(H8_KAKUDO, H8_COUNT, H8_SHOW_KOSU) },
+            steps: withTitles('info1-h8-l2-confidence', [
+                h8Editor(2, h8RateJa(H8_KAKUDO_JA, H8_COUNT_JA, H8_SHOW_KOSU_JA)),
+                h8Editor(8, H8_CONFIDENCE_JA),
+                H6_RUN,
+            ]),
+            debug: debugTips('info1-h8-l2-confidence', 2),
+            goal: [h6PrintInIf(87.5, ['operator_divide', h6Print(8)])],
+            quiz: challengeQuiz('info1-h8-l2-confidence', 1),
+            code: H8_CONFIDENCE_CODE,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H9「甲子園の AI をつくろう」（#3688・EPIC #3617）。日本語タブで、スモウルビー甲子園の AI を書き、
+// 練習ゲームで動かす（日本語で書ける甲子園の命令は docs/dncl/koshien.md）。ゴールへ進む（経路の添字）→ アイテムを取る（もし）→
+// 減点のマスをよける（最短経路の 3 つ目）→ 作戦を関数に分けて、別のマップでも確かめる（発展）の順。
+// 判定は練習ゲームの状態（ゴールしたか・取ったアイテム）で見る。相手は止まる AI にして、アイテムを取り合わない（毎回同じ結果）。
+// すいろのプレイヤー 2 は、アイテムを取りに行くと爆弾（D）も踏み、よけると和菓子（b）だけを取ってゴールする（1-2 → 1-3 の流れ）。
+// 共通テストの問題は写さず、表記をまねた自作のプログラムだけにする（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const H9_KOSHIEN = { mapId: 'canal', side: 2, rival: 'stop', turnInterval: 0.5 };
+// 行ごとに pad だけ字下げする（空の行は落とす）
+const h9Indent = (text, pad) =>
+    text
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+// 接続の HAT と、ゴールに着くまでの繰り返し。中の文（`body`・字下げなし）を、繰り返しの中に字下げして入れる
+const H9_AI_HEAD = 'koshien.when_connect_game(name: "player1") do\n  while koshien.player != koshien.goal\n';
+const h9Ai = (body) =>
+    `${H9_AI_HEAD}    koshien.get_map_area(koshien.player)\n${h9Indent(body, '    ')}    koshien.turn_over\n  end\nend\n`;
+// ゴールまでの最短経路の index 番目へ移動する（0 番目はいまいるマス、1 番目が次のマス）
+const h9GoalCode = (index) => h9Ai(`koshien.calc_route(result: @経路)\nkoshien.move_to(@経路[${index}])`);
+const H9_ITEMS_FIND =
+    'koshien.locate_objects(result: @アイテムの一覧, sq_size: 5, cent: koshien.player, objects: "abcde")';
+const H9_AVOID_FIND =
+    'koshien.locate_objects(result: @避ける座標の一覧, sq_size: 5, cent: koshien.player, objects: "ABCD")';
+// まわりに加点のアイテムがあれば一覧の 0 番目へ、なければゴールへ。avoid なら、減点のアイテムのマスを通らない
+const h9Choose = (avoid) => {
+    const except = avoid ? '@避ける座標の一覧' : 'nil';
+    return [
+        ...(avoid ? [H9_AVOID_FIND] : []),
+        H9_ITEMS_FIND,
+        'if @アイテムの一覧.length > 0',
+        `  koshien.calc_route(result: @経路, src: koshien.player, dst: @アイテムの一覧[0], except_cells: ${except})`,
+        'else',
+        avoid
+            ? '  koshien.calc_route(result: @経路, src: koshien.player, dst: koshien.goal, except_cells: @避ける座標の一覧)'
+            : '  koshien.calc_route(result: @経路)',
+        'end',
+    ].join('\n');
+};
+const H9_GOAL_START = h9GoalCode(0);
+const H9_GOAL_CODE = h9GoalCode(1);
+const H9_ITEMS_CODE = h9Ai(`${h9Choose(false)}\nkoshien.move_to(@経路[1])`);
+const H9_AVOID_CODE = h9Ai(`${h9Choose(true)}\nkoshien.move_to(@経路[1])`);
+// 発展: 行き先を決めるところを関数 行き先を決める に分ける（日本語タブ → Ruby の形。def は HAT の外に出る）
+const H9_FUNCTION_CALL = h9Ai('行き先を決める()\nkoshien.move_to(@経路[1])');
+const H9_FUNCTION_CODE = `${H9_FUNCTION_CALL}\ndef 行き先を決める()\n${h9Indent(h9Choose(true), '  ')}end`;
+// 吹き出しに出す日本語（答えのプログラムを日本語タブで見た形）
+const H9_JA_HEAD =
+    'ゲームに接続する("player1")\n自分の座標() != ゴールの座標() の間繰り返す:\n    マップ情報を取得する(自分の座標())\n';
+const H9_JA_TAIL = '    移動する(経路[1])\n    ターンを終了する()\n';
+const h9ChooseJa = (avoid, pad) =>
+    [
+        ...(avoid ? ['避ける座標の一覧 = 範囲内の地形・アイテム(自分の座標(), 5, "ABCD")'] : []),
+        'アイテムの一覧 = 範囲内の地形・アイテム(自分の座標(), 5, "abcde")',
+        'もし 要素数(アイテムの一覧) > 0 ならば:',
+        `    経路 = 最短経路(自分の座標(), アイテムの一覧[0], ${avoid ? '避ける座標の一覧' : '[]'})`,
+        'そうでなければ:',
+        avoid
+            ? '    経路 = 最短経路(自分の座標(), ゴールの座標(), 避ける座標の一覧)'
+            : '    経路 = ゴールまでの最短経路()',
+    ]
+        .map((line) => `${pad}${line}\n`)
+        .join('');
+const H9_GOAL_JA = `${H9_JA_HEAD}    経路 = ゴールまでの最短経路()\n${H9_JA_TAIL}`;
+const H9_ITEMS_JA = `${H9_JA_HEAD}${h9ChooseJa(false, '    ')}${H9_JA_TAIL}`;
+const H9_AVOID_JA = `${H9_JA_HEAD}${h9ChooseJa(true, '    ')}${H9_JA_TAIL}`;
+const H9_FUNCTION_JA_DEF = h9ChooseJa(true, '    ').replace(/\n$/, '');
+const H9_FUNCTION_JA = `${H9_JA_HEAD}    行き先を決める()\n${H9_JA_TAIL}\n関数 行き先を決める():\n${H9_FUNCTION_JA_DEF}`;
+
+const info1H9Lesson1 = defineLesson({
+    id: 'info1-h9-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 ゴールへ進もう: 経路[0]（いまいるマス）へ移動していて動かない。経路[1]（次のマス）に直して、ゴールに着いた
+        {
+            id: 'info1-h9-l1-goal',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-goal', 'task'),
+            setup: { code: H9_GOAL_START },
+            steps: withTitles('info1-h9-l1-goal', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_GOAL_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H9_GOAL_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-goal', 2),
+            goal: [{ type: 'koshien', goal: true }],
+            quiz: challengeQuiz('info1-h9-l1-goal', 1),
+            code: H9_GOAL_CODE,
+        },
+        // 1-2 アイテムを取ろう: まわりに加点のアイテムがあればそこへ、なければゴールへ進む（もし）。加点のアイテムを取ってゴールした。
+        // すいろのプレイヤー 2 では、爆弾（D）も踏む（次の 1-3 でよける）
+        {
+            id: 'info1-h9-l1-items',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-items', 'task'),
+            setup: { code: H9_GOAL_CODE },
+            steps: withTitles('info1-h9-l1-items', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_ITEMS_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(5), ruby: H9_ITEMS_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-items', 2),
+            goal: [{ type: 'koshien', goal: true, itemCount: { gte: 1 } }],
+            quiz: challengeQuiz('info1-h9-l1-items', 2),
+            code: H9_ITEMS_CODE,
+        },
+        // 1-3 減点のマスをよけよう: 減点のアイテムの座標を集め、最短経路の 3 つ目（通らない座標）に渡す。
+        // 加点のアイテムを取り、減点のアイテムを取らずにゴールした
+        {
+            id: 'info1-h9-l1-avoid',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-avoid', 'task'),
+            setup: { code: H9_ITEMS_CODE },
+            steps: withTitles('info1-h9-l1-avoid', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_AVOID_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(7), ruby: H9_AVOID_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-avoid', 2),
+            goal: [{ type: 'koshien', goal: true, itemCount: { gte: 1 }, noPenaltyItems: true }],
+            quiz: challengeQuiz('info1-h9-l1-avoid', 0),
+            code: H9_AVOID_CODE,
+        },
+        // 1-4 作戦を関数に分けよう（発展）: 行き先を決めるところを 関数 行き先を決める に分け、くらのマップでも確かめる。
+        // 自分で定義した関数を呼び、加点のアイテムを 2 つ以上取り、減点のアイテムを取らずにゴールした（関数に分けない
+        // もとのプログラムも、くらで同じ結果になるので、関数を呼んだことも見る）
+        {
+            id: 'info1-h9-l1-function',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('info1-h9-l1-function', 'task'),
+            setup: { code: H9_AVOID_CODE, koshien: { ...H9_KOSHIEN, mapId: 'vault' } },
+            steps: withTitles('info1-h9-l1-function', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(4), ruby: H9_FUNCTION_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h0RubyLine(8), ruby: H9_FUNCTION_JA },
+                H0_RUN,
+            ]),
+            debug: debugTips('info1-h9-l1-function', 2),
+            goal: [
+                { type: 'koshien', goal: true, itemCount: { gte: 2 }, noPenaltyItems: true },
+                { type: 'uses', blocks: ['procedures_call'] },
+            ],
+            quiz: challengeQuiz('info1-h9-l1-function', 1),
+            code: H9_FUNCTION_CODE,
+        },
+    ],
+});
+
+// 高校の情報Ⅰのコース H10「計測データを読み取り、関係を調べよう」（#3689・EPIC #3617）。日本語タブ（共通テスト用プログラム表記）で、
+// 教室の CO2 濃度の記録を CSV の文字列から読み取り、2 つの量（人数と濃度）の関係を調べる。対象は高 1。必須の 3 つで、
+// CSV の 1 行（1 つの文字列）を 1 文字ずつ読んで列ごとの配列に直す（前処理）・折れ線グラフで時間による変化と換気の効果を見る・
+// 相関係数を求める、を、発展の 2 つで、移動平均でならす・標準偏差で散らばりをくらべる、を学ぶ。記録は自作の値で、
+// 本物の計測値ではない（コースの説明と 1-1 の課題の文に書く）。長い計算は始めのプログラムに用意しておき、生徒は大事な行だけを直す。
+// 区切る関数・2 次元配列は使わない。外れ値・中央値・四分位数・欠けた値・表の対応づけは H6 で扱ったのでくり返さない。
+// 判定は H6 と同じく結果（表示した値・グラフにした配列）で見る。計算の途中の命令も見て、値だけを書いて表示しても
+// できたにならないようにする。共通テストの問題は写さない（#3617 の Q6）。知識はふりかえりのクイズで確かめる（Q9）
+const h10Print = (text) => ({ opcode: 'smalrubyConsole_print', args: { TEXT: text } });
+const h10RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+const H10_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+// `blocks` を全部動かした。日本語タブの ▶・緑の旗はハットの無いプログラムを押して動かす（`click: 'any'`）。1 回の実行の
+// 中で見る（`together`。始めのプログラムの記録と、値だけを書いて表示した記録を合わせて、できたにしない）
+const h10Uses = (...blocks) => ({ type: 'uses', trigger: { click: 'any' }, together: true, blocks });
+// 配列の要素を value に置きかえた
+const h10Replace = (value) => ({ opcode: 'data_replaceitemoflist', args: { ITEM: value } });
+// 配列（日本語タブの名前）の折れ線グラフを描いた
+const h10LineChart = (name) => ({
+    opcode: 'smalrubyConsole_chart',
+    args: { LIST_NAME: `_array_${name}_`, CHART: 'line' },
+});
+// 平方根を求めた（args は、もとの値 NUM を見るとき）
+const h10Sqrt = (args = {}) => ({ opcode: 'operator_mathop', args: { OPERATOR: 'sqrt', ...args } });
+// 冒頭の説明文（共通テストと同じ。H2 とそろえる）
+const H10_NOTE = '# すべての配列の添字は 1 から始まる。\n';
+// 1-1: CSV の 4 行（人数,濃度）。"," のところで ji を空に戻さないと、30 に 1200 がつながって 301200 になる
+const h10Csv = (reset) =>
+    `${H10_NOTE}@_array_Gyo_ = ["20,600", "28,900", "30,1100", "30,1200"]\n` +
+    '@_array_Ninzu_ = [0, 0, 0, 0]\n@_array_Nodo_ = [0, 0, 0, 0]\n@i = 1\nwhile @i <= @_array_Gyo_.length\n' +
+    '  @gyo = @_array_Gyo_[@i - 1]\n  @ji = ""\n  @j = 1\n  while @j <= @gyo.length\n    if @gyo[@j - 1] == ","\n' +
+    `      @_array_Ninzu_[@i - 1] = @ji.to_i\n${reset}    else\n      @ji = @ji.to_s + @gyo[@j - 1].to_s\n    end\n` +
+    '    @j += 1\n  end\n  @_array_Nodo_[@i - 1] = @ji.to_i\n' +
+    '  console.puts(@_array_Ninzu_[@i - 1].to_s + "人 " + @_array_Nodo_[@i - 1].to_s + "ppm")\n  @i += 1\nend\n';
+const h10CsvJa = (reset) =>
+    `${H10_NOTE}Gyo = ["20,600", "28,900", "30,1100", "30,1200"]\nNinzu = [0, 0, 0, 0]\nNodo = [0, 0, 0, 0]\n` +
+    'i を 1 から 要素数(Gyo) まで 1 ずつ増やしながら繰り返す:\n    gyo = Gyo[i]\n    ji = ""\n' +
+    '    j を 1 から 要素数(gyo) まで 1 ずつ増やしながら繰り返す:\n        もし gyo[j] == "," ならば:\n' +
+    `            Ninzu[i] = 整数(ji)\n${reset}        そうでなければ:\n            ji = 文字列(ji) + 文字列(gyo[j])\n` +
+    '    Nodo[i] = 整数(ji)\n    表示する(Ninzu[i], "人 ", Nodo[i], "ppm")\n';
+// 1-2・1-3: 10 分ごとの 8 件の記録（1-1 の 4 件に、続きの 4 件を足したもの）。4 件目のあとの休み時間に窓を開け、6 件目の
+// あとに閉めた。濃度は 1200 から 500 まで 700 下がる。平均は 23 人と 850ppm、偏差の積の合計は 13000、偏差の 2 乗の合計は
+// 536 と 420000 で、相関係数は約 0.866。相関係数のプログラムは、書きかえる行が 18 行目までに入る長さにする（授業の
+// パソコンの 1300×600 で見えるのは 18 行目まで。見えていない行は吹き出しが指せない）
+const H10_DATA =
+    '@_array_Ninzu_ = [20, 28, 30, 30, 12, 8, 26, 30]\n' +
+    '@_array_Nodo_ = [600, 900, 1100, 1200, 700, 500, 800, 1000]\n';
+const H10_DATA_JA = 'Ninzu = [20, 28, 30, 30, 12, 8, 26, 30]\nNodo = [600, 900, 1100, 1200, 700, 500, 800, 1000]\n';
+const H10_CHART_START =
+    `${H10_NOTE}${H10_DATA}console.line_chart(@_array_Ninzu_)\n` +
+    '@sa = @_array_Nodo_[7] - @_array_Nodo_[0]\nconsole.puts(@sa)\n';
+const H10_CHART_START_JA = `${H10_NOTE}${H10_DATA_JA}折れ線グラフを表示する(Ninzu)\nsa = Nodo[8] - Nodo[1]\n表示する(sa)\n`;
+const H10_CHART_CODE =
+    `${H10_NOTE}${H10_DATA}console.line_chart(@_array_Nodo_)\n` +
+    '@sa = @_array_Nodo_[3] - @_array_Nodo_[5]\nconsole.puts(@sa)\n';
+const H10_CHART_JA = `${H10_NOTE}${H10_DATA_JA}折れ線グラフを表示する(Nodo)\nsa = Nodo[4] - Nodo[6]\n表示する(sa)\n`;
+const H10_CORRELATION =
+    `${H10_NOTE}${H10_DATA}@heikinX = 0\n@heikinY = 0\n@i = 1\nwhile @i <= @_array_Ninzu_.length\n` +
+    '  @heikinX = @heikinX + @_array_Ninzu_[@i - 1] / @_array_Ninzu_.length\n' +
+    '  @heikinY = @heikinY + @_array_Nodo_[@i - 1] / @_array_Nodo_.length\n' +
+    '  @i += 1\nend\n@seki = 0\n@nijouX = 0\n@nijouY = 0\n@i = 1\nwhile @i <= @_array_Ninzu_.length\n' +
+    '  @hensaX = @_array_Ninzu_[@i - 1] - @heikinX\n  @hensaY = @_array_Nodo_[@i - 1] - @heikinY\n' +
+    '  @seki = @seki + @hensaX * @hensaY\n  @nijouX = @nijouX + @hensaX * @hensaX\n' +
+    '  @nijouY = @nijouY + @hensaY * @hensaY\n  @i += 1\nend\n';
+const H10_CORRELATION_JA =
+    `${H10_NOTE}${H10_DATA_JA}heikinX = 0\nheikinY = 0\ni を 1 から 要素数(Ninzu) まで 1 ずつ増やしながら繰り返す:\n` +
+    '    heikinX = heikinX + Ninzu[i] / 要素数(Ninzu)\n    heikinY = heikinY + Nodo[i] / 要素数(Nodo)\n' +
+    'seki = 0\nnijouX = 0\nnijouY = 0\n' +
+    'i を 1 から 要素数(Ninzu) まで 1 ずつ増やしながら繰り返す:\n    hensaX = Ninzu[i] - heikinX\n    hensaY = Nodo[i] - heikinY\n' +
+    '    seki = seki + hensaX * hensaY\n    nijouX = nijouX + hensaX * hensaX\n    nijouY = nijouY + hensaY * hensaY\n';
+const H10_CORRELATION_START = `${H10_CORRELATION}console.puts(@seki)\n`;
+const H10_CORRELATION_START_JA = `${H10_CORRELATION_JA}表示する(seki)\n`;
+const H10_CORRELATION_CODE = `${H10_CORRELATION}@soukan = @seki / Math.sqrt(@nijouX * @nijouY)\nconsole.puts(@soukan)\n`;
+const H10_CORRELATION_ANSWER_JA = `${H10_CORRELATION_JA}soukan = seki / 平方根(nijouX * nijouY)\n表示する(soukan)\n`;
+// 1-4: 1 分ごとの 8 件の記録。上下しながら増える。3 件ずつの平均は 720, 740, 760, 780, 800, 820 とまっすぐ増える
+const h10Smooth = (value) =>
+    `${H10_NOTE}@_array_Nodo_ = [700, 780, 680, 760, 840, 740, 820, 900]\n@_array_Narashi_ = [0, 0, 0, 0, 0, 0]\n` +
+    `@i = 1\nwhile @i <= @_array_Narashi_.length\n  @_array_Narashi_[@i - 1] = ${value}\n  @i += 1\nend\n` +
+    'console.line_chart(@_array_Narashi_)\n';
+const h10SmoothJa = (value) =>
+    `${H10_NOTE}Nodo = [700, 780, 680, 760, 840, 740, 820, 900]\nNarashi = [0, 0, 0, 0, 0, 0]\n` +
+    `i を 1 から 要素数(Narashi) まで 1 ずつ増やしながら繰り返す:\n    Narashi[i] = ${value}\n折れ線グラフを表示する(Narashi)\n`;
+// 1-5: 平均が同じ 800 の 2 つの教室。偏差の 2 乗の合計は 160000 と 10000 で、標準偏差は 200 と 50
+const H10_DEVIATION =
+    `${H10_NOTE}@_array_NodoA_ = [520, 840, 760, 1080]\n@_array_NodoB_ = [790, 870, 730, 810]\n@n = @_array_NodoA_.length\n` +
+    '@heikinA = 0\n@heikinB = 0\n@i = 1\nwhile @i <= @n\n  @heikinA = @heikinA + @_array_NodoA_[@i - 1] / @n\n' +
+    '  @heikinB = @heikinB + @_array_NodoB_[@i - 1] / @n\n  @i += 1\nend\n@nijouA = 0\n@nijouB = 0\n@i = 1\nwhile @i <= @n\n' +
+    '  @nijouA = @nijouA + (@_array_NodoA_[@i - 1] - @heikinA) * (@_array_NodoA_[@i - 1] - @heikinA)\n' +
+    '  @nijouB = @nijouB + (@_array_NodoB_[@i - 1] - @heikinB) * (@_array_NodoB_[@i - 1] - @heikinB)\n  @i += 1\nend\n';
+const H10_DEVIATION_JA =
+    `${H10_NOTE}NodoA = [520, 840, 760, 1080]\nNodoB = [790, 870, 730, 810]\nn = 要素数(NodoA)\nheikinA = 0\nheikinB = 0\n` +
+    'i を 1 から n まで 1 ずつ増やしながら繰り返す:\n    heikinA = heikinA + NodoA[i] / n\n    heikinB = heikinB + NodoB[i] / n\n' +
+    'nijouA = 0\nnijouB = 0\ni を 1 から n まで 1 ずつ増やしながら繰り返す:\n' +
+    '    nijouA = nijouA + (NodoA[i] - heikinA) * (NodoA[i] - heikinA)\n' +
+    '    nijouB = nijouB + (NodoB[i] - heikinB) * (NodoB[i] - heikinB)\n';
+const H10_DEVIATION_START = `${H10_DEVIATION}console.puts(@heikinA)\nconsole.puts(@heikinB)\n`;
+const H10_DEVIATION_START_JA = `${H10_DEVIATION_JA}表示する(heikinA)\n表示する(heikinB)\n`;
+const H10_DEVIATION_CODE = `${H10_DEVIATION}console.puts(Math.sqrt(@nijouA / @n))\nconsole.puts(Math.sqrt(@nijouB / @n))\n`;
+const H10_DEVIATION_ANSWER_JA = `${H10_DEVIATION_JA}表示する(平方根(nijouA / n))\n表示する(平方根(nijouB / n))\n`;
+
+const info1H10Lesson1 = defineLesson({
+    id: 'info1-h10-l1',
+    // 日本語タブで書くレッスン（setup で日本語モードにするので、日本語タブを使ってよい）
+    allowDnclMode: true,
+    challenges: [
+        // 1-1 CSV を列ごとの配列に直そう: "," のところで ji を空に戻すのを忘れたプログラムを直し、4 件目を「30人 1200ppm」にした
+        {
+            id: 'info1-h10-l1-csv',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h10-l1-csv', 'task'),
+            setup: { code: h10Csv('') },
+            steps: withTitles('info1-h10-l1-csv', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(10), ruby: h10CsvJa('') },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(11), ruby: h10CsvJa('            ji = ""\n') },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-csv', 2),
+            goal: [h10Uses(h10Replace(30), h10Replace(1200), h10Print('30人 1200ppm'))],
+            quiz: challengeQuiz('info1-h10-l1-csv', 0),
+            code: h10Csv('      @ji = ""\n'),
+        },
+        // 1-2 折れ線グラフで見よう: 人数のグラフを濃度のグラフにし、換気で下がった分（4 件目 − 6 件目）の 700 を表示した
+        {
+            id: 'info1-h10-l1-chart',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h10-l1-chart', 'task'),
+            setup: { code: H10_CHART_START },
+            steps: withTitles('info1-h10-l1-chart', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(4), ruby: H10_CHART_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(5), ruby: H10_CHART_JA },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-chart', 2),
+            goal: [
+                h10Uses(
+                    h10LineChart('Nodo'),
+                    { opcode: 'operator_subtract', args: { NUM1: 1200, NUM2: 500 } },
+                    h10Print(700),
+                ),
+            ],
+            quiz: challengeQuiz('info1-h10-l1-chart', 1),
+            code: H10_CHART_CODE,
+        },
+        // 1-3 相関係数を求めよう: 偏差の積の合計を平方根でわり、相関係数（約 0.866。小数第 2 位で丸めてもよい）を表示した
+        {
+            id: 'info1-h10-l1-correlation',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h10-l1-correlation', 'task'),
+            setup: { code: H10_CORRELATION_START },
+            steps: withTitles('info1-h10-l1-correlation', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(15), ruby: H10_CORRELATION_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(18), ruby: H10_CORRELATION_ANSWER_JA },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-correlation', 2),
+            goal: [h10Uses(h10Sqrt(), h10Print({ gte: 0.86, lte: 0.87 }))],
+            quiz: challengeQuiz('info1-h10-l1-correlation', 2),
+            code: H10_CORRELATION_CODE,
+        },
+        // 1-4 移動平均でならそう（発展）: 真ん中の 1 件だけを入れているのを、続いた 3 件の平均にして折れ線グラフにした
+        {
+            id: 'info1-h10-l1-smooth',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('info1-h10-l1-smooth', 'task'),
+            setup: { code: h10Smooth('@_array_Nodo_[@i]') },
+            steps: withTitles('info1-h10-l1-smooth', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(5), ruby: h10SmoothJa('Nodo[i + 1]') },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: h10RubyLine(5),
+                    ruby: h10SmoothJa('(Nodo[i] + Nodo[i + 1] + Nodo[i + 2]) / 3'),
+                },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-smooth', 2),
+            goal: [h10Uses(h10Replace(720), h10Replace(800), h10LineChart('Narashi'))],
+            quiz: challengeQuiz('info1-h10-l1-smooth', 1),
+            code: h10Smooth('(@_array_Nodo_[@i - 1] + @_array_Nodo_[@i] + @_array_Nodo_[@i + 2 - 1]) / 3'),
+        },
+        // 1-5 標準偏差でくらべよう（発展）: 平均（どちらも 800）の代わりに、2 つの教室の標準偏差 200 と 50 を表示した
+        {
+            id: 'info1-h10-l1-deviation',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('info1-h10-l1-deviation', 'task'),
+            setup: { code: H10_DEVIATION_START },
+            steps: withTitles('info1-h10-l1-deviation', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(13), ruby: H10_DEVIATION_START_JA },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: h10RubyLine(15), ruby: H10_DEVIATION_ANSWER_JA },
+                H10_RUN,
+            ]),
+            debug: debugTips('info1-h10-l1-deviation', 2),
+            goal: [h10Uses(h10Sqrt({ NUM: 40000 }), h10Sqrt({ NUM: 2500 }), h10Print(200), h10Print(50))],
+            quiz: challengeQuiz('info1-h10-l1-deviation', 0),
+            code: H10_DEVIATION_CODE,
         },
     ],
 });
@@ -8819,6 +10740,108 @@ export const COURSES = [
         lessons: [ruby5Lesson1, ruby5Lesson2],
         // 書籍の第 4 章（シューティングゲーム）。ブロックのコースと同じ教材
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'info1-h0-japanese-tab',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰの最初のコース（高 1・#3617 の分け方の #6）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」「入力する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない）。入口を 2 つに分ける（#3617 の分け方の直し）
+        lessons: [info1H0Lesson0, info1H0Lesson1],
+        // じゅんびチェックで聞く土台: 中学校までにブロックで学ぶ順次・くり返し・もし・変数（ブロックのコースのチャレンジ）
+        baseChallenges: ['blocks-l1-click-say', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
+    }),
+    defineCourse({
+        id: 'jun-ni-moshi-kurikaeshi',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰ・高校 1 年生（#3617 の分け方。中学校までの順次・分岐・反復を日本語の表記で読む）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // レッスン 1 は順に・もし、レッスン 2 はくり返し。どちらも トレース → 直す → 書きかえる → 発展 の段（#3680）
+        lessons: [info1H1Lesson1, info1H1Lesson2],
+    }),
+    defineCourse({
+        id: 'info1-h2-array',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース（高 1・#3617 の分け方の #8）。配列（添字が 1 から始まる 1 次元）で合計・平均・最大・最小
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H2Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h4-function',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース（高 1・#3617 の分け方の #10）。問題文で用意された関数を定義して使い、テストで確かめる
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H4Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h5-random-simulation',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H5（高 1・#3617 の分け方の #11。情報I (3) ア(ウ)・イ(ウ)）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H5Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h6-list-data',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H6（高 1・#3617 の分け方の #12。情報I (4) ア(ウ)）。リストでデータを探して整理する
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H6Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h7-ai-consult',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H7（高 1・#3617 の分け方の #13。情報I (3) ア(イ)・イ(イ)）。AI に頼んで作り、確かめて直す
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」はコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H7Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h8-ai-recognition',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H8（高 1・#3617 の分け方の #14）。AI の認識を記録し、正解率とデータのかたよりを評価する
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // レッスン 2 の「表示する」はコンソールの拡張機能のブロック。レッスン 1 はチャレンジの setup で TM2Scratch にかえる
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H8Lesson1, info1H8Lesson2],
+    }),
+    defineCourse({
+        id: 'info1-h9-koshien-ai',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 高校の情報Ⅰのコース H9（高 1・#3617 の分け方の #15。情報I (3) ア(イ)・イ(イ)）
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 甲子園の拡張機能を読み込み、練習ゲームの設定（すいろ・プレイヤー 2・止まる相手）を入れる。1-4 はマップだけ変える
+        setup: { extensions: ['koshien'], koshien: H9_KOSHIEN },
+        lessons: [info1H9Lesson1],
+    }),
+    defineCourse({
+        id: 'info1-h10-sensor-data',
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        // 高校の情報Ⅰのコース H10（高 1・情報I (4) ア(ウ)・イ(ウ)）。計測データを読み取り、2 つの量の関係を調べる
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        // 「表示する」とグラフはコンソールの拡張機能のブロック。答えのプログラムを入れる前に読み込んでおく
+        setup: { extensions: ['smalrubyConsole'] },
+        lessons: [info1H10Lesson1],
     }),
     defineCourse({
         id: 'koshien-ni-chousen',

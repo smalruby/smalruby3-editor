@@ -4,6 +4,7 @@ const Runtime = require('../../src/engine/runtime');
 const VirtualMachine = require('../../src/virtual-machine');
 const sb3 = require('../../src/serialization/sb3');
 const RuntimeChecks = require('../../src/smalruby/runtime-checks');
+const SmalrubyConsoleBlocks = require('../../src/extensions/smalruby_console');
 const {
     CHECKS,
     LIST_ITEM_LIMIT,
@@ -14,6 +15,7 @@ const {
     judgeListLimit,
     judgeRandomBelowOne,
     judgeSqrtOfNegative,
+    judgeTableOutOfRange,
     judgeTextInCalculation,
     judgeTextToInteger,
 } = require('../../src/smalruby/runtime-checks/checks');
@@ -174,6 +176,11 @@ test('check table: every row has id, message, opcodes and a judge', (t) => {
     t.same(opcodesOf('C5'), ['operator_mathop', 'smalrubyConsole_inputInteger'], 'C5 watches .to_i and the input');
     t.same(opcodesOf('C6'), ['operator_mathop'], 'C6 watches the math functions');
     t.same(opcodesOf('C7'), ['operator_random'], 'C7 watches the random block');
+    t.same(
+        opcodesOf('C9'),
+        ['smalrubyConsole_setTableItem', 'smalrubyConsole_tableItem'],
+        'C9 watches the items of a table',
+    );
     t.end();
 });
 
@@ -619,5 +626,242 @@ test('enabled: C5 reads the answer of 【整数を入力】 after it is typed in
         'the warning is on the input block, not the block running when the answer came',
     );
     checks.disable();
+    t.end();
+});
+
+// `v = <左> and (A[9] = "x")` (or `or`): the right side reads past the end of A.
+// The blocks of Scratch evaluate both sides of and / or, but in the Japanese program
+// `i <= 要素数(A) and A[i] != x` the right side is not read when the left side decides
+// (Issue #3677), so its warnings must not be shown then.
+const gateProject = (gate, left, nested = false) => {
+    const blocks = {
+        hat: {
+            opcode: 'event_whenflagclicked',
+            next: 'set',
+            parent: null,
+            inputs: {},
+            fields: {},
+            shadow: false,
+            topLevel: true,
+            x: 0,
+            y: 0,
+        },
+        set: {
+            opcode: 'data_setvariableto',
+            next: null,
+            parent: 'hat',
+            inputs: { VALUE: [3, nested ? 'outer' : 'gate', [10, '']] },
+            fields: { VARIABLE: ['v', 'varId'] },
+            shadow: false,
+            topLevel: false,
+        },
+        gate: {
+            opcode: gate,
+            next: null,
+            parent: nested ? 'outer' : 'set',
+            inputs: { OPERAND1: [2, 'left'], OPERAND2: [2, 'equals'] },
+            fields: {},
+            shadow: false,
+            topLevel: false,
+        },
+        left: {
+            opcode: 'operator_lt',
+            next: null,
+            parent: 'gate',
+            inputs: { OPERAND1: [1, [10, left ? '1' : '2']], OPERAND2: [1, [10, left ? '2' : '1']] },
+            fields: {},
+            shadow: false,
+            topLevel: false,
+        },
+        equals: {
+            opcode: 'operator_equals',
+            next: null,
+            parent: 'gate',
+            inputs: { OPERAND1: [3, 'item', [10, '']], OPERAND2: [1, [10, 'x']] },
+            fields: {},
+            shadow: false,
+            topLevel: false,
+        },
+        item: {
+            opcode: 'data_itemoflist',
+            next: null,
+            parent: 'equals',
+            inputs: { INDEX: [1, [7, '9']] },
+            fields: { LIST: ['A', 'listId'] },
+            shadow: false,
+            topLevel: false,
+        },
+    };
+    if (nested) {
+        // `v = (1 < 2) and <the gate above>`: the outer and does not decide by itself.
+        blocks.outer = {
+            opcode: 'operator_and',
+            next: null,
+            parent: 'set',
+            inputs: { OPERAND1: [2, 'outerLeft'], OPERAND2: [2, 'gate'] },
+            fields: {},
+            shadow: false,
+            topLevel: false,
+        };
+        blocks.outerLeft = {
+            opcode: 'operator_lt',
+            next: null,
+            parent: 'outer',
+            inputs: { OPERAND1: [1, [10, '1']], OPERAND2: [1, [10, '2']] },
+            fields: {},
+            shadow: false,
+            topLevel: false,
+        };
+    }
+    const project = makeProject();
+    project.targets[0].blocks = blocks;
+    return project;
+};
+
+const runGateProject = async (project) => {
+    const vm = new VirtualMachine();
+    const { targets, extensions } = await sb3.deserialize(project, vm.runtime);
+    await vm.installTargets(targets, extensions, true);
+    vm.runtime.currentStepTime = 1000 / 30;
+    const events = [];
+    vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    vm.greenFlag();
+    for (let i = 0; i < 3; i++) vm.runtime._step();
+    RuntimeChecks.of(vm.runtime).setEnabled(true);
+    vm.greenFlag();
+    for (let i = 0; i < 3; i++) vm.runtime._step();
+    const value = vm.runtime.getTargetForStage().lookupVariableById('varId').value;
+    RuntimeChecks.of(vm.runtime).setEnabled(false);
+    vm.quit();
+    return { events, value };
+};
+
+test('and: the right side is not reported when the left side is false', async (t) => {
+    const { events, value } = await runGateProject(gateProject('operator_and', false));
+    t.same(events, []);
+    t.equal(value, false, 'the block keeps its result');
+    t.end();
+});
+
+test('and: the right side is reported when the left side is true', async (t) => {
+    const { events } = await runGateProject(gateProject('operator_and', true));
+    t.same(
+        events.map((e) => [e.checkId, e.blockId]),
+        [['C1', 'item']],
+    );
+    t.end();
+});
+
+test('or: the right side is not reported when the left side is true', async (t) => {
+    const { events, value } = await runGateProject(gateProject('operator_or', true));
+    t.same(events, []);
+    t.equal(value, true, 'the block keeps its result');
+    t.end();
+});
+
+test('or: the right side is reported when the left side is false', async (t) => {
+    const { events } = await runGateProject(gateProject('operator_or', false));
+    t.same(
+        events.map((e) => [e.checkId, e.blockId]),
+        [['C1', 'item']],
+    );
+    t.end();
+});
+
+test('and in and: the inner left side decides, so nothing is reported', async (t) => {
+    const { events } = await runGateProject(gateProject('operator_and', false, true));
+    t.same(events, []);
+    t.end();
+});
+
+test('and in and: reported when no left side decides', async (t) => {
+    const { events } = await runGateProject(gateProject('operator_and', true, true));
+    t.same(
+        events.map((e) => [e.checkId, e.blockId]),
+        [['C1', 'item']],
+    );
+    t.end();
+});
+
+test('enable and disable put back operator_and and operator_or', (t) => {
+    const runtime = new Runtime();
+    const originalAnd = runtime._primitives.operator_and;
+    const originalOr = runtime._primitives.operator_or;
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    t.not(runtime._primitives.operator_and, originalAnd);
+    t.equal(runtime._primitives.operator_and({ OPERAND1: true, OPERAND2: false }, {}), false);
+    t.equal(runtime._primitives.operator_or({ OPERAND1: false, OPERAND2: true }, {}), true);
+    checks.disable();
+    t.equal(runtime._primitives.operator_and, originalAnd);
+    t.equal(runtime._primitives.operator_or, originalOr);
+    t.end();
+});
+
+test('C9 judge: the row and the column of a table', (t) => {
+    // 2 rows of 3 columns
+    const facts = (row, column, more = {}) => ({
+        operation: 'read',
+        row,
+        column,
+        columns: 3,
+        length: 6,
+        name: 'A',
+        ...more,
+    });
+    t.equal(judgeTableOutOfRange(facts(1, 1)), null, 'the first item');
+    t.equal(judgeTableOutOfRange(facts('2', '3')), null, 'the last item, as texts');
+    t.same(judgeTableOutOfRange(facts(3, 1)), {
+        operation: 'read',
+        row: 3,
+        column: 1,
+        rows: 2,
+        columns: 3,
+        name: 'A',
+    });
+    t.ok(judgeTableOutOfRange(facts(0, 1)), 'row 0');
+    t.ok(judgeTableOutOfRange(facts(1, 4)), 'a column after the last, though the list has the place');
+    t.ok(judgeTableOutOfRange(facts(1.5, 1)), 'a row that is not an integer');
+    t.ok(judgeTableOutOfRange(facts(1, 1, { columns: 0 })), 'a list that is not a table yet');
+    // A row that is being added: the items it has can be read, and it is not counted as a row.
+    t.equal(judgeTableOutOfRange(facts(3, 1, { length: 7 })), null);
+    t.equal(judgeTableOutOfRange(facts(3, 2, { length: 7 })).rows, 2);
+    t.equal(judgeTableOutOfRange(facts(1, 1, { columns: null })), null, 'no list: nothing to tell');
+    t.end();
+});
+
+test('enabled: C9 is reported and the table blocks keep their results', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    const blocks = new SmalrubyConsoleBlocks(runtime);
+    const p = runtime._primitives;
+    p.smalrubyConsole_tableItem = blocks.tableItem.bind(blocks);
+    p.smalrubyConsole_setTableItem = blocks.setTableItem.bind(blocks);
+    const list = { id: 'list-a', name: 'A', value: [] };
+    const util = {
+        runtime,
+        target: { id: 'sprite', lookupVariableByNameAndType: (name) => (name === 'A' ? list : null) },
+        thread: { peekStack: () => 'stack-block', blockContainer: null },
+    };
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+
+    t.equal(p.smalrubyConsole_tableItem({ LIST: 'A', ROW: 1, COLUMN: 1 }, util), '');
+    blocks.makeTable({ LIST: 'A', COLUMNS: 2 }, util);
+    p.smalrubyConsole_setTableItem({ LIST: 'A', ROW: 1, COLUMN: 2, VALUE: 5 }, util);
+    t.equal(p.smalrubyConsole_tableItem({ LIST: 'A', ROW: 1, COLUMN: 2 }, util), 5);
+    t.equal(p.smalrubyConsole_tableItem({ LIST: 'A', ROW: 2, COLUMN: 1 }, util), '');
+    p.smalrubyConsole_setTableItem({ LIST: 'A', ROW: 1, COLUMN: 3, VALUE: 9 }, util);
+    t.same(list.value, [0, 5]);
+
+    t.same(
+        events.map((e) => [e.checkId, e.message, e.values]),
+        [
+            ['C9', 'tableOutOfRange', { operation: 'read', row: 1, column: 1, rows: 0, columns: 0, name: 'A' }],
+            ['C9', 'tableOutOfRange', { operation: 'read', row: 2, column: 1, rows: 1, columns: 2, name: 'A' }],
+            ['C9', 'tableOutOfRange', { operation: 'replace', row: 1, column: 3, rows: 1, columns: 2, name: 'A' }],
+        ],
+    );
     t.end();
 });

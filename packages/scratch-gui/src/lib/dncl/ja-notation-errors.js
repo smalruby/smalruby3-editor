@@ -15,6 +15,8 @@ import {
     POST_TEST_LOOP_MESSAGE,
     STAGE_VARIABLE_ERROR_ID,
     stageVariableMessage,
+    TABLE_COLUMNS_ERROR_ID,
+    TABLE_COLUMNS_MESSAGE,
     UNSUPPORTED_NOTATION_ERROR_ID,
     UNSUPPORTED_NUMBER_ERROR_ID,
     UNSUPPORTED_COMMAND_ERROR_ID,
@@ -80,7 +82,8 @@ const blockMessage = (error) => {
  * @param {object} error - An error of ja-notation.
  * @returns {?object} The error, or null when it is not one of the words of
  *   the Japanese mode (a Ruby command, a number, Ruby with no Japanese form,
- *   a variable of the stage, `@`, the post-test loop).
+ *   a variable of the stage, the number of columns of a table, `@`, the
+ *   post-test loop).
  */
 const wordError = (error) => {
     const at = { line: error.line, column: error.column + 1 };
@@ -115,6 +118,8 @@ const wordError = (error) => {
                 name: error.name,
                 message: stageVariableMessage(error.name),
             };
+        case 'table-columns':
+            return { ...at, id: TABLE_COLUMNS_ERROR_ID, message: TABLE_COLUMNS_MESSAGE };
         case 'unknown-command':
             return {
                 ...at,

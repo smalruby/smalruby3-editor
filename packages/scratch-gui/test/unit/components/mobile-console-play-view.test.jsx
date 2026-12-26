@@ -6,7 +6,7 @@ import {
     shouldOpenConsolePlayView,
     useConsolePlayView,
 } from '../../../src/components/mobile-gui/use-console-play-view.js';
-import { PRINT_EVENT } from '../../../src/components/smalruby-console/smalruby-console.jsx';
+import { CHART_EVENT, PRINT_EVENT } from '../../../src/components/smalruby-console/smalruby-console.jsx';
 
 const base = (override) => ({
     event: CONSOLE_PLAY_VIEW_EVENTS.print,
@@ -56,6 +56,16 @@ const makeVm = () => {
 };
 
 describe('useConsolePlayView', () => {
+    test('opens the play view when a chart is drawn (issue #3694)', () => {
+        const vm = makeVm();
+        const onOpen = jest.fn();
+        renderHook((props) => useConsolePlayView(props), {
+            initialProps: { vm, active: true, isFullScreen: false, onOpen },
+        });
+        act(() => vm.runtime.emit(CHART_EVENT, { type: 'line', name: 'a', values: [1], count: 1 }));
+        expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
     test('opens the play view when a line is printed, once a run', () => {
         const vm = makeVm();
         const onOpen = jest.fn();

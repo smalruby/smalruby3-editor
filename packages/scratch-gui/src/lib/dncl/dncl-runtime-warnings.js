@@ -62,6 +62,13 @@ const messages = defineMessages({
             '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
         description: 'A warning in the console when the n of 乱数(n) (a random number) is less than 1 (check C7)',
     },
+    tableOutOfRange: {
+        id: 'gui.dnclRuntimeWarning.tableOutOfRange',
+        defaultMessage:
+            '{expression}: it is out of the table. {state, select, notTable {{name} is not a table yet.} empty {{name} has no rows.} other {The rows of {name} go from {first} to {lastRow}, and the columns from {first} to {lastColumn}.}} {operation, select, read {It goes on with an empty value.} other {It goes on without doing anything.}}',
+        description:
+            'A warning in the console when the row or the column of a table (a 2-dimensional array) is out of range (check C9)',
+    },
     aString: {
         id: 'gui.dnclRuntimeWarning.aString',
         defaultMessage: 'the string',
@@ -297,6 +304,26 @@ DESCRIBERS.randomBelowOne = (event) => {
         message: messages.randomBelowOne,
         values: { n: String(n), to: String(to) },
         expression: `乱数(${n})`,
+    };
+};
+
+DESCRIBERS.tableOutOfRange = (event, { indexBase }) => {
+    const { operation, row, column, rows, columns } = event.values;
+    const name = japaneseName(event.values.name);
+    let state = 'table';
+    if (columns === 0) state = 'notTable';
+    else if (rows === 0) state = 'empty';
+    return {
+        message: messages.tableOutOfRange,
+        values: {
+            state,
+            name,
+            operation: operation === 'read' ? 'read' : 'other',
+            first: String(indexBase),
+            lastRow: String(indexBase + rows - 1),
+            lastColumn: String(indexBase + columns - 1),
+        },
+        expression: `${name}[${shownIndex(row, indexBase)},${shownIndex(column, indexBase)}]`,
     };
 };
 

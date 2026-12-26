@@ -1086,6 +1086,7 @@ export default {
     'gui.classroom.lessonCourses.elementaryMiddle': 'Grades 3–4',
     'gui.classroom.lessonCourses.elementaryUpper': 'Grades 5–6',
     'gui.classroom.lessonCourses.juniorHigh': 'Junior high',
+    'gui.classroom.lessonCourses.highSchool': 'High school',
     'gui.classroom.lessonCourses.challenges': '{total} challenges',
     'gui.classroom.lessonCourses.challengesAdvanced':
         '{total} challenges ({required} required · {advanced} advanced)',
@@ -2338,6 +2339,8 @@ export default {
         'A post-test loop (a loop that runs once before it checks the condition) cannot be written in Japanese. Write the first run before the loop, then make it a "〜の間繰り返す" loop. You can write it in the Ruby tab.',
     'gui.rubyTab.dnclStageVariableError':
         'A variable of the stage ({name}) cannot be written in the Japanese tab. You can write it in the Ruby tab.',
+    'gui.rubyTab.dnclTableColumnsError':
+        'Write the number of columns of the table as a number from 1 to 1000, not as a variable or a calculation.',
     'gui.rubyTab.dnclUndefinedFunctionError':
         '"{name}" is a function that is not defined. Define it with "関数 {name}(…):".',
     'gui.rubyTab.dnclStringPlusNumberError':
@@ -2576,6 +2579,12 @@ export default {
     'gui.smalrubyConsole.warning': 'Warning',
     'gui.smalrubyConsole.warningCount': ' ({count} times)',
     'gui.smalrubyConsole.goToLine': 'Go to line {label}',
+    'gui.smalrubyConsole.chart.histogram': 'Frequency distribution of {name} ({count} values, class width {width})',
+    'gui.smalrubyConsole.chart.line': 'Line chart of {name} ({count} values)',
+    'gui.smalrubyConsole.chart.bar': 'Bar chart of {name} ({count} values)',
+    'gui.smalrubyConsole.chart.skipped': '{count} values that are not numbers are not counted.',
+    'gui.smalrubyConsole.chart.thinned': 'One in every {step} values is drawn (the list is long).',
+    'gui.smalrubyConsole.chart.empty': 'There are no numbers to draw.',
     'gui.dnclRuntimeWarning.indexOutOfRange':
         '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
@@ -2592,6 +2601,8 @@ export default {
         '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+    'gui.dnclRuntimeWarning.tableOutOfRange':
+        '{expression}: it is out of the table. {state, select, notTable {{name} is not a table yet.} empty {{name} has no rows.} other {The rows of {name} go from {first} to {lastRow}, and the columns from {first} to {lastColumn}.}} {operation, select, read {It goes on with an empty value.} other {It goes on without doing anything.}}',
     'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',

@@ -43,6 +43,25 @@ const methodOfArgument = (method) => ({
 const consoleReceiver = (ruby) => ruby.send(null, 'console', null);
 
 /**
+ * A chart of the console (`console.line_chart(@a)`, issue #3694): its first argument is the
+ * array the chart draws, and it takes the given number of arguments.
+ * @param {string} method - The method of the console.
+ * @param {number} count - How many arguments.
+ * @returns {object} The table entry.
+ */
+const consoleChart = (method, count) => ({
+    build: (args, ruby) => (args.length === count ? ruby.send(consoleReceiver(ruby), method, args) : null),
+    arrayArgument: true,
+});
+
+/** The charts of the console: the Japanese name of each method. */
+const CONSOLE_CHARTS = {
+    histogram: '度数分布を表示する',
+    line_chart: '折れ線グラフを表示する',
+    bar_chart: '棒グラフを表示する',
+};
+
+/**
  * No receiver: Ruby's own `puts` / `gets`, which are the console in a work with the console
  * extension (issue #2378).
  * @returns {null} No receiver.
@@ -92,6 +111,9 @@ const functionsFor = (receiverOf) => ({
     平方根: {
         build: (args, ruby) => (args.length === 1 ? ruby.send(ruby.constant('Math'), 'sqrt', args) : null),
     },
+    [CONSOLE_CHARTS.histogram]: consoleChart('histogram', 2),
+    [CONSOLE_CHARTS.line_chart]: consoleChart('line_chart', 1),
+    [CONSOLE_CHARTS.bar_chart]: consoleChart('bar_chart', 1),
 });
 
 /**
@@ -213,6 +235,20 @@ const consoleDisplayFor = (bareConsole) => (call, r) =>
     isConsoleCall(call.receiver, r, bareConsole) ? r.call('表示する', displayArgs(call.args, r)) : null;
 
 /**
+ * `console.histogram(@a, 1)` and the other charts of the console, in the Japanese.
+ * @param {object} call - The call.
+ * @param {object} r - The helpers of ja-notation.
+ * @returns {?object} The Japanese.
+ */
+const consoleChartCall = (call, r) =>
+    call.receiver && isConsole(call.receiver, r)
+        ? r.call(
+              CONSOLE_CHARTS[call.name],
+              (call.args || []).map((arg) => r.expression(arg)),
+          )
+        : null;
+
+/**
  * A method of one value that is a built-in of one argument (`x.to_i` → `整数(x)`).
  * @param {string} name - The built-in.
  * @returns {function(object, object): ?object} The reading.
@@ -222,6 +258,9 @@ const builtinOfReceiver = (name) => (call, r) =>
 
 /** What the calls of Smalruby's Ruby are in the Japanese (`puts` is added by `rubyToJaFor`). */
 const rubyCalls = {
+    histogram: consoleChartCall,
+    line_chart: consoleChartCall,
+    bar_chart: consoleChartCall,
     rand: (call, r) =>
         call.receiver
             ? null

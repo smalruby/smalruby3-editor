@@ -11,13 +11,14 @@ import { COURSE_CATEGORY_ORDER } from './lessons/courses.js';
 
 /**
  * The audience chips. `grades` is the range in the continuous numbering of
- * courses.js (小 1 = 1 … 中 3 = 9); a course matches when its range overlaps.
+ * courses.js (小 1 = 1 … 中 3 = 9, 高 1 = 10 … 高 3 = 12); a course matches when its range overlaps.
  */
 export const AUDIENCE_FILTERS = Object.freeze([
     { id: 'all', grades: null },
     { id: 'elementary-middle', grades: [3, 4] },
     { id: 'elementary-upper', grades: [5, 6] },
     { id: 'junior-high', grades: [7, 9] },
+    { id: 'high-school', grades: [10, 12] },
 ]);
 
 /** The category chips (null = すべて), in the order of the lessons library headings. */

@@ -47,6 +47,16 @@ describe('command-list: the Japanese commands', () => {
         expect(byId('not').text).toBe('not □');
     });
 
+    test('has the commands of a table in the console (issue #3676)', () => {
+        const commands = ['make-table', 'table-element', 'assign-table-element'].map(byId);
+        expect(commands.map((c) => [c.name, c.category, c.kind, c.text])).toEqual([
+            ['表を作る', 'console', 'statement', '□ = [[0, 0, 0]]'],
+            ['表の要素', 'console', 'value', '□[□,□]'],
+            ['表の要素を変える', 'console', 'statement', '□[□,□] = □'],
+        ]);
+        expect(ids('にじげん')).toEqual(['make-table', 'table-element', 'assign-table-element']);
+    });
+
     test('finds by the reading in hiragana', () => {
         expect(ids('ひょうじ')).toEqual(['display']);
         expect(ids('くりかえ')).toEqual(['for-up', 'for-down', 'while']);

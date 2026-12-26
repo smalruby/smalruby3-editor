@@ -22,3 +22,16 @@ export const setupForChallenge = (course, challenge) => ({
     ...(course.setup || {}),
     ...(challenge.setup || {}),
 });
+
+/**
+ * 「プログラムを入れる」でプログラムを見せる言語（どのタブを開くか）。ふつうはコースの言語。日本語のコースでも、
+ * 日本語モードで始めないチャレンジ（日本語で書けない TM2Scratch のブロックを使う H8 のレッスン 1）は、
+ * 日本語タブを使えないので、ブロック（コードタブ）にする。
+ * @param {object} course - チャレンジが入っているコース。
+ * @param {object} challenge - チャレンジ。
+ * @returns {string} `LANGUAGES` の値。
+ */
+export const insertLanguageFor = (course, challenge) =>
+    course.language === LANGUAGES.DNCL && setupForChallenge(course, challenge).rubyMode !== 'dncl'
+        ? LANGUAGES.BLOCKS
+        : course.language;

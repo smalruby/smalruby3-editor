@@ -102,6 +102,12 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 | `smalrubyConsole_print`        | `[TEXT] を表示する` | コマンド | コンソールに 1 行出す                        |
 | `smalrubyConsole_input`        | `入力する`          | 値       | コンソールで答えを待ち、答えを返す           |
 | `smalrubyConsole_inputInteger` | `整数を入力する`    | 値       | コンソールで答えを待ち、答えを整数にして返す |
+| `smalrubyConsole_makeTable` | `[LIST] を [COLUMNS] 列の表にする` | コマンド | リストを空にし、0 を列の数だけ入れて 1 行の表にする |
+| `smalrubyConsole_tableItem` | `[LIST] の [ROW] 行 [COLUMN] 列目` | 値 | 表の項目（範囲の外は空） |
+| `smalrubyConsole_setTableItem` | `[LIST] の [ROW] 行 [COLUMN] 列目を [VALUE] にする` | コマンド | 表の項目を変える（範囲の外は何もしない） |
+| `smalrubyConsole_tableColumns` | `[LIST] の列の数` | 値 | 「表にする」で決めた列の数（表にする前は 0） |
+| `smalrubyConsole_histogram` | `[リスト] の度数分布を表示する（階級の幅 [ ]）` | コマンド | リストの値の度数分布（ヒストグラム）をコンソールに描く |
+| `smalrubyConsole_chart` | `[リスト] を [折れ線グラフ / 棒グラフ] で表示する` | コマンド | リストの値を順に、折れ線グラフか棒グラフでコンソールに描く |
 
 - `入力する` は「聞いて待つ」の質問（文字なし）として尋ねる。「聞いて待つ」と同じ順番待ちに並び、
   答えは「答え」ブロックにも入る。`整数を入力する` も同じ（「答え」には打ったままの文字が入る）。
@@ -111,6 +117,39 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   数を打つことが多く、日本語モードは読むときに全角と半角の両方を受け付けるため
   （[`docs/dncl/policy.md`](../dncl/policy.md)）。`入力する` の答え（`【外部からの入力】`）は打ったままの文字で、変えない。
 
+### 表（2 次元配列）のブロック
+
+- 1 本のリストを、行ごとに並べた表として読み書きする（情報Ⅰの発展。2 次元配列）。
+  `n` 行 `m` 列目は、リストの `(n - 1) × 列の数 + m` 番目。行・列はブロックでは 1 から数える。
+- 列の数は「表にする」で決める。拡張機能が、動かしているあいだだけリストごとに覚える
+  （**作品には保存しない**。作品を読みこむと忘れる）。表にする前に読むと空・列の数は 0。
+  プログラムは、読む前に「表にする」を動かす（Ruby の `@a = [[0, 0, 0]]` と同じ順）。
+- 行を増やすときは、リストの「追加する」で列の数だけ項目を足す。
+- リストのメニューは、編集しているスプライトとステージのリストの名前（無いときは空）。
+
+### グラフ（データの可視化）
+
+![日本語タブで度数分布と折れ線グラフを描いたコンソール](screenshots/0104-console-chart-1280x800.png)
+
+- グラフはコンソールの行として **1 枚の絵** で出す（Jupyter のノートブックのように、上から順に残る）。
+  値を変えて描き直すと、前のグラフと見比べられる。行は作品に保存しない。消すのは［消す］と緑の旗・日本語タブの実行。
+  日本語モードはステージを使わなくても成り立つようにするため、ステージには描かない（人間と同意したモックアップの決まり）。
+- リストは、リストのブロックと同じく名前のメニューで選ぶ（スプライトのリストとステージのリスト）。
+  リストが無いとき（メニューが空の項目のとき）は Ruby・日本語で空の配列 `[]` と書き、ブロックに戻すと空の項目に戻る（描くと「描ける数がありません」）。
+- **グラフの種類は、引数の要らないものはドロップダウンで選ぶ**（折れ線グラフ・棒グラフ。種類を足すときもメニューに足す）。
+  引数の要るグラフ（度数分布の階級の幅）は個別のブロックにする。ブロックの引数をメニューで変える形は、
+  分かりにくくまちがいやすいので使わない（コンソールは日本語モードで高校生が使うため、簡単な形にする）。
+- 数でない値（文字・空の値）は数えず、グラフの下に「数でない値 N 個は数えていません」と出す。全角の数字も数として読む。
+- 度数分布の階級は、いちばん小さい値以下の「階級の幅の倍数」から始まる `[下限, 上限)`。階級の幅が 1 で整数のとき
+  （サイコロの目）は、値ごとに 1 本になる。0 以下・数でない幅は 1 として扱う。階級が 100 を超えるときは幅を広げる。
+- 折れ線グラフ・棒グラフの縦軸の下の端は 0。負の値があれば、いちばん小さい値にする。上の端はいちばん大きい値
+  （棒グラフは、値がすべて負のとき 0。折れ線グラフは、そのときもいちばん大きい値で、0 は入らない）。
+- 棒グラフは 0 の線（横軸）を基準に、正の値は上へ、負の値は下へ棒を伸ばす。左には両端の数と 0 を書く
+  （0 が端の数に近すぎて重なるときは、0 を書かない）。負の値が無いときの横軸は、いちばん下の 0。
+- 左の数が長いとき（`-12.34`・`100000` など）は、頭の文字や負号が切れないように、左の幅を広げてグラフを狭くする。
+- 折れ線グラフ・棒グラフは、1000 個を超えるリストを間引いて描く（何個ごとかをグラフの下に出す）。
+- VM はランタイムのイベント `SMALRUBY_CONSOLE_CHART` に、描くデータ（`chart-data.js` の形）を載せて出す。
+
 ## 日本語・Ruby との対応
 
 | 日本語                   | ブロック                       | Ruby                     |
@@ -118,6 +157,9 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 | `表示する(x)`            | `(x) を表示する`               | `puts(@x)`       |
 | `x = 【外部からの入力】` | `x を (入力する) にする`       | `@x = gets`      |
 | `x = 【整数を入力】`     | `x を (整数を入力する) にする` | `@x = gets.to_i` |
+| `度数分布を表示する(Kekka, 1)` | `[Kekka] の度数分布を表示する（階級の幅 (1)）` | `console.histogram(@_array_Kekka_, 1)` |
+| `折れ線グラフを表示する(Kekka)` | `[Kekka] を [折れ線グラフ] で表示する` | `console.line_chart(@_array_Kekka_)` |
+| `棒グラフを表示する(Kekka)` | `[Kekka] を [棒グラフ] で表示する` | `console.bar_chart(@_array_Kekka_)` |
 
 - 前の作品の `((入力する) の切り捨て)` も `gets.to_i`（`【整数を入力】`）として書き出す。
   Ruby・日本語から変換し直すと `整数を入力する` になる。
@@ -140,13 +182,43 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   （`puts`（言う）は出さない）。
 - smalruby3 gem では、`puts` / `gets`（`console.puts` / `console.gets` も）はいつもターミナルの表示と入力になる
   （Ruby のファイルだけでは、拡張機能が入っているかが分からないため。[`docs/smalruby3-gem/extensions.md`](../smalruby3-gem/extensions.md) の「コンソール拡張」）。
+  グラフ（`console.histogram` など）は、gem にはまだ実装が無い。
+- ルビータブでは `console.histogram(@kekka, 1)` / `console.line_chart(@kekka)` / `console.bar_chart(@kekka)`
+  （ステージのリストは `$kekka`。Ruby の 1 では `list("@kekka")`）。グラフの種類は Ruby・日本語ではメソッド（関数）の名前で分ける。
+
+表のブロックは、Ruby ではふつうの 2 次元配列（配列の配列）の形にする。添字は Ruby なので 0 から数える。
+日本語では要素を `点数[1,2]` と書く（表を作る形と列の数は Ruby と同じ形。[`../smalruby-dncl-spec.ja.md`](../smalruby-dncl-spec.ja.md) の「2 次元配列（表）」）。
+日本語では、11 列以上の表も `0` を列の数だけ並べて書く（Ruby の `[Array.new(12, 0)]` を読んで `0` に戻す。1000 列まで）。列の数がブロックの表と 1000 列より多い表は日本語では書けず、数で書くように伝えるエラーになる。
+
+| ブロック | Ruby |
+| --- | --- |
+| `点数 を 3 列の表にする` | `@点数 = [[0, 0, 0]]` |
+| `点数 を (n) 列の表にする` | `@点数 = [Array.new(@n, 0)]` |
+| `点数 の 2 行 3 列目` | `@点数[1][2]` |
+| `点数 の (i) 行 (j) 列目を 5 にする` | `@点数[@i - 1][@j - 1] = 5` |
+| `点数 の列の数` | `@点数[0].length` |
+
+- Ruby からブロックにするとき、`@a[i][j]` を表のブロックにするのは、**同じコードに `@a = [[...]]` か
+  `@a[i][j] = v` があるリスト**だけ（変換器の解析の印 `table`）。無いリストの `@a[i][j]` は、
+  いままでどおり「i 番目の項目の j 文字目」。そのため、プログラムは先に「表にする」を置く。
+- `@a = [[...]]` は、1 行で中身が全部 `0` のものだけを「表にする」にする。ほかの値・2 行以上は、
+  リストに入らない要素としてその行のエラー（いままでどおり）。
+- 列の数がブロック（変数・式）のときと、11 列以上のときは `@a = [Array.new(@n, 0)]` と書く（列の数だけ `0` を並べた 1 行。
+  10 列までは `0` を並べて書く。列の数だけ `0` を並べると、列の多い表で行がとても長くなるため）。
+  `Array.new` を読むのはこの形（`[Array.new(n, 0)]` をインスタンス・グローバル変数に入れる）だけで、
+  ほかの `Array.new` はいままでどおりその行のエラー。
+- 表にできるのはインスタンス変数（`@a`）・グローバル変数（`$a`）のリストだけ。ローカル変数のリストは対象外。
+  同じ名前の変数があるリスト（Ruby では `@_a_list_`）も表にできる。
+- 行の数（`@a.length`）は「リストの長さ」のブロックとぶつかるので、表のブロックにしない。
 
 ## 主要ファイル
 
 ### scratch-vm
 
 - `packages/scratch-vm/src/extensions/smalruby_console/index.js` — 拡張機能本体（`print` は
-  ランタイムのイベント `SMALRUBY_CONSOLE_PRINT` を出す。`input` は `sensing_askandwait` で尋ねる）
+  ランタイムのイベント `SMALRUBY_CONSOLE_PRINT` を出す。`input` は `sensing_askandwait` で尋ねる。
+  表のブロックの列の数は `_columns` に覚える）
+- `packages/scratch-vm/src/extensions/smalruby_console/chart-data.js` — グラフのデータ（度数分布の階級・間引き・数でない値の数）
 - `packages/scratch-vm/src/extensions/smalruby_console/translations.json` — i18n
 - `packages/scratch-vm/src/extensions/smalruby_console/console-icon.svg` / `console-icon-uri.js` — ブロックのアイコン
 - `packages/scratch-vm/src/extension-support/smalruby-extensions.js` — 登録（`smalrubyConsole`）
@@ -156,11 +228,14 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 - `packages/scratch-gui/src/lib/libraries/extensions/smalruby-console/` — 拡張機能ライブラリのエントリ
 - `packages/scratch-gui/src/lib/ruby-generator/smalruby-console.js` — ブロック → Ruby
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/smalruby-console.js` — Ruby → ブロック
+  （表のリストかは `analysis.js` の `table` の印で決める）
 - `packages/scratch-gui/src/lib/smalruby-console-loaded.js` — 作品にコンソールの拡張機能が入っているか（`puts` / `gets` の意味を決める）
 - `packages/scratch-gui/src/containers/ruby-tab/use-console-ruby-refresh.js` — ルビータブを開いたまま拡張機能を足したときに、Ruby を書き出しなおす
 - `packages/scratch-gui/src/containers/ruby-tab/smalruby-console-snippets.json` — `puts` / `gets` の補完
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` — コンソール（ステージに重ねる。
   VM の `SMALRUBY_CONSOLE_PRINT` と `PROJECT_START` を聞いて行を足す・消す）
+- `packages/scratch-gui/src/components/smalruby-console/smalruby-console-chart.jsx` — グラフの行（SVG の 1 枚の絵と見出し）
+- `packages/scratch-gui/src/lib/dncl/ja-notation-table.js` — 日本語の `度数分布を表示する` などと Ruby の対応
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console-button.jsx` — ステージの上のボタン
 - `packages/scratch-gui/src/components/smalruby-console/smalruby-console-slot.jsx` — 右の列のコンソールの
   置き場（コンソールはステージの子のまま、質問と答えをステージから受け、portal でここに描く）
@@ -187,8 +262,10 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 
 ## テスト
 
-- VM: `packages/scratch-vm/test/unit/extension_smalruby_console.js`
-- ブロック ⇔ Ruby: `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-table.test.js`
+- VM: `packages/scratch-vm/test/unit/extension_smalruby_console.js`、`packages/scratch-vm/test/unit/extension_smalruby_console_chart.js`（グラフ）
+- ブロック ⇔ Ruby: `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-table.test.js`、
+  `packages/scratch-gui/test/unit/lib/ruby-roundtrip/extension-smalruby-console-chart-table.test.js`（グラフ・日本語も）
+- グラフの行: `packages/scratch-gui/test/unit/components/smalruby-console-chart.test.jsx`
 - 日本語 ⇔ `puts` / `gets`: `packages/scratch-gui/test/unit/lib/dncl/dncl-bare-console.test.js`
 - gem: `ruby/smalruby3/test/console_test.rb`
 - 画面: `packages/scratch-gui/test/unit/components/smalruby-console.test.jsx`、

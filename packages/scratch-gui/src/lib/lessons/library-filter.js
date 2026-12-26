@@ -7,6 +7,16 @@ import { courseProgress } from './lesson-progress';
 export const LANGUAGE_ORDER = Object.freeze([LANGUAGES.BLOCKS, LANGUAGES.RUBY, LANGUAGES.DNCL]);
 
 /**
+ * レッスン表に出すコース。日本語のコース（`LANGUAGES.DNCL`）は日本語タブで書くので、日本語タブの無い表示の言葉
+ * （英語など）では出さない（開いても日本語タブに入れない）。
+ * @param {Array<object>} courses - コース。
+ * @param {boolean} japaneseTabAvailable - 日本語タブを出す表示の言葉か（`isJapaneseLocale`）。
+ * @returns {Array<object>} 出すコース。
+ */
+export const coursesForLibrary = (courses, japaneseTabAvailable) =>
+    japaneseTabAvailable ? courses : courses.filter((course) => course.language !== LANGUAGES.DNCL);
+
+/**
  * 上の段のジャンル（カテゴリ）のリンクで、いま見ているジャンルを決めるときの幅（px）。見出しがレッスン表の枠の上から
  * これより近くまで来たら、そのジャンルを見ているとする（同意したモックアップの値・#3286）。
  */

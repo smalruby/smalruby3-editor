@@ -513,7 +513,8 @@ class ExpressionReader {
     }
 
     /**
-     * A value and the indexes after it (`A[i]`, `A[i][j]`).
+     * A value and the indexes after it (`A[i]`, and `A[i,j]` of a table, which
+     * is the same tree as `A[i][j]` with `comma` on it).
      * @yields {object} The readings of its parts (./run.js).
      * @returns {object} The expression.
      */
@@ -522,8 +523,16 @@ class ExpressionReader {
         while (this.isOp('[')) {
             this.pos++;
             const index = yield this.readExpression();
-            this.expectOp(']');
             value = { type: 'Index', target: value, index, line: value.line, column: value.column };
+            if (this.isOp(',')) {
+                this.pos++;
+                const column = yield this.readExpression();
+                if (this.isOp(',')) {
+                    this.fail(this.peek(), '添字は 2 つまで（行と列）です。3 つ以上の添字は書けません');
+                }
+                value = { ...value, target: value, index: column, comma: true };
+            }
+            this.expectOp(']');
         }
         return value;
     }

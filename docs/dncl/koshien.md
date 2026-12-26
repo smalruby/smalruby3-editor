@@ -9,6 +9,7 @@
 - 拡張機能そのもの（ブロック・練習ゲーム・ルール）は [`docs/extension-koshien/README.md`](../extension-koshien/README.md)。
   ゲームの細かい動き（行動の回数・移動の予約・経路の重み）は、そちらの「関連ブロック」「練習ゲームのルール」が正。
 - 日本語モード全体は [`README.md`](README.md)。
+- 高校の情報Ⅰのコース「甲子園の AI をつくろう」（レッスン）で、この書き方を順に学べる（[`docs/lessons/README.md`](../lessons/README.md) の「コース「甲子園の AI をつくろう」のチャレンジ」）。
 
 ## 使い方
 

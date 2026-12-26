@@ -78,6 +78,9 @@ JaAST はただの JSON（クラスなし）なので、ほかの言語の実装
   `Append { target, value }` は `A に 値 を追加する`（配列の最後に足す。Ruby は `A.push(値)`、`A << 値` も読む）。
   ブロックの文は `closeLine`・`closeAfter`、自分の行で閉じたもの（DNCL 風の形）は `closeOwnLine`・`closeComment` も持ちます。
 - 式: `Number`・`String`・`Boolean`・`Name`・`Index`・`ArrayLiteral`・`Call`・`Unary`（`parens?`）・`Binary`・`RubyCode`。
+- `A[i,j]` は入れ子の `Index`（`A[i][j]` と同じ木）で、外側に `comma: true` が付きます。
+  `A[i,j]` と書けるのは表だけです。表とは、同じプログラムに `A = [[...]]` がある配列のことです（`src/tables.js`）。
+  表でない配列の `A[i,j]` は誤り（`not-a-table`）にし、`writeJa` は表の要素を `A[i,j]`、ほかを `A[i][j]` と書きます。
 - `RubyCode { text }` は日本語の形が無い Ruby をそのまま持ちます（`readRuby` だけが作ります）。
 
 ## テスト
@@ -97,6 +100,7 @@ npm run test:unit --workspace=packages/ja-notation
 | `ruby-to-ja.json` | Ruby → 日本語と誤り（Ruby は prism で解析する）                                                                                      |
 | `write-ja.json`   | JaAST → 日本語（式の括弧・演算子の書き方）                                                                                           |
 | `settings.json`   | 設定の読み書き（`read`・`sentences`・`programs`）と、設定のある Ruby ⇔ 日本語の両方向（`jaToRuby`・`rubyToJa`）                      |
+| `tables.json`     | 表（`A[i,j]`）の日本語 ⇔ Ruby、受け付ける書き方、誤り                                                                                |
 
 データの中の `table` は、各実装がテストの中で作る表の名前です:
 

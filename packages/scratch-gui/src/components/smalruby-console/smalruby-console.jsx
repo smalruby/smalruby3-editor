@@ -5,18 +5,23 @@ import ReactDOM from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import {
+    addSmalrubyConsoleChart,
     addSmalrubyConsoleLine,
     addSmalrubyConsoleWarning,
     CONSOLE_LINE_KINDS,
     clearSmalrubyConsole,
     setSmalrubyConsoleVisible,
 } from '../../reducers/smalruby-console.js';
+import { ConsoleChart } from './smalruby-console-chart.jsx';
 import { useSmalrubyConsoleSlot } from './smalruby-console-slot.jsx';
 import styles from './smalruby-console.css';
 
 // The runtime event the console extension emits for each printed line
 // (SmalrubyConsoleBlocks.PRINT_EVENT in scratch-vm).
 const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
+// The runtime event the console extension emits for each chart it draws, with the data of the
+// chart (SmalrubyConsoleBlocks.CHART_EVENT in scratch-vm, issue #3694).
+const CHART_EVENT = 'SMALRUBY_CONSOLE_CHART';
 // The event the Japanese tab emits when its run button starts the program, so
 // that the lines are cleared as by the green flag (Issue #2557, B17-4).
 const CLEAR_EVENT = 'SMALRUBY_CONSOLE_CLEAR';
@@ -80,23 +85,26 @@ const messages = defineMessages({
  * @param {Function} onLine - Adds a printed line.
  * @param {Function} onWarning - Adds a runtime warning.
  * @param {Function} onClear - Clears the lines.
+ * @param {Function} onChart - Adds a chart.
  */
-const useConsoleLines = (vm, onLine, onWarning, onClear) => {
+const useConsoleLines = (vm, onLine, onWarning, onClear, onChart) => {
     useEffect(() => {
         const runtime = vm && vm.runtime;
         if (!runtime || typeof runtime.on !== 'function') return () => {};
         const handlePrint = (text) => onLine(text);
         runtime.on(PRINT_EVENT, handlePrint);
+        runtime.on(CHART_EVENT, onChart);
         runtime.on(WARNING_EVENT, onWarning);
         runtime.on('PROJECT_START', onClear);
         runtime.on(CLEAR_EVENT, onClear);
         return () => {
             runtime.removeListener(PRINT_EVENT, handlePrint);
+            runtime.removeListener(CHART_EVENT, onChart);
             runtime.removeListener(WARNING_EVENT, onWarning);
             runtime.removeListener('PROJECT_START', onClear);
             runtime.removeListener(CLEAR_EVENT, onClear);
         };
-    }, [vm, onLine, onWarning, onClear]);
+    }, [vm, onLine, onWarning, onClear, onChart]);
 };
 
 /**
@@ -168,6 +176,7 @@ WarningLine.propTypes = {
  * @param {?string} props.question - The question the program waits on (null when none).
  * @param {boolean} props.visible - Whether the console is shown.
  * @param {?object} props.vm - The VM.
+ * @param {Function} props.onAddChart - Adds a chart the program drew.
  * @param {Function} props.onAddLine - Adds a line.
  * @param {Function} props.onAddWarning - Adds a runtime warning, or counts it again.
  * @param {Function} props.onClear - Clears the lines.
@@ -182,6 +191,7 @@ const SmalrubyConsole = ({
     question,
     visible,
     vm,
+    onAddChart,
     onAddLine,
     onAddWarning,
     onClear,
@@ -198,7 +208,7 @@ const SmalrubyConsole = ({
     const asking = question !== null && typeof question !== 'undefined';
 
     const handleLine = useCallback((text) => onAddLine(text, CONSOLE_LINE_KINDS.output), [onAddLine]);
-    useConsoleLines(vm, handleLine, onAddWarning, onClear);
+    useConsoleLines(vm, handleLine, onAddWarning, onClear, onAddChart);
     const handleGoToLine = useCallback(
         (lineNumber) => {
             if (vm && vm.runtime) vm.runtime.emit(GO_TO_LINE_EVENT, lineNumber);
@@ -264,7 +274,10 @@ const SmalrubyConsole = ({
                     <div className={styles.empty}>{intl.formatMessage(messages.empty)}</div>
                 ) : null}
                 {lines.map((line, index) =>
-                    line.kind === CONSOLE_LINE_KINDS.warning ? (
+                    // The lines are only ever added at the end or all cleared.
+                    line.kind === CONSOLE_LINE_KINDS.chart ? (
+                        <ConsoleChart chart={line.chart} key={index} />
+                    ) : line.kind === CONSOLE_LINE_KINDS.warning ? (
                         // The lines are only ever added at the end or all cleared.
                         <WarningLine key={index} line={line} onGoToLine={handleGoToLine} />
                     ) : (
@@ -309,11 +322,13 @@ SmalrubyConsole.propTypes = {
         PropTypes.shape({
             count: PropTypes.number,
             kind: PropTypes.string,
+            chart: PropTypes.object,
             label: PropTypes.string,
             line: PropTypes.number,
             text: PropTypes.string,
         }),
     ).isRequired,
+    onAddChart: PropTypes.func,
     onAddLine: PropTypes.func.isRequired,
     onAddWarning: PropTypes.func,
     onClear: PropTypes.func.isRequired,
@@ -327,6 +342,7 @@ SmalrubyConsole.propTypes = {
 
 SmalrubyConsole.defaultProps = {
     inColumn: false,
+    onAddChart: () => {},
     onAddWarning: () => {},
     onQuestionAnswered: () => {},
     onShow: () => {},
@@ -339,6 +355,7 @@ const mapStateToProps = (state) => ({
 });
 
 const mapDispatchToProps = (dispatch) => ({
+    onAddChart: (chart) => dispatch(addSmalrubyConsoleChart(chart)),
     onAddLine: (text, kind) => dispatch(addSmalrubyConsoleLine(text, kind)),
     onAddWarning: (warning) => dispatch(addSmalrubyConsoleWarning(warning)),
     onClear: () => dispatch(clearSmalrubyConsole()),
@@ -346,5 +363,5 @@ const mapDispatchToProps = (dispatch) => ({
     onShow: () => dispatch(setSmalrubyConsoleVisible(true)),
 });
 
-export { CLEAR_EVENT, GO_TO_LINE_EVENT, PRINT_EVENT, SmalrubyConsole, WARNING_EVENT };
+export { CHART_EVENT, CLEAR_EVENT, GO_TO_LINE_EVENT, PRINT_EVENT, SmalrubyConsole, WARNING_EVENT };
 export default connect(mapStateToProps, mapDispatchToProps)(SmalrubyConsole);

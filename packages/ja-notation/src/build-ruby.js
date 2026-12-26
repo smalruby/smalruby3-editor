@@ -21,6 +21,8 @@
 import { rubyParameterName } from './parameter-name.js';
 import { each, run } from './run.js';
 import { indexToRuby, settingsOf } from './settings.js';
+import { tableNamesOf } from './tables.js';
+import { walkStatements } from './walk-statements.js';
 
 /**
  * A call: `receiver.name(args)`, an operator (`name` is `+`, `-@`, `!`, `[]`,
@@ -112,28 +114,6 @@ const RUBY = {
 
 /** The binary operators of the Japanese that are the same in Ruby. */
 const SAME_OPERATORS = new Set(['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>=']);
-
-/**
- * Walk the statements of a JaAST (into blocks), calling `visit` on each. The
- * blocks are followed with a stack of their own, so blocks in blocks of any
- * depth do not run out of the call stack (./run.js).
- * @param {Array<object>} body - The statements.
- * @param {function(object): void} visit - Called with each statement.
- */
-const walkStatements = (body, visit) => {
-    const bodies = [body];
-    while (bodies.length > 0) {
-        bodies.pop().forEach((statement) => {
-            visit(statement);
-            if (statement.type === 'If') {
-                statement.branches.forEach((branch) => bodies.push(branch.body));
-                if (statement.elseBody) bodies.push(statement.elseBody);
-            } else if (statement.body) {
-                bodies.push(statement.body);
-            }
-        });
-    }
-};
 
 /**
  * Walk the expressions under a node (a statement or an expression), with a
@@ -270,6 +250,7 @@ class RubyBuilder {
         this.functions = ownFunctionsFirst(program, options.functions || {});
         this.passthrough = options.passthrough || new Set();
         this.names = analyze(program, this.functions);
+        this.tables = tableNamesOf(program);
         this.settings = settingsOf(program);
         this.params = null;
         this.errors = [];
@@ -319,6 +300,30 @@ class RubyBuilder {
     }
 
     /**
+     * `A[i,j]` is an element of a table: an error for an array the program does not make a
+     * table. (`A[i][j]` is not: it is also a letter of a string in an array.)
+     * @param {object} e - The Index.
+     */
+    checkTable(e) {
+        if (!e.comma) return;
+        const array = e.target.target;
+        if (array.type !== 'Name') {
+            this.fail('not-a-table', '「[行,列]」は、表の名前のすぐ後に書いてください', e);
+            return;
+        }
+        const { name } = array;
+        if (this.params && this.params.has(name)) {
+            const message = `関数の引数「${name}」は表として使えないので、添字は 1 つです`;
+            this.fail('not-a-table', message, e, { name });
+        } else if (!this.tables.has(name)) {
+            const message =
+                `「${name}」は表にしていない配列なので、添字は 1 つです。` +
+                `表にするには、先に「${name} = [[0, 0, 0]]」のように書いてください`;
+            this.fail('not-a-table', message, e, { name });
+        }
+    }
+
+    /**
      * An expression.
      * @param {object} e - The JaAST expression.
      * @yields {object} The walks of its parts (./run.js).
@@ -335,6 +340,7 @@ class RubyBuilder {
             case 'Name':
                 return this.name(e);
             case 'Index':
+                this.checkTable(e);
                 return call(yield this.expression(e.target), '[]', [yield this.index(e.index)]);
             case 'ArrayLiteral':
                 return { type: 'ArrayNode', elements: yield each(e.elements, (x) => this.expression(x)) };
@@ -483,6 +489,7 @@ class RubyBuilder {
      */
     *write(target, value) {
         if (target.type === 'Index') {
+            this.checkTable(target);
             return call(yield this.expression(target.target), '[]=', [yield this.index(target.index), value]);
         }
         const name = this.variableName(target.name);
@@ -567,6 +574,7 @@ class RubyBuilder {
      */
     *opWrite(target, operator, value) {
         if (target.type === 'Index') {
+            this.checkTable(target);
             return {
                 type: 'IndexOperatorWriteNode',
                 receiver: yield this.expression(target.target),

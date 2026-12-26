@@ -273,6 +273,53 @@ const JA_COMMANDS = [
         text: '【外部からの入力】',
         reading: 'にゅうりょく がいぶ',
     },
+    // The tables of the console (2-dimensional arrays, issue #3676)
+    {
+        id: 'make-table',
+        name: '表を作る',
+        category: 'console',
+        kind: 'statement',
+        text: '□ = [[0, 0, 0]]',
+        reading: 'ひょう つくる にじげん はいれつ',
+    },
+    {
+        id: 'table-element',
+        name: '表の要素',
+        category: 'console',
+        kind: 'value',
+        text: '□[□,□]',
+        reading: 'ひょう ようそ そえじ にじげん はいれつ',
+    },
+    {
+        id: 'assign-table-element',
+        name: '表の要素を変える',
+        category: 'console',
+        kind: 'statement',
+        text: '□[□,□] = □',
+        reading: 'ひょう ようそ かえる だいにゅう にじげん はいれつ',
+    },
+    // The charts of the console (issue #3694)
+    fromSnippet('度数分布を表示する', {
+        id: 'histogram',
+        name: '度数分布を表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'どすうぶんぷ ひすとぐらむ ぐらふ かいきゅう',
+    }),
+    fromSnippet('折れ線グラフを表示する', {
+        id: 'line-chart',
+        name: '折れ線グラフを表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'おれせんぐらふ ぐらふ',
+    }),
+    fromSnippet('棒グラフを表示する', {
+        id: 'bar-chart',
+        name: '棒グラフを表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'ぼうぐらふ ぐらふ',
+    }),
 ];
 
 /**

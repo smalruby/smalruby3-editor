@@ -24,6 +24,7 @@ const third = course('third', [3, 3], 'sound-and-shapes');
 const upper = course('upper', [5, 6], 'apps-and-games');
 const wide = course('wide', [3, 9], 'basics');
 const junior = course('junior', [8, 8], 'apps-and-games');
+const high = course('high', [10, 10], 'basics');
 const none = { id: 'none', audience: null, category: 'basics', lessons: [] };
 const all = [third, upper, wide, junior, none];
 
@@ -42,16 +43,24 @@ describe('matchesAudience', () => {
         expect(matchesAudience(junior, 'elementary-upper')).toBe(false);
     });
 
+    test('高校のコース（学年 10〜12）は「高校」で出て、「中学」では出ない（#3715）', () => {
+        expect(matchesAudience(high, 'high-school')).toBe(true);
+        expect(matchesAudience(high, 'junior-high')).toBe(false);
+        expect(matchesAudience(junior, 'high-school')).toBe(false);
+        expect(matchesAudience(wide, 'high-school')).toBe(false);
+    });
+
     test('対象の無いコースは「すべて」のときだけ出す', () => {
         expect(matchesAudience(none, 'junior-high')).toBe(false);
     });
 
-    test('対象の絞り込みは 4 つ（すべて・小 3〜4・小 5〜6・中学）', () => {
+    test('対象の絞り込みは 5 つ（すべて・小 3〜4・小 5〜6・中学・高校）', () => {
         expect(AUDIENCE_FILTERS.map((f) => f.id)).toEqual([
             'all',
             'elementary-middle',
             'elementary-upper',
             'junior-high',
+            'high-school',
         ]);
     });
 });
