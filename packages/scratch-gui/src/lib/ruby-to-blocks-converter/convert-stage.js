@@ -50,8 +50,9 @@ const ConvertStage = {
         const depth = this._context.processDepth || 0;
         this._context.processDepth = depth + 1;
 
-        const startLine = this._getNodeStartLine(node);
-        const endLine = this._getNodeEndLine(node) || startLine;
+        // The lines of a node of a module read from another sprite are kept in the tables of that module
+        const { lineToNodeMap, containerNodeRanges } = this._importedModuleOf(node) || this._context;
+        const { startLine, endLine } = this._linesInOwnCode(node);
 
         if (startLine !== null && endLine !== null) {
             const isContainerNode =
@@ -74,12 +75,12 @@ const ConvertStage = {
                 if (node instanceof ModuleNode) {
                     rangeEntry.moduleName = node.name;
                 }
-                this._context.containerNodeRanges.push(rangeEntry);
+                containerNodeRanges.push(rangeEntry);
             } else {
                 for (let line = startLine; line <= endLine; line++) {
-                    const existingEntry = this._context.lineToNodeMap.get(line);
+                    const existingEntry = lineToNodeMap.get(line);
                     if (!existingEntry || depth < existingEntry.depth) {
-                        this._context.lineToNodeMap.set(line, { node, depth });
+                        lineToNodeMap.set(line, { node, depth });
                     }
                 }
             }

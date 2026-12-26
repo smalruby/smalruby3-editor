@@ -187,7 +187,8 @@ export default function (Generator) {
         // (we've already manually processed it above)
         block._skipNextInScrub = true;
 
-        // If this is a module method, store the code separately and suppress from main output
+        // A module method is written in the module, not in the main output: scrub_ puts it there after
+        // it adds the comments of the block, so the comments go to the module too
         if (moduleSource !== null) {
             // Extract module name (handle super_of: suffix)
             let moduleName = moduleSource;
@@ -195,11 +196,7 @@ export default function (Generator) {
             if (superOfIdx !== -1) {
                 moduleName = moduleName.substring(0, superOfIdx);
             }
-            if (!Generator._moduleMethodCodes[moduleName]) {
-                Generator._moduleMethodCodes[moduleName] = [];
-            }
-            Generator._moduleMethodCodes[moduleName].push(code);
-            return '';
+            block._moduleNameInScrub = moduleName;
         }
 
         return code;

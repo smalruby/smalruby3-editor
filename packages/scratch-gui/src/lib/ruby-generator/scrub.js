@@ -343,7 +343,18 @@ export default function (Generator) {
             // A value-only line (`@a # c`) is a value block by itself: its code has no line break.
             code = `${code} # ${inlineComment.trim()}`;
         }
-        return commentCode + code + nextCode + endCode;
+        const written = commentCode + code + nextCode + endCode;
+        // A method of a module goes to the code of the module with its comments (issue #5114)
+        if (block._moduleNameInScrub) {
+            const moduleName = block._moduleNameInScrub;
+            delete block._moduleNameInScrub;
+            if (!this._moduleMethodCodes[moduleName]) {
+                this._moduleMethodCodes[moduleName] = [];
+            }
+            this._moduleMethodCodes[moduleName].push(written);
+            return '';
+        }
+        return written;
     };
 
     return Generator;

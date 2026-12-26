@@ -426,6 +426,64 @@ const NodeUtils = {
         return null;
     },
 
+    /**
+     * The first and the last line of a node in the code that it is in: this code, or the code of the
+     * module read from another sprite.
+     * @param {object} node - The node.
+     * @returns {{startLine: ?number, endLine: ?number}} The lines, or null for a node without a place.
+     */
+    _linesInOwnCode(node) {
+        const linesOf = () => {
+            const startLine = this._getNodeStartLine(node);
+            return { startLine, endLine: this._getNodeEndLine(node) || startLine };
+        };
+        const imported = this._importedModuleOf(node);
+        return imported ? this._withImportedCode(imported, linesOf) : linesOf();
+    },
+
+    /**
+     * Run a function with a module read from another sprite as the code being converted: the lines and
+     * the parents are those of the module, and the nodes of the other codes have no line. The blocks and
+     * the comments are the same ones.
+     * @param {object} imported - The entry of `importedModules`.
+     * @param {Function} callback - The function.
+     * @returns {*} What the function returns.
+     */
+    _withImportedCode(imported, callback) {
+        const context = this._context;
+        const { sourceCode, byteToChar, rootNode, lineToNodeMap, containerNodeRanges, importedModules } = context;
+        const { newlineBytes, newlineBytesSource } = context;
+        const parentOfNode = this._parentIndex();
+        const thisCode = { code: sourceCode, byteToChar, root: rootNode, parentOfNode: parentOfNode || new Map() };
+        Object.assign(context, {
+            sourceCode: imported.code,
+            byteToChar: imported.byteToChar,
+            newlineBytes: imported.newlineBytes,
+            newlineBytesSource: imported.code,
+            rootNode: imported.root,
+            parentOfNode: imported.parentOfNode,
+            lineToNodeMap: imported.lineToNodeMap,
+            containerNodeRanges: imported.containerNodeRanges,
+            importedModules: [thisCode, ...importedModules.filter((entry) => entry !== imported)],
+        });
+        try {
+            return callback();
+        } finally {
+            imported.newlineBytes = context.newlineBytes;
+            Object.assign(context, {
+                sourceCode,
+                byteToChar,
+                newlineBytes,
+                newlineBytesSource,
+                rootNode,
+                parentOfNode,
+                lineToNodeMap,
+                containerNodeRanges,
+                importedModules,
+            });
+        }
+    },
+
     _getLoc(node) {
         // A module read from another sprite is not in this code: its place is the `include`
         const imported = this._importedModuleOf(node);
