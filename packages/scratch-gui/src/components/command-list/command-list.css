@@ -29,17 +29,6 @@
     font-weight: $font-weight-bold;
 }
 
-.close {
-    width: $size-touch-target;
-    height: $size-touch-target;
-    border: 1px solid $color-border;
-    border-radius: $radius-small;
-    background-color: $color-surface;
-    color: $color-text;
-    font: inherit;
-    cursor: pointer;
-}
-
 /* The box that narrows the list: the form of the input of the design system, the purple border
    and ring on hover and focus. */
 .search {

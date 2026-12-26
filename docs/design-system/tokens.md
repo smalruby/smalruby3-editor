@@ -126,11 +126,11 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | トークン | 値 | 何を出すか | なぜその順か |
 |---|---|---|---|
 | （ツールボックス）〜 `$z-index-stage-question` | `40`〜`49` | ブロックの画面・ステージの部品 | 上流の層（下の「上流の層」） |
-| `$z-index-ruby-toolbar-popup` | `100` | Ruby タブのツールバーの開くメニュー | Ruby のエディタ（Monaco）の上 |
 | `$z-index-lesson-quiz-shield` | `459` | レッスンのクイズのあいだの受け皿 | 下の画面を押せなくし、上のヒント・課題バーは押せるようにする |
 | `$z-index-lesson-hint-minimized` | `460` | 小さくしたヒントの札・「ヒントを見てみよう」 | 受け皿の上、課題バーの全文の下（全文を隠さない） |
 | `$z-index-lesson-task-bar-pinned` | `470` | 課題バーの全文のパネル（開いたまま） | 小さくしたヒントの札の上 |
-| `$z-index-lesson-readiness-check` | `479` | じゅんびチェックのパネル | 課題バーの全文の上、「できた！」の下 |
+| `$z-index-lesson-readiness-check` | `471` | じゅんびチェックのパネル | 課題バーの全文の上、ツールバーの開くメニューの下（問いを出したままメニューを開いても、項目が隠れない） |
+| `$z-index-ruby-toolbar-popup` | `479` | Ruby タブ・日本語タブのツールバーの開くメニュー（スプライトの候補・`⋯`） | エディタ（Monaco）と、開いたままの課題バーの全文・じゅんびチェックのパネルの上（出したままキーボードでメニューを開いても、項目が隠れない）。「できた！」の下 |
 | `$z-index-card` | `480` | チュートリアルのカード・「できた！」など（上流） | |
 | `$z-index-tooltip-overlay` | `481` | 吹き出しの幕（上流） | |
 | `$z-index-floating-panel` | `485` | 動かせるパネルの幕（先生のパネル・アクティビティ図） | メニューバーのメニューとモーダルの下。マウスの操作は後ろへ通す |
@@ -140,6 +140,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-lesson-readiness-offer` | `495` | 「先にじゅんびチェックをする？」 | 自動で出るヒントに隠れないよう吹き出しと課題バーの上、モーダルの下 |
 | `$z-index-menu-bar-balloon` | `500`（= `$z-index-loader`） | メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ | メニューバーの上、モーダルの下 |
 | `$z-index-modal-overlay` / `$z-index-modal` | `501` / `510` | モーダルの幕・モーダル（上流） | デバッグのモーダルの幕も 510（上流の直書き） |
+| `$z-index-truncated-text` | `511` | 「…」で省略した文字の全体（[`components/truncated-text.md`](components/truncated-text.md)） | モーダルの中の文字にも使うので、モーダルの上、アラートの下 |
 | `$z-index-alerts` | `520` | アラート（スモウルビーで 490 から上げた） | セッション切れをモーダルの上に出す |
 | `$z-index-toast` | `600` | トースト（操作の結果の知らせ・先生の退室依頼） | モーダルとアラートの上 |
 | `$z-index-drag-layer` | `1000` | ドラッグの層（上流） | |
@@ -164,13 +165,14 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 |---|---|---|---|
 | `$z-index-mobile-sprite-panel` | `100` | スプライトのタブの一覧 | タブの中身（Blockly のツールボックス 40 など）を覆う |
 | `$z-index-mobile-paint-toolbar-toggle` | `100` | 絵のエディタのツールバーを開け閉めするボタン | 絵のエディタの上の段（1 + sticky）の上 |
-| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ドラッグの層（1000）の下 |
+| `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ツールバーの開くメニュー（`$z-index-ruby-toolbar-popup` の 479）とドラッグの層（1000）の下 |
 | `$z-index-mobile-bar` | `9000` | 上のバー・下のタブ | タブの中身・エディタ・Monaco の上 |
 | `$z-index-mobile-side-rail` | `9200` | 左のサイドレール | バーの上 |
 | `$z-index-mobile-notice` | `9300` | スマホの使い方の案内 | サイドレールの上、ドロワーの下（操作を塞がない） |
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
+| `$z-index-mobile-truncated-text` | `10001` | 「…」で省略した文字の全体（スマホのときだけ 511 から上げる） | モーダルの幕の上、アラートの下 |
 | `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ上流の 520 から上げる） | PC と同じく、モーダルの上に出す。Google Picker の下 |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |

@@ -33,6 +33,10 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 - **コンピューターから読み込む**: 選ぶ画面で 1 つ選ぶ → `.sb3` なら、いまの書きこみの許可を画面を出さずに確かめる（`queryPermission`。
   答えは保存先のコントローラーの `writePermission` に残す。許可の画面は出さない）→ 置きかえの確かめ・Studuino のレッスンの確かめ（upstream のまま）→ 読み込みを名乗って読み込む →
   読み込めたらそのファイルにつなぐ。`.sb`・`.sb2` は開くがつながない。選ぶ画面をキャンセルしたら何も変えない。
+  選ぶ画面が止められた・失敗したら、いまの `<input>` の画面で選びなおす。ただし選ぶ画面は人の操作の続き（user activation）を
+  使い切ることがあり、続きが無いと `<input>` の画面は出ない（押しても何も起きないように見える）。そのため、続きが無いとき
+  （`navigator.userActivation.isActive` が false）は「もう一度押してください」の知らせを出し、次に押したときは選ぶ画面を出さずに
+  `<input>` の画面で開く（止められたときはこのブラウザでは以後ずっと、失敗したときは次の 1 回だけ）。押しなおしたら、その知らせは閉じる。
 - **コンピューターに保存する**: Ruby をブロックへ変える → 保存先と名前を選ぶ画面（名前の候補は「作品名.sb3」）→ そのファイルにつないで書く。
   書けなかったら前の保存先に戻し、「変更あり」のまま知らせる。選ぶ画面をキャンセルしたら何も変えない。
   選ぶ画面か書きこみが端末の設定で止められたら（`SecurityError`・`NotAllowedError`）、その場でダウンロードにし、理由を 1 回だけ知らせる。
@@ -48,7 +52,8 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 
 ブラウザの `alert`・`confirm`（「〜の内容」という見出しの黒い箱）は使わず、デザインシステムの部品で出す。
 
-- **知らせ**（自動保存を止めた: `conflict`・`missing`・`failed`、書きこみを止めた端末でダウンロードに切りかえた、ファイルに書けなかった）は、
+- **知らせ**（自動保存を止めた: `conflict`・`missing`・`failed`、書きこみを止めた端末でダウンロードに切りかえた、ファイルに書けなかった、
+  読み込むの選ぶ画面を開けなかったので押しなおしてほしい）は、
   画面の上の**注意のアラート**（`lib/alerts/index.jsx` の `computerFile*`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md) の `.warn`）。
   読む前に消えないよう、時間では消さずに閉じるボタンで閉じる。新しい知らせは前の知らせと置きかえる（重ねない）。
   自動保存を止めた理由（redux の `saveTarget.problem`）が外れたら（「直ちに保存」で書けた・つなぎなおした・作品が差しかわった）、
@@ -71,8 +76,25 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | 書けなかったので自動保存を止めた | `computerFileAutoSaveFailed` | `computer-file-alert-auto-save-failed` |
 | 書きこみを止めた端末なのでダウンロードにした | `computerFileWriteBlocked` | `computer-file-alert-write-blocked` |
 | ファイルに書けなかった | `computerFileSaveFailed` | `computer-file-alert-save-failed` |
+| 読み込むの選ぶ画面が止められた・失敗し、`<input>` の画面も出せなかった | `computerFileOpenRetry` | `computer-file-alert-open-retry` |
+
+スマホの画面（`MobileGui`）では、メニューバーの「直ちに保存」「コンピューターに保存する」「コンピューターから読み込む」が無いので、
+押す先の名前を出す知らせ（自動保存を止めた `conflict`・`missing`・`failed`、読み込むの押しなおし、書きこみを止めた端末の知らせ）は、ドロワー（メニュー ☰）にある項目の名前を指す文に差しかえる
+（`components/computer-file-alert-text/`。スマホの画面かは `ResponsiveGui` と同じ `lib/use-is-mobile-gui.js` で決める）。PC の画面の文は変えない。
+
+| 知らせ | PC の画面 | スマホの画面 |
+|---|---|---|
+| ほかで変わったので自動保存を止めた | 上書きは「直ちに保存」、両方を残すは「コンピューターに保存する」 | 上書きはメニュー（☰）の「保存」、両方を残すは「名前をつけて保存...」 |
+| 見つからないので自動保存を止めた | 「コンピューターに保存する」で保存 | メニュー（☰）の「名前をつけて保存...」で保存 |
+| 書けなかったので自動保存を止めた | 「直ちに保存」でもう一度、または「コンピューターに保存する」 | メニュー（☰）の「保存」でもう一度、または「名前をつけて保存...」 |
+| 読み込むの押しなおし | もう一度「コンピューターから読み込む」 | もう一度メニュー（☰）の「次から開く」の「デバイス」 |
+| 書きこみを止めた端末（表示モードを「スマホ」にした PC や、狭い窓でも出る） | これからも「コンピューターに保存する」でダウンロード | これからもメニュー（☰）の「保存」と「名前をつけて保存...」でダウンロード |
 
 確認のダイアログの `data-testid` は `computer-file-overwrite-dialog`（本文）・`-cancel`・`-overwrite`。
+
+| ほかで変わったので自動保存を止めた（注意のアラート） | ファイルの上書き（確認のダイアログ） |
+|---|---|
+| ![自動保存を止めた注意のアラート](screenshots/0101-alert-auto-save-conflict-1280x800.png) | ![ファイルの上書きの確認のダイアログ](screenshots/0102-overwrite-dialog-1280x800.png) |
 
 ## 直ちに保存・自動保存の流れ
 
@@ -82,7 +104,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 - **自動保存**: 変更が止まってから 30 秒で上書きする。タブが隠れたときは待たずに上書きする。待ちを始めたときの世代を覚え、
   作品が差しかわっていたら書かない。Ruby タブ・日本語タブの編集も変更として数える（VM は PROJECT_CHANGED を出さないので、
   `rubyCode` が modified のまま変わったら数える）。書く前に Ruby をブロックへ変え、誤りがあれば画面を出さずに見送り「変更あり」を残す（F2）。
-  変えると Ruby の「変更あり」が消え、Ruby タブを離れるときの変換が走らないので、Ruby タブと同じくモジュールをほかのスプライトへ写す（v2・`syncModules`）。
+  変えると Ruby の「変更あり」が消え、Ruby タブを離れるときの変換が走らないが、モジュールをほかのスプライトへ写すのは変換の HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply のあとに行う（v2・`syncModules`）。
   書き終えて変更が無ければ、ページを閉じるときの確かめを出さない（`projectChanged` を戻す）。
 - **エラーの印を消す**: 自動保存・直ちに保存・Ctrl+S でコードがエラーなしでブロックに変わったら（`rubyCode` の modified が、コードはそのままで外れたら）、
   Ruby タブ・日本語タブは、タブを離れるときの変換が成功したときと同じくエラーの印（`smalruby` の marker）とエラーの吹き出しを消す
@@ -125,6 +147,19 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
   同じときだけ書く。違えば書かずに捨てる（古いファイルに新しい作品を書かない）。
 - **変更の数を数える**: 保存を始めたときの変更の数を覚え、書き終えたときに同じなら「変更なし」にする。保存中に編集されたら「変更あり」のまま残し、
   次の自動保存で書く。
+- **読み込みの直後は、人の入力が来るまで変更を数えない**: scratch-blocks は、開いた作品のブロックのコメントを描くときに、
+  人の操作なしで `block_comment_collapse`（値は変わらない）と `block_comment_move`（描いた位置への調整）を出し、VM はそれを
+  `PROJECT_CHANGED` にする（読み込みの約 0.1〜0.2 秒あと）。これを数えると、開いただけで「変更あり」になり、自動保存が書く。
+  そこで `PROJECT_LOADED` のあとは、人の入力（`pointerdown`・`keydown`・`drop`）が来るまで、長くても 2 秒は `PROJECT_CHANGED` を数えない。
+  人の編集は入力のあとに来るので落とさない。スプライトの切りかえ（`workspaceUpdate`）では待たない（スプライトを足したときなど、
+  人の入力と本物の変更のあいだに描きなおしが挟まる経路があり、本物の変更を落とすため）。
+- **スプライトの切りかえ・コードのタブへ戻るときの描きなおしは、値で見分ける**: このときも scratch-blocks はブロックのコメントを
+  描きなおして `block_comment_collapse`・`block_comment_move` を出すが、値は VM が持っているものと同じ。VM（`Blocks.blocklyListen`）は、
+  コメントの位置・畳み・大きさ・文が変わったときだけ `PROJECT_CHANGED` を出す（ADR 0011）。
+  位置は 1 ピクセルに満たない差を数えない（Scratch で保存した作品は位置を小数で持ち、scratch-blocks は整数で描くため、
+  読み込みのときに編集中でなかったスプライトへ初めて切りかえると、その差の移動が出る）。
+  Smalruby の `scratch-blocks-comment-icon-patch.js` は、VM にまだ位置の無いコメント（Ruby から作った（0, 0））だけに、描いた位置を書く
+  （描く前の仮の位置を書くと、そのあとの移動が「値が変わった」ことになるため）。
 - **書きこみは 1 本ずつ**: 保存の途中で次の保存が来たら、終わってから最後の 1 回だけ書く。
 - **ファイルのつながり（FileSystemFileHandle）は redux に入れない**（直列化できない）。モジュールの中に世代と一緒に持ち、redux には
   `{kind, name, generation, status, dirtyCount, problem}` だけを置く。
@@ -171,6 +206,8 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | B7 | 作品の読み込み中（loading の状態） | 自動保存しない |
 | B8 | タブが隠れた・閉じる | 隠れたときに保存する。閉じるときは、変更があればいまの確かめを出す |
 | B9 | 自動保存が失敗したあとに編集 | 失敗の知らせが残り、黙って何度も失敗しない |
+| B10 | ブロックのコメントがある作品を開いて、何もしない | 「変更あり」にならず、自動保存しない。開いたあとに押してから編集すれば、変更として数える |
+| B11 | ブロックのコメントがある作品（Scratch で保存したものを含む）で、スプライトを切りかえる（読み込みのときに編集中でなかったスプライトへ初めて切りかえるときも）・コスチューム / 音 / Ruby / 日本語のタブからコードのタブへ戻る | 「変更あり」にならず、自動保存しない。コメントを動かす・畳む・大きさを変える・文を変えると、変更として数える |
 
 ### C. 許可と環境
 
@@ -230,6 +267,8 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | `packages/scratch-gui/src/containers/computer-file-auto-save.jsx` | 自動保存をつなぐ（Ruby を画面を出さずにブロックへ変えてから書く。何も描かない。`gui.jsx` に置く） |
 | `packages/scratch-gui/src/lib/computer-file-prompts.js` | 知らせと問いを画面の受け手に渡す（知らせの種類 → アラートの id。受け手がいなければ何も出さず、上書きもしない） |
 | `packages/scratch-gui/src/containers/computer-file-prompts.jsx` | 知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手。`gui.jsx` に置く |
+| `packages/scratch-gui/src/components/computer-file-alert-text/` | 知らせ（注意のアラート）の文。スマホの画面では、ドロワーにある項目の名前を指す文に差しかえる（`computerFileAlertMessage`） |
+| `packages/scratch-gui/src/lib/use-is-mobile-gui.js` | いまスマホの画面（`MobileGui`）かを返す hook（`ResponsiveGui` と知らせの文が同じ判断を使う） |
 | `packages/scratch-gui/src/components/computer-file-overwrite-dialog/` | 上書きしますか の確認のダイアログ |
 | `packages/scratch-gui/src/containers/computer-file-save-status.jsx` | メニューバーの右の「直ちに保存」・「保存中」「保存されました」（`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/project-loader-utils.js` | 読み込みに失敗して前の作品に戻したら、保存先も前に戻す。前の作品にも戻せなかったら、パソコンのファイルも Google ドライブも外す |

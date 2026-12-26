@@ -15,6 +15,18 @@ export default {
     'gui.computerFile.autoSaveFailed':
         'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。「ただちにほぞん」でもういちどほぞんするか、「コンピューターにほぞんする」をつかってください。',
     'gui.computerFile.needsPermission': 'おすと、ファイルにほぞんしてよいかをきいてからほぞんします。',
+    'gui.computerFile.openRetry':
+        'ファイルをえらぶがめんをひらけませんでした。もういちど「コンピューターからよみこむ」をおしてください。',
+    'gui.computerFile.autoSaveConflictMobile':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされたため、じどうほぞんをとめました。うわがきするときはメニュー（☰）の「ほぞん」を、りょうほうをのこすときは「なまえをつけてほぞん...」をつかってください。',
+    'gui.computerFile.autoSaveMissingMobile':
+        'ファイルがみつからない（いどうした・なまえをかえた・けした）ため、じどうほぞんをとめました。メニュー（☰）の「なまえをつけてほぞん...」でさくひんをほぞんしてください。',
+    'gui.computerFile.autoSaveFailedMobile':
+        'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。メニュー（☰）の「ほぞん」でもういちどほぞんするか、「なまえをつけてほぞん...」をつかってください。',
+    'gui.computerFile.openRetryMobile':
+        'ファイルをえらぶがめんをひらけませんでした。もういちどメニュー（☰）の「つぎからひらく」の「デバイス」をおしてください。',
+    'gui.computerFile.writeBlockedMobile':
+        'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからもメニュー（☰）の「ほぞん」と「なまえをつけてほぞん...」でダウンロードします。',
     'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',
@@ -45,6 +57,8 @@ export default {
     'gui.rubyTab.dnclIndexConfirm.confirm': 'かきかえる',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200Bしていはんいを\u200Bへんこう',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchからよみこむ',
@@ -238,11 +252,40 @@ export default {
     'gui.japaneseTabLock.locked': 'いまは にほんごタブは つかえません',
     'gui.japaneseTabLock.switchAnyway': 'それでも つかう',
     'gui.textbookLayout.joinClassroom': 'クラスにさんか...',
-    'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、もどせません。',
-    'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
+    'gui.textbookLayout.resetSettings': 'せっていのリセット',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、リセットできません。',
+    'gui.textbookLayout.resetDisplay': 'ひょうじのせっていをリセット...',
+    'gui.textbookLayout.resetConfirmTitle': 'ひょうじのせっていをリセット',
     'gui.textbookLayout.resetConfirm':
         'さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
     'gui.textbookLayout.resetConfirmOk': 'さいしょにもどす',
+    'gui.textbookLayout.resetAll': 'すべてのせっていときろくをリセット...',
+    // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    'gui.resetAll.title': 'すべてのせっていときろくを\u200Bリセットしますか？',
+    'gui.resetAll.keepsProjects': 'ほぞんしたさくひんはきえません。',
+    'gui.resetAll.removes': 'このたんまつにのこっている、つぎのものがきえます。もとにはもどせません。',
+    'gui.resetAll.display':
+        'ひょうじのせってい（げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうなど）',
+    'gui.resetAll.lessons': 'レッスンのすすみ（できたチャレンジ{count}こ）',
+    'gui.resetAll.joined': 'クラスへのさんか（{name}・しゅっせきばんごう{seatNumber}）',
+    'gui.resetAll.joinedName': 'クラスへのさんか（{name}）',
+    'gui.resetAll.joinedSeat': 'クラスへのさんか（しゅっせきばんごう{seatNumber}）',
+    'gui.resetAll.joinedOnly': 'クラスへのさんか',
+    'gui.resetAll.leaves': 'クラスからでます。ていしゅつしたさくひんはのこります。',
+    'gui.resetAll.teacherLogin': 'せんせいのログイン',
+    'gui.resetAll.teacherLoginAndGrade': 'せんせいのログインと、そうごうのひょうかのせってい',
+    'gui.resetAll.overallGrade': 'せんせいがきめたそうごうのひょうかのせってい',
+    'gui.resetAll.others': 'そのほかのきろく（じどうちかんやれんしゅうあいてのせってい、あんないをみたきろくなど）',
+    'gui.resetAll.keptTitle': 'のこるもの',
+    'gui.resetAll.kept': 'パソコンやGoogleドライブにほぞんしたさくひん',
+    'gui.resetAll.unsaved':
+        'ひらいているさくひんに、ほぞんしていないへんこうがあります。ほぞんするとリセットできます。いらないさくひんなら、さきにあたらしいさくひんをつくってください。',
+    'gui.resetAll.save': 'コンピューターにほぞんする',
+    'gui.resetAll.teacherWork':
+        'クラスかんりに、へんきゃくしていないコメントなどのとちゅうのさぎょうがあります。さきにおわらせるか、ログアウトしてください。',
+    'gui.resetAll.cancel': 'キャンセル',
+    'gui.resetAll.confirm': 'リセットする',
+    'gui.resetAll.busy': 'リセットしています...',
     'gui.menuBar.classroomSubmit': 'ていしゅつする',
     'gui.menuBar.classroomSubmitted': 'ていしゅつずみ ✓',
     'gui.menuBar.classroomReturned': 'へんきゃくずみ ✓',
@@ -286,6 +329,10 @@ export default {
     'gui.classroom.studentJoin.codeLabel': 'さんかコード（せんせいがみせている 6 もじ）',
     'gui.classroom.studentJoin.teacherQuestion':
         'あなたはせんせいですか？ クラスをつくると、せいとにくばるさんかコードがでます。',
+    'gui.classroom.error.joinCodeLength':
+        'さんかコードは 6 もじです。せんせいがだしているコードとみくらべて、もういちどいれてください。',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'このさんかコードには、つかえないもじがはいっています。せんせいがだしているコードと 1 もじずつみくらべて、もういちどいれてください。',
     'gui.classroom.error.invalidJoinCode':
         'このさんかコードのかだいはみつかりませんでした。せんせいがだしているコードと 1 もじずつみくらべて、もういちどいれてください。',
     'gui.classroom.error.classroomInactive': 'このかだいはおわっています。',
@@ -536,13 +583,14 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルをせっていしました。',
     'gui.alerts.thumbnailError': 'サムネイルをせっていできませんでした。あとでもういちどおためしください。',
 
-    'gui.koshienTestModal.title': 'スモウルビーこうしえんのAIをためす',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200Bこうしえんの\u200BAIをためす',
     'gui.koshienTestModal.tooLong':
         'このAIは おおきすぎて、URLで ビューアに わたせません。Ruby（.rb）ファイルとして ほぞんし、ビューアから よみこんで ためしてください。',
     'gui.koshienTestModal.downloadAi': 'AIを ファイルに ほぞん',
     'gui.koshienSettingsModal.title': 'こうしえんのれんしゅうせってい',
     'gui.koshienSettingsModal.map': 'れんしゅうマップ',
-    'gui.koshienSettingsModal.side': 'じぶんのプレイヤー',
+    'gui.koshienSettingsModal.side': 'じぶんのプレイヤー（スタートいち）',
     'gui.koshienSettingsModal.rival': 'あいてのAI',
     'gui.koshienSettingsModal.rivalGoal': 'ゴールゆうせん',
     'gui.koshienSettingsModal.rivalItem': 'アイテムゆうせん',
@@ -566,6 +614,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'プレイちゅう',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
+    'gui.koshienMockPanel.statusHalted': 'エラーでていし',
     'gui.koshienMockPanel.tipCoordinate': 'ざひょう',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -1277,7 +1326,9 @@ export default {
     'gui.smalruby3.blockDisplayModal.operator_mod': '(　) を (　) でわったあまり',
     'gui.smalruby3.blockDisplayModal.operator_round': '(　) をししゃごにゅう',
     'gui.smalruby3.blockDisplayModal.operator_mathop': '(　) の [ぜったいち▼]',
-    'gui.extensionLibrary.showAllExtensions': 'すべてのかくちょうきのうをひょうじ',
+    // 折り返しの目印（\u200B）は extension-library.css の .title と .show-all-extensions-text が使う。見出しは上流の訳に足したもの
+    'gui.extensionLibrary.chooseAnExtension': 'かくちょう\u200Bきのうを\u200Bえらぶ',
+    'gui.extensionLibrary.showAllExtensions': 'すべての\u200Bかくちょうきのうを\u200Bひょうじ',
 
     // MicroBit More - Tilt gesture labels (override to match microbit extension)
     'mbitMore.gesturesMenu.tiltUp': 'うえにかたむいた',
@@ -2028,7 +2079,6 @@ export default {
     'gui.rubyToolbar.commandList': 'めいれいいちらん',
     'gui.rubyToolbar.commandListTitle': 'エディタのひだりにめいれいのいちらんをだす',
     'gui.commandList.title': 'めいれいいちらん',
-    'gui.commandList.close': 'めいれいいちらんをとじる',
     'gui.commandList.search': 'めいれいをさがす（れい: くりかえす、ひょうじ）',
     'gui.commandList.empty': 'あうめいれいがありません。ほかのことばでさがしてください。',
     'gui.commandList.statement': 'ぶん',

@@ -62,6 +62,15 @@ import {
 } from './submission-lib';
 import { ttlWithinClassroom } from './retention-lib';
 import {
+  BROADCAST_PARTITION,
+  broadcastMarkTtl,
+  broadcastReadPartition,
+  isBroadcastActive,
+  toTeacherBroadcast,
+  type TeacherBroadcast,
+} from './broadcast-lib';
+import { inboxPartitions, mergeInboxes } from './inbox-lib';
+import {
   classAssignmentStatus,
   isValidClassSeatId,
   latestPresenceBySeat,
@@ -690,6 +699,17 @@ export async function verifyGoogleIdToken(idToken: string): Promise<TeacherIdent
   }
 }
 
+/**
+ * The email of a Microsoft user, or null. Only an email Microsoft marks as
+ * verified (`xms_edov`) is used. The claim arrives as a boolean or as a string
+ * depending on the account type; anything unexpected counts as not verified.
+ */
+function verifiedMicrosoftEmail(payload: Record<string, unknown>): string | null {
+  const verified = [true, 'true', '1', 1].includes(payload.xms_edov as string | number | boolean);
+  const { email } = payload;
+  return verified && typeof email === 'string' && email.includes('@') ? normalizeEmail(email) : null;
+}
+
 export async function verifyMicrosoftIdToken(idToken: string): Promise<TeacherIdentity> {
   if (!MICROSOFT_CLIENT_ID) {
     throw new AuthError('Microsoft authentication is not configured');
@@ -708,10 +728,7 @@ export async function verifyMicrosoftIdToken(idToken: string): Promise<TeacherId
     if (!oid) {
       throw new AuthError('Invalid Microsoft token payload');
     }
-    // Microsoft puts the email in `email` or, failing that, `preferred_username`
-    // (which is the UPN, normally an email address).
-    const rawEmail = (payload.email || payload.preferred_username) as string | undefined;
-    const email = rawEmail && rawEmail.includes('@') ? normalizeEmail(rawEmail) : null;
+    const email = verifiedMicrosoftEmail(payload as Record<string, unknown>);
     return { sub: oid, email };
   } catch (err) {
     if (err instanceof AuthError) throw err;
@@ -8274,19 +8291,59 @@ async function handleReportSharedAssignment(
 // This API is deliberately read-only for teachers (list + mark-read): the
 // single writer stays on the admin side, so notices cannot be forged from
 // the editor.
+// 全員へのお知らせ（issue #5143）は同じ表の別のパーティションに置く（形は broadcast-lib.ts）。
+
+/** ClassroomNotifications の 1 つのパーティションを、新しい順に全部読む。 */
+const queryNotificationPartition = (partition: string): Promise<Record<string, unknown>[]> =>
+  queryAll({
+    TableName: NOTIFICATIONS_TABLE,
+    KeyConditionExpression: 'teacherSub = :sub',
+    ExpressionAttributeValues: { ':sub': partition },
+    ScanIndexForward: false,
+  });
+
+/** いま出している全員へのお知らせの本体（新しい順）。 */
+async function loadActiveBroadcasts(): Promise<Record<string, unknown>[]> {
+  const now = Date.now();
+  return (await queryNotificationPartition(BROADCAST_PARTITION)).filter(item => isBroadcastActive(item, now));
+}
+
+/** 先生に出す全員へのお知らせ。読めなかったときは null（空の配列は「いま出すものが無い」）。 */
+async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroadcast[] | null> {
+  try {
+    const [items, marks] = await Promise.all([
+      loadActiveBroadcasts(),
+      queryNotificationPartition(broadcastReadPartition(identity.sub)),
+    ]);
+    const markById = new Map(marks.map(mark => [mark.notificationId, mark]));
+    return items.map(item => toTeacherBroadcast(item, markById.get(item.notificationId)));
+  } catch (err) {
+    // 足した読み取りの失敗で、これまでの受信箱まで読めなくしない（fail-open）。
+    // 画面は結果を覚えるので、「お知らせ無し」と取りちがえて大事なお知らせを消さないよう null で知らせる。
+    console.error('Failed to load broadcasts:', err);
+    return null;
+  }
+}
+
+/** 自分宛ての個別のお知らせ（sub の受信箱と、共同の先生としてメールに届いた分）を新しい順に読む。 */
+async function loadInbox(identity: TeacherIdentity): Promise<Record<string, unknown>[]> {
+  const results = await Promise.all(inboxPartitions(identity.sub, identity.email).map(partition =>
+    docClient.send(new QueryCommand({
+      TableName: NOTIFICATIONS_TABLE,
+      KeyConditionExpression: 'teacherSub = :sub',
+      ExpressionAttributeValues: { ':sub': partition },
+      // notificationId starts with the ISO createdAt → newest first.
+      ScanIndexForward: false,
+      Limit: NOTIFICATION_LIST_LIMIT,
+    }))));
+  return mergeInboxes(results.map(result => result.Items || []), NOTIFICATION_LIST_LIMIT);
+}
 
 async function handleListNotifications(
   identity: TeacherIdentity,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const result = await docClient.send(new QueryCommand({
-    TableName: NOTIFICATIONS_TABLE,
-    KeyConditionExpression: 'teacherSub = :sub',
-    ExpressionAttributeValues: { ':sub': identity.sub },
-    // notificationId starts with the ISO createdAt → newest first.
-    ScanIndexForward: false,
-    Limit: NOTIFICATION_LIST_LIMIT,
-  }));
-  const notifications = (result.Items || []).map(item => ({
+  const [inbox, broadcasts] = await Promise.all([loadInbox(identity), listBroadcastsFor(identity)]);
+  const notifications = inbox.map(item => ({
     notificationId: item.notificationId,
     type: item.type || 'admin_message',
     title: item.title,
@@ -8295,8 +8352,9 @@ async function handleListNotifications(
     readAt: item.readAt || null,
     createdAt: item.createdAt,
   }));
+  // unreadCount は受信箱だけの数。broadcasts を知らない古い画面のバッジを変えないため。
   const unreadCount = notifications.filter(n => !n.readAt).length;
-  return { statusCode: 200, body: JSON.stringify({ notifications, unreadCount }) };
+  return { statusCode: 200, body: JSON.stringify({ notifications, unreadCount, broadcasts }) };
 }
 
 async function handleMarkNotificationsRead(
@@ -8313,14 +8371,7 @@ async function handleMarkNotificationsRead(
     // No explicit ids = mark everything currently unread, bounded by the
     // same window the list endpoint shows, so "open panel → clear badge"
     // stays consistent with what the teacher actually saw.
-    const result = await docClient.send(new QueryCommand({
-      TableName: NOTIFICATIONS_TABLE,
-      KeyConditionExpression: 'teacherSub = :sub',
-      ExpressionAttributeValues: { ':sub': identity.sub },
-      ScanIndexForward: false,
-      Limit: NOTIFICATION_LIST_LIMIT,
-    }));
-    ids = (result.Items || [])
+    ids = (await loadInbox(identity))
       .filter(item => !item.readAt)
       .map(item => String(item.notificationId));
   } else if (
@@ -8338,25 +8389,74 @@ async function handleMarkNotificationsRead(
   }
 
   const now = new Date().toISOString();
+  const partitions = inboxPartitions(identity.sub, identity.email);
   let updated = 0;
   for (const notificationId of ids) {
-    try {
-      await docClient.send(new UpdateCommand({
-        TableName: NOTIFICATIONS_TABLE,
-        // The key includes the caller's own teacherSub, so a teacher can
-        // never touch another teacher's rows regardless of the ids sent.
-        Key: { teacherSub: identity.sub, notificationId },
-        UpdateExpression: 'SET readAt = if_not_exists(readAt, :now)',
-        // Never create phantom rows for ids that don't exist (TTL races).
-        ConditionExpression: 'attribute_exists(notificationId)',
-        ExpressionAttributeValues: { ':now': now },
-      }));
-      updated += 1;
-    } catch (err) {
-      if ((err as { name?: string }).name !== 'ConditionalCheckFailedException') throw err;
-    }
+    // 同じお知らせが sub とメールの両方に届いていることがある。両方に付け、1 件と数える。
+    const marked = await Promise.all(partitions.map(async (teacherSub) => {
+      try {
+        await docClient.send(new UpdateCommand({
+          TableName: NOTIFICATIONS_TABLE,
+          // The key is built from the caller's own identity, so a teacher can
+          // never touch another teacher's rows regardless of the ids sent.
+          Key: { teacherSub, notificationId },
+          UpdateExpression: 'SET readAt = if_not_exists(readAt, :now)',
+          // Never create phantom rows for ids that don't exist (TTL races).
+          ConditionExpression: 'attribute_exists(notificationId)',
+          ExpressionAttributeValues: { ':now': now },
+        }));
+        return true;
+      } catch (err) {
+        if ((err as { name?: string }).name !== 'ConditionalCheckFailedException') throw err;
+        return false;
+      }
+    }));
+    if (marked.includes(true)) updated += 1;
   }
   return { statusCode: 200, body: JSON.stringify({ updated }) };
+}
+
+/**
+ * POST /notifications/broadcasts/mark — 全員へのお知らせに、自分の「読んだ」「閉じた」の印を付ける。
+ * 印を付けられるのは、いま出しているお知らせだけ。ほかの id は黙って飛ばす（既読の API と同じ）。
+ */
+async function handleMarkBroadcasts(
+  identity: TeacherIdentity,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { notificationIds } = body;
+  if (
+    !Array.isArray(notificationIds) ||
+    notificationIds.length === 0 ||
+    notificationIds.length > NOTIFICATION_LIST_LIMIT ||
+    !notificationIds.every(id => typeof id === 'string' && id.length <= 200)
+  ) {
+    throw new ValidationError(
+      `notificationIds must be a non-empty array of at most ${NOTIFICATION_LIST_LIMIT} strings`,
+    );
+  }
+  // 印は付けるだけで外せない。false を黙って無視すると外れたように見えるので 400 にする。
+  const flags = [body.read, body.dismissed].filter(flag => flag !== undefined);
+  if (flags.length === 0 || flags.some(flag => flag !== true)) {
+    throw new ValidationError('read or dismissed must be true');
+  }
+  const marks = [
+    ...(body.read ? ['readAt = if_not_exists(readAt, :now)'] : []),
+    ...(body.dismissed ? ['dismissedAt = if_not_exists(dismissedAt, :now)'] : []),
+  ];
+
+  const ids = new Set(notificationIds);
+  const targets = (await loadActiveBroadcasts()).filter(item => ids.has(item.notificationId));
+  const now = new Date().toISOString();
+  await Promise.all(targets.map(item => docClient.send(new UpdateCommand({
+    TableName: NOTIFICATIONS_TABLE,
+    // キーは自分の印のパーティションに固定。お知らせの本体にも、ほかの先生の印にも届かない。
+    Key: { teacherSub: broadcastReadPartition(identity.sub), notificationId: item.notificationId },
+    UpdateExpression: `SET ${marks.join(', ')}, #ttl = :ttl`,
+    ExpressionAttributeNames: { '#ttl': 'ttl' },
+    ExpressionAttributeValues: { ':now': now, ':ttl': broadcastMarkTtl(item) },
+  }))));
+  return { statusCode: 200, body: JSON.stringify({ updated: targets.length }) };
 }
 
 // --- Main handler ---
@@ -8432,6 +8532,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
       result = await handleMarkNotificationsRead(identity, body);
+
+    } else if (method === 'POST' && path === '/notifications/broadcasts/mark') {
+      const token = extractBearerToken(event.headers?.authorization);
+      const identity = await verifyTeacherIdToken(token);
+      result = await handleMarkBroadcasts(identity, body);
 
     // --- みんなの課題 (shared assignment library) routes (own root path) ---
     } else if (method === 'POST' && path === '/shared-assignments') {

@@ -53,9 +53,11 @@ import {
     noteJapaneseRun,
     startJapaneseVisit,
 } from '../lib/dncl/dncl-japanese-visit';
+import { NIL_PLACEMENT_ERROR_ID } from '../lib/dncl/dncl-nil-placement';
 import { errorsInPaste, isEmptyRange, shiftRangeLines } from '../lib/dncl/dncl-paste-report';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
+import { firstErrorText, rubyTabBlockErrors } from '../lib/dncl/dncl-ruby-block-errors';
 import { rubyAfterRun, rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
@@ -72,7 +74,7 @@ import {
     UNSUPPORTED_NUMBER_ERROR_ID,
     findBlanks,
 } from '../lib/dncl/dncl-validator';
-import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
+import { BAD_ARGUMENTS_ERROR_ID, RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
 import downloadBlob from '../lib/download-blob';
@@ -84,7 +86,6 @@ import { markJapaneseUsable, noteJapaneseProjectLoaded } from '../lib/japanese-t
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
-import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
@@ -943,13 +944,6 @@ const RubyTab = (props) => {
         });
     }, []);
 
-    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
-    // does not cover the editor again each time the tab opens.
-    const handleCloseCommandListDrawer = useCallback(() => {
-        saveCommandListOpen(false);
-        setCommandListOpen(false);
-    }, []);
-
     const handleInsertCommand = useCallback(
         (command) => {
             if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
@@ -1143,6 +1137,10 @@ const RubyTab = (props) => {
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
             // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
             if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
+            // An argument the table tells the reason of (a koshien list not chosen, #5025): Japanese too.
+            if (err.id === BAD_ARGUMENTS_ERROR_ID) return err.message;
+            // `不定` where the blocks cannot have it (#3371): Japanese too, it says where to write it.
+            if (err.id === NIL_PLACEMENT_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
                 // A Japanese name is a function to define, not a Ruby command.
                 return intl.formatMessage(
@@ -1347,19 +1345,22 @@ const RubyTab = (props) => {
                     }
 
                     // Dry-run blocks conversion (no apply — no side effects)
-                    const converter = await targetCodeToBlocks(vm, rubyCode.target, rubyResult.ruby, intl, {
-                        version: rubyVersion,
-                    });
+                    const convert = (ruby) =>
+                        targetCodeToBlocks(vm, rubyCode.target, ruby, intl, { version: rubyVersion });
+                    const converter = await convert(rubyResult.ruby);
                     if (!converter.result) {
                         if (onCannotWrite) {
-                            onCannotWrite({ texts: [dnclValidationErrorMessage] });
+                            onCannotWrite({ texts: [firstErrorText(converter.errors, dnclValidationErrorMessage)] });
                             return false;
                         }
-                        const errors = converter.errors.map((err) => ({
-                            ...err,
-                            text: dnclValidationErrorMessage,
-                        }));
-                        showErrors(errors);
+                        showErrors(
+                            await rubyTabBlockErrors({
+                                ruby: currentRuby,
+                                backErrors: converter.errors,
+                                convert,
+                                fallback: dnclValidationErrorMessage,
+                            }),
+                        );
                         return false;
                     }
                     dryRun = { ruby: currentRuby, dncl: dnclResult.dncl, sourceMap: rubyResult.sourceMap };
@@ -1486,7 +1487,9 @@ const RubyTab = (props) => {
                         const converter = await targetCodeToBlocks(vm, target, back.ruby, intl, {
                             version: rubyVersion,
                         });
-                        return converter.result ? null : { text: dnclValidationErrorMessage };
+                        return converter.result
+                            ? null
+                            : { text: firstErrorText(converter.errors, dnclValidationErrorMessage) };
                     },
                 });
             }
@@ -1767,16 +1770,9 @@ const RubyTab = (props) => {
             if (converter.result) {
                 converter
                     .apply()
-                    .then(async () => {
+                    .then(() => {
                         clearErrors();
-                        if (rubyCode.target && String(newVersion) === '2') {
-                            try {
-                                await syncModules(vm, rubyCode.target, intl, newVersion);
-                            } catch (e) {
-                                // eslint-disable-next-line no-console
-                                console.error('Module sync error:', e);
-                            }
-                        }
+                        // The HOC synced the modules to the other sprites in the apply (v2, Issue #3562)
                         updateRubyCodeTargetState(vm.editingTarget, newVersion);
                     })
                     .catch((error) => {
@@ -2491,11 +2487,12 @@ const RubyTab = (props) => {
             .filter((err) => err.line <= lines.length)
             .map((err) => {
                 const lineEnd = lines[err.line - 1].length + 1;
-                // A command, a number, `@` / `$` (issue #1674) and a blank `□` (issue #2776) are
-                // marked where they are written.
+                // A command, a number, `@` / `$` (issue #1674), a blank `□` (issue #2776) and a
+                // misplaced `不定` (issue #3371) are marked where they are written.
                 const command =
                     (err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
                         err.id === BLANK_ERROR_ID ||
+                        err.id === NIL_PLACEMENT_ERROR_ID ||
                         err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
                         err.id === FORBIDDEN_PREFIX_ERROR_ID) &&
                     err.column + err.name.length <= lineEnd;
@@ -2734,7 +2731,7 @@ const RubyTab = (props) => {
                     targetCodeToBlocksHOC(intl)
                         .then((converter) => {
                             if (converter.result) {
-                                return converter.apply().then(async () => {
+                                return converter.apply().then(() => {
                                     modified = false;
                                     clearErrors();
                                     // Leaving the Japanese tab makes the blocks again (new ids): the green
@@ -2748,14 +2745,8 @@ const RubyTab = (props) => {
                                             japanese: editorRef.current ? editorRef.current.getValue() : '',
                                         });
                                     }
-                                    if (rubyCode.target && String(rubyVersion) === '2') {
-                                        try {
-                                            await syncModules(vm, rubyCode.target, intl, rubyVersion);
-                                        } catch (e) {
-                                            // eslint-disable-next-line no-console
-                                            console.error('Module sync error:', e);
-                                        }
-                                    }
+                                    // The HOC synced the modules to the other sprites in the apply
+                                    // (v2, Issue #3562)
                                     if (!modified) {
                                         const etChanged = editingTarget && editingTarget !== prev.editingTarget;
                                         if ((isVisible && !prev.isVisible) || etChanged) {
@@ -2962,7 +2953,6 @@ const RubyTab = (props) => {
                                     : null
                             }
                             onInsert={handleInsertCommand}
-                            onClose={handleCloseCommandListDrawer}
                         />
                     </div>
                 )}

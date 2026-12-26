@@ -50,7 +50,7 @@ const NAMES = {
     Ruby: 'ruby',
     'settings-join-classroom': 'join',
     'settings-handy-features': 'handy',
-    'settings-reset-display': 'reset',
+    'settings-reset': 'reset',
     'settings-classroom-management': 'teacher',
     'settings-block-display': 'blocks',
 };
