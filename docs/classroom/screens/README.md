@@ -4,6 +4,9 @@
 
 | 画面 | ファイル |
 |---|---|
+| 先生: ログイン | [teacher-login.md](teacher-login.md) |
+| 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
+| 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
 | 生徒: 出席番号選び・席を待つ | [student-seat.md](student-seat.md) |
 | 生徒: 参加完了・始め方 | [student-joined.md](student-joined.md) |
 | 生徒: 提出の確認・提出できました | [student-submit.md](student-submit.md) |
