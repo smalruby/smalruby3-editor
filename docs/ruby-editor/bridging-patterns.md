@@ -270,6 +270,8 @@ end
   - 無い（`hello` のまま置いた）: ブロックは何もしないので、何も書かない。戻り値を読むブロックには、VM と同じ空の値を書く（上の「メソッドブロックが前に無い」と同じ `""`・`0`・`false`。「リスト [a] を戻り値にする」は `@a = [""]`）。
   - 欄にブロックを入れた（変数のブロックなど）: VM はブロックの**値**を名前として探すので、Ruby では書けない。`@r.reverse!` と書くと `@r` が変わってしまうため、`@r.to_s.reverse!` と書き、変換器が直し方の分かるエラーにする（`bangMethodReceiver`）。
 - 1 つの文の中で 2 つ以上の値を使うとき（`("ab" * 3).length + "cd".reverse.length`）は「最後に動いた」が正しくないので、それぞれの値をスプライトの変数 `@_ret1` / `@_ret2` に控える（`return-value-temps.js`）。コードで使っている `@_retN` の番号は飛ばす。
+  - **`>=` / `<=` では、値を読む「戻り値」が 2 つになる**: 式を写して「>」と「=」の両方に入れるため（P10）。写したほうにも、どのメソッドブロックの値かを覚えておき（`_copyReturnValueSource`。`_cloneBlock` が呼ぶ）、控えるときは両方を同じ控えに替える。写したほうを替え忘れると、「=」だけが最後に動いたメソッドの値を読み、Ruby に戻して変換し直すと値が変わる。
+    - メソッドが 1 つだけで、そのメソッドブロックが文のすぐ前にあるとき（`"ab".reverse.length >= 2`）は、「=」の側は「戻り値」のままで正しい。Ruby は `@_ret1 = "ab".reverse` と `@_ret1.length >= 2` になる。
   - **くり返しの条件で控えるとき**（`until @x.reverse.length + @x.upcase.length > 4`）は、控える行をくり返しの前と、くり返しの中の最後の両方に書く。条件は控えを読むだけなので、中で入れ直さないと値が変わらず、くり返しが終わらない（P12 の「ループの条件の中のメソッド呼び出し」）。
 
     ```ruby
@@ -340,7 +342,7 @@ say(@_ret1.length + @_ret2.length)
 
 **できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）。
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`comparison-with-two-methods.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）。
 
 ### P4. 配列とリスト
 
@@ -599,6 +601,8 @@ end
 
 生成器は、内側のブロックを書くときに注釈の文字列（例: `@ruby:operator:>=:1`）を値として返し、外側のブロックが両方の値がその文字列のときだけ `a >= b` と書く。利用者が片方を書きかえたら、ふつうの `or` などとして書く。
 
+`>=` と `<=` は、左右の式のブロックを写して「=」の側にも入れる（`block-creation.js` の `_cloneBlock`）。ブロックの ID を鍵にして覚えていること（「戻り値」がどのメソッドブロックの値か → P3）は、写したブロックにも引きつぐ。
+
 **往復の例**:
 
 ```ruby
@@ -615,7 +619,7 @@ say("#{@x}:#{@y}")
 
 **式展開の決まり**: 変換器（`ast-handlers/expressions-literals.js` の `visitInterpolatedStringNode`）は、文字の部分と `#{ }` の値を右へ入れ子のつなぐブロックにし、すべてに `@ruby:interpolation` を付ける。生成器（`ruby-generator/operators.js`）は、注釈のあるつなぐブロックの `STRING2` を、注釈のあるつなぐブロックが続くあいだたどり、`text` の部分はそのまま、ほかの値は `#{...}` で書く。文字列を書き出す `quote_`（`ruby-generator/encoding.js`）は、式展開になる `#{`・`#@x`・`#$x` の `#` をいつも `\#` にする（式展開でない文字のブロックの `#{a}` も `"\#{a}"` になり、読みこむと文字のまま）。注釈が無いと `x + (":" + y)` になり、x が数のとき Ruby では動かないため。`#{ }` の中は値 1 つだけで、数だけの所は文字にまとめる（`"#{1}"` は `"1"`、`"#{1.0}"` は Ruby と同じ `"1.0"` に戻る）。2 つの文（`#{a; b}`）・命令は、その文の「命令がまちがっています」（P17）。シンボル・正規表現・コマンドの式展開は、これまでどおり P17。
 
-**テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`unary-minus.test.js`、`rand-integer.test.js`、`rand-value-and-float.test.js`。
+**テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`comparison-with-two-methods.test.js`、`unary-minus.test.js`、`rand-integer.test.js`、`rand-value-and-float.test.js`。
 
 ### P11. Scratch に無いメソッド（`@ruby:method`・`@ruby:argument`）
 

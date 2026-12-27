@@ -162,6 +162,7 @@ const BlockCreation = {
             fields: _.cloneDeep(block.fields),
         });
         this._context.store.setBlock(newBlock, this._context.blockTypes[block.id]);
+        this._copyReturnValueSource(block, newBlock);
 
         for (const inputName in block.inputs) {
             const input = block.inputs[inputName];

@@ -25,6 +25,8 @@ const ContextUtils = {
             methodCallIndices: Object.create(null),
             // return value reporter id -> id of the method block it gives the value of (issue #1725)
             returnValueSources: Object.create(null),
+            // ids of the return value reporters that are a copy, as `a >= b` has `a` and `b` twice (issue #5355)
+            returnValueCopies: new Set(),
             // the numbers of `@_retN` the code already uses (issue #1725), found when first needed
             returnValueTempsInSource: null,
             // The StatementsNode of `(...)` / `begin ... end` in an expression, whose return values the
