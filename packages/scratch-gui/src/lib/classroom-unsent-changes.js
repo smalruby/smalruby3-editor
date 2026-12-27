@@ -3,6 +3,7 @@
 //     描きなおして出す PROJECT_CHANGED は、人の変更ではないので数えない（isSettlingAfterLoad）。
 //   - 提出しても projectChanged は消さない（パソコンやドライブにはまだ保存していない）。提出したときの
 //     変更の印を redux の classroom.submittedWorkMark に覚え、課題を移る前の確認だけがそれを見る。
+//   - 読み込んだだけの作品を「変更なし」に戻すのは、先生が生徒の作品を開いたとき（use-teacher-submissions.js）も使う。
 import { setProjectUnchanged } from '../reducers/project-changed.js';
 import { getSaveTargetController } from './save-target.js';
 
