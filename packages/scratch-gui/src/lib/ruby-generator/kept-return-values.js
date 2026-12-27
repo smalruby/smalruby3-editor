@@ -182,9 +182,11 @@ export default function (Generator) {
         const isForAll = !Object.prototype.hasOwnProperty.call(target.variables, id) || target.isStage;
         const seen = new Set();
         const targets = (isForAll ? targetsOf(target) : [target]).filter((one) => {
-            // The clones have the blocks of their sprite
-            if (!one.blocks || seen.has(one.blocks)) return false;
-            seen.add(one.blocks);
+            // The clones have the blocks of their sprite, and so does a target with only some of its scripts
+            // (dncl-code-tab-problems.js)
+            const blocks = one.blocks && one.blocks._blocks;
+            if (!blocks || seen.has(blocks)) return false;
+            seen.add(blocks);
             return true;
         });
         const hasClones = targets.some((one) =>
@@ -192,10 +194,10 @@ export default function (Generator) {
         );
         const runsTwice = ownTop.opcode === 'procedures_definition' || (isForAll && hasClones);
         return targets.some((one) =>
-            one.blocks.getScripts().some((topId) => {
-                if (one.blocks === target.blocks && topId === ownTop.id && !runsTwice) return false;
+            Object.values(one.blocks._blocks).some((top) => {
+                if (!top.topLevel || (top === ownTop && !runsTwice)) return false;
                 const statements = [];
-                for (let b = getterOf(one)(topId); b; b = getterOf(one)(b.next)) statements.push(b);
+                for (let b = top; b; b = getterOf(one)(b.next)) statements.push(b);
                 const effects = effectsOf(one, statements);
                 return effects.all || effects.ids.has(id);
             }),
@@ -274,13 +276,20 @@ export default function (Generator) {
         return statements;
     };
 
+    // The method blocks of the condition are put again at the end of the body, which the Ruby does not show
+    const callsConditionAgain = (block) =>
+        /^control_(?:repeat_until|while)$/.test(block.opcode) &&
+        bodyOf(block).some(
+            (b) => METHOD_OPCODES.includes(b.opcode) && isLoopConditionCall(Generator.getCommentText(b)),
+        );
+
     /**
      * What runs after a method block until a block reads its value.
      * @param {object} reader - The block that reads the value.
      * @param {object} methodBlock - The method block.
      * @returns {?object} `statements`, `inLoop` when the reader is in a loop that the method block is not in, and
-     *     `isNext` when the line that reads the value is the next one. Null for the condition of a loop that calls
-     *     the method again at the end of its body.
+     *     `isNext` when the line that reads the value is the next one. Null when the value is that of a call at
+     *     the end of the body of a loop: the block is in the condition of the loop, or after it.
      */
     const pathTo = (reader, methodBlock) => {
         const statements = [];
@@ -293,6 +302,7 @@ export default function (Generator) {
             if (parent.next === child.id) {
                 holder = holder || child;
                 if (parent.id === methodBlock.id) return { statements, inLoop, isNext };
+                if (callsConditionAgain(parent)) return null;
                 if (!isInLineOf(parent, holder)) {
                     statements.push(parent);
                     isNext = false;
@@ -303,9 +313,7 @@ export default function (Generator) {
                 );
                 // The condition is read again after the body
                 const isInCondition = !isInBody && /^control_(?:repeat_until|while)$/.test(parent.opcode);
-                if (isInCondition && bodyOf(parent).some((b) => isLoopConditionCall(Generator.getCommentText(b)))) {
-                    return null;
-                }
+                if (isInCondition && callsConditionAgain(parent)) return null;
                 if (isInBody) isNext = false;
                 if (isInBody) holder = holder || child;
                 if ((isInBody && LOOP_PATTERN.test(parent.opcode)) || isInCondition) {
@@ -317,10 +325,11 @@ export default function (Generator) {
         }
     };
 
-    const canChange = (reader, methodBlock, path) => {
+    const canChange = (reader, methodBlock, path, isReadAgain) => {
         const reads = readsOf(methodBlock);
         if (reads.size === 0) return false;
-        if (reads.has(CHANGES_BY_ITSELF) && !path.isNext) return true;
+        // Two calls in one line would give two random numbers
+        if (reads.has(CHANGES_BY_ITSELF) && (!path.isNext || isReadAgain)) return true;
         const effects = effectsOf(Generator.currentTarget, path.statements);
         const waits = effects.waits || path.inLoop;
         return [...reads].some((one) => {
@@ -369,9 +378,14 @@ export default function (Generator) {
         const blocks = target?.blocks?._blocks || {};
         if (!Object.values(blocks).some((block) => READER_OPCODES.includes(block.opcode))) return;
 
+        const readers = [];
+        const calledAgain = new Set();
+        const alreadyRead = new Set();
         const decide = (reader) => {
             const methodBlock = methodBlockBefore(this, reader);
             if (!methodBlock || this.keptReturnNames_.has(methodBlock.id)) return;
+            // A loop reads its value in the condition: a value kept before the loop would never change
+            if (calledAgain.has(methodBlock.id)) return;
             // The subject of a `case` is written in the line of the `case`, and the calls of the condition of a
             // loop at the end of its body are not written
             if (this.findRubyMarker(methodBlock, '@ruby:case_subject_call:') !== null) return;
@@ -384,8 +398,9 @@ export default function (Generator) {
                 return;
             }
             if (isBang(methodBlock) && !idOfBang(target, methodBlock)) return;
-            const path = pathTo(reader, methodBlock);
-            if (path && canChange(reader, methodBlock, path)) {
+            const isReadAgain = alreadyRead.has(methodBlock.id);
+            alreadyRead.add(methodBlock.id);
+            if (canChange(reader, methodBlock, pathTo(reader, methodBlock), isReadAgain)) {
                 this.keptReturnNames_.set(methodBlock.id, this.unusedReturnName());
             }
         };
@@ -394,11 +409,16 @@ export default function (Generator) {
             for (let block = this.getBlock(id); block; block = this.getBlock(block.next)) {
                 const inputs = Object.entries(block.inputs || {});
                 inputs.filter(([name]) => !name.startsWith('SUBSTACK')).forEach(([, input]) => visit(input.block));
-                if (READER_OPCODES.includes(block.opcode)) decide(block);
+                if (READER_OPCODES.includes(block.opcode)) readers.push(block);
                 inputs.filter(([name]) => name.startsWith('SUBSTACK')).forEach(([, input]) => visit(input.block));
             }
         };
         target.blocks.getScripts().forEach(visit);
+        readers.forEach((reader) => {
+            const methodBlock = methodBlockBefore(this, reader);
+            if (methodBlock && !pathTo(reader, methodBlock)) calledAgain.add(methodBlock.id);
+        });
+        readers.forEach(decide);
     };
 
     /**

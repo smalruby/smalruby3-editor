@@ -203,6 +203,34 @@ const expectSameAfterConverting = async (statements, version, otherScripts = [])
     return { ruby: body.join('\n'), values };
 };
 
+/** Put "set got2 to return value" at the end of the script under the flag, as on the blocks screen. */
+const readReturnValueAtEnd = (target) => {
+    const blocks = target.blocks._blocks;
+    let last = Object.values(blocks).find((b) => b.opcode === 'event_whenflagclicked');
+    while (last.next) last = blocks[last.next];
+    blocks.read = {
+        id: 'read',
+        opcode: 'data_setvariableto',
+        fields: { VARIABLE: { name: 'VARIABLE', id: 'vgot2', value: 'got2' } },
+        inputs: { VALUE: { name: 'VALUE', block: 'value', shadow: null } },
+        next: null,
+        parent: last.id,
+        shadow: false,
+        topLevel: false,
+    };
+    blocks.value = {
+        id: 'value',
+        opcode: 'smalrubyRuby_returnValue',
+        fields: {},
+        inputs: {},
+        next: null,
+        parent: 'read',
+        shadow: false,
+        topLevel: false,
+    };
+    last.next = 'read';
+};
+
 describe.each(['1', '2'])('a variable changed before the return value is read (Ruby v%s)', (version) => {
     const v1 = version === '1';
     const listOf = (name) => (v1 ? `list("${name}")` : name);
@@ -366,6 +394,16 @@ describe.each(['1', '2'])('a variable changed before the return value is read (R
             '@_ret1 = "1" * rand(2..2)\nmove(3)\n@got = @_ret1',
             { got: '11' },
         ],
+        // Two calls in one line would give two random numbers
+        [
+            'a random number read two times in one line',
+            [
+                string('gsub', block('operator_random', { FROM: 1, TO: 1000000 }), 'x', 'y'),
+                ifTrue(equals(RETURN, RETURN), [move(1)]),
+            ],
+            '@_ret1 = rand(1..1000000).gsub("x", "y")\nif @_ret1 == @_ret1\n  move(1)\nend',
+            { position: 1 },
+        ],
     ])('%s', async (_name, statements, expected, values) => {
         const result = await expectSameAfterConverting(statements, version);
         expect(result.ruby).toBe(expected);
@@ -400,33 +438,60 @@ describe.each(['1', '2'])('a variable changed before the return value is read (R
         expect(converter.errors).toEqual([]);
         await converter.apply();
         expect(toRuby(target, version)).not.toContain('_ret1');
-        // "set got2 to return value" is put at the end on the blocks screen
-        const blocks = target.blocks._blocks;
-        const last = Object.values(blocks).find(
-            (b) => b.opcode === 'data_setvariableto' && b.fields.VARIABLE.value === 'got',
-        );
-        blocks.read = {
-            ...last,
-            id: 'read',
-            parent: last.id,
-            next: null,
-            fields: { VARIABLE: { name: 'VARIABLE', id: 'vgot2', value: 'got2' } },
-            inputs: { VALUE: { name: 'VALUE', block: 'value', shadow: null } },
-        };
-        blocks.value = {
-            id: 'value',
-            opcode: 'smalrubyRuby_returnValue',
-            fields: {},
-            inputs: {},
-            next: null,
-            parent: 'read',
-            shadow: false,
-            topLevel: false,
-        };
-        last.next = 'read';
+        readReturnValueAtEnd(target);
         const ruby = toRuby(target, version);
         expect(ruby).toContain('@_ret1 = "ab" * foo\n  @got = @_ret1\n  @got2 = @_ret1');
         expect(runValues(target)).toMatchObject({ got: 'ababab', got2: 'ababab', n: '3' });
+    });
+
+    // The blocks call the method again at the end of the body: a value kept before the loop would never change
+    test.each([
+        ['until @x.reverse == "ab"\n    @x = "ba"\n  end', '@x.reverse', 'ab'],
+        ['while @x.reverse == "ba"\n    @x = "zz"\n  end', '@x.reverse', 'zz'],
+    ])('the value of the condition of a loop: %s', async (loop, call, got2) => {
+        const target = await load({});
+        const code = `${v1 ? 'self.when(:flag_clicked)' : 'when_flag_clicked'} do\n  ${loop}\nend`;
+        const converter = await targetCodeToBlocks(vm, target, code, null, { version });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+        const plain = toRuby(target, version);
+        readReturnValueAtEnd(target);
+        const ruby = toRuby(target, version);
+        expect(ruby).toBe(plain.replace(/end$/, `  @got2 = ${call}\nend`));
+        expect(runValues(target)).toMatchObject({ got2 });
+
+        const again = await load({});
+        const second = await targetCodeToBlocks(vm, again, ruby, null, { version });
+        expect(second.errors).toEqual([]);
+        await second.apply();
+        expect(runValues(again)).toMatchObject({ got2 });
+    });
+
+    test('the value of the second method of the condition of a loop', async () => {
+        const target = await load({});
+        const loop = 'until @x.reverse.length + @x.upcase.length > 4\n    @x = "abc"\n  end';
+        const code = `${v1 ? 'self.when(:flag_clicked)' : 'when_flag_clicked'} do\n  ${loop}\nend`;
+        const converter = await targetCodeToBlocks(vm, target, code, null, { version });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+        readReturnValueAtEnd(target);
+        const ruby = toRuby(target, version);
+        expect(ruby).toContain('  @_ret2 = @x.upcase\n  until');
+        expect(ruby).toContain('  end\n  @got2 = @x.upcase\nend');
+        expect(ruby).not.toContain('_ret3');
+        expect(runValues(target)).toMatchObject({ got2: 'ABC' });
+    });
+
+    test('a loop after the method whose condition calls a method of the program', async () => {
+        const target = await load({});
+        const lines = '@x.upcase\n  until foo > 3\n    @x = "zz"\n  end';
+        const code = `def ${v1 ? 'self.' : ''}foo\n  @n += 1\n  return @n\nend\n\n${v1 ? 'self.when(:flag_clicked)' : 'when_flag_clicked'} do\n  ${lines}\nend`;
+        const converter = await targetCodeToBlocks(vm, target, code, null, { version });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+        readReturnValueAtEnd(target);
+        expect(toRuby(target, version)).toContain(`@_ret1 = ${lines}\n  @got2 = @_ret1\nend`);
+        expect(runValues(target)).toMatchObject({ got2: 'AB', x: 'zz' });
     });
 
     test('a variable for all sprites that a block changes', async () => {
@@ -473,6 +538,26 @@ describe.each(['1', '2'])('a variable changed before the return value is read (R
         const ruby = toRuby(target, version);
         expect(ruby).not.toContain('_ret');
         expect(ruby).toBe(code);
+    });
+
+    // The Japanese tab makes the Ruby of a target with some of its scripts, to count the lines of each
+    test('the same values are kept with only some of the scripts', async () => {
+        const target = await load(
+            blocksOf([
+                [flag, string('upcase', variable('x')), wait, set('got', RETURN)],
+                [flag, string('upcase', variable('g')), wait, set('g', RETURN)],
+                [flag, set('x', 'zz')],
+            ]),
+        );
+        const scripts = target.blocks.getScripts();
+        const all = toRuby(target, version);
+        expect(all).toContain('@_ret1 = @x.upcase');
+        expect(all).not.toContain('= $g.upcase\n  sleep');
+        const some = Object.create(target, {
+            blocks: { value: Object.create(target.blocks, { getScripts: { value: () => scripts.slice(0, 2) } }) },
+        });
+        expect(all.startsWith(toRuby(some, version))).toBe(true);
+        vm.runtime.quit();
     });
 
     test('a number that a variable has is skipped', async () => {
