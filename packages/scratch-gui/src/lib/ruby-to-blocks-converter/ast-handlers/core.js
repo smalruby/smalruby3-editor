@@ -496,6 +496,22 @@ const CoreHandlers = {
     },
 
     /**
+     * The error of an argument that cannot be put in the input of a My Block. A Boolean argument (`if n`)
+     * has its own message: the other one tells to use a number, which is what was wrong (issue #5286).
+     * @param {object} node - The node of the call.
+     * @param {string} name - The name of the method in the code.
+     * @param {object} procedure - The procedure that is called.
+     * @param {number} index - The index of the argument, from 0.
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _invalidMyBlockArgumentError(node, name, procedure, index) {
+        const message = procedure.argumentVariables[index].isBoolean
+            ? converterMessages.invalidMyBlockBooleanArgument
+            : converterMessages.invalidMyBlockArgumentType;
+        return new RubyToBlocksConverterError(node, this._translator(message, { NAME: name, INDEX: index + 1 }));
+    },
+
+    /**
      * Whether a receiver is a loop made to be chained (issue #1691): `loop` and `N.times` without a block
      * come as the loop block (`control_forever` / `control_repeat`) for `.with_screen_refresh do ... end`,
      * which puts its body into it. That is the only method that takes a command as its receiver.

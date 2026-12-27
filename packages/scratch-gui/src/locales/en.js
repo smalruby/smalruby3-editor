@@ -1507,6 +1507,8 @@ export default {
         '"{NAME}" is used as a list on line {LIST_LINE} and as a variable on line {VARIABLE_LINE}.\nIn Ruby, one name cannot be both a variable and a list. Rename one of them.',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstruction':
         '"{ SOURCE }" is the wrong instruction.\nCheck the spelling or use a supported block.',
+    'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument':
+        'My Block "{NAME}" argument #{INDEX} must be an expression that is true or false (e.g. x > 3).',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':

@@ -28,6 +28,12 @@ const messages = defineMessages({
         description: 'Error message when My Block argument has invalid type',
         id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
     },
+    invalidMyBlockBooleanArgument: {
+        defaultMessage:
+            'My Block "{NAME}" argument #{INDEX} must be an expression that is true or false (e.g. x > 3).',
+        description: 'Error message when a boolean argument of My Block gets a value that is not a boolean',
+        id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument',
+    },
     arrayLiteralReceiver: {
         defaultMessage:
             '"{ METHOD }" cannot be used directly on an array literal ([...]).' +

@@ -828,6 +828,8 @@ export default {
         '「{NAME}」の{INDEX}ばんめのひきすうには、ほかのよびだしではいれつをわたしています。\nここでも、はいれつをいれたへんすうをわたしてください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロックていぎ「{NAME}」のひきすう#{INDEX}のかたがまちがっています。\nすうち、もじれつ、または「はい」か「いいえ」でこたえられるしき（れい: x > 3）をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument':
+        'ブロックていぎ「{NAME}」のひきすう#{INDEX}は、「はい」か「いいえ」でこたえられるしき（れい: x > 3）をつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」はひきすうなので、あたいをかえられません。\nべつのへんすうにうつしてから、そのへんすうをかえてください（れい: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':

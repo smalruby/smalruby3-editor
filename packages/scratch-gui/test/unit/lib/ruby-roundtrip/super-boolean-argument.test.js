@@ -45,6 +45,8 @@ describe('Ruby Roundtrip: super to a method of a Boolean argument (#5282)', () =
             'end',
         ].join('\n');
     const FIRST_LINE_OF_BAR = 13;
+    const BOOLEAN_ARGUMENT_OF_BAR =
+        'My Block "bar" argument #1 must be an expression that is true or false (e.g. x > 3).';
 
     // Blank lines are left out of the comparison: the generator puts its own between methods.
     const withoutBlankLines = (code) => code.replace(/\n\s*\n/g, '\n').trim();
@@ -163,7 +165,7 @@ describe('Ruby Roundtrip: super to a method of a Boolean argument (#5282)', () =
     ])('an argument that is not a Boolean is the error of any other call: %s', async (_name, args) => {
         const superError = await errorOf(program('bar', [`super${args}`, 'move(1)']));
         expect(superError.row).toBe(FIRST_LINE_OF_BAR - 1);
-        expect(superError.text).toContain('invalid type of My Block "bar" argument #1.');
+        expect(superError.text).toContain(BOOLEAN_ARGUMENT_OF_BAR);
         const plainError = await errorOf(program('baz', [`baz${args}`, 'move(1)']));
         expect(superError.text).toBe(plainError.text.replace('"baz"', '"bar"'));
     });
@@ -185,7 +187,7 @@ describe('Ruby Roundtrip: super to a method of a Boolean argument (#5282)', () =
         const after = ['', 'when_flag_clicked do', '  bar(5)', 'end'];
         const superError = await errorOf(program('bar', ['super', 'move(1)'], { after }));
         const plainError = await errorOf(program('baz', ['baz(n)', 'move(1)'], { after }));
-        expect(superError.text).toContain('invalid type of My Block "bar" argument #1.');
+        expect(superError.text).toContain(BOOLEAN_ARGUMENT_OF_BAR);
         expect(superError.text).toBe(plainError.text);
     });
 
@@ -215,6 +217,6 @@ describe('Ruby Roundtrip: super to a method of a Boolean argument (#5282)', () =
     ])('a method that calls itself with a number is an error at the call: %s', async (_name, lines, line) => {
         const error = await errorOf(program(methodOfModuleFor(lines), lines));
         expect(error.row).toBe(FIRST_LINE_OF_BAR - 1 + line);
-        expect(error.text).toContain('invalid type of My Block "bar" argument #1.');
+        expect(error.text).toContain(BOOLEAN_ARGUMENT_OF_BAR);
     });
 });

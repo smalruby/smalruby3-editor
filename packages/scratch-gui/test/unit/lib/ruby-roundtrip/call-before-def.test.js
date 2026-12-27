@@ -167,7 +167,9 @@ describe('Ruby to blocks: a call before the def of the method (issue #2167)', ()
             expect(await converter.targetCodeToBlocks(target, `${G}\ng(5)\n${F}`)).toBe(false);
             expect(converter.errors).toHaveLength(1);
             expect(converter.errors[0].row).toBe(3);
-            expect(converter.errors[0].text).toContain('invalid type of My Block "g" argument #1.');
+            expect(converter.errors[0].text).toContain(
+                'My Block "g" argument #1 must be an expression that is true or false (e.g. x > 3).',
+            );
         });
     });
 

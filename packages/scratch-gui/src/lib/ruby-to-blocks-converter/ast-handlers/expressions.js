@@ -757,13 +757,7 @@ const ExpressionHandlers = {
             } else {
                 // `super([1, 2])`, `super(:a)`, `super(nil)`: no block to put in the input (issue #5274).
                 // `super(5)` for a Boolean input.
-                throw new RubyToBlocksConverterError(
-                    node,
-                    this._translator(converterMessages.invalidMyBlockArgumentType, {
-                        NAME: procedureName,
-                        INDEX: i + 1,
-                    }),
-                );
+                throw this._invalidMyBlockArgumentError(node, procedureName, procedure, i);
             }
         }
 
