@@ -6,13 +6,16 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import useTeacherGroups from '../../../src/containers/use-teacher-groups.js';
+import { loadStandardPlans, saveStandardPlan } from '../../../src/lib/classroom-standard-plan-storage.js';
 
 const mockCreateClassroom = jest.fn();
 const mockSetAssignment = jest.fn();
+const mockListClassrooms = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
         createClassroom: (...args) => mockCreateClassroom(...args),
+        listClassrooms: (...args) => mockListClassrooms(...args),
         setAssignment: (...args) => mockSetAssignment(...args),
         listGroups: () => new Promise(() => {}),
         migrateGroups: () => Promise.resolve({}),
@@ -62,6 +65,8 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
                 Promise.resolve({ classroomId: `id-${name}`, assignmentName: name, topic: options.topic || null }),
             );
         mockSetAssignment.mockReset().mockResolvedValue({});
+        mockListClassrooms.mockReset().mockResolvedValue({ classrooms: [] });
+        window.localStorage.clear();
     });
 
     test('creates each one with its topic, date and standardSource, then fills in its content', async () => {
@@ -120,5 +125,62 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         ]);
         expect(props.markClassroomCreated).toHaveBeenCalledWith('id-b');
         expect(props.showError).toHaveBeenCalled();
+    });
+
+    const INDEX = {
+        units: [{ name: 'u', title: 'チャット', schoolType: 'jhs', times: ['a', 'b', 'c'].map((id) => ({ id })) }],
+    };
+    const there = (id, over = {}) => ({
+        classroomId: `old-${id}`,
+        groupId: 'g1',
+        standardSource: { id, version: '1.0.0' },
+        hasAssignment: true,
+        topic: 'チャット',
+        ...over,
+    });
+    const createAll = async (options, classrooms) => {
+        mockListClassrooms.mockResolvedValue({ classrooms });
+        const rendered = render();
+        let made;
+        await act(async () => {
+            made = await rendered.result.current.handleCreateFromStandard(
+                group,
+                ['a', 'b', 'c'].map((id) => creation(id)),
+                { index: INDEX, ...options },
+            );
+        });
+        return { ...rendered, made, created: mockCreateClassroom.mock.calls.map((call) => call[2]) };
+    };
+
+    test('does not make again what the server already has, and fills in the empty one (#5416)', async () => {
+        const { made, created, list } = await createAll({}, [there('a'), there('b', { hasAssignment: false })]);
+        expect(created).toEqual(['c']);
+        expect(mockSetAssignment.mock.calls.map((call) => call[1])).toEqual(['old-b', 'id-c']);
+        expect(made).toBe(2);
+        expect(list().map((c) => [c.classroomId, c.hasAssignment])).toEqual([
+            ['old-a', true],
+            ['old-b', true],
+            ['id-c', true],
+        ]);
+    });
+
+    test('makes another one of what the teacher asked for again', async () => {
+        expect((await createAll({ again: ['a'] }, [there('a'), there('b')])).created).toEqual(['a', 'c']);
+    });
+
+    test('makes nothing when the assignments of the server cannot be read', async () => {
+        mockListClassrooms.mockRejectedValue(new Error('offline'));
+        const { result, props } = render();
+        await act(async () => {
+            await result.current.handleCreateFromStandard(group, [creation('a')], { index: INDEX });
+        });
+        expect(mockCreateClassroom).not.toHaveBeenCalled();
+        expect(props.showError).toHaveBeenCalled();
+    });
+
+    test('making the rest of a unit stopped in the middle here ends it', async () => {
+        saveStandardPlan('tok', 'g1', { units: ['u'], unsent: [] });
+        await createAll({}, [there('a')]);
+        expect(loadStandardPlans('tok')).toEqual({});
     });
 });

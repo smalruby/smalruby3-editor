@@ -654,6 +654,11 @@ export default {
         'Could not connect. Check your internet connection, and press the button again.',
     'gui.classroom.googleImport.errorGoogle':
         'Smalruby could not read your classes of Google Classroom. Wait a moment, and connect again.',
+    'gui.classroom.classList.unassigned':
+        '{count, plural, one {# class has} other {# classes have}} no standard assignment yet.',
+    'gui.classroom.classList.standardLeft': 'Not finished: {count} left',
+    'gui.classroom.classList.continue': 'Create the rest',
+    'gui.classroom.classList.continueOf': 'Create the rest for {name}',
     'gui.classroom.standardAssign.crumb': 'Assign standard assignments',
     'gui.classroom.standardAssign.titleImported':
         'Imported {count, plural, one {# class} other {# classes}}. Do you want to assign standard assignments?',

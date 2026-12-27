@@ -134,6 +134,10 @@ const ClassroomTeacherModal = ({
         onRetryImport,
         standardAssign,
         standardIndex,
+        standardLeft,
+        unassignedGroups,
+        onAssignUnassigned,
+        onContinueStandard,
         onAddStandardUnit,
         onAssignStandard,
         onChooseStandardUnit,
@@ -468,6 +472,10 @@ const ClassroomTeacherModal = ({
                         isLoading={isLoading}
                         lacksEmail={lacksEmail}
                         openCreateForm={openCreateForm}
+                        standardLeft={standardLeft}
+                        unassignedGroups={unassignedGroups}
+                        onAssignStandard={authProvider === 'google' ? onAssignUnassigned : null}
+                        onContinueStandard={onContinueStandard}
                         onCreateClassWithAssignment={onCreateClassWithAssignment}
                         onCreateFormOpened={handleCreateFormOpened}
                         onOpenUngrouped={onSelectClassroom}

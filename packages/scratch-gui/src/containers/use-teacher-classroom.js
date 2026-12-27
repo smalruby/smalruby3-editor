@@ -10,6 +10,7 @@ import useGoogleClassImport from './use-google-class-import.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
 import useStandardAssign from './use-standard-assign.js';
+import useStandardLeft from './use-standard-left.js';
 import useTeacherAssignment from './use-teacher-assignment.js';
 import useTeacherAuth, { getCachedTeacherIdToken, setCachedTeacherIdToken } from './use-teacher-auth.js';
 import useTeacherClassrooms from './use-teacher-classrooms.js';
@@ -96,6 +97,7 @@ const useTeacherClassroom = ({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
         setClassrooms: classrooms.setClassrooms,
+        setAssignedClassrooms: classrooms.setAssignedClassrooms,
         setSelectedClassroom: classrooms.setSelectedClassroom,
         loadClassrooms: classrooms.loadClassrooms,
         clearError,
@@ -118,7 +120,31 @@ const useTeacherClassroom = ({
         setPhase,
     });
 
-    const { handleOpenStandardAssign } = standardAssign;
+    const { handleContinueStandardAssign, handleOpenStandardAssign } = standardAssign;
+    const { standardLeft, standardLeftIndex, unassignedGroups, forgetArchived } = useStandardLeft({
+        idToken: auth.idToken,
+        phase,
+        classrooms: classrooms.classrooms,
+        archivedClassrooms: classrooms.archivedClassrooms,
+        classroomsListed: classrooms.classroomsListed,
+        groups: groups.groups,
+        groupsKnown: groups.groupsKnown,
+    });
+    const handleAssignUnassigned = useCallback(
+        (list) => handleOpenStandardAssign(list.map((group) => ({ group }))),
+        [handleOpenStandardAssign],
+    );
+    const handleContinueStandard = useCallback(
+        (group) => handleContinueStandardAssign(group, standardLeft[group.groupId].units, standardLeftIndex),
+        [handleContinueStandardAssign, standardLeft, standardLeftIndex],
+    );
+    const { handleDeleteClassroom: archiveClassroom } = classrooms;
+    const handleDeleteClassroom = useCallback(
+        async (classroomId) => {
+            if (await archiveClassroom(classroomId)) forgetArchived(classroomId);
+        },
+        [archiveClassroom, forgetArchived],
+    );
     const handleImported = useCallback(
         (classes) => handleOpenStandardAssign(classes, { imported: true }),
         [handleOpenStandardAssign],
@@ -369,7 +395,7 @@ const useTeacherClassroom = ({
         members: classrooms.members,
         selectedMember: classrooms.selectedMember,
         handleCreateClassroom: classrooms.handleCreateClassroom,
-        handleDeleteClassroom: classrooms.handleDeleteClassroom,
+        handleDeleteClassroom,
         handleSelectClassroom: classrooms.handleSelectClassroom,
         handleBackToDashboard,
         handleRefreshDetail: classrooms.handleRefreshDetail,
@@ -484,6 +510,10 @@ const useTeacherClassroom = ({
         handleLeaveImport: googleClassImport.handleLeaveImport,
         handleRetryImport: googleClassImport.handleRetryImport,
         ...standardAssign,
+        standardLeft,
+        unassignedGroups,
+        handleAssignUnassigned,
+        handleContinueStandard,
         handleShowGoogleCourses,
         handleLoadGoogleCourses: google.handleLoadGoogleCourses,
         handleShowPostAssignment: google.handleShowPostAssignment,

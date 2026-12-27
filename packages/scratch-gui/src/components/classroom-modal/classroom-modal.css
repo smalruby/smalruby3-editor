@@ -4303,6 +4303,23 @@ $seat-tile-min: 36px;
     font-size: $font-size-medium;
 }
 
+/* 標準課題の割り当てが途中のクラス（#5416）。急ぐものではないので赤にしない（R4）。 */
+.class-card-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-small;
+    padding: 0.25rem 0.5rem 0.25rem 0.875rem;
+    background: $color-confirm-background;
+}
+
+.class-card-left-text {
+    color: $color-confirm-text;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+}
+
 /* カードの下: ［採点］［⚙ 設定］と ⋮。 */
 .class-card-footer {
     display: flex;

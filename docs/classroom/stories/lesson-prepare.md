@@ -76,5 +76,5 @@
 ## いまの状態
 
 - S1（クラスをまとめて取り込む）は使える。画面は [Google Classroom から取り込む](../screens/teacher-google-courses.md) と [クラス一覧](../screens/teacher-class-list.md)。取り込んだあとは、続けて S2 の画面になる。
-- S2（クラスごとに標準課題を割り当てる）は、取り込みの続きで使える。画面は [標準課題を割り当てる](../screens/teacher-standard-assign.md)。あとから、クラスの一覧・クラスの画面でこの画面を開く入口（P7 の［続きを作る］・P9 の［標準課題を割り当てる］）は、作っている途中。いまは、クラスの画面の「標準課題から作成」で 1 クラスずつ作れる。
+- S2（クラスごとに標準課題を割り当てる）は使える。画面は [標準課題を割り当てる](../screens/teacher-standard-assign.md)。取り込みの続きのほか、あとからは、[クラス一覧](../screens/teacher-class-list.md#標準課題の割り当ての続き)の［標準課題を割り当てる］（まだ課題が無いクラスをまとめて）と［続きを作る］（途中のクラス）、クラスの画面の[「標準課題から作成」](../screens/teacher-standard-assignments.md)（そのクラスだけ）から続けられる。
 - S1・S2 は `tools/playwright-verify/verify-classroom-prepare.mjs` で確かめる。

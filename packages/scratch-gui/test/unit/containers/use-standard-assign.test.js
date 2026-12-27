@@ -255,6 +255,49 @@ describe('useStandardAssign', () => {
         expect(result.current.groups[0].topics).toEqual(['sensor', 'chat']);
     });
 
+    test('going on from the class list makes only what is left, of both units (P7・P12)', async () => {
+        const { result, props } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'sensor', 'chat');
+        failOnce('create', 2, 'reply');
+        await start(result);
+        act(() => result.current.handleLeaveStandardAssign());
+        failOnce('fill', 3, 'before');
+        const goOn = () => act(() => result.current.handleContinueStandardAssign(G1, ['sensor', 'chat'], INDEX));
+        await goOn();
+        expect(props.setPhase).toHaveBeenLastCalledWith('teacher-standard-assign');
+        expect(status(result)).toBe('stopped');
+        expect(progress(result)).toEqual([[3, 5]]);
+        await start(result);
+        expect(status(result)).toBe('done');
+        expect(madeIn('g1').sort()).toEqual([...CHAT, ...SENSOR]);
+        expect(mockServer.rows.every((r) => r.hasAssignment)).toBe(true);
+        expect(loadStandardPlans(token)).toEqual({});
+    });
+
+    test('going on for a class while another is being made shows that one, and starts nothing', async () => {
+        let release;
+        mockServer.replyGate = new Promise((resolve) => {
+            release = resolve;
+        });
+        const { result, props } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'sensor');
+        let run;
+        await act(async () => {
+            run = result.current.handleAssign();
+        });
+        await act(() => result.current.handleContinueStandardAssign(G2, ['chat'], INDEX));
+        await open(result, [G2]);
+        expect(props.setPhase).toHaveBeenCalledTimes(2 + 1);
+        await act(async () => {
+            release();
+            await run;
+        });
+        expect(madeIn('g1')).toEqual(SENSOR);
+        expect(madeIn('g2')).toEqual([]);
+    });
+
     test('a second one that was added but not chosen is told, and nothing is made (P12)', async () => {
         const { result } = renderAssign();
         await open(result);

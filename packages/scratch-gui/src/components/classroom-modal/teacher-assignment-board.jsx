@@ -1711,8 +1711,8 @@ const TeacherAssignmentBoard = ({
     }, [setTab, handleOpenStandard]);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
-        async (creations, { skipped = 0 } = {}) => {
-            const made = await onCreateFromStandard(group, creations);
+        async (creations, { skipped = 0, ...options } = {}) => {
+            const made = await onCreateFromStandard(group, creations, options);
             // 作れたものがあれば授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
             if (made > 0) {
                 setShowStandard(false);

@@ -1,6 +1,6 @@
 /* eslint-env jest */
 /** 単元をクラスに割り当てるとき、何が残っているか（EPIC #5413 の P6・P7）。 */
-import { isUnitCreated, planUnit } from '../../../src/lib/classroom-standard-plan.js';
+import { isUnitCreated, planCreations, planLeft, planUnit } from '../../../src/lib/classroom-standard-plan.js';
 
 const times = (unit, count) =>
     Array.from({ length: count }, (_, i) => ({ id: `${unit}-${i + 1}`, name: `${i + 1}`, number: i + 1 }));
@@ -85,4 +85,60 @@ test('isUnitCreated: only when every session is there with its content', () => {
     expect(isUnitCreated(index, chat, all)).toBe(true);
     expect(isUnitCreated(index, chat, all.slice(1))).toBe(false);
     expect(isUnitCreated(index, chat, [])).toBe(false);
+});
+
+describe('planLeft: what is left of the units a class was being given', () => {
+    const left = (units, classrooms, unsent = []) => planLeft({ index, plan: { units, unsent }, classrooms });
+
+    test('counts what is not there yet, of the second unit too', () => {
+        expect(left(['chat', 'first'], [made('chat-1'), made('chat-2')])).toEqual({
+            units: ['chat', 'first'],
+            left: 3,
+            finished: [],
+        });
+    });
+
+    test('one without its content, and one whose starter may not have arrived, are left', () => {
+        const rows = [made('chat-1'), made('chat-2', { hasAssignment: false }), made('chat-3'), made('chat-4')];
+        expect(left(['chat'], rows, ['c-chat-1']).left).toBe(2);
+    });
+
+    test('a unit finished on another screen is not left', () => {
+        const all = chat.times.map((t) => made(t.id));
+        expect(left(['chat', 'first'], all)).toEqual({ units: ['first'], left: 1, finished: ['chat'] });
+    });
+
+    test('a unit no longer in the list of standard assignments is not left', () => {
+        expect(left(['gone'], [])).toEqual({ units: [], left: 0, finished: [] });
+    });
+});
+
+describe('planCreations: what the teacher checked against what the class has now', () => {
+    const creation = (id) => ({ standardSource: { id, version: '1.1.0' }, topic: null, sortDate: 'now' });
+    const check = (checked, classrooms, over = {}) =>
+        planCreations({ index, creations: checked.map(creation), classrooms, now: NOW, ...over });
+
+    test('one the teacher did not know of is not made again; one without its content is filled', () => {
+        const rows = [made('old-1'), made('chat-2', { hasAssignment: false })];
+        const { work } = check(['chat-1', 'chat-2', 'chat-3'], rows);
+        expect(work.map((w) => [w.creation.standardSource.id, w.classroomId])).toEqual([
+            ['chat-2', 'c-chat-2'],
+            ['chat-3', null],
+        ]);
+    });
+
+    test('one the teacher asked for again is made', () => {
+        const { work } = check(['chat-1'], [made('chat-1')], { again: ['chat-1'] });
+        expect(work.map((w) => w.classroomId)).toEqual([null]);
+    });
+
+    test('goes on with a unit stopped in the middle: its topic, and finished when nothing is left', () => {
+        const rows = ['chat-1', 'chat-2'].map((id) => made(id, { topic: '5月' }));
+        const { work, finished } = check(['chat-3', 'chat-4'], rows, { units: ['chat'] });
+        expect(work.map((w) => w.creation.topic)).toEqual(['5月', '5月']);
+        expect(work.every((w) => w.creation.sortDate > '2027-04-01T00:00:00.000Z')).toBe(true);
+        expect(finished).toEqual(['chat']);
+        expect(check(['chat-3'], rows, { units: ['chat'] }).finished).toEqual([]);
+        expect(check(['chat-3'], rows).work[0].creation.topic).toBeNull();
+    });
 });

@@ -85,9 +85,10 @@ const useStandardAssign = ({
     const handleOpenStandardAssign = useCallback(
         (classes, { imported = false } = {}) => {
             clearError();
-            // Still making for other classes (the teacher left the screen meanwhile): do not mix them.
+            // Still making for other classes (the teacher left the screen meanwhile): do not mix them. From the
+            // class list, show how far it is.
             if (runRef.current || classes.length === 0) {
-                setPhase('teacher-class-list');
+                setPhase(runRef.current && !imported ? 'teacher-standard-assign' : 'teacher-class-list');
                 return;
             }
             const items = classes.map(({ group, seats = null }) => ({ group, seats, units: [], done: 0, total: 0 }));
@@ -234,6 +235,43 @@ const useStandardAssign = ({
         [idToken, handleTeacher401, intl, markClassroomCreated, setClassrooms, setGroups],
     );
 
+    // Make what is chosen in `start` (a state of the assigning), showing how far it is.
+    const runAssign = useCallback(
+        async (start, index) => {
+            const current = { cancelled: false };
+            runRef.current = current;
+            clearError();
+            setIsLoading(true);
+            setStandardAssign({
+                ...start,
+                status: 'running',
+                message: null,
+                items: start.items.map((i) => ({ ...i, total: sessionCount(index, i.units) })),
+            });
+            const chosen = start.items.filter((i) => i.units.length > 0);
+            const error = await makeAll(chosen, index, current)
+                .catch((err) => err)
+                .finally(() => {
+                    if (runRef.current === current) runRef.current = null;
+                });
+            if (current.cancelled) return;
+            setIsLoading(false);
+            let message = null;
+            if (error) {
+                log.error('Making the standard assignments stopped:', error);
+                if (error.isNetworkError) message = intl.formatMessage(classroomNetworkMessages.network);
+                // Not an answer of the server or the storage: a file of the standard assignments could not be read.
+                else if (!error.status && !error.isUploadError) {
+                    message = intl.formatMessage(standardMessages.loadFailed);
+                }
+                // A lost login is told by handleTeacher401.
+                else if (error.status !== 401) message = translateError(intl, error);
+            }
+            setStandardAssign((prev) => ({ ...prev, status: error ? 'stopped' : 'done', message }));
+        },
+        [clearError, intl, makeAll, setIsLoading],
+    );
+
     /** Make what was chosen; pressed again after a stop, only what is left. */
     const handleAssign = useCallback(async () => {
         const { index } = standardIndex;
@@ -243,34 +281,24 @@ const useStandardAssign = ({
             setStandardAssign((prev) => ({ ...prev, asked: true }));
             return;
         }
-        const current = { cancelled: false };
-        runRef.current = current;
-        clearError();
-        setIsLoading(true);
-        setStandardAssign((prev) => ({
-            ...prev,
-            status: 'running',
-            message: null,
-            items: prev.items.map((i) => ({ ...i, total: sessionCount(index, i.units) })),
-        }));
-        const error = await makeAll(chosen, index, current)
-            .catch((err) => err)
-            .finally(() => {
-                if (runRef.current === current) runRef.current = null;
-            });
-        if (current.cancelled) return;
-        setIsLoading(false);
-        let message = null;
-        if (error) {
-            log.error('Making the standard assignments stopped:', error);
-            if (error.isNetworkError) message = intl.formatMessage(classroomNetworkMessages.network);
-            // Not an answer of the server or the storage: a file of the standard assignments could not be read.
-            else if (!error.status && !error.isUploadError) message = intl.formatMessage(standardMessages.loadFailed);
-            // A lost login is told by handleTeacher401.
-            else if (error.status !== 401) message = translateError(intl, error);
-        }
-        setStandardAssign((prev) => ({ ...prev, status: error ? 'stopped' : 'done', message }));
-    }, [clearError, intl, makeAll, setIsLoading, standardAssign, standardIndex]);
+        await runAssign(standardAssign, index);
+    }, [runAssign, standardAssign, standardIndex]);
+
+    /**
+     * Go on with a class stopped in the middle: make only what is left, without asking again.
+     * @param {object} group - the class
+     * @param {Array<string>} units - the names of its units that are not finished
+     * @param {object} index - index.json
+     */
+    const handleContinueStandardAssign = useCallback(
+        async (group, units, index) => {
+            setPhase('teacher-standard-assign');
+            if (runRef.current) return;
+            setStandardIndex({ status: 'ready', index });
+            await runAssign({ ...IDLE, items: [{ group, seats: null, units, done: 0, total: 0 }] }, index);
+        },
+        [runAssign, setPhase],
+    );
 
     // Logged out (or the login expired) in the middle: make no more, and leave the list of whoever logs in next
     // alone. What is left stays, for the same teacher logging in again.
@@ -300,6 +328,7 @@ const useStandardAssign = ({
         handleAddUnit,
         handleAssign,
         handleChooseUnit,
+        handleContinueStandardAssign,
         handleLeaveStandardAssign,
         handleLoadStandardIndex,
         handleOpenStandardAssign,

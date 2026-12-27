@@ -108,4 +108,69 @@ const planUnit = ({ index, unit, classrooms, now, unsent = [] }) => {
     };
 };
 
-export { isUnitCreated, planUnit };
+/**
+ * 途中で止まったクラスに、あと何件残っているか。
+ * @param {object} params - params
+ * @param {object} params.index - index.json
+ * @param {{units: Array<string>, unsent: Array<string>}} params.plan - 端末の印（classroom-standard-plan-storage.js）
+ * @param {Array<object>} params.classrooms - このクラスの課題（アーカイブしたものは入れない）
+ * @returns {{units: Array<string>, left: number, finished: Array<string>}} まだの単元と、その件数。`finished` は、
+ *   ほかの画面で作り終えていた単元。目録から無くなった単元は作れないので、どちらにも入れない
+ */
+const planLeft = ({ index, plan, classrooms }) => {
+    const result = { units: [], left: 0, finished: [] };
+    for (const name of plan.units) {
+        const unit = index.units.find((u) => u.name === name);
+        if (!unit) continue;
+        const left = unitProgress(index, unit, classrooms, plan.unsent).filter((t) => !t.done).length;
+        (left > 0 ? result.units : result.finished).push(name);
+        result.left += left;
+    }
+    return result;
+};
+
+/**
+ * 「標準課題から作成」で先生がチェックしたものを、いまのサーバーの課題と見比べる。先生が知らないうちに
+ * 同じ課題が 2 つできないように、もうあるものは作らず、中身が空のものには中身を入れる。
+ * 途中で止まった単元の続きなら、トピックと順番も続きにする。
+ * @param {object} params - params
+ * @param {?object} params.index - index.json
+ * @param {Array<object>} params.creations - buildStandardCreations の結果
+ * @param {Array<object>} params.classrooms - このクラスの課題（アーカイブしたものは入れない）
+ * @param {Array<string>} [params.again] - 作成済みと知ったうえで、先生がもう 1 つ作ると答えた時間の id
+ * @param {Array<string>} [params.units] - このクラスで途中の単元の名前（端末の印）
+ * @param {Array<string>} [params.unsent] - スターターを送り終えたか分からない課題の id
+ * @param {number} params.now - いまの時刻（ms）
+ * @returns {{work: Array<{creation: object, classroomId: ?string}>, finished: Array<string>}} `classroomId` が
+ *   あれば、作らずにその課題へ中身を入れる。`finished` は、`work` が全部できると作り終わる途中の単元
+ */
+const planCreations = ({ index, creations, classrooms, again = [], units = [], unsent = [], now }) => {
+    const idOf = ({ standardSource }) => {
+        const found = findStandardTime(index, standardSource.id);
+        return found ? found.time.id : standardSource.id;
+    };
+    const rowsOf = (id) => classrooms.filter((row) => row.standardSource && idOf(row) === id);
+    const plans = units
+        .map((name) => index && index.units.find((u) => u.name === name))
+        .filter(Boolean)
+        .map((unit) => ({ name: unit.name, steps: planUnit({ index, unit, classrooms, now, unsent }).steps }));
+    const steps = new Map(plans.flatMap((plan) => plan.steps).map((step) => [step.time.id, step]));
+    const work = [];
+    const making = new Set();
+    for (const creation of creations) {
+        const id = idOf(creation);
+        const rows = rowsOf(id);
+        const empty = rows.find((row) => !hasContent(row));
+        if (rows.length > 0 && !empty && !again.includes(id)) continue;
+        making.add(id);
+        const step = rows.length === 0 && steps.get(id);
+        work.push({
+            creation: step ? { ...creation, topic: step.topic, sortDate: step.sortDate } : creation,
+            classroomId: empty ? empty.classroomId : null,
+        });
+    }
+    const isMade = (step) => !step.filled && making.has(step.time.id);
+    return { work, finished: plans.filter((plan) => plan.steps.every(isMade)).map((plan) => plan.name) };
+};
+
+export { isUnitCreated, planCreations, planLeft, planUnit };

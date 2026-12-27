@@ -309,6 +309,7 @@ src/containers/*
 !src/containers/use-teacher-panel-polling.js
 !src/containers/use-google-class-import.js
 !src/containers/use-standard-assign.js
+!src/containers/use-standard-left.js
 !src/containers/classroom-teacher-caller.js
 !src/containers/use-google-classroom.js
 !src/containers/use-student-class-settings-refresh.js
@@ -961,6 +962,7 @@ test/unit/containers/*
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/use-google-class-import.test.js
 !test/unit/containers/use-standard-assign.test.js
+!test/unit/containers/use-standard-left.test.js
 !test/unit/containers/use-google-classroom.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
 !test/unit/containers/classroom-modal-precheck.test.jsx

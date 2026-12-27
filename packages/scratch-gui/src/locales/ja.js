@@ -677,6 +677,10 @@ export default {
         '通信できませんでした。インターネットのつながりを確かめて、［もう一度つなぐ］を押してください。',
     'gui.classroom.googleImport.errorGoogle':
         'Google Classroom のクラスを読み込めませんでした。少し待ってから、もう一度つないでください。',
+    'gui.classroom.classList.unassigned': '標準課題をまだ割り当てていないクラスが {count} あります。',
+    'gui.classroom.classList.standardLeft': '途中です。あと {count} 件',
+    'gui.classroom.classList.continue': '続きを作る',
+    'gui.classroom.classList.continueOf': '{name} の続きを作る',
     'gui.classroom.standardAssign.crumb': '標準課題を割り当てる',
     'gui.classroom.standardAssign.titleImported': '{count} クラスを取り込みました。標準課題を割り当てますか？',
     'gui.classroom.standardAssign.titleOne': '{name} に標準課題を割り当てる',

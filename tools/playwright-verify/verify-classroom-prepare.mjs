@@ -5,7 +5,7 @@
 //   ONLY=lost node verify-classroom-prepare.mjs       # 名前に lost を含む場面だけ（割り当ては ONLY=assign）
 //   DOCS_SHOTS=1 node verify-classroom-prepare.mjs    # + docs/classroom/screenshots の画像
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。dev server の .env に GOOGLE_CLIENT_ID が無ければ、`GOOGLE_CLIENT_ID=mock npm start` で起動する
-// （Google の許可の画面はモックなので、値は何でもよい）。日付は 2027-04-05 に固定する（モックのクラスの名前が 2027 年度のため）。
+// （Google の許可の画面はモックなので、値は何でもよい）。.env の CLASSROOM_API_ENDPOINT がダミーなら、stg の URL も同じように渡す。日付は 2027-04-05 に固定する（モックのクラスの名前が 2027 年度のため）。
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -358,6 +358,71 @@ const SCENES = {
             },
         ]),
     ),
+    // P7・P9・P12: あとにしたクラスを、クラスの一覧から続ける（2 つ目の途中で切れたクラスと、まだ何も無いクラス）。
+    'assign-later': async (t) => {
+        const id = await t.importFor('3年');
+        const [one, two] = [id['３年１組'], id['３年２組']];
+        const list = async () => {
+            await t.see('classroom-class-list');
+            await t.page.waitForSelector(tid('classroom-class-list-loading'), { state: 'detached' });
+        };
+        await t.choose(one, 'sensor-control');
+        await t.choose(one, 'chat', 2);
+        await t.cutAssign('create', SENSOR + 3, 'reply');
+        await t.click('classroom-standard-assign-submit');
+        await t.click('classroom-standard-assign-leave');
+        await t.see(`classroom-class-left-${one}`);
+        await list();
+        const left = await t.text(`classroom-class-left-${one}`);
+        // 返事だけ失われた 1 件も、中身がまだ無いので残りに入る。
+        t.check('P7 途中のクラスのカードに、あと何件かが出る', left.includes(`途中です。あと ${CHAT - 2} 件`), left);
+        const band = await t.text('classroom-class-unassigned');
+        t.check('P11 まだ課題が無いクラスだけを案内に数える', band.includes('標準課題をまだ割り当てていないクラスが 1 あります。'), band);
+        t.check('P11 主ボタンは「クラスを作成」のまま', (await t.page.locator('[class*="primary-button"]:visible').allInnerTexts()).join('/').includes('クラスを作成'));
+        const fit = await t.fits('classroom-class-create');
+        t.check('一覧が 1300×600 に収まる（枠の中だけがスクロールする）', fit.ok, JSON.stringify(fit));
+        console.log(`     主ボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
+        await t.shot('0395-teacher-class-list-standard-left.png');
+        await t.click(`classroom-class-continue-${one}`);
+        await t.page.waitForSelector(tid('classroom-standard-assign-finish'), { timeout: 2 * WAIT });
+        const made = await t.savedAssignments();
+        t.check('P7・P12 続きで 2 つとも、1 つずつ順にそろう', inOrder(made, one, 'sensor-control', SENSOR) && inOrder(made, one, 'chat', CHAT) && made.length === SENSOR + CHAT, brief(made));
+        await t.click('classroom-standard-assign-finish');
+        await list();
+        t.check('P7 そろうと「途中です」が消える', (await t.page.locator(tid(`classroom-class-left-${one}`)).count()) === 0);
+        await t.click('classroom-class-unassigned-action');
+        await t.see('classroom-standard-assign-submit');
+        const title = await t.text('classroom-phase-teacher-standard-assign');
+        const selects = await t.page.locator('[data-testid^="classroom-standard-assign-select-"]').count();
+        t.check('P9 まだのクラスだけが割り当ての画面に並ぶ', selects === 1 && title.includes('３年２組 に標準課題を割り当てる'), title);
+        await t.choose(two, 'koshien');
+        await t.click('classroom-standard-assign-submit');
+        await t.click('classroom-standard-assign-finish');
+        await list();
+        t.check('P11 全部のクラスに課題があると、案内が消える', (await t.page.locator(tid('classroom-class-unassigned')).count()) === 0);
+    },
+    // P7・P9: 途中のクラスを、クラスの画面の「標準課題から作成」から続ける。
+    'assign-class': async (t) => {
+        const one = (await t.importFor('3年'))['３年１組'];
+        await t.choose(one, 'chat');
+        await t.cutAssign('create', 3, 'reply');
+        await t.click('classroom-standard-assign-submit');
+        await t.click('classroom-standard-assign-leave');
+        await t.click(`classroom-class-open-${one}`);
+        await t.click('classroom-board-tab-classwork');
+        await t.click('classroom-board-create-menu');
+        await t.click('classroom-board-create-standard');
+        await t.see('classroom-standard-created-chat-intro');
+        await t.click('classroom-standard-series-check-chat');
+        await t.click('classroom-standard-create');
+        await t.page.waitForSelector(tid('classroom-standard-success'), { timeout: 2 * WAIT });
+        const made = await t.savedAssignments();
+        t.check('P7・P9 クラスの画面からの続きで、1 つずつ順にそろう', inOrder(made, one, 'chat', CHAT) && made.length === CHAT, brief(made));
+        await t.click('classroom-breadcrumb-class-list');
+        await t.see(`classroom-class-card-${one}`);
+        await t.page.waitForSelector(tid('classroom-class-list-loading'), { state: 'detached' });
+        t.check('P7 そろうと「途中です」が消える', (await t.page.locator(tid(`classroom-class-left-${one}`)).count()) === 0);
+    },
     empty: async (t) => {
         await t.openImport();
         const shown = await t.text('classroom-phase-teacher-google-courses');
