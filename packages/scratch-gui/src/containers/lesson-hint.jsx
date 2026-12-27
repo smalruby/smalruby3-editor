@@ -23,13 +23,20 @@ import LessonActivityDiagram from '../components/lesson-activity-diagram/lesson-
 import LessonHintMinimized from '../components/lesson-hint/lesson-hint-minimized.jsx';
 import LessonHint from '../components/lesson-hint/lesson-hint.jsx';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
-import { LANGUAGES, challengeCodeCandidates, isAnswerHidden, localizeCode } from '../lib/lessons/courses';
+import {
+    LANGUAGES,
+    UNDERSTAND_STEP_KIND,
+    challengeCodeCandidates,
+    isAnswerHidden,
+    localizeCode,
+} from '../lib/lessons/courses';
 import { EDITOR_TABS } from '../lib/lessons/goal';
 import { rubyToBlocksXml } from '../lib/lessons/hint-blocks';
 import { hintStepTitle, isSeatedStudent } from '../lib/lessons/hint-text';
 import { findSpriteByName, insertSpriteCodes, resolveCodeSprite } from '../lib/lessons/insert-sprite-code';
 import { LESSON_EVENTS, sendLessonEvent } from '../lib/lessons/lesson-analytics';
 import { roleStepNote } from '../lib/lessons/lesson-role';
+import { isReadDiagram } from '../lib/lessons/read-diagram';
 import { useHintAutoAdvance } from '../lib/lessons/use-hint-auto-advance';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { colorModeMap } from '../lib/settings/color-mode';
@@ -229,6 +236,7 @@ const LessonHintContainer = ({
             // チャレンジを開き直したら、ドラッグした位置や「置き換えますか？」を持ち越さない
             key={hint.session}
             activityDiagram={activityDiagram ? <LessonActivityDiagram layout={activityDiagram} /> : null}
+            alsoTarget={step ? step.alsoTarget || null : null}
             blocksError={blocksReady && rendered.error}
             blocksXml={blocksReady ? rendered.xml : null}
             colorMode={colorMode}
@@ -248,11 +256,14 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
+            // 図を読むページ（「図を理解しよう」の 1 ページ目と、読んで作るチャレンジの全部のページ）
+            reading={isReadDiagram(current.challenge) || Boolean(step && step.kind === UNDERSTAND_STEP_KIND)}
             ruby={step ? localizeCode(step.ruby, intl.locale) : null}
             scratchBlocks={scratchBlocks}
             spotlight={hint.spotlight}
             target={step ? step.target : null}
             focus={step ? step.focus || null : null}
+            noPalette={Boolean(step && step.noPalette)}
             tip={wrongPlaceTip}
             vm={vm}
             title={hintStepTitle(step, { inClassroom })}
