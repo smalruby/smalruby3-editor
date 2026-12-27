@@ -15,9 +15,9 @@ import {
 } from '../lib/classroom-download-utils.js';
 import { lessonProgressContext } from '../lib/classroom-lesson-progress.js';
 import { mergedChallengeColumns, submissionCsvRows } from '../lib/classroom-lesson-summary.js';
+import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import { closeClassroomModal, closeTeacherModal, setTeacherOpenedWork } from '../reducers/classroom.js';
-import { setProjectUnchanged } from '../reducers/project-changed.js';
 import translateError from './classroom-error-utils.js';
 import { enrichMembers } from './use-teacher-classrooms.js';
 
@@ -124,9 +124,8 @@ const useTeacherSubmissions = ({
                 await vm.loadProject(projectData);
                 openedWorkInEditorRef.current = true;
                 // Like a project loaded from a file (vm-manager-hoc): what changes from
-                // here are the teacher's edits on this work (#1983). In a timeout as the
-                // renderer's skin loading can still mark it changed.
-                setTimeout(() => dispatch(setProjectUnchanged()));
+                // here are the teacher's edits on this work (#1983).
+                markLoadedProjectUnchanged(vm, dispatch);
                 // The teacher screens live in their own modal now: close it too,
                 // or the work opens behind it (#1980).
                 dispatch(closeTeacherModal());

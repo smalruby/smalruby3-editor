@@ -62,7 +62,7 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(stepOf('check').dataset.status).toBe('failed');
         expect(within(stepOf('check')).getByTestId('studuino-write-step-number')).toHaveTextContent('!');
         expect(within(stepOf('check')).getByTestId('studuino-write-message')).toHaveTextContent(
-            '1 blocks can not be used',
+            '1 block can not be used',
         );
         fireEvent.click(screen.getByTestId('studuino-write-show-blocks'));
         expect(onShowBlocks).toHaveBeenCalled();

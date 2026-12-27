@@ -293,6 +293,7 @@ src/containers/*
 !src/containers/classroom-kick-request-watcher.jsx
 !src/containers/classroom-mesh-connect-prompt.jsx
 !src/containers/classroom-submit-reminder.jsx
+!src/containers/classroom-welcome-back-auto-open.jsx
 !src/containers/use-document-visible.js
 !src/containers/use-kick-request-polling.js
 !src/containers/use-switch-kick-request-polling.js
@@ -431,6 +432,7 @@ src/lib/*
 !src/lib/classroom-class-color.js
 !src/lib/classroom-class-assignments.js
 !src/lib/classroom-today-assignment.js
+!src/lib/classroom-unsent-changes.js
 !src/lib/classroom-class-seat-ids-storage.js
 !src/lib/classroom-teacher-storage-keys.js
 !src/lib/classroom-class-list-summary.js
@@ -756,6 +758,7 @@ test/unit/components/*
 !test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
+!test/unit/components/teacher-assignment-board-row-marks.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
@@ -863,6 +866,7 @@ test/unit/components/*
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-class-assignments.test.jsx
 !test/unit/components/student-class-stream.test.jsx
+!test/unit/components/classroom-modal-restoring-seat.test.jsx
 !test/unit/components/menu-bar-welcome-tooltip.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
 !test/unit/components/student-screen-parts.test.jsx
@@ -946,6 +950,8 @@ test/unit/containers/*
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/use-google-classroom.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
+!test/unit/containers/classroom-modal-precheck.test.jsx
+!test/unit/containers/classroom-welcome-back-auto-open.test.jsx
 !test/unit/containers/classroom-modal-class-assignments.test.jsx
 !test/unit/containers/classroom-modal-last-seat.test.jsx
 !test/unit/containers/classroom-modal-analytics.test.jsx
@@ -1105,6 +1111,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-download-utils.test.js
 !test/unit/lib/classroom-class-color.test.js
 !test/unit/lib/classroom-class-assignments.test.js
+!test/unit/lib/classroom-unsent-changes.test.js
 !test/unit/lib/classroom-today-assignment.test.js
 !test/unit/lib/classroom-class-list-summary.test.js
 !test/unit/lib/classroom-group-utils.test.js
@@ -1172,9 +1179,11 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/mesh-v2-status.test.js
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
+!test/unit/lib/responsive-gui-teacher-modal.test.jsx
 !test/unit/lib/responsive-gui.test.jsx
 !test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
 !test/unit/lib/prism-parser.test.js
@@ -1259,3 +1268,4 @@ test/unit/reducers/*
 # Level 3: test/unit/util/*
 test/unit/util/*
 !test/unit/util/ruby-versions.test.js
+!test/unit/util/en-plural-messages.test.js
