@@ -531,6 +531,8 @@ describe('lesson courses', () => {
                     title: null,
                     target: 'palette',
                     focus: null,
+                    alsoTarget: null,
+                    noPalette: false,
                     blocks: null,
                     ruby: null,
                     spotlight: true,
@@ -540,6 +542,8 @@ describe('lesson courses', () => {
                     title: null,
                     target: null,
                     focus: null,
+                    alsoTarget: null,
+                    noPalette: false,
                     blocks: 'move(10)',
                     ruby: null,
                     spotlight: false,
@@ -630,7 +634,7 @@ describe('lesson courses', () => {
                     'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("さわってみて")\nend\n',
                     false,
                 ],
-                ['green-flag', null, true],
+                ['stage', null, true],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
