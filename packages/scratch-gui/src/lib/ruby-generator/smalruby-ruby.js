@@ -17,13 +17,13 @@ const LINE_BREAK_AFTER_INLINE = '\uE001';
  */
 export default function (Generator) {
     /**
-     * The hash of `@h.keys` / `@h.values`. Their receiver is the keys (or values) list of the
+     * The hash of `@h.keys` / `@h.values` / `@h.each`. Their receiver is the keys (or values) list of the
      * hash, whose name must not come back into the Ruby code (`@_hash_h_keys_.keys`, issue #1652).
-     * @param {object} block - A smalrubyRuby_hashMethod block.
+     * @param {object} block - A smalrubyRuby_hashMethod or smalrubyRuby_hashMethodWithBlock block.
      * @returns {?string} The Ruby name of the hash, or null for any other block.
      */
     const hashReceiver = function (block) {
-        if (block.opcode !== 'smalrubyRuby_hashMethod') return null;
+        if (!/^smalrubyRuby_hashMethod(?:WithBlock)?$/.test(block.opcode)) return null;
         const input = block.inputs && block.inputs.RECEIVER;
         const receiverBlock = input && Generator.getBlock(input.block);
         if (!receiverBlock || receiverBlock.opcode !== 'data_listcontents') return null;
@@ -147,7 +147,7 @@ export default function (Generator) {
      * The code of the value that is not there yet. The VM gives an empty text, which Scratch reads as 0 where a
      * number or a note goes, and as black where a color goes. An empty text there (`move("")`) cannot be
      * converted back into blocks.
-     * @param {object} block - A smalrubyRuby_returnValue block in an input.
+     * @param {object} block - A block in an input: a smalrubyRuby_returnValue or a smalrubyRuby_blockParam.
      * @returns {string} The code, by the block under it.
      */
     const noValueCode = function (block) {
@@ -245,55 +245,15 @@ export default function (Generator) {
     Generator.smalrubyRuby_arrayMethod = generateMethodCall;
     Generator.smalrubyRuby_hashMethod = generateMethodCall;
 
-    // --- Helpers: the names of block parameters, from the comment of the loop ---
-    /**
-     * @param {object} loop - A block of a method with a block (`times`, `each`).
-     * @returns {Map<string, string>} The names of its parameters by their numbers, in order.
-     */
-    const blockParamNames = function (loop) {
-        return new Map(
-            Generator.getRubyMarkers(loop)
-                .map((marker) => marker.match(/^@ruby:block_param:(\d+):(\S+)$/))
-                .filter(Boolean)
-                .map(([, idx, name]) => [idx, name]),
-        );
-    };
-
-    /**
-     * The name of the parameter that a value block is of. The parameters of a loop in a loop have the same
-     * number, so it is of the nearest loop whose parameter has the name in the marker of the block
-     * (issue #5164), or else of the nearest loop that has a parameter with the number (moved there on the blocks
-     * screen, or without a marker). The VM reads its value in the same way (block-params.js).
-     * @param {object} block - A smalrubyRuby_blockParam block.
-     * @param {string} idx - Its number.
-     * @returns {?string} The name, or null when it is in no such loop.
-     */
-    const nameOfBlockParam = function (block, idx) {
-        const lvar = Generator.getRubyMarkers(block)
-            .map((marker) => marker.match(/^@ruby:lvar:([^:,]+)/))
-            .find(Boolean);
-        let nearest = null;
-        let child = block;
-        while (child && child.parent) {
-            const parent = Generator.getBlock(child.parent);
-            const substack = parent && parent.inputs && parent.inputs.SUBSTACK;
-            // The receiver of a loop (`i.times do |j|`) is outside of it
-            if (substack && substack.block === child.id) {
-                const name = blockParamNames(parent).get(idx);
-                if (name && lvar && name === lvar[1]) return name;
-                nearest = nearest || name || null;
-            }
-            child = parent;
-        }
-        return nearest;
-    };
-
     // The body is the SUBSTACK, so `end` closes it here. The next block is the statement after the
     // loop: `isStatement` (for hat blocks, whose next block is the body) would put it inside (#1628).
     const blockMethodCode = function (block, call) {
-        const names = [...blockParamNames(block).values()];
+        const names = Generator.namesOfBlockParams(block);
         const params = names.length > 0 ? ` |${names.join(', ')}|` : '';
-        const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
+        const lines = Generator.linesOfBlockParams(block);
+        const branch =
+            (lines && Generator.prefixLines(lines, Generator.INDENT)) +
+            (Generator.statementToCode(block, 'SUBSTACK') || '');
         return `${call} do${params}\n${branch}end\n`;
     };
 
@@ -307,7 +267,10 @@ export default function (Generator) {
 
     // --- Hash method with block (CONDITIONAL, C-shape) ---
     Generator.smalrubyRuby_hashMethodWithBlock = function (block) {
-        const receiver = Generator.valueToCode(block, 'RECEIVER', Generator.ORDER_RECEIVER) || Generator.quote_('');
+        const receiver =
+            hashReceiver(block) ||
+            Generator.valueToCode(block, 'RECEIVER', Generator.ORDER_RECEIVER) ||
+            Generator.quote_('');
         const method = Generator.getFieldValue(block, 'METHOD') || 'each';
 
         return blockMethodCode(block, `${receiver}.${method}`);
@@ -323,10 +286,9 @@ export default function (Generator) {
 
     // --- Block parameter (REPORTER) ---
     Generator.smalrubyRuby_blockParam = function (block) {
-        const param = Generator.getFieldValue(block, 'PARAM') || '_1';
-        const idx = param.replace('_', '');
-        // In no loop that has it (put there on the blocks screen), it has no name
-        return [nameOfBlockParam(block, idx) || `_bp_${idx}_`, Generator.ORDER_ATOMIC];
+        // By itself it does nothing, so nothing is written, as for the return value below
+        if (!block.parent) return ['', Generator.ORDER_ATOMIC];
+        return [Generator.codeOfBlockParam(block) || noValueCode(block), Generator.ORDER_ATOMIC];
     };
 
     // --- Return value (REPORTER) ---

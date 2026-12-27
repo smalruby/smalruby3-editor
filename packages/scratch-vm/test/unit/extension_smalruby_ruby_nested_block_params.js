@@ -176,6 +176,37 @@ test('each of a hash whose lists have ids with a colon', (t) => {
     t.end();
 });
 
+test('each of a hash put from the palette, with a list of the hash in it (issue #5345)', (t) => {
+    const names = (kind) => [`_hash_h_${kind}_`, `__hash_h_${kind}__1_`];
+    const { add, target, param, logOf, run } = setup();
+    [...names('keys').map((name) => [name, ['p', 'q']]), ...names('values').map((name) => [name, [5, 6]])].forEach(
+        ([name, items]) => {
+            target.variables[name] = new Variable(name, name, Variable.LIST_TYPE, false);
+            target.variables[name].value = items;
+        },
+    );
+    const eachOf = (name) => {
+        const receiver = add('data_listcontents', { fields: { LIST: name } });
+        return add('smalrubyRuby_hashMethodWithBlock', {
+            inputs: { RECEIVER: receiver, SUBSTACK: logOf(param(1), param(2)) },
+            fields: { METHOD: 'each' },
+        });
+    };
+    const pairs = [
+        ['p', 5],
+        ['q', 6],
+    ];
+    t.same(run(eachOf('_hash_h_keys_')), pairs);
+    t.same(run(eachOf('__hash_h_values__1_')), [...pairs, ...pairs]);
+    // Not a list of a hash, and a hash whose other list is not there
+    target.variables.a = new Variable('a', 'a', Variable.LIST_TYPE, false);
+    target.variables.a.value = [1];
+    delete target.variables._hash_h_values_;
+    t.same(run(eachOf('a')).length, 4);
+    t.same(run(eachOf('_hash_h_keys_')).length, 4);
+    t.end();
+});
+
 test('a clone reads the parameters in the same way', (t) => {
     const { runtime, target, number, param, times, logOf, run } = setup();
     const top = times(number(2), 'i', times(number(2), 'j', logOf(param(1, 'i'))));
