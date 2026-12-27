@@ -148,7 +148,10 @@ export default function (Generator) {
                 }
                 if (prevBlock !== lastBlock) {
                     const prevComment = Generator.getRubyMarkerText(prevBlock);
-                    if (prevComment === '@ruby:super' || prevComment === '@ruby:super:forwarding') {
+                    if (
+                        (prevComment === '@ruby:super' || prevComment === '@ruby:super:forwarding') &&
+                        Generator.readsCall(lastBlock, rubyMethodNameOfProccode(prevBlock.mutation.proccode))
+                    ) {
                         const superCode = generateSuperCall(prevBlock, prevComment);
                         // Set up cache so the return block outputs the super call
                         // The return comment contains the method name
@@ -274,7 +277,11 @@ export default function (Generator) {
         }
         if (comment === '@ruby:super' || comment === '@ruby:super:forwarding') {
             const nextBlock = Generator.getBlock(block.next);
-            if (Generator.isRubyReturnAssignment(nextBlock)) {
+            // `super(n)` before another value (`1`) is a line of its own (issue #5363)
+            if (
+                Generator.isRubyReturnAssignment(nextBlock) &&
+                Generator.readsCall(nextBlock, rubyMethodNameOfProccode(block.mutation.proccode))
+            ) {
                 // Super is the implicit return value — suppress this block's output.
                 // The data_setvariableto handler will output the value.
                 // Store the super call so data_setvariableto can use it.
@@ -316,8 +323,12 @@ export default function (Generator) {
                 delete block.isExpression;
                 return [blockToMethod(block, true).trim(), Generator.ORDER_FUNCTION_CALL];
             }
-            // Statement mode, but it will be handled as an expression by the next block.
-            return '';
+            // The call whose value the method returns has no marker (issue #5363): the next block writes it. When that
+            // block does not read its value (`1`, or changed on the code tab), the call is a line of its own.
+            const methodName = rubyMethodNameOfProccode(block.mutation.proccode);
+            if (Generator.readsCall(nextBlock, methodName)) {
+                return Generator.keepOrCacheCall(block, methodName, blockToMethod(block, true).trim());
+            }
         }
         return blockToMethod(block, true);
     };
