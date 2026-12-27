@@ -442,8 +442,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-import-success` | div | 取り込み完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・10 秒で消える。マウスが乗っている・フォーカスが中にあるあいだは消えない） |
 | `shared-import-success-close` | button | 取り込み完了のトーストの ✕ |
 | `shared-import-open` | button | 取り込み完了のトーストの「課題を開く」。取り込んだ課題を開く（トーストも閉じる） |
-| `classroom-share-suggestion-banner` / `classroom-share-suggestion-open` | div/button | 共有推奨バナーと「共有フォームを開く」CTA（#1106） |
-| `classroom-board-share-suggested-{classroomId}` | span | ボード行の「共有おすすめ」マーク（#1106） |
 | `classroom-teacher-header` | header | 紫のヘッダー（「← エディタに戻る｜クラス管理 › …」・ベル・アバター） |
 | `classroom-teacher-back-to-editor` | button | ヘッダー左の「← エディタに戻る」（クラス管理を閉じる。共有モーダルの「戻る」の代わり） |
 | `classroom-breadcrumbs` | nav | ヘッダーの中のいまいる所（クラス管理 › {クラス名} › 課題を作成などのサブビュー｜{課題名}）。いまの画面は `aria-current="page"` |
