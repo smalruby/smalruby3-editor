@@ -83,6 +83,18 @@ const SmalrubyRubyConverter = {
             return block;
         };
 
+        // --- Helper: reject `reverse!` and others of a value ("ab".reverse!, @x.to_s.reverse!) ---
+        // They change a variable or a list by its name. The Ruby of a block with another block in its
+        // receiver is written so (issue #5343).
+        const rejectValueReceiverOfBang = (method, numArgs) => {
+            converter.registerOnSend(['string', 'block'], method, numArgs, () => {
+                throw new RubyToBlocksConverterError(
+                    converter._context.currentNode,
+                    converter._translator(messages.bangMethodReceiver, { METHOD: method }),
+                );
+            });
+        };
+
         // --- Register string methods ---
         // `reverse` / `reverse!` are registered for both String and Array
         // receivers. A variable read is always a data_variable block, so when
@@ -168,6 +180,10 @@ const SmalrubyRubyConverter = {
         registerStringMethod('reverse!', 0);
         registerStringMethod('delete!', 1);
         registerStringMethod('gsub!', 2);
+        rejectValueReceiverOfBang('reverse!', 0);
+        rejectValueReceiverOfBang('delete!', 1);
+        rejectValueReceiverOfBang('gsub!', 2);
+        rejectValueReceiverOfBang('sort!', 0);
 
         // --- Helper: reject an array literal receiver ([1, 2].each, [1, 2].first, ...) ---
         // Scratch has no reporter for a list literal, so the array would be lost and the

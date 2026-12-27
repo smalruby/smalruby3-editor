@@ -1738,6 +1738,8 @@ export default {
         '「{ SOURCE }」は命令がまちがっています。\nつづりを確認するか、対応しているブロックを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while の中にそれだけを書いたときにしか使えません。\nuntil ... / while ... の中にそれだけを書くか、10.times.with_screen_refresh do / loop.with_screen_refresh do を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver':
+        '「{ METHOD }」は変数やリストの中身を変える命令なので、変数かリストにだけ使えます（例: @a.{ METHOD }）。\nブロックでは、欄にブロックを入れずに、変数かリストの名前（例: a）を文字で入れてください。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '配列（[...]）に直接「{ METHOD }」は使えません。\n先に配列を変数に入れてから（例: a = [1, 2]）、a.{ METHOD } のように使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':

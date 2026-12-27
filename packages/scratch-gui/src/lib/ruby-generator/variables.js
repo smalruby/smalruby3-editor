@@ -150,21 +150,20 @@ export default function (Generator) {
         return null;
     };
 
+    // The one of the sprite comes before the one for all sprites, as `lookupVariableByNameAndType` of the VM.
     Generator.variableNameByName = function (name, type = SCALAR_TYPE) {
         let currVar;
         let isStage;
         let owner;
         const target = this.currentTarget;
-        if (target.runtime) {
+        currVar = target.lookupVariableByNameAndType(name, type, true);
+        isStage = target.isStage;
+        owner = target;
+        if (!currVar && target.runtime) {
             const stage = target.runtime.getTargetForStage();
             currVar = stage.lookupVariableByNameAndType(name, type);
             isStage = true;
             owner = stage;
-        }
-        if (!currVar) {
-            currVar = target.lookupVariableByNameAndType(name, type);
-            isStage = target.isStage;
-            owner = target;
         }
         if (currVar && currVar.type === type) {
             // A field (e.g. koshien `map_from`'s MAP, a `reverse!` receiver) only keeps the
