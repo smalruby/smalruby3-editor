@@ -7,7 +7,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import useGoogleClassImport from '../../../src/containers/use-google-class-import.js';
 
-const mockServer = { groups: [], fail: null, creates: 0, tokens: [], gate: null };
+const mockServer = { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null };
 jest.mock('../../../src/lib/classroom-api.js', () => {
     const networkError = () => Object.assign(new TypeError('Failed to fetch'), { isNetworkError: true });
     const answer = (kind, work) => {
@@ -15,7 +15,8 @@ jest.mock('../../../src/lib/classroom-api.js', () => {
         if (fail === 'before') return Promise.reject(networkError());
         if (fail && fail.status) return Promise.reject(fail);
         const value = work();
-        return fail === 'reply' ? Promise.reject(networkError()) : Promise.resolve(value);
+        if (fail === 'reply') return Promise.reject(networkError());
+        return Promise.resolve(kind === 'create' ? mockServer.replyGate : null).then(() => value);
     };
     return {
         __esModule: true,
@@ -65,7 +66,7 @@ const renderImport = (over = {}) => {
     const hook = renderHook(
         (p) => {
             const [groups, setGroups] = useState([]);
-            return { groups, ...useGoogleClassImport({ ...p, setGroups }) };
+            return { groups, setGroups, ...useGoogleClassImport({ ...p, setGroups }) };
         },
         { initialProps: props },
     );
@@ -81,7 +82,7 @@ const done = (result) => result.current.googleImport.items.map((i) => !!i.group)
 
 describe('useGoogleClassImport', () => {
     beforeEach(() => {
-        Object.assign(mockServer, { groups: [], fail: null, creates: 0, tokens: [], gate: null });
+        Object.assign(mockServer, { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null });
         jest.useFakeTimers({ now: new Date(2027, 3, 5) });
     });
     afterEach(() => jest.useRealTimers());
@@ -186,6 +187,77 @@ describe('useGoogleClassImport', () => {
         });
         expect(courseIds()).toEqual(['a', 'b', 'c']);
         expect(props.setPhase).not.toHaveBeenCalled();
+    });
+
+    test('stops when the teacher logs out, and leaves the list of the next teacher alone', async () => {
+        const { result, rerender, props } = renderImport();
+        let answerFirst;
+        // The first class reaches the server; its answer comes only after the logout.
+        mockServer.replyGate = new Promise((resolve) => {
+            answerFirst = resolve;
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleImportCourses(courses);
+        });
+        expect(mockServer.creates).toBe(1);
+        rerender({ ...props, idToken: null });
+        expect(result.current.googleImport.status).toBe('stopped');
+        expect(props.setIsLoading).toHaveBeenLastCalledWith(false);
+        const next = [{ groupId: 'next-teacher' }];
+        rerender({ ...props, idToken: 'next' });
+        act(() => result.current.setGroups(next));
+        act(() => result.current.clearGoogleImport());
+        await act(async () => {
+            answerFirst();
+            await running;
+        });
+        expect(mockServer.creates).toBe(1);
+        expect(result.current.groups).toEqual(next);
+        expect(result.current.googleImport.status).toBe('idle');
+        expect(props.setPhase).not.toHaveBeenCalled();
+    });
+
+    test('shows each class once when the class list is read again meanwhile', async () => {
+        const { result } = renderImport();
+        let answer;
+        mockServer.replyGate = new Promise((resolve) => {
+            answer = resolve;
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleImportCourses(courses);
+        });
+        // Another reading (a renewed login starts one) already has the first class.
+        act(() => result.current.setGroups([...mockServer.groups]));
+        await act(async () => {
+            answer();
+            await running;
+        });
+        expect(result.current.groups.map((g) => g.groupId)).toEqual(['g1', 'g2', 'g3']);
+    });
+
+    test('a class dropped by an older reading of the class list is there at the end', async () => {
+        const { result } = renderImport();
+        let answer;
+        mockServer.fail = (kind) => {
+            if (kind === 'create' && mockServer.creates === 2) {
+                mockServer.replyGate = new Promise((resolve) => {
+                    answer = resolve;
+                });
+            }
+            return null;
+        };
+        let running;
+        await act(async () => {
+            running = result.current.handleImportCourses(courses);
+        });
+        act(() => result.current.setGroups([]));
+        await act(async () => {
+            answer();
+            await running;
+        });
+        expect(result.current.groups.map((g) => g.groupId).sort()).toEqual(['g1', 'g2', 'g3']);
     });
 
     test('a second press while importing does nothing', async () => {

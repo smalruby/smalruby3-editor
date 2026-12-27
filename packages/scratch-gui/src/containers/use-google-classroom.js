@@ -227,6 +227,7 @@ const useGoogleClassroom = ({
             const accessToken = await requestClassroomAccessToken();
             setGoogleAccessToken(accessToken);
             let data;
+            let renewed = false;
             try {
                 data = await classroomAPI.listGoogleCourses(idToken, accessToken);
             } catch (err) {
@@ -237,12 +238,14 @@ const useGoogleClassroom = ({
                     setGoogleCoursesStatus('failed');
                     return;
                 }
+                renewed = true;
                 data = await classroomAPI.listGoogleCourses(newToken, accessToken);
             }
             setGoogleCourses(data.courses || []);
             setGoogleCoursesStatus('loaded');
-            // Which ones are imported already may have changed (another tab, a lost answer).
-            loadGroups();
+            // Which ones are imported already may have changed (another tab, a lost answer). A renewed login
+            // reads them by itself, and this loadGroups still has the old one.
+            if (!renewed) loadGroups();
         } catch (err) {
             setGoogleCoursesStatus('failed');
             const reason = googleReasonOf(err);

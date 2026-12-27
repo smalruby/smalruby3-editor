@@ -206,9 +206,12 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
     test('an expired Smalruby login is renewed, and the classes are read again', async () => {
         list.mockRejectedValueOnce(Object.assign(new Error('Invalid token'), { status: 401 }));
         list.mockResolvedValueOnce({ courses: [] });
-        const { result, handleTeacher401 } = renderGoogle(null, 'new');
+        const { result, handleTeacher401, loadGroups } = renderGoogle(null, 'new');
         await load(result);
         expect(handleTeacher401).toHaveBeenCalled();
+        // The renewed login reads the class list by itself. This one still has the old login: its
+        // answer would leave the class list loading forever.
+        expect(loadGroups).not.toHaveBeenCalled();
         expect(list).toHaveBeenLastCalledWith('new', 'google');
         expect(result.current.googleCoursesStatus).toBe('loaded');
         expect(auth.clearClassroomAccessToken).not.toHaveBeenCalled();

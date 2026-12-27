@@ -639,6 +639,7 @@ export default {
     'gui.classroom.googleImport.pastYear': '前の年度の名前のクラス',
     'gui.classroom.googleImport.students': '{count} 人',
     'gui.classroom.googleImport.defaultSeats': '人数が取れないので 40 席',
+    'gui.classroom.googleImport.sectionAndSeats': '{section}・{seats}',
     'gui.classroom.googleImport.created': 'Classroom で {month}に作成',
     'gui.classroom.googleImport.importedBefore': '前の年度に取り込み済み',
     'gui.classroom.googleImport.defaultSearch': '技術',
@@ -665,7 +666,7 @@ export default {
     'gui.classroom.googleImport.importRest': 'まだの分を取り込む',
     'gui.classroom.googleImport.loading': 'Google Classroom のクラスを読み込んでいます…',
     'gui.classroom.googleImport.noCourses':
-        'Google Classroom に、先生として入っているクラスがありません。Google Classroom でクラスを作ってから、もう一度押してください。自分でクラスを作成することもできます。',
+        'Google Classroom に、先生として入っているクラスがありません。Google Classroom でクラスを作ってから、［もう一度つなぐ］を押してください。自分でクラスを作成することもできます。',
     'gui.classroom.googleImport.notConnected':
         'まだ Google Classroom とつながっていません。［もう一度つなぐ］を押してください。',
     'gui.classroom.googleImport.reconnect': 'もう一度つなぐ',
@@ -673,7 +674,7 @@ export default {
         'Google Classroom を見る許可が足りません。もう一度つなぎ、出てくる項目すべてにチェックを入れてください。',
     'gui.classroom.googleImport.errorExpired': 'Google の許可の時間が切れました。もう一度つなぎ直してください。',
     'gui.classroom.googleImport.errorNetwork':
-        '通信できませんでした。インターネットのつながりを確かめて、もう一度押してください。',
+        '通信できませんでした。インターネットのつながりを確かめて、［もう一度つなぐ］を押してください。',
     'gui.classroom.googleImport.errorGoogle':
         'Google Classroom のクラスを読み込めませんでした。少し待ってから、もう一度つないでください。',
     'gui.classroom.management.importedBadge': '取り込み済み',

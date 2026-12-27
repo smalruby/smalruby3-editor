@@ -9,6 +9,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import TeacherGoogleCoursesPhase from '../../../src/components/classroom-teacher-modal/teacher-google-courses-phase.jsx';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 import tutorialReducer, { markClassroomTutorialSeen } from '../../../src/reducers/classroom-tutorial.js';
 
@@ -27,7 +28,7 @@ const COURSES = [
     course('c5', '学級活動', '２年１組', 36),
 ];
 
-const renderPhase = (over = {}, { seen = true } = {}) => {
+const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
     const props = {
         googleCourses: COURSES,
         googleCoursesStatus: 'loaded',
@@ -47,7 +48,7 @@ const renderPhase = (over = {}, { seen = true } = {}) => {
     if (seen) store.dispatch(markClassroomTutorialSeen('checkboxes'));
     render(
         <Provider store={store}>
-            <IntlProvider locale="ja" messages={ja}>
+            <IntlProvider locale={locale} messages={locale === 'en' ? en : ja}>
                 <TeacherGoogleCoursesPhase {...props} />
             </IntlProvider>
         </Provider>,
@@ -74,6 +75,16 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByTestId('classroom-google-search-note')).toHaveTextContent(
             '「技術」に合うクラスだけを出しています。文字を消すと、全部のクラスが出ます。',
         );
+    });
+
+    test('puts the section and the students together in the way of each language', () => {
+        renderPhase();
+        expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('１年１組・34 人');
+    });
+
+    test('has no Japanese separator on the English screen', () => {
+        renderPhase({}, { locale: 'en' });
+        expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('１年１組, 34 students');
     });
 
     test('divides the classes into the grades, with the earlier years apart', () => {

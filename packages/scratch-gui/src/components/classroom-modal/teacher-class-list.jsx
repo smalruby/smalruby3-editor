@@ -767,7 +767,11 @@ const TeacherClassList = ({
     // A Google teacher without a class of this school year starts with the import (EPIC #5413 P1).
     const schoolYear = currentSchoolYear();
     const leadsWithImport =
-        !!onShowGoogleCourses && groupsLoaded && groupsKnown && !hasClassOfYear(groups, schoolYear);
+        !!onShowGoogleCourses &&
+        groupsLoaded &&
+        groupsKnown &&
+        !listingArchived &&
+        !hasClassOfYear(groups, schoolYear);
 
     // The header path starts at 「クラス管理」 (#1956 Q2): here it goes back to the cards.
     const classListCrumb = {
@@ -920,7 +924,7 @@ const TeacherClassList = ({
                     />
                 </p>
             ) : null}
-            {leadsWithImport && !listingArchived ? (
+            {leadsWithImport ? (
                 <div className={styles.classListLead} data-testid="classroom-class-import-hero">
                     <p className={styles.classListLeadText}>
                         <FormattedMessage {...googleImportMessages.lead} values={{ year: String(schoolYear) }} />

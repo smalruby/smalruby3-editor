@@ -36,6 +36,21 @@ const CourseTile = ({ item, selected, onToggle }) => {
     const { course, imported, importedBefore, selectable, showCreated } = item;
     const { courseId, name, section, studentCount, creationTime } = course;
     const handleChange = useCallback(() => onToggle(courseId), [courseId, onToggle]);
+    const seats =
+        studentCount > 0 ? (
+            <FormattedMessage
+                defaultMessage="{count, plural, one {# student} other {# students}}"
+                description="Number of students on the tile of a Google Classroom class to import"
+                id="gui.classroom.googleImport.students"
+                values={{ count: studentCount }}
+            />
+        ) : (
+            <FormattedMessage
+                defaultMessage="40 seats (the number of students cannot be read)"
+                description="On the tile of a Google Classroom class to import whose students cannot be counted"
+                id="gui.classroom.googleImport.defaultSeats"
+            />
+        );
     return (
         <label
             className={classNames(styles.courseTile, {
@@ -56,21 +71,16 @@ const CourseTile = ({ item, selected, onToggle }) => {
                 <span className={styles.courseTileName} title={name}>
                     {name}
                 </span>
-                <span className={styles.courseTileSection}>
-                    {section ? `${section}・` : ''}
-                    {studentCount > 0 ? (
+                <span className={styles.courseTileSection} title={section || null}>
+                    {section ? (
                         <FormattedMessage
-                            defaultMessage="{count, plural, one {# student} other {# students}}"
-                            description="Number of students on the tile of a Google Classroom class to import"
-                            id="gui.classroom.googleImport.students"
-                            values={{ count: studentCount }}
+                            defaultMessage="{section}, {seats}"
+                            description="The section and the number of students (or seats) on the tile of a Google Classroom class to import"
+                            id="gui.classroom.googleImport.sectionAndSeats"
+                            values={{ section, seats }}
                         />
                     ) : (
-                        <FormattedMessage
-                            defaultMessage="40 seats (the number of students cannot be read)"
-                            description="On the tile of a Google Classroom class to import whose students cannot be counted"
-                            id="gui.classroom.googleImport.defaultSeats"
-                        />
+                        seats
                     )}
                 </span>
                 {showCreated ? (

@@ -884,6 +884,14 @@ describe('TeacherClassList without a class of this year (#5414)', () => {
         expect(!!byTestId('classroom-class-import-gc')).toBe(!!props.onShowGoogleCourses);
     });
 
+    test('keeps both buttons in the heading while the archived classes are shown', () => {
+        renderList({ ...google, groups: [group({ year: 2027, status: 'archived' })] });
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-create')).toBeInTheDocument();
+        expect(byTestId('classroom-class-import-gc')).toBeInTheDocument();
+    });
+
     test('does not lead with the import until the classes arrive', () => {
         renderList({ ...google, groups: [], groupsLoaded: false });
         expect(byTestId('classroom-class-import-hero')).toBeNull();

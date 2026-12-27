@@ -4,7 +4,7 @@
  * Every run reads the teacher's classes from the server first. A class whose creation reached the server
  * but whose answer was lost is found there by the id of the course, so it is never made twice.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
 import { buildImportRequest, findImportedGroup } from '../lib/classroom-google-import.js';
@@ -22,6 +22,12 @@ const messages = defineMessages({
 
 /** `status`: idle / running / stopped. `items`: `{course, group}`; `group` is null until the class is there. */
 const IDLE = { status: 'idle', items: [], message: null };
+
+// The list may be read again meanwhile (a renewed login does it): never the same class twice, nor one missing.
+const withGroups = (groups, more) => [
+    ...groups,
+    ...more.filter((group) => !groups.some((g) => g.groupId === group.groupId)),
+];
 
 /**
  * @param {object} params - hook dependencies
@@ -48,12 +54,13 @@ const useGoogleClassImport = ({
     setPhase,
 }) => {
     const [googleImport, setGoogleImport] = useState(IDLE);
-    const runningRef = useRef(false);
+    // The import going on: `{cancelled}`, or null.
+    const runRef = useRef(null);
     const phaseRef = useRef(phase);
     phaseRef.current = phase;
 
     const importItems = useCallback(
-        async (startItems) => {
+        async (startItems, current) => {
             let token = idToken;
             const call = async (request) => {
                 try {
@@ -68,9 +75,7 @@ const useGoogleClassImport = ({
             const year = currentSchoolYear();
             const make = async (course) => {
                 const { name, options } = buildImportRequest(course, year);
-                const made = await call((t) => classroomAPI.createGroup(t, name, year, options));
-                setGroups((prev) => [...prev, { role: 'owner', ...made }]);
-                return made;
+                return { role: 'owner', ...(await call((t) => classroomAPI.createGroup(t, name, year, options))) };
             };
             let items = startItems;
             clearError();
@@ -78,17 +83,27 @@ const useGoogleClassImport = ({
             setGoogleImport({ status: 'running', items, message: null });
             try {
                 const { groups = [] } = await call((t) => classroomAPI.listGroups(t));
+                if (current.cancelled) return;
                 setGroups(groups);
                 for (const { course, group } of startItems) {
                     if (group) continue;
                     const made = findImportedGroup(groups, course.courseId, year) || (await make(course));
+                    if (current.cancelled) return;
+                    setGroups((prev) => withGroups(prev, [made]));
                     items = items.map((i) => (i.course === course ? { course, group: made } : i));
                     setGoogleImport({ status: 'running', items, message: null });
                 }
+                setGroups((prev) =>
+                    withGroups(
+                        prev,
+                        items.map((i) => i.group),
+                    ),
+                );
                 setGoogleImport(IDLE);
                 // The teacher may have opened another screen (the notifications) meanwhile.
                 if (phaseRef.current === 'teacher-google-courses') setPhase('teacher-class-list');
             } catch (err) {
+                if (current.cancelled) return;
                 log.error('Import of Google Classroom classes stopped:', err);
                 let message = null;
                 if (err.isNetworkError) message = intl.formatMessage(messages.network);
@@ -96,7 +111,7 @@ const useGoogleClassImport = ({
                 else if (err.status !== 401) message = translateError(intl, err);
                 setGoogleImport({ status: 'stopped', items, message });
             } finally {
-                setIsLoading(false);
+                if (!current.cancelled) setIsLoading(false);
             }
         },
         [idToken, handleTeacher401, clearError, intl, setGroups, setIsLoading, setPhase],
@@ -104,14 +119,25 @@ const useGoogleClassImport = ({
 
     const run = useCallback(
         async (items) => {
-            if (runningRef.current || items.length === 0) return;
-            runningRef.current = true;
-            await importItems(items).finally(() => {
-                runningRef.current = false;
+            if (runRef.current || items.length === 0) return;
+            const current = { cancelled: false };
+            runRef.current = current;
+            await importItems(items, current).finally(() => {
+                if (runRef.current === current) runRef.current = null;
             });
         },
         [importItems],
     );
+
+    // Logged out (or the login expired) in the middle: make no more classes, and leave the class list of
+    // whoever logs in next alone. What is left stays, for the same teacher logging in again.
+    useEffect(() => {
+        if (idToken || !runRef.current) return;
+        runRef.current.cancelled = true;
+        runRef.current = null;
+        setGoogleImport((prev) => ({ ...prev, status: 'stopped', message: null }));
+        setIsLoading(false);
+    }, [idToken, setIsLoading]);
 
     const handleImportCourses = useCallback(
         (courses) => run(courses.map((course) => ({ course, group: null }))),
@@ -122,7 +148,7 @@ const useGoogleClassImport = ({
 
     /** Forget a stopped import (a new one starts, or another teacher logged in). */
     const clearGoogleImport = useCallback(() => {
-        if (!runningRef.current) setGoogleImport(IDLE);
+        if (!runRef.current) setGoogleImport(IDLE);
     }, []);
 
     /** Go on with the classes imported so far. One whose answer was lost shows up by reading the list again. */
