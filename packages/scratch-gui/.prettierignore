@@ -325,6 +325,7 @@ src/containers/*
 !src/containers/use-overall-grade-settings.js
 !src/containers/use-grading-rubric.js
 !src/containers/use-teacher-groups.js
+!src/containers/use-teacher-login.js
 !src/containers/use-standard-source.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
@@ -436,6 +437,7 @@ src/lib/*
 !src/lib/classroom-standard-create.js
 !src/lib/classroom-standard-plan.js
 !src/lib/classroom-standard-plan-storage.js
+!src/lib/classroom-teacher-own-storage.js
 !src/lib/classroom-google-import-storage.js
 !src/lib/classroom-google-share.js
 !src/lib/classroom-school-year.js
@@ -959,6 +961,9 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-menu.test.jsx
 !test/unit/containers/classroom-teacher-modal-escape.test.jsx
 !test/unit/containers/use-teacher-auth-restore.test.js
+!test/unit/containers/use-teacher-auth-401.test.js
+!test/unit/containers/use-teacher-another-teacher.test.js
+!test/unit/containers/use-teacher-login.test.js
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/use-google-class-import.test.js
 !test/unit/containers/use-standard-assign.test.js

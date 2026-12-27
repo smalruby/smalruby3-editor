@@ -16,6 +16,7 @@ import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-p
 import { planCreations } from '../lib/classroom-standard-plan.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 /**
  * Local-state mirror of the server's ensureGroupTopic-on-duplicate: when a
@@ -66,16 +67,18 @@ const useTeacherGroups = ({
     setPhase,
     markClassroomCreated = () => {},
 }) => {
+    const { login, isCurrentLogin, isCurrentToken } = useTeacherLogin(idToken);
     const [groups, setGroups] = useState([]);
     // The class the teacher opened from the class list. Scopes the sidebar
     // (and the assignment views) to a single class, Google Classroom style.
     const [selectedGroup, setSelectedGroup] = useState(null);
     const migratedForToken = useRef(null);
-    // The token whose class list request has settled (success or failure).
+    // The token whose class list request has settled (success or failure). A failure is told by token, not by
+    // login: when the token has expired, the list is read again with the renewed one.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
     // the menu bar's「いまの課題を開く」waits on the former only (#1199).
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
-    // The token whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
+    // The login whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
     const [groupsKnownFor, setGroupsKnownFor] = useState(null);
 
     // Counts the changes made from outside (the import of Google Classroom classes). An answer that was
@@ -87,13 +90,15 @@ const useTeacherGroups = ({
         setGroups(next);
     }, []);
 
+    /** Read the class list. The answer to a teacher who is not logged in any more is dropped: resolves to []. */
     const loadGroups = useCallback(async () => {
         if (!idToken) return [];
         const changes = changesRef.current;
         try {
             const data = await classroomAPI.listGroups(idToken);
+            if (!isCurrentLogin(login)) return [];
             if (changes === changesRef.current) setGroups(data.groups || []);
-            setGroupsKnownFor(idToken);
+            setGroupsKnownFor(login);
             return data.groups || [];
         } catch (err) {
             if (err.status === 401) {
@@ -105,9 +110,15 @@ const useTeacherGroups = ({
             log.error('Failed to load groups:', err);
             return [];
         } finally {
-            setGroupsLoadedFor(idToken);
+            if (isCurrentToken(idToken)) setGroupsLoadedFor(idToken);
         }
-    }, [idToken, handleTeacher401]);
+    }, [idToken, login, isCurrentLogin, isCurrentToken, handleTeacher401]);
+
+    /** Forget the classes: the next teacher must not see them, even when the list cannot be read. */
+    const resetGroups = useCallback(() => {
+        setGroups([]);
+        setSelectedGroup(null);
+    }, []);
 
     // Once per login: run the idempotent v1→v2 migration, but only when the
     // loaded classes still show v1 signals (no classes at all, or a class
@@ -119,6 +130,7 @@ const useTeacherGroups = ({
         if (!idToken) return;
         (async () => {
             const loaded = await loadGroups();
+            if (!isCurrentLogin(login)) return;
             const showsV1 = loaded.length === 0 || loaded.some((g) => (g.schemaVersion || 1) < 2);
             if (migratedForToken.current !== idToken && showsV1) {
                 migratedForToken.current = idToken;
@@ -135,7 +147,7 @@ const useTeacherGroups = ({
                 }
             }
         })();
-    }, [idToken, loadClassrooms, loadGroups]);
+    }, [idToken, login, isCurrentLogin, loadClassrooms, loadGroups]);
 
     /**
      * Save the class's settings, then reload the classes.
@@ -332,6 +344,7 @@ const useTeacherGroups = ({
             };
             try {
                 const { classrooms = [] } = await classroomAPI.listClassrooms(idToken);
+                if (!isCurrentLogin(login)) return { made, found };
                 setAssignedClassrooms(classrooms);
                 const plan = loadStandardPlans(idToken)[groupId] || { units: [], unsent: [] };
                 const planned = planCreations({
@@ -373,6 +386,8 @@ const useTeacherGroups = ({
         },
         [
             idToken,
+            login,
+            isCurrentLogin,
             setAssignedClassrooms,
             clearError,
             showError,
@@ -462,6 +477,7 @@ const useTeacherGroups = ({
                     setClassrooms((prev) => [...prev, { ...created, role: 'owner', coTeacherEmails: [] }]);
                 }
                 await loadGroups();
+                if (!isCurrentLogin(login)) return;
                 setSelectedGroup(group);
                 setSelectedClassroom(null);
                 setPhase('teacher-dashboard');
@@ -477,6 +493,8 @@ const useTeacherGroups = ({
         },
         [
             idToken,
+            login,
+            isCurrentLogin,
             loadGroups,
             setClassrooms,
             setSelectedClassroom,
@@ -492,9 +510,10 @@ const useTeacherGroups = ({
 
     return {
         groups,
-        groupsLoaded: !!idToken && groupsLoadedFor === idToken,
-        groupsKnown: !!idToken && groupsKnownFor === idToken,
+        groupsLoaded: !!idToken && (groupsLoadedFor === idToken || groupsKnownFor === login),
+        groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
+        resetGroups,
         setGroups: changeGroups,
         selectedGroup,
         handleSelectGroup,

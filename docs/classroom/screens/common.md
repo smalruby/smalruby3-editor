@@ -231,7 +231,7 @@ stateDiagram-v2
 |------|------|
 | `smalruby:classroomTeacher`（localStorage）・`smalruby:classroomTeacherToken`（sessionStorage） | 先生のログイン（`lib/classroom-teacher-session.js`） |
 | `smalruby:classroom:standardSchool` | 先生が「標準課題から作成」の「学校の種類」で前に選んだもの（`all` / `es` / `jhs` / `hs`）。次に開いたときにその種類から始める。目録（`index.json`）に無い種類なら「すべて」から始める |
-| `smalruby:classroom:googleImportSearch` | 先生が [Google Classroom から取り込む画面](teacher-google-courses.md)の「クラスを探す」に最後に残した言葉。次に開いたときに、この言葉で絞って始める（空にしたら、空のまま始める）。先生が変えるまでは無い |
+| `smalruby:classroom:googleImportSearch` | 先生が [Google Classroom から取り込む画面](teacher-google-courses.md)の「クラスを探す」に最後に残した言葉（先生のログインの ID → 言葉）。同じ先生が次に開いたときに、この言葉で絞って始める（空にしたら、空のまま始める）。先生が変えるまでは無い |
 | `smalruby:classroomStandardPlans` | [標準課題を割り当てる画面](teacher-standard-assign.md)で割り当てようとして、まだ作り終えていない単元（先生のログインの ID → クラス → 単元の名前）。全部できたら消す |
 | `smalruby:classroomTeacherPanelPosition` | いまの課題の状況のパネルの位置 |
 | `smalruby:classroomNotifications` | お知らせセンターの日ごとの控え |

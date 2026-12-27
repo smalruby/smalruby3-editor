@@ -61,6 +61,8 @@ const makeTeacher = () => ({
     setSelectedClassroom: jest.fn(),
     clearGoogleImport: jest.fn(),
     clearStandardAssign: jest.fn(),
+    resetGoogle: jest.fn(),
+    resetGroups: jest.fn(),
     setMembers: jest.fn(),
 });
 

@@ -243,13 +243,17 @@ const useTeacherClassroom = ({
 
     // --- Composed handlers ---
 
+    const { resetGroups } = groups;
+    const { resetGoogle } = google;
     const handleTeacherLogout = useCallback(() => {
         auth.logoutAuth();
         classrooms.resetClassrooms();
+        resetGroups();
+        resetGoogle();
         notifications.resetNotifications();
         clearError();
         setPhase(mode === 'teacher' ? 'teacher-login' : 'student-join');
-    }, [auth, classrooms, notifications, mode, clearError, setPhase]);
+    }, [auth, classrooms, resetGroups, resetGoogle, notifications, mode, clearError, setPhase]);
 
     /**
      * Open the view an お知らせ links to. Kinds are a small whitelist the
@@ -487,6 +491,7 @@ const useTeacherClassroom = ({
         groupsKnown: groups.groupsKnown,
         groupsLoaded: groups.groupsLoaded,
         selectedGroup: groups.selectedGroup,
+        resetGroups,
         handleSelectGroup: groups.handleSelectGroup,
         handleShowClassList: groups.handleShowClassList,
         handleCreateClassWithAssignment: groups.handleCreateClassWithAssignment,
@@ -503,6 +508,7 @@ const useTeacherClassroom = ({
         isVerifyingGoogleCourseAccess: google.isVerifyingGoogleCourseAccess,
         handleVerifyGoogleCourseAccess: google.handleVerifyGoogleCourseAccess,
         googleCoursesStatus: google.googleCoursesStatus,
+        resetGoogle,
         googleImport: googleClassImport.googleImport,
         clearGoogleImport,
         handleGoOnImport: googleClassImport.handleGoOnImport,

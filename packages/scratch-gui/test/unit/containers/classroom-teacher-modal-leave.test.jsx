@@ -72,6 +72,8 @@ const makeTeacher = () => ({
     setSelectedClassroom: jest.fn(),
     clearGoogleImport: jest.fn(),
     clearStandardAssign: jest.fn(),
+    resetGoogle: jest.fn(),
+    resetGroups: jest.fn(),
     setMembers: jest.fn(),
 });
 
@@ -286,6 +288,8 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         rerenderWith(store, jwt('b@example.com'));
         expect(mockComponentProps.containerProps.phase).not.toBe('teacher-evaluation');
         expect(mockTeacher.setSelectedClassroom).toHaveBeenCalledWith(null);
+        expect(mockTeacher.resetGroups).toHaveBeenCalled();
+        expect(mockTeacher.resetGoogle).toHaveBeenCalled();
     });
 
     test('logging in again closes the 「login expired」 notice (#3863)', () => {

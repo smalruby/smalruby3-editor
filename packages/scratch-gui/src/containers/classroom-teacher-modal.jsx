@@ -131,6 +131,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         teacher.setClassrooms([]);
         teacher.setSelectedClassroom(null);
         teacher.setMembers([]);
+        teacher.resetGroups();
+        teacher.resetGoogle();
         teacher.clearGoogleImport();
         teacher.clearStandardAssign();
         dispatch(clearTeacherSelection());
@@ -571,6 +573,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         groups: teacher.groups,
         groupsKnown: teacher.groupsKnown,
         groupsLoaded: teacher.groupsLoaded,
+        idToken: teacher.idToken,
         teacherEmail: teacherEmailFromToken(teacher.idToken),
         selectedGroup: teacher.selectedGroup,
         onSelectGroup: teacher.handleSelectGroup,

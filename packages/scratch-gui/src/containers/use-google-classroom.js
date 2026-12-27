@@ -14,6 +14,7 @@ import {
     getCachedClassroomAccessToken,
 } from '../lib/google-classroom-auth.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 // Failures while reading the classes to import. The general messages speak of posting an assignment.
 const importErrorMessages = defineMessages({
@@ -81,6 +82,7 @@ const useGoogleClassroom = ({
     handleTeacher401,
     loadGroups,
 }) => {
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
     const [googleAccessToken, setGoogleAccessToken] = useState(null);
     const [googleCourses, setGoogleCourses] = useState([]);
     // idle / loading / loaded / failed: no classes yet is not 「クラスがありません」 (EPIC #5413 P10).
@@ -211,6 +213,14 @@ const useGoogleClassroom = ({
         [intl, showError],
     );
 
+    /** Forget the Google permission and the classes read with it: they are not those of the next teacher. */
+    const resetGoogle = useCallback(() => {
+        clearClassroomAccessToken();
+        setGoogleAccessToken(null);
+        setGoogleCourses([]);
+        setGoogleCoursesStatus('idle');
+    }, []);
+
     const handleShowGoogleCourses = useCallback(() => {
         clearError();
         setGoogleCourses([]);
@@ -225,6 +235,11 @@ const useGoogleClassroom = ({
         setGoogleCoursesStatus('loading');
         try {
             const accessToken = await requestClassroomAccessToken();
+            if (!isCurrentLogin(login)) {
+                // Given by the teacher who logged out meanwhile (the window of Google was still open).
+                clearClassroomAccessToken();
+                return;
+            }
             setGoogleAccessToken(accessToken);
             let data;
             let renewed = false;
@@ -235,18 +250,20 @@ const useGoogleClassroom = ({
                 if (err.status !== 401 || googleReasonOf(err)) throw err;
                 const newToken = await handleTeacher401();
                 if (!newToken) {
-                    setGoogleCoursesStatus('failed');
+                    if (isCurrentLogin(login)) setGoogleCoursesStatus('failed');
                     return;
                 }
                 renewed = true;
                 data = await classroomAPI.listGoogleCourses(newToken, accessToken);
             }
+            if (!isCurrentLogin(login)) return;
             setGoogleCourses(data.courses || []);
             setGoogleCoursesStatus('loaded');
             // Which ones are imported already may have changed (another tab, a lost answer). A renewed login
             // reads them by itself, and this loadGroups still has the old one.
             if (!renewed) loadGroups();
         } catch (err) {
+            if (!isCurrentLogin(login)) return;
             setGoogleCoursesStatus('failed');
             const reason = googleReasonOf(err);
             if (reason && (err.status === 401 || err.status === 403)) {
@@ -259,7 +276,18 @@ const useGoogleClassroom = ({
         } finally {
             setIsLoading(false);
         }
-    }, [idToken, clearError, handleTeacher401, intl, loadGroups, showError, showTranslatedError, setIsLoading]);
+    }, [
+        idToken,
+        login,
+        isCurrentLogin,
+        clearError,
+        handleTeacher401,
+        intl,
+        loadGroups,
+        showError,
+        showTranslatedError,
+        setIsLoading,
+    ]);
 
     const handlePostAssignment = useCallback(
         async (title, description) => {
@@ -343,6 +371,7 @@ const useGoogleClassroom = ({
         handleCheckGoogleCourseAccess,
         handleVerifyGoogleCourseAccess,
         googleCoursesStatus,
+        resetGoogle,
         handleShowGoogleCourses,
         handleLoadGoogleCourses,
         handlePostAssignment,

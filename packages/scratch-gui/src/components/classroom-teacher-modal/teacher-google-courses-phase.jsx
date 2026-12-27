@@ -78,6 +78,7 @@ const TeacherGoogleCoursesPhase = ({
     googleCoursesStatus,
     googleImport,
     groups,
+    idToken,
     onBack,
     onCreateOwnClass,
     onGoOnImport,
@@ -211,6 +212,7 @@ const TeacherGoogleCoursesPhase = ({
                     <GoogleCoursePicker
                         courses={googleCourses}
                         groups={groups}
+                        idToken={idToken}
                         onCancel={onBack}
                         onImport={onImportCourses}
                     />
@@ -235,6 +237,7 @@ TeacherGoogleCoursesPhase.propTypes = {
     googleCoursesStatus: PropTypes.oneOf(['idle', 'loading', 'loaded', 'failed']).isRequired,
     googleImport: PropTypes.shape({ status: PropTypes.oneOf(['idle', 'running', 'stopped']) }).isRequired,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
+    idToken: PropTypes.string,
     onBack: PropTypes.func.isRequired,
     onCreateOwnClass: PropTypes.func.isRequired,
     onGoOnImport: PropTypes.func.isRequired,
