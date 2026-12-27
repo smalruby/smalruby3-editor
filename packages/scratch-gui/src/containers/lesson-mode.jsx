@@ -563,6 +563,7 @@ const LessonMode = ({
                 onQuit={handleQuit}
                 onTogglePartNames={partQuiz ? null : handleTogglePartNames}
                 partNamesVisible={partNames.visible && !partQuiz}
+                overQuiz={Boolean(partQuiz)}
                 role={role}
                 toastVisible={toastVisible}
             />
