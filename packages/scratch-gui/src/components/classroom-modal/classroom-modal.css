@@ -1272,8 +1272,10 @@ $teacher-screen-padding-top: $space-small;
     border-bottom: 1px solid $color-border;
 }
 
+/* 幅を決めて折り返す。長い名前（クラス名とセクションで 100 文字まで）が、右の選択を枠の外へ押し出さないように。 */
 .google-import-result-name {
-    min-width: 16rem;
+    flex: 0 0 16rem;
+    overflow-wrap: anywhere;
     font-weight: $font-weight-bold;
 }
 

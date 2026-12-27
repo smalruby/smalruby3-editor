@@ -34,7 +34,7 @@
 | 説明 | 「**いま全部を決めなくても大丈夫です。**あとからでも、クラスの画面で割り当てられます。」 | — | `classroom-standard-assign-later-note` |
 | 読み込み中 | 輪と「標準課題を読み込んでいます…」 | 標準課題の目録を読んでいるあいだ | `classroom-standard-assign-loading` |
 | 読めなかった | 「標準課題を読み込めませんでした。ネットワークを確かめて、もう一度試してください。」と、右下の主ボタン「もう一度読み込む」 | — | `classroom-error`・`classroom-standard-assign-reload` |
-| 一覧の枠 | クラスの名前と、右に標準課題の選択 | この枠の中だけがスクロールする | `classroom-standard-assign-scroll` |
+| 一覧の枠 | クラスの名前（長ければ左の欄の中で折り返す）と、右に標準課題の選択 | この枠の中だけがスクロールする | `classroom-standard-assign-scroll` |
 | 標準課題の選択 | 最初は「なにもしない」。学校の種類（小学校・中学校・高校）の見出しで、全部の単元が並ぶ | 作成済みの単元は「（作成済み）」と出て選べない | `classroom-standard-assign-select-{groupId}-1` |
 | 2 つ目を足す | 「＋ 2 つ目の標準課題を足す」 | 1 つ目を選ぶと出る。選べる単元が残っていなければ出ない | `classroom-standard-assign-add-{groupId}` |
 | 2 つ目の選択 | 最初は「選んでください」 | 1 つ目と同じ単元は選べない。「なにもしない」を選ぶと、2 つ目が消える | `classroom-standard-assign-select-{groupId}-2` |

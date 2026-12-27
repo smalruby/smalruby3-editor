@@ -170,6 +170,12 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByTestId('classroom-google-course-c3')).toHaveTextContent('人数が取れないので 40 席');
     });
 
+    test('a long section cuts the line on the tile: its tooltip has the seats too', () => {
+        const section = '２年１組（火曜 3・4 時間目、木曜 1 時間目）';
+        renderPhase({ googleCourses: [course('c1', '技術', section, 0)] });
+        expect(screen.getByTitle(`${section}・人数が取れないので 40 席`)).toBeInTheDocument();
+    });
+
     test('shows when two classes of the same name were made', () => {
         renderPhase({
             googleCourses: [

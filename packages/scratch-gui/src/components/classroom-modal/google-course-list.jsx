@@ -4,7 +4,7 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
-import { defineMessages, FormattedDate, FormattedMessage } from 'react-intl';
+import { defineMessages, FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 import styles from './classroom-modal.css';
 
 const messages = defineMessages({
@@ -23,6 +23,22 @@ const messages = defineMessages({
         description: 'Heading over the Google Classroom classes whose name has an earlier school year',
         id: 'gui.classroom.googleImport.pastYear',
     },
+    students: {
+        defaultMessage: '{count, plural, one {# student} other {# students}}',
+        description: 'Number of students on the tile of a Google Classroom class to import',
+        id: 'gui.classroom.googleImport.students',
+    },
+    defaultSeats: {
+        defaultMessage: '40 seats (students unknown)',
+        description: 'On the tile of a Google Classroom class to import whose students cannot be counted',
+        id: 'gui.classroom.googleImport.defaultSeats',
+    },
+    sectionAndSeats: {
+        defaultMessage: '{section}, {seats}',
+        description:
+            'The section and the number of students (or seats) on the tile of a Google Classroom class to import',
+        id: 'gui.classroom.googleImport.sectionAndSeats',
+    },
 });
 
 const headingOf = (key) => {
@@ -36,21 +52,12 @@ const CourseTile = ({ item, selected, onToggle }) => {
     const { course, imported, importedBefore, selectable, showCreated } = item;
     const { courseId, name, section, studentCount, creationTime } = course;
     const handleChange = useCallback(() => onToggle(courseId), [courseId, onToggle]);
+    const intl = useIntl();
     const seats =
-        studentCount > 0 ? (
-            <FormattedMessage
-                defaultMessage="{count, plural, one {# student} other {# students}}"
-                description="Number of students on the tile of a Google Classroom class to import"
-                id="gui.classroom.googleImport.students"
-                values={{ count: studentCount }}
-            />
-        ) : (
-            <FormattedMessage
-                defaultMessage="40 seats (the number of students cannot be read)"
-                description="On the tile of a Google Classroom class to import whose students cannot be counted"
-                id="gui.classroom.googleImport.defaultSeats"
-            />
-        );
+        studentCount > 0
+            ? intl.formatMessage(messages.students, { count: studentCount })
+            : intl.formatMessage(messages.defaultSeats);
+    const detail = section ? intl.formatMessage(messages.sectionAndSeats, { section, seats }) : seats;
     return (
         <label
             className={classNames(styles.courseTile, {
@@ -71,17 +78,9 @@ const CourseTile = ({ item, selected, onToggle }) => {
                 <span className={styles.courseTileName} title={name}>
                     {name}
                 </span>
-                <span className={styles.courseTileSection} title={section || null}>
-                    {section ? (
-                        <FormattedMessage
-                            defaultMessage="{section}, {seats}"
-                            description="The section and the number of students (or seats) on the tile of a Google Classroom class to import"
-                            id="gui.classroom.googleImport.sectionAndSeats"
-                            values={{ section, seats }}
-                        />
-                    ) : (
-                        seats
-                    )}
+                {/* A long section cuts the line: the whole of it, with the seats, is in the tooltip. */}
+                <span className={styles.courseTileSection} title={detail}>
+                    {detail}
                 </span>
                 {showCreated ? (
                     <span className={styles.courseTileSection}>
