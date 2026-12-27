@@ -95,10 +95,13 @@ export const missingInCatalog = (source, documented) => {
  * @param {string} allSource 画面のコードを全部つないだもの
  * @returns {string[]}
  */
-export const unknownInSource = (testIds, allSource) =>
-    testIds.filter(id => {
+export const unknownInSource = (testIds, allSource) => {
+    // `頭-${id}-尾` のように、途中が式の名前
+    const middles = [...allSource.matchAll(/`([a-z][a-z0-9-]*-)\$\{[^`]*\}(-[a-z][a-z0-9-]*)`/g)].map(m => [m[1], m[2]]);
+    return testIds.filter(id => {
         const name = fixedPart(id).replace(/-$/, '');
         if (allSource.includes(name)) return false;
+        if (middles.some(([head, tail]) => id.startsWith(head) && id.endsWith(tail))) return false;
         for (let i = name.lastIndexOf('-'); i > 0; i = name.lastIndexOf('-', i - 1)) {
             const tail = name.slice(i + 1);
             const known = allSource.includes(`}-${tail}`) || allSource.includes(`'${tail}'`) || allSource.includes(`${tail}:`);
@@ -106,6 +109,7 @@ export const unknownInSource = (testIds, allSource) =>
         }
         return true;
     });
+};
 
 /**
  * 撮り直した画像を、前の画像のままにするか。描画のわずかなゆれだけなら前のままにして、差分を増やさない。
