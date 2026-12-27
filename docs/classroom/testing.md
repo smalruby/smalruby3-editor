@@ -25,6 +25,22 @@ http://localhost:8601?no_beforeunload=1&devlogin=<DEV_BYPASS_TOKEN>
 - **値を書かない**: トークンの値を PR / Issue のコメント・PR 本文・コミット（コード・テスト・メッセージ）・スクリーンショットの説明に書かないでください。手順は `?devlogin=<DEV_BYPASS_TOKEN>` / `Authorization: Bearer <DEV_BYPASS_TOKEN>` のように**キー名で**書き、値は `.env` から読みます。テストにはダミーの値を使います。
 - **コミット前と CI で止まる**: 追跡ファイルに `DEV_BYPASS_TOKEN` の値（16 文字以上）が入っていると（`DEV_BYPASS_TOKEN=<値>` の形も、Playwright スクリプトや docs の手順に書いた `?devlogin=<値>` の URL の形も）、コミット前の検査（`.githooks/pre-commit`）と `npm run lint`（CI）が失敗します（`scripts/check-dev-bypass-token.mjs`）。空の値（`.env.example`）や `<DEV_BYPASS_TOKEN>` / `${DEV_BYPASS_TOKEN}` のようなプレースホルダー、`?devlogin=1` のような短いダミーは通ります。autopilot が GitHub に書くエラー文も `sanitizeForSurface` が `DEV_BYPASS_TOKEN=` / `devlogin=` / `Bearer` の値を伏せます。
 
+### Google Classroom の取り込みを、人間のログイン無しで確かめる（stg）
+
+`tools/playwright-verify/google-classroom-mock.mjs` を使う。Google のログインのボタンと許可の画面をブラウザの中で替え、stg のサーバーが
+Google の代わりに答える（`infra/smalruby-classroom/lambda/google-classroom-mock.ts`。応答の形は本物から採った）。画面・サーバー・保存は本物のまま動く。
+
+```js
+const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN, onlyMyClasses: true });
+```
+
+- 場面（`ok`・`many`・`empty`・`denied`・`expired`・`noroster`・`closed`・`unchecked`）の一覧と使い方は、ファイルの頭のコメント。
+- `?devlogin=` では Google の先生にならず、取り込みのボタンが出ない。ログインの画面の `google-mock-signin` を押す。
+- `onlyMyClasses: true` で、クラスが 1 つも無い先生から始められる（stg の確認用の先生は、ほかの確認のクラスをたくさん持っている）。
+- 作ったものは `google.cleanup()` で片づける。
+- 課題の配信（`courseWork`）は、本物の形をまだ採っていないので 501 になる。使うときは、先に形を採ってモックに足す。
+- 動いているかは `verify-classroom-google-mock.mjs` で確かめる（1 分ほど・読むだけ）。
+
 ### tools/playwright-verify/ の手動 E2E スクリプト
 
 クラス管理を絡めた end-to-end の動作確認は [`tools/playwright-verify/`](../../tools/playwright-verify/README.md) にあるスクリプトで自動化されています（CI には組み込まれていません。手動で `node ...` で実行）。

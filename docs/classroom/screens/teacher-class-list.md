@@ -26,7 +26,7 @@
 | `classroom-class-create` | button | クラス一覧の主ボタン「＋ クラスを作成」（作成ダイアログを開く） |
 | `classroom-class-list-loading` | span | 「クラスを作成」の横の「読み込み中…」（処理中のみ） |
 | `classroom-class-import-gc` | button | クラス一覧の「Google Classroom からインポート」（Google ログイン時のみ） |
-| `classroom-google-import` | button | Google Classroom からインポート |
+| `classroom-class-import-gc` | button | Google Classroom からインポート |
 | `classroom-class-list` | ul | クラス一覧（カード 4 列。クラスが 0 件のときは出ない） |
 | `classroom-class-list-scroll` | div | カードの一覧の枠（9 クラス目からこの枠の中だけがスクロールする） |
 | `classroom-class-list-empty` | p | クラス一覧の空メッセージ（クラスを読み終わって 0 件のときだけ） |

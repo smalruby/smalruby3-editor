@@ -2,7 +2,7 @@
 
 Google Classroom のコースを選び、スモウルビーのクラスとして取り込む画面。
 
-- **前の画面**: クラス一覧の［Google Classroomからインポート］（`classroom-google-import`）
+- **前の画面**: クラス一覧の［Google Classroomからインポート］（`classroom-class-import-gc`）
 - **次の画面**: 取り込むと、コースの名前（50 文字まで）・いまの年度（4 月から）・コースの生徒の人数（50 人まで）でクラスを作り、そのクラスの画面を開く。課題は作らない
 - **部品**: `teacher-google-courses-phase.jsx`（`packages/scratch-gui/src/components/classroom-teacher-modal/`）・`google-course-list.jsx`（同 `classroom-modal/`）
 - **画像**: まだ無い
