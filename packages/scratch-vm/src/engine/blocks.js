@@ -633,6 +633,39 @@ class Blocks {
         this.emitProjectChanged();
     }
 
+    // === Smalruby: Start of arguments by method ===
+    /**
+     * Give a block the inputs and fields of the method chosen in its menu, for the blocks whose arguments depend
+     * on it (`argumentsByMethod` of the blockInfo). scratch-blocks sends no event for a shadow or a field that goes
+     * away, so an input would stay without a block, and Ruby and the saved project would still have the argument.
+     * @param {!object} block The block, with its new mutation.
+     */
+    _updateArgumentsByMethod (block) {
+        const blockInfo = block.mutation && block.mutation.blockInfo;
+        if (!blockInfo || !blockInfo.argumentsByMethod || !blockInfo.arguments) return;
+
+        for (const name of Object.keys(block.inputs)) {
+            const arg = blockInfo.arguments[name];
+            if (arg && !arg.menu) continue;
+            const {block: innerId, shadow: shadowId} = block.inputs[name];
+            const inner = innerId && this._blocks[innerId];
+            // Any other block has been moved out by its own event before this
+            if (inner && !inner.shadow) continue;
+            delete block.inputs[name];
+            for (const id of new Set([innerId, shadowId])) {
+                if (id) this.deleteBlock(id);
+            }
+        }
+        for (const name of Object.keys(block.fields)) {
+            const arg = blockInfo.arguments[name];
+            if (!arg || !arg.menu) delete block.fields[name];
+        }
+        for (const [name, arg] of Object.entries(blockInfo.arguments)) {
+            if (arg.menu) block.fields[name] = {name, value: String(arg.defaultValue)};
+        }
+    }
+    // === Smalruby: End of arguments by method ===
+
     /**
      * Block management: change block field values
      * @param {!object} args Blockly change event to be processed
@@ -691,6 +724,9 @@ class Blocks {
             break;
         case 'mutation':
             block.mutation = mutationAdapter(args.value);
+            // === Smalruby: Start of arguments by method ===
+            this._updateArgumentsByMethod(block);
+            // === Smalruby: End of arguments by method ===
             break;
         case 'checkbox': {
             // A checkbox usually has a one to one correspondence with the monitor

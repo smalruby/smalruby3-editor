@@ -37,6 +37,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 - `packages/scratch-gui/src/lib/libraries/extensions/smalruby-ruby/` — 拡張機能登録（アイコン）
 - `packages/scratch-gui/src/lib/ruby-generator/` — 各メソッドカテゴリの Ruby 生成（要追加調査）
+- `packages/scratch-gui/src/lib/define-dynamic-block.js` — メニューで選んだメソッドに合わせて、ブロックの欄を作り直す（下の「メソッドを選んだときの欄」）
 
 ### scratch-vm
 
@@ -73,6 +74,16 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 > 各ブロックの Ruby 表現は [`docs/smalruby-language-spec-extensions.ja.md`](../smalruby-language-spec-extensions.ja.md) を参照。
 
+### メソッドを選んだときの欄
+
+`stringMethod`・`arrayMethod`・`hashMethod` は、メニューで選んだメソッドの引数（`argumentsByMethod`）に合わせて欄が変わる。
+
+- 続けて使う欄は、打った文字とつないだブロックをそのまま残す。新しく出る欄には、メソッドごとの最初の値が入る。
+- 無くなる欄につないだブロックは、外れてコードの場所に残る。
+- レシーバーが文字の欄のブロックで `!` の付くメソッドを選んでも、文字の欄のまま（変数の名前を打つ）。変数のメニューになるのは、
+  Ruby から変換したブロック。そのブロックで `!` の付かないメソッドを選ぶと、文字の欄に変わる。
+- 選ぶ操作は、元に戻す・やり直すの 1 回分。
+
 ## Ruby のセマンティクスとの関係
 
 - 戻り値は **スレッドローカル** (`util.thread._smalrubyReturnValue`) に保存される
@@ -91,6 +102,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 ## テスト
 
 - VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js`・`extension_smalruby_ruby_nested_block_params.js` ほか
+- メソッドを選んだときの欄: `packages/scratch-gui/test/integration/ruby-method-block-menu.test.js`（画面）・`packages/scratch-vm/test/unit/engine_blocks_dynamic_arguments.js`（VM）
 
 ## 関連ドキュメント
 
