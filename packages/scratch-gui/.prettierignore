@@ -219,6 +219,8 @@ src/components/*
 !src/components/ruby-toolbar/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
+!src/components/truncated-text/
+!src/components/truncated-text/**
 !src/components/update-notification/
 !src/components/update-notification/**
 !src/components/url-loader-modal/
@@ -399,6 +401,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/release-button-focus.js
+!src/lib/use-full-screen-inert.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -647,6 +650,7 @@ test/helpers/*
 !test/helpers/ignorable-severe-logs.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
+!test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
@@ -687,6 +691,7 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/full-screen-tab-order.test.js
 !test/integration/koshien-right-column.test.js
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
@@ -885,6 +890,7 @@ test/unit/components/*
 !test/unit/components/welcome-modal.test.jsx
 !test/unit/components/project-title-input.test.jsx
 !test/unit/components/toggle-switch.test.jsx
+!test/unit/components/truncated-text.test.jsx
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
@@ -1060,6 +1066,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/release-button-focus.test.jsx
+!test/unit/lib/use-full-screen-inert.test.jsx
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js

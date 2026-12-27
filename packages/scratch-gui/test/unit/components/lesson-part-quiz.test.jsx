@@ -435,6 +435,18 @@ describe('LessonPartQuiz (#2134)', () => {
             expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '810px', bottom: '56px', maxWidth: '364px' });
         });
 
+        test('puts the panel under the sprite pane and the backdrop when the stage is small (#5216)', () => {
+            const addColumn = (className, left, right) => {
+                const el = addPart('x', { left, top: 340, right, bottom: 600 });
+                el.className = className;
+            };
+            addColumn('sprite-selector_sprite-selector_x', 1052, 1216);
+            addColumn('stage-selector_stage-selector_x', 1220, 1292);
+            window.innerHeight = 600;
+            renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '1172px', bottom: '16px', maxWidth: '224px' });
+        });
+
         test('puts the panel at the bottom of the editor without the sprite pane', () => {
             window.innerHeight = 600;
             renderQuiz({ questions: [{ rubyLine: 2, name }] });

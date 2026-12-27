@@ -25,6 +25,7 @@ import {
     isRubyLineQuestion,
     partQuizPanelPlace,
     partQuizRevealRect,
+    partQuizSideRect,
 } from '../../lib/lessons/part-quiz';
 import styles from './lesson-part-quiz.css';
 
@@ -171,9 +172,9 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
 
     // 問いはコードエリアの下のほう（真ん中）に出す。パレット・タブ・旗・スプライトリストを隠さないため。
     // 行を聞く問いは、右の列（スプライトの一覧）の下に出す。エディタの下に出すと札が行を覆い、答えの行が見えない
-    // （#3352。クイズのあいだはスプライトの一覧を使わない）。右の列が無い・狭いとき（スマホの画面など）はエディタの
-    // 下のほう。見つからないときは CSS の既定（画面の下の真ん中）。札の幅は問いと結果の文で変わるので、文が変わる
-    // たびに測って、画面の端（スマホ）からはみ出さないように置き直す
+    // （#3352。クイズのあいだはスプライトの一覧を使わない）。ステージの小サイズでは背景の列まで合わせた幅に置く（#5216）。
+    // 右の列が無い・狭いとき（スマホの画面など）はエディタの下のほう。見つからないときは CSS の既定（画面の下の真ん中）。
+    // 札の幅は問いと結果の文で変わるので、文が変わるたびに測って、画面の端（スマホ）からはみ出さないように置き直す
     const [place, setPlace] = useState(null);
     const maxWidth = place ? place.maxWidth : null;
     useLayoutEffect(() => {
@@ -184,7 +185,7 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
                 partQuizPanelPlace({
                     viewport: hintViewport(document, window),
                     panelWidth: panelRect ? Math.ceil(panelRect.width) : 0,
-                    side: asksLine ? findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document) : null,
+                    side: asksLine ? partQuizSideRect(document) : null,
                     fallback: findHintTargetRect(
                         asksLine ? HINT_TARGETS.RUBY_EDITOR : HINT_TARGETS.CODE_AREA,
                         document,
