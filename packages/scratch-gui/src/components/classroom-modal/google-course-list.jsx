@@ -35,7 +35,7 @@ const messages = defineMessages({
         id: 'gui.classroom.googleImport.defaultSeats',
     },
     maxSeats: {
-        defaultMessage: '50 seats ({count} students)',
+        defaultMessage: '50 seats ({count, plural, one {# student} other {# students}})',
         description:
             'On the tile of a Google Classroom class to import with more students than the 50 seats a class can have',
         id: 'gui.classroom.googleImport.maxSeats',

@@ -615,7 +615,7 @@ export default {
     'gui.classroom.googleImport.pastYear': 'Classes named after an earlier school year',
     'gui.classroom.googleImport.students': '{count, plural, one {# student} other {# students}}',
     'gui.classroom.googleImport.defaultSeats': '40 seats (students unknown)',
-    'gui.classroom.googleImport.maxSeats': '50 seats ({count} students)',
+    'gui.classroom.googleImport.maxSeats': '50 seats ({count, plural, one {# student} other {# students}})',
     'gui.classroom.googleImport.sectionAndSeats': '{section}, {seats}',
     'gui.classroom.googleImport.created': 'Made in Classroom in {month}',
     'gui.classroom.googleImport.importedBefore': 'Imported in an earlier school year',
