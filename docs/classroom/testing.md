@@ -1089,6 +1089,8 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
 
+別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
+
 #### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
 
 stg はテストだけに使う。AI・autopilot の worker は、確認のために stg のクラス・課題・提出を自由に作る・変える・消してよい

@@ -56,7 +56,7 @@ const chooseCourseFromNone = async (p, courseId) => {
     for (const box of await p.$$('[data-testid^="classroom-lesson-lesson-"]')) if (await box.isChecked()) await box.click();
 };
 
-const browser = await chromium.launch({ headless: HEADLESS });
+const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, headless: HEADLESS });
 const pages = {};
 const created = { groupId: null, assignments: [] };
 

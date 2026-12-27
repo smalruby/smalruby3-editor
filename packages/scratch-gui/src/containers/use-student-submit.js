@@ -18,7 +18,7 @@ import {
     setStudentSubmitting,
     setSubmissionStatus,
 } from '../reducers/classroom.js';
-import translateError from './classroom-error-utils.js';
+import translateError, { extractKickReason } from './classroom-error-utils.js';
 
 // Server-side limit of each screenshotLabels entry (#1239).
 const MAX_SCREENSHOT_LABEL_LENGTH = 100;
@@ -265,12 +265,14 @@ const useStudentSubmit = ({
             }
         } catch (err) {
             setSubmitProgress(null);
-            trackResult(err.status === 401 ? 'expired' : 'error');
-            if (err.status === 401) {
+            const kick = extractKickReason(err);
+            const sessionLost = err.status === 401 || !!kick;
+            trackResult(sessionLost ? 'expired' : 'error');
+            if (sessionLost) {
                 dispatch(clearClassroomSession());
                 // Another device may have taken the seat over (#5374): back to the seat numbers. The
                 // work stays open, so joining again and submitting it is all the student has to do.
-                if (!(await returnToSeats(classroomState.joinCode))) {
+                if (!(await returnToSeats((kick && kick.joinCode) || classroomState.joinCode))) {
                     showSessionExpiredError(translateError(intl, err, 'session'));
                 }
             } else {

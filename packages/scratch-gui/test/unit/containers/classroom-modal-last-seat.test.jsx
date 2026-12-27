@@ -382,6 +382,20 @@ describe('ClassroomModal previous seat (#1796)', () => {
             expect(mockProps.kickedNotice).toBeNull();
         });
 
+        test.each([
+            ['seat-request', true],
+            ['teacher', false],
+        ])('the teacher emptied the seat (%s)', async (cause, seatLost) => {
+            const body = { reason: 'kicked', joinCode: 'ABC123', className: '1年1組', seatNumber: 8, cause };
+            mockVerifySession.mockRejectedValue(Object.assign(new Error('kicked'), { status: 410, body }));
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal(session);
+            await flush();
+            expect(mockProps.phase).toBe('student-seat');
+            expect(mockProps.seatLostNotice).toBe(seatLost);
+            expect(!!mockProps.kickedNotice).toBe(!seatLost);
+        });
+
         test('the assignment is gone too: the join screen, as before', async () => {
             mockVerifySession.mockRejectedValue(lost);
             mockLookupClassroom.mockRejectedValue(Object.assign(new Error('none'), { status: 404 }));

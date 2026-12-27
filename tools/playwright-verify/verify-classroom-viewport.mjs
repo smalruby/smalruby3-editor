@@ -390,8 +390,7 @@ for (const [locale, secondsAgo, shot] of [
         routes: (p) => p.route('**/classrooms/lookup', (r) => r.fulfill({ json: { ...lookup(['kr1']), takenSeats: [12] } })),
     });
     await openModal(page);
-    await page.locator('[data-testid="classroom-join-code-input"]').fill('abc234');
-    await page.locator('[data-testid="classroom-join-submit"]').click();
+    // 開き直すと、参加コードを聞かずに待つ画面へ戻る
     await page
         .locator(`[data-testid="classroom-seat-waiting-message"][data-call="${secondsAgo > 60 ? 1 : 0}"]`)
         .waitFor({ state: 'visible', timeout: 10000 });

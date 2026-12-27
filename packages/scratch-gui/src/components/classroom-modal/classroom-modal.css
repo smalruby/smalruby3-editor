@@ -5800,6 +5800,8 @@ $seat-tile-min: 36px;
 }
 
 .seat-confirm-title {
+    /* 日本語を文節で折る（使えないブラウザでは今までどおり） */
+    word-break: auto-phrase;
     font-size: 1.6rem;
     font-weight: bold;
     color: #0b8e69;
@@ -5847,12 +5849,14 @@ $seat-tile-min: 36px;
 }
 
 .seat-waiting-title {
+    word-break: auto-phrase;
     margin: 0;
     font-size: 1.5rem;
     line-height: 1.4;
 }
 
 .seat-waiting-note {
+    word-break: auto-phrase;
     margin: 0.6rem 0 0;
     font-size: 1rem;
     line-height: 1.6;

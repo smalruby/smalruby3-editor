@@ -1041,12 +1041,17 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // "session expired" alert.
                 dispatch(clearClassroomSession());
                 track(GA.SESSION_END, { reason: 'kicked' });
-                setKickedNotice(kick);
+                // Freed for the student waiting on another Chromebook: this one did nothing wrong, so
+                // only say what to do (#5374).
+                setKickedNotice(kick.seatRequest ? null : kick);
                 // The freed seat was not this student's (a kick request was approved
                 // for it), so do not offer it as the previous seat (#1796).
                 // Awaited so that the `finally` below does not end the loading while the
                 // lookup is still running (the welcome back screen would flash as ready).
-                await handleJoinWithCode(kick.joinCode, { forgetSeat: kick.seatNumber });
+                await handleJoinWithCode(kick.joinCode, {
+                    forgetSeat: kick.seatNumber,
+                    seatLost: kick.seatRequest,
+                });
             } else if (rejoinCode) {
                 dispatch(clearClassroomSession());
                 track(GA.SESSION_END, { reason: 'expired' });

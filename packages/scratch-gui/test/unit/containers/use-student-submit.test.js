@@ -449,9 +449,9 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
 
 // 別の端末が席を引き継いだあとの、前の端末からの提出（#5374）。
 describe('useStudentSubmit — the session is gone (#5374)', () => {
-    const submit = async (returned) => {
+    const submit = async (returned, joinCode = 'ABC123') => {
         const hook = setup([target('t0', 'ねこ')], {
-            classroomState: { sessionToken: 's', classroomId: 'c1', joinCode: 'ABC123', submissionThumbnail: null },
+            classroomState: { sessionToken: 's', classroomId: 'c1', joinCode, submissionThumbnail: null },
             returnToSeats: jest.fn().mockResolvedValue(returned),
         });
         await act(async () => {
@@ -479,6 +479,14 @@ describe('useStudentSubmit — the session is gone (#5374)', () => {
         await submit(true);
         expect(hookDeps.returnToSeats).toHaveBeenCalledWith('ABC123');
         expect(hookDeps.showSessionExpiredError).not.toHaveBeenCalled();
+    });
+
+    test('the teacher freed the seat while the confirmation was open: the same', async () => {
+        const body = { reason: 'kicked', joinCode: 'XYZ789', cause: 'seat-request' };
+        mockCreateSubmission.mockRejectedValue(Object.assign(new Error('gone'), { status: 410, body }));
+        await submit(true, null);
+        expect(hookDeps.returnToSeats).toHaveBeenCalledWith('XYZ789');
+        expect(hookDeps.showError).not.toHaveBeenCalled();
     });
 
     test('shows the alert when there are no seats to go back to', async () => {
