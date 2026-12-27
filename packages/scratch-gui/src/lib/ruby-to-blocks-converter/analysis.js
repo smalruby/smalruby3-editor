@@ -47,6 +47,7 @@ const LOCAL_NAME_NODE_TYPES = new Set([
     'OptionalParameterNode',
     'BlockLocalVariableNode',
 ]);
+const NUMBER_NODE_TYPES = new Set(['IntegerNode', 'FloatNode']);
 const STRING_VALUE_NODE_TYPES = new Set(['StringNode', 'InterpolatedStringNode']);
 // Calls without a receiver whose value is always a String (issue #1659).
 // `console.gets` is also one (`isConsoleReceiver`, issue #2610).
@@ -69,7 +70,8 @@ const MULTI_WRITE_TARGET_SCOPES = {
 // so that setting the variables one by one is the same as setting them together.
 const MULTI_WRITE_LITERAL_TYPES = new Set(['IntegerNode', 'FloatNode', 'StringNode', 'TrueNode', 'FalseNode']);
 // How the code uses a name. `string` / `notString`: set to a String / to another value. `unknown`: set to a
-// copy of a variable that nothing tells about. `input`: set to a value made from `gets` or `answer`.
+// copy of a variable that nothing tells about, or to the value of a method of the program. `input`: set to a
+// value made from `gets` or `answer`.
 const EMPTY_USE = Object.freeze({
     list: false,
     scalar: false,
@@ -242,6 +244,21 @@ const sidesOfPlus = (node) => {
     if (nodeTypeName(node) !== 'CallNode' || String(node.name) !== '+' || !node.receiver) return null;
     const args = node.arguments_ ? node.arguments_.arguments_ : [];
     return args.length === 1 ? [node.receiver, args[0]] : null;
+};
+
+/**
+ * Whether a value is the value of a method of the program (`foo("q")`, `self.foo("q")`, `super("q")`), which
+ * nothing tells about (issue #5357).
+ * @param {?object} valueNode - The prism node of the value.
+ * @param {Set<string>} methodNames - The names of the methods made with `def`.
+ * @returns {boolean} true if it is.
+ */
+const isProgramMethodValue = (valueNode, methodNames) => {
+    const node = withoutParentheses(valueNode);
+    const type = nodeTypeName(node);
+    if (type === 'SuperNode' || type === 'ForwardingSuperNode') return true;
+    if (type !== 'CallNode' || (node.receiver && nodeTypeName(node.receiver) !== 'SelfNode')) return false;
+    return methodNames.has(String(node.name));
 };
 const isStringLiteral = (node) => STRING_VALUE_NODE_TYPES.has(nodeTypeName(withoutParentheses(node)));
 
@@ -465,6 +482,13 @@ const variableCollector = (lineOf, isProjectList) => {
     const valueWrites = [];
     // The names that are a variable for a command (`show_variable("@a")`) or a setter (`self.a = 1`)
     const variableNames = new Set();
+    // Those of the setters only
+    const setterNames = new Set();
+    // The names of the methods made with `def`
+    const methodNames = new Set();
+    // The names set to a number in `def initialize`, decided in `decideInitialNumbers`
+    const initialNumbers = new Set();
+    const unitsOfInitialize = new Set();
     let nextUnit = 1;
 
     const mark = (name, use, unit, node) => {
@@ -502,6 +526,10 @@ const variableCollector = (lineOf, isProjectList) => {
             namesOfUnit[unit] = new Set();
             unitOfNode.set(node, unit);
         }
+        if (type === 'DefNode') {
+            methodNames.add(String(node.name));
+            if (String(node.name) === 'initialize') unitsOfInitialize.add(unit);
+        }
         unitOfEntered.set(node, unit);
         if (LOCAL_NAME_NODE_TYPES.has(type)) namesOfUnit[unit].add(String(node.name));
 
@@ -519,7 +547,9 @@ const variableCollector = (lineOf, isProjectList) => {
                 mark(node.name, 'hash', unit);
             } else {
                 mark(node.name, 'scalar', unit, node);
-                if (isStringValueNode(node.value)) {
+                if (isValueWrite && unitsOfInitialize.has(unit) && NUMBER_NODE_TYPES.has(valueType)) {
+                    initialNumbers.add(String(node.name));
+                } else if (isStringValueNode(node.value)) {
                     mark(node.name, 'string', unit);
                 } else if (isValueWrite || receiverVariableOf(node.value) || node.binaryOperator === '+') {
                     stringWrites.push({ name: String(node.name), unit, value: node.value, isValueWrite });
@@ -544,6 +574,7 @@ const variableCollector = (lineOf, isProjectList) => {
         ) {
             // `self.a = x` of `attr_accessor :a` sets the variable `@a`.
             variableNames.add(`@${String(node.name).slice(0, -1)}`);
+            setterNames.add(`@${String(node.name).slice(0, -1)}`);
         } else if (
             type === 'CallNode' &&
             LIST_ONLY_METHODS.has(String(node.name)) &&
@@ -556,6 +587,19 @@ const variableCollector = (lineOf, isProjectList) => {
                 mark(node.receiver.name, 'list', unit, node);
             }
         }
+    };
+
+    /**
+     * A number that `def initialize` sets a variable to tells the kind of the variable only when nothing else
+     * sets it: the generator writes `@w = 0` there for every variable of the sprite (issue #5357).
+     */
+    const decideInitialNumbers = () => {
+        const isSetElsewhere = (name) => {
+            const use = uses[name];
+            if (use.string || use.notString || setterNames.has(name)) return true;
+            return stringWrites.some((write) => write.name === name);
+        };
+        [...initialNumbers].filter((name) => !isSetElsewhere(name)).forEach((name) => mark(name, 'notString', 0));
     };
 
     /**
@@ -593,6 +637,7 @@ const variableCollector = (lineOf, isProjectList) => {
         markUntilStable(valueWrites, ({ unit, value }) => (isMadeFromInput(value, useIn(unit)) ? 'input' : null));
 
         const markOfKind = ({ unit, value, isValueWrite }) => {
+            if (isValueWrite && isProgramMethodValue(value, methodNames)) return 'unknown';
             const kind = stringKindOf(value, useIn(unit));
             // `@a += @b` joins only a String that is not made from what the user types
             if (kind === null || (kind === 'input' && !isValueWrite && !receiverVariableOf(value)))
@@ -687,6 +732,7 @@ const variableCollector = (lineOf, isProjectList) => {
                 }
             }
         });
+        decideInitialNumbers();
         decideStrings(usesOf);
     };
 

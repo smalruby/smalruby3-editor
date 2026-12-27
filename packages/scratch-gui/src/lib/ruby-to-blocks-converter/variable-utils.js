@@ -802,13 +802,16 @@ const VariableUtils = {
      * side is a string literal and the code sets `x` to nothing else (a number, a list or a hash).
      * In Ruby `x + "..."` runs only when `x` is a String (a number raises a TypeError), so the join
      * is the only block it can be. A name the code never sets, as `namae` of a program in the
-     * Japanese mode that shows a name, was the wrong instruction (issue #2168).
+     * Japanese mode that shows a name, was the wrong instruction (issue #2168). Nothing tells what a method of
+     * the program returns either, so `@w + "..."` joins where `@w` was last set to such a value, even when the
+     * code sets `@w` to a number in another place (issue #5357).
      * @param {object} variable - The variable in the converter's stores.
      * @param {object} operand - The right-hand side of `+` (a value or a block).
      * @returns {boolean} true if `+` on the variable joins strings.
      */
     _isJoinedWithStringLiteral(variable, operand) {
         if (!variable || variable.dataType || !this._isString(operand)) return false;
+        if (variable.hasMethodValue) return true;
         const use = this._variableUsesOf(variable);
         return !use || (!use.notString && !use.list && !use.hash);
     },
@@ -895,6 +898,19 @@ const VariableUtils = {
             stringKindOfUse(this._useOfReadNode(node)),
             this._stringKindOfOperand(operand, node.value),
         );
+    },
+
+    /**
+     * Whether a value is what a method of the program returned: the call (`foo("q")`), or a variable that was
+     * last set to one (issue #5357).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isMethodValue(value) {
+        if (!this._isBlock(value) || !this.isVariableBlock(value)) return false;
+        if (this._returnCallMarkerOf(value) !== null) return true;
+        const variable = this.lookupVariableFromVariableBlock(value);
+        return Boolean(variable && variable.hasMethodValue);
     },
 
     /**

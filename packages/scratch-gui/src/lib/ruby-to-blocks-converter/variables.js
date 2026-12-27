@@ -101,10 +101,16 @@ const VariablesConverter = {
 
             const variable = converter._lookupOrCreateVariable(lh);
 
+            // `@w = foo("q")` and `@w += "-"` (issue #5357)
+            const isJoinedWithLiteral = operator === '+' && converter._isJoinedWithStringLiteral(variable, rh);
+            // From here on, the variable has the result of the operator: a String after a join.
+            if (variable.hasMethodValue && isJoinedWithLiteral) variable.dataType = 'string';
+            variable.hasMethodValue = false;
             if (operator === '+') {
                 // Check if this is a string-typed variable: use operator_join
                 if (
                     variable.dataType === 'string' ||
+                    isJoinedWithLiteral ||
                     (converter._isStringVariable(variable) && converter._isStringOperand(rh)) ||
                     (node && converter._isJoiningAssignment(node, rh))
                 ) {

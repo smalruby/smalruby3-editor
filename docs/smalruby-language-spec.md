@@ -730,7 +730,7 @@ stage.variable("$var")
 | `string.length` | String length | `"hello".length` |
 | `string.include?(substring)` | String contains? | `"hello".include?("ell")` |
 | `string[index]` | Character at index (counted from 0; a variable or an expression also works. The block is "letter (index + 1) of") | `"hello"[0]`, `"hello"[i]` |
-| `string1 + string2` | String concatenation. `"ab".reverse + "cd".reverse`, a variable set only to strings and its copy (`@b = @a`) are joined too. Unlike Ruby, two values both made from `gets` or `answer` (`gets.split(" ")[0] + gets.split(" ")[1]`) are added as numbers | `"hello" + " world"` |
+| `string1 + string2` | String concatenation. `"ab".reverse + "cd".reverse`, a variable set only to strings and its copy (`@b = @a`) are joined too. The value of a method of the program (`foo("q") + "-"`) and a variable set to one (`@w + "-"`, `@w += "-"` after `@w = foo("q")`) are joined only when a string is written on the right; any other `+` with them adds numbers. Unlike Ruby, two values both made from `gets` or `answer` (`gets.split(" ")[0] + gets.split(" ")[1]`) are added as numbers | `"hello" + " world"` |
 | `string =~ /regexp/` | Regex match | `"hello" =~ /^he/` |
 | `/regexp/ =~ string` | Regex match (reversed) | `/^he/ =~ "hello"` |
 | `string !~ /regexp/` | Regex not match | `"hello" !~ /world/` |
