@@ -67,5 +67,4 @@
 
 ![1 つの場所だけを照らすページ（タブを指す）。課題バーは明るいまま（1300×600）](../../lessons/screenshots/1117-hint-spotlight-task-bar-1300x600.png)
 
-
 ![旗を押すページを照らしたところ（1300×600）](../../lessons/screenshots/1112-hint-run-group-1300x600.png)
