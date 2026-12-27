@@ -23,10 +23,11 @@
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
-    nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
+    nextEpicDecisionsBody, renderUnsavedDecisionsComment, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
     selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, fixResetRoundFromUnlabels,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
+const { deferredState, isDeferredDecision, applyDeferrals, addToFollowUpEpic } = require('./deferral');
 const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan, topicConflictButtonPlan,
@@ -37,7 +38,8 @@ const {
 
 /**
  * EPIC の「決定待ち」まとめコメントに決定待ちを書き足す（書くのは daemon だけ）。
- * 親が無い（EPIC の子でない）ときは何もしない。
+ * 親が無い（EPIC の子でない）ときは何もしない。書けなかったら（長さの上限・GitHub の失敗）、黙って失わないよう、
+ * 中身を EPIC の別のコメントに残す（#5335）。
  * @param {number} issue sub-issue の番号
  * @param {object[]} entries 正規化済みの決定待ち
  * @returns {Promise<number|null>} 書いた EPIC の番号
@@ -54,16 +56,48 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
         log(`#${issue}: 親の EPIC が無いので決定待ちは書きません（${entries.length} 件）`);
         return null;
     }
-    const comments = await listComments(cfg.repo, epic, readTok);
-    const existing = findEpicDecisionsComment(comments);
-    const body = nextEpicDecisionsBody(existing, entries);
-    // EPIC の欄（epic-summary.js）の「決定待ち」の数へつなぐ。変わらなくても数は知らせる
-    const count = countEpicDecisions(body || (existing && existing.body) || '');
-    if (deps.onDecisions) deps.onDecisions(epic, count);
-    if (!body) return epic;
-    await upsert(cfg.repo, epic, [EPIC_DECISIONS_MARKER], body, botTok, { readToken: readTok });
-    log(`#${issue}: EPIC #${epic} の決定待ちに ${entries.length} 件を書きました（全部で ${count} 件）`);
+    try {
+        const comments = await listComments(cfg.repo, epic, readTok);
+        const existing = findEpicDecisionsComment(comments);
+        const body = nextEpicDecisionsBody(existing, entries);
+        // EPIC の欄（epic-summary.js）の「決定待ち」の数へつなぐ。変わらなくても数は知らせる
+        const count = countEpicDecisions(body || (existing && existing.body) || '');
+        if (deps.onDecisions) deps.onDecisions(epic, count);
+        if (!body) return epic;
+        await upsert(cfg.repo, epic, [EPIC_DECISIONS_MARKER], body, botTok, { readToken: readTok });
+        log(`#${issue}: EPIC #${epic} の決定待ちに ${entries.length} 件を書きました（全部で ${count} 件）`);
+    } catch (e) {
+        log(`#${issue}: EPIC #${epic} の決定待ちのまとめコメントに書けない（${sanitizeForSurface(e.message || '')}）→ 別のコメントに ${entries.length} 件を残します`);
+        const post = deps.postIssueComment || project.postIssueComment;
+        await post(cfg.repo, epic, renderUnsavedDecisionsComment(entries), botTok);
+    }
     return epic;
+}
+
+/** レビューの相談と見送りを後続の EPIC へ出す（#5391・判断と手順は deferral.js） */
+async function deferToFollowUp(item, result, outcome, info, cfg, log, deps) {
+    return applyDeferrals(item, result, outcome, info, cfg, log, {
+        token: deps.token || await project.botToken(),
+        readToken: deps.readToken || await project.readToken(),
+        listIssueComments: deps.listIssueComments || project.listIssueComments,
+        getParentIssueNumber: deps.getParentIssueNumber || project.getParentIssueNumber,
+        createIssue: deps.createIssue || project.createIssue,
+        postIssueComment: deps.postIssueComment || project.postIssueComment,
+        addToFollowUpEpic: deps.addToFollowUpEpic || addToFollowUpEpic,
+        enroll: deps.enroll || (async () => {}),
+    });
+}
+
+/** PR で、レビューの相談を後続へ回してやり直した回数（#5391）。読めなければ 0 */
+async function epicDeferRuns({ epicFlow, phase, pr }, cfg, log, deps = {}) {
+    if (!epicFlow || !pr || !['review', 'address-review'].includes(phase)) return 0;
+    try {
+        const listComments = deps.listIssueComments || project.listIssueComments;
+        return deferredState(await listComments(cfg.repo, pr, deps.readToken || await project.readToken())).runs;
+    } catch (e) {
+        log(`PR #${pr}: 後続へ出した記録の読み取りに失敗: ${sanitizeForSurface(e.message || '')}`);
+        return 0;
+    }
 }
 
 /**
@@ -78,7 +112,10 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
 async function applyEpicRunSideEffects(item, result, outcome, info, cfg, log, deps = {}) {
     try {
         const where = { issue: item.issue, pr: info && info.pr };
-        const entries = decisionsFromResult(result, where);
+        const deferred = info && info.epicFlow ? await deferToFollowUp(item, result, outcome, info, cfg, log, deps) : [];
+        // 後続の Issue にしたものは、番号の付いた記録（follow-up）に置きかえる
+        const own = deferred.length ? { ...result, decisions: (result.decisions || []).filter((d) => !isDeferredDecision(d)) } : result;
+        const entries = [...decisionsFromResult(own, where), ...decisionsFromResult({ decisions: deferred }, where)];
         if (outcome && outcome.escalation) entries.push(daemonDecision(outcome.escalation, where));
         if (outcome && outcome.warnings && outcome.warnings.includes('unexpected-hitl')) {
             entries.push(daemonDecision({ kind: 'unexpected-hitl', reason: sanitizeForSurface(result.reason || result.summary || '', 200) }, where));
@@ -247,7 +284,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 // 人間が 🙋 を外したあとは、数え直しの印の round を 1 回目として数える（#2721）
                 const comments = await listComments(cfg.repo, pr, readTok);
                 let base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
-                let round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                let round = Math.max(1, roundSinceReset(nextReviewFindingsRound(comments) - 1, base) - deferredState(comments).runs);
                 let next = mustFixPlan({ mustCount: 1, round });
                 if (next !== 'fix') {
                     // 🙋 を両方の面から外した解除は Review + 🙋 なし（自動マージ待ち）と見分けがつかないので、
@@ -255,7 +292,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                     const reset = await humanUnlabelReset(item, pr, comments, cfg, log, { ...deps, readToken: readTok });
                     if (reset > base) {
                         base = reset;
-                        round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                        round = Math.max(1, roundSinceReset(nextReviewFindingsRound(comments) - 1, base) - deferredState(comments).runs);
                         next = mustFixPlan({ mustCount: 1, round });
                     }
                 }
@@ -837,7 +874,7 @@ async function applyEpicTopicConflictWatch(boardItems, cfg, state, log, deps = {
 }
 
 module.exports = {
-    appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
+    appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, epicDeferRuns, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, topicSyncHitlBody,
     applyEpicTopicConflictWatch,
 };

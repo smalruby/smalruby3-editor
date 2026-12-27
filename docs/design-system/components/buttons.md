@@ -116,7 +116,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 - 副ボタンの文字は、上の「独自の画面で使う形」（`$color-text`）と違って青にする。作り替えの設計で人間が「この案でよい」と答えたモックの副ボタン（白地・枠・青の文字）に合わせたもので、主ボタンと同じ色の文字で「押せるもの」とひと目で分かるようにするため。
 - 主ボタンは 1 画面に 1 つ（クラス管理の R2）。カードの下の「採点」「⚙ 設定」のような軽い操作はテキストボタンにする。
 - `variant="danger"`（採点を離れる確認の［戻る］だけ）は形だけ同じにしてあり、色は画面ごとの Issue で R4 に合わせて見直す。
-- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（[`../../classroom/source-code.md`](../../classroom/source-code.md)）。
+- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（`teacher-view-layout.jsx`。決まりは `.claude/rules/scratch-gui/classroom-ui.md`）。
 
 ## 生徒の「クラス」の主ボタンと導線の行（`classroom-modal/student-main-button.jsx`・`student-text-link.jsx`）
 
@@ -124,7 +124,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 **主ボタン 1 つを横幅いっぱい**（`StudentMainButton`・地 `$color-action`・高さはふつうの主ボタンより大きい 1.05rem の太字）にし、
 ほかの操作は**主ボタンの下の 1 行の文字リンク**（`StudentTextLink`・`$color-action`・0.8rem・下線）にまとめる。
 置き場の決まり（縦の順・導線の行の並び・右上は × だけ・確認の 2 つの形）の正は
-[`../../classroom/ui-ux.md`](../../classroom/ui-ux.md) の「生徒の画面の決まり」の「4. 置き場をそろえる」。
+[生徒の画面の決まり](../../classroom/screens/common-student.md)の「4. 置き場をそろえる」。
 
 | 部品 | 値 | トークン |
 |---|---|---|

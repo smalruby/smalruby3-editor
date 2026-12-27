@@ -8,7 +8,9 @@
  * 変更が無ければ今までどおりすぐ開く。
  */
 import { act, renderHook } from '@testing-library/react';
+import EventEmitter from 'events';
 import useTeacherSubmissions from '../../../src/containers/use-teacher-submissions.js';
+import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target.js';
 import { closeClassroomModal, closeTeacherModal, setTeacherOpenedWork } from '../../../src/reducers/classroom.js';
 import { setProjectUnchanged } from '../../../src/reducers/project-changed.js';
 
@@ -86,6 +88,27 @@ describe('useTeacherSubmissions — 作品を開く', () => {
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 0));
         });
+        expect(deps.dispatch).toHaveBeenCalledWith(setProjectUnchanged());
+    });
+
+    test('読み込みの直後に遅れて届く描きなおしの知らせでも、「変更なし」に戻す (#5301)', async () => {
+        global.fetch = jest.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve('sb3') }));
+        const { hook, deps } = setup(null, false, new EventEmitter());
+        const vm = Object.setPrototypeOf(deps.vm, EventEmitter.prototype);
+        vm.loadProject.mockImplementation(() => {
+            vm.runtime.emit('PROJECT_LOADED');
+            return Promise.resolve();
+        });
+        attachSaveTarget(vm, { dispatch: jest.fn(), getState: () => ({ scratchGui: {} }) });
+        const nextTask = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+        await act(async () => {
+            await hook.result.current.handleOpenSubmission('https://example.invalid/1.sb3');
+        });
+        await nextTask();
+        deps.dispatch.mockClear();
+        vm.emit('PROJECT_CHANGED');
+        await nextTask();
+        detachSaveTarget(vm);
         expect(deps.dispatch).toHaveBeenCalledWith(setProjectUnchanged());
     });
 });

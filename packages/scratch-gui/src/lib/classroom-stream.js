@@ -4,7 +4,10 @@
  * assignment"). Only creating and removing are shown — description edits,
  * returns and submissions are not (submissions are seen on［授業］, B7).
  *
- * - created: every assignment (active or archived), dated by `createdAt`
+ * - created: every assignment (active or archived), dated by `createdAt`.
+ *   An assignment whose `createdAt` cannot be read is still listed (date null,
+ *   after the dated entries), so the record never says "nothing here yet" while
+ *   the class card counts the assignment (#4363)
  * - archived: archived assignments, dated by `archivedAt` (older data has
  *   no archivedAt; the API then returns updatedAt, and we fall back to it too)
  * - expiring: assignments auto-deleted within RETENTION_WARNING_DAYS (same
@@ -26,7 +29,7 @@ const timeOf = (iso) => {
  * @param {Array<object>} classrooms - active assignments of the class
  * @param {Array<object>} archivedClassrooms - archived assignments of the class
  * @param {number} [now] - current time in ms (injectable for tests)
- * @returns {Array<{key: string, type: string, date: string, archived: boolean, classroom: object}>}
+ * @returns {Array<{key: string, type: string, date: ?string, archived: boolean, classroom: object}>}
  *   entries: "expiring" first (soonest first), then the rest newest first
  */
 export const buildStreamEvents = (classrooms, archivedClassrooms, now = Date.now()) => {
@@ -34,9 +37,8 @@ export const buildStreamEvents = (classrooms, archivedClassrooms, now = Date.now
     const history = [];
     const add = (classroom, archived) => {
         const id = classroom.classroomId;
-        if (!Number.isNaN(timeOf(classroom.createdAt))) {
-            history.push({ key: `created-${id}`, type: 'created', date: classroom.createdAt, archived, classroom });
-        }
+        const createdAt = Number.isNaN(timeOf(classroom.createdAt)) ? null : classroom.createdAt;
+        history.push({ key: `created-${id}`, type: 'created', date: createdAt, archived, classroom });
         const archivedAt = classroom.archivedAt || classroom.updatedAt;
         if (archived && !Number.isNaN(timeOf(archivedAt))) {
             history.push({ key: `archived-${id}`, type: 'archived', date: archivedAt, archived, classroom });
@@ -55,7 +57,13 @@ export const buildStreamEvents = (classrooms, archivedClassrooms, now = Date.now
     (classrooms || []).forEach((c) => add(c, false));
     (archivedClassrooms || []).forEach((c) => add(c, true));
     expiring.sort((a, b) => timeOf(a.date) - timeOf(b.date));
-    history.sort((a, b) => timeOf(b.date) - timeOf(a.date));
+    // Undated entries go last, in the order of the lists (Array#sort is stable).
+    history.sort((a, b) => {
+        const ta = timeOf(a.date);
+        const tb = timeOf(b.date);
+        if (Number.isNaN(ta) || Number.isNaN(tb)) return Number.isNaN(ta) - Number.isNaN(tb);
+        return tb - ta;
+    });
     return [...expiring, ...history];
 };
 

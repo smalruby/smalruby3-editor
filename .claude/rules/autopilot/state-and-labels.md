@@ -104,6 +104,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
   daemon 側の実行は `src/epic-merge.js`。daemon.js には呼び出しだけを置く。
 - EPIC の流れかどうかは **PR の base が `topic/...`**（`isEpicFlowBase`）だけで決める。develop 宛ては従来どおり人間。
 - 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` / `assist`（頼み・#3821）/ `behavior`（振る舞いを変える直しを入れる前に聞く・#4281）だけ（EPIC そのものの設計は `design`）。
+  review と自動の直しでは `behavior` / `diverge` を受け取らず、`deferral.js` が後続の EPIC の Issue にする（`story` は止まる・#5391）。
   `assist` は状態を増やさず（Blocked + 🙋）、頼みを質問の置き場に 1 問の質問として載せる（`assistToQuestions`）。
   新しい 🙋 の理由を足すときは `epic-flow.js` の `HITL_KINDS` と `contract.js` の `VALID_HITL_KINDS` を対で直す
   （`DECISION_KINDS` / `VALID_DECISION_KINDS` も同じ）。
@@ -137,6 +138,8 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |
 | `<!-- autopilot-epic-decisions count=N -->`（`EPIC_DECISIONS_MARKER`・`epic-flow.js`） | EPIC の Issue の「決定待ち」まとめコメント（1 つ）。**書くのは daemon だけ**（worker は結果の `decisions` で渡す） | `nextEpicDecisionsBody` — 埋めた JSON と合わせて同じものは置きかえ、変わらなければ書かない（`upsertMarkedComment`） |
+| `<!-- autopilot-deferred stopped=0\|1 items=<鍵>:<Issue>,… -->`（`deferral.js`） | レビューから後続の EPIC へ出したものの記録（PR へのコメント・閉じた折りたたみ・#5391）。相談で止まった回数の正。**書くのは daemon だけ** | `deferredState`（Bot の同じ鍵があれば Issue を作らない。`stopped=1` を数えて 3 回で止まる） |
+| `<!-- autopilot-decisions-unsaved -->`（`UNSAVED_DECISIONS_MARKER`・`epic-flow.js`） | 決定待ちをまとめコメントに書けなかったときに、その分を EPIC に残すコメント（#5335）。**書くのは daemon だけ**。目印を `<!-- autopilot-epic-decisions` で始めない（まとめコメントの重複として消される） | run の結果 1 つにつき 1 回だけ（`appendEpicDecisions` の失敗のとき）。機械は読まない |
 | `<!-- autopilot-fix-reset round=N -->`（`FIX_RESET_MARKER`・`epic-flow.js`） | 人間が 🙋 を外した topic 宛ての PR の、Must の直しの回数の数え直し（#2721）。**書くのは daemon だけ** | `fixResetPlan` — いまの round で印があれば書かない。両方の面を外した解除は、直しが尽きたときに timeline から `fixResetRoundFromUnlabels`（印より後の人間の解除だけ・#2725）。数えるのは `roundSinceReset` |
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
 | `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
@@ -155,6 +158,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-host dir=… -->`（`HOST_MARKER_PREFIX`・`task-issues.js`） | タスクの結果のコメント（`asked`）の 2 行目。ホストへの頼みの置き場（#4645）。**書くのは daemon だけ** | `latestHostHandoff`（同じ回の最後の結果のコメントの 2 行目だけを読む） |
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
+| `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、

@@ -9,6 +9,7 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import useStudentAssignment from '../../../src/containers/use-student-assignment.js';
+import { setProjectUnchanged } from '../../../src/reducers/project-changed.js';
 
 const mockGetAssignment = jest.fn();
 const mockGetContinuable = jest.fn();
@@ -192,6 +193,38 @@ describe('useStudentAssignment — 続きから始める (#1201)', () => {
             await hook.result.current.handleLoadSubmission('previous');
         });
         expect(deps.onStarted).toHaveBeenCalledTimes(1);
+    });
+
+    describe('読み込んだだけの作品は「変更なし」にする (#5301)', () => {
+        const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+        beforeEach(() => {
+            mockDispatch.mockClear();
+            mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
+            mockGetContinuable.mockResolvedValue({ current: PREVIOUS, previous: PREVIOUS });
+        });
+
+        test.each([
+            ['スターター', (hook) => hook.handleChooseStarter()],
+            ['前回の作品', (hook) => hook.handleLoadSubmission('previous')],
+            ['この課題で出した作品', (hook) => hook.handleLoadSubmission('current')],
+        ])('%s', async (_name, start) => {
+            const { hook } = setup();
+            await act(async () => {
+                await start(hook.result.current);
+                await nextTask();
+            });
+            expect(mockDispatch).toHaveBeenCalledWith(setProjectUnchanged());
+        });
+
+        test('読み込めなかったときは変えない', async () => {
+            mockLoadProject.mockRejectedValue(new Error('broken'));
+            const { hook } = setup();
+            await act(async () => {
+                await hook.result.current.handleChooseStarter();
+                await nextTask();
+            });
+            expect(mockDispatch).not.toHaveBeenCalledWith(setProjectUnchanged());
+        });
     });
 
     describe('未保存の変更があるときの確認 (#4659)', () => {

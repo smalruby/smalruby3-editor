@@ -353,7 +353,7 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
                         />
                     ) : (
                         <FormattedMessage
-                            defaultMessage="{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save."
+                            defaultMessage="{count, plural, one {# saved challenge is not in this version of Smalruby. It is not counted and is removed when you save.} other {# saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.}}"
                             description="Assignment editor: warning for saved challenge ids that the course no longer has"
                             id="gui.classroom.lessonSettings.missingChallenges"
                             values={{ count: missing.length }}

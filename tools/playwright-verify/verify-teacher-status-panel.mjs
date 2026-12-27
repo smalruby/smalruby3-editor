@@ -66,7 +66,7 @@ const calls = [];
 // 退室依頼は、パネルが座席を読み込んで右下に置かれたあとで届く（#1964 Q1: 伸びても画面の中に戻すか）
 let kicksArrived = false;
 
-const browser = await chromium.launch({ headless: HEADLESS });
+const browser = await chromium.launch({ headless: HEADLESS, channel: process.env.CHANNEL || undefined });
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[page:err]', e.message));
@@ -170,7 +170,7 @@ if (LOCALE === 'ja') {
         (await page.textContent('[data-testid="classroom-teacher-panel-submitted"]')).includes('提出 12 / 36'),
         'submitted / joined count');
     await check(
-        (await page.textContent('[data-testid="classroom-teacher-panel-kick-count"]')).includes('退室依頼 3'),
+        (await page.textContent('[data-testid="classroom-teacher-panel-kick-count"]')).includes('席を待っている 3'),
         'kick request count tag');
 }
 const vpName = `${VIEWPORT.width}x${VIEWPORT.height}`;

@@ -43,7 +43,7 @@ const messages = defineMessages({
         id: 'gui.classroom.statusIcon.returned',
     },
     kickRequested: {
-        defaultMessage: 'Leave request',
+        defaultMessage: 'Waiting for a seat',
         description: 'Status icon label: another student asked the teacher to free this seat',
         id: 'gui.classroom.statusIcon.kickRequested',
     },

@@ -18,7 +18,6 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
 |-------------|-------------|
 | `docs/classroom/architecture.md` | **API ルート、データモデル、認証フロー、CORS、レート制限** |
 | `docs/classroom/cost-estimate.md` | AWS/GCP 費用見積もり |
-| `docs/classroom/source-code.md` | Lambda ハンドラーの関数一覧、CDK コマンド |
 | `docs/classroom/testing.md` | 結合テストの実行方法 |
 
 ## Architecture
@@ -111,5 +110,5 @@ See `.env.stg` / `.env.prod` for stage-specific configuration. Key variables:
 - `ROUTE53_MANAGE_VALIDATION_RECORD` — `false` で検証 CNAME をスタックで持たない（新しく立てるスタックだけ。既定: 持つ）
 - `MAX_STUDENT_COUNT`（既定 50）/ `SESSION_ACTIVE_TTL_SECONDS`（既定 3600）
 - `PRESIGNED_URL_UPLOAD_EXPIRY`（既定 900）/ `PRESIGNED_URL_DOWNLOAD_EXPIRY`（既定 3600）
-- `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 50）
+- `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 200）
 - `CLASSROOM_API_ENDPOINT` — For integration tests

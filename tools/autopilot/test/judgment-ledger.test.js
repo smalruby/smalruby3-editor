@@ -10,7 +10,7 @@ const path = require('path');
 const J = require('../src/judgment-ledger');
 const Jio = require('../src/judgment-ledger-io');
 const { renderEpicDecisionsComment, normalizeDecision } = require('../src/epic-flow');
-const { normalizeAskInput } = require('../src/phases');
+const { questionListErrors } = require('../src/contract');
 
 const NOW = Date.parse('2026-12-19T00:00:00Z');
 const entry = (over = {}) => J.newJudgmentEntry({
@@ -70,7 +70,7 @@ test('judgmentQuestions: 1 問に数件の具体例を並べ、モニターの�
     const es = [entry({ ref: 'Q1' }), entry({ ref: 'Q2', kind: 'not-adopted' }), entry({ ref: 'Q3' }), entry({ ref: 'Q4' })];
     const due = J.dueJudgmentGroups(es, { threshold: 3 });
     const q = J.judgmentQuestions(due);
-    assert.equal(normalizeAskInput({ questions: q }).ok, true);
+    assert.deepEqual(questionListErrors(q), []);
     assert.equal(q.length, 1);
     assert.equal(q[0].recommended, 'a');
     assert.match(q[0].text, /scratch-gui\/wording/);
