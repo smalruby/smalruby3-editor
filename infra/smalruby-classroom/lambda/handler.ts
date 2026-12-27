@@ -72,11 +72,13 @@ import {
 import { inboxPartitions, mergeInboxes } from './inbox-lib';
 import {
   classAssignmentStatus,
+  isSeatTakeoverable,
   isValidClassSeatId,
   latestPresenceBySeat,
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
   seatStartedBefore,
+  seatTakeoverCutoff,
   sortClassAssignments,
   todayLessonSortDate,
 } from './class-assignments-lib';
@@ -1706,7 +1708,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // Class seat mark (#2987): only for assignments in a class. The GUI sends
   // back the one it kept for this class when rejoining with the same seat
   // number; a malformed value is ignored. It never lets a join take an
-  // occupied seat — the condition below is unchanged.
+  // occupied seat — only an idle one (#5375), as the condition below says.
   const classSeatId = classroom.groupId && owningGroup
     ? (isValidClassSeatId(body.classSeatId) ? body.classSeatId.toLowerCase() : crypto.randomUUID())
     : undefined;
@@ -1718,6 +1720,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // student's old session token still resolves to the separate kick marker
   // (issue #1821, see kickMarkerKey), so their verify-session keeps returning
   // 410 reason='kicked' after the seat is reused.
+  // A seat nobody has used for SEAT_TAKEOVER_MS is taken over at once (#5375):
+  // a student who forgot their Chromebook joins from a borrowed one without
+  // waiting for the teacher. The single conditional write also decides between
+  // two devices — the first one refreshes lastActiveAt, so the second gets 409.
   let previousRow: Record<string, unknown> | undefined;
   try {
     const put = await docClient.send(new PutCommand({
@@ -1733,9 +1739,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         ttl: ttlWithinClassroom(classroom, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         ...(classSeatId ? { classSeatId } : {}),
       },
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
-      ExpressionAttributeValues: { ':kicked': true },
-      // The kicked tombstone this join replaced, if any: tells startedBefore (#3844).
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: { ':kicked': true, ':staleBefore': seatTakeoverCutoff(Date.parse(now)) },
+      // The row this join replaced, if any (a kicked tombstone or an idle seat):
+      // tells startedBefore (#3844) and whether the seat was occupied.
       ReturnValues: 'ALL_OLD',
     }));
     previousRow = put?.Attributes;
@@ -1746,9 +1753,11 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
     throw err;
   }
 
-  // The put only succeeds on an empty (or kicked) seat, so the seat has just
-  // become occupied: a submission already on it counts again (#1972).
-  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, false, true);
+  // An empty (or kicked) seat has just become occupied, so a submission already
+  // on it counts again (#1972). A seat taken over (#5375) was occupied all along:
+  // its submission is already counted.
+  const wasOccupied = !!previousRow && previousRow.kicked !== true;
+  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, wasOccupied, true);
 
   // Joining another assignment of the class with the class seat mark the GUI
   // kept: mark this student's rows in the other assignments as moved (#4044),
@@ -2083,15 +2092,17 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
 
   // Get taken seats. Exclude kicked tombstones so a freshly kicked seat
   // appears available immediately to a new student picking from the grid.
+  // Seats a join would take over (#5375) are not taken either.
   const membersResult = await docClient.send(new QueryCommand({
     TableName: MEMBERSHIPS_TABLE,
     KeyConditionExpression: 'classroomId = :cid',
     FilterExpression: 'attribute_not_exists(kicked) OR kicked <> :true',
     ExpressionAttributeValues: { ':cid': classroom.classroomId, ':true': true },
-    ProjectionExpression: 'memberId',
+    ProjectionExpression: 'memberId, lastActiveAt',
   }));
 
-  const takenSeats = (membersResult.Items || []).map(item => {
+  const nowMs = Date.now();
+  const takenSeats = (membersResult.Items || []).filter(item => !isSeatTakeoverable(item, nowMs)).map(item => {
     const match = (item.memberId as string).match(/^seat-(\d+)$/);
     return match ? parseInt(match[1], 10) : 0;
   }).filter(n => n > 0);
@@ -4354,9 +4365,12 @@ async function handleSwitchClassroom(
         ttl: ttlWithinClassroom(target, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         classSeatId,
       },
-      // join と同じ条件に「同じ印の行（自分の前の行）」を足す。
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid',
-      ExpressionAttributeValues: { ':kicked': true, ':csid': classSeatId },
+      // join と同じ条件（空席・退室した席・8 時間使われていない席）に「同じ印の行（自分の前の行）」を足す。
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid'
+        + ' OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: {
+        ':kicked': true, ':csid': classSeatId, ':staleBefore': seatTakeoverCutoff(Date.parse(now)),
+      },
       ReturnValues: 'ALL_OLD',
     }));
     old = put.Attributes;

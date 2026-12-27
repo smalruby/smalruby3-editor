@@ -482,7 +482,7 @@ erDiagram
 
 | 場所（関数） | 操作 | 書く属性 | 前にあった属性は |
 |---|---|---|---|
-| `handleJoinClassroom`（`POST /classrooms/join`） | Put（席が無い・kick の tombstone なら）。GUI が送った `classSeatId` で入ったときは、そのあと同じクラスのほかの課題（直近に触れた 50 件まで）の、同じ `classSeatId` の行: Update（`markClassSeatMovedElsewhere`。条件: `sessionToken` が同じ・kick されていない。失敗しても参加は成功） | 入った課題の行のすべて（`displayName`・`role`・`sessionToken`・`joinedAt`・`lastActiveAt`・`ttl`・`classSeatId`）。ほかの課題の自分の行の `movedAt` | 入った課題の行は**消える**（行をまるごと書き直す）。ほかの課題の自分の行は**残り**、`movedAt` が足される |
+| `handleJoinClassroom`（`POST /classrooms/join`） | Put（席が無い・kick の tombstone・**8 時間使われていない席**なら）。GUI が送った `classSeatId` で入ったときは、そのあと同じクラスのほかの課題（直近に触れた 50 件まで）の、同じ `classSeatId` の行: Update（`markClassSeatMovedElsewhere`。条件: `sessionToken` が同じ・kick されていない。失敗しても参加は成功） | 入った課題の行のすべて（`displayName`・`role`・`sessionToken`・`joinedAt`・`lastActiveAt`・`ttl`・`classSeatId`）。ほかの課題の自分の行の `movedAt` | 入った課題の行は**消える**（行をまるごと書き直す）。ほかの課題の自分の行は**残り**、`movedAt` が足される |
 | `handleSwitchClassroom`（`POST /classrooms/{id}/switch`） | 移る前の行: Update（`classSeatId` が無いときだけ足す）。移った先の行: Put。そのあと移る前の行: Update（条件: `sessionToken` が同じ・kick されていない。断られても移動は成功） | 移った先の行のすべて（同じ `classSeatId` の行を使い直すときは `joinedAt` だけ引き継ぐ）。移る前の行の `movedAt` | 移った先の行は**消える**（`movedAt` も消える）。移る前の行は**残り**、`movedAt` が足される（下） |
 | `touchMembershipActivity`（verify-session） | Update（条件: `sessionToken` が同じ・kick されていない） | `lastActiveAt`・`ttl` | **残る**（2 つを書きかえるだけ。`movedAt` も消さない） |
 | `handleDeleteMember`（先生の kick） | Update で tombstone + 別の区画に kick marker を Put | `kicked`・`kickedAt`・`kickJoinCode`・`kickClassName`・`kickSeatNumber`・`ttl`（1 時間） | **残る**（tombstone として 1 時間。次の join / switch の Put で消える） |
@@ -497,7 +497,7 @@ erDiagram
 | `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
 | `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決める |
 | `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked`・`movedAt` | 先生の［いまの様子］。`movedAt` のある行を除き、席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
-| `handleLookupClassroom` | `memberId`（`kicked` を除く） | 参加の画面の使用中の席 |
+| `handleLookupClassroom` | `memberId`・`lastActiveAt`（`kicked` を除く） | 参加の画面の使用中の席（8 時間使われていない席は入れない） |
 | `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |
 | `handleListPendingKickRequests` | `displayName`・`kicked` | 退室依頼の一覧の、いま座っている生徒 |
 | `handleCreateSwitchKickRequest`・`handleGetSwitchKickRequest` | 行があるか・`kicked` | 移る先の席の退室依頼と、その見張り |
@@ -508,6 +508,14 @@ erDiagram
 | smalruby-rubytee-relay の `seat-session.ts` | GSI で `classroomId`・`memberId`・`kicked` | AI の席の確かめ |
 | smalruby-admin の handler | 件数 | 管理画面の課題の詳細 |
 | archiver | 行のすべて | 削除のスナップショット（`kicked#` の区画は飛ばす） |
+
+**8 時間使われていない席は、別の端末が引き継げる**: 席の行の `lastActiveAt` が 8 時間以上前（`SEAT_TAKEOVER_MS`）なら、参加と課題の移動は、
+空席と同じように行をまるごと書き直して入れる。Chromebook を忘れた・電池が切れた生徒が、借りた端末で先生を待たずに始められるようにするため。
+
+- 1 回の条件付きの書きこみで決めるので、2 台が同時に引き継ごうとしても、入れるのは 1 台だけ（先に入った端末が `lastActiveAt` を新しくする）。
+- 提出の行は席番号ごとなので残る。席はもともと埋まっていたので、`unreturnedCount` は足さない。
+- 前の端末の `sessionToken` は行ごと消えるので、次の verify-session・提出が 401 になり、番号選びに戻る。
+- 8 時間以内に使われている席は 409。先生が退室依頼を承認すると入れる。`lastActiveAt` の無い行も、いつ使ったか分からないので 409。
 
 **課題を移ったあとも、移る前の行とトークンは生きて残る**（一覧から移ったときも、参加コードの URL で同じクラスの別の課題に入ったときも）。同じ `classSeatId` で戻ってきたときに行を使い直すため。
 そのため、移る前の課題のトークンを持つ画面（別のブラウザ・開いたままのタブ）が verify-session を呼ぶと、
