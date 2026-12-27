@@ -677,7 +677,7 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
     const decideInitialNumbers = () => {
         const isSetElsewhere = (name) => {
             const use = uses[name];
-            if (use.string || use.notString || setterNames.has(name)) return true;
+            if (use.string || use.notString || use.unknown || setterNames.has(name)) return true;
             return stringWrites.some((write) => write.name === name);
         };
         [...initialNumbers].filter((name) => !isSetElsewhere(name)).forEach((name) => mark(name, 'notString', 0));
@@ -807,9 +807,14 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
                 arrayWrites.set(node, true);
             } else {
                 const isArray = !reverseOf || givesArray(result);
-                // The array of `self.a = "1:2".split(":")` is kept as a text. The name is not marked as a
-                // variable, so that `a[0]` after it is the error, not the first letter of the text.
-                if (!isArray || nodeTypeName(node) !== 'CallNode') mark(name, 'scalar', unit, node);
+                if (isArray && nodeTypeName(node) === 'CallNode') {
+                    // The array of `self.a = "1:2".split(":")` is kept as a text. The name is not marked as a
+                    // variable, so that `a[0]` after it is the error, not the first letter of the text, and
+                    // `a + "-"` joins.
+                    mark(name, 'unknown', unit);
+                    return;
+                }
+                mark(name, 'scalar', unit, node);
                 if (isArray) {
                     mark(name, 'notString', unit);
                 } else {

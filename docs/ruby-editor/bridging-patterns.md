@@ -885,7 +885,7 @@ move(30) # うしろ
 - 左も右も文字列と分かる `+`（`"ab".reverse + "cd".reverse`・それを Ruby に戻した `@_ret1 + @_ret2`・`@a[0] + @a[1]`・`@a += "cd".reverse`）も「（ ）と（ ）」にする（`variable-utils.js` の `_areJoinedStrings`）。Ruby と同じく `"3".reverse + "4".reverse` は `"34"`。ただし、両方とも `gets`・`answer`・`console.gets` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`、`gets` を入れた変数どうし）は、2 つの数を聞いて足すプログラムの動きを変えないよう、足し算のままにする（`isJoinOfKinds`）。`gets` の値が引数・リスト・ほかのスプライトの変数をとおって来たときは見分けられないので、`def f(s)` の中の `s.split(" ")[0] + s.split(" ")[1]` は Ruby と同じ「つなぐ」になる。片方でも、文字列か分からない値（引数・一度も代入しない変数・`max` など）なら足し算。`@_ret<番号>` は文ごとに使い回すので、コード全体ではなく、直前に入れた値で決める（`_rememberSavedValue`）。
 - 属性の読み書きは、どの種類を調べるときも変数と同じに数える（`analysis.js` の `variableReadOf` と `enterWrite`）。`attr_accessor :w` / `attr_reader :w` の `w`・`self.w` は `@w` を読む、`attr_accessor :w` / `attr_writer :w` の `self.w = x` は `@w = x`。生成器は `@w + @v` を `w + v` と書くので、数えないと、変換しなおしたときに「つなぐ」が足し算に変わる。同じ名前の引数とローカル変数（`def f(w)` の中の `w`）は、構文木で変数になるので属性ではない。属性に無い名前の `self.x = 10` はスプライトの命令。
   - ほかのスプライトの module を `include` したときは、その module の中の `w`・`self.w = x` を、`include` したクラスの属性で調べる。
-  - `self.w = "1:2".split(":")` はリストにせず、項目を空白でつないだ文字列の変数にする。そのあとの `w[0]` は、つないだ文字列の 1 文字目にせずエラーにする。
+  - `self.w = "1:2".split(":")` はリストにせず、項目を空白でつないだ文字列の変数にする。文字列なので、そのあとの `w + "-"`・`self.w += "-"` は「つなぐ」になる（`analysis.js` では「分からない」と数える）。`w[0]` は、つないだ文字列の 1 文字目にせずエラーにする。
 
 **往復の例**:
 

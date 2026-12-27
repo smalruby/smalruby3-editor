@@ -331,6 +331,16 @@ describe('Ruby Roundtrip: self.w += 1 of attr_accessor (#5368)', () => {
             expect(converter.errors).toHaveLength(1);
         });
 
+        // The attribute holds the items joined into a text, so a text can be added to it
+        test.each([
+            ['+', '', ['self.w = "1:2".split(":")', '@r = w + "-"']],
+            ['+=', '', ['self.w = "1:2".split(":")', 'self.w += "-"', '@r = w']],
+            ['+ after `@w = 0`', 'def initialize\n  @w = 0\nend', ['self.w = "1:2".split(":")', '@r = w + "-"']],
+        ])('split and %s of a text is a join as before', async (_name, method, lines) => {
+            const { opcodes } = await roundTrip(programOf(lines, 'attr_accessor :w', method));
+            expect(opcodes).toContain('operator_join');
+        });
+
         test('reverse of an attribute that is a list is a list', async () => {
             const lines = ['@w = [1, 2]', '@a = @w.reverse', '@r = @a[0]'];
             const variable = await roundTrip(programOf(lines, ATTRS));
