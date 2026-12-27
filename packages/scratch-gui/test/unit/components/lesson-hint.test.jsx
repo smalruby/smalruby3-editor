@@ -364,6 +364,36 @@ describe('LessonHint', () => {
         expect(noPlace.getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
     });
 
+    describe('the task bar is never darkened (#5294)', () => {
+        const addTaskBar = () => {
+            addTarget('x', { left: 0, top: 48, right: 1300, bottom: 88 }).dataset.testid = 'lesson-task-bar';
+        };
+
+        test('the dark cover with holes starts below the task bar', () => {
+            addTaskBar();
+            addTarget('green-flag_green-flag_x', { left: 930, top: 96, right: 962, bottom: 128 });
+            addTarget('stage_stage-wrapper_x', { left: 930, top: 134, right: 1292, bottom: 406 });
+            const { getByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.GREEN_FLAG });
+            expect(getByTestId('lesson-hint-dim').style.clipPath).toBe('inset(88px 0 0 0)');
+        });
+
+        test('the shadow of the spotlight on one place starts below the task bar', () => {
+            addTaskBar();
+            addTarget('x', { left: 100, top: 96, right: 200, bottom: 130 }).dataset.testid = 'mobile-side-rail-ruby';
+            const { getByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.RUBY_TAB });
+            const spotlight = getByTestId('lesson-hint-spotlight');
+            expect(spotlight.style.top).toBe('92px');
+            // 影は箱の外に出るので、上だけを課題バーの下の端（箱の上の端から -4px）で切り、ほかの 3 辺は切らない
+            expect(spotlight.style.clipPath).toBe('inset(-4px -200vmax -200vmax -200vmax)');
+        });
+
+        test('nothing is cut off when there is no task bar on the screen', () => {
+            addTarget('x', { left: 100, top: 96, right: 200, bottom: 130 }).dataset.testid = 'mobile-side-rail-ruby';
+            const { getByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.RUBY_TAB });
+            expect(getByTestId('lesson-hint-spotlight').style.clipPath).toBeFalsy();
+        });
+    });
+
     describe('a page of the group of the flag and the stage (#4975)', () => {
         const FLAG = { left: 930, top: 86, right: 962, bottom: 118 };
         const STAGE = { left: 930, top: 124, right: 1292, bottom: 396 };

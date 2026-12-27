@@ -2686,6 +2686,10 @@ partner: {
     両方に輪を付ける。照らす時機は、ほかのページと同じ（はじめて開いたチャレンジの
     `spotlight` のページだけ）。暗い所の下も、これまでどおり操作できる。
   - ほかのページは、照らす場所と指す場所が同じ（別々には決められない）。
+  - **課題バーは、どちらの照らし方でも暗くしない**（いま何をする課題なのかを読めるように）。幕と box-shadow を、課題バーの
+    下の端より上で `clip-path` で切る（`lesson-hint.jsx`。下の端は `hintViewport` の `top`）。z-index は変えない。課題の全文のパネルも
+    暗くならない: マウスを乗せて出したものは幕（481）より上の 491。タップで開いたままのもの（470）は、開くとヒントが小さくなって
+    幕も消えるので、幕と一緒には出ない。
   - 旗を押してから、ステージのスプライトを押す・マウスを重ねるページには、旗を指すもの（`green-flag`。
     `blocks-l3-catch` ヒント 6 など）と、ステージを指すもの（`stage`。`blocks-l1-if` ヒント 6 など）がある。吹き出しの場所は
     どちらも同じで、照らしたときの輪の場所だけが違う（指す場所に付く）。
@@ -3351,6 +3355,7 @@ partner: {
 | `screenshots/1114-hint-sprite-palette-group-1300x600.png` | スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600） |
 | `screenshots/1115-hint-line-quiz-1300x600.png` | 「何行目でしょう？」の問いの札が出ているあいだのヒント（`ruby1-l1-read` の 1 ページ目。吹き出しはエディタの右下で、問いの札と行の番号が見える・1300×600） |
 | `screenshots/1116-hint-line-quiz-small-stage-1300x600.png` | ステージの小サイズで、「何行目でしょう？」の問いの札が出ているあいだのヒント（`ruby1-l1-read` の 1 ページ目。問いの札は、スプライトの一覧と背景の列を合わせた幅・1300×600） |
+| `screenshots/1117-hint-spotlight-task-bar-1300x600.png` | 1 つの場所だけを照らすページ（`blocks-l0-tabs` の 1 ページ目。コスチュームタブを照らし、課題バーは明るいまま・1300×600） |
 | `screenshots/0509-challenge9-hint-1300x600.png` | チャレンジ 9「なかまに合図しよう」のヒント 1（スプライトリストを照らす） |
 | `screenshots/0510-challenge10-hint-1300x600.png` | チャレンジ 10「しゃべらせよう」のヒント 1（拡張機能のボタンを照らす） |
 | `screenshots/0511-challenge11-hint-1300x600.png` | チャレンジ 11「メッセージをためよう」のヒント 1（「リストを作る」） |
@@ -3568,7 +3573,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/spotlight-seen.js` | スポットライトを見せたチャレンジの記録（`smalruby:lessonSpotlightSeen`） |
 | `packages/scratch-gui/test/unit/components/lesson-hint.test.jsx` / `test/unit/containers/lesson-hint.test.jsx` | 吹き出しとコンテナの unit テスト |
 | `packages/scratch-gui/test/unit/components/balloon.test.jsx` | 吹き出しの共通の土台の unit テスト |
-| `packages/scratch-gui/test/integration/smalruby-lessons-hint.test.js` | 始めるとヒントが自動で開く → 本物のブロック・指す場所・初回だけのスポットライト → 進める → 正解のプログラムを確認する（やめるで何も変わらない／正解のプログラムにするで入れる）→ 2 回目はスポットライト無し。ヘッダーのドラッグ（画面の外に出ない・次のページでも位置を保つ・しっぽが消える）と「おわり」（Selenium） |
+| `packages/scratch-gui/test/integration/smalruby-lessons-hint.test.js` | 始めるとヒントが自動で開く → 本物のブロック・指す場所・初回だけのスポットライト → 進める → 正解のプログラムを確認する（やめるで何も変わらない／正解のプログラムにするで入れる）→ 2 回目はスポットライト無し。ヘッダーのドラッグ（画面の外に出ない・次のページでも位置を保つ・しっぽが消える）と「おわり」。課題バーと全文のパネルが、2 つの照らし方のどちらでも暗くならない（画面の写真の色で見る）（Selenium） |
 | `packages/scratch-gui/test/integration/smalruby-lesson1-challenges-1-4.test.js` | レッスン 1 のチャレンジ 1〜4 を開く → ヒントを最後まで進めて「プログラムを入れる」→ 課題の操作（実際のキー入力・ステージのネコをクリック）→「できた！」（Selenium） |
 | `packages/scratch-gui/test/integration/smalruby-lesson1-challenges-5-8.test.js` | チャレンジ 5〜8 を開く → プログラムを入れる → 旗・マウス・ネコを押す・答えを入力する →「できた！」（Selenium・1300×600） |
 | `packages/scratch-gui/test/integration/smalruby-lesson1-challenges-9-11.test.js` | チャレンジ 9〜11 を開く → ペンギン・リストを足す → プログラムを入れる → ネコを押す・旗・答えを入力する →「できた！」（Selenium・1300×600） |
