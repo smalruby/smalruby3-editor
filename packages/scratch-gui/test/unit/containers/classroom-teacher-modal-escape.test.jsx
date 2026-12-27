@@ -72,13 +72,7 @@ const makeTeacher = () => ({
     handleSelectMember: jest.fn(),
     handleShowClassList: jest.fn(),
     handleTeacherLogout: jest.fn(),
-    setClassrooms: jest.fn(),
-    setSelectedClassroom: jest.fn(),
-    clearGoogleImport: jest.fn(),
-    clearStandardAssign: jest.fn(),
-    resetGoogle: jest.fn(),
-    resetGroups: jest.fn(),
-    setMembers: jest.fn(),
+    forgetTeacher: jest.fn(),
 });
 
 const renderModal = () => {
@@ -114,7 +108,7 @@ describe('ClassroomTeacherModal — hiding (#3220)', () => {
         expect(mockTeacher.evaluation.handleCancelLeave).toHaveBeenCalled();
         expect(store.getState().scratchGui.classroom.teacherModalVisible).toBe(false);
         // The screen stays: the class list was not reset.
-        expect(mockTeacher.setClassrooms).not.toHaveBeenCalled();
+        expect(mockTeacher.forgetTeacher).not.toHaveBeenCalled();
     });
 
     test('marks the open row memory hidden while hidden, and shown again with the same memory (#3254)', () => {

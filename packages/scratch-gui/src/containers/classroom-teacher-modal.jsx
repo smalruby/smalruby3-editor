@@ -128,13 +128,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // below must not re-run (and dispatch again) on every render.
     const resetForAnotherTeacherRef = useRef(null);
     resetForAnotherTeacherRef.current = () => {
-        teacher.setClassrooms([]);
-        teacher.setSelectedClassroom(null);
-        teacher.setMembers([]);
-        teacher.resetGroups();
-        teacher.resetGoogle();
-        teacher.clearGoogleImport();
-        teacher.clearStandardAssign();
+        teacher.forgetTeacher();
+        setMemberDrafts({});
         dispatch(clearTeacherSelection());
     };
 

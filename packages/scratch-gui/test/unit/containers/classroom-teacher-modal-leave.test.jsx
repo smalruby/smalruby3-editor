@@ -68,13 +68,7 @@ const makeTeacher = () => ({
     handleSelectMember: jest.fn(),
     handleShowClassList: jest.fn(),
     handleTeacherLogout: jest.fn(),
-    setClassrooms: jest.fn(),
-    setSelectedClassroom: jest.fn(),
-    clearGoogleImport: jest.fn(),
-    clearStandardAssign: jest.fn(),
-    resetGoogle: jest.fn(),
-    resetGroups: jest.fn(),
-    setMembers: jest.fn(),
+    forgetTeacher: jest.fn(),
 });
 
 const renderModal = () => {
@@ -277,7 +271,7 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         expect(state.teacherLogoutCount).toBe(0);
         rerenderWith(store, jwt('a@example.com'));
         expect(mockComponentProps.containerProps.phase).toBe('teacher-evaluation');
-        expect(mockTeacher.setSelectedClassroom).not.toHaveBeenCalled();
+        expect(mockTeacher.forgetTeacher).not.toHaveBeenCalled();
     });
 
     test('another teacher logging in after the expiry does not get the previous screen', () => {
@@ -287,9 +281,23 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         rerenderWith(store, null);
         rerenderWith(store, jwt('b@example.com'));
         expect(mockComponentProps.containerProps.phase).not.toBe('teacher-evaluation');
-        expect(mockTeacher.setSelectedClassroom).toHaveBeenCalledWith(null);
-        expect(mockTeacher.resetGroups).toHaveBeenCalled();
-        expect(mockTeacher.resetGoogle).toHaveBeenCalled();
+        expect(mockTeacher.forgetTeacher).toHaveBeenCalled();
+    });
+
+    test('another teacher logging in after the expiry does not get the comments typed before', () => {
+        Object.assign(mockTeacher, {
+            idToken: jwt('a@example.com'),
+            selectedClassroom: { classroomId: 'c1', joinCode: 'abc234' },
+            members: [{ memberId: 'seat-03', teacherComment: '' }],
+        });
+        const store = renderModal();
+        act(() => mockComponentProps.containerProps.onChangeMemberCommentDraft('seat-03', 'もう少し'));
+        rerenderWith(store, null);
+        expect(mockComponentProps.containerProps.memberCommentDrafts).toEqual({ 'seat-03': 'もう少し' });
+        // Both teachers manage the class, so the same assignment can be opened.
+        rerenderWith(store, jwt('b@example.com'));
+        expect(mockComponentProps.containerProps.memberCommentDrafts).toEqual({});
+        expect(store.getState().scratchGui.classroom.teacherHasUnsavedWork).toBe(false);
     });
 
     test('logging in again closes the 「login expired」 notice (#3863)', () => {

@@ -5,7 +5,7 @@
  * {@link useTeacherSubmissions}, and {@link useGoogleClassroom} into
  * a single return object consumed by {@link ClassroomModal}.
  */
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import useGoogleClassImport from './use-google-class-import.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
@@ -16,6 +16,7 @@ import useTeacherAuth, { getCachedTeacherIdToken, setCachedTeacherIdToken } from
 import useTeacherClassrooms from './use-teacher-classrooms.js';
 import useTeacherEvaluation from './use-teacher-evaluation.js';
 import useTeacherGroups from './use-teacher-groups.js';
+import useTeacherLogin from './use-teacher-login.js';
 import useTeacherNotifications from './use-teacher-notifications.js';
 import useTeacherSubmissions from './use-teacher-submissions.js';
 
@@ -65,18 +66,41 @@ const useTeacherClassroom = ({
         showSessionExpiredError,
     });
 
+    // What the hooks below do on the screen once an answer has come. When the teacher who asked is not logged in
+    // any more, it does nothing: the screen is of the next teacher (EPIC #5413 S1).
+    const { login, isCurrentLogin } = useTeacherLogin(auth.idToken);
+    const ofThisLogin = useCallback(
+        (change) =>
+            (...args) => {
+                if (isCurrentLogin(login)) change(...args);
+            },
+        [login, isCurrentLogin],
+    );
+    const showErrorOfLogin = useMemo(() => ofThisLogin(showError), [ofThisLogin, showError]);
+    const setPhaseOfLogin = useMemo(() => ofThisLogin(setPhase), [ofThisLogin, setPhase]);
+
     const classrooms = useTeacherClassrooms({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
         mode,
         phase,
-        setPhase,
+        setPhase: setPhaseOfLogin,
         clearError,
-        showError,
+        showError: showErrorOfLogin,
         intl,
         setIsLoading,
         visible,
     });
+    const { setClassrooms, setAssignedClassrooms, setSelectedClassroom } = classrooms;
+    const setClassroomsOfLogin = useMemo(() => ofThisLogin(setClassrooms), [ofThisLogin, setClassrooms]);
+    const setAssignedClassroomsOfLogin = useMemo(
+        () => ofThisLogin(setAssignedClassrooms),
+        [ofThisLogin, setAssignedClassrooms],
+    );
+    const setSelectedClassroomOfLogin = useMemo(
+        () => ofThisLogin(setSelectedClassroom),
+        [ofThisLogin, setSelectedClassroom],
+    );
 
     const submissions = useTeacherSubmissions({
         idToken: auth.idToken,
@@ -85,7 +109,7 @@ const useTeacherClassroom = ({
         handleTeacher401: auth.handleTeacher401,
         loadClassroomDetail: classrooms.loadClassroomDetail,
         clearError,
-        showError,
+        showError: showErrorOfLogin,
         intl,
         setIsLoading,
         vm,
@@ -96,15 +120,15 @@ const useTeacherClassroom = ({
     const groups = useTeacherGroups({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
-        setClassrooms: classrooms.setClassrooms,
-        setAssignedClassrooms: classrooms.setAssignedClassrooms,
-        setSelectedClassroom: classrooms.setSelectedClassroom,
+        setClassrooms: setClassroomsOfLogin,
+        setAssignedClassrooms: setAssignedClassroomsOfLogin,
+        setSelectedClassroom: setSelectedClassroomOfLogin,
         loadClassrooms: classrooms.loadClassrooms,
         clearError,
-        showError,
+        showError: showErrorOfLogin,
         intl,
         setIsLoading,
-        setPhase,
+        setPhase: setPhaseOfLogin,
         markClassroomCreated: classrooms.markClassroomCreated,
     });
 
@@ -167,13 +191,13 @@ const useTeacherClassroom = ({
         handleTeacher401: auth.handleTeacher401,
         loadGroups: groups.loadGroups,
         selectedClassroom: classrooms.selectedClassroom,
-        setSelectedClassroom: classrooms.setSelectedClassroom,
-        setClassrooms: classrooms.setClassrooms,
+        setSelectedClassroom: setSelectedClassroomOfLogin,
+        setClassrooms: setClassroomsOfLogin,
         clearError,
-        showError,
+        showError: showErrorOfLogin,
         intl,
         setIsLoading,
-        setPhase,
+        setPhase: setPhaseOfLogin,
     });
 
     const assignment = useTeacherAssignment({
@@ -182,13 +206,13 @@ const useTeacherClassroom = ({
         handleTeacher401: auth.handleTeacher401,
         phase,
         clearError,
-        showError,
+        showError: showErrorOfLogin,
         intl,
         setIsLoading,
-        setPhase,
+        setPhase: setPhaseOfLogin,
         vm,
-        setSelectedClassroom: classrooms.setSelectedClassroom,
-        setClassrooms: classrooms.setClassrooms,
+        setSelectedClassroom: setSelectedClassroomOfLogin,
+        setClassrooms: setClassroomsOfLogin,
         editorLocale,
     });
 
@@ -222,7 +246,7 @@ const useTeacherClassroom = ({
         handleTeacher401: auth.handleTeacher401,
         loadClassrooms: classrooms.loadClassrooms,
         clearError,
-        showError,
+        showError: showErrorOfLogin,
         intl,
         setIsLoading,
     });
@@ -243,17 +267,37 @@ const useTeacherClassroom = ({
 
     // --- Composed handlers ---
 
+    const { resetClassrooms } = classrooms;
     const { resetGroups } = groups;
     const { resetGoogle } = google;
-    const handleTeacherLogout = useCallback(() => {
-        auth.logoutAuth();
-        classrooms.resetClassrooms();
+    const { resetSharedAssignments } = shared;
+    const { resetNotifications } = notifications;
+    const { clearGoogleImport } = googleClassImport;
+    const { clearStandardAssign } = standardAssign;
+    /** Forget all that was read or opened by the teacher who leaves: nothing of it is for the next one. */
+    const forgetTeacher = useCallback(() => {
+        resetClassrooms();
         resetGroups();
         resetGoogle();
-        notifications.resetNotifications();
+        resetSharedAssignments();
+        resetNotifications();
+        clearGoogleImport();
+        clearStandardAssign();
+    }, [
+        resetClassrooms,
+        resetGroups,
+        resetGoogle,
+        resetSharedAssignments,
+        resetNotifications,
+        clearGoogleImport,
+        clearStandardAssign,
+    ]);
+    const handleTeacherLogout = useCallback(() => {
+        auth.logoutAuth();
+        forgetTeacher();
         clearError();
         setPhase(mode === 'teacher' ? 'teacher-login' : 'student-join');
-    }, [auth, classrooms, resetGroups, resetGoogle, notifications, mode, clearError, setPhase]);
+    }, [auth, forgetTeacher, mode, clearError, setPhase]);
 
     /**
      * Open the view an お知らせ links to. Kinds are a small whitelist the
@@ -365,7 +409,6 @@ const useTeacherClassroom = ({
     );
 
     // Opening the import starts a new one: a stopped import is not shown again.
-    const { clearGoogleImport } = googleClassImport;
     const { handleShowGoogleCourses: showGoogleCourses } = google;
     const handleShowGoogleCourses = useCallback(() => {
         clearGoogleImport();
@@ -382,13 +425,11 @@ const useTeacherClassroom = ({
         handleGoogleLogin: auth.handleGoogleLogin,
         handleMicrosoftLogin: auth.handleMicrosoftLogin,
         handleTeacherLogout,
+        forgetTeacher,
 
-        // Setters (needed by container for go-to-login reset)
+        // Setters (needed by the container for going to the login screen and the restored login)
         setIdToken: auth.setIdToken,
         setAuthProvider: auth.setAuthProvider,
-        setClassrooms: classrooms.setClassrooms,
-        setSelectedClassroom: classrooms.setSelectedClassroom,
-        setMembers: classrooms.setMembers,
 
         // Classrooms
         classrooms: classrooms.classrooms,
@@ -491,7 +532,6 @@ const useTeacherClassroom = ({
         groupsKnown: groups.groupsKnown,
         groupsLoaded: groups.groupsLoaded,
         selectedGroup: groups.selectedGroup,
-        resetGroups,
         handleSelectGroup: groups.handleSelectGroup,
         handleShowClassList: groups.handleShowClassList,
         handleCreateClassWithAssignment: groups.handleCreateClassWithAssignment,
@@ -508,9 +548,7 @@ const useTeacherClassroom = ({
         isVerifyingGoogleCourseAccess: google.isVerifyingGoogleCourseAccess,
         handleVerifyGoogleCourseAccess: google.handleVerifyGoogleCourseAccess,
         googleCoursesStatus: google.googleCoursesStatus,
-        resetGoogle,
         googleImport: googleClassImport.googleImport,
-        clearGoogleImport,
         handleGoOnImport: googleClassImport.handleGoOnImport,
         handleImportCourses: googleClassImport.handleImportCourses,
         handleLeaveImport: googleClassImport.handleLeaveImport,
