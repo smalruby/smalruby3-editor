@@ -1,8 +1,8 @@
-// 授業の準備（EPIC #5413）: Google Classroom のクラスをまとめて取り込み、続けて標準課題を割り当てる流れを、stg の API と本物の画面で確かめる（2 分ほど）。
+// 授業の準備（EPIC #5413）: Google Classroom のクラスをまとめて取り込み、続けて標準課題を割り当てる流れを、stg の API と本物の画面で確かめる（全部で 6 分ほど。ONLY で分けると 1〜2 分）。
 // 人間のログインは要らない（google-classroom-mock.mjs）。場面ごとに「クラスが 1 つも無い先生」から始め、作ったものは最後に片づける。
 //   node verify-classroom-prepare.mjs                 # dev server（stg の API を見る）
 //   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-prepare.mjs
-//   ONLY=lost node verify-classroom-prepare.mjs       # 名前に lost を含む場面だけ（割り当ては ONLY=assign）
+//   ONLY=lost node verify-classroom-prepare.mjs       # 名前に lost を含む場面だけ（割り当ては ONLY=assign。ONLY=odd,plain のように並べてもよい）
 //   DOCS_SHOTS=1 node verify-classroom-prepare.mjs    # + docs/classroom/screenshots の画像
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。dev server の .env に GOOGLE_CLIENT_ID が無ければ、`GOOGLE_CLIENT_ID=mock npm start` で起動する
 // （Google の許可の画面はモックなので、値は何でもよい）。.env の CLASSROOM_API_ENDPOINT がダミーなら、stg の URL も同じように渡す。日付は 2027-04-05 に固定する（モックのクラスの名前が 2027 年度のため）。
@@ -15,8 +15,11 @@ const envText = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
 const DEV_TOKEN = ((envText.match(/^DEV_BYPASS_TOKEN=(.+)$/m) || [])[1] || '').trim().replace(/^"|"$/g, '');
 if (!DEV_TOKEN) throw new Error('.env に DEV_BYPASS_TOKEN が要る');
 const BASE = (process.env.BASE || 'http://localhost:8601/').replace(/\/?$/, '/');
-const SHOTS = fileURLToPath(new URL(process.env.DOCS_SHOTS ? '../../docs/classroom/screenshots/' : '../../tmp/verify-classroom-prepare/', import.meta.url));
-mkdirSync(SHOTS, { recursive: true });
+const TMP_SHOTS = fileURLToPath(new URL('../../tmp/verify-classroom-prepare/', import.meta.url));
+const DOCS = fileURLToPath(new URL('../../docs/classroom/screenshots/', import.meta.url));
+mkdirSync(TMP_SHOTS, { recursive: true });
+// docs に置くのは、番号の付いた画像だけ。ほかは目で確かめるためのもの。
+const shotPath = (file) => `${process.env.DOCS_SHOTS && /^\d{4}-/.test(file) ? DOCS : TMP_SHOTS}${file}`;
 const tid = (id) => `[data-testid="${id}"]`;
 const TILE = 'label[data-course-id]';
 // stg の課題の一覧（GET /classrooms）は、確認用の先生では返事に 10〜14 秒かかる。短いと、遅いだけで FAIL になる。
@@ -37,9 +40,9 @@ const browser = await chromium.launch({
 });
 
 /** 先生 1 人ぶんの画面。クラスの一覧まで進めて返す。 */
-const openTeacher = async (name, scenario) => {
+const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-04-05' } = {}) => {
     const context = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
-    await context.clock.setFixedTime(new Date('2027-04-05T09:00:00+09:00'));
+    await context.clock.setFixedTime(new Date(`${now}T09:00:00+09:00`));
     const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN, scenario, onlyMyClasses: true });
     const page = await context.newPage();
     page.setDefaultTimeout(WAIT);
@@ -54,8 +57,8 @@ const openTeacher = async (name, scenario) => {
     const see = (id) => page.waitForSelector(tid(id), { timeout: WAIT });
     const text = async (id) => (await page.locator(tid(id)).innerText()).replace(/\s+/g, ' ');
     const tiles = () => page.locator(TILE).count();
-    const shot = (file) => page.screenshot({ path: `${SHOTS}${file}` });
-    /** 決定のボタンが 600px の中にあり、ページも画面の本文もスクロールしないか（R6）。 */
+    const shot = (file) => page.screenshot({ path: shotPath(file) });
+    /** 決定のボタンが 600px の中にあり、ページも画面の本文もスクロールせず、横にもはみ出さないか（R6）。 */
     const fits = (id) =>
         page.evaluate((selector) => {
             const button = document.querySelector(selector);
@@ -65,7 +68,15 @@ const openTeacher = async (name, scenario) => {
                 if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible') boxes.push(el.className);
             }
             const bottom = Math.round(button.getBoundingClientRect().bottom);
-            return { ok: bottom <= 600 && boxes.length === 0, bottom, boxes, screen: [screen.scrollHeight, screen.clientHeight] };
+            const wide = [...screen.querySelectorAll('*')]
+                .filter((el) => {
+                    const box = el.getBoundingClientRect();
+                    const scrolls = ['auto', 'scroll'].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1;
+                    return box.width > 0 && (scrolls || box.right > window.innerWidth + 1);
+                })
+                .map((el) => el.dataset.testid || el.tagName);
+            const ok = bottom <= 600 && boxes.length === 0 && wide.length === 0;
+            return { ok, bottom, boxes, wide, screen: [screen.scrollHeight, screen.clientHeight] };
         }, tid(id));
     /** この先生のクラスを、stg のサーバーから読む。 */
     let api = '';
@@ -134,12 +145,42 @@ const openTeacher = async (name, scenario) => {
         if (slot === 2) await click(`classroom-standard-assign-add-${groupId}`);
         await page.selectOption(tid(`classroom-standard-assign-select-${groupId}-${slot}`), unit);
     };
-    await page.goto(`${BASE}?no_beforeunload=1&locale=ja`, { waitUntil: 'domcontentloaded' });
-    await click('settings-menu');
-    await click('settings-classroom-management');
-    await click('google-mock-signin');
-    await see('classroom-class-import-hero');
-    return { page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
+    /** Google Classroom のクラスを、渡したものに替える（人数・名前・作った日が変わったクラスを見るため。保存は本物のサーバー）。 */
+    const replaceCourses = (courses) =>
+        page.route(/\/google-courses$/, async (route) => {
+            const response = await route.fetch().catch(() => null);
+            if (!response || !response.ok()) return route.abort();
+            return route.fulfill({ response, json: { courses } });
+        });
+    /** 課題が全部できるのを待つ。stg との通信が本当に切れたときは、WARN を出して、画面のとおりに続きを作る（ほかの理由で止まったら FAIL）。 */
+    const finished = async () => {
+        const done = page.locator(tid('classroom-standard-assign-finish'));
+        const retry = page.locator(tid('classroom-standard-assign-retry'));
+        for (let cuts = 0; cuts < 3; cuts++) {
+            await done.or(retry).waitFor({ timeout: 2 * WAIT });
+            if (await done.isVisible()) return;
+            const why = await text('classroom-error');
+            if (!/通信できませんでした|Could not connect/.test(why)) throw new Error(`課題の作成が止まった: ${why}`);
+            console.log(`WARN ${name}: stg との通信が切れたので、続きを作った`);
+            await retry.click();
+            await retry.waitFor({ state: 'detached' });
+        }
+        throw new Error('課題の作成が 3 回止まった');
+    };
+    /** クラスの一覧を、課題まで読み終わるのを待つ。 */
+    const list = async () => {
+        await see('classroom-class-list');
+        await page.waitForSelector(tid('classroom-class-list-loading'), { state: 'detached' });
+    };
+    const signIn = async (ready = 'classroom-class-import-hero') => {
+        await page.goto(`${BASE}?no_beforeunload=1&locale=${locale}`, { waitUntil: 'domcontentloaded' });
+        await click('settings-menu');
+        await click('settings-classroom-management');
+        await click('google-mock-signin');
+        await see(ready);
+    };
+    await signIn();
+    return { finished, list, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
 };
 
 const perCourse = (groups) => {
@@ -163,6 +204,7 @@ const brief = (assignments) => assignments.map((a) => `${a.standardSource?.id}${
 const INDEX = JSON.parse(readFileSync(new URL('../../assignments/index.json', import.meta.url), 'utf8'));
 const CHAT = 8;
 const SENSOR = 6;
+const KOSHIEN = 2;
 const IMPORTED = 7; // モックの「技術2027」のクラス
 
 const SCENES = {
@@ -301,7 +343,7 @@ const SCENES = {
         await t.page.selectOption(second, 'chat');
         await t.shot('0392-teacher-standard-assign.png');
         await t.click('classroom-standard-assign-submit');
-        await t.page.waitForSelector(tid('classroom-standard-assign-finish'), { timeout: 2 * WAIT });
+        await t.finished();
         const made = await t.savedAssignments();
         t.check('P6・P12 2 つとも第 1 時から順にできる', inOrder(made, one, 'sensor-control', SENSOR) && inOrder(made, one, 'chat', CHAT), brief(made));
         t.check('P5 選ばなかったクラスには何も作らない', made.length === SENSOR + CHAT, brief(made));
@@ -350,7 +392,7 @@ const SCENES = {
                 t.check('P7 やり直すボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
                 if (name === 'assign-cut-first') await t.shot('0393-teacher-standard-assign-stopped.png');
                 await t.click(button);
-                await t.page.waitForSelector(tid('classroom-standard-assign-finish'), { timeout: 2 * WAIT });
+                await t.finished();
                 const made = await t.savedAssignments();
                 t.check('P7 どの課題も 1 つずつ、第 1 時から順にそろう', inOrder(made, one, 'chat', CHAT) && inOrder(made, two, 'sensor-control', SENSOR) && made.length === CHAT + SENSOR, brief(made));
                 const left = await t.page.evaluate(() => localStorage.getItem('smalruby:classroomStandardPlans'));
@@ -362,17 +404,13 @@ const SCENES = {
     'assign-later': async (t) => {
         const id = await t.importFor('3年');
         const [one, two] = [id['３年１組'], id['３年２組']];
-        const list = async () => {
-            await t.see('classroom-class-list');
-            await t.page.waitForSelector(tid('classroom-class-list-loading'), { state: 'detached' });
-        };
         await t.choose(one, 'sensor-control');
         await t.choose(one, 'chat', 2);
         await t.cutAssign('create', SENSOR + 3, 'reply');
         await t.click('classroom-standard-assign-submit');
         await t.click('classroom-standard-assign-leave');
         await t.see(`classroom-class-left-${one}`);
-        await list();
+        await t.list();
         const left = await t.text(`classroom-class-left-${one}`);
         // 返事だけ失われた 1 件も、中身がまだ無いので残りに入る。
         t.check('P7 途中のクラスのカードに、あと何件かが出る', left.includes(`途中です。あと ${CHAT - 2} 件`), left);
@@ -384,11 +422,11 @@ const SCENES = {
         console.log(`     主ボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
         await t.shot('0395-teacher-class-list-standard-left.png');
         await t.click(`classroom-class-continue-${one}`);
-        await t.page.waitForSelector(tid('classroom-standard-assign-finish'), { timeout: 2 * WAIT });
+        await t.finished();
         const made = await t.savedAssignments();
         t.check('P7・P12 続きで 2 つとも、1 つずつ順にそろう', inOrder(made, one, 'sensor-control', SENSOR) && inOrder(made, one, 'chat', CHAT) && made.length === SENSOR + CHAT, brief(made));
         await t.click('classroom-standard-assign-finish');
-        await list();
+        await t.list();
         t.check('P7 そろうと「途中です」が消える', (await t.page.locator(tid(`classroom-class-left-${one}`)).count()) === 0);
         await t.click('classroom-class-unassigned-action');
         await t.see('classroom-standard-assign-submit');
@@ -398,7 +436,7 @@ const SCENES = {
         await t.choose(two, 'koshien');
         await t.click('classroom-standard-assign-submit');
         await t.click('classroom-standard-assign-finish');
-        await list();
+        await t.list();
         t.check('P11 全部のクラスに課題があると、案内が消える', (await t.page.locator(tid('classroom-class-unassigned')).count()) === 0);
     },
     // P7・P9: 途中のクラスを、クラスの画面の「標準課題から作成」から続ける。
@@ -441,6 +479,197 @@ const SCENES = {
         const made = await t.savedAssignments();
         t.check('P7 同じ課題が 2 つできない', made.length === 1 && made[0].hasAssignment, brief(made));
     },
+    // P7・P9・P11: 取り込みも課題作りも途中で切れて、別の日に一覧から続ける。前の画面で残したものを、次の画面が引きつぐ。
+    through: async (t) => {
+        await t.openImport();
+        await t.page.fill(tid('classroom-google-search'), '2年');
+        await t.cutCreate(3, 'reply');
+        await t.importAll();
+        await t.click('classroom-google-import-leave');
+        await t.see('classroom-standard-assign-submit');
+        const selects = t.page.locator('[data-testid^="classroom-standard-assign-select-"]');
+        t.check('P7 取り込めた分（返事だけ失われたものを含む）で進む', (await selects.count()) === 3, await selects.count());
+        const id = Object.fromEntries((await t.saved()).map((g) => [g.section, g.groupId]));
+        const [one, two] = [id['２年１組'], id['２年２組']];
+        await t.choose(one, 'chat');
+        await t.choose(two, 'sensor-control');
+        const restore = await t.cutAssign('create', CHAT + 2, 'reply');
+        await t.click('classroom-standard-assign-submit');
+        await t.see('classroom-standard-assign-leave');
+        await restore();
+        const rows = [await t.text(`classroom-standard-assign-item-${one}`), await t.text(`classroom-standard-assign-item-${two}`)];
+        t.check('P7 できたクラスとまだのクラスの件数が分かる', rows[0].includes(`✓ ${CHAT} 件できました`) && rows[1].includes(`あと ${SENSOR - 1} 件（${SENSOR} 件のうち）`), rows.join(' / '));
+        await t.click('classroom-standard-assign-leave');
+        // 別の日に開き直す（ログインからやり直す）。
+        await t.signIn('classroom-class-create');
+        await t.list();
+        await t.see(`classroom-class-left-${two}`);
+        t.check('P7 開き直しても、途中のクラスに残りの件数が出る', (await t.text(`classroom-class-left-${two}`)).includes(`あと ${SENSOR - 1} 件`), await t.text(`classroom-class-left-${two}`));
+        t.check('P7 できあがったクラスには出ない', (await t.page.locator(tid(`classroom-class-left-${one}`)).count()) === 0);
+        t.check('P11 課題がまだ無いクラスだけを数える', (await t.text('classroom-class-unassigned')).includes('クラスが 1 あります'), await t.text('classroom-class-unassigned'));
+        await t.click(`classroom-class-continue-${two}`);
+        await t.finished();
+        await t.click('classroom-standard-assign-finish');
+        await t.list();
+        // 取り込みの残りも、あとから取り込む。
+        await t.openImport();
+        await t.page.fill(tid('classroom-google-search'), '2年');
+        t.check('P4 取り込み済みは、全部選ぶに入らない', (await t.page.locator(`${TILE} input:disabled`).count()) === 3 && (await t.page.locator('label', { has: t.page.locator(tid('classroom-google-select-all')) }).innerText()).includes('1 クラス'));
+        await t.importAll();
+        await t.see('classroom-standard-assign-submit');
+        t.check('P5 いま取り込んだクラスだけが並ぶ', (await selects.count()) === 1, await selects.count());
+        await t.click('classroom-standard-assign-later');
+        await t.list();
+        t.check('P9 決めなかったクラスを、まとめて続けられる', (await t.text('classroom-class-unassigned')).includes('クラスが 2 あります'), await t.text('classroom-class-unassigned'));
+        await t.click('classroom-class-unassigned-action');
+        await t.see('classroom-standard-assign-submit');
+        t.check('P9 まだのクラスが 2 つ並ぶ', (await selects.count()) === 2, await selects.count());
+        for (const select of await selects.all()) await select.selectOption('koshien');
+        await t.click('classroom-standard-assign-submit');
+        await t.finished();
+        const count = perCourse(await t.saved());
+        t.check('P7 どのクラスも 1 つずつ', count.total === 4 && count.unique === 4, JSON.stringify(count));
+        const made = await t.savedAssignments();
+        t.check('P7 どの課題も 1 つずつ、第 1 時から順にそろう', inOrder(made, one, 'chat', CHAT) && inOrder(made, two, 'sensor-control', SENSOR) && made.length === CHAT + SENSOR + 2 * KOSHIEN, brief(made));
+    },
+    // P4・P13: 人数・名前・順番が変わったクラス。画面が崩れず、サーバーに断られない。
+    odd: async (t) => {
+        const long = 'あいうえおかきくけこ'.repeat(6);
+        const row = (courseId, name, section, studentCount, creationTime = '2027-04-01T01:00:00.000Z') => ({ courseId, name, section, studentCount, creationTime });
+        await t.replaceCourses([
+            row('odd-1', '技術', '３年１組', 61),
+            row('odd-2', '技術', '2年1組', 50),
+            row('odd-3', '技術 1年2組', null, 1),
+            row('odd-4', '技術', '１年１組', 30),
+            row('odd-5', `技術${long}`, long, 0),
+            row('odd-6', '技術', '2年2組', 30, '2026-04-02T01:00:00.000Z'),
+            row('odd-7', '技術', '２年２組', 30, '2027-04-02T01:00:00.000Z'),
+        ]);
+        await t.openImport();
+        const headings = await t.page.locator('h3').allInnerTexts();
+        t.check('P4 順がばらばらでも、名前に学年があっても、学年の順に分かれる', headings.join('/') === '1年/2年/3年/そのほか', headings.join('/'));
+        const twins = await t.page.locator(TILE, { hasText: /[2２]組/ }).allInnerTexts();
+        t.check('P4 同じ名前と組の 2 つには、作った年月が出る', twins.join().includes('2026年4月') && twins.join().includes('2027年4月'), twins.join());
+        await t.click('classroom-google-select-all');
+        const fit = await t.fits('classroom-google-import-confirm');
+        t.check('長い名前でも、画面からはみ出さない', fit.ok, JSON.stringify(fit));
+        await t.shot('odd-courses.png');
+        await t.click('classroom-google-import-confirm');
+        await t.see('classroom-standard-assign-submit');
+        const groups = await t.saved();
+        const seats = groups.map((g) => `${g.googleClassroomCourseId}:${g.studentCount}`).sort().join(' ');
+        t.check('P4・P13 古いほうは取り込まず、席は 50 まで・取れないと 40', seats === 'odd-1:50 odd-2:50 odd-3:1 odd-4:30 odd-5:40 odd-7:30', seats);
+        const cut = groups.find((g) => g.googleClassroomCourseId === 'odd-5');
+        t.check('P4 50 文字を超える名前と組も取り込める', cut.name.length === 50 && cut.section.length === 50, `${cut.name.length}/${cut.section.length}`);
+        const three = groups.find((g) => g.googleClassroomCourseId === 'odd-1').groupId;
+        await t.choose(three, 'koshien');
+        const assignFit = await t.fits('classroom-standard-assign-submit');
+        t.check('長い名前でも、割り当ての画面からはみ出さない', assignFit.ok, JSON.stringify(assignFit));
+        await t.shot('odd-assign.png');
+        await t.click('classroom-standard-assign-submit');
+        await t.finished();
+        t.check('P13 50 人を超えるクラスの席の断り', (await t.text(`classroom-standard-assign-item-${three}`)).includes('50 人を超えているので、50 席にしました'));
+        const doneFit = await t.fits('classroom-standard-assign-finish');
+        t.check('長い名前でも、終わりの画面からはみ出さない', doneFit.ok, JSON.stringify(doneFit));
+        await t.shot('odd-done.png');
+        await t.click('classroom-standard-assign-finish');
+        await t.list();
+        await t.shot('odd-list.png');
+    },
+    // P3・P4: 「技術」も学年も無いとき。分けずに全部を出し、そのまま取り込める。
+    plain: async (t) => {
+        await t.replaceCourses(['ものづくり A', 'ものづくり B', '情報'].map((name, i) => ({ courseId: `plain-${i}`, name, section: null, studentCount: 20, creationTime: null })));
+        await t.openImport();
+        const note = await t.text('classroom-google-search-note');
+        t.check('P3 「技術」が無いと、全部を出して伝える', (await t.tiles()) === 3 && note.includes('「技術」に合うクラスが無いので、全部のクラスを出しています。'), note);
+        t.check('P4 学年が読めないと、分けずに並べる', (await t.page.locator('h3').count()) === 0);
+        await t.importAll();
+        await t.see('classroom-standard-assign-submit');
+        t.check('P3 そのまま取り込める', (await t.saved()).length === 3);
+    },
+    // P13: 名簿だけ読めないとき。止めずに 40 席で進む。
+    noroster: async (t) => {
+        await t.importFor('3年1');
+        const groups = await t.saved();
+        t.check('P13 名簿が読めないクラスの席は 40', groups.length === 1 && groups[0].studentCount === 40, JSON.stringify(groups.map((g) => g.studentCount)));
+    },
+    // P1・P4: 前の年度に取り込んだクラスだけがある先生の、次の 4 月。
+    'next-year': async (t) => {
+        await t.importFor('3年1');
+        await t.page.context().clock.setFixedTime(new Date('2027-04-05T09:00:00+09:00'));
+        await t.signIn();
+        const hero = await t.text('classroom-class-import-hero');
+        t.check('P1 前の年度のクラスだけなら、取り込みがいちばん目立つ', hero.includes('2027年度のクラスを'), hero);
+        await t.list();
+        t.check('P11 前の年度のクラスは、案内に数えない', (await t.page.locator(tid('classroom-class-unassigned')).count()) === 0);
+        const fit = await t.fits('classroom-class-import-gc');
+        t.check('前の年度のカードがあっても 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        await t.shot('next-year-list.png');
+        await t.openImport();
+        await t.page.fill(tid('classroom-google-search'), '3年');
+        const tile = t.page.locator(TILE, { hasText: '３年１組' });
+        t.check('P4 前の年度に取り込んだことが分かり、全部選ぶに入らない', (await tile.innerText()).includes('前の年度に取り込み済み') && (await t.page.locator('label', { has: t.page.locator(tid('classroom-google-select-all')) }).innerText()).includes('1 クラス'));
+        await tile.click();
+        await t.click('classroom-google-import-confirm');
+        await t.see('classroom-standard-assign-submit');
+        const years = (await t.saved()).map((g) => g.year).sort().join('/');
+        t.check('P4 自分で選べば、今年度のクラスとして取り込める', years === '2026/2027', years);
+    },
+    // どの画面も、English と「にほんご」で崩れない（先生の画面は「にほんご」でも漢字かな交じり）。
+    ...Object.fromEntries(
+        ['en', 'hira'].map((lang) => [
+            `lang-${lang}`,
+            async (t) => {
+                const titles = INDEX.units.map((u) => u.title);
+                const look = async (what, phase, button) => {
+                    const fit = await t.fits(button);
+                    t.check(`${what}が 1300×600 に収まり、はみ出さない`, fit.ok, JSON.stringify(fit));
+                    await t.shot(`lang-${lang}-${what}.png`);
+                    let shown = await t.text(phase);
+                    // クラスと標準課題の名前は、どの言語でも日本語のまま。それを除いた文を見る。
+                    for (const name of [...titles, '技術', '家庭科研究会', '学級活動', '生徒会', '年度', '年', '組', '・']) shown = shown.split(name).join('');
+                    if (lang === 'hira') return t.check(`${what}は漢字かな交じり`, /[一-龠]/.test(shown), shown);
+                    return t.check(`${what}に日本語が残っていない`, !/[ぁ-んァ-ヶ一-龠]/.test(shown), shown);
+                };
+                await t.page.waitForSelector(`${tid('classroom-class-import-gc')}:enabled`);
+                await look('1-一覧', 'classroom-phase-teacher-class-list', 'classroom-class-import-gc');
+                await t.openImport();
+                await t.page.fill(tid('classroom-google-search'), '3年');
+                await t.click('classroom-google-select-all');
+                await look('2-選ぶ', 'classroom-phase-teacher-google-courses', 'classroom-google-import-confirm');
+                await t.cutCreate(2, 'before');
+                await t.click('classroom-google-import-confirm');
+                await t.see('classroom-google-import-retry');
+                await look('3-取り込みが途中', 'classroom-phase-teacher-google-courses', 'classroom-google-import-retry');
+                await t.click('classroom-google-import-retry');
+                await t.see('classroom-standard-assign-submit');
+                const id = Object.fromEntries((await t.saved()).map((g) => [g.section, g.groupId]));
+                await t.choose(id['３年２組'], 'koshien');
+                await t.click(`classroom-standard-assign-add-${id['３年２組']}`);
+                await t.click('classroom-standard-assign-submit');
+                await look('4-割り当て', 'classroom-phase-teacher-standard-assign', 'classroom-standard-assign-submit');
+                await t.page.selectOption(tid(`classroom-standard-assign-select-${id['３年２組']}-2`), '');
+                const restore = await t.cutAssign('create', 1, 'before');
+                await t.click('classroom-standard-assign-submit');
+                await t.see('classroom-standard-assign-retry');
+                await restore();
+                await look('5-作成が途中', 'classroom-phase-teacher-standard-assign', 'classroom-standard-assign-retry');
+                await t.click('classroom-standard-assign-leave');
+                await t.list();
+                await t.see(`classroom-class-left-${id['３年２組']}`);
+                await look('6-続き', 'classroom-phase-teacher-class-list', 'classroom-class-create');
+                await t.click(`classroom-class-continue-${id['３年２組']}`);
+                await t.finished();
+                await look('7-終わり', 'classroom-phase-teacher-standard-assign', 'classroom-standard-assign-finish');
+                await t.click('classroom-standard-assign-finish');
+                // 許可は 1 時間使い回すので、場面を変えずに、読むところで通信を切る。
+                await t.page.route(/\/google-courses$/, (route) => route.abort());
+                await t.click('classroom-class-import-gc');
+                await t.see('classroom-google-reconnect');
+                await look('8-つなげない', 'classroom-phase-teacher-google-courses', 'classroom-google-reconnect');
+            },
+        ]),
+    ),
     empty: async (t) => {
         await t.openImport();
         const shown = await t.text('classroom-phase-teacher-google-courses');
@@ -451,11 +680,22 @@ const SCENES = {
     },
 };
 
+/** はじめの画面を、いつもの（クラスが 11 個ある先生・日本語・2027-04-05）から変える場面。 */
+const OPTIONS = {
+    many: { scenario: 'many' },
+    denied: { scenario: 'denied' },
+    empty: { scenario: 'empty' },
+    noroster: { scenario: 'noroster' },
+    'next-year': { now: '2026-04-06' },
+    'lang-en': { locale: 'en' },
+    'lang-hira': { locale: 'ja-Hira' },
+};
+
 /** 1 つの場面。どこで落ちても、作ったものを片づける。 */
 const run = async ([name, scene]) => {
     let teacher = null;
     try {
-        teacher = await openTeacher(name, ['many', 'denied', 'empty'].includes(name) ? name : 'ok');
+        teacher = await openTeacher(name, OPTIONS[name]);
         await scene(teacher);
     } catch (error) {
         failed++;
@@ -469,7 +709,7 @@ const run = async ([name, scene]) => {
     }
 };
 // エディタを同時に開くのは 3 つまで（コンテナのメモリのため）。
-const queue = Object.entries(SCENES).filter(([name]) => !process.env.ONLY || name.includes(process.env.ONLY));
+const queue = Object.entries(SCENES).filter(([name]) => !process.env.ONLY || process.env.ONLY.split(',').some((word) => name.includes(word)));
 await Promise.all(
     Array.from({ length: 3 }, async () => {
         while (queue.length > 0) await run(queue.shift());

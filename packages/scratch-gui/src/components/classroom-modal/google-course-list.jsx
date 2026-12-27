@@ -46,7 +46,7 @@ const CourseTile = ({ item, selected, onToggle }) => {
             />
         ) : (
             <FormattedMessage
-                defaultMessage="40 seats (the number of students cannot be read)"
+                defaultMessage="40 seats (students unknown)"
                 description="On the tile of a Google Classroom class to import whose students cannot be counted"
                 id="gui.classroom.googleImport.defaultSeats"
             />
