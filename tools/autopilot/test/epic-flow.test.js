@@ -136,6 +136,109 @@ test('決定待ち: 正規化・重複の置きかえ・まとめコメントの
     assert.equal(ef.nextEpicDecisionsBody(null, []), null);
 });
 
+/**
+ * 決まった種から、ふつうの日本語くらい縮みにくい文を作る（#5335）。2 文字の語 60 個から選ぶと、評価を上限まで付けた 300 件の
+ * データが約 248 KB になり、docs の日本語の文で作ったとき（245〜254 KB）と同じくらいになる。乱数は 32 ビットの整数で回す
+ * （`seed * 大きい数` は数の精度を超え、すぐ一周して同じ文がくり返され、実際よりずっと縮む）。
+ */
+function textMaker() {
+    let seed = 5335;
+    const rand = (n) => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+    };
+    const words = Array.from({ length: 60 }, () => String.fromCharCode(0x4e00 + rand(3000), 0x4e00 + rand(3000)));
+    return (chars) => Array.from({ length: chars / 2 }, () => words[rand(words.length)]).join('');
+}
+
+/** 決定待ちを n 件作る。evaluationChars があれば、3 つの評価の欄をその字数で埋める */
+function manyDecisions(n, kindOf, evaluationChars = 0) {
+    const text = textMaker();
+    return Array.from({ length: n }, (_, i) => ef.normalizeDecision({
+        kind: kindOf(i), ref: `Q${i}`, title: `題${i} ${text(40)}`, recommendation: text(80), alternatives: [text(40)], adopted: text(40),
+        ...(evaluationChars ? { evaluation: { teacher: text(evaluationChars), student: text(evaluationChars), basis: text(evaluationChars) } } : {}),
+    }, { issue: 1000 + (i % 40), pr: 2000 + (i % 40) }));
+}
+
+test('決定待ち: 300 件あって評価が上限まで付いていても、上限に収まり、全部を同じ並びで読み戻せる (#5335)', () => {
+    const list = manyDecisions(300, () => 'question', 300);
+    const body = ef.renderEpicDecisionsComment(list);
+    assert.ok(Buffer.byteLength(body) <= ef.MAX_EPIC_DECISIONS_BYTES, `${Buffer.byteLength(body)} バイト`);
+    assert.ok(ef.MAX_EPIC_DECISIONS_BYTES < 262144);
+    assert.deepEqual(ef.parseEpicDecisionsData(body), list);
+    assert.equal(require('../src/epic-summary').countEpicDecisions(body), 300);
+    // 収まらない長さのものに足しても、前の分が残る
+    const next = ef.nextEpicDecisionsBody({ id: 1, body }, [ef.normalizeDecision({ kind: 'ai-decision', title: '新しい' }, { issue: 9 })]);
+    assert.deepEqual(ef.parseEpicDecisionsData(next).map((d) => d.title), [...list.map((d) => d.title), '新しい']);
+});
+
+test('決定待ち: テストの文は、ふつうの日本語くらい縮みにくい (#5335)', () => {
+    const t = textMaker()(100000);
+    const perChar = require('node:zlib').brotliCompressSync(Buffer.from(t)).length / t.length;
+    assert.ok(perChar > 0.5 && perChar < 0.7, `1 文字 ${perChar} バイト`);
+});
+
+test('決定待ち: 止めているものが多くて並べきれないときも、データが入るなら書ける (#5335)', () => {
+    for (const kinds of [['must-exhausted'], ['ai-decision', 'question', 'two-way', 'diverge']]) {
+        const list = manyDecisions(280, (i) => kinds[i % kinds.length], 300);
+        const body = ef.renderEpicDecisionsComment(list);
+        assert.ok(Buffer.byteLength(body) <= ef.MAX_EPIC_DECISIONS_BYTES, `${Buffer.byteLength(body)} バイト`);
+        assert.match(body, /省いて/);
+        assert.deepEqual(ef.parseEpicDecisionsData(body), list);
+    }
+});
+
+test('決定待ち: 上限に近づいたら、人間が選ぶもの・止めているものを残して、読める文を短くする (#5335)', () => {
+    const kinds = ['ai-decision', 'ai-decision', 'question', 'must-exhausted'];
+    const list = manyDecisions(400, (i) => kinds[i % 4]);
+    const small = ef.renderEpicDecisionsComment(list.slice(0, 8));
+    assert.match(small, /autopilot-epic-decisions-data:[A-Za-z0-9+/=]+ -->$/, '短いうちは今までの形のまま');
+    assert.doesNotMatch(small, /省いて/);
+    const body = ef.renderEpicDecisionsComment(list);
+    assert.ok(Buffer.byteLength(body) <= ef.MAX_EPIC_DECISIONS_BYTES);
+    assert.match(body, /省いて/);
+    const ai = list.find((d) => d.kind === 'ai-decision');
+    assert.ok(body.includes(ai.title) && !body.includes(ai.recommendation));
+    for (const d of list.filter((x) => x.kind !== 'ai-decision')) assert.ok(body.includes(d.recommendation), d.title);
+    assert.deepEqual(ef.parseEpicDecisionsData(body), list);
+});
+
+test('決定待ち: どう短くしても入らない・前の分を読めないときは、黙って捨てずに投げる (#5335)', () => {
+    const noise = require('node:crypto').createHash('shake256', { outputLength: 300000 }).update('5335').digest('base64');
+    const huge = ef.normalizeDecision({ kind: 'question', title: 'x', recommendation: noise });
+    assert.throws(() => ef.renderEpicDecisionsComment([huge]), /長さの上限/);
+    // 別に残すコメントも上限に収める（題だけは残る）
+    const unsaved = ef.renderUnsavedDecisionsComment([huge]);
+    assert.ok(Buffer.byteLength(unsaved) <= ef.MAX_EPIC_DECISIONS_BYTES);
+    assert.match(unsaved, /題だけを残します[\s\S]*\*\* x$/);
+    const d = ef.normalizeDecision({ kind: 'question', title: 'y' });
+    const broken = ef.renderEpicDecisionsComment([d]).replace(/data:.*? -->/, 'data:zz:AAAA -->');
+    assert.throws(() => ef.nextEpicDecisionsBody({ id: 1, body: broken }, [d]), /読めない/);
+});
+
+test('applyEpicRunSideEffects: まとめコメントに書けなかったら、中身を EPIC の別のコメントに残す (#5335)', async () => {
+    const posts = [];
+    const logs = [];
+    const deps = {
+        token: 'b', readToken: 'r', getParentIssueNumber: async () => 100, listIssueComments: async () => [],
+        upsertMarkedComment: async () => { throw new Error('HTTP 422: body is too long'); },
+        postIssueComment: async (repo, n, body) => posts.push({ n, body }),
+    };
+    const result = { issue: 7, phase: 'review', signal: 'done', summary: 's', hitl: false, mustCount: 2, round: 4,
+        decisions: [{ kind: 'question', ref: 'Q1', title: 'カードの順', recommendation: '新しい順' }] };
+    await em.applyEpicRunSideEffects({ issue: 7 }, result, ef.resolveRunOutcome(result, { epicFlow: true }), { pr: 8 }, cfg, (m) => logs.push(m), deps);
+    // 直しの上限の説明（#7）も、今までどおり書く
+    assert.deepEqual(posts.map((p) => p.n), [100, 7]);
+    assert.ok(posts[0].body.startsWith(ef.UNSAVED_DECISIONS_MARKER));
+    assert.match(posts[0].body, /カードの順[\s\S]*AI の案: 新しい順/);
+    // まとめコメントと取りちがえない（重複として消されない・まとめコメントとして読まれない）
+    assert.ok(!posts[0].body.includes(ef.EPIC_DECISIONS_MARKER));
+    assert.equal(ef.findEpicDecisionsComment([{ id: 1, body: posts[0].body }]), null);
+    assert.match(logs.join('\n'), /too long/);
+});
+
 test('決定待ち: 止めているものを先に出す', () => {
     const a = ef.normalizeDecision({ kind: 'ai-decision', title: 'a' }, { issue: 1 });
     const b = ef.daemonDecision({ kind: 'must-exhausted', mustCount: 2, round: 4 }, { issue: 1, pr: 5 });

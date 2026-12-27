@@ -276,7 +276,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - `state:"conflict"` のときは、daemon が develop を topic に取り込む PR を作る（`applyEpicTopicSync`）。
      自分で merge・push しない。
 3. **観点を集める**（読むだけ）:
-   - EPIC の本文と、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`）の決めたこと
+   - EPIC の本文と、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`）の決めたこと。まとめに書けなかった分の
+     コメント（`<!-- autopilot-decisions-unsaved -->`・Bot が書いたもの）があれば、下書きに入らないので、その中身を観点に入れる
    - 済んだ sub-issue の DoD（本文の `## DoD`）と、その PR のレビューのまとめ（`<!-- autopilot-review-findings`）で
      見送った指摘・人間の判断が要るもの
    - 関係する docs の方針（例: 日本語モードなら `docs/dncl/policy.md`）
