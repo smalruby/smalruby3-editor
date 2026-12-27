@@ -1519,6 +1519,8 @@ export default {
         '"{ SOURCE }" cannot be a value in a hash.\nA value in a hash can be a number, a string, a symbol, or an expression (e.g. @x or 1 + 2).\nA hash, an array, or nil cannot be put in a hash.',
     'gui.smalruby3.rubyToBlocksConverter.hashKeyNotSupported':
         '"{ SOURCE }" cannot be a key of a hash.\nA key of a hash must be a symbol (e.g. :a) or a string (e.g. "a").',
+    'gui.smalruby3.rubyToBlocksConverter.methodValueAsList':
+        '"{ SOURCE }" uses the value of a method as a list or a hash.\nIn blocks, the value of a method is a number or a string, so it cannot be a list or a hash.\nPut the list or the hash in a variable (e.g. @a) and use the variable.',
     'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock':
         'A string (text) has no block for "{ METHOD }".\nUse it on a list, or write it with other blocks.',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':

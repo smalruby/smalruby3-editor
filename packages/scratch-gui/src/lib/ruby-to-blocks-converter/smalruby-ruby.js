@@ -52,8 +52,17 @@ const SmalrubyRubyConverter = {
             return block;
         };
 
+        const throwBangMethodReceiverError = (method) => {
+            throw new RubyToBlocksConverterError(
+                converter._context.currentNode,
+                converter._translator(messages.bangMethodReceiver, { METHOD: method }),
+            );
+        };
+
         // --- Helper: create a bang method COMMAND block ---
         const createBangMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
+            // `foo("qa").reverse!`: the variable that keeps the value is not in the program (issue #5367)
+            if (converter._isMethodCallValue(receiver)) throwBangMethodReceiverError(method);
             // `@b.sort!` where `@b` is read as a list. A list has no other method that changes it here.
             const isListMethod = converter.version >= 2 && opcode === 'smalrubyRuby_arrayMethod';
             const varInfo =
@@ -94,12 +103,9 @@ const SmalrubyRubyConverter = {
         // They change a variable or a list by its name. The Ruby of a block with another block in its
         // receiver is written so (issue #5343).
         const rejectValueReceiverOfBang = (method, numArgs) => {
-            converter.registerOnSend(['string', 'block'], method, numArgs, () => {
-                throw new RubyToBlocksConverterError(
-                    converter._context.currentNode,
-                    converter._translator(messages.bangMethodReceiver, { METHOD: method }),
-                );
-            });
+            converter.registerOnSend(['string', 'block'], method, numArgs, () =>
+                throwBangMethodReceiverError(method),
+            );
         };
 
         // --- Register string methods ---
@@ -277,6 +283,7 @@ const SmalrubyRubyConverter = {
             converter.registerOnSend(['string', 'block', 'variable', 'hash'], method, 0, (params) => {
                 const { receiver } = params;
                 rejectHashLiteralReceiver(method, receiver);
+                converter._rejectMethodCallAsList(receiver);
 
                 // For keys/values, reference the correct hash sub-list
                 if (
@@ -483,6 +490,7 @@ const SmalrubyRubyConverter = {
         const createHashMethodWithBlock = (method, receiver, rubyBlock, rubyBlockArgs) => {
             if (typeof rubyBlock === 'undefined') return null;
             rejectHashLiteralReceiver(method, receiver);
+            converter._rejectMethodCallAsList(receiver);
             const prefixedName = prefixedNameForReceiver(receiver);
             if (!prefixedName) return null;
 

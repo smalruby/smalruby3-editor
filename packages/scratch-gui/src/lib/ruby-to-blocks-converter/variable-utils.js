@@ -42,6 +42,16 @@ const messages = defineMessages({
         description: 'Error message when defining a My Block with a name that already exists',
         id: 'gui.smalruby3.rubyToBlocksConverter.alreadyDefinedMyBlock',
     },
+    methodValueAsList: {
+        defaultMessage:
+            '"{ SOURCE }" uses the value of a method as a list or a hash.' +
+            '\nIn blocks, the value of a method is a number or a string, so it cannot be a list or a hash.' +
+            '\nPut the list or the hash in a variable (e.g. @a) and use the variable.',
+        description:
+            'Error message when the value of a method of the program is used as a list or a hash ' +
+            '(e.g. foo(1).push(2), foo(1)["a"])',
+        id: 'gui.smalruby3.rubyToBlocksConverter.methodValueAsList',
+    },
     variableAndListSameName: {
         defaultMessage:
             '"{NAME}" is used as a list on line {LIST_LINE} and as a variable on line {VARIABLE_LINE}.' +
@@ -864,6 +874,14 @@ const VariableUtils = {
     },
 
     /**
+     * The names of the methods that the code and the modules read from other sprites make with `def`.
+     * @returns {Set<string>} The names.
+     */
+    _programMethodNames() {
+        return new Set(this._analyses().flatMap(({ procedures }) => procedures.definitions.map(({ name }) => name)));
+    },
+
+    /**
      * What is known about one side of `+` as a String (`stringKindOf` of the analysis).
      * @param {*} operand - The converted side (a value or a block).
      * @param {object} node - The prism node of the side.
@@ -873,7 +891,7 @@ const VariableUtils = {
         // A `+` that was made into a join
         if (this._isString(operand) || (this._isBlock(operand) && operand.opcode === 'operator_join'))
             return 'string';
-        return stringKindOf(node, (readNode) => this._useOfReadNode(readNode));
+        return stringKindOf(node, (readNode) => this._useOfReadNode(readNode), this._programMethodNames());
     },
 
     /**
@@ -907,10 +925,48 @@ const VariableUtils = {
      * @returns {boolean} true if it is.
      */
     _isMethodValue(value) {
+        if (this._isMethodCallValue(value)) return true;
         if (!this._isBlock(value) || !this.isVariableBlock(value)) return false;
-        if (this._returnCallMarkerOf(value) !== null) return true;
         const variable = this.lookupVariableFromVariableBlock(value);
         return Boolean(variable && variable.hasMethodValue);
+    },
+
+    /**
+     * Whether a value is the call of a method of the program (`foo("qa")`, issue #5367).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isMethodCallValue(value) {
+        return this._isBlock(value) && this.isVariableBlock(value) && this._returnCallMarkerOf(value) !== null;
+    },
+
+    /**
+     * Whether a value is the call of a method that returns the array of another method
+     * (`return n.split(" ")`). The value is the items joined into a text, so its letters and its length are not
+     * those of the array.
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isMethodCallValueOfArray(value) {
+        if (!this._isMethodCallValue(value)) return false;
+        const name = this._returnCallNameOf(value);
+        return this._analyses().some(({ procedures }) =>
+            procedures.definitions.some((d) => d.name === name && d.returnsArray),
+        );
+    },
+
+    /**
+     * Reject the call of a method used as a list or a hash (`foo("qa").push("b")`, `foo("qa")["a"]`): the list
+     * would be named after the variable that keeps the value, which is not in the program (issue #5367).
+     * @param {*} value - The converted value.
+     */
+    _rejectMethodCallAsList(value) {
+        if (!this._isMethodCallValue(value)) return;
+        const node = this._context.currentNode;
+        throw new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.methodValueAsList, { SOURCE: this._firstLineSource(node) }),
+        );
     },
 
     /**
@@ -924,7 +980,7 @@ const VariableUtils = {
      */
     _rememberSavedValue(variable, valueNode, value) {
         if (variable.scope === 'local' || !RETURN_VALUE_TEMP_PATTERN.test(variable.name)) return;
-        const kind = stringKindOf(valueNode, (readNode) => this._useOfReadNode(readNode));
+        const kind = stringKindOf(valueNode, (readNode) => this._useOfReadNode(readNode), this._programMethodNames());
         variable.savedValueUse = null;
         const use = this._variableUsesOf(variable);
         const isString = kind === 'string' || kind === 'input';

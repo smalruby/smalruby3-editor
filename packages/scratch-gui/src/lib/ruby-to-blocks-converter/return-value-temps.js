@@ -220,6 +220,15 @@ const ReturnValueTemps = {
     },
 
     /**
+     * The name of the method that a block marked by `_returnCallMarkerOf` calls.
+     * @param {object} block - The block.
+     * @returns {string} The name (`foo` of `@ruby:return:foo:1`).
+     */
+    _returnCallNameOf(block) {
+        return this._returnCallMarkerOf(block).match(RETURN_CALL_PARTS_PATTERN)[1];
+    },
+
+    /**
      * Whether the generator writes a line for a block put before a statement. The call of a method of the
      * program is written where its value is read, the calls of the subject of a `case` in the line of the
      * `case`, and the copy of an array into a parameter is not written.

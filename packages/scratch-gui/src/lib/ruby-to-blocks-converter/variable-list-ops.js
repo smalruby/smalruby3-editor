@@ -237,6 +237,7 @@ export const registerListOperations = function (
 
         // Hash write: $a[:key] = value or $a["key"] = value
         if (converter._isSymbol(args[0]) || converter._isString(args[0])) {
+            converter._rejectMethodCallAsList(receiver);
             if (converter.version < 2) {
                 throw new RubyToBlocksConverterError(
                     converter._context.currentNode,
@@ -272,6 +273,7 @@ export const registerListOperations = function (
 
         // Hash access: $a[:key] or $a["key"]
         if (converter._isSymbol(args[0]) || converter._isString(args[0])) {
+            converter._rejectMethodCallAsList(receiver);
             if (converter.version < 2) {
                 throw new RubyToBlocksConverterError(
                     converter._context.currentNode,
@@ -377,8 +379,9 @@ export const registerListOperations = function (
 
     // Hash#key?: whether the keys list has the key (issue #1652). Symbol keys are stored as ":a".
     converter.registerOnSend('variable', 'key?', 1, (params) => {
-        if (converter.version < 2) return null;
         const { receiver, args } = params;
+        converter._rejectMethodCallAsList(receiver);
+        if (converter.version < 2) return null;
         const key = args[0];
         let item;
         let marker;
@@ -427,6 +430,8 @@ export const registerListOperations = function (
         const { receiver, args } = params;
         if (!converter._isStringOrBlock(args[0]) && !converter._isNumberOrBlock(args[0])) return null;
         if (isKnownStringReceiver(converter, receiver)) return null;
+
+        converter._rejectMethodCallAsList(receiver);
 
         let recv = receiver;
         if (converter.version >= 2) {
