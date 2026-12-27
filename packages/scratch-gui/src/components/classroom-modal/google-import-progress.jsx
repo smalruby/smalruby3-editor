@@ -9,7 +9,7 @@ import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 
-const GoogleImportProgress = ({ googleImport, onLeave, onRetry }) => {
+const GoogleImportProgress = ({ googleImport, onGoOn, onLeave, onRetry }) => {
     const { status, items, message } = googleImport;
     const doneCount = items.filter((i) => i.group).length;
     if (status === 'running') {
@@ -57,7 +57,10 @@ const GoogleImportProgress = ({ googleImport, onLeave, onRetry }) => {
                 </ul>
             </div>
             <div className={styles.googleImportFooter}>
-                <ClassroomButton dataTestId="classroom-google-import-leave" onClick={onLeave}>
+                <ClassroomButton
+                    dataTestId="classroom-google-import-leave"
+                    onClick={doneCount > 0 ? onGoOn : onLeave}
+                >
                     {doneCount > 0 ? (
                         <FormattedMessage
                             defaultMessage="Go on with the imported ones"
@@ -91,6 +94,8 @@ GoogleImportProgress.propTypes = {
         message: PropTypes.string,
         status: PropTypes.oneOf(['running', 'stopped']),
     }).isRequired,
+    /** Go on to the next screen with the classes imported so far. */
+    onGoOn: PropTypes.func.isRequired,
     onLeave: PropTypes.func.isRequired,
     onRetry: PropTypes.func.isRequired,
 };

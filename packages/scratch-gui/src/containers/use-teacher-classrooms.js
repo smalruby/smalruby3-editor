@@ -215,27 +215,35 @@ const useTeacherClassrooms = ({
 
     // --- Load classrooms (assignments) ---
 
-    const applyClassroomList = useCallback((data) => {
+    // Counts the changes made while standard assignments are made together, which starts by reading the whole
+    // list. An answer that was asked for before such a change is older than the list on the screen: it would
+    // take the new assignments away again (#5415; the class list does the same, #5414).
+    const assignedChangesRef = useRef(0);
+    const setAssignedClassrooms = useCallback((next) => {
+        assignedChangesRef.current += 1;
+        setClassrooms(next);
+    }, []);
+
+    const readClassroomList = useCallback(async (token) => {
+        const changes = assignedChangesRef.current;
+        const data = await classroomAPI.listClassrooms(token, { includeArchived: true });
         const { active, archived } = splitClassroomsByStatus(data.classrooms);
-        setClassrooms(active);
+        if (changes === assignedChangesRef.current) setClassrooms(active);
         setArchivedClassrooms(archived);
+        setClassroomsListedFor(token);
     }, []);
 
     const loadClassrooms = useCallback(async () => {
         if (!idToken) return;
         setIsLoading(true);
         try {
-            const data = await classroomAPI.listClassrooms(idToken, { includeArchived: true });
-            applyClassroomList(data);
-            setClassroomsListedFor(idToken);
+            await readClassroomList(idToken);
         } catch (err) {
             if (err.status === 401) {
                 const newToken = await handleTeacher401();
                 if (newToken) {
                     try {
-                        const retryData = await classroomAPI.listClassrooms(newToken, { includeArchived: true });
-                        applyClassroomList(retryData);
-                        setClassroomsListedFor(newToken);
+                        await readClassroomList(newToken);
                     } catch {
                         // Retry also failed
                     }
@@ -247,7 +255,7 @@ const useTeacherClassrooms = ({
             setIsLoading(false);
             setClassroomsLoadedFor(idToken);
         }
-    }, [idToken, applyClassroomList, showError, handleTeacher401, intl, setIsLoading]);
+    }, [idToken, readClassroomList, showError, handleTeacher401, intl, setIsLoading]);
 
     // The class list needs assignment counts, so load on both entry phases
     // (the landing view and inside a class).
@@ -738,6 +746,7 @@ const useTeacherClassrooms = ({
         classroomsLoaded: !!idToken && classroomsLoadedFor === idToken,
         classroomsListed: !!idToken && classroomsListedFor === idToken,
         setClassrooms,
+        setAssignedClassrooms,
         archivedClassrooms,
         handleRestoreClassroom,
         selectedClassroom,

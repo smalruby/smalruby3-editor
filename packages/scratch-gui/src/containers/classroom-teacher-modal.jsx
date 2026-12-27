@@ -132,6 +132,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         teacher.setSelectedClassroom(null);
         teacher.setMembers([]);
         teacher.clearGoogleImport();
+        teacher.clearStandardAssign();
         dispatch(clearTeacherSelection());
     };
 
@@ -514,9 +515,17 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onPostAssignment: teacher.handlePostAssignment,
         onShowGoogleCourses: teacher.handleShowGoogleCourses,
         onLoadGoogleCourses: teacher.handleLoadGoogleCourses,
+        onGoOnImport: teacher.handleGoOnImport,
         onImportCourses: teacher.handleImportCourses,
         onLeaveImport: teacher.handleLeaveImport,
         onRetryImport: teacher.handleRetryImport,
+        standardAssign: teacher.standardAssign,
+        standardIndex: teacher.standardIndex,
+        onAddStandardUnit: teacher.handleAddUnit,
+        onAssignStandard: teacher.handleAssign,
+        onChooseStandardUnit: teacher.handleChooseUnit,
+        onLeaveStandardAssign: teacher.handleLeaveStandardAssign,
+        onLoadStandardIndex: teacher.handleLoadStandardIndex,
         onUpdateAssignmentName: teacher.handleUpdateAssignmentName,
         kickRequestsBySeat: teacher.kickRequestsBySeat,
         lessonProgress: teacher.lessonProgress,

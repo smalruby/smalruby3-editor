@@ -83,6 +83,7 @@ reducer が React の hooks や UI の部品を読みこまないように、hoo
 | `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
 | `smalruby:sharedAuthorProfile` | localStorage | 先生 | 残る | `lib/shared-author-profile.js` |
 | `smalruby:classroom:standardSchool`（標準課題の学校の種類） | localStorage | 先生 | 残る | `lib/classroom-standard-school-storage.js` |
+| `smalruby:classroomStandardPlans`（割り当ての途中の標準課題） | localStorage | 先生 | 残る | `lib/classroom-standard-plan-storage.js` |
 | `smalruby:classroom:googleImportSearch`（Google Classroom から取り込む画面で探した言葉） | localStorage | 先生 | 残る | `lib/classroom-google-import-storage.js` |
 | `smalruby:classroom:sharedRecommendLater`（推薦の［あとで］） | localStorage | 先生 | 残る | `lib/shared-recommend-later-storage.js` |
 | `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |

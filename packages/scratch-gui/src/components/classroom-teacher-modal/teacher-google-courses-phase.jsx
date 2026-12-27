@@ -80,6 +80,7 @@ const TeacherGoogleCoursesPhase = ({
     groups,
     onBack,
     onCreateOwnClass,
+    onGoOnImport,
     onImportCourses,
     onLeaveImport,
     onLoadGoogleCourses,
@@ -191,6 +192,7 @@ const TeacherGoogleCoursesPhase = ({
                 {importing ? (
                     <GoogleImportProgress
                         googleImport={googleImport}
+                        onGoOn={onGoOnImport}
                         onLeave={onLeaveImport}
                         onRetry={onRetryImport}
                     />
@@ -235,6 +237,7 @@ TeacherGoogleCoursesPhase.propTypes = {
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     onBack: PropTypes.func.isRequired,
     onCreateOwnClass: PropTypes.func.isRequired,
+    onGoOnImport: PropTypes.func.isRequired,
     onImportCourses: PropTypes.func.isRequired,
     onLeaveImport: PropTypes.func.isRequired,
     onLoadGoogleCourses: PropTypes.func.isRequired,

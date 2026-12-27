@@ -53,7 +53,7 @@ sequenceDiagram
 
 ### 2. Google Classroom からクラスを取り込む
 
-Google Classroom を使っている場合、クラスを探して、まとめて取り込めます。ストーリーと受け入れ基準は [授業の準備](stories/lesson-prepare.md)、画面は [Google Classroom から取り込む](screens/teacher-google-courses.md)。
+Google Classroom を使っている場合、クラスを探して、まとめて取り込めます。ストーリーと受け入れ基準は [授業の準備](stories/lesson-prepare.md)、画面は [Google Classroom から取り込む](screens/teacher-google-courses.md)。取り込むと、続けて [クラスごとに標準課題を割り当てる](screens/teacher-standard-assign.md) 画面になります。
 
 ```mermaid
 sequenceDiagram
@@ -74,7 +74,7 @@ sequenceDiagram
     loop まだ無いクラスを 1 つずつ
         UI->>API: POST /classroom-groups
     end
-    UI-->>T: クラスの一覧
+    UI-->>T: 標準課題を割り当てる画面
 ```
 
 ### 3. 提出を確認する

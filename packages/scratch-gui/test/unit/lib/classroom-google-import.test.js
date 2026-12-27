@@ -11,6 +11,7 @@ import {
     hasClassOfYear,
     isPastYearCourse,
     matchCourses,
+    seatNoteOf,
 } from '../../../src/lib/classroom-google-import.js';
 
 const YEAR = 2027;
@@ -232,5 +233,18 @@ describe('hasClassOfYear (P1)', () => {
         ['a co-managed class of this year', [{ status: 'active', year: 2027, role: 'co-teacher' }], true],
     ])('%s', (_label, groups, expected) => {
         expect(hasClassOfYear(groups, YEAR)).toBe(expected);
+    });
+});
+
+describe('seatNoteOf', () => {
+    test.each([
+        [0, 40, 'unknown'],
+        [undefined, 40, 'unknown'],
+        [0, 35, null],
+        [40, 40, null],
+        [50, 50, null],
+        [61, 50, 'over'],
+    ])('%s students, %s seats: %s', (students, seats, note) => {
+        expect(seatNoteOf({ studentCount: students }, { studentCount: seats })).toBe(note);
     });
 });

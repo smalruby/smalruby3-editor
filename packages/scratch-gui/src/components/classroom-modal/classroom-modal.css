@@ -1277,6 +1277,34 @@ $teacher-screen-padding-top: $space-small;
     font-weight: $font-weight-bold;
 }
 
+/* 標準課題を割り当てる画面（EPIC #5413）。枠・行・ボタンの帯は、取り込む画面と同じ。 */
+.standard-assign-note {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+.standard-assign-choices {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 44rem;
+}
+
+.standard-assign-add {
+    padding-left: 0;
+}
+
+.standard-assign-missing {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-error;
+}
+
 /* 今年度のクラスがまだ無い先生のクラスの一覧の頭（取り込みがこの画面の主ボタン）。 */
 .class-list-lead {
     display: flex;

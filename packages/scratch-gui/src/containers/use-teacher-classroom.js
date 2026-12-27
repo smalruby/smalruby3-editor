@@ -9,6 +9,7 @@ import { useCallback, useEffect } from 'react';
 import useGoogleClassImport from './use-google-class-import.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
+import useStandardAssign from './use-standard-assign.js';
 import useTeacherAssignment from './use-teacher-assignment.js';
 import useTeacherAuth, { getCachedTeacherIdToken, setCachedTeacherIdToken } from './use-teacher-auth.js';
 import useTeacherClassrooms from './use-teacher-classrooms.js';
@@ -105,12 +106,30 @@ const useTeacherClassroom = ({
         markClassroomCreated: classrooms.markClassroomCreated,
     });
 
+    const standardAssign = useStandardAssign({
+        idToken: auth.idToken,
+        handleTeacher401: auth.handleTeacher401,
+        clearError,
+        intl,
+        markClassroomCreated: classrooms.markClassroomCreated,
+        setClassrooms: classrooms.setAssignedClassrooms,
+        setGroups: groups.setGroups,
+        setIsLoading,
+        setPhase,
+    });
+
+    const { handleOpenStandardAssign } = standardAssign;
+    const handleImported = useCallback(
+        (classes) => handleOpenStandardAssign(classes, { imported: true }),
+        [handleOpenStandardAssign],
+    );
     const googleClassImport = useGoogleClassImport({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
         clearError,
         intl,
         loadGroups: groups.loadGroups,
+        onImported: handleImported,
         phase,
         setGroups: groups.setGroups,
         setIsLoading,
@@ -460,9 +479,11 @@ const useTeacherClassroom = ({
         googleCoursesStatus: google.googleCoursesStatus,
         googleImport: googleClassImport.googleImport,
         clearGoogleImport,
+        handleGoOnImport: googleClassImport.handleGoOnImport,
         handleImportCourses: googleClassImport.handleImportCourses,
         handleLeaveImport: googleClassImport.handleLeaveImport,
         handleRetryImport: googleClassImport.handleRetryImport,
+        ...standardAssign,
         handleShowGoogleCourses,
         handleLoadGoogleCourses: google.handleLoadGoogleCourses,
         handleShowPostAssignment: google.handleShowPostAssignment,

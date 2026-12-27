@@ -544,11 +544,7 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             </div>
             {indexFailed || prepareFailed ? (
                 <p className={styles.standardError} data-testid="classroom-standard-error" role="alert">
-                    <FormattedMessage
-                        defaultMessage="Could not load the standard assignments. Check the network and try again."
-                        description="The standard assignments (index.json / assignment.json) could not be loaded"
-                        id="gui.classroom.standard.loadFailed"
-                    />
+                    <FormattedMessage {...standardMessages.loadFailed} />
                 </p>
             ) : null}
             {confirming ? (

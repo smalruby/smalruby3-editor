@@ -3,7 +3,7 @@
 Google Classroom のクラスを探し、スモウルビーのクラスとしてまとめて取り込む画面。ストーリーと受け入れ基準（P1〜）は [授業の準備](../stories/lesson-prepare.md)。
 
 - **前の画面**: [クラス一覧](teacher-class-list.md)の［Google Classroom からクラスを取り込む］・［Google Classroom からインポート］（`classroom-class-import-gc`）
-- **次の画面**: 取り込むと、クラス一覧へ戻る。課題は作らない
+- **次の画面**: 取り込むと、続けて[標準課題を割り当てる](teacher-standard-assign.md)画面になる。「キャンセル」はクラス一覧へ戻る
 - **部品**: `teacher-google-courses-phase.jsx`（`packages/scratch-gui/src/components/classroom-teacher-modal/`）・`google-course-picker.jsx`・`google-course-list.jsx`・`google-import-progress.jsx`（同 `classroom-modal/`）。どのクラスを出す・選べるかの判断は `lib/classroom-google-import.js`、取り込みの処理は `containers/use-google-class-import.js`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-prepare.mjs`
 
@@ -18,10 +18,11 @@ Google Classroom のクラスを探し、スモウルビーのクラスとして
 | 読み込み中 | 読めなかった・Google の窓を閉じた | つなげなかった |
 | クラスが無い・つなげなかった | 「もう一度つなぐ」 | 読み込み中 |
 | クラスを選ぶ | 「N クラスを取り込む」 | 取り込み中 |
-| 取り込み中 | 全部できた | クラス一覧 |
+| 取り込み中 | 全部できた | 標準課題を割り当てる |
 | 取り込み中 | 途中で失敗した | 途中で止まった |
 | 途中で止まった | 「まだの分を取り込む」 | 取り込み中 |
-| 途中で止まった | 「取り込めた分だけで進む」 | クラス一覧 |
+| 途中で止まった | 「取り込めた分だけで進む」 | 標準課題を割り当てる |
+| 途中で止まった（1 つも取り込めていない） | 「クラスの一覧へもどる」 | クラス一覧 |
 
 ## はじめて使うときの案内
 
@@ -72,7 +73,7 @@ Google Classroom のクラスを探し、スモウルビーのクラスとして
 | 見出し | 「取り込みが途中で止まりました」 | — | — |
 | 理由 | 「通信できませんでした。インターネットのつながりを確かめてください。」など | — | `classroom-error` |
 | クラスごとの結果 | 「✓ 取り込みました」／「まだです」 | — | `classroom-google-import-item-{courseId}` |
-| 進む | 左下「取り込めた分だけで進む」。1 つも取り込めていなければ「クラスの一覧へもどる」 | クラス一覧へ戻り、一覧を読み直す | `classroom-google-import-leave` |
+| 進む | 左下「取り込めた分だけで進む」。1 つも取り込めていなければ「クラスの一覧へもどる」 | クラスを読み直して、取り込めたクラス（返事だけ失われたものを含む）の標準課題を割り当てる画面へ進む。「クラスの一覧へもどる」はクラス一覧へ戻る | `classroom-google-import-leave` |
 | やり直す | 右下の主ボタン「まだの分を取り込む」 | まだの分だけを作る | `classroom-google-import-retry` |
 
 - **同じクラスを 2 つ作らない**: 取り込みを始めるたびに、先にサーバーのクラスを読む。取り込み元が同じ今年度のクラスがもうあれば、作らずに「取り込みました」とする。サーバーに届いて返事だけ失われたクラスも、これで見つかる。

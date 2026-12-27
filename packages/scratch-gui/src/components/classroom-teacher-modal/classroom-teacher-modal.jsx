@@ -40,6 +40,7 @@ import TeacherLogoutConfirm from './teacher-logout-confirm.jsx';
 import TeacherNotificationsList from './teacher-notifications-list.jsx';
 import TeacherNotifications from './teacher-notifications.jsx';
 import TeacherOpenWorkConfirm from './teacher-open-work-confirm.jsx';
+import TeacherStandardAssignPhase from './teacher-standard-assign-phase.jsx';
 import useEscapeToClose from './use-escape-to-close.js';
 
 const messagesBreadcrumbs = defineMessages({
@@ -127,9 +128,17 @@ const ClassroomTeacherModal = ({
         onPostAssignment,
         onShowGoogleCourses,
         onLoadGoogleCourses,
+        onGoOnImport,
         onImportCourses,
         onLeaveImport,
         onRetryImport,
+        standardAssign,
+        standardIndex,
+        onAddStandardUnit,
+        onAssignStandard,
+        onChooseStandardUnit,
+        onLeaveStandardAssign,
+        onLoadStandardIndex,
         onUpdateAssignmentName,
         kickRequestsBySeat,
         lessonProgress,
@@ -647,10 +656,26 @@ const ClassroomTeacherModal = ({
                     groups={groups || []}
                     onBack={onShowClassList}
                     onCreateOwnClass={handleCreateOwnClass}
+                    onGoOnImport={onGoOnImport}
                     onImportCourses={onImportCourses}
                     onLeaveImport={onLeaveImport}
                     onLoadGoogleCourses={onLoadGoogleCourses}
                     onRetryImport={onRetryImport}
+                />
+            );
+        }
+
+        if (phase === 'teacher-standard-assign') {
+            return (
+                <TeacherStandardAssignPhase
+                    classrooms={classrooms}
+                    standardAssign={standardAssign}
+                    standardIndex={standardIndex}
+                    onAddUnit={onAddStandardUnit}
+                    onAssign={onAssignStandard}
+                    onChooseUnit={onChooseStandardUnit}
+                    onLeave={onLeaveStandardAssign}
+                    onLoadIndex={onLoadStandardIndex}
                 />
             );
         }
