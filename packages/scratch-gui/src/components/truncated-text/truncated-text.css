@@ -1,0 +1,37 @@
+@import '../../css/smalruby-tokens.css';
+
+/* The whole text of a text cut with "…" (docs/design-system/components/truncated-text.md). The place comes from
+   truncated-text.jsx. The gap to the cut text is a padding of this box, so the mouse can move onto the text
+   without leaving it. */
+.tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: $z-index-truncated-text;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(20rem, calc(100vw - 1rem));
+    max-height: calc(100vh - 1rem);
+    padding: $space-small 0;
+    overflow-y: auto;
+}
+
+/* the modals are raised on a phone (mobile-gui.css) */
+:global(body.smalruby-mobile-mode) .tooltip {
+    z-index: $z-index-mobile-truncated-text;
+}
+
+.text {
+    display: block;
+    padding: $space-small $space-medium;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    box-shadow: $shadow-raised;
+    color: $color-text;
+    font-size: $font-size-medium;
+    font-weight: normal;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

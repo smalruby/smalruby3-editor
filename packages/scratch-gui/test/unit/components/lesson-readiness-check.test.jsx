@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonReadinessCheck from '../../../src/components/lesson-readiness-check/lesson-readiness-check.jsx';
@@ -63,6 +63,156 @@ describe('LessonReadinessCheck', () => {
         expect(done.container.ownerDocument.querySelectorAll('[data-testid="lesson-readiness-check"]')).toHaveLength(
             1,
         );
+    });
+});
+
+// 置き場所（#4879）。画面の部品の矩形を置いて、パネルの左右の真ん中・幅・上・高さを見る
+describe('LessonReadinessCheck place', () => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    const setViewport = (width, height) => {
+        window.innerWidth = width;
+        window.innerHeight = height;
+    };
+    const setRect = (el, rect) => {
+        el.getBoundingClientRect = () => rect || { left: 0, top: 0, right: 0, bottom: 0 };
+    };
+    const put = (html, selector) => {
+        const host = document.createElement('div');
+        host.className = 'place-fixture';
+        host.innerHTML = html;
+        document.body.appendChild(host);
+        return host.querySelector(selector);
+    };
+    const putCode = (rect) => {
+        const el = put('<div class="blocks_blocks_x"><svg class="blocklySvg"></svg></div>', '.blocklySvg');
+        setRect(el, rect);
+        return el;
+    };
+    const putEditor = (rect) => {
+        const el = put('<div data-testid="ruby-editor"></div>', '[data-testid="ruby-editor"]');
+        setRect(el, rect);
+        return el;
+    };
+    const putRail = () =>
+        setRect(put('<nav data-testid="mobile-side-rail"></nav>', 'nav'), {
+            left: 0,
+            top: 0,
+            right: 56,
+            bottom: 390,
+        });
+    const placeOfPanel = (utils) => {
+        const { left, top, width, maxHeight } = utils.getByTestId('lesson-readiness-check').style;
+        const [center, w] = [parseFloat(left), parseFloat(width)];
+        return {
+            left: center - w / 2,
+            right: center + w / 2,
+            top: parseFloat(top),
+            maxHeight: parseFloat(maxHeight),
+        };
+    };
+
+    afterEach(() => {
+        document.querySelectorAll('.place-fixture').forEach((el) => el.remove());
+        setViewport(size.width, size.height);
+        jest.useRealTimers();
+    });
+
+    test('stays at the middle of the code area when it fits', () => {
+        setViewport(1300, 600);
+        putCode({ left: 310, top: 140, right: 800, bottom: 580 });
+        expect(placeOfPanel(renderCheck())).toEqual({ left: 267, right: 843, top: 152, maxHeight: 416 });
+    });
+
+    test.each([
+        [844, 390],
+        [667, 375],
+    ])('stays inside a %i x %i phone, clear of the side rail', (width, height) => {
+        setViewport(width, height);
+        putRail();
+        putCode({ left: width * 0.56, top: 40, right: width, bottom: height });
+        const place = placeOfPanel(renderCheck());
+        expect(place.right).toBe(width - 16);
+        expect(place.left).toBe(width - 16 - 576);
+        expect(place.left).toBeGreaterThanOrEqual(56 + 16);
+    });
+
+    test('gets narrower when the screen is narrower than the panel', () => {
+        setViewport(600, 375);
+        putRail();
+        putCode({ left: 336, top: 40, right: 600, bottom: 375 });
+        expect(placeOfPanel(renderCheck())).toMatchObject({ left: 72, right: 584 });
+    });
+
+    test('starts at the top of the editor (below the toolbar) in the Ruby tab', () => {
+        setViewport(1300, 600);
+        putCode(null);
+        putEditor({ left: 0, top: 190, right: 800, bottom: 590 });
+        expect(placeOfPanel(renderCheck())).toEqual({ left: 112, right: 688, top: 202, maxHeight: 376 });
+    });
+
+    test('moves below the toolbar as soon as the tab changes, keeping the answer', () => {
+        setViewport(1300, 600);
+        const code = putCode({ left: 310, top: 140, right: 800, bottom: 580 });
+        const editor = putEditor(null);
+        const props = {
+            colorMode: 'default',
+            index: 1,
+            mediaPath: './static/blocks-media/',
+            choice: 0,
+            onChoose: jest.fn(),
+            onNext: jest.fn(),
+            questions,
+        };
+        const wrap = (activeTabIndex) => (
+            <IntlProvider locale="en" messages={en}>
+                <LessonReadinessCheck {...props} activeTabIndex={activeTabIndex} />
+            </IntlProvider>
+        );
+        const utils = render(wrap(0));
+        expect(placeOfPanel(utils).top).toBe(152);
+        setRect(code, null);
+        setRect(editor, { left: 0, top: 190, right: 800, bottom: 590 });
+        utils.rerender(wrap(3));
+        expect(placeOfPanel(utils).top).toBe(202);
+        expect(utils.getByTestId('lesson-quiz-result')).toBeInTheDocument();
+    });
+
+    test('follows a part that gets its size late (without a resize event)', () => {
+        jest.useFakeTimers();
+        setViewport(1300, 600);
+        const editor = putEditor({ left: 0, top: 190, right: 800, bottom: 590 });
+        const utils = renderCheck();
+        setRect(editor, { left: 0, top: 220, right: 800, bottom: 590 });
+        act(() => {
+            jest.advanceTimersByTime(300);
+        });
+        expect(placeOfPanel(utils)).toMatchObject({ top: 232, maxHeight: 346 });
+    });
+
+    test('is at the middle of the screen in a tab without the code area or the editor', () => {
+        setViewport(1300, 600);
+        expect(placeOfPanel(renderCheck())).toEqual({ left: 362, right: 938, top: 100, maxHeight: 488 });
+    });
+
+    test('starts below the tabs, which the task bar pushes down, in the costumes and the sounds tab', () => {
+        setViewport(768, 1024);
+        const tabs = '<ul><li class="gui_tab_x"></li><li class="gui_tab_x"></li></ul>';
+        setRect(put(tabs, 'li:nth-child(2)'), { left: 94, top: 93, right: 232, bottom: 133 });
+        expect(placeOfPanel(renderCheck())).toEqual({ left: 96, right: 672, top: 145, maxHeight: 867 });
+    });
+
+    test('does not take a button of the side rail for the tabs on a phone', () => {
+        setViewport(844, 390);
+        putRail();
+        const button = put('<button data-testid="mobile-side-rail-costume"></button>', 'button');
+        setRect(button, { left: 4, top: 200, right: 52, bottom: 240 });
+        expect(placeOfPanel(renderCheck())).toMatchObject({ top: 100, maxHeight: 278 });
+    });
+
+    test('stops measuring after the last question', () => {
+        jest.useFakeTimers();
+        renderCheck({ index: questions.length });
+        expect(jest.getTimerCount()).toBe(0);
     });
 });
 

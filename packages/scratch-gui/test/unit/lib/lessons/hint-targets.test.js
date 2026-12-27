@@ -1349,7 +1349,7 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(hintGroup(HINT_TARGETS.STAGE, document)).toEqual(before);
         });
 
-        test('keeps the places while the panel is on the editor (the small stage leaves no room under the sprites)', () => {
+        test('keeps the places while the panel is on the editor (no room in the right column)', () => {
             const places = [HINT_TARGETS.RUBY_EDITOR, HINT_TARGETS.STAGE];
             const before = places.map((target) => hintGroup(target, document));
             addEditor(rect(241, 165, 1041, 599), 289);
@@ -1402,6 +1402,60 @@ describe('hint groups: the place to press decides the place to look at and the p
         expect(hintGroup(HINT_TARGETS.STAGE, document)).toBeNull();
         expect(hintGroup(HINT_TARGETS.PALETTE, document)).toBeNull();
         expect(hintGroup(HINT_TARGETS.PALETTE, document, HINT_TARGETS.SPRITE_LIST)).toBeNull();
+    });
+
+    describe('the practice game of Smalruby Koshien is in the right column (#5209)', () => {
+        const game = rect(930, 116, 1292, 546);
+        const BLOCK_PLACES = [HINT_TARGETS.PALETTE, HINT_TARGETS.EXTENSION_BUTTON, HINT_TARGETS.CODE_AREA];
+        const showGame = (attrs = {}) => addEl('x', game, { 'data-testid': 'koshien-practice-game', ...attrs });
+
+        test('blocks are put together with the balloon at the bottom right of the code area, not on the game', () => {
+            const blocks = addEl('blocks_blocks_x', rect(0, 86, 922, 600));
+            blocks.appendChild(addEl('blocklySvg', rect(0, 117, 922, 568)));
+            showGame();
+            BLOCK_PLACES.forEach((target) => {
+                const group = hintGroup(target, document);
+                expect(group).toMatchObject({
+                    look: HINT_TARGETS.CODE_AREA,
+                    corner: HINT_CORNERS.CODE_AREA,
+                    area: HINT_TARGETS.CODE_AREA,
+                });
+                const balloon = { width: 352, height: 300 };
+                const { left } = computeHintCornerPlacement({
+                    corner: group.corner,
+                    balloon,
+                    viewport,
+                    codeArea: findHintTargetRect(group.area, document),
+                });
+                expect(left + balloon.width).toBe(917);
+            });
+        });
+
+        test('Ruby is written with the balloon at the bottom right of the editor, clear of the line numbers', () => {
+            showGame();
+            expect(hintGroup(HINT_TARGETS.RUBY_EDITOR, document)).toMatchObject({
+                look: HINT_TARGETS.RUBY_EDITOR,
+                corner: HINT_CORNERS.CODE_AREA,
+                area: HINT_TARGETS.RUBY_EDITOR,
+                keepLineNumbers: true,
+            });
+        });
+
+        test('the pages at the bottom left stay there', () => {
+            const places = [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.PRACTICE_GAME, HINT_TARGETS.SPRITE_LIST];
+            const before = places.map((target) => hintGroup(target, document));
+            showGame();
+            expect(places.map((target) => hintGroup(target, document))).toEqual(before);
+        });
+
+        test('nothing moves while the game is hidden, or on the phone layout', () => {
+            showGame({ style: 'visibility: hidden' });
+            BLOCK_PLACES.forEach((target) => expect(hintGroup(target, document).corner).toBe(HINT_CORNERS.RIGHT));
+            document.body.innerHTML = '';
+            showGame();
+            addEl('x', rect(0, 0, 56, 390), { 'data-testid': 'mobile-side-rail' });
+            BLOCK_PLACES.forEach((target) => expect(hintGroup(target, document)).toBeNull());
+        });
     });
 
     test('the place to look at of the palette is the code area, without the palette and the practice panels', () => {

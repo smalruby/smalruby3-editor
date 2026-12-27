@@ -5,7 +5,15 @@
 // Ruby のコースの「読む」段（#3046）では、同じクイズで「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
 // クリックして答える。問いは部分の名前（文字列）の代わりに `{rubyLine, name}`（行の番号と、聞くブロックの名前の
 // message descriptor）。
-import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect, revealRubyLine } from './hint-targets';
+import {
+    HINT_TARGETS,
+    findHintTargetRect,
+    findRubyLineAtPoint,
+    findRubyLineRowRect,
+    isMobileLayout,
+    revealRubyLine,
+    unionRect,
+} from './hint-targets';
 import { resolveCodeSprite } from './insert-sprite-code';
 import { PART_NAMES } from './part-names';
 
@@ -133,11 +141,25 @@ const PANEL_MARGIN = 16;
 const PANEL_MIN_SIDE_WIDTH = 200;
 
 /**
+ * 「何行目でしょう？」の問いの札を下に置く、右の列の矩形。ふつうはスプライトの一覧。ステージを小サイズにすると一覧だけでは
+ * 札が入らず（`PANEL_MIN_SIDE_WIDTH`）、エディタの下に出てヒントの吹き出しに隠れたので、となりの背景の列まで合わせた幅に
+ * する（#5216）。スマホ（MobileGui。サイドレールがある）は合わせない（置き場所を変えない）。
+ * @param {Document} doc - 探す document。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。スプライトの一覧が無ければ null。
+ */
+export const partQuizSideRect = (doc) => {
+    const list = findHintTargetRect(HINT_TARGETS.SPRITE_LIST, doc);
+    if (!list || list.right - list.left >= PANEL_MIN_SIDE_WIDTH || isMobileLayout(doc)) return list;
+    const backdrop = findHintTargetRect(HINT_TARGETS.BACKDROP, doc);
+    return backdrop ? unionRect(list, backdrop) : list;
+};
+
+/**
  * 問いの札の置き場（画面の座標）。`side`（右の列の矩形）が十分に広ければ、その下の真ん中に、列の幅に収めて置く。
  * 何行目でしょう？の問いでは、エディタの下に置くと札が行を覆い、答えの行が見えなくなるため（#3352）。
  * 右の列が無い・狭いときは `fallback`（コードエリアかエディタ）の下の真ん中に置く。
  * @param {object} args - 引数。
- * @param {?{left: number, right: number, bottom: number}} args.side - 右の列（スプライトの一覧）の矩形。
+ * @param {?{left: number, right: number, bottom: number}} args.side - 右の列の矩形（`partQuizSideRect`）。
  * @param {?{left: number, right: number, bottom: number}} args.fallback - 右の列に置けないときの置き場の矩形。
  * @param {number} args.viewportHeight - 画面の高さ（`bottom` を求めるため）。
  * @returns {?{left: number, bottom: number, maxWidth?: number}} 札の真ん中の x・画面の下からの位置・最大の幅。
