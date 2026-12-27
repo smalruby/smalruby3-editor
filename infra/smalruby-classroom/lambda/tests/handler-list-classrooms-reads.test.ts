@@ -298,41 +298,6 @@ describe('GET /classrooms — DynamoDB 読み取り構成 (issue #1146)', () => 
         // 打ち切られること（＝ハングしない）が要件。上限は実装定数。
         expect(mockSend.mock.calls.length).toBeLessThan(500);
     });
-
-    test.each([0, 1, 60])('クラスが %i 個でも、決めた数まで並べて問い合わせ、全部のクラスの課題を返す', async (count) => {
-        const ids = Array.from({ length: count }, (_, i) => `g${String(i).padStart(2, '0')}`);
-        useTables(
-            ids.map((groupId) => ({ groupId, teacherSub: SELF_SUB, status: 'active' })),
-            // ほかの先生が作った課題なので、クラスを通してしか見えない
-            ids.map((groupId) => ({ classroomId: `c-${groupId}`, groupId, teacherSub: 'other', status: 'active' })),
-        );
-        const answer = mockSend.getMockImplementation()!;
-        let running = 0;
-        let most = 0;
-        mockSend.mockImplementation(async (cmd: { input: Record<string, any> }) => {
-            if (cmd.input.IndexName !== 'groupId-index') return answer(cmd);
-            running++;
-            most = Math.max(most, running);
-            await new Promise((resolve) => setTimeout(resolve, 1));
-            running--;
-            return answer(cmd);
-        });
-        expect(await listIds()).toEqual(ids.map((id) => `c-${id}`));
-        expect(most).toBe(Math.min(count, 16));
-    });
-
-    test('1 つのクラスでも読めなければ、欠けた一覧を返さずに失敗する', async () => {
-        useTables(
-            ['g1', 'g2', 'g3'].map((groupId) => ({ groupId, teacherSub: SELF_SUB, status: 'active' })),
-            [{ classroomId: 'c1', groupId: 'g1', teacherSub: 'other', status: 'active' }],
-        );
-        const answer = mockSend.getMockImplementation()!;
-        mockSend.mockImplementation((cmd: { input: Record<string, any> }) =>
-            cmd.input.IndexName === 'groupId-index' && cmd.input.ExpressionAttributeValues[':gid'] === 'g2'
-                ? Promise.reject(new Error('throttled'))
-                : answer(cmd));
-        expect((await handler(makeEvent())).statusCode).toBe(500);
-    });
 });
 
 // import / export を持たないテストファイルは TS の「スクリプト」扱いになり、

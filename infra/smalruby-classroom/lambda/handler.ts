@@ -1135,12 +1135,6 @@ async function listAssignmentsCoTaughtBy(email: string): Promise<Record<string, 
 }
 
 /**
- * How many classes are asked at the same time. One after another, a teacher with 1,000 classes
- * (archived ones count too) waited 20 seconds, close to the limit of the API.
- */
-const GROUP_QUERY_CONCURRENCY = 16;
-
-/**
  * Assignments filed under any of the given classes, whoever created them.
  * Queried through the `groupId-index` GSI, one Query per class, so the cost
  * scales with the assignments actually in those classes instead of with the
@@ -1150,25 +1144,17 @@ const GROUP_QUERY_CONCURRENCY = 16;
  * 100-operand `IN` cap, and the chunking it forced, are gone.
  */
 async function listAssignmentsInGroups(groupIds: string[]): Promise<Record<string, unknown>[]> {
-  const ids = [...new Set(groupIds)];
-  // Kept in the order of the classes, whichever Query answers first.
-  const found: Record<string, unknown>[][] = new Array(ids.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < ids.length) {
-      const index = next++;
-      found[index] = await queryAll({
-        TableName: CLASSROOMS_TABLE,
-        IndexName: 'groupId-index',
-        KeyConditionExpression: 'groupId = :gid',
-        ExpressionAttributeValues: { ':gid': ids[index] },
-      });
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(GROUP_QUERY_CONCURRENCY, ids.length) }, worker));
   const byId = new Map<string, Record<string, unknown>>();
-  for (const item of found.flat()) {
-    byId.set(item.classroomId as string, item);
+  for (const groupId of new Set(groupIds)) {
+    const items = await queryAll({
+      TableName: CLASSROOMS_TABLE,
+      IndexName: 'groupId-index',
+      KeyConditionExpression: 'groupId = :gid',
+      ExpressionAttributeValues: { ':gid': groupId },
+    });
+    for (const item of items) {
+      byId.set(item.classroomId as string, item);
+    }
   }
   return [...byId.values()];
 }
