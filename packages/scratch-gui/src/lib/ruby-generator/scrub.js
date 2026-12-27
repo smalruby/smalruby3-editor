@@ -33,7 +33,7 @@ export const isBeginLoopBody = (comment) => hasMarker(comment, '@ruby:begin_loop
  * @param {?object} block - The block.
  * @returns {?string} The comment text, or null.
  */
-const rawCommentText = (Generator, block) => {
+export const rawCommentText = (Generator, block) => {
     const comment = block && Generator.cache_ && Generator.cache_.comments[block.id];
     return comment ? comment.text : null;
 };
@@ -96,13 +96,15 @@ const chainSignature = (Generator, block) => {
 /**
  * Whether a block calls a method of the condition of a loop again, and is not written as the call is in the line
  * of the condition. The marked blocks that save a value in `@_ret<number>`, in the projects saved before the
- * converter stopped marking them, are written: the condition reads the variable (issue #5351).
+ * converter stopped marking them, are written: the condition reads the variable (issue #5351). So is the call of a
+ * method of the program that is kept in one (kept-call-values.js, issue #5353).
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.
  * @returns {boolean} True if it is not written.
  */
 export const isUnwrittenConditionCall = (Generator, block) => {
     if (!isLoopConditionCall(Generator.getCommentText(block))) return false;
+    if (Generator.keptReturnNameOf(block)) return false;
     // The value of `@x.reverse.upcase` is saved after a chain of method blocks
     let b = block;
     while (b && METHOD_OPCODE_PATTERN.test(b.opcode)) b = Generator.getBlock(b.next);
@@ -124,6 +126,16 @@ const previousBlock = (Generator, block) => {
     const parent = Generator.getBlock(block.parent);
     return parent && parent.next === block.id ? parent : null;
 };
+
+/**
+ * Whether a block can be one of the body of `begin ... end while cond` put before the loop: it has the marker, or it
+ * is a call of the condition that is a line of the body too (`@_ret3 = foo(0)`, issue #5353).
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @returns {boolean} True if it can be.
+ */
+const isInBodyCopy = (Generator, block) =>
+    isBeginLoopBody(rawCommentText(Generator, block)) || Generator.isKeptConditionCall(block);
 
 /**
  * The blocks of the body of `begin ... end while cond` put once before the loop (issue #1610),
@@ -154,7 +166,7 @@ export const beginLoopBodyOf = (Generator, loop) => {
     const copy = [];
     let b = previousBlock(Generator, loop);
     while (b && callsBefore.length + copy.length < calls.length + body.length) {
-        (isBeginLoopBody(rawCommentText(Generator, b)) ? copy : callsBefore).unshift(b);
+        (isInBodyCopy(Generator, b) ? copy : callsBefore).unshift(b);
         b = previousBlock(Generator, b);
     }
     // One block of the copy more (left by a change) makes it not the same.
@@ -293,7 +305,7 @@ export const caseInfoOf = (Generator, block) => {
  * @param {object} block - The block.
  * @returns {boolean} True if it is not written.
  */
-const isCaseSubjectCall = (Generator, block) => {
+export const isCaseSubjectCall = (Generator, block) => {
     const id = Generator.rubyMarkerValue(block, '@ruby:case_subject_call:');
     if (id === null) return false;
     // Changed to `reverse!` on the blocks screen: its line is written, as `case @x.reverse!` cannot be converted
@@ -441,11 +453,7 @@ export default function (Generator) {
             return this.blockToCode(this.getBlock(block.next));
         }
         // The body of `begin ... end while cond` before the loop is written once, in the loop (issue #1610).
-        if (
-            !this.isConnectedValue(block) &&
-            isBeginLoopBody(rawCommentText(this, block)) &&
-            isSkippedBeginLoopBody(this, block)
-        ) {
+        if (!this.isConnectedValue(block) && isInBodyCopy(this, block) && isSkippedBeginLoopBody(this, block)) {
             // A comment before `end while` is on the first block of the condition, which is among them (issue #5351)
             const { before, inline } = userCommentParts(this.getCommentText(block));
             const lines = [...before, inline].filter((line) => line.trim().length > 0);

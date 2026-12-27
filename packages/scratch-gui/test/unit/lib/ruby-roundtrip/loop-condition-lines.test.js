@@ -225,19 +225,22 @@ const CASES = [
               @x = @x + "a"
               @n += 1
               @_ret1 = @x.reverse
+              @_ret3 = foo(0)
               @_ret2 = @x.upcase
-            end while @_ret1.length + foo(0) + @_ret2.length < 8
+            end while @_ret1.length + @_ret3 + @_ret2.length < 8
             @done = 1
         `
             : `
             @x = "a"
             @n = 0
             @_ret1 = @x.reverse
+            @_ret3 = foo(0)
             @_ret2 = @x.upcase
-            while @_ret1.length + foo(0) + @_ret2.length < 8
+            while @_ret1.length + @_ret3 + @_ret2.length < 8
               @x = @x + "a"
               @n += 1
               @_ret1 = @x.reverse
+              @_ret3 = foo(0)
               @_ret2 = @x.upcase
             end
             @done = 1
@@ -247,13 +250,15 @@ const CASES = [
         values: { n: 3, done: '1' },
     })),
     ...[
-        ['the condition', '@x.reverse.length + @x.upcase.length', '@_ret3.length + @_ret4.length'],
+        ['the condition', '@x.reverse.length + @x.upcase.length', '@_ret3.length + @_ret4.length', '', '@_ret5'],
         [
             'the condition with a call',
             '@x.reverse.length + foo(0) + @x.upcase.length',
-            '@_ret3.length + foo(0) + @_ret4.length',
+            '@_ret3.length + @_ret5 + @_ret4.length',
+            '\n              @_ret5 = foo(0)',
+            '@_ret6',
         ],
-    ].map(([name, condition, ruby]) => ({
+    ].map(([name, condition, ruby, call, inBody]) => ({
         // The body is converted twice, before the loop and in it: both save the values in the same variables
         name: `begin ... end while with a call between two kept values in the body, and ${name}`,
         code: `
@@ -272,10 +277,11 @@ const CASES = [
             begin
               @x = @x + "a"
               @_ret1 = @x.reverse
+              ${inBody} = foo(0)
               @_ret2 = @x.upcase
-              @y = @_ret1.length + foo(0) + @_ret2.length
+              @y = @_ret1.length + ${inBody} + @_ret2.length
               @n += 1
-              @_ret3 = @x.reverse
+              @_ret3 = @x.reverse${call}
               @_ret4 = @x.upcase
             end while ${ruby} < 8
             @done = 1

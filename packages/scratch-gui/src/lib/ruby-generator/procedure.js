@@ -262,7 +262,7 @@ export default function (Generator) {
     };
 
     Generator.procedures_call = function (block) {
-        const comment = Generator.getRubyMarkerText(block);
+        const comment = Generator.callMarkerTextOf(block);
 
         // Check if this is a super call AND next block is a return assignment
         // (i.e., super is the last expression in a method with return value)
@@ -270,11 +270,7 @@ export default function (Generator) {
         if (superMatch && superMatch[2]) {
             // The value of super is used (e.g. `return super + 1`): the read of the return variable
             // takes the call from the cache, as for `return bar + 1` (issue #1568).
-            if (!Generator.returnCallCache_) {
-                Generator.returnCallCache_ = {};
-            }
-            Generator.returnCallCache_[superMatch[2]] = generateSuperCall(block, superMatch[1]);
-            return '';
+            return Generator.keepOrCacheCall(block, superMatch[2], generateSuperCall(block, superMatch[1]));
         }
         if (comment === '@ruby:super' || comment === '@ruby:super:forwarding') {
             const nextBlock = Generator.getBlock(block.next);
@@ -304,20 +300,14 @@ export default function (Generator) {
         if (comment && comment.startsWith('@ruby:return:')) {
             const methodName = comment.replace('@ruby:return:', '');
 
-            // Store the method call in cache for data_variable to retrieve
-            if (!Generator.returnCallCache_) {
-                Generator.returnCallCache_ = {};
-            }
-            Generator.returnCallCache_[methodName] = blockToMethod(block, true).trim();
-
-            // This call will be integrated by data_variable later, suppress output
+            const code = blockToMethod(block, true).trim();
+            // This call will be integrated by data_variable later, unless a line is between them (issue #5353)
+            const line = Generator.keepOrCacheCall(block, methodName, code);
             if (block.isExpression) {
                 delete block.isExpression;
-                return [Generator.returnCallCache_[methodName], Generator.ORDER_FUNCTION_CALL];
+                return [code, Generator.ORDER_FUNCTION_CALL];
             }
-
-            // Return value is used elsewhere, suppress standalone output
-            return '';
+            return line;
         }
 
         const nextBlock = Generator.getBlock(block.next);

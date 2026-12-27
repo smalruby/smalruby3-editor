@@ -17,6 +17,7 @@ import FaceSensingBlocks from './face_sensing.js';
 // === Smalruby: Start of AkaDako extension ===
 import G2SBlocks from './g2s.js';
 import GdxForBlocks from './gdx_for.js';
+import KeptCallValues from './kept-call-values.js';
 import KeptReturnValues from './kept-return-values.js';
 import KoshienBlocks from './koshien.js';
 import LooksBlocks from './looks.js';
@@ -193,6 +194,7 @@ RubyGenerator.init = function (options) {
     this.findUnsetLocals();
     this.nameBlockParams();
     this.keepReturnValues();
+    this.keepCallValues();
 };
 
 RubyGenerator.spriteName = function () {
@@ -215,6 +217,7 @@ VariableHelpers(RubyGenerator);
 CurrentMarkers(RubyGenerator);
 BlockParams(RubyGenerator);
 KeptReturnValues(RubyGenerator);
+KeptCallValues(RubyGenerator);
 ScrubHandler(RubyGenerator);
 SpriteNewGenerator(RubyGenerator);
 ClassWrapper(RubyGenerator);

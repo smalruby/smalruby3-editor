@@ -171,8 +171,8 @@ describe('Ruby Roundtrip: a method that returns a value in the subject of case (
     test('the value of a method in an argument in when is saved before the case, and that Ruby comes back the same', async () => {
         const code = `${FOO}\n\ncase @x\nwhen foo("x".upcase)\n  say("1")\nwhen foo("a".upcase.reverse)\n  say("2")\nend`;
         const saved =
-            `${FOO}\n\n@_ret1 = "x".upcase\n@_ret2 = "a".upcase.reverse\n` +
-            'case @x\nwhen foo(@_ret1)\n  say("1")\nwhen foo(@_ret2)\n  say("2")\nend';
+            `${FOO}\n\n@_ret1 = "x".upcase\n@_ret3 = foo(@_ret1)\n@_ret2 = "a".upcase.reverse\n` +
+            'case @x\nwhen @_ret3\n  say("1")\nwhen foo(@_ret2)\n  say("2")\nend';
         expect(await rubyToBlocksToRuby(converter, target, code)).toBe(saved);
 
         ({ target, runtime } = makeSpriteTarget());

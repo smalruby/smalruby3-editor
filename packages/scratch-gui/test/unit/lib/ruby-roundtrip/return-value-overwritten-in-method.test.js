@@ -149,9 +149,12 @@ describe('Ruby Roundtrip: a method called again before its value is read (#5278)
         expect(converter.errors[0].text).toContain('calls "f" in "f" after another method call');
     });
 
-    test('a call after an if in parentheses comes back as the call written there', async () => {
+    test('a call before an if in parentheses is written before the if (#5353)', async () => {
         const code = program(G, start('@a = 2', '@r = g(1) + (if @a > 1', '  @z = 2', 'end; g(3))'));
-        const written = program(G, start('@a = 2', 'if @a > 1', '  @z = 2', 'end', '@r = g(1) + g(3)'));
+        const written = program(
+            G,
+            start('@a = 2', '@_ret1 = g(1)', 'if @a > 1', '  @z = 2', 'end', '@r = @_ret1 + g(3)'),
+        );
         await expectRoundTrip(converter, target, code, written, { version: '2' });
     });
 

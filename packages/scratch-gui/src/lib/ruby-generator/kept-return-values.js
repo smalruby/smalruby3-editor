@@ -251,7 +251,12 @@ export default function (Generator) {
         return reads;
     };
 
-    // Whether a statement is before another one in the same line of Ruby (`@a = [1, "ab".reverse]`)
+    /**
+     * Whether a statement is before another one in the same line of Ruby (`@a = [1, "ab".reverse]`).
+     * @param {object} statement - The statement.
+     * @param {object} block - The other one.
+     * @returns {boolean} True if it is.
+     */
     const isInLineOf = (statement, block) => {
         for (let head = statement; head; ) {
             const markers = Generator.getRubyMarkers(head);
@@ -268,6 +273,8 @@ export default function (Generator) {
         }
         return false;
     };
+
+    Generator.isInLineOf = isInLineOf;
 
     const bodyOf = (loop) => {
         const statements = [];
@@ -388,7 +395,7 @@ export default function (Generator) {
      * Decide which return values of the current target are kept, before its code is made.
      */
     Generator.keepReturnValues = function () {
-        // By the id of the method block
+        // By the id of the method block. `keepCallValues` puts those of the calls here too
         this.keptReturnNames_ = new Map();
         const target = this.currentTarget;
         const blocks = target?.blocks?._blocks || {};
@@ -438,8 +445,8 @@ export default function (Generator) {
     };
 
     /**
-     * The variable that keeps the value of a method block.
-     * @param {object} methodBlock - The method block.
+     * The variable that keeps the value of a method block, or of a call of a method of the program (kept-call-values.js).
+     * @param {object} methodBlock - The method block, or the procedures_call block.
      * @returns {?string} Its name in Ruby, or null when the value is not kept.
      */
     Generator.keptReturnNameOf = function (methodBlock) {

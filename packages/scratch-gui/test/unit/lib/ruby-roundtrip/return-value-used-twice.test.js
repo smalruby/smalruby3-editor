@@ -199,12 +199,14 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 end
 
                 @_ret3 = "ab".reverse
+                @_ret5 = foo
                 @_ret4 = "cd".reverse
-                while @_ret3.length + foo < @_ret4.length
+                while @_ret3.length + @_ret5 < @_ret4.length
                   @_ret1 = "x".reverse
                   @_ret2 = "y".reverse
                   say(@_ret1 + @_ret2)
                   @_ret3 = "ab".reverse
+                  @_ret5 = foo
                   @_ret4 = "cd".reverse
                 end
             `,
@@ -465,9 +467,10 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
             '@r = foo("ab".reverse.length) + "abc".reverse.length + "abcde".reverse.length',
             dedent`
                 @_ret1 = "ab".reverse
+                @_ret4 = foo(@_ret1.length)
                 @_ret2 = "abc".reverse
                 @_ret3 = "abcde".reverse
-                @r = foo(@_ret1.length) + @_ret2.length + @_ret3.length
+                @r = @_ret4 + @_ret2.length + @_ret3.length
             `,
         ],
         [
@@ -491,8 +494,9 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
             '@r = foo("ab".reverse.length) + (@x = 1; 5)',
             dedent`
                 @_ret1 = "ab".reverse
+                @_ret2 = foo(@_ret1.length)
                 @x = 1
-                @r = foo(@_ret1.length) + 5
+                @r = @_ret2 + 5
             `,
         ],
         [
@@ -536,8 +540,8 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
         await expectRoundTrip(converter, target, withFoo(line));
     });
 
-    test('a method in the argument of a call in the subject of a case is not saved (#5239)', async () => {
-        // The subject is written in the line of the `case`, after the line that saves the value of the `when`.
+    test('a method in the argument of a call in the subject of a case is written with the call (#5239)', async () => {
+        // The call runs before the line that saves the value of the `when`, so it is a line too (#5353)
         await expectRoundTrip(
             converter,
             target,
@@ -548,8 +552,9 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 end
             `),
             withFoo(dedent`
+                @_ret2 = foo("ab".reverse.length)
                 @_ret1 = "abc".reverse
-                case foo("ab".reverse.length)
+                case @_ret2
                 when @_ret1.length
                   move(1)
                 end
