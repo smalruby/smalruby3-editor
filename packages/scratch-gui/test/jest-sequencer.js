@@ -33,6 +33,8 @@ const SLOW_TESTS = {
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     // Estimated locally (--runInBand): loads the koshien extension in a VM and draws every koshien diagram in 3 locales.
     'test/unit/lib/lessons/koshien-activity-diagram.test.js': 34,
+    // Estimated locally (--runInBand): loads the pen, micro:bit and koshien extensions in a VM and the Ruby converter.
+    'test/unit/lib/lessons/extension-menu-diagram.test.js': 21,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.

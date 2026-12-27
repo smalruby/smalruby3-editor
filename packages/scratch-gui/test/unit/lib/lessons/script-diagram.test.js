@@ -84,11 +84,11 @@ describe('scriptActivityDiagram', () => {
         const blocks = await toBlocks('move(10)\nturn_right(15)\n');
         const diagram = scriptActivityDiagram(blocks, idOf(blocks, 'motion_turnright'), {
             format,
-            blockName: (opcode) => ({ motion_movesteps: '%1 歩動かす', motion_turnright: '右に %1 度回す' })[opcode],
+            blockName: (opcode) => ({ motion_movesteps: '%1 歩動かす', motion_turnright: '%1 %2 度回す' })[opcode],
         });
         const [script] = diagram.model.lanes[0].targets[0].scripts;
         expect(script.start).toBeNull();
-        expect(script.body.map((node) => node.label)).toEqual(['10 歩動かす', '右に 15 度回す']);
+        expect(script.body.map((node) => node.label)).toEqual(['10 歩動かす', '↻ 15 度回す']);
     });
 
     test('the text of the block on the workspace is used for blocks the diagram does not know', async () => {

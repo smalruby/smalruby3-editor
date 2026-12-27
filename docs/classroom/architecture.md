@@ -220,7 +220,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/teacher/evaluation-quota` | 自分（先生）の今日の AI 評価の使用量 `{quota: {used, limit, resetsAt}}`。数を読むだけで増やさない（まだ使っていない日は `used: 0`） |
 | `GET` | `/classrooms/{id}/grading` | 課題の採点（下記「課題の採点（grading）」）。`{grading}`、無ければ `{grading: null}`。認可は `PUT /assignment` と同じ（所有者か共同管理者・ほかは 401）。アーカイブ済みの課題も読める（無い課題は 404） |
 | `PUT` | `/classrooms/{id}/grading` | 課題の採点の保存。本文の `rubric` / `grades` / `confirmedAt` のうち**送ったキーだけ**を置きかえる（どれも無い本文は 400）。レスポンスは `{grading}`（保存後）。認可は `PUT /assignment` と同じ。active な課題だけ（ほかは 404） |
-| `GET` | `/notifications` | お知らせ一覧（EPIC #1111）。自分宛て（teacherSub）の直近 50 件 + `unreadCount` を返す。書き込みは admin スタックのみ（単一ライター）。全員へのお知らせのうち、いま出しているものを別の項目 `broadcasts` に新しい順で返す（読めなかったときは `null`。`unreadCount` には数えない。形は下記「全員へのお知らせ」） |
+| `GET` | `/notifications` | お知らせ一覧（EPIC #1111）。自分宛て（自分の sub と、共同の先生として自分のメールに届いた分を合わせたもの）の直近 50 件 + `unreadCount` を返す。書き込みは admin スタックのみ（単一ライター）。全員へのお知らせのうち、いま出しているものを別の項目 `broadcasts` に新しい順で返す（読めなかったときは `null`。`unreadCount` には数えない。形は下記「全員へのお知らせ」） |
 | `POST` | `/notifications/mark-read` | お知らせ既読化。`{notificationIds?}` — 省略時は一覧窓（直近 50 件）の未読を全既読化（パネルの「すべて既読にする」） |
 | `POST` | `/notifications/broadcasts/mark` | 全員へのお知らせに、自分の「読んだ」「閉じた」の印を付ける。`{notificationIds, read?: true, dismissed?: true}`（id は 1〜50 件。`read` と `dismissed` は片方か両方で、`true` だけ。ほかは 400）。いま出しているお知らせの id だけに付け、ほかの id は飛ばす。レスポンスは `{updated}`（印を付けた件数） |
 
@@ -568,12 +568,12 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 ```mermaid
 erDiagram
     ClassroomNotifications {
-        string teacherSub PK "宛先の先生 (Google/Microsoft sub)"
+        string teacherSub PK "宛先の先生 (Google/Microsoft sub)。共同の先生は co-teacher#メール"
         string notificationId SK "createdAt ISO + '#' + UUID (時系列ソート)"
         string type "admin_message など (リンク種別の意味付け)"
         string title "最大100文字"
         string body "最大1000文字"
-        map link "任意: {kind: 'classroom', classroomId} — クリック時のジャンプ先"
+        map link "行き先（下の「行き先」の表）"
         string readAt "既読日時 (未読は属性なし)"
         string createdBy "送信した admin の email (内部用・API では返さない)"
         string createdAt "ISO8601"
@@ -581,12 +581,32 @@ erDiagram
     }
 ```
 
-**GSI なし** — 宛先 (PK) への Query だけで受信箱になる。
+**GSI なし** — 宛先 (PK) への Query だけで受信箱になる（自分の sub と、自分のメールの 2 つを読む）。
 
-- **単一ライター**: お知らせの本体を書くのは admin スタック（`POST /admin/notifications`、名前規約 import + write-only grant）のみ。classroom API は一覧と、既読・閉じた印だけを提供するので、エディタ側からお知らせを偽造できない
+- **単一ライター**: お知らせの本体を書くのは admin スタック（`POST /admin/notifications` など。名前規約で import し、書く権限と、全員へのお知らせを読む権限だけを持つ）のみ。classroom API は一覧と、既読・閉じた印だけを提供するので、エディタ側からお知らせを偽造できない
 - 宛先の `teacherSub` は admin SPA に出さず、admin API が classroomId から解決する
-- `link.kind` は whitelist（`classroom` / `shared-mine`）。エディタは未知の kind を無視する（前方互換）
+- 行き先（`link`）は、admin API が決めた種類だけを通す（`infra/smalruby-admin/lambda/notification-lib.ts` の `normalizeLink`）。エディタは未知の `kind` を無視する（前方互換）
+
+  | `kind` | ほかの項目 | 開くもの | 全員へのお知らせ |
+  |---|---|---|---|
+  | `classroom` | `classroomId`（必須） | その課題の詳細 | 使えない（管理する先生にしか開けない） |
+  | `shared-mine` | `sharedId`（任意） | みんなの課題の「自分の投稿」 | 使える |
+  | `guide` | `path`（必須。`/guide/<ページ>/` の形だけ） | スモウルビーの使い方のページ | 使える |
 - GUI は先生モーダルのヘッダーの 🔔 から一覧を開く。取得の間隔と既読にする操作は [`ui-ux.md`](ui-ux.md) を参照
+
+#### 共同の先生に届ける（EPIC #3859）
+
+運営の連絡（`admin_message`）と共有のすすめ（`share_suggestion`）は、その課題を管理する先生の全員に届く。範囲は `canManageViaGroup` と同じで、課題の持ち主・共同の先生と、課題が入っているクラスの持ち主・共同の先生。「あなたの課題が推薦されました」（`shared_recommended`）は投稿者本人だけ。
+
+| 宛先 | `teacherSub` (PK) |
+|---|---|
+| 課題・クラスの持ち主 | 先生の sub |
+| 課題・クラスの共同の先生 | `co-teacher#<正規化したメール>` |
+
+- **メールで置く理由**: 共同の先生はメールで登録され、sub はどこにも残っていない。まだ一度もログインしていない先生にも、あとでログインしたときに届く。
+- **読むのは本人だけ**: classroom API は、ID トークンのメール（課題を管理できるかの判定と同じもの）からキーを作る。
+- **1 回だけ届く**: 1 回の送信は、どの宛先にも同じ `notificationId` で書く。持ち主が自分のメールを共同の先生にも入れているなど、sub とメールの両方に届いたときは、一覧で 1 件にまとめる（`infra/smalruby-classroom/lambda/inbox-lib.ts`）。既読は両方の行に付ける。
+- **送ったあとに共同の先生から外しても**、届いたお知らせは残る（`ttl` で消える）。行き先の課題を開けるかは、開くときに確かめる。
 
 #### 全員へのお知らせ（EPIC #3859）
 
@@ -604,10 +624,10 @@ erDiagram
 | `category` | ✅ | `important`（大事なお知らせ）/ `news`（新しいこと）。知らない値は `news` として返す |
 | `title` / `body` | ✅ | 題と本文 |
 | `startsAt` / `endsAt` | ✅ | 出す期間。UTC の ISO8601（`2027-01-10T03:00:00.000Z`）。`startsAt` は含み、`endsAt` は含まない。無い・読めないときは出さない |
-| `link` | | 行き先。種類の確かめは書く側（admin）が行い、classroom API はそのまま返す |
-| `canceledAt` | | 取り消した日時。あれば出さない（行は消さない） |
+| `link` | | 行き先（上の「行き先」の表）。種類の確かめは書く側（admin）が行い、classroom API はそのまま返す |
+| `canceledAt` / `canceledBy` | | 取り消した日時と、取り消した admin の email。あれば出さない（行は消さない。`canceledBy` は API では返さない） |
 | `createdAt` / `createdBy` | ✅ | 作った日時と、送った admin の email（`createdBy` は API では返さない） |
-| `ttl` | ✅ | Unix timestamp（秒）。`endsAt` より後にする。先に行が消えると、期間の途中で出なくなる |
+| `ttl` | ✅ | Unix timestamp（秒）。`endsAt` の 180 日後。`endsAt` より先に行が消えると、期間の途中で出なくなる |
 
 `GET /notifications` の `broadcasts` の 1 件は `{notificationId, category, title, body, link, startsAt, endsAt, readAt, dismissedAt, createdAt}`。`link`・`readAt`・`dismissedAt` は無ければ `null`。
 
@@ -618,7 +638,9 @@ erDiagram
 | classroom `handleListNotifications` | 読む | 自分の分を読む | 読む（直近 50 件） |
 | classroom `handleMarkBroadcasts` | 読む（いま出しているかを確かめる） | 自分の分を書く | — |
 | classroom `handleMarkNotificationsRead` | — | — | `readAt` を書く |
-| admin `putNotification` | — | — | 書く |
+| admin `putNotification` | — | — | 書く（持ち主と共同の先生） |
+| admin `handleSendBroadcast` / `handleCancelBroadcast` | 書く | — | — |
+| admin `handleListBroadcasts` | 読む（終わった・取り消したものも） | — | — |
 | GUI `use-teacher-notifications.js` | — | — | API から読み、その日の分を localStorage に置く |
 
 - **受信箱に混ぜない理由**: 受信箱の Query は件数の上限つきで新しい順に読む。印や全員へのお知らせを同じパーティションに置くと、個別のお知らせが押し出される。

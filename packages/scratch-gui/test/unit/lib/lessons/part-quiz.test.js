@@ -10,6 +10,7 @@ import {
     partQuizAnswerSprite,
     partQuizPanelPlace,
     partQuizRevealRect,
+    partQuizSideRect,
     partQuizTarget,
     validatePartQuiz,
 } from '../../../../src/lib/lessons/part-quiz';
@@ -251,6 +252,55 @@ describe('part quiz', () => {
 
         test('is null without any place (the CSS puts it at the bottom of the screen)', () => {
             expect(partQuizPanelPlace({ side: null, fallback: null, viewportHeight: 600 })).toBeNull();
+        });
+    });
+
+    // ステージの小サイズでは、スプライトの一覧だけでは札が入らないので、背景の列まで合わせた幅を使う（#5216）
+    describe('partQuizSideRect (#5216)', () => {
+        const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
+        const addEl = (attrs, r) => {
+            const el = document.createElement('div');
+            Object.entries(attrs).forEach(([name, value]) => el.setAttribute(name, value));
+            el.getBoundingClientRect = () => ({ ...r, width: r.right - r.left, height: r.bottom - r.top });
+            document.body.appendChild(el);
+        };
+        const addSprites = (r) => addEl({ class: 'sprite-selector_sprite-selector_x' }, r);
+        const addBackdrop = (r) => addEl({ class: 'stage-selector_stage-selector_x' }, r);
+        beforeEach(() => {
+            document.body.innerHTML = '';
+        });
+
+        test('is the sprite list and the backdrop together when the list alone is too narrow (the small stage)', () => {
+            addSprites(rect(1052, 340, 1216, 600));
+            addBackdrop(rect(1220, 340, 1292, 600));
+            const side = partQuizSideRect(document);
+            expect(side).toEqual(rect(1052, 340, 1292, 600));
+            expect(partQuizPanelPlace({ side, fallback: null, viewportHeight: 600 })).toEqual({
+                left: 1172,
+                bottom: 16,
+                maxWidth: 224,
+            });
+        });
+
+        test('is the sprite list alone when it is wide enough (the medium and the large stage)', () => {
+            addSprites(rect(930, 440, 1212, 600));
+            addBackdrop(rect(1216, 440, 1292, 600));
+            expect(partQuizSideRect(document)).toEqual(rect(930, 440, 1212, 600));
+        });
+
+        test('does not add the backdrop on the phone layout', () => {
+            addSprites(rect(660, 200, 780, 390));
+            addBackdrop(rect(784, 200, 844, 390));
+            addEl({ 'data-testid': 'mobile-side-rail' }, rect(0, 0, 60, 390));
+            expect(partQuizSideRect(document)).toEqual(rect(660, 200, 780, 390));
+        });
+
+        test('is null without the sprite list, and the list alone without the backdrop', () => {
+            addBackdrop(rect(1220, 340, 1292, 600));
+            expect(partQuizSideRect(document)).toBeNull();
+            document.body.innerHTML = '';
+            addSprites(rect(1052, 340, 1216, 600));
+            expect(partQuizSideRect(document)).toEqual(rect(1052, 340, 1216, 600));
         });
     });
 });
