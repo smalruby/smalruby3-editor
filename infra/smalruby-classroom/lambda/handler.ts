@@ -2328,6 +2328,41 @@ async function handleCreateKickRequest(
   };
 }
 
+/**
+ * The waiting student gives up (#5375): remove their own request, so the
+ * teacher is not asked to free a seat nobody waits for — approving it would
+ * throw out the device that is using it. The random requestId, known only to
+ * the device that asked, is the permission. Idempotent: a request that is
+ * already gone is fine.
+ * @param sourceIp - caller address, for the shared rate limit
+ * @param body - `{joinCode, requestId}`
+ */
+async function handleCancelKickRequest(
+  sourceIp: string,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  checkJoinRateLimit(sourceIp);
+  const joinCode = validateJoinCode(body.joinCode);
+  const requestId = body.requestId;
+  if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/.test(requestId)) {
+    throw new ValidationError('requestId is required');
+  }
+  const classroomResult = await docClient.send(new QueryCommand({
+    TableName: CLASSROOMS_TABLE,
+    IndexName: 'joinCode-index',
+    KeyConditionExpression: 'joinCode = :jc',
+    ExpressionAttributeValues: { ':jc': joinCode },
+    Limit: 1,
+  }));
+  const classroom = classroomResult.Items?.[0];
+  if (!classroom) throw new NotFoundError('Invalid join code');
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId: classroom.classroomId, requestId },
+  }));
+  return { statusCode: 204, body: '' };
+}
+
 async function handleListKickRequests(
   identity: TeacherIdentity,
   classroomId: string,
@@ -8537,6 +8572,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       result = await handleGetEvaluationQuota(identity);
 
     // --- Pending kick requests across the teacher's assignments (#1200) ---
+    } else if (method === 'DELETE' && path === '/classrooms/lookup/kick-request') {
+      // The waiting student gives up (#5375). No auth header, as above.
+      const sourceIp = event.requestContext.http.sourceIp || 'unknown';
+      const body = JSON.parse(event.body || '{}');
+      result = await handleCancelKickRequest(sourceIp, body);
     } else if (method === 'GET' && path === '/kick-requests/pending') {
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);

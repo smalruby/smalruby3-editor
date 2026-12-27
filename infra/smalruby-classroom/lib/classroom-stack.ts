@@ -859,7 +859,8 @@ export class ClassroomStack extends cdk.Stack {
     // Kick requests — students ask the teacher to free a specific seat.
     this.api.addRoutes({
       path: '/classrooms/lookup/kick-request',
-      methods: [apigatewayv2.HttpMethod.POST],
+      // DELETE: the waiting student gives up (#5375).
+      methods: [apigatewayv2.HttpMethod.POST, apigatewayv2.HttpMethod.DELETE],
       integration,
     });
 
