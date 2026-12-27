@@ -19,6 +19,8 @@ const SHOTS = fileURLToPath(new URL(process.env.DOCS_SHOTS ? '../../docs/classro
 mkdirSync(SHOTS, { recursive: true });
 const tid = (id) => `[data-testid="${id}"]`;
 const TILE = 'label[data-course-id]';
+// stg の課題の一覧（GET /classrooms）は、確認用の先生では返事に 10〜14 秒かかる。短いと、遅いだけで FAIL になる。
+const WAIT = 45000;
 let failed = 0;
 // 失敗の文には、送ったヘッダー（ログインの値）が入ることがある。値を伏せてから出す。
 const hide = (error) => String((error && error.message) || error).split(DEV_TOKEN).join('***').split('\n')[0];
@@ -40,16 +42,16 @@ const openTeacher = async (name, scenario) => {
     await context.clock.setFixedTime(new Date('2027-04-05T09:00:00+09:00'));
     const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN, scenario, onlyMyClasses: true });
     const page = await context.newPage();
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(WAIT);
     const check = (what, ok, note = '') => {
         if (!ok) failed++;
         console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${what}${ok || note === '' ? '' : ` — ${String(note).slice(0, 300)}`}`);
     };
     const click = async (id) => {
-        await page.waitForSelector(tid(id), { timeout: 20000 });
-        await page.click(tid(id), { timeout: 20000 }); // 読み終わるまで押せないものは、押せるのを待つ
+        await page.waitForSelector(tid(id), { timeout: WAIT });
+        await page.click(tid(id), { timeout: WAIT }); // 読み終わるまで押せないものは、押せるのを待つ
     };
-    const see = (id) => page.waitForSelector(tid(id), { timeout: 20000 });
+    const see = (id) => page.waitForSelector(tid(id), { timeout: WAIT });
     const text = async (id) => (await page.locator(tid(id)).innerText()).replace(/\s+/g, ' ');
     const tiles = () => page.locator(TILE).count();
     const shot = (file) => page.screenshot({ path: `${SHOTS}${file}` });
@@ -91,9 +93,9 @@ const openTeacher = async (name, scenario) => {
         await click('classroom-class-import-gc');
         const hint = page.locator(tid('classroom-auth-hint-ok'));
         const next = page.locator([TILE, tid('classroom-google-reconnect')].join(',')).first();
-        await hint.or(next).first().waitFor({ timeout: 20000 });
+        await hint.or(next).first().waitFor({ timeout: WAIT });
         if (await hint.isVisible()) await hint.click();
-        await next.waitFor({ timeout: 20000 });
+        await next.waitFor({ timeout: WAIT });
     };
     const importAll = async () => {
         await click('classroom-google-select-all');
@@ -176,7 +178,7 @@ const SCENES = {
         await t.importAll();
         await t.click('classroom-google-import-leave');
         await t.see('classroom-class-list');
-        await t.page.waitForFunction((s) => document.querySelectorAll(s).length === 2, '[data-testid^="classroom-class-card-"]', { timeout: 20000 });
+        await t.page.waitForFunction((s) => document.querySelectorAll(s).length === 2, '[data-testid^="classroom-class-card-"]', { timeout: WAIT });
         await t.openImport();
         t.check('P7 返事だけ失われたクラスも取り込み済み', (await t.page.locator(`${TILE} input:disabled`).count()) === 2);
         await t.importAll();

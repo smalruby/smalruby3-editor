@@ -69,11 +69,21 @@ const useTeacherGroups = ({
     // The token whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
     const [groupsKnownFor, setGroupsKnownFor] = useState(null);
 
+    // Counts the changes made from outside (the import of Google Classroom classes). An answer that was
+    // asked for before such a change is older than the list on the screen: it would take the new classes
+    // away again (#5414).
+    const changesRef = useRef(0);
+    const changeGroups = useCallback((next) => {
+        changesRef.current += 1;
+        setGroups(next);
+    }, []);
+
     const loadGroups = useCallback(async () => {
         if (!idToken) return [];
+        const changes = changesRef.current;
         try {
             const data = await classroomAPI.listGroups(idToken);
-            setGroups(data.groups || []);
+            if (changes === changesRef.current) setGroups(data.groups || []);
             setGroupsKnownFor(idToken);
             return data.groups || [];
         } catch (err) {
@@ -477,7 +487,7 @@ const useTeacherGroups = ({
         groupsLoaded: !!idToken && groupsLoadedFor === idToken,
         groupsKnown: !!idToken && groupsKnownFor === idToken,
         loadGroups,
-        setGroups,
+        setGroups: changeGroups,
         selectedGroup,
         handleSelectGroup,
         handleShowClassList,
