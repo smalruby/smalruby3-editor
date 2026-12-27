@@ -35,15 +35,20 @@ const messages = defineMessages({
     },
 });
 
-const GoogleCoursePicker = ({ courses, groups, onCancel, onImport }) => {
+const GoogleCoursePicker = ({ courses, groups, idToken, onCancel, onImport }) => {
     const intl = useIntl();
-    const [query, setQuery] = useState(() => loadGoogleImportSearch() ?? intl.formatMessage(messages.defaultSearch));
+    const [query, setQuery] = useState(
+        () => loadGoogleImportSearch(idToken) ?? intl.formatMessage(messages.defaultSearch),
+    );
     const [selectedIds, setSelectedIds] = useState(() => new Set());
 
-    const handleQueryChange = useCallback((e) => {
-        setQuery(e.target.value);
-        saveGoogleImportSearch(e.target.value);
-    }, []);
+    const handleQueryChange = useCallback(
+        (e) => {
+            setQuery(e.target.value);
+            saveGoogleImportSearch(idToken, e.target.value);
+        },
+        [idToken],
+    );
     const handleToggle = useCallback((courseId) => {
         setSelectedIds((prev) => {
             const next = new Set(prev);
@@ -167,6 +172,7 @@ const GoogleCoursePicker = ({ courses, groups, onCancel, onImport }) => {
 GoogleCoursePicker.propTypes = {
     courses: PropTypes.arrayOf(PropTypes.object).isRequired,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
+    idToken: PropTypes.string,
     onCancel: PropTypes.func.isRequired,
     onImport: PropTypes.func.isRequired,
 };

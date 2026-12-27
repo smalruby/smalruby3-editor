@@ -14,6 +14,7 @@ import {
     getCachedClassroomAccessToken,
 } from '../lib/google-classroom-auth.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 // Failures while reading the classes to import. The general messages speak of posting an assignment.
 const importErrorMessages = defineMessages({
@@ -81,6 +82,7 @@ const useGoogleClassroom = ({
     handleTeacher401,
     loadGroups,
 }) => {
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
     const [googleAccessToken, setGoogleAccessToken] = useState(null);
     const [googleCourses, setGoogleCourses] = useState([]);
     // idle / loading / loaded / failed: no classes yet is not 「クラスがありません」 (EPIC #5413 P10).
@@ -89,6 +91,21 @@ const useGoogleClassroom = ({
     // verifyFailed}. Sharing is blocked unless this says otherwise (#1184).
     const [googleCourseAccess, setGoogleCourseAccess] = useState(null);
     const [isVerifyingGoogleCourseAccess, setIsVerifyingGoogleCourseAccess] = useState(false);
+
+    /**
+     * Ask for the Google permission. One given after the teacher logged out (the window of Google was still open)
+     * is forgotten at once: the next teacher must not use it.
+     * @returns {Promise<?string>} the access token, or null when the teacher is not logged in any more
+     */
+    const askGoogleAccess = useCallback(async () => {
+        const accessToken = await requestClassroomAccessToken();
+        if (!isCurrentLogin(login)) {
+            clearClassroomAccessToken();
+            return null;
+        }
+        setGoogleAccessToken(accessToken);
+        return accessToken;
+    }, [login, isCurrentLogin]);
 
     /**
      * Find out whether this teacher can post to the class's linked Google
@@ -123,6 +140,7 @@ const useGoogleClassroom = ({
             }
             try {
                 const data = await classroomAPI.getGoogleCourseAccess(idToken, accessToken, group.groupId);
+                if (!isCurrentLogin(login)) return;
                 setGoogleCourseAccess({
                     ...unknown,
                     status: data.status || GOOGLE_COURSE_ACCESS.UNKNOWN,
@@ -132,10 +150,10 @@ const useGoogleClassroom = ({
             } catch {
                 // Nothing the teacher did has failed yet, so this must not
                 // raise an error banner.
-                setGoogleCourseAccess(unknown);
+                if (isCurrentLogin(login)) setGoogleCourseAccess(unknown);
             }
         },
-        [idToken, googleAccessToken],
+        [idToken, login, isCurrentLogin, googleAccessToken],
     );
 
     /**
@@ -160,12 +178,10 @@ const useGoogleClassroom = ({
             };
             setIsVerifyingGoogleCourseAccess(true);
             try {
-                let accessToken = googleAccessToken || getCachedClassroomAccessToken();
-                if (!accessToken) {
-                    accessToken = await requestClassroomAccessToken();
-                    setGoogleAccessToken(accessToken);
-                }
+                const accessToken = googleAccessToken || getCachedClassroomAccessToken() || (await askGoogleAccess());
+                if (!accessToken) return;
                 const data = await classroomAPI.getGoogleCourseAccess(idToken, accessToken, group.groupId);
+                if (!isCurrentLogin(login)) return;
                 const status = data.status || GOOGLE_COURSE_ACCESS.UNKNOWN;
                 setGoogleCourseAccess({
                     ...base,
@@ -175,6 +191,7 @@ const useGoogleClassroom = ({
                     verifyFailed: status !== GOOGLE_COURSE_ACCESS.TEACHER,
                 });
             } catch (err) {
+                if (!isCurrentLogin(login)) return;
                 // The teacher cannot lift this one alone: say whom to ask (#3494).
                 showAdminPolicyNotice(err);
                 // A refused or expired token is useless for the next attempt,
@@ -192,7 +209,7 @@ const useGoogleClassroom = ({
                 setIsVerifyingGoogleCourseAccess(false);
             }
         },
-        [idToken, googleAccessToken],
+        [idToken, login, isCurrentLogin, googleAccessToken],
     );
 
     /**
@@ -211,6 +228,14 @@ const useGoogleClassroom = ({
         [intl, showError],
     );
 
+    /** Forget the Google permission and the classes read with it: they are not those of the next teacher. */
+    const resetGoogle = useCallback(() => {
+        clearClassroomAccessToken();
+        setGoogleAccessToken(null);
+        setGoogleCourses([]);
+        setGoogleCoursesStatus('idle');
+    }, []);
+
     const handleShowGoogleCourses = useCallback(() => {
         clearError();
         setGoogleCourses([]);
@@ -224,8 +249,8 @@ const useGoogleClassroom = ({
         setIsLoading(true);
         setGoogleCoursesStatus('loading');
         try {
-            const accessToken = await requestClassroomAccessToken();
-            setGoogleAccessToken(accessToken);
+            const accessToken = await askGoogleAccess();
+            if (!accessToken) return;
             let data;
             let renewed = false;
             try {
@@ -235,18 +260,20 @@ const useGoogleClassroom = ({
                 if (err.status !== 401 || googleReasonOf(err)) throw err;
                 const newToken = await handleTeacher401();
                 if (!newToken) {
-                    setGoogleCoursesStatus('failed');
+                    if (isCurrentLogin(login)) setGoogleCoursesStatus('failed');
                     return;
                 }
                 renewed = true;
                 data = await classroomAPI.listGoogleCourses(newToken, accessToken);
             }
+            if (!isCurrentLogin(login)) return;
             setGoogleCourses(data.courses || []);
             setGoogleCoursesStatus('loaded');
             // Which ones are imported already may have changed (another tab, a lost answer). A renewed login
             // reads them by itself, and this loadGroups still has the old one.
             if (!renewed) loadGroups();
         } catch (err) {
+            if (!isCurrentLogin(login)) return;
             setGoogleCoursesStatus('failed');
             const reason = googleReasonOf(err);
             if (reason && (err.status === 401 || err.status === 403)) {
@@ -259,7 +286,19 @@ const useGoogleClassroom = ({
         } finally {
             setIsLoading(false);
         }
-    }, [idToken, clearError, handleTeacher401, intl, loadGroups, showError, showTranslatedError, setIsLoading]);
+    }, [
+        idToken,
+        login,
+        isCurrentLogin,
+        askGoogleAccess,
+        clearError,
+        handleTeacher401,
+        intl,
+        loadGroups,
+        showError,
+        showTranslatedError,
+        setIsLoading,
+    ]);
 
     const handlePostAssignment = useCallback(
         async (title, description) => {
@@ -267,11 +306,8 @@ const useGoogleClassroom = ({
             clearError();
             setIsLoading(true);
             try {
-                let accessToken = googleAccessToken;
-                if (!accessToken) {
-                    accessToken = await requestClassroomAccessToken();
-                    setGoogleAccessToken(accessToken);
-                }
+                const accessToken = googleAccessToken || (await askGoogleAccess());
+                if (!accessToken) return;
                 const link = `${window.location.origin}${window.location.pathname}?classcode=${selectedClassroom.joinCode.toLowerCase()}`;
                 const result = await classroomAPI.postGoogleAssignment(
                     idToken,
@@ -299,6 +335,7 @@ const useGoogleClassroom = ({
                 }
                 return result;
             } catch (err) {
+                if (!isCurrentLogin(login)) throw err;
                 // 401 = the Google token expired; 403 = Google refused (most
                 // often a scope the teacher did not grant). Either way the
                 // cached token is useless, so drop it and let the next attempt
@@ -315,6 +352,9 @@ const useGoogleClassroom = ({
         },
         [
             idToken,
+            login,
+            isCurrentLogin,
+            askGoogleAccess,
             googleAccessToken,
             selectedClassroom,
             setSelectedClassroom,
@@ -343,6 +383,7 @@ const useGoogleClassroom = ({
         handleCheckGoogleCourseAccess,
         handleVerifyGoogleCourseAccess,
         googleCoursesStatus,
+        resetGoogle,
         handleShowGoogleCourses,
         handleLoadGoogleCourses,
         handlePostAssignment,

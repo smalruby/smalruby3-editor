@@ -10,6 +10,7 @@ import classroomAPI from '../lib/classroom-api.js';
 import { useDraftStore } from '../lib/kept-state.js';
 import { detectSharedAuthorProfile, pickAuthorProfileFromPosts } from '../lib/shared-author-profile.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 /**
  * @param {object} params - hook dependencies
@@ -31,6 +32,7 @@ const useSharedAssignments = ({
     intl,
     setIsLoading,
 }) => {
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
     // 共有導線はボード（課題一覧）の各行から開く（#1109）。shareTarget が
     // その課題（classroom）で、これが立っている間だけ共有設定ステップを出す。
     // lastShared に発行結果（限定公開なら合言葉）を保持してステップ内で確認する。
@@ -116,6 +118,7 @@ const useSharedAssignments = ({
             setIsLoading(true);
             try {
                 const shared = await classroomAPI.shareAssignment(idToken, payload);
+                if (!isCurrentLogin(login)) return;
                 // ステップに留まり、結果（限定公開なら合言葉）を確認させる。
                 setLastShared(shared);
             } catch (err) {
@@ -128,7 +131,7 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl, setIsLoading],
+        [idToken, login, isCurrentLogin, clearError, showError, handleTeacher401, intl, setIsLoading],
     );
 
     // --- 合言葉で取り込み（#1109・受け取る側） ---
@@ -153,8 +156,10 @@ const useSharedAssignments = ({
             setPasscodeLookup(null);
             setIsLoading(true);
             try {
-                setPasscodeLookup(await classroomAPI.lookupSharedByPasscode(idToken, passcode));
+                const found = await classroomAPI.lookupSharedByPasscode(idToken, passcode);
+                if (isCurrentLogin(login)) setPasscodeLookup(found);
             } catch (err) {
+                if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
@@ -164,7 +169,7 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, handleTeacher401, intl, setIsLoading],
+        [idToken, login, isCurrentLogin, handleTeacher401, intl, setIsLoading],
     );
 
     /** Import a limited item by 合言葉 into the given class (組). */
@@ -179,6 +184,7 @@ const useSharedAssignments = ({
                 if (loadClassrooms) {
                     await loadClassrooms();
                 }
+                if (!isCurrentLogin(login)) return;
                 setLastImported(created);
                 // One result toast at a time: the new one replaces the old (#3011).
                 setBroadenDone(false);
@@ -186,6 +192,7 @@ const useSharedAssignments = ({
                 setShowPasscodeImport(false);
                 setPasscodeLookup(null);
             } catch (err) {
+                if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
@@ -195,7 +202,7 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, loadClassrooms, handleTeacher401, intl, setIsLoading],
+        [idToken, login, isCurrentLogin, loadClassrooms, handleTeacher401, intl, setIsLoading],
     );
 
     // --- Catalog (S3) ---
@@ -204,6 +211,7 @@ const useSharedAssignments = ({
         async ({ tab = catalogTab, filters = {}, cursor = null, append = false } = {}) => {
             const request = ++catalogRequestRef.current;
             const isLatest = () => request === catalogRequestRef.current;
+            const isWanted = () => isLatest() && isCurrentLogin(login);
             clearError();
             setCatalogLoading(true);
             try {
@@ -212,13 +220,13 @@ const useSharedAssignments = ({
                     ...(tab === 'mine' ? { mine: '1' } : {}),
                     ...(cursor ? { cursor } : {}),
                 });
-                if (!isLatest()) return;
+                if (!isWanted()) return;
                 // 続きのページは古い投稿なので、最初のページだけから選ぶ。
                 if (tab === 'mine' && !append) rememberOwnAuthorProfile(data.items, idToken);
                 setCatalogItems((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
                 setCatalogCursor(data.cursor || null);
             } catch (err) {
-                if (!isLatest()) return;
+                if (!isWanted()) return;
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
@@ -228,7 +236,17 @@ const useSharedAssignments = ({
                 if (isLatest()) setCatalogLoading(false);
             }
         },
-        [idToken, catalogTab, clearError, showError, handleTeacher401, intl, rememberOwnAuthorProfile],
+        [
+            idToken,
+            login,
+            isCurrentLogin,
+            catalogTab,
+            clearError,
+            showError,
+            handleTeacher401,
+            intl,
+            rememberOwnAuthorProfile,
+        ],
     );
 
     const handleOpenCatalog = useCallback(() => {
@@ -297,8 +315,10 @@ const useSharedAssignments = ({
             setReportSent(false);
             setReportError(null);
             try {
-                setSharedDetail(await classroomAPI.getSharedAssignment(idToken, sharedId));
+                const detail = await classroomAPI.getSharedAssignment(idToken, sharedId);
+                if (isCurrentLogin(login)) setSharedDetail(detail);
             } catch (err) {
+                if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
@@ -308,7 +328,7 @@ const useSharedAssignments = ({
                 setCatalogLoading(false);
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, clearError, showError, handleTeacher401, intl],
     );
 
     const handleCloseSharedDetail = useCallback(() => {
@@ -327,6 +347,7 @@ const useSharedAssignments = ({
                 if (loadClassrooms) {
                     await loadClassrooms();
                 }
+                if (!isCurrentLogin(login)) return;
                 setLastImported(created);
                 // One result toast at a time: the new one replaces the old (#3011).
                 setBroadenDone(false);
@@ -343,7 +364,7 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, clearError, loadClassrooms, showError, handleTeacher401, intl, setIsLoading],
+        [idToken, login, isCurrentLogin, clearError, loadClassrooms, showError, handleTeacher401, intl, setIsLoading],
     );
 
     /**
@@ -364,6 +385,7 @@ const useSharedAssignments = ({
                 } else {
                     await classroomAPI.updateSharedAssignment(idToken, sharedId, { status });
                 }
+                if (!isCurrentLogin(login)) return;
                 setSharedDetail(null);
                 setLastImported(null);
                 setBroadenDone(false);
@@ -381,7 +403,7 @@ const useSharedAssignments = ({
                 setCatalogLoading(false);
             }
         },
-        [idToken, clearError, loadCatalog, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, clearError, loadCatalog, showError, handleTeacher401, intl],
     );
 
     // --- 限定公開 → 全体公開に広げる (#1110) ---
@@ -416,6 +438,7 @@ const useSharedAssignments = ({
                     ...payload,
                     visibility: 'public',
                 });
+                if (!isCurrentLogin(login)) return;
                 setBroadenTarget(null);
                 setLastImported(null);
                 setBroadenDone(true);
@@ -434,7 +457,18 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, broadenTarget, clearError, loadCatalog, showError, handleTeacher401, intl, setIsLoading],
+        [
+            idToken,
+            login,
+            isCurrentLogin,
+            broadenTarget,
+            clearError,
+            loadCatalog,
+            showError,
+            handleTeacher401,
+            intl,
+            setIsLoading,
+        ],
     );
 
     const handleReportShared = useCallback(
@@ -444,8 +478,10 @@ const useSharedAssignments = ({
             setCatalogLoading(true);
             try {
                 await classroomAPI.reportSharedAssignment(idToken, sharedId, reason);
+                if (!isCurrentLogin(login)) return;
                 setReportSent(true);
             } catch (err) {
+                if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
@@ -455,7 +491,7 @@ const useSharedAssignments = ({
                 setCatalogLoading(false);
             }
         },
-        [idToken, clearError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, clearError, handleTeacher401, intl],
     );
     const handleClearReportError = useCallback(() => setReportError(null), []);
 

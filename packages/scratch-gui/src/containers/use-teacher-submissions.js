@@ -20,6 +20,7 @@ import { findCourse } from '../lib/lessons/courses.js';
 import { closeClassroomModal, closeTeacherModal, setTeacherOpenedWork } from '../reducers/classroom.js';
 import translateError from './classroom-error-utils.js';
 import { enrichMembers } from './use-teacher-classrooms.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 /**
  * The lesson progress of an assignment for the 提出状況.csv columns (#1603).
@@ -82,6 +83,7 @@ const useTeacherSubmissions = ({
     dispatch,
     projectChanged = false,
 }) => {
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
     const [downloadProgress, setDownloadProgress] = useState(null);
 
     // --- Open student submission ---
@@ -121,6 +123,8 @@ const useTeacherSubmissions = ({
                     throw new Error(`Download failed: ${response.status}`);
                 }
                 const projectData = await response.arrayBuffer();
+                // Logged out meanwhile: the work must not replace what is in the editor of the next teacher.
+                if (!isCurrentLogin(login)) return;
                 await vm.loadProject(projectData);
                 openedWorkInEditorRef.current = true;
                 // Like a project loaded from a file (vm-manager-hoc): what changes from
@@ -147,7 +151,7 @@ const useTeacherSubmissions = ({
                 setIsLoading(false);
             }
         },
-        [vm, dispatch, clearError, showError, intl, setIsLoading, selectedClassroom],
+        [login, isCurrentLogin, vm, dispatch, clearError, showError, intl, setIsLoading, selectedClassroom],
     );
 
     /**

@@ -10,6 +10,7 @@ import { seatMemberId } from '../lib/classroom-lesson-progress.js';
 import { lessonClearedCount } from '../lib/classroom-lesson-summary.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 // Marks a lesson progress fetch that failed (distinct from `null` = no lesson).
 const FETCH_FAILED = Symbol('fetch-failed');
@@ -172,6 +173,8 @@ const useTeacherClassrooms = ({
     setIsLoading,
     visible = true,
 }) => {
+    // The answers to a teacher who is not logged in any more are dropped (EPIC #5413 S1).
+    const { login, isCurrentLogin, isCurrentToken } = useTeacherLogin(idToken);
     const [classrooms, setClassrooms] = useState([]);
     // Archived assignments (issue #1051): kept separate so every existing
     // consumer of `classrooms` keeps its active-only semantics untouched.
@@ -180,7 +183,7 @@ const useTeacherClassrooms = ({
     // `classrooms` is ambiguous — "not loaded yet" vs "no assignment" — and the class cards
     // must not say 「課題 0 件」 for the former (#3572).
     const [classroomsLoadedFor, setClassroomsLoadedFor] = useState(null);
-    // The token whose assignment list was read successfully. Unlike `classroomsLoadedFor`, a
+    // The login whose assignment list was read successfully. Unlike `classroomsLoadedFor`, a
     // failed request leaves it unset, so 「not on the list」 can be trusted to mean the teacher
     // has no such assignment (a notification's link, #3860).
     const [classroomsListedFor, setClassroomsListedFor] = useState(null);
@@ -224,14 +227,18 @@ const useTeacherClassrooms = ({
         setClassrooms(next);
     }, []);
 
-    const readClassroomList = useCallback(async (token) => {
-        const changes = assignedChangesRef.current;
-        const data = await classroomAPI.listClassrooms(token, { includeArchived: true });
-        const { active, archived } = splitClassroomsByStatus(data.classrooms);
-        if (changes === assignedChangesRef.current) setClassrooms(active);
-        setArchivedClassrooms(archived);
-        setClassroomsListedFor(token);
-    }, []);
+    const readClassroomList = useCallback(
+        async (token) => {
+            const changes = assignedChangesRef.current;
+            const data = await classroomAPI.listClassrooms(token, { includeArchived: true });
+            if (!isCurrentLogin(login)) return;
+            const { active, archived } = splitClassroomsByStatus(data.classrooms);
+            if (changes === assignedChangesRef.current) setClassrooms(active);
+            setArchivedClassrooms(archived);
+            setClassroomsListedFor(login);
+        },
+        [login, isCurrentLogin],
+    );
 
     const loadClassrooms = useCallback(async () => {
         if (!idToken) return;
@@ -248,14 +255,24 @@ const useTeacherClassrooms = ({
                         // Retry also failed
                     }
                 }
-            } else {
+            } else if (isCurrentLogin(login)) {
                 showError(translateError(intl, err));
             }
         } finally {
             setIsLoading(false);
-            setClassroomsLoadedFor(idToken);
+            if (isCurrentToken(idToken)) setClassroomsLoadedFor(idToken);
         }
-    }, [idToken, readClassroomList, showError, handleTeacher401, intl, setIsLoading]);
+    }, [
+        idToken,
+        login,
+        isCurrentLogin,
+        isCurrentToken,
+        readClassroomList,
+        showError,
+        handleTeacher401,
+        intl,
+        setIsLoading,
+    ]);
 
     // The class list needs assignment counts, so load on both entry phases
     // (the landing view and inside a class).
@@ -280,40 +297,44 @@ const useTeacherClassrooms = ({
     };
 
     const loadedMembersRef = useRef([]);
-    const fetchClassroomDetail = useCallback(async (token, classroomId) => {
-        // The API answers 404 from getClassroom for an assignment that is gone (or archived),
-        // but 401 from the other calls for the same id. Wait for all of them and report
-        // getClassroom's error first, so a missing assignment is not taken for an expired
-        // login (which started the silent re-login and logged the teacher out, #3860).
-        const results = await Promise.allSettled([
-            classroomAPI.getClassroom(token, classroomId),
-            classroomAPI.listMembers(token, classroomId),
-            classroomAPI.listSubmissions(token, classroomId),
-            classroomAPI.listKickRequests(token, classroomId).catch(() => ({ requests: [] })),
-        ]);
-        const failed = results.find((r) => r.status === 'rejected');
-        if (failed) throw failed.reason;
-        const [classroomData, membersData, submissionsData, kickRequestsData] = results.map((r) => r.value);
-        setSelectedClassroom(classroomData);
-        const enriched = enrichMembers(membersData, submissionsData);
-        setMembers(enriched);
-        setKickRequestsBySeat(groupKickRequestsBySeat(kickRequestsData));
-        // ［いまの様子］の席から開いたとき、その席のメンバーを選ぶのに使う (#2989)。
-        loadedMembersRef.current = enriched;
-    }, []);
+    /** Resolves to whether the detail was read for the teacher who asked for it. */
+    const fetchClassroomDetail = useCallback(
+        async (token, classroomId) => {
+            // The API answers 404 from getClassroom for an assignment that is gone (or archived),
+            // but 401 from the other calls for the same id. Wait for all of them and report
+            // getClassroom's error first, so a missing assignment is not taken for an expired
+            // login (which started the silent re-login and logged the teacher out, #3860).
+            const results = await Promise.allSettled([
+                classroomAPI.getClassroom(token, classroomId),
+                classroomAPI.listMembers(token, classroomId),
+                classroomAPI.listSubmissions(token, classroomId),
+                classroomAPI.listKickRequests(token, classroomId).catch(() => ({ requests: [] })),
+            ]);
+            const failed = results.find((r) => r.status === 'rejected');
+            if (!isCurrentLogin(login)) return false;
+            if (failed) throw failed.reason;
+            const [classroomData, membersData, submissionsData, kickRequestsData] = results.map((r) => r.value);
+            setSelectedClassroom(classroomData);
+            const enriched = enrichMembers(membersData, submissionsData);
+            setMembers(enriched);
+            setKickRequestsBySeat(groupKickRequestsBySeat(kickRequestsData));
+            // ［いまの様子］の席から開いたとき、その席のメンバーを選ぶのに使う (#2989)。
+            loadedMembersRef.current = enriched;
+            return true;
+        },
+        [login, isCurrentLogin],
+    );
 
     const loadClassroomDetail = useCallback(
         async (classroomId) => {
             try {
-                await fetchClassroomDetail(idToken, classroomId);
-                return true;
+                return await fetchClassroomDetail(idToken, classroomId);
             } catch (err) {
                 if (err.status === 401) {
                     const newToken = await handleTeacher401();
                     if (newToken) {
                         try {
-                            await fetchClassroomDetail(newToken, classroomId);
-                            return true;
+                            return await fetchClassroomDetail(newToken, classroomId);
                         } catch {
                             // Retry also failed
                         }
@@ -363,6 +384,7 @@ const useTeacherClassrooms = ({
             setIsLoading(true);
             try {
                 await classroomAPI.deleteClassroom(idToken, classroomId);
+                if (!isCurrentLogin(login)) return true;
                 setSelectedClassroom(null);
                 setMembers([]);
                 setPhase('teacher-dashboard');
@@ -378,7 +400,7 @@ const useTeacherClassrooms = ({
                 setIsLoading(false);
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl, setIsLoading, setPhase],
+        [idToken, login, isCurrentLogin, clearError, showError, handleTeacher401, intl, setIsLoading, setPhase],
     );
 
     /**
@@ -477,6 +499,7 @@ const useTeacherClassrooms = ({
                         ? classroomAPI.getLessonProgress(idToken, classroomId).catch(() => FETCH_FAILED)
                         : null,
                 ]);
+                if (!isCurrentLogin(login)) return;
                 setMembers(enrichMembers(membersData, submissionsData));
                 setKickRequestsBySeat(groupKickRequestsBySeat(kickRequestsData));
                 if (progressData === FETCH_FAILED) {
@@ -496,7 +519,7 @@ const useTeacherClassrooms = ({
                 // Silently ignore other refresh errors
             }
         },
-        [idToken, handleTeacher401],
+        [idToken, login, isCurrentLogin, handleTeacher401],
     );
 
     useEffect(() => {
@@ -545,6 +568,7 @@ const useTeacherClassrooms = ({
             clearError();
             try {
                 await classroomAPI.deleteMember(idToken, selectedClassroom.classroomId, memberId);
+                if (!isCurrentLogin(login)) return;
                 setMembers((prev) => prev.filter((m) => m.memberId !== memberId));
                 setSelectedMember(null);
             } catch (err) {
@@ -555,7 +579,7 @@ const useTeacherClassrooms = ({
                 }
             }
         },
-        [idToken, selectedClassroom, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, selectedClassroom, clearError, showError, handleTeacher401, intl],
     );
 
     const handleSelectMember = useCallback((memberId) => {
@@ -592,6 +616,7 @@ const useTeacherClassrooms = ({
             clearError();
             try {
                 await classroomAPI.updateClassroom(idToken, classroomId, updates);
+                if (!isCurrentLogin(login)) return;
                 setClassrooms((prev) => prev.map((c) => (c.classroomId === classroomId ? { ...c, ...updates } : c)));
                 setSelectedClassroom((prev) =>
                     prev && prev.classroomId === classroomId ? { ...prev, ...updates } : prev,
@@ -604,7 +629,7 @@ const useTeacherClassrooms = ({
                 }
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, clearError, showError, handleTeacher401, intl],
     );
 
     // Resolves whether the name was saved, so the field can show the result (#1388).
@@ -614,6 +639,7 @@ const useTeacherClassrooms = ({
             clearError();
             try {
                 await classroomAPI.updateClassroom(idToken, selectedClassroom.classroomId, { assignmentName });
+                if (!isCurrentLogin(login)) return true;
                 setSelectedClassroom((prev) => ({ ...prev, assignmentName }));
                 return true;
             } catch (err) {
@@ -625,7 +651,7 @@ const useTeacherClassrooms = ({
                 return false;
             }
         },
-        [idToken, selectedClassroom, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, selectedClassroom, clearError, showError, handleTeacher401, intl],
     );
 
     const handleUpdateStudentCount = useCallback(
@@ -634,6 +660,7 @@ const useTeacherClassrooms = ({
             clearError();
             try {
                 await classroomAPI.updateClassroom(idToken, selectedClassroom.classroomId, { studentCount });
+                if (!isCurrentLogin(login)) return;
                 setSelectedClassroom((prev) => ({ ...prev, studentCount }));
                 // The board's rows show the seats of the list, so it follows too (#3584).
                 const changedId = selectedClassroom.classroomId;
@@ -641,6 +668,7 @@ const useTeacherClassrooms = ({
                 // Refresh to reflect new seat grid
                 const detail = await classroomAPI.getClassroom(idToken, selectedClassroom.classroomId);
                 const memberList = await classroomAPI.listMembers(idToken, selectedClassroom.classroomId);
+                if (!isCurrentLogin(login)) return;
                 setSelectedClassroom(detail);
                 setMembers(memberList.members || []);
             } catch (err) {
@@ -651,7 +679,7 @@ const useTeacherClassrooms = ({
                 }
             }
         },
-        [idToken, selectedClassroom, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, selectedClassroom, clearError, showError, handleTeacher401, intl],
     );
 
     // --- Co-teacher management ---
@@ -662,6 +690,7 @@ const useTeacherClassrooms = ({
             clearError();
             try {
                 const data = await classroomAPI.addCoTeacher(idToken, selectedClassroom.classroomId, email);
+                if (!isCurrentLogin(login)) return;
                 setSelectedClassroom((prev) => ({ ...prev, coTeacherEmails: data.coTeacherEmails || [] }));
             } catch (err) {
                 if (err.status === 401) {
@@ -671,7 +700,7 @@ const useTeacherClassrooms = ({
                 }
             }
         },
-        [idToken, selectedClassroom, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, selectedClassroom, clearError, showError, handleTeacher401, intl],
     );
 
     const handleRemoveCoTeacher = useCallback(
@@ -680,6 +709,7 @@ const useTeacherClassrooms = ({
             clearError();
             try {
                 const data = await classroomAPI.removeCoTeacher(idToken, selectedClassroom.classroomId, email);
+                if (!isCurrentLogin(login)) return;
                 setSelectedClassroom((prev) => ({ ...prev, coTeacherEmails: data.coTeacherEmails || [] }));
             } catch (err) {
                 if (err.status === 401) {
@@ -689,7 +719,7 @@ const useTeacherClassrooms = ({
                 }
             }
         },
-        [idToken, selectedClassroom, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, selectedClassroom, clearError, showError, handleTeacher401, intl],
     );
 
     // --- Kick request actions ---
@@ -703,7 +733,7 @@ const useTeacherClassrooms = ({
                 // Backend approval also runs the kick → refresh both members
                 // and kick-requests in one shot.
                 await refreshMembersOnly(selectedClassroom.classroomId);
-                setSelectedMember(null);
+                if (isCurrentLogin(login)) setSelectedMember(null);
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
@@ -712,7 +742,17 @@ const useTeacherClassrooms = ({
                 }
             }
         },
-        [idToken, selectedClassroom, clearError, showError, handleTeacher401, intl, refreshMembersOnly],
+        [
+            idToken,
+            login,
+            isCurrentLogin,
+            selectedClassroom,
+            clearError,
+            showError,
+            handleTeacher401,
+            intl,
+            refreshMembersOnly,
+        ],
     );
 
     const handleRejectKickRequest = useCallback(
@@ -746,8 +786,8 @@ const useTeacherClassrooms = ({
 
     return {
         classrooms,
-        classroomsLoaded: !!idToken && classroomsLoadedFor === idToken,
-        classroomsListed: !!idToken && classroomsListedFor === idToken,
+        classroomsLoaded: !!idToken && (classroomsLoadedFor === idToken || classroomsListedFor === login),
+        classroomsListed: !!idToken && classroomsListedFor === login,
         setClassrooms,
         setAssignedClassrooms,
         archivedClassrooms,
