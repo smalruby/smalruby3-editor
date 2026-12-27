@@ -160,11 +160,16 @@ const useGoogleClassImport = ({
     const handleGoOnImport = useCallback(async () => {
         if (goingOnRef.current) return;
         goingOnRef.current = true;
+        // Reading may take long: show that it is working.
+        setGoogleImport((prev) => ({ ...prev, status: 'running' }));
         const groups = await loadGroups().finally(() => {
             goingOnRef.current = false;
         });
-        // Meanwhile the teacher may have pressed 「まだの分を取り込む」, or left the screen.
-        if (runRef.current || phaseRef.current !== 'teacher-google-courses') return;
+        // Meanwhile the teacher may have left the screen: what is left stays.
+        if (runRef.current || phaseRef.current !== 'teacher-google-courses') {
+            setGoogleImport((prev) => (prev.status === 'running' && !runRef.current ? googleImport : prev));
+            return;
+        }
         const year = currentSchoolYear();
         const items = googleImport.items
             .map(({ course, group }) => ({

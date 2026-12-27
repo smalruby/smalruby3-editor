@@ -112,7 +112,7 @@ const useTeacherClassroom = ({
         clearError,
         intl,
         markClassroomCreated: classrooms.markClassroomCreated,
-        setClassrooms: classrooms.setClassrooms,
+        setClassrooms: classrooms.setAssignedClassrooms,
         setGroups: groups.setGroups,
         setIsLoading,
         setPhase,

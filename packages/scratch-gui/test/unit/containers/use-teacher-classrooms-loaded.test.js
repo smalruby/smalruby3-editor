@@ -68,6 +68,33 @@ describe('useTeacherClassrooms — classroomsLoaded (#3572)', () => {
         expect(hook.result.current.classroomsLoaded).toBe(false);
     });
 
+    test('an answer asked for before assignments were made together does not take them away again (#5415)', async () => {
+        const old = { classroomId: 'c1', groupId: 'g1' };
+        const made = { classroomId: 'c2', groupId: 'g1' };
+        const archived = { classroomId: 'c3', groupId: 'g1', status: 'archived' };
+        mockListClassrooms.mockResolvedValue({ classrooms: [old] });
+        const d = deps();
+        const hook = renderHook(() => useTeacherClassrooms(d));
+        await act(async () => {});
+        let answer;
+        mockListClassrooms.mockReturnValue(
+            new Promise((r) => {
+                answer = r;
+            }),
+        );
+        let reading;
+        act(() => {
+            reading = hook.result.current.loadClassrooms();
+        });
+        act(() => hook.result.current.setAssignedClassrooms((prev) => [...prev, made]));
+        await act(async () => {
+            answer({ classrooms: [old, archived] });
+            await reading;
+        });
+        expect(hook.result.current.classrooms).toEqual([old, made]);
+        expect(hook.result.current.archivedClassrooms).toEqual([archived]);
+    });
+
     test('is false without a login', () => {
         const d = deps({ idToken: null });
         const hook = renderHook(() => useTeacherClassrooms(d));

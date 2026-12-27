@@ -165,6 +165,36 @@ describe('useGoogleClassImport', () => {
         expect(result.current.googleImport.status).toBe('idle');
     });
 
+    test('shows that it is working while the classes are read again to go on', async () => {
+        let answer;
+        const loadGroups = jest.fn(
+            () =>
+                new Promise((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        const { result, rerender, props } = renderImport({ loadGroups });
+        failOnce('create', 2, 'before');
+        await act(() => result.current.handleImportCourses(courses));
+        const goOn = async () => {
+            let going;
+            act(() => {
+                going = result.current.handleGoOnImport();
+            });
+            expect(result.current.googleImport.status).toBe('running');
+            return going;
+        };
+        const left = goOn();
+        // The teacher opened another screen meanwhile: what is left stays, as before.
+        rerender({ ...props, phase: 'teacher-notifications' });
+        await act(async () => {
+            answer(mockServer.groups);
+            await left;
+        });
+        expect(props.onImported).not.toHaveBeenCalled();
+        expect(result.current.googleImport.status).toBe('stopped');
+    });
+
     test('a class imported from the same course in an earlier year does not count', async () => {
         mockServer.groups.push({ groupId: 'old', googleClassroomCourseId: 'a', year: 2026, status: 'active' });
         const { result } = renderImport();

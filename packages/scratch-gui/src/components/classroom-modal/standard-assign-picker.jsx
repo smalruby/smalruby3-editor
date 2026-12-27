@@ -39,10 +39,6 @@ const UnitSelect = ({ createdUnits, invalid, item, slot, units, onChoose }) => {
     const intl = useIntl();
     const { groupId } = item.group;
     const value = item.units[slot];
-    const ref = useRef(null);
-    useEffect(() => {
-        if (invalid) ref.current.focus();
-    }, [invalid]);
     const handleChange = useCallback((e) => onChoose(groupId, slot, e.target.value), [groupId, slot, onChoose]);
     const waiting = value === null;
     const id = `classroom-standard-assign-select-${groupId}-${slot + 1}`;
@@ -54,7 +50,6 @@ const UnitSelect = ({ createdUnits, invalid, item, slot, units, onChoose }) => {
             className={styles.input}
             data-testid={id}
             id={id}
-            ref={ref}
             value={waiting ? 'waiting' : value || ''}
             onChange={handleChange}
         >
@@ -159,11 +154,22 @@ ClassRow.propTypes = {
 
 const StandardAssignPicker = ({ asked, classrooms, index, items, onAdd, onAssign, onChoose, onLater }) => {
     const count = items.filter((i) => i.units.length > 0).length;
+    const listRef = useRef(null);
+    // To the first one left open; again when pressed again (the list may have been scrolled meanwhile).
+    const goToMissing = useCallback(() => {
+        const missing = asked && listRef.current.querySelector('[aria-invalid="true"]');
+        if (missing) missing.focus();
+    }, [asked]);
+    useEffect(goToMissing, [goToMissing]);
+    const handleSubmit = useCallback(() => {
+        onAssign();
+        goToMissing();
+    }, [goToMissing, onAssign]);
     return (
         <React.Fragment>
             {/* The number of classes is not ours to decide: only this frame scrolls (R6). */}
             <div className={styles.googleImportScroll} data-testid="classroom-standard-assign-scroll">
-                <ul className={styles.googleImportResults}>
+                <ul className={styles.googleImportResults} ref={listRef}>
                     {items.map((item) => (
                         <ClassRow
                             key={item.group.groupId}
@@ -185,7 +191,7 @@ const StandardAssignPicker = ({ asked, classrooms, index, items, onAdd, onAssign
                     dataTestId="classroom-standard-assign-submit"
                     disabled={count === 0}
                     variant="primary"
-                    onClick={onAssign}
+                    onClick={handleSubmit}
                 >
                     {count > 0 ? (
                         <FormattedMessage

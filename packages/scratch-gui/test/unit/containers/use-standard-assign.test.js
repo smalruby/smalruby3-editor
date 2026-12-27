@@ -9,7 +9,7 @@ import useStandardAssign from '../../../src/containers/use-standard-assign.js';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 import { loadStandardPlans } from '../../../src/lib/classroom-standard-plan-storage.js';
 
-const mockServer = { rows: [], fail: null, replyGate: null, starter: false };
+const mockServer = { rows: [], fail: null, replyGate: null, starter: false, stored: [] };
 jest.mock('../../../src/lib/classroom-api.js', () => {
     const networkError = () => Object.assign(new TypeError('Failed to fetch'), { isNetworkError: true });
     const answer = async (kind, detail, work) => {
@@ -42,10 +42,20 @@ jest.mock('../../../src/lib/classroom-api.js', () => {
             setAssignment: (token, id, payload) =>
                 answer('fill', id, () => {
                     const row = mockServer.rows.find((r) => r.classroomId === id);
-                    Object.assign(row, { hasAssignment: true, pages: payload.pages });
+                    const starterUrl = payload.newStarter ? `https://s3/${id}` : null;
+                    Object.assign(row, { hasAssignment: true, pages: payload.pages, starterUrl });
                     return payload.newStarter ? { starterUploadUrl: `https://s3/${id}` } : {};
                 }),
-            uploadToPresignedUrl: (url) => answer('upload', url, () => null),
+            getAssignment: (token, id) =>
+                answer('read', id, () => {
+                    const { pages, starterUrl } = mockServer.rows.find((r) => r.classroomId === id);
+                    return { assignment: { pages, starterUrl } };
+                }),
+            uploadToPresignedUrl: (url) =>
+                answer('upload', url, () => {
+                    mockServer.stored.push(url);
+                    return null;
+                }),
         },
     };
 });
@@ -86,7 +96,7 @@ const renderAssign = (over = {}) => {
         (p) => {
             const [classrooms, setClassrooms] = useState([]);
             const [groups, setGroups] = useState([G1, G2, G3]);
-            return { classrooms, groups, ...useStandardAssign({ ...p, setClassrooms, setGroups }) };
+            return { classrooms, groups, setClassrooms, ...useStandardAssign({ ...p, setClassrooms, setGroups }) };
         },
         { initialProps: props },
     );
@@ -123,11 +133,11 @@ const SENSOR = ['sensor-1', 'sensor-2'];
 
 describe('useStandardAssign', () => {
     beforeEach(() => {
-        Object.assign(mockServer, { rows: [], fail: null, replyGate: null, starter: false });
+        Object.assign(mockServer, { rows: [], fail: null, replyGate: null, starter: false, stored: [] });
         window.localStorage.clear();
         resetStandardIndexCache();
         global.fetch = jest.fn(async (url) => ({
-            ok: true,
+            ok: !url.startsWith('https://s3/') || mockServer.stored.includes(url),
             arrayBuffer: async () => new ArrayBuffer(1),
             json: async () => {
                 if (url.endsWith('index.json')) return INDEX;
@@ -294,6 +304,73 @@ describe('useStandardAssign', () => {
         expect(uploads).toEqual(['https://s3/c2', 'https://s3/c3']);
         expect(madeIn('g1')).toEqual(CHAT);
         expect(loadStandardPlans(token)).toEqual({});
+    });
+
+    test('what the teacher wrote meanwhile stays when the starter is sent again', async () => {
+        mockServer.starter = true;
+        const { result } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'chat');
+        failOnce('upload', 1, 'before');
+        await start(result);
+        const pages = [{ text: '先生が直した文', imageKey: 'k1', imageUrl: 'https://s3/k1' }, { text: '2 枚目' }];
+        mockServer.rows[0].pages = pages;
+        mockServer.fail = null;
+        await start(result);
+        expect(status(result)).toBe('done');
+        expect(mockServer.rows[0].pages).toEqual([{ text: '先生が直した文', imageKey: 'k1' }, { text: '2 枚目' }]);
+        expect(mockServer.stored).toEqual(['https://s3/c1', 'https://s3/c2', 'https://s3/c3']);
+    });
+
+    test.each([
+        ['is there (only the answer was lost, or the teacher put another one)', (row) => row.starterUrl],
+        ['was taken away by the teacher', () => null],
+    ])('a starter that %s is left as it is', async (_, starterUrlOf) => {
+        mockServer.starter = true;
+        const { result } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'chat');
+        failOnce('upload', 1, 'reply');
+        await start(result);
+        const row = mockServer.rows[0];
+        row.starterUrl = starterUrlOf(row);
+        const { pages, starterUrl } = row;
+        mockServer.fail = null;
+        await start(result);
+        expect(status(result)).toBe('done');
+        expect([mockServer.rows[0].pages, mockServer.rows[0].starterUrl]).toEqual([pages, starterUrl]);
+        expect(mockServer.stored).toEqual(['https://s3/c1', 'https://s3/c2', 'https://s3/c3']);
+        expect(loadStandardPlans(token)).toEqual({});
+    });
+
+    test('says that the file could not be sent when the storage refuses the starter', async () => {
+        mockServer.starter = true;
+        const { result } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'chat');
+        failOnce('upload', 1, Object.assign(new Error('Upload failed: 503'), { isUploadError: true }));
+        await start(result);
+        expect(result.current.standardAssign.message).toContain('Could not upload the file');
+    });
+
+    test('an assignment that the list, read again meanwhile, already has is not shown twice', async () => {
+        const { result } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'chat');
+        let answer;
+        mockServer.replyGate = new Promise((resolve) => {
+            answer = resolve;
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleAssign();
+        });
+        act(() => result.current.setClassrooms(mockServer.rows.map((r) => ({ ...r }))));
+        await act(async () => {
+            answer();
+            await running;
+        });
+        expect(result.current.classrooms.map((c) => c.classroomId)).toEqual(['c1', 'c2', 'c3']);
     });
 
     test('says so when the standard assignments cannot be read, and reads them again', async () => {

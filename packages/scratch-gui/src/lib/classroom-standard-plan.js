@@ -8,6 +8,9 @@ import { findStandardTime, standardTimesOf, standardTopicName } from './classroo
 
 const STEP_MS = 1000;
 
+// 中身とレッスンは 1 回で入る。レッスンだけがあるのは先生が直したものなので、書きかえない。
+const hasContent = (row) => !!(row.hasAssignment || row.hasLesson);
+
 /**
  * 時間ごとに、その課題がクラスにあるか。
  * @param {object} index - index.json
@@ -22,11 +25,10 @@ const unitProgress = (index, unit, classrooms, unsent) => {
         const found = row.standardSource && findStandardTime(index, row.standardSource.id);
         if (found && rowsOf.has(found.time.id)) rowsOf.get(found.time.id).push(row);
     }
-    // 中身とレッスンは 1 回で入る。レッスンだけがあるのは先生が直したものなので、書きかえない。
-    const isFilled = (row) => (row.hasAssignment || row.hasLesson) && !unsent.includes(row.classroomId);
+    const isDone = (row) => hasContent(row) && !unsent.includes(row.classroomId);
     return standardTimesOf(unit).map((time) => {
         const rows = rowsOf.get(time.id);
-        return { time, rows, done: rows.some(isFilled) };
+        return { time, rows, done: rows.some(isDone) };
     });
 };
 
@@ -81,8 +83,9 @@ const topicOf = (unit, progress) => {
  * @param {Array<object>} params.classrooms - このクラスの課題（アーカイブしたものは入れない）
  * @param {number} params.now - いまの時刻（ms）
  * @param {Array<string>} [params.unsent] - スターターを送り終えたか分からない課題の id
- * @returns {{total: number, done: number, steps: Array<{time: object, classroomId: ?string, topic: ?string,
- *   sortDate: string}>}} `steps` は作る順。`classroomId` があれば、作らずにその課題へ中身を入れる
+ * @returns {{total: number, done: number, steps: Array<{time: object, classroomId: ?string, filled: boolean,
+ *   topic: ?string, sortDate: string}>}} `steps` は作る順。`classroomId` があれば、作らずにその課題へ中身を入れる。
+ *   `filled` は中身がもうあるもの（スターターだけを送り直す。先生が直した中身を上書きしない）
  */
 const planUnit = ({ index, unit, classrooms, now, unsent = [] }) => {
     const progress = unitProgress(index, unit, classrooms, unsent);
@@ -96,6 +99,7 @@ const planUnit = ({ index, unit, classrooms, now, unsent = [] }) => {
                 time,
                 done,
                 classroomId: rows.length > 0 ? rows[0].classroomId : null,
+                filled: rows.length > 0 && hasContent(rows[0]),
                 topic,
                 sortDate: new Date(keys[i]).toISOString(),
             }))

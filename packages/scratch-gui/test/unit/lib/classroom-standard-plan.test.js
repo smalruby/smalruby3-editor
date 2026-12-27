@@ -35,15 +35,16 @@ describe('planUnit', () => {
         const { done, steps } = plan([made('chat-1'), made('chat-2', { hasAssignment: false })]);
         expect(done).toBe(1);
         expect(steps.map((s) => s.classroomId)).toEqual(['c-chat-2', null, null]);
+        expect(steps.some((s) => s.filled)).toBe(false);
     });
 
     test('one the teacher made into a lesson only is not overwritten', () => {
         expect(plan([made('chat-1', { hasAssignment: false, hasLesson: true })]).done).toBe(1);
     });
 
-    test('one whose starter may not have arrived is filled again', () => {
+    test('one whose starter may not have arrived gets only the starter again', () => {
         const { steps } = plan([made('chat-1')], { unsent: ['c-chat-1'] });
-        expect(steps[0].classroomId).toBe('c-chat-1');
+        expect(steps[0]).toMatchObject({ classroomId: 'c-chat-1', filled: true });
     });
 
     test('a session made before its id was changed counts', () => {

@@ -16,6 +16,7 @@ import {
     createdStandardRow,
     createStandardClassroom,
     fillStandardClassroom,
+    resendStandardStarter,
 } from '../lib/classroom-standard-create.js';
 import { standardMessages, standardTextMessages } from '../lib/classroom-standard-messages.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
@@ -146,7 +147,11 @@ const useStandardAssign = ({
                 const created = await call((token) => createStandardClassroom(token, group, creation));
                 if (current.cancelled) return null;
                 markClassroomCreated(created.classroomId);
-                setClassrooms((prev) => [...prev, createdStandardRow(created, creation)]);
+                // The list read again meanwhile (a renewed login does it) may have it already.
+                setClassrooms((prev) => [
+                    ...prev.filter((c) => c.classroomId !== created.classroomId),
+                    createdStandardRow(created, creation),
+                ]);
                 setGroups((prev) =>
                     prev.map((g) => (g.groupId === group.groupId ? appendReusedTopic(g, created.topic) : g)),
                 );
@@ -168,17 +173,20 @@ const useStandardAssign = ({
                 if (creation.starterUrl) {
                     changePlan(group.groupId, (plan) => ({ unsent: [...without(plan), classroomId] }));
                 }
+                const onFilled = () => {
+                    if (current.cancelled) return;
+                    setClassrooms((prev) =>
+                        prev.map((c) =>
+                            c.classroomId === classroomId
+                                ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
+                                : c,
+                        ),
+                    );
+                };
                 await call((token) =>
-                    fillStandardClassroom(token, classroomId, creation, () => {
-                        if (current.cancelled) return;
-                        setClassrooms((prev) =>
-                            prev.map((c) =>
-                                c.classroomId === classroomId
-                                    ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
-                                    : c,
-                            ),
-                        );
-                    }),
+                    step.filled
+                        ? resendStandardStarter(token, classroomId, creation)
+                        : fillStandardClassroom(token, classroomId, creation, onFilled),
                 );
                 if (creation.starterUrl) changePlan(group.groupId, (plan) => ({ unsent: without(plan) }));
                 return !current.cancelled;
@@ -256,8 +264,8 @@ const useStandardAssign = ({
         if (error) {
             log.error('Making the standard assignments stopped:', error);
             if (error.isNetworkError) message = intl.formatMessage(classroomNetworkMessages.network);
-            // Not an answer of the server: a file of the standard assignments could not be read.
-            else if (!error.status) message = intl.formatMessage(standardMessages.loadFailed);
+            // Not an answer of the server or the storage: a file of the standard assignments could not be read.
+            else if (!error.status && !error.isUploadError) message = intl.formatMessage(standardMessages.loadFailed);
             // A lost login is told by handleTeacher401.
             else if (error.status !== 401) message = translateError(intl, error);
         }

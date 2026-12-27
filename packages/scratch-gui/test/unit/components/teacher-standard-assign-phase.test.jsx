@@ -96,6 +96,15 @@ describe('TeacherStandardAssignPhase', () => {
         expect(document.activeElement).toBe(select('g2', 2));
     });
 
+    test('goes to the first one left open, and again when pressed again (P12)', () => {
+        const left = { units: ['chat', null] };
+        renderPhase({ asked: true, items: [item('g1', '1年1組', left), item('g2', '2年1組', left)] });
+        expect(document.activeElement).toBe(select('g1', 2));
+        submit().focus();
+        fireEvent.click(submit());
+        expect(document.activeElement).toBe(select('g1', 2));
+    });
+
     test('one already there in full cannot be chosen (P7)', () => {
         const made = (id) => ({ groupId: 'g1', standardSource: { id }, hasAssignment: true });
         renderPhase({}, { classrooms: [made('chat-1'), made('chat-2'), made('sensor-1')] });

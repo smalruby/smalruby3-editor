@@ -43,6 +43,12 @@ const createdStandardRow = (created, creation) => ({
     coTeacherEmails: [],
 });
 
+const uploadStarter = async (starterUrl, uploadUrl) => {
+    const response = await fetch(starterUrl);
+    if (!response.ok) throw new Error(`Failed to load ${starterUrl}`);
+    await classroomAPI.uploadToPresignedUrl(uploadUrl, await response.arrayBuffer(), 'application/octet-stream');
+};
+
 /**
  * 課題に中身を入れ、スターターがあれば送る。
  * @param {string} idToken - 先生の ID トークン
@@ -59,14 +65,28 @@ const fillStandardClassroom = async (idToken, classroomId, creation, onFilled) =
     });
     onFilled();
     if (creation.starterUrl && result && result.starterUploadUrl) {
-        const response = await fetch(creation.starterUrl);
-        if (!response.ok) throw new Error(`Failed to load ${creation.starterUrl}`);
-        await classroomAPI.uploadToPresignedUrl(
-            result.starterUploadUrl,
-            await response.arrayBuffer(),
-            'application/octet-stream',
-        );
+        await uploadStarter(creation.starterUrl, result.starterUploadUrl);
     }
 };
 
-export { createdStandardRow, createStandardClassroom, fillStandardClassroom };
+/**
+ * 中身はもう入っていて、スターターだけが届いていないかもしれない課題へ、スターターを送り直す。
+ * 先生があとから直したものは変えない: ページとレッスンはそのまま送り返し、スターターがもうある
+ * （返事だけ失われた・先生が別のものを入れた）ときと、先生が外したときは、何もしない。
+ * @param {string} idToken - 先生の ID トークン
+ * @param {string} classroomId - 課題
+ * @param {object} creation - buildStandardCreations の 1 つ（`starterUrl` がある）
+ */
+const resendStandardStarter = async (idToken, classroomId, creation) => {
+    const { assignment } = await classroomAPI.getAssignment(idToken, classroomId);
+    if (!assignment || !assignment.starterUrl) return;
+    const there = await fetch(assignment.starterUrl);
+    if (there.ok) return;
+    const { starterUploadUrl } = await classroomAPI.setAssignment(idToken, classroomId, {
+        pages: assignment.pages.map(({ text, imageKey }) => ({ text, ...(imageKey ? { imageKey } : {}) })),
+        newStarter: true,
+    });
+    await uploadStarter(creation.starterUrl, starterUploadUrl);
+};
+
+export { createdStandardRow, createStandardClassroom, fillStandardClassroom, resendStandardStarter };
