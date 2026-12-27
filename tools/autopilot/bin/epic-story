@@ -7,10 +7,11 @@
 //     出力（1 行の JSON）: {"ok":true|false,"mode":"stories|internal|follow-up|missing","problems":[...],"stories":[...]}
 //   tools/autopilot/bin/epic-story write <EPIC> <節のファイル> [--repo owner/name]
 //     節（「## ストーリー」から始まる Markdown）を確かめてから、EPIC の本文に入れる（あれば節だけを置きかえる）。
-//     足りないものがあれば書かない。出力は check と同じ形
+//     足りないものがあれば書かない。出力は check と同じ形。信用しない人が最後に書いた本文は書きかえずに失敗する（終了コード 1）
 //   tools/autopilot/bin/epic-story children <EPIC> [<子の番号>...] [--repo owner/name]
 //     子（番号を渡せばその子だけ）がストーリーをたどれるか。
 //     出力: {"missing":[{"number":N,"reason":"..."}],"uncovered":["S2"]}（uncovered = どの子も作らないストーリー）
+//     フォローアップの EPIC なら、元の EPIC のストーリーをたどれるかを見る（uncovered は空）
 // 終了コード: 0 = そろっている / 2 = 足りないものがある / 1 = 道具の失敗 / 64 = 使い方の誤り
 // gh は Bot のトークンで呼ぶ（worker には個人のトークンが無い）。
 const { execFileSync } = require('child_process');
@@ -18,6 +19,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const st = require('../src/epic-story');
+const { issueTrustPlan, issueTrustLogins } = require('../src/phases');
+const { getIssueAuthorship, resolvePermissions } = require('../src/project');
 
 const BOT_GH = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
 
@@ -38,15 +41,30 @@ function patchIssueBody(repo, number, body) {
     }
 }
 
-function write(repo, epic, file) {
-    const section = fs.readFileSync(file, 'utf8').trim();
-    if (!section.startsWith(`${st.STORY_HEADING}\n`)) {
-        return { ok: false, mode: 'missing', problems: [`ファイルが「${st.STORY_HEADING}」の見出しで始まっていない`], stories: [] };
-    }
+/**
+ * 信用しない人が最後に書いた本文を書きかえない。Bot が最後の書き手になると、daemon の書き手の確かめ（checkIssueTrust・#2901）が
+ * 次から通り、外部の人の文で worker が動いてしまう。本文を読んだあとに呼ぶ（あいだの編集も、最後の書き手として見える）。
+ */
+async function assertTrustedBody(repo, epic) {
+    const deps = { gh: async (args) => gh(args), botToken: async () => null };
+    const authorship = await getIssueAuthorship(repo, epic, null, deps);
+    const permissions = await resolvePermissions(repo, issueTrustLogins(authorship).map((login) => ({ login })), null, deps);
+    if (issueTrustPlan(authorship, permissions).action === 'ok') return;
+    throw new Error(`#${epic} の本文の書き手を信用できない（書きこみの権限が無いか、確かめられない）ので、書きかえません。`
+        + '書きこみの権限がある人間が中身を確かめ、本文を書き直してから、もう一度流してください。');
+}
+
+async function write(repo, epic, file) {
+    const section = fs.readFileSync(file, 'utf8');
+    const problems = st.sectionProblems(section);
+    if (problems.length) return { ok: false, mode: 'missing', problems, stories: [] };
     const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
     const body = st.upsertStorySection(issue.body, section);
     const result = st.checkEpicStory({ title: issue.title, body });
-    if (result.ok && body !== issue.body) patchIssueBody(repo, epic, body);
+    if (result.ok && body !== issue.body) {
+        await assertTrustedBody(repo, epic);
+        patchIssueBody(repo, epic, body);
+    }
     return result;
 }
 
@@ -58,13 +76,17 @@ function children(repo, epic, only) {
     const absent = only.filter((n) => !all.some((c) => c.number === n))
         .map((number) => ({ number, reason: `#${epic} の sub-issue ではない` }));
     const target = only.length ? all.filter((c) => only.includes(c.number)) : all;
+    if (story.origin) {
+        const origin = st.checkEpicStory(ghJson(['api', `repos/${repo}/issues/${story.origin}`]));
+        return { missing: [...absent, ...st.childrenMissingStory({ epic: story.origin, story: origin, children: target })], uncovered: [] };
+    }
     return {
         missing: [...absent, ...st.childrenMissingStory({ epic, story, children: target })],
         uncovered: st.uncoveredStories({ epic, story, children: all }),
     };
 }
 
-function main() {
+async function main() {
     const argv = process.argv.slice(2);
     const at = argv.indexOf('--repo');
     const repo = (at >= 0 && argv.splice(at, 2)[1]) || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
@@ -79,16 +101,14 @@ function main() {
     }
     let out;
     if (cmd === 'check') out = st.checkEpicStory(ghJson(['api', `repos/${repo}/issues/${epic}`]));
-    else if (cmd === 'write') out = write(repo, epic, rest[0]);
+    else if (cmd === 'write') out = await write(repo, epic, rest[0]);
     else out = children(repo, epic, nums);
     process.stdout.write(`${JSON.stringify(out)}\n`);
     const bad = cmd === 'children' ? out.missing.length || out.uncovered.length || out.problems : !out.ok;
     if (bad) process.exitCode = 2;
 }
 
-try {
-    main();
-} catch (e) {
+main().catch((e) => {
     process.stderr.write(`epic-story: ${e.message}\n`);
     process.exit(1);
-}
+});

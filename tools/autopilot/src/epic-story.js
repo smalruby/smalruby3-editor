@@ -34,9 +34,10 @@ function isBlankValue(value) {
 function visibleLines(body) {
     let fence = null;
     const lines = String(body || '').split('\n').map((line) => {
-        const m = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+        const m = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
         if (fence) {
-            if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null;
+            // 閉じの行には記号のほかに何も書けない（中の「```js」を閉じと取りちがえない）
+            if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !m[2].trim()) fence = null;
             return '';
         }
         if (m) { fence = m[1]; return ''; }
@@ -119,6 +120,18 @@ function checkEpicStory(epic) {
 }
 
 /**
+ * 節のファイルを本文に入れてよい形か。ほかの節の見出しが混ざっていると、次に書き直すときに置きかえの範囲の外に残り、
+ * 書くたびに本文に増えるので断る。
+ * @param {string} section
+ * @returns {string[]} だめな理由（空なら入れてよい）
+ */
+function sectionProblems(section) {
+    const [first, ...rest] = visibleLines(String(section || '').replace(/\r\n?/g, '\n').trim());
+    if (first.trim() !== STORY_HEADING) return [`ファイルが「${STORY_HEADING}」の見出しで始まっていない`];
+    return rest.filter((l) => /^#{1,2}\s/.test(l)).map((l) => `ファイルに、ほかの節の見出し「${l.trim()}」がある（ストーリーの節だけを書く）`);
+}
+
+/**
  * 本文の「## ストーリー」の節を置きかえる。無ければ「## 子」の前か末尾に足す。ほかの節は変えない（冪等）。
  * @param {string|null} body
  * @param {string} section 見出しから始まる節
@@ -160,7 +173,7 @@ function isClosed(child) { return /^closed$/i.test(String(child.state || '')); }
 /**
  * もとのストーリーをたどれない子。閉じた子は数えない（もう直せない）。
  * @param {{epic:number, story:object, children:Array<{number:number, body?:string, state?:string}>}} p
- *   story は checkEpicStory の戻り値
+ *   story は checkEpicStory の戻り値。フォローアップの EPIC の子なら、epic と story は元の EPIC のもの
  * @returns {Array<{number:number, reason:string}>}
  */
 function childrenMissingStory({ epic, story, children }) {
@@ -195,6 +208,7 @@ module.exports = {
     STORY_HEADING,
     STORY_ITEMS,
     checkEpicStory,
+    sectionProblems,
     upsertStorySection,
     parseStoryRefs,
     childrenMissingStory,

@@ -83,6 +83,8 @@ tools/autopilot/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"
    ```bash
    tools/autopilot/bin/epic-story write "$AUTOPILOT_ISSUE" "tmp/epic-story-$AUTOPILOT_ISSUE.md" --repo "$AUTOPILOT_REPO"
    ```
+
+   「本文の書き手を信用できない」で止まったら、ほかの道具で本文を書きかえずに、`"hitlKind":"environment"` の HITL で人間に返す。
 3. 先生も生徒も使わない EPIC（autopilot・CI・infra の内側だけ）は、`だれのため: ...` の 1 行でよい。画面・教材・動きのどれかが
    先生や生徒に届くなら、この形で済ませない。
 4. **人間に聞くのは、上の文書と EPIC の本文から決められないことだけ**。AI の案を本文に入れたうえで、分解案の 🙋 に `questions`

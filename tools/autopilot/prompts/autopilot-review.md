@@ -276,7 +276,8 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   **「<EPIC> のフォローアップ」の EPIC に入れない**（人間の決め・#4281。フォローアップの EPIC はリリース確認で後回しにしたもの
   `Rn: ok (a)` だけの置き場）。次のどちらかにする:
   1. **同じ EPIC で直す**: 上の最後の行のかわりに、follow-up を**元の EPIC（この Issue の親）の sub-issue**にする。daemon が
-     本文の行頭に `autopilot-base: <EPIC の topic>` を足し、同じ EPIC の topic に入る（元の EPIC のリリース確認でまとめて見る）:
+     本文の行頭に `autopilot-base: <EPIC の topic>` を足し、同じ EPIC の topic に入る（元の EPIC のリリース確認でまとめて見る）。
+     本文の行頭に `ストーリー: #<EPIC> S1 — <どの部分を直すか>` も書く（`docs/autopilot/epic-story.md`）:
 
      ```bash
      EPIC=$(bin/bot-gh api "repos/$REPO/issues/$AUTOPILOT_ISSUE/parent" --jq .number 2>/dev/null || true)

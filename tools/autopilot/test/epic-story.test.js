@@ -49,6 +49,8 @@ test('節が無い EPIC は、理由を出して落ちる', () => {
     // コードブロックと HTML コメントの中の例は、節とみなさない
     assert.match(problems(`\`\`\`\n${epicBody(TEACHER, STUDENT)}\n\`\`\``), /節が無い/);
     assert.match(problems(`<!--\n${epicBody(TEACHER, STUDENT)}\n-->`), /節が無い/);
+    // コードブロックの中の「```js」は閉じではない（閉じと取りちがえると、あとの本物の節が見えなくなる）
+    assert.strictEqual(problems(`\`\`\`\n\`\`\`js\n\`\`\`\n\n${epicBody(TEACHER, STUDENT)}`), '');
 });
 
 test('項目が無い・空・仮の言葉のままなら、どのストーリーのどの項目かを出して落ちる', () => {
@@ -125,13 +127,31 @@ test('childrenMissingStory: たどれない子を、理由つきで返す', () =
     assert.deepStrictEqual(st.childrenMissingStory({ epic: 10, story: internal, children: [children[6], children[1]] }).map((x) => x.number), [2]);
 });
 
+test('childrenMissingStory: フォローアップの EPIC の子は、元の EPIC のストーリーを指す', () => {
+    const origin = st.checkEpicStory({ body: epicBody(TEACHER, STUDENT) });
+    const children = [
+        { number: 1, state: 'open', body: 'ストーリー: #20 S1 — 直し' },
+        { number: 2, state: 'open', body: 'ストーリー: #30 — 直し' },
+        { number: 3, state: 'open', body: 'ストーリー: #20 S9 — 直し' },
+    ];
+    assert.deepStrictEqual(st.childrenMissingStory({ epic: 20, story: origin, children }).map((x) => x.number), [2, 3]);
+});
+
+test('sectionProblems: 節のファイルに、ほかの節の見出しがあれば書かせない', () => {
+    const section = `## ストーリー\n\n${TEACHER}\n\n${STUDENT}`;
+    assert.deepStrictEqual(st.sectionProblems(section), []);
+    assert.match(st.sectionProblems('本文').join(), /見出しで始まっていない/);
+    // 残すと、書き直すたびに「## 子」が本文に増える
+    assert.match(st.sectionProblems(`${section}\n\n## 子\n\n- #1`).join(), /「## 子」/);
+});
+
 test('uncoveredStories: どの子も作らないストーリーが分かる（閉じた子も数える）', () => {
     const story10 = st.checkEpicStory({ body: epicBody(TEACHER, STUDENT) });
     assert.deepStrictEqual(st.uncoveredStories({ epic: 10, story: story10, children: [{ number: 1, body: 'ストーリー: #10 S1 — x', state: 'closed' }] }), ['S2']);
 });
 
 /** 道具を、にせの bin/bot-gh・bin/bot-git で動かす（GitHub にも git のリモートにも触らない） */
-function sandbox(epic, children = []) {
+function sandbox(epic, children = [], { editor = null, origin = null } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'epic-story-'));
     fs.mkdirSync(path.join(dir, 'bin'));
     fs.mkdirSync(path.join(dir, 'tools/autopilot/bin'), { recursive: true });
@@ -141,12 +161,20 @@ function sandbox(epic, children = []) {
     }
     fs.writeFileSync(path.join(dir, 'epic.json'), JSON.stringify(epic));
     fs.writeFileSync(path.join(dir, 'children.json'), JSON.stringify([children]));
+    fs.writeFileSync(path.join(dir, 'origin.json'), JSON.stringify(origin));
+    const user = (login) => ({ __typename: 'User', login, databaseId: 1 });
+    fs.writeFileSync(path.join(dir, 'authorship.json'), JSON.stringify({ data: { repository: { issue: {
+        author: user('maintainer'),
+        userContentEdits: { nodes: editor ? [{ editedAt: '2026-12-27T00:00:00Z', editor: user(editor) }] : [] },
+    } } } }));
     const exe = (name, src) => fs.writeFileSync(path.join(dir, 'bin', name), `#!/usr/bin/env node\n${src}`, { mode: 0o755 });
     exe('bot-gh', `const fs=require('fs');const a=process.argv.slice(2);const d=${JSON.stringify(dir)};
 fs.appendFileSync(d+'/calls.log',a.join(' ')+'\\n');
 if(a.includes('PATCH')){const b=JSON.parse(fs.readFileSync(a[a.indexOf('--input')+1],'utf8'));
 fs.writeFileSync(d+'/epic.json',JSON.stringify({...JSON.parse(fs.readFileSync(d+'/epic.json','utf8')),...b}));}
-else process.stdout.write(fs.readFileSync(d+(a.join(' ').includes('/sub_issues')?'/children.json':'/epic.json'),'utf8'));`);
+else{const q=a.join(' ');const p=q.match(/collaborators\\/([^/]+)\\/permission/);
+if(p){if(p[1]!=='maintainer'){process.stderr.write('gh: Not Found (HTTP 404)');process.exit(1);}process.stdout.write('admin');}
+else process.stdout.write(fs.readFileSync(d+(a[1]==='graphql'?'/authorship.json':q.includes('/sub_issues')?'/children.json':/issues\\/20$/.test(q)?'/origin.json':'/epic.json'),'utf8'));}`);
     exe('bot-git', `require('fs').appendFileSync(${JSON.stringify(dir)}+'/calls.log','git '+process.argv.slice(2).join(' ')+'\\n');`);
     exe('git', `if(process.argv[2]==='ls-remote')process.stdout.write('0\\trefs/heads/topic/x-10\\n');`);
     const run = (bin, ...args) => spawnSync(process.execPath, [path.join(dir, 'tools/autopilot/bin', bin), ...args], {
@@ -198,6 +226,27 @@ test('epic-story check / write / children', (t) => {
     const out = JSON.parse(kids.stdout);
     assert.deepStrictEqual(out.missing.map((m) => m.number), [11]);
     assert.deepStrictEqual(out.uncovered, ['S1', 'S2']);
+});
+
+test('epic-story write: 信用しない人が最後に書いた本文は書きかえない（Bot が最後の書き手になり、書き手の確かめを通ってしまう）', (t) => {
+    const s = sandbox({ number: 10, title: 'feat(x): y', body: '理由' }, [], { editor: 'outsider' });
+    t.after(() => fs.rmSync(s.dir, { recursive: true, force: true }));
+    const file = path.join(s.dir, 'story.md');
+    fs.writeFileSync(file, `## ストーリー\n\n${TEACHER}\n\n${STUDENT}\n`);
+    const r = s.run('epic-story', 'write', '10', file);
+    assert.strictEqual(r.status, 1, r.stdout);
+    assert.match(r.stderr, /書き手/);
+    assert.strictEqual(s.epic().body, '理由');
+});
+
+test('epic-story children: フォローアップの EPIC では、元の EPIC のストーリーで確かめる', (t) => {
+    const s = sandbox({ number: 30, title: 'x', body: fu.renderFollowUpEpicBody({ epic: 20 }) },
+        [{ number: 31, state: 'open', body: 'ストーリー: #20 S1 — 直し' }, { number: 32, state: 'open', body: '本文' }],
+        { origin: { number: 20, title: 'y', body: epicBody(TEACHER, STUDENT) } });
+    t.after(() => fs.rmSync(s.dir, { recursive: true, force: true }));
+    const out = JSON.parse(s.run('epic-story', 'children', '30').stdout);
+    assert.deepStrictEqual(out.missing.map((m) => m.number), [32]);
+    assert.deepStrictEqual(out.uncovered, [], '元の EPIC で済んだストーリーは、漏れに数えない');
 });
 
 test('手順書と決まりが、ペルソナの文書とストーリーの検査を持つ', () => {
