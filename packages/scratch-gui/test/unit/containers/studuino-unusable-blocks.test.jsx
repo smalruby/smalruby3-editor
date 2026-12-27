@@ -95,7 +95,7 @@ describe('StuduinoUnusableBlocks', () => {
         });
         expect(markUnusableBlocks).toHaveBeenLastCalledWith(['looks']);
         expect(screen.getByTestId('studuino-unusable-blocks-banner')).toHaveTextContent(
-            '1 blocks can not be used in the Studuino mode',
+            '1 block can not be used in the Studuino mode',
         );
         expect(screen.queryByTestId('studuino-unusable-blocks-banner-close')).toBeNull();
     });
@@ -105,7 +105,7 @@ describe('StuduinoUnusableBlocks', () => {
             renderBlocks({ vm: fakeVm(unusableBlocks()), normalModeMarks: true });
             expect(markUnusableBlocks).toHaveBeenLastCalledWith(['looks']);
             expect(screen.getByTestId('studuino-unusable-blocks-banner')).toHaveTextContent(
-                '1 blocks can not be used in the Studuino mode',
+                '1 block can not be used in the Studuino mode',
             );
             expect(screen.getByTestId('studuino-unusable-blocks-banner-close')).toBeInTheDocument();
         });

@@ -88,7 +88,26 @@ describe('buildStreamEvents (B5)', () => {
 
     test('missing lists and dates are tolerated', () => {
         expect(buildStreamEvents(undefined, undefined, NOW)).toEqual([]);
-        expect(buildStreamEvents([assignment({ createdAt: undefined, expiresAt: undefined })], [], NOW)).toEqual([]);
+        // An assignment whose dates cannot be read is still listed as created (#4363).
+        expect(
+            buildStreamEvents([assignment({ createdAt: undefined, expiresAt: undefined })], [], NOW).map((e) => ({
+                key: e.key,
+                date: e.date,
+            })),
+        ).toEqual([{ key: 'created-c1', date: null }]);
+    });
+
+    test('an assignment with an unreadable createdAt is listed as created after the dated ones (#4363)', () => {
+        const events = buildStreamEvents(
+            [
+                assignment({ classroomId: 'n', createdAt: 'not a date' }),
+                assignment({ classroomId: 'a', createdAt: '2026-10-05T00:00:00.000Z' }),
+            ],
+            [assignment({ classroomId: 'x', createdAt: undefined, archivedAt: '2026-10-10T00:00:00.000Z' })],
+            NOW,
+        );
+        expect(summarize(events)).toEqual(['archived:x', 'created:a', 'created:n', 'created:x']);
+        expect(events.find((e) => e.key === 'created-n').date).toBeNull();
     });
 
     test('each event has a stable unique key', () => {

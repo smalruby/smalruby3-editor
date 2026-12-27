@@ -15,7 +15,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         migrateGroups: (...args) => mockMigrateGroups(...args),
     },
 }));
-jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn() }));
+jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn(), warn: jest.fn() }));
 
 const baseProps = {
     handleTeacher401: jest.fn(),

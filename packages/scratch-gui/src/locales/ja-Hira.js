@@ -339,7 +339,9 @@ export default {
     'gui.classroom.error.classroomInactiveJoin':
         'このかだいはおわっています。いまのかだいのさんかコードを、せんせいにきいてください。',
     'gui.classroom.error.classroomInactiveSubmit':
-        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにしらせてください。',
+        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［なまえをつけてほぞん...］でのこして、せんせいにつたえてください。',
     'gui.classroom.studentStatus.teacherComment': 'せんせいから',
     'gui.classroom.previousComment.context': 'ぜんかいのかだい「{assignmentName}」',
     'gui.classroom.previousComment.contextNoName': 'ぜんかいのかだい',
@@ -417,8 +419,19 @@ export default {
     'gui.classroom.submitDone.backToTodayNote': '『{name}』',
     'gui.classroom.refresh': 'よみこみなおす',
     'gui.classroom.joinCode.fullscreenShort': 'ぜんがめん',
+    'gui.classroom.error.networkUnreachableStudent':
+        'サーバーにつながりませんでした。インターネットにつながっているかたしかめて、なおらなければせんせいにつたえてください。',
+    'gui.classroom.error.uploadFailedSubmit':
+        'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［なまえをつけてほぞん...］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.uploadFailed':
+        'ファイルをアップロードできませんでした。すこしまってから、もういちどためしてください。',
     'gui.classroom.error.joinTitle': 'さんかできませんでした',
     'gui.classroom.error.switchSeatTitle': 'せきをきりかえられませんでした',
+    'gui.classroom.error.urlJoinKept':
+        'いまのかだい（{assignmentName}）のままです。URLのかだいはひらけませんでした。{reason}',
+    'gui.classroom.error.urlJoinKeptNoName': 'いまのかだいのままです。URLのかだいはひらけませんでした。{reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'このかだいにはいまさんかコードがないので、ここではしゅっせきばんごうをえらびなおせません。せんせいにしゅっせきばんごうをつたえてください。',
     'gui.classroom.error.seatTaken': 'このせきはすでにつかわれています。べつのせきをえらんでください。',
@@ -2108,6 +2121,8 @@ export default {
         '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodyExpired':
         '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［なまえをつけてほぞん...］で ほぞんしてください。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.move': 'うつる',
     'gui.classroom.classAssignments.currentExpired':
         'いまの かだい「{name}」は ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
@@ -2131,7 +2146,7 @@ export default {
     'gui.classroom.classAssignments.past': 'これまでの かだい（{count}）',
     'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
     'gui.classroom.classAssignments.noSeat':
-        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
+        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに つたえてください。',
     'gui.classroom.classAssignments.kickPendingCall':
         'てをあげて、せんせいを よんでください。「{name}」の しゅっせきばんごう{seat}の せきを まっています。',
     'gui.classroom.classAssignments.kickStop': 'まつのを やめる',

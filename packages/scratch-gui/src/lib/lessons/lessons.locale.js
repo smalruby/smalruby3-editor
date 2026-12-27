@@ -1407,7 +1407,7 @@ export const en = {
         'You can practice what you missed in these challenges. It is up to you to do them.',
     'gui.lessons.readiness.offerTitle': 'Take the readiness check first?',
     'gui.lessons.readiness.offerDetail':
-        'It checks what this course uses with {count} questions. If you miss one, it recommends a challenge.',
+        'It checks what this course uses with {count, plural, one {# question} other {# questions}}. If you miss one, it recommends a challenge.',
     'gui.lessons.readiness.offerYes': 'Take the check',
     'gui.lessons.readiness.offerSkip': 'Start this challenge',
     'gui.lessons.assignment.label': 'Assignment',
