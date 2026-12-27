@@ -3,9 +3,11 @@ import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import LessonAssignmentBand from '../../../src/components/lesson-assignment-band/lesson-assignment-band.jsx';
+import LessonAssignmentBand, {
+    messages as bandMessages,
+} from '../../../src/components/lesson-assignment-band/lesson-assignment-band.jsx';
 import { assignmentProgress, normalizeAssignmentLesson } from '../../../src/lib/lessons/assignment-progress.js';
-import { en, ja } from '../../../src/lib/lessons/lessons.locale.js';
+import { en, ja, jaHira } from '../../../src/lib/lessons/lessons.locale.js';
 
 const record = { completedAt: '2026-11-15T01:00:00.000Z', courseId: 'blocks-l1-click-say', lessonId: 'l' };
 const progressOf = (...ids) => ({ version: 1, challenges: Object.fromEntries(ids.map((id) => [id, record])) });
@@ -56,6 +58,37 @@ describe('LessonAssignmentBand', () => {
     test('English wording', () => {
         const { getByTestId } = renderBand({ status: assignmentProgress(lesson(), progressOf()) });
         expect(getByTestId('lesson-assignment-remaining')).toHaveTextContent('4 more (★ 1) to clear the assignment');
+    });
+
+    describe('the goal reads well for one challenge and for more (#4897)', () => {
+        const one = { challengeIds: ['blocks-l1-key-sound'], requiredChallengeIds: [] };
+        const count = (n) => ({ completion: { type: 'count', count: n } });
+        const jaOptions = { locale: 'ja', messages: ja };
+        const jaHiraOptions = { locale: 'ja-Hira', messages: jaHira };
+        test.each([
+            ['en, all of 1', one, undefined, 'Goal: 1 challenge'],
+            ['en, all of 4', {}, undefined, 'Goal: all 4'],
+            ['en, 1 with ★', count(1), undefined, 'Goal: 1 challenge (★)'],
+            ['en, 3 with ★', count(3), undefined, 'Goal: 3, including ★'],
+            ['en, 1 without ★', { ...count(1), requiredChallengeIds: [] }, undefined, 'Goal: 1 challenge'],
+            ['en, 3 without ★', { ...count(3), requiredChallengeIds: [] }, undefined, 'Goal: 3'],
+            ['ja, all of 1', one, jaOptions, '条件: 全部（1 こ）'],
+            ['ja, all of 4', {}, jaOptions, '条件: 全部（4 こ）'],
+            ['ja-Hira, all of 1', one, jaHiraOptions, 'じょうけん: ぜんぶ（1 こ）'],
+        ])('%s', (_name, overrides, options, expected) => {
+            const l = lesson(overrides);
+            const { getByTestId } = renderBand(
+                { completionAll: l.completion.type === 'all', status: assignmentProgress(l, progressOf()) },
+                options,
+            );
+            expect(getByTestId('lesson-assignment-band-condition').textContent).toBe(expected);
+        });
+
+        test('the default messages of the goal are the same as the en locale', () => {
+            for (const key of ['conditionAll', 'conditionCount', 'conditionCountNoRequired']) {
+                expect(bandMessages[key].defaultMessage).toBe(en[bandMessages[key].id]);
+            }
+        });
     });
 
     test('cleared: ✓ and, for a work-submit assignment, the guidance and the submit button', () => {
