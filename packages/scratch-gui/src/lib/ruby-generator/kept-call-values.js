@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (calls of the methods of the program kept in lines, issue #5353) ===
 import { rubyMarkersOf } from '../ruby-markers.js';
+import { rubyMethodNameOfProccode } from '../ruby-method-name';
 import { METHOD_OPCODES } from './kept-return-values.js';
 import {
     caseInfoOf,
@@ -82,6 +83,23 @@ export default function (Generator) {
         const caseInfo = caseInfoOf(Generator, statement);
         const next = caseInfo && Generator.getBlock(statement.inputs.SUBSTACK2?.block);
         return Boolean(next) && caseInfoOf(Generator, next)?.id === caseInfo.id && readsCall(next, key);
+    };
+
+    Generator.readsCall = readsCall;
+
+    /**
+     * The call just before a block that returns its value from a method (`foo(n)` as the last line of a method). The
+     * call has no line of its own, so its trailing comment is written on the line of the block (issue #5363).
+     * @param {object} block - The block.
+     * @returns {?object} The procedures_call block, or null.
+     */
+    Generator.callReturnedBy = function (block) {
+        if (!this.isRubyReturnAssignment(block)) return null;
+        const call = this.getBlock(block.parent);
+        if (call?.opcode !== 'procedures_call' || call.next !== block.id) return null;
+        if (this.keptReturnNameOf(call) !== null) return null;
+        const key = callKeyOf(call) ?? rubyMethodNameOfProccode(call.mutation.proccode);
+        return readsCall(block, key) ? call : null;
     };
 
     const isBang = (block) => String(Generator.getFieldValue(block, 'METHOD') || '').endsWith('!');

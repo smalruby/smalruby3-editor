@@ -494,6 +494,10 @@ export default function (Generator) {
                     commentCode += `${this.prefixLines(filteredComment, '# ')}\n`;
                 }
             }
+            if (inlineComment.trim().length === 0) {
+                const call = this.callReturnedBy(block);
+                if (call) inlineComment = userCommentParts(this.getCommentText(call) || '').inline;
+            }
             const inputs = this.getInputs(block);
             for (const name in inputs) {
                 const input = inputs[name];

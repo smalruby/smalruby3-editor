@@ -316,8 +316,12 @@ export default function (Generator) {
                 delete block.isExpression;
                 return [blockToMethod(block, true).trim(), Generator.ORDER_FUNCTION_CALL];
             }
-            // Statement mode, but it will be handled as an expression by the next block.
-            return '';
+            // The projects saved before have no marker on the call whose value the method returns (issue #5363):
+            // the next block writes it. When that block does not read its value, the call is a line of its own.
+            const methodName = rubyMethodNameOfProccode(block.mutation.proccode);
+            if (Generator.readsCall(nextBlock, methodName)) {
+                return Generator.keepOrCacheCall(block, methodName, blockToMethod(block, true).trim());
+            }
         }
         return blockToMethod(block, true);
     };
