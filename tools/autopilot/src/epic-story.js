@@ -43,7 +43,8 @@ function visibleLines(body) {
         if (m) { fence = m[1]; return ''; }
         return line;
     });
-    return lines.join('\n').replace(/<!--[\s\S]*?-->/g, (s) => s.replace(/[^\n]/g, '')).split('\n');
+    // 文中のコード（`<!--` など）は先に読み飛ばす。コメントの始まりと取りちがえると、あとの節が見えなくなる
+    return lines.join('\n').replace(/`[^`\n]*`|<!--[\s\S]*?-->/g, (s) => (s[0] === '`' ? s : s.replace(/[^\n]/g, ''))).split('\n');
 }
 
 /** 節の行の範囲 `{start, end}`（start は見出しの行・end は次の節の行）。無ければ null */

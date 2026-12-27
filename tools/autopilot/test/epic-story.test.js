@@ -49,6 +49,8 @@ test('節が無い EPIC は、理由を出して落ちる', () => {
     // コードブロックと HTML コメントの中の例は、節とみなさない
     assert.match(problems(`\`\`\`\n${epicBody(TEACHER, STUDENT)}\n\`\`\``), /節が無い/);
     assert.match(problems(`<!--\n${epicBody(TEACHER, STUDENT)}\n-->`), /節が無い/);
+    // 文中のコードの `<!--` は、コメントの始まりではない
+    assert.strictEqual(problems(`目印は \`<!--\` で始める\n\n${epicBody(TEACHER, STUDENT)}\n終わりは \`-->\``), '');
     // コードブロックの中の「```js」は閉じではない（閉じと取りちがえると、あとの本物の節が見えなくなる）
     assert.strictEqual(problems(`\`\`\`\n\`\`\`js\n\`\`\`\n\n${epicBody(TEACHER, STUDENT)}`), '');
 });
