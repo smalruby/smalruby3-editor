@@ -77,40 +77,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-detail-footer` | div | 左の列の下の帯の枠（アーカイブの確認・エラー）。確認を出すと、この枠を見えるところまでスクロールする（中の確認の箱は伸びるアニメーションをするので、箱ではなく枠に合わせる・#3465） |
 | `classroom-download-all` | button (menuitem) | ⋮の「全作品ダウンロード」 |
 
-### レッスンの進み具合 (先生・レッスンの課題だけ)
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-tab-progress` | button | 「進み具合」タブ（レッスンを紐付けた課題だけ） |
-| `classroom-member-{memberId}` | button | 座席。`data-seat-color` = `empty` / `joined` / `submitted` / `returned`（レッスンの課題では代わりに `data-lesson-state` = `notJoined` / `notStarted` / `inProgress` / `cleared`） |
-| `classroom-lesson-seat-legend` | div | 座席の色の凡例（空席・まだ・とちゅう・課題クリア ★・「!」）。レッスンの課題では `classroom-seat-color-legend` の代わりに出る |
-| `classroom-lesson-seat-legend-{kind}` | span | 凡例の 1 項目（`kind` = `empty` / `notStarted` / `inProgress` / `cleared`） |
-| `classroom-lesson-seat-cleared-{n}` | span | 課題クリアした席の ★ |
-| `classroom-lesson-cleared-summary` | span | 「クリア N / 参加 N」 |
-| `classroom-lesson-seat-count-{seat}` | span[role=img] | タイルの「できた数 / 条件の数」（できた数は条件の数で止める） |
-| `classroom-lesson-seat-required-{seat}` | span | タイルの「★ あと n」（必須が残っているときだけ。`role="img"`・`aria-label` は「★ あと n」。中に下の 2 つがあり、CSS がどちらかを出す） |
-| `classroom-lesson-seat-required-full-{seat}` | span | 「★ あと n」（ふつうの高さのタイル） |
-| `classroom-lesson-seat-required-short-{seat}` | span | 「★n」（高さ 52px 以下のタイル。1300×600 で 40 席を 4 行に収めたとき） |
-| `classroom-lesson-seat-stuck-{seat}` | span[role=img] | タイルの「!」（同じチャレンジに 10 分以上・最後の送信から 35 分未満のときだけ） |
-| `classroom-lesson-progress` | div | 「進み具合」タブの中身 |
-| `classroom-lesson-progress-legend` | div | 記号の凡例（✓・前・▶・!・・・★） |
-| `classroom-lesson-progress-legend-advanced` | span | 凡例の「☆ 発展」（必須のある課題に、必須でないチャレンジがあるときだけ） |
-| `classroom-lesson-progress-sort` | select | 並べ方（`seat` / `progress` / `stuck`） |
-| `classroom-lesson-progress-frame` | div | 表の枠（この枠の中だけスクロールする。見出しと席の列は固定） |
-| `classroom-lesson-progress-head-{challengeId}` | th | チャレンジの見出し（縦書き・`title` に全文） |
-| `classroom-lesson-progress-totals` | tr | 見出しの中の「できた人」の行 |
-| `classroom-lesson-progress-total-{challengeId}` | th | 列のできた人の数（上の線がチャレンジの色・`title` に詳しく） |
-| `classroom-lesson-progress-current-{challengeId}` | sup | 列のいまやっている人の数（右肩の青い数。いるときだけ） |
-| `classroom-lesson-progress-loading` | p | はじめの取得が終わるまでの「進み具合を読み込み中…」（メンバータブ・「進み具合」タブ） |
-| `classroom-lesson-progress-error` | p | はじめの取得から失敗したときの「進み具合を読み込めませんでした。…」 |
-| `classroom-lesson-progress-row-{memberId}` | tr | 席の行 |
-| `classroom-lesson-progress-seat-{memberId}` | button | 席番号（押すと右にメンバーの詳細） |
-| `classroom-lesson-progress-cell-{memberId}-{challengeId}` | span | セル（`data-kind` = `done` / `before` / `current` / `stuck` / `todo`） |
-| `classroom-lesson-progress-readiness-{memberId}` | span | じゅんび・おさらいの列の「じゅんび ✓」/「じゅんび △ …」（結果を送った席だけ・`title` に全部の名前） |
-| `classroom-lesson-progress-review-{memberId}` | span | じゅんび・おさらいの列の「おさらい中: <チャレンジ>」（おさらい中の席だけ） |
-| `classroom-lesson-progress-unknown-course` | p | このスモウルビーに無いコースのとき表の代わりに出す文 |
-| `classroom-lesson-progress-csv` | button (menuitem) | ⋮の「進み具合を CSV でダウンロード」（「進み具合」タブのときだけ） |
-
 ### メンバー詳細パネル (先生)
 
 | data-testid | 要素 | 説明 |
@@ -136,10 +102,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-member-remove-confirm-message` | p | 「出席番号 N の生徒を課題から退室させますか？（作品は残ります）」 |
 | `classroom-member-remove-cancel` | button | 確認の［キャンセル］ |
 | `classroom-member-remove-confirm` | button | 確認の［退室させる］（主ボタン。押すとメンバーを退室させる） |
-| `classroom-member-lesson-detail` | div | レッスンの課題の席の詳細（チャレンジの一覧。#1603） |
-| `classroom-member-lesson-detail-count` | span | 「できた数 / 条件の数」（課題クリアなら「課題クリア」） |
-| `classroom-member-lesson-detail-list` | ul | チャレンジの一覧の枠（この枠の中だけスクロール） |
-| `classroom-member-lesson-detail-{challengeId}` | li | チャレンジ 1 行（`data-kind` = `done` / `before` / `current` / `stuck` / `todo`） |
 
 ### ［⛶ 映す］画面（先生）
 
@@ -227,7 +189,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-status-continue-current` | button | 主ボタン「この課題で出した作品から続ける」（リロードしたあと、作品が新しい作品のまま・この課題で出した作品がある・このタブでまだ読み込んでいないときだけ。`classroom-status-continue` の代わりに出す）。押すとその提出物を読み込んで閉じる（確認は出さない） |
 | `classroom-status-start-starter` | button | 主ボタン「スターターから始める」（リロードしたあと、作品が新しい作品のまま・未提出・課題にスターターがあるときだけ。`classroom-status-continue` の代わりに出す）。押すとスターターを読み込んで閉じる |
 | `classroom-status-continue-as-is` | button | 小さなリンク「このまま つづける」（`classroom-status-continue-current` か `classroom-status-start-starter` を出すときだけ）。何も読み込まずに閉じる |
-| `classroom-continue-lesson-button` | button | 「レッスンを続ける」（レッスンの課題だけ。レッスン表を課題のチャレンジだけで開く）。条件を満たすまでは主ボタン、作品も提出する課題で条件を満たしたあとは小さなリンク |
 | `classroom-view-assignment-button` | button | 小さなリンク「課題を見る」（hasAssignment 時のみ） |
 | `classroom-peer-view-button` | button | 小さなリンク「みんなの作品を見る」（他者参照が有効なとき。押すとモーダルを閉じてパネルを開く） |
 | `classroom-peer-view-locked` | span | 「提出すると見られます」（`自分が提出したら` で未提出のとき。リンクの代わりの押せない文字） |
@@ -239,51 +200,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-leave-dialog` | div (`role="alertdialog"`) | 確認「クラスから出ますか？ 出ても、提出した作品は残ります。」（主ボタンとリンクの代わりに出る。名前は質問の文（`aria-labelledby`）。開くとフォーカスは `classroom-leave-confirm`、Esc は確認だけを閉じる） |
 | `classroom-leave-confirm` | button | 確認の主ボタン「出る」（→ student-join） |
 | `classroom-leave-cancel` | button | 確認の小さなリンク「やめる」 |
-| `classroom-status-lesson-progress` | div | レッスンの課題の「進み具合」の行（丸は `lesson-assignment-dot`、`lesson-assignment-done-count`・`lesson-assignment-remaining`・`lesson-assignment-required-remaining`・`lesson-assignment-cleared`） |
-| `classroom-status-lesson-submit-guide` | div | 作品も提出する課題で課題クリアのあと（または、この版に無いチャレンジがあるとき）の案内。はじめて提出するまで |
-| `classroom-status-lesson-unknown` | span | 「新しいレッスンがあります。ページを読み込み直してね」（この版のコースに無いチャレンジがあるとき） |
-| `lesson-progress-confirm` | div | 本人の確認の本文（レッスンの課題ではじめて送るとき、端末に課題のチャレンジの記録があれば出る。gui の直下・クラスの画面の上に重なる） |
-| `lesson-progress-confirm-list` | ul | 端末にある課題のチャレンジの記録の一覧（名前・できた日） |
-| `lesson-progress-confirm-mine` | button | 「わたしの記録です」（「前」として送る） |
-| `lesson-progress-confirm-not-mine` | button | 「ちがう（記録を消す）」（2 つめの確認へ） |
-| `lesson-progress-confirm-back` | button | 2 つめの確認の［戻る］（1 つめに戻る） |
-| `lesson-progress-confirm-clear` | button | 2 つめの確認の［消す］（送らずに端末のレッスンの記録を空にする） |
 | `classroom-error-action` | button | セッション切れ時のアクションリンク |
 
 1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
-
-### 課題の説明のタブの「レッスン」欄（先生）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-lesson-settings` | div | 「レッスン」欄（左の列・ページの枠の上） |
-| `classroom-lesson-toggle` | button | レッスン欄の開閉（`aria-expanded`） |
-| `classroom-lesson-summary` | span | 閉じたレッスン欄のいまの値（「コース: きょうからプログラマー・6 こ（★ 2）・条件: 全部・提出: しない」か「レッスンを使わない」） |
-| `classroom-lesson-summary-{course\|challenges\|completion\|submit}` | span | 要約の各値。保存した値から変えたものは `data-changed="true"`（オレンジ色） |
-| `classroom-lesson-unsaved` | span | 「保存していません」（レッスンの設定を変えたときだけ） |
-| `classroom-lesson-unknown-course` | p | このスモウルビーに無いコースの警告（みんなの課題のコピーなど） |
-| `classroom-lesson-missing-challenges` | p | 保存したチャレンジのうち、このスモウルビーのコースに無いものの警告（数えない・保存すると外れる。全部無く、選び直していないときは、選び直しが要ると言う） |
-| `classroom-lesson-panel` | div | 開いたレッスン欄（ページの列の上に重ねる・開いたときだけある。高さは中身に合わせる） |
-| `classroom-lesson-close` | button | 開いたレッスン欄の右上の ✕（`aria-label`「閉じる」。閉じたら開閉ボタンにフォーカスを戻す） |
-| `classroom-lesson-description-question` | div | 「ページの説明をレッスンの説明で上書きしますか？」（レッスン欄を閉じたとき、変えたレッスンの説明文と 1 ページめが違うときだけ） |
-| `classroom-lesson-description-yes` / `-no` | button | 上の［はい］（1 ページめの文を説明文にする）/［いいえ］（そのまま） |
-| `classroom-lesson-course` | div | コースの選び方（絞り込みのチップとコースの一覧） |
-| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学」（`aria-pressed`。学年の範囲が重なるコースを出す） |
-| `classroom-lesson-course-category-{all\|basics\|sound-and-shapes\|apps-and-games\|hardware}` | button | カテゴリのチップ（`aria-pressed`） |
-| `classroom-lesson-course-none` | button | 「レッスンを使わない」（`aria-pressed` = レッスンを選んでいない） |
-| `classroom-lesson-course-list` | div | コースの一覧の枠（この枠の中だけスクロールする。選んだコースはいつも先頭） |
-| `classroom-lesson-course-{courseId}` | button | コースの行（`value` = コース id・`aria-pressed` = 選んでいる。教科・学年・チャレンジの数・機材を出す） |
-| `classroom-lesson-course-unknown` | div | このスモウルビーに無いコースを選んでいるときの先頭の行（「見つからないコース」） |
-| `classroom-lesson-course-empty` | p | 絞り込みに合うコースが無いときの文 |
-| `classroom-lesson-challenges` | div | レッスンとチャレンジの一覧の枠（この枠の中だけスクロールする） |
-| `classroom-lesson-lesson-{lessonId}` | input (checkbox) | レッスン（チェックで中のチャレンジが全部入る。一部だけなら indeterminate） |
-| `classroom-lesson-challenge-{challengeId}` | input (checkbox) | チャレンジ |
-| `classroom-lesson-required-{challengeId}` | button | 必須と発展の印。「★ 必須（A）」（`aria-pressed="true"`）/「☆ 発展（S）」。押すと切りかわる（名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
-| `classroom-lesson-completion-all` / `-count` | input (radio) | 完了の条件「全部」/「n こ（必須をふくむ）」 |
-| `classroom-lesson-completion-count-value` | input (number) | 「n こ」の n（必須の数（最低 1）〜選んだ数。名前は「完了の条件の数」。打っている途中は直さず、欄を出る・Enter のときに範囲へ収める） |
-| `classroom-lesson-sentence` | span | 生徒に出る文（「6 こ のうち 4 こ（★ 2 こをふくむ）」） |
-| `classroom-lesson-submit-no` / `-yes` | input (radio) | 「提出しない（レッスンだけ）」（既定）/「最後に作品も提出する」 |
-| `classroom-lesson-dropped-notice` | p | 保存したチャレンジを外したときの注意（送られた進み具合は残るが数えない） |
 
 ### 組（グループ）管理
 
@@ -573,7 +492,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-submit-reminder-close` | button | 吹き出しの ×（消す。10 分後にもう一度出る） |
 | `classroom-submit-reminder-dot` | span | メニューバーで、下へ 56px ずらしても操作に重なって吹き出しを置けないときの代わりの点（「提出する」の右上。読み上げ用に同じ文言を持つ） |
 | `mobile-side-rail-menu-dot` | span | スマホのサイドレールの ☰ の右上の点（吹き出しを出す時だけ） |
-| `classroom-menu-lesson-mark` | span | レッスンの課題の進み具合の印（`data-kind` = `notStarted` ○ / `inProgress` 「2/4」 / `cleared` ✓）。作品も提出する課題で提出したら横に `classroom-status-icon-submitted` |
 
 「提出する」の収まり（1300×600・iPad・スマホのドロワー（844×390・667×375・740×360）・3 言語）と提出の流れ（遅い verify・送信中に閉じられないこと）は `tools/playwright-verify/verify-classroom-menu-submit.mjs` が測る。「提出しよう」の吹き出しの収まり（同じ画面の大きさ・3 言語・ほかの操作と重ならない・☰ の点）は `tools/playwright-verify/verify-classroom-submit-reminder.mjs` が測る。
 
@@ -629,12 +547,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-panel-grid` | div | 座席ミニグリッド |
 | `classroom-teacher-panel-seat-<N>` | button | 座席 N（`data-member-id`。押すとメンバー詳細へ。色は `data-seat-color`、レッスンの課題は `data-lesson-state`） |
 | `classroom-teacher-panel-seat-stuck-<N>` | span | 座席 N の「!」（同じチャレンジに 10 分以上・レッスンの課題だけ） |
-| `classroom-teacher-panel-lesson-summary` | div | レッスンの課題の 2 行目の数（#1603） |
-| `classroom-teacher-panel-lesson-cleared` | span | 課題クリア N / 参加 N |
-| `classroom-teacher-panel-lesson-stuck` | span | 止まっている N |
 | `classroom-teacher-panel-seat-legend` | div | レッスンの課題の座席の色の凡例（空席・まだ・とちゅう・課題クリア ★・!）。項目は `classroom-teacher-panel-seat-legend-{kind}` |
 | `classroom-teacher-panel-seat-color-legend` | div | ふつうの課題の座席の色の凡例（空席・参加済み・提出済み ✓・返却済み ↩）。座席のすぐ下。項目は `classroom-teacher-panel-seat-color-legend-{kind}` |
-| `classroom-teacher-panel-lesson-bars` | div | チャレンジごとの横棒 |
 | `classroom-teacher-panel-bar-legend` | div | 横棒の凡例（できた・いまやっている） |
 | `classroom-teacher-panel-bar-{challengeId}` | div | チャレンジ 1 本の横棒（`title` に人数） |
 | `classroom-teacher-panel-kick-list` | div | この課題の未処理の退室依頼 |

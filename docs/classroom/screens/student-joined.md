@@ -5,7 +5,7 @@
 - **前の画面**: [出席番号選び](student-seat.md)
 - **次の画面**: 主ボタンを押すと、その作品を読み込んでクラスの画面を閉じる
 - **代わりに出る画面**: 課題のページがある課題では、この画面の代わりに[課題パネル](student-assignment-panel.md)を出し、主ボタンは最後のページに置く
-- **レッスンの課題**: 課題名の下に「ゴール」のカードを足す（[レッスンの課題](../ui-ux.md#レッスンの課題)の「参加完了の画面の説明」）
+- **レッスンの課題**: 課題名の下に「ゴール」のカードを足す（[レッスンの課題](student-lesson.md)）
 - **部品**: `student-joined-confirmation.jsx`・`student-start-method.jsx`・`student-replace-confirm.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。始め方を決めるのは `lib/classroom-continue-options.js`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-viewport.mjs`
 
