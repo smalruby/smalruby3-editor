@@ -309,7 +309,7 @@ const CoreHandlers = {
      * A method definition (`def`) does not come here: `visitStatementsNode` has already thrown an error
      * for it (#1554).
      * A value made by splitting one statement (e.g. the return value of `"a".reverse`, which
-     * comes as an array after its command) is not checked.
+     * comes as an array after its command) is not checked, but a value made from it (`foo(1) + 1`) is.
      * @param {object} node - The statement node.
      * @param {object|Array} visited - What visiting the statement returned.
      * @param {string} bodyKind - 'top', 'block' or 'method' (see `statementBodyKind` of the context).
@@ -355,6 +355,8 @@ const CoreHandlers = {
             return;
         }
         if (blocks.length !== 1) {
+            // `foo("qa").length`: the call stayed, and the value was attached to nothing (issue #5367)
+            if (this._isValueLeftByLine(_.last(blocks))) throw this._valueAsStatementError(node);
             return;
         }
         const Primitive = require('../primitive').default;
@@ -382,6 +384,17 @@ const CoreHandlers = {
         if (isValue || (bodyKind === 'method' && isLiteral)) {
             throw this._valueAsStatementError(node);
         }
+    },
+
+    /**
+     * Whether the last block of a line of several blocks is a value that no line of the Ruby would have. The
+     * return value of `"a".reverse` and the value of `foo(1)` are not: the line of the call is written back.
+     * @param {*} value - The last block of the line.
+     * @returns {boolean} true if it is.
+     */
+    _isValueLeftByLine(value) {
+        if (!this._isValueBlock(value) || value.opcode === 'data_setvariableto') return false;
+        return value.opcode !== 'smalrubyRuby_returnValue' && !this._isMethodCallValue(value);
     },
 
     /**

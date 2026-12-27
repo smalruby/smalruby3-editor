@@ -727,7 +727,7 @@ stage.variable("$var")
 | `Math.log10(value)` | Common log | `Math.log10(100)` |
 | `Math::E ** value` | e to the power | `Math::E ** 2` |
 | `10 ** value` | 10 to the power | `10 ** 3` |
-| `string.length` | String length | `"hello".length` |
+| `string.length` | String length. It can follow the value of a method of the program too (`foo("qa").length`, `foo("qa")[0]`, `foo("qa").include?("q")`). Using the value of a method as an array or a hash (`foo("qa").push("b")`, `foo("qa")["a"]`) is an error | `"hello".length` |
 | `string.include?(substring)` | String contains? | `"hello".include?("ell")` |
 | `string[index]` | Character at index (counted from 0; a variable or an expression also works. The block is "letter (index + 1) of") | `"hello"[0]`, `"hello"[i]` |
 | `string1 + string2` | String concatenation. `"ab".reverse + "cd".reverse`, a variable set only to strings and its copy (`@b = @a`) are joined too. The value of a method of the program (`foo("q") + "-"`) and a variable set to one (`@w + "-"`, `@w += "-"` after `@w = foo("q")`) are joined only when a string (one with `#{...}` too, as `"#{@x}-"`) is written on the right; any other `+` with them adds numbers. Unlike Ruby, two values both made from `gets` or `answer` (`gets.split(" ")[0] + gets.split(" ")[1]`) are added as numbers | `"hello" + " world"` |

@@ -312,10 +312,11 @@ const stringKindOfUse = (use) => {
  * @param {?object} valueNode - The prism node of the value.
  * @param {function(object): ?object} useOf - How the code uses the variable of a node that reads it
  *   (`EMPTY_USE`), or null when the code does not set it.
+ * @param {Set<string>} [methodNames] - The names of the methods made with `def`.
  * @returns {?string} 'string', 'input' (a String made from what the user types), 'unknown' (a variable that
  *   nothing tells about), 'unknownSum' (a `+` with such a variable), or null when it is not known to be a String.
  */
-const stringKindOf = (valueNode, useOf) => {
+const stringKindOf = (valueNode, useOf, methodNames = new Set()) => {
     const node = withoutParentheses(valueNode);
     const stringOrInput = () => (isMadeFromInput(node, useOf) ? 'input' : 'string');
     if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(node))) {
@@ -333,7 +334,7 @@ const stringKindOf = (valueNode, useOf) => {
     const sides = sidesOfPlus(node);
     if (sides) {
         if (isStringLiteral(sides[0])) return 'string';
-        const kinds = sides.map((side) => stringKindOf(side, useOf));
+        const kinds = sides.map((side) => stringKindOf(side, useOf, methodNames));
         if (kinds.includes(null)) return null;
         if (kinds.some((kind) => kind === 'unknown' || kind === 'unknownSum')) return 'unknownSum';
         return isJoinOfKinds(...kinds) ? 'string' : null;
@@ -341,6 +342,8 @@ const stringKindOf = (valueNode, useOf) => {
     // A letter of a string variable (`@a[0]`)
     if (nodeTypeName(node) === 'CallNode' && String(node.name) === '[]' && node.arguments_) {
         const receiver = withoutParentheses(node.receiver);
+        // A letter of the value of a method (`foo("qa")[0]`, issue #5367)
+        if (node.arguments_.arguments_.length === 1 && isProgramMethodValue(receiver, methodNames)) return 'string';
         if (node.arguments_.arguments_.length === 1 && VARIABLE_READ_NODE_TYPES.has(nodeTypeName(receiver))) {
             const kind = stringKindOf(receiver, useOf);
             return kind === 'string' || kind === 'input' ? kind : null;
@@ -640,7 +643,7 @@ const variableCollector = (lineOf, isProjectList) => {
 
         const markOfKind = ({ unit, value, isValueWrite }) => {
             if (isValueWrite && isProgramMethodValue(value, methodNames)) return 'unknown';
-            const kind = stringKindOf(value, useIn(unit));
+            const kind = stringKindOf(value, useIn(unit), methodNames);
             // `@a += @b` joins only a String that is not made from what the user types
             if (kind === null || (kind === 'input' && !isValueWrite && !receiverVariableOf(value)))
                 return 'notString';
@@ -652,7 +655,7 @@ const variableCollector = (lineOf, isProjectList) => {
         markUntilStable(stringWrites, (write) => {
             const use = markOfKind(write);
             if (use) return use;
-            return write.isValueWrite && stringKindOf(write.value, useIn(write.unit)) === 'unknown'
+            return write.isValueWrite && stringKindOf(write.value, useIn(write.unit), methodNames) === 'unknown'
                 ? 'unknown'
                 : 'notString';
         });
@@ -992,10 +995,18 @@ const endsWithValue = (defNode) => {
  * DefNode, which `my-blocks.js` reads when it converts the def.
  * @param {function(object): number} lineOf - The line of a node.
  * @param {function(object): number} unitOf - The unit of locals that a node is in.
- * @returns {object} `{enter, leave, finish}`.
+ * @param {function(object): ?number} unitStartedBy - The unit of locals that a DefNode starts.
+ * @returns {object} `{enter, leave, finish}`. `finish` takes a function that tells whether a name in a unit
+ *   of locals is a list.
  */
-const definitionCollector = (lineOf, unitOf) => {
+const definitionCollector = (lineOf, unitOf, unitStartedBy) => {
     const definitions = [];
+    // The values that the methods return and that may be the array of a method (`returnsArray`)
+    const returnedArrays = [];
+    const collectReturnedArray = (definition, valueNode, unit) => {
+        const result = valueNode ? arrayResultOf(valueNode) : null;
+        if (result) returnedArrays.push({ definition, reverseOf: result.reverseOf || null, unit });
+    };
     const ofNode = new Map();
     const open = [];
     // The arguments of the calls of methods, by the name of the method (`callArguments`): which
@@ -1049,12 +1060,14 @@ const definitionCollector = (lineOf, unitOf) => {
                 optionals: names(params && params.optionals),
                 returnsValue: false,
                 hasReturn: false,
+                returnsArray: false,
                 endsWithValue: endsWithValue(node),
                 usesSuper: false,
                 calls: [],
                 node,
             };
             definitions.push(definition);
+            collectReturnedArray(definition, bodyStatements(node).slice(-1)[0], unitStartedBy(node));
             ofNode.set(node, definition);
             open.push(definition);
             openBlockParameters.push(null);
@@ -1075,7 +1088,9 @@ const definitionCollector = (lineOf, unitOf) => {
             // Any `return` (a bare one too) sets `_return_<name>_`, so the method returns a value and
             // its definition starts by resetting that variable (`@ruby:return:<name>:initialize`).
             current.hasReturn = true;
-            if (node.arguments_ && node.arguments_.arguments_.length > 0) current.returnsValue = true;
+            const values = node.arguments_ ? node.arguments_.arguments_ : [];
+            if (values.length > 0) current.returnsValue = true;
+            if (values.length === 1) collectReturnedArray(current, values[0], unitOf(node));
         } else if (type === 'SuperNode' || type === 'ForwardingSuperNode') {
             current.usesSuper = true;
         }
@@ -1084,7 +1099,14 @@ const definitionCollector = (lineOf, unitOf) => {
         if (type === 'DefNode') open.pop();
         if (type === 'DefNode' || type === 'BlockNode') openBlockParameters.pop();
     };
-    return { enter, leave, finish: () => ({ definitions, ofNode: readOnlyMap(ofNode), callArguments }) };
+    const finish = (isList) => {
+        returnedArrays.forEach(({ definition, reverseOf, unit }) => {
+            // `reverse` of a variable gives an array only when the variable is a list
+            if (!reverseOf || isList(String(reverseOf.name), unit)) definition.returnsArray = true;
+        });
+        return { definitions, ofNode: readOnlyMap(ofNode), callArguments };
+    };
+    return { enter, leave, finish };
 };
 
 /**
@@ -1162,7 +1184,7 @@ const classCollector = (lineOf) => {
  * - `procedures`: `valueCallCounts[name]` (calls whose value is used),
  *   `definitions` (the methods made with `def`: the parameters, whether a `return` is in the body
  *   (`hasReturn`), whether one returns a value (`returnsValue`), whether the last line is a value
- *   (`endsWithValue`) and the names that the body calls without a receiver (`calls`)), `ofNode` (a DefNode -> its entry) and `callArguments[name]` (the calls of a
+ *   (`endsWithValue`), whether one returns the array of a method (`returnsArray`) and the names that the body calls without a receiver (`calls`)), `ofNode` (a DefNode -> its entry) and `callArguments[name]` (the calls of a
  *   method and what each argument is: an instance or a global variable, a parameter of the method that
  *   the call is in, another local (its name and its unit), or something else).
  * - `classes`: `classes` and `modules`, with what is directly in their bodies and their
@@ -1184,7 +1206,7 @@ const analyze = (root, { source, isProjectList = null }) => {
             : 1;
     const variables = variableCollector(lineOf, isProjectList);
     const calls = valueCallCounter();
-    const definitions = definitionCollector(lineOf, variables.unitOf);
+    const definitions = definitionCollector(lineOf, variables.unitOf, variables.unitStartedBy);
     const classes = classCollector(lineOf);
     const scopeIndexes = scopeIndexCollector();
     const symbols = new Set();
@@ -1204,10 +1226,15 @@ const analyze = (root, { source, isProjectList = null }) => {
     });
 
     const { variables: variableTable, locals, errors, namesOfUnit } = variables.finish();
+    const isList = (name, unit) => {
+        const isRubyName = /^[@$]/.test(name);
+        const use = isRubyName ? variableTable.uses[name] : (locals.uses[unit] || {})[name];
+        return use ? use.list : isRubyName && Boolean(isProjectList) && isProjectList(name);
+    };
     return deepFreeze({
         variables: variableTable,
         locals: { ...locals, ...scopeIndexes.finish(locals, namesOfUnit, variableTable.rubyNames) },
-        procedures: { valueCallCounts: calls.finish(), ...definitions.finish() },
+        procedures: { valueCallCounts: calls.finish(), ...definitions.finish(isList) },
         classes: classes.finish(),
         symbols: [...symbols].sort(),
         errors,
