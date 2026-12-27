@@ -130,7 +130,7 @@ const judge = async (page, { name, button, body, color, bodyMayScroll = false })
     );
 };
 
-const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', args: ['--disable-dev-shm-usage'] });
+const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', channel: process.env.CHANNEL || undefined, args: ['--disable-dev-shm-usage'] });
 try {
     for (const locale of LOCALES) {
         const shot = async (page, name, doc) => {

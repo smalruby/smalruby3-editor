@@ -21,7 +21,7 @@ import {
     setSubmissionStatus,
     setSubmittedWorkMark,
 } from '../reducers/classroom.js';
-import { logSessionCleared, translateStudentError } from './classroom-error-utils.js';
+import { extractKickReason, logSessionCleared, translateStudentError } from './classroom-error-utils.js';
 
 // Server-side limit of each screenshotLabels entry (#1239).
 const MAX_SCREENSHOT_LABEL_LENGTH = 100;
@@ -38,6 +38,8 @@ const noTrack = () => {};
  * @param {Function} params.clearError - clear error helper
  * @param {Function} params.showError - error display helper
  * @param {Function} params.showSessionExpiredError - session-expired error helper
+ * @param {Function} params.returnToSeats - (joinCode) => Promise<boolean>: show the seat numbers
+ *   again after the session was lost; false when it could not
  * @param {object} params.intl - react-intl intl object
  * @param {Function} params.setIsLoading - loading state setter
  * @param {Function} params.setPhase - phase setter
@@ -55,6 +57,7 @@ const useStudentSubmit = ({
     clearError,
     showError,
     showSessionExpiredError,
+    returnToSeats,
     intl,
     setIsLoading,
     setPhase,
@@ -270,11 +273,19 @@ const useStudentSubmit = ({
             }
         } catch (err) {
             setSubmitProgress(null);
-            trackResult(err.status === 401 ? 'expired' : 'error');
-            if (err.status === 401) {
+            const kick = extractKickReason(err);
+            const sessionLost = err.status === 401 || !!kick;
+            trackResult(sessionLost ? 'expired' : 'error');
+            if (sessionLost) {
                 logSessionCleared('the submit answered', err);
                 dispatch(clearClassroomSession());
-                showSessionExpiredError(translateStudentError(intl, err, 'session'));
+                // Another device may have taken the seat over (#5374): back to the seat numbers. The
+                // work stays open, so joining again and submitting it is all the student has to do.
+                if (!(await returnToSeats((kick && kick.joinCode) || classroomState.joinCode))) {
+                    showSessionExpiredError(translateStudentError(intl, err, 'session'));
+                    // Without a session the confirmation has nothing to submit to.
+                    setPhase('student-join');
+                }
             } else {
                 showError(translateStudentError(intl, err, 'submit', { narrowScreen: isMobileGuiNow() }));
             }
@@ -294,6 +305,7 @@ const useStudentSubmit = ({
         clearError,
         showError,
         showSessionExpiredError,
+        returnToSeats,
         intl,
         setIsLoading,
         setPhase,

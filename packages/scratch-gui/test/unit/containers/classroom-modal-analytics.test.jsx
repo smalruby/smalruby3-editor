@@ -27,6 +27,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         joinClassroom: (...args) => mockJoinClassroom(...args),
         verifySession: (...args) => mockVerifySession(...args),
         createKickRequest: (...args) => mockCreateKickRequest(...args),
+        cancelKickRequest: () => Promise.resolve(null),
         leaveClassroom: (...args) => mockLeaveClassroom(...args),
     },
 }));
@@ -194,7 +195,6 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
                 via: 'grid',
                 seconds: 12,
                 is_previous: true,
-                after_guide: false,
             }),
         ]);
         // the existing classroom / join event stays as it is
@@ -202,22 +202,6 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             expect.objectContaining({ category: 'classroom', action: 'join' }),
         );
         expectNoIdentifiers();
-    });
-
-    test('30 秒の案内のあとに決めたら after_guide', async () => {
-        mockLookupClassroom.mockResolvedValue(lookup());
-        mockJoinClassroom.mockResolvedValue(joined(6));
-        renderModal();
-        await act(async () => {
-            await mockProps.onJoinWithCode('ABC123');
-        });
-        act(() => mockProps.onSeatIdleGuide());
-        expect(eventsOf('seat_idle_guide')).toHaveLength(1);
-        act(() => mockProps.onSelectSeat(6));
-        await act(async () => {
-            await mockProps.onConfirmJoin();
-        });
-        expect(eventsOf('seat_select')[0]).toMatchObject({ after_guide: true, is_previous: false });
     });
 
     test('使用中だった番号は result=taken', async () => {
@@ -282,9 +266,10 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             });
         };
         const sendRequest = async () => {
-            act(() => mockProps.onRequestKick(3));
+            mockJoinClassroom.mockRejectedValueOnce({ status: 409 });
+            act(() => mockProps.onSelectSeat(3));
             await act(async () => {
-                await mockProps.onConfirmKickRequest('');
+                await mockProps.onConfirmJoin();
             });
         };
 
@@ -311,15 +296,16 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             });
             expect(eventsOf('kick_request')[1]).toMatchObject({ result: 'approved', seconds: 8 });
             expect(eventsOf('seat_select')).toEqual([
+                expect.objectContaining({ result: 'taken', via: 'grid' }),
                 expect.objectContaining({ result: 'ok', via: 'kick_approved', is_previous: false }),
             ]);
         });
 
-        test('送れなかったら error、ダイアログの「やめる」は canceled', async () => {
+        test('送れなかったら error、待つのをやめたら canceled', async () => {
             await openSeat();
             mockCreateKickRequest.mockRejectedValue({ status: 500 });
             await sendRequest();
-            act(() => mockProps.onCancelKickRequest());
+            act(() => mockProps.onStopWaiting());
             expect(eventsOf('kick_request').map((e) => e.result)).toEqual(['error', 'canceled']);
         });
 

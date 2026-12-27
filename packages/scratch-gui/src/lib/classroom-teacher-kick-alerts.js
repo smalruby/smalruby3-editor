@@ -14,9 +14,6 @@ const parseInterval = (raw, fallback) => {
 
 const TEACHER_KICK_POLL_INTERVAL_MS = parseInterval(process.env.CLASSROOM_TEACHER_KICK_POLL_INTERVAL_MS, 10 * 1000);
 
-// How long the bottom toast stays up for a new request.
-const TEACHER_KICK_TOAST_DURATION_MS = 30 * 1000;
-
 // Consecutive errors double the interval up to this cap, so an outage or an
 // expired login does not keep hitting the API every 10 seconds.
 const TEACHER_KICK_MAX_BACKOFF_MS = 5 * 60 * 1000;
@@ -71,7 +68,6 @@ const summarizeKickRequests = (requests) => {
 
 export {
     TEACHER_KICK_POLL_INTERVAL_MS,
-    TEACHER_KICK_TOAST_DURATION_MS,
     TEACHER_KICK_MAX_BACKOFF_MS,
     TEACHER_KICK_IDLE_MULTIPLIER,
     shouldPollTeacherKickRequests,

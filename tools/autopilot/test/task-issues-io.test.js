@@ -346,7 +346,10 @@ test('質問が返ったら 🙋 で開いたまま残し、答えて 🙋 を�
     c.go();
     const done = c.result;
     c.result = { issue: 0, phase: 'task', signal: 'hitl', summary: 's', reason: 'どちらの数ですか',
-        questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }] }] };
+        questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a',
+            evaluation: { teacher: '先生の画面は変わらず、影響は無い', student: '生徒の画面は変わらず、影響は無い',
+                options: { a: '次の週から新しい形になる', b: 'いまの形のまま続く' }, basis: '次の回から手間が減るため（生徒には影響しない）', learned: '無い',
+                humanOnly: '残す記録の形は、使う人間が決めるため' } }] };
     await c.tick();
     assert.ok(c.gh.labels.includes(HITL));
     assert.equal(c.gh.state, 'OPEN');
@@ -364,6 +367,23 @@ test('質問が返ったら 🙋 で開いたまま残し、答えて 🙋 を�
     assert.match(c.prompts[1], /A の数です/);
     assert.equal(T.latestTaskRecord(c.gh.comments).run, 1);
     assert.equal(c.gh.state, 'CLOSED');
+});
+
+test('worker が失敗したら、次の tick を待たずに「止めている」と出す。一度きりは、もう予定が無い', async () => {
+    for (const [body, now, state, heldBy] of [[WEEKLY, '2026-12-21T09:05', 'held', 'hitl'], [ONCE, null, 'finished', null]]) {
+        const c = setup(body);
+        if (now) c.now = jst(now);
+        c.result = null;
+        await c.tick();
+        c.go();
+        if (now) c.now = jst('2026-12-28T09:01');
+        await c.tick();
+        assert.equal(T.latestTaskRecord(c.gh.comments).state, 'failed');
+        const right = c.row();
+        assert.deepEqual([right.state, right.heldBy], [state, heldBy]);
+        await c.tick();
+        assert.deepEqual([c.row().state, c.row().heldBy], [state, heldBy]); // 見直したあとも同じ
+    }
 });
 
 test('worker が失敗したら、一度きりも定期も 🙋 で止める。定期は人間が外すと次の予定から続く', async () => {

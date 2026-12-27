@@ -309,7 +309,7 @@ const TeacherMemberDetail = ({
                         <div className={styles.kickRequestPanelTitle}>
                             <ClassroomStatusIcon status="kickRequested" />{' '}
                             <FormattedMessage
-                                defaultMessage="{count, plural, one {# kick request from a student} other {# kick requests from students}}"
+                                defaultMessage="{count, plural, one {A student is waiting for this seat} other {# students are waiting for this seat}}"
                                 description="Header in the member-detail panel listing pending kick requests"
                                 id="gui.classroom.kickRequest.teacherTitle"
                                 values={{ count: kickRequestsForSelectedSeat.length }}
@@ -322,17 +322,7 @@ const TeacherMemberDetail = ({
                                 key={req.requestId}
                             >
                                 <div className={styles.kickRequestPanelReason}>
-                                    {req.reason ? (
-                                        <span>「{req.reason}」</span>
-                                    ) : (
-                                        <em>
-                                            <FormattedMessage
-                                                defaultMessage="(no reason given)"
-                                                description="Placeholder shown when a kick request has no reason text"
-                                                id="gui.classroom.kickRequest.noReason"
-                                            />
-                                        </em>
-                                    )}
+                                    {req.reason ? <span>「{req.reason}」</span> : null}
                                 </div>
                                 <div className={styles.kickRequestPanelButtons}>
                                     <button
@@ -344,7 +334,7 @@ const TeacherMemberDetail = ({
                                         type="button"
                                     >
                                         <FormattedMessage
-                                            defaultMessage="Approve (kick this student)"
+                                            defaultMessage="Get the seat ready"
                                             description="Approve button in the teacher's kick-request panel"
                                             id="gui.classroom.kickRequest.approve"
                                         />
@@ -358,7 +348,7 @@ const TeacherMemberDetail = ({
                                         type="button"
                                     >
                                         <FormattedMessage
-                                            defaultMessage="Reject"
+                                            defaultMessage="Decline"
                                             description="Reject button in the teacher's kick-request panel"
                                             id="gui.classroom.kickRequest.reject"
                                         />
