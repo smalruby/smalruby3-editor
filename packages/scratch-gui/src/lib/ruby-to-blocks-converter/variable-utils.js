@@ -714,24 +714,19 @@ const VariableUtils = {
     /**
      * The scope index of a local variable being made (the `1` of `_a_1_`). A method has its own
      * (`_enterScope`). In the script, a local that blocks use as different things gets one for
-     * each block (issue #1630); any other local of the script is `1`, shared by its blocks. The
+     * each block (issue #1630); any other local of the script has that of the script
+     * (`1`, or the next number when the code has `@_a_1_`, issue #5338), shared by its blocks. The
      * indexes are decided by the analysis stage (`locals.scopeIndexOfDef` / `scopeIndexOfUnit`).
      * @param {string} varName - The Ruby name of the local.
      * @returns {number} The scope index.
      */
     _localScopeIndex(varName) {
-        const scopeIndex = this._getScopeIndex();
         const analysis = this._variableAnalysis();
         const units = analysis && analysis.locals;
         const unit = this._context.currentLocalUnit || 0;
-        if (
-            this._context.scopeStack.length > 0 ||
-            !units ||
-            unit === 0 ||
-            units.groups[unit] !== 0 ||
-            !units.splitNames.includes(varName)
-        ) {
-            return scopeIndex;
+        if (this._context.scopeStack.length > 0 || !units) return this._getScopeIndex();
+        if (unit === 0 || units.groups[unit] !== 0 || !units.splitNames.includes(varName)) {
+            return units.scopeIndexOfScript;
         }
         return units.scopeIndexOfUnit[unit];
     },

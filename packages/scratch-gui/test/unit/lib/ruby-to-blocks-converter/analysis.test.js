@@ -194,6 +194,25 @@ describe('RubyToBlocksConverter/Analysis', () => {
             });
         });
 
+        test.each([
+            ['@_t_1_ = 1', 2, 3, 4],
+            ['@_t_2_ = 1', 1, 3, 4],
+            ['$_t_1_ = @_t_3_', 2, 4, 5],
+            ['@__hash_t_keys__2_ = []', 1, 3, 4],
+            // Not the name of a local of this code
+            ['@_u_1_ = @_return_foo_2_', 1, 2, 3],
+        ])(
+            'does not use the number of an instance variable with the name of a local: %s',
+            (line, script, foo, bar) => {
+                const source = `${line}\nt = 2\ndef foo\n  t = 1\nend\ndef bar\nend`;
+                expect(analyze(parse(source), { source }).locals.scopeIndexOfScript).toBe(script);
+                expect(scopeIndexesOf(source).indexes).toEqual([
+                    ['def foo', foo],
+                    ['def bar', bar],
+                ]);
+            },
+        );
+
         test('numbers the methods of a module where a class includes it, and not def initialize', () => {
             expect(
                 scopeIndexesOf(dedent`
