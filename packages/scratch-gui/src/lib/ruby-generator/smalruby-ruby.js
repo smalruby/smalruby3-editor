@@ -1,9 +1,14 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
+import { METHODS_RETURNING_ARRAY } from '../ruby-to-blocks-converter/smalruby-ruby-definitions';
 import { caseSubjectCallCode, statementsBefore } from './scrub.js';
 
 // The end of the numbered names `_rv_<number>_` / `_rv_truthy_<number>_`: a character of the private use area,
 // so that a text of the program (`say("_rv_1_")`) is not taken for one. It never comes out in the Ruby.
 const RETURN_NAME_END = '\uE000';
+
+// Between two lines that a block writes, of which the second reads the value of the line before the block: they
+// are one line until `inlineReturnValues` has moved that line into it.
+const LINE_BREAK_AFTER_INLINE = '\uE001';
 
 /**
  * Define Ruby code generator for Smalruby Ruby Extension Blocks
@@ -38,6 +43,68 @@ export default function (Generator) {
             if (METHOD_OPCODES.includes(statement.opcode)) return statement;
         }
         return null;
+    };
+
+    /**
+     * The block in the receiver of a method block.
+     * @param {object} methodBlock - The method block.
+     * @returns {?object} The block, or null.
+     */
+    const receiverBlockOf = function (methodBlock) {
+        const input = methodBlock.inputs && methodBlock.inputs.RECEIVER;
+        return (input && Generator.getBlock(input.block)) || null;
+    };
+
+    /**
+     * Whether the value of a method block is an array in the Ruby of the block (issue #5339).
+     * @param {object} methodBlock - The method block.
+     * @returns {boolean} true if it is.
+     */
+    const returnsArray = function (methodBlock) {
+        const method = Generator.getFieldValue(methodBlock, 'METHOD');
+        if ((METHODS_RETURNING_ARRAY[methodBlock.opcode] || []).includes(method)) return true;
+        // `reverse` of a String put after `split`: Ruby takes it for the one of the array
+        if (method !== 'reverse') return false;
+        const receiver = receiverBlockOf(methodBlock);
+        if (!receiver) return false;
+        if (receiver.opcode === 'data_listcontents') return true;
+        const source = receiver.opcode === 'smalrubyRuby_returnValue' ? methodBlockBefore(receiver) : null;
+        return Boolean(source) && returnsArray(source);
+    };
+
+    /**
+     * Whether the value of a method block is made from a list, also through the method blocks before it.
+     * @param {object} methodBlock - The method block.
+     * @param {string} listName - The name of the list, as in the fields of the blocks.
+     * @returns {boolean} true if it is.
+     */
+    const isMadeFromList = function (methodBlock, listName) {
+        if (Generator.getFieldValue(methodBlock, 'RECEIVER') === listName) return true;
+        const reads = (block) => {
+            if (!block) return false;
+            if (block.fields && block.fields.LIST && block.fields.LIST.value === listName) return true;
+            if (block.opcode === 'smalrubyRuby_returnValue') {
+                const source = methodBlockBefore(block);
+                return Boolean(source) && isMadeFromList(source, listName);
+            }
+            return Object.values(block.inputs || {}).some((input) => reads(Generator.getBlock(input.block)));
+        };
+        return Object.values(methodBlock.inputs || {}).some((input) => reads(Generator.getBlock(input.block)));
+    };
+
+    /**
+     * A name `@_ret<number>` that no variable has, as the converter makes for a value to keep.
+     * @returns {string} The name in Ruby.
+     */
+    const unusedValueName = function () {
+        const target = Generator.currentTarget;
+        const stage = target && target.runtime && target.runtime.getTargetForStage();
+        const names = new Set(
+            [target, stage].filter(Boolean).flatMap((one) => Object.values(one.variables).map((v) => v.name)),
+        );
+        let number = 1;
+        while (names.has(`_ret${number}`)) number++;
+        return `@_ret${number}`;
     };
 
     /**
@@ -92,6 +159,24 @@ export default function (Generator) {
         return Generator.quote_(opcode === 'colour_picker' ? '#000000' : '');
     };
 
+    /**
+     * What to write after the receiver of `reverse` and `[]` of an array. The VM takes a text as the items
+     * between the spaces, but in Ruby `"ab cd".reverse` and `"ab cd"[0]` are the ones of a String. `[]` is the
+     * one of an array only just after `split`, also when the converter reads it.
+     * @param {object} block - The method block.
+     * @param {string} method - `reverse` or `[]`.
+     * @returns {string} The code, or an empty text when the receiver is an array already.
+     */
+    const splitForItems = function (block, method) {
+        const receiver = receiverBlockOf(block);
+        if (receiver && receiver.opcode === 'data_listcontents') return '';
+        const source =
+            receiver && receiver.opcode === 'smalrubyRuby_returnValue' ? methodBlockBefore(receiver) : null;
+        if (!source || !returnsArray(source)) return '.split(" ")';
+        if (method === 'reverse' || Generator.getFieldValue(source, 'METHOD') === 'split') return '';
+        return '.join(" ").split(" ")';
+    };
+
     // --- Method call expression builder ---
     const buildMethodCallExpr = function (block) {
         const method = Generator.getFieldValue(block, 'METHOD') || 'reverse';
@@ -111,6 +196,9 @@ export default function (Generator) {
                 hashReceiver(block) ||
                 Generator.valueToCode(block, 'RECEIVER', Generator.ORDER_RECEIVER) ||
                 Generator.quote_('');
+            if (block.opcode === 'smalrubyRuby_arrayMethod' && ['reverse', '[]'].includes(method)) {
+                receiver += splitForItems(block, method);
+            }
         }
 
         const hasArg1 = block.inputs && block.inputs.ARG1;
@@ -267,7 +355,8 @@ export default function (Generator) {
     };
 
     // --- Set a list to the return value (COMMAND) ---
-    // `$a = "10:3".split(":")` (issue #5039). Version 1 has no array.
+    // `$a = "10:3".split(":")` (issue #5039). Version 1 has no array. A value that is not an array is one item:
+    // `$a = ["ab".upcase]`, as `$a = "ab".upcase` would be a variable (issue #5339).
     Generator.smalrubyRuby_setListToReturnValue = function (block) {
         const lvar = Generator.getRubyMarkers(block)
             .map((marker) => marker.match(/^@ruby:lvar:([^:]+):\d+$/))
@@ -277,11 +366,34 @@ export default function (Generator) {
         const value = methodBlock ? returnNameOf('_rv_', methodBlock) : null;
         // The list is not chosen yet, or it is not there: the block does nothing, so only the method is left.
         if (!name) return methodBlock && methodBlock.next === block.id ? `${value}\n` : '';
-        if (String(Generator.version) === '1') {
-            const list = `list(${Generator.quote_(name)})`;
-            return value ? `${list}.replace(${value})\n` : `${list}.clear\n`;
+        const isVersion1 = String(Generator.version) === '1';
+        const list = `list(${Generator.quote_(name)})`;
+        if (!value) return isVersion1 ? `${list}.clear\n` : `${name} = []\n`;
+        if (returnsArray(methodBlock)) {
+            return isVersion1 ? `${list}.replace(${value})\n` : `${name} = ${value}\n`;
         }
-        return `${name} = ${value || '[]'}\n`;
+        // `[@x.reverse!]` cannot be converted: the item is the variable after the method has changed it. The VM
+        // returns the items of a list joined with a space.
+        const method = Generator.getFieldValue(methodBlock, 'METHOD') || '';
+        let item = value;
+        if (method.endsWith('!')) {
+            item = returnSourceOf(methodBlock).code;
+            const changed = Generator.listNameByName(Generator.getFieldValue(methodBlock, 'RECEIVER'));
+            if (methodBlock.opcode === 'smalrubyRuby_arrayMethod' && changed) {
+                item = `${isVersion1 ? `list(${Generator.quote_(changed)})` : item}.join(" ")`;
+            }
+        }
+        const setOneItem = (code) =>
+            isVersion1 ? `${list}.clear${LINE_BREAK_AFTER_INLINE}${list}.push(${code})\n` : `${name} = [${code}]\n`;
+        // The list is emptied before the item is put in it, so a value made from the same list is kept in a
+        // variable first. In version 2 a method block runs before that, but `empty?` and `[]` become other
+        // blocks, in the input of the item.
+        const isReadAfterClear = isVersion1 || ['empty?', '[]'].includes(method);
+        if (isReadAfterClear && isMadeFromList(methodBlock, Generator.getFieldValue(block, 'LIST_NAME'))) {
+            const kept = unusedValueName();
+            return `${kept} = ${item}\n${setOneItem(kept)}`;
+        }
+        return setOneItem(item);
     };
 
     // --- Post-processing: inline _rv_ references ---
@@ -297,20 +409,40 @@ export default function (Generator) {
         return this.inlineReturnValues(originalFinishTargets(code, options));
     };
 
+    /**
+     * Whether a line has a `*` outside of parentheses, as the line of a method block has: `"ab" * 3`. The line
+     * of a block that has read the value has it in them: `say("ab" * 3)`, `list("@a").push("ab" * 3)`.
+     * @param {string} line - The line.
+     * @returns {boolean} true if it has.
+     */
+    const hasStarOutsideCall = function (line) {
+        let outside = line.replace(/"(?:[^"\\]|\\.)*"/g, '');
+        let previous;
+        do {
+            previous = outside;
+            outside = outside.replace(/\([^()]*\)|\[[^[\]]*\]/g, '');
+        } while (outside !== previous);
+        return outside.includes(' * ');
+    };
+
     Generator.inlineReturnValues = function (code) {
         // Replace: "  expr.method\n  ...(_rv_)..." → inline expr.method into _rv_
         // Pattern: a line ending with .method_call (optionally with args, and `[n]` after `split`),
         // followed by a line that references _rv_ or _rv_truthy_. The line of a C block
         // (`if a * 2 > 3`, `(a * 2).times do`) is not a method block and must stay: moving it
         // into `_rv_` would leave its `end` alone.
-        const methodPattern =
+        const statementPattern =
             '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
             // Not a line that has already read the value: `@a = "ab".reverse`, `@h["a b"] = "ab".reverse`. A
             // ` = ` in a text is not an assignment: `"a = b".reverse`
             '(?!(?:"(?:[^"\\\\\\n]|\\\\.)*"|[^\\s"])+ [-+*/]?= )' +
-            '\\S[^\\n]*(?:\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?| \\* [^\\n]+)';
-        const producer = new RegExp(`^[ \\t]*(${methodPattern})$`);
+            '\\S[^\\n]*';
+        const callPattern =
+            '\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?';
+        const call = new RegExp(`^[ \\t]*(${statementPattern}${callPattern})$`);
+        const star = new RegExp(`^[ \\t]*(${statementPattern} \\* [^\\n]+)$`);
+        const methodLineOf = (line) => line.match(call) || (hasStarOutsideCall(line) ? line.match(star) : null);
         // Process _rv_truthy_ BEFORE _rv_ to avoid partial match
         const consumers = ['_rv_truthy_', '_rv_'].map(
             (prefix) => new RegExp(`^([ \\t]*)(.*?)${prefix}(?:\\d+_${RETURN_NAME_END})?`),
@@ -327,7 +459,7 @@ export default function (Generator) {
         code.split('\n').forEach((line) => {
             let at = lines.length - 1;
             while (at >= 0 && isComment(lines[at])) at--;
-            const previous = at >= 0 && !isComment(line) ? lines[at].match(producer) : null;
+            const previous = at >= 0 && !isComment(line) ? methodLineOf(lines[at]) : null;
             const consumer = previous && consumers.find((re) => re.test(line));
             if (consumer) {
                 // The parentheses that the expression needs are already around `_rv_`: it told the
@@ -347,7 +479,10 @@ export default function (Generator) {
                 // The method block may read the value of the one before it: `"ab".reverse.upcase`
                 typeof codes.get(number) === 'string' ? withCalls(codes.get(number)) : match,
             );
-        return withCalls(lines.join('\n'));
+        return withCalls(lines.join('\n')).replace(
+            new RegExp(`^([ \\t]*)(.*)${LINE_BREAK_AFTER_INLINE}`, 'gm'),
+            '$1$2\n$1',
+        );
     };
 
     return Generator;

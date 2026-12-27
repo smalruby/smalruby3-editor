@@ -76,6 +76,14 @@ describe('the blocks of an array that a method returns', () => {
         expect(Object.values(target.blocks._blocks).some((b) => b.opcode === SET_LIST)).toBe(true);
     });
 
+    test.each(['@b = [3, 1]\n@b.sort!\nsay(@b[0])', '@b = [3, 1]\n@b.reverse!', 'b = [3, 1]\nb.sort!\nsay(b[0])'])(
+        'a method that changes a list comes back as written: %j',
+        async (code) => {
+            const { target, converter } = setup();
+            await expectRoundTrip(converter, target, code);
+        },
+    );
+
     // What does not become a list
     test.each([
         ['a string set too (q4)', '@a = ""\n@a = "10:3".split(":")\nsay(@a[0])'],

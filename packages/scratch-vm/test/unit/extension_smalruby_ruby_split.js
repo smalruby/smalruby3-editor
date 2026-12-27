@@ -170,6 +170,10 @@ test('a return value that is not an array is one item, and the items of an earli
     executeStringMethod({ METHOD: 'downcase', RECEIVER: 'A B' }, util, setReturnValue);
     setList(util);
     t.same(list.value, ['a b']);
+    // 空の文字も 1 つの項目（Ruby の `["".upcase]`・#5339）
+    executeStringMethod({ METHOD: 'upcase', RECEIVER: '' }, util, setReturnValue);
+    setList(util);
+    t.same(list.value, ['']);
     t.end();
 });
 

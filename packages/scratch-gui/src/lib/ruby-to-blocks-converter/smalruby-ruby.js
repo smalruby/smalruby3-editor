@@ -54,7 +54,11 @@ const SmalrubyRubyConverter = {
 
         // --- Helper: create a bang method COMMAND block ---
         const createBangMethodBlock = (opcode, method, receiver, args, methodArgs, menuItems) => {
-            const varInfo = converter.lookupVariableFromVariableBlock(receiver);
+            // `@b.sort!` where `@b` is read as a list. A list has no other method that changes it here.
+            const isListMethod = converter.version >= 2 && opcode === 'smalrubyRuby_arrayMethod';
+            const varInfo =
+                converter.lookupVariableFromVariableBlock(receiver) ||
+                (isListMethod && converter.lookupListFromListBlock(receiver));
             if (!varInfo) return null;
             const mutation = buildMutation(
                 method,
@@ -67,7 +71,7 @@ const SmalrubyRubyConverter = {
                 mutation,
             });
             converter._addField(block, 'RECEIVER', varInfo.name);
-            // The receiver is kept as the variable's name: drop its `data_variable` block.
+            // The receiver is kept as the variable's name: drop its block.
             converter._discardValue(receiver);
             converter._addField(block, 'METHOD', method);
             if (args.length > 0) {

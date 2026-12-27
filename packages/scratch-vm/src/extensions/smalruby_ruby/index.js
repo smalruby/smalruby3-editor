@@ -106,7 +106,7 @@ class SmalrubyRubyBlocks {
     setListToReturnValue(args, util) {
         const list = util.target.lookupVariableByNameAndType(args.LIST_NAME, Variable.LIST_TYPE);
         if (!list) return;
-        list.value = returnValueItems(util, this._getReturnValue(util)).slice(0, LIST_ITEM_LIMIT);
+        list.value = returnValueItems(util).slice(0, LIST_ITEM_LIMIT);
         list._monitorUpToDate = false;
     }
 

@@ -68,7 +68,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 | `hashMethodWithBlock` | ブロック付きハッシュメソッド |
 | `returnValue` | メソッドの戻り値取得 |
 | `returnValueTruthy` | 戻り値の真偽（Ruby 流: nil/false/'' のみ偽）|
-| `setListToReturnValue` | リスト [LIST_NAME] を戻り値にする。直前のメソッドが配列を返すなら、その項目でリストの中身を全部入れかえる（`$a = "10:3".split(":")`）。配列でない値は 1 項目、値が無ければ空になる。リストが無ければ何もしない |
+| `setListToReturnValue` | リスト [LIST_NAME] を戻り値にする。直前のメソッドが配列を返すなら、その項目でリストの中身を全部入れかえる（`$a = "10:3".split(":")`）。配列でない値（`upcase` など）は 1 項目で、空の文字も 1 項目（Ruby では `$a = ["ab".upcase]`）。前にメソッドが動いていなければ空になる。リストが無ければ何もしない |
 | `blockParam` | ブロック内引数取得 (`_1`, `_2` ...) |
 
 > 各ブロックの Ruby 表現は [`docs/smalruby-language-spec-extensions.ja.md`](../smalruby-language-spec-extensions.ja.md) を参照。

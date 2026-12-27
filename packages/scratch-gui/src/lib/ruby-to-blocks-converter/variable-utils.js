@@ -4,6 +4,7 @@ import { blockNameOfRubyMethodName, rubyMethodNameOfProccode } from '../ruby-met
 import { EMPTY_USE, isJoinOfKinds, mergeUses, stringKindOf, stringKindOfUse } from './analysis';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
+import { METHODS_RETURNING_ARRAY } from './smalruby-ruby-definitions';
 
 // The variables that save the values of the methods of one statement (`@_ret1`, `return-value-temps.js`)
 const RETURN_VALUE_TEMP_PATTERN = /^_ret\d+$/;
@@ -15,12 +16,6 @@ const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_listcontainsitem',
     'data_listcontents',
 ]);
-// The methods whose return value is an array, by the block of the method (issue #5039).
-const METHODS_RETURNING_ARRAY = {
-    smalrubyRuby_stringMethod: ['split', 'lines'],
-    smalrubyRuby_arrayMethod: ['sort', 'reverse'],
-    smalrubyRuby_hashMethod: ['keys', 'values'],
-};
 // The Ruby name of a list beside a variable of the same name: `@_a_list_` is the list `a` (issue #1622).
 // `@_a_list2_`, `@_a_list3_`, ... are the same list when the sprite has `_a_list_` too (issue #1707).
 const LIST_BESIDE_VARIABLE_PATTERN = /^([$@])_(.+)_list(?:([2-9]|[1-9]\d+))?_$/;
