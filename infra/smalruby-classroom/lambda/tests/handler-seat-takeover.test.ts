@@ -75,10 +75,12 @@ const fakeSend = async (cmd: { constructor: { name: string }; input: Row }) => {
     }
     if (input.ExpressionAttributeNames?.['#u'] === 'unreturnedCount') row.unreturnedCount += values[':d'];
     if (/movedAt = :now/.test(input.UpdateExpression || '')) row.movedAt = values[':now'];
+    if (/kicked = :true/.test(input.UpdateExpression || '')) Object.assign(row, { kicked: true, kickCause: values[':cause'] });
     return { Attributes: row };
   }
   if (name === 'DeleteCommand') {
     const row = find(table, input.Key);
+    if (row && values[':sn'] !== undefined && row.seatNumber !== values[':sn']) throw ccf();
     tables[table] = tables[table].filter(r => r !== row);
     return {};
   }
@@ -126,12 +128,13 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-const call = async (path: string, body: Row, opts: { token?: string; id?: string; method?: string } = {}) => {
+const call = async (path: string, body: Row, opts: { token?: string; id?: string; method?: string; ip?: string; params?: Row; query?: Row } = {}) => {
   ip += 1;
   const res = await handler({
-    requestContext: { http: { method: opts.method || 'POST', path, sourceIp: `10.0.9.${ip % 250}` } },
+    requestContext: { http: { method: opts.method || 'POST', path, sourceIp: opts.ip || `10.0.9.${ip % 250}` } },
     headers: { origin: 'http://localhost:8601', ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
-    pathParameters: opts.id ? { classroomId: opts.id } : {},
+    pathParameters: { ...(opts.id ? { classroomId: opts.id } : {}), ...opts.params },
+    queryStringParameters: opts.query,
     body: JSON.stringify(body),
   });
   return { status: res.statusCode, body: JSON.parse(res.body || '{}') as Row };
@@ -258,5 +261,94 @@ describe('DELETE /classrooms/lookup/kick-request (#5375)', () => {
   test('requestId が無い・形が違うときは 400', async () => {
     expect((await cancel({ joinCode: 'abc234' })).status).toBe(400);
     expect((await cancel({ joinCode: 'abc234', requestId: 'x' })).status).toBe(400);
+  });
+});
+
+describe('同じ IP から 1 クラスが一度に使う (#5375)', () => {
+  test('40 人が開いて入り、3 人が 1 分待っても断られない', async () => {
+    tables.ClassroomMemberships.push(seat('c1', 8, { lastActiveAt: ago(HOUR) }));
+    const lookup = () => call('/classrooms/lookup', { joinCode: 'abc234' }, { ip: '192.0.2.1' });
+    const statuses: (number | undefined)[] = [];
+    for (let i = 0; i < 40; i++) {
+      statuses.push((await lookup()).status);
+      statuses.push((await call('/classrooms/join', { joinCode: 'abc234', seatNumber: 8 }, { ip: '192.0.2.1' })).status);
+    }
+    for (let i = 0; i < 36; i++) statuses.push((await lookup()).status);
+    expect(new Set(statuses)).toEqual(new Set([200, 409]));
+  });
+});
+
+describe('待っている依頼と席のずれ (#5375)', () => {
+  const ask = async (seatNumber = 8) =>
+    (await call('/classrooms/lookup/kick-request', { joinCode: 'abc234', seatNumber })).body.requestId as string;
+  const approve = (requestId: string) => call(`/classrooms/c1/kick-requests/${requestId}/approve`, {}, {
+    token: 'dev', params: { classroomId: 'c1', requestId },
+  });
+  beforeEach(() => {
+    process.env.DEV_BYPASS_TOKEN = 'dev';
+    jest.resetModules();
+    handler = require('../handler').handler;
+    tables.Classrooms.forEach(c => { c.teacherSub = 'dev-test-teacher'; });
+    tables.ClassroomGroups[0].teacherSub = 'dev-test-teacher';
+    tables.ClassroomMemberships.push(seat('c1', 8, { lastActiveAt: ago(HOUR), joinedAt: ago(HOUR) }));
+  });
+  afterEach(() => { delete process.env.DEV_BYPASS_TOKEN; });
+
+  test('先生が用意すると、前の端末の席が空く', async () => {
+    expect((await approve(await ask())).status).toBe(204);
+    expect(row().kicked).toBe(true);
+    expect(row().kickCause).toBe('seat-request');
+  });
+
+  test('依頼のあとに席に着いた生徒は、残っていた依頼を先生が押しても追い出されない', async () => {
+    const old = await ask();
+    tables.ClassroomMemberships = [];
+    jest.setSystemTime(NOW + 60000);
+    expect((await join()).status).toBe(200);
+    expect((await approve(old)).status).toBe(204);
+    expect(row().kicked).toBeUndefined();
+    expect(tables.ClassroomKickRequests).toEqual([]);
+  });
+
+  test('2 台が待っていて 1 台が入っても、もう 1 台の依頼は残る（ことわられたことにならない）', async () => {
+    const first = await ask();
+    const second = await ask();
+    await approve(first);
+    expect(tables.ClassroomKickRequests.map(r => r.requestId)).toEqual([second]);
+  });
+
+  test('クラスの人数を増やしたあとの番号でも待てる', async () => {
+    tables.ClassroomGroups[0].studentCount = 40;
+    tables.ClassroomMemberships.push(seat('c1', 38, { lastActiveAt: ago(HOUR) }));
+    expect(await ask(38)).toEqual(expect.any(String));
+  });
+
+  describe('課題を移るときの依頼', () => {
+    const opts = (method: string, requestId: string) => ({
+      token: 'old-c1-8', id: 'c1', method, params: { requestId }, query: { toClassroomId: 'c2' },
+    });
+    const path = (requestId: string) => `/classrooms/c1/switch/kick-request/${requestId}`;
+    const askMove = async () => (await call('/classrooms/c1/switch/kick-request', { toClassroomId: 'c2' }, {
+      token: 'old-c1-8', id: 'c1',
+    })).body.requestId as string;
+    beforeEach(() => {
+      tables.ClassroomMemberships.push(seat('c2', 8, { lastActiveAt: ago(HOUR) }));
+    });
+
+    test('やめると自分の依頼が消える。ほかの番号の依頼は消せない', async () => {
+      const mine = await askMove();
+      tables.ClassroomKickRequests.push({ classroomId: 'c2', requestId: 'other', seatNumber: 3 });
+      expect((await call(path(mine), {}, opts('DELETE', mine))).status).toBe(204);
+      expect((await call(path('other'), {}, opts('DELETE', 'other'))).status).toBe(204);
+      expect(tables.ClassroomKickRequests.map(r => r.requestId)).toEqual(['other']);
+    });
+
+    test('待っているあいだに 8 時間を超えたら、席が空いたことになる', async () => {
+      const mine = await askMove();
+      const free = async () => (await call(path(mine), {}, opts('GET', mine))).body.seatFree;
+      expect(await free()).toBe(false);
+      find('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-08' })!.lastActiveAt = ago(8 * HOUR);
+      expect(await free()).toBe(true);
+    });
   });
 });

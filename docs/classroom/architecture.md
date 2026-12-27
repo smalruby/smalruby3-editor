@@ -201,7 +201,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/{id}/members` | メンバー一覧 (kicked 行は除外)。各メンバーに任意の `aiUsage`（ルビティーの上限と今日の回数。下記）と `movedAt`（一覧から別の課題へ移った前の課題の行なら移った時刻、ほかは `null`。GUI は着席に数えない） |
 | `DELETE` | `/classrooms/{id}/members/{memberId}` | メンバー削除 = ソフト kick (1h tombstone を残し、`kicked: true` をマーク)。verify-session が 410 reason='kicked' を返せるようにするための仕様。席が別の生徒に使われても 410 を返せるよう、kick marker の行も書く（下記）。lookup の takenSeats も即座に空く |
 | `GET` | `/classrooms/{id}/kick-requests` | 退室リクエスト一覧 (Issue #692) |
-| `POST` | `/classrooms/{id}/kick-requests/{requestId}/approve` | 承認 = `handleDeleteMember` (= kick) + 同席への全リクエスト削除 |
+| `POST` | `/classrooms/{id}/kick-requests/{requestId}/approve` | 承認 = `handleDeleteMember` (= kick) + その依頼の削除。依頼のあとに席に着いた生徒がいれば退室させず、依頼だけを消す（待つ間に別の理由で席が空くことがあるため）。同じ番号で待っているほかの端末の依頼は残る |
 | `DELETE` | `/classrooms/{id}/kick-requests/{requestId}` | 却下 = リクエストのみ削除、メンバーは残る |
 | `GET` | `/kick-requests/pending` | 先生に見える課題（`GET /classrooms` と同じ範囲）をまたいだ未処理の退室依頼。`?since=<ISO>` でそれ以降に作られた依頼だけ。各要素は `requestId, classroomId, className, assignmentName, groupId, seatNumber, reason, occupantName, createdAt`、ほかに `activeAssignmentCount`。下の「退室依頼の先生への通知」参照 |
 | `GET` | `/classrooms/{id}/submissions` | 提出一覧 (ダウンロード URL 付き)。各提出に `screenshotLabels`（スプライト名の配列。無い古い提出は `null`）と `hiddenFromPeers`（既定 false・Issue #1239）を含む |
@@ -268,6 +268,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/{id}/switch` | Session Token | `{toClassroomId}`。同じクラスのアクティブな課題へ同じ席番号・ニックネームで移り、`join` と同じ形の応答（新しい `sessionToken`・`startedBefore`。同じ `classSeatId` の行を使い直したときも `true`）を返す。ほかの生徒が座っていれば 409 `{reason: 'seat-taken', seatNumber}`。別のクラス・非 active・TTL 切れ・無い課題は 404。移る前の課題は TTL が切れていても移れる（期限の切れた課題から先へ進むため）。移る前の行・提出は変えない（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `POST` | `/classrooms/{id}/switch/kick-request` | Session Token | `{toClassroomId, reason?}`。移る先の同じ席番号を空けてもらう依頼（`lookup/kick-request` と同じ記録）。`{requestId, classroomId, seatNumber}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 上の依頼の見張り `{seatFree, requestActive}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
+| `DELETE` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 待つのをやめる（自分の席番号の依頼だけ）。もう無い依頼でも 204 |
 | `GET` | `/classrooms/{id}/peer-submissions` | Session Token | 他者参照（Issue #1239）。同じ課題の提出済みクラスメイトを `{peerView, submissions: [{seatNumber, submittedAt, thumbnailUrl, screenshotUrls, screenshotLabels}]}` で席番号順に返す（URL は Presigned GET・`screenshotLabels` は無ければ `null`）。**`.sb3` の URL・ニックネーム・作品名・先生のコメントは返さない**。自分・先生が `hiddenFromPeers` にした提出・TTL 切れは除く。`peerView` が `none` なら 403 `{reason:'peer-view-off'}`、`afterSubmit` で自分が未提出なら 403 `{reason:'not-submitted'}`。パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
 
 ### Google Classroom 連携 (ID Token + Access Token)
@@ -875,7 +876,8 @@ erDiagram
 | `POST` | `/classrooms/join` | 不要 | 任意の `classSeatId`（UUID の形の文字列）を受け付ける。参加コードの課題がクラスに属し、形が正しければ、新しく作らずにその値を行に書く（形がちがう・クラスに属さない課題なら無視して新しく作る）。席の取り合いの条件はいまのまま（`classSeatId` で使用中の席を取れるようにはしない）。応答に `classSeatId` を足す。送った `classSeatId` で入れたら、同じクラスのほかの生きた課題（直近に触れた 50 件まで。presence と同じ範囲）のうち、同じ `classSeatId` で kick されていない・まだ `movedAt` の無い行に、`switch` と同じく `movedAt` を条件付き（トークンが合い kick されていない）で書く。join は前の課題のトークンを受け取らないので、席番号ではなく `classSeatId` で前の行を見分ける（席番号が違っても書く）。読み書きに失敗しても参加は成功として返す（fail-open）。`classSeatId` を送らない・形がちがう（新しく作った）参加では探さない |
 | `POST` | `/classrooms/{id}/switch` | Session Token | body `{toClassroomId}`。同じクラスのアクティブな課題へ、**同じ席番号・ニックネーム**で参加し、新しい `sessionToken` と、`POST /classrooms/join` と同じ形の応答を返す（`previousComment` などもふくむ。GUI は課題の一覧・クラスのストリームから移ったときの `previousComment` を出さない。移る前の同じ授業の課題のコメントになりやすいため。参加コードの URL で移ったときは join と同じく出す）。移った先の席の行が無い・kick の tombstone・同じ `classSeatId` の行なら参加させる（同じ `classSeatId` の行は使い直し、`lastActiveAt` と token を新しくする）。移った先の行を書いたあと、移る前の課題の自分の行に `movedAt`（移った時刻）を条件付き（トークンが合い kick されていない）で書く。条件で断られた・失敗したときも移動は成功として返す（付随の書き込みなので fail-open）。ほかの生徒が座っている（`classSeatId` が違う・無い）なら 409 `{reason: 'seat-taken', seatNumber}`（GUI は退室依頼の流れへ）。席番号は移る先の座席数（`seatCountFor`）で `join` と同じく確かめ、超えていれば 400。別のクラスの課題・非 active・存在しない課題は 404、パスの課題とセッションの課題が違えば 401。移る前の課題の行（`movedAt` のほか）・提出は変えない（戻ってきたときに `classSeatId` で使い直す） |
 | `POST` | `/classrooms/{id}/switch/kick-request` | Session Token | body `{toClassroomId, reason?}`。`switch` が 409 のとき、移る先の課題の同じ席番号を空けてもらう依頼を先生に送る（中身は `POST /classrooms/lookup/kick-request` と同じ記録を作り、`{requestId}` を返す）。生徒は移る先の参加コードを知らないので、参加コードの代わりにセッションと `toClassroomId` で課題を決める。承認・却下は下の `switch/kick-request/{requestId}` で見張る（いまの見張りは参加コードの `lookup` を使うので、参加コードを知らない移る先には使えない）。承認されたら `switch` をもう一度呼ぶ。別のクラスの課題・非 active は 404 |
-| `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 移る先への退室依頼の見張り。`{seatFree, requestActive}` を返す（`seatFree` は移る先の同じ席番号に、kick の tombstone を除く行が無い。`requestActive` はその依頼がまだ `ClassroomKickRequests` にある）。いまの `lookup` の `takenSeats` と `activeKickRequestIds` から GUI が読むのと同じ判断を、移る先の課題 1 つの同じ席番号だけについて返す（ほかの席・依頼の一覧は返さない）。`seatFree` なら承認、`requestActive` が false で席が空いていなければ却下か期限切れ。別のクラスの課題・非 active は 404、パスの課題とセッションの課題が違えば 401 |
+| `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 移る先への退室依頼の見張り。`{seatFree, requestActive}` を返す（`seatFree` は移る先の同じ席番号に、kick の tombstone と 8 時間使われていない行を除く行が無い。`requestActive` はその依頼がまだ `ClassroomKickRequests` にある）。いまの `lookup` の `takenSeats` と `activeKickRequestIds` から GUI が読むのと同じ判断を、移る先の課題 1 つの同じ席番号だけについて返す（ほかの席・依頼の一覧は返さない）。`seatFree` なら承認、`requestActive` が false で席が空いていなければ却下か期限切れ。別のクラスの課題・非 active は 404、パスの課題とセッションの課題が違えば 401 |
+| `DELETE` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 待つのをやめる（自分の席番号の依頼だけ）。もう無い依頼でも 204 |
 | `GET` | `/classroom-groups/{groupId}/presence` | 先生 ID Token | ［いまの様子］のため。クラスのアクティブな課題のメンバーのうち `lastActiveAt` が 1 時間以内のものを席番号ごとにまとめ、いちばん新しいものを返す: `{seats: [{seatNumber, classroomId, lastActiveAt}]}`。`movedAt` のある行は数えない（下記）。**ニックネームは返さない**。クラスの所有者と共同管理者だけ。30 秒ごとに読まれるので、読むのはアクティブな課題のうち**直近に触れた 50 件まで**（`GET /kick-requests/pending` と同じ上限）を、課題ごとに `ClassroomMemberships` をキー Query する（Scan しない・インデックスを足さない） |
 | `POST` | `/classrooms/verify-session` | Session Token | 応答に任意の `todayAssignmentId` を足す（課題が属するクラスの値。読むときに無効なら `null`）。生徒の画面に「今日の課題」のお知らせを出すため。**問い合わせの回数は増やさない**（いまの verify-session の時に届く） |
 
@@ -1011,12 +1013,12 @@ smalruby-classroom-submissions-{stage}/
 
 ## レート制限
 
-参加エンドポイント (`/classrooms/lookup`, `/classrooms/join`) にはIPベースのレート制限があります。
+参加エンドポイント (`/classrooms/lookup`・`/classrooms/join`・席を待つ依頼と取り消しの `/classrooms/lookup/kick-request`) にはIPベースのレート制限があります。学校は全員が同じ IP なので、1 クラスが一度に開き（40 人 × 2 回）、席を待つ生徒が 5 秒ごとに見張っても（1 人 12 回/分）届かない回数にします。
 
 | 項目 | prod | stg |
 |------|------|-----|
 | ウィンドウ | 60秒 | 30秒 |
-| 最大リクエスト数 | 50回 | 100回 |
+| 最大リクエスト数 | 200回 | 100回 |
 | 実装方式 | Lambda インメモリ Map | 同左 |
 
 レッスンの進み具合の送信（`PUT /classrooms/{id}/lesson-progress`）は席（課題 × 席）ごとに 60 秒 20 回まで（`LESSON_PROGRESS_RATE_LIMIT_WINDOW_SECONDS` / `LESSON_PROGRESS_RATE_LIMIT_MAX`・Lambda インメモリ Map）。
