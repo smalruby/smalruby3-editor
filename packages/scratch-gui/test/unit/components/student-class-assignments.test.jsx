@@ -81,7 +81,15 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('class-assignment-row-a1')).toHaveTextContent('Submitted');
         fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
         expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
+    });
+
+    test('choosing a row folds the list again, for when the move has to wait (#5374)', () => {
+        renderScreen();
+        openPast();
         expect(screen.getByTestId('class-assignment-row-a0')).toHaveTextContent('10/13');
+        fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
+        expect(screen.getByTestId('class-assignments-past-toggle')).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
     });
 
     test("today's assignment is only in the band; past rows come newest first (#3808)", () => {

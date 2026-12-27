@@ -129,6 +129,15 @@ const StudentClassAssignments = ({
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
     const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    // 選んだら閉じる。移れずにこの画面へ戻ったとき（席を待つなど）も、今日の課題が目に入るように。
+    const handleSelectRow = useCallback(
+        (item) => {
+            setPastOpen(false);
+            setLaterOpen(false);
+            onSelect(item);
+        },
+        [onSelect],
+    );
     const renderSections = (sections) =>
         sections.map((section) => (
             <section className={styles.section} key={section.topic || ''}>
@@ -140,7 +149,7 @@ const StudentClassAssignments = ({
                             disabled={isLoading}
                             item={item}
                             key={item.classroomId}
-                            onSelect={onSelect}
+                            onSelect={handleSelectRow}
                         />
                     ))}
                 </ul>
