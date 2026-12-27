@@ -111,12 +111,12 @@ describe('RubyGenerator/SmalrubyRuby', () => {
 
         test('returnValue should return the _rv_ placeholder with the number of the method block', () => {
             const block = { opcode: 'smalrubyRuby_returnValue', parent: 'reader' };
-            expect(RubyGenerator.smalrubyRuby_returnValue(block)[0]).toEqual('_rv_1_');
+            expect(RubyGenerator.smalrubyRuby_returnValue(block)[0]).toEqual('_rv_1_\uE000');
         });
 
         test('returnValueTruthy should return the _rv_truthy_ placeholder with the number of the method block', () => {
             const block = { opcode: 'smalrubyRuby_returnValueTruthy', parent: 'reader' };
-            expect(RubyGenerator.smalrubyRuby_returnValueTruthy(block)[0]).toEqual('_rv_truthy_1_');
+            expect(RubyGenerator.smalrubyRuby_returnValueTruthy(block)[0]).toEqual('_rv_truthy_1_\uE000');
         });
     });
 

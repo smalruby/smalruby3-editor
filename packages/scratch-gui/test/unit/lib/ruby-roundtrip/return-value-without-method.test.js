@@ -85,6 +85,14 @@ const setX = (value) => ({
     inputs: { VALUE: [value, text('0')] },
 });
 const moveOne = move(null);
+const playNote = (note) => ({
+    opcode: 'music_playNoteForBeats',
+    inputs: { NOTE: [note, { opcode: 'note', fields: { NOTE: '60' } }], BEATS: [null, number('1')] },
+});
+const touchingColor = (color) => ({
+    opcode: 'sensing_touchingcolor',
+    inputs: { COLOR: [color, { opcode: 'colour_picker', fields: { COLOUR: '#ff0000' } }] },
+});
 
 const generate = (statements, version) => {
     const { target, stage, runtime } = makeSpriteTarget();
@@ -123,6 +131,17 @@ describe.each(['1', '2'])('return value blocks without a method block just befor
         // Scratch reads an empty text as 0 where a number goes, and `move("")` is an error
         ['return value in a number', [move(RETURN_VALUE)], 'move(0)'],
         ['return value in the times', [repeat(RETURN_VALUE, [moveOne])], '0.times do\n  move(10)\nend'],
+        // An empty text is not a note or a color in Ruby. Scratch reads it as 0 and as black.
+        [
+            'return value in a note',
+            [playNote(RETURN_VALUE)],
+            `${version === '1' ? '' : 'music.'}play_note(note: 0, beats: 1)`,
+        ],
+        [
+            'return value in a color',
+            [ifTrue(touchingColor(RETURN_VALUE), [moveOne])],
+            'if touching_color?("#000000")\n  move(10)\nend',
+        ],
         ['return value truthy? in an if', [ifTrue(TRUTHY, [moveOne])], 'if false\n  move(10)\nend'],
         ['return value as the receiver of a method', [method('reverse', RETURN_VALUE)], '"".reverse'],
         ['a method after it', [say(RETURN_VALUE), method('reverse')], 'say("")\n"ab".reverse'],
@@ -171,6 +190,21 @@ describe.each(['1', '2'])('return value blocks without a method block just befor
     test('a line of only a method call comes back as written', async () => {
         await expectConvertsBack('"ab".reverse', version);
         await expectConvertsBack('"ab".reverse\nsay("a")', version);
+    });
+
+    // The line of the method is moved into the line after it, and is not left: only an assignment is left
+    test.each([
+        ['the receiver', 'say("a = b".reverse)'],
+        ['an argument', 'say("ab".gsub("a = b", "c"))'],
+        ['the receiver of `*`', '@a = "x = " * 3'],
+        ['an argument of split', '@a = "x = 1".split(" = ")[0]'],
+    ])('a text with ` = ` in %s of a method comes back as written', async (_name, code) => {
+        await expectConvertsBack(code, version);
+    });
+
+    test('a text that looks like the numbered name of the generator is kept', async () => {
+        await expectConvertsBack('say("_rv_1_".reverse)', version);
+        await expectConvertsBack('say("ab".reverse)\nsay("_rv_1_")', version);
     });
 
     test('a text of the program that looks like the name of the generator is kept', async () => {

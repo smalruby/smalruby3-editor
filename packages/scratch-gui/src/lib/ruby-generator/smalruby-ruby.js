@@ -1,6 +1,10 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
 import { caseSubjectCallCode, statementsBefore } from './scrub.js';
 
+// The end of the numbered names `_rv_<number>_` / `_rv_truthy_<number>_`: a character of the private use area,
+// so that a text of the program (`say("_rv_1_")`) is not taken for one. It never comes out in the Ruby.
+const RETURN_NAME_END = '\uE000';
+
 /**
  * Define Ruby code generator for Smalruby Ruby Extension Blocks
  * @param {object} Generator - The RubyGenerator
@@ -65,15 +69,27 @@ export default function (Generator) {
     };
 
     /**
-     * Whether a value block is where a number goes (`move(...)`): the block under it is of a number.
-     * @param {object} block - A value block.
-     * @returns {boolean} True where a number goes.
+     * The name that a block writes for the value of a method block. `inlineReturnValues` replaces it.
+     * @param {string} prefix - `_rv_` or `_rv_truthy_`.
+     * @param {object} methodBlock - The method block.
+     * @returns {string} The name.
      */
-    const isInNumberInput = function (block) {
-        const parent = block.parent ? Generator.getBlock(block.parent) : null;
+    const returnNameOf = (prefix, methodBlock) => `${prefix}${returnSourceOf(methodBlock).number}_${RETURN_NAME_END}`;
+
+    /**
+     * The code of the value that is not there yet. The VM gives an empty text, which Scratch reads as 0 where a
+     * number or a note goes, and as black where a color goes. An empty text there (`move("")`) cannot be
+     * converted back into blocks.
+     * @param {object} block - A smalrubyRuby_returnValue block in an input.
+     * @returns {string} The code, by the block under it.
+     */
+    const noValueCode = function (block) {
+        const parent = Generator.getBlock(block.parent);
         const input = Object.values((parent && parent.inputs) || {}).find((one) => one.block === block.id);
         const shadow = input && input.shadow ? Generator.getBlock(input.shadow) : null;
-        return Boolean(shadow) && shadow.opcode.startsWith('math_');
+        const opcode = shadow ? shadow.opcode : '';
+        if (opcode.startsWith('math_') || opcode === 'note') return '0';
+        return Generator.quote_(opcode === 'colour_picker' ? '#000000' : '');
     };
 
     // --- Method call expression builder ---
@@ -226,8 +242,6 @@ export default function (Generator) {
     };
 
     // --- Return value (REPORTER) ---
-    // With no method block before it, there is no value yet: the VM gives an empty text, which is 0 where a
-    // number goes (`move("")` cannot be converted back into blocks).
     Generator.smalrubyRuby_returnValue = function (block) {
         const callCode = caseSubjectCallCode(Generator, block);
         if (callCode) return callCode;
@@ -236,16 +250,16 @@ export default function (Generator) {
             // By itself it does nothing, so nothing is written. The converter leaves one for a line of only
             // `"ab".reverse` at the top level, and a line of `""` must not be added to that Ruby.
             if (!block.parent) return ['', Generator.ORDER_ATOMIC];
-            return [isInNumberInput(block) ? '0' : Generator.quote_(''), Generator.ORDER_ATOMIC];
+            return [noValueCode(block), Generator.ORDER_ATOMIC];
         }
-        return [`_rv_${returnSourceOf(methodBlock).number}_`, returnValueOrder(methodBlock)];
+        return [returnNameOf('_rv_', methodBlock), returnValueOrder(methodBlock)];
     };
 
     // --- Return value truthy? (BOOLEAN) ---
     Generator.smalrubyRuby_returnValueTruthy = function (block) {
         const methodBlock = methodBlockBefore(block);
         if (!methodBlock) return ['false', Generator.ORDER_ATOMIC];
-        return [`_rv_truthy_${returnSourceOf(methodBlock).number}_`, returnValueOrder(methodBlock)];
+        return [returnNameOf('_rv_truthy_', methodBlock), returnValueOrder(methodBlock)];
     };
 
     // --- Set a list to the return value (COMMAND) ---
@@ -256,7 +270,7 @@ export default function (Generator) {
             .find(Boolean);
         const name = lvar ? lvar[1] : Generator.listNameByName(Generator.getFieldValue(block, 'LIST_NAME'));
         const methodBlock = methodBlockBefore(block);
-        const value = methodBlock ? `_rv_${returnSourceOf(methodBlock).number}_` : null;
+        const value = methodBlock ? returnNameOf('_rv_', methodBlock) : null;
         // The list is not chosen yet, or it is not there: the block does nothing, so only the method is left.
         if (!name) return methodBlock && methodBlock.next === block.id ? `${value}\n` : '';
         if (String(Generator.version) === '1') {
@@ -288,12 +302,15 @@ export default function (Generator) {
         const methodPattern =
             '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
-            // Not a line that has already read the value: `@a = "ab".reverse`
-            '(?!\\S+ [-+*/]?= )' +
+            // Not a line that has already read the value: `@a = "ab".reverse`, `@h["a b"] = "ab".reverse`. A
+            // ` = ` in a text is not an assignment: `"a = b".reverse`
+            '(?!(?:"(?:[^"\\\\\\n]|\\\\.)*"|[^\\s"])+ [-+*/]?= )' +
             '\\S[^\\n]*(?:\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?| \\* [^\\n]+)';
         const producer = new RegExp(`^[ \\t]*(${methodPattern})$`);
         // Process _rv_truthy_ BEFORE _rv_ to avoid partial match
-        const consumers = [/^([ \t]*)(.*?)_rv_truthy_(?:\d+_)?/, /^([ \t]*)(.*?)_rv_(?:\d+_)?/];
+        const consumers = ['_rv_truthy_', '_rv_'].map(
+            (prefix) => new RegExp(`^([ \\t]*)(.*?)${prefix}(?:\\d+_${RETURN_NAME_END})?`),
+        );
         // The lines are read from the top, so a line made by inlining is the method line of the next
         // one: a chain (`"ab".reverse.upcase` in `say(...)`) is inlined all the way (issue #1725).
         // A line gets only the method line just before it, once: `_rv_` is the value of the method that
@@ -320,8 +337,9 @@ export default function (Generator) {
         const codes = new Map(
             [...(this.returnSources_ || new Map()).values()].map((s) => [String(s.number), s.code]),
         );
+        const returnName = new RegExp(`_rv_(?:truthy_)?(\\d+)_${RETURN_NAME_END}`, 'g');
         const withCalls = (text) =>
-            text.replace(/_rv_(?:truthy_)?(\d+)_/g, (match, number) =>
+            text.replace(returnName, (match, number) =>
                 // The method block may read the value of the one before it: `"ab".reverse.upcase`
                 typeof codes.get(number) === 'string' ? withCalls(codes.get(number)) : match,
             );
