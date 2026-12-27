@@ -224,7 +224,8 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 
 1. **集める**: EPIC の Issue の「決定待ち」まとめコメント（マーカー `<!-- autopilot-epic-decisions count=N -->`・
    daemon だけが書く）を読む。表は人間向けで、機械用の配列は同じコメントの
-   `<!-- autopilot-epic-decisions-data:<base64> -->` にある（`epic-flow.js` の `parseEpicDecisionsData` で読む）:
+   `<!-- autopilot-epic-decisions-data:<データ> -->` にある（長いと縮めてあるので、`epic-flow.js` の `parseEpicDecisionsData` で読む）。
+   まとめに書けなかった分のコメント（マーカー `<!-- autopilot-decisions-unsaved -->`）があれば、それも拾う:
 
    ```bash
    bin/bot-gh api "repos/smalruby/smalruby3-editor/issues/<EPIC>/comments" --paginate \

@@ -1428,6 +1428,12 @@ daemon 側の実行は `src/epic-merge.js`。
   止めた理由（Must が残った・CI が落ちたまま・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
   （`<!-- autopilot-epic-decisions count=N -->`・1 つ。中に機械用の JSON を base64 で埋める）に書き足す。**書くのは daemon だけ**。
   親の EPIC は REST の `issues/<n>/parent` で引く。指揮役は EPIC を develop へ出す前に、これを決定ページにまとめて確認する。
+  - **長さの上限**: 本文が GitHub のコメントの上限（262,144 バイトと見ている）に近づいたら、`renderEpicDecisionsComment` が順に短くする
+    （データを brotli で縮めて `br:` を付ける → 「AI が決めたこと」を題だけにする → 止めているもののほかを題だけにする →
+    止めているものだけを並べる）。埋めたデータには、いつも全部が同じ並びで残る。読むときは `parseEpicDecisionsData` を使う
+    （縮めたものも、縮めていないものも読める）。
+  - **書けなかったとき**（短くしても入らない・GitHub の失敗・前のデータを読めない）は、書けなかった分を EPIC の別のコメント
+    （`<!-- autopilot-decisions-unsaved -->`）に残す。これは確認ページの下書きには入らないので、EPIC を確かめる人が読む。
 - **2 案**: おすすめを Issue のブランチで topic へ、もう 1 案を `topic/<epic のブランチ>-alt-<番号>` の draft PR にする
   （`Closes` を書かないので daemon はマージしない）。決定待ちに両方の PR とプレビューを書く。
 - **3 案以上**: その sub-issue だけ止め（`hitlKind:"diverge"`）、決定待ちに足す。`autopilot-after` で待つものも止まる。

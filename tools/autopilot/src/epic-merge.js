@@ -23,7 +23,7 @@
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
-    nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
+    nextEpicDecisionsBody, renderUnsavedDecisionsComment, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
     selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, fixResetRoundFromUnlabels,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
@@ -37,7 +37,8 @@ const {
 
 /**
  * EPIC の「決定待ち」まとめコメントに決定待ちを書き足す（書くのは daemon だけ）。
- * 親が無い（EPIC の子でない）ときは何もしない。
+ * 親が無い（EPIC の子でない）ときは何もしない。書けなかったら（長さの上限・GitHub の失敗）、黙って失わないよう、
+ * 中身を EPIC の別のコメントに残す（#5335）。
  * @param {number} issue sub-issue の番号
  * @param {object[]} entries 正規化済みの決定待ち
  * @returns {Promise<number|null>} 書いた EPIC の番号
@@ -54,15 +55,21 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
         log(`#${issue}: 親の EPIC が無いので決定待ちは書きません（${entries.length} 件）`);
         return null;
     }
-    const comments = await listComments(cfg.repo, epic, readTok);
-    const existing = findEpicDecisionsComment(comments);
-    const body = nextEpicDecisionsBody(existing, entries);
-    // EPIC の欄（epic-summary.js）の「決定待ち」の数へつなぐ。変わらなくても数は知らせる
-    const count = countEpicDecisions(body || (existing && existing.body) || '');
-    if (deps.onDecisions) deps.onDecisions(epic, count);
-    if (!body) return epic;
-    await upsert(cfg.repo, epic, [EPIC_DECISIONS_MARKER], body, botTok, { readToken: readTok });
-    log(`#${issue}: EPIC #${epic} の決定待ちに ${entries.length} 件を書きました（全部で ${count} 件）`);
+    try {
+        const comments = await listComments(cfg.repo, epic, readTok);
+        const existing = findEpicDecisionsComment(comments);
+        const body = nextEpicDecisionsBody(existing, entries);
+        // EPIC の欄（epic-summary.js）の「決定待ち」の数へつなぐ。変わらなくても数は知らせる
+        const count = countEpicDecisions(body || (existing && existing.body) || '');
+        if (deps.onDecisions) deps.onDecisions(epic, count);
+        if (!body) return epic;
+        await upsert(cfg.repo, epic, [EPIC_DECISIONS_MARKER], body, botTok, { readToken: readTok });
+        log(`#${issue}: EPIC #${epic} の決定待ちに ${entries.length} 件を書きました（全部で ${count} 件）`);
+    } catch (e) {
+        log(`#${issue}: EPIC #${epic} の決定待ちのまとめコメントに書けない（${sanitizeForSurface(e.message || '')}）→ 別のコメントに ${entries.length} 件を残します`);
+        const post = deps.postIssueComment || project.postIssueComment;
+        await post(cfg.repo, epic, renderUnsavedDecisionsComment(entries), botTok);
+    }
     return epic;
 }
 
