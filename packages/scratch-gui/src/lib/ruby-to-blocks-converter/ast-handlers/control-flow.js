@@ -174,6 +174,7 @@ const ControlFlowHandlers = {
         return new RubyToBlocksConverterError(
             lineNode,
             this._translator(converterMessages.wrongInstruction, { SOURCE: this._truncateSource(head) }),
+            { isGeneric: true },
         );
     },
 

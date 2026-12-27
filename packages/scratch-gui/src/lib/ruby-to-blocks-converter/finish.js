@@ -101,6 +101,7 @@ const Finish = {
                 this._translator(messages.wrongInstruction, {
                     SOURCE: this._truncateSource(this._getSource(primitive.node)),
                 }),
+                { isGeneric: true },
             );
         }
         const index = (this._context.literalCallIndices._lit_ || 0) + 1;
@@ -216,6 +217,7 @@ const Finish = {
                         this._translator(messages.wrongInstruction, {
                             SOURCE: this._truncateSource(this._getSource(sourceNode)),
                         }),
+                        { isGeneric: true },
                     );
                 }
             }

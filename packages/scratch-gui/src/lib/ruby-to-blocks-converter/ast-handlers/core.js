@@ -152,6 +152,7 @@ const CoreHandlers = {
         throw new RubyToBlocksConverterError(
             node,
             this._translator(message, { SOURCE: this._truncateSource(this._getSource(node)) }),
+            { isGeneric: message === converterMessages.wrongInstruction },
         );
     },
 
@@ -492,6 +493,7 @@ const CoreHandlers = {
         return new RubyToBlocksConverterError(
             node,
             this._translator(converterMessages.wrongInstruction, { SOURCE: source }),
+            { isGeneric: true },
         );
     },
 
@@ -649,6 +651,19 @@ const CoreHandlers = {
         throw this._jumpNotSupportedError(node, messages.exceptionHandlingNotSupported);
     },
 
+    /**
+     * The error of a condition that is not true or false.
+     * @param {object} node - The node of the condition.
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _conditionIsNotBooleanError(node) {
+        return new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.conditionIsNotBoolean, { SOURCE: this._getSource(node) }),
+            { isGeneric: !this._isOnlyCallWithoutValue(node) },
+        );
+    },
+
     _processCondition(node) {
         let cond = this.visit(node);
         const split = this._splitPreBlocksAndValue(cond);
@@ -664,10 +679,7 @@ const CoreHandlers = {
             }
             // === Smalruby: End of returnValue to returnValueTruthy conversion ===
             if (!this._isFalseOrBooleanBlock(value)) {
-                throw new RubyToBlocksConverterError(
-                    node,
-                    this._translator(messages.conditionIsNotBoolean, { SOURCE: this._getSource(node) }),
-                );
+                throw this._conditionIsNotBooleanError(node);
             }
             return [...split.preBlocks, value];
         }
@@ -676,10 +688,7 @@ const CoreHandlers = {
             if (this._isBlock(cond) && cond.opcode === 'data_variable') {
                 cond = this._wrapVariableAsBooleanCondition(cond);
             } else {
-                throw new RubyToBlocksConverterError(
-                    node,
-                    this._translator(messages.conditionIsNotBoolean, { SOURCE: this._getSource(node) }),
-                );
+                throw this._conditionIsNotBooleanError(node);
             }
         }
         return cond;

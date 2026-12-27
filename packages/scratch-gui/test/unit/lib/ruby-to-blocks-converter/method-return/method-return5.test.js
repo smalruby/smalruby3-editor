@@ -370,7 +370,10 @@ describe('RubyToBlocksConverter/Method Return Bug Fixes', () => {
 
                 say(foo, 1)
             `;
-            await convertAndExpectRubyBlockError(converter, target, code);
+            // The value of `if` is not returned: the error tells to write `return` in `foo` (issue #5316)
+            expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
+            expect(converter.errors).toHaveLength(1);
+            expect(converter.errors[0].text).toContain('"foo" is a method that does not return a value.');
         });
     });
 });

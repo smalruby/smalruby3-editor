@@ -62,50 +62,32 @@ describe.each(['1', '2'])(
             expect(await converter.targetCodeToBlocks(target, code)).toBe(true);
         });
 
-        // The errors of a method that returns no value are as before.
+        // The error is on the line that uses the value, and tells to write a `return` (issue #5316).
         test.each([
-            ['set to a variable', def('@x = f(n - 1)', 'say(@x)'), 2, '"@x = f(n - 1)" is the wrong instruction.'],
-            [
-                'the condition of an if',
-                def('if f(n - 1) == 1', '  move(10)', 'end'),
-                2,
-                'condition is not boolean: f(n - 1) == 1',
-            ],
-            [
-                'the subject of a case',
-                def('case f(n - 1)', 'when 1', '  move(10)', 'end'),
-                2,
-                '"case f(n - 1)" is the wrong instruction.',
-            ],
-            [
-                'a return without a value',
-                def('@x = f(n - 1)', 'return'),
-                2,
-                '"@x = f(n - 1)" is the wrong instruction.',
-            ],
+            ['set to a variable', def('@x = f(n - 1)', 'say(@x)'), 2],
+            ['the condition of an if', def('if f(n - 1) == 1', '  move(10)', 'end'), 2],
+            ['the subject of a case', def('case f(n - 1)', 'when 1', '  move(10)', 'end'), 2],
+            ['a return without a value', def('@x = f(n - 1)', 'return'), 2],
             [
                 'the last line calls a method that returns no value',
                 `def ${self}g(a)\n  say(a)\nend\n${def('@x = f(n - 1)', 'g(2)')}`,
                 5,
-                '"@x = f(n - 1)" is the wrong instruction.',
             ],
             [
                 // A last line that only calls a method, after other lines, does not make a value to return.
                 'the last line calls a method that returns a value',
                 `def ${self}g(a)\n  return a\nend\n${def('@x = f(n - 1)', 'g(2)')}`,
                 5,
-                '"@x = f(n - 1)" is the wrong instruction.',
             ],
             [
                 'the return is of another method',
                 `def ${self}g(a)\n  return a\nend\n${def('@x = f(n - 1)', 'say(@x)')}`,
                 5,
-                '"@x = f(n - 1)" is the wrong instruction.',
             ],
-        ])('an error without a value to return: %s', async (_name, code, line, message) => {
+        ])('an error without a value to return: %s', async (_name, code, line) => {
             expect(await converter.targetCodeToBlocks(target, code)).toBe(false);
             expect(converter.errors[0].row).toBe(line - 1);
-            expect(converter.errors[0].text).toContain(message);
+            expect(converter.errors[0].text).toContain('"f" is a method that does not return a value.');
         });
     },
 );

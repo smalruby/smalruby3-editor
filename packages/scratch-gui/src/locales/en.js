@@ -1521,6 +1521,8 @@ export default {
         'A string (text) has no block for "{ METHOD }".\nUse it on a list, or write it with other blocks.',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
+    'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue':
+        '"{ NAME }" is a method that does not return a value.\nTo use its value, write return with a value in "{ NAME }" (e.g. return 1).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':

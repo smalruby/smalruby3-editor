@@ -22,6 +22,13 @@ const messages = defineMessages({
         description: 'Error message for converting ruby to block when find the wrong instruction',
         id: 'gui.smalruby3.rubyToBlocksConverter.wrongInstruction',
     },
+    methodWithoutValue: {
+        defaultMessage:
+            '"{ NAME }" is a method that does not return a value.' +
+            '\nTo use its value, write return with a value in "{ NAME }" (e.g. return 1).',
+        description: 'Error message when the value of a method that returns no value is used (e.g. x = foo)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue',
+    },
     invalidMyBlockArgumentType: {
         defaultMessage:
             'invalid type of My Block "{NAME}" argument #{INDEX}.\nUse a number, string, or boolean value.',
