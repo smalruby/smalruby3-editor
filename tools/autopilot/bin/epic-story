@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// EPIC の本文の「## ストーリー」を確かめる・書く、子からストーリーをたどれるかを確かめる（#5318）。
+// 判断は src/epic-story.js（純粋関数）。書き方の正は docs/autopilot/epic-story.md。
+//   tools/autopilot/bin/epic-story check <EPIC> [--repo owner/name]
+//     出力（1 行の JSON）: {"ok":true|false,"mode":"stories|internal|follow-up|missing","problems":[...],"stories":[...]}
+//   tools/autopilot/bin/epic-story write <EPIC> <節のファイル> [--repo owner/name]
+//     節（「## ストーリー」から始まる Markdown）を確かめてから、EPIC の本文に入れる（あれば節だけを置きかえる）。
+//     足りないものがあれば書かない。出力は check と同じ形
+//   tools/autopilot/bin/epic-story children <EPIC> [<子の番号>...] [--repo owner/name]
+//     子（番号を渡せばその子だけ）がストーリーをたどれるか。
+//     出力: {"missing":[{"number":N,"reason":"..."}],"uncovered":["S2"]}（uncovered = どの子も作らないストーリー）
+// 終了コード: 0 = そろっている / 2 = 足りないものがある / 1 = 道具の失敗 / 64 = 使い方の誤り
+// gh は Bot のトークンで呼ぶ（worker には個人のトークンが無い）。
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const st = require('../src/epic-story');
+
+const BOT_GH = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+
+function gh(args) {
+    return execFileSync(BOT_GH, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+}
+function ghJson(args) { return JSON.parse(gh(args)); }
+
+/** 本文が長くても引数に載せないよう、一時ファイルから送る */
+function patchIssueBody(repo, number, body) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'epic-story-'));
+    const file = path.join(dir, 'body.json');
+    try {
+        fs.writeFileSync(file, JSON.stringify({ body }));
+        gh(['api', '--method', 'PATCH', `repos/${repo}/issues/${number}`, '--input', file, '--silent']);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+function write(repo, epic, file) {
+    const section = fs.readFileSync(file, 'utf8').trim();
+    if (!section.startsWith(`${st.STORY_HEADING}\n`)) {
+        return { ok: false, mode: 'missing', problems: [`ファイルが「${st.STORY_HEADING}」の見出しで始まっていない`], stories: [] };
+    }
+    const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
+    const body = st.upsertStorySection(issue.body, section);
+    const result = st.checkEpicStory({ title: issue.title, body });
+    if (result.ok && body !== issue.body) patchIssueBody(repo, epic, body);
+    return result;
+}
+
+function children(repo, epic, only) {
+    const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
+    const story = st.checkEpicStory(issue);
+    if (!story.ok) return { missing: [], uncovered: [], problems: story.problems };
+    const all = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/issues/${epic}/sub_issues?per_page=100`]).flat();
+    const absent = only.filter((n) => !all.some((c) => c.number === n))
+        .map((number) => ({ number, reason: `#${epic} の sub-issue ではない` }));
+    const target = only.length ? all.filter((c) => only.includes(c.number)) : all;
+    return {
+        missing: [...absent, ...st.childrenMissingStory({ epic, story, children: target })],
+        uncovered: st.uncoveredStories({ epic, story, children: all }),
+    };
+}
+
+function main() {
+    const argv = process.argv.slice(2);
+    const at = argv.indexOf('--repo');
+    const repo = (at >= 0 && argv.splice(at, 2)[1]) || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+    const [cmd, epicArg, ...rest] = argv;
+    const epic = Number(epicArg);
+    const nums = rest.map((x) => Number(x.replace(/^#/, '')));
+    const okArgs = (cmd === 'check' && !rest.length) || (cmd === 'write' && rest.length === 1)
+        || (cmd === 'children' && nums.every((n) => Number.isInteger(n) && n > 0));
+    if (!Number.isInteger(epic) || epic <= 0 || !okArgs) {
+        process.stderr.write('使い方: epic-story check <EPIC> | epic-story write <EPIC> <節のファイル> | epic-story children <EPIC> [<子>...] [--repo owner/name]\n');
+        process.exit(64);
+    }
+    let out;
+    if (cmd === 'check') out = st.checkEpicStory(ghJson(['api', `repos/${repo}/issues/${epic}`]));
+    else if (cmd === 'write') out = write(repo, epic, rest[0]);
+    else out = children(repo, epic, nums);
+    process.stdout.write(`${JSON.stringify(out)}\n`);
+    const bad = cmd === 'children' ? out.missing.length || out.uncovered.length || out.problems : !out.ok;
+    if (bad) process.exitCode = 2;
+}
+
+try {
+    main();
+} catch (e) {
+    process.stderr.write(`epic-story: ${e.message}\n`);
+    process.exit(1);
+}

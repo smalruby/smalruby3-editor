@@ -186,6 +186,8 @@ GUI をプレビューで確認できない:
   本文に「`infra/**` だけ・**後方互換な変更だけ**」「PR は `Refs #N`（prod デプロイ後に workflow が閉じる）」。
 - それ以外の sub-issue: 本文の行頭に `autopilot-after: #<infra の sub-issue>` と `autopilot-base: <topic>`
   （topic は `tools/autopilot/bin/epic-topic ensure <EPIC>` で決める・無ければ作る）。
+- EPIC の本文には「## ストーリー」（先生と生徒）を、子の本文には `ストーリー: #<EPIC> S1 — …` の行を書く
+  （`docs/autopilot/epic-story.md`。`tools/autopilot/bin/epic-story` で書く・確かめる。無いと `epic-topic ensure` が止まる）。
 - EPIC の子を手で作ったら、`tools/autopilot/bin/epic-topic check <EPIC>` で全部が topic 宛てかを確かめる
   （🧱 infra・🚀 after-release は除かれる）。EPIC 自身の本文には `autopilot-base:` を書かない
   （書くと分解案の承認を待たなくなる）。
