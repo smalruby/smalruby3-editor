@@ -73,7 +73,8 @@ export default function (Generator) {
     const readScript = (top) => {
         const loops = [];
         const reads = [];
-        const used = new Set();
+        // An instance variable of `attr_accessor :i` is written as `i`
+        const used = new Set(Generator._attrAccessorNames);
         const visit = (firstId, around) => {
             for (let block = Generator.getBlock(firstId); block; block = Generator.getBlock(block.next)) {
                 const inputs = Object.values(block.inputs || {});
@@ -134,19 +135,23 @@ export default function (Generator) {
         return (local && candidates.find((loop) => loop.marked.get(idx) === local[1])) || candidates[0] || null;
     };
 
-    // Whether a loop can run before a value block that is in none of the loops
+    // Whether a loop can run before a value block that is in none of the loops: it is before it, or both are in the
+    // body of a block that repeats
     const canRunBefore = (loop, index, read) =>
-        index < read.loopsBefore || loop.bodies.some((body) => read.bodies.includes(body));
+        index < read.loopsBefore ||
+        loop.bodies.some((body) => !/^control_if(?:_else)?$/.test(body.opcode) && read.bodies.includes(body));
 
     const unusedVariableName = (taken) => {
         const target = Generator.currentTarget;
-        const stage = target.runtime && target.runtime.getTargetForStage && target.runtime.getTargetForStage();
+        const runtime = target.runtime;
+        // A variable of the stage is for all sprites, so the names of the other sprites are not used either
+        const targets = [target, runtime?.getTargetForStage?.(), ...(runtime?.targets || [])];
         const names = new Set(
-            [target, stage].filter(Boolean).flatMap((one) => Object.values(one.variables || {}).map((v) => v.name)),
+            targets.filter(Boolean).flatMap((one) => Object.values(one.variables || {}).map((v) => v.name)),
         );
         const name = firstUnused([LAST_VALUE_NAME], (one) => names.has(one) || taken.has(one));
         taken.add(name);
-        return `@${name}`;
+        return Generator.makeVariableName(target.isStage, name);
     };
 
     // The first statement of a script that a line can be put before

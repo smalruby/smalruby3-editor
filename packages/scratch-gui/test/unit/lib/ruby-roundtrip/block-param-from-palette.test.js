@@ -144,6 +144,16 @@ const repeat = (count, body) => ({
         SUBSTACK: { body },
     },
 });
+const ifSame = (body) => ({
+    opcode: 'control_if',
+    inputs: {
+        CONDITION: {
+            opcode: 'operator_equals',
+            inputs: { OPERAND1: [null, text('1')], OPERAND2: [null, text('1')] },
+        },
+        SUBSTACK: { body },
+    },
+});
 const FLAG = { opcode: 'event_whenflagclicked' };
 
 describe.each(['1', '2'])('block parameters put from the palette (issue #5345), version %s', (version) => {
@@ -317,6 +327,27 @@ describe.each(['1', '2'])('block parameters put from the palette (issue #5345), 
             ['', '0'],
         ],
         [
+            // An `if` runs its body once, so the loop does not run before the parameter is read
+            'before the loop in an if',
+            [ifSame([PUSH_ITEM, times(1, [PUSH_ITEM])])],
+            ['if 1 == 1', '  @r.push("")', '  1.times do |i|', '    @r.push(i)', '  end', 'end'],
+            ['', '0'],
+        ],
+        [
+            'after the loop in an if',
+            [ifSame([times(2, [])]), PUSH_ITEM],
+            [
+                '@last_value = ""',
+                'if 1 == 1',
+                '  2.times do |i|',
+                '    @last_value = i',
+                '  end',
+                'end',
+                '@r.push(@last_value)',
+            ],
+            ['1'],
+        ],
+        [
             // The VM gives the last value of the loops
             'after the loop',
             [times(3, [move(number('1'))]), PUSH_ITEM],
@@ -386,6 +417,20 @@ describe.each(['1', '2'])('block parameters put from the palette (issue #5345), 
         expect(generate(placed.sprite)).toContain('@last_value2 = ""');
     });
 
+    test('the variable of the last value on the stage is written as the ones of the stage', async () => {
+        const { vm } = await load();
+        const stage = vm.runtime.getTargetForStage();
+        vm.setEditingTarget(stage.id);
+        setLists(stage);
+        putScript(stage, [FLAG, times(3, []), PUSH_ITEM]);
+        const ruby = generate(stage);
+        expect(ruby).toContain('$last_value = ""\n  3.times do |i|\n    $last_value = i\n  end');
+        expect(await run({ vm, sprite: stage })).toEqual(['2']);
+        // A variable for all sprites must not have the name of one of a sprite
+        vm.runtime.targets.find((t) => !t.isStage).createVariable('v', 'last_value', '');
+        expect(generate(stage)).toContain('$last_value2 = ""');
+    });
+
     test('by itself it writes nothing', async () => {
         const placed = await put([param()]);
         putScript(placed.sprite, [FLAG, move(number('10'))]);
@@ -444,6 +489,25 @@ describe.each(['1', '2'])('block parameters put from the palette (issue #5345), 
     });
 
     if (version === '2') {
+        // `@i` is written as `i` in the class
+        test('an instance variable of attr_accessor of the same name', async () => {
+            const statements = [
+                setVariable('i', number('5')),
+                times(2, [push(plus(param(), variable('i')))]),
+                PUSH_ITEM,
+            ];
+            const placed = await put([FLAG]);
+            const { sprite } = placed;
+            sprite.createVariable('i', 'i', '');
+            sprite.createComment('class', null, '@ruby:class:Sprite1,attr_accessor=i', 0, 0, 100, 100, false);
+            sprite.blocks._scripts.pop();
+            putScript(sprite, [FLAG, ...statements]);
+            const ruby = generate(sprite);
+            expect(ruby).toContain('    2.times do |j|\n      @last_value = j\n      @r.push(j + i)\n    end');
+            expect(await run(placed)).toEqual(['5', '6', '1']);
+            expect(await run(await open(ruby))).toEqual(['5', '6', '1']);
+        });
+
         test('a parameter put in each of a hash that was written without them', async () => {
             const target = await open('@h = {b: 2}\nwhen_flag_clicked do\n  @h.each do\n    @r.push(1)\n  end\nend');
             const blocks = target.sprite.blocks._blocks;
