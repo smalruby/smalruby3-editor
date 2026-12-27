@@ -60,6 +60,7 @@ const makeTeacher = () => ({
     setClassrooms: jest.fn(),
     setSelectedClassroom: jest.fn(),
     clearGoogleImport: jest.fn(),
+    clearStandardAssign: jest.fn(),
     setMembers: jest.fn(),
 });
 

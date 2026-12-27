@@ -58,6 +58,7 @@ const renderImport = (over = {}) => {
         clearError: jest.fn(),
         intl: { formatMessage: (m) => m.defaultMessage },
         loadGroups: jest.fn(async () => mockServer.groups),
+        onImported: jest.fn(),
         phase: 'teacher-google-courses',
         setIsLoading: jest.fn(),
         setPhase: jest.fn(),
@@ -87,7 +88,7 @@ describe('useGoogleClassImport', () => {
     });
     afterEach(() => jest.useRealTimers());
 
-    test('makes one class for each course, with the section and the seats, then shows the class list', async () => {
+    test('makes one class for each course, with the section and the seats, then goes on to the next screen', async () => {
         const { result, props } = renderImport();
         await act(() => result.current.handleImportCourses(courses));
         expect(mockServer.groups).toEqual([
@@ -96,7 +97,14 @@ describe('useGoogleClassImport', () => {
             expect.objectContaining({ section: '1年2組', studentCount: 31, googleClassroomCourseId: 'c' }),
         ]);
         expect(result.current.groups.map((g) => g.groupId)).toEqual(['g1', 'g2', 'g3']);
-        expect(props.setPhase).toHaveBeenCalledWith('teacher-class-list');
+        expect(props.onImported.mock.calls).toEqual([
+            [
+                mockServer.groups.map((group, i) => ({
+                    group: expect.objectContaining(group),
+                    seats: [null, 'unknown', null][i],
+                })),
+            ],
+        ]);
         expect(result.current.googleImport.status).toBe('idle');
         expect(props.setIsLoading).toHaveBeenLastCalledWith(false);
     });
@@ -110,12 +118,12 @@ describe('useGoogleClassImport', () => {
             expect(result.current.googleImport.status).toBe('stopped');
             expect(done(result)).toEqual([true, false, false]);
             expect(result.current.googleImport.message).toContain('Could not connect');
-            expect(props.setPhase).not.toHaveBeenCalled();
+            expect(props.onImported).not.toHaveBeenCalled();
 
             mockServer.fail = null;
             await act(() => result.current.handleRetryImport());
             expect(courseIds()).toEqual(['a', 'b', 'c']);
-            expect(props.setPhase).toHaveBeenCalledWith('teacher-class-list');
+            expect(props.onImported.mock.calls[0][0].map((c) => c.group.groupId)).toEqual(['g1', 'g2', 'g3']);
         },
     );
 
@@ -133,7 +141,7 @@ describe('useGoogleClassImport', () => {
         expect(courseIds()).toEqual(['a', 'b', 'c']);
     });
 
-    test('going on with the imported ones reads the classes again, and importing again makes no second class', async () => {
+    test('leaving a stopped import reads the classes again, and importing again makes no second class', async () => {
         const { result, props } = renderImport();
         failOnce('create', 1, 'reply');
         await act(() => result.current.handleImportCourses(courses));
@@ -145,6 +153,16 @@ describe('useGoogleClassImport', () => {
         mockServer.fail = null;
         await act(() => result.current.handleImportCourses(courses));
         expect(courseIds()).toEqual(['a', 'b', 'c']);
+    });
+
+    test('going on with the imported ones takes the one whose answer was lost too', async () => {
+        const { result, props } = renderImport();
+        failOnce('create', 2, 'reply');
+        await act(() => result.current.handleImportCourses(courses));
+        await act(() => Promise.all([result.current.handleGoOnImport(), result.current.handleGoOnImport()]));
+        expect(props.onImported).toHaveBeenCalledTimes(1);
+        expect(props.onImported.mock.calls[0][0].map((c) => c.group.groupId)).toEqual(['g1', 'g2']);
+        expect(result.current.googleImport.status).toBe('idle');
     });
 
     test('a class imported from the same course in an earlier year does not count', async () => {
@@ -186,7 +204,7 @@ describe('useGoogleClassImport', () => {
             await running;
         });
         expect(courseIds()).toEqual(['a', 'b', 'c']);
-        expect(props.setPhase).not.toHaveBeenCalled();
+        expect(props.onImported).not.toHaveBeenCalled();
     });
 
     test('stops when the teacher logs out, and leaves the list of the next teacher alone', async () => {
@@ -215,7 +233,7 @@ describe('useGoogleClassImport', () => {
         expect(mockServer.creates).toBe(1);
         expect(result.current.groups).toEqual(next);
         expect(result.current.googleImport.status).toBe('idle');
-        expect(props.setPhase).not.toHaveBeenCalled();
+        expect(props.onImported).not.toHaveBeenCalled();
     });
 
     test('shows each class once when the class list is read again meanwhile', async () => {

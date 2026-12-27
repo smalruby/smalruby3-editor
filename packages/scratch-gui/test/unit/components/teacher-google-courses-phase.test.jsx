@@ -36,6 +36,7 @@ const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
         groups: [],
         onBack: jest.fn(),
         onCreateOwnClass: jest.fn(),
+        onGoOnImport: jest.fn(),
         onImportCourses: jest.fn(),
         onLeaveImport: jest.fn(),
         onLoadGoogleCourses: jest.fn(),
@@ -240,7 +241,7 @@ describe('TeacherGoogleCoursesPhase', () => {
         });
 
         test('when stopped, says which are imported and which are left', () => {
-            const { onLeaveImport, onRetryImport } = renderPhase({
+            const { onGoOnImport, onLeaveImport, onRetryImport } = renderPhase({
                 googleImport: { status: 'stopped', items, message: '通信できませんでした。' },
                 error: 'ほかの読み込みの失敗',
             });
@@ -251,13 +252,17 @@ describe('TeacherGoogleCoursesPhase', () => {
             fireEvent.click(screen.getByText('まだの分を取り込む'));
             expect(onRetryImport).toHaveBeenCalled();
             fireEvent.click(screen.getByText('取り込めた分だけで進む'));
-            expect(onLeaveImport).toHaveBeenCalled();
+            expect(onGoOnImport).toHaveBeenCalled();
+            expect(onLeaveImport).not.toHaveBeenCalled();
         });
 
         test('when nothing was imported, the other button goes back to the class list', () => {
-            renderPhase({ googleImport: { status: 'stopped', items: [items[1]], message: null } });
+            const { onLeaveImport } = renderPhase({
+                googleImport: { status: 'stopped', items: [items[1]], message: null },
+            });
             expect(screen.queryByText('取り込めた分だけで進む')).toBeNull();
-            expect(screen.getByText('クラスの一覧へもどる')).toBeInTheDocument();
+            fireEvent.click(screen.getByText('クラスの一覧へもどる'));
+            expect(onLeaveImport).toHaveBeenCalled();
         });
     });
 });

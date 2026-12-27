@@ -161,6 +161,17 @@ const buildImportRequest = (course, year) => {
 };
 
 /**
+ * Why the number of seats of an imported class is not the number of its students (P13).
+ * @param {object} course - `{studentCount}`
+ * @param {object} group - the class made from it
+ * @returns {?string} 'unknown' (the students could not be counted), 'over' (more than the seats), or null
+ */
+const seatNoteOf = (course, group) => {
+    if (!(course.studentCount > 0)) return group.studentCount === DEFAULT_SEATS ? 'unknown' : null;
+    return course.studentCount > MAX_SEATS && group.studentCount === MAX_SEATS ? 'over' : null;
+};
+
+/**
  * Does the teacher have a usable class of the year, co-managed ones included?
  * @param {Array<object>} groups - the teacher's classes
  * @param {number} year - the school year
@@ -178,4 +189,5 @@ export {
     hasClassOfYear,
     isPastYearCourse,
     matchCourses,
+    seatNoteOf,
 };

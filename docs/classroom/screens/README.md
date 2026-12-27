@@ -23,6 +23,7 @@
 | 先生: お知らせセンター | [teacher-notifications.md](teacher-notifications.md) |
 | 先生: 作品を開いたあとの「戻る帯」 | [teacher-work-bar.md](teacher-work-bar.md) |
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
+| 先生: 標準課題を割り当てる（クラスごとにまとめて） | [teacher-standard-assign.md](teacher-standard-assign.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
 | 先生: 課題の詳細と［メンバー］ | [teacher-members.md](teacher-members.md) |
 | 先生: 課題の説明 | [teacher-assignment-description.md](teacher-assignment-description.md) |

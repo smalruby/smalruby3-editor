@@ -7,12 +7,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
-import { buildImportRequest, findImportedGroup } from '../lib/classroom-google-import.js';
+import { buildImportRequest, findImportedGroup, seatNoteOf } from '../lib/classroom-google-import.js';
 import { currentSchoolYear } from '../lib/classroom-school-year.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
+import teacherCaller from './classroom-teacher-caller.js';
 
-const messages = defineMessages({
+const classroomNetworkMessages = defineMessages({
     network: {
         defaultMessage: 'Could not connect. Check your internet connection.',
         description: 'Why the import of Google Classroom classes stopped in the middle: the network',
@@ -29,6 +30,9 @@ const withGroups = (groups, more) => [
     ...more.filter((group) => !groups.some((g) => g.groupId === group.groupId)),
 ];
 
+// The classes to assign standard assignments to, next: `{group, seats}`.
+const importedClasses = (items) => items.map(({ course, group }) => ({ group, seats: seatNoteOf(course, group) }));
+
 /**
  * @param {object} params - hook dependencies
  * @param {string} params.idToken - teacher ID token
@@ -36,6 +40,7 @@ const withGroups = (groups, more) => [
  * @param {Function} params.clearError - clear error helper
  * @param {object} params.intl - react-intl intl object
  * @param {Function} params.loadGroups - reload the class list
+ * @param {Function} params.onImported - opens the next screen with the imported classes (`{group, seats}`)
  * @param {string} params.phase - the screen shown now
  * @param {Function} params.setGroups - class list setter
  * @param {Function} params.setIsLoading - loading state setter
@@ -48,6 +53,7 @@ const useGoogleClassImport = ({
     clearError,
     intl,
     loadGroups,
+    onImported,
     phase,
     setGroups,
     setIsLoading,
@@ -61,17 +67,7 @@ const useGoogleClassImport = ({
 
     const importItems = useCallback(
         async (startItems, current) => {
-            let token = idToken;
-            const call = async (request) => {
-                try {
-                    return await request(token);
-                } catch (err) {
-                    const newToken = err.status === 401 ? await handleTeacher401() : null;
-                    if (!newToken) throw err;
-                    token = newToken;
-                    return request(token);
-                }
-            };
+            const call = teacherCaller(idToken, handleTeacher401);
             const year = currentSchoolYear();
             const make = async (course) => {
                 const { name, options } = buildImportRequest(course, year);
@@ -101,12 +97,12 @@ const useGoogleClassImport = ({
                 );
                 setGoogleImport(IDLE);
                 // The teacher may have opened another screen (the notifications) meanwhile.
-                if (phaseRef.current === 'teacher-google-courses') setPhase('teacher-class-list');
+                if (phaseRef.current === 'teacher-google-courses') onImported(importedClasses(items));
             } catch (err) {
                 if (current.cancelled) return;
                 log.error('Import of Google Classroom classes stopped:', err);
                 let message = null;
-                if (err.isNetworkError) message = intl.formatMessage(messages.network);
+                if (err.isNetworkError) message = intl.formatMessage(classroomNetworkMessages.network);
                 // A lost login is told by handleTeacher401.
                 else if (err.status !== 401) message = translateError(intl, err);
                 setGoogleImport({ status: 'stopped', items, message });
@@ -114,7 +110,7 @@ const useGoogleClassImport = ({
                 if (!current.cancelled) setIsLoading(false);
             }
         },
-        [idToken, handleTeacher401, clearError, intl, setGroups, setIsLoading, setPhase],
+        [idToken, handleTeacher401, clearError, intl, onImported, setGroups, setIsLoading],
     );
 
     const run = useCallback(
@@ -151,7 +147,7 @@ const useGoogleClassImport = ({
         if (!runRef.current) setGoogleImport(IDLE);
     }, []);
 
-    /** Go on with the classes imported so far. One whose answer was lost shows up by reading the list again. */
+    /** Back to the class list. A class whose answer was lost shows up by reading the list again. */
     const handleLeaveImport = useCallback(async () => {
         clearGoogleImport();
         clearError();
@@ -159,7 +155,37 @@ const useGoogleClassImport = ({
         await loadGroups();
     }, [clearGoogleImport, clearError, loadGroups, setPhase]);
 
-    return { googleImport, clearGoogleImport, handleImportCourses, handleLeaveImport, handleRetryImport };
+    /** Go on with the classes imported so far, those whose answer was lost included. */
+    const goingOnRef = useRef(false);
+    const handleGoOnImport = useCallback(async () => {
+        if (goingOnRef.current) return;
+        goingOnRef.current = true;
+        const groups = await loadGroups().finally(() => {
+            goingOnRef.current = false;
+        });
+        // Meanwhile the teacher may have pressed 「まだの分を取り込む」, or left the screen.
+        if (runRef.current || phaseRef.current !== 'teacher-google-courses') return;
+        const year = currentSchoolYear();
+        const items = googleImport.items
+            .map(({ course, group }) => ({
+                course,
+                group: group || findImportedGroup(groups, course.courseId, year),
+            }))
+            .filter((i) => i.group);
+        clearGoogleImport();
+        clearError();
+        onImported(importedClasses(items));
+    }, [clearGoogleImport, clearError, googleImport, loadGroups, onImported]);
+
+    return {
+        googleImport,
+        clearGoogleImport,
+        handleGoOnImport,
+        handleImportCourses,
+        handleLeaveImport,
+        handleRetryImport,
+    };
 };
 
+export { classroomNetworkMessages };
 export default useGoogleClassImport;
