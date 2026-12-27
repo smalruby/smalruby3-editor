@@ -453,20 +453,18 @@ const readOnlyMap = (map) =>
     });
 
 /**
- * The names of `attr_accessor` of the classes of a program. A module comes before the class that includes it,
- * so they are found before the walk.
+ * The names of `attr_accessor` / `attr_writer` of the classes of a program. A module comes before the class that
+ * includes it, so they are found before the walk.
  * @param {object} root - The root prism node.
- * @returns {Set<string>} The names.
+ * @returns {object} The Sets `accessors` (`self.a += 1` changes `@a`) and `setters` (`self.a = 1` sets `@a`).
  */
-const accessorNamesOf = (root) => {
+const attrNamesOf = (root) => {
     const statements = (root && root.statements && root.statements.body) || [];
-    return new Set(
-        statements
-            .filter((stmt) => nodeTypeName(stmt) === 'ClassNode')
-            .flatMap((stmt) => Object.entries(classStructureOf(stmt).attrs))
-            .filter(([, kind]) => kind === 'accessor')
-            .map(([name]) => name),
-    );
+    const attrs = statements
+        .filter((stmt) => nodeTypeName(stmt) === 'ClassNode')
+        .flatMap((stmt) => Object.entries(classStructureOf(stmt).attrs));
+    const namesOf = (...kinds) => new Set(attrs.filter(([, kind]) => kinds.includes(kind)).map(([name]) => name));
+    return { accessors: namesOf('accessor'), setters: namesOf('accessor', 'writer') };
 };
 
 /**
@@ -475,10 +473,10 @@ const accessorNamesOf = (root) => {
  * @param {?function(string): boolean} isProjectList - Whether the project has the list of a Ruby name
  *   (`@a` / `$a`) and no variable of that name, or null when an array that a method returns is kept as a
  *   string (Ruby version 1).
- * @param {Set<string>} accessorNames - The names of `attr_accessor`.
+ * @param {object} attrNames - The names of the attributes (`attrNamesOf`).
  * @returns {object} `{enter, finish, unitStartedBy, unitOf}`.
  */
-const variableCollector = (lineOf, isProjectList, accessorNames) => {
+const variableCollector = (lineOf, isProjectList, attrNames) => {
     // The tables keyed by Ruby names have no prototype, so that `__proto__` or `constructor` is a
     // name like any other (issue #2034).
     const uses = Object.create(null);
@@ -587,7 +585,7 @@ const variableCollector = (lineOf, isProjectList, accessorNames) => {
             enterWrite(node, String(node.name), VALUE_WRITE_NODE_TYPES.has(type), unit);
         } else if (type === 'CallOperatorWriteNode') {
             // `self.a += x` of `attr_accessor :a` is `@a += x`. Without it, `self.x += 10` is a command.
-            if (nodeTypeName(node.receiver) === 'SelfNode' && accessorNames.has(String(node.readName))) {
+            if (nodeTypeName(node.receiver) === 'SelfNode' && attrNames.accessors.has(String(node.readName))) {
                 const name = `@${node.readName}`;
                 rubyNames.add(name);
                 enterWrite(node, name, false, unit);
@@ -608,9 +606,12 @@ const variableCollector = (lineOf, isProjectList, accessorNames) => {
             /^[A-Za-z_]\w*=$/.test(String(node.name))
         ) {
             // `self.a = x` of `attr_accessor :a` sets the variable `@a`.
-            const setName = `@${String(node.name).slice(0, -1)}`;
+            const attrName = String(node.name).slice(0, -1);
+            const setName = `@${attrName}`;
             const args = node.arguments_ ? node.arguments_.arguments_ : [];
             variableNames.add(setName);
+            // What the user types (`self.a = answer`) is added to another one, as with `@a = answer`
+            if (attrNames.setters.has(attrName)) valueWrites.push({ name: setName, unit, value: args[0] });
             if (!NUMBER_NODE_TYPES.has(nodeTypeName(withoutParentheses(args[0])))) setterNames.add(setName);
         } else if (
             type === 'CallNode' &&
@@ -1214,7 +1215,7 @@ const analyze = (root, { source, isProjectList = null }) => {
         node && node.location && typeof node.location.startOffset === 'number'
             ? findLine(node.location.startOffset)
             : 1;
-    const variables = variableCollector(lineOf, isProjectList, accessorNamesOf(root));
+    const variables = variableCollector(lineOf, isProjectList, attrNamesOf(root));
     const calls = valueCallCounter();
     const definitions = definitionCollector(lineOf, variables.unitOf);
     const classes = classCollector(lineOf);

@@ -139,6 +139,25 @@ describe('Ruby Roundtrip: self.w += 1 of attr_accessor (#5368)', () => {
         20000,
     );
 
+    // Two values that the user types are added, as `@w = answer` and `@w += answer` are (P15)
+    test.each([
+        ['attr_accessor', 'answer', 'self.w += answer'],
+        ['attr_accessor', 'gets', 'self.w += gets'],
+        ['attr_writer', 'answer', '@w += answer'],
+    ])('%s: a value from %s and another are added', async (attr, input, line) => {
+        const code = programOf([`self.w = ${input}`, line], `${attr} :w`);
+        const first = await roundTrip(code);
+        expect(first.opcodes).toContain('data_changevariableby');
+        expect(first.opcodes).toEqual((await roundTrip(code.replace(/self\.w/g, '@w'))).opcodes);
+        expect(first.ruby).toBe(code);
+    });
+
+    test('a value from answer that a command of the sprite takes says nothing about the variable', async () => {
+        const lines = ['self.x = answer', '@x = "a".upcase', '@x += answer'];
+        const { opcodes } = await roundTrip(programOf(lines));
+        expect(opcodes).toContain('operator_join');
+    });
+
     test('in a method', async () => {
         const code = programOf(['self.w = 1', 'up(2)'], 'attr_accessor :w', 'def up(n)\n  self.w += n\nend');
         const first = await run(code);
