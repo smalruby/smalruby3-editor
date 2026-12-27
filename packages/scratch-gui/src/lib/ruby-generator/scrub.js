@@ -5,6 +5,10 @@ const INLINE_MARKER = '@ruby:comment_position:inline';
 const INLINE_LAST_MARKER = '@ruby:comment_position:inline:last';
 const START_MARKER = '@ruby:comment_position:start';
 
+// The end of the numbered names `_rv_<number>_` / `_rv_truthy_<number>_`: a character of the private use area,
+// so that a text of the program (`say("_rv_1_")`) is not taken for one. It never comes out in the Ruby.
+export const RETURN_NAME_END = '\uE000';
+
 // Before the trailing comment of a method block, until `inlineReturnValues` (smalruby-ruby.js) has moved the call and
 // the comment into the line that reads the value: a character of the private use area, which a program does not have.
 export const CALL_COMMENT_MARK = '\uE002';
