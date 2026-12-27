@@ -43,8 +43,8 @@ const SLOW_TESTS = {
     'test/unit/lib/dncl/dncl-kyotsu-practice.test.js': 6,
     // Estimated from a local run (about 5 s): it runs 24 programs on a VM three times, in the two versions of Ruby.
     'test/unit/lib/ruby-roundtrip/comparison-with-two-methods.test.js': 6,
-    // Estimated from a local run (about 5 s): it runs 60 short programs on a VM, twice each.
-    'test/unit/lib/ruby-roundtrip/method-value-in-variable.test.js': 6,
+    // Estimated from a local run (about 7 s): it runs 90 short programs on a VM, twice each.
+    'test/unit/lib/ruby-roundtrip/method-value-in-variable.test.js': 8,
     // Integration tests (Selenium), measured with 4 workers per shard.
     'test/integration/sprites.test.js': 126,
     'test/integration/blocks.test.js': 124,

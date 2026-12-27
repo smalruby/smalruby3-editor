@@ -158,6 +158,9 @@ const VariablesConverter = {
                     );
 
                     converter._addInput(block, 'VALUE', joinBlock);
+                } else if (converter._isStringLiteral(rh)) {
+                    // A string added to a number is an error, `"#{@x}..."` too (issue #5366)
+                    return block;
                 } else if (variable.scope === 'global' || variable.scope === 'instance') {
                     if (!converter._isNumberOrBlock(rh)) return block;
 

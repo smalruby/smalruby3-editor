@@ -201,6 +201,10 @@ const OperatorsMath = {
                     return null;
                 }
 
+                // `x + "#{@y}..."` is not a sum, as `x + "..."` is not (issue #5366): the string `+` handler
+                // joins it, or it is an error when x is a number.
+                if (operator === '+' && converter._isInterpolatedString(rh)) return null;
+
                 // Boolean values are not valid operands for numeric arithmetic
                 if (converter._isTrue(rh) || converter._isFalse(rh)) return null;
 
