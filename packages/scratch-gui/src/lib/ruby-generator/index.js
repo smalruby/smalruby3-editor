@@ -173,16 +173,21 @@ RubyGenerator.init = function (options) {
     // Parse attr_accessor names from @ruby:class comment before code generation
     // so that data_variable and data_setvariableto can output accessor syntax.
     this._attrAccessorNames = new Set();
+    this._attrReaderNames = new Set();
+    this._attrWriterNames = new Set();
     if (this.currentTarget_) {
         const commentTexts = this.cache_.targetCommentTexts || [];
         for (const text of commentTexts) {
             if (text && text.startsWith('@ruby:class:')) {
                 const parts = text.slice('@ruby:class:'.length).split(',');
                 for (const part of parts) {
-                    const match = part.match(/^attr_(?:accessor|reader|writer)=(.+)$/);
+                    const match = part.match(/^attr_(accessor|reader|writer)=(.+)$/);
                     if (match) {
-                        match[1].split('+').forEach((name) => {
+                        match[2].split('+').forEach((name) => {
                             this._attrAccessorNames.add(name);
+                            // What the attribute can do: `w` reads it, `self.w = 1` sets it (issue #5368)
+                            if (match[1] !== 'writer') this._attrReaderNames.add(name);
+                            if (match[1] !== 'reader') this._attrWriterNames.add(name);
                         });
                     }
                 }

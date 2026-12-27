@@ -282,7 +282,8 @@ const classStructureOf = (node) => {
         superclassPath = null;
     }
 
-    // attr_accessor / attr_reader / attr_writer: { name: 'accessor' | 'reader' | 'writer' }
+    // attr_accessor / attr_reader / attr_writer: { name: 'accessor' | 'reader' | 'writer' }. A name with both
+    // attr_reader and attr_writer is an accessor.
     const attrs = Object.create(null);
     const attrVariables = [];
     const skipped = new Set();
@@ -293,7 +294,7 @@ const classStructureOf = (node) => {
         args.forEach((argNode) => {
             if (nodeTypeName(argNode) === 'SymbolNode') {
                 const name = unescapedOf(argNode.unescaped);
-                attrs[name] = kind;
+                attrs[name] = attrs[name] && attrs[name] !== kind ? 'accessor' : kind;
                 attrVariables.push(name);
             }
         });

@@ -450,7 +450,9 @@ say(@h.length)
   - `attr_accessor=hp+mp` / `attr_reader=...` / `attr_writer=...`
   - `include=<module 名>`（順に）
   - 何も無いときは `@ruby:class` だけ。
-- **attr_accessor**: 生成器は注釈の名前を `_attrAccessorNames` に入れ、`@hp` を `hp`、`@hp = 1` を `self.hp = 1` と書く。
+- **attr_accessor**: 変換器は `hp`・`self.hp` を `@hp`、`self.hp = 1` を `@hp = 1`、`self.hp += 1`（`-=`・`*=`・`/=`・`%=` も）を `@hp += 1` と同じブロックにする。生成器は注釈の名前を見て、`@hp` を `hp`、`@hp = 1` を `self.hp = 1`、`@hp += 1` を `self.hp += 1` と書く。
+  - `attr_reader` は読むだけ、`attr_writer` は入れるだけ。`self.hp += 1` は読んで入れるので、`attr_accessor` でなければ「命令がまちがっています」のエラー。生成器も、できない側は `@hp` のまま書く（`attr_reader :hp` なら `@hp = 1`・`@hp += 1` と `hp`。`_attrReaderNames`・`_attrWriterNames`）。同じ名前を `attr_reader` と `attr_writer` の両方に書くと `attr_accessor` になる。
+  - `attr_accessor :x` のように、もとからある命令と同じ名前のときは、`self.x = 1` も `self.x += 1` も変数 `@x` を変える。属性に無い名前の `self.x += 10` は、もとからある命令のまま。
 - **initialize**: 中の `@x = 10`（ステージは `$x`）は、ブロックではなく変数の初期値になる（`initialize-handler.js`）。引数と `super` はスプライトのコメント `@ruby:initialize:args=(a, b),super` / `super=(1, 2)` に残す。
   - attr_accessor（`attr_reader` / `attr_writer`）の変数は、initialize に書かなくても変数ができるので、生成器はふだん initialize に書かない。initialize で値を入れた attr_accessor の変数だけ、名前を `@ruby:initialize:attr=hp+mp` に残し、生成器はその変数を initialize に書く。
   - 注釈の部分は、かっこの外の `,` で区切って読む（`super=(foo(1)),attr=hp` の `super(foo(1))` もそのまま戻る）。
@@ -512,7 +514,7 @@ end
 
 **できないこと**（エラーになる形）: class の中に直接書いた命令（`wrongInstructionInClass`）、ステージの class に別の親クラス（`invalidStageSuperclass`）、`initialize` の中の代入以外の文（`invalidInitializeBody`）、スプライトの `initialize` での `$x =`（`wrongVariableScopeInInitialize`）、入れ子の module、module の中の `def` 以外、`module_function`、`extend`、ステージでの module / include、Ruby v1 での class / module。
 
-**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-roundtrip/super-argument-call.test.js`（`super` の引数の中の呼び出し）、`ruby-roundtrip/super-boolean-argument.test.js`（`super` の真偽値の引数）、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
+**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-roundtrip/super-argument-call.test.js`（`super` の引数の中の呼び出し）、`ruby-roundtrip/super-boolean-argument.test.js`（`super` の真偽値の引数）、`ruby-roundtrip-class-attr-accessor.test.js`、`ruby-roundtrip/attr-operator-write.test.js`（`self.w += 1`）、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
 
 ### P7. シンボル
 
@@ -857,7 +859,7 @@ move(30) # うしろ
 | `$a` | ステージの変数 `a`（すべてのスプライト用） | `$a` |
 | `@a`（ステージのコード） | ステージの変数 `a` | `$a`（ステージの変数はいつも `$`。往復で `@a` が `$a` になる） |
 | `a` | `_a_<番号>_`（→ P1） | `a` |
-| `attr_accessor :a` の `@a` | スプライトの変数 `a` | `a` / `self.a = ...`（→ P6） |
+| `attr_accessor :a` の `@a` | スプライトの変数 `a` | `a` / `self.a = ...` / `self.a += ...`（→ P6） |
 | 定数 `FOO` | 無い | — |
 
 - 変数の注釈は `@ruby:lvar` だけ（`@ruby:variable` という注釈は無い）。変数の名前と置き場所（スプライトかステージか）で種類がわかるので、インスタンス変数とグローバル変数には注釈を付けない。

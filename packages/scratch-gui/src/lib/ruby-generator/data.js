@@ -97,15 +97,26 @@ export default function (Generator) {
         }
         // === Smalruby: Start of attr_accessor getter ===
         // If the variable is an instance variable with a known accessor, output without @
-        if (variable.startsWith('@') && Generator._attrAccessorNames) {
+        if (variable.startsWith('@') && Generator._attrReaderNames) {
             const baseName = variable.slice(1);
-            if (Generator._attrAccessorNames.has(baseName)) {
+            if (Generator._attrReaderNames.has(baseName)) {
                 return [baseName, Generator.ORDER_ATOMIC];
             }
         }
         // === Smalruby: End of attr_accessor getter ===
         return [variable, Generator.ORDER_ATOMIC];
     };
+
+    // === Smalruby: Start of attr_accessor operator assignment ===
+    // `@w += 1` of `attr_accessor :w` is `self.w += 1`. It reads and sets the attribute, so an attribute of
+    // attr_reader or attr_writer alone stays `@w` (issue #5368).
+    const operatorTargetOf = (variable) => {
+        if (!variable.startsWith('@') || !Generator._attrReaderNames || !Generator._attrWriterNames) return variable;
+        const baseName = variable.slice(1);
+        const isAccessor = Generator._attrReaderNames.has(baseName) && Generator._attrWriterNames.has(baseName);
+        return isAccessor ? `self.${baseName}` : variable;
+    };
+    // === Smalruby: End of attr_accessor operator assignment ===
 
     Generator.data_setvariableto = function (block) {
         // `@a = "12"` keeps a marker, as the input does not tell the text 12 from the number 12 (issue #5229).
@@ -235,7 +246,7 @@ export default function (Generator) {
             const lvarMatch = comment.match(/@ruby:lvar:([^:,\s]+):\d+/);
             const variable = lvarMatch
                 ? lvarMatch[1]
-                : Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
+                : operatorTargetOf(Generator.variableName(Generator.getFieldId(block, 'VARIABLE')));
             const operatorBlock = Generator.getBlock(block.inputs.VALUE.block);
             if (operatorBlock) {
                 // For operator_join (string +=), use STRING2 input; for numeric operators, use NUM2
@@ -264,9 +275,9 @@ export default function (Generator) {
 
         const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || '0';
         // === Smalruby: Start of attr_accessor setter ===
-        if (variable.startsWith('@') && Generator._attrAccessorNames) {
+        if (variable.startsWith('@') && Generator._attrWriterNames) {
             const baseName = variable.slice(1);
-            if (Generator._attrAccessorNames.has(baseName)) {
+            if (Generator._attrWriterNames.has(baseName)) {
                 return `self.${baseName} = ${assignedCode(value)}\n`;
             }
         }
@@ -279,7 +290,7 @@ export default function (Generator) {
         const local = Generator.rubyMarkerValue(block, '@ruby:lvar:');
         const variable = local
             ? local.split(':')[0]
-            : Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
+            : operatorTargetOf(Generator.variableName(Generator.getFieldId(block, 'VARIABLE')));
         const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || 0;
         return `${variable} += ${Generator.nosToCode(value)}\n`;
     };

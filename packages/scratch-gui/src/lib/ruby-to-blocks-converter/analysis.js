@@ -453,14 +453,32 @@ const readOnlyMap = (map) =>
     });
 
 /**
+ * The names of `attr_accessor` of the classes of a program. A module comes before the class that includes it,
+ * so they are found before the walk.
+ * @param {object} root - The root prism node.
+ * @returns {Set<string>} The names.
+ */
+const accessorNamesOf = (root) => {
+    const statements = (root && root.statements && root.statements.body) || [];
+    return new Set(
+        statements
+            .filter((stmt) => nodeTypeName(stmt) === 'ClassNode')
+            .flatMap((stmt) => Object.entries(classStructureOf(stmt).attrs))
+            .filter(([, kind]) => kind === 'accessor')
+            .map(([name]) => name),
+    );
+};
+
+/**
  * Collect the uses of the variables (`variables`, `locals`).
  * @param {function(object): number} lineOf - The line of a node.
  * @param {?function(string): boolean} isProjectList - Whether the project has the list of a Ruby name
  *   (`@a` / `$a`) and no variable of that name, or null when an array that a method returns is kept as a
  *   string (Ruby version 1).
+ * @param {Set<string>} accessorNames - The names of `attr_accessor`.
  * @returns {object} `{enter, finish, unitStartedBy, unitOf}`.
  */
-const variableCollector = (lineOf, isProjectList) => {
+const variableCollector = (lineOf, isProjectList, accessorNames) => {
     // The tables keyed by Ruby names have no prototype, so that `__proto__` or `constructor` is a
     // name like any other (issue #2034).
     const uses = Object.create(null);
@@ -511,6 +529,37 @@ const variableCollector = (lineOf, isProjectList) => {
         }
     };
 
+    /**
+     * Take an assignment to a variable.
+     * @param {object} node - The prism node of the assignment.
+     * @param {string} name - The Ruby name of the variable.
+     * @param {boolean} isValueWrite - Whether it is `=` (not `+=`).
+     * @param {number} unit - The unit of locals.
+     */
+    const enterWrite = (node, name, isValueWrite, unit) => {
+        const valueType = nodeTypeName(node.value);
+        const result = isProjectList && isValueWrite ? arrayResultOf(node.value) : null;
+        if (isValueWrite) valueWrites.push({ name, unit, value: node.value });
+        if (result) {
+            arrayResults.push({ name, unit, node, reverseOf: result.reverseOf || null });
+        } else if (valueType === 'ArrayNode') {
+            mark(name, 'list', unit, node);
+        } else if (valueType === 'HashNode') {
+            mark(name, 'hash', unit);
+        } else {
+            mark(name, 'scalar', unit, node);
+            if (isValueWrite && unitsOfInitialize.has(unit) && NUMBER_NODE_TYPES.has(valueType)) {
+                initialNumbers.add(name);
+            } else if (isStringValueNode(node.value)) {
+                mark(name, 'string', unit);
+            } else if (isValueWrite || receiverVariableOf(node.value) || node.binaryOperator === '+') {
+                stringWrites.push({ name, unit, value: node.value, isValueWrite });
+            } else {
+                mark(name, 'notString', unit);
+            }
+        }
+    };
+
     const enter = (node, type, parent) => {
         const outerUnit = parent ? unitOfEntered.get(parent) : 0;
         let unit = outerUnit;
@@ -535,27 +584,13 @@ const variableCollector = (lineOf, isProjectList) => {
 
         if (INSTANCE_OR_GLOBAL_NODE_TYPES.has(type)) rubyNames.add(String(node.name));
         if (VARIABLE_WRITE_NODE_TYPES.has(type)) {
-            const valueType = nodeTypeName(node.value);
-            const isValueWrite = VALUE_WRITE_NODE_TYPES.has(type);
-            const result = isProjectList && isValueWrite ? arrayResultOf(node.value) : null;
-            if (isValueWrite) valueWrites.push({ name: String(node.name), unit, value: node.value });
-            if (result) {
-                arrayResults.push({ name: String(node.name), unit, node, reverseOf: result.reverseOf || null });
-            } else if (valueType === 'ArrayNode') {
-                mark(node.name, 'list', unit, node);
-            } else if (valueType === 'HashNode') {
-                mark(node.name, 'hash', unit);
-            } else {
-                mark(node.name, 'scalar', unit, node);
-                if (isValueWrite && unitsOfInitialize.has(unit) && NUMBER_NODE_TYPES.has(valueType)) {
-                    initialNumbers.add(String(node.name));
-                } else if (isStringValueNode(node.value)) {
-                    mark(node.name, 'string', unit);
-                } else if (isValueWrite || receiverVariableOf(node.value) || node.binaryOperator === '+') {
-                    stringWrites.push({ name: String(node.name), unit, value: node.value, isValueWrite });
-                } else {
-                    mark(node.name, 'notString', unit);
-                }
+            enterWrite(node, String(node.name), VALUE_WRITE_NODE_TYPES.has(type), unit);
+        } else if (type === 'CallOperatorWriteNode') {
+            // `self.a += x` of `attr_accessor :a` is `@a += x`. Without it, `self.x += 10` is a command.
+            if (nodeTypeName(node.receiver) === 'SelfNode' && accessorNames.has(String(node.readName))) {
+                const name = `@${node.readName}`;
+                rubyNames.add(name);
+                enterWrite(node, name, false, unit);
             }
         } else if (type === 'MultiWriteNode') {
             (multiWritePairs(node) || []).forEach(({ target, value }) => {
@@ -1104,19 +1139,16 @@ const classCollector = (lineOf) => {
             .map((stmt) => String(stmt.name));
     const enter = (node, type) => {
         if (type === 'ClassNode') {
-            const attrs = Object.create(null);
+            const structure = classStructureOf(node);
             const includes = [];
             bodyStatements(node).forEach((stmt) => {
                 if (nodeTypeName(stmt) !== 'CallNode' || stmt.receiver) return;
-                const name = String(stmt.name);
                 const args = (stmt.arguments_ && stmt.arguments_.arguments_) || [];
-                if (name === 'attr_accessor' || name === 'attr_reader' || name === 'attr_writer') {
-                    args.forEach((arg) => {
-                        if (nodeTypeName(arg) === 'SymbolNode') {
-                            attrs[unescapedValue(arg.unescaped)] = name.replace('attr_', '');
-                        }
-                    });
-                } else if (name === 'include' && args.length === 1 && nodeTypeName(args[0]) === 'ConstantReadNode') {
+                if (
+                    String(stmt.name) === 'include' &&
+                    args.length === 1 &&
+                    nodeTypeName(args[0]) === 'ConstantReadNode'
+                ) {
                     includes.push(String(args[0].name));
                 }
             });
@@ -1125,12 +1157,12 @@ const classCollector = (lineOf) => {
                 name: constantPath(node.constantPath),
                 superclass: constantPath(node.superclass),
                 line: lineOf(node),
-                attrs,
+                attrs: structure.attrs,
                 includes,
                 methods,
                 hasInitialize: methods.includes('initialize'),
                 node,
-                structure: classStructureOf(node),
+                structure,
             });
             ofNode.set(node, classes[classes.length - 1]);
         } else if (type === 'ModuleNode') {
@@ -1182,7 +1214,7 @@ const analyze = (root, { source, isProjectList = null }) => {
         node && node.location && typeof node.location.startOffset === 'number'
             ? findLine(node.location.startOffset)
             : 1;
-    const variables = variableCollector(lineOf, isProjectList);
+    const variables = variableCollector(lineOf, isProjectList, accessorNamesOf(root));
     const calls = valueCallCounter();
     const definitions = definitionCollector(lineOf, variables.unitOf);
     const classes = classCollector(lineOf);

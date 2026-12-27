@@ -443,12 +443,12 @@ export const caseSubjectCallCode = (Generator, block) => {
 
 /**
  * The names that the generator writes in another way than the text of the subject of a `case` has them:
- * the instance variables of `attr_accessor`.
+ * the instance variables of `attr_accessor` and `attr_reader`.
  * @param {object} Generator - The RubyGenerator.
  * @returns {object} The names, for `isSameExpression`.
  */
 export const namesInCaseSubject = (Generator) =>
-    Object.fromEntries([...(Generator._attrAccessorNames || [])].map((name) => [`@${name}`, name]));
+    Object.fromEntries([...(Generator._attrReaderNames || [])].map((name) => [`@${name}`, name]));
 
 /**
  * The comments of the blocks in the inputs of a block, without the comment of the block itself.

@@ -3,6 +3,7 @@ import { defineMessages } from 'react-intl';
 import { multiWritePairs } from '../analysis';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { nodeTypeName } from '../node-walk';
 
 const messages = defineMessages({
     cannotChangeArgument: {
@@ -22,6 +23,18 @@ const AssignmentHandlers = {
     visitCallOperatorWriteNode(node) {
         // e.g. self.size += 10 (CallOperatorWriteNode in Prism)
         // node.receiver = self, node.read_name = 'size', node.binaryOperator = '+', node.value = 10
+
+        // `self.w += 1` of `attr_accessor :w` is `@w += 1` (issue #5368). It reads and sets the attribute, so
+        // attr_reader or attr_writer alone is not enough, as in Ruby.
+        const attrAccessors = this._context.attrAccessors;
+        if (
+            attrAccessors &&
+            attrAccessors[node.readName] === 'accessor' &&
+            nodeTypeName(node.receiver) === 'SelfNode'
+        ) {
+            return this._onVarOpAsgn(`@${node.readName}`, 'instance', node.binaryOperator, node.value, node);
+        }
+
         const saved = this._saveContext();
 
         const preBlocks = [];
@@ -148,7 +161,8 @@ const AssignmentHandlers = {
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
-        let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh, node);
+        // The name is not in the node of `self.w += 1`
+        let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh, { name, value: valueNode });
         if (!block) {
             this._restoreContext(saved);
 
