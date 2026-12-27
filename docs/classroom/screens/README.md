@@ -7,6 +7,10 @@
 | 先生: ログイン | [teacher-login.md](teacher-login.md) |
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
+| 先生: 採点簿 | [teacher-gradebook.md](teacher-gradebook.md) |
+| 先生: 課題の採点 | [teacher-grading.md](teacher-grading.md) |
+| 先生: 基準づくり | [teacher-grading-rubric.md](teacher-grading-rubric.md) |
+| 先生: 総合評価 | [teacher-grading-overall.md](teacher-grading-overall.md) |
 | 生徒: 出席番号選び・席を待つ | [student-seat.md](student-seat.md) |
 | 生徒: 参加完了・始め方 | [student-joined.md](student-joined.md) |
 | 生徒: 提出の確認・提出できました | [student-submit.md](student-submit.md) |
