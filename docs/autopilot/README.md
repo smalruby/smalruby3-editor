@@ -976,6 +976,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   - 人間にしかできない作業の頼み（ログを置く など）は相談ではない。質問に `evaluation` のかわりに `request`（人間にしかできない理由）を書く。
     選択肢の `key` は `done` / `cannot` だけ（案を選ばせる質問を頼みにして、評価を飛ばせない）。
   - worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`consult-check --result` を通してから本当の名前にする（#5331）。
+    道具は共有の checkout のものを使う（develop を取りこんでいない topic の worktree には無い・検査が古い）。
     結果のファイルができた時点で runner が worker を止めるので、置いたあとの確かめは間に合わず、評価の無い質問は
     結果ごと不正（Blocked）になる。
   - **決定待ち**（結果の `decisions`・#5331）のうち、人間が案を選ぶ `question`・`two-way`・`diverge` には、`evaluation` に

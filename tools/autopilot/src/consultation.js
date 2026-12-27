@@ -128,12 +128,13 @@ function decisionEvaluationProblems(decisions) {
 
 /**
  * 決定待ちの評価を、書けている欄だけの一覧にする（純粋関数）。まとめコメントと確認ページで同じ名前を出すため。
+ * 長さは切らない（`--evaluations` で補った長すぎる文を黙って切らず、{@link decisionEvaluationProblems} で止めるため）。
  * @param {object|null|undefined} evaluation
  * @returns {Array<{key:string, label:string, text:string}>}
  */
 function decisionEvaluationList(evaluation) {
-    const e = normalizeDecisionEvaluation(evaluation) || {};
-    return DECISION_EVALUATION_FIELDS.filter((f) => e[f.key]).map((f) => ({ key: f.key, label: f.label, text: e[f.key] }));
+    const e = evaluation || {};
+    return DECISION_EVALUATION_FIELDS.filter((f) => text(e[f.key])).map((f) => ({ key: f.key, label: f.label, text: text(e[f.key]) }));
 }
 
 /**

@@ -100,11 +100,13 @@ echo AUTOPILOT_HITL
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
   受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
-  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）:
+  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
+  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
 
   ```bash
   # 結果の JSON を "$AUTOPILOT_RESULT_FILE.draft" に書いてから
-  tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
+  MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
   ```
 
 - **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に

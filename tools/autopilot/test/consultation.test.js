@@ -275,7 +275,8 @@ test('道具: 評価の無い新しい決定待ちで下書きが止まる。古
     const fresh = ef.decisionsFromResult({ decisions: [bare] }, { issue: 7 });
     const bad = draft(fresh);
     assert.equal(bad.status, 1);
-    assert.match(bad.stderr, /D1: .*先生への影響/);
+    // 番号はまとめコメントに出ないので、どの決定待ちかを題で示す
+    assert.match(bad.stderr, /D1（カードの順）: .*先生への影響/);
     assert.equal(bad.data, null);
     // 印の無い古い記録（この検査より前に daemon が書いたもの）
     const old = draft([ef.normalizeDecision(bare, { issue: 7 })]);
@@ -285,6 +286,10 @@ test('道具: 評価の無い新しい決定待ちで下書きが止まる。古
     assert.deepEqual(filled.data.decisions[0].evaluation.map((x) => [x.label, x.text]),
         [['先生への影響', EVALUATION.teacher], ['生徒への影響', EVALUATION.student], ['おすすめの根拠', EVALUATION.basis]]);
     assert.equal(draft(fresh, '--evaluations', file('e2.json', { D1: { teacher: '影響なし' } })).status, 1);
+    // 長すぎる評価は、黙って切って人間に見せずに止める
+    const long = draft(fresh, '--evaluations', file('e3.json', { D1: { ...DECISION_EVALUATION, teacher: '授'.repeat(301) } }));
+    assert.equal(long.status, 1);
+    assert.match(long.stderr, /先生への影響.*長すぎる/);
     assert.equal(draft(ef.decisionsFromResult({ decisions: [decision()] }, { issue: 7 })).status, 0);
 
     // worker は結果を置く前に気づける
@@ -317,6 +322,9 @@ test('手順書: 質問の例がある手順書は、評価か request と、結
         for (const s of ['`evaluation`', '「相談の評価」', 'consult-check --result "$AUTOPILOT_RESULT_FILE.draft"']) assert.ok(text.includes(s), `${name}: ${s}`);
         // runner は結果ができた時点で worker を止めるので、置いたあとの確かめは間に合わない
         assert.ok(!text.includes('--result "$AUTOPILOT_RESULT_FILE"'), name);
+        // 道具は共有の checkout のものを使う（develop を取りこんでいない topic の worktree には無い・検査が古い）
+        assert.ok(!/(?<!\$MAIN"\/)tools\/autopilot\/bin\/consult-check/.test(text), name);
+        assert.ok(text.includes('MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")'), name);
         for (const m of text.matchAll(/"questions":\[\{"id"[\s\S]*?\}\]`?\.?\n/g)) assert.match(m[0], /"(evaluation|request)"/, name);
     }
 });

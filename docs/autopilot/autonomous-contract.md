@@ -160,7 +160,8 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 | `request` | string \| 省略 | 人間にしかできない作業の頼みのとき、`evaluation` のかわりに書く理由。`options` の `key` は `done` / `cannot` だけ |
 
 worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/autopilot/bin/consult-check --result` を通してから `mv` で置く
-（結果のファイルができた時点で runner が worker を止めるので、置いたあとでは直せない）。
+（結果のファイルができた時点で runner が worker を止めるので、置いたあとでは直せない）。道具は、worktree のブランチが古いと無いので、
+共有の checkout のものを使う。
 
 人間がモニターの「答えて先へ進める」で答えると、daemon が答えを Issue に書き、🙋 を外し、次に worker を起こすとき
 答えのファイル（`AUTOPILOT_ANSWERS_FILE`・§6）を渡す。起動の指示にもそのパスが入る。worker はそれを最初に読み、

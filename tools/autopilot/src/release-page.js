@@ -321,13 +321,14 @@ function draftReleasePageData(p) {
 /**
  * 確認ページに出す決定待ちに、評価がそろっているかの検査（純粋関数・#5331）。評価が要る印（epic-flow.js の decisionsFromResult）の
  * 付いたものだけを見る。印の無い古い記録と、前の人間の回で答え済みのものは止めない。
+ * 番号はまとめコメントに出ない（並びも違う）ので、別の決定待ちの評価を書かないように、題を添える。
  * @param {{decisions:object[]}} data {@link draftReleasePageData} の結果
- * @returns {string[]} `D3: <足りないこと>`。空なら出してよい
+ * @returns {string[]} `D3（<題>）: <足りないこと>`。空なら出してよい
  */
 function pageDecisionProblems(data) {
     return decisionEvaluationProblems(data.decisions
         .filter((d) => d.evaluationRequired && !Number.isInteger(d.answeredRound))
-        .map((d) => ({ id: d.id, kind: d.kind, evaluation: Object.fromEntries(d.evaluation.map((e) => [e.key, e.text])) })));
+        .map((d) => ({ id: `${d.id}（${d.title}）`, kind: d.kind, evaluation: Object.fromEntries(d.evaluation.map((e) => [e.key, e.text])) })));
 }
 
 /**
