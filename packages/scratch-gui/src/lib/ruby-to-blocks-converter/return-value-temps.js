@@ -42,6 +42,9 @@ const TEMP_NAME_PATTERN = /[@$]_ret(\d+)(?![\w?!])/g;
  * The call of a method of the program is written where its value is read, not where its block is. When a
  * line is written between them (`foo("ab".reverse.length) + "cd".reverse.length`), the return value in its
  * argument is saved too, or the generator could not write `"ab".reverse` there (issue #5239).
+ *
+ * `a >= b` has a copy of `a` and `b` in its second block. The copy of a return value reads the same variable
+ * as the return value (issue #5355).
  * @mixes RubyToBlocksConverter
  */
 const ReturnValueTemps = {
@@ -53,6 +56,18 @@ const ReturnValueTemps = {
     _recordReturnValueSource(returnValueBlock, methodBlock) {
         if (!this._context.returnValueSources) this._context.returnValueSources = Object.create(null);
         this._context.returnValueSources[returnValueBlock.id] = methodBlock.id;
+    },
+
+    /**
+     * Remember that the copy of a return value reporter gives the value of the same method block (issue #5355).
+     * @param {object} block - A block of any kind.
+     * @param {object} copy - The copy of the block.
+     */
+    _copyReturnValueSource(block, copy) {
+        const sourceId = (this._context.returnValueSources || {})[block.id];
+        if (!sourceId) return;
+        this._context.returnValueSources[copy.id] = sourceId;
+        this._context.returnValueCopies.add(copy.id);
     },
 
     /**
@@ -498,6 +513,7 @@ const ReturnValueTemps = {
         const result = this._keepReturnValuesNotOverwritten(visited);
         const sources = this._context.returnValueSources || {};
         const toSave = this._context.returnValuesToSave || new Set();
+        const copies = this._context.returnValueCopies || new Set();
         const indexIn = (list, id) => list.findIndex((b) => this._isBlock(b) && b.id === id);
         const saved = [];
         result.forEach((consumer, i) => {
@@ -509,7 +525,11 @@ const ReturnValueTemps = {
                 // The subject of a `case` is written in the line of the `case` with the methods in it.
                 const isWrittenApart =
                     this._isWrittenAsLine(result[sourceIndex]) && this._isCallWrittenAfterAnotherLine(result, i);
+                // `"ab".reverse.length >= 2`: a return value is written in one place of the Ruby, but it is read
+                // two times. The copy is right as it is: its method block is just before the statement.
+                const hasCopy = !copies.has(reporter.id) && reporters.some((other) => copies.has(other.id));
                 if (
+                    hasCopy ||
                     reporters.some((other) => sources[other.id] !== sourceId) ||
                     sourceIndex !== i - 1 ||
                     toSave.has(reporter.id) ||
