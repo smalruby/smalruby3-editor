@@ -13,7 +13,7 @@
 | 本 README | 機能全体像・主要ファイル・設定 |
 | [運用手順書](operations.md) | 通報対応（モデレーション）の運用者向け手順 |
 | [../classroom/architecture.md](../classroom/architecture.md) | API ルート・データモデル（「みんなの課題」セクション） |
-| [../classroom/testing.md](../classroom/testing.md) | data-testid 一覧（`shared-*`） |
+| [クラス管理の「みんなの課題」の画面](../classroom/screens/teacher-shared-catalog.md) | data-testid 一覧（`shared-*`） |
 
 ## 全体像
 

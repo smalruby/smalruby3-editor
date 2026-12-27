@@ -7,6 +7,7 @@
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
 const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
+const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -786,7 +787,7 @@ function subIssueSetupIntents(size, existing = {}) {
  *   Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋（human-wait.md の「分解済みの EPIC」）
  * どれも Project #4 には入れる（入れずにたまって誰も見なくなった・#3785）。
  */
-const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic']);
+const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic', 'deferred']);
 /** follow-up の Size の既定（worker の見立てが無いとき） */
 const DEFAULT_FOLLOW_UP_SIZE = 'small';
 
@@ -832,6 +833,8 @@ function normalizeFollowUps(result) {
  * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。`autopilot-after:` は、親でない
  *   番号でも 1 つあれば足さない（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。
  * - `epic`（フォローアップの EPIC そのもの）: In Progress・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
+ * - `deferred`（レビューから後続の EPIC へ出したもの・#5391）: Icebox・🙋 なし。後続の EPIC を始めるときにまとめて合意する
+ *   （1 件ずつ 🙋 にすると、人間の確認が後続の側に移るだけになる）。
  * - 🙋: `ask` と `human-task` だけ。🤖 autopilot はいつも付ける。担当は誰も付いていなければ daemon の担当。
  * @param {object} followUp {@link normalizeFollowUps} の 1 件
  * @param {object} ctx { parentIssue, parentBase, defaultBase, topicExists (true|false|null=分からない),
@@ -854,12 +857,13 @@ function followUpEnrollPlan(followUp, ctx = {}) {
         if (!existing.kind) intents.push({ field: 'Kind', value: 'EPIC' });
         if (!existing.status && !existing.aiStatus) intents.push({ field: 'AI Status', value: 'EPIC Decomposed' });
     } else {
-        if (!existing.status) intents.push({ field: 'Status', value: mode === 'human-task' ? 'Backlog' : 'Sprint Backlog' });
+        if (!existing.status) intents.push({ field: 'Status', value: { 'human-task': 'Backlog', deferred: 'Icebox' }[mode] || 'Sprint Backlog' });
         if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
         if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
     }
 
-    const hitl = mode !== 'autopilot';
+    // 後続の EPIC は、Project にもう入っていれば 🙋 を付け直さない（始めるために人間が外した 🙋 を戻さない・#5391）
+    const hitl = mode !== 'autopilot' && mode !== 'deferred' && !(mode === 'epic' && existing.status);
     const addLabels = [];
     if (!labels.includes(AUTOPILOT_LABEL)) addLabels.push(AUTOPILOT_LABEL);
     if (hitl && !labels.includes(HITL_LABEL)) addLabels.push(HITL_LABEL);
@@ -5150,6 +5154,9 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
             const recheck = o.recheck && o.recheck.days ? `（🔁 選ぶと Icebox に置き、${Number(o.recheck.days)} 日後に AI が確かめ直す）` : '';
             lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${recheck}${rec}`);
         }
+        // AI の評価（#5319）。人間が根拠を見て決められるように、選択肢のすぐ下に出す
+        const evaluation = evaluationLines(q);
+        if (evaluation.length) lines.push('', '**AI の評価**', '', ...evaluation.map((l) => sanitizeForSurface(l, MAX_EVALUATION_LINE)));
     }
     return lines.join('\n');
 }
@@ -5364,6 +5371,7 @@ const MAX_ASK_REASON = 2000;
  * `bin/autopilot-ask` の入力（JSON ファイルの中身）を検証して形をそろえる（純粋関数・#2565）。
  * 形は worker の結果と同じ: `{questions:[{id, text, options:[{key, label, desc?}], recommended?}], reason?, phase?}`
  * （配列だけを渡したら questions とみなす）。質問の形の検証は contract.js の questionListErrors（worker と同じ 1 か所）。
+ * 質問ごとに相談の評価 `evaluation`（作業の頼みなら `request`）も要る（consultation.js・#5319）。
  * phase は質問のまとめコメントの見出しに出る名前（既定 `session` = セッションの AI か人間が書いた質問）。
  * @param {*} input
  * @returns {{ok:boolean, errors:string[], questions?:object[], reason?:string|null, phase?:string}}
@@ -5372,6 +5380,8 @@ function normalizeAskInput(input) {
     const obj = Array.isArray(input) ? { questions: input } : input;
     if (!obj || typeof obj !== 'object') return { ok: false, errors: ['input must be an object with questions'] };
     const errors = questionListErrors(obj.questions);
+    // 形が正しければ、相談の評価がそろっているかも見る（評価の無い相談を人間に出さない・#5319）
+    if (!errors.length) errors.push(...questionEvaluationErrors(obj.questions));
     if (obj.reason != null && (typeof obj.reason !== 'string' || obj.reason.length > MAX_ASK_REASON)) {
         errors.push(`reason must be a string (max ${MAX_ASK_REASON})`);
     }

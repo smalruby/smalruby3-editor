@@ -47,11 +47,6 @@
     word-break: break-word;
 }
 
-.note {
-    color: $color-attention-action;
-    font-size: $font-size-small;
-}
-
 .actions,
 .footer {
     display: flex;

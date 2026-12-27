@@ -22,6 +22,21 @@ const getEndpointHost = () => {
     }
 };
 
+/**
+ * The error for a request that never reached the host (fetch rejected with a TypeError: DNS failure,
+ * firewall block, offline, CORS preflight refusal), flagged `isNetworkError` with the unreachable
+ * host so the screen shows an actionable sentence instead of the raw 「Failed to fetch」.
+ * @param {TypeError} err - The error fetch rejected with
+ * @param {string} host - The host that could not be reached
+ * @returns {Error} The flagged error
+ */
+const networkError = (err, host) => {
+    const netError = new Error(err.message || 'Network request failed');
+    netError.isNetworkError = true;
+    netError.endpointHost = host;
+    return netError;
+};
+
 class ClassroomAPI {
     /**
      * Check if the classroom API is configured.
@@ -195,6 +210,16 @@ class ClassroomAPI {
     }
 
     /**
+     * Take back a request made with createKickRequest: the student stopped waiting (#5374).
+     * @param {string} joinCode - 6-digit join code
+     * @param {string} requestId - the request to take back
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelKickRequest(joinCode, requestId) {
+        return this._request('DELETE', '/classrooms/lookup/kick-request', { joinCode, requestId });
+    }
+
+    /**
      * List pending kick requests for a classroom (teacher only).
      * @param {string} idToken - Teacher ID token
      * @param {string} classroomId - Classroom ID
@@ -303,6 +328,23 @@ class ClassroomAPI {
         const body = { toClassroomId };
         if (reason) body.reason = reason;
         return this._request('POST', `/classrooms/${classroomId}/switch/kick-request`, body, sessionToken);
+    }
+
+    /**
+     * Take back a request made with createSwitchKickRequest: stopped waiting to move (#5374).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} requestId - The request
+     * @param {string} toClassroomId - The assignment to move to
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelSwitchKickRequest(sessionToken, classroomId, requestId, toClassroomId) {
+        return this._request(
+            'DELETE',
+            `/classrooms/${classroomId}/switch/kick-request/${requestId}?toClassroomId=${encodeURIComponent(toClassroomId)}`,
+            null,
+            sessionToken,
+        );
     }
 
     /**
@@ -756,19 +798,42 @@ class ClassroomAPI {
 
     /**
      * Upload data to a presigned URL.
+     * A failure is flagged `isUploadError` so the screen shows a translated sentence instead of the
+     * English one (#4366). The storage's status goes in `uploadStatus`, not `status`: `status` is the
+     * classroom API's answer (401 = the session is gone, 5xx = a server problem). An unreachable
+     * storage is also `isNetworkError`, with the storage's host in `endpointHost`.
      * @param {string} url - Presigned URL
      * @param {ArrayBuffer|Blob|string} data - Data to upload
      * @param {string} contentType - MIME type
      * @returns {Promise<void>}
      */
     async uploadToPresignedUrl(url, data, contentType) {
-        const response = await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': contentType },
-            body: data,
-        });
+        let response;
+        try {
+            response = await fetch(url, {
+                method: 'PUT',
+                headers: { 'Content-Type': contentType },
+                body: data,
+            });
+        } catch (err) {
+            if (err instanceof TypeError) {
+                let host = '';
+                try {
+                    host = new URL(url).host;
+                } catch (_e) {
+                    // Keep the host empty: the sentence still reads without it.
+                }
+                const netError = networkError(err, host);
+                netError.isUploadError = true;
+                throw netError;
+            }
+            throw err;
+        }
         if (!response.ok) {
-            throw new Error(`Upload failed: ${response.status}`);
+            const uploadError = new Error(`Upload failed: ${response.status}`);
+            uploadError.isUploadError = true;
+            uploadError.uploadStatus = response.status;
+            throw uploadError;
         }
     }
 
@@ -857,7 +922,7 @@ class ClassroomAPI {
         }
 
         const options = { method, headers };
-        if (body && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+        if (body && method !== 'GET') {
             options.body = JSON.stringify(body);
         }
 
@@ -875,12 +940,7 @@ class ClassroomAPI {
                 // can show an actionable message instead of the raw
                 // "Failed to fetch". Do not retry — retrying an unreachable
                 // host just delays the error.
-                if (err instanceof TypeError) {
-                    const netError = new Error(err.message || 'Network request failed');
-                    netError.isNetworkError = true;
-                    netError.endpointHost = getEndpointHost();
-                    throw netError;
-                }
+                if (err instanceof TypeError) throw networkError(err, getEndpointHost());
                 throw err;
             }
 

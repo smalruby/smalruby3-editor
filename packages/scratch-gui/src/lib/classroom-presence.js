@@ -13,12 +13,17 @@ const SEATED_THRESHOLD_MS = 60 * 60 * 1000;
 
 /**
  * Whether a classroom member is currently at their seat.
- * @param {?object} member - member row from the members API (`lastActiveAt` ISO string)
+ * A member who moved from this assignment to another one from the list carries
+ * `movedAt` (issue #3855 / #4030). They are not seated here any more, even if an
+ * old screen of this assignment refreshes `lastActiveAt` afterwards; the mark is
+ * cleared when they move back or join again (the row is rewritten).
+ * @param {?object} member - member row from the members API (`lastActiveAt` ISO string, optional `movedAt`)
  * @param {number} [now] - current time in ms epoch (defaults to Date.now())
- * @returns {boolean} true while the last activity is within SEATED_THRESHOLD_MS
+ * @returns {boolean} true while the last activity is within SEATED_THRESHOLD_MS and the member has not moved away
  */
 const isMemberSeated = (member, now = Date.now()) => {
     if (!member || !member.lastActiveAt) return false;
+    if (member.movedAt) return false;
     const last = new Date(member.lastActiveAt).getTime();
     if (Number.isNaN(last)) return false;
     return now - last < SEATED_THRESHOLD_MS;

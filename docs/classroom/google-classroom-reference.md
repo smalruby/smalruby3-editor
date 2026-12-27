@@ -11,7 +11,7 @@
 | UI 部品（ボタン・入力欄・メニュー・モーダル・タブなど）の形 | Scratch 由来 | [`docs/design-system/`](../design-system/README.md) |
 | ページの構成・言葉・操作の置き場所 | Google Classroom 由来 | この文書 |
 
-Google Classroom を使いこなしている先生が、説明なしでクラス管理を使えるようにするため。先生の画面の作り方の規約（R1〜R6・言葉の対応）は `.claude/rules/scratch-gui/classroom-ui.md`、いまの画面の仕様は [`ui-ux.md`](ui-ux.md) が正。この文書はそれらを置き換えず、お手本の側の事実だけを書く。
+Google Classroom を使いこなしている先生が、説明なしでクラス管理を使えるようにするため。先生の画面の作り方の規約（R1〜R6・言葉の対応）は `.claude/rules/scratch-gui/classroom-ui.md`、いまの画面の仕様は [画面カタログ](screens/README.md) が正。この文書はそれらを置き換えず、お手本の側の事実だけを書く。
 
 **確かめた範囲**: 2026-11 時点の Google Classroom の**先生の画面**（日本語 UI・テストデータ・幅 1484px 前後のウィンドウ）。生徒の画面は見ていない。Google は画面を変えることがあるので、ここに無いことや変わったことは、使う前にもう一度確かめる。
 
@@ -109,7 +109,7 @@ Google Classroom を使いこなしている先生が、説明なしでクラス
 
 ## 言葉の一覧
 
-左が Google Classroom の言葉、右がスモウルビーのクラス管理で使う言葉。`.claude/rules/scratch-gui/classroom-ui.md` の「言葉の対応」と [`ui-ux.md`](ui-ux.md) の「言葉の対応表」が正で、この表はそれに合わせている。
+左が Google Classroom の言葉、右がスモウルビーのクラス管理で使う言葉。`.claude/rules/scratch-gui/classroom-ui.md` の「言葉の対応」と [言葉の対応表](screens/words.md)が正で、この表はそれに合わせている。
 
 ### 同じ意味で使う言葉
 
@@ -216,7 +216,7 @@ Google Classroom は Material 3（Google の値）で作られている。ここ
 
 ## いまの画面との差（参考）
 
-[`ui-ux.md`](ui-ux.md) のいまのクラス管理の画面と比べて気づいた差。直すかどうかはここでは決めない（決めるのは画面ごとの Issue）。意図して違えているものは、その理由も書く。
+[画面カタログ](screens/README.md) のいまのクラス管理の画面と比べて気づいた差。直すかどうかはここでは決めない（決めるのは画面ごとの Issue）。意図して違えているものは、その理由も書く。
 
 | 場所 | Google Classroom | いまのクラス管理 |
 |---|---|---|

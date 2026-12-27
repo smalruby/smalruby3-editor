@@ -219,6 +219,8 @@ src/components/*
 !src/components/ruby-toolbar/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
+!src/components/truncated-text/
+!src/components/truncated-text/**
 !src/components/update-notification/
 !src/components/update-notification/**
 !src/components/url-loader-modal/
@@ -291,6 +293,7 @@ src/containers/*
 !src/containers/classroom-kick-request-watcher.jsx
 !src/containers/classroom-mesh-connect-prompt.jsx
 !src/containers/classroom-submit-reminder.jsx
+!src/containers/classroom-welcome-back-auto-open.jsx
 !src/containers/use-document-visible.js
 !src/containers/use-kick-request-polling.js
 !src/containers/use-switch-kick-request-polling.js
@@ -399,6 +402,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/release-button-focus.js
+!src/lib/use-full-screen-inert.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -428,6 +432,7 @@ src/lib/*
 !src/lib/classroom-class-color.js
 !src/lib/classroom-class-assignments.js
 !src/lib/classroom-today-assignment.js
+!src/lib/classroom-unsent-changes.js
 !src/lib/classroom-class-seat-ids-storage.js
 !src/lib/classroom-teacher-storage-keys.js
 !src/lib/classroom-class-list-summary.js
@@ -493,6 +498,7 @@ src/lib/*
 !src/lib/smalruby-console-loaded.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
+!src/lib/mobile-orientation-gate-state.js
 !src/lib/mobile-run.js
 !src/lib/run-green-flag.js
 !src/lib/teacher-auth.js
@@ -549,6 +555,7 @@ src/lib/*
 !src/lib/url-parser.js
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
+!src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
@@ -645,6 +652,7 @@ test/helpers/*
 !test/helpers/ignorable-severe-logs.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
+!test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
@@ -657,6 +665,7 @@ test/helpers/*
 
 # Level 2: test/integration/*
 test/integration/*
+!test/integration/about-page-narrow-width.test.js
 !test/integration/auto-correct.test.js
 !test/integration/block-display-modal.test.js
 !test/integration/block-palette.test.js
@@ -684,10 +693,13 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/full-screen-tab-order.test.js
 !test/integration/koshien-right-column.test.js
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
+!test/integration/mobile-portrait.test.js
+!test/integration/smalruby-lesson-phone.test.js
 !test/integration/smalruby-lesson1-challenges-5-8.test.js
 !test/integration/smalruby-lesson1-challenges-9-11.test.js
 !test/integration/smalruby-help-menu.test.js
@@ -746,6 +758,7 @@ test/unit/components/*
 !test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
+!test/unit/components/teacher-assignment-board-row-marks.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
@@ -853,6 +866,7 @@ test/unit/components/*
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-class-assignments.test.jsx
 !test/unit/components/student-class-stream.test.jsx
+!test/unit/components/classroom-modal-restoring-seat.test.jsx
 !test/unit/components/menu-bar-welcome-tooltip.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
 !test/unit/components/student-screen-parts.test.jsx
@@ -880,6 +894,7 @@ test/unit/components/*
 !test/unit/components/welcome-modal.test.jsx
 !test/unit/components/project-title-input.test.jsx
 !test/unit/components/toggle-switch.test.jsx
+!test/unit/components/truncated-text.test.jsx
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
@@ -935,6 +950,8 @@ test/unit/containers/*
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/use-google-classroom.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
+!test/unit/containers/classroom-modal-precheck.test.jsx
+!test/unit/containers/classroom-welcome-back-auto-open.test.jsx
 !test/unit/containers/classroom-modal-class-assignments.test.jsx
 !test/unit/containers/classroom-modal-last-seat.test.jsx
 !test/unit/containers/classroom-modal-analytics.test.jsx
@@ -1055,6 +1072,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/release-button-focus.test.jsx
+!test/unit/lib/use-full-screen-inert.test.jsx
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
@@ -1093,6 +1111,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-download-utils.test.js
 !test/unit/lib/classroom-class-color.test.js
 !test/unit/lib/classroom-class-assignments.test.js
+!test/unit/lib/classroom-unsent-changes.test.js
 !test/unit/lib/classroom-today-assignment.test.js
 !test/unit/lib/classroom-class-list-summary.test.js
 !test/unit/lib/classroom-group-utils.test.js
@@ -1160,9 +1179,11 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/mesh-v2-status.test.js
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
+!test/unit/lib/responsive-gui-teacher-modal.test.jsx
 !test/unit/lib/responsive-gui.test.jsx
 !test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
 !test/unit/lib/prism-parser.test.js
@@ -1247,3 +1268,4 @@ test/unit/reducers/*
 # Level 3: test/unit/util/*
 test/unit/util/*
 !test/unit/util/ruby-versions.test.js
+!test/unit/util/en-plural-messages.test.js

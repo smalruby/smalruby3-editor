@@ -103,6 +103,15 @@ body .alert {
     margin-left: 13px;
 }
 
+/* === Smalruby: Start of classroom session expired === */
+/* 「さんかしなおす」 (ja-Hira) is wider than 6.5rem: grow instead of wrapping to 2 lines (#3863). */
+.alert-rejoin-button {
+    width: auto;
+    min-width: 6.5rem;
+    white-space: nowrap;
+}
+/* === Smalruby: End of classroom session expired === */
+
 /* prevent last button in list from too much margin to edge of alert */
 .alert-buttons > :last-child {
     margin-left: 0;

@@ -20,10 +20,11 @@
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 4 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 5 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
+| `story` | 合意したストーリーの行ができなくなると分かった。何が成り立たないかを `reason` に、選択肢とおすすめを `questions` に書く（モニターで答えてもらう）。ストーリーが保たれる変更なら聞かずに決める（`docs/autopilot/decision-promises.md` の「合意を変えたくなったとき」） |
 | `diverge` | **3 案以上**に分かれる判断（実装が発散する）。その sub-issue だけ止まる |
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
@@ -40,6 +41,9 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 
 `kind` は `question`（仕様の選択が要る）/ `not-adopted`（採用しなかった指摘）/ `ai-decision`（AI が決めた）/
 `two-way`（2 案。下記）/ `diverge`（3 案以上）。スキーマは `docs/autopilot/autonomous-contract.md` §2.6。
+`question` / `two-way` / `diverge` には、相談の評価 `"evaluation":{"teacher","student","basis"}`（先生への影響・生徒への影響・おすすめの根拠。
+各 300 字まで）も書く。無いと、リリース確認の確認ページの下書きが止まる（#5331）。
+書いたら、下の「人間に選んでほしいことがあるとき」の `consult-check --result` で確かめてから結果を置く。
 
 このフェーズでは:
 
@@ -47,11 +51,11 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
   topic 宛ての PR にする。もう 1 案は `topic/<epic のブランチ>-alt-<N>`（`epic-flow.js` の `altBranchName`。
   例 `topic/autopilot-redesign-2384-alt-2385`）に別に作り、**topic 宛ての draft PR** にする（本文に
   `Closes` を書かない・`Refs #<N>` と「別案」と書く。daemon はこの PR をマージしない）。結果の `decisions` に
-  `{"kind":"two-way","title":...,"recommendation":"<おすすめ>","alternatives":["<別案>"],"adopted":"<おすすめ>",
+  `{"kind":"two-way","title":...,"evaluation":{…},"recommendation":"<おすすめ>","alternatives":["<別案>"],"adopted":"<おすすめ>",
   "altPr":<別案の PR 番号>,"preview":"<おすすめのプレビュー URL>","altPreview":"<別案のプレビュー URL>"}` を書く
   （プレビューが無いものは省く）。
 - **3 案以上**: 実装に踏み込まず、案を整理したコメントを Issue に書き、`signal:"hitl"` +
-  `"hitlKind":"diverge"` + `decisions:[{"kind":"diverge",...}]` で終える（その sub-issue と、それを
+  `"hitlKind":"diverge"` + `decisions:[{"kind":"diverge",...}]`（`evaluation` も書く）で終える（その sub-issue と、それを
   `autopilot-after` で待つものだけが止まる）。
 - 仕様が割れる小さな判断は 🙋 にせず、おすすめで決めて `decisions`（`ai-decision`）に書く。
 
@@ -181,7 +185,7 @@ workflow のファイルは repo の secrets を使って CI で動く。worker 
    echo AUTOPILOT_HITL
    ```
 
-   EPIC の流れ（`AUTOPILOT_EPIC_FLOW=1`）でも同じで、これは上の「🙋 を出してよい 3 つ」の例外
+   EPIC の流れ（`AUTOPILOT_EPIC_FLOW=1`）でも同じで、これは上の「🙋 を出してよいもの」の例外
    （workflow のファイルはいつも人間の目を通す）。`hitlKind` は書かない。implement の 🙋 は daemon がそのまま
    残し（Blocked + 🙋）、その sub-issue だけが止まる。EPIC の「決定待ち」には載らない。
 
@@ -247,9 +251,20 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
   🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
-  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
+  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a","evaluation":{…}}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
+  受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
+  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
+
+  ```bash
+  # 結果の JSON を "$AUTOPILOT_RESULT_FILE.draft" に書いてから
+  MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
+  ```
+
 - **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
   **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
   `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。

@@ -156,7 +156,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 
 ### Classroom Modal (`classroom-modal.jsx` ほか)
 
-クラス管理（先生・生徒）の data-testid は **[`docs/classroom/testing.md`](../../../docs/classroom/testing.md) の「data-testid 一覧」だけ**に書く（ここや `docs/classroom/ui-ux.md` に重複させない）。先生フローの自動化（`?devlogin=<DEV_BYPASS_TOKEN>` でのログインバイパス等）も同ファイルを参照。
+クラス管理（先生・生徒）の data-testid は、**[画面カタログ](../../../docs/classroom/screens/README.md)のその画面のファイル**に書く。ここには重複させない。先生フローの自動化（`?devlogin=<DEV_BYPASS_TOKEN>` でのログインバイパス等）は [`docs/classroom/testing.md`](../../../docs/classroom/testing.md)。
 
 ## Playwright MCP での操作例
 

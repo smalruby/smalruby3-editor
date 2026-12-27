@@ -6,9 +6,9 @@
 
 | EPIC | 機能 | 一次ドキュメント |
 |------|------|-----------------|
-| #1111 | お知らせ通知センター（通知の共通土台） | [`docs/classroom/`](../classroom/ui-ux.md) ・ [`docs/admin/`](../admin/README.md) |
+| #1111 | お知らせ通知センター（通知の共通土台） | [`docs/classroom/`](../classroom/screens/README.md) ・ [`docs/admin/`](../admin/README.md) |
 | #1110 | Admin による課題推薦（限定公開 → みんなの課題への発展） | [`docs/assignment-sharing/`](../assignment-sharing/README.md) ・ [`docs/admin/`](../admin/README.md) |
-| #1106 | 有益な課題を先生に「みんなの課題へ共有」促す | [`docs/classroom/`](../classroom/ui-ux.md) ・ [`docs/admin/`](../admin/README.md) |
+| #1106 | 有益な課題を先生に「みんなの課題へ共有」促す | [`docs/classroom/`](../classroom/screens/README.md) ・ [`docs/admin/`](../admin/README.md) |
 
 ## パイプライン
 
