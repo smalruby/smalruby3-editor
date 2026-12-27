@@ -223,7 +223,6 @@ export default function (Generator) {
         this.conditionCallsBefore_ = new Map();
         // The ids of the calls before a loop that are lines of its body too
         this.keptConditionCalls_ = new Set();
-        this.subjectCallsInLines_ = new Set();
         const comments = Object.values(this.cache_?.comments || {});
         const isNeeded = ({ text }) => text?.includes(RETURN_PREFIX) || text?.includes(SUBJECT_PREFIX);
         if (!this.currentTarget || !comments.some(isNeeded)) return;

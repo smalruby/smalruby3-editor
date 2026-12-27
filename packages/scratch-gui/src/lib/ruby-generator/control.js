@@ -6,6 +6,7 @@ import {
     caseSubjectStatementCode,
     isUnwrittenConditionCall,
     namesInCaseSubject,
+    nextWhenOf,
     savedCaseCallName,
     statementsBefore,
     userCommentParts,
@@ -131,11 +132,7 @@ export default function (Generator) {
                 value: value.code,
                 valueCalls: value.used,
             });
-            const substack2 = block.opcode === 'control_if_else' ? block.inputs.SUBSTACK2 : null;
-            block = substack2 && substack2.block ? Generator.getBlock(substack2.block) : null;
-            // A block after the if would be lost in a `when`: the if is written in the `else`.
-            info = block && !block.next ? getCaseInfo(block) : null;
-            if (!info || info.subject !== caseInfo.subject || info.id !== caseInfo.id) break;
+            ({ block, info } = nextWhenOf(Generator, block, caseInfo) || { block: null, info: null });
         }
         Generator.returnCallCache_ = Object.fromEntries(Object.entries(calls).filter(([name]) => !used.has(name)));
         return { whens, calls };
