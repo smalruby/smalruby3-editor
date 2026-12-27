@@ -195,6 +195,16 @@ class ClassroomAPI {
     }
 
     /**
+     * Take back a request made with createKickRequest: the student stopped waiting (#5374).
+     * @param {string} joinCode - 6-digit join code
+     * @param {string} requestId - the request to take back
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelKickRequest(joinCode, requestId) {
+        return this._request('DELETE', '/classrooms/lookup/kick-request', { joinCode, requestId });
+    }
+
+    /**
      * List pending kick requests for a classroom (teacher only).
      * @param {string} idToken - Teacher ID token
      * @param {string} classroomId - Classroom ID
@@ -303,6 +313,23 @@ class ClassroomAPI {
         const body = { toClassroomId };
         if (reason) body.reason = reason;
         return this._request('POST', `/classrooms/${classroomId}/switch/kick-request`, body, sessionToken);
+    }
+
+    /**
+     * Take back a request made with createSwitchKickRequest: stopped waiting to move (#5374).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} requestId - The request
+     * @param {string} toClassroomId - The assignment to move to
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelSwitchKickRequest(sessionToken, classroomId, requestId, toClassroomId) {
+        return this._request(
+            'DELETE',
+            `/classrooms/${classroomId}/switch/kick-request/${requestId}?toClassroomId=${encodeURIComponent(toClassroomId)}`,
+            null,
+            sessionToken,
+        );
     }
 
     /**
@@ -857,7 +884,7 @@ class ClassroomAPI {
         }
 
         const options = { method, headers };
-        if (body && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+        if (body && method !== 'GET') {
             options.body = JSON.stringify(body);
         }
 
