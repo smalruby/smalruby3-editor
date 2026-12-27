@@ -409,20 +409,40 @@ export default function (Generator) {
         return this.inlineReturnValues(originalFinishTargets(code, options));
     };
 
+    /**
+     * Whether a line has a `*` outside of parentheses, as the line of a method block has: `"ab" * 3`. The line
+     * of a block that has read the value has it in them: `say("ab" * 3)`, `list("@a").push("ab" * 3)`.
+     * @param {string} line - The line.
+     * @returns {boolean} true if it has.
+     */
+    const hasStarOutsideCall = function (line) {
+        let outside = line.replace(/"(?:[^"\\]|\\.)*"/g, '');
+        let previous;
+        do {
+            previous = outside;
+            outside = outside.replace(/\([^()]*\)|\[[^[\]]*\]/g, '');
+        } while (outside !== previous);
+        return outside.includes(' * ');
+    };
+
     Generator.inlineReturnValues = function (code) {
         // Replace: "  expr.method\n  ...(_rv_)..." → inline expr.method into _rv_
         // Pattern: a line ending with .method_call (optionally with args, and `[n]` after `split`),
         // followed by a line that references _rv_ or _rv_truthy_. The line of a C block
         // (`if a * 2 > 3`, `(a * 2).times do`) is not a method block and must stay: moving it
         // into `_rv_` would leave its `end` alone.
-        const methodPattern =
+        const statementPattern =
             '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
             // Not a line that has already read the value: `@a = "ab".reverse`, `@h["a b"] = "ab".reverse`. A
             // ` = ` in a text is not an assignment: `"a = b".reverse`
             '(?!(?:"(?:[^"\\\\\\n]|\\\\.)*"|[^\\s"])+ [-+*/]?= )' +
-            '\\S[^\\n]*(?:\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?| \\* [^\\n]+)';
-        const producer = new RegExp(`^[ \\t]*(${methodPattern})$`);
+            '\\S[^\\n]*';
+        const callPattern =
+            '\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?';
+        const call = new RegExp(`^[ \\t]*(${statementPattern}${callPattern})$`);
+        const star = new RegExp(`^[ \\t]*(${statementPattern} \\* [^\\n]+)$`);
+        const methodLineOf = (line) => line.match(call) || (hasStarOutsideCall(line) ? line.match(star) : null);
         // Process _rv_truthy_ BEFORE _rv_ to avoid partial match
         const consumers = ['_rv_truthy_', '_rv_'].map(
             (prefix) => new RegExp(`^([ \\t]*)(.*?)${prefix}(?:\\d+_${RETURN_NAME_END})?`),
@@ -439,7 +459,7 @@ export default function (Generator) {
         code.split('\n').forEach((line) => {
             let at = lines.length - 1;
             while (at >= 0 && isComment(lines[at])) at--;
-            const previous = at >= 0 && !isComment(line) ? lines[at].match(producer) : null;
+            const previous = at >= 0 && !isComment(line) ? methodLineOf(lines[at]) : null;
             const consumer = previous && consumers.find((re) => re.test(line));
             if (consumer) {
                 // The parentheses that the expression needs are already around `_rv_`: it told the

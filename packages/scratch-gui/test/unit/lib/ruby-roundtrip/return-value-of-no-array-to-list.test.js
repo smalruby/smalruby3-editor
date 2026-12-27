@@ -64,10 +64,10 @@ const after = (name, kind = string, ...args) => ({ ...kind(name, [], ...args), r
 const moveOne = { opcode: 'motion_movesteps', fields: {}, inputs: { STEPS: [1, [4, '1']] } };
 const setList = { opcode: 'smalrubyRuby_setListToReturnValue', fields: { LIST_NAME: ['a', null] }, inputs: {} };
 
-/** The blocks of a script under a green flag: the statements, then "set list [a] to return value". */
-const scriptOf = (statements) => {
+/** The blocks of a script under a green flag: the statements, "set list [a] to return value", then the others. */
+const scriptOf = (statements, blocksAfter = []) => {
     const blocks = {};
-    const all = [{ opcode: 'event_whenflagclicked', fields: {}, inputs: {} }, ...statements, setList];
+    const all = [{ opcode: 'event_whenflagclicked', fields: {}, inputs: {} }, ...statements, setList, ...blocksAfter];
     all.forEach(({ readsReturnValue, ...spec }, i) => {
         const inputs = { ...spec.inputs };
         if (readsReturnValue) {
@@ -272,5 +272,27 @@ describe.each(['1', '2'])('set list to return value, on the VM (Ruby v%s)', (ver
         expect(toRuby(target, version)).toBe(code);
         expect(runList(target)).toEqual(items);
         expect(String(target.lookupVariableByNameAndType('r', '').value)).toBe(items[0]);
+    });
+});
+
+// The value is read again after it is put in the list. `*` in the parentheses of a line (`push("ab" * "3")`) is
+// not a method block, so the line must stay as it is.
+describe.each(['1', '2'])('the return value read after the list is set (Ruby v%s)', (version) => {
+    test.each([
+        ['set list', setList, ['ababab'], same('"ab" * "3"')],
+        ['a method', [after('upcase'), setList], ['ABABAB'], same('("ab" * "3").upcase')],
+    ])('* and then %s', async (_name, blocksAfter, items, ruby) => {
+        const [ruby2, ruby1] = same('"ab" * "3"');
+        const target = await load(scriptOf([string('*', text('ab'), text('3'))], [blocksAfter].flat()));
+        const code = toRuby(target, version);
+        expect(runList(target)).toEqual(items);
+        expect(body(code)).toBe(version === '1' ? `${ruby1}\n${ruby[1]}` : `${ruby2}\n${ruby[0]}`);
+
+        const converted = await load({});
+        const converter = await targetCodeToBlocks(vm, converted, code, null, { version });
+        expect(converter.errors).toEqual([]);
+        await converter.apply();
+        expect(toRuby(converted, version)).toBe(code);
+        expect(runList(converted)).toEqual(items);
     });
 });

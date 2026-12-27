@@ -162,5 +162,18 @@ describe('RubyGenerator/SmalrubyRuby', () => {
             const result = RubyGenerator.finishTargets(input, {});
             expect(result).toEqual('  say("Jimmy" * 5, 2)\n');
         });
+
+        test.each(['say("Jimmy (1)" * 5)', 'list("@a").push(("a" * 2).length * 5)', 'say("a * b")'])(
+            'should not inline a line whose * is in a call: %s',
+            (line) => {
+                const input = `  ${line}\n  say(_rv_)\n`;
+                expect(RubyGenerator.finishTargets(input, {})).toEqual(input);
+            },
+        );
+
+        test('should inline * after and before parentheses', () => {
+            const input = '  ("a" * 2) * (1 + 2)\n  say(_rv_)\n';
+            expect(RubyGenerator.finishTargets(input, {})).toEqual('  say(("a" * 2) * (1 + 2))\n');
+        });
     });
 });
