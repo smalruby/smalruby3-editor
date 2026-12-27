@@ -762,6 +762,8 @@ export default {
         '「{ SOURCE }」はハッシュのあたいにできません。\nハッシュのあたいにできるのは、かず・もじれつ・シンボル・しき（れい: @x や 1 + 2）です。\nハッシュ・はいれつ・nil はハッシュのなかにいれられません。',
     'gui.smalruby3.rubyToBlocksConverter.hashKeyNotSupported':
         '「{ SOURCE }」はハッシュのキーにできません。\nハッシュのキーは、シンボル（れい: :a）かもじれつ（れい: "a"）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodValueAsList':
+        '「{ SOURCE }」は、メソッドのあたいをリストかハッシュとしてつかっています。\nブロックでは、メソッドのあたいはかずかもじれつなので、リストやハッシュとしてはつかえません。\nリストやハッシュはへんすう（れい: @a）にいれて、そのへんすうをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock':
         'もじれつ（テキスト）の「{ METHOD }」はブロックにできません。\nリストにつかうか、ほかのブロックでかきかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':

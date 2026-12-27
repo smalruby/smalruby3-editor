@@ -1746,6 +1746,8 @@ export default {
         '「{ SOURCE }」はハッシュの値にできません。\nハッシュの値にできるのは、数・文字列・シンボル・式（例: @x や 1 + 2）です。\nハッシュ・配列・nil はハッシュの中に入れられません。',
     'gui.smalruby3.rubyToBlocksConverter.hashKeyNotSupported':
         '「{ SOURCE }」はハッシュのキーにできません。\nハッシュのキーは、シンボル（例: :a）か文字列（例: "a"）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodValueAsList':
+        '「{ SOURCE }」は、メソッドの値をリストかハッシュとして使っています。\nブロックでは、メソッドの値は数か文字列なので、リストやハッシュとしては使えません。\nリストやハッシュは変数（例: @a）に入れて、その変数を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock':
         '文字列（テキスト）の「{ METHOD }」はブロックにできません。\nリストに使うか、ほかのブロックで書きかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
