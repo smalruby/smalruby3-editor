@@ -114,6 +114,9 @@ echo "  stop:    curl -X POST -H \"X-Autopilot-Token: \$(cat /tmp/autopilot-http
 
 `<LOGIN>`（未指定なら `--assignee` ごと省略）/`<SEC>`/`<PORT>` はインタビュー結果で埋める。
 
+既に `tmp/autopilot_up.sh` があって作り直すときは、起動コマンドの頭の env（`AUTOPILOT_ARCHIVE_AFTER_DAYS=1` など）を写して残す
+（`docs/autopilot/README.md` の「tick が遅いとき」）。
+
 ### A-4. 起動（Claude が実行してよい）
 
 **Claude が自分で起動する。** `bash tmp/autopilot_up.sh` を実行し（`docker compose` 等で

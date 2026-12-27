@@ -1,4 +1,5 @@
 // Retake the「できた！」(completed toast) screenshots of docs/lessons at the lesson PC size (1300x600),
+// or at the `viewport` of the shot (phones),
 // and a few other lesson screens (the じゅんびチェック panel and its offer: 1107・1109, a course in the lesson table: 1110,
 // the hints and the stage of ことばを予想する AI をつくろう: 1101〜1106・1111, the places of the hints: 1112〜1115,
 // a hint whose diagram scrolls in its frame: 0410).
@@ -56,6 +57,13 @@ const SHOTS = [
         file: '0108-completed-toast-practice-board-1300x600.png',
         open: 'ctrl-l1-measure',
         extension: 'smalrubotS1',
+    },
+    // On a phone the toast stays right of the side rail (toast-placement.js).
+    {
+        id: '0109',
+        file: '0109-completed-toast-375x667.png',
+        open: 'blocks-l1-arrow-move',
+        viewport: { width: 375, height: 667 },
     },
     // 0-1「どこでしょう？」を 1 回もまちがえずに答えると、「できた！」に「レッスン 1 へ進む」が出る
     // (lessonSkipOffer). The toast comes from the goal, so the quiz is answered instead of markCompleted.
@@ -413,7 +421,7 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 let failed = 0;
 for (const shot of SHOTS) {
     if (ONLY && !ONLY.includes(shot.id)) continue;
-    const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
+    const ctx = await browser.newContext({ viewport: shot.viewport || VIEWPORT, locale: 'ja-JP' });
     const page = await ctx.newPage();
     try {
         if (shot.assignment) {
@@ -457,6 +465,9 @@ for (const shot of SHOTS) {
         } else {
             await page.waitForTimeout(1500);
         }
+        // A phone held upright asks to turn it sideways first: use it as it is.
+        const gate = page.locator('[data-testid="mobile-orientation-gate-dismiss"]');
+        if (await gate.count()) await gate.click();
         if (shot.offer || shot.readinessWrong !== undefined) {
             if (shot.offer) {
                 await page.locator('[data-testid="lesson-readiness-offer"]').waitFor({ timeout: 10000 });
@@ -535,7 +546,9 @@ for (const shot of SHOTS) {
             await page.waitForTimeout(400);
         }
         // Move the mouse away so no button shows its hover state.
-        await page.mouse.move(IDLE_MOUSE.x, IDLE_MOUSE.y);
+        // (IDLE_MOUSE is outside of a phone screen: use its bottom right corner.)
+        const idle = shot.viewport ? { x: shot.viewport.width - 10, y: shot.viewport.height - 10 } : IDLE_MOUSE;
+        await page.mouse.move(idle.x, idle.y);
         await page.waitForTimeout(300);
         const text = (await toast.innerText()).replace(/\s+/g, ' ');
         console.log(`${shot.id}: ${text}`);

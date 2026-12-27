@@ -358,6 +358,18 @@ test('the dev container image stops before the stage that copies repository file
     assert.doesNotMatch(base, /^(COPY|ADD) /m, 'the base stage must not read files from the build context');
 });
 
+test('the dev container image draws Japanese with a Japanese font', () => {
+    // Playwright の --with-deps は中国語の字形のフォント（WenQuanYi Zen Hei）を入れるので、
+    // 日本語のフォントを入れるだけでなく、Playwright の段のあとで中国語のフォントを使わせない設定が要る。
+    const dockerfile = read(path.join(ROOT, 'Dockerfile'));
+    const base = dockerfile.slice(0, dockerfile.indexOf('\nFROM base AS app'));
+    assert.match(base, /\bfonts-noto-cjk\b/);
+    const conf = base.indexOf('/etc/fonts/conf.d/52-smalruby-ja.conf');
+    assert.ok(conf > base.indexOf('playwright install chromium --with-deps'), 'the font settings come after Playwright');
+    assert.match(base, /<rejectfont><glob>\/usr\/share\/fonts\/truetype\/wqy\/\*<\/glob><\/rejectfont>/);
+    assert.match(base, /fc-match sans-serif \| grep -F 'Noto Sans CJK JP'/);
+});
+
 test('the shared named volumes stay external with their current names', () => {
     for (const [key, name] of [
         ['node_modules', 'smalruby3-editor_smalruby3-editor_node_modules'],

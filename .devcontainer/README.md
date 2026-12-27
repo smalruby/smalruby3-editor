@@ -682,6 +682,15 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 
 通常開発で `docker compose` を使い続けたい人は、本ディレクトリを無視して従来通り `docker compose run --rm app ...` 等を使えば良い。
 
+## 日本語のフォント
+
+headless のブラウザで撮る画面の日本語が中国語の字形にならないよう、`Dockerfile` で `fonts-noto-cjk` を入れ、
+`/etc/fonts/conf.d/52-smalruby-ja.conf` で Noto Sans CJK JP を既定にしている。
+
+- Playwright の `--with-deps` が中国語のフォント（WenQuanYi Zen Hei）も入れ、ブラウザはそちらを先に選ぶ。そのため、この設定で使わせない。
+- イメージを作るときに `fc-match` で確かめ、日本語のフォントが選ばれなければビルドが落ちる。
+- 動いているコンテナで確かめるとき: `fc-match sans-serif`（`"Noto Sans CJK JP"` と出ればよい）。
+
 ## AWS CDK deploy について
 
 **ホストの `~/.aws` は mount しません** (host secrets をコンテナに持ち込まない原則)。

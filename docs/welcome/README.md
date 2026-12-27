@@ -61,13 +61,22 @@ CTA:
 
 SP では `useIsNarrowScreen` で narrow 判定し、レイアウトを切り替え:
 
-- 3 カードを横スクロール（`scroll-snap-type: x mandatory`）にして縦領域を節約
+- 3 枚のカードは PC と同じく横に並べ、同じ幅で枠の中に収める（左右の余白も同じ。横スクロールはしない）。カードの余白・絵・文字を小さくし、短い文を使って縦領域を節約
 - Primary CTA は PC と同じ「レッスンを始める」（レッスン表は SP でも使える）。CTA は 1 行に並べる
 - コースの案内は出さない（縦が足りないため）
 - ダイアログを縦の flex にし、本文（`.dialog-body`）だけをスクロールさせ、CTA の段（`.buttons`）は `flex-shrink: 0` で縮めずに下に置くので、CTA はいつも画面内に見える。スマホ横はヘッダーを `$library-filter-bar-height`（2.5rem）に低くする
 - ダイアログは `document.body` の直下に出し（portal）、SP では幕の重なり順を共有のモーダルと同じく底上げする（`mobile-gui.css`。左のレールやお知らせの帯の下に隠れないため）
 
-縦持ちスマホでは `MobileOrientationGate` が優先するため、ウェルカムモーダルは描画されない（横向きに回転すると自動的に表示される）。
+### ウェルカムモーダル (SP 縦持ち)
+
+![ウェルカムモーダル SP 縦持ち](screenshots/0103-welcome-modal-sp-portrait-375x667.png)
+
+縦持ちスマホでは「横向きにしてください」の画面（`MobileOrientationGate`）が優先し、それが**出ているあいだだけ**ウェルカムモーダルを描画しない（下に隠れるため）。
+横向きに回転するか、「このまま使う」で閉じると、開いていたウェルカムモーダルが表示される。PC モードに固定しているときは、この画面が無いので縦持ちでもそのまま表示する。
+
+出ているかの判断は、画面そのものと同じ `useOrientationGate`（`src/lib/mobile-orientation-gate-state.js`）を使う。
+幅 500px 以下（縦持ちのスマホ）では、主ボタンの文字が折れないよう、CTA を縦に積む。ほかの形は SP 横持ちと同じで、3 枚のカードも幅 320px から枠の中に収まる。
+カードの収まりとボタンが画面に残ることは `test/integration/mobile-portrait.test.js` で確かめる（縦持ち・横持ちの画面と、日本語・ひらがな・英語）。
 
 ### About メニュー (PC)
 
@@ -112,6 +121,8 @@ SP ではメニューバーが表示されないため、`☰` から開く Mobi
   - `src/components/welcome-tooltip/welcome-tooltip.{jsx,css}` — About (`?`) ボタン左隣のウェルカムバルーン（5 日後に自動非表示）。見た目は共通の吹き出し `src/components/balloon/`（青の callout + 閉じるボタン）
   - `src/components/menu-bar/menu-bar.jsx` — `WelcomeTooltip` の配置と `openWelcomeModal` の dispatch（マーカー）
   - `src/containers/welcome-modal-hoc.jsx` — Redux 接続。`isOpen` を読み、CTA で dispatch。コースの案内に出すコース（`COURSES` の先頭と `courseSize`）を渡す
+  - `src/lib/mobile-orientation-gate-state.js` — 「横向きにしてください」の画面が出ているか（`useOrientationGate`）
+  - `src/lib/use-is-mobile-gui.js` — スマホ用の画面を使っているか（表示モードの設定を含む）
   - `src/lib/lessons/open-lessons-library.js` — `openLessonsLibraryToStart`（「レッスンを始める」でレッスン表を開く）
   - `src/lib/lessons/lesson-progress.js` — `startLessonsFocus`（どのチャレンジに「次はこれ！」を付けるか）
   - `src/reducers/lesson-mode.js` — `focusLessonsLibraryStart` / `libraryStartFocus`
@@ -150,7 +161,7 @@ SP ではメニューバーが表示されないため、`☰` から開く Mobi
 | ウェルカムモーダル → あとで見る | `dispatch(closeWelcomeModal())` |
 | MobileDrawer → ヘルプ → 同上 2 項目 | 同様 |
 | `?welcome=1` で起動 | マウント時に `dispatch(openWelcomeModal())` |
-| 縦持ち SP（narrow + portrait） | `MobileOrientationGate` 優先で render しない |
+| 縦持ち SP で「横向きにしてください」の画面が出ている | `MobileOrientationGate` 優先で render しない（「このまま使う」で閉じたあとは render する） |
 
 ## GA4 イベント
 
@@ -184,10 +195,11 @@ GTM・GA4 の設定は [`docs/analytics/README.md`](../analytics/README.md)。GA
 
 ## about.html の特徴
 
-- 1525 行の単一 HTML（フォント・CSS インライン、Font Awesome を CDN 経由で読み込む）
+- 単一の HTML（フォント・CSS インライン、Font Awesome を CDN 経由で読み込む）
 - SEO メタ + Open Graph + Twitter Card 設定済み
 - セクション構成: Hero → 機能紹介 → 統計 → CTA → **共有** → Footer
 - 共有セクション: QR コード（PC: 左、SP: 上）と X / LINE / Facebook / メールの共有ボタン
+- 幅 320px の画面まで横にはみ出さない。360px より狭い画面では、ブロックと Ruby の見本の余白と文字を少し詰め、いちばん長いコードの行も欠けないようにする。カードの絵は高さを絵の縦横の比に合わせ、左右が切れないようにする（`test/integration/about-page-narrow-width.test.js` で確かめる）
 
 ## 関連ドキュメント
 
