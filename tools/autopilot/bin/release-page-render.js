@@ -5,13 +5,15 @@
  * リリース確認の確認ページ（#2474）のデータの下書きと HTML を作る。release-check の worker が使う。
  *
  *   release-page-render.js --comments comments.json --epic N [--title T] [--repo o/r] [--pr N] [--pr-url U] [--monitor-url U] --draft data.json
- *       トラッカーの会話コメント（REST の JSON 配列）から、テンプレートのデータの下書きを書く
+ *       トラッカーの会話コメント（REST の JSON 配列）から、テンプレートのデータの下書きを書く。
+ *       観点の相談に AI の評価が無ければ、理由を出して終了コード 1 で止まる（#5319）
  *   release-page-render.js --data data.json --out page.html [--template template.html]
  *       データをテンプレートに埋め込んで HTML を書く
  */
 const fs = require('fs');
 const path = require('path');
 const { draftReleasePageData, renderReleasePageHtml } = require('../src/release-page');
+const { consultationProblems, releaseCheckView } = require('../src/release-check');
 
 function arg(name) {
     const i = process.argv.indexOf(`--${name}`);
@@ -31,10 +33,18 @@ if (comments && draft) {
         process.stderr.write('--epic (positive integer) required\n');
         process.exit(2);
     }
+    const commentList = JSON.parse(fs.readFileSync(comments, 'utf8'));
+    // 評価の無い相談を人間に出さない（#5319）。観点のコメントを直してから、下書きを作り直す
+    const { check } = releaseCheckView(commentList);
+    const problems = check ? consultationProblems(check.points) : [];
+    if (problems.length) {
+        process.stderr.write(`評価の無い相談があるので、確認ページを作らない。観点のコメントを直してから流し直す:\n${problems.join('\n')}\n`);
+        process.exit(1);
+    }
     const pr = arg('pr');
     const d = draftReleasePageData({
         epic, title: arg('title') || '', repo: arg('repo') || process.env.AUTOPILOT_REPO || '',
-        comments: JSON.parse(fs.readFileSync(comments, 'utf8')),
+        comments: commentList,
         prNumber: pr && /^\d+$/.test(pr) ? Number(pr) : null, prUrl: arg('pr-url'), generatedAt: new Date().toISOString(),
         // 送ったあとの「モニターで開く」（#2687）。daemon が AUTOPILOT_MONITOR_URL で渡す
         monitorUrl: arg('monitor-url') || process.env.AUTOPILOT_MONITOR_URL || null,

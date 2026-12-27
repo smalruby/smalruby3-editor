@@ -7,6 +7,7 @@
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
 const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
+const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -5150,6 +5151,9 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
             const recheck = o.recheck && o.recheck.days ? `（🔁 選ぶと Icebox に置き、${Number(o.recheck.days)} 日後に AI が確かめ直す）` : '';
             lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${recheck}${rec}`);
         }
+        // AI の評価（#5319）。人間が根拠を見て決められるように、選択肢のすぐ下に出す
+        const evaluation = evaluationLines(q);
+        if (evaluation.length) lines.push('', '**AI の評価**', '', ...evaluation.map((l) => sanitizeForSurface(l, MAX_EVALUATION_LINE)));
     }
     return lines.join('\n');
 }
@@ -5364,6 +5368,7 @@ const MAX_ASK_REASON = 2000;
  * `bin/autopilot-ask` の入力（JSON ファイルの中身）を検証して形をそろえる（純粋関数・#2565）。
  * 形は worker の結果と同じ: `{questions:[{id, text, options:[{key, label, desc?}], recommended?}], reason?, phase?}`
  * （配列だけを渡したら questions とみなす）。質問の形の検証は contract.js の questionListErrors（worker と同じ 1 か所）。
+ * 質問ごとに相談の評価 `evaluation`（作業の頼みなら `request`）も要る（consultation.js・#5319）。
  * phase は質問のまとめコメントの見出しに出る名前（既定 `session` = セッションの AI か人間が書いた質問）。
  * @param {*} input
  * @returns {{ok:boolean, errors:string[], questions?:object[], reason?:string|null, phase?:string}}
@@ -5372,6 +5377,8 @@ function normalizeAskInput(input) {
     const obj = Array.isArray(input) ? { questions: input } : input;
     if (!obj || typeof obj !== 'object') return { ok: false, errors: ['input must be an object with questions'] };
     const errors = questionListErrors(obj.questions);
+    // 形が正しければ、相談の評価がそろっているかも見る（評価の無い相談を人間に出さない・#5319）
+    if (!errors.length) errors.push(...questionEvaluationErrors(obj.questions));
     if (obj.reason != null && (typeof obj.reason !== 'string' || obj.reason.length > MAX_ASK_REASON)) {
         errors.push(`reason must be a string (max ${MAX_ASK_REASON})`);
     }

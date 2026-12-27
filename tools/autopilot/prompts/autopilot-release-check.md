@@ -31,6 +31,9 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
   （入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手される・#4410）。`bin/autopilot-ask` は使わない（daemon が `followUps` の
   質問を Issue とモニターに出す。両方で出すと同じ質問が 2 つの round になる）。質問の形は `docs/autopilot/README.md` の「モニターで答える」。
   答えを待つあいだも、ほかの直しは止めずに進める。
+- **評価の無い相談を出さない**（#5319）: 相談の質問には、1 つごとに `evaluation`（先生と生徒への影響・案ごとの評価・おすすめの根拠・
+  当たる学びと決まり・人間にしか決められない理由）を書く。欄と決まりの正は `docs/autopilot/README.md` の「相談の評価」。無いと結果が不正になる。
+  結果のファイルを書いたら、終わる前に `tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE"` で確かめ、理由が出たら直す。
 - **AI が直したものは仕様として扱う。** 次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にする。
   人間の回の観点には残さない。
 - 人間の回に載せるのは、**相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけにする。
@@ -352,6 +355,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
    - `recurring` があれば、鍵ごとに「やること」として観点にする（**相談するもの**として人間の回に載せる。AI の回なら、直して
      よいものは直しの sub-issue にし、相談するものは結果の `followUps` の `mode:"ask"` で聞く）。`- 出どころ:` に見送った PR と指摘（`ref`）を書く。
+   - **見送りをそのまま「おすすめ: このまま」にしない。** 見送りの理由が作る側の都合（ぶつかりが増える・まれ・範囲の外）だけなら、
+     先生と生徒への影響から評価し直す。先生と生徒の画面の食い違いなど、線引きで AI が決めてよいものは、相談にせず直す。
    - くり返していない見送りは、確認ページの「おまかせでよい」の群に記録として残るだけで、人間に確かめてもらわない。
 4. **観点のコメント**をトラッカーに書く。形（`release-check.js` の `parseReleaseCheckPoints` / `releasePreviewUrl` が読む）:
 
@@ -401,7 +406,25 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （問いは `learn-teacher` を選ぶ）。本番の版と並べて比べ、人間が認めた変更のほかに変わっていれば NG。先生だけの画面の変更は、
      いまある課題・評価・設定がそのまま使えれば OK（決まりは `.claude/rules/scratch-gui/stable-ui.md`）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
-     （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
+     （同じ画面の確認は 1 つに）。人間の判断が要るものは、下の「相談の書き方」で書く。
+   - **相談の書き方**（#5319）: 1 つの観点に相談は 1 つだけ。3 つ聞きたいなら観点を 3 つに分け、1 つずつ評価する。
+     `docs/personas/README.md`・`docs/autopilot/learned/`・関係する `.claude/rules/` を読み、前の round やレビューのおすすめを写さずに評価し直す。
+     `- 出どころ:` の下に、次の行を全部書く（行の頭の名前は変えない。案は `(a)` の形で、おすすめの案の頭に `（おすすめ）`）:
+
+     ```markdown
+     - 選んでほしいこと: (a)（おすすめ）<案>。(b) <案>
+     - 先生への影響: <どのストーリーの、どの場面で、何が起きるか>
+     - 生徒への影響: <同じ。影響が無いなら、無いと言える理由>
+     - 案の評価: (a) <先生と生徒に何が起きるか> (b) <…>
+     - おすすめの根拠: <先生と生徒への影響から。作る側の都合だけでは通らない>
+     - 当たる学びと決まり: <文書と項目。無ければ「無い」>
+     - 人間にしか決められない理由: <線引きのどれに当たるか>
+     ```
+
+     おすすめが全部「このまま」になったら、先生と生徒の場面から **1 度だけ**評価を見直す。それでも変わらなければ、
+     どれか 1 つの相談に `- おすすめの見直し: <見直して分かったこと>` を足す。
+     **コメントを書く前に** `tools/autopilot/bin/consult-check --points <本文のファイル>` を流し、理由が出たら直してから書く
+     （残っていると、5. の `--draft` も止まり、確認ページを作れない）。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
      （`bin/bot-gh api -X PATCH repos/$REPO/issues/comments/<id> -F body=@<file>`）。
    - トークンの値を書かない（ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>` とキー名で書く）。
@@ -631,7 +654,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 仕様の選択が要るもの（どう直すか決まらない）は、sub-issue の本文に選択肢と AI のおすすめを書いて作る。
    - **後回しにしない**（#3911 の P1）: 直しはどれも同じ EPIC の sub-issue にする。「相談するもの」（冒頭の線引き）は、作った sub-issue を
      結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` で入れ、`createdSubIssues` には入れない
-     （選択肢と AI のおすすめを必ず入れる。`bin/autopilot-ask` は使わない・#4410）。フォローアップの EPIC に回すのは、
+     （選択肢と AI のおすすめと評価 `evaluation` を必ず入れる。`bin/autopilot-ask` は使わない・#4410）。フォローアップの EPIC に回すのは、
      EPIC の目的の外に広がるものだけ。
 4.5 **人間の判断を下書きの学びにする**（#3911 の Q6・#4512・人間の結果のときだけ）: 確認ページの答え（`bin/release-page-answer.js`）と
    モニターの「確認の結果を書く」は、**人間の回の NG**（AI の回を通った観点を人間が NG にしたもの）と、**決定待ちでおすすめと違う答え**
@@ -696,7 +719,7 @@ EOF
 echo AUTOPILOT_DONE
 ```
 
-- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子、相談の子（`mode:"ask"`・`questions` と `reason` が必須）を
+- `followUps` には、3.5 で入れたフォローアップの EPIC（`mode:"epic"`）と後回しの子、相談の子（`mode:"ask"`・`questions`（評価 `evaluation` つき）と `reason` が必須）を
   入れる（無ければ空の配列）。daemon が Project #4 に入れ、`ask` は 🙋 を付けて質問を Issue とモニターに出す。
 
 - `nextStatus` は付けない（Status は In Progress のまま）。`signal=hitl` の `nextStatus` に Icebox / Close / Done を提案しない（I4）。
