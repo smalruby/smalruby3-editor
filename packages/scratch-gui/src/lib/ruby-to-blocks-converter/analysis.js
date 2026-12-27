@@ -33,6 +33,10 @@ const INSTANCE_OR_GLOBAL_NODE_TYPES = new Set(
         ),
     ),
 );
+// An instance or a global variable that has the name of a local in the blocks (`@_t_1_`) or of a list of a local
+// hash (`@__hash_h_keys__1_`)
+const NAME_OF_LOCAL_PATTERN = /^[@$]_(.+)_(\d+)_$/;
+const HASH_LIST_OF_LOCAL_PATTERN = /^[@$]__hash_(.+)_(?:keys|values)__(\d+)_$/;
 // Nodes that name a local (or a parameter): converting one makes or finds the local of that name
 // (`_lookupOrCreateVariableOrList`), which is where a local of a block gets its scope index.
 const LOCAL_NAME_NODE_TYPES = new Set([
@@ -749,6 +753,10 @@ const variableCollector = (lineOf, isProjectList) => {
  * The conversion goes through the code in its order, except for a module: its methods are made
  * where a class includes it (before the body of the class), not where it is written. A method
  * with a receiver other than `self` and `def initialize` of a class are not made into definitions.
+ *
+ * A number of an instance or a global variable that has the name of a local of this code (`@_t_1_` and
+ * `t`: the generator writes a local that is not one in Ruby any more so) is not used, or the two would
+ * be one variable (issue #5338). The script gets the next number then too (`scopeIndexOfScript`).
  * @returns {object} `{enter, leave, finish}`.
  */
 const scopeIndexCollector = () => {
@@ -787,12 +795,25 @@ const scopeIndexCollector = () => {
         }
     };
 
-    const finish = ({ groups, splitNames }, namesOfUnit) => {
+    const finish = ({ groups, splitNames }, namesOfUnit, rubyNames) => {
         const scopeIndexOfDef = new Map();
         const scopeIndexOfUnit = Object.create(null);
-        let last = 1;
+        const localNames = new Set(Object.values(namesOfUnit).flatMap((names) => [...names]));
+        const usedIndexes = new Set(
+            rubyNames
+                .map((name) => name.match(HASH_LIST_OF_LOCAL_PATTERN) || name.match(NAME_OF_LOCAL_PATTERN))
+                .filter((match) => match && localNames.has(match[1]))
+                .map((match) => Number(match[2])),
+        );
+        let last = 0;
+        const nextIndex = () => {
+            do last++;
+            while (usedIndexes.has(last));
+            return last;
+        };
+        const scopeIndexOfScript = nextIndex();
         const numberDef = (def) => {
-            if (!scopeIndexOfDef.has(def)) scopeIndexOfDef.set(def, ++last);
+            if (!scopeIndexOfDef.has(def)) scopeIndexOfDef.set(def, nextIndex());
         };
         sequence.forEach((entry) => {
             if (entry.def) {
@@ -802,10 +823,15 @@ const scopeIndexCollector = () => {
                 // after the last index of this code (`_scopeIndexOfDef`).
                 (moduleDefs[entry.include] || []).filter(isMadeIntoDefinition).forEach(numberDef);
             } else if (groups[entry.unit] === 0 && splitNames.some((name) => namesOfUnit[entry.unit].has(name))) {
-                scopeIndexOfUnit[entry.unit] = ++last;
+                scopeIndexOfUnit[entry.unit] = nextIndex();
             }
         });
-        return { scopeIndexOfDef: readOnlyMap(scopeIndexOfDef), scopeIndexOfUnit, lastScopeIndex: last };
+        return {
+            scopeIndexOfDef: readOnlyMap(scopeIndexOfDef),
+            scopeIndexOfUnit,
+            scopeIndexOfScript,
+            lastScopeIndex: last,
+        };
     };
 
     return { enter, finish };
@@ -1132,7 +1158,7 @@ const analyze = (root, { source, isProjectList = null }) => {
     const { variables: variableTable, locals, errors, namesOfUnit } = variables.finish();
     return deepFreeze({
         variables: variableTable,
-        locals: { ...locals, ...scopeIndexes.finish(locals, namesOfUnit) },
+        locals: { ...locals, ...scopeIndexes.finish(locals, namesOfUnit, variableTable.rubyNames) },
         procedures: { valueCallCounts: calls.finish(), ...definitions.finish() },
         classes: classes.finish(),
         symbols: [...symbols].sort(),

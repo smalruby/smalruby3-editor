@@ -187,6 +187,8 @@ RubyGenerator.init = function (options) {
         }
     }
     // === Smalruby: End of attr_accessor early detection ===
+
+    this.findUnsetLocals();
 };
 
 RubyGenerator.spriteName = function () {
