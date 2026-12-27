@@ -274,6 +274,8 @@ const extractKickReason = (err) => {
         joinCode: body.joinCode || '',
         className: body.className || '',
         seatNumber: body.seatNumber || 0,
+        // The teacher freed the seat for the student waiting on another device (#5374).
+        seatRequest: body.cause === 'seat-request',
     };
 };
 

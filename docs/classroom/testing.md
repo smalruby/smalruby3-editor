@@ -4,7 +4,7 @@
 
 Playwright MCP および Selenium integration tests で使用する `data-testid` 属性の完全な一覧です。
 
-> **クラス管理の data-testid はこの一覧だけに書く。** 画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない（`.claude/rules/scratch-gui/e2e-test.md` もここを参照する）。testid を追加・変更したら、この一覧だけを更新する。
+> **[画面カタログ](screens/README.md)に移した画面の data-testid は、その画面のファイルにある。** それ以外は、この一覧だけに書く。画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない。testid を追加・変更したら、どちらか 1 か所だけを更新する。
 
 > **はじめて開いた端末には、メニューバーの「クラス」が無い。** 生徒は `?classcode=` か参加の記録（`smalruby:classroom`）を入れて開き、先生は設定の「クラス管理...」から入る。
 > 入り方の正は [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」。
@@ -38,20 +38,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `settings-classroom-management` | MenuItem | 設定 → クラス管理 |
 | `classroom-menu-button` | div | メニューバーのクラスボタン（その端末がクラスを一度使ってから出る。はじめての端末での入り方は下の注） |
 | `settings-join-classroom` | MenuItem | 設定 → クラスに参加...（クラスを使ったことが無い端末だけ） |
-| `classroom-google-login` | button | Google ログイン（Google のボタンが出るまでの代わり。出たあとは消える） |
-| `google-signin-slot` | div | GIS が描画するサインインボタンのホスト（不具合報告モーダルにも同 testid で存在） |
-| `google-signin-button` | div | 上記スロット内に GIS 用に生成されるノード |
-| `classroom-microsoft-login` | button | Microsoft ログイン |
-| `classroom-login-carousel` | section | ログインの画面の右のカルーセル（クラス管理でできることの紹介。← → で送る） |
-| `classroom-login-carousel-prev` | button | カルーセルの前へ（最初のスライドでは `aria-disabled="true"`） |
-| `classroom-login-carousel-next` | button | カルーセルの次へ（最後のスライドでは `aria-disabled="true"`） |
-| `classroom-login-carousel-pause` | button | カルーセルの［一時停止］／［再生］（動きを減らす設定のときは出ない） |
-| `classroom-login-carousel-slide` | div | いま見えているスライド（見出しは中の `h3`） |
-| `classroom-login-carousel-dots` | div | いまどこかを示す点（押せない） |
 | `classroom-back` | button | 戻る |
 | `classroom-refresh` | button | 更新 (↻)。`aria-label` / `title` は「読み込み直す」 |
 | `classroom-google-import` | button | Google Classroom からインポート |
-| `classroom-google-import-confirm` | button | GC コース一覧の「インポート」（未選択時は disabled） |
 | `classroom-avatar-button` | button | アカウントメニュー（ヘッダー右端・メール頭文字 + ▼） |
 | `classroom-teacher-logout` | button | ログアウト（アカウントメニュー内） |
 
@@ -191,9 +180,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` | div / button / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」 |
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
 | `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
+| `class-assignments-past-toggle` / `class-assignments-past` | button / div | 今日の課題の帯の下の「これまでの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
 | `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned`（ふりかえりの見出しだけ `notSubmitted` も・#4270） |
-| `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
+| `class-assignments-legend` / `class-assignments-back` | div / button | 凡例（これまで・これからのどちらかを開いているときだけ）・［もどる］ |
 | `class-assignments-reflection` | button | 課題の一覧の右上の「▶ ふりかえり」（#3816） |
 | `student-reflection` | div | ふりかえり（#3816）。課題の一覧の代わりに出す |
 | `reflection-back` / `reflection-counter` | button / span | 「◀ 課題の一覧」・「1 / 5」 |
@@ -212,7 +202,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `reflection-prev` / `reflection-next` | button | 「◀ 前へ」・［次へ ▶］ |
 | `reflection-strip` / `reflection-thumb-{i}` | ol / button | 下の全部の時間の小さな画像の列・1 つ（押すとそこへ飛ぶ。いまの 1 枚は `aria-current="true"`） |
 | `reflection-thumb-label-{i}` | span | 小さな画像の札（「第1時」・授業日「12/8」・「未定」） |
-| `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
+| `class-assignments-notice` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・先生が席を用意しなかった）・エラー |
+| `class-assignments-kick-pending` | div | 移る先の席を待っている 1 行の案内。1 分たつと「手をあげて、先生を呼んでください。…」に変わる |
+| `class-assignments-kick-stop` | button | 「待つのをやめる」（依頼を取り消し、いまの課題に残る） |
 | `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
 | `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」 |
@@ -239,37 +231,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-join-hint` | div | ヒント（参加コードは先生が黒板や画面に出している） |
 | `classroom-join-teacher-hint` | div | ヒントの下の先生向けの小さな案内「あなたは先生ですか？…」 |
 | `classroom-teacher-link` | button | 先生向けの「クラス管理を開く」。生徒の「クラス」を閉じて先生のクラス管理を開く |
-
-### 生徒: 席番号選択
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-seat-grid` | div | 席番号グリッド |
-| `classroom-seat-heading` | div | 見出しの行（「出席番号を選んでください」と、あれば `classroom-seat-previous`） |
-| `classroom-seat-previous` | div | 見出しと同じ行の「前回は NN 番でした」（この PC で同じクラスに前に入った番号があるときだけ。localStorage `smalruby:classroom:lastSeats`） |
-| `classroom-seat-{n}` | button | 席番号 n のボタン。使用中は `classroom-status-icon-occupied` と「使用中」の字を含み、`data-occupied="1"`（押せる。押すと退室依頼ダイアログ）。前回の番号は `data-previous="1"`（光る枠だけで、選ばれない。`aria-describedby` で `classroom-seat-previous` を指す）。30 秒たったときに 1 回光る使用中の席は `data-flash="1"` |
-| `classroom-selected-seat` | div (hidden) | 選択中の席番号 |
-| `classroom-seat-number-toggle` | button | 「番号が見つからないとき」（グリッドの下）。押すと番号入力フォームが開く（開いたあとは消える） |
-| `classroom-seat-number-form` | form | 出席番号の数値入力フォーム（`classroom-seat-number-toggle` を押したときだけ、グリッドの下） |
-| `classroom-seat-number-input` | input | 出席番号の入力欄（1〜定員。全角数字も可）。入力した番号のセルは `data-typed` で強調 |
-| `classroom-seat-number-submit` | button | 「この番号にする」。空席なら選択→確認、使用中なら退室依頼ダイアログ |
-| `classroom-seat-number-error` | div | 範囲外・数字以外の入力エラー |
-| `classroom-seat-idle-guide` | div | 右の列の案内の枠（使用中ボタンの小さな絵つき）。`data-variant="idle"` = グリッドが出てから 30 秒選ばれないとき（使用中の席があるときだけ）、`data-variant="previousTaken"` = 前回の番号が使用中のとき（すぐ出る）。確認・退室依頼ダイアログ・依頼の承認待ちの間は出ない |
-| `classroom-seat-confirm` | div | 席を選んだあとの確認ステップ（座席グリッドの代わりに表示。確認文・［選び直す］・［参加する］を含む） |
-| `classroom-seat-confirm-message` | div | 参加確定前の大きな確認「出席番号 NN で参加します」 |
-| `classroom-seat-reselect` | button | 「選び直す」（小さなリンク）。座席グリッドに戻る |
-| `classroom-confirm-seat` | button | 席番号確定・参加（席を選んだあとの確認ステップにだけ表示） |
-
-### 生徒: 参加完了
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-joined-details` | div | 参加詳細（クラス（学級）名 + 出席番号） |
-| `classroom-joined-class-name` | span | クラス（学級）名 |
-| `classroom-joined-seat-number` | span | 出席番号（0埋め2桁） |
-| `classroom-joined-assignment` | div | 課題名（課題名がある場合のみ） |
-| `classroom-joined-lesson-notice` | div | レッスンの課題のゴールのカードの入れ物（レッスンの課題のときだけ） |
-| `classroom-joined-goal` | section | ゴールのカード（「チャレンジを N こクリア（★ M こはかならず）」・レッスン・提出）。中の `classroom-joined-goal-count` / `-lessons` / `-next` は課題パネルの `classroom-assignment-goal-*` と同じ |
 
 ### 生徒: ステータス（おかえりなさい）
 
@@ -314,38 +275,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-error-action` | button | セッション切れ時のアクションリンク |
 
 1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
-
-### 生徒: 提出確認
-
-メニューバーの「提出する」/「提出済み ✓」/「返却済み ✓」（`classroom-menu-submit`）から開く。提出済み・返却済みからは再提出の文言になる。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-submit-checking` | div | 「提出の状態を確かめています...」（開いた直後に verify-session を待つ間だけ。このあいだ見出し・サムネイル・主ボタンは出さず、「やめる」だけ押せる） |
-| `classroom-submit-preview` | img | サムネイルプレビュー |
-| `classroom-submit-teacher-comment` | div | 先生からのコメントの吹き出し（返却済みからの再提出のときだけ） |
-| `classroom-submit-cancel` | button | 「やめる」（小さなリンク。モーダルを閉じる。［提出してから移る］・ストリームの「前回の作品を出す」「この作品を出す」から開いたときは、元の画面へ戻る） |
-| `classroom-submit-confirm` | button | 主ボタン「提出する」（再提出では「もう一度提出する」。送信中だけ「提出中...」で押せない。送信中はクラスの画面も閉じられない） |
-
-### 生徒: 提出できました
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-submit-done-title` | div | 大きな「提出できました ✓」 |
-| `classroom-submit-done-continue` | button | 主ボタン「つづける」（モーダルを閉じる） |
-| `classroom-submit-done-back-to-today` / `classroom-submit-done-back-to-today-note` | button / small | ストリームの「前回の作品を出す」「この作品を出す」から出したときの主ボタン「今日の課題にもどる」と、今日の課題名（今日の課題へ移る） |
-
-### 課題配信
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-post-assignment` | button | 課題配信ボタン (詳細画面) |
-| `classroom-post-assignment-blocked` | div | 共有できない理由 (連携した先生以外) |
-| `classroom-post-assignment-verify` | button | 「自分もこの Google Classroom のクラスの先生です（確認する）」 |
-| `classroom-post-assignment-title` | input | タイトル |
-| `classroom-post-assignment-description` | textarea | 説明 |
-| `classroom-post-assignment-submit` | button | 配信実行 |
-| `classroom-post-assignment-success` | div | 配信成功メッセージ |
 
 ### 課題エディタ（課題コンテンツ）
 
@@ -415,23 +344,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-submit-no` / `-yes` | input (radio) | 「提出しない（レッスンだけ）」（既定）/「最後に作品も提出する」 |
 | `classroom-lesson-dropped-notice` | p | 保存したチャレンジを外したときの注意（送られた進み具合は残るが数えない） |
 | `classroom-assignment-save` | button | 課題を保存（「説明」タブのときだけ、課題詳細の「✕ ＋ 課題名」の行の右端） |
-
-### 生徒: 始め方（主ボタン・ほかの始め方）
-
-参加完了（`student-joined`）と、参加した直後の課題パネルの最後のページに出す（[ui-ux.md の「始め方を決める順番」](ui-ux.md#始め方を決める順番)）。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-start-method` | div | 始め方のまとまり。`data-main` = 決めた始め方（`current` この課題で出した作品 / `previous` 前回の作品 / `starter` スターター / `keep` いまの作品のまま / `lesson` レッスン表を開く） |
-| `classroom-start-main` | button | 主ボタン（決めた始め方 1 つ）。押すとその作品で始める（読み込んでモーダルを閉じる。`keep` は何も読み込まずに閉じる・`lesson` はレッスン表を開く） |
-| `classroom-start-main-note` | small | 主ボタンの 2 行目（何を開くか。提出日時・前回の課題名など） |
-| `classroom-start-wait` | span | 参加した直後の課題パネルで、読むのを待つ間の主ボタンの文字「よく読もう… 3」（待つ間は主ボタンと「ほかの始め方」を押せない。待ち終わると消える） |
-| `classroom-start-others-toggle` | button | 小さなリンク「ほかの始め方」（`aria-expanded`）。ほかに始め方が無いときは描画しない |
-| `classroom-start-others` | div | 開いたときに同じ行に並ぶ残りの始め方 |
-| `classroom-start-other-{kind}` | button | 残りの始め方の小さなリンク（`kind` = `current` / `previous` / `starter` / `keep`） |
-| `classroom-replace-confirm` | div (`role="alertdialog"`) | 保存していない作品を置きかえる前の確認。始め方（参加完了・課題パネル）と「おかえりなさい」のボタンの並びの代わりに出る |
-| `classroom-replace-confirm-confirm` | button | 確認の［置きかえて開く］ |
-| `classroom-replace-confirm-cancel` | button | 確認の［やめる］（Esc も同じ。元の並びに戻る） |
 
 ### 課題パネル（生徒）
 
@@ -753,165 +665,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-description-preview-goal` | section | 生徒に出るのと同じゴールのカード（中は `-count` / `-lessons` / `-next`。保存前の設定で出す） |
 | `classroom-avatar-email` | span | アカウントメニュー内のユーザーメール（OIDC トークンに email がある場合のみ。旧 `classroom-teacher-email` は廃止） |
 | `classroom-board-create-cancel` / `classroom-board-reuse-cancel` | button | インラインフォームのキャンセル |
-| `classroom-google-course-imported-{courseId}` | span | GC コースの「インポート済み」バッジ |
 | `classroom-breadcrumb-assignments` | button | いまいる所のクラス名リンク（クラスの画面へ戻る。testid は「課題一覧」だった頃の名前のまま。クラスに属さない古い課題では「課題一覧」） |
 | `classroom-ungrouped-list` | div | クラス未所属の課題のフォールバック一覧（develop 互換） |
 | `classroom-ungrouped-open-{classroomId}` | button | 未所属課題をひらく |
 | `classroom-phase-teacher-group-manage` | div | 組管理フェーズのルート |
-
-### 採点（採点簿・課題ごとの採点・AI 採点支援）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-gradebook-switch-book` / `classroom-gradebook-switch-overall` | button | 採点簿の上の［採点簿］［総合評価］（`aria-pressed`） |
-| `classroom-gradebook` | table | 採点簿（列 = 課題・新しい課題が左、行 = 出席番号。表の枠の中だけ縦にも横にもスクロール） |
-| `classroom-gradebook-col-{classroomId}` | th | 列の見出し（状態「未採点」「AI の案 N 件・未確定」「確定 N 件」、基準があれば「基準あり・」が前に付く） |
-| `classroom-gradebook-open-{classroomId}` | button | 列の見出しの課題名。押すとその課題の採点を開く |
-| `classroom-gradebook-counts-{classroomId}` | td | いちばん上の行の S/A/B/C の人数（「S3 A28 B5 C0」。評価が無ければ「—」） |
-| `classroom-gradebook-cell-{seat}-{classroomId}` | td | セル（中のボタンを押すと、その席を選んで課題の採点を開く。確定していない AI の案はボタンが `data-draft="true"` で点線・薄く。`aria-label` は「出席番号 N・{課題名}: {点}」・AI の案は「（AI の案）」を足す） |
-| `classroom-gradebook-empty` | p | まだ採点した課題が無いときの案内 |
-| `classroom-gradebook-no-assignments` | p | クラスに課題が無いとき |
-| `classroom-legacy-import-open` | button | 採点簿の「以前の採点結果 CSV を読み込む」 |
-| `classroom-legacy-import-file` | input[type=file] | 取り込む CSV を選ぶ（隠し） |
-| `classroom-legacy-import-preview` | div | 取り込みのプレビュー |
-| `classroom-legacy-import-run` | button | ［取り込む］ |
-| `classroom-legacy-import-cancel` | button | ［やめる］ |
-| `classroom-legacy-import-result` | p | 取り込みの結果 |
-| `classroom-gradebook-overall` | p | 総合評価（準備中の置き場） |
-| `classroom-evaluation-cancel` | button | 採点簿のキャンセル（クラス一覧へ戻る。返却していないコメント・保存できなかった採点があるとき・処理の途中は先に確認を出す） |
-| `classroom-eval-back-to-book` | button | 課題の採点の［‹ 採点簿］（何も消えないので確かめない） |
-| `classroom-breadcrumb-gradebook` | button | 課題の採点のヘッダーのクラス名（採点簿へ戻る） |
-| `classroom-eval-assignment-title` | h3 | 課題の採点の課題名 |
-| `classroom-eval-confirmed` | span | 「確定」（確定した課題） |
-| `classroom-eval-save-state` | span | 採点の保存の状態（`data-state` は `pending`「保存しています…」/ `failed`「保存できていません」） |
-| `classroom-eval-unconfirmed` | span | 確定のあとに評価を変えたので確定を取り消したことの知らせ |
-| `classroom-eval-ai-quota` | span | 課題の採点の上の行の右の「今日の AI の残り: {残り} / {上限} 回」。課題を開いたときに `GET /teacher/evaluation-quota` を 1 回読み、AI を使うたびに答えの `quota` で更新する。20 回以下は `data-low="true"`（確認の色）、0 回は「日付が変わると（0 時）また使えます。」を添える。読めないとき（404・通信の失敗）は出さない |
-| `classroom-eval-seat-list` | ul | 左の席の一覧（メンバー全員。枠の中だけスクロール） |
-| `classroom-eval-cell-button-{seat}-{classroomId}` | button | 席の一覧の 1 行（出席番号と評価。未提出は「未提出」、評価が無ければ —、確定していない AI の案は `data-draft="true"` で点線。要確認は「!」、返却済みは「↩」、コメントがあれば「💬」。レッスンの課題はレッスンの点も出す。押すと［生徒］に出す・`aria-pressed`）。`aria-label` は「出席番号 N・{課題名}: {点}」で、点が無いときは「未採点」、未提出は「未提出」、印があれば「（要確認・返却済み・コメントあり・AI の下書き）」を足す（要確認は理由つき: 「要確認: AI が迷った」など） |
-| `classroom-eval-counts` | div | 右の上の人数 |
-| `classroom-eval-count-notSubmitted` / `-drafts` / `-confirmed` / `-returned` | div | 未提出・AI の案・確定・返却済みの数（読み込む前の未提出は「—」） |
-| `classroom-eval-distribution` | div | 人数の下の評価の分布（#2457。左に横棒のグラフ、右に S+A・S の %） |
-| `classroom-eval-dist-grade-S` / `-A` / `-B` / `-C` | span | S/A/B/C の人数（数は中の `b`） |
-| `classroom-eval-dist-bars` | div | S/A/B/C の横棒のグラフ（#2523） |
-| `classroom-eval-dist-bar-S` / `-A` / `-B` / `-C` | span | 評価ごとの棒。`style.width` が評価のついた人のうちの割合、`data-count` が人数 |
-| `classroom-eval-dist-sa` / `classroom-eval-dist-s` | span | S+A・S の人数と %、目標・目安。`data-ok="false"` で目安から外れている（注意の色と「!」） |
-| `classroom-eval-dist-base` | span | % の分母（評価のついた人数）と、数えない未提出の人数 |
-| `classroom-eval-tab-rubric` / `classroom-eval-tab-student` | button (tab) | 右の［基準］［生徒］（`aria-selected`。作品を出さないレッスンの課題では出さない） |
-| `classroom-eval-tab-shape` | button (tab) | 右の［形］（形の札でまとめて採点。`aria-selected`） |
-| `classroom-eval-shapes` | div | ［形］の一覧 |
-| `classroom-eval-shapes-lead` | p | ［形］の冒頭の説明（このタブでできること） |
-| `classroom-eval-shapes-todo` | p | ［形］の冒頭の説明（先生がここでやるとよいこと） |
-| `classroom-eval-shapes-arrived` | p (status) | 基準（2-4）を保存して［形］へ移ったときだけ出る、移った理由の一言。タブを選び直すか、ほかの課題へ移ると消える |
-| `classroom-eval-shape-<i>` | li | 形（人数の多い順に 0 から）。札・人数・いまの評価 |
-| `classroom-eval-shape-mixed-<i>` | span | 「同じ形なのに評価が分かれています」 |
-| `classroom-eval-shape-grade-<i>` / `classroom-eval-shape-apply-<i>` | select / button | 「この形は」の評価と［{n} 人にまとめて付ける］ |
-| `classroom-eval-shape-works-<i>` | summary | ［作品を見る（n）］ |
-| `classroom-eval-shape-work-<seat>` | button | 形の中の作品（押すと［生徒］で開く） |
-| `classroom-eval-shape-tags` | div | ［生徒］の形の札 |
-| `classroom-eval-same-shape-<seat>` | button | ［生徒］の「同じ形の作品」の席 |
-| `classroom-eval-rubric-pane` | div | ［基準］の中身（課題の説明・基準） |
-| `classroom-eval-description` | p | 課題の説明（AI に渡す。無ければその旨） |
-| `classroom-eval-rubric-levels` | table | 課題の基準（S/A/B/C の文） |
-| `classroom-eval-rubric-levels-no-example-<S\|A\|B\|C>` | span | 保存した基準で、正解の例に無い段の「正解の例が無い（AI の推測）」 |
-| `classroom-eval-no-rubric` | p | 基準がまだ無いときの文 |
-| `classroom-eval-not-loaded` | p | 読み込む前の［生徒］の案内 |
-| `classroom-eval-detail` | aside | ［生徒］の中の選んだ席の点・根拠・コメント |
-| `classroom-eval-added` | div | ［生徒］のスターターから足した台本（無ければ「動く台本は足していません」） |
-| `classroom-eval-group` | span | その席のまとまり（「まとまり: LED だけ」） |
-| `classroom-eval-steps` | div | フッターの手順（1〜6 のボタンと矢印。作品を出さないレッスンの課題のときは 1〜3） |
-| `classroom-eval-rubric` | button | 手順 2「基準をつくる」（いまは［基準］のタブを開くだけ。押すと手順 3 へ進む） |
-| `classroom-eval-run-grade` | button | 手順 3「全員を採点」（AI。「AI に相談」の `AskAiButton`） |
-| `classroom-eval-confirm` | button | 手順 4「確定」（評価が 1 つも無いときは押せない） |
-| `classroom-eval-run-comment` | button | 手順 5「コメントを下書き」（AI。「AI に相談」の `AskAiButton`） |
-| `ask-ai-mark` | span | 「AI に相談」のボタン（`AskAiButton`）の文字の前の「AI」の印。採点の手順 3・5 と［基準］タブの「AI に相談」のボタンの中に出る |
-| `classroom-eval-return-comments` | button | 手順 6「返却」 |
-| `classroom-eval-load-running` / `classroom-eval-run-grade-running` / `classroom-eval-confirm-running` / `classroom-eval-run-comment-running` / `classroom-eval-return-comments-running` | span | 処理中の手順のボタンの中のスピナーと短い言葉（ボタンは `aria-busy="true"`） |
-| `classroom-eval-leave-confirm-message` | p | 離れる確認の文。消えるもの（「保存できなかった採点は消えます。」／「返却していないコメントは消えます。」／両方）と入口の問い（「戻りますか？」／「この画面を離れますか？」／「読み込み直しますか？」）。読み込み・AI・返却の途中なら先頭に「処理の途中です。離れると、そこで止まります。」。`data-kind` は `back` / `leave` / `reload`、`data-lost` は消えるもの（`grades` / `comments` を空白区切り）。出ている間は手順のボタンと書き出しメニューを隠す |
-| `classroom-eval-leave-export` | button | 離れる確認の［採点結果を書き出す］（課題の採点のときだけ。その課題の CSV） |
-| `classroom-phase-teacher-evaluation` | div | 採点フェーズのルート |
-| `classroom-eval-hint-text` | span | 説明の 1 行（タブの行の右。長いときは「…」・全文は `title`） |
-| `classroom-eval-hint-toggle` | button | 説明の「詳しく / 閉じる」（`aria-expanded`） |
-| `classroom-eval-hint-detail` | span | 「詳しく」で開く説明の残り |
-| `classroom-eval-lesson-only-hint` | span | 作品を出さないレッスンの課題だけのときの説明（タブの行の右・「…自動で採点します。AI の採点は使いません」） |
-| `classroom-eval-lesson-scoring` | div | 採点の画面の「レッスンの点」の欄のまとまり（設定を読めたレッスンの課題だけ） |
-| `classroom-eval-lesson-scoring-{classroomId}` | div | 課題ごとのレッスンの点の欄（課題名 + `classroom-lesson-scoring`。変えるとすぐ保存） |
-| `classroom-eval-progress` | div | 処理中の表示（スピナー + 何をしているかの文・`role="status"`・`aria-busy`） |
-| `classroom-eval-progress-text` | span | 処理中の文（「02_LED の提出を読み込んでいます（3/28）」など） |
-| `classroom-eval-progress-bar` | div | 件数が分かるときの細い進み具合のバー（`data-percent`） |
-| `classroom-eval-result` | div | 手順が終わったあとの短い結果（`data-failed="true"` は失敗。赤い地） |
-| `classroom-eval-load-running` / `classroom-eval-run-grade-running` / `classroom-eval-run-comment-running` / `classroom-eval-return-comments-running` | span | 処理中の手順のボタンの中のスピナーと短い言葉（ボタンは `aria-busy="true"`） |
-| `classroom-eval-matrix` | table | 採点簿の表（点だけ。表の枠の中だけ縦にも横にもスクロール・出席番号の列は左に留まる） |
-| `classroom-eval-cell-{seat}-{classroomId}` | td | セル（未提出は ×、要確認はオレンジ） |
-| `classroom-eval-cell-button-{seat}-{classroomId}` | button | 提出したセルの点のボタン（まだ無いときは —・押すと右の列に出す・選んだセルは `aria-pressed="true"`）。要確認は「!」、返却済みは「↩」、コメントがあれば「💬」。`aria-label` は「出席番号 N・{課題名}: {点}」で、点が無いときは「未採点」、印があれば「（要確認・返却済み・コメントあり）」を足す |
-| `classroom-eval-detail` | aside | 右の列（選んだ席の点・根拠・コメント） |
-| `classroom-gradebook-overall` | div | 総合評価の画面（採点簿の上の［総合評価］） |
-| `classroom-overall-export` | button | ［総合評価の CSV を書き出す］（確定していない課題が入っていると disabled） |
-| `classroom-overall-settings` | div | 左の設定（入れる課題と重み・点・区切り） |
-| `classroom-overall-include-{classroomId}` / `classroom-overall-weight-{classroomId}` | input | 課題を入れるチェック / 重み |
-| `classroom-overall-point-{S\|A\|B\|C\|none}` / `classroom-overall-cut-{S\|A\|B}` | input | 評価の点（none = 未提出）/ 総合の区切り |
-| `classroom-overall-reset` | button | 設定を既定に戻す |
-| `classroom-overall-unconfirmed` | p | 確定していない課題の注意（`role="status"`） |
-| `classroom-overall-open-{classroomId}` | button | 確定していない課題へのリンク（その課題の採点を開く） |
-| `classroom-overall-loading` / `classroom-overall-no-columns` / `classroom-overall-no-seats` | p | 読み込み中 / 課題が入っていない / 採点した席が無い |
-| `classroom-overall-table` | table | 結果の表（`classroom-overall-row-{seat}`・`classroom-overall-average-{seat}`・`classroom-overall-grade-{seat}`） |
-| `classroom-overall-chart` | div | 表の上の分布のグラフ（#2458） |
-| `classroom-overall-chart-sab` | span | S+A+B の人数と %（`data-ok`。75% 未満で `false`） |
-| `classroom-overall-chart-band` / `classroom-overall-chart-band-before` | div | 100% の積み上げ帯（いま / 開いたときの薄い帯）。中の `-{S\|A\|B\|C}` が評価ごとの部分（`data-count`・人数 0 の評価は出さない） |
-| `classroom-overall-chart-dots` / `classroom-overall-chart-dot-{seat}` | div / span | 平均の点の分布の枠 / 席ごとの点 |
-| `classroom-overall-chart-cut-{S\|A\|B}` | div | 区切りの線（`role="slider"`・ドラッグか矢印のキーで動かす） |
-| `classroom-eval-detail-title` | h3 | 右の列の見出し「出席番号 NN」 |
-| `classroom-eval-detail-lesson` | span | 右の列の課題名 |
-| `classroom-eval-detail-open-work` | button | 右の列の課題名の右の［作品を開く］。選んだ席の作品をエディタで開き、クラス管理を閉じる（課題の詳細の［スモウルビーで開く］と同じ処理）。採点の下書きについては確かめずに開く（採点の画面は隠して残る・下の戻る帯）。エディタに保存していない変更があれば `classroom-teacher-open-work-confirm-box` を先に出す。開いている間は押せず「開いています…」と出す |
-| `classroom-teacher-work-bar` | div | 先生がクラス管理から作品を開いている間、メニューバーの下に出す戻る帯（クラス管理が閉じている間だけ。生徒の画面には出ない） |
-| `classroom-teacher-work-bar-text` | span | 戻る帯の「出席番号 N・課題名 の作品を見ています」（生徒の名前は出さない） |
-| `classroom-teacher-work-bar-expired` | span | ログインが切れたときだけ出す「ログインが切れました。戻ってログインし直してください。」 |
-| `classroom-teacher-work-bar-back` | button | ［‹ 採点に戻る］／［‹ 課題に戻る］。クラス管理を開き直す（隠して残してある画面・下書きのまま） |
-| `classroom-eval-detail-prev` / `classroom-eval-detail-next` | button | 同じ課題を提出した前 / 次の席へ（「‹ NN」/「NN ›」。端では押せない）。`aria-label` は「前の出席番号 NN」/「次の出席番号 NN」（端では番号なし） |
-| `classroom-eval-detail-needs-review` | span | 右の列の「要確認」。理由があれば添える（「要確認: AI が迷った」「要確認: 同じ形なのに評価が違う」「要確認: 作品を読めなかった」）。`data-reason` は `ai` / `shape` / `analysis`（理由が分からない＝保存から読み戻しただけのときは空） |
-| `classroom-eval-detail-ai-draft` | span | 「AI の下書き」（AI が出した点を先生がまだ変えていないとき。根拠だけを直したときは残る） |
-| `classroom-eval-detail-empty` | p | 提出が 1 つも無いときの「提出された作品はありません。」 |
-| `classroom-eval-grade-{seat}-{classroomId}` | select | 右の列の点（S/A/B/C。手動変更は較正サンプルになる）。見えるラベル「点」。選んだ席の分だけ出る |
-| `classroom-eval-reason-{seat}-{classroomId}` | textarea | 右の列の根拠。見えるラベル「根拠（先生だけ）」 |
-| `classroom-eval-comment-{seat}-{classroomId}` | textarea | 右の列の生徒へのコメント。見えるラベル「生徒へのコメント」 |
-| `classroom-eval-load` | button | 手順 1「提出を読み込む」（sb3 をブラウザ内で静的解析）。レッスンだけの課題のときは「進み具合を読み込む」 |
-| `classroom-eval-check-points` | button | レッスンだけの課題の手順 2「点を確かめる」（レッスンの点の欄へ） |
-| `classroom-eval-export-lesson` | button | レッスンだけの課題の手順 3「書き出す」（採点結果（CSV）） |
-| `classroom-eval-export-menu` | button | 「書き出し ▾」（`aria-expanded`。読み込む前は押せない） |
-| `classroom-eval-export` / `classroom-eval-export-audit` | button | 書き出しメニューの「採点結果（CSV）」/「検証用データ（CSV）」 |
-| `classroom-eval-leave-cancel` | button | 離れる確認の［採点を続ける］ |
-| `classroom-eval-leave-confirm` | button | 離れる確認の確定（［戻る］／［離れる］／［読み込み直す］・赤） |
-| `grading-rubric` | div | ［基準］のタブの中身（#2425） |
-| `grading-rubric-steps` | section | 基準づくりの縦のステッパー（手順 2 の中の 2-1〜2-4・#2455）。小手順は `grading-rubric-steps-step-<describe\|examples\|fairness\|sentences>`（`data-state` = `done` / `now` / `todo`）、見出しは `grading-rubric-steps-head-<id>`（押すと開く）、たたんだ 1 行は `grading-rubric-steps-summary-<id>` |
-| `grading-rubric-description` / `grading-rubric-description-text` | div / p | 2-1 課題の説明 |
-| `grading-rubric-describe-ai` / `grading-rubric-describe-ai-button` | div / button | 2-1 の「AI に相談」／［AI に説明の案を書いてもらう］（説明があるときは［AI に説明を作り直してもらう］。一度実行したら押せない） |
-| `grading-rubric-describe-proposal` / `grading-rubric-describe-text` | div / textarea | AI の説明の案（直せる）／下書きの文（AI の案・コピーした説明） |
-| `grading-rubric-describe-copied` | div | ほかの課題からコピーした説明の下書き（答えのボタンは AI の案と同じ `grading-rubric-describe-ok` など） |
-| `grading-rubric-describe-ok` / `-fix` / `-only-here` | button | ［合っている（課題に保存）］／［直して保存］／［保存せず、この採点だけで使う］ |
-| `grading-rubric-running` | p | 保存・コピー・スターターの読み込みの間の表示（AI が動いている間は、その「AI に相談」のボタンが `aria-busy="true"`） |
-| `grading-rubric-saved` / `grading-rubric-edit` | div / button | 保存した基準／［基準をつくり直す］ |
-| `grading-rubric-no-s-example` / `grading-rubric-draft-no-s-example` / `grading-rubric-copy-no-s-example` | p | S の正解の例が無いときの注意（保存した基準／基準づくりの途中／コピーで選んだ基準） |
-| `grading-rubric-reps` | div | 2-2 代表の作品の一覧 |
-| `grading-rubric-propose-ai` / `grading-rubric-propose-ai-button` | div / button | 2-2 の上の「AI に相談」／［AI に代表 N 件の案を出してもらう］（代表すべてをまとめて。一度実行したら押せない） |
-| `grading-rubric-rep-<席>` / `grading-rubric-rep-body-<席>` | button / div | 代表の行（押すと開く）／開いた中身 |
-| `grading-rubric-rep-grade-<席>-<S\|A\|B\|C>` / `grading-rubric-rep-reason-<席>` / `grading-rubric-rep-open-<席>` | button / input / button | 正解・理由・［作品を開く］ |
-| `grading-rubric-proposed-notice` | p (status) | 2-2 の AI の案が出終わったときの知らせ「AI の案が出ました。正解を選んでください。」（代表すべてに正解が付くまで） |
-| `grading-rubric-rep-hint-<席>` | span (tooltip) | AI の案が出終わったとき、開いた代表の正解のボタンのそばに約 4 秒だけ出る「正解を選ぶ」 |
-| `grading-rubric-fairness` | div | 2-3 フェアの確認 |
-| `grading-rubric-fairness-ai` / `grading-rubric-fairness-ai-button` | div / button | 2-3 の「AI に相談」／［AI にフェアか確かめてもらう］（一度実行したら押せない） |
-| `grading-rubric-fairness-next` | button | 2-3 で聞くことが無い（くらべる作品が無い）ときの［次へ］。押すと 2-3 が済みになり 2-4 へ移る |
-| `grading-rubric-check-<i>` / `-option-<j>` / `-compare` | li / button / button | 質問・選択肢・［作品を並べて見る］ |
-| `grading-rubric-sentences` / `grading-rubric-level-<S\|A\|B\|C>` / `grading-rubric-save` | div / input / button | 2-4 基準の文・文の欄・［基準を保存］ |
-| `grading-rubric-draft-ai` / `grading-rubric-draft-ai-button` | div / button | 2-4 の「AI に相談」／［AI に基準の文の案を書いてもらう］（一度実行したら押せない） |
-| `grading-rubric-copy` / `grading-rubric-copy-dialog` | button / div | ［説明と基準をコピー…］／コピーの小さな画面 |
-| `grading-rubric-copy-class` / `grading-rubric-copy-assignment` | select | コピー元のクラス・課題 |
-| `grading-rubric-copy-preview` / `grading-rubric-copy-description` / `grading-rubric-copy-levels` / `grading-rubric-copy-none` | div / p / table / p | コピー元の中身／その説明／その基準／説明も基準も無い |
-| `grading-rubric-copy-levels-no-example-<S\|A\|B\|C>` | span | コピー元の基準で、正解の例に無い段の「正解の例が無い（AI の推測）」 |
-| `grading-rubric-copy-do` / `grading-rubric-copy-cancel` | button | ［コピーする］／［やめる］ |
-| `grading-group-prompt` / `-yes` / `-no` | div / button / button | 1 件を直したあとの「同じまとまりも変えますか？」と［{n} 件も変える］［この 1 件だけ］（［生徒］のタブ） |
-
-課題の採点の手順のボタンのうち、いまの手順だけが `aria-current="step"`（主ボタン）。読み込む前 → 1、読み込んだら → 2、
-基準がある・基準を見たら → 3、評価が 1 つでも入ったら → 4、確定したら → 5、コメントの下書きが 1 つでもあれば → 6（`currentGradingStep`）。
-採点簿 → 課題の採点 → 確定 → 採点簿の流れと 1300×600 の収まりは `tools/playwright-verify/verify-classroom-gradebook.mjs` が測る。以前の採点結果 CSV の取り込み・［基準］タブ・確定の取り消し・総合評価・返却と失敗の表示は `tools/playwright-verify/verify-classroom-grading.mjs` が測る。タブを切りかえてもタブの行が上下に動かないことは `tools/playwright-verify/verify-classroom-tab-offsets.mjs` が測る。
 
 ### メニューバー
 
@@ -946,15 +703,15 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-menu-notifications` | span | 「お知らせ」 |
 | `classroom-teacher-menu-notifications-badge` | span | 「お知らせ」項目の未読バッジ |
 | `classroom-teacher-menu-logout` | span | 「ログアウト」 |
-| `classroom-teacher-menu-kick-requests` | span | 「退室依頼（N件）」（未処理の退室依頼があるときのみ。#1200） |
-| `classroom-teacher-menu-kick-requests-badge` | span | 「退室依頼」項目のバッジ |
+| `classroom-teacher-menu-kick-requests` | span | 「席を待っている生徒（N件）」（待っている生徒がいるときのみ。#1200） |
+| `classroom-teacher-menu-kick-requests-badge` | span | 「席を待っている生徒」項目のバッジ |
 | `classroom-teacher-menu-status-panel` | span | 「いまの課題の状況」（フローティングパネルを開く。#1203） |
 
 #### 退室依頼のトースト（先生ログイン中・#1200）
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（新しい依頼で 30 秒表示。メニューから開くと一覧） |
+| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（席を待つ生徒がいると、答えるか「あとで」を押すまで表示。メニューから開くと一覧） |
 | `classroom-teacher-kick-toast-request` | div | 依頼 1 件（`data-request-id` に requestId） |
 | `classroom-teacher-kick-toast-reason` | div | 依頼のひと言 |
 | `classroom-teacher-kick-toast-approve` | button | 承認 |
@@ -978,7 +735,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-panel-assignment` | select | 課題の切り替え |
 | `classroom-teacher-panel-seated` | span | 着席（目安） N / 定員 |
 | `classroom-teacher-panel-submitted` | span | 提出 N / 参加数 |
-| `classroom-teacher-panel-kick-count` | span | 退室依頼 N（この課題の退室依頼があるときだけ。数の札の行） |
+| `classroom-teacher-panel-kick-count` | span | 席を待っている N（この課題で待っている生徒がいるときだけ。数の札の行） |
 | `classroom-teacher-panel-grid` | div | 座席ミニグリッド |
 | `classroom-teacher-panel-seat-<N>` | button | 座席 N（`data-member-id`。押すとメンバー詳細へ。色は `data-seat-color`、レッスンの課題は `data-lesson-state`） |
 | `classroom-teacher-panel-seat-stuck-<N>` | span | 座席 N の「!」（同じチャレンジに 10 分以上・レッスンの課題だけ） |
@@ -1023,22 +780,11 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-kicked-banner` | div | 生徒の seat 画面に表示する「先生によって退室させられました」バナー |
-| `classroom-kicked-banner-dismiss` | button | バナーの × |
-| `kick-request-confirm-dialog` | div | 「使用中の席」をタップしたとき表示される退室依頼ダイアログ |
-| `kick-request-reason-input` | textarea | 任意のひと言入力欄（200 字制限）|
-| `kick-request-submit` | button | 「先生にお願いする」（依頼を送信・主ボタン） |
-| `kick-request-cancel` | button | 「やめる」（小さなリンク。ダイアログを閉じ、30 秒を数え直す） |
-| `kick-request-error` | div | 依頼送信エラー表示 |
-| `kick-request-pending-banner` | div | 「先生に依頼中です…」バナー（依頼が生きている間・タブ表示中だけ 5 秒ごとに lookupClassroom を polling。承認で席が空いたらその席で自動参加）|
-| `kick-request-pending-note` | div | 依頼中バナー内の補足「先生に届いています。先生が確認しに来ます。待つ間スモウルビーを使っていてもかまいません…」 |
-| `kick-request-rejected-banner` | div | 「依頼は受理されませんでした」バナー (却下 / TTL 期限切れ検出時に pending と差し替え) |
-| `kick-request-rejected-banner-dismiss` | button | × ボタン |
 | `classroom-seat-kick-request-{seatNumber}` | span | 先生の課題詳細の座席グリッドに表示する退室依頼アイコン（`classroom-status-icon-kickRequested`）のバッジ |
 | `classroom-member-kick-request-panel` | div | 先生メンバー詳細パネルに表示される依頼一覧 |
 | `classroom-kick-request-row-{requestId}` | div | 1 リクエストの行 |
-| `classroom-kick-request-approve-{requestId}` | button | 承認（kick + リクエスト削除）。色はトースト・状況のパネルの［承認］と同じ濃いオレンジ（`$color-attention-action`）。確認を挟まずに退室させる |
-| `classroom-kick-request-reject-{requestId}` | button | 却下（リクエストのみ削除）|
+| `classroom-kick-request-approve-{requestId}` | button | 「席を用意する」（kick + リクエスト削除）。色はお知らせ・状況のパネルの［席を用意する］と同じ濃いオレンジ（`$color-attention-action`）。確認を挟まずに退室させる |
+| `classroom-kick-request-reject-{requestId}` | button | 「ことわる」（リクエストのみ削除）|
 
 ### お知らせセンター (先生)
 
@@ -1113,21 +859,22 @@ http://localhost:8601?no_beforeunload=1&devlogin=<DEV_BYPASS_TOKEN>
 
 #### 生徒の参加から提出までの通し（stg・ブランチプレビュー）
 
-生徒の画面（参加 → 番号 → はじめる → つくる → 提出・入り直し・共用の PC・使用中の番号）を、stg の API で先生 1・生徒 3 の通しで確かめるのが `tools/playwright-verify/verify-classroom-student-flow-e2e.mjs` です。
+生徒の画面（参加 → 番号 → はじめる → つくる → 提出・入り直し・共用の PC・使われている番号）を、stg の API で先生 1・生徒 3 の通しで確かめるのが `tools/playwright-verify/verify-classroom-student-flow-e2e.mjs` です。
 
 ```bash
 # 確かめるブランチのプレビュー（stg の API を見る）がブランチの先頭から作られていることを先に確かめる
 git ls-remote origin refs/heads/<branch>          # PR の preview-deploy のコメント・CI の run と見比べる
 cd tools/playwright-verify
 BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e.mjs
-SKIP_IDLE=1 BASE=... node verify-classroom-student-flow-e2e.mjs   # 30 秒待つ確認を飛ばす
 ```
 
 - 前提: `.env` の `DEV_BYPASS_TOKEN`（スクリプトが読み、ログに出さない）。headless・同梱の chromium で動く（Playwright MCP は使わない）。
-- 見るもの: 各画面の帯の段・主ボタンが 1 つ・1300×600 でページとクラスの画面がスクロールしないこと、メニューバーの「提出する」→「提出済み ✓」→「返却済み ✓」、始め方の主ボタン（いまのまま・前回・スターター・レッスン）、前回の番号・30 秒の案内・退室依頼と承認、クラスから出る、出席番号がちがう、en / ja-Hira、スマホのドロワー。
+- 見るもの: 各画面の帯の段・主ボタンが 1 つ・1300×600 でページとクラスの画面がスクロールしないこと、メニューバーの「提出する」→「提出済み ✓」→「返却済み ✓」、始め方の主ボタン（いまのまま・前回・スターター・レッスン）、前回の番号・席を待つ画面と先生の［席を用意する］・待つのをやめる、クラスから出る、出席番号がちがう、en / ja-Hira、スマホのドロワー。
 - 片付け: 作ったクラス（「段2.5検証-」）と課題はアーカイブする。途中で落ちて残ったクラスも次の実行で片付く。
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
+
+別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
 
 #### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
 

@@ -47,7 +47,7 @@
 | smalruby-classroom | `MAX_STUDENT_COUNT` | 50 | 100 |
 | smalruby-classroom | `SESSION_ACTIVE_TTL_SECONDS` | 300 | 3600 |
 | smalruby-classroom | `PRESIGNED_URL_UPLOAD_EXPIRY` / `DOWNLOAD_EXPIRY` | 300 / 600 | 900 / 300 |
-| smalruby-classroom | `JOIN_RATE_LIMIT_WINDOW_SECONDS` / `MAX_ATTEMPTS` | 30 / 100 | 60 / 50 |
+| smalruby-classroom | `JOIN_RATE_LIMIT_WINDOW_SECONDS` / `MAX_ATTEMPTS` | 30 / 100 | 60 / 200 |
 | smalruby-classroom | `ARCHIVE_RETENTION_DAYS` | 30 | 365 |
 | smalruby-mesh-v2 | `APPSYNC_CUSTOM_DOMAIN` | `stg.graphql.api.smalruby.app` | `graphql.api.smalruby.app` |
 | smalruby-mesh-v2 | ホストの heartbeat 間隔 / TTL（秒） | 15 / 60 | 60 / 150 |
