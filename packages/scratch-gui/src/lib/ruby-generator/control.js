@@ -1,5 +1,6 @@
 import { isSameExpression } from './same-expression.js';
 import {
+    CALL_COMMENT_MARK,
     beginLoopBodyOf,
     caseInfoOf,
     caseSubjectStatementCode,
@@ -338,6 +339,41 @@ export default function (Generator) {
         return null;
     };
 
+    /**
+     * The trailing comment in the body of a modifier: that of its last command, or that of the command before the
+     * modifier when the last command is `... if x` too. A command can be more blocks than one (`@a = [1, 2]`), and
+     * its comment is on the first of them.
+     * @param {object} block - The if block.
+     * @returns {string} The comment, or an empty text.
+     */
+    const trailingCommentOfBody = (block) => {
+        let comment = '';
+        const substack = block.inputs.SUBSTACK;
+        for (let b = substack && Generator.getBlock(substack.block); b; b = Generator.getBlock(b.next)) {
+            const { inline } = userCommentParts(Generator.getCommentText(b));
+            const isModifier = getModifierInfo(b) || getUnlessInfo(b)?.isModifier;
+            comment = inline.trim() || (isModifier && trailingCommentOfBody(b)) || comment;
+        }
+        return comment;
+    };
+
+    /**
+     * The line of a command with a modifier (`... if x`). The line of a method block is before the command until the
+     * call is moved into it (`inlineReturnValues`), so the indent of the body is removed from every line. The
+     * trailing comment of the command (`end if x # c`) goes after the condition, which would be in the comment.
+     * @param {object} block - The if block.
+     * @param {string} branch - The code of the body.
+     * @param {string} modifier - The keyword and the condition.
+     * @returns {string} The code.
+     */
+    const codeWithModifier = (block, branch, modifier) => {
+        const body = branch.replace(new RegExp(`^${Generator.INDENT}`, 'gm'), '').trim();
+        const comment = ` # ${trailingCommentOfBody(block)}`;
+        if (comment === ' # ' || !body.endsWith(comment)) return `${body} ${modifier}\n`;
+        const command = body.slice(0, -comment.length).replace(new RegExp(`${CALL_COMMENT_MARK}$`), '');
+        return `${command} ${modifier}${comment}\n`;
+    };
+
     Generator.control_if = function (block) {
         const caseInfo = getCaseInfo(block);
         if (caseInfo) return controlCase(block, caseInfo);
@@ -346,7 +382,7 @@ export default function (Generator) {
             const operator = getUnlessCondition(block);
             const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
             if (unlessInfo.isModifier && !hasCodeBeforeInBody(block)) {
-                return `${branch.trim()} unless ${operator}\n`;
+                return codeWithModifier(block, branch, `unless ${operator}`);
             }
             return `unless ${operator}\n${branch}end\n`;
         }
@@ -355,7 +391,7 @@ export default function (Generator) {
             const operator = Generator.valueToCode(block, 'CONDITION', Generator.ORDER_NONE) || false;
             const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
             if (hasCodeBeforeInBody(block)) return `${modifierKeyword} ${operator}\n${branch}end\n`;
-            return `${branch.trim()} ${modifierKeyword} ${operator}\n`;
+            return codeWithModifier(block, branch, `${modifierKeyword} ${operator}`);
         }
         const operator = Generator.valueToCode(block, 'CONDITION', Generator.ORDER_NONE) || false;
         const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
