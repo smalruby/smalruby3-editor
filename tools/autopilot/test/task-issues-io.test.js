@@ -366,6 +366,23 @@ test('質問が返ったら 🙋 で開いたまま残し、答えて 🙋 を�
     assert.equal(c.gh.state, 'CLOSED');
 });
 
+test('worker が失敗したら、次の tick を待たずに「止めている」と出す。一度きりは、もう予定が無い', async () => {
+    for (const [body, now, state, heldBy] of [[WEEKLY, '2026-12-21T09:05', 'held', 'hitl'], [ONCE, null, 'finished', null]]) {
+        const c = setup(body);
+        if (now) c.now = jst(now);
+        c.result = null;
+        await c.tick();
+        c.go();
+        if (now) c.now = jst('2026-12-28T09:01');
+        await c.tick();
+        assert.equal(T.latestTaskRecord(c.gh.comments).state, 'failed');
+        const right = c.row();
+        assert.deepEqual([right.state, right.heldBy], [state, heldBy]);
+        await c.tick();
+        assert.deepEqual([c.row().state, c.row().heldBy], [state, heldBy]); // 見直したあとも同じ
+    }
+});
+
 test('worker が失敗したら、一度きりも定期も 🙋 で止める。定期は人間が外すと次の予定から続く', async () => {
     const once = setup(ONCE);
     once.result = null;
