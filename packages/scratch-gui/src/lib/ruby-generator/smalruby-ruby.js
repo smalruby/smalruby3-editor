@@ -1,7 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
 import { METHODS_RETURNING_ARRAY } from '../ruby-to-blocks-converter/smalruby-ruby-definitions';
 import { changedNameOf as changedNameOfBlock, methodBlockBefore as findMethodBlock } from './kept-return-values.js';
-import { caseSubjectCallCode } from './scrub.js';
+import { CALL_COMMENT_MARK, caseSubjectCallCode } from './scrub.js';
 
 // The end of the numbered names `_rv_<number>_` / `_rv_truthy_<number>_`: a character of the private use area,
 // so that a text of the program (`say("_rv_1_")`) is not taken for one. It never comes out in the Ruby.
@@ -495,18 +495,21 @@ export default function (Generator) {
         // would write `say("b".reverse + "a".reverse)` for blocks that give "b" twice). The second one,
         // and one away from its method line, are written as the call of their method block below.
         // The comment of the line (`# memo`) is between the method line and it, and stays above it.
+        // The trailing comment of the method line goes to the end of the line that gets it (issue #5356).
         const isComment = (line) => /^[ \t]*#/.test(line);
         const lines = [];
         code.split('\n').forEach((line) => {
             let at = lines.length - 1;
             while (at >= 0 && isComment(lines[at])) at--;
-            const previous = at >= 0 && !isComment(line) ? methodLineOf(lines[at]) : null;
+            const [callLine, callComment = ''] = at >= 0 ? lines[at].split(CALL_COMMENT_MARK) : [''];
+            const previous = isComment(line) ? null : methodLineOf(callLine);
             const consumer = previous && consumers.find((re) => re.test(line));
             if (consumer) {
                 // The parentheses that the expression needs are already around `_rv_`: it told the
                 // outer block the order of the expression (`returnValueOrder`).
                 lines.splice(at, 1);
-                lines.push(line.replace(consumer, (match, indent, before) => `${indent}${before}${previous[1]}`));
+                const inlined = line.replace(consumer, (match, indent, before) => `${indent}${before}${previous[1]}`);
+                lines.push(callComment ? `${inlined}${CALL_COMMENT_MARK}${callComment}` : inlined);
                 return;
             }
             lines.push(line);
@@ -520,7 +523,7 @@ export default function (Generator) {
                 // The method block may read the value of the one before it: `"ab".reverse.upcase`
                 typeof codes.get(number) === 'string' ? withCalls(codes.get(number)) : match,
             );
-        return withCalls(lines.join('\n')).replace(
+        return withCalls(lines.join('\n').replaceAll(CALL_COMMENT_MARK, '')).replace(
             new RegExp(`^([ \\t]*)(.*)${LINE_BREAK_AFTER_INLINE}`, 'gm'),
             '$1$2\n$1',
         );

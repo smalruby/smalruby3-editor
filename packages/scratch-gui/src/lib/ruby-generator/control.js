@@ -338,6 +338,14 @@ export default function (Generator) {
         return null;
     };
 
+    /**
+     * The command before a modifier (`... if x`). The line of a method block is before it until the call is moved
+     * into it (`inlineReturnValues`), so the indent of the body is removed from every line.
+     * @param {string} branch - The code of the body.
+     * @returns {string} The code.
+     */
+    const modifierBodyOf = (branch) => branch.replace(new RegExp(`^${Generator.INDENT}`, 'gm'), '').trim();
+
     Generator.control_if = function (block) {
         const caseInfo = getCaseInfo(block);
         if (caseInfo) return controlCase(block, caseInfo);
@@ -346,7 +354,7 @@ export default function (Generator) {
             const operator = getUnlessCondition(block);
             const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
             if (unlessInfo.isModifier && !hasCodeBeforeInBody(block)) {
-                return `${branch.trim()} unless ${operator}\n`;
+                return `${modifierBodyOf(branch)} unless ${operator}\n`;
             }
             return `unless ${operator}\n${branch}end\n`;
         }
@@ -355,7 +363,7 @@ export default function (Generator) {
             const operator = Generator.valueToCode(block, 'CONDITION', Generator.ORDER_NONE) || false;
             const branch = Generator.statementToCode(block, 'SUBSTACK') || '';
             if (hasCodeBeforeInBody(block)) return `${modifierKeyword} ${operator}\n${branch}end\n`;
-            return `${branch.trim()} ${modifierKeyword} ${operator}\n`;
+            return `${modifierBodyOf(branch)} ${modifierKeyword} ${operator}\n`;
         }
         const operator = Generator.valueToCode(block, 'CONDITION', Generator.ORDER_NONE) || false;
         const branch = Generator.statementToCode(block, 'SUBSTACK') || '';

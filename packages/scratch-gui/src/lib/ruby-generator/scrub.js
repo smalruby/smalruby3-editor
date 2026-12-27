@@ -5,6 +5,10 @@ const INLINE_MARKER = '@ruby:comment_position:inline';
 const INLINE_LAST_MARKER = '@ruby:comment_position:inline:last';
 const START_MARKER = '@ruby:comment_position:start';
 
+// Before the trailing comment of a method block, until `inlineReturnValues` (smalruby-ruby.js) has moved the call and
+// the comment into the line that reads the value: a character of the private use area, which a program does not have.
+export const CALL_COMMENT_MARK = '\uE002';
+
 /**
  * Whether a comment marks a block that calls a method of the condition of a loop again
  * (`@ruby`:loop_condition_call, put by the converter's `_conditionCallsAgain`).
@@ -13,6 +17,7 @@ const START_MARKER = '@ruby:comment_position:start';
  */
 export const isLoopConditionCall = (comment) => rubyMarkersOf(comment).includes('@ruby:loop_condition_call');
 
+const MODIFIER_MARKERS = ['@ruby:syntax:if_modifier', '@ruby:syntax:unless_modifier'];
 const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
 // The variables that the converter keeps a return value in
 export const KEPT_NAME_PATTERN = /^_ret\d+$/;
@@ -258,24 +263,31 @@ export const userCommentParts = (comment) => {
  * Whether the trailing comment of a block goes on the first line of its code: the definition of a method
  * (`def foo # c`), and a block whose comment has `@ruby`:comment_position:start (`loop do # c`). Else it
  * goes on the last line (`end # c`): a block with commands in it saved before the marker was added has
- * its trailing comment on `end`.
+ * its trailing comment on `end`. An if written after its command (`move(10) if x # c`) has its
+ * condition on the last line, after the line of the method block.
  * @param {object} block - The block.
  * @param {?string} comment - The comment text of the block.
+ * @param {string} code - The code of the block.
  * @returns {boolean} True for the first line.
  */
-const trailingCommentOnFirstLine = (block, comment) =>
-    block.opcode === 'procedures_definition' || rubyMarkersOf(comment).includes(START_MARKER);
+const trailingCommentOnFirstLine = (block, comment, code) => {
+    if (block.opcode === 'procedures_definition') return true;
+    const markers = rubyMarkersOf(comment);
+    const isModifier = markers.some((marker) => MODIFIER_MARKERS.includes(marker)) && !/(?:^|\n)end\n$/.test(code);
+    return markers.includes(START_MARKER) && !isModifier;
+};
 
 /**
  * The code with the trailing comment at the end of its first line or of its last line.
  * @param {string} code - The code of the block, ending with a line break.
  * @param {string} inlineComment - The trailing comment.
  * @param {boolean} onFirstLine - Whether to put it on the first line.
+ * @param {string} mark - A text to put before the comment (`CALL_COMMENT_MARK`).
  * @returns {string} The code with the comment.
  */
-export const withTrailingComment = (code, inlineComment, onFirstLine = false) => {
+export const withTrailingComment = (code, inlineComment, onFirstLine = false, mark = '') => {
     const index = onFirstLine ? code.indexOf('\n') : code.length - 1;
-    return `${code.slice(0, index)} # ${inlineComment.trim()}${code.slice(index)}`;
+    return `${code.slice(0, index)}${mark} # ${inlineComment.trim()}${code.slice(index)}`;
 };
 
 /**
@@ -525,8 +537,9 @@ export default function (Generator) {
             delete block.isStatement;
         }
         if (inlineComment.trim().length > 0 && code.endsWith('\n')) {
-            const onFirstLine = trailingCommentOnFirstLine(block, this.getCommentText(block));
-            code = withTrailingComment(code, inlineComment, onFirstLine);
+            const onFirstLine = trailingCommentOnFirstLine(block, this.getCommentText(block), code);
+            const mark = METHOD_OPCODE_PATTERN.test(block.opcode) ? CALL_COMMENT_MARK : '';
+            code = withTrailingComment(code, inlineComment, onFirstLine, mark);
         } else if (inlineComment.trim().length > 0 && code.trim() !== '' && !this.isConnectedValue(block)) {
             // A value-only line (`@a # c`) is a value block by itself: its code has no line break.
             code = `${code} # ${inlineComment.trim()}`;

@@ -145,6 +145,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 | 目印 | 意味 | 決めているところ |
 |---|---|---|
 | `_rv_<番号>_` / `_rv_truthy_<番号>_` | 戻り値ブロック（`smalrubyRuby_returnValue` / `smalrubyRuby_returnValueTruthy`）。番号は、値を返すメソッドブロックのもの。生徒が書いた文字列 `"_rv_1_"` と見分けるため、番号の後ろに私用領域の文字（`U+E000`）が付く。直前の行のメソッド呼び出しを埋めこむ（→ P3） | `ruby-generator/smalruby-ruby.js` |
+| `U+E002`（コメントの前） | メソッドブロックの行末のコメント。呼び出しを埋めこむ先の行末へ移す（→ P3） | `ruby-generator/scrub.js`（`CALL_COMMENT_MARK`）、`ruby-generator/smalruby-ruby.js` |
 | `@ruby:operator:>=:<番号>` などの文字列 | 2 つ以上のブロックで 1 つの演算子を表すとき、内側のブロックが外側へ返す目印 | `ruby-generator/operators.js` |
 
 ## パターン
@@ -234,6 +235,8 @@ end
 **Scratch での表し方**: Smalruby Ruby 拡張のメソッドブロック（`smalrubyRuby_stringMethod` / `smalrubyRuby_arrayMethod` / `smalrubyRuby_hashMethod`）を文として前に置き、値の場所には「戻り値」ブロック（`smalrubyRuby_returnValue`）を置く。戻り値ブロックは、最後に動いたメソッドブロックの値を返す。
 
 - 生成器は戻り値ブロックを `_rv_<番号>_` と書き（番号は、前にあるいちばん近いメソッドブロックのもの）、最後に直前の行のメソッド呼び出しをその場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理 `inlineReturnValues`）。あいだに `#` のコメントの行があっても埋めこみ、コメントは上に残す。
+  - **行末のコメント**（`@r = @x.reverse # メモ`）は、変換器がメソッドブロックではなく、値を読む文のブロック（`@r` の代入・`if`・`until` など）に付ける（P14 の `_blockOfLine`）。値を `@_ret<番号>` に控える行では、控えを読む行（`@y = ...`）の行末に 1 回だけ書く。生徒が控えの行に書いたコメント（`@_ret1 = @x.reverse # メモ`）は、その代入のブロックに付くので、書いた行に残る。
+  - メソッドブロックに `@ruby:comment_position:inline` のコメントが付いている形（前に保存した作品）は、生成器がコメントの前に目印 `U+E002`（`scrub.js` の `CALL_COMMENT_MARK`）を書き、`inlineReturnValues` が呼び出しといっしょに、埋めこんだ先の行末へ移す。値を読む行が無いとき（`@x.reverse # メモ` だけの行）は、その行の行末のまま。コードタブで付けたコメント（注釈が無い）は、これまでどおり行の上に書く。
   - 埋めこむのはメソッドブロックの行だけ。`say("ab" * 3)`・`list("@a").push("ab" * 3)` のように `*` がかっこの中にある行は、値をもう読んだ行なので埋めこまない（次の行の戻り値は、メソッドの呼び出しをもう一度書く）。
 - **コードタブで、メソッドブロックのすぐ後ろでない所に戻り値ブロックを置いた形**も、目印の `_rv_` を Ruby に出さない。
   - メソッドブロックが前にあるが離れている・2 回読む: そのメソッドの呼び出しをもう一度書く（`"ab".reverse` → `move(10)` → `say("ab".reverse)`）。`reverse!` などは、もう一度呼ぶと変数がまた変わるので、変数を書く（`say(@x)`）。`say(@x.reverse!)` は変換できないので、すぐ後ろで読むときも同じ（`@x.reverse!` の行を残して `say(@x)`）。リストの `sort!`・`reverse!` の値は `@b.join(" ")`。「戻り値が真?」は `@x != ""` と書く（ブロックでは空の文字列が「偽」だが、`if @x` のブロックでは「真」になるため）。
@@ -340,7 +343,7 @@ say(@_ret1.length + @_ret2.length)
 
 **できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）。
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）、`ruby-roundtrip/trailing-comment-of-method-line.test.js`（行末のコメント）。
 
 ### P4. 配列とリスト
 
@@ -794,8 +797,9 @@ say(@last_value)
   - `def` の行は procedures_definition。値だけの行（P18）は、その代入のブロック。ブロックの無いノードで始まる行（メソッドの最後の `1`、何行にもわたる配列の要素）は、それを囲むいちばん狭いノードのブロック。
   - `case` の行は、`case` のいちばん外の if のブロック（`when` ごとに比べる値のブロックを作り直すので、比べる値のノードは最後の `when` のブロックを指す）。
   - `when` の行は、その `when` の `==` のブロック。生成器はこのコメントを `when` の行に書き、`case` の前には書かない（`control.js`）。`elsif` の行は `elsif` の if のブロックで、生成器はそのコメントと条件の中のコメントを `elsif` の行に書く。
+- うしろのコメントは、上で決めたブロックが、値を読む行に埋めこまれる呼び出し（P3 のメソッドブロック、自分で作ったメソッドの呼び出し）のときは、その行で始まるいちばん広いノードのブロック（`@r = @x.reverse # c`・`@y = foo(@x) # c` の代入、`if @x.reverse == "a" # c` の if）に付ける（`_blockOfLine`）。呼び出しのブロックに付けると、生成器がその行を別に書く（P3）か、コメントが消える。前の行のコメントは、呼び出しのブロックのまま。
 - うしろのコメントは、生成器がブロックのコードの最後の行に書く（`end # c`）。保存済みのプロジェクトの、中に命令を入れるブロックの `inline` のコメントは `end # c` から作られたものなので、この既定は変えない。
-  - 中に命令を入れるブロック（`loop do` / `if` / `while` / `case` など）の最初の行のうしろのコメントは、変換器が `@ruby:comment_position:start` を足す。生成器はこの注釈があると最初の行に書く（`loop do # c`）。
+  - 中に命令を入れるブロック（`loop do` / `if` / `while` / `case` など）の最初の行のうしろのコメントは、変換器が `@ruby:comment_position:start` を足す。生成器はこの注釈があると最初の行に書く（`loop do # c`）。うしろに書く `if` / `unless`（`move(10) if @a # c`）は、注釈があっても最後の行に書く。
   - `def` は注釈が無くても最初の行に書く（`def foo # c`）。
   - 値だけの行（`@a # c`）も行の最後に書く（`scrub.js`）。
 - 何行にもわたるノードの最後の行のうしろのコメント（`end # c`、`end while @a < 1 # c`）は、その行で終わるいちばん狭いノードのブロックに付ける。`else` と `elsif` のノードは使わない（`end` は外の if の行）。
