@@ -296,6 +296,26 @@ describe('useGoogleClassImport', () => {
         expect(props.onImported).not.toHaveBeenCalled();
     });
 
+    test('a class refused after the teacher logged out does not start the ones after it', async () => {
+        const { result, rerender, props } = renderImport();
+        let refuse;
+        mockServer.replyGate = new Promise((resolve, reject) => {
+            refuse = () => reject(Object.assign(new Error('refused'), { status: 500 }));
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleImportCourses(courses);
+        });
+        rerender({ ...props, idToken: null });
+        await act(async () => {
+            refuse();
+            await running;
+        });
+        expect(mockServer.creates).toBe(1);
+        expect(result.current.googleImport.status).toBe('stopped');
+        expect(result.current.googleImport.message).toBeNull();
+    });
+
     test('shows each class once when the class list is read again meanwhile', async () => {
         const { result } = renderImport();
         let answer;
