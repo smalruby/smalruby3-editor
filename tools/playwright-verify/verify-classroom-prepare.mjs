@@ -423,6 +423,24 @@ const SCENES = {
         await t.page.waitForSelector(tid('classroom-class-list-loading'), { state: 'detached' });
         t.check('P7 そろうと「途中です」が消える', (await t.page.locator(tid(`classroom-class-left-${one}`)).count()) === 0);
     },
+    // P7: 中身を入れた返事だけ失われた課題を、クラスの画面でもう一度作ろうとしたとき。2 つにせず、もうあることを伝える。
+    'assign-there': async (t) => {
+        const one = (await t.importFor('3年'))['３年１組'];
+        await t.click('classroom-standard-assign-later');
+        await t.click(`classroom-class-open-${one}`);
+        await t.click('classroom-board-tab-classwork');
+        await t.click('classroom-board-create-menu');
+        await t.click('classroom-board-create-standard');
+        await t.click('classroom-standard-item-check-chat-intro');
+        await t.cutAssign('fill', 1, 'reply');
+        await t.click('classroom-standard-create');
+        await t.page.waitForSelector(`${tid('classroom-standard-create')}:not([disabled])`, { timeout: WAIT });
+        await t.click('classroom-standard-create');
+        const told = await t.text('classroom-standard-success');
+        t.check('P7 もうある課題を選んでいたら、そう伝える', told.includes('選んだ 1 件は、もう作成済みです。'), told);
+        const made = await t.savedAssignments();
+        t.check('P7 同じ課題が 2 つできない', made.length === 1 && made[0].hasAssignment, brief(made));
+    },
     empty: async (t) => {
         await t.openImport();
         const shown = await t.text('classroom-phase-teacher-google-courses');
