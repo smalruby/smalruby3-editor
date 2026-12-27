@@ -95,26 +95,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-member-remove-cancel` | button | 確認の［キャンセル］ |
 | `classroom-member-remove-confirm` | button | 確認の［退室させる］（主ボタン。押すとメンバーを退室させる） |
 
-### ［⛶ 映す］画面（先生）
-
-プロジェクターに映す全画面（`document.body` へのポータル）。生徒の名前は出さない。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-projection` | div[role=dialog] | 映す画面の全体。［閉じる］・Esc で閉じる |
-| `classroom-projection-title` | span | 「クラス名 › 課題名」 |
-| `classroom-projection-close` | button | ［閉じる］（開いたときにフォーカスがある） |
-| `classroom-projection-code` | span | 参加コード（大きく） |
-| `classroom-projection-counts` | div | 数の札のまとまり |
-| `classroom-projection-joined` | span | 「参加 N / N」 |
-| `classroom-projection-submitted` | span | 「提出 N」（ふつうの課題・作品を出すレッスン） |
-| `classroom-projection-cleared` | span | 「クリア N」（レッスンの課題） |
-| `classroom-projection-legend` | div | 座席の色の凡例（各項目 `classroom-projection-legend-{kind}`） |
-| `classroom-projection-seats` | div | 座席（10 列） |
-| `classroom-projection-seat-{n}` | span | 1 席（出席番号だけ。`data-seat-color` = `empty` / `joined` / `submitted` / `returned` / `notStarted` / `inProgress` / `cleared` / `loading`（レッスンの進み具合をまだ読み込んでいない）） |
-| `classroom-projection-lesson-loading` | span | レッスンの進み具合を読み込み中の「読み込み中…」（凡例の横） |
-| `classroom-projection-lesson-error` | p | レッスンの進み具合を読み込めなかったときの短い表示（座席の代わり） |
-
 ### 生徒: 課題の一覧とストリーム
 
 
@@ -459,106 +439,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-ungrouped-list` | div | クラス未所属の課題のフォールバック一覧（develop 互換） |
 | `classroom-ungrouped-open-{classroomId}` | button | 未所属課題をひらく |
 | `classroom-phase-teacher-group-manage` | div | 組管理フェーズのルート |
-
-### メニューバー
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-menu-label` | span | メニューバーのクラス表示テキスト全体（参加中は「クラス:出席番号NN」、未参加時は「クラス」）|
-| `classroom-menu-seat-number` | span | 出席番号（0埋め2桁、参加中のみレンダリングされる） |
-| `classroom-menu-submission-status` | span | ラベルの横の印の入れ物（参加中のみ）。レッスンの課題では中に進み具合の印。ふつうの課題では空（提出の状態は `classroom-menu-submit` が表す） |
-| `classroom-menu-submit` | button | 参加中はいつも出す提出のボタン。`data-kind` = `submit`（オレンジ「提出する」）/ `submitted`（緑「提出済み ✓」）/ `returned`（緑「返却済み ✓」）。押すと提出確認を開く。送信中は disabled の「提出中...」（`aria-busy="true"`）。作品を提出しないレッスンの課題・条件をまだ満たしていないレッスンの課題では描画しない。`data-placement` = `menu-bar`（PC・iPad）/ `drawer`（スマホ。ドロワー `mobile-drawer` のいちばん上に同じ data-testid で出る・高さ 48px） |
-| `classroom-submit-reminder` | div | 「提出しよう」の吹き出し（未提出のまま 25 分たったとき。消したら 10 分ごと）。`data-placement` = `menu-bar`（メニューバーの「提出する」の下に浮かべる）/ `drawer`（スマホのドロワーの「提出する」の下。ドロワーを開いているときだけ） |
-| `classroom-submit-reminder-close` | button | 吹き出しの ×（消す。10 分後にもう一度出る） |
-| `classroom-submit-reminder-dot` | span | メニューバーで、下へ 56px ずらしても操作に重なって吹き出しを置けないときの代わりの点（「提出する」の右上。読み上げ用に同じ文言を持つ） |
-| `mobile-side-rail-menu-dot` | span | スマホのサイドレールの ☰ の右上の点（吹き出しを出す時だけ） |
-
-「提出する」の収まり（1300×600・iPad・スマホのドロワー（844×390・667×375・740×360）・3 言語）と提出の流れ（遅い verify・送信中に閉じられないこと）は `tools/playwright-verify/verify-classroom-menu-submit.mjs` が測る。「提出しよう」の吹き出しの収まり（同じ画面の大きさ・3 言語・ほかの操作と重ならない・☰ の点）は `tools/playwright-verify/verify-classroom-submit-reminder.mjs` が測る。
-
-#### 先生メニュー（先生ログイン中のみ）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-teacher-menu-button` | div | 「クラス管理」メニューボタン（先生ログイン中のみ。メニューバー右端の「?」の左。生徒用の `classroom-menu-button` は元の場所に残る） |
-| `classroom-teacher-menu-frame` | span | ボタンの白い枠（アイコン・ラベル・バッジ・▾ を囲む） |
-| `classroom-teacher-menu-icon` | img | ボタンのアイコン（🎓） |
-| `classroom-teacher-menu-caret` | img | ボタンの ▾ |
-| `classroom-teacher-menu-label` | span | ボタンのラベル（「クラス管理」） |
-| `classroom-teacher-menu-badge` | span | 未読お知らせがあるときの「!」バッジ |
-| `classroom-teacher-menu-resume` | span | 「クラス管理に戻る」（「← エディタに戻る」などで隠したクラス管理があるときのみ・先頭） |
-| `classroom-teacher-menu-current-assignment` | span | 「いまの課題を開く」（最後に開いた課題があるときのみ） |
-| `classroom-teacher-menu-class-list` | span | 「クラス一覧を開く」 |
-| `classroom-teacher-menu-notifications` | span | 「お知らせ」 |
-| `classroom-teacher-menu-notifications-badge` | span | 「お知らせ」項目の未読バッジ |
-| `classroom-teacher-menu-logout` | span | 「ログアウト」 |
-| `classroom-teacher-menu-kick-requests` | span | 「席を待っている生徒（N件）」（待っている生徒がいるときのみ。#1200） |
-| `classroom-teacher-menu-kick-requests-badge` | span | 「席を待っている生徒」項目のバッジ |
-| `classroom-teacher-menu-status-panel` | span | 「いまの課題の状況」（フローティングパネルを開く。#1203） |
-
-#### 退室依頼のトースト（先生ログイン中・#1200）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（席を待つ生徒がいると、答えるか「あとで」を押すまで表示。メニューから開くと一覧） |
-| `classroom-teacher-kick-toast-request` | div | 依頼 1 件（`data-request-id` に requestId） |
-| `classroom-teacher-kick-toast-reason` | div | 依頼のひと言 |
-| `classroom-teacher-kick-toast-approve` | button | 承認 |
-| `classroom-teacher-kick-toast-reject` | button | 却下 |
-| `classroom-teacher-kick-toast-open` | button | 課題を開く |
-| `classroom-teacher-kick-toast-show-all` | button | 「ほかN件」（全件の一覧に切り替え） |
-| `classroom-teacher-kick-toast-later` | button | あとで（閉じる） |
-| `classroom-teacher-kick-toast-error` | div | 承認・却下の失敗表示 |
-
-#### いまの課題の状況パネル（先生ログイン中・#1203）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-teacher-panel` | div | パネル全体（ドラッグ可能） |
-| `classroom-teacher-panel-header` | div | ヘッダー（ドラッグハンドル） |
-| `classroom-teacher-panel-header-counts` | span | 最小化中の `着席/定員 · 提出/参加`（レッスンの課題は `着席/定員 · ✓課題クリア/参加`） |
-| `classroom-teacher-panel-refresh` | button | 手動更新（↻。`aria-label` / `title` は「読み込み直す」） |
-| `classroom-teacher-panel-minimize` | button | 最小化 / 元に戻す |
-| `classroom-teacher-panel-close` | button | 閉じる |
-| `classroom-teacher-panel-body` | div | 本文（最小化中は無い） |
-| `classroom-teacher-panel-assignment` | select | 課題の切り替え |
-| `classroom-teacher-panel-seated` | span | 着席（目安） N / 定員 |
-| `classroom-teacher-panel-submitted` | span | 提出 N / 参加数 |
-| `classroom-teacher-panel-kick-count` | span | 席を待っている N（この課題で待っている生徒がいるときだけ。数の札の行） |
-| `classroom-teacher-panel-grid` | div | 座席ミニグリッド |
-| `classroom-teacher-panel-seat-<N>` | button | 座席 N（`data-member-id`。押すとメンバー詳細へ。色は `data-seat-color`、レッスンの課題は `data-lesson-state`） |
-| `classroom-teacher-panel-seat-stuck-<N>` | span | 座席 N の「!」（同じチャレンジに 10 分以上・レッスンの課題だけ） |
-| `classroom-teacher-panel-seat-legend` | div | レッスンの課題の座席の色の凡例（空席・まだ・とちゅう・課題クリア ★・!）。項目は `classroom-teacher-panel-seat-legend-{kind}` |
-| `classroom-teacher-panel-seat-color-legend` | div | ふつうの課題の座席の色の凡例（空席・参加済み・提出済み ✓・返却済み ↩）。座席のすぐ下。項目は `classroom-teacher-panel-seat-color-legend-{kind}` |
-| `classroom-teacher-panel-bar-legend` | div | 横棒の凡例（できた・いまやっている） |
-| `classroom-teacher-panel-bar-{challengeId}` | div | チャレンジ 1 本の横棒（`title` に人数） |
-| `classroom-teacher-panel-kick-list` | div | この課題の未処理の退室依頼 |
-| `classroom-teacher-panel-kick-request` | div | 依頼 1 件（`data-request-id`） |
-| `classroom-teacher-panel-kick-approve` / `-kick-reject` | button | 承認 / 却下 |
-| `classroom-teacher-panel-empty` | div | 課題が未選択 |
-| `classroom-teacher-panel-error` | div | 取得・承認の失敗表示（ログインの有効期限切れの文言もここ） |
-| `classroom-teacher-panel-reauth` | button | 有効期限切れのときの「再認証する」リンク（再認証中は disabled。#1250） |
-
-自動確認: `tools/playwright-verify/verify-teacher-status-panel.mjs`（classroom API をスタブ。1300×600 で 40 席・退室依頼 3 件が画面内に収まる / パネル表示中にブロックをドラッグできる / 位置の記憶 / 最小化 / 承認）。
-
-#### みんなの作品パネル（生徒・他者参照・#1210）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-peer-panel` | div | パネル全体（ドラッグ可能・非モーダル） |
-| `classroom-peer-panel-refresh` | button | 手動更新（一覧と画像 URL を取り直す。↻ の名前は「読み込み直す」） |
-| `classroom-peer-panel-minimize` | button | 最小化 / 元に戻す |
-| `classroom-peer-panel-close` | button | 閉じる |
-| `classroom-peer-panel-body` | div | 本文（最小化中は無い） |
-| `classroom-peer-panel-hint` | p | 「まねするのではなく、よいところを見つけて…」 |
-| `classroom-peer-panel-count` | div | 提出: N 人（自分を除く） |
-| `classroom-peer-panel-grid` | div | 座席ミニグリッド |
-| `classroom-peer-panel-seat-<N>` | button | 座席 N。提出済みのクラスメイトだけ押せる（未提出・自分の席は disabled）。`data-seat-color` = `submitted` / `notSubmitted` |
-| `classroom-peer-panel-empty` | div | まだだれも提出していない |
-| `classroom-peer-panel-error` | div | 見られない理由（`data-error` = `off` / `notSubmitted` / `ended` / `failed`） |
-| `classroom-peer-viewer` | div | 画像ビューアのウィンドウ（ドラッグ・リサイズ可能・非モーダル） |
-| `classroom-peer-viewer-close` | button | ビューアを閉じる |
-
-ビューアの中は共通の画像ビューア（#1209）の data-testid を使う。
 
 ### 強制退室通知 / 退室リクエスト (Issue #692)
 

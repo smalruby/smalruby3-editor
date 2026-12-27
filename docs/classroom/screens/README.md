@@ -7,6 +7,10 @@
 | 共通: 画面の移り変わり・画面サイズ・部品・端末に残すもの | [common.md](common.md) |
 | 共通: 先生の画面の決まり | [common-teacher.md](common-teacher.md) |
 | 共通: 生徒の画面の決まり | [common-student.md](common-student.md) |
+| 共通: メニューバーの「クラス」と「提出する」 | [menu-bar.md](menu-bar.md) |
+| 先生: メニューバーの「クラス管理」・席を待っている生徒のお知らせ | [teacher-menu.md](teacher-menu.md) |
+| 先生: いまの課題の状況（パネル） | [teacher-status-panel.md](teacher-status-panel.md) |
+| 先生: ［⛶ 映す］の画面 | [teacher-projection.md](teacher-projection.md) |
 | 先生: ログイン | [teacher-login.md](teacher-login.md) |
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
@@ -21,6 +25,8 @@
 | 生徒: 課題パネル・課題のページの書き方 | [student-assignment-panel.md](student-assignment-panel.md) |
 | 生徒: 参加完了・始め方 | [student-joined.md](student-joined.md) |
 | 生徒: 提出の確認・提出できました | [student-submit.md](student-submit.md) |
+| 生徒: 「提出しよう」の吹き出し | [student-submit-reminder.md](student-submit-reminder.md) |
+| 生徒: みんなの作品を見る | [student-peer-works.md](student-peer-works.md) |
 | 生徒: レッスンの課題 | [student-lesson.md](student-lesson.md) |
 | 決まり: レッスンの点と CSV | [lesson-scoring.md](lesson-scoring.md) |
 
