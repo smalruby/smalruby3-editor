@@ -53,6 +53,11 @@ const NodeTypeChecks = {
         return this._isString(value) || this._isInterpolatedString(value);
     },
 
+    /**
+     * Whether a converted value is a string with `#{...}`: an `operator_join` with the mark `@ruby:interpolation`.
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
     _isInterpolatedString(value) {
         if (!this._isBlock(value) || value.opcode !== 'operator_join' || !value.comment) return false;
         const comment = this._context.comments[value.comment];
