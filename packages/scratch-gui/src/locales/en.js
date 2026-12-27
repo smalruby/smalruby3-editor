@@ -1511,6 +1511,8 @@ export default {
         'My Block "{NAME}" argument #{INDEX} must be an expression that is true or false (e.g. x > 3).',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
+    'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver':
+        '"{ METHOD }" changes a variable or a list, so it can only be used on one (e.g. @a.{ METHOD }).\nIn the block, type the name of the variable or the list (e.g. a) instead of putting a block in it.',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '"{ METHOD }" cannot be used directly on an array literal ([...]).\nPut the array in a variable first (e.g. a = [1, 2]), then use a.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':

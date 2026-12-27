@@ -754,6 +754,8 @@ export default {
         '「{ SOURCE }」はめいれいがまちがっています。\nつづりをかくにんするか、たいおうしているブロックをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while のなかにそれだけをかいたときにしかつかえません。\nuntil ... / while ... のなかにそれだけをかくか、10.times.with_screen_refresh do / loop.with_screen_refresh do をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver':
+        '「{ METHOD }」はへんすうやリストのなかみをかえるめいれいなので、へんすうかリストにだけつかえます（れい: @a.{ METHOD }）。\nブロックでは、らんにブロックをいれずに、へんすうかリストのなまえ（れい: a）をもじでいれてください。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         'はいれつ（[...]）にちょくせつ「{ METHOD }」はつかえません。\nさきにはいれつをへんすうにいれてから（れい: a = [1, 2]）、a.{ METHOD } のようにつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':

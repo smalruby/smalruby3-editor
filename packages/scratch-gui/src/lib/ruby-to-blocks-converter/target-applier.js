@@ -16,12 +16,28 @@ const backdropsMap = new Map(backdropsLibrary.map((b) => [b.name, b]));
 const VARIABLE_NAME_FIELDS = new Set(['VARIABLE', 'PROPERTY', 'MAP', 'variableNames']);
 
 /**
+ * Whether a block changes a variable by the name in a text: `reverse!` and others of a string, put from the
+ * palette (issue #5343).
+ * @param {object} blocks - The blocks of the target, by their ids.
+ * @param {object} block - The block.
+ * @param {string} name - The name of the variable.
+ * @returns {boolean} true if it does.
+ */
+const changesVariableNamedInText = (blocks, block, name) => {
+    if (block.opcode !== 'smalrubyRuby_stringMethod' || !block.fields.METHOD?.value?.endsWith('!')) return false;
+    const receiver = blocks[block.inputs.RECEIVER?.block];
+    return receiver?.opcode === 'text' && receiver.fields.TEXT.value === name;
+};
+
+/**
  * Whether a block uses a variable, by its id or by its name.
+ * @param {object} blocks - The blocks of the target, by their ids.
  * @param {object} block - The block.
  * @param {object} variable - The variable.
  * @returns {boolean} true if it does.
  */
-const usesVariable = (block, variable) =>
+const usesVariable = (blocks, block, variable) =>
+    changesVariableNamedInText(blocks, block, variable.name) ||
     Object.keys(block.fields || {}).some((name) => {
         const field = block.fields[name];
         if (!field) return false;
@@ -493,7 +509,7 @@ const TargetApplier = {
             if (!variable || variable.isCloud) return;
             const targets = (this.vm.runtime && this.vm.runtime.targets) || [target, stage];
             const isUsed = targets.some((t) =>
-                Object.values(t.blocks._blocks).some((block) => usesVariable(block, variable)),
+                Object.values(t.blocks._blocks).some((block) => usesVariable(t.blocks._blocks, block, variable)),
             );
             if (!isUsed) owner.deleteVariable(variable.id);
         });

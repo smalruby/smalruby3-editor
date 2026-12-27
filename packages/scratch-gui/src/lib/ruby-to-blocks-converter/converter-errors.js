@@ -41,12 +41,29 @@ const messages = defineMessages({
         description: 'Error message when a boolean argument of My Block gets a value that is not a boolean',
         id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument',
     },
+    arraySyntaxNotAvailableInV1: {
+        defaultMessage:
+            'Array syntax is only available in Ruby version 2.' +
+            '\nPlease switch to Ruby version 2 from the settings menu,' +
+            '\nor use list() syntax instead.',
+        description: 'Error message when array syntax ($a.push, $a[0], etc.) is used in Ruby version 1',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arraySyntaxNotAvailableInV1',
+    },
     arrayLiteralReceiver: {
         defaultMessage:
             '"{ METHOD }" cannot be used directly on an array literal ([...]).' +
             '\nPut the array in a variable first (e.g. a = [1, 2]), then use a.{ METHOD }.',
         description: 'Error message when an array method is called on an array literal such as [1, 2].each',
         id: 'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver',
+    },
+    bangMethodReceiver: {
+        defaultMessage:
+            '"{ METHOD }" changes a variable or a list, so it can only be used on one (e.g. @a.{ METHOD }).' +
+            '\nIn the block, type the name of the variable or the list (e.g. a) instead of putting a block in it.',
+        description:
+            'Error message when a method that changes its receiver is called on a value (e.g. "ab".reverse!). ' +
+            'A block with another block in its receiver is written so in Ruby.',
+        id: 'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver',
     },
     withScreenRefreshOutsideLoop: {
         defaultMessage:

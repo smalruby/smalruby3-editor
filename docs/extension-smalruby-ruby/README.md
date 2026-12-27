@@ -36,6 +36,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 ### scratch-gui
 
 - `packages/scratch-gui/src/lib/libraries/extensions/smalruby-ruby/` — 拡張機能登録（アイコン）
+- `packages/scratch-gui/src/lib/ruby-generator/block-params.js` — ブロック内の引数の名前を決める
 - `packages/scratch-gui/src/lib/ruby-generator/` — 各メソッドカテゴリの Ruby 生成（要追加調査）
 - `packages/scratch-gui/src/lib/define-dynamic-block.js` — メニューで選んだメソッドに合わせて、ブロックの欄を作り直す（下の「メソッドを選んだときの欄」）
 
@@ -66,7 +67,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 | `arrayMethod` | 配列メソッド呼び出し（`first`, `last`, `reverse`, `[]` など）。`[]` は `split` の値の n 番目の項目（`"10:3".split(":")[0]` は `"10"`。負の数は後ろから） |
 | `arrayMethodWithBlock` | ブロック付き配列メソッド（`each`, `map`, `select` など）|
 | `hashMethod` | ハッシュメソッド呼び出し |
-| `hashMethodWithBlock` | ブロック付きハッシュメソッド |
+| `hashMethodWithBlock` | ブロック付きハッシュメソッド。パレットから置いたときは、ハッシュのリスト（`_hash_h_keys_` か `_hash_h_values_`）を受け手に入れると、その組の数だけくり返す |
 | `returnValue` | メソッドの戻り値取得 |
 | `returnValueTruthy` | 戻り値の真偽（Ruby 流: nil/false/'' のみ偽）|
 | `setListToReturnValue` | リスト [LIST_NAME] を戻り値にする。直前のメソッドが配列を返すなら、その項目でリストの中身を全部入れかえる（`$a = "10:3".split(":")`）。配列でない値（`upcase` など）は 1 項目で、空の文字も 1 項目（Ruby では `$a = ["ab".upcase]`）。前にメソッドが動いていなければ空になる。リストが無ければ何もしない |
@@ -90,10 +91,12 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 - 配列を返すメソッドの項目は、スレッドに 2 つに分けて控える（どちらも `{value, items}`）。値の文字列からは、空白を含む項目を分けなおせないため
   - `_smalrubyReturnItems`: `split` だけが書く。続けて書いたメソッド（`split(":")[0]`・`split(":").first`）が読む
   - `_smalrubyReturnArray`: `split`・`lines`・`sort`・`reverse`・`keys`・`values` が書き、ほかのメソッドは消す。`setListToReturnValue` のためだけのもので、戻り値の計算には使わない（使うと `"10:03".split(":").sort.first` のような、もうある作品の値が変わる）
+- `!` の付くメソッド（`reverse!`・`delete!`・`gsub!`・`sort!`）の受け手は、値ではなく、変える変数・リストの名前。パレットのブロックでは、欄に名前を文字で入れる（`r` と入れると Ruby は `@r.reverse!`）。その名前のものが無ければ何もせず、Ruby にも何も書かない。欄に変数のブロックなどを入れると、そのブロックの値を名前として探す。この形は Ruby に書けないので、ルビータブで直し方の分かるエラーになる（決まりは [`bridging-patterns.md`](../ruby-editor/bridging-patterns.md) の P3）
 - `setListToReturnValue` のフィールド `LIST_NAME` は、リストの id ではなく名前を持つ（甲子園の「リストに保存する」と同じ）。コードタブでリストの名前を変えても、ブロックの名前は変わらない
 - Ruby の真偽値判定（`nil`, `false`, 空文字を「偽」、それ以外を「真」）を `returnValueTruthy` で再現
 - ブロック内引数 (`_1`, `_2`) は Ruby 2.7+ の Numbered Block Parameters を意識
 - 二重のくり返しでは、どちらの引数も `_1` になる。引数の値はくり返しごとに持ち、どのくり返しの引数かは注釈の名前で見分ける（決まりは [`bridging-patterns.md`](../ruby-editor/bridging-patterns.md) の P13）
+- パレットから置いたくり返しの引数には名前が無いので、Ruby に変えるときに名前を付ける（`5.times do |i|`・`@a.each do |item|`・`@h.each do |key, value|`）。くり返しのあとで読むときは、最後の値を変数 `@last_value` に控える形で書く。単独で置いた `blockParam` は、Ruby に何も書かない
 
 ## 設定・データ永続化
 

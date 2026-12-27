@@ -1,6 +1,7 @@
 import * as Blockly from 'scratch-blocks';
 import Generator from '../generator';
 import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
+import BlockParams from './block-params.js';
 import BoostBlocks from './boost.js';
 import ClassWrapper from './class-wrapper.js';
 import CodeFinisher from './code-finisher.js';
@@ -189,6 +190,7 @@ RubyGenerator.init = function (options) {
     // === Smalruby: End of attr_accessor early detection ===
 
     this.findUnsetLocals();
+    this.nameBlockParams();
 };
 
 RubyGenerator.spriteName = function () {
@@ -209,6 +211,7 @@ RubyGenerator.getScripts = function () {
 EncodingHelpers(RubyGenerator);
 VariableHelpers(RubyGenerator);
 CurrentMarkers(RubyGenerator);
+BlockParams(RubyGenerator);
 ScrubHandler(RubyGenerator);
 SpriteNewGenerator(RubyGenerator);
 ClassWrapper(RubyGenerator);

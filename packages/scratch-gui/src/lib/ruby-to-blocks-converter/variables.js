@@ -1,6 +1,7 @@
 import { defineMessages } from 'react-intl';
 import { isNumberText } from '../ruby-generator/encoding';
 import { STRING_VALUE_MARKER } from '../ruby-markers';
+import { messages as converterMessages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
 import {
     convertToListBlock,
@@ -12,15 +13,7 @@ import {
 } from './variable-hash-ops';
 import { registerListOperations } from './variable-list-ops';
 
-const messages = defineMessages({
-    arraySyntaxNotAvailableInV1: {
-        defaultMessage:
-            'Array syntax is only available in Ruby version 2.' +
-            '\nPlease switch to Ruby version 2 from the settings menu,' +
-            '\nor use list() syntax instead.',
-        description: 'Error message when array syntax ($a.push, $a[0], etc.) is used in Ruby version 1',
-        id: 'gui.smalruby3.rubyToBlocksConverter.arraySyntaxNotAvailableInV1',
-    },
+const variableMessages = defineMessages({
     listSyntaxNotAvailableInV2: {
         defaultMessage:
             'list() syntax is only available in Ruby version 1.' +
@@ -66,6 +59,10 @@ const messages = defineMessages({
         id: 'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock',
     },
 });
+const messages = {
+    ...variableMessages,
+    arraySyntaxNotAvailableInV1: converterMessages.arraySyntaxNotAvailableInV1,
+};
 
 /**
  * The marker of an assignment of a string literal that reads as a number (`@a = "12"`, `@a += "12"`), so
