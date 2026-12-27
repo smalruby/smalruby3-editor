@@ -22,7 +22,9 @@ const REF_RE = /^ストーリー\s*[:：]\s*#(\d+)(?!\d)(.*)$/;
 
 /** 書いていないのと同じ値か（空・記号だけ・`<...>` の書きかけ・仮の言葉） */
 function isBlankValue(value) {
-    const v = String(value || '').replace(/<[^>]*>|[<>]/g, '').replace(/^[\s（(]+|[\s）)。]+$/g, '');
+    // `<...>` を飛ばして読む（`<` で分け、`>` があればそのあとだけを残す）
+    const text = String(value || '').split('<').map((part, i) => (i && part.includes('>') ? part.slice(part.indexOf('>') + 1) : part)).join(' ');
+    const v = text.replace(/^[\s（(]+|[\s）)。]+$/g, '');
     return !/[\p{L}\p{N}]/u.test(v) || /^(todo|tbd|未定|未記入|なし|無し|特になし|あとで書く)$/i.test(v);
 }
 
