@@ -149,7 +149,7 @@
 
 ## 標準課題から作った課題
 
-標準課題から作った課題では、資料の一覧と、新しい版の知らせもこのタブに出る（[標準課題](../../standard-assignments/README.md)。data-testid `classroom-standard-*` は [testing.md](../testing.md)）。
+標準課題から作った課題では、資料の一覧と、新しい版の知らせもこのタブに出る（[標準課題](../../standard-assignments/README.md)・[作った課題の知らせ](teacher-standard-assignments.md#作った課題の説明のタブ)）。
 
 ## この課題を共有
 

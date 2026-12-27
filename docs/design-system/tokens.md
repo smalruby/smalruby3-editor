@@ -276,7 +276,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
 | `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
 | `$color-error-background` / `$color-error-border` / `$color-error-strong` | `#fff1f2` / `#f2a7ac` / `#a1121b` | エラーの囲み（クラス管理の `classroom-modal.css` の `.error-box`。参加できなかったときなど）の地・枠・見出しの文字。見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない |
-| `$color-expired-background` / `$color-expired-text` / `$color-expired-row-background` | `#eceef3` / `#5c6275` / `#fafbfc` | クラス管理の［授業］の行の、保存期限の切れた課題の灰色の札（砂時計の印）と、その行の地。期限の切れた課題の［全作品ダウンロード］（ボードの開いた中と課題詳細）の hover の地にも `$color-expired-background` を使う（白に約 1.16:1。`$color-expired-row-background` は白に約 1.04:1 で hover に使わない）（[`../classroom/ui-ux.md`](../classroom/ui-ux.md) の「保存期限」）。もう対処できないので赤にしない（R4）。点線の枠は使わない（[`README.md`](README.md) の「点線の使いどころ」）。文字は地に 5.2:1・白に 6.1:1 |
+| `$color-expired-background` / `$color-expired-text` / `$color-expired-row-background` | `#eceef3` / `#5c6275` / `#fafbfc` | クラス管理の［授業］の行の、保存期限の切れた課題の灰色の札（砂時計の印）と、その行の地。期限の切れた課題の［全作品ダウンロード］（ボードの開いた中と課題詳細）の hover の地にも `$color-expired-background` を使う（白に約 1.16:1。`$color-expired-row-background` は白に約 1.04:1 で hover に使わない）（[クラス管理の画面カタログ](../classroom/screens/teacher-classwork.md) の「保存期限」）。もう対処できないので赤にしない（R4）。点線の枠は使わない（[`README.md`](README.md) の「点線の使いどころ」）。文字は地に 5.2:1・白に 6.1:1 |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
@@ -292,7 +292,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-step-now` / `$color-step-done` / `$color-step-todo` | `$color-action` / `$color-seat-submitted` / `$color-border` | 縦のステッパーの番号の丸と枠（[`components/inner-stepper.md`](components/inner-stepper.md)）。いまの小手順と枠は操作の青、済んだ小手順は提出済みの緑（白い ✓ が 5.1:1）、まだの小手順は枠線の色 |
 | `$color-grade-s` / `$color-grade-a` / `$color-grade-b` / `$color-grade-c` | `#1e4a8c` / `$color-action` / `#9dbce8` / `#dbe6f6` | 評価 S/A/B/C のグラフの色（総合評価の積み上げ帯と点）。S → C の順の評価なので、操作の青の 1 色の濃さで並べる（赤は使わない） |
 | `$color-grade-on-dark` / `$color-grade-on-light` | `#ffffff` / `#1a2a4a` | 評価の色の上の文字。S・A の地には白（8.7:1 / 4.7:1）、B・C の地には濃い紺（7.3:1 / 11:1） |
-| （クラスの色） | JS の `CLASS_COLORS`（`src/lib/classroom-class-color.js`） | クラス管理のクラスの色の帯。その先生のクラスの一覧から画面の側で選ぶので CSS のトークンにはしない。8 色・どれも白に 4.5:1 以上。決め方は [`../classroom/ui-ux.md`](../classroom/ui-ux.md) の「共通: クラスの色」 |
+| （クラスの色） | JS の `CLASS_COLORS`（`src/lib/classroom-class-color.js`） | クラス管理のクラスの色の帯。その先生のクラスの一覧から画面の側で選ぶので CSS のトークンにはしない。8 色・どれも白に 4.5:1 以上。決め方は [クラス管理の画面カタログ](../classroom/screens/common-teacher.md) の「クラスの色」 |
 | `$space-small` / `$space-medium` / `$space-large` | `calc($space / 2)` / `$space` / `calc($space * 2)` | 余白 0.25rem / 0.5rem / 1rem |
 | `$space-dialog` | `1.25rem 1.5rem` | クラス管理の確認のダイアログの内側の余白（上下・左右） |
 | `$radius-small` | `$form-radius` | ボタン・入力欄 |

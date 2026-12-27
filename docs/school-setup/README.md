@@ -56,7 +56,7 @@ smalruby.app の「学校で導入する」ページの**元になる表**で、
 | 顔認識の拡張機能 | `cdn.jsdelivr.net` | HTTPS | 顔認識のモデル。ふつうは `smalruby.app` から読み、読めなかったときだけここから読む | `packages/scratch-vm/src/extensions/scratch3_face_sensing/index.js`（`fallbackConfig`） |
 | Teachable Machine（tm2scratch） | `teachablemachine.withgoogle.com`・`storage.googleapis.com`（要確認） | HTTPS | 先生・生徒が作ったモデルの読み込み | `packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js`（`metadata.json`・`model.json`） |
 | スモウルビー甲子園 | `smalruby-koshien-web.netlab.jp` | HTTPS | 甲子園のテストのページ（別のタブで開く） | `packages/scratch-gui/src/lib/koshien-test-url.js` |
-| 学校の生成 AI に相談（クラス管理の設定） | `gemini.google.com`・`chatgpt.com`・または先生が決めた URL | HTTPS | 生徒が別のタブで開く。先生が「使わない」にすれば要らない | `docs/classroom/ui-ux.md`（学校の生成 AI に相談） |
+| 学校の生成 AI に相談（クラス管理の設定） | `gemini.google.com`・`chatgpt.com`・または先生が決めた URL | HTTPS | 生徒が別のタブで開く。先生が「使わない」にすれば要らない | `docs/classroom/screens/teacher-class-settings.md`（学校の生成 AI に相談） |
 | チュートリアル（「?」メニュー） | `fast.wistia.com`（ほかの `*.wistia.com`・`*.wistia.net` は要確認） | HTTPS | チュートリアルのカードの動画（Wistia の動画の再生と、その API） | `packages/scratch-gui/src/components/cards/cards.jsx`（`VideoStep`）、`docs/tutorial/README.md` |
 | 導入の問い合わせ・意見 | `docs.google.com` | HTTPS | Google フォームを開く | `packages/scratch-gui/src/lib/feedback-form.js` |
 | 利用の計測 | `www.googletagmanager.com`・`www.google-analytics.com`・`*.google-analytics.com`（要確認） | HTTPS | 使われ方の計測（Google Tag Manager・GA4）。止めてもエディタは動く | `packages/scratch-gui/src/playground/index.ejs`、`docs/analytics/README.md` |

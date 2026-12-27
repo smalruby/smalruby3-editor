@@ -47,7 +47,7 @@
 
 ## 作り方と、計測の数え方
 
-判断は `src/lib/classroom-submit-reminder.js` の純粋関数（時刻を引数で受ける）、出す・しまうは `src/containers/classroom-submit-reminder.jsx`。出した・消した・出したあとに提出した、は `src/lib/classroom-submit-reminder-events.js` の聞き手に渡す（GA では `submit_reminder_*` として送る。[GA の計測](../ui-ux.md#ga-の計測生徒の参加提出)）。
+判断は `src/lib/classroom-submit-reminder.js` の純粋関数（時刻を引数で受ける）、出す・しまうは `src/containers/classroom-submit-reminder.jsx`。出した・消した・出したあとに提出した、は `src/lib/classroom-submit-reminder-events.js` の聞き手に渡す（GA では `submit_reminder_*` として送る。[GA の計測](student-analytics.md)）。
 
 | 出来事 | 値 | 数え方 |
 |---|---|---|

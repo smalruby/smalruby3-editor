@@ -190,7 +190,7 @@
     - 書き方の決まり: 名前は文字だけ（ロゴ・画面の写しを使わない）。●は「その教材が扱っている（出典がある）」印で、空の欄は「調べた範囲では見つからなかった」もの（扱わないとは書かない。表の下にそう書く）。各教材の公式サイトの言い方に合わせ、良し悪しは書かない。教科書の出版社の名前は書かない（`.claude/rules/education-content.md`）。表の下に調べた時点（`checkedAt`）と公式サイトへのリンクを置く。
     - 学校の種類のページには、`targets` にその学校の種類がある行だけを出す。
     - 中身はリリース確認で人間がもう一度確かめる。
-- **見た目**: 先生の画面は、クラス管理のデザインシステムで作る（`docs/classroom/ui-ux.md` と `docs/design-system/components/buttons.md` の「クラス管理のボタン」）。新しい形は作らない。
+- **見た目**: 先生の画面は、クラス管理のデザインシステムで作る（`docs/classroom/screens/README.md` と `docs/design-system/components/buttons.md` の「クラス管理のボタン」）。新しい形は作らない。
     - ヘッダーは紫（#855CD6）・高さ 50px。左に「← スモウルビーに戻る」・縦の区切り線・パンくず（今のページを太字）。
     - 文字は本文 14px・ラベル 12px・見出し 17 / 22px。ボタンは高さ 36px・角丸 4px・太字 14px。主ボタン（青 #3373CC・枠 #2F6ABC）は 1 画面に 1 つ。副ボタンは白・枠・青の文字。新しいタブで開くリンクには外部リンクのアイコン（`external-link-icon` と同じ形。「↗」は使わない）。
     - カードはクラスのカードの形（枠 1px・角丸 0.5rem・上に高さ 4rem の色の帯・下に文字のボタン）。学校の種類の色は 小学校 = pen #0A8562、中学校 = motion #3373CC、高校 = looks #774DCB。単元のカードは学校の種類の色の帯。
@@ -288,7 +288,7 @@ Google Classroom の「生徒ごとにコピーを作成」は Google ドキュ�
 
 ## クラス管理から使う
 
-クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、目録（`index.json`）と各時間の `assignment.json` を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
+クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、目録（`index.json`）と各時間の `assignment.json` を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/screens/teacher-standard-assignments.md`）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
 
 ## 公開のしかた
 
