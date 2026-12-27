@@ -119,6 +119,8 @@
   気になる点は後回しにせず、直しの Issue にする。AI の回が終わったあとの人間の回は AI と人間が組ごとに進め、
   AI が画面を動かして撮った画を確認ページに並べ、人間が Rn ごとに 3 つの観点で判定する。
   手順の正は [`.claude/skills/release-check/SKILL.md`](../../.claude/skills/release-check/SKILL.md)。
+- **EPIC を立てるとき**: このペルソナと授業の場面の台本で、先生と生徒のストーリーを EPIC の本文に書いてから分解する
+  （[`../autopilot/epic-story.md`](../autopilot/epic-story.md)）。
 - **機能のレビュー**: `review-feature` の UI/UX の観点は、このペルソナで歩く（[`.claude/skills/review-feature/`](../../.claude/skills/review-feature/)）。
 - **設計**: 画面のモックアップ（[`.claude/rules/ui-mockup-first.md`](../../.claude/rules/ui-mockup-first.md)）を作るときも、この 2 人の目で案を比べる。
 

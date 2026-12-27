@@ -4,6 +4,19 @@ EPIC（sub-issue に分けた大きな作業）は、develop から切った **t
 `topic/studuino-2162`）に sub-issue の PR を集め、まとめて develop へ出す。人間のレビュー待ちで
 EPIC が止まらないように、**topic までは AI が進め、人間の確認は topic → develop の前に 1 回にまとめる**。
 
+## EPIC を作るとき（先生と生徒のストーリー）
+
+autopilot の worker も、セッションの AI が手で作るときも同じ。形の正は `docs/autopilot/epic-story.md`。
+
+- EPIC の本文に、必ず「## ストーリー」の節を書く。先生と生徒それぞれの、だれが・いつ・何をする・どう気づく・何がうれしい・
+  うまくいかないとき。**AI が先に案を書き**（材料は `docs/personas/README.md` と学び）、人間に聞くのは、そこから決められないことだけにする
+  （AI の案とおすすめを付ける）。先生も生徒も使わない EPIC（autopilot・CI・infra の内側だけ）は `だれのため: ...` の 1 行でよい。
+- 本文に入れる・確かめるのは `tools/autopilot/bin/epic-story write <EPIC> <ファイル>`・`check <EPIC>`。
+  そろっていないと、下の `epic-topic ensure` が理由を出して止まり、子を作れない。
+- 子の本文の行頭に `ストーリー: #<EPIC> S1 — <どの部分を作るか>` を書き、`epic-story children <EPIC>` で確かめる。
+  どのストーリーにも当たらない子は、要るかどうかを見直す。
+- すでにある EPIC は、次に手を付けるとき（子を足す・リリース確認に入る）に、AI が書き足す。
+
 ## topic へのマージ（AI が行う）
 
 - sub-issue の PR は topic 宛てに作る。sub-issue の本文の行頭に `autopilot-base: <topic>` を書く（🧱 infra と 🚀 after-release は除く）。

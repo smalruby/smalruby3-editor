@@ -180,6 +180,13 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 ' "$N"
 ```
 
+### 0.4 EPIC のストーリーを確かめる（無ければ書き足す）
+
+`tools/autopilot/bin/epic-story check "$N" --repo "$REPO"` を流す。終了コード 2（足りない）なら、前からある EPIC なので、
+この段で AI がストーリーを書き足す: `docs/personas/README.md` と EPIC の本文・子・docs を読み、`docs/autopilot/epic-story.md` の形で
+節をファイルに書いて `tools/autopilot/bin/epic-story write "$N" <ファイル> --repo "$REPO"` で本文に入れる（人間に聞かない）。
+前からある子の本文は直さない。
+
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
 
 いちばん新しい観点の round が AI の回（`isAiReleaseRound(round, view.aiEndRound, view.aiStartRound)`・`view = releaseCheckView(comments)`）なら、この 0.5 を飛ばす（人間の答えを待たない回。
@@ -575,7 +582,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 題: `fix(<scope>): <観点の題> を直す`（Conventional Commits の形）
    - 2 回目からの答えでは、`ngAspects`（NG になった観点: 機能性・安全性・操作性）を本文に書き、その観点の問い
      （観点のコメントの `- 問い（…）:` の行）を添える。直しの worker が、どの目で NG になったかを読めるようにする。
-   - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
+   - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）と、もとのストーリーをたどる行
+     `ストーリー: #<EPIC> S1 — <どの部分を直すか>`（`docs/autopilot/epic-story.md`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
      観点の内容・人間のメモ・確かめ方（DoD）を書く。
    - EPIC の sub-issue にする（`bin/bot-gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、
      `🤖 autopilot` ラベル。Project のフィールド（Kind=Issue・Sprint Backlog）は daemon が `createdSubIssues` から入れる。
