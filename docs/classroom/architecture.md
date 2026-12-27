@@ -861,7 +861,7 @@ erDiagram
 
 - `classSeatId` の無い既存の行は「移ってきた生徒の行ではない」として扱う（下の `switch` で 409 になる側）。
 - 参加コードで入り直すたびに新しい `classSeatId` を作ると、前の週に入った課題へ戻るときに、自分の前の行と `classSeatId` が合わず 409 になる。
-  そこで GUI は、クラスごとの `classSeatId` をこの PC に残し（`smalruby:classroom:classSeatIds`。`docs/classroom/ui-ux.md` の「localStorage 永続化」）、
+  そこで GUI は、クラスごとの `classSeatId` をこの PC に残し（`smalruby:classroom:classSeatIds`。`docs/classroom/screens/common.md` の「端末に残すもの」）、
   同じクラスの課題に**前回と同じ出席番号**で参加するときだけ `join` に送る（番号がちがえば送らない。共用の PC で前に使った別の生徒の印を渡さないため）。
   PC の localStorage が消えていれば新しい印になり、前の課題へ戻るときは 409 → いまの退室依頼の流れになる（いまの参加コードでの入り直しと同じ）。
 - `todayAssignmentId` の課題がアーカイブされた・別のクラスへ移った・TTL で消えたときは、読むときに無いものとして扱う（書き直さない）。

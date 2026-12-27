@@ -4,6 +4,9 @@
 
 | 画面 | ファイル |
 |---|---|
+| 共通: 画面の移り変わり・画面サイズ・部品・端末に残すもの | [common.md](common.md) |
+| 共通: 先生の画面の決まり | [common-teacher.md](common-teacher.md) |
+| 共通: 生徒の画面の決まり | [common-student.md](common-student.md) |
 | 先生: ログイン | [teacher-login.md](teacher-login.md) |
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
