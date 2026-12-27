@@ -120,6 +120,14 @@ describe('Ruby Roundtrip: a variable changed in the menu of a block (issue #5315
             await expectChanged(`${method('@_t_2_')}\n\nt = 5\nsay(@_t_2_ + 1)\nbar(1)`);
         });
 
+        // A read has no marker when it was of an instance variable, or when the project was saved and opened again
+        test('a read without a marker to a local variable of a method', async () => {
+            const method = (name) => `def ${v === '1' ? 'self.' : ''}bar(n)\n  ${name} = n\n  say(${name})\nend`;
+            await open(`${method('t')}\n\nt = 5\n@b = 3\nsay(@b + t)\nbar(1)`, v);
+            choose(blocksOf('data_variable', 'b')[0], '_t_2_');
+            await expectChanged(`${method('@_t_2_')}\n\nt = 5\n@b = 3\nsay(@_t_2_ + t)\nbar(1)`);
+        });
+
         test('a local variable of another script', async () => {
             const hat = (code) => `${v === '1' ? 'self.when(:flag_clicked)' : 'when_flag_clicked'} do\n${code}\nend`;
             await open(`${hat('  t = 5\n  say(t)')}\n\n${hat('  u = 6\n  say(u)')}`, v);
@@ -306,6 +314,21 @@ describe('Ruby Roundtrip: a variable changed in the menu of a block (issue #5315
         delete target.comments[read.comment];
         delete read.comment;
         expect(generate()).toBe('t = 5\n@b = 6\n@r = t + 1');
+    });
+
+    test('a project that was not changed after saving and opening it', async () => {
+        const code =
+            'def foo(n)\n  t = n\n  l = [n]\n  say(t + l[0])\n  say(l)\nend\n\n' +
+            't = 5\n\nwhen_flag_clicked do\n  say(t + 1)\n  l = [1]\n  say(l)\n  foo(t)\nend';
+        await open(code);
+        // The reads in the inputs lose their markers
+        allBlocks()
+            .filter((b) => /^data_(?:variable|listcontents)$/.test(b.opcode) && b.comment)
+            .forEach((b) => {
+                delete target.comments[b.comment];
+                delete b.comment;
+            });
+        expect(generate()).toBe(code);
     });
 
     test('the blocks that were not changed are the same after another conversion', async () => {

@@ -205,7 +205,9 @@ export default function (Generator) {
 
     /**
      * The local variables that a block was changed from or to on the blocks screen. The converter puts the marker
-     * of the local on every block that sets it: a block that sets one without a marker was changed to it.
+     * of the local on every block that sets it: a block that sets one without a marker was changed to it. A read
+     * can have no marker (a saved project loses that of a read in an input), but the local of a method is not
+     * read out of the method in Ruby.
      * @returns {Set<string>} The markers of the locals.
      */
     const changedLocals = () => {
@@ -213,6 +215,13 @@ export default function (Generator) {
         const blocks = Generator.currentTarget?.blocks?._blocks || {};
         const isMarked = Object.values(Generator.cache_.comments).some((c) => c.text?.includes('@ruby:lvar:'));
         if (!isMarked) return changed;
+        const rootOf = (block) => {
+            let root = block;
+            while (root.parent && Generator.getBlock(root.parent)) root = Generator.getBlock(root.parent);
+            return root;
+        };
+        const settingRoots = new Map();
+        const readsWithoutMarker = [];
         Object.values(blocks).forEach((block) => {
             const markers = rubyMarkersOf(Generator.getCommentText(block));
             const local = markers.find((marker) => LOCAL_MARKER_PATTERN.test(marker));
@@ -220,9 +229,20 @@ export default function (Generator) {
             if (name === null) return;
             const isLiteral = markers.some((marker) => /^@ruby:(?:array|hash):literal:\d+$/.test(marker));
             if (local && isLiteral && !isAssignment(block, markers)) changed.add(local);
+            const named = localMarkerOfName(name);
+            if (local && local === named && isAssignment(block, markers)) {
+                settingRoots.set(local, (settingRoots.get(local) || new Set()).add(rootOf(block)));
+            }
+            if (!local && named) readsWithoutMarker.push([named, block]);
             if (local ? isAboutVariable(Generator, local, block, name) : !SET_OPCODE_PATTERN.test(block.opcode))
                 return;
-            [local, localMarkerOfName(name)].filter(Boolean).forEach((marker) => changed.add(marker));
+            [local, named].filter(Boolean).forEach((marker) => changed.add(marker));
+        });
+        const isMethod = (root) => root.opcode === 'procedures_definition';
+        readsWithoutMarker.forEach(([local, block]) => {
+            const roots = settingRoots.get(local);
+            const root = roots && rootOf(block);
+            if (root && !roots.has(root) && (isMethod(root) || [...roots].every(isMethod))) changed.add(local);
         });
         return changed;
     };
