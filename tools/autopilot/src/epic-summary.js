@@ -81,7 +81,8 @@ function countEpicDecisions(body) {
     const text = String(body || '');
     const marker = /<!--\s*autopilot-epic-decisions([^>]*)-->/.exec(text);
     if (!marker) return 0;
-    const explicit = /count=(\d+)/.exec(marker[1] || '');
+    // 記録だけのもの（後続へ出した・直すものが無い など）は決定待ちに数えない（#5391）
+    const explicit = /pending=(\d+)/.exec(marker[1] || '') || /count=(\d+)/.exec(marker[1] || '');
     if (explicit) return Number(explicit[1]);
     const lines = text.split('\n');
     const unchecked = lines.filter((l) => /^\s*[-*]\s+\[ \]/.test(l)).length;

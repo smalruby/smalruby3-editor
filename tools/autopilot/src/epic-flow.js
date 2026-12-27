@@ -15,11 +15,14 @@
  * ctx の `autoMerge` フラグ（{@link markAutoMergeContexts} が立てる）だけを見る。
  */
 
+const zlib = require('node:zlib');
 const {
     applyResult, keepSprintBacklogIntents, hitlDesireFromResult, isTrackerItem, isTaskItem, isCheckpointResult, isGateReleased,
     nextReviewFindingsRound,
     isAutopilotMarkerComment,
 } = require('./phases');
+const { MAX_DEFER_RUNS, isDeferrableHitl } = require('./deferral');
+const { CONSULT_DECISION_KINDS, normalizeDecisionEvaluation, decisionEvaluationList } = require('./consultation');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
 const EPIC_FLOW_BASE_PREFIX = 'topic/';
@@ -37,15 +40,17 @@ const MAX_MUST_FIX_ROUNDS = 3;
  * - `assist`: 人間のサポート・セッションでの共同作業を頼む（結果の `assist`・#3821）。AI のおすすめで
  *   進められる部分は先に進め、残りだけを頼む（その子だけが止まり、EPIC 全体は止めない）
  * - `behavior`: 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える。入れずに止まり、質問で人間に聞く
- *   （人間の決め・#4281。利用者が多くなったので、振る舞いは AI の判断で変えない）。その子だけが止まる
+ *   （#4281）。EPIC の子のレビューでは受け取らず、後続の EPIC の Issue にして続ける（#5391）
+ * - `story`: 合意したストーリーが成り立たないと分かった（#5391）。レビューで人間に返してよい判断はこれだけ
+ * - `security`: 秘密を読む・送るよう頼む文など、あやしい文を見つけた（#2901）。必ず人間に知らせる
  */
-const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
+const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story', 'security'];
 
 /** EPIC の子で 🙋 を出さないフェーズ（設計の承認のあとは AI のおすすめで進める） */
 const EPIC_CHILD_NO_HITL_PHASES = new Set(['triage', 'discuss', 'decompose', 'review']);
 
 /** EPIC の子で 🙋 を出してよい hitlKind */
-const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior']);
+const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior', 'story', 'security']);
 
 /**
  * 決定待ちの種類（結果ファイルの `decisions[].kind`）。
@@ -56,8 +61,10 @@ const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environme
  * - `diverge`: 3 案以上に分かれた。その sub-issue だけ止めた（指揮役が決定ページを作る）
  * - `must-exhausted`: 3 回直しても Must が残った、または CI が落ちたまま（daemon が作る。`cause: 'ci'` で見分ける・#2720）
  * - `unexpected-hitl`: EPIC の子で出すはずのない 🙋 が出た（daemon が作る）
+ * - `follow-up`: 入れずに後続の EPIC へ出した（#5391・記録）
+ * - `as-agreed`: 合意のとおりなので直すものが無い。`basis` に受け入れ基準の番号など（#5391・記録）
  */
-const DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
+const DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl', 'follow-up', 'as-agreed'];
 
 /** 決定待ちの表示名 */
 const DECISION_KIND_LABELS = {
@@ -68,10 +75,15 @@ const DECISION_KIND_LABELS = {
     diverge: '3 案以上（止めています）',
     'must-exhausted': '直しが上限（止めています）',
     'unexpected-hitl': '想定外の確認（止めています）',
+    'follow-up': '後続の EPIC へ出したもの',
+    'as-agreed': '合意のとおり（直すものが無い）',
 };
 
 /** 止めている（人間の答えが要る）種類 */
 const BLOCKING_DECISION_KINDS = new Set(['diverge', 'must-exhausted', 'unexpected-hitl']);
+
+/** 記録だけの種類（人間の判断は要らない・#5391）。まとめコメントでは閉じた折りたたみに入れ、決定待ちの数に数えない */
+const RECORD_DECISION_KINDS = new Set(['question', 'not-adopted', 'ai-decision', 'follow-up', 'as-agreed']);
 
 /**
  * EPIC の「決定待ち」まとめコメントのマーカー（1 つだけ。書くのは daemon だけ）。探すときはこの接頭辞で
@@ -80,8 +92,26 @@ const BLOCKING_DECISION_KINDS = new Set(['diverge', 'must-exhausted', 'unexpecte
  */
 const EPIC_DECISIONS_MARKER = '<!-- autopilot-epic-decisions';
 
-/** まとめコメントに埋める機械用データ（base64 の JSON。`-->` を含まないように） */
-const EPIC_DECISIONS_DATA_RE = /<!--\s*autopilot-epic-decisions-data:([A-Za-z0-9+/=]*)\s*-->/;
+/**
+ * まとめコメントに埋める機械用データ（base64 の JSON。`-->` を含まないように）。
+ * 長くなったら brotli で縮めて `br:` を付ける（#5335）。付いていないものは縮めていない JSON。
+ */
+const EPIC_DECISIONS_DATA_RE = /<!--\s*autopilot-epic-decisions-data:(br:)?([A-Za-z0-9+/=]*)\s*-->/;
+
+/**
+ * まとめコメントの本文の長さの上限（バイト・#5335）。GitHub の上限は 262,144 バイトと見ている（文書には無い。
+ * 260,382 バイト・207,027 文字のコメントが書けている）。超えると書きこみが失敗するので、少し手前で短くする。
+ */
+const MAX_EPIC_DECISIONS_BYTES = 255000;
+
+/** 縮めたデータを戻すときの上限（バイト）。壊れたデータでメモリを使い切らない */
+const MAX_DECISIONS_DATA_BYTES = 32 * 1024 * 1024;
+
+/**
+ * まとめコメントに書けなかった決定待ちを、EPIC に別に残すコメントの目印（書くのは daemon だけ・#5335）。
+ * {@link EPIC_DECISIONS_MARKER} で始めない（始めると、まとめコメントの重複とみなされて消される）。
+ */
+const UNSAVED_DECISIONS_MARKER = '<!-- autopilot-decisions-unsaved -->';
 
 /**
  * 人間が 🙋 を外したところで、Must の直しの回数を数え直す印（PR の会話コメント。書くのは daemon だけ・#2721）。
@@ -148,11 +178,13 @@ function mustFixPlan({ mustCount, round = 1, maxFixes = MAX_MUST_FIX_ROUNDS }) {
  *   In Progress + Self-Reviewing + 🙋 なし（もう一度 review）
  * - **checkpoint**（Awaiting Continuation）→ 🙋 なしで続きを自動で再開（反復上限は既存のまま）。
  *   トラッカーのリリース確認（phase=release-check）の checkpoint は、EPIC の流れでなくても同じ（#4353）
+ * - **レビューの相談**（review と自動の直しの 🙋）→ 受け取らず `plan: 'defer'`（deferral.js が後続の EPIC の Issue にし、
+ *   もう一度 review）。{@link MAX_DEFER_RUNS} 回続いたら止まる（#5391）
  * - **想定外の 🙋**（EPIC の子の triage / discuss / decompose / review で `hitlKind` が許可外）→
  *   🙋 は残す（安全側）が `warnings` に `unexpected-hitl` を足す（daemon が決定待ちに載せる）
  * @param {object} result 検証済み結果
  * @param {{epicFlow?: boolean, priorStatus?: string|null, priorAiStatus?: string|null, maxFixes?: number,
- *   fixBaseRound?: number}} [ctx] `fixBaseRound` は数え直しの印の round（{@link fixResetRound}）
+ *   fixBaseRound?: number, deferRuns?: number}} [ctx] `deferRuns` は後続へ回してやり直した回数。 `fixBaseRound` は数え直しの印の round（{@link fixResetRound}）
  * @returns {{intents: Array<{field:string,value:string|null}>, hitl: boolean,
  *   escalation: object|null, warnings: string[], plan: string|null}}
  */
@@ -172,7 +204,8 @@ function resolveRunOutcome(result, ctx = {}) {
     const set = (pairs) => pairs.map(([field, value]) => ({ field, value }));
     if (result.phase === 'review' && result.signal === 'done' && Number.isInteger(result.mustCount)) {
         // 人間が 🙋 を外したあとの round だけで数える（#2721・{@link fixResetRound}）
-        const round = roundSinceReset(result.round, ctx.fixBaseRound);
+        // 相談を後続へ回してやり直した分は、直しの回数に数えない（#5391）
+        const round = Math.max(1, roundSinceReset(result.round, ctx.fixBaseRound) - (ctx.deferRuns || 0));
         const plan = mustFixPlan({ mustCount: result.mustCount, round, maxFixes: ctx.maxFixes });
         if (plan === 'merge') {
             return { ...base, plan, intents: set([['Status', 'Review'], ['AI Status', null]]), hitl: false };
@@ -195,6 +228,14 @@ function resolveRunOutcome(result, ctx = {}) {
     if (isCheckpointResult(result)) {
         return { ...base, plan: 'continue', hitl: false };
     }
+    if (isDeferrableHitl(result, { epicFlow: true, autoFix })) {
+        // 直っていない Must は後続へ出さない（この PR で悪くなったものを、いまの動きとして通さない）。直しへ回す
+        if (result.phase === 'review' && result.mustCount > 0 && Number.isInteger(result.round)) {
+            return resolveRunOutcome({ ...result, signal: 'done' }, ctx);
+        }
+        if ((ctx.deferRuns || 0) >= MAX_DEFER_RUNS) return { ...base, warnings: ['unexpected-hitl'] };
+        return { ...base, plan: 'defer', intents: set([['Status', 'In Progress'], ['AI Status', 'Self-Reviewing']]), hitl: false };
+    }
     if (result.signal === 'hitl' && EPIC_CHILD_NO_HITL_PHASES.has(result.phase)
         && !EPIC_CHILD_ALLOWED_HITL.has(result.hitlKind)) {
         return { ...base, warnings: ['unexpected-hitl'] };
@@ -204,6 +245,7 @@ function resolveRunOutcome(result, ctx = {}) {
 
 /**
  * 決定待ちの 1 件を正規化する（足りない issue / pr を補い、文字列を整える）。
+ * `evaluation`（相談の評価・#5331）と `evaluationRequired`（{@link decisionsFromResult} の印）は、あるときだけ付ける。
  * @param {object} d 結果ファイルの decisions[] の 1 件
  * @param {{issue?: number, pr?: number|null}} [fill]
  * @returns {object|null} 不正なら null
@@ -214,6 +256,7 @@ function normalizeDecision(d, fill = {}) {
     if (!title) return null;
     const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
     const int = (v) => (Number.isInteger(v) && v > 0 ? v : null);
+    const evaluation = normalizeDecisionEvaluation(d.evaluation);
     return {
         kind: d.kind,
         issue: int(d.issue) || int(fill.issue),
@@ -226,18 +269,24 @@ function normalizeDecision(d, fill = {}) {
         altPr: int(d.altPr),
         preview: str(d.preview),
         altPreview: str(d.altPreview),
+        ...(int(d.followUp) ? { followUp: int(d.followUp) } : {}),
+        ...(str(d.basis) ? { basis: str(d.basis) } : {}),
+        ...(evaluation ? { evaluation } : {}),
+        ...(d.evaluationRequired === true ? { evaluationRequired: true } : {}),
     };
 }
 
 /**
- * 結果ファイルの decisions を正規化して返す。
+ * 結果ファイルの decisions を正規化して返す。人間が案を選ぶ種類には、評価が要る印 `evaluationRequired` を付ける（#5331）。
+ * 印の無いもの（この検査より前に記録したもの）は、確認ページの下書きを止めない（進行中の EPIC を止めないため）。
  * @param {object} result
  * @param {{issue?: number, pr?: number|null}} [fill]
  * @returns {object[]}
  */
 function decisionsFromResult(result, fill = {}) {
     if (!result || !Array.isArray(result.decisions)) return [];
-    return result.decisions.map((d) => normalizeDecision(d, fill)).filter(Boolean);
+    return result.decisions.map((d) => normalizeDecision(d, fill)).filter(Boolean)
+        .map((d) => (CONSULT_DECISION_KINDS.includes(d.kind) ? { ...d, evaluationRequired: true } : d));
 }
 
 /**
@@ -317,7 +366,9 @@ function parseEpicDecisionsData(body) {
     const m = String(body || '').match(EPIC_DECISIONS_DATA_RE);
     if (!m) return [];
     try {
-        const arr = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+        const raw = Buffer.from(m[2], 'base64');
+        const json = m[1] ? zlib.brotliDecompressSync(raw, { maxOutputLength: MAX_DECISIONS_DATA_BYTES }) : raw;
+        const arr = JSON.parse(json.toString('utf8'));
         return Array.isArray(arr) ? arr.map((d) => normalizeDecision(d)).filter(Boolean) : [];
     } catch (_) {
         return [];
@@ -338,24 +389,29 @@ function oneLine(s) {
     return String(s || '').replace(/\s+/g, ' ').trim();
 }
 
-/**
- * 決定待ちのまとめコメントの本文を作る。Issue ごとに並べ、止めているものを先に出す。
- * @param {object[]} entries 正規化済み
- * @returns {string}
- */
-function renderEpicDecisionsComment(entries) {
-    const list = entries || [];
-    const blocking = list.filter((d) => BLOCKING_DECISION_KINDS.has(d.kind)).length;
-    const lines = [
-        `${EPIC_DECISIONS_MARKER} count=${list.length} -->`,
-        '## 決定待ち（autopilot がまとめています）',
-        '',
-        list.length
-            ? `${list.length} 件（止めているもの ${blocking} 件）。EPIC を develop へ出す前に、指揮役が決定ページにまとめて確認します。`
-            : 'まだありません。',
-        '',
-        '> このコメントは daemon だけが書きます。答えはこの Issue に別のコメントで書いてください。',
-    ];
+/** 決定待ち 1 件の読める文（`titleOnly` なら題の行だけ） */
+function decisionLines(d, titleOnly = false) {
+    const label = DECISION_KIND_LABELS[d.kind] || d.kind;
+    const lines = [`- **[${label}]**${d.ref ? ` ${d.ref}` : ''} ${oneLine(d.title)}`];
+    if (titleOnly) return lines;
+    if (d.recommendation) lines.push(`  - AI の案: ${oneLine(d.recommendation)}`);
+    if (d.alternatives.length) lines.push(`  - ほかの案: ${d.alternatives.map(oneLine).join(' ／ ')}`);
+    if (d.followUp) lines.push(`  - 後続の Issue: #${d.followUp}`);
+    if (d.basis) lines.push(`  - 根拠: ${oneLine(d.basis)}`);
+    if (d.adopted) lines.push(`  - 入れたもの: ${oneLine(d.adopted)}`);
+    for (const e of decisionEvaluationList(d.evaluation)) lines.push(`  - ${e.label}: ${oneLine(e.text)}`);
+    const links = [];
+    if (d.pr) links.push(`PR #${d.pr}`);
+    if (d.altPr) links.push(`別案 #${d.altPr}（draft）`);
+    if (d.preview) links.push(`プレビュー ${d.preview}`);
+    if (d.altPreview) links.push(`別案のプレビュー ${d.altPreview}`);
+    if (links.length && (d.kind === 'two-way' || d.altPr || d.preview)) lines.push(`  - ${links.join(' ／ ')}`);
+    return lines;
+}
+
+/** 決定待ちを Issue ごとに並べた行。止めているものを先に出す（`isTitleOnly(d)` が真のものは題の行だけ） */
+function decisionGroupLines(list, isTitleOnly = () => false) {
+    const lines = [];
     const byIssue = new Map();
     for (const d of list) {
         const k = d.issue || 0;
@@ -366,23 +422,72 @@ function renderEpicDecisionsComment(entries) {
         const sorted = [...ds].sort((a, b) => Number(BLOCKING_DECISION_KINDS.has(b.kind)) - Number(BLOCKING_DECISION_KINDS.has(a.kind)));
         const prs = [...new Set(ds.map((d) => d.pr).filter(Boolean))];
         lines.push('', `### ${issue ? `#${issue}` : '（Issue 不明）'}${prs.length ? ` / PR ${prs.map((n) => `#${n}`).join(', ')}` : ''}`);
-        for (const d of sorted) {
-            const label = DECISION_KIND_LABELS[d.kind] || d.kind;
-            lines.push(`- **[${label}]**${d.ref ? ` ${d.ref}` : ''} ${oneLine(d.title)}`);
-            if (d.recommendation) lines.push(`  - AI の案: ${oneLine(d.recommendation)}`);
-            if (d.alternatives.length) lines.push(`  - ほかの案: ${d.alternatives.map(oneLine).join(' ／ ')}`);
-            if (d.adopted) lines.push(`  - 入れたもの: ${oneLine(d.adopted)}`);
-            const links = [];
-            if (d.pr) links.push(`PR #${d.pr}`);
-            if (d.altPr) links.push(`別案 #${d.altPr}（draft）`);
-            if (d.preview) links.push(`プレビュー ${d.preview}`);
-            if (d.altPreview) links.push(`別案のプレビュー ${d.altPreview}`);
-            if (links.length && (d.kind === 'two-way' || d.altPr || d.preview)) lines.push(`  - ${links.join(' ／ ')}`);
-        }
+        for (const d of sorted) lines.push(...decisionLines(d, isTitleOnly(d)));
     }
-    const data = Buffer.from(JSON.stringify(list), 'utf8').toString('base64');
-    lines.push('', `<!-- autopilot-epic-decisions-data:${data} -->`);
-    return lines.join('\n');
+    return lines;
+}
+
+/**
+ * まとめコメントを短くする段（#5335）。上から試し、上限に収まった最初のものを使う。データはどの段でも全部残す。
+ * 短いうちは縮めない（縮めたデータを読めない前の版の道具でも、そのまま読めるように）。
+ */
+const DECISION_BODY_STEPS = [
+    { compress: false },
+    { compress: true },
+    { compress: true, isTitleOnly: (d) => d.kind === 'ai-decision', note: '「AI が決めたこと」は題だけにし、中身を省いて' },
+    { compress: true, isTitleOnly: (d) => !BLOCKING_DECISION_KINDS.has(d.kind), note: '止めているもののほかは題だけにし、中身を省いて' },
+    { compress: true, isShown: (d) => BLOCKING_DECISION_KINDS.has(d.kind), note: '止めているものだけを並べ、ほかを省いて' },
+    { compress: true, isShown: (d) => BLOCKING_DECISION_KINDS.has(d.kind), isTitleOnly: () => true, note: '止めているものの題だけを並べ、ほかを省いて' },
+    { compress: true, isShown: () => false, note: '件数だけにし、一覧を省いて' },
+];
+
+/** 決定待ちの配列を、コメントに埋める文字列にする（{@link EPIC_DECISIONS_DATA_RE} で読み戻す） */
+function encodeDecisionsData(list, compress) {
+    const json = Buffer.from(JSON.stringify(list), 'utf8');
+    if (!compress) return json.toString('base64');
+    const params = { [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT };
+    return `br:${zlib.brotliCompressSync(json, { params }).toString('base64')}`;
+}
+
+/**
+ * 決定待ちのまとめコメントの本文を作る。Issue ごとに並べ、止めているものを先に出す。
+ * 上限（{@link MAX_EPIC_DECISIONS_BYTES}）に収まるまで {@link DECISION_BODY_STEPS} の順に短くする。
+ * 番号（D<n>）はデータの並びで振るので、並びは変えない。
+ * @param {object[]} entries 正規化済み
+ * @returns {string}
+ * @throws {Error} いちばん短くしても上限を超えるとき（黙って捨てない）
+ */
+function renderEpicDecisionsComment(entries) {
+    const list = entries || [];
+    const blocking = list.filter((d) => BLOCKING_DECISION_KINDS.has(d.kind)).length;
+    const isRecord = (d) => RECORD_DECISION_KINDS.has(d.kind);
+    const pending = list.filter((d) => !isRecord(d)).length;
+    let compressed = null;
+    let bytes = 0;
+    for (const step of DECISION_BODY_STEPS) {
+        if (step.compress && compressed === null) compressed = encodeDecisionsData(list, true);
+        const shown = step.isShown ? list.filter(step.isShown) : list;
+        const records = shown.filter(isRecord);
+        const body = [
+            `${EPIC_DECISIONS_MARKER} count=${list.length}${pending < list.length ? ` pending=${pending}` : ''} -->`,
+            '## 決定待ち（autopilot がまとめています）',
+            '',
+            list.length
+                ? `${pending} 件（止めているもの ${blocking} 件）。EPIC を develop へ出す前に、指揮役が決定ページにまとめて確認します。`
+                : 'まだありません。',
+            '',
+            '> このコメントは daemon だけが書きます。答えはこの Issue に別のコメントで書いてください。',
+            ...(step.note ? ['>', `> コメントの長さの上限に近いので、${step.note}います。全部の中身は、このコメントに埋めたデータにあります。`] : []),
+            ...decisionGroupLines(shown.filter((d) => !isRecord(d)), step.isTitleOnly),
+            ...(records.length ? ['', '<details>', `<summary>記録 ${records.length} 件（人間の判断は要りません）</summary>`,
+                ...decisionGroupLines(records, step.isTitleOnly), '', '</details>'] : []),
+            '',
+            `<!-- autopilot-epic-decisions-data:${step.compress ? compressed : encodeDecisionsData(list, false)} -->`,
+        ].join('\n');
+        bytes = Buffer.byteLength(body);
+        if (bytes <= MAX_EPIC_DECISIONS_BYTES) return body;
+    }
+    throw new Error(`決定待ち ${list.length} 件は、短くしても ${bytes} バイトで、コメントの長さの上限（${MAX_EPIC_DECISIONS_BYTES} バイト）を超える`);
 }
 
 /**
@@ -390,13 +495,36 @@ function renderEpicDecisionsComment(entries) {
  * @param {object|null} existingComment {@link findEpicDecisionsComment} の結果
  * @param {object[]} incoming 足す決定待ち（正規化済み）
  * @returns {string|null}
+ * @throws {Error} 前の分を読めないとき（新しい分だけで上書きして、前の分を消さない・#5335）と、上限を超えるとき
  */
 function nextEpicDecisionsBody(existingComment, incoming) {
     if (!incoming || !incoming.length) return null;
     const prev = existingComment ? parseEpicDecisionsData(existingComment.body) : [];
+    if (existingComment && !prev.length && /<!--\s*autopilot-epic-decisions\s+count=[1-9]/.test(String(existingComment.body || ''))) {
+        throw new Error('決定待ちのまとめコメントのデータを読めないので、上書きしない');
+    }
     const merged = mergeDecisionEntries(prev, incoming);
     const body = renderEpicDecisionsComment(merged);
     return existingComment && existingComment.body === body ? null : body;
+}
+
+/**
+ * まとめコメントに書けなかった決定待ちを、EPIC に別に残すコメントの本文（#5335）。
+ * @param {object[]} entries 書けなかった決定待ち（正規化済み）
+ * @returns {string}
+ */
+function renderUnsavedDecisionsComment(entries) {
+    const render = (isTitleOnly) => [
+        UNSAVED_DECISIONS_MARKER,
+        `## ⚠️ 決定待ち ${entries.length} 件を、まとめコメントに書けませんでした`,
+        '',
+        '次の決定待ちは「決定待ち」のまとめコメントに入っていません（確認ページの下書きにも出ません）。EPIC を確かめるときは、このコメントも見てください。',
+        '書けなかった理由は daemon のログにあります。',
+        ...(isTitleOnly ? ['長すぎるので、題だけを残します。'] : []),
+        ...decisionGroupLines(entries, () => isTitleOnly),
+    ].join('\n');
+    const full = render(false);
+    return Buffer.byteLength(full) <= MAX_EPIC_DECISIONS_BYTES ? full : render(true);
 }
 
 /**
@@ -734,6 +862,7 @@ module.exports = {
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
+    MAX_EPIC_DECISIONS_BYTES, UNSAVED_DECISIONS_MARKER, renderUnsavedDecisionsComment,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, latestChecks, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
     isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset, fixResetRoundFromUnlabels,
 };

@@ -29,6 +29,7 @@ const crypto = require('crypto');
 const {
     isAutopilotBot, permissionLoginsFor, sanitizeForSurface, loginLabel, HOST_CHECKOUT_PREFIX,
 } = require('./phases');
+const { evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 const { hostHandoffText } = require('./monitor-assist');
 const { BUILTIN_TASKS, DEFAULT_TASK_TZ, parseTzOffset, parseCron, nextCronRun } = require('./tasks');
 
@@ -564,6 +565,9 @@ function askedLines(questions, assist) {
         for (const o of q.options || []) {
             out.push(`- \`${line(o.key, 40).replace(/`/g, '')}\` ${line(o.label, 200)}${o.desc ? ` — ${line(o.desc, 300)}` : ''}${q.recommended === o.key ? ' **（おすすめ）**' : ''}`);
         }
+        // AI の評価（#5331）。モニターでは答えられないので、根拠もここで読めるようにする。入れ子の字下げは残す
+        const evaluation = evaluationLines(q);
+        if (evaluation.length) out.push('', '**AI の評価**', '', ...evaluation.map((l) => /^ */.exec(l)[0] + line(l, MAX_EVALUATION_LINE)));
         out.push('');
     }
     if (assist) {
