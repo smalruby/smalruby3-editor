@@ -170,7 +170,7 @@ if (LOCALE === 'ja') {
         (await page.textContent('[data-testid="classroom-teacher-panel-submitted"]')).includes('提出 12 / 36'),
         'submitted / joined count');
     await check(
-        (await page.textContent('[data-testid="classroom-teacher-panel-kick-count"]')).includes('退室依頼 3'),
+        (await page.textContent('[data-testid="classroom-teacher-panel-kick-count"]')).includes('席を待っている 3'),
         'kick request count tag');
 }
 const vpName = `${VIEWPORT.width}x${VIEWPORT.height}`;

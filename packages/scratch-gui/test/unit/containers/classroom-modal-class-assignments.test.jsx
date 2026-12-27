@@ -3,11 +3,11 @@
  * クラスの課題を選ぶ（EPIC #2704）: 一覧を開く・移る・番号が使用中・席が無い・移る前の確認。
  * 見た目のコンポーネントはスタブにして、container が渡す props と API の呼び方だけを見る。
  */
+import { act, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { act, render } from '@testing-library/react';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import {
     clearPendingKickRequest,
@@ -38,14 +38,14 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 let mockProps = null;
 jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => ({
     __esModule: true,
-    default: props => {
+    default: (props) => {
         mockProps = props;
         return null;
     },
 }));
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
     __esModule: true,
-    default: Component => Component,
+    default: (Component) => Component,
 }));
 jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
@@ -120,7 +120,7 @@ const target = list.assignments[1];
 describe('ClassroomModal class assignments (EPIC #2704)', () => {
     beforeEach(() => {
         mockProps = null;
-        Object.values(mockApi).forEach(fn => fn.mockReset());
+        Object.values(mockApi).forEach((fn) => fn.mockReset());
         mockStartSubmit.mockReset();
         mockHandleJoined.mockReset();
         mockHandleJoined.mockResolvedValue('student-joined');
@@ -223,7 +223,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             await mockProps.onSelectClassAssignment(target);
         });
         expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
-        const action = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
+        const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
         expect(action).toMatchObject({ classroomId: 'a2', groupId: 'g1', joinCode: null, sessionToken: 'tok2' });
         expect(mockProps.phase).toBe('student-joined');
         expect(JSON.parse(window.localStorage.getItem('smalruby:classroom:classSeatIds'))).toEqual({
@@ -250,7 +250,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
 
     test.each(['submitted', 'returned'])(
         'asks before moving from a %s assignment with the changes since submitting (#3869)',
-        submissionStatus => {
+        (submissionStatus) => {
             renderModal({ projectChanged: true, classroom: { ...session, submissionStatus } });
             act(() => mockProps.onSelectClassAssignment(target));
             expect(mockProps.switchConfirm).toEqual({
@@ -331,7 +331,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             let answerList;
             mockApi.listClassAssignments.mockImplementation(
                 () =>
-                    new Promise(resolve => {
+                    new Promise((resolve) => {
                         answerList = resolve;
                     }),
             );
@@ -509,10 +509,10 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             [
                 'a taken seat',
                 { status: 409, body: { seatNumber: 3 } },
-                p => expect(p.switchKickPending).toMatchObject({ requestId: 'r1', seatNumber: 3 }),
+                (p) => expect(p.switchKickPending).toMatchObject({ requestId: 'r1', seatNumber: 3 }),
             ],
-            ['no seat for the number', { status: 400 }, p => expect(p.classAssignmentsNotice).toMatch(/03/)],
-            ['an error', { status: 500 }, p => expect(p.error).toBeTruthy()],
+            ['no seat for the number', { status: 400 }, (p) => expect(p.classAssignmentsNotice).toMatch(/03/)],
+            ['an error', { status: 500 }, (p) => expect(p.error).toBeTruthy()],
         ])('%s', async (_name, fields, check) => {
             mockApi.switchClassroom.mockRejectedValue(Object.assign(new Error('no'), fields));
             mockApi.createSwitchKickRequest.mockResolvedValue({ requestId: 'r1' });
@@ -603,7 +603,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             await act(async () => {
                 await mockProps.onSelectClassAssignment({ ...target, status: 'inProgress' });
             });
-            const action = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
+            const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
             expect(action.startedBefore).toBe(true);
         });
 
@@ -614,7 +614,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             await act(async () => {
                 await mockProps.onSelectClassAssignment(target);
             });
-            const action = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
+            const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
             expect(action.startedBefore).toBe(false);
         });
 
@@ -630,7 +630,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             await act(async () => {
                 await mockProps.onSelectClassAssignment(target);
             });
-            const action = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
+            const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
             expect(action.startedBefore).toBe(true);
         });
 
@@ -657,7 +657,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
     });
 
     describe('the answer seen while the modal was closed (#3580)', () => {
-        const saveAnswered = answer =>
+        const saveAnswered = (answer) =>
             savePendingKickRequest({
                 requestId: 'r1',
                 toClassroomId: 'a2',
@@ -689,7 +689,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             let answerVerify;
             mockApi.verifySession.mockImplementation(
                 () =>
-                    new Promise(resolve => {
+                    new Promise((resolve) => {
                         answerVerify = resolve;
                     }),
             );

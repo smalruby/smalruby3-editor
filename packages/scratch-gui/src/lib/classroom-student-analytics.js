@@ -137,7 +137,7 @@ const buildClassroomStudentEvent = (action, params = {}) => {
         action,
         label: undefined, // eslint-disable-line no-undefined
     };
-    CLASSROOM_STUDENT_PARAM_KEYS.forEach(key => {
+    CLASSROOM_STUDENT_PARAM_KEYS.forEach((key) => {
         event[key] = allowedValue(key, params[key]);
     });
     return event;
@@ -176,7 +176,7 @@ const secondsSince = (from, now) => {
  * @param {?object} err - lookupClassroom が投げたもの（うまくいったら null）。
  * @returns {string} ok / not_found / closed / error
  */
-const joinCodeResult = err => {
+const joinCodeResult = (err) => {
     if (!err) return 'ok';
     const msg = err.message || '';
     if (err.isNetworkError) return 'error';
@@ -205,7 +205,7 @@ const seatViewParams = (previousSeat, takenSeats) => {
  * @param {?string} submissionStatus - submitted / returned / それ以外。
  * @returns {string} first / resubmit / returned
  */
-const submitOpenState = submissionStatus => {
+const submitOpenState = (submissionStatus) => {
     if (submissionStatus === 'returned') return 'returned';
     if (submissionStatus === 'submitted') return 'resubmit';
     return 'first';
@@ -231,7 +231,7 @@ const welcomeMain = ({ mainIsLesson = false, mainIsCurrent = false, mainIsStarte
  * @param {object} input - studentCurrentStep と同じ。
  * @returns {?string} 段の名前・'complete'。生徒の画面でなければ null。
  */
-const modalCloseStep = input => studentCurrentStep(input);
+const modalCloseStep = (input) => studentCurrentStep(input);
 
 /**
  * 「提出しよう」の吹き出しの出来事（classroom-submit-reminder-events.js）を GA のイベントにする。
@@ -239,7 +239,7 @@ const modalCloseStep = input => studentCurrentStep(input);
  * @param {?object} event - 吹き出しの出来事。
  * @returns {?{action: string, params: object}} 送るもの。送らないなら null。
  */
-const submitReminderGaEvent = event => {
+const submitReminderGaEvent = (event) => {
     if (!event) return null;
     if (event.type === 'shown') {
         if (event.resumed) return null;

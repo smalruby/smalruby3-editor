@@ -37,9 +37,9 @@ const ClassroomTeacherKickAlerts = () => {
     const intl = useIntl();
     const dispatch = useDispatch();
     // Always mounted, so it must survive embeds that omit the classroom reducer.
-    const loggedIn = useSelector(state => !!state.scratchGui.classroom?.teacherLoggedIn);
-    const requests = useSelector(state => state.scratchGui.classroom?.teacherKickRequests || []);
-    const listOpen = useSelector(state => !!state.scratchGui.classroom?.teacherKickListOpen);
+    const loggedIn = useSelector((state) => !!state.scratchGui.classroom?.teacherLoggedIn);
+    const requests = useSelector((state) => state.scratchGui.classroom?.teacherKickRequests || []);
+    const listOpen = useSelector((state) => !!state.scratchGui.classroom?.teacherKickListOpen);
     const [toastOpen, setToastOpen] = useState(false);
     const [busyIds, setBusyIds] = useState([]);
     const [error, setError] = useState(null);
@@ -56,11 +56,11 @@ const ClassroomTeacherKickAlerts = () => {
     }, [loggedIn, hideToast]);
 
     const handleRequests = useCallback(
-        data => {
+        (data) => {
             const next = data.requests || [];
             dispatch(setTeacherKickRequests(next));
             const fresh = newKickRequestIds(seenIdsRef.current, next);
-            next.forEach(r => seenIdsRef.current.add(r.requestId));
+            next.forEach((r) => seenIdsRef.current.add(r.requestId));
             if (fresh.length === 0) return;
             setError(null);
             setToastOpen(true);
@@ -74,7 +74,7 @@ const ClassroomTeacherKickAlerts = () => {
         async (request, call, { freesSeat = false } = {}) => {
             const token = getCachedTeacherIdToken();
             if (!token) return;
-            setBusyIds(ids => [...ids, request.requestId]);
+            setBusyIds((ids) => [...ids, request.requestId]);
             setError(null);
             try {
                 await call(token, request.classroomId, request.requestId);
@@ -87,18 +87,18 @@ const ClassroomTeacherKickAlerts = () => {
             } catch {
                 setError(intl.formatMessage(messages.actionFailed));
             } finally {
-                setBusyIds(ids => ids.filter(id => id !== request.requestId));
+                setBusyIds((ids) => ids.filter((id) => id !== request.requestId));
             }
         },
         [dispatch, intl],
     );
 
     const handleApprove = useCallback(
-        request => runAction(request, (...args) => classroomAPI.approveKickRequest(...args), { freesSeat: true }),
+        (request) => runAction(request, (...args) => classroomAPI.approveKickRequest(...args), { freesSeat: true }),
         [runAction],
     );
     const handleReject = useCallback(
-        request => runAction(request, (...args) => classroomAPI.rejectKickRequest(...args)),
+        (request) => runAction(request, (...args) => classroomAPI.rejectKickRequest(...args)),
         [runAction],
     );
 
@@ -113,7 +113,7 @@ const ClassroomTeacherKickAlerts = () => {
 
     // Reuse the teacher menu's "いまの課題を開く" jump (#1199) for the request's assignment.
     const handleOpenAssignment = useCallback(
-        request => {
+        (request) => {
             handleLater();
             dispatch(setTeacherLastSelection({ classroomId: request.classroomId, groupId: request.groupId || null }));
             dispatch(requestTeacherNavigation('current-assignment'));

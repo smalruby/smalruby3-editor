@@ -46,6 +46,7 @@ const ClassroomModal = ({
     joinedInfo,
     kickedNotice,
     kickRequestPending,
+    seatLostNotice = false,
     kickRequestRejectedNotice,
     error,
     errorActionHandler,
@@ -271,6 +272,7 @@ const ClassroomModal = ({
                         kickRequestRejectedNotice={kickRequestRejectedNotice}
                         previousSeat={previousSeat}
                         seatCount={seatCount}
+                        seatLostNotice={seatLostNotice}
                         selectedSeat={selectedSeat}
                         onConfirmJoin={onConfirmJoin}
                         onDismissKickRequestRejectedNotice={onDismissKickRequestRejectedNotice}
@@ -525,6 +527,7 @@ ClassroomModal.propTypes = {
     // ×, the overlay or Escape (sends the GA modal_close before closing, #1831); onClose when absent
     onDismiss: PropTypes.func,
     onStopWaiting: PropTypes.func,
+    seatLostNotice: PropTypes.bool,
     // sends a classroom_student GA event: (action, params) (#1831)
     onTrack: PropTypes.func,
     // grows each time the welcome back screen's status check succeeds (GA welcome_view, #1831)

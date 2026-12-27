@@ -185,7 +185,7 @@ describe('forgetSeatIn (#1796)', () => {
 
 describe('seatWaitRemaining (#5374)', () => {
     const now = Date.parse('2027-04-12T00:10:00.000Z');
-    const ago = ms => new Date(now - ms).toISOString();
+    const ago = (ms) => new Date(now - ms).toISOString();
 
     test('the teacher is called after one minute', () => {
         expect(SEAT_CALL_TEACHER_MS).toBe(60000);

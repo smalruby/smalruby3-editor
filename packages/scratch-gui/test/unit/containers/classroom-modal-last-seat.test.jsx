@@ -3,11 +3,11 @@
  * 前回の番号（localStorage `smalruby:classroom:lastSeats`）のつなぎこみ (#1796)。
  * 見た目のコンポーネントはスタブにして、container が渡す props と保存の中身だけを見る。
  */
+import { act, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { act, render } from '@testing-library/react';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import {
     clearPendingKickRequest,
@@ -36,14 +36,14 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 let mockProps = null;
 jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => ({
     __esModule: true,
-    default: props => {
+    default: (props) => {
         mockProps = props;
         return null;
     },
 }));
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
     __esModule: true,
-    default: Component => Component,
+    default: (Component) => Component,
 }));
 jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
@@ -54,7 +54,7 @@ jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssig
 let mockPolling = null;
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({
     __esModule: true,
-    default: options => {
+    default: (options) => {
         mockPolling = options;
     },
 }));
@@ -105,7 +105,7 @@ const lookup = (extra = {}) => ({
     ...extra,
 });
 
-const joined = seatNumber => ({
+const joined = (seatNumber) => ({
     classroomId: 'c1',
     className: '1年1組',
     assignmentName: '課題',
@@ -182,7 +182,7 @@ describe('ClassroomModal previous seat (#1796)', () => {
         await act(async () => {
             await mockProps.onConfirmJoin();
         });
-        const action = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
+        const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
         expect(action.startedBefore).toBe(kept);
     });
 
@@ -271,7 +271,7 @@ describe('ClassroomModal previous seat (#1796)', () => {
 
     describe('the picked seat is in use (#5374)', () => {
         const taken = Object.assign(new Error('taken'), { status: 409 });
-        const pick = async seat => {
+        const pick = async (seat) => {
             act(() => mockProps.onSelectSeat(seat));
             await act(async () => {
                 await mockProps.onConfirmJoin();
@@ -364,6 +364,39 @@ describe('ClassroomModal previous seat (#1796)', () => {
                 await mockProps.onJoinWithCode('ABC123');
             });
             expect(mockProps.kickRequestPending).toBeNull();
+        });
+    });
+
+    describe('the seat was taken over by another device (#5374)', () => {
+        const session = { role: 'student', sessionToken: 'tok', classroomId: 'c1', seatNumber: 8 };
+        const lost = Object.assign(new Error('gone'), { status: 401 });
+
+        test('goes back to the seat numbers without a join code or a reason', async () => {
+            mockVerifySession.mockRejectedValue(lost);
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal({ ...session, joinCode: 'ABC123' });
+            await flush();
+            expect(mockLookupClassroom).toHaveBeenCalledWith('ABC123');
+            expect(mockProps.phase).toBe('student-seat');
+            expect(mockProps.seatLostNotice).toBe(true);
+            expect(mockProps.kickedNotice).toBeNull();
+        });
+
+        test('the assignment is gone too: the join screen, as before', async () => {
+            mockVerifySession.mockRejectedValue(lost);
+            mockLookupClassroom.mockRejectedValue(Object.assign(new Error('none'), { status: 404 }));
+            renderModal({ ...session, joinCode: 'ABC123' });
+            await flush();
+            expect(mockProps.phase).toBe('student-join');
+        });
+
+        test('opening an assignment normally shows no such notice', async () => {
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal();
+            await act(async () => {
+                await mockProps.onJoinWithCode('ABC123');
+            });
+            expect(mockProps.seatLostNotice).toBe(false);
         });
     });
 });

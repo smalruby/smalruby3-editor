@@ -229,18 +229,21 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-seat-grid` | div | 席番号グリッド |
 | `classroom-seat-heading` | div | 見出しの行（「出席番号を選んでください」と、あれば `classroom-seat-previous`） |
 | `classroom-seat-previous` | div | 見出しと同じ行の「前回は NN 番でした」（この PC で同じクラスに前に入った番号があるときだけ。localStorage `smalruby:classroom:lastSeats`） |
-| `classroom-seat-{n}` | button | 席番号 n のボタン。使用中は `classroom-status-icon-occupied` と「使用中」の字を含み、`data-occupied="1"`（押せる。押すと退室依頼ダイアログ）。前回の番号は `data-previous="1"`（光る枠だけで、選ばれない。`aria-describedby` で `classroom-seat-previous` を指す）。30 秒たったときに 1 回光る使用中の席は `data-flash="1"` |
+| `classroom-seat-{n}` | button | 番号 n のボタン。どの番号も同じ見た目で押せる。前回の番号は `data-previous="1"`（光る枠だけで、選ばれない。`aria-describedby` で `classroom-seat-previous` を指す） |
 | `classroom-selected-seat` | div (hidden) | 選択中の席番号 |
 | `classroom-seat-number-toggle` | button | 「番号が見つからないとき」（グリッドの下）。押すと番号入力フォームが開く（開いたあとは消える） |
 | `classroom-seat-number-form` | form | 出席番号の数値入力フォーム（`classroom-seat-number-toggle` を押したときだけ、グリッドの下） |
-| `classroom-seat-number-input` | input | 出席番号の入力欄（1〜定員。全角数字も可）。入力した番号のセルは `data-typed` で強調 |
-| `classroom-seat-number-submit` | button | 「この番号にする」。空席なら選択→確認、使用中なら退室依頼ダイアログ |
+| `classroom-seat-number-input` | input | 出席番号の入力欄（1〜定員。全角数字も可） |
+| `classroom-seat-number-submit` | button | 「この番号にする」。確認へ |
 | `classroom-seat-number-error` | div | 範囲外・数字以外の入力エラー |
-| `classroom-seat-idle-guide` | div | 右の列の案内の枠（使用中ボタンの小さな絵つき）。`data-variant="idle"` = グリッドが出てから 30 秒選ばれないとき（使用中の席があるときだけ）、`data-variant="previousTaken"` = 前回の番号が使用中のとき（すぐ出る）。確認・退室依頼ダイアログ・依頼の承認待ちの間は出ない |
-| `classroom-seat-confirm` | div | 席を選んだあとの確認ステップ（座席グリッドの代わりに表示。確認文・［選び直す］・［参加する］を含む） |
-| `classroom-seat-confirm-message` | div | 参加確定前の大きな確認「出席番号 NN で参加します」 |
+| `classroom-seat-lost-banner` | div | 右の列の「もう一度、出席番号を選んでください。」（別の端末が席を引き継いだなどでセッションが切れたとき） |
+| `classroom-seat-confirm` | div | 席を選んだあとの確認ステップ（座席グリッドの代わりに表示。確認の文・主ボタン・「選び直す」を含む） |
+| `classroom-seat-confirm-message` | div | 大きな確認「あなたの出席番号は NN 番でまちがいありませんか？」 |
 | `classroom-seat-reselect` | button | 「選び直す」（小さなリンク）。座席グリッドに戻る |
-| `classroom-confirm-seat` | button | 席番号確定・参加（席を選んだあとの確認ステップにだけ表示） |
+| `classroom-confirm-seat` | button | 「はい、NN 番です」。その番号で参加（番号を選んだあとの確認にだけ表示） |
+| `classroom-seat-waiting` | div | 席を待つ画面（選んだ番号が 8 時間以内に使われていたとき、座席グリッドの代わりに表示。5 秒ごとに lookupClassroom を見張り、席が空いたら自動参加） |
+| `classroom-seat-waiting-message` | div | 待つ画面の文。はじめは `data-call="0"`、1 分たつと `data-call="1"`（「手をあげて、先生を呼んでください」） |
+| `classroom-seat-waiting-stop` | button | 「選び直す」。待つのをやめて座席グリッドに戻る（先生のお知らせも消える） |
 
 ### 生徒: 参加完了
 
@@ -911,15 +914,15 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-menu-notifications` | span | 「お知らせ」 |
 | `classroom-teacher-menu-notifications-badge` | span | 「お知らせ」項目の未読バッジ |
 | `classroom-teacher-menu-logout` | span | 「ログアウト」 |
-| `classroom-teacher-menu-kick-requests` | span | 「退室依頼（N件）」（未処理の退室依頼があるときのみ。#1200） |
-| `classroom-teacher-menu-kick-requests-badge` | span | 「退室依頼」項目のバッジ |
+| `classroom-teacher-menu-kick-requests` | span | 「席を待っている生徒（N件）」（待っている生徒がいるときのみ。#1200） |
+| `classroom-teacher-menu-kick-requests-badge` | span | 「席を待っている生徒」項目のバッジ |
 | `classroom-teacher-menu-status-panel` | span | 「いまの課題の状況」（フローティングパネルを開く。#1203） |
 
 #### 退室依頼のトースト（先生ログイン中・#1200）
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（新しい依頼で 30 秒表示。メニューから開くと一覧） |
+| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（席を待つ生徒がいると、答えるか「あとで」を押すまで表示。メニューから開くと一覧） |
 | `classroom-teacher-kick-toast-request` | div | 依頼 1 件（`data-request-id` に requestId） |
 | `classroom-teacher-kick-toast-reason` | div | 依頼のひと言 |
 | `classroom-teacher-kick-toast-approve` | button | 承認 |
@@ -943,7 +946,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-panel-assignment` | select | 課題の切り替え |
 | `classroom-teacher-panel-seated` | span | 着席（目安） N / 定員 |
 | `classroom-teacher-panel-submitted` | span | 提出 N / 参加数 |
-| `classroom-teacher-panel-kick-count` | span | 退室依頼 N（この課題の退室依頼があるときだけ。数の札の行） |
+| `classroom-teacher-panel-kick-count` | span | 席を待っている N（この課題で待っている生徒がいるときだけ。数の札の行） |
 | `classroom-teacher-panel-grid` | div | 座席ミニグリッド |
 | `classroom-teacher-panel-seat-<N>` | button | 座席 N（`data-member-id`。押すとメンバー詳細へ。色は `data-seat-color`、レッスンの課題は `data-lesson-state`） |
 | `classroom-teacher-panel-seat-stuck-<N>` | span | 座席 N の「!」（同じチャレンジに 10 分以上・レッスンの課題だけ） |
@@ -990,20 +993,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 |------------|------|------|
 | `classroom-kicked-banner` | div | 生徒の seat 画面に表示する「先生によって退室させられました」バナー |
 | `classroom-kicked-banner-dismiss` | button | バナーの × |
-| `kick-request-confirm-dialog` | div | 「使用中の席」をタップしたとき表示される退室依頼ダイアログ |
-| `kick-request-reason-input` | textarea | 任意のひと言入力欄（200 字制限）|
-| `kick-request-submit` | button | 「先生にお願いする」（依頼を送信・主ボタン） |
-| `kick-request-cancel` | button | 「やめる」（小さなリンク。ダイアログを閉じ、30 秒を数え直す） |
-| `kick-request-error` | div | 依頼送信エラー表示 |
-| `kick-request-pending-banner` | div | 「先生に依頼中です…」バナー（依頼が生きている間・タブ表示中だけ 5 秒ごとに lookupClassroom を polling。承認で席が空いたらその席で自動参加）|
-| `kick-request-pending-note` | div | 依頼中バナー内の補足「先生に届いています。先生が確認しに来ます。待つ間スモウルビーを使っていてもかまいません…」 |
-| `kick-request-rejected-banner` | div | 「依頼は受理されませんでした」バナー (却下 / TTL 期限切れ検出時に pending と差し替え) |
+| `kick-request-rejected-banner` | div | 「先生が、出席番号NNの席を用意しませんでした。先生に声をかけてください。」（ことわられた / 1 時間の TTL が切れた） |
 | `kick-request-rejected-banner-dismiss` | button | × ボタン |
 | `classroom-seat-kick-request-{seatNumber}` | span | 先生の課題詳細の座席グリッドに表示する退室依頼アイコン（`classroom-status-icon-kickRequested`）のバッジ |
 | `classroom-member-kick-request-panel` | div | 先生メンバー詳細パネルに表示される依頼一覧 |
 | `classroom-kick-request-row-{requestId}` | div | 1 リクエストの行 |
-| `classroom-kick-request-approve-{requestId}` | button | 承認（kick + リクエスト削除）。色はトースト・状況のパネルの［承認］と同じ濃いオレンジ（`$color-attention-action`）。確認を挟まずに退室させる |
-| `classroom-kick-request-reject-{requestId}` | button | 却下（リクエストのみ削除）|
+| `classroom-kick-request-approve-{requestId}` | button | 「席を用意する」（kick + リクエスト削除）。色はお知らせ・状況のパネルの［席を用意する］と同じ濃いオレンジ（`$color-attention-action`）。確認を挟まずに退室させる |
+| `classroom-kick-request-reject-{requestId}` | button | 「ことわる」（リクエストのみ削除）|
 
 ### お知らせセンター (先生)
 
@@ -1078,18 +1074,17 @@ http://localhost:8601?no_beforeunload=1&devlogin=<DEV_BYPASS_TOKEN>
 
 #### 生徒の参加から提出までの通し（stg・ブランチプレビュー）
 
-生徒の画面（参加 → 番号 → はじめる → つくる → 提出・入り直し・共用の PC・使用中の番号）を、stg の API で先生 1・生徒 3 の通しで確かめるのが `tools/playwright-verify/verify-classroom-student-flow-e2e.mjs` です。
+生徒の画面（参加 → 番号 → はじめる → つくる → 提出・入り直し・共用の PC・使われている番号）を、stg の API で先生 1・生徒 3 の通しで確かめるのが `tools/playwright-verify/verify-classroom-student-flow-e2e.mjs` です。
 
 ```bash
 # 確かめるブランチのプレビュー（stg の API を見る）がブランチの先頭から作られていることを先に確かめる
 git ls-remote origin refs/heads/<branch>          # PR の preview-deploy のコメント・CI の run と見比べる
 cd tools/playwright-verify
 BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e.mjs
-SKIP_IDLE=1 BASE=... node verify-classroom-student-flow-e2e.mjs   # 30 秒待つ確認を飛ばす
 ```
 
 - 前提: `.env` の `DEV_BYPASS_TOKEN`（スクリプトが読み、ログに出さない）。headless・同梱の chromium で動く（Playwright MCP は使わない）。
-- 見るもの: 各画面の帯の段・主ボタンが 1 つ・1300×600 でページとクラスの画面がスクロールしないこと、メニューバーの「提出する」→「提出済み ✓」→「返却済み ✓」、始め方の主ボタン（いまのまま・前回・スターター・レッスン）、前回の番号・30 秒の案内・退室依頼と承認、クラスから出る、出席番号がちがう、en / ja-Hira、スマホのドロワー。
+- 見るもの: 各画面の帯の段・主ボタンが 1 つ・1300×600 でページとクラスの画面がスクロールしないこと、メニューバーの「提出する」→「提出済み ✓」→「返却済み ✓」、始め方の主ボタン（いまのまま・前回・スターター・レッスン）、前回の番号・席を待つ画面と先生の［席を用意する］・待つのをやめる、クラスから出る、出席番号がちがう、en / ja-Hira、スマホのドロワー。
 - 片付け: 作ったクラス（「段2.5検証-」）と課題はアーカイブする。途中で落ちて残ったクラスも次の実行で片付く。
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。

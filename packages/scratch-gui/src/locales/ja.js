@@ -402,6 +402,7 @@ export default {
     'gui.classroom.studentJoin.hintTitle': 'ヒント',
     'gui.classroom.studentJoin.historyLabel': '前に参加した課題',
     'gui.classroom.studentJoin.historyPlaceholder': 'これまでに参加したクラス・課題の参加コード',
+    'gui.classroom.studentSeat.seatLost': 'もう一度、出席番号を選んでください。',
     'gui.classroom.studentSeat.prompt': '出席番号を選んでください',
     'gui.classroom.studentSeat.join': 'はい、{seatNumber} 番です',
     'gui.classroom.studentSeat.numberInputLabel': '出席番号',

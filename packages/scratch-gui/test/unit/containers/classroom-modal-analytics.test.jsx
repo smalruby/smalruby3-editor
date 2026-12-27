@@ -4,11 +4,11 @@
  * container が送る classroom_student のイベントだけを見る。おかえりなさい（welcome_view）だけは
  * 本物の StudentStatusView を描いて、状態の確かめの成功・失敗の経路を通す。
  */
+import { act, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { act, render } from '@testing-library/react';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import { clearPendingKickRequest, savePendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
 import { LAST_SEATS_STORAGE_KEY } from '../../../src/lib/classroom-last-seats-storage.js';
@@ -41,7 +41,7 @@ jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => {
     ).default;
     return {
         __esModule: true,
-        default: props => {
+        default: (props) => {
             mockProps = props;
             if (props.phase !== 'student-status') return null;
             return mockReact.createElement(StudentStatusView, {
@@ -59,7 +59,7 @@ jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => {
 });
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
     __esModule: true,
-    default: Component => Component,
+    default: (Component) => Component,
 }));
 let mockUrlParams = {};
 jest.mock('../../../src/lib/url-params.js', () => ({
@@ -75,7 +75,7 @@ jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssig
 let mockPolling = null;
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({
     __esModule: true,
-    default: args => {
+    default: (args) => {
         mockPolling = args;
     },
 }));
@@ -124,7 +124,7 @@ const lookup = (extra = {}) => ({
     ...extra,
 });
 
-const joined = seatNumber => ({
+const joined = (seatNumber) => ({
     classroomId: 'c1',
     className: '1年1組',
     assignmentName: '課題',
@@ -134,14 +134,14 @@ const joined = seatNumber => ({
     hasAssignment: false,
 });
 
-const studentEvents = () => mockEvent.mock.calls.map(([e]) => e).filter(e => e.category === 'classroom_student');
-const eventsOf = action => studentEvents().filter(e => e.action === action);
+const studentEvents = () => mockEvent.mock.calls.map(([e]) => e).filter((e) => e.category === 'classroom_student');
+const eventsOf = (action) => studentEvents().filter((e) => e.action === action);
 
 // Things that identify a class or a student must never reach GA.
 const IDENTIFIERS = ['ABC123', '1年1組', '課題', 'tok', 'm5', 'c1', 'g1'];
 const expectNoIdentifiers = () => {
-    studentEvents().forEach(event => {
-        Object.values(event).forEach(value => expect(IDENTIFIERS).not.toContain(value));
+    studentEvents().forEach((event) => {
+        Object.values(event).forEach((value) => expect(IDENTIFIERS).not.toContain(value));
         expect(event).not.toHaveProperty('seatNumber');
     });
 };
@@ -306,7 +306,7 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             mockCreateKickRequest.mockRejectedValue({ status: 500 });
             await sendRequest();
             act(() => mockProps.onStopWaiting());
-            expect(eventsOf('kick_request').map(e => e.result)).toEqual(['error', 'canceled']);
+            expect(eventsOf('kick_request').map((e) => e.result)).toEqual(['error', 'canceled']);
         });
 
         test('答えを受けたら起点を戻す（次の答えには、そのタブで送った時刻が無いので秒を付けない）', async () => {
@@ -319,7 +319,7 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             await sendRequest();
             now += 3000;
             act(() => mockPolling.onResult('rejected', lookup()));
-            expect(eventsOf('kick_request').map(e => [e.result, e.seconds])).toEqual([
+            expect(eventsOf('kick_request').map((e) => [e.result, e.seconds])).toEqual([
                 ['sent', 0],
                 ['rejected', 0],
                 ['sent', 0],
@@ -362,7 +362,7 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
         });
         expect(eventsOf('submit_open')).toEqual([expect.objectContaining({ from: 'drawer', state: 'resubmit' })]);
         expect(mockSubmit.handleStartSubmit).toHaveBeenCalledTimes(1);
-        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_STUDENT_SUBMIT_REQUEST');
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_STUDENT_SUBMIT_REQUEST');
     });
 
     describe('modal_close を送らないとき', () => {
@@ -375,7 +375,7 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             });
             act(() => mockProps.onDismiss());
             expect(eventsOf('modal_close')).toEqual([]);
-            expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLOSE_MODAL');
+            expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLOSE_MODAL');
         });
 
         test('「出席番号がちがう」で席を移っている間は送らない', async () => {

@@ -53,7 +53,7 @@ const nextTeacherKickPollDelay = ({ baseMs, failures, activeAssignmentCount }) =
  * @returns {Array<string>} new ids, in request order
  */
 const newKickRequestIds = (seenIds, requests) =>
-    (requests || []).map(r => r.requestId).filter(id => !seenIds.has(id));
+    (requests || []).map((r) => r.requestId).filter((id) => !seenIds.has(id));
 
 /**
  * What the toast shows: the oldest request in full and how many more there are,
@@ -61,7 +61,7 @@ const newKickRequestIds = (seenIds, requests) =>
  * @param {Array<object>} requests - pending requests, oldest first
  * @returns {{count: number, first: ?object, others: number}} summary
  */
-const summarizeKickRequests = requests => {
+const summarizeKickRequests = (requests) => {
     const list = requests || [];
     return { count: list.length, first: list[0] || null, others: Math.max(0, list.length - 1) };
 };

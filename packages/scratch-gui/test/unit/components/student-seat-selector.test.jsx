@@ -1,8 +1,8 @@
 /* eslint-env jest */
-import React from 'react';
-import { IntlProvider } from 'react-intl';
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
 import StudentSeatSelector from '../../../src/components/classroom-modal/student-seat-selector.jsx';
 
 const renderSelector = (props = {}) => {
@@ -21,7 +21,7 @@ const renderSelector = (props = {}) => {
 
 const openNumberForm = () => fireEvent.click(screen.getByTestId('classroom-seat-number-toggle'));
 
-const typeSeat = value => {
+const typeSeat = (value) => {
     openNumberForm();
     fireEvent.change(screen.getByTestId('classroom-seat-number-input'), { target: { value } });
     fireEvent.click(screen.getByTestId('classroom-seat-number-submit'));
@@ -210,6 +210,15 @@ describe('StudentSeatSelector every seat is the same (#5374)', () => {
         renderSelector({ kickRequestRejectedNotice: { seatNumber: 8 } });
         expect(screen.getByTestId('kick-request-rejected-banner')).toHaveTextContent('talk to your teacher');
         expect(screen.getByTestId('classroom-seat-8')).toBeEnabled();
+    });
+});
+
+describe('StudentSeatSelector after the seat was lost (#5374)', () => {
+    test('says only what to do', () => {
+        renderSelector({ seatLostNotice: true });
+        expect(screen.getByTestId('classroom-seat-lost-banner')).toHaveTextContent(
+            /^Please choose your seat number again\.$/,
+        );
     });
 });
 

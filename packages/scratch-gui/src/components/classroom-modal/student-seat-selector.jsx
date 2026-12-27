@@ -28,7 +28,7 @@ const messages = defineMessages({
     },
 });
 
-const padSeat = n => String(n).padStart(2, '0');
+const padSeat = (n) => String(n).padStart(2, '0');
 
 const StudentSeatSelector = ({
     seatCount,
@@ -38,6 +38,7 @@ const StudentSeatSelector = ({
     errorTitle,
     kickedNotice,
     kickRequestPending,
+    seatLostNotice = false,
     kickRequestRejectedNotice,
     previousSeat,
     onSelectSeat,
@@ -59,13 +60,13 @@ const StudentSeatSelector = ({
 
     const handleReselect = useCallback(() => onSelectSeat(null), [onSelectSeat]);
 
-    const handleSeatInputChange = useCallback(e => {
+    const handleSeatInputChange = useCallback((e) => {
         setSeatInput(e.target.value);
         setSeatInputError(null);
     }, []);
 
     const handleSeatInputSubmit = useCallback(
-        e => {
+        (e) => {
             e.preventDefault();
             const { seat } = parseSeatNumberInput(seatInput, seatCount);
             if (!seat) {
@@ -78,7 +79,7 @@ const StudentSeatSelector = ({
     );
 
     const handleSeatClick = useCallback(
-        e => onSelectSeat(parseInt(e.currentTarget.dataset.seat, 10)),
+        (e) => onSelectSeat(parseInt(e.currentTarget.dataset.seat, 10)),
         [onSelectSeat],
     );
 
@@ -170,7 +171,7 @@ const StudentSeatSelector = ({
                             )}
                         </div>
                         <div className={styles.seatGrid} data-testid="classroom-seat-grid">
-                            {Array.from({ length: seatCount }, (_, i) => i + 1).map(n => {
+                            {Array.from({ length: seatCount }, (_, i) => i + 1).map((n) => {
                                 const isPrevious = previousSeat === n;
                                 return (
                                     <button
@@ -249,6 +250,19 @@ const StudentSeatSelector = ({
                 <ErrorDisplay error={error} errorTitle={errorTitle} />
             </div>
             <div className={styles.studentNotices} data-testid="classroom-seat-notices">
+                {seatLostNotice && !kickedNotice && (
+                    <div className={styles.kickedBanner} data-testid="classroom-seat-lost-banner" role="status">
+                        <div className={styles.kickedBannerText}>
+                            <strong>
+                                <FormattedMessage
+                                    defaultMessage="Please choose your seat number again."
+                                    description="Banner on the seat selection when the session ended (for example, another device took the seat over)"
+                                    id="gui.classroom.studentSeat.seatLost"
+                                />
+                            </strong>
+                        </div>
+                    </div>
+                )}
                 {kickedNotice && (
                     <div className={styles.kickedBanner} data-testid="classroom-kicked-banner">
                         <div className={styles.kickedBannerText}>
@@ -336,6 +350,7 @@ StudentSeatSelector.propTypes = {
     onStopWaiting: PropTypes.func,
     previousSeat: PropTypes.number,
     seatCount: PropTypes.number.isRequired,
+    seatLostNotice: PropTypes.bool,
     selectedSeat: PropTypes.number,
 };
 

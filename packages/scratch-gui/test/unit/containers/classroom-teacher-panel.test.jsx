@@ -4,11 +4,11 @@
  * 「再認証する」リンクを出し、ポーリングを止める。リンクで再認証に成功したら取り直し、
  * 失敗したらクラス管理画面を開く。401 以外は従来の文言のまま。
  */
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
-import { act, fireEvent, render, screen } from '@testing-library/react';
 import ClassroomTeacherPanel from '../../../src/containers/classroom-teacher-panel.jsx';
 import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
 
@@ -27,12 +27,12 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 }));
 
 let mockToken = 'old-token';
-const mockSetCachedToken = jest.fn(token => {
+const mockSetCachedToken = jest.fn((token) => {
     mockToken = token;
 });
 jest.mock('../../../src/containers/use-teacher-auth.js', () => ({
     getCachedTeacherIdToken: () => mockToken,
-    setCachedTeacherIdToken: token => mockSetCachedToken(token),
+    setCachedTeacherIdToken: (token) => mockSetCachedToken(token),
     getCachedTeacherAuthProvider: () => 'google',
 }));
 
@@ -81,7 +81,7 @@ describe('ClassroomTeacherPanel session expiry (#1250)', () => {
     beforeEach(() => {
         jest.useFakeTimers();
         mockToken = 'old-token';
-        [mockListClassrooms, mockListMembers, mockListSubmissions, mockReauth, mockSaveTeacherToken].forEach(m =>
+        [mockListClassrooms, mockListMembers, mockListSubmissions, mockReauth, mockSaveTeacherToken].forEach((m) =>
             m.mockReset(),
         );
         mockSetCachedToken.mockClear();
@@ -160,7 +160,7 @@ describe('ClassroomTeacherPanel session expiry (#1250)', () => {
         mockListMembers.mockRejectedValue(unauthorized());
         let resolve;
         mockReauth.mockReturnValue(
-            new Promise(r => {
+            new Promise((r) => {
                 resolve = r;
             }),
         );
@@ -179,7 +179,7 @@ describe('ClassroomTeacherPanel session expiry (#1250)', () => {
         mockListMembers.mockRejectedValueOnce(unauthorized());
         let resolve;
         mockReauth.mockReturnValue(
-            new Promise(r => {
+            new Promise((r) => {
                 resolve = r;
             }),
         );
@@ -311,12 +311,12 @@ describe('ClassroomTeacherPanel の座席の色 (#1926)', () => {
         renderPanel();
         await flush();
         await flush();
-        const color = n => screen.getByTestId(`classroom-teacher-panel-seat-${n}`).getAttribute('data-seat-color');
+        const color = (n) => screen.getByTestId(`classroom-teacher-panel-seat-${n}`).getAttribute('data-seat-color');
         expect([1, 2, 3, 4, 5].map(color)).toEqual(['joined', 'submitted', 'returned', 'empty', 'empty']);
         const legend = screen.getByTestId('classroom-teacher-panel-seat-color-legend');
         const kinds = Array.from(
             legend.querySelectorAll('[data-testid^="classroom-teacher-panel-seat-color-legend-"]'),
-        ).map(el => el.getAttribute('data-testid').replace('classroom-teacher-panel-seat-color-legend-', ''));
+        ).map((el) => el.getAttribute('data-testid').replace('classroom-teacher-panel-seat-color-legend-', ''));
         expect(kinds).toEqual(['empty', 'joined', 'submitted', 'returned']);
         // 凡例は座席のすぐ下
         const grid = screen.getByTestId('classroom-teacher-panel-grid');
@@ -365,7 +365,7 @@ describe('ClassroomTeacherPanel の座席の色 (#1926)', () => {
             await act(async () => {
                 store.dispatch({
                     type: 'scratch-gui/classroom/SET_TEACHER_KICK_REQUESTS',
-                    requests: [1, 2, 3].map(n => ({ requestId: `r${n}`, classroomId: 'c1', seatNumber: n })),
+                    requests: [1, 2, 3].map((n) => ({ requestId: `r${n}`, classroomId: 'c1', seatNumber: n })),
                 });
             });
             await flush();

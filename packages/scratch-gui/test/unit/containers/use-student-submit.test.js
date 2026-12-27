@@ -52,6 +52,7 @@ const setup = (targets, extra = {}) => {
         clearError: jest.fn(),
         showError: jest.fn(),
         showSessionExpiredError: jest.fn(),
+        returnToSeats: jest.fn().mockResolvedValue(false),
         intl: { formatMessage: (m) => m.defaultMessage },
         setIsLoading: jest.fn(),
         setPhase: jest.fn(),
@@ -443,5 +444,45 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         expect(mockCompleteSubmission).not.toHaveBeenCalled();
         expect(submittedActions()).toEqual([]);
         expect(hookDeps.showError).toHaveBeenCalledWith(expect.stringContaining('10'));
+    });
+});
+
+// 別の端末が席を引き継いだあとの、前の端末からの提出（#5374）。
+describe('useStudentSubmit — the session is gone (#5374)', () => {
+    const submit = async (returned) => {
+        const hook = setup([target('t0', 'ねこ')], {
+            classroomState: { sessionToken: 's', classroomId: 'c1', joinCode: 'ABC123', submissionThumbnail: null },
+            returnToSeats: jest.fn().mockResolvedValue(returned),
+        });
+        await act(async () => {
+            const done = hook.result.current.handleConfirmSubmit();
+            for (let i = 0; i < 10; i++) {
+                jest.runAllTimers();
+                await Promise.resolve();
+            }
+            await done;
+        });
+    };
+    beforeEach(() => {
+        jest.useFakeTimers();
+        global.requestAnimationFrame = (cb) => cb();
+        mockRender.mockReset();
+        mockRender.mockResolvedValue(canvas);
+        mockCreateSubmission.mockReset();
+        mockCreateSubmission.mockRejectedValue(Object.assign(new Error('gone'), { status: 401 }));
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('goes back to the seat numbers instead of the alert', async () => {
+        await submit(true);
+        expect(hookDeps.returnToSeats).toHaveBeenCalledWith('ABC123');
+        expect(hookDeps.showSessionExpiredError).not.toHaveBeenCalled();
+    });
+
+    test('shows the alert when there are no seats to go back to', async () => {
+        await submit(false);
+        expect(hookDeps.showSessionExpiredError).toHaveBeenCalledTimes(1);
     });
 });

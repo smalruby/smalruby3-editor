@@ -35,6 +35,8 @@ const noTrack = () => {};
  * @param {Function} params.clearError - clear error helper
  * @param {Function} params.showError - error display helper
  * @param {Function} params.showSessionExpiredError - session-expired error helper
+ * @param {Function} params.returnToSeats - (joinCode) => Promise<boolean>: show the seat numbers
+ *   again after the session was lost; false when it could not
  * @param {object} params.intl - react-intl intl object
  * @param {Function} params.setIsLoading - loading state setter
  * @param {Function} params.setPhase - phase setter
@@ -52,6 +54,7 @@ const useStudentSubmit = ({
     clearError,
     showError,
     showSessionExpiredError,
+    returnToSeats,
     intl,
     setIsLoading,
     setPhase,
@@ -265,7 +268,11 @@ const useStudentSubmit = ({
             trackResult(err.status === 401 ? 'expired' : 'error');
             if (err.status === 401) {
                 dispatch(clearClassroomSession());
-                showSessionExpiredError(translateError(intl, err, 'session'));
+                // Another device may have taken the seat over (#5374): back to the seat numbers. The
+                // work stays open, so joining again and submitting it is all the student has to do.
+                if (!(await returnToSeats(classroomState.joinCode))) {
+                    showSessionExpiredError(translateError(intl, err, 'session'));
+                }
             } else {
                 showError(translateError(intl, err, 'submit'));
             }
@@ -285,6 +292,7 @@ const useStudentSubmit = ({
         clearError,
         showError,
         showSessionExpiredError,
+        returnToSeats,
         intl,
         setIsLoading,
         setPhase,

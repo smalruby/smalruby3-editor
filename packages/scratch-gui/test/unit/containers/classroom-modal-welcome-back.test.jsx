@@ -3,11 +3,11 @@
  * おかえりなさいの画面の「出席番号がちがう」(#1794)。見た目のコンポーネントはスタブにして、
  * container が呼ぶ API・dispatch・渡す props だけを見る。
  */
+import { act, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { act, render } from '@testing-library/react';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import { clearPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
 import { LAST_SEATS_STORAGE_KEY } from '../../../src/lib/classroom-last-seats-storage.js';
@@ -30,14 +30,14 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 let mockProps = null;
 jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => ({
     __esModule: true,
-    default: props => {
+    default: (props) => {
         mockProps = props;
         return null;
     },
 }));
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
     __esModule: true,
-    default: Component => Component,
+    default: (Component) => Component,
 }));
 jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
@@ -134,7 +134,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
             await mockProps.onWrongSeat();
         });
         expect(mockLeaveClassroom).toHaveBeenCalledWith('tok', 'c1');
-        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockLookupClassroom).toHaveBeenCalledWith('ABC123');
         expect(mockProps.phase).toBe('student-seat');
         expect(mockProps.previousSeat).toBeNull();
@@ -144,12 +144,14 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
     test('leaves the welcome back screen when the session turns out dead (#1797)', async () => {
         // A seat the teacher freed and another student took answers 401 (not 410 kicked):
         // without a session the welcome back screen would read 「出席番号null」.
+        // The assignment cannot be looked up either (archived): there are no seats to go back to.
         mockVerifySession.mockRejectedValue({ status: 401, body: {} });
+        mockLookupClassroom.mockRejectedValue({ status: 404 });
         const store = renderModal(SESSION);
         await act(async () => {
             for (let i = 0; i < 6; i++) await Promise.resolve();
         });
-        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-join');
     });
 
@@ -160,7 +162,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
             await mockProps.onWrongSeat();
         });
         expect(mockLeaveClassroom).not.toHaveBeenCalled();
-        expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-status');
         expect(mockProps.error).toBeTruthy();
         expect(mockProps.isLoading).toBe(false);
@@ -174,7 +176,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         await act(async () => {
             await mockProps.onWrongSeat();
         });
-        expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-status');
         expect(mockProps.error).toBeTruthy();
         expect(mockProps.errorTitle).toBe('Could not switch seats');
@@ -190,7 +192,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         let finishLeave;
         mockLeaveClassroom.mockImplementation(
             () =>
-                new Promise(resolve => {
+                new Promise((resolve) => {
                     finishLeave = resolve;
                 }),
         );
@@ -202,7 +204,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         });
         expect(mockProps.isLoading).toBe(true);
         act(() => mockProps.onClose());
-        expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLOSE_MODAL');
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLOSE_MODAL');
         await act(async () => {
             finishLeave({});
             await pending;
@@ -210,7 +212,7 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         expect(mockProps.phase).toBe('student-seat');
         expect(mockProps.isLoading).toBe(false);
         act(() => mockProps.onClose());
-        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLOSE_MODAL');
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLOSE_MODAL');
     });
 });
 
@@ -266,7 +268,7 @@ describe("ClassroomModal: offer this assignment's submission after a reload (#18
     test('keeps the screen busy (main button not pressable) until the submissions answer arrives', async () => {
         let answer;
         mockRefreshContinueOptions = () =>
-            new Promise(resolve => {
+            new Promise((resolve) => {
                 answer = resolve;
             });
         renderModal(SESSION, { vm: emptyVm, projectChanged: false });
@@ -307,7 +309,7 @@ describe('ClassroomModal: start from the starter after a reload, not submitted y
     test('stays busy until the assignment (its starter) answers, then the main button is the starter', async () => {
         let answer;
         mockRefreshLesson = () =>
-            new Promise(resolve => {
+            new Promise((resolve) => {
                 answer = () => {
                     // the hook learns of the starter from the assignment answer
                     mockHasStarter = true;
@@ -363,7 +365,7 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
     test('keeps the join code the session check answers in the session', async () => {
         const store = renderModal(MOVED);
         await act(flush);
-        const set = store.getActions().filter(a => a.type === 'scratch-gui/classroom/SET_SESSION');
+        const set = store.getActions().filter((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
         expect(set.length).toBeGreaterThan(0);
         expect(set[set.length - 1]).toEqual(expect.objectContaining({ joinCode: 'XYZ789', sessionToken: 'tok' }));
     });
@@ -394,7 +396,7 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         });
         expect(mockLookupClassroom).toHaveBeenCalledWith('XYZ789');
         expect(mockLeaveClassroom).toHaveBeenCalledWith('tok', 'c1');
-        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-seat');
         expect(mockProps.previousSeat).toBeNull();
     });
@@ -423,7 +425,7 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         expect(
             store
                 .getActions()
-                .filter(a => a.type === 'scratch-gui/classroom/SET_SESSION')
+                .filter((a) => a.type === 'scratch-gui/classroom/SET_SESSION')
                 .pop(),
         ).toEqual(expect.objectContaining({ joinCode: 'XYZ789', seatNumber: 5, sessionToken: 'tok5' }));
     });
@@ -436,7 +438,7 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
         });
         expect(mockLookupClassroom).not.toHaveBeenCalled();
         expect(mockLeaveClassroom).not.toHaveBeenCalled();
-        expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-status');
         expect(mockProps.errorTitle).toBe('Could not switch seats');
         expect(mockProps.error).toMatch(/teacher/);

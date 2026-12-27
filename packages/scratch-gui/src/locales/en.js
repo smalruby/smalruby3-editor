@@ -388,6 +388,7 @@ export default {
     'gui.classroom.studentJoin.hintTitle': 'Hint',
     'gui.classroom.studentJoin.historyLabel': 'Joined before',
     'gui.classroom.studentJoin.historyPlaceholder': 'Join codes from previously joined classes',
+    'gui.classroom.studentSeat.seatLost': 'Please choose your seat number again.',
     'gui.classroom.studentSeat.prompt': 'Select your seat number',
     'gui.classroom.studentSeat.join': 'Yes, I am number {seatNumber}',
     'gui.classroom.studentSeat.numberInputLabel': 'Seat number',

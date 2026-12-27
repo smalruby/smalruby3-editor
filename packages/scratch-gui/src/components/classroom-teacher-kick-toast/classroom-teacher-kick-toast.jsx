@@ -133,7 +133,7 @@ const ClassroomTeacherKickToast = ({
                 />
             </div>
             <div className={styles.body}>
-                {shown.map(request => (
+                {shown.map((request) => (
                     <KickRequestRow
                         busy={busyIds.includes(request.requestId)}
                         key={request.requestId}

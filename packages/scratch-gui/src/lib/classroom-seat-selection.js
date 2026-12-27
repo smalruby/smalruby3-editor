@@ -19,7 +19,7 @@ const KICK_REQUEST_POLL_INTERVAL_MS = 5 * 1000;
 
 // Full-width digits typed through a Japanese IME ("１２") are common on
 // school PCs; normalize them before parsing.
-const toHalfWidthDigits = text => text.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+const toHalfWidthDigits = (text) => text.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 
 /**
  * Parse the seat number typed by the student.
@@ -85,7 +85,7 @@ const seatWaitRemaining = (createdAt, now) => {
 // with one entry per assignment that is not in a class.
 const MAX_LAST_SEATS = 100;
 
-const isSeatNumber = seat => Number.isInteger(seat) && seat > 0;
+const isSeatNumber = (seat) => Number.isInteger(seat) && seat > 0;
 
 /**
  * Key under which a seat is remembered: the class (group) so the number
@@ -94,7 +94,7 @@ const isSeatNumber = seat => Number.isInteger(seat) && seat > 0;
  * @param {?object} lookup - POST /classrooms/lookup response.
  * @returns {?string} `group:<groupId>`, `assignment:<classroomId>` or null.
  */
-const lastSeatKeyFor = lookup => {
+const lastSeatKeyFor = (lookup) => {
     if (!lookup) return null;
     if (lookup.groupId) return `group:${lookup.groupId}`;
     if (lookup.classroomId) return `assignment:${lookup.classroomId}`;
@@ -106,7 +106,7 @@ const lastSeatKeyFor = lookup => {
  * @param {?string} raw - stored JSON.
  * @returns {object} key to seat number.
  */
-const parseLastSeats = raw => {
+const parseLastSeats = (raw) => {
     if (!raw) return {};
     let data;
     try {
@@ -116,7 +116,7 @@ const parseLastSeats = raw => {
     }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
     const seats = {};
-    Object.keys(data).forEach(key => {
+    Object.keys(data).forEach((key) => {
         if (isSeatNumber(data[key])) seats[key] = data[key];
     });
     return seats;
@@ -149,7 +149,7 @@ const rememberSeatIn = (seats, key, seat) => {
     delete next[key];
     next[key] = seat;
     const keys = Object.keys(next);
-    keys.slice(0, Math.max(0, keys.length - MAX_LAST_SEATS)).forEach(k => delete next[k]);
+    keys.slice(0, Math.max(0, keys.length - MAX_LAST_SEATS)).forEach((k) => delete next[k]);
     return next;
 };
 

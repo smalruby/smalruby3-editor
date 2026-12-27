@@ -1,8 +1,8 @@
 /* eslint-env jest */
-import React from 'react';
-import { IntlProvider } from 'react-intl';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
 import StudentClassAssignments from '../../../src/components/classroom-modal/student-class-assignments.jsx';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 
@@ -66,12 +66,12 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
     });
 
     test("today's assignment is only in the band; past rows come newest first (#3808)", () => {
-        const assignments = data.assignments.map(a => ({ ...a, topic: null }));
+        const assignments = data.assignments.map((a) => ({ ...a, topic: null }));
         renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
         expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
         expect(screen.getByTestId('class-assignments-today')).not.toHaveTextContent('📌');
         expect(screen.queryByTestId('class-assignment-row-a2')).toBeNull();
-        const rows = screen.getAllByTestId(/^class-assignment-row-/).map(el => el.dataset.testid);
+        const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
         expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
     });
 
@@ -99,7 +99,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(document.getElementById(toggle.getAttribute('aria-controls'))).toBe(
             screen.getByTestId('class-assignments-later'),
         );
-        const rows = screen.getAllByTestId(/^class-assignment-row-/).map(el => el.dataset.testid);
+        const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
         expect(rows.slice(-2)).toEqual(['class-assignment-row-f1', 'class-assignment-row-u1']);
         fireEvent.click(toggle);
         expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
@@ -290,7 +290,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
     const rowIds = () =>
         screen
             .getAllByTestId(/^class-assignment-row-/)
-            .map(el => el.getAttribute('data-testid').replace('class-assignment-row-', ''));
+            .map((el) => el.getAttribute('data-testid').replace('class-assignment-row-', ''));
 
     beforeEach(() => resetStandardIndexCache());
     afterEach(() => {

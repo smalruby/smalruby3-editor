@@ -177,7 +177,7 @@ describe('ClassroomAPI co-teacher methods', () => {
         jest.clearAllMocks();
     });
 
-    const mockOk = body =>
+    const mockOk = (body) =>
         global.fetch.mockResolvedValue({
             ok: true,
             status: 200,
@@ -227,7 +227,7 @@ describe('ClassroomAPI notification methods (EPIC #1111)', () => {
         jest.clearAllMocks();
     });
 
-    const mockOk = body =>
+    const mockOk = (body) =>
         global.fetch.mockResolvedValue({
             ok: true,
             status: 200,

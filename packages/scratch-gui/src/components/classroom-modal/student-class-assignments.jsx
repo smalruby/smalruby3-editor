@@ -108,7 +108,7 @@ const StudentClassAssignments = ({
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
     const assignmentItems =
         (classAssignments && Array.isArray(classAssignments.assignments) && classAssignments.assignments) || [];
-    const standardIndex = useStandardIndex(assignmentItems.some(a => a && a.standardSource));
+    const standardIndex = useStandardIndex(assignmentItems.some((a) => a && a.standardSource));
     const { today, past, later, laterCount } = classAssignmentGroups(classAssignments, now, null, {
         numberOf: standardTimeNumbers(assignmentItems, standardIndex),
     });
@@ -116,13 +116,13 @@ const StudentClassAssignments = ({
     const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
-    const handleToggleLater = useCallback(() => setLaterOpen(open => !open), []);
-    const renderSections = sections =>
-        sections.map(section => (
+    const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    const renderSections = (sections) =>
+        sections.map((section) => (
             <section className={styles.section} key={section.topic || ''}>
                 {section.topic && <h3 className={styles.topic}>{section.topic}</h3>}
                 <ul className={styles.rows}>
-                    {section.assignments.map(item => (
+                    {section.assignments.map((item) => (
                         <ClassAssignmentRow
                             current={item.classroomId === currentClassroomId}
                             disabled={isLoading}
@@ -391,7 +391,7 @@ const StudentClassAssignments = ({
                     description="Label of the legend of the status badges in the student class assignment list"
                     id="gui.classroom.classAssignments.legend"
                 />
-                {STATUS_KEYS.map(key => (
+                {STATUS_KEYS.map((key) => (
                     <StatusBadge key={key} status={key} />
                 ))}
                 <span>

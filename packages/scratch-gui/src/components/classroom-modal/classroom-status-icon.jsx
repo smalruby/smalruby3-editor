@@ -171,7 +171,7 @@ const getPresenceStatus = (member, seated) => {
  * @param {?(object|string)} source - member record or status string.
  * @returns {?string} 'returned' | 'submitted' | 'notSubmitted' | null
  */
-const getSubmissionStatus = source => {
+const getSubmissionStatus = (source) => {
     if (!source) return null;
     if (typeof source === 'string') {
         if (source === 'returned') return 'returned';
@@ -256,7 +256,7 @@ const ClassroomStatusLegend = ({ statuses, className }) => {
             className={className ? `${styles.statusLegend} ${className}` : styles.statusLegend}
             data-testid="classroom-status-legend"
         >
-            {statuses.map(status => (
+            {statuses.map((status) => (
                 <span
                     className={styles.statusLegendItem}
                     data-testid={`classroom-status-legend-${status}`}

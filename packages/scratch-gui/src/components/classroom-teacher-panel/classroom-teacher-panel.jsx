@@ -119,7 +119,7 @@ const PanelLessonBars = ({ lesson }) => {
                 </span>
             </div>
             <div className={styles.barList}>
-                {lesson.bars.map(bar => {
+                {lesson.bars.map((bar) => {
                     const name = intl.formatMessage(bar.challenge.name);
                     const widths = barWidths(bar, lesson.rowCount);
                     return (
@@ -157,7 +157,7 @@ PanelLessonBars.propTypes = {
     }).isRequired,
 };
 
-const assignmentLabel = c => [c.className, c.assignmentName].filter(Boolean).join(' / ') || c.classroomId;
+const assignmentLabel = (c) => [c.className, c.assignmentName].filter(Boolean).join(' / ') || c.classroomId;
 
 /**
  * One kick request (退室依頼) in the panel: approve after checking with the
@@ -289,8 +289,8 @@ const ClassroomTeacherPanel = ({
     onReject,
 }) => {
     const intl = useIntl();
-    const handleSelectChange = useCallback(e => onSelectAssignment(e.target.value), [onSelectAssignment]);
-    const handleSeatClick = useCallback(e => onOpenSeat(e.currentTarget.dataset.memberId), [onOpenSeat]);
+    const handleSelectChange = useCallback((e) => onSelectAssignment(e.target.value), [onSelectAssignment]);
+    const handleSeatClick = useCallback((e) => onOpenSeat(e.currentTarget.dataset.memberId), [onOpenSeat]);
     const counts = summary ? (
         <span className={styles.headerCounts} data-testid="classroom-teacher-panel-header-counts">
             {lesson
@@ -370,7 +370,7 @@ const ClassroomTeacherPanel = ({
                                             {'-'}
                                         </option>
                                     )}
-                                    {assignments.map(c => (
+                                    {assignments.map((c) => (
                                         <option key={c.classroomId} value={c.classroomId}>
                                             {assignmentLabel(c)}
                                         </option>
@@ -537,7 +537,7 @@ const ClassroomTeacherPanel = ({
                                                     id="gui.classroomTeacherKick.confirmNote"
                                                 />
                                             </div>
-                                            {kickRequests.map(request => (
+                                            {kickRequests.map((request) => (
                                                 <PanelKickRequest
                                                     busy={busyIds.includes(request.requestId)}
                                                     key={request.requestId}

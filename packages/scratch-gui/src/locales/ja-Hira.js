@@ -348,6 +348,7 @@ export default {
     'gui.classroom.studentJoin.hintTitle': 'ヒント',
     'gui.classroom.studentJoin.historyLabel': 'まえにさんかしたかだい',
     'gui.classroom.studentJoin.historyPlaceholder': 'これまでにさんかしたクラス・かだいのさんかコード',
+    'gui.classroom.studentSeat.seatLost': 'もういちど、しゅっせきばんごうをえらんでください。',
     'gui.classroom.studentSeat.prompt': 'しゅっせきばんごうをえらんでください',
     'gui.classroom.studentSeat.join': 'はい、{seatNumber} ばんです',
     'gui.classroom.studentSeat.numberInputLabel': 'しゅっせきばんごう',

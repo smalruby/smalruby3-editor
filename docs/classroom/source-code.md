@@ -23,10 +23,10 @@ smalruby3-editor/
 │   │   │   │   ├── classroom-modal.css
 │   │   │   │   ├── teacher-projection-view.jsx ← ［⛶ 映す］画面（参加コード・座席・数。プロジェクター用）
 │   │   │   │   ├── google-course-list.jsx ← GC コースタイルグリッド
-│   │   │   │   ├── kick-request-confirm-dialog.jsx ← 退室依頼ダイアログ (#692)
+│   │   │   │   ├── student-seat-waiting.jsx ← 席を待つ画面（1 分で「先生を呼んでください」に変わる）
 │   │   │   │   ├── student-seat-selector.jsx ← 生徒の席選択（番号入力・案内・参加確認・依頼中表示）
 │   │   │   │   ├── student-step-band.jsx ← 生徒の画面の上の進む順の帯（① 参加〜⑤ 提出・済み/いま/まだ）
-│   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先への退室依頼）EPIC #2704
+│   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先の席を待つ 1 行）EPIC #2704
 │   │   │   │   ├── student-main-button.jsx ← 生徒の画面の主ボタン（大きい青・説明の小さい字つき・画面に 1 つ）
 │   │   │   │   ├── student-text-link.jsx ← 生徒の画面の小さな文字のリンク（主ボタン以外の操作）
 │   │   │   │   ├── student-screen-parts.css ← 上の 3 つの部品のスタイル

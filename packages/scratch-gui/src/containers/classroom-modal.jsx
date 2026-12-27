@@ -77,13 +77,13 @@ import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
 const ClassroomModal = ({ targetCodeToBlocks }) => {
     const dispatch = useDispatch();
     const intl = useIntl();
-    const classroomState = useSelector(state => state.scratchGui.classroom);
-    const vm = useSelector(state => state.scratchGui.vm);
-    const projectTitle = useSelector(state => state.scratchGui.projectTitle);
-    const scratchBlocks = useSelector(state => state.scratchGui.blockDisplay?.scratchBlocks);
+    const classroomState = useSelector((state) => state.scratchGui.classroom);
+    const vm = useSelector((state) => state.scratchGui.vm);
+    const projectTitle = useSelector((state) => state.scratchGui.projectTitle);
+    const scratchBlocks = useSelector((state) => state.scratchGui.blockDisplay?.scratchBlocks);
     // The lesson assignment's progress (#1599), built from the device's lesson records.
-    const lessonRecords = useSelector(state => state.scratchGui.lessonMode.progress);
-    const projectChanged = useSelector(state => state.scratchGui.projectChanged);
+    const lessonRecords = useSelector((state) => state.scratchGui.lessonMode.progress);
+    const projectChanged = useSelector((state) => state.scratchGui.projectChanged);
     const studentLesson = classroomState.studentLesson || null;
     const lessonStatus = useMemo(
         () => assignmentProgress(studentLesson, lessonRecords),
@@ -139,6 +139,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const showSessionExpiredErrorRef = useRef(null);
     const stableShowSessionExpiredError = useCallback((...args) => showSessionExpiredErrorRef.current?.(...args), []);
 
+    // The same for returning to the seat numbers after the session was lost.
+    const returnToSeatsRef = useRef(null);
+    const stableReturnToSeats = useCallback((joinCode) => returnToSeatsRef.current(joinCode), []);
+
     // Student submit hook
     const submit = useStudentSubmit({
         classroomState,
@@ -149,6 +153,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         clearError,
         showError,
         showSessionExpiredError: stableShowSessionExpiredError,
+        returnToSeats: stableReturnToSeats,
         intl,
         setIsLoading,
         setPhase,
@@ -242,6 +247,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const [kickedNotice, setKickedNotice] = useState(null);
     const handleDismissKickedNotice = useCallback(() => setKickedNotice(null), []);
 
+    // The session ended without the teacher removing the student (another device took the seat over
+    // after 8 hours, #5374): one line above the seats, without a reason.
+    const [seatLostNotice, setSeatLostNotice] = useState(false);
+
     // --- Kick-request state ---
     // When the seat the student picked is in use, the teacher is asked to free
     // it automatically and the student waits on a screen of its own (#5374).
@@ -299,6 +308,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const showSeatSelection = useCallback(
         (joinCode, data, options) => {
             setPendingJoinCode(joinCode);
+            setSeatLostNotice(!!(options && options.seatLost));
             // The class (group) from the lookup lets the seat screen recall
             // the number this PC joined the same class with (#1796).
             const seatKey = lastSeatKeyFor(data);
@@ -352,10 +362,27 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [clearError, showError, intl, joinErrorTitle, showSeatSelection, track],
     );
 
+    // Students open the assignment from its address and never see a join code, so a lost session
+    // goes back to the seat numbers, not to the join screen. False when the assignment cannot be
+    // looked up any more (archived, expired) or the session held no join code.
+    const returnToSeats = useCallback(
+        async (joinCode) => {
+            if (!joinCode) return false;
+            try {
+                showSeatSelection(joinCode, await classroomAPI.lookupClassroom(joinCode), { seatLost: true });
+                return true;
+            } catch {
+                return false;
+            }
+        },
+        [showSeatSelection],
+    );
+    returnToSeatsRef.current = returnToSeats;
+
     // A join code the student sent from the join screen (#1831 counts only these, not the
     // automatic lookups after a kick or a `?classcode=` URL).
     const handleJoinFromForm = useCallback(
-        joinCode => handleJoinWithCode(joinCode, { fromForm: true }),
+        (joinCode) => handleJoinWithCode(joinCode, { fromForm: true }),
         [handleJoinWithCode],
     );
 
@@ -363,7 +390,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // student picks (or re-picks) a seat it no longer applies, and left as is
     // it would sit right under the new confirmation (#1305).
     const handleSelectSeat = useCallback(
-        seatNumber => {
+        (seatNumber) => {
             clearError();
             setSelectedSeat(seatNumber);
         },
@@ -387,7 +414,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // The picked seat is in use: tell the teacher and show the waiting screen.
     const waitForSeat = useCallback(
-        async seatNumber => {
+        async (seatNumber) => {
             dropKickRequest(); // one outstanding request at a time
             setSelectedSeat(null);
             setKickRequestRejectedNotice(null);
@@ -562,7 +589,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // A kick request for this very assignment is answered by the move itself.
                 const storedKick = loadPendingKickRequest();
                 if (storedKick && storedKick.toClassroomId === data.classroomId) clearPendingKickRequest();
-                setSwitchKickPending(pending =>
+                setSwitchKickPending((pending) =>
                     pending && pending.toClassroomId === data.classroomId ? null : pending,
                 );
                 dispatch(
@@ -667,7 +694,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // A row, today's main button or the notice's 「開く」: ask first when the work has unsent changes.
     const handleSelectClassAssignment = useCallback(
-        to => {
+        (to) => {
             if (!to || to.classroomId === classroomState.classroomId) return;
             if (switchConfirmNeeded({ projectChanged })) {
                 setSwitchConfirm({
@@ -769,7 +796,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // Watch the request every 5 seconds while it is alive and the tab is visible. The student
     // stays joined to the current assignment meanwhile (no "only before joining" condition).
     const handleSwitchKickResult = useCallback(
-        outcome => {
+        (outcome) => {
             if (switchKickPending) applySwitchKickAnswerRef.current(switchKickPending, outcome);
         },
         [switchKickPending],
@@ -790,7 +817,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             if (!pendingJoinCode || !seatNumber) return;
             clearError();
             setIsLoading(true);
-            const seatSelect = result =>
+            const seatSelect = (result) =>
                 track(GA.SEAT_SELECT, {
                     result,
                     via,
@@ -993,7 +1020,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 classroomState.groupId ? refreshClassStream(token, classroomState.classroomId) : Promise.resolve(),
             ]);
             if (token !== sessionTokenRef.current) return;
-            setStatusCheckedSeq(n => n + 1);
+            setStatusCheckedSeq((n) => n + 1);
             // The lesson progress row is built from the device's lesson records
             // (#1599); take in what another tab wrote. Opening this screen is also
             // a moment to send the progress to the class (#1600): catches up what
@@ -1027,6 +1054,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             } else {
                 dispatch(clearClassroomSession());
                 track(GA.SESSION_END, { reason: 'expired' });
+                if (err.status === 401 && (await returnToSeats(classroomState.joinCode))) return;
                 showSessionExpiredError(translateError(intl, { status: 401 }, 'session'));
                 // Without a session the welcome back screen has nothing to show
                 // (it read 「出席番号null」, #1797): go to the join screen, as the
@@ -1043,6 +1071,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         showSessionExpiredError,
         intl,
         handleJoinWithCode,
+        returnToSeats,
+        classroomState.joinCode,
         studentAssignment,
         track,
         classroomState.classroomId,
@@ -1114,7 +1144,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // 提出の確認で［やめる］を押したら、モーダルを閉じずに、開く前のストリームの画面へ戻す（#3870。#3848 にそろえる）。
     const [backToToday, setBackToToday] = useState(null);
     const handleSubmitPrevious = useCallback(
-        previous => {
+        (previous) => {
             if (!previous) return;
             if (previous.isCurrent) {
                 setBackToToday(classStream && !classStream.today.isCurrent ? classStream.today.assignment : null);
@@ -1130,7 +1160,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (phase !== 'student-submit-confirm' && phase !== 'student-submit-done') setBackToToday(null);
     }, [phase]);
     const handleBackToToday = useCallback(
-        assignment => {
+        (assignment) => {
             setBackToToday(null);
             handleSelectClassAssignment(assignment);
         },
@@ -1232,7 +1262,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     //   confirmation for the open work, 409 and 400 are shown on the list); when the held session
     //   is dead (401 / 410), pick a seat on the URL's assignment instead (urlSwitchFallbackRef);
     // - otherwise: leave the seat and pick one on the URL's assignment.
-    const joinFromUrlWithSession = async action => {
+    const joinFromUrlWithSession = async (action) => {
         const { code, leaveSessionToken, leaveClassroomId } = action;
         clearError();
         setIsLoading(true);
@@ -1426,6 +1456,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             phase={phase}
             previousSeat={previousSeat}
             seatCount={seatCount}
+            seatLostNotice={seatLostNotice}
             selectedSeat={selectedSeat}
             submitProgress={submit.submitProgress}
             isSubmitting={submit.isSubmitting}

@@ -3,11 +3,11 @@
  * 先生向けの退室依頼トースト (#1200)。新しい依頼で画面下部に 30 秒出て消えること、
  * 承認 / 却下で既存 API を呼ぶこと、メニューの件数（Redux）に反映されることを確認する。
  */
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
-import { act, fireEvent, render, screen } from '@testing-library/react';
 import ClassroomTeacherKickAlerts from '../../../src/containers/classroom-teacher-kick-alerts.jsx';
 import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
 

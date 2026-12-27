@@ -6,15 +6,14 @@
 //   課題 2（スターターあり）: 前回の番号が光る（自動では選ばない）→ 前回の作品から続ける
 //                     / スターターから始める → 作品を読み込み直す（この課題・前回・スターター）
 //                     → クラスから出る（確認）→ 共用の PC で別の生徒 → 出席番号がちがう（前回の番号を忘れる）
-//   課題 3: 前回の番号が使用中 → すぐ案内 → 退室依頼 → 先生が承認 → その席で参加
-//                     / 30 秒たつと案内の枠と光る使用中の席
+//   課題 3: 前回の番号が使われている → 確かめると待つ画面 → やめる（先生のお知らせも消える）→ ことわられる
+//                     → もう一度待つ → 開き直しても待つ → 1 分で呼びかけ → 先生が席を用意 → 自動で参加
 //   課題 4（レッスン）: 「はじめる」でレッスン表・条件を満たすまで「提出する」が出ない
 //   en / ja-Hira: 番号 → 参加完了 → 提出確認 → 提出できました がスクロールしない
 //   スマホ（667×375）: ☰ のドロワーのいちばん上に「提出する」
 //   最後に作った課題とクラスをアーカイブする。
 //
 //   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e.mjs
-//   SKIP_IDLE=1 で 30 秒待つ確認を飛ばす。
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。BASE は stg の API を見るブランチプレビュー
 // （または stg を向けた dev server）。ブラウザは 1 つだけ起動し、コンテキストを分けて使う
 // （メモリを使い過ぎないよう、使い終わったコンテキストは閉じる）。
@@ -33,7 +32,6 @@ if (!DEV_TOKEN) throw new Error('DEV_BYPASS_TOKEN missing in .env');
 
 const BASE = (process.env.BASE || process.env.BASE_URL || 'http://localhost:8601/').replace(/\/?$/, '/');
 const HEADLESS = process.env.HEADLESS !== 'false';
-const SKIP_IDLE = process.env.SKIP_IDLE === '1';
 const VIEWPORT = { width: 1300, height: 600 };
 const PHONE = { width: 667, height: 375 };
 const CLASS_PREFIX = '段2.5検証-';
@@ -349,7 +347,7 @@ try {
     await waitTid(s1, 'classroom-phase-student-seat', 30000);
     await checkBand(s1, 's1 番号選び', 'seat');
     record('s1: 番号選びに前回の番号が無い（はじめての PC）', !(await exists(s1, 'classroom-seat-previous')));
-    record('s1: 番号選びの上に長い案内が無い', !(await exists(s1, 'classroom-seat-idle-guide')));
+    record('s1: 番号選びに「使用中」が無い', !/使用中/.test((await text(s1, 'classroom-seat-grid')) || ''));
     await checkFit(s1, 's1 番号選び');
     await shot(s1, 's1-seat');
     await pickSeat(s1, 1, 's1');
@@ -606,7 +604,6 @@ try {
         !(await exists(s2, 'classroom-seat-previous')) && (await attr(s2, 'classroom-seat-5', 'data-previous')) !== '1',
         await text(s2, 'classroom-seat-previous'),
     );
-    record('出席番号がちがう: 空けた席 5 は空席', (await attr(s2, 'classroom-seat-5', 'data-occupied')) !== '1');
     await shot(s2, 's2-wrong-seat');
     await pickSeat(s2, 4);
     await clickTid(s2, 'classroom-start-main');
@@ -623,37 +620,51 @@ try {
     await clickTid(s3, 'classroom-start-main');
     await sleep(600);
 
-    // 生徒 2: 課題 3 → 前回の番号（04）が使用中 → すぐ案内 → 押して退室依頼
+    // 生徒 2: 課題 3 → 前回の番号（04）は使われている → 押して確かめると、自動で先生に知らせて待つ
     await goto(s2, studentUrl(a3.code));
     await waitTid(s2, 'classroom-phase-student-seat', 30000);
-    await sleep(1500);
-    record(
-        '使用中: 前回の番号が使用中なら、待たずにすぐ案内（previousTaken）',
-        (await attr(s2, 'classroom-seat-idle-guide', 'data-variant')) === 'previousTaken' &&
-            (await attr(s2, 'classroom-seat-4', 'data-occupied')) === '1' &&
-            (await attr(s2, 'classroom-seat-4', 'data-previous')) === '1',
-        `${await text(s2, 'classroom-seat-previous')} / ${await text(s2, 'classroom-seat-idle-guide')}`,
-    );
-    await checkFit(s2, 's2 前回の番号が使用中');
-    await shot(s2, 's2-previous-taken');
-    await clickTid(s2, 'classroom-seat-4');
-    await waitTid(s2, 'kick-request-confirm-dialog', 10000);
-    await sleep(300);
-    record('使用中: 押すと退室依頼ダイアログ', /04|4/.test(await text(s2, 'kick-request-confirm-dialog')), (await text(s2, 'kick-request-confirm-dialog')).slice(0, 80));
-    await checkFit(s2, 's2 退室依頼ダイアログ');
-    await shot(s2, 's2-kick-dialog');
-    await clickTid(s2, 'kick-request-submit');
-    const pending = await waitTid(s2, 'kick-request-pending-banner', 20000).then(() => true).catch(() => false);
-    record('使用中: 依頼中の案内', pending, await text(s2, 'kick-request-pending-note'));
-    await shot(s2, 's2-kick-pending');
-    // 先生: トーストで承認
+    await sleep(1000);
+    record('使われている番号: 「使用中」を出さず、前回の番号だけ光る',
+        !/使用中/.test((await text(s2, 'classroom-seat-grid')) || '') && (await attr(s2, 'classroom-seat-4', 'data-previous')) === '1');
+    const pickAndWait = async () => {
+        await clickTid(s2, 'classroom-seat-4');
+        await waitTid(s2, 'classroom-seat-confirm', 10000);
+        await clickTid(s2, 'classroom-confirm-seat');
+        return waitTid(s2, 'classroom-seat-waiting', 20000).then(() => true).catch(() => false);
+    };
+    record('使われている番号: 確かめると待つ画面になる', await pickAndWait(), await text(s2, 'classroom-seat-waiting-message'));
+    await checkFit(s2, 's2 席を待つ画面');
+    await shot(s2, 's2-seat-waiting');
+    // 待つのをやめる → 先生のお知らせも消える
+    const noticed = await waitTid(teacher, 'classroom-teacher-kick-toast-approve', 60000).then(() => true).catch(() => false);
+    await clickTid(s2, 'classroom-seat-waiting-stop');
+    await waitTid(s2, 'classroom-seat-grid', 10000);
+    const gone = await teacher.waitForSelector(tid('classroom-teacher-kick-toast'), { state: 'detached', timeout: 30000 }).then(() => true).catch(() => false);
+    record('待つのをやめると、先生のお知らせも消える', noticed && gone);
+    // 先生がことわる → 番号の表に戻り、先生に声をかけるよう出る
+    await pickAndWait();
+    await waitTid(teacher, 'classroom-teacher-kick-toast-reject', 60000);
+    await clickTid(teacher, 'classroom-teacher-kick-toast-reject');
+    const rejected = await waitTid(s2, 'kick-request-rejected-banner', 30000).then(() => true).catch(() => false);
+    record('ことわられると、先生に声をかけるよう出る', rejected && (await exists(s2, 'classroom-seat-grid')), await text(s2, 'kick-request-rejected-banner'));
+    await shot(s2, 's2-seat-rejected');
+    // もう一度待つ。開き直しても待ち続け、1 分で呼びかけに変わる
+    await pickAndWait();
+    const waitingSince = Date.now();
+    await goto(s2, studentUrl(a3.code));
+    record('開き直しても待ち続ける', await waitTid(s2, 'classroom-seat-waiting', 30000).then(() => true).catch(() => false));
+    const called = await s2.waitForSelector(`${tid('classroom-seat-waiting-message')}[data-call="1"]`, { timeout: 70000 }).then(() => true).catch(() => false);
+    record('1 分たつと「手をあげて、先生を呼んでください」', called && Date.now() - waitingSince < 70000, `${Math.round((Date.now() - waitingSince) / 1000)}s ${await text(s2, 'classroom-seat-waiting-message')}`);
+    await shot(s2, 's2-seat-waiting-call');
+    record('先生: お知らせは 30 秒を過ぎても残る', await exists(teacher, 'classroom-teacher-kick-toast'));
+    // 先生: ［席を用意する］
     const toast = await waitTid(teacher, 'classroom-teacher-kick-toast-approve', 60000).then(() => true).catch(() => false);
-    record('先生: 退室依頼のトースト', toast, await text(teacher, 'classroom-teacher-kick-toast'));
+    record('先生: 席を待っている生徒のお知らせ', toast, await text(teacher, 'classroom-teacher-kick-toast'));
     if (toast) {
         await clickTid(teacher, 'classroom-teacher-kick-toast-approve');
         const auto = await s2.waitForSelector(tid('classroom-start-main'), { state: 'attached', timeout: 60000 }).then(() => true).catch(() => false);
         await sleep(2500);
-        record('使用中: 承認されると、その席で自動で参加', auto && /04/.test((await text(s2, 'classroom-menu-seat-number')) || ''), await text(s2, 'classroom-menu-label'));
+        record('先生が席を用意すると、何も押さずに始まる', auto && /04/.test((await text(s2, 'classroom-menu-seat-number')) || ''), await text(s2, 'classroom-menu-label'));
         record(
             '課題 3: 前回の提出物もスターターも無い席 4 →「はじめる」（お知らせは無い）',
             (await attr(s2, 'classroom-start-method', 'data-main')) === 'keep' && !(await exists(s2, 'classroom-start-notice')),
@@ -683,22 +694,10 @@ try {
     await shot(s3, 's3-kicked');
     await s3.context().close();
 
-    // 生徒 1（共用の PC・前回は席 3）: 課題 3 → 30 秒で案内の枠・使用中の席が光る → 席 1 → 前回の作品
+    // 生徒 1（共用の PC・前回は席 3）: 課題 3 → 席 1 → 前回の作品
     await goto(s1, studentUrl(a3.code));
     await waitTid(s1, 'classroom-phase-student-seat', 30000);
     await sleep(1000);
-    record('30 秒前: 案内の枠は出ない', !(await exists(s1, 'classroom-seat-idle-guide')));
-    if (!SKIP_IDLE) {
-        await s1.waitForSelector(tid('classroom-seat-idle-guide'), { timeout: 40000 }).catch(() => {});
-        await sleep(500);
-        record(
-            '30 秒たつ: 案内の枠（idle）と使用中の席が光る',
-            (await attr(s1, 'classroom-seat-idle-guide', 'data-variant')) === 'idle' && (await attr(s1, 'classroom-seat-4', 'data-flash')) === '1',
-            await text(s1, 'classroom-seat-idle-guide'),
-        );
-        await checkFit(s1, 's1 30 秒の案内');
-        await shot(s1, 's1-seat-idle');
-    }
     await pickSeat(s1, 1);
     record(
         '課題 3: 前回の提出物がある席 1 → 主ボタン「前回の作品から続ける」（お知らせは無い）',
