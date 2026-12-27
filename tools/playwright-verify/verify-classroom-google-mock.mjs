@@ -24,7 +24,12 @@ const check = (name, ok, note = '') => {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${note ? ` — ${String(note).slice(0, 200)}` : ''}`);
 };
 
-const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', channel: process.env.CHANNEL || undefined });
+const browser = await chromium.launch({
+    headless: process.env.HEADLESS !== 'false',
+    channel: process.env.CHANNEL || undefined,
+    // devcontainer では、モックの route.fetch もプロキシを通さないと stg に届かない。
+    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {}),
+});
 /** 1 つの場面で、クラス一覧から取り込みの画面を開き、読み終わるまで待つ。 */
 const run = async (scenario) => {
     const context = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
@@ -62,8 +67,8 @@ try {
     const [ok, empty, denied, expired] = await Promise.all(['ok', 'empty', 'denied', 'expired'].map(run));
     check('クラスが 1 つも無い先生になる', ok.cards === 0, `${ok.cards} 個`);
     check('ok: 36 人のクラスが 36 人と数えられる', ok.counts.includes(36), ok.counts.join(','));
-    check('ok: クラスが並ぶ', ok.status === 200 && ok.tiles === 11, `${ok.status} ${ok.tiles} 個`);
-    check('empty: 「クラスが見つかりません」', empty.status === 200 && empty.text.includes('クラスが見つかりません'), empty.text);
+    check('ok: 「技術」に合うクラスが並ぶ', ok.status === 200 && ok.counts.length === 11 && ok.tiles === 9, `${ok.status} ${ok.tiles} 個`);
+    check('empty: クラスが無いと伝える', empty.status === 200 && empty.text.includes('先生として入っているクラスがありません'), empty.text);
     check('denied: Google に断られる', denied.status === 403 && denied.tiles === 0, `${denied.status} ${denied.text}`);
     check('expired: 許可の時間切れ', expired.status === 401 && expired.tiles === 0, `${expired.status} ${expired.text}`);
 } catch (error) {

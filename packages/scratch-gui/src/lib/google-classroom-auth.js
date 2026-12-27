@@ -86,7 +86,11 @@ const _initialize = () => {
             callback: '', // set dynamically in requestClassroomAccessToken
             error_callback: _handleTokenClientError,
         });
-    })();
+    })().catch((err) => {
+        // Offline while the scripts load: the next try starts over.
+        _initPromise = null;
+        throw err;
+    });
 
     return _initPromise;
 };

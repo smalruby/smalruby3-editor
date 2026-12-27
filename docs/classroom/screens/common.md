@@ -22,9 +22,8 @@ stateDiagram-v2
     t_login --> t_list: ログイン成功
     t_list --> t_class: クラスを開く
     t_list --> t_grading: カードの「採点」
-    t_list --> t_gc: 「Google Classroomからインポート」
-    t_gc --> t_class: 取り込む（クラスを作る）
-    t_gc --> t_list: キャンセル
+    t_list --> t_gc: 「Google Classroom からクラスを取り込む」
+    t_gc --> t_list: まとめて取り込む（クラスを作る）・キャンセル
     t_class --> t_grading: ［採点］のタブ
     t_class --> t_detail: 課題を開く・作る
     t_detail --> t_class: ✕
@@ -228,6 +227,7 @@ stateDiagram-v2
 |------|------|
 | `smalruby:classroomTeacher`（localStorage）・`smalruby:classroomTeacherToken`（sessionStorage） | 先生のログイン（`lib/classroom-teacher-session.js`） |
 | `smalruby:classroom:standardSchool` | 先生が「標準課題から作成」の「学校の種類」で前に選んだもの（`all` / `es` / `jhs` / `hs`）。次に開いたときにその種類から始める。目録（`index.json`）に無い種類なら「すべて」から始める |
+| `smalruby:classroom:googleImportSearch` | 先生が [Google Classroom から取り込む画面](teacher-google-courses.md)の「クラスを探す」に最後に残した言葉。次に開いたときに、この言葉で絞って始める（空にしたら、空のまま始める）。先生が変えるまでは無い |
 | `smalruby:classroomTeacherPanelPosition` | いまの課題の状況のパネルの位置 |
 | `smalruby:classroomNotifications` | お知らせセンターの日ごとの控え |
 | `smalruby:classroomOverallGrade:<groupId>` | [総合評価](teacher-grading-overall.md)の設定 |

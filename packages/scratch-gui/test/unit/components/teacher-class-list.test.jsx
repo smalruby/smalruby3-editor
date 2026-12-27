@@ -6,6 +6,11 @@ import { IntlProvider } from 'react-intl';
 import TeacherClassList from '../../../src/components/classroom-modal/teacher-class-list.jsx';
 import { classColorFor } from '../../../src/lib/classroom-class-color.js';
 
+// The class names themselves, so that a test can tell the main button of the screen.
+jest.mock('../../../src/components/classroom-modal/classroom-modal.css', () => ({
+    primaryButton: 'primaryButton',
+}));
+
 const group = (over = {}) => ({
     groupId: 'g1',
     name: '2年1組',
@@ -833,5 +838,75 @@ describe('TeacherClassList — while loading (#3572)', () => {
         renderList({ groups: [], groupsLoaded: true });
         expect(byTestId('classroom-class-list-loading-whole')).toBeNull();
         expect(byTestId('classroom-class-list-empty')).toBeInTheDocument();
+    });
+});
+
+describe('TeacherClassList without a class of this year (#5414)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const google = { onShowGoogleCourses: () => {} };
+    beforeEach(() => jest.useFakeTimers({ now: new Date(2027, 3, 5) }));
+    afterEach(() => jest.useRealTimers());
+
+    test.each([
+        ['there is no class', []],
+        ['every class is of an earlier year', [group()]],
+        ['the co-managed class is of an earlier year', [group({ role: 'co-teacher' })]],
+        ['the class of this year is archived', [group({ year: 2027, status: 'archived' })]],
+    ])('leads with the import when %s', (_label, groups) => {
+        const onShowGoogleCourses = jest.fn();
+        renderList({ groups, onShowGoogleCourses });
+        expect(byTestId('classroom-class-import-hero')).toHaveTextContent('2027');
+        expect(document.querySelectorAll('.primaryButton')).toHaveLength(1);
+        const button = byTestId('classroom-class-import-gc');
+        expect(button).toHaveClass('primaryButton');
+        expect(byTestId('classroom-class-create')).not.toHaveClass('primaryButton');
+        expect(byTestId('classroom-class-list-empty')).toBeNull();
+        fireEvent.click(button);
+        expect(onShowGoogleCourses).toHaveBeenCalled();
+    });
+
+    test('keeps the classes of earlier years, and the class can still be made by hand', () => {
+        renderList({ ...google, groups: [group()] });
+        expect(byTestId('classroom-class-card-g1')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-class-create'));
+        expect(byTestId('classroom-class-create-dialog')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['a class of this year', { ...google, groups: [group({ year: 2027 })] }],
+        ['a co-managed class of this year', { ...google, groups: [group({ year: 2027, role: 'co-teacher' })] }],
+        ['a Microsoft teacher without a class', { groups: [] }],
+        ['a Microsoft teacher with an earlier year only', { groups: [group()] }],
+    ])('leaves the screen as it was for %s', (_label, props) => {
+        renderList(props);
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-create')).toHaveClass('primaryButton');
+        expect(!!byTestId('classroom-class-import-gc')).toBe(!!props.onShowGoogleCourses);
+    });
+
+    test('keeps both buttons in the heading while the archived classes are shown', () => {
+        renderList({ ...google, groups: [group({ year: 2027, status: 'archived' })] });
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-create')).toBeInTheDocument();
+        expect(byTestId('classroom-class-import-gc')).toBeInTheDocument();
+    });
+
+    test('does not lead with the import until the classes arrive', () => {
+        renderList({ ...google, groups: [], groupsLoaded: false });
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+    });
+
+    test('does not lead with the import when the classes could not be read', () => {
+        renderList({ ...google, groups: [], groupsKnown: false });
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-import-gc')).toBeInTheDocument();
+    });
+
+    test('opens the create dialog when asked from the import screen', () => {
+        const onCreateFormOpened = jest.fn();
+        renderList({ ...google, groups: [], openCreateForm: true, onCreateFormOpened });
+        expect(byTestId('classroom-class-create-dialog')).toBeInTheDocument();
+        expect(onCreateFormOpened).toHaveBeenCalled();
     });
 });
