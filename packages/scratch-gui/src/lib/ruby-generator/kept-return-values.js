@@ -1,5 +1,14 @@
 // === Smalruby: This file is Smalruby-specific (return values kept before they change, issue #5344) ===
-import { isLoopConditionCall, KEPT_NAME_PATTERN, statementsBefore } from './scrub.js';
+import {
+    beginLoopBodyOf,
+    caseInfoOf,
+    caseSubjectStatementOf,
+    isCaseSubjectCall,
+    isLoopConditionCall,
+    KEPT_NAME_PATTERN,
+    nextWhenOf,
+    statementsBefore,
+} from './scrub.js';
 
 /**
  * The value of a method block (`@x.upcase`) that is read away from it is written as the call again. When what the
@@ -231,9 +240,12 @@ export default function (Generator) {
                 const source = methodBlockBefore(Generator, block);
                 if (source && !Generator.keptReturnNames_.has(source.id)) readMethod(source);
             } else if (opcode === 'data_variable') {
-                // The value of a method of the program is written as the call of the method
+                // The value of a method of the program is written as the call of the method, and so is a value of
+                // the subject of a `case` that the converter saves in a variable
                 const isCall = Generator.findRubyMarker(block, '@ruby:return:') !== null;
-                reads.add(isCall ? CHANGES_BY_ITSELF : idOfField(target, block, 'VARIABLE'));
+                const saved = isCall ? null : caseSubjectStatementOf(Generator, block);
+                if (saved) readInputs(saved);
+                else reads.add(isCall ? CHANGES_BY_ITSELF : idOfField(target, block, 'VARIABLE'));
             } else if (opcode.startsWith('data_')) {
                 reads.add(idOfField(target, block, 'LIST'));
                 readInputs(block);
@@ -304,6 +316,35 @@ export default function (Generator) {
                 readsVariable(condition, Generator.getFieldId(next, 'VARIABLE'))
             );
         });
+    };
+
+    /**
+     * Whether a block reads the value of a method of the subject of a `case` as a part of that subject. The subject is
+     * written one time, in the line of the `case`, but the blocks read it in each `when`.
+     * @param {object} reader - The block that reads the value.
+     * @param {object} methodBlock - The method block (see `isCaseSubjectCall`).
+     * @returns {boolean} True if it does.
+     */
+    const isInSubjectOfCase = (reader, methodBlock) => {
+        // The statement that has the block, and the block in its input
+        let statement = reader;
+        const path = [];
+        while (Generator.isConnectedValue(statement)) {
+            path.push(statement.id);
+            statement = Generator.getBlock(statement.parent);
+        }
+        if (isCaseSubjectCall(Generator, statement)) return true;
+        const id = Generator.rubyMarkerValue(methodBlock, '@ruby:case_subject_call:');
+        let block = Generator.getBlock(methodBlock.next);
+        while (block && caseInfoOf(Generator, block)?.id !== id) block = Generator.getBlock(block.next);
+        const caseInfo = block && caseInfoOf(Generator, block);
+        for (let when = caseInfo && { block, info: caseInfo }; when; ) {
+            if (when.block.id === statement.id) {
+                return path.includes(when.info.condBlock.inputs.OPERAND1?.block);
+            }
+            when = nextWhenOf(Generator, when.block, caseInfo);
+        }
+        return false;
     };
 
     /**
@@ -392,11 +433,33 @@ export default function (Generator) {
     };
 
     /**
+     * The method blocks of the body of `begin ... end while cond`, which is there two times: before the loop, and in
+     * it. Only the one in the loop is written, but a block after the loop reads the value of the one before it.
+     * @param {Array<object>} blocks - The blocks of the target.
+     * @returns {Map<string, Array<string>>} The ids of the same method blocks, by the id of each of them.
+     */
+    const sameMethodBlocksOf = (blocks) => {
+        const same = new Map();
+        const add = (id, other) => same.set(id, [...(same.get(id) || []), other]);
+        blocks.forEach((loop) => {
+            const { copy, body } = beginLoopBodyOf(Generator, loop) || { copy: [] };
+            copy.forEach((block, i) => {
+                if (!METHOD_OPCODES.includes(block.opcode)) return;
+                add(block.id, body[i].id);
+                add(body[i].id, block.id);
+            });
+        });
+        return same;
+    };
+
+    /**
      * Decide which return values of the current target are kept, before its code is made.
      */
     Generator.keepReturnValues = function () {
         // By the id of the method block. `keepCallValues` puts those of the calls here too
         this.keptReturnNames_ = new Map();
+        // The blocks of the subjects of the `case`s in lines of their own (see `isSubjectCallInLine`)
+        this.subjectCallsInLines_ = new Set();
         const target = this.currentTarget;
         const blocks = target?.blocks?._blocks || {};
         if (!Object.values(blocks).some((block) => READER_OPCODES.includes(block.opcode))) return;
@@ -404,14 +467,26 @@ export default function (Generator) {
         const readers = [];
         const calledAgain = new Set();
         const alreadyRead = new Set();
+        const sameMethodBlocks = sameMethodBlocksOf(Object.values(blocks));
+        const keep = (id, name, isSubject) => {
+            if (this.keptReturnNames_.has(id)) return;
+            this.keptReturnNames_.set(id, name);
+            if (isSubject) this.subjectCallsInLines_.add(id);
+            (sameMethodBlocks.get(id) || []).forEach((other) => keep(other, name, isSubject));
+        };
         const decide = (reader) => {
             const methodBlock = methodBlockBefore(this, reader);
             if (!methodBlock || this.keptReturnNames_.has(methodBlock.id)) return;
             // A loop reads its value in the condition: a value kept before the loop would never change
             if (calledAgain.has(methodBlock.id)) return;
-            // The subject of a `case` is written in the line of the `case`, and the calls of the condition of a
-            // loop at the end of its body are not written
-            if (this.findRubyMarker(methodBlock, '@ruby:case_subject_call:') !== null) return;
+            // The subject of a `case` is written in the line of the `case`. Only a value that is read in another
+            // place too is kept (issue #5358)
+            const isSubject = isCaseSubjectCall(this, methodBlock);
+            if (isSubject && isInSubjectOfCase(reader, methodBlock)) {
+                alreadyRead.add(methodBlock.id);
+                return;
+            }
+            // The calls of the condition of a loop at the end of its body are not written
             if (isLoopConditionCall(this.getCommentText(methodBlock))) return;
             // The block does nothing when its list or its variable is not there
             if (
@@ -424,7 +499,7 @@ export default function (Generator) {
             const isReadAgain = alreadyRead.has(methodBlock.id);
             alreadyRead.add(methodBlock.id);
             if (canChange(reader, methodBlock, pathTo(reader, methodBlock), isReadAgain)) {
-                this.keptReturnNames_.set(methodBlock.id, this.unusedReturnName());
+                keep(methodBlock.id, this.unusedReturnName(), isSubject);
             }
         };
         // In the order of the lines

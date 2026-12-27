@@ -151,8 +151,8 @@ const isInBodyCopy = (Generator, block) =>
  * blocks screen), null: they are written as they are, and the loop is written as a plain loop.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} loop - The control_repeat_until block.
- * @returns {?{copy: Array, calls: Array}} The blocks of the body and those of the calls before the loop, in
- *     order, or null.
+ * @returns {?{copy: Array, calls: Array, body: Array}} The blocks of the body and those of the calls before the
+ *     loop, and the blocks of the body in the loop, in order, or null.
  */
 export const beginLoopBodyOf = (Generator, loop) => {
     if (!loop || !isBeginLoop(Generator.getCommentText(loop))) {
@@ -189,7 +189,7 @@ export const beginLoopBodyOf = (Generator, loop) => {
             const sigY = chainSignature(Generator, { ...y, next: null });
             return sigX === sigY;
         });
-    return same(copy, body) && same(callsBefore, calls) ? { copy, calls: callsBefore } : null;
+    return same(copy, body) && same(callsBefore, calls) ? { copy, calls: callsBefore, body } : null;
 };
 
 /**
@@ -310,10 +310,26 @@ export const caseInfoOf = (Generator, block) => {
 };
 
 /**
+ * The next `when` of a `case`: the if block in the else of an if block, with the marker of the same `case`.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The if block of a `when`.
+ * @param {object} caseInfo - Its `case` (see `caseInfoOf`).
+ * @returns {?{block: object, info: object}} The if block and its `case`, or null when there is none.
+ */
+export const nextWhenOf = (Generator, block, caseInfo) => {
+    const substack2 = block.opcode === 'control_if_else' ? block.inputs.SUBSTACK2 : null;
+    const next = substack2 && substack2.block ? Generator.getBlock(substack2.block) : null;
+    // A block after the if would be lost in a `when`: the if is written in the `else`.
+    const info = next && !next.next ? caseInfoOf(Generator, next) : null;
+    return info && info.subject === caseInfo.subject && info.id === caseInfo.id ? { block: next, info } : null;
+};
+
+/**
  * Whether a block calls a method of the subject of a `case` after it, or saves its value
  * (`@ruby`:case_subject_call:<number>, issue #5115): it is not written, as the subject is written in the
  * line of the `case`. When the `case` is not there (changed on the blocks screen), it is written, and so it is
- * when a line that can change its value is written between them (kept-call-values.js, issue #5353).
+ * when a line that can change its value is written between them (kept-call-values.js, issue #5353), or when its value
+ * is kept for a block that reads it later (kept-return-values.js, issue #5358).
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.
  * @returns {boolean} True if it is not written.
@@ -389,6 +405,26 @@ export const savedCaseCallName = (Generator, block, statement) => {
 };
 
 /**
+ * The block of the subject of a `case` that is not written (see `isCaseSubjectCall`), whose value a block reads.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - A smalrubyRuby_returnValue block, or a data_variable block of a saved value.
+ * @returns {?object} The block that calls the method, or that saves its value. Null when it is another block.
+ */
+export const caseSubjectStatementOf = (Generator, block) => {
+    const isVariable = block.opcode === 'data_variable';
+    if (isVariable && !KEPT_NAME_PATTERN.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
+    const isSource = (statement) =>
+        isVariable
+            ? statement.opcode === 'data_setvariableto' &&
+              Generator.getFieldId(statement, 'VARIABLE') === Generator.getFieldId(block, 'VARIABLE')
+            : METHOD_OPCODE_PATTERN.test(statement.opcode);
+    for (const statement of statementsBefore(Generator, block)) {
+        if (isSource(statement)) return isCaseSubjectCall(Generator, statement) ? statement : null;
+    }
+    return null;
+};
+
+/**
  * The code of the subject of a `case` that a block reads the value of: the block that calls a method of the
  * subject, or that saves its value, is not written (see `isCaseSubjectCall`), so the call is written
  * where its value is read (issue #5133), or the variable that has its value when the `case` was written as an
@@ -398,22 +434,11 @@ export const savedCaseCallName = (Generator, block, statement) => {
  * @returns {?Array} The code and its order, or null when the value is not of such a block.
  */
 export const caseSubjectCallCode = (Generator, block) => {
-    const isVariable = block.opcode === 'data_variable';
-    if (isVariable && !KEPT_NAME_PATTERN.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
-    const isSource = (statement) =>
-        isVariable
-            ? statement.opcode === 'data_setvariableto' &&
-              Generator.getFieldId(statement, 'VARIABLE') === Generator.getFieldId(block, 'VARIABLE')
-            : METHOD_OPCODE_PATTERN.test(statement.opcode);
-    for (const statement of statementsBefore(Generator, block)) {
-        if (isSource(statement)) {
-            if (!isCaseSubjectCall(Generator, statement)) return null;
-            if (Generator.caseSubjectReads_) Generator.caseSubjectReads_.add(statement);
-            const saved = savedCaseCallName(Generator, block, statement);
-            return saved ? [saved, Generator.ORDER_ATOMIC] : caseSubjectStatementCode(Generator, statement);
-        }
-    }
-    return null;
+    const statement = caseSubjectStatementOf(Generator, block);
+    if (!statement) return null;
+    if (Generator.caseSubjectReads_) Generator.caseSubjectReads_.add(statement);
+    const saved = savedCaseCallName(Generator, block, statement);
+    return saved ? [saved, Generator.ORDER_ATOMIC] : caseSubjectStatementCode(Generator, statement);
 };
 
 /**
