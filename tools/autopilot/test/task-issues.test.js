@@ -314,6 +314,16 @@ test('renderTaskAskComment / renderTaskResultComment: 組みこみは、毎回�
     assert.strictEqual(T.parseTaskResult(result).summary, '無し');
 });
 
+test('renderTaskAskComment: 過ぎた予定を「次」と書かず、外すとまもなく行うことを書く', () => {
+    const next = jst('2026-12-21T09:00');
+    const ask = (body, at) => T.renderTaskAskComment({ run: 1, at: jst(at), next, state: 'waiting', sha: SHA_A }, { task: taskOf(body), body, last: null });
+    assert.match(ask(MONDAY, '2026-12-20T01:00'), /次は 2026-12-21 09:00/);
+    for (const at of ['2026-12-21T09:00', '2026-12-22T10:00']) {
+        assert.doesNotMatch(ask(MONDAY, at), /次は/);
+        assert.match(ask(MONDAY, at), /2026-12-21 09:00（JST） を過ぎているので、外すとまもなく 1 回行います/);
+    }
+});
+
 test('taskIssueRow: 🙋 で止めた組みこみは held（heldBy: hitl）', () => {
     const f = { issue: 1, title: 't', status: 'Backlog', task: taskOf(MONDAY, 'autopilot-task-builtin: recheck'), record: null, sha: SHA_A, sinceMs: 0, step: 'paused' };
     const row = T.taskIssueRow(f, { running: false });
