@@ -153,6 +153,17 @@ describe('TeacherStandardAssignPhase', () => {
         expect(screen.getByTestId('classroom-standard-assign-running')).toHaveTextContent('3 / 8');
     });
 
+    test('making, after the import: the title does not ask any more', () => {
+        const units = { units: ['chat'], done: 3, total: 8 };
+        renderPhase({ status: 'running', items: [item('g1', '1年1組'), item('g2', '2年1組', units)] });
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('標準課題を割り当てる');
+    });
+
+    test('making for one class just imported: the title names the class, and does not ask', () => {
+        renderPhase({ status: 'running', items: [item('g2', '2年1組', { units: ['chat'], done: 3, total: 8 })] });
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('技術 2年1組 に標準課題を割り当てる');
+    });
+
     test('ready: what each class got, the seats, and what to do next (P8・P13)', () => {
         const { onLeave } = renderPhase({
             status: 'done',
