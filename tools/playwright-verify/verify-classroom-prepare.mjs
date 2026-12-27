@@ -152,21 +152,23 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
             if (!response || !response.ok()) return route.abort();
             return route.fulfill({ response, json: { courses } });
         });
-    /** 課題が全部できるのを待つ。stg との通信が本当に切れたときは、WARN を出して、画面のとおりに続きを作る（ほかの理由で止まったら FAIL）。 */
-    const finished = async () => {
-        const done = page.locator(tid('classroom-standard-assign-finish'));
-        const retry = page.locator(tid('classroom-standard-assign-retry'));
+    /** doneId が出るのを待つ。stg との通信が本当に切れたときは、WARN を出して、画面のとおりに続きをする（ほかの理由で止まったら FAIL）。 */
+    const goOn = async (what, doneId, retryId) => {
+        const done = page.locator(tid(doneId));
+        const retry = page.locator(tid(retryId));
         for (let cuts = 0; cuts < 3; cuts++) {
             await done.or(retry).waitFor({ timeout: 2 * WAIT });
             if (await done.isVisible()) return;
             const why = await text('classroom-error');
-            if (!/通信できませんでした|Could not connect/.test(why)) throw new Error(`課題の作成が止まった: ${why}`);
-            console.log(`WARN ${name}: stg との通信が切れたので、続きを作った`);
+            if (!/通信できませんでした|Could not connect/.test(why)) throw new Error(`${what}が止まった: ${why}`);
+            console.log(`WARN ${name}: stg との通信が切れたので、${what}の続きをした`);
             await retry.click();
             await retry.waitFor({ state: 'detached' });
         }
-        throw new Error('課題の作成が 3 回止まった');
+        throw new Error(`${what}が 3 回止まった`);
     };
+    const finished = () => goOn('課題の作成', 'classroom-standard-assign-finish', 'classroom-standard-assign-retry');
+    const imported = () => goOn('取り込み', 'classroom-standard-assign-submit', 'classroom-google-import-retry');
     /** クラスの一覧を、課題まで読み終わるのを待つ。 */
     const list = async () => {
         await see('classroom-class-list');
@@ -180,7 +182,7 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
         await see(ready);
     };
     await signIn();
-    return { finished, list, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
+    return { finished, imported, list, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
 };
 
 const perCourse = (groups) => {
@@ -267,7 +269,7 @@ const SCENES = {
                 t.check('P7 やり直すボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
                 if (how === 'before') await t.shot('0390-teacher-google-courses-stopped.png');
                 await t.click('classroom-google-import-retry');
-                await t.see('classroom-standard-assign-submit');
+                await t.imported();
                 const count = perCourse(await t.saved());
                 t.check('P7 やり直すと、どのクラスも 1 つずつ', count.total === 8 && count.unique === 8, JSON.stringify(count));
             },
@@ -357,6 +359,16 @@ const SCENES = {
         const card = t.page.locator(tid(`classroom-class-card-${one}`));
         await card.getByText(`課題 ${SENSOR + CHAT} 件`).waitFor().catch(() => {});
         t.check('P8 一覧に課題の数が出る', (await card.innerText()).includes(`課題 ${SENSOR + CHAT} 件`), await card.innerText());
+        await t.click(`classroom-class-open-${one}`);
+        await t.click('classroom-board-tab-classwork');
+        const marks = t.page.locator('[data-testid^="classroom-board-standard-mark-"]');
+        await marks.nth(SENSOR + CHAT - 1).waitFor().catch(() => {});
+        const times = (await marks.allInnerTexts()).map((s) => (s.match(/第\s*(\d+)\s*時/) || [])[1]).join(' ');
+        const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1).join(' ');
+        t.check('P6 クラスの画面で、単元ごとに第 1 時から順に並ぶ', [`${upTo(SENSOR)} ${upTo(CHAT)}`, `${upTo(CHAT)} ${upTo(SENSOR)}`].includes(times), times);
+        const undecided = await t.page.locator('[data-testid^="classroom-board-row-date-undecided-"]').count();
+        t.check('P6 クラスの画面で、授業日はどれも未定', undecided === SENSOR + CHAT, undecided);
+        await t.shot('assign-ok-class.png');
     },
     // P7: 課題作りが何度切れても、まだの分だけができて、2 つずつにならない。
     ...Object.fromEntries(
@@ -574,6 +586,8 @@ const SCENES = {
         await t.shot('odd-done.png');
         await t.click('classroom-standard-assign-finish');
         await t.list();
+        const listFit = await t.fits('classroom-class-create');
+        t.check('長い名前でも、クラスの一覧からはみ出さない', listFit.ok, JSON.stringify(listFit));
         await t.shot('odd-list.png');
     },
     // P3・P4: 「技術」も学年も無いとき。分けずに全部を出し、そのまま取り込める。
@@ -642,7 +656,7 @@ const SCENES = {
                 await t.see('classroom-google-import-retry');
                 await look('3-取り込みが途中', 'classroom-phase-teacher-google-courses', 'classroom-google-import-retry');
                 await t.click('classroom-google-import-retry');
-                await t.see('classroom-standard-assign-submit');
+                await t.imported();
                 const id = Object.fromEntries((await t.saved()).map((g) => [g.section, g.groupId]));
                 await t.choose(id['３年２組'], 'koshien');
                 await t.click(`classroom-standard-assign-add-${id['３年２組']}`);
@@ -703,7 +717,9 @@ const run = async ([name, scene]) => {
         if (teacher) await teacher.page.screenshot({ path: fileURLToPath(new URL(`../../tmp/verify-classroom-prepare-${name}-failed.png`, import.meta.url)) }).catch(() => {});
     } finally {
         if (teacher) {
-            await teacher.google.cleanup().catch((error) => console.log(`WARN ${name}: ${hide(error)}`));
+            // 1 回の通信の切れで、作ったものを stg に残さない（片づけは、もう一度しても同じ結果になる）。
+            const { cleanup } = teacher.google;
+            await cleanup().catch(cleanup).catch((error) => console.log(`WARN ${name}: 片づけられずに残った: ${hide(error)}`));
             await teacher.page.context().close();
         }
     }
