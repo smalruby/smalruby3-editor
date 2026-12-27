@@ -356,6 +356,7 @@ const useTeacherClassrooms = ({
         [idToken, clearError, showError, handleTeacher401, intl, setIsLoading, setPhase, markClassroomCreated],
     );
 
+    /** Archive an assignment. Resolves to true when it went through. */
     const handleDeleteClassroom = useCallback(
         async (classroomId) => {
             clearError();
@@ -365,12 +366,14 @@ const useTeacherClassrooms = ({
                 setSelectedClassroom(null);
                 setMembers([]);
                 setPhase('teacher-dashboard');
+                return true;
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
                     showError(translateError(intl, err));
                 }
+                return false;
             } finally {
                 setIsLoading(false);
             }

@@ -30,6 +30,8 @@ import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import { googleImportMessages } from './google-import-messages.js';
+import { standardAssignMessages } from './standard-assign-messages.js';
+import SuggestionBanner from './suggestion-banner.jsx';
 import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
 import ClassCard, { ArchiveClassDialog } from './teacher-class-card.jsx';
 import { classTabMessages } from './teacher-class-tabs.jsx';
@@ -670,6 +672,10 @@ const TeacherClassList = ({
     isLoading,
     lacksEmail = false,
     openCreateForm = false,
+    standardLeft = {},
+    unassignedGroups = [],
+    onAssignStandard,
+    onContinueStandard,
     onCreateClassWithAssignment,
     onCreateFormOpened,
     onOpenUngrouped,
@@ -742,6 +748,11 @@ const TeacherClassList = ({
     const handleOpenReviewAssignment = useCallback(
         (classroomId) => onOpenUngrouped(classroomId, { tab: 'members' }),
         [onOpenUngrouped],
+    );
+
+    const handleAssignStandard = useCallback(
+        () => onAssignStandard(unassignedGroups),
+        [onAssignStandard, unassignedGroups],
     );
 
     const activeGroups = groups.filter((g) => g.status !== 'archived');
@@ -823,8 +834,10 @@ const TeacherClassList = ({
             group={group}
             groups={groups}
             isLoading={isLoading}
+            leftCount={standardLeft[group.groupId] ? standardLeft[group.groupId].left : 0}
             nextLesson={nextLessonFor(classrooms, group.groupId, now)}
             undecidedCount={undecidedLessonCountFor(classrooms, group.groupId, now)}
+            onContinueStandard={onContinueStandard}
             onRequestArchive={handleRequestArchive}
             onRestoreGroup={handleRestoreGroup}
             onSelectGroup={onSelectGroup}
@@ -947,6 +960,23 @@ const TeacherClassList = ({
                         <FormattedMessage {...googleImportMessages.createOwn} />
                     </ClassroomButton>
                 </div>
+            ) : null}
+            {onAssignStandard && unassignedGroups.length > 0 && !listingArchived ? (
+                <SuggestionBanner
+                    actionDisabled={isLoading}
+                    actionLabel={<FormattedMessage {...standardAssignMessages.crumb} />}
+                    actionVariant="secondary"
+                    heading={
+                        <FormattedMessage
+                            defaultMessage="{count, plural, one {# class has} other {# classes have}} no standard assignment yet."
+                            description="Band on the class list: imported classes without any assignment, with a button that assigns standard assignments to them together"
+                            id="gui.classroom.classList.unassigned"
+                            values={{ count: unassignedGroups.length }}
+                        />
+                    }
+                    testId="classroom-class-unassigned"
+                    onAction={handleAssignStandard}
+                />
             ) : null}
             {listingArchived ? null : (
                 <TeacherReviewBand
@@ -1086,6 +1116,13 @@ TeacherClassList.propTypes = {
     onUpdateGroup: PropTypes.func.isRequired,
     /** Open with the create dialog (［自分でクラスを作成する］ of the Google Classroom import). */
     openCreateForm: PropTypes.bool,
+    /** The classes whose standard assignments stopped in the middle: `{[groupId]: {left}}` (use-standard-left.js). */
+    standardLeft: PropTypes.objectOf(PropTypes.shape({ left: PropTypes.number.isRequired })),
+    /** The imported classes without any assignment (use-standard-left.js). */
+    unassignedGroups: PropTypes.arrayOf(PropTypes.object),
+    /** Opens the assigning for these classes. Without it (a Microsoft teacher) the band is not shown. */
+    onAssignStandard: PropTypes.func,
+    onContinueStandard: PropTypes.func,
     /** Kept by the container while class management is hidden (#3243, `useHideStore`). */
     screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };

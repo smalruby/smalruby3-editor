@@ -910,3 +910,52 @@ describe('TeacherClassList without a class of this year (#5414)', () => {
         expect(onCreateFormOpened).toHaveBeenCalled();
     });
 });
+
+describe('TeacherClassList — going on with the standard assignments (#5416)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    test('leaves the list as it was when there is nothing to go on with', () => {
+        renderList();
+        expect(byTestId('classroom-class-unassigned')).toBeNull();
+        expect(byTestId('classroom-class-left-g1')).toBeNull();
+        renderList({ standardLeft: {}, unassignedGroups: [], onAssignStandard: jest.fn() });
+        expect(byTestId('classroom-class-unassigned')).toBeNull();
+    });
+
+    test('offers the classes without an assignment together; the main button stays "Create a class"', () => {
+        const onAssignStandard = jest.fn();
+        const unassignedGroups = [group(), group({ groupId: 'g2' })];
+        renderList({ groups: unassignedGroups, unassignedGroups, onAssignStandard });
+        expect(byTestId('classroom-class-unassigned')).toHaveTextContent(
+            '2 classes have no standard assignment yet.',
+        );
+        expect(document.querySelectorAll('.primaryButton')).toHaveLength(1);
+        expect(byTestId('classroom-class-create')).toHaveClass('primaryButton');
+        fireEvent.click(byTestId('classroom-class-unassigned-action'));
+        expect(onAssignStandard).toHaveBeenCalledWith(unassignedGroups);
+    });
+
+    test('a class stopped in the middle says how many are left, and goes on', () => {
+        const onContinueStandard = jest.fn();
+        const standardLeft = { g1: { units: ['chat'], left: 5 }, g2: { units: ['chat'], left: 1 } };
+        const groups = [group(), group({ groupId: 'g2', status: 'archived' })];
+        renderList({ groups, standardLeft, onContinueStandard });
+        expect(byTestId('classroom-class-left-g1')).toHaveTextContent('Not finished: 5 left');
+        const button = byTestId('classroom-class-continue-g1');
+        expect(button).toHaveAccessibleName(/2年1組/);
+        fireEvent.click(button);
+        expect(onContinueStandard).toHaveBeenCalledWith(groups[0]);
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-left-g2')).toBeNull();
+    });
+
+    test('while the archived classes are shown, or while busy, nothing can be started', () => {
+        const props = { unassignedGroups: [group()], standardLeft: { g1: { units: ['chat'], left: 5 } } };
+        const groups = [group(), group({ groupId: 'g2', status: 'archived' })];
+        renderList({ ...props, groups, isLoading: true, onAssignStandard: jest.fn() });
+        expect(byTestId('classroom-class-unassigned-action')).toBeDisabled();
+        expect(byTestId('classroom-class-continue-g1')).toBeDisabled();
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-unassigned')).toBeNull();
+    });
+});

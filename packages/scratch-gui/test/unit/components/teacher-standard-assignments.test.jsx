@@ -317,7 +317,7 @@ describe('TeacherStandardAssignments — the times already created in this class
         );
         fireEvent.click(screen.getByTestId('classroom-standard-create'));
         await waitFor(() => expect(onCreate).toHaveBeenCalled());
-        expect(onCreate.mock.calls[0][1]).toEqual({ skipped: 1 });
+        expect(onCreate.mock.calls[0][1]).toMatchObject({ skipped: 1 });
     });
 
     test('checking a unit whose times are all created checks every time', async () => {
@@ -341,7 +341,7 @@ describe('TeacherStandardAssignments — the times already created in this class
         fireEvent.click(screen.getByTestId('classroom-standard-create'));
         await waitFor(() => expect(onCreate).toHaveBeenCalled());
         expect(onCreate.mock.calls[0][0]).toHaveLength(2);
-        expect(onCreate.mock.calls[0][1]).toEqual({ skipped: 1 });
+        expect(onCreate.mock.calls[0][1]).toMatchObject({ skipped: 1 });
     });
 
     test('no marks without assignments of the class', async () => {
@@ -446,6 +446,42 @@ describe('TeacherStandardAssignments — nothing checked, and a created time che
         await waitFor(() => expect(onCreate).toHaveBeenCalled());
         expect(onCreate.mock.calls[0][0].map((c) => c.standardSource.id)).toEqual(['chat-intro']);
         expect(screen.queryByTestId('classroom-standard-created-confirm')).not.toBeInTheDocument();
+    });
+
+    test('tells which ones the teacher asked for again (#5416)', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(itemCheck('chat-intro')).toBeInTheDocument());
+        fireEvent.click(itemCheck('chat-intro'));
+        fireEvent.click(itemCheck('chat-io'));
+        fireEvent.click(createButton());
+        fireEvent.click(await screen.findByTestId('classroom-standard-created-confirm-create'));
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(onCreate.mock.calls[0][1]).toMatchObject({ again: ['chat-intro'], index: UNIT_INDEX });
+    });
+
+    test('a checked one that turns out to be there is unchecked, not asked for again (#5416)', async () => {
+        const screenWith = (classrooms) => (
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    classrooms={classrooms}
+                    fetchFn={unitFetch}
+                    onCancel={jest.fn()}
+                    onCreate={jest.fn()}
+                />
+            </IntlProvider>
+        );
+        const { rerender } = render(screenWith([]));
+        await waitFor(() => expect(itemCheck('chat-io')).toBeInTheDocument());
+        fireEvent.click(itemCheck('chat-intro'));
+        fireEvent.click(itemCheck('chat-io'));
+        rerender(screenWith(made));
+        expect(itemCheck('chat-intro')).not.toBeChecked();
+        expect(itemCheck('chat-io')).toBeChecked();
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent(
+            '1 chosen (1 already created was left out).',
+        );
     });
 
     test('the unit check does not ask when it left out the created time', async () => {

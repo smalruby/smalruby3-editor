@@ -317,6 +317,18 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
 
     const seriesList = filterUnitsBySchool(index, school);
     const createdCounts = useMemo(() => standardCreatedCounts(classrooms, index), [classrooms, index]);
+    // チェックしたあとで作成済みになった時間（一覧が遅れて届いた・途中まで作って止まった）は、先生がもう 1 つ
+    // 作ると決めたものではないので、チェックを外す（#5416）。
+    const knownCountsRef = useRef(createdCounts);
+    useEffect(() => {
+        const known = knownCountsRef.current;
+        knownCountsRef.current = createdCounts;
+        const found = checked.filter((id) => createdCounts[id] && !known[id]);
+        if (found.length === 0) return;
+        setChecked((prev) => prev.filter((id) => !found.includes(id)));
+        setSkipped((prev) => [...prev.filter((id) => !found.includes(id)), ...found]);
+        // 見比べるのは、作成済みの数が変わったときだけ。
+    }, [createdCounts]);
     const findItem = (id) => {
         for (const series of filterUnitsBySchool(index, 'all')) {
             const item = standardTimesOf(series).find((t) => t.id === id);
@@ -420,8 +432,8 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             return;
         }
         setPreparing(false);
-        onCreate(creations, { skipped: skippedCount });
-    }, [index, targetIds, skippedCount, preparing, isLoading, base, intl, onCreate]);
+        onCreate(creations, { skipped: skippedCount, again: checkedCreated, index });
+    }, [index, targetIds, checkedCreated, skippedCount, preparing, isLoading, base, intl, onCreate]);
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -716,7 +728,10 @@ TeacherStandardAssignments.propTypes = {
     fetchFn: PropTypes.func,
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
-    /** (creations, {skipped}) => void。buildStandardCreations の結果と、見出しのチェックで外した作成済みの数。 */
+    /**
+     * (creations, {skipped, again, index}) => void。buildStandardCreations の結果と、外した作成済みの数・
+     * 作成済みと知ってもう 1 つ作ると答えた時間の id・目録。
+     */
     onCreate: PropTypes.func.isRequired,
 };
 

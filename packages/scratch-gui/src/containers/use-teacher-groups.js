@@ -12,6 +12,8 @@ import {
     createStandardClassroom,
     fillStandardClassroom,
 } from '../lib/classroom-standard-create.js';
+import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
+import { planCreations } from '../lib/classroom-standard-plan.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
 
@@ -37,6 +39,8 @@ export const appendReusedTopic = (group, topic) => {
  * @param {string} params.idToken - teacher ID token
  * @param {Function} params.handleTeacher401 - 401 handler (session expiry)
  * @param {Function} params.setClassrooms - classrooms list setter
+ * @param {Function} [params.setAssignedClassrooms] - the same setter, for changes that a list asked for earlier
+ *   must not take back
  * @param {Function} params.setSelectedClassroom - selected classroom setter
  * @param {Function} params.loadClassrooms - reload the assignments list (post-migration counts)
  * @param {Function} params.clearError - clear error helper
@@ -52,6 +56,7 @@ const useTeacherGroups = ({
     idToken,
     handleTeacher401,
     setClassrooms,
+    setAssignedClassrooms = setClassrooms,
     setSelectedClassroom,
     loadClassrooms,
     clearError,
@@ -292,34 +297,57 @@ const useTeacherGroups = ({
      * when several are made. Stops at the first error; the ones made stay. Each one is
      * put in the list as soon as the server creates it, so one whose content failed is
      * still shown (it exists on the server).
+     * The assignments of the server are read first (#5416): one that is there without the teacher knowing it (its
+     * answer was lost) is not made again, and one left without its content is filled in.
      * @param {object} group - the class
      * @param {Array<object>} creations - buildStandardCreations
-     * @returns {Promise<number>} how many assignments were made
+     * @param {object} [options] - options
+     * @param {Array<string>} [options.again] - the sessions the teacher asked to make again
+     * @param {?object} [options.index] - index.json
+     * @returns {Promise<{made: number, found: number}>} `made`: how many assignments were made or filled in.
+     *   `found`: how many were there already, so not made (0 when it stopped at an error)
      */
     const handleCreateFromStandard = useCallback(
-        async (group, creations) => {
+        async (group, creations, { again = [], index = null } = {}) => {
+            const { groupId } = group;
             clearError();
             setIsLoading(true);
             let made = 0;
+            let found = 0;
+            const createRow = async (creation) => {
+                const created = await createStandardClassroom(idToken, group, creation);
+                // Show it in the list right away: if filling in its content fails afterwards, the
+                // assignment exists on the server anyway, and the teacher must see it (not make it twice).
+                markClassroomCreated(created.classroomId);
+                setAssignedClassrooms((prev) => [...prev, createdStandardRow(created, creation)]);
+                if (created.topic) {
+                    setGroups((prev) =>
+                        prev.map((g) => (g.groupId === groupId ? appendReusedTopic(g, created.topic) : g)),
+                    );
+                    setSelectedGroup((prev) =>
+                        prev && prev.groupId === groupId ? appendReusedTopic(prev, created.topic) : prev,
+                    );
+                }
+                return created.classroomId;
+            };
             try {
-                for (const creation of creations) {
-                    const created = await createStandardClassroom(idToken, group, creation);
-                    // Show it in the list right away: if filling in its content fails below, the
-                    // assignment exists on the server anyway, and the teacher must see it (not make it twice).
-                    markClassroomCreated(created.classroomId);
-                    setClassrooms((prev) => [...prev, createdStandardRow(created, creation)]);
-                    if (created.topic) {
-                        setGroups((prev) =>
-                            prev.map((g) => (g.groupId === group.groupId ? appendReusedTopic(g, created.topic) : g)),
-                        );
-                        setSelectedGroup((prev) =>
-                            prev && prev.groupId === group.groupId ? appendReusedTopic(prev, created.topic) : prev,
-                        );
-                    }
-                    await fillStandardClassroom(idToken, created.classroomId, creation, () =>
-                        setClassrooms((prev) =>
+                const { classrooms = [] } = await classroomAPI.listClassrooms(idToken);
+                setAssignedClassrooms(classrooms);
+                const plan = loadStandardPlans(idToken)[groupId] || { units: [], unsent: [] };
+                const planned = planCreations({
+                    ...plan,
+                    index,
+                    creations,
+                    again,
+                    classrooms: classrooms.filter((c) => c.groupId === groupId),
+                    now: Date.now(),
+                });
+                for (const { creation, classroomId: emptyId } of planned.work) {
+                    const classroomId = emptyId || (await createRow(creation));
+                    await fillStandardClassroom(idToken, classroomId, creation, () =>
+                        setAssignedClassrooms((prev) =>
                             prev.map((c) =>
-                                c.classroomId === created.classroomId
+                                c.classroomId === classroomId
                                     ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
                                     : c,
                             ),
@@ -327,18 +355,32 @@ const useTeacherGroups = ({
                     );
                     made++;
                 }
+                found = planned.found;
+                if (planned.finished.length > 0) {
+                    const units = plan.units.filter((name) => !planned.finished.includes(name));
+                    saveStandardPlan(idToken, groupId, { ...plan, units });
+                }
             } catch (err) {
                 if (err.status === 401) {
                     handleTeacher401();
-                    return made;
+                    return { made, found };
                 }
                 showError(translateError(intl, err));
             } finally {
                 setIsLoading(false);
             }
-            return made;
+            return { made, found };
         },
-        [idToken, setClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401, markClassroomCreated],
+        [
+            idToken,
+            setAssignedClassrooms,
+            clearError,
+            showError,
+            intl,
+            setIsLoading,
+            handleTeacher401,
+            markClassroomCreated,
+        ],
     );
 
     /**

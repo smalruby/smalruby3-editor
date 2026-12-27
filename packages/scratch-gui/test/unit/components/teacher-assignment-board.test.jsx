@@ -1771,7 +1771,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     });
 
     test('a whole unit: the series checkbox, the detail, then［2 件を作成］', async () => {
-        const onCreateFromStandard = jest.fn(() => Promise.resolve(2));
+        const onCreateFromStandard = jest.fn(() => Promise.resolve({ made: 2, found: 0 }));
         renderBoard({ onCreateFromStandard });
         openCreateMenu();
         const items = [...document.querySelectorAll('[data-testid^="classroom-board-create"]')].map((el) =>
@@ -1812,7 +1812,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     });
 
     test('a created hour is marked and left out of the unit, and the alert says so (#3432)', async () => {
-        const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
+        const onCreateFromStandard = jest.fn(() => Promise.resolve({ made: 1, found: 0 }));
         renderBoard({
             onCreateFromStandard,
             classrooms: [classroom({ standardSource: { id: 'chat-intro', version: '0.1.1' } })],
@@ -1834,8 +1834,30 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         );
     });
 
+    test('chosen ones that were there already are told, not left without an answer (#5416)', async () => {
+        const createOne = async (result) => {
+            const { unmount } = renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(result)) });
+            openCreateMenu();
+            fireEvent.click(byTestId('classroom-board-create-standard'));
+            await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toBeInTheDocument());
+            fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+            await act(async () => {
+                fireEvent.click(byTestId('classroom-standard-create'));
+            });
+            await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+            const text = byTestId('classroom-standard-success').textContent;
+            expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
+            unmount();
+            return text;
+        };
+        expect(await createOne({ made: 0, found: 2 })).toBe('✓ The 2 assignments you chose are already created.');
+        expect(await createOne({ made: 1, found: 1 })).toContain(
+            'Created 1 assignment. 1 already created was not created again.',
+        );
+    });
+
     test('the kept version is only the version: no id, no folder, no link (#3413, #3433)', async () => {
-        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve({ made: 1, found: 0 })) });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
         await waitFor(() =>
@@ -1850,7 +1872,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     });
 
     test('the detail heading writes "Session" as the row mark does (#3433)', async () => {
-        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve({ made: 1, found: 0 })) });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
         await waitFor(() => expect(byTestId('classroom-standard-detail')).toHaveTextContent('· Session 1'));
@@ -1878,7 +1900,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
                       }))
                 : plain(url),
         );
-        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve({ made: 1, found: 0 })) });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
         await waitFor(() =>
@@ -1888,7 +1910,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     });
 
     test('one created: no "in the order of the unit" (#3413)', async () => {
-        const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
+        const onCreateFromStandard = jest.fn(() => Promise.resolve({ made: 1, found: 0 }));
         renderBoard({ onCreateFromStandard });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));

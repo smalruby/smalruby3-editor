@@ -1,9 +1,9 @@
 # 先生: クラス一覧（`teacher-class-list`）
 
 - **前の画面**: [ログイン](teacher-login.md)
-- **次の画面**: [クラスの画面](teacher-class-stream.md)・[採点簿](teacher-gradebook.md)・[クラスの設定](teacher-class-settings.md)・[Google Classroom から取り込む](teacher-google-courses.md)
+- **次の画面**: [クラスの画面](teacher-class-stream.md)・[採点簿](teacher-gradebook.md)・[クラスの設定](teacher-class-settings.md)・[Google Classroom から取り込む](teacher-google-courses.md)・[標準課題を割り当てる](teacher-standard-assign.md)
 - **部品**: `teacher-class-list.jsx`・`teacher-class-card.jsx`・`teacher-review-band.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-class-list.mjs`（0388 は `verify-classroom-prepare.mjs`。「クラスを作成」の 0209 は、撮るスクリプトが無い）
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-class-list.mjs`（0388・0395 は `verify-classroom-prepare.mjs`。「クラスを作成」の 0209 は、撮るスクリプトが無い）
 
 ![クラス一覧](../screenshots/0210-teacher-class-list.png)
 
@@ -73,6 +73,33 @@
 - Microsoft でログインした先生と、今年度のクラスがある先生（共同管理のクラスだけでも）の画面には出ない。
 - クラスの一覧を読めなかったときも出さない（クラスが無いのか分からないため）。
 - アーカイブ済みのクラスを出しているあいだは、案内の代わりに、いつもの見出しの行の 2 つのボタンを出す。
+
+## 標準課題の割り当ての続き
+
+![標準課題の割り当ての続き](../screenshots/0395-teacher-class-list-standard-left.png)
+
+取り込みのあと、標準課題の割り当てをあとにした・途中で切れた先生が、この画面から続けるところ（[授業の準備](../stories/lesson-prepare.md) の P7・P9・P11）。当たるクラスが無ければ、何も出ない。
+
+| 出るもの | 文言 | 押すと・出る条件 | data-testid |
+|---|---|---|---|
+| 案内の帯（見出しの下・[提案の帯](../../design-system/components/alerts.md)） | 「標準課題をまだ割り当てていないクラスが N あります。」 | 下の「案内に数えるクラス」が 1 つ以上あるとき。Google でログインした先生だけ | `classroom-class-unassigned` |
+| 案内のボタン（副ボタン） | 「標準課題を割り当てる」 | そのクラスを並べて[標準課題を割り当てる](teacher-standard-assign.md)を開く | `classroom-class-unassigned-action` |
+| カードの帯（本文と下のボタンのあいだ・淡いオレンジ） | 「途中です。あと N 件」 | 割り当てが途中で止まったクラス | `classroom-class-left-{groupId}` |
+| カードの帯のボタン（副ボタン） | 「続きを作る」（読み上げは「{クラス} の続きを作る」） | 選び直さずに、残りだけを作る。2 つ目の標準課題も含む | `classroom-class-continue-{groupId}` |
+
+- **案内に数えるクラス**: Google Classroom から取り込んだ、今年度の、アーカイブしていないクラスのうち、課題が 1 つも無いもの。先に次の年度へ動かしたクラスも数える。
+  共同管理のクラスも数える（共同の先生も課題を作れるため）。課題を全部アーカイブしたクラスと、「途中です」のクラスは数えない。
+- **「途中です」と件数**: 端末に残した印（[端末に残すもの](teacher-standard-assign.md#端末に残すもの)）と、サーバーの課題の一覧の両方から決める。課題の数だけでは、わざと数時間だけ作ったクラスと見分けられないため、印の無いクラスには出さない。中身が空のまま残った課題も、残りに数える。
+- クラスと課題の一覧を**両方とも読めてから**出す。読めなかったときは出さない（課題のあるクラスまで数えないため）。
+- 印が古くなったときは、次のようにする。
+
+| 起きたこと | 一覧の出しかた |
+|---|---|
+| 別の画面・別の PC で残りを作り終えた | 出さない。印も消す |
+| クラスをアーカイブした・クラスが無くなった・前の年度になった | 出さない（アーカイブを戻すと、また出る） |
+| 作った課題の一部をアーカイブした | 残りに数える（「標準課題を割り当てる」の画面と同じ数え方） |
+| その標準課題の課題を、この端末で最後の 1 つまでアーカイブした | 先生がやめたものとして、印を消す |
+| 標準課題の目録から無くなった | 数えない（作れないため） |
 
 ## 確認が必要な課題
 

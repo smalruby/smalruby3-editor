@@ -2,7 +2,7 @@
 
 渡されたクラスを並べ、クラスごとに標準課題（単元）を選んで、全部の時間の課題をまとめて作る画面。ストーリーと受け入れ基準（P1〜）は [授業の準備](../stories/lesson-prepare.md)。
 
-- **前の画面**: [Google Classroom から取り込む](teacher-google-courses.md)（取り込んだクラスが並ぶ）
+- **前の画面**: [Google Classroom から取り込む](teacher-google-courses.md)（取り込んだクラスが並ぶ）・[クラス一覧](teacher-class-list.md#標準課題の割り当ての続き)（案内の［標準課題を割り当てる］は、まだ課題が無いクラスが並ぶ。カードの［続きを作る］は、選ばずに「作っている」から始まる）
 - **次の画面**: [クラス一覧](teacher-class-list.md)
 - **部品**: `teacher-standard-assign-phase.jsx`（`packages/scratch-gui/src/components/classroom-teacher-modal/`）・`standard-assign-picker.jsx`・`standard-assign-result.jsx`（同 `classroom-modal/`）。何が残っているかの判断は `lib/classroom-standard-plan.js`、課題を作る処理は `containers/use-standard-assign.js`
 - **画像の撮り直し**: `ONLY=assign DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-prepare.mjs`
@@ -74,6 +74,7 @@
 - 先生ごと（ログインの ID）・クラスごとに分ける。メールアドレスは残さない。
 - 作り始めるときに書き、単元が 1 つできあがるたびに消す。全部できたら何も残らない。「あとで続ける」では消さない。
 - スターター（はじめの作品）を送り終えたか分からない課題の ID も残し、送り終えたら消す（いまの標準課題には、スターターのあるものは無い）。送り直すときは、先生があとから直した説明・レッスン・スターターを変えない。
+- この印を読むのは[クラス一覧](teacher-class-list.md#標準課題の割り当ての続き)の「途中です。あと N 件」。クラスの画面の「標準課題から作成」で残りを作り終えたときも消す。
 - 別の端末には残らない。それでも、同じ標準課題を選べば、まだの分だけができる。
 
 ## 準備の終わり
