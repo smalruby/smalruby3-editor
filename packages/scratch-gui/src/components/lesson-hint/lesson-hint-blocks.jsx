@@ -152,15 +152,21 @@ const LessonHintBlocks = ({ scratchBlocks, xml, mediaPath, colorMode = DEFAULT_M
         };
         notify();
         // 描いたあとに吹き出しの幅が変わる（命令一覧を開いてエディタが狭くなる・画面の大きさを変える）ときも合わせ直す
+        // 知らせの中で div の高さを書くと、ブラウザが「ResizeObserver loop …」のエラーを window に上げるので、次の描画に回す
         let observer = null;
+        let frame = 0;
         if (rendered && typeof window.ResizeObserver === 'function') {
             observer = new window.ResizeObserver(() => {
-                if (rendered.refit()) notify();
+                window.cancelAnimationFrame(frame);
+                frame = window.requestAnimationFrame(() => {
+                    if (rendered.refit()) notify();
+                });
             });
             observer.observe(div);
         }
         return () => {
             if (observer) observer.disconnect();
+            window.cancelAnimationFrame(frame);
             if (rendered) rendered.workspace.dispose();
             div.style.width = '';
             div.style.height = '';

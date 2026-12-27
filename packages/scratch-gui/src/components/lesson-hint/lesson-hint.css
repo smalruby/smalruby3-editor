@@ -343,6 +343,11 @@
     .compare {
         flex-direction: column;
     }
+
+    /* 縦に重ねたときは .compare-stacked と同じく、吹き出しより広いブロックを幅に合わせて縮める */
+    .compare > * {
+        max-width: 100%;
+    }
 }
 
 /*

@@ -376,6 +376,13 @@ describe('Smalruby Lessons: hint balloon', () => {
                     blocksRight: Math.max(...paths.map((path) => path.getBoundingClientRect().right))};`);
             expect(seen.blocksRight).toBeLessThanOrEqual(seen.frameRight);
         }
+        // 狭い画面（768px 以下）では縦に重ねる。絵の枠も吹き出しの幅で止まり、吹き出しは横にスクロールしない
+        await driver.manage().window().setRect({ width: 700, height: 800 });
+        await driver.sleep(1000);
+        const overflow = await driver.executeScript(`
+            const body = document.querySelector('[data-testid="lesson-hint-compare"]').parentElement;
+            return body.scrollWidth - body.clientWidth;`);
+        expect(overflow).toBe(0);
         await clickByTestId(driver, 'lesson-task-bar-quit');
 
         expect(await getLogs()).toEqual([]);

@@ -2657,7 +2657,7 @@ partner: {
   2 つを並べるページは、吹き出しを 500px（`balloon-compare`）に広げる（広い吹き出しの 480px では絵が枠からはみ出すため）。
   2 つが入らないときは、先に絵を縮める（字が読める 0.55 倍まで。幅は 2 つの半分まで守る）。それでも入らない分は Ruby を狭め、
   横にスクロールして読む（Ruby は縮めて描けず、狭めると行の終わりの `do` などが隠れるため、絵から先に縮める）。
-  狭い画面（768px 以下）では縦に重ねる。`blocks` が無いページは Ruby だけを出す。最後の手段のページには出さない。
+  狭い画面（768px 以下）では縦に重ね、絵は吹き出しの幅に合わせて縮める。`blocks` が無いページは Ruby だけを出す。最後の手段のページには出さない。
 - **ルビータブを指す（`ruby-editor`・`ruby-toolbar`・`rubyLine`・`rubyRun`・`rubyCommandList`）**: エディタの包みと
   ツールバーの data-testid（`ruby-editor`・`ruby-toolbar`・`ruby-toolbar-execute`・`ruby-toolbar-command-list`）で探す。
   エディタの行は、ルビータブが出している Monaco（`window.monaco.editor.getEditors()` のうち、`ruby-editor` の中にあるもの）の

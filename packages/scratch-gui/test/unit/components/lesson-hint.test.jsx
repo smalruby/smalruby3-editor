@@ -712,6 +712,10 @@ describe('LessonHint', () => {
         let rowWidth;
         let rect;
         let resize;
+        let notifyResize;
+        let requestFrame;
+        let runFrame;
+        let cancelFrame;
         let disconnect;
         const originalResizeObserver = window.ResizeObserver;
 
@@ -742,10 +746,28 @@ describe('LessonHint', () => {
             rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
                 return { width: frameWidth(this) };
             });
+            // 次の描画（requestAnimationFrame）は、runFrame を呼ぶまで進めない
+            let frame = null;
+            requestFrame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+                frame = callback;
+                return 1;
+            });
+            cancelFrame = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {
+                frame = null;
+            });
+            runFrame = () => {
+                const callback = frame;
+                frame = null;
+                if (callback) callback();
+            };
+            resize = () => {
+                notifyResize();
+                runFrame();
+            };
             disconnect = jest.fn();
             window.ResizeObserver = class {
                 constructor(callback) {
-                    resize = callback;
+                    notifyResize = callback;
                 }
                 observe() {}
                 disconnect() {
@@ -756,6 +778,8 @@ describe('LessonHint', () => {
 
         afterEach(() => {
             rect.mockRestore();
+            requestFrame.mockRestore();
+            cancelFrame.mockRestore();
             window.ResizeObserver = originalResizeObserver;
         });
 
@@ -797,6 +821,25 @@ describe('LessonHint', () => {
             expect(scratchBlocks.workspace.setScale).not.toHaveBeenCalled();
             unmount();
             expect(disconnect).toHaveBeenCalledTimes(1);
+        });
+
+        // 知らせの中で高さを書くと、ブラウザが「ResizeObserver loop completed with undelivered notifications」の
+        // エラーを window に上げる（dev server では画面をおおう）
+        test('fits the blocks in the next frame, not inside the ResizeObserver callback', () => {
+            const { scratchBlocks, unmount } = renderWideBlocks();
+            const { setScale } = scratchBlocks.workspace;
+            setScale.mockClear();
+            rowWidth = 232;
+            act(() => notifyResize());
+            expect(setScale).not.toHaveBeenCalled();
+            act(() => runFrame());
+            expect(setScale).toHaveBeenCalledTimes(1);
+            // 次の描画の前に吹き出しが消えたら、捨てたワークスペースに描かない
+            rowWidth = 432;
+            act(() => notifyResize());
+            unmount();
+            act(() => runFrame());
+            expect(setScale).toHaveBeenCalledTimes(1);
         });
 
         test('a small growth right after shrinking is ignored, so that a scroll bar does not make it flicker', () => {
