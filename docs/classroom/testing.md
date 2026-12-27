@@ -38,20 +38,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `settings-classroom-management` | MenuItem | 設定 → クラス管理 |
 | `classroom-menu-button` | div | メニューバーのクラスボタン（その端末がクラスを一度使ってから出る。はじめての端末での入り方は下の注） |
 | `settings-join-classroom` | MenuItem | 設定 → クラスに参加...（クラスを使ったことが無い端末だけ） |
-| `classroom-google-login` | button | Google ログイン（Google のボタンが出るまでの代わり。出たあとは消える） |
-| `google-signin-slot` | div | GIS が描画するサインインボタンのホスト（不具合報告モーダルにも同 testid で存在） |
-| `google-signin-button` | div | 上記スロット内に GIS 用に生成されるノード |
-| `classroom-microsoft-login` | button | Microsoft ログイン |
-| `classroom-login-carousel` | section | ログインの画面の右のカルーセル（クラス管理でできることの紹介。← → で送る） |
-| `classroom-login-carousel-prev` | button | カルーセルの前へ（最初のスライドでは `aria-disabled="true"`） |
-| `classroom-login-carousel-next` | button | カルーセルの次へ（最後のスライドでは `aria-disabled="true"`） |
-| `classroom-login-carousel-pause` | button | カルーセルの［一時停止］／［再生］（動きを減らす設定のときは出ない） |
-| `classroom-login-carousel-slide` | div | いま見えているスライド（見出しは中の `h3`） |
-| `classroom-login-carousel-dots` | div | いまどこかを示す点（押せない） |
 | `classroom-back` | button | 戻る |
 | `classroom-refresh` | button | 更新 (↻)。`aria-label` / `title` は「読み込み直す」 |
 | `classroom-google-import` | button | Google Classroom からインポート |
-| `classroom-google-import-confirm` | button | GC コース一覧の「インポート」（未選択時は disabled） |
 | `classroom-avatar-button` | button | アカウントメニュー（ヘッダー右端・メール頭文字 + ▼） |
 | `classroom-teacher-logout` | button | ログアウト（アカウントメニュー内） |
 
@@ -268,18 +257,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-error-action` | button | セッション切れ時のアクションリンク |
 
 1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
-
-### 課題配信
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-post-assignment` | button | 課題配信ボタン (詳細画面) |
-| `classroom-post-assignment-blocked` | div | 共有できない理由 (連携した先生以外) |
-| `classroom-post-assignment-verify` | button | 「自分もこの Google Classroom のクラスの先生です（確認する）」 |
-| `classroom-post-assignment-title` | input | タイトル |
-| `classroom-post-assignment-description` | textarea | 説明 |
-| `classroom-post-assignment-submit` | button | 配信実行 |
-| `classroom-post-assignment-success` | div | 配信成功メッセージ |
 
 ### 課題エディタ（課題コンテンツ）
 
@@ -653,7 +630,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-description-preview-goal` | section | 生徒に出るのと同じゴールのカード（中は `-count` / `-lessons` / `-next`。保存前の設定で出す） |
 | `classroom-avatar-email` | span | アカウントメニュー内のユーザーメール（OIDC トークンに email がある場合のみ。旧 `classroom-teacher-email` は廃止） |
 | `classroom-board-create-cancel` / `classroom-board-reuse-cancel` | button | インラインフォームのキャンセル |
-| `classroom-google-course-imported-{courseId}` | span | GC コースの「インポート済み」バッジ |
 | `classroom-breadcrumb-assignments` | button | いまいる所のクラス名リンク（クラスの画面へ戻る。testid は「課題一覧」だった頃の名前のまま。クラスに属さない古い課題では「課題一覧」） |
 | `classroom-ungrouped-list` | div | クラス未所属の課題のフォールバック一覧（develop 互換） |
 | `classroom-ungrouped-open-{classroomId}` | button | 未所属課題をひらく |
