@@ -689,6 +689,10 @@ puts("a")
 | `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`）。`a += "12"` は P9 |
 | `return x` | 戻り値の代入＋止める | `@ruby:syntax:return`（→ P2） |
 
+- **うしろに書く `if` / `unless`** は、中の命令が 1 つのときだけ `命令 if 条件` に戻す（`control.js` の `codeWithModifier`）。コードタブで命令を足した・`begin ... end if 条件` と書いたなどで 2 つ以上あるとき（と、命令を全部外したとき）は、`if 条件` … `end` に開く。1 行の形のままだと、先の命令が条件の外に出て、いつも動く。
+  - 命令の数は、中のメソッドの呼び出しを先に埋めこんでから（`inlineReturnValues`）数える。`@r = @x.reverse if @x.upcase == "AB"` は 1 つで、条件の `@x.upcase` も条件に埋めこまれ、余分な行が残らない。
+  - 命令がループなど 2 行以上で、条件がメソッドの値を読むとき（`3.times do ... end if @x.reverse == "ba"`）も開く。条件のメソッドの行は、すぐ次の行にだけ埋めこめるため。
+
 - **条件の中のかっこは値**（`elsif @a < (2 + 1)`）: `elsif` は「でなければ」の中の「もし」になるが、条件は `if` の条件と同じく値として変換し、中身の行としては検査しない（`ast-handlers/core.js` の `_processStatement`）。要らないかっこは戻らない（`elsif @a < 2 + 1`）。かっこの中で条件の前に命令を書いた形（`elsif (@c = 5; @a < 3)`）は、`else` の中の `@c = 5` と `if @a < 3` に戻る。
 - **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分のうち、条件の行の中に書ける呼び出しには `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`。ただし、あとに控えの行が書かれる呼び出しは `@_ret3 = foo(0)` の行として書く。→ P3）。
   - ループの前に**行として**書かれるもの（値を控える `@_ret1 = @x.reverse`、条件のかっこの中の先の行 `while (@c += 1; @c) < 4` の `@c += 1`）には付けず、中身の最後にもふつうの行として書く。どちらかは `return-value-temps.js` の `_blocksWrittenInCondition` が決める。付けると、Ruby に戻したときに中の行が消え、変換し直したくり返しが終わらなくなる。
@@ -735,7 +739,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-roundtrip/case-return-value-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`ruby-roundtrip/modifier-with-more-commands.test.js`（うしろに書く `if` の中の命令の数）、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-roundtrip/case-return-value-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 
