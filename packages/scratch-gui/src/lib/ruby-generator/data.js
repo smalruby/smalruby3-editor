@@ -275,7 +275,11 @@ export default function (Generator) {
     };
 
     Generator.data_changevariableby = function (block) {
-        const variable = Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
+        // A local when the block was changed to it (issue #5315): the converter makes another block for `t += 1`
+        const local = Generator.rubyMarkerValue(block, '@ruby:lvar:');
+        const variable = local
+            ? local.split(':')[0]
+            : Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
         const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || 0;
         return `${variable} += ${Generator.nosToCode(value)}\n`;
     };

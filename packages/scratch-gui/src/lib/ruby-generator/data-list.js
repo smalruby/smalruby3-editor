@@ -154,7 +154,11 @@ export default function (Generator) {
             const localMatch = String(Generator.getFieldValue(block, 'LIST')).match(
                 /^__hash_(.+)_(?:keys|values)__(\d+)_$/,
             );
-            if (localMatch && Generator.hasLocalVariableComment(localMatch[1], localMatch[2])) {
+            if (
+                localMatch &&
+                Generator.hasLocalVariableComment(localMatch[1], localMatch[2]) &&
+                !Generator.isUnsetLocal(localMatch[1], localMatch[2])
+            ) {
                 return localMatch[1];
             }
         }

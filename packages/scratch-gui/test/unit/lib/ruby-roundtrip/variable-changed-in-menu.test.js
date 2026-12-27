@@ -12,7 +12,6 @@ import {
     makeConverter,
     makeSpriteTarget,
     rubyToBlocksToRuby,
-    setupRubyGenerator,
 } from '../../helpers/ruby-roundtrip-helper';
 
 describe('Ruby Roundtrip: a variable changed in the menu of a block (issue #5315)', () => {
@@ -110,6 +109,43 @@ describe('Ruby Roundtrip: a variable changed in the menu of a block (issue #5315
             await open('t = 5\n@r = t + 1', v);
             choose(blocksOf('data_setvariableto', '_t_1_')[0], 'b');
             await expectChanged('@b = 5\n@r = @_t_1_ + 1');
+        });
+
+        // The menu has the locals of the methods and of the other scripts too. Ruby can't read them here, and the
+        // converter makes `t` and `@_t_2_` two variables: every block of the variable is written as `@_t_2_`.
+        test('a local variable of the same name in a method', async () => {
+            const method = (name) => `def ${v === '1' ? 'self.' : ''}bar(n)\n  ${name} = n\n  say(${name})\nend`;
+            await open(`${method('t')}\n\nt = 5\nsay(t + 1)\nbar(1)`, v);
+            choose(blocksOf('data_variable', '_t_1_')[0], '_t_2_');
+            await expectChanged(`${method('@_t_2_')}\n\nt = 5\nsay(@_t_2_ + 1)\nbar(1)`);
+        });
+
+        test('a local variable of another script', async () => {
+            const hat = (code) => `${v === '1' ? 'self.when(:flag_clicked)' : 'when_flag_clicked'} do\n${code}\nend`;
+            await open(`${hat('  t = 5\n  say(t)')}\n\n${hat('  u = 6\n  say(u)')}`, v);
+            choose(blocksOf('data_variable', '_t_1_')[0], '_u_1_');
+            await expectChanged(`${hat('  t = 5\n  say(@_u_1_)')}\n\n${hat('  @_u_1_ = 6\n  say(@_u_1_)')}`);
+        });
+
+        test('the first assignment of a local variable that is read before the next one', async () => {
+            await open('t = 5\nsay(t)\nt = 6', v);
+            choose(blocksOf('data_setvariableto', '_t_1_')[0], 'b');
+            await expectChanged('@b = 5\nsay(@_t_1_)\n@_t_1_ = 6');
+        });
+
+        // A local variable that is set in `do ... end` is not there after it
+        test('the assignment before a loop that sets the local variable too', async () => {
+            const code = (name, first) => `${first} = 1\n3.times do\n  ${name} = 5\nend\nsay(${name})`;
+            await open(code('t', 't'), v);
+            choose(blocksOf('data_setvariableto', '_t_1_')[0], 'b');
+            await expectChanged(code('@_t_1_', '@b'));
+        });
+
+        test('an instance variable to a local variable', async () => {
+            await open('t = 1\n@b = 5\n@b += 2\nsay(t)', v);
+            choose(blocksOf('data_setvariableto', 'b')[0], '_t_1_');
+            choose(blocksOf('data_changevariableby', 'b')[0], '_t_1_');
+            await expectChanged('t = 1\nt = 5\nt += 2\nsay(t)');
         });
 
         test('the variable that += sets', async () => {
@@ -214,6 +250,34 @@ describe('Ruby Roundtrip: a variable changed in the menu of a block (issue #5315
             await open('h = {a: 1}\n@b = [5]\nsay(h[:a])');
             choose(hashBlocks('data_itemoflist')[0], 'b');
             expect(generate()).toBe('h = {a: 1}\n@b = [5]\nsay(@b[(@__hash_h_keys__1_.index(":a") || -1) + 1 - 1])');
+        });
+
+        test('the two lists of a key of a hash', async () => {
+            await open('h = {a: 1}\ng = {a: 2}\nsay(h[:a])');
+            choose(hashBlocks('data_itemoflist')[0], '__hash_g_values__1_');
+            choose(hashBlocks('data_itemnumoflist')[0], '__hash_g_keys__1_');
+            await expectChanged('h = {a: 1}\ng = {a: 2}\nsay(g[:a])');
+        });
+
+        test('the two lists of the hash of the same name in a method', async () => {
+            await open('def foo(n)\n  h = {a: n}\nend\n\nh = {a: 2}\nsay(h[:a])\nfoo(1)');
+            choose(hashBlocks('data_itemoflist')[0], '__hash_h_values__2_');
+            choose(hashBlocks('data_itemnumoflist')[0], '__hash_h_keys__2_');
+            const lists = ['@__hash_h_keys__2_', '@__hash_h_values__2_'];
+            await expectChanged(
+                `def foo(n)\n  ${lists[0]}.clear\n  ${lists[1]}.clear\n  ${lists[0]}.push(":a")\n  ${lists[1]}.push(n)\n` +
+                    `end\n\nh = {a: 2}\nsay(${lists[1]}[(${lists[0]}.index(":a") || -1) + 1 - 1])\nfoo(1)`,
+            );
+        });
+
+        // The hash is not a local in Ruby without its literal, and its two lists have no name of a hash
+        test('one block of the only literal of a local hash', async () => {
+            await open('h = {a: 1}\nsay(h[:a])');
+            choose(hashBlocks('data_deletealloflist')[0], 'b');
+            expect(generate()).toBe(
+                '@b.clear\n@__hash_h_values__1_.clear\n@__hash_h_keys__1_.push(":a")\n@__hash_h_values__1_.push(1)\n' +
+                    'say(@__hash_h_values__1_[(@__hash_h_keys__1_.index(":a") || -1) + 1 - 1])',
+            );
         });
 
         test('one block of a hash literal', async () => {
