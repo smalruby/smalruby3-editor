@@ -39,6 +39,8 @@ const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN
 - `onlyMyClasses: true` で、クラスが 1 つも無い先生から始められる（stg の確認用の先生は、ほかの確認のクラスをたくさん持っている）。
 - 作ったものは `google.cleanup()` で片づける。
 - 課題の配信（`courseWork`）は、本物の形をまだ採っていないので 501 になる。使うときは、先に形を採ってモックに足す。
+- まとめて取り込む流れ（途中で切れたときのやり直しを含む）は `verify-classroom-prepare.mjs` で確かめる（1 分ほど。`ONLY=lost` のように場面を絞れる）。
+- dev server で流すときは、`GOOGLE_CLIENT_ID` に何かの値が要る（モックなので `mock` でよい）。API の宛先は stg にする。
 - 動いているかは `verify-classroom-google-mock.mjs` で確かめる（1 分ほど・読むだけ）。
 
 ### tools/playwright-verify/ の手動 E2E スクリプト

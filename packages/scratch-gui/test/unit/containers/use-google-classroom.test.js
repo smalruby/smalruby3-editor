@@ -1,6 +1,7 @@
 /* eslint-env jest */
 import { act, renderHook } from '@testing-library/react';
 import useGoogleClassroom from '../../../src/containers/use-google-classroom.js';
+import classroomAPI from '../../../src/lib/classroom-api.js';
 import { setAdminPolicyNoticeHost } from '../../../src/lib/google-admin-policy-notice.js';
 import * as auth from '../../../src/lib/google-classroom-auth.js';
 
@@ -10,11 +11,13 @@ jest.mock('../../../src/lib/google-classroom-auth.js', () => ({
     getCachedClassroomAccessToken: jest.fn(() => null),
 }));
 
-const renderGoogle = (selectedClassroom = null) => {
+const renderGoogle = (selectedClassroom = null, newToken = null) => {
     const clearError = jest.fn();
     const setPhase = jest.fn();
     const showError = jest.fn();
     const setIsLoading = jest.fn();
+    const loadGroups = jest.fn();
+    const handleTeacher401 = jest.fn(async () => newToken);
     const hook = renderHook(() =>
         useGoogleClassroom({
             idToken: 'token',
@@ -26,10 +29,11 @@ const renderGoogle = (selectedClassroom = null) => {
             intl: { formatMessage: (m) => m.defaultMessage },
             setIsLoading,
             setPhase,
-            onImportCourse: jest.fn(),
+            handleTeacher401,
+            loadGroups,
         }),
     );
-    return { ...hook, clearError, setPhase, showError, setIsLoading };
+    return { ...hook, clearError, setPhase, showError, setIsLoading, loadGroups, handleTeacher401 };
 };
 
 describe('useGoogleClassroom clears the error of the screen left behind (#3239)', () => {
@@ -135,5 +139,78 @@ describe('useGoogleClassroom Google sign-in failures (#3458)', () => {
             });
             expect(open).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', () => {
+    const load = async (result) => {
+        await act(async () => {
+            await result.current.handleLoadGoogleCourses();
+        });
+    };
+    let list;
+    beforeEach(() => {
+        auth.requestClassroomAccessToken.mockResolvedValue('google');
+        auth.clearClassroomAccessToken.mockClear();
+        list = jest.spyOn(classroomAPI, 'listGoogleCourses');
+    });
+    afterEach(() => list.mockRestore());
+
+    test('reads the classes, and the imported ones again', async () => {
+        list.mockResolvedValue({ courses: [{ courseId: 'c1' }] });
+        const { result, loadGroups } = renderGoogle();
+        expect(result.current.googleCoursesStatus).toBe('idle');
+        await load(result);
+        expect(result.current.googleCoursesStatus).toBe('loaded');
+        expect(result.current.googleCourses).toEqual([{ courseId: 'c1' }]);
+        expect(loadGroups).toHaveBeenCalled();
+    });
+
+    test.each([
+        [
+            'the permission is not enough',
+            { status: 403, body: { reason: 'googlePermissionDenied' } },
+            'check every item',
+            true,
+        ],
+        ['a box was left unchecked', { googleReason: 'googlePermissionDenied' }, 'check every item', false],
+        ['the permission ran out', { status: 401, body: { reason: 'googleTokenExpired' } }, 'expired', true],
+        ['the network is down', { isNetworkError: true }, 'internet connection', false],
+        [
+            'Google answered with another error',
+            { status: 502, body: { reason: 'googleApiError' } },
+            'could not read',
+            false,
+        ],
+    ])('%s: says why, and never that a post failed', async (_label, fields, words, cleared) => {
+        list.mockRejectedValue(Object.assign(new Error('raw'), fields));
+        const { result, showError, handleTeacher401 } = renderGoogle();
+        await load(result);
+        expect(result.current.googleCoursesStatus).toBe('failed');
+        expect(showError).toHaveBeenCalledWith(expect.stringContaining(words));
+        expect(showError.mock.calls[0][0]).not.toContain('post');
+        expect(auth.clearClassroomAccessToken).toHaveBeenCalledTimes(cleared ? 1 : 0);
+        expect(handleTeacher401).not.toHaveBeenCalled();
+    });
+
+    test('closing the Google window is a failure without an error', async () => {
+        auth.requestClassroomAccessToken.mockRejectedValueOnce(
+            Object.assign(new Error('closed'), { googleAuthError: 'popup_closed' }),
+        );
+        const { result, showError } = renderGoogle();
+        await load(result);
+        expect(result.current.googleCoursesStatus).toBe('failed');
+        expect(showError).not.toHaveBeenCalled();
+    });
+
+    test('an expired Smalruby login is renewed, and the classes are read again', async () => {
+        list.mockRejectedValueOnce(Object.assign(new Error('Invalid token'), { status: 401 }));
+        list.mockResolvedValueOnce({ courses: [] });
+        const { result, handleTeacher401 } = renderGoogle(null, 'new');
+        await load(result);
+        expect(handleTeacher401).toHaveBeenCalled();
+        expect(list).toHaveBeenLastCalledWith('new', 'google');
+        expect(result.current.googleCoursesStatus).toBe('loaded');
+        expect(auth.clearClassroomAccessToken).not.toHaveBeenCalled();
     });
 });

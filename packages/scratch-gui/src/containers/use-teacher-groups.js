@@ -66,12 +66,15 @@ const useTeacherGroups = ({
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
     // the menu bar's「いまの課題を開く」waits on the former only (#1199).
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
+    // The token whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
+    const [groupsKnownFor, setGroupsKnownFor] = useState(null);
 
     const loadGroups = useCallback(async () => {
         if (!idToken) return [];
         try {
             const data = await classroomAPI.listGroups(idToken);
             setGroups(data.groups || []);
+            setGroupsKnownFor(idToken);
             return data.groups || [];
         } catch (err) {
             if (err.status === 401) {
@@ -414,57 +417,6 @@ const useTeacherGroups = ({
     );
 
     /**
-     * v2 GC integration: importing a Google Classroom course creates a
-     * class (not an assignment) — the course name, student count and the
-     * course link land on the class, so every assignment inside it can post
-     * coursework without its own link.
-     */
-    const handleCreateClassFromCourse = useCallback(
-        async (course) => {
-            if (!course) return;
-            clearError();
-            setIsLoading(true);
-            try {
-                const now = new Date();
-                const year = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
-                const options = { googleClassroomCourseId: course.courseId };
-                if (typeof course.studentCount === 'number' && course.studentCount > 0) {
-                    options.studentCount = Math.min(course.studentCount, 50);
-                }
-                const group = await classroomAPI.createGroup(
-                    idToken,
-                    String(course.name || '').slice(0, 50),
-                    year,
-                    options,
-                );
-                await loadGroups();
-                setSelectedGroup(group);
-                setSelectedClassroom(null);
-                setPhase('teacher-dashboard');
-            } catch (err) {
-                if (err.status === 401) {
-                    handleTeacher401();
-                    return;
-                }
-                showError(translateError(intl, err));
-            } finally {
-                setIsLoading(false);
-            }
-        },
-        [
-            idToken,
-            loadGroups,
-            setSelectedClassroom,
-            setPhase,
-            clearError,
-            showError,
-            intl,
-            setIsLoading,
-            handleTeacher401,
-        ],
-    );
-
-    /**
      * Combined creation (teacher interview Q2): one form creates the class
      * and its first assignment, then lands inside the new class.
      */
@@ -523,7 +475,9 @@ const useTeacherGroups = ({
     return {
         groups,
         groupsLoaded: !!idToken && groupsLoadedFor === idToken,
+        groupsKnown: !!idToken && groupsKnownFor === idToken,
         loadGroups,
+        setGroups,
         selectedGroup,
         handleSelectGroup,
         handleShowClassList,
@@ -532,7 +486,6 @@ const useTeacherGroups = ({
         handleCreateAssignmentInClass,
         handleCreateFromStandard,
         handleReuseAssignment,
-        handleCreateClassFromCourse,
         handleUpdateGroup,
         loadGroupPresence,
     };

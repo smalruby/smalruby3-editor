@@ -5,7 +5,8 @@
  * {@link useTeacherSubmissions}, and {@link useGoogleClassroom} into
  * a single return object consumed by {@link ClassroomModal}.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
+import useGoogleClassImport from './use-google-class-import.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
 import useTeacherAssignment from './use-teacher-assignment.js';
@@ -90,14 +91,36 @@ const useTeacherClassroom = ({
         projectChanged,
     });
 
-    // The groups hook is created after this one; bridge with a ref so the
-    // GC import confirm can create a class (v2) without reordering hooks.
-    const importCourseRef = useRef(null);
-    const handleImportCourse = useCallback((course) => importCourseRef.current?.(course), []);
+    const groups = useTeacherGroups({
+        idToken: auth.idToken,
+        handleTeacher401: auth.handleTeacher401,
+        setClassrooms: classrooms.setClassrooms,
+        setSelectedClassroom: classrooms.setSelectedClassroom,
+        loadClassrooms: classrooms.loadClassrooms,
+        clearError,
+        showError,
+        intl,
+        setIsLoading,
+        setPhase,
+        markClassroomCreated: classrooms.markClassroomCreated,
+    });
+
+    const googleClassImport = useGoogleClassImport({
+        idToken: auth.idToken,
+        handleTeacher401: auth.handleTeacher401,
+        clearError,
+        intl,
+        loadGroups: groups.loadGroups,
+        phase,
+        setGroups: groups.setGroups,
+        setIsLoading,
+        setPhase,
+    });
 
     const google = useGoogleClassroom({
         idToken: auth.idToken,
-        onImportCourse: handleImportCourse,
+        handleTeacher401: auth.handleTeacher401,
+        loadGroups: groups.loadGroups,
         selectedClassroom: classrooms.selectedClassroom,
         setSelectedClassroom: classrooms.setSelectedClassroom,
         setClassrooms: classrooms.setClassrooms,
@@ -123,22 +146,6 @@ const useTeacherClassroom = ({
         setClassrooms: classrooms.setClassrooms,
         editorLocale,
     });
-
-    const groups = useTeacherGroups({
-        idToken: auth.idToken,
-        handleTeacher401: auth.handleTeacher401,
-        setClassrooms: classrooms.setClassrooms,
-        setSelectedClassroom: classrooms.setSelectedClassroom,
-        loadClassrooms: classrooms.loadClassrooms,
-        clearError,
-        showError,
-        intl,
-        setIsLoading,
-        setPhase,
-        markClassroomCreated: classrooms.markClassroomCreated,
-    });
-
-    importCourseRef.current = groups.handleCreateClassFromCourse;
 
     // Re-run the Google Classroom share pre-flight whenever the selected class
     // changes, so the share button in its assignments is already disabled (with
@@ -308,13 +315,13 @@ const useTeacherClassroom = ({
         [createAssignmentInClass, requestLessonStart, handleSelectClassroom],
     );
 
-    const handleCreateClassroom = useCallback(
-        async (formData) => {
-            await classrooms.handleCreateClassroom(formData, google.selectedGoogleCourse?.courseId);
-            google.clearSelectedCourse();
-        },
-        [classrooms, google],
-    );
+    // Opening the import starts a new one: a stopped import is not shown again.
+    const { clearGoogleImport } = googleClassImport;
+    const { handleShowGoogleCourses: showGoogleCourses } = google;
+    const handleShowGoogleCourses = useCallback(() => {
+        clearGoogleImport();
+        showGoogleCourses();
+    }, [clearGoogleImport, showGoogleCourses]);
 
     return {
         // Auth
@@ -342,7 +349,7 @@ const useTeacherClassroom = ({
         selectedClassroom: classrooms.selectedClassroom,
         members: classrooms.members,
         selectedMember: classrooms.selectedMember,
-        handleCreateClassroom,
+        handleCreateClassroom: classrooms.handleCreateClassroom,
         handleDeleteClassroom: classrooms.handleDeleteClassroom,
         handleSelectClassroom: classrooms.handleSelectClassroom,
         handleBackToDashboard,
@@ -432,6 +439,7 @@ const useTeacherClassroom = ({
 
         // Groups (組)
         groups: groups.groups,
+        groupsKnown: groups.groupsKnown,
         groupsLoaded: groups.groupsLoaded,
         selectedGroup: groups.selectedGroup,
         handleSelectGroup: groups.handleSelectGroup,
@@ -449,11 +457,14 @@ const useTeacherClassroom = ({
         googleCourseAccess: google.googleCourseAccess,
         isVerifyingGoogleCourseAccess: google.isVerifyingGoogleCourseAccess,
         handleVerifyGoogleCourseAccess: google.handleVerifyGoogleCourseAccess,
-        selectedGoogleCourse: google.selectedGoogleCourse,
-        handleShowGoogleCourses: google.handleShowGoogleCourses,
+        googleCoursesStatus: google.googleCoursesStatus,
+        googleImport: googleClassImport.googleImport,
+        clearGoogleImport,
+        handleImportCourses: googleClassImport.handleImportCourses,
+        handleLeaveImport: googleClassImport.handleLeaveImport,
+        handleRetryImport: googleClassImport.handleRetryImport,
+        handleShowGoogleCourses,
         handleLoadGoogleCourses: google.handleLoadGoogleCourses,
-        handleSelectGoogleCourse: google.handleSelectGoogleCourse,
-        handleConfirmGoogleImport: google.handleConfirmGoogleImport,
         handleShowPostAssignment: google.handleShowPostAssignment,
         handleBackToDetail: google.handleBackToDetail,
         handlePostAssignment: google.handlePostAssignment,

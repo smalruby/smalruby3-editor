@@ -49,12 +49,15 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         expect(result.current.groupsLoaded).toBe(false);
         await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
         expect(result.current.groups).toEqual([]);
+        expect(result.current.groupsKnown).toBe(true);
     });
 
     test('becomes true when the list fails to load', async () => {
         mockListGroups.mockRejectedValue(new Error('network'));
         const { result } = renderGroups('tok');
         await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        // Settled, but whether there is a class is not known (#5414).
+        expect(result.current.groupsKnown).toBe(false);
     });
 
     test('resets for a different login', async () => {

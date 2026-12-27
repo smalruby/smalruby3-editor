@@ -1,63 +1,160 @@
+/**
+ * The classes of Google Classroom to choose from: tiles with a check box, divided by grade (EPIC #5413 P4).
+ */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { defineMessages, FormattedDate, FormattedMessage } from 'react-intl';
 import styles from './classroom-modal.css';
 
-const GoogleCourseList = ({ courses, importedCourseIds, selectedCourseId, onSelect }) => {
-    const handleClick = useCallback(
-        (e) => {
-            const courseId = e.currentTarget.dataset.courseId;
-            const course = courses.find((c) => c.courseId === courseId);
-            if (course) onSelect(course);
-        },
-        [courses, onSelect],
-    );
+const messages = defineMessages({
+    grade: {
+        defaultMessage: 'Grade {grade}',
+        description: 'Heading over the Google Classroom classes of one grade on the import screen',
+        id: 'gui.classroom.googleImport.grade',
+    },
+    other: {
+        defaultMessage: 'Others',
+        description: 'Heading over the Google Classroom classes whose grade cannot be read, below the grades',
+        id: 'gui.classroom.googleImport.otherGrade',
+    },
+    past: {
+        defaultMessage: 'Classes named after an earlier school year',
+        description: 'Heading over the Google Classroom classes whose name has an earlier school year',
+        id: 'gui.classroom.googleImport.pastYear',
+    },
+});
 
+const headingOf = (key) => {
+    if (key === 'all') return null;
+    if (key === 'past') return <FormattedMessage {...messages.past} />;
+    if (key === 'other') return <FormattedMessage {...messages.other} />;
+    return <FormattedMessage {...messages.grade} values={{ grade: key }} />;
+};
+
+const CourseTile = ({ item, selected, onToggle }) => {
+    const { course, imported, importedBefore, selectable, showCreated } = item;
+    const { courseId, name, section, studentCount, creationTime } = course;
+    const handleChange = useCallback(() => onToggle(courseId), [courseId, onToggle]);
     return (
-        <div className={styles.courseTileGrid}>
-            {courses.map((course) => (
-                <button
-                    className={classNames(styles.courseTile, {
-                        [styles.courseTileSelected]: selectedCourseId === course.courseId,
-                    })}
-                    data-course-id={course.courseId}
-                    data-testid={`classroom-google-course-${course.courseId}`}
-                    key={course.courseId}
-                    onClick={handleClick}
-                >
-                    <span className={styles.courseTileName}>{course.name}</span>
-                    {course.section && <span className={styles.courseTileSection}>{course.section}</span>}
-                    {(importedCourseIds || []).includes(course.courseId) && (
-                        <span
-                            className={styles.courseTileImported}
-                            data-testid={`classroom-google-course-imported-${course.courseId}`}
-                        >
-                            <FormattedMessage
-                                defaultMessage="Imported"
-                                description="Badge on a Google Classroom course that was already imported"
-                                id="gui.classroom.management.importedBadge"
-                            />
-                        </span>
+        <label
+            className={classNames(styles.courseTile, {
+                [styles.courseTileSelected]: selected,
+                [styles.courseTileDisabled]: !selectable,
+            })}
+            data-course-id={courseId}
+            data-testid={`classroom-google-course-${courseId}`}
+        >
+            <input
+                checked={selected}
+                data-testid={`classroom-google-course-check-${courseId}`}
+                disabled={!selectable}
+                type="checkbox"
+                onChange={handleChange}
+            />
+            <span className={styles.courseTileBody}>
+                <span className={styles.courseTileName} title={name}>
+                    {name}
+                </span>
+                <span className={styles.courseTileSection}>
+                    {section ? `${section}・` : ''}
+                    {studentCount > 0 ? (
+                        <FormattedMessage
+                            defaultMessage="{count, plural, one {# student} other {# students}}"
+                            description="Number of students on the tile of a Google Classroom class to import"
+                            id="gui.classroom.googleImport.students"
+                            values={{ count: studentCount }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="40 seats (the number of students cannot be read)"
+                            description="On the tile of a Google Classroom class to import whose students cannot be counted"
+                            id="gui.classroom.googleImport.defaultSeats"
+                        />
                     )}
-                </button>
-            ))}
-        </div>
+                </span>
+                {showCreated ? (
+                    <span className={styles.courseTileSection}>
+                        <FormattedMessage
+                            defaultMessage="Made in Classroom in {month}"
+                            description="When a Google Classroom class was made, to tell two classes of the same name apart"
+                            id="gui.classroom.googleImport.created"
+                            values={{ month: <FormattedDate month="long" value={creationTime} year="numeric" /> }}
+                        />
+                    </span>
+                ) : null}
+                {imported ? (
+                    <span
+                        className={styles.courseTileImported}
+                        data-testid={`classroom-google-course-imported-${courseId}`}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Imported"
+                            description="Badge on a Google Classroom course that was already imported"
+                            id="gui.classroom.management.importedBadge"
+                        />
+                    </span>
+                ) : null}
+                {importedBefore ? (
+                    <span className={styles.courseTileImported}>
+                        <FormattedMessage
+                            defaultMessage="Imported in an earlier school year"
+                            description="Badge on a Google Classroom class imported in an earlier school year; it can be imported again"
+                            id="gui.classroom.googleImport.importedBefore"
+                        />
+                    </span>
+                ) : null}
+            </span>
+        </label>
     );
 };
 
-GoogleCourseList.propTypes = {
-    importedCourseIds: PropTypes.arrayOf(PropTypes.string),
-    courses: PropTypes.arrayOf(
-        PropTypes.shape({
+CourseTile.propTypes = {
+    item: PropTypes.shape({
+        course: PropTypes.shape({
             courseId: PropTypes.string,
+            creationTime: PropTypes.string,
             name: PropTypes.string,
             section: PropTypes.string,
             studentCount: PropTypes.number,
         }),
-    ).isRequired,
-    onSelect: PropTypes.func.isRequired,
-    selectedCourseId: PropTypes.string,
+        imported: PropTypes.bool,
+        importedBefore: PropTypes.bool,
+        selectable: PropTypes.bool,
+        showCreated: PropTypes.bool,
+    }).isRequired,
+    onToggle: PropTypes.func.isRequired,
+    selected: PropTypes.bool,
+};
+
+const GoogleCourseList = ({ sections, selectedIds, onToggle }) => (
+    <React.Fragment>
+        {sections.map(({ key, items }) => {
+            const heading = headingOf(key);
+            return (
+                <section key={key}>
+                    {heading ? <h3 className={styles.courseGroupHeading}>{heading}</h3> : null}
+                    <div className={styles.courseTileGrid}>
+                        {items.map((item) => (
+                            <CourseTile
+                                key={item.course.courseId}
+                                item={item}
+                                selected={selectedIds.has(item.course.courseId)}
+                                onToggle={onToggle}
+                            />
+                        ))}
+                    </div>
+                </section>
+            );
+        })}
+    </React.Fragment>
+);
+
+GoogleCourseList.propTypes = {
+    onToggle: PropTypes.func.isRequired,
+    /** From groupCourses (lib/classroom-google-import.js). */
+    sections: PropTypes.arrayOf(PropTypes.object).isRequired,
+    selectedIds: PropTypes.instanceOf(Set).isRequired,
 };
 
 export default GoogleCourseList;

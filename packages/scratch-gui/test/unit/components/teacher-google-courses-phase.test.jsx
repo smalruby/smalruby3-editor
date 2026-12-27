@@ -1,0 +1,252 @@
+/* eslint-env jest */
+/**
+ * Google Classroom のクラスを探して、まとめて取り込む画面（EPIC #5413 の P2・P3・P4・P7・P10）。
+ */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import { Provider } from 'react-redux';
+import { combineReducers, createStore } from 'redux';
+import TeacherGoogleCoursesPhase from '../../../src/components/classroom-teacher-modal/teacher-google-courses-phase.jsx';
+import ja from '../../../src/locales/ja.js';
+import tutorialReducer, { markClassroomTutorialSeen } from '../../../src/reducers/classroom-tutorial.js';
+
+const course = (courseId, name, section, studentCount = 30, creationTime = '2027-04-01T01:00:00.000Z') => ({
+    courseId,
+    name,
+    section,
+    studentCount,
+    creationTime,
+});
+const COURSES = [
+    course('c1', '技術2027', '１年１組', 34),
+    course('c2', '技術2027', '１年２組', 35),
+    course('c3', '技術2027', '２年１組', 0),
+    course('c4', '技術2026', '２年１組', 33),
+    course('c5', '学級活動', '２年１組', 36),
+];
+
+const renderPhase = (over = {}, { seen = true } = {}) => {
+    const props = {
+        googleCourses: COURSES,
+        googleCoursesStatus: 'loaded',
+        googleImport: { status: 'idle', items: [], message: null },
+        groups: [],
+        onBack: jest.fn(),
+        onCreateOwnClass: jest.fn(),
+        onImportCourses: jest.fn(),
+        onLeaveImport: jest.fn(),
+        onLoadGoogleCourses: jest.fn(),
+        onRetryImport: jest.fn(),
+        ...over,
+    };
+    const store = createStore(
+        combineReducers({ scratchGui: combineReducers({ classroomTutorial: tutorialReducer }) }),
+    );
+    if (seen) store.dispatch(markClassroomTutorialSeen('checkboxes'));
+    render(
+        <Provider store={store}>
+            <IntlProvider locale="ja" messages={ja}>
+                <TeacherGoogleCoursesPhase {...props} />
+            </IntlProvider>
+        </Provider>,
+    );
+    return props;
+};
+const box = (id) => screen.getByTestId(`classroom-google-course-check-${id}`);
+const shown = () => screen.getAllByTestId(/^classroom-google-course-c\d+$/).map((el) => el.dataset.courseId);
+const type = (value) => fireEvent.change(screen.getByTestId('classroom-google-search'), { target: { value } });
+const confirm = () => screen.getByTestId('classroom-google-import-confirm');
+
+describe('TeacherGoogleCoursesPhase', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        jest.useFakeTimers({ now: new Date(2027, 3, 5) });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    test('opens with 「技術」 in the box, and only the matching classes', () => {
+        const { onLoadGoogleCourses } = renderPhase();
+        expect(onLoadGoogleCourses).toHaveBeenCalledTimes(1);
+        expect(screen.getByLabelText('クラスを探す')).toHaveValue('技術');
+        expect(shown()).toEqual(['c1', 'c2', 'c3', 'c4']);
+        expect(screen.getByTestId('classroom-google-search-note')).toHaveTextContent(
+            '「技術」に合うクラスだけを出しています。文字を消すと、全部のクラスが出ます。',
+        );
+    });
+
+    test('divides the classes into the grades, with the earlier years apart', () => {
+        renderPhase();
+        expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+            '1年',
+            '2年',
+            '前の年度の名前のクラス',
+        ]);
+    });
+
+    test('narrows by a part of the section, and remembers the word for the next time', () => {
+        renderPhase();
+        type('1年2');
+        expect(shown()).toEqual(['c2']);
+        expect(window.localStorage.getItem('smalruby:classroom:googleImportSearch')).toBe('1年2');
+    });
+
+    test('starts with the word of the last time', () => {
+        window.localStorage.setItem('smalruby:classroom:googleImportSearch', '学級');
+        renderPhase();
+        expect(shown()).toEqual(['c5']);
+    });
+
+    test('shows every class and says so when none matches', () => {
+        renderPhase();
+        type('音楽');
+        expect(shown()).toHaveLength(5);
+        expect(screen.getByTestId('classroom-google-search-note')).toHaveTextContent(
+            '「音楽」に合うクラスが無いので、全部のクラスを出しています。',
+        );
+    });
+
+    test('「全部選ぶ」 chooses the shown classes of this year, and one can be left out', () => {
+        const { onImportCourses } = renderPhase();
+        expect(confirm()).toBeDisabled();
+        const all = screen.getByLabelText('全部選ぶ（3 クラス）');
+        fireEvent.click(all);
+        expect(all).toBeChecked();
+        expect(box('c4')).not.toBeChecked();
+        expect(confirm()).toHaveTextContent('3 クラスを取り込む');
+        fireEvent.click(box('c2'));
+        expect(all).not.toBeChecked();
+        fireEvent.click(confirm());
+        expect(onImportCourses).toHaveBeenCalledWith([COURSES[0], COURSES[2]]);
+    });
+
+    test('「全部選ぶ」 again takes the choice back', () => {
+        renderPhase();
+        fireEvent.click(screen.getByTestId('classroom-google-select-all'));
+        fireEvent.click(screen.getByTestId('classroom-google-select-all'));
+        expect(confirm()).toBeDisabled();
+    });
+
+    test('says how many chosen classes are out of sight', () => {
+        renderPhase();
+        fireEvent.click(screen.getByTestId('classroom-google-select-all'));
+        type('1年1');
+        expect(screen.getByTestId('classroom-google-hidden-selected')).toHaveTextContent(
+            'いま出ていない 2 クラスも選んでいます。',
+        );
+        expect(confirm()).toHaveTextContent('3 クラスを取り込む');
+    });
+
+    test('an imported class cannot be chosen; one of an earlier year can, by hand', () => {
+        renderPhase({
+            groups: [
+                { groupId: 'g1', googleClassroomCourseId: 'c1', year: 2027, status: 'active' },
+                { groupId: 'g2', googleClassroomCourseId: 'c2', year: 2026, status: 'active' },
+            ],
+        });
+        expect(box('c1')).toBeDisabled();
+        expect(screen.getByTestId('classroom-google-course-imported-c1')).toHaveTextContent('取り込み済み');
+        expect(box('c2')).toBeEnabled();
+        expect(screen.getByTestId('classroom-google-course-c2')).toHaveTextContent('前の年度に取り込み済み');
+        expect(screen.getByLabelText('全部選ぶ（1 クラス）')).toBeInTheDocument();
+    });
+
+    test('shows the students, and the 40 seats when they cannot be read', () => {
+        renderPhase();
+        expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('34 人');
+        expect(screen.getByTestId('classroom-google-course-c3')).toHaveTextContent('人数が取れないので 40 席');
+    });
+
+    test('shows when two classes of the same name were made', () => {
+        renderPhase({
+            googleCourses: [
+                course('c1', '技術', '２年１組', 30, '2026-04-10T01:00:00.000Z'),
+                course('c2', '技術', '２年１組', 34, '2027-04-10T01:00:00.000Z'),
+            ],
+        });
+        expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('Classroom で 2026年4月に作成');
+        fireEvent.click(screen.getByLabelText('全部選ぶ（1 クラス）'));
+        expect(box('c1')).not.toBeChecked();
+        expect(box('c2')).toBeChecked();
+    });
+
+    test('shows the hint for the first time, and reads the classes after it', () => {
+        window.localStorage.clear();
+        const { onLoadGoogleCourses } = renderPhase(
+            { googleCourses: [], googleCoursesStatus: 'idle' },
+            { seen: false },
+        );
+        expect(onLoadGoogleCourses).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('classroom-google-no-courses')).toBeNull();
+        fireEvent.click(screen.getByTestId('classroom-auth-hint-ok'));
+        expect(onLoadGoogleCourses).toHaveBeenCalledTimes(1);
+    });
+
+    test('with no class at all, says what to press next (P10)', () => {
+        const { onCreateOwnClass, onLoadGoogleCourses } = renderPhase({ googleCourses: [] });
+        expect(screen.getByTestId('classroom-google-no-courses')).toHaveTextContent(
+            'Google Classroom に、先生として入っているクラスがありません。',
+        );
+        fireEvent.click(screen.getByTestId('classroom-google-create-own'));
+        expect(onCreateOwnClass).toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('classroom-google-reconnect'));
+        expect(onLoadGoogleCourses).toHaveBeenCalledTimes(2);
+    });
+
+    test('after a failure, shows the reason and 「もう一度つなぐ」, not 「no class」 (P10)', () => {
+        const { onLoadGoogleCourses } = renderPhase({
+            googleCourses: [],
+            googleCoursesStatus: 'failed',
+            error: '許可が足りません',
+        });
+        expect(screen.getByTestId('classroom-error')).toHaveTextContent('許可が足りません');
+        expect(screen.queryByTestId('classroom-google-no-courses')).toBeNull();
+        expect(screen.queryByTestId('classroom-google-not-connected')).toBeNull();
+        fireEvent.click(screen.getByTestId('classroom-google-reconnect'));
+        expect(onLoadGoogleCourses).toHaveBeenCalledTimes(2);
+    });
+
+    test('after the teacher closed the Google window, still says what to press', () => {
+        renderPhase({ googleCourses: [], googleCoursesStatus: 'failed' });
+        expect(screen.getByTestId('classroom-google-not-connected')).toHaveTextContent('もう一度つなぐ');
+        expect(screen.getByTestId('classroom-google-reconnect')).toBeInTheDocument();
+    });
+
+    describe('while importing (P7)', () => {
+        const items = [
+            { course: COURSES[0], group: { groupId: 'g1' } },
+            { course: COURSES[1], group: null },
+        ];
+
+        test('shows how far it is, does not read the classes again, and has no way out by accident', () => {
+            const { onLoadGoogleCourses } = renderPhase({
+                googleImport: { status: 'running', items, message: null },
+            });
+            expect(screen.getByTestId('classroom-google-importing')).toHaveTextContent('1 / 2');
+            expect(onLoadGoogleCourses).not.toHaveBeenCalled();
+            expect(screen.queryByTestId('classroom-google-import-confirm')).toBeNull();
+        });
+
+        test('when stopped, says which are imported and which are left', () => {
+            const { onLeaveImport, onRetryImport } = renderPhase({
+                googleImport: { status: 'stopped', items, message: '通信できませんでした。' },
+                error: 'ほかの読み込みの失敗',
+            });
+            expect(screen.getByText('取り込みが途中で止まりました')).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-error')).toHaveTextContent('通信できませんでした。');
+            expect(screen.getByTestId('classroom-google-import-item-c1')).toHaveTextContent('取り込みました');
+            expect(screen.getByTestId('classroom-google-import-item-c2')).toHaveTextContent('まだです');
+            fireEvent.click(screen.getByText('まだの分を取り込む'));
+            expect(onRetryImport).toHaveBeenCalled();
+            fireEvent.click(screen.getByText('取り込めた分だけで進む'));
+            expect(onLeaveImport).toHaveBeenCalled();
+        });
+
+        test('when nothing was imported, the other button goes back to the class list', () => {
+            renderPhase({ googleImport: { status: 'stopped', items: [items[1]], message: null } });
+            expect(screen.queryByText('取り込めた分だけで進む')).toBeNull();
+            expect(screen.getByText('クラスの一覧へもどる')).toBeInTheDocument();
+        });
+    });
+});

@@ -53,6 +53,15 @@ describe('requestClassroomAccessToken', () => {
         delete window.google;
     });
 
+    test('tries the Google scripts again after they failed to load (offline)', async () => {
+        installGis([{ access_token: 'tok-1', expires_in: 3600 }], () => true);
+        const { loadAllGoogleScripts } = require('../../../src/lib/google-script-loader');
+        loadAllGoogleScripts.mockRejectedValueOnce(new Error('offline'));
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        await expect(requestClassroomAccessToken()).rejects.toThrow('offline');
+        await expect(requestClassroomAccessToken()).resolves.toBe('tok-1');
+    });
+
     test('resolves with the token when every scope is granted', async () => {
         const { requests } = installGis([{ access_token: 'tok-1', expires_in: 3600 }], () => true);
         const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');

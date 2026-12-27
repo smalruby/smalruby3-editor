@@ -3,7 +3,7 @@
 - **前の画面**: [ログイン](teacher-login.md)
 - **次の画面**: [クラスの画面](teacher-class-stream.md)・[採点簿](teacher-gradebook.md)・[クラスの設定](teacher-class-settings.md)・[Google Classroom から取り込む](teacher-google-courses.md)
 - **部品**: `teacher-class-list.jsx`・`teacher-class-card.jsx`・`teacher-review-band.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-class-list.mjs`（「クラスを作成」の 0209 は、撮るスクリプトが無い）
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-class-list.mjs`（0388 は `verify-classroom-prepare.mjs`。「クラスを作成」の 0209 は、撮るスクリプトが無い）
 
 ![クラス一覧](../screenshots/0210-teacher-class-list.png)
 
@@ -25,8 +25,8 @@
 |---|---|---|
 | `classroom-class-create` | button | クラス一覧の主ボタン「＋ クラスを作成」（作成ダイアログを開く） |
 | `classroom-class-list-loading` | span | 「クラスを作成」の横の「読み込み中…」（処理中のみ） |
-| `classroom-class-import-gc` | button | クラス一覧の「Google Classroom からインポート」（Google ログイン時のみ） |
-| `classroom-class-import-gc` | button | Google Classroom からインポート |
+| `classroom-class-import-gc` | button | クラス一覧の「Google Classroom からインポート」（Google ログイン時のみ）。今年度のクラスが無いときは、大きな主ボタン「Google Classroom からクラスを取り込む」 |
+| `classroom-class-import-hero` | div | 今年度のクラスが無いときの、取り込みの案内（下の「今年度のクラスが無いとき」） |
 | `classroom-class-list` | ul | クラス一覧（カード 4 列。クラスが 0 件のときは出ない） |
 | `classroom-class-list-scroll` | div | カードの一覧の枠（9 クラス目からこの枠の中だけがスクロールする） |
 | `classroom-class-list-empty` | p | クラス一覧の空メッセージ（クラスを読み終わって 0 件のときだけ） |
@@ -57,6 +57,22 @@
 | `classroom-ungrouped-list` | div | クラス未所属の課題のフォールバック一覧（develop 互換） |
 | `classroom-ungrouped-open-{classroomId}` | button | 未所属課題をひらく |
 
+## 今年度のクラスが無いとき（Google でログインした先生）
+
+![今年度のクラスが無いときのクラス一覧](../screenshots/0388-teacher-class-list-import-first.png)
+
+使えるクラスが 1 つも無い、または今年度（4 月から）のクラスが無いとき、取り込みをこの画面の主ボタンにする。共同管理のクラスも数え、アーカイブ済みのクラスは数えない。
+
+| 出るもの | 文言 | 押すと | data-testid |
+|---|---|---|---|
+| 案内 | 「2027年度のクラスを、Google Classroom から取り込みましょう。」 | — | `classroom-class-import-hero` |
+| 主ボタン（大きい） | 「Google Classroom からクラスを取り込む」 | [取り込む画面](teacher-google-courses.md)を開く | `classroom-class-import-gc` |
+| 文字のボタン | 「自分でクラスを作成する」 | 「クラスを作成」を開く | `classroom-class-create` |
+
+- 見出しの行の 2 つのボタンと、「まだクラスがありません」の文は出さない。前の年度のクラスのカードと、「確認が必要な課題」は、案内の下にいつもどおり出る。
+- Microsoft でログインした先生と、今年度のクラスがある先生（共同管理のクラスだけでも）の画面には出ない。
+- クラスの一覧を読めなかったときも出さない（クラスが無いのか分からないため）。
+
 ## 確認が必要な課題
 
 **確認が必要な課題**（カードの上の 1 行の帯。Google Classroom のホームの「最近期限超過」にあたる）: 返却していない提出がある課題を、授業日の新しい順に「**{クラス名}**・{課題名}　返却していない 12　［開く］」の形で最大 3 件並べる（それより多いときは「ほか N 件」）。［開く］はその課題の詳細を［メンバー］で開く（提出を見て返却する画面）。
@@ -77,7 +93,7 @@
 ![クラスを作成](../screenshots/0209-class-create-dialog.png)
 
 - 「クラスを作成」: Google Classroom の「クラスを作成」と同じ**小さな画面（ダイアログ）**をクラス一覧の上に開く。欄は「クラス名（必須）・セクション・年度・人数（出席番号の数）」の 4 つ、ボタンは［キャンセル］［作成］に固定（入力しだいで名前が変わらない）。閉じると入力は既定値に戻る（Esc は［キャンセル］と同じ）。作成後は新しいクラスの中（課題ボード）に着地し、課題はそこで作る（最初の課題名の欄は無い）
-- 「Google Classroom からインポート」（Google ログイン時のみ）: コースを選ぶとクラスを作成（コース名→クラス名・生徒数→人数・courseId をクラスへ）
+- Google Classroom のクラスは、[Google Classroom から取り込む](teacher-google-courses.md)の画面でまとめて取り込む。その画面の［自分でクラスを作成する］を押すと、この画面が「クラスを作成」を開いた形で出る
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
