@@ -722,5 +722,5 @@ test('resolveRunOutcome: 振る舞いを変える直しで止まる 🙋（hitlK
     assert.deepEqual(o.warnings, []);
     assert.ok(ef.HITL_KINDS.includes('behavior'));
     const { validateResult } = require('../src/contract');
-    assert.equal(validateResult({ ...r, questions: [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }], recommended: 'a' }] }).ok, true);
+    assert.equal(validateResult({ ...r, questions: [{ id: 'q1', text: 't', request: '実機でしか確かめられない', options: [{ key: 'done', label: 'A' }], recommended: 'done' }] }).ok, true);
 });

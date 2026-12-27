@@ -42,7 +42,7 @@ tools/autopilot/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"
 - 足りなければ、`docs/personas/README.md` と `docs/autopilot/learned/` の学びを読み、**AI が先に案を書いて**本文に入れる:
   `tools/autopilot/bin/epic-story write "$AUTOPILOT_ISSUE" <節のファイル> --repo "$AUTOPILOT_REPO"`。
   人間が書いたストーリーは変えずに写し、足りない項目だけを足す。
-- 人間に聞くのは、文書と学びと本文から決められないことだけ。AI の案とおすすめを付けて、3b の確認（`questions`）に入れる。
+- 人間に聞くのは、文書と学びと本文から決められないことだけ。AI の案・おすすめ・相談の評価 `evaluation` を付けて、3b の確認（`questions`）に入れる。
 - EPIC の子なら、本文の `ストーリー: #<EPIC> S1 …` の行から親のストーリーを読む。
 
 ### 2. 明確さを判定
@@ -95,9 +95,20 @@ echo AUTOPILOT_HITL
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
   🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
-  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
+  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a","evaluation":{…}}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
+  受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
+  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
+
+  ```bash
+  # 結果の JSON を "$AUTOPILOT_RESULT_FILE.draft" に書いてから
+  MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
+  ```
+
 - **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
   **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
   `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。

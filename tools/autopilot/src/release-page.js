@@ -23,6 +23,7 @@ const {
 } = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
+const { decisionEvaluationList, decisionEvaluationProblems } = require('./consultation');
 
 /** テンプレートの中で、データの JSON に置きかえる印。 */
 const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
@@ -35,7 +36,8 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 //    人間が「解決済み・次から聞かない」にした観点（points[].resolved・prefill.results[].resolved）を足した（#4564）
 // 8: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）。ページが送る答えに、
 //    その回に出ていた決定待ちの題（shownDecisions）も入れる（ページのデータの形は変えない・#4569）
-const RELEASE_PAGE_SCHEMA = 8;
+// 9: 決定待ちに相談の評価（decisions[].evaluation = [{key, label, text}]・evaluationRequired）を足した（#5331）
+const RELEASE_PAGE_SCHEMA = 9;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -243,7 +245,8 @@ function applyPreviousDecisionAnswers(decisions, prev) {
  * トラッカーのコメントからページのデータの下書きを作る。観点はいちばん新しい round の観点のコメント、決定待ちは
  * EPIC の「決定待ち」まとめコメント（採用しなかった指摘もここに入る）から取る。
  * @param {{epic:number, title?:string, repo?:string, comments:object[], prNumber?:(number|null), prUrl?:(string|null),
- *   generatedAt?:(string|null), monitorUrl?:(string|null)}} p comments はトラッカーの会話コメント（REST の形）
+ *   generatedAt?:(string|null), monitorUrl?:(string|null), evaluations?:Object<string, object>}} p comments はトラッカーの
+ *   会話コメント（REST の形）。evaluations は決定待ちの番号ごとに補う評価（`{"D3": {teacher, student, basis}}`・#5331）
  * @returns {object} テンプレートのデータ（schema = RELEASE_PAGE_SCHEMA）
  */
 function draftReleasePageData(p) {
@@ -266,6 +269,8 @@ function draftReleasePageData(p) {
         recommendation: d.recommendation || '',
         alternatives: d.alternatives || [],
         adopted: d.adopted || '',
+        evaluation: decisionEvaluationList({ ...d.evaluation, ...(p.evaluations || {})[`D${i + 1}`] }),
+        evaluationRequired: d.evaluationRequired === true,
     }));
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
@@ -311,6 +316,19 @@ function draftReleasePageData(p) {
         previousRound: prev ? prev.lastRound : null,
         prefill: { results: carriedOverAnswers(points, personaRound), decisions: prefillDecisions },
     };
+}
+
+/**
+ * 確認ページに出す決定待ちに、評価がそろっているかの検査（純粋関数・#5331）。評価が要る印（epic-flow.js の decisionsFromResult）の
+ * 付いたものだけを見る。印の無い古い記録と、前の人間の回で答え済みのものは止めない。
+ * 番号はまとめコメントに出ない（並びも違う）ので、別の決定待ちの評価を書かないように、題を添える。
+ * @param {{decisions:object[]}} data {@link draftReleasePageData} の結果
+ * @returns {string[]} `D3（<題>）: <足りないこと>`。空なら出してよい
+ */
+function pageDecisionProblems(data) {
+    return decisionEvaluationProblems(data.decisions
+        .filter((d) => d.evaluationRequired && !Number.isInteger(d.answeredRound))
+        .map((d) => ({ id: `${d.id}（${d.title}）`, kind: d.kind, evaluation: Object.fromEntries(d.evaluation.map((e) => [e.key, e.text])) })));
 }
 
 /**
@@ -392,6 +410,7 @@ module.exports = {
     carriedOverAnswers,
     applyPreviousDecisionAnswers,
     draftReleasePageData,
+    pageDecisionProblems,
     renderReleasePageHtml,
     answerToReviewBody,
     planReleasePageState,

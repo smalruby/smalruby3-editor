@@ -61,6 +61,9 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 
 `kind` は `question`（仕様の選択が要る）/ `not-adopted`（採用しなかった指摘）/ `ai-decision`（AI が決めた）/
 `two-way`（2 案。下記）/ `diverge`（3 案以上）。スキーマは `docs/autopilot/autonomous-contract.md` §2.6。
+`question` / `two-way` / `diverge` には、相談の評価 `"evaluation":{"teacher","student","basis"}`（先生への影響・生徒への影響・おすすめの根拠。
+各 300 字まで）も書く。無いと、リリース確認の確認ページの下書きが止まる（#5331）。
+書いたら、下の「人間に選んでほしいことがあるとき」の `consult-check --result` で確かめてから結果を置く。
 
 このフェーズでは、`AUTOPILOT_STATUS=In Progress` かつ `AUTOPILOT_AI_STATUS=Addressing Comments` なら
 **Must の自動の直し**（review が Must を残した・CI が落ちた・まだ対応していない Request changes がある）:
@@ -99,7 +102,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
   - 当たらないもの: Issue・docs・観点が決めている動きに合わせる直し（不具合の修正）、テスト・docs・内部の作りだけの変更、
     見た目が変わらない直し。迷うものは「変える」側に倒す。
   - 当たるときは、**入れずに止まる**（topic に入れてから観点で見せる形にしない）: コミットしていなければ入れない。
-    結果は `signal:"hitl"` + `"hitlKind":"behavior"` + `questions`（いまの動き・変えた後の動き・AI のおすすめを選択肢に）で返す。
+    結果は `signal:"hitl"` + `"hitlKind":"behavior"` + `questions`（いまの動き・変えた後の動き・AI のおすすめを選択肢に。相談の評価 `evaluation` も書く）で返す。
     ほかの直しは先に入れてよい。
 
 ### CI が落ちていれば（#4258）
@@ -418,6 +421,7 @@ echo AUTOPILOT_HITL
 
 ```json
 "questions":[{"id":"q1","text":"<頼みたい作業。例: 落ちたジョブのログを tmp/to-ai-files/ に置いてください。置けましたか>",
+  "request":"<人間にしかできない理由。例: CI のログはコンテナから取れない>",
   "options":[{"key":"done","label":"済んだ","desc":"AI が続きを調べる"},{"key":"cannot","label":"できない","desc":"AI がほかの方法で調べる"}],
   "recommended":"done"}]
 ```
@@ -455,9 +459,20 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
   🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
-  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
+  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a","evaluation":{…}}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
+  受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
+  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
+
+  ```bash
+  # 結果の JSON を "$AUTOPILOT_RESULT_FILE.draft" に書いてから
+  MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
+  ```
+
 - **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
   **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
   `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。

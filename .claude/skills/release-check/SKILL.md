@@ -99,6 +99,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - おすすめが全部「このまま」なら、出す前に 1 度だけ評価を見直す。
 - 評価の無い相談が残っていないかは、`tools/autopilot/bin/consult-check --points <観点のコメントの本文>` で確かめる。
   残っていると、確認ページの下書き（`release-page-render.js`）も止まる。
+- 決定待ち（D1 など）の評価が無くて下書きが止まったら、自分で評価して JSON に書き、`--evaluations <JSON>` で補う（形は README の同じ節）。
 
 ## 0. 始める前に（AI だけで行う）
 
