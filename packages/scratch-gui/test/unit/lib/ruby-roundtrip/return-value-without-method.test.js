@@ -126,7 +126,7 @@ describe.each(['1', '2'])('return value blocks without a method block just befor
         ['set list', [setList('a')], emptyList],
         ['set list for all sprites', [setList('g')], emptyGlobalList],
         ['return value alone', [RETURN_VALUE], ''],
-        ['return value truthy? alone', [TRUTHY], 'false'],
+        ['return value truthy? alone', [TRUTHY], ''],
         ['return value in a text', [say(RETURN_VALUE)], 'say("")'],
         // Scratch reads an empty text as 0 where a number goes, and `move("")` is an error
         ['return value in a number', [move(RETURN_VALUE)], 'move(0)'],
@@ -185,6 +185,29 @@ describe.each(['1', '2'])('return value blocks without a method block just befor
         const { ruby } = generate(statements, version);
         expect(ruby).toBe(expected);
         await expectConvertsBack(ruby, version);
+    });
+
+    // A line of `false` for the block became "0 < 0" on the blocks screen (issue #5337)
+    test.each([
+        ['return value', RETURN_VALUE],
+        ['return value truthy?', TRUTHY],
+    ])('%s alone adds no line and no block to the program next to it', async (_name, alone) => {
+        const program = `${version === '1' ? 'self.when(:flag_clicked)' : 'when_flag_clicked'} do\n  move(10)\nend`;
+        const { target, runtime } = makeSpriteTarget();
+        setupRubyGenerator();
+        const convert = (code) => rubyToBlocksToRuby(makeConverter(target, runtime, { version }), target, code);
+        const opcodes = () =>
+            Object.values(target.blocks._blocks)
+                .map((block) => block.opcode)
+                .sort();
+        const before = await convert(program);
+        const blocksBefore = opcodes();
+        putScript(target, [alone]);
+        RubyGenerator.currentTarget = target;
+        const ruby = RubyGenerator.targetToCode(target, { version }).trim();
+        expect(ruby).toBe(before);
+        await convert(ruby);
+        expect(opcodes()).toEqual(blocksBefore);
     });
 
     test('a line of only a method call comes back as written', async () => {

@@ -258,7 +258,11 @@ export default function (Generator) {
     // --- Return value truthy? (BOOLEAN) ---
     Generator.smalrubyRuby_returnValueTruthy = function (block) {
         const methodBlock = methodBlockBefore(block);
-        if (!methodBlock) return ['false', Generator.ORDER_ATOMIC];
+        if (!methodBlock) {
+            // By itself nothing is written, as for the return value above: a line of `false` becomes "0 < 0"
+            // when it is converted back (issue #5337)
+            return [block.parent ? 'false' : '', Generator.ORDER_ATOMIC];
+        }
         return [returnNameOf('_rv_truthy_', methodBlock), returnValueOrder(methodBlock)];
     };
 
