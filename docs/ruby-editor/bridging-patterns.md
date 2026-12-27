@@ -130,7 +130,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 | `_return_<メソッド>_` | メソッドの戻り値 | スプライトの変数 | `my-blocks.js`、`expressions.js` の `visitReturnNode` |
 | `_return_<メソッド>_<番号>_` | 同じ行の 2 回目より前の呼び出しの戻り値の控えと、読む前に同じメソッドがもう一度動くときの控え | スプライトの変数 | `my-blocks.js`、`return-value-temps.js` |
 | `last_value`（`last_value2` ...）（Ruby では `@last_value`、ステージでは `$last_value`） | くり返しの引数の最後の値。くり返しの外で「ブロックパラメーター」を読むときだけ、生成器が書く（P13）。変換のあとはふつうの変数 | スプライト（ステージ）の変数 | 生成器 `block-params.js` |
-| `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え。`if` になった `case` の式のメソッドの値にも使う（P12） | スプライト（ステージ）の変数 | `return-value-temps.js`、`ruby-generator/control.js` |
+| `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え。`if` になった `case` の式のメソッドの値（P12）と、離れた所で読むまでに変わりうる戻り値（P3）にも使う | スプライト（ステージ）の変数（配列の戻り値はリスト） | `return-value-temps.js`、`ruby-generator/control.js`、`ruby-generator/kept-return-values.js` |
 | `_hash_<名前>_keys_` / `_hash_<名前>_values_` | ハッシュ `@<名前>` のキーと値 | リスト 2 つ | `variable-utils.js` の `_hashKeysListName` / `_hashValuesListName` |
 | `_<名前>_list_`（`_<名前>_list2_` ...）（Ruby では `@_a_list_`） | 同じ名前の変数のとなりにあるリスト `a` | リスト | 生成器 `variables.js` の `rubyBaseNameOfVariable`、変換器 `variable-utils.js` の `_listNameOfAlias` |
 | `_symbols_`（ステージ） | 使われたシンボル | ステージのリスト | `variable-utils.js` の `_symbolToBlock` |
@@ -236,7 +236,33 @@ end
 - 生成器は戻り値ブロックを `_rv_<番号>_` と書き（番号は、前にあるいちばん近いメソッドブロックのもの）、最後に直前の行のメソッド呼び出しをその場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理 `inlineReturnValues`）。あいだに `#` のコメントの行があっても埋めこみ、コメントは上に残す。
   - 埋めこむのはメソッドブロックの行だけ。`say("ab" * 3)`・`list("@a").push("ab" * 3)` のように `*` がかっこの中にある行は、値をもう読んだ行なので埋めこまない（次の行の戻り値は、メソッドの呼び出しをもう一度書く）。
 - **コードタブで、メソッドブロックのすぐ後ろでない所に戻り値ブロックを置いた形**も、目印の `_rv_` を Ruby に出さない。
-  - メソッドブロックが前にあるが離れている・2 回読む: そのメソッドの呼び出しをもう一度書く（`"ab".reverse` → `move(10)` → `say("ab".reverse)`）。`reverse!` などは、もう一度呼ぶと変数がまた変わるので、変数を書く（`say(@x)`）。`say(@x.reverse!)` は変換できないので、すぐ後ろで読むときも同じ（`@x.reverse!` の行を残して `say(@x)`）。リストの `sort!`・`reverse!` の値は `@b.join(" ")`。「戻り値が真?」は `@x != ""` と書く（ブロックでは空の文字列が「偽」だが、`if @x` のブロックでは「真」になるため）。あいだのブロックで変数が変わると、VM の値と違うことがある。
+  - メソッドブロックが前にあるが離れている・2 回読む: そのメソッドの呼び出しをもう一度書く（`"ab".reverse` → `move(10)` → `say("ab".reverse)`）。`reverse!` などは、もう一度呼ぶと変数がまた変わるので、変数を書く（`say(@x)`）。`say(@x.reverse!)` は変換できないので、すぐ後ろで読むときも同じ（`@x.reverse!` の行を残して `say(@x)`）。リストの `sort!`・`reverse!` の値は `@b.join(" ")`。「戻り値が真?」は `@x != ""` と書く（ブロックでは空の文字列が「偽」だが、`if @x` のブロックでは「真」になるため）。
+  - あいだで、その呼び出しの読むものが変わりうるとき: もう一度書くと値が変わるので、メソッドブロックの行で `@_ret<番号>` に控え、読む所では控えを書く（`ruby-generator/kept-return-values.js`。コードを作る前に決める）。
+
+    ```ruby
+    @_ret1 = @x.upcase
+    @x = "zz"
+    @a = [@_ret1]
+    ```
+
+    - `reverse!` などは、変えたあとの変数を次の行で控える（`@x.reverse!` と `@_ret1 = @x`）。
+    - 配列を返すメソッドは、項目に空白があっても分かれないように、リストに控える（`@_ret1 = @b.sort`、v1 は `list("@_ret1").replace(list("@b").sort)`）。文字として読む所は `@_ret1.join(" ")`、「リスト [a] を戻り値にする」は `@a = @_ret1.reverse.reverse`（`@a = @_ret1` は文字の変数への代入になるため。2 回逆にすると同じ配列に戻る）。
+    - 「戻り値が真?」は `@_ret1 != ""`、`empty?` の値なら `@_ret1 == true`。
+    - 「変わりうる」と数えるもの（迷うものは控える側にする）:
+
+      | 呼び出しが読むもの | 控えるとき |
+      |---|---|
+      | 変数・リスト | あいだに、それを変えるブロックがある（代入・`+=`・リストを変えるブロック・`reverse!` など・「リスト [a] を戻り値にする」・拡張機能の、名前で結果を入れるブロック）。C 型のブロックの中と、呼び出す自分で作ったメソッドの中（その先の呼び出しも）も見る |
+      | 変数・リスト（ほかのスクリプトが変えるもの） | あいだに、ほかのスクリプトが動けるもの（「待つ」「質問する」・くり返し・拡張機能のブロックなど）があり、それを変えるスクリプトが作品にある。同じスクリプトは、メソッドの中か、クローンがあって全部のスプライト用の変数のときだけ数える |
+      | 座標・大きさ・音量など | あいだに、同じ分類のブロックか、ほかのスクリプトが動けるものがある |
+      | 「答え」 | あいだに「質問する」か、ほかのスクリプトが動けるものがある |
+      | 乱数・タイマー・マウス・拡張機能の値・自分で作ったメソッドの値 | 次の行で 1 回だけ読むとき以外、いつも（同じ行で 2 回読むときも。2 回呼ぶと、別の値になるため） |
+
+    - 戻り値を読むブロックがくり返しの中にあり、メソッドブロックが外にあるときは、くり返しの中のブロックを全部「あいだ」に数える（1 つ前の回に動くため）。「～まで繰り返す」の条件で読むときも同じ。
+    - 1 行の Ruby になるブロックの列（`@b = [@b.first, 3]`・`@h[:a] = ...`）の中は「あいだ」に数えない。Ruby タブで書いたコードは、書いたとおりに戻る。
+    - `case` の式のメソッドと、くり返しの条件のためにもう一度呼ぶ形（`until @x.reverse == "ab"`）のメソッドは、控えない。くり返しの前で控えると、条件の値が変わらなくなり、くり返しが終わらない。これらの値を**くり返しや `case` のあとで**「戻り値」で読む所は、メソッドの呼び出しをもう一度書く。そこまでに変数が変わっていると、VM の値と違う。
+    - 控えても VM の値と違うことがある形: `split` の値の控えに配列の `[]` を使うと、空白のある項目が分かれる。`lines` の控えを文字として読むと末尾の改行 1 つが、数の文字（`"03"`）を並べた `sort` の控えを文字として読むと頭の 0 が違う。
+    - どれも当てはまらなければ、これまでどおり呼び出しをもう一度書く。
   - メソッドブロックが前に無い: 値はまだ無いので、VM が返す値を書く。戻り値は `""`（数と音符の欄では `0`、色の欄では `"#000000"`。`move("")` はエラーになる）、「戻り値が真?」は `false`、「リスト [a] を戻り値にする」は空の配列（`@a = []`、v1 は `list("@a").clear`）。「リスト [ ] を戻り値にする」のリストが空白のときと、「戻り値」「戻り値が真?」だけを単独で置いたとき（何の欄にも入れていないとき）は、何もしないので何も書かない（`false` の行を書くと、変換し直したときに「0 < 0」のブロックになる）。
   - 「前」は、同じ列の上のブロックと、それを囲む C 型のブロックの上のブロックだけを見る。前の C 型のブロックの中・くり返しの 1 つ前の回・ほかの定義の中で動いたメソッドの値は見ない。
 - **`!` の付くメソッド（`reverse!`・`delete!`・`gsub!`・`sort!`）の受け手**は、変える変数・リストの**名前**。変換器が作るブロックは名前をフィールド `RECEIVER` に持つが、**パレットから置いてメニューで `reverse!` を選んだブロックは、`RECEIVER` が文字の欄（入力）のまま**。VM はどちらの形も、名前で変数（`String`）・リスト（`Array`）を探す（スプライトのものが先、次にステージ）。生成器（`changedReceiverOf`）も同じ探し方で書く。
@@ -285,7 +311,7 @@ say(@_ret1.length + @_ret2.length)
 
 **できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）。
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）。
 
 ### P4. 配列とリスト
 

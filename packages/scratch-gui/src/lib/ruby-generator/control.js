@@ -167,7 +167,10 @@ export default function (Generator) {
         const taken = new Set(
             targets.filter(Boolean).flatMap((t) => Object.values(t.variables || {}).map((v) => v.name)),
         );
-        const given = new Set([...Generator.savedCaseCalls_.values()].flatMap((names) => [...names.values()]));
+        const given = new Set([
+            ...[...Generator.savedCaseCalls_.values()].flatMap((names) => [...names.values()]),
+            ...Generator.keptReturnNames_.values(),
+        ]);
         for (let n = 1; ; n++) {
             const name = Generator.makeVariableName(target.isStage, `_ret${n}`);
             if (!taken.has(`_ret${n}`) && !given.has(name)) return name;

@@ -37,6 +37,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 - `packages/scratch-gui/src/lib/libraries/extensions/smalruby-ruby/` — 拡張機能登録（アイコン）
 - `packages/scratch-gui/src/lib/ruby-generator/block-params.js` — ブロック内の引数の名前を決める
+- `packages/scratch-gui/src/lib/ruby-generator/kept-return-values.js` — 離れた所で読むまでに変わりうる戻り値を、変数 `@_ret1` に控えると決める
 - `packages/scratch-gui/src/lib/ruby-generator/` — 各メソッドカテゴリの Ruby 生成（要追加調査）
 
 ### scratch-vm

@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
 import { METHODS_RETURNING_ARRAY } from '../ruby-to-blocks-converter/smalruby-ruby-definitions';
-import { caseSubjectCallCode, statementsBefore } from './scrub.js';
+import { changedNameOf as changedNameOfBlock, methodBlockBefore as findMethodBlock } from './kept-return-values.js';
+import { caseSubjectCallCode } from './scrub.js';
 
 // The end of the numbered names `_rv_<number>_` / `_rv_truthy_<number>_`: a character of the private use area,
 // so that a text of the program (`say("_rv_1_")`) is not taken for one. It never comes out in the Ruby.
@@ -30,20 +31,7 @@ export default function (Generator) {
         return Generator.hashVariableOfListBlock(receiverBlock);
     };
 
-    const METHOD_OPCODES = ['smalrubyRuby_stringMethod', 'smalrubyRuby_arrayMethod', 'smalrubyRuby_hashMethod'];
-
-    /**
-     * The method block whose value a block reads: the nearest one of the statements that run before it. A
-     * method block in a C block before it, or after it in a loop, is not looked at.
-     * @param {object} block - A block that reads the return value.
-     * @returns {?object} The method block, or null when there is none: there is no value yet.
-     */
-    const methodBlockBefore = function (block) {
-        for (const statement of statementsBefore(Generator, block)) {
-            if (METHOD_OPCODES.includes(statement.opcode)) return statement;
-        }
-        return null;
-    };
+    const methodBlockBefore = (block) => findMethodBlock(Generator, block);
 
     /**
      * The block in the receiver of a method block.
@@ -62,22 +50,7 @@ export default function (Generator) {
      */
     const isBangMethod = (methodBlock) => (Generator.getFieldValue(methodBlock, 'METHOD') || '').endsWith('!');
 
-    /**
-     * The name of the variable or the list that `reverse!` and others change. The converter puts it in a field.
-     * A block put from the palette has it in a text, as it had the receiver of `reverse` (issue #5343).
-     * @param {object} methodBlock - The method block.
-     * @returns {?string} The name, or null when a block is in the receiver: the VM takes its value as the name.
-     */
-    const changedNameOf = function (methodBlock) {
-        if (!methodBlock.inputs || !methodBlock.inputs.RECEIVER) {
-            return Generator.getFieldValue(methodBlock, 'RECEIVER') || '';
-        }
-        const receiver = receiverBlockOf(methodBlock);
-        if (!receiver) return '';
-        if (!receiver.shadow && receiver.opcode !== 'text') return null;
-        const [field] = Object.values(receiver.fields || {});
-        return field ? String(field.value) : '';
-    };
+    const changedNameOf = (methodBlock) => changedNameOfBlock((id) => Generator.getBlock(id), methodBlock);
 
     /**
      * What `reverse!` and others change, as the VM looks for it: a variable for a String, a list for an Array.
@@ -135,7 +108,34 @@ export default function (Generator) {
         if (!receiver) return false;
         if (receiver.opcode === 'data_listcontents') return true;
         const source = receiver.opcode === 'smalrubyRuby_returnValue' ? methodBlockBefore(receiver) : null;
-        return Boolean(source) && returnsArray(source);
+        // The value kept in a variable is read as a text here
+        return Boolean(source) && !Generator.keptReturnNameOf(source) && returnsArray(source);
+    };
+
+    const listCode = (name) => (String(Generator.version) === '1' ? `list(${Generator.quote_(name)})` : name);
+
+    /**
+     * The list that keeps the value of a method block that returns an array (kept-return-values.js). An item can
+     * have a space in it, so it is not kept as a text.
+     * @param {?object} methodBlock - The method block.
+     * @returns {?string} The code of the list, or null when it is not kept or not an array.
+     */
+    const keptListOf = function (methodBlock) {
+        const name = methodBlock && Generator.keptReturnNameOf(methodBlock);
+        return name && !isBangMethod(methodBlock) && returnsArray(methodBlock) ? listCode(name) : null;
+    };
+
+    /**
+     * The value of a method block that is kept in a variable.
+     * @param {object} methodBlock - The method block.
+     * @returns {?Array} The code and its order, or null when it is not kept.
+     */
+    const keptValueOf = function (methodBlock) {
+        const list = keptListOf(methodBlock);
+        // The VM returns the items of an array joined with a space
+        if (list) return [`${list}.join(" ")`, Generator.ORDER_FUNCTION_CALL];
+        const name = Generator.keptReturnNameOf(methodBlock);
+        return name && [name, Generator.ORDER_ATOMIC];
     };
 
     /**
@@ -151,26 +151,11 @@ export default function (Generator) {
             if (block.fields && block.fields.LIST && block.fields.LIST.value === listName) return true;
             if (block.opcode === 'smalrubyRuby_returnValue') {
                 const source = methodBlockBefore(block);
-                return Boolean(source) && isMadeFromList(source, listName);
+                return Boolean(source) && !Generator.keptReturnNameOf(source) && isMadeFromList(source, listName);
             }
             return Object.values(block.inputs || {}).some((input) => reads(Generator.getBlock(input.block)));
         };
         return Object.values(methodBlock.inputs || {}).some((input) => reads(Generator.getBlock(input.block)));
-    };
-
-    /**
-     * A name `@_ret<number>` that no variable has, as the converter makes for a value to keep.
-     * @returns {string} The name in Ruby.
-     */
-    const unusedValueName = function () {
-        const target = Generator.currentTarget;
-        const stage = target && target.runtime && target.runtime.getTargetForStage();
-        const names = new Set(
-            [target, stage].filter(Boolean).flatMap((one) => Object.values(one.variables).map((v) => v.name)),
-        );
-        let number = 1;
-        while (names.has(`_ret${number}`)) number++;
-        return `@_ret${number}`;
     };
 
     /**
@@ -239,6 +224,7 @@ export default function (Generator) {
         const source =
             receiver && receiver.opcode === 'smalrubyRuby_returnValue' ? methodBlockBefore(receiver) : null;
         if (!source || !returnsArray(source)) return '.split(" ")';
+        if (keptListOf(source)) return method === 'reverse' ? '' : '.split(" ")';
         if (method === 'reverse' || Generator.getFieldValue(source, 'METHOD') === 'split') return '';
         return '.join(" ").split(" ")';
     };
@@ -298,6 +284,12 @@ export default function (Generator) {
         const expr = buildMethodCallExpr(block);
         // `reverse!` of a name that is not there does nothing
         if (expr === null) return '';
+        const kept = Generator.keptReturnNameOf(block);
+        if (kept && isBangMethod(block)) return `${expr}\n${kept} = ${changedValueOf(block)[0]}\n`;
+        if (kept) {
+            const isListOfVersion1 = keptListOf(block) && String(Generator.version) === '1';
+            return isListOfVersion1 ? `${listCode(kept)}.replace(${expr})\n` : `${kept} = ${expr}\n`;
+        }
         returnSourceOf(block).code = expr;
         return `${expr}\n`;
     };
@@ -363,6 +355,17 @@ export default function (Generator) {
             if (!block.parent) return ['', Generator.ORDER_ATOMIC];
             return [noValueCode(block), Generator.ORDER_ATOMIC];
         }
+        const kept = keptValueOf(methodBlock);
+        if (kept) {
+            const reader = Generator.getBlock(block.parent);
+            const isReceiverOfArray =
+                reader &&
+                reader.opcode === 'smalrubyRuby_arrayMethod' &&
+                Generator.getFieldValue(reader, 'METHOD') !== '[]' &&
+                receiverBlockOf(reader) === block;
+            const list = isReceiverOfArray ? keptListOf(methodBlock) : null;
+            return list ? [list, Generator.ORDER_ATOMIC] : kept;
+        }
         if (isBangMethod(methodBlock)) {
             return changedValueOf(methodBlock) || [noValueCode(block), Generator.ORDER_ATOMIC];
         }
@@ -377,8 +380,12 @@ export default function (Generator) {
             // when it is converted back (issue #5337)
             return [block.parent ? 'false' : '', Generator.ORDER_ATOMIC];
         }
-        if (isBangMethod(methodBlock)) {
-            const changed = changedValueOf(methodBlock);
+        const kept = keptValueOf(methodBlock);
+        if (kept && Generator.getFieldValue(methodBlock, 'METHOD') === 'empty?') {
+            return [`${kept[0]} == true`, Generator.ORDER_EQUALS];
+        }
+        if (kept || isBangMethod(methodBlock)) {
+            const changed = kept || changedValueOf(methodBlock);
             // Not `if @x`: an empty text is false for this block, but true in the blocks of `if @x`
             return changed
                 ? [`${changed[0]} != ${Generator.quote_('')}`, Generator.ORDER_EQUALS]
@@ -397,13 +404,20 @@ export default function (Generator) {
         const name = lvar ? lvar[1] : Generator.listNameByName(Generator.getFieldValue(block, 'LIST_NAME'));
         const methodBlock = methodBlockBefore(block);
         const isBang = Boolean(methodBlock) && isBangMethod(methodBlock);
-        const value = methodBlock && !isBang ? returnNameOf('_rv_', methodBlock) : null;
+        const kept = methodBlock && keptValueOf(methodBlock);
+        const value = methodBlock && !isBang && !kept ? returnNameOf('_rv_', methodBlock) : null;
         // The list is not chosen yet, or it is not there: the block does nothing, so only the method is left.
         if (!name) return value && methodBlock.next === block.id ? `${value}\n` : '';
         const isVersion1 = String(Generator.version) === '1';
         const list = `list(${Generator.quote_(name)})`;
         if (!methodBlock) return isVersion1 ? `${list}.clear\n` : `${name} = []\n`;
-        if (returnsArray(methodBlock)) {
+        const keptList = keptListOf(methodBlock);
+        if (keptList) {
+            // `@a = @_ret1` would put a text in a variable. A method that returns the same array makes it a list.
+            const items = `${keptList}.reverse.reverse`;
+            return isVersion1 ? `${list}.replace(${items})\n` : `${name} = ${items}\n`;
+        }
+        if (!kept && returnsArray(methodBlock)) {
             return isVersion1 ? `${list}.replace(${value})\n` : `${name} = ${value}\n`;
         }
         // The value of `reverse!` of a name that is not there is an empty text, one item too
@@ -411,13 +425,14 @@ export default function (Generator) {
         const [item] = isBang ? changedValueOf(methodBlock) || [Generator.quote_('')] : [value];
         const setOneItem = (code) =>
             isVersion1 ? `${list}.clear${LINE_BREAK_AFTER_INLINE}${list}.push(${code})\n` : `${name} = [${code}]\n`;
+        if (kept) return setOneItem(kept[0]);
         // The list is emptied before the item is put in it, so a value made from the same list is kept in a
         // variable first. In version 2 a method block runs before that, but `empty?` and `[]` become other
         // blocks, in the input of the item.
         const isReadAfterClear = isVersion1 || ['empty?', '[]'].includes(method);
         if (isReadAfterClear && isMadeFromList(methodBlock, Generator.getFieldValue(block, 'LIST_NAME'))) {
-            const kept = unusedValueName();
-            return `${kept} = ${item}\n${setOneItem(kept)}`;
+            const itemName = Generator.unusedReturnName();
+            return `${itemName} = ${item}\n${setOneItem(itemName)}`;
         }
         return setOneItem(item);
     };
