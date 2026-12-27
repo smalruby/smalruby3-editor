@@ -194,7 +194,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
 | `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned` |
 | `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
-| `class-assignments-notice` / `class-assignments-kick-pending` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・依頼が受理されなかった）・依頼中・エラー |
+| `class-assignments-notice` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・先生が席を用意しなかった）・エラー |
+| `class-assignments-kick-pending` | div | 移る先の席を待っている 1 行の案内。1 分たつと「手をあげて、先生を呼んでください。…」に変わる |
+| `class-assignments-kick-stop` | button | 「待つのをやめる」（依頼を取り消し、いまの課題に残る） |
 | `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
 | `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」 |

@@ -24,6 +24,7 @@ smalruby3-editor/
 │   │   │   │   ├── teacher-projection-view.jsx ← ［⛶ 映す］画面（参加コード・座席・数。プロジェクター用）
 │   │   │   │   ├── google-course-list.jsx ← GC コースタイルグリッド
 │   │   │   │   ├── student-seat-waiting.jsx ← 席を待つ画面（1 分で「先生を呼んでください」に変わる）
+│   │   │   │   ├── use-call-teacher.js ← 席を待って 1 分たったかを数える hook（番号選びと課題の一覧で共通）
 │   │   │   │   ├── student-seat-selector.jsx ← 生徒の席選択（番号入力・案内・参加確認・依頼中表示）
 │   │   │   │   ├── student-step-band.jsx ← 生徒の画面の上の進む順の帯（① 参加〜⑤ 提出・済み/いま/まだ）
 │   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先の席を待つ 1 行）EPIC #2704

@@ -66,7 +66,7 @@ const calls = [];
 // 退室依頼は、パネルが座席を読み込んで右下に置かれたあとで届く（#1964 Q1: 伸びても画面の中に戻すか）
 let kicksArrived = false;
 
-const browser = await chromium.launch({ headless: HEADLESS });
+const browser = await chromium.launch({ headless: HEADLESS, channel: process.env.CHANNEL || undefined });
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[page:err]', e.message));

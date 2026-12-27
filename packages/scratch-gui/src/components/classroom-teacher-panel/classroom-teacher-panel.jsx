@@ -530,13 +530,6 @@ const ClassroomTeacherPanel = ({
                                             className={styles.kickList}
                                             data-testid="classroom-teacher-panel-kick-list"
                                         >
-                                            <div className={styles.kickNote}>
-                                                <FormattedMessage
-                                                    defaultMessage="Check with the students in person before approving."
-                                                    description="Teacher kick-request toast: confirm in the classroom before approving (#1200)"
-                                                    id="gui.classroomTeacherKick.confirmNote"
-                                                />
-                                            </div>
                                             {kickRequests.map((request) => (
                                                 <PanelKickRequest
                                                     busy={busyIds.includes(request.requestId)}
