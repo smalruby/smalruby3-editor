@@ -180,19 +180,36 @@ const withoutParentheses = (node) => {
 };
 
 /**
+ * The variable that a value reads: `@a`, or `a` / `self.a` of `attr_reader :a` / `attr_accessor :a`, which the
+ * conversion makes the variable `@a` (issue #5380). A parameter or a local named `a` is not a call in the tree,
+ * so it stays the local.
+ * @param {?object} valueNode - The prism node of the value.
+ * @param {Set<string>} attrReaders - The names of the attributes that can be read.
+ * @returns {?object} The node of the variable, `{name}` for an attribute, or null when it reads no variable.
+ */
+const variableReadOf = (valueNode, attrReaders) => {
+    const node = withoutParentheses(valueNode);
+    const type = nodeTypeName(node);
+    if (VARIABLE_READ_NODE_TYPES.has(type)) return node;
+    if (type !== 'CallNode' || node.arguments_ || node.block || !attrReaders.has(String(node.name))) return null;
+    return !node.receiver || nodeTypeName(node.receiver) === 'SelfNode' ? { name: `@${node.name}` } : null;
+};
+
+/**
  * Whether a prism node is a value that is always a String: a string literal, `gets`, `answer`,
  * `console.gets` (`【外部からの入力】` of the Japanese mode), `x + "literal"` (so `a = a + "x"` keeps
  * `a` a String, issue #1659), or the value of a method that returns a String (`x.to_s`, `x.upcase`,
  * `"ab".reverse`, `"ab" * 3`, `"1:2".split(":")[0]`, issue #5134).
  * A value that depends on the variables in it (`@a.reverse`) is not one: see `stringKindOf`.
  * @param {?object} valueNode - The prism node of the value.
+ * @param {Set<string>} attrReaders - The names of the attributes that can be read.
  * @returns {boolean} true if the value is a String.
  */
-const isStringValueNode = (valueNode) => {
+const isStringValueNode = (valueNode, attrReaders) => {
     const node = withoutParentheses(valueNode);
     const type = nodeTypeName(node);
     if (STRING_VALUE_NODE_TYPES.has(type)) return true;
-    if (type !== 'CallNode' || node.block) return false;
+    if (type !== 'CallNode' || node.block || variableReadOf(node, attrReaders)) return false;
     const name = String(node.name);
     const args = node.arguments_ ? node.arguments_.arguments_ : [];
     if (!node.receiver) return args.length === 0 && STRING_CALLS_WITHOUT_RECEIVER.has(name);
@@ -200,16 +217,16 @@ const isStringValueNode = (valueNode) => {
         return STRING_RESULT_METHODS[name].includes(args.length);
     }
     if (name === 'gets') return args.length === 0 && isConsoleReceiver(node.receiver);
-    if (name === 'reverse') return args.length === 0 && isStringValueNode(node.receiver);
+    if (name === 'reverse') return args.length === 0 && isStringValueNode(node.receiver, attrReaders);
     if (args.length !== 1) return false;
     if (name === '+') return STRING_VALUE_NODE_TYPES.has(nodeTypeName(args[0]));
     // Only a variable holds an array or a hash that has `delete`
-    if (name === 'delete') return !VARIABLE_READ_NODE_TYPES.has(nodeTypeName(withoutParentheses(node.receiver)));
-    if (name === '*') return isStringValueNode(node.receiver);
+    if (name === 'delete') return !variableReadOf(node.receiver, attrReaders);
+    if (name === '*') return isStringValueNode(node.receiver, attrReaders);
     if (name !== '[]') return false;
     const receiver = withoutParentheses(node.receiver);
     return (
-        isStringValueNode(receiver) ||
+        isStringValueNode(receiver, attrReaders) ||
         (nodeTypeName(receiver) === 'CallNode' &&
             Boolean(receiver.receiver) &&
             STRING_ARRAY_METHODS.has(String(receiver.name)))
@@ -220,19 +237,19 @@ const isStringValueNode = (valueNode) => {
  * The variable that decides whether a value is a String (issue #5134): `@a` of `@a.reverse`,
  * `@a.delete("x")` and `@a.delete("x").reverse`.
  * @param {?object} valueNode - The prism node of the value.
- * @returns {?object} `{receiver, method}`, the node of the variable and the method called on it, or null
+ * @param {Set<string>} attrReaders - The names of the attributes that can be read.
+ * @returns {?object} `{receiver, method}`, the variable (`variableReadOf`) and the method called on it, or null
  *   when the value is not such a call.
  */
-const receiverVariableOf = (valueNode) => {
+const receiverVariableOf = (valueNode, attrReaders) => {
     const node = withoutParentheses(valueNode);
     if (nodeTypeName(node) !== 'CallNode' || !node.receiver || node.block) return null;
     const method = String(node.name);
     const count = node.arguments_ ? node.arguments_.arguments_.length : 0;
     if (!Object.prototype.hasOwnProperty.call(STRING_OR_ARRAY_METHODS, method)) return null;
     if (STRING_OR_ARRAY_METHODS[method] !== count) return null;
-    const receiver = withoutParentheses(node.receiver);
-    if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(receiver))) return { receiver, method };
-    return receiverVariableOf(receiver);
+    const receiver = variableReadOf(node.receiver, attrReaders);
+    return receiver ? { receiver, method } : receiverVariableOf(node.receiver, attrReaders);
 };
 
 /**
@@ -250,15 +267,16 @@ const sidesOfPlus = (node) => {
  * Whether a value is the value of a method of the program (`foo("q")`, `self.foo("q")`, `super("q")`), which
  * nothing tells about (issue #5357).
  * @param {?object} valueNode - The prism node of the value.
- * @param {Set<string>} methodNames - The names of the methods made with `def`.
+ * @param {object} facts - See `stringKindOf`.
  * @returns {boolean} true if it is.
  */
-const isProgramMethodValue = (valueNode, methodNames) => {
+const isProgramMethodValue = (valueNode, facts) => {
     const node = withoutParentheses(valueNode);
+    if (variableReadOf(node, facts.attrReaders)) return false;
     const type = nodeTypeName(node);
     if (type === 'SuperNode' || type === 'ForwardingSuperNode') return true;
     if (type !== 'CallNode' || (node.receiver && nodeTypeName(node.receiver) !== 'SelfNode')) return false;
-    return methodNames.has(String(node.name));
+    return facts.methodNames.has(String(node.name));
 };
 const isStringLiteral = (node) => STRING_VALUE_NODE_TYPES.has(nodeTypeName(withoutParentheses(node)));
 
@@ -266,22 +284,22 @@ const isStringLiteral = (node) => STRING_VALUE_NODE_TYPES.has(nodeTypeName(witho
  * Whether a value is made from what the user types (`gets`, `answer`, `console.gets`): `gets.split(" ")[0]`,
  * `@a.reverse` after `@a = gets`. Two such values are added as numbers (issue #5153).
  * @param {?object} valueNode - The prism node of the value.
- * @param {function(object): ?object} useOf - How the code uses the variable of a node that reads it.
+ * @param {object} facts - See `stringKindOf`.
  * @returns {boolean} true if it is.
  */
-const isMadeFromInput = (valueNode, useOf) => {
+const isMadeFromInput = (valueNode, facts) => {
     const node = withoutParentheses(valueNode);
-    const type = nodeTypeName(node);
-    if (VARIABLE_READ_NODE_TYPES.has(type)) {
-        const use = useOf(node);
+    const variable = variableReadOf(node, facts.attrReaders);
+    if (variable) {
+        const use = facts.useOf(variable);
         return Boolean(use) && use.input;
     }
-    if (type !== 'CallNode') return false;
+    if (nodeTypeName(node) !== 'CallNode') return false;
     if (!node.receiver) return !node.arguments_ && STRING_CALLS_WITHOUT_RECEIVER.has(String(node.name));
     if (String(node.name) === 'gets' && isConsoleReceiver(node.receiver)) return true;
     const sides = sidesOfPlus(node);
-    if (sides) return !sides.some(isStringLiteral) && sides.every((side) => isMadeFromInput(side, useOf));
-    return isMadeFromInput(node.receiver, useOf);
+    if (sides) return !sides.some(isStringLiteral) && sides.every((side) => isMadeFromInput(side, facts));
+    return isMadeFromInput(node.receiver, facts);
 };
 
 /**
@@ -310,19 +328,21 @@ const stringKindOfUse = (use) => {
  * What is known about a value as a String, from its code and how the code uses the variables in it (issue
  * #5153). The analysis (for a variable set to the value) and the conversion of `+` both use this.
  * @param {?object} valueNode - The prism node of the value.
- * @param {function(object): ?object} useOf - How the code uses the variable of a node that reads it
+ * @param {object} facts - What is known about the names of the program.
+ * @param {function(object): ?object} facts.useOf - How the code uses the variable of a node that reads it
  *   (`EMPTY_USE`), or null when the code does not set it.
- * @param {Set<string>} [methodNames] - The names of the methods made with `def`.
+ * @param {Set<string>} facts.methodNames - The names of the methods made with `def`.
+ * @param {Set<string>} facts.attrReaders - The names of the attributes that can be read.
  * @returns {?string} 'string', 'input' (a String made from what the user types), 'unknown' (a variable that
  *   nothing tells about), 'unknownSum' (a `+` with such a variable), or null when it is not known to be a String.
  */
-const stringKindOf = (valueNode, useOf, methodNames = new Set()) => {
+const stringKindOf = (valueNode, facts) => {
+    const { useOf, attrReaders } = facts;
     const node = withoutParentheses(valueNode);
-    const stringOrInput = () => (isMadeFromInput(node, useOf) ? 'input' : 'string');
-    if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(node))) {
-        return stringKindOfUse(useOf(node));
-    }
-    const receiverVariable = receiverVariableOf(node);
+    const stringOrInput = () => (isMadeFromInput(node, facts) ? 'input' : 'string');
+    const variable = variableReadOf(node, attrReaders);
+    if (variable) return stringKindOfUse(useOf(variable));
+    const receiverVariable = receiverVariableOf(node, attrReaders);
     if (receiverVariable) {
         // `delete` of a list or a hash gives the item. `reverse` of a variable set to anything but a String
         // may be of an array.
@@ -330,22 +350,21 @@ const stringKindOf = (valueNode, useOf, methodNames = new Set()) => {
         if (use && (use.list || use.hash || (use.notString && receiverVariable.method === 'reverse'))) return null;
         return stringOrInput();
     }
-    if (isStringValueNode(node)) return stringOrInput();
+    if (isStringValueNode(node, attrReaders)) return stringOrInput();
     const sides = sidesOfPlus(node);
     if (sides) {
         if (isStringLiteral(sides[0])) return 'string';
-        const kinds = sides.map((side) => stringKindOf(side, useOf, methodNames));
+        const kinds = sides.map((side) => stringKindOf(side, facts));
         if (kinds.includes(null)) return null;
         if (kinds.some((kind) => kind === 'unknown' || kind === 'unknownSum')) return 'unknownSum';
         return isJoinOfKinds(...kinds) ? 'string' : null;
     }
     // A letter of a string variable (`@a[0]`)
     if (nodeTypeName(node) === 'CallNode' && String(node.name) === '[]' && node.arguments_) {
-        const receiver = withoutParentheses(node.receiver);
         // A letter of the value of a method (`foo("qa")[0]`, issue #5367)
-        if (node.arguments_.arguments_.length === 1 && isProgramMethodValue(receiver, methodNames)) return 'string';
-        if (node.arguments_.arguments_.length === 1 && VARIABLE_READ_NODE_TYPES.has(nodeTypeName(receiver))) {
-            const kind = stringKindOf(receiver, useOf);
+        if (node.arguments_.arguments_.length === 1 && isProgramMethodValue(node.receiver, facts)) return 'string';
+        if (node.arguments_.arguments_.length === 1 && variableReadOf(node.receiver, attrReaders)) {
+            const kind = stringKindOf(node.receiver, facts);
             return kind === 'string' || kind === 'input' ? kind : null;
         }
     }
@@ -381,11 +400,12 @@ const multiWritePairs = (node) => {
 /**
  * What a prism node of a value says about an array that a method returns (issue #5039).
  * @param {?object} valueNode - The prism node of the value.
+ * @param {Set<string>} attrReaders - The names of the attributes that can be read.
  * @returns {?object} `{}` for a call that returns an array (`"1:2".split(":")`, `@a.sort`),
- *   `{reverseOf}` for `reverse` of the variable of the node `reverseOf`, which returns an array when the
+ *   `{reverseOf}` for `reverse` of the variable `reverseOf` (`variableReadOf`), which returns an array when the
  *   variable is a list, or null for any other value.
  */
-const arrayResultOf = (valueNode) => {
+const arrayResultOf = (valueNode, attrReaders) => {
     // `@a = ("1:2".split(":"))`
     const node = withoutParentheses(valueNode);
     if (nodeTypeName(node) !== 'CallNode' || !node.receiver || node.block) return null;
@@ -395,8 +415,8 @@ const arrayResultOf = (valueNode) => {
         return ARRAY_RESULT_METHODS[name] === count ? {} : null;
     }
     if (name !== 'reverse' || count > 0) return null;
-    if (VARIABLE_READ_NODE_TYPES.has(nodeTypeName(node.receiver))) return { reverseOf: node.receiver };
-    return arrayResultOf(node.receiver);
+    const reverseOf = variableReadOf(node.receiver, attrReaders);
+    return reverseOf ? { reverseOf } : arrayResultOf(node.receiver, attrReaders);
 };
 
 /**
@@ -456,18 +476,34 @@ const readOnlyMap = (map) =>
     });
 
 /**
- * The names of `attr_accessor` / `attr_writer` of the classes of a program. A module comes before the class that
- * includes it, so they are found before the walk.
- * @param {object} root - The root prism node.
- * @returns {object} The Sets `accessors` (`self.a += 1` changes `@a`) and `setters` (`self.a = 1` sets `@a`).
+ * The names of the attributes of a class (`attr_accessor` / `attr_reader` / `attr_writer`).
+ * @param {Array<Array<string>>} attrs - The name and the kind (`accessor`, `reader`, `writer`) of each.
+ * @returns {object} The Sets `accessors` (`self.a += 1` changes `@a`), `readers` (`a` reads `@a`) and `setters`
+ *   (`self.a = 1` sets `@a`).
  */
-const attrNamesOf = (root) => {
+const attrNamesOfKinds = (attrs) => {
+    const namesOf = (...kinds) => new Set(attrs.filter(([, kind]) => kinds.includes(kind)).map(([name]) => name));
+    return {
+        accessors: namesOf('accessor'),
+        readers: namesOf('accessor', 'reader'),
+        setters: namesOf('accessor', 'writer'),
+    };
+};
+
+/**
+ * The names of the attributes of the classes of a program. A module comes before the class that includes it, so
+ * they are found before the walk.
+ * @param {object} root - The root prism node.
+ * @param {?object} includerAttrs - The attributes (name -> kind) of the class that includes the module of the
+ *   program, when the module is read from another sprite.
+ * @returns {object} The names (`attrNamesOfKinds`).
+ */
+const attrNamesOf = (root, includerAttrs) => {
     const statements = (root && root.statements && root.statements.body) || [];
     const attrs = statements
         .filter((stmt) => nodeTypeName(stmt) === 'ClassNode')
         .flatMap((stmt) => Object.entries(classStructureOf(stmt).attrs));
-    const namesOf = (...kinds) => new Set(attrs.filter(([, kind]) => kinds.includes(kind)).map(([name]) => name));
-    return { accessors: namesOf('accessor'), setters: namesOf('accessor', 'writer') };
+    return attrNamesOfKinds([...attrs, ...Object.entries(includerAttrs || {})]);
 };
 
 /**
@@ -501,7 +537,7 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
     const valueWrites = [];
     // The names that are a variable for a command (`show_variable("@a")`) or a setter (`self.a = 1`)
     const variableNames = new Set();
-    // Those that a setter sets to something else than a number (`self.a = foo("q")`)
+    // Those that a setter that is not of an attribute sets to something else than a number
     const setterNames = new Set();
     // The names of the methods made with `def`
     const methodNames = new Set();
@@ -536,13 +572,14 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
      * @param {string} name - The Ruby name of the variable.
      * @param {boolean} isValueWrite - Whether it is `=` (not `+=`).
      * @param {number} unit - The unit of locals.
+     * @param {object} [value] - The prism node of the value.
      */
-    const enterWrite = (node, name, isValueWrite, unit) => {
-        const valueType = nodeTypeName(node.value);
-        const result = isProjectList && isValueWrite ? arrayResultOf(node.value) : null;
-        if (isValueWrite) valueWrites.push({ name, unit, value: node.value });
+    const enterWrite = (node, name, isValueWrite, unit, value = node.value) => {
+        const valueType = nodeTypeName(value);
+        const result = isProjectList && isValueWrite ? arrayResultOf(value, attrNames.readers) : null;
+        if (isValueWrite) valueWrites.push({ name, unit, value });
         if (result) {
-            arrayResults.push({ name, unit, node, reverseOf: result.reverseOf || null });
+            arrayResults.push({ name, unit, node, value, reverseOf: result.reverseOf || null });
         } else if (valueType === 'ArrayNode') {
             mark(name, 'list', unit, node);
         } else if (valueType === 'HashNode') {
@@ -551,10 +588,10 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
             mark(name, 'scalar', unit, node);
             if (isValueWrite && unitsOfInitialize.has(unit) && NUMBER_NODE_TYPES.has(valueType)) {
                 initialNumbers.add(name);
-            } else if (isStringValueNode(node.value)) {
+            } else if (isStringValueNode(value, attrNames.readers)) {
                 mark(name, 'string', unit);
-            } else if (isValueWrite || receiverVariableOf(node.value) || node.binaryOperator === '+') {
-                stringWrites.push({ name, unit, value: node.value, isValueWrite });
+            } else if (isValueWrite || receiverVariableOf(value, attrNames.readers) || node.binaryOperator === '+') {
+                stringWrites.push({ name, unit, value, isValueWrite });
             } else {
                 mark(name, 'notString', unit);
             }
@@ -596,7 +633,7 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
         } else if (type === 'MultiWriteNode') {
             (multiWritePairs(node) || []).forEach(({ target, value }) => {
                 mark(target.name, 'scalar', unit, target);
-                mark(target.name, isStringValueNode(value) ? 'string' : 'notString', unit);
+                mark(target.name, isStringValueNode(value, attrNames.readers) ? 'string' : 'notString', unit);
             });
         } else if (type === 'CallNode' && !node.receiver && VARIABLE_NAME_COMMANDS.has(String(node.name))) {
             const args = node.arguments_ ? node.arguments_.arguments_ : [];
@@ -608,14 +645,17 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
             nodeTypeName(node.receiver) === 'SelfNode' &&
             /^[A-Za-z_]\w*=$/.test(String(node.name))
         ) {
-            // `self.a = x` of `attr_accessor :a` sets the variable `@a`.
             const attrName = String(node.name).slice(0, -1);
             const setName = `@${attrName}`;
             const args = node.arguments_ ? node.arguments_.arguments_ : [];
             variableNames.add(setName);
-            // What the user types (`self.a = answer`) is added to another one, as with `@a = answer`
-            if (attrNames.setters.has(attrName)) valueWrites.push({ name: setName, unit, value: args[0] });
-            if (!NUMBER_NODE_TYPES.has(nodeTypeName(withoutParentheses(args[0])))) setterNames.add(setName);
+            if (attrNames.setters.has(attrName)) {
+                // `self.a = x` of `attr_accessor :a` is `@a = x`. Without it, `self.x = 10` is a command.
+                rubyNames.add(setName);
+                enterWrite(node, setName, true, unit, args[0]);
+            } else if (!NUMBER_NODE_TYPES.has(nodeTypeName(withoutParentheses(args[0])))) {
+                setterNames.add(setName);
+            }
         } else if (
             type === 'CallNode' &&
             LIST_ONLY_METHODS.has(String(node.name)) &&
@@ -655,6 +695,7 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
             if (use) return use;
             return isProjectList && /^[@$]/.test(name) && isProjectList(name) ? { ...EMPTY_USE, list: true } : null;
         };
+        const factsIn = (unit) => ({ useOf: useIn(unit), methodNames, attrReaders: attrNames.readers });
         /**
          * Mark the names set by some assignments until nothing changes.
          * @param {Array<object>} writes - The assignments.
@@ -675,13 +716,13 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
                 }
             }
         };
-        markUntilStable(valueWrites, ({ unit, value }) => (isMadeFromInput(value, useIn(unit)) ? 'input' : null));
+        markUntilStable(valueWrites, ({ unit, value }) => (isMadeFromInput(value, factsIn(unit)) ? 'input' : null));
 
         const markOfKind = ({ unit, value, isValueWrite }) => {
-            if (isValueWrite && isProgramMethodValue(value, methodNames)) return 'unknown';
-            const kind = stringKindOf(value, useIn(unit), methodNames);
+            if (isValueWrite && isProgramMethodValue(value, factsIn(unit))) return 'unknown';
+            const kind = stringKindOf(value, factsIn(unit));
             // `@a += @b` joins only a String that is not made from what the user types
-            if (kind === null || (kind === 'input' && !isValueWrite && !receiverVariableOf(value)))
+            if (kind === null || (kind === 'input' && !isValueWrite && !receiverVariableOf(value, attrNames.readers)))
                 return 'notString';
             return kind === 'string' || kind === 'input' ? 'string' : null;
         };
@@ -691,7 +732,7 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
         markUntilStable(stringWrites, (write) => {
             const use = markOfKind(write);
             if (use) return use;
-            return write.isValueWrite && stringKindOf(write.value, useIn(write.unit), methodNames) === 'unknown'
+            return write.isValueWrite && stringKindOf(write.value, factsIn(write.unit)) === 'unknown'
                 ? 'unknown'
                 : 'notString';
         });
@@ -760,16 +801,19 @@ const variableCollector = (lineOf, isProjectList, attrNames) => {
                 });
         }
         results.forEach((result) => {
-            const { name, unit, node, key, reverseOf } = result;
+            const { name, unit, node, value, key, reverseOf } = result;
             if (candidates.has(key)) {
                 mark(name, 'list', unit, node);
                 arrayWrites.set(node, true);
             } else {
-                mark(name, 'scalar', unit, node);
-                if (reverseOf && !givesArray(result)) {
-                    stringWrites.push({ name, unit, value: node.value, isValueWrite: true });
-                } else {
+                const isArray = !reverseOf || givesArray(result);
+                // The array of `self.a = "1:2".split(":")` is kept as a text. The name is not marked as a
+                // variable, so that `a[0]` after it is the error, not the first letter of the text.
+                if (!isArray || nodeTypeName(node) !== 'CallNode') mark(name, 'scalar', unit, node);
+                if (isArray) {
                     mark(name, 'notString', unit);
+                } else {
+                    stringWrites.push({ name, unit, value, isValueWrite: true });
                 }
             }
         });
@@ -1032,15 +1076,16 @@ const endsWithValue = (defNode) => {
  * @param {function(object): number} lineOf - The line of a node.
  * @param {function(object): number} unitOf - The unit of locals that a node is in.
  * @param {function(object): ?number} unitStartedBy - The unit of locals that a DefNode starts.
+ * @param {Set<string>} attrReaders - The names of the attributes that can be read.
  * @returns {object} `{enter, leave, finish}`. `finish` takes a function that tells whether a name in a unit
  *   of locals is a list.
  */
-const definitionCollector = (lineOf, unitOf, unitStartedBy) => {
+const definitionCollector = (lineOf, unitOf, unitStartedBy, attrReaders) => {
     const definitions = [];
     // The values that the methods return and that may be the array of a method (`returnsArray`)
     const returnedArrays = [];
     const collectReturnedArray = (definition, valueNode, unit) => {
-        const result = valueNode ? arrayResultOf(valueNode) : null;
+        const result = valueNode ? arrayResultOf(valueNode, attrReaders) : null;
         if (result) returnedArrays.push({ definition, reverseOf: result.reverseOf || null, unit });
     };
     const ofNode = new Map();
@@ -1229,17 +1274,19 @@ const classCollector = (lineOf) => {
  * @param {object} options - Options.
  * @param {string} options.source - The Ruby source of the tree (to find the lines).
  * @param {?function(string): boolean} options.isProjectList - See `variableCollector`.
+ * @param {?object} options.includerAttrs - See `attrNamesOf`.
  * @returns {object} The frozen `Analysis`.
  */
-const analyze = (root, { source, isProjectList = null }) => {
+const analyze = (root, { source, isProjectList = null, includerAttrs = null }) => {
     const findLine = lineFinderOf(source || '');
     const lineOf = (node) =>
         node && node.location && typeof node.location.startOffset === 'number'
             ? findLine(node.location.startOffset)
             : 1;
-    const variables = variableCollector(lineOf, isProjectList, attrNamesOf(root));
+    const attrNames = attrNamesOf(root, includerAttrs);
+    const variables = variableCollector(lineOf, isProjectList, attrNames);
     const calls = valueCallCounter();
-    const definitions = definitionCollector(lineOf, variables.unitOf, variables.unitStartedBy);
+    const definitions = definitionCollector(lineOf, variables.unitOf, variables.unitStartedBy, attrNames.readers);
     const classes = classCollector(lineOf);
     const scopeIndexes = scopeIndexCollector();
     const symbols = new Set();
@@ -1274,4 +1321,13 @@ const analyze = (root, { source, isProjectList = null }) => {
     });
 };
 
-export { analyze, EMPTY_USE, isJoinOfKinds, mergeUses, multiWritePairs, stringKindOf, stringKindOfUse };
+export {
+    analyze,
+    attrNamesOfKinds,
+    EMPTY_USE,
+    isJoinOfKinds,
+    mergeUses,
+    multiWritePairs,
+    stringKindOf,
+    stringKindOfUse,
+};
