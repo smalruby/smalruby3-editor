@@ -446,7 +446,11 @@ export default function (Generator) {
             isBeginLoopBody(rawCommentText(this, block)) &&
             isSkippedBeginLoopBody(this, block)
         ) {
-            return this.blockToCode(this.getBlock(block.next));
+            // A comment before `end while` is on the first block of the condition, which is among them (issue #5351)
+            const { before, inline } = userCommentParts(this.getCommentText(block));
+            const lines = [...before, inline].filter((line) => line.trim().length > 0);
+            const comment = lines.length > 0 ? `${this.prefixLines(lines.join('\n'), '# ')}\n` : '';
+            return comment + this.blockToCode(this.getBlock(block.next));
         }
 
         let commentCode = '';

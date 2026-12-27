@@ -375,7 +375,7 @@ const ControlFlowHandlers = {
         cond = split.value;
         preBlocks.push(...split.preBlocks);
 
-        const bodyCallState = this._methodCallState();
+        const bodyCallState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         const statement = this._processStatement(node.statements);
         const conditionCalls = this._conditionCallsAgain(node.predicate, split.preBlocks, callState);
 
@@ -495,7 +495,7 @@ const ControlFlowHandlers = {
             this._addBooleanInput(notBlock, 'OPERAND', cond);
         }
 
-        const bodyCallState = this._methodCallState();
+        const bodyCallState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         const statement = this._processStatement(node.statements);
         const conditionCalls = this._conditionCallsAgain(node.predicate, split.preBlocks, callState);
 
@@ -722,7 +722,8 @@ const ControlFlowHandlers = {
      * and each block of it is marked so that the generator writes `begin ... end while cond` back.
      * @param {object} node - The WhileNode / UntilNode.
      * @param {object} loop - The loop block made for the node.
-     * @param {object} callState - The state before the body was visited (see `_methodCallState`).
+     * @param {object} callState - The state before the body was visited (see `_methodCallState`), with
+     *     `returnValueTemps` (see `_copyOfReturnValueTemps`).
      * @returns {?object} The first block of the body before the loop, or null if it is not needed.
      */
     _beginLoopBodyCopy(node, loop, callState) {
@@ -741,7 +742,12 @@ const ControlFlowHandlers = {
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let head;
         try {
-            head = this._processStatement(node.statements);
+            // The values are saved in the same variables as in the loop, or the blocks after the body get other
+            // numbers than those in the loop (issue #5351).
+            head = this._withReturnValueTempsKept(
+                () => this._processStatement(node.statements),
+                callState.returnValueTemps,
+            );
         } finally {
             context.methodCallIndices = after.methodCallIndices;
             if (nodeToBlockMap) {
@@ -788,6 +794,8 @@ const ControlFlowHandlers = {
     _withBeginLoopBody(bodyCopy, preBlocks, loop, node) {
         // Saved here, not after the loop is returned, to know which blocks are written as lines
         const result = this._saveReturnValuesUsedTwice([bodyCopy, ...preBlocks, loop], node);
+        // The blocks made just now took the line of the loop, and its comments with it
+        if (this._context.nodeToBlockMap) this._context.nodeToBlockMap.set(node, loop.id);
         const conditionBlocks = result.slice(1, -1);
         const inCondition = this._blocksWrittenInCondition(conditionBlocks, loop);
         conditionBlocks

@@ -246,6 +246,74 @@ const CASES = [
         sameBlocks: false,
         values: { n: 3, done: '1' },
     })),
+    ...[
+        ['the condition', '@x.reverse.length + @x.upcase.length', '@_ret3.length + @_ret4.length'],
+        [
+            'the condition with a call',
+            '@x.reverse.length + foo(0) + @x.upcase.length',
+            '@_ret3.length + foo(0) + @_ret4.length',
+        ],
+    ].map(([name, condition, ruby]) => ({
+        // The body is converted twice, before the loop and in it: both save the values in the same variables
+        name: `begin ... end while with a call between two kept values in the body, and ${name}`,
+        code: `
+            @x = "a"
+            @n = 0
+            begin
+              @x = @x + "a"
+              @y = @x.reverse.length + foo(0) + @x.upcase.length
+              @n += 1
+            end while ${condition} < 8
+            @done = 1
+        `,
+        ruby: `
+            @x = "a"
+            @n = 0
+            begin
+              @x = @x + "a"
+              @_ret1 = @x.reverse
+              @_ret2 = @x.upcase
+              @y = @_ret1.length + foo(0) + @_ret2.length
+              @n += 1
+              @_ret3 = @x.reverse
+              @_ret4 = @x.upcase
+            end while ${ruby} < 8
+            @done = 1
+        `,
+        usesFoo: true,
+        sameBlocks: false,
+        values: { n: 3, done: '1' },
+    })),
+    {
+        name: 'the comments of begin ... end while are kept',
+        code: `
+            @x = "a"
+            # before
+            begin
+              # in the body
+              @x = @x + "a" # inline in the body
+              # last
+            end while @x.reverse.length + @x.upcase.length < 7 # inline
+            # after
+            @done = 1
+        `,
+        ruby: `
+            @x = "a"
+            # last
+            # before
+            begin
+              # in the body
+              @x = @x + "a" # inline in the body
+              @_ret1 = @x.reverse
+              @_ret2 = @x.upcase
+            end while @_ret1.length + @_ret2.length < 7 # inline
+            # after
+            @done = 1
+        `,
+        // The comment before `end` goes to the first block of the condition, then to the loop
+        sameBlocks: false,
+        values: { x: 'aaaa', done: '1' },
+    },
     {
         name: 'a method of the program in the argument of a kept value',
         code: `
