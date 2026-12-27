@@ -95,21 +95,28 @@ describe('RubyGenerator/SmalrubyRuby', () => {
         });
     });
 
-    describe('returnValue', () => {
-        test('should return _rv_ placeholder', () => {
-            const block = { opcode: 'smalrubyRuby_returnValue' };
-            const result = RubyGenerator.smalrubyRuby_returnValue(block);
-            expect(result[0]).toEqual('_rv_');
-        });
-    });
+    describe('return value after a method block', () => {
+        const method = {
+            id: 'method',
+            opcode: 'smalrubyRuby_stringMethod',
+            fields: { METHOD: { value: 'reverse' } },
+            next: 'reader',
+        };
+        const reader = { id: 'reader', opcode: 'looks_say', parent: 'method' };
 
-    describe('returnValueTruthy', () => {
-        test('should return _rv_truthy_ placeholder', () => {
-            const block = {
-                opcode: 'smalrubyRuby_returnValueTruthy',
-            };
-            const result = RubyGenerator.smalrubyRuby_returnValueTruthy(block);
-            expect(result[0]).toEqual('_rv_truthy_');
+        beforeEach(() => {
+            RubyGenerator.returnSources_ = new Map();
+            RubyGenerator.getBlock = (id) => ({ method, reader })[id] || null;
+        });
+
+        test('returnValue should return the _rv_ placeholder with the number of the method block', () => {
+            const block = { opcode: 'smalrubyRuby_returnValue', parent: 'reader' };
+            expect(RubyGenerator.smalrubyRuby_returnValue(block)[0]).toEqual('_rv_1_\uE000');
+        });
+
+        test('returnValueTruthy should return the _rv_truthy_ placeholder with the number of the method block', () => {
+            const block = { opcode: 'smalrubyRuby_returnValueTruthy', parent: 'reader' };
+            expect(RubyGenerator.smalrubyRuby_returnValueTruthy(block)[0]).toEqual('_rv_truthy_1_\uE000');
         });
     });
 
