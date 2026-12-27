@@ -115,6 +115,9 @@ describe('Block palette', () => {
             await findByXpath('//button[@title="ブロックパレットを隠す"]');
             expect(await count('palette-toggle-button')).toBe(1);
 
+            // The menu closes 100ms after an item is pressed (containers/menu.jsx). Pressing the
+            // settings button before that leaves the menu closed, so wait until it is gone.
+            await driver.wait(async () => (await count('settings-handy-features')) === 0, 5000);
             await clickXpath('//div[@data-testid="settings-menu"]');
             await clickXpath('//*[@data-testid="settings-handy-features"]');
             await driver.wait(async () => (await count('palette-toggle-button')) === 0, 5000);
