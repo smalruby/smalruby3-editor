@@ -124,7 +124,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 **主ボタン 1 つを横幅いっぱい**（`StudentMainButton`・地 `$color-action`・高さはふつうの主ボタンより大きい 1.05rem の太字）にし、
 ほかの操作は**主ボタンの下の 1 行の文字リンク**（`StudentTextLink`・`$color-action`・0.8rem・下線）にまとめる。
 置き場の決まり（縦の順・導線の行の並び・右上は × だけ・確認の 2 つの形）の正は
-[`../../classroom/ui-ux.md`](../../classroom/ui-ux.md) の「生徒の画面の決まり」の「4. 置き場をそろえる」。
+[生徒の画面の決まり](../../classroom/screens/common-student.md)の「4. 置き場をそろえる」。
 
 | 部品 | 値 | トークン |
 |---|---|---|

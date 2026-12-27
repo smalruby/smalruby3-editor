@@ -30,19 +30,11 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-phase-submit-confirm` | 生徒: 提出確認 |
 | `classroom-phase-submit-done` | 生徒: 提出できました |
 
-### 操作ボタン
+### クラス一覧の取り込みボタン
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `settings-menu` | div | 設定メニュー（⚙ アイコン） |
-| `settings-classroom-management` | MenuItem | 設定 → クラス管理 |
-| `classroom-menu-button` | div | メニューバーのクラスボタン（その端末がクラスを一度使ってから出る。はじめての端末での入り方は下の注） |
-| `settings-join-classroom` | MenuItem | 設定 → クラスに参加...（クラスを使ったことが無い端末だけ） |
-| `classroom-back` | button | 戻る |
-| `classroom-refresh` | button | 更新 (↻)。`aria-label` / `title` は「読み込み直す」 |
 | `classroom-google-import` | button | Google Classroom からインポート |
-| `classroom-avatar-button` | button | アカウントメニュー（ヘッダー右端・メール頭文字 + ▼） |
-| `classroom-teacher-logout` | button | ログアウト（アカウントメニュー内） |
 
 ### 課題詳細 (先生)
 
@@ -123,15 +115,11 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-projection-lesson-loading` | span | レッスンの進み具合を読み込み中の「読み込み中…」（凡例の横） |
 | `classroom-projection-lesson-error` | p | レッスンの進み具合を読み込めなかったときの短い表示（座席の代わり） |
 
-### 生徒: 共通の部品（進む順の帯・主ボタン・小さなリンク）
+### 生徒: 課題の一覧とストリーム
 
-[ui-ux.md の「生徒の画面の決まり」](ui-ux.md#生徒の画面の決まり参加から提出まで)の部品。帯は生徒の画面（`classroom-modal`）のいちばん上に出る。
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-step-band` | ol | 進む順の帯。`data-complete` = `true`（提出済み・返却済みなどで全部すんだ。⑤ に ✓）/ `false` |
-| `classroom-step-band-{step}` | span | 帯の札（`step` = `join` / `seat` / `start` / `make` / `submit`）。`data-state` = `done`（すんだ・薄い緑）/ `now`（いま・青・`aria-current="step"`）/ `todo`（まだ・灰色）。押せない |
-| `classroom-step-band-{step}-state` | span | 札の状態の文字（「（済み）」「（いま）」「（まだ）」）。画面には見えず、読み上げだけに出す |
 | `student-class-assignments` | div | 生徒の課題の一覧（EPIC #2704）。帯の ③ は「課題を選ぶ」 |
 | `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` | div / button / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」 |
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
@@ -156,8 +144,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」の 1 行・課題名・文字リンク「前回の作品を出す」（状態の札は `class-assignment-status`。その席で前回に取り組んだ記録が無ければ行ごと出ない） |
 | `classroom-stream-current` / `classroom-stream-current-name` / `classroom-stream-current-continue` / `classroom-stream-current-submit` | div / span / button / button | ストリーム（おかえりなさい・参加の完了・課題パネル）の「いまの課題」の 1 行（いま開いている課題が今日の課題でも前回でもないとき）・課題名・文字リンク「このまま つづける」か「レッスンを続ける」・「この作品を出す」（状態の札は `class-assignment-status`） |
 | `classroom-stream-wrong-seat` | button | おかえりなさいのストリームの「出席番号がちがう」 |
-
-主ボタン（`StudentMainButton`）と小さな文字のリンク（`StudentTextLink`）は、使う画面が `dataTestId` で data-testid を決める。主ボタンの説明の小さい字は `<主ボタンの data-testid>-note`。
 
 ### 生徒: 参加
 
@@ -200,7 +186,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-leave-dialog` | div (`role="alertdialog"`) | 確認「クラスから出ますか？ 出ても、提出した作品は残ります。」（主ボタンとリンクの代わりに出る。名前は質問の文（`aria-labelledby`）。開くとフォーカスは `classroom-leave-confirm`、Esc は確認だけを閉じる） |
 | `classroom-leave-confirm` | button | 確認の主ボタン「出る」（→ student-join） |
 | `classroom-leave-cancel` | button | 確認の小さなリンク「やめる」 |
-| `classroom-error-action` | button | セッション切れ時のアクションリンク |
 
 1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
 
@@ -240,8 +225,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-open-{groupId}` | button | クラスカード本体（クリックでクラスをひらく） |
 | `classroom-class-evaluate-{groupId}` | button | クラスカードの「採点」 |
 | `classroom-class-import-gc` | button | クラス一覧の「Google Classroom からインポート」（Google ログイン時のみ） |
-| `classroom-avatar-button` / `classroom-avatar-initials` / `classroom-avatar-email` | button/span | アカウントメニュー（右上・メール頭文字 + ▼。クリックでメール表示 + ログアウト） |
-| `classroom-teacher-logout` | button | ログアウト（アカウントメニュー内。#1111 レビューでタイトルバー常時表示から移動）。採点の画面の下書きがあれば採点の確認、メンバーのタブの返却していないコメントがあれば `classroom-teacher-logout-confirm-box` を先に出す |
 | `classroom-teacher-logout-confirm-box` / `classroom-teacher-logout-confirm-message` | div / p | ログアウトの前の確認「返却していないコメントは消えます。ログアウトしますか？」（ヘッダーの下・右に重ねて出す。メニューバーの「ログアウト」からでも出る） |
 | `classroom-teacher-logout-cancel` / `classroom-teacher-logout-confirm` | button | 確認の［とどまる］（コメントを残す）/［ログアウトする］ |
 | `classroom-teacher-open-work-confirm-box` / `classroom-teacher-open-work-confirm-message` | div / p | 生徒の作品を開く前の確認（#1983。ヘッダーの下・右に重ねて出す）。エディタに保存していない変更があるときだけ出る。message の `data-kind` が `own`（先生自身の作品「エディタにある先生の作品に、保存していない変更があります。…」）か `opened`（前に開いた生徒の作品を先生が変えた「…生徒の作品の上の変更で、どこにも保存されていません。…」） |
@@ -483,7 +466,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-menu-button` | div | クラスボタン（コンテナ） |
 | `classroom-menu-label` | span | メニューバーのクラス表示テキスト全体（参加中は「クラス:出席番号NN」、未参加時は「クラス」）|
 | `classroom-menu-seat-number` | span | 出席番号（0埋め2桁、参加中のみレンダリングされる） |
 | `classroom-menu-submission-status` | span | ラベルの横の印の入れ物（参加中のみ）。レッスンの課題では中に進み具合の印。ふつうの課題では空（提出の状態は `classroom-menu-submit` が表す） |
@@ -609,27 +591,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-notifications-back` | button | 左下の「戻る」（クラス一覧へ） |
 | `classroom-notification-page-item-{notificationId}` | button | 一覧ページ内のお知らせ 1 件 |
 | `classroom-notifications-pager` / `-prev` / `-next` | div / button | ページャ（10 件/ページ） |
-
-### 「✕ ＋ 見出し」の行（先生・1 つの物を編集する画面）
-
-課題詳細・課題を作成・課題を再利用・合言葉で取り込み・課題を共有・Google Classroom への共有・クラスの設定の本文の上に出る。1 画面に 1 つなので、どの画面も同じ testid。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-close-row` | div | 行（課題詳細では課題名の欄・参加コード・［課題を保存］も入る） |
-| `classroom-close-row-close` | button | ✕（`aria-label` は行き先: 「課題一覧に戻る」「クラスに戻る」「クラス一覧に戻る」「課題に戻る」） |
-| `classroom-close-row-title` | h2 | 見出し（課題詳細は見出しの代わりに課題名の欄 `classroom-detail-assignment-name`） |
-| `classroom-close-row-discard-message` | p | 保存していない変更があるときに ✕ を押すと出る「変更を破棄しますか？保存していない変更は消えます。」 |
-| `classroom-close-row-discard-cancel` | button | ［キャンセル］（とどまる） |
-| `classroom-close-row-discard` | button | ［破棄］（変更を捨てて戻る・赤） |
-
-### 汎用
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-loading` | div | ローディング表示 |
-| `classroom-error` | div | エラーメッセージ |
-| `classroom-error-action` | button | エラーアクションリンク |
 
 ---
 
