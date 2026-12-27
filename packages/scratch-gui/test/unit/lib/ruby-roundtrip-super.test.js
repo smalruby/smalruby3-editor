@@ -193,6 +193,35 @@ end
 `);
         });
 
+        test.each([
+            ['super(a)', '1'],
+            ['super', 'a + 1'],
+            ['super(a) # one', '1 # two'],
+        ])('%s before the value of the last line comes back as written (issue #5363)', async (call, value) => {
+            await expectRoundTrip(`${moduleReturningA}
+class Sprite1
+  include Mod
+
+  def func(a)
+    ${call}
+    ${value}
+  end
+end
+`);
+        });
+
+        test('super on the last line with a comment comes back as written (issue #5363)', async () => {
+            await expectRoundTrip(`${moduleReturningA}
+class Sprite1
+  include Mod
+
+  def func(a)
+    super(a) # memo
+  end
+end
+`);
+        });
+
         test('super + 1 on the last line comes back as written', async () => {
             await expectRoundTrip(`${moduleReturningA}
 class Sprite1

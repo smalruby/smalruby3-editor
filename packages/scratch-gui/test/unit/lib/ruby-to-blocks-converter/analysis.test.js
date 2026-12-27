@@ -109,6 +109,49 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(analysis.variables.firstUses['@a'].scalar.line).toBe(4);
         });
 
+        test('does not know the kind of the value of a method of the program (#5357)', () => {
+            const { uses } = analyzeRuby(dedent`
+                @a = foo(1)
+                @b = @a
+                @c = foo(1) + 1
+                @d = rand(5)
+                def foo(n)
+                  return n
+                end
+            `).variables;
+            expect(uses['@a']).toMatchObject({ unknown: true, notString: false });
+            expect(uses['@b']).toMatchObject({ unknown: true, notString: false });
+            expect(uses['@c']).toMatchObject({ unknown: false, notString: true });
+            expect(uses['@d']).toMatchObject({ unknown: false, notString: true });
+        });
+
+        test('counts a number of `initialize` only when nothing else sets the variable (#5357)', () => {
+            const { uses } = analyzeRuby(dedent`
+                class Sprite1
+                  def initialize
+                    @a = 0
+                    @b = 0
+                    @c = 0
+                    @d = 0
+                    @e = 0
+                  end
+
+                  when_flag_clicked do
+                    @a = "x"
+                    @b += 1
+                    self.d = "x"
+                    self.e = 5
+                    show_variable("@c")
+                  end
+                end
+            `).variables;
+            expect(uses['@a']).toMatchObject({ string: true, notString: false });
+            expect(uses['@b']).toMatchObject({ string: false, notString: true });
+            expect(uses['@c']).toMatchObject({ string: false, notString: true });
+            expect(uses['@d']).toMatchObject({ string: false, notString: false });
+            expect(uses['@e']).toMatchObject({ string: false, notString: true });
+        });
+
         test('reports one `@a` used as both a variable and a list', () => {
             const analysis = analyzeRuby('@a = []\n@a = 0\n@a.push(1)\n');
             expect(analysis.errors).toHaveLength(1);

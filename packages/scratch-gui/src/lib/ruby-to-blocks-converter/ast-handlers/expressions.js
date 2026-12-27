@@ -143,6 +143,7 @@ const ExpressionHandlers = {
                     const preBlks = s.preBlocks;
                     const block = this._callConvertersHandler('onVasgn', 'instance', variable, rh);
                     if (block) {
+                        variable.hasMethodValue = this._isMethodValue(rh);
                         if (preBlks.length > 0) {
                             return [...preBlks, ...(_.isArray(block) ? block : [block])];
                         }

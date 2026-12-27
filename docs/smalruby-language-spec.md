@@ -300,7 +300,7 @@ say("safe") unless touching?("_edge_")
 
 A condition can be a variable alone (`if @flag`, `while a < 3 && @x`, `until @done || a > 3`, `!@x` and so on). As in Ruby, the variable is false only when it is `false`; `0` and an empty string are true (but Scratch's `=` compares text ignoring case, so the text `"false"` / `"FALSE"` is false too). The blocks make "not ((variable) = (false))", and the "not" block has a comment marker (`@ruby:variable_condition`); blocks → Ruby gives back the variable alone, so it round-trips as written.
 
-The methods of the subject of `case` (`case "ab".reverse`, `case foo(1)`) are called once, as in Ruby, and come back as written (when a line for a value of a `when` would change the order of the calls, they come back as the line `@_ret1 = @x.reverse` and `case @_ret1`). Unlike Ruby, the methods in the values of all the `when`s are called before the `case`. `when "x".upcase` comes back as the line `@_ret1 = "x".upcase` and `when @_ret1` (`when foo("x".upcase)` becomes `when foo(@_ret1)`, and `when foo(1)` comes back as written). Joining a string, as in `when "x".upcase + "b"`, comes back as `when @_ret1 + "b"`.
+The methods of the subject of `case` (`case "ab".reverse`, `case foo(1)`) are called once, as in Ruby, and come back as written (when a line for a value of a `when` would change the order of the calls, or when the value can change before a "return value" block put after the `case` reads it, they come back as the line `@_ret1 = @x.reverse` and `case @_ret1`). Unlike Ruby, the methods in the values of all the `when`s are called before the `case`. `when "x".upcase` comes back as the line `@_ret1 = "x".upcase` and `when @_ret1` (`when foo("x".upcase)` becomes `when foo(@_ret1)`, and `when foo(1)` comes back as written). Joining a string, as in `when "x".upcase + "b"`, comes back as `when @_ret1 + "b"`.
 
 ### Loops
 
@@ -730,7 +730,7 @@ stage.variable("$var")
 | `string.length` | String length | `"hello".length` |
 | `string.include?(substring)` | String contains? | `"hello".include?("ell")` |
 | `string[index]` | Character at index (counted from 0; a variable or an expression also works. The block is "letter (index + 1) of") | `"hello"[0]`, `"hello"[i]` |
-| `string1 + string2` | String concatenation. `"ab".reverse + "cd".reverse`, a variable set only to strings and its copy (`@b = @a`) are joined too. Unlike Ruby, two values both made from `gets` or `answer` (`gets.split(" ")[0] + gets.split(" ")[1]`) are added as numbers | `"hello" + " world"` |
+| `string1 + string2` | String concatenation. `"ab".reverse + "cd".reverse`, a variable set only to strings and its copy (`@b = @a`) are joined too. The value of a method of the program (`foo("q") + "-"`) and a variable set to one (`@w + "-"`, `@w += "-"` after `@w = foo("q")`) are joined only when a string is written on the right; any other `+` with them adds numbers. Unlike Ruby, two values both made from `gets` or `answer` (`gets.split(" ")[0] + gets.split(" ")[1]`) are added as numbers | `"hello" + " world"` |
 | `string =~ /regexp/` | Regex match | `"hello" =~ /^he/` |
 | `/regexp/ =~ string` | Regex match (reversed) | `/^he/ =~ "hello"` |
 | `string !~ /regexp/` | Regex not match | `"hello" !~ /world/` |

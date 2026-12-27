@@ -324,7 +324,7 @@ say("セーフ") unless touching?("_edge_")
 
 `case` の式と `when` の値には、値を書きます（値を返すメソッドの呼び出し `when foo(1)` も書けます）。代入（`when (@a = "abc")`）や命令（`when move(1)`）は値ではないので、その行の「命令がまちがっています」のエラーになります。`when` に 2 つ以上の値を書く形（`when 1, 2`）も使えません。
 
-`case` の式のメソッド（`case "ab".reverse`・`case foo(1)`）は、Ruby と同じく 1 回だけ呼び、書いたとおりに戻ります（`when` の値を変数に入れる行などが前に書かれて、呼ぶ順番が変わるときは、`@_ret1 = @x.reverse` の行と `case @_ret1` になります）。`when` の値のメソッドは、Ruby と違って、どの `when` の分も `case` の前に全部呼びます。`when "x".upcase` は、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になります（`when foo("x".upcase)` は `when foo(@_ret1)` になり、`when foo(1)` は書いたとおりに戻ります）。`when "x".upcase + "b"` のように文字列をつなぐ形は、`when @_ret1 + "b"` になります。
+`case` の式のメソッド（`case "ab".reverse`・`case foo(1)`）は、Ruby と同じく 1 回だけ呼び、書いたとおりに戻ります（`when` の値を変数に入れる行などが前に書かれて、呼ぶ順番が変わるときと、`case` のあとに置いた「戻り値」のブロックで読むまでに値が変わりうるときは、`@_ret1 = @x.reverse` の行と `case @_ret1` になります）。`when` の値のメソッドは、Ruby と違って、どの `when` の分も `case` の前に全部呼びます。`when "x".upcase` は、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になります（`when foo("x".upcase)` は `when foo(@_ret1)` になり、`when foo(1)` は書いたとおりに戻ります）。`when "x".upcase + "b"` のように文字列をつなぐ形は、`when @_ret1 + "b"` になります。
 
 条件には変数だけを書くこともできます（`if @flag`・`while a < 3 && @x`・`until @done || a > 3`・`!@x` など）。Ruby と同じく、変数が `false` のときだけ偽で、`0` や空の文字列は真です（ただし Scratch の `=` は文字を大文字・小文字を区別せずに比べるので、文字の `"false"` / `"FALSE"` も偽になります）。ブロックでは「(変数) = (false)」ではない、になり、この「ではない」ブロックにはコメントの印（`@ruby:variable_condition`）が付きます。ブロック → Ruby では変数だけに戻すので、往復しても書いたとおりに戻ります。
 
@@ -777,7 +777,7 @@ stage.variable("$var")  # ステージの変数の値
 | `文字列.length` | 文字列の長さ | `"hello".length` |
 | `文字列.include?(部分文字列)` | 文字列を含むか | `"hello".include?("ell")` |
 | `文字列[位置]` | 文字列の文字を取得（位置は 0 から数える。変数や式も使える。ブロックでは「(位置 + 1) 番目の文字」） | `"hello"[0]`, `"hello"[i]` |
-| `文字列1 + 文字列2` | 文字列の結合。`"ab".reverse + "cd".reverse` や、文字列だけを入れた変数・その写し（`@b = @a`）も結合になる。両方とも `gets`・`answer` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`）は、Ruby と違って数の足し算になる | `"hello" + " world"` |
+| `文字列1 + 文字列2` | 文字列の結合。`"ab".reverse + "cd".reverse` や、文字列だけを入れた変数・その写し（`@b = @a`）も結合になる。自分で作ったメソッドの値（`foo("q") + "-"`）と、それを入れた変数（`@w = foo("q")` のあとの `@w + "-"`・`@w += "-"`）は、右に文字列を直接書いたときだけ結合になり、ほかは足し算になる。両方とも `gets`・`answer` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`）は、Ruby と違って数の足し算になる | `"hello" + " world"` |
 | `文字列 =~ /正規表現/` | 正規表現にマッチするか | `"hello" =~ /^he/` |
 | `/正規表現/ =~ 文字列` | 正規表現にマッチするか（逆順） | `/^he/ =~ "hello"` |
 | `文字列 !~ /正規表現/` | 正規表現にマッチしないか | `"hello" !~ /world/` |
