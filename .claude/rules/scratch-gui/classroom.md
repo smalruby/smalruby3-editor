@@ -13,6 +13,15 @@ paths:
 
 > **先生の画面を作る・直す・レビューするときは [`classroom-ui.md`](classroom-ui.md) の UI 規約（R1〜R6・お手本は Google Classroom）に従う。**
 
+## 変える前に、授業のストーリーを通す
+
+クラス機能の画面・振る舞いを変える前と、確かめるときに、`docs/classroom/stories/` の関係するストーリーを読み、番号の付いた行と
+受け入れ基準が、変えたあとも全部できるかを確かめる（人間・セッションの AI・autopilot の worker・レビューのどれも同じ）。
+
+- できなくなる行があれば、作らずに人間に相談する。レビューで見つけたら **[Must]**。
+- どのストーリーにも入らない新しい機能は、先に人間とストーリーを書く。
+- ストーリーは人間と合意した内容なので、実装に合わせて書きかえない。
+
 ## ドキュメント
 
 クラス機能の仕様は `docs/classroom/` 以下のドキュメントに詳しく記載されている:
@@ -21,6 +30,7 @@ paths:
 |-------------|-------------|
 | `docs/classroom/README.md` | 概要・クイックスタート |
 | `docs/classroom/architecture.md` | API ルート、データモデル、認証フローの確認 |
+| `docs/classroom/stories/` | **授業のストーリーと受け入れ基準**（変える前と確かめるとき） |
 | `docs/classroom/user-stories.md` | ユーザーフローの理解 |
 | `docs/classroom/ui-ux.md` | 各画面のスクリーンショット・UI パーツ・文言・操作 |
 | `docs/classroom/cost-estimate.md` | AWS/GCP 費用 |
