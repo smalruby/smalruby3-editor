@@ -535,6 +535,11 @@ describe('switchConfirmNeeded', () => {
         expect(switchConfirmNeeded({ projectChanged: true, submissionStatus: 'submitted' })).toBe(true);
         expect(switchConfirmNeeded({ projectChanged: false, submissionStatus: null })).toBe(false);
     });
+
+    test('does not ask when nothing changed since submitting (#5301)', () => {
+        expect(switchConfirmNeeded({ projectChanged: true, unchangedSinceSubmit: true })).toBe(false);
+        expect(switchConfirmNeeded({ projectChanged: true, unchangedSinceSubmit: false })).toBe(true);
+    });
 });
 
 describe('switchFromSubmitted', () => {

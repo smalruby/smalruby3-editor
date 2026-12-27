@@ -139,6 +139,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-evaluation/ ← sb3-analyzer（静的解析）+ evaluation-utils（総合評価/CSV）+ robot-humanize（ロボットのブロックを日本語に）+ starter-diff（スターターに足したスクリプト）+ grouping（まとまり分け・代表・少ないブロック）+ overall-grade（重み付きの総合評価）+ overall-view（総合評価の画面の表と書き出しの可否）+ grading-csv（採点の CSV の行）+ grading-ai（［基準］のタブの AI の依頼・送る観点・小手順の状態・保存する基準・同じまとまりの直しの計画・例の無い評価） + grade-distribution（課題ごとの評価の分布と目安 `GRADE_TARGETS`）+ overall-chart（総合評価のグラフの帯・点の位置・区切りの線の動かし方） + grade-consistency（全員の採点の形の署名・まとまりの間の例の引き継ぎ・同じ形で評価が違う作品の照合）+ shape-tags（作品の形の札・形ごとのまとめ）
 │   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)。課題を移るときの依頼は `joinCode` の代わりに `toClassroomId`
 │   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・今日 → 過ぎた課題の新しい順 → これからの課題の並び・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
+│   │   │   ├── classroom-unsent-changes.js ← まだ提出していない変更があるかの見分け（読み込んだだけの作品を「変更なし」に戻す・提出したときの印と、そのあと変えたか。変更の数は `save-target.js` が数えたものを使う）
 │   │   │   ├── classroom-today-assignment.js ← 先生の 📌（今日の課題）と［いまの様子］の判断（決めた課題が有効か・ストリームのカードの課題・「いま N 人」・座席の格子・凡例の色・［授業］で行を開かずに数を読む課題。純粋）EPIC #2704
 │   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704
 │   │   │   ├── classroom-teacher-storage-keys.js ← 先生の画面の localStorage のキー（パネルの位置・お知らせの控え・総合評価の設定）。hooks・パネルと reducers/textbook-layout.js が読む

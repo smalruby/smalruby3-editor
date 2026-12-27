@@ -44,7 +44,9 @@ import reducer, {
     openWelcomeBackAutomatically,
     settleWelcomeBack,
     clearWelcomeBackPrecheck,
+    setSubmittedWorkMark,
 } from '../../../src/reducers/classroom';
+import { setProjectChanged, setProjectUnchanged } from '../../../src/reducers/project-changed';
 
 const STORAGE_KEY = 'smalruby:classroom';
 
@@ -994,6 +996,52 @@ describe('classroom reducer', () => {
             const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
             expect(stored).not.toHaveProperty('welcomeBackPending');
             expect(stored).not.toHaveProperty('modalOpenedAutomatically');
+        });
+    });
+
+    // 「提出してから変えたか」は、提出し終えたときの作品の印で決める。
+    describe('the mark of the work submitted (#5301)', () => {
+        const mark = { generation: 1, changeCount: 2 };
+        const session = {
+            role: 'student',
+            classroomId: 'a1',
+            className: '6年1組',
+            groupId: 'g1',
+            assignmentName: 'はじめに',
+            joinCode: 'ABC123',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok1',
+        };
+        const joined = () => reducer(classroomInitialState, setClassroomSession(session));
+        const submitted = () => reducer(joined(), setSubmittedWorkMark(mark));
+
+        test('there is none at first (also after reading the page again)', () => {
+            expect(classroomInitialState.submittedWorkMark).toBeNull();
+        });
+
+        test('is kept when the student moves to another assignment (the open work is still the one submitted)', () => {
+            const moved = reducer(submitted(), setClassroomSession({ ...session, classroomId: 'a2' }));
+            expect(moved.submittedWorkMark).toEqual(mark);
+        });
+
+        test('is dropped when the student leaves the class', () => {
+            expect(reducer(submitted(), clearClassroomSession()).submittedWorkMark).toBeNull();
+        });
+
+        test('is dropped by a change told only to Redux (the blocks to show)', () => {
+            expect(reducer(submitted(), setProjectChanged()).submittedWorkMark).toBeNull();
+        });
+
+        test('is kept when the project is saved', () => {
+            expect(reducer(submitted(), setProjectUnchanged()).submittedWorkMark).toEqual(mark);
+        });
+
+        test('is never persisted', () => {
+            reducer(submitted(), setSubmissionStatus('submitted', '2026-12-27T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(stored.submissionStatus).toBe('submitted');
+            expect(stored).not.toHaveProperty('submittedWorkMark');
         });
     });
 });

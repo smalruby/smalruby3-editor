@@ -42,6 +42,7 @@ const REQUEST_STUDENT_SUBMIT = 'scratch-gui/classroom/REQUEST_STUDENT_SUBMIT';
 const CLEAR_STUDENT_SUBMIT_REQUEST = 'scratch-gui/classroom/CLEAR_STUDENT_SUBMIT_REQUEST';
 const SET_STUDENT_SUBMITTING = 'scratch-gui/classroom/SET_STUDENT_SUBMITTING';
 const MARK_STUDENT_PROJECT_LOADED = 'scratch-gui/classroom/MARK_STUDENT_PROJECT_LOADED';
+const SET_SUBMITTED_WORK_MARK = 'scratch-gui/classroom/SET_SUBMITTED_WORK_MARK';
 const SET_SUBMIT_REMINDER_VISIBLE = 'scratch-gui/classroom/SET_SUBMIT_REMINDER_VISIBLE';
 const DISMISS_SUBMIT_REMINDER = 'scratch-gui/classroom/DISMISS_SUBMIT_REMINDER';
 const SETTLE_WELCOME_BACK = 'scratch-gui/classroom/SETTLE_WELCOME_BACK';
@@ -61,6 +62,10 @@ const PROJECT_FROM_OUTSIDE_ACTIONS = [
     'scratch-gui/project-state/DONE_LOADING_URL_PROJECT',
     'googleDriveFile/SET_GOOGLE_DRIVE_FILE',
 ];
+
+// The project changed (reducers/project-changed.js). Some changes are told only by this action, not by
+// the VM (the blocks to show), so it also drops the mark of the submitted work (#5301).
+const SET_PROJECT_CHANGED_ACTION = 'scratch-gui/project-changed/SET_PROJECT_CHANGED';
 
 const STORAGE_KEY = 'smalruby:classroom';
 
@@ -135,6 +140,7 @@ const saveSession = (session) => {
         // Kept in this tab only (#1825): a reload must forget them.
         delete persistable.studentLoadedSubmission;
         delete persistable.projectFromOutside;
+        delete persistable.submittedWorkMark;
         // The answers of the checks (#4531) hold download URLs and the teacher's comment.
         delete persistable.welcomeBackPrecheck;
         // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
@@ -280,6 +286,11 @@ const initialState = {
     // The open project was opened from outside instead of being the new
     // default project (#1825). Memory only.
     projectFromOutside: false,
+    // The mark of the changes when the open project was last submitted (#5301,
+    // lib/classroom-unsent-changes.js): moving to another assignment does not ask while nothing changed
+    // since. Kept on a move (the open project is still the one submitted), dropped on leaving the class;
+    // a load of another project makes it stale. Memory only: a reload also drops the project.
+    submittedWorkMark: null,
     // The page opened with a held session, and whether to show the welcome back screen by itself is
     // not decided yet (#4531, ClassroomWelcomeBackAutoOpen). Once per page: decided, or the student
     // opened the classroom screen first, it never comes back until a reload. Memory only.
@@ -403,6 +414,7 @@ const reducer = (state, action) => {
                 studentSubmitFrom: null,
                 studentSubmitting: false,
                 studentLoadedSubmission: null,
+                submittedWorkMark: null,
                 welcomeBackPending: false,
                 welcomeBackPrecheck: null,
                 submitReminderVisible: false,
@@ -573,6 +585,10 @@ const reducer = (state, action) => {
                 projectFromOutside: true,
                 studentLoadedSubmission: action.submissionKey || state.studentLoadedSubmission,
             };
+        case SET_SUBMITTED_WORK_MARK:
+            return { ...state, submittedWorkMark: action.mark || null };
+        case SET_PROJECT_CHANGED_ACTION:
+            return action.changed && state.submittedWorkMark ? { ...state, submittedWorkMark: null } : state;
         default:
             if (PROJECT_FROM_DEFAULT_ACTIONS.includes(action.type)) {
                 return state.projectFromOutside ? { ...state, projectFromOutside: false } : state;
@@ -725,6 +741,12 @@ const requestMeshConnect = () => ({ type: REQUEST_MESH_CONNECT });
  * @returns {object} action
  */
 const markStudentProjectLoaded = (submissionKey = null) => ({ type: MARK_STUDENT_PROJECT_LOADED, submissionKey });
+/**
+ * The open project was submitted (#5301).
+ * @param {?object} mark - submittedWorkMarkOf (lib/classroom-unsent-changes.js)
+ * @returns {object} action
+ */
+const setSubmittedWorkMark = (mark) => ({ type: SET_SUBMITTED_WORK_MARK, mark });
 const clearMeshConnectRequest = () => ({ type: CLEAR_MESH_CONNECT_REQUEST });
 /**
  * @param {?object} genai - `genai` of the join / verify-session response (#1275)
@@ -846,6 +868,7 @@ export {
     requestMeshConnect,
     clearMeshConnectRequest,
     markStudentProjectLoaded,
+    setSubmittedWorkMark,
     setStudentGenai,
     setRubyteeEnabled,
     setStudentLesson,

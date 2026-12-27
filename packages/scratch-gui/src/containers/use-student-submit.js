@@ -9,6 +9,7 @@ import analytics from '../lib/analytics';
 import { renderBlocksToCanvas } from '../lib/blocks-screenshot.js';
 import classroomAPI from '../lib/classroom-api.js';
 import { CLASSROOM_STUDENT_EVENTS, secondsSince } from '../lib/classroom-student-analytics.js';
+import { submittedWorkMarkOf } from '../lib/classroom-unsent-changes.js';
 import { activeNow } from '../lib/lessons/lesson-analytics.js';
 import { getProjectThumbnail } from '../lib/store-project-thumbnail.js';
 import { isMobileGuiNow } from '../lib/use-is-mobile-gui.js';
@@ -18,6 +19,7 @@ import {
     closeClassroomModal,
     setStudentSubmitting,
     setSubmissionStatus,
+    setSubmittedWorkMark,
 } from '../reducers/classroom.js';
 import { logSessionCleared, translateStudentError } from './classroom-error-utils.js';
 
@@ -246,6 +248,11 @@ const useStudentSubmit = ({
 
             setSubmitProgress(null);
             dispatch(setSubmissionStatus('submitted', completed?.submittedAt || submissionData.submittedAt));
+            // What changes from here is not submitted (#5301). Marked now rather than when the project was
+            // saved above: taking the block images switches the sprite, and its redraw can report a change
+            // late. The student cannot edit meanwhile (this modal stays open while submitting).
+            // projectChanged stays: the work is not saved to the computer or Google Drive.
+            dispatch(setSubmittedWorkMark(submittedWorkMarkOf(vm)));
             // The manually picked thumbnail is consumed by this submission. Clear it so a
             // later submit auto-captures the then-current stage frame unless re-picked (#631).
             dispatch(clearSubmissionThumbnail());
