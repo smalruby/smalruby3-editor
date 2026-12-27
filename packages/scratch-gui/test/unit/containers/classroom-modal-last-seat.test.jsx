@@ -169,6 +169,29 @@ describe('ClassroomModal previous seat (#1796)', () => {
         expect(action.startedBefore).toBe(kept);
     });
 
+    test('joining again closes the 「session expired」 notice (#3863)', async () => {
+        mockLookupClassroom.mockResolvedValue(lookup());
+        mockJoinClassroom.mockResolvedValue(joined(5));
+        const store = renderModal();
+        await act(async () => {
+            await mockProps.onJoinWithCode('ABC123');
+        });
+        act(() => mockProps.onSelectSeat(5));
+        expect(store.getActions().some((a) => a.alertId === 'classroomSessionExpired')).toBe(false);
+        await act(async () => {
+            await mockProps.onConfirmJoin();
+        });
+        const types = store.getActions().map((a) => a.type);
+        const closed = store
+            .getActions()
+            .find(
+                (a) =>
+                    a.type === 'scratch-gui/alerts/CLOSE_ALERTS_WITH_ID' && a.alertId === 'classroomSessionExpired',
+            );
+        expect(closed).toBeDefined();
+        expect(types.indexOf(closed.type)).toBeGreaterThan(types.indexOf('scratch-gui/classroom/SET_SESSION'));
+    });
+
     test('the class seat mark is kept and sent back only for the same seat (EPIC #2704)', async () => {
         mockLookupClassroom.mockResolvedValue(lookup());
         mockJoinClassroom.mockResolvedValue({ ...joined(5), classSeatId: 'mark-5' });

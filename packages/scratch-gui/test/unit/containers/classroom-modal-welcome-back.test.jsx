@@ -43,6 +43,11 @@ jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
     clearClasscode: () => {},
 }));
+const mockLogWarn = jest.fn();
+jest.mock('../../../src/lib/log.js', () => ({
+    __esModule: true,
+    default: { warn: (...args) => mockLogWarn(...args) },
+}));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: () => {} } }));
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
@@ -151,6 +156,202 @@ describe('ClassroomModal: wrong seat on the welcome back screen (#1794)', () => 
         });
         expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-join');
+    });
+
+    // A check that could not tell whether the session is alive must not throw the session away (#3907):
+    // the seat stays taken on the server, so joining again finds the own seat 「使用中」.
+    // The error is shown only when the session could not be checked; after it was confirmed the
+    // screen goes on as it is.
+    test.each([
+        ['the server fails (5xx)', () => mockVerifySession.mockRejectedValue({ status: 500, body: {} }), true],
+        [
+            'the request does not reach the server (aborted on reload, offline)',
+            () =>
+                mockVerifySession.mockRejectedValue(
+                    Object.assign(new Error('Failed to fetch'), { isNetworkError: true }),
+                ),
+            true,
+        ],
+        [
+            'a later step of the check throws after the session was confirmed',
+            () => {
+                mockRefreshLesson = () => Promise.reject(new Error('boom'));
+            },
+            false,
+        ],
+    ])('keeps the session when %s (#3907)', async (_label, arrange, showsError) => {
+        arrange();
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        mockRefreshLesson = () => Promise.resolve();
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+        expect(!!mockProps.error).toBe(showsError);
+    });
+
+    // A 5xx of the check with a sentence without a translation (a gateway answered, #4197): the error
+    // is the general sentence of a server problem, not the English sentence alone.
+    test('shows the general sentence of a server problem when the check answers a 5xx in English (#4197)', async () => {
+        mockVerifySession.mockRejectedValue(
+            Object.assign(new Error('Service temporarily unavailable, upstream timeout'), { status: 503 }),
+        );
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.error).toBe('Something went wrong on the server. Please wait a moment and try again.');
+    });
+
+    // After the session was confirmed, a later step that throws must not drop what the screen sends
+    // (#4145): welcome_view (statusCheckedSeq) and the lesson progress to the class.
+    test('still counts the check and sends the progress when a later step throws after the session was confirmed (#4145)', async () => {
+        mockRefreshLesson = () => Promise.reject(new Error('boom'));
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        mockRefreshLesson = () => Promise.resolve();
+        expect(mockProps.statusCheckedSeq).toBe(1);
+        const types = store.getActions().map((a) => a.type);
+        expect(types).toContain('scratch-gui/lesson-mode/RELOAD_PROGRESS');
+        expect(types).toContain('scratch-gui/lesson-mode/REQUEST_PROGRESS_SEND');
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    // A check that did not get through counts nothing and sends nothing (the session may be dead).
+    test('neither counts the check nor sends the progress when the check fails (#4145)', async () => {
+        mockVerifySession.mockRejectedValue({ status: 500, body: {} });
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(mockProps.statusCheckedSeq).toBe(0);
+        const types = store.getActions().map((a) => a.type);
+        expect(types).not.toContain('scratch-gui/lesson-mode/RELOAD_PROGRESS');
+        expect(types).not.toContain('scratch-gui/lesson-mode/REQUEST_PROGRESS_SEND');
+    });
+
+    // ↻ after a check that failed: once the check gets through, its error goes away (#3907 review).
+    test('clears the error of a failed check when ↻ gets through (#3907)', async () => {
+        mockVerifySession.mockRejectedValueOnce({ status: 500, body: {} });
+        renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(mockProps.error).toBeTruthy();
+        await act(async () => {
+            await mockProps.onRefreshStudentStatus();
+        });
+        expect(mockProps.error).toBeNull();
+        expect(mockProps.phase).toBe('student-status');
+    });
+
+    // ↻ takes away only the error of the failed check, not one another action showed after it (#3907 review).
+    test('keeps the error another action showed after a failed check when ↻ gets through (#3907)', async () => {
+        mockVerifySession.mockRejectedValueOnce({ status: 500, body: {} });
+        renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(mockProps.error).toBeTruthy();
+        mockLookupClassroom.mockRejectedValueOnce({ status: 0 });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        await act(async () => {
+            await mockProps.onRefreshStudentStatus();
+        });
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+    });
+
+    test('leaves a reason in the console when it throws the session away (#3907)', async () => {
+        mockVerifySession.mockRejectedValue({ status: 401, body: {} });
+        mockLogWarn.mockClear();
+        renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 6; i++) await Promise.resolve();
+        });
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
+    });
+
+    test('goes to the join screen when the student was removed and the class cannot be looked up', async () => {
+        // The session is gone: the welcome back screen would read 「出席番号null」 (#1797).
+        mockVerifySession.mockRejectedValue({
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'KCK111', className: '1年1組', seatNumber: 3 },
+        });
+        mockLookupClassroom.mockRejectedValue({ status: 0 });
+        const store = renderModal(SESSION);
+        await act(async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockLookupClassroom).toHaveBeenCalledWith('KCK111');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.kickedNotice).toBeNull();
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    // #3919: the session may die between opening and pressing; leaving then answers 401 / 410.
+    test.each([
+        [401, {}],
+        [410, { reason: 'kicked', joinCode: 'ABC123', className: '1年1組', seatNumber: 3 }],
+    ])('goes on to the seat selection when leaving answers %i (no seat to free any more)', async (status, body) => {
+        window.localStorage.setItem(LAST_SEATS_STORAGE_KEY, JSON.stringify({ 'group:g1': 3 }));
+        mockLookupClassroom.mockResolvedValue({ ...lookup(), takenSeats: [3, 5] });
+        mockLeaveClassroom.mockRejectedValueOnce({ status, body });
+        const store = renderModal(SESSION);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-seat');
+        expect(mockProps.errorTitle).not.toBe('Could not switch seats');
+        // The seat was not freed by this session: another student may hold it now.
+        expect(mockProps.takenSeats).toEqual([3, 5]);
+        expect(mockProps.previousSeat).toBeNull();
+        // No "you were removed" banner, the same screen as when the check for the join code answers (#4146).
+        expect(mockProps.kickedNotice).toBeNull();
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    // #4367: the lookup needs no session, so a 401 / 410 from it says nothing about the session,
+    // which stays: the error must not say the session is no longer valid, nor show English alone.
+    test.each([
+        ['401', Object.assign(new Error('Invalid or expired session'), { status: 401 })],
+        ['410', Object.assign(new Error('You were removed from this classroom'), { status: 410 })],
+    ])('says the server had a problem when the lookup answers %s (#4367)', async (_label, err) => {
+        mockLookupClassroom.mockRejectedValueOnce(err);
+        const store = renderModal(SESSION);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.error).toBe('Something went wrong on the server. Please wait a moment and try again.');
+    });
+
+    // The join code sentences stay for the lookup: an assignment that has ended says so (#1924).
+    test('says the assignment has ended when the lookup answers so (#4367)', async () => {
+        mockLookupClassroom.mockRejectedValueOnce(
+            Object.assign(new Error('Classroom is no longer active'), { status: 404 }),
+        );
+        renderModal(SESSION);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(mockProps.error).toMatch(/This assignment has ended/);
     });
 
     test('does not show the seat it just freed as in use (#1797)', async () => {
@@ -436,6 +637,112 @@ describe('ClassroomModal: wrong seat after moving to another assignment (#3871)'
                 .filter((a) => a.type === 'scratch-gui/classroom/SET_SESSION')
                 .pop(),
         ).toEqual(expect.objectContaining({ joinCode: 'XYZ789', seatNumber: 5, sessionToken: 'tok5' }));
+    });
+
+    // #3919: a dead session (401 / 410) cannot switch seats; going back to the join screen
+    // (as the welcome back check does) lets the student go on without calling the teacher.
+    test('goes to the join screen when the check for the join code answers 401', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({ status: 401, body: {} });
+        mockLogWarn.mockClear();
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        // The reason is left in the console here too (#3907).
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
+        expect(mockLookupClassroom).not.toHaveBeenCalled();
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.errorTitle).not.toBe('Could not switch seats');
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    test('goes to the join screen when the check for the join code answers 410', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({ status: 410, body: {} });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.errorTitle).not.toBe('Could not switch seats');
+    });
+
+    test('goes to the seat selection of the assignment when the student was removed (410 kicked)', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'KCK111', className: '1年1組', seatNumber: 3 },
+        });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+            await flush();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockLookupClassroom).toHaveBeenCalledWith('KCK111');
+        expect(mockLeaveClassroom).not.toHaveBeenCalled();
+        expect(mockProps.phase).toBe('student-seat');
+        expect(mockProps.previousSeat).toBeNull();
+        // The student pressed it saying the seat was not theirs: no "you were removed" banner,
+        // the same screen as when leaving answers 410 kicked (#4146).
+        expect(mockProps.kickedNotice).toBeNull();
+    });
+
+    test('goes to the join screen when the student was removed and the class cannot be looked up', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'KCK111', className: '1年1組', seatNumber: 3 },
+        });
+        mockLookupClassroom.mockRejectedValueOnce({ status: 0 });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+            await flush();
+        });
+        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-join');
+        expect(mockProps.error).toBeTruthy();
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    test('another failure of the check keeps the session and says the seat could not be switched', async () => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce({ status: 0 });
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.isLoading).toBe(false);
+    });
+
+    // #4367: a check that fails for another reason than a dead session keeps the session, so the
+    // error must not say the session is no longer valid; a 5xx says the server had a problem.
+    test.each([
+        ['a 5xx without a translation', Object.assign(new Error('Service temporarily unavailable'), { status: 503 })],
+        ['a 500', Object.assign(new Error('Internal server error'), { status: 500 })],
+    ])('says the server had a problem when the check answers %s (#4367)', async (_label, err) => {
+        const store = renderModal(MOVED);
+        await act(flush);
+        mockVerifySession.mockRejectedValueOnce(err);
+        await act(async () => {
+            await mockProps.onWrongSeat();
+        });
+        expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(mockProps.phase).toBe('student-status');
+        expect(mockProps.errorTitle).toBe('Could not switch seats');
+        expect(mockProps.error).toBe('Something went wrong on the server. Please wait a moment and try again.');
+        expect(mockLookupClassroom).not.toHaveBeenCalled();
     });
 
     test('says why and what to do when the assignment has no join code', async () => {

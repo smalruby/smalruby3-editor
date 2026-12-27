@@ -47,6 +47,42 @@ const formatStudentClassName = (className, classYear, intl) => {
 };
 
 /**
+ * The school year of a student session (the reducer, ClassroomModal → the class assignment list, #3583).
+ * Pre-v2 (develop) sessions and broken values have no numeric classYear: null (show the class name alone).
+ * @param {?object} source - the student session (stored or classroom state), a SET_SESSION action or a join/lookup response
+ * @returns {?number} the school year, or null
+ */
+const studentClassYearOf = (source) => (typeof source?.classYear === 'number' ? source.classYear : null);
+
+/**
+ * The school year for the heading of the student's class assignment list (#3915). The list API returns the class's
+ * current year, so a year the teacher changed after the student joined shows up; `null` there means the class has no
+ * year. Older APIs (or a list not loaded yet) have no classYear: fall back to the year from joining.
+ * @param {?object} classAssignments - GET /classrooms/{id}/class-assignments response
+ * @param {?number} fallbackYear - the school year from joining (the session)
+ * @returns {?number} the school year, or null
+ */
+const classAssignmentsYearOf = (classAssignments, fallbackYear) =>
+    classAssignments && Object.prototype.hasOwnProperty.call(classAssignments, 'classYear')
+        ? studentClassYearOf(classAssignments)
+        : fallbackYear;
+
+/**
+ * The class name for the student's screens (the stream, welcome back) after the class assignment list is read (#4142).
+ * Like the school year (`classAssignmentsYearOf`), the list API returns the class's current name, so a name the
+ * teacher changed after the student joined shows up and matches the list heading. Older APIs, a broken value or a
+ * list not loaded yet have no name: fall back to the name from joining.
+ * @param {?object} classAssignments - GET /classrooms/{id}/class-assignments response
+ * @param {?string} fallbackName - the class name from joining (the session)
+ * @returns {string} the class name ('' when neither has one)
+ */
+const classAssignmentsClassNameOf = (classAssignments, fallbackName) => {
+    const name = classAssignments?.className;
+    if (typeof name === 'string' && name) return name;
+    return fallbackName || '';
+};
+
+/**
  * Best-effort teacher email from an OIDC ID token (Google/Microsoft JWT).
  * Dev-bypass tokens are opaque strings — returns null, callers hide the
  * label.
@@ -65,4 +101,12 @@ const teacherEmailFromToken = (idToken) => {
     }
 };
 
-export { formatClassLabel, formatSchoolYear, formatStudentClassName, teacherEmailFromToken };
+export {
+    classAssignmentsClassNameOf,
+    classAssignmentsYearOf,
+    formatClassLabel,
+    formatSchoolYear,
+    formatStudentClassName,
+    studentClassYearOf,
+    teacherEmailFromToken,
+};

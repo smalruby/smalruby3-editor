@@ -1,5 +1,6 @@
-import { localizeServerError } from '../lib/classroom-error-messages.js';
+import { localizeServerError, matchServerError, serverErrorMessages } from '../lib/classroom-error-messages.js';
 import { googleAuthErrorMessage } from '../lib/google-auth-error.js';
+import log from '../lib/log.js';
 
 /**
  * Translate a Google Classroom proxy failure (`reason` starting with `google`)
@@ -86,17 +87,33 @@ const translateGoogleClassroomError = (intl, err) => {
  * @param {object} intl - react-intl intl object
  * @param {Error} err - Error from API call
  * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
+ * @param {string} audience - Who reads it: 'teacher' (default) or 'student' (use translateStudentError)
+ * @param {object} [options] - More about where the sentence is shown
+ * @param {boolean} [options.narrowScreen] - The phone screen (MobileGui) is shown: name the menu of
+ *   the phone screen (［ファイル］→［名前をつけて保存...］) instead of the PC one (#4630)
  * @returns {string} Localized error message; '' when nothing should be shown
  *   (the teacher closed the Google sign-in popup or did not allow access).
  */
-const translateError = (intl, err, context = 'general') => {
+const translateError = (intl, err, context = 'general', audience = 'teacher', { narrowScreen = false } = {}) => {
     const msg = err.message || '';
     const status = err.status;
 
     // Network reachability failure (fetch rejected with a TypeError). Take
     // precedence over every HTTP/context branch: there is no HTTP status here,
-    // and the raw "Failed to fetch" is useless to the user. Show the host and
-    // point at the network/firewall so the failure can be self-diagnosed.
+    // and the raw "Failed to fetch" is useless to the user.
+    // A student (中 2) cannot check a firewall: tell them what to do next (#4366).
+    if (err.isNetworkError && audience === 'student') {
+        return intl.formatMessage({
+            defaultMessage:
+                'Could not connect to the server. Check that you are connected to the internet, ' +
+                'and if it does not get better, tell your teacher.',
+            description:
+                'Error on the student screens when the classroom server cannot be reached (offline/firewall)',
+            id: 'gui.classroom.error.networkUnreachableStudent',
+        });
+    }
+    // The teacher can: show the host and point at the network/firewall so the
+    // failure can be self-diagnosed.
     if (err.isNetworkError) {
         return intl.formatMessage(
             {
@@ -108,6 +125,39 @@ const translateError = (intl, err, context = 'general') => {
             },
             { host: err.endpointHost || '' },
         );
+    }
+
+    // The storage (S3) refused the upload (#4366): its English 「Upload failed: 503」 must not reach
+    // the screen. A student submitting is told to submit again and to keep the project meanwhile.
+    if (err.isUploadError) {
+        log.warn('[classroom] upload failed', { status: err.uploadStatus });
+        // The phone screen has no [Save to your computer]: its [File] has [Save As...], which saves
+        // a project that is not on Google Drive to the device (#4630).
+        if (context === 'submit' && narrowScreen) {
+            return intl.formatMessage({
+                defaultMessage:
+                    'Could not send your project. Wait a moment and submit it again. If it does not get ' +
+                    'better, keep your project with [File] → [Save As...], and tell your teacher.',
+                description:
+                    'Error when uploading the submitted project failed on the phone screen; [File] → [Save As...] are the menu names of the phone screen',
+                id: 'gui.classroom.error.uploadFailedSubmitMobile',
+            });
+        }
+        if (context === 'submit') {
+            return intl.formatMessage({
+                defaultMessage:
+                    'Could not send your project. Wait a moment and submit it again. If it does not get ' +
+                    'better, keep your project with [File] → [Save to your computer], and tell your teacher.',
+                description:
+                    'Error when uploading the submitted project failed; [File] → [Save to your computer] are the menu names',
+                id: 'gui.classroom.error.uploadFailedSubmit',
+            });
+        }
+        return intl.formatMessage({
+            defaultMessage: 'Could not upload the file. Please wait a moment and try again.',
+            description: 'Error when uploading a file of class management to the storage failed',
+            id: 'gui.classroom.error.uploadFailed',
+        });
     }
 
     // Google sign-in failures (the token client's callback or error_callback,
@@ -137,6 +187,16 @@ const translateError = (intl, err, context = 'general') => {
                     'This assignment has ended. Ask your teacher for the join code of the current assignment.',
                 description: 'Error when the join code belongs to an archived assignment',
                 id: 'gui.classroom.error.classroomInactiveJoin',
+            });
+        }
+        if (context === 'submit' && narrowScreen) {
+            return intl.formatMessage({
+                defaultMessage:
+                    'This assignment has ended, so you cannot submit. Keep your project with ' +
+                    '[File] → [Save As...], and tell your teacher.',
+                description:
+                    'Error when submitting to an archived assignment on the phone screen; [File] → [Save As...] are the menu names of the phone screen',
+                id: 'gui.classroom.error.classroomInactiveSubmitMobile',
             });
         }
         if (context === 'submit') {
@@ -202,6 +262,14 @@ const translateError = (intl, err, context = 'general') => {
     }
     // The server answers in English; show the known sentences in the user's
     // language (unknown ones stay as they are).
+    // Every 5xx sentence of the classroom API has a translation, so an unknown one came from a
+    // gateway or proxy in front of it (「Service temporarily unavailable, upstream timeout」).
+    // Show the general sentence of a server problem instead of the English one, which would stick
+    // to the localized text around it (#4197). The original stays in the console.
+    if (msg && !matchServerError(msg) && typeof status === 'number' && status >= 500 && status < 600) {
+        log.warn('[classroom] server error without a translation', { status, message: msg });
+        return intl.formatMessage(serverErrorMessages.internalError);
+    }
     return (
         (msg && localizeServerError(intl, msg)) ||
         intl.formatMessage({
@@ -211,6 +279,18 @@ const translateError = (intl, err, context = 'general') => {
         })
     );
 };
+
+/**
+ * {@link translateError} for the student screens (#4366): a network failure tells the student what
+ * to do next instead of naming the host and the firewall, which only the teacher can check.
+ * @param {object} intl - react-intl intl object
+ * @param {Error} err - Error from API call
+ * @param {string} context - Error context ('join', 'seat', 'session', 'submit', 'general')
+ * @param {object} [options] - See {@link translateError} (`narrowScreen`)
+ * @returns {string} Localized error message
+ */
+const translateStudentError = (intl, err, context = 'general', options = {}) =>
+    translateError(intl, err, context, 'student', options);
 
 /**
  * Title of the error shown when a student could not join (the join code was
@@ -239,6 +319,39 @@ const switchSeatErrorTitle = (intl) =>
         description: 'Title of the error shown when a joined student could not switch to another seat',
         id: 'gui.classroom.error.switchSeatTitle',
     });
+
+/**
+ * Error shown when a `?classcode=` URL could not be looked up (the server was not reached or could
+ * not answer) and the student stays in the assignment they are in (#3936, #4145). Says first that
+ * the student stays and that the URL's assignment was not opened, then the reason (#4197): the
+ * reason is the longer part, and the student must not think they are in the URL's assignment now.
+ * @param {object} intl - react-intl intl object
+ * @param {string} reason - The translated error of the lookup
+ * @param {?string} assignmentName - The name of the assignment the student is in (null if not known)
+ * @returns {string} Localized message
+ */
+const urlJoinKeptError = (intl, reason, assignmentName) =>
+    assignmentName
+        ? intl.formatMessage(
+              {
+                  defaultMessage:
+                      'You are still in the current assignment ({assignmentName}). The assignment of the link could not be opened. {reason}',
+                  description:
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up: that the student stays in the named current assignment, then the reason',
+                  id: 'gui.classroom.error.urlJoinKept',
+              },
+              { reason, assignmentName },
+          )
+        : intl.formatMessage(
+              {
+                  defaultMessage:
+                      'You are still in the current assignment. The assignment of the link could not be opened. {reason}',
+                  description:
+                      'Error shown on the welcome back screen when the join code of the opened link could not be looked up and the current assignment has no name: that the student stays, then the reason',
+                  id: 'gui.classroom.error.urlJoinKeptNoName',
+              },
+              { reason },
+          );
 
 /**
  * Error shown when 「出席番号がちがう」 cannot go back to the seat selection because the
@@ -277,5 +390,77 @@ const extractKickReason = (err) => {
     };
 };
 
-export { translateError, extractKickReason, joinErrorTitle, switchSeatErrorTitle, switchSeatNoJoinCodeError };
+/**
+ * Whether a failed join-code lookup is the server's answer that the code leads to no assignment
+ * (#3936): 404 (no such code, or the assignment has ended) or another 4xx such as a malformed
+ * code. A failure that says nothing about the code is not: the server was not reached, a 5xx,
+ * a 429 that ran out of retries or a 408. Nor is a 401 / 410: the lookup needs no session, so
+ * they are the server's problem too, not an answer about the code (#4631). The `?classcode=` URL
+ * flow leaves the class the student is in only on the server's answer; otherwise the leave would
+ * not reach the server either and the seat would stay taken, so joining again would find the
+ * student's own seat in use.
+ * @param {*} err - Value thrown from `lookupClassroom`
+ * @returns {boolean} True when the server rejected the join code
+ */
+const isJoinCodeRejectedError = (err) => {
+    if (!err || typeof err !== 'object' || err.isNetworkError) return false;
+    const status = err.status;
+    if (typeof status !== 'number' || status < 400 || status >= 500) return false;
+    return status !== 401 && status !== 408 && status !== 410 && status !== 429;
+};
+
+/**
+ * Whether a failed session check means the student session is gone (#3907).
+ * Only the server's answer that the token is no longer valid counts: 401 (unknown,
+ * expired or taken over) and 410 (removed by the teacher). A check that could not
+ * tell (the request did not reach the server or was aborted on reload, a 5xx, a
+ * 429 after retries, an error in the screen's own code) keeps the session: the
+ * seat stays taken on the server, so throwing the session away would make the
+ * student's own seat read 「使用中」.
+ * @param {*} err - Error thrown by the session check
+ * @returns {boolean} True when the session must be cleared.
+ */
+const isSessionDeadError = (err) => !!err && typeof err === 'object' && (err.status === 401 || err.status === 410);
+
+/**
+ * The error of a join-code lookup on the student screens: the join form, a `?classcode=` URL and
+ * 「出席番号がちがう」 switching seats (#4367, #4631). The lookup needs no session, so a 401 / 410
+ * from it says nothing about the session: say the server had a problem instead of「the session has
+ * expired」 or the server's English sentence (the server does not answer the lookup so). The other
+ * failures keep the sentences of joining (an assignment that has ended, an unknown join code).
+ * @param {object} intl - react-intl intl object
+ * @param {*} err - Error thrown by the lookup
+ * @returns {string} Localized error message
+ */
+const studentLookupError = (intl, err) =>
+    isSessionDeadError(err)
+        ? intl.formatMessage(serverErrorMessages.internalError)
+        : translateStudentError(intl, err, 'join');
+
+/**
+ * Leave in the console why the student session was thrown away (#3907), so that a session
+ * that disappears can be traced. Only the status and the reason: never the token.
+ * @param {string} where - Which check or action answered that the session is dead
+ * @param {*} err - Error the server answered with (401 / 410)
+ */
+const logSessionCleared = (where, err) => {
+    log.warn(`[classroom] classroom session cleared: ${where}`, {
+        status: err && err.status,
+        reason: (err && err.body && err.body.reason) || null,
+    });
+};
+
+export {
+    translateError,
+    translateStudentError,
+    extractKickReason,
+    isSessionDeadError,
+    logSessionCleared,
+    isJoinCodeRejectedError,
+    studentLookupError,
+    joinErrorTitle,
+    switchSeatErrorTitle,
+    switchSeatNoJoinCodeError,
+    urlJoinKeptError,
+};
 export default translateError;

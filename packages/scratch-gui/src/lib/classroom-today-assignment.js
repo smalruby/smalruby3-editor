@@ -30,16 +30,19 @@ const pinnedTodayAssignment = (group, classrooms, now = Date.now()) => {
 
 /**
  * ［ストリーム］の左のカードに出す課題。📌 で決めた課題があればそれ（見出しは「今日の課題」）、
- * 無ければいまの決め方（`currentAssignmentFor`。見出しは「いまの課題」）。
+ * 無ければいまの決め方（`currentAssignmentFor`。見出しは「いまの課題」）。同じ日の課題が 2 つ以上あれば
+ * 第何時の小さいもの（#3920。生徒の帯 `todayAssignmentOf` と同じ `numberOf` を渡してそろえる）。
  * @param {?object} group - クラス
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
  * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
  * @returns {?{classroom: object, date: string, pinned: boolean}} 課題と授業日。無ければ null
  */
-const streamTodayAssignment = (group, classrooms, now) => {
+const streamTodayAssignment = (group, classrooms, now, { numberOf = {} } = {}) => {
     const pinned = pinnedTodayAssignment(group, classrooms, now);
     if (pinned) return { classroom: pinned, date: lessonDateKey(pinned) || '', pinned: true };
-    const current = currentAssignmentFor(classrooms, now);
+    const current = currentAssignmentFor(classrooms, now, { numberOf });
     return current ? { classroom: current.classroom, date: current.date, pinned: false } : null;
 };
 

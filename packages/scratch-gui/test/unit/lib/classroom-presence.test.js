@@ -27,6 +27,16 @@ describe('classroom presence (issue #1197)', () => {
         expect(isMemberSeated({ lastActiveAt: 'not-a-date' }, NOW)).toBe(false);
     });
 
+    test('一覧から別の課題へ移った行（movedAt あり）は、その課題では離席 (#3855)', () => {
+        expect(isMemberSeated({ lastActiveAt: ago(5 * 60 * 1000), movedAt: ago(5 * 60 * 1000) }, NOW)).toBe(false);
+        // 移ったあとに前の画面の verify-session で lastActiveAt が新しくなっても離席のまま
+        expect(isMemberSeated({ lastActiveAt: ago(0), movedAt: ago(10 * 60 * 1000) }, NOW)).toBe(false);
+    });
+
+    test('movedAt が null（移っていない・古い API）なら従来どおり', () => {
+        expect(isMemberSeated({ lastActiveAt: ago(30 * 60 * 1000), movedAt: null }, NOW)).toBe(true);
+    });
+
     test('now を省略したら現在時刻で判定する', () => {
         expect(isMemberSeated({ lastActiveAt: new Date().toISOString() })).toBe(true);
     });

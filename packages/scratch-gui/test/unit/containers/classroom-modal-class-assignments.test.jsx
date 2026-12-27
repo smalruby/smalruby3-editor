@@ -53,6 +53,10 @@ jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
     clearClasscode: () => {},
 }));
+let mockUnchangedSinceSubmit = false;
+jest.mock('../../../src/lib/classroom-unsent-changes.js', () => ({
+    isUnchangedSinceSubmit: (_vm, mark) => !!mark && mockUnchangedSinceSubmit,
+}));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: () => {} } }));
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
 jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
@@ -457,6 +461,42 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             });
         },
     );
+
+    describe('the work submitted and the changes since then (#5301)', () => {
+        const submitted = {
+            ...session,
+            submissionStatus: 'submitted',
+            submittedWorkMark: { generation: 1, changeCount: 2 },
+        };
+        afterEach(() => {
+            mockUnchangedSinceSubmit = false;
+        });
+
+        test('moves without asking when nothing changed since submitting, although it is not saved', async () => {
+            mockUnchangedSinceSubmit = true;
+            mockApi.switchClassroom.mockResolvedValue({
+                classroomId: 'a2',
+                className: '6年1組',
+                assignmentName: 'めいろ',
+                seatNumber: 3,
+                memberId: 'seat-03',
+                sessionToken: 'tok2',
+            });
+            renderModal({ projectChanged: true, classroom: submitted });
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            expect(mockProps.switchConfirm).toBeNull();
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+        });
+
+        test('asks when the work changed after submitting', () => {
+            renderModal({ projectChanged: true, classroom: submitted });
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            expect(mockProps.switchConfirm).toMatchObject({ fromSubmitted: true });
+        });
+    });
 
     describe('the current assignment is past its storage period (#3877)', () => {
         const expiredList = { ...list, currentExpired: true, assignments: [list.assignments[1]] };
