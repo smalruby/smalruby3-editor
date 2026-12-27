@@ -14,6 +14,8 @@ const START_MARKER = '@ruby:comment_position:start';
 export const isLoopConditionCall = (comment) => rubyMarkersOf(comment).includes('@ruby:loop_condition_call');
 
 const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
+// The variables that the converter keeps a return value in
+export const KEPT_NAME_PATTERN = /^_ret\d+$/;
 
 const hasMarker = (comment, marker) => rubyMarkersOf(comment).includes(marker);
 
@@ -92,6 +94,27 @@ const chainSignature = (Generator, block) => {
 };
 
 /**
+ * Whether a block calls a method of the condition of a loop again, and is not written as the call is in the line
+ * of the condition. The marked blocks that save a value in `@_ret<number>`, in the projects saved before the
+ * converter stopped marking them, are written: the condition reads the variable (issue #5351).
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @returns {boolean} True if it is not written.
+ */
+export const isUnwrittenConditionCall = (Generator, block) => {
+    if (!isLoopConditionCall(Generator.getCommentText(block))) return false;
+    // The value of `@x.reverse.upcase` is saved after a chain of method blocks
+    let b = block;
+    while (b && METHOD_OPCODE_PATTERN.test(b.opcode)) b = Generator.getBlock(b.next);
+    return !(
+        b &&
+        b.opcode === 'data_setvariableto' &&
+        isLoopConditionCall(Generator.getCommentText(b)) &&
+        KEPT_NAME_PATTERN.test(Generator.getFieldValue(b, 'VARIABLE') || '')
+    );
+};
+
+/**
  * The previous block in a stack (the block whose `next` is the block), or null.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.
@@ -106,11 +129,13 @@ const previousBlock = (Generator, block) => {
  * The blocks of the body of `begin ... end while cond` put once before the loop (issue #1610),
  * when they are still the same as the body of the loop. The blocks that call the methods of the
  * condition before the loop (as many as the `@ruby`:loop_condition_call blocks at the end of the
- * body, issue #1606) are between them and the loop. When they are not the same (changed on the
+ * body, issue #1606) are between them and the loop, or among the last ones of them, which save the values
+ * of the condition (issue #5351). When they are not the same (changed on the
  * blocks screen), null: they are written as they are, and the loop is written as a plain loop.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} loop - The control_repeat_until block.
- * @returns {?Array} The blocks before the loop, in order, or null.
+ * @returns {?{copy: Array, calls: Array}} The blocks of the body and those of the calls before the loop, in
+ *     order, or null.
  */
 export const beginLoopBodyOf = (Generator, loop) => {
     if (!loop || !isBeginLoop(Generator.getCommentText(loop))) {
@@ -120,27 +145,24 @@ export const beginLoopBodyOf = (Generator, loop) => {
     const body = [];
     const calls = [];
     for (let b = substack ? Generator.getBlock(substack.block) : null; b; b = Generator.getBlock(b.next)) {
-        (isLoopConditionCall(Generator.getCommentText(b)) ? calls : body).push(b);
+        (isUnwrittenConditionCall(Generator, b) ? calls : body).push(b);
     }
     if (body.length === 0) {
         return null;
     }
     const callsBefore = [];
-    let b = previousBlock(Generator, loop);
-    while (b && callsBefore.length < calls.length && !isBeginLoopBody(rawCommentText(Generator, b))) {
-        callsBefore.unshift(b);
-        b = previousBlock(Generator, b);
-    }
-    if (callsBefore.length !== calls.length) {
-        return null;
-    }
     const copy = [];
-    while (b && copy.length < body.length && isBeginLoopBody(rawCommentText(Generator, b))) {
-        copy.unshift(b);
+    let b = previousBlock(Generator, loop);
+    while (b && callsBefore.length + copy.length < calls.length + body.length) {
+        (isBeginLoopBody(rawCommentText(Generator, b)) ? copy : callsBefore).unshift(b);
         b = previousBlock(Generator, b);
     }
     // One block of the copy more (left by a change) makes it not the same.
-    if (copy.length !== body.length || (b && isBeginLoopBody(rawCommentText(Generator, b)))) {
+    if (
+        callsBefore.length !== calls.length ||
+        copy.length !== body.length ||
+        (b && isBeginLoopBody(rawCommentText(Generator, b)))
+    ) {
         return null;
     }
     const same = (xs, ys) =>
@@ -150,7 +172,22 @@ export const beginLoopBodyOf = (Generator, loop) => {
             const sigY = chainSignature(Generator, { ...y, next: null });
             return sigX === sigY;
         });
-    return same(copy, body) && same(callsBefore, calls) ? copy : null;
+    return same(copy, body) && same(callsBefore, calls) ? { copy, calls: callsBefore } : null;
+};
+
+/**
+ * The blocks before the loop of `begin ... end while cond` (see `beginLoopBodyOf`), when a block is before one.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @returns {?{copy: Array, calls: Array}} The blocks, or null.
+ */
+const beginLoopBodyAfter = (Generator, block) => {
+    let b = block;
+    // A loop in the body before the loop is a part of it
+    while (b && (b.opcode !== 'control_repeat_until' || isBeginLoopBody(rawCommentText(Generator, b)))) {
+        b = Generator.getBlock(b.next);
+    }
+    return beginLoopBodyOf(Generator, b);
 };
 
 /**
@@ -161,16 +198,23 @@ export const beginLoopBodyOf = (Generator, loop) => {
  * @returns {boolean} True if it is not written.
  */
 const isSkippedBeginLoopBody = (Generator, block) => {
-    let b = block;
-    while (b && isBeginLoopBody(rawCommentText(Generator, b))) {
-        b = Generator.getBlock(b.next);
-    }
-    // Over the blocks that call the methods of the condition, to the loop.
-    while (b && b.opcode !== 'control_repeat_until' && !isBeginLoopBody(rawCommentText(Generator, b))) {
-        b = Generator.getBlock(b.next);
-    }
-    const copy = b && b.opcode === 'control_repeat_until' ? beginLoopBodyOf(Generator, b) : null;
-    return !!copy && copy.some((c) => c.id === block.id);
+    const before = beginLoopBodyAfter(Generator, block);
+    return !!before && before.copy.some((c) => c.id === block.id);
+};
+
+/**
+ * Whether a block calls a method of a string and so on in the condition of `begin ... end while cond`, before the
+ * loop. Its call is written in the condition, not in a line before `begin` (issue #5351).
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - The block.
+ * @returns {boolean} True if its line is not written.
+ */
+const isCallInBeginLoopCondition = (Generator, block) => {
+    if (!METHOD_OPCODE_PATTERN.test(block.opcode)) return false;
+    // `reverse!` changes the variable, so its line stays
+    if ((Generator.getFieldValue(block, 'METHOD') || '').endsWith('!')) return false;
+    const before = beginLoopBodyAfter(Generator, block);
+    return !!before && before.calls.some((c) => c.id === block.id);
 };
 
 /**
@@ -330,7 +374,7 @@ export const savedCaseCallName = (Generator, block, statement) => {
  */
 export const caseSubjectCallCode = (Generator, block) => {
     const isVariable = block.opcode === 'data_variable';
-    if (isVariable && !/^_ret\d+$/.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
+    if (isVariable && !KEPT_NAME_PATTERN.test(Generator.getFieldValue(block, 'VARIABLE') || '')) return null;
     const isSource = (statement) =>
         isVariable
             ? statement.opcode === 'data_setvariableto' &&
@@ -387,8 +431,11 @@ export default function (Generator) {
         }
         // A block that calls a method of the condition of a loop again at the end of its body is not
         // written: the condition is written once, as in Ruby (issue #1606).
-        if (!this.isConnectedValue(block) && isLoopConditionCall(this.getCommentText(block))) {
+        if (!this.isConnectedValue(block) && isUnwrittenConditionCall(this, block)) {
             return this.blockToCode(this.getBlock(block.next));
+        }
+        if (!this.isConnectedValue(block) && isCallInBeginLoopCondition(this, block)) {
+            code = '';
         }
         if (!this.isConnectedValue(block) && isCaseSubjectCall(this, block)) {
             return this.blockToCode(this.getBlock(block.next));

@@ -102,6 +102,8 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 @_ret2 = "cd".reverse
                 while @_ret1 == @_ret2
                   move(10)
+                  @_ret1 = "ab".reverse
+                  @_ret2 = "cd".reverse
                 end
             `,
         ],
@@ -117,6 +119,8 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 @_ret2 = "cd".reverse
                 until @_ret1 == @_ret2
                   move(10)
+                  @_ret1 = "ab".reverse
+                  @_ret2 = "cd".reverse
                 end
             `,
         ],
@@ -200,6 +204,8 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                   @_ret1 = "x".reverse
                   @_ret2 = "y".reverse
                   say(@_ret1 + @_ret2)
+                  @_ret3 = "ab".reverse
+                  @_ret4 = "cd".reverse
                 end
             `,
         ],
@@ -334,7 +340,7 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
             `,
         ],
         [
-            // The calls made again at the end of the body are not written.
+            // The lines that save the values are written at the end of the body too (#5351).
             'parentheses in the condition of a while (#5228)',
             dedent`
                 while ("ab".reverse + "cd".reverse) == ("ef".reverse + "gh".reverse)
@@ -348,6 +354,10 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 @_ret4 = "gh".reverse
                 while @_ret1 + @_ret2 == @_ret3 + @_ret4
                   move(10)
+                  @_ret1 = "ab".reverse
+                  @_ret2 = "cd".reverse
+                  @_ret3 = "ef".reverse
+                  @_ret4 = "gh".reverse
                 end
             `,
         ],
@@ -496,6 +506,7 @@ describe('Ruby Roundtrip: two return values in one statement (#1725)', () => {
                 @_ret1 = "ab".reverse
                 while foo(@_ret1.length) < "abc".reverse.length
                   move(10)
+                  @_ret1 = "ab".reverse
                 end
             `,
         ],

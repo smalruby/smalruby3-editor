@@ -1,5 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (return values kept before they change, issue #5344) ===
-import { isLoopConditionCall, statementsBefore } from './scrub.js';
+import { isLoopConditionCall, KEPT_NAME_PATTERN, statementsBefore } from './scrub.js';
 
 /**
  * The value of a method block (`@x.upcase`) that is read away from it is written as the call again. When what the
@@ -276,12 +276,28 @@ export default function (Generator) {
         return statements;
     };
 
-    // The method blocks of the condition are put again at the end of the body, which the Ruby does not show
-    const callsConditionAgain = (block) =>
-        /^control_(?:repeat_until|while)$/.test(block.opcode) &&
-        bodyOf(block).some(
-            (b) => METHOD_OPCODES.includes(b.opcode) && isLoopConditionCall(Generator.getCommentText(b)),
-        );
+    const readsVariable = (block, id) =>
+        Boolean(block) &&
+        ((block.opcode === 'data_variable' && Generator.getFieldId(block, 'VARIABLE') === id) ||
+            Object.values(block.inputs || {}).some((input) => readsVariable(Generator.getBlock(input.block), id)));
+
+    // The method blocks of the condition are put again at the end of the body: those in the line of the condition
+    // are marked, and those kept in a variable that the condition reads are lines of the body (issue #5351)
+    const callsConditionAgain = (block) => {
+        if (!/^control_(?:repeat_until|while)$/.test(block.opcode)) return false;
+        const condition = block.inputs.CONDITION && Generator.getBlock(block.inputs.CONDITION.block);
+        return bodyOf(block).some((b, i, body) => {
+            if (!METHOD_OPCODES.includes(b.opcode)) return false;
+            if (isLoopConditionCall(Generator.getCommentText(b))) return true;
+            const next = body[i + 1];
+            return (
+                Boolean(next) &&
+                next.opcode === 'data_setvariableto' &&
+                KEPT_NAME_PATTERN.test(Generator.getFieldValue(next, 'VARIABLE') || '') &&
+                readsVariable(condition, Generator.getFieldId(next, 'VARIABLE'))
+            );
+        });
+    };
 
     /**
      * What runs after a method block until a block reads its value.
