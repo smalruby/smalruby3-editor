@@ -571,7 +571,7 @@ export class ClassroomStack extends cdk.Stack {
         PRESIGNED_URL_UPLOAD_EXPIRY: process.env.PRESIGNED_URL_UPLOAD_EXPIRY || '900',
         PRESIGNED_URL_DOWNLOAD_EXPIRY: process.env.PRESIGNED_URL_DOWNLOAD_EXPIRY || '3600',
         JOIN_RATE_LIMIT_WINDOW_SECONDS: process.env.JOIN_RATE_LIMIT_WINDOW_SECONDS || '60',
-        JOIN_RATE_LIMIT_MAX_ATTEMPTS: process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '50',
+        JOIN_RATE_LIMIT_MAX_ATTEMPTS: process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '200',
         // Page cap for the paginated list reads (#1146). The Lambda env is an
         // explicit allowlist, so this has to be here for the documented knob
         // to actually be settable from .env.<stage>.
@@ -859,7 +859,8 @@ export class ClassroomStack extends cdk.Stack {
     // Kick requests — students ask the teacher to free a specific seat.
     this.api.addRoutes({
       path: '/classrooms/lookup/kick-request',
-      methods: [apigatewayv2.HttpMethod.POST],
+      // DELETE: the waiting student gives up (#5375).
+      methods: [apigatewayv2.HttpMethod.POST, apigatewayv2.HttpMethod.DELETE],
       integration,
     });
 
@@ -1054,7 +1055,7 @@ export class ClassroomStack extends cdk.Stack {
     });
     this.api.addRoutes({
       path: '/classrooms/{classroomId}/switch/kick-request/{requestId}',
-      methods: [apigatewayv2.HttpMethod.GET],
+      methods: [apigatewayv2.HttpMethod.GET, apigatewayv2.HttpMethod.DELETE],
       integration,
     });
 

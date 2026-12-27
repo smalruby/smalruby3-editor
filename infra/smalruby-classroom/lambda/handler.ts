@@ -72,11 +72,13 @@ import {
 import { inboxPartitions, mergeInboxes } from './inbox-lib';
 import {
   classAssignmentStatus,
+  isSeatTakeoverable,
   isValidClassSeatId,
   latestPresenceBySeat,
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
   seatStartedBefore,
+  seatTakeoverCutoff,
   sortClassAssignments,
   todayLessonSortDate,
 } from './class-assignments-lib';
@@ -128,7 +130,9 @@ const SESSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
 // No custom ID_TOKEN_MAX_AGE_SECONDS check needed.
 // Rate limiting for join endpoint (per IP)
 const JOIN_RATE_LIMIT_WINDOW_SECONDS = parseInt(process.env.JOIN_RATE_LIMIT_WINDOW_SECONDS || '60', 10);
-const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '50', 10);
+// A whole class shares one school IP: 40 students opening the assignment make 80 requests
+// (lookup + join), and each student waiting for a seat adds 12 lookups a minute (#5375).
+const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '200', 10);
 const JOIN_CODE_REGEX = new RegExp(`^[${JOIN_CODE_CHARS}]{${JOIN_CODE_LENGTH}}$`);
 // Session activity TTL — determines "seated" status for teachers (default 1 hour)
 const SESSION_ACTIVE_TTL_SECONDS = parseInt(process.env.SESSION_ACTIVE_TTL_SECONDS || '3600', 10);
@@ -472,12 +476,14 @@ class KickedError extends Error {
   joinCode: string;
   className: string;
   seatNumber: number;
-  constructor(joinCode: string, className: string, seatNumber: number) {
+  cause: string;
+  constructor(joinCode: string, className: string, seatNumber: number, cause: string) {
     super('You were removed from the classroom by the teacher');
     this.name = 'KickedError';
     this.joinCode = joinCode;
     this.className = className;
     this.seatNumber = seatNumber;
+    this.cause = cause;
   }
 }
 
@@ -1706,7 +1712,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // Class seat mark (#2987): only for assignments in a class. The GUI sends
   // back the one it kept for this class when rejoining with the same seat
   // number; a malformed value is ignored. It never lets a join take an
-  // occupied seat — the condition below is unchanged.
+  // occupied seat — only an idle one (#5375), as the condition below says.
   const classSeatId = classroom.groupId && owningGroup
     ? (isValidClassSeatId(body.classSeatId) ? body.classSeatId.toLowerCase() : crypto.randomUUID())
     : undefined;
@@ -1718,6 +1724,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // student's old session token still resolves to the separate kick marker
   // (issue #1821, see kickMarkerKey), so their verify-session keeps returning
   // 410 reason='kicked' after the seat is reused.
+  // A seat nobody has used for SEAT_TAKEOVER_MS is taken over at once (#5375):
+  // a student who forgot their Chromebook joins from a borrowed one without
+  // waiting for the teacher. The single conditional write also decides between
+  // two devices — the first one refreshes lastActiveAt, so the second gets 409.
   let previousRow: Record<string, unknown> | undefined;
   try {
     const put = await docClient.send(new PutCommand({
@@ -1733,9 +1743,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         ttl: ttlWithinClassroom(classroom, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         ...(classSeatId ? { classSeatId } : {}),
       },
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
-      ExpressionAttributeValues: { ':kicked': true },
-      // The kicked tombstone this join replaced, if any: tells startedBefore (#3844).
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: { ':kicked': true, ':staleBefore': seatTakeoverCutoff(Date.parse(now)) },
+      // The row this join replaced, if any (a kicked tombstone or an idle seat):
+      // tells startedBefore (#3844) and whether the seat was occupied.
       ReturnValues: 'ALL_OLD',
     }));
     previousRow = put?.Attributes;
@@ -1746,9 +1757,11 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
     throw err;
   }
 
-  // The put only succeeds on an empty (or kicked) seat, so the seat has just
-  // become occupied: a submission already on it counts again (#1972).
-  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, false, true);
+  // An empty (or kicked) seat has just become occupied, so a submission already
+  // on it counts again (#1972). A seat taken over (#5375) was occupied all along:
+  // its submission is already counted.
+  const wasOccupied = !!previousRow && previousRow.kicked !== true;
+  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, wasOccupied, true);
 
   // Joining another assignment of the class with the class seat mark the GUI
   // kept: mark this student's rows in the other assignments as moved (#4044),
@@ -2083,15 +2096,17 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
 
   // Get taken seats. Exclude kicked tombstones so a freshly kicked seat
   // appears available immediately to a new student picking from the grid.
+  // Seats a join would take over (#5375) are not taken either.
   const membersResult = await docClient.send(new QueryCommand({
     TableName: MEMBERSHIPS_TABLE,
     KeyConditionExpression: 'classroomId = :cid',
     FilterExpression: 'attribute_not_exists(kicked) OR kicked <> :true',
     ExpressionAttributeValues: { ':cid': classroom.classroomId, ':true': true },
-    ProjectionExpression: 'memberId',
+    ProjectionExpression: 'memberId, lastActiveAt',
   }));
 
-  const takenSeats = (membersResult.Items || []).map(item => {
+  const nowMs = Date.now();
+  const takenSeats = (membersResult.Items || []).filter(item => !isSeatTakeoverable(item, nowMs)).map(item => {
     const match = (item.memberId as string).match(/^seat-(\d+)$/);
     return match ? parseInt(match[1], 10) : 0;
   }).filter(n => n > 0);
@@ -2132,7 +2147,14 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
   };
 }
 
-async function handleDeleteMember(identity: TeacherIdentity, classroomId: string, memberId: string): Promise<APIGatewayProxyStructuredResultV2> {
+// Why the seat was emptied. 'seat-request': the teacher freed it for the student
+// waiting on another device (#5375) — the device that lost it did nothing wrong,
+// so the GUI must not tell its student that they were removed.
+type KickCause = 'teacher' | 'seat-request';
+
+async function handleDeleteMember(
+  identity: TeacherIdentity, classroomId: string, memberId: string, cause: KickCause = 'teacher',
+): Promise<APIGatewayProxyStructuredResultV2> {
   // Verify ownership
   const classroom = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
@@ -2159,7 +2181,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId, memberId },
       UpdateExpression:
-        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, #ttl = :ttl',
+        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, kickCause = :cause, #ttl = :ttl',
       ConditionExpression: 'attribute_exists(memberId)',
       ExpressionAttributeNames: { '#ttl': 'ttl' },
       ExpressionAttributeValues: {
@@ -2168,6 +2190,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
         ':jc': classroom.Item.joinCode,
         ':cn': classroom.Item.className,
         ':sn': seatNumber,
+        ':cause': cause,
         ':ttl': kickTtl,
       },
       // The kicked session's token is needed for the kick marker below, and
@@ -2209,6 +2232,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
           kickJoinCode: classroom.Item.joinCode,
           kickClassName: classroom.Item.className,
           kickSeatNumber: seatNumber,
+          kickCause: cause,
           ttl: kickTtl,
         },
       }));
@@ -2256,9 +2280,8 @@ async function findClassroomWithSeatOccupied(
   if (classroom.status !== 'active') {
     throw new NotFoundError('This classroom is no longer active');
   }
-  if (seatNumber < 1 || seatNumber > (classroom.studentCount as number)) {
-    throw new ValidationError(`Seat number must be between 1 and ${classroom.studentCount}`);
-  }
+  // The same count as join: the class may have grown since the assignment was made.
+  validateSeatNumber(seatNumber, seatCountFor(classroom, await getOwningGroup(classroom)));
   const memberId = `seat-${String(seatNumber).padStart(2, '0')}`;
   const memberResult = await docClient.send(new GetCommand({
     TableName: MEMBERSHIPS_TABLE,
@@ -2288,9 +2311,6 @@ async function handleCreateKickRequest(
   }
   const reason = validateKickRequestReason(body.reason);
   const classroom = await findClassroomWithSeatOccupied(joinCode, seatNumber);
-  if (seatNumber < 1 || seatNumber > (classroom.studentCount as number)) {
-    throw new ValidationError(`Seat number must be between 1 and ${classroom.studentCount}`);
-  }
 
   const requestId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2315,6 +2335,41 @@ async function handleCreateKickRequest(
       seatNumber,
     }),
   };
+}
+
+/**
+ * The waiting student gives up (#5375): remove their own request, so the
+ * teacher is not asked to free a seat nobody waits for — approving it would
+ * throw out the device that is using it. The random requestId, known only to
+ * the device that asked, is the permission. Idempotent: a request that is
+ * already gone is fine.
+ * @param sourceIp - caller address, for the shared rate limit
+ * @param body - `{joinCode, requestId}`
+ */
+async function handleCancelKickRequest(
+  sourceIp: string,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  checkJoinRateLimit(sourceIp);
+  const joinCode = validateJoinCode(body.joinCode);
+  const requestId = body.requestId;
+  if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/.test(requestId)) {
+    throw new ValidationError('requestId is required');
+  }
+  const classroomResult = await docClient.send(new QueryCommand({
+    TableName: CLASSROOMS_TABLE,
+    IndexName: 'joinCode-index',
+    KeyConditionExpression: 'joinCode = :jc',
+    ExpressionAttributeValues: { ':jc': joinCode },
+    Limit: 1,
+  }));
+  const classroom = classroomResult.Items?.[0];
+  if (!classroom) throw new NotFoundError('Invalid join code');
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId: classroom.classroomId, requestId },
+  }));
+  return { statusCode: 204, body: '' };
 }
 
 async function handleListKickRequests(
@@ -2354,10 +2409,17 @@ async function handleListKickRequests(
 // the 10-second teacher poll (#1200) cheap even for a teacher with many.
 const PENDING_KICK_MAX_ASSIGNMENTS = 50;
 
-/** Most recent of an assignment's timestamps, for picking the "recent" ones. */
+/**
+ * Most recent of an assignment's timestamps, for picking the "recent" ones.
+ * A lesson date still ahead does not count: a teacher who plans a term for
+ * several classes has more than 50 assignments ahead, and they would push out
+ * today's, whose waiting students the teacher would then never hear about
+ * (#5375). A day of margin keeps today's lesson in every time zone.
+ */
 function assignmentRecency(item: Record<string, unknown>): string {
+  const horizon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   return [item.updatedAt, item.sortDate, item.createdAt]
-    .filter((v): v is string => typeof v === 'string')
+    .filter((v): v is string => typeof v === 'string' && v <= horizon)
     .reduce((a, b) => (a > b ? a : b), '');
 }
 
@@ -2450,34 +2512,29 @@ async function handleApproveKickRequest(
   const seatNumber = reqResult.Item.seatNumber as number;
   const memberId = `seat-${String(seatNumber).padStart(2, '0')}`;
 
-  // Reuse the existing kick logic so kicked students get the same
-  // 410 reason='kicked' from verify-session that a direct DELETE
-  // /members/{memberId} would produce.
-  await handleDeleteMember(identity, classroomId, memberId);
-
-  // Delete all requests targeting this seat (including the approved one
-  // and any duplicates the same seat may have accumulated). Otherwise
-  // the teacher would see ghost rows asking to kick a seat that is now
-  // empty.
-  const siblings = await docClient.send(new QueryCommand({
-    TableName: KICK_REQUESTS_TABLE,
-    IndexName: 'classroomId-seatNumber-index',
-    KeyConditionExpression: 'classroomId = :cid AND seatNumber = :sn',
-    ExpressionAttributeValues: { ':cid': classroomId, ':sn': seatNumber },
-    ProjectionExpression: 'requestId',
+  // Someone who sat down after the request was made is not the device it is about: the
+  // seat was freed another way meanwhile, or another waiting device got it first.
+  // Throwing them out would take the seat from a student who has just started (#5375).
+  const occupant = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId, memberId },
+    ProjectionExpression: 'joinedAt',
   }));
-  if (siblings.Items && siblings.Items.length > 0) {
-    for (let i = 0; i < siblings.Items.length; i += 25) {
-      const batch = siblings.Items.slice(i, i + 25);
-      await docClient.send(new BatchWriteCommand({
-        RequestItems: {
-          [KICK_REQUESTS_TABLE]: batch.map(item => ({
-            DeleteRequest: { Key: { classroomId, requestId: item.requestId as string } },
-          })),
-        },
-      }));
-    }
+  const joinedAt = occupant.Item?.joinedAt;
+  const satDownLater = typeof joinedAt === 'string' && joinedAt > (reqResult.Item.createdAt as string);
+  if (!satDownLater) {
+    // Reuse the existing kick logic so kicked students get the same
+    // 410 reason='kicked' from verify-session that a direct DELETE
+    // /members/{memberId} would produce.
+    await handleDeleteMember(identity, classroomId, memberId, 'seat-request');
   }
+
+  // Only this request: another device waiting for the same number goes on waiting
+  // instead of being told that the teacher declined.
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId, requestId },
+  }));
 
   return { statusCode: 204, body: '' };
 }
@@ -2527,6 +2584,7 @@ export async function verifySessionToken(
       (item.kickJoinCode as string) || '',
       (item.kickClassName as string) || '',
       (item.kickSeatNumber as number) || 0,
+      item.kickCause === 'seat-request' ? 'seat-request' : 'teacher',
     );
   }
   return {
@@ -4354,9 +4412,12 @@ async function handleSwitchClassroom(
         ttl: ttlWithinClassroom(target, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         classSeatId,
       },
-      // join と同じ条件に「同じ印の行（自分の前の行）」を足す。
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid',
-      ExpressionAttributeValues: { ':kicked': true, ':csid': classSeatId },
+      // join と同じ条件（空席・退室した席・8 時間使われていない席）に「同じ印の行（自分の前の行）」を足す。
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid'
+        + ' OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: {
+        ':kicked': true, ':csid': classSeatId, ':staleBefore': seatTakeoverCutoff(Date.parse(now)),
+      },
       ReturnValues: 'ALL_OLD',
     }));
     old = put.Attributes;
@@ -4417,6 +4478,28 @@ async function handleCreateSwitchKickRequest(
   };
 }
 
+/**
+ * The student stopped waiting to move, or chose another assignment (#5375). Only a
+ * request for the student's own seat number can be taken back. Idempotent.
+ */
+async function handleCancelSwitchKickRequest(
+  sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const target = await loadSwitchTarget(classroom, toClassroomId);
+  try {
+    await docClient.send(new DeleteCommand({
+      TableName: KICK_REQUESTS_TABLE,
+      Key: { classroomId: target.classroomId as string, requestId },
+      ConditionExpression: 'attribute_not_exists(requestId) OR seatNumber = :sn',
+      ExpressionAttributeValues: { ':sn': sessionSeatNumber(session.memberId) },
+    }));
+  } catch (err) {
+    if (!(err instanceof Error && err.name === 'ConditionalCheckFailedException')) throw err;
+  }
+  return { statusCode: 204, body: '' };
+}
+
 async function handleGetSwitchKickRequest(
   sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
 ): Promise<APIGatewayProxyStructuredResultV2> {
@@ -4427,7 +4510,7 @@ async function handleGetSwitchKickRequest(
     docClient.send(new GetCommand({
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId: targetId, memberId: session.memberId },
-      ProjectionExpression: 'kicked',
+      ProjectionExpression: 'kicked, lastActiveAt',
     })),
     docClient.send(new GetCommand({
       TableName: KICK_REQUESTS_TABLE,
@@ -4442,7 +4525,7 @@ async function handleGetSwitchKickRequest(
   return {
     statusCode: 200,
     body: JSON.stringify({
-      seatFree: !seat.Item || seat.Item.kicked === true,
+      seatFree: !seat.Item || seat.Item.kicked === true || isSeatTakeoverable(seat.Item, Date.now()),
       requestActive,
     }),
   };
@@ -8523,6 +8606,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       result = await handleGetEvaluationQuota(identity);
 
     // --- Pending kick requests across the teacher's assignments (#1200) ---
+    } else if (method === 'DELETE' && path === '/classrooms/lookup/kick-request') {
+      // The waiting student gives up (#5375). No auth header, as above.
+      const sourceIp = event.requestContext.http.sourceIp || 'unknown';
+      const body = JSON.parse(event.body || '{}');
+      result = await handleCancelKickRequest(sourceIp, body);
     } else if (method === 'GET' && path === '/kick-requests/pending') {
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
@@ -8844,6 +8932,16 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         event.requestContext.http.sourceIp, token, event.pathParameters?.classroomId || '', body,
       );
 
+    } else if (method === 'DELETE' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
+      // Student-only (session token): stop waiting to move (#5375).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCancelSwitchKickRequest(
+        token,
+        event.pathParameters?.classroomId || '',
+        event.pathParameters?.requestId || '',
+        event.queryStringParameters?.toClassroomId,
+      );
+
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
       // Student-only (session token): watch that request (#2987).
       const token = extractBearerToken(event.headers?.authorization);
@@ -8928,6 +9026,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           joinCode: err.joinCode,
           className: err.className,
           seatNumber: err.seatNumber,
+          cause: err.cause,
         }),
       };
     }

@@ -348,40 +348,29 @@ export default {
     'gui.classroom.studentJoin.hintTitle': 'ヒント',
     'gui.classroom.studentJoin.historyLabel': 'まえにさんかしたかだい',
     'gui.classroom.studentJoin.historyPlaceholder': 'これまでにさんかしたクラス・かだいのさんかコード',
+    'gui.classroom.studentSeat.seatLost': 'もういちど、しゅっせきばんごうをえらんでください。',
     'gui.classroom.studentSeat.prompt': 'しゅっせきばんごうをえらんでください',
-    'gui.classroom.studentSeat.join': 'さんかする',
+    'gui.classroom.studentSeat.join': 'はい、{seatNumber} ばんです',
     'gui.classroom.studentSeat.numberInputLabel': 'しゅっせきばんごう',
     'gui.classroom.studentSeat.numberInputPlaceholder': '1〜{seatCount}',
     'gui.classroom.studentSeat.numberSubmit': 'このばんごうにする',
     'gui.classroom.studentSeat.numberToggle': 'ばんごうがみつからないとき',
     'gui.classroom.studentSeat.reselect': 'えらびなおす',
     'gui.classroom.studentSeat.numberError': '1から{seatCount}までのすうじをいれてください。',
-    'gui.classroom.studentSeat.alreadyRequested':
-        'しゅっせきばんごう{seatNumber}はつかわれています。いませんせいにおねがいしているところなので、すこしまっていてください。',
-    'gui.classroom.studentSeat.inUse': 'しよう\nちゅう',
     'gui.classroom.studentSeat.previousSeat': 'ぜんかいは {seatNumber} ばんでした',
-    'gui.classroom.studentSeat.idleGuide':
-        'じぶんのばんごうが『しようちゅう』でも、おしてだいじょうぶ。せんせいにせきをあけてもらえます',
-    'gui.classroom.studentSeat.previousTakenGuide':
-        'しようちゅうでもおしてください。せんせいにせきをあけてもらえます',
-    'gui.classroom.studentSeat.confirmTitle': 'しゅっせきばんごう {seatNumber} でさんかします',
-    'gui.classroom.studentSeat.confirmNote':
-        'じぶんのばんごうであっていますか？ ほかのひとのばんごうでさんかすると、そのひとがさんかできなくなります。たしかめてから「さんかする」をおしてください。',
+    'gui.classroom.studentSeat.confirmTitle':
+        'あなたのしゅっせきばんごうは {seatNumber} ばんでまちがいありませんか？',
     'gui.classroom.kicked.banner.title': 'せんせいによってかだいからたいしつさせられました。',
     'gui.classroom.kicked.banner.subtitle':
         '「{className}」にもういちどさんかするには、しゅっせきばんごうをえらびなおしてください。',
-    'gui.classroom.kickRequest.title': 'しゅっせきばんごう {seatNumber} のせきをあけてもらいますか？',
-    'gui.classroom.kickRequest.body':
-        'じぶんのばんごうなのに、ほかのひとがつかっているときにつかいます。せんせいがかくにんしてからせきをあけます。',
-    'gui.classroom.kickRequest.reasonPlaceholder': 'にんい：せんせいへひとこと（200もじまで）',
-    'gui.classroom.kickRequest.cancel': 'やめる',
-    'gui.classroom.kickRequest.submit': 'せんせいにおねがいする',
-    'gui.classroom.kickRequest.pendingBanner':
-        'しゅっせきばんごう{seatNumber}のたいしつをせんせいにいらいちゅうです…',
-    'gui.classroom.kickRequest.pendingNote':
-        'せんせいにとどいています。せんせいがかくにんしにきます。まつあいだスモウルビーをつかっていてもかまいません。せきがあいたら、じどうでそのせきでさんかします。',
+    'gui.classroom.seatWaiting.title': 'しゅっせきばんごう {seatNumber} のせきを、せんせいがよういしています',
+    'gui.classroom.seatWaiting.note':
+        'すこしまっていてください。よういができたら、じどうではじまります。1 ぷんまってもはじまらないときは、せんせいにこえをかけてください。',
+    'gui.classroom.seatWaiting.callTitle': 'てをあげて、せんせいをよんでください',
+    'gui.classroom.seatWaiting.callNote':
+        'しゅっせきばんごう {seatNumber} のせきをまっています。せんせいには、もうしらせてあります。',
     'gui.classroom.kickRequest.rejectedBanner':
-        'しゅっせきばんごう{seatNumber}のたいしつはじゅりされませんでした。べつのせきをえらぶか、もういちどいらいをだしてください。',
+        'せんせいが、しゅっせきばんごう{seatNumber}のせきをよういしませんでした。せんせいにこえをかけてください。',
     'gui.classroom.studentJoined.seat': 'しゅっせきばんごう{seatNumber}',
     'gui.classroom.studentJoined.start': 'はじめる',
     'gui.askAi.lead': 'ここで AI がすること:',
@@ -533,7 +522,7 @@ export default {
     'gui.classroom.statusIcon.submitted': 'ていしゅつずみ',
     'gui.classroom.statusIcon.notSubmitted': 'みていしゅつ',
     'gui.classroom.statusIcon.returned': 'へんきゃくずみ',
-    'gui.classroom.statusIcon.kickRequested': 'たいしついらいあり',
+    'gui.classroom.statusIcon.kickRequested': 'せきをまっています',
     'gui.classroom.statusIcon.occupied': 'しようちゅう',
     'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
     'gui.carousel.prev': 'まえへ',
@@ -2129,7 +2118,7 @@ export default {
     'gui.classroom.classAssignments.confirm.submitThenSwitch': 'ていしゅつしてから うつる',
     'gui.classroom.classAssignments.seat': 'しゅっせきばんごう{seat}',
     'gui.classroom.classAssignments.kickPending':
-        '「{name}」の しゅっせきばんごう{seat}を あけるよう せんせいに たのみました。まつあいだも、いまの かだいを つづけられます。',
+        '「{name}」の しゅっせきばんごう{seat}の せきを、せんせいが よういしています。まつあいだも、いまの かだいを つづけられます。',
     'gui.classroom.classAssignments.todayPinned': 'せんせいが きめた きょうの かだい',
     'gui.classroom.classAssignments.today': 'きょうの かだい',
     'gui.classroom.classAssignments.todayCurrent': 'いま とりくんでいます',
@@ -2139,10 +2128,15 @@ export default {
     'gui.classroom.classAssignments.back': 'もどる',
     'gui.classroom.classAssignments.lessonDate': 'じゅぎょうび {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': 'じゅぎょうび みてい',
+    'gui.classroom.classAssignments.past': 'これまでの かだい（{count}）',
     'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
     'gui.classroom.classAssignments.noSeat':
         'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
-    'gui.classroom.classAssignments.kickRejected': 'しゅっせきばんごう{seat}の いらいは うけつけられませんでした。',
+    'gui.classroom.classAssignments.kickPendingCall':
+        'てをあげて、せんせいを よんでください。「{name}」の しゅっせきばんごう{seat}の せきを まっています。',
+    'gui.classroom.classAssignments.kickStop': 'まつのを やめる',
+    'gui.classroom.classAssignments.kickRejected':
+        'せんせいが、しゅっせきばんごう{seat}の せきを よういしませんでした。せんせいに こえを かけてください。',
     'gui.classroom.classAssignments.open': 'かだいの いちらん',
     'gui.classroom.stream.today': 'きょうの かだい',
     'gui.classroom.stream.kindNew': 'あたらしい かだい',

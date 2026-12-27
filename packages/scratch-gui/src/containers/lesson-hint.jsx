@@ -47,6 +47,7 @@ import {
     getCurrentChallenge,
     getCurrentHint,
     hideHint,
+    isAskingRubyLine,
     nextHint,
     prevHint,
     showHint,
@@ -55,6 +56,7 @@ import { updateRubyCode, updateRubyCodeTarget } from '../reducers/ruby-code';
 
 const LessonHintContainer = ({
     activeTabIndex = 0,
+    askingLine = false,
     colorMode,
     current,
     fromAssignment = false,
@@ -221,6 +223,7 @@ const LessonHintContainer = ({
     if (hint.minimized) {
         return (
             <LessonHintMinimized
+                askingLine={askingLine}
                 count={hint.count}
                 index={hint.index}
                 lastResort={hint.lastResort}
@@ -273,6 +276,8 @@ const LessonHintContainer = ({
 };
 
 LessonHintContainer.propTypes = {
+    // ルビータブの行を聞く問いに答えているところか（小さくした札を縮める・#4944）
+    askingLine: PropTypes.bool,
     // いま開いているタブ（reducers/editor-tab.js の activeTabIndex。ページの `advanceOn` の `tab` が見る）
     activeTabIndex: PropTypes.number,
     colorMode: PropTypes.string.isRequired,
@@ -320,6 +325,7 @@ LessonHintContainer.propTypes = {
 
 const mapStateToProps = (state) => ({
     activeTabIndex: state.scratchGui.editorTab ? state.scratchGui.editorTab.activeTabIndex : 0,
+    askingLine: isAskingRubyLine(state),
     colorMode: state.scratchGui.settings.colorMode,
     current: getCurrentChallenge(state),
     fromAssignment: Boolean(state.scratchGui.lessonMode.fromAssignment),

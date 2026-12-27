@@ -58,6 +58,7 @@ const conditionHolds = (expr: string | undefined, old: Row | undefined, values: 
     if (p === 'attribute_not_exists(memberId)') return !old;
     const m = /^(\w+) = (:\w+)$/.exec(p);
     if (m) return !!old && old[m[1]] === values[m[2]];
+    if (p === 'lastActiveAt <= :staleBefore') return !!old && !!old.lastActiveAt && old.lastActiveAt <= values[':staleBefore'];
     if (p === 'attribute_exists(groupId)') return !!old;
     throw new Error(`unsupported condition: ${p}`);
   });

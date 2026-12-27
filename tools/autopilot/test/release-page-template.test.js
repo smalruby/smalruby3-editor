@@ -353,6 +353,20 @@ test('テンプレート: 観点・決定待ちの本文の #N と PR #N を Git
     assert.ok(!links.some((l) => l[0].includes('#fff')));
 });
 
+test('テンプレート: 決定待ちに、先生と生徒への影響と根拠を出す。評価の無い古いデータでも崩れない（#5331）', async () => {
+    const evaluation = [{ key: 'teacher', label: '先生への影響', text: '口での指示が通らない' }, { key: 'basis', label: 'おすすめの根拠', text: '授業が止まらない' }];
+    const page = await openPage(decisionData([
+        { id: 'D1', kind: 'question', title: 'x', recommendation: 'r', tier: 'now', evaluation },
+        { id: 'D2', kind: 'two-way', title: 'y', recommendation: 'r', tier: 'any', evaluation },
+        { id: 'D3', kind: 'question', title: 'z', recommendation: 'r', tier: 'now' },
+    ]), makeDb());
+    assert.match(decisionNode(page, 'D1').textContent, /先生への影響: 口での指示が通らない.*おすすめの根拠: 授業が止まらない/s);
+    assert.doesNotMatch(decisionNode(page, 'D2').textContent, /先生への影響/, '1 行の群では、開くまで出さない');
+    page.find(decisionNode(page, 'D2'), (n) => n.title === 'くわしく').click();
+    assert.match(decisionNode(page, 'D2').textContent, /先生への影響: 口での指示が通らない/);
+    assert.doesNotMatch(decisionNode(page, 'D3').textContent, /への影響/);
+});
+
 // ---- 前の人間の回の答えを引き継ぐ・解決済みの観点を分ける（#4564） ----
 function carriedData() {
     return {

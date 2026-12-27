@@ -141,6 +141,7 @@ describe('extractKickReason', () => {
             joinCode: 'btgyal',
             className: 'Phase1検証',
             seatNumber: 5,
+            seatRequest: false,
         });
     });
 
@@ -152,6 +153,7 @@ describe('extractKickReason', () => {
             joinCode: '',
             className: '',
             seatNumber: 0,
+            seatRequest: false,
         });
     });
 

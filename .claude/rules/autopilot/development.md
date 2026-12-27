@@ -38,6 +38,8 @@ paths:
 | `src/settings.js` | worker 起動設定のロード・マージ・コマンド組み立て・run 資産スナップショット | — |
 | `src/monitor.js` | Web モニタ（**自己完結 HTML**。外部 CDN / 外部リソース参照は devcontainer の egress allowlist で死ぬので不可） | — |
 | `src/epic-summary.js` / `src/current-status.js` | EPIC ごとのまとめ・見込み・現在地の材料とテンプレートの描画の**純粋関数**。`renderEpicGroupsHtml` はモニタへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
+| `src/epic-story.js` | EPIC の本文の「## ストーリー」の検査・節の置きかえと、子からストーリーをたどる行の**純粋関数**（#5318）。I/O は `bin/epic-story`、分解を止めるのは `bin/epic-topic ensure` | I/O を持ち込まない。項目（`STORY_ITEMS`）・形を変えたら `docs/autopilot/epic-story.md` と対で直す |
+| `src/deferral.js` | sub-issue のレビューの相談と見送りを、人間に出さずに後続の EPIC の Issue にする判断の**純粋関数**と、その手順 `applyDeferrals`（I/O は `deps`・#5391）。呼ぶのは epic-flow.js（判断）と epic-merge.js（実行） | epic-flow.js を require しない（循環する）。決め方を変えたら `docs/autopilot/decision-promises.md` と対で直す |
 | `src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態の**純粋関数** | I/O・`Date.now()` を持ち込まない（URL の状態ファイルと答えの書き込みは `release-check-http.js`） |
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
 | `src/monitor-actions.js` | モニターの操作（POST）の失敗の記録と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（#2873）。startHttp の守りのあとの 1 か所（`trackHttpAction`）で応答を写す。失敗は直近 50 件を状態の置き場へ書き出して再起動しても残し、daemon のログの該当の行を添える（#2875）。後ろの処理はメモリだけ | 各口のコードに記録を書き足さない（あとから足す POST にも自動でかかる形を保つ）。記録の失敗で応答を止めない。文は `sanitizeForSurface` を通す |
@@ -54,6 +56,7 @@ paths:
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）の判断・タスクの予定（cron）の計算の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/README.md` の「見送った FYI の台帳」も直す |
 | `src/judgment-ledger.js` / `src/judgment-ledger-io.js` | AI が迷った判断・見送りの判断の台帳（鍵 `<分野>/<種類>`・しきい値・確かめの質問と Issue の計画）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-judgments.jsonl`）の読み書き（#4281）。人間に聞くのは daemon の組みこみのタスク `judgment-check`（`learn-tasks.js`） | 純粋関数の側に I/O・時計を持ち込まない。種類・しきい値を変えたら `docs/autopilot/README.md` の「迷った判断の台帳」も直す |
+| `src/consultation.js` | 人間に出す相談の評価（先生と生徒への影響・根拠・学びとの照らし合わせ など）がそろっているかの検査の**純粋関数**（#5319）。モニターの質問・結果の `questions`・`followUps` の `mode:"ask"`・リリース確認の観点・確認ページの決定待ち（#5331）の 5 つの出口が同じものを呼ぶ | I/O・時計を持ち込まない。`contract.js` / `phases.js` / `release-check.js` を読み込まない（循環する）。欄を変えたら `docs/autopilot/README.md` の「相談の評価」と `autonomous-contract.md` §2.3 も直す |
 | `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
 | `src/seo-monthly.js` | 「SEO の月次」の人間待ちの Issue の判断の**純粋関数**（JST の月・その月の Issue の見分け・本文・`seoMonthlyPlan`・#4238）。実行は `learn-tasks.js` の `runSeoMonthly` | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |

@@ -15,8 +15,8 @@ description: "クラス管理の先生の画面を作る・レビューすると
 **[Must]** にするのは、その PR が新しく書いた・直した箇所だけ。差分の外に残る既存の不一致は
 **[FYI]** に留める（直すのは画面ごとの Issue。末尾の「既存の規約との関係」を参照）。
 
-> 機能の仕様・画面ごとの文言は `docs/classroom/ui-ux.md`、data-testid は
-> `docs/classroom/testing.md`、モーダルの背景色は `modals.md` が正。本ファイルは
+> 機能の仕様・画面ごとの文言・data-testid は `docs/classroom/screens/`（まだ移していない画面は `docs/classroom/ui-ux.md` と
+> `docs/classroom/testing.md`）、モーダルの背景色は `modals.md` が正。本ファイルは
 > それらを置き換えず、「どう作るか」の共通の決まりだけを書く。
 
 ## お手本は Google Classroom
@@ -127,7 +127,7 @@ description: "クラス管理の先生の画面を作る・レビューすると
 
 - `modals.md`: モーダル本文の背景色の決まりはそのまま守る（R1〜R6 と独立）。
 - `classroom.md`: ファイル構成・ドキュメントの置き場所。画面の文言を変えたら
-  `docs/classroom/ui-ux.md` を、data-testid を変えたら `docs/classroom/testing.md` を更新する。
+  その画面の `docs/classroom/screens/` のファイルを更新する（まだ移していない画面は `docs/classroom/ui-ux.md`、data-testid は `docs/classroom/testing.md`）。
 - 生徒の画面は以前から 1300×600 でスクロール無しが必須（`verify-classroom-viewport.mjs` が測る）。
   R6 は同じ決まりを先生の画面にも広げたもの（ただし長さが変わる一覧の枠の中だけは例外。
   スクリプトも先生の画面は「本文の中は可」として測っている）。
