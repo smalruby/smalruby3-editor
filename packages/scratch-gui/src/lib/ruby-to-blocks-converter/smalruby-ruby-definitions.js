@@ -179,7 +179,7 @@ const stringMethodArgs = {
                 menu: 'stringMethodMenu',
                 defaultValue: '*',
             },
-            ARG1: { type: 'string', defaultValue: '3' },
+            ARG1: { type: 'number', defaultValue: 3 },
         },
     },
 };
