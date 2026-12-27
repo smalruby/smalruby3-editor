@@ -71,6 +71,9 @@ NothingToChoose.propTypes = {
     onReconnect: PropTypes.func.isRequired,
 };
 
+// The title for each status of the import: it asks to choose only before the import.
+const TITLES = { idle: 'title', running: 'crumb', stopped: 'stoppedTitle' };
+
 const TeacherGoogleCoursesPhase = ({
     error,
     errorTitle,
@@ -169,25 +172,13 @@ const TeacherGoogleCoursesPhase = ({
                         testId: 'classroom-breadcrumb-class-list',
                     },
                     {
-                        label: (
-                            <FormattedMessage
-                                defaultMessage="Import from Google Classroom"
-                                description="Breadcrumb label of the GC import view"
-                                id="gui.classroom.breadcrumbs.importGc"
-                            />
-                        ),
+                        label: <FormattedMessage {...googleImportMessages.crumb} />,
                     },
                 ]}
                 className={classroomStyles.googleImportScreen}
                 error={importing ? null : error}
                 errorTitle={errorTitle}
-                title={
-                    <FormattedMessage
-                        {...(googleImport.status === 'stopped'
-                            ? googleImportMessages.stoppedTitle
-                            : googleImportMessages.title)}
-                    />
-                }
+                title={<FormattedMessage {...googleImportMessages[TITLES[googleImport.status]]} />}
             >
                 {importing ? (
                     <GoogleImportProgress

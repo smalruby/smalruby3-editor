@@ -2,6 +2,11 @@
 import { defineMessages } from 'react-intl';
 
 const googleImportMessages = defineMessages({
+    crumb: {
+        defaultMessage: 'Import from Google Classroom',
+        description: 'Breadcrumb of the GC import view, and its title while the classes are imported',
+        id: 'gui.classroom.breadcrumbs.importGc',
+    },
     title: {
         defaultMessage: 'Choose the classes to import',
         description: 'Title of the screen to choose Google Classroom classes to import',

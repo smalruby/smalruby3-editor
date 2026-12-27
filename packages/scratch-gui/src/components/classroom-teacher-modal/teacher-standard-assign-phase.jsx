@@ -20,7 +20,8 @@ import styles from './classroom-teacher-modal.css';
 const titleOf = ({ status, imported, items }) => {
     if (status === 'stopped') return <FormattedMessage {...standardAssignMessages.titleStopped} />;
     if (status === 'done') return <FormattedMessage {...standardAssignMessages.titleDone} />;
-    if (imported) {
+    // While making, the teacher has answered already: do not ask again.
+    if (imported && status !== 'running') {
         return <FormattedMessage {...standardAssignMessages.titleImported} values={{ count: items.length }} />;
     }
     return items.length === 1 ? (

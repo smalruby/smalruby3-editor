@@ -108,7 +108,7 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
         await page.route(url, handler);
         return () => page.unroute(url, handler);
     };
-    /** n 回目のクラスの作成で、通信を 1 回切る。before: 届く前 / reply: 届いてから返事だけ捨てる。 */
+    /** n 回目のクラスの作成で、1 回失敗させる。before: 届く前に切る / reply: 届いてから返事だけ捨てる / refuse: サーバーが断る（500）。 */
     const cutCreate = async (nth, how) => {
         let count = 0;
         await page.route(/\/classroom-groups$/, async (route) => {
@@ -117,6 +117,7 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
                 const response = await route.fetch().catch(() => null);
                 if (response && response.ok()) google.created.groups.add((await response.json()).groupId);
             }
+            if (how === 'refuse') return route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, json: { error: 'refused' } });
             return route.abort();
         });
     };
@@ -275,6 +276,25 @@ const SCENES = {
             },
         ]),
     ),
+    // P7: 1 つのクラスだけがサーバーに断られても、うしろのクラスを取り込む。やり直すと、残りの 1 つだけ。
+    refused: async (t) => {
+        await t.openImport();
+        await t.cutCreate(2, 'refuse');
+        await t.importAll();
+        await t.see('classroom-google-import-retry');
+        const status = await t.page.locator('[data-testid^="classroom-google-import-item-"]').allInnerTexts();
+        const left = status.map((s) => s.includes('まだです'));
+        t.check('P7 断られた 2 番目だけが「まだです」', left.length === 8 && left.every((l, i) => l === (i === 1)), status.join('/'));
+        t.check('P7 断られた理由が出る', (await t.text('classroom-error')) !== '');
+        await t.shot('refused.png');
+        const before = (await t.saved()).map((g) => g.groupId);
+        t.check('P7 うしろのクラスも取り込まれている', before.length === 7, before.length);
+        await t.click('classroom-google-import-retry');
+        await t.imported();
+        const groups = await t.saved();
+        const count = perCourse(groups);
+        t.check('P7 やり直すと、残りの 1 つだけが取り込まれる', count.total === 8 && count.unique === 8 && before.every((id) => groups.some((g) => g.groupId === id)), JSON.stringify(count));
+    },
     // P7: 返事が失われたあと「取り込めた分だけで進む」。もう一度開いても 2 つにならない。
     'lost-leave': async (t) => {
         await t.openImport();

@@ -258,6 +258,16 @@ describe('TeacherGoogleCoursesPhase', () => {
             expect(screen.queryByTestId('classroom-google-import-confirm')).toBeNull();
         });
 
+        test('the title does not ask to choose while the import goes on', () => {
+            renderPhase({ googleImport: { status: 'running', items, message: null } });
+            expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Google Classroom から取り込む');
+        });
+
+        test('the title asks to choose before the import', () => {
+            renderPhase();
+            expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('取り込むクラスを選んでください');
+        });
+
         test('when stopped, says which are imported and which are left', () => {
             const { onGoOnImport, onLeaveImport, onRetryImport } = renderPhase({
                 googleImport: { status: 'stopped', items, message: '通信できませんでした。' },
