@@ -206,7 +206,9 @@ describe('RubyToBlocksConverter/My Blocks', () => {
             `;
             const res = await converter.targetCodeToBlocks(target, code);
             expect(converter.errors).toHaveLength(1);
-            expect(converter.errors[0].text).toMatch(/invalid type of My Block "made_block" argument #2/);
+            expect(converter.errors[0].text).toMatch(
+                /My Block "made_block" argument #2 must be an expression that is true or false/,
+            );
             expect(res).toBeFalsy();
         });
 

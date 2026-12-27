@@ -2,7 +2,6 @@ import _ from 'lodash';
 import { defineMessages } from 'react-intl';
 import * as Blockly from 'scratch-blocks';
 import { rubyMethodNameOfProccode } from '../ruby-method-name';
-import { messages as converterMessages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
 import Primitive from './primitive';
 import { convertToListBlock } from './variable-hash-ops';
@@ -136,12 +135,11 @@ const updateBooleanArguments = (converter, procedure) => {
                 // block in a Boolean input breaks the code tab (issue #5282).
                 const argument = argumentReadBy(converter, inputBlock);
                 if (!argument) {
-                    throw new RubyToBlocksConverterError(
+                    throw converter._invalidMyBlockArgumentError(
                         procedureCallNodes[id],
-                        converter._translator(converterMessages.invalidMyBlockArgumentType, {
-                            NAME: procedure.name,
-                            INDEX: booleanIndex + 1,
-                        }),
+                        procedure.name,
+                        procedure,
+                        booleanIndex,
                     );
                 }
                 converter._makeArgumentBoolean(argument.variable);
@@ -257,10 +255,7 @@ const MyBlocksConverter = {
                     converter._addTextInput(block, argumentId, converter._isNumber(arg) ? arg.toString() : arg, '');
                     return;
                 }
-                throw new RubyToBlocksConverterError(
-                    converter._context.currentNode,
-                    converter._translator(converterMessages.invalidMyBlockArgumentType, { NAME: name, INDEX: i + 1 }),
-                );
+                throw converter._invalidMyBlockArgumentError(converter._context.currentNode, name, procedure, i);
             });
 
             // If procedure has return value and used in value context,
