@@ -2400,10 +2400,17 @@ async function handleListKickRequests(
 // the 10-second teacher poll (#1200) cheap even for a teacher with many.
 const PENDING_KICK_MAX_ASSIGNMENTS = 50;
 
-/** Most recent of an assignment's timestamps, for picking the "recent" ones. */
+/**
+ * Most recent of an assignment's timestamps, for picking the "recent" ones.
+ * A lesson date still ahead does not count: a teacher who plans a term for
+ * several classes has more than 50 assignments ahead, and they would push out
+ * today's, whose waiting students the teacher would then never hear about
+ * (#5375). A day of margin keeps today's lesson in every time zone.
+ */
 function assignmentRecency(item: Record<string, unknown>): string {
+  const horizon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   return [item.updatedAt, item.sortDate, item.createdAt]
-    .filter((v): v is string => typeof v === 'string')
+    .filter((v): v is string => typeof v === 'string' && v <= horizon)
     .reduce((a, b) => (a > b ? a : b), '');
 }
 
