@@ -908,14 +908,14 @@ const VariableUtils = {
 
     /**
      * Whether `@a += x` joins two Strings (see `_areJoinedStrings`).
-     * @param {object} node - The prism node of the assignment, which has the name of the variable.
+     * @param {object} assignment - The Ruby name of the variable (`name`) and the prism node of `x` (`value`).
      * @param {*} operand - The converted value (a value or a block).
      * @returns {boolean} true if it does.
      */
-    _isJoiningAssignment(node, operand) {
+    _isJoiningAssignment(assignment, operand) {
         return isJoinOfKinds(
-            stringKindOfUse(this._useOfReadNode(node)),
-            this._stringKindOfOperand(operand, node.value),
+            stringKindOfUse(this._useOfReadNode(assignment)),
+            this._stringKindOfOperand(operand, assignment.value),
         );
     },
 

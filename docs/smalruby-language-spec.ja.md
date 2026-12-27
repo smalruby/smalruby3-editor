@@ -446,7 +446,7 @@ greet("こんにちは")
 - 引数はふつうの引数（`def foo(a, b)`）だけです。キーワード引数（`def foo(name:)`）・既定値（`def foo(a = 1)`）・`*args`・`**opts`・`&blk`・`...` はエラーになります（どの行かがわかるエラー）
 - 引数には代入できません（`name = "x"` や `name += 1` はエラー。ほかの変数に写してから変えてください）
 - クラスメソッド（`def self.method`）は定義できません
-- `attr_accessor`/`attr_reader`/`attr_writer` は class 定義の中で使えます（`attr_accessor :hp` のあと、`hp` で読み、`self.hp = 1` で入れる）
+- `attr_accessor`/`attr_reader`/`attr_writer` は class 定義の中で使えます（`attr_accessor :hp` のあと、`hp` で読み、`self.hp = 1` で入れ、`self.hp += 1` で変える）
 - メソッドのオーバーロードはできません
 - 再帰呼び出し（メソッドが自分を呼ぶこと）には制限があります（下の「戻り値」を参照）
 

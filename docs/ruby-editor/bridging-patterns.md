@@ -458,7 +458,9 @@ say(@h.length)
   - `attr_accessor=hp+mp` / `attr_reader=...` / `attr_writer=...`
   - `include=<module 名>`（順に）
   - 何も無いときは `@ruby:class` だけ。
-- **attr_accessor**: 生成器は注釈の名前を `_attrAccessorNames` に入れ、`@hp` を `hp`、`@hp = 1` を `self.hp = 1` と書く。
+- **attr_accessor**: 変換器は `hp`・`self.hp` を `@hp`、`self.hp = 1` を `@hp = 1`、`self.hp += 1`（`-=`・`*=`・`/=`・`%=` も）を `@hp += 1` と同じブロックにする。生成器は注釈の名前を見て、`@hp` を `hp`、`@hp = 1` を `self.hp = 1`、`@hp += 1` を `self.hp += 1` と書く。
+  - `attr_reader` は読むだけ、`attr_writer` は入れるだけ。`self.hp += 1` は読んで入れるので、`attr_accessor` でなければ「命令がまちがっています」のエラー。生成器も、できない側は `@hp` のまま書く（`attr_reader :hp` なら `@hp = 1`・`@hp += 1` と `hp`。`_attrReaderNames`・`_attrWriterNames`）。同じ名前を `attr_reader` と `attr_writer` の両方に書くと `attr_accessor` になる。
+  - `attr_accessor :x` のように、もとからある命令と同じ名前のときは、`self.x = 1` も `self.x += 1` も変数 `@x` を変える。属性に無い名前の `self.x += 10` は、もとからある命令のまま。
 - **initialize**: 中の `@x = 10`（ステージは `$x`）は、ブロックではなく変数の初期値になる（`initialize-handler.js`）。引数と `super` はスプライトのコメント `@ruby:initialize:args=(a, b),super` / `super=(1, 2)` に残す。
   - attr_accessor（`attr_reader` / `attr_writer`）の変数は、initialize に書かなくても変数ができるので、生成器はふだん initialize に書かない。initialize で値を入れた attr_accessor の変数だけ、名前を `@ruby:initialize:attr=hp+mp` に残し、生成器はその変数を initialize に書く。
   - 注釈の部分は、かっこの外の `,` で区切って読む（`super=(foo(1)),attr=hp` の `super(foo(1))` もそのまま戻る）。
@@ -520,7 +522,7 @@ end
 
 **できないこと**（エラーになる形）: class の中に直接書いた命令（`wrongInstructionInClass`）、ステージの class に別の親クラス（`invalidStageSuperclass`）、`initialize` の中の代入以外の文（`invalidInitializeBody`）、スプライトの `initialize` での `$x =`（`wrongVariableScopeInInitialize`）、入れ子の module、module の中の `def` 以外、`module_function`、`extend`、ステージでの module / include、Ruby v1 での class / module。
 
-**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-roundtrip/super-argument-call.test.js`（`super` の引数の中の呼び出し）、`ruby-roundtrip/super-boolean-argument.test.js`（`super` の真偽値の引数）、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
+**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-roundtrip/super-argument-call.test.js`（`super` の引数の中の呼び出し）、`ruby-roundtrip/super-boolean-argument.test.js`（`super` の真偽値の引数）、`ruby-roundtrip-class-attr-accessor.test.js`、`ruby-roundtrip/attr-operator-write.test.js`（`self.w += 1`）、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
 
 ### P7. シンボル
 
@@ -869,7 +871,7 @@ move(30) # うしろ
 | `$a` | ステージの変数 `a`（すべてのスプライト用） | `$a` |
 | `@a`（ステージのコード） | ステージの変数 `a` | `$a`（ステージの変数はいつも `$`。往復で `@a` が `$a` になる） |
 | `a` | `_a_<番号>_`（→ P1） | `a` |
-| `attr_accessor :a` の `@a` | スプライトの変数 `a` | `a` / `self.a = ...`（→ P6） |
+| `attr_accessor :a` の `@a` | スプライトの変数 `a` | `a` / `self.a = ...` / `self.a += ...`（→ P6） |
 | 定数 `FOO` | 無い | — |
 
 - 変数の注釈は `@ruby:lvar` だけ（`@ruby:variable` という注釈は無い）。変数の名前と置き場所（スプライトかステージか）で種類がわかるので、インスタンス変数とグローバル変数には注釈を付けない。
@@ -880,7 +882,7 @@ move(30) # うしろ
 - 自分で作ったメソッドの値を入れた変数（`@w = foo("q")`・`$w`・ローカル・写しの `@v = @w`・`super(n)` の値）は「分からない」（`unknown`）とみなす。`foo("q") + "-"` と同じく、右が文字列のリテラルのとき（`@w + "-"`・`@w += "-"`・`@w + "#{@x}さん"`）だけ「（ ）と（ ）」にし、ほか（`@w + 1`・`@w + foo(2)`・`@w += 1`・`@w + @s`）は足し算のまま。
   - ほかの所で数も入れる変数（`@w = 0` のあとに `@w = foo("q")`）は、読む所の直前に入れた値で決める（変換器の変数の `hasMethodValue`）。直前がメソッドの値ならつなぎ、数（`@w = 5`）や数の計算（`@w += 1`）ならエラーのまま。
   - `def initialize` の数の代入は、ほかにその変数への代入が無いときだけ「数を入れている」と数える（`analysis.js` の `decideInitialNumbers`）。生成器はスプライトの変数をどれも `@w = 0` と書くので、数えると、Ruby に戻したクラスを変換しなおせない。`attr_accessor :w` の `self.w = 5` のように、属性に数だけを入れるときは「数を入れている」のまま（`self.w = foo("q")` があれば数えない）。
-- 左も右も文字列と分かる `+`（`"ab".reverse + "cd".reverse`・それを Ruby に戻した `@_ret1 + @_ret2`・`@a[0] + @a[1]`・`@a += "cd".reverse`）も「（ ）と（ ）」にする（`variable-utils.js` の `_areJoinedStrings`）。Ruby と同じく `"3".reverse + "4".reverse` は `"34"`。ただし、両方とも `gets`・`answer`・`console.gets` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`、`gets` を入れた変数どうし）は、2 つの数を聞いて足すプログラムの動きを変えないよう、足し算のままにする（`isJoinOfKinds`）。`gets` の値が引数・リスト・ほかのスプライトの変数をとおって来たときは見分けられないので、`def f(s)` の中の `s.split(" ")[0] + s.split(" ")[1]` は Ruby と同じ「つなぐ」になる。片方でも、文字列か分からない値（引数・一度も代入しない変数・`max` など）なら足し算。`@_ret<番号>` は文ごとに使い回すので、コード全体ではなく、直前に入れた値で決める（`_rememberSavedValue`）。
+- 左も右も文字列と分かる `+`（`"ab".reverse + "cd".reverse`・それを Ruby に戻した `@_ret1 + @_ret2`・`@a[0] + @a[1]`・`@a += "cd".reverse`）も「（ ）と（ ）」にする（`variable-utils.js` の `_areJoinedStrings`）。Ruby と同じく `"3".reverse + "4".reverse` は `"34"`。ただし、両方とも `gets`・`answer`・`console.gets` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`、`gets` を入れた変数どうし）は、2 つの数を聞いて足すプログラムの動きを変えないよう、足し算のままにする（`isJoinOfKinds`）。`attr_accessor :w` / `attr_writer :w` の `self.w = gets` も `@w = gets` と同じに数える。`gets` の値が引数・リスト・ほかのスプライトの変数をとおって来たときは見分けられないので、`def f(s)` の中の `s.split(" ")[0] + s.split(" ")[1]` は Ruby と同じ「つなぐ」になる。片方でも、文字列か分からない値（引数・一度も代入しない変数・`max` など）なら足し算。`@_ret<番号>` は文ごとに使い回すので、コード全体ではなく、直前に入れた値で決める（`_rememberSavedValue`）。
 
 **往復の例**:
 

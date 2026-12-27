@@ -415,7 +415,7 @@ greet("hello")
 - Only plain arguments (`def foo(a, b)`) are supported. Keyword arguments (`def foo(name:)`), default values (`def foo(a = 1)`), `*args`, `**opts`, `&blk` and `...` are errors (the error tells the line)
 - Arguments cannot be assigned to (`name = "x"` and `name += 1` are errors; copy the argument to another variable and change that one)
 - Class methods (`def self.method`) cannot be defined
-- `attr_accessor`/`attr_reader`/`attr_writer` can be used in a class definition (after `attr_accessor :hp`, read it with `hp` and set it with `self.hp = 1`)
+- `attr_accessor`/`attr_reader`/`attr_writer` can be used in a class definition (after `attr_accessor :hp`, read it with `hp`, set it with `self.hp = 1` and change it with `self.hp += 1`)
 - Method overloading is not supported
 - Recursion (a method that calls itself) has limits (see "Return Values" below)
 
