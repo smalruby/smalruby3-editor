@@ -542,7 +542,7 @@ export class ClassroomStack extends cdk.Stack {
       entry: path.join(__dirname, '../lambda/handler.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(30),
-      memorySize: 256,
+      memorySize: 1024,
       logGroup,
       environment: {
         CLASSROOMS_TABLE_NAME: this.classroomsTable.tableName,
