@@ -4,7 +4,7 @@
 
 Playwright MCP および Selenium integration tests で使用する `data-testid` 属性の完全な一覧です。
 
-> **クラス管理の data-testid はこの一覧だけに書く。** 画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない（`.claude/rules/scratch-gui/e2e-test.md` もここを参照する）。testid を追加・変更したら、この一覧だけを更新する。
+> **[画面カタログ](screens/README.md)に移した画面の data-testid は、その画面のファイルにある。** それ以外は、この一覧だけに書く。画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない。testid を追加・変更したら、どちらか 1 か所だけを更新する。
 
 > **はじめて開いた端末には、メニューバーの「クラス」が無い。** 生徒は `?classcode=` か参加の記録（`smalruby:classroom`）を入れて開き、先生は設定の「クラス管理...」から入る。
 > 入り方の正は [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」。
@@ -225,40 +225,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-join-teacher-hint` | div | ヒントの下の先生向けの小さな案内「あなたは先生ですか？…」 |
 | `classroom-teacher-link` | button | 先生向けの「クラス管理を開く」。生徒の「クラス」を閉じて先生のクラス管理を開く |
 
-### 生徒: 席番号選択
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-seat-grid` | div | 席番号グリッド |
-| `classroom-seat-heading` | div | 見出しの行（「出席番号を選んでください」と、あれば `classroom-seat-previous`） |
-| `classroom-seat-previous` | div | 見出しと同じ行の「前回は NN 番でした」（この PC で同じクラスに前に入った番号があるときだけ。localStorage `smalruby:classroom:lastSeats`） |
-| `classroom-seat-{n}` | button | 番号 n のボタン。どの番号も同じ見た目で押せる。前回の番号は `data-previous="1"`（光る枠だけで、選ばれない。`aria-describedby` で `classroom-seat-previous` を指す） |
-| `classroom-selected-seat` | div (hidden) | 選択中の席番号 |
-| `classroom-seat-number-toggle` | button | 「番号が見つからないとき」（グリッドの下）。押すと番号入力フォームが開く（開いたあとは消える） |
-| `classroom-seat-number-form` | form | 出席番号の数値入力フォーム（`classroom-seat-number-toggle` を押したときだけ、グリッドの下） |
-| `classroom-seat-number-input` | input | 出席番号の入力欄（1〜定員。全角数字も可） |
-| `classroom-seat-number-submit` | button | 「この番号にする」。確認へ |
-| `classroom-seat-number-error` | div | 範囲外・数字以外の入力エラー |
-| `classroom-seat-lost-banner` | div | 右の列の「もう一度、出席番号を選んでください。」（別の端末が席を引き継いだなどでセッションが切れたとき） |
-| `classroom-seat-confirm` | div | 席を選んだあとの確認ステップ（座席グリッドの代わりに表示。確認の文・主ボタン・「選び直す」を含む） |
-| `classroom-seat-confirm-message` | div | 大きな確認「あなたの出席番号は NN 番でまちがいありませんか？」 |
-| `classroom-seat-reselect` | button | 「選び直す」（小さなリンク）。座席グリッドに戻る |
-| `classroom-confirm-seat` | button | 「はい、NN 番です」。その番号で参加（番号を選んだあとの確認にだけ表示） |
-| `classroom-seat-waiting` | div | 席を待つ画面（選んだ番号が 8 時間以内に使われていたとき、座席グリッドの代わりに表示。5 秒ごとに lookupClassroom を見張り、席が空いたら自動参加） |
-| `classroom-seat-waiting-message` | div | 待つ画面の文。はじめは `data-call="0"`、1 分たつと `data-call="1"`（「手をあげて、先生を呼んでください」） |
-| `classroom-seat-waiting-stop` | button | 「選び直す」。待つのをやめて座席グリッドに戻る（先生のお知らせも消える） |
-
-### 生徒: 参加完了
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-joined-details` | div | 参加詳細（クラス（学級）名 + 出席番号） |
-| `classroom-joined-class-name` | span | クラス（学級）名 |
-| `classroom-joined-seat-number` | span | 出席番号（0埋め2桁） |
-| `classroom-joined-assignment` | div | 課題名（課題名がある場合のみ） |
-| `classroom-joined-lesson-notice` | div | レッスンの課題のゴールのカードの入れ物（レッスンの課題のときだけ） |
-| `classroom-joined-goal` | section | ゴールのカード（「チャレンジを N こクリア（★ M こはかならず）」・レッスン・提出）。中の `classroom-joined-goal-count` / `-lessons` / `-next` は課題パネルの `classroom-assignment-goal-*` と同じ |
-
 ### 生徒: ステータス（おかえりなさい）
 
 参加中にクラスの画面を開いたとき（同じクラスに入り直したときもふくむ）の画面。主ボタンは 1 つ（`classroom-status-continue`、レッスンの課題のとちゅうは `classroom-continue-lesson-button`）。提出のボタンは無い（メニューバーの `classroom-menu-submit` から）。
@@ -302,26 +268,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-error-action` | button | セッション切れ時のアクションリンク |
 
 1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
-
-### 生徒: 提出確認
-
-メニューバーの「提出する」/「提出済み ✓」/「返却済み ✓」（`classroom-menu-submit`）から開く。提出済み・返却済みからは再提出の文言になる。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-submit-checking` | div | 「提出の状態を確かめています...」（開いた直後に verify-session を待つ間だけ。このあいだ見出し・サムネイル・主ボタンは出さず、「やめる」だけ押せる） |
-| `classroom-submit-preview` | img | サムネイルプレビュー |
-| `classroom-submit-teacher-comment` | div | 先生からのコメントの吹き出し（返却済みからの再提出のときだけ） |
-| `classroom-submit-cancel` | button | 「やめる」（小さなリンク。モーダルを閉じる。［提出してから移る］・ストリームの「前回の作品を出す」「この作品を出す」から開いたときは、元の画面へ戻る） |
-| `classroom-submit-confirm` | button | 主ボタン「提出する」（再提出では「もう一度提出する」。送信中だけ「提出中...」で押せない。送信中はクラスの画面も閉じられない） |
-
-### 生徒: 提出できました
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-submit-done-title` | div | 大きな「提出できました ✓」 |
-| `classroom-submit-done-continue` | button | 主ボタン「つづける」（モーダルを閉じる） |
-| `classroom-submit-done-back-to-today` / `classroom-submit-done-back-to-today-note` | button / small | ストリームの「前回の作品を出す」「この作品を出す」から出したときの主ボタン「今日の課題にもどる」と、今日の課題名（今日の課題へ移る） |
 
 ### 課題配信
 
@@ -403,23 +349,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-submit-no` / `-yes` | input (radio) | 「提出しない（レッスンだけ）」（既定）/「最後に作品も提出する」 |
 | `classroom-lesson-dropped-notice` | p | 保存したチャレンジを外したときの注意（送られた進み具合は残るが数えない） |
 | `classroom-assignment-save` | button | 課題を保存（「説明」タブのときだけ、課題詳細の「✕ ＋ 課題名」の行の右端） |
-
-### 生徒: 始め方（主ボタン・ほかの始め方）
-
-参加完了（`student-joined`）と、参加した直後の課題パネルの最後のページに出す（[ui-ux.md の「始め方を決める順番」](ui-ux.md#始め方を決める順番)）。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-start-method` | div | 始め方のまとまり。`data-main` = 決めた始め方（`current` この課題で出した作品 / `previous` 前回の作品 / `starter` スターター / `keep` いまの作品のまま / `lesson` レッスン表を開く） |
-| `classroom-start-main` | button | 主ボタン（決めた始め方 1 つ）。押すとその作品で始める（読み込んでモーダルを閉じる。`keep` は何も読み込まずに閉じる・`lesson` はレッスン表を開く） |
-| `classroom-start-main-note` | small | 主ボタンの 2 行目（何を開くか。提出日時・前回の課題名など） |
-| `classroom-start-wait` | span | 参加した直後の課題パネルで、読むのを待つ間の主ボタンの文字「よく読もう… 3」（待つ間は主ボタンと「ほかの始め方」を押せない。待ち終わると消える） |
-| `classroom-start-others-toggle` | button | 小さなリンク「ほかの始め方」（`aria-expanded`）。ほかに始め方が無いときは描画しない |
-| `classroom-start-others` | div | 開いたときに同じ行に並ぶ残りの始め方 |
-| `classroom-start-other-{kind}` | button | 残りの始め方の小さなリンク（`kind` = `current` / `previous` / `starter` / `keep`） |
-| `classroom-replace-confirm` | div (`role="alertdialog"`) | 保存していない作品を置きかえる前の確認。始め方（参加完了・課題パネル）と「おかえりなさい」のボタンの並びの代わりに出る |
-| `classroom-replace-confirm-confirm` | button | 確認の［置きかえて開く］ |
-| `classroom-replace-confirm-cancel` | button | 確認の［やめる］（Esc も同じ。元の並びに戻る） |
 
 ### 課題パネル（生徒）
 
@@ -994,10 +923,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-kicked-banner` | div | 生徒の seat 画面に表示する「先生によって退室させられました」バナー |
-| `classroom-kicked-banner-dismiss` | button | バナーの × |
-| `kick-request-rejected-banner` | div | 「先生が、出席番号NNの席を用意しませんでした。先生に声をかけてください。」（ことわられた / 1 時間の TTL が切れた） |
-| `kick-request-rejected-banner-dismiss` | button | × ボタン |
 | `classroom-seat-kick-request-{seatNumber}` | span | 先生の課題詳細の座席グリッドに表示する退室依頼アイコン（`classroom-status-icon-kickRequested`）のバッジ |
 | `classroom-member-kick-request-panel` | div | 先生メンバー詳細パネルに表示される依頼一覧 |
 | `classroom-kick-request-row-{requestId}` | div | 1 リクエストの行 |
