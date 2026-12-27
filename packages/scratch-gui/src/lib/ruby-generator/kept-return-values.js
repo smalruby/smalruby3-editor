@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (return values kept before they change, issue #5344) ===
 import {
+    beginLoopBodyOf,
     caseInfoOf,
     caseSubjectStatementOf,
     isCaseSubjectCall,
@@ -432,6 +433,26 @@ export default function (Generator) {
     };
 
     /**
+     * The method blocks of the body of `begin ... end while cond`, which is there two times: before the loop, and in
+     * it. Only the one in the loop is written, but a block after the loop reads the value of the one before it.
+     * @param {Array<object>} blocks - The blocks of the target.
+     * @returns {Map<string, Array<string>>} The ids of the same method blocks, by the id of each of them.
+     */
+    const sameMethodBlocksOf = (blocks) => {
+        const same = new Map();
+        const add = (id, other) => same.set(id, [...(same.get(id) || []), other]);
+        blocks.forEach((loop) => {
+            const { copy, body } = beginLoopBodyOf(Generator, loop) || { copy: [] };
+            copy.forEach((block, i) => {
+                if (!METHOD_OPCODES.includes(block.opcode)) return;
+                add(block.id, body[i].id);
+                add(body[i].id, block.id);
+            });
+        });
+        return same;
+    };
+
+    /**
      * Decide which return values of the current target are kept, before its code is made.
      */
     Generator.keepReturnValues = function () {
@@ -446,6 +467,13 @@ export default function (Generator) {
         const readers = [];
         const calledAgain = new Set();
         const alreadyRead = new Set();
+        const sameMethodBlocks = sameMethodBlocksOf(Object.values(blocks));
+        const keep = (id, name, isSubject) => {
+            if (this.keptReturnNames_.has(id)) return;
+            this.keptReturnNames_.set(id, name);
+            if (isSubject) this.subjectCallsInLines_.add(id);
+            (sameMethodBlocks.get(id) || []).forEach((other) => keep(other, name, isSubject));
+        };
         const decide = (reader) => {
             const methodBlock = methodBlockBefore(this, reader);
             if (!methodBlock || this.keptReturnNames_.has(methodBlock.id)) return;
@@ -471,8 +499,7 @@ export default function (Generator) {
             const isReadAgain = alreadyRead.has(methodBlock.id);
             alreadyRead.add(methodBlock.id);
             if (canChange(reader, methodBlock, pathTo(reader, methodBlock), isReadAgain)) {
-                this.keptReturnNames_.set(methodBlock.id, this.unusedReturnName());
-                if (isSubject) this.subjectCallsInLines_.add(methodBlock.id);
+                keep(methodBlock.id, this.unusedReturnName(), isSubject);
             }
         };
         // In the order of the lines

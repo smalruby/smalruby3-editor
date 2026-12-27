@@ -263,6 +263,66 @@ const CASES = [
         ruby: `@x = "ab"\n@_ret1 = @x.reverse\ncase @_ret1\nwhen @_ret1\n  @x = "zz"\nend\n@got = @_ret1`,
         values: { got: 'ba' },
     },
+    // The body of `begin ... end while` is there two times, and is written in the loop only
+    {
+        name: 'a case in begin ... end while, read after the loop',
+        code: `@x = "ab"\nbegin\n  case @x.reverse\n  when "ba"\n    @x = "cd"\n    @r = 1\n  else\n    @r = 2\n  end\nend while @r == 1\n@x = "zz"\n@got = "READ"`,
+        ruby: `@x = "ab"\nbegin\n  @_ret1 = @x.reverse\n  case @_ret1\n  when "ba"\n    @x = "cd"\n    @r = 1\n  else\n    @r = 2\n  end\nend while @r == 1\n@x = "zz"\n@got = @_ret1`,
+        values: { r: '2', got: 'dc' },
+    },
+    {
+        name: 'a case in begin ... end while, read in the condition',
+        code: `@x = "ab"\nbegin\n  case @x.reverse\n  when "ba"\n    @x = "cd"\n  when "dc"\n    @x = "ef"\n  end\n  @r = @r + 1\nend while "READ" == "ba"`,
+        ruby: `@x = "ab"\nbegin\n  @_ret1 = @x.reverse\n  case @_ret1\n  when "ba"\n    @x = "cd"\n  when "dc"\n    @x = "ef"\n  end\n  @r = @r + 1\nend while @_ret1 == "ba"`,
+        values: { r: '2', x: 'ef' },
+    },
+    {
+        name: 'a method in begin ... end while, read after the loop',
+        code: `@x = "ab"\nbegin\n  @q = @x.reverse\n  @x = "cd"\nend while @q == "ba"\n@x = "zz"\n@got = "READ"`,
+        ruby: `@x = "ab"\nbegin\n  @_ret1 = @x.reverse\n  @q = @_ret1\n  @x = "cd"\nend while @q == "ba"\n@x = "zz"\n@got = @_ret1`,
+        values: { q: 'dc', got: 'dc' },
+    },
+    {
+        name: 'a case in begin ... end while in another one, read after the inner loop',
+        code: `
+            @x = "ab"
+            @n = 0
+            begin
+              begin
+                case @x.reverse
+                when "ba"
+                  @x = "cd"
+                  @r = 1
+                else
+                  @r = 2
+                end
+              end while @r == 1
+              @x = "ab"
+              @got = "READ"
+              @n = @n + 1
+            end while @n < 2
+        `,
+        ruby: `
+            @x = "ab"
+            @n = 0
+            begin
+              begin
+                @_ret1 = @x.reverse
+                case @_ret1
+                when "ba"
+                  @x = "cd"
+                  @r = 1
+                else
+                  @r = 2
+                end
+              end while @r == 1
+              @x = "ab"
+              @got = @_ret1
+              @n = @n + 1
+            end while @n < 2
+        `,
+        values: { r: '2', got: 'dc', n: '2' },
+    },
     // Nothing that the method reads is changed: the Ruby stays as it was
     {
         name: 'nothing is changed',

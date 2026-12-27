@@ -151,8 +151,8 @@ const isInBodyCopy = (Generator, block) =>
  * blocks screen), null: they are written as they are, and the loop is written as a plain loop.
  * @param {object} Generator - The RubyGenerator.
  * @param {object} loop - The control_repeat_until block.
- * @returns {?{copy: Array, calls: Array}} The blocks of the body and those of the calls before the loop, in
- *     order, or null.
+ * @returns {?{copy: Array, calls: Array, body: Array}} The blocks of the body and those of the calls before the
+ *     loop, and the blocks of the body in the loop, in order, or null.
  */
 export const beginLoopBodyOf = (Generator, loop) => {
     if (!loop || !isBeginLoop(Generator.getCommentText(loop))) {
@@ -189,7 +189,7 @@ export const beginLoopBodyOf = (Generator, loop) => {
             const sigY = chainSignature(Generator, { ...y, next: null });
             return sigX === sigY;
         });
-    return same(copy, body) && same(callsBefore, calls) ? { copy, calls: callsBefore } : null;
+    return same(copy, body) && same(callsBefore, calls) ? { copy, calls: callsBefore, body } : null;
 };
 
 /**

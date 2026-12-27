@@ -275,6 +275,7 @@ end
       ```
 
       `case` の式の中で読む分（`when` ごとにある、比べるブロックの左）は、`case` の行の 1 回と数える（`isInSubjectOfCase`）。ほかに読む所が無ければ、`case @x.reverse` のまま。
+    - `begin ... end while` の中のメソッドの値を、くり返しのあとや条件で読む所も同じ。中身のブロックは、くり返しの前と中に 2 つあり（P12）、Ruby に書くのは中の分だけなので、2 つの同じメソッドブロックに同じ名前の控えを付ける（`sameMethodBlocksOf`）。前の分だけに付けると、代入の行の無い `@_ret1` を読んでしまう。
     - くり返しの条件のためにもう一度呼ぶ形（`until @x.reverse == "ab"` と、中でも `@_ret<番号>` に入れ直す形）のメソッドは、生成器では控えない。くり返しの前で控えると、条件の値が変わらなくなり、くり返しが終わらない。この値を**くり返しのあとで**「戻り値」で読む所は、メソッドの呼び出しをもう一度書く。そこまでに変数が変わっていると、VM の値と違う。
     - 控えても VM の値と違うことがある形: `split` の値の控えに配列の `[]` を使うと、空白のある項目が分かれる。`lines` の控えを文字として読むと末尾の改行 1 つが、数の文字（`"03"`）を並べた `sort` の控えを文字として読むと頭の 0 が違う。
     - どれも当てはまらなければ、これまでどおり呼び出しをもう一度書く。
@@ -357,7 +358,7 @@ say(@_ret1.length + @_ret2.length)
 
 **できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`comparison-with-two-methods.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`、`ruby-roundtrip/case-return-value-changed.test.js`（VM で動かす）、`ruby-roundtrip/trailing-comment-of-method-line.test.js`（行末のコメント）。
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`comparison-with-two-methods.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）、`ruby-roundtrip/case-return-value-changed.test.js`（VM で動かす）、`ruby-roundtrip/trailing-comment-of-method-line.test.js`（行末のコメント）。
 
 ### P4. 配列とリスト
 
