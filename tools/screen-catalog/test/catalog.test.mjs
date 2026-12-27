@@ -48,8 +48,8 @@ test('missingInCatalog: 足し忘れだけを出す', () => {
 });
 
 test('unknownInSource: 部品が足して作る名前は「ある」、消えた名前は「無い」', () => {
-    const src = 'testId="classroom-carousel" data-testid={`${testId}-prev`} data-testid="classroom-a"';
-    assert.deepEqual(unknownInSource(['classroom-a', 'classroom-carousel-prev', 'classroom-gone', 'classroom-seat-{n}'], src), [
+    const src = 'testId="classroom-carousel" data-testid={`${testId}-prev`} data-testid="classroom-a" data-testid={`classroom-menu-${id}-badge`}';
+    assert.deepEqual(unknownInSource(['classroom-a', 'classroom-carousel-prev', 'classroom-menu-notice-badge', 'classroom-gone', 'classroom-seat-{n}'], src), [
         'classroom-gone',
         'classroom-seat-{n}',
     ]);
