@@ -155,7 +155,7 @@ const taskIssuesIo = require('./task-issues-io');
 // EPIC 単位の確認（#2385）: 判断は epic-flow.js、実行のつなぎは epic-merge.js
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
-    applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
+    applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, epicDeferRuns, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
 const { epicTopicBranch } = require('./release-merge');
@@ -2013,6 +2013,7 @@ async function dispatchInScope(item, cfg, state, log) {
         const outcome = resolveRunOutcome(parsed.result, {
             epicFlow, priorStatus: item.status, priorAiStatus: item.aiStatus,
             fixBaseRound: await epicFixBaseRound({ epicFlow, phase: parsed.result.phase, pr }, cfg, log),
+            deferRuns: await epicDeferRuns({ epicFlow, phase: parsed.result.phase, pr }, cfg, log),
         });
         // フェーズが Issue を閉じていたら Close にそろえる（#2540。Status が空に戻ると New Item として
         // また triage が走る）。プロンプトの nextStatus に頼らず、GitHub の状態を見て決める
@@ -2058,11 +2059,13 @@ async function dispatchInScope(item, cfg, state, log) {
         const wantHitl = closedByRun ? false : outcome.hitl;
         await syncFacesAfterIntents({ ...item, hitlLabel: wantHitl }, intents, cfg, log);
         // hitl の質問（questions）をモニターに出し、Issue にもマーカー付きで書く（U2）
-        if (state.answerStore) {
+        // 後続の EPIC へ出した相談（#5391）は、人間に聞かないので出さない
+        if (state.answerStore && !['defer', 'fix'].includes(outcome.plan)) {
             await monitorAnswers.recordHitlQuestions(item.issue, parsed.result, { cfg, store: state.answerStore, log })
                 .catch((e) => log(`#${item.issue}: monitor questions failed: ${e.message}`));
         }
-        await applyEpicRunSideEffects(item, parsed.result, outcome, { pr }, cfg, log, {
+        await applyEpicRunSideEffects(item, parsed.result, outcome, { pr, epicFlow }, cfg, log, {
+            enroll: (r) => applyFollowUpEnroll(r, { parentBase: baseBranch, parentPrOpen: Boolean(pr), answerStore: state.answerStore }, cfg, log),
             onDecisions: (epic, count) => recordEpicDecisionCount(state, epic, count),
         });
         // 協調的チェックポイント（EPIC #906）: 保険commit・continuation コメント・反復上限

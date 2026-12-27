@@ -70,7 +70,6 @@ describe('buildClassroomStudentEvent', () => {
             [
                 'join_code',
                 'seat_view',
-                'seat_idle_guide',
                 'seat_select',
                 'kick_request',
                 'start_view',
@@ -342,12 +341,12 @@ describe('項目ごとの値 (FYI2)', () => {
         const event = buildClassroomStudentEvent('seat_select', {
             seconds: '12',
             is_previous: 'yes',
-            after_guide: true,
+            others_opened: true,
             others_count: Number.NaN,
         });
         expect(event.seconds).toBeUndefined();
         expect(event.is_previous).toBeUndefined();
-        expect(event.after_guide).toBe(true);
+        expect(event.others_opened).toBe(true);
         expect(event.others_count).toBeUndefined();
     });
 });

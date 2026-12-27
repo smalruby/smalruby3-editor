@@ -1232,30 +1232,6 @@ $teacher-screen-padding-top: $space-small;
     color: $membership-blue;
 }
 
-/* Occupied seats must still look pressable: pressing one asks the teacher
-   to free it, and a grey "disabled" look kept students away from their own
-   seat (#1796). */
-.seat-taken {
-    flex-direction: column;
-    gap: 1px;
-    padding: 0.25rem 0.2rem;
-    background-color: $color-seat-joined;
-    color: $color-seat-joined-text;
-    /* 枠は透明にして大きさをそろえる（光るときだけ色が付く） */
-    border: 2px solid transparent;
-}
-
-.seat-taken:hover {
-    background-color: $color-seat-joined-hover;
-    border-color: transparent;
-    color: $color-seat-joined-text;
-}
-
-.seat-taken:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-}
-
 .error-text {
     color: $color-error;
     font-size: 0.85rem;
@@ -1381,72 +1357,6 @@ $teacher-screen-padding-top: $space-small;
 
 .kick-request-rejected-text {
     flex: 1;
-}
-
-.kick-request-pending-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    background-color: #e3f2fd;
-    border: 1px solid #2196f3;
-    border-radius: 8px;
-    padding: 0.8rem 1rem;
-    margin-bottom: 1rem;
-    color: #0d47a1;
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-
-.kick-request-dialog {
-    background-color: #fff;
-    border-radius: 8px;
-    padding: 1rem 1.2rem;
-    margin: 0 auto;
-    max-width: 28rem;
-}
-
-.kick-request-dialog-title {
-    font-size: 1.05rem;
-    margin: 0 0 0.6rem 0;
-    color: #1a1a4e;
-}
-
-.kick-request-dialog-body {
-    font-size: 0.9rem;
-    color: #575e75;
-    margin: 0 0 0.8rem 0;
-    line-height: 1.5;
-}
-
-.kick-request-reason-input {
-    width: 100%;
-    box-sizing: border-box;
-    font-size: 0.9rem;
-    font-family: inherit;
-    padding: 0.5rem;
-    border: 1px solid #d9d9d9;
-    border-radius: 4px;
-    resize: vertical;
-}
-
-.kick-request-dialog-error {
-    margin-top: 0.5rem;
-    color: $color-error;
-    font-size: 0.85rem;
-}
-
-/* 主ボタンは横幅いっぱい、「やめる」は下の導線の行の左（#3864）。番号の確認と同じ形 */
-.kick-request-dialog-buttons {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: $space-medium;
-    margin-top: $space-large;
-}
-
-.kick-request-dialog-cancel {
-    align-self: flex-start;
 }
 
 .kicked-banner-text {
@@ -5949,20 +5859,6 @@ $seat-tile-min: 36px;
     gap: 3px;
 }
 
-.seat-button-icon {
-    display: inline-flex;
-}
-
-/* One line, except where the locale puts a line break in the label: the
-   hiragana label is too wide for a 10-column seat on one line. */
-.seat-in-use-label {
-    font-size: 0.62rem;
-    font-weight: bold;
-    line-height: 1;
-    white-space: pre;
-    text-align: center;
-}
-
 /* --- Seat selection: number input, guide and confirmation (#1198) --- */
 
 .seat-number-form {
@@ -6013,91 +5909,6 @@ $seat-tile-min: 36px;
         0 0 10px 3px rgba(255, 171, 25, 0.7);
 }
 
-/* Guide next to the grid: after 30 seconds without a pick, or at once when
-   the previous seat is in use (#1796). */
-.seat-idle-guide {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-    padding: 0.75rem 0.9rem;
-    border-radius: 8px;
-    background-color: #fff8e1;
-    border: 2px solid #ffab19;
-    color: #575e75;
-    font-size: 0.95rem;
-    font-weight: bold;
-    line-height: 1.5;
-}
-
-.seat-idle-guide-text {
-    min-width: 0;
-}
-
-.seat-guide-sample {
-    flex: 0 0 auto;
-    width: 52px;
-    cursor: default;
-}
-
-.seat-guide-sample:hover {
-    background-color: $color-seat-joined;
-    border-color: transparent;
-    color: $color-seat-joined-text;
-}
-
-/* Occupied seats glow once, slowly. With reduced motion only the frame
-   colour changes. */
-.seat-flash {
-    border-color: #ff8c1a;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .seat-flash {
-        animation: seat-flash-once 2.4s ease-in-out 1;
-    }
-}
-
-@keyframes seat-flash-once {
-    0%,
-    100% {
-        box-shadow: 0 0 0 0 rgba(255, 140, 26, 0);
-        background-color: $color-seat-joined;
-    }
-    50% {
-        box-shadow: 0 0 12px 4px rgba(255, 140, 26, 0.8);
-        background-color: #fff1dc;
-    }
-}
-
-/* The previous seat keeps its frame while it glows. */
-@keyframes seat-flash-once-previous {
-    0%,
-    100% {
-        box-shadow:
-            0 0 0 3px #ffab19,
-            0 0 10px 3px rgba(255, 171, 25, 0.7);
-        background-color: $color-seat-joined;
-    }
-    50% {
-        box-shadow:
-            0 0 0 3px #ffab19,
-            0 0 14px 6px rgba(255, 140, 26, 0.9);
-        background-color: #fff1dc;
-    }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .seat-previous.seat-flash {
-        animation-name: seat-flash-once-previous;
-    }
-}
-
-.seat-typed {
-    outline: 3px solid #ff9800;
-    outline-offset: 1px;
-}
-
 .seat-confirm {
     margin: 0.5rem 0;
     padding: 0.8rem 1rem;
@@ -6108,15 +5919,11 @@ $seat-tile-min: 36px;
 }
 
 .seat-confirm-title {
+    /* 日本語を文節で折る（使えないブラウザでは今までどおり） */
+    word-break: auto-phrase;
     font-size: 1.6rem;
     font-weight: bold;
     color: #0b8e69;
-}
-
-.seat-confirm-note {
-    margin-top: 0.3rem;
-    font-size: 0.85rem;
-    color: #575e75;
 }
 
 /* --- Seat selection: one way to pick (#1305 S1) --- */
@@ -6140,10 +5947,38 @@ $seat-tile-min: 36px;
     margin-top: $space-large;
 }
 
-.kick-request-pending-note {
-    flex-basis: 100%;
-    margin-top: 0.3rem;
-    font-size: 0.85rem;
+/* 席を待つ画面（#5374）。はじめは先生が用意していることを、1 分たつと先生を呼ぶことを大きく伝える */
+.seat-waiting-step {
+    max-width: 36rem;
+}
+
+.seat-waiting,
+.seat-waiting-call {
+    padding: 1.5rem 1rem;
+    border: 2px solid #4c97ff;
+    border-radius: 8px;
+    background-color: #eaf3ff;
+    color: #575e75;
+    text-align: center;
+}
+
+.seat-waiting-call {
+    border-color: #ffab19;
+    background-color: #fff8e1;
+}
+
+.seat-waiting-title {
+    word-break: auto-phrase;
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.4;
+}
+
+.seat-waiting-note {
+    word-break: auto-phrase;
+    margin: 0.6rem 0 0;
+    font-size: 1rem;
+    line-height: 1.6;
 }
 
 /* ストリーム（B5）: 課題の作成・アーカイブ・自動削除の予定。行を押すとその課題へ。 */

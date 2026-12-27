@@ -19,7 +19,6 @@ const CLASSROOM_STUDENT_CATEGORY = 'classroom_student';
 const CLASSROOM_STUDENT_EVENTS = {
     JOIN_CODE: 'join_code',
     SEAT_VIEW: 'seat_view',
-    SEAT_IDLE_GUIDE: 'seat_idle_guide',
     SEAT_SELECT: 'seat_select',
     KICK_REQUEST: 'kick_request',
     START_VIEW: 'start_view',
@@ -45,7 +44,6 @@ const CLASSROOM_STUDENT_PARAM_KEYS = [
     'previous_seat',
     'previous_taken',
     'is_previous',
-    'after_guide',
     'main',
     'others_count',
     'kind',
@@ -85,7 +83,6 @@ const CLASSROOM_STUDENT_PARAM_VALUES = {
     previous_seat: BOOLEAN,
     previous_taken: BOOLEAN,
     is_previous: BOOLEAN,
-    after_guide: BOOLEAN,
     main: ['current', 'previous', 'starter', 'keep', 'lesson', 'continue', 'this_submission', 'today'],
     others_count: NUMBER,
     kind: ['current', 'previous', 'starter', 'keep', 'lesson'],
