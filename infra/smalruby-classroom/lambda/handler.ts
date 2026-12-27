@@ -61,6 +61,7 @@ import {
   latestCommittedSubmission,
 } from './submission-lib';
 import { ttlWithinClassroom } from './retention-lib';
+import { googleClassroomMock, googleClassroomMockScenario } from './google-classroom-mock';
 import {
   BROADCAST_PARTITION,
   broadcastMarkTtl,
@@ -619,7 +620,9 @@ async function callGoogleClassroomAPI(
   operation = '',
 ): Promise<unknown> {
   const url = `https://classroom.googleapis.com/v1/${path}`;
-  const response = await fetch(url, {
+  // stg の確認では、Google の代わりにモックが答える（本番では使わない）。
+  const mock = googleClassroomMockScenario(accessToken, { stage: STAGE, devBypassToken: DEV_BYPASS_TOKEN });
+  const response = mock ? googleClassroomMock(mock, method, path) : await fetch(url, {
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,
