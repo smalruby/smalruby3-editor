@@ -90,6 +90,23 @@ Scratch のブロックだけでは元の Ruby の形がわからないことが
 | `findRubyMarker(block, '@ruby:syntax:case:')` / `rubyMarkerValue(block, '@ruby:symbol:')` | その形で始まる最初の注釈 / そのあとの値 |
 | `getRubyMarkerText(block)` | 注釈を `,` でつないだ文字列（注釈の組み合わせ全体を正規表現で見る古い読み方のため） |
 
+この 4 つは、**いまの変数と合わない注釈も除く**（`ruby-generator/current-markers.js` の `currentMarkersOf`）。コードタブのメニューで変数・リストを変えると、ブロックのフィールドだけが変わり、変換器が付けた注釈は残る。注釈の名前だけを読むと、変える前の変数が Ruby に出て、もう 1 度変換したときに変えた分が消える。変数・リストの名前を値に持つ注釈を足すときは、`isAboutVariable` に「どの名前のときに正しいか」を足す。
+
+| 注釈 | 使うのは、ブロックの変数・リストがいま次の名前のとき | 合わないとき |
+|---|---|---|
+| `@ruby:lvar:t:1` | `_t_1_`（ハッシュは `__hash_t_keys__<番号>_` / `__hash_t_values__<番号>_`） | ふつうの変数・リスト（`@b`）。ほかのローカル変数を選んだら、その `@ruby:lvar` として読む |
+| `@ruby:return:foo`・`:initialize` / `@ruby:return:foo:1` | `_return_foo_` / `_return_foo_1_` | ふつうの変数。`return x` の代入なら `@b = x` と `stop("this script")` |
+| `@ruby:syntax:+=` など | 代入する変数と、足す式の左の変数が同じ | `@b = t + 1` |
+| `@ruby:array:literal` / `@ruby:hash:literal` / `@ruby:hash:set` / `@ruby:hash:get` | 1 行にまとめるブロックのリストが全部そろっている（`blocksOfListLiteral`・`isHashValueRead`） | ブロックを 1 つずつ書く（`t.clear`・`t.push(3)`・`@b.push(4)`） |
+| `@ruby:literal` / `@ruby:symbol`（リストのブロック） / `@ruby:case_subject_call`（代入のブロック） | `__lit_<番号>__1_` / `_symbols_` / `_ret<番号>` か `_return_..._` | ふつうの変数・リスト |
+
+- メニューで変えたあと、ローカル変数が Ruby のローカル変数でなくなることがある（`isUnsetLocal`）。代入の前に読むことになった（代入を全部、または最初の代入だけ変えた・`do … end` の中の代入だけが残った）ときと、別のメソッド・別のスクリプトのローカル変数を選んだとき（メニューには `_t_1_` と、メソッドの `_t_2_` が並ぶ）。`t` と書くと、変えた分が消えるか、変換できない Ruby になる。
+    - そのローカル変数は、**どのブロックでも `@_t_1_` と書く**（代入もメソッドの中も）。変換器は `t` と `@_t_1_` を別の変数にするので、混ぜて書くと 1 つの変数が 2 つに割れる。
+    - 調べるのは、メニューで変えたと分かるローカル変数だけ（`changedLocals`: 注釈といまの名前が合わないブロック・ローカル変数を代入するのに注釈の無いブロック・`def` の外から中（中から外）のローカル変数を読む、注釈の無いブロック）。変えていない作品の Ruby は変わらない。
+    - そのハッシュは `h` という名前を持たないので、`{a: 1}`・`h[:a]` の形にせず、2 つのリストのブロックを 1 つずつ書く（`hasHashName`）。
+- `@b = 5`・`@b += 1` の変数をローカル変数に変えたら、`t = 5`・`t += 1` と書く（`currentMarkersOf` が、そのローカル変数の注釈を足して読む）。
+- テスト: `test/unit/lib/ruby-roundtrip/variable-changed-in-menu.test.js`。
+
 `getCommentText(block)` の文字列を `startsWith` / `===` / `split` で直接読まない。利用者の文が先に来ると注釈を見落とす。
 
 ### 注釈は「形が同じなら戻す」ための手がかり
@@ -98,6 +115,7 @@ Scratch のブロックだけでは元の Ruby の形がわからないことが
 
 - 例: `nil` を返すメソッドは、返す値を文字列 `""` のブロックにして `@ruby:nil` を付ける。生成器は値がまだ `""` のときだけ `nil` と書く（`data.js` の `data_setvariableto`）。
 - 例: `a >= b` の 3 つのブロックには同じ `@ruby:operator:>=:<番号>` を付け、生成器は内側の 2 つが同じ番号の目印を返したときだけ `a >= b` と書く（`operators.js`）。
+- 例: `t = 5` の変数をメニューで `b` に変えたら、`@ruby:lvar:t:1` が残っていても `@b = 5` と書く（`current-markers.js`。上の「読み方」）。
 
 ## 変換器が使う名前（予約された名前）
 
@@ -951,8 +969,8 @@ end
 
 | 種類 | 形 | 書く | 読む | 例 | パターン |
 |---|---|---|---|---|---|
-| `@ruby:lvar` | `@ruby:lvar:<名前>:<番号>` | 変換器 `variables.js` / `variable-hash-ops.js` / `smalruby-ruby.js` | 生成器 `data.js` / `data-list.js` / `variables.js` | `@ruby:lvar:a:1` | P1 |
-| `@ruby:return` | `@ruby:return:<メソッド>`、`:<番号>`（控え）、`:initialize`（初期化） | 変換器 `my-blocks.js` / `ast-handlers/expressions.js` | 生成器 `data.js` / `procedure.js` / `control.js`、変換器 `finish.js`（`ruby_*` を残してよいか） | `@ruby:return:foo:1` | P2 |
+| `@ruby:lvar` | `@ruby:lvar:<名前>:<番号>` | 変換器 `variables.js` / `variable-hash-ops.js` / `smalruby-ruby.js` | 生成器 `data.js` / `data-list.js` / `variables.js` / `current-markers.js` | `@ruby:lvar:a:1` | P1 |
+| `@ruby:return` | `@ruby:return:<メソッド>`、`:<番号>`（控え）、`:initialize`（初期化） | 変換器 `my-blocks.js` / `ast-handlers/expressions.js` | 生成器 `data.js` / `procedure.js` / `control.js` / `current-markers.js`、変換器 `finish.js`（`ruby_*` を残してよいか） | `@ruby:return:foo:1` | P2 |
 | `@ruby:return-bare` | `,@ruby:return-bare`（`@ruby:return` に足す） | 変換器 `expressions.js` | 生成器 `data.js` | `return` | P2 |
 | `@ruby:return-paren` | `,@ruby:return-paren` | 変換器 `expressions.js` | 生成器 `data.js` | `return (x + 1)` | P2 |
 | `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す。`nil` と比べる「=」には単独か `@ruby:operator:!=` に足す） | 変換器 `my-blocks.js` / `expressions.js` / `operators.js` | 生成器 `data.js` / `operators.js`、VM `koshien/index.js`（練習ゲーム） | `return nil`・`@a == nil` | P2・P9 |

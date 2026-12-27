@@ -1,4 +1,4 @@
-import { STRING_VALUE_MARKER } from '../ruby-markers';
+import { STRING_VALUE_MARKER, rubyMarkersOf } from '../ruby-markers';
 import DataListBlocks from './data-list.js';
 import { caseSubjectCallCode } from './scrub.js';
 
@@ -154,6 +154,19 @@ export default function (Generator) {
             }
         }
 
+        // === Smalruby: Start of another variable that keeps a return value ===
+        // The block after a call that keeps its value (`_return_foo_1_`) was changed to another variable
+        // (issue #5315): the call that waits is the value of this one, as the block runs just after it.
+        const kept = rubyMarkersOf(Generator.getCommentText(block))
+            .map((marker) => marker.match(/^@ruby:return:([^:,\s]+):(\d+)$/))
+            .find(Boolean);
+        const keptKey = kept && `${kept[1]}:${kept[2]}`;
+        if (kept && !markers.includes(kept[0]) && Generator.returnCallCache_?.[keptKey]) {
+            Generator.returnCallCache_[kept[1]] = Generator.returnCallCache_[keptKey];
+            delete Generator.returnCallCache_[keptKey];
+        }
+        // === Smalruby: End of another variable that keeps a return value ===
+
         // Check if this is a return value assignment
         if (comment && comment.includes('@ruby:return:')) {
             // Check if it is an evacuation block (has a number at the end) or initialize block
@@ -262,7 +275,11 @@ export default function (Generator) {
     };
 
     Generator.data_changevariableby = function (block) {
-        const variable = Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
+        // A local when the block was changed to it (issue #5315): the converter makes another block for `t += 1`
+        const local = Generator.rubyMarkerValue(block, '@ruby:lvar:');
+        const variable = local
+            ? local.split(':')[0]
+            : Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
         const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || 0;
         return `${variable} += ${Generator.nosToCode(value)}\n`;
     };

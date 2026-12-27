@@ -6,6 +6,7 @@ import ClassWrapper from './class-wrapper.js';
 import CodeFinisher from './code-finisher.js';
 import ColourBlocks from './colour.js';
 import ControlBlocks from './control.js';
+import CurrentMarkers from './current-markers.js';
 import DataBlocks from './data.js';
 import EncodingHelpers from './encoding.js';
 import EV3Blocks from './ev3.js';
@@ -205,6 +206,7 @@ RubyGenerator.getScripts = function () {
 
 EncodingHelpers(RubyGenerator);
 VariableHelpers(RubyGenerator);
+CurrentMarkers(RubyGenerator);
 ScrubHandler(RubyGenerator);
 SpriteNewGenerator(RubyGenerator);
 ClassWrapper(RubyGenerator);

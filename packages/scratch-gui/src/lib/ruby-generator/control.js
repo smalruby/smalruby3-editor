@@ -524,7 +524,13 @@ export default function (Generator) {
 
     Generator.control_stop = function (block) {
         if (Generator.hasRubyMarker(block, '@ruby:syntax:return')) {
-            return '';
+            // The block before it wrote `return`, unless its variable was changed (issue #5315)
+            const assignment = Generator.getBlock(block.parent);
+            const isChanged =
+                Generator.hasRubyMarker(assignment, '@ruby:syntax:return') &&
+                assignment.opcode === 'data_setvariableto' &&
+                !Generator.findRubyMarker(assignment, '@ruby:return:');
+            if (!isChanged) return '';
         }
         const target = Generator.quote_(Generator.getFieldValue(block, 'STOP_OPTION') || 'all');
         return `stop(${target})\n`;

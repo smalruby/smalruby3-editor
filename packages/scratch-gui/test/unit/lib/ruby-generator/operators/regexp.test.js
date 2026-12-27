@@ -143,6 +143,7 @@ describe('RubyGenerator/Operators/Regexp', () => {
             RubyGenerator.cache_.comments['block-id'] = {
                 text: '@ruby:lvar:r:1,@ruby:regexp:literal',
             };
+            RubyGenerator.getBlock = jest.fn().mockReturnValue(block);
             RubyGenerator.valueToCode = jest.fn().mockReturnValue('"/^hello/"');
             RubyGenerator.variableName = jest.fn().mockReturnValue('_r_1_');
             RubyGenerator.getFieldId = jest.fn().mockReturnValue('var-id');
