@@ -443,8 +443,19 @@ describe('LessonPartQuiz (#2134)', () => {
             addColumn('sprite-selector_sprite-selector_x', 1052, 1216);
             addColumn('stage-selector_stage-selector_x', 1220, 1292);
             window.innerHeight = 600;
-            renderQuiz({ questions: [{ rubyLine: 2, name }] });
-            expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '1172px', bottom: '16px', maxWidth: '224px' });
+            // 札は画面の端で止まるので（#4936）、列が入る幅の画面にする
+            const { innerWidth } = window;
+            window.innerWidth = 1300;
+            try {
+                renderQuiz({ questions: [{ rubyLine: 2, name }] });
+                expect(q('lesson-part-quiz-panel')).toHaveStyle({
+                    left: '1172px',
+                    bottom: '16px',
+                    maxWidth: '224px',
+                });
+            } finally {
+                window.innerWidth = innerWidth;
+            }
         });
 
         test('puts the panel at the bottom of the editor without the sprite pane', () => {
