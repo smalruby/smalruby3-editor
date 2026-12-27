@@ -809,7 +809,8 @@ const VariableUtils = {
 
     /**
      * Whether `x + "..."` is the string `+` although nothing tells that `x` is a String: the right
-     * side is a string literal and the code sets `x` to nothing else (a number, a list or a hash).
+     * side is a string literal (`"#{@y}..."` too, issue #5366) and the code sets `x` to nothing else
+     * (a number, a list or a hash).
      * In Ruby `x + "..."` runs only when `x` is a String (a number raises a TypeError), so the join
      * is the only block it can be. A name the code never sets, as `namae` of a program in the
      * Japanese mode that shows a name, was the wrong instruction (issue #2168). Nothing tells what a method of
@@ -820,7 +821,7 @@ const VariableUtils = {
      * @returns {boolean} true if `+` on the variable joins strings.
      */
     _isJoinedWithStringLiteral(variable, operand) {
-        if (!variable || variable.dataType || !this._isString(operand)) return false;
+        if (!variable || variable.dataType || !this._isStringLiteral(operand)) return false;
         if (variable.hasMethodValue) return true;
         const use = this._variableUsesOf(variable);
         return !use || (!use.notString && !use.list && !use.hash);

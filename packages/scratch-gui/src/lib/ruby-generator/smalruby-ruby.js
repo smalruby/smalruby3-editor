@@ -1,11 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
 import { METHODS_RETURNING_ARRAY } from '../ruby-to-blocks-converter/smalruby-ruby-definitions';
 import { changedNameOf as changedNameOfBlock, methodBlockBefore as findMethodBlock } from './kept-return-values.js';
-import { CALL_COMMENT_MARK, caseSubjectCallCode } from './scrub.js';
-
-// The end of the numbered names `_rv_<number>_` / `_rv_truthy_<number>_`: a character of the private use area,
-// so that a text of the program (`say("_rv_1_")`) is not taken for one. It never comes out in the Ruby.
-const RETURN_NAME_END = '\uE000';
+import { CALL_COMMENT_MARK, RETURN_NAME_END, caseSubjectCallCode } from './scrub.js';
 
 // Between two lines that a block writes, of which the second reads the value of the line before the block: they
 // are one line until `inlineReturnValues` has moved that line into it.
@@ -473,7 +469,8 @@ export default function (Generator) {
         // (`if a * 2 > 3`, `(a * 2).times do`) is not a method block and must stay: moving it
         // into `_rv_` would leave its `end` alone.
         const statementPattern =
-            '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
+            // Not `\b`: `if番号.reverse` is a method line
+            '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)(?:[\\s(]|$))' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
             // Not a line that has already read the value: `@a = "ab".reverse`, `@h["a b"] = "ab".reverse`. A
             // ` = ` in a text is not an assignment: `"a = b".reverse`

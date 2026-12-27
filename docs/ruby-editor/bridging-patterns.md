@@ -693,6 +693,10 @@ puts("a")
 | `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`）。`a += "12"` は P9 |
 | `return x` | 戻り値の代入＋止める | `@ruby:syntax:return`（→ P2） |
 
+- **うしろに書く `if` / `unless`** は、中の命令が 1 つのときだけ `命令 if 条件` に戻す（`control.js` の `codeWithModifier`）。コードタブで命令を足した・`begin ... end if 条件` と書いたなどで 2 つ以上あるとき（と、命令を全部外したとき）は、`if 条件` … `end` に開く。1 行の形のままだと、先の命令が条件の外に出て、いつも動く。
+  - 命令の数は、中のメソッドの呼び出しを先に埋めこんでから（`inlineReturnValues`）数える。`@r = @x.reverse if @x.upcase == "AB"` は 1 つで、条件の `@x.upcase` も条件に埋めこまれ、余分な行が残らない。
+  - 命令がループなど 2 行以上で、条件がメソッドの値を読むとき（`3.times do ... end if @x.reverse == "ba"`）も開く。条件のメソッドの行は、すぐ次の行にだけ埋めこめるため。
+
 - **条件の中のかっこは値**（`elsif @a < (2 + 1)`）: `elsif` は「でなければ」の中の「もし」になるが、条件は `if` の条件と同じく値として変換し、中身の行としては検査しない（`ast-handlers/core.js` の `_processStatement`）。要らないかっこは戻らない（`elsif @a < 2 + 1`）。かっこの中で条件の前に命令を書いた形（`elsif (@c = 5; @a < 3)`）は、`else` の中の `@c = 5` と `if @a < 3` に戻る。
 - **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分のうち、条件の行の中に書ける呼び出しには `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`。ただし、あとに控えの行が書かれる呼び出しは `@_ret3 = foo(0)` の行として書く。→ P3）。
   - ループの前に**行として**書かれるもの（値を控える `@_ret1 = @x.reverse`、条件のかっこの中の先の行 `while (@c += 1; @c) < 4` の `@c += 1`）には付けず、中身の最後にもふつうの行として書く。どちらかは `return-value-temps.js` の `_blocksWrittenInCondition` が決める。付けると、Ruby に戻したときに中の行が消え、変換し直したくり返しが終わらなくなる。
@@ -739,7 +743,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-roundtrip/case-return-value-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`ruby-roundtrip/modifier-with-more-commands.test.js`（うしろに書く `if` の中の命令の数）、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-roundtrip/case-return-value-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 
@@ -872,7 +876,8 @@ move(30) # うしろ
 - 変換器は、コードがその名前をどう使っているか（`@a = []` や `push` ならリスト、`@a = 0` や `+= 1` なら変数）を変換の前に調べておく（分析の段 `analysis.js` の `variables.uses`）。
 - 1 つのスプライトのコードで同じ名前を `@a` と `$a` の両方に使うことはできない。
 - 右が文字列のリテラルの `+`（`@a + "さん"`）は、コードがその名前に、いつも文字列になる値（文字列のリテラル・`gets`・`answer`・`console.gets`（日本語モードの `【外部からの入力】`）・`to_s`・文字列を返すメソッド）のほかを入れていなければ「（ ）と（ ）」（`operator_join`）にする（`analysis.js` の `isStringValueNode`）。文字列を返すメソッドは、`upcase`・`downcase`・`gsub`・`join`、受け手が文字列の `reverse`・`delete`・`*`・`[n]`、`split(":")[n]`。変数の写し（`@b = @a`）と変数の `reverse`（`@b = @a.reverse`）は、`@a` に文字列のほかを入れていなければ文字列とみなす。変数の `delete`（`@b = @a.delete("x")`）は、`@a` がリストでもハッシュでもなければ文字列とみなす（どちらの `delete` も取り出した値を返し、数のことがある）。ほかの変数で決まる値は、変わらなくなるまで調べる（`stringKindOf`・`decideStrings`）。配列を返すメソッド（`split`・`sort` など）と、文字列とは限らないメソッド（`max`・`first` など）の値を入れた名前はエラーのまま。Ruby では左が文字列のときだけ動く（数なら TypeError）ので、ほかのブロックにはならない。一度も代入しない名前（日本語モードの `表示する(namae + "…")`）もこれで変換できる（`variable-utils.js` の `_isJoinedWithStringLiteral`）。右が数の `@a + 1` は足し算のまま。
-- 自分で作ったメソッドの値を入れた変数（`@w = foo("q")`・`$w`・ローカル・写しの `@v = @w`・`super(n)` の値）は「分からない」（`unknown`）とみなす。`foo("q") + "-"` と同じく、右が文字列のリテラルのとき（`@w + "-"`・`@w += "-"`）だけ「（ ）と（ ）」にし、ほか（`@w + 1`・`@w + foo(2)`・`@w += 1`・`@w + @s`）は足し算のまま。
+  - 式展開の文字列（`@a + "#{@x}さん"`）も文字列のリテラルとして同じに扱う。変換すると注釈 `@ruby:interpolation` の付いた `operator_join` になるので、その注釈で見分ける（`node-type-checks.js` の `_isStringLiteral`）。左が数（`@w = 5` のあとの `@w + "#{@x}さん"`・`5 + "#{@x}さん"`）なら、`"さん"` と同じくエラー。右が `@x.to_s` や変数の形は、リテラルではないので足し算のまま。
+- 自分で作ったメソッドの値を入れた変数（`@w = foo("q")`・`$w`・ローカル・写しの `@v = @w`・`super(n)` の値）は「分からない」（`unknown`）とみなす。`foo("q") + "-"` と同じく、右が文字列のリテラルのとき（`@w + "-"`・`@w += "-"`・`@w + "#{@x}さん"`）だけ「（ ）と（ ）」にし、ほか（`@w + 1`・`@w + foo(2)`・`@w += 1`・`@w + @s`）は足し算のまま。
   - ほかの所で数も入れる変数（`@w = 0` のあとに `@w = foo("q")`）は、読む所の直前に入れた値で決める（変換器の変数の `hasMethodValue`）。直前がメソッドの値ならつなぎ、数（`@w = 5`）や数の計算（`@w += 1`）ならエラーのまま。
   - `def initialize` の数の代入は、ほかにその変数への代入が無いときだけ「数を入れている」と数える（`analysis.js` の `decideInitialNumbers`）。生成器はスプライトの変数をどれも `@w = 0` と書くので、数えると、Ruby に戻したクラスを変換しなおせない。`attr_accessor :w` の `self.w = 5` のように、属性に数だけを入れるときは「数を入れている」のまま（`self.w = foo("q")` があれば数えない）。
 - 左も右も文字列と分かる `+`（`"ab".reverse + "cd".reverse`・それを Ruby に戻した `@_ret1 + @_ret2`・`@a[0] + @a[1]`・`@a += "cd".reverse`）も「（ ）と（ ）」にする（`variable-utils.js` の `_areJoinedStrings`）。Ruby と同じく `"3".reverse + "4".reverse` は `"34"`。ただし、両方とも `gets`・`answer`・`console.gets` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`、`gets` を入れた変数どうし）は、2 つの数を聞いて足すプログラムの動きを変えないよう、足し算のままにする（`isJoinOfKinds`）。`gets` の値が引数・リスト・ほかのスプライトの変数をとおって来たときは見分けられないので、`def f(s)` の中の `s.split(" ")[0] + s.split(" ")[1]` は Ruby と同じ「つなぐ」になる。片方でも、文字列か分からない値（引数・一度も代入しない変数・`max` など）なら足し算。`@_ret<番号>` は文ごとに使い回すので、コード全体ではなく、直前に入れた値で決める（`_rememberSavedValue`）。
@@ -1115,7 +1120,7 @@ end
 | `@ruby:literal` | `true:<番号>` / `false:<番号>` / `string` / `integer` / `float` / `array` | 変換器 `ast-handlers/expressions-literals.js` / `finish.js` | 生成器 `operators.js` / `data.js` / `data-list.js`、変換器 `node-type-checks.js` / `block-utils.js` | `@ruby:literal:true:1` | P9・P18 |
 | `@ruby:variable_condition` | `@ruby:variable_condition` | 変換器 `node-utils.js` | 生成器 `operators.js` | `if @f` | P9 |
 | `@ruby:operator` | `>=:<番号>` / `<=:<番号>` / `!=:<番号>` / `=~:<番号>[:receiver]` / `!~:<番号>[:receiver]` / `+=` / `-=` | 変換器 `operators.js` / `motion.js` | 生成器 `operators.js` / `motion.js` | `@ruby:operator:>=:1` | P8・P10 |
-| `@ruby:interpolation` | `@ruby:interpolation` | 変換器 `ast-handlers/expressions-literals.js` | 生成器 `operators.js` | `"#{@x}:#{@y}"` | P10 |
+| `@ruby:interpolation` | `@ruby:interpolation` | 変換器 `ast-handlers/expressions-literals.js` | 生成器 `operators.js`、変換器 `node-type-checks.js`、scratch-vm の `extensions/koshien/ruby-type-check.js` | `"#{@x}:#{@y}"` | P10・P15 |
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |
 | `@ruby:rand` | `@ruby:rand:n` / `@ruby:rand:float` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` / `rand(@n)` / `rand` | P10 |
 | `@ruby:method` | `@ruby:method:<名前>`（`puts` / `print` / `p` / `gets` / `clone` / `wait` / `with_screen_refresh` / `to_s` / `to_i`）、`@ruby:method:empty?:<番号>` | 変換器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `variable-list-ops.js` | 生成器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `operators-math-gen.js` / `data-list.js`、変換器 `node-utils.js`（型の推定） | `@ruby:method:puts` | P10・P11 |

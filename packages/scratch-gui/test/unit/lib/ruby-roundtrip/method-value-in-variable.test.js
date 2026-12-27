@@ -72,6 +72,19 @@ const JOINED = [
         { r: 'q-' },
     ],
 ];
+// A string with `#{...}` is a string literal too, although it is made into blocks (issue #5366)
+const JOINED_WITH_INTERPOLATION = [
+    ['the value of a method', '@x = 1\n@r = foo("q") + "#{@x}x"', { r: 'q1x' }],
+    ['a variable set to the value of a method', '@x = 1\n@w = foo("q")\n@r = @w + "#{@x}x"', { r: 'q1x' }],
+    ['a global variable', '@x = 1\n$w = foo("q")\n@r = $w + "#{@x}x"', { r: 'q1x' }],
+    ['a local variable', '@x = 1\nw = foo("q")\n@r = w + "#{@x}x"', { r: 'q1x' }],
+    ['+= of an instance variable', '@x = 1\n@w = foo("q")\n@w += "#{@x}x"', { w: 'q1x' }],
+    ['+= of a local variable', '@x = 1\nw = foo("q")\nw += "#{@x}x"\n@r = w', { r: 'q1x' }],
+    ['a variable that the code never sets', '@x = 1\n@r = @u + "#{@x}x"', { r: '01x' }],
+    ['a value alone', '@x = 1\n@w = foo("q")\n@r = @w + "#{@x}"', { r: 'q1' }],
+    ['a text first', '@x = 1\n@w = foo("q")\n@r = @w + "a#{@x}"', { r: 'qa1' }],
+    ['three values', '@x = 1\n@w = foo("q")\n@r = @w + "#{@x}x" + @w', { r: 'q1xq' }],
+];
 const ADDED = [
     ['a number', '@w = foo(1)\n@r = @w + 1', { r: 2 }],
     ['the value of a method', '@w = foo(1)\n@r = @w + foo(2)', { r: 3 }],
@@ -81,12 +94,21 @@ const ADDED = [
     ['+= of a local variable', 'w = foo(1)\nw += 1\n@r = w', { r: 2 }],
     ['a copy', '@w = foo(1)\n@v = @w\n@r = @v + 1', { r: 2 }],
 ];
+// Only a string written on the right tells that `+` joins
+const ADDED_WITH_TEXT = [
+    ['to_s', '@x = 1\n@w = foo(2)\n@r = @w + @x.to_s'],
+    ['a variable set to a string with #{...}', '@x = 1\n@s = "#{@x}"\n@w = foo(2)\n@r = @w + @s'],
+];
 const WRONG = [
     ['a number', '@w = 5\n@r = @w + "-"'],
     ['+= of a number', '@w = 5\n@w += "-"'],
     ['a number after the value of a method', '@w = foo("q")\n@w = 5\n@r = @w + "-"'],
     ['the value of a method, then a number is added', '@w = foo(1)\n@w += 1\n@r = @w + "-"'],
     ['a sum of the values of methods', '@w = foo(1) + foo(2)\n@r = @w + "-"'],
+    ['a number, and #{...}', '@x = 1\n@w = 5\n@r = @w + "#{@x}x"'],
+    ['+= of a number, and #{...}', '@x = 1\n@w = 5\n@w += "#{@x}x"'],
+    ['+= of a local variable set to a number, and #{...}', '@x = 1\nw = 5\nw += "#{@x}x"'],
+    ['a number literal, and #{...}', '@x = 1\n@r = 5 + "#{@x}x"'],
 ];
 
 describe('Ruby Roundtrip: a text joined to a variable set to the value of a method (#5357)', () => {
@@ -159,7 +181,10 @@ describe('Ruby Roundtrip: a text joined to a variable set to the value of a meth
             return first;
         };
 
-        test.each(JOINED)(
+        test.each([
+            ...JOINED,
+            ...JOINED_WITH_INTERPOLATION.map(([name, ...rest]) => [`#{...} after ${name}`, ...rest]),
+        ])(
             'joined: %s',
             async (_name, code, values, ruby = code) => {
                 const { opcodes } = await expectSame(programOf(code), values, programOf(ruby));
@@ -179,6 +204,15 @@ describe('Ruby Roundtrip: a text joined to a variable set to the value of a meth
             20000,
         );
 
+        test.each(ADDED_WITH_TEXT)(
+            'added as before: %s',
+            async (_name, code) => {
+                const { opcodes } = await expectSame(programOf(code, [foo]), { r: 3 });
+                expect(opcodes).toContain('operator_add');
+            },
+            20000,
+        );
+
         test.each(WRONG)('an error as before: %s', async (_name, code) => {
             const { converter } = await convert(programOf(code), version);
             expect(converter.errors).toHaveLength(1);
@@ -189,11 +223,23 @@ describe('Ruby Roundtrip: a text joined to a variable set to the value of a meth
             await expectSame(programOf('@w = foo("q")\nbaz(1)', [foo, baz]), { r: 'q-' });
         }, 20000);
 
+        test('#{...} after a parameter', async () => {
+            const baz = `def ${self}baz(n)\n  @r = n + "#{@x}x"\nend`;
+            await expectSame(programOf('@x = 1\nbaz("q")', [baz]), { r: 'q1x' });
+        }, 20000);
+
         test('a method whose last line is the value', async () => {
             const last = `def ${self}foo(n)\n  n\nend`;
             const { converter } = await convert(programOf('@w = foo("q")\n@r = @w + "-"', [last]), version);
             expect(converter.errors).toEqual([]);
         });
+    });
+
+    test('#{...} after an item of a list', async () => {
+        const code = 'when_flag_clicked do\n  @x = 1\n  @a = ["q"]\n  @r = @a[0] + "#{@x}x"\nend';
+        const { ruby, values } = await run(code, '2');
+        expect(values.r).toBe('q1x');
+        expect(ruby).toBe(code);
     });
 
     test.each([
