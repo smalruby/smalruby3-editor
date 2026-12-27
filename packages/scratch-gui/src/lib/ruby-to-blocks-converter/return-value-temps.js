@@ -18,6 +18,7 @@ export const CASE_SUBJECT_CALL_MARKER = '@ruby:case_subject_call';
 export const isMethodBlock = (block) => !!block && /^smalrubyRuby_\w+Method$/.test(block.opcode);
 
 const RETURN_VALUE_OPCODE = 'smalrubyRuby_returnValue';
+const RETURN_VALUE_TRUTHY_OPCODE = 'smalrubyRuby_returnValueTruthy';
 const TEMP_PREFIX = '@_ret';
 const RETURN_VALUE_TEMP_TYPE = '';
 const RETURN_CALL_PATTERN = /@ruby:return:\S+$/;
@@ -243,6 +244,61 @@ const ReturnValueTemps = {
             if (this._isWrittenAsLine(blocks[i])) return true;
         }
         return false;
+    },
+
+    /**
+     * The blocks put before a loop whose calls the generator writes in the line of its condition
+     * (`while foo("ab".reverse) < 3`). The others are written as lines before the loop: the values saved
+     * in variables (`@_ret1 = ...`) and the lines in `(...)` (issue #5351).
+     * @param {Array} blocks - The blocks put before the loop, after the return values are saved.
+     * @param {object} reader - The condition, or the loop.
+     * @returns {Set<object>} The blocks.
+     */
+    _blocksWrittenInCondition(blocks, reader) {
+        const found = new Set();
+        const sources = this._context.returnValueSources || {};
+        const isRead = (b) =>
+            b.opcode === RETURN_VALUE_OPCODE ||
+            b.opcode === RETURN_VALUE_TRUTHY_OPCODE ||
+            (b.opcode === 'data_variable' && this._returnCallMarkerOf(b) !== null);
+        const lastIndexBefore = (end, matches) =>
+            _.findLastIndex(blocks.slice(0, end), (b) => this._isBlock(b) && matches(b));
+        const add = (index) => {
+            if (index < 0 || found.has(blocks[index])) return;
+            found.add(blocks[index]);
+            visit(blocks[index], index);
+        };
+        const visit = (block, end) => {
+            this._valueBlocksIn(block, isRead).forEach((value) => {
+                if (value.opcode !== 'data_variable') {
+                    const sourceId = sources[value.id];
+                    add(lastIndexBefore(end, (b) => (sourceId ? b.id === sourceId : isMethodBlock(b))));
+                    return;
+                }
+                const marker = this._returnCallMarkerOf(value);
+                const hasMarker = (b) => this._returnCallMarkerOf(b) === marker;
+                const callIndex = lastIndexBefore(end, (b) => b.opcode === 'procedures_call' && hasMarker(b));
+                if (callIndex < 0) return;
+                add(callIndex);
+                // The block after the call that keeps its value (`@_return_foo_1_`)
+                const next = blocks[callIndex + 1];
+                if (callIndex + 1 < end && next.opcode === 'data_setvariableto' && hasMarker(next)) found.add(next);
+                // The copy of an array into a parameter, before the call
+                for (let i = callIndex - 1; i >= 0 && this._isListArgumentCopy(blocks[i]); i--) found.add(blocks[i]);
+            });
+        };
+        visit(reader, blocks.length);
+        return found;
+    },
+
+    /**
+     * Whether a block copies an array into a parameter of the method called after it.
+     * @param {*} block - The block.
+     * @returns {boolean} True if it does.
+     */
+    _isListArgumentCopy(block) {
+        const comment = this._isBlock(block) && this._context.comments[block.comment];
+        return !!comment && comment.text.startsWith(LIST_ARGUMENT_MARKER);
     },
 
     /**

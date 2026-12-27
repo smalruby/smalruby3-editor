@@ -260,7 +260,7 @@ end
 
     - 戻り値を読むブロックがくり返しの中にあり、メソッドブロックが外にあるときは、くり返しの中のブロックを全部「あいだ」に数える（1 つ前の回に動くため）。「～まで繰り返す」の条件で読むときも同じ。
     - 1 行の Ruby になるブロックの列（`@b = [@b.first, 3]`・`@h[:a] = ...`）の中は「あいだ」に数えない。Ruby タブで書いたコードは、書いたとおりに戻る。
-    - `case` の式のメソッドと、くり返しの条件のためにもう一度呼ぶ形（`until @x.reverse == "ab"`）のメソッドは、控えない。くり返しの前で控えると、条件の値が変わらなくなり、くり返しが終わらない。これらの値を**くり返しや `case` のあとで**「戻り値」で読む所は、メソッドの呼び出しをもう一度書く。そこまでに変数が変わっていると、VM の値と違う。
+    - `case` の式のメソッドと、くり返しの条件のためにもう一度呼ぶ形（`until @x.reverse == "ab"` と、中でも `@_ret<番号>` に入れ直す形）のメソッドは、生成器では控えない。くり返しの前で控えると、条件の値が変わらなくなり、くり返しが終わらない。これらの値を**くり返しや `case` のあとで**「戻り値」で読む所は、メソッドの呼び出しをもう一度書く。そこまでに変数が変わっていると、VM の値と違う。
     - 控えても VM の値と違うことがある形: `split` の値の控えに配列の `[]` を使うと、空白のある項目が分かれる。`lines` の控えを文字として読むと末尾の改行 1 つが、数の文字（`"03"`）を並べた `sort` の控えを文字として読むと頭の 0 が違う。
     - どれも当てはまらなければ、これまでどおり呼び出しをもう一度書く。
   - メソッドブロックが前に無い: 値はまだ無いので、VM が返す値を書く。戻り値は `""`（数と音符の欄では `0`、色の欄では `"#000000"`。`move("")` はエラーになる）、「戻り値が真?」は `false`、「リスト [a] を戻り値にする」は空の配列（`@a = []`、v1 は `list("@a").clear`）。「リスト [ ] を戻り値にする」のリストが空白のときと、「戻り値」「戻り値が真?」だけを単独で置いたとき（何の欄にも入れていないとき）は、何もしないので何も書かない（`false` の行を書くと、変換し直したときに「0 < 0」のブロックになる）。
@@ -270,6 +270,20 @@ end
   - 無い（`hello` のまま置いた）: ブロックは何もしないので、何も書かない。戻り値を読むブロックには、VM と同じ空の値を書く（上の「メソッドブロックが前に無い」と同じ `""`・`0`・`false`。「リスト [a] を戻り値にする」は `@a = [""]`）。
   - 欄にブロックを入れた（変数のブロックなど）: VM はブロックの**値**を名前として探すので、Ruby では書けない。`@r.reverse!` と書くと `@r` が変わってしまうため、`@r.to_s.reverse!` と書き、変換器が直し方の分かるエラーにする（`bangMethodReceiver`）。
 - 1 つの文の中で 2 つ以上の値を使うとき（`("ab" * 3).length + "cd".reverse.length`）は「最後に動いた」が正しくないので、それぞれの値をスプライトの変数 `@_ret1` / `@_ret2` に控える（`return-value-temps.js`）。コードで使っている `@_retN` の番号は飛ばす。
+  - **くり返しの条件で控えるとき**（`until @x.reverse.length + @x.upcase.length > 4`）は、控える行をくり返しの前と、くり返しの中の最後の両方に書く。条件は控えを読むだけなので、中で入れ直さないと値が変わらず、くり返しが終わらない（P12 の「ループの条件の中のメソッド呼び出し」）。
+
+    ```ruby
+    @_ret1 = @x.reverse
+    @_ret2 = @x.upcase
+    until @_ret1.length + @_ret2.length > 4
+      @x = "abc"
+      @_ret1 = @x.reverse
+      @_ret2 = @x.upcase
+    end
+    ```
+
+    - `begin ... end while` では、控える行は `begin` の中の最後にだけ書く（`begin` の中身は条件の前に必ず動くため）。
+    - `wait until` で控えるときは、中に行が入るので `until ... end` になる。
 - 式の中のかっこ（`"ab".reverse + ("cd".reverse + "ef".reverse)`）と `begin ... end` の値は、かっこの中では控えず、外の文がまとめて控える（`core.js` の `_visitStatementsInExpression`）。中と外を別々に控えると、同じ番号が重なって値が上書きされる。番号は文ごとに `@_ret1` から使う。
 - 配列・ハッシュのリテラルの要素の呼び出し（`@a = [foo(1), "ab".reverse]`）は、リテラルを作るブロックの列の前に置く（`expressions-literals.js` の `_visitElement`）。リテラルと `@h[:a] = ...` は 1 つの文が続きのブロックの列になるので、値を 2 つ以上使うかは列の全部のブロックを見て決める（`_valueBlocksIn`）。`@a = ["ab".reverse, "cd".reverse]` は `@a = [@_ret1, @_ret2]` になる。
 - 自分で作ったメソッドの引数の中の値（`foo("ab".reverse.length)`）は、呼び出しのブロックのすぐ前にメソッドブロックがあるので「戻り値」のままでよい。ただし、生成器は `foo(...)` をその値を読む行に書くので、呼び出しからその行までのあいだに別の行を書くとき（`foo("ab".reverse.length) + "abc".reverse.length`）は `"ab".reverse` を埋めこめない。そのときだけ `@_ret<番号>` に控える（`_isCallWrittenAfterAnotherLine`）。行を書かないブロック（値を返す呼び出しとその控え・`case` の式の呼び出し・配列の引数の写し）は数えない。`case` の式の中の値は `case` の行に書くので、`when` の値を控える行があっても控えない。引数は呼び出しが動く前に読むので、`f` の中の `f("ab".reverse.length) + "abc".reverse.length` と `f("ab".reverse.length + "abc".reverse.length)` は「自分を呼ぶ」エラーにしない。
@@ -311,7 +325,7 @@ say(@_ret1.length + @_ret2.length)
 
 **できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）。
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）。
 
 ### P4. 配列とリスト
 
@@ -637,8 +651,12 @@ puts("a")
 | `return x` | 戻り値の代入＋止める | `@ruby:syntax:return`（→ P2） |
 
 - **条件の中のかっこは値**（`elsif @a < (2 + 1)`）: `elsif` は「でなければ」の中の「もし」になるが、条件は `if` の条件と同じく値として変換し、中身の行としては検査しない（`ast-handlers/core.js` の `_processStatement`）。要らないかっこは戻らない（`elsif @a < 2 + 1`）。かっこの中で条件の前に命令を書いた形（`elsif (@c = 5; @a < 3)`）は、`else` の中の `@c = 5` と `if @a < 3` に戻る。
-- **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分には `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`）。
-- **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
+- **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分のうち、条件の行の中に書ける呼び出しには `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`）。
+  - ループの前に**行として**書かれるもの（値を控える `@_ret1 = @x.reverse`、条件のかっこの中の先の行 `while (@c += 1; @c) < 4` の `@c += 1`）には付けず、中身の最後にもふつうの行として書く。どちらかは `return-value-temps.js` の `_blocksWrittenInCondition` が決める。付けると、Ruby に戻したときに中の行が消え、変換し直したくり返しが終わらなくなる。
+  - 前の版で保存した作品では、`@_ret<番号>` に控えるブロックにも注釈が付いている。生成器はそのブロックを書く（`scrub.js` の `isUnwrittenConditionCall`）。前の版の `begin ... end while` で控える形は、前に置いた分とループの中身がそろわないので、中身を 1 回書いてから `while` を書く（値は同じ）。
+- **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。条件のために行として書くもの（上の `@_ret1 = ...`）は、中身の最後の行として扱う（前に置いた分にも `@ruby:begin_loop_body` を付ける）。条件の行の中に書くメソッドブロックは、`begin` の前に行を書かない。
+  - 前に置いた中身は、ループの中身と同じ番号の `@_ret<番号>` に控える（`_beginLoopBodyCopy`）。番号が違うと、条件が読む変数をループの中で入れ直さず、終わらない。
+  - 書かないブロックに付いたコメント（`end while` のすぐ上の行のコメント）は、`begin` の前に書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
 - **`case` の式のメソッドは 1 回だけ呼ぶ**（`case "ab".reverse` / `case foo(1)`）: 呼び出しは `case` の前に 1 回だけ置き、どの `when` もその値を読む（`control-flow.js` の `_caseSubjectAgain`）。式のメソッドブロック（P3）と、その値を控えるブロックには `@ruby:case_subject_call:<case の番号>` を付け、生成器は書かない（式は `case` の行に書くので。`scrub.js` の `isCaseSubjectCall`）。同じ番号の `case` が後ろに無ければ（ブロックの画面で変えた）、ふつうに書く。自分で書いた行には注釈が無いので残る。
 - **`case` の式のブロックを変えたら、変えたあとの式を書く**: 生成器（`control.js` の `controlCase`）は、比べるブロック（`=`）の左から作った式を、注釈の式と比べる。
@@ -678,7 +696,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 

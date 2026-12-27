@@ -7,7 +7,9 @@ import { CASE_SUBJECT_CALL_MARKER, isMethodBlock } from '../return-value-temps';
 import ControlFlowDef from './control-flow-def';
 
 // The marker of the blocks that call the methods of the condition of a loop again at the end of
-// its body (issue #1606). The generator does not write them (see `scrub.js` of the generator).
+// its body (issue #1606). The generator does not write them (see `scrub.js` of the generator), as the
+// calls are in the line of the condition. The blocks written as lines before the loop have no marker:
+// they are written in the body too (issue #5351).
 const LOOP_CONDITION_CALL_MARKER = '@ruby:loop_condition_call';
 
 // `begin ... end while cond` / `begin ... end until cond` run the body once before the condition is
@@ -373,7 +375,7 @@ const ControlFlowHandlers = {
         cond = split.value;
         preBlocks.push(...split.preBlocks);
 
-        const bodyCallState = this._methodCallState();
+        const bodyCallState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         const statement = this._processStatement(node.statements);
         const conditionCalls = this._conditionCallsAgain(node.predicate, split.preBlocks, callState);
 
@@ -384,14 +386,17 @@ const ControlFlowHandlers = {
 
             block = this._createRubyStatementBlock(this._getSource(node), node);
         } else if (this._appendConditionCalls(block, conditionCalls) === 'control_wait_until') {
-            // `wait until bar(a) == 0` became a loop that calls bar again: write it back as written.
-            this._addCommentMarker(block, '@ruby:syntax:wait_until');
+            // `wait until bar(a) == 0` became a loop that calls bar again: write it back as written, unless a
+            // line is written in the loop (issue #5351).
+            if (conditionCalls.every((b) => this._isLoopConditionCall(b))) {
+                this._addCommentMarker(block, '@ruby:syntax:wait_until');
+            }
         } else {
             bodyCopy = this._beginLoopBodyCopy(node, block, bodyCallState);
         }
 
         if (bodyCopy) {
-            preBlocks.unshift(bodyCopy);
+            return this._withBeginLoopBody(bodyCopy, preBlocks, block, node);
         }
         if (preBlocks.length > 0 && block) {
             if (_.isArray(block)) {
@@ -490,7 +495,7 @@ const ControlFlowHandlers = {
             this._addBooleanInput(notBlock, 'OPERAND', cond);
         }
 
-        const bodyCallState = this._methodCallState();
+        const bodyCallState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         const statement = this._processStatement(node.statements);
         const conditionCalls = this._conditionCallsAgain(node.predicate, split.preBlocks, callState);
 
@@ -509,7 +514,7 @@ const ControlFlowHandlers = {
         }
 
         if (bodyCopy) {
-            preBlocks.unshift(bodyCopy);
+            return this._withBeginLoopBody(bodyCopy, preBlocks, block, node);
         }
         if (preBlocks.length > 0 && block) {
             if (_.isArray(block)) {
@@ -536,7 +541,9 @@ const ControlFlowHandlers = {
      * called in a condition (e.g. `while bar(a) < 3`) is called by a block before the loop, and the
      * condition reads the return value; Ruby calls it before every check, so the blocks call it
      * again at the end of the body. They are marked `@ruby`:loop_condition_call so that the
-     * generator does not write them: the condition is written once, as in Ruby.
+     * generator does not write them: the condition is written once, as in Ruby. Those that are written as
+     * lines before the loop (`@_ret1 = ...`) are not marked, so that they are lines of the body
+     * too: without them, the condition of the Ruby would read the same values for ever (issue #5351).
      * @param {object} node - The condition node.
      * @param {Array} preBlocks - The blocks put before the loop by the first visit of the condition.
      * @param {object} callState - The state before the first visit (see `_methodCallState`), with
@@ -575,10 +582,11 @@ const ControlFlowHandlers = {
                 nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
             }
         }
+        const calls = split.preBlocks.filter((b) => this._isBlock(b));
+        const inCondition = this._blocksWrittenInCondition(calls, split.value);
         // Only the calls are used: the loop reads the value with the condition of the first visit.
         this._discardBlock(split.value);
-        const calls = split.preBlocks.filter((b) => this._isBlock(b));
-        calls.forEach((b) => {
+        inCondition.forEach((b) => {
             if (b.comment && context.comments[b.comment]) {
                 context.comments[b.comment].text = LOOP_CONDITION_CALL_MARKER;
             } else {
@@ -586,6 +594,16 @@ const ControlFlowHandlers = {
             }
         });
         return calls;
+    },
+
+    /**
+     * Whether a block is marked as a call of the condition of a loop that is not written.
+     * @param {object} block - The block.
+     * @returns {boolean} True if it is.
+     */
+    _isLoopConditionCall(block) {
+        const comment = this._context.comments[block.comment];
+        return !!comment && comment.text === LOOP_CONDITION_CALL_MARKER;
     },
 
     /**
@@ -619,8 +637,10 @@ const ControlFlowHandlers = {
         }
         calls.forEach((b, i) => {
             if (i > 0) {
-                calls[i - 1].next = b.id;
-                b.parent = calls[i - 1].id;
+                // A line in `(...)` can be a chain of blocks (`@a = [1, 2]`)
+                const previous = this._lastBlock(calls[i - 1]);
+                previous.next = b.id;
+                b.parent = previous.id;
             }
         });
         if (last) {
@@ -702,7 +722,8 @@ const ControlFlowHandlers = {
      * and each block of it is marked so that the generator writes `begin ... end while cond` back.
      * @param {object} node - The WhileNode / UntilNode.
      * @param {object} loop - The loop block made for the node.
-     * @param {object} callState - The state before the body was visited (see `_methodCallState`).
+     * @param {object} callState - The state before the body was visited (see `_methodCallState`), with
+     *     `returnValueTemps` (see `_copyOfReturnValueTemps`).
      * @returns {?object} The first block of the body before the loop, or null if it is not needed.
      */
     _beginLoopBodyCopy(node, loop, callState) {
@@ -721,7 +742,12 @@ const ControlFlowHandlers = {
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let head;
         try {
-            head = this._processStatement(node.statements);
+            // The values are saved in the same variables as in the loop, or the blocks after the body get other
+            // numbers than those in the loop (issue #5351).
+            head = this._withReturnValueTempsKept(
+                () => this._processStatement(node.statements),
+                callState.returnValueTemps,
+            );
         } finally {
             context.methodCallIndices = after.methodCallIndices;
             if (nodeToBlockMap) {
@@ -753,6 +779,33 @@ const ControlFlowHandlers = {
         blocks.forEach((b) => this._addCommentMarker(b, BEGIN_LOOP_BODY_MARKER));
         this._addCommentMarker(loop, BEGIN_LOOP_MARKER);
         return head;
+    },
+
+    /**
+     * Put the body of `begin ... end while cond` before the blocks of the condition and the loop. The blocks of
+     * the condition that are written as lines are the last lines of the body (issue #5351), so they are marked
+     * as a part of it.
+     * @param {object} bodyCopy - The first block of the body before the loop.
+     * @param {Array} preBlocks - The blocks put before the loop by the condition.
+     * @param {object} loop - The loop block.
+     * @param {object} node - The WhileNode / UntilNode.
+     * @returns {Array} The blocks.
+     */
+    _withBeginLoopBody(bodyCopy, preBlocks, loop, node) {
+        // Saved here, not after the loop is returned, to know which blocks are written as lines
+        const result = this._saveReturnValuesUsedTwice([bodyCopy, ...preBlocks, loop], node);
+        // The blocks made just now took the line of the loop, and its comments with it
+        if (this._context.nodeToBlockMap) this._context.nodeToBlockMap.set(node, loop.id);
+        const conditionBlocks = result.slice(1, -1);
+        const inCondition = this._blocksWrittenInCondition(conditionBlocks, loop);
+        conditionBlocks
+            .filter((b) => this._isBlock(b) && !inCondition.has(b))
+            .forEach((head) => {
+                for (let b = head; b; b = this._context.blocks[b.next]) {
+                    this._addCommentMarker(b, BEGIN_LOOP_BODY_MARKER);
+                }
+            });
+        return result;
     },
 
     /**

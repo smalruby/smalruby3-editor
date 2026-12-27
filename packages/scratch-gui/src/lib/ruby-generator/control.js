@@ -3,7 +3,7 @@ import {
     beginLoopBodyOf,
     caseInfoOf,
     caseSubjectStatementCode,
-    isLoopConditionCall,
+    isUnwrittenConditionCall,
     namesInCaseSubject,
     savedCaseCallName,
     statementsBefore,
@@ -487,7 +487,7 @@ export default function (Generator) {
         const substack = block.inputs.SUBSTACK;
         let child = substack ? Generator.getBlock(substack.block) : null;
         while (child) {
-            if (!isLoopConditionCall(Generator.getCommentText(child))) {
+            if (!isUnwrittenConditionCall(Generator, child)) {
                 return false;
             }
             child = Generator.getBlock(child.next);
