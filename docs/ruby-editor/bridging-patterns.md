@@ -466,7 +466,8 @@ end
 - 数と読める文字列を変数に入れる代入（`@a = "12"`・`a = "-1.5"`・`self.hp = "007"`）は、「(a) を (12) にする」に `@ruby:argument:1:type:String` を付ける（ローカル変数は `@ruby:lvar:a:1,@ruby:argument:1:type:String`）。ブロックの入力は文字列の 12 と数の 12 を見分けず、注釈が無いと `@a = 12` に戻って、あとの `+`（`@a[0] + @a[1]`・`@a + "c"`）の意味が変わるため。
   - 注釈の無いブロック（ブロックで作った「a を 12 にする」）は `@a = 12`。数と読めない文字列（`"abc"`・`""`）には付けない。「数と読めるか」は、変換器も生成器も `ruby-generator/encoding.js` の `isNumberText` で決める。
   - 注釈は値ではなく型を覚える。利用者がブロックの 12 を 34 に変えたら `@a = "34"` と書く（`+` は「つなぐ」のブロックのままなので、数に変えると意味がずれる）。値のブロックを入れたら、そのブロックをそのまま書く。
-  - 覚えるのは変数への代入だけ。リスト・ハッシュの要素（`["1", "2"]`）、メソッドの戻り値、`+=` の右、比べる式や `when` の右（`@a == "12"`）の数字だけの文字列は、数に戻る。
+  - `+=` の右も同じ（`@a += "12"`）。「(a) を（(a) と (12)）にする」に `@ruby:syntax:+=,@ruby:argument:1:type:String` を付ける（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=,@ruby:argument:1:type:String`）。注釈が無いと `@a += 12` に戻り、変数の中身がコードから決められないとき（`a = answer` など）に、もう 1 度変換すると足し算に変わるため。利用者が「つなぐ」を足し算のブロックに変えたら、`@a += 12` と書く。
+  - 覚えるのは変数への代入（`=` と `+=`）だけ。リスト・ハッシュの要素（`["1", "2"]`）、メソッドの戻り値、比べる式や `when` の右（`@a == "12"`）の数字だけの文字列は、数に戻る。
 
 **往復の例**:
 
@@ -569,7 +570,7 @@ puts("a")
 | `while cond` | 「（〜ではない）まで繰り返す」 | `@ruby:syntax:while` |
 | `begin ... end while cond` | 中身を 1 回前に置き、「まで繰り返す」 | ループに `@ruby:syntax:begin_end`、前に置いた中身に `@ruby:begin_loop_body` |
 | `wait until cond` を値の呼び出し付きで | 「まで繰り返す」 | `@ruby:syntax:wait_until` |
-| `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`） |
+| `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`）。`a += "12"` は P9 |
 | `return x` | 戻り値の代入＋止める | `@ruby:syntax:return`（→ P2） |
 
 - **条件の中のかっこは値**（`elsif @a < (2 + 1)`）: `elsif` は「でなければ」の中の「もし」になるが、条件は `if` の条件と同じく値として変換し、中身の行としては検査しない（`ast-handlers/core.js` の `_processStatement`）。要らないかっこは戻らない（`elsif @a < 2 + 1`）。かっこの中で条件の前に命令を書いた形（`elsif (@c = 5; @a < 3)`）は、`else` の中の `@c = 5` と `if @a < 3` に戻る。
@@ -969,7 +970,7 @@ end
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |
 | `@ruby:rand` | `@ruby:rand:n` / `@ruby:rand:float` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` / `rand(@n)` / `rand` | P10 |
 | `@ruby:method` | `@ruby:method:<名前>`（`puts` / `print` / `p` / `gets` / `clone` / `wait` / `with_screen_refresh` / `to_s` / `to_i`）、`@ruby:method:empty?:<番号>` | 変換器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `variable-list-ops.js` | 生成器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `operators-math-gen.js` / `data-list.js`、変換器 `node-utils.js`（型の推定） | `@ruby:method:puts` | P10・P11 |
-| `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float`（`puts` など）、`@ruby:argument:1:type:String`（変数への代入。`@ruby:lvar` に足すこともある） | 変換器 `looks.js` / `smalruby-console.js` / `variables.js` | 生成器 `looks.js` / `smalruby-console.js` / `data.js` | `puts(1)`・`@a = "12"` | P9・P11 |
+| `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float`（`puts` など）、`@ruby:argument:1:type:String`（変数への代入。`@ruby:lvar`・`@ruby:syntax:+=` に足すこともある） | 変換器 `looks.js` / `smalruby-console.js` / `variables.js` | 生成器 `looks.js` / `smalruby-console.js` / `data.js` | `puts(1)`・`@a = "12"`・`@a += "12"` | P9・P11 |
 | `@ruby:syntax` | `+=` / `-=` / `*=` / `/=` / `%=` / `elsif:<番号>` / `if_modifier` / `unless` / `unless_else` / `unless_modifier` / `case:<式>:<番号>` / `while` / `wait_until` / `begin_end` / `return` | 変換器 `variables.js` / `ast-handlers/control-flow.js` / `expressions.js` | 生成器 `data.js` / `control.js` / `scrub.js`、変換器 `my-blocks.js` | `@ruby:syntax:elsif:1` | P2・P12 |
 | `@ruby:loop_condition_call` | `@ruby:loop_condition_call` | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js` | `while bar(@a) < 3` | P12 |
 | `@ruby:case_subject_call` | `@ruby:case_subject_call:<case の番号>` | 変換器 `ast-handlers/control-flow.js` / `return-value-temps.js` | 生成器 `scrub.js` | `case "ab".reverse` | P12 |

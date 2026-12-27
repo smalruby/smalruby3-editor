@@ -68,8 +68,8 @@ const messages = defineMessages({
 });
 
 /**
- * The marker of an assignment of a string literal that reads as a number (`@a = "12"`), so that it comes
- * back as a string and `+` keeps its meaning (issue #5229).
+ * The marker of an assignment of a string literal that reads as a number (`@a = "12"`, `@a += "12"`), so
+ * that it comes back as a string and `+` keeps its meaning (issues #5229 and #5251).
  * @param {object} converter - The converter.
  * @param {*} value - The converted value of the assignment.
  * @returns {Array<string>} The marker, or an empty array.
@@ -122,7 +122,7 @@ const VariablesConverter = {
                         },
                     });
 
-                    const syntaxComment = `@ruby:syntax:+=`;
+                    const syntaxComment = ['@ruby:syntax:+=', ...stringValueMarkers(converter, rh)].join(',');
                     if (variable.scope === 'local') {
                         const lvarComment = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`;
                         block.comment = converter._createComment(`${lvarComment},${syntaxComment}`, block.id);
