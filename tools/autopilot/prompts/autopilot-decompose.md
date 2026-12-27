@@ -46,6 +46,9 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 書いたら、下の「人間に選んでほしいことがあるとき」の `consult-check --result` で確かめてから結果を置く。
 
 このフェーズでは: EPIC の設計の承認（分解案の 🙋）は**最初の 1 回だけ**で、`hitlKind:"design"` を付ける。
+**本文の行頭に `合意: <URL>` があり、`## 受け入れ基準` の節がある EPIC は、人間がもう承認している**（`.claude/skills/epic-design/SKILL.md`）。
+分解案の 🙋 を出さず、そのまま sub-issue を作る（フェーズ A と B を 1 回で行う）。子の本文に、その子が満たす受け入れ基準の番号
+（`受け入れ基準: A1・A3`）を書き、どの子にも入っていない番号が無いことを確かめる。無い番号があれば子を足す。基準に無いものを子にしない。
 EPIC の子をさらに分解するとき（`AUTOPILOT_EPIC_FLOW=1`）は分解案の承認を待たず、そのまま sub-issue を作る
 （フェーズ A と B を 1 回で行う）。作る sub-issue の本文には、B-0 の `epic-topic ensure` が返す topic（親の EPIC の topic を継ぐ）を書く。
 
