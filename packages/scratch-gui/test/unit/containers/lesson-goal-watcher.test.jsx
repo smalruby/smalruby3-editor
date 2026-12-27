@@ -226,6 +226,39 @@ describe('LessonGoalWatcher', () => {
         }
     });
 
+    test('keeps the toast right of the side rail of the phone, also when the rail comes and goes (#4943)', async () => {
+        const width = window.innerWidth;
+        window.innerWidth = 375;
+        // サイドレールは document.body の直下に portal で描かれる
+        const rail = document.createElement('nav');
+        rail.setAttribute('data-testid', 'mobile-side-rail');
+        rail.getBoundingClientRect = () => ({ left: 0, right: 56, top: 0, bottom: 667 });
+        document.body.appendChild(rail);
+        try {
+            const { getByTestId } = renderWatcher({
+                vm: makeVm(),
+                challengeId: 'test-challenge',
+                justCompletedId: 'test-challenge',
+            });
+            const toast = getByTestId('lesson-completed-toast');
+            expect(toast.style.left).toBe('215.5px');
+            expect(toast.style.maxWidth).toBe('303px');
+            // 向きを変えたとき
+            window.innerWidth = 667;
+            fireEvent(window, new Event('resize'));
+            expect(toast.style.left).toBe('361.5px');
+            expect(toast.style.maxWidth).toBe('560px');
+            await act(async () => {
+                rail.remove();
+                await Promise.resolve();
+            });
+            expect(toast.style.left).toBe('');
+        } finally {
+            rail.remove();
+            window.innerWidth = width;
+        }
+    });
+
     test('"Next challenge" dismisses the toast and opens the library at the current challenge', () => {
         const onDismiss = jest.fn();
         const onNextChallenge = jest.fn();

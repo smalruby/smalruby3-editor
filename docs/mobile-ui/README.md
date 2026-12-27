@@ -71,6 +71,7 @@ iPad は**横で使う想定**にしている。縦でも使えるが、縦だ�
 - `packages/scratch-gui/src/lib/responsive-gui.jsx` — `<MobileGui>` / `<GUI>` 出し分け（先生のクラス管理は、切りかえで作り直されないように両者の外に置く）
 - `packages/scratch-gui/src/lib/use-is-narrow-screen.js` — viewport 判定 hook
 - `packages/scratch-gui/src/lib/use-is-mobile-gui.js` — いまスマホの画面かどうか（表示モードの設定を先に見て、`auto` なら viewport）。`ResponsiveGui` と、メニューの名前で案内する文（クラス管理の提出の失敗・移る確認）が同じ決まりを使う
+- `packages/scratch-gui/src/lib/mobile-orientation-gate-state.js` — 縦持ち警告を出すべきか（縦向き・「このまま使う」を押したか）の hook。警告そのものとウェルカムが使う
 - `packages/scratch-gui/src/lib/mobile-run.js` — 左の ▶ の実行（書きかえた Ruby をブロックに変えてから全画面で動かす）。変換して当てて旗を押す流れは `src/lib/run-green-flag.js`
 - `packages/scratch-gui/src/reducers/palette-visibility.js` — パレット表示 state
 
