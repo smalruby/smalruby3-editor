@@ -23,6 +23,7 @@
 | `classroom-tab-description` | button | 課題詳細の「説明」タブ（新しく作った課題の初回のみアクティブ。それ以外は `classroom-tab-members` が既定） |
 | `classroom-description-editor` | div | 説明タブの課題編集フォーム（埋め込み） |
 | `classroom-assignment-save` | button | 課題を保存（「説明」タブのときだけ、課題詳細の「✕ ＋ 課題名」の行の右端） |
+| `classroom-detail-copy-link` | button | 参加コードの横の「招待リンクをコピー」（印だけ。押すとチェックに変わる） |
 
 ## 案内の 1 行と、生徒のプレビュー
 
