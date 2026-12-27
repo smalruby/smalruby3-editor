@@ -38,6 +38,22 @@ const LINES = [
     ['an if after the command', 'move(1) if @x.reverse == "ba" # memo'],
     ['a method in the command before an if', '@r = @x.reverse if @x == "ab" # memo'],
     ['a method in the command before an unless', '@r = @x.reverse unless @x == "ab" # memo'],
+    // The comment is on the command, which ends on the line: the condition was written in the comment
+    ['an if after a loop', '3.times do\n  move(1)\nend if @x == "ab" # memo'],
+    ['an if after a loop with a comment on its first line', '3.times do # one\n  move(1)\nend if @x == "ab"'],
+    ['an if after an if', 'if @x == "a"\n  move(1)\nend if @x == "ab" # memo'],
+    [
+        'an if after a command over more lines',
+        'say(\n  "a",\n  2\n) if @x == "ab" # memo',
+        'say("a", 2) if @x == "ab" # memo',
+    ],
+    [
+        'an if after an array over more lines',
+        '@a = [\n  1,\n  2\n] if @x == "ab" # memo',
+        '@a = [1, 2] if @x == "ab" # memo',
+    ],
+    ['two ifs after a loop', '3.times do\n  move(1)\nend if @x == "ab" if @x == "c" # memo'],
+    ['an unless after a loop', '3.times do\n  move(1)\nend unless @x == "ab" # memo'],
     ['comments on two lines', '@r = @x.reverse # one\n@s = @x.upcase # two'],
     ['a comment above too', '# above\n@r = @x.reverse # memo'],
     ['a comment above only', '# above\n@r = @x.reverse'],
@@ -132,6 +148,12 @@ describe('Ruby Roundtrip: a trailing comment on a line with a method block (#535
             expect(ruby).toBe(code);
         });
 
+        test('an if after a return over more lines', async () => {
+            const code = (value) => `def ${self}foo(n)\n  return ${value} if n == 1 # memo\n  2\nend`;
+            const { ruby } = await convert(code('(\n    n + 1\n  )'));
+            expect(ruby).toBe(code('(n + 1)'));
+        });
+
         test('a line at the top level', async () => {
             const { ruby } = await convert('@r = @x.reverse # memo');
             expect(ruby).toBe('@r = @x.reverse # memo');
@@ -145,6 +167,17 @@ describe('Ruby Roundtrip: a trailing comment on a line with a method block (#535
             expect(method.opcode).toBe('smalrubyRuby_stringMethod');
             expect(method.comment).toBeUndefined();
             expect(method.next.comment).toBe('memo\n@ruby:comment_position:inline');
+        });
+
+        // The comment of the command goes after the condition, also in a project saved before
+        test.each(['if', 'unless'])('a trailing comment on the command before %s', async (keyword) => {
+            const line = `@x.reverse ${keyword} @x == "ab"`;
+            const { target } = await convert(inScript(line));
+            const method = Object.values(target.blocks._blocks).find((b) => b.opcode === 'smalrubyRuby_stringMethod');
+            target.createComment('c', method.id, 'memo\n@ruby:comment_position:inline', 0, 0, 200, 200, false);
+            method.comment = 'c';
+            const ruby = RubyGenerator.targetToCode(target, { version }).trim();
+            expect(ruby).toBe(inScript(`${line} # memo`));
         });
 
         // The projects saved before have the comment on the method block
