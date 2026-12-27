@@ -367,12 +367,44 @@ function normalizeAlternatives(obj) {
 }
 
 /**
+ * 合意したストーリーが成り立たないという相談（`hitlKind:"story"`）に選択肢が無ければ、既定の質問を付ける（#5391）。
+ * 選択肢の無い 🙋 はモニターの「答える」に出ず、人間が何をすればよいか分からないため。おすすめは、決め方の約束の既定
+ * （決まらなければ、入れずに後続へ出す）に合わせる。
+ * @param {object} obj
+ * @returns {object}
+ */
+function withStoryQuestion(obj) {
+    if (obj.hitlKind !== 'story' || obj.questions != null || typeof obj.reason !== 'string' || !obj.reason.trim()) return obj;
+    return {
+        ...obj,
+        questions: [{
+            id: 'story',
+            text: `合意したストーリーのとおりに作れないと分かりました。どうしますか？ ${obj.reason.trim()}`,
+            options: [
+                { key: 'keep', label: '合意は変えず、できる所まで作る', desc: 'できない所は入れずに、後続の EPIC へ出す' },
+                { key: 'change', label: '合意を変えて作る', desc: 'どう変えるかを、メモに書く' },
+            ],
+            recommended: 'keep',
+            evaluation: {
+                teacher: 'worker が影響を書かなかった。上の理由と Issue を見て決める',
+                student: 'worker が影響を書かなかった。上の理由と Issue を見て決める',
+                options: { keep: '合意した一部が、この EPIC では使えないまま出る', change: '合意した使い方が変わる' },
+                basis: '決め方の約束の既定（決まらなければ、入れずに後続へ出す）。worker が案を書かなかったので、本体が付けた',
+                learned: 'docs/autopilot/decision-promises.md の「合意を変えたくなったとき」',
+                humanOnly: '授業での使い方が変わるため',
+            },
+        }],
+    };
+}
+
+/**
  * 結果ペイロードの小さな書き漏れを、検証の前に補う（#2632）。
  * - `signal=hitl` で `reason` が無い（空）が `summary` があるときは、`summary` を理由として受ける。
  *   worker は人間に返そうとしているのに、理由の書き漏れだけで Blocked にすると、人間がモニターで
  *   「止まった」と見て、何をすればよいか分からなくなる（Bot のトークンが取れない review の
  *   worker で実際に起きた）。`summary` も空なら補わず、validateResult が不正とする。
  * - `decisions[].alternatives` が文字列の配列でないときは、文字列の配列に寄せる（normalizeAlternatives・#4769）。
+ * - ストーリーの相談に選択肢が無いときは、既定の質問を付ける（withStoryQuestion・#5391）。
  * 入力は変えず、補ったときだけ新しいオブジェクトを返す。
  * @param {object} input パース済み JSON
  * @returns {object}
@@ -383,9 +415,9 @@ function normalizeResult(input) {
     if (obj.signal !== 'hitl') return obj;
     // 文字列でない reason は書き漏れではないので補わない（validateResult が不正とする）
     if (obj.reason != null && typeof obj.reason !== 'string') return obj;
-    if (typeof obj.reason === 'string' && obj.reason.trim()) return obj;
+    if (typeof obj.reason === 'string' && obj.reason.trim()) return withStoryQuestion(obj);
     if (typeof obj.summary !== 'string' || !obj.summary.trim()) return obj;
-    return { ...obj, reason: obj.summary };
+    return withStoryQuestion({ ...obj, reason: obj.summary });
 }
 
 /**

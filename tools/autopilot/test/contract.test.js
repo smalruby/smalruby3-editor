@@ -214,3 +214,25 @@ test('validateResult: 選択肢の recheck（Icebox に置き、N 日後に確�
     // 1 問に確かめ直しの選択肢は 1 つまで（どの日にするかが割れない）
     assert.equal(bad({ days: 7 }, [{ key: 'park2', label: 'x', recheck: { days: 14 } }]), false);
 });
+
+test('normalizeResult: ストーリーの相談に選択肢が無ければ、モニターで答えられる質問を補う（#5391）', () => {
+    for (const phase of ['implement', 'review', 'address-review']) {
+        const obj = { issue: 5416, phase, signal: 'hitl', summary: 's', hitlKind: 'story', reason: 'S2 の「続きを作る」が、いまの保存のしかたではできない' };
+        const n = normalizeResult(obj);
+        assert.equal(validateResult(n).ok, true, JSON.stringify(validateResult(n).errors));
+        assert.equal(n.questions.length, 1);
+        assert.match(n.questions[0].text, /S2 の「続きを作る」が/);
+        assert.deepEqual(n.questions[0].options.map((o) => o.key), ['keep', 'change']);
+        assert.equal(n.questions[0].recommended, 'keep');
+        assert.equal(obj.questions, undefined); // 入力は変えない
+    }
+});
+
+test('normalizeResult: 質問があるとき・ほかの理由のときは、質問を補わない', () => {
+    const base = { issue: 1, phase: 'review', signal: 'hitl', summary: 's', reason: 'r' };
+    const questions = [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }] }];
+    assert.equal(normalizeResult({ ...base, hitlKind: 'story', questions }).questions, questions);
+    for (const hitlKind of ['environment', 'security', 'design', undefined]) {
+        assert.equal(normalizeResult({ ...base, hitlKind }).questions, undefined);
+    }
+});

@@ -24,10 +24,11 @@
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 4 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 5 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
+| `story` | 合意したストーリーの行ができなくなると分かった。何が成り立たないかを `reason` に、選択肢とおすすめを `questions` に書く（モニターで答えてもらう）。ストーリーが保たれる変更なら聞かずに決める（`docs/autopilot/decision-promises.md` の「合意を変えたくなったとき」） |
 | `diverge` | **3 案以上**に分かれる判断（実装が発散する）。その sub-issue だけ止まる |
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
