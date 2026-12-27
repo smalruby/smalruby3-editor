@@ -287,6 +287,7 @@
 /*
     スポットライト: 指す場所の矩形に穴を開け、巨大な box-shadow で周りを暗くする。
     pointer-events: none なので、照らしたパレットやステージはそのまま操作できる。
+    課題バーは暗くしない: バーの下の端より上の影を、lesson-hint.jsx が clip-path で切る（200vmax はそこと合わせる）。
 */
 .spotlight {
     position: fixed;
@@ -298,7 +299,7 @@
 
 /*
     押す場所・見る場所・吹き出しの 3 つを残して暗くする（lesson-hint-dim.jsx）と、押す場所の黄色の輪。
-    pointer-events: none なので、暗い所の下もそのまま操作できる。
+    pointer-events: none なので、暗い所の下もそのまま操作できる。課題バーの下の端より上は、clip-path で描かない。
 */
 .dim {
     position: fixed;
