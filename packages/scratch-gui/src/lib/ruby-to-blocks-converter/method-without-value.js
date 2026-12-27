@@ -9,9 +9,9 @@ const VALUE_BODY_NODE_TYPES = new Set(['ParenthesesNode', 'BeginNode']);
 /**
  * The value of a method that returns no value (`@r = foo` of a `def foo` with only `move(1)`), issue #5316.
  * Such a call becomes a command, and the line that takes it stops later with an error for any line: the wrong
- * instruction, which tells to check the spelling, or a condition that is not true or false. The conversion only
- * notes the calls; when it stops with such an error, the error tells about the call instead. So what is an
- * error and what is not does not depend on this.
+ * instruction, which tells to check the spelling, a condition that is not true or false, or a value that cannot
+ * be returned (`return foo` in another method). The conversion only notes the calls; when it stops with such an
+ * error, the error tells about the call instead. So what is an error and what is not does not depend on this.
  */
 const MethodWithoutValue = {
     /**

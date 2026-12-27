@@ -83,6 +83,23 @@ describe.each(['1', '2'])('The value of a method that returns no value (version 
         await expectErrorHere(`def ${self}f(n)\n${lines.join('\n')}\nend`, messageOf('f'));
     });
 
+    // `return foo` is what the error tells to write in a method with only `foo`.
+    const RETURNS = [
+        ['returned', 'return foo # here'],
+        ['returned in parentheses', 'return (foo) # here'],
+        ['returned in a calculation', 'return foo + 1 # here'],
+        ['returned as a comparison', 'return foo == 1 # here'],
+        ['the value of the last line', 'foo + 1 # here'],
+    ];
+
+    test.each(RETURNS)('in another method, after the def: %s', async (_name, line) => {
+        await expectErrorHere(`${FOO}\ndef ${self}q\n  ${line}\nend\nsay(q)`, messageOf('foo'));
+    });
+
+    test.each(RETURNS)('in another method, before the def: %s', async (_name, line) => {
+        await expectErrorHere(`def ${self}q\n  ${line}\nend\nsay(q)\n${FOO}`, messageOf('foo'));
+    });
+
     test('a method with a Japanese name', async () => {
         await expectErrorHere(`def ${self}すすむ\n  move(1)\nend\n@r = すすむ # here`, messageOf('すすむ'));
     });
@@ -108,6 +125,21 @@ describe.each(['1', '2'])('The value of a method that returns no value (version 
         ['in a string', 'say("a#{foo}") # here', '"say("a#{foo}")" is the wrong instruction.'],
         ['the end of a range', '@r = rand(1..foo) # here', '"@r = rand(1..foo)" is the wrong instruction.'],
         ['in parentheses', 'if (foo) # here\n  move(1)\nend', 'condition is not boolean: (foo).'],
+        [
+            'returned in a string',
+            `def ${self}q\n  return "a#{foo}" # here\nend`,
+            '"return "a#{foo}"" is the wrong instruction.',
+        ],
+        [
+            'returned in an array',
+            `def ${self}q\n  return [foo] # here\nend`,
+            '"[foo]" cannot be returned from a method',
+        ],
+        [
+            'a command returned',
+            `def ${self}q\n  return move(1) # here\nend`,
+            '"move(1)" cannot be returned from a method',
+        ],
         // Nothing uses the value of `foo`, a command in the branch.
         ['a line before the value in parentheses', '@r = (foo; fooo) # here', 'is the wrong instruction.'],
         [

@@ -562,7 +562,12 @@ const CoreHandlers = {
         const source = this._getSource(node)
             .replace(/\s*\n\s*/g, ' ')
             .trim();
-        return new RubyToBlocksConverterError(node, this._translator(messages.cannotReturnValue, { SOURCE: source }));
+        return new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.cannotReturnValue, { SOURCE: source }),
+            // An array cannot be returned even when the method called in it (`[foo]`) returns a value
+            { isGeneric: nodeTypeName(node) !== 'ArrayNode' },
+        );
     },
 
     /**

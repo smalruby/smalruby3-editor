@@ -199,7 +199,7 @@ end
 
 **できないこと**（エラーになる形）:
 
-- 値を返さないメソッド（`def foo` の中が `move(1)` だけ）の値を使う形（`@r = foo`・`say(foo + 1)`・`if foo == 1`）。使った行に「「foo」は値を返さないメソッドです。…「foo」の中に、値を返す return を書いてください」（`methodWithoutValue`）を出す。変換器は、値の場所で命令になった呼び出しを控えておき（`my-blocks.js` の `_noteCallWithoutValue`）、変換が「命令がまちがっています」か「条件に使えません」（`conditionIsNotBoolean`。`isGeneric` の付いたエラー）で止まったとき、エラーの場所の中に控えた呼び出しがあれば、その文に差しかえる（`method-without-value.js`）。エラーになる・ならないは変えない。`return` を足しても直らない形（`if foo` だけの条件・`"a#{foo}"`・`rand(1..foo)`）は、元の文のまま。
+- 値を返さないメソッド（`def foo` の中が `move(1)` だけ）の値を使う形（`@r = foo`・`say(foo + 1)`・`if foo == 1`）。使った行に「「foo」は値を返さないメソッドです。…「foo」の中に、値を返す return を書いてください」（`methodWithoutValue`）を出す。変換器は、値の場所で命令になった呼び出しを控えておき（`my-blocks.js` の `_noteCallWithoutValue`）、変換が「命令がまちがっています」・「条件に使えません」（`conditionIsNotBoolean`）・「メソッドから返せません」（`cannotReturnValue`。別のメソッドの中の `return foo`）のどれか（`isGeneric` の付いたエラー）で止まったとき、エラーの場所の中に控えた呼び出しがあれば、その文に差しかえる（`method-without-value.js`）。エラーになる・ならないは変えない。`return` を足しても直らない形（`if foo` だけの条件・`"a#{foo}"`・`rand(1..foo)`・`return [foo]`）は、元の文のまま。同じ行にほかのまちがいもあるとき（`foo + fooo`・`foo.bar`）は、`def` が先なら `foo` の文が先に出て、`return` を足すともう 1 つのエラーが出る。
 - 2 つ以上の値を返す `return 1, 2`、配列・ハッシュ・`self` など、ブロックで値にできないものを返す `return [1]`。
 - 値を返す呼び出しと、その値を読むブロックのあいだで、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`、`f` の中の `return g(n) + f(n - 1)`）。中の呼び出しが同じ文をもう一度動かし、`_return_g_`（控えの `_return_g_1_` も）を上書きするので、Ruby と同じ値にならない。ほかのメソッドを通して自分に戻る形（`f` の中の `return g(n) + h(n - 1)` で、`h` が `f` を呼ぶ）も、ほかの文と重ならない控えまで上書きするので、同じエラーにする（`_selfCallBetween`）。文ごとに、値を読む変数ブロックと、同じ印（`@ruby:return:g`）の呼び出しのあいだを調べる（`return-value-temps.js` の `_keepReturnValuesNotOverwritten`）。値をメソッド自身の引数の中だけで読む形（`f(g(n))`・`f(f(n - 1))`）は、呼ぶ前に読むのでエラーにしない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
