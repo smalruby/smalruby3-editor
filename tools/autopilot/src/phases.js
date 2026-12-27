@@ -7,7 +7,7 @@
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
 const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
-const { questionEvaluationErrors, evaluationLines } = require('./consultation');
+const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -5153,7 +5153,7 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
         }
         // AI の評価（#5319）。人間が根拠を見て決められるように、選択肢のすぐ下に出す
         const evaluation = evaluationLines(q);
-        if (evaluation.length) lines.push('', '**AI の評価**', '', ...evaluation.map((l) => sanitizeForSurface(l)));
+        if (evaluation.length) lines.push('', '**AI の評価**', '', ...evaluation.map((l) => sanitizeForSurface(l, MAX_EVALUATION_LINE)));
     }
     return lines.join('\n');
 }

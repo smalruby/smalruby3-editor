@@ -27,11 +27,13 @@ const REVIEWED_LABEL = 'おすすめの見直し';
 const MIN_TEXT = 10;
 const MIN_OPTION_TEXT = 5;
 const MAX_TEXT = 1000;
+/** コメントの 1 行の上限（欄の名前の分を足す）。検査を通った評価を、人間に見せるところで切らない */
+const MAX_EVALUATION_LINE = MAX_TEXT + 100;
 
 /** 当たる学びと決まり: 文書の名前（docs/・.claude/・*.md）か「無い」 */
 const LEARNED_RE = /docs\/|\.claude\/|\.md\b|^(無い|無し|ない|なし)/;
 /** 作る側の都合の言葉。「まれ」は「含まれる」「生まれる」と読みちがえないよう、前後を見る */
-const MAKER_RE = /ぶつか|競合|コンフリクト|手間|工数|範囲の?外|EPIC の外|本家のファイル|差分が(?:大き|増え)|(?:^|[\s、。（(はがもで])まれ(?=$|[\s、。）)でなに])/;
+const MAKER_RE = /ぶつか|競合|コンフリクト|手間|工数|範囲の?外|EPIC の外|本家のファイル|差分が(?:大き|増え)|(?:^|[\s、。（(はがもでくてり])まれ(?=$|[\s、。）)でなに])/;
 /** 使う人のことを書いているか */
 const USER_RE = /先生|生徒|授業|教室|利用者|子ども/;
 /** おすすめが「いまのまま変えない」か（選択肢の名前で見る） */
@@ -57,6 +59,8 @@ function evaluationProblems(c) {
         if (key === 'options') {
             const missing = keys.filter((k) => text(e.options && e.options[k]).length < MIN_OPTION_TEXT);
             if (missing.length) out.push(`「${label}」が無い案がある: ${missing.join(', ')}`);
+            const long = keys.filter((k) => text(e.options && e.options[k]).length > MAX_TEXT);
+            if (long.length) out.push(`「${label}」が長すぎる（${MAX_TEXT} 字まで）: ${long.join(', ')}`);
             continue;
         }
         const v = text(e[key]);
@@ -130,40 +134,66 @@ function questionsAllKeepErrors(questions) {
 }
 
 /**
- * 質問の評価を、Issue のコメントの行にする（純粋関数）。評価が無ければ空。呼び出し元が伏せ字を通す。
+ * 質問の評価を、Issue のコメントの行にする（純粋関数）。評価が無ければ空。呼び出し元が伏せ字を通す
+ * （{@link MAX_EVALUATION_LINE} まで切らない）。改行は空白にする（箇条書きと見出しを崩さないため）。
  * @param {object} q
  * @returns {string[]}
  */
 function evaluationLines(q) {
     const e = q && q.evaluation;
     if (!e || typeof e !== 'object') return [];
+    const oneLine = (v) => text(v).replace(/\s*\n\s*/g, ' ');
     const lines = [];
     for (const { key, label } of EVALUATION_FIELDS) {
         if (key === 'options') {
             lines.push(`- ${label}:`);
-            for (const o of q.options || []) lines.push(`  - \`${o.key}\` ${text(e.options && e.options[o.key])}`);
+            for (const o of q.options || []) lines.push(`  - \`${o.key}\` ${oneLine(e.options && e.options[o.key])}`);
         } else {
-            lines.push(`- ${label}: ${text(e[key])}`);
+            lines.push(`- ${label}: ${oneLine(e[key])}`);
         }
     }
-    if (text(e.reviewed)) lines.push(`- ${REVIEWED_LABEL}: ${text(e.reviewed)}`);
+    if (text(e.reviewed)) lines.push(`- ${REVIEWED_LABEL}: ${oneLine(e.reviewed)}`);
     return lines;
 }
 
 /** 観点の本文で、人間に選んでもらう行の頭 */
 const ASK_LINE_RE = /^[-*]\s*(?:選んでほしいこと|決めてほしいこと|決めてください|人間の判断)/;
+/** 頭の名前が違っても、おすすめの付いた案が並んでいれば相談とみなす */
+const RECOMMENDED_OPTION_RE = /[(（][a-z][)）]\s*[（(]おすすめ/;
+/** おすすめの付いた案が書いてあっても相談ではない行（決まったことの記録・出どころ） */
+const RECORD_LINE_RE = /^[-*]\s*(?:決まったこと|出どころ|確かめた結果)/;
+
+/** 評価の欄の行か（内部用） */
+function isEvaluationLine(line) {
+    const v = line.replace(/^[-*]\s*/, '');
+    return v.startsWith(REVIEWED_LABEL) || EVALUATION_FIELDS.some((f) => v.startsWith(f.label));
+}
+
+/** 人間に選んでもらう項目か（内部用） */
+function isAskItem(item) {
+    if (ASK_LINE_RE.test(item)) return true;
+    return RECOMMENDED_OPTION_RE.test(item) && !RECORD_LINE_RE.test(item) && !isEvaluationLine(item);
+}
 
 /**
- * 観点の本文を、頭の `- <名前>: ` の行と、その下の字下げの行にまとめる（内部用）。
+ * 観点の本文を、頭の `- <名前>: ` の行と、その下の字下げの行にまとめる（内部用）。太字の印は外して読む。
+ * 字下げしてあっても、選んでもらう行と評価の欄の行は 1 つの項目にする（ほかの項目の続きに紛れて、検査から漏れないように）。
  * @param {string} body
  * @returns {string[]} 1 項目 1 つの文
  */
 function bodyItems(body) {
     const items = [];
     let open = false;
-    for (const line of String(body || '').split('\n')) {
-        if (/^[-*]\s/.test(line)) { items.push(line); open = true; } else if (open && /^\s+\S/.test(line)) items[items.length - 1] += `\n${line.trim()}`;
-        else open = false;
+    for (const raw of String(body || '').replace(/\*\*/g, '').split('\n')) {
+        const line = raw.trim();
+        if (/^[-*]\s/.test(raw) || ASK_LINE_RE.test(line) || (/^[-*]\s/.test(line) && isEvaluationLine(line))) {
+            items.push(line);
+            open = true;
+        } else if (open && line && /^\s/.test(raw)) {
+            items[items.length - 1] += `\n${line}`;
+        } else {
+            open = false;
+        }
     }
     return items;
 }
@@ -183,14 +213,14 @@ function splitOptions(value) {
 
 /**
  * 観点 1 つから相談を読む（純粋関数）。相談でなければ null。
- * 相談は、題が「相談」で始まるか、本文に「選んでほしいこと」などの行があるもの。
+ * 相談は、題が「相談」で始まるか、本文に「選んでほしいこと」などの行か、おすすめの付いた案の行があるもの。
  * @param {{id:string, title:string, body:string}} point
  * @returns {{asks:number, keys:string[], recommended:(string|null), label:string, evaluation:object}|null}
  */
 function pointConsultation(point) {
     const items = bodyItems(point.body);
-    const asks = items.filter((x) => ASK_LINE_RE.test(x));
-    if (!asks.length && !/^相談/.test(String(point.title || '').trim())) return null;
+    const asks = items.filter(isAskItem);
+    if (!asks.length && !/^\**相談/.test(String(point.title || '').trim())) return null;
     const options = splitOptions(asks.length ? itemValue(asks[0]) : '');
     const keys = Object.keys(options);
     const recommended = keys.find((k) => /^[（(]おすすめ/.test(options[k])) || null;
@@ -225,6 +255,7 @@ function pointConsultationProblems(points) {
 module.exports = {
     EVALUATION_FIELDS,
     REVIEWED_LABEL,
+    MAX_EVALUATION_LINE,
     REQUEST_OPTION_KEYS,
     evaluationProblems,
     questionEvaluationErrors,

@@ -53,7 +53,7 @@ test('質問: 影響は「無い」だけでは通らない。学びは文書の
 });
 
 test('質問: 作る側の都合だけの根拠は通らない。先生と生徒への影響から評価し直せば通る', () => {
-    for (const basis of ['いま直すと、ほかの topic とぶつかるため', 'まれで、直す手間に見合わないため', 'この EPIC の範囲の外で見つけたため']) {
+    for (const basis of ['いま直すと、ほかの topic とぶつかるため', 'まれで、直す手間に見合わないため', 'ごくまれにしか起きないため', '極めてまれなため', 'この EPIC の範囲の外で見つけたため']) {
         assert.match(errorsOf(question({}, { basis })), /作る側の都合/, basis);
     }
     assert.equal(errorsOf(question({}, { basis: '画面には出ず、先生にも生徒にも影響しない。いま直すと、ほかの topic とぶつかる' })), '');
@@ -103,6 +103,12 @@ test('質問のコメント: 人間が評価を読める。評価の無い古い
     for (const s of ['先生への影響', EVALUATION.teacher, '生徒への影響', EVALUATION.student, EVALUATION.basis, EVALUATION.learned,
         EVALUATION.humanOnly, EVALUATION.options.b]) assert.ok(body.includes(s), s);
     assert.ok(!renderMonitorQuestionsComment(1, 1, [question({ evaluation: undefined })]).includes('先生への影響'));
+    // 検査を通った長さの評価は、切らずに出す。改行で箇条書きや見出しを崩さない
+    const long = '授'.repeat(1000);
+    assert.equal(errorsOf(question({}, { teacher: long })), '');
+    assert.ok(renderMonitorQuestionsComment(1, 1, [question({}, { teacher: long })]).includes(long));
+    assert.match(errorsOf(question({}, { options: { ...EVALUATION.options, a: `${long}業` } })), /案の評価.*長すぎる.*a/);
+    assert.ok(!/^### q2/m.test(renderMonitorQuestionsComment(1, 1, [question({}, { student: '生徒が止まる\n\n### q2. 見出し' })])));
 });
 
 // ---- リリース確認の観点の相談 ----
@@ -149,6 +155,23 @@ test('観点: 1 つの観点に相談は 1 つ。題だけの相談・全部「�
     assert.deepEqual(problems(['### R1. 相談: カードのまとめ方', '- 選んでほしいこと: (a) 直す (b) このまま', rc.carryOverLine(4)]), []);
 });
 
+test('観点: 書き方を変えた相談（太字・字下げ・別の名前の行）も見逃さない', () => {
+    for (const ask of ['- **選んでほしいこと**: (a) 直す (b) このまま', '- する: 並びを見る\n  - 選んでほしいこと: (a) 直す (b) このまま',
+        '- 案: (a)（おすすめ）直す。(b) このまま']) {
+        assert.match(problems(['### R1. カードの順', '- 開く: ストリーム', ...ask.split('\n')]).join('\n'), /R1: .*先生への影響/, ask);
+    }
+    // 行の名前を太字にしても、評価がそろっていれば通る
+    assert.deepEqual(problems(CONSULT.map((l) => l.replace(/^- ([^:]+):/, '- **$1**:'))), []);
+});
+
+test('観点: 正しくない引き継ぎの行（人間の回で OK になっていない）では、評価を飛ばせない', () => {
+    const body = checkBody(['### R1. 相談: カードのまとめ方', '- 選んでほしいこと: (a) 直す (b) このまま', rc.carryOverLine(4)]);
+    const user = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const { check } = rc.releaseCheckView([{ id: 1, body, user }]);
+    assert.equal(check.points[0].carriedFrom, null);
+    assert.match(rc.consultationProblems(check.points).join('\n'), /R1: .*先生への影響/);
+});
+
 test('#3811 の round 10 の相談は落ちる（R1・R5〜R9。相談でない R2 は落ちない）', () => {
     const got = rc.consultationProblems(rc.parseReleaseCheckPoints(ROUND10));
     const ids = [...new Set(got.map((x) => x.split(':')[0]))].filter((x) => /^R\d+$/.test(x));
@@ -183,6 +206,8 @@ test('道具: 評価の無い相談では、確認ページの下書きも consu
     const result = { issue: 1, phase: 'release-check', signal: 'done', summary: 's', hitl: false,
         followUps: [{ number: 2, mode: 'ask', questions: [question()] }] };
     assert.equal(run('consult-check', '--result', file('r.json', JSON.stringify(result))).status, 0);
+    // daemon と同じく、書き漏れを補ってから見る（reason の無い hitl は summary を理由にする）
+    assert.equal(run('consult-check', '--result', file('h.json', JSON.stringify({ issue: 1, phase: 'review', signal: 'hitl', summary: 's' }))).status, 0);
     assert.equal(run('consult-check').status, 2);
     fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -1090,12 +1090,14 @@ function carryOverProblems(points, prev) {
 
 /**
  * 観点の中の相談に、AI の評価がそろっているかの検査（純粋関数・#5319）。前の人間の回から引き継いだ観点は、もう聞かないので見ない。
+ * {@link releaseCheckView} の観点は、正しい引き継ぎだけを読んだ `carriedFrom` で見分ける（引き継ぎの行を足すだけで評価を飛ばせないように）。
  * worker は観点のコメントを書く前に `bin/consult-check --points` で確かめる。確認ページの下書きを作る道具も、空でなければ止まる。
- * @param {Array<{id:string, title:string, body:string}>} points {@link parseReleaseCheckPoints} の結果
+ * @param {Array<{id:string, title:string, body:string, carriedFrom?:(number|null)}>} points {@link parseReleaseCheckPoints} か {@link releaseCheckView} の結果
  * @returns {string[]} 足りないこと。空なら出してよい
  */
 function consultationProblems(points) {
-    return pointConsultationProblems((points || []).filter((p) => parseCarryOver(p.body) == null));
+    return pointConsultationProblems((points || [])
+        .filter((p) => (p.carriedFrom === undefined ? parseCarryOver(p.body) : p.carriedFrom) == null));
 }
 
 /**

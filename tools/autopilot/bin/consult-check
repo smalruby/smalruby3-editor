@@ -11,14 +11,14 @@
  * 終了コード: 0 = 出してよい / 1 = 足りないものがある（理由を標準エラーに出す） / 2 = 使い方の誤り
  */
 const fs = require('fs');
-const { validateResult } = require('../src/contract');
+const { validateResult, normalizeResult } = require('../src/contract');
 const { normalizeAskInput } = require('../src/phases');
 const { consultationProblems, parseReleaseCheckPoints } = require('../src/release-check');
 
 const CHECKS = {
     '--points': (raw) => consultationProblems(parseReleaseCheckPoints(raw)),
     '--questions': (raw) => normalizeAskInput(JSON.parse(raw)).errors,
-    '--result': (raw) => validateResult(JSON.parse(raw)).errors,
+    '--result': (raw) => validateResult(normalizeResult(JSON.parse(raw))).errors,
 };
 
 const [kind, file] = process.argv.slice(2);
