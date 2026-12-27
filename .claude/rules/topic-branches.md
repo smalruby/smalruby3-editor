@@ -8,6 +8,7 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 
 autopilot の worker も、セッションの AI が手で作るときも同じ。形の正は `docs/autopilot/epic-story.md`。
 
+- 始める前に、ストーリーと受け入れ基準を人間と合意する。進め方は `/epic-design`（`.claude/skills/epic-design/SKILL.md`）。
 - EPIC の本文に、必ず「## ストーリー」の節を書く。先生と生徒それぞれの、だれが・いつ・何をする・どう気づく・何がうれしい・
   うまくいかないとき。**AI が先に案を書き**（材料は `docs/personas/README.md` と学び）、人間に聞くのは、そこから決められないことだけにする
   （AI の案とおすすめを付ける）。先生も生徒も使わない EPIC（autopilot・CI・infra の内側だけ）は `だれのため: ...` の 1 行でよい。
