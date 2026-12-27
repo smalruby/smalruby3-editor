@@ -205,11 +205,16 @@ export default function (Generator) {
         (markers.some((marker) => /^@ruby:(?:array|hash):literal:\d+$/.test(marker)) &&
             Generator.blocksOfListLiteral(block, markers) !== null);
 
+    // Whether the locals that a script sets are not read in the other scripts: only those of a script that is not
+    // in a method or an event are.
+    const hasOwnLocals = (script) =>
+        isMethod(script) || Boolean(Generator.currentTarget.runtime?.getIsHat?.(script.opcode));
+
     /**
      * The local variables that a block was changed from or to on the blocks screen. The converter puts the marker
      * of the local on every block that sets it: a block that sets one without a marker was changed to it. A read
-     * can have no marker (a saved project loses that of a read in an input), but the local of a method is not
-     * read out of the method in Ruby.
+     * can have no marker (a saved project loses that of a read in an input), but the local of a method or an
+     * event is not read out of it in Ruby.
      * @returns {Set<string>} The markers of the locals.
      */
     const changedLocals = () => {
@@ -236,14 +241,14 @@ export default function (Generator) {
                 settingRoots.set(local, (settingRoots.get(local) || new Set()).add(rootOf(block)));
             }
             if (!local && named) readsWithoutMarker.push([named, block]);
-            if (local ? isAboutVariable(Generator, local, block, name) : !SET_OPCODE_PATTERN.test(block.opcode))
-                return;
+            const isSet = SET_OPCODE_PATTERN.test(block.opcode) || isAssignment(block, markers);
+            if (local ? isAboutVariable(Generator, local, block, name) : !isSet) return;
             [local, named].filter(Boolean).forEach((marker) => changed.add(marker));
         });
         readsWithoutMarker.forEach(([local, block]) => {
             const roots = settingRoots.get(local);
             const root = roots && rootOf(block);
-            if (root && !roots.has(root) && (isMethod(root) || [...roots].every(isMethod))) changed.add(local);
+            if (root && !roots.has(root) && (isMethod(root) || [...roots].every(hasOwnLocals))) changed.add(local);
         });
         return changed;
     };

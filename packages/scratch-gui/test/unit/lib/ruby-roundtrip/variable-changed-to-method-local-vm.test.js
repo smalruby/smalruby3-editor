@@ -288,6 +288,53 @@ describe.each(['1', '2'])('An assignment changed to the local of a method (issue
         await expectSameProgram(changed, inVersion(hats('t')), [1, 5]);
     });
 
+    // A list without a marker of a local (`@b = [3]`) was changed to the local of an event that is not shared
+    const LIST_EVENTS = [
+        [
+            'an array literal (version 2)',
+            '[3]',
+            [
+                ['data_deletealloflist', 'b', '_t_2_'],
+                ['data_addtolist', 'b', '_t_2_'],
+            ],
+        ],
+        [
+            'a list set by split (version 2)',
+            '"3:4".split(":")',
+            [['smalrubyRuby_setListToReturnValue', 'b', '_t_2_']],
+        ],
+    ];
+    (version === '1' ? describe.skip : describe)('an instance list to the local of an event', () => {
+        test.each(LIST_EVENTS)('%s', async (_name, value, changes) => {
+            // The first event reads `t` after the last one set it
+            const hats = (name, last) =>
+                [
+                    event(`${name} = [1]`, 'sleep(0.1)', `@s = ${name}[0]`),
+                    event('t = 5', '@a = t'),
+                    event(`${last} = ${value}`, '@r = @b[0]'),
+                ].join('\n\n');
+            const changed = await open(hats('t', '@b'));
+            changes.forEach((change) => choose(changed.sprite, change));
+            await expectSameProgram(changed, hats('@_t_2_', '@_t_2_'), [0, 3]);
+        });
+    });
+
+    // Only the block that reads was changed: an event can't read the local of another event in Ruby
+    test('a read to the local of another event', async () => {
+        const hats = (name, read) =>
+            [event(`${name} = 5`, `@s = ${name}`), event('@b = 3', `@r = ${read}`)].join('\n\n');
+        const changed = await open(inVersion(hats('t', '@b')));
+        choose(changed.sprite, [READ, 'b', '_t_1_']);
+        await expectSameProgram(changed, inVersion(hats('@_t_1_', '@_t_1_')), [5, 5]);
+    });
+
+    test('a read to the local of the script, which events read', async () => {
+        const hats = (read) => ['t = 5', event('@b = 3', '@s = 1', `@r = ${read}`)].join('\n\n');
+        const changed = await open(inVersion(hats('@b')));
+        choose(changed.sprite, [READ, 'b', '_t_1_']);
+        await expectSameProgram(changed, inVersion(hats('t')), [0, 1]);
+    });
+
     // `@_t_2_` is there already: a local `t` gets another number, or both would be one variable
     const WITH_NAME_OF_LOCAL = [
         ['a method', `def foo\n  t = 2\n  @s = t\nend\n\n${event('@_t_2_ = 5', 'foo', '@r = @_t_2_ + 1')}`, [6, 2]],
