@@ -225,7 +225,9 @@ export default function (Generator) {
             }
             if (call) names[call] = name;
         });
-        Generator.codeBeforeBlock_.set(firstBlock.id, lines.join(''));
+        // The lines of the block parameters (block-params.js) can be there already
+        const before = Generator.codeBeforeBlock_.get(firstBlock.id) || '';
+        Generator.codeBeforeBlock_.set(firstBlock.id, before + lines.join(''));
 
         const conditions = whens.map((when) => readCondition(when, { ...calls, ...names }));
         Generator.returnCallCache_ = rest;

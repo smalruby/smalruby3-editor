@@ -3,6 +3,7 @@
  * Each class (Array, Number, etc.) has its own executor function.
  */
 
+const Variable = require('../../engine/variable');
 const { commentTextOf, setBlockParam } = require('./block-params');
 
 /**
@@ -144,6 +145,26 @@ const parseListRefsFromComment = (commentText) => {
     return refs;
 };
 
+// `_hash_h_keys_`, and `__hash_h_keys__1_` of a local hash
+const HASH_LIST_PATTERN = /^(.*_hash_.+)_(?:keys|values)_((?:_\d+_)?)$/;
+
+/**
+ * The keys and the values of the hash whose list is in the receiver: `each` of a hash put from the palette has no
+ * comment that tells the lists.
+ * @param {object} util - Block utility.
+ * @returns {?{keys: Array, values: Array}} Snapshot of the lists, or null when it is not a list of a hash.
+ */
+const entriesOfReceiver = (util) => {
+    const receiverBlock = peekReceiverBlock(util);
+    if (!receiverBlock || receiverBlock.opcode !== 'data_listcontents' || !receiverBlock.fields.LIST) return null;
+    const match = String(receiverBlock.fields.LIST.value).match(HASH_LIST_PATTERN);
+    if (!match) return null;
+    const [keys, values] = ['keys', 'values'].map((kind) =>
+        util.target.lookupVariableByNameAndType(`${match[1]}_${kind}_${match[2]}`, Variable.LIST_TYPE),
+    );
+    return keys && values ? { keys: keys.value.slice(), values: values.value.slice() } : null;
+};
+
 /**
  * Resolve key/value lists for Hash#each.
  *
@@ -152,6 +173,7 @@ const parseListRefsFromComment = (commentText) => {
  *    the executing block's comment. Comments are preserved through Blockly
  *    XML round-trip.
  * 2. Fall back to args.KEYS_LIST_ID etc. (used by unit tests).
+ * 3. Fall back to the list of the hash in the RECEIVER block (put from the palette).
  * @param {object} args - Block arguments.
  * @param {object} util - Block utility.
  * @returns {{keys: Array, values: Array}} Snapshot of key/value lists.
@@ -178,7 +200,7 @@ const resolveHashEntries = (args, util) => {
         };
     }
 
-    return { keys: [], values: [] };
+    return entriesOfReceiver(util) || { keys: [], values: [] };
 };
 
 /**
