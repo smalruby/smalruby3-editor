@@ -1452,6 +1452,43 @@ test('refreshBoard: 閉じた Issue の答え・質問をモニターの答え�
     assert.ok(logs.some((m) => /#1/.test(m) && /monitor answers/.test(m)));
 });
 
+test('checkClosedStates: Project に無い閉じた Issue の答えも、同じまとめ読みで確かめて片づける（#3795）', async () => {
+    const { checkClosedStates } = require('../src/daemon');
+    const { createAnswerStore } = require('../src/monitor-answers');
+    const cfg = makeCfg();
+    const qs = [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a' }];
+    const answerStore = createAnswerStore({ now: () => 0 });
+    for (const n of [2, 3, 4, 5]) answerStore.setQuestions(n, { phase: 'triage', round: 1, questions: qs });
+    const state = { running: new Map([[5, {}]]), answerStore };
+    const items = [{ issue: 2, status: 'Sprint Backlog', kind: 'Issue', title: 'b', labels: ['🤖 autopilot'] }];
+    const calls = [];
+    // 2: Project にある（Close へそろってから消す）・3: 閉じた・4: 開いている・5: 閉じたが worker が実行中
+    const getIssueStates = async (_repo, nums) => {
+        calls.push(nums);
+        return { 2: 'CLOSED', 3: 'CLOSED', 4: 'OPEN', 5: 'CLOSED' };
+    };
+    const ctx = await checkClosedStates(items, cfg, state, () => {}, { token: 't', getIssueStates });
+    assert.deepEqual(calls, [[2, 3, 4, 5]]); // 読み取りは 1 回のまま
+    assert.deepEqual([...ctx.closedSet].sort(), [2, 3, 5]);
+    assert.deepEqual(answerStore.issues().sort(), [2, 4, 5]);
+});
+
+test('checkClosedStates: 読み取りに失敗したら何も消さず、tick を止めない（#3795）', async () => {
+    const { checkClosedStates } = require('../src/daemon');
+    const { createAnswerStore } = require('../src/monitor-answers');
+    const answerStore = createAnswerStore({ now: () => 0 });
+    answerStore.setQuestions(3, { phase: 'triage', round: 1, questions: [] });
+    const logs = [];
+    const ctx = await checkClosedStates([], makeCfg(), { running: new Map(), answerStore }, (m) => logs.push(m), {
+        token: 't', getIssueStates: async () => { throw new Error('boom'); },
+    });
+    assert.equal(ctx.closedSet.size, 0);
+    assert.deepEqual(answerStore.issues(), [3]);
+    assert.ok(logs.some((m) => /closed state check failed: boom/.test(m)));
+    // 置き場が無い daemon でも動く
+    await checkClosedStates([], makeCfg(), { running: new Map() }, () => {}, { token: 't', getIssueStates: async () => ({}) });
+});
+
 test('refreshBoard: ⏳ の行だけに、tick が知ったまだ済んでいない先行 Issue（waitingOn）を載せる（#2934）', async () => {
     const { refreshBoard } = require('../src/daemon');
     const { WAITING_LABEL } = require('../src/phases');

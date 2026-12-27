@@ -125,6 +125,14 @@ const TWO_PLACES_GROUP = {
 // （hintGroupMaxWidth）。見る場所はグループのまま
 const LINE_QUIZ_PLACE = { corner: HINT_CORNERS.CODE_AREA, area: HINT_TARGETS.RUBY_EDITOR, keepLineNumbers: true };
 
+// 甲子園の練習ゲームが右の列に出ているあいだの、組み立てるページ（ルビーのエディタも）。画面の右下に置くと練習ゲームが隠れ、
+// マスやターンを確かめながら書けない（#5209）。スクリプトエリア（エディタ）の右側が隠れるのは、人間が認めた
+const practiceGamePlace = (group) => ({
+    corner: HINT_CORNERS.CODE_AREA,
+    area: group.look,
+    keepLineNumbers: group.look === HINT_TARGETS.RUBY_EDITOR,
+});
+
 // Blockly のワークスペースは吹き出しの中にもあるので、コードタブの Blocks の中に限る
 const BLOCKS = '[class*="blocks_blocks_"]';
 // スクリプトエリアに置いてあるスクリプト（いちばん上のブロックの組）
@@ -322,7 +330,13 @@ const FOCUS_SIDES = {
 
 const toRect = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
 const isVisibleRect = (r) => r.right - r.left > 0 && r.bottom - r.top > 0;
-const union = (a, b) =>
+/**
+ * 2 つの矩形を合わせた矩形。
+ * @param {?{left: number, top: number, right: number, bottom: number}} a - 矩形。null なら b だけ。
+ * @param {{left: number, top: number, right: number, bottom: number}} b - 矩形。
+ * @returns {{left: number, top: number, right: number, bottom: number}} 合わせた矩形。
+ */
+export const unionRect = (a, b) =>
     a === null
         ? b
         : {
@@ -343,6 +357,13 @@ const visibleRects = (doc, selectors, shownOnly = false) =>
         .filter(isVisibleRect);
 
 /**
+ * スマホの画面（MobileGui。サイドレールがある）か。
+ * @param {Document} doc - 探す document。
+ * @returns {boolean} スマホの画面なら true。
+ */
+export const isMobileLayout = (doc) => visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0;
+
+/**
  * 押す場所のグループ。スマホ（MobileGui。サイドレールがある）はステージが画面の外にあり、置き場所の決まりが合わないので、
  * グループを使わない（指す場所のそばに置く）。
  * @param {?string} target - 指す場所（`HINT_TARGETS`）。
@@ -355,16 +376,20 @@ const visibleRects = (doc, selectors, shownOnly = false) =>
  */
 export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
     if (focus && focus.kind === HINT_FOCUS.RUBY_COMMAND_LIST) return null;
-    if (visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0) return null;
+    if (isMobileLayout(doc)) return null;
     if (alsoTarget) return TWO_PLACES_GROUP;
     const group = HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
     if (!group) return null;
-    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ。ステージが小さくて右の列に
+    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ。右の列が無い・狭くて
     // 札が入らないとき（part-quiz.js の partQuizPanelPlace）は、札がエディタの下に出る。エディタの右下に置くと札が隠れるので使わない
     const panel = findHintTargetRect(HINT_TARGETS.PART_QUIZ, doc);
     const editor = findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, doc);
     const besideEditor = panel && editor && panel.left >= editor.right;
-    return besideEditor ? { ...group, ...LINE_QUIZ_PLACE } : group;
+    if (besideEditor) return { ...group, ...LINE_QUIZ_PLACE };
+    const besideGame =
+        group.corner === HINT_CORNERS.RIGHT &&
+        visibleRects(doc, TARGET_SPECS[HINT_TARGETS.PRACTICE_GAME].selectors, true).length > 0;
+    return besideGame ? { ...group, ...practiceGamePlace(group) } : group;
 };
 
 /**
@@ -380,7 +405,7 @@ export const findHintTargetRect = (target, doc) => {
     let rect = null;
     if (spec.union) {
         visibleRects(doc, spec.selectors).forEach((r) => {
-            rect = union(rect, r);
+            rect = unionRect(rect, r);
         });
     } else {
         for (const selector of spec.selectors) {
@@ -782,7 +807,7 @@ export const findHintClearance = (doc, target, focus = null, noPalette = false) 
         const palette = findHintTargetRect(HINT_TARGETS.PALETTE, doc);
         return palette && { palette };
     }
-    const stage = visibleRects(doc, STAGE_PARTS).reduce(union, null);
+    const stage = visibleRects(doc, STAGE_PARTS).reduce(unionRect, null);
     if (!stage) return null;
     return { stage, scripts: visibleRects(doc, [CODE_SCRIPTS]), panels: visibleRects(doc, AVOID_SELECTORS) };
 };

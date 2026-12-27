@@ -341,6 +341,9 @@ class LibraryComponent extends React.Component {
                 // === Smalruby: Start of modal header actions ===
                 headerActions={this.props.headerActions}
                 // === Smalruby: End of modal header actions ===
+                // === Smalruby: Start of library header title ===
+                headerTitle={this.props.headerTitle}
+                // === Smalruby: End of library header title ===
                 id={this.props.id}
                 onRequestClose={this.handleClose}
             >
@@ -421,6 +424,9 @@ LibraryComponent.propTypes = {
     // === Smalruby: Start of modal header actions ===
     headerActions: PropTypes.node,
     // === Smalruby: End of modal header actions ===
+    // === Smalruby: Start of library header title ===
+    headerTitle: PropTypes.node,
+    // === Smalruby: End of library header title ===
     withCategories: PropTypes.bool,
     id: PropTypes.string.isRequired,
     intl: intlShape.isRequired,

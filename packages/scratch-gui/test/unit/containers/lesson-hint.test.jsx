@@ -128,10 +128,10 @@ describe('the mark of a hint page that does not use the palette (#4896)', () => 
     afterEach(() => rail.remove());
 
     test.each([
-        ['with the mark', 0, true],
-        ['without the mark', 1, false],
+        ['with the mark', 3, true],
+        ['without the mark', 2, false],
     ])('%s, the placement is told so', async (name, index, noPalette) => {
-        const current = findChallenge('lm-l3-pick');
+        const current = findChallenge('polygon-l1-triangle');
         findHintClearance.mockClear();
         renderContainer({ ...baseProps(), current, hint: hintFor(index, { step: current.challenge.steps[index] }) });
         await flush();
