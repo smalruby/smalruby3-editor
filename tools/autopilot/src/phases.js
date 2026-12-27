@@ -862,7 +862,8 @@ function followUpEnrollPlan(followUp, ctx = {}) {
         if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
     }
 
-    const hitl = mode !== 'autopilot' && mode !== 'deferred';
+    // 後続の EPIC は、Project にもう入っていれば 🙋 を付け直さない（始めるために人間が外した 🙋 を戻さない・#5391）
+    const hitl = mode !== 'autopilot' && mode !== 'deferred' && !(mode === 'epic' && existing.status);
     const addLabels = [];
     if (!labels.includes(AUTOPILOT_LABEL)) addLabels.push(AUTOPILOT_LABEL);
     if (hitl && !labels.includes(HITL_LABEL)) addLabels.push(HITL_LABEL);

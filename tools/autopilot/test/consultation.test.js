@@ -222,7 +222,7 @@ const decision = (over = {}) => ({ kind: 'two-way', ref: 'Q1', title: 'カード
     evaluation: DECISION_EVALUATION, ...over });
 
 test('結果の questions: 評価も request も無い質問は、足りない欄を言って受け付けない（どの hitlKind でも）', () => {
-    const result = (over, ...qs) => validateResult({ issue: 10, phase: 'review', signal: 'hitl', summary: 's', reason: 'r', questions: qs, ...over }).errors.join('\n');
+    const result = (over, ...qs) => validateResult({ issue: 10, phase: 'implement', signal: 'hitl', summary: 's', reason: 'r', questions: qs, ...over }).errors.join('\n');
     for (const hitlKind of [undefined, 'behavior', 'diverge', 'design']) {
         assert.equal(result({ hitlKind }, question()), '', hitlKind);
         assert.match(result({ hitlKind }, question({ evaluation: undefined })), /questions\[0\]\.evaluation.*先生への影響/, hitlKind);

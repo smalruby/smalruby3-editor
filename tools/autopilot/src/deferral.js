@@ -17,13 +17,15 @@ const { isAutopilotMarkerComment, sanitizeForSurface, AUTOPILOT_LABEL } = requir
 
 /** 相談を後続へ回すフェーズ。設計・実装の段の相談は、合意の前なので今までどおり */
 const DEFER_PHASES = new Set(['review', 'address-review']);
-/** 後続へ回さずに止まる理由。`story` = 合意したストーリーが成り立たない */
-const STOP_HITL_KINDS = new Set(['story', 'environment', 'assist', 'must-exhausted']);
+/** 後続へ回さずに止まる理由。`story` = 合意したストーリーが成り立たない、`security` = あやしい文の通報 */
+const STOP_HITL_KINDS = new Set(['story', 'security', 'environment', 'assist', 'must-exhausted']);
 /** 相談で止まったレビューを、後続へ回してやり直す上限（worker が同じ相談をくり返して終わらないのを防ぐ） */
 const MAX_DEFER_RUNS = 3;
 
 const MARKER = '<!-- autopilot-deferred';
 const MARKER_RE = /^<!-- autopilot-deferred stopped=([01]) items=([A-Za-z0-9:,_-]*) -->/;
+/** 後続の EPIC に足す道具（gh・git）が固まったとき、worker の枠を持ったままにしない */
+const ADD_TIMEOUT_MS = 180000;
 
 const oneLine = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const isQuestionRef = (ref) => /^Q\d+$/i.test(String(ref || '').trim());
@@ -65,10 +67,13 @@ function deferralsFromResult(result, outcome) {
         const key = deferralKey(ref, title);
         if (!out.some((x) => x.key === key)) out.push({ key, ref: ref || null, title: oneLine(title), recommendation: oneLine(recommendation), options });
     };
+    const stopped = Boolean(outcome && outcome.plan === 'defer');
+    // 相談の質問と同じことを decisions にも書いてあることがある。質問があれば、そちらだけを使う（二重の Issue にしない）
+    const asked = stopped && Array.isArray(result.questions) && result.questions.length > 0;
     for (const d of Array.isArray(result.decisions) ? result.decisions : []) {
-        if (isDeferredDecision(d)) push(d.ref, d.title, d.recommendation, (Array.isArray(d.alternatives) ? d.alternatives : []).map(oneLine));
+        if (isDeferredDecision(d) && !(asked && ['question', 'diverge'].includes(d.kind))) push(d.ref, d.title, d.recommendation, (Array.isArray(d.alternatives) ? d.alternatives : []).map(oneLine));
     }
-    if (outcome && outcome.plan === 'defer') {
+    if (stopped) {
         const qs = Array.isArray(result.questions) ? result.questions : [];
         for (const q of qs) {
             const label = (o) => `${oneLine(o.label)}${o.desc ? `（${oneLine(o.desc)}）` : ''}`;
@@ -109,13 +114,13 @@ function renderDeferredIssueBody(item, { epic, issue, pr }) {
  */
 function renderDeferredComment(items, { stopped = false } = {}) {
     return [
-        `${MARKER} stopped=${stopped ? 1 : 0} items=${items.map((i) => `${i.key}:${i.issue || 0}`).join(',')} -->`,
+        `${MARKER} stopped=${stopped ? 1 : 0} items=${items.map((i) => `${i.key}:${i.issue || 0}${i.unlinked ? ':x' : ''}`).join(',')} -->`,
         '<details>',
         `<summary>記録: 後続の EPIC へ出したもの ${items.length} 件（人間の判断は要りません）</summary>`,
         '',
         'この PR では、いまの動きのまま進めます。',
         '',
-        ...items.map((i) => `- ${sanitizeForSurface(oneLine(i.title), 300)}${i.issue ? ` → #${i.issue}` : '（Issue を作れませんでした。記録だけ残します）'}`),
+        ...items.map((i) => `- ${sanitizeForSurface(oneLine(i.title), 300)}${i.issue ? ` → #${i.issue}` : '（Issue を作れませんでした。記録だけ残します）'}${i.unlinked ? '（後続の EPIC にまだ足せていません。次の機会に足します）' : ''}`),
         '',
         '</details>',
     ].join('\n');
@@ -124,27 +129,39 @@ function renderDeferredComment(items, { stopped = false } = {}) {
 /**
  * PR のコメントから、これまでに後続へ出したものを読む。autopilot の Bot のコメントだけを信じる。
  * @param {object[]} comments
- * @returns {{runs:number, byKey:Map<string, number>}}
+ * @returns {{runs:number, byKey:Map<string, number>, unlinked:number[]}} unlinked は後続の EPIC に足せていない Issue
  */
 function deferredState(comments) {
     const state = { runs: 0, byKey: new Map() };
+    const linked = new Map();
     for (const c of comments || []) {
         const m = isAutopilotMarkerComment(c) && String(c.body || '').match(MARKER_RE);
         if (!m) continue;
         if (m[1] === '1') state.runs += 1;
         for (const pair of m[2].split(',').filter(Boolean)) {
-            const [key, n] = pair.split(':');
-            if (Number(n) > 0) state.byKey.set(key, Number(n));
+            const [key, n, x] = pair.split(':');
+            if (!(Number(n) > 0)) continue;
+            state.byKey.set(key, Number(n));
+            linked.set(Number(n), x !== 'x');
         }
     }
-    return state;
+    return { ...state, unlinked: [...linked].filter(([, ok]) => !ok).map(([n]) => n) };
 }
 
-/** 後続の EPIC（無ければ作る）に Issue を足す。道具は子の topic・依存の行も書く */
-async function addToFollowUpEpic(epic, issues, cfg) {
+/** 前の {@link addToFollowUpEpic} の終わり。同じ EPIC の子のレビューが同時に終わっても、EPIC を 2 つ作らないよう 1 本ずつ流す */
+let addQueue = Promise.resolve();
+
+/** 後続の EPIC（無ければ作る）に Issue を足す。道具は子の topic・依存の行も書く。何度流しても同じ結果になる */
+function addToFollowUpEpic(epic, issues, cfg) {
+    const run = addQueue.then(() => runEpicFollowUpAdd(epic, issues, cfg));
+    addQueue = run.catch(() => {});
+    return run;
+}
+
+async function runEpicFollowUpAdd(epic, issues, cfg) {
     const bin = path.join(__dirname, '..', 'bin', 'epic-followup');
     const { stdout } = await promisify(execFile)(process.execPath,
-        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, '--next'], { maxBuffer: 8 * 1024 * 1024 });
+        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, '--next'], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
     return JSON.parse(stdout.trim().split('\n').pop());
 }
 
@@ -165,9 +182,10 @@ async function applyDeferrals(item, result, outcome, info, cfg, log, deps) {
     const pr = (info && info.pr) || null;
     const note = (what, e) => log(`#${item.issue}: 後続へ出す — ${what}: ${sanitizeForSurface(e.message || '')}`);
     let known = new Map();
+    let unlinked = [];
     let epic = null;
     try {
-        if (pr) known = deferredState(await deps.listIssueComments(cfg.repo, pr, deps.readToken)).byKey;
+        if (pr) ({ byKey: known, unlinked } = deferredState(await deps.listIssueComments(cfg.repo, pr, deps.readToken)));
         epic = await deps.getParentIssueNumber(cfg.repo, item.issue, deps.readToken);
     } catch (e) { note('前の記録・親の EPIC を読めない', e); }
     const items = found.map((d) => ({ ...d, issue: known.get(d.key) || null }));
@@ -180,15 +198,22 @@ async function applyDeferrals(item, result, outcome, info, cfg, log, deps) {
             fresh.push(d.issue);
         } catch (e) { note('Issue を作れない', e); }
     }
-    if (fresh.length) {
-        const followUps = fresh.map((number) => ({ number, mode: 'deferred' }));
-        try {
-            const r = await deps.addToFollowUpEpic(epic, fresh, cfg);
-            // 前からある後続の EPIC には触らない（人間が外した 🙋 を付け直さない）
-            if (r && r.created) followUps.unshift({ number: r.followUpEpic, mode: 'epic' });
-        } catch (e) { note('後続の EPIC に足せない', e); }
+    // 前に足せなかったものも、一緒に足し直す
+    const toLink = [...new Set([...unlinked, ...fresh])];
+    if (epic && toLink.length) {
+        const followUps = toLink.map((number) => ({ number, mode: 'deferred' }));
+        for (let i = 0; i < 2; i += 1) {
+            try {
+                const r = await deps.addToFollowUpEpic(epic, toLink, cfg);
+                // 作ったばかりかを見ない（作る途中で落ちた EPIC も、次の回で Project に入るように）。Project にもう入っていれば何も変えない
+                followUps.unshift({ number: r.followUpEpic, mode: 'epic' });
+                unlinked = [];
+                break;
+            } catch (e) { note('後続の EPIC に足せない', e); unlinked = toLink; }
+        }
+        for (const d of items) if (d.issue) d.unlinked = unlinked.includes(d.issue);
         try { await deps.enroll({ issue: item.issue, phase: result.phase, followUps }); } catch (e) { note('Project に入れられない', e); }
-        log(`#${item.issue}: 後続の EPIC へ出した: ${fresh.map((n) => `#${n}`).join(', ')}`);
+        log(`#${item.issue}: 後続の EPIC へ出した: ${toLink.map((n) => `#${n}`).join(', ')}`);
     }
     const stopped = Boolean(outcome && outcome.plan === 'defer');
     const recorded = stopped ? items : items.filter((d) => !known.has(d.key));

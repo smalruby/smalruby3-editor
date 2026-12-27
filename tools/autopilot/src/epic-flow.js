@@ -42,14 +42,15 @@ const MAX_MUST_FIX_ROUNDS = 3;
  * - `behavior`: 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える。入れずに止まり、質問で人間に聞く
  *   （#4281）。EPIC の子のレビューでは受け取らず、後続の EPIC の Issue にして続ける（#5391）
  * - `story`: 合意したストーリーが成り立たないと分かった（#5391）。レビューで人間に返してよい判断はこれだけ
+ * - `security`: 秘密を読む・送るよう頼む文など、あやしい文を見つけた（#2901）。必ず人間に知らせる
  */
-const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story'];
+const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story', 'security'];
 
 /** EPIC の子で 🙋 を出さないフェーズ（設計の承認のあとは AI のおすすめで進める） */
 const EPIC_CHILD_NO_HITL_PHASES = new Set(['triage', 'discuss', 'decompose', 'review']);
 
 /** EPIC の子で 🙋 を出してよい hitlKind */
-const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior', 'story']);
+const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior', 'story', 'security']);
 
 /**
  * 決定待ちの種類（結果ファイルの `decisions[].kind`）。
@@ -82,7 +83,7 @@ const DECISION_KIND_LABELS = {
 const BLOCKING_DECISION_KINDS = new Set(['diverge', 'must-exhausted', 'unexpected-hitl']);
 
 /** 記録だけの種類（人間の判断は要らない・#5391）。まとめコメントでは閉じた折りたたみに入れ、決定待ちの数に数えない */
-const RECORD_DECISION_KINDS = new Set(['not-adopted', 'ai-decision', 'follow-up', 'as-agreed']);
+const RECORD_DECISION_KINDS = new Set(['question', 'not-adopted', 'ai-decision', 'follow-up', 'as-agreed']);
 
 /**
  * EPIC の「決定待ち」まとめコメントのマーカー（1 つだけ。書くのは daemon だけ）。探すときはこの接頭辞で
@@ -228,6 +229,10 @@ function resolveRunOutcome(result, ctx = {}) {
         return { ...base, plan: 'continue', hitl: false };
     }
     if (isDeferrableHitl(result, { epicFlow: true, autoFix })) {
+        // 直っていない Must は後続へ出さない（この PR で悪くなったものを、いまの動きとして通さない）。直しへ回す
+        if (result.phase === 'review' && result.mustCount > 0 && Number.isInteger(result.round)) {
+            return resolveRunOutcome({ ...result, signal: 'done' }, ctx);
+        }
         if ((ctx.deferRuns || 0) >= MAX_DEFER_RUNS) return { ...base, warnings: ['unexpected-hitl'] };
         return { ...base, plan: 'defer', intents: set([['Status', 'In Progress'], ['AI Status', 'Self-Reviewing']]), hitl: false };
     }

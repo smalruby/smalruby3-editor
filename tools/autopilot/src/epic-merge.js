@@ -284,7 +284,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 // 人間が 🙋 を外したあとは、数え直しの印の round を 1 回目として数える（#2721）
                 const comments = await listComments(cfg.repo, pr, readTok);
                 let base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
-                let round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                let round = Math.max(1, roundSinceReset(nextReviewFindingsRound(comments) - 1, base) - deferredState(comments).runs);
                 let next = mustFixPlan({ mustCount: 1, round });
                 if (next !== 'fix') {
                     // 🙋 を両方の面から外した解除は Review + 🙋 なし（自動マージ待ち）と見分けがつかないので、
@@ -292,7 +292,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                     const reset = await humanUnlabelReset(item, pr, comments, cfg, log, { ...deps, readToken: readTok });
                     if (reset > base) {
                         base = reset;
-                        round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                        round = Math.max(1, roundSinceReset(nextReviewFindingsRound(comments) - 1, base) - deferredState(comments).runs);
                         next = mustFixPlan({ mustCount: 1, round });
                     }
                 }

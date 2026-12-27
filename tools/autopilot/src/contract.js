@@ -25,7 +25,7 @@ const VALID_KINDS = ['EPIC', 'Issue'];
  * EPIC の流れ（#2385）の任意項目の値。epic-flow.js の HITL_KINDS / DECISION_KINDS と同じ
  * （contract.js は判断ロジックを持たないので、ここでは検証のために値の一覧だけを持つ）。
  */
-const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story'];
+const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story', 'security'];
 const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl', 'follow-up', 'as-agreed'];
 
 /**
@@ -111,7 +111,9 @@ function validateQuestions(obj, errors) {
     if (obj.questions == null) return;
     if (obj.signal !== 'hitl') { errors.push('questions is allowed only when signal=hitl'); return; }
     const shape = questionListErrors(obj.questions);
-    errors.push(...(shape.length ? shape : questionEvaluationErrors(obj.questions)));
+    // レビューの相談の評価は求めない（人間に出さずに後続の EPIC へ回すことがあり、不足で Blocked にしないため・#5391）
+    const reviewing = obj.phase === 'review' || obj.phase === 'address-review';
+    errors.push(...(shape.length || reviewing ? shape : questionEvaluationErrors(obj.questions)));
 }
 
 /**

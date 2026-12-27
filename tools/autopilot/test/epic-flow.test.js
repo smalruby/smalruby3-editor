@@ -117,9 +117,9 @@ test('決定待ち: 正規化・重複の置きかえ・まとめコメントの
     assert.equal(ef.normalizeDecision({ kind: 'question', title: ' ' }), null);
     const d2 = ef.normalizeDecision({ kind: 'two-way', title: '並べ方', recommendation: '縦', alternatives: ['横'], adopted: '縦', altPr: 21, preview: 'https://p/a/', altPreview: 'https://p/b/' }, { issue: 11, pr: 22 });
     const body = ef.nextEpicDecisionsBody(null, [d1, d2]);
-    assert.ok(body.startsWith(`${ef.EPIC_DECISIONS_MARKER} count=2 -->`));
+    assert.ok(body.startsWith(`${ef.EPIC_DECISIONS_MARKER} count=2 pending=1 -->`));
     // EPIC の欄の「決定待ち」の数（epic-summary.js）が読める
-    assert.equal(require('../src/epic-summary').countEpicDecisions(body), 2);
+    assert.equal(require('../src/epic-summary').countEpicDecisions(body), 1);
     assert.equal(ef.findEpicDecisionsComment([{ id: 1, body: 'x' }, { id: 2, body }]).id, 2);
     assert.equal(ef.findEpicDecisionsComment([{ id: 3, body: '<!-- autopilot-epic-decisions -->' }]).id, 3);
     assert.match(body, /### #10 \/ PR #20/);
@@ -163,7 +163,7 @@ function manyDecisions(n, kindOf, evaluationChars = 0) {
 }
 
 test('決定待ち: 300 件あって評価が上限まで付いていても、上限に収まり、全部を同じ並びで読み戻せる (#5335)', () => {
-    const list = manyDecisions(300, () => 'question', 300);
+    const list = manyDecisions(300, () => 'two-way', 300);
     const body = ef.renderEpicDecisionsComment(list);
     assert.ok(Buffer.byteLength(body) <= ef.MAX_EPIC_DECISIONS_BYTES, `${Buffer.byteLength(body)} バイト`);
     assert.ok(ef.MAX_EPIC_DECISIONS_BYTES < 262144);

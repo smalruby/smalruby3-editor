@@ -2060,7 +2060,7 @@ async function dispatchInScope(item, cfg, state, log) {
         await syncFacesAfterIntents({ ...item, hitlLabel: wantHitl }, intents, cfg, log);
         // hitl の質問（questions）をモニターに出し、Issue にもマーカー付きで書く（U2）
         // 後続の EPIC へ出した相談（#5391）は、人間に聞かないので出さない
-        if (state.answerStore && outcome.plan !== 'defer') {
+        if (state.answerStore && !['defer', 'fix'].includes(outcome.plan)) {
             await monitorAnswers.recordHitlQuestions(item.issue, parsed.result, { cfg, store: state.answerStore, log })
                 .catch((e) => log(`#${item.issue}: monitor questions failed: ${e.message}`));
         }

@@ -24,9 +24,9 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
 
 **AI の回の進め方の決まり（#3911・人間の決め 2026-12-17）**:
 
-- **後回し（フォローアップ・「あとで」）を作らない。** NG と気になる点は、すべて同じ EPIC の直しの sub-issue にする（2. の 3.）。
+- **後回し（フォローアップ・「あとで」）を作らない。** ただし、受け入れ基準に行を足さないと直せないものは後続の EPIC へ出す（3.6。人間に聞かない）。それ以外の NG と気になる点は、すべて同じ EPIC の直しの sub-issue にする（2. の 3.）。
   既存の機能の直しは、不具合か UI・UX の改善なので、少しでも問題だと感じたところは直す。
-- 「人間と相談するもの」（下の線引き）も後回しにしない。sub-issue にしたうえで、**🙋 で止まる形で daemon に返す**:
+- 「人間と相談するもの」は、合意したストーリーが成り立たないと分かったときだけにする。後回しにせず、sub-issue にしたうえで、**🙋 で止まる形で daemon に返す**:
   結果の `followUps` に `{"number":<sub-issue>,"mode":"ask","questions":[...],"reason":"..."}` を入れ、**`createdSubIssues` には入れない**
   （入れると 🙋 なしの Sprint Backlog で入り、答えを待たずに着手される・#4410）。`bin/autopilot-ask` は使わない（daemon が `followUps` の
   質問を Issue とモニターに出す。両方で出すと同じ質問が 2 つの round になる）。質問の形は `docs/autopilot/README.md` の「モニターで答える」。
@@ -352,7 +352,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 3.6 **見送った指摘・後続へ出したものを観点にしない**（人間の決め・2026-12-28・#5391）: レビューで見送った FYI、後続の EPIC へ出したもの、
    合意のとおりで直すものが無かった指摘は、確認ページの「記録（人間の判断は要りません）」に閉じて残るだけにする。観点・決定待ち・
    `followUps` の `mode:"ask"` で人間に聞き直さない。AI の回で見つけた直しも、決め方の約束（`docs/autopilot/decision-promises.md`）で決める:
-   受け入れ基準に行を足さずに直せるものは直しの sub-issue、足さないと直せないものは後続の EPIC（`tools/autopilot/bin/epic-followup add`）。
+   受け入れ基準に行を足さずに直せるものは直しの sub-issue、足さないと直せないものは後続の EPIC（Issue を作って `tools/autopilot/bin/epic-followup add <EPIC> <Issue> --next`。結果の
+   `followUps` に EPIC を `mode:"epic"`、子を `mode:"deferred"`（Icebox・🙋 なし。合意の前に実装を始めないため）で入れる）。
 3.7 **全体を通して見る**（AI の回で必ず行う）: 観点の OK / NG の前に次の 2 つを行い、見つけたものは上の決め方で直す。
    - EPIC の本文のストーリーと受け入れ基準だけを読み、**1 行ごとに、それを破る手順を探して**動かす（承認のほかの道・開き直し・2 台・
      人数の上限・前からあるデータ）。実装の説明や前の round の結果に引っぱられない。

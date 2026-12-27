@@ -21,7 +21,7 @@ test('レビューの相談は受け取らず、レビューを続ける（🙋 
 });
 
 test('ストーリーが成り立たない・環境・頼みでは止まる。EPIC の流れでなければ今までどおり', () => {
-    for (const hitlKind of ['story', 'environment', 'assist']) {
+    for (const hitlKind of ['story', 'security', 'environment', 'assist']) {
         const o = ef.resolveRunOutcome(stop({ hitlKind }), { epicFlow: true });
         assert.equal(o.hitl, true, hitlKind);
         assert.deepEqual(o.warnings, []);
@@ -47,6 +47,24 @@ test('後続へ出したためのレビューのやり直しは、Must の直し
     const r = { issue: 7, phase: 'review', signal: 'done', summary: 's', mustCount: 1, round: 4 };
     assert.equal(ef.resolveRunOutcome(r, { epicFlow: true }).plan, 'escalate');
     assert.equal(ef.resolveRunOutcome(r, { epicFlow: true, deferRuns: 1 }).plan, 'fix');
+});
+
+test('直っていない Must があれば後続へ出さず、直しへ回す', () => {
+    const o = ef.resolveRunOutcome(stop({ mustCount: 1, round: 1 }), { epicFlow: true });
+    assert.equal(o.plan, 'fix');
+    assert.equal(o.hitl, false);
+    assert.equal(fields(o.intents)['AI Status'], 'Addressing Comments');
+});
+
+test('相談の評価が足りなくても、レビューの結果は不正にしない（Blocked で止めない）', () => {
+    assert.equal(validateResult(stop()).ok, true);
+    assert.equal(validateResult(stop({ phase: 'implement' })).ok, false);
+});
+
+test('後続の EPIC: Project に入っていれば 🙋 を付け直さない', () => {
+    const ctx = { parentIssue: 7, body: '', labels: [], assignees: [] };
+    assert.equal(followUpEnrollPlan({ number: 80, mode: 'epic' }, ctx).hitl, true);
+    assert.equal(followUpEnrollPlan({ number: 80, mode: 'epic' }, { ...ctx, existing: { status: 'In Progress' } }).hitl, false);
 });
 
 test('後続へ出すものの選び方: 相談・見送った Question・根拠の無い「合意のとおり」', () => {
@@ -133,4 +151,19 @@ test('applyDeferrals: 失敗しても止めず、記録を残す', async () => {
     const out = await df.applyDeferrals({ issue: 7 }, stop(), { plan: 'defer' }, { pr: 8 }, cfg, () => {}, deps);
     assert.equal(calls.posts.length, 1);
     assert.equal(out[0].followUp, null);
+});
+
+test('applyDeferrals: 後続の EPIC に足せなかったものは、次の回で足し直す', async () => {
+    const { calls, deps } = io();
+    const add = deps.addToFollowUpEpic;
+    deps.addToFollowUpEpic = async () => { throw new Error('push failed'); };
+    await df.applyDeferrals({ issue: 7 }, stop(), { plan: 'defer' }, { pr: 8 }, cfg, () => {}, deps);
+    assert.deepEqual(df.deferredState([{ body: calls.posts[0].body, user: bot }]).unlinked, [91]);
+    deps.listIssueComments = async () => [{ body: calls.posts[0].body, user: bot }];
+    deps.addToFollowUpEpic = add;
+    await df.applyDeferrals({ issue: 7 }, stop(), { plan: 'defer' }, { pr: 8 }, cfg, () => {}, deps);
+    assert.equal(calls.created.length, 1); // Issue は作り直さない
+    assert.deepEqual(calls.added, [[5, [91]]]);
+    assert.deepEqual(calls.enrolled.at(-1).followUps[0], { number: 80, mode: 'epic' });
+    assert.deepEqual(df.deferredState(calls.posts.map((p) => ({ body: p.body, user: bot }))).unlinked, []);
 });
