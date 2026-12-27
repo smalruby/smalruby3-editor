@@ -60,6 +60,14 @@ const LINES = [
     ['a method that gives an array', '@a = @x.split("a") KEYWORD @x.reverse == "ba"'],
     ['a hash', '@h = {"a" => 1, "b" => 2} KEYWORD @x == "ab"'],
     ['a value of a method of the program', '@r = foo(1) KEYWORD foo(2) == 2'],
+    // `\b` of a regular expression is also between a letter and a Japanese character
+    ['a name that starts with end', 'end時刻 = 1 KEYWORD @x == "ab"'],
+    [
+        'two commands, and names that start with end and when',
+        'begin\n  end時刻 = 1\n  when数 = 2\n  move(2)\nend KEYWORD @x == "ab"',
+        'KEYWORD @x == "ab"\n  end時刻 = 1\n  when数 = 2\n  move(2)\nend',
+    ],
+    ['a method of a name that starts with if', 'if番号 = "ab"\nsay(if番号.reverse) KEYWORD @x.upcase == "AB"'],
 ];
 
 describe.each(['1', '2'])('Ruby Roundtrip: a modifier with more commands (#5362), version %s', (version) => {

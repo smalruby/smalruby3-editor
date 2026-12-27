@@ -469,7 +469,8 @@ export default function (Generator) {
         // (`if a * 2 > 3`, `(a * 2).times do`) is not a method block and must stay: moving it
         // into `_rv_` would leave its `end` alone.
         const statementPattern =
-            '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
+            // Not `\b`: `if番号.reverse` is a method line
+            '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)(?:[\\s(]|$))' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
             // Not a line that has already read the value: `@a = "ab".reverse`, `@h["a b"] = "ab".reverse`. A
             // ` = ` in a text is not an assignment: `"a = b".reverse`

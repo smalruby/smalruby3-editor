@@ -343,8 +343,9 @@ export default function (Generator) {
         return comment;
     };
 
-    // A line at the start of a command, not one that goes on with it (`end`, `else`, ...) or a comment
-    const COMMAND_START_PATTERN = /^(?!(?:end|else|elsif|when)\b|#)\S/gm;
+    // A line at the start of a command, not one that goes on with it (`end`, `else`, ...) or a comment. Not `\b`:
+    // `end時刻 = 1` is a command
+    const COMMAND_START_PATTERN = /^(?!(?:end|else|elsif|when)(?:\s|$)|#)\S/gm;
 
     /**
      * The code of an if block with the marker of a modifier: `... if x` when its body is one command, else
