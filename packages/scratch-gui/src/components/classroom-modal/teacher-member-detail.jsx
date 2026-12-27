@@ -24,7 +24,7 @@ const formatSubmittedAt = (iso, locale) => {
 };
 
 // 「seat-04」→ 4（確認の文で「出席番号 4」と読む）。
-const seatNumberOf = (memberId) => {
+const seatNumberOf = memberId => {
     const n = parseInt(String(memberId || '').replace('seat-', ''), 10);
     return Number.isNaN(n) ? memberId : n;
 };
@@ -102,7 +102,7 @@ const TeacherMemberDetail = ({
     }, [selectedMember, memberMap, commentText, onReturnSubmission]);
 
     const handleHideFromPeersChange = useCallback(
-        (e) => {
+        e => {
             const submissionId = memberMap[selectedMember]?.submissionId;
             if (submissionId && onSetHiddenFromPeers) {
                 onSetHiddenFromPeers(submissionId, e.target.checked);
@@ -112,7 +112,7 @@ const TeacherMemberDetail = ({
     );
 
     const handleCommentChange = useCallback(
-        (e) => {
+        e => {
             if (onChangeCommentDraft) onChangeCommentDraft(selectedMember, e.target.value);
             else setOwnCommentText(e.target.value);
         },
@@ -120,7 +120,7 @@ const TeacherMemberDetail = ({
     );
 
     const handleApproveKickClick = useCallback(
-        (e) => {
+        e => {
             const requestId = e.currentTarget.dataset.requestId;
             if (requestId && onApproveKickRequest) onApproveKickRequest(requestId);
         },
@@ -128,7 +128,7 @@ const TeacherMemberDetail = ({
     );
 
     const handleRejectKickClick = useCallback(
-        (e) => {
+        e => {
             const requestId = e.currentTarget.dataset.requestId;
             if (requestId && onRejectKickRequest) onRejectKickRequest(requestId);
         },
@@ -136,11 +136,11 @@ const TeacherMemberDetail = ({
     );
 
     const handlePrevImage = useCallback(() => {
-        setCurrentImageIndex((prev) => Math.max(0, prev - 1));
+        setCurrentImageIndex(prev => Math.max(0, prev - 1));
     }, []);
 
     const handleNextImage = useCallback(() => {
-        setCurrentImageIndex((prev) => {
+        setCurrentImageIndex(prev => {
             const member = memberMap[selectedMember];
             if (!member) return prev;
             const allImages = [member.thumbnailUrl, ...(member.screenshotUrls || [])].filter(Boolean);
@@ -148,7 +148,7 @@ const TeacherMemberDetail = ({
         });
     }, [memberMap, selectedMember]);
 
-    const isSeated = useCallback((member) => isMemberSeated(member), []);
+    const isSeated = useCallback(member => isMemberSeated(member), []);
 
     // Clamp image index if images changed (e.g. re-submission with fewer screenshots)
     useEffect(() => {
@@ -242,7 +242,7 @@ const TeacherMemberDetail = ({
                             label="⋮"
                             testId="classroom-member-more-menu"
                         >
-                            {(close) => (
+                            {close => (
                                 <BoardMenuItem
                                     close={close}
                                     disabled={isLoading}
@@ -309,30 +309,20 @@ const TeacherMemberDetail = ({
                         <div className={styles.kickRequestPanelTitle}>
                             <ClassroomStatusIcon status="kickRequested" />{' '}
                             <FormattedMessage
-                                defaultMessage="{count, plural, one {# kick request from a student} other {# kick requests from students}}"
+                                defaultMessage="{count, plural, one {A student is waiting for this seat} other {# students are waiting for this seat}}"
                                 description="Header in the member-detail panel listing pending kick requests"
                                 id="gui.classroom.kickRequest.teacherTitle"
                                 values={{ count: kickRequestsForSelectedSeat.length }}
                             />
                         </div>
-                        {kickRequestsForSelectedSeat.map((req) => (
+                        {kickRequestsForSelectedSeat.map(req => (
                             <div
                                 className={styles.kickRequestPanelRow}
                                 data-testid={`classroom-kick-request-row-${req.requestId}`}
                                 key={req.requestId}
                             >
                                 <div className={styles.kickRequestPanelReason}>
-                                    {req.reason ? (
-                                        <span>「{req.reason}」</span>
-                                    ) : (
-                                        <em>
-                                            <FormattedMessage
-                                                defaultMessage="(no reason given)"
-                                                description="Placeholder shown when a kick request has no reason text"
-                                                id="gui.classroom.kickRequest.noReason"
-                                            />
-                                        </em>
-                                    )}
+                                    {req.reason ? <span>「{req.reason}」</span> : null}
                                 </div>
                                 <div className={styles.kickRequestPanelButtons}>
                                     <button
@@ -344,7 +334,7 @@ const TeacherMemberDetail = ({
                                         type="button"
                                     >
                                         <FormattedMessage
-                                            defaultMessage="Approve (kick this student)"
+                                            defaultMessage="Get the seat ready"
                                             description="Approve button in the teacher's kick-request panel"
                                             id="gui.classroom.kickRequest.approve"
                                         />
@@ -358,7 +348,7 @@ const TeacherMemberDetail = ({
                                         type="button"
                                     >
                                         <FormattedMessage
-                                            defaultMessage="Reject"
+                                            defaultMessage="Decline"
                                             description="Reject button in the teacher's kick-request panel"
                                             id="gui.classroom.kickRequest.reject"
                                         />

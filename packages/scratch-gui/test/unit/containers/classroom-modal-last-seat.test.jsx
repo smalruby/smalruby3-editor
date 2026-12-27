@@ -3,24 +3,32 @@
  * 前回の番号（localStorage `smalruby:classroom:lastSeats`）のつなぎこみ (#1796)。
  * 見た目のコンポーネントはスタブにして、container が渡す props と保存の中身だけを見る。
  */
-import { act, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
+import { act, render } from '@testing-library/react';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
-import { clearPendingKickRequest, savePendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
+import {
+    clearPendingKickRequest,
+    loadPendingKickRequest,
+    savePendingKickRequest,
+} from '../../../src/lib/classroom-kick-request-storage.js';
 import { LAST_SEATS_STORAGE_KEY } from '../../../src/lib/classroom-last-seats-storage.js';
 
 const mockLookupClassroom = jest.fn();
 const mockJoinClassroom = jest.fn();
 const mockVerifySession = jest.fn();
+const mockCreateKickRequest = jest.fn();
+const mockCancelKickRequest = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
         lookupClassroom: (...args) => mockLookupClassroom(...args),
         joinClassroom: (...args) => mockJoinClassroom(...args),
         verifySession: (...args) => mockVerifySession(...args),
+        createKickRequest: (...args) => mockCreateKickRequest(...args),
+        cancelKickRequest: (...args) => mockCancelKickRequest(...args),
         leaveClassroom: () => Promise.resolve(),
     },
 }));
@@ -28,14 +36,14 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 let mockProps = null;
 jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => ({
     __esModule: true,
-    default: (props) => {
+    default: props => {
         mockProps = props;
         return null;
     },
 }));
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
     __esModule: true,
-    default: (Component) => Component,
+    default: Component => Component,
 }));
 jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
@@ -43,7 +51,13 @@ jest.mock('../../../src/lib/url-params.js', () => ({
 }));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: () => {} } }));
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
-jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
+let mockPolling = null;
+jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({
+    __esModule: true,
+    default: options => {
+        mockPolling = options;
+    },
+}));
 jest.mock('../../../src/containers/use-student-submit.js', () => ({ __esModule: true, default: () => ({}) }));
 jest.mock('../../../src/containers/use-student-assignment.js', () => ({
     __esModule: true,
@@ -91,7 +105,7 @@ const lookup = (extra = {}) => ({
     ...extra,
 });
 
-const joined = (seatNumber) => ({
+const joined = seatNumber => ({
     classroomId: 'c1',
     className: '1年1組',
     assignmentName: '課題',
@@ -109,6 +123,9 @@ describe('ClassroomModal previous seat (#1796)', () => {
         mockLookupClassroom.mockReset();
         mockJoinClassroom.mockReset();
         mockVerifySession.mockReset();
+        mockCreateKickRequest.mockReset();
+        mockCancelKickRequest.mockReset();
+        mockCancelKickRequest.mockResolvedValue(null);
         window.localStorage.clear();
         clearPendingKickRequest();
     });
@@ -165,7 +182,7 @@ describe('ClassroomModal previous seat (#1796)', () => {
         await act(async () => {
             await mockProps.onConfirmJoin();
         });
-        const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+        const action = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
         expect(action.startedBefore).toBe(kept);
     });
 
@@ -207,7 +224,7 @@ describe('ClassroomModal previous seat (#1796)', () => {
 
     test('a failed join says「参加できませんでした」(#1924 FYI5)', async () => {
         mockLookupClassroom.mockResolvedValue(lookup());
-        mockJoinClassroom.mockRejectedValue(Object.assign(new Error('already taken'), { status: 409 }));
+        mockJoinClassroom.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }));
         renderModal();
         await act(async () => {
             await mockProps.onJoinWithCode('ABC123');
@@ -216,7 +233,7 @@ describe('ClassroomModal previous seat (#1796)', () => {
         await act(async () => {
             await mockProps.onConfirmJoin();
         });
-        expect(mockProps.error).toBe('This seat is already taken. Please choose a different seat.');
+        expect(mockProps.error).toBeTruthy();
         expect(mockProps.errorTitle).toBe('Could not join');
     });
 
@@ -250,5 +267,103 @@ describe('ClassroomModal previous seat (#1796)', () => {
         expect(mockProps.phase).toBe('student-seat');
         expect(mockProps.previousSeat).toBeNull();
         expect(storedSeats()).toEqual({ 'group:g2': 4 });
+    });
+
+    describe('the picked seat is in use (#5374)', () => {
+        const taken = Object.assign(new Error('taken'), { status: 409 });
+        const pick = async seat => {
+            act(() => mockProps.onSelectSeat(seat));
+            await act(async () => {
+                await mockProps.onConfirmJoin();
+            });
+        };
+        const openAndPick = async (seat = 8) => {
+            mockLookupClassroom.mockResolvedValue(lookup({ takenSeats: [8] }));
+            mockJoinClassroom.mockRejectedValueOnce(taken);
+            mockCreateKickRequest.mockResolvedValueOnce({ requestId: 'r1' });
+            renderModal();
+            await act(async () => {
+                await mockProps.onJoinWithCode('ABC123');
+            });
+            await pick(seat);
+        };
+
+        test('the teacher is told without another press, and the student waits', async () => {
+            await openAndPick();
+            expect(mockCreateKickRequest).toHaveBeenCalledWith('ABC123', 8, null);
+            expect(mockProps.kickRequestPending).toMatchObject({ requestId: 'r1', seatNumber: 8 });
+            expect(loadPendingKickRequest()).toMatchObject({ requestId: 'r1', joinCode: 'ABC123', seatNumber: 8 });
+            expect(mockProps.error).toBeNull();
+        });
+
+        test('a request that could not be sent shows the error and the seats', async () => {
+            mockCreateKickRequest.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 500 }));
+            mockLookupClassroom.mockResolvedValue(lookup());
+            mockJoinClassroom.mockRejectedValueOnce(taken);
+            renderModal();
+            await act(async () => {
+                await mockProps.onJoinWithCode('ABC123');
+            });
+            await pick(8);
+            expect(mockProps.kickRequestPending).toBeNull();
+            expect(mockProps.selectedSeat).toBeNull();
+            expect(mockProps.error).toBeTruthy();
+        });
+
+        test('stopping takes the request back, even when the server cannot be reached', async () => {
+            await openAndPick();
+            mockCancelKickRequest.mockRejectedValueOnce(new Error('offline'));
+            await act(async () => mockProps.onStopWaiting());
+            expect(mockCancelKickRequest).toHaveBeenCalledWith('ABC123', 'r1');
+            expect(mockProps.kickRequestPending).toBeNull();
+            expect(loadPendingKickRequest()).toBeNull();
+            expect(mockProps.error).toBeNull();
+        });
+
+        test('the freed seat went to another device: waits again', async () => {
+            await openAndPick();
+            mockJoinClassroom.mockRejectedValueOnce(taken);
+            mockCreateKickRequest.mockResolvedValueOnce({ requestId: 'r2' });
+            await act(async () => {
+                mockPolling.onResult('approved', lookup());
+            });
+            await flush();
+            expect(mockProps.kickRequestPending).toMatchObject({ requestId: 'r2', seatNumber: 8 });
+        });
+
+        test('the teacher declined: back to the seats, and picking again asks again', async () => {
+            await openAndPick();
+            act(() => mockPolling.onResult('rejected', lookup({ takenSeats: [8] })));
+            expect(mockProps.kickRequestPending).toBeNull();
+            expect(mockProps.selectedSeat).toBeNull();
+            expect(mockProps.kickRequestRejectedNotice).toEqual({ seatNumber: 8 });
+            mockJoinClassroom.mockRejectedValueOnce(taken);
+            mockCreateKickRequest.mockResolvedValueOnce({ requestId: 'r2' });
+            await pick(8);
+            expect(mockProps.kickRequestPending).toMatchObject({ requestId: 'r2' });
+            expect(mockProps.kickRequestRejectedNotice).toBeNull();
+        });
+
+        test('joining with another number after stopping does not touch the seat again', async () => {
+            await openAndPick();
+            await act(async () => mockProps.onStopWaiting());
+            mockJoinClassroom.mockResolvedValueOnce(joined(9));
+            await pick(9);
+            expect(mockProps.phase).toBe('student-joined');
+            expect(mockCancelKickRequest).toHaveBeenCalledTimes(1);
+        });
+
+        test('a request for another assignment does not hide the seats of this one', async () => {
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal();
+            await act(async () => {
+                await mockProps.onJoinWithCode('ABC123');
+            });
+            savePendingKickRequest({ requestId: 'r0', joinCode: 'OTHER1', seatNumber: 8 });
+            await act(async () => {
+                await mockProps.onJoinWithCode('ABC123');
+            });
+            expect(mockProps.kickRequestPending).toBeNull();
+        });
     });
 });

@@ -1,26 +1,19 @@
 /* eslint-env jest */
 import {
     KICK_REQUEST_POLL_INTERVAL_MS,
-    SEAT_IDLE_HINT_MS,
-    decideSeatAction,
     evaluateKickRequestPoll,
     forgetSeatIn,
-    isSeatIdleCounting,
     lastSeatKeyFor,
     parseLastSeats,
     parseSeatNumberInput,
     recallSeatFrom,
     rememberSeatIn,
-    seatGuideFor,
     shouldPollKickRequest,
-    withSeatFreed,
+    SEAT_CALL_TEACHER_MS,
+    seatWaitRemaining,
 } from '../../../src/lib/classroom-seat-selection.js';
 
 describe('constants (#1198)', () => {
-    test('idle hint fires after 30 seconds', () => {
-        expect(SEAT_IDLE_HINT_MS).toBe(30 * 1000);
-    });
-
     test('kick request polling runs every 5 seconds', () => {
         expect(KICK_REQUEST_POLL_INTERVAL_MS).toBe(5 * 1000);
     });
@@ -60,29 +53,6 @@ describe('parseSeatNumberInput (#1198)', () => {
     test('reports out-of-range numbers', () => {
         expect(parseSeatNumberInput('0', 40)).toEqual({ seat: null, error: 'outOfRange' });
         expect(parseSeatNumberInput('41', 40)).toEqual({ seat: null, error: 'outOfRange' });
-    });
-});
-
-describe('decideSeatAction (#1198)', () => {
-    test('selects a free seat', () => {
-        expect(decideSeatAction(3, [1, 2])).toBe('select');
-    });
-
-    test('asks to free an occupied seat', () => {
-        expect(decideSeatAction(2, [1, 2])).toBe('requestKick');
-    });
-
-    test('tells the student to wait when a request is already pending', () => {
-        expect(decideSeatAction(2, [1, 2], { seatNumber: 2 })).toBe('alreadyRequested');
-        expect(decideSeatAction(1, [1, 2], { seatNumber: 2 })).toBe('alreadyRequested');
-    });
-
-    test('still selects a free seat while a request is pending', () => {
-        expect(decideSeatAction(3, [1, 2], { seatNumber: 2 })).toBe('select');
-    });
-
-    test('treats a missing takenSeats as all free', () => {
-        expect(decideSeatAction(3, undefined)).toBe('select');
     });
 });
 
@@ -213,83 +183,20 @@ describe('forgetSeatIn (#1796)', () => {
     });
 });
 
-describe('isSeatIdleCounting (#1796)', () => {
-    test('counts while the grid is shown', () => {
-        expect(isSeatIdleCounting({})).toBe(true);
+describe('seatWaitRemaining (#5374)', () => {
+    const now = Date.parse('2027-04-12T00:10:00.000Z');
+    const ago = ms => new Date(now - ms).toISOString();
+
+    test('the teacher is called after one minute', () => {
+        expect(SEAT_CALL_TEACHER_MS).toBe(60000);
+        expect(seatWaitRemaining(ago(0), now)).toBe(60000);
+        expect(seatWaitRemaining(ago(59000), now)).toBe(1000);
+        expect(seatWaitRemaining(ago(60000), now)).toBe(0);
     });
 
-    test('does not count during the confirmation, the kick dialog or a pending request', () => {
-        expect(isSeatIdleCounting({ selectedSeat: 5 })).toBe(false);
-        expect(isSeatIdleCounting({ kickRequestDialogSeat: 3 })).toBe(false);
-        expect(isSeatIdleCounting({ kickRequestPending: { seatNumber: 3 } })).toBe(false);
-    });
-});
-
-describe('seatGuideFor (#1796)', () => {
-    test('nothing before 30 seconds', () => {
-        expect(seatGuideFor({ takenSeats: [3], idle: false, counting: true })).toEqual({
-            guide: null,
-            flashTaken: false,
-        });
-    });
-
-    test('after 30 seconds with an occupied seat: the guide and one flash', () => {
-        expect(seatGuideFor({ takenSeats: [3], idle: true, counting: true })).toEqual({
-            guide: 'idle',
-            flashTaken: true,
-        });
-    });
-
-    test('no guide and no flash when no seat is occupied', () => {
-        expect(seatGuideFor({ takenSeats: [], idle: true, counting: true })).toEqual({
-            guide: null,
-            flashTaken: false,
-        });
-    });
-
-    test('an occupied previous seat shows its guide at once', () => {
-        expect(seatGuideFor({ previousSeat: 3, takenSeats: [3], idle: false, counting: true })).toEqual({
-            guide: 'previousTaken',
-            flashTaken: false,
-        });
-        expect(seatGuideFor({ previousSeat: 3, takenSeats: [3], idle: true, counting: true })).toEqual({
-            guide: 'previousTaken',
-            flashTaken: true,
-        });
-    });
-
-    test('a free previous seat waits like any other', () => {
-        expect(seatGuideFor({ previousSeat: 5, takenSeats: [3], idle: false, counting: true }).guide).toBeNull();
-    });
-
-    test('nothing while not counting (confirmation, dialog, pending request)', () => {
-        expect(seatGuideFor({ previousSeat: 3, takenSeats: [3], idle: true, counting: false })).toEqual({
-            guide: null,
-            flashTaken: false,
-        });
-    });
-});
-
-describe('withSeatFreed (#1797)', () => {
-    test('drops the seat the student just left from the looked-up seats in use', () => {
-        const data = { className: 'A', studentCount: 5, takenSeats: [2, 3, 5] };
-        expect(withSeatFreed(data, 2)).toEqual({ className: 'A', studentCount: 5, takenSeats: [3, 5] });
-    });
-
-    test('keeps the lookup as it is when the seat was not in use', () => {
-        const data = { takenSeats: [3] };
-        expect(withSeatFreed(data, 2)).toBe(data);
-    });
-
-    test('handles a lookup without seats in use or without a seat', () => {
-        expect(withSeatFreed({ studentCount: 5 }, 2)).toEqual({ studentCount: 5 });
-        const data = { takenSeats: [2] };
-        expect(withSeatFreed(data, null)).toBe(data);
-    });
-
-    test('does not change the given lookup', () => {
-        const data = { takenSeats: [2, 3] };
-        withSeatFreed(data, 2);
-        expect(data.takenSeats).toEqual([2, 3]);
+    test('a clock moved back or a broken time waits the whole minute', () => {
+        expect(seatWaitRemaining(ago(-5000), now)).toBe(60000);
+        expect(seatWaitRemaining(null, now)).toBe(60000);
+        expect(seatWaitRemaining('x', now)).toBe(60000);
     });
 });

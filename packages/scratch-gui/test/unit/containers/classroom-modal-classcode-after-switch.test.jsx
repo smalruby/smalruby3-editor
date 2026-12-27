@@ -3,11 +3,11 @@
  * 課題を移ったあと（セッションに参加コードが無い）に `?classcode=` の URL を開き直したとき (#3603)。
  * 見た目のコンポーネントはスタブにして、container が呼ぶ API・dispatch・渡す props だけを見る。
  */
-import { act, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
+import { act, render } from '@testing-library/react';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
 import { clearPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
 
@@ -16,6 +16,7 @@ const mockJoinClassroom = jest.fn();
 const mockVerifySession = jest.fn();
 const mockLeaveClassroom = jest.fn();
 const mockSwitchClassroom = jest.fn();
+const mockCreateSwitchKickRequest = jest.fn(() => Promise.resolve({ requestId: 'r1' }));
 const mockListClassAssignments = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
@@ -25,6 +26,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         verifySession: (...args) => mockVerifySession(...args),
         leaveClassroom: (...args) => mockLeaveClassroom(...args),
         switchClassroom: (...args) => mockSwitchClassroom(...args),
+        createSwitchKickRequest: (...args) => mockCreateSwitchKickRequest(...args),
         listClassAssignments: (...args) => mockListClassAssignments(...args),
     },
 }));
@@ -32,14 +34,14 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 let mockProps = null;
 jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => ({
     __esModule: true,
-    default: (props) => {
+    default: props => {
         mockProps = props;
         return null;
     },
 }));
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
     __esModule: true,
-    default: (Component) => Component,
+    default: Component => Component,
 }));
 let mockClasscode = null;
 jest.mock('../../../src/lib/url-params.js', () => ({
@@ -144,12 +146,12 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
 
         expect(mockLookupClassroom).toHaveBeenCalledWith('bbbbbb');
         expect(mockLeaveClassroom).not.toHaveBeenCalled();
-        const types = store.getActions().map((a) => a.type);
+        const types = store.getActions().map(a => a.type);
         expect(types).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-status');
         expect(mockVerifySession).toHaveBeenCalledWith('tok-b');
         // 次に同じ URL を開いたときは lookup なしで分かるよう、参加コードをセッションに残す。
-        const set = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+        const set = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
         expect(set).toEqual(
             expect.objectContaining({ classroomId: 'c-b', joinCode: 'bbbbbb', seatNumber: 4, sessionToken: 'tok-b' }),
         );
@@ -162,7 +164,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         await flush();
 
         expect(mockLeaveClassroom).toHaveBeenCalledWith('tok-b', 'c-b');
-        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-seat');
         // lookup は 1 回だけ（確かめたときの答えを番号選びに使う）。
         expect(mockLookupClassroom).toHaveBeenCalledTimes(1);
@@ -177,7 +179,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
         await flush();
 
         expect(mockLeaveClassroom).toHaveBeenCalledWith('tok-b', 'c-b');
-        expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+        expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-join');
         // 参加の画面に lookup の失敗を出す（黙って参加の画面に戻さない）。
         expect(mockProps.error).toBeTruthy();
@@ -209,9 +211,9 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
 
             expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
             expect(mockLeaveClassroom).not.toHaveBeenCalled();
-            const types = store.getActions().map((a) => a.type);
+            const types = store.getActions().map(a => a.type);
             expect(types).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
-            const set = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+            const set = store.getActions().find(a => a.type === 'scratch-gui/classroom/SET_SESSION');
             expect(set).toEqual(
                 expect.objectContaining({ classroomId: 'c-a', groupId: 'g1', seatNumber: 4, sessionToken: 'tok-a' }),
             );
@@ -263,7 +265,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             expect(mockListClassAssignments).toHaveBeenCalledWith('tok-b', 'c-b');
         });
 
-        test('移る先の席が使われている（409）なら、一覧に退室依頼のダイアログを出す', async () => {
+        test('移る先の席が使われている（409）なら、先生に自動で知らせて一覧に出す', async () => {
             mockClasscode = 'aaaaaa';
             mockLookupClassroom.mockResolvedValue(lookup('c-a'));
             mockSwitchClassroom.mockRejectedValue(
@@ -274,10 +276,11 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             await flush();
 
             expect(mockLeaveClassroom).not.toHaveBeenCalled();
-            expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
             expect(mockProps.phase).toBe('student-class-assignments');
-            expect(mockProps.switchKickDialog).toEqual(
-                expect.objectContaining({ seatNumber: 4, to: { classroomId: 'c-a', name: '課題A' } }),
+            expect(mockCreateSwitchKickRequest).toHaveBeenCalledWith(expect.any(String), 'c-b', 'c-a', null);
+            expect(mockProps.switchKickPending).toEqual(
+                expect.objectContaining({ seatNumber: 4, toClassroomId: 'c-a', toName: '課題A' }),
             );
         });
 
@@ -290,7 +293,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             await flush();
 
             expect(mockLeaveClassroom).not.toHaveBeenCalled();
-            expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(store.getActions().map(a => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
             expect(mockProps.phase).toBe('student-class-assignments');
             expect(mockProps.classAssignmentsNotice).toBeTruthy();
         });
@@ -301,7 +304,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             mockSwitchClassroom.mockResolvedValue(moved);
             let answerList;
             mockListClassAssignments.mockReturnValue(
-                new Promise((resolve) => {
+                new Promise(resolve => {
                     answerList = resolve;
                 }),
             );
@@ -333,7 +336,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             await flush();
 
             expect(mockSwitchClassroom).toHaveBeenCalledWith('tok-b', 'c-b', 'c-a');
-            expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
+            expect(store.getActions().map(a => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
             expect(mockProps.phase).toBe('student-seat');
             expect(mockProps.error).toBeFalsy();
             // lookup は 1 回だけ（確かめたときの答えを番号選びに使う）。

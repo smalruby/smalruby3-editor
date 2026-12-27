@@ -1,19 +1,19 @@
 /* eslint-env jest */
-import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import '@testing-library/jest-dom';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import StudentSeatSelector from '../../../src/components/classroom-modal/student-seat-selector.jsx';
 
 const renderSelector = (props = {}) => {
     const handlers = {
         onSelectSeat: jest.fn(),
-        onRequestKick: jest.fn(),
         onConfirmJoin: jest.fn(),
+        onStopWaiting: jest.fn(),
     };
     const utils = render(
         <IntlProvider locale="en">
-            <StudentSeatSelector seatCount={10} takenSeats={[3]} {...handlers} {...props} />
+            <StudentSeatSelector seatCount={10} {...handlers} {...props} />
         </IntlProvider>,
     );
     return { ...utils, ...handlers };
@@ -21,7 +21,7 @@ const renderSelector = (props = {}) => {
 
 const openNumberForm = () => fireEvent.click(screen.getByTestId('classroom-seat-number-toggle'));
 
-const typeSeat = (value) => {
+const typeSeat = value => {
     openNumberForm();
     fireEvent.change(screen.getByTestId('classroom-seat-number-input'), { target: { value } });
     fireEvent.click(screen.getByTestId('classroom-seat-number-submit'));
@@ -29,31 +29,16 @@ const typeSeat = (value) => {
 
 describe('StudentSeatSelector number input (#1198)', () => {
     test('a free seat number selects the seat', () => {
-        const { onSelectSeat, onRequestKick } = renderSelector();
+        const { onSelectSeat } = renderSelector();
         typeSeat('5');
         expect(onSelectSeat).toHaveBeenCalledWith(5);
-        expect(onRequestKick).not.toHaveBeenCalled();
-    });
-
-    test('an occupied seat number opens the kick request', () => {
-        const { onSelectSeat, onRequestKick } = renderSelector();
-        typeSeat('3');
-        expect(onRequestKick).toHaveBeenCalledWith(3);
-        expect(onSelectSeat).not.toHaveBeenCalled();
-    });
-
-    test('the typed seat is highlighted in the grid', () => {
-        renderSelector();
-        typeSeat('3');
-        expect(screen.getByTestId('classroom-seat-3')).toHaveAttribute('data-typed', '1');
     });
 
     test('an out-of-range number shows an error', () => {
-        const { onSelectSeat, onRequestKick } = renderSelector();
+        const { onSelectSeat } = renderSelector();
         typeSeat('11');
         expect(screen.getByTestId('classroom-seat-number-error')).toHaveTextContent('1 to 10');
         expect(onSelectSeat).not.toHaveBeenCalled();
-        expect(onRequestKick).not.toHaveBeenCalled();
     });
 
     test('an out-of-range number marks the input invalid and points it at the error (#3015)', () => {
@@ -64,21 +49,6 @@ describe('StudentSeatSelector number input (#1198)', () => {
         expect(document.getElementById(input.getAttribute('aria-describedby'))).toBe(
             screen.getByTestId('classroom-seat-number-error'),
         );
-    });
-
-    test('an occupied seat while a request is pending asks to wait', () => {
-        const { onRequestKick } = renderSelector({
-            kickRequestPending: { requestId: 'r1', joinCode: 'ABC', seatNumber: 3 },
-        });
-        typeSeat('3');
-        expect(onRequestKick).not.toHaveBeenCalled();
-        expect(screen.getByTestId('classroom-seat-number-error')).toBeInTheDocument();
-    });
-
-    test('an occupied seat without a kick request handler does not claim a pending request', () => {
-        renderSelector({ onRequestKick: undefined });
-        typeSeat('3');
-        expect(screen.queryByTestId('classroom-seat-number-error')).not.toBeInTheDocument();
     });
 
     test('the placeholder shows the seat range through i18n', () => {
@@ -150,17 +120,12 @@ describe('StudentSeatSelector one way to pick a seat (#1305 S1)', () => {
 describe('StudentSeatSelector guide and confirmation (#1198)', () => {
     test('a selected seat shows the large confirmation', () => {
         renderSelector({ selectedSeat: 5 });
-        expect(screen.getByTestId('classroom-seat-confirm-message')).toHaveTextContent('number 05');
+        expect(screen.getByTestId('classroom-seat-confirm-message')).toHaveTextContent('Is 05 your');
     });
 
     test('no confirmation without a selected seat', () => {
         renderSelector();
         expect(screen.queryByTestId('classroom-seat-confirm-message')).not.toBeInTheDocument();
-    });
-
-    test('the pending banner tells the student they may keep working', () => {
-        renderSelector({ kickRequestPending: { requestId: 'r1', joinCode: 'ABC', seatNumber: 3 } });
-        expect(screen.getByTestId('kick-request-pending-note')).toHaveTextContent('keep using Smalruby');
     });
 });
 
@@ -174,13 +139,9 @@ describe('StudentSeatSelector two-column layout (#1221)', () => {
         expect(within('classroom-seat-main', 'classroom-seat-grid')).toBe(true);
     });
 
-    test('the kicked and pending banners sit in the notices column', () => {
-        renderSelector({
-            kickedNotice: { className: '1年1組' },
-            kickRequestPending: { requestId: 'r1', joinCode: 'ABC', seatNumber: 3 },
-        });
+    test('the kicked banner sits in the notices column', () => {
+        renderSelector({ kickedNotice: { className: '1年1組' } });
         expect(within('classroom-seat-notices', 'classroom-kicked-banner')).toBe(true);
-        expect(within('classroom-seat-notices', 'kick-request-pending-banner')).toBe(true);
     });
 
     test('the rejected banner sits in the notices column', () => {
@@ -202,101 +163,7 @@ describe('StudentSeatSelector two-column layout (#1221)', () => {
     });
 });
 
-describe('StudentSeatSelector occupied seats and guide (#1796)', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
-
-    const rerenderWith = (rerender, props) =>
-        rerender(
-            <IntlProvider locale="en">
-                <StudentSeatSelector
-                    seatCount={10}
-                    takenSeats={[3]}
-                    onConfirmJoin={jest.fn()}
-                    onRequestKick={jest.fn()}
-                    onSelectSeat={jest.fn()}
-                    {...props}
-                />
-            </IntlProvider>,
-        );
-
-    const wait = (ms) =>
-        act(() => {
-            jest.advanceTimersByTime(ms);
-        });
-
-    test('no always-visible guide above the grid', () => {
-        renderSelector();
-        expect(screen.queryByTestId('classroom-seat-guide')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('classroom-seat-idle-guide')).not.toBeInTheDocument();
-    });
-
-    test('an occupied seat looks pressable and says it is in use', () => {
-        const { onRequestKick } = renderSelector();
-        const seat = screen.getByTestId('classroom-seat-3');
-        expect(seat).not.toBeDisabled();
-        expect(seat).toHaveAttribute('data-occupied', '1');
-        expect(seat).toHaveTextContent('In use');
-        fireEvent.click(seat);
-        expect(onRequestKick).toHaveBeenCalledWith(3);
-    });
-
-    test('after 30 seconds the guide appears on the right and occupied seats glow once', () => {
-        renderSelector();
-        wait(29000);
-        expect(screen.queryByTestId('classroom-seat-idle-guide')).not.toBeInTheDocument();
-        expect(screen.getByTestId('classroom-seat-3')).toHaveAttribute('data-flash', '0');
-        wait(1000);
-        const guide = screen.getByTestId('classroom-seat-idle-guide');
-        expect(guide).toHaveAttribute('data-variant', 'idle');
-        expect(screen.getByTestId('classroom-seat-notices')).toContainElement(guide);
-        expect(guide).toHaveTextContent('you can still press it');
-        expect(screen.getByTestId('classroom-seat-3')).toHaveAttribute('data-flash', '1');
-        expect(screen.getByTestId('classroom-seat-4')).toHaveAttribute('data-flash', '0');
-    });
-
-    test('the 30-second guide tells onIdleGuide once (GA, #1831)', () => {
-        const onIdleGuide = jest.fn();
-        renderSelector({ onIdleGuide });
-        wait(29000);
-        expect(onIdleGuide).not.toHaveBeenCalled();
-        wait(1000);
-        expect(onIdleGuide).toHaveBeenCalledTimes(1);
-        wait(30000);
-        expect(onIdleGuide).toHaveBeenCalledTimes(1);
-    });
-
-    test('no onIdleGuide when no seat is occupied (no guide comes up)', () => {
-        const onIdleGuide = jest.fn();
-        renderSelector({ takenSeats: [], onIdleGuide });
-        wait(31000);
-        expect(onIdleGuide).not.toHaveBeenCalled();
-    });
-
-    test('no guide when no seat is occupied', () => {
-        renderSelector({ takenSeats: [] });
-        wait(60000);
-        expect(screen.queryByTestId('classroom-seat-idle-guide')).not.toBeInTheDocument();
-    });
-
-    test('the count restarts when the grid comes back from the confirmation', () => {
-        const { rerender } = renderSelector();
-        wait(20000);
-        rerenderWith(rerender, { selectedSeat: 5 });
-        wait(20000);
-        rerenderWith(rerender, {});
-        wait(29000);
-        expect(screen.queryByTestId('classroom-seat-idle-guide')).not.toBeInTheDocument();
-        wait(1000);
-        expect(screen.getByTestId('classroom-seat-idle-guide')).toBeInTheDocument();
-    });
-
-    test('no guide while a kick request is pending', () => {
-        renderSelector({ kickRequestPending: { requestId: 'r1', joinCode: 'ABC', seatNumber: 3 } });
-        wait(60000);
-        expect(screen.queryByTestId('classroom-seat-idle-guide')).not.toBeInTheDocument();
-    });
-
+describe('StudentSeatSelector previous seat (#1796)', () => {
     test('the previous seat is highlighted next to the heading but not picked', () => {
         const { onSelectSeat } = renderSelector({ previousSeat: 5 });
         expect(screen.getByTestId('classroom-seat-previous')).toHaveTextContent('Last time you were number 05');
@@ -306,12 +173,6 @@ describe('StudentSeatSelector occupied seats and guide (#1796)', () => {
         expect(screen.getByTestId('classroom-seat-5')).toHaveAttribute('data-previous', '1');
         expect(screen.getByTestId('classroom-seat-4')).toHaveAttribute('data-previous', '0');
         expect(onSelectSeat).not.toHaveBeenCalled();
-        expect(screen.queryByTestId('classroom-seat-idle-guide')).not.toBeInTheDocument();
-    });
-
-    test('an occupied seat reads "In use" only once', () => {
-        renderSelector();
-        expect(screen.getByRole('button', { name: '3 In use' })).toBe(screen.getByTestId('classroom-seat-3'));
     });
 
     test('the previous seat button is described by the previous line', () => {
@@ -322,24 +183,76 @@ describe('StudentSeatSelector occupied seats and guide (#1796)', () => {
         expect(screen.getByTestId('classroom-seat-4')).not.toHaveAttribute('aria-describedby');
     });
 
-    test('an occupied previous seat shows its guide at once', () => {
-        renderSelector({ previousSeat: 3 });
-        const guide = screen.getByTestId('classroom-seat-idle-guide');
-        expect(guide).toHaveAttribute('data-variant', 'previousTaken');
-        expect(guide).toHaveTextContent('Press it even if it is in use');
-    });
-
     test('no previous line without a previous seat', () => {
         renderSelector();
         expect(screen.queryByTestId('classroom-seat-previous')).not.toBeInTheDocument();
     });
 });
 
-describe('KickRequestConfirmDialog wording (#1796)', () => {
-    test('asks to free the seat with the teacher as the main button', () => {
-        renderSelector({ kickRequestDialogSeat: 3, onConfirmKickRequest: jest.fn(), onCancelKickRequest: jest.fn() });
-        expect(screen.getByTestId('kick-request-confirm-dialog')).toHaveTextContent('free seat 03');
-        expect(screen.getByTestId('kick-request-submit')).toHaveTextContent('Ask the teacher');
-        expect(screen.getByTestId('kick-request-cancel')).toHaveTextContent('Cancel');
+describe('StudentSeatSelector every seat is the same (#5374)', () => {
+    test('nothing says a seat is in use, and every seat can be pressed', () => {
+        const { onSelectSeat } = renderSelector();
+        expect(screen.getByTestId('classroom-phase-student-seat')).not.toHaveTextContent(/in use/i);
+        for (let n = 1; n <= 10; n++) {
+            expect(screen.getByTestId(`classroom-seat-${n}`)).toBeEnabled();
+            fireEvent.click(screen.getByTestId(`classroom-seat-${n}`));
+        }
+        expect(onSelectSeat.mock.calls.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+
+    test('the confirmation asks about the number, and the answer repeats it', () => {
+        renderSelector({ selectedSeat: 8 });
+        expect(screen.getByTestId('classroom-seat-confirm-message')).toHaveTextContent('Is 08 your seat number?');
+        expect(screen.getByTestId('classroom-confirm-seat')).toHaveTextContent('Yes, I am number 08');
+    });
+
+    test('a request the teacher declined says to talk to the teacher, over the seats', () => {
+        renderSelector({ kickRequestRejectedNotice: { seatNumber: 8 } });
+        expect(screen.getByTestId('kick-request-rejected-banner')).toHaveTextContent('talk to your teacher');
+        expect(screen.getByTestId('classroom-seat-8')).toBeEnabled();
+    });
+});
+
+describe('StudentSeatSelector waiting for the seat (#5374)', () => {
+    const NOW = new Date('2027-04-12T00:10:00.000Z');
+    const waiting = (secondsAgo = 0) => ({
+        requestId: 'r1',
+        joinCode: 'ABC',
+        seatNumber: 8,
+        createdAt: new Date(NOW.getTime() - secondsAgo * 1000).toISOString(),
+    });
+    const message = () => screen.getByTestId('classroom-seat-waiting-message');
+    beforeEach(() => jest.useFakeTimers({ now: NOW }));
+    afterEach(() => jest.useRealTimers());
+
+    test('the waiting screen replaces the seats', () => {
+        renderSelector({ kickRequestPending: waiting() });
+        expect(message()).toHaveTextContent('Your teacher is getting seat 08 ready');
+        expect(screen.queryByTestId('classroom-seat-grid')).toBeNull();
+    });
+
+    test('after one minute it says to call the teacher', () => {
+        renderSelector({ kickRequestPending: waiting() });
+        act(() => jest.advanceTimersByTime(59900));
+        expect(message()).toHaveAttribute('data-call', '0');
+        act(() => jest.advanceTimersByTime(200));
+        expect(message()).toHaveTextContent('Raise your hand and call your teacher');
+    });
+
+    test('opening the page again does not start the minute over', () => {
+        renderSelector({ kickRequestPending: waiting(50) });
+        act(() => jest.advanceTimersByTime(10100));
+        expect(message()).toHaveAttribute('data-call', '1');
+    });
+
+    test('a student who waited longer than a minute sees the call at once', () => {
+        renderSelector({ kickRequestPending: waiting(300) });
+        expect(message()).toHaveAttribute('data-call', '1');
+    });
+
+    test('Choose again stops waiting', () => {
+        const { onStopWaiting } = renderSelector({ kickRequestPending: waiting() });
+        fireEvent.click(screen.getByTestId('classroom-seat-waiting-stop'));
+        expect(onStopWaiting).toHaveBeenCalledTimes(1);
     });
 });

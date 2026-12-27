@@ -9,7 +9,6 @@ import {
 } from '../../lib/classroom-class-assignments.js';
 import { formatStudentClassName } from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
-import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
@@ -78,13 +77,9 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {number} props.now - いまの時刻（ms epoch）
  * @param {?number} props.seatNumber - 出席番号
  * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName, fromSubmitted, fromExpired}
- * @param {?object} props.switchKickDialog - 移る先の退室依頼のダイアログ {seatNumber}
- * @param {?string} props.switchKickError - 退室依頼の送信のエラー
  * @param {?object} props.switchKickPending - 送った退室依頼 {seatNumber, toName}
  * @param {Function} props.onBack - もどる
  * @param {Function} props.onCancelSwitch - 確認で［やめる］
- * @param {Function} props.onCancelSwitchKick - 退室依頼をやめる
- * @param {Function} props.onConfirmSwitchKick - 退室依頼を送る (reason)
  * @param {Function} props.onSelect - 課題を選ぶ (assignment)
  * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
  * @param {Function} props.onSwitchWithoutSubmit - 確認で［提出しないで移る］
@@ -101,13 +96,9 @@ const StudentClassAssignments = ({
     now,
     seatNumber,
     switchConfirm = null,
-    switchKickDialog = null,
-    switchKickError = null,
     switchKickPending = null,
     onBack,
     onCancelSwitch,
-    onCancelSwitchKick,
-    onConfirmSwitchKick,
     onSelect,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
@@ -117,7 +108,7 @@ const StudentClassAssignments = ({
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
     const assignmentItems =
         (classAssignments && Array.isArray(classAssignments.assignments) && classAssignments.assignments) || [];
-    const standardIndex = useStandardIndex(assignmentItems.some((a) => a && a.standardSource));
+    const standardIndex = useStandardIndex(assignmentItems.some(a => a && a.standardSource));
     const { today, past, later, laterCount } = classAssignmentGroups(classAssignments, now, null, {
         numberOf: standardTimeNumbers(assignmentItems, standardIndex),
     });
@@ -125,13 +116,13 @@ const StudentClassAssignments = ({
     const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
-    const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
-    const renderSections = (sections) =>
-        sections.map((section) => (
+    const handleToggleLater = useCallback(() => setLaterOpen(open => !open), []);
+    const renderSections = sections =>
+        sections.map(section => (
             <section className={styles.section} key={section.topic || ''}>
                 {section.topic && <h3 className={styles.topic}>{section.topic}</h3>}
                 <ul className={styles.rows}>
-                    {section.assignments.map((item) => (
+                    {section.assignments.map(item => (
                         <ClassAssignmentRow
                             current={item.classroomId === currentClassroomId}
                             disabled={isLoading}
@@ -143,18 +134,6 @@ const StudentClassAssignments = ({
                 </ul>
             </section>
         ));
-
-    if (switchKickDialog) {
-        return (
-            <KickRequestConfirmDialog
-                error={switchKickError}
-                isLoading={isLoading}
-                seatNumber={switchKickDialog.seatNumber}
-                onCancel={onCancelSwitchKick}
-                onConfirm={onConfirmSwitchKick}
-            />
-        );
-    }
 
     if (switchConfirm) {
         // The list read after the confirmation was made (a move from a URL or an approved request to
@@ -309,7 +288,7 @@ const StudentClassAssignments = ({
             {switchKickPending && (
                 <div className={styles.notice} data-testid="class-assignments-kick-pending" role="status">
                     <FormattedMessage
-                        defaultMessage="Asked the teacher to free seat {seat} of “{name}”. You can keep working while you wait."
+                        defaultMessage="Your teacher is getting seat {seat} of “{name}” ready. You can keep working while you wait."
                         description="One-line notice while the kick request for the assignment to move to is pending"
                         id="gui.classroom.classAssignments.kickPending"
                         values={{
@@ -412,7 +391,7 @@ const StudentClassAssignments = ({
                     description="Label of the legend of the status badges in the student class assignment list"
                     id="gui.classroom.classAssignments.legend"
                 />
-                {STATUS_KEYS.map((key) => (
+                {STATUS_KEYS.map(key => (
                     <StatusBadge key={key} status={key} />
                 ))}
                 <span>
@@ -528,15 +507,10 @@ StudentClassAssignments.propTypes = {
         fromSubmitted: PropTypes.bool,
         fromExpired: PropTypes.bool,
     }),
-    // 移る先の番号が使用中のときの退室依頼ダイアログ: {seatNumber}
-    switchKickDialog: PropTypes.shape({ seatNumber: PropTypes.number }),
-    switchKickError: PropTypes.string,
     // 送った退室依頼: {seatNumber, toName}
     switchKickPending: PropTypes.shape({ seatNumber: PropTypes.number, toName: PropTypes.string }),
     onBack: PropTypes.func.isRequired,
     onCancelSwitch: PropTypes.func.isRequired,
-    onCancelSwitchKick: PropTypes.func.isRequired,
-    onConfirmSwitchKick: PropTypes.func.isRequired,
     onSelect: PropTypes.func.isRequired,
     onSubmitThenSwitch: PropTypes.func.isRequired,
     onSwitchWithoutSubmit: PropTypes.func.isRequired,

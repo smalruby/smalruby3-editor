@@ -195,6 +195,16 @@ class ClassroomAPI {
     }
 
     /**
+     * Take back a request made with createKickRequest: the student stopped waiting (#5374).
+     * @param {string} joinCode - 6-digit join code
+     * @param {string} requestId - the request to take back
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelKickRequest(joinCode, requestId) {
+        return this._request('DELETE', '/classrooms/lookup/kick-request', { joinCode, requestId });
+    }
+
+    /**
      * List pending kick requests for a classroom (teacher only).
      * @param {string} idToken - Teacher ID token
      * @param {string} classroomId - Classroom ID
@@ -857,7 +867,7 @@ class ClassroomAPI {
         }
 
         const options = { method, headers };
-        if (body && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+        if (body && method !== 'GET') {
             options.body = JSON.stringify(body);
         }
 
@@ -890,7 +900,7 @@ class ClassroomAPI {
                 // Exponential backoff: 500ms, 1000ms, 2000ms + jitter
                 const delay = 500 * Math.pow(2, attempt);
                 const jitter = Math.random() * 200;
-                await new Promise((r) => setTimeout(r, delay + jitter));
+                await new Promise(r => setTimeout(r, delay + jitter));
                 continue;
             }
 

@@ -1,8 +1,8 @@
 /* eslint-env jest */
-import '@testing-library/jest-dom';
-import { render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import '@testing-library/jest-dom';
+import { render } from '@testing-library/react';
 import ClassroomStatusIcon, {
     ClassroomStatusIcons,
     getPresenceStatus,
@@ -10,7 +10,7 @@ import ClassroomStatusIcon, {
     STATUS_KINDS,
 } from '../../../src/components/classroom-modal/classroom-status-icon.jsx';
 
-const renderIntl = (node) => render(<IntlProvider locale="en">{node}</IntlProvider>);
+const renderIntl = node => render(<IntlProvider locale="en">{node}</IntlProvider>);
 
 describe('getPresenceStatus (#1196)', () => {
     test('returns notJoined when there is no member', () => {
@@ -56,7 +56,7 @@ describe('ClassroomStatusIcon (#1196)', () => {
         submitted: 'Submitted',
         notSubmitted: 'Not submitted',
         returned: 'Returned',
-        kickRequested: 'Leave request',
+        kickRequested: 'Waiting for a seat',
         occupied: 'In use',
     };
 
@@ -76,7 +76,7 @@ describe('ClassroomStatusIcon (#1196)', () => {
     });
 
     test('uses a distinct SVG shape per status (not just color)', () => {
-        const shapes = STATUS_KINDS.map((status) => {
+        const shapes = STATUS_KINDS.map(status => {
             const { container } = renderIntl(<ClassroomStatusIcon status={status} />);
             const svg = container.querySelector('svg');
             // strip fill/stroke colors so only geometry is compared
@@ -96,7 +96,7 @@ describe('ClassroomStatusIcons (#1196)', () => {
         renderIntl(<ClassroomStatusIcons presence="seated" submission="submitted" />);
         const group = document.querySelector('[data-testid="classroom-status-icons"]');
         const icons = group.querySelectorAll('[role="img"]');
-        expect(Array.from(icons).map((i) => i.dataset.status)).toEqual(['seated', 'submitted']);
+        expect(Array.from(icons).map(i => i.dataset.status)).toEqual(['seated', 'submitted']);
     });
 
     test('adds the leave-request icon when requested', () => {

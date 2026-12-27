@@ -16,9 +16,9 @@ const ITEM_LABELS = {
             id="gui.classroomTeacherMenu.resume"
         />
     ),
-    'kick-requests': (count) => (
+    'kick-requests': count => (
         <FormattedMessage
-            defaultMessage="Kick requests ({count})"
+            defaultMessage="Students waiting for a seat ({count})"
             description="Teacher menu item: open the pending kick requests (#1200)"
             id="gui.classroomTeacherMenu.kickRequests"
             values={{ count }}
@@ -121,7 +121,7 @@ const ClassroomTeacherMenu = ({
     onRequestClose,
     onSelect,
 }) => {
-    const hasBadge = items.some((item) => item.badge);
+    const hasBadge = items.some(item => item.badge);
     return (
         <div
             className={classNames(className, { [activeClassName]: open })}
@@ -160,7 +160,7 @@ const ClassroomTeacherMenu = ({
             </span>
             <MenuBarMenu className={menuClassName} open={open} place={place} onRequestClose={onRequestClose}>
                 <MenuSection>
-                    {items.map((item) => (
+                    {items.map(item => (
                         <TeacherMenuItem
                             badge={item.badge}
                             count={item.count}

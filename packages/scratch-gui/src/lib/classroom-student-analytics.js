@@ -19,7 +19,6 @@ const CLASSROOM_STUDENT_CATEGORY = 'classroom_student';
 const CLASSROOM_STUDENT_EVENTS = {
     JOIN_CODE: 'join_code',
     SEAT_VIEW: 'seat_view',
-    SEAT_IDLE_GUIDE: 'seat_idle_guide',
     SEAT_SELECT: 'seat_select',
     KICK_REQUEST: 'kick_request',
     START_VIEW: 'start_view',
@@ -45,7 +44,6 @@ const CLASSROOM_STUDENT_PARAM_KEYS = [
     'previous_seat',
     'previous_taken',
     'is_previous',
-    'after_guide',
     'main',
     'others_count',
     'kind',
@@ -85,7 +83,6 @@ const CLASSROOM_STUDENT_PARAM_VALUES = {
     previous_seat: BOOLEAN,
     previous_taken: BOOLEAN,
     is_previous: BOOLEAN,
-    after_guide: BOOLEAN,
     main: ['current', 'previous', 'starter', 'keep', 'lesson', 'continue', 'this_submission'],
     others_count: NUMBER,
     kind: ['current', 'previous', 'starter', 'keep', 'lesson'],
@@ -140,7 +137,7 @@ const buildClassroomStudentEvent = (action, params = {}) => {
         action,
         label: undefined, // eslint-disable-line no-undefined
     };
-    CLASSROOM_STUDENT_PARAM_KEYS.forEach((key) => {
+    CLASSROOM_STUDENT_PARAM_KEYS.forEach(key => {
         event[key] = allowedValue(key, params[key]);
     });
     return event;
@@ -179,7 +176,7 @@ const secondsSince = (from, now) => {
  * @param {?object} err - lookupClassroom が投げたもの（うまくいったら null）。
  * @returns {string} ok / not_found / closed / error
  */
-const joinCodeResult = (err) => {
+const joinCodeResult = err => {
     if (!err) return 'ok';
     const msg = err.message || '';
     if (err.isNetworkError) return 'error';
@@ -208,7 +205,7 @@ const seatViewParams = (previousSeat, takenSeats) => {
  * @param {?string} submissionStatus - submitted / returned / それ以外。
  * @returns {string} first / resubmit / returned
  */
-const submitOpenState = (submissionStatus) => {
+const submitOpenState = submissionStatus => {
     if (submissionStatus === 'returned') return 'returned';
     if (submissionStatus === 'submitted') return 'resubmit';
     return 'first';
@@ -234,7 +231,7 @@ const welcomeMain = ({ mainIsLesson = false, mainIsCurrent = false, mainIsStarte
  * @param {object} input - studentCurrentStep と同じ。
  * @returns {?string} 段の名前・'complete'。生徒の画面でなければ null。
  */
-const modalCloseStep = (input) => studentCurrentStep(input);
+const modalCloseStep = input => studentCurrentStep(input);
 
 /**
  * 「提出しよう」の吹き出しの出来事（classroom-submit-reminder-events.js）を GA のイベントにする。
@@ -242,7 +239,7 @@ const modalCloseStep = (input) => studentCurrentStep(input);
  * @param {?object} event - 吹き出しの出来事。
  * @returns {?{action: string, params: object}} 送るもの。送らないなら null。
  */
-const submitReminderGaEvent = (event) => {
+const submitReminderGaEvent = event => {
     if (!event) return null;
     if (event.type === 'shown') {
         if (event.resumed) return null;

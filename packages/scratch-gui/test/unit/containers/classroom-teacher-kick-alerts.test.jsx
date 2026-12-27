@@ -3,11 +3,11 @@
  * 先生向けの退室依頼トースト (#1200)。新しい依頼で画面下部に 30 秒出て消えること、
  * 承認 / 却下で既存 API を呼ぶこと、メニューの件数（Redux）に反映されることを確認する。
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import ClassroomTeacherKickAlerts from '../../../src/containers/classroom-teacher-kick-alerts.jsx';
 import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
 
@@ -72,25 +72,27 @@ describe('ClassroomTeacherKickAlerts (#1200)', () => {
         jest.useRealTimers();
     });
 
-    test('shows a new request with the seat, message and current occupant', async () => {
+    test('shows a new request with the seat and what to do', async () => {
         mockListPending.mockResolvedValue({ requests: [REQUEST], activeAssignmentCount: 1 });
         const store = renderAlerts();
         await flush();
         expect(screen.getByTestId('classroom-teacher-kick-toast')).toBeTruthy();
-        expect(screen.getByText(/Seat 7/)).toBeTruthy();
-        expect(screen.getByText(/たろう/)).toBeTruthy();
+        expect(screen.getByText('A student is waiting for a seat')).toBeTruthy();
+        expect(screen.getByText(/Seat 07: a student is waiting on another Chromebook/)).toBeTruthy();
         expect(screen.getByTestId('classroom-teacher-kick-toast-reason').textContent).toContain('番号をまちがえた');
         expect(store.getState().scratchGui.classroom.teacherKickRequests).toHaveLength(1);
     });
 
-    test('hides the toast after 30 seconds but keeps the count for the menu', async () => {
+    test('stays until the teacher answers, however long it takes (#5374)', async () => {
         mockListPending.mockResolvedValue({ requests: [REQUEST], activeAssignmentCount: 1 });
         const store = renderAlerts();
         await flush();
-        await act(async () => {
-            jest.advanceTimersByTime(30000);
-        });
-        expect(screen.queryByTestId('classroom-teacher-kick-toast')).toBeNull();
+        for (let i = 0; i < 12; i++) {
+            await act(async () => {
+                jest.advanceTimersByTime(10000);
+            });
+        }
+        expect(screen.getByTestId('classroom-teacher-kick-toast')).toBeTruthy();
         expect(store.getState().scratchGui.classroom.teacherKickRequests).toHaveLength(1);
     });
 
@@ -104,6 +106,26 @@ describe('ClassroomTeacherKickAlerts (#1200)', () => {
         expect(screen.getAllByTestId('classroom-teacher-kick-toast-request')).toHaveLength(1);
         fireEvent.click(screen.getByTestId('classroom-teacher-kick-toast-show-all'));
         expect(screen.getAllByTestId('classroom-teacher-kick-toast-request')).toHaveLength(2);
+    });
+
+    test('goes away by itself when the student stopped waiting (#5374)', async () => {
+        mockListPending.mockResolvedValueOnce({ requests: [REQUEST], activeAssignmentCount: 1 });
+        mockListPending.mockResolvedValue({ requests: [], activeAssignmentCount: 1 });
+        renderAlerts();
+        await flush();
+        expect(screen.getByTestId('classroom-teacher-kick-toast')).toBeTruthy();
+        await act(async () => {
+            jest.advanceTimersByTime(10000);
+        });
+        await flush();
+        expect(screen.queryByTestId('classroom-teacher-kick-toast')).toBeNull();
+    });
+
+    test('a request without a message shows no empty message (#5374)', async () => {
+        mockListPending.mockResolvedValue({ requests: [{ ...REQUEST, reason: null }], activeAssignmentCount: 1 });
+        renderAlerts();
+        await flush();
+        expect(screen.queryByTestId('classroom-teacher-kick-toast-reason')).toBeNull();
     });
 
     test('approve calls the existing approve API and removes the request', async () => {
