@@ -1,5 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (Ruby extension generator) ===
-import { caseSubjectCallCode } from './scrub.js';
+import { caseSubjectCallCode, statementsBefore } from './scrub.js';
 
 /**
  * Define Ruby code generator for Smalruby Ruby Extension Blocks
@@ -24,41 +24,56 @@ export default function (Generator) {
     const METHOD_OPCODES = ['smalrubyRuby_stringMethod', 'smalrubyRuby_arrayMethod', 'smalrubyRuby_hashMethod'];
 
     /**
-     * The statement block just before the statement that holds the block, or null when the
-     * statement is the first one of a script or of a C block.
-     * @param {object} block - A reporter block.
-     * @returns {?object} The previous statement block.
+     * The method block whose value a block reads: the nearest one of the statements that run before it. A
+     * method block in a C block before it, or after it in a loop, is not looked at.
+     * @param {object} block - A block that reads the return value.
+     * @returns {?object} The method block, or null when there is none: there is no value yet.
      */
-    const previousStatementOf = function (block) {
-        let child = block;
-        let parent = child && child.parent ? Generator.getBlock(child.parent) : null;
-        while (parent) {
-            if (parent.next === child.id) return parent;
-            const inputs = parent.inputs || {};
-            const childId = child.id;
-            for (const name of Object.keys(inputs)) {
-                if (name.startsWith('SUBSTACK') && inputs[name].block === childId) return null;
-            }
-            child = parent;
-            parent = child.parent ? Generator.getBlock(child.parent) : null;
+    const methodBlockBefore = function (block) {
+        for (const statement of statementsBefore(Generator, block)) {
+            if (METHOD_OPCODES.includes(statement.opcode)) return statement;
         }
         return null;
     };
 
     /**
-     * The order of the expression that replaces `_rv_`: the method block just before it, whose
-     * line `finishTargets` moves into `_rv_`. `"ab" * 3` is a multiplication, so the outer block
-     * puts parentheses around it where they are needed: `-("ab" * 3)`, `("ab" * 3).length`, but
-     * not `"y" + "ab" * 3` (issue #1690). Any other method makes a call.
-     * @param {object} block - A smalrubyRuby_returnValue(Truthy) block.
+     * The order of the expression that replaces `_rv_<number>_`: the call of the method block before it.
+     * `"ab" * 3` is a multiplication, so the outer block puts parentheses around it where they are
+     * needed: `-("ab" * 3)`, `("ab" * 3).length`, but not `"y" + "ab" * 3` (issue #1690). Any other
+     * method makes a call.
+     * @param {object} methodBlock - The method block.
      * @returns {number} The order of the expression.
      */
-    const returnValueOrder = function (block) {
-        const prev = previousStatementOf(block);
-        if (prev && METHOD_OPCODES.includes(prev.opcode) && Generator.getFieldValue(prev, 'METHOD') === '*') {
-            return Generator.ORDER_MULTIPLICATIVE;
-        }
-        return Generator.ORDER_FUNCTION_CALL;
+    const returnValueOrder = function (methodBlock) {
+        return Generator.getFieldValue(methodBlock, 'METHOD') === '*'
+            ? Generator.ORDER_MULTIPLICATIVE
+            : Generator.ORDER_FUNCTION_CALL;
+    };
+
+    /**
+     * The number of a method block in `_rv_<number>_`, and the code of its value. `inlineReturnValues` writes
+     * the code where the line of the method block is not just before the line that reads the value.
+     * @param {object} methodBlock - The method block.
+     * @returns {{number: number, code: ?string}} They are kept until the code of all targets is made.
+     */
+    const returnSourceOf = function (methodBlock) {
+        Generator.returnSources_ = Generator.returnSources_ || new Map();
+        const sources = Generator.returnSources_;
+        const key = `${Generator.currentTarget ? Generator.currentTarget.id : ''}:${methodBlock.id}`;
+        if (!sources.has(key)) sources.set(key, { number: sources.size + 1, code: null });
+        return sources.get(key);
+    };
+
+    /**
+     * Whether a value block is where a number goes (`move(...)`): the block under it is of a number.
+     * @param {object} block - A value block.
+     * @returns {boolean} True where a number goes.
+     */
+    const isInNumberInput = function (block) {
+        const parent = block.parent ? Generator.getBlock(block.parent) : null;
+        const input = Object.values((parent && parent.inputs) || {}).find((one) => one.block === block.id);
+        const shadow = input && input.shadow ? Generator.getBlock(input.shadow) : null;
+        return Boolean(shadow) && shadow.opcode.startsWith('math_');
     };
 
     // --- Method call expression builder ---
@@ -116,6 +131,9 @@ export default function (Generator) {
     // Always generate as statement. Post-processing inlines _rv_ references.
     const generateMethodCall = function (block) {
         const expr = buildMethodCallExpr(block);
+        const method = Generator.getFieldValue(block, 'METHOD') || '';
+        // To read the value again, `reverse!` must not be called again: its value is the variable
+        returnSourceOf(block).code = method.endsWith('!') ? expr.slice(0, expr.indexOf(`.${method}`)) : expr;
         return `${expr}\n`;
     };
 
@@ -208,13 +226,26 @@ export default function (Generator) {
     };
 
     // --- Return value (REPORTER) ---
+    // With no method block before it, there is no value yet: the VM gives an empty text, which is 0 where a
+    // number goes (`move("")` cannot be converted back into blocks).
     Generator.smalrubyRuby_returnValue = function (block) {
-        return caseSubjectCallCode(Generator, block) || ['_rv_', returnValueOrder(block)];
+        const callCode = caseSubjectCallCode(Generator, block);
+        if (callCode) return callCode;
+        const methodBlock = methodBlockBefore(block);
+        if (!methodBlock) {
+            // By itself it does nothing, so nothing is written. The converter leaves one for a line of only
+            // `"ab".reverse` at the top level, and a line of `""` must not be added to that Ruby.
+            if (!block.parent) return ['', Generator.ORDER_ATOMIC];
+            return [isInNumberInput(block) ? '0' : Generator.quote_(''), Generator.ORDER_ATOMIC];
+        }
+        return [`_rv_${returnSourceOf(methodBlock).number}_`, returnValueOrder(methodBlock)];
     };
 
     // --- Return value truthy? (BOOLEAN) ---
     Generator.smalrubyRuby_returnValueTruthy = function (block) {
-        return ['_rv_truthy_', returnValueOrder(block)];
+        const methodBlock = methodBlockBefore(block);
+        if (!methodBlock) return ['false', Generator.ORDER_ATOMIC];
+        return [`_rv_truthy_${returnSourceOf(methodBlock).number}_`, returnValueOrder(methodBlock)];
     };
 
     // --- Set a list to the return value (COMMAND) ---
@@ -224,10 +255,15 @@ export default function (Generator) {
             .map((marker) => marker.match(/^@ruby:lvar:([^:]+):\d+$/))
             .find(Boolean);
         const name = lvar ? lvar[1] : Generator.listNameByName(Generator.getFieldValue(block, 'LIST_NAME'));
+        const methodBlock = methodBlockBefore(block);
+        const value = methodBlock ? `_rv_${returnSourceOf(methodBlock).number}_` : null;
         // The list is not chosen yet, or it is not there: the block does nothing, so only the method is left.
-        if (!name) return '_rv_\n';
-        if (String(Generator.version) === '1') return `list(${Generator.quote_(name)}).replace(_rv_)\n`;
-        return `${name} = _rv_\n`;
+        if (!name) return methodBlock && methodBlock.next === block.id ? `${value}\n` : '';
+        if (String(Generator.version) === '1') {
+            const list = `list(${Generator.quote_(name)})`;
+            return value ? `${list}.replace(${value})\n` : `${list}.clear\n`;
+        }
+        return `${name} = ${value || '[]'}\n`;
     };
 
     // --- Post-processing: inline _rv_ references ---
@@ -236,6 +272,7 @@ export default function (Generator) {
     //   say(_rv_, 2)
     // with:
     //   say(receiver.method, 2)
+    // The generators write `_rv_<number>_`, with the number of the method block (`returnSourceOf`).
     // Code made without `finishTargets` (module-sync.js) calls `inlineReturnValues` itself.
     const originalFinishTargets = Generator.finishTargets.bind(Generator);
     Generator.finishTargets = function (code, options) {
@@ -251,15 +288,18 @@ export default function (Generator) {
         const methodPattern =
             '(?!(?:if|unless|while|until|elsif|case|when|for|return|break|next)\\b)' +
             '(?![^\\n]*\\bdo(?: \\|[^|\\n]*\\|)?$)' +
+            // Not a line that has already read the value: `@a = "ab".reverse`
+            '(?!\\S+ [-+*/]?= )' +
             '\\S[^\\n]*(?:\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?| \\* [^\\n]+)';
         const producer = new RegExp(`^[ \\t]*(${methodPattern})$`);
         // Process _rv_truthy_ BEFORE _rv_ to avoid partial match
-        const consumers = [/^([ \t]*)(.*?)_rv_truthy_/, /^([ \t]*)(.*?)_rv_/];
+        const consumers = [/^([ \t]*)(.*?)_rv_truthy_(?:\d+_)?/, /^([ \t]*)(.*?)_rv_(?:\d+_)?/];
         // The lines are read from the top, so a line made by inlining is the method line of the next
         // one: a chain (`"ab".reverse.upcase` in `say(...)`) is inlined all the way (issue #1725).
         // A line gets only the method line just before it, once: `_rv_` is the value of the method that
         // ran last, so a second `_rv_` in the line must not take the method line before that one (it
-        // would write `say("b".reverse + "a".reverse)` for blocks that give "b" twice).
+        // would write `say("b".reverse + "a".reverse)` for blocks that give "b" twice). The second one,
+        // and one away from its method line, are written as the call of their method block below.
         // The comment of the line (`# memo`) is between the method line and it, and stays above it.
         const isComment = (line) => /^[ \t]*#/.test(line);
         const lines = [];
@@ -277,7 +317,15 @@ export default function (Generator) {
             }
             lines.push(line);
         });
-        return lines.join('\n');
+        const codes = new Map(
+            [...(this.returnSources_ || new Map()).values()].map((s) => [String(s.number), s.code]),
+        );
+        const withCalls = (text) =>
+            text.replace(/_rv_(?:truthy_)?(\d+)_/g, (match, number) =>
+                // The method block may read the value of the one before it: `"ab".reverse.upcase`
+                typeof codes.get(number) === 'string' ? withCalls(codes.get(number)) : match,
+            );
+        return withCalls(lines.join('\n'));
     };
 
     return Generator;
