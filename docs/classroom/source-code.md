@@ -105,6 +105,7 @@ smalruby3-editor/
 │   │   │   ├── use-switch-kick-request-polling.js ← 課題を移るときの退室依頼の承認待ちポーリング（依頼中・タブ表示中・参加中のみ）
 │   │   │   ├── use-document-visible.js ← タブが表示されているか（ポーリングを止めるため）
 │   │   │   ├── classroom-kick-request-watcher.jsx ← モーダルを閉じている間の承認待ち見張り（参加前の依頼・課題を移るときの依頼）
+│   │   │   ├── classroom-welcome-back-auto-open.jsx ← ページを開いたあと、出した作品かスターターから続けられる生徒に「おかえりなさい」を自動で出す（ページを開いたあと 1 回だけ）
 │   │   │   ├── classroom-mesh-connect-prompt.jsx ← メッシュ作品の読み込み後、クラスのモーダルが閉じたら接続モーダルを開く #1251
 │   │   │   ├── classroom-submit-reminder.jsx ← 「提出しよう」の吹き出しを出す・しまう時を決める（時計は sessionStorage・GUI 全体で 1 つ）#1835
 │   │   │   ├── use-menu-submit-kind.js ← メニューバーの「提出する」の種類（ボタンと吹き出しで共有）
@@ -146,6 +147,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・今日 → 過ぎた課題の新しい順 → これからの課題の並び・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
 │   │   │   ├── classroom-reflection.js ← 生徒の「ふりかえり」の判断（出す回と並び・プログラムの画像と大きさ・説明の 1 行目。純粋）#3816
 │   │   │   ├── classroom-student-view-memory.js ← 生徒のモーダルが閉じられずに作り直されたとき（画面の大きさの変更）に、課題の一覧とふりかえりの続きから出す覚え #4271
+│   │   │   ├── classroom-unsent-changes.js ← まだ提出していない変更があるかの見分け（読み込んだだけの作品を「変更なし」に戻す・提出したときの印と、そのあと変えたか。変更の数は `save-target.js` が数えたものを使う）
 │   │   │   ├── classroom-today-assignment.js ← 先生の 📌（今日の課題）と［いまの様子］の判断（決めた課題が有効か・ストリームのカードの課題・「いま N 人」・座席の格子・凡例の色・［授業］で行を開かずに数を読む課題。純粋）EPIC #2704
 │   │   │   ├── classroom-today-lesson.js ← ストリームの「今日の授業」のカードに出す課題（C1〜C6・`suggestTodayLesson`）・授業日の変わり方・投稿済みか・投稿のトピック（`todayLessonTopicName`・`todayLessonTopicApplied`）（純粋）#3815
 │   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704
@@ -330,7 +332,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `classroom-modal/classroom-confirm-dialog.jsx` | クラス管理の確認のダイアログ `ClassroomConfirmDialog`（問い・説明・［キャンセル］と決める方。決める方にフォーカス・［キャンセル］で閉じる・送っている間は `aria-busy`（Esc でも閉じない。先生の画面では Esc は［キャンセル］と同じ）・`confirmHref` で新しいタブに開くリンク）。使い分けは `docs/design-system/components/confirm.md` の「クラス管理の確認」 |
 | `external-link-icon/external-link-icon.jsx` | 外部リンクのアイコン `ExternalLinkIcon`（インラインの SVG・`currentColor`・読み上げ用の「（新しいタブで開きます）」）。新しいタブで開くリンクの文字の後ろに置く。クラス管理の外（エディタのヘッダーなど）と共通の部品 |
 | `classroom-modal/teacher-review-band.jsx` | クラス一覧の上の「確認が必要な課題」`TeacherReviewBand`。課題の一覧の各課題の `unreturnedCount` を読み、返却していない提出がある課題を最大 3 件出す（提出の一覧は問い合わせない） |
-| `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日。保存期限の切れた課題は選ばない）。保存期限が切れたか `isAssignmentExpired`（サーバーの `isLiveAssignment` と同じ境目）。授業日が未定の課題 `isLessonDateUndecided`（`lessonDateKey` は null を返す）とその数 `undecidedLessonCountFor`（#3470） |
+| `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日。同じ日なら `numberOf` の第何時の小さいもの、次に名前順。保存期限の切れた課題は選ばない）。保存期限が切れたか `isAssignmentExpired`（サーバーの `isLiveAssignment` と同じ境目）。授業日が未定の課題 `isLessonDateUndecided`（`lessonDateKey` は null を返す）とその数 `undecidedLessonCountFor`（#3470。保存期限の切れた課題は数えない）。いまの課題が無いときの理由 `currentEmptyReason`（期限内で授業日が未定の課題があれば `undecided`、未定は無く授業日の読めない課題があれば `unscheduled`、期限切れだけなら `expired`、無ければ `none`） |
 | `lib/classroom-class-color.js` | クラスの色（帯の色）を先生のクラスの一覧の作成日の順（取れなければ id のハッシュ）から選ぶ純粋関数 `classColorFor` / `classColorStyle` と色の一覧 `CLASS_COLORS`（[`ui-ux.md`](ui-ux.md) の「共通: クラスの色」） |
 
 画面側で `<h2 className={styles.xxxTitle}>` やボタンのクラスを書き起こさないこと

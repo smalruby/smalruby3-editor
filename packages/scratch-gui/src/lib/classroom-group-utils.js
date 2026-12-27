@@ -125,17 +125,29 @@ const compareLessonOrder = (kind, a, b) => {
  * which use the same keys the other way round (newest first like the rest of the past);
  * undecided ones go by the session number, then sortDate (= the time they were made,
  * oldest first), then the classroomId (`compareLessonOrder`・#4140).
+ * Without 📌, the current assignment (`currentId`: today's lesson, or the nearest lesson date,
+ * `streamTodayAssignment`) comes first in the same way, because the student list shows it in the band
+ * at the top. Otherwise, on a day without a lesson today, the sessions of its day would be the other way
+ * round on the two screens: the teacher's past ones newest first (第 2 時 → 第 1 時), the student's band
+ * 第 1 時 above the row 第 2 時 (#4364).
  * @param {Array<object>} classrooms - assignments of the class
  * @param {Array<string>} topics - the class's topic list (order preserved)
  * @param {object} [options] - options
  * @param {object} [options.numberOf] - classroomId → session number of the standard assignment
  * @param {number} [options.now] - the current time (ms epoch; defaults to now)
  * @param {?string} [options.todayId] - the assignment the teacher pinned as today's (📌)
+ * @param {?string} [options.currentId] - the current assignment when nothing is pinned (used only without `todayId`)
  * @returns {Array<{topic: ?string, classrooms: Array<object>, current: Array<object>, later: Array<object>}>}
  *     sections. `classrooms` is `current` followed by `later`.
  */
-const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date.now(), todayId = null } = {}) => {
+const buildAssignmentSections = (
+    classrooms,
+    topics,
+    { numberOf = {}, now = Date.now(), todayId = null, currentId = null } = {},
+) => {
     const today = localDateKey(now);
+    // いちばん上に置く課題: 📌 の課題、無ければいまの課題（生徒の一覧の帯に出る課題・#4364）。
+    const topId = todayId || currentId;
     const keyOf = (c) => String(c.sortDate || c.createdAt || '');
     const dateOf = (c) => String(lessonDateKey(c) || '');
     const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
@@ -150,7 +162,7 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date
     // 0 = 今日（📌 か授業日が今日）、1 = 過ぎた課題、2 = 先の日付、3 = 未定。
     // 保存期限の切れた課題は授業日が今日でも今日にしない（生徒の一覧に出ないため・#3875）。行には残す。
     const groupOf = (c) => {
-        if (todayId && c.classroomId === todayId) return 0;
+        if (topId && c.classroomId === topId) return 0;
         if (isLessonDateUndecided(c)) return 3;
         const date = dateOf(c);
         if (date === today) return isAssignmentExpired(c, now) ? 1 : 0;
@@ -161,8 +173,8 @@ const buildAssignmentSections = (classrooms, topics, { numberOf = {}, now = Date
         const gb = groupOf(b);
         if (ga !== gb) return ga - gb;
         if (ga === 0) {
-            const pa = todayId && a.classroomId === todayId ? 0 : 1;
-            const pb = todayId && b.classroomId === todayId ? 0 : 1;
+            const pa = topId && a.classroomId === topId ? 0 : 1;
+            const pb = topId && b.classroomId === topId ? 0 : 1;
             return pa - pb || compareLessonOrder('upcoming', keysOf(a), keysOf(b));
         }
         return compareLessonOrder(ga === 1 ? 'past' : ga === 2 ? 'upcoming' : 'undecided', keysOf(a), keysOf(b));

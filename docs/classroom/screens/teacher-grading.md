@@ -104,7 +104,7 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 | `classroom-eval-tab-rubric` / `classroom-eval-tab-student` | button (tab) | 右の［基準］［生徒］（`aria-selected`。作品を出さないレッスンの課題では出さない） |
 | `classroom-eval-not-loaded` | p | 読み込む前の［生徒］の案内 |
 | `classroom-eval-shape-tags` | div | ［生徒］の形の札 |
-| `classroom-eval-same-shape-<seat>` | button | ［生徒］の「同じ形の作品」の席 |
+| `classroom-eval-same-shape` / `classroom-eval-same-shape-<seat>` | div / button | ［生徒］の「同じ形の作品」のまとまり・その席 |
 | `classroom-eval-detail` | aside | ［生徒］の中の選んだ席の点・根拠・コメント |
 | `classroom-eval-added` | div | ［生徒］のスターターから足した台本（無ければ「動く台本は足していません」） |
 | `classroom-eval-group` | span | その席のまとまり（「まとまり: LED だけ」） |
@@ -174,7 +174,7 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 
 ## レッスンの課題
 
-- レッスンの課題では、作品の点とは別に、進み具合から出す**レッスンの点**がある（[レッスンの課題](../ui-ux.md#レッスンの課題)の「採点」）。
+- レッスンの課題では、作品の点とは別に、進み具合から出す**レッスンの点**がある（[レッスンの点](lesson-scoring.md)）。
   表の見出しは「**レッスン（自動）**」にして、AI ではなく進み具合から自動で出す列だと分かるようにする。
 - レッスンの課題（設定を読めたもの）を選ぶと、表の上に課題ごとの「**レッスンの点**」の欄（満点・必須（★）を全部こなしたときの点・
   1 つの点）を出す。説明タブの「詳しい設定」と同じ値で、**変えるとすぐ課題の設定に保存**し、表の点もすぐ変わる

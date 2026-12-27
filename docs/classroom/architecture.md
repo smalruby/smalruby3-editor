@@ -13,10 +13,10 @@ graph TB
 
     subgraph AWS["AWS (ap-northeast-1)"]
         APIGW["API Gateway HTTP API"]
-        LAMBDA["Lambda (Node.js 20)"]
+        LAMBDA["Lambda (Node.js 22)"]
         DDB_C["DynamoDB<br/>Classrooms"]
         DDB_M["DynamoDB<br/>ClassroomMemberships"]
-        DDB_S["DynamoDB<br/>ClassroomSubmissions"]
+        DDB_S["DynamoDB<br/>ClassroomSubmissions<br/>（ほかの表は「AWS サービス」）"]
         S3["S3<br/>提出ファイル"]
     end
 
@@ -104,7 +104,7 @@ sequenceDiagram
 | 項目 | 内容 |
 |------|------|
 | 認証方式 | Google ID Token (JWT) または Microsoft ID Token (JWT) |
-| 有効期限 | 1時間（Google / Microsoft 共通）。stg は `ID_TOKEN_MAX_AGE_SECONDS` で短縮可 |
+| 有効期限 | 1時間（Google / Microsoft 共通） |
 | サイレント再認証 | Google: `auto_select: true`（FedCM 10分制限あり）、Microsoft: `acquireTokenSilent({ forceRefresh: true })` |
 | 再認証失敗時 | Alert バナー「ログインが切れました。」+ 「ログインしなおす」ボタン（先生のログイン画面に戻る）。生徒向けの「参加しなおす」は出さない |
 | 自動リフレッシュ | 30秒ごとにメンバー情報を更新（`refreshMembersOnly`、詳細パネルの状態は保持） |
@@ -151,6 +151,8 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | **DynamoDB** | `ClassroomSubmissions-{stage}` | 提出情報（Streams: OLD_IMAGE） |
 | **DynamoDB** | `ClassroomGroups-{stage}` | クラス（学級）情報（Streams: OLD_IMAGE） |
 | **DynamoDB** | `ClassroomLessonProgress-{stage}` | レッスンの進み具合（席 × 課題で 1 件・TTL は課題を写す・Streams: OLD_IMAGE） |
+| **DynamoDB** | `ClassroomKickRequests-{stage}` | 退室依頼（TTL 1 時間） |
+| **DynamoDB** | `ClassroomCoTeacherIndex-{stage}` | 共同の先生からの逆引き（下記「共同管理」） |
 | **DynamoDB** | `SharedAssignments-{stage}` | みんなの課題（TTL なし・prod RETAIN + PITR） |
 | **DynamoDB** | `SharedAssignmentReports-{stage}` | みんなの課題の通報（TTL 90日） |
 | **DynamoDB** | `ClassroomNotifications-{stage}` | お知らせ（EPIC #1111。TTL は書き手の admin スタックが付与・既定 180 日） |
@@ -384,7 +386,7 @@ erDiagram
         number meshGroupLimit "出席番号で作るメッシュのグループの人数の上限 (#1255, 任意): 6 / 0 (= 制限なし)。未設定 (#1255 より前の課題) は制限なしとして 0 を返す。新しく作る課題 (作成・Google Classroom 取り込み・みんなの課題の取り込み) は常に 6 を保存。duplicate は元の保存値をそのまま写す"
         string recommendedForSharingAt "共有推奨 (#1106, 任意)。書き込みは admin API のみ。先生側 API には boolean recommendedForSharing を投影"
         string recommendedForSharingBy "推奨した admin の email (内部用・先生側 API では返さない)"
-        string groupId "所属する組 (任意)"
+        string groupId "所属するクラス（学級）(任意, GSI)"
         string status "active / archived"
         string archivedAt "アーカイブした日時 ISO8601 (任意)。DELETE / PATCH {status:'archived'} で記録し、復元 (PATCH {status:'active'}) で消す。既にアーカイブ済みの課題を再度 archived にしても元の日時を保つ。この属性より前にアーカイブした課題は持たないため、API は updatedAt で代用して返す。そうした課題の updatedAt を進める書き込み（編集・再アーカイブ・トピック名の変更など）では、先にその値を archivedAt として固定する"
         string createdAt "ISO8601"
@@ -396,6 +398,7 @@ erDiagram
 **GSI:**
 - `joinCode-index` — 参加コードでの検索
 - `teacherSub-index` — 先生の課題一覧（owner 分）
+- `groupId-index` — クラスに属する課題の一覧
 
 ### 共同管理（co-teacher）
 
@@ -409,7 +412,7 @@ erDiagram
 - **一覧経路は Scan を使わない**: Scan は RCU も 1MB 上限も**フィルタ適用「前」**に効くため、コストと取りこぼしのリスクが「その先生に見える量」ではなく**テーブル全体の量**（＝他の先生のデータ量）に比例して増える。そのため課題単位の共同管理は逆引き索引、クラス経由の課題は `groupId-index` GSI に置き換えてある。回帰は `lambda/tests/handler-list-classrooms-reads.test.ts` が「Classrooms / ClassroomGroups への Scan が 0 回」で固定する。
 - **ページング**: DynamoDB の 1MB 上限は（Query でもフィルタ適用「前」に）効くため、`LastEvaluatedKey` を辿らないとデータ量が増えたときにエラー無しで取りこぼす。一覧系の Query は共通ヘルパー `queryAll` で最後のページまで辿り、キー指定でまとめて読む経路は `batchGetAll`（100 キーずつ + `UnprocessedKeys` の再試行 — スロットリングは**エラーではなく未処理キーの返却**で表れるので、捨てると同じ「黙って取りこぼす」形になる）で読む。対象は `GET /classrooms` / `GET /classroom-groups` の読み取りに加え、**列挙結果がそのまま書き込みを駆動する経路**（組への移行 `POST /classroom-groups/migrate`、クラス人数の課題への伝播、課題名の重複連番、トピックのカスケード）も含む — ここで取りこぼすと「一部だけ更新されない」状態になり、読み取りの取りこぼしより気付きにくい。無限ループ防止に `DDB_MAX_PAGES`（既定 25、不正値は既定に戻す）でページ数を打ち切り、打ち切り時は CloudWatch に warn を残す。単一クラス内に閉じた Query（メンバー・提出物・退室依頼）と `Limit` 付きの「上位 N 件」系はページングしない。
 - **クラス（組）単位の共同管理**の判定は `canManageGroup(group, identity)` = 「`teacherSub === sub` または クラスの `coTeacherEmails` に自分の email が含まれる」。クラス単位の共同管理者は、そのクラスの中では owner と同等に振る舞える（課題の一覧・作成・更新・複製・トピック管理・クラス設定の編集）。**例外はクラスの共同管理者リストそのもの**（`PATCH /classroom-groups/{groupId}` の `coTeacherEmails`）で、これは owner のみ変更できる（共同管理者が勝手に招待・自己解除できないようにするため）。
-- 共同管理者の email は**書き込み時**に正規化（`validateCoTeacherEmail` = trim + 小文字）して保存する。認可判定（`canManageClassroom` / `canManageGroup`）は両辺を正規化して比較するので大文字小文字に左右されない。ただし一覧の絞り込みに使う DynamoDB の `contains` は完全一致（大文字小文字を区別）なので、**一覧に出るかどうかは保存側が正規化されている前提**に依存する（手で書き換えた項目に注意）。
+- 共同管理者の email は**書き込み時**に正規化（`validateCoTeacherEmail` = trim + 小文字）して保存する。認可判定（`canManageClassroom` / `canManageGroup`）は両辺を正規化して比較するので大文字小文字に左右されない。ただし一覧は、正規化した email をキーにした逆引き索引（下記）から読むので、**一覧に出るかどうかは保存側が正規化されている前提**に依存する（手で書き換えた項目は一覧に出ない）。
 - 所有者でも共同管理者でもない先生には、クラスの存在を秘匿して **404 `Group not found`** を返す。
 - **`ClassroomCoTeacherIndex` テーブル（逆引き索引）**: PK `coTeacherEmail` / SK `resourceKey`（`assignment#<classroomId>` または `group#<groupId>`）。`coTeacherEmails` はリスト属性なので GSI のキーにできず、逆引きは別テーブルになる。行は `syncCoTeacherIndex()` が**差分だけ**書き（課題の共同管理者 追加/削除、組の `coTeacherEmails` 更新、v2 移行での組への引き上げ — この 4 経路すべてが書き手）、資源の `ttl` を写すので資源と一緒に消える。
   - **認可は索引を見ない**。`canManageClassroom` / `canManageGroup` は今も item 上の `coTeacherEmails` を読む。索引は「一覧に出す候補を集める」ためだけのもので、読み取り側は引いた資源のリストで再確認する（索引が遅れても権限は落ちず、一覧に出るのが遅れるだけ）。
@@ -440,7 +443,7 @@ erDiagram
 | 提出の確定（`POST .../submissions/{id}/complete`） | 上の `confirm` 無しの提出と同じ | 同上。`uploading` から `submitted` へ動かした要求だけが数を動かす（条件付き `UpdateItem`） |
 | 返却（`PATCH .../submissions/{id}` の `status: returned`） | 在席の席の、返却していないものを返却したときだけ -1。同じ提出の 2 回目の返却・コメントだけの更新は ±0 | 更新の `ReturnValues: UPDATED_OLD`（前の status）+ 席のメンバーの `GetItem` 1 回 |
 | 自分で退室（`DELETE .../members/me`）・先生が退室させる（`DELETE .../members/{id}`・退室依頼の承認） | その席に返却していない提出があれば -1。もう空いていた席なら ±0 | 削除・更新の `ReturnValues: ALL_OLD`（前に在席だったか）+ その席の提出の Query 1 回（GSI `classroomId-memberId-index`） |
-| 空いた席への参加（`POST /classrooms/join`） | その席に返却していない提出があれば +1 | その席の提出の Query 1 回 |
+| 空いた席への参加（`POST /classrooms/join`） | その席に返却していない提出があれば +1。8 時間使われていない席の引き継ぎは ±0（ずっと在席として数えていたため） | その席の提出の Query 1 回 |
 | アーカイブ・復元（`PATCH status`） | ±0（数はそのまま残る） | なし |
 | 運用の復元（`bin/restore-classroom.ts`） | 復元するメンバーと提出から数え直す | なし（スナップショットから数える） |
 
@@ -502,7 +505,7 @@ erDiagram
 | 場所（関数） | 読む属性 | 何に使うか |
 |---|---|---|
 | `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
-| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決める |
+| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない |
 | `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked`・`movedAt` | 先生の［いまの様子］。`movedAt` のある行を除き、席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
 | `handleLookupClassroom` | `memberId`・`lastActiveAt`（`kicked` を除く） | 参加の画面の使用中の席（8 時間使われていない席は入れない） |
 | `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |
@@ -527,7 +530,7 @@ erDiagram
 **課題を移ったあとも、移る前の行とトークンは生きて残る**（一覧から移ったときも、参加コードの URL で同じクラスの別の課題に入ったときも）。同じ `classSeatId` で戻ってきたときに行を使い直すため。
 そのため、移る前の課題のトークンを持つ画面（別のブラウザ・開いたままのタブ）が verify-session を呼ぶと、
 `touchMembershipActivity` が移る前の行の `lastActiveAt` を新しくする。presence は `movedAt` のある行を数えないので、移る前の課題に戻って見えない。
-メンバー一覧は `movedAt` を返すだけで、着席に数えないのは GUI の受け持ち（GUI が `movedAt` を見るまでは、移る前の課題で最長 1 時間「着席中」に見える）。
+メンバー一覧は `movedAt` を返すだけで、着席に数えないのは GUI の受け持ち（`isMemberSeated` が `movedAt` のある行を「着席中」に数えない）。
 移る前の行に何かを足す・変えるときは、**presence とメンバー一覧の 2 つの経路**の両方を見る（片方だけを直すと、もう片方に古い状態が残る）。
 
 **verify-session が呼ばれるとき**: 生徒がページを開いたとき・クラスの画面（モーダル）を開いたとき・提出するとき。定期的には呼ばない。
@@ -549,7 +552,7 @@ erDiagram
 ```
 
 **GSI:**
-- `classroomId-seatNumber-index` — 承認時に同席への全リクエストを batch-delete するため
+- `classroomId-seatNumber-index` — いまは使っていない（承認では、その依頼 1 件だけを消す。同じ番号を待つほかの端末に「断られた」と伝えないため）
 
 短命 (TTL 1 時間) のレコード。生徒が「使用中の席を空けてください」と先生に依頼するときに作成される。同一席への複数依頼を許容する仕様 (規制なし)。
 
@@ -559,7 +562,7 @@ erDiagram
 - `kicked: true, kickedAt, kickJoinCode, kickClassName, kickSeatNumber, kickCause, ttl: now+1h` をセット（`kickCause` は、先生が直接退室させた `teacher` か、別の端末で待つ生徒のために席を空けた `seat-request`）
 - これにより、kick された生徒の次回 `verify-session` 呼出で 410 reason='kicked' を返せる
 - `listMembers` / `lookup takenSeats` は `FilterExpression: attribute_not_exists(kicked) OR kicked <> :true` で tombstone を除外
-- `joinClassroom` の `ConditionExpression: attribute_not_exists(memberId) OR kicked = :true` で新生徒が kicked 行を上書き可能 (tombstone はその時点で消滅)
+- `joinClassroom` の `ConditionExpression: attribute_not_exists(memberId) OR kicked = :kicked OR lastActiveAt <= :staleBefore` で新生徒が kicked 行を上書き可能 (tombstone はその時点で消滅)。3 つ目は、8 時間使われていない席を次の生徒が使えるようにする条件
 
 ### Memberships の kick marker（席が使われても 410 を返す）
 
@@ -600,7 +603,7 @@ erDiagram
 
 - **単一ライター**: お知らせの本体を書くのは admin スタック（`POST /admin/notifications` など。名前規約で import し、書く権限と、全員へのお知らせを読む権限だけを持つ）のみ。classroom API は一覧と、既読・閉じた印だけを提供するので、エディタ側からお知らせを偽造できない
 - 宛先の `teacherSub` は admin SPA に出さず、admin API が classroomId から解決する
-- 行き先（`link`）は、admin API が決めた種類だけを通す（`infra/smalruby-admin/lambda/notification-lib.ts` の `normalizeLink`）。エディタは未知の `kind` を無視する（前方互換）
+- 行き先（`link`）は、admin API が決めた種類だけを通す（`infra/smalruby-admin/lambda/notification-lib.ts` の `normalizeLink`）。エディタは未知の `kind` を無視する（前方互換）。いまエディタが開くのは `classroom` と `shared-mine` だけで、`guide` はまだ開かない
 
   | `kind` | ほかの項目 | 開くもの | 全員へのお知らせ |
   |---|---|---|---|
@@ -659,6 +662,7 @@ erDiagram
 | GUI `use-teacher-notifications.js` | — | — | API から読み、その日の分を localStorage に置く |
 
 - **受信箱に混ぜない理由**: 受信箱の Query は件数の上限つきで新しい順に読む。印や全員へのお知らせを同じパーティションに置くと、個別のお知らせが押し出される。
+- **いまのエディタ**: まだ `broadcasts` を読まない（全員へのお知らせは画面に出ない）
 - **古い画面**: `broadcasts` を読まない画面のために、`notifications` と `unreadCount` の意味は変えない。`POST /notifications/mark-read`（すべて既読）も、全員へのお知らせには印を付けない。
 - **先生は本体を書けない**: 印のキーはサーバーが先生の sub から作る。`UpdateItem` は行が無いと作るので、`broadcast#all` への `UpdateItem` は IAM でも Deny する。
 - **印が消えるとき**: `ttl` で消える。取り消したお知らせの印は残るが、本体を返さないので見えない。`readAt`・`dismissedAt` は最初の日時を残し、外す API は無い。
@@ -786,6 +790,8 @@ erDiagram
         string_array coTeacherEmails "クラス単位の共同管理者 (任意)"
         map genai "生成AI {enabled, service, url, confirmed} (#1275, 任意。未設定は無効)"
         map rubytee "ルビティー {enabled, confirmed} (#1275, 任意。未設定は無効)"
+        string section "セクション (任意, 例: 2年1組)"
+        string todayAssignmentId "今日の課題 (任意)"
         string createdAt "ISO8601"
         string updatedAt "ISO8601"
         number ttl "Unix timestamp (既定400日)"
@@ -803,7 +809,7 @@ erDiagram
 | `genai.enabled` | boolean（既定 false） | true にするには `service` と `confirmed: true` と `url` が要る |
 | `genai.service` | `gemini` / `chatgpt` / `other` | それ以外（`claude` など 18 歳以上限定のサービスを含む）は 400 |
 | `genai.url` | https の URL（最大 2048 文字） | http・不正な URL・18 歳以上限定サービスのホスト（`claude.ai` / `claude.com` / `anthropic.com`）は 400。省略すると `gemini` = `https://gemini.google.com/app`、`chatgpt` = `https://chatgpt.com/`（`service` を変えて `url` を省くと新しい既定に切り替わる） |
-| `genai.confirmed` | boolean（既定 false） | 先生が利用規約（年齢制限など）を確認した印。先生向けの応答にだけ含める |
+| `genai.confirmed` | boolean（既定 false） | 先生が利用規約（年齢制限など）を確認した印。先生向けの応答にだけ含める。`service` か `url` を変えて `confirmed` を送らないと false に戻る（確かめるのは、そのサービスの条件だから） |
 | `rubytee.enabled` | boolean（既定 false） | — |
 | `rubytee.confirmed` | boolean（既定 false） | 先生がルビティーを使わせる条件を確認した印。先生向けの応答にだけ含める。今は `enabled: true` に必須ではない（`{enabled: true}` だけでも保存できる） |
 
@@ -831,12 +837,12 @@ erDiagram
 - **クラス単位の列挙は必ず `groupId` 起点**（トピック追従・人数の波及・前回コメント再掲・同名課題のオートナンバリング）。クラスのオーナーの `teacherSub` で引くと、共同管理者が作った課題を取りこぼす。例外は **クラスに属さない（v1 の）課題**を扱う `POST /classroom-groups/migrate` で、そこは引く手がかりが呼び出し元の `teacherSub` しか無い
 - **トピック**（`PATCH /classroom-groups/{groupId}/topics`、body `{action: add|remove|rename, name, to?}`）: クラスの `topics` 配列を管理。**rename / remove はクラス内の課題の `topic` へ一括追従**（rename は付け替え、remove は解除）。追従は `groupId` で課題を引くので、共同管理者が作った課題（`teacherSub` がクラスのオーナーと異なる）も取り残さない。課題の作成・更新で新しいトピック名を使うとクラスの一覧へ自動追加される
 - **AI 評価の日次上限**: 先生ごとに `EVAL_DAILY_LIMIT`（既定 200 呼び出し/日。35 人のクラスの全員の採点 1 回 ≈ 4 呼び出しなので、クラスが 4〜6 つの先生が採点・コメント・基準づくりを何度かやり直しても足りる）を DynamoDB のアトミックカウンタ（`Classrooms` テーブルの予約キー `eval-quota#<teacherSub>#<日付>`、TTL 2 日）で永続的に強制。インスタンス内メモリの時間窓（`EVAL_RATE_LIMIT_*`）は高速な一次ゲートとして併用
-- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面（先生の［授業］）はトピックごとに、生徒の課題の一覧と同じ並び（今日 → 授業日が今日より前の課題の新しい順 →「これからの課題」）で表示する（[ui-ux.md](ui-ux.md) の［授業］）。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
+- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面（先生の［授業］）はトピックごとに、生徒の課題の一覧と同じ並び（今日 → 授業日が今日より前の課題の新しい順 →「これからの課題」）で表示する（📌 が無いときは、生徒の一覧の帯に出るいまの課題をいちばん上に置き、「いまの課題」の札を付ける。[ui-ux.md](ui-ux.md) の［授業］）。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
 
 #### クラスの課題を選ぶ（設計・EPIC #2704）
 
 > **実装済み**（infra・生徒の画面・先生の画面）。生徒が 1 つの課題に参加したあと、同じクラス（学級）のほかの課題を一覧から選んで移れるようにする。
-> 画面は [ui-ux.md の「クラスの課題を選ぶ」](ui-ux.md#クラスの課題を選ぶ設計epic-2704)。人間と同意した動くモックアップは
+> 画面は [ui-ux.md の「クラスの課題を選ぶ」](ui-ux.md#クラスの課題を選ぶepic-2704)。人間と同意した動くモックアップは
 > Issue #2986 に URL がある。infra の変更は、下の**後方互換な追加だけ**にする（削除・改名・必須化・応答の形の変更はしない）。
 
 これまでの「クラスは先生側の管理概念で、生徒には見えない」は、この設計で次のように変わる。
@@ -850,10 +856,10 @@ erDiagram
 | 決めること | 決まり |
 |---|---|
 | クラスへの入り方 | 課題の参加コードで入る（いまのまま）。入った課題の `groupId` から、同じクラスのほかの課題も見せる |
-| 出席番号 | **クラスで 1 つ**。最初に参加した課題で選んだ番号で、ほかの課題にも自動で入る（選び直さない）。移る先で番号が使用中なら 409 で、GUI はいまの退室依頼の流れに入る |
+| 出席番号 | **クラスで 1 つ**。最初に参加した課題で選んだ番号で、ほかの課題にも自動で入る（選び直さない）。移る先で番号が使用中なら（8 時間使われていない席は使える）409 で、GUI はいまの退室依頼の流れに入る |
 | 一覧の中身と並び | 課題名・トピック・授業日・自分の状態（まだ / 取り組み中 / 提出済み / 返却）。トピックはクラスの `topics` の順（トピックなしは先頭）、トピックの中は**授業日の古い順**（標準課題から作った単元を上から順に進めるため） |
 | 今日の課題 | 先生が決める（`todayAssignmentId`）。生徒の画面は**一覧の上に出すだけ**で、強制で切りかえない |
-| 課題を移るとき | 未提出の作りかけがあれば GUI が確かめる（画面の決まり）。サーバーは移る前の課題の行・提出に触らない |
+| 課題を移るとき | 未提出の作りかけがあれば GUI が確かめる（画面の決まり）。サーバーは移る前の課題の提出に触らず、行には移った印 `movedAt` だけを付ける |
 | 先生の画面 | ［いまの様子］のタブで、座席ごとに「いま開いている課題」を見せる（`lastActiveAt` が 1 時間以内の課題。出席番号だけ） |
 | 個人の情報 | 増やさない（出席番号とニックネームだけ） |
 
@@ -866,7 +872,7 @@ erDiagram
 
 - `classSeatId` の無い既存の行は「移ってきた生徒の行ではない」として扱う（下の `switch` で 409 になる側）。
 - 参加コードで入り直すたびに新しい `classSeatId` を作ると、前の週に入った課題へ戻るときに、自分の前の行と `classSeatId` が合わず 409 になる。
-  そこで GUI は、クラスごとの `classSeatId` をこの PC に残し（`smalruby:classroom:classSeatIds`。`docs/classroom/ui-ux.md` の「localStorage 永続化」）、
+  そこで GUI は、クラスごとの `classSeatId` をこの PC に残し（`smalruby:classroom:classSeatIds`。`docs/classroom/screens/common.md` の「端末に残すもの」）、
   同じクラスの課題に**前回と同じ出席番号**で参加するときだけ `join` に送る（番号がちがえば送らない。共用の PC で前に使った別の生徒の印を渡さないため）。
   PC の localStorage が消えていれば新しい印になり、前の課題へ戻るときは 409 → いまの退室依頼の流れになる（いまの参加コードでの入り直しと同じ）。
 - `todayAssignmentId` の課題がアーカイブされた・別のクラスへ移った・TTL で消えたときは、読むときに無いものとして扱う（書き直さない）。
@@ -893,7 +899,7 @@ erDiagram
   4. どれも無い → `todo`
 - 列挙はほかのクラス単位の処理と同じく `groupId` 起点で、`queryAll` で最後のページまで辿る。
 - 移る前の課題の行とトークンは残る（同じ `classSeatId` で戻れるように）。そのため、前の課題のトークンを持つ別のブラウザの画面が verify-session を呼ぶと、前の行の `lastActiveAt` が新しくなる。これで［いまの様子］が前の課題に戻らないよう、移るときに前の行へ `movedAt` を書き、`presence` はその行を数えない。verify-session（`lastActiveAt` の更新）は `movedAt` を消さない。印は、その課題へ戻る移動・参加し直し（どちらも行をまるごと書き直す）と、席を立つ（行を消す）で消える。前のデプロイの行には印が無く、これまでと同じに動く。移ったあとも生徒が別のブラウザで前の課題を本当に使い続けると、先生の画面では移った先にいるように見える（いちばん新しい「移る」の操作を正とする）。
-- 移ったあとも、移る前の課題の行の `lastActiveAt` は残るので、その課題のメンバータブ・状況のパネルでは最長 1 時間「着席中」のままになる（着席の判定は目安で正確さは求めない前提のまま）。前の行には `movedAt` が付くので、`members` の応答でその行を見分けられる（GUI はそれを着席に数えない）。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題）で見る。
+- 移ると、移る前の課題の自分の行に「移った」印 `movedAt` が付く（行とトークンは残す）。members の API はこの値を返し、先生の画面の着席の判定（`isMemberSeated`）は `movedAt` のある行を「着席中」に数えない。そのため、移る前の課題のメンバータブ・状況のパネルでは、移ったすぐあとから「未着席」になる。移って戻る・参加し直すと行が書き直されて印は消える。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題。`movedAt` のある行は数えない）で見る。
 - `switch` の席の取り合いは、`join` と同じ条件付き書きこみ（`attribute_not_exists(memberId) OR kicked = :true OR classSeatId = :csid`）で行う。
 - 課題ごとの座席数・kick・退室依頼・提出のデータの形は変えない。退室依頼の記録（`ClassroomKickRequests`）の形も変えない。移る先への依頼は上の `switch/kick-request` で作る（参加コードを生徒に渡さないため）。
 
@@ -913,7 +919,7 @@ erDiagram
   | `rubric` | `examples`（1〜20・理由つき） | `assignmentName` / `assignmentText` / `starterPseudocode` / `rubricLevels`（いまの基準） | `{mode, levels: [{grade, text}]}`（S→C の順。AI が書かなかった評価は入らない） |
   | `fairness` | `examples`（1〜20）、`groups`（1〜20 個の `{name, seatNumbers, submissions}`。`seatNumbers` は 200 まで、`submissions` は全体で 20 まで） | `assignmentName` / `assignmentText` / `starterPseudocode` / `rubricLevels` | `{mode, checks: [{question, options, seatNumbers}]}`（最大10。`seatNumbers` は送った例・まとまりに出てくる席だけ。選択肢が 2 つ未満の質問は落とす） |
 
-- `describe` は作品の有無でプロンプトを変える。作品があるときは、スターターに足したこと・変えたことの共通点から読み取り、先生が「合っていますか？」と確かめるための案（常体）を書く（採点の［基準］タブ）。作品が 0 件のとき（課題の［説明］タブで、まだ提出が無いとき）は、スターターから生徒に何を作らせるのかを読み取り、**生徒に見せる課題の説明**の案を書く（中学生向けの「〜しよう」の呼びかけ・300字以内・1 行目は 40 字以内の見出し）。使ってよい書式は、生徒の画面でそのまま出せる「・」「1.」の箇条書き・`*ことば*`・空行だけ（[課題のページの書き方](ui-ux.md#課題のページの書き方)）。スターターも作品も無いときは 400
+- `describe` は作品の有無でプロンプトを変える。作品があるときは、スターターに足したこと・変えたことの共通点から読み取り、先生が「合っていますか？」と確かめるための案（常体）を書く（採点の［基準］タブ）。作品が 0 件のとき（課題の［説明］タブで、まだ提出が無いとき）は、スターターから生徒に何を作らせるのかを読み取り、**生徒に見せる課題の説明**の案を書く（中学生向けの「〜しよう」の呼びかけ・300字以内・1 行目は 40 字以内の見出し）。使ってよい書式は、生徒の画面でそのまま出せる「・」「1.」の箇条書き・`*ことば*`・空行だけ（[課題のページの書き方](screens/student-assignment-panel.md#課題のページの書き方)）。スターターも作品も無いときは 400
 - 応答はモードごとの JSON スキーマ（`evaluationOutputSchema`）を structured outputs（`output_config.format`）で指定して受け取り、さらにサーバーで各項目を検査する。テキストはすべての text ブロックをつなげて読む（モデルが thinking ブロックを先に返すことがあるため）。応答が読めないときは 502 `AI_RESPONSE_INVALID`。入力の検査は回数を数える前に行う（不正な本文で 1 日の回数を減らさない）
 - モデル: `CLAUDE_MODEL`（既定 `claude-sonnet-5-5`。Haiku では同じ形の作品に違う評価が付いたため）。システムプロンプトに prompt caching（ephemeral）を適用し、同一課題のチャンク分割呼び出しでキャッシュを共有（スターター・基準・正解の例はシステムプロンプトに入れる）
 - Claude は Anthropic の TypeScript SDK（`@anthropic-ai/sdk`）で呼ぶ。`ANTHROPIC_FEDERATION_RULE_ID` / `ANTHROPIC_ORGANIZATION_ID` / `ANTHROPIC_SERVICE_ACCOUNT_ID`（+ 任意の `ANTHROPIC_WORKSPACE_ID`）がそろえば Workload Identity Federation（Lambda の実行ロールの JWT を AWS STS `GetWebIdentityToken` で取り、短期トークンに交換）で呼ぶ。静的な API キーの経路は無い。値がそろわないステージではエンドポイントは 503（機能無効）。設定は `docs/infra/claude-api-wif.md`
@@ -1051,7 +1057,7 @@ rubytee relay（`infra/smalruby-rubytee-relay`）が書く表を**読み取り�
 ```
 
 - 席に記録が無ければ `used: 0` / `resetAt: null`、`today` の各値は 0。
-- Ruby タブのルビティー（`chat`）は IP 単位の上限なので、1 席ごとの残りは出さず `today` の回数だけ。
+- Ruby タブのルビティー（`chat`）は、旧チャットを止めたので、いまは増えない。IP 単位の上限だったため、1 席ごとの残りは無く `today` の回数だけ。
 - 読み取りは 1 課題あたり `BatchGetItem`（100 席ごと）+ `Query` 1 回。relay の表が読めない・Lambda の環境変数
   `RUBYTEE_RATE_LIMIT_TABLE_NAME` / `RUBYTEE_USAGE_TABLE_NAME` が空のときは **`aiUsage: null`** で、メンバー一覧は
   ふつうに返す（fail-open）。

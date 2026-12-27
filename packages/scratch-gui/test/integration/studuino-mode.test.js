@@ -175,7 +175,7 @@ describe('Studuino mode', () => {
         const text = await driver.executeScript(
             `return document.querySelector('[data-testid="studuino-mode-switch-dialog"]').textContent`,
         );
-        expect(text).toContain('1 blocks can not be used');
+        expect(text).toContain('1 block can not be used');
         // 本文は不透明
         const background = await driver.executeScript(
             `return getComputedStyle(document.querySelector('[data-testid="studuino-mode-switch-dialog"]')).backgroundColor`,

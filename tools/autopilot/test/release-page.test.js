@@ -72,14 +72,14 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.decisions[0].kindLabel, '採用しなかった指摘');
     assert.equal(d.decisions[0].prUrl, 'https://github.com/o/r/pull/34');
     assert.deepEqual(d.decisions[1].alternatives, ['1 から', '設定にする']);
-    assert.deepEqual(d.decisions.map((x) => x.tier), ['any', 'now'], '採らなかった指摘は記録だけ（閉じる）・質問は先に（#3911）');
+    assert.deepEqual(d.decisions.map((x) => x.tier), ['any', 'any'], '採らなかった指摘も、レビューの質問も記録だけ（閉じる・#5391）');
 });
 
 test('decisionTier: 決めきれなかったもの・観点で聞いているものを先に、採らなかった指摘と決めたものはおまかせ（#3911）', () => {
     const asked = rp.decisionIdsInPoints([{ rest: '人間の判断: D5 と D12 を見てください（D1x は番号でない）' }, { rest: '' }, {}]);
     assert.deepEqual([...asked].sort(), ['D12', 'D5']);
     assert.equal(rp.decisionTier({ id: 'D1', kind: 'diverge' }, asked), 'now');
-    assert.equal(rp.decisionTier({ id: 'D2', kind: 'question' }, asked), 'now');
+    for (const kind of ['question', 'follow-up', 'as-agreed']) assert.equal(rp.decisionTier({ id: 'D2', kind }, asked), 'any', kind);
     assert.equal(rp.decisionTier({ id: 'D5', kind: 'ai-decision' }, asked), 'now');
     assert.equal(rp.decisionTier({ id: 'D12', kind: 'not-adopted' }, asked), 'now');
     assert.equal(rp.decisionTier({ id: 'D3', kind: 'not-adopted' }, asked), 'any', '見送った指摘は確かめてもらわない（記録だけ）');
@@ -303,7 +303,7 @@ test('draftReleasePageData: AI が決めたこと（ai-decision）は確認ペ�
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.tier]), [
         ['D2', 'not-adopted', 'any'],
         ['D3', 'ai-decision', 'now'],
-        ['D4', 'question', 'now'],
+        ['D4', 'question', 'any'],
     ]);
     assert.equal(d.hiddenAiDecisions, 1, '外した ai-decision の数をページに残す');
 });
