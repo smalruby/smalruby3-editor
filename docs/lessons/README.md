@@ -218,12 +218,14 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
-| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`practice-game`（スモウルビー甲子園の右の列の練習ゲーム。出しているあいだステージは隠れるので、ステージの代わりに指す）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の真ん中に出す）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
+| `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`practice-game`（スモウルビー甲子園の右の列の練習ゲーム。出しているあいだステージは隠れるので、ステージの代わりに指す）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の左下に出す。スマホでは真ん中）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
 | `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
 | `spotlight` | boolean | false | はじめて開いたチャレンジだけ（レッスン 0 は開くたびに）、周りを暗くして `target`（`focus` が見つかればそれ）を照らす |
 | `advanceOn` | object \| null | null | そのページの操作ができたら自分で次のページへ進む（レッスンが `autoAdvanceHints` のときだけ）。1 つだけ書く: `{click: 'palette', block}`（パレットのそのブロックを押した）・`{placed: opcode}`（スクリプトエリアに置いた）・`{together: [opcode, ...]}`（1 つのスクリプトにつながった）・`{tab}`（そのタブを開いた）・`{costume: n}`（n 番目の絵になった）・`{spriteAdded: true}`・`{backdropChanged: true}`・`{field: {opcode, input, ne}}`（入れるところの値が `ne` でなくなった）・`{focusClicked: true}`（`focus` を押した）。無いページは今までどおり「進める」で進む |
+| `alsoTarget` | string \| null | null | `target` のほかに**もう 1 か所、押す場所**（`HINT_TARGETS`）。スプライトをえらんでからパレットのブロックを使うページに付ける。吹き出しはスクリプトエリアの右下に出し、照らすときは両方に輪を付ける（下の「グループで決めた置き場所」） |
+| `noPalette` | boolean | false | **パレットを使わないページ**か（入れてあるスクリプトを読む・直すだけ）。スクリプトエリアの全体を指すページだけに付ける。スマホで、吹き出しがステージをふさがない代わりにパレットの上に出てよい印（下の「ヒントの吹き出し」） |
 
 `steps` の後ろには、`debug` か `code` があれば**最後の手段のページ**（「うまく動かないときは」と「プログラムを入れる」）が
 1 つ付く（`getCurrentHint` の `count` はこのページを含む）。
@@ -2559,17 +2561,64 @@ partner: {
   条件の穴に入った `false` は空の穴として描く（`if false` = 「もし <  > なら」）。これは Ruby → ブロック変換
   そのものの決まり（ブロック → Ruby が空の穴を `false` と書くのに合わせて、条件の穴の `false` は空の穴になる。
   `docs/smalruby-language-spec.ja.md` の「リテラル」）なので、ヒント側で手を加えない。
+- **グループで決めた置き場所**: 吹き出しの位置を計算で探さず、押す場所のグループごとに、いつも同じ所に置く。
+  表は `hint-targets.js` の `HINT_GROUPS`（押す場所 → **見る場所**と置き場所）で、`hintGroup` が引き、
+  `computeHintCornerPlacement` が置く。
+
+  | 押す場所（`target`） | 見る場所 | 置き場所 |
+  |---|---|---|
+  | `green-flag`・`stop-button`・`ruby-toolbar`（▶）・`stage`・`keyboard`・`practice-partner`・`practice-board`・`practice-game` | ステージと、開いている練習用のパネル | 画面の左下（左端から 8px） |
+  | `sprite-list`・`backdrop` | スクリプトエリア | 画面の左下（左端から 8px） |
+  | `palette`・`extension-button`・`code-area` | スクリプトエリア | 画面の右下（右端から 8px） |
+  | `ruby-editor` | ルビーのエディタ | 画面の右下（右端から 8px） |
+  | スプライトとパレットの両方（`alsoTarget` のあるページ） | スクリプトエリア | スクリプトエリアの右下（その右端から 5px） |
+  | 甲子園の練習ゲームが右の列に出ているときの、`palette`・`extension-button`・`code-area`・`ruby-editor` | 上のグループのまま | スクリプトエリア（ルビータブではエディタ）の右下（その右端から 5px） |
+  | 「何行目でしょう？」の問いの札が出ているときの、上のどのページも | 上のグループのまま | ルビーのエディタの右下（その右端から 5px） |
+
+  - 下端は画面の下から 8px。高い吹き出しでも、課題バーの下 8px（1300×600 で上から 88px）より上には出さない。
+  - なぜ: 指す場所のそばに出した吹き出しが、押した結果を見る場所（ステージのスプライト・置いたブロック）をふさいだ。
+    押す場所と見る場所のどちらも隠れない所は、押す場所のグループごとに 1 つに決まる。
+  - 「何行目でしょう？」の問いの札（`lesson-part-quiz-panel`。右の列の下）とルビーのエディタの両方が出ているあいだは、押す場所の
+    グループによらず、エディタの右下に置く（`LINE_QUIZ_PLACE`）。画面の右下では問いの札が、左下では行の番号が隠れるため。
+    行の番号にかからないよう、幅の上限を番号の右からエディタの右端までにする（`hintGroupMaxWidth`。256px より狭くはしない）。
+    1300×600 では効かず、1024×768 のようにエディタが狭いときだけ効く。500px より狭めたときは、横に並べたブロックと Ruby を
+    縦に重ねる（横のままだと、ブロックの字が読めないほど縮む）。
+    ステージの小サイズでも同じ（問いの札は、スプライトの一覧と背景の列を合わせた幅に出る。下の「何行目でしょう？」）。右の列に
+    札が入らず、エディタの下に出るときだけは、エディタの右下に置くと札に重なるので、上の表のグループのままに置く。
+
+    ![問いの札が出ているあいだのヒント（吹き出しはエディタの右下・1300×600）](screenshots/1115-hint-line-quiz-1300x600.png)
+
+    ![ステージの小サイズで問いの札が出ているあいだのヒント（問いの札は右の列ぜんたいの幅・1300×600）](screenshots/1116-hint-line-quiz-small-stage-1300x600.png)
+  - 命令一覧を見せるページ（`focus` が `rubyCommandList`）は、一覧がルビータブの左にあるので使わない。スイッチのそばに、一覧を
+    よけて置く。
+  - 甲子園の練習ゲームなどの後ろに隠れているステージは、押す場所にも見る場所にも数えない。
+  - **図を読むページでは使わない**（`lesson-hint.jsx` の `reading`。「図を理解しよう」の 1 ページ目 = `kind: 'understand'` と、読んで作る
+    チャレンジの全部のページ）。`target` は `stage` だが、パレットと組み立てるところを隠さないように右へ寄せているだけで、
+    ステージを押すページではない。ステージの左に出す。
+  - 指す場所から離れるので、しっぽは出さない。
+  - **スマホ（MobileGui）では使わない**（サイドレールがあれば `hintGroup` は null）。下の「指す場所」の決まりで置く。
+  - 表に無い場所（コスチュームタブ・音タブ・コードタブ・ルビータブ・課題バー・役のボタン・どこでしょうのクイズ）も、下の「指す場所」の
+    決まりで、そのそばに置く。
+    決まった形の表は [`docs/design-system/components/lesson-hint.md`](../design-system/components/lesson-hint.md)。
+
+    ![ルビーのエディタを指すページ（吹き出しは右下・1300×600）](screenshots/1113-hint-ruby-editor-group-1300x600.png)
+
+    ![スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600）](screenshots/1114-hint-sprite-palette-group-1300x600.png)
 - **指す場所**: `target` の場所を DOM から探し（`lib/lessons/hint-targets.js` の `findHintTargetRect`。
   Smalruby の部品は data-testid（SP のサイドレール `mobile-side-rail-*`・拡張機能のボタン `extension-button`）、
   upstream の部品は data-testid を持たないので CSS Modules のクラス名の接頭辞 `<css ファイル名>_<クラス名>_`
   — `blocks_blocks_`・`gui_tab_`（タブは並び順で選ぶ）・`stage_stage-wrapper_`・`sprite-selector_sprite-selector_`・
-  `stage-selector_stage-selector_`・`green-flag_green-flag_` — で探す）、そのそばに出す（`computeHintPlacement`）。
+  `stage-selector_stage-selector_`・`green-flag_green-flag_` — で探す）、そのそばに出す（`computeHintPlacement`。上のグループの
+  ページは、探した場所を照らすのにだけ使う）。
   **upstream がクラス名を変えると静かに壊れる**（見つからず画面の真ん中に出る）ので、使っている接頭辞と
   そのクラスが css に残っていることを `test/unit/lib/lessons/hint-targets.test.js` が見張る（upstream マージで
   落ちたら接頭辞を直す）。置く側は場所ごとに決めてある（パレット = 右、
-  ステージ・スプライトリスト・背景 = 左、タブ・旗 = 下、…）。画面幅で収まらないときは下（→ 上）にずらし、
-  それも収まらなければ指す場所の中に置く。場所が無い（`keyboard`）・いまのタブに無いときは画面の真ん中。
+  スプライトリスト・背景 = 左、タブ = 下、…。グループのある場所の側は、スマホと、ステージ = 左を図を読むページで使う）。画面幅で収まらないときは下（→ 上）にずらし、
+  それも収まらなければ指す場所の中に置く。場所が無い（スマホの `keyboard`）・いまのタブに無いときは画面の真ん中
+  （グループのあるページは、いまのタブに無くても決めた置き場所のまま。押す場所も見る場所も無ければ、暗くしない）。
   タブの切り替えで場所が現れたり消えたりするので、resize のほかに短い間隔（300ms）でも測り直す。
+  次の「かぶせない部品」は、**指す場所のそばに置くときだけ**効く。グループの置き場所ではよけないので、`alsoTarget` のページでは
+  練習相手のパネルに、吹き出しが重なる（動かす・小さくすることができる）。
   練習相手のパネル（`lesson-practice-partner`）が出ているときは、吹き出しをパネルにかぶせない（`findHintAvoidRects` →
   `computeHintPlacement` の `avoid`）。かぶる置き方は、横に置くときは縦に・縦に置くときは横にずらし、それでもかぶれば
   パネルの左（右）へずらす。指す場所にかからない置き方を先に選び、無ければ指す場所にかかる面積がいちばん小さいもの
@@ -2579,8 +2628,17 @@ partner: {
   隠さない）、コスチュームタブ・音タブの左の一覧（`selector_wrapper_`。ヒントを読みながら絵や音をえらぶ）と、
   スクリプトエリアを指すときはそこに置いてあるスクリプト（いちばん上のブロックの組。置いてあるブロックの数や ▼ を
   変えさせるヒントで、そのブロックを隠さない）にもかぶせない。
+  スマホでは、スクリプトエリアを指すヒントは、スクリプトのほかに、ページの印（`steps[].noPalette`）で決まるものもできるだけふさがない
+  （`findHintClearance` → `computeHintPlacement` の `clearance`）。
+  - **印の無いページ**: **パレット**をふさがない。スクリプトにもパレットにもかからない所を先に選び、無ければ、パレットに
+    かかってもスクリプトをよける。
+  - **印のあるページ**（パレットを使わない）: **ステージ**（旗・停止ボタンも）をふさがない。①スクリプトにもステージにも
+    かからない所、②画面の左の端（パレットの上。スクリプトの左の端にかかるのが 40px〔`SCRIPT_EDGE`〕以内のときだけ。
+    パネルにはかけない）、③どちらも無ければ、ステージにかかってもスクリプトをよける。
+  - ブロック 1 つを指す（`focus`）ヒントでは見ない。
+
   ずらした結果、しっぽの位置が次のどれかになるときは、しっぽを出さない（何も指さず、閉じるボタンの横の白いひし形に見えるため）:
-  指す場所の真ん中が吹き出しの辺の外、左右の辺でヘッダーの帯の横（1300×600 で旗を指すページ）、上の辺で閉じるボタンの上。
+  指す場所の真ん中が吹き出しの辺の外、左右の辺でヘッダーの帯の横、上の辺で閉じるボタンの上。
   帯の下の端と閉じるボタンの位置は、吹き出しの DOM から測って渡す。
 - **押すもの 1 つを指す（`focus`）**: ヒントに `focus` があれば、`findHintFocusRect`（`hint-targets.js`）でその 1 つを探して
   指し、照らす（置く側は `focusSides`）。見つからなければ `target` の場所を指す。DOM を読むだけで、Blockly のメソッドは
@@ -2604,9 +2662,7 @@ partner: {
   Monaco が数える）。見えていない行・プログラムに無い行はエディタを指す。ルビータブの場所は、スポットライトの代わりに
   **黄色の輪**（`outline` 3px・`#FFD500`。`hintRing`）で指し、周りを暗くしない。読む段では、指した行の前後の行と吹き出しの
   ブロックを見比べながら読むため（`design.md` の「Ruby のコース」）。輪は `spotlight` に関係なく、場所が見えていれば出す。
-  エディタを指す吹き出しはエディタの中に、ツールバーを指す吹き出しはその下に置く。ルビータブを指す吹き出しは、命令一覧
-  （`command-list`）と「命令一覧」のスイッチにかぶせない（よける部品。命令一覧の命令を押させるページで、1300×600 では
-  500px の吹き出しが一覧を隠した）。
+  吹き出しは、エディタを指すページでは画面の右下、ツールバーを指すページでは画面の左下に置く（上のグループの表）。
 - **自分で次へ進む（`autoAdvanceHints` のレッスンの `advanceOn`）**: `lib/lessons/use-hint-auto-advance.js` が、ページを
   出したときのエディタの様子（`takeHintObservation`: いまのスプライトのブロック・つながり・入れた値・絵の番号・背景・
   スプライトの数・タブ）を覚え、300ms ごとに今の様子と比べる。「ページを出したときにはできていなかったことが、
@@ -2620,6 +2676,20 @@ partner: {
 - **スポットライト**: `spotlight: true` のヒントで、かつ `hintSpotlight`（はじめて開いたチャレンジ。レッスン 0 は開くたび）のときだけ、
   指す場所（`focus` が見つかればその 1 つ）の矩形に穴を開けた巨大な box-shadow で周りを暗くする。`pointer-events: none` なので、照らした
   パレットやステージはそのまま操作できる（ドラッグ中のブロックは吹き出しより上を通る）。
+  - **グループの決まっているページ**（上の「グループで決めた置き場所」）は、1 つだけでなく、**押す場所・見る場所・吹き出しの
+    3 つを残して**ほかを 50% 暗くし、押す場所に黄色の輪（4px・`$color-hint-press`）を付ける（`lesson-hint-dim.jsx`。
+    穴がいくつも要るので SVG の mask）。旗を押すページでも、見る場所のステージが明るく残る。キーボードのページは、画面に
+    押す場所が無いので、輪を付けずにステージを残す。2 か所を使うページ（`alsoTarget`）は、
+    両方に輪を付ける。照らす時機は、ほかのページと同じ（はじめて開いたチャレンジの
+    `spotlight` のページだけ）。暗い所の下も、これまでどおり操作できる。
+  - ほかのページは、照らす場所と指す場所が同じ（別々には決められない）。
+  - 旗を押してから、ステージのスプライトを押す・マウスを重ねるページには、旗を指すもの（`green-flag`。
+    `blocks-l3-catch` ヒント 6 など）と、ステージを指すもの（`stage`。`blocks-l1-if` ヒント 6 など）がある。吹き出しの場所は
+    どちらも同じで、照らしたときの輪の場所だけが違う（指す場所に付く）。
+  - スマホ（MobileGui）では、ステージが画面の外にあるので、ステージを指すページの吹き出しは画面の真ん中に出て、周りを暗くしない
+    （旗を指すページは、サイドレールの再生ボタンを指して照らす）。
+
+    ![旗を押すページを照らしたところ（押す場所の旗に輪・見る場所のステージが明るい・吹き出しは左下・1300×600）](screenshots/1112-hint-run-group-1300x600.png)
 - **進める・もどる・小さくする**: `nextHint` / `prevHint` / `hideHint`。最初で「もどる」が無効。最後のページは
   そのあとが無いので、「進める」の代わりに **「おわり」**（`lesson-hint-finish`。押すと閉じる）を出す。
 - **小さくする（閉じない）**: ヘッダーのボタンは × ではなく **「－」**（ヒントを小さくする）。押すと吹き出しの代わりに、
@@ -2848,7 +2918,7 @@ partner: {
 
 ![練習相手があるときのスイムレーン（1300×600）](screenshots/0208-lesson-task-full-text-activity-diagram-swimlane-1300x600.png)
 
-![ヒントの 1 ページ目のアクティビティ図（1300×600）](screenshots/0409-lesson-hint-activity-diagram-1300x600.png)
+![ヒントの 1 ページ目のアクティビティ図（1300×600）](screenshots/0726-chat-l1-sequence-hint1-1300x600.png)
 
 ### アクティビティ図（ブロックを右クリックして描く）
 
@@ -2975,8 +3045,11 @@ partner: {
   ふりがなモードで行の上に出る読み）を押しても、その行にする（`lib/lessons/hint-targets.js` の `findRubyLineAtPoint`。受け皿が上に
   重なるので、Monaco の当たり判定ではなく行の位置から求める）。まちがえたら正しい行ぜんたいを光らせる（`findRubyLineRowRect`）。
   問いの札は右の列（スプライトの一覧）の下に、列の幅に収めて出す（`partQuizPanelPlace`）。エディタの下に出すと札が行を覆い、
-  1300×600 のふりがなモードでは答えの行がいちばん下までスクロールしても隠れたため。右の列が無い・狭い（200px 未満）ときは
-  エディタの下のほうに出す。受け皿が受けたホイールはエディタのスクロールに渡す（`scrollRubyEditorBy`。ふりがなモードでは
+  1300×600 のふりがなモードでは答えの行がいちばん下までスクロールしても隠れたため。ステージの小サイズでは
+  スプライトの一覧だけでは狭い（200px 未満）ので、となりの背景の列まで合わせた幅（約 240px）に出す（`partQuizSideRect`。
+  スマホは合わせない）。それでも狭い・右の列が無いときはエディタの下のほうに出す。
+  ヒントの吹き出しは、問いの札にも行の番号にもかからないエディタの右下に置く（上の「ヒントの吹き出し」）。
+  受け皿が受けたホイールはエディタのスクロールに渡す（`scrollRubyEditorBy`。ふりがなモードでは
   プログラムがエディタに収まらず、下のほうの行が見えないことがあるため）。まちがえたとき、正しい行が見えていないか問いの札に隠れて
   いたら、その行をエディタの真ん中に出してから光らせる（`revealRubyLine`。タッチでスクロールできなくても答えられるように）。
   行の番号は、ルビータブがブロックから作る Ruby（version 2）の行なので、始めのプログラムがそのとおりの行で出ることを
@@ -3186,7 +3259,7 @@ partner: {
 | `screenshots/0209-lesson-task-full-text-activity-diagram-too-tall-1300x600.png` | 図が大きくて全文に入らないときの案内の 1 行（テスト用の 8 ブロックの答えで撮影） |
 | `screenshots/0210-lesson-task-full-text-read-diagram-1300x600.png` | 読んで作るチャレンジの課題バー（「読んで作る」の印）と全文の図（撮影のため、「クイズを作ろう」を見本の読んで作るチャレンジに実行時に差し替えた。いまのコースに読んで作るチャレンジは無い） |
 | `screenshots/0211-editor-map-1300x600.png` | 標準課題「はじめの一歩」の「スモウルビーの地図」に使った画面（1300×600 でチャレンジ 2「矢印キーで動かそう」を開き、ヒントを「－」で小さくしたところ。地図はこの写真に 9 つの名前を書きこむ） |
-| `screenshots/0410-lesson-hint-activity-diagram-scroll-1300x600.png` | 同じ大きい図をヒントの 1 ページ目で出したところ（下限の大きさで、図の枠の中をスクロールできる） |
+| `screenshots/0410-lesson-hint-activity-diagram-scroll-1300x600.png` | 大きい図をヒントの 1 ページ目で出したところ（チャット 4-4「`chat-l4-group`」。下限の大きさで、図の枠の中を縦と横にスクロールできる） |
 | `screenshots/0411-lesson-hint-read-diagram-page1-1300x600.png` | 読んで作るチャレンジのヒント 1 ページ目（自動で開く。図・説明・答えは最後のページ）。見本は 0210 と同じ |
 | `screenshots/0412-lesson-hint-read-diagram-page2-1300x600.png` | 同じチャレンジの 2 ページ目（試す） |
 | `screenshots/0413-lesson-hint-read-diagram-answer-1300x600.png` | 同じチャレンジの 3 ページ目（答えのプログラム全体をブロックで描く。置き換えのボタンは無い・おわり） |
@@ -3202,7 +3275,6 @@ partner: {
 | `screenshots/0417-lesson-hint-nudge-reduced-motion-1300x600.png` | 動きを減らす設定のとき（光らせず文字だけ・ヒントを閉じたあとなので札も無い。1300×600） |
 | `screenshots/0407-lesson-hint-dragged-667x375.png` | SP 横でヘッダーをタッチでドラッグして動かしたところ（しっぽは消える） |
 | `screenshots/0408-lesson-hint-auto-open-375x667.png` | SP 縦（縦持ちの案内を閉じたあと）で自動で開いたヒント（サイドレールの右に置く） |
-| `screenshots/0409-lesson-hint-activity-diagram-1300x600.png` | ヒントの 1 ページ目にアクティビティ図を出したところ（1300×600。図・文言・ブロックの順） |
 | `screenshots/0301-lessons-button-1300x600.png` | メニューバーの「レッスン」ボタン（1300×600。はじめての人にも吹き出しは出ない） |
 | `screenshots/0302-lessons-library-1300x600.png` | レッスン表（1300×600）。レッスン 0 ができて、レッスン 1 の途中。レッスン 0（✓）・3 と「チャットをつくろう」はたたんである |
 | `screenshots/0303-lessons-library-375x667.png` | レッスン表（SP 縦 375×667。カード 2 列） |
@@ -3271,6 +3343,11 @@ partner: {
 
 | ファイル | 説明 |
 |---------|------|
+| `screenshots/1112-hint-run-group-1300x600.png` | 旗を押すページを照らしたところ（`blocks-l3-catch` のヒント 6。旗に輪・ステージが明るい・吹き出しは画面の左下・1300×600） |
+| `screenshots/1113-hint-ruby-editor-group-1300x600.png` | ルビーのエディタを指すページ（吹き出しは画面の右下・指す行に黄色の輪・1300×600） |
+| `screenshots/1114-hint-sprite-palette-group-1300x600.png` | スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600） |
+| `screenshots/1115-hint-line-quiz-1300x600.png` | 「何行目でしょう？」の問いの札が出ているあいだのヒント（`ruby1-l1-read` の 1 ページ目。吹き出しはエディタの右下で、問いの札と行の番号が見える・1300×600） |
+| `screenshots/1116-hint-line-quiz-small-stage-1300x600.png` | ステージの小サイズで、「何行目でしょう？」の問いの札が出ているあいだのヒント（`ruby1-l1-read` の 1 ページ目。問いの札は、スプライトの一覧と背景の列を合わせた幅・1300×600） |
 | `screenshots/0509-challenge9-hint-1300x600.png` | チャレンジ 9「なかまに合図しよう」のヒント 1（スプライトリストを照らす） |
 | `screenshots/0510-challenge10-hint-1300x600.png` | チャレンジ 10「しゃべらせよう」のヒント 1（拡張機能のボタンを照らす） |
 | `screenshots/0511-challenge11-hint-1300x600.png` | チャレンジ 11「メッセージをためよう」のヒント 1（「リストを作る」） |
@@ -3452,14 +3529,14 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lesson-task-bar/lesson-role-picker.jsx` | 課題バーの役のボタン |
 | `packages/scratch-gui/src/lib/lessons/challenge-setup.js` | チャレンジを開くときの setup（言語の既定 + チャレンジの `setup`） |
 | `packages/scratch-gui/src/components/balloon/` | 吹き出し・ツールチップの見た目の土台（`Balloon` / `BalloonHeader` / `BalloonCloseButton` / `BalloonButton` / `balloon-tokens.css`。上の「吹き出しの共通の土台」） |
-| `packages/scratch-gui/src/components/lesson-hint/` | ヒントの吹き出し（`lesson-hint-nudge.jsx` = 手が止まったときの「ヒントを見てみよう」、`lesson-hint.jsx` = 中身・置き方・スポットライト・ドラッグ・正解のプログラムの確認（枠は `balloon/`）、`lesson-hint-blocks.jsx` = 読み取り専用ワークスペースに本物のブロックを描く、`lesson-hint-ruby.jsx` = ブロックの絵と並べる Ruby の文、`lesson-hint-minimized.jsx` = 小さくしたヒントの札） |
+| `packages/scratch-gui/src/components/lesson-hint/` | ヒントの吹き出し（`lesson-hint-nudge.jsx` = 手が止まったときの「ヒントを見てみよう」、`lesson-hint.jsx` = 中身・置き方・スポットライト・ドラッグ・正解のプログラムの確認（枠は `balloon/`）、`lesson-hint-blocks.jsx` = 読み取り専用ワークスペースに本物のブロックを描く、`lesson-hint-ruby.jsx` = ブロックの絵と並べる Ruby の文、`lesson-hint-dim.jsx` = 押す場所・見る場所・吹き出しの 3 つを残して暗くする幕と輪、`lesson-hint-minimized.jsx` = 小さくしたヒントの札） |
 | `packages/scratch-gui/src/lib/lessons/idle-nudge.js` / `use-idle-nudge.js` | 手が止まったら「ヒント」を光らせるかの判定（純粋関数）と、VM のイベントで変化を知る hook |
 | `packages/scratch-gui/src/lib/lessons/hint-minimized.js` | 小さくしたヒントの札の短い見出し（`shortHintHeading`）と置き場所（`minimizedHintPosition`）（純粋関数） |
 | `packages/scratch-gui/src/containers/lesson-hint.jsx` | 吹き出しのコンテナ（`getCurrentHint` を読み、`blocks` を XML にし、「プログラムを入れる」を dispatch。クラスに参加中の生徒には手順の `classroomTitle` を出す） |
 | `packages/scratch-gui/src/lib/lessons/hint-text.js` | ヒントの文言の決まり（`**…**` の強調を分ける `splitEmphasis`、クラスの中と外で文言を選ぶ `hintStepTitle` / `isSeatedStudent`） |
 | `packages/scratch-gui/src/lib/lessons/hint-advance.js` | ヒントのページを自分で次へ進めるか（`isStepAdvanced` / `canAutoAdvance`）・まちがった場所の操作か（`isWrongPlaceClick`）・エディタの様子を VM から集める（`takeHintObservation`）（純粋関数） |
 | `packages/scratch-gui/src/lib/lessons/use-hint-auto-advance.js` | 上を使う hook（押したブロック・`focus` を押したこと・300ms ごとの様子を集め、`nextHint` と一言を出す）。`containers/lesson-hint.jsx` が使う |
-| `packages/scratch-gui/src/lib/lessons/hint-targets.js` | 指す場所の名前（`HINT_TARGETS`）・押すもの 1 つ（`HINT_FOCUS`・`findHintFocusRect` / `findHintFocusElement`・`stageBoundsToRect`）・DOM の探し方・置き方・ドラッグした位置を画面に収める（`clampHintPosition`）・置いてよい範囲（`hintViewport`。SP のサイドレールの右・課題バーの下）・輪で指す場所か（`hintRing`。ルビータブ）（純粋関数） |
+| `packages/scratch-gui/src/lib/lessons/hint-targets.js` | 指す場所の名前（`HINT_TARGETS`）・押すもの 1 つ（`HINT_FOCUS`・`findHintFocusRect` / `findHintFocusElement`・`stageBoundsToRect`）・DOM の探し方・置き方・ドラッグした位置を画面に収める（`clampHintPosition`）・置いてよい範囲（`hintViewport`。SP のサイドレールの右・課題バーの下）・輪で指す場所か（`hintRing`。ルビータブ）・押す場所のグループと見る場所・置き場所（`hintGroup`・`findHintLookRects`・`computeHintCornerPlacement`）（純粋関数） |
 | `packages/scratch-gui/src/lib/lessons/part-names.js` | 名前の札を出す部分（`PART_NAMES`）・探し方（`findPartNameRects`）・札の置き方としっぽ（`computePartNameLayout`。純粋関数）・小さな部分の札を押したときに押す部品（`clickPartNameTarget`） |
 | `packages/scratch-gui/src/components/lesson-part-names/` | 名前の札の重ね（枠と札・置き直し・6 秒で消す） |
 | `packages/scratch-gui/src/lib/lessons/part-quiz.js` | 「どこでしょう？」のクイズの判定（`isPartQuizAnswer` / `partQuizTarget` / `validatePartQuiz`。純粋関数） |
