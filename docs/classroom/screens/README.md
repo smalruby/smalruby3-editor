@@ -8,6 +8,8 @@
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
 | 先生: 課題の説明 | [teacher-assignment-description.md](teacher-assignment-description.md) |
+| 先生: 課題の「レッスン」欄 | [teacher-lesson-settings.md](teacher-lesson-settings.md) |
+| 先生: レッスンの進み具合 | [teacher-lesson-progress.md](teacher-lesson-progress.md) |
 | 先生: 採点簿 | [teacher-gradebook.md](teacher-gradebook.md) |
 | 先生: 課題の採点 | [teacher-grading.md](teacher-grading.md) |
 | 先生: 基準づくり | [teacher-grading-rubric.md](teacher-grading-rubric.md) |
@@ -16,6 +18,8 @@
 | 生徒: 課題パネル・課題のページの書き方 | [student-assignment-panel.md](student-assignment-panel.md) |
 | 生徒: 参加完了・始め方 | [student-joined.md](student-joined.md) |
 | 生徒: 提出の確認・提出できました | [student-submit.md](student-submit.md) |
+| 生徒: レッスンの課題 | [student-lesson.md](student-lesson.md) |
+| 決まり: レッスンの点と CSV | [lesson-scoring.md](lesson-scoring.md) |
 
 ここに無い画面は、まだ [`../ui-ux.md`](../ui-ux.md)（画面の説明）と [`../testing.md`](../testing.md)（data-testid の一覧）にある。順に移している。
 
