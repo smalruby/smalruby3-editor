@@ -2032,6 +2032,7 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - **状態は変えない**: Status・AI Status・ラベルはそのまま。先行 Issue（`autopilot-after`）の判定は GitHub で閉じているかで決まるので、
   アーカイブして一覧から消えても変わらない。
 - **長さを変える**: env `AUTOPILOT_ARCHIVE_AFTER_DAYS`（既定 7。`0` でアーカイブしない）。
+  `tmp/autopilot_up.sh` の起動コマンドの頭に付けて残す（下の「tick が遅いとき」）。
 - 判断は `phases.js` の `selectArchivableItems` / `archiveBookkeeping`、アーカイブは `project.js` の `archiveItem`、
   呼び出しは daemon の `applyAutoArchive`。レートの残りが少ない tick では、ほかの低い優先の処理と一緒に飛ばす。
 
@@ -2068,6 +2069,54 @@ Bot へ切りかえた回数を返す（記録のファイルを読むだけ・G
 GitHub の数えた使用から autopilot の分を引いた差を **「autopilot の外」**（人間がほかで使う gh など）として出す。
 
 ![API の使い方（⋯ のメニューから開く）](./screenshots/monitor-api-usage.png)
+
+### tick が遅いとき（調べ方と対処）
+
+tick が終わらないと、新しい作業の開始・質問の答えの反映が遅れる。**API を待っている時間**と、**API を呼んでいない空き**
+（多くは git）に分けると、原因を絞れる。
+
+**測る**: 「API の呼び出しの記録」から、直近 20 回の tick を出す（daemon の checkout で流す。読むだけ）。
+
+```bash
+node -e '
+const L=require("fs").readFileSync("tmp/autopilot-api-ledger.jsonl","utf8").trim().split("\n")
+  .map(s=>{try{return JSON.parse(s)}catch{return null}}).filter(r=>r&&/^tick:|^trackerStickies|^refreshBoard/.test(r.caller));
+const T=[];let last=0;
+for(const r of L){const t=Date.parse(r.at);
+  if(r.caller==="tick:listItems"){if(t-last>60000)T.push({at:r.at,t,api:0,pages:0});last=t;T.at(-1).pages++}
+  if(T.length)T.at(-1).api+=(r.ms||0)/1000}
+T.slice(0,-1).map((x,i)=>({at:x.at,tick:Math.round((T[i+1].t-x.t)/1000)-300,api:Math.round(x.api),pages:x.pages}))
+  .slice(-20).forEach(x=>console.log(x.at,"tick",x.tick,"秒 / API",x.api,"秒 / 一覧",x.pages,"ページ"))'
+```
+
+- `tick` は「次の tick が始まるまでの時間 − 間隔（300 秒。`--interval` を変えていれば直す）」。間隔のあいだのボードの更新も `api` に
+  入るので、`api` のほうが長く出ることがある。モニターの「tick を 1 回走らせる」で早く始まった回は負の値になるので、読まない。
+- 目安は 30〜130 秒（worker が多いほど長い）。200 秒を超える回が続いたら、次の表で調べる。
+
+| 見えるもの | 原因 | 対処 |
+|---|---|---|
+| `tick` が `api` よりずっと長い。`time git status` が何十秒もかかる | macOS からマウントした `/app` では、ファイルの inode だけが変わることがある。git は既定で inode も比べるので、変わっていないファイルの中身を全部読み直す | `git config core.checkStat minimal`（下） |
+| 一覧のページが増えていく（1 ページ 100 項目・約 2 秒） | 終わった項目が Project にたまっている | アーカイブまでの日数を短くする（「終わった項目を Project でアーカイブする」の `AUTOPILOT_ARCHIVE_AFTER_DAYS`） |
+| git もほかのコマンドも遅い | コンテナの負荷が高い（`/proc/loadavg` が CPU の数の 2〜3 倍）。headless ブラウザの残り・jest・裏の `git gc --auto` | `ps -eo pid,etime,pcpu,args --sort=-pcpu` で見る。止めるのは自分のプロセスだけ |
+| `api` が長い | 担当の Issue・EPIC の数だけ 1 件ずつ順に読む | 設定では縮まない。呼び出し元ごとの回数を `GET /api-usage` で見て、コードを直す |
+
+**`core.checkStat=minimal`**: git が「変わったか」を、更新時刻（秒まで）とサイズだけで見分ける。
+
+```bash
+git config core.checkStat minimal     # main の checkout で 1 回。全 worktree に効く
+git config --unset core.checkStat     # 既定に戻す
+```
+
+- 弱み: 同じ秒のうちに、サイズを変えずに書きかえた変更は、見落とすことがある。
+- inode だけがずれているかは、`git ls-files --debug <file>` の `ino` / `mtime` / `size` と `stat <file>` を比べて確かめる。
+- 1 回だけ試すなら `git -c core.checkStat=minimal status`。読み直した直後は index が新しくなり、既定でも速いので、交互に何度か測る。
+
+**再起動・コンテナの作り直しをまたいで残るか**: どちらもホストの checkout の中のファイルなので、コンテナを作り直しても残る。
+
+| 設定 | 置き場 | 消えるとき |
+|---|---|---|
+| `core.checkStat` | `.git/config`（全 worktree で共有） | clone し直したとき |
+| `AUTOPILOT_ARCHIVE_AFTER_DAYS` | `tmp/autopilot_up.sh` の 2 か所の起動コマンドの頭（`AUTOPILOT_ARCHIVE_AFTER_DAYS=1 tools/autopilot/bin/autopilot-supervise …`） | スクリプトを作り直したとき。効くのは、このスクリプトで起動し直してから（supervisor がクラッシュのあとに起動し直しても、env は前のまま） |
 
 ---
 
