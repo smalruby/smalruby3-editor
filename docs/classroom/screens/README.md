@@ -1,0 +1,33 @@
+# クラス管理の画面カタログ
+
+1 つの画面を 1 つのファイルにまとめる。**動かして確かめなくても、いまの画面とふるまいが分かる**ようにするため。設計と結合試験で使う。
+
+| 画面 | ファイル |
+|---|---|
+| 先生: ログイン | [teacher-login.md](teacher-login.md) |
+| 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
+| 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
+| 先生: 採点簿 | [teacher-gradebook.md](teacher-gradebook.md) |
+| 先生: 課題の採点 | [teacher-grading.md](teacher-grading.md) |
+| 先生: 基準づくり | [teacher-grading-rubric.md](teacher-grading-rubric.md) |
+| 先生: 総合評価 | [teacher-grading-overall.md](teacher-grading-overall.md) |
+| 生徒: 出席番号選び・席を待つ | [student-seat.md](student-seat.md) |
+| 生徒: 参加完了・始め方 | [student-joined.md](student-joined.md) |
+| 生徒: 提出の確認・提出できました | [student-submit.md](student-submit.md) |
+
+ここに無い画面は、まだ [`../ui-ux.md`](../ui-ux.md)（画面の説明）と [`../testing.md`](../testing.md)（data-testid の一覧）にある。順に移している。
+
+## 1 つのファイルに書くこと
+
+1. **頭**: 前の画面・次の画面・部品のファイル・画像の撮り直し方。
+2. **状態の移り変わり**: 状態が 3 つ以上ある画面だけ。「いま・起きること・次」の表。
+3. **状態ごとに**: 画像 → 出るものの表（文言・押すと何が起きるか・出る条件・data-testid）→ 決まりと、その理由。
+4. ほかに要るもの: 並べ方・端末に残すもの（localStorage）・計測の行き先。
+
+書かないもの: 色や px の値、関数や props の説明（コードを見れば分かり、設計でも試験でも引かないため）。
+教室で起きることと、授業のやり方から決めたことは [`../stories/`](../stories/README.md) が正。ここからはリンクする。
+
+## 画面を変えたとき
+
+- **直すのは、その画面のファイル 1 つ。** 文言・押したときの動き・data-testid・画像を、同じ PR で直す。
+- 画像は、見た目が変わった画面だけ撮り直す。共通の部品が変わって多くの画面が少しずつ変わるときは、その PR では撮り直さず、あとでまとめて 1 回にする。

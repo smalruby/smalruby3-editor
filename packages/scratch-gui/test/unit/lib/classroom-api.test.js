@@ -114,6 +114,15 @@ describe('ClassroomAPI.createKickRequest', () => {
         jest.clearAllMocks();
     });
 
+    test('cancelKickRequest DELETEs the same path with joinCode + requestId (#5374)', async () => {
+        global.fetch.mockResolvedValue({ ok: true, status: 204 });
+        await classroomAPI.cancelKickRequest('abcdef', 'req-1');
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toMatch(/\/classrooms\/lookup\/kick-request$/);
+        expect(opts.method).toBe('DELETE');
+        expect(JSON.parse(opts.body)).toEqual({ joinCode: 'abcdef', requestId: 'req-1' });
+    });
+
     test('POSTs to /classrooms/lookup/kick-request with joinCode + seatNumber + reason', async () => {
         global.fetch.mockResolvedValue({
             ok: true,

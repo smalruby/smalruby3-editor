@@ -44,14 +44,12 @@ const ClassroomModal = ({
     phase,
     previousSeat,
     seatCount,
-    takenSeats,
     selectedSeat,
     joinedInfo,
     kickedNotice,
-    kickRequestDialogSeat,
     kickRequestPending,
+    seatLostNotice = false,
     kickRequestRejectedNotice,
-    kickRequestError,
     error,
     errorActionHandler,
     errorActionLabel,
@@ -64,13 +62,10 @@ const ClassroomModal = ({
     onConfirmJoin,
     onClose,
     onDismiss,
-    onSeatIdleGuide,
     onTrack,
     onDismissKickRequestRejectedNotice,
+    onStopWaiting,
     onDismissKickedNotice,
-    onRequestKick,
-    onConfirmKickRequest,
-    onCancelKickRequest,
     onLeaveClassroom,
     onConfirmSubmit,
     onCancelSubmit,
@@ -106,14 +101,11 @@ const ClassroomModal = ({
     classAssignments = null,
     classAssignmentsNotice = null,
     switchConfirm = null,
-    switchKickDialog = null,
-    switchKickError = null,
     switchKickPending = null,
+    onStopSwitchWaiting,
     classStream = null,
     onBackFromClassAssignments,
     onCancelSwitch,
-    onCancelSwitchKick,
-    onConfirmSwitchKick,
     onOpenClassAssignments,
     reflection = null,
     reflectionInitialIndex = 0,
@@ -275,13 +267,10 @@ const ClassroomModal = ({
                         now={Date.now()}
                         seatNumber={classroomState?.seatNumber || null}
                         switchConfirm={switchConfirm}
-                        switchKickDialog={switchKickDialog}
-                        switchKickError={switchKickError}
                         switchKickPending={switchKickPending}
+                        onStopSwitchWaiting={onStopSwitchWaiting}
                         onBack={onBackFromClassAssignments}
                         onCancelSwitch={onCancelSwitch}
-                        onCancelSwitchKick={onCancelSwitchKick}
-                        onConfirmSwitchKick={onConfirmSwitchKick}
                         onOpenReflection={onOpenReflection || null}
                         onSelect={onSelectClassAssignment}
                         onSubmitThenSwitch={onSubmitThenSwitch}
@@ -311,22 +300,17 @@ const ClassroomModal = ({
                         errorTitle={errorTitle}
                         isLoading={isLoading}
                         kickedNotice={kickedNotice}
-                        kickRequestDialogSeat={kickRequestDialogSeat}
-                        kickRequestError={kickRequestError}
                         kickRequestPending={kickRequestPending}
                         kickRequestRejectedNotice={kickRequestRejectedNotice}
                         previousSeat={previousSeat}
                         seatCount={seatCount}
+                        seatLostNotice={seatLostNotice}
                         selectedSeat={selectedSeat}
-                        takenSeats={takenSeats}
-                        onCancelKickRequest={onCancelKickRequest}
                         onConfirmJoin={onConfirmJoin}
-                        onConfirmKickRequest={onConfirmKickRequest}
                         onDismissKickRequestRejectedNotice={onDismissKickRequestRejectedNotice}
                         onDismissKickedNotice={onDismissKickedNotice}
-                        onRequestKick={onRequestKick}
-                        onIdleGuide={onSeatIdleGuide}
                         onSelectSeat={onSelectSeat}
+                        onStopWaiting={onStopWaiting}
                     />
                 )}
 
@@ -488,15 +472,12 @@ ClassroomModal.propTypes = {
     classAssignments: PropTypes.object,
     classAssignmentsNotice: PropTypes.node,
     switchConfirm: PropTypes.object,
-    switchKickDialog: PropTypes.object,
-    switchKickError: PropTypes.string,
     switchKickPending: PropTypes.object,
+    onStopSwitchWaiting: PropTypes.func,
     // classStreamOf の結果（#3810）
     classStream: PropTypes.object,
     onBackFromClassAssignments: PropTypes.func,
     onCancelSwitch: PropTypes.func,
-    onCancelSwitchKick: PropTypes.func,
-    onConfirmSwitchKick: PropTypes.func,
     onOpenClassAssignments: PropTypes.func,
     // ふりかえり（#3816）: 開いていれば {slides, isLoading, error}
     reflection: PropTypes.shape({
@@ -577,8 +558,6 @@ ClassroomModal.propTypes = {
         className: PropTypes.string,
         seatNumber: PropTypes.number,
     }),
-    kickRequestDialogSeat: PropTypes.number,
-    kickRequestError: PropTypes.string,
     kickRequestPending: PropTypes.shape({
         requestId: PropTypes.string,
         joinCode: PropTypes.string,
@@ -587,24 +566,21 @@ ClassroomModal.propTypes = {
     kickRequestRejectedNotice: PropTypes.shape({
         seatNumber: PropTypes.number,
     }),
-    onCancelKickRequest: PropTypes.func,
     onCancelSubmit: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
     // ×, the overlay or Escape (sends the GA modal_close before closing, #1831); onClose when absent
     onDismiss: PropTypes.func,
-    // the 30-second guide next to the seat grid came up (GA, #1831)
-    onSeatIdleGuide: PropTypes.func,
+    onStopWaiting: PropTypes.func,
+    seatLostNotice: PropTypes.bool,
     // sends a classroom_student GA event: (action, params) (#1831)
     onTrack: PropTypes.func,
     // grows each time the welcome back screen's status check succeeds (GA welcome_view, #1831)
     statusCheckedSeq: PropTypes.number,
     onConfirmJoin: PropTypes.func.isRequired,
-    onConfirmKickRequest: PropTypes.func,
     onConfirmSubmit: PropTypes.func.isRequired,
     onDismissKickRequestRejectedNotice: PropTypes.func,
     onDismissKickedNotice: PropTypes.func,
     onJoinWithCode: PropTypes.func.isRequired,
-    onRequestKick: PropTypes.func,
     onLeaveClassroom: PropTypes.func.isRequired,
     onRefreshStudentStatus: PropTypes.func.isRequired,
     onSelectSeat: PropTypes.func.isRequired,
@@ -618,7 +594,6 @@ ClassroomModal.propTypes = {
         total: PropTypes.number,
         label: PropTypes.string,
     }),
-    takenSeats: PropTypes.arrayOf(PropTypes.number),
     teacherComment: PropTypes.string,
     thumbnailDataUrl: PropTypes.string,
 };
@@ -630,7 +605,6 @@ ClassroomModal.defaultProps = {
     joinedInfo: null,
     seatCount: 0,
     selectedSeat: null,
-    takenSeats: [],
 };
 
 export default ClassroomModal;
