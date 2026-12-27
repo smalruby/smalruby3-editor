@@ -354,6 +354,33 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    test('the blocks beside the Ruby are shrunk to fit, and their right end is not cut off (#5217)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        // それぞれのヒント 1 のプログラムだけにあるブロック
+        const pages = { 'ruby1-l1-read': 'こんにちは！', 'ruby1-l2-read': 'さわった！' };
+        for (const [challengeId, text] of Object.entries(pages)) {
+            await startChallenge(driver, challengeId);
+            await driver.wait(
+                async () => (await hintBlockText(driver)).includes(text),
+                20000,
+                `the hint blocks of ${challengeId} did not render`,
+            );
+            expect(await attrByTestId(driver, 'lesson-hint', 'data-compare')).toBe('true');
+            await driver.sleep(500);
+            const seen = await driver.executeScript(`
+                const frame = document.querySelector('[data-testid="lesson-hint-blocks"]');
+                const paths = Array.from(frame.querySelectorAll('.blocklyBlockCanvas .blocklyPath'));
+                return {frameRight: frame.getBoundingClientRect().right,
+                    blocksRight: Math.max(...paths.map((path) => path.getBoundingClientRect().right))};`);
+            expect(seen.blocksRight).toBeLessThanOrEqual(seen.frameRight);
+        }
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('completing the challenge closes the balloon so it does not cover "You did it!" (#1528)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });

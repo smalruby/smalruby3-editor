@@ -53,9 +53,14 @@
     max-width: 100%;
 }
 
+/*
+    2 つが入らないときは、先にブロックの絵だけを縮める（大きい flex-shrink）。絵は幅に合わせて縮めて描けるが、Ruby は
+    狭めると行の終わり（「do」など）が隠れるため。絵が読める大きさの幅（--hint-blocks-min-width。lesson-hint.jsx が
+    付ける。並べる幅の半分まで）になったら、残りは Ruby を狭める（横にスクロールできる）
+*/
 .compare-blocks {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 1000 auto;
+    min-width: min(var(--hint-blocks-min-width, 0px), 50%);
 }
 
 .compare-ruby {
