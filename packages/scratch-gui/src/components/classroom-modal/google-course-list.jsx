@@ -5,6 +5,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, FormattedDate, FormattedMessage, useIntl } from 'react-intl';
+import { MAX_SEATS } from '../../lib/classroom-google-import.js';
 import styles from './classroom-modal.css';
 
 const messages = defineMessages({
@@ -33,6 +34,12 @@ const messages = defineMessages({
         description: 'On the tile of a Google Classroom class to import whose students cannot be counted',
         id: 'gui.classroom.googleImport.defaultSeats',
     },
+    maxSeats: {
+        defaultMessage: '50 seats ({count} students)',
+        description:
+            'On the tile of a Google Classroom class to import with more students than the 50 seats a class can have',
+        id: 'gui.classroom.googleImport.maxSeats',
+    },
     sectionAndSeats: {
         defaultMessage: '{section}, {seats}',
         description:
@@ -48,15 +55,18 @@ const headingOf = (key) => {
     return <FormattedMessage {...messages.grade} values={{ grade: key }} />;
 };
 
+// The seats are the students, except when they are unknown (40) or more than a class can have (50).
+const seatsMessageOf = (studentCount) => {
+    if (!(studentCount > 0)) return messages.defaultSeats;
+    return studentCount > MAX_SEATS ? messages.maxSeats : messages.students;
+};
+
 const CourseTile = ({ item, selected, onToggle }) => {
     const { course, imported, importedBefore, selectable, showCreated } = item;
     const { courseId, name, section, studentCount, creationTime } = course;
     const handleChange = useCallback(() => onToggle(courseId), [courseId, onToggle]);
     const intl = useIntl();
-    const seats =
-        studentCount > 0
-            ? intl.formatMessage(messages.students, { count: studentCount })
-            : intl.formatMessage(messages.defaultSeats);
+    const seats = intl.formatMessage(seatsMessageOf(studentCount), { count: studentCount });
     const detail = section ? intl.formatMessage(messages.sectionAndSeats, { section, seats }) : seats;
     return (
         <label

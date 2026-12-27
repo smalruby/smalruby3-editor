@@ -181,6 +181,7 @@ const hasClassOfYear = (groups, year) => groups.some((g) => g.status !== 'archiv
 
 export {
     DEFAULT_SEATS,
+    MAX_SEATS,
     buildImportRequest,
     classifyCourses,
     courseGrade,

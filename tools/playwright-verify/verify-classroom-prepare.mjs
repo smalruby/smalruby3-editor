@@ -590,6 +590,27 @@ const SCENES = {
         t.check('長い名前でも、クラスの一覧からはみ出さない', listFit.ok, JSON.stringify(listFit));
         await t.shot('odd-list.png');
     },
+    // P13: 50 人を超えるクラスは、取り込む前のタイルで 50 席と分かる（50 人ちょうどには出ない）。どの言語でも切れない。
+    ...Object.fromEntries(
+        Object.entries({ ja: '61 人・50 席まで', hira: '61 人・50 席まで', en: '50 seats (61 students)' }).map(([lang, words]) => [
+            `seats-${lang}`,
+            async (t) => {
+                const row = (courseId, section, studentCount) => ({ courseId, name: '技術2027', section, studentCount, creationTime: null });
+                await t.replaceCourses([row('seats-61', '３年１組', 61), row('seats-50', '３年２組', 50), row('seats-0', '３年３組', 0)]);
+                await t.openImport();
+                await t.page.fill(tid('classroom-google-search'), '技術');
+                const over = await t.text('classroom-google-course-seats-61');
+                t.check('P13 50 人を超えると、タイルで 50 席と分かる', over.includes(words), over);
+                const full = await t.text('classroom-google-course-seats-50');
+                t.check('P13 50 人ちょうどには出ない', !/席|seats/.test(full), full);
+                const cut = await t.page.locator(`${TILE} span[title]`).evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.title));
+                t.check('P13 タイルの文が切れない', cut.length === 0, cut.join());
+                const fit = await t.fits('classroom-google-import-confirm');
+                t.check('1300×600 に収まり、はみ出さない', fit.ok, JSON.stringify(fit));
+                await t.shot(`seats-${lang}.png`);
+            },
+        ]),
+    ),
     // P3・P4: 「技術」も学年も無いとき。分けずに全部を出し、そのまま取り込める。
     plain: async (t) => {
         await t.replaceCourses(['ものづくり A', 'ものづくり B', '情報'].map((name, i) => ({ courseId: `plain-${i}`, name, section: null, studentCount: 20, creationTime: null })));
@@ -703,6 +724,8 @@ const OPTIONS = {
     'next-year': { now: '2026-04-06' },
     'lang-en': { locale: 'en' },
     'lang-hira': { locale: 'ja-Hira' },
+    'seats-en': { locale: 'en' },
+    'seats-hira': { locale: 'ja-Hira' },
 };
 
 /** 1 つの場面。どこで落ちても、作ったものを片づける。 */

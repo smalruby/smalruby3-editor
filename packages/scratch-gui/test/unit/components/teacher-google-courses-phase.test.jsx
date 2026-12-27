@@ -170,6 +170,18 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByTestId('classroom-google-course-c3')).toHaveTextContent('人数が取れないので 40 席');
     });
 
+    test('says before the import that a class of more than 50 students gets 50 seats', () => {
+        renderPhase({ googleCourses: [course('c1', '技術', '３年１組', 51), course('c2', '技術', '３年２組', 50)] });
+        expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('３年１組・51 人・50 席まで');
+        expect(screen.getByTestId('classroom-google-course-c2')).toHaveTextContent('３年２組・50 人');
+        expect(screen.getByTestId('classroom-google-course-c2')).not.toHaveTextContent('席');
+    });
+
+    test('says the 50 seats on the English screen too', () => {
+        renderPhase({ googleCourses: [course('c1', 'Technology', '3-1', 61)] }, { locale: 'en' });
+        expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('3-1, 50 seats (61 students)');
+    });
+
     test('a long section cuts the line on the tile: its tooltip has the seats too', () => {
         const section = '２年１組（火曜 3・4 時間目、木曜 1 時間目）';
         renderPhase({ googleCourses: [course('c1', '技術', section, 0)] });
