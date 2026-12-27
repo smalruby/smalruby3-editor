@@ -941,7 +941,7 @@ const VariableUtils = {
     },
 
     /**
-     * Whether a value is the call of a method that returns the array of another method
+     * Whether a value is the call of a method (or `super`) that returns the array of another method
      * (`return n.split(" ")`). The value is the items joined into a text, so its letters and its length are not
      * those of the array.
      * @param {*} value - The converted value.
@@ -949,7 +949,12 @@ const VariableUtils = {
      */
     _isMethodCallValueOfArray(value) {
         if (!this._isMethodCallValue(value)) return false;
-        const name = this._returnCallNameOf(value);
+        const calledName = this._returnCallNameOf(value);
+        // `super` calls the method of the module by another name (`_super_foo_1_`)
+        const superMethod = Object.entries(this._context.superMethodMap || {}).find(
+            ([, { renamedProcName }]) => renamedProcName === calledName,
+        );
+        const name = superMethod ? superMethod[0] : calledName;
         return this._analyses().some(({ procedures }) =>
             procedures.definitions.some((d) => d.name === name && d.returnsArray),
         );

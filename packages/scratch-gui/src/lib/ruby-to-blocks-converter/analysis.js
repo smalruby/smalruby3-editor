@@ -400,16 +400,6 @@ const arrayResultOf = (valueNode) => {
 };
 
 /**
- * Whether a prism node is a call that returns an array for sure (`"1:2".split(":")`, issue #5367).
- * @param {?object} valueNode - The prism node of the value.
- * @returns {boolean} true if it is.
- */
-const isArrayResult = (valueNode) => {
-    const result = valueNode ? arrayResultOf(valueNode) : null;
-    return result !== null && !result.reverseOf;
-};
-
-/**
  * The value of a prism string (`unescaped` of a symbol or a string).
  * @param {*} unescaped - The `unescaped` of the node.
  * @returns {string} The string.
@@ -1005,10 +995,18 @@ const endsWithValue = (defNode) => {
  * DefNode, which `my-blocks.js` reads when it converts the def.
  * @param {function(object): number} lineOf - The line of a node.
  * @param {function(object): number} unitOf - The unit of locals that a node is in.
- * @returns {object} `{enter, leave, finish}`.
+ * @param {function(object): ?number} unitStartedBy - The unit of locals that a DefNode starts.
+ * @returns {object} `{enter, leave, finish}`. `finish` takes a function that tells whether a name in a unit
+ *   of locals is a list.
  */
-const definitionCollector = (lineOf, unitOf) => {
+const definitionCollector = (lineOf, unitOf, unitStartedBy) => {
     const definitions = [];
+    // The values that the methods return and that may be the array of a method (`returnsArray`)
+    const returnedArrays = [];
+    const collectReturnedArray = (definition, valueNode, unit) => {
+        const result = valueNode ? arrayResultOf(valueNode) : null;
+        if (result) returnedArrays.push({ definition, reverseOf: result.reverseOf || null, unit });
+    };
     const ofNode = new Map();
     const open = [];
     // The arguments of the calls of methods, by the name of the method (`callArguments`): which
@@ -1062,13 +1060,14 @@ const definitionCollector = (lineOf, unitOf) => {
                 optionals: names(params && params.optionals),
                 returnsValue: false,
                 hasReturn: false,
-                returnsArray: isArrayResult(bodyStatements(node).slice(-1)[0]),
+                returnsArray: false,
                 endsWithValue: endsWithValue(node),
                 usesSuper: false,
                 calls: [],
                 node,
             };
             definitions.push(definition);
+            collectReturnedArray(definition, bodyStatements(node).slice(-1)[0], unitStartedBy(node));
             ofNode.set(node, definition);
             open.push(definition);
             openBlockParameters.push(null);
@@ -1091,7 +1090,7 @@ const definitionCollector = (lineOf, unitOf) => {
             current.hasReturn = true;
             const values = node.arguments_ ? node.arguments_.arguments_ : [];
             if (values.length > 0) current.returnsValue = true;
-            if (values.length === 1 && isArrayResult(values[0])) current.returnsArray = true;
+            if (values.length === 1) collectReturnedArray(current, values[0], unitOf(node));
         } else if (type === 'SuperNode' || type === 'ForwardingSuperNode') {
             current.usesSuper = true;
         }
@@ -1100,7 +1099,14 @@ const definitionCollector = (lineOf, unitOf) => {
         if (type === 'DefNode') open.pop();
         if (type === 'DefNode' || type === 'BlockNode') openBlockParameters.pop();
     };
-    return { enter, leave, finish: () => ({ definitions, ofNode: readOnlyMap(ofNode), callArguments }) };
+    const finish = (isList) => {
+        returnedArrays.forEach(({ definition, reverseOf, unit }) => {
+            // `reverse` of a variable gives an array only when the variable is a list
+            if (!reverseOf || isList(String(reverseOf.name), unit)) definition.returnsArray = true;
+        });
+        return { definitions, ofNode: readOnlyMap(ofNode), callArguments };
+    };
+    return { enter, leave, finish };
 };
 
 /**
@@ -1200,7 +1206,7 @@ const analyze = (root, { source, isProjectList = null }) => {
             : 1;
     const variables = variableCollector(lineOf, isProjectList);
     const calls = valueCallCounter();
-    const definitions = definitionCollector(lineOf, variables.unitOf);
+    const definitions = definitionCollector(lineOf, variables.unitOf, variables.unitStartedBy);
     const classes = classCollector(lineOf);
     const scopeIndexes = scopeIndexCollector();
     const symbols = new Set();
@@ -1220,10 +1226,15 @@ const analyze = (root, { source, isProjectList = null }) => {
     });
 
     const { variables: variableTable, locals, errors, namesOfUnit } = variables.finish();
+    const isList = (name, unit) => {
+        const isRubyName = /^[@$]/.test(name);
+        const use = isRubyName ? variableTable.uses[name] : (locals.uses[unit] || {})[name];
+        return use ? use.list : isRubyName && Boolean(isProjectList) && isProjectList(name);
+    };
     return deepFreeze({
         variables: variableTable,
         locals: { ...locals, ...scopeIndexes.finish(locals, namesOfUnit, variableTable.rubyNames) },
-        procedures: { valueCallCounts: calls.finish(), ...definitions.finish() },
+        procedures: { valueCallCounts: calls.finish(), ...definitions.finish(isList) },
         classes: classes.finish(),
         symbols: [...symbols].sort(),
         errors,
