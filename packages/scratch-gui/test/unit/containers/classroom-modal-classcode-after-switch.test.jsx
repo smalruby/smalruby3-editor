@@ -16,6 +16,7 @@ const mockJoinClassroom = jest.fn();
 const mockVerifySession = jest.fn();
 const mockLeaveClassroom = jest.fn();
 const mockSwitchClassroom = jest.fn();
+const mockCreateSwitchKickRequest = jest.fn(() => Promise.resolve({ requestId: 'r1' }));
 const mockListClassAssignments = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
@@ -25,6 +26,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         verifySession: (...args) => mockVerifySession(...args),
         leaveClassroom: (...args) => mockLeaveClassroom(...args),
         switchClassroom: (...args) => mockSwitchClassroom(...args),
+        createSwitchKickRequest: (...args) => mockCreateSwitchKickRequest(...args),
         listClassAssignments: (...args) => mockListClassAssignments(...args),
     },
 }));
@@ -263,7 +265,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             expect(mockListClassAssignments).toHaveBeenCalledWith('tok-b', 'c-b');
         });
 
-        test('移る先の席が使われている（409）なら、一覧に退室依頼のダイアログを出す', async () => {
+        test('移る先の席が使われている（409）なら、先生に自動で知らせて一覧に出す', async () => {
             mockClasscode = 'aaaaaa';
             mockLookupClassroom.mockResolvedValue(lookup('c-a'));
             mockSwitchClassroom.mockRejectedValue(
@@ -276,8 +278,9 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
             expect(mockLeaveClassroom).not.toHaveBeenCalled();
             expect(store.getActions().map((a) => a.type)).not.toContain('scratch-gui/classroom/CLEAR_SESSION');
             expect(mockProps.phase).toBe('student-class-assignments');
-            expect(mockProps.switchKickDialog).toEqual(
-                expect.objectContaining({ seatNumber: 4, to: { classroomId: 'c-a', name: '課題A' } }),
+            expect(mockCreateSwitchKickRequest).toHaveBeenCalledWith(expect.any(String), 'c-b', 'c-a', null);
+            expect(mockProps.switchKickPending).toEqual(
+                expect.objectContaining({ seatNumber: 4, toClassroomId: 'c-a', toName: '課題A' }),
             );
         });
 

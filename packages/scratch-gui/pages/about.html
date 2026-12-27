@@ -260,7 +260,8 @@
         }
         @media (max-width: 768px) {
             .demo-wrapper {
-                grid-template-columns: 1fr;
+                /* Not 1fr: the code lines do not wrap and would widen the column past the screen */
+                grid-template-columns: minmax(0, 1fr);
             }
         }
         .demo-panel {
@@ -392,6 +393,11 @@
             padding: 1rem 1rem 1rem 1.2rem;
             overflow-x: auto;
         }
+        /* On the narrowest phones (320px), tighten the panels so the longest code line is not cut */
+        @media (max-width: 359px) {
+            .demo-panel { padding: 1rem; }
+            .ruby-code { padding: 0.75rem; font-size: 0.8rem; }
+        }
         .ruby-code .kw { color: #7c3aed; font-weight: 600; }
         .ruby-code .fn { color: #2563eb; }
         .ruby-code .num { color: #d97706; font-weight: 600; }
@@ -426,7 +432,7 @@
            ============================================================ */
         .features-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
             gap: 1.5rem;
         }
         .feature-card {
@@ -445,6 +451,11 @@
             height: 180px;
             object-fit: cover;
             border-bottom: 3px solid var(--purple);
+        }
+        /* On the narrowest phones (320px), the fixed height would cut the left and right of the images */
+        @media (max-width: 359px) {
+            /* The ratio keeps the space while an image is loading; a loaded image uses its own ratio */
+            .feature-card-img { height: auto; aspect-ratio: auto 8 / 5; }
         }
         .feature-card-body {
             padding: 1.5rem;

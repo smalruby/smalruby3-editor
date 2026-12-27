@@ -29,8 +29,6 @@ const renderScreen = (props = {}) =>
                 seatNumber={3}
                 onBack={noop}
                 onCancelSwitch={noop}
-                onCancelSwitchKick={noop}
-                onConfirmSwitchKick={noop}
                 onSelect={noop}
                 onSubmitThenSwitch={noop}
                 onSwitchWithoutSubmit={noop}
@@ -39,7 +37,25 @@ const renderScreen = (props = {}) =>
         </IntlProvider>,
     );
 
+const openPast = () => fireEvent.click(screen.getByTestId('class-assignments-past-toggle'));
+
 describe('StudentClassAssignments (EPIC #2704)', () => {
+    test("past assignments are folded, so that today's assignment stands out (#5374)", () => {
+        renderScreen();
+        const toggle = screen.getByTestId('class-assignments-past-toggle');
+        expect(toggle).toHaveTextContent('Past assignments (2)');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
+        expect(screen.queryByTestId('class-assignments-legend')).toBeNull();
+        expect(screen.getByTestId('class-assignments-today-open')).toBeEnabled();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getAllByTestId(/^class-assignment-row-/)).toHaveLength(2);
+        expect(screen.getByTestId('class-assignments-legend')).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
+    });
+
     test('shows the pinned assignment above the list and moves to it', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
@@ -60,11 +76,20 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
     test('rows carry the status text and the current row cannot be pressed', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
+        openPast();
         expect(screen.getByTestId('class-assignment-row-a1')).toBeDisabled();
         expect(screen.getByTestId('class-assignment-row-a1')).toHaveTextContent('Submitted');
         fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
         expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
+    });
+
+    test('choosing a row folds the list again, for when the move has to wait (#5374)', () => {
+        renderScreen();
+        openPast();
         expect(screen.getByTestId('class-assignment-row-a0')).toHaveTextContent('10/13');
+        fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
+        expect(screen.getByTestId('class-assignments-past-toggle')).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
     });
 
     test("today's assignment is only in the band; past rows come newest first (#3808)", () => {
@@ -72,6 +97,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
         expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
         expect(screen.getByTestId('class-assignments-today')).not.toHaveTextContent('📌');
+        openPast();
         expect(screen.queryByTestId('class-assignment-row-a2')).toBeNull();
         const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
         expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
@@ -169,6 +195,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         test('says why in one line above the usual list of the live assignments', () => {
             const onSelect = jest.fn();
             renderScreen({ classAssignments: live, currentName: 'はじめに', onSelect });
+            openPast();
             expect(screen.getByTestId('class-assignments-expired')).toHaveTextContent(
                 'The storage period of your current assignment “はじめに” has ended. Choose another assignment.',
             );
@@ -239,9 +266,20 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(text).not.toContain('school year');
     });
 
-    test('a taken seat opens the kick request dialog', () => {
-        renderScreen({ switchKickDialog: { seatNumber: 3 } });
-        expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
+    test('while the teacher gets the seat ready, the list says to keep working (#5374)', () => {
+        renderScreen({ switchKickPending: { seatNumber: 3, toName: 'めいろ' } });
+        expect(screen.getByTestId('class-assignments-kick-pending')).toHaveTextContent(
+            'Your teacher is getting seat 03 of “めいろ” ready. You can keep working while you wait.',
+        );
+    });
+
+    test('after one minute the notice says to call the teacher, and the wait can be stopped (#5374)', () => {
+        const onStopSwitchWaiting = jest.fn();
+        const createdAt = new Date(Date.now() - 61000).toISOString();
+        renderScreen({ switchKickPending: { seatNumber: 3, toName: 'めいろ', createdAt }, onStopSwitchWaiting });
+        expect(screen.getByTestId('class-assignments-kick-pending')).toHaveTextContent('call your teacher');
+        fireEvent.click(screen.getByTestId('class-assignments-kick-stop'));
+        expect(onStopSwitchWaiting).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -300,6 +338,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
     test('past lessons on the same day go by the larger session number first, like the teacher board', async () => {
         global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(INDEX) }));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
+        openPast();
         await waitFor(() => expect(rowIds()).toEqual(['s5', 's3']));
         expect(global.fetch.mock.calls[0][0]).toMatch(/index\.json$/);
     });
@@ -307,6 +346,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
     test('keeps the server order when the catalog cannot be read', async () => {
         global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
+        openPast();
         await waitFor(() => expect(global.fetch).toHaveBeenCalled());
         expect(rowIds()).toEqual(['s3', 's5']);
     });

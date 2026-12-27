@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * 人間に出す相談に、AI の評価がそろっているかを、出す前に確かめる（#5319）。何も書かない・送らない。
+ *
+ *   consult-check --points <観点のコメントの本文.md>   リリース確認の観点（release-check.js の consultationProblems）
+ *   consult-check --questions <questions.json>        bin/autopilot-ask に渡す JSON
+ *   consult-check --result <結果.json>                worker の結果（questions・followUps の mode:"ask" を含む形の検査の全部と、
+ *                                                   decisions の評価・#5331）
+ *
+ * 終了コード: 0 = 出してよい / 1 = 足りないものがある（理由を標準エラーに出す） / 2 = 使い方の誤り
+ */
+const fs = require('fs');
+const { validateResult, normalizeResult } = require('../src/contract');
+const { normalizeAskInput } = require('../src/phases');
+const { decisionEvaluationProblems } = require('../src/consultation');
+const { consultationProblems, parseReleaseCheckPoints } = require('../src/release-check');
+
+/**
+ * decisions の評価の不足は、daemon は不正にしない（済んだ仕事を Blocked にしない）。worker が置く前に直せるように、ここでは止める。
+ */
+function resultErrors(raw) {
+    const obj = normalizeResult(JSON.parse(raw));
+    const { ok, errors } = validateResult(obj);
+    if (!ok) return errors;
+    return decisionEvaluationProblems((obj.decisions || []).map((d, i) => ({ id: `decisions[${i}]`, kind: d.kind, evaluation: d.evaluation })));
+}
+
+const CHECKS = {
+    '--points': (raw) => consultationProblems(parseReleaseCheckPoints(raw)),
+    '--questions': (raw) => normalizeAskInput(JSON.parse(raw)).errors,
+    '--result': resultErrors,
+};
+
+const [kind, file] = process.argv.slice(2);
+if (!CHECKS[kind] || !file) {
+    process.stderr.write('usage: consult-check --points <body.md> | --questions <questions.json> | --result <result.json>\n');
+    process.exit(2);
+}
+let errors;
+try {
+    errors = CHECKS[kind](fs.readFileSync(file, 'utf8'));
+} catch (e) {
+    errors = [`cannot read ${file}: ${e.message}`];
+}
+if (errors.length) {
+    process.stderr.write(`${errors.map((e) => `consult-check: ${e}`).join('\n')}\n`);
+    process.exit(1);
+}
+process.stdout.write('consult-check: ok\n');

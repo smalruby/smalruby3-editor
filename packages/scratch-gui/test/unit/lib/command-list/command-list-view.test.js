@@ -6,6 +6,7 @@ import {
     COMMAND_LIST_OPEN_KEY,
     COMMAND_LIST_OVERLAY_WIDTH,
     isCommandListOverlay,
+    isCommandListShown,
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
@@ -51,6 +52,26 @@ describe('command-list-view: a drawer over the editor', () => {
 
     test('not beside a wide editor', () => {
         expect(isCommandListOverlay({ narrowScreen: false, narrowEditor: false })).toBe(false);
+    });
+});
+
+describe('command-list-view: shown or hidden for a question on the lines (#4944, #4949)', () => {
+    test('a drawer over the editor is hidden while a lesson asks a line, also on a tablet held upright', () => {
+        const phone = isCommandListOverlay({ narrowScreen: true, narrowEditor: false });
+        const uprightTablet = isCommandListOverlay({ narrowScreen: false, narrowEditor: true });
+        for (const overlay of [phone, uprightTablet]) {
+            expect(isCommandListShown({ open: true, overlay, askingLine: true })).toBe(false);
+            expect(isCommandListShown({ open: true, overlay, askingLine: false })).toBe(true);
+        }
+    });
+
+    test('a list beside the editor stays', () => {
+        expect(isCommandListShown({ open: true, overlay: false, askingLine: true })).toBe(true);
+    });
+
+    test('a closed list stays closed', () => {
+        expect(isCommandListShown({ open: false, overlay: false, askingLine: false })).toBe(false);
+        expect(isCommandListShown({ open: false, overlay: true, askingLine: true })).toBe(false);
     });
 });
 
