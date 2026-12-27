@@ -60,6 +60,13 @@ const SmalrubyRubyConverter = {
                 converter.lookupVariableFromVariableBlock(receiver) ||
                 (isListMethod && converter.lookupListFromListBlock(receiver));
             if (!varInfo) return null;
+            // Version 1 reads `@_a_list_`, the list `a` beside the variable `a`, as a variable of that name
+            const rubyName = converter._rubyNameOfVariable(varInfo);
+            const isListAlias =
+                opcode === 'smalrubyRuby_arrayMethod' &&
+                converter.isVariableBlock(receiver) &&
+                converter._listNameOfAlias(rubyName) !== null;
+            const changed = isListAlias ? converter._lookupOrCreateList(rubyName) : varInfo;
             const mutation = buildMutation(
                 method,
                 `${opcode.replace('smalrubyRuby_', '').replace('Method', '')}MethodMenu`,
@@ -70,7 +77,7 @@ const SmalrubyRubyConverter = {
             const block = converter._createBlock(opcode, 'statement', {
                 mutation,
             });
-            converter._addField(block, 'RECEIVER', varInfo.name);
+            converter._addField(block, 'RECEIVER', changed.name);
             // The receiver is kept as the variable's name: drop its block.
             converter._discardValue(receiver);
             converter._addField(block, 'METHOD', method);
@@ -81,6 +88,18 @@ const SmalrubyRubyConverter = {
                 converter._addTextInput(block, 'ARG2', args[1], '');
             }
             return block;
+        };
+
+        // --- Helper: reject `reverse!` and others of a value ("ab".reverse!, @x.to_s.reverse!) ---
+        // They change a variable or a list by its name. The Ruby of a block with another block in its
+        // receiver is written so (issue #5343).
+        const rejectValueReceiverOfBang = (method, numArgs) => {
+            converter.registerOnSend(['string', 'block'], method, numArgs, () => {
+                throw new RubyToBlocksConverterError(
+                    converter._context.currentNode,
+                    converter._translator(messages.bangMethodReceiver, { METHOD: method }),
+                );
+            });
         };
 
         // --- Register string methods ---
@@ -168,6 +187,10 @@ const SmalrubyRubyConverter = {
         registerStringMethod('reverse!', 0);
         registerStringMethod('delete!', 1);
         registerStringMethod('gsub!', 2);
+        rejectValueReceiverOfBang('reverse!', 0);
+        rejectValueReceiverOfBang('delete!', 1);
+        rejectValueReceiverOfBang('gsub!', 2);
+        rejectValueReceiverOfBang('sort!', 0);
 
         // --- Helper: reject an array literal receiver ([1, 2].each, [1, 2].first, ...) ---
         // Scratch has no reporter for a list literal, so the array would be lost and the

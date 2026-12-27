@@ -80,6 +80,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 - 配列を返すメソッドの項目は、スレッドに 2 つに分けて控える（どちらも `{value, items}`）。値の文字列からは、空白を含む項目を分けなおせないため
   - `_smalrubyReturnItems`: `split` だけが書く。続けて書いたメソッド（`split(":")[0]`・`split(":").first`）が読む
   - `_smalrubyReturnArray`: `split`・`lines`・`sort`・`reverse`・`keys`・`values` が書き、ほかのメソッドは消す。`setListToReturnValue` のためだけのもので、戻り値の計算には使わない（使うと `"10:03".split(":").sort.first` のような、もうある作品の値が変わる）
+- `!` の付くメソッド（`reverse!`・`delete!`・`gsub!`・`sort!`）の受け手は、値ではなく、変える変数・リストの名前。パレットのブロックでは、欄に名前を文字で入れる（`r` と入れると Ruby は `@r.reverse!`）。その名前のものが無ければ何もせず、Ruby にも何も書かない。欄に変数のブロックなどを入れると、そのブロックの値を名前として探す。この形は Ruby に書けないので、ルビータブで直し方の分かるエラーになる（決まりは [`bridging-patterns.md`](../ruby-editor/bridging-patterns.md) の P3）
 - `setListToReturnValue` のフィールド `LIST_NAME` は、リストの id ではなく名前を持つ（甲子園の「リストに保存する」と同じ）。コードタブでリストの名前を変えても、ブロックの名前は変わらない
 - Ruby の真偽値判定（`nil`, `false`, 空文字を「偽」、それ以外を「真」）を `returnValueTruthy` で再現
 - ブロック内引数 (`_1`, `_2`) は Ruby 2.7+ の Numbered Block Parameters を意識

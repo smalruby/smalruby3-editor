@@ -236,9 +236,13 @@ end
 - 生成器は戻り値ブロックを `_rv_<番号>_` と書き（番号は、前にあるいちばん近いメソッドブロックのもの）、最後に直前の行のメソッド呼び出しをその場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理 `inlineReturnValues`）。あいだに `#` のコメントの行があっても埋めこみ、コメントは上に残す。
   - 埋めこむのはメソッドブロックの行だけ。`say("ab" * 3)`・`list("@a").push("ab" * 3)` のように `*` がかっこの中にある行は、値をもう読んだ行なので埋めこまない（次の行の戻り値は、メソッドの呼び出しをもう一度書く）。
 - **コードタブで、メソッドブロックのすぐ後ろでない所に戻り値ブロックを置いた形**も、目印の `_rv_` を Ruby に出さない。
-  - メソッドブロックが前にあるが離れている・2 回読む: そのメソッドの呼び出しをもう一度書く（`"ab".reverse` → `move(10)` → `say("ab".reverse)`）。`reverse!` などは、もう一度呼ぶと変数がまた変わるので、変数を書く（`say(@x)`）。あいだのブロックで変数が変わると、VM の値と違うことがある。
+  - メソッドブロックが前にあるが離れている・2 回読む: そのメソッドの呼び出しをもう一度書く（`"ab".reverse` → `move(10)` → `say("ab".reverse)`）。`reverse!` などは、もう一度呼ぶと変数がまた変わるので、変数を書く（`say(@x)`）。`say(@x.reverse!)` は変換できないので、すぐ後ろで読むときも同じ（`@x.reverse!` の行を残して `say(@x)`）。リストの `sort!`・`reverse!` の値は `@b.join(" ")`。「戻り値が真?」は `@x != ""` と書く（ブロックでは空の文字列が「偽」だが、`if @x` のブロックでは「真」になるため）。あいだのブロックで変数が変わると、VM の値と違うことがある。
   - メソッドブロックが前に無い: 値はまだ無いので、VM が返す値を書く。戻り値は `""`（数と音符の欄では `0`、色の欄では `"#000000"`。`move("")` はエラーになる）、「戻り値が真?」は `false`、「リスト [a] を戻り値にする」は空の配列（`@a = []`、v1 は `list("@a").clear`）。「リスト [ ] を戻り値にする」のリストが空白のときと、「戻り値」「戻り値が真?」だけを単独で置いたとき（何の欄にも入れていないとき）は、何もしないので何も書かない（`false` の行を書くと、変換し直したときに「0 < 0」のブロックになる）。
   - 「前」は、同じ列の上のブロックと、それを囲む C 型のブロックの上のブロックだけを見る。前の C 型のブロックの中・くり返しの 1 つ前の回・ほかの定義の中で動いたメソッドの値は見ない。
+- **`!` の付くメソッド（`reverse!`・`delete!`・`gsub!`・`sort!`）の受け手**は、変える変数・リストの**名前**。変換器が作るブロックは名前をフィールド `RECEIVER` に持つが、**パレットから置いてメニューで `reverse!` を選んだブロックは、`RECEIVER` が文字の欄（入力）のまま**。VM はどちらの形も、名前で変数（`String`）・リスト（`Array`）を探す（スプライトのものが先、次にステージ）。生成器（`changedReceiverOf`）も同じ探し方で書く。
+  - その名前のものがある: `@r.reverse!`・`@a.sort!`。変換し直すと、フィールドの形になる。同じ名前の変数があるリストは `@_a_list_.sort!`（v1 でも、フィールドの名前は `a` に戻す）。
+  - 無い（`hello` のまま置いた）: ブロックは何もしないので、何も書かない。戻り値を読むブロックには、VM と同じ空の値を書く（上の「メソッドブロックが前に無い」と同じ `""`・`0`・`false`。「リスト [a] を戻り値にする」は `@a = [""]`）。
+  - 欄にブロックを入れた（変数のブロックなど）: VM はブロックの**値**を名前として探すので、Ruby では書けない。`@r.reverse!` と書くと `@r` が変わってしまうため、`@r.to_s.reverse!` と書き、変換器が直し方の分かるエラーにする（`bangMethodReceiver`）。
 - 1 つの文の中で 2 つ以上の値を使うとき（`("ab" * 3).length + "cd".reverse.length`）は「最後に動いた」が正しくないので、それぞれの値をスプライトの変数 `@_ret1` / `@_ret2` に控える（`return-value-temps.js`）。コードで使っている `@_retN` の番号は飛ばす。
 - 式の中のかっこ（`"ab".reverse + ("cd".reverse + "ef".reverse)`）と `begin ... end` の値は、かっこの中では控えず、外の文がまとめて控える（`core.js` の `_visitStatementsInExpression`）。中と外を別々に控えると、同じ番号が重なって値が上書きされる。番号は文ごとに `@_ret1` から使う。
 - 配列・ハッシュのリテラルの要素の呼び出し（`@a = [foo(1), "ab".reverse]`）は、リテラルを作るブロックの列の前に置く（`expressions-literals.js` の `_visitElement`）。リテラルと `@h[:a] = ...` は 1 つの文が続きのブロックの列になるので、値を 2 つ以上使うかは列の全部のブロックを見て決める（`_valueBlocksIn`）。`@a = ["ab".reverse, "cd".reverse]` は `@a = [@_ret1, @_ret2]` になる。
@@ -279,9 +283,9 @@ say(@_ret1.length + @_ret2.length)
   - `reverse!` などの変えるメソッドは、その行を残し、変えたあとの変数を項目にする（`@x.reverse!` と `@a = [@x]`）。リストの `sort!`・`reverse!` の値は項目を空白でつないだ文字列なので、`@b.join(" ")` を項目にする。
 - **コードタブで、配列の `reverse` と `[]` の受け手に文字列を入れた形**: VM は文字列を空白で分けた項目として読む。`"ab cd".reverse`・`"ab cd"[0]` と書くと文字列のメソッドになるので、`"ab cd".split(" ").reverse`・`"ab cd".split(" ")[0]` と書く（`split` でない配列のあとの `[]` は `.join(" ").split(" ")[0]`）。
 
-**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
+**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`。
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）。
 
 ### P4. 配列とリスト
 

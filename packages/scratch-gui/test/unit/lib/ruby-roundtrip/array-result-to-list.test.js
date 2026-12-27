@@ -348,6 +348,9 @@ describe('on the VM', () => {
                     topLevel: false,
                 },
             },
+            'a method put from the palette that changes a variable by its name': {
+                b1: block('smalrubyRuby_stringMethod', { METHOD: ['reverse!', null] }, { RECEIVER: [1, [10, 'a']] }),
+            },
             'a method that changes a variable by its name': {
                 b1: block('smalrubyRuby_stringMethod', { METHOD: ['reverse!', null], RECEIVER: ['a', null] }),
             },

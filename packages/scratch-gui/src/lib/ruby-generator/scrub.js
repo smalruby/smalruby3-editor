@@ -13,6 +13,8 @@ const START_MARKER = '@ruby:comment_position:start';
  */
 export const isLoopConditionCall = (comment) => rubyMarkersOf(comment).includes('@ruby:loop_condition_call');
 
+const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
+
 const hasMarker = (comment, marker) => rubyMarkersOf(comment).includes(marker);
 
 /**
@@ -250,6 +252,10 @@ export const caseInfoOf = (Generator, block) => {
 const isCaseSubjectCall = (Generator, block) => {
     const id = Generator.rubyMarkerValue(block, '@ruby:case_subject_call:');
     if (id === null) return false;
+    // Changed to `reverse!` on the blocks screen: its line is written, as `case @x.reverse!` cannot be converted
+    if (METHOD_OPCODE_PATTERN.test(block.opcode) && Generator.getFieldValue(block, 'METHOD')?.endsWith('!')) {
+        return false;
+    }
     for (let b = Generator.getBlock(block.next); b; b = Generator.getBlock(b.next)) {
         const caseInfo = caseInfoOf(Generator, b);
         if (caseInfo && caseInfo.id === id) return true;
@@ -271,8 +277,6 @@ export const statementsBefore = function* (Generator, block) {
         child = parent;
     }
 };
-
-const METHOD_OPCODE_PATTERN = /^smalrubyRuby_(?:string|array|hash)Method$/;
 
 /**
  * The code of the value of a block that calls a method of the subject of a `case`, or that saves its value.

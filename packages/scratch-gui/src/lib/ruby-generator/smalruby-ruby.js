@@ -56,6 +56,72 @@ export default function (Generator) {
     };
 
     /**
+     * Whether a method block changes its receiver (`reverse!`).
+     * @param {object} methodBlock - The method block.
+     * @returns {boolean} true if it does.
+     */
+    const isBangMethod = (methodBlock) => (Generator.getFieldValue(methodBlock, 'METHOD') || '').endsWith('!');
+
+    /**
+     * The name of the variable or the list that `reverse!` and others change. The converter puts it in a field.
+     * A block put from the palette has it in a text, as it had the receiver of `reverse` (issue #5343).
+     * @param {object} methodBlock - The method block.
+     * @returns {?string} The name, or null when a block is in the receiver: the VM takes its value as the name.
+     */
+    const changedNameOf = function (methodBlock) {
+        if (!methodBlock.inputs || !methodBlock.inputs.RECEIVER) {
+            return Generator.getFieldValue(methodBlock, 'RECEIVER') || '';
+        }
+        const receiver = receiverBlockOf(methodBlock);
+        if (!receiver) return '';
+        if (!receiver.shadow && receiver.opcode !== 'text') return null;
+        const [field] = Object.values(receiver.fields || {});
+        return field ? String(field.value) : '';
+    };
+
+    /**
+     * What `reverse!` and others change, as the VM looks for it: a variable for a String, a list for an Array.
+     * @param {object} methodBlock - The method block.
+     * @returns {?{code: string, isList: boolean}} The receiver in Ruby, or null when there is nothing with the
+     *     name: the block does nothing.
+     */
+    const changedReceiverOf = function (methodBlock) {
+        const name = changedNameOf(methodBlock);
+        if (name === null) {
+            // Ruby cannot say it. `@r.reverse!` would change `@r`, which the block does not do. The converter
+            // tells what to do for `@r.to_s.reverse!`.
+            const code = Generator.valueToCode(methodBlock, 'RECEIVER', Generator.ORDER_RECEIVER);
+            return { code: `${code || Generator.quote_('')}.to_s`, isList: false };
+        }
+        const isArray = methodBlock.opcode === 'smalrubyRuby_arrayMethod';
+        const variable = () => Generator.variableNameByName(name);
+        const list = () => Generator.listNameByName(name);
+        let code = isArray ? list() : variable();
+        if (code) return { code, isList: isArray };
+        // `@a.reverse!` in Ruby comes back as written, also when the project has only the other one
+        if (methodBlock.inputs && methodBlock.inputs.RECEIVER) return null;
+        code = isArray ? variable() : list();
+        return code ? { code, isList: !isArray } : null;
+    };
+
+    /**
+     * The value of `reverse!` and others: the variable after it is changed, as calling the method again would
+     * change it again. `say(@x.reverse!)` cannot be converted either.
+     * @param {object} methodBlock - The method block.
+     * @returns {?Array} The code and its order, or null when the block does nothing: its value is empty.
+     */
+    const changedValueOf = function (methodBlock) {
+        const changed = changedReceiverOf(methodBlock);
+        if (!changed) return null;
+        // The VM returns the items of a list joined with a space
+        if (methodBlock.opcode === 'smalrubyRuby_arrayMethod' && changed.isList) {
+            const list = String(Generator.version) === '1' ? `list(${Generator.quote_(changed.code)})` : changed.code;
+            return [`${list}.join(" ")`, Generator.ORDER_FUNCTION_CALL];
+        }
+        return [changed.code, Generator.ORDER_ATOMIC];
+    };
+
+    /**
      * Whether the value of a method block is an array in the Ruby of the block (issue #5339).
      * @param {object} methodBlock - The method block.
      * @returns {boolean} true if it is.
@@ -79,7 +145,7 @@ export default function (Generator) {
      * @returns {boolean} true if it is.
      */
     const isMadeFromList = function (methodBlock, listName) {
-        if (Generator.getFieldValue(methodBlock, 'RECEIVER') === listName) return true;
+        if (isBangMethod(methodBlock) && changedNameOf(methodBlock) === listName) return true;
         const reads = (block) => {
             if (!block) return false;
             if (block.fields && block.fields.LIST && block.fields.LIST.value === listName) return true;
@@ -180,17 +246,12 @@ export default function (Generator) {
     // --- Method call expression builder ---
     const buildMethodCallExpr = function (block) {
         const method = Generator.getFieldValue(block, 'METHOD') || 'reverse';
-        const isBang = method.endsWith('!');
 
         let receiver;
-        if (isBang) {
-            const varName = Generator.getFieldValue(block, 'RECEIVER') || '';
-            // Array bang methods (sort!, reverse!) reference the LIST
-            // variant; string bang methods reference the SCALAR variant.
-            // target-applier.js (issue #634) drops the eager SCALAR
-            // entry when an array literal also creates a same-name LIST,
-            // so try both stores.
-            receiver = Generator.variableNameByName(varName) || Generator.listNameByName(varName) || 'nil';
+        if (isBangMethod(block)) {
+            const changed = changedReceiverOf(block);
+            if (!changed) return null;
+            receiver = changed.code;
         } else {
             receiver =
                 hashReceiver(block) ||
@@ -235,9 +296,9 @@ export default function (Generator) {
     // Always generate as statement. Post-processing inlines _rv_ references.
     const generateMethodCall = function (block) {
         const expr = buildMethodCallExpr(block);
-        const method = Generator.getFieldValue(block, 'METHOD') || '';
-        // To read the value again, `reverse!` must not be called again: its value is the variable
-        returnSourceOf(block).code = method.endsWith('!') ? expr.slice(0, expr.indexOf(`.${method}`)) : expr;
+        // `reverse!` of a name that is not there does nothing
+        if (expr === null) return '';
+        returnSourceOf(block).code = expr;
         return `${expr}\n`;
     };
 
@@ -302,6 +363,9 @@ export default function (Generator) {
             if (!block.parent) return ['', Generator.ORDER_ATOMIC];
             return [noValueCode(block), Generator.ORDER_ATOMIC];
         }
+        if (isBangMethod(methodBlock)) {
+            return changedValueOf(methodBlock) || [noValueCode(block), Generator.ORDER_ATOMIC];
+        }
         return [returnNameOf('_rv_', methodBlock), returnValueOrder(methodBlock)];
     };
 
@@ -312,6 +376,13 @@ export default function (Generator) {
             // By itself nothing is written, as for the return value above: a line of `false` becomes "0 < 0"
             // when it is converted back (issue #5337)
             return [block.parent ? 'false' : '', Generator.ORDER_ATOMIC];
+        }
+        if (isBangMethod(methodBlock)) {
+            const changed = changedValueOf(methodBlock);
+            // Not `if @x`: an empty text is false for this block, but true in the blocks of `if @x`
+            return changed
+                ? [`${changed[0]} != ${Generator.quote_('')}`, Generator.ORDER_EQUALS]
+                : ['false', Generator.ORDER_ATOMIC];
         }
         return [returnNameOf('_rv_truthy_', methodBlock), returnValueOrder(methodBlock)];
     };
@@ -325,26 +396,19 @@ export default function (Generator) {
             .find(Boolean);
         const name = lvar ? lvar[1] : Generator.listNameByName(Generator.getFieldValue(block, 'LIST_NAME'));
         const methodBlock = methodBlockBefore(block);
-        const value = methodBlock ? returnNameOf('_rv_', methodBlock) : null;
+        const isBang = Boolean(methodBlock) && isBangMethod(methodBlock);
+        const value = methodBlock && !isBang ? returnNameOf('_rv_', methodBlock) : null;
         // The list is not chosen yet, or it is not there: the block does nothing, so only the method is left.
-        if (!name) return methodBlock && methodBlock.next === block.id ? `${value}\n` : '';
+        if (!name) return value && methodBlock.next === block.id ? `${value}\n` : '';
         const isVersion1 = String(Generator.version) === '1';
         const list = `list(${Generator.quote_(name)})`;
-        if (!value) return isVersion1 ? `${list}.clear\n` : `${name} = []\n`;
+        if (!methodBlock) return isVersion1 ? `${list}.clear\n` : `${name} = []\n`;
         if (returnsArray(methodBlock)) {
             return isVersion1 ? `${list}.replace(${value})\n` : `${name} = ${value}\n`;
         }
-        // `[@x.reverse!]` cannot be converted: the item is the variable after the method has changed it. The VM
-        // returns the items of a list joined with a space.
+        // The value of `reverse!` of a name that is not there is an empty text, one item too
         const method = Generator.getFieldValue(methodBlock, 'METHOD') || '';
-        let item = value;
-        if (method.endsWith('!')) {
-            item = returnSourceOf(methodBlock).code;
-            const changed = Generator.listNameByName(Generator.getFieldValue(methodBlock, 'RECEIVER'));
-            if (methodBlock.opcode === 'smalrubyRuby_arrayMethod' && changed) {
-                item = `${isVersion1 ? `list(${Generator.quote_(changed)})` : item}.join(" ")`;
-            }
-        }
+        const [item] = isBang ? changedValueOf(methodBlock) || [Generator.quote_('')] : [value];
         const setOneItem = (code) =>
             isVersion1 ? `${list}.clear${LINE_BREAK_AFTER_INLINE}${list}.push(${code})\n` : `${name} = [${code}]\n`;
         // The list is emptied before the item is put in it, so a value made from the same list is kept in a
@@ -401,7 +465,7 @@ export default function (Generator) {
             '(?!(?:"(?:[^"\\\\\\n]|\\\\.)*"|[^\\s"])+ [-+*/]?= )' +
             '\\S[^\\n]*';
         const callPattern =
-            '\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?';
+            '\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?';
         const call = new RegExp(`^[ \\t]*(${statementPattern}${callPattern})$`);
         const star = new RegExp(`^[ \\t]*(${statementPattern} \\* [^\\n]+)$`);
         const methodLineOf = (line) => line.match(call) || (hasStarOutsideCall(line) ? line.match(star) : null);
