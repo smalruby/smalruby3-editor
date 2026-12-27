@@ -1748,6 +1748,8 @@ export default {
         '文字列（テキスト）の「{ METHOD }」はブロックにできません。\nリストに使うか、ほかのブロックで書きかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         'ハッシュに直接「{ METHOD }」は使えません。\n先にハッシュを変数（例: @h）に入れてから、@h.{ METHOD } のように使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue':
+        '「{ NAME }」は値を返さないメソッドです。\n値を使うときは、「{ NAME }」の中に、値を返す return を書いてください（例: return 1）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclass定義の中に直接置くことはできません。\nイベントブロック（例: when_flag_clicked）やメソッド定義（def）の中で使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':

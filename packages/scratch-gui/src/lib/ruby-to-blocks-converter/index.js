@@ -112,7 +112,8 @@ class RubyToBlocksConverter extends Visitor {
             this._finish(blocks, parseResult, code);
 
             return true;
-        } catch (e) {
+        } catch (thrown) {
+            const e = thrown instanceof RubyToBlocksConverterError ? this._explainCallWithoutValue(thrown) : thrown;
             let error;
             if (e instanceof RubyToBlocksConverterError) {
                 const loc = this._getLoc(e.node);

@@ -17,6 +17,9 @@ const ContextUtils = {
             procedureCallBlocks: Object.create(null),
             // procedures_call block id -> the node of the call (#3162)
             procedureCallNodes: Object.create(null),
+            // The nodes of the calls of methods that return no value, where a value is needed
+            // (method-without-value.js, issue #5316)
+            callsWithoutValue: [],
             extensionIDs: new Set(),
 
             methodCallIndices: Object.create(null),

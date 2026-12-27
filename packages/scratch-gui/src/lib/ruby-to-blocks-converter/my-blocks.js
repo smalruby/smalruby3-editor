@@ -188,6 +188,7 @@ const MyBlocksConverter = {
             if (returnsValue && !procedure.hasReturnValue) {
                 procedure.valueCallNodesToCheck.push(converter._context.currentNode);
             }
+            if (converter.isValueContext() && !returnsValue) converter._noteCallWithoutValue(node);
 
             // The number of the variable that keeps the value until the line reads it, when another call may follow
             let keptNumber = null;
@@ -640,9 +641,9 @@ const MyBlocksConverter = {
             // Only for the calls in the `def`: from here `hasReturnValue` tells whether it returns a value.
             delete procedure.endsWithValue;
             // A call before the `def` (or in it) used as a value, of a method that returns nothing: the same
-            // error as when the `def` comes first (issue #2167).
+            // error as when the `def` comes first (issue #2167, #5316).
             if (!procedure.hasReturnValue && procedure.valueCallNodesToCheck.length > 0) {
-                throw converter._wrongInstructionError(procedure.valueCallNodesToCheck[0]);
+                throw converter._methodWithoutValueError(procedure.valueCallNodesToCheck[0]);
             }
 
             updateBooleanArguments(converter, procedure);
