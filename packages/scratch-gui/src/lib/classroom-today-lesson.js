@@ -10,7 +10,8 @@
  *   先生の［授業］と同じ `compareLessonOrder` で比べ、応答の順に左右されないようにする。授業日が今日の課題では、
  *   生徒の「今日の課題」も名前の順なので、カードで映す参加コードと同じ課題になる（#4917）。
  *   最後に授業をした課題（C6・「前回」）は逆の順（名前の順で後のもの）なので、生徒の「今日の課題」（いちばん近い
- *   授業日の、名前の順で先のもの）と違うことがある。［今日の授業にする］で 📌 が付けばそろう。
+ *   授業日の、名前の順で先のもの）と違うことがある。［⛶ 全画面で映す］は、違うあいだは先に今日の授業に
+ *   するか確かめるので（`projectsStudentToday`）、映す参加コードと生徒のいちばん上は食い違わない。
  * - 日付は先生の時間帯で数える（`lessonDateKey`）。サーバーの［今日の授業にする］は日本時間の今日に
  *   するので、日本の先生では同じ日になる。
  */
@@ -151,9 +152,9 @@ const suggestTodayLesson = (classrooms, { now = Date.now(), numberOf = {}, today
 };
 
 /**
- * 「いまの課題」カードに［⛶ 全画面で映す］を出すか（#4099）。今日の授業のカードがあるあいだは、
+ * 「いまの課題」カードに参加コードと［⛶ 全画面で映す］を出すか（#4099）。今日の授業のカードがあるあいだは、
  * 2 つのカードが同じ課題を出すときだけ出す。別の課題を出すあいだに出すと、今日の授業でない課題の
- * 参加コードを映してしまうため（参加コードはカードに残す）。
+ * 参加コードを、先生が映したり読み上げたりしてしまうため。
  * @param {?{classroom: object}} suggestion - 今日の授業のカードの課題（`suggestTodayLesson`）。カードが無ければ null
  * @param {?{classroom: object}} current - 「いまの課題」カードの課題（`streamTodayAssignment`）
  * @returns {boolean} 出すなら true
@@ -163,6 +164,17 @@ const showsCurrentFullscreen = (suggestion, current) => {
     if (!suggestion || !suggestion.classroom) return true;
     return suggestion.classroom.classroomId === current.classroom.classroomId;
 };
+
+/**
+ * 今日の授業のカードの課題が、いま生徒の課題の一覧のいちばん上（「今日の課題」の帯）に出ている課題か。
+ * 生徒は題名を読まずにいちばん上を押すので、違うあいだに映すと、映した参加コードの課題と、生徒が開く課題が
+ * 別になる。そのときは、先に今日の授業にするかを確かめてから映す。
+ * @param {?object} classroom - 今日の授業のカードの課題
+ * @param {?object} studentToday - 生徒の「今日の課題」（`streamTodayAssignment` の課題）。無ければ null
+ * @returns {boolean} 同じなら true
+ */
+const projectsStudentToday = (classroom, studentToday) =>
+    !!classroom && !!studentToday && classroom.classroomId === studentToday.classroomId;
 
 /**
  * ［今日の授業にする］で変わる授業日（確かめのダイアログの「12/15 → 今日 12/14」）。
@@ -212,6 +224,7 @@ export {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
     isTodayLessonApplied,
+    projectsStudentToday,
     showsCurrentFullscreen,
     suggestTodayLesson,
     todayLessonCandidates,

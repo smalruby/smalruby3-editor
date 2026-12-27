@@ -34,7 +34,6 @@ import {
     sendClassroomStudentEvent,
     submitOpenState,
 } from '../lib/classroom-student-analytics.js';
-import { isUnchangedSinceSubmit } from '../lib/classroom-unsent-changes.js';
 import {
     forgetStudentView,
     peekStudentView,
@@ -42,6 +41,7 @@ import {
     rememberStudentView,
     studentViewToRemember,
 } from '../lib/classroom-student-view-memory.js';
+import { isUnchangedSinceSubmit } from '../lib/classroom-unsent-changes.js';
 import {
     projectHasBlocks,
     shouldOfferCurrentSubmission,

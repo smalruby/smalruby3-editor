@@ -181,7 +181,8 @@ const compareRank = (a, b) => {
  *    これからの授業を先にする）。
  * 同じ日の課題が複数あれば、標準課題の第何時の小さいもの（#3920。先生は「第 3 時の課題」のように
  * 第何時で指示するため。先生の［授業］と生徒の一覧の今日の並び（`compareLessonOrder`・#3908）とそろえる）。
- * 第何時が分からない課題は番号のある課題の後ろ。その次は名前順。日付は利用者の時間帯で数える（`lessonDateKey`）。
+ * 第何時が分からない課題は番号のある課題の後ろ。その次は名前順、名前も同じなら作った順、最後は `classroomId` の順
+ * （「今日の授業」のカードの `suggestTodayLesson` と同じ。応答の順に左右されない）。日付は利用者の時間帯で数える（`lessonDateKey`）。
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
  * @param {number} now - いまの時刻（ms epoch）
  * @param {object} [options] - options
@@ -196,9 +197,16 @@ const currentAssignmentFor = (classrooms, now, { numberOf = {} } = {}) => {
         const date = lessonDateKey(c);
         if (!date) continue;
         const diff = dayNumber(date) - today;
-        // 並べる順: 日数の差 → これからの授業を先 → 第何時 → 名前。
+        // 並べる順: 日数の差 → これからの授業を先 → 第何時 → 名前 → 作った順 → classroomId。
         const number = numberOf && Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity;
-        const rank = [Math.abs(diff), diff < 0 ? 1 : 0, number, c.assignmentName || c.className || ''];
+        const rank = [
+            Math.abs(diff),
+            diff < 0 ? 1 : 0,
+            number,
+            c.assignmentName || c.className || '',
+            String(c.sortDate || c.createdAt || ''),
+            String(c.classroomId || ''),
+        ];
         if (!best || compareRank(rank, best.rank) < 0) best = { classroom: c, date, rank };
     }
     return best ? { classroom: best.classroom, date: best.date, isToday: best.rank[0] === 0 } : null;

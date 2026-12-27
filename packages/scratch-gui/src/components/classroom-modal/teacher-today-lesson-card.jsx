@@ -4,6 +4,7 @@
  * ［今日の授業にする］は確かめのダイアログで、今日の課題（📌）にすることと授業日を今日にすることを
  * まとめて行う。Google でログインし、クラスが Google Classroom のクラスとつながっている先生には、
  * 「Google Classroom にも投稿する」を最初からチェックして出す（投稿済みなら「投稿済み」と出して送らない）。
+ * ［⛶ 全画面で映す］は、生徒の「今日の課題」が別の課題のあいだは、同じダイアログで今日の授業にしてから映す。
  * Microsoft でログインした先生には、Google Classroom の言葉を出さない。
  * 画面の決まりは docs/classroom/ui-ux.md の「今日の授業にする」。
  */
@@ -15,6 +16,7 @@ import {
     TODAY_LESSON_REASON,
     isPostedToGoogle,
     isTodayLessonApplied,
+    projectsStudentToday,
     todayLessonDateChange,
 } from '../../lib/classroom-today-lesson.js';
 import ClassroomButton from './classroom-button.jsx';
@@ -174,6 +176,18 @@ const messages = defineMessages({
         description: "Line of the dialog of [Make it today's lesson] when the assignment is posted already (#3815)",
         id: 'gui.classroom.todayLesson.confirmPosted',
     },
+    makeAndShow: {
+        defaultMessage: "Make it today's lesson and show it",
+        description:
+            "Button of the dialog of [Show on the full screen] while the students see another assignment on top: makes it today's lesson, then shows its join code on the full screen",
+        id: 'gui.classroom.todayLesson.makeAndShow',
+    },
+    studentToday: {
+        defaultMessage: 'The students see "{name}" on top now.',
+        description:
+            "Line of the dialog of [Show on the full screen]: the assignment on top of the students' list is another one",
+        id: 'gui.classroom.todayLesson.studentToday',
+    },
     cancel: {
         defaultMessage: 'Cancel',
         description: 'Cancel button of a confirmation dialog in class management',
@@ -265,9 +279,21 @@ const groupAroundPhrase = (parts, phrase) => {
  * @param {number} props.now - the current time (ms epoch)
  * @param {Function} props.onCancel - closes the dialog
  * @param {Function} props.onConfirm - ({postToGoogle}) => void
+ * @param {boolean} [props.showAfter] - opened from［⛶ 全画面で映す］: the assignment is shown after it is made
+ * @param {?object} [props.studentToday] - the assignment on top of the students' list now
  * @returns {React.ReactElement} the dialog
  */
-const TodayLessonDialog = ({ applied = false, canPostToGoogle, classroom, isLoading, now, onCancel, onConfirm }) => {
+const TodayLessonDialog = ({
+    applied = false,
+    canPostToGoogle,
+    classroom,
+    isLoading,
+    now,
+    onCancel,
+    onConfirm,
+    showAfter = false,
+    studentToday = null,
+}) => {
     const intl = useIntl();
     const posted = isPostedToGoogle(classroom);
     const [post, setPost] = useState(canPostToGoogle && !posted);
@@ -279,6 +305,9 @@ const TodayLessonDialog = ({ applied = false, canPostToGoogle, classroom, isLoad
     );
     const change = todayLessonDateChange(classroom, now);
     const to = shortDate(intl, change.to);
+    let confirmMessage = messages.make;
+    if (applied) confirmMessage = messages.postOnly;
+    else if (showAfter) confirmMessage = messages.makeAndShow;
     let dateLine;
     if (!change.changes) dateLine = intl.formatMessage(messages.confirmDateSame, { to });
     else if (change.from)
@@ -288,7 +317,7 @@ const TodayLessonDialog = ({ applied = false, canPostToGoogle, classroom, isLoad
         <ClassroomConfirmDialog
             cancelLabel={intl.formatMessage(messages.cancel)}
             cancelTestId="classroom-today-lesson-cancel"
-            confirmLabel={intl.formatMessage(applied ? messages.postOnly : messages.make)}
+            confirmLabel={intl.formatMessage(confirmMessage)}
             confirmTestId="classroom-today-lesson-confirm"
             isLoading={isLoading}
             testId="classroom-today-lesson-dialog"
@@ -297,6 +326,11 @@ const TodayLessonDialog = ({ applied = false, canPostToGoogle, classroom, isLoad
             onConfirm={handleConfirm}
         >
             <ul className={styles.todayLessonDialogList}>
+                {showAfter && studentToday ? (
+                    <li data-testid="classroom-today-lesson-student-today">
+                        {intl.formatMessage(messages.studentToday, { name: nameOf(studentToday) })}
+                    </li>
+                ) : null}
                 <li>{intl.formatMessage(messages.confirmPin)}</li>
                 <li data-testid="classroom-today-lesson-date-change">{dateLine}</li>
                 {canPostToGoogle && posted ? (
@@ -331,6 +365,8 @@ TodayLessonDialog.propTypes = {
     now: PropTypes.number.isRequired,
     onCancel: PropTypes.func.isRequired,
     onConfirm: PropTypes.func.isRequired,
+    showAfter: PropTypes.bool,
+    studentToday: PropTypes.object,
 };
 
 /**
@@ -338,6 +374,7 @@ TodayLessonDialog.propTypes = {
  * @param {object} props - component props
  * @param {?{classroom: object, reason: string, previous: ?object}} props.suggestion - from `suggestTodayLesson`
  * @param {Array<object>} props.choices - the assignments the teacher can choose instead (board order)
+ * @param {?object} props.studentToday - the assignment on top of the students' list now (`streamTodayAssignment`)
  * @param {?string} props.todayId - the class's 📌
  * @param {boolean} props.canPostToGoogle - offer posting to Google Classroom
  * @param {boolean} props.showGoogleWords - the teacher signed in with Google (else no Google Classroom words)
@@ -356,6 +393,7 @@ const TeacherTodayLessonCard = ({
     isLoading = false,
     now,
     showGoogleWords = false,
+    studentToday = null,
     suggestion,
     todayId,
     onChoose,
@@ -366,7 +404,8 @@ const TeacherTodayLessonCard = ({
 }) => {
     const intl = useIntl();
     const [listOpen, setListOpen] = useState(false);
-    const [confirming, setConfirming] = useState(false);
+    // 確かめのダイアログ: null（閉じている）・'make'（［今日の授業にする］）・'show'（［⛶ 全画面で映す］）。
+    const [confirming, setConfirming] = useState(null);
     const classroom = suggestion ? suggestion.classroom : null;
     const handleToggleList = useCallback(() => setListOpen((open) => !open), []);
     // ほかのメニューと同じく、Esc と一覧の外のクリックで閉じる（#4098）。閉じ方は use-dismiss-menu.js に
@@ -386,21 +425,28 @@ const TeacherTodayLessonCard = ({
         [onChoose],
     );
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
-    const handleFullscreen = useCallback(() => onShowFullscreen(classroom), [onShowFullscreen, classroom]);
-    const handleAsk = useCallback(() => setConfirming(true), []);
-    const handleCancel = useCallback(() => setConfirming(false), []);
+    // 生徒は題名を読まずにいちばん上を押すので、映す課題と生徒のいちばん上が違うままでは映さない。
+    const askBeforeShow = !!onMakeTodayLesson && !projectsStudentToday(classroom, studentToday);
+    const handleFullscreen = useCallback(() => {
+        if (askBeforeShow) setConfirming('show');
+        else onShowFullscreen(classroom);
+    }, [askBeforeShow, onShowFullscreen, classroom]);
+    const handleAsk = useCallback(() => setConfirming('make'), []);
+    const handleCancel = useCallback(() => setConfirming(null), []);
     const handleConfirm = useCallback(
         async ({ postToGoogle }) => {
             const result = await onMakeTodayLesson(classroom, { postToGoogle });
-            setConfirming(false);
+            setConfirming(null);
             if (!result) return;
             onChoose(null);
             let message = messages.done;
             if (result.posted)
                 message = result.topicApplied === false ? messages.donePostedNoTopic : messages.donePosted;
             onDone(intl.formatMessage(message, { name: nameOf(classroom) }));
+            // 投稿だけ失敗したときは、エラーが読めるように映さずに残す（もう一度押せば、そのまま映る）。
+            if (confirming === 'show' && result.posted !== false) onShowFullscreen(classroom);
         },
-        [onMakeTodayLesson, onChoose, onDone, classroom, intl],
+        [onMakeTodayLesson, onChoose, onDone, onShowFullscreen, confirming, classroom, intl],
     );
     if (!classroom) return null;
     const applied = isTodayLessonApplied(classroom, todayId, now);
@@ -547,6 +593,8 @@ const TeacherTodayLessonCard = ({
                     classroom={classroom}
                     isLoading={isLoading}
                     now={now}
+                    showAfter={confirming === 'show'}
+                    studentToday={studentToday}
                     onCancel={handleCancel}
                     onConfirm={handleConfirm}
                 />
@@ -566,6 +614,7 @@ TeacherTodayLessonCard.propTypes = {
         previous: PropTypes.object,
         reason: PropTypes.string.isRequired,
     }),
+    studentToday: PropTypes.object,
     todayId: PropTypes.string,
     onChoose: PropTypes.func.isRequired,
     onDone: PropTypes.func.isRequired,

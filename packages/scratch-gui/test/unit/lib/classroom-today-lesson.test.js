@@ -230,6 +230,29 @@ describe('suggestTodayLesson: same-day assignments without a session number (#49
         expect(idsInBothOrders([named('x2', '同じ課題'), named('x1', '同じ課題')])).toEqual(['x1', 'x1']);
     });
 
+    test("the current assignment and the student's banner agree with the card on the same name too", () => {
+        const early = named('x2', '同じ課題', { sortDate: new Date(2026, 11, 14, 8).toISOString() });
+        const late = named('x1', '同じ課題', { sortDate: new Date(2026, 11, 14, 9).toISOString() });
+        const same = [named('x2', '同じ課題'), named('x1', '同じ課題')];
+        for (const [list, id] of [
+            [[early, late], 'x2'],
+            [[late, early], 'x2'],
+            [same, 'x1'],
+            [[...same].reverse(), 'x1'],
+        ]) {
+            const assignments = list.map((x) => ({
+                classroomId: x.classroomId,
+                name: x.assignmentName,
+                sortDate: x.sortDate,
+            }));
+            expect({
+                card: suggest(list, { numberOf: {} }).classroom.classroomId,
+                current: streamTodayAssignment(null, list, NOW).classroom.classroomId,
+                banner: todayAssignmentOf({ assignments }, NOW).assignment.classroomId,
+            }).toEqual({ card: id, current: id, banner: id });
+        }
+    });
+
     test('the pinned one still wins', () => {
         const list = [named('x2', 'A の課題'), named('x1', 'B の課題')];
         expect(idsInBothOrders(list, { todayId: 'x1' })).toEqual(['x1', 'x1']);

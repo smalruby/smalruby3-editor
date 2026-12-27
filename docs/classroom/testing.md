@@ -555,18 +555,19 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-today-lesson-choice-{classroomId}` | button | 一覧の課題（押すとその課題に替える） |
 | `classroom-today-lesson-applied` | span | もう今日の授業のとき、名前の右の「✓ 今日の授業です。」 |
 | `classroom-today-lesson-make` | button | ［今日の授業にする］（もう今日の授業で、まだ投稿していない Google の先生には［Google Classroomに投稿する］） |
-| `classroom-today-lesson-fullscreen` | button | ［⛶ 全画面で映す］（いまの課題カードのものと同じ動き） |
+| `classroom-today-lesson-fullscreen` | button | ［⛶ 全画面で映す］（生徒の「今日の課題」が別の課題のあいだは、確かめのダイアログを先に出す） |
 | `classroom-today-lesson-dialog` | div (dialog) | ［今日の授業にする］の確かめのダイアログ |
+| `classroom-today-lesson-student-today` | li | ［⛶ 全画面で映す］から開いたダイアログの「生徒の画面のいちばん上は、いま「〜」です。」（生徒の「今日の課題」が無ければ出ない） |
 | `classroom-today-lesson-date-change` | li | ダイアログの授業日の行（「授業日を12/15 → 今日12/14に変えます。」など） |
 | `classroom-today-lesson-post` | input (checkbox) | 「Google Classroomにも投稿する」（Google の先生・未投稿のときだけ。最初から入っている） |
 | `classroom-today-lesson-posted` | li | 「Google Classroomに投稿済みです」（投稿済みのとき。チェックのかわり） |
 | `classroom-today-lesson-post-line` | li | もう今日の授業で［Google Classroomに投稿する］から開いたとき、チェックのかわりの投稿する旨の行 |
-| `classroom-today-lesson-confirm` / `classroom-today-lesson-cancel` | button | ダイアログの［今日の授業にする］［キャンセル］ |
+| `classroom-today-lesson-confirm` / `classroom-today-lesson-cancel` | button | ダイアログの［今日の授業にする］（［⛶ 全画面で映す］から開いたときは［今日の授業にして映す］）［キャンセル］ |
 | `classroom-board-current` | section | ストリームの左の「いまの課題」カード（授業日が今日の課題、無ければ授業日がいちばん近い課題） |
 | `classroom-board-current-title` | h3 | カードの見出し。📌 で決めた課題なら「今日の課題」、決めていなければ「いまの課題」 |
 | `classroom-board-current-name` | button | いまの課題の名前（押すと課題詳細へ） |
 | `classroom-board-current-date` | span | いまの課題の「授業日」（ラベル付き） |
-| `classroom-board-current-code` | span | いまの課題の参加コード（大きく） |
+| `classroom-board-current-code` | span | いまの課題の参加コード（大きく。今日の授業のカードが別の課題を出すあいだは出ない） |
 | `classroom-board-current-fullscreen` | button | ［⛶ 全画面で映す］（ストリームの主ボタン。今日の授業のカードがあるあいだは副ボタン。いまの課題を開き、その［⛶ 映す］画面 `classroom-projection` を出す。閉じるとストリームに戻る。今日の授業のカードと別の課題を出すあいだは出さない） |
 | `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
 | `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |

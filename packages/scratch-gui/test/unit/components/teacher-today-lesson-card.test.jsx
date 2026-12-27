@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherTodayLessonCard from '../../../src/components/classroom-modal/teacher-today-lesson-card.jsx';
@@ -61,6 +61,7 @@ const renderCard = (over = {}, onCloseClass = jest.fn(), intl = { locale: 'en' }
             reason: TODAY_LESSON_REASON.NEXT_UNTAUGHT,
             previous: lesson('1', { sortDate: '2026-12-07' }),
         },
+        studentToday: second,
         todayId: null,
         onChoose: jest.fn(),
         onDone: jest.fn(),
@@ -368,6 +369,74 @@ describe('TeacherTodayLessonCard', () => {
         const props = renderCard();
         fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
         expect(props.onShowFullscreen).toHaveBeenCalledWith(props.suggestion.classroom);
+    });
+
+    describe('[⛶ Show on the full screen] while the students see another assignment on top', () => {
+        const first = lesson('1', { sortDate: '2026-12-13' });
+
+        test("asks first, and makes it today's lesson before projecting it", async () => {
+            const order = [];
+            const props = renderCard({
+                studentToday: first,
+                onMakeTodayLesson: jest.fn(async () => {
+                    order.push('make');
+                    return { posted: null };
+                }),
+                onShowFullscreen: jest.fn(() => order.push('project')),
+            });
+            fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
+            expect(props.onShowFullscreen).not.toHaveBeenCalled();
+            expect(byTestId('classroom-today-lesson-student-today')).toHaveTextContent('第1時');
+            expect(byTestId('classroom-today-lesson-confirm')).toHaveTextContent("Make it today's lesson and show it");
+            await act(async () => {
+                fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+            });
+            expect(order).toEqual(['make', 'project']);
+            expect(props.onShowFullscreen).toHaveBeenCalledWith(expect.objectContaining({ classroomId: '2' }));
+        });
+
+        test('asks when the students have no assignment for today (every lesson date undecided)', () => {
+            const props = renderCard({ studentToday: null });
+            fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
+            expect(byTestId('classroom-today-lesson-dialog')).toBeInTheDocument();
+            expect(byTestId('classroom-today-lesson-student-today')).not.toBeInTheDocument();
+            expect(props.onShowFullscreen).not.toHaveBeenCalled();
+        });
+
+        test('cancelling neither projects nor changes anything', () => {
+            const props = renderCard({ studentToday: first });
+            fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
+            fireEvent.click(byTestId('classroom-today-lesson-cancel'));
+            expect(props.onMakeTodayLesson).not.toHaveBeenCalled();
+            expect(props.onShowFullscreen).not.toHaveBeenCalled();
+        });
+
+        test('does not project when it could not be made, or when the post failed (the error stays on the screen)', async () => {
+            for (const answer of [null, { posted: false }]) {
+                const props = renderCard({
+                    canPostToGoogle: true,
+                    studentToday: first,
+                    onMakeTodayLesson: jest.fn().mockResolvedValue(answer),
+                });
+                fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
+                await act(async () => {
+                    fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+                });
+                expect(props.onMakeTodayLesson).toHaveBeenCalled();
+                expect(props.onShowFullscreen).not.toHaveBeenCalled();
+                cleanup();
+            }
+        });
+
+        test("[Make it today's lesson] itself does not project", async () => {
+            const props = renderCard({ studentToday: first });
+            fireEvent.click(byTestId('classroom-today-lesson-make'));
+            expect(byTestId('classroom-today-lesson-confirm')).toHaveTextContent(/^Make it today's lesson$/);
+            await act(async () => {
+                fireEvent.click(byTestId('classroom-today-lesson-confirm'));
+            });
+            expect(props.onShowFullscreen).not.toHaveBeenCalled();
+        });
     });
 
     test('says the post has no topic when Google did not let the topic be set (#3824)', async () => {

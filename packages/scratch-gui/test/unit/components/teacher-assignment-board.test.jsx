@@ -2214,13 +2214,18 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
             onMakeTodayLesson: jest.fn(),
         });
         expect(byTestId('classroom-board-current-name')).toHaveTextContent('第2時');
+        expect(byTestId('classroom-board-current-code')).toBeInTheDocument();
         expect(byTestId('classroom-board-current-fullscreen')).toBeInTheDocument();
         fireEvent.click(byTestId('classroom-today-lesson-choose'));
         fireEvent.click(byTestId('classroom-today-lesson-choice-c1'));
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第1時');
         expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
-        expect(byTestId('classroom-board-current-code')).toBeInTheDocument();
+        // 今日の授業でない参加コードを、先生が読み上げないように出さない。
+        expect(byTestId('classroom-board-current-code')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
+        // 生徒のいちばん上（第2時）と違うので、映す前に確かめる。
+        fireEvent.click(byTestId('classroom-today-lesson-fullscreen'));
+        expect(byTestId('classroom-today-lesson-student-today')).toHaveTextContent('第2時');
     });
 
     test('C3 with an earlier session already taught: the current card hides its full-screen button (#4099)', () => {
@@ -2233,7 +2238,7 @@ describe('TeacherAssignmentBoard — 「今日の授業」 card on the stream (#
         });
         expect(byTestId('classroom-today-lesson-name')).toHaveTextContent('第2時');
         expect(byTestId('classroom-board-current-name')).toHaveTextContent('第1時');
-        expect(byTestId('classroom-board-current-code')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-code')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
         expect(byTestId('classroom-today-lesson-fullscreen')).toBeInTheDocument();
     });

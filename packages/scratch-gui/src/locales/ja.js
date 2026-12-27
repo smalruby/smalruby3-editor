@@ -718,6 +718,8 @@ export default {
     'gui.classroom.todayLesson.confirmDateSame': '授業日は今日{to}のままです。',
     'gui.classroom.todayLesson.confirmPost': 'Google Classroomにも投稿する（生徒のストリームのいちばん上に出ます）',
     'gui.classroom.todayLesson.confirmPosted': 'Google Classroomに投稿済みです（もう一度は投稿しません）。',
+    'gui.classroom.todayLesson.makeAndShow': '今日の授業にして映す',
+    'gui.classroom.todayLesson.studentToday': '生徒の画面のいちばん上は、いま「{name}」です。',
     'gui.classroom.todayLesson.cancel': 'キャンセル',
     'gui.classroom.todayLesson.done': '「{name}」を今日の授業にしました。',
     'gui.classroom.todayLesson.donePosted': '「{name}」を今日の授業にし、Google Classroomに投稿しました。',

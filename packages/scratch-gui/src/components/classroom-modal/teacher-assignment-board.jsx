@@ -1236,7 +1236,8 @@ BoardLoading.propTypes = {
  * @param {?{classroom: object, date: string}} props.current - the current assignment
  * @param {string} [props.fullscreenVariant] - secondary when the「今日の授業」card above has the main button (R2)
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
- * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
+ * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button and the join code
+ *     (the「今日の授業」card shows another assignment: its code is the one to read out)
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
  * @param {'undecided'|'unscheduled'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
  *     (`currentEmptyReason`: lesson dates undecided #3470 / no readable date #4194 / all past retention #3918 / none)
@@ -1393,16 +1394,20 @@ const CurrentAssignmentCard = ({
                     {current.date ? formatDateKey(intl, current.date) : '-'}
                 </span>
             </div>
-            <span className={styles.boardRowMetaLabel}>
-                <FormattedMessage
-                    defaultMessage="Join code"
-                    description="Label of the join code inside an opened assignment row"
-                    id="gui.classroom.board.joinCodeLabel"
-                />
-            </span>
-            <span className={styles.streamCardCode} data-testid="classroom-board-current-code">
-                {String(classroom.joinCode || '').toLowerCase()}
-            </span>
+            {onShowFullscreen ? (
+                <>
+                    <span className={styles.boardRowMetaLabel}>
+                        <FormattedMessage
+                            defaultMessage="Join code"
+                            description="Label of the join code inside an opened assignment row"
+                            id="gui.classroom.board.joinCodeLabel"
+                        />
+                    </span>
+                    <span className={styles.streamCardCode} data-testid="classroom-board-current-code">
+                        {String(classroom.joinCode || '').toLowerCase()}
+                    </span>
+                </>
+            ) : null}
             {onShowFullscreen ? (
                 <ClassroomButton
                     className={styles.streamCardButton}
@@ -2420,6 +2425,7 @@ const TeacherAssignmentBoard = ({
                         isLoading={isLoading}
                         now={todayNow}
                         showGoogleWords={showGoogleWords}
+                        studentToday={current ? current.classroom : null}
                         suggestion={todaySuggestion}
                         todayId={pinnedId}
                         onChoose={setChosenTodayId}

@@ -693,6 +693,8 @@ export default {
     'gui.classroom.todayLesson.confirmPost':
         "Also post it to Google Classroom (it comes on top of the students' stream)",
     'gui.classroom.todayLesson.confirmPosted': 'Already posted to Google Classroom (it is not posted again).',
+    'gui.classroom.todayLesson.makeAndShow': "Make it today's lesson and show it",
+    'gui.classroom.todayLesson.studentToday': 'The students see "{name}" on top now.',
     'gui.classroom.todayLesson.cancel': 'Cancel',
     'gui.classroom.todayLesson.done': 'Made "{name}" today\'s lesson.',
     'gui.classroom.todayLesson.donePosted': 'Made "{name}" today\'s lesson and posted it to Google Classroom.',
