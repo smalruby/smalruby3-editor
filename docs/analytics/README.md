@@ -74,7 +74,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `ruby_tab` | `containers/ruby-tab.jsx` | [`ruby-editor/`](../ruby-editor/) | ✅ |
 | `rubytee` | （いまのコードには無い） | [`rubytee/`](../rubytee/) | ✅ |
 | `classroom` | `containers/classroom-modal.jsx`（`join` / `submit`） | [`classroom/`](../classroom/) | ✅ |
-| `classroom_student` | `lib/classroom-student-analytics.js` | [`classroom/ui-ux.md`](../classroom/ui-ux.md) の「GA の計測（生徒の参加〜提出）」 | ✅ |
+| `classroom_student` | `lib/classroom-student-analytics.js` | [クラス管理の画面カタログ](../classroom/screens/student-analytics.md) の「GA の計測（生徒の参加〜提出）」 | ✅ |
 | `google_drive` | `containers/google-drive-saver-hoc.jsx` | [`google-drive/`](../google-drive/) | ✅ |
 | `mesh_v2` / `smalrubot_s1` | `containers/connection-modal.jsx` | [`mesh-v2/`](../mesh-v2/)・[`extension-smalrubot-s1/`](../extension-smalrubot-s1/) | ✅ |
 | `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |

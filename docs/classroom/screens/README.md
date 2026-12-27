@@ -24,6 +24,7 @@
 | 先生: 作品を開いたあとの「戻る帯」 | [teacher-work-bar.md](teacher-work-bar.md) |
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
+| 先生: 課題の詳細と［メンバー］ | [teacher-members.md](teacher-members.md) |
 | 先生: 課題の説明 | [teacher-assignment-description.md](teacher-assignment-description.md) |
 | 先生: 課題の「レッスン」欄 | [teacher-lesson-settings.md](teacher-lesson-settings.md) |
 | 先生: レッスンの進み具合 | [teacher-lesson-progress.md](teacher-lesson-progress.md) |
@@ -31,16 +32,22 @@
 | 先生: 課題の採点 | [teacher-grading.md](teacher-grading.md) |
 | 先生: 基準づくり | [teacher-grading-rubric.md](teacher-grading-rubric.md) |
 | 先生: 総合評価 | [teacher-grading-overall.md](teacher-grading-overall.md) |
+| 生徒: 参加コード入力 | [student-join.md](student-join.md) |
 | 生徒: 出席番号選び・席を待つ | [student-seat.md](student-seat.md) |
 | 生徒: 課題パネル・課題のページの書き方 | [student-assignment-panel.md](student-assignment-panel.md) |
 | 生徒: 参加完了・始め方 | [student-joined.md](student-joined.md) |
 | 生徒: 提出の確認・提出できました | [student-submit.md](student-submit.md) |
+| 生徒: おかえりなさい | [student-welcome.md](student-welcome.md) |
+| 生徒: クラスのストリーム（今日の課題） | [student-stream.md](student-stream.md) |
+| 生徒: 課題の一覧 | [student-class-assignments.md](student-class-assignments.md) |
+| 生徒: 課題を移る | [student-switch.md](student-switch.md) |
 | 生徒: 「提出しよう」の吹き出し | [student-submit-reminder.md](student-submit-reminder.md) |
 | 生徒: みんなの作品を見る | [student-peer-works.md](student-peer-works.md) |
 | 生徒: レッスンの課題 | [student-lesson.md](student-lesson.md) |
+| 決まり: GA の計測（参加〜提出） | [student-analytics.md](student-analytics.md) |
 | 決まり: レッスンの点と CSV | [lesson-scoring.md](lesson-scoring.md) |
 
-ここに無い画面は、まだ [`../ui-ux.md`](../ui-ux.md)（画面の説明）と [`../testing.md`](../testing.md)（data-testid の一覧）にある。順に移している。
+クラス管理の画面は、全部ここにある。新しい画面を足したら、ファイルを作ってこの表に 1 行足す。
 
 ## 1 つのファイルに書くこと
 

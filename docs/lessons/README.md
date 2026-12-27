@@ -142,7 +142,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
 最初のレッスンが入るときも、同じ既定の印で入る（`withDefaultMarks`）。先生の「進み具合」の表は、必須の列に ★、発展の列に ☆ を付ける
-（`docs/classroom/ui-ux.md` の「先生: 課題の「説明」タブのレッスン欄」と「進み具合」）。
+（`docs/classroom/screens/` の `teacher-lesson-settings.md` と `teacher-lesson-progress.md`）。
 
 | どこ | 必須 | 発展 |
 |---|---|---|
@@ -3162,7 +3162,7 @@ partner: {
   消した前の人の「おすすめ」を書き戻さないため）。
 - **クラスへ送る結果**: クラスのレッスンの課題では、進み具合といっしょに結果（`readiness: {checkedAt, missing}`）を送る
   （`readinessPayloadOf`・`lib/lessons/lesson-progress-sync.js`）。先生の「進み具合」の表に小さく出すだけで、できた数・課題クリア・
-  得点・CSV には使わない（[`docs/classroom/ui-ux.md` の「先生: 「進み具合」タブ」](../classroom/screens/teacher-lesson-progress.md#進み具合のタブ)）。
+  得点・CSV には使わない（[`docs/classroom/screens/README.md` の「先生: 「進み具合」タブ」](../classroom/screens/teacher-lesson-progress.md#進み具合のタブ)）。
   - 送るのは、課題のコースにじゅんびチェックがあり、**全部の問いに答えた**とき（途中までの答えでは「じゅんび ✓」に見えてしまうので
     送らない）。
   - `missing` は `readinessResult` の `recommendedIds`（1 回めにまちがえ、そのあと正しく答えなおしても「できた」にもしていない

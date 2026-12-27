@@ -113,4 +113,4 @@
 
 ## 計測
 
-`seat_view`・`seat_select`・`kick_request`。項目の意味は [GA の計測](../ui-ux.md#ga-の計測生徒の参加提出)。
+`seat_view`・`seat_select`・`kick_request`。項目の意味は [GA の計測](student-analytics.md)。
