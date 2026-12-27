@@ -354,6 +354,40 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    test('the blocks beside the Ruby are shrunk to fit, and their right end is not cut off (#5217)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        // それぞれのヒント 1 のプログラムだけにあるブロック
+        const pages = { 'ruby1-l1-read': 'こんにちは！', 'ruby1-l2-read': 'さわった！' };
+        for (const [challengeId, text] of Object.entries(pages)) {
+            await startChallenge(driver, challengeId);
+            await driver.wait(
+                async () => (await hintBlockText(driver)).includes(text),
+                20000,
+                `the hint blocks of ${challengeId} did not render`,
+            );
+            expect(await attrByTestId(driver, 'lesson-hint', 'data-compare')).toBe('true');
+            await driver.sleep(500);
+            const seen = await driver.executeScript(`
+                const frame = document.querySelector('[data-testid="lesson-hint-blocks"]');
+                const paths = Array.from(frame.querySelectorAll('.blocklyBlockCanvas .blocklyPath'));
+                return {frameRight: frame.getBoundingClientRect().right,
+                    blocksRight: Math.max(...paths.map((path) => path.getBoundingClientRect().right))};`);
+            expect(seen.blocksRight).toBeLessThanOrEqual(seen.frameRight);
+        }
+        // 狭い画面（768px 以下）では縦に重ねる。絵の枠も吹き出しの幅で止まり、吹き出しは横にスクロールしない
+        await driver.manage().window().setRect({ width: 700, height: 800 });
+        await driver.sleep(1000);
+        const overflow = await driver.executeScript(`
+            const body = document.querySelector('[data-testid="lesson-hint-compare"]').parentElement;
+            return body.scrollWidth - body.clientWidth;`);
+        expect(overflow).toBe(0);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
     // 画面の写真の 1 点の色（[r, g, b]）。幕は pointer-events: none で elementFromPoint に出ないので、描かれた色で見る
     const colorAt = async (x, y) => {
         const png = await driver.takeScreenshot();

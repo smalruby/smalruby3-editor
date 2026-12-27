@@ -730,8 +730,164 @@ describe('LessonHint', () => {
         const div = getByTestId('lesson-hint-blocks');
         // 500×0.8 + 16 = 416px → 見える 216px（中身 200px = 500 × 0.4）に縮める
         expect(scratchBlocks.workspace.setScale).toHaveBeenCalledWith(0.4);
-        expect(div.style.width).toBe('216px');
+        // 枠の幅は縮める前のまま（見える幅は max-width: 100% が決める。#5217）
+        expect(div.style.width).toBe('416px');
         expect(div.style.height).toBe('36px');
+    });
+
+    describe('fitting the blocks beside the Ruby', () => {
+        const BLOCKS_XML = '<xml><block type="looks_sayforsecs"></block></xml>';
+        // 横に並べた Ruby の幅と、2 つを並べる幅。flex は 2 つを style の幅に比例して縮める
+        const RUBY_WIDTH = 416;
+        let rowWidth;
+        let rect;
+        let resize;
+        let notifyResize;
+        let requestFrame;
+        let runFrame;
+        let cancelFrame;
+        let disconnect;
+        const originalResizeObserver = window.ResizeObserver;
+
+        const frameWidth = (div) => {
+            const width = parseFloat(div.style.width) || 0;
+            return Math.min(width, (width * rowWidth) / (width + RUBY_WIDTH));
+        };
+
+        const renderWideBlocks = () => {
+            const scratchBlocks = makeScratchBlocks();
+            scratchBlocks.workspace.getBlocksBoundingBox = () => ({ left: 0, top: 0, right: 500, bottom: 50 });
+            scratchBlocks.workspace.setScale = jest.fn((scale) => {
+                scratchBlocks.workspace.scale = scale;
+            });
+            const utils = renderHint({
+                scratchBlocks,
+                blocksXml: BLOCKS_XML,
+                mediaPath: './static/blocks-media/default/',
+            });
+            const div = utils.getByTestId('lesson-hint-blocks');
+            // 描いた中身の幅（左右の余白 8px を含む）
+            const drawnWidth = () => 500 * scratchBlocks.workspace.scale + 16;
+            return { ...utils, scratchBlocks, div, drawnWidth };
+        };
+
+        beforeEach(() => {
+            rowWidth = 432;
+            rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                return { width: frameWidth(this) };
+            });
+            // 次の描画（requestAnimationFrame）は、runFrame を呼ぶまで進めない
+            let frame = null;
+            requestFrame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+                frame = callback;
+                return 1;
+            });
+            cancelFrame = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {
+                frame = null;
+            });
+            runFrame = () => {
+                const callback = frame;
+                frame = null;
+                if (callback) callback();
+            };
+            resize = () => {
+                notifyResize();
+                runFrame();
+            };
+            disconnect = jest.fn();
+            window.ResizeObserver = class {
+                constructor(callback) {
+                    notifyResize = callback;
+                }
+                observe() {}
+                disconnect() {
+                    disconnect();
+                }
+            };
+        });
+
+        afterEach(() => {
+            rect.mockRestore();
+            requestFrame.mockRestore();
+            cancelFrame.mockRestore();
+            window.ResizeObserver = originalResizeObserver;
+        });
+
+        test('the frame does not get narrower than the drawn blocks after shrinking them (#5217)', () => {
+            const { div, drawnWidth } = renderWideBlocks();
+            // 500×0.8 + 16 = 416px が、同じ幅の Ruby と並んで 216px になる
+            expect(frameWidth(div)).toBe(216);
+            expect(drawnWidth()).toBeCloseTo(216);
+        });
+
+        test('the blocks keep a readable width beside the Ruby (0.55 times)', () => {
+            rowWidth = 2000;
+            const { getByTestId } = renderHint({
+                blocksXml: BLOCKS_XML,
+                ruby: 'say("Hello!", 2)',
+                scratchBlocks: makeScratchBlocks(),
+            });
+            // 100×0.55 + 16。CSS が、並べる幅の半分までこの幅を守る
+            expect(
+                getByTestId('lesson-hint-compare').firstElementChild.style.getPropertyValue(
+                    '--hint-blocks-min-width',
+                ),
+            ).toBe('71px');
+        });
+
+        test('fits the blocks again when the width of the frame changes', () => {
+            const { div, drawnWidth, scratchBlocks, unmount } = renderWideBlocks();
+            rowWidth = 232;
+            act(() => resize());
+            expect(frameWidth(div)).toBe(116);
+            expect(drawnWidth()).toBeCloseTo(116);
+            // 広がったときは元の大きさ（0.8 倍）まで戻し、それより大きくしない
+            rowWidth = 2000;
+            act(() => resize());
+            expect(scratchBlocks.workspace.scale).toBeCloseTo(0.8);
+            // 高さを書いただけの知らせでは描き直さない
+            scratchBlocks.workspace.setScale.mockClear();
+            act(() => resize());
+            expect(scratchBlocks.workspace.setScale).not.toHaveBeenCalled();
+            unmount();
+            expect(disconnect).toHaveBeenCalledTimes(1);
+        });
+
+        // 知らせの中で高さを書くと、ブラウザが「ResizeObserver loop completed with undelivered notifications」の
+        // エラーを window に上げる（dev server では画面をおおう）
+        test('fits the blocks in the next frame, not inside the ResizeObserver callback', () => {
+            const { scratchBlocks, unmount } = renderWideBlocks();
+            const { setScale } = scratchBlocks.workspace;
+            setScale.mockClear();
+            rowWidth = 232;
+            act(() => notifyResize());
+            expect(setScale).not.toHaveBeenCalled();
+            act(() => runFrame());
+            expect(setScale).toHaveBeenCalledTimes(1);
+            // 次の描画の前に吹き出しが消えたら、捨てたワークスペースに描かない
+            rowWidth = 432;
+            act(() => notifyResize());
+            unmount();
+            act(() => runFrame());
+            expect(setScale).toHaveBeenCalledTimes(1);
+        });
+
+        test('a small growth right after shrinking is ignored, so that a scroll bar does not make it flicker', () => {
+            const { scratchBlocks } = renderWideBlocks();
+            const { setScale } = scratchBlocks.workspace;
+            // 縮め直していなければ、少しの広がりにも合わせる
+            rowWidth = 452;
+            setScale.mockClear();
+            act(() => resize());
+            expect(setScale).toHaveBeenCalledTimes(1);
+            // スクロールバーが出て狭くなり（合わせ直す）、低くなって消えて元の幅に戻る（合わせ直さない）
+            rowWidth = 432;
+            act(() => resize());
+            expect(setScale).toHaveBeenCalledTimes(2);
+            rowWidth = 452;
+            act(() => resize());
+            expect(setScale).toHaveBeenCalledTimes(2);
+        });
     });
 
     test('stacks the scripts vertically so that they do not overlap in the read-only workspace', () => {

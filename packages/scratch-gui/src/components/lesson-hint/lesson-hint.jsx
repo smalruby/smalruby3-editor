@@ -377,7 +377,12 @@ const LessonHint = ({
     const intl = useIntl();
     const balloonRef = useRef(null);
     const [renderedTick, setRenderedTick] = useState(0);
-    const handleRendered = useCallback(() => setRenderedTick((t) => t + 1), []);
+    // ブロックの絵の字が読める幅（px）。Ruby と横に並べるとき、絵をこれより狭めない
+    const [blocksMinWidth, setBlocksMinWidth] = useState(0);
+    const handleRendered = useCallback((readableWidth) => {
+        setBlocksMinWidth(readableWidth);
+        setRenderedTick((t) => t + 1);
+    }, []);
     // アクティビティ図は 1 ページ目だけ（毎ページ描くと情報が多すぎる・docs/lessons/design.md の「アクティビティ図」）
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
@@ -666,7 +671,12 @@ const LessonHint = ({
                                     data-testid="lesson-hint-compare"
                                     data-stacked={stacked ? 'true' : 'false'}
                                 >
-                                    <div className={styles.compareBlocks}>{blocksPart}</div>
+                                    <div
+                                        className={styles.compareBlocks}
+                                        style={{ '--hint-blocks-min-width': `${blocksMinWidth}px` }}
+                                    >
+                                        {blocksPart}
+                                    </div>
                                     <div className={styles.compareRuby}>
                                         <LessonHintRuby ruby={ruby} />
                                     </div>

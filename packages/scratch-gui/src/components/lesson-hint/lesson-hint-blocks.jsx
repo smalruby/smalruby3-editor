@@ -8,11 +8,18 @@ import styles from './lesson-hint.css';
 
 // エディタ（BLOCKS_DEFAULT_SCALE = 0.675）より大きく描く
 const HINT_BLOCKS_SCALE = 0.8;
+// Ruby と横に並べて入らないときも、字が読める大きさ（エディタの 0.675 倍より少し小さい）
+const HINT_BLOCKS_READABLE_SCALE = 0.55;
+// Blockly の縮小の下限（既定は 0.3）。幅の広いかたまりがここで止まって右が切れないように下げておく
+const HINT_BLOCKS_MIN_SCALE = 0.1;
 const PADDING = 8;
 // ハットブロックの帽子は原点より上に描かれる（lib/backpack/block-to-image.js と同じ補正）
 const HAT_PADDING = 16;
 // スクリプトとスクリプトのあいだ（ワークスペースの単位）
 const SCRIPT_GAP = 24;
+// 縮め直したすぐあとに、枠がこれ以下しか広がらないときは描き直さない（px）。縮めて低くなると吹き出しのスクロールバーが消え、その幅だけ
+// 広がる。そこで大きく描き直すとまたスクロールバーが出て、くり返しになる
+const REFIT_GROWTH = 24;
 
 const isHatBlock = (block) => {
     const root = block.getSvgRoot && block.getSvgRoot();
@@ -37,13 +44,14 @@ const stackTopBlocks = (workspace) => {
 };
 
 /**
- * 読み取り専用ワークスペースにブロックを描き、中身の大きさに合わせて div を広げる。
+ * 読み取り専用ワークスペースにブロックを描き、中身の大きさに合わせて div を広げる。吹き出しに入らない幅なら縮める。
  * @param {object} scratchBlocks - Blocks コンテナが作った ScratchBlocks（reducers/block-display）。
  * @param {HTMLElement} div - inject する div。
  * @param {string} xml - ブロックの XML。
  * @param {string} mediaPath - ブロックの画像の置き場所。
  * @param {string} colorMode - 色のモード（lib/settings/color-mode）。
- * @returns {object} ワークスペース（dispose は呼ぶ側）。
+ * @returns {{workspace: object, readableWidth: number, refit: Function}} ワークスペース（dispose は呼ぶ側）、字が読める
+ *   大きさで描いたときの幅（px）、枠の幅が変わったときに大きさを合わせ直す関数（合わせ直したら true を返す）。
  */
 const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
     // inject は main workspace を差し替えるので、エディタのワークスペースを戻す
@@ -53,7 +61,13 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
         readOnly: true,
         media: mediaPath,
         scrollbars: false,
-        zoom: { controls: false, wheel: false, pinch: false, startScale: HINT_BLOCKS_SCALE },
+        zoom: {
+            controls: false,
+            wheel: false,
+            pinch: false,
+            startScale: HINT_BLOCKS_SCALE,
+            minScale: HINT_BLOCKS_MIN_SCALE,
+        },
         move: { scrollbars: false, drag: false, wheel: false },
         comments: false,
         collapse: false,
@@ -80,32 +94,43 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
         const [firstBlock] = workspace.getTopBlocks(false);
         const hasHat = !!firstBlock && isHatBlock(firstBlock);
         const box = workspace.getBlocksBoundingBox();
+        const contentWidth = box.right - box.left;
+        const naturalWidth = Math.max(Math.ceil(contentWidth * HINT_BLOCKS_SCALE + PADDING * 2), 1);
+        // div の幅は、縮めて描くときも縮める前の幅のままにする（見える幅は .blocks の max-width: 100% が決める）。
+        // 縮めた幅を書くと、Ruby と横に並べたとき（.compare は flex）に 2 つの分け方が変わって枠がもう一度狭くなり、
+        // 右の端が切れる
+        div.style.width = `${naturalWidth}px`;
+        const shownWidth = () => div.getBoundingClientRect().width;
+        let fittedWidth = 0;
         const fit = () => {
-            const scale = workspace.scale;
+            fittedWidth = shownWidth();
+            // 吹き出しの幅より広いかたまり（「言う」に「と」を入れたものなど）は、右が切れないように縮めて描く
+            const narrow = fittedWidth > PADDING * 2 && fittedWidth + 1 < naturalWidth;
+            const scale = narrow ? (fittedWidth - PADDING * 2) / contentWidth : HINT_BLOCKS_SCALE;
+            if (workspace.scale !== scale) workspace.setScale(scale);
             const top = PADDING + (hasHat ? HAT_PADDING * scale : 0);
-            const width = Math.ceil((box.right - box.left) * scale + PADDING * 2);
             const height = Math.ceil((box.bottom - box.top) * scale + top + PADDING);
-            div.style.width = `${Math.max(width, 1)}px`;
             div.style.height = `${Math.max(height, 1)}px`;
-            return { scale, top, width };
+            scratchBlocks.svgResize(workspace);
+            // 内容の左上が見えるように平行移動する（スクロールバーは無い）
+            workspace.translate(-box.left * scale + PADDING, -box.top * scale + top);
         };
-        let { scale, top, width } = fit();
-        // 吹き出しの幅（max-width）より広いかたまり（「言う」に「と」を入れたものなど）は、
-        // 右が切れないように縮めて描く（.blocks は max-width: 100% で overflow: hidden）
-        const shown = div.getBoundingClientRect().width;
-        if (shown > 0 && shown + 1 < width) {
-            workspace.setScale(scale * ((shown - PADDING * 2) / (width - PADDING * 2)));
-            ({ scale, top, width } = fit());
-        }
-        scratchBlocks.svgResize(workspace);
-        // 内容の左上が見えるように平行移動する（スクロールバーは無い）
-        workspace.translate(-box.left * scale + PADDING, -box.top * scale + top);
+        fit();
+        let shrunk = false;
+        const refit = () => {
+            const growth = shownWidth() - fittedWidth;
+            if (Math.abs(growth) < 1 || (shrunk && growth > 0 && growth <= REFIT_GROWTH)) return false;
+            shrunk = growth < 0;
+            fit();
+            return true;
+        };
+        const readableWidth = Math.ceil(contentWidth * HINT_BLOCKS_READABLE_SCALE + PADDING * 2);
+        return { workspace, readableWidth, refit };
     } catch (err) {
         // 描けなかったワークスペースを Blockly の一覧（common.getAllWorkspaces）に残さない
         workspace.dispose();
         throw err;
     }
-    return workspace;
 };
 
 const LessonHintBlocks = ({ scratchBlocks, xml, mediaPath, colorMode = DEFAULT_MODE, onRendered }) => {
@@ -114,17 +139,35 @@ const LessonHintBlocks = ({ scratchBlocks, xml, mediaPath, colorMode = DEFAULT_M
     useEffect(() => {
         const div = ref.current;
         if (!scratchBlocks || !xml || !div) return () => {};
-        let workspace = null;
+        let rendered = null;
         try {
-            workspace = renderBlocks(scratchBlocks, div, xml, mediaPath, colorMode);
+            rendered = renderBlocks(scratchBlocks, div, xml, mediaPath, colorMode);
         } catch (err) {
             // 描けなくても吹き出しの文言は出す
             // eslint-disable-next-line no-console
             console.warn('[lesson-hint] could not render the hint blocks:', err);
         }
-        if (onRendered) onRendered();
+        const notify = () => {
+            if (onRendered) onRendered(rendered ? rendered.readableWidth : 0);
+        };
+        notify();
+        // 描いたあとに吹き出しの幅が変わる（命令一覧を開いてエディタが狭くなる・画面の大きさを変える）ときも合わせ直す
+        // 知らせの中で div の高さを書くと、ブラウザが「ResizeObserver loop …」のエラーを window に上げるので、次の描画に回す
+        let observer = null;
+        let frame = 0;
+        if (rendered && typeof window.ResizeObserver === 'function') {
+            observer = new window.ResizeObserver(() => {
+                window.cancelAnimationFrame(frame);
+                frame = window.requestAnimationFrame(() => {
+                    if (rendered.refit()) notify();
+                });
+            });
+            observer.observe(div);
+        }
         return () => {
-            if (workspace) workspace.dispose();
+            if (observer) observer.disconnect();
+            window.cancelAnimationFrame(frame);
+            if (rendered) rendered.workspace.dispose();
             div.style.width = '';
             div.style.height = '';
         };

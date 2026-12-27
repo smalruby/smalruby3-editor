@@ -2559,7 +2559,8 @@ partner: {
   （`lib/ruby-to-blocks-converter`）でブロックにし、VM の target には入れずに Blockly の XML
   （`lib/lessons/blocks-xml.js`。scratch-vm の `Blocks#toXML` と同じ形）にして、吹き出しの中の
   **scratch-blocks の読み取り専用ワークスペース**（`lesson-hint-blocks.jsx`。`inject` に `readOnly: true`、
-  エディタより大きい 0.8 倍。吹き出しの幅より広いかたまりは、右が切れないように幅に合わせて縮める）に描く。
+  エディタより大きい 0.8 倍。吹き出しの幅より広いかたまりは、右が切れないように幅に合わせて縮める。描いたあとに
+  吹き出しの幅が変わったときも縮め直す）に描く。
   スクリプトが 2 つ以上あるときは、XML の順に左をそろえて縦に並べる（読み取り専用では Blockly の `cleanUp()` が
   ブロックを動かさないので、自前で並べる。2 つ目からのハットは帽子の分も空ける）。
   スクリーンショットは使わない。言語・色のモードはエディタと同じ
@@ -2665,7 +2666,9 @@ partner: {
 - **ブロックの絵と Ruby を並べる（`ruby`・Ruby のコース）**: ヒントに `ruby` があれば、吹き出しの中で、ブロックの絵（左）の
   右に同じプログラムの Ruby を並べる（`lesson-hint-ruby.jsx`。命令一覧と同じ等幅の書体で、字下げを残して 1 行ずつ出す）。
   2 つを並べるページは、吹き出しを 500px（`balloon-compare`）に広げる（広い吹き出しの 480px では絵が枠からはみ出すため）。
-  狭い画面（768px 以下）では縦に重ねる。`blocks` が無いページは Ruby だけを出す。最後の手段のページには出さない。
+  2 つが入らないときは、先に絵を縮める（字が読める 0.55 倍まで。幅は 2 つの半分まで守る）。それでも入らない分は Ruby を狭め、
+  横にスクロールして読む（Ruby は縮めて描けず、狭めると行の終わりの `do` などが隠れるため、絵から先に縮める）。
+  狭い画面（768px 以下）では縦に重ね、絵は吹き出しの幅に合わせて縮める。`blocks` が無いページは Ruby だけを出す。最後の手段のページには出さない。
 - **ルビータブを指す（`ruby-editor`・`ruby-toolbar`・`rubyLine`・`rubyRun`・`rubyCommandList`）**: エディタの包みと
   ツールバーの data-testid（`ruby-editor`・`ruby-toolbar`・`ruby-toolbar-execute`・`ruby-toolbar-command-list`）で探す。
   エディタの行は、ルビータブが出している Monaco（`window.monaco.editor.getEditors()` のうち、`ruby-editor` の中にあるもの）の
