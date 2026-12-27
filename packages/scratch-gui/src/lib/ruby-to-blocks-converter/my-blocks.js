@@ -521,14 +521,6 @@ const MyBlocksConverter = {
                         },
                     });
 
-                    // The same markers as the call in `foo(n) + 1`, so the call comes back where its value is read
-                    // (issue #5363). A call of super has its own marker.
-                    if (!lastCommentText.includes('@ruby:super')) {
-                        const callComment = `@ruby:return:${calledProcName}`;
-                        last.comment = converter._createComment(callComment, last.id);
-                        sourceBlock.comment = converter._createComment(callComment, sourceBlock.id);
-                    }
-
                     // Create assignment: @_return_procedureName_ = @_return_calledProcName_
                     const returnBlock = converter._createBlock('data_setvariableto', 'statement', {
                         fields: {

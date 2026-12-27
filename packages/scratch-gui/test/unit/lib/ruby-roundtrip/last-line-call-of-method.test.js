@@ -5,7 +5,6 @@
  */
 import RubyGenerator from '../../../../src/lib/ruby-generator';
 import {
-    blockTrees,
     makeConverter,
     makeSpriteTarget,
     makeStageTarget,
@@ -26,6 +25,8 @@ const PROGRAMS = [
     ['a method that returns the value of its last line', [IMPLICIT_FOO, bar('foo(n)')]],
     ['a method whose name ends in ?', ['def ok?(n)\n  return n\nend', bar('ok?(n)')]],
     ['a method whose name ends in a number', ['def foo_1(n)\n  return n\nend', bar('foo_1(n)')]],
+    ['a method with no argument', ['def foo\n  return 1\nend', 'def bar\n  foo # memo\nend']],
+    ['a Boolean argument', ['def foo(n)\n  if n\n    return 1\n  end\n  2\nend', bar('foo(n > 1) # memo')]],
     ['a method in the argument', [FOO, bar('foo("ab".reverse)')]],
     ['a call in the argument', [FOO, bar('foo(foo(n))')]],
     [
@@ -64,44 +65,34 @@ describe('Ruby Roundtrip: a call as the only line of a method (#5363)', () => {
             expect((await convert(code, makeStageTarget())).ruby).toBe(code);
         });
 
-        test('the call and the read of its value have the marker of the method', async () => {
-            const { target } = await convert(codeOf([FOO, bar('foo(n) # memo')]));
-            const call = blockTrees(target)[1].next;
-            expect(call.opcode).toBe('procedures_call');
-            expect(call.comment).toBe('memo\n@ruby:comment_position:inline\n@ruby:return:foo');
-            expect(call.next.comment).toBe('@ruby:return:bar');
-            expect(call.next.inputs.VALUE.comment).toBe('@ruby:return:foo');
-        });
-
-        // The projects saved before have no marker on the call
-        describe('a call with no marker', () => {
-            const regenerate = async (parts, comment) => {
-                const { target } = await convert(codeOf(parts));
-                Object.values(target.blocks._blocks)
-                    .filter((b) => target.comments[b.comment]?.text === '@ruby:return:foo')
-                    .filter((b) => b.opcode === 'procedures_call' || b.opcode === 'data_variable')
-                    .forEach((b) => {
-                        delete target.comments[b.comment];
-                        delete b.comment;
-                        if (comment && b.opcode === 'procedures_call') {
-                            target.createComment('c', b.id, comment, 0, 0, 200, 200, false);
-                            b.comment = 'c';
-                        }
-                    });
+        describe('the blocks are changed on the code tab', () => {
+            const isReturn = (b) =>
+                b.opcode === 'data_setvariableto' && b.fields.VARIABLE.value === '_return_bar_' && b.inputs.VALUE;
+            const changed = async (change) => {
+                const { target } = await convert(codeOf([FOO, bar('foo(n) # memo')]));
+                const blocks = target.blocks._blocks;
+                const returnBlock = Object.values(blocks).filter(isReturn).pop();
+                change({ blocks, returnBlock, call: blocks[returnBlock.parent] });
                 return RubyGenerator.targetToCode(target, { version }).trim();
             };
 
-            test.each([
-                ['no comment', null, ['foo(n)']],
-                ['a trailing comment', 'memo\n@ruby:comment_position:inline', ['foo(n) # memo']],
-                ['a comment above', 'memo', ['# memo', 'foo(n)']],
-            ])('%s', async (_name, comment, lines) => {
-                expect(await regenerate([FOO, bar('foo(n)')], comment)).toBe(codeOf([FOO, bar(...lines)]));
+            // A marker on the call made it wait for a block that reads its value, and it was lost
+            test('the return is deleted', async () => {
+                const code = await changed(({ blocks, returnBlock, call }) => {
+                    call.next = null;
+                    delete blocks[returnBlock.id];
+                });
+                expect(code).toBe(codeOf([FOO, bar('foo(n) # memo')]));
             });
 
-            test('in an expression', async () => {
-                const parts = [FOO, bar('foo(n) + 1')];
-                expect(await regenerate(parts)).toBe(codeOf(parts));
+            test('the return has another value', async () => {
+                const code = await changed(({ blocks, returnBlock }) => {
+                    Object.assign(blocks[returnBlock.inputs.VALUE.block], {
+                        opcode: 'math_number',
+                        fields: { NUM: { name: 'NUM', value: '5' } },
+                    });
+                });
+                expect(code).toBe(codeOf([FOO, bar('foo(n) # memo', '5')]));
             });
         });
     });
