@@ -122,6 +122,10 @@ const StudentClassAssignments = ({
     });
     const seatLabel = String(seatNumber || '').padStart(2, '0');
     const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
+    // 「これまでの課題」も閉じておく。行が並ぶと、押してほしい「この課題に取り組む」がかすむ。
+    const [pastOpen, setPastOpen] = useState(false);
+    const handleTogglePast = useCallback(() => setPastOpen((open) => !open), []);
+    const pastCount = past.reduce((count, section) => count + section.assignments.length, 0);
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
     const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
@@ -377,7 +381,31 @@ const StudentClassAssignments = ({
                 </div>
             )}
             <div className={styles.list} data-testid="class-assignments-list">
-                {renderSections(past)}
+                {pastCount > 0 && (
+                    <button
+                        aria-controls={pastOpen ? 'class-assignments-past-rows' : null}
+                        aria-expanded={pastOpen}
+                        className={styles.laterToggle}
+                        data-testid="class-assignments-past-toggle"
+                        type="button"
+                        onClick={handleTogglePast}
+                    >
+                        <span aria-hidden="true" className={styles.laterMark}>
+                            {pastOpen ? '▾' : '▸'}
+                        </span>
+                        <FormattedMessage
+                            defaultMessage="Past assignments ({count})"
+                            description="Folded group under today's assignment in the student class assignment list: assignments already taught"
+                            id="gui.classroom.classAssignments.past"
+                            values={{ count: pastCount }}
+                        />
+                    </button>
+                )}
+                {pastOpen && (
+                    <div data-testid="class-assignments-past" id="class-assignments-past-rows">
+                        {renderSections(past)}
+                    </div>
+                )}
                 {laterCount > 0 && (
                     <div className={styles.later}>
                         <button
@@ -406,23 +434,26 @@ const StudentClassAssignments = ({
                     </div>
                 )}
             </div>
-            <div className={styles.legend} data-testid="class-assignments-legend">
-                <FormattedMessage
-                    defaultMessage="Your status:"
-                    description="Label of the legend of the status badges in the student class assignment list"
-                    id="gui.classroom.classAssignments.legend"
-                />
-                {STATUS_KEYS.map((key) => (
-                    <StatusBadge key={key} status={key} />
-                ))}
-                <span>
+            {/* 凡例は、状態の札が並ぶ行を開いているときだけ */}
+            {(pastOpen || laterOpen) && (
+                <div className={styles.legend} data-testid="class-assignments-legend">
                     <FormattedMessage
-                        defaultMessage="📌 = today's assignment set by the teacher"
-                        description="Legend of the pin mark in the student class assignment list"
-                        id="gui.classroom.classAssignments.legendPin"
+                        defaultMessage="Your status:"
+                        description="Label of the legend of the status badges in the student class assignment list"
+                        id="gui.classroom.classAssignments.legend"
                     />
-                </span>
-            </div>
+                    {STATUS_KEYS.map((key) => (
+                        <StatusBadge key={key} status={key} />
+                    ))}
+                    <span>
+                        <FormattedMessage
+                            defaultMessage="📌 = today's assignment set by the teacher"
+                            description="Legend of the pin mark in the student class assignment list"
+                            id="gui.classroom.classAssignments.legendPin"
+                        />
+                    </span>
+                </div>
+            )}
             <div className={partStyles.welcomeLinks}>
                 <StudentTextLink dataTestId="class-assignments-back" disabled={isLoading} onClick={onBack}>
                     <FormattedMessage

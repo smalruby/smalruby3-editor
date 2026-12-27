@@ -1274,8 +1274,8 @@ const courseCount = (page) =>
 // 一番長い状態: 長い課題名の課題 10 個 (トピックなし・トピック 3 つ・📌 あり・状態 4 種)。
 // 課題の一覧は本文・ページともスクロールせず、一覧の枠 ([data-testid="class-assignments-list"]) の中だけが
 // スクロールすること、今日の課題の帯・凡例・［もどる］が見えることを測る。
-// 並びは「今日の課題」の帯 → 過ぎた課題の新しい順 → 閉じた「これからの課題（4）」(#3808)。いちばん長いのは
-// 「これからの課題」を開いたときなので、枠の中のスクロールは開いてから測る。
+// 並びは「今日の課題」の帯 → 閉じた「これまでの課題（5）」→ 閉じた「これからの課題（4）」。いちばん長いのは
+// 両方を開いたときなので、枠の中のスクロールは開いてから測る。
 const DAY = 24 * 60 * 60 * 1000;
 const lessonDay = (offset) => new Date(Date.now() + offset * DAY).toISOString();
 const CLASS_TOPICS = ['プログラミングの基本（順次・反復・分岐）', 'ゲームを作ろう（センサーと条件分岐）', '計測と制御'];
@@ -1446,10 +1446,12 @@ const measureClassAssignments = (page) =>
     await page.waitForTimeout(500);
     await judge(page, {
         who: 'student',
-        name: 'student-class-assignments (10 assignments, 3 topics + no topic, 📌, long names, upcoming folded)',
+        name: 'student-class-assignments (📌, long names, past and upcoming folded)',
         shot: 'student-class-assignments',
         primary: '[data-testid="class-assignments-back"]',
     });
+    // いちばん長いのは、これまでの課題とこれからの課題の両方を開いたとき
+    await page.locator('[data-testid="class-assignments-past-toggle"]').click();
     await page.locator('[data-testid="class-assignments-later-toggle"]').click();
     await page.locator('[data-testid="class-assignment-row-c9"]').waitFor({ timeout: 10000 });
     await page.locator('[data-testid="class-assignments-list"]').evaluate((el) => {
@@ -1548,6 +1550,7 @@ const measureClassAssignments = (page) =>
         shot: 'student-class-assignments-expired',
         primary: '[data-testid="class-assignments-back"]',
     });
+    await page.locator('[data-testid="class-assignments-past-toggle"]').click();
     await page.locator('[data-testid="class-assignment-row-c2"]').click();
     await page.locator('[data-testid="class-assignment-switch-move"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(300);

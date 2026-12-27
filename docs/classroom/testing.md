@@ -191,9 +191,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` | div / button / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」 |
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
 | `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
+| `class-assignments-past-toggle` / `class-assignments-past` | button / div | 今日の課題の帯の下の「これまでの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
 | `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
 | `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned` |
-| `class-assignments-legend` / `class-assignments-back` | div / button | 凡例・［もどる］ |
+| `class-assignments-legend` / `class-assignments-back` | div / button | 凡例（これまで・これからのどちらかを開いているときだけ）・［もどる］ |
 | `class-assignments-notice` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・先生が席を用意しなかった）・エラー |
 | `class-assignments-kick-pending` | div | 移る先の席を待っている 1 行の案内。1 分たつと「手をあげて、先生を呼んでください。…」に変わる |
 | `class-assignments-kick-stop` | button | 「待つのをやめる」（依頼を取り消し、いまの課題に残る） |

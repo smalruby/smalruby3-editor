@@ -3213,6 +3213,7 @@ export default {
     'gui.classroom.classAssignments.back': 'もどる',
     'gui.classroom.classAssignments.lessonDate': '授業日 {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': '授業日 未定',
+    'gui.classroom.classAssignments.past': 'これまでの課題（{count}）',
     'gui.classroom.classAssignments.later': 'これからの課題（{count}）',
     'gui.classroom.classAssignments.noSeat': 'この課題には出席番号{seat}の席がありません。先生に知らせてください。',
     'gui.classroom.classAssignments.kickPendingCall':

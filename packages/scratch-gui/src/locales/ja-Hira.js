@@ -2118,6 +2118,7 @@ export default {
     'gui.classroom.classAssignments.back': 'もどる',
     'gui.classroom.classAssignments.lessonDate': 'じゅぎょうび {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': 'じゅぎょうび みてい',
+    'gui.classroom.classAssignments.past': 'これまでの かだい（{count}）',
     'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
     'gui.classroom.classAssignments.noSeat':
         'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
