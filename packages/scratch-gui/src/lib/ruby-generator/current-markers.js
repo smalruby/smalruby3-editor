@@ -21,6 +21,8 @@ const LOCAL_HASH_NAME_PATTERN = /^__hash_(.+)_(?:keys|values)__(\d+)_$/;
 // The C blocks that are not `do ... end` in Ruby: a local that is set in them is there after them
 const OPEN_BODY_PATTERN = /^control_(?:if|if_else|repeat_until|while)$/;
 
+const isMethod = (script) => script.opcode === 'procedures_definition';
+
 const variableNameOf = (Generator, block) => {
     const field = VARIABLE_FIELDS.find((name) => block.fields && block.fields[name]);
     const name = field ? Generator.getFieldValue(block, field) : null;
@@ -238,7 +240,6 @@ export default function (Generator) {
                 return;
             [local, named].filter(Boolean).forEach((marker) => changed.add(marker));
         });
-        const isMethod = (root) => root.opcode === 'procedures_definition';
         readsWithoutMarker.forEach(([local, block]) => {
             const roots = settingRoots.get(local);
             const root = roots && rootOf(block);
@@ -248,9 +249,23 @@ export default function (Generator) {
     };
 
     /**
+     * Whether scripts that set a local variable have the same variable in Ruby: the script and its events share
+     * the locals. A method has its own, and so does each event when the events use the name as different things
+     * (`splitNames` of the converter), which gives them different numbers.
+     * @param {string} local - The marker of the local.
+     * @param {Array<object>} scripts - The first blocks of the scripts that set it.
+     * @param {object} numbersOfEvents - The numbers of the locals of each name in the scripts that are not methods.
+     * @returns {boolean} False when Ruby has a variable for each of them.
+     */
+    const isSharedLocal = (local, scripts, numbersOfEvents) =>
+        scripts.length < 2 ||
+        !(scripts.some(isMethod) || numbersOfEvents[local.match(LOCAL_MARKER_PATTERN)[1]]?.size > 1);
+
+    /**
      * The local variables that Ruby can't read as locals any more, as a block was changed to another variable: a
-     * block reads one before its script sets it, or in a script (a method) that does not set it. The converter
-     * makes `t` and `@_t_1_` two variables, so every block of such a local is written as `@_t_1_`.
+     * block reads one before its script sets it, or in a script (a method) that does not set it, or scripts that
+     * do not share their locals set it (issue #5338). The converter makes `t` and `@_t_1_` two variables, so every
+     * block of such a local is written as `@_t_1_`.
      * @returns {Set<string>} Their markers.
      */
     const brokenLocals = () => {
@@ -265,26 +280,48 @@ export default function (Generator) {
             const local = markers.find((marker) => LOCAL_MARKER_PATTERN.test(marker));
             return local && isAboutVariable(Generator, local, block, name) ? local : localMarkerOfName(name);
         };
+        const settingScripts = new Map([...changed].map((local) => [local, new Set()]));
+        const numbersOfEvents = Object.create(null);
+        const countNumber = (markers) => {
+            const local = markers.map((marker) => marker.match(LOCAL_MARKER_PATTERN)).find(Boolean);
+            if (local) (numbersOfEvents[local[1]] ||= new Set()).add(local[2]);
+        };
         // In the order of the lines of Ruby. `set` has the locals that are set above.
-        const visit = (firstId, set) => {
+        const visit = (firstId, set, script) => {
             for (let block = Generator.getBlock(firstId); block; block = Generator.getBlock(block.next)) {
                 const inputs = Object.values(block.inputs || {});
                 const isBody = (input) => input.name?.startsWith('SUBSTACK');
-                inputs.filter((input) => !isBody(input)).forEach((input) => visit(input.block, set));
+                inputs.filter((input) => !isBody(input)).forEach((input) => visit(input.block, set, script));
                 const markers = rubyMarkersOf(Generator.getCommentText(block));
+                if (!isMethod(script)) countNumber(markers);
                 Object.values(block.fields || {}).forEach((field) => {
                     const local = localOf(block, markers, String(field.value));
                     if (!changed.has(local) || set.has(local)) return;
-                    if (isAssignment(block, markers)) set.add(local);
-                    else broken.add(local);
+                    if (isAssignment(block, markers)) {
+                        set.add(local);
+                        settingScripts.get(local).add(script);
+                    } else {
+                        broken.add(local);
+                    }
                 });
                 inputs.filter(isBody).forEach((input) => {
-                    visit(input.block, OPEN_BODY_PATTERN.test(block.opcode) ? set : new Set(set));
+                    visit(input.block, OPEN_BODY_PATTERN.test(block.opcode) ? set : new Set(set), script);
                 });
             }
         };
-        Generator.currentTarget.blocks.getScripts().forEach((id) => visit(id, new Set()));
+        Generator.currentTarget.blocks.getScripts().forEach((id) => visit(id, new Set(), Generator.getBlock(id)));
+        settingScripts.forEach((scripts, local) => {
+            if (!isSharedLocal(local, [...scripts], numbersOfEvents)) broken.add(local);
+        });
         return broken;
+    };
+
+    /**
+     * Look at the locals before the code of a target is made: `block.next` of a definition is null while its code
+     * is made, so the body of the method would not be seen (issue #5338).
+     */
+    Generator.findUnsetLocals = function () {
+        if (this.currentTarget) brokenLocals();
     };
 
     /**
