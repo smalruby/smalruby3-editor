@@ -27,6 +27,7 @@ const {
     selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, fixResetRoundFromUnlabels,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
+const { deferredState, isDeferredDecision, applyDeferrals, addToFollowUpEpic } = require('./deferral');
 const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan, topicConflictButtonPlan,
@@ -73,6 +74,32 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
     return epic;
 }
 
+/** レビューの相談と見送りを後続の EPIC へ出す（#5391・判断と手順は deferral.js） */
+async function deferToFollowUp(item, result, outcome, info, cfg, log, deps) {
+    return applyDeferrals(item, result, outcome, info, cfg, log, {
+        token: deps.token || await project.botToken(),
+        readToken: deps.readToken || await project.readToken(),
+        listIssueComments: deps.listIssueComments || project.listIssueComments,
+        getParentIssueNumber: deps.getParentIssueNumber || project.getParentIssueNumber,
+        createIssue: deps.createIssue || project.createIssue,
+        postIssueComment: deps.postIssueComment || project.postIssueComment,
+        addToFollowUpEpic: deps.addToFollowUpEpic || addToFollowUpEpic,
+        enroll: deps.enroll || (async () => {}),
+    });
+}
+
+/** PR で、レビューの相談を後続へ回してやり直した回数（#5391）。読めなければ 0 */
+async function epicDeferRuns({ epicFlow, phase, pr }, cfg, log, deps = {}) {
+    if (!epicFlow || !pr || !['review', 'address-review'].includes(phase)) return 0;
+    try {
+        const listComments = deps.listIssueComments || project.listIssueComments;
+        return deferredState(await listComments(cfg.repo, pr, deps.readToken || await project.readToken())).runs;
+    } catch (e) {
+        log(`PR #${pr}: 後続へ出した記録の読み取りに失敗: ${sanitizeForSurface(e.message || '')}`);
+        return 0;
+    }
+}
+
 /**
  * run の結果の副作用（EPIC の流れ）。decisions と daemon が作る決定待ち（Must が残った・
  * CI が落ちたまま・想定外の 🙋）を EPIC に書き、直しが上限で止めたときは sub-issue に説明を残す。
@@ -85,7 +112,10 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
 async function applyEpicRunSideEffects(item, result, outcome, info, cfg, log, deps = {}) {
     try {
         const where = { issue: item.issue, pr: info && info.pr };
-        const entries = decisionsFromResult(result, where);
+        const deferred = info && info.epicFlow ? await deferToFollowUp(item, result, outcome, info, cfg, log, deps) : [];
+        // 後続の Issue にしたものは、番号の付いた記録（follow-up）に置きかえる
+        const own = deferred.length ? { ...result, decisions: (result.decisions || []).filter((d) => !isDeferredDecision(d)) } : result;
+        const entries = [...decisionsFromResult(own, where), ...decisionsFromResult({ decisions: deferred }, where)];
         if (outcome && outcome.escalation) entries.push(daemonDecision(outcome.escalation, where));
         if (outcome && outcome.warnings && outcome.warnings.includes('unexpected-hitl')) {
             entries.push(daemonDecision({ kind: 'unexpected-hitl', reason: sanitizeForSurface(result.reason || result.summary || '', 200) }, where));
@@ -844,7 +874,7 @@ async function applyEpicTopicConflictWatch(boardItems, cfg, state, log, deps = {
 }
 
 module.exports = {
-    appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
+    appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, epicDeferRuns, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, topicSyncHitlBody,
     applyEpicTopicConflictWatch,
 };

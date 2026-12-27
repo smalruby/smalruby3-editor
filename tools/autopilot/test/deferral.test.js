@@ -1,0 +1,136 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const df = require('../src/deferral');
+const ef = require('../src/epic-flow');
+const { followUpEnrollPlan, HITL_LABEL } = require('../src/phases');
+const { validateResult } = require('../src/contract');
+
+const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+const stop = (over = {}) => ({ issue: 7, phase: 'review', signal: 'hitl', summary: 's', reason: '動きが変わる', hitlKind: 'behavior',
+    questions: [{ id: 'q1', text: '席の記録を残すか', options: [{ key: 'a', label: 'いまのまま' }, { key: 'b', label: '長く残す', desc: '次の授業まで' }], recommended: 'a' }], ...over });
+const fields = (intents) => Object.fromEntries(intents.map((i) => [i.field, i.value]));
+
+test('レビューの相談は受け取らず、レビューを続ける（🙋 を付けない）', () => {
+    for (const hitlKind of ['behavior', 'diverge', undefined]) {
+        const o = ef.resolveRunOutcome(stop({ hitlKind }), { epicFlow: true });
+        assert.equal(o.plan, 'defer');
+        assert.equal(o.hitl, false);
+        assert.deepEqual(fields(o.intents), { Status: 'In Progress', 'AI Status': 'Self-Reviewing' });
+    }
+});
+
+test('ストーリーが成り立たない・環境・頼みでは止まる。EPIC の流れでなければ今までどおり', () => {
+    for (const hitlKind of ['story', 'environment', 'assist']) {
+        const o = ef.resolveRunOutcome(stop({ hitlKind }), { epicFlow: true });
+        assert.equal(o.hitl, true, hitlKind);
+        assert.deepEqual(o.warnings, []);
+    }
+    assert.equal(ef.resolveRunOutcome(stop(), { epicFlow: false }).hitl, true);
+    assert.equal(validateResult(stop({ hitlKind: 'story', questions: undefined })).ok, true);
+});
+
+test('自動の直しの相談も後続へ。人間の指摘への直しの相談は人間に返す', () => {
+    const r = stop({ phase: 'address-review' });
+    assert.equal(ef.resolveRunOutcome(r, { epicFlow: true, priorStatus: 'In Progress', priorAiStatus: 'Addressing Comments' }).plan, 'defer');
+    assert.equal(ef.resolveRunOutcome(r, { epicFlow: true, priorStatus: 'Review', priorAiStatus: null }).hitl, true);
+});
+
+test('続けて 3 回後続へ出したら、止まって人間に見せる（終わらないくり返しにしない）', () => {
+    assert.equal(ef.resolveRunOutcome(stop(), { epicFlow: true, deferRuns: 2 }).plan, 'defer');
+    const o = ef.resolveRunOutcome(stop(), { epicFlow: true, deferRuns: 3 });
+    assert.equal(o.hitl, true);
+    assert.deepEqual(o.warnings, ['unexpected-hitl']);
+});
+
+test('後続へ出したためのレビューのやり直しは、Must の直しの回数に数えない', () => {
+    const r = { issue: 7, phase: 'review', signal: 'done', summary: 's', mustCount: 1, round: 4 };
+    assert.equal(ef.resolveRunOutcome(r, { epicFlow: true }).plan, 'escalate');
+    assert.equal(ef.resolveRunOutcome(r, { epicFlow: true, deferRuns: 1 }).plan, 'fix');
+});
+
+test('後続へ出すものの選び方: 相談・見送った Question・根拠の無い「合意のとおり」', () => {
+    const result = { issue: 7, phase: 'review', signal: 'done', decisions: [
+        { kind: 'follow-up', ref: 'Q1', title: 'A', recommendation: 'r' },
+        { kind: 'question', ref: 'Q2', title: 'B' },
+        { kind: 'not-adopted', ref: 'Q3', title: 'C' },
+        { kind: 'as-agreed', ref: 'Q4', title: 'D' },
+        { kind: 'as-agreed', ref: 'Q5', title: 'E', basis: '受け入れ基準 A3' },
+        { kind: 'not-adopted', ref: 'FYI1', title: 'F' },
+        { kind: 'ai-decision', title: 'G' },
+    ] };
+    assert.deepEqual(df.deferralsFromResult(result, { plan: null }).map((d) => d.title), ['A', 'B', 'C', 'D']);
+    assert.deepEqual(df.deferralsFromResult({ ...result, phase: 'implement' }, { plan: null }), []);
+    const s = df.deferralsFromResult(stop(), { plan: 'defer' });
+    assert.equal(s.length, 1);
+    assert.equal(s[0].title, '席の記録を残すか');
+    assert.match(df.renderDeferredIssueBody(s[0], { epic: 5, issue: 7, pr: 8 }), /長く残す/);
+    // 質問が無くても理由を後続へ出す（黙って捨てない）
+    assert.equal(df.deferralsFromResult(stop({ questions: undefined }), { plan: 'defer' })[0].title, '動きが変わる');
+});
+
+test('PR の記録: 閉じた折りたたみで「人間の判断は要りません」と書き、同じものを二度出さない', () => {
+    const items = [{ key: 'Q1', title: 'A', issue: 90 }, { key: 'x', title: 'B', issue: null }];
+    const body = df.renderDeferredComment(items, { epic: 5, stopped: true });
+    assert.match(body, /<details>/);
+    assert.doesNotMatch(body, /<details open/);
+    assert.match(body, /記録[\s\S]*人間の判断は要りません/);
+    const comments = [{ body, user: bot }, { body: df.renderDeferredComment([{ key: 'Z', title: 'z', issue: 1 }], { stopped: true }), user: { login: 'x', type: 'User' } }];
+    const st = df.deferredState(comments);
+    assert.equal(st.runs, 1); // 外の人が写した目印は数えない
+    assert.equal(st.byKey.get('Q1'), 90);
+    assert.equal(st.byKey.has('Z'), false);
+    assert.equal(st.byKey.has('x'), false); // Issue を作れなかったものは、次にもう一度試す
+});
+
+test('後続の Issue は 🙋 を付けずに Icebox に置く', () => {
+    const p = followUpEnrollPlan({ number: 90, mode: 'deferred' }, { parentIssue: 7, parentBase: 'topic/x', body: 'autopilot-base: topic/y\nautopilot-after: #5', labels: [], assignees: [] });
+    assert.equal(p.hitl, false);
+    assert.ok(!p.addLabels.includes(HITL_LABEL));
+    assert.equal(fields(p.intents).Status, 'Icebox');
+});
+
+test('EPIC のまとめ: 記録は閉じた折りたたみに入れ、決定待ちの数に数えない', () => {
+    const list = [
+        ef.normalizeDecision({ kind: 'follow-up', title: 'A', followUp: 90 }, { issue: 7 }),
+        ef.normalizeDecision({ kind: 'as-agreed', title: 'B', basis: 'A3' }, { issue: 7 }),
+        ef.normalizeDecision({ kind: 'must-exhausted', title: 'C' }, { issue: 7 }),
+    ];
+    const body = ef.renderEpicDecisionsComment(list);
+    assert.equal(require('../src/epic-summary').countEpicDecisions(body), 1);
+    assert.deepEqual(ef.parseEpicDecisionsData(body), list);
+    const cut = body.indexOf('<details>');
+    assert.ok(body.indexOf('C') < cut && body.indexOf('後続の EPIC へ出したもの') > cut);
+    assert.match(body, /#90/);
+    assert.match(body, /人間の判断は要りません/);
+});
+
+const io = () => {
+    const calls = { created: [], added: [], enrolled: [], posts: [] };
+    return { calls, deps: {
+        token: 'b', readToken: 'r', listIssueComments: async () => [], getParentIssueNumber: async () => 5,
+        createIssue: async (repo, i) => { calls.created.push(i); return 90 + calls.created.length; },
+        addToFollowUpEpic: async (epic, ns) => { calls.added.push([epic, ns]); return { followUpEpic: 80, created: true }; },
+        enroll: async (r) => calls.enrolled.push(r), postIssueComment: async (repo, n, body) => calls.posts.push({ n, body }),
+    } };
+};
+const cfg = { repo: 'o/r' };
+
+test('applyDeferrals: Issue を作って後続の EPIC に足し、PR に記録を残す', async () => {
+    const { calls, deps } = io();
+    const out = await df.applyDeferrals({ issue: 7, title: 'feat(classroom): x' }, stop(), { plan: 'defer' }, { pr: 8 }, cfg, () => {}, deps);
+    assert.equal(calls.created.length, 1);
+    assert.match(calls.created[0].title, /席の記録を残すか/);
+    assert.deepEqual(calls.added, [[5, [91]]]);
+    assert.deepEqual(calls.enrolled[0].followUps, [{ number: 80, mode: 'epic' }, { number: 91, mode: 'deferred' }]);
+    assert.equal(calls.posts[0].n, 8);
+    assert.deepEqual(out.map((d) => [d.kind, d.followUp]), [['follow-up', 91]]);
+});
+
+test('applyDeferrals: 失敗しても止めず、記録を残す', async () => {
+    const { calls, deps } = io();
+    deps.createIssue = async () => { throw new Error('boom'); };
+    const out = await df.applyDeferrals({ issue: 7 }, stop(), { plan: 'defer' }, { pr: 8 }, cfg, () => {}, deps);
+    assert.equal(calls.posts.length, 1);
+    assert.equal(out[0].followUp, null);
+});

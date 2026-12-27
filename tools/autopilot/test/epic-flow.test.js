@@ -400,7 +400,8 @@ test('applyEpicRunSideEffects: decisions と escalation を EPIC のまとめコ
     assert.equal(up.n, 100);
     const data = ef.parseEpicDecisionsData(up.body);
     assert.deepEqual(data.map((d) => d.kind), ['not-adopted', 'must-exhausted']);
-    assert.deepEqual(counts, { 100: 2 });
+    // 採用しなかった指摘は記録なので、決定待ちの数に数えない（#5391）
+    assert.deepEqual(counts, { 100: 1 });
     const post = calls.find((c) => c.kind === 'post');
     assert.equal(post.n, 7);
     assert.match(post.body, /EPIC #100/);
@@ -818,12 +819,3 @@ test('latestChecks: gh のゼロの時刻は「無い」とみなし、待ち行
     assert.deepEqual(ef.latestChecks([doneZero, oldFail]), [oldFail]);
 });
 
-test('resolveRunOutcome: 振る舞いを変える直しで止まる 🙋（hitlKind: behavior）は EPIC の子でも警告しない（#4281）', () => {
-    const r = { issue: 1, phase: 'review', signal: 'hitl', summary: 's', reason: '振る舞いが変わるので確かめたい', hitlKind: 'behavior' };
-    const o = ef.resolveRunOutcome(r, { epicFlow: true });
-    assert.equal(o.hitl, true);
-    assert.deepEqual(o.warnings, []);
-    assert.ok(ef.HITL_KINDS.includes('behavior'));
-    const { validateResult } = require('../src/contract');
-    assert.equal(validateResult({ ...r, questions: [{ id: 'q1', text: 't', request: '実機でしか確かめられない', options: [{ key: 'done', label: 'A' }], recommended: 'done' }] }).ok, true);
-});

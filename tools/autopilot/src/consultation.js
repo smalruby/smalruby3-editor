@@ -48,7 +48,7 @@ const REQUEST_OPTION_KEYS = Object.freeze(['done', 'cannot']);
  * 決定待ち（結果の `decisions`）のうち、人間が案を選ぶ種類（#5331）。採用しなかった指摘と AI が決めたことは記録で、
  * 確認ページで選んでもらわない（観点で聞くときは、その観点の評価を見る）。daemon が作る種類（止めた知らせ）も相談ではない。
  */
-const CONSULT_DECISION_KINDS = Object.freeze(['question', 'two-way', 'diverge']);
+const CONSULT_DECISION_KINDS = Object.freeze(['two-way', 'diverge']);
 /** 決定待ちに書く評価の欄（{@link EVALUATION_FIELDS} のうち、案と一緒に読む 3 つ） */
 const DECISION_EVALUATION_FIELDS = Object.freeze(EVALUATION_FIELDS.filter((f) => ['teacher', 'student', 'basis'].includes(f.key)));
 /** 決定待ちの欄の長さの上限。EPIC のまとめコメント 1 つに全部の決定待ちが入るので、質問より短くする */

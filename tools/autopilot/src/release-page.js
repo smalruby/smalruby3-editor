@@ -47,7 +47,7 @@ const RELEASE_PAGE_SCHEMA = 9;
 const MONITOR_URL_RE = /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/(?:#\d+)?$/;
 
 /**
- * 決定待ちの群（答える順）。`now` = 先に答えてほしい（送るのに要る）、`soon` = できれば見てほしい、`any` = おまかせでよい。
+ * 決定待ちの群（答える順）。`now` = 先に答えてほしい（送るのに要る）、`soon` = できれば見てほしい、`any` = 記録（人間の判断は要らない）。
  * 人間が「設問が多すぎる」と言ったので、送るのに要るものを先に分けて見せる（モックアップで同意・#2474 の続き）。
  */
 const DECISION_TIERS = ['now', 'soon', 'any'];
@@ -164,7 +164,7 @@ function decisionIdsInPoints(points) {
 
 /**
  * 決定待ちの群。AI が決めて入れたもの（ai-decision）は、観点で聞いていなければページに出さない（`draftReleasePageData`・#4281）。
- * AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
+ * 案が割れて止めたもの（diverge）と観点で聞いているものは `now`（question は、レビューの相談を無くしたので記録・#5391）、
  * それ以外（AI が決めて入れたもの・採用しなかった指摘）は `any`（はじめから閉じて数だけを出す・記録として残す）。
  * 採用しなかった指摘（大きめの FYI の見送り）は人間に確かめてもらわない（人間の判断・#3911 の P6）。同じような見送りが
  * くり返したものは、見送りの台帳（`fyi-skips.js`）で数え、worker が観点（`now`）にして人間に聞く。
@@ -174,7 +174,7 @@ function decisionIdsInPoints(points) {
  * @returns {'now'|'soon'|'any'}
  */
 function decisionTier(d, askedInPoints) {
-    if (d.kind === 'diverge' || d.kind === 'question' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
+    if (d.kind === 'diverge' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
     return 'any';
 }
 

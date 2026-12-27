@@ -21,6 +21,7 @@ const {
     nextReviewFindingsRound,
     isAutopilotMarkerComment,
 } = require('./phases');
+const { MAX_DEFER_RUNS, isDeferrableHitl } = require('./deferral');
 const { CONSULT_DECISION_KINDS, normalizeDecisionEvaluation, decisionEvaluationList } = require('./consultation');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
@@ -39,15 +40,16 @@ const MAX_MUST_FIX_ROUNDS = 3;
  * - `assist`: 人間のサポート・セッションでの共同作業を頼む（結果の `assist`・#3821）。AI のおすすめで
  *   進められる部分は先に進め、残りだけを頼む（その子だけが止まり、EPIC 全体は止めない）
  * - `behavior`: 指摘への直し・おすすめの案が、利用者から見える振る舞いを変える。入れずに止まり、質問で人間に聞く
- *   （人間の決め・#4281。利用者が多くなったので、振る舞いは AI の判断で変えない）。その子だけが止まる
+ *   （#4281）。EPIC の子のレビューでは受け取らず、後続の EPIC の Issue にして続ける（#5391）
+ * - `story`: 合意したストーリーが成り立たないと分かった（#5391）。レビューで人間に返してよい判断はこれだけ
  */
-const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
+const HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story'];
 
 /** EPIC の子で 🙋 を出さないフェーズ（設計の承認のあとは AI のおすすめで進める） */
 const EPIC_CHILD_NO_HITL_PHASES = new Set(['triage', 'discuss', 'decompose', 'review']);
 
 /** EPIC の子で 🙋 を出してよい hitlKind */
-const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior']);
+const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environment', 'assist', 'behavior', 'story']);
 
 /**
  * 決定待ちの種類（結果ファイルの `decisions[].kind`）。
@@ -58,8 +60,10 @@ const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environme
  * - `diverge`: 3 案以上に分かれた。その sub-issue だけ止めた（指揮役が決定ページを作る）
  * - `must-exhausted`: 3 回直しても Must が残った、または CI が落ちたまま（daemon が作る。`cause: 'ci'` で見分ける・#2720）
  * - `unexpected-hitl`: EPIC の子で出すはずのない 🙋 が出た（daemon が作る）
+ * - `follow-up`: 入れずに後続の EPIC へ出した（#5391・記録）
+ * - `as-agreed`: 合意のとおりなので直すものが無い。`basis` に受け入れ基準の番号など（#5391・記録）
  */
-const DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
+const DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl', 'follow-up', 'as-agreed'];
 
 /** 決定待ちの表示名 */
 const DECISION_KIND_LABELS = {
@@ -70,10 +74,15 @@ const DECISION_KIND_LABELS = {
     diverge: '3 案以上（止めています）',
     'must-exhausted': '直しが上限（止めています）',
     'unexpected-hitl': '想定外の確認（止めています）',
+    'follow-up': '後続の EPIC へ出したもの',
+    'as-agreed': '合意のとおり（直すものが無い）',
 };
 
 /** 止めている（人間の答えが要る）種類 */
 const BLOCKING_DECISION_KINDS = new Set(['diverge', 'must-exhausted', 'unexpected-hitl']);
+
+/** 記録だけの種類（人間の判断は要らない・#5391）。まとめコメントでは閉じた折りたたみに入れ、決定待ちの数に数えない */
+const RECORD_DECISION_KINDS = new Set(['not-adopted', 'ai-decision', 'follow-up', 'as-agreed']);
 
 /**
  * EPIC の「決定待ち」まとめコメントのマーカー（1 つだけ。書くのは daemon だけ）。探すときはこの接頭辞で
@@ -168,11 +177,13 @@ function mustFixPlan({ mustCount, round = 1, maxFixes = MAX_MUST_FIX_ROUNDS }) {
  *   In Progress + Self-Reviewing + 🙋 なし（もう一度 review）
  * - **checkpoint**（Awaiting Continuation）→ 🙋 なしで続きを自動で再開（反復上限は既存のまま）。
  *   トラッカーのリリース確認（phase=release-check）の checkpoint は、EPIC の流れでなくても同じ（#4353）
+ * - **レビューの相談**（review と自動の直しの 🙋）→ 受け取らず `plan: 'defer'`（deferral.js が後続の EPIC の Issue にし、
+ *   もう一度 review）。{@link MAX_DEFER_RUNS} 回続いたら止まる（#5391）
  * - **想定外の 🙋**（EPIC の子の triage / discuss / decompose / review で `hitlKind` が許可外）→
  *   🙋 は残す（安全側）が `warnings` に `unexpected-hitl` を足す（daemon が決定待ちに載せる）
  * @param {object} result 検証済み結果
  * @param {{epicFlow?: boolean, priorStatus?: string|null, priorAiStatus?: string|null, maxFixes?: number,
- *   fixBaseRound?: number}} [ctx] `fixBaseRound` は数え直しの印の round（{@link fixResetRound}）
+ *   fixBaseRound?: number, deferRuns?: number}} [ctx] `deferRuns` は後続へ回してやり直した回数。 `fixBaseRound` は数え直しの印の round（{@link fixResetRound}）
  * @returns {{intents: Array<{field:string,value:string|null}>, hitl: boolean,
  *   escalation: object|null, warnings: string[], plan: string|null}}
  */
@@ -192,7 +203,8 @@ function resolveRunOutcome(result, ctx = {}) {
     const set = (pairs) => pairs.map(([field, value]) => ({ field, value }));
     if (result.phase === 'review' && result.signal === 'done' && Number.isInteger(result.mustCount)) {
         // 人間が 🙋 を外したあとの round だけで数える（#2721・{@link fixResetRound}）
-        const round = roundSinceReset(result.round, ctx.fixBaseRound);
+        // 相談を後続へ回してやり直した分は、直しの回数に数えない（#5391）
+        const round = Math.max(1, roundSinceReset(result.round, ctx.fixBaseRound) - (ctx.deferRuns || 0));
         const plan = mustFixPlan({ mustCount: result.mustCount, round, maxFixes: ctx.maxFixes });
         if (plan === 'merge') {
             return { ...base, plan, intents: set([['Status', 'Review'], ['AI Status', null]]), hitl: false };
@@ -214,6 +226,10 @@ function resolveRunOutcome(result, ctx = {}) {
     }
     if (isCheckpointResult(result)) {
         return { ...base, plan: 'continue', hitl: false };
+    }
+    if (isDeferrableHitl(result, { epicFlow: true, autoFix })) {
+        if ((ctx.deferRuns || 0) >= MAX_DEFER_RUNS) return { ...base, warnings: ['unexpected-hitl'] };
+        return { ...base, plan: 'defer', intents: set([['Status', 'In Progress'], ['AI Status', 'Self-Reviewing']]), hitl: false };
     }
     if (result.signal === 'hitl' && EPIC_CHILD_NO_HITL_PHASES.has(result.phase)
         && !EPIC_CHILD_ALLOWED_HITL.has(result.hitlKind)) {
@@ -248,6 +264,8 @@ function normalizeDecision(d, fill = {}) {
         altPr: int(d.altPr),
         preview: str(d.preview),
         altPreview: str(d.altPreview),
+        ...(int(d.followUp) ? { followUp: int(d.followUp) } : {}),
+        ...(str(d.basis) ? { basis: str(d.basis) } : {}),
         ...(evaluation ? { evaluation } : {}),
         ...(d.evaluationRequired === true ? { evaluationRequired: true } : {}),
     };
@@ -373,6 +391,8 @@ function decisionLines(d, titleOnly = false) {
     if (titleOnly) return lines;
     if (d.recommendation) lines.push(`  - AI の案: ${oneLine(d.recommendation)}`);
     if (d.alternatives.length) lines.push(`  - ほかの案: ${d.alternatives.map(oneLine).join(' ／ ')}`);
+    if (d.followUp) lines.push(`  - 後続の Issue: #${d.followUp}`);
+    if (d.basis) lines.push(`  - 根拠: ${oneLine(d.basis)}`);
     if (d.adopted) lines.push(`  - 入れたもの: ${oneLine(d.adopted)}`);
     for (const e of decisionEvaluationList(d.evaluation)) lines.push(`  - ${e.label}: ${oneLine(e.text)}`);
     const links = [];
@@ -435,21 +455,27 @@ function encodeDecisionsData(list, compress) {
 function renderEpicDecisionsComment(entries) {
     const list = entries || [];
     const blocking = list.filter((d) => BLOCKING_DECISION_KINDS.has(d.kind)).length;
+    const isRecord = (d) => RECORD_DECISION_KINDS.has(d.kind);
+    const pending = list.filter((d) => !isRecord(d)).length;
     let compressed = null;
     let bytes = 0;
     for (const step of DECISION_BODY_STEPS) {
         if (step.compress && compressed === null) compressed = encodeDecisionsData(list, true);
+        const shown = step.isShown ? list.filter(step.isShown) : list;
+        const records = shown.filter(isRecord);
         const body = [
-            `${EPIC_DECISIONS_MARKER} count=${list.length} -->`,
+            `${EPIC_DECISIONS_MARKER} count=${list.length}${pending < list.length ? ` pending=${pending}` : ''} -->`,
             '## 決定待ち（autopilot がまとめています）',
             '',
             list.length
-                ? `${list.length} 件（止めているもの ${blocking} 件）。EPIC を develop へ出す前に、指揮役が決定ページにまとめて確認します。`
+                ? `${pending} 件（止めているもの ${blocking} 件）。EPIC を develop へ出す前に、指揮役が決定ページにまとめて確認します。`
                 : 'まだありません。',
             '',
             '> このコメントは daemon だけが書きます。答えはこの Issue に別のコメントで書いてください。',
             ...(step.note ? ['>', `> コメントの長さの上限に近いので、${step.note}います。全部の中身は、このコメントに埋めたデータにあります。`] : []),
-            ...decisionGroupLines(step.isShown ? list.filter(step.isShown) : list, step.isTitleOnly),
+            ...decisionGroupLines(shown.filter((d) => !isRecord(d)), step.isTitleOnly),
+            ...(records.length ? ['', '<details>', `<summary>記録 ${records.length} 件（人間の判断は要りません）</summary>`,
+                ...decisionGroupLines(records, step.isTitleOnly), '', '</details>'] : []),
             '',
             `<!-- autopilot-epic-decisions-data:${step.compress ? compressed : encodeDecisionsData(list, false)} -->`,
         ].join('\n');

@@ -117,7 +117,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `number` | number（必須） | 作った Issue の番号 |
 | `size` | `"small"`\|`"middle"`\|`"large"` \| 省略 | worker の見立て。無ければ small |
 | `sameCode` | boolean \| 省略 | 親の PR と同じコードに触るか（既定 true）。true で親の PR が開いていれば、daemon が本文に `autopilot-after: #<親>` を足す |
-| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| `"epic"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋）。`epic` は `tools/autopilot/bin/epic-followup` が作った「<EPIC> のフォローアップ」の EPIC（Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋。base / after は書かない・#3905） |
+| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| `"epic"` \| `"deferred"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋）。`epic` は `tools/autopilot/bin/epic-followup` が作った「<EPIC> のフォローアップ」の EPIC（Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋。base / after は書かない・#3905）。`deferred` はレビューから後続の EPIC へ出したもの（Icebox・🙋 なし。daemon が作るので worker は書かない・#5391） |
 | `questions` | object[] | `mode:"ask"` のときだけ・必須。`questions[]` と同じ形で、質問ごとに `evaluation`（相談の評価）も必須。無いと結果は不正になる（#5319）。daemon が follow-up の Issue とモニターに出す |
 | `reason` | string \| 省略 | 何を判断してほしいか（質問のコメントの「理由」に出る） |
 
@@ -384,20 +384,22 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 |---|---|---|
 | `mustCount` | number（0 以上の整数） | **review**: このレビューで直しきれず残った Must の数。daemon が次を決める（0 → topic へ自動マージ待ち / あり → address-review が直す / 3 回直しても残る → その sub-issue だけ Blocked + 🙋） |
 | `round` | number（1 以上の整数） | **review**: まとめコメントの round。直した回数 = round − 1 |
-| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"`\|`"behavior"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。`behavior` は直し・おすすめの案が利用者から見える振る舞いを変えるので、入れずに質問で聞く（#4281。EPIC の子でも出してよい）。EPIC の子の triage / discuss / decompose / review で、これが `diverge` / `environment` / `assist` / `behavior` 以外の 🙋 は daemon が「想定外の確認」として決定待ちに載せる（🙋 は残す）。`design` は EPIC そのものの設計の承認 |
+| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"`\|`"behavior"`\|`"story"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。`story` は合意したストーリーが成り立たないとき。`design` は EPIC そのものの設計の承認。**EPIC の子の review と自動の address-review では、`story` / `environment` / `assist` 以外の 🙋 を daemon が受け取らない**: 後続の EPIC の Issue にして、もう一度 review を起動する（同じ PR で 3 回まで・`deferral.js`・[決め方の約束](decision-promises.md)）。triage / discuss / decompose で決まった理由以外の 🙋 は「想定外の確認」として決定待ちに載せる（🙋 は残す） |
 | `decisions` | object[] | EPIC の「決定待ち」に載せるもの。daemon が EPIC の Issue のまとめコメント（`<!-- autopilot-epic-decisions count=N -->`・1 つ）に書き足す。**worker はそのコメントを書かない** |
 
 `decisions[]` の 1 件:
 
 | key | 型 | 説明 |
 |---|---|---|
-| `kind` | `"question"`\|`"not-adopted"`\|`"ai-decision"`\|`"two-way"`\|`"diverge"` | 仕様の選択が要る / 採用しなかった指摘 / AI が決めた / 2 案（別ブランチあり）/ 3 案以上（止める）。daemon 自身は `must-exhausted` / `unexpected-hitl` も書く |
+| `kind` | `"follow-up"`\|`"as-agreed"`\|`"not-adopted"`\|`"ai-decision"`\|`"two-way"`\|`"diverge"` | 入れずに後続の EPIC へ出す（daemon が Issue を作る）/ 合意のとおりで直すものが無い / 採用しなかった FYI / AI が決めた / 2 案（別ブランチあり）/ 3 案以上（止める）。review の古い形の `question` と、`ref` が `Q<n>` の `not-adopted` は `follow-up` として扱う。daemon 自身は `must-exhausted` / `unexpected-hitl` も書く |
 | `title` | string（必須） | 何を |
+| `basis` | string \| null | `as-agreed` の根拠（受け入れ基準の番号・ストーリーの番号・同意したモックアップなど）。無ければ後続へ出す |
+| `followUp` | number \| null | 後続の Issue の番号（daemon が書く） |
 | `ref` | string \| null | review の指摘 ID（`Q1` など） |
 | `recommendation` | string \| null | AI の案 |
 | `alternatives` | string[] | ほかの案。文字列 1 つや `{title, desc}` の並びで書かれたときは、daemon が文字列の配列に寄せる（不正にはしない） |
 | `adopted` | string \| null | 入れたのはどちらか |
-| `evaluation` | object | 相談の評価 `{teacher, student, basis}`（各 300 字まで・#5331）。`kind` が `question` / `two-way` / `diverge` のときに書く。無くても結果は不正にしないが、`consult-check --result` と確認ページの下書きが止まる（README の「相談の評価」） |
+| `evaluation` | object | 相談の評価 `{teacher, student, basis}`（各 300 字まで・#5331）。`kind` が `two-way` / `diverge` のときに書く。無くても結果は不正にしないが、`consult-check --result` と確認ページの下書きが止まる（README の「相談の評価」） |
 | `pr` / `altPr` | number \| null | PR（省略時は daemon が補う）/ 別案の draft PR |
 | `preview` / `altPreview` | string \| null | プレビューの URL |
 

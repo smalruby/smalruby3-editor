@@ -25,8 +25,8 @@ const VALID_KINDS = ['EPIC', 'Issue'];
  * EPIC の流れ（#2385）の任意項目の値。epic-flow.js の HITL_KINDS / DECISION_KINDS と同じ
  * （contract.js は判断ロジックを持たないので、ここでは検証のために値の一覧だけを持つ）。
  */
-const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
-const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
+const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story'];
+const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl', 'follow-up', 'as-agreed'];
 
 /**
  * EPIC の流れの任意項目（どの signal でも書ける）を検証する。
@@ -61,7 +61,7 @@ function validateEpicFields(obj, errors) {
         if (d.alternatives != null && !(Array.isArray(d.alternatives) && d.alternatives.every((a) => typeof a === 'string'))) {
             errors.push(`decisions[${i}].alternatives must be an array of strings`);
         }
-        for (const k of ['issue', 'pr', 'altPr']) {
+        for (const k of ['issue', 'pr', 'altPr', 'followUp']) {
             if (d[k] != null && !(Number.isInteger(d[k]) && d[k] > 0)) errors.push(`decisions[${i}].${k} must be a positive integer`);
         }
     });
@@ -217,7 +217,7 @@ function validateAssist(obj, errors) {
 }
 
 /** follow-up の扱い（phases.js の FOLLOW_UP_MODES と同じ。contract.js は判断を持たないので値の一覧だけ持つ） */
-const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic'];
+const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic', 'deferred'];
 
 /**
  * 任意項目 `followUps`（worker が作った follow-up の Issue。daemon が Project に入れる・#3785）を検証する。

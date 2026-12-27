@@ -218,7 +218,7 @@ const ef = require('../src/epic-flow');
 const rp = require('../src/release-page');
 
 const DECISION_EVALUATION = { teacher: EVALUATION.teacher, student: EVALUATION.student, basis: EVALUATION.basis };
-const decision = (over = {}) => ({ kind: 'question', ref: 'Q1', title: 'カードの順', recommendation: '新しい順', alternatives: ['古い順'],
+const decision = (over = {}) => ({ kind: 'two-way', ref: 'Q1', title: 'カードの順', recommendation: '新しい順', alternatives: ['古い順'],
     evaluation: DECISION_EVALUATION, ...over });
 
 test('結果の questions: 評価も request も無い質問は、足りない欄を言って受け付けない（どの hitlKind でも）', () => {
@@ -238,12 +238,12 @@ test('決定待ち: 人間が選ぶ種類は評価が要る。採用しなかっ
     const { decisionEvaluationProblems } = require('../src/consultation');
     const of = (over) => decisionEvaluationProblems([{ id: 'D1', ...decision(over) }]).join('\n');
     assert.equal(of(), '');
-    for (const kind of ['question', 'two-way', 'diverge']) {
+    for (const kind of ['two-way', 'diverge']) {
         for (const name of ['先生への影響', '生徒への影響', 'おすすめの根拠']) {
             assert.match(of({ kind, evaluation: undefined }), new RegExp(`^D1: .*${name}`, 'm'), `${kind} ${name}`);
         }
     }
-    for (const kind of ['not-adopted', 'ai-decision', 'must-exhausted', 'unexpected-hitl']) assert.equal(of({ kind, evaluation: undefined }), '', kind);
+    for (const kind of ['question', 'follow-up', 'as-agreed', 'not-adopted', 'ai-decision', 'must-exhausted', 'unexpected-hitl']) assert.equal(of({ kind, evaluation: undefined }), '', kind);
     assert.match(of({ evaluation: { ...DECISION_EVALUATION, basis: 'ほかの topic とぶつかるため' } }), /作る側の都合/);
     assert.match(of({ evaluation: { ...DECISION_EVALUATION, teacher: '授'.repeat(301) } }), /先生への影響.*長すぎる/);
 });
@@ -310,7 +310,7 @@ test('タスクの結果のコメント: 質問の評価も出す（モニター
 });
 
 test('決定待ち: 前の人間の回で答え済みのものは、評価が無くても下書きを止めない', () => {
-    const d = { id: 'D1', kind: 'question', evaluationRequired: true, evaluation: [], answeredRound: 5 };
+    const d = { id: 'D1', kind: 'two-way', evaluationRequired: true, evaluation: [], answeredRound: 5 };
     assert.deepEqual(rp.pageDecisionProblems({ decisions: [d] }), []);
     assert.notDeepEqual(rp.pageDecisionProblems({ decisions: [{ ...d, answeredRound: null }] }), []);
 });

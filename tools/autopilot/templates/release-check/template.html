@@ -193,7 +193,7 @@ let lastSavedAt = 0;
 const TIERS = {
   now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
   soon: { name: 'できれば見てほしい', color: 'var(--ap-notice)', why: 'AI がレビューの指摘を採らなかったもの。推奨でよければ触らなくて構いません（送ると推奨のまま扱います）。' },
-  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が見送った指摘などの記録（AI が決めて入れたことは、headful の確認のほかは出していません）。答えなくても送れます。気になるものだけ開いてください。' },
+  any: { name: '記録（人間の判断は要りません）', color: 'var(--ap-idle)', why: '後続の EPIC へ出したもの・直すものが無かった指摘などの記録（AI が決めて入れたことは、headful の確認のほかは出していません）。答えなくても送れます。気になるものだけ開いてください。' },
 };
 const TIER_KEYS = ['now', 'soon', 'any'];
 const askedInPoints = new Set();
