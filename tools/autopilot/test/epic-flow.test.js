@@ -137,13 +137,19 @@ test('決定待ち: 正規化・重複の置きかえ・まとめコメントの
 });
 
 /**
- * 決まった種から、ふつうの日本語くらい縮みにくい文を作る（#5335）。2 文字の語 400 個から選ぶと、圧縮したあとの大きさが
- * 1 文字あたり約 0.7 バイトになり、docs の日本語の文で測った値と同じくらいになる。
+ * 決まった種から、ふつうの日本語くらい縮みにくい文を作る（#5335）。2 文字の語 60 個から選ぶと、評価を上限まで付けた 300 件の
+ * データが約 248 KB になり、docs の日本語の文で作ったとき（245〜254 KB）と同じくらいになる。乱数は 32 ビットの整数で回す
+ * （`seed * 大きい数` は数の精度を超え、すぐ一周して同じ文がくり返され、実際よりずっと縮む）。
  */
 function textMaker() {
     let seed = 5335;
-    const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
-    const words = Array.from({ length: 400 }, () => String.fromCharCode(0x4e00 + rand(3000), 0x4e00 + rand(3000)));
+    const rand = (n) => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+    };
+    const words = Array.from({ length: 60 }, () => String.fromCharCode(0x4e00 + rand(3000), 0x4e00 + rand(3000)));
     return (chars) => Array.from({ length: chars / 2 }, () => words[rand(words.length)]).join('');
 }
 
@@ -168,6 +174,22 @@ test('決定待ち: 300 件あって評価が上限まで付いていても、�
     assert.deepEqual(ef.parseEpicDecisionsData(next).map((d) => d.title), [...list.map((d) => d.title), '新しい']);
 });
 
+test('決定待ち: テストの文は、ふつうの日本語くらい縮みにくい (#5335)', () => {
+    const t = textMaker()(100000);
+    const perChar = require('node:zlib').brotliCompressSync(Buffer.from(t)).length / t.length;
+    assert.ok(perChar > 0.5 && perChar < 0.7, `1 文字 ${perChar} バイト`);
+});
+
+test('決定待ち: 止めているものが多くて並べきれないときも、データが入るなら書ける (#5335)', () => {
+    for (const kinds of [['must-exhausted'], ['ai-decision', 'question', 'two-way', 'diverge']]) {
+        const list = manyDecisions(280, (i) => kinds[i % kinds.length], 300);
+        const body = ef.renderEpicDecisionsComment(list);
+        assert.ok(Buffer.byteLength(body) <= ef.MAX_EPIC_DECISIONS_BYTES, `${Buffer.byteLength(body)} バイト`);
+        assert.match(body, /省いて/);
+        assert.deepEqual(ef.parseEpicDecisionsData(body), list);
+    }
+});
+
 test('決定待ち: 上限に近づいたら、人間が選ぶもの・止めているものを残して、読める文を短くする (#5335)', () => {
     const kinds = ['ai-decision', 'ai-decision', 'question', 'must-exhausted'];
     const list = manyDecisions(400, (i) => kinds[i % 4]);
@@ -187,6 +209,10 @@ test('決定待ち: どう短くしても入らない・前の分を読めない
     const noise = require('node:crypto').createHash('shake256', { outputLength: 300000 }).update('5335').digest('base64');
     const huge = ef.normalizeDecision({ kind: 'question', title: 'x', recommendation: noise });
     assert.throws(() => ef.renderEpicDecisionsComment([huge]), /長さの上限/);
+    // 別に残すコメントも上限に収める（題だけは残る）
+    const unsaved = ef.renderUnsavedDecisionsComment([huge]);
+    assert.ok(Buffer.byteLength(unsaved) <= ef.MAX_EPIC_DECISIONS_BYTES);
+    assert.match(unsaved, /題だけを残します[\s\S]*\*\* x$/);
     const d = ef.normalizeDecision({ kind: 'question', title: 'y' });
     const broken = ef.renderEpicDecisionsComment([d]).replace(/data:.*? -->/, 'data:zz:AAAA -->');
     assert.throws(() => ef.nextEpicDecisionsBody({ id: 1, body: broken }, [d]), /読めない/);

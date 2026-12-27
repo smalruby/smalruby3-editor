@@ -412,6 +412,8 @@ const DECISION_BODY_STEPS = [
     { compress: true, isTitleOnly: (d) => d.kind === 'ai-decision', note: '「AI が決めたこと」は題だけにし、中身を省いて' },
     { compress: true, isTitleOnly: (d) => !BLOCKING_DECISION_KINDS.has(d.kind), note: '止めているもののほかは題だけにし、中身を省いて' },
     { compress: true, isShown: (d) => BLOCKING_DECISION_KINDS.has(d.kind), note: '止めているものだけを並べ、ほかを省いて' },
+    { compress: true, isShown: (d) => BLOCKING_DECISION_KINDS.has(d.kind), isTitleOnly: () => true, note: '止めているものの題だけを並べ、ほかを省いて' },
+    { compress: true, isShown: () => false, note: '件数だけにし、一覧を省いて' },
 ];
 
 /** 決定待ちの配列を、コメントに埋める文字列にする（{@link EPIC_DECISIONS_DATA_RE} で読み戻す） */
@@ -481,14 +483,17 @@ function nextEpicDecisionsBody(existingComment, incoming) {
  * @returns {string}
  */
 function renderUnsavedDecisionsComment(entries) {
-    return [
+    const render = (isTitleOnly) => [
         UNSAVED_DECISIONS_MARKER,
         `## ⚠️ 決定待ち ${entries.length} 件を、まとめコメントに書けませんでした`,
         '',
         '次の決定待ちは「決定待ち」のまとめコメントに入っていません（確認ページの下書きにも出ません）。EPIC を確かめるときは、このコメントも見てください。',
         '書けなかった理由は daemon のログにあります。',
-        ...decisionGroupLines(entries),
+        ...(isTitleOnly ? ['長すぎるので、題だけを残します。'] : []),
+        ...decisionGroupLines(entries, () => isTitleOnly),
     ].join('\n');
+    const full = render(false);
+    return Buffer.byteLength(full) <= MAX_EPIC_DECISIONS_BYTES ? full : render(true);
 }
 
 /**
