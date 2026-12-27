@@ -33,7 +33,8 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
   答えを待つあいだも、ほかの直しは止めずに進める。
 - **評価の無い相談を出さない**（#5319）: 相談の質問には、1 つごとに `evaluation`（先生と生徒への影響・案ごとの評価・おすすめの根拠・
   当たる学びと決まり・人間にしか決められない理由）を書く。欄と決まりの正は `docs/autopilot/README.md` の「相談の評価」。無いと結果が不正になる。
-  結果のファイルを書いたら、終わる前に `tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE"` で確かめ、理由が出たら直す。
+  結果のファイルができた時点で worker は止められるので、先に下書きに書いて確かめ、通ってから置く（理由が出たら直して流し直す）:
+  `tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"`
 - **AI が直したものは仕様として扱う。** 次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にする。
   人間の回の観点には残さない。
 - 人間の回に載せるのは、**相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけにする。
@@ -442,6 +443,11 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 下書きは、いちばん新しい観点のコメントと、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`。
      採用しなかった指摘もここにある）から作る。決定待ちは D1, D2 … の順。人間の回では、前の人間の回の結果のコメント
      （`autopilot-release-review` のデータ）で答えた決定待ちを、題が同じものだけ答え済みの値で埋める（`prefill.decisions`・#4564）。
+   - **決定待ちの評価が無い**（`D3: 「先生への影響」が…`）と止まったら（#5331）、その決定待ちの PR・Issue と `docs/personas/README.md` を読んで
+     評価を書き、`tmp/release-decision-evaluations-$N.json` に `{"D3":{"teacher":"…","student":"…","basis":"…"}}` の形で置いて、
+     `--evaluations <そのファイル>` を足して流し直す（まとめコメントは daemon だけが書くので、直さない）。番号は、出た理由の番号と
+     まとめコメントの並びの題を照らして確かめる。評価してみておすすめが変わるなら、決定待ちのままにせず直しの sub-issue にする。
+     この検査より前に記録された決定待ちと、前の人間の回で答え済みのものでは止まらない。
    - 直してよいのは `lead`（2〜3 文。何を確かめてほしいか、決定待ちがいくつあるか）だけ。観点・決定待ちを足したり消したり
      しない（足りないなら観点のコメントか決定待ちのコメントを直してから下書きを作り直す）。
    - `node "$AUTOPILOT_RELEASE_PAGE_RENDER" --data tmp/release-page-data-$N.json --out tmp/release-page-$N.html`

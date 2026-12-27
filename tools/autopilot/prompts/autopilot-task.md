@@ -40,6 +40,9 @@
 - コメントに前の回の質問と人間の答えがあれば、その続きを行う（同じことをもう一度聞かない・済んだところをくり返さない）。
 - 質問は `questions`、頼みは `hitlKind:"assist"` と `assist` で返す（形は契約 §2.3・§2.3.1。両方は書かない）。🙋 が付き、
   人間が GitHub でコメントして答え、🙋 を外すと、同じ回の続きとしてもう一度起動される。選択肢に `recheck`（Icebox に置く）は書かない。
+  質問には 1 つごとに相談の評価 `evaluation`（人間にしかできない作業の頼みなら `request`）を書く。無いと結果が受け付けられない（#5331）。
+  欄は `docs/autopilot/README.md` の「相談の評価」。結果のファイルができた時点で worker は止められるので、先に下書きに書いて確かめてから置く:
+  `tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"`
 - 「ホストでしかできない作業」とあれば、自分では行わず、`assist` の `kind:"host"` で返す
   （手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。指示書のディレクトリの名前は毎回新しくする。
   「ホストの Claude が頼みを済ませた」とあれば、もう一度頼まずに `RESULT.md` を確かめて `done` で返す（daemon がその回を済みにする）。

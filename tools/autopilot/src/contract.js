@@ -33,7 +33,9 @@ const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way
  * - `mustCount`: review が直せずに残した Must の数（0 以上の整数）
  * - `round`: review のまとめコメントの round（1 以上の整数）
  * - `hitlKind`: 🙋 の理由（signal=hitl のとき）
- * - `decisions`: EPIC の「決定待ち」に載せるもの（daemon が EPIC の Issue に書く）
+ * - `decisions`: EPIC の「決定待ち」に載せるもの（daemon が EPIC の Issue に書く）。評価 `evaluation` の不足はここで
+ *   不正にしない（済んだ仕事ごと Blocked にしない・#5331）。worker は `bin/consult-check --result` で気づき、
+ *   残ったものは確認ページの下書きを作る道具が止める
  * @param {object} obj
  * @param {string[]} errors
  */
@@ -101,13 +103,15 @@ function recheckOptionErrors(r, at, errors) {
  * `signal=hitl` の任意項目 `questions`（モニターで人間が選んで答える質問）を検証する。
  * 形: `[{id, text, options: [{key, label, desc?}], recommended?}]`。新しい signal は作らない
  * （hitl の結果に足すだけ）。`recommended` は options の key のどれか。
+ * 質問ごとに相談の評価 `evaluation`（人間にしかできない作業の頼みなら `request`）も要る（consultation.js・#5331）。
  * @param {object} obj
  * @param {string[]} errors
  */
 function validateQuestions(obj, errors) {
     if (obj.questions == null) return;
     if (obj.signal !== 'hitl') { errors.push('questions is allowed only when signal=hitl'); return; }
-    errors.push(...questionListErrors(obj.questions));
+    const shape = questionListErrors(obj.questions);
+    errors.push(...(shape.length ? shape : questionEvaluationErrors(obj.questions)));
 }
 
 /**

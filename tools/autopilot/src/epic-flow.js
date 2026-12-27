@@ -20,6 +20,7 @@ const {
     nextReviewFindingsRound,
     isAutopilotMarkerComment,
 } = require('./phases');
+const { CONSULT_DECISION_KINDS, normalizeDecisionEvaluation, decisionEvaluationList } = require('./consultation');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
 const EPIC_FLOW_BASE_PREFIX = 'topic/';
@@ -204,6 +205,7 @@ function resolveRunOutcome(result, ctx = {}) {
 
 /**
  * 決定待ちの 1 件を正規化する（足りない issue / pr を補い、文字列を整える）。
+ * `evaluation`（相談の評価・#5331）と `evaluationRequired`（{@link decisionsFromResult} の印）は、あるときだけ付ける。
  * @param {object} d 結果ファイルの decisions[] の 1 件
  * @param {{issue?: number, pr?: number|null}} [fill]
  * @returns {object|null} 不正なら null
@@ -214,6 +216,7 @@ function normalizeDecision(d, fill = {}) {
     if (!title) return null;
     const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
     const int = (v) => (Number.isInteger(v) && v > 0 ? v : null);
+    const evaluation = normalizeDecisionEvaluation(d.evaluation);
     return {
         kind: d.kind,
         issue: int(d.issue) || int(fill.issue),
@@ -226,18 +229,22 @@ function normalizeDecision(d, fill = {}) {
         altPr: int(d.altPr),
         preview: str(d.preview),
         altPreview: str(d.altPreview),
+        ...(evaluation ? { evaluation } : {}),
+        ...(d.evaluationRequired === true ? { evaluationRequired: true } : {}),
     };
 }
 
 /**
- * 結果ファイルの decisions を正規化して返す。
+ * 結果ファイルの decisions を正規化して返す。人間が案を選ぶ種類には、評価が要る印 `evaluationRequired` を付ける（#5331）。
+ * 印の無いもの（この検査より前に記録したもの）は、確認ページの下書きを止めない（進行中の EPIC を止めないため）。
  * @param {object} result
  * @param {{issue?: number, pr?: number|null}} [fill]
  * @returns {object[]}
  */
 function decisionsFromResult(result, fill = {}) {
     if (!result || !Array.isArray(result.decisions)) return [];
-    return result.decisions.map((d) => normalizeDecision(d, fill)).filter(Boolean);
+    return result.decisions.map((d) => normalizeDecision(d, fill)).filter(Boolean)
+        .map((d) => (CONSULT_DECISION_KINDS.includes(d.kind) ? { ...d, evaluationRequired: true } : d));
 }
 
 /**
@@ -372,6 +379,7 @@ function renderEpicDecisionsComment(entries) {
             if (d.recommendation) lines.push(`  - AI の案: ${oneLine(d.recommendation)}`);
             if (d.alternatives.length) lines.push(`  - ほかの案: ${d.alternatives.map(oneLine).join(' ／ ')}`);
             if (d.adopted) lines.push(`  - 入れたもの: ${oneLine(d.adopted)}`);
+            for (const e of decisionEvaluationList(d.evaluation)) lines.push(`  - ${e.label}: ${oneLine(e.text)}`);
             const links = [];
             if (d.pr) links.push(`PR #${d.pr}`);
             if (d.altPr) links.push(`別案 #${d.altPr}（draft）`);

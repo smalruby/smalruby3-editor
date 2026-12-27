@@ -2,10 +2,12 @@
 /**
  * consultation.js — 人間に出す相談の評価の検査（純粋関数・#5319）。
  *
- * 人間に相談を出す前に、AI が評価を済ませる。評価の無い相談は、ここの検査で出せないようにする。出口は 3 つ:
+ * 人間に相談を出す前に、AI が評価を済ませる。評価の無い相談は、ここの検査で出せないようにする。出口は 5 つ:
  * - モニターの質問（`bin/autopilot-ask`・`POST /questions`）: phases.js の normalizeAskInput
+ * - 結果の `questions`（`signal:"hitl"`・#5331）: contract.js の validateQuestions
  * - 結果の `followUps` の `mode:"ask"`: contract.js の validateFollowUps
  * - リリース確認の観点の相談: release-check.js の consultationProblems（確認ページの下書きを作る道具が呼ぶ）
+ * - 確認ページの決定待ち（結果の `decisions`・#5331）: release-page.js の pageDecisionProblems（同じ道具が呼ぶ）
  * 書き方の正は `docs/autopilot/README.md` の「相談の評価」。
  *
  * contract.js・phases.js・release-check.js から読まれるので、ここからそれらを読まない（循環する）。
@@ -42,6 +44,16 @@ const KEEP_RE = /このまま|そのまま|(?:いま|今)のまま|直さない|
 /** 作業の頼み（`request`）で使える選択肢の key。案を選ばせる質問を、頼みと言って評価を飛ばせないようにする */
 const REQUEST_OPTION_KEYS = Object.freeze(['done', 'cannot']);
 
+/**
+ * 決定待ち（結果の `decisions`）のうち、人間が案を選ぶ種類（#5331）。採用しなかった指摘と AI が決めたことは記録で、
+ * 確認ページで選んでもらわない（観点で聞くときは、その観点の評価を見る）。daemon が作る種類（止めた知らせ）も相談ではない。
+ */
+const CONSULT_DECISION_KINDS = Object.freeze(['question', 'two-way', 'diverge']);
+/** 決定待ちに書く評価の欄（{@link EVALUATION_FIELDS} のうち、案と一緒に読む 3 つ） */
+const DECISION_EVALUATION_FIELDS = Object.freeze(EVALUATION_FIELDS.filter((f) => ['teacher', 'student', 'basis'].includes(f.key)));
+/** 決定待ちの欄の長さの上限。EPIC のまとめコメント 1 つに全部の決定待ちが入るので、質問より短くする */
+const MAX_DECISION_TEXT = 300;
+
 function text(v) { return typeof v === 'string' ? v.trim() : ''; }
 
 /**
@@ -63,19 +75,65 @@ function evaluationProblems(c) {
             if (long.length) out.push(`「${label}」が長すぎる（${MAX_TEXT} 字まで）: ${long.join(', ')}`);
             continue;
         }
+        if (key !== 'learned') { out.push(...textFieldProblems(label, e[key], MAX_TEXT)); continue; }
         const v = text(e[key]);
-        if (key === 'learned') {
-            if (!LEARNED_RE.test(v)) out.push(`「${label}」に、当たる文書（docs/personas/README.md・docs/autopilot/learned/・.claude/rules/）と項目を書く。無ければ「無い」と書く`);
-        } else if (v.length < MIN_TEXT) {
-            out.push(`「${label}」が無いか短すぎる（${MIN_TEXT} 字以上。影響が無いなら、無いと言える理由を書く）`);
-        }
+        if (!LEARNED_RE.test(v)) out.push(`「${label}」に、当たる文書（docs/personas/README.md・docs/autopilot/learned/・.claude/rules/）と項目を書く。無ければ「無い」と書く`);
         if (v.length > MAX_TEXT) out.push(`「${label}」が長すぎる（${MAX_TEXT} 字まで）`);
     }
-    const basis = text(e.basis);
-    if (MAKER_RE.test(basis) && !USER_RE.test(basis)) {
-        out.push('「おすすめの根拠」が作る側の都合だけになっている。先生と生徒への影響から評価し直す');
-    }
+    out.push(...basisProblems(e.basis));
     return out;
+}
+
+/** 文の欄 1 つの長さの検査（内部用） */
+function textFieldProblems(label, value, max) {
+    const v = text(value);
+    if (v.length < MIN_TEXT) return [`「${label}」が無いか短すぎる（${MIN_TEXT} 字以上。影響が無いなら、無いと言える理由を書く）`];
+    return v.length > max ? [`「${label}」が長すぎる（${max} 字まで）`] : [];
+}
+
+/** 根拠が作る側の都合だけになっていないかの検査（内部用） */
+function basisProblems(value) {
+    const basis = text(value);
+    if (!MAKER_RE.test(basis) || USER_RE.test(basis)) return [];
+    return ['「おすすめの根拠」が作る側の都合だけになっている。先生と生徒への影響から評価し直す'];
+}
+
+/**
+ * 決定待ちの評価を、文字列の欄だけの形にそろえる（純粋関数・#5331）。書けている欄が無ければ null。
+ * {@link MAX_DECISION_TEXT} で切るのは、まとめコメントを GitHub の上限より長くしないため（worker は置く前の確かめで気づける）。
+ * @param {*} e
+ * @returns {{teacher?:string, student?:string, basis?:string}|null}
+ */
+function normalizeDecisionEvaluation(e) {
+    if (!e || typeof e !== 'object') return null;
+    const out = {};
+    for (const { key } of DECISION_EVALUATION_FIELDS) if (text(e[key])) out[key] = text(e[key]).slice(0, MAX_DECISION_TEXT);
+    return Object.keys(out).length ? out : null;
+}
+
+/**
+ * 決定待ちの評価の検査（純粋関数・#5331）。人間が案を選ぶ種類（{@link CONSULT_DECISION_KINDS}）だけを見る。
+ * @param {Array<{id:string, kind:string, evaluation?:object}>} decisions id はエラーの文の頭に出す（`D3`・`decisions[0]`）
+ * @returns {string[]} 足りないこと。空なら出してよい
+ */
+function decisionEvaluationProblems(decisions) {
+    return (decisions || []).filter((d) => d && CONSULT_DECISION_KINDS.includes(d.kind)).flatMap((d) => {
+        const e = d.evaluation || {};
+        return [
+            ...DECISION_EVALUATION_FIELDS.flatMap((f) => textFieldProblems(f.label, e[f.key], MAX_DECISION_TEXT)),
+            ...basisProblems(e.basis),
+        ].map((p) => `${d.id}: ${p}`);
+    });
+}
+
+/**
+ * 決定待ちの評価を、書けている欄だけの一覧にする（純粋関数）。まとめコメントと確認ページで同じ名前を出すため。
+ * @param {object|null|undefined} evaluation
+ * @returns {Array<{key:string, label:string, text:string}>}
+ */
+function decisionEvaluationList(evaluation) {
+    const e = normalizeDecisionEvaluation(evaluation) || {};
+    return DECISION_EVALUATION_FIELDS.filter((f) => e[f.key]).map((f) => ({ key: f.key, label: f.label, text: e[f.key] }));
 }
 
 /**
@@ -263,4 +321,8 @@ module.exports = {
     evaluationLines,
     pointConsultation,
     pointConsultationProblems,
+    CONSULT_DECISION_KINDS,
+    normalizeDecisionEvaluation,
+    decisionEvaluationProblems,
+    decisionEvaluationList,
 };

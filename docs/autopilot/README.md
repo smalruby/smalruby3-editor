@@ -965,8 +965,9 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     相談の根拠にできない（検査でも落ちる）。先生と生徒への影響から評価し直す。
   - **おすすめが全部「このまま」になったら、出す前に 1 度だけ評価を見直す。** 先生と生徒の場面から考え直し、分かったことを
     「おすすめの見直し」に書く（1 つの相談に書けばよい）。見直しておすすめが変われば、書かなくてよい。
-  - 検査する所は 3 つ: モニターの質問（`bin/autopilot-ask`・`POST /questions`）、結果の `followUps` の `mode:"ask"`、リリース確認の観点
-    （確認ページの下書きを作る `release-page-render.js` が、理由を出して止まる）。出す前に
+  - 検査する所は 5 つ: モニターの質問（`bin/autopilot-ask`・`POST /questions`）、worker の結果の `questions`（`signal:"hitl"`）、
+    結果の `followUps` の `mode:"ask"`、リリース確認の観点と決定待ち（この 2 つは、確認ページの下書きを作る `release-page-render.js` が、
+    理由を出して止まる）。出す前に
     `tools/autopilot/bin/consult-check --points <本文.md> | --questions <questions.json> | --result <結果.json>` で確かめる。
   - 観点では、1 つの観点に相談は 1 つだけ書く（まとめない）。行の形は `autopilot-release-check.md` の「相談の書き方」。
     おすすめの付いた案（`(a)（おすすめ）…`）が書いてある行は、行の名前が違っても相談とみなす（`決まったこと`・`出どころ`・`確かめた結果` の行は除く）。
@@ -974,7 +975,16 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   - 1 つの欄は 1000 字まで。
   - 人間にしかできない作業の頼み（ログを置く など）は相談ではない。質問に `evaluation` のかわりに `request`（人間にしかできない理由）を書く。
     選択肢の `key` は `done` / `cannot` だけ（案を選ばせる質問を頼みにして、評価を飛ばせない）。
-  - worker の結果の `questions`（`signal:"hitl"`）には、まだこの検査をかけていない。
+  - worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`consult-check --result` を通してから本当の名前にする（#5331）。
+    結果のファイルができた時点で runner が worker を止めるので、置いたあとの確かめは間に合わず、評価の無い質問は
+    結果ごと不正（Blocked）になる。
+  - **決定待ち**（結果の `decisions`・#5331）のうち、人間が案を選ぶ `question`・`two-way`・`diverge` には、`evaluation` に
+    `teacher`・`student`・`basis` の 3 つを書く（各 300 字まで。まとめコメント 1 つに全部入るので短くする）。採用しなかった指摘と AI が決めたことは
+    記録なので要らない。足りなくても結果は不正にせず（済んだ仕事を止めない）、確認ページの下書きで止める。
+    - 止めるのは、daemon が評価の要る印（`evaluationRequired`）を付けて記録した新しいものだけ。印の無い古い記録と、前の人間の回で
+      答え済みのものは止めない（進行中の EPIC の確認ページを作れなくしない）。
+    - 止まったら、release-check の worker が評価を JSON に書き、`release-page-render.js --evaluations <JSON>` で補う
+      （まとめコメントは daemon だけが書くため）。評価は、まとめコメントと確認ページの両方に出る。
   - 質問のコメントには評価も出る（「AI の評価」）。モニターの質問の欄には出ないので、根拠は Issue で読む。
 - **状態の表**（#3911 の P4）: 観点を作るとき、worker は画面ごとに状態の組み合わせ（参加の直後・移った直後・開き直し・期限切れ・
   📌 あり / なし、授業日が今日・未定・過去、データが 0 件・1 件・たくさん、先生と生徒 など）を、観点のコメントの `## 状態の表` の節に並べる。
@@ -2761,7 +2771,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/epic-story.js`・`tools/autopilot/bin/epic-story` | EPIC の本文のストーリーの検査・書き込みと、子からたどれるかの確かめ（[`epic-story.md`](epic-story.md)） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
 | `tools/autopilot/templates/release-check/` | 確認ページのテンプレート（`template.html`。形の正） |
-| `tools/autopilot/bin/release-page-render.js` | トラッカーのコメント → 確認ページのデータの下書き、下書き → HTML |
+| `tools/autopilot/bin/release-page-render.js` | トラッカーのコメント → 確認ページのデータの下書き（評価の無い相談・決定待ちがあれば止まる。`--evaluations` で決定待ちの評価を補う）、下書き → HTML |
 | `tools/autopilot/bin/release-page-answer.js` | 確認ページで送られた答え（db の文書）→ トラッカーの結果のコメント（Bot） |
 | `tools/autopilot/src/api-ledger.js` | API の呼び出しの記録の判断（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計・モニターの表。純粋） |
 | `tools/autopilot/src/api-ledger-io.js` | API の呼び出しの記録の I/O（gh を走らせて追記・呼び出し元の文脈 `withApiScope`・`GET /api-usage` の読み取り） |

@@ -211,3 +211,112 @@ test('道具: 評価の無い相談では、確認ページの下書きも consu
     assert.equal(run('consult-check').status, 2);
     fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// ---- worker の結果の questions と、確認ページの決定待ち（#5331）----
+
+const ef = require('../src/epic-flow');
+const rp = require('../src/release-page');
+
+const DECISION_EVALUATION = { teacher: EVALUATION.teacher, student: EVALUATION.student, basis: EVALUATION.basis };
+const decision = (over = {}) => ({ kind: 'question', ref: 'Q1', title: 'カードの順', recommendation: '新しい順', alternatives: ['古い順'],
+    evaluation: DECISION_EVALUATION, ...over });
+
+test('結果の questions: 評価も request も無い質問は、足りない欄を言って受け付けない（どの hitlKind でも）', () => {
+    const result = (over, ...qs) => validateResult({ issue: 10, phase: 'review', signal: 'hitl', summary: 's', reason: 'r', questions: qs, ...over }).errors.join('\n');
+    for (const hitlKind of [undefined, 'behavior', 'diverge', 'design']) {
+        assert.equal(result({ hitlKind }, question()), '', hitlKind);
+        assert.match(result({ hitlKind }, question({ evaluation: undefined })), /questions\[0\]\.evaluation.*先生への影響/, hitlKind);
+    }
+    assert.match(result({}, question({}, { student: '' })), /questions\[0\].*生徒への影響/);
+    assert.match(result({}, question(KEEP)), /見直/);
+    const request = { id: 'q1', text: 'ログを置けましたか', request: 'CI のログはコンテナから取れない', options: [{ key: 'done', label: '置いた' }] };
+    assert.equal(result({}, request), '');
+    assert.match(result({}, { ...request, request: undefined }), /evaluation/);
+});
+
+test('決定待ち: 人間が選ぶ種類は評価が要る。採用しなかった指摘と AI が決めたことは要らない', () => {
+    const { decisionEvaluationProblems } = require('../src/consultation');
+    const of = (over) => decisionEvaluationProblems([{ id: 'D1', ...decision(over) }]).join('\n');
+    assert.equal(of(), '');
+    for (const kind of ['question', 'two-way', 'diverge']) {
+        for (const name of ['先生への影響', '生徒への影響', 'おすすめの根拠']) {
+            assert.match(of({ kind, evaluation: undefined }), new RegExp(`^D1: .*${name}`, 'm'), `${kind} ${name}`);
+        }
+    }
+    for (const kind of ['not-adopted', 'ai-decision', 'must-exhausted', 'unexpected-hitl']) assert.equal(of({ kind, evaluation: undefined }), '', kind);
+    assert.match(of({ evaluation: { ...DECISION_EVALUATION, basis: 'ほかの topic とぶつかるため' } }), /作る側の都合/);
+    assert.match(of({ evaluation: { ...DECISION_EVALUATION, teacher: '授'.repeat(301) } }), /先生への影響.*長すぎる/);
+});
+
+test('決定待ち: 評価はまとめコメントを往復しても残り、人間が読める。評価の無い書き直しで消えない', () => {
+    const entries = ef.decisionsFromResult({ decisions: [decision()] }, { issue: 7 });
+    const body = ef.renderEpicDecisionsComment(entries);
+    for (const s of ['先生への影響', EVALUATION.teacher, EVALUATION.student, EVALUATION.basis]) assert.ok(body.includes(s), s);
+    assert.deepEqual(ef.parseEpicDecisionsData(body), entries);
+    const again = ef.nextEpicDecisionsBody({ body }, ef.decisionsFromResult({ decisions: [decision({ evaluation: undefined, adopted: '新しい順' })] }, { issue: 7 }));
+    assert.deepEqual(ef.parseEpicDecisionsData(again)[0].evaluation, DECISION_EVALUATION);
+    // 壊れた形の評価で、済んだ仕事の結果を不正にしない（記録には残さず、下書きを作るところで止める）
+    assert.equal(validateResult({ issue: 7, phase: 'review', signal: 'done', summary: 's', hitl: false, decisions: [decision({ evaluation: '影響なし' })] }).ok, true);
+    assert.equal(ef.decisionsFromResult({ decisions: [decision({ evaluation: '影響なし' })] })[0].evaluation, undefined);
+});
+
+test('道具: 評価の無い新しい決定待ちで下書きが止まる。古い記録は止めず、--evaluations で補える', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consult-d-'));
+    const file = (name, obj) => { const f = path.join(dir, name); fs.writeFileSync(f, JSON.stringify(obj)); return f; };
+    const user = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+    const out = path.join(dir, 'data.json');
+    const draft = (entries, ...args) => {
+        fs.rmSync(out, { force: true });
+        const comments = [{ id: 1, body: checkBody(CONSULT), user }, { id: 2, body: ef.renderEpicDecisionsComment(entries), user }];
+        const r = spawnSync('node', [path.join(BIN, 'release-page-render.js'), '--comments', file('c.json', comments), '--epic', '10', '--draft', out, ...args], { encoding: 'utf8' });
+        return { ...r, data: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
+    };
+    const bare = decision({ evaluation: undefined });
+    const fresh = ef.decisionsFromResult({ decisions: [bare] }, { issue: 7 });
+    const bad = draft(fresh);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /D1: .*先生への影響/);
+    assert.equal(bad.data, null);
+    // 印の無い古い記録（この検査より前に daemon が書いたもの）
+    const old = draft([ef.normalizeDecision(bare, { issue: 7 })]);
+    assert.equal(old.status, 0, old.stderr);
+    const filled = draft(fresh, '--evaluations', file('e.json', { D1: DECISION_EVALUATION }));
+    assert.equal(filled.status, 0, filled.stderr);
+    assert.deepEqual(filled.data.decisions[0].evaluation.map((x) => [x.label, x.text]),
+        [['先生への影響', EVALUATION.teacher], ['生徒への影響', EVALUATION.student], ['おすすめの根拠', EVALUATION.basis]]);
+    assert.equal(draft(fresh, '--evaluations', file('e2.json', { D1: { teacher: '影響なし' } })).status, 1);
+    assert.equal(draft(ef.decisionsFromResult({ decisions: [decision()] }, { issue: 7 })).status, 0);
+
+    // worker は結果を置く前に気づける
+    const result = (decisions) => spawnSync('node', [path.join(BIN, 'consult-check'), '--result',
+        file('r.json', { issue: 7, phase: 'review', signal: 'done', summary: 's', hitl: false, decisions })], { encoding: 'utf8' });
+    assert.equal(result([decision()]).status, 0);
+    assert.equal(result([bare]).status, 1);
+    assert.match(result([bare]).stderr, /decisions\[0\].*先生への影響/);
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('タスクの結果のコメント: 質問の評価も出す（モニターでは答えられないので、根拠もここで読む）', () => {
+    const { renderTaskResultComment } = require('../src/task-issues');
+    const rec = { run: 1, at: 0, next: null, state: 'asked', sha: 'a'.repeat(64) };
+    const body = renderTaskResultComment(rec, { type: 'once', summary: 's', questions: [question()] });
+    for (const s of [`- 先生への影響: ${EVALUATION.teacher}`, `  - \`b\` ${EVALUATION.options.b}`]) assert.ok(body.includes(s), s);
+    assert.ok(!renderTaskResultComment(rec, { type: 'once', summary: 's', questions: [question({ evaluation: undefined })] }).includes('AI の評価'));
+});
+
+test('決定待ち: 前の人間の回で答え済みのものは、評価が無くても下書きを止めない', () => {
+    const d = { id: 'D1', kind: 'question', evaluationRequired: true, evaluation: [], answeredRound: 5 };
+    assert.deepEqual(rp.pageDecisionProblems({ decisions: [d] }), []);
+    assert.notDeepEqual(rp.pageDecisionProblems({ decisions: [{ ...d, answeredRound: null }] }), []);
+});
+
+test('手順書: 質問の例がある手順書は、評価か request と、結果を置く前の確かめを書いている', () => {
+    const dir = path.join(__dirname, '..', 'prompts');
+    for (const name of ['triage', 'understand', 'discuss', 'decompose', 'implement', 'review', 'address-review', 'verify', 'task', 'release-check']) {
+        const text = fs.readFileSync(path.join(dir, `autopilot-${name}.md`), 'utf8');
+        for (const s of ['`evaluation`', '「相談の評価」', 'consult-check --result "$AUTOPILOT_RESULT_FILE.draft"']) assert.ok(text.includes(s), `${name}: ${s}`);
+        // runner は結果ができた時点で worker を止めるので、置いたあとの確かめは間に合わない
+        assert.ok(!text.includes('--result "$AUTOPILOT_RESULT_FILE"'), name);
+        for (const m of text.matchAll(/"questions":\[\{"id"[\s\S]*?\}\]`?\.?\n/g)) assert.match(m[0], /"(evaluation|request)"/, name);
+    }
+});

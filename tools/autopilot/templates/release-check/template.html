@@ -597,6 +597,8 @@ function prevChips(x) {
   else if (x.isNew) { const c = el('span', 'chip new', '🆕 新しい'); c.dataset.testid = 'release-page-new'; out.push(c); }
   return out;
 }
+// AI の評価（先生と生徒への影響・根拠・#5331）。古いデータには無い
+function appendEvaluation(x, box, cls) { for (const e of x.evaluation || []) box.append(linked('p', cls, e.label + ': ' + e.text)); }
 // 先に答えてほしいもの: 1 件 1 枚のカード
 function renderDecisionCard(x) {
   const a = ans.decisions[x.id] || {};
@@ -614,6 +616,7 @@ function renderDecisionCard(x) {
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), linked('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(linked('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(linked('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+  appendEvaluation(x, c, 'small muted');
   const seg = el('div', 'seg');
   seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick(x, 'recommended')),
     segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick(x, 'alternative')),
@@ -647,6 +650,7 @@ function renderDecisionRow(x) {
       const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
       if (x.adopted && x.adopted !== x.recommendation) m.append(linked('p', 'muted', '入れたもの: ' + x.adopted));
       if ((x.alternatives || []).length) m.append(linked('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+      appendEvaluation(x, m, 'muted');
     }
     if (a.choice === 'alternative') m.append(alternativeInput(x, a));
     if (talking) m.append(decisionNote(x, a));
