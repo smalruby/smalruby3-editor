@@ -324,7 +324,7 @@ say("セーフ") unless touching?("_edge_")
 
 `case` の式と `when` の値には、値を書きます（値を返すメソッドの呼び出し `when foo(1)` も書けます）。代入（`when (@a = "abc")`）や命令（`when move(1)`）は値ではないので、その行の「命令がまちがっています」のエラーになります。`when` に 2 つ以上の値を書く形（`when 1, 2`）も使えません。
 
-`case` の式のメソッド（`case "ab".reverse`・`case foo(1)`）は、Ruby と同じく 1 回だけ呼び、書いたとおりに戻ります。`when` の値のメソッドは、Ruby と違って、どの `when` の分も `case` の前に全部呼びます。`when "x".upcase` は、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になります（`when foo("x".upcase)` は `when foo(@_ret1)` になり、`when foo(1)` は書いたとおりに戻ります）。`when "x".upcase + "b"` のように文字列をつなぐ形は、`when @_ret1 + "b"` になります。
+`case` の式のメソッド（`case "ab".reverse`・`case foo(1)`）は、Ruby と同じく 1 回だけ呼び、書いたとおりに戻ります（`when` の値を変数に入れる行などが前に書かれて、呼ぶ順番が変わるときは、`@_ret1 = @x.reverse` の行と `case @_ret1` になります）。`when` の値のメソッドは、Ruby と違って、どの `when` の分も `case` の前に全部呼びます。`when "x".upcase` は、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になります（`when foo("x".upcase)` は `when foo(@_ret1)` になり、`when foo(1)` は書いたとおりに戻ります）。`when "x".upcase + "b"` のように文字列をつなぐ形は、`when @_ret1 + "b"` になります。
 
 条件には変数だけを書くこともできます（`if @flag`・`while a < 3 && @x`・`until @done || a > 3`・`!@x` など）。Ruby と同じく、変数が `false` のときだけ偽で、`0` や空の文字列は真です（ただし Scratch の `=` は文字を大文字・小文字を区別せずに比べるので、文字の `"false"` / `"FALSE"` も偽になります）。ブロックでは「(変数) = (false)」ではない、になり、この「ではない」ブロックにはコメントの印（`@ruby:variable_condition`）が付きます。ブロック → Ruby では変数だけに戻すので、往復しても書いたとおりに戻ります。
 
@@ -524,7 +524,7 @@ say(("ab" * 3).length + "cd".reverse.length)
 say(@_ret1.length + @_ret2.length)
 ```
 
-1 つだけ使う形（`say("ab".reverse)`・`say("ab".reverse.upcase)`）は、書いたとおりに戻ります。自分で作ったメソッドの引数の中で使う形（`foo("ab".reverse.length) + 1`）も同じです。配列・ハッシュの要素にも書けます（`@a = [foo(1), foo(2)]`・`@h = {a: "ab".reverse}`）。文字列などのメソッドを 2 つ以上書くと（`@a = ["ab".reverse, "cd".reverse]`）、上と同じように変数に入れて `@a = [@_ret1, @_ret2]` になります。ただし、同じ文のそのあとで別のメソッドの値を使うと（`@r = foo("ab".reverse.length) + "abc".reverse.length`）、引数の値を変数に入れて、`@_ret1 = "ab".reverse` と `@r = foo(@_ret1.length) + "abc".reverse.length` になります。プログラムの中で使っている `@_retN` の名前は使わずに、次の番号を使います。ステージでは、ステージの変数はすべてのスプライトの変数なので、スプライトの変数と同じ名前を使わずに次の番号を使います（スプライトでも、ステージにある名前は使いません）。同じ文の中で、値を入れたあとにプログラムのメソッドを呼ぶとき（`say("ab".reverse.length + foo)`）は、そのメソッドの中の文が同じ変数を上書きしないように、ほかの文と重ならない番号を使います。その文でメソッド自身を呼ぶと（`return "ab".reverse.length + f(n - 1)`）、エラーになります。入れた値をメソッド自身の引数の中だけで使うとき（`return f("ab".reverse.length + "cd".reverse.length)`）は、呼ぶ前に値を読むので書けます。
+1 つだけ使う形（`say("ab".reverse)`・`say("ab".reverse.upcase)`）は、書いたとおりに戻ります。自分で作ったメソッドの引数の中で使う形（`foo("ab".reverse.length) + 1`）も同じです。配列・ハッシュの要素にも書けます（`@a = [foo(1), foo(2)]`・`@h = {a: "ab".reverse}`）。文字列などのメソッドを 2 つ以上書くと（`@a = ["ab".reverse, "cd".reverse]`）、上と同じように変数に入れて `@a = [@_ret1, @_ret2]` になります。ただし、同じ文のそのあとで別のメソッドの値を使うと（`@r = foo("ab".reverse.length) + "abc".reverse.length`）、引数の値を変数に入れて、`@_ret1 = "ab".reverse` と `@r = foo(@_ret1.length) + "abc".reverse.length` になります。変数に入れる行より前に自分で作ったメソッドを呼ぶと（`@y = @x.reverse.length + foo(0) + @x.upcase.length`）、呼ぶ順番が変わらないように、その値も `@_ret3 = foo(0)` のように変数に入れる行になります。プログラムの中で使っている `@_retN` の名前は使わずに、次の番号を使います。ステージでは、ステージの変数はすべてのスプライトの変数なので、スプライトの変数と同じ名前を使わずに次の番号を使います（スプライトでも、ステージにある名前は使いません）。同じ文の中で、値を入れたあとにプログラムのメソッドを呼ぶとき（`say("ab".reverse.length + foo)`）は、そのメソッドの中の文が同じ変数を上書きしないように、ほかの文と重ならない番号を使います。その文でメソッド自身を呼ぶと（`return "ab".reverse.length + f(n - 1)`）、エラーになります。入れた値をメソッド自身の引数の中だけで使うとき（`return f("ab".reverse.length + "cd".reverse.length)`）は、呼ぶ前に値を読むので書けます。
 
 `return (x + 1)` のように値をかっこで囲むと、かっこの中の値を返します。コメントの印（`@ruby:return-paren`）で、往復するとかっこ付きの `return (x + 1)` に戻ります（`return(1)` は `return (1)` に、`return ((1))` は `return (1)` になります）。かっこの中に 2 行以上（`(move(10); 1)`）や何も書かないもの（`()`）はエラーになります。
 

@@ -244,7 +244,7 @@ const AssignmentHandlers = {
         preBlocks.push(...split.preBlocks);
 
         let block = this._callConvertersHandler('onVasgn', scope, variable, rh, node);
-        this._rememberSavedValue(variable, valueNode);
+        this._rememberSavedValue(variable, valueNode, rh);
         if (block && madeByThisAssignment && this._isHash(rh)) {
             variable.droppedIfUnused = true;
         }
