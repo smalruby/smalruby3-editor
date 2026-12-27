@@ -211,7 +211,8 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                     {item.authorName
                         ? intl.formatMessage(
                               {
-                                  defaultMessage: 'by {author} — imported {count} times',
+                                  defaultMessage:
+                                      'by {author} — imported {count, plural, one {# time} other {# times}}',
                                   description: 'Author + reuse count line on a catalog card',
                                   id: 'gui.classroom.shared.cardMeta',
                               },
@@ -219,7 +220,7 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                           )
                         : intl.formatMessage(
                               {
-                                  defaultMessage: 'imported {count} times',
+                                  defaultMessage: 'imported {count, plural, one {# time} other {# times}}',
                                   description:
                                       'Reuse count line on a catalog card whose post has no author name (a limited post, #3021)',
                                   id: 'gui.classroom.shared.cardMetaNoAuthor',

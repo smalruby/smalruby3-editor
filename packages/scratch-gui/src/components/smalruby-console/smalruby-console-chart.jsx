@@ -31,22 +31,24 @@ const NUMBER_HEIGHT = 12;
 const messages = defineMessages({
     histogram: {
         id: 'gui.smalrubyConsole.chart.histogram',
-        defaultMessage: 'Frequency distribution of {name} ({count} values, class width {width})',
+        defaultMessage:
+            'Frequency distribution of {name} ({count, plural, one {{count} value} other {{count} values}}, class width {width})',
         description: 'Caption of a frequency distribution drawn in the console',
     },
     line: {
         id: 'gui.smalrubyConsole.chart.line',
-        defaultMessage: 'Line chart of {name} ({count} values)',
+        defaultMessage: 'Line chart of {name} ({count, plural, one {{count} value} other {{count} values}})',
         description: 'Caption of a line chart drawn in the console',
     },
     bar: {
         id: 'gui.smalrubyConsole.chart.bar',
-        defaultMessage: 'Bar chart of {name} ({count} values)',
+        defaultMessage: 'Bar chart of {name} ({count, plural, one {{count} value} other {{count} values}})',
         description: 'Caption of a bar chart drawn in the console',
     },
     skipped: {
         id: 'gui.smalrubyConsole.chart.skipped',
-        defaultMessage: '{count} values that are not numbers are not counted.',
+        defaultMessage:
+            '{count, plural, one {{count} value that is not a number is not counted.} other {{count} values that are not numbers are not counted.}}',
         description: 'Told under a chart of the console when some values of the list are not numbers',
     },
     thinned: {

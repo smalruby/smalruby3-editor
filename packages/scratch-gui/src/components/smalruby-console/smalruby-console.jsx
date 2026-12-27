@@ -68,7 +68,7 @@ const messages = defineMessages({
     },
     warningCount: {
         id: 'gui.smalrubyConsole.warningCount',
-        defaultMessage: ' ({count} times)',
+        defaultMessage: ' ({count, plural, one {{count} time} other {{count} times}})',
         description: 'How many times the same runtime warning happened in a run',
     },
     goToLine: {

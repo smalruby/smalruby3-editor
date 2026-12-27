@@ -785,7 +785,7 @@ describe('採点簿 (#2424)', () => {
             'classroom-gradebook-col-old',
             'classroom-gradebook-col-none',
         ]);
-        expect(getByTestId('classroom-gradebook-col-new')).toHaveTextContent('1 AI drafts, not confirmed');
+        expect(getByTestId('classroom-gradebook-col-new')).toHaveTextContent('1 AI draft, not confirmed');
         expect(getByTestId('classroom-gradebook-col-old')).toHaveTextContent('Rubric・Confirmed 2');
         expect(getByTestId('classroom-gradebook-col-none')).toHaveTextContent('Not graded');
         expect(getByTestId('classroom-gradebook-counts-new')).toHaveTextContent('S1 A0 B1 C0');

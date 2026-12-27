@@ -1,5 +1,6 @@
 import React from 'react';
 import MobileGui from '../components/mobile-gui/mobile-gui.jsx';
+import { ClassroomTeacherModalAboveGui } from '../containers/classroom-teacher-modal-host.jsx';
 import GUI from '../containers/gui.jsx';
 import useIsMobileGui from './use-is-mobile-gui.js';
 
@@ -11,14 +12,20 @@ import useIsMobileGui from './use-is-mobile-gui.js';
  * `desktop` は常に <GUI>、`mobile` は常に <MobileGui>、`auto` は viewport 判定。
  * これにより Chromebook 等で意図せずスマホモードに入ってしまっても、
  * 設定メニュー / モバイルドロワーから PC モードへ固定できる。
+ *
+ * 切りかわると <GUI> は作り直されるので、先生のクラス管理は <GUI> の外
+ * （どちらの作りでも同じ位置）に置き、開いていたクラスとタブを残す (#3878)。
  * @param {object} props - <GUI> / <MobileGui> に渡す props
  * @returns {JSX.Element} 選択された GUI コンポーネント
  */
 const ResponsiveGui = (props) => {
-    if (useIsMobileGui()) {
-        return <MobileGui {...props} />;
-    }
-    return <GUI {...props} />;
+    const isMobile = useIsMobileGui();
+
+    return (
+        <ClassroomTeacherModalAboveGui>
+            {isMobile ? <MobileGui {...props} /> : <GUI {...props} />}
+        </ClassroomTeacherModalAboveGui>
+    );
 };
 
 export default ResponsiveGui;

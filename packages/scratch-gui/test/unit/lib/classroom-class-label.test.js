@@ -1,5 +1,11 @@
 import { createIntl } from 'react-intl';
-import { formatClassLabel, formatStudentClassName } from '../../../src/lib/classroom-class-label.js';
+import {
+    classAssignmentsClassNameOf,
+    classAssignmentsYearOf,
+    formatClassLabel,
+    formatStudentClassName,
+    studentClassYearOf,
+} from '../../../src/lib/classroom-class-label.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
@@ -39,5 +45,52 @@ describe('formatStudentClassName', () => {
     test('should translate the school year in hiragana and English', () => {
         expect(formatStudentClassName('技術', 2026, jaHiraIntl)).toBe('技術 2026ねんど');
         expect(formatStudentClassName('Tech', 2026, enIntl)).toBe('Tech 2026 school year');
+    });
+});
+
+describe('studentClassYearOf', () => {
+    test('passes a numeric school year through, including 0', () => {
+        expect(studentClassYearOf({ classYear: 2026 })).toBe(2026);
+        expect(studentClassYearOf({ classYear: 0 })).toBe(0);
+    });
+
+    test('is null when the session has no numeric school year (pre-v2 sessions, no session)', () => {
+        expect(studentClassYearOf({ classYear: '2026' })).toBeNull();
+        expect(studentClassYearOf({ classYear: null })).toBeNull();
+        expect(studentClassYearOf({})).toBeNull();
+        expect(studentClassYearOf(null)).toBeNull();
+        expect(studentClassYearOf(undefined)).toBeNull();
+    });
+});
+
+describe('classAssignmentsYearOf (#3915)', () => {
+    test('uses the school year the class assignment list returns over the one from joining', () => {
+        expect(classAssignmentsYearOf({ classYear: 2027 }, 2026)).toBe(2027);
+    });
+
+    test('a list that says the class has no school year shows the bare class name', () => {
+        expect(classAssignmentsYearOf({ classYear: null }, 2026)).toBeNull();
+        expect(classAssignmentsYearOf({ classYear: '2027' }, 2026)).toBeNull();
+    });
+
+    test('falls back to the year from joining when the list has no classYear (older API) or is not loaded', () => {
+        expect(classAssignmentsYearOf({ className: '技術' }, 2026)).toBe(2026);
+        expect(classAssignmentsYearOf(null, 2026)).toBe(2026);
+        expect(classAssignmentsYearOf(undefined, null)).toBeNull();
+    });
+});
+
+describe('classAssignmentsClassNameOf (#4142)', () => {
+    test('uses the class name the class assignment list returns over the one from joining', () => {
+        expect(classAssignmentsClassNameOf({ className: '6年1組 改' }, '6年1組')).toBe('6年1組 改');
+    });
+
+    test('falls back to the name from joining when the list has no name (older API, broken value) or is not loaded', () => {
+        expect(classAssignmentsClassNameOf({ classYear: 2027 }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf({ className: '' }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf({ className: null }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf({ className: 3 }, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf(null, '6年1組')).toBe('6年1組');
+        expect(classAssignmentsClassNameOf(undefined, undefined)).toBe('');
     });
 });
