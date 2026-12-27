@@ -14,11 +14,12 @@ const PREFIX = 'mock-google:';
 const STUDENTS_PER_PAGE = 30;
 const COURSES_PER_PAGE = 100;
 
-interface MockCourse { id: string; name: string; section?: string; students: number }
+interface MockCourse { id: string; name: string; section?: string; students: number; creationTime: string }
 
 const toCourses = (rows: Array<[string, string, number]>): MockCourse[] =>
   rows.map(([name, section, students], i) => ({
     id: `mock-${i + 1}`, name, ...(section ? { section } : {}), students,
+    creationTime: `${/2026/.test(name) ? 2026 : 2027}-04-0${(i % 9) + 1}T01:00:00.000Z`,
   }));
 
 const CLASSES = toCourses([

@@ -3434,40 +3434,67 @@ async function handleGetGoogleCourseAccess(
   return { statusCode: 200, body: JSON.stringify({ courseId, status, linkedByEmail, linkedByMe }) };
 }
 
-async function handleListGoogleCourses(accessToken: string): Promise<APIGatewayProxyStructuredResultV2> {
-  const data = await callGoogleClassroomAPI(accessToken, 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100') as {
-    courses?: Array<{ id: string; name: string; section?: string }>;
+/** Google の一覧を続きまで読むときの、ページの上限（印が終わらないときに止まるため）。 */
+const GOOGLE_LIST_MAX_PAGES = 10;
+/** 名簿を同時に読むクラスの数。 */
+const GOOGLE_ROSTER_CONCURRENCY = 10;
+
+type GoogleClassroomGet = (path: string) => Promise<unknown>;
+
+/**
+ * Read every page of a Google Classroom list.
+ * Google cuts a page shorter than `pageSize` asks (students: 30 a page even
+ * with pageSize=100), so `nextPageToken` is the only sign that there is more.
+ */
+async function listAllGooglePages<T>(get: GoogleClassroomGet, path: string, key: string): Promise<T[]> {
+  const items: T[] = [];
+  let pageToken = '';
+  for (let pageNumber = 0; pageNumber < GOOGLE_LIST_MAX_PAGES; pageNumber++) {
+    const data = await get(pageToken ? `${path}&pageToken=${encodeURIComponent(pageToken)}` : path) as Record<string, unknown>;
+    items.push(...((data[key] as T[] | undefined) || []));
+    pageToken = typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+    if (!pageToken) break;
+  }
+  return items;
+}
+
+/** The number of students of a course. Throws when the roster cannot be read. */
+export async function countGoogleStudents(get: GoogleClassroomGet, courseId: string): Promise<number> {
+  return (await listAllGooglePages(get, `courses/${courseId}/students?pageSize=100`, 'students')).length;
+}
+
+/**
+ * The teacher's active courses with their student counts. A course whose roster
+ * cannot be read has the count 0 (the screen then uses its default).
+ */
+export async function listGoogleCourses(get: GoogleClassroomGet): Promise<{
+  courses: Array<{ courseId: string; name: string; section: string | null; studentCount: number; creationTime: string | null }>;
+}> {
+  const found = await listAllGooglePages<{ id: string; name: string; section?: string; creationTime?: string }>(
+    get, 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100', 'courses');
+  const counts: number[] = new Array(found.length).fill(0);
+  let next = 0;
+  const worker = async () => {
+    while (next < found.length) {
+      const index = next++;
+      counts[index] = await countGoogleStudents(get, found[index].id).catch(() => 0);
+    }
   };
-  const courses = data.courses || [];
-
-  // Get student count for each course (in parallel, max 10 at a time)
-  const enriched = await Promise.all(
-    courses.map(async (course) => {
-      try {
-        const students = await callGoogleClassroomAPI(accessToken, `courses/${course.id}/students?pageSize=0`) as {
-          students?: unknown[];
-        };
-        return {
-          courseId: course.id,
-          name: course.name,
-          section: course.section || null,
-          studentCount: students.students?.length || 0,
-        };
-      } catch {
-        return {
-          courseId: course.id,
-          name: course.name,
-          section: course.section || null,
-          studentCount: 0,
-        };
-      }
-    }),
-  );
-
+  await Promise.all(Array.from({ length: Math.min(GOOGLE_ROSTER_CONCURRENCY, found.length) }, worker));
   return {
-    statusCode: 200,
-    body: JSON.stringify({ courses: enriched }),
+    courses: found.map((course, index) => ({
+      courseId: course.id,
+      name: course.name,
+      section: course.section || null,
+      studentCount: counts[index],
+      creationTime: course.creationTime || null,
+    })),
   };
+}
+
+async function handleListGoogleCourses(accessToken: string): Promise<APIGatewayProxyStructuredResultV2> {
+  const result = await listGoogleCourses(path => callGoogleClassroomAPI(accessToken, path));
+  return { statusCode: 200, body: JSON.stringify(result) };
 }
 
 async function handleImportGoogleClassroom(
@@ -3490,15 +3517,12 @@ async function handleImportGoogleClassroom(
   // Fetch student count
   let studentCount = 0;
   try {
-    const students = await callGoogleClassroomAPI(accessToken, `courses/${courseId}/students?pageSize=100`) as {
-      students?: unknown[];
-    };
-    studentCount = students.students?.length || 0;
+    studentCount = await countGoogleStudents(path => callGoogleClassroomAPI(accessToken, path), courseId);
   } catch {
     // If roster access fails, default to 0
   }
   if (studentCount === 0) {
-    studentCount = 35; // default class size
+    studentCount = 40; // default class size
   }
   studentCount = Math.min(studentCount, MAX_STUDENT_COUNT);
 
