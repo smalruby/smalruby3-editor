@@ -1,0 +1,414 @@
+// === Smalruby: This file is Smalruby-specific (return values kept before they change, issue #5344) ===
+import { isLoopConditionCall, statementsBefore } from './scrub.js';
+
+/**
+ * The value of a method block (`@x.upcase`) that is read away from it is written as the call again. When what the
+ * call reads can change between them, the call would give another value: the value is kept in a variable in the line
+ * of the method block (`@_ret1 = ...`), and read from it. Which ones are kept is decided before the
+ * code of a target is made, as the line of the method block is written before the blocks that read its value.
+ */
+
+export const METHOD_OPCODES = ['smalrubyRuby_stringMethod', 'smalrubyRuby_arrayMethod', 'smalrubyRuby_hashMethod'];
+const SET_LIST_OPCODE = 'smalrubyRuby_setListToReturnValue';
+const READER_OPCODES = ['smalrubyRuby_returnValue', 'smalrubyRuby_returnValueTruthy', SET_LIST_OPCODE];
+const SCALAR_TYPE = '';
+const LIST_TYPE = 'list';
+
+// The blocks that run their body more than one time
+const LOOP_PATTERN = /^(?:control_(?:forever|repeat|repeat_until|while|for_each)|smalrubyRuby_\w+MethodWithBlock)$/;
+const LOOP_WITH_PARAMS_PATTERN = /^smalrubyRuby_\w+MethodWithBlock$/;
+// The blocks that end in the same step: no other script runs in them. The blocks of the extensions are not here.
+const INSTANT_PATTERN =
+    /^(?:(?:data|motion|looks|sound|sensing|pen|procedures|operator|argument)_|event_broadcast$|control_(?:if|if_else|stop|create_clone_of|delete_this_clone)$|smalrubyRuby_(?:(?:string|array|hash)Method|setListToReturnValue|returnValue|returnValueTruthy|blockParam)$)/;
+const WAITING_PATTERN =
+    /^(?:motion_glide\w*|looks_(?:say|think)forsecs|looks_switchbackdroptoandwait|sound_playuntildone|sensing_askandwait)$/;
+const SET_VARIABLE_PATTERN = /^data_(?:setvariableto|changevariableby)$/;
+const SET_LIST_PATTERN = /^data_(?:addtolist|deleteoflist|deletealloflist|insertatlist|replaceitemoflist)$/;
+// The reporters that only the blocks of the same category (or another script) change
+const CATEGORY_PATTERN = /^(motion|looks|sound)_/;
+const CONSTANT_PATTERN = /^(?:text$|note$|math_|colour_|matrix$|argument_reporter_)|_menu$/;
+
+// What a call reads, besides the variables and the lists (by their ids)
+const CHANGES_BY_ITSELF = '(itself)';
+const BLOCK_PARAM = '(block parameter)';
+const ANSWER = '(answer)';
+
+const fieldValueOf = (block, name) => String((block.fields && block.fields[name] && block.fields[name].value) || '');
+const isBang = (methodBlock) => fieldValueOf(methodBlock, 'METHOD').endsWith('!');
+
+/**
+ * The method block whose value a block reads: the nearest one of the statements that run before it. A
+ * method block in a C block before it, or after it in a loop, is not looked at.
+ * @param {object} Generator - The RubyGenerator.
+ * @param {object} block - A block that reads the return value.
+ * @returns {?object} The method block, or null when there is none: there is no value yet.
+ */
+export const methodBlockBefore = (Generator, block) => {
+    for (const statement of statementsBefore(Generator, block)) {
+        if (METHOD_OPCODES.includes(statement.opcode)) return statement;
+    }
+    return null;
+};
+
+/**
+ * The name of the variable or the list that `reverse!` and others change. The converter puts it in a field.
+ * A block put from the palette has it in a text, as it had the receiver of `reverse` (issue #5343).
+ * @param {function(string): ?object} getBlock - Gives a block by its id.
+ * @param {object} methodBlock - The method block.
+ * @returns {?string} The name, or null when a block is in the receiver: the VM takes its value as the name.
+ */
+export const changedNameOf = (getBlock, methodBlock) => {
+    const input = methodBlock.inputs && methodBlock.inputs.RECEIVER;
+    if (!input) return fieldValueOf(methodBlock, 'RECEIVER');
+    const receiver = getBlock(input.block);
+    if (!receiver) return '';
+    if (!receiver.shadow && receiver.opcode !== 'text') return null;
+    const [field] = Object.values(receiver.fields || {});
+    return field ? String(field.value) : '';
+};
+
+/**
+ * Register the methods about the kept return values on the RubyGenerator.
+ * @param {object} Generator - The RubyGenerator.
+ * @returns {object} same as param.
+ */
+export default function (Generator) {
+    const stageOf = (target) => target.runtime?.getTargetForStage?.() || null;
+    const targetsOf = (target) => [
+        ...new Set([target, stageOf(target), ...(target.runtime?.targets || [])].filter(Boolean)),
+    ];
+    const getterOf = (target) => (id) => (id && target.blocks._blocks[id]) || null;
+
+    // The VM looks for a name in the sprite, then in the stage
+    const idOfName = (target, name, type) => {
+        for (const owner of [target, stageOf(target)]) {
+            const found = Object.values(owner?.variables || {}).find((v) => v.name === name && v.type === type);
+            if (found) return found.id;
+        }
+        return null;
+    };
+    const idOfField = (target, block, name) => {
+        const field = block.fields && block.fields[name];
+        if (!field) return null;
+        const type = name === 'LIST' ? LIST_TYPE : SCALAR_TYPE;
+        return field.id || idOfName(target, String(field.value), type);
+    };
+    const idOfBang = (target, methodBlock) => {
+        const name = changedNameOf(getterOf(target), methodBlock);
+        const type = methodBlock.opcode === 'smalrubyRuby_arrayMethod' ? LIST_TYPE : SCALAR_TYPE;
+        return name === null ? null : idOfName(target, name, type);
+    };
+
+    /**
+     * What some statements can change when they run, with their bodies and the methods of the program they call.
+     * @param {object} target - The target that has the blocks.
+     * @param {Array<object>} statements - The statements, without those after them.
+     * @returns {object} `ids` of the variables and the lists, `categories` of the blocks, `all` when any variable
+     *     can be changed, `asks` and `runsLoop`, and `waits` when another script can run.
+     */
+    const effectsOf = (target, statements) => {
+        const getBlock = getterOf(target);
+        const effects = { ids: new Set(), categories: new Set(), all: false, asks: false, runsLoop: false };
+        effects.waits = false;
+        const called = new Set();
+        const visitChain = (id) => {
+            for (let block = getBlock(id); block; block = getBlock(block.next)) visit(block);
+        };
+        const addId = (id) => id && effects.ids.add(id);
+        const visit = (block) => {
+            const { opcode } = block;
+            if (SET_VARIABLE_PATTERN.test(opcode)) {
+                addId(idOfField(target, block, 'VARIABLE'));
+            } else if (SET_LIST_PATTERN.test(opcode)) {
+                addId(idOfField(target, block, 'LIST'));
+            } else if (opcode === SET_LIST_OPCODE) {
+                addId(idOfName(target, fieldValueOf(block, 'LIST_NAME'), LIST_TYPE));
+            } else if (METHOD_OPCODES.includes(opcode) && isBang(block)) {
+                if (changedNameOf(getBlock, block) === null) effects.all = true;
+                addId(idOfBang(target, block));
+            } else if (opcode === 'procedures_call') {
+                const proccode = block.mutation && block.mutation.proccode;
+                if (!called.has(proccode)) {
+                    called.add(proccode);
+                    const definition = Object.values(target.blocks._blocks).find((b) => {
+                        if (b.opcode !== 'procedures_definition') return false;
+                        const prototype = getBlock(b.inputs.custom_block && b.inputs.custom_block.block);
+                        return Boolean(prototype && prototype.mutation && prototype.mutation.proccode === proccode);
+                    });
+                    if (definition) visitChain(definition.next);
+                }
+            }
+            if (opcode === 'sensing_askandwait') effects.asks = true;
+            if (LOOP_WITH_PARAMS_PATTERN.test(opcode)) effects.runsLoop = true;
+            const category = opcode.match(CATEGORY_PATTERN);
+            if (category && !/^looks_(?:say|think)/.test(opcode)) effects.categories.add(category[1]);
+            if (!INSTANT_PATTERN.test(opcode) || WAITING_PATTERN.test(opcode)) effects.waits = true;
+            if (!INSTANT_PATTERN.test(opcode) && !/^(?:control|event|smalrubyRuby)_/.test(opcode)) {
+                // A block of an extension can have the name of a variable or a list to put its result in
+                const parts = [block, ...Object.values(block.inputs || {}).map((input) => getBlock(input.block))];
+                parts.filter(Boolean).forEach((part) => {
+                    Object.values(part.fields || {}).forEach((field) => {
+                        addId(field.id);
+                        [SCALAR_TYPE, LIST_TYPE].forEach((type) =>
+                            addId(idOfName(target, String(field.value), type)),
+                        );
+                    });
+                });
+            }
+            Object.entries(block.inputs || {}).forEach(([name, input]) => {
+                if (name.startsWith('SUBSTACK')) visitChain(input.block);
+            });
+        };
+        statements.forEach(visit);
+        return effects;
+    };
+
+    const topOf = (block) => {
+        let top = block;
+        while (top.parent && Generator.getBlock(top.parent)) top = Generator.getBlock(top.parent);
+        return top;
+    };
+
+    /**
+     * Whether a script that can run at the same time as the script of a block changes a variable or a list. The
+     * script itself does not, unless it can run two times at once: a method, or that of a clone.
+     * @param {object} block - The block.
+     * @param {string} id - The id of the variable or the list.
+     * @returns {boolean} True if one does.
+     */
+    const isChangedByOthers = (block, id) => {
+        const target = Generator.currentTarget;
+        const ownTop = topOf(block);
+        const isForAll = !Object.prototype.hasOwnProperty.call(target.variables, id) || target.isStage;
+        const seen = new Set();
+        const targets = (isForAll ? targetsOf(target) : [target]).filter((one) => {
+            // The clones have the blocks of their sprite
+            if (!one.blocks || seen.has(one.blocks)) return false;
+            seen.add(one.blocks);
+            return true;
+        });
+        const hasClones = targets.some((one) =>
+            Object.values(one.blocks._blocks).some((b) => b.opcode === 'control_create_clone_of'),
+        );
+        const runsTwice = ownTop.opcode === 'procedures_definition' || (isForAll && hasClones);
+        return targets.some((one) =>
+            one.blocks.getScripts().some((topId) => {
+                if (one.blocks === target.blocks && topId === ownTop.id && !runsTwice) return false;
+                const statements = [];
+                for (let b = getterOf(one)(topId); b; b = getterOf(one)(b.next)) statements.push(b);
+                const effects = effectsOf(one, statements);
+                return effects.all || effects.ids.has(id);
+            }),
+        );
+    };
+
+    /**
+     * What the call of a method block reads, through the return values in it that are not kept.
+     * @param {object} methodBlock - The method block.
+     * @returns {Set<string>} The ids of the variables and the lists, the categories and the other things.
+     */
+    const readsOf = (methodBlock) => {
+        const target = Generator.currentTarget;
+        const reads = new Set();
+        const readInputs = (block) => Object.values(block.inputs || {}).forEach((input) => read(input.block));
+        const readMethod = (block) => {
+            // The value of `reverse!` is written as the variable that it changes
+            if (isBang(block)) {
+                const id = idOfBang(target, block);
+                if (id) reads.add(id);
+            } else {
+                readInputs(block);
+            }
+        };
+        const read = (id) => {
+            const block = Generator.getBlock(id);
+            if (!block || block.shadow || CONSTANT_PATTERN.test(block.opcode)) return;
+            const { opcode } = block;
+            const category = opcode.match(CATEGORY_PATTERN);
+            if (READER_OPCODES.includes(opcode)) {
+                const source = methodBlockBefore(Generator, block);
+                if (source && !Generator.keptReturnNames_.has(source.id)) readMethod(source);
+            } else if (opcode === 'data_variable') {
+                // The value of a method of the program is written as the call of the method
+                const isCall = Generator.findRubyMarker(block, '@ruby:return:') !== null;
+                reads.add(isCall ? CHANGES_BY_ITSELF : idOfField(target, block, 'VARIABLE'));
+            } else if (opcode.startsWith('data_')) {
+                reads.add(idOfField(target, block, 'LIST'));
+                readInputs(block);
+            } else if (opcode.startsWith('operator_') && opcode !== 'operator_random') {
+                readInputs(block);
+            } else if (opcode === 'smalrubyRuby_blockParam') {
+                reads.add(BLOCK_PARAM);
+            } else if (opcode === 'sensing_answer') {
+                reads.add(ANSWER);
+            } else {
+                reads.add(category ? category[1] : CHANGES_BY_ITSELF);
+            }
+        };
+        readMethod(methodBlock);
+        return reads;
+    };
+
+    // Whether a statement is before another one in the same line of Ruby (`@a = [1, "ab".reverse]`)
+    const isInLineOf = (statement, block) => {
+        for (let head = statement; head; ) {
+            const markers = Generator.getRubyMarkers(head);
+            if (markers.includes('@ruby:literal:array')) return true;
+            if (
+                markers.some((marker) => /^@ruby:(?:(?:array|hash):literal:\d+|hash:set:(?:sym|str))$/.test(marker))
+            ) {
+                const blocks = Generator.blocksOfListLiteral(head, markers);
+                return Boolean(blocks) && blocks.some((one) => one.id === block.id);
+            }
+            if (!/^data_(?:addtolist|deleteoflist|deletealloflist)$/.test(head.opcode)) return false;
+            const parent = Generator.getBlock(head.parent);
+            head = parent && parent.next === head.id ? parent : null;
+        }
+        return false;
+    };
+
+    const bodyOf = (loop) => {
+        const statements = [];
+        const input = loop.inputs && loop.inputs.SUBSTACK;
+        for (let b = input && Generator.getBlock(input.block); b; b = Generator.getBlock(b.next)) statements.push(b);
+        return statements;
+    };
+
+    /**
+     * What runs after a method block until a block reads its value.
+     * @param {object} reader - The block that reads the value.
+     * @param {object} methodBlock - The method block.
+     * @returns {?object} `statements`, `inLoop` when the reader is in a loop that the method block is not in, and
+     *     `isNext` when the line that reads the value is the next one. Null for the condition of a loop that calls
+     *     the method again at the end of its body.
+     */
+    const pathTo = (reader, methodBlock) => {
+        const statements = [];
+        let inLoop = false;
+        let isNext = true;
+        let holder = null;
+        for (let child = reader; ; ) {
+            const parent = Generator.getBlock(child.parent);
+            if (!parent) return null;
+            if (parent.next === child.id) {
+                holder = holder || child;
+                if (parent.id === methodBlock.id) return { statements, inLoop, isNext };
+                if (!isInLineOf(parent, holder)) {
+                    statements.push(parent);
+                    isNext = false;
+                }
+            } else {
+                const isInBody = Object.entries(parent.inputs || {}).some(
+                    ([name, input]) => name.startsWith('SUBSTACK') && input.block === child.id,
+                );
+                // The condition is read again after the body
+                const isInCondition = !isInBody && /^control_(?:repeat_until|while)$/.test(parent.opcode);
+                if (isInCondition && bodyOf(parent).some((b) => isLoopConditionCall(Generator.getCommentText(b)))) {
+                    return null;
+                }
+                if (isInBody) isNext = false;
+                if (isInBody) holder = holder || child;
+                if ((isInBody && LOOP_PATTERN.test(parent.opcode)) || isInCondition) {
+                    statements.push(...bodyOf(parent));
+                    inLoop = true;
+                }
+            }
+            child = parent;
+        }
+    };
+
+    const canChange = (reader, methodBlock, path) => {
+        const reads = readsOf(methodBlock);
+        if (reads.size === 0) return false;
+        if (reads.has(CHANGES_BY_ITSELF) && !path.isNext) return true;
+        const effects = effectsOf(Generator.currentTarget, path.statements);
+        const waits = effects.waits || path.inLoop;
+        return [...reads].some((one) => {
+            switch (one) {
+                case CHANGES_BY_ITSELF:
+                    return waits;
+                case BLOCK_PARAM:
+                    return effects.runsLoop || path.inLoop;
+                case ANSWER:
+                    return effects.asks || waits;
+                case 'motion':
+                case 'looks':
+                case 'sound':
+                    return effects.categories.has(one) || waits;
+                default:
+                    return effects.all || effects.ids.has(one) || (waits && isChangedByOthers(reader, one));
+            }
+        });
+    };
+
+    /**
+     * A name `@_ret<number>` that no variable has, as the converter makes for a value to keep. A variable of the
+     * stage is for all sprites, so the names of the variables of the sprites are not used for it either.
+     * @returns {string} The name in Ruby.
+     */
+    Generator.unusedReturnName = function () {
+        const target = this.currentTarget;
+        const owners = target.isStage ? targetsOf(target) : [target, stageOf(target)];
+        const names = new Set(
+            owners.filter(Boolean).flatMap((one) => Object.values(one.variables || {}).map((v) => v.name)),
+        );
+        const given = new Set(this.keptReturnNames_?.values());
+        for (let number = 1; ; number++) {
+            const name = this.makeVariableName(target.isStage, `_ret${number}`);
+            if (!names.has(`_ret${number}`) && !given.has(name)) return name;
+        }
+    };
+
+    /**
+     * Decide which return values of the current target are kept, before its code is made.
+     */
+    Generator.keepReturnValues = function () {
+        // By the id of the method block
+        this.keptReturnNames_ = new Map();
+        const target = this.currentTarget;
+        const blocks = target?.blocks?._blocks || {};
+        if (!Object.values(blocks).some((block) => READER_OPCODES.includes(block.opcode))) return;
+
+        const decide = (reader) => {
+            const methodBlock = methodBlockBefore(this, reader);
+            if (!methodBlock || this.keptReturnNames_.has(methodBlock.id)) return;
+            // The subject of a `case` is written in the line of the `case`, and the calls of the condition of a
+            // loop at the end of its body are not written
+            if (this.findRubyMarker(methodBlock, '@ruby:case_subject_call:') !== null) return;
+            if (isLoopConditionCall(this.getCommentText(methodBlock))) return;
+            // The block does nothing when its list or its variable is not there
+            if (
+                reader.opcode === SET_LIST_OPCODE &&
+                !idOfName(target, fieldValueOf(reader, 'LIST_NAME'), LIST_TYPE)
+            ) {
+                return;
+            }
+            if (isBang(methodBlock) && !idOfBang(target, methodBlock)) return;
+            const path = pathTo(reader, methodBlock);
+            if (path && canChange(reader, methodBlock, path)) {
+                this.keptReturnNames_.set(methodBlock.id, this.unusedReturnName());
+            }
+        };
+        // In the order of the lines
+        const visit = (id) => {
+            for (let block = this.getBlock(id); block; block = this.getBlock(block.next)) {
+                const inputs = Object.entries(block.inputs || {});
+                inputs.filter(([name]) => !name.startsWith('SUBSTACK')).forEach(([, input]) => visit(input.block));
+                if (READER_OPCODES.includes(block.opcode)) decide(block);
+                inputs.filter(([name]) => name.startsWith('SUBSTACK')).forEach(([, input]) => visit(input.block));
+            }
+        };
+        target.blocks.getScripts().forEach(visit);
+    };
+
+    /**
+     * The variable that keeps the value of a method block.
+     * @param {object} methodBlock - The method block.
+     * @returns {?string} Its name in Ruby, or null when the value is not kept.
+     */
+    Generator.keptReturnNameOf = function (methodBlock) {
+        return this.keptReturnNames_?.get(methodBlock.id) || null;
+    };
+
+    return Generator;
+}
