@@ -44,12 +44,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-avatar-button` | button | アカウントメニュー（ヘッダー右端・メール頭文字 + ▼） |
 | `classroom-teacher-logout` | button | ログアウト（アカウントメニュー内） |
 
-### 課題作成
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-
-
 ### 課題詳細 (先生)
 
 | data-testid | 要素 | 説明 |
@@ -258,45 +252,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
 
-### 課題エディタ（課題コンテンツ）
+### 課題の説明のタブの「レッスン」欄（先生）
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-assignment-page-{n}` | div | ページ n（0-indexed）のカード |
-| `classroom-assignment-page-text-{n}` | textarea | ページ n の本文（最大500文字） |
-| `classroom-assignment-page-hint-{n}` | span | 本文の欄の下の書き方の短い説明（1 行目＝見出し・`*ことば*`＝マーカー・箇条書き・`【 】`＝ラベル・空行＝段落） |
-| `classroom-assignment-page-up-{n}` / `classroom-assignment-page-down-{n}` | button | ページの並べ替え |
-| `classroom-assignment-page-remove-{n}` | button | ページ削除 |
-| `classroom-assignment-page-image-attach-{n}` | button | 画像を追加（png/jpeg） |
-| `classroom-assignment-page-image-{n}` | img | 画像プレビュー |
-| `classroom-assignment-page-image-remove-{n}` | button | 画像を削除 |
-| `classroom-assignment-add-page` | button | ページを追加（最大10） |
-| `classroom-assignment-starter-status` | div | スターターの状態表示 |
-| `classroom-assignment-starter-current` | button | 今開いているプロジェクトをスターターに設定 |
-| `classroom-assignment-starter-file` | button | .sb3 ファイルをスターターに設定 |
-| `classroom-assignment-starter-remove` | button | スターターを削除 |
-| `classroom-assignment-describe-starter-section` | div | ［スターターから説明を作る］の欄（スターターのボタンの下・Issue #2517） |
-| `classroom-assignment-describe-starter` | button | ［スターターから説明を作る］（AI のボタン。スターターが無いときと作っているあいだは `disabled`。作っているあいだは `aria-busy="true"`） |
-| `classroom-assignment-describe-starter-reason` | p | 押せない理由（スターターが無いときだけ） |
-| `classroom-assignment-describe-starter-confirm` | div | 1 ページめに文があるときの「置きかえますか？」（ページの上） |
-| `classroom-assignment-describe-starter-cancel` / `classroom-assignment-describe-starter-replace` | button | ［やめる］（AI を呼ばない）/［置きかえる］ |
-| `classroom-assignment-describe-starter-drafted` | p | 「AI の案です。…直してから保存してください。」（ページの上） |
-| `classroom-assignment-describe-starter-error` | p | 失敗の 1 行（ページの上） |
-| `classroom-assignment-pages` | div | ページの編集欄の枠（この枠の中だけスクロールする） |
-| `classroom-assignment-advanced-toggle` | button | 「詳しい設定」の開閉（`aria-expanded`） |
-| `classroom-assignment-advanced-summary` | span | 閉じた「詳しい設定」のいまの値（「前回から: しない・他者参照: しない・メッシュ: 6人まで」） |
-| `classroom-assignment-advanced-summary-{previous\|peerView\|mesh}` | span | 要約の各値。保存した値から変えたものは `data-changed="true"`（オレンジ色） |
-| `classroom-assignment-advanced-unsaved` | span | 「保存していません」（保存した値から変えた設定があるときだけ） |
-| `classroom-assignment-advanced-panel` | div | 開いた「詳しい設定」（下の 3 つの設定はこの中・開いたときだけある） |
-| `classroom-assignment-advanced-close` | button | 開いた「詳しい設定」の右上の ✕（`aria-label`「閉じる」。閉じたら開閉ボタンにフォーカスを戻す） |
-| `classroom-assignment-peer-view` | select | 「他者参照」（`none` = しない（既定） / `always` = いつでも見られる / `afterSubmit` = 自分が提出したら見られる・保存で反映・Issue #1208） |
-| `classroom-assignment-mesh-group-limit` | select | 「メッシュのグループの人数」（`6` = 6人まで / `0` = 制限なし（この設定より前の課題の表示）・保存で反映・Issue #1257） |
-| `classroom-assignment-advanced-summary-scoring` | span | 要約の「レッスンの点: 100 点（★ 70）」（レッスンを紐付けた課題だけ・変えたら `data-changed="true"`） |
-| `classroom-lesson-scoring` | div | 「詳しい設定」の中のレッスンの点（レッスンを紐付けた課題だけ）。採点の画面にも同じ欄を出す |
-| `classroom-lesson-scoring-total` | input (number) | 満点（1〜1000・既定 100。欄を出る・Enter のときに確定。空なら前の値） |
-| `classroom-lesson-scoring-required` | input (number) | 必須（★）を全部こなしたときの点（0〜満点・既定は満点の 70%。欄を出る・Enter のときに確定。空なら既定。必須が 0 個か、必須だけで課題クリアになる（必須の数 = 条件の数）ときは disabled） |
-| `classroom-lesson-scoring-required-unused` | span | 必須の点の欄を使わない理由（必須が 0 個 / 必須だけで課題クリア） |
-| `classroom-lesson-scoring-each` | span | 1 つの点（「必須 1 つ 35 点・必須でない 1 つ 7.5 点」） |
 | `classroom-lesson-settings` | div | 「レッスン」欄（左の列・ページの枠の上） |
 | `classroom-lesson-toggle` | button | レッスン欄の開閉（`aria-expanded`） |
 | `classroom-lesson-summary` | span | 閉じたレッスン欄のいまの値（「コース: きょうからプログラマー・6 こ（★ 2）・条件: 全部・提出: しない」か「レッスンを使わない」） |
@@ -325,28 +284,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-sentence` | span | 生徒に出る文（「6 こ のうち 4 こ（★ 2 こをふくむ）」） |
 | `classroom-lesson-submit-no` / `-yes` | input (radio) | 「提出しない（レッスンだけ）」（既定）/「最後に作品も提出する」 |
 | `classroom-lesson-dropped-notice` | p | 保存したチャレンジを外したときの注意（送られた進み具合は残るが数えない） |
-| `classroom-assignment-save` | button | 課題を保存（「説明」タブのときだけ、課題詳細の「✕ ＋ 課題名」の行の右端） |
-
-### 課題パネル（生徒）
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-phase-student-assignment` | div | 課題パネルフェーズのルート（join 直後に自動表示） |
-| `classroom-assignment-joined-notice` | div | 「参加しました！」通知（join 直後のみ） |
-| `classroom-assignment-view-page` | div | 現在の課題ページ |
-| `classroom-assignment-view-text` | div | ページ本文（先生の文を見出し・マーカー・箇条書き・ラベルで出したもの） |
-| `classroom-assignment-text-heading` | p | ページ本文の 1 行目の見出し（先生の画面のプレビュー・みんなの課題の詳細でも同じ） |
-| `classroom-assignment-text-link` | a | 標準課題の資料の行のリンク（「ワークシート（PDF）」。新しいタブで開く。生徒の課題パネルと先生のプレビューだけ） |
-| `classroom-assignment-view-image` | img | ページ画像 |
-| `classroom-assignment-prev-page` / `classroom-assignment-next-page` | button | ページ送り |
-| `classroom-assignment-page-indicator` | span | ページ位置（`1 / 3`） |
-| `classroom-assignment-main-next` | button | 主ボタン「つぎのページ」（最後のページより前） |
-| `classroom-assignment-close` | button | 主ボタン「とじる」（「課題を見る」から開き直したときの最後のページ。始め方は出さない） |
-| `classroom-assignment-lesson-notice` | div | レッスンの課題のゴールのカードの入れ物（最後のページ。開き直したときも出す） |
-| `classroom-assignment-goal` | section | ゴールのカード |
-| `classroom-assignment-goal-count` | p | 「チャレンジを N こクリア（★ M こはかならず）」（★ が 0 なら括弧は出さない） |
-| `classroom-assignment-goal-lessons` | p | 「レッスン: レッスン 1「…」、レッスン 2「…」」（課題のチャレンジがあるレッスン） |
-| `classroom-assignment-goal-next` | p | 作品も提出する課題は「そのあと、自分のプログラムをつくって提出しよう」、提出しない課題は「クリアしたら課題クリア！」 |
 
 ### 組（グループ）管理
 
@@ -491,7 +428,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-materials` / `classroom-standard-materials-files` | div / ul | 課題の［説明］の「📘 標準課題の資料」と、その一覧（`li` の `data-audience` が `teacher` / `student`） |
 | `classroom-assignment-standard-source` | p | 「詳しい設定」の「もとにした標準課題: {id} の版 {version}」 |
 | `classroom-assignment-advanced-summary-standard` | span | 「詳しい設定」の要約の「標準課題: 版 X」（保存していなければ `data-changed="true"`） |
-| `classroom-description-preview-teacher-files` | div | 生徒のプレビューの「先生用の資料は生徒には出ません」 |
 | `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
 | `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
 | `classroom-board-empty` | p | ボードの空メッセージ |
@@ -617,17 +553,6 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-reuse-view` | div | 再利用ビュー（全課題を日付降順） |
 | `classroom-board-reuse-filter` | select | 再利用ビューのクラスフィルタ |
 | `classroom-board-reuse-copy-{classroomId}` | button | このクラスに複製 |
-| `classroom-tab-description` | button | 課題詳細の「説明」タブ（新しく作った課題の初回のみアクティブ。それ以外は `classroom-tab-members` が既定） |
-| `classroom-description-editor` | div | 説明タブの課題編集フォーム（埋め込み） |
-| `classroom-assignment-editor-hint` | p | フォームの最上段の案内 1 行（レッスン・スターターの有無で文言が変わる） |
-| `classroom-description-preview` | div | 右ペインの生徒視点プレビュー |
-| `classroom-description-preview-body` | div | プレビュー本文（テキスト+画像） |
-| `classroom-description-preview-text` | div | プレビューのページ本文（生徒の課題パネルと同じ書式） |
-| `classroom-description-preview-empty` | p | どのページも空のときの 1 行「ページを書くとここに出ます」（本文・ページ送り・「参加したとき」の代わり） |
-| `classroom-description-preview-prev` / `-next` | button | プレビューのページ送り |
-| `classroom-description-preview-start` | div | プレビュー下の「参加したとき: …」（レッスン・スターターの有無で文言が変わる） |
-| `classroom-description-preview-lesson` | div | プレビュー下のゴールのカードの入れ物（レッスンを紐付けたときだけ。保存済みのチャレンジが全部コースから無くなった課題でも、選び直すまで出す） |
-| `classroom-description-preview-goal` | section | 生徒に出るのと同じゴールのカード（中は `-count` / `-lessons` / `-next`。保存前の設定で出す） |
 | `classroom-avatar-email` | span | アカウントメニュー内のユーザーメール（OIDC トークンに email がある場合のみ。旧 `classroom-teacher-email` は廃止） |
 | `classroom-board-create-cancel` / `classroom-board-reuse-cancel` | button | インラインフォームのキャンセル |
 | `classroom-breadcrumb-assignments` | button | いまいる所のクラス名リンク（クラスの画面へ戻る。testid は「課題一覧」だった頃の名前のまま。クラスに属さない古い課題では「課題一覧」） |
