@@ -474,12 +474,14 @@ class KickedError extends Error {
   joinCode: string;
   className: string;
   seatNumber: number;
-  constructor(joinCode: string, className: string, seatNumber: number) {
+  cause: string;
+  constructor(joinCode: string, className: string, seatNumber: number, cause: string) {
     super('You were removed from the classroom by the teacher');
     this.name = 'KickedError';
     this.joinCode = joinCode;
     this.className = className;
     this.seatNumber = seatNumber;
+    this.cause = cause;
   }
 }
 
@@ -2143,7 +2145,14 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
   };
 }
 
-async function handleDeleteMember(identity: TeacherIdentity, classroomId: string, memberId: string): Promise<APIGatewayProxyStructuredResultV2> {
+// Why the seat was emptied. 'seat-request': the teacher freed it for the student
+// waiting on another device (#5375) — the device that lost it did nothing wrong,
+// so the GUI must not tell its student that they were removed.
+type KickCause = 'teacher' | 'seat-request';
+
+async function handleDeleteMember(
+  identity: TeacherIdentity, classroomId: string, memberId: string, cause: KickCause = 'teacher',
+): Promise<APIGatewayProxyStructuredResultV2> {
   // Verify ownership
   const classroom = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
@@ -2170,7 +2179,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId, memberId },
       UpdateExpression:
-        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, #ttl = :ttl',
+        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, kickCause = :cause, #ttl = :ttl',
       ConditionExpression: 'attribute_exists(memberId)',
       ExpressionAttributeNames: { '#ttl': 'ttl' },
       ExpressionAttributeValues: {
@@ -2179,6 +2188,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
         ':jc': classroom.Item.joinCode,
         ':cn': classroom.Item.className,
         ':sn': seatNumber,
+        ':cause': cause,
         ':ttl': kickTtl,
       },
       // The kicked session's token is needed for the kick marker below, and
@@ -2220,6 +2230,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
           kickJoinCode: classroom.Item.joinCode,
           kickClassName: classroom.Item.className,
           kickSeatNumber: seatNumber,
+          kickCause: cause,
           ttl: kickTtl,
         },
       }));
@@ -2506,7 +2517,7 @@ async function handleApproveKickRequest(
   // Reuse the existing kick logic so kicked students get the same
   // 410 reason='kicked' from verify-session that a direct DELETE
   // /members/{memberId} would produce.
-  await handleDeleteMember(identity, classroomId, memberId);
+  await handleDeleteMember(identity, classroomId, memberId, 'seat-request');
 
   // Delete all requests targeting this seat (including the approved one
   // and any duplicates the same seat may have accumulated). Otherwise
@@ -2580,6 +2591,7 @@ export async function verifySessionToken(
       (item.kickJoinCode as string) || '',
       (item.kickClassName as string) || '',
       (item.kickSeatNumber as number) || 0,
+      item.kickCause === 'seat-request' ? 'seat-request' : 'teacher',
     );
   }
   return {
@@ -8989,6 +9001,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           joinCode: err.joinCode,
           className: err.className,
           seatNumber: err.seatNumber,
+          cause: err.cause,
         }),
       };
     }

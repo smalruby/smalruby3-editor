@@ -256,7 +256,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/lookup/kick-request` | 不要 | 「使用中の席」を空けてもらう依頼を先生に送信 (Issue #692) |
 | `DELETE` | `/classrooms/lookup/kick-request` | 不要 | 待っている生徒が自分の依頼を取り消す。body `{joinCode, requestId}`。`requestId` は依頼した端末だけが知る。もう無い依頼でも 204。残すと、先生が承認して使用中の端末を退室させてしまう |
 | `POST` | `/classrooms/join` | 不要 | 課題に参加 (→ sessionToken 取得)。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ）を含む。任意の `classSeatId`（UUID の形。クラスに属する課題でだけ使い、形がちがえば新しく作る。使用中の席は取れない）を受け付け、応答に `classSeatId`（クラスに属さない課題は `null`）を足す。応答の `startedBefore`（boolean）は、この参加の前からその席で取り組んでいたか: 参加で上書きした前の行（kick の tombstone）が同じ `classSeatId` を持っていた、またはその席に確定した提出（アップロード中・TTL が切れたものを除く）があれば `true`、初めての参加は `false`。提出を読めなくても参加は止めず `false`。GUI はこれをセッションの `startedBefore` に入れ、ストリームの札を「前回のつづき」にする（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
-| `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber}` を返す。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む。`todayAssignmentId`（クラスの「今日の課題」。もうアクティブでなければ `null`）を含む。`joinCode`（いまの課題の参加コード。無ければ `null`・Issue #3882）を含む。確認のたびにいまの値を返すので、先生が参加コードを作り直しても古くならない。課題を移ったあとのセッションでも、GUI が「出席番号がちがう」から番号選びに戻れるようにするため（参加コードは授業でクラス全員に配るもので、410 の応答もすでに返している） |
+| `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber, cause}` を返す（`cause` は `teacher` / `seat-request`。`seat-request` は、別の端末で待つ生徒のために席を空けたとき）。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む。`todayAssignmentId`（クラスの「今日の課題」。もうアクティブでなければ `null`）を含む。`joinCode`（いまの課題の参加コード。無ければ `null`・Issue #3882）を含む。確認のたびにいまの値を返すので、先生が参加コードを作り直しても古くならない。課題を移ったあとのセッションでも、GUI が「出席番号がちがう」から番号選びに戻れるようにするため（参加コードは授業でクラス全員に配るもので、410 の応答もすでに返している） |
 | `POST` | `/classrooms/{id}/submissions` | Session Token | 提出 (Presigned URL 取得)。課題が非 active・TTL 切れ（まだ消えていない）なら 404。任意の `screenshotLabels`（各ブロック画像のスプライト名の配列・`screenshotCount` 以下・各100文字以内・Issue #1239）を保存する。任意の `confirm: true` で「アップロードのあとで確定する」提出にする（下の「提出の流れ」。レスポンスに `status: 'uploading'` が付く）。`confirm` が無ければ、作った時点で「提出済み」になり前の提出を消す（古い GUI） |
 | `POST` | `/classrooms/{id}/submissions/{subId}/complete` | Session Token | 提出の確定（`confirm: true` で作った提出）。S3 に `project.sb3` があれば `submitted` にして `{submissionId, projectName, status, submittedAt}` を返し、同じ席の前の提出（記録とファイル）を消す。無ければ 409 で、記録は `uploading` のまま。確定済みの提出はそのまま 200。自分の席の提出でなければ・無ければ 404、パスの課題とセッションの課題が違えば 401、課題が非 active・TTL 切れ（まだ消えていない）なら 404 |
 | `DELETE` | `/classrooms/{id}/members/me` | Session Token | 自主退出 |
@@ -486,7 +486,7 @@ erDiagram
 | `handleJoinClassroom`（`POST /classrooms/join`） | Put（席が無い・kick の tombstone・**8 時間使われていない席**なら）。GUI が送った `classSeatId` で入ったときは、そのあと同じクラスのほかの課題（直近に触れた 50 件まで）の、同じ `classSeatId` の行: Update（`markClassSeatMovedElsewhere`。条件: `sessionToken` が同じ・kick されていない。失敗しても参加は成功） | 入った課題の行のすべて（`displayName`・`role`・`sessionToken`・`joinedAt`・`lastActiveAt`・`ttl`・`classSeatId`）。ほかの課題の自分の行の `movedAt` | 入った課題の行は**消える**（行をまるごと書き直す）。ほかの課題の自分の行は**残り**、`movedAt` が足される |
 | `handleSwitchClassroom`（`POST /classrooms/{id}/switch`） | 移る前の行: Update（`classSeatId` が無いときだけ足す）。移った先の行: Put。そのあと移る前の行: Update（条件: `sessionToken` が同じ・kick されていない。断られても移動は成功） | 移った先の行のすべて（同じ `classSeatId` の行を使い直すときは `joinedAt` だけ引き継ぐ）。移る前の行の `movedAt` | 移った先の行は**消える**（`movedAt` も消える）。移る前の行は**残り**、`movedAt` が足される（下） |
 | `touchMembershipActivity`（verify-session） | Update（条件: `sessionToken` が同じ・kick されていない） | `lastActiveAt`・`ttl` | **残る**（2 つを書きかえるだけ。`movedAt` も消さない） |
-| `handleDeleteMember`（先生の kick） | Update で tombstone + 別の区画に kick marker を Put | `kicked`・`kickedAt`・`kickJoinCode`・`kickClassName`・`kickSeatNumber`・`ttl`（1 時間） | **残る**（tombstone として 1 時間。次の join / switch の Put で消える） |
+| `handleDeleteMember`（先生の kick） | Update で tombstone + 別の区画に kick marker を Put | `kicked`・`kickedAt`・`kickJoinCode`・`kickClassName`・`kickSeatNumber`・`kickCause`・`ttl`（1 時間） | **残る**（tombstone として 1 時間。次の join / switch の Put で消える） |
 | `DELETE /classrooms/{id}/members/me`（生徒の自主退出・ルーターの中） | Delete | — | **消える**（行ごと） |
 | TTL | DynamoDB が消す | — | 課題の TTL を超えない（`ttlWithinClassroom`） |
 | 運用のスクリプト（`infra/smalruby-classroom/bin/`）の `extend-classroom-ttl.ts` / `restore-classroom.ts` | Update / Put | `ttl`（延ばすだけ） / 保管から行のすべて | 延長は**残る**。復元は保管の行で書き直す |
@@ -550,7 +550,7 @@ erDiagram
 ### Memberships の kick tombstone (Issue #692)
 
 `handleDeleteMember` (= 教師 kick) は **行を物理削除しない**:
-- `kicked: true, kickedAt, kickJoinCode, kickClassName, kickSeatNumber, ttl: now+1h` をセット
+- `kicked: true, kickedAt, kickJoinCode, kickClassName, kickSeatNumber, kickCause, ttl: now+1h` をセット（`kickCause` は、先生が直接退室させた `teacher` か、別の端末で待つ生徒のために席を空けた `seat-request`）
 - これにより、kick された生徒の次回 `verify-session` 呼出で 410 reason='kicked' を返せる
 - `listMembers` / `lookup takenSeats` は `FilterExpression: attribute_not_exists(kicked) OR kicked <> :true` で tombstone を除外
 - `joinClassroom` の `ConditionExpression: attribute_not_exists(memberId) OR kicked = :true` で新生徒が kicked 行を上書き可能 (tombstone はその時点で消滅)
@@ -564,7 +564,7 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 | `classroomId` (PK) | `kicked#<classroomId>`（別の区画。課題ごとの Query — メンバー一覧・lookup・管理画面の件数・学習の進み具合 — には出ない） |
 | `memberId` (SK) | `<seat-NN>#<sha256(sessionToken) の先頭16桁>`（kick したセッションごとに 1 行） |
 | `sessionToken` | kick された生徒のセッショントークン（既存の GSI `sessionToken-index` で引ける） |
-| `kicked` / `kickedAt` / `kickJoinCode` / `kickClassName` / `kickSeatNumber` / `ttl` | tombstone と同じ値（TTL 1 時間） |
+| `kicked` / `kickedAt` / `kickJoinCode` / `kickClassName` / `kickSeatNumber` / `kickCause` / `ttl` | tombstone と同じ値（TTL 1 時間） |
 
 - `verifySessionToken` は GSI で印の行を見つけると、tombstone と同じく 410 reason='kicked' を返す。新しい表・GSI は使わない。
 - 同じ生徒がもう一度参加すると新しいセッショントークンになるので、印の行は新しいセッションに影響しない（古いトークンだけが 410 のまま）。

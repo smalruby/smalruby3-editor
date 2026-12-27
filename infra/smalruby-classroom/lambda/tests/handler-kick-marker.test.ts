@@ -218,7 +218,9 @@ describe('退室させた事実を席の行とは別に残す (issue #1821)', ()
     expect((await approve(requestId)).status).toBe(204);
     const requesterToken = await join(3, 'はなこ');
 
-    expectKicked(await verify(kickedToken), 3);
+    const lost = await verify(kickedToken);
+    expectKicked(lost, 3);
+    expect(lost.body.cause).toBe('seat-request');
     // 依頼した生徒のセッションはふつうに使える
     const requester = await verify(requesterToken);
     expect(requester.status).toBe(200);
@@ -231,7 +233,9 @@ describe('退室させた事実を席の行とは別に残す (issue #1821)', ()
     expect((await kick('seat-05')).status).toBe(204);
     await join(5, 'はなこ');
 
-    expectKicked(await verify(kickedToken), 5);
+    const removed = await verify(kickedToken);
+    expectKicked(removed, 5);
+    expect(removed.body.cause).toBe('teacher');
   });
 
   test('席が使われないままでも、退室させた生徒の verify-session は 410（従来どおり）', async () => {
