@@ -505,6 +505,7 @@ const LessonHint = ({
                     look={lookRects}
                     padding={SPOTLIGHT_PADDING}
                     press={[targetRect, alsoRect].filter(Boolean)}
+                    top={viewport.top}
                 />
             ) : null}
             {spotlight && targetRect && !ring && !lookRects ? (
@@ -512,6 +513,12 @@ const LessonHint = ({
                     className={styles.spotlight}
                     data-testid="lesson-hint-spotlight"
                     style={{
+                        // 影が課題バーを暗くしないよう、バーの下の端より上を切る。箱の外に出る影を残すため、
+                        // ほかの 3 辺は影の広がり（css の 200vmax）まで広げる
+                        clipPath:
+                            viewport.top > 0
+                                ? `inset(${viewport.top - (targetRect.top - SPOTLIGHT_PADDING)}px -200vmax -200vmax -200vmax)`
+                                : null,
                         left: targetRect.left - SPOTLIGHT_PADDING,
                         top: targetRect.top - SPOTLIGHT_PADDING,
                         width: targetRect.right - targetRect.left + SPOTLIGHT_PADDING * 2,

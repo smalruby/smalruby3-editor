@@ -354,6 +354,75 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    // 画面の写真の 1 点の色（[r, g, b]）。幕は pointer-events: none で elementFromPoint に出ないので、描かれた色で見る
+    const colorAt = async (x, y) => {
+        const png = await driver.takeScreenshot();
+        return driver.executeAsyncScript(
+            `const [png, x, y, done] = arguments;
+            const image = new Image();
+            image.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const context = canvas.getContext('2d');
+                context.drawImage(image, 0, 0);
+                const scale = image.width / window.innerWidth;
+                done(Array.from(context.getImageData(x * scale, y * scale, 1, 1).data).slice(0, 3));
+            };
+            image.src = 'data:image/png;base64,' + png;`,
+            png,
+            x,
+            y,
+        );
+    };
+
+    test.each([
+        ['the cover with holes', 'blocks-l0-snap', 'lesson-hint-dim'],
+        ['the spotlight on one place', 'blocks-l0-tabs', 'lesson-hint-spotlight'],
+    ])('the task bar and the full text are not darkened by %s (#5294)', async (name, challengeId, darkTestId) => {
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        await startChallenge(driver, challengeId);
+        await findByXpath(byTestId(darkTestId));
+        await driver.sleep(500);
+        const bar = await driver.executeScript(`
+            const r = document.querySelector('[data-testid="lesson-task-bar"]').getBoundingClientRect();
+            return {left: r.left, top: r.top, bottom: r.bottom, color: getComputedStyle(
+                document.querySelector('[data-testid="lesson-task-bar"]')).backgroundColor.match(/\\d+/g).map(Number)};`);
+        // バーの左の余白（字もボタンも無い所）の上から下まで、もとの地の色のまま（描くときの丸めで 1 ずれることがある）
+        const farthest = (color) => Math.max(...color.map((value, i) => Math.abs(value - bar.color[i])));
+        expect(farthest(await colorAt(bar.left + 4, bar.top + 2))).toBeLessThanOrEqual(2);
+        expect(farthest(await colorAt(bar.left + 4, bar.bottom - 2))).toBeLessThanOrEqual(2);
+        // バーのすぐ下（タブの行の左の端）は、これまでどおり暗い
+        expect(Math.max(...(await colorAt(bar.left + 2, bar.bottom + 4)))).toBeLessThan(160);
+
+        // マウスを乗せて出した全文のパネルも白いまま（文にも、「ガイド」の札にもかからない所で見る）
+        const textColor = () =>
+            driver
+                .executeScript(
+                    `const r = document.querySelector('[data-testid="lesson-task-bar-full-text"]').getBoundingClientRect();
+                    return [r.left + r.width * 0.7, r.top + 6];`,
+                )
+                .then(([x, y]) => colorAt(x, y));
+        const task = await driver.findElement({ css: '[data-testid="lesson-task-bar-task"]' });
+        await driver.actions().move({ origin: task }).perform();
+        await findByXpath(byTestId('lesson-task-bar-full-text'));
+        expect(await countByTestId(driver, darkTestId)).toBe(1);
+        expect(await textColor()).toEqual([255, 255, 255]);
+        await driver.actions().move({ x: 600, y: 400 }).perform();
+        await driver.wait(async () => (await countByTestId(driver, 'lesson-task-bar-full-text')) === 0, 5000);
+
+        // タップ（マウスではない押し方）で開いたままにすると、ヒントが小さくなって幕も消える（幕と一緒には出ない）
+        await clickByTestId(driver, 'lesson-task-bar-task');
+        await findByXpath(byTestId('lesson-task-bar-full-text'));
+        expect(await countByTestId(driver, darkTestId)).toBe(0);
+        expect(await textColor()).toEqual([255, 255, 255]);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('completing the challenge closes the balloon so it does not cover "You did it!" (#1528)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });
