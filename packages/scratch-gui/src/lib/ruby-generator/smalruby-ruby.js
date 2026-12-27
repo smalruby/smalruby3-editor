@@ -415,7 +415,13 @@ export default function (Generator) {
             // when it is converted back (issue #5337)
             return [block.parent ? 'false' : '', Generator.ORDER_ATOMIC];
         }
-        if (isBangMethod(methodBlock)) return changedValueOf(methodBlock) || ['false', Generator.ORDER_ATOMIC];
+        if (isBangMethod(methodBlock)) {
+            const changed = changedValueOf(methodBlock);
+            // Not `if @x`: an empty text is false for this block, but true in the blocks of `if @x`
+            return changed
+                ? [`${changed[0]} != ${Generator.quote_('')}`, Generator.ORDER_EQUALS]
+                : ['false', Generator.ORDER_ATOMIC];
+        }
         return [returnNameOf('_rv_truthy_', methodBlock), returnValueOrder(methodBlock)];
     };
 
@@ -497,7 +503,7 @@ export default function (Generator) {
             '(?!(?:"(?:[^"\\\\\\n]|\\\\.)*"|[^\\s"])+ [-+*/]?= )' +
             '\\S[^\\n]*';
         const callPattern =
-            '\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values|reverse!|delete!|gsub!|sort!)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?';
+            '\\.(?:reverse|upcase|downcase|empty\\?|lines|delete|gsub|split|max|min|sort|join|first|last|keys|values)(?:\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?(?:\\[[^\\]\\n]*\\])?';
         const call = new RegExp(`^[ \\t]*(${statementPattern}${callPattern})$`);
         const star = new RegExp(`^[ \\t]*(${statementPattern} \\* [^\\n]+)$`);
         const methodLineOf = (line) => line.match(call) || (hasStarOutsideCall(line) ? line.match(star) : null);

@@ -41,6 +41,14 @@ const messages = defineMessages({
         description: 'Error message when a boolean argument of My Block gets a value that is not a boolean',
         id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument',
     },
+    arraySyntaxNotAvailableInV1: {
+        defaultMessage:
+            'Array syntax is only available in Ruby version 2.' +
+            '\nPlease switch to Ruby version 2 from the settings menu,' +
+            '\nor use list() syntax instead.',
+        description: 'Error message when array syntax ($a.push, $a[0], etc.) is used in Ruby version 1',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arraySyntaxNotAvailableInV1',
+    },
     arrayLiteralReceiver: {
         defaultMessage:
             '"{ METHOD }" cannot be used directly on an array literal ([...]).' +

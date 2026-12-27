@@ -275,7 +275,15 @@ describe.each(['1', '2'])('a method that changes its receiver, put from the pale
     });
 
     test.each([
-        ['reverse!', string('reverse!', text('r')), '@r.reverse!\nif @r\n  move(1)\nend', 1],
+        ['reverse!', string('reverse!', text('r')), '@r.reverse!\nif @r != ""\n  move(1)\nend', 1],
+        // An empty text is false for the block, but `if @r` is true for it
+        ['delete! of all', string('delete!', text('r'), 'AB'), '@r.delete!("AB")\nif @r != ""\n  move(1)\nend', 0],
+        [
+            'sort! of a list',
+            array('sort!', text('a')),
+            `@a.sort!\nif ${listOf('@a')}.join(" ") != ""\n  move(1)\nend`,
+            1,
+        ],
         ['a text that is no name', string('reverse!', text('hello')), 'if false\n  move(1)\nend', 0],
     ])('return value truthy? of %s', async (_name, block, expected, x) => {
         const target = await load(scriptOf([block, ifTruthy]));
@@ -323,10 +331,13 @@ describe.each(['1', '2'])('a method that changes its receiver, put from the pale
         expect(values.stage.both).toBe('stage');
     });
 
-    test('a list with the same name as a variable is the one that is changed', async () => {
-        const target = await load(scriptOf([array('reverse!', text('same'))]));
-        expect(body(toRuby(target, version))).toBe('@_same_list_.reverse!');
-        expect(runValues(target).sprite).toMatchObject({ same: 'cd', 'same (list)': ['4', '5'] });
+    test.each([
+        ['reverse!', '@_same_list_.reverse!', ['4', '5']],
+        ['sort!', '@_same_list_.sort!', ['4', '5']],
+    ])('%s of a list with the same name as a variable', async (name, expected, items) => {
+        const { ruby, values } = await expectSameAfterConverting([array(name, text('same'))], version);
+        expect(ruby).toBe(expected);
+        expect(values.sprite).toMatchObject({ same: 'cd', 'same (list)': items });
     });
 
     // The method of the subject of a `case` is changed in its menu, on the blocks screen
@@ -357,6 +368,17 @@ describe.each(['1', '2'])('a method that changes its receiver, put from the pale
             expect(converter.errors[0].text).toContain('changes a variable or a list');
         },
     );
+
+    // Version 1 has no array: its error tells to use `list()`
+    test('a method of an array in version 1 is an error with what to do', async () => {
+        const converter = await targetCodeToBlocks(vm, await load({}), '@a.first', null, { version });
+        const texts = converter.errors.map(({ text: message }) => message);
+        if (version === '1') {
+            expect(texts).toEqual([expect.stringContaining('Array syntax is only available in Ruby version 2')]);
+        } else {
+            expect(texts).toEqual([]);
+        }
+    });
 
     // The VM takes the value of the block as the name, which Ruby cannot say: an error that tells what to do
     test.each([
