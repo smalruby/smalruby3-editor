@@ -316,6 +316,23 @@ class ClassroomAPI {
     }
 
     /**
+     * Take back a request made with createSwitchKickRequest: stopped waiting to move (#5374).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} requestId - The request
+     * @param {string} toClassroomId - The assignment to move to
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelSwitchKickRequest(sessionToken, classroomId, requestId, toClassroomId) {
+        return this._request(
+            'DELETE',
+            `/classrooms/${classroomId}/switch/kick-request/${requestId}?toClassroomId=${encodeURIComponent(toClassroomId)}`,
+            null,
+            sessionToken,
+        );
+    }
+
+    /**
      * Watch a kick request sent with createSwitchKickRequest (EPIC #2704).
      * @param {string} sessionToken - Student session token
      * @param {string} classroomId - The joined assignment

@@ -1,10 +1,10 @@
 import PropTypes from 'prop-types';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { FormattedMessage } from 'react-intl';
-import { SEAT_CALL_TEACHER_MS, seatWaitRemaining } from '../../lib/classroom-seat-selection.js';
 import styles from './classroom-modal.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
+import useCallTeacher from './use-call-teacher.js';
 
 /**
  * 席を待つ画面。前の端末が 8 時間以内に使われていて、先生が席を用意するのを待つあいだ、番号の画面の代わりに出す。
@@ -16,15 +16,7 @@ import StudentTextLink from './student-text-link.jsx';
  * @returns {React.ReactElement} the screen
  */
 const StudentSeatWaiting = ({ pending, onStop }) => {
-    const [callTeacher, setCallTeacher] = useState(() => seatWaitRemaining(pending.createdAt, Date.now()) <= 0);
-    useEffect(() => {
-        // 開き直しても数え直さない（依頼を送った時刻から数える）。
-        const remaining = seatWaitRemaining(pending.createdAt, Date.now());
-        setCallTeacher(remaining <= 0);
-        if (remaining <= 0) return () => {};
-        const timer = setTimeout(() => setCallTeacher(true), Math.min(remaining, SEAT_CALL_TEACHER_MS));
-        return () => clearTimeout(timer);
-    }, [pending.createdAt]);
+    const callTeacher = useCallTeacher(pending.createdAt);
     const values = { seatNumber: String(pending.seatNumber).padStart(2, '0') };
     return (
         <div className={styles.seatWaitingStep} data-testid="classroom-seat-waiting">

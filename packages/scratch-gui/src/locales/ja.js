@@ -3215,6 +3215,9 @@ export default {
     'gui.classroom.classAssignments.lessonDateUndecided': '授業日 未定',
     'gui.classroom.classAssignments.later': 'これからの課題（{count}）',
     'gui.classroom.classAssignments.noSeat': 'この課題には出席番号{seat}の席がありません。先生に知らせてください。',
+    'gui.classroom.classAssignments.kickPendingCall':
+        '手をあげて、先生を呼んでください。「{name}」の出席番号{seat}の席を待っています。',
+    'gui.classroom.classAssignments.kickStop': '待つのをやめる',
     'gui.classroom.classAssignments.kickRejected':
         '先生が、出席番号{seat}の席を用意しませんでした。先生に声をかけてください。',
     'gui.classroom.classAssignments.open': '課題の一覧',

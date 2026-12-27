@@ -320,6 +320,33 @@ describe('ClassroomModal previous seat (#1796)', () => {
             expect(mockProps.error).toBeNull();
         });
 
+        test('a freed seat takes the request back, so the teacher is not asked about a seat in use', async () => {
+            await openAndPick();
+            mockJoinClassroom.mockResolvedValueOnce(joined(8));
+            await act(async () => {
+                mockPolling.onResult('approved', lookup());
+            });
+            await flush();
+            expect(mockCancelKickRequest).toHaveBeenCalledWith('ABC123', 'r1');
+            expect(mockProps.phase).toBe('student-joined');
+        });
+
+        test('reopening goes on waiting even when the first lookup fails', async () => {
+            jest.useFakeTimers();
+            savePendingKickRequest({ requestId: 'r1', joinCode: 'ABC123', seatNumber: 8 });
+            mockLookupClassroom.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 500 }));
+            mockLookupClassroom.mockResolvedValue(lookup({ takenSeats: [8], activeKickRequestIds: ['r1'] }));
+            renderModal();
+            await flush();
+            await act(async () => {
+                jest.advanceTimersByTime(5000);
+            });
+            await flush();
+            jest.useRealTimers();
+            expect(mockProps.phase).toBe('student-seat');
+            expect(mockProps.kickRequestPending).toMatchObject({ requestId: 'r1' });
+        });
+
         test('the freed seat went to another device: waits again', async () => {
             await openAndPick();
             mockJoinClassroom.mockRejectedValueOnce(taken);

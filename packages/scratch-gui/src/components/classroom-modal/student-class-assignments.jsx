@@ -12,6 +12,7 @@ import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
+import useCallTeacher from './use-call-teacher.js';
 
 const messages = defineMessages({
     todo: {
@@ -81,6 +82,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {Function} props.onBack - もどる
  * @param {Function} props.onCancelSwitch - 確認で［やめる］
  * @param {Function} props.onSelect - 課題を選ぶ (assignment)
+ * @param {Function} props.onStopSwitchWaiting - 移る先の席を待つのをやめる
  * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
  * @param {Function} props.onSwitchWithoutSubmit - 確認で［提出しないで移る］
  * @returns {React.ReactElement} the screen
@@ -100,10 +102,16 @@ const StudentClassAssignments = ({
     onBack,
     onCancelSwitch,
     onSelect,
+    onStopSwitchWaiting,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
+    const callTeacher = useCallTeacher(switchKickPending ? switchKickPending.createdAt : null);
+    const kickPendingValues = switchKickPending && {
+        seat: String(switchKickPending.seatNumber).padStart(2, '0'),
+        name: switchKickPending.toName || '',
+    };
     // 同じ授業日の課題は、先生の［授業］と同じく標準課題の第何時で並べる（#3874）。第何時は目録（index.json）で
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
     const assignmentItems =
@@ -287,15 +295,28 @@ const StudentClassAssignments = ({
             )}
             {switchKickPending && (
                 <div className={styles.notice} data-testid="class-assignments-kick-pending" role="status">
-                    <FormattedMessage
-                        defaultMessage="Your teacher is getting seat {seat} of “{name}” ready. You can keep working while you wait."
-                        description="One-line notice while the kick request for the assignment to move to is pending"
-                        id="gui.classroom.classAssignments.kickPending"
-                        values={{
-                            seat: String(switchKickPending.seatNumber).padStart(2, '0'),
-                            name: switchKickPending.toName || '',
-                        }}
-                    />
+                    {callTeacher ? (
+                        <FormattedMessage
+                            defaultMessage="Raise your hand and call your teacher. You are waiting for seat {seat} of “{name}”."
+                            description="One-line notice when the teacher has not freed the seat of the assignment to move to for one minute"
+                            id="gui.classroom.classAssignments.kickPendingCall"
+                            values={kickPendingValues}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Your teacher is getting seat {seat} of “{name}” ready. You can keep working while you wait."
+                            description="One-line notice while the kick request for the assignment to move to is pending"
+                            id="gui.classroom.classAssignments.kickPending"
+                            values={kickPendingValues}
+                        />
+                    )}{' '}
+                    <StudentTextLink dataTestId="class-assignments-kick-stop" onClick={onStopSwitchWaiting}>
+                        <FormattedMessage
+                            defaultMessage="Stop waiting"
+                            description="Link that stops waiting for the seat of the assignment to move to"
+                            id="gui.classroom.classAssignments.kickStop"
+                        />
+                    </StudentTextLink>
                 </div>
             )}
             {error && (
@@ -508,10 +529,15 @@ StudentClassAssignments.propTypes = {
         fromExpired: PropTypes.bool,
     }),
     // 送った退室依頼: {seatNumber, toName}
-    switchKickPending: PropTypes.shape({ seatNumber: PropTypes.number, toName: PropTypes.string }),
+    switchKickPending: PropTypes.shape({
+        createdAt: PropTypes.string,
+        seatNumber: PropTypes.number,
+        toName: PropTypes.string,
+    }),
     onBack: PropTypes.func.isRequired,
     onCancelSwitch: PropTypes.func.isRequired,
     onSelect: PropTypes.func.isRequired,
+    onStopSwitchWaiting: PropTypes.func,
     onSubmitThenSwitch: PropTypes.func.isRequired,
     onSwitchWithoutSubmit: PropTypes.func.isRequired,
 };

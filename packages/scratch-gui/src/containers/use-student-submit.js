@@ -274,6 +274,8 @@ const useStudentSubmit = ({
                 // work stays open, so joining again and submitting it is all the student has to do.
                 if (!(await returnToSeats((kick && kick.joinCode) || classroomState.joinCode))) {
                     showSessionExpiredError(translateError(intl, err, 'session'));
+                    // Without a session the confirmation has nothing to submit to.
+                    setPhase('student-join');
                 }
             } else {
                 showError(translateError(intl, err, 'submit'));

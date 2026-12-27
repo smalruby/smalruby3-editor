@@ -21,7 +21,11 @@ import {
 } from '../lib/classroom-kick-request-storage.js';
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
 import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
-import { evaluateKickRequestPoll, lastSeatKeyFor } from '../lib/classroom-seat-selection.js';
+import {
+    KICK_REQUEST_POLL_INTERVAL_MS,
+    evaluateKickRequestPoll,
+    lastSeatKeyFor,
+} from '../lib/classroom-seat-selection.js';
 import {
     CLASSROOM_STUDENT_EVENTS as GA,
     joinCodeResult,
@@ -285,6 +289,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         clearPendingKickRequest();
         setKickRequestPending(null);
         if (outcome === 'approved') {
+            // The seat may have been freed without the teacher answering this request (the other
+            // device left, or was idle for 8 hours): take it back, so that the teacher is not asked
+            // about a seat this student is already in.
+            classroomAPI.cancelKickRequest(pending.joinCode, pending.requestId).catch(() => {});
             setKickRequestRejectedNotice(null);
             setSelectedSeat(pending.seatNumber);
             setAutoJoinSeat(pending.seatNumber);
@@ -352,9 +360,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 const data = await classroomAPI.lookupClassroom(joinCode);
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(null) });
                 showSeatSelection(joinCode, data, options);
+                return true;
             } catch (err) {
                 if (options && options.fromForm) track(GA.JOIN_CODE, { result: joinCodeResult(err) });
                 showError(translateError(intl, err, 'join'), joinErrorTitle());
+                // The assignment is over: nothing to ask again for.
+                return err.status === 404 || err.status === 410;
             } finally {
                 setIsLoading(false);
             }
@@ -378,6 +389,22 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [showSeatSelection],
     );
     returnToSeatsRef.current = returnToSeats;
+
+    // Back to the waiting screen after a reload (#5374). The seat is watched only from there, so one
+    // failed lookup must not end the wait: ask again until it answers or the wait is over.
+    const resumeTimerRef = useRef(null);
+    useEffect(() => () => clearTimeout(resumeTimerRef.current), []);
+    const resumeWaiting = useCallback(
+        async (joinCode) => {
+            const answered = await handleJoinWithCode(joinCode);
+            if (answered) return;
+            resumeTimerRef.current = setTimeout(() => {
+                const pending = loadPendingKickRequest();
+                if (pending && pending.joinCode === joinCode) resumeWaiting(joinCode);
+            }, KICK_REQUEST_POLL_INTERVAL_MS);
+        },
+        [handleJoinWithCode],
+    );
 
     // A join code the student sent from the join screen (#1831 counts only these, not the
     // automatic lookups after a kick or a `?classcode=` URL).
@@ -416,7 +443,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const waitForSeat = useCallback(
         async (seatNumber) => {
             dropKickRequest(); // one outstanding request at a time
-            setSelectedSeat(null);
             setKickRequestRejectedNotice(null);
             try {
                 const result = await classroomAPI.createKickRequest(pendingJoinCode, seatNumber, null);
@@ -437,6 +463,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             } catch (err) {
                 track(GA.KICK_REQUEST, { result: 'error' });
                 throw err;
+            } finally {
+                // Only now: the seats would flash between the confirmation and the waiting screen.
+                setSelectedSeat(null);
             }
         },
         [pendingJoinCode, dropKickRequest, track],
@@ -542,10 +571,33 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // `{toClassroomId, code, data}` of the URL's lookup until the move to that assignment is tried.
     const urlSwitchFallbackRef = useRef(null);
 
+    // Stop waiting to move, and take the request back on the server (best effort).
+    const dropSwitchKickRequest = useCallback(
+        (pending) => {
+            clearPendingKickRequest();
+            setSwitchKickPending(null);
+            const { sessionToken, classroomId } = classroomState;
+            if (!pending || !sessionToken || !classroomId) return;
+            classroomAPI
+                .cancelSwitchKickRequest(sessionToken, classroomId, pending.requestId, pending.toClassroomId)
+                .catch(() => {});
+        },
+        [classroomState],
+    );
+    const handleStopSwitchWaiting = useCallback(
+        () => dropSwitchKickRequest(switchKickPending),
+        [dropSwitchKickRequest, switchKickPending],
+    );
+
     // The seat on the assignment to move to is in use: ask the teacher to free it.
     const requestSwitchSeat = useCallback(
         async (to, seatNumber) => {
             const { sessionToken, classroomId } = classroomState;
+            if (switchKickPending) {
+                // Pressed again while waiting: the teacher has been told already.
+                if (switchKickPending.toClassroomId === to.classroomId) return;
+                dropSwitchKickRequest(switchKickPending);
+            }
             const result = await classroomAPI.createSwitchKickRequest(
                 sessionToken,
                 classroomId,
@@ -563,7 +615,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             savePendingKickRequest(record);
             setSwitchKickPending(record);
         },
-        [classroomState],
+        [classroomState, switchKickPending, dropSwitchKickRequest],
     );
 
     // Move to another assignment of the class with the same seat (POST /classrooms/{id}/switch).
@@ -768,8 +820,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // list (the notice lives there).
     const applySwitchKickAnswerRef = useRef(null);
     applySwitchKickAnswerRef.current = (pending, outcome) => {
-        clearPendingKickRequest();
-        setSwitchKickPending(null);
+        // Taken back as well when approved: the seat may have been freed without an answer.
+        dropSwitchKickRequest(outcome === 'approved' ? pending : null);
         if (outcome === 'approved') {
             handleSelectClassAssignment({ classroomId: pending.toClassroomId, name: pending.toName || '' });
             if (switchConfirmNeeded({ projectChanged })) loadClassAssignments();
@@ -1327,7 +1379,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // while waiting): go straight back to that class's seat screen.
             const pending = loadPendingKickRequest();
             if (pending && pending.joinCode && !classroomState.sessionToken) {
-                handleJoinWithCode(pending.joinCode);
+                resumeWaiting(pending.joinCode);
             }
             return;
         }
@@ -1419,6 +1471,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             classroomState={classroomState}
             switchConfirm={switchConfirm}
             switchKickPending={switchKickPending}
+            onStopSwitchWaiting={handleStopSwitchWaiting}
             classStream={classStream}
             onBackFromClassAssignments={handleBackFromClassAssignments}
             onCancelSwitch={handleCancelSwitch}

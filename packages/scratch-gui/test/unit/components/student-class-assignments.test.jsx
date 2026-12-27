@@ -243,6 +243,15 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             'Your teacher is getting seat 03 of “めいろ” ready. You can keep working while you wait.',
         );
     });
+
+    test('after one minute the notice says to call the teacher, and the wait can be stopped (#5374)', () => {
+        const onStopSwitchWaiting = jest.fn();
+        const createdAt = new Date(Date.now() - 61000).toISOString();
+        renderScreen({ switchKickPending: { seatNumber: 3, toName: 'めいろ', createdAt }, onStopSwitchWaiting });
+        expect(screen.getByTestId('class-assignments-kick-pending')).toHaveTextContent('call your teacher');
+        fireEvent.click(screen.getByTestId('class-assignments-kick-stop'));
+        expect(onStopSwitchWaiting).toHaveBeenCalledTimes(1);
+    });
 });
 
 // 同じ授業日の課題は、先生の［授業］と同じく第何時で並べる（#3874）。第何時は目録（index.json）で引く。

@@ -2828,6 +2828,9 @@ export default {
     'gui.classroom.classAssignments.lessonDateUndecided': 'Lesson date undecided',
     'gui.classroom.classAssignments.later': 'Upcoming assignments ({count})',
     'gui.classroom.classAssignments.noSeat': 'This assignment has no seat No.{seat}. Please tell your teacher.',
+    'gui.classroom.classAssignments.kickPendingCall':
+        'Raise your hand and call your teacher. You are waiting for seat {seat} of “{name}”.',
+    'gui.classroom.classAssignments.kickStop': 'Stop waiting',
     'gui.classroom.classAssignments.kickRejected':
         'Your teacher did not free seat {seat}. Please talk to your teacher.',
     'gui.classroom.classAssignments.open': 'Assignment list',

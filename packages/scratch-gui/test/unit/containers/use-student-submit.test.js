@@ -492,5 +492,6 @@ describe('useStudentSubmit — the session is gone (#5374)', () => {
     test('shows the alert when there are no seats to go back to', async () => {
         await submit(false);
         expect(hookDeps.showSessionExpiredError).toHaveBeenCalledTimes(1);
+        expect(hookDeps.setPhase).toHaveBeenLastCalledWith('student-join');
     });
 });

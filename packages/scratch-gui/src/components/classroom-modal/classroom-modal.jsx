@@ -100,6 +100,7 @@ const ClassroomModal = ({
     classAssignmentsNotice = null,
     switchConfirm = null,
     switchKickPending = null,
+    onStopSwitchWaiting,
     classStream = null,
     onBackFromClassAssignments,
     onCancelSwitch,
@@ -238,6 +239,7 @@ const ClassroomModal = ({
                         seatNumber={classroomState?.seatNumber || null}
                         switchConfirm={switchConfirm}
                         switchKickPending={switchKickPending}
+                        onStopSwitchWaiting={onStopSwitchWaiting}
                         onBack={onBackFromClassAssignments}
                         onCancelSwitch={onCancelSwitch}
                         onSelect={onSelectClassAssignment}
@@ -441,6 +443,7 @@ ClassroomModal.propTypes = {
     classAssignmentsNotice: PropTypes.node,
     switchConfirm: PropTypes.object,
     switchKickPending: PropTypes.object,
+    onStopSwitchWaiting: PropTypes.func,
     // classStreamOf の結果（#3810）
     classStream: PropTypes.object,
     onBackFromClassAssignments: PropTypes.func,

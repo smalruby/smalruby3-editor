@@ -5736,10 +5736,6 @@ $seat-tile-min: 36px;
     gap: 3px;
 }
 
-.seat-button-icon {
-    display: inline-flex;
-}
-
 /* --- Seat selection: number input, guide and confirmation (#1198) --- */
 
 .seat-number-form {

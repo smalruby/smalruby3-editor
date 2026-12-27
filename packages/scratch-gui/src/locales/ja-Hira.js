@@ -2121,6 +2121,9 @@ export default {
     'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
     'gui.classroom.classAssignments.noSeat':
         'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
+    'gui.classroom.classAssignments.kickPendingCall':
+        'てをあげて、せんせいを よんでください。「{name}」の しゅっせきばんごう{seat}の せきを まっています。',
+    'gui.classroom.classAssignments.kickStop': 'まつのを やめる',
     'gui.classroom.classAssignments.kickRejected':
         'せんせいが、しゅっせきばんごう{seat}の せきを よういしませんでした。せんせいに こえを かけてください。',
     'gui.classroom.classAssignments.open': 'かだいの いちらん',
