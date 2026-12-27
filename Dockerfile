@@ -17,7 +17,7 @@ RUN \
     libgl1-mesa-dri \
     libglapi-mesa \
     libosmesa6 \
-    fonts-ipafont-gothic fonts-wqy-zenhei fonts-thai-tlwg fonts-kacst fonts-freefont-ttf libxss1
+    fontconfig fonts-ipafont-gothic fonts-noto-cjk fonts-thai-tlwg fonts-kacst fonts-freefont-ttf libxss1
 
 # Refuse to build on a stale base image. The eMudhra intermediate CA keys leaked
 # (2026-10); Debian 12 drops the affected roots in ca-certificates 20250419~deb12u2.
@@ -86,6 +86,29 @@ RUN \
 
 # Install Playwright and its dependencies
 RUN npx playwright install chromium --with-deps
+
+# Draw Japanese with Japanese glyphs (Noto Sans CJK JP) in the headless browsers. Playwright's
+# --with-deps installs WenQuanYi Zen Hei, which fontconfig prefers for CJK text and which has
+# Chinese glyph shapes, so it is rejected here. The file is numbered after 49-sansserif.conf;
+# an earlier number has no effect. It is written with printf because the base stage must not
+# COPY repository files (see the end of this file). The last lines fail the build when the
+# Japanese font is not the one chosen.
+RUN \
+  set -eux \
+  && printf '%s\n' \
+    '<?xml version="1.0"?>' \
+    '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">' \
+    '<fontconfig>' \
+    '  <match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend" binding="strong"><string>Noto Sans CJK JP</string></edit></match>' \
+    '  <match target="pattern"><test name="family"><string>serif</string></test><edit name="family" mode="prepend" binding="strong"><string>Noto Serif CJK JP</string></edit></match>' \
+    '  <match target="pattern"><test name="family"><string>monospace</string></test><edit name="family" mode="append" binding="strong"><string>Noto Sans Mono CJK JP</string></edit></match>' \
+    '  <selectfont><rejectfont><glob>/usr/share/fonts/truetype/wqy/*</glob></rejectfont></selectfont>' \
+    '</fontconfig>' \
+    > /etc/fonts/conf.d/52-smalruby-ja.conf \
+  && fc-cache -f \
+  && fc-match sans-serif | grep -F 'Noto Sans CJK JP' \
+  && fc-match serif | grep -F 'Noto Serif CJK JP' \
+  && test -z "$(fc-list | grep -i wqy)"
 
 # Link chromium to google-chrome just in case
 RUN ln -s /usr/bin/chromium /usr/bin/google-chrome
