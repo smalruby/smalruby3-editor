@@ -32,10 +32,11 @@ paths:
 | `docs/classroom/architecture.md` | API ルート、データモデル、認証フローの確認 |
 | `docs/classroom/stories/` | **授業のストーリーと受け入れ基準**（変える前と確かめるとき） |
 | `docs/classroom/user-stories.md` | ユーザーフローの理解 |
-| `docs/classroom/ui-ux.md` | 各画面のスクリーンショット・UI パーツ・文言・操作 |
+| `docs/classroom/screens/` | **画面カタログ**（画面ごとに 1 ファイル。画像・ふるまい・data-testid）。移した画面はここが正 |
+| `docs/classroom/ui-ux.md` | まだ移していない画面のスクリーンショット・UI パーツ・文言・操作 |
 | `docs/classroom/cost-estimate.md` | AWS/GCP 費用 |
 | `docs/classroom/source-code.md` | ファイル・関数の一覧 |
-| `docs/classroom/testing.md` | **data-testid の唯一の一覧**（Playwright テストで参照）、テスト実行方法 |
+| `docs/classroom/testing.md` | まだ移していない画面の **data-testid の一覧**（Playwright テストで参照）、テスト実行方法 |
 
 ## 主要ファイル
 
@@ -59,7 +60,8 @@ paths:
 
 ## Playwright テスト
 
-画面の見た目・操作は `docs/classroom/ui-ux.md`、`data-testid` は `docs/classroom/testing.md` だけに記載している（重複させない。testid を追加・変更したら testing.md だけを更新する）。テストを書く際はこの 2 つを参照すること。
+画面カタログ（`docs/classroom/screens/README.md` の表）にある画面は、見た目・操作・`data-testid` がその画面のファイル 1 つにある。画面を変えたら、そのファイルだけを直す。
+まだ移していない画面は、見た目・操作が `docs/classroom/ui-ux.md`、`data-testid` が `docs/classroom/testing.md` にある。どの画面も、同じことを 2 か所に書かない。
 
 テスト用 URL:
 ```

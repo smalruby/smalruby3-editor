@@ -14,6 +14,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 | [システム構成](architecture.md) | AWS / GCP / Azure サービス、API ルート、データモデル |
 | **[授業のストーリー](stories/README.md)** | 人間と AI が合意した、教室で起きること。**変える前と確かめるときに通す** |
 | [ユーザーストーリー](user-stories.md) | 先生・生徒それぞれの利用フロー |
+| **[画面カタログ](screens/README.md)** | 画面ごとの画像・ふるまい・data-testid（移した画面から順に） |
 | [UI/UX](ui-ux.md) | 画面遷移、各フェーズの説明 |
 | [先生向けの手引き](teacher-guide.md) | クラス管理のどこで何をするか（先生に配る短い手引き） |
 | [Google Classroom の画面（参考）](google-classroom-reference.md) | お手本にしている Google Classroom（先生の画面）の構成・言葉・操作の置き場所・見た目の値 |
