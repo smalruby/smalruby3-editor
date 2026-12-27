@@ -900,22 +900,25 @@ const VariableUtils = {
     /**
      * Remember what `@_ret1 = "ab".reverse` sets the variable to. The generator uses the same names in every
      * statement and sets them just before the statement that reads them, so the last value tells the kind, not
-     * all the values that the code sets the name to (issue #5153).
+     * all the values that the code sets the name to (issue #5153). Nothing tells the kind of the value of a method
+     * of the program: `@_ret1 + "a"` joins, as `foo(0) + "a"` does (issue #5353).
      * @param {object} variable - The variable in the converter's stores.
      * @param {object} valueNode - The prism node of the value.
+     * @param {*} value - The converted value.
      */
-    _rememberSavedValue(variable, valueNode) {
+    _rememberSavedValue(variable, valueNode, value) {
         if (variable.scope === 'local' || !RETURN_VALUE_TEMP_PATTERN.test(variable.name)) return;
         const kind = stringKindOf(valueNode, (readNode) => this._useOfReadNode(readNode));
         variable.savedValueUse = null;
         const use = this._variableUsesOf(variable);
         const isString = kind === 'string' || kind === 'input';
+        const isOfProgramMethod = this._isBlock(value) && this._returnCallMarkerOf(value) !== null;
         variable.savedValueUse = {
             ...EMPTY_USE,
             ...use,
             string: isString,
-            notString: !isString,
-            unknown: false,
+            notString: !isString && !isOfProgramMethod,
+            unknown: isOfProgramMethod,
             input: kind === 'input',
         };
     },

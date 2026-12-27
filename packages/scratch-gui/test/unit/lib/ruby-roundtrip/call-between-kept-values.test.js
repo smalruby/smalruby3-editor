@@ -385,6 +385,154 @@ const CASES = [
         versions: ['2'],
         values: { n: 2, done: '1' },
     },
+    // The subject of a `case` is calculated before the values of the `when`s
+    {
+        name: 'a method of a string in the subject of a case before a call in a when',
+        code: `
+            @x = "a"
+            case @x.reverse
+            when foo("q") + @x.upcase.reverse + @x.reverse
+              @y = 2
+            when "a"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        ruby: `
+            @x = "a"
+            @_ret1 = @x.reverse
+            @_ret4 = foo("q")
+            @_ret2 = @x.upcase.reverse
+            @_ret3 = @x.reverse
+            case @_ret1
+            when @_ret4 + @_ret2 + @_ret3
+              @y = 2
+            when "a"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        values: { x: 'az', y: 1 },
+    },
+    {
+        name: 'a call and a method in the subject of a case before a call in a when',
+        code: `
+            @x = "a"
+            case foo(1) + @x.reverse.length
+            when bar(1) + @x.upcase.length + @x.reverse.length
+              @y = 2
+            when 3
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        ruby: `
+            @x = "a"
+            @_ret4 = foo(1)
+            @_ret1 = @x.reverse
+            @_ret5 = bar(1)
+            @_ret2 = @x.upcase
+            @_ret3 = @x.reverse
+            case @_ret4 + @_ret1.length
+            when @_ret5 + @_ret2.length + @_ret3.length
+              @y = 2
+            when 3
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        values: { x: 'azyy', y: 1 },
+    },
+    {
+        name: 'a method in the subject of a case before a line in parentheses in a when',
+        code: `
+            @x = "a"
+            case @x.upcase.reverse
+            when (@x = "b"; "q")
+              @y = 2
+            when "A"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        ruby: `
+            @x = "a"
+            @_ret1 = @x.upcase.reverse
+            @x = "b"
+            case @_ret1
+            when "q"
+              @y = 2
+            when "A"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        values: { x: 'b', y: 1 },
+    },
+    {
+        name: 'a call in the argument of a method in the subject of a case before the lines of a when',
+        code: `
+            @x = "aq"
+            case @x.delete(foo("q"))
+            when @x.upcase + @x.reverse
+              @y = 2
+            when "az"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        ruby: `
+            @x = "aq"
+            @_ret4 = foo("q")
+            @_ret2 = @x.upcase
+            @_ret3 = @x.reverse
+            case @x.delete(@_ret4)
+            when @_ret2 + @_ret3
+              @y = 2
+            when "az"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        values: { x: 'aqz', y: 1 },
+    },
+    {
+        name: 'a call in the argument of a method in the subject of a case',
+        code: `
+            @x = "aq"
+            case @x.delete(foo("q"))
+            when "az"
+              @y = 1
+            else
+              @y = 3
+            end
+        `,
+        values: { x: 'aqz', y: 1 },
+    },
+    // The Ruby with the line of the call can be converted
+    {
+        name: 'a call joined with a text after a line',
+        code: `
+            @x = "a"
+            @y = foo("q") + "-" + @x.reverse + @x.upcase
+        `,
+        ruby: `
+            @x = "a"
+            @_ret3 = foo("q")
+            @_ret1 = @x.reverse
+            @_ret2 = @x.upcase
+            @y = @_ret3 + "-" + @_ret1 + @_ret2
+        `,
+        values: { y: 'q-zaAZ' },
+    },
     // No line is written after the calls: they stay where they were
     ...[
         ['a number after a call', '@y = foo(0) + 1', 1],

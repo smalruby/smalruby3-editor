@@ -300,14 +300,15 @@ export const caseInfoOf = (Generator, block) => {
 /**
  * Whether a block calls a method of the subject of a `case` after it, or saves its value
  * (`@ruby`:case_subject_call:<number>, issue #5115): it is not written, as the subject is written in the
- * line of the `case`. When the `case` is not there (changed on the blocks screen), it is written.
+ * line of the `case`. When the `case` is not there (changed on the blocks screen), it is written, and so it is
+ * when a line that can change its value is written between them (kept-call-values.js, issue #5353).
  * @param {object} Generator - The RubyGenerator.
  * @param {object} block - The block.
  * @returns {boolean} True if it is not written.
  */
 export const isCaseSubjectCall = (Generator, block) => {
     const id = Generator.rubyMarkerValue(block, '@ruby:case_subject_call:');
-    if (id === null) return false;
+    if (id === null || Generator.isSubjectCallInLine(block)) return false;
     // Changed to `reverse!` on the blocks screen: its line is written, as `case @x.reverse!` cannot be converted
     if (METHOD_OPCODE_PATTERN.test(block.opcode) && Generator.getFieldValue(block, 'METHOD')?.endsWith('!')) {
         return false;
@@ -437,6 +438,17 @@ export default function (Generator) {
     };
     registerRubyMarkers(Generator);
 
+    // A block that calls a method of the subject of a `case` is not written. Its code is made in the line of the
+    // `case`: made here too, it would take the call in it (`case @x.delete(foo("q"))`) out of `returnCallCache_`.
+    const { blockToCode } = Generator;
+    Generator.blockToCode = function (block) {
+        let written = block;
+        while (written && !this.isConnectedValue(written) && isCaseSubjectCall(this, written)) {
+            written = this.getBlock(written.next);
+        }
+        return blockToCode.call(this, written);
+    };
+
     Generator.scrub_ = function (block, code) {
         if (code === null) {
             return '';
@@ -448,9 +460,6 @@ export default function (Generator) {
         }
         if (!this.isConnectedValue(block) && isCallInBeginLoopCondition(this, block)) {
             code = '';
-        }
-        if (!this.isConnectedValue(block) && isCaseSubjectCall(this, block)) {
-            return this.blockToCode(this.getBlock(block.next));
         }
         // The body of `begin ... end while cond` before the loop is written once, in the loop (issue #1610).
         if (!this.isConnectedValue(block) && isInBodyCopy(this, block) && isSkippedBeginLoopBody(this, block)) {

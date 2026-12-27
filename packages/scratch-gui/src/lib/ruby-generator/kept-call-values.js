@@ -7,6 +7,7 @@ import {
     isCaseSubjectCall,
     isLoopConditionCall,
     isUnwrittenConditionCall,
+    KEPT_NAME_PATTERN,
     rawCommentText,
 } from './scrub.js';
 
@@ -15,9 +16,13 @@ import {
  * line is written between them (`@_ret2 = @x.upcase`), the Ruby would call the method after that line: the
  * value is kept in a variable in the place of the call (`@_ret3 = foo(0)`), and read from it. Which ones are kept is
  * decided before the code of a target is made, after the values of the method blocks (`keepReturnValues`).
+ *
+ * The method blocks of the subject of a `case` are written in the line of the `case` too. When such a line is
+ * between them, they are written in the place of the blocks (`@_ret1 = @x.reverse`, then `case @_ret1`).
  */
 
 const RETURN_PREFIX = '@ruby:return:';
+const SUBJECT_PREFIX = '@ruby:case_subject_call:';
 const LOOP_PATTERN = /^control_(?:repeat_until|while)$/;
 const isSubstack = (name) => name.startsWith('SUBSTACK');
 
@@ -79,6 +84,8 @@ export default function (Generator) {
         return Boolean(next) && caseInfoOf(Generator, next)?.id === caseInfo.id && readsCall(next, key);
     };
 
+    const isBang = (block) => String(Generator.getFieldValue(block, 'METHOD') || '').endsWith('!');
+
     /**
      * Whether a line is written for a statement between a call and the statement that reads its value.
      * @param {object} statement - The statement.
@@ -89,8 +96,7 @@ export default function (Generator) {
         if (callKeyOf(statement) !== null) return kept.has(statement);
         // The call of a method block goes into the line that reads its value, unless it is kept
         if (METHOD_OPCODES.includes(statement.opcode)) {
-            const isBang = String(Generator.getFieldValue(statement, 'METHOD') || '').endsWith('!');
-            return isBang || Generator.keptReturnNameOf(statement) !== null;
+            return isBang(statement) || Generator.keptReturnNameOf(statement) !== null;
         }
         if (isUnwrittenConditionCall(Generator, statement) || isCaseSubjectCall(Generator, statement)) return false;
         if (Generator.findRubyMarker(statement, '@ruby:list_arg:') !== null) return false;
@@ -111,20 +117,85 @@ export default function (Generator) {
             const key = callKeyOf(statements[i]);
             if (key === null) continue;
             const lines = [];
+            // The number of the `case` whose subject has the method block that reads the value
+            let caseId = null;
             for (let j = i + 1; j < statements.length; j++) {
                 const statement = statements[j];
-                if (readsCall(statement, key)) {
+                const isRead = readsCall(statement, key);
+                if (isRead && caseId === null && isCaseSubjectCall(Generator, statement)) {
+                    caseId = Generator.rubyMarkerValue(statement, SUBJECT_PREFIX);
+                } else if (isRead || (caseId !== null && caseInfoOf(Generator, statement)?.id === caseId)) {
                     lineOf.set(statements[i], lineOf.get(statement) || statement);
                     // `@a = [foo(0), 1]` is one line made of some statements
                     if (lines.some((line) => !Generator.isInLineOf(line, statement))) kept.add(statements[i]);
                     break;
                 }
                 // The value is overwritten: nothing reads it
-                if (callKeyOf(statement) === key) break;
+                if (caseId === null && callKeyOf(statement) === key) break;
                 if (isLine(statement, kept)) lines.push(statement);
             }
         }
         return { kept, lineOf };
+    };
+
+    const readsBlock = (block, isReader) =>
+        Boolean(block) &&
+        (isReader(block) ||
+            Object.entries(block.inputs || {}).some(
+                ([name, input]) => !isSubstack(name) && readsBlock(Generator.getBlock(input.block), isReader),
+            ));
+
+    /**
+     * The statement that reads the value of a block of the subject of a `case`.
+     * @param {Array<object>} statements - The statements linked to each other.
+     * @param {number} index - The index of the method block, or of the block that saves its value.
+     * @returns {number} The index of the statement, or -1.
+     */
+    const readerIndexOf = (statements, index) => {
+        const source = statements[index];
+        const isMethod = METHOD_OPCODES.includes(source.opcode);
+        const id = isMethod ? null : Generator.getFieldId(source, 'VARIABLE');
+        const isReader = (block) =>
+            isMethod
+                ? /^smalrubyRuby_returnValue(?:Truthy)?$/.test(block.opcode)
+                : block.opcode === 'data_variable' && Generator.getFieldId(block, 'VARIABLE') === id;
+        for (let i = index + 1; i < statements.length; i++) {
+            if (readsBlock(statements[i], isReader)) return i;
+            // The return value is that of the nearest method block
+            if (isMethod && METHOD_OPCODES.includes(statements[i].opcode)) return -1;
+        }
+        return -1;
+    };
+
+    /**
+     * The blocks of the subjects of the `case`s to write in lines of their own: a line that can change their values
+     * is written before the line that they are in.
+     * @param {Array<object>} statements - The statements linked to each other.
+     * @param {{kept: Set<object>, lineOf: Map}} calls - The calls in them (see `callsIn`).
+     * @returns {Array<object>} The method blocks and the blocks that save their values.
+     */
+    const subjectCallsInLines = (statements, { kept, lineOf }) => {
+        const changes = (statement) => {
+            if (!isLine(statement, kept)) return false;
+            if (METHOD_OPCODES.includes(statement.opcode)) return isBang(statement);
+            const isSave = statement.opcode === 'data_setvariableto';
+            return !isSave || !KEPT_NAME_PATTERN.test(Generator.getFieldValue(statement, 'VARIABLE') || '');
+        };
+        const found = [];
+        // The index of the line that each of them is written in
+        const lineIndexes = new Map();
+        for (let i = statements.length - 1; i >= 0; i--) {
+            if (!isCaseSubjectCall(Generator, statements[i])) continue;
+            const readerIndex = readerIndexOf(statements, i);
+            if (readerIndex < 0) continue;
+            const reader = statements[readerIndex];
+            const holder = kept.has(reader) ? reader : lineOf.get(reader) || reader;
+            const lineIndex = lineIndexes.get(holder) ?? statements.indexOf(holder);
+            const isInLine = statements.slice(i + 1, lineIndex).some(changes);
+            lineIndexes.set(statements[i], isInLine ? i : lineIndex);
+            if (isInLine) found.push(statements[i]);
+        }
+        return found;
     };
 
     /**
@@ -152,13 +223,19 @@ export default function (Generator) {
         this.conditionCallsBefore_ = new Map();
         // The ids of the calls before a loop that are lines of its body too
         this.keptConditionCalls_ = new Set();
+        this.subjectCallsInLines_ = new Set();
         const comments = Object.values(this.cache_?.comments || {});
-        if (!this.currentTarget || !comments.some((c) => c.text?.includes(RETURN_PREFIX))) return;
+        const isNeeded = ({ text }) => text?.includes(RETURN_PREFIX) || text?.includes(SUBJECT_PREFIX);
+        if (!this.currentTarget || !comments.some(isNeeded)) return;
 
         const groups = [];
         const visit = (id) => {
             const statements = chainFrom(id);
             const { kept, lineOf } = callsIn(statements);
+            subjectCallsInLines(statements, { kept, lineOf }).forEach((block) => {
+                this.subjectCallsInLines_.add(block.id);
+                if (METHOD_OPCODES.includes(block.opcode)) groups.push([block]);
+            });
             statements.forEach((statement) => {
                 if (LOOP_PATTERN.test(statement.opcode)) {
                     const calls = statements.filter((one) => lineOf.get(one) === statement);
@@ -220,6 +297,15 @@ export default function (Generator) {
             this.returnCallCache_[key] = name || code;
         }
         return name ? `${name} = ${code}\n` : '';
+    };
+
+    /**
+     * Whether a block of the subject of a `case` is written in a line of its own, not in the line of the `case`.
+     * @param {object} block - The method block, or the block that saves its value.
+     * @returns {boolean} True if it is.
+     */
+    Generator.isSubjectCallInLine = function (block) {
+        return Boolean(this.subjectCallsInLines_?.has(block.id));
     };
 
     /**
