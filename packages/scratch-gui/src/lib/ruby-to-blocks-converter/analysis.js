@@ -482,7 +482,7 @@ const variableCollector = (lineOf, isProjectList) => {
     const valueWrites = [];
     // The names that are a variable for a command (`show_variable("@a")`) or a setter (`self.a = 1`)
     const variableNames = new Set();
-    // Those of the setters only
+    // Those that a setter sets to something else than a number (`self.a = foo("q")`)
     const setterNames = new Set();
     // The names of the methods made with `def`
     const methodNames = new Set();
@@ -573,8 +573,10 @@ const variableCollector = (lineOf, isProjectList) => {
             /^[A-Za-z_]\w*=$/.test(String(node.name))
         ) {
             // `self.a = x` of `attr_accessor :a` sets the variable `@a`.
-            variableNames.add(`@${String(node.name).slice(0, -1)}`);
-            setterNames.add(`@${String(node.name).slice(0, -1)}`);
+            const setName = `@${String(node.name).slice(0, -1)}`;
+            const args = node.arguments_ ? node.arguments_.arguments_ : [];
+            variableNames.add(setName);
+            if (!NUMBER_NODE_TYPES.has(nodeTypeName(withoutParentheses(args[0])))) setterNames.add(setName);
         } else if (
             type === 'CallNode' &&
             LIST_ONLY_METHODS.has(String(node.name)) &&

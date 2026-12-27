@@ -62,6 +62,11 @@ const JOINED = [
     ['+= of a variable set to a number before', '@w = 0\n@w = foo("q")\n@w += "-"', { w: 'q-' }],
     ['reverse of the variable', '@w = foo("qa")\n@v = @w.reverse\n@r = @v + "-"', { r: 'aq-' }],
     [
+        'reverse of the variable and of a text',
+        '@w = foo("qa")\n@v = @w.reverse\n@r = @v + "cd".reverse',
+        { r: 'aqdc' },
+    ],
+    [
         'the value set in each branch',
         'if foo(1) == 1\n  @w = foo("q")\nelse\n  @w = bar("q")\nend\n@r = @w + "-"',
         { r: 'q-' },
@@ -218,6 +223,35 @@ describe('Ruby Roundtrip: a text joined to a variable set to the value of a meth
         },
         20000,
     );
+
+    test('a class: two texts, read in a method', async () => {
+        const program = (initialize) =>
+            [
+                'class Sprite1',
+                ...initialize,
+                '  def baz(n)\n    @r = @w + @v\n  end\n',
+                '  when_flag_clicked do\n    @w = "q"\n    @v = "-"\n    baz(1)\n  end\nend',
+            ].join('\n');
+        // As without `initialize`, and as in Ruby
+        for (const initialize of [[], ['  def initialize\n    @w = 0\n    @v = 0\n  end\n']]) {
+            const { values } = await run(program(initialize), '2');
+            expect(values.r).toBe('q-');
+        }
+    });
+
+    test('a class: an attribute set only to numbers is a number', async () => {
+        const program = (line) =>
+            [
+                'class Sprite1\n  attr_accessor :w\n',
+                '  def initialize\n    @w = 0\n  end\n',
+                `  def baz(n)\n    ${line}\n  end\n`,
+                '  when_flag_clicked do\n    self.w = 5\n    baz(1)\n  end\nend',
+            ].join('\n');
+        const { converter } = await convert(program('@r = @w + "-"'), '2');
+        expect(converter.errors).toHaveLength(1);
+        const { values } = await run(program('@r = @w + 1'), '2');
+        expect(values.r).toBe('6');
+    });
 
     test('a class: a variable that only initialize sets to a number is a number', async () => {
         const program = (line) =>

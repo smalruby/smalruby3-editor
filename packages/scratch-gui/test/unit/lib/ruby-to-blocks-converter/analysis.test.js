@@ -133,12 +133,14 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     @b = 0
                     @c = 0
                     @d = 0
+                    @e = 0
                   end
 
                   when_flag_clicked do
                     @a = "x"
                     @b += 1
                     self.d = "x"
+                    self.e = 5
                     show_variable("@c")
                   end
                 end
@@ -147,6 +149,7 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(uses['@b']).toMatchObject({ string: false, notString: true });
             expect(uses['@c']).toMatchObject({ string: false, notString: true });
             expect(uses['@d']).toMatchObject({ string: false, notString: false });
+            expect(uses['@e']).toMatchObject({ string: false, notString: true });
         });
 
         test('reports one `@a` used as both a variable and a list', () => {
