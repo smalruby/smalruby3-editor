@@ -53,7 +53,9 @@ const AnalyzeStage = {
      * @param {string} code - The module's code.
      */
     _analyzeImported(root, code) {
-        this._context.importedAnalyses.push(analyze(root, this._analyzeOptions(code)));
+        this._context.importedAnalyses.push(
+            analyze(root, { ...this._analyzeOptions(code), includerAttrs: this._context.attrAccessors }),
+        );
         // Decided from all the analyses: decide them again with this one
         this._context.listParameters = null;
         this._context.listAliases = null;

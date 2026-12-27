@@ -224,4 +224,140 @@ describe('Ruby Roundtrip: self.w += 1 of attr_accessor (#5368)', () => {
         const { ruby } = await roundTrip(code);
         expect(ruby).toBe(code);
     });
+
+    // Reading an attribute (`w`, `self.w`) and setting it (`self.w = x`) say the same about the variable as
+    // `@w` and `@w = x` (issue #5380). The lines are written with `@w` and `@v`.
+    describe('+ and += of texts in attributes (#5380)', () => {
+        const ATTRS = 'attr_accessor :w, :v';
+        /**
+         * Write the lines with the attributes.
+         * @param {Array<string>} lines - The lines with `@w` and `@v`.
+         * @param {string} reader - What is before the name where the attribute is read (`` or `self.`).
+         * @returns {Array<string>} The lines.
+         */
+        const withAttrs = (lines, reader) =>
+            lines.map((line) => line.replace(/^@([wv])(?= \S?= )/, 'self.$1').replace(/@([wv])\b/g, `${reader}$1`));
+
+        const expectSameAsVariables = async (lines, { method = '', attr = ATTRS } = {}) => {
+            const variables = await run(programOf(lines, attr, method));
+            for (const reader of ['', 'self.']) {
+                const [attrMethod] = withAttrs([method], reader);
+                const first = await run(programOf(withAttrs(lines, reader), attr, attrMethod));
+                expect(first.opcodes).toEqual(variables.opcodes);
+                expect(first.ruby).toBe(variables.ruby);
+                expect(first.values).toEqual(variables.values);
+            }
+            const again = await run(variables.ruby);
+            expect(again.ruby).toBe(variables.ruby);
+            // The values kept in `@_ret1` can add blocks that set it, but the operators are the same
+            const operatorsOf = ({ opcodes }) => opcodes.filter((opcode) => opcode.startsWith('operator_'));
+            expect(operatorsOf(again)).toEqual(operatorsOf(variables));
+            expect(again.values).toEqual(variables.values);
+            return variables;
+        };
+
+        const TEXTS = ['@w = "a".upcase', '@v = "b".upcase'];
+        test.each([
+            ['+', [...TEXTS, '@r = @w + @v'], 'AB'],
+            ['+=', [...TEXTS, '@w += @v', '@r = @w'], 'AB'],
+            ['+ after reverse', ['@w = "ab".reverse', '@v = "cd".reverse', '@r = @w + @v'], 'badc'],
+            ['+= after reverse', ['@w = "ab".reverse', '@v = "cd".reverse', '@w += @v', '@r = @w'], 'badc'],
+            ['+= of a copy', ['@w = "a".upcase', '@v = @w', '@v += @w', '@r = @v'], 'AA'],
+            ['+ of reverse', ['@w = "ab".upcase', '@r = @w.reverse + @w.reverse'], 'BABA'],
+            ['+ of a variable set to reverse', ['@w = "ab".upcase', '@v = @w.reverse', '@r = @v + @w'], 'BAAB'],
+            ['+ of delete', ['@w = "ab".upcase', '@r = @w.delete("A") + @w'], 'BAB'],
+            ['+ of letters', ['@w = "ab".upcase', '@r = @w[0] + @w[1]'], 'AB'],
+            ['+ of numbers', ['@w = 1', '@v = 2', '@r = @w + @v'], '3'],
+            ['+= of numbers', ['@w = 1', '@v = @w', '@v += @w', '@r = @v'], '2'],
+        ])(
+            '%s: the same blocks as with variables',
+            async (_name, lines, value) => {
+                const { values } = await expectSameAsVariables(lines);
+                expect(values.r).toBe(value);
+            },
+            20000,
+        );
+
+        test('in a method that is before the assignments', async () => {
+            const method = 'def join(n)\n  @r = @w + @v\nend';
+            const { values } = await expectSameAsVariables([...TEXTS, 'join(1)'], { method });
+            expect(values.r).toBe('AB');
+        }, 20000);
+
+        test('a number set in another place', async () => {
+            const method = 'def zero(n)\n  self.w = 5\nend';
+            const attr = await roundTrip(programOf(['@w = "a".upcase', '@r = "b".upcase + w'], ATTRS, method));
+            const variable = await roundTrip(
+                programOf(['@w = "a".upcase', '@r = "b".upcase + @w'], ATTRS, method.replace('self.w', '@w')),
+            );
+            expect(attr.opcodes).toEqual(variable.opcodes);
+        });
+
+        test('values that the user types are added', async () => {
+            const lines = ['@w = gets', '@v = gets', '@r = @w + @v', '@w += @v'];
+            const variable = await roundTrip(programOf(lines, ATTRS));
+            expect(variable.opcodes).toContain('operator_add');
+            for (const reader of ['', 'self.']) {
+                const attr = await roundTrip(programOf(withAttrs(lines, reader), ATTRS));
+                expect(attr.opcodes).toEqual(variable.opcodes);
+                expect(attr.ruby).toBe(variable.ruby);
+            }
+        });
+
+        test('the parameters and the locals with the name of an attribute are not the attribute', async () => {
+            const lines = ['@w = "a".upcase', 'add(1, 2)', 'v = 3', 'v += 4', '@s = v'];
+            const { values } = await run(programOf(lines, ATTRS, 'def add(w, v)\n  @r = w + v\nend'));
+            expect(values).toMatchObject({ w: 'A', r: '3', s: '7' });
+        });
+
+        test('attr_writer has no reader, and attr_reader has no setter', async () => {
+            const writer = await roundTrip(programOf(['self.w = "a".upcase', '@r = @w + @w'], 'attr_writer :w'));
+            expect(writer.opcodes).toContain('operator_join');
+            const reader = await roundTrip(programOf(['@w = "a".upcase', '@r = w + w'], 'attr_reader :w'));
+            expect(reader.opcodes).toContain('operator_join');
+        });
+
+        test('split and the commands of the sprite are as before', async () => {
+            const lines = ['self.w = "1:2".split(":")', 'self.x = 10', '@x = "a".upcase', '@s = @x + @x'];
+            const { values, sprite, ruby, opcodes } = await run(programOf(lines));
+            // The attribute is a variable, not a list
+            expect(opcodes).toContain('data_setvariableto');
+            expect(opcodes).not.toContain('smalrubyRuby_setListToReturnValue');
+            expect(ruby).toContain('self.w = "1:2".split(":")\n    self.x = 10\n');
+            expect(values.s).toBe('AA');
+            expect(sprite.x).toBe(10);
+            // An item of it is an error, not the first letter of the items joined into a text
+            const { converter } = await convert(programOf(['self.w = "10:3".split(":")', '@r = w[0]']));
+            expect(converter.errors).toHaveLength(1);
+        });
+
+        // The attribute holds the items joined into a text, so a text can be added to it
+        test.each([
+            ['+', '', ['self.w = "1:2".split(":")', '@r = w + "-"']],
+            ['+=', '', ['self.w = "1:2".split(":")', 'self.w += "-"', '@r = w']],
+            ['+ after `@w = 0`', 'def initialize\n  @w = 0\nend', ['self.w = "1:2".split(":")', '@r = w + "-"']],
+        ])('split and %s of a text is a join as before', async (_name, method, lines) => {
+            const { opcodes } = await roundTrip(programOf(lines, 'attr_accessor :w', method));
+            expect(opcodes).toContain('operator_join');
+        });
+
+        test('reverse of an attribute that is a list is a list', async () => {
+            const lines = ['@w = [1, 2]', '@a = @w.reverse', '@r = @a[0]'];
+            const variable = await roundTrip(programOf(lines, ATTRS));
+            const attr = await roundTrip(programOf(withAttrs(lines, '').with(0, lines[0]), ATTRS));
+            expect(variable.opcodes).toContain('smalrubyRuby_setListToReturnValue');
+            expect(attr.opcodes).toEqual(variable.opcodes);
+            expect(attr.ruby).toBe(variable.ruby);
+        });
+
+        test('a module of another sprite sets the attribute', async () => {
+            const module = 'module Zero\n  def zero(n)\n    self.w = 5\n  end\nend';
+            const body = (set) =>
+                programOf(['@w = "a".upcase', '@r = "b".upcase + @w'], `include Zero\n${ATTRS}`).replace(
+                    /^/,
+                    `${module.replace('self.w', set)}\n\n`,
+                );
+            expect((await roundTrip(body('self.w'))).opcodes).toEqual((await roundTrip(body('@w'))).opcodes);
+        });
+    });
 });

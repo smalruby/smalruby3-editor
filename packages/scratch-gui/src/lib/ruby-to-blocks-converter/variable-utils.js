@@ -1,7 +1,7 @@
 import { defineMessages } from 'react-intl';
 import * as Blockly from 'scratch-blocks';
 import { blockNameOfRubyMethodName, rubyMethodNameOfProccode } from '../ruby-method-name';
-import { EMPTY_USE, isJoinOfKinds, mergeUses, stringKindOf, stringKindOfUse } from './analysis';
+import { attrNamesOfKinds, EMPTY_USE, isJoinOfKinds, mergeUses, stringKindOf, stringKindOfUse } from './analysis';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
 import { METHODS_RETURNING_ARRAY } from './smalruby-ruby-definitions';
@@ -883,6 +883,18 @@ const VariableUtils = {
     },
 
     /**
+     * What `stringKindOf` of the analysis needs to know, with what the converter has seen.
+     * @returns {object} `{useOf, methodNames, attrReaders}`.
+     */
+    _factsOfStrings() {
+        return {
+            useOf: (readNode) => this._useOfReadNode(readNode),
+            methodNames: this._programMethodNames(),
+            attrReaders: attrNamesOfKinds(Object.entries(this._context.attrAccessors || {})).readers,
+        };
+    },
+
+    /**
      * What is known about one side of `+` as a String (`stringKindOf` of the analysis).
      * @param {*} operand - The converted side (a value or a block).
      * @param {object} node - The prism node of the side.
@@ -892,7 +904,7 @@ const VariableUtils = {
         // A `+` that was made into a join
         if (this._isString(operand) || (this._isBlock(operand) && operand.opcode === 'operator_join'))
             return 'string';
-        return stringKindOf(node, (readNode) => this._useOfReadNode(readNode), this._programMethodNames());
+        return stringKindOf(node, this._factsOfStrings());
     },
 
     /**
@@ -986,7 +998,7 @@ const VariableUtils = {
      */
     _rememberSavedValue(variable, valueNode, value) {
         if (variable.scope === 'local' || !RETURN_VALUE_TEMP_PATTERN.test(variable.name)) return;
-        const kind = stringKindOf(valueNode, (readNode) => this._useOfReadNode(readNode), this._programMethodNames());
+        const kind = stringKindOf(valueNode, this._factsOfStrings());
         variable.savedValueUse = null;
         const use = this._variableUsesOf(variable);
         const isString = kind === 'string' || kind === 'input';
