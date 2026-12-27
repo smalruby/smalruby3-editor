@@ -3,8 +3,8 @@
 const MARKER_PREFIX = '@ruby:';
 
 /**
- * The marker of an assignment whose value is a string literal that reads as a number (`@a = "12"`): the
- * input of the block does not tell the text 12 from the number 12 (issue #5229).
+ * The marker of an assignment whose value is a string literal that reads as a number (`@a = "12"`, or
+ * `@a += "12"` that joins): the input of the block does not tell the text 12 from the number 12 (issue #5229).
  */
 const STRING_VALUE_MARKER = '@ruby:argument:1:type:String';
 

@@ -2,6 +2,8 @@
  * A variable set to a string literal that reads as a number (issue #5229). The input of the block does not
  * tell the text 12 from the number 12, so `@a = "12"` keeps `@ruby:argument:1:type:String` on the block and
  * comes back as written. A block without the marker (made in the blocks) stays `@a = 12`.
+ * `@a += "12"` keeps the same marker after `@ruby:syntax:+=` (issue #5251): when the code does not tell what
+ * is in the variable, `@a += 12` would be converted to an addition.
  */
 import { defineBlockRubyTable } from '../../helpers/block-ruby-table';
 import {
@@ -16,6 +18,10 @@ import {
 const set = (variable, value, comment) =>
     `data_setvariableto(VARIABLE = ${variable}, VALUE: "${value}")${comment ? ` #"${comment}"` : ''}`;
 const STRING = '@ruby:argument:1:type:String';
+const PLUS = '@ruby:syntax:+=';
+const join = (variable, value, comment) =>
+    `data_setvariableto(VARIABLE = ${variable}, VALUE: ` +
+    `operator_join(STRING1: ${variable}, STRING2: ${value})) #"${comment}"`;
 
 defineBlockRubyTable(
     'A variable set to a text of a number ⇔ Ruby (#5229)',
@@ -42,10 +48,37 @@ defineBlockRubyTable(
     { versions: ['1', '2'] },
 );
 
-defineBlockRubyTable('A variable set to a text of a number ⇔ Japanese (#5229)', [
+defineBlockRubyTable('A variable set to a text of a number ⇔ Japanese (#5229, #5251)', [
     { ja: 'x = "12"', ruby: '@x = "12"', blocks: set('@x', '12', STRING) },
     { ja: 'x = 12', ruby: '@x = 12', blocks: set('@x', '12') },
+    { ja: 'x += "12"', ruby: '@x += "12"', blocks: join('@x', '"12"', `${PLUS},${STRING}`) },
 ]);
+
+defineBlockRubyTable(
+    'A text of a number joined to a variable with += ⇔ Ruby (#5251)',
+    [
+        { blocks: join('@a', '"12"', `${PLUS},${STRING}`), ruby: '@a += "12"' },
+        { blocks: join('$a', '"12"', `${PLUS},${STRING}`), ruby: '$a += "12"' },
+        { blocks: join('@a', '"-1.5"', `${PLUS},${STRING}`), ruby: '@a += "-1.5"' },
+        { blocks: join('@a', '"007"', `${PLUS},${STRING}`), ruby: '@a += "007"' },
+        // A text that does not read as a number has no marker.
+        { blocks: join('@a', '"abc"', PLUS), ruby: '@a += "abc"' },
+        // The user's comment comes before the markers.
+        { blocks: join('@a', '"12"', `メモ\\n${PLUS},${STRING}`), ruby: '# メモ\n@a += "12"' },
+        // A block saved before the marker was kept is written as before.
+        { blocks: join('@a', '"12"', PLUS), ruby: '@a += 12', only: 'toRuby' },
+        // The value changed in the blocks: a text stays a string, and a block is written as it is.
+        { blocks: join('@a', '"34"', `${PLUS},${STRING}`), ruby: '@a += "34"', only: 'toRuby' },
+        { blocks: join('@a', '@b', `${PLUS},${STRING}`), ruby: '@a += @b', only: 'toRuby' },
+        // The join changed to an addition in the blocks: a number is added.
+        {
+            blocks: `data_setvariableto(VARIABLE = @a, VALUE: operator_add(NUM1: @a, NUM2: 12)) #"${PLUS},${STRING}"`,
+            ruby: '@a += 12',
+            only: 'toRuby',
+        },
+    ],
+    { versions: ['1', '2'] },
+);
 
 describe('Ruby roundtrip: + of variables set to a text of a number (#5229)', () => {
     test.each([
@@ -55,6 +88,15 @@ describe('Ruby roundtrip: + of variables set to a text of a number (#5229)', () 
         ['the letters of a method', '@a = "12"\n@_ret1 = @a.reverse\n@_ret2 = @a.reverse\nsay(@_ret1 + @_ret2)'],
         ['locals', 'a = "12"\nb = "34"\nsay(a + b)'],
         ['+=', '@a = "12"\n@a += "c"'],
+        ['+= to a variable of an unknown kind', '@a += "12"'],
+        ['+= to the letters of a method', '@a = "ab".reverse\n@a += "12"'],
+        ['+= to the answer', 'a = answer\na += "12"'],
+        ['+= to a string', '@a = "x"\n@a += "12"'],
+        ['+= to a local string', 'a = "x"\na += "12"'],
+        ['+= twice', '@a += "12"\n@a += "34"'],
+        ['+= of a string and of a number', '@a = "x"\n@a += "12"\n@a += 12'],
+        ['+= in a method', 'def foo\n  a = answer\n  a += "12"\n  say(a)\nend'],
+        ['+= of a number', '@a += 12'],
         ['in a method', 'def foo\n  a = "12"\n  say(a + "c")\nend'],
         [
             'an attribute',

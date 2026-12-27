@@ -226,9 +226,11 @@ export default function (Generator) {
             const operatorBlock = Generator.getBlock(block.inputs.VALUE.block);
             if (operatorBlock) {
                 // For operator_join (string +=), use STRING2 input; for numeric operators, use NUM2
-                const rhInput = operatorBlock.opcode === 'operator_join' ? 'STRING2' : 'NUM2';
+                const isJoin = operatorBlock.opcode === 'operator_join';
+                const rhInput = isJoin ? 'STRING2' : 'NUM2';
                 const rh = Generator.valueToCode(operatorBlock, rhInput, Generator.ORDER_NONE) || '0';
-                return `${variable} ${op}= ${Generator.nosToCode(rh)}\n`;
+                // `@a += "12"` keeps the marker of a text too (issue #5251). An addition always takes a number.
+                return `${variable} ${op}= ${isJoin ? assignedCode(rh) : Generator.nosToCode(rh)}\n`;
             }
         }
 
