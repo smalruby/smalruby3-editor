@@ -82,6 +82,14 @@ describe('useStandardLeft', () => {
             expect(global.fetch).not.toHaveBeenCalled();
         });
 
+        test('one moved to the next year already is still to be given one, or gone on with', async () => {
+            mark('g2', 'chat');
+            const groups = ['g1', 'g2'].map((id) => group(id, { year: 2028 }));
+            const { result } = await renderLeft({ groups });
+            expect(unassigned(result)).toEqual(['g1']);
+            expect(result.current.standardLeft.g2.left).toBe(3);
+        });
+
         test.each([
             ['the assignments', { classroomsListed: false }],
             ['the classes', { groupsKnown: false }],

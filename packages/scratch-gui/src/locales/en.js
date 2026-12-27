@@ -1260,6 +1260,8 @@ export default {
         'No assignment has a lesson date yet. On the day of the lesson, open the assignment on the Classwork tab and press [Set to today].',
     'gui.classroom.board.standardCreated':
         '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen). The join code is shown on each assignment.',
+    'gui.classroom.board.standardFound':
+        '✓ {count, plural, one {The assignment you chose is} other {The # assignments you chose are}} already created.',
     'gui.classroom.board.standardMark': '📘 Session {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',

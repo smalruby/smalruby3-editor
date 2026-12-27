@@ -1322,6 +1322,7 @@ export default {
         '授業日が決まった課題はまだありません。授業をする日に、［授業］で課題を開いて［今日にする］を押します。',
     'gui.classroom.board.standardCreated':
         '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。{skipped, plural, =0 {} other {作成済みの # 件は作っていません。}}授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
+    'gui.classroom.board.standardFound': '✓ 選んだ {count} 件は、もう作成済みです。',
     'gui.classroom.board.standardMark': '📘 第 {number} 時',
     'gui.classroom.board.standardTopicMark': '📘 標準課題から',
     'gui.classroom.standard.audienceStudent': '生徒にも見せる',

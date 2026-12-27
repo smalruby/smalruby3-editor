@@ -141,8 +141,9 @@ const planLeft = ({ index, plan, classrooms }) => {
  * @param {Array<string>} [params.units] - このクラスで途中の単元の名前（端末の印）
  * @param {Array<string>} [params.unsent] - スターターを送り終えたか分からない課題の id
  * @param {number} params.now - いまの時刻（ms）
- * @returns {{work: Array<{creation: object, classroomId: ?string}>, finished: Array<string>}} `classroomId` が
- *   あれば、作らずにその課題へ中身を入れる。`finished` は、`work` が全部できると作り終わる途中の単元
+ * @returns {{work: Array<{creation: object, classroomId: ?string}>, found: number, finished: Array<string>}}
+ *   `classroomId` があれば、作らずにその課題へ中身を入れる。`found` は、もうあるので作らないものの数。`finished` は、
+ *   `work` が全部できると作り終わる途中の単元
  */
 const planCreations = ({ index, creations, classrooms, again = [], units = [], unsent = [], now }) => {
     const idOf = ({ standardSource }) => {
@@ -160,8 +161,8 @@ const planCreations = ({ index, creations, classrooms, again = [], units = [], u
     for (const creation of creations) {
         const id = idOf(creation);
         const rows = rowsOf(id);
+        if (rows.some(hasContent) && !again.includes(id)) continue;
         const empty = rows.find((row) => !hasContent(row));
-        if (rows.length > 0 && !empty && !again.includes(id)) continue;
         making.add(id);
         const step = rows.length === 0 && steps.get(id);
         work.push({
@@ -170,7 +171,8 @@ const planCreations = ({ index, creations, classrooms, again = [], units = [], u
         });
     }
     const isMade = (step) => !step.filled && making.has(step.time.id);
-    return { work, finished: plans.filter((plan) => plan.steps.every(isMade)).map((plan) => plan.name) };
+    const finished = plans.filter((plan) => plan.steps.every(isMade)).map((plan) => plan.name);
+    return { work, found: creations.length - work.length, finished };
 };
 
 export { isUnitCreated, planCreations, planLeft, planUnit };

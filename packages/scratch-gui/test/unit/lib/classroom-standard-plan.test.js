@@ -127,6 +127,12 @@ describe('planCreations: what the teacher checked against what the class has now
         ]);
     });
 
+    test('one that is there twice, once without its content, is not filled in without the teacher knowing', () => {
+        const rows = [made('chat-1', { classroomId: 'empty', hasAssignment: false }), made('chat-1')];
+        expect(check(['chat-1'], rows)).toMatchObject({ work: [], found: 1 });
+        expect(check(['chat-1'], rows, { again: ['chat-1'] }).work[0].classroomId).toBe('empty');
+    });
+
     test('one the teacher asked for again is made', () => {
         const { work } = check(['chat-1'], [made('chat-1')], { again: ['chat-1'] });
         expect(work.map((w) => w.classroomId)).toEqual([null]);

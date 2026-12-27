@@ -304,7 +304,8 @@ const useTeacherGroups = ({
      * @param {object} [options] - options
      * @param {Array<string>} [options.again] - the sessions the teacher asked to make again
      * @param {?object} [options.index] - index.json
-     * @returns {Promise<number>} how many assignments were made or filled in
+     * @returns {Promise<{made: number, found: number}>} `made`: how many assignments were made or filled in.
+     *   `found`: how many were there already, so not made (0 when it stopped at an error)
      */
     const handleCreateFromStandard = useCallback(
         async (group, creations, { again = [], index = null } = {}) => {
@@ -312,6 +313,7 @@ const useTeacherGroups = ({
             clearError();
             setIsLoading(true);
             let made = 0;
+            let found = 0;
             const createRow = async (creation) => {
                 const created = await createStandardClassroom(idToken, group, creation);
                 // Show it in the list right away: if filling in its content fails afterwards, the
@@ -332,7 +334,7 @@ const useTeacherGroups = ({
                 const { classrooms = [] } = await classroomAPI.listClassrooms(idToken);
                 setAssignedClassrooms(classrooms);
                 const plan = loadStandardPlans(idToken)[groupId] || { units: [], unsent: [] };
-                const { work, finished } = planCreations({
+                const planned = planCreations({
                     ...plan,
                     index,
                     creations,
@@ -340,7 +342,7 @@ const useTeacherGroups = ({
                     classrooms: classrooms.filter((c) => c.groupId === groupId),
                     now: Date.now(),
                 });
-                for (const { creation, classroomId: emptyId } of work) {
+                for (const { creation, classroomId: emptyId } of planned.work) {
                     const classroomId = emptyId || (await createRow(creation));
                     await fillStandardClassroom(idToken, classroomId, creation, () =>
                         setAssignedClassrooms((prev) =>
@@ -353,20 +355,21 @@ const useTeacherGroups = ({
                     );
                     made++;
                 }
-                if (finished.length > 0) {
-                    const units = plan.units.filter((name) => !finished.includes(name));
+                found = planned.found;
+                if (planned.finished.length > 0) {
+                    const units = plan.units.filter((name) => !planned.finished.includes(name));
                     saveStandardPlan(idToken, groupId, { ...plan, units });
                 }
             } catch (err) {
                 if (err.status === 401) {
                     handleTeacher401();
-                    return made;
+                    return { made, found };
                 }
                 showError(translateError(intl, err));
             } finally {
                 setIsLoading(false);
             }
-            return made;
+            return { made, found };
         },
         [
             idToken,

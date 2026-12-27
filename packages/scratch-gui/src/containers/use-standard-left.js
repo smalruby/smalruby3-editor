@@ -60,8 +60,9 @@ const useStandardLeft = ({
         const used = new Set([...classrooms, ...archivedClassrooms].map((c) => c.groupId));
         for (const group of groups) {
             const { groupId } = group;
-            // The assignments of earlier years expire: they would all look not made.
-            if (group.status === 'archived' || group.year !== year) continue;
+            // The assignments of earlier years expire: they would all look not made. A class moved to the next year
+            // already is one to go on with, as it is for the import (findImportedGroup).
+            if (group.status === 'archived' || group.year < year) continue;
             const plan = plans[groupId];
             if (plan && index) {
                 const mine = classrooms.filter((c) => c.groupId === groupId);
