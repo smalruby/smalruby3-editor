@@ -34,6 +34,7 @@ import {
     sendClassroomStudentEvent,
     submitOpenState,
 } from '../lib/classroom-student-analytics.js';
+import { isUnchangedSinceSubmit } from '../lib/classroom-unsent-changes.js';
 import {
     projectHasBlocks,
     shouldOfferCurrentSubmission,
@@ -735,11 +736,22 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         ],
     );
 
+    // Read when asked: the VM counts the changes, so a change since the last render is not missed (#5301).
+    const { submittedWorkMark } = classroomState;
+    const needsSwitchConfirm = useCallback(
+        () =>
+            switchConfirmNeeded({
+                projectChanged,
+                unchangedSinceSubmit: isUnchangedSinceSubmit(vm, submittedWorkMark),
+            }),
+        [projectChanged, vm, submittedWorkMark],
+    );
+
     // A row, today's main button or the notice's 「開く」: ask first when the work has unsent changes.
     const handleSelectClassAssignment = useCallback(
         (to) => {
             if (!to || to.classroomId === classroomState.classroomId) return;
-            if (switchConfirmNeeded({ projectChanged })) {
+            if (needsSwitchConfirm()) {
                 setSwitchConfirm({
                     to,
                     fromName: classroomState.assignmentName || '',
@@ -770,7 +782,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             classroomState.assignmentName,
             classroomState.submissionStatus,
             classAssignments,
-            projectChanged,
+            needsSwitchConfirm,
             phase,
             assignmentReopened,
             switchTo,
@@ -854,7 +866,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         setSwitchKickPending(null);
         if (outcome === 'approved') {
             handleSelectClassAssignment({ classroomId: pending.toClassroomId, name: pending.toName || '' });
-            if (switchConfirmNeeded({ projectChanged })) loadClassAssignments();
+            if (needsSwitchConfirm()) loadClassAssignments();
             return;
         }
         setClassAssignmentsNotice(

@@ -365,12 +365,14 @@ const isJoinedOn = (joinedAt, now, timeZone) => {
 
 /**
  * 課題を移る前に確かめるか。作品を開いたあとに変えていれば確かめる（提出済みでも、提出のあとに
- * 変えていれば出していない変更がある）。変えていなければ確かめずに移る。
+ * 変えていれば出していない変更がある）。変えていない・提出してから変えていなければ、確かめずに移る。
  * @param {object} input - いまの状態
- * @param {boolean} input.projectChanged - 作品を開いたあとに変更がある
+ * @param {boolean} input.projectChanged - 作品を開いたあとに変更がある（提出しても消えない）
+ * @param {boolean} [input.unchangedSinceSubmit] - 提出してから変えていない（isUnchangedSinceSubmit）
  * @returns {boolean} 確かめるなら true
  */
-const switchConfirmNeeded = ({ projectChanged }) => !!projectChanged;
+const switchConfirmNeeded = ({ projectChanged, unchangedSinceSubmit = false }) =>
+    !!projectChanged && !unchangedSinceSubmit;
 
 /**
  * 移る前の確認の本文を「提出したあとの変更」の文にするか。いまの課題が提出済み・返却済みなら true。

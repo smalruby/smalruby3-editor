@@ -5,6 +5,13 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import useStudentSubmit from '../../../src/containers/use-student-submit.js';
+import { setSubmittedWorkMark } from '../../../src/reducers/classroom.js';
+import { setProjectUnchanged } from '../../../src/reducers/project-changed.js';
+
+const mockWorkMark = jest.fn();
+jest.mock('../../../src/lib/classroom-unsent-changes.js', () => ({
+    submittedWorkMarkOf: (...args) => mockWorkMark(...args),
+}));
 
 const mockCreateSubmission = jest.fn();
 const mockUpload = jest.fn();
@@ -390,6 +397,7 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         mockCreateSubmission.mockReset();
         mockUpload.mockReset();
         mockRender.mockReset();
+        mockWorkMark.mockReset();
         mockCompleteSubmission.mockReset();
         mockCreateSubmission.mockResolvedValue(SUBMISSION);
         mockUpload.mockResolvedValue();
@@ -497,6 +505,26 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
             uploadFails();
             expect(await message()).toContain('[File] → [Save As...]');
         });
+    });
+
+    test('提出し終えたときの作品の印を覚え、「変更あり」は消さない (#5301)', async () => {
+        const mark = { generation: 3, changeCount: 5 };
+        mockWorkMark.mockReturnValue(mark);
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(hookDeps.dispatch).toHaveBeenCalledWith(setSubmittedWorkMark(mark));
+        expect(hookDeps.dispatch).not.toHaveBeenCalledWith(setProjectUnchanged());
+        // 画像を撮るあいだの描きなおしを変更に数えないよう、確定のあとに取る
+        expect(mockWorkMark.mock.invocationCallOrder[0]).toBeGreaterThan(
+            mockCompleteSubmission.mock.invocationCallOrder[0],
+        );
+    });
+
+    test('提出に失敗したら作品の印を覚えない (#5301)', async () => {
+        mockCompleteSubmission.mockRejectedValue(new Error('failed'));
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(mockWorkMark).not.toHaveBeenCalled();
     });
 
     test('確定に失敗したらエラーにし、「提出済み」にしない', async () => {

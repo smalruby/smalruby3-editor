@@ -32,6 +32,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import classroomAPI from '../lib/classroom-api.js';
 import { decideStartMethod, normalizeContinueOptions } from '../lib/classroom-continue-options.js';
 import { readMeshState, shouldPromptMeshConnect } from '../lib/classroom-mesh-connect.js';
+import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { submissionKey } from '../lib/classroom-welcome-back.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
 import { loadProjectWithChecks, meshV1MigrationAlert } from '../lib/project-loader-utils.js';
@@ -183,6 +184,8 @@ const useStudentAssignment = ({
             });
             if (!load) return false;
             await loadProjectWithChecks(vm, (hasMeshV1) => dispatch(meshV1MigrationAlert(hasMeshV1)), projectData);
+            // Only loaded, nothing changed yet: moving to another assignment must not ask (#5301).
+            markLoadedProjectUnchanged(vm, dispatch);
             dispatch(markStudentProjectLoaded(source === 'current' ? submissionKey(submission) : null));
             const prompt = shouldPromptMeshConnect({ source, ...readMeshState(vm) });
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());
