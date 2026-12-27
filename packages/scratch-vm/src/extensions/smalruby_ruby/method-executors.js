@@ -344,16 +344,16 @@ const executeHashMethod = (args, util, setReturnValue) => {
 
 /**
  * The items to put in a list for the return value of the thread: the items of the array that the last
- * method returned, or the value itself as one item. No value (nil, or `first` of an empty array) is an
- * empty list.
+ * method returned, or the value itself as one item, an empty text too (`["".upcase]` in Ruby). It is an empty
+ * list only when no method has run.
  * @param {object} util - Block utility (has util.thread).
- * @param {*} value - The return value.
  * @returns {Array} The items (a new array).
  */
-const returnValueItems = (util, value) => {
+const returnValueItems = (util) => {
+    const value = util.thread._smalrubyReturnValue;
     const kept = util.thread._smalrubyReturnArray;
     if (kept && kept.value === value) return kept.items.slice();
-    return value === '' ? [] : [value];
+    return value === undefined || value === null ? [] : [value];
 };
 
 module.exports = {
