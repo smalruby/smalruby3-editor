@@ -149,8 +149,11 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
     });
 
     test('only a list of 3 lines or more keeps a minimum height when it shrinks (#3863)', () => {
-        // 過ぎた課題 a1（トピックなし）・a0（トピック「ゲーム」の見出し + 1 行）= 3 行
         renderScreen();
+        // 閉じているあいだは「これまでの課題」の 1 行だけ
+        expect(screen.getByTestId('class-assignments-list')).not.toHaveAttribute('data-shrink-guard');
+        openPast();
+        // 開くと、その行 + a1（トピックなし）+ a0（トピック「ゲーム」の見出し + 1 行）= 4 行
         expect(screen.getByTestId('class-assignments-list')).toHaveAttribute('data-shrink-guard', 'true');
     });
 

@@ -1173,15 +1173,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // alert's 「参加しなおす」 does.
             setPhase('student-join');
         },
-        [
-            dispatch,
-            track,
-            handleJoinWithCode,
-            returnToSeats,
-            classroomState.joinCode,
-            showSessionExpiredError,
-            intl,
-        ],
+        [dispatch, track, handleJoinWithCode, returnToSeats, classroomState.joinCode, showSessionExpiredError, intl],
     );
 
     // What was read before this screen was opened by itself (#4531): the first check uses it instead
