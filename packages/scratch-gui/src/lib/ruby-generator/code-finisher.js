@@ -139,6 +139,8 @@ export default function (Generator) {
         this._options = options || {};
         this.requires_ = {};
         this.prepares_ = {};
+        // The method blocks whose values are read, until `finishTargets` (smalruby-ruby.js)
+        this.returnSources_ = new Map();
 
         if (options && Object.prototype.hasOwnProperty.call(options, 'requires')) {
             options.requires.forEach((name) => {
