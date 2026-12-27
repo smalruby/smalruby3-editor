@@ -50,14 +50,26 @@ function taskCronLabel(cron) {
 }
 
 /**
+ * 予定を過ぎたタスクの、🙋 を外したあとの案内。逃した回は 1 回だけ、次の tick で行う（task-issues.js の `isTaskDue`）。
+ * @param {object} r `GET /tasks` の `issues` の 1 行
+ * @param {number} [now]
+ * @returns {string} 過ぎていなければ空
+ */
+function taskOverdueNote(r, now) {
+    return r.nextRunAt == null || !(r.nextRunAt <= now) ? ''
+        : taskTime(r.nextRunAt, now) + ' の予定を過ぎているので、🙋 を外すと、まもなく 1 回行います';
+}
+
+/**
  * 1 件の札・並べる順・人間に伝えること。`rank` は 人間の番 → 直すもの → 実行中 → 予定を待つ → ほかを待つ → 予定なし。
  * @param {object} r `GET /tasks` の `issues` の 1 行
+ * @param {number} [now] 予定を過ぎたかを見る時刻。無ければ、過ぎていないものとして案内する
  * @returns {{rank: number, cls: string, chip: string, note: string}}
  */
-function taskIssueView(r) {
+function taskIssueView(r, now) {
     const v = (rank, cls, chip, note) => ({ rank, cls, chip, note: note || '' });
     const on = (r.waitingOn || []).map((n) => '#' + Number(n)).join('・');
-    if (r.state === 'waiting') return v(0, 'c-human', 'ゴーサイン待ち');
+    if (r.state === 'waiting') return v(0, 'c-human', 'ゴーサイン待ち', taskOverdueNote(r, now));
     if (r.state === 'asked') return v(0, 'c-human', '答え待ち', 'AI の質問か頼みがあります。Issue にコメントで答えてから 🙋 を外すと、同じ回の続きを行います');
     if (r.state === 'invalid') return v(1, 'c-stop', '予定を読めない', (r.errors || []).join(' ') + ' 本文を直してから 🙋 を外してください');
     if (r.state === 'running') return v(2, 'c-ai', '実行中');
@@ -66,7 +78,7 @@ function taskIssueView(r) {
     if (r.state === 'finished') return v(5, 'c-idle', '予定なし', 'もう予定がありません。もう一度行うなら本文の日時を先に書きかえ、要らなければ Issue を閉じてください');
     if (r.heldBy === 'untrusted') return v(1, 'c-stop', '止めている', r.why || '書きこみの権限がある人間が作り、人間が本文を書いたものだけを動かします。Issue を確かめてください');
     if (r.heldBy === 'blocked') return v(1, 'c-stop', '止めている', 'Blocked です。Issue を確かめて、続けてよければ 🙋 を外してください');
-    if (r.heldBy === 'hitl') return v(4, 'c-idle', '止めてある', '🙋 が付いているので止めています。Issue の 🙋 を外すと、次の予定から動きます');
+    if (r.heldBy === 'hitl') return v(4, 'c-idle', '止めてある', '🙋 が付いているので止めています。' + (taskOverdueNote(r, now) || 'Issue の 🙋 を外すと、次の予定から動きます'));
     if (r.heldBy === 'after') return v(4, 'c-idle', '先の Issue を待つ', (on || '先の Issue') + ' が済むのを待っています');
     if (r.heldBy === 'after-release') return v(4, 'c-idle', 'リリースを待つ', '🚀 after-release が外れるのを待っています');
     return v(4, 'c-idle', '確かめ直す', '書いた人を確かめられませんでした。次の tick で確かめ直します');
@@ -85,12 +97,13 @@ function renderTaskIssuesHtml(rows, o) {
     }
     const outcomes = { done: '済んだ', asked: '人間の判断が要った', failed: '失敗' };
     const far = (r) => (r.nextRunAt == null ? Infinity : r.nextRunAt);
-    const list = rows.map((r) => ({ r, v: taskIssueView(r) }));
+    const list = rows.map((r) => ({ r, v: taskIssueView(r, o.now) }));
     list.sort((a, b) => a.v.rank - b.v.rank || (far(a.r) === far(b.r) ? a.r.issue - b.r.issue : far(a.r) - far(b.r)));
     return list.map(({ r, v }) => {
         const n = Number(r.issue);
         const meta = [r.cron ? taskEsc(taskCronLabel(r.cron)) : r.type === 'once' ? '一度だけ' : '',
-            r.nextRunAt == null ? '' : '次 ' + taskTime(r.nextRunAt, o.now),
+            // 過ぎた予定は「次」ではない（実行中・答え待ちの行では、いまの回の予定）
+            r.nextRunAt == null || r.nextRunAt <= o.now ? '' : '次 ' + taskTime(r.nextRunAt, o.now),
             r.where === 'host' ? 'ホストで行う' : '',
             r.last ? '前回 ' + (outcomes[r.last.outcome] || taskEsc(r.last.outcome)) + ' ' + taskTime(r.last.at, o.now) : ''].filter(Boolean).join(' · ');
         const last = r.last && r.last.summary
@@ -135,7 +148,7 @@ function taskBadge(t) {
     return { count: rows.length, attention: rows.filter((r) => taskIssueView(r).rank < 2).length };
 }
 
-const TASK_ISSUE_CLIENT_FNS = [taskEsc, taskTime, taskCronLabel, taskIssueView, renderTaskIssuesHtml, taskInputFrom, taskBadge];
+const TASK_ISSUE_CLIENT_FNS = [taskEsc, taskTime, taskCronLabel, taskOverdueNote, taskIssueView, renderTaskIssuesHtml, taskInputFrom, taskBadge];
 
 module.exports = {
     taskTime, taskCronLabel, taskIssueView, renderTaskIssuesHtml, taskInputFrom, taskBadge, TASK_ISSUE_CLIENT_FNS,
