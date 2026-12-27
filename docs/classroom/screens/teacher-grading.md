@@ -120,7 +120,7 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 | `classroom-eval-comment-{seat}-{classroomId}` | textarea | 右の列の生徒へのコメント。見えるラベル「生徒へのコメント」 |
 | `grading-group-prompt` / `grading-group-prompt-yes` / `grading-group-prompt-no` | div / button / button | 1 件を直したあとの「同じまとまりも変えますか？」と［{n} 件も変える］［この 1 件だけ］（［生徒］のタブ） |
 
-［作品を開く］で作品を見ている間は、メニューバーの下に戻る帯を出す（[戻る帯](../ui-ux.md#作品を開いたあとクラス管理へ戻る戻る帯)）。
+［作品を開く］で作品を見ている間は、メニューバーの下に戻る帯を出す（[戻る帯](teacher-work-bar.md)）。
 
 | data-testid | 要素 | 説明 |
 |---|---|---|

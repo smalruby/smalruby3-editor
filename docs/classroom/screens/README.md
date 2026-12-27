@@ -12,6 +12,16 @@
 | 先生: いまの課題の状況（パネル） | [teacher-status-panel.md](teacher-status-panel.md) |
 | 先生: ［⛶ 映す］の画面 | [teacher-projection.md](teacher-projection.md) |
 | 先生: ログイン | [teacher-login.md](teacher-login.md) |
+| 言葉の対応表（Google Classroom にそろえる） | [words.md](words.md) |
+| 先生: クラス一覧 | [teacher-class-list.md](teacher-class-list.md) |
+| 先生: クラスの設定・このクラスで使う AI | [teacher-class-settings.md](teacher-class-settings.md) |
+| 先生: クラスの画面のタブと［ストリーム］ | [teacher-class-stream.md](teacher-class-stream.md) |
+| 先生: ［授業］（課題の一覧・作る・並べる） | [teacher-classwork.md](teacher-classwork.md) |
+| 先生: ［いまの様子］ | [teacher-class-now.md](teacher-class-now.md) |
+| 先生: 標準課題から作成 | [teacher-standard-assignments.md](teacher-standard-assignments.md) |
+| 先生: みんなの課題 | [teacher-shared-catalog.md](teacher-shared-catalog.md) |
+| 先生: お知らせセンター | [teacher-notifications.md](teacher-notifications.md) |
+| 先生: 作品を開いたあとの「戻る帯」 | [teacher-work-bar.md](teacher-work-bar.md) |
 | 先生: Google Classroom から取り込む | [teacher-google-courses.md](teacher-google-courses.md) |
 | 先生: Google Classroom に課題を配信する | [teacher-post-assignment.md](teacher-post-assignment.md) |
 | 先生: 課題の説明 | [teacher-assignment-description.md](teacher-assignment-description.md) |
