@@ -159,7 +159,8 @@ const registerRubyMarkers = (Generator) => {
     /**
      * The markers of a block that tell how it is written in Ruby. The comment position markers are
      * left out: they are about the comment of the user (read by `scrub_`), and leaving them out
-     * keeps "the block has only this marker" true when the user adds a comment.
+     * keeps "the block has only this marker" true when the user adds a comment. The markers of a variable
+     * that the block does not have any more are left out too (`currentMarkersOf`, issue #5315).
      * @param {?object} block - The block.
      * @returns {Array<string>} The markers.
      */
@@ -167,7 +168,10 @@ const registerRubyMarkers = (Generator) => {
         if (!block) {
             return [];
         }
-        return rubyMarkersOf(this.getCommentText(block)).filter((marker) => !isCommentPositionMarker(marker));
+        const markers = rubyMarkersOf(this.getCommentText(block)).filter(
+            (marker) => !isCommentPositionMarker(marker),
+        );
+        return this.currentMarkersOf(block, markers);
     };
 
     /**

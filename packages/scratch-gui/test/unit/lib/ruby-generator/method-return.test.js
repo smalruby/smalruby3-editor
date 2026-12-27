@@ -16,7 +16,7 @@ describe('RubyGenerator/MethodReturn', () => {
             id: 'target-id',
             comments: {},
             variables: {
-                v1: { id: 'v1', name: '_return_add', type: '' },
+                v1: { id: 'v1', name: '_return_add_', type: '' },
             },
             isStage: false,
             blocks: {
@@ -69,7 +69,7 @@ describe('RubyGenerator/MethodReturn', () => {
                 b3: {
                     id: 'b3',
                     opcode: 'data_setvariableto',
-                    fields: { VARIABLE: { id: 'v1', value: '_return_add' } },
+                    fields: { VARIABLE: { id: 'v1', value: '_return_add_' } },
                     inputs: { VALUE: { block: 'b4' } },
                 },
                 b4: {
@@ -169,7 +169,7 @@ describe('RubyGenerator/MethodReturn', () => {
                 b5: {
                     id: 'b5',
                     opcode: 'data_variable',
-                    fields: { VARIABLE: { id: 'v1', value: '_return_add' } },
+                    fields: { VARIABLE: { id: 'v1', value: '_return_add_' } },
                 },
             };
             const comments = {
@@ -198,7 +198,7 @@ describe('RubyGenerator/MethodReturn', () => {
                 b3: {
                     id: 'b3',
                     opcode: 'data_setvariableto',
-                    fields: { VARIABLE: { id: 'v1', value: '_return_add' } },
+                    fields: { VARIABLE: { id: 'v1', value: '_return_add_' } },
                     inputs: { VALUE: { block: 'b4' } },
                     // NOTE: No comment - this is a user-written assignment
                 },
@@ -223,7 +223,7 @@ describe('RubyGenerator/MethodReturn', () => {
             };
             const code = generateCode(blocks, ['b1'], {});
             // Without @ruby:return comment, output normal variable assignment
-            expect(code).toBe('def add(x, y)\n  @_return_add = x + y\nend\n');
+            expect(code).toBe('def add(x, y)\n  @_return_add_ = x + y\nend\n');
         });
     });
 

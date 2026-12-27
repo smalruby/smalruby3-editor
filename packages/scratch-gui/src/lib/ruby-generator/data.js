@@ -1,4 +1,4 @@
-import { STRING_VALUE_MARKER } from '../ruby-markers';
+import { STRING_VALUE_MARKER, rubyMarkersOf } from '../ruby-markers';
 import DataListBlocks from './data-list.js';
 import { caseSubjectCallCode } from './scrub.js';
 
@@ -153,6 +153,19 @@ export default function (Generator) {
                 return `${originalName} = ${assignedCode(value)}\n`;
             }
         }
+
+        // === Smalruby: Start of another variable that keeps a return value ===
+        // The block after a call that keeps its value (`_return_foo_1_`) was changed to another variable
+        // (issue #5315): the call that waits is the value of this one, as the block runs just after it.
+        const kept = rubyMarkersOf(Generator.getCommentText(block))
+            .map((marker) => marker.match(/^@ruby:return:([^:,\s]+):(\d+)$/))
+            .find(Boolean);
+        const keptKey = kept && `${kept[1]}:${kept[2]}`;
+        if (kept && !markers.includes(kept[0]) && Generator.returnCallCache_?.[keptKey]) {
+            Generator.returnCallCache_[kept[1]] = Generator.returnCallCache_[keptKey];
+            delete Generator.returnCallCache_[keptKey];
+        }
+        // === Smalruby: End of another variable that keeps a return value ===
 
         // Check if this is a return value assignment
         if (comment && comment.includes('@ruby:return:')) {
