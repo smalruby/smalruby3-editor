@@ -520,7 +520,8 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 ```
 
 - 中身の形は worker の結果の `questions` と同じ（`autonomous-contract.md` §2.3 の「worker 以外が質問を出す」）。検証も同じ
-  （`contract.js` の `questionListErrors` → `phases.js` の `normalizeAskInput`）。
+  （`contract.js` の `questionListErrors` → `phases.js` の `normalizeAskInput`）。加えて、質問ごとに相談の評価 `evaluation` が要る
+  （下の「相談の評価」）。無ければ、何も書かずに理由を出して止まる（終了コード 1）。
 - 質問のコメントは worker と同じ道（`monitor-answers.js` の `writeQuestionsComment`）で **Bot 名義**で書く。同じ中身は書かず、
   新しい質問は round を続ける。Bot のトークンが取れなければ何も書かずに止まる（個人のトークンで書かない）。
 - 書いたあと、daemon の `POST /questions`（合言葉 `X-Autopilot-Token` が要る。`ask.js` が合言葉のファイルを読む）で置き場に載せる。
@@ -947,6 +948,31 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   | デザインシステムに既にある部品で済む、小さな配置の直しと要素の足し引き | EPIC の目的の外に広がるもの（フォローアップの EPIC へ） |
   | テスト・docs・スクリーンショットを足すこと | |
 
+- **相談の評価**（#5319。人間に相談を出す前に、AI が評価を済ませる）: 評価の無い相談は、機械の検査（`consultation.js`）で出せない。
+  相談 1 つごとに、次を必ず書く。
+
+  | 欄 | 質問の JSON（`evaluation`） | 書くこと |
+  |---|---|---|
+  | 先生への影響 / 生徒への影響 | `teacher` / `student` | どのストーリーの、どの場面で、何が起きるか。影響が無いなら、無いと言える理由（「影響なし」だけは通らない） |
+  | 案の評価 | `options`（選択肢の `key` ごと） | その案にすると、先生と生徒に何が起きるか |
+  | おすすめの根拠 | `basis` | なぜその案か。先生と生徒への影響から書く |
+  | 当たる学びと決まり | `learned` | `docs/personas/README.md`・`docs/autopilot/learned/`・`.claude/rules/` の、当たる文書と項目。無ければ「無い」 |
+  | 人間にしか決められない理由 | `humanOnly` | 上の線引きのどれに当たり、なぜ AI が決められないか |
+  | おすすめの見直し | `reviewed` | おすすめが全部「このまま」のときだけ。下の決まり |
+
+  - **線引きで AI が決めてよいものは相談しない。** 先生と生徒の画面の食い違い、画面のあいだの順や名前の食い違いは直す。
+  - **「見送り」をそのまま「おすすめ」にしない。** レビューの見送りの理由が作る側の都合（ぶつかりが増える・まれ・範囲の外）だけなら、
+    相談の根拠にできない（検査でも落ちる）。先生と生徒への影響から評価し直す。
+  - **おすすめが全部「このまま」になったら、出す前に 1 度だけ評価を見直す。** 先生と生徒の場面から考え直し、分かったことを
+    「おすすめの見直し」に書く（1 つの相談に書けばよい）。見直しておすすめが変われば、書かなくてよい。
+  - 検査する所は 3 つ: モニターの質問（`bin/autopilot-ask`・`POST /questions`）、結果の `followUps` の `mode:"ask"`、リリース確認の観点
+    （確認ページの下書きを作る `release-page-render.js` が、理由を出して止まる）。出す前に
+    `tools/autopilot/bin/consult-check --points <本文.md> | --questions <questions.json> | --result <結果.json>` で確かめる。
+  - 観点では、1 つの観点に相談は 1 つだけ書く（まとめない）。行の形は `autopilot-release-check.md` の「相談の書き方」。
+  - 人間にしかできない作業の頼み（ログを置く など）は相談ではない。質問に `evaluation` のかわりに `request`（人間にしかできない理由）を書く。
+    選択肢の `key` は `done` / `cannot` だけ（案を選ばせる質問を頼みにして、評価を飛ばせない）。
+  - worker の結果の `questions`（`signal:"hitl"`）には、まだこの検査をかけていない。
+  - 質問のコメントには評価も出る（「AI の評価」）。モニターの質問の欄には出ないので、根拠は Issue で読む。
 - **状態の表**（#3911 の P4）: 観点を作るとき、worker は画面ごとに状態の組み合わせ（参加の直後・移った直後・開き直し・期限切れ・
   📌 あり / なし、授業日が今日・未定・過去、データが 0 件・1 件・たくさん、先生と生徒 など）を、観点のコメントの `## 状態の表` の節に並べる。
   AI の回では組み合わせを全部確かめる。EPIC で新しい状態ができた（「移る」のような操作など）ときは、この表を必須にする。
@@ -2748,6 +2774,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |
 | `tools/autopilot/bin/cleanup-leftovers` | worker が終わる前に、自分の worktree に残した dev server・ブラウザを止める（判定は `phases.js` の `selectLeftoversToStop`） |
+| `tools/autopilot/bin/consult-check` | 人間に出す相談に AI の評価がそろっているかを、出す前に確かめる（「相談の評価」。判断は `tools/autopilot/src/consultation.js`） |
 | `tools/autopilot/bin/preview-status` | topic → develop の PR のプレビューができているかを 1 行の JSON で出す（リリース確認の観点を書く前に使う。判断は `epic-pr.js` の `previewStatus`） |
 | `tools/autopilot/bin/release-verify-blocked` | リリース確認の AI の回でプレビューが無くて 🙋 で返す前に、トラッカーへ理由と次にすることを 1 回だけ書く（Bot。判断は `release-check.js` の `planReleaseVerifyBlockedPost`） |
 | `tools/autopilot/src/cli.js`, `bin/autopilot` | CLI（単発フェーズ + `daemon` サブコマンド） |

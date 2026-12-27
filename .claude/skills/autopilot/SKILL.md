@@ -166,9 +166,11 @@ booting を確認する:
    🙋 が外れて実装が始まる。🙋 を付けたうえで、案を質問の JSON（形は `docs/autopilot/autonomous-contract.md`
    §2.3 の「worker 以外が質問を出す」）に書き、道具で出す:
    ```bash
-   # tmp/questions-<N>.json は Write ツールで書く（選択肢・一行の説明・recommended を必ず入れる）
+   # tmp/questions-<N>.json は Write ツールで書く（選択肢・一行の説明・recommended・相談の評価 evaluation を必ず入れる）
+   tools/autopilot/bin/consult-check --questions tmp/questions-<N>.json   # 評価が足りなければ理由が出る
    bin/autopilot-ask <N> tmp/questions-<N>.json
    ```
+   評価の欄は `docs/autopilot/README.md` の「相談の評価」。AI が決めてよいものは、質問にせず AI が決める。
    終了コード 2 は「コメントは書けたが daemon に届かなかった」。daemon を起こしてからもう一度流す（二重には書かない）。
    案がその場で状態を書き換えるもの（移る・切りかえる・行に印を足す）なら、出す前に影響の範囲を調べ、本文に表を、
    選択肢の `desc` に要約を入れる（`.claude/rules/state-change-impact.md`）。

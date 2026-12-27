@@ -6,6 +6,7 @@
  */
 
 const fs = require('fs');
+const { questionEvaluationErrors, questionsAllKeepErrors } = require('./consultation');
 
 /** pane に出る短い signal トークン（人間/補助用） */
 const TOKENS = {
@@ -218,13 +219,14 @@ const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic'];
  * 任意項目 `followUps`（worker が作った follow-up の Issue。daemon が Project に入れる・#3785）を検証する。
  * どの signal でも書ける（address-review の出口 (c) は hitl）。decompose 専用の `createdSubIssues` とは分ける。
  * 形: `[{number, mode?, size?, sameCode?, questions?, reason?}]`。`mode:"ask"` は `questions` が必須で、
- * `questions` は `ask` のときだけ書ける。
+ * `questions` は `ask` のときだけ書ける。`ask` の質問には相談の評価（consultation.js）も要る。
  * @param {object} obj
  * @param {string[]} errors
  */
 function validateFollowUps(obj, errors) {
     if (obj.followUps == null) return;
     if (!Array.isArray(obj.followUps)) { errors.push('followUps must be an array'); return; }
+    const asked = [];
     obj.followUps.forEach((f, i) => {
         const at = `followUps[${i}]`;
         if (typeof f !== 'object' || f === null || Array.isArray(f)) { errors.push(`${at} must be an object`); return; }
@@ -237,11 +239,18 @@ function validateFollowUps(obj, errors) {
         if (f.reason != null && typeof f.reason !== 'string') errors.push(`${at}.reason must be a string`);
         if (f.mode === 'ask') {
             if (f.questions == null) errors.push(`${at}.questions is required when mode=ask`);
-            else errors.push(...questionListErrors(f.questions).map((e) => `${at}.${e}`));
+            else {
+                const shape = questionListErrors(f.questions);
+                // 評価の無い相談を受け付けない（#5319）。全部「このまま」は、相談の子をまたいで下でまとめて見る
+                const list = shape.length ? shape : questionEvaluationErrors(f.questions, { reviewAll: false });
+                errors.push(...list.map((e) => `${at}.${e}`));
+                if (!shape.length) asked.push(...f.questions);
+            }
         } else if (f.questions != null) {
             errors.push(`${at}.questions is allowed only when mode=ask`);
         }
     });
+    errors.push(...questionsAllKeepErrors(asked).map((e) => `followUps: ${e}`));
 }
 
 /** `learningDrafts[].ref` の形（learnings.js の LEARNING_DRAFT_REF_RE と同じ） */

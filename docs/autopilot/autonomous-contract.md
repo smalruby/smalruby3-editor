@@ -118,7 +118,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `size` | `"small"`\|`"middle"`\|`"large"` \| 省略 | worker の見立て。無ければ small |
 | `sameCode` | boolean \| 省略 | 親の PR と同じコードに触るか（既定 true）。true で親の PR が開いていれば、daemon が本文に `autopilot-after: #<親>` を足す |
 | `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| `"epic"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋）。`epic` は `tools/autopilot/bin/epic-followup` が作った「<EPIC> のフォローアップ」の EPIC（Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋。base / after は書かない・#3905） |
-| `questions` | object[] | `mode:"ask"` のときだけ・必須。`questions[]` と同じ形。daemon が follow-up の Issue とモニターに出す |
+| `questions` | object[] | `mode:"ask"` のときだけ・必須。`questions[]` と同じ形で、質問ごとに `evaluation`（相談の評価）も必須。無いと結果は不正になる（#5319）。daemon が follow-up の Issue とモニターに出す |
 | `reason` | string \| 省略 | 何を判断してほしいか（質問のコメントの「理由」に出る） |
 
 daemon がすること（既に値があるものは上書きしない・閉じた Issue は入れない）:
@@ -156,6 +156,8 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 | `text` | string（必須） | 何を選んでほしいか |
 | `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?, recheck?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明。`recheck` は任意の `{days: 1〜90 の整数, what?: 1 行（500 字まで）}`（#4299）: 人間がこの選択肢を選ぶと、daemon が本文に `autopilot-recheck:`（JST の今日から days 日後）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にして 🙋 を外す（README の「外のものを待つ Issue の確かめ直し」）。1 問に 1 つまで |
 | `recommended` | string \| 省略 | AI の推奨（`options` の `key` のどれか） |
+| `evaluation` | object（`bin/autopilot-ask` と `followUps` の `mode:"ask"` では**必須**） | 相談の評価 `{teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは README の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
+| `request` | string \| 省略 | 人間にしかできない作業の頼みのとき、`evaluation` のかわりに書く理由。`options` の `key` は `done` / `cannot` だけ |
 
 人間がモニターの「答えて先へ進める」で答えると、daemon が答えを Issue に書き、🙋 を外し、次に worker を起こすとき
 答えのファイル（`AUTOPILOT_ANSWERS_FILE`・§6）を渡す。起動の指示にもそのパスが入る。worker はそれを最初に読み、
@@ -167,7 +169,7 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 
 | key | 型 | 説明 |
 |---|---|---|
-| `questions` | object[]（必須） | 上の表の形。1 回に 10 問・1 問に 10 択まで |
+| `questions` | object[]（必須） | 上の表の形。1 回に 10 問・1 問に 10 択まで。質問ごとに `evaluation` か `request` が要る |
 | `reason` | string \| 省略 | 何を判断してほしいか（質問のコメントの「理由」に出る。2000 字まで） |
 | `phase` | string \| 省略 | 質問のコメントの見出しに出る名前（英数字・`_`・`-`。既定 `session`） |
 
@@ -175,12 +177,20 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 {"reason":"緑の旗の扱いを決めたい",
  "questions":[{"id":"q1","text":"緑の旗をどう扱いますか",
    "options":[{"key":"a","label":"旗を残す","desc":"いまの見た目のまま"},{"key":"b","label":"旗を消す"}],
-   "recommended":"a"}]}
+   "recommended":"a",
+   "evaluation":{"teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
+     "student":"作品を動かすときに旗を探す。消えると、2〜3 週あいたあとに始め方が分からず止まる",
+     "options":{"a":"いまの指示のまま動かせる","b":"見た目は減るが、別の始め方を教え直す"},
+     "basis":"先生の口での指示と、生徒が覚えた始め方が変わらないため",
+     "learned":"docs/personas/README.md の「変化」（生徒が見る内容の変化を嫌う）",
+     "humanOnly":"先生がもう使っている動きを変えるかどうかの選択のため","reviewed":"始まりの場面を通し直しても、残して困ることは無かった"}}]}
 ```
+
+出す前に `tools/autopilot/bin/consult-check --questions <questions.json>` で確かめられる。
 
 **その場で状態を書き換える案**（移る・切りかえる・行に印を足す・値を書きかえる）を選んでもらうときは、出す前に影響の範囲を調べ
 （`.claude/rules/state-change-impact.md`）、`reason` か Issue の本文に読み書きの表を書き、選択肢の `desc` に**影響の要約**を入れる。
-worker の結果の `questions` も同じ:
+worker の結果の `questions` も同じ（次の例は `evaluation` を略している）:
 
 ```json
 {"reason":"一覧から移ったあと前の課題に「いま」が出る。直し方を決めたい（参加の行を読み書きする所の表は Issue の本文）",
@@ -199,7 +209,8 @@ worker の結果の `questions` も同じ:
 
 **人間に作業を頼むとき**（ログを置いてほしい・実機で確かめてほしい など・#2719）も、コメントで頼むだけにせず、
 決まった形の質問にする。worker は結果の `questions` に書く（daemon が `bin/autopilot-ask` と同じ質問のコメントを書き、
-モニターの「答える」に出す）。セッションの AI は `bin/autopilot-ask` を使う。こうすると、人間がモニターで答えたときに
+モニターの「答える」に出す）。セッションの AI は `bin/autopilot-ask` を使う（相談ではないので、
+`evaluation` のかわりに `"request":"<人間にしかできない理由>"` を書く）。こうすると、人間がモニターで答えたときに
 🙋 が外れて worker が続ける。コメントだけで頼むと、人間が答えても 🙋 を外し忘れて止まる（#2700）。worker は自分で
 `bin/autopilot-ask` を呼ばない（結果の `questions` と二重になる）。
 

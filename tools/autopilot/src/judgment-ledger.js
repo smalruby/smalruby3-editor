@@ -239,7 +239,8 @@ function exampleLine(e) {
 }
 
 /**
- * 人間に聞く質問（モニターの質問の形・`normalizeAskInput` が通す形。純粋関数）。1 問 = 1 つの鍵で、具体例を数件並べる。
+ * 人間に聞く質問（モニターの質問の形・`questionListErrors` が通す形。純粋関数。決めたあとの確かめで相談ではないので、
+ * 相談の評価（consultation.js）は付けない）。1 問 = 1 つの鍵で、具体例を数件並べる。
  * @param {ReturnType<typeof dueJudgmentGroups>} groups
  * @returns {object[]}
  */

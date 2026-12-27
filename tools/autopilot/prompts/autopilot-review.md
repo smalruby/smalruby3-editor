@@ -301,7 +301,8 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える
     （`epic` は `tools/autopilot/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
     - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
-      `questions`（`bin/autopilot-ask` と同じ形。選択肢と `recommended` を必ず書く）と `reason` を付ける。daemon が 🙋 を付けて
+      `questions`（`bin/autopilot-ask` と同じ形。選択肢・`recommended`・相談の評価 `evaluation` を必ず書く。`evaluation` が無いと結果が
+      不正になる。欄は `docs/autopilot/README.md` の「相談の評価」、確かめは `tools/autopilot/bin/consult-check --result <結果のファイル>`）と `reason` を付ける。daemon が 🙋 を付けて
       Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。
     - `human-task`: 人間しかできない作業（実機での確認・admin の操作など）。Backlog + 🙋（「人間がする作業」の形）で入る。
 - `🧱 infra` の変更が要る follow-up も乗せる。`--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」

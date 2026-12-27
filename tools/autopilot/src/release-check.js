@@ -27,6 +27,7 @@ const {
     permissionOf, parseBaseBranch, toMs, sanitizeForSurface,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
+const { pointConsultationProblems } = require('./consultation');
 
 /**
  * リリース確認で人間が観点ごとに判定する 3 つの観点（#3418・docs/personas/README.md の「3 つの観点」）。
@@ -1088,6 +1089,16 @@ function carryOverProblems(points, prev) {
 }
 
 /**
+ * 観点の中の相談に、AI の評価がそろっているかの検査（純粋関数・#5319）。前の人間の回から引き継いだ観点は、もう聞かないので見ない。
+ * worker は観点のコメントを書く前に `bin/consult-check --points` で確かめる。確認ページの下書きを作る道具も、空でなければ止まる。
+ * @param {Array<{id:string, title:string, body:string}>} points {@link parseReleaseCheckPoints} の結果
+ * @returns {string[]} 足りないこと。空なら出してよい
+ */
+function consultationProblems(points) {
+    return pointConsultationProblems((points || []).filter((p) => parseCarryOver(p.body) == null));
+}
+
+/**
  * 結果のコメントを書くか（純粋関数）。押し直し（🙋 を外すのに失敗したなど）で、同じ round の結果を
  * 二重に書かない。
  * @param {Array<object>} comments トラッカーの会話コメント
@@ -1355,6 +1366,7 @@ module.exports = {
     RESOLVED_CARRY_SUFFIX,
     previousHumanAnswers,
     carryOverProblems,
+    consultationProblems,
     parseCarryOver,
     isValidCarryOver,
     CARRY_OVER_LINE_RE,
