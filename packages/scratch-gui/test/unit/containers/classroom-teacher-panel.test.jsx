@@ -338,7 +338,7 @@ describe('ClassroomTeacherPanel の座席の色 (#1926)', () => {
         await flush();
         await flush();
         const tag = screen.getByTestId('classroom-teacher-panel-kick-count');
-        expect(tag.textContent).toBe('Kick requests 2');
+        expect(tag.textContent).toBe('Waiting for a seat 2');
         expect(tag.parentElement).toBe(screen.getByTestId('classroom-teacher-panel-seated').parentElement);
     });
 

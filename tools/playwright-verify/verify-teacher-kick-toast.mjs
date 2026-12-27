@@ -127,12 +127,10 @@ await studentA.click('[data-testid="classroom-confirm-seat"]');
 await studentA.waitForSelector('[data-testid="classroom-phase-student-joined"]', { timeout: 20000 });
 log('student A joined seat 1');
 
-// === 生徒 B: 埋まっている席 1 を押して退室依頼を送る ===
+// === 生徒 B: 使われている席 1 を選ぶと、先生に自動で知らせて待つ ===
 const studentB = await joinSeat('studentB', 1);
-await studentB.waitForSelector('[data-testid="kick-request-confirm-dialog"]', { timeout: 15000 });
-await studentB.fill('[data-testid="kick-request-reason-input"]', '自分の席です');
-await studentB.click('[data-testid="kick-request-submit"]');
-await studentB.waitForSelector('[data-testid="kick-request-pending-banner"]', { timeout: 15000 });
+await studentB.click('[data-testid="classroom-confirm-seat"]');
+await studentB.waitForSelector('[data-testid="classroom-seat-waiting"]', { timeout: 15000 });
 const sentAt = Date.now();
 log('student B sent a kick request for seat 1');
 await shot(studentB, '02-studentB-pending');
