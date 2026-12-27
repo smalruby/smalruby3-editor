@@ -40,6 +40,9 @@ const PAGE_SCRIPT = `
             block.moveBy(400, 0);
             return block;
         };
+        // The text of a shadow block, and the number of one for numbers: '3' and 3
+        const textOf = (block) => (block.type === 'text' ? block.getFieldValue('TEXT') : Number(block.getFieldValue('NUM')));
+        const vmTextOf = (block) => (block.opcode === 'text' ? block.fields.TEXT.value : Number(block.fields.NUM.value));
         const read = (id) => {
             const block = ws.getBlockById(id);
             const inVm = vmBlocks().getBlock(id);
@@ -47,12 +50,12 @@ const PAGE_SCRIPT = `
             for (const input of block.inputList) {
                 if (!input.connection) continue;
                 const target = input.connection.targetBlock();
-                shown[input.name] = target.isShadow() ? target.getFieldValue('TEXT') : target.type;
+                shown[input.name] = target.isShadow() ? textOf(target) : target.type;
             }
             const vmInputs = {};
             for (const [name, input] of Object.entries(inVm.inputs)) {
                 const target = vmBlocks().getBlock(input.block);
-                vmInputs[name] = target && target.shadow ? target.fields.TEXT.value : target && target.opcode;
+                vmInputs[name] = target && target.shadow ? vmTextOf(target) : target && target.opcode;
             }
             const vmFields = {};
             for (const [name, field] of Object.entries(inVm.fields)) vmFields[name] = field.value;
@@ -159,7 +162,13 @@ describe('Choosing a method in the menu of the String and Array blocks (issue #5
         await choose(id, 'upcase');
         await expectBlock(id, 'upcase', { RECEIVER: 'typed' });
         await choose(id, '*');
-        await expectBlock(id, '*', { RECEIVER: 'typed', ARG1: '3' });
+        await expectBlock(id, '*', { RECEIVER: 'typed', ARG1: 3 });
+        // An input for a number becomes one for a text, to be able to type letters
+        await choose(id, 'delete');
+        await expectBlock(id, 'delete', { RECEIVER: 'typed', ARG1: '3' });
+        await type(id, 'ARG1', 'x');
+        await choose(id, '*');
+        await expectBlock(id, '*', { RECEIVER: 'typed', ARG1: 3 });
         await choose(id, 'reverse!');
         await expectBlock(id, 'reverse!', { RECEIVER: 'typed' });
     });
@@ -169,11 +178,16 @@ describe('Choosing a method in the menu of the String and Array blocks (issue #5
         await choose(id, 'join');
         await expectBlock(id, 'join', { RECEIVER: 'list', ARG1: '' });
         await choose(id, '[]');
-        await expectBlock(id, '[]', { RECEIVER: 'list', ARG1: '' });
+        await expectBlock(id, '[]', { RECEIVER: 'list', ARG1: 0 });
+        await undo();
+        await expectBlock(id, 'join', { RECEIVER: 'list', ARG1: '' });
+        await redo();
+        await expectBlock(id, '[]', { RECEIVER: 'list', ARG1: 0 });
         await choose(id, 'max');
         await expectBlock(id, 'max', { RECEIVER: 'list' });
         await choose(id, '[]');
-        await expectBlock(id, '[]', { RECEIVER: 'list', ARG1: '0' });
+        await expectBlock(id, '[]', { RECEIVER: 'list', ARG1: 0 });
+        expect(await currentRuby()).toContain('[0]');
     });
 
     test('undo and redo bring back the method, the inputs and the typed texts', async () => {
@@ -201,6 +215,41 @@ describe('Choosing a method in the menu of the String and Array blocks (issue #5
         await expectBlock(id, 'split', { RECEIVER: 'hello', ARG1: ';' });
         await redo();
         await expectBlock(id, 'reverse!', { RECEIVER: 'hello' });
+    });
+
+    test('undo brings back a number of the Ruby as a number', async () => {
+        await clickText('Ruby', '*[@role="tab"]');
+        await fillInRubyProgram('when_flag_clicked do\n  @r = "8:9".split(":")[1]\n  @s = "ab" * 3\nend\n');
+        await clickText('Code', '*[@role="tab"]');
+        const find = `const found = ws.getAllBlocks(false).find(b =>
+            b.type === arguments[0] && b.getFieldValue('METHOD') === arguments[1]); return found && found.id;`;
+        await driver.wait(() => driver.executeScript(`${PAGE_SCRIPT} ${find}`, ARRAY, '[]'), 10000);
+        await driver.sleep(500);
+        const ruby = await driver.executeScript('return window.monacoEditor.getValue();');
+        const index = await inPage(find, ARRAY, '[]');
+        const times = await inPage(find, STRING, '*');
+
+        await choose(index, 'max');
+        await choose(times, 'reverse');
+        await undo();
+        await expectBlock(times, '*', { RECEIVER: 'ab', ARG1: 3 });
+        await undo();
+        await expectBlock(index, '[]', { RECEIVER: 'smalrubyRuby_returnValue', ARG1: 1 });
+        expect(await currentRuby()).toBe(ruby);
+    });
+
+    test('undo of typing works after the block is deleted and brought back', async () => {
+        const id = await put(STRING);
+        await choose(id, 'split');
+        await type(id, 'ARG1', ';');
+        await choose(id, 'reverse');
+        await inPage('ws.getBlockById(arguments[0]).checkAndDelete();', id);
+        await undo();
+        await expectBlock(id, 'reverse', { RECEIVER: 'hello' });
+        await undo();
+        await expectBlock(id, 'split', { RECEIVER: 'hello', ARG1: ';' });
+        await undo();
+        await expectBlock(id, 'split', { RECEIVER: 'hello', ARG1: ':' });
     });
 
     test('blocks connected to it stay, and a block in an input that goes away is left on the workspace', async () => {

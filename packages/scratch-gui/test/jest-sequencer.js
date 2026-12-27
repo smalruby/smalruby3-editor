@@ -53,6 +53,8 @@ const SLOW_TESTS = {
     'test/integration/studuino-mode.test.js': 69,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
+    // Estimated from a local run (--runInBand).
+    'test/integration/ruby-method-block-menu.test.js': 58,
     'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
     'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
     'test/integration/sb-file-uploader-hoc.test.js': 46,

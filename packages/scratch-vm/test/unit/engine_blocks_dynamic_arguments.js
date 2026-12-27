@@ -76,6 +76,22 @@ test('an argument changes between an input and a field', (t) => {
     t.end();
 });
 
+test('a shadow that another one took the place of is deleted', (t) => {
+    const blocks = makeBlocks();
+    blocks.createBlock({
+        ...shadow('number', ''),
+        opcode: 'math_number',
+        fields: { NUM: { name: 'NUM', value: '3' } },
+    });
+    blocks.getBlock('method').inputs.ARG1 = { name: 'ARG1', block: 'number', shadow: 'number' };
+    change(blocks, mutation({ RECEIVER: text, METHOD: menu('*'), ARG1: { type: 'number', defaultValue: 3 } }));
+
+    t.ok(blocks.getBlock('number'));
+    t.ok(blocks.getBlock('receiver'));
+    t.equal(typeof blocks.getBlock('arg1'), 'undefined');
+    t.end();
+});
+
 test('a block that is still in the input is not deleted', (t) => {
     const blocks = makeBlocks();
     blocks.createBlock({ ...shadow('real', ''), opcode: 'operator_length', shadow: false });

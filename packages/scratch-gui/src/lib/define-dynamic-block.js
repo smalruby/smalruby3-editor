@@ -84,20 +84,45 @@ const parseBlockText = function (text) {
 };
 
 /**
- * Make the shadow block of an argument as XML.
- * @param {string} value - the text in it.
- * @param {string} [id] - the ID of the block. A new one is made without it.
+ * The shadow block that an argument has when its method is chosen: for a number or for a text.
+ * @param {object} arg - the argument in the blockInfo.
+ * @returns {{type: string, field: string}} the type of the block and the name of its field.
+ */
+const shadowOfArgument = function (arg) {
+    return arg.type === ArgumentType.NUMBER ? {type: 'math_number', field: 'NUM'} : {type: 'text', field: 'TEXT'};
+};
+
+/**
+ * Make the shadow block of an argument as XML. An argument from `withCurrentValues` has the type and the ID of
+ * the shadow it had. A new ID is made without it.
+ * @param {object} arg - the argument in the blockInfo.
  * @returns {Element} the shadow element.
  */
-const makeShadowDom = function (value, id) {
+const makeShadowDom = function (arg) {
+    const {type, field, id} = arg.shadow || shadowOfArgument(arg);
     const shadowDom = document.createElement('shadow');
-    shadowDom.setAttribute('type', 'text');
+    shadowDom.setAttribute('type', type);
     if (id) shadowDom.setAttribute('id', id);
     const fieldDom = document.createElement('field');
-    fieldDom.setAttribute('name', 'TEXT');
-    fieldDom.textContent = value;
+    fieldDom.setAttribute('name', field);
+    fieldDom.textContent = String(arg.defaultValue);
     shadowDom.appendChild(fieldDom);
     return shadowDom;
+};
+
+/**
+ * The shadow block for an argument whose input stays. It is the one that the input has, with its text, or another
+ * one when that is not of the argument: a number for `*` cannot be changed to letters for `delete`.
+ * @param {object} arg - the argument in the blockInfo.
+ * @param {Element} shadowDom - the shadow element that the input has.
+ * @returns {Element} the shadow element for the argument.
+ */
+const keepShadowDom = function (arg, shadowDom) {
+    if (arg.shadow) return arg.shadow.id === shadowDom.getAttribute('id') ? shadowDom : makeShadowDom(arg);
+    if (shadowOfArgument(arg).type === shadowDom.getAttribute('type')) return shadowDom;
+    const text = shadowDom.textContent;
+    const canKeepText = arg.type !== ArgumentType.NUMBER || (text.trim() !== '' && !isNaN(Number(text)));
+    return makeShadowDom(canKeepText ? Object.assign({}, arg, {defaultValue: text}) : arg);
 };
 
 /**
@@ -112,8 +137,9 @@ const getShadowDom = function (connection) {
 };
 
 /**
- * Put the values that the block has now in the default values of its arguments. A mutation with them brings back
- * the menus and the typed texts by undo and redo.
+ * Put the values that the block has now in the default values of its arguments, and the type and the ID of the
+ * shadow blocks beside them. A mutation with them brings back the menus and the typed texts by undo and redo.
+ * Undo and redo of typing find the shadow block by its ID.
  * @param {object} block - the scratch-blocks Block instance.
  * @param {object} blockInfo - the blockInfo of the block.
  * @returns {object} a new blockInfo.
@@ -122,15 +148,21 @@ const withCurrentValues = function (block, blockInfo) {
     const args = {};
     for (const [name, arg] of Object.entries(blockInfo.arguments)) {
         const input = block.getInput(name);
-        let value = null;
+        args[name] = Object.assign({}, arg);
         if (input && input.connection) {
             const shadowDom = getShadowDom(input.connection);
             const fieldDom = shadowDom && shadowDom.querySelector('field');
-            value = fieldDom ? fieldDom.textContent : null;
+            if (!fieldDom) continue;
+            args[name].defaultValue = fieldDom.textContent;
+            args[name].shadow = {
+                type: shadowDom.getAttribute('type'),
+                field: fieldDom.getAttribute('name'),
+                id: shadowDom.getAttribute('id')
+            };
         } else {
-            value = block.getFieldValue(name);
+            const value = block.getFieldValue(name);
+            if (value !== null) args[name].defaultValue = value;
         }
-        args[name] = value === null ? arg : Object.assign({}, arg, {defaultValue: value});
     }
     return Object.assign({}, blockInfo, {arguments: args});
 };
@@ -162,15 +194,11 @@ const argumentsKeepingInputs = function (block, methodArguments, methodFieldName
  * @returns {object} connectionMap keyed by input name.
  */
 const disconnectOldBlocks = function (block) {
-    // The IDs of the shadows, also of the inputs that go away: undo and redo of typing find the shadow by its ID
-    const shadowIds = block.argumentShadowIds || (block.argumentShadowIds = {});
     const connectionMap = {};
     for (const input of block.inputList) {
         if (!input.connection) continue;
         const target = input.connection.targetBlock();
-        const shadow = getShadowDom(input.connection);
-        if (shadow && shadow.getAttribute('id')) shadowIds[input.name] = shadow.getAttribute('id');
-        const saveInfo = {shadow, block: null};
+        const saveInfo = {shadow: getShadowDom(input.connection), block: null};
         if (target && !target.isShadow()) {
             saveInfo.block = target;
             input.connection.disconnect();
@@ -296,11 +324,10 @@ const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks
                 const saveInfo = connectionMap[argName];
                 if (saveInfo) {
                     // The shadow first: the block then covers it, and it comes back when the block is taken out
-                    if (saveInfo.shadow) input.connection.setShadowDom(saveInfo.shadow);
+                    if (saveInfo.shadow) input.connection.setShadowDom(keepShadowDom(arg, saveInfo.shadow));
                     if (saveInfo.block) input.connection.connect(saveInfo.block.outputConnection);
                 } else if (!skipShadows && typeof arg.defaultValue !== 'undefined') {
-                    const shadowId = block.argumentShadowIds && block.argumentShadowIds[argName];
-                    input.connection.setShadowDom(makeShadowDom(String(arg.defaultValue), shadowId));
+                    input.connection.setShadowDom(makeShadowDom(arg));
                 }
             }
         }
@@ -400,7 +427,8 @@ const setupMethodValidator = function (block, blockInfo, ScratchBlocks, category
 
     methodField.setValidator(newValue => {
         const newConfig = argumentsByMethod[newValue];
-        if (!newConfig) return newValue;
+        // The method is also set while the block is loaded: a number of the Ruby stays as it is
+        if (!newConfig || newValue === methodField.getValue()) return newValue;
         // Undo and redo: the event of the mutation rebuilds the block (`domToMutation`)
         if (!ScratchBlocks.Events.getRecordUndo()) return newValue;
 
@@ -410,7 +438,9 @@ const setupMethodValidator = function (block, blockInfo, ScratchBlocks, category
         // If the text and the inputs do not change, no rebuild needed
         const isSameShape = Object.entries(newArguments).every(([name, arg]) => {
             const input = block.getInput(name);
-            return Boolean(input && input.connection) === !arg.menu;
+            if (!input || !input.connection) return Boolean(arg.menu);
+            const shadowDom = getShadowDom(input.connection);
+            return !arg.menu && (!shadowDom || shadowDom.getAttribute('type') === shadowOfArgument(arg).type);
         });
         if (currentBlockInfo.text === newConfig.text && isSameShape) return newValue;
 

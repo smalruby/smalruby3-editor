@@ -181,7 +181,7 @@ const stringMethodArgumentsByMethod = {
                 menu: 'stringMethodMenu',
                 defaultValue: '*',
             },
-            ARG1: { type: ArgumentType.STRING, defaultValue: '3' },
+            ARG1: { type: ArgumentType.NUMBER, defaultValue: 3 },
         },
     },
 };

@@ -656,6 +656,11 @@ class Blocks {
                 if (id) this.deleteBlock(id);
             }
         }
+        // An input whose shadow is another one now (a number instead of a text)
+        const used = new Set(Object.values(block.inputs).flatMap(input => [input.block, input.shadow]));
+        for (const {id, shadow, parent} of Object.values(this._blocks)) {
+            if (shadow && parent === block.id && !used.has(id)) this.deleteBlock(id);
+        }
         for (const name of Object.keys(block.fields)) {
             const arg = blockInfo.arguments[name];
             if (!arg || !arg.menu) delete block.fields[name];
