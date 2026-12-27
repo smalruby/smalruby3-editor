@@ -146,15 +146,16 @@ HTML に直書きしません。`lessons` に無い単元にはリンクを出�
 
 ### 先生用の単元のページの並び
 
-`assignments/<単元>/teacher/index.html` は、`pages/build.mjs` が目録と `pages/site.json` から作ります（手で直しません）。
+`assignments/<単元>/teacher/index.html` は、`pages/build.mjs` が目録と `pages/site.json`・`pages/course-of-study.json` から作ります（手で直しません）。
 
 ```bash
 node assignments/src/pages/build.mjs
 ```
 
-タブ（時間ごとの資料・評価規準・生徒に配る）の下に、「この資料の使い方」「<学校の種類>のほかの単元」「スモウルビーについて」の順に並びます。
+タブ（時間ごとの資料・評価規準・生徒に配る・学習指導要領）の下に、「この資料の使い方」「<学校の種類>のほかの単元」「スモウルビーについて」の順に並びます。
 「スモウルビーについて」の文は `pages/site.json` の `about` に書きます。共同研究の年数（「7 年目」）は `about.record` の 1 か所だけなので、年度が変わったらここを直して作り直します。
-決まりの正は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「単元のページの並び」です。
+タブ「学習指導要領」の文は `pages/course-of-study.json` に書きます。単元を足したらここにも足し、教材を公開したときと告示が出たときに、smalruby.jp の学習指導要領のページとそろえて見直します。
+決まりの正は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「単元のページの並び」と「学習指導要領とのつながり」です。
 
 ## 直し方
 

@@ -171,6 +171,8 @@ src/components/*
 !src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
+!src/components/computer-file-alert-text/
+!src/components/computer-file-alert-text/**
 !src/components/confirm-dialog/
 !src/components/confirm-dialog/**
 !src/components/computer-file-overwrite-dialog/
@@ -217,6 +219,8 @@ src/components/*
 !src/components/ruby-toolbar/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
+!src/components/truncated-text/
+!src/components/truncated-text/**
 !src/components/update-notification/
 !src/components/update-notification/**
 !src/components/url-loader-modal/
@@ -398,6 +402,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/release-button-focus.js
+!src/lib/use-full-screen-inert.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -478,6 +483,7 @@ src/lib/*
 !src/lib/google-admin-policy-notice.js
 !src/lib/google-admin-request.js
 !src/lib/google-drive-api.js
+!src/lib/google-drive-save-alert.js
 !src/lib/google-script-loader.js
 !src/lib/insert-class.js
 !src/lib/join-code-history.js
@@ -494,6 +500,7 @@ src/lib/*
 !src/lib/smalruby-console-loaded.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
+!src/lib/mobile-orientation-gate-state.js
 !src/lib/mobile-run.js
 !src/lib/run-green-flag.js
 !src/lib/teacher-auth.js
@@ -511,6 +518,7 @@ src/lib/*
 !src/lib/feedback-confirm.js
 !src/lib/computer-file-prompts.js
 !src/lib/responsive-gui.jsx
+!src/lib/use-is-mobile-gui.js
 !src/lib/ruby-parser.js
 !src/lib/ruby-screenshot.js
 !src/lib/smalrubot-firmware-flasher.js
@@ -549,6 +557,7 @@ src/lib/*
 !src/lib/url-parser.js
 !src/lib/use-display-mode.js
 !src/lib/use-extension-loaded.js
+!src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
@@ -645,6 +654,7 @@ test/helpers/*
 !test/helpers/ignorable-severe-logs.js
 !test/helpers/browser-proxy-args.js
 !test/helpers/browser-webgl-args.js
+!test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
@@ -653,9 +663,11 @@ test/helpers/*
 !test/helpers/lesson-goal-run.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/compile-css.js
 
 # Level 2: test/integration/*
 test/integration/*
+!test/integration/about-page-narrow-width.test.js
 !test/integration/auto-correct.test.js
 !test/integration/block-display-modal.test.js
 !test/integration/block-palette.test.js
@@ -683,10 +695,13 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/full-screen-tab-order.test.js
 !test/integration/koshien-right-column.test.js
 !test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
+!test/integration/mobile-portrait.test.js
+!test/integration/smalruby-lesson-phone.test.js
 !test/integration/smalruby-lesson1-challenges-5-8.test.js
 !test/integration/smalruby-lesson1-challenges-9-11.test.js
 !test/integration/smalruby-help-menu.test.js
@@ -742,6 +757,7 @@ test/unit/*
 # Level 3: test/unit/components/*
 test/unit/components/*
 !test/unit/components/classroom-toast.test.jsx
+!test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/use-dismiss-menu.test.jsx
@@ -882,6 +898,7 @@ test/unit/components/*
 !test/unit/components/welcome-modal.test.jsx
 !test/unit/components/project-title-input.test.jsx
 !test/unit/components/toggle-switch.test.jsx
+!test/unit/components/truncated-text.test.jsx
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
@@ -1058,6 +1075,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/components/japanese-tab-locked-alert.test.jsx
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/release-button-focus.test.jsx
+!test/unit/lib/use-full-screen-inert.test.jsx
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
@@ -1130,12 +1148,14 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js
 !test/unit/lib/google-drive-api.test.js
+!test/unit/lib/google-drive-save-alert.test.js
 !test/unit/lib/touch-device.test.js
 !test/unit/lib/url-loader.test.js
 !test/unit/lib/url-params.test.js
 !test/unit/lib/url-loader-hoc.test.jsx
 !test/unit/lib/project-loader-utils.test.js
 !test/unit/lib/save-target.test.js
+!test/unit/lib/scratch-blocks-comment-icon-patch.test.js
 !test/unit/reducers/save-target-reducer.test.js
 !test/unit/lib/computer-file.test.js
 !test/unit/lib/save-project-to-computer.test.js
@@ -1165,6 +1185,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui.test.jsx
+!test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
