@@ -127,6 +127,36 @@ describe('useGoogleClassImport', () => {
         },
     );
 
+    test('a class refused by the server is left, and the ones after it are imported', async () => {
+        const { result, props } = renderImport();
+        failOnce('create', 2, Object.assign(new Error('refused'), { status: 500 }));
+        await act(() => result.current.handleImportCourses(courses));
+        expect(courseIds()).toEqual(['a', 'c']);
+        expect(result.current.googleImport.status).toBe('stopped');
+        expect(done(result)).toEqual([true, false, true]);
+        expect(result.current.googleImport.message).toBeTruthy();
+        expect(result.current.groups.map((g) => g.groupId)).toEqual(['g1', 'g2']);
+        expect(props.onImported).not.toHaveBeenCalled();
+        expect(props.setIsLoading).toHaveBeenLastCalledWith(false);
+
+        mockServer.fail = null;
+        await act(() => result.current.handleRetryImport());
+        expect(courseIds()).toEqual(['a', 'c', 'b']);
+        expect(mockServer.creates).toBe(4);
+        expect(props.onImported.mock.calls[0][0].map((c) => c.group.groupId)).toEqual(['g1', 'g3', 'g2']);
+    });
+
+    test('the network cut after a refused class stops there', async () => {
+        const { result } = renderImport();
+        let count = 0;
+        const refused = Object.assign(new Error('refused'), { status: 500 });
+        mockServer.fail = (kind) => (kind === 'create' ? [refused, 'before'][count++] : null);
+        await act(() => result.current.handleImportCourses(courses));
+        expect(mockServer.creates).toBe(2);
+        expect(done(result)).toEqual([false, false, false]);
+        expect(result.current.googleImport.message).toContain('Could not connect');
+    });
+
     test('pressing again before the network is back, twice, still makes one class for each', async () => {
         const { result } = renderImport();
         failOnce('create', 1, 'reply');
@@ -264,6 +294,26 @@ describe('useGoogleClassImport', () => {
         expect(result.current.groups).toEqual(next);
         expect(result.current.googleImport.status).toBe('idle');
         expect(props.onImported).not.toHaveBeenCalled();
+    });
+
+    test('a class refused after the teacher logged out does not start the ones after it', async () => {
+        const { result, rerender, props } = renderImport();
+        let refuse;
+        mockServer.replyGate = new Promise((resolve, reject) => {
+            refuse = () => reject(Object.assign(new Error('refused'), { status: 500 }));
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleImportCourses(courses);
+        });
+        rerender({ ...props, idToken: null });
+        await act(async () => {
+            refuse();
+            await running;
+        });
+        expect(mockServer.creates).toBe(1);
+        expect(result.current.googleImport.status).toBe('stopped');
+        expect(result.current.googleImport.message).toBeNull();
     });
 
     test('shows each class once when the class list is read again meanwhile', async () => {

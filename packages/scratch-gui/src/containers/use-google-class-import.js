@@ -3,6 +3,7 @@
  *
  * Every run reads the teacher's classes from the server first. A class whose creation reached the server
  * but whose answer was lost is found there by the id of the course, so it is never made twice.
+ * A class the server refuses is left for the next run, and the others are still imported.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
@@ -81,20 +82,26 @@ const useGoogleClassImport = ({
                 const { groups = [] } = await call((t) => classroomAPI.listGroups(t));
                 if (current.cancelled) return;
                 setGroups(groups);
+                let firstError = null;
                 for (const { course, group } of startItems) {
                     if (group) continue;
-                    const made = findImportedGroup(groups, course.courseId, year) || (await make(course));
+                    let made;
+                    try {
+                        made = findImportedGroup(groups, course.courseId, year) || (await make(course));
+                    } catch (err) {
+                        // Without the network or the login, the other classes cannot be imported either.
+                        if (current.cancelled || err.isNetworkError || err.status === 401) throw err;
+                        log.error('Import of a Google Classroom class was refused:', err);
+                        firstError = firstError || err;
+                        continue;
+                    }
                     if (current.cancelled) return;
                     setGroups((prev) => withGroups(prev, [made]));
                     items = items.map((i) => (i.course === course ? { course, group: made } : i));
                     setGoogleImport({ status: 'running', items, message: null });
                 }
-                setGroups((prev) =>
-                    withGroups(
-                        prev,
-                        items.map((i) => i.group),
-                    ),
-                );
+                setGroups((prev) => withGroups(prev, items.map((i) => i.group).filter(Boolean)));
+                if (firstError) throw firstError;
                 setGoogleImport(IDLE);
                 // The teacher may have opened another screen (the notifications) meanwhile.
                 if (phaseRef.current === 'teacher-google-courses') onImported(importedClasses(items));
