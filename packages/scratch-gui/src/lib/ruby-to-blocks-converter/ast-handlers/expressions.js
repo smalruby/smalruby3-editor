@@ -338,7 +338,7 @@ const ExpressionHandlers = {
 
             const arithmeticOps = ['+', '-', '*', '/', '%', '**'];
             const comparisonOps = ['>', '<', '>=', '<='];
-            // A side of a comparison that no block can hold (`@s == nil`) is what is wrong (issue #4739).
+            // A side of a comparison that no block can hold (`@s == self`) is what is wrong (issue #4739).
             const isComparison = ['==', '!=', ...comparisonOps].indexOf(name) >= 0;
             const nonComparables = isComparison ? [receiver, ...args].filter((v) => !this._isComparable(v)) : [];
             const isSymReceiver = !hasUnconvertedOperand && this._isPrimitive(receiver) && receiver.type === 'sym';
@@ -375,11 +375,12 @@ const ExpressionHandlers = {
                 );
             }
 
-            // Thrown here, not left as a `ruby_statement`: in a condition (`if @s == nil`), that is told as
+            // Thrown here, not left as a `ruby_statement`: in a condition (`if @s == self`), that is told as
             // "condition is not boolean", which tells to use `==`. Before the symbol error below, as `.to_s`
-            // on the symbol of `nil == :a` would not make it convert.
+            // on the symbol of `self == :a` would not make it convert.
             if (nonComparables.length > 0) {
-                throw comparisonError(this, node, nonComparables[0]);
+                // `nil` can be compared with a value that has a block, so in `nil == [1]` the array is what is wrong.
+                throw comparisonError(this, node, nonComparables.find((v) => !this.isNil(v)) || nonComparables[0]);
             }
 
             if (!hasUnconvertedOperand) rejectKeyGivenToHash(this, node, Boolean(symbolArg));

@@ -52,6 +52,7 @@ import { standardLessonsText, standardTextMessages } from '../lib/classroom-stan
 import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useStandardSource from './use-standard-source.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 const STARTER_DESCRIBE_IDLE = Object.freeze({ status: 'idle', message: '' });
 
@@ -140,6 +141,7 @@ const useTeacherAssignment = ({
     setClassrooms,
     editorLocale,
 }) => {
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
     const [editorPages, setEditorPages] = useState([]);
     // 'none' | 'keep' | 'new'
     const [starterMode, setStarterMode] = useState('none');
@@ -233,6 +235,7 @@ const useTeacherAssignment = ({
         setIsLoading(true);
         try {
             const data = await classroomAPI.getAssignment(idToken, selectedClassroom.classroomId);
+            if (!isCurrentLogin(login)) return;
             const assignment = data.assignment;
             const pages = (assignment?.pages || []).map((page) => ({
                 text: page.text,
@@ -273,6 +276,7 @@ const useTeacherAssignment = ({
             setDescriptionQuestion(false);
             resetStarterDescribe();
         } catch (err) {
+            if (!isCurrentLogin(login)) return;
             if (err.status === 401) {
                 handleTeacher401();
                 return;
@@ -283,6 +287,8 @@ const useTeacherAssignment = ({
         }
     }, [
         idToken,
+        login,
+        isCurrentLogin,
         selectedClassroom,
         clearError,
         showError,

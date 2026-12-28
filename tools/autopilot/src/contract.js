@@ -6,6 +6,7 @@
  */
 
 const fs = require('fs');
+const { questionEvaluationErrors, questionsAllKeepErrors } = require('./consultation');
 
 /** pane に出る短い signal トークン（人間/補助用） */
 const TOKENS = {
@@ -24,15 +25,17 @@ const VALID_KINDS = ['EPIC', 'Issue'];
  * EPIC の流れ（#2385）の任意項目の値。epic-flow.js の HITL_KINDS / DECISION_KINDS と同じ
  * （contract.js は判断ロジックを持たないので、ここでは検証のために値の一覧だけを持つ）。
  */
-const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior'];
-const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
+const VALID_HITL_KINDS = ['diverge', 'must-exhausted', 'environment', 'design', 'assist', 'behavior', 'story', 'security'];
+const VALID_DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl', 'follow-up', 'as-agreed'];
 
 /**
  * EPIC の流れの任意項目（どの signal でも書ける）を検証する。
  * - `mustCount`: review が直せずに残した Must の数（0 以上の整数）
  * - `round`: review のまとめコメントの round（1 以上の整数）
  * - `hitlKind`: 🙋 の理由（signal=hitl のとき）
- * - `decisions`: EPIC の「決定待ち」に載せるもの（daemon が EPIC の Issue に書く）
+ * - `decisions`: EPIC の「決定待ち」に載せるもの（daemon が EPIC の Issue に書く）。評価 `evaluation` の不足はここで
+ *   不正にしない（済んだ仕事ごと Blocked にしない・#5331）。worker は `bin/consult-check --result` で気づき、
+ *   残ったものは確認ページの下書きを作る道具が止める
  * @param {object} obj
  * @param {string[]} errors
  */
@@ -58,7 +61,7 @@ function validateEpicFields(obj, errors) {
         if (d.alternatives != null && !(Array.isArray(d.alternatives) && d.alternatives.every((a) => typeof a === 'string'))) {
             errors.push(`decisions[${i}].alternatives must be an array of strings`);
         }
-        for (const k of ['issue', 'pr', 'altPr']) {
+        for (const k of ['issue', 'pr', 'altPr', 'followUp']) {
             if (d[k] != null && !(Number.isInteger(d[k]) && d[k] > 0)) errors.push(`decisions[${i}].${k} must be a positive integer`);
         }
     });
@@ -100,13 +103,17 @@ function recheckOptionErrors(r, at, errors) {
  * `signal=hitl` の任意項目 `questions`（モニターで人間が選んで答える質問）を検証する。
  * 形: `[{id, text, options: [{key, label, desc?}], recommended?}]`。新しい signal は作らない
  * （hitl の結果に足すだけ）。`recommended` は options の key のどれか。
+ * 質問ごとに相談の評価 `evaluation`（人間にしかできない作業の頼みなら `request`）も要る（consultation.js・#5331）。
  * @param {object} obj
  * @param {string[]} errors
  */
 function validateQuestions(obj, errors) {
     if (obj.questions == null) return;
     if (obj.signal !== 'hitl') { errors.push('questions is allowed only when signal=hitl'); return; }
-    errors.push(...questionListErrors(obj.questions));
+    const shape = questionListErrors(obj.questions);
+    // レビューの相談の評価は求めない（人間に出さずに後続の EPIC へ回すことがあり、不足で Blocked にしないため・#5391）
+    const reviewing = obj.phase === 'review' || obj.phase === 'address-review';
+    errors.push(...(shape.length || reviewing ? shape : questionEvaluationErrors(obj.questions)));
 }
 
 /**
@@ -212,19 +219,20 @@ function validateAssist(obj, errors) {
 }
 
 /** follow-up の扱い（phases.js の FOLLOW_UP_MODES と同じ。contract.js は判断を持たないので値の一覧だけ持つ） */
-const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic'];
+const VALID_FOLLOW_UP_MODES = ['autopilot', 'ask', 'human-task', 'epic', 'deferred'];
 
 /**
  * 任意項目 `followUps`（worker が作った follow-up の Issue。daemon が Project に入れる・#3785）を検証する。
  * どの signal でも書ける（address-review の出口 (c) は hitl）。decompose 専用の `createdSubIssues` とは分ける。
  * 形: `[{number, mode?, size?, sameCode?, questions?, reason?}]`。`mode:"ask"` は `questions` が必須で、
- * `questions` は `ask` のときだけ書ける。
+ * `questions` は `ask` のときだけ書ける。`ask` の質問には相談の評価（consultation.js）も要る。
  * @param {object} obj
  * @param {string[]} errors
  */
 function validateFollowUps(obj, errors) {
     if (obj.followUps == null) return;
     if (!Array.isArray(obj.followUps)) { errors.push('followUps must be an array'); return; }
+    const asked = [];
     obj.followUps.forEach((f, i) => {
         const at = `followUps[${i}]`;
         if (typeof f !== 'object' || f === null || Array.isArray(f)) { errors.push(`${at} must be an object`); return; }
@@ -237,11 +245,18 @@ function validateFollowUps(obj, errors) {
         if (f.reason != null && typeof f.reason !== 'string') errors.push(`${at}.reason must be a string`);
         if (f.mode === 'ask') {
             if (f.questions == null) errors.push(`${at}.questions is required when mode=ask`);
-            else errors.push(...questionListErrors(f.questions).map((e) => `${at}.${e}`));
+            else {
+                const shape = questionListErrors(f.questions);
+                // 評価の無い相談を受け付けない（#5319）。全部「このまま」は、相談の子をまたいで下でまとめて見る
+                const list = shape.length ? shape : questionEvaluationErrors(f.questions, { reviewAll: false });
+                errors.push(...list.map((e) => `${at}.${e}`));
+                if (!shape.length) asked.push(...f.questions);
+            }
         } else if (f.questions != null) {
             errors.push(`${at}.questions is allowed only when mode=ask`);
         }
     });
+    errors.push(...questionsAllKeepErrors(asked).map((e) => `followUps: ${e}`));
 }
 
 /** `learningDrafts[].ref` の形（learnings.js の LEARNING_DRAFT_REF_RE と同じ） */
@@ -352,12 +367,44 @@ function normalizeAlternatives(obj) {
 }
 
 /**
+ * 合意したストーリーが成り立たないという相談（`hitlKind:"story"`）に選択肢が無ければ、既定の質問を付ける（#5391）。
+ * 選択肢の無い 🙋 はモニターの「答える」に出ず、人間が何をすればよいか分からないため。おすすめは、決め方の約束の既定
+ * （決まらなければ、入れずに後続へ出す）に合わせる。
+ * @param {object} obj
+ * @returns {object}
+ */
+function withStoryQuestion(obj) {
+    if (obj.hitlKind !== 'story' || obj.questions != null || typeof obj.reason !== 'string' || !obj.reason.trim()) return obj;
+    return {
+        ...obj,
+        questions: [{
+            id: 'story',
+            text: `合意したストーリーのとおりに作れないと分かりました。どうしますか？ ${obj.reason.trim()}`,
+            options: [
+                { key: 'keep', label: '合意は変えず、できる所まで作る', desc: 'できない所は入れずに、後続の EPIC へ出す' },
+                { key: 'change', label: '合意を変えて作る', desc: 'どう変えるかを、メモに書く' },
+            ],
+            recommended: 'keep',
+            evaluation: {
+                teacher: 'worker が影響を書かなかった。上の理由と Issue を見て決める',
+                student: 'worker が影響を書かなかった。上の理由と Issue を見て決める',
+                options: { keep: '合意した一部が、この EPIC では使えないまま出る', change: '合意した使い方が変わる' },
+                basis: '決め方の約束の既定（決まらなければ、入れずに後続へ出す）。worker が案を書かなかったので、本体が付けた',
+                learned: 'docs/autopilot/decision-promises.md の「合意を変えたくなったとき」',
+                humanOnly: '授業での使い方が変わるため',
+            },
+        }],
+    };
+}
+
+/**
  * 結果ペイロードの小さな書き漏れを、検証の前に補う（#2632）。
  * - `signal=hitl` で `reason` が無い（空）が `summary` があるときは、`summary` を理由として受ける。
  *   worker は人間に返そうとしているのに、理由の書き漏れだけで Blocked にすると、人間がモニターで
  *   「止まった」と見て、何をすればよいか分からなくなる（Bot のトークンが取れない review の
  *   worker で実際に起きた）。`summary` も空なら補わず、validateResult が不正とする。
  * - `decisions[].alternatives` が文字列の配列でないときは、文字列の配列に寄せる（normalizeAlternatives・#4769）。
+ * - ストーリーの相談に選択肢が無いときは、既定の質問を付ける（withStoryQuestion・#5391）。
  * 入力は変えず、補ったときだけ新しいオブジェクトを返す。
  * @param {object} input パース済み JSON
  * @returns {object}
@@ -368,9 +415,9 @@ function normalizeResult(input) {
     if (obj.signal !== 'hitl') return obj;
     // 文字列でない reason は書き漏れではないので補わない（validateResult が不正とする）
     if (obj.reason != null && typeof obj.reason !== 'string') return obj;
-    if (typeof obj.reason === 'string' && obj.reason.trim()) return obj;
+    if (typeof obj.reason === 'string' && obj.reason.trim()) return withStoryQuestion(obj);
     if (typeof obj.summary !== 'string' || !obj.summary.trim()) return obj;
-    return { ...obj, reason: obj.summary };
+    return withStoryQuestion({ ...obj, reason: obj.summary });
 }
 
 /**

@@ -177,6 +177,24 @@ test('rootCommands: scratch-gui の CSS・z-index の検査を変えたときだ
     }
 });
 
+test('rootCommands: クラス管理の画面かカタログを変えたときだけ、data-testid のずれを知らせる（#5383）', () => {
+    const check = ['bin/screen-catalog', 'check'];
+    for (const f of [
+        'docs/classroom/screens/student-seat.md',
+        'packages/scratch-gui/src/components/classroom-modal/student-seat-selector.jsx',
+        'packages/scratch-gui/src/components/classroom-teacher-modal/teacher-avatar-menu.jsx',
+    ]) {
+        assert.deepEqual(lc.rootCommands([f]).slice(2).map(c => c.args), [check], f);
+    }
+    assert.deepEqual(lc.rootCommands(['tools/screen-catalog/catalog.mjs']).slice(2).map(c => c.args), [
+        ['node', '--test', 'tools/screen-catalog/test/catalog.test.mjs'],
+        check,
+    ]);
+    for (const f of ['docs/classroom/README.md', 'packages/scratch-gui/src/components/gui/gui.jsx']) {
+        assert.equal(lc.rootCommands([f]).length, 2, f);
+    }
+});
+
 test('planCommands: 変えたファイルが無ければ空', () => {
     assert.deepEqual(lc.planCommands([], {}), []);
 });

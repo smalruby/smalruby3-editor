@@ -3,8 +3,8 @@
 > **対象**: スマホ (横向き) と iPad (portrait/landscape)。一般 PC ブラウザでも viewport を縮めれば同じ条件で発火する
 > **検証 viewport**:
 > - スマホ横向き: 844×390 (iPhone 14)
-> - iPad portrait: 768×1024、iPad mini portrait: 744×1133
-> - iPad landscape: 1024×768
+> - iPad landscape: 1024×768 (iPad は横で使う想定。こちらを基準にする)
+> - iPad portrait: 768×1024、iPad mini portrait: 744×1133 (操作が続けられることだけを見る。見た目の崩れは直さない)
 > - desktop reference: 1280×800
 
 このドキュメントは、Smalruby を **スマホ・タブレット (iPad) で操作可能にする一連の対応** の設計意図と data-testid をまとめたもの。タイトルどおり SP (smartphone) を主目的とするが、**iPad の調整も SP 対応の一部として同じドキュメント内で扱う**（フォーム要因が同根のため）。
@@ -80,8 +80,9 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 - **切り替え口**:
   - スマホモード中: モバイルドロワー (☰) の目立つ「PCモードに切り替える」ボタン (`mobile-drawer-switch-to-desktop`)。
   - どちらのモードでも: 設定メニュー → 「表示モード」。テーマ / Ruby バージョンと同じ **`PreferenceMenu` サブメニュー**形式で、専用アイコン付き。クリックすると 自動 / PCモード / スマホモード のサブメニューが開き、現在値にチェックが付く。
-- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。案内が出ているあいだは、ルビー・日本語タブのエディタの欄（ツールバーごと）を案内の下へ下げる（横向きの 844×390 では、案内がツールバーの実行・「1 行ずつ」を覆って押せなかったため）。案内が `body` に `smalruby-mobile-notice-open` を付け、下端の高さ（+ すき間 8px）を `--smalruby-mobile-notice-offset` に入れ、`mobile-gui.css` がそれだけ欄を下げる。閉じると元に戻る。コードタブなどほかのタブの重なりはこのしくみを使っていない。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
-- 関連ファイル: `src/lib/settings/display-mode/`、`src/lib/use-display-mode.js`、`src/lib/responsive-gui.jsx`、`src/components/mobile-drawer/mobile-drawer.jsx`、`src/components/mobile-mode-notice/mobile-mode-notice.jsx`、`src/components/menu-bar/settings-menu.jsx`、`src/reducers/menus.js`。
+- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。幅の狭い縦向き（500px 以下。横向きは低いので 1 段のまま）では、1 行目を本文と閉じるボタン、2 行目をボタン 2 つにして、本文が縮まないようにする。案内バーが出ているあいだは body に `smalruby-mobile-notice-visible` を付け、バーの下端を CSS の変数 `--smalruby-mobile-notice-bottom` に入れる。画面の上のアラート（保存の知らせなど）はこれを見てバーの下に出る（重ならない）。案内が出ているあいだは、ルビー・日本語タブのエディタの欄（ツールバーごと）を案内の下へ下げる（横向きの 844×390 では、案内がツールバーの実行・「1 行ずつ」を覆って押せなかったため）。案内が `body` に `smalruby-mobile-notice-open` を付け、下端の高さ（+ すき間 8px）を `--smalruby-mobile-notice-offset` に入れ、`mobile-gui.css` がそれだけ欄を下げる。閉じると元に戻る。コードタブなどほかのタブの重なりはこのしくみを使っていない。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
+- **スマホの画面かどうかの判定は `src/lib/use-is-mobile-gui.js` の 1 か所**（`isMobileGuiShown`）。`ResponsiveGui` も、画面のメニューの名前で案内する文（スマホの画面のメニューには［コンピューターに保存する］が無く、［名前をつけて保存...］で案内する）も、これを使う。幅の式（`NARROW_SCREEN_QUERY`）だけで判定すると、PC モード・スマホモードに固定したときに、出ている画面とメニューの名前が食い違う。
+- 関連ファイル: `src/lib/settings/display-mode/`、`src/lib/use-display-mode.js`、`src/lib/use-is-mobile-gui.js`、`src/lib/responsive-gui.jsx`、`src/components/mobile-drawer/mobile-drawer.jsx`、`src/components/mobile-mode-notice/mobile-mode-notice.jsx`、`src/components/menu-bar/settings-menu.jsx`、`src/reducers/menus.js`。
 
 > **設計原則との関係**: これは「URL オプトインフラグ」ではなく **UI から操作する永続ユーザー設定** であり、§4「オプトインフラグを増やさない」に反しない。既定はあくまで viewport 自動判定で、明示指定したユーザーだけが固定される。
 
@@ -269,6 +270,7 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 ![drawer](screenshots/10-drawer.png)
 
 サイドレール左上の ☰ をタップすると左から slide-in。
+閉じているあいだも画面の外に描いてあるので、`inert` を付けて、`Tab`・スクリーンリーダーで中へ入らないようにしている。
 
 | パーツ                                  | data-testid                                       | 役割                                                              |
 | --------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
@@ -287,10 +289,14 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 | Ruby バージョン切替                     | `mobile-drawer-ruby-version-${version}`           | Ruby v1 / v2                                                       |
 | クラス管理                              | `mobile-drawer-classroom-management`              | 教師モード (教師が認証済みのとき)                                  |
 | 便利な機能を使ってみる                  | `mobile-drawer-handy-features`                    | 「設定」の中。PC の設定のメニューと同じ入・切（✓）。バックパックに中身があるあいだは押せない（不透明度 0.5） |
-| 表示を最初に戻す                        | `mobile-drawer-reset-display`                     | 「設定」の中。PC と同じく確かめてから戻す。バックパックに中身があるあいだは非活性（押しても何も起きない・アラートは出さない） |
+| 設定のリセット                          | `mobile-drawer-toggle-settings-reset`             | 「設定」の中。押すと下の 2 つが開く。バックパックに中身があるあいだも開ける |
+| 表示の設定をリセット...                 | `mobile-drawer-reset-display`                     | 「設定のリセット」の中。PC と同じく確かめてから戻す。バックパックに中身があるあいだは非活性（押しても何も起きない・アラートは出さない） |
+| すべての設定と記録をリセット...         | `mobile-drawer-reset-all`                         | 「設定のリセット」の中。ドロワーを閉じて確かめの画面（全画面）を開く。バックパックに中身があるあいだは非活性 |
 | トグル系メニュー (アコーディオン)       | `mobile-drawer-toggle-${key}`                     | 言語 / Ruby version / その他 設定セクションの開閉                  |
 
 **設計意図**: PC `<MenuBar>` の機能を SP では **このドロワーに集約**。アコーディオン化することで、横幅 300px 弱でも縦に伸ばさず収まる構成にしてある。
+
+**Google ドライブへの保存の知らせ**: ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存しているあいだは、画面の上のアラート（[`docs/design-system/components/alerts.md`](../design-system/components/alerts.md) の成功の色）に「プロジェクトを保存中...」（くるくる。`google-drive-saving-alert`）を出し、終わったら「プロジェクトが保存されました。」（`google-drive-saved-alert`。5 秒で消える）に置きかえる。失敗したら「保存中」を閉じる。SP にはメニューバーの保存の表示が無く、ドロワーは押すと閉じるため、知らせが無いと子どもが何度も押してコピーを重ねて作ってしまう。スマホモードの案内バーが出ているときは、知らせはバーの下に出る。画面の上のアラートの容器（コンピューターのファイルの知らせを含む）は、左をサイドレールの幅（56px）と 8px だけ空け、右も 8px 空けて、知らせをレールの右から始める（`mobile-gui.css`。余白は案内バーとそろえる）。空けないと、縦向きで画面の幅いっぱいになる知らせの頭がレールの下に隠れる。保存の状態はドロワーを包む `GoogleDriveSaverHOC` が持ち、知らせの判断は `src/lib/google-drive-save-alert.js`。
 
 ### 2.11 縦持ち警告オーバーレイ
 
@@ -302,6 +308,7 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 | ------------------- | ---------------------------- | ----------------------------------------------------------------------- |
 | オーバーレイ全体    | `mobile-orientation-gate`    | 縦向き時のみ表示                                                        |
 | メッセージ          | (テキストのみ)               | 「横向きにしてください」 + iOS の画面の向きロック注意書き               |
+| 「このまま使う」    | `mobile-orientation-gate-dismiss` | 押すと、そのタブのあいだ（sessionStorage）は出さない。PC のウィンドウを縦長にしたときの逃げ道。縦向きのまま MobileGui を使う |
 
 **設計意図**: SP 縦持ちは MobileGui の前提 (横レイアウト) と合わない。MobileGui の中で頑張るより、**「横にしてください」と明示的に止める** ほうが操作迷子を減らせる。iPad には出さない (iPad は portrait でも desktop GUI で見られる)。
 
@@ -311,6 +318,8 @@ PC のルビーツールバーには「スプライトを名前で検索」入�
 
 iPad は `useIsNarrowScreen` の閾値超え (短辺 ≥ 744 かつ高さ > 500) なので **upstream desktop GUI が出る**。ただし viewport が狭い (744〜1023px 幅 / もしくは 800px 以下の高さ) ので、上記 §1 の **iPad モード調整** が当たる。MobileGui には行かない。
 
+iPad は**横で使う想定**にする。縦 (幅 744〜1023px の縦長の画面) は、いまある調整のまま使えるようにしておくが、**見た目の崩れは直さない**。対応するのは、縦では操作ができず作業が続けられないときだけ。縦を使えなくする変更 (縦持ちの画面で止める など) はしない。
+
 ### 3.1 iPad portrait (768×1024)
 
 ![iPad portrait](screenshots/20-ipad-portrait-768x1024.png)
@@ -319,7 +328,7 @@ iPad は `useIsNarrowScreen` の閾値超え (短辺 ≥ 744 かつ高さ > 500)
 - `editor-wrapper` の flex を緩めて stage 列 (~250px) に収める
 - コードの上の付帯リンク（いまは「不具合を報告」だけ。フィードバックとプライバシーポリシーは「?」メニュー）は狭幅で破綻するので隠す
 - `stageSize` は `'small'` 強制 (gui.jsx 内の Smalruby マーカー)
-- ルビータブ・日本語タブのツールバーはエディタの欄を押し広げない。入りきらないときは真ん中の部品（ルビータブはスプライト切替、日本語タブは問題の約束）を外す（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。768×1024 の日本語タブは、それでも入りきらないので「行番号と罫線」のスイッチも `⋯` メニューへ移す（`docs/dncl/README.md`）
+- ルビータブ・日本語タブのツールバーはエディタの欄を押し広げない。入りきらないときは真ん中の部品（ルビータブはスプライト切替、日本語タブは問題の約束）を外す（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。768×1024 の日本語タブは、それでも入りきらないので「行番号と罫線」のスイッチも `⋯` メニューへ移す（`docs/dncl/README.md`）。レッスン中のルビータブは、同じ理由で「自動置換」のスイッチを `⋯` メニューへ移す
 
 → ブロック編集 + スプライト + ステージの三分割が、横スクロールなしで成立する。
 
@@ -370,7 +379,7 @@ SP/iPad 対応で確立した運用ルール。今後の改善も以下を踏襲
 5. **隠すより「再構成」を優先**
    `display: none` で誤魔化すと React tree が無駄に肥大する。専用コンポーネント (MobileSideRail / MobileDrawer など) に分離して、必要な機能だけ並べ直すこと。
 6. **iPad は desktop GUI のまま、CSS で詰める**
-   iPad ユーザーは PC 由来の操作慣れがあるので、独自 UI に変えるよりも desktop GUI を縮める方が学習コストが低い。
+   iPad ユーザーは PC 由来の操作慣れがあるので、独自 UI に変えるよりも desktop GUI を縮める方が学習コストが低い。横で使う想定にし、縦だけの見た目の崩れは直さない (§3)。
 7. **タッチ操作のフィッツの法則を意識**
    SP/iPad のタップ要素は最低 44px × 44px を確保する。Blockly 内のような触れない要素を除き、新規追加要素は data-testid + 44px 以上で作る。
 8. **`data-testid` は必ず付ける**

@@ -39,6 +39,21 @@ $teacher-screen-padding-top: $space-small;
     max-height: calc(100vh - 5.125rem - 8px);
 }
 
+/* 課題の一覧（#3863）: 本文を縦の flex にして、窓が低い（スマホの横長 844x390）ときは
+   一覧の枠（min-height 4.5rem まで。student-class-assignments.css）だけを縮める。帯・今日の課題の帯・凡例・［もどる］は
+   中身の高さのまま残り、本文はスクロールしない。 */
+.student-body-fill {
+    display: flex;
+    flex-direction: column;
+}
+
+/* スマホ（MobileGui）は mobile-gui.css が本文の max-height を外し、モーダルの外枠をスクロールさせる。
+   課題の一覧では、本文を窓の高さから見出し（3.125rem・sticky）を引いた高さに収めて、一覧の枠だけを
+   スクロールさせる。mobile-gui.css の規則（!important）に勝つよう、クラスを重ねて詳細度を上げる。 */
+:global(body.smalruby-mobile-mode) .student-body.student-body-fill.student-body-fill {
+    max-height: calc(100dvh - $library-header-height) !important;
+}
+
 /* Seat screen: the grid (or, once a seat is picked, the confirmation with
    Join) on the left, notices on the right. When stacked, notices move above
    the grid so a student reads why they are back here before picking a seat. */
@@ -605,6 +620,7 @@ $teacher-screen-padding-top: $space-small;
     cursor: pointer;
 }
 
+/* hover の地はボードの［全作品ダウンロード］と同じ規則にまとめてある（.board-row-retention-download:hover・#4137）。 */
 .expires-at-download:disabled {
     opacity: 0.5;
     cursor: default;
@@ -612,6 +628,36 @@ $teacher-screen-padding-top: $space-small;
 
 .expires-at-alert-mark {
     align-self: center;
+}
+
+/* 保存期限の切れた課題（#4059）。もう対処できないので赤にせず、ボードの開いた中
+   （.board-row-retention-expired・#4043）と同じ灰色の地と砂時計の 1 行にする（R4）。太字にしない。 */
+.expires-at-expired {
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.4rem;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.expires-at-expired .expires-at-alert {
+    font-weight: normal;
+    color: $color-expired-text;
+}
+
+.expires-at-expired-mark {
+    display: inline-flex;
+    align-self: center;
+}
+
+.expires-at-expired .expires-at-download {
+    border-color: $color-expired-text;
+    color: $color-expired-text;
+}
+
+/* hover の地は札と同じ灰色（白に約 1.16:1。期限が近いボタンの hover と同じくらいの差・#4137）。
+   $color-expired-row-background（#fafbfc）は白に約 1.04:1 で見分けられなかった。 */
+.expires-at-expired .expires-at-download:hover:not(:disabled) {
+    background: $color-expired-background;
 }
 
 /* 幅が狭ければ「ダウンロードして保存してください」を省いて、保存期限と警告を 1 行に収める。
@@ -1087,38 +1133,200 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .course-tile-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: $space-medium;
 }
 
 .course-tile {
-    width: 300px;
-    height: 84px;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0.6rem 1rem;
-    border: 1px solid #dadce0;
-    border-radius: 8px;
-    background: #f8f9fa;
+    align-items: flex-start;
+    gap: $space-medium;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
     cursor: pointer;
-    text-align: left;
-    overflow: hidden;
-    transition:
-        border-color 0.15s,
-        box-shadow 0.15s;
 }
 
 .course-tile:hover {
-    border-color: #4c97ff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    border-color: $color-action;
+}
+
+.course-tile:focus-within {
+    outline: 2px solid $color-action;
+    outline-offset: 1px;
 }
 
 .course-tile-selected {
-    border-color: #4c97ff;
-    background: #e9f0ff;
-    box-shadow: 0 1px 4px rgba(76, 151, 255, 0.3);
+    border-color: $color-action;
+    background: $color-background;
+}
+
+.course-tile-disabled,
+.course-tile-disabled:hover {
+    border-color: $color-border;
+    background: $color-disabled;
+    cursor: not-allowed;
+}
+
+.course-tile-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.course-tile-body > * {
+    max-width: 100%;
+}
+
+.course-group-heading {
+    margin: $space-medium 0 0.25rem;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+/* Google Classroom から取り込む画面（EPIC #5413）。クラスの一覧の枠だけがスクロールし、
+   決定のボタンの帯はいつも画面の下に見える（R6）。 */
+.google-import-screen {
+    display: flex;
+    flex-direction: column;
+    gap: $space-medium;
+    box-sizing: border-box;
+    height: 100%;
+    padding: $teacher-screen-padding-top 2rem 0;
+    color: $color-text;
+}
+
+.google-import-screen > .teacher-view-title {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.google-import-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    flex-shrink: 0;
+}
+
+.google-import-search-field {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    white-space: nowrap;
+}
+
+.google-import-note {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-text;
+}
+
+.google-import-all {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    align-self: flex-start;
+    flex-shrink: 0;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.google-import-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    /* タイルのフォーカスの輪が切れないように少し余白を持たせる。 */
+    padding: 0.25rem;
+}
+
+.google-import-footer {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    flex-shrink: 0;
+    margin-top: auto;
+    padding: $space-medium 0;
+    border-top: 1px solid $color-border;
+}
+
+/* 主ボタンは右端。 */
+.google-import-footer > :last-child {
+    margin-left: auto;
+}
+
+.google-import-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.google-import-results li {
+    display: flex;
+    gap: 1rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid $color-border;
+}
+
+/* 幅を決めて折り返す。長い名前（クラス名とセクションで 100 文字まで）が、右の選択を枠の外へ押し出さないように。 */
+.google-import-result-name {
+    flex: 0 0 16rem;
+    overflow-wrap: anywhere;
+    font-weight: $font-weight-bold;
+}
+
+/* 標準課題を割り当てる画面（EPIC #5413）。枠・行・ボタンの帯は、取り込む画面と同じ。 */
+.standard-assign-note {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+.standard-assign-choices {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 44rem;
+}
+
+.standard-assign-add {
+    padding-left: 0;
+}
+
+.standard-assign-missing {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-error;
+}
+
+/* 今年度のクラスがまだ無い先生のクラスの一覧の頭（取り込みがこの画面の主ボタン）。 */
+.class-list-lead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    padding: 1rem;
+}
+
+.class-list-lead-text {
+    margin: 0;
+    font-size: $font-size-base;
+    color: $color-text;
+}
+
+.class-list-lead-button.class-list-lead-button {
+    min-height: 3rem;
+    padding: 0 2rem;
+    font-size: $font-size-base;
 }
 
 .course-tile-name {
@@ -1130,13 +1338,39 @@ $teacher-screen-padding-top: $space-small;
     text-overflow: ellipsis;
 }
 
-.course-tile-section {
+/* 「セクション・人数」の行。幅が足りないときは、セクションだけを「…」で切り、人数と席はいつも全部見せる。
+   セクションの 4 文字（３年１組）も入らないほど狭いときだけ、人数を次の行へ送る（組の番号が消えると、クラスを見分けられない）。
+   pre は、英語の区切り「, 」の空白を残すため。baseline は、日本語のセクションと英語の人数の文字の高さをそろえるため。 */
+.course-tile-detail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    white-space: pre;
+}
+
+.course-tile-detail,
+.course-tile-created {
     font-size: 0.85rem;
     color: #5f6368;
     margin-top: 0.15rem;
+}
+
+.course-tile-section,
+.course-tile-created {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* 折り返すかは、この 4 文字ぶんの幅で決まる。短いセクションは、文字の幅より広げない。 */
+.course-tile-section {
+    flex: 1 1 4.2em;
+    max-width: max-content;
+}
+
+.course-tile-seats {
+    flex-shrink: 0;
 }
 
 .seat-grid {
@@ -1184,30 +1418,6 @@ $teacher-screen-padding-top: $space-small;
     /* 地が青くなる分、文字と枠をホバーの青にして 4.5:1 を保つ */
     border-color: $membership-blue;
     color: $membership-blue;
-}
-
-/* Occupied seats must still look pressable: pressing one asks the teacher
-   to free it, and a grey "disabled" look kept students away from their own
-   seat (#1796). */
-.seat-taken {
-    flex-direction: column;
-    gap: 1px;
-    padding: 0.25rem 0.2rem;
-    background-color: $color-seat-joined;
-    color: $color-seat-joined-text;
-    /* 枠は透明にして大きさをそろえる（光るときだけ色が付く） */
-    border: 2px solid transparent;
-}
-
-.seat-taken:hover {
-    background-color: $color-seat-joined-hover;
-    border-color: transparent;
-    color: $color-seat-joined-text;
-}
-
-.seat-taken:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
 }
 
 .error-text {
@@ -1335,72 +1545,6 @@ $teacher-screen-padding-top: $space-small;
 
 .kick-request-rejected-text {
     flex: 1;
-}
-
-.kick-request-pending-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    background-color: #e3f2fd;
-    border: 1px solid #2196f3;
-    border-radius: 8px;
-    padding: 0.8rem 1rem;
-    margin-bottom: 1rem;
-    color: #0d47a1;
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-
-.kick-request-dialog {
-    background-color: #fff;
-    border-radius: 8px;
-    padding: 1rem 1.2rem;
-    margin: 0 auto;
-    max-width: 28rem;
-}
-
-.kick-request-dialog-title {
-    font-size: 1.05rem;
-    margin: 0 0 0.6rem 0;
-    color: #1a1a4e;
-}
-
-.kick-request-dialog-body {
-    font-size: 0.9rem;
-    color: #575e75;
-    margin: 0 0 0.8rem 0;
-    line-height: 1.5;
-}
-
-.kick-request-reason-input {
-    width: 100%;
-    box-sizing: border-box;
-    font-size: 0.9rem;
-    font-family: inherit;
-    padding: 0.5rem;
-    border: 1px solid #d9d9d9;
-    border-radius: 4px;
-    resize: vertical;
-}
-
-.kick-request-dialog-error {
-    margin-top: 0.5rem;
-    color: $color-error;
-    font-size: 0.85rem;
-}
-
-/* 主ボタンは横幅いっぱい、「やめる」は下の導線の行の左（#3864）。番号の確認と同じ形 */
-.kick-request-dialog-buttons {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: $space-medium;
-    margin-top: $space-large;
-}
-
-.kick-request-dialog-cancel {
-    align-self: flex-start;
 }
 
 .kicked-banner-text {
@@ -4187,6 +4331,23 @@ $seat-tile-min: 36px;
     font-size: $font-size-medium;
 }
 
+/* 標準課題の割り当てが途中のクラス（#5416）。急ぐものではないので赤にしない（R4）。 */
+.class-card-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-small;
+    padding: 0.25rem 0.5rem 0.25rem 0.875rem;
+    background: $color-confirm-background;
+}
+
+.class-card-left-text {
+    color: $color-confirm-text;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+}
+
 /* カードの下: ［採点］［⚙ 設定］と ⋮。 */
 .class-card-footer {
     display: flex;
@@ -4401,8 +4562,10 @@ $seat-tile-min: 36px;
 /* --- Retention (auto-delete) alerts (issue #1052) --- */
 
 /* 残り 7 日以内（R4）の課題を開いた中に出す自動削除メッセージ + 全作品ダウンロード。
-   閉じた行には小さな赤い印（.board-row-expiry-mark）だけを出す（#1301）。 */
-.board-row-retention-warning {
+   期限が近いものは赤の警告（.board-row-retention-warning）、切れたものは灰色の 1 行
+   （.board-row-retention-expired・#4043）。閉じた行には小さな札（.board-row-expiry-mark）だけを出す（#1301・#3903）。 */
+.board-row-retention-warning,
+.board-row-retention-expired {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -4416,8 +4579,24 @@ $seat-tile-min: 36px;
     color: hsla(10, 80%, 42%, 1);
 }
 
-.board-row-retention-mark {
+/* 保存期限の切れた課題を開いた中（#4043）。もう対処できないので赤にせず、閉じた行の札
+   （.board-row-expiry-mark-expired）と同じ灰色の地と砂時計の 1 行にする（R4）。強調しない（太字にしない）。 */
+.board-row-retention-expired {
+    margin: 0 0.3rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.4rem;
+    background: $color-expired-background;
+    color: $color-expired-text;
+    font-weight: normal;
+}
+
+.board-row-retention-mark,
+.board-row-retention-expired-mark {
     flex: 0 0 auto;
+}
+
+.board-row-retention-expired-mark {
+    display: inline-flex;
 }
 
 .board-row-retention-text {
@@ -4437,8 +4616,15 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-.board-row-retention-download:hover:not(:disabled) {
+/* 期限が近い課題の［全作品ダウンロード］の hover。課題詳細のボタン（.expires-at-download）も同じにする（#4137）。 */
+.board-row-retention-download:hover:not(:disabled),
+.expires-at-download:hover:not(:disabled) {
     background: hsla(10, 85%, 55%, 0.1);
+}
+
+/* 期限の切れた課題の hover は札と同じ灰色（白に約 1.16:1・#4137）。 */
+.board-row-retention-expired .board-row-retention-download:hover:not(:disabled) {
+    background: $color-expired-background;
 }
 
 .board-row-retention-download:disabled {
@@ -5239,7 +5425,8 @@ $seat-tile-min: 36px;
     border-color: transparent;
 }
 
-/* 閉じた行の小さな赤い印（残り 7 日以内だけ・R4）。 */
+/* 行の右端（保存期限の札・授業日）。縮まない。数の札（.board-row-tags）はそのすぐ前に置き、
+   数の札があるときは、数の札が空きを埋めて右へ寄せる（#4627）。 */
 .board-row-trailing {
     margin-left: auto;
     display: inline-flex;
@@ -5248,11 +5435,60 @@ $seat-tile-min: 36px;
     flex: none;
 }
 
-.board-row-expiry-mark {
-    color: hsla(10, 80%, 42%, 1);
-    font-size: 0.8rem;
-    font-weight: bold;
+.board-row-tags + .board-row-trailing {
+    margin-left: 0;
+}
+
+/* 保存期限の札（#3903・案 A）。数の札（.board-row-tag-*）と同じ丸い形。
+   近い（残り 7 日以内）: 淡い赤の地と ⚠。いま対処が要る（R4 の赤）。
+   切れた: 灰色の地と砂時計。もう対処できないので赤にしない。点線は使わない（点線はプレースホルダーだけ）。 */
+.board-row-expiry-mark,
+.board-row-expiry-mark-expired {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    align-self: center;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: $font-weight-bold;
     white-space: nowrap;
+}
+
+.board-row-expiry-mark {
+    border: 1px solid $color-error-border;
+    background: $color-error-background;
+    color: $color-error-strong;
+}
+
+.board-row-expiry-mark-expired {
+    border: 1px solid transparent;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.board-row-expiry-icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+/* 保存期限の切れた行: 名前・印・数・日付を薄くし、行の地を沈める（dim=on）。札と 📌 は薄くしない
+   （札は灰色で十分に沈み、📌 は押せないことを別に薄くして出している）。
+   薄くするのは閉じた行（.board-row-main）の中だけ。開いた中の参加コード・数（.board-row-detail の
+   .board-row-meta）は読むための値なので薄くしない。 */
+.board-row-expired .board-row-main {
+    background: $color-expired-row-background;
+}
+
+.board-row-expired .board-row-main .board-row-name,
+.board-row-expired .board-row-main .board-row-lesson-mark,
+.board-row-expired .board-row-main .board-row-standard-mark,
+.board-row-expired .board-row-main .board-row-current-mark,
+.board-row-expired .board-row-main .board-row-share-suggested,
+.board-row-expired .board-row-main .board-row-tags,
+.board-row-expired .board-row-main .board-row-meta {
+    opacity: 0.55;
 }
 
 /* 表示だけの値にも小さなラベルを付ける（R1・B3）。 */
@@ -5349,6 +5585,8 @@ $seat-tile-min: 36px;
 }
 
 .board-row-name {
+    /* 縮むと切れる。全文は title で出す（#4627）。 */
+    min-width: 0;
     font-size: 0.95rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -5465,6 +5703,17 @@ $seat-tile-min: 36px;
 .class-settings-label {
     font-size: 0.8rem;
     color: hsla(225, 15%, 40%, 1);
+}
+
+.class-settings-co-teacher-hint,
+.class-list-no-email {
+    margin: 0;
+    font-size: 0.8rem;
+    color: hsla(225, 15%, 40%, 1);
+}
+
+.class-settings-co-teacher-hint {
+    flex-basis: 100%;
 }
 
 .co-teacher-chip-email {
@@ -5815,20 +6064,6 @@ $seat-tile-min: 36px;
     gap: 3px;
 }
 
-.seat-button-icon {
-    display: inline-flex;
-}
-
-/* One line, except where the locale puts a line break in the label: the
-   hiragana label is too wide for a 10-column seat on one line. */
-.seat-in-use-label {
-    font-size: 0.62rem;
-    font-weight: bold;
-    line-height: 1;
-    white-space: pre;
-    text-align: center;
-}
-
 /* --- Seat selection: number input, guide and confirmation (#1198) --- */
 
 .seat-number-form {
@@ -5879,91 +6114,6 @@ $seat-tile-min: 36px;
         0 0 10px 3px rgba(255, 171, 25, 0.7);
 }
 
-/* Guide next to the grid: after 30 seconds without a pick, or at once when
-   the previous seat is in use (#1796). */
-.seat-idle-guide {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-    padding: 0.75rem 0.9rem;
-    border-radius: 8px;
-    background-color: #fff8e1;
-    border: 2px solid #ffab19;
-    color: #575e75;
-    font-size: 0.95rem;
-    font-weight: bold;
-    line-height: 1.5;
-}
-
-.seat-idle-guide-text {
-    min-width: 0;
-}
-
-.seat-guide-sample {
-    flex: 0 0 auto;
-    width: 52px;
-    cursor: default;
-}
-
-.seat-guide-sample:hover {
-    background-color: $color-seat-joined;
-    border-color: transparent;
-    color: $color-seat-joined-text;
-}
-
-/* Occupied seats glow once, slowly. With reduced motion only the frame
-   colour changes. */
-.seat-flash {
-    border-color: #ff8c1a;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .seat-flash {
-        animation: seat-flash-once 2.4s ease-in-out 1;
-    }
-}
-
-@keyframes seat-flash-once {
-    0%,
-    100% {
-        box-shadow: 0 0 0 0 rgba(255, 140, 26, 0);
-        background-color: $color-seat-joined;
-    }
-    50% {
-        box-shadow: 0 0 12px 4px rgba(255, 140, 26, 0.8);
-        background-color: #fff1dc;
-    }
-}
-
-/* The previous seat keeps its frame while it glows. */
-@keyframes seat-flash-once-previous {
-    0%,
-    100% {
-        box-shadow:
-            0 0 0 3px #ffab19,
-            0 0 10px 3px rgba(255, 171, 25, 0.7);
-        background-color: $color-seat-joined;
-    }
-    50% {
-        box-shadow:
-            0 0 0 3px #ffab19,
-            0 0 14px 6px rgba(255, 140, 26, 0.9);
-        background-color: #fff1dc;
-    }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .seat-previous.seat-flash {
-        animation-name: seat-flash-once-previous;
-    }
-}
-
-.seat-typed {
-    outline: 3px solid #ff9800;
-    outline-offset: 1px;
-}
-
 .seat-confirm {
     margin: 0.5rem 0;
     padding: 0.8rem 1rem;
@@ -5974,15 +6124,11 @@ $seat-tile-min: 36px;
 }
 
 .seat-confirm-title {
+    /* 日本語を文節で折る（使えないブラウザでは今までどおり） */
+    word-break: auto-phrase;
     font-size: 1.6rem;
     font-weight: bold;
     color: #0b8e69;
-}
-
-.seat-confirm-note {
-    margin-top: 0.3rem;
-    font-size: 0.85rem;
-    color: #575e75;
 }
 
 /* --- Seat selection: one way to pick (#1305 S1) --- */
@@ -6006,10 +6152,38 @@ $seat-tile-min: 36px;
     margin-top: $space-large;
 }
 
-.kick-request-pending-note {
-    flex-basis: 100%;
-    margin-top: 0.3rem;
-    font-size: 0.85rem;
+/* 席を待つ画面（#5374）。はじめは先生が用意していることを、1 分たつと先生を呼ぶことを大きく伝える */
+.seat-waiting-step {
+    max-width: 36rem;
+}
+
+.seat-waiting,
+.seat-waiting-call {
+    padding: 1.5rem 1rem;
+    border: 2px solid #4c97ff;
+    border-radius: 8px;
+    background-color: #eaf3ff;
+    color: #575e75;
+    text-align: center;
+}
+
+.seat-waiting-call {
+    border-color: #ffab19;
+    background-color: #fff8e1;
+}
+
+.seat-waiting-title {
+    word-break: auto-phrase;
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.4;
+}
+
+.seat-waiting-note {
+    word-break: auto-phrase;
+    margin: 0.6rem 0 0;
+    font-size: 1rem;
+    line-height: 1.6;
 }
 
 /* ストリーム（B5）: 課題の作成・アーカイブ・自動削除の予定。行を押すとその課題へ。 */
@@ -6212,9 +6386,32 @@ $seat-tile-min: 36px;
 }
 
 /* 授業の行の数の札（#1960）。色は座席の色と同じ（参加済み・提出済み・返却）。 */
+/* 札が並んで幅が足りないときは、名前より先に数の札を隠す（#4627）。数の札は基準の幅を 0 にして、
+   名前・印・右端が場所を取ったあとの空きだけを使う（flex: 1 1 0）。flex-shrink を大きくするだけだと、
+   札が縮むあいだも名前がわずかに縮み、空きがあるのに名前の終わりが「…」になる。
+   空きの中では右へ寄せる（右端の保存期限の札・授業日のすぐ前）。
+   入りきらない札は次の行へ回し、1 行の高さで切って見せない（札の途中で切らない）。行の高さは変わらない。
+   ::before は幅 0 の最初の項目: 1 枚目の札も入りきらなければ次の行へ回る（途中で切れた札を出さない）。
+   高さは max-height と同じにする。高さが無いと、1 枚目から折り返したときに 1 行目の高さが 0 になり、
+   隠すはずの 2 行目の札が途中で切れて見える（#5245）。
+   align-items: center は、札を ::before の高さまで引き伸ばさないため（隣の保存期限の札と高さをそろえる）。 */
 .board-row-tags {
     display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
     gap: 0.375rem;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-height: 1.25rem;
+    overflow: hidden;
+}
+
+.board-row-tags::before {
+    content: '';
+    width: 0;
+    height: 1.25rem;
+    margin-right: -0.375rem;
 }
 
 .board-row-tag-joined,
@@ -7881,8 +8078,26 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
-/* 課題の行の「📘 第 N 時」とトピックの見出しの「📘 標準課題から」（R5: 文字のラベル）。 */
+/* 狭い画面では折り返す。縮まないと、右の［N 件を作成］が画面の外へ出る。 */
+.standard-footer-end .standard-assign-note {
+    flex-shrink: 1;
+}
+
+/* 課題の行の「📘 第 N 時」（R5: 文字のラベル）。 */
 .board-row-standard-mark {
+    flex: none;
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 0.25rem;
+    background: $color-background;
+    color: $color-action;
+    font-size: 0.7rem;
+    font-weight: bold;
+}
+
+/* 課題の行の「いまの課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
+   クラスを分ける（📘 の札を直しても、知らないうちに変わらないように・#4627）。 */
+.board-row-current-mark {
     flex: none;
     margin-left: 0.4rem;
     padding: 0.05rem 0.4rem;

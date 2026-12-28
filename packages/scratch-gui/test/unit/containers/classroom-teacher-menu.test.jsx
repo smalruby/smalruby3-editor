@@ -6,6 +6,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherMenu from '../../../src/containers/classroom-teacher-menu.jsx';
+import { clearTeacherSession } from '../../../src/lib/classroom-teacher-session.js';
 import classroomReducer, {
     closeTeacherModal,
     openTeacherModal,
@@ -67,6 +68,24 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         expect(screen.queryByTestId('classroom-teacher-menu-button')).not.toBeInTheDocument();
     });
 
+    // Before #5461 a logout left these: the next teacher would see the name of the one who left.
+    test('nobody is logged in: what a teacher who left earlier is known by does not stay (#5461)', async () => {
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"A"}');
+        window.localStorage.setItem('smalruby:classroomNotifications', '{"teacher":"a@example.com"}');
+        window.localStorage.setItem('smalruby:classroom:standardSchool', 'jhs');
+        renderMenu();
+        await act(async () => {});
+        expect({ ...window.localStorage }).toEqual({ 'smalruby:classroom:standardSchool': 'jhs' });
+    });
+
+    test('a teacher is logged in already (the menu bar is drawn again): the name to post with stays (#5461)', async () => {
+        mockCachedToken = 'token';
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"A"}');
+        renderMenu();
+        await act(async () => {});
+        expect(window.localStorage.getItem('smalruby:sharedAuthorProfile')).not.toBeNull();
+    });
+
     test('restores a persisted login silently and shows the menu', async () => {
         window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'microsoft' }));
         mockRestore.mockResolvedValue('restored-token');
@@ -105,6 +124,24 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         expect(mockRestore).not.toHaveBeenCalled();
         expect(mockCachedToken).toBe('dev-secret');
         expect(mockLoadDaily).toHaveBeenCalledWith('dev-secret');
+    });
+
+    test('an answer that comes after the logout does not show its unread count to the next teacher (#5461)', async () => {
+        window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'google' }));
+        mockRestore.mockResolvedValue('restored-token');
+        mockLogout.mockImplementation(() => clearTeacherSession());
+        let answer;
+        mockLoadDaily.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        const store = renderMenu();
+        await waitFor(() => expect(mockLoadDaily).toHaveBeenCalled());
+        fireEvent.click(screen.getByTestId('classroom-teacher-menu-button'));
+        fireEvent.click(screen.getByTestId('classroom-teacher-menu-logout'));
+        await act(async () => answer({ notifications: [], unreadCount: 3 }));
+        expect(store.getState().scratchGui.classroom.teacherUnreadCount).toBe(0);
     });
 
     test('menu items request a jump in the teacher modal', async () => {

@@ -11,7 +11,9 @@ import {
     loadTeacherSession,
     loadTeacherToken,
     saveTeacherToken,
+    teacherLoginsEnded,
 } from '../lib/classroom-teacher-session.js';
+import { clearClassroomAccessToken } from '../lib/google-classroom-auth.js';
 import {
     cancelGoogleLogin,
     loginWithGoogle,
@@ -22,6 +24,7 @@ import {
     cleanupOnReload,
 } from '../lib/teacher-auth.js';
 import { getUrlParams } from '../lib/url-params.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 // Persists teacher login across modal close/open within same page session
 let _cachedTeacherIdToken = null;
@@ -69,12 +72,16 @@ export const setCachedTeacherIdToken = (token) => {
 export const restoreTeacherLogin = async (provider, reauth = attemptSilentReauth, now = Date.now()) => {
     let token = loadTeacherToken(provider, now);
     if (!token) {
+        const ended = teacherLoginsEnded();
         try {
             token = await reauth(provider);
         } catch {
             token = null;
         }
-        if (token) saveTeacherToken(provider, token);
+        // The teacher logged in and out while we were waiting: do not log in again.
+        if (ended !== teacherLoginsEnded()) return _cachedTeacherIdToken;
+        // Nor keep the token of this teacher when another one logged in meanwhile.
+        if (token && !_cachedTeacherIdToken) saveTeacherToken(provider, token);
     }
     if (!token) {
         // A manual login made while the silent attempt was pending (e.g. the
@@ -92,12 +99,14 @@ export const restoreTeacherLogin = async (provider, reauth = attemptSilentReauth
 
 /**
  * Log the teacher out from outside the teacher modal (menu bar, #1199):
- * forget the in-memory token, the provider session and the persisted login.
+ * forget the in-memory token, the provider session, the persisted login and the
+ * permission of Google Classroom (the next teacher must not see these classes).
  */
 export const logoutCachedTeacher = () => {
     clearAuthSession(_cachedAuthProvider);
     _cachedTeacherIdToken = null;
     _cachedAuthProvider = null;
+    clearClassroomAccessToken();
     clearTeacherSession();
 };
 
@@ -112,6 +121,7 @@ export const logoutCachedTeacher = () => {
 const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError }) => {
     const [idToken, setIdToken] = useState(_cachedTeacherIdToken);
     const [authProvider, setAuthProvider] = useState(_cachedAuthProvider);
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
 
     // Sync to module-level cache
     useEffect(() => {
@@ -177,6 +187,8 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         clearAuthSession(authProvider);
         _cachedTeacherIdToken = null;
         _cachedAuthProvider = null;
+        // Not left to an effect of the screen: the screen may be thrown away together with the logout.
+        clearTeacherSession();
         setIdToken(null);
         setAuthProvider(null);
     }, [authProvider]);
@@ -185,35 +197,40 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         if (mode !== 'teacher') return null;
         // getUrlParams() keeps the value after it has been removed from the URL
         if (getUrlParams().devlogin) return null;
-        const newToken = await attemptSilentReauth(authProvider);
-        if (newToken) {
-            setIdToken(newToken);
-        }
-        return newToken;
+        return attemptSilentReauth(authProvider);
     }, [mode, authProvider]);
 
     /**
      * Handle a 401 from a teacher API call.
      * Tries silent re-auth once; falls back to session expired alert.
-     * Uses a ref guard to prevent infinite reauth loops.
+     * Uses a ref guard (the login being renewed) to prevent infinite reauth loops.
+     * A 401 of a teacher who is not logged in any more is left alone: it must not
+     * renew or end the login of the next one (EPIC #5413 S1).
      */
-    const reauthInProgressRef = useRef(false);
+    const reauthInProgressRef = useRef(null);
     const handleTeacher401 = useCallback(async () => {
-        if (reauthInProgressRef.current) return null;
-        reauthInProgressRef.current = true;
+        if (!isCurrentLogin(login) || reauthInProgressRef.current === login) return null;
+        reauthInProgressRef.current = login;
         try {
             const newToken = await handleSilentReauth();
-            if (newToken) return newToken;
+            if (!isCurrentLogin(login)) return null;
+            if (newToken) {
+                setIdToken(newToken);
+                return newToken;
+            }
         } finally {
             setTimeout(() => {
-                reauthInProgressRef.current = false;
+                if (reauthInProgressRef.current === login) reauthInProgressRef.current = null;
             }, 5000);
         }
         setIdToken(null);
         _cachedTeacherIdToken = null;
+        // Nobody is logged in: as with a logout, nothing of this teacher stays on a shared PC (#5461).
+        clearAuthSession(authProvider);
+        clearTeacherSession();
         showSessionExpiredError();
         return null;
-    }, [handleSilentReauth, showSessionExpiredError]);
+    }, [authProvider, handleSilentReauth, isCurrentLogin, login, showSessionExpiredError]);
 
     // Debug: expose forceTeacher401 for manual testing
     useEffect(() => {

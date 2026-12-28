@@ -1,6 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the errors of right Ruby that has no block) ===
 /**
- * `@h[@k]`, `@h.delete(:a)`, `@a.delete(1)` and `@s == nil` are right in Ruby, so "the wrong instruction, check
+ * `@h[@k]`, `@h.delete(:a)`, `@a.delete(1)` and `@s.nil?` are right in Ruby, so "the wrong instruction, check
  * the spelling" does not help. These errors tell that Smalruby cannot use the line and what to write instead,
  * or that there is nothing to write instead (issues #4909 / #4922). Which lines are errors is decided by the callers.
  */
@@ -140,9 +140,8 @@ const messages = defineMessages({
     compareNil: {
         defaultMessage:
             '"{ SOURCE }" cannot be used in Smalruby.' +
-            '\nNothing can be compared with nil. To check whether it is empty, first write { NAME } = "",' +
-            ' and compare it with "", like { NAME } { OPERATOR } "".',
-        description: 'Error message for a comparison with nil, such as @s == nil. OPERATOR is == or !=',
+            '\nTo check whether it is nil, write it like { NAME } == nil.',
+        description: 'Error message for another way to check for nil than ==, such as @s.nil? and when nil',
         id: 'gui.smalruby3.rubyToBlocksConverter.compareNil',
     },
     compareWhole: {
@@ -534,14 +533,7 @@ export const rejectCallOnArrayResult = function (converter, node, receiver, args
 };
 
 /**
- * The two sides of a comparison.
- * @param {object} node - The CallNode of the comparison.
- * @returns {Array<object>} The nodes.
- */
-const sidesOf = (node) => [node.receiver, ...node.arguments_.arguments_];
-
-/**
- * The hash whose key one side of a comparison reads (`@h[:a] == nil`).
+ * The hash whose key a value that is checked for nil reads (`@h[:a].nil?`).
  * @param {object} converter - The converter instance.
  * @param {Array<object>} sides - The nodes that are compared.
  * @returns {?object} The variable of the hash, or null.
@@ -553,13 +545,13 @@ const hashWithKeyRead = (converter, sides) =>
         .find((variable) => mayBeHash(converter, variable)) || null;
 
 /**
- * The name to show in `@s = ""` and `@s == ""`: the variable that is compared, when the code may set it to a
- * string. A hash or an array would become two things of one name, and an argument cannot be changed.
+ * The name to show in `@s == nil`: the variable that is checked, when it has one value. A hash and an array
+ * are never nil in the blocks, so another name is the example for them.
  * @param {object} converter - The converter instance.
  * @param {Array<object>} sides - The nodes that are compared.
  * @returns {string} The Ruby name.
  */
-const nameToSetToString = (converter, sides) => {
+const nameToCompareWithNil = (converter, sides) => {
     const variable = sides.map((side) => variableReadBy(converter, side)).find(Boolean);
     if (!variable || variable.scope === 'local' || mayBeHash(converter, variable)) return '@x';
     const use = converter._settingUsesOf(variable);
@@ -568,21 +560,19 @@ const nameToSetToString = (converter, sides) => {
 };
 
 /**
- * The error of a comparison with nil.
+ * The error of a check for nil that has no block (`@s.nil?`, `when nil`). `@s == nil` has one (issue #3141).
  * @param {object} converter - The converter instance.
  * @param {object} node - The node of the error.
- * @param {Array<object>} sides - The nodes that are compared.
- * @param {string} operator - `==` or `!=`.
+ * @param {object} valueNode - The node of the value that is checked.
  * @param {object} [values] - The `SOURCE`, for `when nil`.
  * @returns {RubyToBlocksConverterError} The error.
  */
-const nilError = (converter, node, sides, operator, values = {}) => {
-    const hash = hashWithKeyRead(converter, sides);
+const nilError = (converter, node, valueNode, values = {}) => {
+    const hash = hashWithKeyRead(converter, [valueNode]);
     if (hash) return errorOf(converter, node, messages.hashFind, { ...values, NAME: hash.originalName });
     return errorOf(converter, node, messages.compareNil, {
         ...values,
-        NAME: nameToSetToString(converter, sides),
-        OPERATOR: operator,
+        NAME: nameToCompareWithNil(converter, [valueNode]),
     });
 };
 
@@ -590,15 +580,12 @@ const nilError = (converter, node, sides, operator, values = {}) => {
  * The error of a comparison with a value that no block can hold.
  * @param {object} converter - The converter instance.
  * @param {object} node - The CallNode of the comparison.
- * @param {*} value - The value: the first side that `_isComparable` is false for.
+ * @param {*} value - The side that `_isComparable` is false for.
  * @returns {RubyToBlocksConverterError} The error.
  */
 export const comparisonError = function (converter, node, value) {
     // `nil.==` compares with nothing
     if (!node.arguments_) return converter._wrongInstructionError(node);
-    if (converter.isNil(value) && (node.name === '==' || node.name === '!=')) {
-        return nilError(converter, node, sidesOf(node), node.name);
-    }
     // `@a[0]`, `@h[:a]` and `empty?` are Ruby of version 2
     if (converter.version >= 2 && (converter._isArray(value) || converter._isHash(value))) {
         return errorOf(converter, node, messages.compareWhole, {}, { kind: 'wholeArray' });
@@ -617,7 +604,7 @@ export const comparisonError = function (converter, node, value) {
  */
 export const whenError = function (converter, node, source, subjectNode, value = null) {
     const values = { SOURCE: source };
-    if (value && converter.isNil(value)) return nilError(converter, node, [subjectNode], '==', values);
+    if (value && converter.isNil(value)) return nilError(converter, node, subjectNode, values);
     if (value) {
         const isWhole = converter.version >= 2 && (converter._isArray(value) || converter._isHash(value));
         return errorOf(converter, node, isWhole ? messages.compareWhole : messages.compareOther, values);
@@ -1037,10 +1024,7 @@ export const rejectArrayResultInOperator = function (converter, node, receiver, 
     if (!arrayNode) return;
     // What is wrong is the other side
     if ([receiver, args[0]].some((value) => converter._isUnconvertedValue(value))) return;
-    if (isComparison) {
-        if (converter.isNil(receiver) || converter.isNil(args[0])) return;
-        throw compareArrayResultError(converter, node);
-    }
+    if (isComparison) throw compareArrayResultError(converter, node);
     throw hashListError(converter, node, args) || calculateArrayResultError(converter, node, arrayNode);
 };
 
@@ -1081,7 +1065,7 @@ export const rejectCallWithoutBlock = function (converter, node, receiver, args)
     if (!node.receiver || converter._isRubyBlock(receiver)) return;
     const { name } = node;
     if (name === 'nil?' && args.length === 0 && !node.block) {
-        throw nilError(converter, node, [node.receiver], '==');
+        throw nilError(converter, node, node.receiver);
     }
     if (converter.version < 2) return;
     if (LENGTH_METHODS.has(name) && args.length === 0 && !node.block) {

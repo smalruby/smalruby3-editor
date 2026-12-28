@@ -21,7 +21,7 @@ const messages = defineMessages({
     indexOutOfRange: {
         id: 'gui.dnclRuntimeWarning.indexOutOfRange',
         defaultMessage:
-            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length, plural, one {{length} character} other {{length} characters}},} other {{name} has {length, plural, one {{length} item} other {{length} items}},}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {stopped, select, yes {It stopped here.} other {{operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}}}',
         description: 'A warning in the console when the index of a string or an array is out of range (check C1)',
     },
     indexNotInteger: {
@@ -34,7 +34,7 @@ const messages = defineMessages({
     listLimit: {
         id: 'gui.dnclRuntimeWarning.listLimit',
         defaultMessage:
-            '{expression}: an array can have up to {limit} items. {name} already has {length} items{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
+            '{expression}: an array can have up to {limit} items. {name} already has {length, plural, one {{length} item} other {{length} items}}{stopped, select, yes {. It stopped here.} other {, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}}}',
         description:
             'A warning in the console when an item is added to or inserted into an array that already has the most items (check C8)',
     },

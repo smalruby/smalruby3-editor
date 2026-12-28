@@ -353,6 +353,20 @@ test('テンプレート: 観点・決定待ちの本文の #N と PR #N を Git
     assert.ok(!links.some((l) => l[0].includes('#fff')));
 });
 
+test('テンプレート: 決定待ちに、先生と生徒への影響と根拠を出す。評価の無い古いデータでも崩れない（#5331）', async () => {
+    const evaluation = [{ key: 'teacher', label: '先生への影響', text: '口での指示が通らない' }, { key: 'basis', label: 'おすすめの根拠', text: '授業が止まらない' }];
+    const page = await openPage(decisionData([
+        { id: 'D1', kind: 'question', title: 'x', recommendation: 'r', tier: 'now', evaluation },
+        { id: 'D2', kind: 'two-way', title: 'y', recommendation: 'r', tier: 'any', evaluation },
+        { id: 'D3', kind: 'question', title: 'z', recommendation: 'r', tier: 'now' },
+    ]), makeDb());
+    assert.match(decisionNode(page, 'D1').textContent, /先生への影響: 口での指示が通らない.*おすすめの根拠: 授業が止まらない/s);
+    assert.doesNotMatch(decisionNode(page, 'D2').textContent, /先生への影響/, '1 行の群では、開くまで出さない');
+    page.find(decisionNode(page, 'D2'), (n) => n.title === 'くわしく').click();
+    assert.match(decisionNode(page, 'D2').textContent, /先生への影響: 口での指示が通らない/);
+    assert.doesNotMatch(decisionNode(page, 'D3').textContent, /への影響/);
+});
+
 // ---- 前の人間の回の答えを引き継ぐ・解決済みの観点を分ける（#4564） ----
 function carriedData() {
     return {
@@ -440,4 +454,67 @@ test('テンプレート: OK の観点は「解決済み・次から聞かない
     const sent = db.writes.find((w) => w.status === 'submitted');
     assert.deepEqual(sent.results, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ng', note: '' }]);
     assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 1 })).ok, true);
+});
+
+function humanData() {
+    return {
+        ...personaData(), humanRound: true, personaRound: false, aspects: null,
+        points: [{ id: 'R1', title: '通し', do: '画面を開く', rest: '確かめた結果: OK' }, { id: 'R2', title: '選び直し', needsReal: 'Google のアカウント', do: '選び直す' },
+            { id: 'R3', title: '相談', rest: '- 人間の判断: どちらにするか' }],
+    };
+}
+const HUMAN_SHOTS = { round: 3, points: { R1: { shots: [{ asset: 'a1', caption: '一覧' }], aiNote: '先生は迷わない', aspects: { function: 'ok', safety: 'ok', usability: 'ok' } } } };
+const labels = (page, id) => page.buttons2(id);
+
+async function openHuman(db) {
+    const page = await openPage(humanData(), db);
+    page.buttons2 = (id) => [...page.card(id).walk()].filter((n) => n.tagName === 'BUTTON' && n.attrs['aria-pressed'] != null).map((n) => n.textContent);
+    db.emit('answers/round-3'); db.emit('shots/round-3', HUMAN_SHOTS);
+    return page;
+}
+
+test('テンプレート（人間の回）: 観点ごとに OK か「気になる」の 1 つだけ。本物が要る観点だけ「今回は確かめない」を選べる', async () => {
+    const page = await openHuman(makeDb());
+    assert.deepEqual(labels(page, 'R1'), ['✅ OK', '💬 気になる']);
+    assert.deepEqual(labels(page, 'R2'), ['✅ OK', '💬 気になる', '⏭️ 今回は確かめない']);
+    assert.equal(page.find(page.card('R1'), (n) => n.dataset.testid === 'release-page-aspect'), undefined);
+    assert.equal(page.textarea('R1'), undefined, 'メモは「気になる」を選んだときだけ');
+    page.buttons(page.card('R1'), '💬 気になる')[0].click();
+    assert.ok(page.textarea('R1'));
+});
+
+test('テンプレート（人間の回）: AI の結果は 1 行で出し、くわしい中身は畳む。相談のある観点は畳まない', async () => {
+    const page = await openHuman(makeDb());
+    const line = (id) => page.find(page.card(id), (n) => n.dataset.testid === 'release-page-ai-line');
+    const fold = (id) => page.find(page.card(id), (n) => n.dataset.testid === 'release-page-detail');
+    assert.equal(line('R1').textContent, 'AI の確かめ: 機能性・安全性・操作性とも OK');
+    for (const t of ['画面を開く', '先生は迷わない']) assert.ok(fold('R1').textContent.includes(t), t);
+    assert.match(line('R2').textContent, /本物が要るため、AI では最後まで確かめていません（Google のアカウント）/);
+    assert.equal(line('R3'), undefined, '結果が無い観点に OK と書かない');
+    assert.equal(fold('R3'), undefined);
+    assert.match(page.card('R3').textContent, /どちらにするか/);
+});
+
+test('テンプレート（人間の回）: 「今回は確かめない」の答えは検証を通り、OK や「気になる」に変えると印が外れる', async () => {
+    const db = makeDb(); const page = await openHuman(db);
+    page.buttons(page.card('R2'), '⏭️ 今回は確かめない')[0].click();
+    await page.flush();
+    const r = () => db.store['answers/round-3'].results.find((x) => x.id === 'R2');
+    assert.deepEqual(r(), { id: 'R2', verdict: 'ok', note: '', unverified: true });
+    assert.equal(rc.normalizeReleaseReviewBody({ issue: 10, round: 3, results: [r()], source: 'page' }).ok, true);
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    await page.flush();
+    assert.deepEqual(r(), { id: 'R2', verdict: 'ok', note: '' });
+    page.buttons(page.card('R2'), '⏭️ 今回は確かめない')[0].click();
+    page.buttons(page.card('R2'), '💬 気になる')[0].click();
+    await page.flush();
+    assert.deepEqual(r(), { id: 'R2', verdict: 'ng', note: '' });
+});
+
+test('テンプレート（人間の回）: 前の形で書いた下書きの 3 つの判定は、選び直すと送らない（検証で断られない）', async () => {
+    const db = makeDb(); const page = await openHuman(db);
+    db.emit('answers/round-3', { schema: 1, round: 3, status: 'draft', updatedAt: Date.now() + 1000, results: [{ id: 'R1', verdict: 'ng', note: 'a', aspects: { safety: 'ng' } }], decisions: [], comment: '' });
+    page.buttons(page.card('R1'), '✅ OK')[0].click();
+    await page.flush();
+    assert.deepEqual(db.store['answers/round-3'].results[0], { id: 'R1', verdict: 'ok', note: 'a' });
 });

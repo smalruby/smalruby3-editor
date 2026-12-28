@@ -5,6 +5,8 @@ paths:
   - "packages/scratch-gui/src/components/palette-toggle/**"
   - "packages/scratch-gui/src/lib/responsive-gui*"
   - "packages/scratch-gui/src/lib/use-is-narrow-screen*"
+  - "packages/scratch-gui/src/lib/use-is-mobile-gui*"
+  - "packages/scratch-gui/src/lib/mobile-orientation-gate-state*"
   - "packages/scratch-gui/src/components/gui/gui.css"
   - "packages/scratch-gui/src/components/gui/gui.jsx"
   - "packages/scratch-gui/src/components/menu-bar/menu-bar.css"
@@ -27,7 +29,7 @@ description: "SP (スマホ) / iPad 対応のレビュー観点・影響範囲�
 `packages/scratch-gui/src/lib/use-is-narrow-screen.js` の matchMedia で MobileGui / desktop GUI を出し分ける:
 
 ```js
-const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-height: 500px)';
+const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-height: 500px)';
 ```
 
 | viewport                  | 出るモード                            |
@@ -40,6 +42,15 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-height: 500px)';
 | Desktop ≥ 1024 幅 / > 800 高さ | upstream desktop GUI そのまま     |
 
 URL パラメータ `?mobile_gui=1` のような **オプトインフラグは設けない**。viewport で自動判定する方針を変えない。
+
+### iPad は横で使う想定にする（人間の決め・2026-12-26）
+
+- iPad は**横で使う想定**にする。確かめるのも、直すのも、横（1024×768）を基準にする。
+- iPad の縦（幅 744〜1023px の縦長の画面）の**見た目の崩れは気にしない**（ボタンの端が切れる・札が少し重なる など）。
+  レビュー・リリース確認で **NG（Must）にせず、観点にも直しの Issue にもしない**。
+- 対応するのは、どうしても必要なときだけ。例: 縦では操作ができず、作業が続けられない。迷ったら人間に聞く。
+- **縦を使えなくする変更はしない**（縦持ちの画面で止める など。縦持ちゲートはスマホだけ）。いまある縦の調整の CSS も、この決まりを理由に消さない。
+- なぜ: 縦の見た目だけの直しが、レビューとリリース確認でくり返し NG になっていた。縦は使えればよく、NG というほどではない。
 
 ---
 
@@ -55,7 +66,7 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 - `src/components/menu-bar/menu-bar.css` を変更した (iPad landscape 用 `max-height: 800px` 圧縮あり)
 - `src/playground/index.css` を変更した (`min-width: 1024px` 解除あり)
 - `src/components/mobile-*/` を変更した
-- `src/lib/responsive-gui.jsx` または `src/lib/use-is-narrow-screen.js` を変更した
+- `src/lib/responsive-gui.jsx`・`src/lib/use-is-mobile-gui.js`・`src/lib/use-is-narrow-screen.js`・`src/lib/mobile-orientation-gate-state.js` のどれかを変更した
 - `src/components/palette-toggle/` を変更した (SP のパレットトグルは紫拡大版)
 - 新しいモーダル / オーバーレイを追加した (SP では Portal 配置と z-index が崩れやすい)
 - 新しいボタン / フォーム要素を追加した (`data-testid` と最低 44×44px のタッチ領域)
@@ -77,7 +88,7 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 ### 2.3 PR 説明・レビューコメントで触れるべき項目
 
 - どの viewport プリセットで動作確認したか (`docs/mobile-ui/playwright.md` §2 のプリセット名で記述)
-- iPad portrait / iPad landscape にも影響あるかどうか、ない場合はその根拠
+- iPad landscape にも影響あるかどうか、ない場合はその根拠。iPad portrait は、操作ができなくなる影響があるときだけ書く（§1 の「iPad は横で使う想定にする」）
 - 上記 §2.2 の設計原則に違反していないか
 - 新しい `data-testid` を追加した場合、`docs/mobile-ui/playwright.md` §3 の表に追記したか
 
@@ -87,7 +98,7 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 
 **SP / iPad 関連の動作確認は必ず [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) を最初に参照する。** viewport プリセット、data-testid 一覧、共通操作パターン、リグレッションチェックリストはすべてそちらに集約してある。重複を避けるためここでは要点のみ:
 
-- viewport プリセット: iPhone 14 横 (844×390)、iPad portrait (768×1024)、iPad landscape (1024×768) を最低限カバー
+- viewport プリセット: iPhone 14 横 (844×390)、iPad landscape (1024×768) を最低限カバー。iPad portrait (768×1024) は、切替・レイアウトの CSS を変えたときに、操作が続けられることだけを見る（見た目の崩れは NG にしない・§1）
 - MobileGui への切替確認: `mobile-side-rail` testid の visibility
 - iPad モードの切替確認: 768×1024 で `mobile-side-rail` が DOM に **存在しない**こと + upstream menu-bar が visible
 - 縦持ちゲート: 390×844 で `mobile-orientation-gate` が出ること
@@ -102,6 +113,7 @@ dev server を起動 → `docs/mobile-ui/playwright.md` の操作パターンを
 | 役割                                          | ファイル                                                   |
 | --------------------------------------------- | ---------------------------------------------------------- |
 | 切替判定 (matchMedia)                          | `src/lib/use-is-narrow-screen.js`                         |
+| 切替の判断 (表示モードの設定 + 切替判定)       | `src/lib/use-is-mobile-gui.js`                            |
 | 切替ディスパッチャ                             | `src/lib/responsive-gui.jsx`                              |
 | MobileGui 本体                                | `src/components/mobile-gui/`                              |
 | サイドレール (☰ + ▶ + 5 タブ)                  | `src/components/mobile-side-rail/`                        |
@@ -110,6 +122,7 @@ dev server を起動 → `docs/mobile-ui/playwright.md` の操作パターンを
 | ハンバーガードロワー                           | `src/components/mobile-drawer/`                           |
 | スプライトパネル overlay                       | `src/components/mobile-sprite-panel/`                     |
 | 縦持ち警告オーバーレイ                         | `src/components/mobile-orientation-gate/`                 |
+| 縦持ち警告を出すべきかの判断                   | `src/lib/mobile-orientation-gate-state.js`                |
 | コスチュームツールバートグル                   | `src/components/mobile-paint-toolbar-toggle/`             |
 | パレットトグル (SP は紫拡大版)                 | `src/components/palette-toggle/`                          |
 | iPad 用 narrow-desktop CSS                     | `src/components/gui/gui.css` (744〜1023px / max-height: 800px) |

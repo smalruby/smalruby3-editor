@@ -1,6 +1,6 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
@@ -12,6 +12,15 @@ import TurboMode from '../../containers/turbo-mode.jsx';
 import { isBugReportConfigured } from '../../lib/bug-report-api.js';
 import { isClassroomConfigured } from '../../lib/classroom-api';
 import { detectLocale } from '../../lib/detect-locale.js';
+import {
+    decideGoogleDriveSaveAlert,
+    GOOGLE_DRIVE_SAVE_ALERT_CLOSE_SAVING,
+    GOOGLE_DRIVE_SAVE_ALERT_SAVED,
+    GOOGLE_DRIVE_SAVE_ALERT_SAVING,
+    GOOGLE_DRIVE_SAVED_ALERT_ID,
+    GOOGLE_DRIVE_SAVING_ALERT_ID,
+    mergeGoogleDriveSaveStatus,
+} from '../../lib/google-drive-save-alert';
 import intlShape from '../../lib/intlShape';
 import {
     menuLessonsProps,
@@ -28,7 +37,7 @@ import { persistDisplayMode } from '../../lib/settings/display-mode/persistence.
 import { rubyVersionMap, VERSION_1 } from '../../lib/settings/ruby-version/index.js';
 import { persistRubyVersion } from '../../lib/settings/ruby-version/persistence.js';
 import sharedMessages from '../../lib/shared-messages';
-import { showAlertWithTimeout } from '../../reducers/alerts.js';
+import { closeAlertWithId, showAlertWithTimeout, showStandardAlert } from '../../reducers/alerts';
 import { openBugReportModal } from '../../reducers/bug-report.js';
 import { openClassroomModal, openTeacherModal } from '../../reducers/classroom.js';
 import { setConnectionModalExtensionId } from '../../reducers/connection-modal.js';
@@ -37,7 +46,11 @@ import { openMeshV2StatusPopup } from '../../reducers/mesh-v2.js';
 import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../../reducers/modals.js';
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
-import { selectHandyFeaturesLocked, toggleHandyFeaturesActions } from '../../reducers/textbook-layout.js';
+import {
+    openResetAllDialog,
+    selectHandyFeaturesLocked,
+    toggleHandyFeaturesActions,
+} from '../../reducers/textbook-layout.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import GoogleDriveSaveDialog from '../google-drive-save-dialog/google-drive-save-dialog.jsx';
 import { askResetDisplay, textbookSettingsMessages } from '../menu-bar/textbook-settings-items.jsx';
@@ -206,6 +219,7 @@ const RUBY_VERSIONS = Object.keys(rubyVersionMap);
 const SUBMENU_FILE_OPEN = 'file-open';
 const SUBMENU_SETTINGS = 'settings';
 const SUBMENU_SETTINGS_LANGUAGE = 'settings-language';
+const SUBMENU_SETTINGS_RESET = 'settings-reset';
 const SUBMENU_SETTINGS_RUBY = 'settings-ruby';
 const SUBMENU_HELP = 'help';
 
@@ -243,7 +257,7 @@ const hasV2Features = (vm) => {
  *   設定 ▾
  *     ├ 言語 ▾ (日本語 / にほんご / English)
  *     ├ 便利な機能を使ってみる (toggle)  (PC の設定のメニューと同じ・textbook layout)
- *     ├ 表示を最初に戻す
+ *     ├ 設定のリセット ▾ (表示の設定をリセット... / すべての設定と記録をリセット...)
  *     ├ クラス管理...                (classroom configured 時)
  *     └ ルビー ▾ (バージョン1 / バージョン2)
  *
@@ -272,15 +286,21 @@ const hasV2Features = (vm) => {
  * @param {string} [props.projectFilename] - GoogleDriveSaverHOC 注入（ダイアログの初めのファイル名）
  * @param {Function} [props.onCancelGoogleDriveSave] - GoogleDriveSaverHOC 注入
  * @param {Function} [props.onSaveToGoogleDrive] - GoogleDriveSaverHOC 注入
+ * @param {string} [props.googleDriveSaveStatus] - GoogleDriveSaverHOC 注入（コピーを保存の状態）
+ * @param {string} [props.googleDriveSaveDirectStatus] - GoogleDriveSaverHOC 注入（直ちに保存の状態）
+ * @param {Function} [props.onShowGoogleDriveSavingAlert] - 「保存中…」のアラートを出す
+ * @param {Function} [props.onShowGoogleDriveSavedAlert] - 「保存しました」のアラートを出す
+ * @param {Function} [props.onCloseGoogleDriveSavingAlert] - 「保存中…」のアラートを閉じる
  * @param {Function} props.onStartSelectingUrlLoad - Scratch URL ローダーモーダル
  * @param {Function} props.onOpenWelcomeModal - ウェルカムモーダルを開く (#658)
  * @param {Function} props.onOpenLessonsLibrary - レッスン表を開く
  * @param {Function} props.onReportBug - プログラム不具合報告モーダルを開く (#731)
  * @param {boolean} [props.handyFeatures] - 「便利な機能を使ってみる」が入か (Redux・PC と共通)
  * @param {boolean} [props.handyFeaturesLocked] - バックパックに中身があり、切にできない・戻せないか (Redux)
- * @param {string[]} [props.supportedLocales] - 表示を最初に戻すときに選べる言語 (Redux)
+ * @param {string[]} [props.supportedLocales] - 表示の設定をリセットするときに選べる言語 (Redux)
  * @param {Function} props.onToggleHandyFeatures - 便利な機能を入・切にする
- * @param {Function} props.onResetDisplay - 表示を最初に戻す (引数は supportedLocales)
+ * @param {Function} props.onResetDisplay - 表示の設定をリセットする (引数は supportedLocales)
+ * @param {Function} props.onOpenResetAll - 「すべての設定と記録をリセット」の確かめの画面を開く
  * @param {object} props.intl - react-intl
  * @returns {JSX.Element|null} portal 経由で body 直下にレンダリング
  */
@@ -307,6 +327,11 @@ const MobileDrawerComponent = ({
     projectFilename,
     onCancelGoogleDriveSave,
     onSaveToGoogleDrive,
+    googleDriveSaveStatus,
+    googleDriveSaveDirectStatus,
+    onShowGoogleDriveSavingAlert,
+    onShowGoogleDriveSavedAlert,
+    onCloseGoogleDriveSavingAlert,
     onStartSelectingUrlLoad,
     onOpenWelcomeModal,
     onOpenLessonsLibrary,
@@ -316,9 +341,37 @@ const MobileDrawerComponent = ({
     supportedLocales,
     onToggleHandyFeatures,
     onResetDisplay,
+    onOpenResetAll,
     intl,
 }) => {
     const [expandedSet, setExpandedSet] = useState(() => new Set());
+
+    /*
+     * Google ドライブへの保存の知らせ（#3766）。スマホにはメニューバーの「保存中…」「保存しました」が
+     * 無く、ドロワーは保存を押すと閉じるので、保存の状態の変化を見てアラートで知らせる。
+     * ドロワーは閉じても描かれ続けるので、閉じたあとの変化も拾える。
+     */
+    const driveSaveStatus = mergeGoogleDriveSaveStatus(googleDriveSaveStatus, googleDriveSaveDirectStatus);
+    const prevDriveSaveStatusRef = useRef(driveSaveStatus);
+    useEffect(() => {
+        const action = decideGoogleDriveSaveAlert(prevDriveSaveStatusRef.current, driveSaveStatus);
+        prevDriveSaveStatusRef.current = driveSaveStatus;
+        if (action === GOOGLE_DRIVE_SAVE_ALERT_SAVING) onShowGoogleDriveSavingAlert?.();
+        else if (action === GOOGLE_DRIVE_SAVE_ALERT_SAVED) onShowGoogleDriveSavedAlert?.();
+        else if (action === GOOGLE_DRIVE_SAVE_ALERT_CLOSE_SAVING) onCloseGoogleDriveSavingAlert?.();
+    }, [driveSaveStatus, onShowGoogleDriveSavingAlert, onShowGoogleDriveSavedAlert, onCloseGoogleDriveSavingAlert]);
+    /*
+     * 保存の途中で PC の画面へ切りかわると、ドロワーと HOC が外れて保存の終わりを見られない。
+     * 「保存中」を残さないよう、外れるときに閉じる（出ていなければ何も起きない）。
+     */
+    const closeSavingAlertRef = useRef(onCloseGoogleDriveSavingAlert);
+    closeSavingAlertRef.current = onCloseGoogleDriveSavingAlert;
+    useEffect(
+        () => () => {
+            if (prevDriveSaveStatusRef.current === 'saving') closeSavingAlertRef.current?.();
+        },
+        [],
+    );
     const isExpanded = (key) => expandedSet.has(key);
     const toggleExpanded = useCallback(
         (key) =>
@@ -469,8 +522,8 @@ const MobileDrawerComponent = ({
         onClose();
     }, [onClose]);
 
-    // 「便利な機能を使ってみる」と「表示を最初に戻す」は、PC の設定のメニュー（textbook-settings-items.jsx）と
-    // 同じ判定にする: バックパックに中身があるあいだは、どちらも非活性にする（お知らせは出さない）。
+    // 「便利な機能を使ってみる」と「設定のリセット」の中の 2 つは、PC の設定のメニュー（textbook-settings-items.jsx）と
+    // 同じ判定にする: バックパックに中身があるあいだは、どれも非活性にする（お知らせは出さない）。
     // 押したらドロワーを閉じて、変わった画面を見せる（押せないあいだは閉じない）。
     const handleClickHandyFeatures = useCallback(() => {
         if (handyFeaturesLocked) return;
@@ -482,6 +535,14 @@ const MobileDrawerComponent = ({
         onClose();
         if (await askResetDisplay()) onResetDisplay(supportedLocales);
     }, [handyFeaturesLocked, onClose, onResetDisplay, supportedLocales]);
+    const handleClickResetAll = useCallback(() => {
+        if (handyFeaturesLocked) return;
+        onClose();
+        onOpenResetAll();
+    }, [handyFeaturesLocked, onClose, onOpenResetAll]);
+    const resetLockedProps = handyFeaturesLocked
+        ? { 'aria-disabled': true, title: intl.formatMessage(textbookSettingsMessages.resetDisplayLocked) }
+        : {};
 
     if (typeof document === 'undefined') {
         return null;
@@ -527,6 +588,8 @@ const MobileDrawerComponent = ({
             />
             <aside
                 className={classNames(styles.drawer, { [styles.open]: open })}
+                // 閉じているあいだは画面の外にあるだけなので、Tab で中へ入らないようにする
+                inert={open ? null : ''}
                 role="dialog"
                 aria-modal="true"
                 aria-label={intl.formatMessage(messages.drawerTitle)}
@@ -812,25 +875,44 @@ const MobileDrawerComponent = ({
                                     <FormattedMessage {...textbookSettingsMessages.handyFeatures} />
                                 </button>
                             </li>
-                            {/* 表示を最初に戻す */}
+                            {/* 設定のリセット（PC の設定のメニューと同じ組） */}
                             <li>
-                                <button
-                                    type="button"
-                                    className={classNames(styles.menuItem, styles.indented, {
-                                        [styles.disabled]: handyFeaturesLocked,
-                                    })}
-                                    onClick={handleClickResetDisplay}
-                                    data-testid="mobile-drawer-reset-display"
-                                    {...(handyFeaturesLocked
-                                        ? {
-                                              'aria-disabled': true,
-                                              title: intl.formatMessage(textbookSettingsMessages.resetDisplayLocked),
-                                          }
-                                        : {})}
-                                >
-                                    <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
-                                </button>
+                                {renderToggle(
+                                    <FormattedMessage {...textbookSettingsMessages.resetSettings} />,
+                                    SUBMENU_SETTINGS_RESET,
+                                    1,
+                                )}
                             </li>
+                            {isExpanded(SUBMENU_SETTINGS_RESET) && (
+                                <>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            className={classNames(styles.menuItem, styles.indented2, {
+                                                [styles.disabled]: handyFeaturesLocked,
+                                            })}
+                                            onClick={handleClickResetDisplay}
+                                            data-testid="mobile-drawer-reset-display"
+                                            {...resetLockedProps}
+                                        >
+                                            <FormattedMessage {...textbookSettingsMessages.resetDisplay} />
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            className={classNames(styles.menuItem, styles.indented2, {
+                                                [styles.disabled]: handyFeaturesLocked,
+                                            })}
+                                            onClick={handleClickResetAll}
+                                            data-testid="mobile-drawer-reset-all"
+                                            {...resetLockedProps}
+                                        >
+                                            <FormattedMessage {...textbookSettingsMessages.resetAll} />
+                                        </button>
+                                    </li>
+                                </>
+                            )}
                             {/* ルビー */}
                             <li>
                                 {renderToggle(
@@ -970,6 +1052,11 @@ MobileDrawerComponent.propTypes = {
     projectFilename: PropTypes.string,
     onCancelGoogleDriveSave: PropTypes.func,
     onSaveToGoogleDrive: PropTypes.func,
+    googleDriveSaveStatus: PropTypes.string,
+    googleDriveSaveDirectStatus: PropTypes.string,
+    onShowGoogleDriveSavingAlert: PropTypes.func,
+    onShowGoogleDriveSavedAlert: PropTypes.func,
+    onCloseGoogleDriveSavingAlert: PropTypes.func,
     onStartSelectingUrlLoad: PropTypes.func.isRequired,
     onOpenWelcomeModal: PropTypes.func.isRequired,
     onOpenLessonsLibrary: PropTypes.func.isRequired,
@@ -979,6 +1066,7 @@ MobileDrawerComponent.propTypes = {
     supportedLocales: PropTypes.arrayOf(PropTypes.string),
     onToggleHandyFeatures: PropTypes.func.isRequired,
     onResetDisplay: PropTypes.func.isRequired,
+    onOpenResetAll: PropTypes.func.isRequired,
     intl: intlShape.isRequired,
 };
 
@@ -1014,16 +1102,21 @@ const mapDispatchToProps = (dispatch) => ({
     onOpenWelcomeModal: () => dispatch(openWelcomeModal()),
     onOpenLessonsLibrary: (target) => openMenuLessonsLibrary(dispatch, target),
     onReportBug: () => dispatch(openBugReportModal()),
+    onShowGoogleDriveSavingAlert: () => dispatch(showStandardAlert(GOOGLE_DRIVE_SAVING_ALERT_ID)),
+    onShowGoogleDriveSavedAlert: () => showAlertWithTimeout(dispatch, GOOGLE_DRIVE_SAVED_ALERT_ID),
+    onCloseGoogleDriveSavingAlert: () => dispatch(closeAlertWithId(GOOGLE_DRIVE_SAVING_ALERT_ID)),
     // PC の設定のメニューと同じく、切にしたらたたんだパレットを開く
     onToggleHandyFeatures: (on) => toggleHandyFeaturesActions(on).forEach(dispatch),
     onResetDisplay: (supportedLocales) => resetDisplay(dispatch, detectLocale(supportedLocales)),
+    onOpenResetAll: () => dispatch(openResetAllDialog()),
 });
 
 const MobileDrawer = compose(
     injectIntl,
     SBFileUploaderHOC,
     GoogleDriveLoaderHOC,
-    GoogleDriveSaverHOC,
+    // スマホの画面では、隠れている MenuBar ではなくドロワーが自動保存を受け持つ (#3827)
+    (Component) => GoogleDriveSaverHOC(Component, { forMobileGui: true }),
     connect(mapStateToProps, mapDispatchToProps, mergeMenuLessonsProps),
 )(MobileDrawerComponent);
 

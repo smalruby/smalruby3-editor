@@ -36,6 +36,7 @@ const MENU_ITEMS = Object.freeze({
     settings_handy_features: 'settings',
     settings_join_classroom: 'settings',
     settings_reset_display: 'settings',
+    settings_reset_all: 'settings',
     // ファイル
     file_new: 'file',
     file_save_now: 'file',

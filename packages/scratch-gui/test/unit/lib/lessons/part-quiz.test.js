@@ -10,6 +10,7 @@ import {
     partQuizAnswerSprite,
     partQuizPanelPlace,
     partQuizRevealRect,
+    partQuizSideRect,
     partQuizTarget,
     validatePartQuiz,
 } from '../../../../src/lib/lessons/part-quiz';
@@ -47,6 +48,29 @@ describe('part quiz', () => {
         expect(isPointInRect({ x: 10, y: 20 }, rect)).toBe(true);
         expect(isPointInRect({ x: 21, y: 15 }, rect)).toBe(false);
         expect(isPointInRect({ x: 15, y: 15 }, null)).toBe(false);
+    });
+
+    test('on a phone, a part cut off by the edge of the screen can be tapped 44px wide (#4936)', () => {
+        document.body.innerHTML =
+            '<div data-testid="mobile-side-rail"></div><div data-testid="lesson-task-bar-hint"></div>';
+        const box = (testId, left, right) => {
+            document.querySelector(`[data-testid="${testId}"]`).getBoundingClientRect = () => ({
+                left,
+                top: 0,
+                right,
+                bottom: 600,
+                width: right - left,
+                height: 600,
+            });
+        };
+        const edge = window.innerWidth;
+        box('lesson-task-bar-hint', edge - 6, edge + 200);
+        box('mobile-side-rail', 0, 56);
+        expect(isPartQuizAnswer('hint', { x: edge - 40, y: 20 }, document)).toBe(true);
+        expect(isPartQuizAnswer('hint', { x: edge - 50, y: 20 }, document)).toBe(false);
+        // PC（サイドレールが無い）では広げない
+        document.querySelector('[data-testid="mobile-side-rail"]').remove();
+        expect(isPartQuizAnswer('hint', { x: edge - 40, y: 20 }, document)).toBe(false);
     });
 
     test('isPartQuizAnswer looks for the part on the page', () => {
@@ -190,8 +214,93 @@ describe('part quiz', () => {
             });
         });
 
+        describe('on a phone (#4936)', () => {
+            // 375×667: サイドレール（56px）の右だけが使える。コードエリアはパレットの右で、画面の外まで続く
+            const viewport = { left: 56, width: 375 };
+            const codeArea = { left: 300, top: 40, right: 600, bottom: 667 };
+            const phone = (args) => partQuizPanelPlace({ side: null, viewport, viewportHeight: 667, ...args });
+
+            test('keeps the panel 16px inside the right edge of the screen', () => {
+                const { left, maxWidth } = phone({ fallback: codeArea, panelWidth: 240 });
+                expect(left + 240 / 2).toBe(375 - 16);
+                expect(maxWidth).toBe(375 - 56 - 32);
+            });
+
+            test('keeps the panel 16px to the right of the side rail', () => {
+                const { left } = phone({ fallback: { ...codeArea, left: 56, right: 120 }, panelWidth: 240 });
+                expect(left - 240 / 2).toBe(56 + 16);
+            });
+
+            test('fills the usable width when the panel is wider than it', () => {
+                const { left, maxWidth } = phone({ fallback: codeArea, panelWidth: 500 });
+                expect(left - maxWidth / 2).toBe(56 + 16);
+                expect(left + maxWidth / 2).toBe(375 - 16);
+            });
+
+            test('does not move a panel that is already inside the screen (1300×600)', () => {
+                expect(
+                    partQuizPanelPlace({
+                        side: null,
+                        fallback: editor,
+                        viewport: { left: 0, width: 1300 },
+                        viewportHeight: 600,
+                        panelWidth: 416,
+                    }),
+                ).toEqual({ left: 450, bottom: 16 });
+            });
+        });
+
         test('is null without any place (the CSS puts it at the bottom of the screen)', () => {
             expect(partQuizPanelPlace({ side: null, fallback: null, viewportHeight: 600 })).toBeNull();
+        });
+    });
+
+    // ステージの小サイズでは、スプライトの一覧だけでは札が入らないので、背景の列まで合わせた幅を使う（#5216）
+    describe('partQuizSideRect (#5216)', () => {
+        const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
+        const addEl = (attrs, r) => {
+            const el = document.createElement('div');
+            Object.entries(attrs).forEach(([name, value]) => el.setAttribute(name, value));
+            el.getBoundingClientRect = () => ({ ...r, width: r.right - r.left, height: r.bottom - r.top });
+            document.body.appendChild(el);
+        };
+        const addSprites = (r) => addEl({ class: 'sprite-selector_sprite-selector_x' }, r);
+        const addBackdrop = (r) => addEl({ class: 'stage-selector_stage-selector_x' }, r);
+        beforeEach(() => {
+            document.body.innerHTML = '';
+        });
+
+        test('is the sprite list and the backdrop together when the list alone is too narrow (the small stage)', () => {
+            addSprites(rect(1052, 340, 1216, 600));
+            addBackdrop(rect(1220, 340, 1292, 600));
+            const side = partQuizSideRect(document);
+            expect(side).toEqual(rect(1052, 340, 1292, 600));
+            expect(partQuizPanelPlace({ side, fallback: null, viewportHeight: 600 })).toEqual({
+                left: 1172,
+                bottom: 16,
+                maxWidth: 224,
+            });
+        });
+
+        test('is the sprite list alone when it is wide enough (the medium and the large stage)', () => {
+            addSprites(rect(930, 440, 1212, 600));
+            addBackdrop(rect(1216, 440, 1292, 600));
+            expect(partQuizSideRect(document)).toEqual(rect(930, 440, 1212, 600));
+        });
+
+        test('does not add the backdrop on the phone layout', () => {
+            addSprites(rect(660, 200, 780, 390));
+            addBackdrop(rect(784, 200, 844, 390));
+            addEl({ 'data-testid': 'mobile-side-rail' }, rect(0, 0, 60, 390));
+            expect(partQuizSideRect(document)).toEqual(rect(660, 200, 780, 390));
+        });
+
+        test('is null without the sprite list, and the list alone without the backdrop', () => {
+            addBackdrop(rect(1220, 340, 1292, 600));
+            expect(partQuizSideRect(document)).toBeNull();
+            document.body.innerHTML = '';
+            addSprites(rect(1052, 340, 1216, 600));
+            expect(partQuizSideRect(document)).toEqual(rect(1052, 340, 1216, 600));
         });
     });
 });

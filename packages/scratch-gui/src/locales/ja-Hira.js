@@ -15,6 +15,18 @@ export default {
     'gui.computerFile.autoSaveFailed':
         'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。「ただちにほぞん」でもういちどほぞんするか、「コンピューターにほぞんする」をつかってください。',
     'gui.computerFile.needsPermission': 'おすと、ファイルにほぞんしてよいかをきいてからほぞんします。',
+    'gui.computerFile.openRetry':
+        'ファイルをえらぶがめんをひらけませんでした。もういちど「コンピューターからよみこむ」をおしてください。',
+    'gui.computerFile.autoSaveConflictMobile':
+        'ファイルが、ほかのばしょ（べつのタブやアプリ）でへんこうされたため、じどうほぞんをとめました。うわがきするときはメニュー（☰）の「ほぞん」を、りょうほうをのこすときは「なまえをつけてほぞん...」をつかってください。',
+    'gui.computerFile.autoSaveMissingMobile':
+        'ファイルがみつからない（いどうした・なまえをかえた・けした）ため、じどうほぞんをとめました。メニュー（☰）の「なまえをつけてほぞん...」でさくひんをほぞんしてください。',
+    'gui.computerFile.autoSaveFailedMobile':
+        'ファイルにほぞんできなかったため、じどうほぞんをとめました。さくひんはまだほぞんされていません。メニュー（☰）の「ほぞん」でもういちどほぞんするか、「なまえをつけてほぞん...」をつかってください。',
+    'gui.computerFile.openRetryMobile':
+        'ファイルをえらぶがめんをひらけませんでした。もういちどメニュー（☰）の「つぎからひらく」の「デバイス」をおしてください。',
+    'gui.computerFile.writeBlockedMobile':
+        'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからもメニュー（☰）の「ほぞん」と「なまえをつけてほぞん...」でダウンロードします。',
     'gui.computerFile.autoSaveStopped': 'じどうほぞんをとめています。おすと、いまほぞんします。',
     'gui.computerFile.overwriteTitle': 'ファイルのうわがき',
     'gui.computerFile.overwriteButton': 'うわがきする',
@@ -45,6 +57,8 @@ export default {
     'gui.rubyTab.dnclIndexConfirm.confirm': 'かきかえる',
     'gui.modal.reload': 'さいよみこみ',
     'gui.modal.stop': 'ちゅうし',
+    // 上流の訳に折り返しの目印（\u200B）を足したもの（slider-prompt.css の .title）
+    'gui.sliderModal.title': 'スライダーの\u200Bしていはんいを\u200Bへんこう',
     'gui.confirmationPrompt.confirm': 'はい',
     'gui.confirmationPrompt.cancel': 'いいえ',
     'gui.menuBar.loadFromUrl': 'Scratchからよみこむ',
@@ -238,11 +252,40 @@ export default {
     'gui.japaneseTabLock.locked': 'いまは にほんごタブは つかえません',
     'gui.japaneseTabLock.switchAnyway': 'それでも つかう',
     'gui.textbookLayout.joinClassroom': 'クラスにさんか...',
-    'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、もどせません。',
-    'gui.textbookLayout.resetDisplay': 'ひょうじをさいしょにもどす',
+    'gui.textbookLayout.resetSettings': 'せっていのリセット',
+    'gui.textbookLayout.resetDisplayLocked': 'バックパックになかみがあるあいだは、リセットできません。',
+    'gui.textbookLayout.resetDisplay': 'ひょうじのせっていをリセット...',
+    'gui.textbookLayout.resetConfirmTitle': 'ひょうじのせっていをリセット',
     'gui.textbookLayout.resetConfirm':
         'さくひんはそのままのこります。げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうがさいしょにもどります。',
     'gui.textbookLayout.resetConfirmOk': 'さいしょにもどす',
+    'gui.textbookLayout.resetAll': 'すべてのせっていときろくをリセット...',
+    // \u200B: 見出しを折り返してよい場所（reset-all-dialog.css の .title）
+    'gui.resetAll.title': 'すべてのせっていときろくを\u200Bリセットしますか？',
+    'gui.resetAll.keepsProjects': 'ほぞんしたさくひんはきえません。',
+    'gui.resetAll.removes': 'このたんまつにのこっている、つぎのものがきえます。もとにはもどせません。',
+    'gui.resetAll.display':
+        'ひょうじのせってい（げんご・いろ・ルビーのバージョン・ステージのおおきさ・べんりなきのうなど）',
+    'gui.resetAll.lessons': 'レッスンのすすみ（できたチャレンジ{count}こ）',
+    'gui.resetAll.joined': 'クラスへのさんか（{name}・しゅっせきばんごう{seatNumber}）',
+    'gui.resetAll.joinedName': 'クラスへのさんか（{name}）',
+    'gui.resetAll.joinedSeat': 'クラスへのさんか（しゅっせきばんごう{seatNumber}）',
+    'gui.resetAll.joinedOnly': 'クラスへのさんか',
+    'gui.resetAll.leaves': 'クラスからでます。ていしゅつしたさくひんはのこります。',
+    'gui.resetAll.teacherLogin': 'せんせいのログイン',
+    'gui.resetAll.teacherLoginAndGrade': 'せんせいのログインと、そうごうのひょうかのせってい',
+    'gui.resetAll.overallGrade': 'せんせいがきめたそうごうのひょうかのせってい',
+    'gui.resetAll.others': 'そのほかのきろく（じどうちかんやれんしゅうあいてのせってい、あんないをみたきろくなど）',
+    'gui.resetAll.keptTitle': 'のこるもの',
+    'gui.resetAll.kept': 'パソコンやGoogleドライブにほぞんしたさくひん',
+    'gui.resetAll.unsaved':
+        'ひらいているさくひんに、ほぞんしていないへんこうがあります。ほぞんするとリセットできます。いらないさくひんなら、さきにあたらしいさくひんをつくってください。',
+    'gui.resetAll.save': 'コンピューターにほぞんする',
+    'gui.resetAll.teacherWork':
+        'クラスかんりに、へんきゃくしていないコメントなどのとちゅうのさぎょうがあります。さきにおわらせるか、ログアウトしてください。',
+    'gui.resetAll.cancel': 'キャンセル',
+    'gui.resetAll.confirm': 'リセットする',
+    'gui.resetAll.busy': 'リセットしています...',
     'gui.menuBar.classroomSubmit': 'ていしゅつする',
     'gui.menuBar.classroomSubmitted': 'ていしゅつずみ ✓',
     'gui.menuBar.classroomReturned': 'へんきゃくずみ ✓',
@@ -286,13 +329,19 @@ export default {
     'gui.classroom.studentJoin.codeLabel': 'さんかコード（せんせいがみせている 6 もじ）',
     'gui.classroom.studentJoin.teacherQuestion':
         'あなたはせんせいですか？ クラスをつくると、せいとにくばるさんかコードがでます。',
+    'gui.classroom.error.joinCodeLength':
+        'さんかコードは 6 もじです。せんせいがだしているコードとみくらべて、もういちどいれてください。',
+    'gui.classroom.error.joinCodeInvalidChars':
+        'このさんかコードには、つかえないもじがはいっています。せんせいがだしているコードと 1 もじずつみくらべて、もういちどいれてください。',
     'gui.classroom.error.invalidJoinCode':
         'このさんかコードのかだいはみつかりませんでした。せんせいがだしているコードと 1 もじずつみくらべて、もういちどいれてください。',
     'gui.classroom.error.classroomInactive': 'このかだいはおわっています。',
     'gui.classroom.error.classroomInactiveJoin':
         'このかだいはおわっています。いまのかだいのさんかコードを、せんせいにきいてください。',
     'gui.classroom.error.classroomInactiveSubmit':
-        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにしらせてください。',
+        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.classroomInactiveSubmitMobile':
+        'このかだいはおわったので、ていしゅつできません。さくひんは［ファイル］→［なまえをつけてほぞん...］でのこして、せんせいにつたえてください。',
     'gui.classroom.studentStatus.teacherComment': 'せんせいから',
     'gui.classroom.previousComment.context': 'ぜんかいのかだい「{assignmentName}」',
     'gui.classroom.previousComment.contextNoName': 'ぜんかいのかだい',
@@ -301,40 +350,29 @@ export default {
     'gui.classroom.studentJoin.hintTitle': 'ヒント',
     'gui.classroom.studentJoin.historyLabel': 'まえにさんかしたかだい',
     'gui.classroom.studentJoin.historyPlaceholder': 'これまでにさんかしたクラス・かだいのさんかコード',
+    'gui.classroom.studentSeat.seatLost': 'もういちど、しゅっせきばんごうをえらんでください。',
     'gui.classroom.studentSeat.prompt': 'しゅっせきばんごうをえらんでください',
-    'gui.classroom.studentSeat.join': 'さんかする',
+    'gui.classroom.studentSeat.join': 'はい、{seatNumber} ばんです',
     'gui.classroom.studentSeat.numberInputLabel': 'しゅっせきばんごう',
     'gui.classroom.studentSeat.numberInputPlaceholder': '1〜{seatCount}',
     'gui.classroom.studentSeat.numberSubmit': 'このばんごうにする',
     'gui.classroom.studentSeat.numberToggle': 'ばんごうがみつからないとき',
     'gui.classroom.studentSeat.reselect': 'えらびなおす',
     'gui.classroom.studentSeat.numberError': '1から{seatCount}までのすうじをいれてください。',
-    'gui.classroom.studentSeat.alreadyRequested':
-        'しゅっせきばんごう{seatNumber}はつかわれています。いませんせいにおねがいしているところなので、すこしまっていてください。',
-    'gui.classroom.studentSeat.inUse': 'しよう\nちゅう',
     'gui.classroom.studentSeat.previousSeat': 'ぜんかいは {seatNumber} ばんでした',
-    'gui.classroom.studentSeat.idleGuide':
-        'じぶんのばんごうが『しようちゅう』でも、おしてだいじょうぶ。せんせいにせきをあけてもらえます',
-    'gui.classroom.studentSeat.previousTakenGuide':
-        'しようちゅうでもおしてください。せんせいにせきをあけてもらえます',
-    'gui.classroom.studentSeat.confirmTitle': 'しゅっせきばんごう {seatNumber} でさんかします',
-    'gui.classroom.studentSeat.confirmNote':
-        'じぶんのばんごうであっていますか？ ほかのひとのばんごうでさんかすると、そのひとがさんかできなくなります。たしかめてから「さんかする」をおしてください。',
+    'gui.classroom.studentSeat.confirmTitle':
+        'あなたのしゅっせきばんごうは {seatNumber} ばんでまちがいありませんか？',
     'gui.classroom.kicked.banner.title': 'せんせいによってかだいからたいしつさせられました。',
     'gui.classroom.kicked.banner.subtitle':
         '「{className}」にもういちどさんかするには、しゅっせきばんごうをえらびなおしてください。',
-    'gui.classroom.kickRequest.title': 'しゅっせきばんごう {seatNumber} のせきをあけてもらいますか？',
-    'gui.classroom.kickRequest.body':
-        'じぶんのばんごうなのに、ほかのひとがつかっているときにつかいます。せんせいがかくにんしてからせきをあけます。',
-    'gui.classroom.kickRequest.reasonPlaceholder': 'にんい：せんせいへひとこと（200もじまで）',
-    'gui.classroom.kickRequest.cancel': 'やめる',
-    'gui.classroom.kickRequest.submit': 'せんせいにおねがいする',
-    'gui.classroom.kickRequest.pendingBanner':
-        'しゅっせきばんごう{seatNumber}のたいしつをせんせいにいらいちゅうです…',
-    'gui.classroom.kickRequest.pendingNote':
-        'せんせいにとどいています。せんせいがかくにんしにきます。まつあいだスモウルビーをつかっていてもかまいません。せきがあいたら、じどうでそのせきでさんかします。',
+    'gui.classroom.seatWaiting.title': 'しゅっせきばんごう {seatNumber} のせきを、せんせいがよういしています',
+    'gui.classroom.seatWaiting.note':
+        'すこしまっていてください。よういができたら、じどうではじまります。1 ぷんまってもはじまらないときは、せんせいにこえをかけてください。',
+    'gui.classroom.seatWaiting.callTitle': 'てをあげて、せんせいをよんでください',
+    'gui.classroom.seatWaiting.callNote':
+        'しゅっせきばんごう {seatNumber} のせきをまっています。せんせいには、もうしらせてあります。',
     'gui.classroom.kickRequest.rejectedBanner':
-        'しゅっせきばんごう{seatNumber}のたいしつはじゅりされませんでした。べつのせきをえらぶか、もういちどいらいをだしてください。',
+        'せんせいが、しゅっせきばんごう{seatNumber}のせきをよういしませんでした。せんせいにこえをかけてください。',
     'gui.classroom.studentJoined.seat': 'しゅっせきばんごう{seatNumber}',
     'gui.classroom.studentJoined.start': 'はじめる',
     'gui.askAi.lead': 'ここで AI がすること:',
@@ -381,8 +419,19 @@ export default {
     'gui.classroom.submitDone.backToTodayNote': '『{name}』',
     'gui.classroom.refresh': 'よみこみなおす',
     'gui.classroom.joinCode.fullscreenShort': 'ぜんがめん',
+    'gui.classroom.error.networkUnreachableStudent':
+        'サーバーにつながりませんでした。インターネットにつながっているかたしかめて、なおらなければせんせいにつたえてください。',
+    'gui.classroom.error.uploadFailedSubmit':
+        'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［コンピューターにほぞんする］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.uploadFailedSubmitMobile':
+        'さくひんをおくれませんでした。すこしまってから、もういちどていしゅつしてください。なおらなければ、さくひんは［ファイル］→［なまえをつけてほぞん...］でのこして、せんせいにつたえてください。',
+    'gui.classroom.error.uploadFailed':
+        'ファイルをアップロードできませんでした。すこしまってから、もういちどためしてください。',
     'gui.classroom.error.joinTitle': 'さんかできませんでした',
     'gui.classroom.error.switchSeatTitle': 'せきをきりかえられませんでした',
+    'gui.classroom.error.urlJoinKept':
+        'いまのかだい（{assignmentName}）のままです。URLのかだいはひらけませんでした。{reason}',
+    'gui.classroom.error.urlJoinKeptNoName': 'いまのかだいのままです。URLのかだいはひらけませんでした。{reason}',
     'gui.classroom.error.switchSeatNoJoinCode':
         'このかだいにはいまさんかコードがないので、ここではしゅっせきばんごうをえらびなおせません。せんせいにしゅっせきばんごうをつたえてください。',
     'gui.classroom.error.seatTaken': 'このせきはすでにつかわれています。べつのせきをえらんでください。',
@@ -486,7 +535,7 @@ export default {
     'gui.classroom.statusIcon.submitted': 'ていしゅつずみ',
     'gui.classroom.statusIcon.notSubmitted': 'みていしゅつ',
     'gui.classroom.statusIcon.returned': 'へんきゃくずみ',
-    'gui.classroom.statusIcon.kickRequested': 'たいしついらいあり',
+    'gui.classroom.statusIcon.kickRequested': 'せきをまっています',
     'gui.classroom.statusIcon.occupied': 'しようちゅう',
     'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
     'gui.carousel.prev': 'まえへ',
@@ -536,13 +585,14 @@ export default {
     'gui.alerts.thumbnailSuccess': 'サムネイルをせっていしました。',
     'gui.alerts.thumbnailError': 'サムネイルをせっていできませんでした。あとでもういちどおためしください。',
 
-    'gui.koshienTestModal.title': 'スモウルビーこうしえんのAIをためす',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（koshien-test-modal.css の .title）
+    'gui.koshienTestModal.title': 'スモウルビー\u200Bこうしえんの\u200BAIをためす',
     'gui.koshienTestModal.tooLong':
         'このAIは おおきすぎて、URLで ビューアに わたせません。Ruby（.rb）ファイルとして ほぞんし、ビューアから よみこんで ためしてください。',
     'gui.koshienTestModal.downloadAi': 'AIを ファイルに ほぞん',
     'gui.koshienSettingsModal.title': 'こうしえんのれんしゅうせってい',
     'gui.koshienSettingsModal.map': 'れんしゅうマップ',
-    'gui.koshienSettingsModal.side': 'じぶんのプレイヤー',
+    'gui.koshienSettingsModal.side': 'じぶんのプレイヤー（スタートいち）',
     'gui.koshienSettingsModal.rival': 'あいてのAI',
     'gui.koshienSettingsModal.rivalGoal': 'ゴールゆうせん',
     'gui.koshienSettingsModal.rivalItem': 'アイテムゆうせん',
@@ -566,6 +616,7 @@ export default {
     'gui.koshienMockPanel.statusPlaying': 'プレイちゅう',
     'gui.koshienMockPanel.statusCompleted': 'ゴール！',
     'gui.koshienMockPanel.statusTimeup': 'タイムアップ',
+    'gui.koshienMockPanel.statusHalted': 'エラーでていし',
     'gui.koshienMockPanel.tipCoordinate': 'ざひょう',
     'gui.koshienMockPanel.tipMap': 'マップ',
     'gui.koshienMockPanel.tipItem': 'アイテム',
@@ -756,7 +807,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.arrayKeys':
         '「{ SOURCE }」はスモウルビーではつかえません。\nkeys と values はハッシュでつかいます。はいれつのようそをじゅんにみるときは { NAME }.each do |x| をつかいます。',
     'gui.smalruby3.rubyToBlocksConverter.compareNil':
-        '「{ SOURCE }」はスモウルビーではつかえません。\nnil とくらべることはできません。からかどうかをしらべるときは、さきに { NAME } = "" といれておき、{ NAME } { OPERATOR } "" とくらべます。',
+        '「{ SOURCE }」はスモウルビーではつかえません。\nnil かどうかをしらべるときは、{ NAME } == nil のようにかきます。',
     'gui.smalruby3.rubyToBlocksConverter.compareWhole':
         '「{ SOURCE }」はスモウルビーではつかえません。\nはいれつやハッシュは、まるごとくらべられません。なかみを 1 つずつくらべるか（れい: @a[0] == 1、@h[:a] == 1）、からかどうかをしらべます（れい: @a.empty?、@h.empty?）。',
     'gui.smalruby3.rubyToBlocksConverter.compareOther':
@@ -1345,7 +1396,9 @@ export default {
     'gui.smalruby3.blockDisplayModal.operator_mod': '(　) を (　) でわったあまり',
     'gui.smalruby3.blockDisplayModal.operator_round': '(　) をししゃごにゅう',
     'gui.smalruby3.blockDisplayModal.operator_mathop': '(　) の [ぜったいち▼]',
-    'gui.extensionLibrary.showAllExtensions': 'すべてのかくちょうきのうをひょうじ',
+    // 折り返しの目印（\u200B）は extension-library.css の .title と .show-all-extensions-text が使う。見出しは上流の訳に足したもの
+    'gui.extensionLibrary.chooseAnExtension': 'かくちょう\u200Bきのうを\u200Bえらぶ',
+    'gui.extensionLibrary.showAllExtensions': 'すべての\u200Bかくちょうきのうを\u200Bひょうじ',
 
     // MicroBit More - Tilt gesture labels (override to match microbit extension)
     'mbitMore.gesturesMenu.tiltUp': 'うえにかたむいた',
@@ -2200,7 +2253,6 @@ export default {
     'gui.rubyToolbar.continueRunTitle': 'とめたところからつづける',
     'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} ぎょう）',
     'gui.commandList.title': 'めいれいいちらん',
-    'gui.commandList.close': 'めいれいいちらんをとじる',
     'gui.commandList.search': 'めいれいをさがす（れい: くりかえす、ひょうじ）',
     'gui.commandList.empty': 'あうめいれいがありません。ほかのことばでさがしてください。',
     'gui.commandList.statement': 'ぶん',
@@ -2231,6 +2283,8 @@ export default {
         '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodyExpired':
         '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+    'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［なまえをつけてほぞん...］で ほぞんしてください。うつると、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.move': 'うつる',
     'gui.classroom.classAssignments.currentExpired':
         'いまの かだい「{name}」は ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
@@ -2241,7 +2295,7 @@ export default {
     'gui.classroom.classAssignments.confirm.submitThenSwitch': 'ていしゅつしてから うつる',
     'gui.classroom.classAssignments.seat': 'しゅっせきばんごう{seat}',
     'gui.classroom.classAssignments.kickPending':
-        '「{name}」の しゅっせきばんごう{seat}を あけるよう せんせいに たのみました。まつあいだも、いまの かだいを つづけられます。',
+        '「{name}」の しゅっせきばんごう{seat}の せきを、せんせいが よういしています。まつあいだも、いまの かだいを つづけられます。',
     'gui.classroom.classAssignments.todayPinned': 'せんせいが きめた きょうの かだい',
     'gui.classroom.classAssignments.today': 'きょうの かだい',
     'gui.classroom.classAssignments.todayCurrent': 'いま とりくんでいます',
@@ -2251,10 +2305,15 @@ export default {
     'gui.classroom.classAssignments.back': 'もどる',
     'gui.classroom.classAssignments.lessonDate': 'じゅぎょうび {date}',
     'gui.classroom.classAssignments.lessonDateUndecided': 'じゅぎょうび みてい',
+    'gui.classroom.classAssignments.past': 'これまでの かだい（{count}）',
     'gui.classroom.classAssignments.later': 'これからの かだい（{count}）',
     'gui.classroom.classAssignments.noSeat':
-        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに しらせてください。',
-    'gui.classroom.classAssignments.kickRejected': 'しゅっせきばんごう{seat}の いらいは うけつけられませんでした。',
+        'この かだいには しゅっせきばんごう{seat}の せきが ありません。せんせいに つたえてください。',
+    'gui.classroom.classAssignments.kickPendingCall':
+        'てをあげて、せんせいを よんでください。「{name}」の しゅっせきばんごう{seat}の せきを まっています。',
+    'gui.classroom.classAssignments.kickStop': 'まつのを やめる',
+    'gui.classroom.classAssignments.kickRejected':
+        'せんせいが、しゅっせきばんごう{seat}の せきを よういしませんでした。せんせいに こえを かけてください。',
     'gui.classroom.classAssignments.open': 'かだいの いちらん',
     'gui.classroom.stream.today': 'きょうの かだい',
     'gui.classroom.stream.kindNew': 'あたらしい かだい',

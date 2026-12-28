@@ -230,9 +230,10 @@ const NodeTypeChecks = {
     /**
      * Whether a side of a comparison (`==`, `>=`) is something its input can hold: a number, a string,
      * a block, or a symbol, which becomes its block. `nil`, an array, a hash, `self`, a regular
-     * expression and a constant have no block: put in the input, they were lost, and `@s == nil` came
-     * back as `@s == 0` (issue #4739). The `ruby_*` block of a call that could not be converted
-     * (`foo.bar == 1`) is a block too: it is told as an error by itself, naming `foo.bar`.
+     * expression and a constant have no block: put in the input, they were lost, and `@s == self` came
+     * back as `@s == 0` (issue #4739). `==` and `!=` take `nil` out before this (issue #3141). The
+     * `ruby_*` block of a call that could not be converted (`foo.bar == 1`) is a block too: it is told
+     * as an error by itself, naming `foo.bar`.
      * @param {*} value - A receiver or an argument.
      * @returns {boolean} true for a value that can be compared.
      */

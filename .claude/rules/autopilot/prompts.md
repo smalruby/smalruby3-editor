@@ -18,6 +18,10 @@ paths:
 - フェーズ名 ↔ ファイル名の対応は `phases.js` の `PHASE_BY_COMMAND`（`skill` = basename）。
 - daemon 経由の run は**起動時スナップショット**のプロンプトを読む。プロンプト編集は
   daemon 再起動まで反映されない。
+- プロンプトから道具を呼ぶときは **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/<道具>`**、`node -e` では
+  `require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/<ファイル>")` と書く（`AUTOPILOT_TOOLS` は daemon の checkout の絶対パス）。
+  `tools/autopilot/…` と相対パスで書くと、develop を取りこんでいない topic の worktree の**古い版**が動き、プロンプトと合わない
+  （`test/worker-tools-dir.test.js` が見張る）。変更中の画面そのものを見るとき（verify の `MONITOR_HTML`）だけ worktree のものを使う。
 
 ## プロンプト本文の必須要素（コントラクト準拠）
 
@@ -51,10 +55,10 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 `scopedRuleFilesFor` で変更ファイルに `paths:` が合うルールも選んでから読む（#921。paths 付きのルールは
 差分を読むだけでは読み込まれない）。指摘は Must / Question / FYI に 3 分類し、**1 回のレビューの全指摘を 1 コメントに
 まとめる**（`renderReviewFindingsComment`。先頭マーカー `<!-- autopilot-review-findings round=N -->`・
-2 行目に件数サマリ・各指摘に `**[M1]**` / `**[Q1]**` / `**[FYI1]**` の連番 ID。再レビューは
+2 行目に件数サマリ・次に扱いごとの数・各指摘の行の頭に扱いの印（`✅ 修正済み`・`⏭️ 見送り` など。`FINDING_FLAGS`）と `**[M1]**` / `**[Q1]**` / `**[FYI1]**` の連番 ID。再レビューは
 `nextReviewFindingNumbers` で連番を継続・#1248）。指摘ごとの別コメントや別のサマリコメントを
 出すのは逸脱。対応方針は Must=修正 / Question=基本は修正・見送るときも follow-up の sub-issue を
-作り、結果の `followUps` で daemon に渡して autopilot に乗せる（仕様の選択だけ人間へ・#3785）/ FYI=簡単なら修正（振る舞いが変わる・設定値が増える・infra の変更が
+作り、結果の `followUps` で daemon に渡して autopilot に乗せる（仕様の選択だけ人間へ・#3785。EPIC の子では「いま直す」か `decisions` の `follow-up`・`docs/autopilot/decision-promises.md`）/ FYI=簡単なら修正（振る舞いが変わる・設定値が増える・infra の変更が
 要るものは見送って理由を残す）（`addressReviewPolicyFor` が既定方針の唯一の真実）。指摘を
 「載せるだけ」で終わらせ、扱い（修正済み / 見送り理由 / follow-up 番号）の無い行を残すのは逸脱。`autopilot-address-review.md` は人間の ID 返信
 （「Q1はOK, FYI1は修正して」）を `planAddressReview` で解釈し、**人間の明示指示を既定方針より優先**
@@ -64,7 +68,7 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 ## EPIC の流れでは 🙋 を決まった理由に限る
 
 `AUTOPILOT_EPIC_FLOW=1`（PR の base が `topic/...`）のとき、プロンプトは 🙋（`signal:"hitl"`）を
-`hitlKind` の `diverge` / `environment` / `assist`（人間のサポート・セッションでの共同作業の頼み・#3821）/ `behavior`（振る舞いを変える直しを入れる前に聞く・#4281）に限り、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
+`hitlKind` の `story`（合意したストーリーが成り立たない）/ `environment` / `assist`（人間の手が無いと続けられない）に限り（implement までは `diverge` も）、ほかの判断は AI のおすすめで決めて結果の `decisions` に書く
 （`autonomous-contract.md` §2.6）。review は `mustCount` と `round` を必ず書く。EPIC の「決定待ち」まとめコメントを
 プロンプトが直接書くのは逸脱（daemon だけが書く）。
 
@@ -118,7 +122,7 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
 `parseAfterIssues`。正規表現は `^(?:<!--\s*)?ディレクティブ名:` + `im` フラグ）:
 
 - `autopilot-base: <branch>` — PR 先・worktree 分岐元。バッククォート囲み可・
-  行頭 HTML コメント内も可。
+  行頭 HTML コメント内も可。`topic/...` がもう無ければ、着手のときに daemon が develop に読みかえて行を消す。
 - `autopilot-after: #N [#M ...]` — 依存宣言。カンマ/空白区切り・複数行合算・`#` 省略可・
   重複除去。未完了判定は `unresolvedAfterIssues`（closed でも Project 終端でもないものは
   保守的に「未完了」扱い — 番号 typo に人間が気付けるように）。

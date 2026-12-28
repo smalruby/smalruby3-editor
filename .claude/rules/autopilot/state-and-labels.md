@@ -49,6 +49,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | `🙋 HITL` ラベル（Issue/PR 両面） | **daemon のみ**（face sync） | プロンプトは `hitl` / `signal=hitl` で希望を伝える（`hitlDesireFromResult`） |
 | Issue / PR への副作用（コメント・PR 作成・sub-issue 作成・commit・sub-issue の assignee / `🤖 autopilot` ラベル） | **プロンプト（worker）** | Issue 自体のプロパティは Project 状態と別物（#914） |
 | follow-up の Issue（worker が作ったもの）の Project・担当・`🤖 autopilot`・🙋・本文の `autopilot-base:` / `autopilot-after:` | **daemon のみ**（`applyFollowUpEnroll`） | worker は Issue を作って結果の `followUps` で渡すだけ。判断は `followUpEnrollPlan`（#3785） |
+| 消えた topic を指す本文の `autopilot-base:`（着手のとき） | **daemon のみ**（`resolveDispatchBase`） | 消すだけ。Kind=Task と、信用しない人が最後に書いた本文は書きかえない（#3793） |
 | PR の Draft/Ready・sticky コメント・その他投影ラベル | **daemon**（PR 投影・face sync） | Project が真実、PR 側は読み取り投影 |
 
 逸脱例: プロンプトが `gh project item-edit` を直接叩く / daemon 以外が 🙋 を付け外しする
@@ -63,6 +64,8 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | `🧭 tracking` | `TRACKING_LABEL` | 分解済み親のトラッカー（作業 item ではない） | daemon が**分解済み**（`subIssues.total > 0`）の Kind=EPIC に付与（`labelActions`）。**未分解 EPIC には付けない**（付けると `phaseForItem` が decompose 前に締め出して分解が走らないデッドロックになる・#680/#681/#1130）。**自動では外さない**（人間の手動トラッカー指定を潰さない） |
 | `⏳ waiting` | `WAITING_LABEL` | `autopilot-after` の先行 Issue 待ち | daemon が**毎 tick 状態から動的に導出**して付け外し（`waitingLabelAction`）。静的に一度付ける実装にしない |
 | `🔬 spike` | `SPIKE_LABEL` | 要件の相談・調査中（Discussing / triage・understand の質問 🙋 待ち） | daemon が**毎 tick 状態から導出**して付け外し（`isSpikeItem` → `labelActions`）。Issue 面だけ（PR は `skipSpike`）。終端に残ったものは healing が外す。人間の手動付与は扱わない（導出が正） |
+| `🐞 既存の不具合`・`📐 仕様の変更` | `EXISTING_BUG_LABEL`・`SPEC_CHANGE_LABEL` | 後続の EPIC へ出したものの種類（`docs/autopilot/decision-promises.md`） | daemon が後続の Issue を作るときにどちらか 1 つを付ける（`deferral.js`。`bugBasis` があれば前者）。release-check の worker とセッションが作る後続の Issue も同じ。状態からは導出しない（人間・セッションが付け替えてよい） |
+| `🔒 個人情報` | `PRIVACY_LABEL` | 後続の EPIC へ出したもののうち、人が分かる情報が見えてはいけない人に見える・端末に残るもの | 種類のラベルと別に付ける（`deferral.js`。`privacy` があれば）。付け方は `🐞`・`📐` と同じ |
 | `🧱 infra` | `INFRA_LABEL` | infra だけを変える Issue（infra-first・後方互換のみ・develop へ先行マージ） | Issue を作る側（decompose / 人間）が付ける。**daemon は読むだけ**（merge で GitHub の Issue を閉じない・`autopilot-after` の相手としては GitHub で closed まで未完了）。prod デプロイ成功で `Deploy Infra` workflow が閉じる |
 | `👥 human-review-required` | `HUMAN_REVIEW_LABEL` | 本人以外のレビューを必須にする PR | 人間が付ける。**autopilot は付けも外しもしない**（worker は workflow のファイルを push しないので、個人トークン経路の PR はもう作らない・#2902） |
 
@@ -103,6 +106,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
   daemon 側の実行は `src/epic-merge.js`。daemon.js には呼び出しだけを置く。
 - EPIC の流れかどうかは **PR の base が `topic/...`**（`isEpicFlowBase`）だけで決める。develop 宛ては従来どおり人間。
 - 途中の 🙋 は `hitlKind` の `diverge` / `must-exhausted` / `environment` / `assist`（頼み・#3821）/ `behavior`（振る舞いを変える直しを入れる前に聞く・#4281）だけ（EPIC そのものの設計は `design`）。
+  review と自動の直しでは `behavior` / `diverge` を受け取らず、`deferral.js` が後続の EPIC の Issue にする（`story` は止まる・#5391）。
   `assist` は状態を増やさず（Blocked + 🙋）、頼みを質問の置き場に 1 問の質問として載せる（`assistToQuestions`）。
   新しい 🙋 の理由を足すときは `epic-flow.js` の `HITL_KINDS` と `contract.js` の `VALID_HITL_KINDS` を対で直す
   （`DECISION_KINDS` / `VALID_DECISION_KINDS` も同じ）。
@@ -136,6 +140,8 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |
 | `<!-- autopilot-epic-decisions count=N -->`（`EPIC_DECISIONS_MARKER`・`epic-flow.js`） | EPIC の Issue の「決定待ち」まとめコメント（1 つ）。**書くのは daemon だけ**（worker は結果の `decisions` で渡す） | `nextEpicDecisionsBody` — 埋めた JSON と合わせて同じものは置きかえ、変わらなければ書かない（`upsertMarkedComment`） |
+| `<!-- autopilot-deferred stopped=0\|1 items=<鍵>:<Issue>,… -->`（`deferral.js`） | レビューから後続の EPIC へ出したものの記録（PR へのコメント・閉じた折りたたみ・#5391）。相談で止まった回数の正。**書くのは daemon だけ** | `deferredState`（Bot の同じ鍵があれば Issue を作らない。`stopped=1` を数えて 3 回で止まる） |
+| `<!-- autopilot-decisions-unsaved -->`（`UNSAVED_DECISIONS_MARKER`・`epic-flow.js`） | 決定待ちをまとめコメントに書けなかったときに、その分を EPIC に残すコメント（#5335）。**書くのは daemon だけ**。目印を `<!-- autopilot-epic-decisions` で始めない（まとめコメントの重複として消される） | run の結果 1 つにつき 1 回だけ（`appendEpicDecisions` の失敗のとき）。機械は読まない |
 | `<!-- autopilot-fix-reset round=N -->`（`FIX_RESET_MARKER`・`epic-flow.js`） | 人間が 🙋 を外した topic 宛ての PR の、Must の直しの回数の数え直し（#2721）。**書くのは daemon だけ** | `fixResetPlan` — いまの round で印があれば書かない。両方の面を外した解除は、直しが尽きたときに timeline から `fixResetRoundFromUnlabels`（印より後の人間の解除だけ・#2725）。数えるのは `roundSinceReset` |
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
 | `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
@@ -145,7 +151,6 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-credential-notice stages=<対象>:<段>@<期限>,… -->`（`credentialNoticeMarker`・`credentials.js`） | 上の Issue の本文の 2 行目と、足したコメントの 1 行目。どの対象をどの段まで知らせたか（#4646）。**書くのは daemon だけ** | `credentialNotices` → `credentialAlertPlan`（同じ期限・同じ段は 2 度知らせない） |
 | `<!-- autopilot-judgment-check assignee=<担当> keys=… -->`（`judgmentCheckMarker`・`judgment-ledger.js`） | AI の迷った判断の確かめの Issue の本文の 1 行目（#4281）。**書くのは daemon だけ**（組みこみのタスク `judgment-check`） | `pickJudgmentCheckIssue`（同じ担当の開いた Issue があれば聞かない）と、台帳の `asked` の印 |
 | `<!-- autopilot-seo-monthly month=YYYY-MM -->`（`seoMonthlyMarker`・`seo-monthly.js`） | 「SEO の月次」の人間待ちの Issue の本文の 1 行目（#4238）。**書くのは daemon だけ**（組みこみのタスク `seo-monthly`） | `findSeoMonthlyIssue`（Bot が作った、その月の目印か題の Issue があれば、閉じたものでも作らない。担当で絞らない） |
-| `<!-- autopilot-weekly-x-post week=YYYY-MM-DD -->`（`weeklyXPostMarker`・`weekly-x-post.js`） | 「今週のスモウルビー」の X の文案の人間待ちの Issue の本文の 1 行目（#4420）。**書くのは daemon だけ**（組みこみのタスク `weekly-x-post`） | `findWeeklyXPostIssue`（Bot が作った、その週の目印か題の Issue があれば、閉じたものでも作らない。担当で絞らない） |
 | `<!-- autopilot-recheck at=… from=… attempt=N state=S -->`（`recheckMarker`・`recheck.js`） | 外のものを待つ Issue の確かめ直しの結果のコメントの 1 行目（#4287）。次に確かめる日と回数の正。**書くのは daemon だけ**（組みこみのタスク `recheck`） | Bot の最後の目印（`latestRecheckRecord`）の次の日が来るまで確かめない・書かない（`recheckSchedule` / `selectDueRechecks`）。`ready` / `unknown` のあとは本文の日が変わるまで書かない |
 | `<!-- autopilot-release-verify-blocked round=N state=S -->`（`releaseVerifyBlockedMarker`・`release-check.js`） | リリース確認の AI の回（verify）でプレビューが無くて 🙋 で返すときの、トラッカーへの理由と次にすること（#3599）。**書くのは worker**（`bin/release-verify-blocked`） | `planReleaseVerifyBlockedPost` — 同じ round・同じ理由の Bot のコメントがあれば書かない |
 | `<!-- autopilot-release-ai-redo from=N -->`（`releaseAiRedoMarker`・`release-check.js`） | 人間の回に入ったリリース確認を、round N から AI の回でやり直す指示（#3944）。**書くのは daemon だけ**（`POST /release-check/ai-redo`。CLI は `tools/autopilot/bin/release-ai-redo`）。AI の回の判定は目印より後の結果だけで行う（`aiReleaseStartRound`） | `planReleaseAiRedo` — 同じ N の Bot の目印があれば書かない。AI の回のあいだ・観点が無いときは書かない |
@@ -155,6 +160,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-host dir=… -->`（`HOST_MARKER_PREFIX`・`task-issues.js`） | タスクの結果のコメント（`asked`）の 2 行目。ホストへの頼みの置き場（#4645）。**書くのは daemon だけ** | `latestHostHandoff`（同じ回の最後の結果のコメントの 2 行目だけを読む） |
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
+| `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
@@ -170,6 +176,6 @@ upsert/skip 計画を phases.js に、I/O を project.js/daemon に）にする�
 
 worker のエラー理由・watchdog の失敗理由など**コマンド出力由来の文字列を GitHub に
 surface するときは必ず `sanitizeForSurface`（`phases.js`）を通す**（トークン・API キー・
-JWT・PEM・URL クエリを redact、600 字で切り詰め）。新しい「GitHub にエラーを書く」経路を
+JWT・PEM・URL クエリを redact、600 字で切り詰め。URL クエリは、決まった `utm_` だけで値が短い英小文字・数字のときだけ残す）。新しい「GitHub にエラーを書く」経路を
 追加するとき、この関数を通さない実装は逸脱。生ログはローカル（daemon ログ / worktree）で
 確認する運用。

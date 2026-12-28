@@ -193,7 +193,7 @@ relay の呼び方: `POST /generate` に `purpose: "genai-takeover"` と、ク�
 「使わない」に変えると、生徒がページを再読み込みするかクラスの画面を開いたときに顔が消える（定期的な
 問い合わせはしない）。セッションが無効（401 / 410）なら顔を消す。通信できないときは localStorage に
 残した前の設定のまま出す。別のクラスに移る・退室すると消える。https 以外の URL は「使わない」と
-同じ扱いにする。先生側の設定画面は `docs/classroom/ui-ux.md` の「生成AI・ルビティー（クラス単位）」。
+同じ扱いにする。先生側の設定画面は `docs/classroom/screens/teacher-class-settings.md` の「このクラスで使う AI」。
 
 ### 生成AI の種類と URL
 

@@ -54,13 +54,13 @@
 
 ## スイッチ（独自。`toggle-switch/toggle-switch.jsx`）
 
-上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`、甲子園の練習ゲームの「広いログ」・`koshien-practice-game-wide-journal`）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
+上流に無い部品。**1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える**ときに使う（日本語タブのツールバーの「行番号と罫線」・`ruby-toolbar-rules`、日本語タブのツールバーの「命令一覧」・`ruby-toolbar-command-list`、ルビータブと日本語タブのツールバーの「自動置換」・`ruby-toolbar-auto-correct`、甲子園の練習ゲームの「広いログ」・`koshien-practice-game-wide-journal`。ツールバーに入りきらないときは `⋯` メニューのスイッチの項目にする・[`menus.md`](menus.md)）。アイコンだけのボタンの地の色で ON / OFF を表すと、人間にも見分けられなかったので、1 つのことの ON / OFF はスイッチにそろえる。形は VS Code の設定のトグル（つまみが左右に動く丸いトラック）を手本にし、色は主の色にそろえた。
 
 - **共有の部品**: `packages/scratch-gui/src/components/toggle-switch/toggle-switch.jsx` の `ToggleSwitch`（`checked`・`label`・`title`・`data-testid`・`onClick`）を使う。見た目は同じディレクトリの `toggle-switch.css` だけに書き、使う所の CSS に写しを作らない。高さは `size` で選ぶ（既定の `medium` は 32px でツールバー用、`small` は 24px で文字の行に並べるとき用）。メニューの項目をスイッチにするときは、項目に `role="switch"` と `aria-checked` を付け、直下に `SwitchTrack`（トラックとつまみだけ）を置く。クラス管理の先生の画面（`class-ai-settings.jsx`）は、色と大きさが違う別の部品のまま。
 - **切り替えボタンとの使い分け**: 2 つ以上の**並んだ選択肢から 1 つ選ぶ**（ステージの大きさ・スプライトの表示する / しない）は切り替えボタン。**1 つのことの ON / OFF だけ**で、ラベルに「何を」を書けば足りるもの（「行番号と罫線」「命令一覧」「自動置換」）はスイッチ。スイッチのラベルには「表示する」「使う」のような動詞を付けず、ON で何が見える・何が効くかの名前だけを書く（VS Code の設定と同じ）。
 - **道具・モードの切り替えには使わない**（[`README.md`](README.md) の「選ぶボタン」）。スイッチで切りかえてよいのは、見た目だけが変わるもの、または設定のように使う / 使わないを決めるもの（自動置換）で、押したあとの操作（何を押す・どこを触る）が変わらないもの。
 - **意味づけ**: `<button type="button" role="switch" aria-checked="true|false">`。ラベルはボタンの中の文字（トラックは `aria-hidden`）。ツールチップ（`title`）に、ON で何が起きるかを 1 文で書く。
-- **キーボード**: `Tab` で止まり、`Space` / `Enter` で 1 回ずつ入れ替える。エディタは、画面の部品（`body` そのものとチェックボックス以外）で起きた `keyup` の既定の動きを止めるので（`lib/vm-listener-hoc.jsx`。チェックボックスは [`inputs.md`](inputs.md) の「チェックボックス」）、`<button>` のままでは `Space` が効かない。`ToggleSwitch` が、自分の上で押し始めて離した `Space` で自分を押す（`keyup` は VM にも届く）。スイッチのほかの `<button>` には足していないので、`Enter` で押す（ボタンを押した直後にゲームのつもりで `Space` を押しても、もう一度押されない）。エディタのフォーカスを動かさないときは `mousedown` を `preventDefault()` する（マウスで押してもフォーカスは動かず、キーボードでは止まれる）。
+- **キーボード**: `Tab` で止まり、`Space` / `Enter` で 1 回ずつ入れ替える。エディタは、画面の部品（`body` そのものとチェックボックス以外）で起きた `keyup` の既定の動きを止めるので（`lib/vm-listener-hoc.jsx`。チェックボックスは [`inputs.md`](inputs.md) の「チェックボックス」）、`<button>` のままでは `Space` が効かない。`ToggleSwitch` が、自分の上で押し始めて離した `Space` で自分を押す（`keyup` は VM にも届く）。スイッチのほかの `<button>` には足していないので、`Enter` で押す（ボタンを押した直後にゲームのつもりで `Space` を押しても、もう一度押されない）。**右の列**（ステージ・練習ゲーム・コンソール・スプライトの一覧）のボタンとスイッチは、マウスか指で押すとフォーカスが外れ、続けて押した `Space` はゲームに届く（`lib/release-button-focus.js` を右の列の全体に 1 か所で付けてある。部品ごとに書かない）。キーボードで押したときはフォーカスが残る。押すと自分が消えるリンク（右の列の下の札）は、キーボードで押したときだけ、元に戻せる部品（もう片方の札のリンクか、旗の横の出し直せるボタン）へフォーカスを移す（`lib/use-strip-link-focus.js`・`studuino-right-column.jsx`）。理由は [`ADR 0012`](../../adr/0012-let-space-switch-checkboxes.ja.md)。エディタのフォーカスを動かさないときは `mousedown` を `preventDefault()` する（マウスで押してもフォーカスは動かず、キーボードでは止まれる）。
 
 | 状態 | 値 | トークン |
 |---|---|---|
@@ -116,7 +116,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 - 副ボタンの文字は、上の「独自の画面で使う形」（`$color-text`）と違って青にする。作り替えの設計で人間が「この案でよい」と答えたモックの副ボタン（白地・枠・青の文字）に合わせたもので、主ボタンと同じ色の文字で「押せるもの」とひと目で分かるようにするため。
 - 主ボタンは 1 画面に 1 つ（クラス管理の R2）。カードの下の「採点」「⚙ 設定」のような軽い操作はテキストボタンにする。
 - `variant="danger"`（採点を離れる確認の［戻る］だけ）は形だけ同じにしてあり、色は画面ごとの Issue で R4 に合わせて見直す。
-- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（[`../../classroom/source-code.md`](../../classroom/source-code.md)）。
+- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（`teacher-view-layout.jsx`。決まりは `.claude/rules/scratch-gui/classroom-ui.md`）。
 
 ## 生徒の「クラス」の主ボタンと導線の行（`classroom-modal/student-main-button.jsx`・`student-text-link.jsx`）
 
@@ -124,7 +124,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 **主ボタン 1 つを横幅いっぱい**（`StudentMainButton`・地 `$color-action`・高さはふつうの主ボタンより大きい 1.05rem の太字）にし、
 ほかの操作は**主ボタンの下の 1 行の文字リンク**（`StudentTextLink`・`$color-action`・0.8rem・下線）にまとめる。
 置き場の決まり（縦の順・導線の行の並び・右上は × だけ・確認の 2 つの形）の正は
-[`../../classroom/ui-ux.md`](../../classroom/ui-ux.md) の「生徒の画面の決まり」の「4. 置き場をそろえる」。
+[生徒の画面の決まり](../../classroom/screens/common-student.md)の「4. 置き場をそろえる」。
 
 | 部品 | 値 | トークン |
 |---|---|---|

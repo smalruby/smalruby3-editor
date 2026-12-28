@@ -69,7 +69,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-auto-correct` | button | 自動置換のスイッチ（ルビータブ・日本語タブ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-mode-furigana` | button | ふりがなモード |
 | `ruby-toolbar-mode-ruby` | button | Rubyモード |
-| `ruby-toolbar-command-list` | button | 命令一覧を出す・しまうスイッチ「命令一覧」（日本語タブのみ。`role="switch"`・`aria-checked`。ブラウザが覚える） |
+| `ruby-toolbar-command-list` | button | 命令一覧を出す・しまうスイッチ「命令一覧」（日本語タブと、レッスン中のルビータブ。`role="switch"`・`aria-checked`。ブラウザが覚える） |
 | `ruby-toolbar-rules` | button | 日本語タブの「行番号と罫線」のスイッチ（読むモード／書くモード。日本語タブのみ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-more-menu` | button | その他メニュー |
 | `ruby-toolbar-menu-download` | div | Rubyスクリプト保存（ルビータブのみ） |
@@ -77,6 +77,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-preview` | div | プレビュー（日本語タブでは「ルビーに直したものを確認」） |
 | `ruby-toolbar-menu-download-japanese` | div | 日本語のプログラムを保存（.txt）。日本語タブのときだけ |
 | `ruby-toolbar-menu-rules` | div | 「行番号と罫線」のスイッチの項目（日本語タブで、問題の約束を外してもツールバーが入りきらないときだけ。`role="switch"`・`aria-checked`） |
+| `ruby-toolbar-menu-auto-correct` | div | 「自動置換」のスイッチの項目（ルビータブでスプライト切替を外しても、日本語タブで余白を半分にしても、ツールバーが入りきらないときだけ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
@@ -103,7 +104,6 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `command-list-category-<id>` | section | なかまのまとまり（`control` / `operators` / `variables` / `lists` / `functions` / `console`、甲子園の拡張機能を足したときは `koshien`） |
 | `command-list-command-<id>` | button | 命令の行（押すとエディタに入れて最初の `□` を選ぶ。id は `ja-commands.js`） |
 | `command-list-empty` | p | 合う命令が無いときの一言 |
-| `command-list-close` | button | 引き出しを閉じる（引き出しのときだけ） |
 
 ### 問題の約束のポップアップ (`problem-settings-modal.jsx`)
 
@@ -139,6 +139,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `smalruby-console-lines` / `smalruby-console-line` | div | 行の一覧 / 1 行 |
 | `smalruby-console-input` | input | 答えの入力（`入力する` の待ちのあいだだけ） |
 | `smalruby-console-clear` / `smalruby-console-close` | button | 行を消す / ステージに戻す |
+| `stage-header-unfullscreen` | button | 全画面の上の帯の、全画面をやめるボタン（`stage-header.jsx`） |
 | `ruby-toolbar-menu-copy-problem-form` | div | 行番号と罫線つきでコピー（日本語モードのみ） |
 
 ### Target Selector (`target-selector.jsx`)
@@ -157,7 +158,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 
 ### Classroom Modal (`classroom-modal.jsx` ほか)
 
-クラス管理（先生・生徒）の data-testid は **[`docs/classroom/testing.md`](../../../docs/classroom/testing.md) の「data-testid 一覧」だけ**に書く（ここや `docs/classroom/ui-ux.md` に重複させない）。先生フローの自動化（`?devlogin=<DEV_BYPASS_TOKEN>` でのログインバイパス等）も同ファイルを参照。
+クラス管理（先生・生徒）の data-testid は、**[画面カタログ](../../../docs/classroom/screens/README.md)のその画面のファイル**に書く。ここには重複させない。先生フローの自動化（`?devlogin=<DEV_BYPASS_TOKEN>` でのログインバイパス等）は [`docs/classroom/testing.md`](../../../docs/classroom/testing.md)。
 
 ## Playwright MCP での操作例
 

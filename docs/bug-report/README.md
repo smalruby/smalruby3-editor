@@ -72,7 +72,7 @@ Google / Microsoft アカウントでログインし、開発者 (管理者) が
 
 ## 複数管理者
 
-管理者は **verified email** で照合される (classroom の co-teacher と同型)。最初の管理者は
+管理者は **Google のログイン**の **verified email** で照合される（報告を送る・自分の報告を見るのは Microsoft でもできる）。最初の管理者は
 `BOOTSTRAP_ADMIN_EMAILS` 環境変数でブートストラップし、以降は既存管理者が
 `POST /admin/admins` (または `/bug-report` スキル) で追加する。ブートストラップ管理者は
 API では削除できない。

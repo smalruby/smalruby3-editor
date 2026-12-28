@@ -18,7 +18,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         migrateGroups: () => Promise.resolve({}),
     },
 }));
-jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn() }));
+jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn(), warn: jest.fn() }));
 
 const oldGroup = { groupId: 'g1', name: '技術', year: 2026, schemaVersion: 2 };
 const otherGroup = { groupId: 'g2', name: '情報', year: 2026, schemaVersion: 2 };

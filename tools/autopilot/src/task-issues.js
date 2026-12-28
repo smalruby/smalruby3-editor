@@ -29,6 +29,7 @@ const crypto = require('crypto');
 const {
     isAutopilotBot, permissionLoginsFor, sanitizeForSurface, loginLabel, HOST_CHECKOUT_PREFIX,
 } = require('./phases');
+const { evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 const { hostHandoffText } = require('./monitor-assist');
 const { BUILTIN_TASKS, DEFAULT_TASK_TZ, parseTzOffset, parseCron, nextCronRun } = require('./tasks');
 
@@ -474,13 +475,19 @@ function renderTaskAskComment(rec, o) {
         codeBlock(text),
         ...(cut ? ['', '⚠️ 長いので途中までです。続きは、この Issue の本文を読んでから決めてください。'] : []),
         '',
-        `- 予定: ${o.task.cron ? `\`${o.task.cron}\`・次は ` : ''}${jstLabel(rec.next)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
+        `- 予定: ${o.task.cron ? `\`${o.task.cron}\`・` : ''}${askedRunLabel(rec, o.task)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
         `- 前回の結果: ${o.last ? `${OUTCOME_LABELS[o.last.outcome]}（${o.last.run} 回目・${jstLabel(o.last.at)}）` : 'まだ無い'}`,
         ...(o.last && o.last.summary ? ['', quote(safeText(o.last.summary, 600))] : []),
         '',
         '**人間の対応**: 動かしてよければ、GitHub で `🙋 HITL` を外してください（書きこみの権限がある人間が外したときだけ動きます）。'
             + '以後は、本文を変えないかぎり、もう聞きません。止めるときは `🙋 HITL` を付けるか、Issue を閉じてください。',
     ].join('\n');
+}
+
+/** 聞く回の予定。聞いた時に過ぎていれば「次」ではなく、外したあとの tick ですぐ行う（{@link isTaskDue}） */
+function askedRunLabel(rec, task) {
+    if (isTaskDue(rec, rec.at)) return `${jstLabel(rec.next)} を過ぎているので、外すとまもなく 1 回行います`;
+    return `${task.cron ? '次は ' : ''}${jstLabel(rec.next)}`;
 }
 
 /** 人間でないものが 🙋 を外したので、ゴーサインとみなさなかったことを書く行（#5042） */
@@ -558,6 +565,9 @@ function askedLines(questions, assist) {
         for (const o of q.options || []) {
             out.push(`- \`${line(o.key, 40).replace(/`/g, '')}\` ${line(o.label, 200)}${o.desc ? ` — ${line(o.desc, 300)}` : ''}${q.recommended === o.key ? ' **（おすすめ）**' : ''}`);
         }
+        // AI の評価（#5331）。モニターでは答えられないので、根拠もここで読めるようにする。入れ子の字下げは残す
+        const evaluation = evaluationLines(q);
+        if (evaluation.length) out.push('', '**AI の評価**', '', ...evaluation.map((l) => /^ */.exec(l)[0] + line(l, MAX_EVALUATION_LINE)));
         out.push('');
     }
     if (assist) {

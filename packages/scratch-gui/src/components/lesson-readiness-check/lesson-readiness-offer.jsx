@@ -5,6 +5,9 @@ import PropTypes from 'prop-types';
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
+import { hintViewport } from '../../lib/lessons/hint-targets';
+import { readinessOfferPlace } from '../../lib/lessons/readiness-placement';
+import { useMeasuredPlace } from '../../lib/lessons/use-measured-place';
 import styles from './lesson-readiness-offer.css';
 
 const messages = defineMessages({
@@ -16,7 +19,7 @@ const messages = defineMessages({
     detail: {
         id: 'gui.lessons.readiness.offerDetail',
         defaultMessage:
-            'It checks what this course uses with {count} questions. If you miss one, it recommends a challenge.',
+            'It checks what this course uses with {count, plural, one {# question} other {# questions}}. If you miss one, it recommends a challenge.',
         description: 'Second line of the readiness check offer. {count} is the number of questions',
     },
     yes: {
@@ -31,12 +34,22 @@ const messages = defineMessages({
     },
 });
 
+// スマホではサイドレールの右に収める。レールの無い画面では CSS の既定（画面の真ん中）
+const measurePlace = () => readinessOfferPlace(hintViewport(document, window));
+
 const LessonReadinessOffer = ({ count, onSkip, onYes }) => {
     const intl = useIntl();
     const titleId = useId();
+    const place = useMeasuredPlace(measurePlace);
     if (typeof document === 'undefined') return null;
     return createPortal(
-        <div className={styles.dialog} role="dialog" aria-labelledby={titleId} data-testid="lesson-readiness-offer">
+        <div
+            className={styles.dialog}
+            role="dialog"
+            aria-labelledby={titleId}
+            data-testid="lesson-readiness-offer"
+            style={place}
+        >
             <div className={styles.title} id={titleId}>
                 {intl.formatMessage(messages.title)}
             </div>
