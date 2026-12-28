@@ -469,26 +469,33 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                 />
             </ClassroomButton>
             <span className={styles.standardFooterEnd}>
-                <span className={styles.standardMuted} data-testid="classroom-standard-summary">
-                    {count > 0 ? (
-                        <FormattedMessage
-                            defaultMessage={
-                                '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} ' +
-                                'other { (# already created were left out)}}. ' +
-                                'Several go into the topic named after their unit.'
-                            }
-                            description="Footer of the standard assignments: how many are checked, and how many already created hours the unit check left out (#3432)"
-                            id="gui.classroom.standard.summaryChecked"
-                            values={{ count, skipped: skippedCount }}
-                        />
-                    ) : (
-                        <FormattedMessage
-                            defaultMessage="Check the hours to create."
-                            description="Footer of the standard assignments: nothing checked, so nothing can be created yet (#3467)"
-                            id="gui.classroom.standard.summaryNone"
-                        />
-                    )}
-                </span>
+                {/* 押したボタンのすぐ左に、件数の文の代わりに出す（#5460）。チェックが無ければ押せないので、チェックを促す文のほうを出す。 */}
+                {busyInAnotherTab && count > 0 ? (
+                    <span className={styles.standardAssignNote} data-testid="classroom-standard-busy" role="status">
+                        <FormattedMessage {...tabLockMessages.busy} />
+                    </span>
+                ) : (
+                    <span className={styles.standardMuted} data-testid="classroom-standard-summary">
+                        {count > 0 ? (
+                            <FormattedMessage
+                                defaultMessage={
+                                    '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} ' +
+                                    'other { (# already created were left out)}}. ' +
+                                    'Several go into the topic named after their unit.'
+                                }
+                                description="Footer of the standard assignments: how many are checked, and how many already created hours the unit check left out (#3432)"
+                                id="gui.classroom.standard.summaryChecked"
+                                values={{ count, skipped: skippedCount }}
+                            />
+                        ) : (
+                            <FormattedMessage
+                                defaultMessage="Check the hours to create."
+                                description="Footer of the standard assignments: nothing checked, so nothing can be created yet (#3467)"
+                                id="gui.classroom.standard.summaryNone"
+                            />
+                        )}
+                    </span>
+                )}
                 <ClassroomButton
                     dataTestId="classroom-standard-create"
                     disabled={busy || targetIds.length === 0}
@@ -562,11 +569,6 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             {indexFailed || prepareFailed ? (
                 <p className={styles.standardError} data-testid="classroom-standard-error" role="alert">
                     <FormattedMessage {...standardMessages.loadFailed} />
-                </p>
-            ) : null}
-            {busyInAnotherTab ? (
-                <p className={styles.standardAssignNote} data-testid="classroom-standard-busy" role="status">
-                    <FormattedMessage {...tabLockMessages.busy} />
                 </p>
             ) : null}
             {confirming ? (

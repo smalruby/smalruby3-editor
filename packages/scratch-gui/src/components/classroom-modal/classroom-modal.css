@@ -7846,10 +7846,6 @@ $seat-tile-min: 36px;
     padding: 0;
 }
 
-.standard-view .standard-assign-note {
-    margin-bottom: $space-small;
-}
-
 .standard-view .form-footer {
     flex: none;
     margin-top: $space-small;
@@ -8080,6 +8076,11 @@ $seat-tile-min: 36px;
     align-items: center;
     gap: 0.75rem;
     margin-left: auto;
+}
+
+/* 狭い画面では折り返す。縮まないと、右の［N 件を作成］が画面の外へ出る。 */
+.standard-footer-end .standard-assign-note {
+    flex-shrink: 1;
 }
 
 /* 課題の行の「📘 第 N 時」（R5: 文字のラベル）。 */

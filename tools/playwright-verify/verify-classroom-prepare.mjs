@@ -586,16 +586,37 @@ const SCENES = {
         for (const id of [`classroom-class-open-${one}`, 'classroom-board-tab-classwork', 'classroom-board-create-menu', 'classroom-board-create-standard']) await tab.click(tid(id));
         await tab.click(tid('classroom-standard-series-check-chat'));
         const create = tab.locator(tid('classroom-standard-create'));
+        const summary = tab.locator(tid('classroom-standard-summary'));
+        // 知らせの前とあとで、動いてはいけないもの（一覧・右の枠・2 つのボタン）の場所。
+        const places = async () => {
+            const boxes = {};
+            for (const id of ['list', 'detail', 'cancel', 'create']) boxes[id] = await tab.locator(tid(`classroom-standard-${id}`)).boundingBox();
+            return JSON.stringify(boxes);
+        };
+        await tab.waitForSelector(tid('classroom-standard-detail-goal'));
+        const before = await places();
         await create.click();
         const busy = tab.locator(tid('classroom-standard-busy'));
         const told = await busy.innerText();
         t.check('P7 クラスの画面でも、ほかのタブで作っていることを伝える', told.includes('ほかのタブで作っているところです。'), told);
         t.check('P7 失敗（赤い字）に見せない', (await tab.locator(tid('classroom-error')).count()) === 0);
         t.check('P7 チェックが残り、もう一度押せる', /\d+ 件を作成/.test(await create.innerText()) && (await create.isEnabled()), await create.innerText());
+        const [note, button] = [await busy.boundingBox(), await create.boundingBox()];
+        const gap = Math.round(button.x - (note.x + note.width));
+        const middle = Math.round(Math.abs(note.y + note.height / 2 - (button.y + button.height / 2)));
+        t.check('P7 知らせが、押したボタンと同じ帯の、すぐ左に出る', gap >= 0 && gap <= 24 && middle <= 2, `間 ${gap}px・上下のずれ ${middle}px`);
+        t.check('P7 知らせは、件数の文の代わりに出る', (await summary.count()) === 0);
+        const after = await places();
+        t.check('P7 知らせが出ても、一覧・右の枠・ボタンが動かない', after === before, `${before} → ${after}`);
         const fit = await t.fits('classroom-standard-create', tab);
         t.check('P7 知らせが出ても、決定のボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
         console.log(`     知らせが出ているときの決定のボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
         await tab.screenshot({ path: shotPath('assign-class-tabs-busy.png') });
+        // 1300×600 の画面を 200% に拡大したときの幅。知らせが折り返さないと、押すボタンが画面の外へ出る。
+        await tab.setViewportSize({ width: 650, height: 600 });
+        const narrow = await create.boundingBox();
+        t.check('P7 狭い画面でも、知らせがボタンを画面の外へ押し出さない', narrow.x + narrow.width <= 650, `ボタンの右端 ${Math.round(narrow.x + narrow.width)}px`);
+        await tab.setViewportSize({ width: 1300, height: 600 });
         release();
         await t.finished();
         // 本当の失敗（通信）は、赤い字のまま。
@@ -606,6 +627,7 @@ const SCENES = {
         const why = await error.innerText();
         const color = await error.evaluate((el) => getComputedStyle(el).color);
         t.check('P7 通信が切れたときは赤い字で出て、ほかのタブの知らせは消える', why !== '' && /^rgb\((1[5-9]\d|2\d\d), \d{1,2}, \d{1,2}\)$/.test(color) && (await busy.count()) === 0, `${why} ${color}`);
+        t.check('P7 知らせが消えると、件数の文に戻る', /\d+ 件を選んでいます/.test(await summary.innerText()));
         await tab.unroute(/\/classrooms$/, lose);
         await create.click();
         await tab.waitForSelector(tid('classroom-standard-success'), { timeout: 2 * WAIT });
