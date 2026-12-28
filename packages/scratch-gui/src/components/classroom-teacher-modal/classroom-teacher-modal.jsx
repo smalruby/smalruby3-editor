@@ -823,6 +823,7 @@ const ClassroomTeacherModal = ({
                                 isOpen={notificationsCenter.isOpen}
                                 notifications={notificationsCenter.notifications}
                                 unreadCount={notificationsCenter.unreadCount}
+                                onClose={notificationsCenter.handleCloseNotifications}
                                 onMarkAllRead={notificationsCenter.handleMarkAllRead}
                                 onOpenLink={notificationsCenter.handleOpenLink}
                                 onShowAll={notificationsCenter.handleShowAll}

@@ -10,7 +10,6 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
-import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -171,6 +170,7 @@ const TeacherNotifications = ({
     isOpen,
     notifications,
     unreadCount,
+    onClose,
     onMarkAllRead,
     onOpenLink,
     onShowAll,
@@ -178,12 +178,14 @@ const TeacherNotifications = ({
 }) => {
     const intl = useIntl();
     const preview = notifications.slice(0, PANEL_PREVIEW_COUNT);
-    // Esc はパネルを閉じ、フォーカスをベルへ戻す（#3484）。⋮ のメニューが開いていれば、先にそちらを閉じる。
+    // 外側を押すと閉じる（開いたままだと、名前のメニューがパネルの下に隠れる）。Esc はパネルを閉じ、
+    // フォーカスをベルへ戻す（#3484）。⋮ のメニューが開いていれば、先にそちらを閉じる。
+    const wrapperRef = useRef(null);
     const bellRef = useRef(null);
-    useEscapeLayer(isOpen, onToggle, { opener: bellRef });
+    useDismissMenu(isOpen, onClose, wrapperRef, { opener: bellRef });
 
     return (
-        <React.Fragment>
+        <div className={styles.notificationsWrapper} ref={wrapperRef}>
             <button
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.titleBarNotifications}
@@ -232,7 +234,7 @@ const TeacherNotifications = ({
                     )}
                 </div>
             )}
-        </React.Fragment>
+        </div>
     );
 };
 
@@ -240,6 +242,7 @@ TeacherNotifications.propTypes = {
     isOpen: PropTypes.bool.isRequired,
     notifications: PropTypes.arrayOf(PropTypes.object).isRequired,
     unreadCount: PropTypes.number.isRequired,
+    onClose: PropTypes.func.isRequired,
     onMarkAllRead: PropTypes.func.isRequired,
     onOpenLink: PropTypes.func.isRequired,
     onShowAll: PropTypes.func.isRequired,

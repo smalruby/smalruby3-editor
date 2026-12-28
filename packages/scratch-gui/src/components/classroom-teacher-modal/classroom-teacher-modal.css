@@ -526,6 +526,11 @@
     background-color: #f0f6ff;
 }
 
+/* ベルとお知らせのパネルをまとめる枠（外側を押したかの判定用）。ヘッダーの並びは変えない。 */
+.notifications-wrapper {
+    display: contents;
+}
+
 /* お知らせ (notification center #1111) bell button — 白一色。アバターの左。 */
 .title-bar-notifications {
     position: relative;
