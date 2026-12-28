@@ -83,6 +83,8 @@ const useTeacherGroups = ({
     // expired, the list is read again with the renewed one. The login: the teacher may come back with the same token.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
     // the menu bar's「いまの課題を開く」waits on the former only (#1199).
+    // One string, not an object: the same mark must not draw the screen again.
+    const loginAndToken = `${login} ${idToken}`;
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
     // The login whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
     const [groupsKnownFor, setGroupsKnownFor] = useState(null);
@@ -116,9 +118,9 @@ const useTeacherGroups = ({
             log.error('Failed to load groups:', err);
             return [];
         } finally {
-            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor({ login, idToken });
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(loginAndToken);
         }
-    }, [idToken, login, isCurrentLogin, isCurrentToken, handleTeacher401]);
+    }, [idToken, login, loginAndToken, isCurrentLogin, isCurrentToken, handleTeacher401]);
 
     /** Forget the classes: the next teacher must not see them, even when the list cannot be read. */
     const resetGroups = useCallback(() => {
@@ -528,11 +530,9 @@ const useTeacherGroups = ({
         ],
     );
 
-    const groupsSettled = !!groupsLoadedFor && groupsLoadedFor.login === login && groupsLoadedFor.idToken === idToken;
-
     return {
         groups,
-        groupsLoaded: !!idToken && (groupsSettled || groupsKnownFor === login),
+        groupsLoaded: !!idToken && (groupsLoadedFor === loginAndToken || groupsKnownFor === login),
         groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
         resetGroups,

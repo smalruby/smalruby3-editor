@@ -99,6 +99,19 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         expect(result.current.groupsLoaded).toBe(false);
     });
 
+    test('reading the list again in the same login does not draw the screen again by itself', async () => {
+        // A new mark on every reading would never stop when the reading is made anew on every drawing.
+        mockListGroups.mockRejectedValue(new Error('network'));
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        await act(async () => {});
+        const drawn = result.current;
+        await act(async () => {
+            await drawn.loadGroups();
+        });
+        expect(result.current).toBe(drawn);
+    });
+
     test('waits again after a login with the same token, when the login had expired without a list', async () => {
         mockListGroups.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
         const { result, rerender } = renderGroups('tok');

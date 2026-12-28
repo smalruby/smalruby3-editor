@@ -119,6 +119,20 @@ describe('useTeacherClassrooms — classroomsLoaded (#3572)', () => {
         },
     );
 
+    test('reading the list again in the same login does not draw the screen again by itself', async () => {
+        // A new mark on every reading would never stop when the reading is made anew on every drawing.
+        mockListClassrooms.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }));
+        const d = deps();
+        const hook = renderHook(() => useTeacherClassrooms(d));
+        await act(async () => {});
+        const drawn = hook.result.current;
+        expect(drawn.classroomsLoaded).toBe(true);
+        await act(async () => {
+            await drawn.loadClassrooms();
+        });
+        expect(hook.result.current).toBe(drawn);
+    });
+
     test('waits again after a login with the same token, when the login had expired without a list', async () => {
         mockListClassrooms.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
         const d = deps();
