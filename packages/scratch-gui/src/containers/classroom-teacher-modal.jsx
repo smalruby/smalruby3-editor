@@ -513,6 +513,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onPostAssignment: teacher.handlePostAssignment,
         onShowGoogleCourses: teacher.handleShowGoogleCourses,
         onLoadGoogleCourses: teacher.handleLoadGoogleCourses,
+        onChooseGoogleAccount: teacher.handleChooseGoogleAccount,
         onGoOnImport: teacher.handleGoOnImport,
         onImportCourses: teacher.handleImportCourses,
         onLeaveImport: teacher.handleLeaveImport,

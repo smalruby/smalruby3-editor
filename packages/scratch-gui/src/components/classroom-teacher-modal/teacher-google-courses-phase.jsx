@@ -6,7 +6,7 @@
  * overlay otherwise.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { isTutorialSeen, markClassroomTutorialSeen } from '../../reducers/classroom-tutorial.js';
@@ -83,6 +83,7 @@ const TeacherGoogleCoursesPhase = ({
     groups,
     idToken,
     onBack,
+    onChooseGoogleAccount,
     onCreateOwnClass,
     onGoOnImport,
     onImportCourses,
@@ -96,6 +97,18 @@ const TeacherGoogleCoursesPhase = ({
 
     const importing = googleImport.status !== 'idle';
     const canChoose = googleCoursesStatus === 'loaded' && googleCourses.length > 0;
+
+    // The link goes away while the classes are read: without this, the focus is nowhere when they are shown again.
+    const chosenAccountRef = useRef(false);
+    const handleChooseAccount = useCallback(() => {
+        chosenAccountRef.current = true;
+        onChooseGoogleAccount();
+    }, [onChooseGoogleAccount]);
+    const focusAccountLink = useCallback((link) => {
+        if (!link || !chosenAccountRef.current) return;
+        chosenAccountRef.current = false;
+        link.focus();
+    }, []);
 
     // On mount: auto-load courses or show auth hint. Not while an import is going on or
     // stopped: the screen comes back to it (class management was hidden, the login expired).
@@ -180,6 +193,23 @@ const TeacherGoogleCoursesPhase = ({
                 error={importing ? null : error}
                 errorTitle={errorTitle}
                 title={<FormattedMessage {...googleImportMessages[TITLES[googleImport.status]]} />}
+                titleEnd={
+                    canChoose && !importing ? (
+                        <button
+                            className={classroomStyles.linkButton}
+                            data-testid="classroom-google-choose-account"
+                            ref={focusAccountLink}
+                            type="button"
+                            onClick={handleChooseAccount}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Choose another Google account"
+                                description="Link next to the title of the screen to choose Google Classroom classes; opens the account chooser of Google"
+                                id="gui.classroom.googleImport.chooseAccount"
+                            />
+                        </button>
+                    ) : null
+                }
             >
                 {importing ? (
                     <GoogleImportProgress
@@ -230,6 +260,7 @@ TeacherGoogleCoursesPhase.propTypes = {
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     idToken: PropTypes.string,
     onBack: PropTypes.func.isRequired,
+    onChooseGoogleAccount: PropTypes.func.isRequired,
     onCreateOwnClass: PropTypes.func.isRequired,
     onGoOnImport: PropTypes.func.isRequired,
     onImportCourses: PropTypes.func.isRequired,

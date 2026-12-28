@@ -610,6 +610,7 @@ export default {
     'gui.classroom.breadcrumbs.importGc': 'Import from Google Classroom',
     'gui.classroom.board.createCancel': 'Cancel',
     'gui.classroom.board.reuseCancel': 'Cancel',
+    'gui.classroom.googleImport.chooseAccount': 'Choose another Google account',
     'gui.classroom.googleImport.grade': 'Grade {grade}',
     'gui.classroom.googleImport.otherGrade': 'Others',
     'gui.classroom.googleImport.pastYear': 'Classes named after an earlier school year',
@@ -883,7 +884,8 @@ export default {
     'gui.classroom.classList.noAssignments': 'No assignments yet',
     'gui.classroom.classList.todayAssignment': "Today's assignment: {name}",
     'gui.classroom.classList.todayAssignmentWithDate': "Today's assignment ({date}): {name}",
-    'gui.classroom.classList.noTodayAssignment': 'No assignment for today',
+    'gui.classroom.classList.nextLesson': 'Next lesson {date}: {name}',
+    'gui.classroom.classList.noNextLesson': 'No upcoming lesson',
     'gui.classroom.classList.hideArchived': 'Back to classes',
     'gui.classroom.classList.reviewTitle': 'Needs review',
     'gui.classroom.classList.reviewUnreturned': 'Not returned {count}',
@@ -1277,8 +1279,8 @@ export default {
     'gui.classroom.board.makeLessonDateUndecided': 'Make the lesson date undecided',
     'gui.classroom.teacherDetail.lessonDateToday': 'Set to today',
     'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
-    'gui.classroom.classList.todayAssignmentUndecided':
-        "Today's assignment undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)",
+    'gui.classroom.classList.nextLessonUndecided':
+        'Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)',
     'gui.classroom.board.standardCreated':
         '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen). The join code is shown on each assignment.',
     'gui.classroom.board.standardFound':
