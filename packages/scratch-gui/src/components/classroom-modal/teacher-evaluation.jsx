@@ -54,6 +54,7 @@ import TeacherGradingShapes, { ShapeDots, ShapeTags, shapeMessages, shapedCells 
 import TeacherLegacyImport from './teacher-legacy-import.jsx';
 import TeacherOverallGrade from './teacher-overall-grade.jsx';
 import { TeacherScreen } from './teacher-view-layout.jsx';
+import { pageConfirmProps } from './use-dismiss-menu.js';
 import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
@@ -297,6 +298,35 @@ EvalStatus.propTypes = {
     evalResult: PropTypes.object,
     openingWork: PropTypes.bool,
     savingName: PropTypes.string,
+};
+
+/* The leave question in the footer (#1923 C4). It is not a dialog, so it is marked for the
+   dropdowns open over it, and [Keep grading] puts the focus back on what asked (a
+   notification, a tab) while that is still in the same dialog (#5481). Mounted anew for each
+   request, so the element focused at the first render is the one that asked. */
+const LeaveQuestion = ({ children, stayLabel, onStay }) => {
+    const [opener] = useState(() => document.activeElement);
+    const ref = useRef(null);
+    const handleStay = useCallback(() => {
+        const dialog = ref.current && ref.current.closest('[aria-modal="true"]');
+        // Not something behind class management, such as the menu bar.
+        if (dialog && dialog.contains(opener)) opener.focus();
+        if (onStay) onStay();
+    }, [opener, onStay]);
+    return (
+        <div className={styles.evalLeave} data-testid="classroom-eval-leave" ref={ref} {...pageConfirmProps}>
+            <ClassroomButton autoFocus dataTestId="classroom-eval-leave-cancel" onClick={handleStay}>
+                {stayLabel}
+            </ClassroomButton>
+            {children}
+        </div>
+    );
+};
+
+LeaveQuestion.propTypes = {
+    children: PropTypes.node,
+    onStay: PropTypes.func,
+    stayLabel: PropTypes.node,
 };
 
 /* 「書き出し ▾」: the two CSV exports. Opens upward (it lives in the footer). */
@@ -1111,11 +1141,17 @@ const TeacherEvaluation = ({
     ].filter(Boolean);
     // Japanese sentences follow each other without a space.
     const sentenceGap = /^ja/.test(intl.locale || '') ? '' : ' ';
+    // Another way out pressed while asking is a new question (a new key).
+    const leaveCountRef = useRef({ request: null, count: 0 });
+    if (leaveRequest && leaveCountRef.current.request !== leaveRequest) {
+        leaveCountRef.current = { request: leaveRequest, count: leaveCountRef.current.count + 1 };
+    }
     const leaveFooter = leaveRequest ? (
-        <>
-            <ClassroomButton autoFocus dataTestId="classroom-eval-leave-cancel" onClick={onCancelLeave}>
-                {intl.formatMessage(evalMessages.leaveStay)}
-            </ClassroomButton>
+        <LeaveQuestion
+            key={leaveCountRef.current.count}
+            stayLabel={intl.formatMessage(evalMessages.leaveStay)}
+            onStay={onCancelLeave}
+        >
             <p
                 className={classNames(styles.confirmNote, styles.evalLeaveConfirm)}
                 data-kind={leaveKind}
@@ -1143,7 +1179,7 @@ const TeacherEvaluation = ({
                     }[leaveKind] || evalMessages.leaveYesBack,
                 )}
             </ClassroomButton>
-        </>
+        </LeaveQuestion>
     ) : null;
 
     const arrow = (
