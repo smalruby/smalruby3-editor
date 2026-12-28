@@ -3,7 +3,10 @@ import { todayAssignmentOf } from '../../../src/lib/classroom-class-assignments.
 import {
     BOARD_SUMMARY_MAX,
     PRESENCE_COLOR_COUNT,
+    DEFAULT_NEXT_LESSON_DAYS,
     boardSummaryTargets,
+    nextLessonDays,
+    nextLessonFrom,
     nowCountsByAssignment,
     pinnedTodayAssignment,
     presenceGrid,
@@ -341,5 +344,151 @@ describe('suggestFirstAssignment: 決まっていないときに提案する課�
     });
     test('課題が無ければ null', () => {
         expect(suggest([])).toBeUndefined();
+    });
+});
+
+describe('nextLessonDays: 次の時間を提案するまでの日数 (#5489)', () => {
+    const env = process.env.NEXT_LESSON_DAYS;
+    afterEach(() => {
+        if (env === undefined) delete process.env.NEXT_LESSON_DAYS;
+        else process.env.NEXT_LESSON_DAYS = env;
+    });
+
+    test('ビルドの値を読む。無い・読めないときは 5', () => {
+        delete process.env.NEXT_LESSON_DAYS;
+        expect(DEFAULT_NEXT_LESSON_DAYS).toBe(5);
+        expect(nextLessonDays()).toBe(5);
+        process.env.NEXT_LESSON_DAYS = '3';
+        expect(nextLessonDays()).toBe(3);
+        process.env.NEXT_LESSON_DAYS = '0';
+        expect(nextLessonDays()).toBe(0);
+        for (const bad of ['', 'abc', '-1', '2.5']) {
+            process.env.NEXT_LESSON_DAYS = bad;
+            expect(nextLessonDays()).toBe(5);
+        }
+    });
+});
+
+// 続きの週（EPIC #5480 の A6）。検査の名前は EPIC の「検査の一覧」と同じ。
+describe('nextLessonFrom: 続きの週に提案する次の時間 (#5489)', () => {
+    const noon = (y, m, d) => new Date(y, m - 1, d, 12).getTime();
+    const numberOf = { a: 1, b: 2, d: 3, z: 1 };
+    const group = { groupId: 'g1', todayAssignmentId: 'a', topics: ['単元A', '単元B'] };
+    const lesson = (id, over = {}) => c(id, { topic: '単元A', ...over });
+    const undecided = (id, over = {}) => lesson(id, { lessonDateUndecided: true, ...over });
+    const a = lesson('a', { sortDate: '2026-11-14' });
+    const next = (classrooms, now = noon(2026, 11, 21), over = {}) => {
+        const g = { ...group, ...over };
+        const today = streamTodayAssignment(g, classrooms, now, { numberOf });
+        const found = nextLessonFrom(g, classrooms, today, now, { numberOf });
+        if (!found) return null;
+        return found.classroom ? found.classroom.classroomId : 'end';
+    };
+
+    test('4 日では提案しない・ちょうど 5 日で提案する', () => {
+        const classrooms = [a, undecided('b')];
+        expect(next(classrooms, noon(2026, 11, 14))).toBeNull();
+        expect(next(classrooms, noon(2026, 11, 18))).toBeNull();
+        // 日の数で決め、時刻では決めない。
+        expect(next(classrooms, new Date(2026, 10, 18, 23, 59).getTime())).toBeNull();
+        expect(next(classrooms, new Date(2026, 10, 19, 0, 1).getTime())).toBe('b');
+        expect(next(classrooms, noon(2026, 11, 19))).toBe('b');
+    });
+
+    test('年をまたいで 4 日と 5 日', () => {
+        const classrooms = [lesson('a', { sortDate: '2026-12-29' }), undecided('b')];
+        expect(next(classrooms, noon(2027, 1, 2))).toBeNull();
+        expect(next(classrooms, noon(2027, 1, 3))).toBe('b');
+    });
+
+    test('次の時間の授業日がこれから・今日なら提案する', () => {
+        expect(next([a, lesson('b', { sortDate: '2026-11-28' }), undecided('d')])).toBe('b');
+        expect(next([a, lesson('b', { sortDate: '2026-11-21' }), undecided('d')])).toBe('b');
+    });
+
+    test('次の時間の授業日が過ぎていれば飛ばし、その次を提案する', () => {
+        expect(next([a, lesson('b', { sortDate: '2026-11-20' }), undecided('d')])).toBe('d');
+        // 過去に変えたとき
+        expect(next([a, lesson('b', { sortDate: '2026-10-01' }), undecided('d')])).toBe('d');
+        expect(next([a, lesson('b', { sortDate: '2026-10-01' })])).toBe('end');
+    });
+
+    test('今日の課題の授業日を後ろへずらした・未定にしたら、提案しない', () => {
+        expect(next([lesson('a', { sortDate: '2026-11-17' }), undecided('b')])).toBeNull();
+        expect(next([lesson('a', { sortDate: '2026-11-28' }), undecided('b')])).toBeNull();
+        expect(next([undecided('a'), undecided('b')])).toBeNull();
+    });
+
+    test('単元の最後は次を提案せず、最後だと分かる。ほかの単元へは進まない', () => {
+        expect(next([a])).toBe('end');
+        const classrooms = [a, undecided('z', { topic: '単元B' })];
+        expect(next(classrooms)).toBe('end');
+        const now = noon(2026, 11, 21);
+        const today = streamTodayAssignment(group, classrooms, now, { numberOf });
+        expect(nextLessonFrom(group, classrooms, today, now, { numberOf }).hasOthers).toBe(true);
+        expect(nextLessonFrom(group, [a], today, now, { numberOf }).hasOthers).toBe(false);
+        // 5 日たつまでは、最後だとも言わない。
+        expect(next([a], noon(2026, 11, 18))).toBeNull();
+    });
+
+    test('最後の課題のあとに 1 つ足すと、それを提案する（トピックなしで作ったものも）', () => {
+        expect(next([a, undecided('x')])).toBe('x');
+        expect(next([a, c('x', { sortDate: '2026-11-21' })])).toBe('x');
+        // 単元に残りがあるあいだは、トピックなしの課題より単元の時間が先。
+        expect(next([a, c('x', { sortDate: '2026-11-21' }), undecided('d')])).toBe('d');
+    });
+
+    test('トピックの無い今日の課題は、単元の最後だと言わない', () => {
+        const own = c('a', { sortDate: '2026-11-14' });
+        expect(next([own])).toBeNull();
+        expect(next([own, c('x', { lessonDateUndecided: true }), undecided('b')])).toBe('x');
+        expect(next([own, undecided('b')])).toBe('b');
+    });
+
+    test('次の時間を消した・しまった・期限が切れたら、その次を提案する', () => {
+        expect(next([a, undecided('d')])).toBe('d');
+        expect(next([a, undecided('b', { status: 'archived' }), undecided('d')])).toBe('d');
+        expect(next([a, undecided('b', { expiresAt: '2026-11-01T00:00:00.000Z' }), undecided('d')])).toBe('d');
+    });
+
+    test('先に配信してあった次の時間も提案する', () => {
+        expect(next([a, undecided('b', { googleClassroomCourseWorkId: 'w1' }), undecided('d')])).toBe('b');
+    });
+
+    test('同じ日の決め直しで授業日が未定に戻った課題を、次として提案する', () => {
+        // b をまちがえて決め、a に決め直した（サーバーが b の授業日を戻す）。
+        expect(next([a, undecided('b'), undecided('d')])).toBe('b');
+    });
+
+    test('単元の順（第何時）で選ぶ。一覧の順では選ばない', () => {
+        expect(next([undecided('d'), undecided('b'), a])).toBe('b');
+    });
+
+    test('📌 が無くても、授業日から出ている今日の課題で同じに数える', () => {
+        expect(next([a, undecided('b')], noon(2026, 11, 19), { todayAssignmentId: null })).toBe('b');
+        expect(next([a, undecided('b')], noon(2026, 11, 18), { todayAssignmentId: null })).toBeNull();
+    });
+
+    test('今日の課題が無ければ何も提案しない', () => {
+        expect(nextLessonFrom(group, [undecided('b')], null, noon(2026, 11, 21), { numberOf })).toBeNull();
+    });
+
+    test('次の時間へ進む・前の課題へ戻すと、先生も生徒も同じ課題になり、提案は消える', () => {
+        const now = noon(2026, 11, 21);
+        const list = (dates) =>
+            ['a', 'b', 'd'].map((id) => (dates[id] ? lesson(id, { sortDate: dates[id] }) : undecided(id)));
+        const both = (todayAssignmentId, classrooms) => {
+            const g = { ...group, todayAssignmentId };
+            const teacher = streamTodayAssignment(g, classrooms, now, { numberOf }).classroom.classroomId;
+            const student = todayAssignmentOf({ ...g, assignments: classrooms }, now, { numberOf });
+            expect(student.assignment.classroomId).toBe(teacher);
+            return teacher;
+        };
+        const moved = list({ a: '2026-11-14', b: '2026-11-21' });
+        expect(both('b', moved)).toBe('b');
+        expect(next(moved, now, { todayAssignmentId: 'b' })).toBeNull();
+        const back = list({ a: '2026-11-21', b: '2026-11-21' });
+        expect(both('a', back)).toBe('a');
+        expect(next(back, now)).toBeNull();
     });
 });

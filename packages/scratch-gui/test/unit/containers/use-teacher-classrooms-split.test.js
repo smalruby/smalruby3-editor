@@ -60,7 +60,24 @@ describe('fetchAssignmentRowSummary (#1301)', () => {
         const a = api();
         const summary = await fetchAssignmentRowSummary(a, 'tok', { classroomId: 'c1', studentCount: 30 });
         expect(a.listMembers).toHaveBeenCalledWith('tok', 'c1');
-        expect(summary).toEqual({ submitted: 1, joined: 2, capacity: 30, descriptionLine: '説明の1行目' });
+        expect(summary).toEqual({
+            submitted: 1,
+            joined: 2,
+            joinedToday: 0,
+            capacity: 30,
+            descriptionLine: '説明の1行目',
+        });
+    });
+
+    test('counts who entered on the day it is read (#5489)', async () => {
+        const members = [
+            { memberId: 'seat-01', joinedAt: '2026-11-14T01:00:00Z', lastActiveAt: '2026-11-14T01:00:00Z' },
+            { memberId: 'seat-02', joinedAt: '2026-11-14T01:00:00Z', lastActiveAt: '2026-11-21T00:50:00Z' },
+        ];
+        const a = api({ listMembers: jest.fn().mockResolvedValue({ members }) });
+        const now = Date.parse('2026-11-21T01:00:00Z');
+        const summary = await fetchAssignmentRowSummary(a, 'tok', { classroomId: 'c1', studentCount: 30 }, now);
+        expect(summary).toMatchObject({ joined: 2, joinedToday: 1, submitted: 1 });
     });
 
     test('a failing getAssignment only drops the description', async () => {

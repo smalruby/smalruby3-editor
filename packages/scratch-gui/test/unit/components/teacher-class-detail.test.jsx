@@ -953,6 +953,30 @@ describe('TeacherClassDetail — lesson progress (#1602)', () => {
         expect(document.querySelector('[data-testid="classroom-projection-legend-cleared"]')).toBeInTheDocument();
     });
 
+    test('the［⛶ 映す］screen of a lesson in a following week: the seat waits, the cleared stay counted (#5489)', () => {
+        const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const cleared = {
+            ...lessonProgress,
+            progress: [
+                {
+                    ...lessonProgress.progress[0],
+                    challenges: Object.fromEntries(
+                        lesson.challengeIds.map((id) => [id, { completedAt: lastWeek, before: false }]),
+                    ),
+                },
+            ],
+        };
+        renderDetail({
+            lessonProgress: cleared,
+            members: [{ ...members[0], joinedAt: lastWeek, lastActiveAt: lastWeek }],
+        });
+        fireEvent.click(document.querySelector('[data-testid="classroom-detail-project"]'));
+        const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+        expect(q('classroom-projection-seat-1').dataset.seatColor).toBe('empty');
+        expect(q('classroom-projection-joined').textContent).toMatch(/^Joined 0/);
+        expect(q('classroom-projection-cleared').textContent).toBe('Cleared 1');
+    });
+
     test('colours the seats by progress and shows the count, ★ left and「!」', () => {
         renderDetail({ lessonProgress, members });
         const seat1 = document.querySelector('[data-testid="classroom-member-seat-01"]');
@@ -1117,6 +1141,28 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         expect(byTestId('classroom-projection-seat-3').dataset.seatColor).toBe('empty');
         expect(screen.textContent).not.toContain('あいう');
         expect(screen.textContent).not.toContain('えおか');
+    });
+
+    test('in a following week the seats fill from 0: only those who entered today (#5489)', () => {
+        const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const old = {
+            joinedAt: lastWeek,
+            lastActiveAt: lastWeek,
+            hasSubmission: true,
+            submissionStatus: 'submitted',
+        };
+        const members = [
+            { ...old, memberId: 'seat-01' },
+            { ...old, memberId: 'seat-02', lastActiveAt: seatedAt },
+        ];
+        renderDetail({ members });
+        fireEvent.click(byTestId('classroom-detail-project'));
+        expect(byTestId('classroom-projection-joined').textContent).toBe('Joined 1 / 3');
+        expect(byTestId('classroom-projection-seat-1').dataset.seatColor).toBe('empty');
+        expect(byTestId('classroom-projection-seat-2').dataset.seatColor).toBe('submitted');
+        // The submitted works are of the whole unit, and so is the members tab.
+        expect(byTestId('classroom-projection-submitted').textContent).toBe('Submitted 2');
+        expect(byTestId('classroom-members-count').textContent).toBe('2 / 3');
     });
 
     test('Esc closes the projector screen only, and the focus goes back to［⛶ 映す］(#3484)', () => {

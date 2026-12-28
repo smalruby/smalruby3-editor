@@ -6,6 +6,7 @@
  */
 import {
     currentAssignmentFor,
+    dayNumber,
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
@@ -15,6 +16,19 @@ import { compareLessonOrder } from './classroom-group-utils.js';
 
 /** ［いまの様子］で課題ごとに塗る色の数（`classroom-modal.css` の `.presenceColor0`〜）。 */
 const PRESENCE_COLOR_COUNT = 6;
+
+/** 今日の課題の授業日から、次の時間を提案するまでの日数（毎週の授業の、次の週の前に出る）。 */
+const DEFAULT_NEXT_LESSON_DAYS = 5;
+
+/**
+ * 次の時間を提案するまでの日数。ビルドの値 `NEXT_LESSON_DAYS`、無い・読めないときは既定。
+ * @returns {number} 日数（0 以上の整数）
+ */
+const nextLessonDays = () => {
+    // Read as one expression, so webpack's DefinePlugin replaces it in the browser build.
+    const fromBuild = process.env.NEXT_LESSON_DAYS || '';
+    return /^\d+$/.test(fromBuild) ? Number(fromBuild) : DEFAULT_NEXT_LESSON_DAYS;
+};
 
 const isActive = (classroom) => !!classroom && (!classroom.status || classroom.status === 'active');
 
@@ -83,17 +97,15 @@ const streamTodayAssignment = (group, classrooms, now, { numberOf = {} } = {}) =
 };
 
 /**
- * 今日の課題が決まっていない（授業日の決まった課題も無い）ときに提案する課題（EPIC #5480 の A1）。
- * 単元のいちばん前の時間: 標準課題を先に、単元（トピック）の順 → 第何時 → 作った順 → id。
- * しまった課題と保存期限の切れた課題は選ばない（その次の時間になる）。
+ * 使える課題（しまった・保存期限の切れた課題を除く）を、単元の順に並べる: 標準課題を先に、
+ * 単元（トピック）の順 → 第何時 → 作った順 → id。
  * @param {?object} group - クラス（`topics`）
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
  * @param {number} now - いまの時刻（ms epoch）
- * @param {object} [options] - options
- * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
- * @returns {?object} 課題。無ければ null
+ * @param {object} numberOf - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @returns {Array<object>} 並べた新しい配列
  */
-const suggestFirstAssignment = (group, classrooms, now, { numberOf = {} } = {}) => {
+const inUnitOrder = (group, classrooms, now, numberOf) => {
     const topics = (group && Array.isArray(group.topics) && group.topics) || [];
     const keysOf = (c) => {
         const topicIndex = topics.indexOf(c.topic);
@@ -106,17 +118,29 @@ const suggestFirstAssignment = (group, classrooms, now, { numberOf = {} } = {}) 
             id: String(c.classroomId || ''),
         };
     };
-    return (
-        (classrooms || [])
-            .filter((c) => isActive(c) && !isAssignmentExpired(c, now))
-            .map((classroom) => ({ classroom, keys: keysOf(classroom) }))
-            .sort(
-                ({ keys: a }, { keys: b }) =>
-                    a.standard - b.standard || a.topic - b.topic || compareLessonOrder('undecided', a, b),
-            )
-            .map((entry) => entry.classroom)[0] || null
-    );
+    return (classrooms || [])
+        .filter((c) => isActive(c) && !isAssignmentExpired(c, now))
+        .map((classroom) => ({ classroom, keys: keysOf(classroom) }))
+        .sort(
+            ({ keys: a }, { keys: b }) =>
+                a.standard - b.standard || a.topic - b.topic || compareLessonOrder('undecided', a, b),
+        )
+        .map((entry) => entry.classroom);
 };
+
+/**
+ * 今日の課題が決まっていない（授業日の決まった課題も無い）ときに提案する課題（EPIC #5480 の A1）。
+ * 単元のいちばん前の時間: 標準課題を先に、単元（トピック）の順 → 第何時 → 作った順 → id。
+ * しまった課題と保存期限の切れた課題は選ばない（その次の時間になる）。
+ * @param {?object} group - クラス（`topics`）
+ * @param {Array<object>} classrooms - そのクラスの課題の一覧
+ * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @returns {?object} 課題。無ければ null
+ */
+const suggestFirstAssignment = (group, classrooms, now, { numberOf = {} } = {}) =>
+    inUnitOrder(group, classrooms, now, numberOf)[0] || null;
 
 /**
  * 今日の課題が前回の授業のものなら、その授業日（「前回 11/14 の課題」の印・EPIC #5480）。
@@ -127,6 +151,35 @@ const suggestFirstAssignment = (group, classrooms, now, { numberOf = {} } = {}) 
  */
 const previousLessonDate = (today, now) =>
     today && today.date && today.date < localDateKey(now) ? today.date : null;
+
+/**
+ * 続きの週に提案する次の時間（EPIC #5480 の A6）。今日の課題の授業日から `nextLessonDays()` 日たつまでは null。
+ * 次の時間は、今日の課題と同じ単元（トピック）で、授業日が未定か、今日かこれからの、いちばん前の課題。
+ * 授業日が過ぎた課題は飛ばす。単元に残っていなければトピックなしの課題（あとから足したもの）を選び、
+ * ほかの単元へは進まない。今日の課題にトピックが無ければ、トピックなし → ほかの単元の順に選ぶ。
+ * @param {?object} group - クラス（`topics`）
+ * @param {Array<object>} classrooms - そのクラスの課題の一覧
+ * @param {?{classroom: object, date: string}} today - 今日の課題（`streamTodayAssignment`）
+ * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @returns {?{classroom: ?object, hasOthers: boolean}} 提案する課題。単元の最後なら `classroom` が null で、
+ *   `hasOthers` は、ほかの単元にこれからの課題があるか。何も出さないときは null
+ */
+const nextLessonFrom = (group, classrooms, today, now, { numberOf = {} } = {}) => {
+    if (!today || !today.date) return null;
+    const todayKey = localDateKey(now);
+    if (dayNumber(todayKey) - dayNumber(today.date) < nextLessonDays()) return null;
+    const { classroomId, topic } = today.classroom;
+    const coming = inUnitOrder(group, classrooms, now, numberOf).filter((c) => {
+        const date = lessonDateKey(c);
+        return c.classroomId !== classroomId && (!date || date >= todayKey);
+    });
+    const sameUnit = coming.find((c) => (c.topic || null) === (topic || null));
+    const next = sameUnit || coming.find((c) => !topic || !c.topic) || null;
+    if (!next && !topic) return null;
+    return { classroom: next, hasOthers: !next && coming.length > 0 };
+};
 
 /**
  * 課題ごとの「いま N 人」。presence は席ごとにいちばん新しく開いた課題 1 つなので、
@@ -221,8 +274,11 @@ const boardSummaryTargets = (classrooms, seats, today, max = BOARD_SUMMARY_MAX) 
 
 export {
     BOARD_SUMMARY_MAX,
+    DEFAULT_NEXT_LESSON_DAYS,
     PRESENCE_COLOR_COUNT,
     boardSummaryTargets,
+    nextLessonDays,
+    nextLessonFrom,
     nowCountsByAssignment,
     pinnedTodayAssignment,
     presenceGrid,

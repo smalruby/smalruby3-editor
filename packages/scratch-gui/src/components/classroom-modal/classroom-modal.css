@@ -6417,6 +6417,20 @@ $seat-tile-min: 36px;
     border-top: 1px solid $color-border;
 }
 
+/* 続きの週に提案する次の時間（EPIC #5480 の A6）: 名前が長ければ折り返し、ボタンは右端に残す。 */
+.next-lesson {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.next-lesson-name {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 /* 未配信は、いま対処が要るので赤（R4）。 */
 .today-post-alert {
     color: $color-error;
