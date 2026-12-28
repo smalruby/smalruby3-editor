@@ -395,6 +395,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `title` | string（必須） | 何を |
 | `basis` | string \| null | `as-agreed` の根拠（受け入れ基準の番号・ストーリーの番号・同意したモックアップなど）。無ければ後続へ出す |
 | `bugBasis` | string \| null | `follow-up` が既存の不具合のときの根拠（どこに何と書いてあり、いまどう違うか）。あれば後続の Issue に `🐞 既存の不具合`、無ければ `📐 仕様の変更` のラベルを付ける |
+| `privacy` | string \| null | `follow-up` が個人情報に関わるときの中身（だれの何が、だれに見える・どこに残るか）。あれば後続の Issue に `🔒 個人情報` のラベルも付ける |
 | `followUp` | number \| null | 後続の Issue の番号（daemon が書く） |
 | `ref` | string \| null | review の指摘 ID（`Q1` など） |
 | `recommendation` | string \| null | AI の案 |

@@ -2261,6 +2261,8 @@ const HITL_LABEL = '🙋 HITL';
 /** 後続の EPIC へ出したものの種類。書いてある動きと違う根拠があるものだけが「既存の不具合」（docs/autopilot/decision-promises.md） */
 const EXISTING_BUG_LABEL = '🐞 既存の不具合';
 const SPEC_CHANGE_LABEL = '📐 仕様の変更';
+/** 人が分かる情報が、見えてはいけない人に見える・端末に残るもの。種類とは別に付ける（後続を始めるとき、最初に分けて先に出す） */
+const PRIVACY_LABEL = '🔒 個人情報';
 /**
  * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
  * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
@@ -6374,6 +6376,7 @@ module.exports = {
     LATER_LABEL,
     EXISTING_BUG_LABEL,
     SPEC_CHANGE_LABEL,
+    PRIVACY_LABEL,
     hasLaterLabel,
     laterLabelDiff,
     withLaterLabel,
