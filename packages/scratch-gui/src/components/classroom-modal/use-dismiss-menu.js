@@ -1,24 +1,35 @@
 import { useCallback, useEffect, useRef } from 'react';
 import useEscapeLayer from './use-escape-layer.js';
 
-const DIALOG_SELECTOR = '[aria-modal="true"]';
+/**
+ * Marks a confirmation shown in the page instead of a dialog (the grading screen's leave
+ * question, in the footer), so that a press on it is told from a press outside a menu.
+ * Spread it on the element around the question. Mount a new element for each question.
+ */
+const pageConfirmProps = { 'data-page-confirm': 'true' };
+
+// A confirmation: a dialog, or a question in the page.
+const CONFIRM_SELECTOR = '[aria-modal="true"], [data-page-confirm]';
 
 /**
- * The dialog a press is on: the one it is in, or the one whose backdrop was pressed.
+ * The confirmation a press is on: the one it is in, or the one right inside what was
+ * pressed (a dialog's backdrop, the gap between the buttons of a question in the page).
  * @param {Element} target - what was pressed
- * @returns {?Element} the dialog, or null
+ * @returns {?Element} the confirmation, or null
  */
-const pressedDialog = (target) => {
+const pressedConfirm = (target) => {
     if (!target.closest) return null;
-    return target.querySelector(`:scope > ${DIALOG_SELECTOR}`) || target.closest(DIALOG_SELECTOR);
+    const inside = Array.from(target.children).find((child) => child.matches(CONFIRM_SELECTOR));
+    return inside || target.closest(CONFIRM_SELECTOR);
 };
 
 /**
  * Closes an open dropdown menu of the class management modal on a press
  * outside it: a mouse or touch press, or a button pressed with the keyboard
  * (which has no mousedown), so two dropdowns are never open over each other.
- * A press on a dialog opened after the menu (a confirmation over it) does not close
- * it: the dialog gives the focus back to the item that opened it.
+ * A press on a confirmation opened after the menu (a dialog over it, or a question in the
+ * page with `pageConfirmProps`) does not close it: the confirmation gives the focus back to
+ * the item that opened it.
  * In the teacher's class management, Escape closes it too and puts the focus
  * back on its toggle (the button with aria-haspopup in the wrapper, or
  * `options.opener`; #3484). The key itself is taken by use-escape-to-close.js.
@@ -29,17 +40,17 @@ const pressedDialog = (target) => {
  * @param {object} [options.opener] - ref of the toggle, when it has no aria-haspopup
  */
 const useDismissMenu = (open, setOpen, wrapperRef, { opener } = {}) => {
-    // The dialogs already there when the menu opened (class management itself is one).
-    const dialogsBeforeRef = useRef([]);
+    // The dialogs and questions already there when the menu opened (class management itself is one).
+    const confirmsBeforeRef = useRef([]);
     useEffect(() => {
-        dialogsBeforeRef.current = open ? Array.from(document.querySelectorAll(DIALOG_SELECTOR)) : [];
+        confirmsBeforeRef.current = open ? Array.from(document.querySelectorAll(CONFIRM_SELECTOR)) : [];
     }, [open]);
     useEffect(() => {
         if (!open) return () => {};
         const handleDown = (e) => {
             if (!wrapperRef.current || wrapperRef.current.contains(e.target)) return;
-            const dialog = pressedDialog(e.target);
-            if (dialog && !dialogsBeforeRef.current.includes(dialog)) return;
+            const confirm = pressedConfirm(e.target);
+            if (confirm && !confirmsBeforeRef.current.includes(confirm)) return;
             setOpen(false);
         };
         // detail is 0 for a press with the keyboard, which is on the focused element (a click
@@ -64,4 +75,5 @@ const useDismissMenu = (open, setOpen, wrapperRef, { opener } = {}) => {
     useEscapeLayer(open, close, { opener: opener || toggle });
 };
 
+export { pageConfirmProps };
 export default useDismissMenu;
