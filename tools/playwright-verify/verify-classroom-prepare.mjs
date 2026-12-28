@@ -62,7 +62,7 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
     const fits = (id, on = page) =>
         on.evaluate((selector) => {
             const button = document.querySelector(selector);
-            const screen = button.closest('[data-testid^="classroom-phase-"]');
+            const screen = button.closest('[data-testid^="classroom-phase-"], [data-testid="classroom-standard-view"]');
             const boxes = [];
             for (let el = button.parentElement; el; el = el.parentElement) {
                 if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible') boxes.push(el.className);
@@ -153,6 +153,12 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
             if (!response || !response.ok()) return route.abort();
             return route.fulfill({ response, json: { courses } });
         });
+    /** やり直すボタンを押し、押したボタンが消える（動き始める）のを待つ。待たないと、残っている「止まった画面」を読んで、また止まったとまちがえる。 */
+    const again = async (retryId) => {
+        const button = await page.waitForSelector(tid(retryId));
+        await button.click();
+        await button.waitForElementState('hidden'); // 押したその要素を見るので、すぐにまた止まって新しいボタンが出ても待ち続けない
+    };
     /** doneId が出るのを待つ。stg との通信が本当に切れたときは、WARN を出して、画面のとおりに続きをする（ほかの理由で止まったら FAIL）。 */
     const goOn = async (what, doneId, retryId) => {
         const done = page.locator(tid(doneId));
@@ -163,8 +169,7 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
             const why = await text('classroom-error');
             if (!/通信できませんでした|Could not connect/.test(why)) throw new Error(`${what}が止まった: ${why}`);
             console.log(`WARN ${name}: stg との通信が切れたので、${what}の続きをした`);
-            await retry.click();
-            await retry.waitFor({ state: 'detached' });
+            await again(retryId);
         }
         throw new Error(`${what}が 3 回止まった`);
     };
@@ -192,7 +197,7 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
         return tab;
     };
     await signIn();
-    return { finished, imported, list, openTab, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
+    return { again, finished, imported, list, openTab, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
 };
 
 const perCourse = (groups) => {
@@ -300,7 +305,7 @@ const SCENES = {
                 const fit = await t.fits('classroom-google-import-retry');
                 t.check('P7 やり直すボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
                 if (how === 'before') await t.shot('0390-teacher-google-courses-stopped.png');
-                await t.click('classroom-google-import-retry');
+                await t.again('classroom-google-import-retry');
                 await t.imported();
                 const count = perCourse(await t.saved());
                 t.check('P7 やり直すと、どのクラスも 1 つずつ', count.total === 8 && count.unique === 8, JSON.stringify(count));
@@ -320,7 +325,7 @@ const SCENES = {
         await t.shot('refused.png');
         const before = (await t.saved()).map((g) => g.groupId);
         t.check('P7 うしろのクラスも取り込まれている', before.length === 7, before.length);
-        await t.click('classroom-google-import-retry');
+        await t.again('classroom-google-import-retry');
         await t.imported();
         const groups = await t.saved();
         const count = perCourse(groups);
@@ -458,7 +463,7 @@ const SCENES = {
                 const fit = await t.fits(button);
                 t.check('P7 やり直すボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
                 if (name === 'assign-cut-first') await t.shot('0393-teacher-standard-assign-stopped.png');
-                await t.click(button);
+                await t.again(button);
                 await t.finished();
                 const made = await t.savedAssignments();
                 t.check('P7 どの課題も 1 つずつ、第 1 時から順にそろう', inOrder(made, one, 'chat', CHAT) && inOrder(made, two, 'sensor-control', SENSOR) && made.length === CHAT + SENSOR, brief(made));
@@ -564,6 +569,48 @@ const SCENES = {
         await tab.waitForSelector(tid('classroom-standard-assign-finish'), { timeout: 2 * WAIT });
         const made = await t.savedAssignments();
         t.check('P7 2 つのタブで押しても、課題は 1 つずつ', inOrder(made, one, 'chat', CHAT) && made.length === CHAT, brief(made));
+    },
+    // P7: 作っている途中に、別のタブのクラスの画面で「標準課題から作成」を押す。失敗に見せずに伝え、終わったあとは続きを作れる（#5457）。
+    'assign-class-tabs': async (t) => {
+        const one = (await t.importFor('3年'))['３年１組'];
+        await t.choose(one, 'chat');
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        let creates = 0;
+        await t.page.route(/\/classrooms$/, async (route) => {
+            if (route.request().method() === 'POST' && ++creates === 3) await gate;
+            return route.fallback();
+        });
+        await t.click('classroom-standard-assign-submit');
+        const tab = await t.openTab(`classroom-class-open-${one}`);
+        for (const id of [`classroom-class-open-${one}`, 'classroom-board-tab-classwork', 'classroom-board-create-menu', 'classroom-board-create-standard']) await tab.click(tid(id));
+        await tab.click(tid('classroom-standard-series-check-chat'));
+        const create = tab.locator(tid('classroom-standard-create'));
+        await create.click();
+        const busy = tab.locator(tid('classroom-standard-busy'));
+        const told = await busy.innerText();
+        t.check('P7 クラスの画面でも、ほかのタブで作っていることを伝える', told.includes('ほかのタブで作っているところです。'), told);
+        t.check('P7 失敗（赤い字）に見せない', (await tab.locator(tid('classroom-error')).count()) === 0);
+        t.check('P7 チェックが残り、もう一度押せる', /\d+ 件を作成/.test(await create.innerText()) && (await create.isEnabled()), await create.innerText());
+        const fit = await t.fits('classroom-standard-create', tab);
+        t.check('P7 知らせが出ても、決定のボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        console.log(`     知らせが出ているときの決定のボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
+        await tab.screenshot({ path: shotPath('assign-class-tabs-busy.png') });
+        release();
+        await t.finished();
+        // 本当の失敗（通信）は、赤い字のまま。
+        const lose = (route) => route.abort();
+        await tab.route(/\/classrooms$/, lose);
+        await create.click();
+        const error = tab.locator(tid('classroom-error'));
+        const why = await error.innerText();
+        const color = await error.evaluate((el) => getComputedStyle(el).color);
+        t.check('P7 通信が切れたときは赤い字で出て、ほかのタブの知らせは消える', why !== '' && /^rgb\((1[5-9]\d|2\d\d), \d{1,2}, \d{1,2}\)$/.test(color) && (await busy.count()) === 0, `${why} ${color}`);
+        await tab.unroute(/\/classrooms$/, lose);
+        await create.click();
+        await tab.waitForSelector(tid('classroom-standard-success'), { timeout: 2 * WAIT });
+        const made = await t.savedAssignments();
+        t.check('P7 クラスの画面から押しても、課題は 1 つずつ', inOrder(made, one, 'chat', CHAT) && made.length === CHAT, brief(made));
     },
     // P7・P9: 途中のクラスを、クラスの画面の「標準課題から作成」から続ける。
     'assign-class': async (t) => {
@@ -837,7 +884,7 @@ const SCENES = {
                 await t.click('classroom-google-import-confirm');
                 await t.see('classroom-google-import-retry');
                 await look('3-取り込みが途中', 'classroom-phase-teacher-google-courses', 'classroom-google-import-retry');
-                await t.click('classroom-google-import-retry');
+                await t.again('classroom-google-import-retry');
                 await t.imported();
                 const id = Object.fromEntries((await t.saved()).map((g) => [g.section, g.groupId]));
                 await t.choose(id['３年２組'], 'koshien');
