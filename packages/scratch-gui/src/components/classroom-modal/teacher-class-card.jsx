@@ -144,8 +144,9 @@ ArchiveClassDialog.propTypes = {
  * @param {number} props.assignmentCount - assignments in the class
  * @param {string} props.id - the class id (for the test ids)
  * @param {object} props.intl - react-intl object
- * @param {?React.ReactNode} [props.nextLessonLine] - the next lesson line, when there is one to add
- * @param {React.ReactNode} props.nextLine - the line of today's assignment
+ * @param {?string} [props.nextLessonLine] - the next lesson line, when there is one to add
+ * @param {React.ReactNode} props.nextLine - the line of today's assignment. A string (a line with the name of
+ *   an assignment) can be cut with 「…」, so the whole of it is shown on hover
  * @param {?number} props.studentCount - students (seat numbers) of the class
  * @returns {React.ReactElement} the lines
  */
@@ -175,11 +176,19 @@ const ClassCardSummary = ({ assignmentCount, id, intl, nextLessonLine = null, ne
                 </span>
             ) : null}
         </span>
-        <span className={styles.classCardNext} data-testid={`classroom-class-next-${id}`}>
+        <span
+            className={styles.classCardNext}
+            data-testid={`classroom-class-next-${id}`}
+            title={typeof nextLine === 'string' ? nextLine : null}
+        >
             {nextLine}
         </span>
         {nextLessonLine ? (
-            <span className={styles.classCardNext} data-testid={`classroom-class-next-lesson-${id}`}>
+            <span
+                className={styles.classCardNext}
+                data-testid={`classroom-class-next-lesson-${id}`}
+                title={nextLessonLine}
+            >
                 {nextLessonLine}
             </span>
         ) : null}
@@ -190,7 +199,7 @@ ClassCardSummary.propTypes = {
     assignmentCount: PropTypes.number.isRequired,
     id: PropTypes.string.isRequired,
     intl: PropTypes.object.isRequired,
-    nextLessonLine: PropTypes.node,
+    nextLessonLine: PropTypes.string,
     nextLine: PropTypes.node.isRequired,
     studentCount: PropTypes.number,
 };
@@ -264,52 +273,54 @@ const ClassCard = ({
         const previousDate = previousLessonDate(todayAssignment, now);
         const isToday = todayAssignment.date === localDateKey(now);
         if (previousDate) {
-            nextLine = (
-                <FormattedMessage
-                    defaultMessage="Today's assignment (last lesson {date}): {name}"
-                    description="Class card line: today's assignment of the class from the day after its lesson: it is the assignment of the last lesson, on this date"
-                    id="gui.classroom.classList.todayAssignmentPrevious"
-                    values={{
-                        date: monthDay(previousDate),
-                        name,
-                    }}
-                />
+            nextLine = intl.formatMessage(
+                {
+                    defaultMessage: "Today's assignment (last lesson {date}): {name}",
+                    description:
+                        "Class card line: today's assignment of the class from the day after its lesson: it is the assignment of the last lesson, on this date",
+                    id: 'gui.classroom.classList.todayAssignmentPrevious',
+                },
+                {
+                    date: monthDay(previousDate),
+                    name,
+                },
             );
         } else if (todayAssignment.date && !isToday) {
-            nextLine = (
-                <FormattedMessage
-                    defaultMessage="Today's assignment ({date}): {name}"
-                    description="Class card line: today's assignment of the class and its lesson date, when the lesson is still ahead"
-                    id="gui.classroom.classList.todayAssignmentWithDate"
-                    values={{
-                        date: monthDay(todayAssignment.date),
-                        name,
-                    }}
-                />
+            nextLine = intl.formatMessage(
+                {
+                    defaultMessage: "Today's assignment ({date}): {name}",
+                    description:
+                        "Class card line: today's assignment of the class and its lesson date, when the lesson is still ahead",
+                    id: 'gui.classroom.classList.todayAssignmentWithDate',
+                },
+                {
+                    date: monthDay(todayAssignment.date),
+                    name,
+                },
             );
         } else {
-            nextLine = (
-                <FormattedMessage
-                    defaultMessage="Today's assignment: {name}"
-                    description="Class card line: today's assignment of the class"
-                    id="gui.classroom.classList.todayAssignment"
-                    values={{ name }}
-                />
+            nextLine = intl.formatMessage(
+                {
+                    defaultMessage: "Today's assignment: {name}",
+                    description: "Class card line: today's assignment of the class",
+                    id: 'gui.classroom.classList.todayAssignment',
+                },
+                { name },
             );
         }
         // 今日の課題の授業日が過ぎている（または授業日が無い）ときだけ、次の授業日も出す（#5494）。
         // 今日かこれからなら、それが次の授業日なので足さない。
         if (nextLesson && (!todayAssignment.date || previousDate)) {
-            nextLessonLine = (
-                <FormattedMessage
-                    defaultMessage="Next lesson {date}: {name}"
-                    description="Class card line: the next lesson date and its assignment"
-                    id="gui.classroom.classList.nextLesson"
-                    values={{
-                        date: monthDay(nextLesson.date),
-                        name: nextLesson.classroom.assignmentName || nextLesson.classroom.className || '',
-                    }}
-                />
+            nextLessonLine = intl.formatMessage(
+                {
+                    defaultMessage: 'Next lesson {date}: {name}',
+                    description: 'Class card line: the next lesson date and its assignment',
+                    id: 'gui.classroom.classList.nextLesson',
+                },
+                {
+                    date: monthDay(nextLesson.date),
+                    name: nextLesson.classroom.assignmentName || nextLesson.classroom.className || '',
+                },
             );
         }
     } else if (undecidedCount > 0) {

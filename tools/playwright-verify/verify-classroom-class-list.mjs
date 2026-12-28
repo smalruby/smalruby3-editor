@@ -15,7 +15,7 @@
 //   oldapi    GET /classrooms without `unreturnedCount` (before #1972): no band.
 //   empty     no class: the empty message.
 //   archived  「アーカイブ済みのクラス」 switches to the archived cards with ［元に戻す］ (docs 0216),
-//             and ⋮ › アーカイブ on a card asks first (docs 0230).
+//             and ⋮ › アーカイブ on a card asks first (docs 0235).
 //   long      long class names and sections are cut with「…」 on one line.
 //   keyboard  Tab reaches the cards and their buttons; Enter opens ⋮, Escape closes it.
 //

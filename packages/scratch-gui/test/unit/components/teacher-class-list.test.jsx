@@ -333,6 +333,13 @@ describe('TeacherClassList', () => {
             expect(cardLine({ sortDate: '2026-11-14', lessonDateUndecided: true })).toBe("Today's assignment: Cat");
         });
 
+        // The line is cut with 「…」 on the card, and the mark leaves less room for the name.
+        test('can be read in full on hover', () => {
+            const text = cardLine({ sortDate: '2026-11-14', assignmentName: 'Make the cat move' });
+            expect(document.querySelector('[data-testid="classroom-class-next-g1"]').title).toBe(text);
+            expect(text).toBe("Today's assignment (last lesson 11/14): Make the cat move");
+        });
+
         test('reads 「前回 11/14」 in Japanese', () => {
             expect(cardLine({ sortDate: '2026-11-14' }, { locale: 'ja', messages: jaMessages })).toBe(
                 '今日の課題 前回 11/14「Cat」',
@@ -372,6 +379,7 @@ describe('TeacherClassList', () => {
             });
             expect(line('next')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
             expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+            expect(line('next-lesson').title).toBe(line('next-lesson').textContent);
         });
 
         test('is not added when no lesson is ahead', () => {
