@@ -238,7 +238,7 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test("says today's assignment is undecided when no assignment has a lesson date (#3470・#5487)", () => {
+    test("says the next lesson is undecided when no assignment has a lesson date (#3470・#5494)", () => {
         const undecided = (id) => ({
             classroomId: id,
             groupId: 'g1',
@@ -248,7 +248,7 @@ describe('TeacherClassList', () => {
         });
         renderList({ classrooms: [undecided('c1'), undecided('c2')], groups: [group()] });
         expect(document.querySelector('[data-testid="classroom-class-next-undecided-g1"]')).toHaveTextContent(
-            "Today's assignment undecided (2 assignments without a lesson date)",
+            'Next lesson undecided (2 assignments without a lesson date)',
         );
     });
 
@@ -289,7 +289,66 @@ describe('TeacherClassList', () => {
         // 授業日が今日なら日付を付けない。
         expect(next('g4')).toHaveTextContent(/^Today's assignment: Now$/);
         // 期限の切れた課題だけなら「未定」と言わない（ストリームの「保存期限の切れた課題しかありません」と食い違わない）。
-        expect(next('g5')).toHaveTextContent('No assignment for today');
+        expect(next('g5')).toHaveTextContent('No upcoming lesson');
+    });
+
+    // 今日の課題の授業日が過ぎているときだけ、次の授業日の行を足す（EPIC #5480 の S1・#5494）。
+    describe('the next lesson under the assignment for today (#5494)', () => {
+        const day = 24 * 60 * 60 * 1000;
+        const at = (n) => new Date(Date.now() + n * day).toISOString();
+        const one = (classroomId, n, over) => ({
+            classroomId,
+            groupId: 'g1',
+            assignmentName: classroomId,
+            sortDate: at(n),
+            ...over,
+        });
+        const line = (name) => document.querySelector(`[data-testid="classroom-class-${name}-g1"]`);
+
+        test('is not added when the lesson of the assignment for today is today or later', () => {
+            renderList({ classrooms: [one('Soon', 2), one('Later', 9)], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Soon$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is not added when the lesson of the assignment for today is today', () => {
+            renderList({ classrooms: [one('Now', 0), one('Later', 7)], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^Today's assignment: Now$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is added when that lesson is over and another lesson is ahead', () => {
+            renderList({
+                classrooms: [one('Yesterday', -1), one('Later', 14), one('Next', 7)],
+                groups: [group()],
+            });
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Yesterday$/);
+            expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+        });
+
+        test('is not added when no lesson is ahead', () => {
+            renderList({
+                classrooms: [one('Yesterday', -1), one('Undecided', 0, { lessonDateUndecided: true })],
+                groups: [group()],
+            });
+            expect(line('next')).toHaveTextContent(/: Yesterday$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is added when the pinned assignment has no lesson date', () => {
+            renderList({
+                classrooms: [one('Pinned', 0, { lessonDateUndecided: true }), one('Next', 7)],
+                groups: [group({ todayAssignmentId: 'Pinned' })],
+            });
+            expect(line('next')).toHaveTextContent(/^Today's assignment: Pinned$/);
+            expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+        });
+
+        test('keeps the words of the next lesson when there is no assignment for today', () => {
+            renderList({ classrooms: [one('Expired', -3, { expiresAt: at(-1) })], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^No upcoming lesson$/);
+            expect(line('next-lesson')).toBeNull();
+        });
     });
 
     test('puts Archive in the card ⋮ menu behind a confirmation (#1959)', async () => {

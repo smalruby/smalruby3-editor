@@ -892,7 +892,8 @@ export default {
     'gui.classroom.classList.noAssignments': 'まだ課題がありません',
     'gui.classroom.classList.todayAssignment': '今日の課題「{name}」',
     'gui.classroom.classList.todayAssignmentWithDate': '今日の課題 {date}「{name}」',
-    'gui.classroom.classList.noTodayAssignment': '今日の課題はありません',
+    'gui.classroom.classList.nextLesson': '次の授業日 {date}「{name}」',
+    'gui.classroom.classList.noNextLesson': '次の授業日はありません',
     'gui.classroom.classList.hideArchived': 'クラスに戻る',
     'gui.classroom.classList.reviewTitle': '確認が必要な課題',
     'gui.classroom.classList.reviewUnreturned': '返却していない {count}',
@@ -1318,7 +1319,7 @@ export default {
     'gui.classroom.board.makeLessonDateUndecided': '授業日を未定にする',
     'gui.classroom.teacherDetail.lessonDateToday': '今日にする',
     'gui.classroom.teacherDetail.lessonDatePick': '日付を選ぶ',
-    'gui.classroom.classList.todayAssignmentUndecided': '今日の課題は未定（授業日が未定の課題 {count} 件）',
+    'gui.classroom.classList.nextLessonUndecided': '次の授業日は未定（授業日が未定の課題 {count} 件）',
     'gui.classroom.board.currentUnscheduled':
         '今日の課題が決まっていません。［授業］で課題の 📌 を押して、今日の課題を決めます。',
     'gui.classroom.board.currentUndecided':

@@ -4,6 +4,8 @@
  *
  * - 今日の課題の決め方: 📌 が無いときの、授業日（`sortDate`。無ければ作成日）がいちばん近い課題
  *   （`currentAssignmentFor`）。授業日が未定の課題（`lessonDateUndecided`・#3470）は選ばない。
+ * - 次の授業日: そのクラスの課題のうち、授業日が今日かそれより後でいちばん近いもの（`nextLessonFor`）。
+ *   今日の課題の授業日が過ぎているときに、クラスのカードで今日の課題の下に出す（EPIC #5480 の S1）。
  * - 確認が必要な課題: 返却していない提出がある課題。数は課題の一覧の各課題の `unreturnedCount`
  *   （席ごとにいちばん新しい提出のうち、まだ返却していないものの数・#1972）を読む。提出の一覧は
  *   問い合わせない。`unreturnedCount` を返さない古い API のときは数がそろわないので null を返す。
@@ -40,7 +42,7 @@ const isLessonDateUndecided = (classroom) => !!classroom && classroom.lessonDate
 
 /**
  * 課題の授業日（利用者の時間帯での `YYYY-MM-DD`）。授業日が無ければ作成日。どちらも無ければ null。
- * 授業日が未定の課題（`isLessonDateUndecided`）は null（今日の課題に選ばない）。
+ * 授業日が未定の課題（`isLessonDateUndecided`）は null（今日の課題・次の授業日に選ばない）。
  * 時刻つきの ISO（UTC）は先頭の 10 文字で切らずに、その時間帯の日付に直す（日本時間の朝の授業日が
  * 前の日にずれないように）。日付だけの文字列はそのまま使う。
  * @param {object} classroom - 課題（`{sortDate, createdAt}`）
@@ -78,7 +80,29 @@ const isAssignmentExpired = (classroom, now) => {
 };
 
 /**
- * クラスの、授業日が未定の課題の数（#3470。クラスのカードで「今日の課題は未定」と出すため）。
+ * クラスの次の授業日の課題。今日かそれより後の授業日でいちばん近いもの（同じ日なら名前順）。
+ * @param {Array<object>} classrooms - 先生の課題の一覧（active）
+ * @param {string} groupId - クラスの id
+ * @param {number} now - いまの時刻（ms epoch）
+ * @returns {{classroom: object, date: string}|null} 課題と授業日。無ければ null
+ */
+const nextLessonFor = (classrooms, groupId, now) => {
+    const today = localDateKey(now);
+    let best = null;
+    for (const c of classrooms || []) {
+        if (!isActive(c) || c.groupId !== groupId) continue;
+        const date = lessonDateKey(c);
+        if (!date || date < today) continue;
+        const name = c.assignmentName || c.className || '';
+        if (!best || date < best.date || (date === best.date && name < best.name)) {
+            best = { classroom: c, date, name };
+        }
+    }
+    return best ? { classroom: best.classroom, date: best.date } : null;
+};
+
+/**
+ * クラスの、授業日が未定の課題の数（#3470。クラスのカードで「次の授業日は未定」と出すため）。
  * 保存期限の切れた課題（`isAssignmentExpired`）は数えない（#4139）。ストリームの今日の課題のカードが
  * 「保存期限の切れた課題しかありません」と出すときに、クラスのカードが「未定」と言って食い違わないため。
  * @param {Array<object>} classrooms - 先生の課題の一覧（active）
@@ -212,6 +236,7 @@ export {
     isLessonDateUndecided,
     lessonDateKey,
     localDateKey,
+    nextLessonFor,
     reviewItems,
     undecidedLessonCountFor,
 };

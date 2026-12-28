@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
+import { nextLessonFor, undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
 import {
     buildAiSettingsUpdate,
     changedAiSettings,
@@ -848,6 +848,7 @@ const TeacherClassList = ({
             groups={groups}
             isLoading={isLoading}
             leftCount={standardLeft[group.groupId] ? standardLeft[group.groupId].left : 0}
+            nextLesson={nextLessonFor(classrooms, group.groupId, now)}
             todayAssignment={todayAssignmentFor(group)}
             undecidedCount={undecidedLessonCountFor(classrooms, group.groupId, now)}
             onContinueStandard={onContinueStandard}

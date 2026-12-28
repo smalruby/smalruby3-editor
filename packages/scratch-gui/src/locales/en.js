@@ -862,7 +862,8 @@ export default {
     'gui.classroom.classList.noAssignments': 'No assignments yet',
     'gui.classroom.classList.todayAssignment': "Today's assignment: {name}",
     'gui.classroom.classList.todayAssignmentWithDate': "Today's assignment ({date}): {name}",
-    'gui.classroom.classList.noTodayAssignment': 'No assignment for today',
+    'gui.classroom.classList.nextLesson': 'Next lesson {date}: {name}',
+    'gui.classroom.classList.noNextLesson': 'No upcoming lesson',
     'gui.classroom.classList.hideArchived': 'Back to classes',
     'gui.classroom.classList.reviewTitle': 'Needs review',
     'gui.classroom.classList.reviewUnreturned': 'Not returned {count}',
@@ -1256,8 +1257,8 @@ export default {
     'gui.classroom.board.makeLessonDateUndecided': 'Make the lesson date undecided',
     'gui.classroom.teacherDetail.lessonDateToday': 'Set to today',
     'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
-    'gui.classroom.classList.todayAssignmentUndecided':
-        "Today's assignment undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)",
+    'gui.classroom.classList.nextLessonUndecided':
+        'Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)',
     'gui.classroom.board.currentUnscheduled':
         "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an assignment to make it today's assignment.",
     'gui.classroom.board.currentUndecided':
